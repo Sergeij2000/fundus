@@ -840,7 +840,8 @@
 				head.appendChild(sw);
 				wrap.appendChild(body);
 				// with search words: the text, where they are marked; otherwise the mail as it looks
-				pick(!opts.preferText);
+				// the view chosen in the personal settings (1.1.1.131); 'auto': HTML, after a search the text
+				pick(m.view === 'html' ? true : m.view === 'text' ? false : !opts.preferText);
 			} else {
 				wrap.appendChild(body);
 				if (m.html) {

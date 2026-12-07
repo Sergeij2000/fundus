@@ -29,7 +29,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '6'
+VERSION = '7'
 CONF = None
 
 
@@ -112,8 +112,16 @@ def installed_version():
     return ''
 
 
-def ntfy(c, title, message, actions=None, tags=None, priority=3):
+def seq_of(version):
+    """The notification's sequence id (7): the offer, "installing" and "installed" of one version share
+    it, so ntfy replaces the offer – its button is gone after the tap (where the ntfy app can)."""
+    return 'fundus-' + re.sub(r'[^A-Za-z0-9]', '-', str(version))[:50]
+
+
+def ntfy(c, title, message, actions=None, tags=None, priority=3, seq=None):
     body = {'topic': c['TOPIC'], 'title': title, 'message': message, 'priority': priority}
+    if seq:
+        body['sequence_id'] = seq
     if actions:
         body['actions'] = actions
     if tags:
@@ -189,7 +197,8 @@ def offer(c, st, man):
     ntfy(c, 'Fundus v' + man['version'] + ' ready',
          head + '\n\n' + (notes[:1800] or 'New version.'),
          actions=[{'action': 'http', 'label': 'Update & Install', 'url': url, 'method': 'POST',
-                   'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'])
+                   'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'],
+         seq=seq_of(man['version']))
     log('offered v' + man['version'])
 
 
@@ -212,7 +221,7 @@ def install(c, st, man):
     ntfy(c, 'Fundus v' + man['version'] + ' installing …',
          (('Updating %s to %s' % (before, man['version'])) if before and before != man['version']
           else ('Installing %s' % man['version'])) + ' – the message "installed" follows in about half a minute.',
-         tags=['hourglass'], priority=3)
+         tags=['hourglass'], priority=3, seq=seq_of(man['version']))
     log('installing v' + man['version'])
     t0 = time.time()
     try:
@@ -234,11 +243,12 @@ def install(c, st, man):
         took = '%d s' % (time.time() - t0)
         ntfy(c, 'Fundus v' + now + ' installed',
              ('Updating %s to %s took %s.' % (before, now, took)) if before and before != now
-             else ('Installing %s took %s.' % (now, took)), tags=['white_check_mark'])
+             else ('Installing %s took %s.' % (now, took)), tags=['white_check_mark'], seq=seq_of(now))
         log('installed v' + now)
     else:
         ntfy(c, 'Fundus v' + man['version'] + ': installation failed',
-             'Exit code %s, installed: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4)
+             'Exit code %s, installed: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4,
+             seq=seq_of(man['version']))
         log('install failed (%s)' % code)
 
 
@@ -289,6 +299,10 @@ def main():
                     break
             elif parts and parts[0] == 'install':
                 log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
+                # a second tap on a button the ntfy app could not take away (7): say so instead of nothing
+                if len(parts) >= 2 and parts[1] == installed_version():
+                    ntfy(c, 'Fundus v' + parts[1] + ' is already installed', 'Nothing to do.',
+                         tags=['information_source'], priority=2, seq=seq_of(parts[1]))
 
 
 if __name__ == '__main__':

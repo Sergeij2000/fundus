@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.131 — 2026-12-07
+
+- E-mail: in the personal settings → Fundus you choose which view a mail opens in – HTML (after a search the text with the search words marked, as before), always HTML or always text. Mails sent only as HTML have a text view too.
+- Deploy service (ntfy): "installing …" and "installed" replace the offer of the same version, so its "Update & Install" button goes away after the tap (where the ntfy app supports replacing notifications); a second tap after the installation is answered with "already installed".
+
 ## 1.1.1.130 — 2026-12-07
 
 - List: the framed paper clip of mails with attachments sits at the same height as the framed "OCR".

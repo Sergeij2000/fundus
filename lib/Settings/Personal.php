@@ -26,6 +26,7 @@ class Personal implements ISettings {
 			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
 			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
 			'mailImages' => $uid !== '' && $this->mail->imagesAuto($uid),
+			'mailView' => $uid !== '' ? $this->mail->view($uid) : 'auto',
 			'geocode' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->enabled($uid),
 			'covers' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->enabled($uid),
 			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),

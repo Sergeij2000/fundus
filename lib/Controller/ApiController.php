@@ -380,11 +380,15 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function setMailPrefs(): JSONResponse {
 		$images = $this->request->getParam('images', null);
-		return $this->mailCall(function ($uid, $mail) use ($images) {
+		$view = $this->request->getParam('view', null);
+		return $this->mailCall(function ($uid, $mail) use ($images, $view) {
 			if ($images !== null) {
 				$mail->setImagesAuto($uid, filter_var($images, FILTER_VALIDATE_BOOLEAN));
 			}
-			return ['images' => $mail->imagesAuto($uid)];
+			if ($view !== null) {
+				$mail->setView($uid, (string)$view);   // HTML or text first (1.1.1.131)
+			}
+			return ['images' => $mail->imagesAuto($uid), 'view' => $mail->view($uid)];
 		});
 	}
 

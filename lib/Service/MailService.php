@@ -543,6 +543,27 @@ class MailService {
 		return $n;
 	}
 
+	/**
+	 * A mail sent only as HTML as plain text for the "Text" view (1.1.1.131): line breaks kept, a
+	 * link's address after its words (so it can be tapped there too), no more than one empty line.
+	 */
+	public static function readableText(string $html): string {
+		$html = preg_replace_callback('/<a\b[^>]*\bhref\s*=\s*("([^"]*)"|\'([^\']*)\')[^>]*>(.*?)<\/a>/is', function ($m) {
+			$href = html_entity_decode($m[2] !== '' ? $m[2] : ($m[3] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+			$words = trim(html_entity_decode(strip_tags($m[4]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+			if (!preg_match('#^https?://#i', $href) || $words === $href || $words === '') {
+				return preg_match('#^https?://#i', $href) ? $href : $m[4];
+			}
+			return $m[4] . ' [' . $href . ']';
+		}, $html) ?? $html;
+		$t = self::htmlToText($html);
+		$t = str_replace("\u{00A0}", ' ', $t);
+		$t = preg_replace('/[ \t]+/u', ' ', $t) ?? $t;
+		$t = preg_replace('/ *\n */u', "\n", $t) ?? $t;
+		$t = preg_replace('/\n{3,}/', "\n\n", $t) ?? $t;
+		return trim($t);
+	}
+
 	private static function htmlToText(string $s): string {
 		$s = preg_replace('/<(script|style|head|noscript)[^>]*>.*?<\/\1>/is', ' ', $s) ?? $s;
 		$s = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/i', "\n", $s) ?? $s;
@@ -699,6 +720,9 @@ class MailService {
 		foreach ($parts['html'] as $p) {
 			$html .= ImapClient::decodePart($got[$p['section']] ?? '', $p);
 		}
+		if (trim($plain) === '' && $html !== '') {
+			$plain = self::readableText($html);   // HTML only: a text view too (1.1.1.131)
+		}
 		$env = $m['envelope'];
 		$remote = 0;
 		return [
@@ -713,6 +737,7 @@ class MailService {
 			'attachments' => $parts['attachments'],
 			'images' => $remote,   // pictures from the internet, not loaded yet (1.1.1.125)
 			'imagesAuto' => $this->imagesAuto($uid),
+			'view' => $this->view($uid),
 		];
 	}
 
@@ -725,6 +750,22 @@ class MailService {
 
 	public function setImagesAuto(string $uid, bool $on): void {
 		$this->config->setUserValue($uid, 'fundus', 'mail_images', $on ? '1' : '0');
+	}
+
+	/**
+	 * Which view a mail opens in (1.1.1.131): 'auto' – HTML, after a search the text with the search
+	 * words marked (as before) –, 'html' or 'text'.
+	 */
+	public function view(string $uid): string {
+		$v = $this->config->getUserValue($uid, 'fundus', 'mail_view', 'auto');
+		return in_array($v, ['auto', 'html', 'text'], true) ? $v : 'auto';
+	}
+
+	public function setView(string $uid, string $v): void {
+		if (!in_array($v, ['auto', 'html', 'text'], true)) {
+			throw new \InvalidArgumentException('bad view');
+		}
+		$this->config->setUserValue($uid, 'fundus', 'mail_view', $v);
 	}
 
 	/**

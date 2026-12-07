@@ -592,6 +592,21 @@
 				msg.textContent = t('Could not be saved.');
 			}
 		});
+		// which view a mail opens in (1.1.1.131)
+		const view = document.getElementById('fundus-mail-view');
+		view.dataset.saved = view.value;
+		view.addEventListener('change', async () => {
+			msg.textContent = t('Saving …');
+			try {
+				const back = await call('prefs', { view: view.value });
+				view.value = back.view || view.value;
+				view.dataset.saved = view.value;
+				msg.textContent = t('Saved');
+			} catch (e) {
+				view.value = view.dataset.saved;
+				msg.textContent = t('Could not be saved.');
+			}
+		});
 		document.getElementById('fundus-mail-add').addEventListener('click', () => openForm(null));
 		document.getElementById('fundus-mail-cancel').addEventListener('click', () => {
 			form.hidden = true;
