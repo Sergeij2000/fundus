@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.128';
+	const VERSION = '1.1.1.129';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -789,8 +789,8 @@
 	 * page. Returns the <mark> elements (the text viewer jumps between them).
 	 */
 	/**
-	 * A mail with attachments (1.1.1.128): a framed paper clip at the end of its line in the list – the
-	 * same frame and place as "OCR" of a recognised PDF (1.1.1.128, Jo).
+	 * A mail with attachments (1.1.1.129): a framed paper clip at the end of its line in the list – the
+	 * same frame and place as "OCR" of a recognised PDF (1.1.1.129, Jo).
 	 */
 	function mailClip(meta, h) {
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
@@ -3615,7 +3615,7 @@
 			if (id === 'audio') {
 				f.afield = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.1.128, Jo): mails newest first, music A–Z
+			// the order that fits (1.1.1.129, Jo): mails newest first, music A–Z
 			if (id === 'mail') {
 				f.sort = 'date';
 			} else if (id === 'audio') {
@@ -7979,7 +7979,7 @@
 		$('fa-home').addEventListener('click', () => {
 			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
-			// an open filter sheet (and its folder choice) closes too (1.1.1.128, Jo) – the search below
+			// an open filter sheet (and its folder choice) closes too (1.1.1.129, Jo) – the search below
 			// is the only one
 			['fa-folders', 'fa-filter'].forEach((id) => {
 				$(id).hidden = true;
@@ -7999,7 +7999,7 @@
 			search(false);
 		});
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"
-		// – filters off, sheet closed (1.1.1.128, Jo)
+		// – filters off, sheet closed (1.1.1.129, Jo)
 		$('fa-filter').querySelector('.fa-backdrop').addEventListener('click', (e) => {
 			const r = $('fa-home').getBoundingClientRect();
 			if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {

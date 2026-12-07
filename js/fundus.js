@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.128';
+	const VERSION = '1.1.1.129';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -504,7 +504,7 @@
 			if (box.value === 'audio') {
 				el.afield.value = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.1.128, Jo): mails newest first, music A–Z – as in the app
+			// the order that fits (1.1.1.129, Jo): mails newest first, music A–Z – as in the app
 			if (box.value === 'mail') {
 				el.sort.value = 'date';
 			} else if (box.value === 'audio') {
@@ -1221,7 +1221,7 @@
 			o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
 			meta.appendChild(o);
 		}
-		// a mail with attachments (1.1.1.128): a framed paper clip – the same frame and place as "OCR"
+		// a mail with attachments (1.1.1.129): a framed paper clip – the same frame and place as "OCR"
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
 			if (meta.textContent !== '') {
 				meta.appendChild(document.createTextNode(' · '));

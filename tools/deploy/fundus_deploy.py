@@ -18,6 +18,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import shutil
 import subprocess
 import sys
@@ -28,7 +29,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '5'
+VERSION = '6'
 CONF = None
 
 
@@ -144,6 +145,36 @@ def confirms(c, since):
         return []
 
 
+def listen(c, since, until):
+    """Waits on the confirm topic until a message comes or the time is up (6): the tap on
+    "Update & Install" is seen at once instead of at the next poll. One open connection that
+    ntfy keeps alive; if it cannot be opened, one poll as before."""
+    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM']) + '/json?since=' + urllib.parse.quote(since or 'all')
+    out = []
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(url, timeout=55) as r:
+            while time.time() < until and not out:
+                line = r.readline()
+                if not line:
+                    break
+                try:
+                    m = json.loads(line.decode('utf-8', 'replace'))
+                except ValueError:
+                    continue
+                if m.get('event') == 'message':
+                    out.append((str(m.get('message', '')), str(m.get('id', ''))))
+    except (socket.timeout, TimeoutError):
+        pass
+    except Exception as e:
+        log('confirm stream failed: ' + str(e))
+        time.sleep(max(5, int(c['POLL_EVERY'])))
+        return confirms(c, since)
+    if not out and time.time() - t0 < 2:
+        time.sleep(5)   # closed at once: no running in circles
+    return out
+
+
 def offer(c, st, man):
     code = secrets.token_hex(6)
     st['offer'] = {'version': man['version'], 'code': code, 't': int(time.time())}
@@ -176,9 +207,13 @@ def install(c, st, man):
     tmp = tempfile.mkdtemp(prefix='fundus-deploy-')
     inst = os.path.join(tmp, 'fundus_installer_v' + man['version'].replace('.', '_') + '.sh')
     shutil.copyfile(src, inst)
-    ntfy(c, 'Fundus v' + man['version'] + ' installing …', 'Almost done.', tags=['hourglass'], priority=2)
-    log('installing v' + man['version'])
     before = installed_version()   # for the message at the end: "Updating <before> to <new> took …"
+    # at once after the tap, with a sound (6, Jo: no answer after pressing the button)
+    ntfy(c, 'Fundus v' + man['version'] + ' installing …',
+         (('Updating %s to %s' % (before, man['version'])) if before and before != man['version']
+          else ('Installing %s' % man['version'])) + ' – the message "installed" follows in about half a minute.',
+         tags=['hourglass'], priority=3)
+    log('installing v' + man['version'])
     t0 = time.time()
     try:
         r = subprocess.run(['bash', inst, *c['INSTALL_ARGS'].split()], capture_output=True, text=True, timeout=3600)
@@ -232,7 +267,7 @@ def main():
                     save_state(st)
                 if man['version'] != have and (st.get('offer') or {}).get('version') != man['version']:
                     offer(c, st, man)
-        for text, mid in confirms(c, st.get('since')):
+        for text, mid in listen(c, st.get('since'), next_fetch):
             st['since'] = mid or st.get('since')
             save_state(st)
             parts = text.split()
@@ -254,7 +289,6 @@ def main():
                     break
             elif parts and parts[0] == 'install':
                 log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
-        time.sleep(max(5, int(c['POLL_EVERY'])))
 
 
 if __name__ == '__main__':
