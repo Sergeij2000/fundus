@@ -2,7 +2,7 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.1.119** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.120** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is an app for [Nextcloud](https://nextcloud.com). In the background it reads all files of
 an account – names, contents and details such as title, artist or place – and builds a search
@@ -38,6 +38,8 @@ a browser tab.
   edit notes in the built-in editor MiniMark
 - **Capture** notes, links, web pages and photos – from the iPhone with the "Fundus+" shortcut,
   on the computer with a bookmarklet or the Chrome extension; everything ends up as a normal file in Nextcloud
+- **E-mail**: connect IMAP mailboxes – Fundus indexes sender, recipients, subject and text (no
+  attachments) and fetches a mail from the mail server only when you open it; read-only
 - **Favorites, tags, filters** by kind, folder, time span
 - **Privacy**: works without internet; place names and album covers only when the administrator
   allows it and the user switches it on

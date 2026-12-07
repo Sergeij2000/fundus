@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.119';
+	const VERSION = '1.1.1.120';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1049,6 +1049,32 @@
 		}
 	});
 
+	/** One mail (1.1.1.120): the server fetches it from the mail server; shown like in the app. */
+	async function openMail(h) {
+		const dlg = $('fundus-mail');
+		const body = $('fundus-mail-body');
+		$('fundus-mail-title').textContent = h.title || h.name;
+		body.textContent = tr('Loading …');
+		if (!dlg.open) {
+			dlg.showModal();
+		}
+		try {
+			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/mail/message') + '?id=' + h.fileId, {
+				credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken, Accept: 'application/json' },
+			});
+			const m = await r.json().catch(() => ({}));
+			if (!r.ok) {
+				throw new Error(m.error || ('HTTP ' + r.status));
+			}
+			window.FundusMail.render(body, m, tr, {
+				preferText: state.words.length > 0,   // search words: the text, where they are marked
+				highlight: (pre, t) => highlightInto(pre, t, h.marks),
+			});
+		} catch (e) {
+			body.textContent = window.FundusMail.error(e, tr);
+		}
+	}
+
 	function renderHit(h) {
 		const li = document.createElement('li');
 		li.className = 'fundus-hit';
@@ -1091,6 +1117,13 @@
 				e.preventDefault();
 				mmState.hit = h;
 				openMiniMark(mm, h.title || h.name, h.fileId, h.path);
+			});
+		} else if (h.mail) {
+			// a mail of a mail account (1.1.1.120): fetched from the mail server, shown in a dialog
+			a.href = '#';
+			a.addEventListener('click', (e) => {
+				e.preventDefault();
+				openMail(h);
 			});
 		} else {
 			a.href = window.OC.generateUrl('/f/' + h.fileId);
@@ -1143,7 +1176,10 @@
 		meta.className = 'fundus-hit-meta';
 		const parts = h.type === 'album'
 			? [h.album.count === 1 ? tr('1 song') : tr('{n} songs', { n: fmtN(h.album.count) }), dirOf(h.path), formatDate(h.mtime)]
-			: [dirOf(h.path), formatDate(h.mtime), h.type === 'folder' ? tr('Folder') : formatSize(h.size)];
+			: h.mail
+				// a mail (1.1.1.120): sender, account / folder, date
+				? [h.mail.from, dirOf(h.path).replace(/^\//, ''), formatDate(h.mtime)]
+				: [dirOf(h.path), formatDate(h.mtime), h.type === 'folder' ? tr('Folder') : formatSize(h.size)];
 		if (h.shared && h.owner) {
 			parts.push(tr('shared by {user}', { user: h.owner }));
 		}
@@ -1925,9 +1961,10 @@
 		const contentOpen = cDone < p.contentTotal;
 		const cv = s.covers || null;
 		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
-		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : (oc ? 'o' : 'c'))));
-		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' ? '' : left;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition' }[progShort.kind]);
+		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
+		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind]);
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
 		liveContent.set(cDone, p.contentTotal);
@@ -1942,6 +1979,11 @@
 			liveCovers.set(cv.done, cv.total);
 		} else {
 			liveCovers.stop();
+		}
+		$('fundus-prow-mail').hidden = !ml;
+		if (ml) {
+			setRow($('fundus-bar-mail'), $('fundus-num-mail'), ml.done, ml.total);
+			shortRow('m', ml.done, ml.total);
 		}
 		$('fundus-prow-ocr').hidden = !oc;
 		if (oc) {
@@ -2187,7 +2229,7 @@
 			for (;;) {
 				s = await loadStatus();
 				// none or only a few files waiting (just saved or changed), no word lists being made: done
-				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr) {
+				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail) {
 					break;
 				}
 				if (s) {
@@ -2904,6 +2946,15 @@
 			});
 			helpDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => helpDlg.close()));
 		}
+		const mailDlg = $('fundus-mail');
+		if (mailDlg) {
+			mailDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => mailDlg.close()));
+			mailDlg.addEventListener('click', (e) => {
+				if (e.target === mailDlg) {
+					mailDlg.close();   // a click beside the dialog
+				}
+			});
+		}
 		const exifDlg = $('fundus-exif');
 		if (exifDlg) {
 			exifDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => exifDlg.close()));
@@ -2981,7 +3032,7 @@
 			const s0 = JSON.parse($('fundus').dataset.status || 'null');
 			if (s0) {
 				showStatus(s0);
-				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr) && s0.progress) {
+				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail) && s0.progress) {
 					showPhase(s0);
 				}
 			}
@@ -2990,7 +3041,7 @@
 		}
 		loadStatus().then((s) => {
 			// Files waiting, or nothing indexed yet (first start): show how the background gets on.
-			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr)) {
+			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail)) {
 				watch();
 			} else if (s && !work.running) {
 				el.prog.hidden = true;   // the stored counts showed progress, but only a few files wait

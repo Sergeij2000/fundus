@@ -31,4 +31,36 @@ $o = $_['ocr'];
 		<p id="fundus-my-msg" class="fundus-admin-msg" aria-live="polite"></p>
 	</div>
 	<?php } ?>
+	<?php if ($_['mail'] !== null) { ?>
+	<div id="fundus-mail" data-accounts="<?php p((string)json_encode($_['mail'])); ?>">
+		<h3><?php p($l->t('E-mail accounts')); ?></h3>
+		<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it; nothing on the server is changed. For Gmail and iCloud use an app password.')); ?></p>
+		<div id="fundus-mail-list"></div>
+		<p class="fundus-admin-row"><button type="button" id="fundus-mail-add"><?php p($l->t('Add account')); ?></button></p>
+		<form id="fundus-mail-form" class="fundus-mail-form" hidden autocomplete="off">
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-label"><?php p($l->t('Name')); ?></label><br>
+				<input type="text" id="fundus-mail-label" name="label" placeholder="<?php p($l->t('e.g. Private')); ?>" maxlength="100"></p>
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-host"><?php p($l->t('IMAP server')); ?></label><br>
+				<input type="text" id="fundus-mail-host" name="host" placeholder="imap.example.com" spellcheck="false" autocapitalize="off" required>
+				<select id="fundus-mail-security" name="security">
+					<option value="ssl">SSL/TLS</option>
+					<option value="starttls">STARTTLS</option>
+					<option value="none"><?php p($l->t('none (local network only)')); ?></option>
+				</select>
+				<input type="number" id="fundus-mail-port" name="port" min="1" max="65535" value="993" class="fundus-mail-port"></p>
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-user"><?php p($l->t('User name')); ?></label><br>
+				<input type="text" id="fundus-mail-user" name="username" spellcheck="false" autocapitalize="off" autocomplete="off" required></p>
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-pass"><?php p($l->t('Password')); ?></label><br>
+				<input type="password" id="fundus-mail-pass" name="password" autocomplete="new-password"></p>
+			<p class="fundus-admin-row"><button type="button" id="fundus-mail-test"><?php p($l->t('Test connection')); ?></button></p>
+			<div id="fundus-mail-folders" class="fundus-mail-folders" hidden>
+				<p class="fundus-admin-label"><?php p($l->t('Index these folders')); ?></p>
+				<div id="fundus-mail-folderlist"></div>
+			</div>
+			<p class="fundus-admin-row"><button type="submit" class="primary" id="fundus-mail-save"><?php p($l->t('Save')); ?></button>
+				<button type="button" id="fundus-mail-cancel"><?php p($l->t('Cancel')); ?></button></p>
+		</form>
+		<p id="fundus-mail-msg" class="fundus-admin-msg" aria-live="polite"></p>
+	</div>
+	<?php } ?>
 </div>

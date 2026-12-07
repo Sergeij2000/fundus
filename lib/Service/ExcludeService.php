@@ -186,6 +186,7 @@ TXT;
 		$qb->select('file_id', 'path')->from('fundus_docs')
 			->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))
 			->andWhere($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))   // files only (1.1.1.120)
 			->orderBy('file_id', 'ASC')
 			->setMaxResults($limit);
 		$r = $qb->executeQuery();

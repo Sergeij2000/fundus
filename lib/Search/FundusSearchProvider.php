@@ -48,6 +48,9 @@ class FundusSearchProvider implements IProvider {
 		$icon = $this->url->getAbsoluteURL($this->url->imagePath(Application::APP_ID, 'app-dark.svg'));
 		$entries = [];
 		foreach ($res['hits'] as $h) {
+			if (($h['type'] ?? '') === 'mail' && isset($h['mail'])) {
+				continue;   // indexed mails (1.1.1.120) open in Fundus only
+			}
 			$entries[] = new SearchResultEntry(
 				'',
 				$h['title'] ?? $h['name'],

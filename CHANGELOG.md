@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.120 — 2026-12-07
+
+- **E-mail accounts (IMAP), stage 1**: the admin allows them (Administration settings → Fundus, off by default); each user adds mailboxes in the personal settings → Fundus (server, user, password stored encrypted, "Test connection", folders – inbox and sent mails chosen). A background job (every 5 minutes) indexes sender, recipients, subject, date and text of every mail, newest first, without attachments (their names can be searched); mails deleted on the server or folders no longer chosen leave the index. Read-only: nothing changes on the mail server.
+- Mails appear in the search results among the files (sender · account/folder · date); the filter "E-mail" lists only them; an empty search without that filter shows files only. A tap fetches the mail from the mail server: header, attachment names, HTML in a sealed frame (no scripts, nothing loaded from outside) or the text with the search words marked, "HTML | Text" to switch. App viewer and Nextcloud page (dialog). Mails can be favorites.
+- Progress row "E-mail" while mails are indexed; `occ fundus:mail [user] [--minutes=N]`.
+- Own IMAP client (no PHP extension, no library), tested against Dovecot.
+- INSTALL.md: e-mail accounts (3c), who may change the public repository, adding a workflow file on github.com, the steps when the iPhone shortcut changes. ntfy note: "… once on a Mac …".
+
 ## 1.1.1.119 — 2026-12-07
 
 - Deploy service (ntfy): the message starts with "Update 1.1.1.118 -> 1.1.1.119" (or "Install …" on a server without Fundus) instead of "Installed: …" at the end; the button is called "Update & Install". The installed service takes this over after the next installation.

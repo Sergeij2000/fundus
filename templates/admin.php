@@ -36,6 +36,8 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<?php $box('fundus-dz', 'covers.deezer', $n['covers']['deezer'], 'Deezer', $l->t('Album name and artist are sent. Deezer\'s terms do not allow keeping its pictures – switch on at your own responsibility.')); ?>
 		<?php $box('fundus-it', 'covers.itunes', $n['covers']['itunes'], 'Apple (iTunes)', $l->t('Album name and artist are sent. Apple\'s search is meant for its store – switch on at your own responsibility.')); ?>
 	</div>
+	<h3><?php p($l->t('E-mail accounts')); ?></h3>
+	<?php $box('fundus-mail', 'mail', !empty($n['mail']), $l->t('Allow e-mail accounts (IMAP)'), $l->t('Users can connect their mailboxes in the personal settings. Fundus then connects to their mail servers and keeps an index of the mails (sender, recipients, subject, text – no attachments) in the database; the mail itself is fetched when it is opened. Passwords are stored encrypted.')); ?>
 	<?php $o = $_['ocr'] ?? null; if (is_array($o)) {
 		// text recognition (1.1.1.71): only where a server-side OCR service was set up
 		$names = ['deu' => $l->t('German'), 'eng' => $l->t('English'), 'fra' => $l->t('French'), 'spa' => $l->t('Spanish'),

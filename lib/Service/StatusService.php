@@ -158,6 +158,8 @@ class StatusService {
 			'coversAll' => $uid !== null ? \OCP\Server::get(OnlineCovers::class)->counts($uid) : null,
 			// scanned PDFs waiting for text recognition (1.1.1.73): a progress row of its own
 			'ocr' => $uid !== null ? \OCP\Server::get(OcrService::class)->progress($uid) : null,
+			// mails being indexed (1.1.1.120): a progress row of its own
+			'mail' => $uid !== null ? \OCP\Server::get(MailService::class)->progress($uid) : null,
 		];
 	}
 }

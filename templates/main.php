@@ -170,6 +170,11 @@ $l = $_['l10n'] ?? $l;
 					<span class="fundus-bar"><span id="fundus-bar-words"></span></span>
 					<span id="fundus-num-words" class="fundus-prow-num"></span>
 				</div>
+				<div id="fundus-prow-mail" class="fundus-prow" hidden>
+					<span class="fundus-prow-label"><?php p($l->t('E-mail')); ?></span>
+					<span class="fundus-bar"><span id="fundus-bar-mail"></span></span>
+					<span id="fundus-num-mail" class="fundus-prow-num"></span>
+				</div>
 				<div id="fundus-prow-ocr" class="fundus-prow" hidden>
 					<span class="fundus-prow-label"><?php p($l->t('Text recognition')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-ocr"></span></span>
@@ -261,6 +266,13 @@ $l = $_['l10n'] ?? $l;
 				<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>">×</button>
 			</div>
 			<div id="fundus-exif-body" class="fm-body fx-exif"></div>
+		</dialog>
+		<dialog id="fundus-mail" class="fundus-modal fundus-mail-dlg" aria-labelledby="fundus-mail-title">
+			<div class="fm-head">
+				<span id="fundus-mail-title"><?php p($l->t('E-mail')); ?></span>
+				<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>">×</button>
+			</div>
+			<div id="fundus-mail-body" class="fm-body"></div>
 		</dialog>
 		<dialog id="fundus-help" class="fundus-modal" aria-labelledby="fundus-help-title">
 			<div class="fm-head">

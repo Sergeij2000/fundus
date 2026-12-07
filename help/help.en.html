@@ -12,6 +12,7 @@
 <li><a href="#fh-collect">Collecting</a></li>
 <li><a href="#fh-plus">Fundus+: collecting web pages directly</a></li>
 <li><a href="#fh-ocr">Scanned PDFs (OCR)</a></li>
+<li><a href="#fh-mail">E-mail accounts</a></li>
 <li><a href="#fh-settings">Settings</a></li>
 <li><a href="#fh-keys">Keys on a computer</a></li>
 <li><a href="#fh-install">Installing</a></li>
@@ -210,6 +211,33 @@
 <li>Only when Nextcloud could not keep the original or saving failed does recognition stop for all, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link to their folder.</li>
 </ul>
 
+<h2 id="fh-mail">E-mail accounts</h2>
+<p>If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX, web.de or your own mail server (IMAP). The mails stay on the mail server; Fundus only builds a search index.</p>
+
+<h3>Setting up</h3>
+<ul>
+<li>An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”.</li>
+<li>You add your account in Nextcloud's personal settings under “Fundus”: <b>Add account</b>, enter IMAP server, user name and password, then <b>Test connection</b>. Fundus shows your folders; inbox and sent mails are chosen. <b>Save</b>.</li>
+<li>Gmail and iCloud need an app password (create it at the provider). Microsoft accounts (Outlook.com, Office 365) do not work yet.</li>
+<li>The password is stored encrypted and never shown again.</li>
+</ul>
+
+<h3>Indexing</h3>
+<ul>
+<li>In the background Fundus reads sender, recipients, subject, date and text of each mail – without attachments; only their names can be searched. The newest mails come first.</li>
+<li>For large mailboxes the first run takes a while; the progress display shows a row “E-mail”, the settings show how far each account is. After that Fundus fetches new mails every 5 minutes.</li>
+<li>Delete a mail in your mail program and it leaves Fundus too. Fundus changes nothing on the mail server – not even whether a mail is read.</li>
+<li>Removing an account takes all its mails out of the index.</li>
+</ul>
+
+<h3>Searching and reading</h3>
+<ul>
+<li>Mails show up in the search results among your files, with sender, account and folder. All search rules apply, e.g. <i>invoice after:2025</i>.</li>
+<li>Without a search word the list shows files only – otherwise thousands of mails would push the newest files out. Choose <b>E-mail</b> in the filter to see only mails.</li>
+<li>A tap fetches the mail fresh from the mail server: header, text and the names of its attachments (the attachments themselves stay on the server). HTML mails are shown sealed off – without programs and without pictures loaded from outside, so the sender does not learn that you opened them. <b>HTML | Text</b> switches; after a search the text with the search words marked comes first.</li>
+<li>Mails can be favorites too (the star).</li>
+</ul>
+
 <h2 id="fh-settings">Settings</h2>
 <ul>
 <li><b>Language</b>: German, English or automatic.</li>
@@ -217,7 +245,7 @@
 <li><b>Album covers from the internet</b>: see <a href="#fh-music">Music</a>.</li>
 <li>Place names and album covers are only there when an administrator allows them in Nextcloud's administration settings under “Fundus”; otherwise the switches are greyed (“Switched off by the administrator”).</li>
 <li>On the Nextcloud page: <b>Exclusions</b> set which files and folders Fundus does not read. <b>Re-read files</b> brings the search up to date.</li>
-<li>Nextcloud's personal settings → “Fundus”: your text recognition (see <a href="#fh-ocr">Scanned PDFs</a>).</li>
+<li>Nextcloud's personal settings → “Fundus”: your text recognition (see <a href="#fh-ocr">Scanned PDFs</a>) and your <a href="#fh-mail">e-mail accounts</a>.</li>
 </ul>
 
 <h2 id="fh-keys">Keys on a computer</h2>

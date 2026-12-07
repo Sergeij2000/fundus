@@ -193,16 +193,49 @@ Log: `journalctl -u fundus-deploy`, the last installation in `/var/lib/fundus-de
 Remove: `… fundus_deploy_setup.sh --uninstall`.
 
 Only the iPhone shortcut "Fundus+" still needs a Mac (only macOS can sign it). A package
-without a shortcut keeps the installed one; if it changes, the ntfy message says so.
+without a shortcut keeps the installed one. When a version changes the shortcut:
+
+1. The build notices it (it compares a fingerprint of the shortcut with the previous version) and
+   the ntfy message adds: "The iPhone shortcut has changed – run update_fundus.sh once on a Mac so
+   that it is signed again."
+2. Install as usual with "Update & Install" – the server keeps the old shortcut meanwhile, it goes
+   on working.
+3. On a Mac: `SFTP_PASS='…' ./tools/update_fundus.sh ~/Downloads/fundus_vX_Y_Z_B.zip`, then on the
+   server `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh` – this installer carries the newly
+   signed shortcut.
+4. On the iPhone load the shortcut again (the Fundus app says that yours is outdated).
+
+### Who may change the public repository
+
+Only you as the owner, Claude (through the Claude GitHub app) and people you invite as
+collaborators can change `fundus`; everyone else can only read it. Others can still, without
+touching your code: make their own copy (fork), suggest changes (pull request – taken over only
+when you click "Merge") and report bugs (issues).
+
+- Check: `fundus` → Settings → **Collaborators** – nobody should be listed.
+- No bug reports wanted: Settings → General → Features → untick **Issues**.
+
+### Adding a workflow file on github.com (once per workflow)
+
+Claude's GitHub access may not write workflow files (`.github/workflows/…`), and the build leaves
+them alone. Each one is added once by hand:
+
+1. Open the repository `fundus` on github.com → **Add file** → **Create new file**.
+2. Name: `.github/workflows/<name>.yml` (typing the `/` creates the folders), e.g.
+   `.github/workflows/appstore.yml`.
+3. Content: copy it from the project file `tools/repo/github/workflows/<name>.yml` (or ask Claude
+   for it).
+4. **Commit changes…** → "Commit directly to the main branch" → **Commit changes**.
+5. Check under **Actions**: the workflow is listed. When its file changes in a later version,
+   Claude says so – then replace the content the same way (open the file → pencil → paste →
+   commit).
 
 ### One-time: App Store
 
 1. App certificate: `./tools/make_release.sh --csr` on the build computer (macOS or Linux), submit `fundus.csr` by pull request at
    github.com/nextcloud/app-certificate-requests, save the certificate you get back as `fundus.crt`;
    register the app on apps.nextcloud.com.
-2. In the repository `fundus` add the workflow file `.github/workflows/appstore.yml` once on github.com
-   (Add file → Create new file; content from `tools/repo/github/workflows/appstore.yml`) – Claude's
-   GitHub access may not write workflow files.
+2. Add the workflow file `.github/workflows/appstore.yml` as described above.
 3. In the repository `fundus` create the environment **appstore** under Settings → Environments, add
    yourself as **Required reviewer** and set three secrets: `APP_PRIVATE_KEY` (content of
    `fundus.key`), `APP_PUBLIC_CRT` (content of `fundus.crt`), `APPSTORE_TOKEN` (apps.nextcloud.com →
@@ -212,6 +245,21 @@ Then: each version **X.Y.Z.0** gets a tag `vX.Y.Z.0` (create it on github.com as
 may not push tags), which starts the action "App Store". It waits for your approval (in the GitHub
 app on the iPhone), builds and signs `fundus-X.Y.Z.tar.gz`, attaches it to the GitHub release with
 the changes and registers it with the App Store. Versions with a number > 0 at the end stay with you.
+
+## 3c. E-mail accounts (IMAP) – optional
+
+Administration settings → Fundus → **Allow e-mail accounts (IMAP)** (off by default). Then each
+user adds mailboxes in the personal settings → Fundus → "E-mail accounts" (server, user, password,
+"Test connection", folders). Fundus keeps only an index (sender, recipients, subject, text – no
+attachments) in its tables; a mail is fetched from the mail server when it is opened. Nothing on
+the mail server changes (read-only, not even the "seen" flag). Passwords are stored encrypted with
+Nextcloud's secret. Microsoft accounts (OAuth only) do not work.
+
+- Background job every 5 minutes (at most 3 minutes each); a large mailbox comes in over several
+  runs, newest mails first. Mails deleted on the server leave the index on the next run.
+- At once: `nextcloud.occ fundus:mail jo --minutes=10`; status of all accounts: `nextcloud.occ fundus:mail`.
+- Index entries of mails have file ids from 10^15 on (table `oc_fundus_mail` maps them to folder
+  and UID); they are left out of the file counts and the file checks.
 
 ## 4. Check
 
@@ -332,4 +380,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.119
+Stand: v1.1.1.120

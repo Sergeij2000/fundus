@@ -603,6 +603,150 @@
 	};
 
 	/**
+	 * One mail from a mail account (1.1.1.120), as the server fetched it from the mail server:
+	 * subject, sender, recipients, date, account and folder, the names of its attachments (not
+	 * loadable), then the text – the HTML version in a sandboxed frame without scripts and without
+	 * anything loaded from outside (the server put a policy into it), or the plain text. With both,
+	 * a switch "HTML | Text". Both the app's viewer and the Fundus page. opts.highlight(node, text):
+	 * the plain text with the search words marked.
+	 */
+	window.FundusMail = {
+		render(box, m, tr, opts) {
+			opts = opts || {};
+			const el = (tag, cls, text) => {
+				const n = document.createElement(tag);
+				if (cls) {
+					n.className = cls;
+				}
+				if (text !== undefined) {
+					n.textContent = text;
+				}
+				return n;
+			};
+			const who = (list) => (list || []).map((a) => (a.name ? a.name + ' <' + a.mail + '>' : a.mail)).join(', ');
+			const wrap = el('div', 'fx-mail');
+			const head = el('div', 'fx-mail-head');
+			head.appendChild(el('h2', 'fx-mail-subject', m.subject || '–'));
+			const rows = [[tr('Sender'), who(m.from)], [tr('Recipients'), who(m.to)], [tr('Copy to'), who(m.cc)],
+				[tr('Date'), m.date ? new Date(m.date * 1000).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''],
+				[tr('Account'), (m.account || '') + (m.folder ? ' · ' + m.folder : '')]];
+			const dl = el('dl', 'fx-mail-meta');
+			rows.forEach(([k, v]) => {
+				if (v) {
+					dl.appendChild(el('dt', '', k));
+					dl.appendChild(el('dd', '', v));
+				}
+			});
+			head.appendChild(dl);
+			if (m.attachments && m.attachments.length) {
+				const at = el('div', 'fx-mail-att');
+				at.title = tr('Attachments stay on the mail server');
+				m.attachments.forEach((a) => {
+					const kb = a.size > 0 ? ' (' + (a.size >= 1048576 ? (a.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(a.size / 1024)) + ' KB') + ')' : '';
+					at.appendChild(el('span', 'fx-mail-attone', '📎 ' + a.name + kb));
+				});
+				head.appendChild(at);
+			}
+			wrap.appendChild(head);
+			const body = el('div', 'fx-mail-body');
+			const showText = () => {
+				body.textContent = '';
+				const pre = el('pre', 'fx-mail-text');
+				if (opts.highlight) {
+					opts.highlight(pre, m.text || '');
+				} else {
+					pre.textContent = m.text || '';
+				}
+				body.appendChild(pre);
+				return pre;
+			};
+			const showHtml = () => {
+				body.textContent = '';
+				const fr = document.createElement('iframe');
+				fr.className = 'fx-mail-frame';
+				// no scripts (no allow-scripts): same origin only lets Fundus read the height; links open outside
+				fr.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+				fr.setAttribute('referrerpolicy', 'no-referrer');
+				fr.title = m.subject || '';
+				const fit = () => {
+					try {
+						const d = fr.contentDocument;
+						if (d && d.documentElement) {
+							fr.style.height = Math.max(120, d.documentElement.scrollHeight + 4) + 'px';
+						}
+					} catch (e) {
+						fr.style.height = '70vh';
+					}
+				};
+				fr.addEventListener('load', () => {
+					fit();
+					setTimeout(fit, 300);
+				});
+				fr.srcdoc = m.html;
+				body.appendChild(fr);
+			};
+			let textNode = null;
+			if (m.html && m.text) {
+				const sw = el('div', 'fx-mail-switch');
+				const bH = el('button', 'fx-mail-sw', 'HTML');
+				const bT = el('button', 'fx-mail-sw', tr('Text'));
+				bH.type = 'button';
+				bT.type = 'button';
+				const pick = (html) => {
+					bH.classList.toggle('fx-on', html);
+					bT.classList.toggle('fx-on', !html);
+					if (html) {
+						showHtml();
+						textNode = null;
+					} else {
+						textNode = showText();
+					}
+					if (opts.onText) {
+						opts.onText(textNode);
+					}
+				};
+				bH.addEventListener('click', () => pick(true));
+				bT.addEventListener('click', () => pick(false));
+				sw.append(bH, bT);
+				head.appendChild(sw);
+				wrap.appendChild(body);
+				// with search words: the text, where they are marked; otherwise the mail as it looks
+				pick(!opts.preferText);
+			} else {
+				wrap.appendChild(body);
+				if (m.html) {
+					showHtml();
+				} else {
+					textNode = showText();
+				}
+				if (opts.onText) {
+					opts.onText(textNode);
+				}
+			}
+			box.textContent = '';
+			box.appendChild(wrap);
+			return wrap;
+		},
+		/** The message the server gave for a failed fetch, in words for people. */
+		error(err, tr) {
+			const s = String(err && err.message ? err.message : err || '');
+			if (/gone/.test(s)) {
+				return tr('This mail is no longer on the mail server.');
+			}
+			if (/imap login/.test(s)) {
+				return tr('The mail server refused the sign-in – check the account in the personal settings.');
+			}
+			if (/imap connect/.test(s)) {
+				return tr('The mail server cannot be reached at the moment.');
+			}
+			if (/not allowed/.test(s)) {
+				return tr('E-mail accounts are switched off by the administrator.');
+			}
+			return tr('The mail could not be loaded.');
+		},
+	};
+
+	/**
 	 * The table of search inputs (1.1.1.100, Jo): a single "?" in the search field shows it, any
 	 * other input hides it – softly, under the search row. Both the app and the Fundus page.
 	 * attach(input, row, tr, cls) → isOpen(): the page skips its search while it shows.

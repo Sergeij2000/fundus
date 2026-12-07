@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.119';
+	const VERSION = '1.1.1.120';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -393,6 +393,19 @@
 		}
 		tm.end = performance.now();
 		return data;
+	}
+
+	/** One mail, fetched by the server from the mail server (1.1.1.120); the server's error text on failure. */
+	async function mailFetch(id) {
+		const res = await fetch(D.api + '/api/mail/message?id=' + id, {
+			credentials: 'same-origin', cache: 'no-store',
+			headers: { requesttoken: await csrf(), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+		});
+		const d = await res.json().catch(() => ({}));
+		if (!res.ok) {
+			throw new Error(d.error || ('HTTP ' + res.status));
+		}
+		return d;
 	}
 
 	/** POST with a JSON body (same sign-in handling as api()). */
@@ -1607,7 +1620,12 @@
 		if (h.type === 'album' && h.album) {
 			parts.push(h.album.count === 1 ? tr('1 song') : tr('{n} songs', { n: fmtN(h.album.count) }));
 		}
-		parts.push(dirOf(h.path), formatDate(h.mtime));
+		if (h.mail) {
+			// a mail (1.1.1.120): sender, account / folder, date
+			parts.push(h.mail.from, dirOf(h.path).replace(/^\//, ''), formatDate(h.mtime));
+		} else {
+			parts.push(dirOf(h.path), formatDate(h.mtime));
+		}
 		if (h.shared && h.owner) {
 			parts.push(tr('shared by {user}', { user: h.owner }));
 		}
@@ -1838,6 +1856,9 @@
 	 * PDFs and text in Fundus' viewer, Office files in Nextcloud Office; '' – in Nextcloud.
 	 */
 	function openMode(h) {
+		if (h.mail) {
+			return 'mail';   // a mail of a mail account (1.1.1.120): fetched from the mail server
+		}
 		if ((/\.(md|markdown|mdown)$/i.test(h.name) || h.type === 'code') && D.uid) {
 			return 'md';   // program files too: MiniMark shows them with syntax colours
 		}
@@ -4088,6 +4109,8 @@
 	const liveCovers = { set: (d, t) => coversRow(d, t), stop: () => {} };
 	// scanned PDFs waiting for text recognition (1.1.1.73): real numbers, like the covers
 	const ocrRow = rowRender('fa-po', 'o');
+	// mails of the mail accounts being indexed (1.1.1.120): real numbers, like the covers
+	const mailRow = rowRender('fa-pm', 'm');
 
 	/*
 	 * The list follows every change: the server notes the time of the last change to the files
@@ -4191,7 +4214,8 @@
 		const w = s.words || null;
 		const cv = s.covers || null;   // album covers being looked up (1.1.1.14): the fourth row
 		const oc = s.ocr || null;      // PDFs waiting for text recognition (1.1.1.73): the fifth row
-		if (!namesOpen && !contentOpen && !w && !cv && !oc) {
+		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
+		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml) {
 			box.hidden = true;
 			liveFiles.stop();
 			liveContent.stop();
@@ -4204,10 +4228,10 @@
 		const cD = p ? (contentOpen ? p.contentDone : p.contentTotal) : 0;
 		prog.samples = prog.samples.filter((x) => now - x.t < 600000);
 		prog.samples.push({ t: now, f: fK, c: cD, w: w ? w.done : 0 });
-		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : 'o')));
+		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : (oc ? 'o' : 'm'))));
 		const left = kind === 'f' ? eta('f', p.filesTotal - p.filesKnown)
 			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' ? eta('w', w.total - w.done) : '';
-		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition' }[kind]);
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[kind]);
 		progShort.kind = kind;
 		progShort.left = left;
 		// Opened view: all rows like on the desktop page.
@@ -4238,6 +4262,10 @@
 				// stopped after an error (1.1.1.80): the admin switches it on again
 				$('fa-po-num').textContent = tr('stopped – see the administration settings');
 			}
+		}
+		$('fa-pm-row').hidden = !ml;
+		if (ml) {
+			mailRow(ml.done, ml.total);
 		}
 		$('fa-p-eta').textContent = left;
 		$('fa-p-eta').hidden = left === '';
@@ -4989,12 +5017,12 @@
 			|| (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#fa-viewer'))) {
 			return;
 		}
-		if (viewer.mode === 'pdf' || viewer.mode === 'text') {
+		if (viewer.mode === 'pdf' || viewer.mode === 'text' || viewer.mode === 'mail') {
 			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
 		}
 	}
 	function findCan() {
-		return (viewer.mode === 'pdf' && !!viewer.pdf) || (viewer.mode === 'text' && !!viewer.text);
+		return (viewer.mode === 'pdf' && !!viewer.pdf) || ((viewer.mode === 'text' || viewer.mode === 'mail') && !!viewer.text);
 	}
 	function pdfFindToggle(open, focus = true) {
 		const q = $('fa-find-q');
@@ -5026,7 +5054,7 @@
 				viewerKeys();   // the keys to the PDF / text again
 			}
 			pdfFindClear();
-			if (viewer.mode === 'text' && viewer.text) {
+			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
 				textFind([]);
 			}
 		}
@@ -5079,7 +5107,7 @@
 		pdfQ.t = setTimeout(() => {
 			const P = viewer.pdf;
 			const terms = findTerms($('fa-find-q').value);
-			if (viewer.mode === 'text' && viewer.text) {
+			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
 				textFind(terms);
 				return;
 			}
@@ -5546,7 +5574,9 @@
 		// whole path with the file name
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
-		fitPath($('fa-viewer-sub'), h.path);
+		$('fa-viewer-share').hidden = mode === 'mail';   // a mail is not a file to send (1.1.1.120)
+		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
+		fitPath($('fa-viewer-sub'), h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
 		// the whole name and path as a tip: on hover, and on a click / tap on the (shortened) title
 		document.querySelector('.fa-viewer-titles').dataset.tip = (h.title || h.name) + (h.path ? '\n' + h.path : '');
 		if (props) {
@@ -5924,6 +5954,37 @@
 					viewerKeys();
 				}
 			}).catch(() => fail());
+		} else if (mode === 'mail') {
+			viewer.text = null;
+			loadCard(box);
+			mailFetch(h.fileId).then((m) => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				window.FundusMail.render(box, m, tr, {
+					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
+					highlight: (pre, t) => {
+						const found = highlightInto(pre, t, viewer.marks);
+						viewer.text = { pre, t };   // for the find bar
+						find.list = [];
+						found.forEach((el) => find.list.push({ group: [el] }));
+						if (find.list.length) {
+							findGo(0);
+						}
+					},
+					onText: (pre) => {
+						if (!pre) {
+							viewer.text = null;
+						}
+						mmFindUi(false);
+					},
+				});
+				viewerKeys();
+			}).catch((e) => {
+				if (seq === viewer.seq) {
+					showFail(h, window.FundusMail.error(e, tr));
+				}
+			});
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
 			fetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
@@ -5971,7 +6032,7 @@
 	 * had not caught up): open it again from its new place. Gone: close, say so, and the list drops it.
 	 */
 	async function viewerWhere(h, mode, seq) {
-		if (!h.fileId || h.whereChecked) {
+		if (!h.fileId || h.whereChecked || h.mail) {
 			return;
 		}
 		let r;

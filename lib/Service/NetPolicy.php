@@ -39,6 +39,14 @@ class NetPolicy {
 		return $this->allowed() && $this->config->getAppValue('fundus', 'covers_' . $service, $service === 'musicbrainz' ? '1' : '0') === '1';
 	}
 
+	/**
+	 * Mail accounts over IMAP (1.1.1.120): users may connect their mailboxes. Separate from the
+	 * internet switch – a mail server may as well be in the own network. Off by default.
+	 */
+	public function mailAllowed(): bool {
+		return $this->config->getAppValue('fundus', 'mail', '0') === '1';
+	}
+
 	/** Any cover service at all. */
 	public function covers(): bool {
 		foreach (self::SERVICES as $s) {
@@ -60,6 +68,7 @@ class NetPolicy {
 			'geocode' => $this->config->getAppValue('fundus', 'net_geocode', '1') === '1',
 			'geocoderUrl' => trim($this->config->getAppValue('fundus', 'geocoder_url', '')),
 			'covers' => $c,
+			'mail' => $this->mailAllowed(),
 		];
 	}
 
@@ -77,6 +86,9 @@ class NetPolicy {
 				throw new \InvalidArgumentException('invalid address');
 			}
 			$this->config->setAppValue('fundus', 'geocoder_url', $u);
+		}
+		if (array_key_exists('mail', $p)) {
+			$this->config->setAppValue('fundus', 'mail', $b($p['mail']));
 		}
 		foreach (self::SERVICES as $s) {
 			if (isset($p['covers']) && is_array($p['covers']) && array_key_exists($s, $p['covers'])) {

@@ -14,7 +14,7 @@
 
         Fundus was created with the help of Anthropic Claude Opus 5.5.
     ]]></description>
-    <version>1.1.1.119</version>
+    <version>1.1.1.120</version>
     <licence>agpl</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
@@ -38,12 +38,14 @@
         <job>OCA\Fundus\BackgroundJob\IndexJob</job>
         <job>OCA\Fundus\BackgroundJob\CoverJob</job>
         <job>OCA\Fundus\BackgroundJob\OcrJob</job>
+        <job>OCA\Fundus\BackgroundJob\MailJob</job>
     </background-jobs>
     <commands>
         <command>OCA\Fundus\Command\Scan</command>
         <command>OCA\Fundus\Command\Index</command>
         <command>OCA\Fundus\Command\Status</command>
         <command>OCA\Fundus\Command\TidyPictures</command>
+        <command>OCA\Fundus\Command\Mail</command>
     </commands>
     <settings>
         <admin>OCA\Fundus\Settings\Admin</admin>

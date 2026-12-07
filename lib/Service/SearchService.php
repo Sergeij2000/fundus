@@ -399,6 +399,11 @@ class SearchService {
 				'why' => IndexStore::reason((int)$d['status'], $d['note'] ?? null),
 				'pinned' => isset($this->pinned[(int)$fileId]),
 			];
+			if (($d['kind'] ?? '') === MailService::KIND) {
+				// a mail (1.1.1.120): its sender for the list; the path is "/<account>/<folder>/<uid>"
+				$hits[count($hits) - 1]['mail'] = ['from' => (string)($d['note'] ?? '')];
+				$hits[count($hits) - 1]['why'] = null;
+			}
 		}
 
 		$this->lap('check');
@@ -474,7 +479,7 @@ class SearchService {
 		$home = null;
 		while (count($page) < $limit && $i < count($hits)) {
 			$h = $hits[$i++];
-			if (!$h['shared']) {
+			if (!$h['shared'] && !MailService::isMail((int)$h['fileId'])) {
 				try {
 					$home ??= $this->root->getUserFolder($uid);
 					$gone = $home->getById((int)$h['fileId']) === [];
@@ -1298,6 +1303,9 @@ class SearchService {
 	 * shows a picture gets thumb '@': the list asks /api/thumb for a preview of its first picture.
 	 */
 	private function kindOf(array $d, string $path): array {
+		if (($d['kind'] ?? '') === MailService::KIND) {
+			return ['mail', null];   // an indexed mail (1.1.1.120)
+		}
 		if (($d['kind'] ?? '') !== 'clip') {
 			$type = $this->typeOf((string)$d['mimetype'], (string)$d['name']);
 			// music with a cover (1.1.0.66): '@' – the list asks /api/thumb for it

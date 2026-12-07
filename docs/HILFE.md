@@ -12,6 +12,7 @@
 1. [Erfassen](#fh-collect)
 1. [Fundus+: Webseiten direkt erfassen](#fh-plus)
 1. [Gescannte PDFs (OCR)](#fh-ocr)
+1. [E-Mail-Konten](#fh-mail)
 1. [Einstellungen](#fh-settings)
 1. [Tasten am Computer](#fh-keys)
 1. [Installieren](#fh-install)
@@ -215,6 +216,33 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 - Sah das Ergebnis nicht stimmig aus (fast leer, andere Seitenzahl, unlesbar – kleiner als das Original ist dagegen normal), liegt es zum Ansehen neben der Datei: aus „Scan.pdf“ wird „Scan.ocrmypdf\_error.pdf“. Es verschwindet, sobald das PDF später erkannt wird.
 - Nur wenn Nextcloud das Original nicht aufbewahren konnte oder das Speichern scheiterte, hält die Erkennung für alle an – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und Link zum Ordner.
 
+<a id="fh-mail"></a>
+
+## E-Mail-Konten
+
+Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T-Online, Gmail, iCloud oder einem eigenen Mailserver (IMAP). Die Mails bleiben auf dem Mailserver; Fundus legt nur einen Suchindex an.
+
+### Einrichten
+
+- Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“.
+- Du richtest dein Konto in den persönlichen Einstellungen von Nextcloud unter „Fundus“ ein: **Konto hinzufügen**, IMAP-Server, Benutzername und Passwort eintragen, dann **Verbindung testen**. Fundus zeigt deine Ordner; Posteingang und Gesendet sind vorgewählt. **Speichern**.
+- Für Gmail und iCloud brauchst du ein App-Passwort (beim Anbieter erzeugen). Konten von Microsoft (Outlook.com, Office 365) gehen noch nicht.
+- Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.
+
+### Indizieren
+
+- Fundus liest im Hintergrund Absender, Empfänger, Betreff, Datum und Text jeder Mail – ohne Anhänge; nur deren Namen lassen sich suchen. Die neuesten Mails kommen zuerst.
+- Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails.
+- Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Am Mailserver ändert Fundus nichts – auch nicht, ob eine Mail gelesen ist.
+- Ein Konto entfernen nimmt alle seine Mails aus dem Index.
+
+### Suchen und lesen
+
+- Mails erscheinen in den Suchergebnissen zwischen deinen Dateien, mit Absender, Konto und Ordner. Alle Suchregeln gelten, z. B. *rechnung nach:2025*.
+- Ohne Suchwort zeigt die Liste nur Dateien – sonst würden tausende Mails die neuesten Dateien verdrängen. Wähle im Filter **E-Mail**, um nur Mails zu sehen.
+- Antippen holt die Mail frisch vom Mailserver: Kopf, Text und die Namen der Anhänge (die Anhänge selbst bleiben auf dem Server). HTML-Mails werden abgeschottet angezeigt – ohne Programme und ohne nachgeladene Bilder, damit der Absender nicht erfährt, dass du sie geöffnet hast. Mit **HTML | Text** schaltest du um; nach einer Suche erscheint zuerst der Text mit markierten Suchwörtern.
+- Auch Mails kannst du mit dem Stern zu Favoriten machen.
+
 <a id="fh-settings"></a>
 
 ## Einstellungen
@@ -224,7 +252,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 - **Albumcover aus dem Internet**: siehe [Musik](#fh-music).
 - Ortsnamen und Albumcover gibt es nur, wenn ein Administrator sie in den Nextcloud-Verwaltungseinstellungen unter „Fundus“ erlaubt; sonst sind die Schalter ausgegraut („Vom Administrator abgeschaltet“).
 - Auf der Nextcloud-Seite: **Ausnahmen** legen fest, welche Dateien und Ordner Fundus nicht einliest. **Dateien neu einlesen** bringt die Suche auf den neuesten Stand.
-- Persönliche Einstellungen von Nextcloud → „Fundus“: deine Texterkennung (siehe [Gescannte PDFs](#fh-ocr)).
+- Persönliche Einstellungen von Nextcloud → „Fundus“: deine Texterkennung (siehe [Gescannte PDFs](#fh-ocr)) und deine [E-Mail-Konten](#fh-mail).
 
 <a id="fh-keys"></a>
 

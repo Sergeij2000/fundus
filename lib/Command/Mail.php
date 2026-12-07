@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Command;
+
+use OCA\Fundus\Service\MailService;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * occ fundus:mail [user] [--minutes=N] (1.1.1.120): the mail accounts and how far indexing is;
+ * with --minutes new mails are indexed now (otherwise the background job does it every 5 minutes).
+ */
+class Mail extends Command {
+	public function __construct(private MailService $mail) {
+		parent::__construct();
+	}
+
+	protected function configure(): void {
+		$this->setName('fundus:mail')
+			->setDescription('Show the mail accounts and index their new mails now (with --minutes)')
+			->addArgument('user', InputArgument::OPTIONAL, 'User ID (default: all users)')
+			->addOption('minutes', 'm', InputOption::VALUE_REQUIRED, 'Index for at most this many minutes', '0');
+	}
+
+	protected function execute(InputInterface $input, OutputInterface $output): int {
+		if (!$this->mail->allowed()) {
+			$output->writeln('<error>Mail accounts are switched off (Administration settings → Fundus).</error>');
+			return 1;
+		}
+		$uid = $input->getArgument('user');
+		$min = (float)$input->getOption('minutes');
+		if ($min > 0) {
+			$t = microtime(true);
+			$n = $this->mail->run($t + $min * 60, $uid !== null ? (string)$uid : null);
+			$output->writeln(sprintf('Indexed %d mails in %d s.', $n, (int)(microtime(true) - $t)));
+		}
+		foreach ($this->mail->allAccounts($uid !== null ? (string)$uid : null) as $a) {
+			$output->writeln(sprintf('%s · %s (%s@%s:%d) · %d of %d mails%s%s', $a['user'], $a['label'], $a['username'], $a['host'], $a['port'],
+				$a['done'], $a['total'], $a['enabled'] ? '' : ' · off', $a['error'] ? ' · ERROR ' . $a['error'] : ''));
+		}
+		return 0;
+	}
+}

@@ -351,6 +351,8 @@ class QueueService {
 				->leftJoin('d', 'filecache', 'f', $qb->expr()->eq('f.fileid', 'd.file_id'))
 				->leftJoin('f', 'storages', 's', $qb->expr()->eq('s.numeric_id', 'f.storage'))
 				->where($qb->expr()->gt('d.file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				// files only: indexed mails (1.1.1.120) have no file
+				->andWhere($qb->expr()->lt('d.file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))
 				->orderBy('d.file_id', 'ASC')
 				->setMaxResults(1000);
 			$r = $qb->executeQuery();

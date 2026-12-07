@@ -250,6 +250,57 @@ class ApiController extends Controller {
 		}
 	}
 
+	// ------------------------------------------------------------------ mail accounts (1.1.1.120)
+
+	private function mailCall(callable $fn): JSONResponse {
+		return $this->collectCall(function ($uid) use ($fn) {
+			$mail = \OCP\Server::get(\OCA\Fundus\Service\MailService::class);
+			if (!$mail->allowed()) {
+				throw new \InvalidArgumentException('mail not allowed');
+			}
+			try {
+				return $fn($uid, $mail);
+			} catch (\OCA\Fundus\Service\Imap\ImapException $e) {
+				// the mail server's own words: wrong password, unknown server …
+				throw new \InvalidArgumentException('imap ' . $e->kind . ': ' . $e->getMessage());
+			}
+		});
+	}
+
+	#[NoAdminRequired]
+	public function mailAccounts(): JSONResponse {
+		return $this->mailCall(fn ($uid, $mail) => ['accounts' => $mail->accounts($uid)]);
+	}
+
+	#[NoAdminRequired]
+	public function saveMailAccount(): JSONResponse {
+		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'label', 'host', 'port', 'security', 'username', 'password', 'folders', 'enabled']));
+		return $this->mailCall(function ($uid, $mail) use ($p) {
+			$a = $mail->saveAccount($uid, $p);
+			return ['account' => $a, 'accounts' => $mail->accounts($uid)];
+		});
+	}
+
+	#[NoAdminRequired]
+	public function deleteMailAccount(int $id = 0): JSONResponse {
+		return $this->mailCall(function ($uid, $mail) use ($id) {
+			$mail->deleteAccount($uid, $id);
+			return ['accounts' => $mail->accounts($uid)];
+		});
+	}
+
+	#[NoAdminRequired]
+	public function testMailAccount(): JSONResponse {
+		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'host', 'port', 'security', 'username', 'password']));
+		return $this->mailCall(fn ($uid, $mail) => $mail->test($uid, $p));
+	}
+
+	/** One mail for display, fetched from the mail server now (only the user's own). */
+	#[NoAdminRequired]
+	public function mailMessage(int $id = 0): JSONResponse {
+		return $this->mailCall(fn ($uid, $mail) => $mail->message($uid, $id));
+	}
+
 	/** Folders collected into lately; page = web pages can be saved on this server. */
 	#[NoAdminRequired]
 	public function collectFolders(): JSONResponse {
@@ -295,6 +346,9 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function exists(int $id = 0): JSONResponse {
 		return $this->collectCall(function ($uid) use ($id) {
+			if (\OCA\Fundus\Service\MailService::isMail($id)) {
+				return ['exists' => true];   // a mail (1.1.1.120): opening it asks the mail server
+			}
 			$home = $this->root->getUserFolder($uid);
 			$node = $id > 0 ? ($home->getById($id)[0] ?? null) : null;
 			if ($node === null) {

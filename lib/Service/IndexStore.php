@@ -662,8 +662,13 @@ class IndexStore {
 		}
 		// Narrow down in the database where the kind follows from the MIME type alone.
 		// Several kinds ("image,video"): only if every one of them follows from the MIME type.
-		$likes = ['folder' => 'httpd/unix-directory', 'video' => 'video/%', 'audio' => 'audio/%', 'image' => 'image/%', 'pdf' => 'application/pdf'];
+		$likes = ['folder' => 'httpd/unix-directory', 'video' => 'video/%', 'audio' => 'audio/%', 'image' => 'image/%', 'pdf' => 'application/pdf', 'mail' => 'message/%'];
 		$kinds = SearchService::typeList($type);
+		// indexed mails (1.1.1.120) only when the kind "E-mail" is chosen – thousands of mails would
+		// otherwise push the newest files out of the list
+		if (!in_array('mail', $kinds, true)) {
+			$qb->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)));
+		}
 		$byName = in_array('names', $kinds, true);
 		if (in_array('unread', $kinds, true)) {
 			// contents could not be read (a condition, combines with kinds like "names")
@@ -921,7 +926,9 @@ class IndexStore {
 
 	public function countDocs(?string $owner = null, ?int $status = null): int {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs');
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+			// files only: indexed mails (1.1.1.120) have their own progress
+			->where($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)));
 		if ($owner !== null) {
 			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
 		}
@@ -944,9 +951,10 @@ class IndexStore {
 		$qb->select('mimetype', 'status')
 			->selectAlias($qb->func()->count('*'), 'cnt')
 			->from('fundus_docs')
+			->where($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))   // files only (1.1.1.120)
 			->groupBy('mimetype', 'status');
 		if ($owner !== null) {   // null: all users (admin page, 1.1.1.104)
-			$qb->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
 		}
 		$r = $qb->executeQuery();
 		$out = [];

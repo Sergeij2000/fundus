@@ -95,7 +95,7 @@ git -C "$REPO" fetch -q origin 2>/dev/null || true
 SC_OLD="$(cd "$REPO" && git show origin/deploy:manifest.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("shortcut_fp",""))' 2>/dev/null || true)"
 SC_NOTE=""
 if [ -n "$SC_OLD" ] && [ "$SC_OLD" != "$SC_FP" ]; then
-    SC_NOTE="The iPhone shortcut has changed – run update_fundus.sh once on the Mac so that it is signed again."
+    SC_NOTE="The iPhone shortcut has changed – run update_fundus.sh once on a Mac so that it is signed again."
     say "  NOTE: $SC_NOTE"
 fi
 

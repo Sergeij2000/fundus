@@ -61,7 +61,11 @@ class PinService {
 
 	/** Pins or unpins one entry the user can reach. @return array{pinned:bool, rev:int} */
 	public function set(string $uid, int $fileId, bool $on): array {
-		if ($fileId <= 0 || $this->root->getUserFolder($uid)->getById($fileId) === []) {
+		// a mail (1.1.1.120): its index entry must be the user's own; a file: it must be there for him
+		$exists = MailService::isMail($fileId)
+			? (($d = $this->store->getDoc($fileId)) !== null && (string)$d['owner'] === $uid)
+			: $fileId > 0 && $this->root->getUserFolder($uid)->getById($fileId) !== [];
+		if (!$exists) {
 			throw new \InvalidArgumentException('not found');
 		}
 		$qb = $this->db->getQueryBuilder();

@@ -53,3 +53,15 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 	#fundus-admin .fundus-all-bar { grid-column: 1 / -1; order: 3; }
 	#fundus-admin .fundus-all-done .fundus-all-bar { display: none; }
 }
+/* Mail accounts (personal settings, 1.1.1.120) */
+#fundus-mail .fundus-mail-acct { border: 1px solid var(--color-border); border-radius: var(--border-radius-large, 10px); padding: 10px 14px; margin: 8px 0; max-width: 640px; }
+#fundus-mail .fundus-mail-acct-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+#fundus-mail .fundus-mail-acct-who { color: var(--color-text-maxcontrast); }
+#fundus-mail .fundus-admin-hint { margin-left: 0; }
+#fundus-mail .fundus-mail-err { color: var(--color-error); }
+#fundus-mail .fundus-mail-btns { margin-top: 6px; display: flex; gap: 8px; }
+#fundus-mail .fundus-mail-danger { color: var(--color-error); border-color: var(--color-error); }
+#fundus-mail .fundus-mail-form { max-width: 640px; border: 1px solid var(--color-border); border-radius: var(--border-radius-large, 10px); padding: 6px 14px 10px; margin: 8px 0; }
+#fundus-mail .fundus-mail-form input[type=text], #fundus-mail .fundus-mail-form input[type=password] { width: 320px; max-width: 100%; }
+#fundus-mail .fundus-mail-port { width: 90px; }
+#fundus-mail .fundus-mail-folder { margin: 2px 0; }

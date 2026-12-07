@@ -1,0 +1,673 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCA\Fundus\Service\Imap\ImapClient;
+use OCA\Fundus\Service\Imap\ImapException;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\Security\ICrypto;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Mail accounts over IMAP (1.1.1.120, Jo): Fundus keeps only an index of the mails – sender,
+ * recipients, subject, date and the text (no attachments). The mail itself is fetched from the
+ * mail server when it is opened, read-only (EXAMINE, BODY.PEEK: nothing changes on the server).
+ *
+ * Each indexed mail is an entry in fundus_docs with the file id BASE + its row in fundus_mail, so
+ * the search finds it like a file: kind 'imap', path "/<account>/<folder>/<uid>", name = subject,
+ * note = the sender (shown in the list). The administrator allows the feature at all
+ * (Administration settings → Fundus); each user adds accounts in the personal settings.
+ */
+class MailService {
+	/** File ids from here on are mails (Nextcloud's own file ids stay far below). */
+	public const BASE = 1000000000000000;
+	public const MIME = 'message/x-fundus-imap';
+	public const KIND = 'imap';
+	/** Text kept per mail in the index (characters) */
+	private const MAX_TEXT = 20000;
+	/** Bytes fetched of a text part for the index; for display more */
+	private const PART_INDEX = 200000;
+	private const PART_SHOW = 2000000;
+	private const BATCH = 40;
+
+	public function __construct(
+		private IDBConnection $db,
+		private IConfig $config,
+		private ICrypto $crypto,
+		private IndexStore $store,
+		private Indexer $indexer,
+		private NetPolicy $net,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	public static function isMail(int $fileId): bool {
+		return $fileId >= self::BASE;
+	}
+
+	public function allowed(): bool {
+		return $this->net->mailAllowed();
+	}
+
+	// ------------------------------------------------------------------ accounts
+
+	/** The user's accounts, without their passwords. */
+	public function accounts(string $uid): array {
+		$out = [];
+		foreach ($this->rows($uid) as $a) {
+			$out[] = $this->publicAccount($a);
+		}
+		return $out;
+	}
+
+	private function rows(?string $uid = null, ?int $id = null): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from('fundus_mail_acct')->orderBy('id', 'ASC');
+		if ($uid !== null) {
+			$qb->andWhere($qb->expr()->eq('user_id', $qb->createNamedParameter($uid)));
+		}
+		if ($id !== null) {
+			$qb->andWhere($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		}
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		return $rows;
+	}
+
+	private function publicAccount(array $a): array {
+		$state = json_decode((string)($a['state'] ?? ''), true) ?: [];
+		[$done, $total] = $this->counts((int)$a['id']);
+		return [
+			'id' => (int)$a['id'], 'label' => (string)$a['label'], 'host' => (string)$a['host'], 'port' => (int)$a['port'],
+			'security' => (string)$a['security'], 'username' => (string)$a['username'], 'hasPassword' => (string)($a['secret'] ?? '') !== '',
+			'folders' => json_decode((string)($a['folders'] ?? ''), true) ?: [], 'enabled' => (int)$a['enabled'] === 1,
+			'error' => $state['error'] ?? null, 'errorAt' => $state['errorAt'] ?? null, 'lastSync' => $state['lastSync'] ?? null,
+			'done' => $done, 'total' => $total,
+		];
+	}
+
+	/** Indexed mails and mails on the server (last count) of one account. */
+	private function counts(int $acctId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('b.id', 'b.total')->from('fundus_mail_box', 'b')
+			->where($qb->expr()->eq('b.acct_id', $qb->createNamedParameter($acctId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$boxes = $r->fetchAll();
+		$r->closeCursor();
+		$total = 0;
+		$ids = [];
+		foreach ($boxes as $b) {
+			$total += (int)$b['total'];
+			$ids[] = (int)$b['id'];
+		}
+		$done = 0;
+		if ($ids !== []) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select($qb->func()->count('*'))->from('fundus_mail')
+				->where($qb->expr()->in('box_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			$done = (int)$r->fetchOne();
+			$r->closeCursor();
+		}
+		return [$done, max($total, $done)];
+	}
+
+	/**
+	 * Adds or changes an account. Without a new password the stored one stays.
+	 *
+	 * @return array the account as accounts() shows it
+	 */
+	public function saveAccount(string $uid, array $p): array {
+		$id = (int)($p['id'] ?? 0);
+		$old = $id > 0 ? ($this->rows($uid, $id)[0] ?? null) : null;
+		if ($id > 0 && $old === null) {
+			throw new \InvalidArgumentException('unknown account');
+		}
+		$host = trim((string)($p['host'] ?? $old['host'] ?? ''));
+		if (!preg_match('/^[A-Za-z0-9.\-\[\]:]+$/', $host)) {
+			throw new \InvalidArgumentException('invalid server');
+		}
+		$security = (string)($p['security'] ?? $old['security'] ?? 'ssl');
+		if (!in_array($security, ['ssl', 'starttls', 'none'], true)) {
+			throw new \InvalidArgumentException('invalid security');
+		}
+		$port = (int)($p['port'] ?? $old['port'] ?? ($security === 'ssl' ? 993 : 143));
+		if ($port < 1 || $port > 65535) {
+			throw new \InvalidArgumentException('invalid port');
+		}
+		$user = trim((string)($p['username'] ?? $old['username'] ?? ''));
+		if ($user === '') {
+			throw new \InvalidArgumentException('user missing');
+		}
+		$label = trim((string)($p['label'] ?? $old['label'] ?? ''));
+		$label = mb_substr($label !== '' ? $label : $user, 0, 100, 'UTF-8');
+		$label = str_replace('/', '-', $label);
+		$folders = array_key_exists('folders', $p) ? array_values(array_unique(array_filter(array_map('strval', (array)$p['folders']), fn ($f) => $f !== '' && strlen($f) <= 255)))
+			: (json_decode((string)($old['folders'] ?? ''), true) ?: []);
+		$pass = array_key_exists('password', $p) && (string)$p['password'] !== '' ? (string)$p['password'] : null;
+		if ($old === null && $pass === null) {
+			throw new \InvalidArgumentException('password missing');
+		}
+		$enabled = array_key_exists('enabled', $p) ? ($p['enabled'] === true || $p['enabled'] === 1 || $p['enabled'] === '1' || $p['enabled'] === 'true') : ($old === null || (int)$old['enabled'] === 1);
+		$values = [
+			'label' => $label, 'host' => $host, 'port' => $port, 'security' => $security, 'username' => $user,
+			'folders' => json_encode($folders), 'enabled' => $enabled ? 1 : 0,
+		];
+		if ($pass !== null) {
+			$values['secret'] = $this->crypto->encrypt($pass);
+		}
+		$qb = $this->db->getQueryBuilder();
+		if ($old === null) {
+			$qb->insert('fundus_mail_acct');
+			foreach ($values + ['user_id' => $uid, 'created' => time(), 'state' => '{}'] as $k => $v) {
+				$qb->setValue($k, $qb->createNamedParameter($v, is_int($v) ? IQueryBuilder::PARAM_INT : IQueryBuilder::PARAM_STR));
+			}
+			$qb->executeStatement();
+			$id = (int)$qb->getLastInsertId();
+		} else {
+			$qb->update('fundus_mail_acct');
+			foreach ($values as $k => $v) {
+				$qb->set($k, $qb->createNamedParameter($v, is_int($v) ? IQueryBuilder::PARAM_INT : IQueryBuilder::PARAM_STR));
+			}
+			// a new server or user: the error of the old one is gone
+			$qb->set('state', $qb->createNamedParameter(json_encode(['lastSync' => (json_decode((string)$old['state'], true) ?: [])['lastSync'] ?? null])))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			// another server or user: the old index is of another mailbox
+			if ($old['host'] !== $host || $old['username'] !== $user) {
+				$this->purgeAccount($id, false);
+			} elseif ($old['label'] !== $label) {
+				$this->relabel($id, $label);
+			}
+		}
+		return $this->publicAccount($this->rows($uid, $id)[0]);
+	}
+
+	/** Removes an account and everything Fundus knows of its mails. */
+	public function deleteAccount(string $uid, int $id): void {
+		if ($this->rows($uid, $id) === []) {
+			throw new \InvalidArgumentException('unknown account');
+		}
+		$this->purgeAccount($id, true);
+	}
+
+	/**
+	 * Signs in and lists the folders – for "Test connection" (with the typed values; a stored
+	 * account's password is used when none is typed).
+	 *
+	 * @return array{folders:array,suggest:string[]}
+	 */
+	public function test(string $uid, array $p): array {
+		$id = (int)($p['id'] ?? 0);
+		$old = $id > 0 ? ($this->rows($uid, $id)[0] ?? null) : null;
+		$pass = (string)($p['password'] ?? '') !== '' ? (string)$p['password'] : ($old !== null ? $this->secret($old) : '');
+		$security = (string)($p['security'] ?? $old['security'] ?? 'ssl');
+		$c = new ImapClient(20);
+		try {
+			$c->connect(trim((string)($p['host'] ?? $old['host'] ?? '')), (int)($p['port'] ?? $old['port'] ?? 993),
+				in_array($security, ['ssl', 'starttls', 'none'], true) ? $security : 'ssl', trim((string)($p['username'] ?? $old['username'] ?? '')), $pass, true, self::caFile());
+			$folders = $c->folders();
+		} finally {
+			$c->close();
+		}
+		$list = [];
+		$suggest = [];
+		foreach ($folders as $f) {
+			if (in_array('\\noselect', $f['flags'], true) || in_array('\\nonexistent', $f['flags'], true)) {
+				continue;
+			}
+			$special = '';
+			foreach (['\\sent' => 'sent', '\\trash' => 'trash', '\\junk' => 'junk', '\\drafts' => 'drafts', '\\archive' => 'archive', '\\all' => 'all'] as $flag => $name) {
+				if (in_array($flag, $f['flags'], true)) {
+					$special = $name;
+				}
+			}
+			if (strtoupper($f['raw']) === 'INBOX') {
+				$special = 'inbox';
+			}
+			$list[] = ['raw' => $f['raw'], 'name' => self::displayFolder($f), 'special' => $special];
+			if ($special === 'inbox' || $special === 'sent') {
+				$suggest[] = $f['raw'];
+			}
+		}
+		usort($list, fn ($a, $b) => (($b['special'] === 'inbox') <=> ($a['special'] === 'inbox')) ?: strnatcasecmp($a['name'], $b['name']));
+		return ['folders' => $list, 'suggest' => $suggest];
+	}
+
+	private static function displayFolder(array $f): string {
+		$n = $f['name'];
+		if ($f['delim'] !== '' && $f['delim'] !== '/') {
+			$n = str_replace($f['delim'], '/', $n);
+		}
+		return strtoupper($n) === 'INBOX' ? 'INBOX' : $n;
+	}
+
+	private function secret(array $a): string {
+		try {
+			return $this->crypto->decrypt((string)($a['secret'] ?? ''));
+		} catch (\Throwable $e) {
+			return '';
+		}
+	}
+
+	private function connect(array $a): ImapClient {
+		$c = new ImapClient(30);
+		$c->connect((string)$a['host'], (int)$a['port'], (string)$a['security'], (string)$a['username'], $this->secret($a), true, self::caFile());
+		return $c;
+	}
+
+	/** Nextcloud's certificate list, for the TLS check of mail servers. */
+	private static function caFile(): string {
+		return class_exists('\OC') && isset(\OC::$SERVERROOT) ? \OC::$SERVERROOT . '/resources/config/ca-bundle.crt' : '';
+	}
+
+	private function setState(int $id, array $change): void {
+		$row = $this->rows(null, $id)[0] ?? null;
+		if ($row === null) {
+			return;
+		}
+		$state = array_merge(json_decode((string)($row['state'] ?? ''), true) ?: [], $change);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_mail_acct')->set('state', $qb->createNamedParameter(json_encode($state)))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	// ------------------------------------------------------------------ indexing
+
+	/**
+	 * Indexes new mails of all accounts until $deadline (background job, occ fundus:mail).
+	 *
+	 * @return int mails indexed
+	 */
+	public function run(float $deadline, ?string $onlyUid = null): int {
+		if (!$this->allowed()) {
+			return 0;
+		}
+		// one run at a time (cron and occ could meet)
+		$lock = (int)$this->config->getAppValue('fundus', 'mail_lock', '0');
+		if ($lock > time() - 900) {
+			return 0;
+		}
+		$this->config->setAppValue('fundus', 'mail_lock', (string)time());
+		$n = 0;
+		try {
+			foreach ($this->rows($onlyUid) as $a) {
+				if ((int)$a['enabled'] !== 1 || microtime(true) > $deadline) {
+					continue;
+				}
+				$n += $this->syncAccount($a, $deadline);
+			}
+		} finally {
+			$this->config->setAppValue('fundus', 'mail_lock', '0');
+		}
+		return $n;
+	}
+
+	private function syncAccount(array $a, float $deadline): int {
+		$id = (int)$a['id'];
+		$n = 0;
+		try {
+			$c = $this->connect($a);
+		} catch (ImapException $e) {
+			$this->setState($id, ['error' => $e->kind . ': ' . $e->getMessage(), 'errorAt' => time()]);
+			return 0;
+		}
+		try {
+			$all = $c->folders();
+			$byRaw = [];
+			foreach ($all as $f) {
+				$byRaw[$f['raw']] = $f;
+			}
+			$chosen = json_decode((string)($a['folders'] ?? ''), true) ?: [];
+			if ($chosen === []) {
+				// nothing chosen yet: the inbox and the sent mails
+				foreach ($all as $f) {
+					if (strtoupper($f['raw']) === 'INBOX' || in_array('\\sent', $f['flags'], true)) {
+						$chosen[] = $f['raw'];
+					}
+				}
+			}
+			// folders no longer chosen (or gone on the server): their mails leave the index
+			foreach ($this->boxes($id) as $b) {
+				if (!in_array((string)$b['folder'], $chosen, true) || !isset($byRaw[(string)$b['folder']])) {
+					$this->purgeBox((int)$b['id']);
+				}
+			}
+			foreach ($chosen as $raw) {
+				if (!isset($byRaw[$raw]) || microtime(true) > $deadline) {
+					continue;
+				}
+				$n += $this->syncBox($c, $a, $byRaw[$raw], $deadline);
+			}
+			$this->setState($id, ['error' => null, 'errorAt' => null, 'lastSync' => time()]);
+		} catch (ImapException $e) {
+			$this->setState($id, ['error' => $e->kind . ': ' . $e->getMessage(), 'errorAt' => time()]);
+			$this->logger->info('Fundus mail: ' . $a['host'] . ': ' . $e->getMessage(), ['app' => 'fundus']);
+		} finally {
+			$c->close();
+		}
+		return $n;
+	}
+
+	private function boxes(int $acctId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from('fundus_mail_box')->where($qb->expr()->eq('acct_id', $qb->createNamedParameter($acctId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		return $rows;
+	}
+
+	/**
+	 * One folder: new mails first (above "top"), then older ones downwards (below "low") until
+	 * all are in – so the newest mails can be found first. Mails gone from the server leave the
+	 * index; a new UIDVALIDITY (the server renumbered the folder) starts the folder anew.
+	 */
+	private function syncBox(ImapClient $c, array $a, array $folder, float $deadline): int {
+		$acctId = (int)$a['id'];
+		$info = $c->examine($folder['raw']);
+		$box = null;
+		foreach ($this->boxes($acctId) as $b) {
+			if ((string)$b['folder'] === $folder['raw']) {
+				$box = $b;
+			}
+		}
+		if ($box !== null && (int)$box['validity'] !== $info['validity']) {
+			$this->purgeBox((int)$box['id']);
+			$box = null;
+		}
+		if ($box === null) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('fundus_mail_box')->values([
+				'acct_id' => $qb->createNamedParameter($acctId, IQueryBuilder::PARAM_INT),
+				'folder' => $qb->createNamedParameter($folder['raw']),
+				'validity' => $qb->createNamedParameter($info['validity'], IQueryBuilder::PARAM_INT),
+				'top' => $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT),
+				'low' => $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT),
+				'updated' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
+			])->executeStatement();
+			$box = ['id' => (int)$qb->getLastInsertId(), 'top' => 0, 'low' => 0];
+		}
+		$boxId = (int)$box['id'];
+		$uids = $info['exists'] > 0 ? $c->allUids() : [];
+		// what the index has of this folder: gone from the server → out of the index
+		$known = $this->knownUids($boxId);
+		$gone = array_diff_key($known, array_flip($uids));
+		if ($gone !== []) {
+			$this->removeMails(array_values($gone));
+		}
+		$top = (int)$box['top'];
+		$low = (int)$box['low'];
+		if ($top === 0 && $uids !== []) {
+			// a new folder: start at its newest mail and work downwards
+			$top = (int)end($uids);
+			$low = $top + 1;
+		}
+		$this->saveBox($boxId, ['total' => count($uids), 'top' => $top, 'low' => $low]);
+		$label = (string)$a['label'];
+		$path = '/' . $label . '/' . self::displayFolder($folder);
+		$n = 0;
+		// new mails (above top), oldest of them first
+		$new = array_values(array_filter($uids, fn ($u) => $u > $top && !isset($known[$u])));
+		foreach (array_chunk($new, self::BATCH) as $chunk) {
+			if (microtime(true) > $deadline) {
+				return $n;
+			}
+			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk);
+			$top = max($top, (int)end($chunk));
+			$this->saveBox($boxId, ['top' => $top]);
+		}
+		// older mails (below low), newest of them first
+		$old = array_reverse(array_values(array_filter($uids, fn ($u) => $u < $low && !isset($known[$u]))));
+		foreach (array_chunk($old, self::BATCH) as $chunk) {
+			if (microtime(true) > $deadline) {
+				return $n;
+			}
+			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk);
+			$low = min($low, (int)end($chunk));
+			$this->saveBox($boxId, ['low' => $low]);
+		}
+		return $n;
+	}
+
+	private function saveBox(int $id, array $v): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_mail_box')->set('updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT));
+		foreach ($v as $k => $x) {
+			$qb->set($k, $qb->createNamedParameter((int)$x, IQueryBuilder::PARAM_INT));
+		}
+		$qb->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	/** @return array<int,int> uid => row id */
+	private function knownUids(int $boxId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'uid')->from('fundus_mail')->where($qb->expr()->eq('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[(int)$row['uid']] = (int)$row['id'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** Reads some mails (envelope, structure, text parts) and puts them into the index. */
+	private function indexBatch(ImapClient $c, string $uid, int $boxId, string $path, array $uids): int {
+		$metas = $c->fetchMeta($uids);
+		$n = 0;
+		foreach ($uids as $u) {
+			$m = $metas[$u] ?? null;
+			if ($m === null) {
+				continue;   // deleted meanwhile
+			}
+			$parts = ImapClient::textParts(ImapClient::leaves($m['structure']));
+			$text = '';
+			try {
+				$want = $parts['plain'] !== [] ? $parts['plain'] : $parts['html'];
+				$got = $c->fetchSections($u, array_map(fn ($p) => $p['section'], $want), self::PART_INDEX);
+				foreach ($want as $p) {
+					$t = ImapClient::decodePart($got[$p['section']] ?? '', $p);
+					$text .= ($p['subtype'] === 'html' ? self::htmlToText($t) : $t) . "\n";
+				}
+			} catch (ImapException $e) {
+				if ($e->kind === 'connect') {
+					throw $e;
+				}
+				$text = '';   // a part the server would not give: the mail with its header only
+			}
+			$text = mb_substr(trim((string)preg_replace('/[ \t]+/u', ' ', $text)), 0, self::MAX_TEXT, 'UTF-8');
+			$env = $m['envelope'];
+			$from = ImapClient::addrLine($env['from']);
+			$meta = 'From: ' . $from . "\nTo: " . ImapClient::addrLine($env['to']) . ($env['cc'] !== [] ? "\nCc: " . ImapClient::addrLine($env['cc']) : '');
+			$names = array_map(fn ($x) => $x['name'], $parts['attachments']);
+			if ($names !== []) {
+				$meta .= "\nAttachments: " . implode(', ', $names);   // their names can be searched for
+			}
+			$subject = $env['subject'] !== '' ? $env['subject'] : '–';
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('fundus_mail')->values([
+				'box_id' => $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT),
+				'uid' => $qb->createNamedParameter($u, IQueryBuilder::PARAM_INT),
+			]);
+			try {
+				$qb->executeStatement();
+			} catch (\OCP\DB\Exception $e) {
+				continue;   // already there (a second run at the same time)
+			}
+			$rowId = (int)$qb->getLastInsertId();
+			$fileId = self::BASE + $rowId;
+			// "/<account>/<folder>/<uid>": the folder is its "directory", the uid keeps each mail apart
+			// (the lists mark "opened last" by path)
+			$docPath = $path . '/' . $u;
+			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text, 'meta' => $meta]);
+			$this->store->saveDoc([
+				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
+				'size' => $m['size'], 'mtime' => $env['date'] ?: ($m['internal'] ?: time()), 'title' => $subject, 'tags' => '',
+				'content' => trim($text . "\n\n" . $meta), 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
+				'kind' => self::KIND, 'thumb' => null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
+			], $weights);
+			$n++;
+		}
+		return $n;
+	}
+
+	private static function htmlToText(string $s): string {
+		$s = preg_replace('/<(script|style|head|noscript)[^>]*>.*?<\/\1>/is', ' ', $s) ?? $s;
+		$s = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/i', "\n", $s) ?? $s;
+		return html_entity_decode(strip_tags($s), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+
+	// ------------------------------------------------------------------ removing
+
+	/** @param int[] $rowIds rows of fundus_mail */
+	private function removeMails(array $rowIds): void {
+		foreach (array_chunk($rowIds, 500) as $chunk) {
+			$this->store->removeDocs(array_map(fn ($r) => self::BASE + $r, $chunk));
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete('fundus_mail')->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+		}
+		$this->store->markChanged();
+	}
+
+	private function purgeBox(int $boxId): void {
+		$this->removeMails(array_values($this->knownUids($boxId)));
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_mail_box')->where($qb->expr()->eq('id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	private function purgeAccount(int $id, bool $andAccount): void {
+		foreach ($this->boxes($id) as $b) {
+			$this->purgeBox((int)$b['id']);
+		}
+		if ($andAccount) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete('fundus_mail_acct')->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+		}
+	}
+
+	/** A new account name: the path of its index entries follows ("/<name>/<folder>"). */
+	private function relabel(int $id, string $label): void {
+		foreach ($this->boxes($id) as $b) {
+			$rows = array_values($this->knownUids((int)$b['id']));
+			foreach (array_chunk($rows, 500) as $chunk) {
+				$docs = $this->store->docs(array_map(fn ($r) => self::BASE + $r, $chunk));
+				foreach ($docs as $fid => $d) {
+					$p = (string)$d['path'];
+					$rest = ($i = strpos($p, '/', 1)) !== false ? substr($p, $i) : '';
+					$qb = $this->db->getQueryBuilder();
+					$qb->update('fundus_docs')->set('path', $qb->createNamedParameter('/' . $label . $rest))
+						->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fid, IQueryBuilder::PARAM_INT)))->executeStatement();
+				}
+			}
+		}
+		$this->store->markChanged();
+	}
+
+	// ------------------------------------------------------------------ reading one mail
+
+	/**
+	 * One mail for display, fetched from the mail server now: header, text and HTML (no
+	 * attachments – only their names). Only the owner's own mails.
+	 */
+	public function message(string $uid, int $fileId): array {
+		if (!self::isMail($fileId)) {
+			throw new \InvalidArgumentException('not a mail');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('m.uid', 'b.folder', 'a.id')
+			->from('fundus_mail', 'm')
+			->innerJoin('m', 'fundus_mail_box', 'b', $qb->expr()->eq('b.id', 'm.box_id'))
+			->innerJoin('b', 'fundus_mail_acct', 'a', $qb->expr()->eq('a.id', 'b.acct_id'))
+			->where($qb->expr()->eq('m.id', $qb->createNamedParameter($fileId - self::BASE, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('a.user_id', $qb->createNamedParameter($uid)));
+		$r = $qb->executeQuery();
+		$row = $r->fetch();
+		$r->closeCursor();
+		if (!$row) {
+			throw new \InvalidArgumentException('not found');
+		}
+		$a = $this->rows($uid, (int)$row['id'])[0];
+		$c = $this->connect($a);
+		try {
+			$c->examine((string)$row['folder']);
+			$metas = $c->fetchMeta([(int)$row['uid']]);
+			$m = $metas[(int)$row['uid']] ?? null;
+			if ($m === null) {
+				// deleted on the server meanwhile: out of the index too
+				$this->removeMails([$fileId - self::BASE]);
+				throw new \InvalidArgumentException('gone');
+			}
+			$parts = ImapClient::textParts(ImapClient::leaves($m['structure']));
+			$want = array_merge($parts['plain'], $parts['html']);
+			$got = $c->fetchSections((int)$row['uid'], array_map(fn ($p) => $p['section'], $want), self::PART_SHOW);
+		} finally {
+			$c->close();
+		}
+		$plain = '';
+		$html = '';
+		foreach ($parts['plain'] as $p) {
+			$plain .= ImapClient::decodePart($got[$p['section']] ?? '', $p) . "\n";
+		}
+		foreach ($parts['html'] as $p) {
+			$html .= ImapClient::decodePart($got[$p['section']] ?? '', $p);
+		}
+		$env = $m['envelope'];
+		return [
+			'id' => $fileId,
+			'subject' => $env['subject'],
+			'from' => $env['from'], 'to' => $env['to'], 'cc' => $env['cc'],
+			'date' => $env['date'] ?: $m['internal'],
+			'account' => (string)$a['label'],
+			'folder' => ImapClient::decodeUtf7((string)$row['folder']),
+			'text' => rtrim($plain),
+			'html' => $html !== '' ? self::safeHtml($html) : '',
+			'attachments' => $parts['attachments'],
+		];
+	}
+
+	/**
+	 * HTML of a mail for a sandboxed frame without scripts: scripts, frames, forms and event
+	 * handlers out, a policy that loads nothing from outside (no tracking pictures), links open
+	 * in a new tab. The frame's sandbox does the rest.
+	 */
+	public static function safeHtml(string $html): string {
+		$html = preg_replace('/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*>.*?<\/\1\s*>/is', '', $html) ?? '';
+		$html = preg_replace('/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/is', '', $html) ?? '';
+		$html = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? '';
+		$html = preg_replace('/(href|src)\s*=\s*(["\']?)\s*javascript:[^"\'>\s]*\2/i', '$1="#"', $html) ?? '';
+		$head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">'
+			. '<base target="_blank"><style>body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:12px;word-wrap:break-word;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>';
+		return '<!doctype html><html><head>' . $head . '</head><body>' . $html . '</body></html>';
+	}
+
+	// ------------------------------------------------------------------ progress
+
+	/** The progress row "E-mail" (null: nothing to index or all done). */
+	public function progress(string $uid): ?array {
+		if (!$this->allowed()) {
+			return null;
+		}
+		$done = 0;
+		$total = 0;
+		foreach ($this->rows($uid) as $a) {
+			if ((int)$a['enabled'] !== 1) {
+				continue;
+			}
+			[$d, $t] = $this->counts((int)$a['id']);
+			$done += $d;
+			$total += $t;
+		}
+		return $total > 0 && $done < $total ? ['done' => $done, 'total' => $total] : null;
+	}
+
+	/** All accounts (occ fundus:mail), with their user. */
+	public function allAccounts(?string $uid): array {
+		return array_map(fn ($a) => $this->publicAccount($a) + ['user' => (string)$a['user_id']], $this->rows($uid));
+	}
+}

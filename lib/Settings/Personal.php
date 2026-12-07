@@ -4,27 +4,31 @@ declare(strict_types=1);
 
 namespace OCA\Fundus\Settings;
 
+use OCA\Fundus\Service\MailService;
 use OCA\Fundus\Service\OcrService;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IUserSession;
 use OCP\Settings\ISettings;
 
 /**
- * Personal settings → Fundus (1.1.1.97, Jo): each user chooses which of their PDFs get text
- * recognition. Shown only when an admin has set up the OCR service.
+ * Personal settings → Fundus: each user's own text recognition (1.1.1.97, shown when an admin
+ * has set up the OCR service) and mail accounts (1.1.1.120, shown when the admin allows them).
  */
 class Personal implements ISettings {
-	public function __construct(private OcrService $ocr, private IUserSession $session) {
+	public function __construct(private OcrService $ocr, private MailService $mail, private IUserSession $session) {
 	}
 
 	public function getForm(): TemplateResponse {
 		$uid = (string)($this->session->getUser()?->getUID() ?? '');
-		return new TemplateResponse('fundus', 'personal', ['ocr' => $uid !== '' ? $this->ocr->userSettings($uid) : null], '');
+		return new TemplateResponse('fundus', 'personal', [
+			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
+			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
+		], '');
 	}
 
 	public function getSection(): ?string {
-		// no OCR service set up: nothing to choose
-		return $this->ocr->configured() ? 'fundus' : null;
+		// nothing to choose: no section
+		return $this->ocr->configured() || $this->mail->allowed() ? 'fundus' : null;
 	}
 
 	public function getPriority(): int {
