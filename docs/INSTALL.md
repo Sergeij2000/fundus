@@ -175,7 +175,7 @@ left over, the build stops.
      do **not** tick "Allow write access";
    - the **ntfy topic** → subscribe to it in the ntfy app on the iPhone.
 
-Then: Claude says "ready", the iPhone gets "Fundus vX ready" with the changes and the button
+Then: Claude says "ready", within about a minute the iPhone gets "Fundus vX ready" with the changes and the button
 **Install**. One tap – the server installs within about 15 seconds and reports the result.
 Log: `journalctl -u fundus-deploy`, the last installation in `/var/lib/fundus-deploy/last_install.log`.
 Remove: `… fundus_deploy_setup.sh --uninstall`.
@@ -317,4 +317,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.115
+Stand: v1.1.1.116

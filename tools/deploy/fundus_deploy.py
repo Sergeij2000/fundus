@@ -2,7 +2,7 @@
 """
 Fundus deploy service (remote build, 1.1.1.108) – runs on the Nextcloud server as root.
 
-Every few minutes it fetches the deploy repository (read-only deploy key; only connections out,
+Every minute it fetches the deploy repository (read-only deploy key; only connections out,
 nothing is opened in). When the repository holds a version of Fundus that is not installed, it asks
 on the iPhone via ntfy: a message with the changes and a button "Install". The button posts
 "install <version> <code>" to a second ntfy topic, which this service watches; with the right
@@ -28,7 +28,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '2'
+VERSION = '3'
 CONF = None
 
 
@@ -37,7 +37,7 @@ def log(msg):
 
 
 def conf():
-    c = {'BRANCH': 'deploy', 'NTFY_URL': 'https://ntfy.sh', 'FETCH_EVERY': '300', 'POLL_EVERY': '15',
+    c = {'BRANCH': 'deploy', 'NTFY_URL': 'https://ntfy.sh', 'FETCH_EVERY': '60', 'POLL_EVERY': '15',
          'KEY': '/etc/fundus-deploy/deploy_key', 'INSTALL_ARGS': ''}
     with open(CONF_FILE, encoding='utf-8') as f:
         for line in f:

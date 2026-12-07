@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.116 — 2026-12-07
+
+- GitHub page: states clearly that indexing, OCR and search run on the server, the app is only the interface and loads file data only on demand (read, edit, play); the same browser app on Linux, macOS, Windows, iOS, Android and more.
+- Deploy service: checks GitHub every minute instead of every 5 minutes (new setups; existing ones: FETCH_EVERY=60 in /etc/fundus-deploy/config).
+
 ## 1.1.1.115 — 2026-12-07
 
 - GitHub page: fourth screenshot – the music player (cover of the author's own band 3ST).

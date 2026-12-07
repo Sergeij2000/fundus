@@ -2,13 +2,22 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.1.115** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.116** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is an app for [Nextcloud](https://nextcloud.com). In the background it reads all files of
 an account – names, contents and details such as title, artist or place – and builds a search
 index from them. With it you find any file in a fraction of a second, on the Nextcloud page or in
 the standalone Fundus app (PWA) on iPhone, iPad, Android and the computer.
 Everything stays on your server.
+
+**All the work happens on the server.** Indexing, text recognition and every search run on your
+Nextcloud server. The app on your device is only the interface to this search service: it shows the
+results and loads a file's data only when you ask for it – to read, edit or play it. Nothing is
+copied to your devices in advance.
+
+**One app, every platform.** The Fundus app runs in the browser with the same interface on Linux,
+macOS, Windows, iOS, Android and more – install it on the home screen or dock, or just open it in
+a browser tab.
 
 <p>
   <img src="docs/images/list.png" width="24%" alt="Search list with indexing progress">
@@ -19,7 +28,7 @@ Everything stays on your server.
 
 ## What Fundus does
 
-- **Search** names and contents: PDF, Office, text and Markdown, e-mails, program code
+- **Search on the server** in names and contents: PDF, Office, text and Markdown, e-mails, program code
   (about 190 languages), photos (place, camera), music (title, artist, album), videos
 - **Search like Google**: `-word`, `OR`, brackets, `"exact phrase"`, `AROUND(5)`, `100..500`,
   `intitle:`, `filetype:pdf`, `site:/Scans`, `after:2025` – a single `?` in the search field shows them all
