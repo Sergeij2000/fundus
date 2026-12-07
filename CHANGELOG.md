@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.135 — 2026-12-07
+
+- Printing on a computer (Safari, the app from the Dock): PDFs and pictures came out as empty pages; the hidden print frame now has the size of a page.
+
 ## 1.1.1.134 — 2026-12-07
 
 - Nextcloud page: the mail window looks like the app's – header lines close together, small "HTML | Text" switch, the share button right next to ×. Nextcloud's own styles for lists and buttons no longer reach into it.

@@ -706,7 +706,10 @@
 			const f = document.createElement('iframe');
 			f.setAttribute('aria-hidden', 'true');
 			f.tabIndex = -1;
-			f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+			// the size of an A4 page (at 96 dpi), out of sight (1.1.1.135): Safari lays out what it prints
+			// from a frame at the frame's own size – in a frame of 1 × 1 px "one page high" (100vh) was
+			// 1 px, and a PDF came out as empty pages
+			f.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none';
 			let gone = false;
 			const done = () => {
 				if (!gone) {
