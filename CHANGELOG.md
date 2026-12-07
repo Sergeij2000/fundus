@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.119 — 2026-12-07
+
+- Deploy service (ntfy): the message starts with "Update 1.1.1.118 -> 1.1.1.119" (or "Install …" on a server without Fundus) instead of "Installed: …" at the end; the button is called "Update & Install". The installed service takes this over after the next installation.
+
 ## 1.1.1.118 — 2026-12-07
 
 - Help (app, Nextcloud page and docs/HELP.md, docs/HILFE.md on GitHub) restructured: a table of contents at the top (tap a line to jump there), twelve chapters with sub-headings, short lists instead of long paragraphs. Music has its own chapter (artist/album/title, letter bar, favorites, player, listening while searching, album covers); scanned PDFs (OCR) too. The Google-like search inputs and the keys are tables.

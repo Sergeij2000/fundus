@@ -9,7 +9,7 @@
 #   - makes a deploy key (/etc/fundus-deploy/deploy_key) and shows its public half: add it to the
 #     GitHub repository under Settings → Deploy keys, WITHOUT write access
 #   - writes /etc/fundus-deploy/config with two random ntfy topics: the one to subscribe to in
-#     the ntfy app on the iPhone, and one for the "Install" button (not to subscribe to)
+#     the ntfy app on the iPhone, and one for the "Update & Install" button (not to subscribe to)
 #   - installs the service (systemd: fundus-deploy) and starts it
 #
 # Options:
@@ -112,4 +112,4 @@ echo "2) Subscribe to this topic in the ntfy app on the iPhone (server: $NTFY):"
 echo
 echo "   $TOPIC"
 echo
-echo "   (The second topic – $CONFIRM – is only for the \"Install\" button; do not subscribe to it.)"
+echo "   (The second topic – $CONFIRM – is only for the \"Update & Install\" button; do not subscribe to it.)"

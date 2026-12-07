@@ -4,7 +4,7 @@ Fundus deploy service (remote build, 1.1.1.108) – runs on the Nextcloud server
 
 Every minute it fetches the deploy repository (read-only deploy key; only connections out,
 nothing is opened in). When the repository holds a version of Fundus that is not installed, it asks
-on the iPhone via ntfy: a message with the changes and a button "Install". The button posts
+on the iPhone via ntfy: a message "Update <old> -> <new>" with the changes and a button "Update & Install". The button posts
 "install <version> <code>" to a second ntfy topic, which this service watches; with the right
 version and code it checks the installer's SHA-256 against manifest.json and runs it at once.
 The result comes back as an ntfy message. Standard library only.
@@ -28,7 +28,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '3'
+VERSION = '4'
 CONF = None
 
 
@@ -152,9 +152,12 @@ def offer(c, st, man):
     notes = (man.get('notes') or '').strip()
     if man.get('shortcut_note'):
         notes += '\n\n' + man['shortcut_note']
+    have = installed_version()
+    # first line: from which version to which, so the message says at once what the button does
+    head = ('Update ' + have + ' -> ' + man['version']) if have else ('Install ' + man['version'])
     ntfy(c, 'Fundus v' + man['version'] + ' ready',
-         (notes[:1800] or 'New version.') + '\n\nInstalled: ' + (installed_version() or '–'),
-         actions=[{'action': 'http', 'label': 'Install', 'url': url, 'method': 'POST',
+         head + '\n\n' + (notes[:1800] or 'New version.'),
+         actions=[{'action': 'http', 'label': 'Update & Install', 'url': url, 'method': 'POST',
                    'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'])
     log('offered v' + man['version'])
 
