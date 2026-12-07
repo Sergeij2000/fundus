@@ -145,7 +145,8 @@ if [ -n "$PUB" ]; then
         awk '/^## Server-Einstellungen/ { on = 1 } /^## Lizenz/ { on = 0 } /^## Internetdienste/ { on = 1 } /^## Paket für den App-Store/ { on = 0 } on' "$ROOT/README.md" \
             | sed -e '/^## Server-Einstellungen$/d' -e 's/^### /## /'
     } | sed -f "$SAN" > "$OUT/docs/SERVER.md"
-    cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"
+    # workflow files cannot be pushed with the Claude GitHub app token – they are added once on github.com
+    cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"; rm -rf "$OUT/.github/workflows"
     # nothing private may leave
     if grep -rlIE "$PRIV" "$OUT" >/dev/null 2>&1; then
         grep -rnIE "$PRIV" "$OUT" | head -5 >&2
@@ -165,12 +166,15 @@ if [ -n "$PUB" ]; then
         git checkout -q --orphan main 2>/dev/null || git checkout -q main
     fi
     # everything anew, except a signed iPhone shortcut put there from the Mac (shortcut/)
-    { git ls-files | grep -v '^shortcut/' || true; } | while IFS= read -r f; do git rm -q --cached -- "$f"; rm -f -- "$f"; done
+    # and workflow files added on github.com (.github/workflows/)
+    { git ls-files | grep -vE '^(shortcut|\.github/workflows)/' || true; } | while IFS= read -r f; do git rm -q --cached -- "$f"; rm -f -- "$f"; done
     cp -r "$OUT/." "$PUB/"
     git add -A
     git diff --cached --quiet || "${GIT[@]}" commit -q -m "Fundus v$V_APP"
     git rev-parse -q --verify "refs/tags/v$V_APP" >/dev/null || "${GIT[@]}" tag -a "v$V_APP" -m "Fundus v$V_APP"
-    git push -q origin main "refs/tags/v$V_APP" || die "Push (öffentliches Repository) fehlgeschlagen"
+    git -c push.negotiate=true push -q origin main || die "Push (öffentliches Repository) fehlgeschlagen"
+    # tags may be refused (e.g. from a Claude session); then create the release on github.com
+    git -c push.negotiate=true push -q origin "refs/tags/v$V_APP" 2>/dev/null || say "  Hinweis: Tag v$V_APP nicht hochgeladen – bei Bedarf auf github.com als Release anlegen"
     say "  öffentliches Repository: v$V_APP$( [[ "$V_APP" == *.0 ]] && echo ' – geht nach Freigabe in den App Store')"
 fi
 
@@ -184,7 +188,7 @@ cp "$INST" fundus_installer.sh
 cp "$STAGE/manifest.json" manifest.json
 git add fundus_installer.sh manifest.json
 "${GIT[@]}" commit -q -m "Fundus v$V_APP (Installer)"
-git push -q -f origin fd-deploy:deploy || die "Push (deploy) fehlgeschlagen"
+git -c push.negotiate=true push -q -f origin fd-deploy:deploy || die "Push (deploy) fehlgeschlagen"
 git checkout -q -B deploy
 git branch -D fd-deploy -q 2>/dev/null || true
 say "Fertig: v$V_APP liegt bereit – der Server meldet sich per ntfy."
