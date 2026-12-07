@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.114 — 2026-12-07
+
+- GitHub page: new list screenshot in full height (search "Helios"); the license appears only once (LICENSE, no extra COPYING).
+
 ## 1.1.1.113 — 2026-12-07
 
 - GitHub page: three screenshots in the README (list with progress, filters, viewer with search).

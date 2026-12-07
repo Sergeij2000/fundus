@@ -122,7 +122,7 @@ if [ -n "$PUB" ]; then
     (cd "$ROOT" && find . -type f -not -path './.git/*' -not -path './vendor/*' -not -path './MEMORY/*' -not -path './tests/*' \
         -not -path './tools/repo/*' -not -path './shortcut/*' -not -path '*/__pycache__/*' -not -name '.DS_Store' \
         -not -name 'SESSION.md' -not -name 'KONZEPT.md' -not -name 'INSTALL.md' -not -name 'README.md' -not -name '*.new[0-9]*' \
-        -not -name 'composer.lock' | sed 's#^\./##') > "$STAGE/pub.txt"
+        -not -name 'composer.lock' -not -path './COPYING' | sed 's#^\./##') > "$STAGE/pub.txt"
     (cd "$ROOT" && tar -cf - -T "$STAGE/pub.txt") | (cd "$OUT" && tar -xf -)
     # minimark/ is MiniMark's own; its README stays (only the project's own README is replaced)
     [ -f "$ROOT/minimark/README.md" ] && cp "$ROOT/minimark/README.md" "$OUT/minimark/README.md"
