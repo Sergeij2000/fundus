@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.115 — 2026-12-07
+
+- GitHub page: fourth screenshot – the music player (cover of the author's own band 3ST).
+
 ## 1.1.1.114 — 2026-12-07
 
 - GitHub page: new list screenshot in full height (search "Helios"); the license appears only once (LICENSE, no extra COPYING).

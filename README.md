@@ -2,7 +2,7 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.1.114** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.115** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is an app for [Nextcloud](https://nextcloud.com). In the background it reads all files of
 an account – names, contents and details such as title, artist or place – and builds a search
@@ -11,9 +11,10 @@ the standalone Fundus app (PWA) on iPhone, iPad, Android and the computer.
 Everything stays on your server.
 
 <p>
-  <img src="docs/images/list.png" width="32%" alt="Search list with indexing progress">
-  <img src="docs/images/filter.png" width="32%" alt="Filters by kind, folder, period and sort order">
-  <img src="docs/images/viewer.png" width="32%" alt="Viewer with search inside the document">
+  <img src="docs/images/list.png" width="24%" alt="Search list with indexing progress">
+  <img src="docs/images/filter.png" width="24%" alt="Filters by kind, folder, period and sort order">
+  <img src="docs/images/viewer.png" width="24%" alt="Viewer with search inside the document">
+  <img src="docs/images/player.png" width="24%" alt="Music player">
 </p>
 
 ## What Fundus does
