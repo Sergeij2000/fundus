@@ -152,7 +152,7 @@ fi
 
 if [ -n "$PUB" ]; then
     cd "$PUB"
-    git fetch -q origin 2>/dev/null || true
+    git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" 2>/dev/null || true
     if git rev-parse -q --verify origin/main >/dev/null; then
         git checkout -q -B main origin/main
     else
