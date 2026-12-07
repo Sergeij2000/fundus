@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.134 — 2026-12-07
+
+- Nextcloud page: the mail window looks like the app's – header lines close together, small "HTML | Text" switch, the share button right next to ×. Nextcloud's own styles for lists and buttons no longer reach into it.
+
 ## 1.1.1.133 — 2026-12-07
 
 - E-mail: the share button works for mails and their attachments – print, save on this device and (where the device can) send. A mail goes as one web page as it is shown (HTML or text) with its header; pictures inside the mail come along. App: the share button in the viewer; Nextcloud page: a share button in the mail window, and the list's share menu of a mail offers only what fits.
