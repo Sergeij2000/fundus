@@ -166,7 +166,7 @@ left over, the build stops.
 
 1. Create the **private**, empty repository `fundus-deploy` on GitHub.
 2. Connect GitHub on claude.ai and give Claude access to `fundus` and `fundus-deploy`.
-3. On the server (after updating to 1.1.1.112):
+3. On the server (after updating to 1.1.1.112 or later):
 
         sudo bash /var/snap/nextcloud/current/nextcloud/extra-apps/fundus/tools/deploy/fundus_deploy_setup.sh --repo=git@github.com:Sergeij2000/fundus-deploy.git
 
@@ -317,4 +317,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.112
+Stand: v1.1.1.113

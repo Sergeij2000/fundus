@@ -147,6 +147,8 @@ if [ -n "$PUB" ]; then
     } | sed -f "$SAN" > "$OUT/docs/SERVER.md"
     # workflow files cannot be pushed with the Claude GitHub app token – they are added once on github.com
     cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"; rm -rf "$OUT/.github/workflows"
+    # screenshots for the README
+    [ -d "$ROOT/tools/repo/images" ] && mkdir -p "$OUT/docs/images" && cp "$ROOT/tools/repo/images/"*.png "$OUT/docs/images/"
     # nothing private may leave
     if grep -rlIE "$PRIV" "$OUT" >/dev/null 2>&1; then
         grep -rnIE "$PRIV" "$OUT" | head -5 >&2
