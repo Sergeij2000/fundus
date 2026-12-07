@@ -658,6 +658,7 @@
 			wrap.appendChild(head);
 			const body = el('div', 'fx-mail-body');
 			let watch = null;
+			const pictures = { on: !!m.imagesAuto };   // pictures from the internet: loaded (stays when switching)
 			const showText = () => {
 				body.textContent = '';
 				if (watch) {
@@ -720,10 +721,53 @@
 						fr.style.height = '70vh';
 					}
 				};
+				const refit = () => {
+					clearTimeout(fr._fit);
+					fr._fit = setTimeout(fit, 120);
+				};
+				// pictures from the internet (1.1.1.125): the server gave their addresses as data-fx-src /
+				// data-fx-bg (fetched through Fundus); they load at once or after a tap on the button
+				const loadPictures = () => {
+					try {
+						const d = fr.contentDocument;
+						d.querySelectorAll('[data-fx-src]').forEach((n) => {
+							n.setAttribute('src', n.getAttribute('data-fx-src'));
+							n.removeAttribute('data-fx-src');
+						});
+						d.querySelectorAll('[data-fx-bg]').forEach((n) => {
+							n.setAttribute('background', n.getAttribute('data-fx-bg'));
+							n.removeAttribute('data-fx-bg');
+						});
+						d.querySelectorAll('img').forEach((i) => i.addEventListener('load', refit));
+					} catch (e) {
+						// the frame is gone
+					}
+				};
 				fr.addEventListener('load', () => {
+					try {
+						fr.contentDocument.querySelectorAll('img').forEach((i) => i.addEventListener('load', refit));
+					} catch (e) {
+						// nothing to watch
+					}
+					if (pictures.on) {
+						loadPictures();
+					}
 					fit();
 					setTimeout(fit, 300);
 				});
+				if (m.images > 0 && !pictures.on) {
+					const bar = el('div', 'fx-mail-pics');
+					const bP = el('button', 'fx-mail-sw', tr('Load pictures from the internet ({n})', { n: m.images }));
+					bP.type = 'button';
+					bP.title = tr('The sender then learns that you opened the mail.');
+					bP.addEventListener('click', () => {
+						pictures.on = true;
+						bar.remove();
+						loadPictures();
+					});
+					bar.appendChild(bP);
+					body.appendChild(bar);
+				}
 				const onResize = () => {
 					if (!fr.isConnected) {
 						window.removeEventListener('resize', onResize);

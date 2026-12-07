@@ -60,6 +60,8 @@ $o = $_['ocr'];
 			<p class="fundus-admin-row"><button type="submit" class="primary" id="fundus-mail-save"><?php p($l->t('Save')); ?></button>
 				<button type="button" id="fundus-mail-cancel"><?php p($l->t('Cancel')); ?></button></p>
 		</form>
+		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-mail-images"<?php if (!empty($_['mailImages'])) { ?> checked<?php } ?>><label for="fundus-mail-images"><?php p($l->t('Load pictures from the internet in mails at once')); ?></label><br>
+			<em class="fundus-admin-hint"><?php p($l->t('The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.')); ?></em></p>
 		<p id="fundus-mail-msg" class="fundus-admin-msg" aria-live="polite"></p>
 	</div>
 	<?php } ?>

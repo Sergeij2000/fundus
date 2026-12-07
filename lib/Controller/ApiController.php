@@ -307,7 +307,7 @@ class ApiController extends Controller {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function mailAttachment(int $id = 0, string $part = ''): Http\Response {
+	public function mailAttachment(int $id = 0, string $part = '', int $inline = 0): Http\Response {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
@@ -330,14 +330,54 @@ class ApiController extends Controller {
 			$type = 'application/octet-stream';
 		}
 		$ascii = (string)preg_replace('/[^\x20-\x7e]/', '_', $name);
+		// a picture inside the mail's HTML (1.1.1.125): shown, not downloaded – plain pictures only
+		$show = $inline === 1 && preg_match('#^image/(png|jpe?g|gif|webp|bmp)$#', $type);
 		$r = new Http\DataDisplayResponse($f['data'], Http::STATUS_OK, [
 			'Content-Type' => $type,
-			'Content-Disposition' => 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),
+			'Content-Disposition' => ($show ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),
 			'X-Content-Type-Options' => 'nosniff',
 			'Cache-Control' => 'private, no-store',
 		]);
 		$r->setContentSecurityPolicy(new Http\ContentSecurityPolicy());
 		return $r;
+	}
+
+	/** A picture from the internet in a mail, fetched by the server (1.1.1.125); only signed addresses. */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function mailImage(string $u = '', string $s = ''): Http\Response {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$mail = \OCP\Server::get(\OCA\Fundus\Service\MailService::class);
+			if (!$mail->allowed()) {
+				return new JSONResponse([], Http::STATUS_FORBIDDEN);
+			}
+			$f = $mail->remoteImage($uid, $u, $s);
+		} catch (\Throwable $e) {
+			return new JSONResponse([], Http::STATUS_NOT_FOUND);   // a missing picture is no error worth a log line
+		}
+		$r = new Http\DataDisplayResponse($f['data'], Http::STATUS_OK, [
+			'Content-Type' => $f['type'],
+			'X-Content-Type-Options' => 'nosniff',
+			'Cache-Control' => 'private, max-age=86400',
+		]);
+		$r->setContentSecurityPolicy(new Http\ContentSecurityPolicy());
+		return $r;
+	}
+
+	/** Mail settings of this user (1.1.1.125): pictures from the internet without asking. */
+	#[NoAdminRequired]
+	public function setMailPrefs(): JSONResponse {
+		$images = $this->request->getParam('images', null);
+		return $this->mailCall(function ($uid, $mail) use ($images) {
+			if ($images !== null) {
+				$mail->setImagesAuto($uid, filter_var($images, FILTER_VALIDATE_BOOLEAN));
+			}
+			return ['images' => $mail->imagesAuto($uid)];
+		});
 	}
 
 	/** Folders collected into lately; page = web pages can be saved on this server. */

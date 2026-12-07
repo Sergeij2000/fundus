@@ -23,6 +23,7 @@ class Personal implements ISettings {
 		return new TemplateResponse('fundus', 'personal', [
 			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
 			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
+			'mailImages' => $uid !== '' && $this->mail->imagesAuto($uid),
 		], '');
 	}
 

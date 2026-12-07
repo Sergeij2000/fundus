@@ -613,12 +613,18 @@ class MailService {
 			}
 			$leaf = null;
 			$leaves = ImapClient::leaves($m['structure']);
-			foreach (ImapClient::textParts($leaves)['attachments'] as $att) {
-				if ($att['part'] === $part) {
-					foreach ($leaves as $l) {
-						if ($l['section'] === $part) {
-							$leaf = $l + ['name' => $att['name']];
-						}
+			$tp = ImapClient::textParts($leaves);
+			$names = [];
+			foreach ($tp['attachments'] as $att) {
+				$names[$att['part']] = $att['name'];
+			}
+			foreach ($tp['inline'] as $cid => $sec) {
+				$names[$sec] ??= 'image-' . $sec;   // pictures inside the HTML (1.1.1.125)
+			}
+			if (isset($names[$part])) {
+				foreach ($leaves as $l) {
+					if ($l['section'] === $part) {
+						$leaf = $l + ['name' => $l['filename'] !== '' ? $l['filename'] : $names[$part]];
 					}
 				}
 			}
@@ -670,6 +676,7 @@ class MailService {
 			$html .= ImapClient::decodePart($got[$p['section']] ?? '', $p);
 		}
 		$env = $m['envelope'];
+		$remote = 0;
 		return [
 			'id' => $fileId,
 			'subject' => $env['subject'],
@@ -678,9 +685,92 @@ class MailService {
 			'account' => (string)$a['label'],
 			'folder' => ImapClient::decodeUtf7((string)$row['folder']),
 			'text' => rtrim($plain),
-			'html' => $html !== '' ? self::safeHtml($html) : '',
+			'html' => $html !== '' ? self::safeHtml($this->pictures($uid, $fileId, $html, $parts['inline'], $remote)) : '',
 			'attachments' => $parts['attachments'],
+			'images' => $remote,   // pictures from the internet, not loaded yet (1.1.1.125)
+			'imagesAuto' => $this->imagesAuto($uid),
 		];
+	}
+
+	// ------------------------------------------------------------------ pictures (1.1.1.125)
+
+	/** Pictures from the internet without asking (personal settings, off at first). */
+	public function imagesAuto(string $uid): bool {
+		return $this->config->getUserValue($uid, 'fundus', 'mail_images', '0') === '1';
+	}
+
+	public function setImagesAuto(string $uid, bool $on): void {
+		$this->config->setUserValue($uid, 'fundus', 'mail_images', $on ? '1' : '0');
+	}
+
+	/**
+	 * The pictures of a mail's HTML: those inside the mail (cid:) shown from the mail server through
+	 * Fundus; those from the internet only as data-fx-src / data-fx-bg, fetched through this server
+	 * when the user wants them (the sender then learns that the mail was opened, but not the device
+	 * or the place). srcset goes: the frame's policy would refuse it anyway.
+	 * @param array<string,string> $inline Content-ID => section
+	 */
+	private function pictures(string $uid, int $fileId, string $html, array $inline, ?int &$remote): string {
+		$remote = 0;
+		$url = \OCP\Server::get(\OCP\IURLGenerator::class);
+		$attr = '/\b(src|background)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i';
+		$html = (string)preg_replace('/\ssrcset\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+		return (string)preg_replace_callback('/<(img|table|td|th|tr|body|div)\b[^>]*>/i', function ($tag) use ($attr, $uid, $fileId, $inline, $url, &$remote) {
+			return (string)preg_replace_callback($attr, function ($m) use ($uid, $fileId, $inline, $url, &$remote) {
+				$name = strtolower($m[1]);
+				$v = html_entity_decode($m[3] !== '' ? $m[3] : ($m[4] ?? '') . ($m[5] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				$v = trim($v);
+				if (preg_match('/^cid:(.+)$/i', $v, $c)) {
+					$sec = $inline[trim(rawurldecode($c[1]), '<> ')] ?? null;
+					if ($sec === null) {
+						return $m[0];
+					}
+					$to = $url->linkToRoute('fundus.api.mailAttachment', ['id' => $fileId, 'part' => $sec, 'inline' => 1]);
+					return $name . '="' . htmlspecialchars($to, ENT_QUOTES) . '"';
+				}
+				if (preg_match('#^(https?:)?//#i', $v)) {
+					$v = str_starts_with($v, '//') ? 'https:' . $v : $v;
+					$remote++;
+					$to = $url->linkToRoute('fundus.api.mailImage', ['u' => $v, 's' => $this->imageSig($uid, $v)]);
+					return 'data-fx-' . ($name === 'src' ? 'src' : 'bg') . '="' . htmlspecialchars($to, ENT_QUOTES) . '"';
+				}
+				return $m[0];
+			}, $tag[0]);
+		}, $html);
+	}
+
+	/** A picture address only this user's own mails led to (no open proxy). */
+	private function imageSig(string $uid, string $u): string {
+		$key = $this->config->getSystemValueString('secret', '') . 'fundus-mail-image';
+		return substr(hash_hmac('sha256', $uid . "\n" . $u, $key), 0, 32);
+	}
+
+	/**
+	 * A picture from the internet for a mail, fetched by this server (1.1.1.125). Only addresses
+	 * signed for this user, only pictures (no SVG), at most 5 MB.
+	 * @return array{type:string,data:string}
+	 */
+	public function remoteImage(string $uid, string $u, string $sig): array {
+		if (!hash_equals($this->imageSig($uid, $u), $sig) || !preg_match('#^https?://#i', $u)) {
+			throw new \InvalidArgumentException('not allowed');
+		}
+		$client = \OCP\Server::get(\OCP\Http\Client\IClientService::class)->newClient();
+		$resp = $client->get($u, ['timeout' => 15, 'headers' => ['Accept' => 'image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5',
+			'User-Agent' => 'Mozilla/5.0 (Fundus mail pictures)']]);
+		$type = strtolower(trim(explode(';', (string)$resp->getHeader('Content-Type'))[0]));
+		$data = (string)$resp->getBody();
+		if (strlen($data) > 5 * 1024 * 1024) {
+			throw new \InvalidArgumentException('too large');
+		}
+		if (!in_array($type, ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon', 'image/vnd.microsoft.icon'], true)) {
+			// some servers say octet-stream: decided by the content
+			$f = new \finfo(FILEINFO_MIME_TYPE);
+			$type = (string)$f->buffer($data);
+			if (!in_array($type, ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'], true)) {
+				throw new \InvalidArgumentException('not a picture');
+			}
+		}
+		return ['type' => $type, 'data' => $data];
 	}
 
 	/**
@@ -693,7 +783,7 @@ class MailService {
 		$html = preg_replace('/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/is', '', $html) ?? '';
 		$html = preg_replace('/\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? '';
 		$html = preg_replace('/(href|src)\s*=\s*(["\']?)\s*javascript:[^"\'>\s]*\2/i', '$1="#"', $html) ?? '';
-		$head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">'
+		$head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data: \'self\'; font-src data:">'
 			. '<base target="_blank"><style>body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:12px;word-wrap:break-word;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>';
 		return '<!doctype html><html><head>' . $head . '</head><body>' . $html . '</body></html>';
 	}

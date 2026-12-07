@@ -232,6 +232,19 @@
 			id: editing ? editing.id : 0, label: form.label.value.trim(), host: form.host.value.trim(), security: sec.value,
 			port: Number(port.value) || 993, username: form.username.value.trim(), password: form.password.value,
 		});
+		// pictures from the internet at once or by a button in the mail (1.1.1.125)
+		const imgs = document.getElementById('fundus-mail-images');
+		imgs.addEventListener('change', async () => {
+			msg.textContent = t('Saving …');
+			try {
+				const back = await call('prefs', { images: imgs.checked });
+				imgs.checked = !!back.images;
+				msg.textContent = t('Saved');
+			} catch (e) {
+				imgs.checked = !imgs.checked;
+				msg.textContent = t('Could not be saved.');
+			}
+		});
 		document.getElementById('fundus-mail-add').addEventListener('click', () => openForm(null));
 		document.getElementById('fundus-mail-cancel').addEventListener('click', () => {
 			form.hidden = true;

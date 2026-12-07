@@ -242,19 +242,29 @@ class ImapClient {
 		if ($filename === '') {
 			$filename = self::paramValue($params, 'name');
 		}
+		$cid = is_string($bs[3] ?? null) ? trim((string)$bs[3], " <>\t") : '';
 		return [[
 			'section' => $prefix === '' ? '1' : $prefix,
 			'type' => $type, 'subtype' => $sub, 'params' => $params, 'encoding' => $enc, 'size' => $size,
-			'disposition' => $dispo, 'filename' => $filename,
+			'disposition' => $dispo, 'filename' => $filename, 'cid' => $cid,
 		]];
 	}
 
-	/** The parts to read (plain and html text) and the attachments (only their names). */
+	/**
+	 * The parts to read (plain and html text), the attachments (only their names) and the pictures
+	 * shown inside the HTML (inline: Content-ID => section, 1.1.1.125).
+	 */
 	public static function textParts(array $leaves): array {
 		$plain = [];
 		$html = [];
 		$att = [];
+		$inline = [];
 		foreach ($leaves as $l) {
+			if (($l['cid'] ?? '') !== '' && $l['type'] === 'image' && $l['disposition'] !== 'attachment'
+				&& in_array($l['subtype'], ['png', 'jpeg', 'jpg', 'gif', 'webp', 'bmp'], true)) {
+				$inline[$l['cid']] = $l['section'];
+				continue;
+			}
 			$isText = $l['type'] === 'text' && in_array($l['subtype'], ['plain', 'html'], true);
 			if ($isText && $l['disposition'] !== 'attachment' && ($l['filename'] === '' || $l['disposition'] === 'inline')) {
 				if ($l['subtype'] === 'plain') {
@@ -267,7 +277,7 @@ class ImapClient {
 					'part' => $l['section']];   // to download it (1.1.1.124)
 			}
 		}
-		return ['plain' => $plain, 'html' => $html, 'attachments' => $att];
+		return ['plain' => $plain, 'html' => $html, 'attachments' => $att, 'inline' => $inline];
 	}
 
 	/** Undoes the transfer encoding and turns the charset into UTF-8. */

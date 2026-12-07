@@ -795,7 +795,11 @@
         "unchanged": "unverändert",
         "Connecting …": "Verbinde …",
         "Connection works – {n} folders. Choose the folders to index, then save.": "Verbindung klappt – {n} Ordner. Ordner zum Indizieren wählen, dann speichern.",
-        "Saved. Fundus indexes the mails in the background, newest first.": "Gespeichert. Fundus indiziert die Mails im Hintergrund, die neuesten zuerst."
+        "Saved. Fundus indexes the mails in the background, newest first.": "Gespeichert. Fundus indiziert die Mails im Hintergrund, die neuesten zuerst.",
+        "Load pictures from the internet ({n})": "Bilder aus dem Internet laden ({n})",
+        "The sender then learns that you opened the mail.": "Der Absender erfährt dann, dass du die Mail geöffnet hast.",
+        "Load pictures from the internet in mails at once": "Bilder aus dem Internet in Mails sofort laden",
+        "The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.": "Der Absender erfährt dann, dass du die Mail geöffnet hast (nicht aber dein Gerät oder deinen Ort – Fundus holt die Bilder). Aus: Ein Knopf in der Mail lädt sie."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
