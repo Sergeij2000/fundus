@@ -28,7 +28,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '4'
+VERSION = '5'
 CONF = None
 
 
@@ -178,6 +178,7 @@ def install(c, st, man):
     shutil.copyfile(src, inst)
     ntfy(c, 'Fundus v' + man['version'] + ' installing …', 'Almost done.', tags=['hourglass'], priority=2)
     log('installing v' + man['version'])
+    before = installed_version()   # for the message at the end: "Updating <before> to <new> took …"
     t0 = time.time()
     try:
         r = subprocess.run(['bash', inst, *c['INSTALL_ARGS'].split()], capture_output=True, text=True, timeout=3600)
@@ -195,7 +196,10 @@ def install(c, st, man):
         st['installed'] = now
         st.pop('offer', None)
         save_state(st)
-        ntfy(c, 'Fundus v' + now + ' installed', 'In %d s.' % (time.time() - t0), tags=['white_check_mark'])
+        took = '%d s' % (time.time() - t0)
+        ntfy(c, 'Fundus v' + now + ' installed',
+             ('Updating %s to %s took %s.' % (before, now, took)) if before and before != now
+             else ('Installing %s took %s.' % (now, took)), tags=['white_check_mark'])
         log('installed v' + now)
     else:
         ntfy(c, 'Fundus v' + man['version'] + ': installation failed',

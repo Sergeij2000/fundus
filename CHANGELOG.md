@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.121 — 2026-12-07
+
+- Deploy service (ntfy): the message after installing says "Updating 1.1.1.120 to 1.1.1.121 took 22 s." (on a new server "Installing … took …") instead of "In 22 s.". The installed service takes this over after this installation, so the next message shows it.
+
 ## 1.1.1.120 — 2026-12-07
 
 - **E-mail accounts (IMAP), stage 1**: the admin allows them (Administration settings → Fundus, off by default); each user adds mailboxes in the personal settings → Fundus (server, user, password stored encrypted, "Test connection", folders – inbox and sent mails chosen). A background job (every 5 minutes) indexes sender, recipients, subject, date and text of every mail, newest first, without attachments (their names can be searched); mails deleted on the server or folders no longer chosen leave the index. Read-only: nothing changes on the mail server.
