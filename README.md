@@ -1,68 +1,58 @@
 # Fundus
 
-**Dateien finden statt suchen – auf dem eigenen Nextcloud-Server.**
+**Find your files instead of searching for them – on your own Nextcloud server.**
 
-Aktuelle Version: **v1.1.1.111** (07.12.2026) · [Änderungen](CHANGELOG.md) · Lizenz: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.112** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
-Fundus ist eine App für [Nextcloud](https://nextcloud.com). Sie liest im Hintergrund alle Dateien
-eines Kontos – Namen, Inhalte und Angaben wie Titel, Interpret oder Aufnahmeort – und legt daraus
-einen Suchindex an. Damit findest du jede Datei in Bruchteilen einer Sekunde, in der Nextcloud-Seite
-oder in der eigenständigen Fundus-App (PWA) auf iPhone, iPad, Android und am Computer.
-Alles bleibt auf deinem Server.
+Fundus is an app for [Nextcloud](https://nextcloud.com). In the background it reads all files of
+an account – names, contents and details such as title, artist or place – and builds a search
+index from them. With it you find any file in a fraction of a second, on the Nextcloud page or in
+the standalone Fundus app (PWA) on iPhone, iPad, Android and the computer.
+Everything stays on your server.
 
-## Was Fundus kann
+## What Fundus does
 
-- **Suchen** in Namen und Inhalten: PDF, Office, Text und Markdown, E-Mails, Programmcode
-  (rund 190 Sprachen), Fotos (Ort, Kamera), Musik (Titel, Interpret, Album), Videos
-- **Suche wie bei Google**: `-wort`, `ODER`, Klammern, `"genau so"`, `NAHE(5)`, `100..500`,
-  `titel:`, `typ:pdf`, `ordner:/Scans`, `nach:2025` – ein einzelnes `?` im Suchfeld zeigt alle
-- **Texterkennung (OCR)** für gescannte PDFs über ocrmypdf – das Original bleibt im Versionsverlauf
-- **Musik-Player** mit Albumcovern, Favoriten, Zufall und Sperrbildschirm-Steuerung
-- **Ansehen** von PDFs, Bildern, Videos, Notizen und Code direkt in der App;
-  Notizen bearbeiten im eingebauten Editor MiniMark
-- **Erfassen**: Notizen, Links, Webseiten und Fotos – vom iPhone über den Kurzbefehl „Fundus+“,
-  am Computer über Lesezeichen oder Chrome-Erweiterung; alles landet als normale Datei in Nextcloud
-- **Favoriten, Tags, Filter** nach Art, Ordner, Zeitraum
-- **Datenschutz**: arbeitet ohne Internet; Ortsnamen und Albumcover nur, wenn der Administrator
-  es erlaubt und der Nutzer es einschaltet
+- **Search** names and contents: PDF, Office, text and Markdown, e-mails, program code
+  (about 190 languages), photos (place, camera), music (title, artist, album), videos
+- **Search like Google**: `-word`, `OR`, brackets, `"exact phrase"`, `AROUND(5)`, `100..500`,
+  `intitle:`, `filetype:pdf`, `site:/Scans`, `after:2025` – a single `?` in the search field shows them all
+- **Text recognition (OCR)** for scanned PDFs via ocrmypdf – the original stays in the version history
+- **Music player** with album covers, favorites, shuffle and lock-screen controls
+- **View** PDFs, images, videos, notes and code right in the app;
+  edit notes in the built-in editor MiniMark
+- **Capture** notes, links, web pages and photos – from the iPhone with the "Fundus+" shortcut,
+  on the computer with a bookmarklet or the Chrome extension; everything ends up as a normal file in Nextcloud
+- **Favorites, tags, filters** by kind, folder, time span
+- **Privacy**: works without internet; place names and album covers only when the administrator
+  allows it and the user switches it on
+- **Languages**: English and German
 
-## Dokumentation
+## Documentation
 
-| | Deutsch | English |
-|---|---|---|
-| Hilfe für Nutzer | [docs/HILFE.md](docs/HILFE.md) | [docs/HELP.md](docs/HELP.md) |
-| Installation und Betrieb | [docs/INSTALL.md](docs/INSTALL.md) | – |
-| Server-Einstellungen | [docs/SERVER.md](docs/SERVER.md) | – |
-| Änderungen | [CHANGELOG.md](CHANGELOG.md) | – |
-| Sicherheit | [SECURITY.md](SECURITY.md) | – |
+| | |
+|---|---|
+| User help | [docs/HELP.md](docs/HELP.md) · German: [docs/HILFE.md](docs/HILFE.md) |
+| Installation and operation | [docs/INSTALL.md](docs/INSTALL.md) |
+| Server settings | [docs/SERVER.md](docs/SERVER.md) |
+| Changes | [CHANGELOG.md](CHANGELOG.md) |
+| Security | [SECURITY.md](SECURITY.md) |
 
-## Voraussetzungen
+## Requirements
 
-- Nextcloud 28 bis 35 (Snap, Docker oder normale Installation), PHP 8.1 oder neuer
-- für die Texterkennung: `ocrmypdf` mit Tesseract (`apt install ocrmypdf tesseract-ocr-deu`)
+- Nextcloud 28 to 35 (snap, Docker or regular installation), PHP 8.1 or newer
+- for text recognition: `ocrmypdf` with Tesseract (`apt install ocrmypdf tesseract-ocr-deu`)
 
-## Installation in Kürze
+## Installation in short
 
-Ein Installer – eine Datei – richtet Fundus auf jedem Server mit Nextcloud ein:
+One installer – one file – sets up Fundus on any server with Nextcloud:
 
 ```
 bash fundus_installer_vX_Y_Z_B.sh
 ```
 
-Er findet Nextcloud selbst, prüft seine Prüfsumme, bevor er etwas verändert, und richtet bei
-Bedarf die Texterkennung ein. Einzelheiten: [docs/INSTALL.md](docs/INSTALL.md).
+It finds Nextcloud by itself, checks its own checksum before changing anything, and sets up text
+recognition if needed. Details: [docs/INSTALL.md](docs/INSTALL.md).
 
 ---
 
-## In English
-
-**Fundus** is a Nextcloud app that indexes every file of an account – names, contents and metadata
-such as title, artist or place – and finds any of them in a fraction of a second, on the Nextcloud
-page or in the standalone Fundus web app (PWA) for iPhone, iPad, Android and desktop. Google-like
-search input, OCR for scanned PDFs, a music player, viewers for PDFs, images, videos, notes and
-code, and quick capture of notes, links and photos. Everything stays on your own server.
-User help: [docs/HELP.md](docs/HELP.md).
-
----
-
-Autor: Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · [Fehler melden / report a bug](https://github.com/Sergeij2000/fundus/issues)
+Author: Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · [Report a bug](https://github.com/Sergeij2000/fundus/issues)

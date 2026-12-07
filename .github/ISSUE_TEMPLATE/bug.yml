@@ -1,45 +1,45 @@
-name: Fehler melden / Bug report
-description: Etwas funktioniert nicht wie erwartet / Something does not work as expected
+name: Bug report
+description: Something does not work as expected
 labels: [bug]
 body:
   - type: input
     id: version
     attributes:
-      label: Fundus-Version
-      description: Konto-Menü der App oder Verwaltungseinstellungen → Fundus / account menu or admin settings
-      placeholder: "z. B. 1.1.1.110"
+      label: Fundus version
+      description: Account menu of the app, or Administration settings → Fundus
+      placeholder: "e.g. 1.1.1.112"
     validations:
       required: true
   - type: input
     id: nextcloud
     attributes:
       label: Nextcloud
-      description: Version und Art der Installation (Snap, Docker, normal) / version and kind of installation
-      placeholder: "z. B. 35.0.3, Snap"
+      description: Version and kind of installation (snap, Docker, regular)
+      placeholder: "e.g. 35.0.3, snap"
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Gerät und Browser / device and browser
-      placeholder: "z. B. iPhone, Safari – Mac, Chrome"
+      label: Device and browser
+      placeholder: "e.g. iPhone, Safari – Mac, Chrome"
   - type: textarea
     id: steps
     attributes:
-      label: Schritte / steps
-      description: Was hast du getan? / What did you do?
+      label: Steps
+      description: What did you do?
       placeholder: "1. …\n2. …"
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Erwartet und tatsächlich / expected and actual
+      label: Expected and actual result
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Protokoll / log
-      description: Zeilen mit "fundus" aus nextcloud.log (bitte private Angaben entfernen) / lines with "fundus" from nextcloud.log (remove private data)
+      label: Log
+      description: Lines with "fundus" from nextcloud.log (please remove private data)
       render: text

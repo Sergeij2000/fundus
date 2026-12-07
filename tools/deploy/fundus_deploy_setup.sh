@@ -9,7 +9,7 @@
 #   - makes a deploy key (/etc/fundus-deploy/deploy_key) and shows its public half: add it to the
 #     GitHub repository under Settings → Deploy keys, WITHOUT write access
 #   - writes /etc/fundus-deploy/config with two random ntfy topics: the one to subscribe to in
-#     the ntfy app on the iPhone, and one for the "Installieren" button (not to subscribe to)
+#     the ntfy app on the iPhone, and one for the "Install" button (not to subscribe to)
 #   - installs the service (systemd: fundus-deploy) and starts it
 #
 # Options:
@@ -20,7 +20,7 @@
 #   --uninstall        stop and remove the service (keeps /etc/fundus-deploy)
 #
 set -euo pipefail
-die() { echo "FEHLER: $*" >&2; exit 1; }
+die() { echo "ERROR: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || exec sudo bash "$0" "$@"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -36,7 +36,7 @@ for a in "$@"; do
         --install-args=*) IARGS="${a#*=}" ;;
         --uninstall) UNINSTALL=1 ;;
         -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
-        *) die "unbekannte Option: $a" ;;
+        *) die "unknown option: $a" ;;
     esac
 done
 
@@ -44,19 +44,19 @@ if [ "$UNINSTALL" = 1 ]; then
     systemctl disable --now fundus-deploy 2>/dev/null || true
     rm -f "$UNIT"; systemctl daemon-reload
     rm -rf "$LIB" /var/lib/fundus-deploy
-    echo "Deploy-Dienst entfernt (Schlüssel und Einstellungen bleiben in $ETC)."
+    echo "Deploy service removed (key and settings stay in $ETC)."
     exit 0
 fi
 
-command -v git >/dev/null || die "git fehlt – apt install git"
-command -v python3 >/dev/null || die "python3 fehlt – apt install python3"
-command -v ssh >/dev/null || die "ssh fehlt – apt install openssh-client"
+command -v git >/dev/null || die "git missing – apt install git"
+command -v python3 >/dev/null || die "python3 missing – apt install python3"
+command -v ssh >/dev/null || die "ssh missing – apt install openssh-client"
 
 mkdir -p "$ETC" && chmod 700 "$ETC"
 # earlier settings stay unless given anew
-old() { sed -n "s/^$1=//p" "$ETC/config" 2>/dev/null | head -1; }
+old() { sed -n "s/^$1=//p" "$ETC/config" 2>/dev/null | head -1 || true; }
 REPO="${REPO:-$(old REPO)}"
-[ -n "$REPO" ] || die "--repo=git@github.com:USER/fundus-deploy.git fehlt"
+[ -n "$REPO" ] || die "--repo=git@github.com:USER/fundus-deploy.git missing"
 NTFY="${NTFY:-$(old NTFY_URL)}"; NTFY="${NTFY:-https://ntfy.sh}"
 TOPIC="${TOPIC:-$(old TOPIC)}"; TOPIC="${TOPIC:-fundus-deploy-$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 CONFIRM="$(old CONFIRM)"; CONFIRM="${CONFIRM:-fundus-ok-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
@@ -101,15 +101,15 @@ systemctl enable fundus-deploy >/dev/null 2>&1
 systemctl restart fundus-deploy
 
 echo
-echo "Deploy-Dienst läuft (systemctl status fundus-deploy)."
+echo "Deploy service running (systemctl status fundus-deploy)."
 echo
-echo "1) Diesen Schlüssel im GitHub-Repository eintragen – Settings → Deploy keys → Add deploy key,"
-echo "   Haken „Allow write access“ NICHT setzen:"
+echo "1) Add this key to the GitHub repository – Settings → Deploy keys → Add deploy key,"
+echo "   do NOT tick \"Allow write access\":"
 echo
 cat "$ETC/deploy_key.pub"
 echo
-echo "2) In der ntfy-App auf dem iPhone dieses Thema abonnieren (Server: $NTFY):"
+echo "2) Subscribe to this topic in the ntfy app on the iPhone (server: $NTFY):"
 echo
 echo "   $TOPIC"
 echo
-echo "   (Das zweite Thema – $CONFIRM – nur für den Knopf „Installieren“, nicht abonnieren.)"
+echo "   (The second topic – $CONFIRM – is only for the \"Install\" button; do not subscribe to it.)"

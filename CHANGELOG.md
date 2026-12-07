@@ -1,7 +1,14 @@
 # Changelog
 
-Alle nennenswerten Änderungen an Fundus. Versionsschema: Major.Minor.Patch.Build —
-die letzte Stelle zählt bei jeder Auslieferung hoch, die ersten drei nur auf Jos Anweisung.
+All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
+Major.Minor.Patch.Build – the last number goes up with every delivery.
+
+## 1.1.1.112 — 2026-12-07
+
+- Server tools in English: installer, update script, deploy service (including its ntfy messages and the "Install" button), deploy setup, publishing and release scripts.
+- GitHub page in English: README, docs/INSTALL.md, docs/SERVER.md, SECURITY.md, bug and feature forms. User help stays in both languages (docs/HELP.md, docs/HILFE.md).
+- Deploy setup: a first setup (no earlier settings) stopped silently without showing key and topic – fixed.
+- Publishing: workflow files and tags are not pushed (the GitHub access from Claude may not); the App Store workflow is added once on github.com.
 
 ## 1.1.1.111 — 2026-12-07
 

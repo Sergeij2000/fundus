@@ -40,7 +40,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.1.1.111"
+SCRIPT_VERSION="1.1.1.112"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -63,13 +63,13 @@ notify_end() {
     local rc="$1" ok=1 parts="" t prio tags title
     [ "$NOTIFY" = "1" ] || return 0
     stat_part() { case "$2" in 1) parts="$parts$1 ✓  " ;; 0) parts="$parts$1 ✗  "; ok=0 ;; esac; }
-    stat_part "Projekt" "$PROJ_OK"; stat_part "Bibliotheken" "$VENDOR_OK"; stat_part "Server" "$UPLOAD_OK"
+    stat_part "Project" "$PROJ_OK"; stat_part "Libraries" "$VENDOR_OK"; stat_part "Server" "$UPLOAD_OK"
     [ "$rc" = "0" ] || ok=0
     title="Fundus $(vtxt "${V_APP:-$SCRIPT_VERSION}")"
-    if [ "$ok" = "1" ]; then t="Fertig. ${parts}${FD_TOOLS_MSG:+ – $FD_TOOLS_MSG}"; prio=3; tags="white_check_mark"
+    if [ "$ok" = "1" ]; then t="Done. ${parts}${FD_TOOLS_MSG:+ – $FD_TOOLS_MSG}"; prio=3; tags="white_check_mark"
         [ -z "${FD_TOOLS_MSG:-}" ] || { prio=4; tags="warning"; }
-    elif [ "$rc" = "130" ]; then t="Abgebrochen. ${parts}"; prio=3; tags="stop_sign"
-    else t="FEHLGESCHLAGEN. ${FD_ERR:+$FD_ERR  }${parts}"; prio=4; tags="x"; fi
+    elif [ "$rc" = "130" ]; then t="Cancelled. ${parts}"; prio=3; tags="stop_sign"
+    else t="FAILED. ${FD_ERR:+$FD_ERR  }${parts}"; prio=4; tags="x"; fi
     t="${t%"${t##*[![:space:]]}"}"
     if [ "$(uname)" = "Darwin" ]; then
         local esc="${t//\\/\\\\}"; esc="${esc//\"/\\\"}"
@@ -91,40 +91,40 @@ cleanup() {
 }
 trap cleanup EXIT
 
-die() { FD_ERR="$*"; echo "FEHLER: $*" >&2; exit 1; }
+die() { FD_ERR="$*"; echo "ERROR: $*" >&2; exit 1; }
 say() { echo "$*"; }
 hr()  { echo; if [ -t 1 ]; then printf '%s=== %s ===%s\n' $'\033[30;48;5;214m' "$*" $'\033[0m'; else echo "=== $* ==="; fi; }
-echo "update_fundus.sh v$(vtxt "$SCRIPT_VERSION")${FD_AUS_PAKET:+  (neu gestartet mit der Fassung aus dem Paket)}"
+echo "update_fundus.sh v$(vtxt "$SCRIPT_VERSION")${FD_AUS_PAKET:+  (restarted with the version from the package)}"
 
 usage() {
     local n; n="$(basename "${FD_SELF:-$0}")"
     cat <<EOF
-Fundus: Projekt aus einem Paket aktualisieren, PHP-Bibliotheken holen, den Installer
-(eine Datei: fundus_installer_vX_Y_Z_B.sh) bauen und auf den Server laden.
+Fundus: update the project from a package, fetch the PHP libraries, build the installer
+(one file: fundus_installer_vX_Y_Z_B.sh) and upload it to the server.
 
-Aufruf (im Projektordner, z. B. ~/Electron/Fundus):
-  [SFTP_PASS=…] ./tools/$n [Optionen] <fundus_vX_Y_Z_B.zip | Ordner>
+Usage (in the project folder, e.g. ~/Electron/Fundus):
+  [SFTP_PASS=…] ./tools/$n [options] <fundus_vX_Y_Z_B.zip | folder>
 
-Optionen:
-  --no-composer       PHP-Bibliotheken nicht holen (vendor/ bleibt, wie es ist)
-  --no-upload         nichts auf den Server laden (der Installer wird trotzdem gebaut)
-  --upload-only       Projekt nicht aktualisieren, nur Installer bauen und hochladen (Paket nur zur Versionsprüfung)
-  --init              aktuellen Ordner als neues Projekt einrichten
-  --no-notify         keine Mitteilung bzw. kein Push am Ende
-  -h, --help          diese Hilfe
+Options:
+  --no-composer       do not fetch PHP libraries (vendor/ stays as it is)
+  --no-upload         upload nothing (the installer is built anyway)
+  --upload-only       do not update the project, only build and upload the installer (package only for the version check)
+  --init              set up the current folder as a new project
+  --no-notify         no notification or push at the end
+  -h, --help          this help
 
 Server:
-  SFTP_PASS=…         Passwort (ohne: verdeckte Abfrage; Enter = SSH-Schlüssel)
-  SFTP_USER=…         Benutzer (Standard: BENUTZER)
-  SFTP_URL=…          host[:port]/pfad (Standard: server.example.com:22/home/BENUTZER/Downloads)
+  SFTP_PASS=…         password (without: hidden prompt; Enter = SSH key)
+  SFTP_USER=…         user (default: BENUTZER)
+  SFTP_URL=…          host[:port]/path (default: server.example.com:22/home/BENUTZER/Downloads)
 
-Danach auf dem Server:
-  ssh mein-server, bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh   (fragt nach sudo, falls nicht root)
+Then on the server:
+  ssh mein-server, bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh   (asks for sudo if not root)
 
-Auf einem anderen Server: nur fundus_installer_vX_Y_Z_B.sh dorthin kopieren und genauso starten.
+On another server: just copy fundus_installer_vX_Y_Z_B.sh there and run it the same way.
 
-Beispiele:
-  SFTP_PASS='geheim' ./tools/$n ~/Downloads/fundus_v1_0_0_2.zip
+Examples:
+  SFTP_PASS='secret' ./tools/$n ~/Downloads/fundus_v1_0_0_2.zip
   ./tools/$n --no-upload ~/Downloads/fundus_v1_0_0_2.zip
 EOF
 }
@@ -145,25 +145,25 @@ for a in "$@"; do
         --init)        INIT=1 ;;
         --no-notify)   NOTIFY=0 ;;
         -h|--help)     NOTIFY=0; usage; exit 0 ;;
-        -*)            die "Unbekannte Option: $a  (alle Optionen: --help)" ;;
-        *)  [ -z "$SRC_ARG" ] || die "Mehr als ein Paket angegeben: $SRC_ARG und $a"
+        -*)            die "unknown option: $a  (all options: --help)" ;;
+        *)  [ -z "$SRC_ARG" ] || die "more than one package given: $SRC_ARG and $a"
             SRC_ARG="$a" ;;
     esac
 done
 [ -n "$SRC_ARG" ] || { NOTIFY=0; usage >&2; exit 1; }
-[ "$ONLYUP" = 0 ] || [ "$UPLOAD" = 1 ] || die "--upload-only und --no-upload schließen sich aus"
-[ -e "$SRC_ARG" ] || die "Nicht gefunden: $SRC_ARG"
+[ "$ONLYUP" = 0 ] || [ "$UPLOAD" = 1 ] || die "--upload-only and --no-upload exclude each other"
+[ -e "$SRC_ARG" ] || die "not found: $SRC_ARG"
 SRC_ARG="$(cd "$(dirname "$SRC_ARG")" && pwd)/$(basename "$SRC_ARG")"
 
 # --- Projekt = aktueller Ordner --------------------------------------------------
 ROOT="$(pwd)"
 is_project() { [ -f "$1/appinfo/info.xml" ] && grep -q '<id>fundus</id>' "$1/appinfo/info.xml"; }
 if ! is_project "$ROOT"; then
-    [ "$INIT" -eq 1 ] || die "Im aktuellen Ordner liegt kein Fundus-Projekt:
+    [ "$INIT" -eq 1 ] || die "no Fundus project in the current folder:
        $ROOT
-       Entweder in den Projektordner wechseln (~/Electron/Fundus), oder hier ein neues
-       Projekt einrichten mit:  ./tools/$(basename "${FD_SELF:-$0}") --init \"$SRC_ARG\""
-    say "Richte neues Projekt ein in: $ROOT"
+       Either change to the project folder (~/Electron/Fundus), or set up a new
+       project here with:  ./tools/$(basename "${FD_SELF:-$0}") --init \"$SRC_ARG\""
+    say "Setting up a new project in: $ROOT"
 fi
 
 # --- Paket bereitstellen -----------------------------------------------------------
@@ -171,23 +171,23 @@ if [ -d "$SRC_ARG" ]; then
     PKG="$SRC_ARG"
 else
     TMP="$(mktemp -d)"
-    unzip -q "$SRC_ARG" -d "$TMP" || die "ZIP ließ sich nicht entpacken: $SRC_ARG"
+    unzip -q "$SRC_ARG" -d "$TMP" || die "ZIP could not be unpacked: $SRC_ARG"
     PKG="$TMP/fundus"
     if ! is_project "$PKG"; then
         FOUND="$(find "$TMP" -maxdepth 3 -type f -path '*/appinfo/info.xml' | head -1 || true)"
-        [ -n "$FOUND" ] || die "Kein Fundus-Paket (appinfo/info.xml fehlt): $SRC_ARG"
+        [ -n "$FOUND" ] || die "not a Fundus package (appinfo/info.xml missing): $SRC_ARG"
         PKG="$(cd "$(dirname "$FOUND")/.." && pwd)"
     fi
 fi
-is_project "$PKG" || die "Kein Fundus-Paket (appinfo/info.xml mit <id>fundus</id> fehlt)"
-[ "$PKG" != "$ROOT" ] || die "Paket und Projekt sind derselbe Ordner"
+is_project "$PKG" || die "not a Fundus package (appinfo/info.xml with <id>fundus</id> missing)"
+[ "$PKG" != "$ROOT" ] || die "package and project are the same folder"
 
 # --- Mit dem update_fundus.sh AUS DEM PAKET weiterlaufen ---------------------------------
 NEU_SKRIPT="$PKG/tools/update_fundus.sh"
 if [ -z "${FD_AUS_PAKET:-}" ] && [ -f "$NEU_SKRIPT" ] && ! cmp -s "$NEU_SKRIPT" "${FD_KOPIE_PFAD:-${BASH_SOURCE[0]}}"; then
     _n="$(mktemp "${TMPDIR:-/tmp}/update_fundus.XXXXXX")"
     cat "$NEU_SKRIPT" >"$_n"
-    say "Im Paket liegt update_fundus.sh v$(vtxt "$(script_ver "$NEU_SKRIPT")") (läuft: v$(vtxt "$SCRIPT_VERSION")) – starte mit der neuen Fassung neu …"
+    say "The package holds update_fundus.sh v$(vtxt "$(script_ver "$NEU_SKRIPT")") (running: v$(vtxt "$SCRIPT_VERSION")) – restarting with the new version …"
     [ -z "$TMP" ] || rm -rf "$TMP"
     [ -z "${FD_KOPIE_PFAD:-}" ] || rm -f "$FD_KOPIE_PFAD"
     NOTIFY=0
@@ -200,12 +200,12 @@ V_JS="$(sed -n "s/^[[:space:]]*const VERSION = '\(.*\)';.*/\1/p" "$PKG/js/fundus
 V_SCR="$(script_ver "$PKG/tools/update_fundus.sh")"
 V_APPJS="$V_APP"
 [ -f "$PKG/js/app.js" ] && V_APPJS="$(sed -n "s/^[[:space:]]*const VERSION = '\(.*\)';.*/\1/p" "$PKG/js/app.js" | head -1 || true)"
-[ -n "$V_APP" ] || die "Keine Version in appinfo/info.xml"
+[ -n "$V_APP" ] || die "no version in appinfo/info.xml"
 [ "$V_APP" = "$V_JS" ] && [ "$V_APP" = "$V_SCR" ] && [ "$V_APP" = "$V_APPJS" ] \
-    || die "Versionen passen nicht: info.xml v$(vtxt "$V_APP"), js/fundus.js v$(vtxt "${V_JS:-?}"), js/app.js v$(vtxt "${V_APPJS:-?}"), update_fundus.sh v$(vtxt "${V_SCR:-?}")"
+    || die "versions do not match: info.xml v$(vtxt "$V_APP"), js/fundus.js v$(vtxt "${V_JS:-?}"), js/app.js v$(vtxt "${V_APPJS:-?}"), update_fundus.sh v$(vtxt "${V_SCR:-?}")"
 if [[ "$(basename "$SRC_ARG")" =~ _v([0-9]+)_([0-9]+)_([0-9]+)(_([0-9]+))? ]]; then
     V_ZIP="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}${BASH_REMATCH[5]:+.${BASH_REMATCH[5]}}"
-    [ "$V_ZIP" = "$V_APP" ] || die "ZIP-Name nennt v$(vtxt "$V_ZIP"), der Inhalt ist v$(vtxt "$V_APP")"
+    [ "$V_ZIP" = "$V_APP" ] || die "ZIP name says v$(vtxt "$V_ZIP"), the content is v$(vtxt "$V_APP")"
 fi
 V_OLD=""
 if is_project "$ROOT"; then
@@ -222,20 +222,20 @@ vercmp() {
     echo 0
 }
 if [ "$ONLYUP" = 0 ] && [ -n "$V_OLD" ] && [ "$(vercmp "$V_APP" "$V_OLD")" = "-1" ]; then
-    echo "ACHTUNG: Das Paket (v$(vtxt "$V_APP")) ist ÄLTER als das Projekt (v$(vtxt "$V_OLD"))."
+    echo "WARNING: the package (v$(vtxt "$V_APP")) is OLDER than the project (v$(vtxt "$V_OLD"))."
     if [ -t 0 ]; then
-        read -r -p "Wirklich auf v$(vtxt "$V_APP") zurückgehen? [j/N] " _a
-        case "$_a" in j|J|ja|Ja) ;; *) die "Abgebrochen – nichts verändert." ;; esac
+        read -r -p "Really go back to v$(vtxt "$V_APP")? [y/N] " _a
+        case "$_a" in y|Y|yes|Yes|j|J|ja|Ja) ;; *) die "cancelled – nothing changed." ;; esac
     else
-        die "Rückschritt nur nach Bestätigung im Terminal – nichts verändert."
+        die "going back only after confirmation in the terminal – nothing changed."
     fi
 fi
 if [ "$ONLYUP" = 1 ] && [ "$V_OLD" != "$V_APP" ]; then
-    die "--upload-only: Projekt ist v$(vtxt "${V_OLD:-?}"), Paket v$(vtxt "$V_APP") – erst ohne --upload-only aktualisieren"
+    die "--upload-only: project is v$(vtxt "${V_OLD:-?}"), package v$(vtxt "$V_APP") – update without --upload-only first"
 fi
 
-say "Paket   : $SRC_ARG"
-say "Projekt : $ROOT"
+say "Package : $SRC_ARG"
+say "Project : $ROOT"
 say "Version : ${V_OLD:+v$(vtxt "$V_OLD") → }v$(vtxt "$V_APP")"
 
 # --- Werkzeuge: müssen Lesezeichen, Chrome-Erweiterung oder iPhone-Kurzbefehl neu eingerichtet werden? ---
@@ -249,9 +249,9 @@ fp_ext() { { bm_code "$1"; for f in manifest.json background.js hook.js send.htm
 fp_sc()  { { bm_code "$1"; sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$1/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$1/tools/make_shortcut.php" 2>/dev/null; } | shasum | cut -c1-12; }
 TOOLS_NEW=()
 if is_project "$ROOT" && command -v perl >/dev/null 2>&1; then
-    [ "$(fp_bm "$ROOT")" = "$(fp_bm "$PKG")" ] || TOOLS_NEW+=("Lesezeichen „Fundus+“ (Safari/Chrome am Mac)")
-    [ "$(fp_ext "$ROOT")" = "$(fp_ext "$PKG")" ] || TOOLS_NEW+=("Chrome-Erweiterung „Fundus+“")
-    [ "$(fp_sc "$ROOT")" = "$(fp_sc "$PKG")" ] || TOOLS_NEW+=("iPhone/iPad-Kurzbefehl „Fundus+“")
+    [ "$(fp_bm "$ROOT")" = "$(fp_bm "$PKG")" ] || TOOLS_NEW+=("bookmark button \"Fundus+\" (Safari/Chrome on the Mac)")
+    [ "$(fp_ext "$ROOT")" = "$(fp_ext "$PKG")" ] || TOOLS_NEW+=("Chrome extension \"Fundus+\"")
+    [ "$(fp_sc "$ROOT")" = "$(fp_sc "$PKG")" ] || TOOLS_NEW+=("iPhone/iPad shortcut \"Fundus+\"")
     TOOLS_KNOWN=1
 else
     TOOLS_KNOWN=0
@@ -261,7 +261,7 @@ fi
 # Alles im Paket ist Projekt; vendor/ (composer) und composer.lock entstehen nur hier.
 is_skipped() { case "$1" in vendor/*|shortcut/*|composer.lock|*.DS_Store) return 0 ;; esac; return 1; }
 if [ "$ONLYUP" = 0 ]; then
-    hr "Projekt aktualisieren"
+    hr "Update project"
     CHANGED=0; NEW=0; GONE=0
     sync_file() {
         local rel="$1" src="$PKG/$1" dst="$ROOT/$1" t
@@ -270,8 +270,8 @@ if [ "$ONLYUP" = 0 ]; then
         t="$dst.new$$"
         cp "$src" "$t"
         case "$rel" in tools/*.sh) chmod +x "$t" ;; esac
-        if [ -f "$dst" ]; then say "  KOPIERT      $rel"; CHANGED=$((CHANGED + 1))
-        else                   say "  NEU          $rel"; NEW=$((NEW + 1)); fi
+        if [ -f "$dst" ]; then say "  COPIED       $rel"; CHANGED=$((CHANGED + 1))
+        else                   say "  NEW          $rel"; NEW=$((NEW + 1)); fi
         mv -f "$t" "$dst"
     }
     while IFS= read -r f; do
@@ -282,15 +282,15 @@ if [ "$ONLYUP" = 0 ]; then
     while IFS= read -r rel; do
         is_skipped "$rel" && continue
         case "$rel" in *.new[0-9]*) continue ;; esac
-        if [ ! -f "$PKG/$rel" ]; then say "  VERWAIST     $rel  (nicht mehr im Paket – wird nicht hochgeladen)"; GONE=$((GONE + 1)); fi
+        if [ ! -f "$PKG/$rel" ]; then say "  ORPHANED     $rel  (no longer in the package – not uploaded)"; GONE=$((GONE + 1)); fi
     done < <(cd "$ROOT" && find . -type f -not -path './vendor/*' | sed 's#^\./##' | sort)
-    say "  geändert: $CHANGED   neu: $NEW   verwaist: $GONE"
+    say "  changed: $CHANGED   new: $NEW   orphaned: $GONE"
 fi
 PROJ_OK=1
 
 # --- 2. PHP-Bibliotheken ----------------------------------------------------------------
 if [ "$COMPOSER" = 1 ] && [ "$ONLYUP" = 0 ]; then
-    hr "PHP-Bibliotheken (composer)"
+    hr "PHP libraries (composer)"
     if command -v composer >/dev/null 2>&1; then
         # composer.json names new libraries (e.g. 1.0.1.0: web page → Markdown): the old composer.lock
         # does not know them yet – then "update" once (it writes a new lock), otherwise "install".
@@ -303,19 +303,19 @@ if [ "$COMPOSER" = 1 ] && [ "$ONLYUP" = 0 ]; then
                 grep -q "\"name\": \"$pkg\"" "$ROOT/composer.lock" || CMODE=update
             done
         fi
-        [ "$CMODE" = update ] && say "  neue Bibliotheken in composer.json – composer update"
+        [ "$CMODE" = update ] && say "  new libraries in composer.json – composer update"
         if (cd "$ROOT" && composer "$CMODE" --no-dev --no-interaction --optimize-autoloader); then
             VENDOR_OK=1
         else
-            VENDOR_OK=0; die "composer $CMODE fehlgeschlagen"
+            VENDOR_OK=0; die "composer $CMODE failed"
         fi
     else
         VENDOR_OK=0
-        say "  composer fehlt (brew install composer) – weiter ohne PDF-Text und Wortformen (deutsch/englisch)."
+        say "  composer missing (brew install composer) – continuing without PDF text and word forms (German/English)."
     fi
 fi
-[ -f "$ROOT/vendor/autoload.php" ] && say "  vendor/ vorhanden – PDF-Text und Wortformen (deutsch/englisch) aktiv." \
-    || say "  HINWEIS: vendor/ fehlt – PDFs nur über den Namen auffindbar, einfache Wortformen."
+[ -f "$ROOT/vendor/autoload.php" ] && say "  vendor/ present – PDF text and word forms (German/English) active." \
+    || say "  NOTE: vendor/ missing – PDFs found by name only, simple word forms."
 
 # --- 2b. iPhone-Kurzbefehl -------------------------------------------------------------------
 # The shortcut "Fundus+" (share menu of Safari) carries the bookmarklet's code. iOS takes
@@ -324,10 +324,10 @@ fi
 SC_NEW=""
 SC_OUT="$ROOT/shortcut/fundus.shortcut"
 if [ "$ONLYUP" = 0 ] && [ "$(uname)" = "Darwin" ]; then
-    hr "iPhone-Kurzbefehl „Fundus+“"
+    hr "iPhone shortcut \"Fundus+\""
     SC_MARK="$ROOT/shortcut/.source.sha"
     if ! command -v php >/dev/null 2>&1 || ! command -v shortcuts >/dev/null 2>&1; then
-        say "  übersprungen: php oder shortcuts fehlt."
+        say "  skipped: php or shortcuts missing."
     else
         SC_DIR="$(mktemp -d "${TMPDIR:-/tmp}/fundus-sc.XXXXXX")"
         # The first "shortcuts sign" after a while often fails: macOS starts its signing service and
@@ -338,7 +338,7 @@ if [ "$ONLYUP" = 0 ] && [ "$(uname)" = "Darwin" ]; then
             for wait in 0 3 6 10; do
                 n=$((n + 1))
                 if [ "$wait" -gt 0 ]; then
-                    say "  Signieren: Versuch $n in ${wait} s …"
+                    say "  signing: attempt $n in ${wait} s …"
                     sleep "$wait"
                 fi
                 rm -f "$2"
@@ -353,20 +353,20 @@ if [ "$ONLYUP" = 0 ] && [ "$(uname)" = "Darwin" ]; then
         if php "$ROOT/tools/make_shortcut.php" >"$SC_RAW"; then
             SC_SUM="$(shasum "$SC_RAW" | cut -d' ' -f1)"
             if [ -s "$SC_OUT" ] && [ "$(cat "$SC_MARK" 2>/dev/null || true)" = "$SC_SUM" ]; then
-                say "  unverändert – wird mit hochgeladen."
+                say "  unchanged – uploaded along."
                 echo '*' >"$ROOT/shortcut/target"
             elif mkdir -p "$ROOT/shortcut" "$SC_DIR/signed" && sc_sign "$SC_RAW" "$SC_DIR/signed/Fundus+.shortcut" \
                     && mv "$SC_DIR/signed/Fundus+.shortcut" "$SC_OUT"; then
                 echo "$SC_SUM" >"$SC_MARK"
                 echo '*' >"$ROOT/shortcut/target"   # for every server (the server offers it only then)
                 SC_NEW=1
-                say "  NEU signiert – wird mit hochgeladen. Auf dem iPhone: Fundus-App → Konto-Menü → Kurzbefehl laden."
+                say "  NEWLY signed – uploaded along. On the iPhone: Fundus app → account menu → load shortcut."
             else
-                say "  Signieren fehlgeschlagen (Internet? Apple-ID angemeldet?) – Update geht weiter$([ -s "$SC_OUT" ] && echo ' mit dem bisherigen Kurzbefehl')."
-                [ -s "$SC_DIR/sign.err" ] && say "  Meldung von macOS: $(tail -n 2 "$SC_DIR/sign.err" | tr '\n' ' ')"
+                say "  signing failed (internet? Apple ID signed in?) – update continues$([ -s "$SC_OUT" ] && echo ' with the current shortcut')."
+                [ -s "$SC_DIR/sign.err" ] && say "  macOS says: $(tail -n 2 "$SC_DIR/sign.err" | tr '\n' ' ')"
             fi
         else
-            say "  Kurzbefehl ließ sich nicht erzeugen – Update geht weiter."
+            say "  shortcut could not be created – update continues."
         fi
         rm -rf "$SC_DIR"
     fi
@@ -394,7 +394,7 @@ fi
 # from the project (equal to the package after step 1), so --upload-only takes the project's state
 printf '%s\n' "${FILES[@]}" > "$STAGE/files.txt"
 (cd "$ROOT" && tar -cf - -T "$STAGE/files.txt") | (cd "$STAGE/fundus" && tar -xf -) \
-    || die "Zusammenstellen der Dateien fehlgeschlagen"
+    || die "assembling the files failed"
 # no macOS extras (._ files, extended attributes) in the archive
 # (Mac tar would otherwise write them, e.g. the download quarantine, and GNU tar on the server
 # warns about each one)
@@ -402,37 +402,37 @@ TAR_NOX=()
 for o in --no-xattrs --no-mac-metadata --no-acls; do
     tar "$o" -cf /dev/null -C "$STAGE" fundus >/dev/null 2>&1 && TAR_NOX+=("$o")
 done
-COPYFILE_DISABLE=1 tar "${TAR_NOX[@]}" -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "Packen fehlgeschlagen"
+COPYFILE_DISABLE=1 tar "${TAR_NOX[@]}" -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "packing failed"
 P_SHA="$(shasum -a 256 "$STAGE/payload.tgz" | cut -d' ' -f1)"
 HEAD_SRC="$ROOT/tools/install_fundus.sh"
-grep -q '^__FUNDUS_PAYLOAD__$' "$HEAD_SRC" || die "tools/install_fundus.sh ohne Markierung __FUNDUS_PAYLOAD__"
+grep -q '^__FUNDUS_PAYLOAD__$' "$HEAD_SRC" || die "tools/install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 INST_NAME="fundus_installer_v${V_APP//./_}.sh"
 INST_DIR="$(dirname "$SRC_ARG")"   # next to the ZIP (as a rule ~/Downloads)
 INST="$INST_DIR/$INST_NAME"
 {
     sed -e "s/^FD_PAYLOAD_SHA=\"\"$/FD_PAYLOAD_SHA=\"$P_SHA\"/" -e "s/^FD_PAYLOAD_VER=\"\"$/FD_PAYLOAD_VER=\"$V_APP\"/" "$HEAD_SRC"
     cat "$STAGE/payload.tgz"
-} > "$INST.part" || die "Installer ließ sich nicht schreiben: $INST"
-grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST.part" || die "Installer: Prüfsumme nicht eingetragen"
+} > "$INST.part" || die "installer could not be written: $INST"
+grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST.part" || die "installer: checksum not filled in"
 chmod +x "$INST.part" && mv -f "$INST.part" "$INST"
 # older installers next to it are outdated (also those of the old name fundus_install_v…, up to 1.0.4.8)
 for old in "$INST_DIR"/fundus_installer_v*.sh "$INST_DIR"/fundus_install_v*.sh; do [ "$old" = "$INST" ] || [ ! -f "$old" ] || rm -f "$old"; done
 say "  $INST"
-say "  ${#FILES[@]} Dateien, $(du -h "$INST" | cut -f1 | tr -d ' ') – diese eine Datei installiert Fundus auf jedem Server mit Nextcloud."
+say "  ${#FILES[@]} files, $(du -h "$INST" | cut -f1 | tr -d ' ') – this one file installs Fundus on any server with Nextcloud."
 
 # --- 4. Hochladen -------------------------------------------------------------------------
-[ "$UPLOAD" = 1 ] || { say; say "Fertig (ohne Upload)."; exit 0; }
+[ "$UPLOAD" = 1 ] || { say; say "Done (without upload)."; exit 0; }
 hr "Server"
-command -v lftp >/dev/null 2>&1 || die "lftp ist nicht installiert. Nachrüsten mit:  brew install lftp"
+command -v lftp >/dev/null 2>&1 || die "lftp is not installed. Add it with:  brew install lftp"
 HOSTP="${SFTP_URL%%/*}"
 RPATH="${SFTP_URL#"$HOSTP"}"
 RPATH="${RPATH%/}"
 # the former target (…/Downloads/fundus): the installer goes into the folder above it
 case "$RPATH" in */fundus) RPATH="${RPATH%/fundus}" ;; esac
-[ -n "$RPATH" ] || die "SFTP_URL braucht einen Zielordner: host[:port]/pfad"
-say "Ziel    : $SFTP_USER@$HOSTP:$RPATH/$INST_NAME"
+[ -n "$RPATH" ] || die "SFTP_URL needs a target folder: host[:port]/path"
+say "Target  : $SFTP_USER@$HOSTP:$RPATH/$INST_NAME"
 if [ -z "$SFTP_PASS" ] && [ -t 0 ]; then
-    read -r -s -p "SFTP-Passwort für $SFTP_USER@$HOSTP (leer = SSH-Schlüssel): " SFTP_PASS
+    read -r -s -p "SFTP password for $SFTP_USER@$HOSTP (empty = SSH key): " SFTP_PASS
     echo
 fi
 # Passwort über die Umgebung an lftp – so taucht es in keiner Befehlszeile auf.
@@ -448,11 +448,11 @@ lftp_run() {
 # folder (…/fundus, from before 1.0.2.84) go.
 CMDS="set xfer:clobber yes; set cmd:fail-exit yes; mkdir -f -p \"$RPATH\"; cd \"$RPATH\"; put \"$INST\" -o \"$INST_NAME.part\"; rm -f \"$INST_NAME\"; mv \"$INST_NAME.part\" \"$INST_NAME\"; bye"
 up_once() { lftp_run "$CMDS"; }
-say "  übertrage $(du -h "$INST" | cut -f1 | tr -d ' ') …"
+say "  transferring $(du -h "$INST" | cut -f1 | tr -d ' ') …"
 if ! up_once; then
-    say "  Übertragung abgebrochen – zweiter Versuch …"
+    say "  transfer aborted – second attempt …"
     sleep 3
-    up_once || { UPLOAD_OK=0; die "Übertragung fehlgeschlagen – siehe Meldung von lftp oben."; }
+    up_once || { UPLOAD_OK=0; die "transfer failed – see the lftp message above."; }
 fi
 # older installers on the server: remove (all but this one)
 OLD_LIST="$(lftp_run "cd \"$RPATH\"; cls -1 fundus_installer_v*.sh; bye" 2>/dev/null || true)
@@ -469,10 +469,10 @@ L_SIZE="$(wc -c <"$INST" | tr -d ' ')"
 G_SIZE="$(lftp_run "cd \"$RPATH\"; du -b \"$INST_NAME\"; bye" 2>/dev/null | awk 'NR == 1 { print $1 }' || true)"
 if [ "$G_SIZE" = "$L_SIZE" ]; then
     UPLOAD_OK=1
-    say "  Gegenprobe in Ordnung – auf dem Server liegt $INST_NAME ($L_SIZE Bytes)."
+    say "  cross-check fine – the server holds $INST_NAME ($L_SIZE bytes)."
 else
     UPLOAD_OK=0
-    die "Gegenprobe: auf dem Server ${G_SIZE:+$G_SIZE Bytes statt $L_SIZE}${G_SIZE:-kein $INST_NAME} – Zielordner prüfen (SFTP_URL)"
+    die "cross-check: on the server ${G_SIZE:+$G_SIZE bytes instead of $L_SIZE}${G_SIZE:-no $INST_NAME} – check the target folder (SFTP_URL)"
 fi
 
 say
@@ -488,17 +488,17 @@ banner() {
     echo
 }
 if [ "${#TOOLS_NEW[@]}" -gt 0 ]; then
-    B=("!!  NACH DER INSTALLATION NEU EINRICHTEN  !!" "")
+    B=("!!  SET UP AGAIN AFTER INSTALLING  !!" "")
     for t in "${TOOLS_NEW[@]}"; do B+=("  •  $t"); done
-    B+=("" "Laden: Fundus-App → Konto-Menü bzw. Fundus-Seite → ☰ → „Fundus+“ verwalten."
-        "Kurzbefehl: erst den alten in der Kurzbefehle-App löschen, dann neu laden."
-        "Erweiterung: über den alten Ordner entpacken, in chrome://extensions „Neu laden“."
-        "Lesezeichen: neu in die Lesezeichenleiste ziehen, das alte löschen.")
+    B+=("" "Load: Fundus app → account menu, or Fundus page → ☰ → manage \"Fundus+\"."
+        "Shortcut: first delete the old one in the Shortcuts app, then load it again."
+        "Extension: unpack over the old folder, \"Reload\" in chrome://extensions."
+        "Bookmark button: drag it into the bookmarks bar again, delete the old one.")
     banner "${B[@]}"
-    FD_TOOLS_MSG="Neu einrichten: ${TOOLS_NEW[*]}"
+    FD_TOOLS_MSG="Set up again: ${TOOLS_NEW[*]}"
 elif [ "$TOOLS_KNOWN" = 1 ]; then
-    say "Lesezeichen, Chrome-Erweiterung und iPhone-Kurzbefehl: unverändert – nichts neu einrichten."
+    say "Bookmark button, Chrome extension and iPhone shortcut: unchanged – nothing to set up again."
 fi
-say "Fertig. Jetzt auf dem Server installieren:"
+say "Done. Now install on the server:"
 say "  ssh mein-server"
 say "  bash ~/Downloads/$INST_NAME"

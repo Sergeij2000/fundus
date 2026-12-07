@@ -4,7 +4,7 @@ Fundus deploy service (remote build, 1.1.1.108) – runs on the Nextcloud server
 
 Every few minutes it fetches the deploy repository (read-only deploy key; only connections out,
 nothing is opened in). When the repository holds a version of Fundus that is not installed, it asks
-on the iPhone via ntfy: a message with the changes and a button "Installieren". The button posts
+on the iPhone via ntfy: a message with the changes and a button "Install". The button posts
 "install <version> <code>" to a second ntfy topic, which this service watches; with the right
 version and code it checks the installer's SHA-256 against manifest.json and runs it at once.
 The result comes back as an ntfy message. Standard library only.
@@ -28,7 +28,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '1'
+VERSION = '2'
 CONF = None
 
 
@@ -152,9 +152,9 @@ def offer(c, st, man):
     notes = (man.get('notes') or '').strip()
     if man.get('shortcut_note'):
         notes += '\n\n' + man['shortcut_note']
-    ntfy(c, 'Fundus v' + man['version'] + ' bereit',
-         (notes[:1800] or 'Neue Version.') + '\n\nInstalliert: ' + (installed_version() or '–'),
-         actions=[{'action': 'http', 'label': 'Installieren', 'url': url, 'method': 'POST',
+    ntfy(c, 'Fundus v' + man['version'] + ' ready',
+         (notes[:1800] or 'New version.') + '\n\nInstalled: ' + (installed_version() or '–'),
+         actions=[{'action': 'http', 'label': 'Install', 'url': url, 'method': 'POST',
                    'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'])
     log('offered v' + man['version'])
 
@@ -167,13 +167,13 @@ def install(c, st, man):
         for block in iter(lambda: f.read(1 << 20), b''):
             h.update(block)
     if h.hexdigest() != man.get('sha256'):
-        ntfy(c, 'Fundus v' + man['version'] + ': nicht installiert', 'Die Prüfsumme des Installers passt nicht zu manifest.json.', tags=['warning'], priority=4)
+        ntfy(c, 'Fundus v' + man['version'] + ': not installed', 'The installer checksum does not match manifest.json.', tags=['warning'], priority=4)
         log('checksum mismatch – not installed')
         return
     tmp = tempfile.mkdtemp(prefix='fundus-deploy-')
     inst = os.path.join(tmp, 'fundus_installer_v' + man['version'].replace('.', '_') + '.sh')
     shutil.copyfile(src, inst)
-    ntfy(c, 'Fundus v' + man['version'] + ' wird installiert …', 'Gleich fertig.', tags=['hourglass'], priority=2)
+    ntfy(c, 'Fundus v' + man['version'] + ' installing …', 'Almost done.', tags=['hourglass'], priority=2)
     log('installing v' + man['version'])
     t0 = time.time()
     try:
@@ -192,11 +192,11 @@ def install(c, st, man):
         st['installed'] = now
         st.pop('offer', None)
         save_state(st)
-        ntfy(c, 'Fundus v' + now + ' installiert', 'In %d s.' % (time.time() - t0), tags=['white_check_mark'])
+        ntfy(c, 'Fundus v' + now + ' installed', 'In %d s.' % (time.time() - t0), tags=['white_check_mark'])
         log('installed v' + now)
     else:
-        ntfy(c, 'Fundus v' + man['version'] + ': Installation fehlgeschlagen',
-             'Rückgabe %s, installiert ist: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4)
+        ntfy(c, 'Fundus v' + man['version'] + ': installation failed',
+             'Exit code %s, installed: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4)
         log('install failed (%s)' % code)
 
 

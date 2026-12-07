@@ -26,10 +26,10 @@
 #     tools/publish_fundus.sh <project folder> <deploy repository clone> [<public repository clone>] [--no-push]
 #
 set -euo pipefail
-die() { echo "FEHLER: $*" >&2; exit 1; }
+die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "$*"; }
 
-[ $# -ge 2 ] || die "Aufruf: $0 <Projektordner> <Deploy-Repository> [<öffentliches Repository>] [--no-push]"
+[ $# -ge 2 ] || die "usage: $0 <project folder> <deploy repository> [<public repository>] [--no-push]"
 ROOT="$(cd "$1" && pwd)"
 REPO="$(cd "$2" && pwd)"
 PUB=""
@@ -40,29 +40,29 @@ for a in "${@:3}"; do
         *) PUB="$(cd "$a" && pwd)" ;;
     esac
 done
-command -v composer >/dev/null || die "composer fehlt"
-command -v git >/dev/null || die "git fehlt"
+command -v composer >/dev/null || die "composer missing"
+command -v git >/dev/null || die "git missing"
 
 # --- 1. versions ------------------------------------------------------------------------------
 V_APP="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
-[ -n "$V_APP" ] || die "keine Version in appinfo/info.xml"
+[ -n "$V_APP" ] || die "no version in appinfo/info.xml"
 for f in js/app.js js/fundus.js; do
-    grep -q "VERSION = '$V_APP'" "$ROOT/$f" || die "$f: VERSION passt nicht zu $V_APP"
+    grep -q "VERSION = '$V_APP'" "$ROOT/$f" || die "$f: VERSION does not match $V_APP"
 done
-grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "update_fundus.sh: SCRIPT_VERSION passt nicht zu $V_APP"
-grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh ohne Markierung __FUNDUS_PAYLOAD__"
+grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "update_fundus.sh: SCRIPT_VERSION does not match $V_APP"
+grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 say "Fundus v$V_APP"
 
 # --- 2. PHP libraries ---------------------------------------------------------------------------
 CACHE="${FD_VENDOR_CACHE:-$HOME/.cache/fundus-vendor}"
 mkdir -p "$CACHE"
 if ! cmp -s "$ROOT/composer.json" "$CACHE/composer.json" || [ ! -f "$CACHE/vendor/autoload.php" ]; then
-    say "PHP-Bibliotheken holen …"
+    say "fetching PHP libraries …"
     cp "$ROOT/composer.json" "$CACHE/composer.json"
     rm -rf "$CACHE/vendor" "$CACHE/composer.lock"
-    (cd "$CACHE" && composer install --no-dev --optimize-autoloader --no-interaction --quiet) || die "composer install fehlgeschlagen"
+    (cd "$CACHE" && composer install --no-dev --optimize-autoloader --no-interaction --quiet) || die "composer install failed"
 fi
-say "  PHP-Bibliotheken: $(find "$CACHE/vendor" -type f | wc -l | tr -d ' ') Dateien"
+say "  PHP libraries: $(find "$CACHE/vendor" -type f | wc -l | tr -d ' ') files"
 
 # --- 3. installer -------------------------------------------------------------------------------
 STAGE="$(mktemp -d)"
@@ -73,20 +73,20 @@ on_server() { case "$1" in MEMORY/*|*/MEMORY/*|tests/*|tools/update_fundus.sh|to
 (cd "$ROOT" && find . -type f -not -name '.DS_Store' -not -path './.git/*' -not -path '*/__pycache__/*' | sed 's#^\./##' | sort) | while IFS= read -r rel; do
     if on_server "$rel"; then echo "$rel"; fi
 done > "$STAGE/files.txt"
-(cd "$ROOT" && tar -cf - -T "$STAGE/files.txt") | (cd "$STAGE/fundus" && tar -xf -) || die "Zusammenstellen fehlgeschlagen"
+(cd "$ROOT" && tar -cf - -T "$STAGE/files.txt") | (cd "$STAGE/fundus" && tar -xf -) || die "assembling failed"
 cp -r "$CACHE/vendor" "$STAGE/fundus/vendor"
 NFILES="$(find "$STAGE/fundus" -type f | wc -l | tr -d ' ')"
-tar --owner=0 --group=0 --no-xattrs -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "Packen fehlgeschlagen"
+tar --owner=0 --group=0 --no-xattrs -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "packing failed"
 P_SHA="$(sha256sum "$STAGE/payload.tgz" | cut -d' ' -f1)"
 INST="$STAGE/fundus_installer.sh"
 {
     sed -e "s/^FD_PAYLOAD_SHA=\"\"$/FD_PAYLOAD_SHA=\"$P_SHA\"/" -e "s/^FD_PAYLOAD_VER=\"\"$/FD_PAYLOAD_VER=\"$V_APP\"/" "$ROOT/tools/install_fundus.sh"
     cat "$STAGE/payload.tgz"
 } > "$INST"
-grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST" || die "Prüfsumme nicht eingetragen"
+grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST" || die "checksum not filled in"
 I_SHA="$(sha256sum "$INST" | cut -d' ' -f1)"
 I_SIZE="$(stat -c %s "$INST")"
-say "  Installer: $NFILES Dateien, $(du -h "$INST" | cut -f1)"
+say "  installer: $NFILES files, $(du -h "$INST" | cut -f1)"
 
 # --- shortcut: did its sources change since the last package? -------------------------------------
 fp_sc() { { sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$ROOT/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$ROOT/tools/make_shortcut.php" 2>/dev/null; } | sha256sum | cut -c1-12; }
@@ -95,8 +95,8 @@ git -C "$REPO" fetch -q origin 2>/dev/null || true
 SC_OLD="$(cd "$REPO" && git show origin/deploy:manifest.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("shortcut_fp",""))' 2>/dev/null || true)"
 SC_NOTE=""
 if [ -n "$SC_OLD" ] && [ "$SC_OLD" != "$SC_FP" ]; then
-    SC_NOTE="Der iPhone-Kurzbefehl hat sich geändert – einmal am Mac update_fundus.sh laufen lassen, damit er neu signiert wird."
-    say "  HINWEIS: $SC_NOTE"
+    SC_NOTE="The iPhone shortcut has changed – run update_fundus.sh once on the Mac so that it is signed again."
+    say "  NOTE: $SC_NOTE"
 fi
 
 # --- 4. manifest: the changes of this version from CHANGELOG.md -----------------------------------
@@ -140,22 +140,22 @@ if [ -n "$PUB" ]; then
     python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.de.html" "Fundus – Hilfe" > "$OUT/docs/HILFE.md"
     python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.en.html" "Fundus – Help" > "$OUT/docs/HELP.md"
     {
-        echo "# Fundus – Server-Einstellungen"
+        echo "# Fundus – Server settings"
         echo
-        awk '/^## Server-Einstellungen/ { on = 1 } /^## Lizenz/ { on = 0 } /^## Internetdienste/ { on = 1 } /^## Paket für den App-Store/ { on = 0 } on' "$ROOT/README.md" \
-            | sed -e '/^## Server-Einstellungen$/d' -e 's/^### /## /'
+        awk '/^## Server settings/ { on = 1 } /^## License/ { on = 0 } /^## Internet services/ { on = 1 } /^## Package for the App Store/ { on = 0 } on' "$ROOT/README.md" \
+            | sed -e '/^## Server settings$/d' -e 's/^### /## /'
     } | sed -f "$SAN" > "$OUT/docs/SERVER.md"
     # workflow files cannot be pushed with the Claude GitHub app token – they are added once on github.com
     cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"; rm -rf "$OUT/.github/workflows"
     # nothing private may leave
     if grep -rlIE "$PRIV" "$OUT" >/dev/null 2>&1; then
         grep -rnIE "$PRIV" "$OUT" | head -5 >&2
-        die "private Angaben im öffentlichen Repository – tools/repo/sanitize.sed ergänzen"
+        die "private details in the public repository – extend tools/repo/sanitize.sed"
     fi
-    say "  öffentlich: $(find "$OUT" -type f | wc -l | tr -d ' ') Dateien – Quelltext, README, docs/, LICENSE, SECURITY, .github/"
+    say "  public: $(find "$OUT" -type f | wc -l | tr -d ' ') files – source, README, docs/, LICENSE, SECURITY, .github/"
 fi
 
-[ "$PUSH" = 1 ] || { say "Fertig (ohne Push) – Ergebnis in $STAGE"; trap - EXIT; exit 0; }
+[ "$PUSH" = 1 ] || { say "Done (without push) – result in $STAGE"; trap - EXIT; exit 0; }
 
 if [ -n "$PUB" ]; then
     cd "$PUB"
@@ -172,10 +172,10 @@ if [ -n "$PUB" ]; then
     git add -A
     git diff --cached --quiet || "${GIT[@]}" commit -q -m "Fundus v$V_APP"
     git rev-parse -q --verify "refs/tags/v$V_APP" >/dev/null || "${GIT[@]}" tag -a "v$V_APP" -m "Fundus v$V_APP"
-    git -c push.negotiate=true push -q origin main || die "Push (öffentliches Repository) fehlgeschlagen"
+    git -c push.negotiate=true push -q origin main || die "push (public repository) failed"
     # tags may be refused (e.g. from a Claude session); then create the release on github.com
-    git -c push.negotiate=true push -q origin "refs/tags/v$V_APP" 2>/dev/null || say "  Hinweis: Tag v$V_APP nicht hochgeladen – bei Bedarf auf github.com als Release anlegen"
-    say "  öffentliches Repository: v$V_APP$( [[ "$V_APP" == *.0 ]] && echo ' – geht nach Freigabe in den App Store')"
+    git -c push.negotiate=true push -q origin "refs/tags/v$V_APP" 2>/dev/null || say "  note: tag v$V_APP not pushed – create it as a release on github.com if needed"
+    say "  public repository: v$V_APP$( [[ "$V_APP" == *.0 ]] && echo ' – goes to the App Store after approval')"
 fi
 
 # --- 6. installer and manifest on "deploy" of the private repository ---------------------------------------
@@ -188,7 +188,7 @@ cp "$INST" fundus_installer.sh
 cp "$STAGE/manifest.json" manifest.json
 git add fundus_installer.sh manifest.json
 "${GIT[@]}" commit -q -m "Fundus v$V_APP (Installer)"
-git -c push.negotiate=true push -q -f origin fd-deploy:deploy || die "Push (deploy) fehlgeschlagen"
+git -c push.negotiate=true push -q -f origin fd-deploy:deploy || die "push (deploy) failed"
 git checkout -q -B deploy
 git branch -D fd-deploy -q 2>/dev/null || true
-say "Fertig: v$V_APP liegt bereit – der Server meldet sich per ntfy."
+say "Done: v$V_APP is ready – the server will report via ntfy."

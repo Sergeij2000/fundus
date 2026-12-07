@@ -1,48 +1,48 @@
-# Fundus – Server-Einstellungen
+# Fundus – Server settings
 
 
-## MySQL-Speicher (innodb_buffer_pool_size)
+## MySQL memory (innodb_buffer_pool_size)
 
-**Was:** Der Arbeitsspeicher, den MySQL für Tabellen nutzt. Im Nextcloud-Snap ist er ab Werk
-128 MB groß – zu klein für Nextclouds Dateiliste und Fundus' Index (zusammen mehrere hundert MB).
-MySQL muss dann fast bei jeder Änderung auf die Platte; das Einlesen der Inhalte kriecht.
+**What:** the memory MySQL uses for tables. In the Nextcloud snap it is 128 MB out of the box –
+too small for Nextcloud's file list and Fundus' index (together several hundred MB). MySQL then
+has to go to disk on almost every change, and indexing the contents crawls.
 
-**Gemessen (25.11.2026, cloud.example.com, 14 GB RAM):** mit 128 MB rund 21 Dateien/Minute
-(Quelltext-Dateien), nach Umbau des Wortverzeichnisses (1.0.0.75) rund 80, dazu 2 GB Speicher.
+**Measured (25.11.2026, cloud.example.com, 14 GB RAM):** with 128 MB about 21 files/minute
+(source files), after rebuilding the word index (1.0.0.75) about 80, plus 2 GB memory.
 
-**Automatisch:** `tools/install_fundus.sh` prüft den Wert bei jeder Installation (ab 1.0.0.76) und
-erhöht ihn, wenn er kleiner ist als
+**Automatically:** `tools/install_fundus.sh` checks the value on every installation (since 1.0.0.76)
+and raises it when it is smaller than
 
-| Arbeitsspeicher des Servers | MySQL-Speicher |
+| Server memory | MySQL memory |
 |---|---|
-| ab 8 GB | 2 GB |
-| ab 4 GB | 1 GB |
-| darunter | unverändert |
+| 8 GB or more | 2 GB |
+| 4 GB or more | 1 GB |
+| less | unchanged |
 
-Er wird nie verkleinert. Die Ausgabe steht in Schritt 3 („MySQL-Speicher für Tabellen prüfen“).
+It is never lowered. The output is in step 3 ("check MySQL memory for tables").
 
-**Von Hand** (dasselbe, z. B. ohne Installation):
+**By hand** (the same, e.g. without installing):
 
 ```
-free -g                                     # Speicher des Servers ("gesamt")
+free -g                                     # server memory ("total")
 sudo nextcloud.mysql-client -e "SET PERSIST innodb_buffer_pool_size = 2147483648"   # 2 GB
-sudo nextcloud.mysql-client -e "SHOW VARIABLES LIKE 'innodb_buffer_pool_size'"      # prüfen
+sudo nextcloud.mysql-client -e "SHOW VARIABLES LIKE 'innodb_buffer_pool_size'"      # check
 ```
 
-- Wirkt sofort, ohne Neustart und ohne Unterbrechung; MySQL füllt den Speicher nach und nach.
-- `SET PERSIST` speichert den Wert in MySQLs eigenem Datenverzeichnis (`mysqld-auto.cnf`): er
-  übersteht Neustarts und Snap-Updates. Die Einstelldatei des Snaps (`/snap/nextcloud/current/my.cnf`)
-  ist schreibgeschützt und bleibt unberührt.
-- Zurücknehmen: `sudo nextcloud.mysql-client -e "RESET PERSIST innodb_buffer_pool_size"` – ab dem
-  nächsten MySQL-Neustart gilt wieder der Standard (sofort: zusätzlich
+- Takes effect at once, without restart or interruption; MySQL fills the memory bit by bit.
+- `SET PERSIST` stores the value in MySQL's own data folder (`mysqld-auto.cnf`): it survives
+  restarts and snap updates. The snap's settings file (`/snap/nextcloud/current/my.cnf`) is
+  read-only and stays untouched.
+- Undo: `sudo nextcloud.mysql-client -e "RESET PERSIST innodb_buffer_pool_size"` – from the next
+  MySQL restart the default applies again (at once: additionally
   `SET GLOBAL innodb_buffer_pool_size = 134217728`).
 
-Davon profitiert ganz Nextcloud (die Dateiliste liegt dann ebenfalls im Speicher), nicht nur Fundus.
+All of Nextcloud benefits (the file list is then also kept in memory), not only Fundus.
 
-## Internetdienste (Verwaltungseinstellungen → Fundus)
+## Internet services (Administration settings → Fundus)
 
-Fundus arbeitet ohne Internet. Ortsnamen für Fotos (OpenStreetMap Nominatim) und Albumcover
-(MusicBrainz/Cover Art Archive, Deezer, Apple) fragt es nur nach, wenn ein Administrator das
-erlaubt und der Nutzer es in der App einschaltet. Eine neue Installation startet mit allen
-Internetdiensten aus; eine bestehende behält beim Update alles erlaubt.
+Fundus works without internet. Place names for photos (OpenStreetMap Nominatim) and album covers
+(MusicBrainz/Cover Art Archive, Deezer, Apple) are only looked up when an administrator allows it
+and the user switches it on in the app. A new installation starts with all internet services off;
+an existing one keeps everything allowed on update.
 

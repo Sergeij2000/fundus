@@ -1,23 +1,23 @@
-# Sicherheit
+# Security
 
-## Schwachstellen melden
+## Reporting a vulnerability
 
-Bitte nicht als öffentliches Issue, sondern per E-Mail an **info@jofabry.de** – mit Version,
-Beschreibung und, wenn möglich, Schritten zum Nachvollziehen. Du bekommst eine Antwort, sobald
-die Meldung geprüft ist.
+Please do not open a public issue; send an e-mail to **info@jofabry.de** – with the version,
+a description and, if possible, steps to reproduce. You will get an answer once the report has
+been checked.
 
-## Grundsätze von Fundus
+## Principles of Fundus
 
-- Fundus gibt ohne Anmeldung bei Nextcloud keine Daten heraus.
-- Alle Daten bleiben auf dem eigenen Server. Internetdienste (Ortsnamen, Albumcover) sind ab Werk
-  aus und brauchen die Erlaubnis des Administrators und die Einwilligung des Nutzers.
-- Die Texterkennung ersetzt eine Datei nur, wenn das Original im Versionsverlauf von Nextcloud liegt
-  und das Ergebnis die Prüfungen besteht (gleiche Seitenzahl, lesbar, nicht fast leer).
-- Der Installer prüft die Prüfsumme des Pakets, bevor er etwas verändert.
+- Fundus gives out no data without a Nextcloud login.
+- All data stays on your own server. Internet services (place names, album covers) are off out of
+  the box and need the administrator's permission and the user's consent.
+- Text recognition replaces a file only when the original is in Nextcloud's version history and
+  the result passes the checks (same page count, readable, not almost empty).
+- The installer checks the package checksum before it changes anything.
 
-## Auslieferung (Deploy-Dienst)
+## Delivery (deploy service)
 
-Der optionale Deploy-Dienst auf dem Server baut nur Verbindungen nach außen auf. Er liest dieses
-Repository mit einem Deploy-Schlüssel ohne Schreibrecht und installiert eine neue Version erst nach
-einer Bestätigung auf dem iPhone (ntfy), nachdem er die Prüfsumme aus `manifest.json` verglichen
-hat. Passwörter liegen weder im Repository noch beim Build.
+The optional deploy service on the server only opens outgoing connections. It reads the deploy
+repository with a deploy key without write access and installs a new version only after a
+confirmation on the phone (ntfy), once it has compared the checksum from `manifest.json`.
+No passwords are kept in the repository or in the build.

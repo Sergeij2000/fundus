@@ -1,15 +1,15 @@
-name: Wunsch / Feature request
-description: Eine Idee für Fundus / An idea for Fundus
+name: Feature request
+description: An idea for Fundus
 labels: [enhancement]
 body:
   - type: textarea
     id: what
     attributes:
-      label: Was soll Fundus können? / What should Fundus do?
+      label: What should Fundus do?
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Wofür? / What for?
-      description: Die Situation, in der es hilft / the situation where it helps
+      label: What for?
+      description: The situation where it helps
