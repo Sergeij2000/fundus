@@ -307,7 +307,7 @@ class ApiController extends Controller {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function mailAttachment(int $id = 0, string $part = '', int $inline = 0): Http\Response {
+	public function mailAttachment(int $id = 0, string $part = '', int $inline = 0, int $view = 0): Http\Response {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
@@ -325,13 +325,21 @@ class ApiController extends Controller {
 		}
 		$name = trim((string)preg_replace('/[\x00-\x1f\x7f\/\\\\"]+/', '_', $f['name'])) ?: 'attachment';
 		$type = strtolower($f['type']);
+		// PDFs and pictures open in the browser (1.1.1.128, Jo): the type also from the name – mail
+		// programs often send application/octet-stream
+		$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+		$byExt = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+		if (($type === 'application/octet-stream' || $type === '') && isset($byExt[$ext])) {
+			$type = $byExt[$ext];
+		}
 		// never shown inside the page: HTML, pictures with scripts and the like only as a file
 		if (!preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#', $type) || preg_match('#html|xml|svg|javascript#', $type)) {
 			$type = 'application/octet-stream';
 		}
 		$ascii = (string)preg_replace('/[^\x20-\x7e]/', '_', $name);
 		// a picture inside the mail's HTML (1.1.1.125): shown, not downloaded – plain pictures only
-		$show = $inline === 1 && preg_match('#^image/(png|jpe?g|gif|webp|bmp)$#', $type);
+		$show = ($inline === 1 || $view === 1) && preg_match('#^image/(png|jpe?g|gif|webp|bmp)$#', $type)
+			|| $view === 1 && $type === 'application/pdf';
 		$r = new Http\DataDisplayResponse($f['data'], Http::STATUS_OK, [
 			'Content-Type' => $type,
 			'Content-Disposition' => ($show ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),

@@ -797,6 +797,7 @@ OC.L10N.register(
         "Connecting …": "Verbinde …",
         "Connection works – {n} folders. Choose the folders to index, then save.": "Verbindung klappt – {n} Ordner. Ordner zum Indizieren wählen, dann speichern.",
         "Saved. Fundus indexes the mails in the background, newest first.": "Gespeichert. Fundus indiziert die Mails im Hintergrund, die neuesten zuerst.",
+        "Place names, album covers (also those without a match), e-mail accounts, text recognition": "Ortsnamen, Albumcover (auch die ohne Treffer), E-Mail-Konten, Texterkennung",
         "Settings": "Einstellungen",
         "Has attachments": "Hat Anhänge",
         "Photos and music": "Fotos und Musik",

@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.127';
+	const VERSION = '1.1.1.128';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -788,19 +788,25 @@
 	 * Marks the searched words (and longer forms) without innerHTML – same rules as the desktop
 	 * page. Returns the <mark> elements (the text viewer jumps between them).
 	 */
-	/** A mail with attachments: a paper clip in front of its line in the list (1.1.1.127). */
+	/**
+	 * A mail with attachments (1.1.1.128): a framed paper clip at the end of its line in the list – the
+	 * same frame and place as "OCR" of a recognised PDF (1.1.1.128, Jo).
+	 */
 	function mailClip(meta, h) {
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
-			const ic = window.FundusMail.icon('clip', 14);
-			ic.classList.add('fx-mail-hitclip');
-			const t = tr('Has attachments');
-			ic.setAttribute('aria-hidden', 'false');
-			ic.setAttribute('role', 'img');
-			ic.setAttribute('aria-label', t);
-			const tt = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-			tt.textContent = t;
-			ic.prepend(tt);
-			meta.prepend(ic);
+			if (meta.textContent !== '') {
+				meta.appendChild(document.createTextNode(' · '));
+			}
+			const o = document.createElement('span');
+			o.className = 'fx-ocr fx-att';
+			o.title = tr('Has attachments');
+			const b = document.createElement('span');
+			b.className = 'fx-ocr-badge fx-att-badge';
+			b.setAttribute('role', 'img');
+			b.setAttribute('aria-label', o.title);
+			b.appendChild(window.FundusMail.icon('clip', 12));
+			o.appendChild(b);
+			meta.appendChild(o);
 		}
 	}
 
@@ -1655,8 +1661,8 @@
 			parts.push(tr('content follows'));
 		}
 		meta.textContent = parts.filter(Boolean).join(' · ');
-		mailClip(meta, h);
 		ocrNote(meta, h);
+		mailClip(meta, h);
 		bd.appendChild(meta);
 		if (h.snippet) {
 			const sn = document.createElement('span');
@@ -3608,6 +3614,12 @@
 			k.push(id);
 			if (id === 'audio') {
 				f.afield = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
+			}
+			// the order that fits (1.1.1.128, Jo): mails newest first, music A–Z
+			if (id === 'mail') {
+				f.sort = 'date';
+			} else if (id === 'audio') {
+				f.sort = 'name';
 			}
 		}
 		f.type = KINDS.map((x) => x[0]).filter((x) => k.includes(x)).join(',');
@@ -7967,7 +7979,7 @@
 		$('fa-home').addEventListener('click', () => {
 			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
-			// an open filter sheet (and its folder choice) closes too (1.1.1.127, Jo) – the search below
+			// an open filter sheet (and its folder choice) closes too (1.1.1.128, Jo) – the search below
 			// is the only one
 			['fa-folders', 'fa-filter'].forEach((id) => {
 				$(id).hidden = true;
@@ -7987,7 +7999,7 @@
 			search(false);
 		});
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"
-		// – filters off, sheet closed (1.1.1.127, Jo)
+		// – filters off, sheet closed (1.1.1.128, Jo)
 		$('fa-filter').querySelector('.fa-backdrop').addEventListener('click', (e) => {
 			const r = $('fa-home').getBoundingClientRect();
 			if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {

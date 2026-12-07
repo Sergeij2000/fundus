@@ -105,7 +105,11 @@ say "  manifest.json: v$V_APP, SHA-256 ${I_SHA:0:12}…"
 SAN="$ROOT/tools/repo/sanitize.sed"
 # written in pieces, so that this script itself (it is in the public repository) holds none of them
 PRIV="more\\.fab""ry|hj""fabry|192\\.16""8\\.|:91""20|jo-bu""ild-"
-GIT=(git -c user.name="Fundus build" -c user.email="build@fundus.invalid")
+# commits under the repository owner's GitHub account (its no-reply address, not a private one) and
+# without a signature of the build machine: GitHub then names the owner and shows no "Unverified"
+# (1.1.1.128). FD_GIT_NAME / FD_GIT_EMAIL change it; FD_COMMIT_TRAILER adds lines to the message.
+GIT=(git -c user.name="${FD_GIT_NAME:-Sergeij2000}" -c user.email="${FD_GIT_EMAIL:-372611+Sergeij2000@users.noreply.github.com}"
+    -c commit.gpgsign=false -c tag.gpgsign=false)
 if [ -n "$PUB" ]; then
     OUT="$STAGE/public"
     mkdir -p "$OUT/docs" "$OUT/.github"
@@ -163,7 +167,7 @@ if [ -n "$PUB" ]; then
     { git ls-files | grep -vE '^(shortcut|\.github/workflows)/' || true; } | while IFS= read -r f; do git rm -q --cached -- "$f"; rm -f -- "$f"; done
     cp -r "$OUT/." "$PUB/"
     git add -A
-    git diff --cached --quiet || "${GIT[@]}" commit -q -m "Fundus v$V_APP"
+    git diff --cached --quiet || "${GIT[@]}" commit -q -m "Fundus v$V_APP" ${FD_COMMIT_TRAILER:+-m "$FD_COMMIT_TRAILER"}
     git rev-parse -q --verify "refs/tags/v$V_APP" >/dev/null || "${GIT[@]}" tag -a "v$V_APP" -m "Fundus v$V_APP"
     git -c push.negotiate=true push -q origin main || die "push (public repository) failed"
     # tags may be refused (e.g. from a Claude session); then create the release on github.com
@@ -180,7 +184,7 @@ find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp "$INST" fundus_installer.sh
 cp "$STAGE/manifest.json" manifest.json
 git add fundus_installer.sh manifest.json
-"${GIT[@]}" commit -q -m "Fundus v$V_APP (Installer)"
+"${GIT[@]}" commit -q -m "Fundus v$V_APP (Installer)" ${FD_COMMIT_TRAILER:+-m "$FD_COMMIT_TRAILER"}
 git -c push.negotiate=true push -q -f origin fd-deploy:deploy || die "push (deploy) failed"
 git checkout -q -B deploy
 git branch -D fd-deploy -q 2>/dev/null || true

@@ -669,9 +669,17 @@
 					if (a.part && opts.attachmentUrl) {
 						// a tap downloads it the browser's own way, fetched from the mail server now (1.1.1.124)
 						pill = el('a', 'fx-mail-pill fx-mail-attone');
-						pill.href = opts.attachmentUrl(m.id, a.part);
-						pill.setAttribute('download', a.name);
-						pill.title = tr('Download');
+						// PDFs and pictures open in a new browser tab, everything else downloads (1.1.1.128, Jo)
+						const view = /\.(pdf|png|jpe?g|gif|webp)$/i.test(a.name || '') || /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/i.test(a.type || '');
+						pill.href = opts.attachmentUrl(m.id, a.part) + (view ? '&view=1' : '');
+						if (view) {
+							pill.target = '_blank';
+							pill.rel = 'noopener';
+							pill.title = tr('Open');
+						} else {
+							pill.setAttribute('download', a.name);
+							pill.title = tr('Download');
+						}
 					} else {
 						pill = el('span', 'fx-mail-pill fx-mail-attone');
 					}

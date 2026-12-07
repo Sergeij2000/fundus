@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.128 — 2026-12-07
+
+- Filter: choosing "E-mail" sets the order to newest first, "Music & audio" to name A–Z.
+- E-mail: the list marks mails with attachments with a framed paper clip at the end of the line, like "OCR" at PDFs. PDF and picture attachments open in a new browser tab; other attachments download.
+- App: the account dialog's "Settings in Nextcloud" says below what is there (place names, album covers – also those without a match –, e-mail accounts, text recognition).
+- GitHub: new commits are attributed to the repository owner.
+
 ## 1.1.1.127 — 2026-12-07
 
 - Place names and album covers from the internet (with the cover numbers and the albums without a match) moved from the app's account dialog and the menu of the Nextcloud page into the personal settings → Fundus ("Photos and music"). The app's account dialog has a row "Settings in Nextcloud", the Nextcloud page's menu an item "Settings".

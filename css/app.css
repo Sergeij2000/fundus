@@ -789,6 +789,10 @@ mark {
 .fa-ocr-layer rect { fill: rgba(255, 255, 255, .86); }
 .fa-ocr-layer text { fill: #b3001b; font-family: -apple-system, system-ui, sans-serif; }
 .fx-ocr-failed { color: #e5484d; }
+/* a mail with attachments: the paper clip in the same frame (1.1.1.128) */
+.fx-att-badge { padding: 1px 4px; vertical-align: -.3em; }
+.fx-att-badge svg { display: block; width: 1.4em; height: 1.4em; stroke-width: 2; }
+.fx-att .fx-ocr-badge { color: var(--fa-gold-dark, #8a6d1f); }
 /* in the list: the framed "OCR" of the viewer's button (1.1.1.106) */
 .fx-ocr-badge { display: inline-block; font-size: .72em; font-weight: 700; letter-spacing: .04em; line-height: 1;
 	padding: 2px 4px 1px; border: 1.2px solid currentColor; border-radius: 4px; vertical-align: .08em; }
@@ -2235,7 +2239,6 @@ body.fa-az-on .fa-results { padding-right: 22px; }
 .fx-mail-pill:hover { background: color-mix(in srgb, currentColor 8%, transparent); border-color: color-mix(in srgb, currentColor 50%, transparent); }
 span.fx-mail-pill { cursor: default; }
 .fx-mail-pill .fx-mail-ico { flex: none; opacity: .8; }
-.fx-mail-hitclip { display: inline-block; vertical-align: -2px; margin-right: 4px; opacity: .75; }
 .fx-mail-link { color: var(--fa-gold-dark); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .fx-mail-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }

@@ -249,7 +249,7 @@ html { background: #242424; }
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
 			<a id="fa-desktop" class="fa-row" href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open the view in Nextcloud')); ?></a>
-			<a id="fa-settings" class="fa-row" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener" title="<?php p($tx('Place names, album covers, e-mail accounts, text recognition')); ?>"><?php p($tx('Settings in Nextcloud')); ?></a>
+			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
 			<button id="fa-bm-open" type="button" class="fa-row"><?php p($tx('Manage “Fundus+”')); ?></button>
 			<button id="fa-help-open" type="button" class="fa-row"><?php p($tx('Help')); ?></button>
 			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Language')); ?>">

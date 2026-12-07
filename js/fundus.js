@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.127';
+	const VERSION = '1.1.1.128';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -503,6 +503,12 @@
 			v.push(box.value);
 			if (box.value === 'audio') {
 				el.afield.value = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
+			}
+			// the order that fits (1.1.1.128, Jo): mails newest first, music A–Z – as in the app
+			if (box.value === 'mail') {
+				el.sort.value = 'date';
+			} else if (box.value === 'audio') {
+				el.sort.value = 'name';
 			}
 		} else {
 			v = v.filter((x) => x !== box.value);
@@ -1197,18 +1203,7 @@
 		if (h.title && h.title !== h.name && h.type !== 'album') {
 			meta.textContent = h.name + ' · ' + meta.textContent;
 		}
-		// a mail with attachments: a paper clip in front (1.1.1.127)
-		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
-			const ic = window.FundusMail.icon('clip', 14);
-			ic.classList.add('fx-mail-hitclip');
-			ic.setAttribute('aria-hidden', 'false');
-			ic.setAttribute('role', 'img');
-			ic.setAttribute('aria-label', tr('Has attachments'));
-			const tt = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-			tt.textContent = tr('Has attachments');
-			ic.prepend(tt);
-			meta.prepend(ic);
-		}
+
 		// a PDF's OCR result (1.1.1.79, Jo): "OCR", in red when it failed – the reason as tip
 		if (h.ocr && (h.ocr.s === 'done' || h.ocr.s === 'failed')) {
 			const failed = h.ocr.s === 'failed';
@@ -1224,6 +1219,22 @@
 				o.appendChild(document.createTextNode(' ' + tr('failed')));
 			}
 			o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
+			meta.appendChild(o);
+		}
+		// a mail with attachments (1.1.1.128): a framed paper clip – the same frame and place as "OCR"
+		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
+			if (meta.textContent !== '') {
+				meta.appendChild(document.createTextNode(' · '));
+			}
+			const o = document.createElement('span');
+			o.className = 'fx-ocr fx-att';
+			o.title = tr('Has attachments');
+			const b = document.createElement('span');
+			b.className = 'fx-ocr-badge fx-att-badge';
+			b.setAttribute('role', 'img');
+			b.setAttribute('aria-label', o.title);
+			b.appendChild(window.FundusMail.icon('clip', 12));
+			o.appendChild(b);
 			meta.appendChild(o);
 		}
 		body.appendChild(meta);

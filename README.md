@@ -2,9 +2,9 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.1.127** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.128** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
-Fundus is a content management system (CMS) for your own [Nextcloud](https://nextcloud.com): it
+Fundus is a content management system (CMS) for your own [Nextcloud](https://nextcloud.com) instance or server: it
 collects, indexes and organises what you keep – files, e-mails, web pages, clips and notes – and
 makes all of it findable in one place. In the background it reads all files of an account – names,
 contents and details such as title, artist or place – and builds a search index from them. With it you find any file in a fraction of a second, on the Nextcloud page or in
