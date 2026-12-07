@@ -249,6 +249,7 @@ html { background: #242424; }
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
 			<a id="fa-desktop" class="fa-row" href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open the view in Nextcloud')); ?></a>
+			<a id="fa-settings" class="fa-row" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener" title="<?php p($tx('Place names, album covers, e-mail accounts, text recognition')); ?>"><?php p($tx('Settings in Nextcloud')); ?></a>
 			<button id="fa-bm-open" type="button" class="fa-row"><?php p($tx('Manage “Fundus+”')); ?></button>
 			<button id="fa-help-open" type="button" class="fa-row"><?php p($tx('Help')); ?></button>
 			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Language')); ?>">
@@ -260,25 +261,6 @@ html { background: #242424; }
 				</span>
 			</div>
 			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>
-			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Place names')); ?>">
-				<span class="fa-langlabel"><?php p($tx('Place names')); ?></span>
-				<span class="fa-langseg">
-					<button type="button" role="radio" data-geo="0"><?php p($tx('Off')); ?></button>
-					<button type="button" role="radio" data-geo="1"><?php p($tx('On')); ?></button>
-				</span>
-			</div>
-			<p class="fa-langhint"><?php p($tx('Photos with coordinates only: look up the place name at OpenStreetMap. Only the coordinates are sent.')); ?></p>
-			<p class="fa-langhint fa-netoff" data-netoff="geo" hidden><?php p($tx('Switched off by the administrator')); ?></p>
-			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Album covers from the internet')); ?>">
-				<span class="fa-langlabel"><?php p($tx('Album covers from the internet')); ?></span>
-				<span class="fa-langseg">
-					<button type="button" role="radio" data-covers="0"><?php p($tx('Off')); ?></button>
-					<button type="button" role="radio" data-covers="1"><?php p($tx('On')); ?></button>
-				</span>
-			</div>
-			<p class="fa-langhint"><?php p($tx('Albums without a cover in their files: look it up in the background at the services the administrator allows (MusicBrainz, Deezer, Apple). Only album name and artist are sent.')); ?></p>
-			<p class="fa-langhint fa-netoff" data-netoff="covers" hidden><?php p($tx('Switched off by the administrator')); ?></p>
-			<div id="fa-covstats" class="fa-covstats" hidden></div>
 			<button id="fa-logout" type="button" class="fa-row fa-danger"><?php p($tx('Sign out')); ?></button>
 			<div class="fa-about">
 				<p class="fa-credit"><?php p($tx('Fundus and MiniMark were created with the help of Anthropic Claude Opus 5.5')); ?></p>

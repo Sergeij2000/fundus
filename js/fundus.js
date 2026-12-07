@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.126';
+	const VERSION = '1.1.1.127';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1196,6 +1196,18 @@
 		meta.textContent = parts.filter(Boolean).join(' · ');
 		if (h.title && h.title !== h.name && h.type !== 'album') {
 			meta.textContent = h.name + ' · ' + meta.textContent;
+		}
+		// a mail with attachments: a paper clip in front (1.1.1.127)
+		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
+			const ic = window.FundusMail.icon('clip', 14);
+			ic.classList.add('fx-mail-hitclip');
+			ic.setAttribute('aria-hidden', 'false');
+			ic.setAttribute('role', 'img');
+			ic.setAttribute('aria-label', tr('Has attachments'));
+			const tt = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+			tt.textContent = tr('Has attachments');
+			ic.prepend(tt);
+			meta.prepend(ic);
 		}
 		// a PDF's OCR result (1.1.1.79, Jo): "OCR", in red when it failed – the reason as tip
 		if (h.ocr && (h.ocr.s === 'done' || h.ocr.s === 'failed')) {
@@ -2884,31 +2896,6 @@
 				} catch (e) {
 					langCur = before;
 					langUi();
-					notice(tr('No connection to the server.'));
-				}
-			});
-		});
-		// Place names for photos with coordinates only (menu, as the app's account dialog; 1.0.4.56)
-		let geoCur = document.getElementById('fundus').dataset.geocode === '1' ? '1' : '0';
-		const geoItems = document.querySelectorAll('#fundus .fundus-langitem[data-geo]');
-		const geoUi = () => geoItems.forEach((x) => x.setAttribute('aria-checked', x.dataset.geo === geoCur ? 'true' : 'false'));
-		geoUi();
-		geoItems.forEach((b) => {
-			b.addEventListener('click', async () => {
-				const before = geoCur;
-				if (b.dataset.geo === before) {
-					return;
-				}
-				geoCur = b.dataset.geo;
-				document.getElementById('fundus').dataset.geocode = geoCur;
-				geoUi();
-				try {
-					const on = geoCur === '1';
-					await window.FundusSend.push(() => postJson('/api/geocode', { on }));   // in order (1.1.1.51)
-				} catch (e) {
-					geoCur = before;
-					document.getElementById('fundus').dataset.geocode = geoCur;
-					geoUi();
 					notice(tr('No connection to the server.'));
 				}
 			});

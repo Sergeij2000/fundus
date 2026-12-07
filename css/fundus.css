@@ -1623,16 +1623,16 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-mail-meta dt { opacity: .6; }
 .fx-mail-meta dd { margin: 0; overflow-wrap: anywhere; }
 .fx-mail-att { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.fx-mail-attone { font-size: .85em; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, currentColor 8%, transparent); opacity: .85; cursor: default; }
 .fx-mail-switch { display: inline-flex; margin-top: 10px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; overflow: hidden; }
 .fx-mail-sw { font: inherit; font-size: .85em; padding: 4px 12px; border: 0; background: transparent; color: inherit; cursor: pointer; margin: 0; min-height: 0; border-radius: 0; }
 .fx-mail-sw.fx-on { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 600; }
-a.fx-mail-attone { color: inherit; text-decoration: none; opacity: 1; cursor: pointer; }
-a.fx-mail-attone:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 .fx-mail-pics { margin: 0 0 10px; }
-.fx-mail-pill { font: inherit; font-size: .85em; padding: 4px 12px; margin: 0; min-height: 0; border: 0; border-radius: 999px; color: inherit; cursor: pointer; background: color-mix(in srgb, currentColor 10%, transparent); }
-.fx-mail-pill::before { content: "🖼 "; }
-.fx-mail-pill:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.fx-mail-pill { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .85em; line-height: 1.3; padding: 4px 12px 4px 9px; margin: 0; min-height: 0;
+	border: 1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius: 999px; background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
+.fx-mail-pill:hover { background: color-mix(in srgb, currentColor 8%, transparent); border-color: color-mix(in srgb, currentColor 50%, transparent); }
+span.fx-mail-pill { cursor: default; }
+.fx-mail-pill .fx-mail-ico { flex: none; opacity: .8; }
+.fx-mail-hitclip { display: inline-block; vertical-align: -2px; margin-right: 4px; opacity: .75; }
 .fx-mail-link { color: var(--color-primary-element, #2a7ae2); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .fx-mail-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }

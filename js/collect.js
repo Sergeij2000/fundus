@@ -610,7 +610,30 @@
 	 * a switch "HTML | Text". Both the app's viewer and the Fundus page. opts.highlight(node, text):
 	 * the plain text with the search words marked.
 	 */
+	// outlined icons as in the viewer bar (1.1.1.127): paper clip, picture
+	const MAIL_ICONS = {
+		clip: '<path d="M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+		picture: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="M21 15.5l-4.6-4.6a1.6 1.6 0 0 0-2.3 0L5.5 19.5"/>',
+	};
+	const mailIcon = (name, size) => {
+		const ns = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(ns, 'svg');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('width', String(size || 16));
+		svg.setAttribute('height', String(size || 16));
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '1.8');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.classList.add('fx-mail-ico');
+		svg.innerHTML = MAIL_ICONS[name] || '';
+		return svg;
+	};
 	const FundusMail = window.FundusMail = {
+		/** An outlined icon (clip, picture) – also for the lists: a mail with attachments. */
+		icon: mailIcon,
 		render(box, m, tr, opts) {
 			opts = opts || {};
 			const el = (tag, cls, text) => {
@@ -642,16 +665,18 @@
 				const at = el('div', 'fx-mail-att');
 				m.attachments.forEach((a) => {
 					const kb = a.size > 0 ? ' (' + (a.size >= 1048576 ? (a.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(a.size / 1024)) + ' KB') + ')' : '';
+					let pill;
 					if (a.part && opts.attachmentUrl) {
 						// a tap downloads it the browser's own way, fetched from the mail server now (1.1.1.124)
-						const link = el('a', 'fx-mail-attone', '📎 ' + a.name + kb);
-						link.href = opts.attachmentUrl(m.id, a.part);
-						link.setAttribute('download', a.name);
-						link.title = tr('Download');
-						at.appendChild(link);
+						pill = el('a', 'fx-mail-pill fx-mail-attone');
+						pill.href = opts.attachmentUrl(m.id, a.part);
+						pill.setAttribute('download', a.name);
+						pill.title = tr('Download');
 					} else {
-						at.appendChild(el('span', 'fx-mail-attone', '📎 ' + a.name + kb));
+						pill = el('span', 'fx-mail-pill fx-mail-attone');
 					}
+					pill.append(mailIcon('clip'), el('span', '', a.name + kb));
+					at.appendChild(pill);
 				});
 				head.appendChild(at);
 			}
@@ -757,7 +782,8 @@
 				});
 				if (m.images > 0 && !pictures.on) {
 					const bar = el('div', 'fx-mail-pics');
-					const bP = el('button', 'fx-mail-pill', tr('Load pictures from the internet ({n})', { n: m.images }));
+					const bP = el('button', 'fx-mail-pill');
+					bP.append(mailIcon('picture'), el('span', '', tr('Load pictures from the internet ({n})', { n: m.images })));
 					bP.type = 'button';
 					bP.title = tr('The sender then learns that you opened the mail.');
 					bP.addEventListener('click', () => {

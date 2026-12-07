@@ -65,3 +65,32 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 #fundus-mail .fundus-mail-form input[type=text], #fundus-mail .fundus-mail-form input[type=password] { width: 320px; max-width: 100%; }
 #fundus-mail .fundus-mail-port { width: 90px; }
 #fundus-mail .fundus-mail-folder { margin: 2px 0; }
+
+/* Personal settings: covers from the internet – numbers and albums without a match (1.1.1.127, as before in the app) */
+#fundus-covstats { margin: 2px 0 6px 28px; }
+#fundus-covstats .fa-covstats-line { color: var(--color-text-maxcontrast); }
+#fundus-covstats button { min-height: 0; margin: 0; font-weight: normal; }
+.fa-covstats-line { margin-top: 2px; }
+.fa-covstats-more { padding: 0; border: 0; background: none; color: var(--color-primary-element); font: inherit; text-decoration: underline;
+	text-underline-offset: 2px; cursor: pointer; }
+.fa-covstats-list { margin: 4px 6px 8px; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.fa-covstats-list[hidden] { display: none; }
+.fa-covstats-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--color-border, rgba(127, 127, 127, .18));
+	font-size: 13px; }
+.fa-covstats-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-covstats-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; color: var(--color-text-maxcontrast); font-size: 12px; margin-top: 1px; }
+.fa-covstats-again { flex: none; padding: 4px 10px; border: 1px solid var(--color-border, rgba(127, 127, 127, .3)); border-radius: 999px;
+	background: none; color: inherit; font: 12px/1.3 system-ui, sans-serif; cursor: pointer; }
+.fa-covstats-all { display: inline-block; margin: 2px 0 2px 8px; padding: 2px 9px; vertical-align: baseline; }
+.fa-covstats-all:disabled { opacity: .4; }
+.fa-covstats-again.fa-on { color: var(--color-primary-element); border-color: var(--color-primary-element); }
+.fa-covstats-off.fa-armed { color: #fff; background: #b3412f; border-color: #b3412f; }
+.fa-covstats-take { color: var(--color-primary-element); border-color: var(--color-primary-element); }
+.fa-covstats-take[hidden] { display: none; }
+@media (max-width: 560px) {
+	.fa-covstats-list .fa-covstats-row { flex-wrap: wrap; row-gap: 6px; }
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name { flex-basis: 100%; }
+	.fa-covstats-list .fa-covstats-row > button:not([hidden]) ~ button, .fa-covstats-list .fa-covstats-row > button:not([hidden]) { margin-left: 0; }
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name + button:not([hidden]),
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name + button[hidden] + button { margin-left: auto; }
+}

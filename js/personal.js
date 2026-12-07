@@ -6,6 +6,7 @@
 (function () {
 	'use strict';
 	function start() {
+		netStart();
 		mailStart();
 		const root = document.getElementById('fundus-my-ocr');
 		if (!root) {
@@ -75,6 +76,352 @@
 			});
 		});
 		draw();
+	}
+	/*
+	 * Place names for photos and album covers from the internet (1.1.1.127, before in the app's account
+	 * dialog): two switches saved at once, and for covers the numbers with the albums without a match
+	 * (search again, take over, exclude – as before in the account dialog).
+	 */
+	function netStart() {
+		const root = document.getElementById('fundus-net');
+		if (!root) {
+			return;
+		}
+		const t = (s, v) => (window.t ? window.t('fundus', s, v) : s);
+		const tr = t;
+		const msg = document.getElementById('fundus-net-msg');
+		const fmtN = (n) => Number(n || 0).toLocaleString();
+		let hideT = 0;
+		const toast = (text) => {
+			msg.textContent = text;
+			clearTimeout(hideT);
+			hideT = setTimeout(() => {
+				msg.textContent = '';
+			}, 5000);
+		};
+		const url = (path) => window.OC.generateUrl('/apps/fundus' + path);
+		const apiGet = async (path) => {
+			const r = await fetch(url(path), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken, Accept: 'application/json' } });
+			if (!r.ok) {
+				throw new Error('HTTP ' + r.status);
+			}
+			return r.json();
+		};
+		const apiPost = async (path, body) => {
+			const r = await fetch(url(path), {
+				method: 'POST', credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', requesttoken: window.OC.requestToken, Accept: 'application/json' },
+				body: JSON.stringify(body),
+			});
+			if (!r.ok) {
+				throw new Error('HTTP ' + r.status);
+			}
+			return r.json().catch(() => ({}));
+		};
+		// one request after the other, in the order made
+		let chain = Promise.resolve();
+		const queue = (fn) => {
+			const p = chain.then(fn);
+			chain = p.catch(() => {});
+			return p;
+		};
+		['fundus-my-geo', 'fundus-my-covers'].forEach((id) => {
+			const cb = document.getElementById(id);
+			const key = cb.dataset.url;
+			cb.addEventListener('change', async () => {
+				const on = cb.checked;
+				root.dataset[key === 'geocode' ? 'geocode' : 'covers'] = on ? '1' : '0';
+				msg.textContent = t('Saving …');
+				try {
+					await queue(() => apiPost('/api/' + key, { on }));
+					toast(t('Saved'));
+				} catch (e) {
+					cb.checked = !on;
+					root.dataset[key === 'geocode' ? 'geocode' : 'covers'] = on ? '0' : '1';
+					toast(t('Could not be saved.'));
+				}
+				if (key === 'covers') {
+					covStats();
+				}
+			});
+		});
+		async function covStats(keepOpen) {
+			const box = document.getElementById('fundus-covstats');
+			if (!box) {
+				return;
+			}
+			if (keepOpen !== true) {
+				// the dialog opens with the list closed – at once, not only when the numbers are back
+				box.querySelectorAll('.fa-covstats-list').forEach((l) => {
+					l.hidden = true;
+				});
+				box.querySelectorAll('.fa-covstats-more').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+			}
+			if (root.dataset.covers !== '1') {
+				box.hidden = true;
+				return;
+			}
+			let d;
+			try {
+				d = await apiGet('/api/covers');
+			} catch (e) {
+				box.hidden = true;
+				return;
+			}
+			if (!d || !d.on) {
+				box.hidden = true;
+				return;
+			}
+			box.textContent = '';
+			const line = document.createElement('p');
+			line.className = 'fa-langhint fa-covstats-line';
+			const cnt = { miss: d.miss, off: d.off, open: d.open, ok: d.ok };
+			const okEl = document.createElement('span');   // changes when a cover is taken over (1.1.1.55)
+			line.append(okEl, ' · ');
+			const list = document.createElement('div');
+			list.className = 'fa-covstats-list';
+			list.hidden = keepOpen !== true;
+			if (d.miss > 0) {
+				const more = document.createElement('button');
+				more.type = 'button';
+				more.className = 'fa-covstats-more';
+				more.textContent = tr('{n} without a match', { n: fmtN(d.miss) });
+				more.fxCount = () => {
+					more.textContent = tr('{n} without a match', { n: fmtN(cnt.miss) });
+				};
+				more.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+				more.addEventListener('click', () => {
+					list.hidden = !list.hidden;
+					more.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+				});
+				line.append(more);
+			} else {
+				line.append(tr('{n} without a match', { n: '0' }));
+			}
+			const waitEl = document.createElement('span');
+			line.append(' · ', waitEl);
+			// the excluded albums (1.1.1.25): a tap lists them, each can be taken back into the search
+			const offList = document.createElement('div');
+			offList.className = 'fa-covstats-list';
+			offList.hidden = true;
+			const offSep = document.createElement('span');
+			const offEl = document.createElement('button');
+			offEl.type = 'button';
+			offEl.className = 'fa-covstats-more';
+			offEl.setAttribute('aria-expanded', 'false');
+			offEl.addEventListener('click', () => {
+				offList.hidden = !offList.hidden;
+				offEl.setAttribute('aria-expanded', offList.hidden ? 'false' : 'true');
+			});
+			// all albums without a match asked for again in the next runs (1.1.1.28, Jo: after the search
+			// was improved) – faint when there are none
+			const allBtn = document.createElement('button');
+			allBtn.type = 'button';
+			allBtn.className = 'fa-covstats-again fa-covstats-all';
+			allBtn.textContent = tr('Search all again');
+			allBtn.title = tr('Search all without a match again');
+			allBtn.setAttribute('aria-label', allBtn.title);
+			allBtn.addEventListener('click', () => {
+				if (!cnt.miss) {
+					return;
+				}
+				// at once (1.1.1.51): all of them count as waiting, the list of misses is empty; sent in
+				// order; once nothing waits the numbers as the server has them (also after a refusal)
+				const n = cnt.miss;
+				cnt.open += n;
+				cnt.miss = 0;
+				list.textContent = '';
+				list.hidden = true;
+				const more = line.querySelector('.fa-covstats-more');
+				if (more && more.fxCount) {
+					more.fxCount();
+					more.setAttribute('aria-expanded', 'false');
+				}
+				offDraw();
+				toast(tr('{n} albums will be searched again', { n: fmtN(n) }));
+				queue(() => apiPost('/api/covers/retryall', {})).then(() => covStats(false))
+					.catch(() => toast(tr('No connection to the server.')));
+			});
+			const offDraw = () => {
+				okEl.textContent = tr('{n} loaded', { n: fmtN(cnt.ok) });
+				allBtn.disabled = !cnt.miss;
+				waitEl.textContent = tr('{n} waiting', { n: fmtN(cnt.open) });
+				offSep.textContent = cnt.off ? ' · ' : '';
+				offEl.hidden = !cnt.off;
+				offEl.textContent = tr('{n} excluded', { n: fmtN(cnt.off) });
+				if (!cnt.off) {
+					offList.hidden = true;
+				}
+			};
+			line.append(offSep, offEl);
+			const offRow = (m) => {
+				const row = document.createElement('div');
+				row.className = 'fa-covstats-row';
+				const name = document.createElement('span');
+				name.className = 'fa-covstats-name';
+				name.textContent = m.artist + ' · ' + m.album;
+				const back = document.createElement('button');
+				back.type = 'button';
+				back.className = 'fa-covstats-again';
+				back.textContent = tr('Search again');
+				back.addEventListener('click', async () => {
+					// at once: the row goes, it counts as waiting – the next run asks for it
+					const next = row.nextSibling;
+					row.remove();
+					cnt.off--;
+					cnt.open++;
+					offDraw();
+					toast(tr('Album taken back into the search'));
+					try {
+						await queue(() => apiPost('/api/covers/include', { k: m.k }));
+					} catch (e) {
+						offList.insertBefore(row, next && next.parentNode === offList ? next : null);
+						cnt.off++;
+						cnt.open--;
+						offDraw();
+						toast(tr('No connection to the server.'));
+					}
+				});
+				row.append(name, back);
+				return row;
+			};
+			(d.offs || []).forEach((m) => offList.appendChild(offRow(m)));
+			offDraw();
+			(d.misses || []).forEach((m) => {
+				const row = document.createElement('div');
+				row.className = 'fa-covstats-row';
+				const name = document.createElement('span');
+				name.className = 'fa-covstats-name';
+				name.textContent = m.artist + ' · ' + m.album;
+				name.title = name.textContent;
+				if (m.hint) {
+					// the closest answer of a service (1.1.1.34): what it knows the album as
+					const hint = document.createElement('span');
+					hint.className = 'fa-covstats-hint';
+					hint.textContent = m.hint;
+					hint.title = tr('Closest answer of the cover services') + ': ' + m.hint;
+					name.appendChild(hint);
+				}
+				const again = document.createElement('button');
+				again.type = 'button';
+				again.className = 'fa-covstats-again';
+				again.textContent = tr('Search again');
+				again.addEventListener('click', async () => {
+					again.disabled = true;
+					again.textContent = tr('Searching …');
+					let r = 'error';   // only when the request itself failed
+					try {
+						r = (await apiPost('/api/covers/retry', { k: m.k })).status || 'busy';
+					} catch (e) {
+						r = 'error';
+					}
+					again.textContent = r === 'ok' ? tr('Cover found') : r === 'miss' ? tr('No match')
+						: r === 'busy' ? tr('The cover services are busy') : r === 'gone' ? tr('Album not found')
+						: r === 'blocked' ? tr('Switched off by the administrator') : tr('No connection to the server.');
+					again.classList.toggle('fa-on', r === 'ok');
+					again.disabled = r === 'ok';
+					if (r !== 'ok') {
+						setTimeout(() => {
+							again.disabled = false;
+							again.textContent = tr('Search again');
+						}, 4000);
+					}
+				});
+				// left out of the search for good (1.1.1.14): tap, then tap again to confirm
+				const off = document.createElement('button');
+				off.type = 'button';
+				off.className = 'fa-covstats-again fa-covstats-off';
+				off.textContent = tr('Exclude');
+				let armed = 0;
+				off.addEventListener('click', async () => {
+					if (!armed) {
+						off.textContent = tr('Really exclude?');
+						off.classList.add('fa-armed');
+						armed = setTimeout(() => {
+							armed = 0;
+							off.textContent = tr('Exclude');
+							off.classList.remove('fa-armed');
+						}, 4000);
+						return;
+					}
+					clearTimeout(armed);
+					// at once, like deleting a clip (Jo): the row goes, the numbers change, the server is
+					// told meanwhile – back as it was if it cannot be reached
+					const next = row.nextSibling;
+					row.remove();
+					cnt.miss--;
+					cnt.off++;
+					offDraw();
+					const more = line.querySelector('.fa-covstats-more');
+					if (more && more.fxCount) {
+						more.fxCount();
+					}
+					toast(tr('Album excluded'));
+					const offR = offRow(m);
+					offList.appendChild(offR);
+					try {
+						await queue(() => apiPost('/api/covers/exclude', { k: m.k }));
+					} catch (e) {
+						offR.remove();
+						list.insertBefore(row, next && next.parentNode === list ? next : null);
+						cnt.miss++;
+						cnt.off--;
+						offDraw();
+						if (more && more.fxCount) {
+							more.fxCount();
+						}
+						off.textContent = tr('Exclude');
+						off.classList.remove('fa-armed');
+						armed = 0;
+						toast(tr('No connection to the server.'));
+					}
+				});
+				// the closest answer taken as the cover by hand (1.1.1.55, Jo): at once the row goes and the
+				// numbers change; the server fetches the picture meanwhile – back as it was if it cannot
+				const take = document.createElement('button');
+				take.type = 'button';
+				take.className = 'fa-covstats-again fa-covstats-take';
+				take.textContent = tr('Take over');
+				take.title = tr('Take the closest answer as the album cover');
+				take.hidden = !m.take;
+				take.addEventListener('click', () => {
+					const next = row.nextSibling;
+					row.remove();
+					cnt.miss--;
+					cnt.ok++;
+					offDraw();
+					const more = line.querySelector('.fa-covstats-more');
+					if (more && more.fxCount) {
+						more.fxCount();
+					}
+					toast(tr('Cover taken over'));
+					const back = (msg) => {
+						list.insertBefore(row, next && next.parentNode === list ? next : null);
+						cnt.miss++;
+						cnt.ok--;
+						offDraw();
+						if (more && more.fxCount) {
+							more.fxCount();
+						}
+						toast(msg);
+					};
+					queue(() => apiPost('/api/covers/take', { k: m.k })).then((r) => {
+						const st2 = (r && r.status) || 'busy';
+						if (st2 !== 'ok') {
+							back(st2 === 'miss' ? tr('No picture to take over') : st2 === 'gone' ? tr('Album not found')
+								: st2 === 'blocked' ? tr('Switched off by the administrator') : tr('The cover services are busy'));
+						}
+					}).catch(() => back(tr('No connection to the server.')));
+				});
+				row.append(name, take, again, off);
+				list.appendChild(row);
+			});
+			line.append(allBtn);   // at the end of the numbers line (1.1.1.29)
+			box.append(line, list, offList);
+			box.hidden = false;
+		}
+
+		covStats();
 	}
 	/*
 	 * Mail accounts (1.1.1.120): the list with how far each is indexed, "Add account", and the form

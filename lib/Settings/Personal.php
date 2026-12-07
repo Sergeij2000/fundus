@@ -11,8 +11,10 @@ use OCP\IUserSession;
 use OCP\Settings\ISettings;
 
 /**
- * Personal settings → Fundus: each user's own text recognition (1.1.1.97, shown when an admin
- * has set up the OCR service) and mail accounts (1.1.1.120, shown when the admin allows them).
+ * Personal settings → Fundus: place names for photos and album covers from the internet (moved
+ * here from the app's account dialog, 1.1.1.127), each user's own text recognition (1.1.1.97,
+ * shown when an admin has set up the OCR service) and mail accounts (1.1.1.120, shown when the
+ * admin allows them).
  */
 class Personal implements ISettings {
 	public function __construct(private OcrService $ocr, private MailService $mail, private IUserSession $session) {
@@ -24,12 +26,15 @@ class Personal implements ISettings {
 			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
 			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
 			'mailImages' => $uid !== '' && $this->mail->imagesAuto($uid),
+			'geocode' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->enabled($uid),
+			'covers' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->enabled($uid),
+			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),
+			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
 		], '');
 	}
 
 	public function getSection(): ?string {
-		// nothing to choose: no section
-		return $this->ocr->configured() || $this->mail->allowed() ? 'fundus' : null;
+		return 'fundus';   // place names and covers are there for everyone (1.1.1.127)
 	}
 
 	public function getPriority(): int {

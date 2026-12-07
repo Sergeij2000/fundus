@@ -448,7 +448,7 @@ class SearchService {
 			];
 			if (($d['kind'] ?? '') === MailService::KIND) {
 				// a mail (1.1.1.120): its sender for the list; the path is "/<account>/<folder>/<uid>"
-				$hits[count($hits) - 1]['mail'] = ['from' => (string)($d['note'] ?? '')];
+				$hits[count($hits) - 1]['mail'] = ['from' => (string)($d['note'] ?? ''), 'att' => ($d['thumb'] ?? '') === MailService::ATT];
 				$hits[count($hits) - 1]['why'] = null;
 			}
 		}

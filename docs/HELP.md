@@ -156,7 +156,7 @@ Music (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, al
 ### Album covers from the internet
 
 - When only one song of an album has a cover, the other songs in the same folder show it too.
-- When no song has a cover, Fundus can fetch one: turn on **Album covers from the internet** in the account menu. Fundus then looks up album name and artist in the background – at Deezer first, then Apple (iTunes), last MusicBrainz (nothing else is sent) – and takes clear matches only. Your files stay as they are.
+- When no song has a cover, Fundus can fetch one: turn on **Album covers from the internet** in Nextcloud's personal settings under “Fundus” (in the app: account menu → **Settings in Nextcloud**). Fundus then looks up album name and artist in the background – at Deezer first, then Apple (iTunes), last MusicBrainz (nothing else is sent) – and takes clear matches only. Your files stay as they are.
 - Compilations (“Various”, “VA”, “Diverse” and the like, or albums by many different artists) are looked up by their title alone; additions such as “CD 1” or “(Remastered)” are left out first. If that finds nothing, it searches a second time more loosely (artist and album name as a free search term, a clear match only). Garbled names (“Ã¼” for “ü”) are repaired for the search.
 - Under the switch you see how many covers are loaded, how many albums had **no match** and how many are still waiting. While covers are looked up, the progress bar at the top shows a row “Album cover search”.
 - A tap on “without a match” lists those albums, each with the closest answer of the services (e.g. “Apple: Artist · Title”). If it fits, **Take over** takes the picture (about a second per album). **Search again** asks once more right away (e.g. after you corrected the tags), **Exclude** (tap twice) leaves an album out of the search; under “excluded” you bring it back. **Search all again** takes all albums without a match back at once; they then count as waiting and are asked for again in the next minutes.
@@ -242,14 +242,15 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 - Mails show up in the search results among your files, with sender, account and folder. All search rules apply, e.g. *invoice after:2025*.
 - Without a search word the list shows files only – otherwise thousands of mails would push the newest files out. Choose **E-mail** in the filter to see only mails.
-- A tap fetches the mail fresh from the mail server: header, text and attachments. A tap on an attachment downloads it like any download in the browser (it is fetched fresh from the mail server). HTML mails are shown sealed off – without programs and without pictures loaded from outside, so the sender does not learn that you opened them. A mail wider than the window is made smaller to fit. Pictures inside the mail show at once. Pictures from the internet load with the button **Load pictures from the internet** – or right away if you switch that on in the personal settings under “Fundus”. Fundus fetches them through your server: the sender then learns that you opened the mail, but not your device or place. Links open in the browser – in the HTML and in the text view. **HTML | Text** switches; after a search the text with the search words marked comes first.
+- In the list a paper clip in front of the line shows that a mail has attachments. A tap fetches the mail fresh from the mail server: header, text and attachments. A tap on an attachment downloads it like any download in the browser (it is fetched fresh from the mail server). HTML mails are shown sealed off – without programs and without pictures loaded from outside, so the sender does not learn that you opened them. A mail wider than the window is made smaller to fit. Pictures inside the mail show at once. Pictures from the internet load with the button **Load pictures from the internet** – or right away if you switch that on in the personal settings under “Fundus”. Fundus fetches them through your server: the sender then learns that you opened the mail, but not your device or place. Links open in the browser – in the HTML and in the text view. **HTML | Text** switches; after a search the text with the search words marked comes first.
 - Mails can be favorites too (the star).
 
 <a id="fh-settings"></a>
 
 ## Settings
 
-- **Language**: German, English or automatic.
+- **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page).
+- The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the account menu leads there with **Settings in Nextcloud**, on the Nextcloud page the menu with **Settings**.
 - **Place names**: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.
 - **Album covers from the internet**: see [Music](#fh-music).
 - Place names and album covers are only there when an administrator allows them in Nextcloud's administration settings under “Fundus”; otherwise the switches are greyed (“Switched off by the administrator”).

@@ -8,6 +8,17 @@ $o = $_['ocr'];
 ?>
 <div id="fundus-admin" class="section fundus-personal">
 	<h2>Fundus</h2>
+	<div id="fundus-net" data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>" data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>">
+		<h3><?php p($l->t('Photos and music')); ?></h3>
+		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-my-geo" data-url="geocode"<?php if (!empty($_['geocode'])) { ?> checked<?php } ?><?php if (empty($_['netGeocode'])) { ?> disabled<?php } ?>><label for="fundus-my-geo"><?php p($l->t('Place names')); ?></label><br>
+			<em class="fundus-admin-hint"><?php p($l->t('Photos with coordinates only: look up the place name at OpenStreetMap. Only the coordinates are sent.')); ?></em>
+			<?php if (empty($_['netGeocode'])) { ?><br><em class="fundus-admin-hint"><?php p($l->t('Switched off by the administrator')); ?></em><?php } ?></p>
+		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-my-covers" data-url="covers"<?php if (!empty($_['covers'])) { ?> checked<?php } ?><?php if (empty($_['netCovers'])) { ?> disabled<?php } ?>><label for="fundus-my-covers"><?php p($l->t('Album covers from the internet')); ?></label><br>
+			<em class="fundus-admin-hint"><?php p($l->t('Albums without a cover in their files: look it up in the background at the services the administrator allows (MusicBrainz, Deezer, Apple). Only album name and artist are sent.')); ?></em>
+			<?php if (empty($_['netCovers'])) { ?><br><em class="fundus-admin-hint"><?php p($l->t('Switched off by the administrator')); ?></em><?php } ?></p>
+		<div id="fundus-covstats" class="fa-covstats" hidden></div>
+		<p id="fundus-net-msg" class="fundus-admin-msg" aria-live="polite"></p>
+	</div>
 	<?php if ($o !== null) { ?>
 	<div id="fundus-my-ocr">
 		<h3><?php p($l->t('Text recognition (OCR)')); ?></h3>

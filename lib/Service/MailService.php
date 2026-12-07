@@ -27,6 +27,8 @@ class MailService {
 	public const BASE = 1000000000000000;
 	public const MIME = 'message/x-fundus-imap';
 	public const KIND = 'imap';
+	/** Mark (column thumb) of a mail with attachments. */
+	public const ATT = 'att';
 	/** Text kept per mail in the index (characters) */
 	private const MAX_TEXT = 20000;
 	/** Bytes fetched of a text part for the index; for display more */
@@ -286,7 +288,28 @@ class MailService {
 	 *
 	 * @return int mails indexed
 	 */
+	/**
+	 * Mails indexed before 1.1.1.127 get their attachment mark once, from the line "Attachments: …"
+	 * their index text ends with.
+	 */
+	private function markAttachments(): void {
+		if ($this->config->getAppValue('fundus', 'mail_att_mark', '') === '1') {
+			return;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')->set('thumb', $qb->createNamedParameter(self::ATT))
+				->where($qb->expr()->eq('kind', $qb->createNamedParameter(self::KIND)))
+				->andWhere($qb->expr()->like('content', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter("\nAttachments: ") . '%')));
+			$qb->executeStatement();
+			$this->config->setAppValue('fundus', 'mail_att_mark', '1');
+		} catch (\Throwable $e) {
+			$this->logger->info('Fundus mail: attachment marks later: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
 	public function run(float $deadline, ?string $onlyUid = null): int {
+		$this->markAttachments();
 		if (!$this->allowed()) {
 			return 0;
 		}
@@ -512,7 +535,8 @@ class MailService {
 				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
 				'size' => $m['size'], 'mtime' => $env['date'] ?: ($m['internal'] ?: time()), 'title' => $subject, 'tags' => '',
 				'content' => trim($text . "\n\n" . $meta), 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
-				'kind' => self::KIND, 'thumb' => null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
+				// thumb 'att': the mail has attachments – the list shows a paper clip (1.1.1.127)
+				'kind' => self::KIND, 'thumb' => $names !== [] ? self::ATT : null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
 			], $weights);
 			$n++;
 		}

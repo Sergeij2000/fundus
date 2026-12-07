@@ -83,6 +83,7 @@ class PageController extends Controller {
 			'covers' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->enabled($uid),
 			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),
 			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
+			'settings' => $this->url->linkToRoute('settings.PersonalSettings.index', ['section' => 'fundus']),
 		]);
 		// MiniMark opens in a frame on this page; it comes from this server.
 		$csp = new ContentSecurityPolicy();
@@ -138,6 +139,8 @@ class PageController extends Controller {
 			'api' => rtrim($this->url->linkToRoute(Application::APP_ID . '.page.index'), '/'),
 			'root' => $root,
 			'desktop' => $this->url->linkToRoute(Application::APP_ID . '.page.index'),
+			// place names, covers, mail, OCR: in the personal settings (1.1.1.127)
+			'settings' => $this->url->linkToRoute('settings.PersonalSettings.index', ['section' => 'fundus']),
 			'manifest' => $this->url->linkToRoute(Application::APP_ID . '.pwa.manifest') . '?v=' . $v,
 			'login' => $this->url->linkToRoute('core.login.showLoginForm', ['redirect_url' => $appPath]),
 			// silent sign-in again from the "stay signed in" cookie (hidden frame, ends at a tiny page)

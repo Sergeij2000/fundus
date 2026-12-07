@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.127 — 2026-12-07
+
+- Place names and album covers from the internet (with the cover numbers and the albums without a match) moved from the app's account dialog and the menu of the Nextcloud page into the personal settings → Fundus ("Photos and music"). The app's account dialog has a row "Settings in Nextcloud", the Nextcloud page's menu an item "Settings".
+- App: a tap on the Fundus sign while the filter is open resets the filters and closes it.
+- E-mail: attachments and "Load pictures from the internet" as outlined pills with outlined icons; a paper clip in the lists marks mails with attachments.
+- GitHub page: Fundus described as a content management system.
+
 ## 1.1.1.126 — 2026-12-07
 
 - E-mail: "Load pictures from the internet" is shown as a pill, so it is recognisable as a button.
