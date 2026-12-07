@@ -1,52 +1,165 @@
 <!-- Fundus help (English). Shown in the app (account sheet → Help) and on the Nextcloud page (menu → Help).
-     Keep it short and plain; update it with every build that changes what users see or do. -->
-<h2>What is Fundus?</h2>
-<p>Fundus is an app on your Nextcloud server that reads all files stored in your account in the background, indexes them and writes their keywords into a database. With a search dialog you find the files on your Nextcloud server through this database in a fraction of a second and can view them. You can also use Fundus to collect notes, links, web pages and photos. Everything you collect is stored as an ordinary file in your Nextcloud.</p>
+     Keep it short and plain; update it with every build that changes what users see or do.
+     Structure: table of contents (links to the h2 ids "fh-…"), then one h2 per topic, h3 for sub-topics,
+     short paragraphs and lists. Keep help.de.html in the same structure with the same ids. -->
+<h2 id="fh-top">Contents</h2>
+<ol class="fx-toc">
+<li><a href="#fh-what">What is Fundus?</a></li>
+<li><a href="#fh-search">Searching</a></li>
+<li><a href="#fh-list">The list</a></li>
+<li><a href="#fh-view">Viewing and editing</a></li>
+<li><a href="#fh-music">Music</a></li>
+<li><a href="#fh-collect">Collecting</a></li>
+<li><a href="#fh-plus">Fundus+: collecting web pages directly</a></li>
+<li><a href="#fh-ocr">Scanned PDFs (OCR)</a></li>
+<li><a href="#fh-settings">Settings</a></li>
+<li><a href="#fh-keys">Keys on a computer</a></li>
+<li><a href="#fh-install">Installing</a></li>
+<li><a href="#fh-good">Good to know</a></li>
+</ol>
 
-<h2>Searching</h2>
-<p>You search either in the Fundus app on your Nextcloud web page or in the standalone Fundus web app. The web app runs in the browser on all common devices, computer or phone, and can be installed on the home screen (see “Installing” below).</p>
+<h2 id="fh-what">What is Fundus?</h2>
+<p>Fundus is an app on your Nextcloud server. In the background it reads all files of your account – names, contents and details such as title, artist or place – and builds a search index from them. With it you find any file in a fraction of a second and can view it right away.</p>
+<p>All the work happens on the server: indexing, text recognition and searching. The app on your device only shows the results and loads a file only when you read, edit or play it.</p>
+<p>You can also use Fundus to collect notes, links, web pages and photos. Everything you collect is stored as a normal file in your Nextcloud.</p>
+
+<h2 id="fh-search">Searching</h2>
+<p>You search in Fundus on your Nextcloud page or in the standalone Fundus app. The app runs in the browser on all common devices – computer, tablet, phone – with the same interface, and can be installed (see <a href="#fh-install">Installing</a>).</p>
+
+<h3>Basics</h3>
 <ul>
 <li>Type one or more words. Fundus finds what contains <b>all</b> of them. “invoice” also finds “invoices”.</li>
-<li><b>"In quotes"</b> finds exactly these words in this order.</li>
+<li><b>"In quotes"</b> finds exactly these words in this order. A single word in quotes finds only the whole word: <i>"invoice"</i> does not find “invoices”.</li>
 <li><b>*</b> stands for any characters, <b>?</b> for one character, e.g. <i>inv*</i> or <i>m?ller</i>.</li>
-<li>A single word in quotes finds only the whole word: <i>"invoice"</i> does not find “invoices”.</li>
 <li>A single <b>?</b> in the search field shows all search inputs as a table; any other input hides it again.</li>
-<li>As at Google – in English or German:
-<ul>
-<li><i>invoice -telekom</i> – without Telekom; also <i>-"telekom ag"</i> or <i>-(a b)</i></li>
-<li><i>invoice OR reminder</i> (also <i>ODER</i> or <i>|</i>) – one of them; brackets group: <i>(invoice OR reminder) telekom</i></li>
-<li><i>"invoice * telekom"</i> – here the * stands for one or more whole words</li>
-<li><i>invoice AROUND(5) telekom</i> (also <i>NAHE(5)</i>) – at most 5 words between</li>
-<li><i>100..500</i> – a number from 100 to 500</li>
-<li><i>intitle:invoice</i> (<i>titel:</i>) in the name or document title, <i>inurl:scans</i> (<i>pfad:</i>) in folder or file names, <i>intext:invoice</i> (<i>text:</i>) in the contents only</li>
-<li><i>ext:pdf</i> (<i>filetype:</i>, <i>typ:</i>; also <i>ext:docx</i> or <i>ext:images</i>; <i>ext:ocr</i> works as the filter “OCR”), <i>site:/Scans</i> (<i>ordner:</i>), <i>after:2025</i> (<i>nach:</i>) and <i>before:2025-06</i> (<i>vor:</i>; year, month or day, date of change) – they take the place of kind, folder and period in the filter; above the list it then says “From the search field: …”.</li>
-</ul></li>
-<li>The <b>filter</b> narrows the list by kind, folder, tag and time span and sets the order.</li>
 <li>Without a search word the list shows the most recently changed entries.</li>
+</ul>
+
+<h3>Searching like Google</h3>
+<p>In English or German:</p>
+<table>
+<tr><th>Input</th><th>Effect</th></tr>
+<tr><td><i>invoice -telekom</i></td><td>without Telekom; also <i>-"telekom ag"</i> or <i>-(a b)</i></td></tr>
+<tr><td><i>invoice OR reminder</i></td><td>one of them (also <i>ODER</i> or <i>|</i>); brackets group: <i>(invoice OR reminder) telekom</i></td></tr>
+<tr><td><i>"invoice * telekom"</i></td><td>here the * stands for one or more whole words</td></tr>
+<tr><td><i>invoice AROUND(5) telekom</i></td><td>at most 5 words between (also <i>NAHE(5)</i>)</td></tr>
+<tr><td><i>100..500</i></td><td>a number from 100 to 500</td></tr>
+<tr><td><i>intitle:invoice</i></td><td>in the name or document title (also <i>titel:</i>)</td></tr>
+<tr><td><i>inurl:scans</i></td><td>in folder or file names (also <i>pfad:</i>)</td></tr>
+<tr><td><i>intext:invoice</i></td><td>in the contents only (also <i>text:</i>)</td></tr>
+<tr><td><i>ext:pdf</i></td><td>this kind only (also <i>filetype:</i>, <i>typ:</i>; e.g. <i>ext:docx</i>, <i>ext:images</i>; <i>ext:ocr</i> works as the filter “OCR”)</td></tr>
+<tr><td><i>site:/Scans</i></td><td>in this folder only (also <i>ordner:</i>)</td></tr>
+<tr><td><i>after:2025</i>, <i>before:2025-06</i></td><td>changed after or before a year, month or day (also <i>nach:</i>, <i>vor:</i>)</td></tr>
+</table>
+<p><i>ext:</i>, <i>site:</i>, <i>after:</i> and <i>before:</i> take the place of kind, folder and period in the filter; above the list it then says “From the search field: …”.</p>
+
+<h3>Filter</h3>
+<ul>
+<li>The <b>filter</b> narrows the list by kind, folder, tag and time span and sets the order.</li>
 <li>A tap on the <b>Fundus</b> sign at the top left (app) turns all filters off and empties the search field.</li>
 </ul>
 
-<h2>The list</h2>
+<h2 id="fh-list">The list</h2>
 <ul>
 <li>Tap an entry to open it. The one you opened last has a <b>blue frame</b>.</li>
-<li>The <b>star</b> makes an entry a <b>favorite</b>. Choose <b>Favorites</b> in the filter and two choices open below it: <b>At the top of the list</b> (preset) – your favorites come first, all others below them; <b>Favorites only</b> – the list shows your favorites only. Both in the order you chose in the filter.</li>
+<li>Covers, clip pictures and file badges carry a <b>star</b> at the lower right: gold for favorites, empty otherwise. A tap on the picture switches the favorite; a tap on the text opens the entry.</li>
+<li>Choose <b>Favorites</b> in the filter and two choices open (both in the order you chose in the filter):
+<ul>
+<li><b>At the top of the list</b> (preset) – your favorites come first, all others below them.</li>
+<li><b>Favorites only</b> – the list shows your favorites only.</li>
+</ul></li>
 <li>To <b>delete a clip</b>, drag its row to the left and tap the red bin. It goes to the Nextcloud trash bin and can be restored there.</li>
 </ul>
 
-<h2>Viewing and editing</h2>
+<h2 id="fh-view">Viewing and editing</h2>
+
+<h3>Notes, clips and program code</h3>
 <ul>
 <li>Notes and clips open in <b>MiniMark</b>. The <b>pencil</b> lets you edit, the <b>tick</b> saves.</li>
-<li><b>Music</b> (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, album and year in the list and while playing; you can search for them too. With <b>Music &amp; audio</b> chosen in the filter, <b>Artist</b> (chosen at once), <b>Album</b> and <b>Title</b> appear after it: your words are then looked for there only, and the list shows music only. With <b>Artist</b> and <b>Album</b> the list shows the matching albums as “Artist · Album” with the year below (songs without an album one by one below them); tap an album and it opens like a folder with its songs in their order on the album, and Back returns to the albums – also with the same swipe as out of the player (finger from the left edge to the right, on a Mac two fingers to the right). Without words the list is alphabetical: with <b>Artist</b> the albums by artist (A–Z), each artist’s by year; with <b>Album</b> by album name; with <b>Title</b> the songs by title – with a small heading at the first entry of each letter. With words you see the matching albums or songs. A bar A–Z (and # for digits and signs) then stands on the right: gold letters occur in the list, dots do not. Tap a letter or slide your finger along the bar – the list jumps to the first entry with that initial, shown large in the middle. While you scroll, the letter of the entries in sight is marked gold in the bar. When you close the player or go back out of an album, the list marks the song playing now (with Artist and Album its album, in an opened album the song) and shows it – also when you open the album the music is playing from, and when the music moves on to the next song. If you narrow the list with a word and empty the search field again, the list stays at the entry you see at the top. Covers, clip pictures and file badges carry a star on their lower right corner, the picture cut out round it as a quarter circle – in the lists of the app and the Nextcloud page, at the cover in the player and in the music bar below: gold for favourites, empty otherwise; for an album full when all its songs are favourites, half when only some are. To make a whole album a favourite, use the star after “… songs” (opened album, app and Nextcloud page) or the star on the album cover in the list: all its songs become favourites; when all already are, the same star takes them all out again. Every switch – stars, language, place names, album covers, “Search all again”, Edit – shows the change at once; Fundus sends the changes to the server in the right order, also when you tap quickly one after the other. If the server refuses, the display springs back. The star after “… songs” and the stars of all songs change together. In the list a tap anywhere on a cover, clip picture or file badge switches the favourite (a tap on its text opens the entry); in the big player a click on the star at the cover – for an album for all its songs. In the big player the star is at the cover only, no longer at the top in the title bar. In the music bar the star only shows. Umlauts and accents count as their base letter (Ä as A). When only one song of an album has a cover, the other songs in the same folder show it too. When none of an album’s songs has a cover, Fundus can fetch one from the internet: turn on <b>Album covers from the internet</b> in the account menu. Fundus then looks up album name and artist in the background – at Deezer first, then Apple (iTunes), last MusicBrainz (nothing else is sent) and takes clear matches only. Compilations (“Various”, “VA”, “Diverse”, “Verschiedene” and the like, or albums without an album artist by many different artists) are looked up by their title alone; additions such as “CD 1”, “1 v 2”, “[Deluxe Edition]” or “(Remastered)” are left out first. If that finds nothing, it searches a second time more loosely: artist and album name as a free search term, taking a result by this artist whose title holds the album name’s words – only a clear one. Names garbled by a change of character set (“Ã¼” for “ü”) are repaired for the search; your files stay as they are. Under an album without a match you see the closest answer of the services, for example “Apple: Artist · Title” – it shows what the service calls the album. If it fits, <b>Take over</b> takes its picture as the album’s cover (taken by mistake: “Cover from the internet · remove” in the player); that takes about a second per album, so a while for many albums. Your files stay as they are. Under such a cover the player shows “Cover from the internet · remove”: tap twice to remove a wrong cover, and that album is not looked up again. Under the switch in the account menu you see how many covers are loaded, how many albums had no match and how many are still waiting. A tap on “without a match” lists those albums; “Search again” asks once more right away, for example after you corrected the tags; “Exclude” (tap twice) leaves an album out of the search; under “excluded” “Search again” brings it back. <b>Search all again</b> after the numbers takes all albums without a match back into the search at once; they then count as waiting, and the background search asks for them again in the next minutes. While covers are looked up, the progress bar at the top shows a row “Album cover search”: how many albums were looked up already (loaded and without a match together), of all albums without a cover of their own. When no service answers for an album three times, it counts as “without a match”. When the search is improved, albums “without a match” are looked up once more: until then they count as “waiting” and the “Album cover search” bar runs along. Turning “Music &amp; audio” off turns Artist, Album and Title off too. Only one of the three is on at a time; a second tap turns it off. The songs of an album always stand together in the list, in their order on the album, your favourites too; the albums themselves follow the chosen sort order. Music plays on when you close the player and search for something else: a bar at the bottom then shows ⏮, play/pause and ⏭. The grey × on the right stops the music and hides the bar. Tap its cover to get back to the player with the song playing; close it and you see its album. Choose another song there while music plays and it starts at once. It ends only when you start another title. The buttons with “15” next to play/pause jump 15 seconds back or on. The small gold bars below them move while the music plays. Above the cover you see which title of the list is playing, e.g. “4 of 12”. Below album and year, the format and bitrate are shown (e.g. “AAC · 256 kbit/s”; the bitrate is the average from file size and length). On the lock screen and in Control Centre, ⏮ and ⏭ go to the previous and next title. Held sideways, the cover is on the left and the player on the right. The player’s title bar fades out after 10 seconds; a tap in the player (not on a button or the cover), or the mouse at its place, brings it back. When a title ends, the next music title in the list starts by itself (photos and videos in between are skipped). The button on the right of the player switches <b>Repeat</b>: off (grey), the whole list (gold with a dot) or this title (gold with a “1”) or <b>Shuffle</b> (gold with crossed arrows): the songs of the list come in a random order, each once, then a new round starts; ⏮ goes back the way it came. Swiping and the arrow keys follow the button the same way. The star beside it plays only the list’s favourites (gold = on); it is faint when the list has none. A tap on the volume button opens a slider above it: the very bottom is mute; the × at the foot of the slider mutes at once. After 5 seconds untouched it closes by itself. The volume holds for every title. Place names and album covers from the internet are only there when an administrator allows them in Nextcloud’s Administration settings under “Fundus”; otherwise both switches in the account menu are greyed (“Switched off by the administrator”). Fundus always plays music on the device itself; it does not hand it on to AirPlay speakers. iPhone and iPad let no page set the volume – there the button only mutes, and the device’s buttons set the volume. With a trackpad or Magic Mouse one swipe turns exactly one title.</li>
-<li><b>Program files</b> (e.g. .py, .c, .js, .swift, .asm, .bas – about 190 languages) open in MiniMark too, with the code in colour. The filter lists them all under <b>Code</b>.</li>
-<li>The <b>magnifier</b> (on a computer also <b>⌘F</b> or <b>Ctrl+F</b>) searches the open text, PDFs and text files too. In the list, ⌘F goes to the search field. If you searched in Fundus before, your search word is already in the field – on a computer with the cursor in it, so ↩ and ⇧↩ go to the next or previous place at once – otherwise the word you looked for last; tap the field and the words you looked for lately show below it – tap one to take it, × removes it from the list. It is the same list as when you search in MiniMark. The magnifier follows the same rules as Fundus' search, so it finds the same places.</li>
-<li>With photos and pictures, swipe or use the arrows to go to the next one. The <b>(i)</b> at the top shows when and where a photo was taken, with which camera and settings; for videos their length and size. It stays open while you page through. To close it, tap the (i) or the handle, or pull the panel down by its handle. On the Nextcloud page the (i) sits in the photo's row.</li>
-<li><b>Word, Excel and PowerPoint files</b> (LibreOffice too) open in <b>Nextcloud Office</b> in the app. You can read and edit them there; changes are saved automatically. On the Nextcloud page, Nextcloud opens them in Nextcloud Office itself.</li>
-<li>Zoom <b>PDFs</b> with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click. The page you are looking at is shown at the bottom.</li>
-<li><b>Share</b> sends the file or a link. A public link is valid for two days and is read only.</li>
+<li><b>Program files</b> (e.g. .py, .c, .js, .swift, .asm, .bas – about 190 languages) open in MiniMark too, with the code in colour. The filter lists them under <b>Code</b>.</li>
 <li><b>Properties</b> shows and changes the tags and other details of a note or clip.</li>
 </ul>
 
-<h2>Collecting</h2>
+<h3>Searching in the text</h3>
+<ul>
+<li>The <b>magnifier</b> (on a computer also <b>⌘F</b> or <b>Ctrl+F</b>) searches the open text, PDFs and text files too. In the list, ⌘F goes to the search field.</li>
+<li>If you searched in Fundus before, your search word is already in the field, otherwise the word you looked for last. On a computer the cursor is in it: ↩ and ⇧↩ go to the next or previous place at once.</li>
+<li>Tap the field and the words you looked for lately show below it: tap one to take it, × removes it. It is the same list as when you search in MiniMark.</li>
+<li>The magnifier follows the same rules as Fundus' search, so it finds the same places.</li>
+</ul>
+
+<h3>Photos and videos</h3>
+<ul>
+<li>Swipe or use the arrows to go to the next picture.</li>
+<li>The <b>(i)</b> at the top shows when and where a photo was taken, with which camera and settings; for videos their length and size. It stays open while you page through. To close it, tap the (i) or the handle, or pull the panel down by its handle. On the Nextcloud page the (i) sits in the photo's row.</li>
+</ul>
+
+<h3>PDFs and Office files</h3>
+<ul>
+<li>Zoom <b>PDFs</b> with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click. The page you are looking at is shown at the bottom.</li>
+<li><b>Word, Excel and PowerPoint files</b> (LibreOffice too) open in <b>Nextcloud Office</b>. You read and edit them there; changes are saved automatically.</li>
+</ul>
+
+<h3>Sharing</h3>
+<p><b>Share</b> sends the file or a link. A public link is valid for two days and is read only.</p>
+
+<h2 id="fh-music">Music</h2>
+<p>Music (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, album and year in the list and while playing. You can search for them too.</p>
+
+<h3>By artist, album or title</h3>
+<ul>
+<li>With <b>Music &amp; audio</b> chosen in the filter, <b>Artist</b> (chosen at once), <b>Album</b> and <b>Title</b> appear after it. Your words are then looked for there only, and the list shows music only.</li>
+<li>Only one of the three is on at a time; a second tap turns it off. Turning “Music &amp; audio” off turns all three off.</li>
+<li>With <b>Artist</b> and <b>Album</b> the list shows albums as “Artist · Album” with the year below; songs without an album are listed one by one below them.</li>
+<li>An album opens like a folder: its songs stand in their order on the album. Back returns to the albums – also with a swipe (finger from the left edge to the right, on a Mac two fingers to the right).</li>
+<li>The songs of an album always stand together and in their order, your favorites too; the albums themselves follow the chosen sort order.</li>
+</ul>
+
+<h3>Alphabetical list and letter bar</h3>
+<ul>
+<li>Without words the list is alphabetical: with Artist by artist (each artist's albums by year), with Album by album name, with Title by title – with a small heading at the first entry of each letter. Umlauts and accents count as their base letter (Ä as A).</li>
+<li>A bar A–Z (and # for digits and signs) stands on the right: gold letters occur in the list, dots do not. Tap a letter or slide along the bar – the list jumps to the first matching entry. While you scroll, the current letter is marked gold.</li>
+<li>When you close the player or go back out of an album, the song playing now (or its album) is marked and shown. If you empty the search field after a search, the list stays at the entry you see at the top.</li>
+</ul>
+
+<h3>Favorites</h3>
+<ul>
+<li>The star at the cover is gold for favorites; for an album full when all its songs are favorites, half when only some are.</li>
+<li>A whole album becomes a favorite with the star after “… songs” (opened album) or the star on the album cover in the list. When all songs already are favorites, the same star takes them all out again.</li>
+<li>In the big player the star at the cover switches the favorite. In the music bar at the bottom the star only shows.</li>
+</ul>
+
+<h3>The player</h3>
+<ul>
+<li>Above the cover you see which title of the list is playing, e.g. “4 of 12”. Below album and year, format and bitrate are shown (e.g. “AAC · 256 kbit/s”, the average from file size and length).</li>
+<li>The buttons with “15” jump 15 seconds back or on. The small gold bars move while music plays.</li>
+<li>When a title ends, the next music title in the list starts by itself (photos and videos in between are skipped).</li>
+<li>The button on the right switches <b>Repeat</b>: off (grey), the whole list (gold with a dot), this title (gold with a “1”) or <b>Shuffle</b> (gold with crossed arrows) – each song once in a random order, then a new round; ⏮ goes back the way it came. Swiping and the arrow keys follow the button.</li>
+<li>The star beside it plays only the list's favorites (gold = on; faint when the list has none).</li>
+<li>The volume button opens a slider: the very bottom is mute, the × at its foot mutes at once. It closes after 5 seconds; the volume holds for every title. On iPhone and iPad the button only mutes – there the device's buttons set the volume.</li>
+<li>Held sideways, the cover is on the left and the player on the right. The title bar fades out after 10 seconds; a tap in the player (not on a button or the cover) or the mouse brings it back.</li>
+<li>With a trackpad or Magic Mouse one swipe turns exactly one title. On the lock screen and in Control Centre, ⏮ and ⏭ go to the previous and next title.</li>
+</ul>
+
+<h3>Listening while you search</h3>
+<ul>
+<li>Music plays on when you close the player and search for something else. A bar at the bottom shows ⏮, play/pause and ⏭; the grey × stops the music and hides the bar.</li>
+<li>Tap the bar's cover to get back to the player; close it and you see the album. Choose another song there and it plays at once.</li>
+<li>Fundus always plays music on the device itself; it does not hand it on to AirPlay speakers.</li>
+</ul>
+
+<h3>Album covers from the internet</h3>
+<ul>
+<li>When only one song of an album has a cover, the other songs in the same folder show it too.</li>
+<li>When no song has a cover, Fundus can fetch one: turn on <b>Album covers from the internet</b> in the account menu. Fundus then looks up album name and artist in the background – at Deezer first, then Apple (iTunes), last MusicBrainz (nothing else is sent) – and takes clear matches only. Your files stay as they are.</li>
+<li>Compilations (“Various”, “VA”, “Diverse” and the like, or albums by many different artists) are looked up by their title alone; additions such as “CD 1” or “(Remastered)” are left out first. If that finds nothing, it searches a second time more loosely (artist and album name as a free search term, a clear match only). Garbled names (“Ã¼” for “ü”) are repaired for the search.</li>
+<li>Under the switch you see how many covers are loaded, how many albums had <b>no match</b> and how many are still waiting. While covers are looked up, the progress bar at the top shows a row “Album cover search”.</li>
+<li>A tap on “without a match” lists those albums, each with the closest answer of the services (e.g. “Apple: Artist · Title”). If it fits, <b>Take over</b> takes the picture (about a second per album). <b>Search again</b> asks once more right away (e.g. after you corrected the tags), <b>Exclude</b> (tap twice) leaves an album out of the search; under “excluded” you bring it back. <b>Search all again</b> takes all albums without a match back at once; they then count as waiting and are asked for again in the next minutes.</li>
+<li>When no service answers for an album three times, it counts as “without a match”. When the search is improved, such albums are looked up once more by themselves.</li>
+<li>Under a fetched cover the player shows “Cover from the internet · remove”: tap twice to remove a wrong cover, and that album is not looked up again.</li>
+</ul>
+
+<h2 id="fh-collect">Collecting</h2>
 <p>The <b>+</b> button opens “Collect”. Choose what you want to keep:</p>
 <ul>
 <li><b>Note</b>: free text.</li>
@@ -55,26 +168,61 @@
 <li><b>Document</b>: Markdown, Word, PDF or HTML, as the original or turned into a clip.</li>
 <li><b>Photos</b>: with the date and, if known, the place they were taken.</li>
 </ul>
-<p>You choose a folder and can add a title and tags.</p>
+<p>You choose a folder and can add a title and tags. New notes and clips can be found within seconds.</p>
 
-<h2>Fundus+: collecting web pages directly</h2>
-<p>With Fundus+ the page you are reading goes into Fundus with one click, including articles you are signed in to. You set it up under <b>Manage “Fundus+”</b>:</p>
+<h2 id="fh-plus">Fundus+: collecting web pages directly</h2>
+<p>With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under <b>Manage “Fundus+”</b> (app: account sheet, Nextcloud page: menu). Set up only what you need:</p>
 <ul>
-<li><b>Bookmark</b> for Safari and other browsers on a computer.</li>
-<li><b>Chrome extension</b> for Chrome on a computer.</li>
-<li><b>iOS shortcut</b> in the share menu of iPhone and iPad.</li>
-<li><b>Android</b>: once installed, the Fundus app appears in the share menu.</li>
+<li><b>Bookmark on a computer</b> (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it.</li>
+<li><b>Chrome extension on a computer</b>: download and unpack it, and keep the folder. In Chrome open <i>chrome://extensions</i>, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.</li>
+<li><b>iOS shortcut on iPhone and iPad</b>:
+<ul>
+<li>In Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there.</li>
+<li>Switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts” and “Allow Sharing Large Amounts of Data”.</li>
+<li>“Fundus+” then appears in Safari's share menu.</li>
+<li>When a Fundus update brings a new shortcut, you may have to delete the old “Fundus+” in the Shortcuts app first, then add the new one as above.</li>
+</ul></li>
+<li><b>Android</b>: no extra helper needed. Once the Fundus app is installed, “Fundus” appears in the share menu of every app.</li>
 </ul>
 
-<h2>Settings</h2>
+<h2 id="fh-ocr">Scanned PDFs (OCR)</h2>
+<p>Scanned PDFs (pictures without text) are at first found only by their name and folders. With <b>text recognition</b> they get an invisible text layer in the background and can then be found by their contents.</p>
+
+<h3>Switching it on</h3>
+<ul>
+<li>An administrator switches text recognition on in the Nextcloud administration settings under “Fundus”.</li>
+<li>Which of your PDFs are recognised you choose yourself in Nextcloud's personal settings under “Fundus”: a switch, the folders to recognise in (all by default) and folders to leave out (e.g. /Music). Separate several folders with ; or ,.</li>
+<li>There you also switch on <b>Enlarge small scans</b> (more accurate for phone photos, but slower; off at first).</li>
+</ul>
+
+<h3>What happens</h3>
+<ul>
+<li>The file is replaced; the original stays in the file's version history in Nextcloud.</li>
+<li>It takes a few seconds per page. While PDFs wait, the progress display at the top shows a row “Text recognition” with your PDFs and the pace (“… per hour”).</li>
+<li>Recognised PDFs show <b>OCR</b> in the list. In the filter, “OCR” shows only these PDFs.</li>
+<li>In the app's PDF viewer the <b>OCR</b> button left of the magnifier lays the recognised text visibly over the scan, so you can judge the recognition. Pointing at it tells the date.</li>
+</ul>
+
+<h3>When it does not work</h3>
+<ul>
+<li>If recognition failed, the list shows a red <b>OCR</b> with “failed”; point at it for the reason. The file stays unchanged and the other PDFs go on.</li>
+<li>If the result did not look right (almost empty, other page count, unreadable – smaller than the original is normal), it lies beside the file for you to look at: “Scan.pdf” becomes “Scan.ocrmypdf_error.pdf”. It goes once the PDF is recognised later.</li>
+<li>Only when Nextcloud could not keep the original or saving failed does recognition stop for all, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link to their folder.</li>
+</ul>
+
+<h2 id="fh-settings">Settings</h2>
 <ul>
 <li><b>Language</b>: German, English or automatic.</li>
 <li><b>Place names</b>: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.</li>
+<li><b>Album covers from the internet</b>: see <a href="#fh-music">Music</a>.</li>
+<li>Place names and album covers are only there when an administrator allows them in Nextcloud's administration settings under “Fundus”; otherwise the switches are greyed (“Switched off by the administrator”).</li>
 <li>On the Nextcloud page: <b>Exclusions</b> set which files and folders Fundus does not read. <b>Re-read files</b> brings the search up to date.</li>
+<li>Nextcloud's personal settings → “Fundus”: your text recognition (see <a href="#fh-ocr">Scanned PDFs</a>).</li>
 </ul>
 
-<h2>Keys on a computer</h2>
+<h2 id="fh-keys">Keys on a computer</h2>
 <table>
+<tr><th>Key</th><th>Effect</th></tr>
 <tr><td><b>↑ ↓</b></td><td>move the blue frame in the list</td></tr>
 <tr><td><b>Enter</b></td><td>open the marked entry</td></tr>
 <tr><td><b>↑ ↓, Page ↑ ↓</b></td><td>scroll an open note or clip</td></tr>
@@ -82,32 +230,25 @@
 <tr><td><b>← →</b></td><td>browse photos, videos and music</td></tr>
 <tr><td><b>Space</b></td><td>play or pause a video or music</td></tr>
 <tr><td><b>Media keys</b></td><td>with a video or sound file: play/pause; ⏮ to the start, again: the previous one; ⏭ the next one (no effect with photos)</td></tr>
+<tr><td><b>⌘F / Ctrl+F</b></td><td>in the list: to the search field; in a file: search the text</td></tr>
 <tr><td><b>⌘P / Ctrl+P</b></td><td>print the open file</td></tr>
 </table>
 
-<h2>Good to know</h2>
-<ul>
-<li>New notes and clips can be found within seconds. Other new files are read in the background, which can take a few minutes.</li>
-<li>For very long texts, Fundus puts only the beginning (about one million characters) into the search.</li>
-<li><b>Scanned PDFs</b> (pictures without text) are found only by their name and folders – unless an administrator switched on <b>text recognition</b> in the Nextcloud administration settings under “Fundus”. Which of your PDFs are recognised you choose yourself in Nextcloud’s personal settings under “Fundus”: a switch, the folders to recognise in (all by default) and folders to leave out (e.g. /Musik); separate several folders with ; or ,. There you also switch on “Enlarge small scans” (more accurate for phone photos, but slower; off at first). Then such PDFs get an invisible text layer in the background and can be found by their contents. The file is replaced; the original stays in the file's version history in Nextcloud. It takes a few seconds per page, so many scans take a while; while PDFs wait, the progress display at the top shows a row “Text recognition” with your PDFs and the pace (“… per hour”). Recognised PDFs show “OCR” in the list; if it failed, a red <b>OCR</b> with “failed” appears (point at it for the reason). In the filter, “OCR” shows only the PDFs that went through recognition. The file then stays unchanged and the other PDFs go on. If the result did not look right (almost empty, other page count, unreadable – smaller than the original is normal), it lies beside the file as “….ocrmypdf_error.pdf” (“Scan.pdf” becomes “Scan.ocrmypdf_error.pdf”; it opens like any PDF) for you to look at; it goes once the PDF is recognised later. Only when Nextcloud could not keep the original or saving failed does recognition stop for all, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link that opens their folder in Files. In the app’s PDF viewer an <b>OCR</b> button then sits left of the magnifier: it lays the recognised text visibly over the scan, so you can judge the recognition; pointing at it tells the date.</li>
-<li>Fundus only shows files you have access to. Your files and the search stay on your Nextcloud server.</li>
-</ul>
-
-<h2>Installing</h2>
-<h3>The Fundus web app</h3>
-<p>Open Fundus on your Nextcloud web page and choose <b>“Open or install Fundus in the browser”</b> in the menu (☰). The first time, you sign in once with your password and confirmation code; after that Fundus stays signed in. Then install the page as an app:</p>
+<h2 id="fh-install">Installing</h2>
+<h3>The Fundus app</h3>
+<p>Open Fundus on your Nextcloud page and choose <b>“Open or install Fundus in the browser”</b> in the menu (☰). The first time, you sign in once with your password and confirmation code; after that Fundus stays signed in. Then install the page as an app:</p>
 <ul>
 <li><b>iPhone and iPad</b> (Safari): share button → “Add to Home Screen”.</li>
 <li><b>Android</b> (Chrome): Chrome menu (⋮) → “Install app” or “Add to Home screen”.</li>
 <li><b>Mac</b> (Safari): “File” menu → “Add to Dock”.</li>
-<li><b>Mac or PC</b> (Chrome): install icon on the right of the address bar, or Chrome menu → “Cast, save and share” → “Install page as app”.</li>
+<li><b>Computer with Chrome or Edge</b> (Linux, macOS, Windows): install icon on the right of the address bar, or menu → “Cast, save and share” → “Install page as app”.</li>
 </ul>
+<p>The helpers for collecting are under <a href="#fh-plus">Fundus+</a>.</p>
 
-<h3>The helpers for collecting (Fundus+)</h3>
-<p>Everything you need is in Fundus under <b>Manage “Fundus+”</b> (app: account sheet, Nextcloud page: menu). Set up only what you need on your devices:</p>
+<h2 id="fh-good">Good to know</h2>
 <ul>
-<li><b>Bookmark on a computer</b> (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it.</li>
-<li><b>Chrome extension on a computer</b>: download and unpack it, and keep the folder. In Chrome open <i>chrome://extensions</i>, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.</li>
-<li><b>iOS shortcut on iPhone and iPad</b>: in Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there. Switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts” and “Allow Sharing Large Amounts of Data”. “Fundus+” then appears in Safari's share menu. When a Fundus update brings a new shortcut, you may have to delete the old “Fundus+” in the Shortcuts app by hand first, then add the new one as above.</li>
-<li><b>Android</b>: no extra helper needed. Once the Fundus web app is installed, “Fundus” appears in the share menu of every app.</li>
+<li>Fundus reads new files in the background; this can take a few minutes. New notes and clips can be found within seconds.</li>
+<li>For very long texts, Fundus puts only the beginning (about one million characters) into the search.</li>
+<li>Fundus only shows files you have access to. Your files and the search stay on your Nextcloud server.</li>
+<li>Every switch – stars, language, place names, album covers, Edit – shows the change at once. If the server refuses it, the display springs back.</li>
 </ul>

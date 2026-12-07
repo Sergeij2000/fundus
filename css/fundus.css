@@ -1524,6 +1524,12 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-help table { border-collapse: collapse; margin: .3em 0 .5em; }
 .fx-help td { padding: .2em .9em .2em 0; vertical-align: top; }
 .fx-help td:first-child { white-space: nowrap; }
+.fx-help th { text-align: left; font-weight: 600; padding: .2em .9em .3em 0; opacity: .7; }
+.fx-help .fx-toc { margin: .3em 0 .8em; padding-left: 1.6em; list-style: decimal; columns: 2 16em; column-gap: 1.5em; }
+.fx-help .fx-toc li { margin: .15em 0; break-inside: avoid; }
+.fx-help a[href^="#"] { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
+.fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 #fundus-help .fm-body { max-height: calc(88vh - 56px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px; }
 .fx-exif { background: rgba(18,18,18,.82); color: #f2f2f2; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 	font-size: 14px; line-height: 1.35; box-shadow: 0 -4px 20px rgba(0,0,0,.25); }

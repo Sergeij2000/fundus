@@ -1357,6 +1357,19 @@
 				}
 				box.innerHTML = d.html;   // our own file from the app folder
 				box.dataset.loaded = '1';
+				// table of contents and cross references: scroll within the help, never touch the
+				// address (the Nextcloud page keeps its state in location.hash)
+				box.addEventListener('click', (e) => {
+					const a = e.target.closest('a[href^="#"]');
+					if (!a) {
+						return;
+					}
+					e.preventDefault();
+					const t = box.querySelector(a.getAttribute('href'));
+					if (t) {
+						t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+					}
+				});
 			} catch (e) {
 				box.textContent = failText;
 			}

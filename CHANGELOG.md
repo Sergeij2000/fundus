@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.118 — 2026-12-07
+
+- Help (app, Nextcloud page and docs/HELP.md, docs/HILFE.md on GitHub) restructured: a table of contents at the top (tap a line to jump there), twelve chapters with sub-headings, short lists instead of long paragraphs. Music has its own chapter (artist/album/title, letter bar, favorites, player, listening while searching, album covers); scanned PDFs (OCR) too. The Google-like search inputs and the keys are tables.
+- Help links scroll inside the help and leave the address alone.
+
 ## 1.1.1.117 — 2026-12-07
 
 - INSTALL.md (also docs/INSTALL.md on GitHub): the build computer may be macOS or apt-based Linux; one table lists the only differences (Homebrew vs. apt, shortcut signing and screen notification only on macOS). Installing the app on Android and on any computer described.

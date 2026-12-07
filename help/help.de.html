@@ -1,52 +1,165 @@
 <!-- Fundus help (German). Shown in the app (account sheet → Help) and on the Nextcloud page (menu → Help).
-     Keep it short and plain; update it with every build that changes what users see or do. -->
-<h2>Was ist Fundus?</h2>
-<p>Fundus ist eine App auf deinem Nextcloud-Server, die im Hintergrund alle in deinem Account gespeicherten Dateien durchsucht, indiziert und die Schlagworte in eine Datenbank schreibt. Über einen Suchdialog findest du die auf dem Nextcloud-Server abgelegten Dateien mit Hilfe dieser Datenbank in Bruchteilen einer Sekunde und kannst sie dir anzeigen lassen. Zusätzlich kannst du mit Fundus Notizen, Links, Webseiten und Fotos sammeln. Alles, was du erfasst, liegt als ganz normale Datei in deiner Nextcloud.</p>
+     Keep it short and plain; update it with every build that changes what users see or do.
+     Structure: table of contents (links to the h2 ids "fh-…"), then one h2 per topic, h3 for sub-topics,
+     short paragraphs and lists. Keep help.en.html in the same structure with the same ids. -->
+<h2 id="fh-top">Inhalt</h2>
+<ol class="fx-toc">
+<li><a href="#fh-what">Was ist Fundus?</a></li>
+<li><a href="#fh-search">Suchen</a></li>
+<li><a href="#fh-list">Die Liste</a></li>
+<li><a href="#fh-view">Ansehen und bearbeiten</a></li>
+<li><a href="#fh-music">Musik</a></li>
+<li><a href="#fh-collect">Erfassen</a></li>
+<li><a href="#fh-plus">Fundus+: Webseiten direkt erfassen</a></li>
+<li><a href="#fh-ocr">Gescannte PDFs (OCR)</a></li>
+<li><a href="#fh-settings">Einstellungen</a></li>
+<li><a href="#fh-keys">Tasten am Computer</a></li>
+<li><a href="#fh-install">Installieren</a></li>
+<li><a href="#fh-good">Gut zu wissen</a></li>
+</ol>
 
-<h2>Suchen</h2>
-<p>Du suchst entweder in der Fundus-App auf deiner Nextcloud-Webseite oder in der eigenständigen Fundus-Web-App. Die Web-App läuft auf allen gängigen Geräten im Browser, am Computer wie auf dem Handy, und lässt sich auf dem Home-Bildschirm installieren (siehe „Installieren“ unten).</p>
+<h2 id="fh-what">Was ist Fundus?</h2>
+<p>Fundus ist eine App auf deinem Nextcloud-Server. Sie liest im Hintergrund alle Dateien deines Kontos – Namen, Inhalte und Angaben wie Titel, Interpret oder Aufnahmeort – und legt daraus einen Suchindex an. Damit findest du jede Datei in Bruchteilen einer Sekunde und kannst sie dir gleich ansehen.</p>
+<p>Die ganze Arbeit läuft auf dem Server: Einlesen, Texterkennung und Suche. Die App auf deinem Gerät zeigt nur die Ergebnisse und lädt eine Datei erst, wenn du sie liest, bearbeitest oder abspielst.</p>
+<p>Außerdem sammelst du mit Fundus Notizen, Links, Webseiten und Fotos. Alles, was du erfasst, liegt als ganz normale Datei in deiner Nextcloud.</p>
+
+<h2 id="fh-search">Suchen</h2>
+<p>Du suchst in Fundus auf deiner Nextcloud-Seite oder in der eigenständigen Fundus-App. Die App läuft im Browser auf allen gängigen Geräten – Computer, Tablet, Handy – mit derselben Oberfläche und lässt sich installieren (siehe <a href="#fh-install">Installieren</a>).</p>
+
+<h3>Grundregeln</h3>
 <ul>
 <li>Gib ein oder mehrere Wörter ein. Gefunden wird, was <b>alle</b> Wörter enthält. „Rechnung“ findet auch „Rechnungen“.</li>
-<li><b>"In Anführungszeichen"</b> sucht genau diese Wörter in dieser Reihenfolge.</li>
+<li><b>"In Anführungszeichen"</b> sucht genau diese Wörter in dieser Reihenfolge. Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: <i>"rechnung"</i> findet nicht „Rechnungen“.</li>
 <li><b>*</b> steht für beliebige Zeichen, <b>?</b> für ein Zeichen, z. B. <i>rech*</i> oder <i>m?ller</i>.</li>
-<li>Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: <i>"rechnung"</i> findet nicht „Rechnungen“.</li>
 <li>Ein einzelnes <b>?</b> im Suchfeld zeigt alle Sucheingaben als Tabelle; jede andere Eingabe blendet sie wieder aus.</li>
-<li>Wie bei Google – deutsch oder englisch:
-<ul>
-<li><i>rechnung -telekom</i> – ohne Telekom; auch <i>-"telekom ag"</i> oder <i>-(a b)</i></li>
-<li><i>rechnung ODER mahnung</i> (auch <i>OR</i> oder <i>|</i>) – eines von beiden; Klammern gruppieren: <i>(rechnung ODER mahnung) telekom</i></li>
-<li><i>"rechnung * telekom"</i> – der * steht hier für ein oder mehrere ganze Wörter</li>
-<li><i>rechnung NAHE(5) telekom</i> (auch <i>AROUND(5)</i>) – höchstens 5 Wörter dazwischen</li>
-<li><i>100..500</i> – eine Zahl von 100 bis 500</li>
-<li><i>titel:rechnung</i> (<i>intitle:</i>) im Namen oder Dokumenttitel, <i>pfad:scans</i> (<i>inurl:</i>) im Ordner- oder Dateinamen, <i>text:rechnung</i> (<i>intext:</i>) nur im Inhalt</li>
-<li><i>typ:pdf</i> (<i>ext:</i>, <i>filetype:</i>; auch <i>typ:docx</i> oder <i>typ:bilder</i>; <i>typ:ocr</i> wirkt wie der Filter „OCR“), <i>ordner:/Scans</i> (<i>site:</i>), <i>nach:2025</i> (<i>after:</i>) und <i>vor:2025-06</i> (<i>before:</i>; Jahr, Monat oder Tag, Änderungsdatum) – sie gelten statt Art, Ordner und Zeitraum im Filter; über der Liste steht dann „Aus dem Suchfeld: …“.</li>
-</ul></li>
-<li>Mit dem <b>Filter</b> grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung.</li>
 <li>Ohne Suchwort zeigt die Liste die zuletzt geänderten Einträge.</li>
+</ul>
+
+<h3>Suchen wie bei Google</h3>
+<p>Deutsch und englisch:</p>
+<table>
+<tr><th>Eingabe</th><th>Wirkung</th></tr>
+<tr><td><i>rechnung -telekom</i></td><td>ohne Telekom; auch <i>-"telekom ag"</i> oder <i>-(a b)</i></td></tr>
+<tr><td><i>rechnung ODER mahnung</i></td><td>eines von beiden (auch <i>OR</i> oder <i>|</i>); Klammern gruppieren: <i>(rechnung ODER mahnung) telekom</i></td></tr>
+<tr><td><i>"rechnung * telekom"</i></td><td>der * steht hier für ein oder mehrere ganze Wörter</td></tr>
+<tr><td><i>rechnung NAHE(5) telekom</i></td><td>höchstens 5 Wörter dazwischen (auch <i>AROUND(5)</i>)</td></tr>
+<tr><td><i>100..500</i></td><td>eine Zahl von 100 bis 500</td></tr>
+<tr><td><i>titel:rechnung</i></td><td>im Namen oder Dokumenttitel (auch <i>intitle:</i>)</td></tr>
+<tr><td><i>pfad:scans</i></td><td>im Ordner- oder Dateinamen (auch <i>inurl:</i>)</td></tr>
+<tr><td><i>text:rechnung</i></td><td>nur im Inhalt (auch <i>intext:</i>)</td></tr>
+<tr><td><i>typ:pdf</i></td><td>nur diese Art (auch <i>ext:</i>, <i>filetype:</i>; z. B. <i>typ:docx</i>, <i>typ:bilder</i>; <i>typ:ocr</i> wirkt wie der Filter „OCR“)</td></tr>
+<tr><td><i>ordner:/Scans</i></td><td>nur in diesem Ordner (auch <i>site:</i>)</td></tr>
+<tr><td><i>nach:2025</i>, <i>vor:2025-06</i></td><td>geändert nach bzw. vor einem Jahr, Monat oder Tag (auch <i>after:</i>, <i>before:</i>)</td></tr>
+</table>
+<p><i>typ:</i>, <i>ordner:</i>, <i>nach:</i> und <i>vor:</i> gelten statt Art, Ordner und Zeitraum im Filter; über der Liste steht dann „Aus dem Suchfeld: …“.</p>
+
+<h3>Filter</h3>
+<ul>
+<li>Mit dem <b>Filter</b> grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung.</li>
 <li>Ein Tipp auf das <b>Fundus</b>-Zeichen oben links (App) schaltet alle Filter aus und leert das Suchfeld.</li>
 </ul>
 
-<h2>Die Liste</h2>
+<h2 id="fh-list">Die Liste</h2>
 <ul>
 <li>Antippen öffnet einen Eintrag. Der zuletzt geöffnete hat einen <b>blauen Rahmen</b>.</li>
-<li>Mit dem <b>Stern</b> machst du einen Eintrag zum <b>Favoriten</b>. Wählst du im Filter <b>Favoriten</b>, klappen darunter zwei Möglichkeiten auf: <b>In Liste ganz oben</b> (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen; <b>Nur Favoriten</b> – die Liste zeigt nur deine Favoriten. Beides in der Sortierung, die du im Filter gewählt hast.</li>
+<li>Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen <b>Stern</b>: golden bei Favoriten, leer sonst. Ein Tipp auf das Bild schaltet den Favoriten um; ein Tipp auf den Text öffnet den Eintrag.</li>
+<li>Wählst du im Filter <b>Favoriten</b>, klappen zwei Möglichkeiten auf (beide in der Sortierung, die du im Filter gewählt hast):
+<ul>
+<li><b>In Liste ganz oben</b> (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen.</li>
+<li><b>Nur Favoriten</b> – die Liste zeigt nur deine Favoriten.</li>
+</ul></li>
 <li>Einen <b>Clip löschen</b>: die Zeile nach links ziehen und auf den roten Mülleimer tippen. Er landet im Papierkorb von Nextcloud und lässt sich dort wiederherstellen.</li>
 </ul>
 
-<h2>Ansehen und bearbeiten</h2>
+<h2 id="fh-view">Ansehen und bearbeiten</h2>
+
+<h3>Notizen, Clips und Programmcode</h3>
 <ul>
 <li>Notizen und Clips öffnen sich in <b>MiniMark</b>. Mit dem <b>Stift</b> bearbeitest du sie, der <b>Haken</b> sichert.</li>
-<li><b>Musik</b> (MP3, M4A, FLAC, OGG/Opus) zeigt in der Liste und beim Abspielen ihr Albumcover sowie Titel, Interpret, Album und Jahr; danach kannst du auch suchen. Wählst du im Filter <b>Musik &amp; Audio</b>, erscheinen dahinter <b>Interpret</b> (gleich vorgewählt), <b>Album</b> und <b>Titel</b>: damit suchst du deine Wörter nur dort, und die Liste zeigt nur Musik. Bei <b>Interpret</b> und <b>Album</b> zeigt die Liste die passenden Alben als „Interpret · Album“ mit dem Jahr darunter (Stücke ohne Album einzeln darunter); tippst du ein Album an, öffnet es sich wie ein Ordner mit seinen Stücken in der Reihenfolge auf dem Album, und Zurück bringt dich zu den Alben – auch mit derselben Wischgeste wie aus dem Player (Finger vom linken Rand nach rechts, am Mac zwei Finger nach rechts). Ohne Suchwort ist die Liste alphabetisch: bei <b>Interpret</b> die Alben nach Interpret (A–Z), je Interpret nach Jahr; bei <b>Album</b> nach Albumname; bei <b>Titel</b> die Stücke nach Titel – mit einer kleinen Überschrift beim ersten Eintrag jedes Buchstabens. Mit Suchwort siehst du die passenden Alben oder Stücke. Rechts steht dann eine Leiste A–Z (und # für Ziffern und Zeichen): Goldene Buchstaben kommen in der Liste vor, Punkte nicht. Tippe einen Buchstaben an oder fahr mit dem Finger an der Leiste entlang – die Liste springt zum ersten Eintrag mit diesem Anfangsbuchstaben, groß eingeblendet in der Mitte. Beim Scrollen ist der Buchstabe der gerade sichtbaren Einträge in der Leiste gold hinterlegt. Schließt du den Player oder gehst aus einem Album zurück, ist in der Liste das Stück markiert, das gerade spielt (bei Interpret und Album sein Album, in einem geöffneten Album das Stück), und die Liste zeigt es – ebenso, wenn du das Album öffnest, aus dem gerade Musik läuft, und wenn die Musik zum nächsten Stück wechselt. Schränkst du die Liste mit einem Suchwort ein und leerst das Suchfeld wieder, bleibt die Liste bei dem Eintrag stehen, den du gerade oben siehst. Cover, Clip-Bild und Datei-Symbol tragen auf ihrer rechten unteren Ecke einen Stern, um den das Bild als Viertelkreis ausgespart ist – in der Liste der App und der Nextcloud-Seite, am Cover im Player und in der Musikleiste unten: golden bei Favoriten, leer sonst; bei einem Album voll, wenn alle Stücke Favoriten sind, halb, wenn es nur einige sind. Ein ganzes Album machst du mit dem Stern hinter „… Titel“ (geöffnetes Album, App und Nextcloud-Seite) oder mit dem Stern am Albumcover in der Liste zum Favoriten: Alle Stücke werden Favoriten; sind es schon alle, nimmt derselbe Stern alle wieder heraus. Alle Schalter – Sterne, Sprache, Ortsnamen, Albumcover, „Alle neu suchen“, Bearbeiten – zeigen die Änderung sofort; Fundus schickt sie in der richtigen Reihenfolge an den Server, auch wenn du schnell hintereinander tippst. Lehnt der Server ab, springt die Anzeige zurück. Der Stern hinter „… Titel“ und die Sterne aller Stücke wechseln gemeinsam. In der Liste schaltet ein Tipp irgendwo auf Cover, Clip-Bild oder Datei-Symbol den Favoriten um (geöffnet wird der Eintrag mit einem Tipp auf seinen Text); im großen Player ein Klick auf den Stern am Cover – bei einem Album für alle seine Stücke. Im großen Player steht der Stern nur am Cover, nicht mehr oben in der Titelzeile. In der Musikleiste zeigt der Stern nur an. Umlaute und Akzente zählen zum Grundbuchstaben (Ä bei A). Hat nur ein Stück eines Albums ein Cover, zeigen die anderen Stücke im selben Ordner dieses mit. Hat ein Album in keinem seiner Stücke ein Cover, kann Fundus es aus dem Internet holen: Schalte im Konto-Menü <b>Albumcover aus dem Internet</b> ein. Fundus sucht dann im Hintergrund nach Albumname und Interpret, zuerst bei Deezer, dann bei Apple (iTunes), zuletzt bei MusicBrainz (sonst wird nichts übermittelt) und nimmt nur eindeutige Treffer. Sampler („Various“, „VA“, „Diverse“, „Verschiedene“ und ähnlich, oder Alben ohne Album-Interpret mit vielen verschiedenen Interpreten) sucht es nur nach dem Albumtitel; Zusätze wie „CD 1“, „1 v 2“, „[Deluxe Edition]“ oder „(Remastered)“ lässt es dabei zuerst weg. Findet es so nichts, sucht es ein zweites Mal unschärfer: mit Interpret und Albumname als freiem Suchbegriff, und nimmt einen Treffer dieses Interpreten, dessen Titel die Wörter des Albumnamens enthält – nur wenn er eindeutig ist. Durch eine Umstellung des Zeichensatzes verstümmelte Namen („Ã¼“ statt „ü“) repariert es für die Suche, deine Dateien bleiben unverändert. Unter einem Album ohne Treffer steht die nächste Antwort der Dienste, zum Beispiel „Apple: Interpret · Titel“ – daran siehst du, wie der Dienst das Album nennt. Passt sie, übernimmt <b>Übernehmen</b> ihr Bild als Cover des Albums (falsch übernommen: im Player „Cover aus dem Internet · entfernen“); das dauert je Album etwa eine Sekunde, bei vielen Alben also eine Weile. Deine Dateien bleiben unverändert. Unter einem solchen Cover steht im Player „Cover aus dem Internet · entfernen“: zweimal tippen entfernt ein falsches Cover, und für dieses Album wird nicht mehr gesucht. Unter dem Schalter im Konto-Menü steht, wie viele Cover geladen sind, wie viele Alben keinen Treffer hatten und wie viele noch offen sind. Ein Tipp auf „ohne Treffer“ zeigt diese Alben; „Neu suchen“ fragt sofort noch einmal nach, zum Beispiel nachdem du die Tags korrigiert hast; „Ausschließen“ (zweimal tippen) nimmt ein Album aus der Suche; unter „ausgeschlossen“ holst du es mit „Neu suchen“ wieder zurück. <b>Alle neu suchen</b> hinter den Zahlen nimmt alle Alben ohne Treffer auf einmal wieder in die Suche; sie zählen dann als „offen“, und die Suche im Hintergrund fragt sie in den nächsten Minuten neu ab. Solange gesucht wird, zeigt der Fortschrittsbalken oben eine Zeile „Albumcover-Suche“: wie viele Alben schon gesucht sind (geladen und ohne Treffer zusammen), von allen Alben ohne eigenes Cover. Antwortet bei einem Album dreimal kein Dienst, zählt es als „ohne Treffer“. Wird die Suche verbessert, kommen Alben „ohne Treffer“ noch einmal dran: bis dahin zählen sie als „offen“, und der Balken „Albumcover-Suche“ läuft mit. Wählst du „Musik &amp; Audio“ ab, sind Interpret, Album und Titel auch abgewählt. Es ist immer nur einer der drei aktiv; ein zweiter Tipp schaltet ihn wieder aus. Die Stücke eines Albums stehen in der Liste immer zusammen und in ihrer Reihenfolge auf dem Album, auch deine Favoriten; die Alben selbst folgen der gewählten Sortierung. Musik spielt weiter, wenn du den Player schließt und neu suchst: Unten erscheint dann eine Leiste mit ⏮, Start/Pause und ⏭. Das graue × rechts hält die Musik an und blendet die Leiste aus. Ein Tipp aufs Cover bringt dich zurück zum Player mit dem Stück, das gerade spielt; schließt du ihn, siehst du das Album. Wählst du dort ein anderes Stück, während Musik läuft, spielt es sofort. Erst wenn du einen anderen Titel startest, endet sie. Die Knöpfe mit der „15“ neben Start/Pause springen 15 Sekunden zurück oder vor. Die kleinen goldenen Balken darunter bewegen sich, solange die Musik spielt. Über dem Cover steht, der wievielte Titel der Liste gerade spielt, z. B. „4 von 12“. Unter Album und Jahr steht das Format und die Bitrate (zum Beispiel „AAC · 256 kbit/s“; die Bitrate ist der Durchschnitt aus Dateigröße und Spieldauer). Auf dem Sperrbildschirm und im Kontrollzentrum springen ⏮ und ⏭ zum vorigen und nächsten Titel. Quer gehalten steht das Cover links und der Player rechts. Die Titelleiste des Players blendet sich nach 10 Sekunden aus; ein Tipp in den Player (nicht auf einen Knopf oder das Cover) oder die Maus an ihrem Platz holt sie zurück. Ist ein Titel zu Ende, startet der nächste Musiktitel der Liste von selbst (Fotos und Videos dazwischen werden übersprungen). Der Knopf rechts im Player schaltet <b>Wiederholen</b> um: aus (grau), die ganze Liste (gold mit Punkt) oder diesen Titel (gold mit „1“) oder <b>Zufällig</b> (gold mit gekreuzten Pfeilen): Die Stücke der Liste kommen in zufälliger Reihenfolge, jedes einmal, dann beginnt eine neue Runde; ⏮ geht den Weg zurück. Wischen und die Pfeiltasten folgen dem Knopf genauso. Der Stern links daneben spielt nur die Favoriten der Liste (gold = an); hat die Liste keine Favoriten, ist er blass. Ein Tipp auf den Lautstärke-Knopf öffnet darüber einen Regler: ganz unten ist stumm; das × am Fuß des Reglers schaltet sofort auf stumm. Nach 5 Sekunden ohne Bedienung schließt er sich von selbst. Die Lautstärke gilt für alle Titel. Ortsnamen und Albumcover aus dem Internet gibt es nur, wenn ein Administrator sie in den Nextcloud-Verwaltungseinstellungen unter „Fundus“ erlaubt; sonst sind die beiden Schalter im Konto-Menü ausgegraut („Vom Administrator abgeschaltet“). Fundus spielt Musik immer auf dem Gerät selbst; an AirPlay-Lautsprecher gibt es sie nicht weiter. iPhone und iPad lassen keine Seite die Lautstärke einstellen – dort schaltet der Knopf nur stumm, die Lautstärke regeln die Tasten am Gerät. Mit Trackpad oder Magic Mouse blättert ein Wischen genau einen Titel weiter.</li>
-<li><b>Programmdateien</b> (z. B. .py, .c, .js, .swift, .asm, .bas – rund 190 Sprachen) öffnen sich ebenfalls in MiniMark, mit farbig hervorgehobenem Code. Im Filter findest du sie alle unter <b>Code</b>.</li>
-<li>Die <b>Lupe</b> (am Computer auch <b>⌘F</b> bzw. <b>Strg+F</b>) sucht im geöffneten Text, auch in PDFs und Textdateien. In der Liste springt ⌘F ins Suchfeld. Hast du vorher in Fundus gesucht, steht dein Suchbegriff schon im Feld – am Computer mit dem Cursor darin, sodass ↩ und ⇧↩ gleich zur nächsten bzw. vorigen Stelle springen –, sonst dein zuletzt gesuchtes Wort; tippst du ins Feld, öffnet sich darunter die Liste deiner zuletzt gesuchten Wörter – antippen übernimmt ein Wort, × entfernt es aus der Liste. Es ist dieselbe Liste wie beim Suchen in MiniMark. Die Lupe sucht nach denselben Regeln wie die Fundus-Suche und findet daher gleich viele Stellen.</li>
-<li>Bei Fotos und Bildern blätterst du mit Wischen oder den Pfeilen zum nächsten. Das <b>(i)</b> oben zeigt, wann und wo ein Foto aufgenommen wurde, mit welcher Kamera und welchen Einstellungen; bei Videos Länge und Größe. Es bleibt beim Blättern offen. Zum Schließen tippst du auf das (i) oder den Griff oder schiebst das Fenster am Griff nach unten. Auf der Nextcloud-Seite steht das (i) in der Zeile des Fotos.</li>
-<li><b>Word-, Excel- und PowerPoint-Dateien</b> (auch LibreOffice) öffnen sich in der App in <b>Nextcloud Office</b>. Dort kannst du sie lesen und bearbeiten; Änderungen werden automatisch gesichert. Auf der Nextcloud-Seite öffnet Nextcloud sie selbst in Nextcloud Office.</li>
-<li><b>PDFs</b> zoomst du mit zwei Fingern oder per Doppeltipp (der nächste Doppeltipp geht zurück auf Seitenbreite), am Computer mit Strg/⌘ + Mausrad, auf dem Trackpad oder per Doppelklick. Unten steht die Seite, die du gerade siehst.</li>
-<li>Über <b>Teilen</b> schickst du die Datei oder einen Link. Ein öffentlicher Link gilt zwei Tage und erlaubt nur Lesen.</li>
+<li><b>Programmdateien</b> (z. B. .py, .c, .js, .swift, .asm, .bas – rund 190 Sprachen) öffnen sich ebenfalls in MiniMark, mit farbig hervorgehobenem Code. Im Filter findest du sie unter <b>Code</b>.</li>
 <li>Unter <b>Eigenschaften</b> siehst und änderst du die Tags und weitere Angaben einer Notiz oder eines Clips.</li>
 </ul>
 
-<h2>Erfassen</h2>
+<h3>Im Text suchen</h3>
+<ul>
+<li>Die <b>Lupe</b> (am Computer auch <b>⌘F</b> bzw. <b>Strg+F</b>) sucht im geöffneten Text, auch in PDFs und Textdateien. In der Liste springt ⌘F ins Suchfeld.</li>
+<li>Hast du vorher in Fundus gesucht, steht dein Suchbegriff schon im Feld, sonst dein zuletzt gesuchtes Wort. Am Computer steht der Cursor darin: ↩ und ⇧↩ springen gleich zur nächsten bzw. vorigen Stelle.</li>
+<li>Tippst du ins Feld, erscheinen darunter deine zuletzt gesuchten Wörter: antippen übernimmt ein Wort, × entfernt es. Es ist dieselbe Liste wie beim Suchen in MiniMark.</li>
+<li>Die Lupe sucht nach denselben Regeln wie die Fundus-Suche und findet daher gleich viele Stellen.</li>
+</ul>
+
+<h3>Fotos und Videos</h3>
+<ul>
+<li>Mit Wischen oder den Pfeilen blätterst du zum nächsten Bild.</li>
+<li>Das <b>(i)</b> oben zeigt, wann und wo ein Foto aufgenommen wurde, mit welcher Kamera und welchen Einstellungen; bei Videos Länge und Größe. Es bleibt beim Blättern offen. Schließen: auf das (i) oder den Griff tippen oder das Fenster am Griff nach unten schieben. Auf der Nextcloud-Seite steht das (i) in der Zeile des Fotos.</li>
+</ul>
+
+<h3>PDFs und Office-Dateien</h3>
+<ul>
+<li><b>PDFs</b> zoomst du mit zwei Fingern oder per Doppeltipp (der nächste Doppeltipp geht zurück auf Seitenbreite), am Computer mit Strg/⌘ + Mausrad, auf dem Trackpad oder per Doppelklick. Unten steht die Seite, die du gerade siehst.</li>
+<li><b>Word-, Excel- und PowerPoint-Dateien</b> (auch LibreOffice) öffnen sich in <b>Nextcloud Office</b>. Dort liest und bearbeitest du sie; Änderungen werden automatisch gesichert.</li>
+</ul>
+
+<h3>Teilen</h3>
+<p>Über <b>Teilen</b> schickst du die Datei oder einen Link. Ein öffentlicher Link gilt zwei Tage und erlaubt nur Lesen.</p>
+
+<h2 id="fh-music">Musik</h2>
+<p>Musik (MP3, M4A, FLAC, OGG/Opus) zeigt in der Liste und beim Abspielen ihr Albumcover sowie Titel, Interpret, Album und Jahr. Danach kannst du auch suchen.</p>
+
+<h3>Nach Interpret, Album oder Titel</h3>
+<ul>
+<li>Wählst du im Filter <b>Musik &amp; Audio</b>, erscheinen dahinter <b>Interpret</b> (gleich vorgewählt), <b>Album</b> und <b>Titel</b>. Deine Suchwörter gelten dann nur dort, und die Liste zeigt nur Musik.</li>
+<li>Es ist immer nur einer der drei aktiv; ein zweiter Tipp schaltet ihn aus. Wählst du „Musik &amp; Audio“ ab, sind alle drei aus.</li>
+<li>Bei <b>Interpret</b> und <b>Album</b> zeigt die Liste Alben als „Interpret · Album“ mit dem Jahr darunter; Stücke ohne Album stehen einzeln darunter.</li>
+<li>Ein Album öffnest du wie einen Ordner: Die Stücke stehen in ihrer Reihenfolge auf dem Album. Zurück bringt dich zu den Alben – auch mit einer Wischgeste (Finger vom linken Rand nach rechts, am Mac zwei Finger nach rechts).</li>
+<li>Die Stücke eines Albums stehen immer zusammen und in ihrer Reihenfolge, auch deine Favoriten; die Alben selbst folgen der gewählten Sortierung.</li>
+</ul>
+
+<h3>Alphabetische Liste und Buchstabenleiste</h3>
+<ul>
+<li>Ohne Suchwort ist die Liste alphabetisch: bei Interpret nach Interpret (je Interpret nach Jahr), bei Album nach Albumname, bei Titel nach Titel – mit einer kleinen Überschrift beim ersten Eintrag jedes Buchstabens. Umlaute und Akzente zählen zum Grundbuchstaben (Ä bei A).</li>
+<li>Rechts steht eine Leiste A–Z (und # für Ziffern und Zeichen): Goldene Buchstaben kommen in der Liste vor, Punkte nicht. Tippe einen Buchstaben an oder fahr an der Leiste entlang – die Liste springt zum ersten passenden Eintrag. Beim Scrollen ist der aktuelle Buchstabe gold hinterlegt.</li>
+<li>Schließt du den Player oder gehst aus einem Album zurück, ist das Stück markiert, das gerade spielt (bzw. sein Album), und die Liste zeigt es. Leerst du das Suchfeld nach einer Suche, bleibt die Liste beim Eintrag stehen, den du gerade oben siehst.</li>
+</ul>
+
+<h3>Favoriten</h3>
+<ul>
+<li>Der Stern am Cover ist golden bei Favoriten; bei einem Album voll, wenn alle Stücke Favoriten sind, halb, wenn es nur einige sind.</li>
+<li>Ein ganzes Album wird Favorit mit dem Stern hinter „… Titel“ (geöffnetes Album) oder mit dem Stern am Albumcover in der Liste. Sind schon alle Stücke Favoriten, nimmt derselbe Stern alle wieder heraus.</li>
+<li>Im großen Player schaltest du den Favoriten mit dem Stern am Cover um. In der Musikleiste unten zeigt der Stern nur an.</li>
+</ul>
+
+<h3>Der Player</h3>
+<ul>
+<li>Über dem Cover steht, der wievielte Titel der Liste spielt, z. B. „4 von 12“. Unter Album und Jahr stehen Format und Bitrate (z. B. „AAC · 256 kbit/s“, der Durchschnitt aus Dateigröße und Spieldauer).</li>
+<li>Die Knöpfe mit der „15“ springen 15 Sekunden zurück oder vor. Die kleinen goldenen Balken bewegen sich, solange Musik spielt.</li>
+<li>Ist ein Titel zu Ende, startet der nächste Musiktitel der Liste von selbst (Fotos und Videos dazwischen werden übersprungen).</li>
+<li>Der Knopf rechts schaltet <b>Wiederholen</b>: aus (grau), die ganze Liste (gold mit Punkt), dieser Titel (gold mit „1“) oder <b>Zufällig</b> (gold mit gekreuzten Pfeilen) – jedes Stück einmal in zufälliger Reihenfolge, dann eine neue Runde; ⏮ geht den Weg zurück. Wischen und Pfeiltasten folgen dem Knopf.</li>
+<li>Der Stern daneben spielt nur die Favoriten der Liste (gold = an; blass, wenn die Liste keine hat).</li>
+<li>Der Lautstärke-Knopf öffnet einen Regler: ganz unten ist stumm, das × am Fuß schaltet sofort stumm. Er schließt sich nach 5 Sekunden; die Lautstärke gilt für alle Titel. Auf iPhone und iPad schaltet der Knopf nur stumm – dort regeln die Tasten am Gerät die Lautstärke.</li>
+<li>Quer gehalten steht das Cover links und der Player rechts. Die Titelleiste blendet sich nach 10 Sekunden aus; ein Tipp in den Player (nicht auf einen Knopf oder das Cover) oder die Maus holt sie zurück.</li>
+<li>Mit Trackpad oder Magic Mouse blättert ein Wischen genau einen Titel weiter. Auf dem Sperrbildschirm und im Kontrollzentrum springen ⏮ und ⏭ zum vorigen und nächsten Titel.</li>
+</ul>
+
+<h3>Weiterhören beim Suchen</h3>
+<ul>
+<li>Musik spielt weiter, wenn du den Player schließt und neu suchst. Unten erscheint eine Leiste mit ⏮, Start/Pause und ⏭; das graue × hält die Musik an und blendet die Leiste aus.</li>
+<li>Ein Tipp aufs Cover der Leiste bringt dich zum Player zurück; schließt du ihn, siehst du das Album. Wählst du dort ein anderes Stück, spielt es sofort.</li>
+<li>Fundus spielt Musik immer auf dem Gerät selbst; an AirPlay-Lautsprecher gibt es sie nicht weiter.</li>
+</ul>
+
+<h3>Albumcover aus dem Internet</h3>
+<ul>
+<li>Hat nur ein Stück eines Albums ein Cover, zeigen die anderen Stücke im selben Ordner dieses mit.</li>
+<li>Hat kein Stück ein Cover, kann Fundus eines holen: Schalte im Konto-Menü <b>Albumcover aus dem Internet</b> ein. Fundus sucht dann im Hintergrund nach Albumname und Interpret – zuerst bei Deezer, dann bei Apple (iTunes), zuletzt bei MusicBrainz (sonst wird nichts übermittelt) – und nimmt nur eindeutige Treffer. Deine Dateien bleiben unverändert.</li>
+<li>Sampler („Various“, „VA“, „Diverse“ u. Ä. oder Alben mit vielen verschiedenen Interpreten) sucht es nur nach dem Albumtitel; Zusätze wie „CD 1“ oder „(Remastered)“ lässt es zuerst weg. Findet es nichts, sucht es ein zweites Mal unschärfer (Interpret und Albumname als freier Suchbegriff, nur ein eindeutiger Treffer). Verstümmelte Namen („Ã¼“ statt „ü“) repariert es für die Suche.</li>
+<li>Unter dem Schalter steht, wie viele Cover geladen sind, wie viele Alben <b>ohne Treffer</b> blieben und wie viele noch offen sind. Während der Suche zeigt der Fortschrittsbalken oben eine Zeile „Albumcover-Suche“.</li>
+<li>Ein Tipp auf „ohne Treffer“ zeigt diese Alben, jeweils mit der nächsten Antwort der Dienste (z. B. „Apple: Interpret · Titel“). Passt sie, übernimmt <b>Übernehmen</b> das Bild (etwa eine Sekunde je Album). <b>Neu suchen</b> fragt sofort noch einmal (z. B. nach korrigierten Tags), <b>Ausschließen</b> (zweimal tippen) nimmt ein Album aus der Suche; unter „ausgeschlossen“ holst du es zurück. <b>Alle neu suchen</b> nimmt alle Alben ohne Treffer auf einmal wieder auf; sie zählen dann als offen und werden in den nächsten Minuten neu abgefragt.</li>
+<li>Antwortet bei einem Album dreimal kein Dienst, zählt es als „ohne Treffer“. Wird die Suche verbessert, kommen solche Alben von selbst noch einmal dran.</li>
+<li>Unter einem geholten Cover steht im Player „Cover aus dem Internet · entfernen“: zweimal tippen entfernt ein falsches Cover, und für dieses Album wird nicht mehr gesucht.</li>
+</ul>
+
+<h2 id="fh-collect">Erfassen</h2>
 <p>Der Knopf <b>+</b> öffnet „Erfassen“. Wähle, was du sichern möchtest:</p>
 <ul>
 <li><b>Notiz</b>: freier Text.</li>
@@ -55,26 +168,61 @@
 <li><b>Dokument</b>: Markdown, Word, PDF oder HTML, als Original oder umgewandelt in einen Clip.</li>
 <li><b>Fotos</b>: mit Datum und, wenn bekannt, dem Aufnahmeort.</li>
 </ul>
-<p>Du wählst einen Ordner und kannst Titel und Tags vergeben.</p>
+<p>Du wählst einen Ordner und kannst Titel und Tags vergeben. Neue Notizen und Clips sind nach wenigen Sekunden auffindbar.</p>
 
-<h2>Fundus+: Webseiten direkt erfassen</h2>
-<p>Damit landet die Seite, die du gerade liest, mit einem Klick in Fundus, auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter <b>„Fundus+“ verwalten</b>:</p>
+<h2 id="fh-plus">Fundus+: Webseiten direkt erfassen</h2>
+<p>Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter <b>„Fundus+“ verwalten</b> (App: Konto-Blatt, Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:</p>
 <ul>
-<li><b>Lesezeichen</b> für Safari und andere Browser am Computer.</li>
-<li><b>Chrome-Erweiterung</b> für Chrome am Computer.</li>
-<li><b>iOS-Kurzbefehl</b> im Teilen-Menü von iPhone und iPad.</li>
-<li><b>Android</b>: Die Fundus-App erscheint nach der Installation im Teilen-Menü.</li>
+<li><b>Lesezeichen am Computer</b> (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken.</li>
+<li><b>Chrome-Erweiterung am Computer</b>: laden und entpacken, den Ordner aufheben. In Chrome <i>chrome://extensions</i> öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.</li>
+<li><b>iOS-Kurzbefehl auf iPhone und iPad</b>:
+<ul>
+<li>In „Fundus+“ verwalten die Serveradresse kopieren, dann den Kurzbefehl laden und hinzufügen. Er fragt nach der Adresse deiner Nextcloud: hier einsetzen.</li>
+<li>Einmal einschalten: Einstellungen → Apps → Kurzbefehle → Erweitert → „Ausführen von Skripten erlauben“ und „Teilen großer Datenmengen erlauben“.</li>
+<li>Danach steht „Fundus+“ im Teilen-Menü von Safari.</li>
+<li>Bringt ein Fundus-Update einen neuen Kurzbefehl, den alten „Fundus+“ eventuell zuerst in der Kurzbefehle-App löschen und den neuen wie oben hinzufügen.</li>
+</ul></li>
+<li><b>Android</b>: kein eigener Helfer nötig. Sobald die Fundus-App installiert ist, steht „Fundus“ im Teilen-Menü jeder App.</li>
 </ul>
 
-<h2>Einstellungen</h2>
+<h2 id="fh-ocr">Gescannte PDFs (OCR)</h2>
+<p>Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und Ordnern. Mit der <b>Texterkennung</b> bekommen sie im Hintergrund eine unsichtbare Textschicht und sind danach mit ihrem Inhalt auffindbar.</p>
+
+<h3>Einschalten</h3>
+<ul>
+<li>Ein Administrator schaltet die Texterkennung in den Nextcloud-Verwaltungseinstellungen unter „Fundus“ ein.</li>
+<li>Welche deiner PDFs erkannt werden, legst du selbst fest: in den persönlichen Einstellungen von Nextcloud unter „Fundus“ – ein Schalter, die Ordner, in denen erkannt wird (Standard: alle), und Ordner, die ausgelassen werden (z. B. /Musik). Mehrere Ordner trennst du mit ; oder ,.</li>
+<li>Dort schaltest du auch <b>Kleine Scans vergrößern</b> ein (genauer bei Handyfotos, aber langsamer; anfangs aus).</li>
+</ul>
+
+<h3>Was passiert</h3>
+<ul>
+<li>Die Datei wird ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud.</li>
+<li>Das dauert je Seite einige Sekunden. Solange PDFs warten, zeigt der Fortschrittsbalken oben eine Zeile „OCR-Erkennung“ mit deinen PDFs und dem Tempo („… pro Stunde“).</li>
+<li>Erkannte PDFs tragen in der Liste ein <b>OCR</b>. Im Filter zeigt „OCR“ nur diese PDFs.</li>
+<li>Im PDF-Viewer der App legt der Knopf <b>OCR</b> links neben der Lupe den erkannten Text sichtbar über den Scan – so siehst du, wie gut die Erkennung war. Zeigst du darauf, nennt er das Datum.</li>
+</ul>
+
+<h3>Wenn es nicht klappt</h3>
+<ul>
+<li>Ist die Erkennung fehlgeschlagen, steht in der Liste ein rotes <b>OCR</b> mit „fehlgeschlagen“; zeigst du darauf, erscheint der Grund. Die Datei bleibt unverändert, die übrigen PDFs laufen weiter.</li>
+<li>Sah das Ergebnis nicht stimmig aus (fast leer, andere Seitenzahl, unlesbar – kleiner als das Original ist dagegen normal), liegt es zum Ansehen neben der Datei: aus „Scan.pdf“ wird „Scan.ocrmypdf_error.pdf“. Es verschwindet, sobald das PDF später erkannt wird.</li>
+<li>Nur wenn Nextcloud das Original nicht aufbewahren konnte oder das Speichern scheiterte, hält die Erkennung für alle an – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und Link zum Ordner.</li>
+</ul>
+
+<h2 id="fh-settings">Einstellungen</h2>
 <ul>
 <li><b>Sprache</b>: Deutsch, Englisch oder automatisch.</li>
 <li><b>Ortsnamen</b>: Bei Fotos, die nur Koordinaten haben, schlägt Fundus den Ort nach. Dabei werden nur die Koordinaten verschickt. Standard ist aus.</li>
+<li><b>Albumcover aus dem Internet</b>: siehe <a href="#fh-music">Musik</a>.</li>
+<li>Ortsnamen und Albumcover gibt es nur, wenn ein Administrator sie in den Nextcloud-Verwaltungseinstellungen unter „Fundus“ erlaubt; sonst sind die Schalter ausgegraut („Vom Administrator abgeschaltet“).</li>
 <li>Auf der Nextcloud-Seite: <b>Ausnahmen</b> legen fest, welche Dateien und Ordner Fundus nicht einliest. <b>Dateien neu einlesen</b> bringt die Suche auf den neuesten Stand.</li>
+<li>Persönliche Einstellungen von Nextcloud → „Fundus“: deine Texterkennung (siehe <a href="#fh-ocr">Gescannte PDFs</a>).</li>
 </ul>
 
-<h2>Tasten am Computer</h2>
+<h2 id="fh-keys">Tasten am Computer</h2>
 <table>
+<tr><th>Taste</th><th>Wirkung</th></tr>
 <tr><td><b>↑ ↓</b></td><td>in der Liste den blauen Rahmen bewegen</td></tr>
 <tr><td><b>Enter</b></td><td>den markierten Eintrag öffnen</td></tr>
 <tr><td><b>↑ ↓, Bild ↑ ↓</b></td><td>in einer geöffneten Notiz oder einem Clip scrollen</td></tr>
@@ -82,32 +230,25 @@
 <tr><td><b>← →</b></td><td>bei Fotos, Videos und Musik blättern</td></tr>
 <tr><td><b>Leertaste</b></td><td>ein Video oder Musik starten oder anhalten</td></tr>
 <tr><td><b>Medientasten</b></td><td>bei einem Video oder einer Tondatei: Start/Pause; ⏮ an den Anfang, nochmal: voriger Eintrag; ⏭ nächster Eintrag (bei Fotos ohne Wirkung)</td></tr>
+<tr><td><b>⌘F / Strg+F</b></td><td>in der Liste: ins Suchfeld; in einer Datei: im Text suchen</td></tr>
 <tr><td><b>⌘P / Strg+P</b></td><td>die geöffnete Datei drucken</td></tr>
 </table>
 
-<h2>Gut zu wissen</h2>
-<ul>
-<li>Neue Notizen und Clips sind nach wenigen Sekunden auffindbar. Andere neue Dateien liest Fundus im Hintergrund ein, das dauert bis zu einige Minuten.</li>
-<li>Bei sehr langen Texten liest Fundus nur den Anfang (etwa eine Million Zeichen) in die Suche ein.</li>
-<li><b>Gescannte PDFs</b> (Bilder ohne Text) findet die Suche nur nach Namen und Ordnern – außer ein Administrator hat in den Nextcloud-Verwaltungseinstellungen unter „Fundus“ die <b>OCR-Erkennung</b> eingeschaltet. Welche deiner PDFs erkannt werden, legst du selbst fest: in den persönlichen Einstellungen von Nextcloud unter „Fundus“ – ein Schalter, die Ordner, in denen erkannt wird (Standard: alle), und Ordner, die ausgelassen werden (z. B. /Musik); mehrere Ordner trennst du mit ; oder ,. Dort schaltest du auch „Kleine Scans vergrößern“ ein (genauer bei Handyfotos, aber langsamer; anfangs aus). Dann bekommen solche PDFs im Hintergrund eine unsichtbare Textschicht und sind danach mit ihrem Inhalt auffindbar. Die Datei wird dabei ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud. Das dauert je Seite einige Sekunden, bei vielen Scans also eine Weile; solange PDFs warten, zeigt der Fortschrittsbalken oben eine Zeile „OCR-Erkennung“ mit deinen PDFs und dem Tempo („… pro Stunde“). Erkannte PDFs tragen in der Liste ein „OCR“; ist es fehlgeschlagen, steht dort ein rotes <b>OCR</b> mit „fehlgeschlagen“ (der Grund erscheint, wenn du darauf zeigst). Im Filter zeigt „OCR“ nur die PDFs, die durch die Erkennung gegangen sind. Die Datei bleibt dann unverändert, und die übrigen PDFs laufen weiter. Sah das Ergebnis nicht stimmig aus (fast leer, andere Seitenzahl, unlesbar – kleiner als das Original ist dagegen normal), liegt es zum Ansehen neben der Datei als „….ocrmypdf_error.pdf“ (aus „Scan.pdf“ wird „Scan.ocrmypdf_error.pdf“; es lässt sich wie jedes PDF öffnen); es verschwindet, sobald das PDF später erkannt wird. Nur wenn Nextcloud das Original nicht aufbewahren konnte oder das Speichern scheiterte, hält die Erkennung für alle an – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und einem Link, der den Ordner in Dateien öffnet. Im PDF-Viewer der App steht dann links neben der Lupe ein Knopf <b>OCR</b>: Er legt den erkannten Text sichtbar über den Scan, so siehst du, wie gut die Erkennung war; zeigst du mit der Maus darauf, nennt er das Datum.</li>
-<li>Fundus zeigt nur Dateien, auf die du Zugriff hast. Deine Dateien und die Suche bleiben auf deinem Nextcloud-Server.</li>
-</ul>
-
-<h2>Installieren</h2>
-<h3>Die Fundus-Web-App</h3>
-<p>Öffne Fundus auf deiner Nextcloud-Webseite und wähle im Menü (☰) <b>„Fundus im Browser öffnen/installieren“</b>. Beim ersten Mal meldest du dich einmalig mit Passwort und Bestätigungscode an, danach bleibt Fundus angemeldet. Dann installierst du die Seite als App:</p>
+<h2 id="fh-install">Installieren</h2>
+<h3>Die Fundus-App</h3>
+<p>Öffne Fundus auf deiner Nextcloud-Seite und wähle im Menü (☰) <b>„Fundus im Browser öffnen/installieren“</b>. Beim ersten Mal meldest du dich einmalig mit Passwort und Bestätigungscode an, danach bleibt Fundus angemeldet. Dann installierst du die Seite als App:</p>
 <ul>
 <li><b>iPhone und iPad</b> (Safari): Teilen-Knopf → „Zum Home-Bildschirm“.</li>
 <li><b>Android</b> (Chrome): Chrome-Menü (⋮) → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.</li>
 <li><b>Mac</b> (Safari): Menü „Ablage“ → „Zum Dock hinzufügen“.</li>
-<li><b>Mac oder PC</b> (Chrome): Installations-Symbol rechts in der Adressleiste oder Chrome-Menü → „Streamen, speichern und teilen“ → „Seite als App installieren“.</li>
+<li><b>Computer mit Chrome oder Edge</b> (Linux, macOS, Windows): Installations-Symbol rechts in der Adressleiste oder Menü → „Streamen, speichern und teilen“ → „Seite als App installieren“.</li>
 </ul>
+<p>Die Helfer zum Erfassen findest du unter <a href="#fh-plus">Fundus+</a>.</p>
 
-<h3>Die Helfer zum Erfassen (Fundus+)</h3>
-<p>Alles Nötige findest du in Fundus unter <b>„Fundus+“ verwalten</b> (App: Konto-Blatt, Nextcloud-Seite: Menü). Richte nur ein, was du auf deinen Geräten brauchst:</p>
+<h2 id="fh-good">Gut zu wissen</h2>
 <ul>
-<li><b>Lesezeichen am Computer</b> (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken.</li>
-<li><b>Chrome-Erweiterung am Computer</b>: laden und entpacken, den Ordner aufheben. In Chrome die Adresse <i>chrome://extensions</i> öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.</li>
-<li><b>iOS-Kurzbefehl auf iPhone und iPad</b>: in „Fundus+“ verwalten die Serveradresse kopieren, dann den Kurzbefehl laden und hinzufügen. Er fragt dabei nach der Adresse deiner Nextcloud: hier einsetzen. Einmal einschalten: Einstellungen → Apps → Kurzbefehle → Erweitert → „Ausführen von Skripten erlauben“ und „Teilen großer Datenmengen erlauben“. Danach steht „Fundus+“ im Teilen-Menü von Safari. Bringt ein Fundus-Update einen neuen Kurzbefehl, musst du den alten „Fundus+“ eventuell zuerst in der Kurzbefehle-App von Hand löschen und den neuen dann wieder wie oben hinzufügen.</li>
-<li><b>Android</b>: Hier brauchst du keinen eigenen Helfer. Sobald die Fundus-Web-App installiert ist, steht „Fundus“ im Teilen-Menü jeder App.</li>
+<li>Neue Dateien liest Fundus im Hintergrund ein; das dauert bis zu einige Minuten. Neue Notizen und Clips sind schon nach wenigen Sekunden auffindbar.</li>
+<li>Bei sehr langen Texten liest Fundus nur den Anfang (etwa eine Million Zeichen) in die Suche ein.</li>
+<li>Fundus zeigt nur Dateien, auf die du Zugriff hast. Deine Dateien und die Suche bleiben auf deinem Nextcloud-Server.</li>
+<li>Alle Schalter – Sterne, Sprache, Ortsnamen, Albumcover, Bearbeiten – zeigen die Änderung sofort. Lehnt der Server sie ab, springt die Anzeige zurück.</li>
 </ul>
