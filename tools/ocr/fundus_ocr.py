@@ -15,7 +15,8 @@ unit "fundus-ocr"); it listens on 127.0.0.1 unless told otherwise and answers on
 carry the shared key (header X-Fundus-Key).
 
   GET    /info                  -> {"service", "ocrmypdf", "langs": [...]}
-  POST   /jobs?lang=deu+eng[&oversample=400]   body: the PDF -> 202 {"id"}
+  POST   /jobs?lang=deu+eng[&oversample=400][&who=<hex>]   body: the PDF -> 202 {"id"}
+         (who: the user, hashed – users take turns)
                                 (oversample: small scans recognised at this resolution, 1.1.1.83)
   GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail"}
   GET    /jobs/<id>/pdf         -> the new PDF (state done)
@@ -135,17 +136,33 @@ def all_jobs():
     return out
 
 
+SERVED = {}   # who -> when their last PDF was started (users take turns)
+
+
+def pick(waiting):
+    """Next job: the user whose last PDF started longest ago, their oldest PDF first
+    (Fundus 1.1.1.123). Jobs without a user (older Fundus) count as one user."""
+    oldest = {}
+    for t, jid, st in waiting:
+        who = st.get('who', '')
+        if who not in oldest or t < oldest[who][0]:
+            oldest[who] = (t, jid, st)
+    who = min(oldest, key=lambda w: (SERVED.get(w, 0), oldest[w][0]))
+    SERVED[who] = time.time()
+    return oldest[who]
+
+
 def worker():
-    """One PDF after the other, oldest first."""
+    """One PDF after the other; the users take turns, each user's oldest first."""
     while True:
         wake.wait(30)
         wake.clear()
         while True:
             with lock:
-                waiting = sorted((st.get('t', 0), jid, st) for jid, st in all_jobs() if st.get('state') == 'queued')
+                waiting = [(st.get('t', 0), jid, st) for jid, st in all_jobs() if st.get('state') == 'queued']
                 if not waiting:
                     break
-                _, jid, st = waiting[0]
+                _, jid, st = pick(waiting)
                 st['state'] = 'running'
                 st['started'] = time.time()
                 write_state(jid, st)
@@ -325,8 +342,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             over = 0
         over = over if 150 <= over <= 600 else 0
+        who = (parse_qs(url.query).get('who') or [''])[0]
+        who = who if re.fullmatch(r'[0-9a-f]{1,32}', who) else ''
         with lock:
-            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 't': time.time()})
+            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 'who': who, 't': time.time()})
         wake.set()
         self.send_json(202, {'id': jid})
 

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.123 — 2026-12-07
+
+- **Shared files**: the search finds files others share with you (shares, group folders, external storages) reliably – before, at most 300 of other people's files were checked per search, and other users' private files used up that limit. Shared files now also appear in the list without a search word (newest, filters, folders).
+- **Text recognition (OCR) fair for several users**: users take turns, each with their newest PDFs first; one user's thousands of waiting PDFs no longer hold up another user's new one. The OCR service on the server takes turns too (updated with this installation).
+
 ## 1.1.1.122 — 2026-12-07
 
 - **Releases on GitHub for every version**: each version gets a release with the installer (app, PHP libraries and the signed iPhone shortcut in one file) and its changes; X.Y.Z.0 is marked "Latest", every other version "Pre-release". A new workflow `release.yml` builds them on GitHub and, for X.Y.Z.0, also hands the version to the App Store (replaces `appstore.yml`). INSTALL.md shows the workflow file and how to add it on github.com.

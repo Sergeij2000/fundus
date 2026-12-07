@@ -554,6 +554,8 @@ class OcrService {
 	private bool $stopped = false;
 	/** How long ocrmypdf worked on the PDF being fetched (seconds, from the service) and its pages. */
 	private ?float $lastSecs = null;
+	/** The service's state of the PDF collect() last asked about. */
+	private string $lastState = '';
 	private int $lastPages = 0;
 
 	/** The error: noted at the file, OCR off, the reason kept for the admin page and the log. */
@@ -665,6 +667,7 @@ class OcrService {
 		}
 		// 1. what the service has finished
 		$out = 0;
+		$parked = [];
 		foreach ($this->rows(self::ST_SENT, 50) as $row) {
 			if ($this->stopped) {
 				return 0;
@@ -675,15 +678,27 @@ class OcrService {
 			}
 			if ($r === 'waiting') {
 				$out++;
+				if ($this->lastState === 'queued') {
+					$parked[(string)$row['owner']][] = $row;   // at the service, not started yet
+				}
 			}
 		}
-		// 2. new PDFs for the service
+		// 2. new PDFs for the service – the users take turns (1.1.1.123): one user's thousands of
+		// old PDFs no longer hold up another user's new one. Each user's newest file first.
 		$sent = 0;
 		$seen = [];
-		while (!$this->stopped && $out < self::MAX_OUT && microtime(true) < $deadline) {
+		[$waiting, $atService] = $this->perOwner();
+		$out -= $this->rebalance($waiting, $atService, $parked);
+		while (!$this->stopped && $out < self::MAX_OUT && microtime(true) < $deadline && $waiting !== []) {
+			$owner = self::nextOwner($waiting, $atService, self::MAX_OUT);
+			if ($owner === null) {
+				break;   // every waiting user has their share at the service
+			}
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('*')->from('fundus_ocr')->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT)))
-				->orderBy('updated')->addOrderBy('file_id')->setMaxResults(1);
+			$qb->select('*')->from('fundus_ocr')
+				->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)))
+				->orderBy('mtime', 'DESC')->addOrderBy('file_id', 'DESC')->setMaxResults(1);
 			if ($seen !== []) {
 				$qb->andWhere($qb->expr()->notIn('file_id', $qb->createNamedParameter(array_keys($seen), IQueryBuilder::PARAM_INT_ARRAY)));
 			}
@@ -691,7 +706,8 @@ class OcrService {
 			$row = $r->fetch();
 			$r->closeCursor();
 			if ($row === false) {
-				break;
+				unset($waiting[$owner]);
+				continue;
 			}
 			$seen[(int)$row['file_id']] = true;
 			$res = $this->hand($row);
@@ -701,9 +717,98 @@ class OcrService {
 			if ($res === 'sent') {
 				$sent++;
 				$out++;
+				$atService[$owner] = ($atService[$owner] ?? 0) + 1;
+			}
+			if (--$waiting[$owner] <= 0) {
+				unset($waiting[$owner]);
 			}
 		}
 		return $sent;
+	}
+
+	/**
+	 * Places at the service shared fairly (1.1.1.123): a user with more than an equal share there
+	 * gives back PDFs the service has not started yet, as many as others need who have PDFs
+	 * waiting – they go back on the list (the newest last handed over first). @return how many
+	 * @param array<string,int> $waiting
+	 * @param array<string,int> $atService
+	 * @param array<string,list<array>> $parked
+	 */
+	private function rebalance(array &$waiting, array &$atService, array $parked): int {
+		$users = array_unique(array_merge(array_keys(array_filter($waiting)), array_keys(array_filter($atService))));
+		if (count($users) < 2) {
+			return 0;
+		}
+		$share = max(1, intdiv(self::MAX_OUT, count($users)));
+		$need = 0;
+		foreach ($waiting as $u => $n) {
+			if ($n > 0) {
+				$need += max(0, min($n, $share - ($atService[(string)$u] ?? 0)));
+			}
+		}
+		$back = 0;
+		foreach ($parked as $u => $rows) {
+			$u = (string)$u;
+			while ($need > 0 && ($atService[$u] ?? 0) > $share && $rows !== []) {
+				$row = array_pop($rows);
+				[$code] = $this->ask('DELETE', '/jobs/' . rawurlencode((string)$row['job']), ['timeout' => 5]);
+				if ($code === 0) {
+					return $back;   // the service is not there
+				}
+				$this->setState((int)$row['file_id'], self::ST_QUEUED, null, (int)$row['tries'], (int)$row['mtime']);
+				$atService[$u]--;
+				$waiting[$u] = ($waiting[$u] ?? 0) + 1;
+				$need--;
+				$back++;
+			}
+		}
+		return $back;
+	}
+
+	/** Per user: PDFs waiting and PDFs at the service now. @return array{0:array<string,int>,1:array<string,int>} */
+	private function perOwner(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('owner', 'state')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_ocr')
+			->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_QUEUED, self::ST_SENT], IQueryBuilder::PARAM_INT_ARRAY)))
+			->groupBy('owner', 'state');
+		$r = $qb->executeQuery();
+		$waiting = [];
+		$atService = [];
+		while ($row = $r->fetch()) {
+			if ((int)$row['state'] === self::ST_QUEUED) {
+				$waiting[(string)$row['owner']] = (int)$row['n'];
+			} else {
+				$atService[(string)$row['owner']] = (int)$row['n'];
+			}
+		}
+		$r->closeCursor();
+		return [$waiting, $atService];
+	}
+
+	/**
+	 * Whose PDF goes next: the waiting user with the fewest at the service (ties: by name, so the
+	 * order is the same every time). A user gets at most an equal share of the places while
+	 * others wait too – the places of one who has nothing waiting are free for the others.
+	 * @param array<string,int> $waiting
+	 * @param array<string,int> $atService
+	 */
+	public static function nextOwner(array $waiting, array $atService, int $places): ?string {
+		if ($waiting === []) {
+			return null;
+		}
+		$share = max(1, intdiv($places, count($waiting)));
+		$best = null;
+		foreach ($waiting as $owner => $n) {
+			$owner = (string)$owner;
+			$have = $atService[$owner] ?? 0;
+			if ($n <= 0 || (count($waiting) > 1 && $have >= $share)) {
+				continue;
+			}
+			if ($best === null || $have < ($atService[$best] ?? 0) || ($have === ($atService[$best] ?? 0) && strcmp($owner, $best) < 0)) {
+				$best = $owner;
+			}
+		}
+		return $best;
 	}
 
 	/**
@@ -798,6 +903,7 @@ class OcrService {
 		$st = json_decode($body, true);
 		$state = is_array($st) ? (string)($st['state'] ?? '') : '';
 		$this->lastSecs = is_array($st) && isset($st['secs']) ? (float)$st['secs'] : null;
+		$this->lastState = $state;
 		if ($state === 'queued' || $state === 'running') {
 			return 'waiting';
 		}
@@ -1187,7 +1293,8 @@ class OcrService {
 			$body = fopen($in, 'rb');
 			try {
 				[$code, $text] = $this->ask('POST', '/jobs?lang=' . rawurlencode(implode('+', $this->langs()))
-					. ($this->oversample($owner) ? '&oversample=' . self::OVERSAMPLE : ''), [
+					. ($this->oversample($owner) ? '&oversample=' . self::OVERSAMPLE : '')
+					. '&who=' . substr(hash('sha256', $owner), 0, 16), [   // the users take turns there (1.1.1.123)
 					'body' => $body,
 					'headers' => ['Content-Type' => 'application/pdf', 'Content-Length' => (string)filesize($in)],
 					'timeout' => 300,

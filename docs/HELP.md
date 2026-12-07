@@ -37,6 +37,7 @@ You search in Fundus on your Nextcloud page or in the standalone Fundus app. The
 ### Basics
 
 - Type one or more words. Fundus finds what contains **all** of them. “invoice” also finds “invoices”.
+- Fundus searches your files and what others share with you (shares, group folders, external storages) – in the list without a search word too. Such files show with their path in your files.
 - **"In quotes"** finds exactly these words in this order. A single word in quotes finds only the whole word: *"invoice"* does not find “invoices”.
 - **\*** stands for any characters, **?** for one character, e.g. *inv\** or *m?ller*.
 - A single **?** in the search field shows all search inputs as a table; any other input hides it again.
@@ -207,6 +208,7 @@ Scanned PDFs (pictures without text) are at first found only by their name and f
 
 - The file is replaced; the original stays in the file's version history in Nextcloud.
 - It takes a few seconds per page. While PDFs wait, the progress display at the top shows a row “Text recognition” with your PDFs and the pace (“… per hour”).
+- When several users have PDFs waiting, they take **turns**, each with their newest PDFs first. A new PDF does not wait until another user’s thousands are recognised.
 - Recognised PDFs show **OCR** in the list. In the filter, “OCR” shows only these PDFs.
 - In the app's PDF viewer the **OCR** button left of the magnifier lays the recognised text visibly over the scan, so you can judge the recognition. Pointing at it tells the date.
 

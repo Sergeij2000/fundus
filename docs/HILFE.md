@@ -37,6 +37,7 @@ Du suchst in Fundus auf deiner Nextcloud-Seite oder in der eigenständigen Fundu
 ### Grundregeln
 
 - Gib ein oder mehrere Wörter ein. Gefunden wird, was **alle** Wörter enthält. „Rechnung“ findet auch „Rechnungen“.
+- Gesucht wird in deinen Dateien und in dem, was andere mit dir teilen (Freigaben, Gruppenordner, externe Speicher) – auch in der Liste ohne Suchwort. Solche Dateien stehen mit ihrem Pfad in deinen Dateien da.
 - **"In Anführungszeichen"** sucht genau diese Wörter in dieser Reihenfolge. Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: *"rechnung"* findet nicht „Rechnungen“.
 - **\*** steht für beliebige Zeichen, **?** für ein Zeichen, z. B. *rech\** oder *m?ller*.
 - Ein einzelnes **?** im Suchfeld zeigt alle Sucheingaben als Tabelle; jede andere Eingabe blendet sie wieder aus.
@@ -207,6 +208,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 
 - Die Datei wird ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud.
 - Das dauert je Seite einige Sekunden. Solange PDFs warten, zeigt der Fortschrittsbalken oben eine Zeile „OCR-Erkennung“ mit deinen PDFs und dem Tempo („… pro Stunde“).
+- Haben mehrere Benutzer PDFs in der Warteschlange, kommen sie **abwechselnd** dran, jeweils die neuesten PDFs zuerst. Ein neues PDF muss also nicht warten, bis die Tausenden eines anderen erkannt sind.
 - Erkannte PDFs tragen in der Liste ein **OCR**. Im Filter zeigt „OCR“ nur diese PDFs.
 - Im PDF-Viewer der App legt der Knopf **OCR** links neben der Lupe den erkannten Text sichtbar über den Scan – so siehst du, wie gut die Erkennung war. Zeigst du darauf, nennt er das Datum.
 

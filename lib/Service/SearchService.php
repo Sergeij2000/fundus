@@ -17,7 +17,6 @@ use OCP\Files\IRootFolder;
 class SearchService {
 
 	/** Non-owned candidates checked for access per request. */
-	private const MAX_FOREIGN = 300;
 
 	/** Candidates considered at all. */
 	private const MAX_CANDIDATES = 5000;
@@ -34,8 +33,51 @@ class SearchService {
 		private ExcludeService $excludes,
 		private PinService $pins,
 		?OnlineCovers $covers = null,
+		?SharedAccess $access = null,
 	) {
 		$this->covers = $covers;
+		$this->access = $access ?? new SharedAccess($root, \OCP\Server::get(\OCP\IDBConnection::class));
+	}
+
+	/** Other people's files the user sees (1.1.1.123). */
+	private SharedAccess $access;
+	/** @var array<int,string> file id => path in the user's files, for other people's files */
+	private array $visiblePaths = [];
+	private string $visibleFor = '';
+
+	/** The paths above belong to one user. */
+	private function visibleFor(string $uid): void {
+		if ($this->visibleFor !== $uid) {
+			$this->visibleFor = $uid;
+			$this->visiblePaths = [];
+		}
+	}
+
+	/**
+	 * Only the user's own entries and other people's files the user can reach (1.1.1.123).
+	 * @param array<int,int> $scores
+	 * @return array<int,int>
+	 */
+	private function visibleOnly(string $uid, array $scores): array {
+		$this->visibleFor($uid);
+		$foreign = [];
+		foreach (array_chunk(array_keys($scores), 1000) as $chunk) {
+			foreach ($this->store->ownersOf($chunk) as $fid => $owner) {
+				if ($owner !== $uid) {
+					$foreign[] = $fid;
+				}
+			}
+		}
+		if ($foreign === []) {
+			return $scores;
+		}
+		$this->visiblePaths += $this->access->map($uid, $foreign);
+		foreach ($foreign as $fid) {
+			if (!isset($this->visiblePaths[$fid])) {
+				unset($scores[$fid]);
+			}
+		}
+		return $scores;
 	}
 
 	/** Covers from the internet (1.1.1.8): only for a user who switched them on. */
@@ -246,7 +288,7 @@ class SearchService {
 			$all = $albumList;
 			$recent = $this->store->recentDocs($uid, $all ? self::MAX_SONGS : self::MAX_RECENT + 1, (string)($p['type'] ?? ''), $sort,
 				(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
-				false, array_keys($this->pinned), (array)($p['ext'] ?? []));
+				false, array_keys($this->pinned), (array)($p['ext'] ?? []), $this->access->areas($uid, (string)($p['folder'] ?? '')));
 			$this->lap('list');
 			if (!$all && count($recent) > self::MAX_RECENT) {
 				$capped = true;
@@ -257,7 +299,7 @@ class SearchService {
 				$type = (string)($p['type'] ?? '');
 				$recent += $this->store->recentDocs($uid, count($this->pinned), $type === '' ? 'pinned' : $type . ',pinned', $sort,
 					(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
-					false, array_keys($this->pinned));
+					false, array_keys($this->pinned), [], $this->access->areas($uid, (string)($p['folder'] ?? '')));
 			}
 			foreach ($recent as $id => $row) {
 				$scores[$id] = (int)$row['mtime'];
@@ -303,6 +345,10 @@ class SearchService {
 		$this->timing['n_cand'] = count($scores);
 		arsort($scores);
 		// an album's songs and the list of all albums are never cut off
+		if (count($scores) > self::MAX_CANDIDATES) {
+			// other people's files the user cannot see would push the user's own hits out (1.1.1.123)
+			$scores = $this->visibleOnly($uid, $scores);
+		}
 		if (count($scores) > self::MAX_CANDIDATES && $albumKey === '' && !($albumList && $words === [] && $patterns === [] && $phrases === [])) {
 			$capped = true;
 			$scores = array_slice($scores, 0, self::MAX_CANDIDATES, true);
@@ -320,7 +366,16 @@ class SearchService {
 			$scores = $this->keepPhraseHits($scores, $docs, $phrases);
 		}
 		$this->lap('docs');
-		$userFolder = null;
+		// other people's files: their path in the user's files, all at once (1.1.1.123) – those the
+		// user cannot reach are not in the list
+		$this->visibleFor($uid);
+		$foreign = [];
+		foreach ($docs as $fid => $d) {
+			if ($d['owner'] !== $uid && !isset($this->visiblePaths[(int)$fid])) {
+				$foreign[] = (int)$fid;
+			}
+		}
+		$this->visiblePaths += $this->access->map($uid, $foreign);
 		$foreignChecked = 0;
 		$hits = [];
 		foreach ($scores as $fileId => $score) {
@@ -335,19 +390,11 @@ class SearchService {
 			$path = (string)$d['path'];
 			$shared = false;
 			if ($d['owner'] !== $uid) {
-				if ($foreignChecked >= self::MAX_FOREIGN) {
-					continue;
-				}
-				$foreignChecked++;
-				$userFolder ??= $this->root->getUserFolder($uid);
-				$nodes = $userFolder->getById((int)$fileId);
-				if ($nodes === []) {
-					continue;
-				}
-				$rel = $userFolder->getRelativePath($nodes[0]->getPath());
+				$rel = $this->visiblePaths[(int)$fileId] ?? null;
 				if ($rel === null) {
 					continue;
 				}
+				$foreignChecked++;
 				$path = $rel;
 				$shared = true;
 			}
@@ -757,7 +804,7 @@ class SearchService {
 			if ($set === null) {
 				$recent = $this->store->recentDocs($uid, self::MAX_RECENT + 1, (string)($p['type'] ?? ''), $sort,
 					(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
-					false, array_keys($this->pinned), (array)($p['ext'] ?? []));
+					false, array_keys($this->pinned), (array)($p['ext'] ?? []), $this->access->areas($uid, (string)($p['folder'] ?? '')));
 				if (count($recent) > self::MAX_RECENT) {
 					$capped = true;
 					$recent = array_slice($recent, 0, self::MAX_RECENT, true);

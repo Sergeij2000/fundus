@@ -631,21 +631,80 @@ class IndexStore {
 	 * @return array<int,array>
 	 */
 	public function recentDocs(string $owner, int $limit, string $type = '', string $sort = 'date',
-		string $folder = '', ?int $from = null, ?int $to = null, bool $childrenOnly = false, array $pinnedIds = [], array $exts = []): array {
+		string $folder = '', ?int $from = null, ?int $to = null, bool $childrenOnly = false, array $pinnedIds = [], array $exts = [],
+		array $areas = []): array {
+		$own = $this->recentQuery(function (IQueryBuilder $qb) use ($owner, $folder, $childrenOnly): void {
+			$qb->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+			// Folder and period already in the database: otherwise only the newest 2 000 entries of
+			// everything were looked at, and an older folder showed "no matches".
+			$folder = trim($folder, '/');
+			if ($folder !== '') {
+				$qb->andWhere($qb->expr()->like('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%')));
+				if ($childrenOnly) {
+					// Only what lies directly in the folder (like a file browser), not everything below.
+					$qb->andWhere($qb->expr()->notLike('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%/%')));
+				}
+			}
+		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts);
+		if ($areas === [] || $childrenOnly) {
+			return $own;
+		}
+		// Other people's files the user sees (shares, group folders, external storages – 1.1.1.123):
+		// found by their place in the storage; their path in the user's files comes later
+		// (SharedAccess::map). Areas: storage + folder inside it (SharedAccess::areas).
+		$shared = $this->recentQuery(function (IQueryBuilder $qb) use ($owner, $areas): void {
+			$or = [];
+			foreach (array_slice($areas, 0, 300) as $a) {
+				$st = $qb->createNamedParameter((int)$a['storage'], IQueryBuilder::PARAM_INT);
+				if ($a['root'] === '') {
+					$or[] = '`storage` = ' . $st;
+				} else {
+					$or[] = '(`storage` = ' . $st . ' AND (`path` = ' . $qb->createNamedParameter((string)$a['root'])
+						. ' OR `path` LIKE ' . $qb->createNamedParameter($this->db->escapeLikeParameter((string)$a['root']) . '/%') . '))';
+				}
+			}
+			$qb->where($qb->expr()->neq('owner', $qb->createNamedParameter($owner)))
+				->andWhere($qb->expr()->in('file_id', $qb->createFunction('(SELECT `fileid` FROM `*PREFIX*filecache` WHERE ' . implode(' OR ', $or) . ')')));
+		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts);
+		if ($shared === []) {
+			return $own;
+		}
+		$all = $own + $shared;
+		$byName = str_starts_with($sort, 'name');
+		$asc = in_array($sort, ['date_asc', 'name'], true);
+		uasort($all, function ($a, $b) use ($byName, $asc) {
+			$c = $byName ? strnatcasecmp((string)$a['name'], (string)$b['name']) : ((int)$a['mtime'] <=> (int)$b['mtime']);
+			return $asc ? $c : -$c;
+		});
+		return array_slice($all, 0, $limit, true);
+	}
+
+	/**
+	 * Owner of each of these entries (1.1.1.123).
+	 * @param int[] $ids
+	 * @return array<int,string>
+	 */
+	public function ownersOf(array $ids): array {
+		$out = [];
+		foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'owner')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = (string)$row['owner'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/** recentDocs: one query – $scope sets whose files, the rest is the same for all. @return array<int,array> */
+	private function recentQuery(\Closure $scope, int $limit, string $type, string $sort, ?int $from, ?int $to, array $pinnedIds, array $exts): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'owner', 'path', 'name', 'mimetype', 'size', 'mtime', 'title', 'tags', 'status', 'kind', 'thumb', 'note')
-			->from('fundus_docs')
-			->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
-		// Folder and period already in the database: otherwise only the newest 2 000 entries of
-		// everything were looked at, and an older folder showed "no matches".
-		$folder = trim($folder, '/');
-		if ($folder !== '') {
-			$qb->andWhere($qb->expr()->like('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%')));
-			if ($childrenOnly) {
-				// Only what lies directly in the folder (like a file browser), not everything below.
-				$qb->andWhere($qb->expr()->notLike('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%/%')));
-			}
-		}
+			->from('fundus_docs');
+		$scope($qb);
 		// file endings typed as ext:docx (1.1.1.99)
 		if ($exts !== []) {
 			$or = [];

@@ -167,7 +167,7 @@ if [ -n "$PUB" ]; then
     git rev-parse -q --verify "refs/tags/v$V_APP" >/dev/null || "${GIT[@]}" tag -a "v$V_APP" -m "Fundus v$V_APP"
     git -c push.negotiate=true push -q origin main || die "push (public repository) failed"
     # tags may be refused (e.g. from a Claude session); then create the release on github.com
-    git -c push.negotiate=true push -q origin "refs/tags/v$V_APP" 2>/dev/null || say "  note: tag v$V_APP not pushed – create it as a release on github.com if needed"
+    git -c push.negotiate=true push -q origin "refs/tags/v$V_APP" 2>/dev/null || say "  note: tag v$V_APP not pushed – the Release action on GitHub creates it"
     say "  public repository: v$V_APP$( [[ "$V_APP" == *.0 ]] && echo ' – goes to the App Store after approval')"
 fi
 
