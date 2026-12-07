@@ -55,6 +55,7 @@ return ['routes' => [
 	['name' => 'api#deleteMailAccount', 'url' => '/api/mail/accounts/delete', 'verb' => 'POST'],
 	['name' => 'api#testMailAccount', 'url' => '/api/mail/test', 'verb' => 'POST'],
 	['name' => 'api#mailMessage', 'url' => '/api/mail/message', 'verb' => 'GET'],
+	['name' => 'api#mailAttachment', 'url' => '/api/mail/attachment', 'verb' => 'GET'],
 	['name' => 'api#fileInfo', 'url' => '/api/fileinfo', 'verb' => 'GET'],
 	['name' => 'api#getProps', 'url' => '/api/props', 'verb' => 'GET'],
 	['name' => 'api#setTags', 'url' => '/api/props/tags', 'verb' => 'POST'],

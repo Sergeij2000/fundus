@@ -301,6 +301,45 @@ class ApiController extends Controller {
 		return $this->mailCall(fn ($uid, $mail) => $mail->message($uid, $id));
 	}
 
+	/**
+	 * One attachment of a mail as a download (1.1.1.124), fetched from the mail server now. A plain
+	 * link (the browser's own download), so no request token; only the user's own mails.
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function mailAttachment(int $id = 0, string $part = ''): Http\Response {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$mail = \OCP\Server::get(\OCA\Fundus\Service\MailService::class);
+			if (!$mail->allowed()) {
+				return new JSONResponse(['error' => 'mail not allowed'], Http::STATUS_FORBIDDEN);
+			}
+			$f = $mail->attachment($uid, $id, $part);
+		} catch (\InvalidArgumentException|\OCA\Fundus\Service\Imap\ImapException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_NOT_FOUND);
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'attachment failed');
+		}
+		$name = trim((string)preg_replace('/[\x00-\x1f\x7f\/\\\\"]+/', '_', $f['name'])) ?: 'attachment';
+		$type = strtolower($f['type']);
+		// never shown inside the page: HTML, pictures with scripts and the like only as a file
+		if (!preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#', $type) || preg_match('#html|xml|svg|javascript#', $type)) {
+			$type = 'application/octet-stream';
+		}
+		$ascii = (string)preg_replace('/[^\x20-\x7e]/', '_', $name);
+		$r = new Http\DataDisplayResponse($f['data'], Http::STATUS_OK, [
+			'Content-Type' => $type,
+			'Content-Disposition' => 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name),
+			'X-Content-Type-Options' => 'nosniff',
+			'Cache-Control' => 'private, no-store',
+		]);
+		$r->setContentSecurityPolicy(new Http\ContentSecurityPolicy());
+		return $r;
+	}
+
 	/** Folders collected into lately; page = web pages can be saved on this server. */
 	#[NoAdminRequired]
 	public function collectFolders(): JSONResponse {

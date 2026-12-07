@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.123';
+	const VERSION = '1.1.1.124';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5963,6 +5963,7 @@
 				}
 				window.FundusMail.render(box, m, tr, {
 					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
+					attachmentUrl: (id, part) => D.api + '/api/mail/attachment?id=' + id + '&part=' + encodeURIComponent(part),
 					highlight: (pre, t) => {
 						const found = highlightInto(pre, t, viewer.marks);
 						viewer.text = { pre, t };   // for the find bar

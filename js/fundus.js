@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.123';
+	const VERSION = '1.1.1.124';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1068,6 +1068,7 @@
 			}
 			window.FundusMail.render(body, m, tr, {
 				preferText: state.words.length > 0,   // search words: the text, where they are marked
+				attachmentUrl: (id, part) => window.OC.generateUrl('/apps/fundus/api/mail/attachment') + '?id=' + id + '&part=' + encodeURIComponent(part),
 				highlight: (pre, t) => highlightInto(pre, t, h.marks),
 			});
 		} catch (e) {

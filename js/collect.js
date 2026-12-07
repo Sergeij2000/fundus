@@ -604,13 +604,13 @@
 
 	/**
 	 * One mail from a mail account (1.1.1.120), as the server fetched it from the mail server:
-	 * subject, sender, recipients, date, account and folder, the names of its attachments (not
-	 * loadable), then the text – the HTML version in a sandboxed frame without scripts and without
+	 * subject, sender, recipients, date, account and folder, its attachments (a tap downloads one,
+	 * opts.attachmentUrl(id, part)), then the text – the HTML version in a sandboxed frame without scripts and without
 	 * anything loaded from outside (the server put a policy into it), or the plain text. With both,
 	 * a switch "HTML | Text". Both the app's viewer and the Fundus page. opts.highlight(node, text):
 	 * the plain text with the search words marked.
 	 */
-	window.FundusMail = {
+	const FundusMail = window.FundusMail = {
 		render(box, m, tr, opts) {
 			opts = opts || {};
 			const el = (tag, cls, text) => {
@@ -640,23 +640,43 @@
 			head.appendChild(dl);
 			if (m.attachments && m.attachments.length) {
 				const at = el('div', 'fx-mail-att');
-				at.title = tr('Attachments stay on the mail server');
 				m.attachments.forEach((a) => {
 					const kb = a.size > 0 ? ' (' + (a.size >= 1048576 ? (a.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(a.size / 1024)) + ' KB') + ')' : '';
-					at.appendChild(el('span', 'fx-mail-attone', '📎 ' + a.name + kb));
+					if (a.part && opts.attachmentUrl) {
+						// a tap downloads it the browser's own way, fetched from the mail server now (1.1.1.124)
+						const link = el('a', 'fx-mail-attone', '📎 ' + a.name + kb);
+						link.href = opts.attachmentUrl(m.id, a.part);
+						link.setAttribute('download', a.name);
+						link.title = tr('Download');
+						at.appendChild(link);
+					} else {
+						at.appendChild(el('span', 'fx-mail-attone', '📎 ' + a.name + kb));
+					}
 				});
 				head.appendChild(at);
 			}
 			wrap.appendChild(head);
 			const body = el('div', 'fx-mail-body');
+			let watch = null;
 			const showText = () => {
 				body.textContent = '';
+				if (watch) {
+					watch.disconnect();
+				}
 				const pre = el('pre', 'fx-mail-text');
 				if (opts.highlight) {
 					opts.highlight(pre, m.text || '');
 				} else {
 					pre.textContent = m.text || '';
 				}
+				FundusMail.linkify(pre);
+				// the find bar writes the text anew (with its marks): the links again (1.1.1.124)
+				watch = new MutationObserver(() => {
+					watch.disconnect();
+					FundusMail.linkify(pre);
+					watch.observe(pre, { childList: true });
+				});
+				watch.observe(pre, { childList: true });
 				body.appendChild(pre);
 				return pre;
 			};
@@ -668,11 +688,33 @@
 				fr.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
 				fr.setAttribute('referrerpolicy', 'no-referrer');
 				fr.title = m.subject || '';
+				// A mail wider than the window (newsletters with a fixed width) is made smaller until it
+				// fits, like mail apps do – before, it was cut off on the right and could not be zoomed out
+				// (1.1.1.124). The frame gets the height of what it shows.
 				const fit = () => {
 					try {
 						const d = fr.contentDocument;
-						if (d && d.documentElement) {
-							fr.style.height = Math.max(120, d.documentElement.scrollHeight + 4) + 'px';
+						if (!d || !d.documentElement || !d.body) {
+							return;
+						}
+						const html = d.documentElement;
+						const b = d.body;
+						b.style.transform = '';
+						b.style.width = '';
+						html.style.overflowX = '';
+						const avail = fr.clientWidth;
+						const w = Math.max(html.scrollWidth, b.scrollWidth);
+						const h = html.scrollHeight;
+						if (avail > 0 && w > avail + 2) {
+							const r = avail / w;
+							const mx = parseFloat(d.defaultView.getComputedStyle(b).marginLeft) || 0;
+							b.style.width = (w - 2 * mx) + 'px';
+							b.style.transformOrigin = '0 0';
+							b.style.transform = 'scale(' + r + ')';
+							html.style.overflowX = 'hidden';
+							fr.style.height = Math.max(120, Math.ceil(h * r) + 4) + 'px';
+						} else {
+							fr.style.height = Math.max(120, h + 4) + 'px';
 						}
 					} catch (e) {
 						fr.style.height = '70vh';
@@ -682,6 +724,15 @@
 					fit();
 					setTimeout(fit, 300);
 				});
+				const onResize = () => {
+					if (!fr.isConnected) {
+						window.removeEventListener('resize', onResize);
+						return;
+					}
+					clearTimeout(fr._fit);
+					fr._fit = setTimeout(fit, 150);
+				};
+				window.addEventListener('resize', onResize);
 				fr.srcdoc = m.html;
 				body.appendChild(fr);
 			};
@@ -726,6 +777,60 @@
 			box.textContent = '';
 			box.appendChild(wrap);
 			return wrap;
+		},
+		/**
+		 * Web addresses in a plain-text mail as links that open in the browser (1.1.1.124). Works on
+		 * the text as it is shown, marks of search words included (a link may hold several).
+		 */
+		linkify(pre) {
+			const full = pre.textContent;
+			const re = /\b(?:https?:\/\/|www\.)[^\s<>"'\[\]{}|\\^`]+/gi;
+			const found = [];
+			let mm;
+			while ((mm = re.exec(full)) !== null) {
+				let url = mm[0];
+				// punctuation at the end belongs to the sentence; a closing bracket only if it opens in the link
+				while (/[.,;:!?'")\]]$/.test(url)) {
+					if (url.endsWith(')') && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) {
+						break;
+					}
+					url = url.slice(0, -1);
+				}
+				if (url.length > 8) {
+					found.push([mm.index, mm.index + url.length, url]);
+				}
+			}
+			// from the end, so the places before stay valid
+			for (let i = found.length - 1; i >= 0; i--) {
+				const [from, to, url] = found[i];
+				const range = document.createRange();
+				let pos = 0;
+				let started = false;
+				const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+				let n;
+				while ((n = walker.nextNode())) {
+					const len = n.nodeValue.length;
+					if (!started && from < pos + len) {
+						range.setStart(n, from - pos);
+						started = true;
+					}
+					if (started && to <= pos + len) {
+						range.setEnd(n, to - pos);
+						break;
+					}
+					pos += len;
+				}
+				if (!started) {
+					continue;
+				}
+				const a = document.createElement('a');
+				a.href = /^www\./i.test(url) ? 'https://' + url : url;
+				a.target = '_blank';
+				a.rel = 'noopener noreferrer';
+				a.className = 'fx-mail-link';
+				a.appendChild(range.extractContents());
+				range.insertNode(a);
+			}
 		},
 		/** The message the server gave for a failed fetch, in words for people. */
 		error(err, tr) {

@@ -32,6 +32,8 @@ class MailService {
 	/** Bytes fetched of a text part for the index; for display more */
 	private const PART_INDEX = 200000;
 	private const PART_SHOW = 2000000;
+	/** Largest attachment to download (bytes as stored on the mail server, before decoding). */
+	private const PART_FILE = 60 * 1024 * 1024;
 	private const BATCH = 40;
 
 	public function __construct(
@@ -571,11 +573,8 @@ class MailService {
 
 	// ------------------------------------------------------------------ reading one mail
 
-	/**
-	 * One mail for display, fetched from the mail server now: header, text and HTML (no
-	 * attachments – only their names). Only the owner's own mails.
-	 */
-	public function message(string $uid, int $fileId): array {
+	/** The mail's place on the server and its account – only the user's own. @return array{0:array,1:array} */
+	private function mailRow(string $uid, int $fileId): array {
 		if (!self::isMail($fileId)) {
 			throw new \InvalidArgumentException('not a mail');
 		}
@@ -592,7 +591,60 @@ class MailService {
 		if (!$row) {
 			throw new \InvalidArgumentException('not found');
 		}
-		$a = $this->rows($uid, (int)$row['id'])[0];
+		return [$row, $this->rows($uid, (int)$row['id'])[0]];
+	}
+
+	/**
+	 * One attachment of a mail, fetched from the mail server now (1.1.1.124): name, type and bytes.
+	 * Only parts the mail lists as attachments, only the user's own mails.
+	 * @return array{name:string,type:string,data:string}
+	 */
+	public function attachment(string $uid, int $fileId, string $part): array {
+		if (!preg_match('/^[0-9]+(\.[0-9]+)*$/', $part)) {
+			throw new \InvalidArgumentException('no such part');
+		}
+		[$row, $a] = $this->mailRow($uid, $fileId);
+		$c = $this->connect($a);
+		try {
+			$c->examine((string)$row['folder']);
+			$m = $c->fetchMeta([(int)$row['uid']])[(int)$row['uid']] ?? null;
+			if ($m === null) {
+				throw new \InvalidArgumentException('gone');
+			}
+			$leaf = null;
+			$leaves = ImapClient::leaves($m['structure']);
+			foreach (ImapClient::textParts($leaves)['attachments'] as $att) {
+				if ($att['part'] === $part) {
+					foreach ($leaves as $l) {
+						if ($l['section'] === $part) {
+							$leaf = $l + ['name' => $att['name']];
+						}
+					}
+				}
+			}
+			if ($leaf === null) {
+				throw new \InvalidArgumentException('no such part');
+			}
+			if ($leaf['size'] > self::PART_FILE) {
+				throw new \InvalidArgumentException('too large');
+			}
+			$raw = $c->fetchSections((int)$row['uid'], [$part], self::PART_FILE)[$part] ?? '';
+		} finally {
+			$c->close();
+		}
+		return [
+			'name' => ImapClient::mimeWords((string)$leaf['name']),
+			'type' => $leaf['type'] . '/' . $leaf['subtype'],
+			'data' => ImapClient::decodeBytes($raw, (string)$leaf['encoding']),
+		];
+	}
+
+	/**
+	 * One mail for display, fetched from the mail server now: header, text and HTML (no
+	 * attachments – only their names). Only the owner's own mails.
+	 */
+	public function message(string $uid, int $fileId): array {
+		[$row, $a] = $this->mailRow($uid, $fileId);
 		$c = $this->connect($a);
 		try {
 			$c->examine((string)$row['folder']);

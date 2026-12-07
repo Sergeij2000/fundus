@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.124 — 2026-12-07
+
+- E-mail: attachments can be downloaded – a tap fetches the attachment from the mail server and the browser downloads it as usual.
+- E-mail: mails wider than the window (newsletters with a fixed width) are made smaller to fit instead of being cut off.
+- E-mail: web addresses in the text view are links that open in the browser.
+
 ## 1.1.1.123 — 2026-12-07
 
 - **Shared files**: the search finds files others share with you (shares, group folders, external storages) reliably – before, at most 300 of other people's files were checked per search, and other users' private files used up that limit. Shared files now also appear in the list without a search word (newest, filters, folders).

@@ -263,7 +263,8 @@ class ImapClient {
 					$html[] = $l;
 				}
 			} elseif ($l['filename'] !== '' || $l['disposition'] === 'attachment' || !in_array($l['type'], ['text', 'multipart'], true)) {
-				$att[] = ['name' => $l['filename'] !== '' ? $l['filename'] : $l['type'] . '/' . $l['subtype'], 'size' => $l['size'], 'type' => $l['type'] . '/' . $l['subtype']];
+				$att[] = ['name' => $l['filename'] !== '' ? $l['filename'] : $l['type'] . '/' . $l['subtype'], 'size' => $l['size'], 'type' => $l['type'] . '/' . $l['subtype'],
+					'part' => $l['section']];   // to download it (1.1.1.124)
 			}
 		}
 		return ['plain' => $plain, 'html' => $html, 'attachments' => $att];
@@ -288,6 +289,17 @@ class ImapClient {
 		}
 		if (!mb_check_encoding($data, 'UTF-8')) {
 			$data = mb_convert_encoding($data, 'UTF-8', 'Windows-1252');
+		}
+		return $data;
+	}
+
+	/** Undoes only the transfer encoding (attachments: their bytes as they are). */
+	public static function decodeBytes(string $data, string $encoding): string {
+		if ($encoding === 'base64') {
+			return (string)base64_decode((string)preg_replace('/[^A-Za-z0-9+\/=]/', '', $data), false);
+		}
+		if ($encoding === 'quoted-printable') {
+			return quoted_printable_decode($data);
 		}
 		return $data;
 	}
