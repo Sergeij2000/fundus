@@ -215,36 +215,207 @@ when you click "Merge") and report bugs (issues).
 - Check: `fundus` → Settings → **Collaborators** – nobody should be listed.
 - No bug reports wanted: Settings → General → Features → untick **Issues**.
 
-### Adding a workflow file on github.com (once per workflow)
+### Releases on GitHub (one-time: the workflow file)
+
+Every version gets its own release on github.com (`fundus` → Releases) – for everyone who
+installs Fundus without the App Store:
+
+- the installer as download (`fundus_installer_vX_Y_Z_B.sh`, one file with the app, its PHP
+  libraries and the signed iPhone shortcut; built from the public, cleaned-up source with
+  `tools/build_installer.sh`) and GitHub's source archive,
+- the changes of this version from CHANGELOG.md,
+- **X.Y.Z.0** is marked "Latest", every other version "Pre-release".
+
+The action "Release" (`.github/workflows/release.yml`) does this by itself as soon as Claude puts
+a new version on `main`; it also sets the version tag `vX.Y.Z.B` (Claude's access may not). For
+X.Y.Z.0 it then hands the version to the App Store (below).
+
+The iPhone shortcut comes from `shortcut/` of the public repository (put there from a Mac). When
+the shortcut changes, sign it on a Mac (`update_fundus.sh`) and give the new
+`shortcut/fundus.shortcut` of your project folder to Claude; until then the releases carry the
+older one (the Fundus app then says it is outdated).
+
+#### Adding a workflow file on github.com
 
 Claude's GitHub access may not write workflow files (`.github/workflows/…`), and the build leaves
 them alone. Each one is added once by hand:
 
 1. Open the repository `fundus` on github.com → **Add file** → **Create new file**.
-2. Name: `.github/workflows/<name>.yml` (typing the `/` creates the folders), e.g.
-   `.github/workflows/appstore.yml`.
-3. Content: copy it from the project file `tools/repo/github/workflows/<name>.yml` (or ask Claude
-   for it).
+2. Name: `.github/workflows/release.yml` (typing the `/` creates the folders).
+3. Content: the file below (also in the project as `tools/repo/github/workflows/release.yml`).
 4. **Commit changes…** → "Commit directly to the main branch" → **Commit changes**.
-5. Check under **Actions**: the workflow is listed. When its file changes in a later version,
-   Claude says so – then replace the content the same way (open the file → pencil → paste →
-   commit).
+5. Check under **Actions**: "Release" is listed. It runs at the next version; at once:
+   Actions → Release → **Run workflow**. When the file changes in a later version, Claude says so –
+   then replace the content the same way (open the file → pencil → paste → commit).
+
+The workflow file (`.github/workflows/release.yml`):
+
+<!-- release.yml: the same as tools/repo/github/workflows/release.yml (the build checks it) -->
+```yaml
+# Fundus → GitHub releases and the Nextcloud App Store (1.1.1.122)
+#
+# Runs on every new version on main (Claude puts each one there). The version comes from
+# appinfo/info.xml; a version that already has a release is skipped.
+#
+#  1. "release": builds the installer (ONE file, tools/build_installer.sh – the app, its PHP
+#     libraries and the signed iPhone shortcut from shortcut/) and makes the release vX.Y.Z.B with
+#     the changes of this version from CHANGELOG.md. X.Y.Z.0 becomes "Latest", every other version
+#     a "Pre-release". The tag is made by this action (Claude's access may not push tags).
+#  2. "appstore", only for X.Y.Z.0: waits for the approval in the environment "appstore" (a required
+#     reviewer – the request comes to the GitHub app on the iPhone), builds and signs
+#     fundus-X.Y.Z.tar.gz (tools/make_release.sh), attaches it to the same release and hands it
+#     to apps.nextcloud.com. (In one workflow: a tag made by an action starts no other workflow.)
+#
+# Secrets of the environment "appstore" (only needed for step 2):
+#   APP_PRIVATE_KEY  contents of fundus.key (the app certificate's private key)
+#   APP_PUBLIC_CRT   contents of fundus.crt (issued by Nextcloud)
+#   APPSTORE_TOKEN   API token from apps.nextcloud.com (account → API token)
+#
+# By hand: Actions → "Release" → Run workflow (makes the release of the version on main if missing).
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      store: ${{ steps.v.outputs.store }}
+      made: ${{ steps.v.outputs.made }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V4="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' appinfo/info.xml | head -1)"
+          [[ "$V4" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]] || { echo "no four-part version: $V4"; exit 1; }
+          V3="${BASH_REMATCH[1]}"; B="${BASH_REMATCH[2]}"
+          echo "V4=$V4" >> "$GITHUB_ENV"; echo "V3=$V3" >> "$GITHUB_ENV"; echo "B=$B" >> "$GITHUB_ENV"
+          echo "tag=v$V4" >> "$GITHUB_OUTPUT"
+          echo "store=$([ "$B" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V4" >/dev/null 2>&1; then
+            echo "release v$V4 exists – nothing to do"
+            echo "made=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "made=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: shivammathur/setup-php@v2
+        if: steps.v.outputs.made == 'true'
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Build the installer
+        if: steps.v.outputs.made == 'true'
+        run: |
+          set -euo pipefail
+          export FD_VENDOR_CACHE="$RUNNER_TEMP/vendor"
+          bash tools/build_installer.sh . "$RUNNER_TEMP/dist" --shortcut shortcut | tee "$RUNNER_TEMP/build.txt"
+          echo "INSTALLER=$(sed -n 's/^INSTALLER=//p' "$RUNNER_TEMP/build.txt")" >> "$GITHUB_ENV"
+
+      - name: Release
+        if: steps.v.outputs.made == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          awk -v v="## $V4 " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "Fundus $V3 ($B)" > "$RUNNER_TEMP/notes.md"
+          {
+            echo
+            echo "---"
+            echo "**Install:** copy \`$(basename "$INSTALLER")\` to the server and run \`bash $(basename "$INSTALLER")\` (asks for sudo). Details: [docs/INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/INSTALL.md)."
+          } >> "$RUNNER_TEMP/notes.md"
+          if [ "$B" = 0 ]; then KIND=(--latest); else KIND=(--prerelease --latest=false); fi
+          gh release create "v$V4" "$INSTALLER" --target "$GITHUB_SHA" --title "Fundus $V3 ($B)" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${KIND[@]}"
+
+  appstore:
+    needs: release
+    if: needs.release.outputs.store == 'true' && needs.release.outputs.made == 'true'
+    runs-on: ubuntu-latest
+    environment: appstore
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Build and sign
+        env:
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APP_PUBLIC_CRT: ${{ secrets.APP_PUBLIC_CRT }}
+        run: |
+          set -euo pipefail
+          [ -n "$APP_PRIVATE_KEY" ] && [ -n "$APP_PUBLIC_CRT" ] || { echo "secrets APP_PRIVATE_KEY / APP_PUBLIC_CRT missing"; exit 1; }
+          export FD_CERTS="$RUNNER_TEMP/certs" FD_CACHE="$RUNNER_TEMP/cache" OUTDIR="$RUNNER_TEMP/out"
+          mkdir -p "$FD_CERTS" "$OUTDIR" && chmod 700 "$FD_CERTS"
+          printf '%s\n' "$APP_PRIVATE_KEY" > "$FD_CERTS/fundus.key"
+          printf '%s\n' "$APP_PUBLIC_CRT" > "$FD_CERTS/fundus.crt"
+          chmod 600 "$FD_CERTS/fundus.key"
+          bash tools/make_release.sh
+          V3="${TAG#v}"; V3="${V3%.0}"
+          echo "V3=$V3" >> "$GITHUB_ENV"
+          echo "TAR=$OUTDIR/fundus-$V3.tar.gz" >> "$GITHUB_ENV"
+          rm -f "$FD_CERTS/fundus.key"
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$TAR" --clobber
+
+      - name: Nextcloud App Store
+        env:
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/fundus-${V3}.tar.gz"
+          SIG="$(cat "$TAR.sig.txt")"
+          # the store fetches the file itself: wait until the release asset answers
+          for i in 1 2 3 4 5 6; do curl -sfIL "$URL" >/dev/null && break; sleep 10; done
+          python3 -c 'import json,sys; print(json.dumps({"download": sys.argv[1], "signature": sys.argv[2], "nightly": False}))' "$URL" "$SIG" > "$RUNNER_TEMP/release.json"
+          code="$(curl -s -o "$RUNNER_TEMP/answer.txt" -w '%{http_code}' -X POST https://apps.nextcloud.com/api/v1/apps/releases \
+            -H "Authorization: Token $APPSTORE_TOKEN" -H 'Content-Type: application/json' --data @"$RUNNER_TEMP/release.json")"
+          cat "$RUNNER_TEMP/answer.txt"; echo
+          case "$code" in 200|201) echo "App Store: Fundus $V3 accepted ($code)";; *) echo "App Store answered $code"; exit 1;; esac
+```
 
 ### One-time: App Store
 
 1. App certificate: `./tools/make_release.sh --csr` on the build computer (macOS or Linux), submit `fundus.csr` by pull request at
    github.com/nextcloud/app-certificate-requests, save the certificate you get back as `fundus.crt`;
    register the app on apps.nextcloud.com.
-2. Add the workflow file `.github/workflows/appstore.yml` as described above.
+2. The workflow file `.github/workflows/release.yml` (above) – the App Store step is part of it.
 3. In the repository `fundus` create the environment **appstore** under Settings → Environments, add
    yourself as **Required reviewer** and set three secrets: `APP_PRIVATE_KEY` (content of
    `fundus.key`), `APP_PUBLIC_CRT` (content of `fundus.crt`), `APPSTORE_TOKEN` (apps.nextcloud.com →
    account → API token).
 
-Then: each version **X.Y.Z.0** gets a tag `vX.Y.Z.0` (create it on github.com as a release – Claude
-may not push tags), which starts the action "App Store". It waits for your approval (in the GitHub
-app on the iPhone), builds and signs `fundus-X.Y.Z.tar.gz`, attaches it to the GitHub release with
-the changes and registers it with the App Store. Versions with a number > 0 at the end stay with you.
+Then: after the release of each version **X.Y.Z.0** the action waits for your approval (in the
+GitHub app on the iPhone), builds and signs `fundus-X.Y.Z.tar.gz`, attaches it to the release and
+registers it with the App Store. Before step 3 is done, that part of the action fails – the
+release itself is there anyway.
 
 ## 3c. E-mail accounts (IMAP) – optional
 
@@ -380,4 +551,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.121
+Stand: v1.1.1.122

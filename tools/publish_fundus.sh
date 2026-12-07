@@ -53,40 +53,27 @@ grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "updat
 grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 say "Fundus v$V_APP"
 
-# --- 2. PHP libraries ---------------------------------------------------------------------------
-CACHE="${FD_VENDOR_CACHE:-$HOME/.cache/fundus-vendor}"
-mkdir -p "$CACHE"
-if ! cmp -s "$ROOT/composer.json" "$CACHE/composer.json" || [ ! -f "$CACHE/vendor/autoload.php" ]; then
-    say "fetching PHP libraries …"
-    cp "$ROOT/composer.json" "$CACHE/composer.json"
-    rm -rf "$CACHE/vendor" "$CACHE/composer.lock"
-    (cd "$CACHE" && composer install --no-dev --optimize-autoloader --no-interaction --quiet) || die "composer install failed"
-fi
-say "  PHP libraries: $(find "$CACHE/vendor" -type f | wc -l | tr -d ' ') files"
+# --- the workflow file shown in INSTALL.md must be the real one ---------------------------------------
+python3 - "$ROOT" <<'PYCHK' || die "INSTALL.md: the example release.yml differs from tools/repo/github/workflows/release.yml"
+import sys, re
+r = sys.argv[1]
+doc = open(r + '/INSTALL.md', encoding='utf-8').read()
+m = re.search(r'<!-- release\.yml:[^>]*-->\n```yaml\n(.*?)\n```', doc, re.S)
+real = open(r + '/tools/repo/github/workflows/release.yml', encoding='utf-8').read().rstrip('\n')
+sys.exit(0 if m and m.group(1) == real else 1)
+PYCHK
 
-# --- 3. installer -------------------------------------------------------------------------------
+# --- 2. installer (tools/build_installer.sh – the same way as the GitHub releases) ------------------
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-mkdir -p "$STAGE/fundus"
-# only what runs on the server (as update_fundus.sh: notes and Mac tools stay at home)
-on_server() { case "$1" in MEMORY/*|*/MEMORY/*|tests/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/repo/*|vendor/*|shortcut/*) return 1 ;; */*) return 0 ;; *.md) return 1 ;; esac; return 0; }
-(cd "$ROOT" && find . -type f -not -name '.DS_Store' -not -path './.git/*' -not -path '*/__pycache__/*' | sed 's#^\./##' | sort) | while IFS= read -r rel; do
-    if on_server "$rel"; then echo "$rel"; fi
-done > "$STAGE/files.txt"
-(cd "$ROOT" && tar -cf - -T "$STAGE/files.txt") | (cd "$STAGE/fundus" && tar -xf -) || die "assembling failed"
-cp -r "$CACHE/vendor" "$STAGE/fundus/vendor"
-NFILES="$(find "$STAGE/fundus" -type f | wc -l | tr -d ' ')"
-tar --owner=0 --group=0 --no-xattrs -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "packing failed"
-P_SHA="$(sha256sum "$STAGE/payload.tgz" | cut -d' ' -f1)"
-INST="$STAGE/fundus_installer.sh"
-{
-    sed -e "s/^FD_PAYLOAD_SHA=\"\"$/FD_PAYLOAD_SHA=\"$P_SHA\"/" -e "s/^FD_PAYLOAD_VER=\"\"$/FD_PAYLOAD_VER=\"$V_APP\"/" "$ROOT/tools/install_fundus.sh"
-    cat "$STAGE/payload.tgz"
-} > "$INST"
-grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST" || die "checksum not filled in"
-I_SHA="$(sha256sum "$INST" | cut -d' ' -f1)"
-I_SIZE="$(stat -c %s "$INST")"
-say "  installer: $NFILES files, $(du -h "$INST" | cut -f1)"
+# the signed iPhone shortcut lies in the public repository (shortcut/, put there from a Mac)
+SCDIR=""
+[ -n "$PUB" ] && [ -s "$PUB/shortcut/fundus.shortcut" ] && SCDIR="$PUB/shortcut"
+BUILD="$(bash "$ROOT/tools/build_installer.sh" "$ROOT" "$STAGE/out" ${SCDIR:+--shortcut "$SCDIR"})" || die "building the installer failed"
+INST="$(sed -n 's/^INSTALLER=//p' <<<"$BUILD")"
+I_SHA="$(sed -n 's/^SHA256=//p' <<<"$BUILD")"
+I_SIZE="$(sed -n 's/^SIZE=//p' <<<"$BUILD")"
+[ -s "$INST" ] || die "no installer"
 
 # --- shortcut: did its sources change since the last package? -------------------------------------
 fp_sc() { { sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$ROOT/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$ROOT/tools/make_shortcut.php" 2>/dev/null; } | sha256sum | cut -c1-12; }
@@ -94,6 +81,10 @@ SC_FP="$(fp_sc)"
 git -C "$REPO" fetch -q origin 2>/dev/null || true
 SC_OLD="$(cd "$REPO" && git show origin/deploy:manifest.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("shortcut_fp",""))' 2>/dev/null || true)"
 SC_NOTE=""
+# the signed shortcut in the public repository (for the releases) was made from these sources?
+if [ -n "$SCDIR" ] && [ "$(cat "$SCDIR/source.fp" 2>/dev/null || true)" != "$SC_FP" ]; then
+    say "  NOTE: the iPhone shortcut in the public repository is older than its sources – sign it on a Mac and give it to Claude"
+fi
 if [ -n "$SC_OLD" ] && [ "$SC_OLD" != "$SC_FP" ]; then
     SC_NOTE="The iPhone shortcut has changed – run update_fundus.sh once on a Mac so that it is signed again."
     say "  NOTE: $SC_NOTE"

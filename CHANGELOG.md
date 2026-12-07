@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.122 — 2026-12-07
+
+- **Releases on GitHub for every version**: each version gets a release with the installer (app, PHP libraries and the signed iPhone shortcut in one file) and its changes; X.Y.Z.0 is marked "Latest", every other version "Pre-release". A new workflow `release.yml` builds them on GitHub and, for X.Y.Z.0, also hands the version to the App Store (replaces `appstore.yml`). INSTALL.md shows the workflow file and how to add it on github.com.
+- The installer is now built by one script (`tools/build_installer.sh`), the same way for the server delivery and the GitHub releases.
+
 ## 1.1.1.121 — 2026-12-07
 
 - Deploy service (ntfy): the message after installing says "Updating 1.1.1.120 to 1.1.1.121 took 22 s." (on a new server "Installing … took …") instead of "In 22 s.". The installed service takes this over after this installation, so the next message shows it.

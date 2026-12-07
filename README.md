@@ -2,7 +2,7 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.1.121** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.1.122** (07.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is an app for [Nextcloud](https://nextcloud.com). In the background it reads all files of
 an account – names, contents and details such as title, artist or place – and builds a search

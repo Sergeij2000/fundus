@@ -40,7 +40,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.1.1.121"
+SCRIPT_VERSION="1.1.1.122"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -385,7 +385,7 @@ FILES=()
 # Only what runs on the server: the project's notes (MEMORY/, *.md at the top: server name, user,
 # internal address and port) and the Mac tools stay at home – a web server set up differently from
 # Nextcloud's own rules could hand them out to anyone (pentest 1.0.4.8)
-on_server() { case "$1" in MEMORY/*|*/MEMORY/*|tests/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/repo/*) return 1 ;; */*) return 0 ;; *.md) return 1 ;; esac; return 0; }
+on_server() { case "$1" in MEMORY/*|*/MEMORY/*|tests/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/build_installer.sh|tools/repo/*) return 1 ;; */*) return 0 ;; *.md) return 1 ;; esac; return 0; }
 while IFS= read -r rel; do on_server "$rel" && FILES+=("$rel"); done < <(cd "$PKG" && find . -type f -not -name '.DS_Store' | sed 's#^\./##' | sort)
 if [ -d "$ROOT/vendor" ]; then
     while IFS= read -r rel; do FILES+=("$rel"); done < <(cd "$ROOT" && find vendor -type f -not -name '.DS_Store' | sort)
