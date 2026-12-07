@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.130 — 2026-12-07
+
+- List: the framed paper clip of mails with attachments sits at the same height as the framed "OCR".
+
 ## 1.1.1.129 — 2026-12-07
 
 - Deploy service (ntfy): a tap on "Update & Install" is seen at once (an open connection instead of a check every 15 s), and a message "installing …" with sound answers right away. Takes effect from the next update on, after this version has replaced the service.
