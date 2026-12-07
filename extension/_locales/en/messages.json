@@ -1,0 +1,6 @@
+{
+	"desc": { "message": "Collects the page you are reading into Fundus (__HOST__) – as you see it." },
+	"title": { "message": "Fundus+ – collect this page in Fundus" },
+	"cmd": { "message": "Collect this page in Fundus" },
+	"nothing": { "message": "Fundus: nothing to collect." }
+}

@@ -1,0 +1,1683 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+
+/**
+ * Answers search requests for one user.
+ *
+ * All words must match (AND). A word also matches longer stems that start
+ * with it, so results appear while typing. Files of other users count only
+ * if this user can open them (shares).
+ */
+class SearchService {
+
+	/** Non-owned candidates checked for access per request. */
+	private const MAX_FOREIGN = 300;
+
+	/** Candidates considered at all. */
+	private const MAX_CANDIDATES = 5000;
+	private const MAX_RECENT = 2000;
+	private const MAX_SONGS = 100000;   // entries looked at to list albums or the songs of one album   // entries listed without a search term
+
+	public const TYPES = ['folder', 'names', 'unread', 'ocr', 'pinned', 'clip', 'pdf', 'office', 'text', 'code', 'media', 'image', 'video', 'audio', 'mail', 'other'];
+
+	public function __construct(
+		private IndexStore $store,
+		private Tokenizer $tokenizer,
+		private TextExtractor $extractor,
+		private IRootFolder $root,
+		private ExcludeService $excludes,
+		private PinService $pins,
+		?OnlineCovers $covers = null,
+	) {
+		$this->covers = $covers;
+	}
+
+	/** Covers from the internet (1.1.1.8): only for a user who switched them on. */
+	private ?OnlineCovers $covers = null;
+	private bool $coversOn = false;
+
+	/** @var array<int, true> the searching user's pinned entries (filter "pinned", mark in the list) */
+	private array $pinned = [];
+	/** filter "Pinned" chosen: pinned entries first (1.1.0.29) */
+	private bool $pinFirst = false;
+
+	/**
+	 * @param array{q?:string,type?:string,folder?:string,tag?:string,from?:string,to?:string,sort?:string,offset?:int,limit?:int} $p
+	 * @return array{total:int,offset:int,limit:int,words:string[],marks:string[],hits:array}
+	 */
+	/**
+	 * Where the last search spent its time (ms per step) and how much it handled – sent along to
+	 * the app (Server-Timing), which shows it when the hit count is tapped.
+	 *
+	 * @var array<string, int|float>
+	 */
+	public array $timing = [];
+
+	private float $lapAt = 0.0;
+
+	/** Closes the current step: its time is added under $name. */
+	private function lap(string $name): void {
+		$now = microtime(true);
+		$this->timing[$name] = ($this->timing[$name] ?? 0) + round(($now - $this->lapAt) * 1000);
+		$this->lapAt = $now;
+	}
+
+	public function search(string $uid, array $p): array {
+		// Google-like input (1.1.1.99, QueryParser): filter parts in the search field take the place
+		// of the same filter in the menu; OR, -, brackets, AROUND, field: and ranges make alternatives
+		$parsed = (new QueryParser())->parse(trim((string)($p['q'] ?? '')));
+		[$p, $note] = $this->applyOverrides($p, $parsed['overrides']);
+		$p['q'] = $parsed['rest'];
+		$this->adv = $parsed['advanced'] ? $parsed['branches'] : null;
+		$this->advSets = [];
+		$this->atomSets = [];
+		$this->ocrSet = null;
+		$this->ocrUid = $uid;
+		$r = $this->run($uid, $p);
+		if ($note !== []) {
+			$r['override'] = $note;
+		}
+		return $r;
+	}
+
+	/** @var array<int,bool>|null files that went through text recognition (filter "OCR", 1.1.1.106) */
+	private ?array $ocrSet = null;
+
+	private function ocrIds(): array {
+		if ($this->ocrSet === null) {
+			$this->ocrSet = [];
+			try {
+				$this->ocrSet = \OCP\Server::get(OcrService::class)->doneOrFailed($this->ocrUid);
+			} catch (\Throwable $e) {
+			}
+		}
+		return $this->ocrSet;
+	}
+
+	private string $ocrUid = '';
+
+	/** @var list<list<array{not:bool, a:array}>>|null alternatives of the advanced input (QueryParser) */
+	private ?array $adv = null;
+	/** @var array<int, array<int,int>|null> candidates per alternative */
+	private array $advSets = [];
+	/** @var array<string, array<int,int>|null> files per word or pattern (null: no restriction) */
+	private array $atomSets = [];
+
+	/**
+	 * ext:, typ:, ordner:, after:, before: from the search field instead of the filter menu's kind,
+	 * folder and period; the rest of the filter stays (tag, favourites, sorting, music fields).
+	 * @return array{0:array, 1:array} the request changed, and what was taken (shown above the list)
+	 */
+	private function applyOverrides(array $p, array $o): array {
+		$note = [];
+		if (!empty($o['kinds']) || !empty($o['ext'])) {
+			// the conditions of the filter stay ("names", "unread", "pinned"), its kind goes
+			$keep = array_values(array_intersect(self::typeList((string)($p['type'] ?? '')), ['names', 'unread', 'ocr', 'pinned']));
+			$kinds = array_values(array_unique($o['kinds'] ?? []));
+			$p['type'] = implode(',', array_merge($kinds, $keep));
+			$p['ext'] = array_values(array_unique($o['ext'] ?? []));
+			// music with its fields only stays when music is what was typed
+			if (!in_array('audio', $kinds, true)) {
+				unset($p['afield'], $p['album']);
+			}
+			$note['type'] = array_merge($kinds, array_map(fn ($x) => '.' . $x, $p['ext']));
+		}
+		// typ:ocr (1.1.1.107): the same as the filter "OCR", added to what the filter chose
+		if (!empty($o['conds'])) {
+			$list = self::typeList((string)($p['type'] ?? ''));
+			foreach ($o['conds'] as $c) {
+				if (!in_array($c, $list, true)) {
+					$list[] = $c;
+				}
+			}
+			$p['type'] = implode(',', $list);
+			$note['type'] = array_merge($note['type'] ?? [], array_map('strtoupper', $o['conds']));
+		}
+		if (isset($o['folder'])) {
+			$p['folder'] = $o['folder'] === '/' ? '' : $o['folder'];
+			$p['children'] = '';
+			$note['folder'] = $o['folder'];
+		}
+		foreach (['from', 'to'] as $k) {
+			if (isset($o[$k])) {
+				$p[$k] = $o[$k];
+				$note[$k] = $o[$k];
+			}
+		}
+		return [$p, $note];
+	}
+
+	private function run(string $uid, array $p): array {
+		$this->timing = [];
+		$favRev = PinService::rev();   // before the favourites are read (PinService::rev)
+		$this->pinned = $this->pins->of($uid);
+		$this->lapAt = microtime(true);
+		// "Pinned" in the filter (1.1.0.29): the pinned entries first, then all others – each in the
+		// chosen order; it no longer limits the list to pinned entries
+		$kindsAsked = self::typeList((string)($p['type'] ?? ''));
+		// "Favorites only" below "Favorites" (1.1.1.63, Jo): then "pinned" stays a condition of the list
+		// (IndexStore::recentDocs, matches) – only favourites, in the chosen order
+		$favOnly = in_array('pinned', $kindsAsked, true) && ($p['fav'] ?? '') === 'only';
+		$this->pinFirst = !$favOnly && in_array('pinned', $kindsAsked, true) && $this->pinned !== [];
+		if (!$favOnly) {
+			$p['type'] = implode(',', array_diff($kindsAsked, ['pinned']));
+		}
+		$this->coversOn = $this->covers !== null && $this->covers->enabled($uid);
+		$q = trim((string)($p['q'] ?? ''));
+		$limit = max(1, min(100, (int)($p['limit'] ?? 30)));
+		$offset = max(0, (int)($p['offset'] ?? 0));
+		$sort = in_array($p['sort'] ?? '', ['score', 'date', 'date_asc', 'name', 'name_desc'], true) ? $p['sort'] : 'score';
+		$capped = false;
+		// music (1.1.0.73): "Artist" and "Album" list albums; an album opened like a folder shows its songs
+		$music = in_array('audio', $kindsAsked, true);
+		$albumKey = $music ? trim((string)($p['album'] ?? '')) : '';
+		$afield = $music ? (string)($p['afield'] ?? '') : '';
+		$albumList = $albumKey === '' && in_array($afield, ['artist', 'album'], true);
+
+		// Text in quotes is a phrase: these words, in this order, next to each other.
+		$phrases = [];
+		$rest = preg_replace_callback('/["„“”«»]([^"„“”«»]*)["„“”«»]?/u', function ($m) use (&$phrases) {
+			if (preg_match('/[\p{L}\p{N}]/u', $m[1])) {
+				$phrases[] = trim($m[1]);
+			}
+			return ' ';
+		}, $q) ?? $q;
+		$phrases = array_values(array_unique($phrases));
+
+		// Terms with * or ? are wildcard patterns, everything else goes through the word index.
+		$plain = [];
+		$patterns = [];
+		foreach (preg_split('/\s+/u', $rest, -1, PREG_SPLIT_NO_EMPTY) as $t) {
+			$t = trim($t, "\"'");
+			if (strpbrk($t, '*?') === false) {
+				$plain[] = $t;
+			} elseif (preg_match('/[^*?]/u', $t)) {   // "*" alone means "anything" – no condition
+				$patterns[] = mb_strtolower($t, 'UTF-8');
+			}
+		}
+		$patterns = array_values(array_unique($patterns));
+		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
+		$scores = [];
+		if ($albumKey !== '' && $words === [] && $patterns === [] && $phrases === []) {
+			// an album opened (1.1.0.74): the files with its name's words, from the word index – not
+			// the newest entries, where an older album was missing ("0+ Titel")
+			if ($sort === 'score') {
+				$sort = 'date';
+			}
+			$name = explode("\n", $albumKey)[0];
+			if ($this->tokenizer->words(str_replace(['*', '?'], ' ', $name)) === []) {
+				// a name without words to look up ("#1's", "21", "X"; 1.1.1.30, Jo: 10–20 s): not the
+				// text of all files searched for it, but this user's music – the songs of this album
+				foreach ($this->store->audioRows($uid) as $row) {
+					if (self::albumKeyOf(AudioTags::slots((string)$row['content']), (string)$row['path']) === $albumKey) {
+						$scores[(int)$row['file_id']] = 10;
+					}
+				}
+			} else {
+				$scores = $this->phraseCandidates($name);
+			}
+		} elseif ($this->adv !== null) {
+			if ($sort === 'score' && $words === [] && $patterns === [] && $phrases === []) {
+				$sort = 'date';
+			}
+			$scores = $this->advScores($uid, $p, $sort, $capped);
+		} elseif ($words === [] && $patterns === [] && $phrases === []) {
+			if ($q !== '' && preg_match('/[^*?\s]/u', $q)) {
+				// Only stopwords or single characters typed: nothing sensible to find.
+				return ['total' => 0, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [], 'hits' => []];
+			}
+			if ($sort === 'score') {
+				$sort = 'date';
+			}
+			// Without words: the first 2 000 entries in the chosen order straight from the database
+			// (so "oldest first" really starts with the oldest, "Z–A" with Z …).
+			// One more than shown tells whether there are more ("2 000+").
+			// children: the app opened a folder – show what is IN it, like a file browser.
+			if (!empty($p['children']) && trim((string)($p['folder'] ?? ''), '/') !== '') {
+				return $this->browse($uid, $p, $sort, $offset, $limit);
+			}
+			// all albums need all songs, not only the newest 2 000
+			$all = $albumList;
+			$recent = $this->store->recentDocs($uid, $all ? self::MAX_SONGS : self::MAX_RECENT + 1, (string)($p['type'] ?? ''), $sort,
+				(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
+				false, array_keys($this->pinned), (array)($p['ext'] ?? []));
+			$this->lap('list');
+			if (!$all && count($recent) > self::MAX_RECENT) {
+				$capped = true;
+				$recent = array_slice($recent, 0, self::MAX_RECENT, true);
+			}
+			// pinned entries come first – also those older than the newest 2 000 (1.1.0.27)
+			if ($this->pinFirst) {
+				$type = (string)($p['type'] ?? '');
+				$recent += $this->store->recentDocs($uid, count($this->pinned), $type === '' ? 'pinned' : $type . ',pinned', $sort,
+					(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
+					false, array_keys($this->pinned));
+			}
+			foreach ($recent as $id => $row) {
+				$scores[$id] = (int)$row['mtime'];
+			}
+		} else {
+			$scores = null;
+			// Phrases: first narrow down by their words, the exact order is checked further below.
+			foreach ($phrases as $ph) {
+				$phScores = $this->phraseCandidates($ph);
+				$scores = $scores === null ? $phScores : $this->intersect($scores, $phScores);
+				if ($scores === []) {
+					break;
+				}
+			}
+			// Wildcard terms (each narrows the candidates like a word does).
+			foreach ($scores === [] ? [] : $patterns as $pat) {
+				$patScores = $this->patternScores($pat);
+				$scores = $scores === null ? $patScores : $this->intersect($scores, $patScores);
+				if ($scores === []) {
+					break;
+				}
+			}
+			foreach ($scores === [] ? [] : $words as $word) {
+				$m = $this->matchWord($word);
+				if ($m['exact'] === [] && $m['prefix'] === []) {
+					$scores = [];
+					break;
+				}
+				$wordScores = $this->store->postings($m['exact']);
+				foreach ($this->store->postings($m['prefix']) as $f => $w) {
+					// Prefix matches count half, exact stems rank first.
+					$wordScores[$f] = max($wordScores[$f] ?? 0, intdiv($w, 2) + 1);
+				}
+				$scores = $scores === null ? $wordScores : $this->intersect($scores, $wordScores);
+				if ($scores === []) {
+					break;
+				}
+			}
+			$scores ??= [];
+		}
+
+		$this->lap('words');
+		$this->timing['n_cand'] = count($scores);
+		arsort($scores);
+		// an album's songs and the list of all albums are never cut off
+		if (count($scores) > self::MAX_CANDIDATES && $albumKey === '' && !($albumList && $words === [] && $patterns === [] && $phrases === [])) {
+			$capped = true;
+			$scores = array_slice($scores, 0, self::MAX_CANDIDATES, true);
+		}
+
+		$pAll = $p;
+		$pAll['type'] = '';
+		// Counts per kind only for real searches (an empty search lists only the newest entries of one kind).
+		$counting = $words !== [] || $patterns !== [] || $phrases !== [] || $this->adv !== null;
+		$typeCounts = [];
+		$docs = $this->store->docs(array_keys($scores));
+		if ($this->adv !== null) {
+			$scores = $this->advKeep($scores, $docs, in_array('names', self::typeList((string)($p['type'] ?? '')), true));
+		} elseif ($phrases !== []) {
+			$scores = $this->keepPhraseHits($scores, $docs, $phrases);
+		}
+		$this->lap('docs');
+		$userFolder = null;
+		$foreignChecked = 0;
+		$hits = [];
+		foreach ($scores as $fileId => $score) {
+			$d = $docs[$fileId] ?? null;
+			if ($d === null) {
+				continue;
+			}
+			// Owner's exclude list – also hides entries recorded before a pattern existed.
+			if ($this->excludes->isExcluded((string)$d['owner'], (string)$d['path'])) {
+				continue;
+			}
+			$path = (string)$d['path'];
+			$shared = false;
+			if ($d['owner'] !== $uid) {
+				if ($foreignChecked >= self::MAX_FOREIGN) {
+					continue;
+				}
+				$foreignChecked++;
+				$userFolder ??= $this->root->getUserFolder($uid);
+				$nodes = $userFolder->getById((int)$fileId);
+				if ($nodes === []) {
+					continue;
+				}
+				$rel = $userFolder->getRelativePath($nodes[0]->getPath());
+				if ($rel === null) {
+					continue;
+				}
+				$path = $rel;
+				$shared = true;
+			}
+			[$type, $thumb] = $this->kindOf($d, $path);
+			$terms = $this->adv !== null ? [] : array_merge($words, $patterns);
+			$phrasesCheck = $this->adv !== null ? [] : $phrases;
+			// Count per kind (for the "Art" list) with all other filters applied …
+			if (!$this->passes($pAll, $type, $path, $d, $terms, $phrasesCheck)) {
+				continue;
+			}
+			if ($counting) {
+				$typeCounts[''] = ($typeCounts[''] ?? 0) + 1;
+				$typeCounts[$type] = ($typeCounts[$type] ?? 0) + 1;
+				if ($type === 'image' || $type === 'video') {
+					$typeCounts['media'] = ($typeCounts['media'] ?? 0) + 1;
+				}
+				if ($this->passes(['type' => 'names'] + $pAll, $type, $path, $d, $terms, $phrasesCheck)) {
+					$typeCounts['names'] = ($typeCounts['names'] ?? 0) + 1;
+				}
+				if (IndexStore::reason((int)$d['status'], null) !== null) {
+					$typeCounts['unread'] = ($typeCounts['unread'] ?? 0) + 1;
+				}
+				if (isset($this->pinned[(int)$fileId])) {
+					$typeCounts['pinned'] = ($typeCounts['pinned'] ?? 0) + 1;
+				}
+				if (isset($this->ocrIds()[(int)$fileId])) {
+					$typeCounts['ocr'] = ($typeCounts['ocr'] ?? 0) + 1;
+				}
+			}
+			// … then the chosen kind.
+			if ((($p['type'] ?? '') !== '' || !empty($p['ext'])) && !$this->passes($p, $type, $path, $d, $terms, $phrasesCheck)) {
+				continue;
+			}
+			$hits[] = [
+				'fileId' => (int)$fileId,
+				'name' => (string)$d['name'],
+				'path' => $path,
+				'type' => $type,
+				'mime' => (string)$d['mimetype'],
+				'size' => (int)$d['size'],
+				'mtime' => (int)$d['mtime'],
+				'title' => $d['title'] !== null && $d['title'] !== '' ? (string)$d['title'] : null,
+				'tags' => $d['tags'] ? array_values(array_filter(explode(',', (string)$d['tags']))) : [],
+				'status' => (int)$d['status'],
+				'shared' => $shared,
+				'owner' => $shared ? (string)$d['owner'] : null,
+				'score' => $words === [] ? 0 : (int)$score,
+				'thumb' => $thumb,
+				'why' => IndexStore::reason((int)$d['status'], $d['note'] ?? null),
+				'pinned' => isset($this->pinned[(int)$fileId]),
+			];
+		}
+
+		$this->lap('check');
+		$this->timing['n_hits'] = count($hits);
+		$this->timing['n_shared'] = $foreignChecked;
+		match ($sort) {
+			'date' => usort($hits, fn ($a, $b) => $b['mtime'] <=> $a['mtime']),
+			'date_asc' => usort($hits, fn ($a, $b) => $a['mtime'] <=> $b['mtime']),
+			'name' => usort($hits, fn ($a, $b) => strnatcasecmp($a['name'], $b['name'])),
+			'name_desc' => usort($hits, fn ($a, $b) => strnatcasecmp($b['name'], $a['name'])),
+			default => $hits = $this->literalFirst($hits, $words),
+		};
+		// Filter "Pinned": pinned entries at the top of the list (1.1.0.27/29), among themselves in the
+		// chosen order too (usort and the filters keep the order: a stable split)
+		if ($this->pinFirst) {
+			$hits = array_merge(
+				array_values(array_filter($hits, fn ($h) => $h['pinned'])),
+				array_values(array_filter($hits, fn ($h) => !$h['pinned']))
+			);
+		}
+
+		$albumFavs = null;
+		if ($albumKey !== '') {
+			// an album opened (1.1.0.73): its songs only, in their order on the album
+			$hits = $this->albumOrder($this->albumSongs($hits, $albumKey));
+			// how many of them are favourites (1.1.1.36): the album's star in the app and on the page
+			$albumFavs = ['favs' => count(array_filter($hits, fn ($h) => !empty($h['pinned']))), 'count' => count($hits),
+				// all its songs and which are favourites (1.1.1.56): the app and page count the star from them
+				'ids' => array_values(array_map(fn ($h) => (int)$h['fileId'], $hits)),
+				'pins' => array_values(array_map(fn ($h) => (int)$h['fileId'], array_filter($hits, fn ($h) => !empty($h['pinned']))))];
+		} else {
+			// music: the words in one of its tags only ("Title", "Artist", "Album" with "Music & audio")
+			if ($afield !== '') {
+				$hits = $this->audioFieldFilter($hits, $afield, $words, $patterns, $phrases);
+			}
+			$noWords = $words === [] && $patterns === [] && $phrases === [];
+			// music: the songs of one album together, in their order on the album (1.1.0.72) – "Title"
+			// without words: the titles A–Z instead (1.1.1.4)
+			if ($afield === 'title' && $noWords) {
+				$hits = $this->titleOrder($hits);
+			} else {
+				$hits = $this->albumOrder($hits);
+			}
+			if ($albumList) {
+				// "Artist", "Album": one entry per album; without words A–Z: by artist (Jo 04.12.2026),
+				// by album name (1.1.1.4)
+				$hits = $this->albumHits($hits, $sort, $noWords ? $afield : '');
+			}
+		}
+		// the letters of the A–Z bar (1.1.1.4): where each first letter starts in the whole list
+		$alpha = null;
+		if ($albumKey === '' && in_array($afield, ['artist', 'album', 'title'], true)) {
+			[$hits, $alpha] = $this->alphaIndex($hits, $afield, $words === [] && $patterns === [] && $phrases === []);
+		}
+
+		// Only what still exists is shown: an entry whose file is gone (deleted, moved to the trash
+		// without Fundus being told) leaves the index here and the next one moves up.
+		$this->lap('sort');
+		$total = count($hits);
+		// the list after the search field was emptied (1.1.1.11, Jo): it starts around the entry that
+		// was at the top before – 'a:' album key or 'f:' file id – instead of at its beginning
+		$at = (string)($p['at'] ?? '');
+		if ($at !== '' && $offset === 0) {
+			foreach ($hits as $n => $h) {
+				if (($h['type'] === 'album' ? 'a:' . $h['album']['key'] : 'f:' . $h['fileId']) === $at) {
+					$offset = max(0, $n - 20);
+					break;
+				}
+			}
+		}
+		$page = [];
+		$i = $offset;
+		$home = null;
+		while (count($page) < $limit && $i < count($hits)) {
+			$h = $hits[$i++];
+			if (!$h['shared']) {
+				try {
+					$home ??= $this->root->getUserFolder($uid);
+					$gone = $home->getById((int)$h['fileId']) === [];
+				} catch (\Throwable $e) {
+					$gone = false;   // when in doubt: show it
+				}
+				if ($gone) {
+					$this->store->removeDoc((int)$h['fileId']);
+					$total--;
+					continue;
+				}
+			}
+			$page[] = $h;
+		}
+		$this->lap('page');
+		$contents = $this->store->contents(array_column($page, 'fileId'));
+		$this->lap('texts');
+		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);
+		$qStems = [];
+		foreach ($words as $w) {
+			$qStems[$w] = $this->tokenizer->stems($w);
+		}
+		foreach ($page as &$h) {
+			if ($h['type'] === 'audio') {
+				// the song's album (1.1.1.56): the album's star switches it in the app and page at once
+				$h['ak'] = self::albumKeyOf(AudioTags::slots((string)($contents[$h['fileId']] ?? '')), $h['path']);
+			}
+			if ($h['type'] === 'audio' && $h['thumb'] !== '@') {
+				$ak = $h['ak'];
+				// a song without a cover of its own: the cover of another song of its album (1.1.1.9, Jo:
+				// only the first song of an album carried it)
+				$sib = $ak === null ? null : $this->albumCover((string)($h['owner'] ?? $uid), $h['path'], $ak);
+				if ($sib !== null) {
+					$h['thumb'] = '@';
+					$h['coverId'] = $sib['id'];
+					$h['cover'] = 's' . $sib['mtime'];   // in the picture's address: a changed cover loads anew
+				} elseif ($ak !== null && $this->coversOn && ($v = $this->covers->version($ak)) !== null) {
+					$h['thumb'] = '@';
+					$h['cover'] = 'o' . $v;   // in the picture's address: a new or removed one loads anew
+				}
+			}
+			$h['marks'] = $this->hitMarks(($contents[$h['fileId']] ?? '') . ' ' . $h['name'] . ' ' . ($h['title'] ?? ''), $qStems);
+			// the text piece shows where it matched – also when only another form of the word did
+			$h['snippet'] = $h['type'] === 'album'
+				? $h['album']['year']
+				: ($h['type'] === 'audio'
+				? AudioTags::pretty((string)($contents[$h['fileId']] ?? ''))   // music: its tags as one line
+				: $this->snippet($contents[$h['fileId']] ?? '', array_merge($words, $patterns, $h['marks']), $phrases));
+			// a clip without picture: the start of its text, for the little page in its place
+			if ($h['type'] === 'clip' && empty($h['thumb'])) {
+				$h['lead'] = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $contents[$h['fileId']] ?? '')), 0, 400, 'UTF-8');
+			}
+		}
+		unset($h);
+		$this->lap('snippets');
+
+		// Words and their stems, for highlighting ("rechnungen" also marks "Rechnung"); patterns as they are.
+		$marks = array_merge($words, $patterns);
+		foreach ($words as $w) {
+			foreach ($this->tokenizer->stems($w) as $s) {
+				if (mb_strlen($s, 'UTF-8') >= 3) {
+					$marks[] = $s;
+				}
+			}
+		}
+		// Phrases are marked as a whole (the page joins their words across spaces and line breaks).
+		$marks = array_values(array_unique(array_merge($phrases, $marks)));
+
+		// more: the list was cut off – there are more than "total" (shown as "2 000+").
+		return ['total' => $total, 'more' => $capped, 'offset' => $offset, 'limit' => $limit, 'words' => $words, 'marks' => $marks,
+			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev];
+	}
+
+	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */
+	public function albumFileIds(string $uid, string $albumKey): array {
+		$ids = [];
+		for ($offset = 0; $offset < 5000; $offset += 100) {
+			$r = $this->search($uid, ['type' => 'audio', 'album' => $albumKey, 'limit' => 100, 'offset' => $offset, 'sort' => 'date']);
+			foreach ($r['hits'] as $h) {
+				if ((int)$h['fileId'] > 0) {
+					$ids[] = (int)$h['fileId'];
+				}
+			}
+			if ($offset + 100 >= (int)$r['total']) {
+				break;
+			}
+		}
+		return array_values(array_unique($ids));
+	}
+
+	/** Sort key: lower case, accents gone ("Ärzte" by A), leading quotes and brackets ignored. */
+	private static function alphaKey(string $s): string {
+		$s = trim($s);
+		$t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+		if (is_string($t) && $t !== '') {
+			$s = $t;
+		}
+		return strtolower(ltrim($s, " \t\"'`´‘’“”„«»([{<¡¿-_.,:;!?*~^"));
+	}
+
+	/** The letter of the A–Z bar: A–Z, anything else '#'. */
+	private static function alphaLetter(string $s): string {
+		$c = strtoupper(substr(self::alphaKey($s), 0, 1));
+		return $c >= 'A' && $c <= 'Z' && strlen($c) === 1 ? $c : '#';
+	}
+
+	/** "Title" without words (1.1.1.4): the songs A–Z by their title (the file name without one). */
+	private function titleOrder(array $hits): array {
+		$texts = $this->store->contents(array_column(array_filter($hits, fn ($h) => $h['type'] === 'audio'), 'fileId'));
+		$key = [];
+		foreach ($hits as $i => $h) {
+			$t = trim(AudioTags::slots((string)($texts[$h['fileId']] ?? ''))[0]);
+			$key[$i] = self::alphaKey($t !== '' ? $t : $h['name']);
+		}
+		uksort($hits, fn ($a, $b) => strnatcmp($key[$a], $key[$b]) ?: strnatcasecmp($hits[$a]['name'], $hits[$b]['name']));
+		return array_values($hits);
+	}
+
+	/**
+	 * The A–Z bar (1.1.1.4): each entry's letter by the field asked for (artist, album, title), the
+	 * first entry of each letter marked (a small heading in the list – only when the list runs A–Z,
+	 * that is without words) and where each letter starts.
+	 *
+	 * @return array{0: array, 1: array<string,int>}
+	 */
+	private function alphaIndex(array $hits, string $field, bool $sorted): array {
+		$songs = array_filter($hits, fn ($h) => $h['type'] === 'audio');
+		$texts = $songs === [] ? [] : $this->store->contents(array_column($songs, 'fileId'));
+		$alpha = [];
+		foreach ($hits as $i => $h) {
+			if ($h['type'] === 'album') {
+				$v = $field === 'artist' ? $h['album']['artist'] : $h['name'];
+			} else {
+				$sl = AudioTags::slots((string)($texts[$h['fileId']] ?? ''));
+				$v = trim($field === 'artist' ? ($sl[3] !== '' ? $sl[3] : $sl[1]) : ($field === 'album' ? $sl[2] : $sl[0]));
+				if ($v === '') {
+					$v = $h['name'];
+				}
+			}
+			$l = self::alphaLetter((string)$v);
+			$hits[$i]['letter'] = $l;
+			if (!isset($alpha[$l])) {
+				$alpha[$l] = $i;
+				if ($sorted) {
+					$hits[$i]['letterFirst'] = true;
+				}
+			}
+		}
+		return [$hits, $alpha];
+	}
+
+	/**
+	 * Candidates for a phrase: files containing all its words (same word stem, any order).
+	 * A phrase without searchable words ("to be") falls back to a text search in names and contents.
+	 *
+	 * @return array<int,int> file_id => score
+	 */
+	private function phraseCandidates(string $ph): array {
+		$words = array_values(array_unique($this->tokenizer->words(str_replace(['*', '?'], ' ', $ph))));
+		if ($words === []) {
+			$out = [];
+			foreach ($this->store->docsByText(mb_strtolower($ph, 'UTF-8')) as $id) {
+				$out[$id] = 10;
+			}
+			return $out;
+		}
+		$scores = null;
+		foreach ($words as $w) {
+			$m = $this->matchWord($w);
+			$ws = $this->store->postings($m['exact']);
+			if ($ws === []) {   // only the stem as a prefix (e.g. a word cut by the stemmer)
+				$ws = $this->store->postings($m['prefix']);
+			}
+			$scores = $scores === null ? $ws : $this->intersect($scores, $ws);
+			if ($scores === []) {
+				return [];
+			}
+		}
+		// A phrase is a strong signal: rank its hits higher than loose word matches.
+		return array_map(fn ($s) => $s * 2, $scores ?? []);
+	}
+
+	/**
+	 * Keeps only files where every phrase occurs word for word (in name, path, title or text).
+	 * Texts are fetched in small portions, so large result sets do not fill the memory.
+	 */
+	private function keepPhraseHits(array $scores, array $docs, array $phrases): array {
+		$res = array_map(fn ($ph) => $this->phraseRegex($ph), $phrases);
+		$out = [];
+		foreach (array_chunk(array_keys($scores), 100) as $chunk) {
+			$texts = $this->store->contents($chunk);
+			foreach ($chunk as $id) {
+				$d = $docs[$id] ?? null;
+				if ($d === null) {
+					continue;
+				}
+				$hay = $d['name'] . "\n" . $d['path'] . "\n" . ($d['title'] ?? '') . "\n" . ($texts[$id] ?? '');
+				foreach ($res as $re) {
+					if (!preg_match($re, $hay)) {
+						continue 2;
+					}
+				}
+				$out[$id] = $scores[$id];
+			}
+		}
+		return $out;
+	}
+
+	/** "We live here" → the words in this order, separated only by spaces, punctuation or line breaks. */
+	public function phraseRegex(string $ph): string {
+		$parts = preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$one = function (string $part): string {
+			$x = '';
+			foreach (preg_split('//u', $part, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+				$x .= match ($ch) {
+					'*' => '[\p{L}\p{N}]*',
+					'?' => '[\p{L}\p{N}]',
+					default => preg_quote($ch, '~'),
+				};
+			}
+			return $x;
+		};
+		$sep = '[^\p{L}\p{N}]+';
+		$re = '';
+		$words = 0;
+		foreach ($parts as $n => $part) {
+			if ($part === '*' && count($parts) > 1) {
+				// "a * b" (1.1.1.99, as at Google): a * of its own stands for one or more whole words
+				$re .= $n === 0 ? '(?:[\p{L}\p{N}]+' . $sep . ')+' : '(?:' . $sep . '[\p{L}\p{N}]+)+';
+				continue;
+			}
+			$prevStar = $n > 0 && $parts[$n - 1] === '*';
+			$re .= ($n === 0 || ($prevStar && $n - 1 === 0) ? '' : $sep) . $one($part);
+			$words++;
+		}
+		return '~(?<![\p{L}\p{N}])' . $re . '(?![\p{L}\p{N}])~iu';
+	}
+
+	/**
+	 * Candidates of the advanced input: per alternative the files of its positive conditions from
+	 * the word index (ANDed), all alternatives together (ORed). An alternative without such a
+	 * condition ("-telekom", "100..500" alone) starts from the newest entries, as an empty search.
+	 * @return array<int,int> file id → score
+	 */
+	private function advScores(string $uid, array $p, string $sort, bool &$capped): array {
+		$all = [];
+		foreach ($this->adv as $b => $branch) {
+			$set = null;
+			$ranges = [];
+			foreach ($branch as $lit) {
+				if ($lit['not']) {
+					continue;
+				}
+				$a = $lit['a'];
+				if ($a['k'] === 'range') {
+					$ranges[] = $a;
+					continue;
+				}
+				$x = $this->atomCandidates($a);
+				if ($x === null) {
+					continue;
+				}
+				$set = $set === null ? $x : $this->intersect($set, $x);
+				if ($set === []) {
+					break;
+				}
+			}
+			if ($set === null && $ranges !== []) {
+				// only a number range: the numbers in the index between its ends
+				$set = [];
+				foreach ($this->store->postings($this->store->numberTerms($ranges[0]['lo'], $ranges[0]['hi'])) as $f => $w) {
+					$set[$f] = $w;
+				}
+			}
+			if ($set === null) {
+				$recent = $this->store->recentDocs($uid, self::MAX_RECENT + 1, (string)($p['type'] ?? ''), $sort,
+					(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
+					false, array_keys($this->pinned), (array)($p['ext'] ?? []));
+				if (count($recent) > self::MAX_RECENT) {
+					$capped = true;
+					$recent = array_slice($recent, 0, self::MAX_RECENT, true);
+				}
+				$set = [];
+				foreach ($recent as $id => $row) {
+					$set[$id] = 1;
+				}
+			}
+			$this->advSets[$b] = $set;
+			foreach ($set as $f => $sc) {
+				$all[$f] = max($all[$f] ?? 0, $sc);
+			}
+		}
+		return $all;
+	}
+
+	/** Files that may hold a condition, from the word index; null: no restriction from it. */
+	private function atomCandidates(array $a): ?array {
+		return match ($a['k']) {
+			'word' => $this->wordSet($a['v']),
+			'phrase' => $this->phraseSet($a['v']),
+			'field' => $a['phrase'] ? $this->phraseSet($a['v']) : $this->wordSet($a['v']),
+			'near' => ($x = $this->wordSet($a['a'])) === null ? $this->wordSet($a['b'])
+				: (($y = $this->wordSet($a['b'])) === null ? $x : $this->intersect($x, $y)),
+			default => null,
+		};
+	}
+
+	private function phraseSet(string $ph): ?array {
+		$key = '"' . $ph;
+		if (!array_key_exists($key, $this->atomSets)) {
+			$this->atomSets[$key] = trim(str_replace('*', '', $ph)) === '' ? null : $this->phraseCandidates($ph);
+		}
+		return $this->atomSets[$key];
+	}
+
+	/** A word (with its word beginnings, as the plain search) or a wildcard term. */
+	private function wordSet(string $w): ?array {
+		$key = 'w' . mb_strtolower($w, 'UTF-8');
+		if (array_key_exists($key, $this->atomSets)) {
+			return $this->atomSets[$key];
+		}
+		if (strpbrk($w, '*?') !== false) {
+			$set = preg_match('/[^*?]/u', $w) ? $this->patternScores(mb_strtolower($w, 'UTF-8')) : null;
+		} else {
+			$ws = $this->tokenizer->words($w);
+			$set = null;
+			foreach ($ws as $x) {
+				$m = $this->matchWord($x);
+				$one = $this->store->postings($m['exact']);
+				foreach ($this->store->postings($m['prefix']) as $f => $wt) {
+					$one[$f] = max($one[$f] ?? 0, intdiv($wt, 2) + 1);
+				}
+				$set = $set === null ? $one : $this->intersect($set, $one);
+			}
+		}
+		return $this->atomSets[$key] = $set;
+	}
+
+	/**
+	 * The advanced input checked file by file: it stays when one alternative holds – each of its
+	 * conditions true (or, marked "not", false). Texts are read in small portions, only if needed.
+	 */
+	private function advKeep(array $scores, array $docs, bool $namesOnly): array {
+		$needText = false;
+		foreach ($this->adv as $branch) {
+			foreach ($branch as $lit) {
+				$k = $lit['a']['k'];
+				if (in_array($k, ['phrase', 'near', 'range'], true) || ($k === 'field' && $lit['a']['f'] === 'text')) {
+					$needText = true;
+				}
+			}
+		}
+		$out = [];
+		foreach (array_chunk(array_keys($scores), 100) as $chunk) {
+			$texts = $needText && !$namesOnly ? $this->store->contents($chunk) : [];
+			foreach ($chunk as $id) {
+				$d = $docs[$id] ?? null;
+				if ($d === null) {
+					continue;
+				}
+				$text = (string)($texts[$id] ?? '');
+				foreach ($this->adv as $b => $branch) {
+					if (!isset($this->advSets[$b][$id])) {
+						continue;
+					}
+					foreach ($branch as $lit) {
+						// a word without a meaning of its own ("der", one letter) is no condition – also not as "-der"
+						if ($lit['a']['k'] === 'word' && !$namesOnly && $this->wordSet($lit['a']['v']) === null) {
+							continue;
+						}
+						if ($this->holds($lit['a'], (int)$id, $d, $text, $namesOnly) === $lit['not']) {
+							continue 2;
+						}
+					}
+					$out[$id] = $scores[$id];
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** One condition for one file. */
+	private function holds(array $a, int $id, array $d, string $text, bool $namesOnly): bool {
+		$name = (string)$d['name'];
+		$hay = $namesOnly ? $name : $name . "\n" . $d['path'] . "\n" . ($d['title'] ?? '') . "\n" . $text;
+		switch ($a['k']) {
+			case 'word':
+				if ($namesOnly) {
+					return $this->nameMatches($name, [$a['v']]);
+				}
+				$set = $this->wordSet($a['v']);
+				return $set === null || isset($set[$id]);
+			case 'phrase':
+				return (bool)preg_match($this->phraseRegex($a['v']), $hay);
+			case 'field':
+				$v = $a['v'];
+				return match ($a['f']) {
+					'title' => $a['phrase']
+						? (bool)preg_match($this->phraseRegex($v), $name . "\n" . ($d['title'] ?? ''))
+						: ($this->nameMatches($name, [$v]) || ($d['title'] !== null && $d['title'] !== '' && $this->nameMatches((string)$d['title'], [$v]))),
+					'path' => $a['phrase']
+						? (bool)preg_match($this->phraseRegex($v), (string)$d['path'])
+						: $this->nameMatches(str_replace('/', ' ', (string)$d['path']), [$v]),
+					default => !$namesOnly && (bool)preg_match($a['phrase'] ? $this->phraseRegex($v) : $this->startRegex($v), $text),
+				};
+			case 'near':
+				$x = $this->startRegex($a['a'], false);
+				$y = $this->startRegex($a['b'], false);
+				$gap = '(?:[^\p{L}\p{N}]+[\p{L}\p{N}]+){0,' . (int)$a['n'] . '}[^\p{L}\p{N}]+';
+				return (bool)preg_match('~' . $x . '[\p{L}\p{N}]*' . $gap . $y . '~iu', $hay)
+					|| (bool)preg_match('~' . $y . '[\p{L}\p{N}]*' . $gap . $x . '~iu', $hay);
+			case 'range':
+				if (preg_match_all('/(?<![\p{L}\p{N}.,])\d+(?:[.,]\d+)?(?![\p{L}])/u', $hay, $m)) {
+					foreach ($m[0] as $num) {
+						$f = (float)str_replace(',', '.', $num);
+						if ($f >= $a['lo'] && $f <= $a['hi']) {
+							return true;
+						}
+					}
+				}
+				return false;
+		}
+		return true;
+	}
+
+	/** A word as the start of a word ("rechn" finds "Rechnung"); * and ? inside a word. */
+	private function startRegex(string $w, bool $whole = true): string {
+		$x = '';
+		foreach (preg_split('//u', $w, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+			$x .= match ($ch) {
+				'*' => '[\p{L}\p{N}]*',
+				'?' => '[\p{L}\p{N}]',
+				default => preg_quote($ch, '~'),
+			};
+		}
+		$x = '(?<![\p{L}\p{N}])' . $x;
+		return $whole ? '~' . $x . '~iu' : $x;
+	}
+
+	/** Files in both lists, scores added. */
+	private function intersect(array $a, array $b): array {
+		$out = [];
+		foreach ($a as $f => $s) {
+			if (isset($b[$f])) {
+				$out[$f] = $s + $b[$f];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * A wildcard term ("rech*", "m?ller", "IMG_*.jpg", "*2014*").
+	 * Letters/digits only: matched against the words of names and contents (word index).
+	 * With other characters (. _ - …): matched against whole file and folder names.
+	 *
+	 * @return array<int,int> file_id => score
+	 */
+	private function patternScores(string $pat): array {
+		if (preg_match('/[^\p{L}\p{N}*?]/u', $pat)) {
+			$out = [];
+			foreach ($this->store->docsByNamePattern($this->globToLike($pat)) as $id) {
+				$out[$id] = 20;
+			}
+			return $out;
+		}
+		// Exact: stems that match the pattern as typed.
+		$ids = $this->store->termIdsLike([$this->globToLike($pat)]);
+		// The index holds word STEMS ("müller" → "müll", "bordkarten" → "bordkart"), so a pattern
+		// like "m?ller" or "*karte*" does not match a stem as typed. Second pass: shorten each
+		// literal part (endings are cut off by stemming), fetch those stems and keep the ones
+		// that, with a usual ending put back, match the pattern.
+		$relaxed = '';
+		foreach (preg_split('/([*?])/u', $pat, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $part) {
+			if ($part === '*' || $part === '?') {
+				$relaxed .= $part;
+			} else {
+				$len = mb_strlen($part, 'UTF-8');
+				$relaxed .= $len >= 4 ? mb_substr($part, 0, max(2, $len - 5), 'UTF-8') . '*' : $part;
+			}
+		}
+		if ($relaxed !== $pat) {
+			$re = $this->globToRegex($pat, true, true);
+			foreach ($this->store->termsLike($this->globToLike($relaxed), 5000) as $id => $term) {
+				foreach (['', 'e', 'en', 'er', 'es', 'em', 'n', 's', 'ern', 'nen', 'ung', 'ungen'] as $end) {
+					if (preg_match($re, $term . $end)) {
+						$ids[] = $id;
+						break;
+					}
+				}
+			}
+		}
+		$out = [];
+		foreach ($this->store->postings(array_values(array_unique($ids))) as $f => $w) {
+			$out[$f] = intdiv($w, 2) + 1;
+		}
+		return $out;
+	}
+
+	/** "Rech*ung?" → "rech%ung_" with LIKE's own special characters escaped. */
+	private function globToLike(string $pat): string {
+		$out = '';
+		foreach (preg_split('//u', $pat, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+			$out .= match ($ch) {
+				'*' => '%',
+				'?' => '_',
+				default => $this->store->escapeLike($ch),
+			};
+		}
+		return $out;
+	}
+
+	/** Regex for a wildcard term (for the name-only filter and the text excerpt). */
+	private function globToRegex(string $pat, bool $wholeName, bool $wholeWord = false): string {
+		$re = '';
+		foreach (preg_split('//u', $pat, -1, PREG_SPLIT_NO_EMPTY) as $ch) {
+			$re .= match ($ch) {
+				'*' => $wholeName && !$wholeWord ? '.*' : '[\p{L}\p{N}]*',
+				'?' => $wholeName && !$wholeWord ? '.' : '[\p{L}\p{N}]',
+				default => preg_quote($ch, '~'),
+			};
+		}
+		return $wholeName ? '~^' . $re . '$~iu' : '~' . $re . '~iu';
+	}
+
+	/**
+	 * Contents of one folder straight from Nextcloud (not from the index), so every subfolder and
+	 * file is there – also those Fundus has not recorded (yet). Subfolders first, then files, each
+	 * in the chosen order; type and period filters apply, the exclude list too.
+	 */
+	private function browse(string $uid, array $p, string $sort, int $offset, int $limit): array {
+		$empty = ['total' => 0, 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [], 'typeCounts' => null, 'hits' => []];
+		$folder = '/' . trim((string)$p['folder'], '/');
+		try {
+			$node = $this->root->getUserFolder($uid)->get(ltrim($folder, '/'));
+		} catch (\Throwable $e) {
+			return $empty;
+		}
+		if (!$node instanceof Folder) {
+			return $empty;
+		}
+		$list = $node->getDirectoryListing();
+		$docs = $this->store->docs(array_map(fn ($n) => (int)$n->getId(), $list));
+		$hits = [];
+		foreach ($list as $n) {
+			$name = $n->getName();
+			$path = rtrim($folder, '/') . '/' . $name;
+			if ($this->excludes->isExcluded($uid, $path)) {
+				continue;
+			}
+			$id = (int)$n->getId();
+			$isDir = $n instanceof Folder;
+			$mime = $isDir ? 'httpd/unix-directory' : (string)$n->getMimetype();
+			$doc = $docs[$id] ?? null;
+			[$type, $thumb] = !$isDir && $doc !== null ? $this->kindOf($doc, $path) : [$this->typeOf($mime, $name), null];
+			$d = ['file_id' => $id, 'name' => $name, 'tags' => (string)($doc['tags'] ?? ''), 'mtime' => (int)$n->getMTime(), 'status' => (int)($doc['status'] ?? 0)];
+			// Subfolders always show (one must be able to go on into them); files follow the filters.
+			if (!$isDir && !$this->passes(['folder' => ''] + $p, $type, $path, $d)) {
+				continue;
+			}
+			$hits[] = [
+				'fileId' => $id,
+				'name' => $name,
+				'path' => $path,
+				'type' => $type,
+				'mime' => $mime,
+				'size' => (int)$n->getSize(),
+				'mtime' => (int)$n->getMTime(),
+				'title' => $doc !== null && $doc['title'] !== null && $doc['title'] !== '' ? (string)$doc['title'] : null,
+				'tags' => $doc !== null && $doc['tags'] ? array_values(array_filter(explode(',', (string)$doc['tags']))) : [],
+				'status' => $doc !== null ? (int)$doc['status'] : 0,
+				'shared' => false,
+				'owner' => null,
+				'score' => 0,
+				'snippet' => '',
+				'thumb' => $thumb,
+				'why' => $doc !== null ? IndexStore::reason((int)$doc['status'], $doc['note'] ?? null) : null,
+				'pinned' => isset($this->pinned[$id]),
+			];
+		}
+		$cmp = match ($sort) {
+			'date_asc' => fn ($a, $b) => $a['mtime'] <=> $b['mtime'],
+			'name' => fn ($a, $b) => strnatcasecmp($a['name'], $b['name']),
+			'name_desc' => fn ($a, $b) => strnatcasecmp($b['name'], $a['name']),
+			default => fn ($a, $b) => $b['mtime'] <=> $a['mtime'],
+		};
+		// filter "Pinned": pinned entries first (1.1.0.29), then folders, each in the chosen order
+		$pf = $this->pinFirst;
+		usort($hits, fn ($a, $b) => ($pf ? ($b['pinned'] <=> $a['pinned']) : 0) ?: (($b['type'] === 'folder') <=> ($a['type'] === 'folder')) ?: $cmp($a, $b));
+		$page = array_slice($hits, $offset, $limit);
+		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
+			'typeCounts' => null, 'hits' => $this->ocrMark($page)];
+	}
+
+	/**
+	 * Music: the searched words only in one of its tags (1.1.0.66) – "Title", "Artist" or "Album" in the
+	 * filter, shown with "Music & audio" chosen. The tags are kept in the text as five slots
+	 * (AudioTags::line); a word counts where a word of the tag starts with it, as in the marks.
+	 */
+	private function audioFieldFilter(array $hits, string $field, array $words, array $patterns, array $phrases): array {
+		$slot = ['title' => [0], 'artist' => [1, 3], 'album' => [2]][$field] ?? null;
+		if ($slot === null) {
+			return $hits;
+		}
+		// a field button is AND-linked with "Music & audio" (Jo 04.12.2026): only music stays,
+		// even when other kinds (photos, texts) are ticked too
+		$hits = array_values(array_filter($hits, fn ($h) => $h['type'] === 'audio'));
+		if ($words === [] && $patterns === [] && $phrases === []) {
+			return $hits;
+		}
+		$res = [];
+		foreach (array_merge($words, $patterns) as $w) {
+			$res[] = '/(?<![\p{L}\p{N}])' . str_replace(['\*', '\?'], ['[\p{L}\p{N}._-]*', '[\p{L}\p{N}._-]'], preg_quote($w, '/')) . '/iu';
+		}
+		foreach ($phrases as $ph) {
+			$parts = array_map(fn ($x) => preg_quote($x, '/'), preg_split('/[^\p{L}\p{N}]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+			if ($parts !== []) {
+				$res[] = '/(?<![\p{L}\p{N}])' . implode('[^\p{L}\p{N}]+', $parts) . '/iu';
+			}
+		}
+		$audio = $hits;
+		$texts = $this->store->contents(array_column($audio, 'fileId'));
+		$keep = [];
+		foreach ($audio as $h) {
+			$slots = AudioTags::slots((string)($texts[$h['fileId']] ?? ''));
+			$text = implode("\n", array_map(fn ($i) => $slots[$i] ?? '', $slot));
+			$ok = $text !== '';
+			foreach ($res as $re) {
+				if (!$ok || !preg_match($re, $text)) {
+					$ok = false;
+					break;
+				}
+			}
+			if ($ok) {
+				$keep[$h['fileId']] = true;
+			}
+		}
+		return array_values(array_filter($hits, fn ($h) => isset($keep[$h['fileId']])));
+	}
+
+	/**
+	 * Which album a song belongs to: its name plus its album artist – or, without one, its folder.
+	 * Null without an album name. The same key opens the album (request parameter "album").
+	 */
+	public static function albumKeyOf(array $slots, string $path): ?string {
+		$album = trim($slots[2]);
+		if ($album === '') {
+			return null;
+		}
+		$by = trim($slots[3]) !== '' ? trim($slots[3]) : dirname($path);
+		return mb_strtolower($album . "\n" . $by, 'UTF-8');
+	}
+
+	/** @var array<string, array> songs with a cover, by folder (one search) */
+	private array $coveredDirs = [];
+
+	/**
+	 * A song of the same album with a cover in its file (the same folder, the same album): its id and
+	 * change time, or null.
+	 */
+	private function albumCover(string $owner, string $path, string $albumKey): ?array {
+		$dir = dirname($path);
+		$k = $owner . "\n" . $dir;
+		if (!isset($this->coveredDirs[$k])) {
+			$rows = $this->store->coveredInFolder($owner, $dir);
+			$texts = $rows === [] ? [] : $this->store->contents(array_column($rows, 'file_id'));
+			$list = [];
+			foreach ($rows as $r) {
+				$ak = self::albumKeyOf(AudioTags::slots((string)($texts[$r['file_id']] ?? '')), $r['path']);
+				if ($ak !== null && !isset($list[$ak])) {
+					$list[$ak] = ['id' => $r['file_id'], 'mtime' => $r['mtime']];
+				}
+			}
+			$this->coveredDirs[$k] = $list;
+		}
+		return $this->coveredDirs[$k][$albumKey] ?? null;
+	}
+
+	/** The songs of one album (albumKeyOf). */
+	private function albumSongs(array $hits, string $key): array {
+		$hits = array_values(array_filter($hits, fn ($h) => $h['type'] === 'audio'));
+		$texts = $this->store->contents(array_column($hits, 'fileId'));
+		return array_values(array_filter($hits,
+			fn ($h) => self::albumKeyOf(AudioTags::slots((string)($texts[$h['fileId']] ?? '')), $h['path']) === $key));
+	}
+
+	/**
+	 * One entry per album instead of its songs (1.1.0.73, "Artist" and "Album" with "Music & audio"):
+	 * cover, name, artist, year, number of songs. The albums keep the order of their first song (by artist A–Z, then year, for "Artist" without words);
+	 * sorted by name, by the album's name. Songs without an album follow as they are.
+	 */
+	private function albumHits(array $hits, string $sort, string $az = ''): array {
+		$texts = $this->store->contents(array_column(array_filter($hits, fn ($h) => $h['type'] === 'audio'), 'fileId'));
+		$albums = [];
+		$singles = [];
+		foreach ($hits as $h) {
+			if ($h['type'] !== 'audio') {
+				continue;
+			}
+			$sl = AudioTags::slots((string)($texts[$h['fileId']] ?? ''));
+			$k = self::albumKeyOf($sl, $h['path']);
+			if ($k === null) {
+				$singles[] = $h;
+				continue;
+			}
+			if (!isset($albums[$k])) {
+				$albums[$k] = ['rep' => $h, 'name' => trim($sl[2]), 'artist' => '', 'year' => '', 'count' => 0, 'favs' => 0, 'mtime' => 0, 'score' => 0,
+					'ids' => [], 'pins' => []];
+			}
+			$a = &$albums[$k];
+			$a['count']++;
+			$a['ids'][] = (int)$h['fileId'];   // its songs, and which are favourites (1.1.1.56)
+			if (!empty($h['pinned'])) {
+				$a['favs']++;   // the star on the album's cover: all, some (1.1.1.11)
+				$a['pins'][] = (int)$h['fileId'];
+			}
+			$a['mtime'] = max($a['mtime'], $h['mtime']);
+			$a['score'] = max($a['score'], $h['score']);
+			if ($a['artist'] === '') {
+				$a['artist'] = trim($sl[3]) !== '' ? trim($sl[3]) : trim($sl[1]);
+			}
+			if ($a['year'] === '') {
+				$a['year'] = trim($sl[4]);
+			}
+			if ($a['rep']['thumb'] !== '@' && $h['thumb'] === '@') {
+				$a['rep'] = $h;   // the cover comes from a song that has one
+			}
+			unset($a);
+		}
+		if ($az === 'album') {
+			// "Album" without words (1.1.1.4): the albums A–Z
+			uasort($albums, fn ($x, $y) => strnatcmp(self::alphaKey($x['name']), self::alphaKey($y['name']))
+				?: strnatcasecmp($x['artist'], $y['artist']));
+		} elseif ($az === 'artist') {
+			// the artists A–Z, each one's albums by year, then by name
+			uasort($albums, fn ($x, $y) => strnatcmp(self::alphaKey($x['artist']), self::alphaKey($y['artist']))
+				?: strcmp($x['year'] === '' ? '9999' : $x['year'], $y['year'] === '' ? '9999' : $y['year'])
+				?: strnatcasecmp($x['name'], $y['name']));
+		} elseif ($sort === 'name' || $sort === 'name_desc') {
+			uasort($albums, fn ($x, $y) => ($sort === 'name' ? 1 : -1) * strnatcasecmp($x['name'], $y['name']));
+		}
+		$out = [];
+		foreach ($albums as $k => $a) {
+			if ($a['rep']['thumb'] !== '@' && $this->coversOn && ($v = $this->covers->version((string)$k)) !== null) {
+				$a['rep']['thumb'] = '@';
+				$a['rep']['cover'] = 'o' . $v;
+			}
+			$out[] = array_merge($a['rep'], [
+				// shown as "Artist · Album" (Jo 04.12.2026), the last line holds the year only
+				'type' => 'album', 'mime' => '', 'name' => $a['name'],
+				'title' => $a['artist'] !== '' ? $a['artist'] . ' · ' . $a['name'] : $a['name'],
+				'mtime' => $a['mtime'], 'score' => $a['score'], 'pinned' => false, 'tags' => [], 'why' => null,
+				'album' => ['key' => $k, 'artist' => $a['artist'], 'year' => $a['year'], 'count' => $a['count'], 'favs' => $a['favs'],
+					'ids' => $a['ids'], 'pins' => $a['pins']],
+			]);
+		}
+		return array_merge($out, $singles);
+	}
+
+	/**
+	 * The songs of an album stand together in their order on the album (disc, track), where the
+	 * album's first song stands in the chosen order – so the albums keep the search order among
+	 * themselves (Jo 04.12.2026). An album is its name plus its album artist (or, without one, its
+	 * folder); songs without an album and everything else stay where they are. An album's favourites
+	 * keep their place in it; only with the filter "Favourites" they stay apart (at the top of the list).
+	 */
+	private function albumOrder(array $hits): array {
+		$ids = [];
+		foreach ($hits as $h) {
+			if ($h['type'] === 'audio') {
+				$ids[] = $h['fileId'];
+			}
+		}
+		if (count($ids) < 2) {
+			return $hits;
+		}
+		$texts = $this->store->contents($ids);
+		$groups = [];
+		$keyOf = [];
+		$place = [];
+		foreach ($hits as $i => $h) {
+			if ($h['type'] !== 'audio') {
+				continue;
+			}
+			$line = (string)($texts[$h['fileId']] ?? '');
+			$k = self::albumKeyOf(AudioTags::slots($line), $h['path']);
+			if ($k === null) {
+				continue;
+			}
+			if ($this->pinFirst) {
+				$k = ($h['pinned'] ? '1' : '0') . $k;   // "Favourites": they stay at the top of the list
+			}
+			$groups[$k][] = $i;
+			$keyOf[$i] = $k;
+			$place[$i] = AudioTags::place($line) ?: PHP_INT_MAX;   // unknown place: at the album's end
+		}
+		$out = [];
+		$done = [];
+		foreach ($hits as $i => $h) {
+			$k = $keyOf[$i] ?? null;
+			if ($k === null) {
+				$out[] = $h;
+				continue;
+			}
+			if (isset($done[$k])) {
+				continue;
+			}
+			$done[$k] = true;
+			$g = $groups[$k];
+			// favourites stay at their place on the album (Jo 04.12.2026)
+			usort($g, fn ($a, $b) => ($place[$a] <=> $place[$b]) ?: strnatcasecmp($hits[$a]['name'], $hits[$b]['name']));
+			foreach ($g as $j) {
+				$out[] = $hits[$j];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Kind of an index entry: a clip (made by "Collect") or what its MIME type says. A clip that
+	 * shows a picture gets thumb '@': the list asks /api/thumb for a preview of its first picture.
+	 */
+	private function kindOf(array $d, string $path): array {
+		if (($d['kind'] ?? '') !== 'clip') {
+			$type = $this->typeOf((string)$d['mimetype'], (string)$d['name']);
+			// music with a cover (1.1.0.66): '@' – the list asks /api/thumb for it
+			return [$type, $type === 'audio' && ($d['thumb'] ?? '') === '@' ? '@' : null];
+		}
+		$t = trim((string)($d['thumb'] ?? ''));
+		return ['clip', $t === '@' || preg_match('#^https?://#i', $t) ? $t : null];
+	}
+
+	/**
+	 * The words of one hit that made it match, as they stand in its text ("heißt", "Häuser") –
+	 * the search compares word stems, so the typed word alone ("heise", "haus") is not always
+	 * found again in the text, and an opened file showed no mark at all. Same rules as
+	 * IndexStore::matchTerms(): same stem, a stem that starts with the typed word, or – only for
+	 * a word still being typed – a stem that starts with its stem.
+	 *
+	 * @param array<string, string[]> $qStems typed word => its stems
+	 * @return string[]
+	 */
+	private function hitMarks(string $text, array $qStems): array {
+		if ($qStems === [] || $text === '') {
+			return [];
+		}
+		// Only words that could be a form of a search word need stemming (a long PDF holds tens of
+		// thousands of different words; stemming them all took seconds): same first two letters,
+		// umlauts folded ("häuser" may stem to "haus").
+		$fold = fn (string $x): string => mb_substr(strtr($x, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss']), 0, 2, 'UTF-8');
+		$heads = [];
+		foreach ($qStems as $w => $stems) {
+			foreach (array_merge([(string)$w], $stems) as $x) {
+				$heads[$fold($x)] = true;
+			}
+		}
+		// pick those words straight out of the text (no need to split all of it into words)
+		$alts = [];
+		foreach (array_keys($heads) as $h) {
+			$alts[] = $h === 'ss' ? '(?:ss|ß)' : strtr(preg_quote((string)$h, '/'), ['a' => '[aä]', 'o' => '[oö]', 'u' => '[uü]']);
+		}
+		$cands = @preg_match_all('/(?<![\p{L}\p{N}])(?:' . implode('|', $alts) . ')[\p{L}\p{N}]*/iu', $text, $mm) ? $mm[0] : null;
+		$words = $cands === null ? $this->tokenizer->words($text) : $this->tokenizer->words(implode(' ', array_unique($cands)));
+		$out = [];
+		foreach (array_unique($words) as $t) {
+			$t = (string)$t;
+			if (!isset($heads[$fold($t)])) {
+				continue;
+			}
+			foreach ($this->tokenizer->stems($t) as $s) {
+				foreach ($qStems as $w => $stems) {
+					$w = (string)$w;   // PHP turns a number-like key ("2024") into an int
+					$hit = in_array($s, $stems, true) || str_starts_with($s, $w) || str_starts_with($t, $w);
+					if (!$hit) {
+						foreach ($stems as $qs) {
+							if (mb_strlen($qs, 'UTF-8') >= mb_strlen($w, 'UTF-8') && str_starts_with($s, $qs)) {
+								$hit = true;
+								break;
+							}
+						}
+					}
+					if ($hit) {
+						$out[$t] = true;
+						if (count($out) >= 30) {
+							return array_map('strval', array_keys($out));
+						}
+						continue 3;
+					}
+				}
+			}
+		}
+		return array_map('strval', array_keys($out));   // "2024" as a key became an int
+	}
+
+	public function typeOf(string $mime, string $name): string {
+		if ($mime === 'httpd/unix-directory') {
+			return 'folder';
+		}
+		foreach (['image', 'video', 'audio'] as $t) {
+			if (str_starts_with($mime, $t . '/')) {
+				return $t;
+			}
+		}
+		// program files: MiniMark opens them with syntax colours (CodeTypes)
+		if (CodeTypes::isCode($name)) {
+			return 'code';
+		}
+		return match ($this->extractor->kindFor($mime, $name)) {
+			'pdf' => 'pdf',
+			'office' => 'office',
+			'text', 'markdown', 'html' => 'text',
+			'mail' => 'mail',
+			default => str_contains($mime, 'msword') || str_contains($mime, 'ms-excel') || str_contains($mime, 'ms-powerpoint')
+				? 'office' : 'other',
+		};
+	}
+
+	/** @return string[] the kinds in a type filter ("image,video" → image, video) */
+	public static function typeList(string $type): array {
+		$out = [];
+		foreach (array_map('trim', explode(',', $type)) as $k) {
+			// "media" (1.1.0.18): pictures and videos as one choice in the filter
+			foreach ($k === 'media' ? ['image', 'video'] : [$k] as $x) {
+				if ($x !== '') {
+					$out[] = $x;
+				}
+			}
+		}
+		return array_values(array_unique($out));
+	}
+
+	private function passes(array $p, string $type, string $path, array $d, array $words = [], array $phrases = []): bool {
+		// Type: one kind or several, comma separated ("image,video"). "names" is a condition of
+		// its own (the NAME must match) and combines with kinds: "names,pdf" = PDFs by name.
+		$kinds = self::typeList((string)($p['type'] ?? ''));
+		$byName = in_array('names', $kinds, true);
+		// "unread": contents could not be read (name only or failed) – a condition like "names"
+		if (in_array('unread', $kinds, true) && !in_array((int)($d['status'] ?? 0), [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true)) {
+			return false;
+		}
+		// "pinned": only what the user pinned – a condition too, combines with every kind
+		if (in_array('pinned', $kinds, true) && !isset($this->pinned[(int)($d['file_id'] ?? 0)])) {
+			return false;
+		}
+		// "ocr": PDFs that went through text recognition (1.1.1.106) – a condition too
+		if (in_array('ocr', $kinds, true) && !isset($this->ocrIds()[(int)($d['file_id'] ?? 0)])) {
+			return false;
+		}
+		$kinds = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
+		if ($kinds !== [] && !in_array($type, $kinds, true)) {
+			return false;
+		}
+		if ($byName) {
+			// Files whose NAME matches every word and phrase (content does not count).
+			if ($type === 'folder' || !$this->nameMatches((string)$d['name'], $words)) {
+				return false;
+			}
+			foreach ($phrases as $ph) {
+				if (!preg_match($this->phraseRegex($ph), (string)$d['name'])) {
+					return false;
+				}
+			}
+		}
+		// file endings typed as ext:docx (1.1.1.99)
+		if (!empty($p['ext'])) {
+			if ($type === 'folder' || !in_array(mb_strtolower(pathinfo((string)$d['name'], PATHINFO_EXTENSION), 'UTF-8'), (array)$p['ext'], true)) {
+				return false;
+			}
+		}
+		$folder = trim((string)($p['folder'] ?? ''));
+		if ($folder !== '') {
+			$folder = '/' . trim($folder, '/') . '/';
+			if (mb_stripos($path, $folder, 0, 'UTF-8') !== 0) {
+				return false;
+			}
+		}
+		$tag = trim((string)($p['tag'] ?? ''));
+		if ($tag !== '') {
+			$tags = array_map(fn ($x) => mb_strtolower(trim($x), 'UTF-8'), explode(',', (string)$d['tags']));
+			if (!in_array(mb_strtolower($tag, 'UTF-8'), $tags, true)) {
+				return false;
+			}
+		}
+		$from = $this->day((string)($p['from'] ?? ''), false);
+		if ($from !== null && (int)$d['mtime'] < $from) {
+			return false;
+		}
+		$to = $this->day((string)($p['to'] ?? ''), true);
+		if ($to !== null && (int)$d['mtime'] > $to) {
+			return false;
+		}
+		return true;
+	}
+
+	private function day(string $s, bool $endOfDay): ?int {
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) {
+			return null;
+		}
+		$t = strtotime($s . ($endOfDay ? ' 23:59:59' : ' 00:00:00'));
+		return $t === false ? null : $t;
+	}
+
+	/** How many hits (best first) get their contents checked for the word as typed. */
+	private const LITERAL_CHECK = 300;
+
+	/**
+	 * "Best match": hits that contain the words as typed (or longer forms: "Foreigner" →
+	 * "Foreigners") come before hits that only share the word stem ("Foreign"). Name, title
+	 * and path are checked for all hits, the contents for the best LITERAL_CHECK of the rest.
+	 * Within each group the score order stays.
+	 */
+	private function literalFirst(array $hits, array $words): array {
+		$words = array_values(array_filter($words, fn ($w) => strpbrk($w, '*?') === false));
+		if ($words === [] || count($hits) < 2) {
+			return $hits;
+		}
+		$res = array_map(fn ($w) => '/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . '/iu', $words);
+		$has = function (string $text) use ($res): bool {
+			foreach ($res as $re) {
+				if (!preg_match($re, $text)) {
+					return false;
+				}
+			}
+			return true;
+		};
+		$open = [];
+		foreach ($hits as $i => $h) {
+			$hits[$i]['_lit'] = $has($h['name'] . "\n" . ($h['title'] ?? '') . "\n" . $h['path']) ? 1 : 0;
+			if (!$hits[$i]['_lit'] && count($open) < self::LITERAL_CHECK) {
+				$open[$h['fileId']] = $i;
+			}
+		}
+		$this->timing['n_lit'] = count($open);
+		// the word lists of long texts (1.1.0.50) give the same answer for words of letters and
+		// digits; a word with other characters ("e-mail", "v1.1") is looked for in the texts
+		$whole = false;
+		foreach ($words as $w) {
+			if (preg_match('/[^\p{L}\p{N}]/u', $w)) {
+				$whole = true;
+			}
+		}
+		foreach (array_chunk(array_keys($open), 100) as $chunk) {
+			$texts = $this->store->literalTexts($chunk, $whole);
+			$this->timing['kb_lit'] = ($this->timing['kb_lit'] ?? 0) + round(array_sum(array_map('strlen', $texts)) / 1024);
+			foreach ($texts as $id => $content) {
+				if ($content !== null && $content !== '' && $has((string)$content)) {
+					$hits[$open[$id]]['_lit'] = 1;
+				}
+			}
+		}
+		// Stable: literal hits first, otherwise the score order as it was.
+		$order = array_keys($hits);
+		usort($order, fn ($a, $b) => ($hits[$b]['_lit'] <=> $hits[$a]['_lit']) ?: ($a <=> $b));
+		$out = [];
+		foreach ($order as $i) {
+			unset($hits[$i]['_lit']);
+			$out[] = $hits[$i];
+		}
+		return $out;
+	}
+
+	/**
+	 * Term ids for a search word: exact for any of its stems (German, English),
+	 * prefix for longer stems starting with the word or a stem.
+	 *
+	 * @return array{exact:int[],prefix:int[]}
+	 */
+	private function matchWord(string $word): array {
+		$exact = [];
+		$prefix = [];
+		foreach ($this->tokenizer->stems($word) as $stem) {
+			$m = $this->store->matchTerms($stem, $word);
+			array_push($exact, ...$m['exact']);
+			array_push($prefix, ...$m['prefix']);
+		}
+		$exact = array_values(array_unique($exact));
+		return ['exact' => $exact, 'prefix' => array_values(array_diff(array_unique($prefix), $exact))];
+	}
+
+	/** True if every word (or one of its stems) starts a word of the name. */
+	public function nameMatches(string $name, array $words): bool {
+		if ($words === []) {
+			return true;
+		}
+		$n = preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', $name) ?? $name;
+		$parts = $this->tokenizer->words($n);
+		$stems = [];
+		foreach ($parts as $p) {
+			array_push($stems, ...$this->tokenizer->stems($p));
+		}
+		foreach ($words as $w) {
+			if (strpbrk($w, '*?') !== false) {
+				$whole = (bool)preg_match('/[^\p{L}\p{N}*?]/u', $w);
+				if (!preg_match($this->globToRegex($w, $whole), $whole ? $name : $n)) {
+					return false;
+				}
+				continue;
+			}
+			$hit = false;
+			$needles = array_merge([$w], $this->tokenizer->stems($w));
+			foreach (array_merge($parts, $stems) as $x) {
+				foreach ($needles as $nd) {
+					if (str_starts_with($x, $nd)) {
+						$hit = true;
+						break 2;
+					}
+				}
+			}
+			if (!$hit) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Text around the first match, about 250 characters. */
+	public function snippet(string $content, array $words, array $phrases = []): string {
+		if ($content === '') {
+			return '';
+		}
+		// Search words always as text: a number-like word ("2024") may arrive as an int
+		$words = array_map('strval', $words);
+		$phrases = array_map('strval', $phrases);
+		$pos = null;
+		foreach ($phrases as $ph) {
+			if (preg_match($this->phraseRegex($ph), $content, $m, PREG_OFFSET_CAPTURE)) {
+				$p = mb_strlen(substr($content, 0, $m[0][1]), 'UTF-8');
+				if ($pos === null || $p < $pos) {
+					$pos = $p;
+				}
+			}
+		}
+		if ($pos !== null) {
+			$words = [];   // the phrase is what the excerpt should show
+		}
+		$needles = [];
+		foreach ($words as $w) {
+			if (strpbrk($w, '*?') !== false) {
+				if (preg_match($this->globToRegex($w, false), $content, $m, PREG_OFFSET_CAPTURE) && $m[0][0] !== '') {
+					$p = mb_strlen(substr($content, 0, $m[0][1]), 'UTF-8');
+					if ($pos === null || $p < $pos) {
+						$pos = $p;
+					}
+				}
+				continue;
+			}
+			foreach (array_merge([$w], $this->tokenizer->stems($w)) as $needle) {
+				if (mb_strlen($needle, 'UTF-8') >= 2) {
+					$needles[] = preg_quote($needle, '/');
+				}
+			}
+		}
+		// all words at once: the earliest place any of them occurs (one pass over the text instead of
+		// one case-folding pass per word – long PDFs took seconds)
+		$found = $needles === [] ? 0 : @preg_match('/' . implode('|', array_unique($needles)) . '/iu', $content, $m, PREG_OFFSET_CAPTURE);
+		if ($found === 1) {
+			$p = mb_strlen(substr($content, 0, $m[0][1]), 'UTF-8');
+			if ($pos === null || $p < $pos) {
+				$pos = $p;
+			}
+		} elseif ($found === false) {
+			// not valid UTF-8 (the pattern refuses it): word by word as before
+			foreach ($needles as $needle) {
+				$p = mb_stripos($content, stripslashes($needle), 0, 'UTF-8');
+				if ($p !== false && ($pos === null || $p < $pos)) {
+					$pos = $p;
+				}
+			}
+		}
+		$len = mb_strlen($content, 'UTF-8');
+		$start = $pos === null ? 0 : max(0, $pos - 80);
+		$s = mb_substr($content, $start, 260, 'UTF-8');
+		$s = preg_replace('/\s+/u', ' ', $s) ?? $s;
+		if ($start > 0) {
+			$s = '…' . preg_replace('/^\S*\s/u', '', $s, 1);
+		}
+		if ($start + 260 < $len) {
+			$s = preg_replace('/\s\S*$/u', '', $s, 1) . '…';
+		}
+		return trim($s);
+	}
+
+	/**
+	 * PDFs of the page with an OCR result (1.1.1.79, Jo's "3"): 'ocr' = {s: done, t} or {s: failed, why};
+	 * the list shows "OCR" (failed: in red), the viewer "OCR <date>". One small query for the page's PDFs.
+	 */
+	private function ocrMark(array $page): array {
+		$ids = [];
+		foreach ($page as $h) {
+			if (($h['mime'] ?? '') === 'application/pdf' && (int)($h['fileId'] ?? 0) > 0) {
+				$ids[] = (int)$h['fileId'];
+			}
+		}
+		if ($ids === []) {
+			return $page;
+		}
+		$map = \OCP\Server::get(OcrService::class)->stateMap($ids);
+		foreach ($page as &$h) {
+			if (isset($map[(int)($h['fileId'] ?? 0)])) {
+				$h['ocr'] = $map[(int)$h['fileId']];
+			}
+		}
+		unset($h);
+		return $page;
+	}
+}

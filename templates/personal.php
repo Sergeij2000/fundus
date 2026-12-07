@@ -1,0 +1,34 @@
+<?php
+/** @var array $_ */
+/** @var \OCP\IL10N $l */
+\OCP\Util::addScript('fundus', 'personal');
+\OCP\Util::addStyle('fundus', 'admin');
+\OCP\Util::addTranslations('fundus');
+$o = $_['ocr'];
+?>
+<div id="fundus-admin" class="section fundus-personal">
+	<h2>Fundus</h2>
+	<?php if ($o !== null) { ?>
+	<div id="fundus-my-ocr">
+		<h3><?php p($l->t('Text recognition (OCR)')); ?></h3>
+		<?php if (empty($o['adminOn'])) { ?>
+			<p class="fundus-admin-warn"><?php p($l->t('Text recognition is switched off by the administrator at the moment. Your choice applies once it is on again.')); ?></p>
+		<?php } ?>
+		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-my-on" data-name="on"<?php if ($o['on']) { ?> checked<?php } ?>><label for="fundus-my-on"><?php p($l->t('Recognise text in my scanned PDFs')); ?></label><br>
+			<em class="fundus-admin-hint"><?php p($l->t('Scanned PDFs without text get an invisible text layer and can then be searched. The file is replaced; the original stays in the version history.')); ?></em></p>
+		<div class="fundus-admin-sub" id="fundus-my-sub">
+			<p class="fundus-admin-row">
+				<label for="fundus-my-folders" class="fundus-admin-label"><?php p($l->t('Recognise in these folders')); ?></label><br>
+				<input type="text" id="fundus-my-folders" data-name="folders" value="<?php p(implode('; ', $o['folders'])); ?>" placeholder="/" spellcheck="false" autocapitalize="off"><br>
+				<em class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Folders in your files, separated by ; or , – e.g. /Scans; /Work. Their subfolders count too. / = all your files.')); ?></em>
+				<label for="fundus-my-skip" class="fundus-admin-label"><?php p($l->t('Leave out these folders')); ?></label><br>
+				<input type="text" id="fundus-my-skip" data-name="skip" value="<?php p(implode('; ', $o['skip'])); ?>" placeholder="/Musik; /Fotos" spellcheck="false" autocapitalize="off"><br>
+				<em class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Folders whose PDFs are not recognised, separated by ; or , – e.g. /Musik; /Fotos. Their subfolders are left out too.')); ?></em>
+			</p>
+			<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-my-over" data-name="oversample"<?php if (!empty($o['oversample'])) { ?> checked<?php } ?>><label for="fundus-my-over"><?php p($l->t('Enlarge small scans (more accurate, slower)')); ?></label><br>
+				<em class="fundus-admin-hint"><?php p($l->t('Pages are recognised at 400 dpi – helps with phone photos and small scans. The pictures in the PDF stay as they are.')); ?></em></p>
+		</div>
+		<p id="fundus-my-msg" class="fundus-admin-msg" aria-live="polite"></p>
+	</div>
+	<?php } ?>
+</div>

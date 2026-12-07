@@ -1,0 +1,3448 @@
+/**
+ * Fundus – the "collect" dialog (used by the app and by the web page alike).
+ *
+ * The page brings the frame in its own style (app: bottom sheet, web page: dialog window) with a
+ * title, a close button and two buttons below; this file fills the body and drives the buttons.
+ *
+ * Like the Joplin and Obsidian web clippers: every clip is one Markdown file in a folder of the
+ * user's choice, with title, source, date and tags in its front matter. Kinds: note, link,
+ * selection (marked text), simplified page (main content), complete page, document (uploaded).
+ * The folder field shows the folders used lately; typing searches folders; a new name makes a
+ * new folder (without "/" in /Fundus, with "/" exactly there).
+ */
+(function () {
+	'use strict';
+
+	const KINDS = [
+		['note', 'Note'], ['link', 'Link'], ['clip', 'Selection'], ['page', 'Simplified page'], ['full', 'Complete page'], ['doc', 'Document'], ['photo', 'Photos'],
+	];
+	const KIND_KEY = 'fundus.collect.kind';
+
+	/*
+	 * Photos are embedded by the same rule as the pictures of collected web pages – the server's rule,
+	 * handed to the page as data-photo-rule="width,height,quality" (CollectService::EMBED_*).
+	 */
+	const PHOTO = (function () {
+		const n = document.querySelector('[data-photo-rule]');
+		const v = String((n && n.dataset.photoRule) || '1200,1600,78').split(',').map(Number);
+		return { w: v[0] || 1200, h: v[1] || 1600, q: (v[2] || 78) / 100 };
+	}());
+	const PHOTO_FILE = /\.(jpe?g|png|gif|webp|heic|heif|avif|tiff?)$/i;
+	const DOCMODE_KEY = 'fundus.collect.docmode';   // a document: 'orig' (as it is) or 'clip' (converted)
+	const NEWS_KEY = 'fundus.collected';
+
+	/*
+	 * "Something was collected" for every open Fundus window of this browser (the app, the
+	 * Fundus page in Nextcloud, the little window of the bookmarklet): BroadcastChannel, and the
+	 * storage event as a fallback for browsers without it. The window itself is told directly.
+	 */
+	function announce(r) {
+		const msg = { t: Date.now(), path: r && r.path };
+		try {
+			if (window.BroadcastChannel) {
+				const ch = new BroadcastChannel('fundus');
+				ch.postMessage({ collected: msg });
+				ch.close();
+			}
+		} catch (e) {
+			// no channel: the storage event below
+		}
+		try {
+			localStorage.setItem(NEWS_KEY, JSON.stringify(msg));
+		} catch (e) {
+			// private mode: only this window knows
+		}
+	}
+
+	/** Calls fn when another Fundus window of this browser has collected something. */
+	window.FundusCollected = function (fn) {
+		let last = 0;
+		const once = (m) => {
+			if (m && m.t && m.t !== last) {
+				last = m.t;
+				fn(m);
+			}
+		};
+		try {
+			if (window.BroadcastChannel) {
+				new BroadcastChannel('fundus').addEventListener('message', (e) => once(e.data && e.data.collected));
+			}
+		} catch (e) {
+			// storage event only
+		}
+		window.addEventListener('storage', (e) => {
+			if (e.key === NEWS_KEY && e.newValue) {
+				try {
+					once(JSON.parse(e.newValue));
+				} catch (x) {
+					// ignore
+				}
+			}
+		});
+	};
+
+	/**
+	 * @param {object} o
+	 *   body       element the form goes into
+	 *   save       main button (Collect / Done)
+	 *   cancel     second button (Cancel)
+	 *   show(on)   opens / closes the page's frame
+	 *   request    (method, path, data) => Promise<json>; errors carry the server's message
+	 *   dav        WebDAV address of the user's files (…/remote.php/dav/files/<user>)
+	 *   token      () => Promise<string> security token for uploads
+	 *   tr         (text, vars) => translated text
+	 *   openFile   (hit) => void  shows a file (the new clip) – the dialog is closed before
+	 *   saved      (result) => void  after a clip was collected (e.g. refresh the list)
+	 */
+	/*
+	 * The user's tags, shared by the collect dialog and the properties panel: loaded once per page and
+	 * kept in the browser (localStorage, per user), so the first suggestions show at once; refreshed
+	 * in the background when older than a minute. tags: [{tag, n}] (most used first), recent: the
+	 * recently used ones (newest first).
+	 */
+	window.FundusTags = window.FundusTags || (function () {
+		const TTL = 60000;
+		let req = null;
+		let key = 'fundus.tags';
+		let data = null;
+		let at = 0;
+		let pending = null;
+		const save = () => {
+			try {
+				localStorage.setItem(key, JSON.stringify(data));
+			} catch (e) {
+				// not kept: loaded again next time
+			}
+		};
+		const load = () => {
+			if (!req) {
+				return Promise.resolve(data || { tags: [], recent: [] });
+			}
+			if (!pending) {
+				pending = req('GET', '/api/tags').then((r) => {
+					data = { tags: r.tags || [], recent: r.recent || [] };
+					at = Date.now();
+					save();
+					return data;
+				}).catch(() => data || { tags: [], recent: [] }).finally(() => {
+					pending = null;
+				});
+			}
+			return pending;
+		};
+		return {
+			/** request: (method, path) => Promise<json>; uid keeps users of one browser apart. */
+			use(request, uid) {
+				if (req) {
+					return;
+				}
+				req = request;
+				key = 'fundus.tags.' + (uid || '');
+				try {
+					const c = JSON.parse(localStorage.getItem(key) || 'null');
+					if (c && Array.isArray(c.tags)) {
+						data = { tags: c.tags, recent: Array.isArray(c.recent) ? c.recent : [] };
+					}
+				} catch (e) {
+					// none kept
+				}
+			},
+			/** The list: at once when known (and refreshed behind when old), else loaded. */
+			get() {
+				if (data && Date.now() - at < TTL) {
+					return Promise.resolve(data);
+				}
+				if (data) {
+					load();
+					return Promise.resolve(data);
+				}
+				return load();
+			},
+			/** Tags just used: to the front of the recent ones at once; the server list follows. */
+			used(tags) {
+				const list = (tags || []).map((t) => String(t).trim()).filter((t) => t !== '');
+				if (!list.length) {
+					return;
+				}
+				data = data || { tags: [], recent: [] };
+				const low = list.map((t) => t.toLowerCase());
+				data.recent = list.concat(data.recent.filter((t) => !low.includes(String(t).toLowerCase()))).slice(0, 30);
+				list.forEach((t) => {
+					if (!data.tags.some((x) => x.tag.toLowerCase() === t.toLowerCase())) {
+						data.tags.push({ tag: t, n: 1 });
+					}
+				});
+				save();
+				at = 0;   // the server's counts on the next look
+			},
+		};
+	}());
+
+	/*
+	 * MiniMark keeps itself in its own offline store (its service worker, scope …/minimark/). After an
+	 * update the old version would answer first and the new one take over only a few files later.
+	 * MiniMark only changes with a new Fundus package: so once per Fundus version and device (app and
+	 * page alike) Fundus fetches MiniMark anew and takes it at once; until the next package nothing is
+	 * checked. A note frame that stays silent (an old MiniMark without notes) triggers the same.
+	 * (1.0.3.35–43 did this already; on the iPhone clips then opened slowly, because MiniMark's worker
+	 * also passed the clip files through – fixed in MiniMark 1.3.8 (23), so it is back since 1.0.3.49.)
+	 */
+	/*
+	 * Switches show their new state at once (1.1.1.51, Jo); the server gets the changes one after
+	 * the other, in the order they were made – none is lost, also with quick taps on several.
+	 * push(task, key, drained): task() runs when all before it are done; drained() (one per key)
+	 * runs once nothing is waiting any more. One queue for every switch of the app and the page.
+	 */
+	window.FundusSend = (function () {
+		let tail = Promise.resolve();
+		let waiting = 0;
+		const drains = new Map();
+		function push(task, key, drained) {
+			waiting++;
+			if (key && drained) {
+				drains.set(key, drained);
+			}
+			const run = tail.then(() => task());
+			tail = run.catch(() => {}).then(() => {
+				if (--waiting === 0) {
+					const list = [...drains.values()];
+					drains.clear();
+					list.forEach((f) => {
+						try {
+							f();
+						} catch (e) {
+							// one caller's error does not stop the others
+						}
+					});
+				}
+			});
+			return run;
+		}
+		return { push, busy: () => waiting > 0 };
+	}());
+
+	/*
+	 * Favourites (1.1.1.56, rebuilt – Jo: "eine nachhaltige Lösung"): ONE store for the app and the
+	 * Nextcloud page. No star keeps a state of its own; every star (list, lists kept for Back, player,
+	 * music bar, viewer, document window, album stars) is drawn from the store.
+	 *
+	 * - srv: what the server said for each file, with the server's stand number (rev, PinService::rev).
+	 *   An answer older than what is known for a file is ignored for it.
+	 * - ops: the taps not saved yet, in order. What a star shows = the server's word with the open
+	 *   taps laid over it. A tap the server refuses just leaves ops: the star shows the server's word
+	 *   again, later taps on it stay.
+	 * - albums are counted from their songs: the server sends each album's song ids (album rows, the
+	 *   opened album) and each song's album key (ak).
+	 * Elements drawn from the store carry the class fx-bound and their own fxPaint(); paint(root)
+	 * draws them all anew, onChange(fn) tells the rest (viewer, music bar, player).
+	 */
+	window.FundusFav = (function () {
+		const STAR = '<path d="M12 2.8l2.75 6.1 6.65.6-5.05 4.4 1.5 6.5L12 17l-5.85 3.4 1.5-6.5L2.6 9.5l6.65-.6z"/>';
+		const SP = 'M12 4.5l2.3 4.7 5.2.7-3.8 3.6.9 5.1L12 16.2l-4.6 2.4.9-5.1-3.8-3.6 5.2-.7z';
+		let clipN = 0;
+
+		// ------------------------------------------------------------------ the store
+		const srv = new Map();    // file id -> { on, rev }
+		const akOf = new Map();   // file id -> album key
+		const ops = [];           // taps not saved yet: { id, on } or { key, ids:Set, on }
+		const watchers = [];
+		let cfg = { post: null, error: () => {}, saved: () => {} };
+		let painting = false;
+
+		function serverSet(id, on, rev) {
+			id = Number(id);
+			if (!(id > 0)) {
+				return;
+			}
+			const r = Number(rev) || 0;
+			const c = srv.get(id);
+			if (c && r < c.rev) {
+				return;   // an older answer than the one known for this file
+			}
+			srv.set(id, { on: !!on, rev: r });
+		}
+		/** What the star of a file shows: the server's word, the open taps laid over it. */
+		function isOn(id, fallback) {
+			id = Number(id);
+			const c = srv.get(id);
+			let v = c ? c.on : !!fallback;
+			const k = akOf.get(id);
+			for (const op of ops) {
+				if (op.id === id || (op.ids && (op.ids.has(id) || (k !== undefined && op.key === k)))) {
+					v = op.on;
+				}
+			}
+			return v;
+		}
+		/** An album's star from its songs: { favs, count }; fb: the server's numbers when it sent no ids. */
+		function albumState(key, ids, fb) {
+			if (ids && ids.length) {
+				return { favs: ids.filter((id) => isOn(id)).length, count: ids.length };
+			}
+			const out = { favs: (fb && fb.favs) || 0, count: (fb && fb.count) || 0 };
+			ops.forEach((op) => {
+				if (op.ids && op.key === key) {
+					out.favs = op.on ? out.count : 0;
+				}
+			});
+			return out;
+		}
+		/** All stars drawn anew (soon, once for many changes) and the rest told. */
+		function notify() {
+			if (painting) {
+				return;
+			}
+			painting = true;
+			Promise.resolve().then(() => {
+				painting = false;
+				paint(document);
+				watchers.forEach((f) => {
+					try {
+						f();
+					} catch (e) {
+						// one watcher's error does not stop the others
+					}
+				});
+			});
+		}
+		function paint(root) {
+			if (!root) {
+				return;
+			}
+			if (root.classList && root.classList.contains('fx-bound') && root.fxPaint) {
+				root.fxPaint();
+			}
+			root.querySelectorAll('.fx-bound').forEach((el) => {
+				if (el.fxPaint) {
+					el.fxPaint();
+				}
+			});
+		}
+		/** A list from the server: what it says of each file, with its stand number. */
+		function learn(data, albumKey) {
+			if (!data || !Array.isArray(data.hits)) {
+				return;
+			}
+			const rev = data.favRev || 0;
+			const album = (key, ids, pins) => {
+				const on = new Set((pins || []).map(Number));
+				(ids || []).forEach((id) => {
+					akOf.set(Number(id), key);
+					serverSet(id, on.has(Number(id)), rev);
+				});
+			};
+			data.hits.forEach((h) => {
+				if (h.type === 'album') {
+					if (h.album && h.album.ids) {
+						album(h.album.key, h.album.ids, h.album.pins);
+					}
+					return;   // its own file id stands for the album, not for one song
+				}
+				if (h.fileId > 0) {
+					serverSet(h.fileId, h.pinned, rev);
+					if (h.ak) {
+						akOf.set(Number(h.fileId), h.ak);
+					}
+				}
+			});
+			if (albumKey && data.albumFavs && data.albumFavs.ids) {
+				album(albumKey, data.albumFavs.ids, data.albumFavs.pins);
+			}
+			notify();
+		}
+		/** One file's answer (the viewer opened from elsewhere). */
+		function learnOne(id, on, rev) {
+			serverSet(id, on, rev || 0);
+			notify();
+		}
+		/** A tap: shown at once, saved in order; the server's answer becomes the file's word. */
+		function send(op) {
+			ops.push(op);
+			notify();
+			const post = cfg.post;
+			window.FundusSend.push(async () => {
+				try {
+					const r = op.id ? await post('/api/pin', { id: op.id, on: op.on }) : await post('/api/pin/album', { album: op.key, on: op.on });
+					const rev = (r && r.rev) || Date.now() * 1000;
+					if (op.id) {
+						serverSet(op.id, !!(r && r.pinned), rev);
+					} else {
+						((r && r.ids) || []).forEach((id) => {
+							akOf.set(Number(id), op.key);
+							serverSet(id, op.on, rev);
+						});
+					}
+				} catch (e) {
+					cfg.error(e);   // refused: its star shows the server's word again
+				}
+				ops.splice(ops.indexOf(op), 1);
+				notify();
+			}, 'fav', () => cfg.saved());
+		}
+		function toggleFile(id, fallback) {
+			send({ id: Number(id), on: !isOn(id, fallback) });
+		}
+		function toggleAlbum(key, ids, fb) {
+			const s = albumState(key, ids, fb);
+			send({ key, ids: new Set((ids || []).map(Number)), on: !(s.count > 0 && s.favs >= s.count) });
+		}
+		/** The key of a list row without its favourite marks: a star switched never makes a row anew. */
+		function rowKey(h, marks) {
+			return JSON.stringify([h, marks], (k, v) => (k === 'pinned' || k === 'favs' || k === 'pins' ? undefined : v));
+		}
+
+		// ------------------------------------------------------------------ drawing
+		/*
+		 * The star at the corner of a picture (1.1.1.11 albums; every entry 1.1.1.32; the Nextcloud
+		 * page and the player's cover 1.1.1.35; corner cut 1.1.1.48): grey outline (CSS
+		 * .fx-favstar-line), gold when a favourite, empty when not, half for an album with some.
+		 */
+		function starSvg(part) {
+			const id = 'fxfh' + (++clipN);
+			const big = ' transform="translate(12 12) scale(1.28) translate(-12 -12)"';   // a little smaller (1.1.1.49)
+			return '<svg viewBox="0 0 24 24" aria-hidden="true">'
+				+ (part <= 0 ? '<path' + big + ' d="' + SP + '" fill="none" class="fx-favstar-line"/>'
+					: part >= 1 ? '<path' + big + ' d="' + SP + '" fill="#d4b04a" class="fx-favstar-line" paint-order="stroke"/>'
+					: '<defs><clipPath id="' + id + '"><rect x="0" y="0" width="12" height="24"/></clipPath></defs>'
+					+ '<path' + big + ' d="' + SP + '" fill="none" class="fx-favstar-line"/>'
+					+ '<path' + big + ' clip-path="url(#' + id + ')" d="' + SP + '" fill="#d4b04a"/>')
+				+ '</svg>';
+		}
+		function star(part, title) {
+			const s = document.createElement('span');
+			s.className = 'fx-favstar';
+			if (title) {
+				s.title = title;
+			}
+			s.innerHTML = starSvg(part);
+			s.fxPart = part;
+			return s;
+		}
+		/** A star drawn anew – only when it changed (no flicker, no lost hover). */
+		function paintStar(s, part) {
+			if (s.fxPart === part) {
+				return;
+			}
+			s.fxPart = part;
+			s.innerHTML = starSvg(part);
+			s.classList.toggle('fx-off', part <= 0);
+		}
+		/** A star that takes a tap or click (not the row's): go() at once, every tap. */
+		function tappable(s, go, swipeable) {
+			s.classList.add('fx-tap');
+			s.setAttribute('role', 'button');
+			s.tabIndex = 0;
+			const run = (e) => {
+				e.preventDefault();
+				e.stopPropagation();   // not the row: no opening, no link
+				go();
+			};
+			s.addEventListener('click', run);
+			s.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					run(e);
+				}
+			});
+			if (!swipeable) {
+				// a press on the star starts no swipe or drag of the row
+				s.addEventListener('pointerdown', (e) => e.stopPropagation());
+			}
+		}
+		/** el drawn from the store: now and at every change (paint). */
+		function bind(el, draw) {
+			el.classList.add('fx-bound');
+			el.fxPaint = draw;
+			draw();
+			return el;
+		}
+		/*
+		 * A list entry's picture or badge with its corner cut out and a star in it (1.1.1.48, Jo): gold
+		 * for a favourite, empty when not (an album: full, half, empty). With tap: the star switches – a
+		 * file in or out of the favourites, an album all its songs.
+		 */
+		function box(h, pic, tr, fmtN, tap) {
+			const isAlbum = h.type === 'album' && !!h.album;
+			if (!isAlbum && !(h.fileId > 0)) {
+				return pic;
+			}
+			const b = document.createElement('span');
+			b.className = 'fx-favbox fx-notch';
+			b.appendChild(pic);
+			const s = star(0, '');
+			s.fxPart = -1;
+			b.appendChild(s);
+			const ids = isAlbum ? h.album.ids : null;
+			const fb = isAlbum ? { favs: h.album.favs || 0, count: h.album.count || 0 } : null;
+			const state = () => {
+				if (isAlbum) {
+					const a = albumState(h.album.key, ids, fb);
+					return { n: a.favs, all: a.count > 0 && a.favs >= a.count, count: a.count };
+				}
+				const on = isOn(h.fileId, h.pinned);
+				return { n: on ? 1 : 0, all: on, count: 1 };
+			};
+			if (tap) {
+				// the whole picture switches the star (1.1.1.58, Jo: the small star alone was hard to hit on
+				// a small iPhone); a swipe starting on it still swipes the row (the swipe takes its click)
+				tappable(b, () => (isAlbum ? toggleAlbum(h.album.key, ids, fb) : toggleFile(h.fileId, h.pinned)), true);
+			}
+			return bind(b, () => {
+				const { n, all, count } = state();
+				paintStar(s, !n ? 0 : all ? 1 : 0.5);
+				const t = tap ? (isAlbum ? tr(all ? 'Remove the album from favorites' : 'Add the whole album to favorites')
+					: tr(n ? 'Remove from favorites' : 'Add to favorites'))
+					: !n ? '' : !isAlbum ? tr('Favorite') : all ? tr('All songs are favourites')
+						: tr('{n} of {m} songs are favourites', { n: fmtN(n), m: fmtN(count) });
+				const el = tap ? b : s;
+				if (el.title !== t) {
+					el.title = t;
+					if (tap) {
+						el.setAttribute('aria-label', t);
+					}
+				}
+			});
+		}
+		/*
+		 * The star of a whole album as a button (1.1.1.36; the look of the pictures' stars 1.1.1.50):
+		 * the opened album's count line (app, page) and the page's album rows. All its songs
+		 * favourites – or, when all are, none.
+		 */
+		function albumButton(key, ids, fb, tr, cls) {
+			const b = document.createElement('span');
+			b.className = cls + ' fx-albumpin';
+			b.setAttribute('role', 'button');
+			b.tabIndex = 0;
+			const s = star(0, '');
+			s.fxPart = -1;
+			b.appendChild(s);
+			const go = (e) => {
+				e.preventDefault();
+				e.stopPropagation();   // not the row's link
+				toggleAlbum(key, ids, fb);
+			};
+			b.addEventListener('click', go);
+			b.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					go(e);
+				}
+			});
+			return bind(b, () => {
+				const a = albumState(key, ids, fb);
+				const all = a.count > 0 && a.favs >= a.count;
+				paintStar(s, all ? 1 : a.favs > 0 ? 0.5 : 0);
+				b.classList.toggle('fx-pinned', all);
+				b.classList.toggle('fx-pinhalf', !all && a.favs > 0);
+				const t = tr(all ? 'Remove the album from favorites' : 'Add the whole album to favorites');
+				b.title = t;
+				b.setAttribute('aria-label', t);
+				b.setAttribute('aria-pressed', all ? 'true' : a.favs > 0 ? 'mixed' : 'false');
+			});
+		}
+		const svg = (cls, size, fill) => '<svg class="' + cls + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" stroke="currentColor"'
+			+ ' stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" fill="' + fill + '">' + STAR + '</svg>';
+		return {
+			init: (o) => {
+				cfg = Object.assign(cfg, o);
+			},
+			icons: (size) => svg('fa-pin-o', size, 'none') + svg('fa-pin-f', size, 'currentColor'),
+			mark: (size) => svg('fa-pin-mark', size, 'currentColor'),
+			isOn,
+			albumState,
+			learn,
+			learnOne,
+			toggleFile,
+			toggleAlbum,
+			rowKey,
+			bind,
+			paint,
+			onChange: (f) => watchers.push(f),
+			busy: () => ops.length > 0,
+			box,
+			star,
+			paintStar,
+			albumButton,
+		};
+	}());
+
+	/*
+	 * Gliding to a place – the same movement as MiniMark's smoothTo (1.4.0.15), so the next / previous
+	 * match feels the same in MiniMark and in the app's PDF and text viewer (1.1.0.59): own animation on
+	 * the scrolling element (not scrollIntoView – on the iPhone it moves the window too), duration by
+	 * distance (short ways gentle, long ones brisk), ease-in-out; a new step starts from where it is,
+	 * wheel / trackpad / touch stop it; "reduce motion" jumps.
+	 */
+	/**
+	 * What the search field took over from the filter (ext:, ordner:, after:, before: – 1.1.1.99),
+	 * as one line above the list: "From the search field: PDF · /Scans · from 1.1.2025". Both the
+	 * app and the Fundus page.
+	 */
+	window.FundusOverride = function (ov, tr) {
+		if (!ov) {
+			return '';
+		}
+		const kinds = { pdf: 'PDF', image: tr('Images'), video: tr('Videos'), audio: tr('Music & audio'), media: tr('Images & videos'),
+			office: tr('Office'), text: tr('Text & Markdown'), code: 'Code', clip: 'Clip', mail: tr('E-mail'), folder: tr('Folders') };
+		const day = (iso) => {
+			const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+			return m ? (+m[3]) + '.' + (+m[2]) + '.' + m[1] : iso;
+		};
+		const parts = [];
+		if (ov.type && ov.type.length) {
+			parts.push(ov.type.map((k) => kinds[k] || k).join(', '));
+		}
+		if (ov.folder) {
+			parts.push(ov.folder);
+		}
+		if (ov.from) {
+			parts.push(tr('from {date}', { date: day(ov.from) }));
+		}
+		if (ov.to) {
+			parts.push(tr('until {date}', { date: day(ov.to) }));
+		}
+		return parts.length ? tr('From the search field: {what}', { what: parts.join(' · ') }) : '';
+	};
+
+	/**
+	 * The table of search inputs (1.1.1.100, Jo): a single "?" in the search field shows it, any
+	 * other input hides it – softly, under the search row. Both the app and the Fundus page.
+	 * attach(input, row, tr, cls) → isOpen(): the page skips its search while it shows.
+	 */
+	window.FundusSyntax = (function () {
+		const ROWS = [
+			["invoice telekom", "All words – word beginnings count too"],
+			["\"invoice\"", "Only the whole word"],
+			["\"invoice telekom\"", "These words in this order"],
+			["inv*ce  m?ller", "* any characters, ? one character"],
+			["invoice -telekom", "Without this word – also -\"…\" or -( … )"],
+			["invoice OR reminder", "One of them – also ODER or |"],
+			["(invoice OR reminder) telekom", "Brackets group"],
+			["\"invoice * telekom\"", "* alone: one or more words"],
+			["invoice AROUND(5) telekom", "At most 5 words between – also NAHE(5)"],
+			["100..500", "A number from 100 to 500"],
+			["intitle:invoice", "In the name or document title – also titel:"],
+			["inurl:scans", "In folder or file names – also pfad:"],
+			["intext:invoice", "In the contents only – also text:"],
+			["ext:pdf  ext:docx  ext:ocr", "Kind or ending, instead of the filter – also typ:, filetype:"],
+			["site:/Scans", "Folder, instead of the filter – also ordner:"],
+			["after:2025  before:2025-06", "Period (date of change), instead of the filter – also nach:, vor:"],
+		];
+		return {
+			attach(input, row, tr, cls) {
+				const box = document.createElement('div');
+				box.className = cls;
+				box.hidden = true;
+				box.setAttribute('role', 'dialog');
+				box.setAttribute('aria-label', tr('Search input'));
+				const head = document.createElement('div');
+				head.className = cls + '-head';
+				const h = document.createElement('strong');
+				h.textContent = tr('Search input');
+				const x = document.createElement('button');
+				x.type = 'button';
+				x.className = cls + '-x';
+				x.textContent = '×';
+				x.setAttribute('aria-label', tr('Close'));
+				head.append(h, x);
+				const tbl = document.createElement('table');
+				ROWS.forEach(([ex, what]) => {
+					const tr0 = document.createElement('tr');
+					const a = document.createElement('td');
+					const code = document.createElement('code');
+					code.textContent = tr(ex);
+					a.append(code);
+					const b = document.createElement('td');
+					b.textContent = tr(what);
+					tr0.append(a, b);
+					tbl.append(tr0);
+				});
+				const foot = document.createElement('p');
+				foot.className = cls + '-foot';
+				foot.textContent = tr('Type ? alone to see this table.');
+				box.append(head, tbl, foot);
+				row.style.position = row.style.position || 'relative';
+				row.append(box);
+				// scrolling in the table never moves the list behind it (1.1.1.101, Jo): it counts as an open
+				// sheet for js/scrolllock.js – the same rule as for every sheet and dialog
+				let open = false;
+				let t = 0;
+				const show = (on) => {
+					if (on === open) {
+						return;
+					}
+					open = on;
+					clearTimeout(t);
+					if (on) {
+						box.hidden = false;
+						// next frame: from the closed look to the open one (transition in the CSS)
+						requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add(cls + '-open')));
+					} else {
+						box.classList.remove(cls + '-open');
+						t = setTimeout(() => {
+							box.hidden = true;
+						}, 260);
+					}
+				};
+				const sync = () => show(input.value.trim() === '?');
+				input.addEventListener('input', sync);
+				input.addEventListener('keydown', (e) => {
+					if (e.key === 'Escape' && open) {
+						e.stopPropagation();
+						input.value = '';
+						input.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+				});
+				x.addEventListener('click', () => {
+					input.value = '';
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+					input.focus();
+				});
+				sync();
+				return { isOpen: () => input.value.trim() === '?' };
+			},
+		};
+	}());
+
+	window.FundusScroll = (function () {
+		const anim = new WeakMap();
+		const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		function stop(el) {
+			cancelAnimationFrame(anim.get(el) || 0);
+			anim.delete(el);
+		}
+		function to(el, top, smooth) {
+			top = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+			stop(el);
+			const from = el.scrollTop;
+			const d = top - from;
+			if (!smooth || reduced() || Math.abs(d) < 2) {
+				el.scrollTop = top;
+				return;
+			}
+			const dur = Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5));
+			const t0 = performance.now();
+			const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+			const step = (now) => {
+				const t = Math.min(1, (now - t0) / dur);
+				el.scrollTop = from + d * ease(t);
+				if (t < 1) {
+					anim.set(el, requestAnimationFrame(step));
+				} else {
+					anim.delete(el);
+				}
+			};
+			anim.set(el, requestAnimationFrame(step));
+			// the reader takes over: wheel, trackpad or a finger stops the gliding
+			const off = () => {
+				stop(el);
+				el.removeEventListener('wheel', off);
+				el.removeEventListener('touchstart', off);
+			};
+			el.addEventListener('wheel', off, { passive: true, once: true });
+			el.addEventListener('touchstart', off, { passive: true, once: true });
+		}
+		return { to };
+	}());
+
+	/*
+	 * The list loads on by itself (1.1.0.82, Jo; app and Nextcloud page alike): no "Show more" – a
+	 * look-out below the last row starts the next part 1½ screens before the end, so the rows are
+	 * there before the eye. A part that fails: "Try again" in its place.
+	 * Long lists (over 300 rows): rows far above or below the screen (some 100 rows kept as a buffer)
+	 * are emptied – their height stays, so nothing moves; their content waits and comes back as they
+	 * come near. The data stays: nothing is asked of the server again.
+	 *
+	 * ul: the list; foot: the element below it (holds btn); btn: the button for "Try again"
+	 * o: { more() → more to load, load() → promise (one part more), failed() → the last part failed,
+	 *      loadingText, retryText, onBack(li) → a row filled again (bring its marks up to date),
+	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise }
+	 * → { check() after the list changed, unpark(li), unparkAll() }
+	 */
+	window.FundusList = function (ul, foot, btn, o) {
+		const PARK_FROM = 300;   // rows before far ones are emptied
+		const KEEP = '9000px';   // about 100 rows above and below the screen stay as they are
+		let busy = false;
+		const note = document.createElement('span');
+		note.className = 'fx-list-loading';
+		note.textContent = o.loadingText;
+		note.hidden = true;
+		foot.insertBefore(note, btn);
+		function wantMore() {
+			if (busy || !o.more() || ul.offsetParent === null) {
+				return false;
+			}
+			return foot.getBoundingClientRect().top < window.innerHeight * 2.5;   // within 1½ screens below
+		}
+		// the list a window further down (1.1.1.6): the part above loads as the top comes near
+		function wantLess() {
+			if (busy || !o.less || !o.less() || ul.offsetParent === null) {
+				return false;
+			}
+			return ul.getBoundingClientRect().top > -window.innerHeight * 1.5;
+		}
+		async function next() {
+			if (wantLess()) {
+				busy = true;
+				try {
+					await o.loadTop();
+				} finally {
+					busy = false;
+				}
+				requestAnimationFrame(next);
+				return;
+			}
+			if (!wantMore()) {
+				return;
+			}
+			busy = true;
+			btn.hidden = true;
+			note.hidden = false;
+			try {
+				await o.load();
+			} finally {
+				busy = false;
+				note.hidden = true;
+			}
+			if (o.failed && o.failed()) {
+				btn.textContent = o.retryText;
+				btn.hidden = !o.more();
+				return;
+			}
+			requestAnimationFrame(next);   // still near the end (a fast scroll, a short part): on
+		}
+		btn.addEventListener('click', (e) => {
+			e.stopImmediatePropagation();
+			btn.hidden = true;
+			next();
+		}, true);
+		new IntersectionObserver((ents) => {
+			if (ents.some((x) => x.isIntersecting)) {
+				next();
+			}
+		}, { rootMargin: '0px 0px 150% 0px' }).observe(foot);
+		let scrollT = 0;
+		window.addEventListener('scroll', () => {
+			if (!busy && (o.more() || (o.less && o.less()))) {
+				if (!scrollT) {   // at most every 120 ms – not only after scrolling stopped (held arrow key)
+					scrollT = setTimeout(() => {
+						scrollT = 0;
+						next();
+					}, 120);
+				}   // moved within the margin: the observer says nothing new
+			}
+		}, { passive: true });
+
+		// far rows emptied
+		function park(li) {
+			if (li.fxParked || !li.isConnected || li.classList.contains('fx-swipe-busy') || li.contains(document.activeElement)) {
+				return;
+			}
+			const h = li.offsetHeight;
+			if (!h) {
+				return;
+			}
+			const frag = document.createDocumentFragment();
+			while (li.firstChild) {
+				frag.appendChild(li.firstChild);
+			}
+			li.fxParked = frag;
+			li.style.height = h + 'px';
+			li.classList.add('fx-parked');
+		}
+		function unpark(li) {
+			if (!li || !li.fxParked) {
+				return;
+			}
+			li.appendChild(li.fxParked);
+			li.fxParked = null;
+			li.style.height = '';
+			li.classList.remove('fx-parked');
+			if (o.onBack) {
+				o.onBack(li);
+			}
+		}
+		const far = new IntersectionObserver((ents) => {
+			const many = ul.children.length > PARK_FROM;
+			ents.forEach((x) => {
+				if (x.isIntersecting) {
+					unpark(x.target);
+				} else if (many) {
+					park(x.target);
+				}
+			});
+		}, { rootMargin: KEEP + ' 0px' });
+		const seen = new WeakSet();
+		function watchRows() {
+			for (const li of ul.children) {
+				if (!seen.has(li) && li.dataset && li.dataset.path) {
+					seen.add(li);
+					far.observe(li);
+				}
+			}
+		}
+		let checkT = 0;
+		function check() {
+			btn.hidden = true;
+			clearTimeout(checkT);
+			checkT = setTimeout(next, 0);
+		}
+		new MutationObserver(() => {
+			watchRows();
+			check();
+		}).observe(ul, { childList: true });
+		watchRows();
+		return {
+			check,
+			unpark,
+			unparkAll() {
+				for (const li of ul.children) {
+					unpark(li);
+				}
+			},
+		};
+	};
+
+	/*
+	 * A row of the list brought into sight – one way for the app and the Nextcloud page (1.1.0.57):
+	 * the arrow keys move the marker along the list. scrollIntoView knew nothing of the head that stays
+	 * at the top (search field, title bar): the row it showed sat under it. Here the visible part starts
+	 * below that head; the first row scrolls the list to its very top (count, chips and progress show).
+	 * head: the element that stays at the top of the scrolling area.
+	 */
+	window.FundusRows = (function () {
+		function scroller(el) {
+			for (let n = el.parentElement; n; n = n.parentElement) {
+				const o = getComputedStyle(n).overflowY;
+				if (/(auto|scroll)/.test(o) && n.scrollHeight > n.clientHeight + 1) {
+					return n;
+				}
+			}
+			return document.scrollingElement || document.documentElement;
+		}
+		function show(li, head, first, smooth, foot) {
+			const sc = scroller(li);
+			const win = sc === document.scrollingElement || sc === document.documentElement;
+			if (first) {
+				sc.scrollTop = 0;
+				return;
+			}
+			const gap = 8;
+			const top = Math.max(win ? 0 : sc.getBoundingClientRect().top, head ? head.getBoundingClientRect().bottom : 0) + gap;
+			let bottom = (win ? window.innerHeight : sc.getBoundingClientRect().bottom) - gap;
+			// something lying over the foot of the list (the music bar, 1.1.1.68): the row stops above it
+			if (foot && !foot.hidden && foot.offsetHeight) {
+				bottom = Math.min(bottom, foot.getBoundingClientRect().top - gap);
+			}
+			const r = li.getBoundingClientRect();
+			let to = null;
+			if (r.top < top) {
+				to = sc.scrollTop - (top - r.top);
+			} else if (r.bottom > bottom) {
+				to = sc.scrollTop + Math.min(r.bottom - bottom, r.top - top);   // a row taller than the view: its top
+			}
+			if (to !== null) {
+				// smooth (1.1.1.65, Jo: the music moving on to the next title in the list glides there)
+				if (smooth && window.FundusScroll) {
+					window.FundusScroll.to(sc, to, true);
+				} else {
+					sc.scrollTop = to;
+				}
+			}
+		}
+		return { show };
+	}());
+
+	/*
+	 * Marking the searched words – one set of rules for the app and the Nextcloud page (1.1.0.42;
+	 * before, each had its own copy): words of 2 letters and more, and their longer forms; * = any
+	 * letters/digits, ? = one; between the words of a phrase any separator (spaces, punctuation,
+	 * line breaks, hyphens/dashes/slashes: "long-term" = "long term", 1.1.0.13). No innerHTML.
+	 */
+	window.FundusMarks = (function () {
+		function regex(words) {
+			const ws = (words || []).filter((w) => w && w.length >= 2);
+			if (!ws.length) {
+				return null;
+			}
+			const esc = ws.map((w) => w.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+				.replace(/[\s\-\u2010-\u2015/]+/g, '[^\\p{L}\\p{N}]+')
+				.replace(/\*/g, '[\\p{L}\\p{N}._-]*').replace(/\?/g, '[\\p{L}\\p{N}._-]'));
+			return new RegExp('(' + esc.join('|') + ')[\\p{L}\\p{N}]*', 'giu');
+		}
+		/** Puts text into node with the words marked; returns the <mark> elements. */
+		function into(node, text, words) {
+			const re = regex(words);
+			const found = [];
+			if (!re) {
+				node.textContent = text;
+				return found;
+			}
+			let last = 0;
+			let m;
+			while ((m = re.exec(text)) !== null) {
+				if (m.index > last) {
+					node.appendChild(document.createTextNode(text.slice(last, m.index)));
+				}
+				const mk = document.createElement('mark');
+				mk.textContent = m[0];
+				node.appendChild(mk);
+				found.push(mk);
+				last = m.index + m[0].length;
+				if (m[0].length === 0) {
+					re.lastIndex++;
+				}
+			}
+			if (last < text.length) {
+				node.appendChild(document.createTextNode(text.slice(last)));
+			}
+			return found;
+		}
+		return { regex, into };
+	}());
+
+	/*
+	 * The (i) panel of a photo or video (1.1.0.17) – one rendering for the app's viewer and the
+	 * Nextcloud page: date and place on top, then camera, lens, exposure, size. d: /api/exif, plus
+	 * duration/width/height a video element knows. tr: the caller's translate function.
+	 */
+	window.FundusExif = (function () {
+		const num = (v, digits) => Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+		const bytes = (n) => (n >= 1048576 ? num(n / 1048576, 1) + ' MB' : n >= 1024 ? num(n / 1024, 0) + ' KB' : n + ' B');
+		const dur = (s) => {
+			s = Math.round(s);
+			const h = Math.floor(s / 3600);
+			const m = Math.floor((s % 3600) / 60);
+			const ss = String(s % 60).padStart(2, '0');
+			return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
+		};
+		function render(box, d, tr) {
+			box.textContent = '';
+			const el = (tag, cls, text) => {
+				const n = document.createElement(tag);
+				if (cls) {
+					n.className = cls;
+				}
+				if (text !== undefined) {
+					n.textContent = text;
+				}
+				return n;
+			};
+			const taken = d.taken ? new Date(d.taken) : null;
+			const when = taken && !isNaN(taken) ? taken : null;
+			box.appendChild(el('div', 'fx-exif-date', when
+				? when.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+				: (d.name || '')));
+			if (d.lat !== undefined && d.lon !== undefined) {
+				const pl = el('div', 'fx-exif-place');
+				pl.appendChild(document.createTextNode((d.place || (num(d.lat, 5) + ', ' + num(d.lon, 5))) + (d.alt !== undefined ? ' · ' + num(d.alt, 0) + ' m' : '') + ' · '));
+				const a = el('a', '', tr('Map'));
+				a.href = 'https://www.openstreetmap.org/?mlat=' + d.lat + '&mlon=' + d.lon + '#map=16/' + d.lat + '/' + d.lon;
+				a.target = '_blank';
+				a.rel = 'noopener noreferrer';
+				pl.appendChild(a);
+				box.appendChild(pl);
+			}
+			const rows = [];
+			if (d.camera) {
+				rows.push([tr('Camera'), d.camera]);
+			}
+			if (d.lens) {
+				// "iPhone 16 Pro back triple camera 6.765mm f/1.78": the camera's name is above already
+				const lens = d.camera && d.lens.toLowerCase().startsWith(d.camera.toLowerCase()) ? d.lens.slice(d.camera.length).trim() : d.lens;
+				rows.push([tr('Lens'), lens]);
+			}
+			const exp = [];
+			if (d.fnumber) {
+				exp.push('f/' + num(d.fnumber, 1));
+			}
+			if (d.exposure) {
+				exp.push(d.exposure < 1 ? '1/' + Math.round(1 / d.exposure) + ' s' : num(d.exposure, 1) + ' s');
+			}
+			if (d.iso) {
+				exp.push('ISO ' + d.iso);
+			}
+			if (exp.length) {
+				rows.push([tr('Exposure'), exp.join(' · ')]);
+			}
+			if (d.focal) {
+				rows.push([tr('Focal length'), num(d.focal, 1) + ' mm' + (d.focal35 ? ' (' + tr('{n} mm full frame', { n: d.focal35 }) + ')' : '')]);
+			}
+			if (d.duration) {
+				rows.push([tr('Duration'), dur(d.duration)]);
+			}
+			const dims = d.width && d.height ? d.width + ' × ' + d.height : '';
+			rows.push([tr('Size'), [dims, d.size ? bytes(d.size) : ''].filter(Boolean).join(' · ')]);
+			if (!when && d.mtime) {
+				rows.push([tr('Changed'), new Date(d.mtime * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })]);
+			}
+			const tbl = el('div', 'fx-exif-rows');
+			rows.filter((r) => r[1]).forEach(([k, v]) => {
+				const r = el('div', 'fx-exif-row');
+				r.append(el('span', 'fx-exif-k', k), el('span', 'fx-exif-v', v));
+				tbl.appendChild(r);
+			});
+			box.appendChild(tbl);
+			if (!d.camera && !d.taken && String(d.mime || '').startsWith('image/')) {
+				box.appendChild(el('div', 'fx-exif-none', tr('No photo data in this file.')));
+			}
+		}
+		return { render };
+	}());
+
+	window.FundusMiniMark = (function () {
+		const KEY = 'fundus.minimark.synced';   // the Fundus version MiniMark was refreshed for
+		let running = null;   // the check going on just now
+		let taking = null;    // a newer version being taken just now (only this is worth waiting for)
+		async function reg(url) {
+			const sw = navigator.serviceWorker;
+			return sw ? sw.getRegistration(new URL(url, location.href).href) : null;
+		}
+		/** Takes a fetched version at once; resolves true when it is in charge (false: failed or ms over). */
+		function take(w, ms) {
+			try {
+				w.postMessage('SKIP_WAITING');
+			} catch (e) {
+				// gone meanwhile
+			}
+			return new Promise((resolve) => {
+				const done = () => w.state === 'activated' || w.state === 'redundant';
+				if (done()) {
+					resolve(w.state === 'activated');
+					return;
+				}
+				const t = setTimeout(() => resolve(false), ms);
+				w.addEventListener('statechange', () => {
+					if (done()) {
+						clearTimeout(t);
+						resolve(w.state === 'activated');
+					}
+				});
+			});
+		}
+		/**
+		 * Looks for a newer MiniMark on the server and takes it. Resolves true when the newest version
+		 * is in charge, false without a MiniMark store (never opened on this device: nothing to refresh).
+		 */
+		function check(url) {
+			if (!url) {
+				return Promise.resolve(false);
+			}
+			if (running) {
+				return running;
+			}
+			running = (async () => {
+				try {
+					const r = await reg(url);
+					if (!r) {
+						return false;
+					}
+					await r.update().catch(() => {});
+					const w = r.installing || r.waiting;
+					if (!w) {
+						return true;
+					}
+					taking = take(w, 30000);
+					try {
+						return await taking;
+					} finally {
+						taking = null;
+					}
+				} catch (e) {
+					return false;
+				} finally {
+					running = null;
+				}
+			})();
+			return running;
+		}
+		/** At the start: once per Fundus version (a new package may bring a new MiniMark). */
+		function sync(url, version) {
+			let done = '';
+			try {
+				done = localStorage.getItem(KEY) || '';
+			} catch (e) {
+				// no storage: refresh every start
+			}
+			if (!url || done === version) {
+				return;
+			}
+			check(url).then((ok) => {
+				if (ok) {
+					try {
+						localStorage.setItem(KEY, version);
+					} catch (e) {
+						// next start again
+					}
+				}
+			});
+		}
+		/**
+		 * Before a MiniMark frame: only while a newer MiniMark is being taken just now (first start of
+		 * a new Fundus version, and only when there is one) – a promise to wait for, at most ms.
+		 * Otherwise (the usual case) null: load at once, without any extra step.
+		 */
+		function ready(url, ms) {
+			// Not for the check itself (asking the server whether there is a newer MiniMark): that can
+			// take seconds on the iPhone – every clip opened meanwhile waited the full 1.5 s (1.0.3.49–57)
+			if (!taking) {
+				return null;
+			}
+			return Promise.race([taking.catch(() => {}), new Promise((resolve) => setTimeout(resolve, ms || 1500))]);
+		}
+		/**
+		 * The progress while MiniMark opens a file (app viewer, MiniMark on the Fundus page; design "B",
+		 * Jo 1.0.4.74): a ring in the middle with the percentage and the step below it –
+		 * "Loading" (gold) while the file comes from the server (MiniMark's {progress}), then
+		 * "Building" (green) while MiniMark builds a big document ({build}, MiniMark 1.3.9.22 on),
+		 * then "Finishing" (green, turning arc) for its last steps ({finish}, MiniMark 1.3.9.25 on).
+		 * Gone when MiniMark shows the file (done) – at the latest after 60 s.
+		 * Before the first report (and for files that send none, e.g. from the cache and small)
+		 * the same card with a turning arc, appearing after 0.25 s by itself (it turns even while
+		 * MiniMark keeps the page busy). labels: {load, build, finish}.
+		 */
+		function bar(box, labels) {
+			labels = labels || {};
+			/*
+			 * One card from the start (1.0.4.78): until MiniMark reports how far it is, an arc turns in
+			 * the ring ("Laden"); with the first report the same ring shows the percentage. Before, a
+			 * spinner showed first and the card replaced it – a visible jump on big files.
+			 */
+			const R = 30;
+			const C = 2 * Math.PI * R;
+			const ring = document.createElement('div');
+			ring.className = 'fx-mmring fx-mmring-wait';
+			ring.setAttribute('role', 'progressbar');
+			ring.setAttribute('aria-valuemin', '0');
+			ring.setAttribute('aria-valuemax', '100');
+			ring.innerHTML = '<svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">'
+				+ '<circle class="fx-mmring-bg" cx="36" cy="36" r="' + R + '"/>'
+				+ '<circle class="fx-mmring-fg" cx="36" cy="36" r="' + R + '" transform="rotate(-90 36 36)"'
+				+ ' stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * 0.72).toFixed(1) + '"/>'
+				+ '<text class="fx-mmring-pc" x="36" y="41" text-anchor="middle"></text></svg>'
+				+ '<div class="fx-mmring-step"></div>';
+			const fg = ring.querySelector('.fx-mmring-fg');
+			const pc = ring.querySelector('.fx-mmring-pc');
+			const step = ring.querySelector('.fx-mmring-step');
+			step.textContent = labels.load || '';
+			box.appendChild(ring);
+			let phase = '';
+			const t0 = Date.now();
+			const show = (ph, done, total) => {
+				if (!(total > 0)) {
+					return;   // size unknown: the arc keeps turning
+				}
+				if (phase === 'finish') {
+					return;   // a late report: MiniMark is already finishing
+				}
+				const v = Math.max(0, Math.min(100, Math.round(done / total * 100)));
+				const waiting = ring.classList.contains('fx-mmring-wait');
+				// small files arrive in one go: a ring jumping to 100 % would only flicker – keep turning
+				if (waiting && ph === 'load' && (v >= 100 || Date.now() - t0 < 250)) {
+					return;
+				}
+				if (ph !== phase || waiting) {
+					// a new step starts where it is, without sliding back from where the last one ended
+					phase = ph;
+					ring.classList.remove('fx-mmring-wait');
+					ring.classList.toggle('fx-mmring-build', ph === 'build');
+					step.textContent = ph === 'build' ? (labels.build || '') : (labels.load || '');
+					fg.style.transition = 'none';
+					fg.setAttribute('stroke-dashoffset', (C * (1 - v / 100)).toFixed(1));
+					void fg.getBoundingClientRect();
+					fg.style.transition = '';
+				}
+				fg.setAttribute('stroke-dashoffset', (C * (1 - v / 100)).toFixed(1));
+				pc.textContent = v + ' %';
+				ring.setAttribute('aria-valuenow', String(v));
+				ring.setAttribute('aria-valuetext', step.textContent + ' ' + v + ' %');
+			};
+			let t = 0;
+			const done = () => {
+				clearTimeout(t);
+				ring.remove();
+			};
+			t = setTimeout(done, 60000);
+			return {
+				progress(loaded, total) {
+					if (phase === 'build') {
+						return;   // a late report of the reading: the building is already on
+					}
+					show('load', loaded, total);
+					if (total > 0 && loaded >= total) {
+						clearTimeout(t);
+						t = setTimeout(done, 60000);   // read: MiniMark builds the page, then it says "ready"
+					}
+				},
+				build(doneN, total) {
+					show('build', doneN, total);
+					clearTimeout(t);
+					t = setTimeout(done, 60000);
+				},
+				// MiniMark's last steps after the build ({finish}, 1.3.9.25): no percentage – the arc turns
+				// again in the green ring, "Finishing"
+				finish() {
+					phase = 'finish';
+					ring.classList.add('fx-mmring-build', 'fx-mmring-wait');
+					step.textContent = labels.finish || '';
+					pc.textContent = '';
+					fg.style.transition = 'none';
+					fg.setAttribute('stroke-dashoffset', (C * 0.72).toFixed(1));
+					void fg.getBoundingClientRect();
+					fg.style.transition = '';
+					ring.removeAttribute('aria-valuenow');
+					ring.setAttribute('aria-valuetext', step.textContent);
+					clearTimeout(t);
+					t = setTimeout(done, 60000);
+				},
+				done,
+			};
+		}
+		/*
+		 * Resolves once the page has been drawn (two frames on) – the frame with MiniMark goes in only
+		 * then (1.0.4.70). A file opened a second time comes from the cache: MiniMark loaded and built
+		 * it in one go, before the page had drawn even once since the spinner was put in – Safari then
+		 * never showed the spinner (it can turn on its own only once it has been drawn). At most 120 ms.
+		 */
+		function painted() {
+			return new Promise((resolve) => {
+				const t = setTimeout(resolve, 120);
+				requestAnimationFrame(() => requestAnimationFrame(() => {
+					clearTimeout(t);
+					resolve();
+				}));
+			});
+		}
+		/*
+		 * Esc inside MiniMark (the frame has the keys) goes back to the list – while reading, and only
+		 * when MiniMark itself did nothing with it: no find bar (findOpen), no dialog of its own open,
+		 * not editing (editing() – leaving that stays with the tick). Same-origin frame: listened to
+		 * from outside, MiniMark needs nothing for it.
+		 */
+		function escBack(frame, o) {
+			let win;
+			try {
+				win = frame.contentWindow;
+			} catch (e) {
+				return;
+			}
+			if (!win) {
+				return;
+			}
+			win.addEventListener('keydown', (e) => {
+				if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+					return;
+				}
+				try {
+					if (o.editing() || o.findOpen() || win.document.querySelector('dialog[open]')) {
+						return;
+					}
+				} catch (err) {
+					return;
+				}
+				e.preventDefault();
+				o.close();
+			});
+		}
+		/*
+		 * The help (help/help.<lang>.html via /api/help, in Fundus' language) into box – once; get(path)
+		 * is the page's or the app's own request function (it returns the parsed JSON).
+		 */
+		async function help(box, get, failText) {
+			if (box.dataset.loaded === '1') {
+				return;
+			}
+			try {
+				const d = await get('/api/help');
+				if (!d || !d.html) {
+					throw new Error('empty');
+				}
+				box.innerHTML = d.html;   // our own file from the app folder
+				box.dataset.loaded = '1';
+			} catch (e) {
+				box.textContent = failText;
+			}
+		}
+		/*
+		 * The keys go to the document at once: once MiniMark shows the file, the keys (arrows, page keys,
+		 * space, Home/End) scroll the text without a click into it first. MiniMark itself knows where that
+		 * is in each of its views (reading, source, pages; reading and editing): it is asked with
+		 * {mmFundus:{focusDoc:true}} (MiniMark 1.4.0.14) – Fundus no longer guesses its elements. Not when
+		 * something in MiniMark already has the focus (a click, the find bar), unless force.
+		 */
+		function focusDoc(frame, force) {
+			try {
+				const d = frame.contentDocument;
+				if (!force && d && d.hasFocus() && d.activeElement && d.activeElement !== d.body) {
+					return;
+				}
+				frame.focus();
+				frame.contentWindow.postMessage({ mmFundus: { focusDoc: true } }, location.origin);
+			} catch (e) {
+				// not reachable
+			}
+		}
+		/*
+		 * The keys to what the app's PDF and text viewer show (1.1.0.56): its scrolling box gets the
+		 * focus, so the arrow keys, page keys and space scroll it (MiniMark: focusDoc above, which asks
+		 * MiniMark). Without it the keys scrolled the list behind the viewer, or nothing.
+		 */
+		function focusBox(box, frame) {
+			if (!box) {
+				return;
+			}
+			if (!box.hasAttribute('tabindex')) {
+				box.tabIndex = -1;
+				box.style.outline = 'none';   // no focus ring around the whole page
+			}
+			if (frame) {
+				frame.focus();
+			}
+			box.focus({ preventScroll: true });
+		}
+		/*
+		 * Opened from a Fundus search (1.1.0.12): MiniMark starts with its find bar open and the search
+		 * word in it – as the PDF and text viewers do. The keys stay with the document (arrows scroll):
+		 * once MiniMark reports the bar open, the focus goes back from its field to the text.
+		 */
+		function autoFind(frame, text) {
+			text = String(text || '').trim();   // with its quotes (MiniMark 1.4.0.7: Fundus' rules)
+			if (!text || !frame.contentWindow) {
+				return false;
+			}
+			frame.fxAutoFind = true;
+			frame.contentWindow.postMessage({ mmFundus: { find: true, text } }, location.origin);
+			return true;
+		}
+		/**
+		 * A device with a mouse or trackpad (and so a keyboard): the find field may take the cursor.
+		 * On a phone or tablet that would bring up the on-screen keyboard over the text.
+		 */
+		function keyboardFirst() {
+			return !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+		}
+		/**
+		 * MiniMark reported {find} after an autoFind. With a keyboard the cursor stays in the find field
+		 * (1.1.0.54: Enter / Shift+Enter go to the next / previous place at once); on a phone or tablet the
+		 * focus goes back to the text (no on-screen keyboard).
+		 */
+		function findReported(frame, open) {
+			// the find bar closed (Esc, ×): MiniMark gives the keys back to the text itself (1.4.0.14)
+			if (!open) {
+				return;
+			}
+			if (frame && frame.fxAutoFind && open) {
+				frame.fxAutoFind = false;
+				setTimeout(() => {
+					if (!keyboardFirst()) {
+						focusDoc(frame, true);
+						return;
+					}
+					try {
+						const q = frame.contentDocument.getElementById('q');
+						if (q) {
+							frame.focus();
+							q.focus({ preventScroll: true });
+							q.select();
+						}
+					} catch (e) {
+						// not reachable
+					}
+				}, 0);
+			}
+		}
+		return { check, sync, ready, bar, painted, escBack, help, focusDoc, focusBox, autoFind, findReported, keyboardFirst };
+	}());
+
+	window.FundusCollect = function (o) {
+		const tr = o.tr;
+		const st = {
+			kind: 'page', folders: [], base: '/Fundus', pageOk: true, loaded: 0, busy: false, done: null, tick: 0, saveLabel: '',
+			uploads: [], searchSeq: 0, found: [], listOpen: false, active: -1,
+			docMode: (function () { try { return localStorage.getItem(DOCMODE_KEY) === 'clip' ? 'clip' : 'orig'; } catch (e) { return 'orig'; } }()),
+			docName: '', importing: null,   // a document converted into a clip: its file's name, the file sent to MiniMark
+			photos: [], photoMd: null,   // "Photos": the prepared photos ({name, src, size, cap}), the clip made of them
+			folderAuto: true,   // the folder is still the suggestion (from the web address), not typed or picked
+			browser: null,   // page content from the bookmarklet: {html, selection}
+		};
+		try {
+			const k = localStorage.getItem(KIND_KEY);
+			if (KINDS.some((x) => x[0] === k)) {
+				st.kind = k;
+			}
+		} catch (e) {
+			// keep the default
+		}
+
+		const el = (tag, cls, text) => {
+			const n = document.createElement(tag);
+			if (cls) {
+				n.className = cls;
+			}
+			if (text !== undefined) {
+				n.textContent = text;
+			}
+			return n;
+		};
+
+		// ------------------------------------------------------------------ build
+
+		const form = el('div', 'fx-col');
+		const doneBox = el('div', 'fx-col-done');
+		doneBox.hidden = true;
+		o.body.append(form, doneBox);
+
+		// Kind first: it decides which fields follow. Buttons, as the kinds in the filter (1.0.4.58 – the
+		// drop-down is gone again: the top part folds away while writing, so there is room)
+		const kindRow = el('div', 'fx-col-kinds');
+		const kindBox = el('div', 'fx-col-modes fx-col-kindbtns');
+		kindBox.setAttribute('role', 'group');
+		kindBox.setAttribute('aria-label', tr('Type'));
+		const kindOpt = {};
+		KINDS.forEach(([id, label]) => {
+			const b = el('button', 'fx-col-mode', tr(label));
+			b.type = 'button';
+			b.dataset.kind = id;
+			b.setAttribute('aria-pressed', 'false');
+			b.addEventListener('click', () => setKind(id));
+			kindOpt[id] = b;
+			kindBox.appendChild(b);
+		});
+		kindRow.append(el('span', 'fx-col-label', tr('Type')), kindBox);
+
+		// Folder: field with a list below (used lately first; typing searches folders; a new name → new folder)
+		const mRow = el('div', 'fx-col-mrow');
+		const mLabel = el('label', 'fx-col-label', tr('Folder'));
+		const mBox = el('div', 'fx-col-mbox');
+		const mInput = el('input', 'fx-col-input fx-col-minput');
+		mInput.type = 'text';
+		mInput.autocomplete = 'off';
+		mInput.spellcheck = false;
+		mInput.setAttribute('autocapitalize', 'off');
+		mInput.placeholder = tr('e.g. Heise or /Work/Clips');
+		mInput.id = 'fx-col-folder-' + Math.random().toString(36).slice(2, 8);
+		mLabel.htmlFor = mInput.id;
+		const mList = el('div', 'fx-col-list');
+		mList.hidden = true;
+		mList.setAttribute('role', 'listbox');
+		mList.addEventListener('mousedown', (e) => e.preventDefault());   // keep the focus in the field
+		mBox.append(mInput, mList);
+		mRow.append(mLabel, mBox);
+
+		// Fields (shown per kind)
+		const fields = el('div', 'fx-col-fields');
+		const field = (key, label, kind, opts) => {
+			const w = el('label', 'fx-col-field');
+			w.dataset.f = key;
+			const cap = el('span', 'fx-col-label', tr(label));
+			const inp = el(kind === 'area' ? 'textarea' : 'input', kind === 'area' ? 'fx-col-area' : 'fx-col-input');
+			if (kind !== 'area') {
+				inp.type = kind || 'text';
+			}
+			Object.assign(inp, opts || {});
+			w.append(cap, inp);
+			fields.appendChild(w);
+			return inp;
+		};
+		const fUrl = field('url', 'Web address', 'url', { placeholder: 'https://…', autocomplete: 'off', spellcheck: false });
+		fUrl.setAttribute('autocapitalize', 'off');
+		fUrl.setAttribute('inputmode', 'url');
+		const fText = field('text', 'Text', 'area', { rows: 6 });
+		const fTitle = field('title', 'Title', 'text', { autocomplete: 'off' });
+		// Document: choose files (several possible)
+		const docBox = el('div', 'fx-col-field fx-col-docs');
+		docBox.dataset.f = 'doc';
+		const docBtn = el('button', 'fx-col-pickbtn', tr('Choose files …'));
+		docBtn.type = 'button';
+		const docInput = el('input');
+		docInput.type = 'file';
+		docInput.multiple = true;
+		docInput.hidden = true;
+		const docList = el('ul', 'fx-col-chosen');
+		// Store the files as they are, or convert one (Markdown, Word, PDF) into a clip with MiniMark
+		const modeRow = el('div', 'fx-col-modes');
+		modeRow.setAttribute('role', 'group');
+		const modeBtn = {};
+		[['orig', 'Store as original'], ['clip', 'Convert into a clip']].forEach(([id, label]) => {
+			const b = el('button', 'fx-col-mode', tr(label));
+			b.type = 'button';
+			b.addEventListener('click', () => setDocMode(id));
+			modeBtn[id] = b;
+			modeRow.appendChild(b);
+		});
+		docBox.append(el('span', 'fx-col-label', tr('Documents')), modeRow, docBtn, docInput, docList);
+		fields.appendChild(docBox);
+		// Photos: from the photo library, the camera or files (several), made into one clip
+		const photoBox = el('div', 'fx-col-field fx-col-docs fx-col-photos');
+		photoBox.dataset.f = 'photos';
+		// marked like "From the clipboard" (blue frame): the one thing to do here (Jo, 1.0.4.58)
+		const photoBtn = el('button', 'fx-col-pickbtn fx-col-default', tr('Choose photos …'));
+		photoBtn.type = 'button';
+		const photoInput = el('input');
+		photoInput.type = 'file';
+		photoInput.multiple = true;
+		photoInput.accept = 'image/*';
+		photoInput.hidden = true;
+		const photoList = el('ul', 'fx-col-chosen fx-col-photolist');
+		photoBox.append(el('span', 'fx-col-label', tr('Photos')), photoBtn, photoInput, photoList);
+		fields.appendChild(photoBox);
+		// Content from the clipboard (copied in the browser, e.g. "Select all" + "Copy" on a phone):
+		// the page as the user sees it – signed in – when the bookmarklet is not at hand
+		const pasteBox = el('div', 'fx-col-field fx-col-paste');
+		pasteBox.dataset.f = 'paste';
+		const pasteArea = el('textarea', 'fx-col-area fx-col-pastearea');
+		pasteArea.rows = 2;
+		pasteArea.placeholder = tr('Paste here (tap and hold, or ⌘V / Ctrl+V)');
+		const pasteBtn = el('button', 'fx-col-pickbtn', tr('From the clipboard'));
+		pasteBtn.type = 'button';
+		pasteBtn.hidden = !(navigator.clipboard && navigator.clipboard.read);
+		const pasteStat = el('p', 'fx-col-pastestat');
+		pasteStat.hidden = true;
+		const pasteDrop = el('button', 'fx-col-pickbtn', tr('Remove'));
+		pasteDrop.type = 'button';
+		pasteDrop.hidden = true;
+		const pasteBtns = el('div', 'fx-col-pastebtns');
+		pasteBtns.append(pasteBtn, pasteDrop);
+		pasteBox.append(el('span', 'fx-col-label', tr('Paste content')), pasteArea, pasteStat, pasteBtns);
+		fields.appendChild(pasteBox);
+		const fTags = field('tags', 'Tags', 'text', { autocomplete: 'off', placeholder: tr('separated by commas') });
+		fTags.setAttribute('autocapitalize', 'off');
+		window.FundusTags.use(o.request, o.uid);
+		tagSuggest(fTags);
+		const fNote = field('note', 'Note', 'area', { rows: 3 });
+		// Note: written in MiniMark (embedded, #embed=1&note=1); its first line becomes the title.
+		// A MiniMark that does not know this mode (no {ready, note} message) → the plain text field.
+		const mmBox = el('div', 'fx-col-field fx-col-mm');
+		mmBox.dataset.f = 'mm';
+		const mmWait = el('p', 'fx-col-mmwait', tr('Loading …'));
+		mmBox.appendChild(mmWait);
+		fields.appendChild(mmBox);
+		const mm = { fr: null, ready: false, failed: !o.minimark, retried: false, timer: 0, asks: new Map(), n: 0 };
+
+		// Art, Ordner, Tags: on top, in a part that folds to one line while writing below it (more room,
+		// above all for MiniMark on a phone); a tap on that line opens it again
+		const tagsWrap = fTags.parentNode;
+		const top = el('div', 'fx-col-top');
+		const topSum = el('button', 'fx-col-topsum');
+		topSum.type = 'button';
+		topSum.setAttribute('aria-expanded', 'true');
+		const topSumText = el('span', 'fx-col-topsumtext');
+		topSum.append(topSumText, el('span', 'fx-col-topsumarrow'));
+		topSum.addEventListener('click', () => fold(false));
+		const topBody = el('div', 'fx-col-topbody');
+		topBody.append(kindRow, mRow, tagsWrap);
+		top.append(topSum, topBody);
+
+		const hint = el('p', 'fx-col-hint');
+		const msg = el('p', 'fx-col-msg');
+		msg.setAttribute('aria-live', 'polite');
+		form.append(top, fields, hint, msg);
+
+		// Shown after collecting
+		const doneText = el('p', 'fx-col-donetext');
+		const doneBtns = el('div', 'fx-col-donebtns');
+		const doneOpen = el('button', 'fx-col-pickbtn', tr('Open'));
+		doneOpen.type = 'button';
+		const doneMore = el('button', 'fx-col-pickbtn', tr('Collect more'));
+		doneMore.type = 'button';
+		doneBtns.append(doneOpen, doneMore);
+		const doneTime = el('p', 'fx-col-donetime');
+		doneBox.append(doneText, doneTime, doneBtns);
+
+		// ------------------------------------------------------------ behaviour
+
+		/* Which fields a kind uses, in this order. */
+		const USE = {
+			// tags first, right under the folder (room below for their suggestions); a note has no
+			// title field – its first line is the title – and is written in MiniMark ('mm') if possible
+			// the same order for every kind (Art, Ordner and Tags stand above, in the part that folds away);
+			// a web page gets "Paste content" after the address, marked text comes after the title
+			note: ['title', 'text'],
+			link: ['url', 'title', 'note'],
+			clip: ['url', 'title', 'text', 'note'],
+			page: ['url', 'title', 'note'],
+			full: ['url', 'title', 'note'],
+			doc: ['doc'],
+			photo: ['photos', 'title'],
+		};
+		const LABEL = {
+			text: { note: 'Text', clip: 'Marked text', page: 'Marked text', full: 'Marked text' },
+			url: { clip: 'Source (web address)' },
+			title: {
+				link: 'Title (optional – taken from the page)', page: 'Title (optional – taken from the page)',
+				full: 'Title (optional – taken from the page)', clip: 'Title (optional)',
+				photo: 'Title (optional – taken from the photos)',
+				note: 'Title (optional – taken from the note)', doc: 'Title (optional – taken from the document)',
+			},
+		};
+		const HINT = {
+			page: 'Fundus loads the page and keeps its main text and images (without menus and ads).',
+			full: 'Fundus keeps the whole page with its images – also menus and the like.',
+			doc: 'The files are uploaded into the folder.',
+		};
+
+		// ---- the top part folds while writing below it
+		let foldQuiet = 0;   // until then a focus does not fold (the dialog's own first focus)
+		function foldText() {
+			const k = KINDS.find((x) => x[0] === st.kind);
+			const parts = [k ? tr(k[1]) : '', mInput.value.trim() || '…'];
+			const tags = fTags.value.split(',').map((t) => t.trim()).filter((t) => t !== '');
+			if (tags.length && !tagsWrap.hidden) {
+				parts.push(tags.join(', '));
+			}
+			topSumText.textContent = parts.join(' · ');
+		}
+		function fold(on, force) {
+			if (on && ((!force && Date.now() < foldQuiet) || top.classList.contains('fx-col-folded'))) {
+				return;
+			}
+			if (on) {
+				hideList();
+				foldText();
+			}
+			top.classList.toggle('fx-col-folded', on);
+			topSum.setAttribute('aria-expanded', on ? 'false' : 'true');
+		}
+		// a field below gets the focus, or a tap / typing in MiniMark (its frame is of the same origin): fold
+		// Only fields to write in: a button below (Choose a file …, the document pills) moved up under the
+		// pointer as the part folded on its focus – the click then missed it
+		fields.addEventListener('focusin', (e) => {
+			if (e.target.matches('textarea, input:not([type="file"]):not([type="button"]):not([type="checkbox"]):not([type="radio"])')) {
+				fold(true);
+			}
+		});
+		function foldOnFrame(fr) {
+			try {
+				const d = fr.contentDocument;
+				['pointerdown', 'keydown'].forEach((t) => d.addEventListener(t, () => fold(true), { capture: true, passive: true }));
+			} catch (e) {
+				// not reachable: stays open
+			}
+		}
+
+		/** MiniMark is the editor: a note, or a document converted into a clip. */
+		function mmUse() {
+			return st.kind === 'note' || st.kind === 'photo' || (st.kind === 'doc' && st.docMode === 'clip');
+		}
+		function setDocMode(id) {
+			if (st.docMode === id) {
+				return;
+			}
+			st.docMode = id;
+			try {
+				localStorage.setItem(DOCMODE_KEY, id);
+			} catch (e) {
+				// not remembered
+			}
+			st.uploads = [];
+			st.docName = '';
+			renderChosen();
+			if (mm.fr) {
+				mmStop();   // a new, empty document
+			}
+			setKind(st.kind);
+		}
+
+		/** The sheet / dialog around the body (the page's frame). */
+		function frameOf() {
+			return o.body.closest('.fa-sheet, dialog') || o.body.parentNode;
+		}
+
+		// ---- MiniMark for notes
+		function mmStart() {
+			if (mm.failed || mm.fr) {
+				return;
+			}
+			const fr = el('iframe', 'fx-col-mmframe');
+			fr.title = 'MiniMark';
+			fr.style.visibility = 'hidden';   // shown once it has said it can do notes
+			mmWait.hidden = false;
+			mm.timer = setTimeout(mmFail, 15000);
+			fr.addEventListener('load', () => {
+				if (fr.getAttribute('src')) {
+					foldOnFrame(fr);
+				}
+				if (!mm.ready && fr.getAttribute('src')) {   // not the empty frame before its address is set
+					clearTimeout(mm.timer);
+					mm.timer = setTimeout(mmFail, 4000);   // loaded but silent: an older MiniMark
+				}
+			});
+			mm.fr = fr;
+			// a MiniMark version being fetched just now first (else the old one would answer); the frame
+			// goes in with its address set (else Safari adds a step to the browser's history)
+			const go = () => {
+				if (mm.fr === fr) {
+					fr.src = o.minimark + '#embed=1&note=1';
+					mmBox.appendChild(fr);
+				}
+			};
+			const wait = window.FundusMiniMark.ready(o.minimark);
+			if (wait) {
+				wait.then(go);
+			} else {
+				go();
+			}
+		}
+		function mmStop() {
+			clearTimeout(mm.timer);
+			if (mm.fr) {
+				mm.fr.remove();
+				mm.fr = null;
+			}
+			mm.ready = false;
+			mm.asks.forEach((a) => a.reject(new Error('gone')));
+			mm.asks.clear();
+		}
+		/*
+		 * A silent frame: most likely an old MiniMark from its store (one without notes). Look for the
+		 * new one now and take it (window.FundusMiniMark). True: the newest version is in charge.
+		 */
+		function mmFresh() {
+			return window.FundusMiniMark.check(o.minimark);
+		}
+
+		async function mmFail() {
+			if (mm.ready || !mm.fr) {
+				return;
+			}
+			const fr = mm.fr;
+			if (!mm.retried) {
+				// silent: most likely the old version from MiniMark's store – load again once the new one is in charge
+				mm.retried = true;
+				clearTimeout(mm.timer);
+				mm.timer = setTimeout(mmFail, 40000);
+				if (await mmFresh() && mm.fr === fr && !mm.ready) {
+					clearTimeout(mm.timer);
+					mm.timer = setTimeout(mmFail, 15000);
+					try {
+						fr.contentWindow.location.reload();
+					} catch (e) {
+						fr.src = fr.src;
+					}
+					return;
+				}
+				if (mm.ready || mm.fr !== fr) {
+					return;
+				}
+			}
+			mm.failed = true;   // this dialog: the plain text field (the next one tries MiniMark again)
+			mmStop();
+			if (st.kind === 'note') {
+				setKind('note');
+			}
+		}
+		function mmPost(m) {
+			try {
+				mm.fr.contentWindow.postMessage({ mmFundus: m }, location.origin);
+			} catch (e) {
+				// gone meanwhile
+			}
+		}
+		window.addEventListener('message', (e) => {
+			if (!mm.fr || e.source !== mm.fr.contentWindow || e.origin !== location.origin || !e.data || !e.data.mmFundus) {
+				return;
+			}
+			const m = e.data.mmFundus;
+			if (m.ready && m.note && !mm.ready) {
+				mm.ready = true;
+				clearTimeout(mm.timer);
+				mm.fr.style.visibility = '';
+				mmWait.hidden = true;
+				if (mmUse() && !form.hidden) {
+					focusFirst();
+				}
+				mmImportNow();   // a file chosen while MiniMark was still loading
+			}
+			if (m.get !== undefined && typeof m.md === 'string') {
+				const a = mm.asks.get(m.get);
+				if (a) {
+					mm.asks.delete(m.get);
+					a.resolve(m.md);
+				}
+			}
+			if (m.submit) {
+				submit();   // ⌘/Ctrl + Enter inside MiniMark
+			}
+			if (m.imported) {
+				busy(false);
+				if (m.imported.ok) {
+					setMsg('');
+				} else {
+					setMsg(tr('The file could not be converted: {error}', { error: String(m.imported.error || '') }), true);
+				}
+			}
+		});
+		/** The note as written: MiniMark's Markdown, or the plain text field. */
+		function noteText() {
+			if (!mm.fr) {
+				return Promise.resolve(fText.value);
+			}
+			if (!mm.ready) {
+				return Promise.resolve('');
+			}
+			return new Promise((resolve, reject) => {
+				const id = ++mm.n;
+				const t = setTimeout(() => {
+					mm.asks.delete(id);
+					reject(new Error(tr('The note could not be read.')));
+				}, 5000);
+				mm.asks.set(id, {
+					resolve: (v) => { clearTimeout(t); resolve(v); },
+					reject: (er) => { clearTimeout(t); reject(er); },
+				});
+				mmPost({ get: id });
+			});
+		}
+		/** The chosen file goes to MiniMark, which converts it into the document shown (Markdown, Word, PDF). */
+		async function mmImportNow() {
+			const f = st.kind === 'photo' ? st.photoMd : (st.docMode === 'clip' && st.kind === 'doc' && st.uploads[0]);
+			if (!f || !mm.ready || st.importing === f) {
+				return;
+			}
+			st.importing = f;
+			if (st.kind !== 'photo') {
+				fold(true, true);   // Art, Ordner, Tags to one line: room for the converted document
+			}
+			// (photos: they stay open – the folder is often changed for photos; 1.0.4.52)
+			busy(true, st.kind === 'photo' ? tr('Preparing the photos …') : tr('Converting “{name}” …', { name: f.name }));
+			try {
+				const data = await f.arrayBuffer();
+				mm.fr.contentWindow.postMessage({ mmFundus: { import: { name: f.name, data } } }, location.origin, [data]);
+			} catch (e) {
+				busy(false);
+				setMsg(e.message, true);
+			}
+		}
+
+		/** A note with text that closing would throw away. */
+		async function hasNote() {
+			if (st.done || st.busy || !mmUse() || form.hidden) {
+				return false;
+			}
+			try {
+				return (await noteText()).trim() !== '';
+			} catch (e) {
+				return false;
+			}
+		}
+
+		// ---- "Discard note?" (on Cancel, ×, Esc or swiping down with text in the note)
+		let askBox = null;
+		function askDiscard() {
+			if (!askBox) {
+				askBox = el('div', 'fx-col-ask');
+				const panel = el('div', 'fx-col-askpanel');
+				panel.setAttribute('role', 'alertdialog');
+				const go = el('button', o.save.className + ' fx-col-askgo', tr('Discard'));
+				go.type = 'button';
+				go.addEventListener('click', () => close(true));
+				const stay = el('button', o.cancel.className + ' fx-col-askstay', tr('Keep writing'));
+				stay.type = 'button';
+				stay.addEventListener('click', () => {
+					closeAsk();
+					if (mm.ready) {
+						mmPost({ focus: true });
+					}
+				});
+				panel.append(el('h3', 'fx-col-asktitle', tr(st.kind === 'doc' || st.kind === 'photo' ? 'Discard clip?' : 'Discard note?')), el('p', 'fx-col-asktext', tr('The text you wrote will be lost.')), go, stay);
+				askBox.appendChild(panel);
+				askBox.addEventListener('click', (e) => {
+					if (e.target === askBox) {
+						closeAsk();
+					}
+				});
+			}
+			askBox.querySelector('.fx-col-asktitle').textContent = tr(st.kind === 'doc' || st.kind === 'photo' ? 'Discard clip?' : 'Discard note?');
+			frameOf().appendChild(askBox);
+			askBox.hidden = false;
+			askBox.querySelector('.fx-col-askstay').focus();
+		}
+		function closeAsk() {
+			if (askBox) {
+				askBox.hidden = true;
+			}
+		}
+
+		function setKind(id) {
+			if ((id === 'page' || id === 'full') && !st.pageOk) {
+				return;
+			}
+			st.kind = id;
+			try {
+				localStorage.setItem(KIND_KEY, id);
+			} catch (e) {
+				// not remembered
+			}
+			Object.keys(kindOpt).forEach((k) => kindOpt[k].setAttribute('aria-pressed', k === id ? 'true' : 'false'));
+			// From the browser with marked text: a web page keeps the marked text as a quote, too
+			const use = USE[id].slice();
+			if ((id === 'page' || id === 'full') && st.browser && st.browser.selection) {
+				use.splice(use.indexOf('title') + 1, 0, 'text');
+			}
+			// Paste field: for a web page, unless the bookmarklet brought the page already
+			if ((id === 'page' || id === 'full') && !(st.browser && !st.browser.pasted)) {
+				use.splice(use.indexOf('url') + 1, 0, 'paste');
+				markPaste();
+			}
+			if (id === 'note' && !mm.failed) {
+				use[use.indexOf('text')] = 'mm';
+				mmStart();
+			}
+			// a document converted into a clip: the file, then MiniMark showing the result
+			const docClip = id === 'doc' && st.docMode === 'clip';
+			if (docClip) {
+				use.push('title');   // a title of one's own, else the document's (1.0.4.60)
+			}
+			if (docClip || id === 'photo') {
+				use.push('mm');
+				mmStart();
+			}
+			Object.keys(modeBtn).forEach((m) => modeBtn[m].setAttribute('aria-pressed', m === st.docMode ? 'true' : 'false'));
+			docInput.multiple = !docClip;
+			docInput.accept = docClip ? '.md,.markdown,.txt,.docx,.pdf,.html,.htm' : '';
+			docBtn.textContent = tr(docClip ? 'Choose a file …' : 'Choose files …');
+			// a note (and a converted document) gets (nearly) the whole screen
+			frameOf().classList.toggle('fx-col-tall', id === 'note' || docClip || id === 'photo');
+			use.forEach((k) => fields.appendChild(fields.querySelector('[data-f="' + k + '"]')));
+			tagsWrap.hidden = id === 'doc' && !docClip;   // an original document gets no tags, a clip does
+			fields.querySelectorAll('[data-f]').forEach((w) => {
+				const k = w.dataset.f;
+				w.hidden = !use.includes(k);
+				const labels = LABEL[k];
+				if (labels) {
+					w.querySelector('.fx-col-label').textContent = tr(labels[id] || (k === 'url' ? 'Web address' : k === 'title' ? 'Title' : 'Text'));
+				}
+			});
+			hint.textContent = id === 'photo' ? tr('Each photo is made smaller (at most {w} × {h} pixels); when and where it was taken goes below it. You can still write in the clip below.', { w: PHOTO.w, h: PHOTO.h })
+				: docClip ? tr('Markdown, Word, PDF or HTML – MiniMark converts it, images included; you can still edit it below.')
+				: (id === 'page' || id === 'full') && st.browser
+				? tr(st.browser.pasted ? 'The page comes from the clipboard, as you copied it.' : 'The page comes from your browser, as you see it – also parts only visible when signed in.')
+				: (HINT[id] ? tr(HINT[id]) : '');
+			hint.hidden = hint.textContent === '';
+			setMsg('');
+			suggestFolder();   // a kind with or without web address
+		}
+
+		/* Takes copied content: HTML when the clipboard has it (headings, pictures), else plain text. */
+		function takePaste(html, text) {
+			html = String(html || '').trim();
+			text = String(text || '').trim();
+			if (!html && !text) {
+				setMsg(tr('The clipboard is empty.'), true);
+				return;
+			}
+			if (!html) {
+				const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+				html = text.split(/\n\s*\n/).map((x) => '<p>' + esc(x.trim()).replace(/\n/g, '<br>') + '</p>').join('\n');
+			}
+			if (!/<body[\s>]/i.test(html)) {
+				// a copied part of a page: a page of its own, titled as the shared page
+				const t = (st.pageTitle || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+				html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + t + '</title></head><body>' + html + '</body></html>';
+			}
+			const pics = (html.match(/<img\b/gi) || []).length;
+			const chars = (text || html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').length;
+			st.browser = { html, selection: '', pages: [], pasted: true };
+			pasteArea.value = '';
+			pasteArea.hidden = true;
+			pasteBtn.hidden = true;
+			pasteBtn.classList.remove('fx-col-default');
+			pasteDrop.hidden = false;
+			pasteStat.hidden = false;
+			pasteStat.textContent = tr('Taken: {chars} characters, {n} pictures.', { chars: chars.toLocaleString(), n: pics });
+			setKind(st.kind);
+		}
+
+		function dropPaste() {
+			if (st.browser && st.browser.pasted) {
+				st.browser = null;
+			}
+			pasteArea.value = '';
+			pasteArea.hidden = false;
+			pasteBtn.hidden = !(navigator.clipboard && navigator.clipboard.read);
+			pasteDrop.hidden = true;
+			pasteStat.hidden = true;
+		}
+
+		pasteArea.addEventListener('paste', (e) => {
+			const cd = e.clipboardData;
+			if (!cd) {
+				return;   // left to the input event below
+			}
+			e.preventDefault();
+			takePaste(cd.getData('text/html'), cd.getData('text/plain'));
+		});
+		// Text put in without a paste event (keyboard clipboard suggestions): plain text
+		pasteArea.addEventListener('input', () => {
+			if (pasteArea.value.trim().length > 20) {
+				takePaste('', pasteArea.value);
+			}
+		});
+		/*
+		 * "From the clipboard" as the default button while the page is not taken yet: forgetting it
+		 * gives only the teaser of a paywalled article. Where the browser lets us look without asking
+		 * (permission already given), only when the clipboard really holds something.
+		 */
+		async function markPaste() {
+			const on = (v) => pasteBtn.classList.toggle('fx-col-default', v && !pasteBtn.hidden && !(st.browser && st.browser.pasted));
+			on(true);
+			try {
+				const p = navigator.permissions && await navigator.permissions.query({ name: 'clipboard-read' });
+				if (!p || p.state !== 'granted') {
+					return;
+				}
+				let has = false;
+				for (const item of await navigator.clipboard.read()) {
+					if (item.types.includes('text/html') || item.types.includes('text/plain')) {
+						has = true;
+					}
+				}
+				on(has);
+			} catch (e) {
+				// cannot look: it stays marked
+			}
+		}
+		window.addEventListener('focus', () => {
+			if (!pasteBtn.hidden && pasteBox.offsetParent !== null) {
+				markPaste();   // back from the browser, maybe with something copied
+			}
+		});
+
+		pasteBtn.addEventListener('click', async () => {
+			try {
+				let html = '';
+				let text = '';
+				for (const item of await navigator.clipboard.read()) {
+					if (!html && item.types.includes('text/html')) {
+						html = await (await item.getType('text/html')).text();
+					}
+					if (!text && item.types.includes('text/plain')) {
+						text = await (await item.getType('text/plain')).text();
+					}
+				}
+				takePaste(html, text);
+			} catch (e) {
+				setMsg(tr('The clipboard could not be read. Tap and hold the field and choose “Paste”.'), true);
+				pasteArea.focus();
+			}
+		});
+		pasteDrop.addEventListener('click', () => {
+			dropPaste();
+			setKind(st.kind);
+		});
+
+		function setMsg(text, error) {
+			msg.textContent = text || '';
+			msg.classList.toggle('fx-col-err', !!error);
+			// an error must be seen: the message line may be below the visible part of the sheet
+			if (error && text && msg.scrollIntoView) {
+				msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+			}
+		}
+
+		function busy(on, text, counted) {
+			st.busy = on;
+			o.save.disabled = on;
+			form.classList.toggle('fx-col-busy', on);
+			form.querySelectorAll('input, textarea, button, select').forEach((n) => {
+				n.disabled = on;
+			});
+			// The button itself shows that work is going on (turning circle, what happens, seconds):
+			// the message line below may be out of sight, and loading a page with its pictures takes a while
+			clearInterval(st.tick);
+			o.save.classList.toggle('fx-col-saving', on);
+			if (on) {
+				setMsg(text || tr('Saving …'));
+				if (!st.saveLabel) {
+					st.saveLabel = o.save.textContent;
+				}
+				const t0 = Date.now();
+				const show = () => {
+					const sec = Math.floor((Date.now() - t0) / 1000);
+					// a label with its own count ("2 of 3") shows no seconds: one or the other
+					o.save.textContent = (text || tr('Saving …')) + (!counted && sec >= 3 ? ' ' + sec + ' s' : '');
+				};
+				show();
+				st.tick = setInterval(show, 1000);
+			} else if (st.saveLabel) {
+				o.save.textContent = st.saveLabel;
+				st.saveLabel = '';
+			}
+			if (!on && !st.pageOk) {
+				kindOpt.page.disabled = true;
+				kindOpt.full.disabled = true;
+			}
+		}
+
+		// Folder list ------------------------------------------------------
+
+		async function loadFolders(force) {
+			if (!force && Date.now() - st.loaded < 30000) {
+				return;
+			}
+			try {
+				const r = await o.request('GET', '/api/collect/folders');
+				st.folders = Array.isArray(r.folders) ? r.folders : [];
+				st.base = r.base || '/Fundus';
+				st.pageOk = r.page !== false;
+				st.loaded = Date.now();
+			} catch (e) {
+				setMsg(tr('The folders could not be loaded: {err}', { err: e.message }), true);
+			}
+			['page', 'full'].forEach((k) => {
+				kindOpt[k].disabled = !st.pageOk;
+				kindOpt[k].title = st.pageOk ? '' : tr('Saving web pages is not available on this server.');
+			});
+			if (!st.pageOk && (st.kind === 'page' || st.kind === 'full')) {
+				setKind('link');
+			}
+			if (st.folderAuto || mInput.value.trim() === '') {
+				st.folderAuto = true;
+				suggestFolder();   // from the web address, else the folder used last
+			}
+			if (st.listOpen) {
+				renderList();
+			}
+		}
+
+		/**
+		 * The folder name a web address suggests: the name of the site, as written there
+		 * ("www.spiegel.de" → "spiegel", "www.t-online.de" → "t-online"). '' for no web address.
+		 */
+		function siteName(url) {
+			let host = '';
+			try {
+				const u = new URL(String(url || '').trim());
+				if (!/^https?:$/.test(u.protocol)) {
+					return '';
+				}
+				host = u.hostname.toLowerCase();
+			} catch (e) {
+				return '';
+			}
+			if (/^[0-9.]+$/.test(host) || host.includes(':') || !host.includes('.')) {
+				return '';   // an address by number: no name
+			}
+			const parts = host.split('.');
+			parts.pop();   // .de, .com …
+			if (parts.length > 1 && /^(co|com|org|net|gv|ac|or|ne|go)$/.test(parts[parts.length - 1])) {
+				parts.pop();   // .co.uk, .gv.at …
+			}
+			const name = parts.pop() || '';
+			// as in the address ("spiegel", "t-online"); an existing folder in another spelling
+			// ("Spiegel", "FAZ") is found by suggestFolder()
+			return name;
+		}
+
+		/**
+		 * Folder from the web address (variant A): "/Fundus/spiegel" – or an existing folder of that
+		 * name in any spelling ("/Fundus/Spiegel" if there is one, also among the folders used lately). Only while the folder is still the suggestion (not typed or picked);
+		 * without a web address the folder used last.
+		 */
+		let siteSeq = 0;
+		function suggestFolder() {
+			if (!st.folderAuto) {
+				return;
+			}
+			const name = USE[st.kind].includes('url') ? siteName(fUrl.value) : '';
+			const seq = ++siteSeq;
+			if (!name) {
+				if (st.folders.length) {
+					mInput.value = st.folders[0];
+				}
+				return;
+			}
+			const lower = name.toLowerCase();
+			const base = (p) => p.replace(/\/+$/, '').split('/').pop().toLowerCase();
+			const used = st.folders.find((p) => base(p) === lower);
+			mInput.value = used || (st.base || '/Fundus') + '/' + name;
+			if (used) {
+				return;
+			}
+			// a folder of that name not used lately (in any spelling, e.g. "Spiegel", "FAZ"): that one
+			o.request('GET', '/api/search?q=' + encodeURIComponent(name) + '&type=folder&limit=30').then((r) => {
+				if (seq !== siteSeq || !st.folderAuto) {
+					return;
+				}
+				const found = (r.hits || []).filter((h) => h.type === 'folder' && base(h.path) === lower).map((h) => h.path);
+				if (found.length) {
+					const inBase = found.filter((p) => p.toLowerCase().startsWith((st.base || '/Fundus').toLowerCase() + '/'));
+					mInput.value = (inBase.length ? inBase : found).sort((a, b) => a.length - b.length)[0];
+				}
+			}).catch(() => {
+				// the suggestion stays
+			});
+		}
+
+		/** What the typed text means as a path ("Heise" → "/Fundus/Heise"). */
+		const asPath = (v) => {
+			const t = v.trim().replace(/\/+$/, '');
+			return t === '' ? '' : (t.startsWith('/') ? t : st.base + '/' + t);
+		};
+		const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+		function listItems() {
+			const typed = mInput.value.trim();
+			const path = asPath(typed);
+			const all = st.folders.concat(st.found.filter((p) => !st.folders.some((f) => same(f, p))));
+			let items = all;
+			if (typed && !all.some((p) => same(p, path))) {
+				const t = typed.toLowerCase();
+				items = all.filter((p) => p.toLowerCase().includes(t));
+			}
+			const out = items.slice(0, 40).map((p) => ({ path: p, isNew: false }));
+			if (typed && !all.some((p) => same(p, path))) {
+				out.push({ path, isNew: true });
+			}
+			return out;
+		}
+
+		function renderList() {
+			const items = listItems();
+			mList.textContent = '';
+			st.active = Math.min(st.active, items.length - 1);
+			if (!items.length) {
+				mList.hidden = true;
+				return;
+			}
+			items.forEach((it, i) => {
+				const b = el('button', 'fx-col-row' + (i === st.active ? ' fx-col-on' : '') + (it.isNew ? ' fx-col-new' : '')
+					+ (!it.isNew && same(it.path, asPath(mInput.value)) ? ' fx-col-cur' : ''));
+				b.type = 'button';
+				b.setAttribute('role', 'option');
+				b.textContent = it.isNew ? tr('New folder “{name}”', { name: it.path }) : it.path;
+				b.addEventListener('click', () => pick(it.path));
+				mList.appendChild(b);
+			});
+			mList.hidden = false;
+		}
+
+		function showList() {
+			st.listOpen = true;
+			st.active = -1;
+			renderList();
+		}
+
+		function hideList() {
+			st.listOpen = false;
+			mList.hidden = true;
+		}
+
+		function pick(path) {
+			st.folderAuto = false;
+			mInput.value = path;
+			hideList();
+		}
+
+		/** Folders whose name contains the typed text (from the index), next to the ones used lately. */
+		let folderTimer = null;
+		function searchFolders() {
+			clearTimeout(folderTimer);
+			const q = mInput.value.trim().split('/').filter(Boolean).pop() || '';
+			if (q.length < 2) {
+				st.found = [];
+				return;
+			}
+			folderTimer = setTimeout(async () => {
+				const seq = ++st.searchSeq;
+				try {
+					const r = await o.request('GET', '/api/search?q=' + encodeURIComponent(q) + '&type=folder&limit=12');
+					if (seq === st.searchSeq) {
+						st.found = (r.hits || []).filter((h) => h.type === 'folder').map((h) => h.path);
+						if (st.listOpen) {
+							renderList();
+						}
+					}
+				} catch (e) {
+					// the list of folders used lately is enough
+				}
+			}, 250);
+		}
+
+		mInput.addEventListener('focus', () => {
+			loadFolders(false);
+			showList();
+		});
+		// A tap or click opens the list (the shared rule for such lists, js/history.js)
+		if (window.FundusOpenOnTap) {
+			window.FundusOpenOnTap(mInput, showList);
+		}
+		mInput.addEventListener('input', () => {
+			st.folderAuto = false;   // typed: the user's choice from now on
+			searchFolders();
+			showList();
+		});
+		mInput.addEventListener('blur', () => setTimeout(hideList, 150));
+		mInput.addEventListener('keydown', (e) => {
+			const n = mList.hidden ? 0 : mList.children.length;
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				if (mList.hidden) {
+					showList();
+				} else {
+					st.active = Math.min(n - 1, st.active + 1);
+					renderList();
+				}
+			} else if (e.key === 'ArrowUp' && n) {
+				e.preventDefault();
+				st.active = Math.max(-1, st.active - 1);
+				renderList();
+			} else if (e.key === 'Enter') {
+				e.preventDefault();
+				if (n && st.active >= 0) {
+					pick(listItems()[st.active].path);
+				} else {
+					hideList();
+				}
+			} else if (e.key === 'Escape' && !mList.hidden) {
+				e.preventDefault();
+				e.stopPropagation();
+				hideList();
+			}
+		});
+
+		// Photos ------------------------------------------------------------
+
+		/*
+		 * When and where a JPEG was taken, from its hidden data (Exif) – read here, before making it smaller
+		 * takes that data away: {taken: 'YYYY:MM:DD HH:MM:SS', lat, lon}.
+		 */
+		function exifOf(buf) {
+			try {
+				const v = new DataView(buf);
+				if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) {
+					return {};
+				}
+				let p = 2;
+				while (p + 10 < v.byteLength) {
+					const m = v.getUint16(p);
+					if ((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) {
+						break;
+					}
+					const len = v.getUint16(p + 2);
+					if (m === 0xFFE1 && v.getUint32(p + 4) === 0x45786966) {
+						return exifTiff(v, p + 10);
+					}
+					p += 2 + len;
+				}
+			} catch (e) {
+				// no readable data
+			}
+			return {};
+		}
+		function exifTiff(v, t) {
+			const le = v.getUint16(t) === 0x4949;
+			const u16 = (o) => v.getUint16(t + o, le);
+			const u32 = (o) => v.getUint32(t + o, le);
+			const ifd = (o) => {
+				const tags = {};
+				const n = u16(o);
+				for (let i = 0; i < n; i++) {
+					const e = o + 2 + i * 12;
+					tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), off: e + 8 };
+				}
+				return tags;
+			};
+			const val = (tg) => {
+				if (!tg) {
+					return null;
+				}
+				const size = { 2: 1, 3: 2, 4: 4, 5: 8 }[tg.type] || 1;
+				const at = size * tg.count > 4 ? u32(tg.off) : tg.off;
+				if (tg.type === 2) {
+					let str = '';
+					for (let i = 0; i < tg.count - 1; i++) {
+						str += String.fromCharCode(v.getUint8(t + at + i));
+					}
+					return str;
+				}
+				if (tg.type === 5) {
+					const r = [];
+					for (let i = 0; i < tg.count; i++) {
+						r.push(u32(at + i * 8) / (u32(at + i * 8 + 4) || 1));
+					}
+					return r;
+				}
+				return tg.type === 3 ? u16(at) : tg.type === 4 ? u32(at) : null;
+			};
+			const out = {};
+			const root = ifd(u32(4));
+			if (root[0x8769]) {
+				const ex = ifd(val(root[0x8769]));
+				out.taken = val(ex[0x9003]) || val(ex[0x9004]) || '';
+			}
+			out.taken = out.taken || val(root[0x0132]) || '';
+			if (root[0x8825]) {
+				const g = ifd(val(root[0x8825]));
+				const la = val(g[2]);
+				const lo = val(g[4]);
+				if (la && lo && la.length === 3 && lo.length === 3) {
+					const d = (a) => a[0] + a[1] / 60 + a[2] / 3600;
+					out.lat = d(la) * (val(g[1]) === 'S' ? -1 : 1);
+					out.lon = d(lo) * (val(g[3]) === 'W' ? -1 : 1);
+					if (!out.lat && !out.lon) {
+						delete out.lat;
+						delete out.lon;
+					}
+				}
+			}
+			return out;
+		}
+
+		/** Made smaller by the rule (upright – browsers turn photos by their hidden data), as JPEG. */
+		async function photoShrink(file) {
+			const url = URL.createObjectURL(file);
+			try {
+				// loaded, not decode(): decode() makes Safari decode the full photo at once (12 MP,
+				// 48 MB) – with several photos in a row the iPhone ran out of memory (1.0.4.55)
+				const img = await new Promise((res, rej) => {
+					const im = new Image();
+					im.onload = () => res(im);
+					im.onerror = () => rej(new Error('unreadable'));
+					im.src = url;
+				});
+				const w = img.naturalWidth;
+				const h = img.naturalHeight;
+				if (!w || !h) {
+					throw new Error('empty');
+				}
+				const f = Math.min(1, PHOTO.w / w, PHOTO.h / h);
+				const c = document.createElement('canvas');
+				c.width = Math.max(1, Math.round(w * f));
+				c.height = Math.max(1, Math.round(h * f));
+				const x = c.getContext('2d');
+				x.fillStyle = '#fff';   // transparent parts on white, as on the server
+				x.fillRect(0, 0, c.width, c.height);
+				x.imageSmoothingQuality = 'high';
+				x.drawImage(img, 0, 0, c.width, c.height);
+				let out = c.toDataURL('image/jpeg', PHOTO.q);
+				if (!out.startsWith('data:image/jpeg')) {
+					// Safari gave a PNG (3.5 MB instead of 0.4 – the same photos came out once as 45 MB,
+					// once as 9 MB, Jo): the JPEG through toBlob, else the server makes it
+					const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', PHOTO.q));
+					if (!blob || blob.type !== 'image/jpeg') {
+						throw new Error('no JPEG');
+					}
+					out = await new Promise((r, j) => {
+						const fr = new FileReader();
+						fr.onload = () => r(String(fr.result));
+						fr.onerror = () => j(new Error('read'));
+						fr.readAsDataURL(blob);
+					});
+				}
+				c.width = 0;   // the canvas' memory goes at once (Safari keeps it otherwise)
+				c.height = 0;
+				return out;
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+		}
+
+		const lang = () => (document.getElementById('fundus') || document.documentElement).lang || undefined;
+
+		/** "2026:02:12 10:27:33" (Exif) or an ISO date (iPhone shortcut) → Date, else null. */
+		function photoDate(v) {
+			if (v instanceof Date) {
+				return isNaN(v) ? null : v;
+			}
+			const s = String(v || '').trim();
+			// EXIF: "2026:02:12 09:00:00"
+			let t = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)(?::(\d\d))?/.exec(s);
+			// ISO 8601 as the iPhone shortcut writes it: "2026-12-01T13:19:05+0100" – Safari cannot read
+			// that offset without a colon (1.0.4.48 lost every date taken on the iPhone). The time is
+			// taken as it was on the clock where the photo was taken; the offset is left aside.
+			t = t || /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d))?/.exec(s);
+			if (t) {
+				return new Date(+t[1], +t[2] - 1, +t[3], +t[4], +t[5], +(t[6] || 0));
+			}
+			// German date as a phone may write it: "1.12.2026, 13:19" / "01.12.2026 um 13:19"
+			t = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\D{0,6}(\d{1,2}):(\d\d)(?::(\d\d))?/.exec(s);
+			if (t) {
+				return new Date(+t[3], +t[2] - 1, +t[1], +t[4], +t[5], +(t[6] || 0));
+			}
+			const d = s ? new Date(s) : null;
+			return d && !isNaN(d) ? d : null;
+		}
+
+		/**
+		 * The caption: where and when. With a place name: "<place> on <date> at <time>", the name
+		 * being the link to the map (OpenStreetMap at the coordinates); without one: "Taken on <date>
+		 * at <time> · <coordinates>", the coordinates the link. Date and time always, as far as known.
+		 */
+		function photoCaption(m) {
+			const when = m.taken ? {
+				date: m.taken.toLocaleDateString(lang(), { dateStyle: 'medium' }),
+				time: m.taken.toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }),
+			} : null;
+			const place = (m.place || '').replace(/[*_[\]]/g, '');
+			let map = '';
+			if (Number.isFinite(m.lat) && Number.isFinite(m.lon)) {
+				const la = m.lat.toFixed(6);
+				const lo = m.lon.toFixed(6);
+				map = 'https://www.openstreetmap.org/?mlat=' + la + '&mlon=' + lo + '#map=16/' + la + '/' + lo;
+			}
+			const link = (label) => (map ? '[' + label + '](' + map + ')' : label);
+			let text;
+			if (place) {
+				// "Berlin am 28.11.2026 um 14:05 Uhr" – the place name is the link to the map (1.0.4.51)
+				text = when ? tr('{place} on {date} at {time}', { place: link(place), date: when.date, time: when.time })
+					: (m.takenText ? link(place) + ' · ' + tr('Taken: {when}', { when: m.takenText.replace(/[*_[\]]/g, '') }) : link(place));
+			} else {
+				const parts = [];
+				if (when) {
+					parts.push(tr('Taken on {date} at {time}', when));
+				} else if (m.takenText) {
+					parts.push(tr('Taken: {when}', { when: m.takenText.replace(/[*_[\]]/g, '') }));   // unreadable: as it came
+				}
+				if (map) {
+					const num = (x) => Math.abs(x).toLocaleString(lang(), { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+					parts.push(link(tr(m.lat >= 0 ? '{d}° N' : '{d}° S', { d: num(m.lat) }) + ', ' + tr(m.lon >= 0 ? '{d}° E' : '{d}° W', { d: num(m.lon) })));
+				}
+				text = parts.join(' · ');
+			}
+			return text ? '*' + text + '*' : '';
+		}
+
+		/*
+		 * One photo ready for the clip: here in the browser, else (a format it cannot read) on the server.
+		 * extra: what is known about it besides its own hidden data (date, coordinates, place name), if any.
+		 */
+		async function photoPrepare(file, extra) {
+			// the hidden data of every JPEG, recognised by its content (Android shares come without a file
+			// type or ending at times – before, those lost their date and place)
+			let meta = exifOf(await file.arrayBuffer());
+			let src = null;
+			try {
+				src = await photoShrink(file);
+			} catch (e) {
+				src = null;
+			}
+			if (!src) {
+				// e.g. HEIC outside Safari: the server reads JPEG, PNG, GIF, WebP (with their hidden data)
+				const buf = new Uint8Array(await file.arrayBuffer());
+				let bin = '';
+				for (let i = 0; i < buf.length; i += 0x8000) {
+					bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+				}
+				const r = await o.request('POST', '/api/collect/photo', { data: btoa(bin) });
+				src = r.src;
+				meta = r;
+			}
+			extra = extra || {};
+			const ph = {
+				name: file.name || tr('Photo'),
+				src,
+				size: Math.round((src.length - src.indexOf(',') - 1) * 3 / 4),
+				taken: photoDate(meta.taken) || photoDate(extra.taken),
+				takenText: String(extra.taken || '').trim(),
+				lat: Number.isFinite(meta.lat) ? meta.lat : extra.lat,
+				lon: Number.isFinite(meta.lon) ? meta.lon : extra.lon,
+				place: String(extra.place || '').trim(),
+			};
+			if (!ph.place && Number.isFinite(ph.lat) && Number.isFinite(ph.lon)) {
+				// chosen with "+": only coordinates (1.0.4.56); the caption gets "Berlin, Beymestraße",
+				// the heading only the city (1.0.4.62)
+				const pl = await photoPlace(ph.lat, ph.lon);
+				ph.place = pl.place;
+				ph.city = pl.city;
+			}
+			ph.cap = photoCaption(ph);
+			return ph;
+		}
+
+		/*
+		 * The place name for coordinates, looked up by the server at OpenStreetMap (only the two numbers
+		 * go there). Not found or not reachable: none – the caption keeps the coordinates.
+		 */
+		const placeCache = new Map();
+		async function photoPlace(lat, lon) {
+			const sw = document.querySelector('[data-geocode]');
+			if (!sw || sw.dataset.geocode !== '1') {
+				return { place: '', city: '' };   // switched off (the default): no lookup at all
+			}
+			const k = lat.toFixed(4) + ',' + lon.toFixed(4);
+			if (!placeCache.has(k)) {
+				placeCache.set(k, o.request('GET', '/api/geocode?lat=' + lat.toFixed(6) + '&lon=' + lon.toFixed(6))
+					.then((r) => ({ place: String((r && r.place) || '').trim(), city: String((r && r.city) || '').trim() }))
+					.catch(() => ({ place: '', city: '' })));
+			}
+			return placeCache.get(k);
+		}
+
+		/** Markdown of photos: each picture with its caption below. */
+		function photoBlocks(list) {
+			return list.map((ph) => '![](' + ph.src + ')' + (ph.cap ? '\n\n' + ph.cap : '')).join('\n\n');
+		}
+
+		/*
+		 * The clip's heading: the place most of the photos were taken at (when known) and their day – or
+		 * the days from the first to the last photo. Without dates: the day of collecting.
+		 */
+		function photoTitle(list) {
+			const count = {};
+			list.forEach((ph) => {
+				const where = ph.city || ph.place;
+				if (where) {
+					count[where] = (count[where] || 0) + 1;
+				}
+			});
+			const place = Object.keys(count).sort((x, y) => count[y] - count[x])[0] || '';
+			const days = list.map((ph) => ph.taken).filter(Boolean).sort((x, y) => x - y);
+			const fmt = new Intl.DateTimeFormat(lang(), { dateStyle: 'medium' });
+			let when;
+			if (!days.length) {
+				when = fmt.format(new Date());
+			} else {
+				const a = days[0];
+				const z = days[days.length - 1];
+				const same = a.toDateString() === z.toDateString();
+				when = same ? fmt.format(a) : (fmt.formatRange ? fmt.formatRange(a, z) : fmt.format(a) + ' – ' + fmt.format(z));
+			}
+			if (place) {
+				return place + ', ' + when;
+			}
+			return tr(list.length > 1 ? 'Photos of {date}' : 'Photo of {date}', { date: when });
+		}
+
+		/** Photos chosen: prepared one by one, then (all of them, or added to what is written) into MiniMark. */
+		async function photosAdd(files, extras) {
+			// pictures – also without a type or ending (Android shares like that at times); not a video or document
+			files = files.filter((f) => f && !/^(video|audio|text)\/|^application\/(pdf|zip|json)/.test(f.type || ''));
+			if (!files.length) {
+				return;
+			}
+			const added = [];
+			for (let i = 0; i < files.length; i++) {
+				busy(true, tr('Preparing photo {n} of {all} …', { n: i + 1, all: files.length }));
+				try {
+					added.push(await photoPrepare(files[i], extras && extras[i]));
+				} catch (e) {
+					setMsg(tr('“{name}” could not be read: {error}', { name: files[i].name, error: e.message }), true);
+				}
+			}
+			busy(false);
+			if (!added.length) {
+				return;
+			}
+			// in the order they were taken (the photo picker gives the newest first); without a date: as chosen
+			added.forEach((ph, i) => {
+				ph.n = i;
+			});
+			added.sort((x, y) => (x.taken && y.taken ? x.taken - y.taken : 0) || (x.taken ? -1 : y.taken ? 1 : 0) || x.n - y.n);
+			const all = st.photos.concat(added);
+			const title = photoTitle(all);
+			let md;
+			if (st.photos.length && mm.ready && st.photoMd) {
+				// more photos later: added at the end of what is written (the text stays); the heading follows
+				// the photos as long as it is still the one Fundus wrote
+				let now = '';
+				try {
+					now = await noteText();
+				} catch (e) {
+					now = '';
+				}
+				now = now.trim() ? now.replace(/\s+$/, '') : '# ' + title;
+				if (st.photoTitle && now.startsWith('# ' + st.photoTitle + '\n')) {
+					now = '# ' + title + now.slice(2 + st.photoTitle.length);
+				}
+				md = now + '\n\n' + photoBlocks(added) + '\n';
+			} else {
+				md = '# ' + title + '\n\n' + photoBlocks(all) + '\n';
+			}
+			st.photoTitle = title;
+			st.photos = all;
+			st.photoMd = new File([md], 'Photos.md', { type: 'text/markdown' });
+			st.importing = null;
+			renderChosen();
+			mmImportNow();
+		}
+
+		/*
+		 * A title of one's own (photos 1.0.4.58; note and converted document 1.0.4.60): it replaces the
+		 * heading at the top (the one made from the photos or the document; replace) or goes on top of
+		 * it (a note: what was written stays). No title: as it is.
+		 */
+		function withTitle(md, title, replace) {
+			if (!title) {
+				return md;
+			}
+			const head = '# ' + title.replace(/\s+/g, ' ');
+			const fm = /^---\n[\s\S]*?\n---\n/.exec(md);   // MiniMark's document properties stay first
+			const front = fm ? fm[0] : '';
+			const body = md.slice(front.length).replace(/^\s+/, '');
+			return front + (replace && /^# [^\n]*/.test(body) ? body.replace(/^# [^\n]*/, () => head) : head + '\n\n' + body);
+		}
+
+		/** A photo taken away: out of the list and out of the clip (picture and caption), the text stays. */
+		async function photoRemove(i) {
+			const ph = st.photos[i];
+			if (!ph) {
+				return;
+			}
+			st.photos.splice(i, 1);
+			renderChosen();
+			if (!st.photos.length) {
+				st.photoMd = null;
+				st.photoTitle = '';
+				mmStop();   // nothing left: an empty clip
+				setKind('photo');
+				return;
+			}
+			let now = '';
+			try {
+				now = mm.ready ? await noteText() : '';
+			} catch (e) {
+				now = '';
+			}
+			const at = now.indexOf(ph.src);
+			if (at < 0) {
+				setMsg(tr('Please also delete the photo in the clip below.'), false);
+				return;
+			}
+			const start = now.lastIndexOf('![', at);
+			let end = now.indexOf(')', at + ph.src.length) + 1;
+			if (ph.cap && now.slice(end).replace(/^\s+/, '').startsWith(ph.cap)) {
+				end = now.indexOf(ph.cap, end) + ph.cap.length;
+			}
+			let md = (now.slice(0, start).replace(/\s+$/, '') + '\n\n' + now.slice(end).replace(/^\s+/, '')).trim() + '\n';
+			const title = photoTitle(st.photos);
+			if (st.photoTitle && md.startsWith('# ' + st.photoTitle + '\n')) {
+				md = '# ' + title + md.slice(2 + st.photoTitle.length);
+				st.photoTitle = title;
+			}
+			st.photoMd = new File([md], 'Photos.md', { type: 'text/markdown' });
+			st.importing = null;
+			mmImportNow();
+		}
+
+		photoBtn.addEventListener('click', () => photoInput.click());
+		photoInput.addEventListener('change', () => {
+			const files = Array.from(photoInput.files || []);
+			photoInput.value = '';
+			photosAdd(files);
+		});
+
+		// Documents -------------------------------------------------------
+
+		docBtn.addEventListener('click', () => docInput.click());
+		docInput.addEventListener('change', () => {
+			const files = Array.from(docInput.files || []);
+			docInput.value = '';
+			if (st.docMode === 'clip') {
+				// one file, converted by MiniMark into the document shown below
+				st.uploads = files.slice(0, 1);
+				st.docName = files[0] ? files[0].name : '';
+				st.importing = null;
+				renderChosen();
+				mmImportNow();
+				return;
+			}
+			st.uploads = st.uploads.concat(files);
+			renderChosen();
+		});
+
+		function fmtSize(n) {
+			return n >= 1048576 ? (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' MB'
+				: Math.max(1, Math.round(n / 1024)) + ' KB';
+		}
+
+		function renderChosen() {
+			docList.textContent = '';
+			photoList.textContent = '';
+			st.photos.forEach((ph, i) => {
+				const li = el('li', 'fx-col-chip fx-col-photochip');
+				const im = el('img', 'fx-col-photothumb');
+				im.src = ph.src;
+				im.alt = '';
+				const x = el('button', 'fx-col-chip-x', '×');
+				x.type = 'button';
+				x.setAttribute('aria-label', tr('Remove'));
+				x.addEventListener('click', () => photoRemove(i));
+				li.append(im, el('span', 'fx-col-chip-name', ph.name), el('span', 'fx-col-chip-sub', fmtSize(ph.size)), x);
+				photoList.appendChild(li);
+			});
+			if (st.kind === 'photo') {
+				photoBtn.textContent = tr(st.photos.length ? 'Add photos …' : 'Choose photos …');
+				hint.hidden = st.photos.length > 0 || hint.textContent === '';
+			}
+			if (st.kind === 'doc' && st.docMode === 'clip') {
+				hint.hidden = st.uploads.length > 0 || hint.textContent === '';   // the room goes to the document
+			}
+			st.uploads.forEach((f, i) => {
+				const li = el('li', 'fx-col-chip');
+				const x = el('button', 'fx-col-chip-x', '×');
+				x.type = 'button';
+				x.setAttribute('aria-label', tr('Remove'));
+				x.addEventListener('click', () => {
+					st.uploads.splice(i, 1);
+					if (st.docMode === 'clip' && st.kind === 'doc') {
+						st.docName = '';
+						mmStop();   // its converted content goes too
+						setKind('doc');
+					}
+					renderChosen();
+				});
+				li.append(el('span', 'fx-col-chip-name', f.name), el('span', 'fx-col-chip-sub', fmtSize(f.size)), x);
+				docList.appendChild(li);
+			});
+		}
+
+		// Save --------------------------------------------------------------
+
+		function upload(path, file, onPart) {
+			return o.token().then((token) => new Promise((resolve, reject) => {
+				const x = new XMLHttpRequest();
+				x.open('PUT', o.dav + '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/'));
+				x.setRequestHeader('requesttoken', token);
+				x.withCredentials = true;
+				x.upload.addEventListener('progress', (e) => {
+					if (e.lengthComputable) {
+						onPart(e.loaded / e.total);
+					}
+				});
+				x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('HTTP ' + x.status)));
+				x.onerror = () => reject(new Error(tr('No connection to the server.')));
+				x.send(file);
+			}));
+		}
+
+		async function submit() {
+			if (st.done) {
+				close(true);
+				return;
+			}
+			if (st.busy) {
+				return;
+			}
+			hideList();
+			const folder = mInput.value.trim();
+			if (!folder) {
+				setMsg(tr('Please choose a folder.'), true);
+				fold(false);
+				mInput.focus();
+				return;
+			}
+			const k = st.kind;
+			let noteMd = null;   // the note as Markdown from MiniMark
+			const docClip = (k === 'doc' && st.docMode === 'clip') || k === 'photo';
+			if (k === 'photo' && !st.photos.length) {
+				setMsg(tr('Please choose at least one photo.'), true);
+				return;
+			}
+			if (docClip && k === 'doc' && !st.uploads.length) {
+				setMsg(tr('Please choose a file.'), true);
+				return;
+			}
+			if ((k === 'note' || docClip) && mm.fr) {
+				try {
+					noteMd = await noteText();
+				} catch (e) {
+					setMsg(e.message, true);
+					return;
+				}
+				if (!noteMd.trim()) {
+					setMsg(tr('Please write something.'), true);
+					if (mm.ready) {
+						mmPost({ focus: true });
+					}
+					return;
+				}
+			} else if ((k === 'note' || k === 'clip') && !fText.value.trim()) {
+				setMsg(tr(k === 'note' ? 'Please write something.' : 'Please paste the text you want to keep.'), true);
+				fText.focus();
+				return;
+			}
+			if ((k === 'link' || k === 'page' || k === 'full') && !fUrl.value.trim()) {
+				setMsg(tr('Please enter a web address (https://…).'), true);
+				fUrl.focus();
+				return;
+			}
+			if (k === 'doc' && !docClip && !st.uploads.length) {
+				setMsg(tr('Please choose at least one file.'), true);
+				return;
+			}
+			try {
+				let r = null;
+				if (k === 'doc' && !docClip) {
+					const files = st.uploads.slice();
+					for (let i = 0; i < files.length; i++) {
+						const f = files[i];
+						const label = files.length > 1 ? (i + 1) + '/' + files.length + ' · ' + f.name : f.name;
+						busy(true, label, files.length > 1);
+						const t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
+						await upload(t.path, f, (p) => setMsg(label + ' · ' + tr('Loading … {p}', { p: Math.round(p * 100) + ' %' })));
+						r = await o.request('POST', '/api/collect', { folder, kind: 'doc', name: t.name });
+						st.uploads.shift();
+						renderChosen();
+					}
+				} else {
+					busy(true, tr('Saving the clip …'));
+					// a note's title is its first line (the server takes it); a converted document: its heading
+					// at the top, else the file's name
+					const asNote = k === 'note' || docClip;
+					const data = { folder, kind: asNote ? 'note' : k, title: asNote ? '' : fTitle.value.trim(), tags: fTags.value, note: asNote ? '' : fNote.value };
+					if (docClip && k === 'doc') {
+						data.file = st.docName;
+					}
+					if (noteMd !== null) {
+						// a title of one's own (note, converted document, photos): the heading on top
+						// (a note keeps what was written: its own heading stays below the title)
+						data.text = withTitle(noteMd, fTitle.value.trim(), k !== 'note');
+						data.md = 1;   // Markdown already (not plain text)
+					} else if (k === 'note') {
+						// plain text (MiniMark not there): its first line is the title
+						const t = fTitle.value.trim().replace(/\s+/g, ' ');
+						data.text = t ? t + '\n\n' + fText.value : fText.value;
+					} else if (k === 'clip') {
+						data.text = fText.value;
+					}
+					if (!asNote) {
+						data.url = fUrl.value.trim();
+					}
+					// From the bookmarklet: the page as the browser shows it (and the marked text as a quote)
+					if (st.browser && !asNote) {
+						data.html = st.browser.html;
+						if (st.browser.pasted) {
+							data.pasted = 1;   // the server adds the page's title picture and lead text
+						}
+						if (k === 'page' && st.browser.pages && st.browser.pages.length) {
+							data.pages = st.browser.pages;   // the article's further pages, loaded signed in
+						}
+						if ((k === 'page' || k === 'full') && st.browser.selection) {
+							data.text = fText.value;
+						}
+					}
+					const t0 = Date.now();
+					r = await o.request('POST', '/api/collect', data);
+					const left = r.webImages ? r.webImages.length : 0;
+					const got = left && o.imageUrl ? await convertWeb(r) : 0;
+					r.images = (r.images || 0) + got;
+					r.webLeft = left - got;   // stay web addresses: said in the done line
+					r.seconds = (Date.now() - t0) / 1000;
+				}
+				busy(false);
+				st.loaded = 0;   // the list of folders changed
+				window.FundusTags.used(fTags.value.split(','));
+				done(r);
+			} catch (e) {
+				busy(false);
+				setMsg(e.message || tr('Saving failed.'), true);
+			}
+		}
+
+		/*
+		 * Pictures the server could not convert (e.g. WebP on servers without WebP support) stayed web
+		 * addresses in the clip. The browser can read them: fetched through the server (no cross-site
+		 * limits), drawn smaller (at most 1200 × 1600, on white), as JPEG back into the clip. What
+		 * fails keeps its web address. Returns how many went in.
+		 */
+		async function convertWeb(r) {
+			const items = [];
+			const tc = Date.now();
+			const list = r.webImages.slice(0, 60);
+			for (let i = 0; i < list.length; i++) {
+				busy(true, tr('Converting pictures … {n} of {total}', { n: i + 1, total: list.length }), true);
+				try {
+					const data = await toJpeg(list[i]);
+					if (data) {
+						items.push({ url: list[i], data });
+					}
+				} catch (e) {
+					// keeps its web address
+				}
+			}
+			r.embedTime = { convert: (Date.now() - tc) / 1000, all: 0, server: 0 };
+			if (!items.length) {
+				return 0;
+			}
+			// all converted: what remains is writing them into the clip
+			busy(true, tr('Saving the clip …'));
+			let n = 0;
+			const t0 = Date.now();
+			let server = 0;
+			// a few at a time: the request stays small; the index is updated once, with the last part
+			for (let i = 0; i < items.length; i += 4) {
+				try {
+					const res = await o.request('POST', '/api/collect/embed', { fileId: r.fileId, items: items.slice(i, i + 4), last: i + 4 >= items.length });
+					n += res.embedded || 0;
+					server += res.seconds || 0;
+				} catch (e) {
+					// these keep their web addresses
+				}
+			}
+			// where the time of this step went: on the server, or waiting in the browser/network
+			r.embedTime.all = (Date.now() - t0) / 1000;
+			r.embedTime.server = server;
+			return n;
+		}
+
+		async function toJpeg(url) {
+			const ctl = new AbortController();
+			const timer = setTimeout(() => ctl.abort(), 20000);
+			try {
+				// the page the picture is on goes along (image servers often serve only their own pages)
+				const page = String(fUrl.value || '').trim();
+				const res = await fetch(o.imageUrl(url) + (/^https?:\/\//i.test(page) ? '&page=' + encodeURIComponent(page) : ''), { credentials: 'same-origin', signal: ctl.signal });
+				if (!res.ok) {
+					return null;
+				}
+				const bmp = await createImageBitmap(await res.blob());
+				const f = Math.min(1, 1200 / bmp.width, 1600 / bmp.height);
+				const c = document.createElement('canvas');
+				c.width = Math.max(1, Math.round(bmp.width * f));
+				c.height = Math.max(1, Math.round(bmp.height * f));
+				const g = c.getContext('2d');
+				g.fillStyle = '#fff';
+				g.fillRect(0, 0, c.width, c.height);
+				g.drawImage(bmp, 0, 0, c.width, c.height);
+				const data = c.toDataURL('image/jpeg', 0.78);
+				return data.startsWith('data:image/jpeg') ? data : null;
+			} finally {
+				clearTimeout(timer);
+			}
+		}
+
+		/*
+		 * Tag suggestions under the tags field (as in the properties panel): into the field – or after a
+		 * comma – the recently used tags open at once; typing narrows to the tags that begin with (then
+		 * contain) the letters. A pick replaces the word being typed and adds ", " for the next one.
+		 */
+		function tagSuggest(input) {
+			const box = el('div', 'fx-props-sug fx-col-tagsug');
+			box.setAttribute('role', 'listbox');
+			box.hidden = true;
+			input.parentNode.appendChild(box);
+			const ts = { list: [], active: -1, seq: 0 };
+			const parts = () => {
+				const all = input.value.split(',');
+				const word = all.pop().trim();
+				return { done: all.map((t) => t.trim()).filter((t) => t !== ''), word };
+			};
+			const hide = () => {
+				box.hidden = true;
+				ts.list = [];
+				ts.active = -1;
+			};
+			const draw = () => {
+				box.textContent = '';
+				ts.list.forEach((x, i) => {
+					const r = el('div', 'fx-props-opt' + (i === ts.active ? ' fx-props-on' : ''));
+					r.setAttribute('role', 'option');
+					r.append(el('span', '', x.tag), el('span', 'fx-props-n', x.n ? String(x.n) : ''));
+					r.addEventListener('pointerdown', (e) => {
+						e.preventDefault();   // keep the focus in the field
+						pick(x.tag);
+					});
+					box.appendChild(r);
+				});
+				const was = box.hidden;
+				box.hidden = ts.list.length === 0;
+				const on = box.children[ts.active];
+				if (on) {
+					on.scrollIntoView({ block: 'nearest' });
+				} else if (was && !box.hidden) {
+					box.scrollIntoView({ block: 'nearest' });   // not hidden under the dialog's buttons
+				}
+			};
+			const show = async () => {
+				const seq = ++ts.seq;
+				const d = await window.FundusTags.get();
+				if (seq !== ts.seq || document.activeElement !== input) {
+					return;
+				}
+				const { done, word } = parts();
+				const have = new Set(done.map((t) => t.toLowerCase()));
+				const n = new Map(d.tags.map((x) => [x.tag.toLowerCase(), x.n]));
+				const q = word.toLowerCase();
+				if (q === '') {
+					ts.list = d.recent.filter((t) => !have.has(String(t).toLowerCase())).slice(0, 8)
+						.map((t) => ({ tag: t, n: n.get(String(t).toLowerCase()) || 0 }));
+					ts.active = -1;   // nothing chosen yet: Enter still collects
+				} else {
+					const starts = [];
+					const within = [];
+					d.tags.forEach((x) => {
+						const t = x.tag.toLowerCase();
+						if (have.has(t) || t === q) {
+							return;
+						}
+						if (t.startsWith(q)) {
+							starts.push(x);
+						} else if (t.includes(q)) {
+							within.push(x);
+						}
+					});
+					ts.list = starts.concat(within).slice(0, 8);
+					ts.active = -1;
+				}
+				draw();
+			};
+			function pick(tag) {
+				const { done } = parts();
+				if (!done.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+					done.push(tag);
+				}
+				input.value = done.join(', ') + ', ';
+				input.setSelectionRange(input.value.length, input.value.length);
+				show();   // the recent ones again, for the next tag
+			}
+			input.addEventListener('focus', show);
+			input.addEventListener('input', show);
+			input.addEventListener('pointerdown', () => {
+				if (document.activeElement === input && box.hidden) {
+					show();
+				}
+			});
+			input.addEventListener('blur', () => setTimeout(() => {
+				if (document.activeElement !== input) {
+					hide();
+				}
+			}, 150));
+			// before the dialog's own keys (Enter collects, Esc closes)
+			input.addEventListener('keydown', (e) => {
+				if (box.hidden || !ts.list.length || e.isComposing) {
+					return;
+				}
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					e.preventDefault();
+					ts.active = ts.active < 0 ? (e.key === 'ArrowDown' ? 0 : ts.list.length - 1)
+						: (ts.active + (e.key === 'ArrowDown' ? 1 : -1) + ts.list.length) % ts.list.length;
+					draw();
+				} else if (e.key === 'Enter' && ts.active >= 0) {
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					pick(ts.list[ts.active].tag);
+				} else if (e.key === 'Escape') {
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					hide();
+				}
+			});
+		}
+
+		function done(r) {
+			st.done = r;
+			form.hidden = true;
+			doneBox.hidden = false;
+			doneText.textContent = tr('Saved in “{folder}”.', { folder: r.folder })
+				+ (r.pdf ? ' ' + tr('The address is a PDF: it was kept as a document, its text is found by the search.') : '')
+				+ (r.images ? ' ' + (r.images === 1 ? tr('1 image kept.') : tr('{n} images kept.', { n: r.images })) : '')
+				+ (r.webLeft > 0 ? ' ' + (r.webLeft === 1 ? tr('1 image could not be loaded and stays a web address.') : tr('{n} images could not be loaded and stay web addresses.', { n: r.webLeft })) : '')
+				+ (r.later > 0 ? ' ' + (r.later === 1 ? tr('1 large picture is still being loaded and appears in the clip shortly.') : tr('{n} large pictures are still being loaded and appear in the clip shortly.', { n: r.later })) : '')
+				+ (r.teaser ? ' ' + tr('Only the teaser: the article is for subscribers. For the whole text: select all in the browser, copy, and use “Paste content” here.') : '');
+			// Where the time went (from 3 s on): sending the page, the pictures, converting, the index
+			const tm = r.timing;
+			doneTime.hidden = !(tm && r.seconds >= 3);
+			if (!doneTime.hidden) {
+				const f = (x) => (Math.round(x * 10) / 10).toLocaleString();
+				doneTime.textContent = tr('Took {s} s: sending {t} s · pictures {p} s · page {c} s · file {w} s · index {i} s · rest {o} s', {
+					s: f(r.seconds), t: f(Math.max(0, r.seconds - tm.server - (r.embedTime ? r.embedTime.convert + r.embedTime.all : 0))), p: f(tm.pictures), c: f(tm.page), w: f(tm.file || 0), i: f(tm.index), o: f(tm.other),
+				}) + (r.embedTime ? ' · ' + tr('pictures in the browser {c} s, saving them {s} s (server {v} s)', { c: f(r.embedTime.convert), s: f(r.embedTime.all), v: f(r.embedTime.server) }) : '');
+			}
+			o.save.textContent = tr('Done');
+			o.cancel.hidden = true;
+			if (o.saved) {
+				o.saved(r);
+			}
+			announce(r);
+			doneOpen.focus();
+		}
+
+		doneOpen.addEventListener('click', () => {
+			const r = st.done;
+			if (!r) {
+				return;
+			}
+			close(true);
+			o.openFile({
+				fileId: r.fileId, name: r.name, path: r.path, type: /\.md$/i.test(r.name) ? 'clip' : /\.pdf$/i.test(r.name) ? 'pdf' : /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/i.test(r.name) ? 'office' : 'other',
+				mime: /\.md$/i.test(r.name) ? 'text/markdown' : /\.pdf$/i.test(r.name) ? 'application/pdf' : '', size: 0, mtime: Math.floor(Date.now() / 1000),
+			});
+		});
+		doneMore.addEventListener('click', () => reset(false));
+
+		/* Empty form; the folder, the tags and the kind stay as they were. */
+		function reset(all) {
+			st.done = null;
+			mmStop();   // a new, empty note (MiniMark starts again when the kind is "note")
+			mm.failed = !o.minimark;
+			mm.retried = false;
+			closeAsk();
+			[fUrl, fText, fTitle, fNote].forEach((n) => {
+				n.value = '';
+			});
+			st.uploads = [];
+			st.docName = '';
+			st.importing = null;
+			st.photos = [];
+			st.photoMd = null;
+			st.photoTitle = '';
+			st.browser = null;
+			st.pageTitle = '';
+			dropPaste();
+			renderChosen();
+			form.hidden = false;
+			doneBox.hidden = true;
+			o.save.textContent = tr('Collect');
+			o.cancel.hidden = false;
+			busy(false);
+			setMsg('');
+			if (all) {
+				mInput.value = '';
+				fTags.value = '';
+			}
+			setKind(st.kind);
+			fold(false);   // a new clip: Art, Ordner, Tags open
+			focusFirst();
+		}
+
+		function focusFirst() {
+			const first = { note: fText, link: fUrl, clip: fText, page: fUrl, full: fUrl, doc: docBtn, photo: photoBtn }[st.kind];
+			// Not on touch devices right away: the keyboard would cover the sheet while it opens.
+			if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+				return;
+			}
+			foldQuiet = Date.now() + 700;   // the dialog's own first focus keeps Art, Ordner, Tags open
+			if (mmUse() && mm.fr) {
+				if (mm.ready) {
+					mmPost({ focus: true });
+				}
+				return;
+			}
+			if (first) {
+				setTimeout(() => first.focus(), 50);
+			}
+		}
+
+		function open(preset) {
+			const p = preset || {};
+			window.FundusTags.get();   // the tag list ready before the field is reached
+			reset(false);
+			if (p.html) {
+				st.browser = { html: p.html, selection: p.text || '', pages: Array.isArray(p.pages) ? p.pages : [] };
+			}
+			st.pageTitle = p.pageTitle || '';   // the shared page's title, for pasted content
+			if (p.kind) {
+				setKind(p.kind);
+			}
+			['url', 'text', 'title', 'note'].forEach((k) => {
+				if (p[k]) {
+					({ url: fUrl, text: fText, title: fTitle, note: fNote })[k].value = p[k];
+				}
+			});
+			st.folderAuto = true;   // a new dialog: the folder follows the web address again
+			if (p.file) {
+				// A file from Nextcloud to convert into a clip (share sheet "Convert into a clip"): kind "document",
+				// converted by MiniMark, saved next to the file. The kind and mode chosen by hand stay remembered.
+				let keep = null;
+				try {
+					keep = [localStorage.getItem(KIND_KEY), localStorage.getItem(DOCMODE_KEY)];
+				} catch (e) {
+					keep = null;
+				}
+				const photo = PHOTO_FILE.test(p.file.name || '') || /^image\//.test(p.file.type || '');
+				if (!photo && st.docMode !== 'clip') {
+					st.docMode = 'clip';
+					if (mm.fr) {
+						mmStop();
+					}
+				}
+				setKind(photo ? 'photo' : 'doc');
+				if (photo) {
+					photosAdd([p.file]);   // a photo from Nextcloud: kind "Photos" with this one
+				} else {
+					st.uploads = [p.file];
+					st.docName = p.file.name;
+					st.importing = null;
+					renderChosen();
+				}
+				if (p.folder) {
+					st.folderAuto = false;
+					mInput.value = p.folder;
+				}
+				try {
+					if (keep) {
+						keep[0] === null ? localStorage.removeItem(KIND_KEY) : localStorage.setItem(KIND_KEY, keep[0]);
+						keep[1] === null ? localStorage.removeItem(DOCMODE_KEY) : localStorage.setItem(DOCMODE_KEY, keep[1]);
+					}
+				} catch (e) {
+					// as it is
+				}
+			}
+			if (p.photos) {
+				// photos shared to the app (Android)
+				setKind('photo');
+				if (p.photos.length) {
+					photosAdd(p.photos);
+				}
+			}
+			suggestFolder();
+			o.show(true);
+			loadFolders(false);
+			focusFirst();
+			if (p.file && st.kind !== 'photo') {
+				mmImportNow();   // at once if MiniMark is ready, else when it reports ready
+			}
+		}
+
+		/**
+		 * Closes the dialog; a note with text asks first ("Discard note?") unless force.
+		 * Resolves true when closed.
+		 */
+		async function close(force) {
+			hideList();
+			if (force !== true && askBox && !askBox.hidden) {
+				return false;
+			}
+			if (force !== true && await hasNote()) {
+				askDiscard();
+				return false;
+			}
+			closeAsk();
+			mmStop();
+			o.show(false);
+			return true;
+		}
+
+		// A web address typed or pasted: the folder follows it (while it is still the suggestion)
+		let urlTimer = null;
+		fUrl.addEventListener('input', () => {
+			clearTimeout(urlTimer);
+			urlTimer = setTimeout(suggestFolder, 300);
+		});
+		o.save.addEventListener('click', submit);
+		o.cancel.addEventListener('click', () => close());
+		// Enter in a one-line field collects (not in the folder field: that picks from its list)
+		[fUrl, fTitle, fTags].forEach((n) => n.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' && !e.isComposing) {
+				e.preventDefault();
+				submit();
+			}
+		}));
+		// ⌘/Ctrl + Enter anywhere in the dialog collects
+		o.body.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+				e.preventDefault();
+				submit();
+			}
+		});
+		setKind(st.kind);
+
+		return {
+			open,
+			close,
+			/** False when closing would throw away a note (swiping down: the sheet springs back, close() asks). */
+			canClose: async () => !(await hasNote()),
+			/** Esc: first the question or the folder list, then the dialog. True when handled. */
+			escape() {
+				if (askBox && !askBox.hidden) {
+					closeAsk();
+					return true;
+				}
+				if (!mList.hidden) {
+					hideList();
+					return true;
+				}
+				return false;
+			},
+		};
+	};
+}());

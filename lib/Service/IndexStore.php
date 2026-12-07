@@ -1,0 +1,1197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IDBConnection;
+
+/**
+ * All database access for documents, terms and postings.
+ */
+class IndexStore {
+
+	public const STATUS_OK = 0;
+	public const STATUS_NAMEONLY = 1;
+	public const STATUS_FAILED = 2;
+	/** Name recorded, content not read yet. */
+	public const STATUS_PENDING = 3;
+
+	/** Max rows per IN() list (Oracle limit is 1000). */
+	private const CHUNK = 500;
+
+	private static float $markedAt = 0.0;
+
+	public function __construct(private IDBConnection $db, private \OCP\IConfig $config) {
+	}
+
+	/**
+	 * Notes that the set of files changed (an entry written or removed, a file event). The lists
+	 * in the app and on the Fundus page ask for this time and build themselves anew when it moves.
+	 * At most once a second per process – the indexer writes thousands of entries in a row.
+	 */
+	public function markChanged(): void {
+		$now = microtime(true);
+		if ($now - self::$markedAt < 1.0) {
+			return;
+		}
+		self::$markedAt = $now;
+		try {
+			$this->config->setAppValue('fundus', 'changed', (string)(int)round($now * 1000));
+		} catch (\Throwable $e) {
+			// the lists refresh on the next change
+		}
+	}
+
+	/** Time (ms) of the last change, see markChanged(). */
+	public function changedAt(): int {
+		return (int)$this->config->getAppValue('fundus', 'changed', '0');
+	}
+
+	public function getDoc(int $fileId): ?array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner', 'path', 'name', 'mimetype', 'size', 'mtime', 'title', 'tags', 'status', 'schema_ver', 'indexed_at', 'kind')
+			->from('fundus_docs')
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$row = $r->fetch();
+		$r->closeCursor();
+		return $row ?: null;
+	}
+
+	/**
+	 * Replaces a document and its postings in one transaction.
+	 *
+	 * @param array $doc keys: file_id, owner, path, name, mimetype, size, mtime, title, tags, content, status, schema_ver
+	 * @param array<string,int> $weights stem => weight
+	 */
+	/** Seconds per step of saving (looked up by occ fundus:index to show where the time goes). */
+	public array $timing = ['terms' => 0.0, 'delete' => 0.0, 'doc' => 0.0, 'postings' => 0.0, 'commit' => 0.0];
+
+	public function saveDoc(array $doc, array $weights): void {
+		$fileId = (int)$doc['file_id'];
+		$t = microtime(true);
+		$termIds = $this->termIds(array_keys($weights));
+		$this->timing['terms'] += microtime(true) - $t;
+		$own = !$this->db->inTransaction();   // inside the worker's batch: one commit for many files
+		if ($own) {
+			$this->db->beginTransaction();
+		}
+		try {
+			$t = microtime(true);
+			$this->deleteRows('fundus_post', $fileId);
+			$this->deleteRows('fundus_docs', $fileId);
+			$this->timing['delete'] += microtime(true) - $t;
+
+			$t = microtime(true);
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('fundus_docs')->values([
+				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
+				'owner' => $qb->createNamedParameter((string)$doc['owner']),
+				'path' => $qb->createNamedParameter(mb_substr((string)$doc['path'], 0, 4000)),
+				'name' => $qb->createNamedParameter(mb_substr((string)$doc['name'], 0, 255)),
+				'mimetype' => $qb->createNamedParameter(mb_substr((string)$doc['mimetype'], 0, 255)),
+				'size' => $qb->createNamedParameter((int)$doc['size'], IQueryBuilder::PARAM_INT),
+				'mtime' => $qb->createNamedParameter((int)$doc['mtime'], IQueryBuilder::PARAM_INT),
+				'title' => $qb->createNamedParameter($doc['title'] !== null ? mb_substr((string)$doc['title'], 0, 500) : null),
+				'tags' => $qb->createNamedParameter(mb_substr((string)$doc['tags'], 0, 2000)),
+				'content' => $qb->createNamedParameter((string)$doc['content'], IQueryBuilder::PARAM_LOB),
+				'words' => $qb->createNamedParameter(self::wordList((string)$doc['content']), IQueryBuilder::PARAM_LOB),
+				'status' => $qb->createNamedParameter((int)$doc['status'], IQueryBuilder::PARAM_INT),
+				'schema_ver' => $qb->createNamedParameter((int)$doc['schema_ver'], IQueryBuilder::PARAM_INT),
+				'indexed_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
+				'kind' => $qb->createNamedParameter((string)($doc['kind'] ?? '')),
+				'thumb' => $qb->createNamedParameter($doc['thumb'] ?? null),
+				'note' => $qb->createNamedParameter(isset($doc['note']) && $doc['note'] !== null ? mb_substr((string)$doc['note'], 0, 255) : null),
+			])->executeStatement();
+			$this->timing['doc'] += microtime(true) - $t;
+
+			$t = microtime(true);
+			$rows = [];
+			foreach ($weights as $stem => $w) {
+				if (isset($termIds[$stem])) {
+					$rows[] = [$termIds[$stem], $fileId, (int)$w];
+				}
+			}
+			foreach (array_chunk($rows, 300) as $chunk) {
+				$sql = 'INSERT INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES '
+					. implode(',', array_fill(0, count($chunk), '(?,?,?)'));
+				$params = [];
+				foreach ($chunk as $r) {
+					array_push($params, $r[0], $r[1], $r[2]);
+				}
+				$this->db->executeStatement($sql, $params);
+			}
+			$this->timing['postings'] += microtime(true) - $t;
+			if ($own) {
+				$t = microtime(true);
+				$this->db->commit();
+				$this->timing['commit'] += microtime(true) - $t;
+			}
+			$this->markChanged();
+		} catch (\Throwable $e) {
+			if ($own) {
+				$this->db->rollBack();
+			}
+			throw $e;
+		}
+	}
+
+	/**
+	 * Removes many entries with a few statements (postings and docs, 500 ids per statement).
+	 *
+	 * @param int[] $fileIds
+	 */
+	public function removeDocs(array $fileIds): void {
+		if ($fileIds !== []) {
+			$this->markChanged();
+		}
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			foreach (['fundus_post', 'fundus_docs'] as $table) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete($table)
+					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			}
+		}
+	}
+
+	public function removeDoc(int $fileId): void {
+		$this->deleteRows('fundus_post', $fileId);
+		$this->deleteRows('fundus_docs', $fileId);
+		$this->markChanged();
+	}
+
+	private function deleteRows(string $table, int $fileId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($table)
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
+	/**
+	 * Ids for stems, creating missing ones.
+	 *
+	 * @param string[] $stems
+	 * @return array<string,int>
+	 */
+	public function termIds(array $stems): array {
+		$stems = array_map('strval', $stems);
+		$ids = $this->lookupTerms($stems);
+		$missing = array_values(array_diff($stems, array_map('strval', array_keys($ids))));
+		if ($missing !== []) {
+			$this->insertTerms($missing);
+			$ids += $this->lookupTerms($missing);
+		}
+		return $ids;
+	}
+
+	/** New stems in few statements; existing ones are skipped by the database. */
+	private function insertTerms(array $terms): void {
+		$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+		[$head, $tail] = match ($provider) {
+			'mysql' => ['INSERT IGNORE INTO `*PREFIX*fundus_terms` (`term`) VALUES ', ''],
+			'postgres' => ['INSERT INTO `*PREFIX*fundus_terms` (`term`) VALUES ', ' ON CONFLICT DO NOTHING'],
+			'sqlite' => ['INSERT OR IGNORE INTO `*PREFIX*fundus_terms` (`term`) VALUES ', ''],
+			default => ['', ''],
+		};
+		if ($head === '') {
+			foreach ($terms as $s) {
+				$this->db->insertIgnoreConflict('fundus_terms', ['term' => $s]);
+			}
+			return;
+		}
+		foreach (array_chunk($terms, 500) as $chunk) {
+			$this->db->executeStatement($head . implode(',', array_fill(0, count($chunk), '(?)')) . $tail, $chunk);
+		}
+	}
+
+	/**
+	 * File facts straight from Nextcloud's file table – no file system calls, so thousands
+	 * of names can be recorded per second.
+	 *
+	 * @param int[] $fileIds
+	 * @return array<int,array{storage:int,path:string,name:string,mimetype:string,size:int,mtime:int,owner:?string}>
+	 */
+	public function fileInfos(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('f.fileid', 'f.storage', 'f.path', 'f.name', 'f.size', 'f.mtime')
+				->selectAlias('m.mimetype', 'mime')
+				->selectAlias('s.id', 'sid')
+				->from('filecache', 'f')
+				->leftJoin('f', 'mimetypes', 'm', $qb->expr()->eq('m.id', 'f.mimetype'))
+				->leftJoin('f', 'storages', 's', $qb->expr()->eq('s.numeric_id', 'f.storage'))
+				->where($qb->expr()->in('f.fileid', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$sid = (string)($row['sid'] ?? '');
+				$owner = null;
+				// Home storages: "home::alice" or, with object storage, "object::user:alice"
+				if (preg_match('/^(?:home::|object::user:)(.+)$/', $sid, $m)) {
+					$owner = $m[1];
+				}
+				$out[(int)$row['fileid']] = [
+					'storage' => (int)$row['storage'],
+					'path' => (string)$row['path'],
+					'name' => (string)$row['name'],
+					'mimetype' => (string)($row['mime'] ?? ''),
+					'size' => (int)$row['size'],
+					'mtime' => (int)$row['mtime'],
+					'owner' => $owner,
+				];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/** @return array<int,array> file id => mtime, size, path, status, schema_ver of existing entries */
+	public function existingDocs(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'mtime', 'size', 'path', 'status', 'schema_ver')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = $row;
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * Stores many new name-only entries in one transaction (docs + postings).
+	 *
+	 * @param array<int,array> $docs file_id => doc fields as in saveDoc()
+	 * @param array<int,array<string,int>> $weights file_id => stem => weight
+	 */
+	public function saveNameDocs(array $docs, array $weights): void {
+		if ($docs === []) {
+			return;
+		}
+		$allStems = [];
+		foreach ($weights as $w) {
+			foreach ($w as $stem => $x) {
+				$allStems[(string)$stem] = true;
+			}
+		}
+		$termIds = $this->termIds(array_keys($allStems));
+		$now = time();
+		$own = !$this->db->inTransaction();
+		if ($own) {
+			$this->db->beginTransaction();
+		}
+		try {
+			foreach (array_chunk(array_keys($docs), self::CHUNK) as $chunk) {
+				foreach (['fundus_post', 'fundus_docs'] as $table) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete($table)->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+						->executeStatement();
+				}
+			}
+			foreach (array_chunk($docs, 100, true) as $chunk) {
+				$sql = 'INSERT INTO `*PREFIX*fundus_docs` (`file_id`, `owner`, `path`, `name`, `mimetype`, `size`, `mtime`, `title`, `tags`, `content`, `status`, `schema_ver`, `indexed_at`) VALUES '
+					. implode(',', array_fill(0, count($chunk), '(?,?,?,?,?,?,?,?,?,?,?,?,?)'));
+				$params = [];
+				foreach ($chunk as $id => $d) {
+					array_push($params, (int)$id, (string)$d['owner'], mb_substr((string)$d['path'], 0, 4000), mb_substr((string)$d['name'], 0, 255),
+						mb_substr((string)$d['mimetype'], 0, 255), (int)$d['size'], (int)$d['mtime'], null, '', '',
+						(int)$d['status'], (int)$d['schema_ver'], $now);
+				}
+				$this->db->executeStatement($sql, $params);
+			}
+			$rows = [];
+			foreach ($weights as $id => $w) {
+				foreach ($w as $stem => $x) {
+					if (isset($termIds[(string)$stem])) {
+						$rows[] = [$termIds[(string)$stem], (int)$id, (int)$x];
+					}
+				}
+			}
+			foreach (array_chunk($rows, 300) as $chunk) {
+				$sql = 'INSERT INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES '
+					. implode(',', array_fill(0, count($chunk), '(?,?,?)'));
+				$params = [];
+				foreach ($chunk as $r) {
+					array_push($params, $r[0], $r[1], $r[2]);
+				}
+				$this->db->executeStatement($sql, $params);
+			}
+			if ($own) {
+				$this->db->commit();
+			}
+		} catch (\Throwable $e) {
+			if ($own) {
+				$this->db->rollBack();
+			}
+			throw $e;
+		}
+	}
+
+	/** @return array<string,int> */
+	private function lookupTerms(array $stems): array {
+		$out = [];
+		$stems = array_values($stems);
+		foreach (array_chunk($stems, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'term')->from('fundus_terms')
+				->where($qb->expr()->in('term', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(string)$row['term']] = (int)$row['id'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * Term ids matching a stem exactly and by prefix (for words still being typed).
+	 *
+	 * @return array{exact:int[],prefix:int[]}
+	 */
+	public function matchTerms(string $stem, string $word): array {
+		$exact = [];
+		$prefix = [];
+		$qb = $this->db->getQueryBuilder();
+		$likes = [$qb->expr()->like('term', $qb->createNamedParameter($this->db->escapeLikeParameter($word) . '%'))];
+		// Words that start with the stem only when stemming did not cut the word short: "Häu" (still
+		// being typed) finds "Haus", but the complete word "heise" (stem "heis") must not find
+		// "heißt" (stem "heiss") – it found clips without the word in them. The stem itself counts always.
+		if (mb_strlen($stem, 'UTF-8') >= mb_strlen($word, 'UTF-8')) {
+			$likes[] = $qb->expr()->like('term', $qb->createNamedParameter($this->db->escapeLikeParameter($stem) . '%'));
+		} else {
+			$likes[] = $qb->expr()->eq('term', $qb->createNamedParameter($stem));
+		}
+		$qb->select('id', 'term')->from('fundus_terms')
+			->where($qb->expr()->orX(...$likes))
+			->setMaxResults(200);
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			if ($row['term'] === $stem) {
+				$exact[] = (int)$row['id'];
+			} else {
+				$prefix[] = (int)$row['id'];
+			}
+		}
+		$r->closeCursor();
+		return ['exact' => $exact, 'prefix' => $prefix];
+	}
+
+	/**
+	 * Index words that are whole numbers from $lo to $hi (search "100..500", 1.1.1.99).
+	 * @return int[] term ids
+	 */
+	public function numberTerms(float $lo, float $hi): array {
+		$a = (int)ceil($lo);
+		$b = (int)floor($hi);
+		if ($b < $a || $a < 0) {
+			return [];
+		}
+		$ids = [];
+		for ($len = strlen((string)$a); $len <= strlen((string)$b) && count($ids) < 2000; $len++) {
+			$from = $len === strlen((string)$a) ? (string)$a : '1' . str_repeat('0', $len - 1);
+			$to = $len === strlen((string)$b) ? (string)$b : str_repeat('9', $len);
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'term')->from('fundus_terms')
+				->where($qb->expr()->gte('term', $qb->createNamedParameter($from)))
+				->andWhere($qb->expr()->lte('term', $qb->createNamedParameter($to)))
+				->setMaxResults(5000);
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$t = (string)$row['term'];
+				if (strlen($t) === $len && ctype_digit($t) && (int)$t >= $a && (int)$t <= $b) {
+					$ids[] = (int)$row['id'];
+				}
+			}
+			$r->closeCursor();
+		}
+		return $ids;
+	}
+
+	public function escapeLike(string $s): string {
+		return $this->db->escapeLikeParameter($s);
+	}
+
+	/**
+	 * Term ids whose stem matches any of the LIKE patterns (wildcard search).
+	 *
+	 * @param string[] $likes
+	 * @return int[]
+	 */
+	public function termIdsLike(array $likes): array {
+		$qb = $this->db->getQueryBuilder();
+		$or = [];
+		foreach ($likes as $l) {
+			$or[] = $qb->expr()->like('term', $qb->createNamedParameter($l));
+		}
+		$qb->select('id')->from('fundus_terms')->where($qb->expr()->orX(...$or))->setMaxResults(2000);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = (int)$row['id'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** @return array<int,string> id => stem for stems matching a LIKE pattern */
+	public function termsLike(string $like, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id', 'term')->from('fundus_terms')
+			->where($qb->expr()->like('term', $qb->createNamedParameter($like)))
+			->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[(int)$row['id']] = (string)$row['term'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Entries whose name or text contains a piece of text, case ignored (phrases without
+	 * searchable words; slow on big indexes, therefore limited).
+	 *
+	 * @return int[]
+	 */
+	public function docsByText(string $text): array {
+		$like = '%' . $this->db->escapeLikeParameter(mb_strtolower($text, 'UTF-8')) . '%';
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id')->from('fundus_docs')
+			->where($qb->expr()->orX(
+				$qb->expr()->like($qb->func()->lower('name'), $qb->createNamedParameter($like)),
+				$qb->expr()->like($qb->func()->lower('content'), $qb->createNamedParameter($like)),
+			))
+			->setMaxResults(5000);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = (int)$row['file_id'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Entries whose file or folder name matches a LIKE pattern, case ignored.
+	 *
+	 * @return int[]
+	 */
+	public function docsByNamePattern(string $like): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id')->from('fundus_docs')
+			->where($qb->expr()->like($qb->func()->lower('name'), $qb->createNamedParameter(mb_strtolower($like, 'UTF-8'))))
+			->setMaxResults(20000);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = (int)$row['file_id'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Sum of weights per file for the given terms.
+	 *
+	 * @param int[] $termIds
+	 * @return array<int,int> file_id => weight
+	 */
+	public function postings(array $termIds): array {
+		$out = [];
+		foreach (array_chunk($termIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'weight')->from('fundus_post')
+				->where($qb->expr()->in('term_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$f = (int)$row['file_id'];
+				$out[$f] = ($out[$f] ?? 0) + (int)$row['weight'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * Document rows (without content) for file ids.
+	 *
+	 * @param int[] $fileIds
+	 * @return array<int,array>
+	 */
+	public function docs(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'owner', 'path', 'name', 'mimetype', 'size', 'mtime', 'title', 'tags', 'status', 'kind', 'thumb', 'note')
+				->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = $row;
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * All entries that are program files (CodeTypes): file id and owner – for reading them anew once.
+	 *
+	 * @return array<int,array{file_id:int,owner:string}>
+	 */
+	public function codeDocs(): array {
+		// One pass over the names, sorted out here: 250 endings as LIKE conditions made the
+		// database compare every name 250 times (1.1.0.2: the installer seemed to hang).
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner', 'name')->from('fundus_docs')
+			->where($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			if (CodeTypes::isCode((string)$row['name'])) {
+				$out[] = ['file_id' => (int)$row['file_id'], 'owner' => (string)$row['owner']];
+			}
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** All music entries (by MIME type or ending, AudioTags): file id and owner – for reading them once (1.1.0.66). */
+	public function audioDocs(): array {
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner', 'name', 'mimetype')->from('fundus_docs')
+			->where($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			if (AudioTags::isAudio((string)$row['mimetype'], (string)$row['name'])) {
+				$out[] = ['file_id' => (int)$row['file_id'], 'owner' => (string)$row['owner']];
+			}
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Songs with a cover in their file in one folder (not below it): an album's cover for its songs
+	 * without one (1.1.1.9). @return list<array{file_id:int,path:string,mtime:int}>
+	 */
+	public function coveredInFolder(string $owner, string $dir): array {
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'path', 'mtime')->from('fundus_docs')
+			->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)))
+			->andWhere($qb->expr()->eq('thumb', $qb->createNamedParameter('@')))
+			->andWhere($qb->expr()->like('path', $qb->createNamedParameter($this->escapeLike(rtrim($dir, '/')) . '/%')))
+			->setMaxResults(500);
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			if (dirname((string)$row['path']) === $dir) {
+				$out[] = ['file_id' => (int)$row['file_id'], 'path' => (string)$row['path'], 'mtime' => (int)$row['mtime']];
+			}
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+		/**
+	 * One owner's music with path, cover mark and stored tags (online covers, 1.1.1.8).
+	 * @return list<array{file_id:int,path:string,thumb:string,content:string}>
+	 */
+	public function audioRows(string $owner): array {
+		$rows = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'path', 'name', 'mimetype', 'thumb')->from('fundus_docs')
+			->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)))
+			->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			if (AudioTags::isAudio((string)$row['mimetype'], (string)$row['name'])) {
+				$rows[(int)$row['file_id']] = ['file_id' => (int)$row['file_id'], 'path' => (string)$row['path'], 'thumb' => (string)($row['thumb'] ?? '')];
+			}
+		}
+		$r->closeCursor();
+		foreach ($this->contents(array_keys($rows)) as $id => $c) {
+			$rows[$id]['content'] = $c;
+		}
+		return array_values(array_map(fn ($x) => $x + ['content' => ''], $rows));
+	}
+
+	/**
+	 * Most recent documents of one owner (used when searching without words).
+	 *
+	 * @return array<int,array>
+	 */
+	public function recentDocs(string $owner, int $limit, string $type = '', string $sort = 'date',
+		string $folder = '', ?int $from = null, ?int $to = null, bool $childrenOnly = false, array $pinnedIds = [], array $exts = []): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner', 'path', 'name', 'mimetype', 'size', 'mtime', 'title', 'tags', 'status', 'kind', 'thumb', 'note')
+			->from('fundus_docs')
+			->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		// Folder and period already in the database: otherwise only the newest 2 000 entries of
+		// everything were looked at, and an older folder showed "no matches".
+		$folder = trim($folder, '/');
+		if ($folder !== '') {
+			$qb->andWhere($qb->expr()->like('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%')));
+			if ($childrenOnly) {
+				// Only what lies directly in the folder (like a file browser), not everything below.
+				$qb->andWhere($qb->expr()->notLike('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%/%')));
+			}
+		}
+		// file endings typed as ext:docx (1.1.1.99)
+		if ($exts !== []) {
+			$or = [];
+			foreach ($exts as $x) {
+				$or[] = $qb->expr()->like($qb->func()->lower('name'), $qb->createNamedParameter('%.' . $this->db->escapeLikeParameter(mb_strtolower((string)$x, 'UTF-8'))));
+			}
+			$qb->andWhere($qb->expr()->orX(...$or));
+		}
+		if ($from !== null) {
+			$qb->andWhere($qb->expr()->gte('mtime', $qb->createNamedParameter($from, IQueryBuilder::PARAM_INT)));
+		}
+		if ($to !== null) {
+			$qb->andWhere($qb->expr()->lte('mtime', $qb->createNamedParameter($to, IQueryBuilder::PARAM_INT)));
+		}
+		// Narrow down in the database where the kind follows from the MIME type alone.
+		// Several kinds ("image,video"): only if every one of them follows from the MIME type.
+		$likes = ['folder' => 'httpd/unix-directory', 'video' => 'video/%', 'audio' => 'audio/%', 'image' => 'image/%', 'pdf' => 'application/pdf'];
+		$kinds = SearchService::typeList($type);
+		$byName = in_array('names', $kinds, true);
+		if (in_array('unread', $kinds, true)) {
+			// contents could not be read (a condition, combines with kinds like "names")
+			$qb->andWhere($qb->expr()->in('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY)));
+		}
+		if (in_array('pinned', $kinds, true)) {
+			// only the user's pinned entries ([-1]: none pinned – nothing found)
+			$qb->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter($pinnedIds ?: [-1], IQueryBuilder::PARAM_INT_ARRAY)));
+		}
+		if (in_array('ocr', $kinds, true)) {
+			// PDFs that went through text recognition, recognised or failed (1.1.1.106, Jo)
+			$qb->andWhere($qb->expr()->in('file_id', $qb->createFunction('(SELECT file_id FROM *PREFIX*fundus_ocr WHERE state IN (' . OcrService::ST_DONE . ', ' . OcrService::ST_FAILED . '))')));
+		}
+		$kinds = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
+		$mimeLikes = array_map(fn ($k) => $likes[$k] ?? null, $kinds);
+		if ($kinds === ['clip']) {
+			$qb->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter('clip')));
+		} elseif ($kinds === ['code']) {
+			// program files: by the mark kept with each entry (1.1.0.49) – the database finds them
+			// through its index (owner, kind, mtime) instead of comparing every name with 268 endings
+			$this->syncCodeKinds();
+			$qb->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter('code')));
+		} elseif ($kinds !== [] && !in_array(null, $mimeLikes, true)) {
+			$or = [];
+			foreach ($mimeLikes as $like) {
+				$or[] = $qb->expr()->like('mimetype', $qb->createNamedParameter($like));
+			}
+			$qb->andWhere($qb->expr()->orX(...$or));
+		} elseif ($kinds === [] && $byName) {
+			$qb->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
+		}
+		$qb
+			->orderBy(str_starts_with($sort, 'name') ? 'name' : 'mtime',
+				in_array($sort, ['date_asc', 'name'], true) ? 'ASC' : 'DESC')
+			->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[(int)$row['file_id']] = $row;
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Brings the mark "code" up to date for all entries – once after the update that brings it
+	 * (1.1.0.49), and again whenever the list of program endings changes (a MiniMark that knows
+	 * more languages). Then nothing until the next change: the indexer sets the mark itself.
+	 * Uses the same rule as the list (CodeTypes::isCodeDoc); clips keep their own mark.
+	 */
+	public function syncCodeKinds(): void {
+		$want = CodeTypes::fingerprint();
+		if ($this->config->getAppValue('fundus', 'code_kinds', '') === $want) {
+			return;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'name', 'mimetype', 'kind')->from('fundus_docs')
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('kind', $qb->createNamedParameter('')),
+				$qb->expr()->eq('kind', $qb->createNamedParameter('code')),
+				$qb->expr()->isNull('kind')
+			));
+		$r = $qb->executeQuery();
+		$set = [];
+		$clear = [];
+		while ($row = $r->fetch()) {
+			$code = CodeTypes::isCodeDoc((string)$row['mimetype'], (string)$row['name']);
+			$is = (string)($row['kind'] ?? '') === 'code';
+			if ($code && !$is) {
+				$set[] = (int)$row['file_id'];
+			} elseif (!$code && $is) {
+				$clear[] = (int)$row['file_id'];
+			}
+		}
+		$r->closeCursor();
+		foreach (['code' => $set, '' => $clear] as $kind => $ids) {
+			foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+				$up = $this->db->getQueryBuilder();
+				$up->update('fundus_docs')
+					->set('kind', $up->createNamedParameter((string)$kind))
+					->where($up->expr()->in('file_id', $up->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			}
+		}
+		$this->config->setAppValue('fundus', 'code_kinds', $want);
+	}
+
+	/** Texts up to this size get no word list: reading them whole is quick anyway. */
+	public const WORDS_FROM = 32768;
+
+	/**
+	 * The distinct words of a text, lower case, once each, separated by spaces (1.1.0.50) – what
+	 * "best match" needs to know whether a typed word stands in the text: the same answer as the
+	 * whole text gives for a word of letters and digits (see SearchService::literalFirst), at about
+	 * a tenth of the size. '' for short texts (they are read whole).
+	 */
+	public static function wordList(string $content): string {
+		if (strlen($content) <= self::WORDS_FROM || !preg_match_all('/[\p{L}\p{N}]+/u', $content, $m)) {
+			return '';
+		}
+		$seen = [];
+		foreach ($m[0] as $w) {
+			$seen[mb_strtolower($w)] = true;
+		}
+		return implode(' ', array_keys($seen));
+	}
+
+	/**
+	 * What "best match" reads to check the typed words: the word list where there is one, else the
+	 * text (short texts, lists not made yet, or $whole for words with other characters).
+	 *
+	 * @return array<int,string> file_id => word list or text
+	 */
+	public function literalTexts(array $fileIds, bool $whole): array {
+		if ($whole) {
+			return $this->contents($fileIds);
+		}
+		$out = [];
+		$need = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'words')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$w = $row['words'];
+				if (is_resource($w)) {
+					$w = stream_get_contents($w);
+				}
+				if (is_string($w) && $w !== '') {
+					$out[(int)$row['file_id']] = $w;
+				} else {
+					$need[] = (int)$row['file_id'];
+				}
+			}
+			$r->closeCursor();
+		}
+		return $need === [] ? $out : $out + $this->contents($need);
+	}
+
+	/**
+	 * Makes the word lists for entries that have none yet (after the update that brought them),
+	 * from the text already stored – no file is read again. Some at a time until $deadline.
+	 *
+	 * @return int|null entries done; null = all are done (nothing is looked for any more)
+	 */
+	public function fillWordLists(float $deadline): ?int {
+		if ($this->config->getAppValue('fundus', 'words_filled', '') === '1') {
+			return null;
+		}
+		$done = 0;
+		$batch = 500;
+		// onwards by file id: each batch starts where the last one ended (no new look over the done ones)
+		$last = (int)$this->config->getAppValue('fundus', 'words_last', '0');
+		while (microtime(true) < $deadline) {
+			// first only the length of each text: short ones need no list and their text is not read
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->selectAlias($qb->func()->octetLength('content'), 'len')->from('fundus_docs')
+				->where($qb->expr()->isNull('words'))
+				->andWhere($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->orderBy('file_id', 'ASC')
+				->setMaxResults($batch);
+			$r = $qb->executeQuery();
+			$short = [];
+			$long = [];
+			$n = 0;
+			while ($row = $r->fetch()) {
+				$id = (int)$row['file_id'];
+				$n++;
+				$last = max($last, $id);
+				if ((int)($row['len'] ?? 0) > self::WORDS_FROM) {
+					$long[] = $id;
+				} else {
+					$short[] = $id;
+				}
+			}
+			$r->closeCursor();
+			if ($n === 0) {
+				$this->config->setAppValue('fundus', 'words_filled', '1');
+				return $done === 0 ? null : $done;
+			}
+			// saved together (1.1.0.51): the short ones (no list) in one statement, the lists in one
+			// transaction – one by one, every change waited for the disk (about 7 entries a second)
+			$lists = [];
+			foreach (array_chunk($long, 20) as $chunk) {
+				foreach ($this->contents($chunk) as $id => $c) {
+					$lists[$id] = self::wordList($c);
+				}
+			}
+			$this->db->beginTransaction();
+			try {
+				if ($short !== []) {
+					foreach (array_chunk($short, self::CHUNK) as $chunk) {
+						$up = $this->db->getQueryBuilder();
+						$up->update('fundus_docs')
+							->set('words', $up->createNamedParameter(''))
+							->where($up->expr()->in('file_id', $up->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+							->executeStatement();
+					}
+				}
+				foreach ($lists as $id => $w) {
+					$up = $this->db->getQueryBuilder();
+					$up->update('fundus_docs')
+						->set('words', $up->createNamedParameter($w, IQueryBuilder::PARAM_LOB))
+						->where($up->expr()->eq('file_id', $up->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+						->executeStatement();
+				}
+				$this->db->commit();
+			} catch (\Throwable $e) {
+				$this->db->rollBack();
+				throw $e;
+			}
+			$done += $n;
+			$this->config->setAppValue('fundus', 'words_last', (string)$last);
+		}
+		return $done;
+	}
+
+	/** Entries of a user still without a word list (0 once all are made; for the progress display). */
+	public function wordsLeft(?string $owner): int {
+		if ($this->config->getAppValue('fundus', 'words_filled', '') === '1') {
+			return 0;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+			->where($qb->expr()->isNull('words'));
+		if ($owner !== null) {
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/** @return array<int,string> file_id => content */
+	public function contents(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'content')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$c = $row['content'];
+				if (is_resource($c)) {
+					$c = stream_get_contents($c);
+				}
+				$out[(int)$row['file_id']] = (string)$c;
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	public function countDocs(?string $owner = null, ?int $status = null): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs');
+		if ($owner !== null) {
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		if ($status !== null) {
+			$qb->andWhere($qb->expr()->eq('status', $qb->createNamedParameter($status, IQueryBuilder::PARAM_INT)));
+		}
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/**
+	 * Index entries of one owner grouped by mime type and status (for the progress display).
+	 *
+	 * @return array<int,array{mimetype:string,status:int,cnt:int}>
+	 */
+	public function statusByMime(?string $owner): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('mimetype', 'status')
+			->selectAlias($qb->func()->count('*'), 'cnt')
+			->from('fundus_docs')
+			->groupBy('mimetype', 'status');
+		if ($owner !== null) {   // null: all users (admin page, 1.1.1.104)
+			$qb->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['mimetype' => (string)$row['mimetype'], 'status' => (int)$row['status'], 'cnt' => (int)$row['cnt']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Files and folders below "Files" in a home storage, without Nextcloud's own areas and
+	 * without what the default exclusions skip (hidden files and folders, temp files …).
+	 * The yardstick for "how many files are there at all".
+	 */
+	public function countUserFiles(int $storageId): int {
+		$sql = 'SELECT COUNT(*) FROM `*PREFIX*filecache` '
+			. 'WHERE `storage` = ? AND `path` LIKE \'files/%\' '
+			. 'AND `name` NOT LIKE \'.%\' AND `path` NOT LIKE \'%/.%\' '
+			. 'AND `name` NOT LIKE \'~$%\' AND `name` NOT LIKE \'%.tmp\' AND `name` NOT LIKE \'%.part\' '
+			. 'AND `name` NOT LIKE \'%.crdownload\' AND `name` NOT IN (\'Thumbs.db\', \'desktop.ini\')';
+		$r = $this->db->executeQuery($sql, [$storageId]);
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/** @return string[] all users who own index entries */
+	/**
+	 * Why the contents of an entry could not be read, as an English sentence (translated in the
+	 * app) plus the error text for {msg}. null when the entry is not "unread".
+	 *
+	 * @return array{0:string,1:string}|null
+	 */
+	public static function reason(int $status, ?string $note): ?array {
+		if ($status !== self::STATUS_NAMEONLY && $status !== self::STATUS_FAILED) {
+			return null;
+		}
+		$note = trim((string)$note);
+		$map = [
+			'too large' => 'Too large to read',
+			'gave up' => 'Reading broke off several times',
+			'pdf library not installed' => 'PDF reader missing on the server',
+			'zip extension missing' => 'PHP extension zip missing on the server',
+			'exif extension missing' => 'PHP extension exif missing on the server',
+			'no temp file' => 'No room for a temporary copy on the server',
+		];
+		if (isset($map[$note])) {
+			return [$map[$note], ''];
+		}
+		if ($note === '') {
+			return ['Reason unknown (read before 1.0.2.6)', ''];
+		}
+		if (preg_match('/secured|encrypt|password/i', $note)) {
+			return ['Encrypted', ''];
+		}
+		return ['Error: {msg}', $note];
+	}
+
+	/**
+	 * Entries whose contents could not be read (name only or failed), newest first.
+	 *
+	 * @return list<array{owner:string,file_id:int,path:string,status:int,note:?string,mtime:int}>
+	 */
+	public function unreadDocs(?string $uid = null): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('owner', 'file_id', 'path', 'status', 'note', 'mtime')->from('fundus_docs')
+			->where($qb->expr()->in('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY)))
+			->orderBy('owner')->addOrderBy('path');
+		if ($uid !== null) {
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+		}
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['owner' => (string)$row['owner'], 'file_id' => (int)$row['file_id'], 'path' => (string)$row['path'],
+				'status' => (int)$row['status'], 'note' => $row['note'] !== null ? (string)$row['note'] : null, 'mtime' => (int)$row['mtime']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * PDFs whose contents could not be read (failed, or given up after crashes).
+	 *
+	 * @return list<array{owner:string,file_id:int}>
+	 */
+	public function unreadPdfs(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('owner', 'file_id')->from('fundus_docs')
+			->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('application/pdf')))
+			->andWhere($qb->expr()->in('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY)));
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['owner' => (string)$row['owner'], 'file_id' => (int)$row['file_id']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Markdown files read so far (1.0.1.5: headings weigh more – they are read once again).
+	 *
+	 * @return list<array{owner:string,file_id:int}>
+	 */
+	public function markdownDocs(bool $clipsOnly = false): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('owner', 'file_id')->from('fundus_docs')
+			->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('text/markdown')))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(self::STATUS_OK, IQueryBuilder::PARAM_INT)));
+		if ($clipsOnly) {
+			$qb->andWhere($qb->expr()->eq('kind', $qb->createNamedParameter('clip')));
+		}
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['owner' => (string)$row['owner'], 'file_id' => (int)$row['file_id']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** Markdown files left unread as "too large" (over 20 MB before 1.0.4.37: clips with embedded pictures). */
+	public function tooLargeMarkdown(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('owner', 'file_id')->from('fundus_docs')
+			->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('text/markdown')))
+			->andWhere($qb->expr()->eq('note', $qb->createNamedParameter('too large')));
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['owner' => (string)$row['owner'], 'file_id' => (int)$row['file_id']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Entries whose stored text shows double-encoded characters ("Ã¶" for "ö", "â€" for "–"/"€",
+	 * "Â»" for "»") – read before 1.0.0.71 with the faulty encoding fix.
+	 *
+	 * @return list<array{owner:string,file_id:int}>
+	 */
+	public function garbledDocs(): array {
+		$marks = ['Ã¤', 'Ã¶', 'Ã¼', 'Ã„', 'Ã–', 'Ãœ', 'ÃŸ', 'Ã©', 'Ã¨', 'â€', 'Â»', 'Â«', 'Â°', 'Â§'];
+		$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+		// MySQL compares accent-insensitively by default ("Ã" = "A"): compare bytes there.
+		$like = $provider === 'mysql' ? '`content` LIKE BINARY ?' : '`content` LIKE ?';
+		$sql = 'SELECT `owner`, `file_id` FROM `*PREFIX*fundus_docs` WHERE `status` = ? AND ('
+			. implode(' OR ', array_fill(0, count($marks), $like)) . ')';
+		$params = [self::STATUS_OK];
+		foreach ($marks as $m) {
+			$params[] = '%' . $m . '%';
+		}
+		$r = $this->db->executeQuery($sql, $params);
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['owner' => (string)$row['owner'], 'file_id' => (int)$row['file_id']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * A file or folder was moved or renamed: its entry – and for a folder every entry below it – gets the
+	 * new place at once, so the list shows it there and it opens (1.0.4.21). They are marked to be read
+	 * again (the words of the new name and folders); their old words stay findable until then.
+	 *
+	 * @return int number of entries moved
+	 */
+	public function movePaths(string $owner, int $fileId, string $old, string $new, string $newName, bool $folder, ?string $kind = null): int {
+		$this->db->beginTransaction();
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')
+				->set('path', $qb->createNamedParameter($new))
+				->set('name', $qb->createNamedParameter($newName));
+			if ($kind !== null) {
+				$qb->set('kind', $qb->createNamedParameter($kind));
+			}
+			$n = $qb
+				->set('status', $qb->createNamedParameter(self::STATUS_PENDING, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+			if ($folder) {
+				$sel = $this->db->getQueryBuilder();
+				$sel->select('file_id', 'path')->from('fundus_docs')
+					->where($sel->expr()->eq('owner', $sel->createNamedParameter($owner)))
+					->andWhere($sel->expr()->like('path', $sel->createNamedParameter($this->escapeLike(rtrim($old, '/')) . '/%')));
+				$r = $sel->executeQuery();
+				$rows = [];
+				while ($row = $r->fetch()) {
+					$rows[] = $row;
+				}
+				$r->closeCursor();
+				$up = $this->db->getQueryBuilder();
+				$up->update('fundus_docs')
+					->set('path', $up->createParameter('p'))
+					->set('status', $up->createNamedParameter(self::STATUS_PENDING, IQueryBuilder::PARAM_INT))
+					->where($up->expr()->eq('file_id', $up->createParameter('id')));
+				foreach ($rows as $row) {
+					$up->setParameter('p', rtrim($new, '/') . substr((string)$row['path'], strlen(rtrim($old, '/'))));
+					$up->setParameter('id', (int)$row['file_id'], IQueryBuilder::PARAM_INT);
+					$n += $up->executeStatement();
+				}
+			}
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+		$this->markChanged();
+		return (int)$n;
+	}
+
+	/** @param int[] $fileIds */
+	public function setStatusMany(array $fileIds, int $status): void {
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')
+				->set('status', $qb->createNamedParameter($status, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->executeStatement();
+		}
+	}
+
+	public function owners(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('owner')->from('fundus_docs');
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = (string)$row['owner'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	public function countTerms(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_terms');
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+}

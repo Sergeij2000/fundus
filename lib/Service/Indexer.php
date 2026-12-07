@@ -1,0 +1,1213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Files\Node;
+use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\ITempManager;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Works through the queue: reads each file, tokenizes it and stores the
+ * result. Runs in the background job and in "occ fundus:index".
+ */
+class Indexer {
+
+	/** Bump when extraction or weighting changes; old documents are then re-read. */
+	public const INDEX_SCHEMA = 2;   // 2: English word forms too
+
+	/** Bump when the set of files to scan grows (2: external storages, group folders, shares). */
+	private const SCAN_VERSION = 3;   // 3: folders too
+
+	/** Give up on a file after this many attempts (crash, out of memory). */
+	private const MAX_ATTEMPTS = 3;
+
+	/** Stems kept per document. */
+	private const MAX_STEMS = 5000;
+
+	public function __construct(
+		private QueueService $queue,
+		private IndexStore $store,
+		private TextExtractor $extractor,
+		private Tokenizer $tokenizer,
+		private IRootFolder $root,
+		private ITempManager $tempManager,
+		private IConfig $config,
+		private LoggerInterface $logger,
+		private WorkerLock $lock,
+		private IDBConnection $db,
+		private ExcludeService $excludes,
+		private OcrService $ocr,
+	) {
+	}
+
+	/** Changes when the stemmer changes, so the index is rebuilt consistently. */
+	public function schemaVersion(): int {
+		return self::INDEX_SCHEMA * 10 + ($this->tokenizer->getKind() === 'snowball' ? 1 : 0)
+			+ ($this->tokenizer->hasEnglish() ? 2 : 0);
+	}
+
+	/**
+	 * Queues all files once after installation, and again when the index
+	 * format changes (new version, stemmer added).
+	 */
+	public function ensureFullScan(): bool {
+		// the mark "code" for the list "Code" (1.1.0.49): set for all entries after the update in the
+		// background, before anyone filters by it (only does work when the endings changed)
+		try {
+			$this->store->syncCodeKinds();
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not mark program files', ['exception' => $e]);
+		}
+		$want = $this->schemaVersion() . '-' . self::SCAN_VERSION;
+		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === $want) {
+			return false;
+		}
+		$this->config->setAppValue('fundus', 'scanned_schema', $want);
+		$this->queue->origin = 'full';
+		$n = $this->queue->enqueueAllUsers();
+		$this->logger->info('Fundus: queued ' . $n . ' files for indexing');
+		return true;
+	}
+
+	/** Word lists for "best match" (1.1.0.50) for entries read before: see IndexStore::fillWordLists(). */
+	public function fillWordLists(float $deadline): ?int {
+		return $this->store->fillWordLists($deadline);
+	}
+
+	/** Lock key: only one worker (cron, occ or browser) reads files at a time. */
+
+	/**
+	 * Processes queue entries until the deadline (unix time, float) is reached.
+	 *
+	 * @param callable|null $progress fn(int $done, int $fileId, string $result)
+	 * @return int number of processed entries; -1 if another worker is already running
+	 */
+	public function processQueue(float $deadline, ?callable $progress = null): int {
+		$this->queue->origin = 'worker';
+		if (!$this->lock->claim()) {
+			return -1;
+		}
+		try {
+			return $this->work($deadline, $progress);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/** Path of the file processed last (for the progress display). */
+	public string $lastPath = '';
+	/** Kind (pdf, image, office …) and seconds of the file processed last – for measuring. */
+	public string $lastKind = '';
+	public float $lastSeconds = 0.0;
+	/** Seconds of the file processed last per step: find it, read it, save it to the index. */
+	public array $phase = ['find' => 0.0, 'read' => 0.0, 'save' => 0.0];
+	private const SLOW_SECONDS = 30;
+	/** Contents: files per database commit, and at most this long per batch. */
+	private const CONTENT_BATCH = 25;
+	private const BATCH_SECONDS = 10;
+	/** Seconds per step of saving, summed up (shown by occ fundus:index). */
+	public function storeTiming(): array {
+		return $this->store->timing;
+	}
+
+	/** Seconds spent waiting for commits (shown by occ fundus:index). */
+	public float $commitSeconds = 0.0;
+	public int $doneNames = 0;
+	public int $doneContent = 0;
+
+	/** Share of each run kept for contents while names are still waiting. */
+	private const CONTENT_SHARE = 0.5;
+
+	/**
+	 * Two phases: names and folders (fast – everything becomes findable by name), then the
+	 * contents, newest files first. While names keep coming in (folders being walked), the second
+	 * half of each run still reads contents, so step 2 does not wait for the end of step 1.
+	 */
+	private function work(float $deadline, ?callable $progress): int {
+		$done = 0;
+		try {
+			$removed = $this->excludes->cleanupAllOnce();
+			if ($removed > 0) {
+				$this->logger->info('Fundus: removed ' . $removed . ' excluded entries from the index');
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: tidying up excluded entries failed', ['exception' => $e]);
+		}
+		$this->requeueMissingOnce();
+		$this->retryPdfsOnce();
+		$this->formTextPdfsOnce();
+		$this->emptyTitlesOnce();
+		$this->markdownHeadingsOnce();
+		$this->markdownHeadingsOnce('clip_thumbs_124', true);
+		$this->markdownHeadingsOnce('clip_text_1213', true);   // picture markup no longer in the text
+		$this->markdownHeadingsOnce('clip_thumbs_1226', true);   // preview: own picture first, else one on the web
+		$this->markdownHeadingsOnce('clip_alt_1231', true);   // file names as picture descriptions out of the text
+		$this->markdownHeadingsOnce('md_yaml_1265');   // \" in front matter titles undone
+		$this->markdownHeadingsOnce('clip_html_10420', true);   // <img>/<div> out of the text, preview also from <img>
+		$this->tooLargeMarkdownOnce();
+		$this->photoDropGoneOnce();
+		$this->fixEncodingOnce();
+		$this->codeFilesOnce();
+		$this->audioFilesOnce();
+		$start = microtime(true);
+		$namesUntil = $start + ($deadline - $start) * (1 - self::CONTENT_SHARE);
+		while (microtime(true) < $deadline) {
+			$this->lock->renew();
+			$nameTurn = microtime(true) < $namesUntil;
+			if ($nameTurn) {
+				$batch = $this->queue->next(500, QueueService::STAGE_NAME);
+				if ($batch !== []) {
+					$n = $this->processNameBatch($batch);
+					$done += $n;
+					if ($progress !== null) {
+						$progress($done, $batch[count($batch) - 1]['file_id'], 'names: ' . $n);
+					}
+					continue;
+				}
+			}
+			$batch = $this->queue->next(self::CONTENT_BATCH, QueueService::STAGE_CONTENT);
+			if ($batch === []) {
+				if (!$nameTurn) {
+					$namesUntil = $deadline;   // no contents waiting: the rest of the run is for names
+					continue;
+				}
+				break;
+			}
+			if ($deadline - microtime(true) < 5) {
+				break;   // not enough time left for a batch
+			}
+			/*
+			 * One database commit for the whole batch instead of 3–4 per file. Every commit waits
+			 * until the disk has really written it (MySQL default); on Jo's RAID that wait was most
+			 * of the time per file (vmstat: ~35 % I/O wait, small files 0.1–9 s). The attempts are
+			 * counted (and committed) before, so a crash in the middle still counts; files the
+			 * batch did not get to have their attempt taken back.
+			 */
+			$ids = array_column($batch, 'id');
+			$this->queue->markAttempts($ids);
+			$batchUntil = min($deadline, microtime(true) + self::BATCH_SECONDS);
+			$handled = [];
+			$this->db->beginTransaction();
+			try {
+				foreach ($batch as $item) {
+					if ($handled !== [] && microtime(true) >= $batchUntil) {
+						break;
+					}
+					$this->lock->renew();
+					$this->lastPath = '';
+					$this->lastKind = '';
+					$this->phase = ['find' => 0.0, 'read' => 0.0, 'save' => 0.0];
+					$t0 = microtime(true);
+					$result = $this->processItem($item, true);
+					$handled[] = $item['id'];
+					$this->lastSeconds = microtime(true) - $t0;
+					if ($this->lastSeconds > self::SLOW_SECONDS) {
+						// Measured, not guessed: which files make indexing slow.
+						$this->logger->warning(sprintf('Fundus: slow file (%.1f s, %s, %s): %s',
+							$this->lastSeconds, $this->lastKind ?: '?', $result, $this->lastPath ?: '#' . $item['file_id']));
+					}
+					$done++;
+					if ($progress !== null) {
+						$progress($done, $item['file_id'], $result);
+					}
+				}
+				$this->queue->markAttempts(array_values(array_diff($ids, $handled)), -1);
+				$tc = microtime(true);
+				$this->db->commit();
+				$this->commitSeconds += microtime(true) - $tc;
+			} catch (\Throwable $e) {
+				$this->db->rollBack();
+				throw $e;
+			}
+		}
+		$this->config->setAppValue('fundus', 'last_run', (string)time());
+		return $done;
+	}
+
+	/**
+	 * Phase 1 for a whole batch, straight from Nextcloud's file table: files in a user's own
+	 * storage are recorded in one transaction. Folders and files on other storages (external,
+	 * group folders, shares) take the slower way through the file system (processName).
+	 *
+	 * @return int number of queue entries handled
+	 */
+	public function processNameBatch(array $batch): int {
+		$ids = array_map(fn ($i) => $i['file_id'], $batch);
+		try {
+			$infos = $this->store->fileInfos($ids);
+			$existing = $this->store->existingDocs($ids);
+		} catch (\Throwable $e) {
+			// Database refuses the fast way: keep going one by one.
+			$this->logger->warning('Fundus: reading file facts failed, recording names one by one', ['exception' => $e]);
+			foreach ($batch as $item) {
+				$this->processName($item);
+			}
+			return count($batch);
+		}
+		$schema = $this->schemaVersion();
+		$docs = [];
+		$weights = [];
+		$toContent = [];
+		$toRemove = [];
+		$gone = [];
+		$slow = [];
+		foreach ($batch as $item) {
+			$id = $item['file_id'];
+			$info = $infos[$id] ?? null;
+			if ($info === null) {
+				$gone[] = $id;
+				$toRemove[] = $item['id'];
+				continue;
+			}
+			if ($info['owner'] === null) {
+				$slow[] = $item;
+				continue;
+			}
+			if (!str_starts_with($info['path'], 'files/')) {   // trash, versions, previews …
+				$gone[] = $id;
+				$toRemove[] = $item['id'];
+				continue;
+			}
+			$path = substr($info['path'], strlen('files'));
+			if ($this->excludes->isExcluded($info['owner'], $path)) {   // user's exclude list
+				$gone[] = $id;
+				$toRemove[] = $item['id'];
+				continue;
+			}
+			$e = $existing[$id] ?? null;
+			if ($info['mimetype'] === self::DIR_MIME) {
+				if ($e !== null && ((string)$e['path'] !== $path || (int)$e['status'] === IndexStore::STATUS_PENDING)) {
+					// moved or renamed folder: its files need new paths too (pending: its place was taken over
+					// at once on moving – its own name is written anew, the files below are queued already)
+					$slow[] = $item;
+					continue;
+				}
+				if ($e === null) {   // new folder: findable by name (its files are queued on their own)
+					$docs[$id] = $this->folderDoc($info['owner'], $path, $info['name'], $info['size'], $info['mtime'], $schema);
+					$weights[$id] = $this->buildWeights($info['name'], $path, ['title' => null, 'tags' => [], 'text' => '', 'meta' => ''], true);
+					$this->lastPath = $path;
+				}
+				$toRemove[] = $item['id'];
+				continue;
+			}
+			$kind = $this->extractor->kindFor($info['mimetype'], $info['name']);
+			if ($e !== null) {
+				$same = (int)$e['mtime'] === $info['mtime'] && (int)$e['size'] === $info['size']
+					&& (string)$e['path'] === $path && (int)$e['schema_ver'] === $schema;
+				$complete = in_array((int)$e['status'], [IndexStore::STATUS_OK, IndexStore::STATUS_NAMEONLY], true);
+				if ($same && $complete) {
+					$toRemove[] = $item['id'];   // nothing changed – no need to read it again
+					continue;
+				}
+				if ($kind !== 'none') {
+					// Changed or moved: the content step updates it, old content stays until then.
+					$toContent[] = $item['id'];
+					continue;
+				}
+				// Nothing to read: just record the new name/folder below.
+			}
+			$docs[$id] = [
+				'owner' => $info['owner'],
+				'path' => $path,
+				'name' => $info['name'],
+				'mimetype' => $info['mimetype'],
+				'size' => $info['size'],
+				'mtime' => $info['mtime'],
+				'status' => $kind === 'none' ? IndexStore::STATUS_OK : IndexStore::STATUS_PENDING,
+				'schema_ver' => $schema,
+			];
+			$weights[$id] = $this->buildWeights($info['name'], $path, ['title' => null, 'tags' => [], 'text' => '', 'meta' => '']);
+			if ($kind === 'none') {
+				$toRemove[] = $item['id'];
+			} else {
+				$toContent[] = $item['id'];
+			}
+			$this->lastPath = $path;
+		}
+		try {
+			$this->store->saveNameDocs($docs, $weights);
+		} catch (\Throwable $e) {
+			// Fall back to one by one, so a single bad row cannot block the whole batch.
+			$this->logger->warning('Fundus: recording a batch of names failed, doing it one by one', ['exception' => $e]);
+			foreach ($batch as $item) {
+				$this->processName($item);
+			}
+			return count($batch);
+		}
+		$this->store->removeDocs($gone);
+		$this->queue->removeMany($toRemove);
+		$this->queue->toContentStageMany($toContent);
+		$this->doneNames += count($batch) - count($slow);
+		foreach ($slow as $item) {
+			$this->processName($item);
+		}
+		return count($batch);
+	}
+
+	public const DIR_MIME = 'httpd/unix-directory';
+
+	private function folderDoc(string $owner, string $path, string $name, int $size, int $mtime, int $schema): array {
+		return [
+			'owner' => $owner,
+			'path' => $path,
+			'name' => $name,
+			'mimetype' => self::DIR_MIME,
+			'size' => $size,
+			'mtime' => $mtime,
+			'status' => IndexStore::STATUS_OK,
+			'schema_ver' => $schema,
+		];
+	}
+
+	/**
+	 * Records a folder and queues what below it still needs work:
+	 * moved or renamed folder → everything below (new paths); new folder → what is not in the
+	 * index yet; folder already known at the same place → nothing (its files have their own
+	 * queue entries and events). Before, known folders queued again whatever below them never
+	 * becomes an index entry (excluded files …), over and over.
+	 */
+	private function indexFolderTree(Folder $node, string $uid): void {
+		$id = (int)$node->getId();
+		$old = $this->store->existingDocs([$id])[$id]['path'] ?? null;
+		if (!$this->indexFolder($node, $uid)) {
+			return;
+		}
+		$moved = $old !== null && (string)$old !== $this->lastPath;
+		if ($old !== null && !$moved) {
+			return;
+		}
+		$prev = $this->queue->origin;
+		$this->queue->origin = ($moved ? 'moved:' : 'newdir:') . $id;
+		$this->queue->enqueueFolder($uid, $node, !$moved);
+		$this->queue->origin = $prev;
+	}
+
+	/** Records a folder by name (through the file system: shares, external storages, moved folders). */
+	private function indexFolder(Folder $node, string $uid): bool {
+		$id = (int)$node->getId();
+		$owner = $uid;
+		try {
+			$owner = $node->getOwner()?->getUID() ?? $uid;
+		} catch (\Throwable $e) {
+		}
+		$path = $this->relativePath($node, $owner);
+		if ($path === null) {
+			$owner = $uid;
+			$path = $this->relativePath($node, $uid);
+		}
+		if ($path === null) {
+			return false;   // the user's root or outside "Files"
+		}
+		if ($this->excludes->isExcluded($owner, $path)) {
+			$this->store->removeDoc($id);
+			return false;
+		}
+		$doc = $this->folderDoc($owner, $path, $node->getName(), (int)$node->getSize(), (int)$node->getMTime(), $this->schemaVersion());
+		$w = $this->buildWeights($node->getName(), $path, ['title' => null, 'tags' => [], 'text' => '', 'meta' => ''], true);
+		$this->store->saveNameDocs([$id => $doc], [$id => $w]);
+		$this->lastPath = $path;
+		return true;
+	}
+
+	/** Phase 1 for one entry through the file system (folders, other storages). */
+	public function processName(array $item): string {
+		$this->doneNames++;
+		try {
+			$node = $this->resolve($item['user_id'], $item['file_id']);
+			if ($node === null) {
+				$this->store->removeDoc($item['file_id']);
+				$this->queue->remove($item['id']);
+				return 'removed';
+			}
+			if ($node instanceof Folder) {
+				$this->queue->remove($item['id']);
+				$this->indexFolderTree($node, $item['user_id']);
+				return 'folder';
+			}
+			if (!$node instanceof File) {
+				$this->queue->remove($item['id']);
+				return 'skipped';
+			}
+			if ($this->isExcludedNode($node, $item['user_id'])) {
+				$this->store->removeDoc($item['file_id']);
+				$this->queue->remove($item['id']);
+				return 'excluded';
+			}
+			$kind = $this->extractor->kindFor((string)$node->getMimetype(), $node->getName());
+			if ($kind === 'none') {
+				$this->indexFile($node, $item['user_id'], true);   // nothing to read: complete at once
+			} elseif ($this->store->getDoc($item['file_id']) === null) {
+				// New file: findable by name now. Changed files keep their old content until it is read again.
+				$this->indexFile($node, $item['user_id'], false);
+			}
+			if ($kind === 'none') {
+				$this->queue->remove($item['id']);   // nothing to read: name is all there is
+				return 'name';
+			}
+			$this->queue->toContentStage($item['id']);
+			return 'name';
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: recording file ' . $item['file_id'] . ' failed', ['exception' => $e]);
+			$this->queue->toContentStage($item['id']);
+			return 'error';
+		}
+	}
+
+	/** @return string short result for logs: indexed, unchanged, removed, failed, ... */
+	public function processItem(array $item, bool $attemptCounted = false): string {
+		$this->doneContent++;
+		$fileId = $item['file_id'];
+		$uid = $item['user_id'];
+
+		if ($item['attempts'] >= self::MAX_ATTEMPTS) {
+			// Earlier attempts died (e.g. out of memory): keep the file findable by name.
+			$this->queue->remove($item['id']);
+			try {
+				$node = $this->resolve($uid, $fileId);
+				if ($node instanceof File) {
+					$this->indexFile($node, $uid, false, true);
+				}
+			} catch (\Throwable $e) {
+				// cannot be opened: an existing entry stays as it is
+			}
+			return 'gave-up';
+		}
+		if (!$attemptCounted) {
+			$this->queue->markAttempt($item['id']);
+		}
+
+		try {
+			$tf = microtime(true);
+			$node = $this->resolve($uid, $fileId);
+			$this->phase['find'] += microtime(true) - $tf;
+			if ($node === null) {
+				$this->store->removeDoc($fileId);
+				$this->queue->remove($item['id']);
+				return 'removed';
+			}
+			if ($node instanceof Folder) {
+				$this->queue->remove($item['id']);
+				$this->indexFolderTree($node, $uid);
+				return 'folder';
+			}
+			if (!$node instanceof File) {
+				$this->queue->remove($item['id']);
+				return 'skipped';
+			}
+			if ($this->isExcludedNode($node, $uid)) {
+				$this->store->removeDoc($fileId);
+				$this->queue->remove($item['id']);
+				return 'excluded';
+			}
+			$result = $this->indexFile($node, $uid, true);
+			$this->queue->remove($item['id']);
+			return $result;
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: indexing file ' . $fileId . ' failed', ['exception' => $e]);
+			return 'error';
+		}
+	}
+
+	/**
+	 * Finds a file by its id. Returns null ONLY if Nextcloud's file table confirms it is gone
+	 * (or not in "Files"). Before 1.0.0.55 an empty answer from Nextcloud's id lookup alone
+	 * counted as "deleted" – that lookup can come back empty for files that exist, and the
+	 * worker then dropped ~160 000 entries. Now the file is looked up by its path instead,
+	 * and if that is not possible either, an exception keeps the entry for a later attempt.
+	 */
+	private function resolve(string $uid, int $fileId): ?Node {
+		$nodes = [];
+		try {
+			$nodes = $this->root->getUserFolder($uid)->getById($fileId);
+		} catch (\Throwable $e) {
+			$nodes = [];
+		}
+		if (isset($nodes[0])) {
+			return $nodes[0];
+		}
+		$info = $this->store->fileInfos([$fileId])[$fileId] ?? null;
+		if ($info === null) {
+			return null;                                   // really gone
+		}
+		if ($info['owner'] !== null) {
+			if (!str_starts_with($info['path'], 'files/')) {
+				return null;                               // trash, versions, previews …
+			}
+			$node = $this->root->getUserFolder($info['owner'])->get(substr($info['path'], strlen('files/')));
+			if ((int)$node->getId() === $fileId) {
+				if ($this->idMisses++ < 3) {
+					$this->logger->info('Fundus: file ' . $fileId . ' not found by id, found by path ' . $info['path']);
+				}
+				return $node;
+			}
+		}
+		throw new \RuntimeException('Fundus: file ' . $fileId . ' exists but cannot be opened right now');
+	}
+
+	private int $idMisses = 0;
+
+	/**
+	 * One-time (1.0.0.71): entries with garbled special characters are read again – the
+	 * encoding repair used to turn whole texts into "Ã–sterreich" because of one stray byte.
+	 */
+	private function fixEncodingOnce(): void {
+		$key = 'encoding_fix';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		try {
+			$rows = $this->store->garbledDocs();
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: looking for garbled texts failed', ['exception' => $e]);
+			return;
+		}
+		if ($rows === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue($r['owner'], $r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->logger->warning('Fundus: ' . count($rows) . ' entries with garbled special characters queued again');
+	}
+
+	/**
+	 * One-time per PDF improvement: PDFs whose text could not be read are read again.
+	 * 1.0.0.69: character tables that made the library run out of memory;
+	 * 1.0.0.73: PDFs encrypted with an empty password (bought magazines).
+	 */
+	/**
+	 * One-time (1.0.1.5): Markdown files again, so their headings get the higher weight. Only
+	 * Markdown – a full re-read (index schema) would take days. Also (1.0.2.4, clips only): their
+	 * list preview now follows the first picture in the clip.
+	 */
+	private function markdownHeadingsOnce(string $key = 'md_headings_105', bool $clipsOnly = false): void {
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		$rows = $this->store->markdownDocs($clipsOnly);
+		if ($rows === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue($r['owner'], $r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->logger->info('Fundus: ' . count($rows) . ' Markdown files queued again (' . $key . ')');
+	}
+
+	/**
+	 * One-time (1.0.4.58): the iPhone shortcut's photo path is gone (1.0.4.48–57) – its photo keys
+	 * (the way from a key to a user) and any photos still waiting on the server go with it.
+	 */
+	private function photoDropGoneOnce(): void {
+		$key = 'photodrop_gone_10475';   // again: up to 1.0.4.74 the folders stayed (see below)
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		try {
+			foreach ($this->config->getAppKeys('fundus') as $k) {
+				if (str_starts_with((string)$k, 'pk_')) {
+					$uid = (string)$this->config->getAppValue('fundus', $k, '');
+					if ($uid !== '') {
+						$this->config->deleteUserValue($uid, 'fundus', 'photo_key');
+						$this->config->deleteUserValue($uid, 'fundus', 'photo_last');
+					}
+					$this->config->deleteAppValue('fundus', $k);
+				}
+			}
+			// The app data folder through the root folder: IAppDataFactory does not exist any more
+			// in Nextcloud 35 ("Could not resolve OCP\Files\IAppDataFactory").
+			$iid = (string)$this->config->getSystemValue('instanceid', '');
+			$data = $iid !== '' ? $this->root->get('/appdata_' . $iid . '/fundus') : null;
+			if ($data instanceof Folder) {
+				foreach ($data->getDirectoryListing() as $dir) {
+					if (str_starts_with($dir->getName(), 'photodrop-')) {
+						$dir->delete();
+					}
+				}
+			}
+		} catch (\Throwable $e) {
+			$this->logger->info('Fundus: removing the old photo drop: ' . $e->getMessage());
+		}
+	}
+
+	/**
+	 * One-time (1.1.0.2): program files are read now (the "Code" kind) – also those Nextcloud gave no
+	 * text type (.swift, .go …), which had their name only. All of them once more, in the background.
+	 */
+	private function codeFilesOnce(): void {
+		$key = 'code_read_11002b';   // b: again with MiniMark 1.4.0.1's long list (an earlier 1.1.0.2 had the short one)
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		try {
+			$rows = $this->store->codeDocs();
+			if ($rows === []) {
+				return;
+			}
+			$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+			$prev = $this->queue->origin;
+			$this->queue->origin = 'code';
+			$this->queue->enqueueMany($rows);
+			$this->queue->origin = $prev;
+			$this->logger->info('Fundus: ' . count($rows) . ' program files queued to be read (Code)');
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not queue the program files: ' . $e->getMessage());
+		}
+	}
+
+	/**
+	 * One-time (1.1.0.66): music files are read now – their title, artist, album and year go into the
+	 * search, their cover into the list. Before they had their name only. Again with 1.1.0.72: their
+	 * place on the album (disc, track) for the order in the list.
+	 */
+	private function audioFilesOnce(): void {
+		$key = 'audio_read_11072';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		try {
+			$rows = $this->store->audioDocs();
+			if ($rows === []) {
+				return;
+			}
+			$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+			$prev = $this->queue->origin;
+			$this->queue->origin = 'audio';
+			$this->queue->enqueueMany($rows);
+			$this->queue->origin = $prev;
+			$this->logger->info('Fundus: ' . count($rows) . ' music files queued to be read (tags, cover)');
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not queue the music files: ' . $e->getMessage());
+		}
+	}
+
+	/** One-time (1.0.4.37): Markdown files over 20 MB are read now (embedded pictures dropped while reading). */
+	private function tooLargeMarkdownOnce(): void {
+		$key = 'md_large_10437';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		$rows = $this->store->tooLargeMarkdown();
+		if ($rows === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue($r['owner'], $r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->logger->info('Fundus: ' . count($rows) . ' large Markdown files queued again');
+	}
+
+	/**
+	 * One-time repair (1.1.1.80): PDFs read with (almost) no text are read again – their text may sit
+	 * in an OCR layer the reading did not see before (ocrmypdf, scanner apps; PdfFormText).
+	 */
+	/**
+	 * One-time repair (1.1.1.88): titles that say nothing ("Foto", "Scan", "Untitled" …) stored before
+	 * are taken out – the file name shows instead (TitleFilter).
+	 */
+	private function emptyTitlesOnce(): void {
+		$key = 'empty_titles_188';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')->set('title', $qb->createNamedParameter(null, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_NULL))
+				->where($qb->expr()->in($qb->func()->lower('title'), $qb->createNamedParameter(TitleFilter::emptyWords(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->in('kind', $qb->createNamedParameter(['pdf', 'office'], \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)));
+			$n = $qb->executeStatement();
+			$this->config->setAppValue('fundus', $key, '1');
+			if ($n > 0) {
+				$this->logger->info('Fundus: ' . $n . ' titles that said nothing taken out');
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: empty titles could not be taken out: ' . $e->getMessage());
+		}
+	}
+
+	private function formTextPdfsOnce(): void {
+		$key = 'pdf_formtext_180';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		// marked done only at the end (1.1.1.82): a run broken off on the way does it again next time
+		$rows = [];
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'owner')->from('fundus_docs')
+				->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('application/pdf')))
+				->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(IndexStore::STATUS_OK, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->isNull('content'),
+					$qb->expr()->lt($qb->func()->octetLength('content'), $qb->createNamedParameter(4000, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT))
+				));
+			$r = $qb->executeQuery();
+			$rows = $r->fetchAll();
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: PDFs to read again could not be listed: ' . $e->getMessage());
+			return;
+		}
+		if ($rows === []) {
+			$this->config->setAppValue('fundus', $key, '1');
+			return;
+		}
+		$this->store->setStatusMany(array_map('intval', array_column($rows, 'file_id')), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue((string)$r['owner'], (int)$r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->config->setAppValue('fundus', $key, '1');
+		$this->logger->info('Fundus: ' . count($rows) . ' PDFs with little text queued to be read again (OCR layer)');
+	}
+
+	private function retryPdfsOnce(): void {
+		$key = 'pdf_retry_73';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		$rows = $this->store->unreadPdfs();
+		if ($rows === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue($r['owner'], $r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->logger->info('Fundus: ' . count($rows) . ' unread PDFs queued again');
+	}
+
+	/**
+	 * One-time repair (1.0.0.55): queues every home file without an index entry again – the
+	 * entries the old resolve() dropped by mistake. Later versions can bump the key to repeat it.
+	 */
+	private function requeueMissingOnce(): void {
+		$key = 'missing_requeued';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		$n = 0;
+		foreach ($this->store->owners() as $uid) {
+			try {
+				$n += $this->queue->enqueueUser($uid, null, true);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Fundus: re-queueing missing files failed for ' . $uid, ['exception' => $e]);
+			}
+		}
+		$this->queue->origin = $prev;
+		$this->logger->info('Fundus: re-queued ' . $n . ' files missing from the index');
+	}
+
+	/** Files to index once the answer has gone out (file id => [node, user]). */
+	private static array $afterResponse = [];
+
+	/**
+	 * Indexes the file after the answer to the person's request has been sent: saving a clip or a
+	 * note never waits for the index (that took up to 94 s while the background run was busy). The
+	 * list shows the file a few seconds later (it asks for changes every 10 s). Each file once per
+	 * request, however often it was written.
+	 */
+	public function indexAfterResponse(File $node, string $uid): void {
+		$id = (int)$node->getId();
+		if ($id <= 0) {
+			return;
+		}
+		$first = self::$afterResponse === [];
+		self::$afterResponse[$id] = [$node, $uid];
+		if (!$first) {
+			return;
+		}
+		register_shutdown_function(function (): void {
+			// the browser has its answer from here on (PHP-FPM); otherwise the save waits for this
+			$waits = !function_exists('fastcgi_finish_request');
+			if (!$waits) {
+				fastcgi_finish_request();
+			}
+			ignore_user_abort(true);
+			@set_time_limit(300);
+			$todo = self::$afterResponse;
+			self::$afterResponse = [];
+			foreach ($todo as $id => [$n, $u]) {
+				$t0 = microtime(true);
+				try {
+					// Short limit on waiting for the background run's rows (as during a request): with
+					// MySQL's default of 50 s this waited 20–30 s for a running batch ("delete 31 s").
+					// Gave up: the file stays in the queue and the background run reads it.
+					$ok = $this->indexAtOnce($n, $u, true, true);
+					$this->noteNow($u, $n, ($ok ? ($this->lastResult ?? 'indexed') : 'left for the background run: ' . $this->lastError)
+						. ($waits ? ' – the save waited for it (no PHP-FPM)' : ''), $t0);
+				} catch (\Throwable $e) {
+					$this->noteNow($u, $n, 'error: ' . $e->getMessage(), $t0);
+				}
+			}
+		});
+	}
+
+	/** Outcome of the last indexAtOnce(): what indexFile() returned, or why it gave up. */
+	private ?string $lastResult = null;
+	private string $lastError = '';
+
+	/**
+	 * Notes what reading a file right after a save did (occ fundus:status shows the last ones,
+	 * the log has them at debug level). Also for files that were not read at once, with the reason.
+	 */
+	public function noteNow(string $uid, Node|string $file, string $result, ?float $t0 = null): void {
+		$path = $file instanceof Node ? (string)$this->relativePath($file, $uid) : $file;
+		$secs = $t0 !== null ? round(microtime(true) - $t0, 1) : null;
+		$this->logger->debug(sprintf('Fundus: at once %s: %s%s', $path, $result, $secs !== null ? sprintf(' (%.1f s)', $secs) : ''));
+		try {
+			$log = json_decode($this->config->getAppValue('fundus', 'now_log', '[]'), true);
+			$log = is_array($log) ? $log : [];
+			array_unshift($log, ['t' => time(), 'u' => $uid, 'p' => $path, 'r' => mb_substr($result, 0, 200), 's' => $secs]);
+			$this->config->setAppValue('fundus', 'now_log', json_encode(array_slice($log, 0, 12)));
+		} catch (\Throwable $e) {
+			// only for the overview
+		}
+	}
+
+	/**
+	 * Indexes one file during a person's request (a new or changed clip or note), but never makes
+	 * that request wait for the background run: its batch holds its rows for up to some seconds,
+	 * and MySQL would let this request wait up to 50 s for them (the collect dialog then hung at
+	 * "Saving the clip …"). Here it waits at most a few seconds; then the file stays in the queue
+	 * and the background run reads it. Returns false in that case.
+	 */
+	public function indexAtOnce(File $node, string $uid, bool $quick = true, bool $dequeue = false): bool {
+		$old = null;
+		try {
+			if ($quick && method_exists($this->db, 'getDatabaseProvider') && (string)$this->db->getDatabaseProvider() === 'mysql') {
+				$old = (int)$this->db->executeQuery('SELECT @@SESSION.innodb_lock_wait_timeout')->fetchOne();
+				$this->db->executeStatement('SET SESSION innodb_lock_wait_timeout = 3');
+			}
+		} catch (\Throwable $e) {
+			$old = null;
+		}
+		$t0 = microtime(true);
+		$this->phase = ['find' => 0.0, 'read' => 0.0, 'save' => 0.0];
+		$before = $this->store->timing;
+		$this->lastResult = null;
+		$this->lastError = '';
+		try {
+			$this->lastResult = $this->indexFile($node, $uid, true);
+			if ($dequeue) {
+				// done: out of the queue (still with the short wait), so occ fundus:status shows
+				// only what really waits
+				try {
+					$this->queue->dequeue((int)$node->getId());
+				} catch (\Throwable $e) {
+					// the background run sees it unchanged and drops it
+				}
+			}
+			$took = microtime(true) - $t0;
+			if ($took > 10) {
+				// measured, not guessed: where the time of a slow indexing went
+				$parts = [];
+				foreach ($this->store->timing as $k => $v) {
+					$parts[] = sprintf('%s %.1f s', $k, $v - ($before[$k] ?? 0.0));
+				}
+				foreach ($this->phase as $k => $v) {
+					$parts[] = sprintf('%s %.1f s', $k, $v);
+				}
+				$this->logger->warning(sprintf('Fundus: indexing %s at once took %.1f s (%s)', $node->getName(), $took, implode(', ', $parts)));
+			}
+			return true;
+		} catch (\Throwable $e) {
+			$this->lastError = $e->getMessage();
+			$this->logger->info(sprintf('Fundus: indexing %s at once gave up after %.1f s, the background run reads it: %s',
+				$node->getName(), microtime(true) - $t0, $e->getMessage()));
+			return false;
+		} finally {
+			if ($old !== null && $old > 0) {
+				try {
+					$this->db->executeStatement('SET SESSION innodb_lock_wait_timeout = ' . $old);
+				} catch (\Throwable $e) {
+					// the connection ends with the request anyway
+				}
+			}
+		}
+	}
+
+	/**
+	 * Reads and stores one file.
+	 *
+	 * @param bool $withContent false = name and folders only
+	 */
+	public function indexFile(File $node, string $uid, bool $withContent, bool $gaveUp = false): string {
+		$fileId = (int)$node->getId();
+		$owner = $node->getOwner()?->getUID() ?? $uid;
+
+		// Paths are stored relative to the owner's "Files" root.
+		$ownerNode = $node;
+		if ($owner !== $uid) {
+			try {
+				$ownerNode = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $node;
+			} catch (\Throwable $e) {
+				$ownerNode = $node;
+			}
+		}
+		$path = $this->relativePath($ownerNode, $owner) ?? $this->relativePath($node, $uid) ?? ('/' . $node->getName());
+
+		// Only files inside a user's "Files" area are indexed.
+		if (!str_starts_with($ownerNode->getPath(), '/' . $owner . '/files/')
+			&& !str_starts_with($node->getPath(), '/' . $uid . '/files/')) {
+			return 'skipped';
+		}
+
+		$mtime = (int)$node->getMTime();
+		$size = (int)$node->getSize();
+		$schema = $this->schemaVersion();
+		$existing = $this->store->getDoc($fileId);
+		if ($withContent && $existing !== null
+			&& (int)$existing['mtime'] === $mtime
+			&& (int)$existing['size'] === $size
+			&& (int)$existing['schema_ver'] === $schema
+			&& (string)$existing['path'] === $path
+			&& (int)$existing['status'] !== IndexStore::STATUS_FAILED
+			&& (int)$existing['status'] !== IndexStore::STATUS_PENDING) {
+			return 'unchanged';
+		}
+
+		$name = $node->getName();
+		$mime = (string)$node->getMimetype();
+		$this->lastPath = $path;
+		$kind = $this->extractor->kindFor($mime, $name);
+		$this->lastKind = $kind;
+		// Nothing to read (video, archive …): name and folders are the complete entry.
+		$ex = ['kind' => 'none', 'status' => $kind === 'none' ? 'ok' : ($withContent || $gaveUp ? 'nameonly' : 'pending'),
+			'title' => null, 'tags' => [], 'text' => '', 'meta' => '', 'note' => $gaveUp ? 'gave up' : null];
+		if ($withContent) {
+			if ($kind !== 'none' && $size <= $this->extractor->sizeLimit($kind)) {
+				$tr = microtime(true);
+				$ex = $this->extractWithTempCopy($node, $mime, $name);
+				$this->phase['read'] += microtime(true) - $tr;
+			} elseif ($kind !== 'none') {
+				$ex['note'] = 'too large';
+			}
+		}
+
+		// a PDF with little text per page: a scan – it waits for text recognition, if the admin
+		// switched it on (1.1.1.71)
+		if ($withContent && $kind === 'pdf' && in_array($ex['status'], ['ok', 'nameonly'], true) && isset($ex['pages'])) {
+			$this->ocr->noteIndexed($fileId, $owner, $path, (string)$ex['text'], (int)$ex['pages'], $mtime);
+		}
+
+		$weights = $this->buildWeights($name, $path, $ex);
+		$status = match ($ex['status']) {
+			'ok' => IndexStore::STATUS_OK,
+			'failed' => IndexStore::STATUS_FAILED,
+			'pending' => IndexStore::STATUS_PENDING,
+			default => IndexStore::STATUS_NAMEONLY,
+		};
+		$tags = implode(',', array_map(fn ($t) => str_replace(',', ' ', $t), $ex['tags']));
+		$content = trim($ex['text'] . ($ex['meta'] !== '' ? "\n\n" . $ex['meta'] : ''));
+
+		$ts = microtime(true);
+		$this->store->saveDoc([
+			'file_id' => $fileId,
+			'owner' => $owner,
+			'path' => $path,
+			'name' => $name,
+			'mimetype' => $mime,
+			'size' => $size,
+			'mtime' => $mtime,
+			'title' => $ex['title'],
+			'tags' => $tags,
+			'content' => $content,
+			'status' => $status,
+			'schema_ver' => $schema,
+			// clip: '@' = it shows a picture; the list asks /api/thumb for a preview of the first one.
+			// 'code': a program file (1.1.0.49) – the list "Code" asks the database for this mark
+			// instead of comparing 268 name endings on every entry (7 s on Jo's server)
+			'kind' => !empty($ex['clip']) ? 'clip' : (CodeTypes::isCodeDoc((string)$mime, (string)$name) ? 'code' : ''),
+			'thumb' => !empty($ex['clip']) && ($ex['image'] ?? '') !== '' ? mb_substr((string)$ex['image'], 0, 1000)
+				: (!empty($ex['cover']) ? '@' : null),   // music with a cover: the list asks /api/thumb (1.1.0.66)
+			// why the contents could not be read (list "Not read", occ fundus:status --unread)
+			'note' => in_array($status, [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true) ? ($ex['note'] ?? null) : null,
+		], $weights);
+		$this->phase['save'] += microtime(true) - $ts;
+
+		return $status === IndexStore::STATUS_OK ? 'indexed' : ($status === IndexStore::STATUS_FAILED ? 'failed' : 'name-only');
+	}
+
+	/** Exclude list of the file's owner (falls back to the user the entry came from). */
+	private function isExcludedNode(Node $node, string $uid): bool {
+		$owner = $uid;
+		try {
+			$owner = $node->getOwner()?->getUID() ?? $uid;
+		} catch (\Throwable $e) {
+		}
+		$rel = $this->relativePath($node, $owner);
+		if ($rel !== null) {
+			return $this->excludes->isExcluded($owner, $rel);
+		}
+		$rel = $this->relativePath($node, $uid);   // reached through a share: the recipient's view
+		return $rel !== null && $this->excludes->isExcluded($uid, $rel);
+	}
+
+	/**
+	 * A file or folder was moved or renamed (file event, or found elsewhere when opened): the index takes
+	 * the new place at once – before, until the next run (up to ~10 min, longer for a big folder) the
+	 * list showed the old place and opening said "not found". Reading again follows in the background.
+	 * Only for entries of the user who moved it (shares keep the owner's paths: the run updates those).
+	 *
+	 * @return bool true when something was moved
+	 */
+	public function recordMove(Node $node, string $uid): bool {
+		$id = (int)$node->getId();
+		$doc = $id > 0 ? $this->store->getDoc($id) : null;
+		if ($doc === null || (string)$doc['owner'] !== $uid) {
+			return false;
+		}
+		$path = $this->relativePath($node, $uid);
+		if ($path === null || $path === (string)$doc['path'] || $this->excludes->isExcluded($uid, $path)) {
+			return false;
+		}
+		$folder = $node instanceof Folder;
+		// a renamed file may become a program file or stop being one (the mark for the list "Code")
+		$kind = ($doc['kind'] ?? '') === 'clip' || $folder ? null
+			: (CodeTypes::isCodeDoc((string)$doc['mimetype'], $node->getName()) ? 'code' : '');
+		$this->store->movePaths($uid, $id, (string)$doc['path'], $path, $node->getName(), $folder, $kind);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'moved:' . $id;
+		if ($folder) {
+			$this->queue->enqueueFolder($uid, $node);   // everything below: read again with its new place
+		}
+		$this->queue->enqueue($uid, $id);
+		$this->queue->origin = $prev;
+		return true;
+	}
+
+	private function relativePath(Node $node, string $uid): ?string {
+		$prefix = '/' . $uid . '/files';
+		$p = $node->getPath();
+		if (str_starts_with($p, $prefix . '/')) {
+			return substr($p, strlen($prefix));
+		}
+		return null;
+	}
+
+	private function extractWithTempCopy(File $node, string $mime, string $name): array {
+		// Files on a plain local disk (Jo's RAID): read them where they are – no copy. Copying
+		// every PDF and Office file (and the start of every photo) to a temp file first was a
+		// large part of the time per file. Encrypted or remote storages still use the copy.
+		try {
+			$storage = $node->getStorage();
+			if ($storage->isLocal() && !$storage->instanceOfStorage('\OC\Files\Storage\Wrapper\Encryption')) {
+				$local = $storage->getLocalFile($node->getInternalPath());
+				if (is_string($local) && $local !== '' && is_readable($local)) {
+					return $this->extractor->extract($local, $mime, $name);
+				}
+			}
+		} catch (\Throwable $e) {
+			// fall back to the copy below
+		}
+		$ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+		$tmp = $this->tempManager->getTemporaryFile($ext !== '' ? '.' . $ext : '');
+		if ($tmp === false) {
+			return ['kind' => 'none', 'status' => 'failed', 'title' => null, 'tags' => [], 'text' => '', 'meta' => '', 'note' => 'no temp file'];
+		}
+		try {
+			$in = $node->fopen('r');
+			$out = fopen($tmp, 'wb');
+			if ($in === false || $out === false) {
+				throw new \RuntimeException('cannot read file');
+			}
+			// Photos: the EXIF block sits at the start – no need to copy 20 MB per picture.
+			$kind = $this->extractor->kindFor($mime, $name);
+			if ($kind === 'image') {
+				stream_copy_to_stream($in, $out, 512 * 1024);
+			} else {
+				stream_copy_to_stream($in, $out);
+			}
+			fclose($in);
+			fclose($out);
+			return $this->extractor->extract($tmp, $mime, $name);
+		} catch (\Throwable $e) {
+			return ['kind' => 'none', 'status' => 'failed', 'title' => null, 'tags' => [], 'text' => '', 'meta' => '', 'note' => $e->getMessage()];
+		} finally {
+			@unlink($tmp);
+		}
+	}
+
+	/**
+	 * Weight per stem. Title, tags and file name count more than body text,
+	 * so the best matches come first.
+	 *
+	 * @return array<string,int>
+	 */
+	public function buildWeights(string $name, string $path, array $ex, bool $isFolder = false): array {
+		$w = [];
+		$add = function (string $text, int $factor, int $cap) use (&$w): void {
+			foreach ($this->tokenizer->stemCounts($text) as $stem => $n) {
+				$w[$stem] = ($w[$stem] ?? 0) + min($n, $cap) * $factor;
+			}
+		};
+		// Folder names are taken whole ("Projekt v1.2"), file names without their extension.
+		$base = $isFolder ? $name : pathinfo($name, PATHINFO_FILENAME);
+		// Split camelCase and separators in file names: "FlugbuchJo_2026-03" → words.
+		$base = preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', $base) ?? $base;
+		$add($base . ($isFolder ? '' : ' ' . pathinfo($name, PATHINFO_EXTENSION)), 6, 2);
+		$folders = trim(dirname($path), '/.');
+		if ($folders !== '') {
+			$add(str_replace('/', ' ', $folders), 2, 1);
+		}
+		if (!empty($ex['title'])) {
+			$add((string)$ex['title'], 5, 3);
+		}
+		if (!empty($ex['tags'])) {
+			$add(implode(' ', $ex['tags']), 8, 1);
+		}
+		// Headings (Markdown ## …) weigh more than running text, a little less than the title
+		if (!empty($ex['headings'])) {
+			$add((string)$ex['headings'], 4, 3);
+		}
+		if ($ex['text'] !== '') {
+			$add($ex['text'], 1, 10);
+		}
+		if ($ex['meta'] !== '') {
+			$add($ex['meta'], 1, 3);
+		}
+		foreach ($w as $k => $v) {
+			$w[$k] = min($v, 1000);
+		}
+		if (count($w) > self::MAX_STEMS) {
+			arsort($w);
+			$w = array_slice($w, 0, self::MAX_STEMS, true);
+		}
+		return $w;
+	}
+}

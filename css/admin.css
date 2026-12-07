@@ -1,0 +1,55 @@
+/* Administration settings → Fundus (1.1.1.37) */
+#fundus-admin .fundus-admin-row { margin: 10px 0; }
+#fundus-admin .fundus-admin-hint { color: var(--color-text-maxcontrast); font-style: normal; display: inline-block; margin-left: 28px; max-width: 640px; }
+#fundus-admin .fundus-admin-sub { margin-left: 28px; }
+#fundus-admin .fundus-admin-sub.fundus-off { opacity: .5; pointer-events: none; }
+#fundus-admin h3 { margin-top: 18px; font-weight: 600; }
+#fundus-admin #fundus-geourl { width: min(520px, 100%); }
+#fundus-admin .fundus-admin-msg { min-height: 1.4em; color: var(--color-text-maxcontrast); }
+/* text recognition (1.1.1.71) */
+#fundus-admin .fundus-admin-label { margin: 12px 0 4px; font-weight: 600; }
+#fundus-admin .fundus-admin-langs { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 6px; }
+#fundus-admin .fundus-admin-lang { white-space: nowrap; }
+#fundus-admin .fundus-admin-hint-block { margin-left: 0; display: block; }
+/* readable red (1.1.1.97, as the stop notice: --color-error was pale) */
+#fundus-admin .fundus-admin-warn { color: #a30d0d; margin: 8px 0; font-weight: 500; }
+@media (prefers-color-scheme: dark) { #fundus-admin .fundus-admin-warn { color: #ff9a9a; } }
+body[data-themes*="dark"] #fundus-admin .fundus-admin-warn { color: #ff9a9a; }
+body[data-themes*="light"] #fundus-admin .fundus-admin-warn { color: #a30d0d; }
+#fundus-admin #fundus-ocr-counts, #fundus-admin #fundus-ocr-pace, #fundus-admin #fundus-ocr-speed { color: var(--color-text-maxcontrast); }
+#fundus-admin .fundus-admin-hint-flat { margin-left: 0; }
+/* personal settings (1.1.1.97): each user's own OCR folders */
+#fundus-admin #fundus-my-folders, #fundus-admin #fundus-my-skip { width: min(360px, 100%); }
+#fundus-admin label[for=fundus-my-skip] { display: inline-block; margin-top: 12px; }
+/* stop notice: dark text on light red (1.1.1.95, Jo: the pale red text was hardly readable) */
+#fundus-admin .fundus-admin-halt { color: #5c0a0a; background: #fde2e2; border: 1px solid #e08080; border-left: 4px solid #c62828;
+	border-radius: var(--border-radius-large, 8px); padding: 10px 14px; max-width: 720px; font-weight: 500; }
+@media (prefers-color-scheme: dark) {
+	#fundus-admin .fundus-admin-halt { color: #ffe1e1; background: #4a1414; border-color: #a04040; border-left-color: #ff6b6b; }
+}
+body[data-themes*="dark"] #fundus-admin .fundus-admin-halt { color: #ffe1e1; background: #4a1414; border-color: #a04040; border-left-color: #ff6b6b; }
+body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; background: #fde2e2; border-color: #e08080; border-left-color: #c62828; }
+#fundus-admin .fundus-admin-btns button { margin-right: 8px; }
+#fundus-admin .fundus-admin-ask { color: var(--color-error); border-color: var(--color-error); }
+
+/* the failed PDFs (1.1.1.94) */
+#fundus-admin .fundus-ocr-failed-head { margin-top: 10px; font-weight: 600; }
+#fundus-admin .fundus-ocr-failed-list { list-style: none; padding: 0; margin: 4px 0 10px; max-height: 320px; overflow: auto; color: var(--color-text-maxcontrast); }
+#fundus-admin .fundus-ocr-failed-list li { margin: 3px 0; line-height: 1.4; }
+#fundus-admin .fundus-ocr-failed-list a { color: var(--color-main-text); text-decoration: underline; margin: 0 .6em; word-break: break-all; }
+#fundus-admin .fundus-ocr-failed-why { display: block; font-size: .92em; margin-left: 1.2em; }
+
+/* all users' progress (1.1.1.104): as the progress display, a finished step without its bar */
+#fundus-admin #fundus-all { margin-bottom: 18px; max-width: 720px; }
+#fundus-admin .fundus-all-row { display: grid; grid-template-columns: 170px 1fr max-content; gap: 12px; align-items: center; margin: 6px 0; }
+#fundus-admin .fundus-all-row[hidden] { display: none; }
+#fundus-admin .fundus-all-bar { display: block; height: 6px; border-radius: 3px; overflow: hidden;
+	background: var(--color-border-dark, #dbdbdb); background: color-mix(in srgb, currentColor 16%, transparent); }
+#fundus-admin .fundus-all-bar span { display: block; height: 100%; width: 0; background: var(--color-primary-element, #0082c9); transition: width .4s ease; }
+#fundus-admin .fundus-all-done .fundus-all-bar { visibility: hidden; }
+#fundus-admin .fundus-all-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+@media (max-width: 600px) {
+	#fundus-admin .fundus-all-row { grid-template-columns: 1fr max-content; }
+	#fundus-admin .fundus-all-bar { grid-column: 1 / -1; order: 3; }
+	#fundus-admin .fundus-all-done .fundus-all-bar { display: none; }
+}

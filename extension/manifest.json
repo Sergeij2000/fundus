@@ -1,0 +1,21 @@
+{
+	"manifest_version": 3,
+	"name": "Fundus+",
+	"version": "__VERSION__",
+	"description": "__MSG_desc__",
+	"default_locale": "en",
+	"action": {
+		"default_title": "__MSG_title__",
+		"default_icon": { "128": "icon.png" }
+	},
+	"icons": { "128": "icon.png" },
+	"permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+	"background": { "service_worker": "background.js" },
+	"commands": {
+		"_execute_action": {
+			"suggested_key": { "default": "Alt+Shift+F" },
+			"description": "__MSG_cmd__"
+		}
+	},
+	"externally_connectable": { "matches": ["__ORIGIN__/*"] }
+}

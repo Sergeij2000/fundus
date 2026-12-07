@@ -1,0 +1,1243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCA\Fundus\AppInfo\Application;
+use OCP\Files\File;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Http\Client\IClientService;
+use OCP\IConfig;
+use OCP\IL10N;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Collecting (as the Joplin / Obsidian web clippers do it): every clip is one Markdown file with
+ * front matter (title, source, author, date, tags) in a folder of the user's choice. Kinds:
+ * note, link, clip (marked text), page (main content), full (whole page), doc (an uploaded file).
+ * Pictures are embedded in the clip as smaller copies (no files next to it since 1.0.2.24). Clips are marked "fundus: clip", so the
+ * list shows them with a preview and the filter "Clip" finds them.
+ */
+class CollectService {
+
+	private const RECENT_KEY = 'collect_folders';
+	private const RECENT_MAX = 30;
+	public const BASE = '/Fundus';                 // a new folder name without "/" goes here
+	// Folder of picture originals next to clips made before 1.0.2.24 (hidden; no longer written)
+	public const IMAGES = '.pictures';
+	public const EMBED_W = 1200;    // embedded copy: at most this wide …
+	public const EMBED_H = 1600;    // … and this high (pixels)
+	public const EMBED_Q = 78;      // JPEG quality – the same rule for photos (the browser gets it from the page)
+	private const PAGE_MAX = 10 * 1024 * 1024;     // HTML of one page
+	/** Fewer letters than this in a locked page loaded here: only its teaser is kept. */
+	private const TEASER_CHARS = 1500;
+	private const IMAGE_MAX = 15 * 1024 * 1024;    // one image
+	private const IMAGES_TOTAL = 80 * 1024 * 1024; // all images of one page
+	// Ask image servers for formats GD can read; many CDNs send WebP/AVIF only when asked for it.
+	private const IMG_ACCEPT = 'image/jpeg,image/png;q=0.9,image/gif;q=0.8,image/*;q=0.1';
+	private const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+	public function __construct(
+		private IRootFolder $root,
+		private IConfig $config,
+		private IClientService $http,
+		private IL10N $l,
+		private LoggerInterface $logger,
+		private Indexer $indexer,
+		private IndexStore $store,
+	) {
+	}
+
+	/** Time (ms) of the last change to the files (see IndexStore::markChanged). */
+	public function changedAt(): int {
+		return $this->store->changedAt();
+	}
+
+	public function pageAvailable(): bool {
+		return PageConverter::available();
+	}
+
+	/** The folders collected into lately (newest first; ones that no longer exist are left out). */
+	public function folders(string $uid): array {
+		$home = $this->root->getUserFolder($uid);
+		$out = [];
+		foreach ($this->recent($uid) as $path) {
+			try {
+				if ($home->get(ltrim($path, '/')) instanceof Folder) {
+					$out[] = $path;
+				}
+			} catch (\Throwable $e) {
+				// moved or deleted
+			}
+		}
+		return $out;
+	}
+
+	/** A free file name in the folder for an upload (the browser then writes it via WebDAV). */
+	public function target(string $uid, string $folder, string $name): array {
+		$f = $this->folder($uid, $folder);
+		$clean = ClipMarkdown::cleanName($name, 200);
+		if ($clean === '') {
+			throw new \InvalidArgumentException($this->l->t('The file name is not usable.'));
+		}
+		$clean = ClipMarkdown::freeName($clean, fn ($n) => $f->nodeExists($n));
+		return ['name' => $clean, 'path' => $this->userPath($uid, $f) . '/' . $clean, 'folder' => $this->userPath($uid, $f)];
+	}
+
+	/**
+	 * Collects one clip.
+	 *   $in: folder, kind, title, url, text (note text or marked text), note, tags,
+	 *        html (the page from the browser, optional), name (uploaded file, kind doc)
+	 * Returns folder, path and fileId of the new file.
+	 */
+	public function collect(string $uid, array $in): array {
+		$kind = (string)($in['kind'] ?? '');
+		if (!in_array($kind, ClipMarkdown::KINDS, true)) {
+			throw new \InvalidArgumentException('Unknown kind');
+		}
+		// How long each part took – shown after saving (where does a slow clip lose its time?)
+		$t0 = microtime(true);
+		$this->imgSecs = 0.0;
+		$tConvert = 0.0;
+		$tIndex = 0.0;
+		$tWrite = 0.0;
+		$tz = $this->timezone($uid);
+		$folder = $this->folder($uid, (string)($in['folder'] ?? ''));
+		$folderPath = $this->userPath($uid, $folder);
+		$title = trim((string)($in['title'] ?? ''));
+		$url = trim((string)($in['url'] ?? ''));
+		$text = (string)($in['text'] ?? '');
+		$note = (string)($in['note'] ?? '');
+		$tags = ClipMarkdown::tags((string)($in['tags'] ?? ''));
+
+		if ($kind === 'doc') {
+			// The browser has uploaded the file already; it is a document, not a clip file.
+			$name = (string)($in['name'] ?? '');
+			if ($name === '' || !$folder->nodeExists($name)) {
+				throw new \InvalidArgumentException($this->l->t('The uploaded file was not found.'));
+			}
+			$this->touch($uid, $folderPath);
+			$file = $folder->get($name);
+			// Into the index right after this answer (1.1.0.33): before, an uploaded document (PDF,
+			// Word …) waited for the background run – minutes in which it was missing from the list,
+			// and it looked as if collecting had failed
+			if ($file instanceof \OCP\Files\File) {
+				$this->indexer->indexAfterResponse($file, $uid);
+			}
+			return ['folder' => $folderPath, 'path' => $folderPath . '/' . $name, 'fileId' => (int)$file->getId(), 'name' => $name];
+		}
+		if ($url !== '' || in_array($kind, ['link', 'page', 'full'], true)) {
+			$url = $this->checkUrl($url);
+		}
+
+		$meta = ['source' => $url, 'author' => '', 'created' => $this->now($tz), 'tags' => $tags, 'image' => ''];
+		$quote = '';
+		$body = '';
+		$images = 0;
+		$teaser = false;   // a locked page: only its teaser was kept
+		switch ($kind) {
+			case 'note':
+				if (trim($text) === '') {
+					throw new \InvalidArgumentException($this->l->t('Please write something.'));
+				}
+				$body = ClipMarkdown::text($text);
+				if (!empty($in['md'])) {
+					// Written in MiniMark: Markdown already, kept as it is. Its first line is the title (the
+					// heading below the front matter) – not repeated below it unless the title had to be cut.
+					// MiniMark's own document properties (font size and the like) join our front matter.
+					[$meta['extra'], $body] = ClipMarkdown::splitFront($body);
+					$body = ClipMarkdown::text($body);
+					// A document converted into a clip (Markdown, Word, PDF): its heading at the top is the
+					// title; without one, the file's name (and the text stays as it is)
+					$file = trim((string)($in['file'] ?? ''));
+					if ($title === '' && $file !== '' && !preg_match('/^\s*#{1,6}\s+\S/u', $body)) {
+						$title = ClipMarkdown::titleFrom((string)preg_replace('/\.(md|markdown|txt|docx|pdf)$/i', '', basename($file)));
+					}
+					if ($title === '') {
+						$lines = explode("\n", $body);
+						while ($lines && trim($lines[0]) === '') {
+							array_shift($lines);
+						}
+						// lines without words (a picture first, e.g. photos) do not make the title: the
+						// first line with text does – before, such a clip was called "Note" (Jo 1.0.4.56)
+						$at = 0;
+						while ($at < count($lines) && ClipMarkdown::plainLine((string)$lines[$at]) === '') {
+							$at++;
+						}
+						$line = (string)($lines[$at] ?? '');
+						$first = ClipMarkdown::plainLine($line);
+						if ($first !== '' && preg_match('/^\s*#{1,6}\s+\S/u', $line)) {
+							// a heading: it becomes the clip's heading in full (not cut to 70 characters –
+							// a cut title kept the line and showed the heading twice) and goes from below
+							$title = mb_substr($first, 0, 250);
+							array_splice($lines, $at, 1);
+							$body = trim(implode("\n", $lines));
+						} else {
+							$title = ClipMarkdown::titleFrom($first);
+							if ($title !== '' && $title === $first) {
+								array_splice($lines, $at, 1);
+								$body = trim(implode("\n", $lines));
+							}
+						}
+					}
+					break;
+				}
+				if ($title === '') {
+					// the heading is made from the first line: that line is not repeated below it
+					$title = ClipMarkdown::titleFrom($text);
+					$lines = explode("\n", $body);
+					// also when it was typed as a heading ("# Title"): compared without its marks
+					if (ClipMarkdown::plainLine($lines[0]) === $title) {
+						$body = trim(implode("\n", array_slice($lines, 1)));
+					}
+				}
+				$body = ClipMarkdown::breaks($body);
+				break;
+			case 'clip':
+				if (trim($text) === '') {
+					throw new \InvalidArgumentException($this->l->t('Please paste the text you want to keep.'));
+				}
+				$quote = $text;
+				$title = $title !== '' ? $title : ($url !== '' ? $this->fetchTitle($url, (string)($in['html'] ?? '')) : ClipMarkdown::titleFrom($text));
+				break;
+			case 'link':
+				$title = $title !== '' ? $title : $this->fetchTitle($url, (string)($in['html'] ?? ''));
+				$body = ClipMarkdown::link($url, $url);
+				break;
+			case 'page':
+			case 'full':
+				if (!$this->pageAvailable()) {
+					throw new \InvalidArgumentException($this->l->t('Saving web pages is not available on this server.'));
+				}
+				$html = (string)($in['html'] ?? '');
+				if (strlen($html) > self::PAGE_MAX) {
+					throw new \InvalidArgumentException($this->l->t('The page is too large.'));
+				}
+				$fromServer = trim($html) === '';
+				// A PDF (Safari shows it in its own viewer – what the shortcut sends is no article):
+				// the PDF itself is kept in the folder, as a document (1.1.0.32). Fundus reads its text
+				// for the search, the viewer shows it with zoom and search – a conversion into Markdown
+				// would only make a poor copy of its pages.
+				if (self::looksPdf($url, $html)) {
+					$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title);
+					if ($pdf !== null) {
+						return $pdf;
+					}
+				}
+				// Pasted content lacks the head of its page: its title picture, lead text and author
+				// come from there (free to load also for paywalled articles)
+				if (!empty($in['pasted']) && !$fromServer && PageConverter::metaTags($html) === '') {
+					try {
+						// not $meta: that is the clip's header
+						$head = PageConverter::metaTags($this->fetch($url, 2 * 1024 * 1024, 8, 'text/html'));
+						if ($head !== '') {
+							$html = preg_match('/<head\b[^>]*>/i', $html)
+								? preg_replace('/<head\b[^>]*>/i', '$0' . "\n" . str_replace(['\\', '$'], ['\\\\', '\\$'], $head), $html, 1) ?? $html
+								: $head . $html;
+						}
+					} catch (\Throwable $e) {
+						// without them
+					}
+				}
+				if ($fromServer) {
+					[$html, $mime] = $this->fetchBinary($url, self::PDF_MAX, 60);   // a PDF may be large
+					if ($mime === 'application/pdf' || strncmp($html, '%PDF', 4) === 0) {
+						// a PDF behind an address without ".pdf": kept as a document too
+						$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title, $html);
+						if ($pdf !== null) {
+							return $pdf;
+						}
+					}
+					if ($mime !== '' && !preg_match('#html|xml|text/plain#i', $mime)) {
+						throw new \InvalidArgumentException($this->l->t('This address is not a web page.'));
+					}
+					if (strlen($html) > self::PAGE_MAX) {
+						throw new \InvalidArgumentException($this->l->t('The page is too large.'));
+					}
+				}
+				// Loaded here and the page is for subscribers only: what comes is the teaser plus the
+				// site's scripts. Then only the teaser (title, lead text, title picture) – unless the
+				// page delivered the article anyway (a trial without pictures tells).
+				if ($fromServer && $kind === 'page' && PageConverter::locked($html)
+					&& PageConverter::convert($html, $url)['chars'] < self::TEASER_CHARS) {
+					$teaser = true;
+				}
+				$slug = self::slug($title !== '' ? $title : (PageConverter::titleOf($html) ?: ClipMarkdown::host($url)));
+				$first = '';
+				$tc = microtime(true);
+				$this->prefetched = [];
+				$t0img = microtime(true);
+				// Embedded tables (Datawrapper) are loaded from their own site
+				PageConverter::$fetchText = fn (string $u): string => $this->fetchBinary($u, 2 * 1024 * 1024, 8)[0];
+				$conv = $teaser
+					? PageConverter::teaser($html, $url, $this->imageSaver($folder, $slug, $images, $first, $url))
+					: PageConverter::convert($html, $url, $this->imageSaver($folder, $slug, $images, $first, $url), $kind === 'full',
+						function (array $urls) use ($t0img): void {
+							$ts = microtime(true);
+							$this->prefetch($urls, $t0img);
+							$this->imgSecs += microtime(true) - $ts;
+						});
+				$this->prefetched = [];
+				$title = $title !== '' ? $title : ($conv['title'] !== '' ? $conv['title'] : ClipMarkdown::host($url));
+				$meta['author'] = $conv['byline'];
+				$body = $conv['markdown'];
+				// An article split into pages: the further pages too (from the browser when it sent
+				// them – signed in –, otherwise fetched here), each under its own heading
+				if ($teaser) {
+					$body = trim($body . "\n\n*" . $this->l->t('Teaser only – the article on this page is for subscribers.') . '*');
+				} elseif ($kind === 'page') {
+					$body = $this->morePages($body, $html, $url, (array)($in['pages'] ?? []), $folder, $slug, $images, $first);
+				}
+				$tConvert = microtime(true) - $tc - $this->imgSecs;
+				// The title stands above once: a heading with the same text in the page goes
+				$body = preg_replace('/^#{1,6}\s+' . preg_quote(ClipMarkdown::inline($title), '/') . '\s*\n+/mu', '', $body, 1) ?? $body;
+				$quote = $text;   // marked text (from the browser) on top
+				// No "image:" in the header: the list's preview follows the clip's first picture
+				break;
+		}
+		if ($title === '') {
+			$title = $kind === 'note' ? $this->l->t('Note') : ClipMarkdown::host($url);
+		}
+		$meta['title'] = $title;
+		$md = ClipMarkdown::document($meta, $note, $quote, $body, $this->l->t('Note'));
+		$name = ClipMarkdown::freeName(ClipMarkdown::pageFileName($title), fn ($x) => $folder->nodeExists($x));
+		$tw = microtime(true);
+		\OCA\Fundus\Listener\FileEventListener::$indexLater = true;   // indexed below, timed as "index"
+		try {
+			$file = $folder->newFile($name, $md);
+		} finally {
+			\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
+		}
+		$tWrite = microtime(true) - $tw;
+		$this->touch($uid, $folderPath);
+		PropsService::touchTags($this->config, $uid, $tags);   // recently used tags (properties panel)
+		// Into the index right after this answer (not the background run's turn): the list shows
+		// the clip within seconds, and the dialog does not wait for it.
+		$ti = microtime(true);
+		$this->indexer->indexAfterResponse($file, $uid);
+		$tIndex = microtime(true) - $ti;
+		$total = microtime(true) - $t0;
+		$this->logger->info(sprintf('Fundus: clip saved in %.1f s (pictures %.1f s, page %.1f s, file %.1f s, index %.1f s)',
+			$total, $this->imgSecs, $tConvert, $tWrite, $tIndex));
+		// pictures that stayed web addresses (formats this server cannot convert, e.g. WebP): the
+		// dialog converts them in the browser and sends them back (embedWeb())
+		preg_match_all('/!\[[^\]\n]*\]\(\s*<?(https?:\/\/[^)\s>]+)/u', $md, $wm);
+		$web = array_slice(array_values(array_unique($wm[1] ?? [])), 0, PageConverter::MAX_IMAGES);
+		// pictures that only came too slowly or were too big (heise's originals of several MB): the
+		// server loads them once more after this answer, with more time, and puts them into the clip
+		$later = array_values(array_intersect($web, array_keys($this->later)));
+		$web = array_values(array_diff($web, $later));
+		$this->completeLater($uid, (int)$file->getId(), $later);
+		return ['folder' => $folderPath, 'path' => $folderPath . '/' . $name, 'fileId' => (int)$file->getId(),
+			'name' => $name, 'images' => $images, 'webImages' => $web, 'later' => count($later), 'teaser' => $teaser,
+			'timing' => ['server' => round($total, 1), 'pictures' => round($this->imgSecs, 1), 'page' => round($tConvert, 1),
+				'index' => round($tIndex, 1), 'file' => round($tWrite, 1),
+				'other' => round(max(0, $total - $this->imgSecs - $tConvert - $tIndex - $tWrite), 1)]];
+	}
+
+	// ------------------------------------------------------------------- PDF
+
+	private const PDF_MAX = 120 * 1024 * 1024;
+
+	/** The address names a PDF, or the browser's page is only its PDF viewer. */
+	private static function looksPdf(string $url, string $html): bool {
+		$path = (string)parse_url($url, PHP_URL_PATH);
+		if (preg_match('/\.pdf$/i', $path)) {
+			return true;
+		}
+		// Safari's viewer: an <embed>/<object> of the PDF and hardly any text
+		return $html !== '' && preg_match('#type=["\']?application/pdf#i', $html)
+			&& mb_strlen(trim(strip_tags($html))) < 200;
+	}
+
+	/**
+	 * Loads the PDF and keeps it in the folder under its own name (or the title given). Null when
+	 * the address gives no PDF after all (then it goes on as a web page).
+	 */
+	private function savePdf(string $uid, Folder $folder, string $folderPath, string $url, string $title, ?string $have = null): ?array {
+		$t0 = microtime(true);
+		[$bytes, $mime] = $have !== null ? [$have, 'application/pdf'] : $this->fetchBinary($url, self::PDF_MAX, 90, 'application/pdf,*/*;q=0.5');
+		if ($mime !== 'application/pdf' && strncmp($bytes, '%PDF', 4) !== 0) {
+			return null;
+		}
+		$base = $title !== '' ? $title : rawurldecode(basename((string)parse_url($url, PHP_URL_PATH)));
+		$base = (string)preg_replace('/\.pdf$/i', '', $base);
+		$base = trim((string)preg_replace('#[\\/:*?"<>|\x00-\x1f]+#u', ' ', $base));
+		if ($base === '') {
+			$base = ClipMarkdown::host($url);
+		}
+		$base = mb_substr($base, 0, 120);
+		$name = ClipMarkdown::freeName($base . '.pdf', fn ($x) => $folder->nodeExists($x));
+		\OCA\Fundus\Listener\FileEventListener::$indexLater = true;   // indexed right below
+		try {
+			$file = $folder->newFile($name, $bytes);
+		} finally {
+			\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
+		}
+		$this->touch($uid, $folderPath);
+		$this->indexer->indexAfterResponse($file, $uid);   // in the list within seconds (1.1.0.33)
+		$this->logger->info(sprintf('Fundus: PDF saved from %s (%.1f MB, %.1f s)', $url, strlen($bytes) / 1048576, microtime(true) - $t0));
+		return ['folder' => $folderPath, 'path' => $folderPath . '/' . $name, 'fileId' => (int)$file->getId(), 'name' => $name, 'pdf' => true];
+	}
+
+	// ----------------------------------------------------------------- web page
+
+	/**
+	 * Appends the further pages of an article to the Markdown of its first page. $given: pages the
+	 * browser already loaded ([{url, html}]); the others are fetched here. The article's own list
+	 * of its pages ("1. Automotive: … 2. Will China …") leaves the text – it would only point back.
+	 */
+	private function morePages(string $body, string $html, string $url, array $given, Folder $folder, string $slug, int &$images, string &$first): string {
+		$have = [];
+		foreach ($given as $p) {
+			if (!is_array($p) || !is_string($p['url'] ?? null)) {
+				continue;
+			}
+			if (is_string($p['error'] ?? null) && $p['error'] !== '') {
+				// the browser could not prepare this page: loaded here instead; the reason for the log
+				$this->logger->warning('Fundus: the browser could not prepare page ' . $p['url'] . ': ' . $p['error']);
+			}
+			if (is_string($p['html'] ?? null) && $p['html'] !== '') {
+				$have[strtok($p['url'], '#') ?: $p['url']] = $p['html'];
+			}
+		}
+		$queue = PageConverter::pageLinks($html, $url);
+		if ($queue === []) {
+			return $body;
+		}
+		$seen = [strtok($url, '#') ?: $url => true];
+		$parts = [$body];
+		$n = 1;
+		while ($queue !== [] && $n < PageConverter::MAX_PAGES) {
+			$u = (string)array_key_first($queue);
+			$label = $queue[$u];
+			unset($queue[$u]);
+			if (isset($seen[$u])) {
+				continue;
+			}
+			$seen[$u] = true;
+			$n++;
+			$head = '## ' . ClipMarkdown::inline($label !== '' ? $label : $this->l->t('Page {n}', ['n' => $n]));
+			$ph = $have[$u] ?? null;
+			$loadedHere = $ph === null;
+			if ($ph === null) {
+				try {
+					$ph = $this->fetch($u, self::PAGE_MAX, 25, 'text/html');
+				} catch (\Throwable $e) {
+					$parts[] = $head . "\n\n" . $this->l->t('This page could not be loaded: {url}', ['url' => '<' . $u . '>']);
+					continue;
+				}
+			}
+			// Loaded here (the browser did not send it) and only for subscribers: the page holds
+			// the subscription offer, not the article – say so instead of taking it
+			if ($loadedHere && PageConverter::locked($ph) && PageConverter::convert($ph, $u, null, false, null, false)['chars'] < self::TEASER_CHARS) {
+				$parts[] = $head . "\n\n*" . $this->l->t('This page is for subscribers only and could not be loaded: {url}', ['url' => '<' . $u . '>']) . '*';
+				continue;
+			}
+			$t0img = microtime(true);
+			$c = PageConverter::convert($ph, $u, $this->imageSaver($folder, $slug, $images, $first, $u), false,
+				function (array $urls) use ($t0img): void {
+					$ts = microtime(true);
+					$this->prefetch($urls, $t0img);
+					$this->imgSecs += microtime(true) - $ts;
+				}, false);   // no second lead text and title picture
+			$this->prefetched = [];
+			$parts[] = $head . "\n\n" . $c['markdown'];
+			foreach (PageConverter::pageLinks($ph, $u) as $k => $v) {
+				if (!isset($seen[$k]) && !isset($queue[$k])) {
+					$queue[$k] = $v;   // a page that only names the next one (rel="next")
+				}
+			}
+		}
+		$md = implode("\n\n", $parts);
+		// The article's list of its own pages and its page links ("1. Automotive: …", "2", "Next
+		// page"): away – lines made only of links to pages of this article (compared like
+		// pageLinks() does, so http/https or a missing port do not matter)
+		$own = PageConverter::pageStem($url)[0];
+		$isOwn = function (string $u) use ($own): bool {
+			$s = PageConverter::pageStem($u)[0];
+			return preg_replace('#:\d+(?=/)#', '', $s) === preg_replace('#:\d+(?=/)#', '', $own);
+		};
+		$lines = [];
+		foreach (explode("\n", $md) as $line) {
+			$rest = preg_replace('/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/', '', $line) ?? $line;
+			if (preg_match_all('/\[[^\]\n]*\]\(([^)\s]+)\)/', $rest, $m) && trim(preg_replace('/\[[^\]\n]*\]\([^)\s]+\)/', '', $rest) ?? '') === ''
+				&& count(array_filter($m[1], $isOwn)) === count($m[1])) {
+				continue;
+			}
+			$lines[] = $line;
+		}
+		$md = implode("\n", $lines);
+		return preg_replace("/\n{3,}/", "\n\n", $md) ?? $md;
+	}
+
+	/**
+	 * Fetches each picture and returns what the clip shows: a smaller copy embedded as text (JPEG,
+	 * small SVGs as they are); null when that cannot be made – the web address stays.
+	 */
+	private function imageSaver(Folder $folder, string $slug, int &$count, string &$first, string $page = ''): callable {
+		// The page the pictures are on goes along as "Referer": image servers (CDNs such as
+		// cdni.…) often hand a picture out only to their own pages – without it they answered
+		// 403 and the clip kept only the picture's web address (Jo, 1.0.4.73).
+		$this->imgReferer = preg_match('#^https?://#i', $page) ? $page : '';
+		$total = 0;
+		$imgDir = null;
+		$start = microtime(true);
+		return function (string $src, int $n) use ($folder, $slug, &$total, &$count, &$imgDir, &$first, $start): ?string {
+			$ts = microtime(true);
+			try {
+				return $this->saveImage($src, $n, $folder, $slug, $total, $count, $imgDir, $first, $start);
+			} finally {
+				$this->imgSecs += microtime(true) - $ts;
+			}
+		};
+	}
+
+	/** The page whose pictures are fetched (sent as Referer, see imageSaver). */
+	private string $imgReferer = '';
+
+	/** Headers for fetching a picture: like a browser showing it on its page. */
+	private function imgHeaders(): array {
+		$h = ['User-Agent' => self::UA, 'Accept-Language' => 'de,en;q=0.8', 'Accept' => self::IMG_ACCEPT,
+			'Sec-Fetch-Dest' => 'image', 'Sec-Fetch-Mode' => 'no-cors'];
+		if ($this->imgReferer !== '') {
+			$h['Referer'] = $this->imgReferer;
+			$h['Sec-Fetch-Site'] = 'cross-site';
+		}
+		return $h;
+	}
+
+	/** Seconds spent on the pictures of the clip being saved. */
+	private float $imgSecs = 0.0;
+
+	/** Pictures fetched ahead, all at the same time: address → [bytes, mime] or null (failed). */
+	private array $prefetched = [];
+
+	/**
+	 * Fetches the pictures of a page at the same time (8 at once) instead of one after the other –
+	 * a page with 10 pictures took 10 × the time of one before. Nextcloud's own client (it keeps
+	 * the rules about addresses in the local network). Same limits: 8 s each, 20 s in all.
+	 */
+	/** A response header as text – the responses of parallel requests give it as a list. */
+	private static function headerText(object $resp, string $name): string {
+		if (method_exists($resp, 'getHeaderLine')) {
+			return (string)$resp->getHeaderLine($name);
+		}
+		$h = $resp->getHeader($name);
+		return is_array($h) ? (string)($h[0] ?? '') : (string)$h;
+	}
+
+	private function prefetch(array $urls, float $start): void {
+		$urls = array_values(array_filter($urls, fn ($u) => preg_match('#^https?://#i', $u) && !array_key_exists($u, $this->prefetched)));
+		if ($urls === []) {
+			return;
+		}
+		try {
+			$client = $this->http->newClient();
+		} catch (\Throwable $e) {
+			return;
+		}
+		if (!method_exists($client, 'getAsync')) {
+			return;   // older Nextcloud: one after the other, as before
+		}
+		foreach (array_chunk($urls, 8) as $batch) {
+			$left = 20 - (microtime(true) - $start);
+			if ($left < 1) {
+				return;
+			}
+			$promises = [];
+			foreach ($batch as $u) {
+				try {
+					$promises[$u] = $client->getAsync($u, [
+						'timeout' => (int)min(8, ceil($left)),
+						'connect_timeout' => (int)min(5, ceil($left)),
+						'headers' => $this->imgHeaders(),
+					]);
+				} catch (\Throwable $e) {
+					// not started: fetched later one by one, as before
+				}
+			}
+			foreach ($promises as $u => $p) {
+				try {
+					$resp = $p->wait(true);
+					$body = $resp->getBody();
+					$body = is_resource($body) ? (string)stream_get_contents($body, self::IMAGE_MAX + 1) : (string)$body;
+					$this->prefetched[$u] = strlen($body) > self::IMAGE_MAX ? null
+						: [$body, strtolower(trim(explode(';', self::headerText($resp, 'Content-Type'))[0]))];
+				} catch (\Throwable $e) {
+					$this->prefetched[$u] = null;   // the web address stays in the page
+				}
+			}
+		}
+	}
+
+	/** One picture of imageSaver(): fetch it and return what the clip shows. */
+	private function saveImage(string $src, int $n, Folder $folder, string $slug, int &$total, int &$count, ?Folder &$imgDir, string &$first, float $start): ?string {
+		// One that hangs must not hold up the clip: after 20 s in all, the rest keep their web
+		// address (fetched ahead pictures are already here).
+		$left = 20 - (microtime(true) - $start);
+		if (!preg_match('#^https?://#i', $src) || $total > self::IMAGES_TOTAL) {
+			return null;
+		}
+		if ($left < 1 && !isset($this->prefetched[$src])) {
+			$this->later[$src] = true;   // out of time for now: after the answer
+			return null;
+		}
+		if (array_key_exists($src, $this->prefetched)) {
+			if ($this->prefetched[$src] === null) {
+				$this->later[$src] = true;   // could not be fetched in time: once more after the answer
+				return null;
+			}
+			[$bytes, $mime] = $this->prefetched[$src];
+		} else {
+			try {
+				[$bytes, $mime] = $this->fetchBinary($src, self::IMAGE_MAX, (int)min(8, ceil($left)), self::IMG_ACCEPT);
+			} catch (\Throwable $e) {
+				$this->later[$src] = true;
+				return null;
+			}
+		}
+		$ext = self::imageExt($mime, $src);
+		if ($ext === null || strlen($bytes) < 200) {
+			return null;
+		}
+		$total += strlen($bytes);
+		// Only into the clip itself, smaller (1.0.2.24): no files next to it that stay behind when
+		// the clip is deleted, and the clip shows its pictures anywhere (Obsidian, other editors).
+		// A picture that cannot be converted keeps its web address.
+		$data = $ext === 'svg' ? self::embeddedSvg($bytes) : self::embedded($bytes);
+		if ($data !== null) {
+			$count++;
+		}
+		return $data;
+	}
+
+	/** A small SVG (logos, diagrams) as it is, embedded as text. */
+	private static function embeddedSvg(string $bytes): ?string {
+		return strlen($bytes) <= 300 * 1024 && stripos($bytes, '<svg') !== false
+			? 'data:image/svg+xml;base64,' . base64_encode($bytes) : null;
+	}
+
+	/**
+	 * Preview for the list: the first picture the clip shows (embedded or a file next to it) as a
+	 * small square JPEG, or null. Follows the clip's content – change the first picture, the
+	 * preview changes with it.
+	 */
+	public function thumb(string $uid, int $id, int $size = 240): ?string {
+		$home = $this->root->getUserFolder($uid);
+		$f = $home->getById($id)[0] ?? null;
+		if (!$f instanceof \OCP\Files\File) {
+			return null;
+		}
+		// music: the cover in the file (1.1.0.66) – the list's preview and, larger, the player's picture
+		if (AudioTags::isAudio((string)$f->getMimetype(), $f->getName())) {
+			$h = $f->fopen('rb');
+			if ($h === false) {
+				return null;
+			}
+			try {
+				$c = AudioTags::read($h)['cover'];
+			} finally {
+				fclose($h);
+			}
+			if ($c === null) {
+				// none in the file: one from the internet, when the user switched that on (1.1.1.8)
+				$oc = \OCP\Server::get(OnlineCovers::class);
+				$doc = $oc->enabled($uid) ? $this->store->getDoc($id) : null;
+				$ak = $doc === null ? null
+					: SearchService::albumKeyOf(AudioTags::slots((string)($this->store->contents([$id])[$id] ?? '')), (string)$doc['path']);
+				$bytes = $ak === null ? null : $oc->picture($ak);
+				if ($bytes === null) {
+					return null;
+				}
+				$c = ['data' => $bytes, 'mime' => str_starts_with($bytes, "\x89PNG") ? 'image/png' : 'image/jpeg'];
+			}
+			return self::square($c['data'], max(64, min(1024, $size))) ?? ($c['mime'] === 'image/jpeg' ? $c['data'] : null);
+		}
+		// Only the head of the file: the preview is one of the first pictures, and a converted
+		// magazine with all its pictures embedded can be far bigger than any limit (24 MB, 1.0.4.37).
+		// A picture cut off at the end of the head does not decode and is skipped.
+		$head = '';
+		$h = $f->fopen('rb');
+		if ($h !== false) {
+			$head = (string)stream_get_contents($h, 16 * 1024 * 1024);
+			fclose($h);
+		}
+		// both ways of writing a picture, in order (MiniMark writes sized pictures as <img>; 1.0.4.20)
+		$srcs = array_values(array_filter(TextExtractor::imageSources($head), fn ($t) => $t !== ''));
+		if ($srcs === []) {
+			return null;
+		}
+		$dir = dirname((string)$home->getRelativePath($f->getPath()));
+		foreach (array_slice($srcs, 0, 10) as $t) {
+			$bytes = null;
+			if (stripos($t, 'data:') === 0) {
+				$bytes = base64_decode((string)preg_replace('/\s+/', '', substr($t, (int)strpos($t, ',') + 1)), true);
+			} elseif (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $t)) {
+				$rel = rawurldecode((string)preg_replace('/[?#].*$/', '', $t));
+				$parts = [];
+				foreach (explode('/', (str_starts_with($rel, '/') ? '' : $dir . '/') . $rel) as $seg) {
+					if ($seg === '..') {
+						array_pop($parts);
+					} elseif ($seg !== '' && $seg !== '.') {
+						$parts[] = $seg;
+					}
+				}
+				try {
+					$n = $home->get(implode('/', $parts));
+					if ($n instanceof \OCP\Files\File && $n->getSize() <= self::IMAGE_MAX) {
+						$bytes = (string)$n->getContent();
+						if (self::square($bytes, 240) === null) {
+							// a format GD cannot read (WebP, AVIF, HEIC on some servers): Nextcloud's previews
+							$bytes = (string)\OCP\Server::get(\OCP\IPreview::class)->getPreview($n, 480, 480)->getContent();
+						}
+					}
+				} catch (\Throwable $e) {
+					$bytes = null;
+				}
+			}
+			$jpg = is_string($bytes) && $bytes !== '' ? self::square($bytes, 240) : null;
+			// an (almost) empty square – a blank page taken over as a picture – shows nothing: try the next one
+			if ($jpg !== null && !self::blank($jpg)) {
+				return $jpg;
+			}
+		}
+		return null;
+	}
+
+	/** True when a picture is (almost) one flat colour: hardly any pixel differs from the average. */
+	private static function blank(string $bytes): bool {
+		$im = function_exists('imagecreatefromstring') ? @imagecreatefromstring($bytes) : false;
+		if ($im === false) {
+			return false;
+		}
+		// single pixels on a 48 × 48 grid (no averaging: fine texture or noise would blur into one grey)
+		$w = imagesx($im);
+		$h = imagesy($im);
+		$v = [];
+		for ($y = 0; $y < 48; $y++) {
+			for ($x = 0; $x < 48; $x++) {
+				$c = imagecolorat($im, (int)(($x + 0.5) * $w / 48), (int)(($y + 0.5) * $h / 48));
+				$v[] = (($c >> 16) & 255) * 0.3 + (($c >> 8) & 255) * 0.59 + ($c & 255) * 0.11;
+			}
+		}
+		imagedestroy($im);
+		$avg = array_sum($v) / count($v);
+		$off = count(array_filter($v, fn ($p) => abs($p - $avg) > 24));
+		return $off < count($v) * 0.01;
+	}
+
+	/** Square JPEG of the middle of a picture (null when GD cannot read it). */
+	public static function square(string $bytes, int $size): ?string {
+		if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+			return null;
+		}
+		$im = @imagecreatefromstring($bytes);
+		if ($im === false) {
+			return null;
+		}
+		$w = imagesx($im);
+		$h = imagesy($im);
+		$side = min($w, $h);
+		$out = imagecreatetruecolor($size, $size);
+		imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+		imagecopyresampled($out, $im, 0, 0, (int)(($w - $side) / 2), (int)(($h - $side) / 2), $size, $size, $side, $side);
+		ob_start();
+		imagejpeg($out, null, 80);
+		$jpg = (string)ob_get_clean();
+		imagedestroy($im);
+		imagedestroy($out);
+		return $jpg === '' ? null : $jpg;
+	}
+
+	/** A smaller JPEG copy as data: address (null when GD cannot read the image). */
+	public static function embedded(string $bytes): ?string {
+		if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+			return self::embeddedImagick($bytes);
+		}
+		$im = @imagecreatefromstring($bytes);
+		if ($im === false) {
+			return self::embeddedImagick($bytes);   // WebP, AVIF, HEIC where GD cannot read them
+		}
+		$w = imagesx($im);
+		$h = imagesy($im);
+		$f = min(1, self::EMBED_W / max(1, $w), self::EMBED_H / max(1, $h));
+		$nw = max(1, (int)round($w * $f));
+		$nh = max(1, (int)round($h * $f));
+		$out = imagecreatetruecolor($nw, $nh);
+		// transparent parts (PNG, GIF) on white, not black
+		imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+		imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+		ob_start();
+		imagejpeg($out, null, self::EMBED_Q);
+		$jpg = (string)ob_get_clean();
+		imagedestroy($im);
+		imagedestroy($out);
+		return $jpg === '' ? null : 'data:image/jpeg;base64,' . base64_encode($jpg);
+	}
+
+	/**
+	 * A picture from the web for the browser to convert (formats this server cannot read): the
+	 * bytes as they come, only pictures, through Nextcloud's own client (no local network).
+	 *
+	 * @return array{0:string,1:string} bytes and MIME type
+	 */
+	public function webImage(string $url, string $page = ''): array {
+		$this->imgReferer = preg_match('#^https?://#i', $page) ? $page : '';   // see imageSaver
+		if (!preg_match('#^https?://#i', $url)) {
+			throw new \InvalidArgumentException('not a web address');
+		}
+		[$bytes, $mime] = $this->fetchBinary($url, self::IMAGE_MAX, 15, self::IMG_ACCEPT);
+		if (!str_starts_with($mime, 'image/') && self::imageExt($mime, $url) === null) {
+			throw new \InvalidArgumentException('not a picture');
+		}
+		return [$bytes, str_starts_with($mime, 'image/') ? $mime : 'application/octet-stream'];
+	}
+
+	/** Pictures to load once more after the answer (address => true), see completeLater(). */
+	private array $later = [];
+	private const LATER_MAX = 60 * 1024 * 1024;   // one picture, loaded after the answer
+
+	/**
+	 * Puts a picture's data in place of its web address – only where the address is a picture's
+	 * ("![…](url"), not a link's target: a link to the same picture (to see it large) keeps it.
+	 */
+	private static function putPicture(string $md, string $url, string $data, ?int &$n = null): string {
+		return preg_replace_callback('/(!\[[^\]\n]*\]\(\s*<?)' . preg_quote($url, '/') . '(?=>?[\s)])/u',
+			fn (array $m): string => $m[1] . $data, $md, -1, $n) ?? $md;
+	}
+
+	/**
+	 * After the answer has gone out: loads the pictures that were too slow or too big for the
+	 * time a person waits (up to 60 s and 60 MB each, 4 minutes in all), makes the usual smaller
+	 * copies and puts them into the clip. Nobody waits for it; the list shows the clip anew.
+	 */
+	private function completeLater(string $uid, int $fileId, array $urls): void {
+		if ($urls === []) {
+			return;
+		}
+		register_shutdown_function(function () use ($uid, $fileId, $urls): void {
+			if (function_exists('fastcgi_finish_request')) {
+				@fastcgi_finish_request();
+			}
+			ignore_user_abort(true);
+			@set_time_limit(600);
+			$t0 = microtime(true);
+			$data = [];
+			foreach ($urls as $u) {
+				if (microtime(true) - $t0 > 240) {
+					break;
+				}
+				try {
+					[$bytes, $mime] = $this->fetchBinary($u, self::LATER_MAX, 60, self::IMG_ACCEPT);
+					$ext = self::imageExt($mime, $u);
+					$d = $ext === null ? null : ($ext === 'svg' ? self::embeddedSvg($bytes) : self::embedded($bytes));
+					unset($bytes);
+					if ($d !== null) {
+						$data[$u] = $d;
+					}
+				} catch (\Throwable $e) {
+					// keeps its web address
+				}
+			}
+			if ($data === []) {
+				$this->logger->info(sprintf('Fundus: none of %d pictures could be loaded later', count($urls)));
+				return;
+			}
+			// written into the clip as it is now (the dialog may have added pictures meanwhile)
+			for ($try = 0; $try < 3; $try++) {
+				try {
+					$f = $this->root->getUserFolder($uid)->getById($fileId)[0] ?? null;
+					if (!$f instanceof File) {
+						return;
+					}
+					$md = (string)$f->getContent();
+					$done = 0;
+					foreach ($data as $u => $d) {
+						$md = self::putPicture($md, $u, $d, $n);
+						$done += $n > 0 ? 1 : 0;
+					}
+					if ($done > 0) {
+						\OCA\Fundus\Listener\FileEventListener::$indexLater = true;
+						try {
+							$f->putContent($md);
+						} finally {
+							\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
+						}
+						$this->indexer->indexAtOnce($f, $uid, false);
+					}
+					$this->logger->info(sprintf('Fundus: %d of %d pictures put into the clip later (%.1f s)', $done, count($urls), microtime(true) - $t0));
+					return;
+				} catch (\Throwable $e) {
+					sleep(2);   // e.g. the file was being written just then
+				}
+			}
+		});
+	}
+
+	/**
+	 * The browser converted pictures that stayed web addresses: put them into the clip in place of
+	 * the address (only Fundus clips of this user; only JPEG data, at most 3 MB each).
+	 *
+	 * @param list<array{url:string,data:string}> $items
+	 */
+	public function embedWeb(string $uid, int $fileId, array $items, bool $last = true): array {
+		$t0 = microtime(true);
+		$f = $this->root->getUserFolder($uid)->getById($fileId)[0] ?? null;
+		if (!$f instanceof \OCP\Files\File) {
+			throw new \InvalidArgumentException($this->l->t('The file was not found.'));
+		}
+		$md = (string)$f->getContent();
+		if (!preg_match('/\A---[\s\S]*?\nfundus:\s*clip\s*\n/', $md)) {
+			throw new \InvalidArgumentException('not a clip');
+		}
+		$done = 0;
+		foreach ($items as $it) {
+			$u = is_array($it) ? (string)($it['url'] ?? '') : '';
+			$d = is_array($it) ? (string)($it['data'] ?? '') : '';
+			if ($u === '' || strlen($d) > 4 * 1024 * 1024 || !preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', $d)) {
+				continue;
+			}
+			$md = self::putPicture($md, $u, $d, $n);
+			if ($n > 0) {
+				$done++;
+			}
+		}
+		if ($done > 0) {
+			// the text stays the same: indexed once after the last part, not after each
+			\OCA\Fundus\Listener\FileEventListener::$indexLater = true;
+			try {
+				$f->putContent($md);
+			} finally {
+				\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
+			}
+		}
+		$tw = microtime(true) - $t0;
+		$ti = microtime(true);
+		if ($last && $done > 0) {
+			$this->indexer->indexAfterResponse($f, $uid);
+		}
+		$tIndex = microtime(true) - $ti;
+		$this->logger->info(sprintf('Fundus: %d pictures embedded in %.1f s (file %.1f s, index %.1f s)', $done, $tw + $tIndex, $tw, $tIndex));
+		return ['embedded' => $done, 'seconds' => round($tw + $tIndex, 1)];
+	}
+
+	/**
+	 * A photo the browser cannot read itself (HEIC in Chrome, …), for the collect dialog's "Photos"
+	 * (1.0.4.31): turned upright, made smaller by the rule for embedded pictures, without its hidden
+	 * data – and what that data said: when it was taken and where (for the caption the browser writes).
+	 *
+	 * @return array{src:string, taken?:string, lat?:float, lon?:float}
+	 */
+	public function photo(string $bytes): array {
+		if ($bytes === '' || strlen($bytes) > 60 * 1024 * 1024) {
+			throw new \InvalidArgumentException('No photo, or more than 60 MB.');
+		}
+		$meta = [];
+		$src = null;
+		if (class_exists(\Imagick::class)) {
+			try {
+				$im = new \Imagick();
+				$im->readImageBlob($bytes);
+				$im->setIteratorIndex(0);
+				$p = $im->getImageProperties('exif:*');
+				$meta = self::photoMeta(
+					(string)($p['exif:DateTimeOriginal'] ?? $p['exif:DateTimeDigitized'] ?? $p['exif:DateTime'] ?? ''),
+					(string)($p['exif:GPSLatitude'] ?? ''), (string)($p['exif:GPSLatitudeRef'] ?? ''),
+					(string)($p['exif:GPSLongitude'] ?? ''), (string)($p['exif:GPSLongitudeRef'] ?? ''),
+				);
+				switch ($im->getImageOrientation()) {
+					case \Imagick::ORIENTATION_BOTTOMRIGHT:
+						$im->rotateImage('#000', 180);
+						break;
+					case \Imagick::ORIENTATION_RIGHTTOP:
+						$im->rotateImage('#000', 90);
+						break;
+					case \Imagick::ORIENTATION_LEFTBOTTOM:
+						$im->rotateImage('#000', -90);
+						break;
+				}
+				$im->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+				$im->stripImage();
+				$src = self::embeddedImagick($im->getImageBlob());
+				$im->clear();
+			} catch (\Throwable $e) {
+				$src = null;
+			}
+		}
+		if ($src === null && function_exists('imagecreatefromstring')) {
+			// GD (JPEG, PNG, GIF, WebP): the hidden data read with exif_read_data where there is one
+			$exif = function_exists('exif_read_data') ? @exif_read_data('data://image/jpeg;base64,' . base64_encode($bytes)) : false;
+			if (is_array($exif)) {
+				$rat = fn ($a) => is_array($a) ? implode(',', $a) : '';
+				$meta = self::photoMeta((string)($exif['DateTimeOriginal'] ?? $exif['DateTime'] ?? ''),
+					$rat($exif['GPSLatitude'] ?? null), (string)($exif['GPSLatitudeRef'] ?? ''),
+					$rat($exif['GPSLongitude'] ?? null), (string)($exif['GPSLongitudeRef'] ?? ''));
+			}
+			$im = @imagecreatefromstring($bytes);
+			if ($im !== false) {
+				$turn = [3 => 180, 6 => -90, 8 => 90][(int)(is_array($exif) ? ($exif['Orientation'] ?? 1) : 1)] ?? 0;
+				if ($turn !== 0) {
+					$r = imagerotate($im, $turn, 0);
+					if ($r !== false) {
+						imagedestroy($im);
+						$im = $r;
+					}
+				}
+				ob_start();
+				imagepng($im);
+				$png = (string)ob_get_clean();
+				imagedestroy($im);
+				$src = self::embedded($png);
+			}
+		}
+		if ($src === null) {
+			throw new \InvalidArgumentException('This photo format cannot be read on the server.');
+		}
+		return ['src' => $src] + $meta;
+	}
+
+	/** Date taken and place from the photo's hidden data ("47/1, 37/1, 5233/100" + "N"). */
+	private static function photoMeta(string $taken, string $lat, string $latRef, string $lon, string $lonRef): array {
+		$out = [];
+		if (preg_match('/^\d{4}:\d\d:\d\d \d\d:\d\d(:\d\d)?/', trim($taken))) {
+			$out['taken'] = trim($taken);
+		}
+		$deg = function (string $v): ?float {
+			$parts = array_map('trim', explode(',', $v));
+			if (count($parts) !== 3) {
+				return null;
+			}
+			$n = [];
+			foreach ($parts as $x) {
+				[$a, $b] = array_pad(explode('/', $x), 2, '1');
+				if (!is_numeric($a) || !is_numeric($b) || (float)$b === 0.0) {
+					return null;
+				}
+				$n[] = (float)$a / (float)$b;
+			}
+			return $n[0] + $n[1] / 60 + $n[2] / 3600;
+		};
+		$la = $deg($lat);
+		$lo = $deg($lon);
+		if ($la !== null && $lo !== null && !($la === 0.0 && $lo === 0.0)) {
+			$out['lat'] = round(strtoupper(trim($latRef)) === 'S' ? -$la : $la, 6);
+			$out['lon'] = round(strtoupper(trim($lonRef)) === 'W' ? -$lo : $lo, 6);
+		}
+		return $out;
+	}
+
+	/** Same with ImageMagick (Nextcloud's previews use it; it reads WebP, AVIF, HEIC …). */
+	private static function embeddedImagick(string $bytes): ?string {
+		if (!class_exists(\Imagick::class)) {
+			return null;
+		}
+		try {
+			$im = new \Imagick();
+			$im->readImageBlob($bytes);
+			$im->setIteratorIndex(0);   // first frame (animated GIF/WebP)
+			$w = $im->getImageWidth();
+			$h = $im->getImageHeight();
+			$f = min(1, self::EMBED_W / max(1, $w), self::EMBED_H / max(1, $h));
+			if ($f < 1) {
+				$im->thumbnailImage(max(1, (int)round($w * $f)), max(1, (int)round($h * $f)));
+			}
+			$im->setImageBackgroundColor('white');
+			$im = $im->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
+			$im->setImageFormat('jpeg');
+			$im->setImageCompressionQuality(self::EMBED_Q);
+			$jpg = $im->getImageBlob();
+			$im->clear();
+			return $jpg === '' ? null : 'data:image/jpeg;base64,' . base64_encode($jpg);
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** Title of a page (from the page the browser brought, or loaded quickly; the host if none). */
+	private function fetchTitle(string $url, string $html): string {
+		try {
+			$t = PageConverter::titleOf($html !== '' ? $html : $this->fetch($url, 2 * 1024 * 1024, 8, 'text/html'));
+			return $t !== '' ? $t : ClipMarkdown::host($url);
+		} catch (\Throwable $e) {
+			return ClipMarkdown::host($url);
+		}
+	}
+
+	private function fetch(string $url, int $max, int $timeout, string $want): string {
+		[$body, $mime] = $this->fetchBinary($url, $max, $timeout);
+		if ($want === 'text/html' && $mime !== '' && !preg_match('#html|xml|text/plain#i', $mime)) {
+			throw new \InvalidArgumentException($this->l->t('This address is not a web page.'));
+		}
+		return $body;
+	}
+
+	/** @return array{0:string,1:string} body and MIME type */
+	private function fetchBinary(string $url, int $max, int $timeout, ?string $accept = null): array {
+		$headers = ['User-Agent' => self::UA, 'Accept-Language' => 'de,en;q=0.8'];
+		if ($accept !== null) {
+			$headers['Accept'] = $accept;
+		}
+		if ($accept === self::IMG_ACCEPT) {
+			$headers = $this->imgHeaders();   // a picture: with the page it is on (Referer)
+		}
+		try {
+			// Nextcloud's client: no addresses in the local network (unless the admin allows them).
+			$resp = $this->http->newClient()->get($url, [
+				'timeout' => $timeout,
+				'connect_timeout' => min(5, $timeout),
+				'headers' => $headers,
+			]);
+		} catch (\Throwable $e) {
+			$this->logger->info('Fundus: fetching ' . $url . ' failed: ' . $e->getMessage());
+			throw new \InvalidArgumentException($this->l->t('The page could not be loaded: {err}', ['err' => self::shortErr($e)]));
+		}
+		$len = (int)($resp->getHeader('Content-Length') ?: 0);
+		if ($len > $max) {
+			throw new \InvalidArgumentException($this->l->t('The page is too large.'));
+		}
+		$body = $resp->getBody();
+		$body = is_resource($body) ? (string)stream_get_contents($body, $max + 1) : (string)$body;
+		if (strlen($body) > $max) {
+			throw new \InvalidArgumentException($this->l->t('The page is too large.'));
+		}
+		return [$body, strtolower(trim(explode(';', (string)$resp->getHeader('Content-Type'))[0]))];
+	}
+
+	private static function shortErr(\Throwable $e): string {
+		$m = $e->getMessage();
+		if (preg_match('/\b(\d{3})\b/', $m, $x) && (int)$x[1] >= 400) {
+			return 'HTTP ' . $x[1];
+		}
+		return mb_substr(preg_replace('/\s+/', ' ', $m) ?? $m, 0, 120);
+	}
+
+	private static function imageExt(string $mime, string $url): ?string {
+		$map = ['image/jpeg' => 'jpg', 'image/jpg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp',
+			'image/svg+xml' => 'svg', 'image/avif' => 'avif', 'image/heic' => 'heic'];
+		if (isset($map[$mime])) {
+			return $map[$mime];
+		}
+		if (preg_match('/\.(jpe?g|png|gif|webp|svg|avif)(?:$|[?#])/i', $url, $m)) {
+			return strtolower($m[1]) === 'jpeg' ? 'jpg' : strtolower($m[1]);
+		}
+		return null;
+	}
+
+	/** ASCII name part for image files ("Über Flüge" → "ueber-fluege"). */
+	public static function slug(string $s): string {
+		$s = strtr(mb_strtolower($s), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
+		$t = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) : false;
+		$s = preg_replace('/[^a-z0-9]+/', '-', is_string($t) ? strtolower($t) : $s) ?? '';
+		$s = trim(substr(trim($s, '-'), 0, 40), '-');
+		return $s === '' ? 'bild' : $s;
+	}
+
+	// ------------------------------------------------------------------ helpers
+
+	private function checkUrl(string $url): string {
+		$url = trim($url);
+		if ($url !== '' && !preg_match('#^[a-z][a-z0-9+.-]*://#i', $url) && preg_match('#^[\w.-]+\.[a-z]{2,}(/|$)#i', $url)) {
+			$url = 'https://' . $url;   // "example.com/x"
+		}
+		if (!preg_match('#^https?://[^/\s]+#i', $url)) {
+			throw new \InvalidArgumentException($this->l->t('Please enter a web address (https://…).'));
+		}
+		return $url;
+	}
+
+	/**
+	 * The folder to collect into: "/Work/Clips" exactly so; a name without "/" lies in /Fundus.
+	 * Missing folders are made (also several levels).
+	 */
+	private function folder(string $uid, string $input): Folder {
+		$input = trim($input);
+		if ($input === '') {
+			throw new \InvalidArgumentException($this->l->t('Please choose a folder.'));
+		}
+		$path = str_starts_with($input, '/') ? $input : self::BASE . '/' . $input;
+		$segs = [];
+		foreach (explode('/', $path) as $seg) {
+			$c = ClipMarkdown::cleanName($seg);
+			if ($c !== '') {
+				$segs[] = $c;
+			}
+		}
+		if ($segs === []) {
+			throw new \InvalidArgumentException($this->l->t('Please choose a folder.'));
+		}
+		$f = $this->root->getUserFolder($uid);
+		foreach ($segs as $seg) {
+			// same name with other upper/lower case: the existing folder
+			$next = null;
+			if ($f->nodeExists($seg)) {
+				$next = $f->get($seg);
+			} else {
+				foreach ($f->getDirectoryListing() as $n) {
+					if ($n instanceof Folder && mb_strtolower($n->getName()) === mb_strtolower($seg)) {
+						$next = $n;
+						break;
+					}
+				}
+			}
+			if ($next === null) {
+				try {
+					$next = $f->newFolder($seg);
+				} catch (\Throwable $e) {
+					throw new \InvalidArgumentException($this->l->t('The folder could not be created: {err}', ['err' => $e->getMessage()]));
+				}
+			}
+			if (!$next instanceof Folder) {
+				throw new \InvalidArgumentException($this->l->t('“{name}” is a file, not a folder.', ['name' => $seg]));
+			}
+			$f = $next;
+		}
+		return $f;
+	}
+
+	private function sub(Folder $f, string $name): Folder {
+		if ($f->nodeExists($name)) {
+			$n = $f->get($name);
+			if ($n instanceof Folder) {
+				return $n;
+			}
+		}
+		return $f->newFolder($name);
+	}
+
+	/** Path relative to the user's files ("/Fundus/…"). */
+	private function userPath(string $uid, \OCP\Files\Node $n): string {
+		$home = $this->root->getUserFolder($uid)->getPath();
+		$p = $n->getPath();
+		return str_starts_with($p, $home) ? substr($p, strlen($home)) : $p;
+	}
+
+	private function timezone(string $uid): \DateTimeZone {
+		try {
+			return new \DateTimeZone($this->config->getUserValue($uid, 'core', 'timezone', date_default_timezone_get()) ?: 'UTC');
+		} catch (\Throwable $e) {
+			return new \DateTimeZone('UTC');
+		}
+	}
+
+	/** Date and time for the front matter, ISO style (Obsidian and others read it). */
+	private function now(\DateTimeZone $tz): string {
+		return (new \DateTime('now', $tz))->format('Y-m-d\TH:i');
+	}
+
+	/** @return list<string> */
+	private function recent(string $uid): array {
+		$list = json_decode($this->config->getUserValue($uid, Application::APP_ID, self::RECENT_KEY, '[]'), true);
+		return is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
+	}
+
+	private function touch(string $uid, string $path): void {
+		$key = mb_strtolower($path);
+		$list = array_values(array_filter($this->recent($uid), fn ($x) => mb_strtolower($x) !== $key));
+		array_unshift($list, $path);
+		$this->config->setUserValue($uid, Application::APP_ID, self::RECENT_KEY,
+			json_encode(array_slice($list, 0, self::RECENT_MAX), JSON_UNESCAPED_UNICODE));
+	}
+}

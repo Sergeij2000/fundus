@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\BackgroundJob;
+
+use OCA\Fundus\Service\Indexer;
+use OCA\Fundus\Service\StatusService;
+use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\BackgroundJob\TimedJob;
+use OCP\IConfig;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Runs with Nextcloud's cron every 5 minutes and works through the queue
+ * for at most 4 minutes per run.
+ *
+ * At most ONE run per cron process, and none if this process still holds an older Fundus
+ * version in memory: Nextcloud's cron.php keeps running as long as jobs are due, and a
+ * Fundus run every 5 minutes kept one cron process alive for hours – with the program code
+ * of the version that was installed when it started, untouched by updates.
+ */
+class IndexJob extends TimedJob {
+
+	private const BUDGET_SECONDS = 240;
+
+	/** Fundus runs in this PHP process so far. */
+	private static int $runs = 0;
+
+	/** Version of the code this process loaded (read once, at its first run). */
+	private static ?string $loaded = null;
+
+	public function __construct(
+		ITimeFactory $time,
+		private Indexer $indexer,
+		private StatusService $status,
+		private IConfig $config,
+		private LoggerInterface $logger,
+	) {
+		parent::__construct($time);
+		$this->setInterval(300);
+	}
+
+	protected function run($argument): void {
+		if (self::$loaded === null) {
+			$xml = @simplexml_load_file(__DIR__ . '/../../appinfo/info.xml');
+			self::$loaded = $xml !== false ? (string)$xml->version : '';
+		}
+		$installed = $this->config->getAppValue('fundus', 'installed_version', '');
+		if (self::$loaded !== '' && $installed !== '' && self::$loaded !== $installed) {
+			$this->logger->info('Fundus: cron process still runs v' . self::$loaded . ' (installed: v' . $installed . ') – skipped, the next cron process takes over');
+			return;
+		}
+		if (self::$runs > 0) {
+			return;   // let this cron process finish; the next one does the next run
+		}
+		self::$runs++;
+		$this->indexer->ensureFullScan();
+		// word lists for "best match" (1.1.0.50): made once for what was read before, up to a
+		// minute per run, from the stored texts
+		try {
+			$this->indexer->fillWordLists(microtime(true) + 60);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not make word lists', ['exception' => $e]);
+		}
+		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
+		// Counts for the progress display, ready before anyone opens Fundus.
+		$this->status->refreshSnapshots();
+	}
+}

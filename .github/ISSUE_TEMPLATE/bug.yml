@@ -1,0 +1,45 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet / Something does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Fundus-Version
+      description: Konto-Menü der App oder Verwaltungseinstellungen → Fundus / account menu or admin settings
+      placeholder: "z. B. 1.1.1.110"
+    validations:
+      required: true
+  - type: input
+    id: nextcloud
+    attributes:
+      label: Nextcloud
+      description: Version und Art der Installation (Snap, Docker, normal) / version and kind of installation
+      placeholder: "z. B. 35.0.3, Snap"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Gerät und Browser / device and browser
+      placeholder: "z. B. iPhone, Safari – Mac, Chrome"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte / steps
+      description: Was hast du getan? / What did you do?
+      placeholder: "1. …\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Erwartet und tatsächlich / expected and actual
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Protokoll / log
+      description: Zeilen mit "fundus" aus nextcloud.log (bitte private Angaben entfernen) / lines with "fundus" from nextcloud.log (remove private data)
+      render: text

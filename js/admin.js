@@ -1,0 +1,314 @@
+/*
+ * Administration settings → Fundus (1.1.1.37): each change is saved at once.
+ * Text recognition (1.1.1.71): its switch and languages go the same way, one queue for all.
+ */
+(function () {
+	'use strict';
+	function start() {
+		const root = document.getElementById('fundus-admin');
+		if (!root) {
+			return;
+		}
+		const msg = document.getElementById('fundus-admin-msg');
+		const sub = root.querySelector('.fundus-admin-sub');
+		const net = document.getElementById('fundus-net');
+		const ocrOn = document.getElementById('fundus-ocr-on');
+		const t = (s, v) => (window.t ? window.t('fundus', s, v) : s);
+		const draw = () => {
+			sub.classList.toggle('fundus-off', !net.checked);
+		};
+		// every request ends after 30 s at the latest (1.1.1.87): one that hung held up all later
+		// changes, which are sent one after the other
+		const post = (path, body) => {
+			const ac = window.AbortController ? new AbortController() : null;
+			const timer = ac ? setTimeout(() => ac.abort(), 30000) : 0;
+			return fetch(window.OC.generateUrl('/apps/fundus/api/admin/' + path), {
+				method: body === null ? 'GET' : 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', requesttoken: window.OC.requestToken, 'OCS-APIREQUEST': 'true' },
+				body: body === null ? undefined : JSON.stringify(body),
+				signal: ac ? ac.signal : undefined,
+			}).finally(() => clearTimeout(timer));
+		};
+		// text recognition: how many PDFs wait, are done, …
+		const fmt = (n) => Number(n || 0).toLocaleString();
+		// all users' progress (1.1.1.104, Jo: only an admin sees the totals): the rows of the progress
+		// display, a finished step as "✓ number" without a bar; fresh every 30 s while the page is open
+		const allBox = document.getElementById('fundus-all');
+		const drawAll = (a) => {
+			if (!allBox || !a) {
+				return;
+			}
+			allBox.querySelectorAll('.fundus-all-row').forEach((row) => {
+				const v = a[row.dataset.k];
+				row.hidden = !v;
+				if (!v) {
+					return;
+				}
+				const fin = v.total > 0 && v.done >= v.total;
+				const pct = v.total > 0 ? Math.floor((v.done * 100) / v.total) : 100;
+				row.classList.toggle('fundus-all-done', fin);
+				row.querySelector('.fundus-all-bar span').style.width = Math.min(100, pct) + '%';
+				row.querySelector('.fundus-all-num').textContent = fin ? '✓ ' + fmt(v.total)
+					: t('{done} of {total}', { done: fmt(v.done), total: fmt(v.total) }) + ' · ' + pct + ' %';
+			});
+			const u = document.getElementById('fundus-all-users');
+			if (u) {
+				u.textContent = t('Files of {n} users with a Fundus index together.', { n: fmt(a.users) });
+			}
+		};
+		if (allBox) {
+			try {
+				drawAll(JSON.parse(allBox.dataset.all || 'null'));
+			} catch (e) {
+				// shown at the next refresh
+			}
+			setInterval(async () => {
+				if (document.hidden) {
+					return;
+				}
+				try {
+					const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/progress'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
+					if (r.ok) {
+						drawAll(await r.json());
+					}
+				} catch (e) {
+					// next time
+				}
+			}, 30000);
+		}
+		// the failed PDFs with date, path (a link into the Files app, to its folder) and reason (1.1.1.94)
+		const failedList = (list) => {
+			const box = document.getElementById('fundus-ocr-failed');
+			if (!box || !Array.isArray(list)) {
+				return;
+			}
+			box.textContent = '';
+			if (!list.length) {
+				return;
+			}
+			const h = document.createElement('p');
+			h.className = 'fundus-admin-row fundus-ocr-failed-head';
+			h.textContent = t('Failed PDFs');
+			const ul = document.createElement('ul');
+			ul.className = 'fundus-ocr-failed-list';
+			list.forEach((f) => {
+				const li = document.createElement('li');
+				const when = document.createElement('span');
+				when.className = 'fundus-ocr-failed-when';
+				when.textContent = new Date(f.t * 1000).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+				const a = document.createElement('a');
+				a.href = f.url;
+				a.target = '_blank';
+				a.rel = 'noopener';
+				a.textContent = f.owner + ': ' + f.path;
+				a.title = t('Open the folder in Files (as {user})', { user: f.owner });
+				const why = document.createElement('span');
+				why.className = 'fundus-ocr-failed-why';
+				why.textContent = f.why;
+				li.append(when, a, why);
+				ul.append(li);
+			});
+			box.append(h, ul);
+		};
+		failedList(JSON.parse(document.getElementById('fundus-ocr-failed')?.dataset.list || '[]'));
+		const counts = (c, sp) => {
+			const el = document.getElementById('fundus-ocr-counts');
+			if (!el || !c) {
+				return;
+			}
+			// all users' PDFs (1.1.1.92): the progress row on the Fundus page counts only one's own
+			const parts = [[t('Waiting'), fmt(c.queued) + (c.sent > 0 ? ' (' + t('{n} at the OCR service', { n: fmt(c.sent) }) + ')' : '')],
+				[t('Done'), fmt(c.done)], [t('Had text already'), fmt(c.hastext)], [t('Failed'), fmt(c.failed)]];
+			if (c.skipped > 0) {
+				parts.push([t('Skipped'), fmt(c.skipped)]);
+			}
+			el.textContent = t('All users') + ' – ' + parts.map(([k, n]) => k + ': ' + n).join(' · ');
+			// the pace (1.1.1.92, Jo: not to be seen that and how fast it goes on)
+			const pace = document.getElementById('fundus-ocr-pace');
+			if (pace) {
+				const p = [];
+				p.push(c.hour > 0 ? t('Last hour: {n} PDFs', { n: fmt(c.hour) }) : t('Last hour: none'));
+				if (c.last > 0) {
+					const d = new Date(c.last * 1000);
+					const today = d.toDateString() === new Date().toDateString();
+					p.push(t('last recognised {when}', { when: today ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+						: d.toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }));
+				}
+				if (c.hour > 0 && c.queued > 0) {
+					const h = c.queued / c.hour;
+					p.push(h < 48 ? t('about {n} h left at this pace', { n: fmt(Math.max(1, Math.round(h))) })
+						: t('about {n} days left at this pace', { n: fmt(Math.round(h / 24)) }));
+				}
+				pace.textContent = p.join(' · ');
+				pace.hidden = c.queued === 0 && c.hour === 0;
+			}
+			const speed = document.getElementById('fundus-ocr-speed');
+			if (speed && sp !== undefined) {
+				speed.hidden = !sp;
+				if (sp) {
+					speed.textContent = t('Speed: the last {files} PDFs with {pages} pages took {secs} s – on average {per} s per page',
+						{ files: fmt(sp.files), pages: fmt(sp.pages), secs: Number(sp.secs).toLocaleString(), per: Number(sp.perPage).toLocaleString() });
+				}
+			}
+			document.getElementById('fundus-ocr-retry').hidden = !(c.failed > 0);
+			document.getElementById('fundus-ocr-clear').hidden = !(c.queued > 0);
+		};
+		const countsEl = document.getElementById('fundus-ocr-counts');
+		if (countsEl) {
+			const d = countsEl.dataset;
+			counts({ queued: +d.queued, done: +d.done, hastext: +d.hastext, failed: +d.failed, skipped: +d.skipped,
+				sent: +d.sent || 0, hour: +d.hour || 0, last: +d.last || 0 });
+		}
+		// shown at once (the switch itself), saved one after the other in the order of the changes;
+		// a change the server refuses is undone (1.1.1.51)
+		let tail = Promise.resolve();
+		const save = (el) => {
+			const name = el.dataset.name;
+			const v = el.type === 'checkbox' ? el.checked : el.value.trim();
+			const before = el.type === 'checkbox' ? !v : (el.dataset.saved || '');
+			const api = el.dataset.api || 'net';
+			const body = {};
+			if (name.startsWith('covers.')) {
+				body.covers = { [name.slice(7)]: v };
+			} else if (name.startsWith('lang.')) {
+				body.lang = { [name.slice(5)]: v };
+			} else {
+				body[name] = v;
+			}
+			draw();
+			msg.textContent = t('Saving …');
+			tail = tail.then(async () => {
+				try {
+					const r = await post(api, body);
+					if (!r.ok) {
+						const e = await r.json().catch(() => ({}));
+						throw new Error(e.error || ('HTTP ' + r.status));
+					}
+					const back = api === 'ocr' ? await r.json().catch(() => ({})) : {};
+					if (el.type !== 'checkbox') {
+						el.dataset.saved = el.value.trim();
+					}
+					if (api === 'ocr') {
+						counts(back.counts, back.speed);
+						failedList(back.failedList);
+						const halt = document.getElementById('fundus-ocr-halt');
+						if (halt && name === 'on' && v) {
+							halt.remove();   // switched on again: the stop is over
+						}
+					}
+					msg.textContent = t('Saved');
+				} catch (e) {
+					if (el.type === 'checkbox') {
+						el.checked = before;
+					} else {
+						el.value = before;
+					}
+					msg.textContent = e.message === 'at least one language' ? t('At least one language must stay chosen.')
+						: e.message === 'invalid folder' ? t('This folder name is not possible.') : t('Could not be saved.');
+					draw();
+				}
+			});
+		};
+		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', () => save(el)));
+		// text fields (server address, OCR folder): saved when left or with Enter
+		root.querySelectorAll('input[type=url][data-name], input[type=text][data-name]').forEach((el) => {
+			el.dataset.saved = el.value.trim();
+			el.addEventListener('change', () => save(el));
+		});
+		const retry = document.getElementById('fundus-ocr-retry');
+		if (retry) {
+			retry.addEventListener('click', () => {
+				retry.disabled = true;
+				tail = tail.then(async () => {
+					try {
+						const r = await post('ocr/retry', {});
+						if (!r.ok) {
+							throw new Error('HTTP ' + r.status);
+						}
+						const j = await r.json();
+						counts(j.counts, j.speed);
+						failedList(j.failedList);
+						msg.textContent = t('Saved');
+					} catch (e) {
+						msg.textContent = t('Could not be saved.');
+					}
+					retry.disabled = false;
+				});
+			});
+			// "Empty the queue" (1.1.1.85): the first click asks, the second within 4 s empties
+			const clear = document.getElementById('fundus-ocr-clear');
+			let armed = 0;
+			clear.addEventListener('click', () => {
+				if (!armed) {
+					clear.textContent = clear.dataset.ask;
+					clear.classList.add('fundus-admin-ask');
+					armed = setTimeout(() => {
+						armed = 0;
+						clear.textContent = clear.dataset.label;
+						clear.classList.remove('fundus-admin-ask');
+					}, 4000);
+					return;
+				}
+				clearTimeout(armed);
+				armed = 0;
+				clear.textContent = clear.dataset.label;
+				clear.classList.remove('fundus-admin-ask');
+				clear.disabled = true;
+				tail = tail.then(async () => {
+					try {
+						const r = await post('ocr/clear', {});
+						if (!r.ok) {
+							throw new Error('HTTP ' + r.status);
+						}
+						const j = await r.json();
+						counts(j.counts, j.speed);
+						failedList(j.failedList);
+						msg.textContent = t('Saved');
+					} catch (e) {
+						msg.textContent = t('Could not be saved.');
+					}
+					clear.disabled = false;
+				});
+			});
+			// the counts move while the background job works: fresh every 30 s while the page is open
+			setInterval(async () => {
+				if (document.hidden || !ocrOn.checked) {
+					return;
+				}
+				try {
+					const r = await post('ocr', null);
+					if (r.ok) {
+						const j = await r.json();
+						counts(j.counts, j.speed);
+						failedList(j.failedList);
+						// stopped meanwhile (1.1.1.93, Jo: no error was to be seen): the switch goes off,
+						// the notice appears without reloading the page
+						if (j.halt && !j.on) {
+							ocrOn.checked = false;
+							let box = document.getElementById('fundus-ocr-halt');
+							if (!box) {
+								box = document.createElement('p');
+								box.className = 'fundus-admin-halt';
+								box.id = 'fundus-ocr-halt';
+								document.querySelector('#fundus-ocr h3').after(box);
+							}
+							const h = j.halt;
+							box.textContent = t('OCR stopped on {when} after an error and is switched off: {file} – {why}. The file is unchanged. Check it, then switch OCR on again.', {
+								when: new Date((h.t || 0) * 1000).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }),
+								file: [h.owner, h.path].filter(Boolean).join(': '), why: h.why || '' });
+						}
+					}
+				} catch (e) {
+					// next time
+				}
+			}, 30000);
+		}
+		draw();
+	}
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start);
+	} else {
+		start();
+	}
+}());

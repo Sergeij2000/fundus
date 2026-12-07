@@ -1,0 +1,858 @@
+/**
+ * Fundus – drag a list row to the left to delete it, with a finger or the mouse. Used by the app
+ * (js/app.js) and the Fundus page in Nextcloud (js/fundus.js), so both behave the same.
+ *
+ * Dragged far enough, the row stays pushed aside and shows a red bin. Only a tap on the bin asks
+ * – in a small popup next to it – and only "Delete" there deletes (opts.onDelete(): a promise,
+ * true = gone, the row folds away). A tap anywhere else pushes the row back. A drag is never a
+ * click (the row does not open). Up and down stays scrolling.
+ *
+ * opts: { label, ask, cancel, onDelete }
+ */
+(function () {
+	'use strict';
+
+	const START = 10;     // pixels of movement before it counts as a drag
+	const OPEN = 76;      // width of the bin area
+	const SNAP = 40;      // dragged at least this far: the row stays open
+
+	let openRow = null;   // the row pushed aside just now ({ close })
+	let pop = null;       // the popup asking "Delete?"
+	let dragging = null;  // the row being dragged just now: its settle()
+
+	// The drag ends wherever the pointer is let go, and when the window loses the focus
+	window.addEventListener('pointerup', () => setTimeout(() => dragging && dragging(), 0), true);
+	window.addEventListener('blur', () => dragging && dragging());
+
+	const BIN = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
+
+	function closePop() {
+		if (pop) {
+			pop.remove();
+			pop = null;
+		}
+	}
+
+	// A tap outside the open row and the popup pushes the row back
+	document.addEventListener('pointerdown', (e) => {
+		if (pop && pop.contains(e.target)) {
+			return;
+		}
+		if (openRow && !openRow.li.contains(e.target)) {
+			closePop();
+			openRow.close();
+		}
+	}, true);
+	document.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && (pop || openRow)) {
+			closePop();
+			if (openRow) {
+				openRow.close();
+			}
+		}
+	}, true);
+	window.addEventListener('scroll', () => closePop(), true);
+
+	window.FundusSwipe = function (li, row, opts) {
+		li.classList.add('fx-swipe');
+		row.draggable = false;
+		row.addEventListener('dragstart', (e) => e.preventDefault());   // no link/picture drag with the mouse
+		const bin = document.createElement('button');
+		bin.type = 'button';
+		bin.className = 'fx-swipe-bin';
+		bin.title = opts.label;
+		bin.setAttribute('aria-label', opts.label);
+		bin.tabIndex = -1;
+		bin.innerHTML = BIN;
+		li.insertBefore(bin, row);
+
+		let id = null;
+		let x0 = 0;
+		let y0 = 0;
+		let base = 0;      // 0 closed, -OPEN open
+		let dx = 0;
+		let swiping = false;
+		const me = { li, close: () => move(0, true) };
+
+		function move(x, anim) {
+			row.style.transition = anim ? 'transform .2s ease' : '';
+			row.style.transform = x ? 'translateX(' + x + 'px)' : '';
+			base = x;
+			li.classList.toggle('fx-swipe-open', x !== 0);
+			bin.tabIndex = x !== 0 ? 0 : -1;
+			if (x === 0 && openRow === me) {
+				openRow = null;
+			}
+			if (x !== 0) {
+				if (openRow && openRow !== me) {
+					openRow.close();
+				}
+				openRow = me;
+			}
+		}
+
+		/** Beyond the bin the row goes on only reluctantly (like a rubber band) – and springs back. */
+		function stretch(x) {
+			x = Math.min(0, x);
+			return x >= -OPEN ? x : -OPEN - (Math.min(-x - OPEN, 220)) * 0.35;
+		}
+
+		row.addEventListener('pointerdown', (e) => {
+			if (id !== null || (e.pointerType === 'mouse' && e.button !== 0) || li.classList.contains('fx-swipe-busy')) {
+				return;
+			}
+			id = e.pointerId;
+			x0 = e.clientX;
+			y0 = e.clientY;
+			dx = base;
+			swiping = false;
+		});
+
+		row.addEventListener('pointermove', (e) => {
+			if (e.pointerId !== id) {
+				return;
+			}
+			const mx = e.clientX - x0;
+			const my = e.clientY - y0;
+			if (!swiping) {
+				if (Math.abs(my) > START && Math.abs(my) >= Math.abs(mx)) {
+					id = null;   // up or down: scrolling, not a swipe
+					return;
+				}
+				if (Math.abs(mx) <= START || Math.abs(mx) <= Math.abs(my) || (base === 0 && mx > 0)) {
+					return;
+				}
+				swiping = true;
+				try {
+					row.setPointerCapture(id);
+				} catch (err) {
+					// the moves still arrive while the pointer stays on the row
+				}
+				row.style.transition = '';
+				li.classList.add('fx-swiping');
+				closePop();
+				dragging = settle;
+			}
+			e.preventDefault();
+			dx = stretch(base + mx);
+			row.style.transform = 'translateX(' + dx + 'px)';
+		});
+
+		const end = (e) => {
+			if (e.pointerId !== id) {
+				return;
+			}
+			id = null;
+			if (!swiping) {
+				// a tap on the open row: back, instead of opening it
+				if (base !== 0 && e.type === 'pointerup') {
+					swallowClick();
+					move(0, true);
+				}
+				return;
+			}
+			settle();
+		};
+		// Wherever the drag ends (also when the browser breaks it off or no "up" arrives, as on the
+		// iPhone at times): the row springs to the bin or back – it never stays where it was let go.
+		function settle() {
+			if (!swiping) {
+				return;
+			}
+			swiping = false;
+			id = null;
+			if (dragging === settle) {
+				dragging = null;
+			}
+			li.classList.remove('fx-swiping');
+			swallowClick();
+			move(-dx >= SNAP ? -OPEN : 0, true);
+		}
+		row.addEventListener('pointerup', end);
+		row.addEventListener('pointercancel', end);
+		row.addEventListener('touchend', () => setTimeout(settle, 0), { passive: true });
+		row.addEventListener('touchcancel', () => setTimeout(settle, 0), { passive: true });
+
+		// Trackpad: two fingers to the left push the row aside (as in Mail on the Mac), to the right
+		// back. The row follows. After the fingers are lifted the browser keeps sending a fading
+		// "momentum" for up to a second: as soon as the movement fades the row settles (open or
+		// closed) at once, and the rest of the momentum is swallowed.
+		let wx = null;
+		let wTimer = null;
+		let peak = 0;
+		let lastAbs = 0;
+		let fading = 0;
+		let absorbing = false;
+		let absorbTimer = null;
+		const settleWheel = () => {
+			clearTimeout(wTimer);
+			if (wx === null) {
+				return;
+			}
+			const x = wx;
+			wx = null;
+			li.classList.remove('fx-swiping');
+			move(-stretch(x) >= SNAP ? -OPEN : 0, true);
+		};
+		row.addEventListener('wheel', (e) => {
+			if (e.ctrlKey || li.classList.contains('fx-swipe-busy')) {
+				return;
+			}
+			if (absorbing) {
+				// the momentum after the gesture: swallowed until the wheel is quiet for a moment
+				if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+					e.preventDefault();
+				}
+				clearTimeout(absorbTimer);
+				absorbTimer = setTimeout(() => {
+					absorbing = false;
+				}, 120);
+				return;
+			}
+			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) {
+				return;
+			}
+			if (wx === null) {
+				if (e.deltaX < 0 && base === 0) {
+					return;   // to the right on a closed row: not ours (the browser's back swipe)
+				}
+				wx = base;
+				peak = 0;
+				lastAbs = 0;
+				fading = 0;
+				row.style.transition = '';
+				li.classList.add('fx-swiping');
+				closePop();
+			}
+			e.preventDefault();
+			const d = e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+			const abs = Math.abs(d);
+			fading = abs < lastAbs ? fading + 1 : 0;
+			lastAbs = abs;
+			peak = Math.max(peak, abs);
+			wx = Math.max(-OPEN * 2.5, Math.min(0, wx - d));
+			row.style.transform = 'translateX(' + stretch(wx) + 'px)';
+			if (fading >= 3 && abs < peak * 0.5) {
+				// the movement fades: the fingers are off, the browser's momentum runs out – settle now
+				settleWheel();
+				absorbing = true;
+				clearTimeout(absorbTimer);
+				absorbTimer = setTimeout(() => {
+					absorbing = false;
+				}, 120);
+				return;
+			}
+			clearTimeout(wTimer);
+			wTimer = setTimeout(settleWheel, 160);
+		}, { passive: false });
+
+		// The click that follows a drag must not open the row
+		function swallowClick() {
+			const stop = (ev) => {
+				ev.preventDefault();
+				ev.stopImmediatePropagation();
+			};
+			row.addEventListener('click', stop, { capture: true, once: true });
+			setTimeout(() => row.removeEventListener('click', stop, { capture: true }), 400);
+		}
+
+		bin.addEventListener('click', (e) => {
+			e.stopPropagation();
+			if (base === 0) {
+				return;
+			}
+			closePop();
+			pop = document.createElement('div');
+			pop.className = 'fx-swipe-pop';
+			pop.setAttribute('role', 'dialog');
+			const q = document.createElement('p');
+			q.textContent = opts.ask;
+			const no = document.createElement('button');
+			no.type = 'button';
+			no.className = 'fx-swipe-no';
+			no.textContent = opts.cancel;
+			const yes = document.createElement('button');
+			yes.type = 'button';
+			yes.className = 'fx-swipe-yes';
+			yes.textContent = opts.label;
+			const btns = document.createElement('div');
+			btns.className = 'fx-swipe-popbtns';
+			btns.append(no, yes);
+			pop.append(q, btns);
+			document.body.appendChild(pop);
+			// next to the bin: left of it, vertically centred, inside the window
+			const r = bin.getBoundingClientRect();
+			const pw = pop.offsetWidth;
+			const ph = pop.offsetHeight;
+			const left = Math.max(8, Math.min(r.left - pw - 8, window.innerWidth - pw - 8));
+			const top = Math.max(8, Math.min(r.top + r.height / 2 - ph / 2, window.innerHeight - ph - 8));
+			pop.style.left = left + 'px';
+			pop.style.top = top + 'px';
+			no.addEventListener('click', () => {
+				closePop();
+				move(0, true);
+			});
+			yes.addEventListener('click', () => {
+				closePop();
+				li.classList.add('fx-swipe-busy');
+				Promise.resolve(opts.onDelete()).then((gone) => {
+					li.classList.remove('fx-swipe-busy');
+					if (gone) {
+						if (openRow === me) {
+							openRow = null;
+						}
+						li.style.height = li.offsetHeight + 'px';
+						li.classList.add('fx-swipe-gone');
+						requestAnimationFrame(() => {
+							li.style.height = '0px';
+						});
+						setTimeout(() => li.remove(), 260);
+					} else {
+						move(0, true);
+					}
+				}, () => {
+					li.classList.remove('fx-swipe-busy');
+					move(0, true);
+				});
+			});
+			yes.focus();
+		});
+	};
+})();
+
+/**
+ * Swipe back out of an open document or clip – as in Chrome on the desktop and like the back
+ * swipe of Safari:
+ *  - touch: from the left edge to the right (the view follows the finger)
+ *  - trackpad: two fingers to the right (horizontal scrolling "past the left end")
+ * Also inside MiniMark (an iframe of the same server: its window gets the same listeners).
+ * The browser's own back swipe is switched off meanwhile (it would go back a second time).
+ *
+ * o: { root: element that slides, isOpen(), back(), wheelOff() optional: two fingers belong to the view now }
+ *   →  { frame(iframe) } to watch an iframe
+ *
+ * The movement (1.0.4.43, as the back swipe of iPhone apps): the view follows the finger or the
+ * two fingers, with a shadow on its left edge; what lies behind it is darkened and brightens as
+ * the view moves aside. Let go far enough, it slides out; else it slides back. The same slide on
+ * every way of closing (leave(), the app calls it when the view closes) and in from the right on
+ * opening (enter()). Unsaved changes: back() asks, the view slides back. Reduced motion: none.
+ */
+(function () {
+	'use strict';
+
+	const EDGE = 28;        // touch must start this close to the left edge
+	const TOUCH_GO = 90;    // pixels to the right that go back
+	const WHEEL_GO = 170;   // summed horizontal scrolling that goes back
+	const QUIET = 260;      // ms without wheel events: a new gesture
+
+	/*
+	 * One two-finger gesture, shared by every swipe back (viewer, list, MiniMark inside) – 1.1.0.82:
+	 *  - it began as scrolling up or down: it stays scrolling, a little sideways drift never goes back
+	 *  - it went back once: the rest of it (the fingers, the momentum after) does nothing more – it
+	 *    went back a second time from the list behind ("overshooting" into the album)
+	 */
+	const gesture = { t: 0, x: 0, y: 0, spent: false, vertical: false };
+	function gestureStep(e) {
+		if (e.__fxGesture) {
+			return gesture;   // the same event, seen by another swipe back
+		}
+		e.__fxGesture = true;
+		const now = Date.now();
+		if (now - gesture.t > QUIET) {
+			gesture.x = 0;
+			gesture.y = 0;
+			gesture.spent = false;
+			gesture.vertical = false;
+		}
+		gesture.t = now;
+		const k = e.deltaMode === 1 ? 16 : 1;
+		gesture.x += Math.abs(e.deltaX) * k;
+		gesture.y += Math.abs(e.deltaY) * k;
+		if (!gesture.vertical && gesture.y > 12 && gesture.y > gesture.x) {
+			gesture.vertical = true;
+		}
+		return gesture;
+	}
+
+	// the same gesture for paging in the viewer (1.1.1.8): one swipe turns one page
+	window.FundusGesture = gestureStep;
+
+	window.FundusSwipeBack = function (o) {
+		let acc = 0;
+		let accT = 0;
+		let fired = 0;
+
+		const go = () => {
+			const now = Date.now();
+			if (now - fired < 900) {
+				return;
+			}
+			fired = now;
+			gesture.spent = true;   // the rest of this gesture goes nowhere
+			o.back();
+			// back() did not close the view (it asks about unsaved changes): back into place
+			setTimeout(() => {
+				if (!leaving && cur > 0) {
+					slide(0, true);
+				}
+			}, 450);
+		};
+
+		/**
+		 * Under the pointer is something that scrolls sideways itself (a wide table, a code block):
+		 * the two-finger swipe belongs to it – also when it has just reached its left end and the
+		 * swipe (or its momentum) goes on. Swiping back works from anywhere else.
+		 */
+		function inSideScroller(t) {
+			for (let e = t; e && e.nodeType === 1; e = e.parentElement) {
+				if (e.scrollWidth > e.clientWidth + 1) {
+					const ov = e.ownerDocument.defaultView.getComputedStyle(e).overflowX;
+					// the page itself is wider than the window (its scrolling element says "visible")
+					if (ov === 'auto' || ov === 'scroll' || (e === e.ownerDocument.scrollingElement && ov !== 'hidden')) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		let held = false;   // this gesture began over (or passed) such a thing: it never goes back
+
+		function onWheel(e) {
+			const g = gestureStep(e);
+			if (!o.isOpen() || leaving || e.ctrlKey || (o.wheelOff && o.wheelOff())) {
+				return;   // ctrl: pinch zoom; wheelOff: the view pages itself with two fingers (pictures)
+			}
+			if (g.spent || g.vertical) {
+				if (acc > 0 && !leaving) {
+					acc = 0;
+					slide(0, true);
+				}
+				return;
+			}
+			const now = Date.now();
+			if (now - accT > QUIET) {
+				acc = 0;
+				held = false;   // a new gesture
+			}
+			accT = now;
+			if (!held && Math.abs(e.deltaX) > 0 && inSideScroller(e.target)) {
+				held = true;
+			}
+			if (held || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 || e.deltaX >= 0) {
+				if (e.deltaX > 0) {
+					acc = 0;
+				}
+				return;
+			}
+			acc += -e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+			if (acc >= WHEEL_GO && g.x > 2.5 * g.y) {   // clearly sideways, not a slanted scroll
+				acc = 0;
+				clearTimeout(wheelT);
+				go();
+				return;
+			}
+			// the view follows the fingers; when they stop short of it, it slides back
+			slide(acc * 0.6, false);
+			clearTimeout(wheelT);
+			wheelT = setTimeout(() => {
+				if (!leaving) {
+					slide(0, true);
+				}
+				acc = 0;
+			}, QUIET);
+		}
+
+		let wheelT = 0;
+		let cur = 0;          // where the view is now (px to the right)
+		let leaving = null;   // sliding out: { timer, done }
+		let entering = 0;     // counts slides in (a newer one or a drag ends the older)
+		const still = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const isDialog = o.root.tagName === 'DIALOG';
+		/** How far the view has to go to be out of the window (a centered dialog: less than the window). */
+		const span = () => Math.max(1, window.innerWidth - (o.root.getBoundingClientRect().left - cur));
+		let dimEl = null;
+		/** Behind the view: darker while it covers it (p = 0), clear once it is aside (p = 1). */
+		function dim(p, anim) {
+			if (isDialog) {
+				// a dialog: its own backdrop is what lies between
+				o.root.style.setProperty('--fx-back', String(Math.max(0, 1 - p)));
+				return;
+			}
+			if (!dimEl) {
+				dimEl = document.createElement('div');
+				dimEl.className = 'fx-swipe-dim';
+				const z = parseInt(getComputedStyle(o.root).zIndex, 10);
+				dimEl.style.zIndex = String((isNaN(z) ? 1 : z) - 1);
+				o.root.parentNode.insertBefore(dimEl, o.root);
+			}
+			dimEl.style.transition = anim ? 'opacity ' + anim + 'ms ease-out' : 'none';
+			dimEl.style.opacity = String(0.28 * Math.max(0, 1 - p));
+		}
+		function undim() {
+			if (dimEl) {
+				dimEl.remove();
+				dimEl = null;
+			}
+			if (isDialog) {
+				o.root.style.removeProperty('--fx-back');
+			}
+		}
+		function slide(x, anim) {
+			cur = Math.max(0, x);
+			const w = span();
+			o.root.style.transition = anim ? 'transform .2s ease-out' : 'none';
+			o.root.style.transform = cur > 0 ? 'translateX(' + cur + 'px)' : '';
+			o.root.style.boxShadow = cur > 0 || anim ? '-6px 0 24px rgba(0, 0, 0, .28)' : '';
+			if (cur > 0) {
+				dim(cur / w, anim ? 200 : 0);
+			} else if (anim) {
+				dim(0, 200);
+				setTimeout(() => {
+					if (!cur && !leaving) {
+						reset();   // back in place
+					}
+				}, 220);
+			} else {
+				reset();
+			}
+		}
+		/** The view slides out to the right, from where it is; then done() (hides it). */
+		function leave(done) {
+			if (leaving) {
+				return;
+			}
+			if (still() || !o.root.offsetWidth) {
+				slide(0, false);
+				done();
+				return;
+			}
+			const w = span();
+			const ms = Math.round(220 * Math.max(0.4, 1 - cur / w));
+			o.root.style.transition = 'transform ' + ms + 'ms ease-out';
+			o.root.style.transform = 'translateX(' + w + 'px)';
+			o.root.style.boxShadow = '-6px 0 24px rgba(0, 0, 0, .28)';
+			dim(cur / w, 0);
+			requestAnimationFrame(() => dim(1, ms));
+			leaving = {
+				done,
+				timer: setTimeout(() => {
+					const d = leaving.done;
+					leaving = null;
+					d();
+					reset();
+				}, ms),
+			};
+		}
+		/** All back to rest (no transform, nothing darkened). */
+		function reset() {
+			cur = 0;
+			o.root.style.transition = '';
+			o.root.style.transform = '';
+			o.root.style.boxShadow = '';
+			undim();
+		}
+
+		function watch(win, offsetX) {
+			let x0 = null;
+			let y0 = 0;
+			let dx = 0;
+			let dragging = false;
+			win.addEventListener('wheel', onWheel, { passive: true });
+			win.addEventListener('touchstart', (e) => {
+				x0 = null;
+				if (!o.isOpen() || leaving || e.touches.length !== 1) {
+					return;
+				}
+				const t = e.touches[0];
+				if (t.clientX + offsetX() > EDGE) {
+					return;
+				}
+				x0 = t.clientX;
+				y0 = t.clientY;
+				dx = 0;
+				dragging = false;
+			}, { passive: true });
+			win.addEventListener('touchmove', (e) => {
+				if (x0 === null) {
+					return;
+				}
+				if (e.touches.length !== 1) {
+					// a second finger: a pinch, not a swipe back (it took the PDF's pinch for itself)
+					x0 = null;
+					if (dragging) {
+						dragging = false;
+						slide(0, true);
+					}
+					return;
+				}
+				const t = e.touches[0];
+				const mx = t.clientX - x0;
+				const my = t.clientY - y0;
+				if (!dragging) {
+					if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) {
+						x0 = null;   // scrolling
+						return;
+					}
+					if (mx < 12) {
+						return;
+					}
+					dragging = true;
+				}
+				e.preventDefault();
+				dx = Math.max(0, mx);
+				entering++;
+				slide(dx, false);
+			}, { passive: false });
+			const end = () => {
+				if (x0 === null) {
+					return;
+				}
+				x0 = null;
+				if (!dragging) {
+					return;
+				}
+				dragging = false;
+				if (dx >= TOUCH_GO) {
+					go();   // the view slides on out from here (leave)
+				} else {
+					slide(0, true);
+				}
+			};
+			win.addEventListener('touchend', end, { passive: true });
+			win.addEventListener('touchcancel', end, { passive: true });
+		}
+
+		/** The browser's own back swipe goes back too: off while a document is open. */
+		function nativeOff(doc) {
+			try {
+				doc.documentElement.style.overscrollBehaviorX = 'none';
+				if (doc.body) {
+					doc.body.style.overscrollBehaviorX = 'none';
+				}
+			} catch (e) {
+				// not reachable
+			}
+		}
+
+		watch(window, () => 0);
+		return {
+			/** The view closes: slide it out, then done() hides it (at once with reduced motion). */
+			leave,
+			/** It is wanted again before it is out (a new file opens): stop, back in place – done() is not run. */
+			cancel() {
+				if (leaving) {
+					clearTimeout(leaving.timer);
+					leaving = null;
+				}
+				reset();
+			},
+			/** Just shown: slide in from the right. */
+			enter() {
+				if (leaving) {
+					clearTimeout(leaving.timer);
+					leaving = null;
+				}
+				reset();
+				if (still()) {
+					return;
+				}
+				const w = span();
+				o.root.style.transition = 'none';
+				o.root.style.transform = 'translateX(' + w + 'px)';
+				o.root.style.boxShadow = '-6px 0 24px rgba(0, 0, 0, .28)';
+				dim(1, 0);
+				void o.root.offsetWidth;
+				o.root.style.transition = 'transform .24s ease-out';
+				o.root.style.transform = 'translateX(0)';
+				dim(0, 240);
+				const t0 = ++entering;
+				setTimeout(() => {
+					if (!leaving && !cur && t0 === entering) {
+						reset();
+					}
+				}, 280);
+			},
+			/** Sliding out just now. */
+			leaving: () => !!leaving,
+			/** Call when a document opens (true) and closes (false). */
+			active(on) {
+				try {
+					document.documentElement.style.overscrollBehaviorX = on ? 'none' : '';
+					document.body.style.overscrollBehaviorX = on ? 'none' : '';
+				} catch (e) {
+					// nothing to switch
+				}
+			},
+			/** An iframe (MiniMark) of the same server: swiping inside it counts too. */
+			frame(fr) {
+				fr.addEventListener('load', () => {
+					try {
+						const w = fr.contentWindow;
+						const d = w && w.document;
+						if (!d || d.__fundusSwipeBack || w.location.href === 'about:blank') {
+							return;
+						}
+						d.__fundusSwipeBack = true;
+						watch(w, () => fr.getBoundingClientRect().left);
+						nativeOff(d);
+					} catch (e) {
+						// another server: no swiping inside
+					}
+				});
+			},
+		};
+	};
+
+	/**
+	 * Swipe a sheet or dialog down to close it: with a finger, or with two fingers on a trackpad
+	 * (the mouse keeps the buttons). The gesture counts anywhere on the sheet as long as nothing
+	 * under the pointer is scrolled down when it begins (then it scrolls first, for the whole
+	 * gesture) and it goes mainly downwards. Far or fast enough: onClose(), the same way as its
+	 * Cancel/× button; otherwise it springs back.
+	 * canClose (optional): resolves false when closing needs a question first (unsaved text) –
+	 * the sheet then springs back and onClose() asks.
+	 */
+	window.FundusSheetSwipe = function (card, onClose, canClose) {
+		let d = null;   // the touch drag just now: { y0, x0, t0, dy, on }
+		let busy = false;
+
+		function scrolledAbove(n) {
+			for (; n && n !== card.parentNode; n = n.parentNode) {
+				if (n.scrollTop > 0) {
+					return true;
+				}
+			}
+			return false;
+		}
+		function moveTo(y, anim) {
+			card.style.transition = anim ? 'transform .2s ease-out' : 'none';
+			card.style.transform = y > 0 ? 'translateY(' + y + 'px)' : '';
+			if (anim) {
+				setTimeout(() => { card.style.transition = ''; }, 220);
+			}
+		}
+		function blurInside() {
+			if (document.activeElement && card.contains(document.activeElement)) {
+				document.activeElement.blur();   // the keyboard goes away with the sheet
+			}
+		}
+		/** The gesture ended far enough: away (or back, when a question comes first). */
+		async function finish() {
+			busy = true;
+			let ok = true;
+			try {
+				ok = canClose ? (await canClose()) !== false : true;
+			} catch (e) {
+				ok = true;
+			}
+			if (!ok) {
+				moveTo(0, true);
+				busy = false;
+				onClose();   // asks
+				return;
+			}
+			card.style.transition = 'transform .18s ease-in';
+			card.style.transform = 'translateY(' + (card.offsetHeight + 40) + 'px)';
+			setTimeout(() => {
+				// slid away already: no second closing slide (app.js sheetGhost; 1.0.4.43 slid it back
+				// up and down again – "jerks down and up")
+				card.dataset.fxGone = '1';
+				onClose();
+				card.style.transition = '';
+				card.style.transform = '';   // ready for the next time it opens
+				busy = false;
+				setTimeout(() => { delete card.dataset.fxGone; }, 0);
+			}, 180);
+		}
+
+		// ---- finger
+		card.addEventListener('touchstart', (e) => {
+			if (busy || e.touches.length !== 1 || scrolledAbove(e.target)) {
+				d = null;
+				return;
+			}
+			const t = e.touches[0];
+			d = { y0: t.clientY, x0: t.clientX, t0: Date.now(), dy: 0, on: false };
+		}, { passive: true });
+
+		card.addEventListener('touchmove', (e) => {
+			if (!d) {
+				return;
+			}
+			const t = e.touches[0];
+			const dy = t.clientY - d.y0;
+			const dx = t.clientX - d.x0;
+			if (!d.on) {
+				if (Math.abs(dy) < 10 && Math.abs(dx) < 10) {
+					return;
+				}
+				if (dy <= 0 || Math.abs(dx) > dy) {
+					d = null;   // up or sideways: not ours (scrolling, swipe back, …)
+					return;
+				}
+				d.on = true;
+				d.y0 = t.clientY;   // no jump by the start distance
+				blurInside();
+			}
+			d.dy = Math.max(0, t.clientY - d.y0);
+			moveTo(d.dy, false);
+			e.preventDefault();   // no page bounce underneath
+		}, { passive: false });
+
+		card.addEventListener('touchend', () => {
+			if (!d || !d.on) {
+				d = null;
+				return;
+			}
+			const fast = d.dy > 30 && d.dy / Math.max(1, Date.now() - d.t0) > 0.6;
+			const far = d.dy > Math.min(140, card.offsetHeight * 0.3);
+			d = null;
+			if (fast || far) {
+				finish();
+			} else {
+				moveTo(0, true);
+			}
+		});
+		card.addEventListener('touchcancel', () => {
+			if (d && d.on) {
+				moveTo(0, true);
+			}
+			d = null;
+		});
+
+		// ---- two fingers on a trackpad: wheel events upwards (deltaY < 0) while nothing above is scrolled
+		const W = { acc: 0, t: 0, held: false, timer: 0 };
+		card.addEventListener('wheel', (e) => {
+			if (busy || e.ctrlKey) {
+				return;   // ctrl: pinch zoom
+			}
+			const now = Date.now();
+			if (now - W.t > 200) {
+				W.acc = 0;   // a new gesture: it belongs to scrolling if something is scrolled down
+				// …and a mouse wheel's notch (one big step at once, unlike a trackpad's gentle start) never closes
+				W.held = scrolledAbove(e.target) || e.deltaY > 0 || e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50;
+			}
+			W.t = now;
+			clearTimeout(W.timer);
+			if (W.held || Math.abs(e.deltaY) < Math.abs(e.deltaX)) {
+				return;
+			}
+			W.acc = Math.max(0, W.acc - e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+			if (W.acc > 0) {
+				blurInside();
+			}
+			moveTo(W.acc * 0.6, false);
+			// the gesture (with its momentum) is over when the wheel is quiet for a moment
+			W.timer = setTimeout(() => {
+				const far = W.acc * 0.6 > Math.min(140, card.offsetHeight * 0.25);
+				W.acc = 0;
+				if (far) {
+					finish();
+				} else {
+					moveTo(0, true);
+				}
+			}, 140);
+		}, { passive: true });
+	};
+})();

@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+#
+# Fundus – build the installer without a Mac and hand it to the server's deploy service
+# (remote build, 1.1.1.108). Counterpart of update_fundus.sh (Mac), steps 3–5:
+#
+#   1. checks the version numbers in the project
+#   2. fetches the PHP libraries (composer install → vendor/, cached between runs)
+#   3. builds ONE installer, fundus_installer.sh (same form as on the Mac; checksum inside)
+#   4. writes manifest.json (version, SHA-256, size, the changes of this version)
+#   5. public repository (optional, 1.1.1.110): the source code under AGPL with readable documents –
+#      README, installation, help (German and English), server settings, changes, licence, security,
+#      issue forms and the GitHub action that builds, signs and hands versions X.Y.Z.0 to the
+#      Nextcloud App Store – cleaned of the details of the developer's own server (the build stops if
+#      one is left); one commit and a tag vX per version
+#   6. private deploy repository: installer and manifest on the branch "deploy" as its only commit
+#      (force: it holds only the latest installer); the server's deploy service reads that branch
+#
+# The server's deploy service (tools/deploy/) sees the new version, asks on the iPhone via ntfy
+# and installs after "Installieren".
+#
+# Not here: the iPhone shortcut "Fundus+" – only a Mac can sign it. The package carries none;
+# the installer keeps the one installed so far. When the shortcut's sources changed, this script
+# says so (then run update_fundus.sh on the Mac once).
+#
+# Usage:
+#     tools/publish_fundus.sh <project folder> <deploy repository clone> [<public repository clone>] [--no-push]
+#
+set -euo pipefail
+die() { echo "FEHLER: $*" >&2; exit 1; }
+say() { echo "$*"; }
+
+[ $# -ge 2 ] || die "Aufruf: $0 <Projektordner> <Deploy-Repository> [<öffentliches Repository>] [--no-push]"
+ROOT="$(cd "$1" && pwd)"
+REPO="$(cd "$2" && pwd)"
+PUB=""
+PUSH=1
+for a in "${@:3}"; do
+    case "$a" in
+        --no-push) PUSH=0 ;;
+        *) PUB="$(cd "$a" && pwd)" ;;
+    esac
+done
+command -v composer >/dev/null || die "composer fehlt"
+command -v git >/dev/null || die "git fehlt"
+
+# --- 1. versions ------------------------------------------------------------------------------
+V_APP="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
+[ -n "$V_APP" ] || die "keine Version in appinfo/info.xml"
+for f in js/app.js js/fundus.js; do
+    grep -q "VERSION = '$V_APP'" "$ROOT/$f" || die "$f: VERSION passt nicht zu $V_APP"
+done
+grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "update_fundus.sh: SCRIPT_VERSION passt nicht zu $V_APP"
+grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh ohne Markierung __FUNDUS_PAYLOAD__"
+say "Fundus v$V_APP"
+
+# --- 2. PHP libraries ---------------------------------------------------------------------------
+CACHE="${FD_VENDOR_CACHE:-$HOME/.cache/fundus-vendor}"
+mkdir -p "$CACHE"
+if ! cmp -s "$ROOT/composer.json" "$CACHE/composer.json" || [ ! -f "$CACHE/vendor/autoload.php" ]; then
+    say "PHP-Bibliotheken holen …"
+    cp "$ROOT/composer.json" "$CACHE/composer.json"
+    rm -rf "$CACHE/vendor" "$CACHE/composer.lock"
+    (cd "$CACHE" && composer install --no-dev --optimize-autoloader --no-interaction --quiet) || die "composer install fehlgeschlagen"
+fi
+say "  PHP-Bibliotheken: $(find "$CACHE/vendor" -type f | wc -l | tr -d ' ') Dateien"
+
+# --- 3. installer -------------------------------------------------------------------------------
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/fundus"
+# only what runs on the server (as update_fundus.sh: notes and Mac tools stay at home)
+on_server() { case "$1" in MEMORY/*|*/MEMORY/*|tests/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/repo/*|vendor/*|shortcut/*) return 1 ;; */*) return 0 ;; *.md) return 1 ;; esac; return 0; }
+(cd "$ROOT" && find . -type f -not -name '.DS_Store' -not -path './.git/*' -not -path '*/__pycache__/*' | sed 's#^\./##' | sort) | while IFS= read -r rel; do
+    if on_server "$rel"; then echo "$rel"; fi
+done > "$STAGE/files.txt"
+(cd "$ROOT" && tar -cf - -T "$STAGE/files.txt") | (cd "$STAGE/fundus" && tar -xf -) || die "Zusammenstellen fehlgeschlagen"
+cp -r "$CACHE/vendor" "$STAGE/fundus/vendor"
+NFILES="$(find "$STAGE/fundus" -type f | wc -l | tr -d ' ')"
+tar --owner=0 --group=0 --no-xattrs -czf "$STAGE/payload.tgz" -C "$STAGE" fundus || die "Packen fehlgeschlagen"
+P_SHA="$(sha256sum "$STAGE/payload.tgz" | cut -d' ' -f1)"
+INST="$STAGE/fundus_installer.sh"
+{
+    sed -e "s/^FD_PAYLOAD_SHA=\"\"$/FD_PAYLOAD_SHA=\"$P_SHA\"/" -e "s/^FD_PAYLOAD_VER=\"\"$/FD_PAYLOAD_VER=\"$V_APP\"/" "$ROOT/tools/install_fundus.sh"
+    cat "$STAGE/payload.tgz"
+} > "$INST"
+grep -q "^FD_PAYLOAD_SHA=\"$P_SHA\"$" "$INST" || die "Prüfsumme nicht eingetragen"
+I_SHA="$(sha256sum "$INST" | cut -d' ' -f1)"
+I_SIZE="$(stat -c %s "$INST")"
+say "  Installer: $NFILES Dateien, $(du -h "$INST" | cut -f1)"
+
+# --- shortcut: did its sources change since the last package? -------------------------------------
+fp_sc() { { sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$ROOT/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$ROOT/tools/make_shortcut.php" 2>/dev/null; } | sha256sum | cut -c1-12; }
+SC_FP="$(fp_sc)"
+git -C "$REPO" fetch -q origin 2>/dev/null || true
+SC_OLD="$(cd "$REPO" && git show origin/deploy:manifest.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("shortcut_fp",""))' 2>/dev/null || true)"
+SC_NOTE=""
+if [ -n "$SC_OLD" ] && [ "$SC_OLD" != "$SC_FP" ]; then
+    SC_NOTE="Der iPhone-Kurzbefehl hat sich geändert – einmal am Mac update_fundus.sh laufen lassen, damit er neu signiert wird."
+    say "  HINWEIS: $SC_NOTE"
+fi
+
+# --- 4. manifest: the changes of this version from CHANGELOG.md -----------------------------------
+NOTES="$(awk -v v="## $V_APP " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' "$ROOT/CHANGELOG.md" | sed '/^[[:space:]]*$/d' | head -c 1500)"
+python3 - "$STAGE/manifest.json" "$V_APP" "$I_SHA" "$I_SIZE" "$SC_FP" "$NOTES" "$SC_NOTE" <<'PY'
+import json, sys, time
+path, ver, sha, size, fp, notes, scnote = sys.argv[1:8]
+json.dump({'version': ver, 'file': 'fundus_installer.sh', 'sha256': sha, 'size': int(size),
+           'built': int(time.time()), 'shortcut_fp': fp, 'notes': notes, 'shortcut_note': scnote},
+          open(path, 'w'), ensure_ascii=False, indent=1)
+PY
+say "  manifest.json: v$V_APP, SHA-256 ${I_SHA:0:12}…"
+
+# --- 5. public repository: source and documents ------------------------------------------------------
+SAN="$ROOT/tools/repo/sanitize.sed"
+# written in pieces, so that this script itself (it is in the public repository) holds none of them
+PRIV="more\\.fab""ry|hj""fabry|192\\.16""8\\.|:91""20|jo-bu""ild-"
+GIT=(git -c user.name="Fundus build" -c user.email="build@fundus.invalid")
+if [ -n "$PUB" ]; then
+    OUT="$STAGE/public"
+    mkdir -p "$OUT/docs" "$OUT/.github"
+    # the source: what the app is made of, without the working notes and private tools' settings
+    (cd "$ROOT" && find . -type f -not -path './.git/*' -not -path './vendor/*' -not -path './MEMORY/*' -not -path './tests/*' \
+        -not -path './tools/repo/*' -not -path './shortcut/*' -not -path '*/__pycache__/*' -not -name '.DS_Store' \
+        -not -name 'SESSION.md' -not -name 'KONZEPT.md' -not -name 'INSTALL.md' -not -name 'README.md' -not -name '*.new[0-9]*' \
+        -not -name 'composer.lock' | sed 's#^\./##') > "$STAGE/pub.txt"
+    (cd "$ROOT" && tar -cf - -T "$STAGE/pub.txt") | (cd "$OUT" && tar -xf -)
+    # minimark/ is MiniMark's own; its README stays (only the project's own README is replaced)
+    [ -f "$ROOT/minimark/README.md" ] && cp "$ROOT/minimark/README.md" "$OUT/minimark/README.md"
+    # the developer's own server out of every text file
+    grep -rlIE "$PRIV" "$OUT" 2>/dev/null | while IFS= read -r f; do sed -i -f "$SAN" "$f"; done
+    # documents
+    NC_MIN="$(sed -n 's:.*<nextcloud min-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml")"
+    NC_MAX="$(sed -n 's:.*max-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
+    PHP_MIN="$(sed -n 's:.*<php min-version="\([0-9.]*\)".*:\1:p' "$ROOT/appinfo/info.xml")"
+    sed -e "s/{{VERSION}}/$V_APP/g" -e "s/{{DATE}}/$(date +%d.%m.%Y)/g" -e "s/{{NC_MIN}}/$NC_MIN/g" -e "s/{{NC_MAX}}/$NC_MAX/g" -e "s/{{PHP_MIN}}/$PHP_MIN/g" \
+        "$ROOT/tools/repo/README.md.in" > "$OUT/README.md"
+    cp "$ROOT/COPYING" "$OUT/LICENSE"
+    cp "$ROOT/tools/repo/SECURITY.md" "$OUT/SECURITY.md"
+    sed -f "$SAN" "$ROOT/INSTALL.md" > "$OUT/docs/INSTALL.md"
+    python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.de.html" "Fundus – Hilfe" > "$OUT/docs/HILFE.md"
+    python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.en.html" "Fundus – Help" > "$OUT/docs/HELP.md"
+    {
+        echo "# Fundus – Server-Einstellungen"
+        echo
+        awk '/^## Server-Einstellungen/ { on = 1 } /^## Lizenz/ { on = 0 } /^## Internetdienste/ { on = 1 } /^## Paket für den App-Store/ { on = 0 } on' "$ROOT/README.md" \
+            | sed -e '/^## Server-Einstellungen$/d' -e 's/^### /## /'
+    } | sed -f "$SAN" > "$OUT/docs/SERVER.md"
+    cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"
+    # nothing private may leave
+    if grep -rlIE "$PRIV" "$OUT" >/dev/null 2>&1; then
+        grep -rnIE "$PRIV" "$OUT" | head -5 >&2
+        die "private Angaben im öffentlichen Repository – tools/repo/sanitize.sed ergänzen"
+    fi
+    say "  öffentlich: $(find "$OUT" -type f | wc -l | tr -d ' ') Dateien – Quelltext, README, docs/, LICENSE, SECURITY, .github/"
+fi
+
+[ "$PUSH" = 1 ] || { say "Fertig (ohne Push) – Ergebnis in $STAGE"; trap - EXIT; exit 0; }
+
+if [ -n "$PUB" ]; then
+    cd "$PUB"
+    git fetch -q origin 2>/dev/null || true
+    if git rev-parse -q --verify origin/main >/dev/null; then
+        git checkout -q -B main origin/main
+    else
+        git checkout -q --orphan main 2>/dev/null || git checkout -q main
+    fi
+    # everything anew, except a signed iPhone shortcut put there from the Mac (shortcut/)
+    { git ls-files | grep -v '^shortcut/' || true; } | while IFS= read -r f; do git rm -q --cached -- "$f"; rm -f -- "$f"; done
+    cp -r "$OUT/." "$PUB/"
+    git add -A
+    git diff --cached --quiet || "${GIT[@]}" commit -q -m "Fundus v$V_APP"
+    git rev-parse -q --verify "refs/tags/v$V_APP" >/dev/null || "${GIT[@]}" tag -a "v$V_APP" -m "Fundus v$V_APP"
+    git push -q origin main "refs/tags/v$V_APP" || die "Push (öffentliches Repository) fehlgeschlagen"
+    say "  öffentliches Repository: v$V_APP$( [[ "$V_APP" == *.0 ]] && echo ' – geht nach Freigabe in den App Store')"
+fi
+
+# --- 6. installer and manifest on "deploy" of the private repository ---------------------------------------
+cd "$REPO"
+git fetch -q origin 2>/dev/null || true
+git checkout -q --orphan fd-deploy 2>/dev/null || { git branch -D fd-deploy -q; git checkout -q --orphan fd-deploy; }
+git rm -rq --cached . >/dev/null 2>&1 || true
+find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp "$INST" fundus_installer.sh
+cp "$STAGE/manifest.json" manifest.json
+git add fundus_installer.sh manifest.json
+"${GIT[@]}" commit -q -m "Fundus v$V_APP (Installer)"
+git push -q -f origin fd-deploy:deploy || die "Push (deploy) fehlgeschlagen"
+git checkout -q -B deploy
+git branch -D fd-deploy -q 2>/dev/null || true
+say "Fertig: v$V_APP liegt bereit – der Server meldet sich per ntfy."

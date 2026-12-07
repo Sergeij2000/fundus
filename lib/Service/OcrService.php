@@ -1,0 +1,1264 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\File;
+use OCP\Files\IRootFolder;
+use OCP\Http\Client\IClientService;
+use OCP\IConfig;
+use OCP\IDBConnection;
+use OCP\ITempManager;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Text recognition for scanned PDFs (1.1.1.71).
+ *
+ * The OCR itself is done by ocrmypdf on the server, behind a small local service
+ * (tools/ocr/fundus_ocr.py, set up with tools/ocr/fundus_ocr_setup.sh): Fundus in a Nextcloud
+ * snap or container cannot start programs of the host, but it can ask a local address. The
+ * setup script tells Nextcloud the address and a shared key (app values ocr_url, ocr_key);
+ * without them – a hosted Nextcloud, say – the admin page does not offer OCR at all.
+ *
+ * The admin switches it on for everyone and picks the languages. Indexing notes PDFs with
+ * little text per page; the background job (OcrJob) looks at each again, sends it to the
+ * service, and saves the answer as a new version of the same file (the original stays in
+ * Nextcloud's version history; the file keeps its date). Pages with text stay as they are.
+ */
+class OcrService {
+	public const ST_QUEUED = 0;
+	public const ST_DONE = 1;
+	public const ST_FAILED = 2;
+	public const ST_HASTEXT = 3;
+	public const ST_SKIPPED = 4;
+	/** Handed to the service, the result not fetched yet (1.1.1.78). */
+	public const ST_SENT = 5;
+
+	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
+	public const SPARSE = 200;
+	public const MAX_BYTES = 300 * 1024 * 1024;
+	public const DEFAULT_LANGS = ['deu', 'eng'];
+	private const MAX_TRIES = 3;
+	/** PDFs handed to the service at a time: it works on one, the next waits there. */
+	// PDFs handed to the service at a time (1.1.1.92, Jo: no progress to be seen): with only 2 the
+	// service idled most of the 5 minutes between two runs – about 24 PDFs an hour at most. The
+	// service takes up to 20.
+	private const MAX_OUT = 16;
+
+	private ?array $infoCache = null;
+
+	public function __construct(
+		private IConfig $config,
+		private IDBConnection $db,
+		private IClientService $http,
+		private IRootFolder $root,
+		private ITempManager $temp,
+		private TextExtractor $extractor,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	// ------------------------------------------------------------------ settings
+
+	/** Address and key set by the setup script: only then is there anything to offer. */
+	public function configured(): bool {
+		return $this->url() !== '' && $this->key() !== '';
+	}
+
+	/** @var array<string,array{0:float,1:string}> */
+	private array $freshCache = [];
+
+	/**
+	 * A setting as it is in the database now (1.1.1.87): a background run lasts minutes and Nextcloud
+	 * keeps the settings it read at its start – switching OCR off or choosing another folder on the
+	 * admin page did not reach a run already going, which then went on adding PDFs of the old folder.
+	 * Read anew at most every 10 seconds.
+	 */
+	private function fresh(string $key, string $default): string {
+		$now = microtime(true);
+		if (isset($this->freshCache[$key]) && $now - $this->freshCache[$key][0] < 10) {
+			return $this->freshCache[$key][1];
+		}
+		$v = null;
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('configvalue')->from('appconfig')
+				->where($qb->expr()->eq('appid', $qb->createNamedParameter('fundus')))
+				->andWhere($qb->expr()->eq('configkey', $qb->createNamedParameter($key)));
+			$r = $qb->executeQuery();
+			$row = $r->fetch();
+			$r->closeCursor();
+			$v = $row === false ? $default : (string)$row['configvalue'];
+		} catch (\Throwable $e) {
+			$v = $this->config->getAppValue('fundus', $key, $default);
+		}
+		$this->freshCache[$key] = [$now, $v];
+		return $v;
+	}
+
+	/** Configured and switched on by the admin. */
+	public function active(): bool {
+		return $this->configured() && $this->fresh('ocr_on', '0') === '1';
+	}
+
+	private function url(): string {
+		$u = rtrim(trim($this->config->getAppValue('fundus', 'ocr_url', '')), '/');
+		return preg_match('#^https?://[^\s]+$#i', $u) ? $u : '';
+	}
+
+	private function key(): string {
+		return trim($this->config->getAppValue('fundus', 'ocr_key', ''));
+	}
+
+	/** The chosen languages (tesseract codes), Deutsch and English unless the admin chose others. */
+	public function langs(): array {
+		$v = trim($this->config->getAppValue('fundus', 'ocr_langs', ''));
+		$l = $v === '' ? self::DEFAULT_LANGS : array_values(array_filter(explode('+', $v), fn ($x) => preg_match('/^[a-z][a-z_]{1,15}$/', $x)));
+		return $l !== [] ? $l : self::DEFAULT_LANGS;
+	}
+
+	/**
+	 * Which PDFs of a user are recognised – each user's own choice in the personal settings
+	 * (1.1.1.97, Jo; before, one folder for all on the admin page): own switch (on by default),
+	 * folders to recognise in ('' in the list = all files, the default) and folders to leave out
+	 * (none by default). Paths in the user's files.
+	 * @return array{on:bool, folders:list<string>, skip:list<string>, oversample:bool}
+	 */
+	public function userScope(string $uid): array {
+		if (isset($this->scopeCache[$uid])) {
+			return $this->scopeCache[$uid];
+		}
+		$f = self::normList($this->config->getUserValue($uid, 'fundus', 'ocr_folders', ''), true);
+		return $this->scopeCache[$uid] = [
+			'on' => $this->config->getUserValue($uid, 'fundus', 'ocr_user_on', '1') === '1',
+			'folders' => $f === [] ? [''] : $f,
+			'skip' => self::normList($this->config->getUserValue($uid, 'fundus', 'ocr_skip', '')),
+			'oversample' => $this->config->getUserValue($uid, 'fundus', 'ocr_oversample', '0') === '1',   // off by default (Jo)
+		];
+	}
+
+	/** @var array<string, array{on:bool, folders:list<string>, skip:list<string>}> */
+	private array $scopeCache = [];
+
+	public static function normFolder(string $f): string {
+		$f = trim(str_replace('\\', '/', $f));
+		$f = '/' . trim((string)preg_replace('#/+#', '/', $f), '/');
+		return $f === '/' ? '' : $f;
+	}
+
+	/**
+	 * @return list<string> the folders of a list written with commas, semicolons or line breaks;
+	 * with $root '/' stays as '' (all files), otherwise it is dropped
+	 */
+	public static function normList(string $s, bool $root = false): array {
+		$out = [];
+		foreach (preg_split('/[,;\n\r]+/', $s) ?: [] as $x) {
+			if (trim($x) === '') {
+				continue;
+			}
+			$f = self::normFolder($x);
+			if (($f !== '' || $root) && !in_array($f, $out, true)) {
+				$out[] = $f;
+			}
+		}
+		return in_array('', $out, true) ? [''] : $out;
+	}
+
+	private static function under(string $path, string $folder): bool {
+		return $folder === '' || $path === $folder || str_starts_with($path, $folder . '/');
+	}
+
+	/** Is this PDF of this user to be recognised? (path relative to the owner's files, starting with "/") */
+	public function inScope(string $uid, string $path): bool {
+		// a failed result kept for looking at (badName) is no scan to recognise
+		if (str_ends_with(mb_strtolower($path, 'UTF-8'), self::BAD_SUFFIX)) {
+			return false;
+		}
+		$sc = $this->userScope($uid);
+		if (!$sc['on']) {
+			return false;
+		}
+		$in = false;
+		foreach ($sc['folders'] as $f) {
+			if (self::under($path, $f)) {
+				$in = true;
+				break;
+			}
+		}
+		if (!$in) {
+			return false;
+		}
+		foreach ($sc['skip'] as $x) {
+			if (self::under($path, $x)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** For the personal settings. */
+	public function userSettings(string $uid): array {
+		$sc = $this->userScope($uid);
+		return ['on' => $sc['on'], 'folders' => array_map(fn ($f) => $f === '' ? '/' : $f, $sc['folders']), 'skip' => $sc['skip'],
+			'oversample' => $sc['oversample'],
+			'adminOn' => $this->active()];
+	}
+
+	/**
+	 * The user's own choice saved; when it changed, this user's waiting PDFs are looked through
+	 * anew at the next run. @return the new settings
+	 */
+	public function saveUser(string $uid, array $p): array {
+		$before = $this->userScope($uid);
+		if (array_key_exists('on', $p)) {
+			$v = $p['on'] === true || $p['on'] === 1 || $p['on'] === '1' || $p['on'] === 'true';
+			$this->config->setUserValue($uid, 'fundus', 'ocr_user_on', $v ? '1' : '0');
+		}
+		if (array_key_exists('oversample', $p)) {
+			$v = $p['oversample'] === true || $p['oversample'] === 1 || $p['oversample'] === '1' || $p['oversample'] === 'true';
+			$this->config->setUserValue($uid, 'fundus', 'ocr_oversample', $v ? '1' : '0');
+		}
+		foreach (['folders' => true, 'skip' => false] as $k => $root) {
+			if (!array_key_exists($k, $p)) {
+				continue;
+			}
+			$raw = is_array($p[$k]) ? implode(',', array_map('strval', $p[$k])) : (string)$p[$k];
+			if (preg_match('#(^|/)\.\.(/|$)#', str_replace('\\', '/', $raw))) {
+				throw new \InvalidArgumentException('invalid folder');
+			}
+			$list = self::normList($raw, true);
+			if (!$root && in_array('', $list, true)) {
+				// "/" left out would mean nothing at all – that is what the switch is for (Jo)
+				throw new \InvalidArgumentException('root not allowed');
+			}
+			$this->config->setUserValue($uid, 'fundus', $k === 'folders' ? 'ocr_folders' : 'ocr_skip',
+				implode("\n", $k === 'folders' ? ($list === [''] ? [] : $list) : $list));
+		}
+		unset($this->scopeCache[$uid]);
+		$now = $this->userScope($uid);
+		unset($now['oversample'], $before['oversample']);   // the size of recognition changes no list
+		if ($now != $before) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete('fundus_ocr')->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+			$qb->executeStatement();
+			$this->config->setAppValue('fundus', 'ocr_backfill', '');
+		}
+		return $this->userSettings($uid);
+	}
+
+	/**
+	 * Small scans recognised larger (1.1.1.83, Jo: a passport photo read "CA3FRH…" for "C3FRH…"):
+	 * the pages are taken at 400 dpi for the recognition; the pictures in the PDF stay as they are.
+	 * Each user's own choice since 1.1.1.98 (Jo; before, the admin's for all), off by default.
+	 */
+	public const OVERSAMPLE = 400;
+
+	public function oversample(string $uid): bool {
+		return $this->userScope($uid)['oversample'];
+	}
+
+	/** What the service says about itself: {service, ocrmypdf, langs}, null if it does not answer. */
+	public function info(int $timeout = 4): ?array {
+		if ($this->infoCache !== null) {
+			return $this->infoCache;
+		}
+		if (!$this->configured()) {
+			return null;
+		}
+		try {
+			$r = $this->http->newClient()->get($this->url() . '/info', [
+				'timeout' => $timeout,
+				'headers' => ['X-Fundus-Key' => $this->key()],
+				'nextcloud' => ['allow_local_address' => true],
+				'http_errors' => false,
+			]);
+			if ($r->getStatusCode() !== 200) {
+				return null;
+			}
+			$d = json_decode((string)$r->getBody(), true);
+			if (!is_array($d) || !isset($d['langs']) || !is_array($d['langs'])) {
+				return null;
+			}
+			return $this->infoCache = ['service' => (string)($d['service'] ?? ''), 'ocrmypdf' => (string)($d['ocrmypdf'] ?? ''), 'jobs' => (int)($d['jobs'] ?? 0),
+				'langs' => array_values(array_map('strval', $d['langs']))];
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** For the admin page; null = no service set up – the page shows no OCR part at all. */
+	public function settings(): ?array {
+		if (!$this->configured()) {
+			return null;
+		}
+		$info = $this->info();
+		return [
+			'on' => $this->config->getAppValue('fundus', 'ocr_on', '0') === '1',
+			'url' => $this->url(),
+			'reachable' => $info !== null,
+			'version' => $info['ocrmypdf'] ?? '',
+			'jobs' => $info['jobs'] ?? 0,
+			'available' => $info['langs'] ?? [],
+			'langs' => $this->langs(),
+			'halt' => $this->halted(),
+			'speed' => $this->speed(),
+			'counts' => $this->counts(),
+			'failedList' => $this->failedList(),
+		];
+	}
+
+	/** Admin changes: on (bool), lang ({code: bool}). @return the new settings */
+	public function save(array $p): array {
+		$this->freshCache = [];
+		if (!$this->configured()) {
+			throw new \InvalidArgumentException('no OCR service');
+		}
+		if (array_key_exists('on', $p)) {
+			$on = $p['on'] === true || $p['on'] === 1 || $p['on'] === '1' || $p['on'] === 'true';
+			$was = $this->config->getAppValue('fundus', 'ocr_on', '0') === '1';
+			$this->config->setAppValue('fundus', 'ocr_on', $on ? '1' : '0');
+			$this->freshCache = [];
+			if ($on) {
+				$this->config->deleteAppValue('fundus', 'ocr_halt');   // switched on again: goes on after a stop
+			}
+			if ($on && !$was) {
+				// the PDFs read before: looked through once by the background job
+				$this->config->setAppValue('fundus', 'ocr_backfill', '');
+			}
+		}
+		if (isset($p['lang']) && is_array($p['lang'])) {
+			$l = $this->langs();
+			foreach ($p['lang'] as $code => $want) {
+				$code = (string)$code;
+				if (!preg_match('/^[a-z][a-z_]{1,15}$/', $code)) {
+					continue;
+				}
+				$want = $want === true || $want === 1 || $want === '1' || $want === 'true';
+				$l = $want ? array_values(array_unique(array_merge($l, [$code]))) : array_values(array_diff($l, [$code]));
+			}
+			if ($l === []) {
+				throw new \InvalidArgumentException('at least one language');
+			}
+			$this->config->setAppValue('fundus', 'ocr_langs', implode('+', $l));
+		}
+		$this->freshCache = [];   // what was just written counts at once
+		return $this->settings() ?? [];
+	}
+
+	// ------------------------------------------------------------------ the list of PDFs
+
+	/** Few letters per page? (the same rule at indexing and before sending) */
+	public static function sparse(string $text, int $pages): bool {
+		$letters = mb_strlen((string)preg_replace('/\s+/u', '', $text));
+		return $letters < self::SPARSE * max(1, $pages);
+	}
+
+	/**
+	 * Indexing read a PDF: little text per page → it waits for OCR (once – unless the file has
+	 * changed since its row was settled).
+	 */
+	public function noteIndexed(int $fileId, string $owner, string $path, string $text, int $pages, int $mtime): void {
+		if (!$this->active() || $pages <= 0 || !$this->inScope($owner, $path) || !self::sparse($text, $pages)) {
+			return;
+		}
+		try {
+			$row = $this->row($fileId);
+			if ($row === null) {
+				$this->db->insertIgnoreConflict('fundus_ocr', ['file_id' => $fileId, 'owner' => $owner, 'state' => self::ST_QUEUED,
+					'tries' => 0, 'mtime' => $mtime, 'updated' => time()]);
+			} elseif ((int)$row['state'] !== self::ST_QUEUED && (int)$row['mtime'] !== $mtime) {
+				$this->setState($fileId, self::ST_QUEUED, null, 0, $mtime);
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: could not note a PDF: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
+	/**
+	 * All users' PDFs by state; sent = of the waiting ones those at the service now, hour = settled
+	 * in the last hour, last = when the last one was recognised (1.1.1.92).
+	 * @return array{queued:int, done:int, failed:int, hastext:int, skipped:int, sent:int, hour:int, last:int}
+	 */
+	public function counts(): array {
+		$c = ['queued' => 0, 'done' => 0, 'failed' => 0, 'hastext' => 0, 'skipped' => 0, 'sent' => 0, 'hour' => 0, 'last' => 0];
+		$names = [self::ST_QUEUED => 'queued', self::ST_SENT => 'queued', self::ST_DONE => 'done', self::ST_FAILED => 'failed', self::ST_HASTEXT => 'hastext', self::ST_SKIPPED => 'skipped'];
+		try {
+			$qb = $this->db->getQueryBuilder();
+			// only files that still exist (1.1.1.82, Jo: deleted ones stayed in the counts)
+			$qb->select('o.state')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_ocr', 'o')
+				->innerJoin('o', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'o.file_id'))->groupBy('o.state');
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$k = $names[(int)$row['state']] ?? null;
+				if ($k !== null) {
+					$c[$k] += (int)$row['n'];
+				}
+				if ((int)$row['state'] === self::ST_SENT) {
+					$c['sent'] = (int)$row['n'];
+				}
+			}
+			$r->closeCursor();
+			$c['hour'] = $this->settledSince(time() - 3600, null);
+			$qb = $this->db->getQueryBuilder();
+			$qb->selectAlias($qb->func()->max('updated'), 'm')->from('fundus_ocr')
+				->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_DONE, IQueryBuilder::PARAM_INT)));
+			$r = $qb->executeQuery();
+			$c['last'] = (int)(($r->fetch() ?: [])['m'] ?? 0);
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+		}
+		return $c;
+	}
+
+	/**
+	 * The failed PDFs for the admin page, newest first (1.1.1.94, Jo): when, whose, where, why and a
+	 * link that opens the Files app in its folder (/f/<id> – works for the owner of the file).
+	 * @return list<array{id:int, owner:string, path:string, t:int, why:string, url:string}>
+	 */
+	public function failedList(int $max = 200): array {
+		$out = [];
+		try {
+			$url = \OCP\Server::get(\OCP\IURLGenerator::class);
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('o.file_id', 'o.owner', 'o.note', 'o.updated', 'd.path')->from('fundus_ocr', 'o')
+				->innerJoin('o', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'o.file_id'))
+				->where($qb->expr()->eq('o.state', $qb->createNamedParameter(self::ST_FAILED, IQueryBuilder::PARAM_INT)))
+				->orderBy('o.updated', 'DESC')->setMaxResults($max);
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$id = (int)$row['file_id'];
+				$out[] = ['id' => $id, 'owner' => (string)$row['owner'], 'path' => (string)$row['path'], 't' => (int)$row['updated'],
+					'why' => (string)($row['note'] ?? ''), 'url' => $url->linkToRoute('files.view.showFile', ['fileid' => $id])];
+			}
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+		}
+		return $out;
+	}
+
+	/** PDFs settled (recognised, had text, failed, skipped) since then – of one owner or of all. */
+	private function settledSince(int $since, ?string $owner): int {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select($qb->func()->count('*'))->from('fundus_ocr')
+				->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_DONE, self::ST_FAILED, self::ST_HASTEXT, self::ST_SKIPPED], IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->gte('updated', $qb->createNamedParameter($since, IQueryBuilder::PARAM_INT)));
+			if ($owner !== null) {
+				$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+			}
+			$r = $qb->executeQuery();
+			$n = (int)$r->fetchOne();
+			$r->closeCursor();
+			return $n;
+		} catch (\Throwable $e) {
+			return 0;
+		}
+	}
+
+	/**
+	 * For the progress display (1.1.1.73): {done, total} of this user's PDFs on the list while some
+	 * still wait; null when nothing waits or OCR is off.
+	 */
+	public function progress(string $uid): ?array {
+		$halt = !$this->active() && $this->configured() ? $this->halted() : null;
+		if (!$this->active() && $halt === null) {
+			return null;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('o.state')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_ocr', 'o')
+				->innerJoin('o', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'o.file_id'))
+				->where($qb->expr()->eq('o.owner', $qb->createNamedParameter($uid)))->groupBy('o.state');
+			$r = $qb->executeQuery();
+			$total = 0;
+			$queued = 0;
+			while ($row = $r->fetch()) {
+				$total += (int)$row['n'];
+				if ((int)$row['state'] === self::ST_QUEUED || (int)$row['state'] === self::ST_SENT) {
+					$queued += (int)$row['n'];
+				}
+			}
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+			return null;
+		}
+		if ($halt !== null) {
+			// stopped after an error (1.1.1.80): the row says so until the admin switches OCR on again
+			return $queued > 0 ? ['done' => $total - $queued, 'total' => $total, 'halted' => true] : null;
+		}
+		// hour: this user's PDFs settled in the last hour – shows that and how fast it goes (1.1.1.92)
+		return $queued > 0 ? ['done' => $total - $queued, 'total' => $total, 'hour' => $this->settledSince(time() - 3600, $uid)] : null;
+	}
+
+	/**
+	 * OCR state of these files for the list and the viewer (1.1.1.79, Jo's "3", failed ones in red):
+	 * file id => ['s' => 'done', 't' => when] or ['s' => 'failed', 'why' => reason]. Shown also after
+	 * OCR was switched off – the text layer stays in the file.
+	 * @param int[] $ids
+	 * @return array<int,array>
+	 */
+	/** A user's PDFs that went through text recognition (filter "OCR", 1.1.1.106). @return array<int,bool> */
+	public function doneOrFailed(string $uid): array {
+		$out = [];
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->from('fundus_ocr')
+				->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_DONE, self::ST_FAILED], IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = true;
+			}
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+		}
+		return $out;
+	}
+
+	public function stateMap(array $ids): array {
+		if ($ids === []) {
+			return [];
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'state', 'updated', 'note')->from('fundus_ocr')
+				->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_DONE, self::ST_FAILED], IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter(array_values(array_unique($ids)), IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			$out = [];
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = (int)$row['state'] === self::ST_DONE
+					? ['s' => 'done', 't' => (int)$row['updated']]
+					: ['s' => 'failed', 'why' => (string)($row['note'] ?? '')];
+			}
+			$r->closeCursor();
+			return $out;
+		} catch (\Throwable $e) {
+			return [];   // no table yet (before the migration): nothing to show
+		}
+	}
+
+	/**
+	 * Stopped after an error (1.1.1.80, Jo: not let loose on all data unchecked): OCR switches itself
+	 * off, the file in question stays as it was, and the admin page says which file and why. Only
+	 * switching it on again on the admin page goes on. @return {t, path, owner, why} or null
+	 */
+	public function halted(): ?array {
+		$h = json_decode($this->config->getAppValue('fundus', 'ocr_halt', ''), true);
+		return is_array($h) ? $h : null;
+	}
+
+	private bool $stopped = false;
+	/** How long ocrmypdf worked on the PDF being fetched (seconds, from the service) and its pages. */
+	private ?float $lastSecs = null;
+	private int $lastPages = 0;
+
+	/** The error: noted at the file, OCR off, the reason kept for the admin page and the log. */
+	private function halt(int $fileId, string $owner, string $why, int $tries, int $mtime, ?\OCP\Files\Node $node = null): void {
+		$this->setState($fileId, self::ST_FAILED, mb_substr($why, 0, 250), $tries, $mtime);
+		$path = '';
+		try {
+			$node = $node ?? ($this->root->getUserFolder($owner)->getById($fileId)[0] ?? null);
+			$path = $node !== null ? (string)$this->root->getUserFolder($owner)->getRelativePath($node->getPath()) : '';
+		} catch (\Throwable $e) {
+		}
+		$this->config->setAppValue('fundus', 'ocr_on', '0');
+		$this->freshCache = [];
+		$this->config->setAppValue('fundus', 'ocr_halt', (string)json_encode(['t' => time(), 'path' => $path, 'owner' => $owner, 'why' => mb_substr($why, 0, 300)]));
+		$this->stopped = true;
+		$this->logger->warning('Fundus OCR stopped after an error – ' . $owner . ':' . $path . ': ' . $why
+			. ' – the file is unchanged; switch OCR on again in the administration settings → Fundus', ['app' => 'fundus']);
+	}
+
+	/**
+	 * "Empty the queue" on the admin page (1.1.1.85, Jo): the waiting PDFs and those handed to the
+	 * service leave the list; the files stay as they are. What the service is working on is given
+	 * up there too. Switching OCR on again later looks through the folder anew. @return how many
+	 */
+	public function clearQueue(): int {
+		$jobs = [];
+		foreach ($this->rows(self::ST_SENT, 1000) as $row) {
+			if ((string)($row['job'] ?? '') !== '') {
+				$jobs[] = (string)$row['job'];
+			}
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_ocr')->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_QUEUED, self::ST_SENT], IQueryBuilder::PARAM_INT_ARRAY)));
+		$n = $qb->executeStatement();
+		if ($this->configured()) {
+			foreach ($jobs as $job) {
+				[$code] = $this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 5]);
+				if ($code === 0) {
+					break;   // the service is not there: it forgets them by itself after a day
+				}
+			}
+		}
+		return $n;
+	}
+
+	/** "Try the failed ones again" on the admin page. @return how many */
+	public function retryFailed(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_ocr')->set('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT))
+			->set('tries', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))->set('note', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
+			->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_FAILED, IQueryBuilder::PARAM_INT)));
+		return $qb->executeStatement();
+	}
+
+	/**
+	 * Once after switching on: the PDFs read before with little text are put on the list. The
+	 * pages are not known here, so every PDF with a short text comes; the job looks at each again.
+	 */
+	private function backfill(): int {
+		$n = 0;
+		$last = 0;
+		do {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('d.file_id', 'd.owner', 'd.mtime', 'd.path')->from('fundus_docs', 'd')
+				->leftJoin('d', 'fundus_ocr', 'o', $qb->expr()->eq('o.file_id', 'd.file_id'))
+				->where($qb->expr()->eq('d.mimetype', $qb->createNamedParameter('application/pdf')))
+				->andWhere($qb->expr()->in('d.status', $qb->createNamedParameter([IndexStore::STATUS_OK, IndexStore::STATUS_NAMEONLY], IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->isNull('o.file_id'))
+				->andWhere($qb->expr()->gt('d.file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->isNull('d.content'),
+					$qb->expr()->lt($qb->func()->octetLength('d.content'), $qb->createNamedParameter(self::SPARSE * 20, IQueryBuilder::PARAM_INT))
+				))
+				->orderBy('d.file_id')->setMaxResults(500);
+			$r = $qb->executeQuery();
+			$rows = $r->fetchAll();
+			$r->closeCursor();
+			foreach ($rows as $row) {
+				$last = (int)$row['file_id'];
+				if (!$this->inScope((string)$row['owner'], (string)$row['path'])) {
+					continue;   // each user's own folders (1.1.1.97)
+				}
+				$n += $this->db->insertIgnoreConflict('fundus_ocr', ['file_id' => $last, 'owner' => (string)$row['owner'],
+					'state' => self::ST_QUEUED, 'tries' => 0, 'mtime' => 0, 'updated' => time()]);
+			}
+		} while (count($rows) === 500);
+		return $n;
+	}
+
+	// ------------------------------------------------------------------ the background work
+
+	/**
+	 * One run of the background job (1.1.1.78): results the service has finished are fetched and
+	 * saved, then new PDFs are handed over – it never waits for ocrmypdf itself (before, a long
+	 * PDF held up all of Nextcloud's background jobs for up to half an hour). @return PDFs handed over
+	 */
+	public function run(float $deadline): int {
+		if (!$this->active()) {
+			return 0;
+		}
+		$this->stopped = false;
+		$this->forgetGone();
+		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {
+			$added = $this->backfill();
+			$this->config->setAppValue('fundus', 'ocr_backfill', '1');
+			if ($added > 0) {
+				$this->logger->info('Fundus OCR: ' . $added . ' PDFs read before are looked at', ['app' => 'fundus']);
+			}
+		}
+		// 1. what the service has finished
+		$out = 0;
+		foreach ($this->rows(self::ST_SENT, 50) as $row) {
+			if ($this->stopped) {
+				return 0;
+			}
+			$r = $this->collect($row);
+			if ($r === 'down') {
+				return 0;
+			}
+			if ($r === 'waiting') {
+				$out++;
+			}
+		}
+		// 2. new PDFs for the service
+		$sent = 0;
+		$seen = [];
+		while (!$this->stopped && $out < self::MAX_OUT && microtime(true) < $deadline) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')->from('fundus_ocr')->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT)))
+				->orderBy('updated')->addOrderBy('file_id')->setMaxResults(1);
+			if ($seen !== []) {
+				$qb->andWhere($qb->expr()->notIn('file_id', $qb->createNamedParameter(array_keys($seen), IQueryBuilder::PARAM_INT_ARRAY)));
+			}
+			$r = $qb->executeQuery();
+			$row = $r->fetch();
+			$r->closeCursor();
+			if ($row === false) {
+				break;
+			}
+			$seen[(int)$row['file_id']] = true;
+			$res = $this->hand($row);
+			if ($res === 'down' || $res === 'busy') {
+				break;
+			}
+			if ($res === 'sent') {
+				$sent++;
+				$out++;
+			}
+		}
+		return $sent;
+	}
+
+	/**
+	 * Rows of files that no longer exist (deleted, or left Fundus' index) go (1.1.1.82): they were
+	 * still counted on the admin page and in the progress bar.
+	 */
+	private function forgetGone(): void {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('o.file_id')->from('fundus_ocr', 'o')
+				->leftJoin('o', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'o.file_id'))
+				->where($qb->expr()->isNull('d.file_id'))
+				->andWhere($qb->expr()->neq('o.state', $qb->createNamedParameter(self::ST_SENT, IQueryBuilder::PARAM_INT)))
+				->setMaxResults(1000);
+			$r = $qb->executeQuery();
+			$ids = array_map('intval', array_column($r->fetchAll(), 'file_id'));
+			$r->closeCursor();
+			if ($ids !== []) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('fundus_ocr')->where($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+				$qb->executeStatement();
+			}
+		} catch (\Throwable $e) {
+			// tidied next time
+		}
+	}
+
+	/** @return list<array> rows in one state */
+	private function rows(int $state, int $max): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from('fundus_ocr')->where($qb->expr()->eq('state', $qb->createNamedParameter($state, IQueryBuilder::PARAM_INT)))
+			->orderBy('updated')->setMaxResults($max);
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		return $rows;
+	}
+
+	/** One request to the service. @return [status code, body] – code 0: no answer */
+	private function ask(string $method, string $path, array $opt = []): array {
+		$opt += ['timeout' => 30];
+		$opt['headers'] = ($opt['headers'] ?? []) + ['X-Fundus-Key' => $this->key()];
+		$opt['nextcloud'] = ['allow_local_address' => true];
+		$opt['http_errors'] = false;
+		try {
+			$client = $this->http->newClient();
+			$resp = match ($method) {
+				'POST' => $client->post($this->url() . $path, $opt),
+				'DELETE' => $client->delete($this->url() . $path, $opt),
+				default => $client->get($this->url() . $path, $opt),
+			};
+			$body = isset($opt['sink']) ? '' : (string)$resp->getBody();
+			return [$resp->getStatusCode(), $body];
+		} catch (\Throwable $e) {
+			// an answer with an error status may come as an exception: then it is still an answer
+			$r = method_exists($e, 'getResponse') ? $e->getResponse() : null;
+			if ($r === null) {
+				$this->logger->warning('Fundus OCR: the service does not answer: ' . $e->getMessage(), ['app' => 'fundus']);
+				return [0, ''];
+			}
+			return [(int)$r->getStatusCode(), (string)$r->getBody()];
+		}
+	}
+
+	/** The error text of a service answer. */
+	private static function why(int $code, string $body): string {
+		$d = json_decode($body, true);
+		return mb_substr(is_array($d) ? trim(($d['error'] ?? 'error') . (!empty($d['detail']) ? ': ' . $d['detail'] : '')) : 'HTTP ' . $code, 0, 250);
+	}
+
+	/** A PDF handed over before: finished? Then saved. @return 'done' | 'waiting' | 'down' */
+	private function collect(array $row): string {
+		$fileId = (int)$row['file_id'];
+		$job = (string)($row['job'] ?? '');
+		$tries = (int)$row['tries'];
+		if ($job === '') {
+			$this->setState($fileId, self::ST_QUEUED, null, $tries, 0);
+			return 'done';
+		}
+		[$code, $body] = $this->ask('GET', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
+		if ($code === 0 || $code === 403 || $code >= 500) {
+			if ($code !== 0) {
+				$this->logger->warning('Fundus OCR: service answered ' . $code . ' (' . self::why($code, $body) . ')', ['app' => 'fundus']);
+			}
+			return 'down';
+		}
+		if ($code === 404) {
+			// the service lost it (restarted, or an older service without jobs): handed over again
+			$this->setState($fileId, self::ST_QUEUED, null, $tries, 0);
+			return 'done';
+		}
+		$st = json_decode($body, true);
+		$state = is_array($st) ? (string)($st['state'] ?? '') : '';
+		$this->lastSecs = is_array($st) && isset($st['secs']) ? (float)$st['secs'] : null;
+		if ($state === 'queued' || $state === 'running') {
+			return 'waiting';
+		}
+		if ($state !== 'done') {
+			// ocrmypdf could not read this PDF (e.g. encrypted): only this one fails, OCR goes on (1.1.1.93)
+			$why = 'ocrmypdf: ' . self::why(422, $body);
+			$this->setState($fileId, self::ST_FAILED, mb_substr($why, 0, 250), $tries + 1, (int)$row['mtime']);
+			$this->logger->warning('Fundus OCR: ' . $row['owner'] . ': file ' . $fileId . ': ' . $why, ['app' => 'fundus']);
+			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
+			return 'done';
+		}
+		$out = $this->temp->getTemporaryFile('.pdf');
+		if ($out === false) {
+			return 'waiting';
+		}
+		try {
+			[$code] = $this->ask('GET', '/jobs/' . rawurlencode($job) . '/pdf', ['timeout' => 300, 'sink' => $out]);
+			if ($code === 0) {
+				return 'down';
+			}
+			clearstatcache(true, $out);
+			$head = (string)@file_get_contents($out, false, null, 0, 1024);
+			if ($code !== 200 || filesize($out) < 100 || !str_contains($head, '%PDF')) {
+				$this->halt($fileId, (string)$row['owner'], 'no PDF came back from the OCR service', $tries + 1, (int)$row['mtime']);
+			} else {
+				$this->writeResult($row, $out);
+			}
+			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
+			return 'done';
+		} finally {
+			@unlink($out);
+		}
+	}
+
+	/**
+	 * The PDF with text replaces the file – unless it changed meanwhile, and only when the result is
+	 * plausible (1.1.1.80, Jo): it can be read, has as many pages as the original, is neither far
+	 * smaller nor far larger, and now holds text. Anything else stops OCR (halt) and the file stays
+	 * as it was. No text recognised at all (a photo, an empty page) is no error: the file stays too.
+	 */
+	/**
+	 * Name of the failed result beside the PDF: "Scan.pdf" → "Scan.ocrmypdf_error.pdf" (1.1.1.100,
+	 * Jo: still a PDF that opens with a tap; before "Scan.pdf.ocrmypdf_error")
+	 */
+	public static function badName(string $pdf): string {
+		$base = preg_replace('/\.pdf$/i', '', $pdf) ?? $pdf;
+		return $base . self::BAD_SUFFIX;
+	}
+
+	public const BAD_SUFFIX = '.ocrmypdf_error.pdf';
+
+	/** The failed result beside the PDF (badName); @return its name, null if not possible */
+	private function keepBad(File $node, string $pdf): ?string {
+		try {
+			$dir = $node->getParent();
+			$name = self::badName($node->getName());
+			$this->dropOld($dir, $node->getName());
+			$fh = fopen($pdf, 'rb');
+			if ($fh === false) {
+				return null;
+			}
+			try {
+				if ($dir->nodeExists($name)) {
+					$bad = $dir->get($name);
+					if (!$bad instanceof File) {
+						return null;
+					}
+					$bad->putContent($fh);
+				} else {
+					$dir->newFile($name, $fh);
+				}
+			} finally {
+				if (is_resource($fh)) {
+					fclose($fh);
+				}
+			}
+			return $name;
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: the failed result could not be kept: ' . $e->getMessage(), ['app' => 'fundus']);
+			return null;
+		}
+	}
+
+	/** The failed result under its name before 1.1.1.100 ("Scan.pdf.ocrmypdf_error") goes. */
+	private function dropOld(\OCP\Files\Folder $dir, string $pdfName): void {
+		try {
+			if ($dir->nodeExists($pdfName . '.ocrmypdf_error')) {
+				$dir->get($pdfName . '.ocrmypdf_error')->delete();
+			}
+		} catch (\Throwable $e) {
+		}
+	}
+
+	/** A failed result of an earlier try goes once the PDF is recognised. */
+	private function dropBad(File $node): void {
+		try {
+			$dir = $node->getParent();
+			$name = self::badName($node->getName());
+			if ($dir->nodeExists($name)) {
+				$dir->get($name)->delete();
+			}
+			$this->dropOld($dir, $node->getName());
+		} catch (\Throwable $e) {
+		}
+	}
+
+	private function writeResult(array $row, string $pdf): void {
+		$fileId = (int)$row['file_id'];
+		$owner = (string)$row['owner'];
+		$mtime = (int)$row['mtime'];
+		$tries = (int)$row['tries'];
+		$orig = false;
+		try {
+			$node = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
+			if (!$node instanceof File) {
+				$this->delete($fileId);   // gone meanwhile
+				return;
+			}
+			if ((int)$node->getMTime() !== $mtime) {
+				$this->setState($fileId, self::ST_QUEUED, null, $tries, 0);   // changed: looked at anew
+				return;
+			}
+			// the plausibility check
+			$orig = $this->temp->getTemporaryFile('.pdf');
+			if ($orig === false) {
+				return;   // no room for a copy now: fetched again next time
+			}
+			$src = $node->fopen('r');
+			$dst = fopen($orig, 'wb');
+			if ($src === false || $dst === false) {
+				throw new \RuntimeException('cannot read file');
+			}
+			stream_copy_to_stream($src, $dst);
+			fclose($src);
+			fclose($dst);
+			$why = $this->implausible($orig, $pdf);
+			if ($why === 'notext') {
+				$this->setState($fileId, self::ST_SKIPPED, 'no text recognised', $tries + 1, $mtime);
+				return;
+			}
+			if ($why !== null) {
+				// An implausible result marks this one PDF as failed and OCR goes on (1.1.1.93, Jo: a
+				// much smaller result stopped everything). The file stays unchanged; the result is put
+				// beside it as "<name>.ocrmypdf_error.pdf" to be looked at (badName).
+				$kept = $this->keepBad($node, $pdf);
+				$note = $why . ' – the file is unchanged' . ($kept !== null ? '; the result is kept as ' . $kept : '');
+				$this->setState($fileId, self::ST_FAILED, mb_substr($note, 0, 250), $tries + 1, $mtime);
+				$rel = (string)$this->root->getUserFolder($owner)->getRelativePath($node->getPath());
+				$this->logger->warning('Fundus OCR: ' . $owner . ':' . $rel . ': ' . $note, ['app' => 'fundus']);
+				return;
+			}
+			// the original must be kept by Nextcloud's versions (1.1.1.86, Jo: no older version was
+			// there): without the versions app nothing is replaced
+			$vm = $this->versionManager();
+			$user = $this->ownerUser($owner);
+			if ($vm === null || $user === null) {
+				$this->halt($fileId, $owner, 'Nextcloud versions are not available – the original could not be kept, so the file was not replaced', $tries + 1, $mtime, $node);
+				return;
+			}
+			$origSize = (int)filesize($orig);
+			$want = filesize($pdf);
+			$fh = fopen($pdf, 'rb');
+			try {
+				$node->putContent($fh);   // a new version; the one before stays in the version history
+			} finally {
+				if (is_resource($fh)) {
+					fclose($fh);
+				}
+			}
+			// The file keeps the date of now. (1.1.1.71–85 gave it back its old date: Nextcloud names
+			// versions by date, so the kept original then counted as the current file and vanished
+			// from the version list.)
+			$now = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
+			if (!$now instanceof File || (int)$now->getSize() !== $want) {
+				$this->halt($fileId, $owner, 'the new file has not the expected size after saving – check its version history', $tries + 1, $mtime, $node);
+				return;
+			}
+			// is the original in the version list? If not, it is put back and OCR stops
+			if (!$this->originalKept($vm, $user, $now, $origSize)) {
+				$fh = fopen($orig, 'rb');
+				try {
+					$now->putContent($fh);
+				} finally {
+					if (is_resource($fh)) {
+						fclose($fh);
+					}
+				}
+				$this->halt($fileId, $owner, 'Nextcloud kept no version of the original – the original was put back, the file is unchanged', $tries + 1, (int)$now->getMTime(), $now);
+				return;
+			}
+			$mtime = (int)$now->getMTime();
+			$this->setState($fileId, self::ST_DONE, null, $tries + 1, $mtime);
+			$this->noteSpeed($fileId);
+			$this->dropBad($now);
+		} catch (\OCP\Lock\LockedException $e) {
+			// in use right now: fetched and saved again next time
+			if ($tries + 1 >= self::MAX_TRIES) {
+				$this->halt($fileId, $owner, 'the file stayed locked (in use)', $tries + 1, 0);
+			} else {
+				$this->setState($fileId, self::ST_QUEUED, 'locked', $tries + 1, 0);
+			}
+		} catch (\Throwable $e) {
+			$this->halt($fileId, $owner, 'saving failed: ' . $e->getMessage(), $tries + 1, $mtime);
+			$this->logger->warning('Fundus OCR: ' . $e->getMessage(), ['app' => 'fundus', 'exception' => $e]);
+		} finally {
+			if ($orig !== false) {
+				@unlink($orig);
+			}
+		}
+	}
+
+	/** Time and pages of a recognised PDF, for the speed on the admin page (1.1.1.88). */
+	private function noteSpeed(int $fileId): void {
+		if ($this->lastSecs === null || $this->lastPages <= 0) {
+			return;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_ocr')
+				->set('ms', $qb->createNamedParameter((int)round($this->lastSecs * 1000), IQueryBuilder::PARAM_INT))
+				->set('pages', $qb->createNamedParameter($this->lastPages, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+		} catch (\Throwable $e) {
+			// no column yet (before the migration): nothing to note
+		}
+	}
+
+	/**
+	 * Speed of the last 20 recognised PDFs: {files, pages, secs, perPage} – null when none was timed.
+	 */
+	public function speed(): ?array {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('ms', 'pages')->from('fundus_ocr')
+				->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_DONE, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->isNotNull('ms'))
+				->andWhere($qb->expr()->gt('pages', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+				->orderBy('updated', 'DESC')->setMaxResults(20);
+			$r = $qb->executeQuery();
+			$rows = $r->fetchAll();
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+			return null;
+		}
+		if ($rows === []) {
+			return null;
+		}
+		$ms = array_sum(array_map(fn ($x) => (int)$x['ms'], $rows));
+		$pages = array_sum(array_map(fn ($x) => (int)$x['pages'], $rows));
+		return ['files' => count($rows), 'pages' => $pages, 'secs' => round($ms / 1000, 1), 'perPage' => $pages > 0 ? round($ms / 1000 / $pages, 1) : 0];
+	}
+
+	/** Nextcloud's versions (files_versions), null when that app is off. */
+	protected function versionManager(): ?object {
+		$cls = 'OCA\\Files_Versions\\Versions\\IVersionManager';
+		if (!interface_exists($cls)) {
+			return null;
+		}
+		try {
+			$app = \OCP\Server::get(\OCP\App\IAppManager::class);
+			if (!$app->isEnabledForUser('files_versions')) {
+				return null;
+			}
+			return \OCP\Server::get($cls);
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	protected function ownerUser(string $owner): ?object {
+		try {
+			return \OCP\Server::get(\OCP\IUserManager::class)->get($owner);
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** A version of the file with the original's size, older than the current file? */
+	private function originalKept(object $vm, object $user, File $file, int $origSize): bool {
+		try {
+			foreach ($vm->getVersionsForFile($user, $file) as $v) {
+				if ((int)$v->getSize() === $origSize && (int)$v->getTimestamp() !== (int)$file->getMTime()) {
+					return true;
+				}
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: versions could not be read: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+		return false;
+	}
+
+	/** null = plausible, 'notext' = nothing recognised, else the reason it is not. */
+	private function implausible(string $orig, string $new): ?string {
+		$a = filesize($orig);
+		$b = filesize($new);
+		// smaller is normal: ocrmypdf stores the pictures more compactly – Jo checked results of 19 to
+		// 43 % of the original, all the same to the eye and searchable (1.1.1.102). Only an almost empty
+		// result is suspect.
+		if ($a > 0 && ($b < 1024 || $b < $a * 0.05)) {
+			return sprintf('the result is almost empty (%s instead of %s bytes)', $b, $a);
+		}
+		if ($b > $a * 5 + 5 * 1024 * 1024) {
+			return sprintf('the result is much larger than the original (%s instead of %s bytes)', $b, $a);
+		}
+		try {
+			$exB = $this->extractor->pdf($new);
+		} catch (\Throwable $e) {
+			return 'the result cannot be read: ' . $e->getMessage();
+		}
+		$pagesA = 0;
+		$textA = '';
+		try {
+			$exA = $this->extractor->pdf($orig);
+			$pagesA = (int)($exA['pages'] ?? 0);
+			$textA = (string)($exA['text'] ?? '');
+		} catch (\Throwable $e) {
+			// the original was not readable for Fundus' PDF library: pages not compared
+		}
+		$pagesB = (int)($exB['pages'] ?? 0);
+		$this->lastPages = $pagesB;
+		if ($pagesA > 0 && $pagesB !== $pagesA) {
+			return sprintf('the result has %d pages instead of %d', $pagesB, $pagesA);
+		}
+		$letters = fn (string $t) => mb_strlen((string)preg_replace('/\s+/u', '', $t));
+		if ($letters((string)($exB['text'] ?? '')) < $letters($textA) + 10) {
+			return 'notext';   // (almost) nothing gained
+		}
+		return null;
+	}
+
+	/** A waiting PDF: looked at, then handed to the service. @return 'sent' | 'settled' | 'busy' | 'down' */
+	private function hand(array $row): string {
+		$fileId = (int)$row['file_id'];
+		$owner = (string)$row['owner'];
+		$tries = (int)$row['tries'];
+		try {
+			$node = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
+		} catch (\Throwable $e) {
+			$node = null;
+		}
+		if (!$node instanceof File) {
+			$this->delete($fileId);   // gone
+			return 'settled';
+		}
+		$mtime = (int)$node->getMTime();
+		if ((int)$node->getSize() > self::MAX_BYTES) {
+			$this->setState($fileId, self::ST_SKIPPED, 'too large', $tries, $mtime);
+			return 'settled';
+		}
+		try {
+			$rel = (string)$this->root->getUserFolder($owner)->getRelativePath($node->getPath());
+		} catch (\Throwable $e) {
+			$rel = '';
+		}
+		if (!$this->inScope($owner, $rel)) {
+			$this->delete($fileId);   // moved out of the user's folders meanwhile, or the user switched off
+			return 'settled';
+		}
+		if (!$node->isUpdateable()) {
+			$this->setState($fileId, self::ST_SKIPPED, 'read only', $tries, $mtime);
+			return 'settled';
+		}
+		$in = $this->temp->getTemporaryFile('.pdf');
+		if ($in === false) {
+			return 'busy';
+		}
+		try {
+			$src = $node->fopen('r');
+			$dst = fopen($in, 'wb');
+			if ($src === false || $dst === false) {
+				throw new \RuntimeException('cannot read file');
+			}
+			stream_copy_to_stream($src, $dst);
+			fclose($src);
+			fclose($dst);
+			// looked at again: enough text after all (a PDF read before, or changed since)?
+			try {
+				$ex = $this->extractor->pdf($in);
+				if (!self::sparse((string)($ex['text'] ?? ''), (int)($ex['pages'] ?? 0))) {
+					$this->setState($fileId, self::ST_HASTEXT, null, $tries, $mtime);
+					return 'settled';
+				}
+			} catch (\Throwable $e) {
+				// not readable for Fundus' PDF library – ocrmypdf may still manage
+			}
+			$body = fopen($in, 'rb');
+			try {
+				[$code, $text] = $this->ask('POST', '/jobs?lang=' . rawurlencode(implode('+', $this->langs()))
+					. ($this->oversample($owner) ? '&oversample=' . self::OVERSAMPLE : ''), [
+					'body' => $body,
+					'headers' => ['Content-Type' => 'application/pdf', 'Content-Length' => (string)filesize($in)],
+					'timeout' => 300,
+				]);
+			} finally {
+				if (is_resource($body)) {
+					fclose($body);
+				}
+			}
+			if ($code === 0 || $code === 403 || $code === 404 || $code >= 500) {
+				if ($code !== 0) {
+					$this->logger->warning('Fundus OCR: service answered ' . $code . ' (' . self::why($code, $text)
+						. ($code === 404 ? ' – the OCR service is outdated: run the Fundus installer again' : '') . ')', ['app' => 'fundus']);
+				}
+				return 'down';
+			}
+			if ($code === 429) {
+				return 'busy';   // the service has enough to do
+			}
+			$d = json_decode($text, true);
+			$job = is_array($d) ? (string)($d['id'] ?? '') : '';
+			if ($code !== 202 || $job === '') {
+				$this->halt($fileId, $owner, 'the OCR service refused the PDF: ' . self::why($code, $text), $tries + 1, $mtime, $node);
+				return 'settled';
+			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_ocr')
+				->set('state', $qb->createNamedParameter(self::ST_SENT, IQueryBuilder::PARAM_INT))
+				->set('job', $qb->createNamedParameter($job))
+				->set('mtime', $qb->createNamedParameter($mtime, IQueryBuilder::PARAM_INT))
+				->set('updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			return 'sent';
+		} catch (\Throwable $e) {
+			if ($tries + 1 >= self::MAX_TRIES) {
+				$this->halt($fileId, $owner, 'reading the file failed: ' . $e->getMessage(), $tries + 1, $mtime, $node);
+			} else {
+				$this->setState($fileId, self::ST_QUEUED, mb_substr($e->getMessage(), 0, 250), $tries + 1, $mtime);
+			}
+			$this->logger->warning('Fundus OCR: ' . $e->getMessage(), ['app' => 'fundus', 'exception' => $e]);
+			return 'settled';
+		} finally {
+			@unlink($in);
+		}
+	}
+
+	private function row(int $fileId): ?array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from('fundus_ocr')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$row = $r->fetch();
+		$r->closeCursor();
+		return $row === false ? null : $row;
+	}
+
+	private function setState(int $fileId, int $state, ?string $note, int $tries, int $mtime): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_ocr')
+			->set('state', $qb->createNamedParameter($state, IQueryBuilder::PARAM_INT))
+			->set('note', $qb->createNamedParameter($note, $note === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
+			->set('tries', $qb->createNamedParameter($tries, IQueryBuilder::PARAM_INT))
+			->set('mtime', $qb->createNamedParameter($mtime, IQueryBuilder::PARAM_INT))
+			->set('updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$qb->executeStatement();
+	}
+
+	private function delete(int $fileId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_ocr')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$qb->executeStatement();
+	}
+}

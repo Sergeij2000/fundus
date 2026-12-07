@@ -1,0 +1,696 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Controller;
+
+use OCA\Fundus\AppInfo\Application;
+use OCA\Fundus\Service\ExcludeService;
+use OCA\Fundus\Service\HistoryService;
+use OCA\Fundus\Service\CollectService;
+use OCA\Fundus\Service\PublicLinkService;
+use OCA\Fundus\Service\QueueService;
+use OCA\Fundus\Service\SearchService;
+use OCA\Fundus\Service\StatusService;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\JSONResponse;
+use OCP\App\IAppManager;
+use OCP\IRequest;
+use OCP\IUserSession;
+use Psr\Log\LoggerInterface;
+
+class ApiController extends Controller {
+
+	public function __construct(
+		IRequest $request,
+		private IUserSession $userSession,
+		private SearchService $search,
+		private StatusService $status,
+		private QueueService $queue,
+		private LoggerInterface $logger,
+		private ExcludeService $excludes,
+		private IAppManager $appManager,
+		private HistoryService $history,
+		private PublicLinkService $publicLinks,
+		private CollectService $collector,
+		private \OCP\Files\IRootFolder $root,
+		private \OCP\IL10N $l,
+		private \OCA\Fundus\Service\PropsService $props,
+		private \OCA\Fundus\Service\PinService $pins,
+		private \OCA\Fundus\Service\LangService $lang,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	private function isAdmin(string $uid): bool {
+		try {
+			return \OCP\Server::get(\OCP\IGroupManager::class)->isAdmin($uid);
+		} catch (\Throwable $e) {
+			return false;
+		}
+	}
+
+	/**
+	 * An unexpected fault (a bug, not a wrong input): logged with all details, the person gets a
+	 * readable sentence with a short hint at the fault, to pass on.
+	 */
+	private function internalError(\Throwable $e, string $what): JSONResponse {
+		$this->logger->error('Fundus: ' . $what, ['exception' => $e]);
+		$hint = mb_substr($e->getMessage(), 0, 160);
+		return new JSONResponse(['error' => $this->l->t('An error occurred on the server ({hint}). The details are in the Nextcloud log.', ['hint' => $hint !== '' ? $hint : get_class($e)])],
+			Http::STATUS_INTERNAL_SERVER_ERROR);
+	}
+
+	/**
+	 * The installed version on search and status answers: the app compares it with its own
+	 * and reloads itself after an update, so an old page never talks to new server code.
+	 */
+	private function versioned(JSONResponse $r): JSONResponse {
+		$r->addHeader('X-Fundus-Version', (string)$this->appManager->getAppVersion(Application::APP_ID));
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
+	}
+
+	private function uid(): ?string {
+		return $this->userSession->getUser()?->getUID();
+	}
+
+	#[NoAdminRequired]
+	public function search(string $q = '', string $type = '', string $folder = '', string $tag = '',
+		string $from = '', string $to = '', string $sort = 'score', int $offset = 0, int $limit = 30, string $children = '', string $afield = '', string $album = '', string $at = '',
+		string $fav = ''): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$t0 = microtime(true);
+			$r = new JSONResponse($this->search->search($uid, compact('q', 'type', 'folder', 'tag', 'from', 'to', 'sort', 'offset', 'limit', 'children', 'afield', 'album', 'at', 'fav')));
+			// time spent on the server (the app shows it when its hit count is tapped)
+			$st = ['search;dur=' . round((microtime(true) - $t0) * 1000)];
+			// Counts and sizes (n_…, kb_…) are taken before the access check – they would tell
+			// how many documents of OTHER users match a word. Only admins get them (pentest 1.0.4.7).
+			$counts = $this->isAdmin($uid);
+			foreach ($this->search->timing as $k => $v) {
+				$isCount = str_starts_with($k, 'n_') || str_starts_with($k, 'kb_');
+				if ($isCount && !$counts) {
+					continue;
+				}
+				$st[] = $isCount ? $k . ';desc="' . $v . '"' : $k . ';dur=' . $v;
+			}
+			$r->addHeader('Server-Timing', implode(', ', $st));
+			return $this->versioned($r);
+		} catch (\Throwable $e) {
+			$this->logger->error('Fundus: search failed', ['exception' => $e]);
+			return new JSONResponse(['error' => 'search failed'], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+
+	#[NoAdminRequired]
+	public function status(): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return $this->versioned(new JSONResponse($this->status->status($uid)));
+	}
+
+	/** Queues all files of the current user again ("Re-read my files"). */
+	#[NoAdminRequired]
+	public function rescan(): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		$this->queue->origin = 'button';
+		return new JSONResponse(['queued' => $this->queue->enqueueUser($uid)]);
+	}
+
+	#[NoAdminRequired]
+	public function getExcludes(): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse(['text' => $this->excludes->getText($uid), 'defaults' => ExcludeService::DEFAULTS]);
+	}
+
+	/**
+	 * Saves the list, removes entries it now excludes and queues the user's files again, so
+	 * files that are no longer excluded come (back) in. Unchanged files are skipped quickly.
+	 */
+	#[NoAdminRequired]
+	public function setExcludes(string $text = ''): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			$old = $this->excludes->getText($uid);
+			$this->excludes->setText($uid, $text);
+			return new JSONResponse([
+				// The page then tidies up step by step (cleanupExcludes) and shows the count.
+				'total' => $this->status->status($uid)['docs'],
+				// Only when a pattern was dropped can files come back in – then the page queues the user's files again.
+				'relaxed' => $this->excludes->relaxes($old, $text),
+			]);
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'saving the exclude list failed');
+		}
+	}
+
+	/** One clean-up page after saving the list: checks up to 5 000 entries, removes excluded ones. */
+	#[NoAdminRequired]
+	public function cleanupExcludes(int $after = 0): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			return new JSONResponse($this->excludes->cleanupStep($uid, $after));
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'tidying up excluded entries failed');
+		}
+	}
+
+	/** Search history (same on all devices): newest first. */
+	#[NoAdminRequired]
+	public function getHistory(): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return $this->versioned(new JSONResponse(['items' => $this->history->get($uid)]));
+	}
+
+	/** Remembers a search term; the same term again moves to the top. */
+	#[NoAdminRequired]
+	public function addHistory(string $q = ''): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse(['items' => $this->history->add($uid, $q)]);
+	}
+
+	/** Forgets one search term, or all of them (all=1). */
+	#[NoAdminRequired]
+	public function removeHistory(string $q = '', string $all = ''): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse(['items' => $this->history->remove($uid, $all === '1' ? null : $q)]);
+	}
+
+	/** Public link to one file: read only, no password, valid for 2 days (the app's "share"). */
+	#[NoAdminRequired]
+	public function publicLink(int $fileId = 0): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			return new JSONResponse($this->publicLinks->link($uid, $fileId));
+		} catch (\OCP\Files\NotFoundException $e) {
+			return new JSONResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: public link failed', ['exception' => $e]);
+			$msg = $e instanceof \OCP\Share\Exceptions\GenericShareException ? $e->getHint() : $e->getMessage();
+			return new JSONResponse(['error' => $msg], Http::STATUS_UNPROCESSABLE_ENTITY);
+		}
+	}
+
+	/** Time of the last change to the files (ms); the lists ask for it and refresh when it moves. */
+	#[NoAdminRequired]
+	public function changed(): JSONResponse {
+		if ($this->uid() === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse(['t' => $this->collector->changedAt()]);
+	}
+
+	// ------------------------------------------------------------------------- collecting
+
+	/** Runs $fn for the signed-in user; a usable error message comes back as 422. */
+	private function collectCall(callable $fn): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			return new JSONResponse($fn($uid));
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'collecting failed');
+		}
+	}
+
+	/** Folders collected into lately; page = web pages can be saved on this server. */
+	#[NoAdminRequired]
+	public function collectFolders(): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['folders' => $this->collector->folders($uid), 'base' => CollectService::BASE,
+			'page' => $this->collector->pageAvailable()]);
+	}
+
+	/** One clip: note, link, marked text, web page (main content or whole) or an uploaded document. */
+	#[NoAdminRequired]
+	public function collect(string $folder = '', string $kind = '', string $title = '', string $url = '', string $text = '',
+		string $note = '', string $tags = '', string $html = '', string $name = ''): JSONResponse {
+		// Built here: an arrow function only takes over variables it names itself – compact() inside it saw none.
+		$in = compact('folder', 'kind', 'title', 'url', 'text', 'note', 'tags', 'html', 'name');
+		// md: the text is Markdown already (written in MiniMark); file: the name of a document converted into a clip.
+		// Read like 'pasted' (no typed parameter: the app sends md as a number, a typed string parameter answers 400).
+		$in['md'] = (bool)$this->request->getParam('md', false);
+		$file = $this->request->getParam('file', '');
+		$in['file'] = is_string($file) ? $file : '';
+		// further pages of the article, as the browser loaded them: [{url, html}]
+		$pages = $this->request->getParam('pages', []);
+		$in['pages'] = is_array($pages) ? array_slice($pages, 0, 10) : [];
+		$in['pasted'] = (bool)$this->request->getParam('pasted', false);   // content from the clipboard
+		return $this->collectCall(fn ($uid) => $this->collector->collect($uid, $in));
+	}
+
+	/** A photo the browser cannot read (base64): upright, smaller, its date and place (collect: Photos). */
+	#[NoAdminRequired]
+	public function collectPhoto(string $data = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => $this->collector->photo((string)base64_decode($data, true)));
+	}
+
+	/** Free file name in a folder for an upload (written by the browser via WebDAV). */
+	#[NoAdminRequired]
+	public function collectTarget(string $folder = '', string $name = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => $this->collector->target($uid, $folder, $name));
+	}
+
+	/**
+	 * Does the file with this id still exist for the user (deleted = in the trash bin or gone)? With its
+	 * current place (path, name): moved meanwhile, the index takes the new place over at once (1.0.4.21);
+	 * gone, the user's own entry leaves the index, so the list drops it.
+	 */
+	#[NoAdminRequired]
+	public function exists(int $id = 0): JSONResponse {
+		return $this->collectCall(function ($uid) use ($id) {
+			$home = $this->root->getUserFolder($uid);
+			$node = $id > 0 ? ($home->getById($id)[0] ?? null) : null;
+			if ($node === null) {
+				try {
+					$store = \OCP\Server::get(\OCA\Fundus\Service\IndexStore::class);
+					$doc = $id > 0 ? $store->getDoc($id) : null;
+					if ($doc !== null && (string)$doc['owner'] === $uid) {
+						$store->removeDoc($id);
+						$store->markChanged();
+					}
+				} catch (\Throwable $e) {
+					// the next run cleans up
+				}
+				return ['exists' => false];
+			}
+			try {
+				\OCP\Server::get(\OCA\Fundus\Service\Indexer::class)->recordMove($node, $uid);
+			} catch (\Throwable $e) {
+				// the next run takes it over
+			}
+			$path = $home->getRelativePath($node->getPath());
+			return ['exists' => true, 'path' => (string)$path, 'name' => $node->getName()];
+		});
+	}
+
+	/** A picture from the web, fetched by the server, for the browser to convert (WebP …). */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function collectImage(string $url = '', string $page = ''): Http\Response {
+		$user = $this->userSession->getUser();
+		try {
+			if ($user === null) {
+				throw new \RuntimeException('signed out');
+			}
+			[$bytes, $mime] = $this->collector->webImage($url, $page);
+		} catch (\Throwable $e) {
+			return new Http\Response(Http::STATUS_NOT_FOUND);
+		}
+		$r = new Http\DataDisplayResponse($bytes, Http::STATUS_OK, ['Content-Type' => $mime]);
+		$r->cacheFor(3600, false, true);
+		return $r;
+	}
+
+	/** Pictures the browser converted: into the clip in place of their web addresses. */
+	#[NoAdminRequired]
+	public function collectEmbed(int $fileId = 0, bool $last = true): JSONResponse {
+		$items = $this->request->getParam('items', []);
+		return $this->collectCall(fn ($uid) => $this->collector->embedWeb($uid, $fileId, is_array($items) ? array_slice($items, 0, 60) : [], $last));
+	}
+
+	/** Properties of a Markdown file (front matter): source, author, created, tags. */
+	#[NoAdminRequired]
+	public function getProps(int $id = 0): JSONResponse {
+		return $this->collectCall(fn ($uid) => $this->props->read($uid, $id));
+	}
+
+	/** New tags for a Markdown file; mtime: the state the panel showed (changed meanwhile: refused). */
+	#[NoAdminRequired]
+	public function setTags(int $id = 0, int $mtime = 0): JSONResponse {
+		$tags = $this->request->getParam('tags', []);
+		return $this->collectCall(fn ($uid) => $this->props->setTags($uid, $id, is_array($tags) ? array_slice($tags, 0, 100) : [], $mtime));
+	}
+
+	/** Whether an entry is pinned (the viewer's pin, when it was not opened from the list). */
+	#[NoAdminRequired]
+	public function getPin(int $id = 0): JSONResponse {
+		return $this->collectCall(function ($uid) use ($id) {
+			$rev = \OCA\Fundus\Service\PinService::rev();   // before reading (PinService::rev)
+			return ['pinned' => $this->pins->isPinned($uid, $id), 'rev' => $rev];
+		});
+	}
+
+	/** Pins or unpins an entry (only in Fundus, for this user). */
+	#[NoAdminRequired]
+	public function setPin(int $id = 0): JSONResponse {
+		$on = (bool)$this->request->getParam('on', false);
+		return $this->collectCall(fn ($uid) => $this->pins->set($uid, $id, $on));
+	}
+
+	/**
+	 * The admin's internet switches (Administration settings → Fundus, 1.1.1.37). Admins only: no
+	 * NoAdminRequired – Nextcloud refuses everyone else.
+	 */
+	public function setNetPolicy(): JSONResponse {
+		try {
+			return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->save($this->request->getParams()));
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], 422);
+		}
+	}
+
+	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */
+	public function setOcr(): JSONResponse {
+		try {
+			return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->save($this->request->getParams()));
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], 422);
+		}
+	}
+
+	/** Text recognition: this user's own folders and switch (personal settings → Fundus, 1.1.1.97). */
+	#[NoAdminRequired]
+	public function myOcr(): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->userSettings($uid));
+	}
+
+	#[NoAdminRequired]
+	public function setMyOcr(): JSONResponse {
+		$p = $this->request->getParams();
+		$in = array_intersect_key($p, ['on' => 1, 'folders' => 1, 'skip' => 1, 'oversample' => 1]);
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->saveUser($uid, $in));
+	}
+
+	/** All users' progress, for the admin page while it is open (admins only, 1.1.1.104). */
+	public function allProgress(): JSONResponse {
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\StatusService::class)->allProgress());
+	}
+
+	/** Text recognition: the settings and counts, for the admin page while it is open (admins only). */
+	public function getOcr(): JSONResponse {
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->settings() ?? []);
+	}
+
+	/** Text recognition: the waiting PDFs off the list (admins only, 1.1.1.85). @return the new settings */
+	public function clearOcr(): JSONResponse {
+		$ocr = \OCP\Server::get(\OCA\Fundus\Service\OcrService::class);
+		$ocr->clearQueue();
+		return new JSONResponse($ocr->settings() ?? []);
+	}
+
+	/** Text recognition: the failed PDFs once more (admins only). @return the new settings */
+	public function retryOcr(): JSONResponse {
+		$ocr = \OCP\Server::get(\OCA\Fundus\Service\OcrService::class);
+		$ocr->retryFailed();
+		return new JSONResponse($ocr->settings() ?? []);
+	}
+
+	/** All songs of an album favourites, or none (1.1.1.36): the album's star. @return {favs, count} */
+	#[NoAdminRequired]
+	public function setAlbumPin(string $album = ''): JSONResponse {
+		$on = (bool)$this->request->getParam('on', false);
+		return $this->collectCall(function ($uid) use ($album, $on) {
+			$ids = trim($album) === '' ? [] : $this->search->albumFileIds($uid, trim($album));
+			$n = 0;
+			foreach ($ids as $id) {
+				try {
+					$this->pins->set($uid, $id, $on);
+					$n++;
+				} catch (\InvalidArgumentException $e) {
+					// gone meanwhile
+				}
+			}
+			// ids: every song of the album, now on or off (1.1.1.56: the app's and page's favourites
+			// store takes them with the stand number)
+			return ['favs' => $on ? $n : 0, 'count' => count($ids), 'ids' => array_values(array_map('intval', $ids)), 'on' => $on,
+				'rev' => \OCA\Fundus\Service\PinService::rev()];
+		});
+	}
+
+	/**
+	 * The folders inside one of the user's folders, for the app's folder choice in the filter (the
+	 * Fundus page uses Nextcloud's own file picker). Hidden folders and those the user excluded from
+	 * Fundus are left out.
+	 */
+	#[NoAdminRequired]
+	public function folders(string $path = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($path) {
+			$home = $this->root->getUserFolder($uid);
+			$rel = trim($path, '/');
+			try {
+				$dir = $rel === '' ? $home : $home->get($rel);
+			} catch (\OCP\Files\NotFoundException $e) {
+				throw new \InvalidArgumentException($this->l->t('The folder was not found.'));
+			}
+			if (!$dir instanceof \OCP\Files\Folder) {
+				throw new \InvalidArgumentException($this->l->t('The folder was not found.'));
+			}
+			$here = '/' . trim((string)$home->getRelativePath($dir->getPath()), '/');
+			$names = [];
+			foreach ($dir->getDirectoryListing() as $n) {
+				$name = $n->getName();
+				if (!$n instanceof \OCP\Files\Folder || str_starts_with($name, '.')) {
+					continue;
+				}
+				if ($this->excludes->isExcluded($uid, rtrim($here, '/') . '/' . $name)) {
+					continue;
+				}
+				$names[] = $name;
+			}
+			natcasesort($names);
+			return ['path' => $here === '/' ? '' : $here, 'folders' => array_values($names)];
+		});
+	}
+
+	/** Fundus' language for this user: auto (account and device), de or en (account menu). */
+	#[NoAdminRequired]
+	public function setLang(string $lang = 'auto'): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['choice' => $this->lang->setChoice($uid, $lang)]);
+	}
+
+	/** The tags in use, most used first (suggestions). */
+	#[NoAdminRequired]
+	public function allTags(): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['tags' => $this->props->allTags($uid), 'recent' => $this->props->recentTags($uid)]);
+	}
+
+	/** A file by its path, in the form of a search hit (MiniMark asks to open a linked file). */
+	#[NoAdminRequired]
+	public function fileInfo(string $path = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($path) {
+			try {
+				$n = $this->root->getUserFolder($uid)->get(ltrim($path, '/'));
+			} catch (\OCP\Files\NotFoundException $e) {
+				throw new \InvalidArgumentException('not found');
+			}
+			$isDir = $n instanceof \OCP\Files\Folder;
+			$mime = $isDir ? 'httpd/unix-directory' : (string)$n->getMimetype();
+			return [
+				'fileId' => (int)$n->getId(), 'name' => $n->getName(), 'path' => '/' . ltrim($path, '/'),
+				'type' => $this->search->typeOf($mime, $n->getName()), 'mime' => $mime,
+				'size' => (int)$n->getSize(), 'mtime' => (int)$n->getMTime(),
+			];
+		});
+	}
+
+	/** List preview of a clip: its first picture as a small square JPEG (/api/thumb?id=…&v=mtime). */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function thumb(int $id = 0, int $s = 240): Http\Response {
+		$user = $this->userSession->getUser();
+		$jpg = null;
+		try {
+			// s: the side in pixels (music covers: 240 in the list, larger in the player; 1.1.0.66)
+			$jpg = $user === null ? null : $this->collector->thumb($user->getUID(), $id, $s);
+		} catch (\Throwable $e) {
+			$jpg = null;
+		}
+		if ($jpg === null) {
+			return new Http\Response(Http::STATUS_NOT_FOUND);
+		}
+		$r = new Http\DataDisplayResponse($jpg, Http::STATUS_OK, ['Content-Type' => 'image/jpeg']);
+		$r->cacheFor(31536000, false, true);   // the address carries the file's change time
+		return $r;
+	}
+
+	/** The help (help/help.de.html or help.en.html) in Fundus' language, as HTML for the help sheet. */
+	#[NoAdminRequired]
+	public function help(): JSONResponse {
+		$lang = $this->lang->current() === 'de' ? 'de' : 'en';
+		$f = $this->appManager->getAppPath(Application::APP_ID) . '/help/help.' . $lang . '.html';
+		$html = is_readable($f) ? (string)file_get_contents($f) : '';
+		$html = preg_replace('/<!--.*?-->/s', '', $html) ?? $html;   // the note for whoever edits it
+		return new JSONResponse(['lang' => $lang, 'html' => trim($html)]);
+	}
+
+	/** The place name for a photo's coordinates (OpenStreetMap; only the coordinates are sent). */
+	#[NoAdminRequired]
+	public function geocode(float $lat = 0, float $lon = 0): JSONResponse {
+		return $this->collectCall(function ($uid) use ($lat, $lon) {
+			$geo = \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class);
+			// switched off (the default): nothing leaves the server
+			$p = $geo->enabled($uid) ? $geo->place($lat, $lon) : ['city' => '', 'street' => ''];
+			// place: "Berlin, Beymestraße" (only the city when the street is not known)
+			return ['place' => $p['city'] . ($p['street'] !== '' ? ', ' . $p['street'] : ''), 'city' => $p['city']];
+		});
+	}
+
+	/**
+	 * The (i) panel of a photo or video (1.1.0.17): size, type, date and – for photos – the camera's
+	 * data (TextExtractor::exifDetails), the place name only with "Place names" switched on.
+	 */
+	#[NoAdminRequired]
+	public function exif(int $fileId = 0): JSONResponse {
+		return $this->collectCall(function ($uid) use ($fileId) {
+			$home = $this->root->getUserFolder($uid);
+			$node = $fileId > 0 ? ($home->getById($fileId)[0] ?? null) : null;
+			if (!$node instanceof \OCP\Files\File) {
+				throw new \InvalidArgumentException('not found');
+			}
+			$out = ['name' => $node->getName(), 'size' => (int)$node->getSize(), 'mime' => $node->getMimetype(), 'mtime' => (int)$node->getMTime()];
+			// music: title, artist, album, year and whether there is a cover (1.1.0.66)
+			if (\OCA\Fundus\Service\AudioTags::isAudio((string)$out['mime'], (string)$out['name'])) {
+				$fh = $node->fopen('rb');
+				if ($fh !== false) {
+					try {
+						$t = \OCA\Fundus\Service\AudioTags::read($fh, false);
+						$out += ['title' => $t['title'], 'artist' => $t['artist'], 'album' => $t['album'], 'year' => $t['year'], 'cover' => $t['hasCover']];
+					} finally {
+						fclose($fh);
+					}
+				}
+			}
+			if (str_starts_with((string)$out['mime'], 'image/')) {
+				$fh = null;
+				try {
+					$fh = $node->fopen('r');
+					$out += \OCP\Server::get(\OCA\Fundus\Service\TextExtractor::class)->exifDetails($fh);
+				} catch (\Throwable $e) {
+					// no photo data: size and type only
+				} finally {
+					if (is_resource($fh)) {
+						fclose($fh);
+					}
+				}
+			}
+			if (isset($out['lat'], $out['lon'])) {
+				$geo = \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class);
+				if ($geo->enabled($uid)) {
+					$p = $geo->place((float)$out['lat'], (float)$out['lon']);
+					$out['place'] = $p['city'] . ($p['street'] !== '' ? ', ' . $p['street'] : '');
+				}
+			}
+			return $out;
+		});
+	}
+
+	/** Place names on / off for this user (account dialog, menu). */
+	#[NoAdminRequired]
+	public function setGeocode(bool $on = false): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['on' => \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->setEnabled($uid, $on)]);
+	}
+
+	/** Covers from the internet on / off for this user (account dialog; 1.1.1.8). */
+	#[NoAdminRequired]
+	public function setCovers(bool $on = false): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['on' => \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->setEnabled($uid, $on)]);
+	}
+
+	/** Covers from the internet: the numbers and the albums without a match (account menu; 1.1.1.12). */
+	#[NoAdminRequired]
+	public function coverStats(): JSONResponse {
+		return $this->collectCall(function ($uid) {
+			$oc = \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class);
+			return ['on' => $oc->enabled($uid)] + ($oc->enabled($uid) ? $oc->stats($uid) : []);
+		});
+	}
+
+	/** One album without a match asked for again now (account menu; 1.1.1.12). */
+	#[NoAdminRequired]
+	public function retryCover(string $k = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($k) {
+			$oc = \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class);
+			return ['status' => $oc->enabled($uid) && preg_match('/^[0-9a-f]{32}$/', $k) ? $oc->retry($uid, $k) : 'gone'];
+		});
+	}
+
+	/** The closest answer under an album without a match taken as its cover (account menu; 1.1.1.55). */
+	#[NoAdminRequired]
+	public function takeCover(string $k = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($k) {
+			$oc = \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class);
+			return ['status' => $oc->enabled($uid) && preg_match('/^[0-9a-f]{32}$/', $k) ? $oc->take($uid, $k) : 'gone'];
+		});
+	}
+
+	/** All albums without a match back into the cover search (account menu; 1.1.1.28): the count. */
+	#[NoAdminRequired]
+	public function retryAllCovers(): JSONResponse {
+		return $this->collectCall(function ($uid) {
+			$oc = \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class);
+			return ['n' => $oc->enabled($uid) ? $oc->includeMisses($uid) : 0];
+		});
+	}
+
+	/** An excluded album back into the cover search (account menu; 1.1.1.25). */
+	#[NoAdminRequired]
+	public function includeCover(string $k = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['ok' => preg_match('/^[0-9a-f]{32}$/', $k) === 1
+			&& \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->include($uid, $k)]);
+	}
+
+	/** One album left out of the cover search for good (account menu; 1.1.1.14). */
+	#[NoAdminRequired]
+	public function excludeCover(string $k = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['ok' => preg_match('/^[0-9a-f]{32}$/', $k) === 1
+			&& \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->exclude($uid, $k)]);
+	}
+
+	/** A wrong cover from the internet removed (player); its album is not asked for again. */
+	#[NoAdminRequired]
+	public function forgetCover(int $id = 0): JSONResponse {
+		return $this->collectCall(function ($uid) use ($id) {
+			$root = \OCP\Server::get(\OCP\Files\IRootFolder::class);
+			if ($root->getUserFolder($uid)->getById($id) === []) {
+				return ['ok' => false];   // not one of this user's files
+			}
+			$store = \OCP\Server::get(\OCA\Fundus\Service\IndexStore::class);
+			$doc = $store->getDoc($id);
+			$ak = $doc === null ? null : \OCA\Fundus\Service\SearchService::albumKeyOf(
+				\OCA\Fundus\Service\AudioTags::slots((string)($store->contents([$id])[$id] ?? '')), (string)$doc['path']);
+			if ($ak === null) {
+				return ['ok' => false];
+			}
+			\OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->forget($ak);
+			$store->markChanged();   // the lists show it without the picture
+			return ['ok' => true];
+		});
+	}
+}

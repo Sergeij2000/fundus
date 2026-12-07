@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniMark – Seitenansicht</title>
+<!-- MiniMark: Seitenansicht, Druck und PDF (Etappe 5, 1.3.0.9; eigener Seitenumbruch seit 1.3.6.22, vorher Paged.js).
+     Die App (index.html) lädt diese Seite in einen Rahmen (bzw. die Desktop-App in ein verstecktes Fenster
+     für „PDF sichern“) und ruft mmRender({html, css, pg}) auf. Es wird nichts aus dem Netz geladen. -->
+<style>
+@media screen{
+  html,body{margin:0;background:var(--mmdesk,#8d8a85)}
+  /* Zoom wie im Editor; ist Platz für zwei Seiten, stehen sie nebeneinander (1.3.0.25) */
+  #mmPages{display:flex;flex-flow:row wrap;justify-content:center;align-items:flex-start;gap:26px 22px;padding:22px 16px 40px;margin:0 auto;zoom:var(--mmz,1);box-sizing:border-box}
+  .mmpage{box-shadow:0 0 0 1px rgba(0,0,0,.12),0 4px 18px rgba(0,0,0,.35)}
+  /* page number under each page (Jo, test 1.3.6.22: documents without page numbers in the footer) – not printed */
+  #mmPages .mmpage{overflow:visible;contain:layout;clip-path:inset(-24px -24px -26px -24px)} .mmpage::after{content:attr(data-page-number);position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:5px;padding:1px 8px;border-radius:9px;background:rgba(255,255,255,.88);text-align:center;font:600 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#333;pointer-events:none}
+  a:focus{outline:none}   /* kein Fokusrahmen am angeklickten Link (1.3.0.31) */
+  .mmflash{outline:2px solid transparent;outline-offset:4px;border-radius:4px;animation:mmflash 2.8s ease-in-out}
+  @keyframes mmflash{0%{outline-color:transparent}15%,70%{outline-color:#d38935}100%{outline-color:transparent}}
+  ::highlight(mmsr){background:#ffe58a;color:inherit} ::highlight(mmsrc){background:#ff9f43;color:inherit}
+  sup[data-fn]{cursor:pointer}
+  #mmWait{position:fixed;inset:0;display:grid;place-items:center;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff}
+}
+/* a page: paper with the text area and the header/footer bands in the margins */
+.mmpage{position:relative;flex:none;overflow:hidden;background:#fff;box-sizing:border-box;contain:layout paint}
+.mmpage *{box-sizing:border-box}
+.mmarea{position:absolute}
+#mmPages.mmbuild{display:block}   /* while the pages are built: no flex layout of all pages after each new one */
+.mmhf{position:absolute;display:grid;grid-template-rows:100%;grid-template-columns:repeat(3,1fr);z-index:1}   /* Kopfzeilentext über einem Logo oben (1.3.2.4) */
+.mmhf>div{display:flex;align-items:center;min-width:0}
+.mmhf>div>div{width:100%}
+/* the measuring copy of the document: laid out once at the width of the text area, never shown */
+#mmFlowBox{position:absolute;left:0;top:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+/* parts of a block that is split over two pages (as CSS fragmentation does) */
+.mmarea [data-split-to]{margin-bottom:unset;padding-bottom:unset}
+.mmarea [data-split-from]{text-indent:unset;margin-top:unset;padding-top:unset;initial-letter:unset}
+.mmarea [data-split-to]:not([data-footnote-call])::after{content:unset}
+.mmarea [data-split-from]:not([data-footnote-call])::before{content:unset}
+.mmarea li[data-split-from]:first-of-type{list-style:none}
+html.mmprinting [data-fndef]::after{display:none!important}   /* ↩ nicht drucken – außerhalb von @media screen (1.3.1.22) */
+@media print{
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{margin:0!important;padding:0!important;background:none!important}
+  #mmWait,.mmrow,#mmFlowBox{display:none!important}   /* .mmrow (Zeilenumbruch „Wie ein Buch“) erzeugte beim Drucken/PDF eine Leerseite (1.3.1.22) */
+  #mmPages{display:block!important;zoom:1!important;padding:0!important;margin:0!important;max-width:none!important}
+  .mmpage{box-shadow:none!important;margin:0!important;break-after:page}
+  .mmpage:last-child{break-after:auto}
+}
+html.mmthin, html.mmthin * { scrollbar-width: thin; scrollbar-color: rgba(128,128,128,.45) transparent; }
+</style>
+<style id="mmPageCss"></style>
+<style id="mmDocCss"></style>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">   <!-- Formeln (1.3.1.7) -->
+</head>
+<body>
+<div id="mmWait"></div>
+<div id="mmPages"></div>
+<div id="mmFlowBox"></div>
+<script>
+// MiniMark embedded in Fundus (its own frame is not the top) on Windows/Linux: thin, quiet scroll bars like Fundus (1.4.0.16)
+if (parent !== top && !/Mac|iPhone|iPad|iPod/.test(navigator.platform || '')) document.documentElement.classList.add('mmthin');
+let mmBusy = null, mmLogo = null, mmCont = '(fortgesetzt)';
+// Höchstens zwei Seiten nebeneinander: Breite des Seitenbereichs auf zwei Seiten begrenzen
+let mmBook = true, mmAnc = null, mmOwn = false;   // mmAnc: Seite, die beim Umschalten „Wie ein Buch“ stehen bleibt (bis zum nächsten Blättern)
+function mmFit() { const pg = document.querySelector('.mmpage'), box = document.getElementById('mmPages'); if (!pg || !box) return;
+  let wMax = 0; for (const x of box.querySelectorAll(':scope>.mmpage')) wMax = Math.max(wMax, x.getBoundingClientRect().width);   // landscape pages among portrait ones: room for the widest
+  // „Wie ein Buch“: nach der ersten Seite ein Zeilenumbruch, dann Paare 2|3, 4|5 …
+  let br = box.querySelector(':scope > .mmrow'); if (mmBook && !br) { br = document.createElement('div'); br.className = 'mmrow'; br.style.cssText = 'flex-basis:100%;height:0;margin:-11px 0'; pg.after(br); } else if (!mmBook && br) br.remove();
+  box.style.maxWidth = Math.ceil(2 * wMax / (+getComputedStyle(document.documentElement).getPropertyValue('--mmz') || 1) + 22 + 32 + 4) + 'px'; }
+function mmZoom(z) { const y = scrollY / Math.max(1, document.documentElement.scrollHeight), z0 = +getComputedStyle(document.documentElement).getPropertyValue('--mmz') || 1;
+  document.documentElement.style.setProperty('--mmz', String(z)); if (z0 !== z) scrollTo(0, y * document.documentElement.scrollHeight);
+  // marks hanging on the page box (end of a split table at the page bottom) follow the table, which rewraps slightly with the zoom (1.3.5.142)
+  if (z0 !== z && document.querySelector('.mmpage>.mmcont')) try { mmContMarks(); } catch {} }
+// Logo auf jeder Seite (1.3.0.21): unten links, mittig oder rechts, oder oben (1.3.2.4)
+function mmLogoOn(pg) {
+  const L = mmLogo; if (!L || !L.src) return;
+  const im = document.createElement('img'); im.src = L.src; im.alt = ''; im.className = 'mmlogo';
+  im.style.cssText = 'position:absolute;z-index:' + (L.top ? 0 : 5) + ';width:auto;max-width:none;' + (L.top ? 'top:' + L.top : 'bottom:' + L.bottom) + ';height:' + L.h + ';' +
+    (L.pos === 'links' ? 'left:' + L.left : L.pos === 'mitte' ? 'left:50%;transform:translateX(-50%)' : 'right:' + L.right);
+  pg.appendChild(im);
+}
+// Geteilte Tabellen (Jo, 1.3.0.70): unten rechts am abgeschnittenen Teil ein Pfeil →, oben links am fortgesetzten Teil ebenfalls (1.3.0.72).
+// Gilt für den Umbruch auf die nächste Seite (data-split-to/-from) und für das Weiterfließen in die nächste
+// Spalte eines zweispaltigen Abschnitts (die Tabelle hat dann mehrere Rechtecke). Die Zeichen liegen frei über der Seite
+// (absolut), damit sie den Umbruch nicht verändern.
+function mmContMarks() {
+  document.querySelectorAll('.mmcont').forEach(m => m.remove());
+  document.querySelectorAll('[data-mmsh]').forEach(c => { c.style.boxShadow = ''; delete c.dataset.mmsh; });
+  for (const pg of document.querySelectorAll('.mmpage')) {
+    const pr = pg.getBoundingClientRect(), k = pr.width / (pg.offsetWidth || 1) || 1;
+    for (const t of pg.querySelectorAll('table')) {
+      // 1.3.0.81: Teile aus den sichtbaren Zeilen bestimmen (Rechtecke der Tabelle lagen teils falsch: Linie unter/in den Zeilen)
+      const groups = [];
+      for (const r of t.rows) { const q = r.getBoundingClientRect(); if (!q.height) continue;
+        let g = groups.find(x => Math.abs(x.l - q.left) < 3); if (!g) { g = { l: q.left, r: q.right, t: q.top, b: q.bottom }; groups.push(g); }
+        g.r = Math.max(g.r, q.right); g.t = Math.min(g.t, q.top); g.b = Math.max(g.b, q.bottom); }
+      if (!groups.length) continue;
+      const fs = 'font:700 calc(' + getComputedStyle(t).fontSize + ' * 1.3)/1 ' + getComputedStyle(t).fontFamily.replace(/"/g, "'");
+      const c = t.querySelector('td,th'), cc = c && getComputedStyle(c), bw = cc ? parseFloat(cc.borderBottomWidth) || parseFloat(cc.borderTopWidth) || 0 : 0,
+        bc = cc ? (parseFloat(cc.borderBottomWidth) ? cc.borderBottomColor : cc.borderTopColor) : '';
+      const tr = t.getBoundingClientRect();
+      // 1.3.0.108 (Jo): Linie und Pfeil hängen an der Tabelle selbst (Schatten in den Zellen der ersten/letzten Zeile, Pfeil in der
+      // Zelle) – vorher frei auf der Seite: bei anderem Zoom bricht der Text leicht anders um, dann stand die Linie unter der Tabelle
+      if (groups.length === 1) {
+        const rows = [...t.rows].filter(r => r.getBoundingClientRect().height), more = t.hasAttribute('data-split-to'), cont = t.hasAttribute('data-split-from');
+        // the marks hang on the table, not on a cell: a positioned cell left thin lines of the page colour around it in rows with a
+        // background (Jo, test 1.3.5.142); the table is a block of its own, so 100 % is its height and left:0 its edge
+        const arrow = (cell, css) => { if (!cell) return; if (getComputedStyle(t).position === 'static') t.style.position = 'relative';
+          const m = document.createElement('span'); m.className = 'mmcont'; m.textContent = '→'; m.style.cssText = 'position:absolute;z-index:5;color:#1d1d1f;white-space:nowrap;pointer-events:none;background:none;' + fs + ';' + css.replace(/left:[^;]*/, 'left:0px'); t.appendChild(m); };
+        // Abschlusslinie nur, wo an der Schnittkante keine Linie ist (Tabelle oder Zellen haben dort schon einen Rand: sonst doppelt dick, Jo 1.3.1.3)
+        const tcs = getComputedStyle(t), edge = (row, side) => !row || parseFloat(tcs['border' + side + 'Width']) > 0 || [...row.cells].some(c => c.getBoundingClientRect().width && parseFloat(getComputedStyle(c)['border' + side + 'Width']) > 0);
+        const shade = (row, v) => { if (!bw || !row || edge(row, v ? 'Bottom' : 'Top')) return; for (const c of row.cells) { c.style.boxShadow = 'inset 0 ' + v + bw + 'px 0 ' + bc; c.dataset.mmsh = '1'; } };
+        if (more) { const r = rows[rows.length - 1]; shade(r, '-'); const vc = r ? [...r.cells].filter(x => x.getBoundingClientRect().width) : [], c = vc[vc.length - 1]; if (c) { arrow(c, 'top:calc(100% + 3px);left:' + (-(c.getBoundingClientRect().left - tr.left) / k) + 'px;width:' + (tr.width / k) + 'px;height:9px;font:0/0 a');   // Pfeil über die ganze Tabellenbreite (Jo, 1.3.1.2)
+          const m = t.lastChild, W = Math.max(20, tr.width / k), tbw = parseFloat(tcs.borderBottomWidth) || 0, sw = Math.max(0.6, tbw || bw || 1), col = tbw ? tcs.borderBottomColor : bc && !/rgba\(.*,\s*0\)$|transparent/.test(bc) ? bc : '#1d1d1f';   // Strich wie die Tabellenlinie (Jo, 1.3.1.3) m.textContent = '';   // ein einziger Pfad: Linie und Spitze in gleicher Strichstärke (Jo, 1.3.1.3)
+          m.innerHTML = '<svg width="' + W + '" height="10" viewBox="0 0 ' + W + ' 10" style="display:block;overflow:visible"><path d="M0.6 5 H' + (W - 0.8) + ' M' + (W - 7.5) + ' 1 L' + (W - 0.8) + ' 5 L' + (W - 7.5) + ' 9" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          // should the line not stand right under the table, it hangs on the page instead, at the same place (Jo, test 1.3.5.140:
+          // arrow missing under "Vor dem Start")
+          const box = t.closest('.mmpage'), sr = m.getBoundingClientRect();
+          if (box && (Math.abs(sr.left - tr.left) > 2 || Math.abs(sr.top - tr.bottom) > 20 * k)) { const br = box.getBoundingClientRect(); if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+            m.style.top = ((tr.bottom - br.top) / k + 3) + 'px'; m.style.left = ((tr.left - br.left) / k) + 'px'; box.appendChild(m); } } }
+        if (cont) { const r = rows[0]; shade(r, ''); const c = r ? [...r.cells].find(x => x.getBoundingClientRect().width) : null; if (c) arrow(c, 'bottom:calc(100% + 2px);left:' + (-(c.getBoundingClientRect().left - tr.left) / k) + 'px'); }
+        continue;
+      }
+      groups.forEach((g, i) => {
+        const more = i < groups.length - 1 || t.hasAttribute('data-split-to'), cont = i > 0 || t.hasAttribute('data-split-from');
+        const L = groups.length > 1 ? g.l : Math.min(g.l, tr.left), Rr = groups.length > 1 ? g.r : Math.max(g.r, tr.right), W = (Rr - L) / k;
+        const x = v => ((v - pr.left) / k) + 'px', y = v => ((v - pr.top) / k) + 'px';
+        if (more) mmMark(pg, '→', 'top:calc(' + y(g.b) + ' + 2px);right:' + ((pr.right - Rr) / k) + 'px;' + fs);
+        if (more && bw) mmMark(pg, '', 'left:' + x(L) + ';top:calc(' + y(g.b) + ' - ' + bw + 'px);width:' + W + 'px;height:' + bw + 'px;background:' + bc);
+        if (cont) { mmMark(pg, '→', 'bottom:calc(' + ((pr.bottom - g.t) / k) + 'px + 2px);left:' + x(L) + ';' + fs);
+          if (bw) mmMark(pg, '', 'left:' + x(L) + ';top:' + y(g.t) + ';width:' + W + 'px;height:' + bw + 'px;background:' + bc); }
+      });
+    }
+  }
+}
+// Kopie der Kopfzeile für den fortgesetzten Teil, mit „(fortgesetzt)“ kursiv hinter dem ersten Text (Jo, 1.3.0.73)
+function mmRepHead(th) {
+  const h = th.cloneNode(true); h.dataset.mmrep = '1';   // a repeated head: not searched (the hits count as in the editor)
+  for (const e of [h, ...h.querySelectorAll('*')]) { e.removeAttribute('data-ref'); e.removeAttribute('data-split-from'); e.removeAttribute('data-split-to'); e.removeAttribute('data-mmr'); e.removeAttribute('data-mmq'); e.removeAttribute('id'); }
+  const c = [...h.querySelectorAll('th,td')].find(x => x.textContent.trim());
+  if (c) { const em = document.createElement('em'); em.className = 'mmrepx'; em.textContent = ' ' + mmCont; em.style.fontWeight = 'normal'; c.appendChild(em); c.classList.remove('thov'); }   // longer now: it wraps in its cell instead of running over the next one (1.3.6.26, Jo: „(fortgesetzt)“ over the right column's title)
+  return h;
+}
+// One rule for both ways of splitting a table (over pages and over the columns of a two-column section): does a later part
+// get the repeated head? Not over rows that only span the whole width (a note below the boxes – Viper „Bei allen Notfällen“,
+// Jo, test 1.3.6.26). o: the whole table, rows: the body rows of the part.
+function mmRepWanted(o, rows) {
+  if (!o.tHead) return false;
+  const nc = Math.max(...[...o.rows].slice(0, 3).map(r => [...r.cells].reduce((a, x) => a + (x.colSpan || 1), 0)));
+  // a one-column table has only full-width rows – it keeps its head (else the boxes of a two-column page lost it)
+  const isW = r => r.cells.length && (r.cells[0].colSpan || 1) >= nc;
+  return nc < 2 || !(rows.some(isW) && rows.every(r => isW(r) || !r.textContent.trim()));
+}
+// ---------- Zweispaltige Abschnitte selbst aufteilen (Jo, 1.3.0.81) ----------
+// Je Seite ein Block mit zwei Spalten nebeneinander; die Höhe jeder Zeile/jedes Blocks wird bei Spaltenbreite gemessen und
+// auf Spalten verteilt, geteilte Tabellen als eigene Teile mit wiederholter Kopfzeile. Seit 1.3.6.22 in einem Durchgang: der
+// Platz auf der Seite ist beim Erreichen des Abschnitts genau bekannt.
+const MM_COLS = '[data-mms]';
+function mmTag(root) {   // Abschnitte, Blöcke, Tabellen und Zeilen nummerieren
+  root.querySelectorAll('table').forEach((t, i) => { t.dataset.mmt = i; [...t.rows].forEach((r, j) => r.dataset.mmq = j); });
+  const ed = root.querySelector('#editor') || root.firstElementChild; if (!ed) return [];
+  const secs = [...ed.children].filter(x => /column-count\s*:\s*2/i.test(x.getAttribute('style') || ''));
+  secs.forEach(mmSplitBlocks);
+  secs.forEach((x, i) => { x.dataset.mms = i; [...x.children].forEach((c, j) => c.dataset.mmc = j); });
+  return secs;
+}
+// Lange Listen und Kästen (z. B. weiße Blöcke aus dem Word-Import) in Teile zerlegen, damit sie zwischen Spalten und Seiten
+// umbrechen können – ein einzelner Block höher als der Platz lief sonst über (Inhalt doppelt, Folgeseite einspaltig) (1.3.2.9)
+function mmSplitList(l) {
+  const li = [...l.children].filter(x => x.tagName === 'LI'); if (li.length < 2 || li.length !== l.children.length) return [l];
+  let n = +(l.getAttribute('start') || 1);
+  // the pieces stand as close as the items of the whole list: list margin only before the first and after the last (1.3.5.138)
+  return li.map((x, i) => { const c = l.cloneNode(false); if (l.tagName === 'OL') c.setAttribute('start', n++); c.appendChild(x.cloneNode(true));
+    if (i) c.style.marginTop = '0'; if (i < li.length - 1) c.style.marginBottom = '0'; return c; });
+}
+let mmBoxN = 0;
+function mmSplitBlocks(sec) {
+  for (const c of [...sec.children]) {
+    if (c.tagName === 'OL' || c.tagName === 'UL') { const parts = mmSplitList(c); if (parts.length > 1) c.replaceWith(...parts); continue; }
+    if (c.tagName !== 'DIV' || c.classList.contains('htmlb') || c.matches('[data-toc],[data-fndef]') || /column-count/i.test(c.getAttribute('style') || '')) continue;
+    const kids = [...c.children]; if (!kids.length || kids.some(k => k.tagName === 'TABLE' || k.tagName === 'DIV')) continue;
+    const pieces = kids.flatMap(k => k.tagName === 'OL' || k.tagName === 'UL' ? mmSplitList(k) : [k.cloneNode(true)]); if (pieces.length < 2) continue;
+    const st = c.getAttribute('style') || '';
+    const bx = String(++mmBoxN);
+    c.replaceWith(...pieces.map((pc, i) => { const w = c.cloneNode(false); if (i) w.removeAttribute('id'); w.dataset.mmbx = bx; w.dataset.mmpc = i;
+      w.setAttribute('style', st + ';display:flow-root' + (i ? ';padding-top:0' : '') + (i < pieces.length - 1 ? ';padding-bottom:0;margin-bottom:0' : '') + (i ? ';margin-top:0' : ''));
+      w.appendChild(pc); return w; }));
+  }
+}
+// heights of the parts of a section at column width, measured beside it in the measuring copy
+function mmMeasure(S) {
+  const cs = getComputedStyle(S), gm = (S.getAttribute('style') || '').match(/column-gap\s*:\s*([^;]+)/i), gp = document.createElement('div');
+  // the gap the built blocks get (mmBuild: the section's column-gap, else 2em) – measured with another gap the columns were
+  // wider than in the result, the text wrapped less and the first block did not fit after the heading (1.3.5.138, Word import)
+  gp.style.cssText = 'position:absolute;visibility:hidden;height:0;width:' + (gm ? gm[1].trim() : '2em'); S.appendChild(gp);
+  // the columns of the built block lie inside the section's padding (1.3.6.22: measured without it the parts came out too low)
+  const gap = gp.getBoundingClientRect().width || parseFloat(cs.columnGap) || 16, colW = Math.max(40, (S.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - gap) / 2); gp.remove();
+  // all parts at once, then read: one layout instead of one per part (1.3.6.22)
+  const M = document.createElement('div'); M.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;column-count:1;width:' + colW + 'px';
+  const src = [...S.children], cl = src.map(ch => { const c = ch.cloneNode(true); M.appendChild(c); return c; });
+  const reps = cl.map(c => { if (c.tagName !== 'TABLE' || !c.tHead) return null; const x = c.cloneNode(false); x.appendChild(mmRepHead(c.tHead)); M.appendChild(x); return x; });
+  S.appendChild(M);
+  const units = [], mg = el => { const c = getComputedStyle(el); return [parseFloat(c.marginTop) || 0, parseFloat(c.marginBottom) || 0]; };
+  src.forEach((ch, i) => { const c = cl[i], [mt, mb] = mg(c);
+    if (ch.matches('.htmlb[data-lk=colbrk]')) units.push({ kind: 'colbrk', j: ch.dataset.mmc });
+    else if (c.tagName === 'TABLE') {
+      const body = [...c.rows].filter(r => r.parentElement.tagName !== 'THEAD'), hh = c.tHead ? c.tHead.getBoundingClientRect().height : 0;
+      const rh = body.map(r => r.getBoundingClientRect().height), tot = c.getBoundingClientRect().height, rep = reps[i] ? reps[i].getBoundingClientRect().height : hh;
+      const keep = ch.hasAttribute('data-keep') && ch.dataset.keep !== 'auto' || !!S.closest('.mmkeep');
+      units.push({ kind: 'tbl', j: ch.dataset.mmc, mt, mb, hh, rep, rh, ex: Math.max(0, tot - hh - rh.reduce((a, b) => a + b, 0)), keep });
+    // the first piece of a box (its title line) is not left alone at the bottom of a column either (1.3.6.22)
+    } else units.push({ kind: 'blk', j: ch.dataset.mmc, mt, mb, h: c.getBoundingClientRect().height, head: mmHeadish(c) || ch.dataset.mmpc === '0' && !!ch.nextElementSibling && ch.nextElementSibling.dataset.mmbx === ch.dataset.mmbx });
+  });
+  // the real space between neighbours (margins of a list item inside a one-item list collapse through it: 1.3.6.22)
+  let pr = null; src.forEach((ch, i) => { const r = cl[i].getBoundingClientRect(); if (!r.height && !cl[i].getClientRects().length) return; const u = units.find(x => x.j === ch.dataset.mmc);
+    if (u && pr) u.gap = Math.max(0, r.top - pr.bottom); pr = r; });
+  M.remove();
+  // Was danach bis zum nächsten Seitenumbruch folgt (z. B. die roten Transpondercodes): möglichst noch auf dieselbe Seite (1.3.0.82)
+  let tail = 0; { const M2 = document.createElement('div'); M2.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:' + S.clientWidth + 'px'; const fol = [];
+    for (let n = S.nextElementSibling; n && fol.length < 40; n = n.nextElementSibling) { if (n.classList.contains('mmbrk') || n.matches('[data-mms]')) break; fol.push(n.cloneNode(true)); }
+    fol.forEach(c => M2.appendChild(c)); S.parentElement.appendChild(M2);
+    // margins between the parts as they collapse; none after the last one – the page ends there (Jo, test 1.3.6.28: HR20's
+    // emergency boxes and their closing text fit on one page in Word, the counted bottom margin pushed a box onto the next)
+    let pb = parseFloat(cs.marginBottom) || 0;
+    for (const c of fol) { const [a, b2] = mg(c); tail += c.getBoundingClientRect().height + Math.max(a, pb); pb = b2; if (tail > mmG.H) break; }
+    M2.remove(); }
+  return { H: mmG.H, mtS: 0, gap, units, tail };
+}
+// Verteilen: liefert Spalten mit Teilen {u, a, b} (Tabelle: Zeilen a..b-1) bzw. {u}
+function mmPack(units, capOf, turn) {
+  turn = turn || (() => false);
+  const cols = [[]]; let c = 0, h = 0, lmb = 0, last = -2, cur = -1;
+  // space before a part: the measured one after its neighbour in the document, else the larger margin
+  const need = (ph, mt) => (cols[c].length ? (last === cur - 1 && units[cur].gap !== undefined ? units[cur].gap : Math.max(lmb, mt)) : 0) + ph, room = () => capOf(c) - h;
+  const add = (pc, ph, mt, mb) => { h += need(ph, mt); cols[c].push(pc); lmb = mb; last = cur; };
+  const next = () => { c++; cols[c] = []; h = 0; lmb = 0; last = -2; };
+  const first = u => !u ? 0 : u.kind === 'blk' ? u.h : u.kind === 'tbl' ? u.hh + u.ex + (u.rh[0] || 0) + (u.rh[1] || 0) : 0;
+  for (let n = 0; n < units.length; n++) {
+    const u = units[n]; cur = n;
+    // a column break from Word follows the page layout there; here the column may have filled differently – it only counts
+    // once the column is at least half full (Jo, test 1.3.6.22: one box alone in the left column, three in the right one)
+    if (u.kind === 'colbrk') { if (cols[c].length && h >= capOf(c) * 0.5) next(); continue; }
+    if (u.kind === 'blk') {
+      let ph = u.h; if (u.head && units[n + 1]) ph += Math.max(u.mb, units[n + 1].mt || 0) + first(units[n + 1]);   // Überschrift nie allein unten
+      const nx = units[n + 1]; if (u.head && nx && nx.kind === 'tbl' && turn(c)) ph = u.h + Math.max(u.mb, nx.mt || 0) + nx.hh + nx.ex + nx.rh.reduce((a, b) => a + b, 0);   // Buch: Überschrift mit ihrer Tabelle umblättern (1.3.0.98)
+      if (need(ph, u.mt) > room() && cols[c].length) next();
+      add({ u }, u.h, u.mt, u.mb); continue; }
+    const N = u.rh.length, full = u.hh + u.ex + u.rh.reduce((a, b) => a + b, 0);
+    if (need(full, u.mt) <= room()) { add({ u, a: 0, b: N }, full, u.mt, u.mb); continue; }
+    if (turn(c) && cols[c].length) { next(); if (need(full, u.mt) <= room()) { add({ u, a: 0, b: N }, full, u.mt, u.mb); continue; } }   // Buch: nicht über das Umblättern teilen (1.3.0.98)
+    if (u.keep && full <= capOf(c + 1) - 1) { if (cols[c].length) next(); if (need(full, u.mt) <= room()) { add({ u, a: 0, b: N }, full, u.mt, u.mb); continue; } }
+    let a = 0, fst = true, guard = 0;
+    while (a < N && guard++ < 500) {
+      let ph = (fst ? u.hh : u.rep) + u.ex, take = 0;
+      while (a + take < N && need(ph + u.rh[a + take], u.mt) <= room()) { ph += u.rh[a + take]; take++; }
+      if (take < N - a && N - a - take < 2 && take >= 3) { take--; ph -= u.rh[a + take]; }   // keine einzelne Zeile allein im nächsten Teil
+      if (take < Math.min(2, N - a) && cols[c].length) { next(); continue; }               // Kopfzeile nie (fast) allein
+      if (!take) { take = 1; ph += u.rh[a]; }
+      add({ u, a, b: a + take, fst, lst: a + take >= N }, ph, u.mt, u.mb); a += take; fst = false; if (a < N) next();
+    }
+  }
+  if (!cols[c].length && c) cols.pop();
+  return cols;
+}
+// capAt(k): room for the k-th page block of the section
+function mmLayout(m, capAt, pg0) {
+  const ov = {}, capOf = c => ov[Math.floor(c / 2)] ?? capAt(Math.floor(c / 2));
+  // Buch (1.3.0.98): pg0 = Seitennummer des ersten Blocks; rechte Spalte einer ungeraden (rechten) Seite → danach wird umgeblättert
+  const turn = pg0 ? c => c % 2 === 1 && (pg0 + Math.floor(c / 2)) % 2 === 1 : null;
+  const pack = (u, f) => mmPack(u, f, turn);
+  let cols = pack(m.units, capOf), L = Math.floor((cols.length - 1) / 2);
+  // not a single part alone on the last page of the section (1.3.6.22): the page before gives up a little
+  const onLast = x => { const k = Math.floor((x.length - 1) / 2); return (x[2 * k] || []).length + (x[2 * k + 1] || []).length; };
+  if (L >= 1 && onLast(cols) < 2) for (let red = 8; red < capOf(2 * L - 2) * 0.5; red += 8) { const c0 = capOf(2 * L - 2) - red;
+    const x = pack(m.units, c => Math.floor(c / 2) === L - 1 ? c0 : capOf(c)); if (Math.floor((x.length - 1) / 2) !== L) break;
+    if (onLast(x) >= 2) { cols = x; ov[L - 1] = c0; break; } }
+  // Folgetext (bis zum nächsten Umbruch) soll nicht allein auf einer Seite stehen (Jo, 1.3.0.82)
+  if (m.tail) {
+    const cap = capOf(2 * L), c2 = cap - m.tail - 4;
+    const x = pack(m.units, c => Math.floor(c / 2) === L ? c2 : capOf(c));
+    if (c2 > 40 && x.length <= 2 * L + 2) { cols = x; ov[L] = c2; }
+    else {   // passt nicht: die letzten Teile auf die nächste Seite, zum Text
+      const capN = m.H - m.mtS - 2 - m.tail - 4; let lo = cap * 0.4, hi = cap, best = null;
+      for (let it = 0; it < 16 && hi - lo > 2; it++) { const mid = (lo + hi) / 2;
+        const y = pack(m.units, c => Math.floor(c / 2) === L ? mid : Math.floor(c / 2) === L + 1 ? capN : capOf(c));
+        if (y.length > 2 * L + 2 && y.length <= 2 * L + 4) { best = { y, mid }; lo = mid; } else if (y.length <= 2 * L + 2) hi = mid; else lo = mid; }
+      if (best && capN > 40) { cols = best.y; ov[L] = best.mid; ov[L + 1] = capN; L++; }
+    }
+  }
+  // letzte Seite des Abschnitts: beide Spalten etwa gleich hoch – mit so wenig geteilten Tabellen wie möglich (1.3.6.22: der
+  // volle Platz begann sonst unten noch eine Tabelle, und das Ausgleichen behielt diese Teilung)
+  const lim = 2 * L + 2, cap = capOf(2 * L), nsp = x => x.flat().filter(pc => pc.u.kind === 'tbl' && !(pc.a === 0 && pc.b === pc.u.rh.length)).length;
+  let best = { x: cols, n: nsp(cols) };
+  for (let c2 = cap - 3; c2 >= 20; c2 -= 3) { const x = pack(m.units, c => Math.floor(c / 2) === L ? c2 : capOf(c)); if (x.length > lim) break;
+    const n = nsp(x); if (n <= best.n) best = { x, n }; }
+  cols = best.x;
+  return cols;
+}
+function mmBuild(src, cols, from, at) {   // Abschnitt durch Seiten-Blöcke mit je zwei Spalten ersetzen (ab Block from; at: Teil je data-mmc)
+  const st = (src.getAttribute('style') || '').replace(/column-count\s*:\s*2/i, 'column-count:1'), out = [];
+  for (let k = 0; k * 2 < cols.length; k++) {
+    if (k < (from || 0)) { out.push(null); continue; }
+    const blk = src.cloneNode(false); blk.setAttribute('style', st + ';display:flex;gap:' + (src.dataset.mmgap || '2em') + ';align-items:flex-start');
+    blk.classList.add('mmcols'); blk.dataset.mmk = k; if (k) { blk.classList.add('mmbrk'); blk.removeAttribute('id'); }
+    for (const col of [cols[2 * k] || [], cols[2 * k + 1] || []]) {
+      const d = document.createElement('div'); d.className = 'mmcol';
+      for (const pc of col) {
+        const o = at ? at.get(pc.u.j) : src.querySelector(':scope>[data-mmc="' + pc.u.j + '"]'); if (!o) continue;
+        if (pc.u.kind !== 'tbl' || (pc.a === 0 && pc.b === pc.u.rh.length)) { d.appendChild(o.cloneNode(true)); continue; }
+        const f = o.cloneNode(false), body = [...o.rows].filter(r => r.parentElement.tagName !== 'THEAD');
+        if (!pc.fst) f.removeAttribute('id');
+        const part = body.slice(pc.a, pc.b);
+        if (o.tHead && (pc.fst || mmRepWanted(o, part))) f.appendChild(pc.fst ? o.tHead.cloneNode(true) : mmRepHead(o.tHead));
+        const tb = document.createElement('tbody'); if (o.tBodies[0]) tb.style.backgroundColor = o.tBodies[0].style.backgroundColor; part.forEach(r => tb.appendChild(r.cloneNode(true))); f.appendChild(tb);
+        if (!pc.lst) f.dataset.splitTo = '1'; if (!pc.fst) f.dataset.splitFrom = '1';   // the same marks as a split over pages (arrows, position)
+        d.appendChild(f);
+      }
+      blk.appendChild(d);
+    }
+    out.push(blk);
+  }
+  return out;
+}
+function mmMark(pg, txt, css) {
+    const m = document.createElement('div'); m.className = 'mmcont'; m.textContent = txt;
+    m.style.cssText = 'position:absolute;z-index:5;color:#1d1d1f;white-space:nowrap;pointer-events:none;' + css;
+    pg.appendChild(m);
+}
+// ---------- Wie ein Buch (Jo, 1.3.0.98) ----------
+// Linke Seiten haben gerade Nummern (1 allein, dann 2|3, 4|5 …). Eine Tabelle darf nur auf die gegenüberliegende Seite
+// weiterlaufen: beginnt sie auf einer rechten Seite und läuft über das Umblättern, kommt sie (samt Überschrift davor) auf die
+// nächste – linke – Seite; ist sie länger als eine Doppelseite, wird sie dort weiter geteilt. Umbrüche mit „Auf linker Seite
+// beginnen“ bekommen davor eine Leerseite, wenn sie sonst rechts begännen.
+const mmPgOf = el => +((el && el.closest('.mmpage')) || { dataset: {} }).dataset.pageNumber || 0;
+const mmIsHead = e => !!e && (/^H[1-6]$/.test(e.tagName) || e.tagName === 'DIV' && !e.classList.contains('mmblank') && !!e.lastElementChild && /^H[1-6]$/.test(e.lastElementChild.tagName) && e.textContent.length < 200);   // auch <div align="center"> mit Überschrift
+// a short line all in bold (a title bar of a Word checklist, a bold paragraph) is kept with what follows like a heading (1.3.6.22)
+const mmBoldOnly = el => { const t = el.textContent.trim(); if (!t || t.length > 40 || el.querySelector('img,svg,table,ul,ol,hr')) return false;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { if (!n.data.trim()) continue; const p = n.parentElement; if (!p.closest('strong,b') && +getComputedStyle(p).fontWeight < 600) return false; } return true; };
+const mmHeadish = el => !!el && el.nodeType === 1 && (mmIsHead(el) || /^(P|DIV)$/.test(el.tagName) && !el.classList.contains('mmblank') && mmBoldOnly(el));
+// (a table alone in a wrapper – <div align="center"> of a Word import – counts from its wrapper: else it moved without its heading, 1.3.6.26)
+const mmHeadOf = t => { let h = t; while (!h.previousElementSibling && h.parentElement && h.parentElement.tagName === 'DIV' && !h.parentElement.matches('#editor,.mmcols,.mmcol') && h.parentElement.children.length === 1) h = h.parentElement;
+  while (mmIsHead(h.previousElementSibling)) h = h.previousElementSibling; return h; };
+
+// ---------- Seitenumbruch (1.3.6.22, Jo: „wie schaffen es andere Programme, so schnell zu rendern?“) ----------
+// Bisher stellte Paged.js Element für Element auf die Seite und prüfte jedes Mal, ob es noch passt; zweispaltige Abschnitte
+// und „Wie ein Buch“ brauchten dazu mehrere ganze Durchgänge – ein 400-Seiten-Handbuch rechnete minutenlang. Jetzt wie in einem
+// Textprogramm: das Dokument wird einmal in Breite des Textbereichs gesetzt (die Messkopie), MiniMark liest dort ab, wo jeder
+// Block, jede Zeile und jede Tabellenzeile steht, und teilt Seite für Seite an der letzten erlaubten Stelle, die noch passt.
+// Jede Seite wird danach einmal nachgemessen (z. B. andere Spaltenbreiten im Tabellenteil) und, falls sie überläuft, früher
+// geteilt. Kein weiterer Durchgang, keine Zeitgrenze, bei gleichem Text immer dasselbe Ergebnis.
+// Regeln: Überschrift nicht allein unten; im Absatz mindestens zwei Zeilen unten und oben; Tabellen nur zwischen Zeilen, die
+// Kopfzeile wiederholt, nie allein oder mit nur einer Zeile; „nicht über Seiten teilen“ (break-inside: avoid) hält den Block
+// zusammen, solange er auf eine Seite passt; erzwungene Umbrüche (break-before: page).
+const MM_PX = 96 / 25.4;
+let mmG = null;   // page geometry in px: W, Hp (paper), t, r, b, l (margins), Wc, H (text area), pg (from the app)
+const MM_ATOM = /^(IMG|SVG|VIDEO|CANVAS|IFRAME|HR|OBJECT|EMBED|INPUT|BUTTON|SELECT|TEXTAREA|MATH|AUDIO|PICTURE|BR)$/;
+function mmPaginate(flow, p, pages) {   // pages: the pages so far (areas with another page size are laid out one after the other)
+  const G = mmG, F0 = flow.getBoundingClientRect().top;
+  const R = el => { const r = el.getBoundingClientRect(); return { top: r.top - F0, bottom: r.bottom - F0, h: r.height }; };
+  const CS = el => getComputedStyle(el), px = v => parseFloat(v) || 0;
+  const shown = el => el.nodeType !== 1 || el.getClientRects().length > 0;
+  const idx = n => Array.prototype.indexOf.call(n.parentNode.childNodes, n);
+  const before = n => ({ n: n.parentNode, o: idx(n) }), after = n => ({ n: n.parentNode, o: idx(n) + 1 });
+  const len = n => n.nodeType === 3 ? n.data.length : n.childNodes.length;
+  // a point at the very start or end of a node is the point before or after the node (no empty split parts)
+  const norm = pt => { while (pt.n !== flow) { if (pt.o <= 0) pt = before(pt.n); else if (pt.o >= len(pt.n)) pt = after(pt.n); else break; } return pt; };
+  const inl = n => { if (n.nodeType !== 1) return true; const d = CS(n).display; return d === 'none' || d === 'contents' || d.startsWith('inline'); };
+  const atomInl = n => MM_ATOM.test(n.tagName.toUpperCase()) || n.classList.contains('katex') || CS(n).display !== 'inline';
+  const head = el => mmHeadish(el);
+  // between two siblings: not after a heading, not where the document says avoid
+  const okBetween = (a, b) => !(a && a.nodeType === 1 && (head(a) || /avoid/.test(CS(a).breakAfter))) && !(b && b.nodeType === 1 && /avoid/.test(CS(b).breakBefore));
+  const canSplit = el => {
+    if (MM_ATOM.test(el.tagName.toUpperCase()) || el.matches('.mmcols,.mmtitle,.mmblank,.katex-display,tr,thead,tfoot')) return false;
+    const c = CS(el); if (!/^(block|flow-root|list-item|table)$/.test(c.display)) return false;
+    if (+c.columnCount > 1) return false;
+    // kept whole only when it fits on one page together with its heading – else the heading stood alone on the page before
+    // („Wie ein Buch“ + „Tabellen nicht teilen“, Viper emergency checklist – Jo, test 1.3.6.26)
+    if (/avoid/.test(c.breakInside)) { const h = el.tagName === 'TABLE' ? mmHeadOf(el) : el; if (R(el).h + (h !== el ? Math.max(0, R(el).top - R(h).top) : 0) <= G.H) return false; }
+    return true;
+  };
+  // the bottom of what is visible of a block: a box with border or background as a whole, text down to its letters – the space
+  // below the last line (half the line spacing) may reach into the margin, as it did with Paged.js (1.3.6.22)
+  const inkRg = document.createRange();
+  const inkB = el => { const c = CS(el), r = el.getBoundingClientRect();
+    if (MM_ATOM.test(el.tagName.toUpperCase()) || /^(TABLE|TR|THEAD|TBODY|FIGURE|PRE)$/.test(el.tagName) || px(c.borderBottomWidth) > 0 || (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent') || c.backgroundImage !== 'none' || !/^(block|flow-root|list-item)$/.test(c.display)) return r.bottom;
+    for (let n = el.lastChild; n; n = n.previousSibling) {
+      if (n.nodeType === 3) { if (!n.data.trim()) continue; inkRg.selectNodeContents(n); const q = [...inkRg.getClientRects()].filter(x => x.height > 0); if (q.length) return Math.max(...q.map(x => x.bottom)); continue; }
+      if (n.nodeType !== 1 || !n.getClientRects().length) continue;
+      if (inl(n)) { const q = [...n.getClientRects()].filter(x => x.height > 0); if (q.length) return Math.max(...q.map(x => x.bottom)); continue; }
+      return inkB(n); }
+    return r.bottom; };
+  // what a box split over two pages keeps at the cut: its border and (as a rule) its padding
+  const edgeT = el => { const c = CS(el); return px(c.borderTopWidth) + px(c.paddingTop); }, edgeB = el => { const c = CS(el); return px(c.borderBottomWidth) + px(c.paddingBottom); };
+  // children of a block as items: blocks one by one, inline content as runs of lines
+  const items = E => { const out = []; let run = null;
+    for (const n of E.childNodes) {
+      if (n.nodeType === 8) continue;
+      if (inl(n)) { (run || (run = (out.push({ run: [] }), out[out.length - 1]))).run.push(n); continue; }
+      run = null; out.push({ el: n }); }
+    return out.filter(it => { if (it.el) return true; const r = document.createRange(); r.setStartBefore(it.run[0]); r.setEndAfter(it.run[it.run.length - 1]);
+      const L = [...r.getClientRects()].filter(q => q.height > 0 && q.width > 0).map(q => ({ t: q.top - F0, b: q.bottom - F0 })).sort((a, b) => a.t - b.t);
+      const lines = []; for (const q of L) { const l = lines[lines.length - 1]; if (l && q.t < l.b - 1) l.b = Math.max(l.b, q.b); else lines.push({ t: q.t, b: q.b }); }
+      it.lines = lines; return lines.length > 0; }); };
+  // the first piece of a run that stands at or below y: a character (text node + offset) or an inline object
+  const pointAt = (run, y) => { let res = null; const rg = document.createRange();
+    const walk = n => { if (res) return;
+      if (n.nodeType === 3) { if (!n.data.length) return; rg.selectNodeContents(n); const rs = [...rg.getClientRects()].filter(q => q.height > 0); if (!rs.length) return;
+        if (rs[rs.length - 1].top - F0 < y - 0.5) return;
+        if (rs[0].top - F0 >= y - 0.5) { res = { n, o: 0 }; return; }
+        const top = o => { for (let q = o; q < Math.min(n.data.length, o + 6); q++) { rg.setStart(n, q); rg.setEnd(n, q + 1); const c = [...rg.getClientRects()].filter(x => x.height > 0); if (c.length) return c[0].top - F0; } return -1e9; };
+        let lo = 0, hi = n.data.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (top(mid) >= y - 0.5) hi = mid; else lo = mid + 1; }
+        res = { n, o: lo }; return; }
+      if (n.nodeType !== 1 || !n.getClientRects().length) return;
+      if (atomInl(n)) { if (R(n).top >= y - 0.5) res = before(n); return; }
+      for (const c of n.childNodes) walk(c); };
+    for (const n of run) walk(n);
+    return res ? norm(res) : null; };
+  // break inside a run of lines: the last line that still fits, at least two lines on each side (strict)
+  const lineBrk = (it, ctx, extra) => { const L = it.lines, N = L.length, orph = ctx.strict ? 2 : 1, wid = ctx.strict ? 2 : 1;
+    let k0 = 0; while (k0 < N && L[k0].t < ctx.lo - 0.5) k0++;
+    for (let k = N - wid; k >= k0 + orph && k >= 1; k--) { const y = (L[k - 1].b + L[k].t) / 2;
+      if ((extra ? y : L[k - 1].b) + extra > ctx.limit + 0.5) continue; if (y <= ctx.lo + 1) break;
+      const pt = pointAt(it.run, y); if (pt) return { pt, y, y0: y - ctx.chain }; }
+    return null; };
+  // height of the repeated header row on the next page (with „(continued)“, in the table's column widths)
+  const repH = new WeakMap(), repOf = T => { if (!T.tHead) return 0; if (repH.has(T)) return repH.get(T);
+    const x = T.cloneNode(false); x.removeAttribute('id'); x.appendChild(mmRepHead(T.tHead)); x.dataset.splitFrom = '1'; mmFixCols(x, T); flow.appendChild(x);
+    const h = x.getBoundingClientRect().height; x.remove(); repH.set(T, h); return h; };
+  const tableBrk = (T, ctx, extra) => { const rows = [...T.rows], bb = px(CS(T).borderBottomWidth), hh = repOf(T); let best = null;
+    for (let i = 1; i < rows.length; i++) { const r = rows[i], q = rows[i - 1], rr = R(r);
+      if (R(q).bottom + extra + bb > ctx.limit + 0.5) break;
+      if (rr.top <= ctx.lo + 1 || r.parentElement.tagName === 'THEAD' || q.parentElement.tagName === 'THEAD') continue;
+      if (ctx.strict && (/avoid/.test(CS(r).breakBefore) || /avoid/.test(CS(q).breakAfter))) continue;
+      best = { pt: norm(before(r)), y: rr.top, y0: rr.top - hh - ctx.chain - px(CS(T).borderTopWidth) }; }
+    return best; };
+  // the last allowed break in block E that still fits (ctx: lo = top of the page, limit = its bottom, in the measuring copy)
+  const brk = (E, ctx, extra) => {
+    if (E.tagName === 'TABLE') return tableBrk(E, ctx, extra);
+    let best = null, prev = null;
+    for (const it of items(E)) {
+      const top = it.el ? R(it.el).top : it.lines[0].t, bot = it.el ? R(it.el).bottom : it.lines[it.lines.length - 1].b;
+      if (it.el && !shown(it.el)) continue;
+      if (bot <= ctx.lo + 0.5) { prev = it; continue; }
+      const pv = prev && (prev.el || prev.run[prev.run.length - 1]), nx = it.el || it.run[0];
+      const cand = prev && top > ctx.lo + 1 && (!ctx.strict || okBetween(pv, nx)) ? { pt: norm(before(nx)), y: top, y0: top - (it.el ? px(CS(it.el).marginTop) : 0) - ctx.chain } : null;
+      if (bot + extra <= ctx.limit + 0.5 || it.el && extra === 0 && inkB(it.el) - F0 <= ctx.limit + 0.5) { if (cand) best = cand; prev = it; continue; }
+      if (cand) best = cand;
+      const sub = it.el ? (canSplit(it.el) ? brk(it.el, { ...ctx, chain: ctx.chain + edgeT(it.el) }, extra + edgeB(it.el)) : null) : lineBrk(it, ctx, extra);
+      return sub || best;
+    }
+    return best;
+  };
+  // sections in two columns: built when the page they start on is reached – the room there is known exactly
+  const secs = new Map();
+  const secOf = S => { let st = secs.get(S.dataset.mms); if (st) return st;
+    const g = (S.getAttribute('style') || '').match(/column-gap\s*:\s*([^;]+)/i); S.dataset.mmgap = g ? g[1].trim() : '2em';
+    st = { src: S, m: mmMeasure(S), caps: [], blocks: [] }; secs.set(S.dataset.mms, st);
+    // a section starts on a page only if its first block – a table as a whole, unless it is longer than a page – fits there
+    const u = st.m.units.find(x => x.kind !== 'colbrk'), full = u && u.kind === 'tbl' ? u.hh + u.ex + u.rh.reduce((a, b) => a + b, 0) : 0;
+    st.need = !u ? 0 : u.kind === 'blk' ? u.h : full <= G.H - 2 ? full : u.hh + u.ex + (u.rh[0] || 0) + (u.rh[1] || 0);
+    st.capAt = k => st.caps[k] ?? G.H - 2; return st; };
+  const secBuild = (st, from) => { const lay = mmLayout(st.m, st.capAt, st.pg0); const blocks = mmBuild(st.src, lay, from, st.at || (st.at = new Map([...st.src.children].map(x => [x.dataset.mmc, x])))), old = st.blocks;
+    if (!old.length) { st.src.replaceWith(...blocks); st.blocks = blocks; return; }
+    const at = old[from] || old[old.length - 1]; at.before(...blocks.slice(from)); old.slice(from).forEach(b => b.remove());
+    st.blocks = old.slice(0, from).concat(blocks.slice(from)); };
+  // the break for one page from point A: the last allowed place that fits, or a forced break before it
+  const pageBrk = (A, y0, limit, strict, pageNo, probe) => {
+    const kids = flow.children, ctx = { lo: y0, limit, strict, chain: 0 };
+    let top = A.n === flow ? flow.childNodes[A.o] : A.n; while (top && top.parentNode !== flow) top = top.parentNode;
+    while (top && top.nodeType !== 1) top = top.nextSibling;
+    if (!top) return null;
+    const cont = A.n !== flow;   // the page goes on inside the block it starts with
+    let best = null, prev = null;
+    for (let j = Array.prototype.indexOf.call(kids, top); j < kids.length; j++) {
+      let c = kids[j];
+      if (!shown(c) && !c.matches(MM_COLS)) continue;
+      if ((prev || (cont && j > Array.prototype.indexOf.call(kids, top))) && /^(page|left|right|recto|verso|always)$/.test(CS(c).breakBefore)) return { pt: norm(before(c)), y: R(c).top, y0: R(c).top, forced: c };
+      if (probe && c.matches(MM_COLS) && (!c.classList.contains('mmcols') || R(c).bottom > limit + 0.5)) return best;   // a trial must not rebuild sections
+      if (c.matches(MM_COLS) && !c.classList.contains('mmcols')) {   // section not built yet
+        const st = secOf(c), sTop = prev ? R(c).top : y0, cap = limit - sTop - 2;
+        if (prev && cap < st.need + 4) { if (!strict || okBetween(prev, c)) return { pt: norm(before(c)), y: R(c).top, y0: R(c).top }; return best; }
+        st.caps[0] = cap; st.pg0 = mmBook ? pageNo : 0; secBuild(st, 0); c = kids[j];
+      }
+      if (c.classList.contains('mmcols')) {   // a page block too high for the room left: pack that page with less
+        const st = secs.get(c.dataset.mms);
+        for (let it = 0; st && it < 4; it++) { const rc = R(c), over = rc.bottom - limit; if (over <= 0.5) break;
+          const k = +c.dataset.mmk; st.caps[k] = st.capAt(k) - over - 1;   // the measured parts come out a little higher in the block: less room by the overflow if (st.caps[k + 1] === undefined) st.caps[k + 1] = G.H - 2;
+          secBuild(st, k); c = kids[j]; if (R(c).h >= rc.h - 0.5) break; }   // no lower: a part higher than the page
+      }
+      const r = R(c);
+      if (r.bottom <= y0 + 0.5 && !r.h) { prev = prev || null; continue; }
+      const cand = prev && r.top > y0 + 1 && (!strict || okBetween(prev, c)) ? { pt: norm(before(c)), y: r.top, y0: r.top } : null;
+      if (r.bottom <= limit + 0.5 || inkB(c) - F0 <= limit + 0.5) { if (cand) best = cand; prev = c; continue; }
+      if (cand) best = cand;
+      let sub = canSplit(c) ? brk(c, { ...ctx, chain: edgeT(c) }, edgeB(c)) : null;
+      // book: a table starting on a right page below its top is not split over the turn – it moves (with its heading) to the next page
+      if (sub && mmBook && pageNo % 2 === 1) { let t = sub.pt.n.nodeType === 1 ? sub.pt.n : sub.pt.n.parentNode; t = t && t.closest('table');
+        while (t && t.parentElement && t.parentElement.closest('table') && flow.contains(t.parentElement.closest('table'))) t = t.parentElement.closest('table');
+        if (t && flow.contains(t) && !t.closest('.mmcols') && R(t).top > y0 + 4) { const h = mmHeadOf(t), hy = R(h).top;
+          if (hy > y0 + 1) sub = { pt: norm(before(h)), y: hy, y0: h.parentNode === flow ? hy : hy - px(CS(h).marginTop) }; } }
+      return sub || best;
+    }
+    return { pt: { n: flow, o: flow.childNodes.length }, end: true };
+  };
+  // one page: the copy of the document from A to B, parts split in the middle marked like CSS fragments
+  const chainOf = pt => { const out = []; let n = pt.n.nodeType === 3 ? pt.n.parentNode : pt.n; while (n && n !== flow) { out.unshift(n); n = n.parentNode; } return out; };
+  const cut = (A, B) => { const rg = document.createRange(); rg.setStart(A.n, A.o); rg.setEnd(B.n, B.o);
+    // the copy starts below the nearest common container – the containers above it (table, list, box) are added around it
+    let fr = rg.cloneContents(); for (let n = rg.commonAncestorContainer.nodeType === 3 ? rg.commonAncestorContainer.parentNode : rg.commonAncestorContainer; n && n !== flow; n = n.parentNode) { const w = n.cloneNode(false); w.appendChild(fr); fr = w; }
+    const ed = flow.cloneNode(false); ed.appendChild(fr);
+    const ca = chainOf(A), cb = chainOf(B);
+    const cutT = [];   // the tables split here (not the parts of a two-column section inside the copy, which carry the same marks)
+    let c = ed; ca.forEach((o, d) => { c = c && c.firstChild; if (!c || c.nodeType !== 1) { c = null; return; } c.dataset.splitFrom = '1'; c.removeAttribute('id'); if (c.tagName === 'TABLE') cutT.push(c);
+      if (o.tagName === 'OL' && !o.hasAttribute('reversed')) { const stop = ca[d + 1] || (A.n === o ? o.childNodes[A.o] : null); let k = 0;
+        for (const x of o.children) { if (x === stop || (stop && x.contains(stop))) break; if (x.tagName === 'LI') k++; } c.setAttribute('start', (+(o.getAttribute('start') || 1)) + k); }
+      if (o.tagName === 'TABLE') { const first = c.firstChild;
+        for (const x of o.children) if (/^(COLGROUP|COL)$/.test(x.tagName) && !c.querySelector(':scope>' + x.tagName.toLowerCase())) c.insertBefore(x.cloneNode(true), first);
+        if (o.tHead && !c.tHead && mmRepWanted(o, [...c.querySelectorAll(':scope>tbody>tr,:scope>tr')])) c.insertBefore(mmRepHead(o.tHead), [...c.children].find(x => !/^(COLGROUP|COL|CAPTION)$/.test(x.tagName)) || null); } });
+    c = ed; cb.forEach(() => { c = c && c.lastChild; if (c && c.nodeType === 1) { c.dataset.splitTo = '1'; if (c.tagName === 'TABLE') cutT.push(c); } else c = null; });
+    // a table split over pages keeps the column widths it has as a whole: laid out alone, a part had other widths and other
+    // row heights than measured, and the parts of one table did not line up (1.3.6.22)
+    for (const t of new Set(cutT)) { const o = flow.querySelector('table[data-mmt="' + t.dataset.mmt + '"]'); if (o) mmFixCols(t, o); }
+    return ed; };
+  const colW = new WeakMap();
+  function mmFixCols(t, o) {
+    if ([...o.querySelectorAll(':scope>colgroup>col,:scope>col')].some(x => x.style.width || x.getAttribute('width'))) return;
+    let w = colW.get(o);
+    // the column grid from the edges of all cells (merged and spanning cells included); unclear grid – leave the part as it is
+    if (w === undefined) { w = null; const L = o.getBoundingClientRect().left, xs = [], occ = [];
+      [...o.rows].forEach((r, ri) => { let c = 0; for (const x of r.cells) { while ((occ[ri] || [])[c]) c++;
+        for (let a = 0; a < x.rowSpan; a++) for (let b = 0; b < x.colSpan; b++) (occ[ri + a] = occ[ri + a] || [])[c + b] = 1;
+        c += x.colSpan; const q = x.getBoundingClientRect(); xs.push(q.left - L, q.right - L); } });
+      const n = Math.max(0, ...occ.map(r => r ? r.length : 0)), e = [];
+      for (const x of xs.sort((a, b) => a - b)) if (!e.length || x - e[e.length - 1] > 1.5) e.push(x);
+      if (n && e.length === n + 1) w = { cols: e.slice(1).map((x, i) => x - e[i]), all: o.getBoundingClientRect().width };
+      colW.set(o, w); }
+    if (!w) return;
+    t.querySelectorAll(':scope>colgroup,:scope>col').forEach(x => x.remove());
+    const g = document.createElement('colgroup'); w.cols.forEach(x => { const k = document.createElement('col'); k.style.width = x + 'px'; g.appendChild(k); });
+    t.insertBefore(g, t.firstChild); t.style.tableLayout = 'fixed'; t.style.width = w.all + 'px'; }
+  const box = document.getElementById('mmPages');
+  const newPage = (area) => { const P = document.createElement('div'); P.className = 'mmpage'; P.dataset.pageNumber = pages.length + 1; P.dataset.area = area; P.mmG = G; if (G.cls) P.classList.add(G.cls);
+    P.style.width = G.W + 'px'; P.style.height = G.Hp + 'px';
+    const Ar = document.createElement('div'); Ar.className = 'mmarea'; Ar.style.cssText = 'left:' + G.l + 'px;top:' + G.t + 'px;width:' + G.Wc + 'px;height:' + G.H + 'px';
+    P.appendChild(Ar); box.appendChild(P); pages.push(P); return Ar; };
+  const areaOf = ed => { const e = ed.querySelector(':scope>[class*="mma"]'); const m = e && e.className.match(/\bmma(\d+)\b/); return m ? +m[1] : (pages.length ? +pages[pages.length - 1].dataset.area : 0); };
+  const used = (Ar, ed) => { const t = Ar.getBoundingClientRect().top; let b = 0; for (const ch of ed.children) if (ch.getClientRects().length) b = Math.max(b, inkB(ch) - t); return b; };
+  let A = norm({ n: flow, o: 0 }), y0 = 0, guard = 0;
+  const atEnd = pt => { if (pt.n !== flow) return false; for (let i = pt.o; i < flow.childNodes.length; i++) { const n = flow.childNodes[i]; if (n.nodeType === 1 && (shown(n) || n.matches(MM_COLS)) || n.nodeType === 3 && n.data.trim()) return false; } return true; };
+  while (!atEnd(A) && guard++ < 5000) {
+    const pageNo = pages.length + 1;
+    // book: a break „start on a left page“ gets a blank page before it when it would start on a right one
+    if (mmBook && pageNo > 1 && pageNo % 2 === 1 && A.n === flow && flow.childNodes[A.o] && flow.childNodes[A.o].dataset && flow.childNodes[A.o].dataset.mmleft !== undefined) {
+      const prevArea = +pages[pages.length - 1].dataset.area, Ar = newPage(prevArea), ed = flow.cloneNode(false), d = document.createElement('div'), q = document.createElement('p');
+      d.className = 'mmblank mmauto mma' + prevArea; q.textContent = p.blank || ''; d.appendChild(q); ed.appendChild(d); Ar.appendChild(ed); continue; }
+    let Ar = null;
+    const tryAt = (limit, probe) => { let B = pageBrk(A, y0, limit, true, pageNo, probe) || pageBrk(A, y0, limit, false, pageNo, probe);
+      if (!B && probe) return null;
+      if (!B) { let t = A.n === flow ? flow.childNodes[A.o] : A.n; while (t && t.parentNode !== flow) t = t.parentNode; B = { pt: t ? norm(after(t)) : { n: flow, o: flow.childNodes.length }, y: t ? R(t).bottom : 0, y0: t ? R(t).bottom : 0 }; }
+      const ed = cut(A, B.pt); if (!Ar) Ar = newPage(areaOf(ed)); else { Ar.textContent = ''; Ar.parentNode.dataset.area = areaOf(ed); }
+      Ar.appendChild(ed); const u = used(Ar, ed);
+      return { B, ed, u, limit }; };
+    // the measuring copy predicts the page; the built page is measured once: too high – break earlier; clearly room left (the
+    // prediction was cautious, e.g. padding kept at a cut) – try one break later
+    let r = tryAt(y0 + G.H);
+    for (let tries = 0; tries < 5 && r.u > G.H + 0.5 && !r.B.end; tries++) {
+      if (!r.ed.textContent.trim() && !r.ed.querySelector('img,svg,table,hr')) break;
+      const lim = Math.min(r.limit, r.B.y || r.limit) - (r.u - G.H) - 1; if (lim <= y0 + 4) break;
+      r = tryAt(lim); }
+    if (r.u <= G.H + 0.5 && !r.B.end && !r.B.forced && G.H - r.u > 6) {
+      const q = tryAt(r.limit + (G.H - r.u), true); if (q && q.u <= G.H + 0.5 && (q.B.end || q.B.y > r.B.y + 0.5)) r = q; else { Ar.textContent = ''; Ar.parentNode.dataset.area = areaOf(r.ed); Ar.appendChild(r.ed); } }
+    const B = r.B;
+    if (B.end) break;
+    A = B.pt; y0 = B.y0 ?? B.y;
+  }
+  return pages;
+}
+// header and footer: the six fields of the page (document, area of the page, first page)
+const MM_POS = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'];
+function mmHF(P, n, total) {
+  const G = P.mmG || mmG, spec = G.pg, area = (spec.areas || [])[+P.dataset.area] || {}, S = {};
+  for (const pos of MM_POS) { let v = spec.base[pos] || null; if (n === 1 && spec.firstNone) v = null; if (area.slots && pos in area.slots) v = area.slots[pos]; S[pos] = v; }
+  const bg = area.bg || spec.bg; if (bg) P.style.background = bg;
+  for (const side of ['top', 'bottom']) {
+    const sl = ['left', 'center', 'right'].map(x => S[side + '-' + x]); if (!sl.some(Boolean)) continue;
+    const band = document.createElement('div'); band.className = 'mmhf mmhf-' + side;
+    band.style.cssText = 'left:' + G.l + 'px;width:' + G.Wc + 'px;height:' + (side === 'top' ? G.t : G.b) + 'px;' + side + ':0';
+    sl.forEach(v => { const b = document.createElement('div'); if (v) { b.className = 'on'; b.style.cssText = v.css.replace(/vertical-align\s*:\s*top/i, 'align-items:flex-start');
+        const c = document.createElement('div'); for (const x of v.parts) c.append(x.k === 'p' ? String(n) : x.k === 'n' ? String(total) : x.t); b.appendChild(c); }
+      band.appendChild(b); });
+    P.appendChild(band); }
+}
+// widths of the three fields as Paged.js set them: a field with text gets what it needs, the middle one stays centred
+function mmHFCols(band) {
+  const [L, C, Rt] = band.children, l = L.classList.contains('on'), c = C.classList.contains('on'), r = Rt.classList.contains('on'), st = band.style;
+  if (c) { if (!l && !r) st.gridTemplateColumns = '0 1fr 0';
+    else { st.gridTemplateColumns = 'auto auto 1fr'; const lw = l ? L.offsetWidth : 0, cw = C.offsetWidth, rw = r ? Rt.offsetWidth : 0, p = cw * 100 / (lw + cw + rw || 1);
+      st.gridTemplateColumns = l && r && p <= 40 ? 'repeat(3, 1fr)' : 'minmax(16.66%, 1fr) minmax(33%, ' + p + '%) minmax(16.66%, 1fr)'; } }
+  else if (l && !r) st.gridTemplateColumns = '1fr 0 0';
+  else if (l && r) { st.gridTemplateColumns = 'auto 1fr auto'; const lw = L.offsetWidth, rw = Rt.offsetWidth; st.gridTemplateColumns = 'minmax(16.66%, ' + (lw * 100 / (lw + rw || 1)) + '%) 0 1fr'; }
+  else if (r) st.gridTemplateColumns = '0 0 1fr';
+}
+// rows and cells with their own background lie edge to edge; in the PDF a hairline of the page colour showed between them
+// (Jo, test 1.3.6.22: fine lines in the emergency tables). The table gets the background most of its rows have underneath.
+function mmSeams(root) {
+  const none = c => !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)';
+  for (const t of root.querySelectorAll('table')) {
+    if (!none(getComputedStyle(t).backgroundColor)) continue;
+    const n = {}; let rows = 0;
+    for (const r of t.rows) { rows++; let c = getComputedStyle(r).backgroundColor;
+      if (none(c)) { const cs = [...r.cells].map(x => getComputedStyle(x).backgroundColor); c = cs.length && cs.every(x => x === cs[0]) ? cs[0] : null;
+        if (!none(c)) r.style.backgroundColor = c; }
+      if (!none(c)) n[c] = (n[c] || 0) + 1; }
+    const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    // on the body (as wide as its rows), not the table: under the table's half outer lines it stood out beside a coloured title row (Jo, test 1.3.6.25)
+    if (best && best[1] >= 2 && best[1] * 2 >= rows) for (const b of t.tBodies) b.style.backgroundColor = best[0];
+  }
+}
+window.mmRender = async function (p) {
+  if (mmBusy) await mmBusy.catch(() => {});
+  mmBusy = (async () => {
+    document.getElementById('mmWait').textContent = p.wait || '';
+    mmNative = !!p.native; mmLogo = p.logo || null; mmCont = p.cont || mmCont; mmZoom(1);   /* 1.3.0.82: erst bei 100 % rechnen und messen, Zoom danach */ mmBook = p.book !== false;
+    const pg = p.pg || { w: 210, h: 297, m: [20, 20, 20, 20], base: {}, areas: [] }, [t, r, b, l] = pg.m;
+    // page geometry of an area (landscape areas, 1.3.6.25: an area may have its own page size)
+    const geoOf = a => { const A = (pg.areas || [])[a] || {}, w = A.w || pg.w, h = A.h || pg.h;
+      return { W: w * MM_PX, Hp: h * MM_PX, t: t * MM_PX, r: r * MM_PX, b: b * MM_PX, l: l * MM_PX, Wc: (w - l - r) * MM_PX, H: (h - t - b) * MM_PX, pg, w, h, key: w + 'x' + h }; };
+    mmG = geoOf(0);
+    const sizes = [...new Set([pg.w + 'x' + pg.h, ...(pg.areas || []).map((A, i) => geoOf(i).key)])];
+    // print: each page size its own named page (Chromium prints mixed sizes, the desktop app's PDF too)
+    document.getElementById('mmPageCss').textContent = '@page{size:' + pg.w + 'mm ' + pg.h + 'mm;margin:0}' +
+      (sizes.length > 1 ? sizes.map((k, i) => { const [w, h] = k.split('x'); return '@page mmg' + i + '{size:' + w + 'mm ' + h + 'mm;margin:0}\n@media print{.mmpage.mmg' + i + '{page:mmg' + i + '}}'; }).join('\n') : '');
+    document.getElementById('mmDocCss').textContent = p.css.replace(/@page[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '') +
+      '\n#editor .mmcols{break-inside:avoid;column-count:auto!important}\n#editor .mmcol{flex:1 1 0;min-width:0}\n#editor .mmcol>:first-child{margin-top:0!important}\n#editor .mmcol>:last-child{margin-bottom:0!important}\n';
+    const box = document.getElementById('mmPages'), fb = document.getElementById('mmFlowBox'); box.textContent = '';
+    fb.style.width = mmG.Wc + 'px'; fb.innerHTML = p.html; const flow = fb.querySelector('#editor') || fb;
+    // pictures and fonts first: the measuring copy must have its final heights
+    const imgs = [...flow.querySelectorAll('img')]; imgs.forEach(i => { i.loading = 'eager'; });
+    await Promise.race([Promise.all(imgs.map(i => i.decode ? i.decode().catch(() => {}) : null)), new Promise(z => setTimeout(z, 8000))]);
+    try { await document.fonts.ready; } catch {}
+    mmTag(fb); mmSeams(flow);
+    flow.querySelectorAll('div[data-toc] a[href]').forEach(a => { a.dataset.mmpg = '00'; });   // room for the page number (filled in below)
+    box.classList.add('mmbuild');
+    // runs of areas with the same page size, each laid out in the measuring copy at its own text width
+    const runs = []; let lastA = 0;
+    for (const n of [...flow.childNodes]) { const m = n.nodeType === 1 && n.className && String(n.className).match(/\bmma(\d+)\b/); if (m) lastA = +m[1];
+      const g = geoOf(lastA), R0 = runs[runs.length - 1]; if (R0 && R0.g.key === g.key) R0.nodes.push(n); else runs.push({ g, nodes: [n] }); }
+    const pages = [];
+    if (runs.length > 1) runs.forEach(R => R.nodes.forEach(n => n.remove()));
+    for (const R of runs) { mmG = R.g; if (sizes.length > 1) mmG.cls = 'mmg' + sizes.indexOf(R.g.key);
+      if (runs.length > 1) { fb.style.width = mmG.Wc + 'px'; flow.textContent = ''; R.nodes.forEach(n => flow.appendChild(n)); }
+      flow.style.setProperty('--mmTH', (mmG.H - 4 * MM_PX) + 'px'); mmPaginate(flow, p, pages); }
+    if (!runs.length) mmPaginate(flow, p, pages);
+    mmG = geoOf(0);
+    const total = pages.length;
+    pages.forEach((P, i) => { mmHF(P, i + 1, total); mmLogoOn(P); });
+    pages.forEach(P => P.querySelectorAll('.mmhf').forEach(mmHFCols));
+    for (const x of box.querySelectorAll('.mmph')) x.textContent = x.dataset.ph === 'n' ? total : mmPgOf(x);   // {seite}/{seiten} im Text (1.3.0.99)
+    { const at = {}; for (const el of box.querySelectorAll('.mmarea [id]')) if (!(el.id in at)) at[el.id] = mmPgOf(el);   // Seitenzahlen im Inhaltsverzeichnis
+      for (const a of box.querySelectorAll('div[data-toc] a[href^="#"]')) { let id = a.getAttribute('href').slice(1); try { id = decodeURIComponent(id); } catch {} a.dataset.mmpg = at[id] || ''; } }
+    fb.textContent = '';
+    document.getElementById('mmWait').textContent = '';
+    box.classList.remove('mmbuild');
+    try { mmContMarks(); } catch {}   // erst jetzt sind alle Seiten fertig
+    mmZoom(p.zoom || 1);
+    mmFit(); return total;
+  })();
+  return mmBusy;
+};
+// Verbindung zur App (Rahmen): Nachrichten statt direkter Aufrufe – das geht auch, wenn der Browser
+// Rahmen und App als getrennte Herkunft behandelt (Desktop-App mit file://).
+addEventListener('message', async e => {
+  if (e.source !== parent || parent === window) return;   // nur die App selbst darf hier etwas anzeigen lassen
+  const d = e.data || {};
+  if (d.mmRender) {
+    let total = 0, err = '';
+    try { total = await mmRender(d.mmRender); } catch (x) { err = String(x && x.message || x); }
+    const pages = {}; try { for (const el of document.querySelectorAll('.mmpage [id]')) if (!(el.id in pages)) pages[el.id] = mmPgOf(el); } catch {}   // Seite je Sprungziel – für das Inhaltsverzeichnis im Word-Export (1.3.3.15)
+    e.source && e.source.postMessage({ mmPaged: 'done', total, err, id: d.id, pages }, '*');
+  } else if (d.mmPrint) { mmPrintMode(true); window.print(); setTimeout(() => mmPrintMode(false), 500); }   /* Druckfassung ohne ↩ (1.3.1.21) */
+  else if (d.mmScroll !== undefined) scrollTo(0, d.mmScroll);
+  else if (d.mmGoto) mmGoto(d.mmGoto);
+  else if (d.mmZoom) mmZoom(+d.mmZoom);
+  else if (d.mmFind) mmFind(d.mmFind);
+  else if (d.mmBook) {   // dieselbe Seite bleibt an ihrem Platz – beim Hin- und Herschalten immer dieselbe (sonst wanderte es seitenweise)
+    let P = mmAnc && document.querySelector('.mmpage[data-page-number="' + mmAnc.n + '"]'), off = mmAnc ? mmAnc.off : 0;
+    if (!P) { P = [...document.querySelectorAll('.mmpage')].find(p => p.getBoundingClientRect().bottom > 40); off = P ? P.getBoundingClientRect().top : 0; }
+    mmBook = d.mmBook > 0; mmFit();
+    if (P) { mmAnc = { n: P.dataset.pageNumber, off }; mmOwn = true; scrollBy(0, P.getBoundingClientRect().top - off); requestAnimationFrame(() => requestAnimationFrame(() => { mmOwn = false; })); } }   // dieselbe Seite bleibt an ihrem Platz (Jo, 1.3.0.84)
+});
+// Sprungmarken (Inhaltsverzeichnis) selbst anspringen und der App melden, von wo – für „Zurück“/„Vor“ (1.3.0.25)
+addEventListener('click', e => {
+  /* 1.3.1.16: Weblinks und Links auf Dateien öffnet MiniMark (wie im Editor) – nicht hier in der Vorschau */
+  const ax = e.target.closest && e.target.closest('a[href]');
+  if (ax && !/^#/.test(ax.getAttribute('href') || '')) { e.preventDefault(); try { parent !== window && parent.postMessage({ mmPaged: 'link', href: ax.getAttribute('href') }, '*'); } catch {} return; }
+  /* Fußnotenzahl → Fußnote (wie im Editor), „Zurück“ führt zurück */
+  const fn = e.target.closest && e.target.closest('sup[data-fn]');
+  if (fn) { const t = document.querySelector('[data-fndef="' + CSS.escape(fn.dataset.fn) + '"]'); if (t) { e.preventDefault(); const from = scrollY; t.scrollIntoView({ block: 'center' });
+    t.classList.remove('mmflash'); void t.offsetWidth; t.classList.add('mmflash'); setTimeout(() => t.classList.remove('mmflash'), 3000);
+    try { parent !== window && parent.postMessage({ mmPaged: 'jump', from }, '*'); } catch {} } return; }
+  /* ↩ rechts oben an der Fußnote → zurück zum Verweis (wie im Editor) */
+  const fd = e.target.closest && e.target.closest('[data-fndef]');
+  if (fd) { const r = fd.getBoundingClientRect(); if (e.clientX >= r.right - 24 && e.clientY <= r.top + 32) { const ref = document.querySelector('sup[data-fn="' + CSS.escape(fd.dataset.fndef) + '"]');
+    if (ref) { e.preventDefault(); const from = scrollY; ref.scrollIntoView({ block: 'center' }); ref.classList.remove('mmflash'); void ref.offsetWidth; ref.classList.add('mmflash'); setTimeout(() => ref.classList.remove('mmflash'), 3000);
+      try { parent !== window && parent.postMessage({ mmPaged: 'jump', from }, '*'); } catch {} return; } } }
+  const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return;
+  let id = a.getAttribute('href').slice(1); try { id = decodeURIComponent(id); } catch {}
+  const t = document.getElementById(id); if (!t) return;
+  e.preventDefault(); const from = scrollY; a.blur();
+  t.scrollIntoView({ block: 'start' }); scrollBy(0, -16);
+  t.classList.remove('mmflash'); void t.offsetWidth; t.classList.add('mmflash'); setTimeout(() => t.classList.remove('mmflash'), 3000);   // Ziel kurz markieren wie im Editor
+  try { parent !== window && parent.postMessage({ mmPaged: 'jump', from }, '*'); } catch {}
+});
+// Stelle oben im Fenster melden (Block/Tabellenzeile des Editors, Anteil darin) – „Bearbeiten“ springt dorthin (1.3.0.33)
+const MM_TOP = 60;
+function mmAt() {
+  const bs = document.querySelectorAll('[data-mmb]');
+  for (const b of bs) { const r = b.getBoundingClientRect(); if (r.bottom <= MM_TOP || !r.height) continue;
+    let el = b, rr = r, row = null;
+    for (const t of b.querySelectorAll('[data-mmr]')) { const q = t.getBoundingClientRect(); if (q.bottom > MM_TOP && q.height) { el = t; rr = q; row = +t.dataset.mmr; break; } }
+    const f = rr.top < MM_TOP ? (MM_TOP - rr.top) / rr.height : 0, y = rr.top > MM_TOP ? rr.top : MM_TOP;
+    return { b: +b.dataset.mmb, r: row, f: el.dataset.splitFrom || el.dataset.splitTo ? 0 : f, y: Math.min(y, innerHeight - 40) };
+  }
+  return null;
+}
+// Stelle aus dem Editor anspringen: Block (erster Teil) bzw. Tabellenzeile/Listenpunkt, im gleichen Abstand vom oberen Rand (1.3.0.35)
+function mmGoto(at) {
+  const b = document.querySelector('[data-mmb="' + at.b + '"]'); if (!b) return;
+  let el = b; if (at.r !== null && at.r !== undefined) { const r = document.querySelector('[data-mmb="' + at.b + '"] [data-mmr="' + at.r + '"]'); if (r) el = r; }
+  const rr = el.getBoundingClientRect(), top = Math.max(0, scrollY + rr.top + (at.f || 0) * rr.height - (at.y || MM_TOP));
+  if (at.smooth) mmSmooth(top); else scrollTo(0, top);
+}
+// Weich rollen wie im Editor (smoothTo in MiniMark: gleiche Dauer und Kurve) – Sprung aus der Seitenleiste (1.3.5.40, Jo)
+let mmSmRaf = 0;
+function mmSmooth(top) {
+  top = Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight)); cancelAnimationFrame(mmSmRaf);
+  const from = scrollY, d = top - from; if (Math.abs(d) < 2) { scrollTo(0, top); return; }
+  const dur = Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5)), t0 = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const step = now => { const t = Math.min(1, (now - t0) / dur); scrollTo(0, from + d * ease(t)); if (t < 1) mmSmRaf = requestAnimationFrame(step); };
+  mmSmRaf = requestAnimationFrame(step);
+}
+let mmScRaf = 0;
+addEventListener('scroll', () => { if (!mmOwn) mmAnc = null; if (mmScRaf) return; mmScRaf = requestAnimationFrame(() => { mmScRaf = 0; try { parent !== window && parent.postMessage({ mmPaged: 'scroll', y: scrollY, at: mmAt() }, '*'); } catch {} }); }, { passive: true });
+// Rechtsklick: Menü der App (Seite einrichten / Seitenansicht) – mit dem Seitenbereich unter der Maus (1.3.0.50)
+/* Stelle unter dem Mauszeiger als Editor-Stelle: Block, Tabellenzeile/Listenpunkt, Zeichen darin (1.3.1.16) */
+function mmSpot(x, y, tg) { const el = tg && tg.closest && tg.closest('[data-mmb]'); if (!el) return null; const rEl = tg.closest('[data-mmr]'), box = rEl && el.contains(rEl) ? rEl : el;
+  let off = 0, len = 0; const sl = getSelection(), sr = sl.rangeCount && !sl.isCollapsed ? sl.getRangeAt(0) : null;
+  const q = sr && box.contains(sr.startContainer) ? sr : (document.caretRangeFromPoint && document.caretRangeFromPoint(x, y));
+  if (q && box.contains(q.startContainer)) { const rr = document.createRange(); rr.setStart(box, 0); rr.setEnd(q.startContainer, q.startOffset); off = rr.toString().length; if (q === sr) len = Math.min(200, sr.toString().length); }
+  return { b: +el.dataset.mmb, r: box === rEl ? +rEl.dataset.mmr : null, off, len }; }
+addEventListener('contextmenu', e => { e.preventDefault(); const pg = e.target.closest && e.target.closest('.mmpage'); let area = -1;
+  if (pg && pg.dataset.area !== undefined) area = +pg.dataset.area;
+  try { parent !== window && parent.postMessage({ mmPaged: 'ctx', x: e.clientX, y: e.clientY, area, sel: String(getSelection()), spot: mmSpot(e.clientX, e.clientY, e.target) }, '*'); } catch {} });
+/* Doppelklick: an dieser Stelle im Editor weiterschreiben (1.3.1.16) */
+addEventListener('dblclick', e => { if (parent === window) return; const sp = mmSpot(e.clientX, e.clientY, e.target); if (!sp) return; e.preventDefault(); try { parent.postMessage({ mmPaged: 'edit', spot: sp, y: e.clientY }, '*'); } catch {} });
+/* Tastenkürzel an MiniMark weiterreichen – Esc, Zoom, Drucken, Suchen, ⌘Z … (1.3.1.16); Kopieren und Alles markieren bleiben hier */
+// desktop app: shortcuts with a modifier belong to the app menu – left alone they reach it like in the editor (Jo, test 1.3.6.22:
+// ⌘Q did not quit, ⌘Z needed two presses); forwarded and blocked here the menu never saw them
+let mmNative = false;
+addEventListener('keydown', e => { if (parent === window || e.isComposing) return; const mod = e.metaKey || e.ctrlKey, k = e.key;
+  if (mod && !e.altKey && !e.shiftKey && /^[ca]$/i.test(k)) return;
+  if (mod && mmNative) return;
+  if (!(mod || k === 'Escape' || /^F\d+$/.test(k))) return;
+  e.preventDefault(); try { parent.postMessage({ mmPaged: 'key', k, c: e.code, m: e.metaKey, t: e.ctrlKey, s: e.shiftKey, a: e.altKey }, '*'); } catch {} });
+/* Suchen in der Seitenansicht (1.3.1.16): Treffer hervorheben, aktueller Treffer kräftig, Anzeige an die App */
+let mmFM = [], mmFC = -1;
+function mmFind(d) { const hl = typeof Highlight !== 'undefined' && CSS.highlights;
+  if (d.clear) { mmFM = []; mmFC = -1; if (hl) { CSS.highlights.delete('mmsr'); CSS.highlights.delete('mmsrc'); } return; }
+  if (d.src != null) { mmFM = []; let re = null; try { re = new RegExp(d.src, d.flags); } catch {}
+    if (re) { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode());) { if (n.parentElement.closest('script,style,.katex-mathml,.mmhf,#mmWait,[data-mmrep],.mmrepx')) continue; re.lastIndex = 0; let m;
+        while ((m = re.exec(n.data))) { if (!m[0]) { re.lastIndex++; continue; } const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); mmFM.push(r); if (mmFM.length >= 5000) break; } } }
+    mmFC = mmFM.length ? 0 : -1; if (d.at >= 0 && d.at < mmFM.length) mmFC = d.at; else if (d.reset && mmFM.length) { const i = mmFM.findIndex(r => r.getBoundingClientRect().bottom > 0); if (i >= 0) mmFC = i; } }
+  if (d.step && mmFM.length) mmFC = (mmFC + d.step + mmFM.length) % mmFM.length;
+  if (hl) { if (mmFM.length) CSS.highlights.set('mmsr', new Highlight(...mmFM)); else CSS.highlights.delete('mmsr'); if (mmFC >= 0) CSS.highlights.set('mmsrc', new Highlight(mmFM[mmFC])); else CSS.highlights.delete('mmsrc'); }
+  if (mmFC >= 0 && (d.step || d.src != null)) { const r = mmFM[mmFC].getBoundingClientRect(); if (r.top < 40 || r.bottom > innerHeight - 40) { if (d.step && d.smooth) mmSmooth(scrollY + r.top - innerHeight / 3); else scrollBy(0, r.top - innerHeight / 3); } }   // a step glides (1.4.0.15)
+  try { parent.postMessage({ mmPaged: 'find', n: mmFM.length, c: mmFC }, '*'); } catch {} }
+/* Pinch-Zoom auf dem Touchpad an MiniMark weiterreichen (1.3.1.13) */
+addEventListener('wheel', e => { if (!e.ctrlKey || parent === window) return; e.preventDefault(); const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; try { parent.postMessage({ mmPaged: 'pinch', f: Math.exp(-Math.max(-10, Math.min(10, d)) / 100) }, '*'); } catch {} }, { passive: false });
+let mmPinchS = 1; addEventListener('gesturestart', e => { e.preventDefault(); mmPinchS = 1; }); addEventListener('gesturechange', e => { e.preventDefault(); const f = e.scale / mmPinchS; mmPinchS = e.scale; try { parent !== window && parent.postMessage({ mmPaged: 'pinch', f }, '*'); } catch {} });
+/* Druck und PDF-Export: Bildschirm-Zeichen (↩ an Fußnoten) ausblenden (1.3.1.20) */
+/* eigenes Stylesheet, erst beim Drucken eingefügt (1.3.1.21) */
+const mmPdf = !!new URLSearchParams(location.search).get('pdf');
+function mmPrintMode(on) { on = on || mmPdf; let st = document.getElementById('mmPrintCss'); document.documentElement.classList.toggle('mmprinting', on);
+  if (on && !st) { st = document.createElement('style'); st.id = 'mmPrintCss'; st.textContent = '[data-fndef]::after{display:none!important;content:none!important}'; document.head.appendChild(st); }
+  if (!on && st) st.remove(); }
+if (mmPdf) mmPrintMode(true);
+addEventListener('beforeprint', () => mmPrintMode(true));
+addEventListener('afterprint', () => mmPrintMode(false));
+addEventListener('mousedown', e => { if (e.button === 0) try { parent !== window && parent.postMessage({ mmPaged: 'down' }, '*'); } catch {} });
+try { parent !== window && parent.postMessage({ mmPaged: 'ready' }, '*'); } catch {}
+</script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<?php
+/**
+ * Fundus as its own app (PWA): a complete page without Nextcloud's interface.
+ * All dynamic parts are built by js/app.js from the data attributes on <body>.
+ *
+ * @var array $_
+ */
+$t = $_['l10n'];
+$tx = static fn (string $k): string => $t[$k] ?? $k;
+?>
+<!doctype html>
+<html lang="<?php p($_['lang'] ?? 'de'); ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+<title>Fundus</title>
+<meta name="theme-color" content="#242424" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fundus">
+<link rel="manifest" href="<?php p($_['manifest']); ?>">
+<link rel="apple-touch-icon" sizes="180x180" href="<?php p($_['web'] . '/img/pwa/icon-180.png?v=' . $_['iconVersion']); ?>">
+<?php // iOS start images (home screen app): shown while the page loads – dark with the logo, like the start screen below ?>
+<?php /* No start images (iPhone and iPad alike): a fixed picture fits only one window size – across, in Split View
+   or with Stage Manager iOS stretched it (distorted icon). Without one iOS shows the dark background at once
+   and then the page's own start screen below (logo, always in shape, any size). */ ?>
+<link rel="icon" type="image/png" sizes="192x192" href="<?php p($_['web'] . '/img/pwa/icon-192.png?v=' . $_['iconVersion']); ?>">
+<style>
+/* Start screen: inline, so it shows as soon as the page arrives – before styles and script are
+   loaded. app.js removes it once the first results are there. Should the script never start,
+   it fades out by itself after 15 s and the hint below the search becomes visible. */
+html { background: #242424; }
+#fa-boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center;
+	justify-content: center; gap: 22px; background: #242424; color: #b5b5af;
+	font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	animation: fa-boot-out .4s 15s forwards; }
+#fa-boot.fa-boot-gone { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+#fa-boot svg.fa-boot-logo { width: 72px; height: 72px; }
+.fa-boot-spin { width: 28px; height: 28px; border: 3px solid rgba(255, 255, 255, .18); border-top-color: #D78D37;
+	border-radius: 50%; animation: fa-boot-turn .8s linear infinite; }
+@keyframes fa-boot-turn { to { transform: rotate(360deg); } }
+@keyframes fa-boot-out { to { opacity: 0; visibility: hidden; } }
+</style>
+<link rel="stylesheet" href="<?php p($_['web'] . '/css/app.css?v=' . $_['version']); ?>">
+<script defer src="<?php p($_['web'] . '/js/history.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/collect.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/share.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/props.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/swipe.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/tooltip.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/scrolllock.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/app.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+</head>
+<body
+	data-uid="<?php p($_['uid']); ?>"
+	data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>"
+	data-login-name="<?php p($_['loginName'] ?? ''); ?>"
+	data-name="<?php p($_['displayName']); ?>"
+	data-version="<?php p($_['version']); ?>"
+	data-api="<?php p($_['api']); ?>"
+	data-root="<?php p($_['root']); ?>"
+	data-desktop="<?php p($_['desktop']); ?>"
+	data-login="<?php p($_['login']); ?>"
+	data-relogin="<?php p($_['relogin'] ?? ''); ?>"
+	data-bmver="<?php p($_['bmVersion'] ?? ''); ?>"
+	data-extver="<?php p($_['extVersion'] ?? ''); ?>"
+	data-shortcut="<?php p($_['shortcut'] ?? ''); ?>"
+	data-extension="<?php p($_['extension'] ?? ''); ?>"
+	data-minimark="<?php p($_['minimark']); ?>"
+	data-dav="<?php p($_['dav']); ?>"
+	data-web="<?php p($_['web']); ?>"
+	data-sw="<?php p($_['sw']); ?>"
+	data-status="<?php p($_['initialStatus']); ?>"
+	data-lang="<?php p($_['lang'] ?? 'de'); ?>"
+	data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
+	data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
+	data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>"
+	data-net-geocode="<?php p(!empty($_['netGeocode']) ? '1' : '0'); ?>"
+	data-net-covers="<?php p(!empty($_['netCovers']) ? '1' : '0'); ?>"
+	data-l10n="<?php p(json_encode($t, JSON_UNESCAPED_UNICODE)); ?>">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+	<linearGradient id="fa-logo-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D78D37"/><stop offset="1" stop-color="#A85F24"/></linearGradient>
+	<symbol id="fa-logo" viewBox="0 0 20 20"><rect width="20" height="20" rx="4.5" fill="url(#fa-logo-g)"/><g transform="translate(3 3) scale(0.7)" fill="#F8EFE2"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h4l1.5 2h7.5A1.5 1.5 0 0 1 18 6.5V9h-1.6V6.6H8.3L6.8 4.6H3.6v10.8h5.2V17H3.5A1.5 1.5 0 0 1 2 15.5z"/><path d="M13.5 9a4 4 0 0 1 3.27 6.3l2.46 2.46-1.13 1.13-2.46-2.46A4 4 0 1 1 13.5 9zm0 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></g></symbol>
+</svg>
+
+<div id="fa-boot" role="status" aria-live="polite">
+	<svg class="fa-boot-logo" aria-hidden="true"><use href="#fa-logo"/></svg>
+	<div class="fa-boot-spin"></div>
+	<div id="fa-boot-text"><?php p($tx('Loading …')); ?></div>
+</div>
+<?php /* The start screen on the whole screen at once, written into the page (1.0.4.65): as a file
+   (boot.js, below) iOS could already show the page before it had run – the logo still jumped once.
+   The file follows anyway: it keeps the place on turning and stands in should this be blocked. */ ?>
+<script<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>>(function(){var b=document.getElementById('fa-boot'),s=window.screen;if(!b||!s)return;var w=innerWidth,h=innerHeight,L=Math.max(s.width,s.height),S=Math.min(s.width,s.height),x=w>h,sw=x?L:S,sh=x?S:L;if(Math.abs(w-sw)<=2&&sh>=h&&sh-h<120){b.style.bottom='auto';b.style.height=sh+'px';}})();</script>
+<script src="<?php p($_['web'] . '/js/boot.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+
+<!-- Sign-in screen -->
+<section id="fa-login" class="fa-login"<?php if ($_['uid'] !== '') { ?> hidden<?php } ?>>
+	<div class="fa-login-top">
+		<svg class="fa-login-logo" aria-hidden="true"><use href="#fa-logo"/></svg>
+		<h1>Fundus</h1>
+		<p><?php p($tx('Search your files in Nextcloud and collect finds.')); ?></p>
+		<p id="fa-login-expired" class="fa-login-expired" hidden><?php p($tx('Your sign-in has expired.')); ?></p>
+	</div>
+	<div class="fa-login-bottom">
+		<a id="fa-login-btn" class="fa-primary" href="<?php p($_['login']); ?>">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H4"/></svg>
+			<?php p($tx('Sign in with Nextcloud')); ?>
+		</a>
+		<p class="fa-login-note"><?php p($tx('Once, with password and confirmation code. Fundus then stays signed in.')); ?></p>
+		<p class="fa-login-host"><?php p($_['host']); ?></p>
+	</div>
+</section>
+
+<!-- Search -->
+<main id="fa-main" class="fa-main"<?php if ($_['uid'] === '') { ?> hidden<?php } ?>>
+	<header class="fa-head">
+		<div class="fa-head-row">
+			<button id="fa-home" type="button" class="fa-brand" title="<?php p($tx('Start: all filters off, search field empty')); ?>"><svg aria-hidden="true"><use href="#fa-logo"/></svg><span>Fundus</span></button>
+			<button id="fa-account" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Account')); ?>">
+				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+			</button>
+		</div>
+		<div class="fa-search-row">
+			<button id="fa-back" type="button" class="fa-backbtn" aria-label="<?php p($tx('Back')); ?>" hidden>
+				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+			</button>
+			<label class="fa-search">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+				<input id="fa-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+					placeholder="<?php p($tx('Search in Fundus …')); ?>" aria-label="<?php p($tx('Search')); ?>">
+				<button id="fa-q-clear" type="button" class="fa-clear fa-qclear" aria-label="<?php p($tx('Clear search')); ?>" hidden>×</button>
+			</label>
+			<button id="fa-filter-btn" type="button" class="fa-filterbtn" aria-label="<?php p($tx('Filter')); ?>">
+				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+				<span id="fa-filter-count" class="fa-badge" hidden></span>
+			</button>
+		</div>
+	</header>
+
+	<div class="fa-body">
+		<p id="fa-nojs" class="fa-empty"><?php p($tx('The app file (js/app.js) was not loaded. Please open the app again; if this message stays, the server blocks the script.')); ?></p>
+		<div id="fa-chips" class="fa-chips"></div>
+		<button id="fa-progress" type="button" class="fa-progress" aria-expanded="false" aria-controls="fa-progress-more" hidden>
+			<span class="fa-progress-short">
+				<span class="fa-progress-line"><span id="fa-progress-label"></span><span id="fa-progress-val"></span></span>
+				<span class="fa-bar"><span id="fa-progress-bar"></span></span>
+			</span>
+			<span id="fa-progress-more" class="fa-progress-more" hidden>
+				<span class="fa-prow">
+					<span class="fa-progress-line"><span><?php p($tx('Recording files')); ?></span><span id="fa-pf-num"></span></span>
+					<span class="fa-bar"><span id="fa-pf-bar"></span></span>
+				</span>
+				<span class="fa-prow">
+					<span class="fa-progress-line"><span><?php p($tx('Indexing contents')); ?></span><span id="fa-pc-num"></span></span>
+					<span class="fa-bar"><span id="fa-pc-bar"></span></span>
+				</span>
+				<span id="fa-pw-row" class="fa-prow" hidden>
+					<span class="fa-progress-line"><span><?php p($tx('Making word lists')); ?></span><span id="fa-pw-num"></span></span>
+					<span class="fa-bar"><span id="fa-pw-bar"></span></span>
+				</span>
+				<span id="fa-pv-row" class="fa-prow" hidden>
+					<span class="fa-progress-line"><span><?php p($tx('Album cover search')); ?></span><span id="fa-pv-num"></span></span>
+					<span class="fa-bar"><span id="fa-pv-bar"></span></span>
+				</span>
+				<span id="fa-po-row" class="fa-prow" hidden>
+					<span class="fa-progress-line"><span><?php p($tx('Text recognition')); ?></span><span id="fa-po-num"></span></span>
+					<span class="fa-bar"><span id="fa-po-bar"></span></span>
+				</span>
+				<span id="fa-p-eta" class="fa-progress-note"></span>
+				<span class="fa-progress-note"><?php p($tx('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></span>
+			</span>
+		</button>
+		<ul id="fa-results" class="fa-results"></ul>
+		<div class="fa-more-row"><button id="fa-more" type="button" class="fa-secondary" hidden><?php p($tx('Show more')); ?></button></div>
+	</div>
+
+	<button id="fa-add" type="button" class="fa-fab" aria-label="<?php p($tx('Collect')); ?>">
+		<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+	</button>
+</main>
+
+<!-- Filter sheet -->
+<div id="fa-filter" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop"></div>
+	<section class="fa-sheet" role="dialog" aria-modal="true" aria-labelledby="fa-filter-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-filter-title"><?php p($tx('Filter')); ?></h2>
+			<button id="fa-filter-reset" type="button" class="fa-textbtn"><?php p($tx('Reset')); ?></button>
+		</div>
+		<div class="fa-sheet-body">
+			<h3><?php p($tx('Type')); ?> <span class="fa-h3-hint"><?php p($tx('Several possible')); ?></span></h3>
+			<div id="fa-kinds" class="fa-kinds"></div>
+			<h3><?php p($tx('Folder')); ?></h3>
+			<label class="fa-field">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+				<input id="fa-folder" type="text" autocapitalize="off" spellcheck="false" placeholder="<?php p($tx('All folders')); ?>" aria-label="<?php p($tx('Folder')); ?>">
+				<button id="fa-folder-clear" type="button" class="fa-clear" aria-label="<?php p($tx('All folders')); ?>" hidden>×</button>
+				<button id="fa-folder-pick" type="button" class="fa-clear fa-pickbtn" aria-label="<?php p($tx('Choose folder …')); ?>" title="<?php p($tx('Choose folder …')); ?>">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>
+				</button>
+			</label>
+			<h3><?php p($tx('Period')); ?></h3>
+			<div class="fa-dates">
+				<label><?php p($tx('From')); ?><input id="fa-from" type="date"></label>
+				<label><?php p($tx('To')); ?><input id="fa-to" type="date"></label>
+			</div>
+			<h3><?php p($tx('Sort')); ?></h3>
+			<div id="fa-sorts" class="fa-sorts"></div>
+		</div>
+		<div class="fa-sheet-foot">
+			<button id="fa-filter-done" type="button" class="fa-primary"></button>
+		</div>
+	</section>
+</div>
+<div id="fa-folders" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet" role="dialog" aria-modal="true" aria-labelledby="fa-folders-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-folders-title"><?php p($tx('Choose a folder')); ?></h2>
+			<button type="button" class="fa-textbtn" data-close><?php p($tx('Cancel')); ?></button>
+		</div>
+		<nav id="fa-folders-path" class="fa-crumbs" aria-label="<?php p($tx('Folder')); ?>"></nav>
+		<p class="fa-folders-hint"><?php p($tx('Tap opens the folder')); ?></p>
+		<div id="fa-folders-list" class="fa-sheet-body fa-folders-list"></div>
+		<div class="fa-sheet-foot">
+			<button id="fa-folders-take" type="button" class="fa-primary"></button>
+		</div>
+	</section>
+</div>
+
+<!-- Account sheet -->
+<div id="fa-acct" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-acct-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-acct-title"></h2>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div class="fa-sheet-body fa-acct-list">
+			<a id="fa-desktop" class="fa-row" href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open the view in Nextcloud')); ?></a>
+			<button id="fa-bm-open" type="button" class="fa-row"><?php p($tx('Manage “Fundus+”')); ?></button>
+			<button id="fa-help-open" type="button" class="fa-row"><?php p($tx('Help')); ?></button>
+			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Language')); ?>">
+				<span class="fa-langlabel"><?php p($tx('Language')); ?></span>
+				<span class="fa-langseg">
+					<button type="button" role="radio" data-lang="auto" title="<?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?>"><?php p($tx('Automatic')); ?></button>
+					<button type="button" role="radio" data-lang="de" lang="de" title="<?php p($tx('Fundus always in German')); ?>">Deutsch</button>
+					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>">English</button>
+				</span>
+			</div>
+			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>
+			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Place names')); ?>">
+				<span class="fa-langlabel"><?php p($tx('Place names')); ?></span>
+				<span class="fa-langseg">
+					<button type="button" role="radio" data-geo="0"><?php p($tx('Off')); ?></button>
+					<button type="button" role="radio" data-geo="1"><?php p($tx('On')); ?></button>
+				</span>
+			</div>
+			<p class="fa-langhint"><?php p($tx('Photos with coordinates only: look up the place name at OpenStreetMap. Only the coordinates are sent.')); ?></p>
+			<p class="fa-langhint fa-netoff" data-netoff="geo" hidden><?php p($tx('Switched off by the administrator')); ?></p>
+			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Album covers from the internet')); ?>">
+				<span class="fa-langlabel"><?php p($tx('Album covers from the internet')); ?></span>
+				<span class="fa-langseg">
+					<button type="button" role="radio" data-covers="0"><?php p($tx('Off')); ?></button>
+					<button type="button" role="radio" data-covers="1"><?php p($tx('On')); ?></button>
+				</span>
+			</div>
+			<p class="fa-langhint"><?php p($tx('Albums without a cover in their files: look it up in the background at the services the administrator allows (MusicBrainz, Deezer, Apple). Only album name and artist are sent.')); ?></p>
+			<p class="fa-langhint fa-netoff" data-netoff="covers" hidden><?php p($tx('Switched off by the administrator')); ?></p>
+			<div id="fa-covstats" class="fa-covstats" hidden></div>
+			<button id="fa-logout" type="button" class="fa-row fa-danger"><?php p($tx('Sign out')); ?></button>
+			<div class="fa-about">
+				<p class="fa-credit"><?php p($tx('Fundus and MiniMark were created with the help of Anthropic Claude Opus 5.5')); ?></p>
+				<p class="fa-version">Fundus v<?php p($_['version']); ?><?php if (($_['mmVersion'] ?? '') !== '') { ?> · MiniMark v<?php p($_['mmVersion']); ?><?php } ?>
+					· <button id="fa-lic-open" type="button" class="fa-linkbtn"><?php p($tx('Licence information')); ?></button></p>
+			</div>
+			<pre id="fa-authlog" class="fa-authlog" hidden></pre>
+		</div>
+	</section>
+</div>
+
+<!-- Licence information: the packages used, with links (1.1.1.20) -->
+<div id="fa-lic" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-lic-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-lic-title"><?php p($tx('Licence information')); ?></h2>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div class="fa-sheet-body">
+			<p class="fa-lic-intro"><?php p($tx('Fundus and MiniMark use these packages – the name leads to the project, beside it its licence:')); ?></p>
+			<?php include __DIR__ . '/credits.php'; ?>
+		</div>
+	</section>
+</div>
+
+<!-- Help (help/help.de.html, help.en.html, loaded on first opening) -->
+<div id="fa-help" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-help-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-help-title"><?php p($tx('Help')); ?></h2>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div id="fa-help-body" class="fa-sheet-body fa-mappen-body fx-help"></div>
+	</section>
+</div>
+
+<!-- Share: the file itself, a public link (read only, 2 days) or the internal link -->
+<div id="fa-share" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-share-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-share-title"><?php p($tx('Share')); ?></h2>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div id="fa-share-list" class="fa-sheet-body fa-acct-list"></div>
+	</section>
+</div>
+
+<!-- Viewer: MiniMark for Markdown; images, video, audio, PDF, text -->
+<div id="fa-viewer" class="fa-viewer" hidden>
+	<div id="fa-viewer-gone" class="fa-viewer-gone" role="alert" hidden></div>
+	<header class="fa-viewer-head">
+		<button id="fa-viewer-back" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Back to the search')); ?>">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+		</button>
+		<div class="fa-viewer-titles"><span id="fa-viewer-title"></span><span class="fa-viewer-subrow"><span id="fa-viewer-count" hidden></span><span id="fa-viewer-sub"></span></span></div>
+		<button id="fa-viewer-info" type="button" class="fa-iconbtn" aria-pressed="false" aria-label="<?php p($tx('Photo details')); ?>" title="<?php p($tx('Photo details')); ?>" hidden>
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg>
+		</button>
+		<!-- a PDF with an OCR text layer (1.1.1.88): shows the recognised text over the scan; the date as tip -->
+		<button id="fa-viewer-ocrbtn" type="button" class="fa-iconbtn fa-ocrbtn" aria-pressed="false" hidden><span>OCR</span></button>
+		<button id="fa-viewer-find" type="button" class="fa-iconbtn" aria-pressed="false" aria-label="<?php p($tx('Find in the text')); ?>" title="<?php p($tx('Find in the text')); ?>" hidden>
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+		</button>
+		<button id="fa-viewer-pin" type="button" class="fa-iconbtn" aria-pressed="false" aria-label="<?php p($tx('Add to favorites')); ?>" title="<?php p($tx('Add to favorites')); ?>" hidden>
+			<!-- the star: js/collect.js FundusFav -->
+		</button>
+		<button id="fa-viewer-props" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Properties')); ?>" title="<?php p($tx('Properties')); ?>" hidden>
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg>
+		</button>
+		<button id="fa-viewer-edit" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Edit')); ?>" title="<?php p($tx('Edit')); ?>" hidden>
+			<svg class="fa-ed-pen" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+			<svg class="fa-ed-done" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+		</button>
+		<button id="fa-viewer-share" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Share')); ?>">
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+		</button>
+	</header>
+	<div id="fa-viewer-props-panel" class="fx-props" hidden></div>
+	<!-- PDF: find field under the head (magnifier), styled like MiniMark's find bar -->
+	<div id="fa-pfind" class="fa-pfind" hidden>
+		<div class="fa-pfind-field">
+			<input id="fa-find-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+				placeholder="<?php p($tx('Find in the PDF …')); ?>" aria-label="<?php p($tx('Find in the PDF …')); ?>">
+			<span id="fa-pfind-count" aria-live="polite"></span>
+			<button id="fa-pfind-clr" type="button" class="fa-pfind-clr" tabindex="-1" aria-label="<?php p($tx('Clear')); ?>" title="<?php p($tx('Clear')); ?>">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+			</button>
+		</div>
+		<button id="fa-pfind-prev" type="button" class="fa-pfind-btn" aria-label="<?php p($tx('Previous match')); ?>" title="<?php p($tx('Previous match')); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+		</button>
+		<button id="fa-pfind-next" type="button" class="fa-pfind-btn" aria-label="<?php p($tx('Next match')); ?>" title="<?php p($tx('Next match')); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+		</button>
+		<button id="fa-find-x" type="button" class="fa-pfind-btn" aria-label="<?php p($tx('Close')); ?>" title="<?php p($tx('Close')); ?>">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+		</button>
+	</div>
+	<div id="fa-viewer-frame" class="fa-viewer-frame"></div>
+	<!-- (i): when and where a photo was taken, camera, exposure (1.1.0.17) -->
+	<div id="fa-exif" class="fx-exif fa-exif" role="dialog" aria-label="<?php p($tx('Photo details')); ?>" hidden><div class="fx-exif-grip" aria-hidden="true"></div><div id="fa-exif-body"></div></div>
+	<!-- PDF: the page in view (zooming is by pinch, double tap, Ctrl/Cmd + wheel – no buttons since 1.1.0.16) -->
+	<div id="fa-pdf-zoom" class="fa-pdf-zoom" hidden>
+		<span id="fa-pdf-pages"></span>
+	</div>
+	<div id="fa-find" class="fa-find" hidden>
+		<button id="fa-find-prev" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Previous match')); ?>">
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+		</button>
+		<span id="fa-find-pos"></span>
+		<button id="fa-find-next" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Next match')); ?>">
+			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+		</button>
+	</div>
+</div>
+
+<!-- Bookmarklet: how to set it up (the link itself comes from the server, for this server) -->
+<div id="fa-bm" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop" data-close></div>
+	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-bm-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-bm-title"><?php p($tx('Manage “Fundus+”')); ?></h2>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div class="fa-sheet-body fa-mappen-body">
+			<h3 class="fa-bmsec"><?php p($tx('Bookmark')); ?></h3>
+			<p><?php p($tx('For Safari and other browsers on the Mac or PC. It takes the page as you see it – also articles behind a paywall you are signed in to; marked text comes along as a quote. Drag the button onto the bookmarks bar, then click it on any page.')); ?></p>
+			<p><a class="fa-bmlink" href="<?php p($_['bookmarklet']); ?>" title="<?php p($tx('Drag me onto the bookmarks bar')); ?>">Fundus+</a></p>
+			<h3 class="fa-bmsec"><?php p($tx('Chrome extension')); ?></h3>
+			<p><?php p($tx('For Chrome on the Mac or PC. It takes the page like the bookmark and adds a button next to the address bar, “Fundus+” in the right-click menu and the keys Alt+Shift+F. Load it, unpack it and keep the folder; in chrome://extensions switch on “Developer mode”, choose “Load unpacked” and pick the folder.')); ?></p>
+			<?php if (($_['extension'] ?? '') !== '') { ?><p><a class="fa-bmlink fa-shortcutlink" href="<?php p($_['extension']); ?>" download="fundus-extension.zip"><?php p($tx('Load the Chrome extension')); ?></a></p><?php } ?>
+			<h3 class="fa-bmsec"><?php p($tx('iOS shortcut')); ?></h3>
+			<p><?php p($tx('For Safari on iPhone and iPad, in the share menu. It takes the page as you see it. Delete an older “Fundus+” in the Shortcuts app first, then load it on the iPhone or iPad and add it; then switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts”.')); ?></p>
+			<?php if (($_['shortcut'] ?? '') !== '') { ?><p><a class="fa-bmlink fa-shortcutlink" href="<?php p($_['shortcut']); ?>" download="Fundus+.shortcut"><?php p($tx('Load the iOS shortcut')); ?></a></p><?php } ?>
+			<?php if (($_['shortcut'] ?? '') !== '') { ?><div class="fx-srv" id="fa-srvaddr">
+				<p><?php p($tx('When adding it, the shortcut asks for the address of your Nextcloud – copy it here:')); ?></p>
+				<div class="fx-srv-row"><input class="fx-srv-addr" type="text" readonly value="<?php p($_['serverUrl'] ?? ''); ?>" aria-label="<?php p($tx('Address of your Nextcloud')); ?>"><button type="button" class="fx-srv-copy" title="<?php p($tx('Copy')); ?>" aria-label="<?php p($tx('Copy')); ?>"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button></div>
+			</div><?php } ?>
+			<h3 class="fa-bmsec"><?php p($tx('Android share menu')); ?></h3>
+			<p><?php p($tx('For every app on Android, the gallery too. Install the Fundus app from Chrome on the home screen (Chrome menu → “Install app” or “Add to home screen”); then “Fundus” is in the share menu – shared photos open “Collect → Photos”. Your server loads a shared page – of articles behind a paywall only the teaser. For the whole article: select all in it and copy, share it to Fundus and paste it under “Paste content”.')); ?></p>
+		</div>
+	</section>
+</div>
+
+<!-- Collect: note, link, clip, web page, document or file into a folder (js/collect.js fills the body).
+     Holds input fields: closes only by its own buttons or Esc, not by a tap beside it. -->
+<div id="fa-collect" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop"></div>
+	<section class="fa-sheet fa-collect" role="dialog" aria-modal="true" aria-labelledby="fa-collect-title">
+		<div class="fa-grip" aria-hidden="true"></div>
+		<div class="fa-sheet-head">
+			<h2 id="fa-collect-title"><?php p($tx('Collect')); ?></h2>
+			<button id="fa-collect-x" type="button" class="fa-iconbtn fa-dark" aria-label="<?php p($tx('Close')); ?>">×</button>
+		</div>
+		<div id="fa-collect-body" class="fa-sheet-body"></div>
+		<div class="fa-sheet-foot fa-two">
+			<button id="fa-collect-save" type="button" class="fa-primary"><?php p($tx('Collect')); ?></button>
+			<button id="fa-collect-cancel" type="button" class="fa-secondary"><?php p($tx('Cancel')); ?></button>
+		</div>
+	</section>
+</div>
+
+<!-- Unsaved changes -->
+<div id="fa-ask" class="fa-sheet-wrap" hidden>
+	<div class="fa-backdrop"></div>
+	<section class="fa-sheet fa-sheet-small" role="alertdialog" aria-modal="true" aria-labelledby="fa-ask-title">
+		<div class="fa-sheet-head"><h2 id="fa-ask-title"><?php p($tx('Unsaved changes')); ?></h2></div>
+		<div class="fa-sheet-body"><p><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p></div>
+		<div class="fa-sheet-foot fa-two">
+			<button id="fa-ask-discard" type="button" class="fa-secondary"><?php p($tx('Close without saving')); ?></button>
+			<button id="fa-ask-keep" type="button" class="fa-primary"><?php p($tx('Keep editing')); ?></button>
+		</div>
+	</section>
+</div>
+
+<div id="fa-toast" class="fa-toast" role="status" hidden></div>
+</body>
+</html>

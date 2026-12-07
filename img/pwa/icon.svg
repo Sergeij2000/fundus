@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <!-- same colours and top-to-bottom gradient as the MiniMark icon -->
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D78D37"/>
+      <stop offset="1" stop-color="#A85F24"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <g transform="translate(116 116) scale(14)" fill="#F8EFE2">
+    <path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h4l1.5 2h7.5A1.5 1.5 0 0 1 18 6.5V9h-1.6V6.6H8.3L6.8 4.6H3.6v10.8h5.2V17H3.5A1.5 1.5 0 0 1 2 15.5z"/>
+    <path d="M13.5 9a4 4 0 0 1 3.27 6.3l2.46 2.46-1.13 1.13-2.46-2.46A4 4 0 1 1 13.5 9zm0 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>
+  </g>
+</svg>

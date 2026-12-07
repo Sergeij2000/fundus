@@ -1,0 +1,2213 @@
+/* Fundus as its own app (PWA) – mobile first, also usable in a wide window. */
+
+:root {
+	--fa-ink: #1d1d1b;
+	--fa-muted: #5f5f5a;
+	--fa-ground: #f7f7f5;
+	--fa-card: #ffffff;
+	--fa-head: #242424;
+	--fa-head-2: #3a3a38;
+	--fa-gold: #a08a3c;
+	--fa-gold-dark: #806b22;
+	--fa-gold-ink: #4d4013;
+	--fa-gold-soft: #ece6d2;
+	--fa-line: #e4e2dc;
+	--fa-field: #f1f0ec;
+	--fa-top: env(safe-area-inset-top, 0px);
+	/* the iPhone lays a blur under its status bar that reaches a little below it (iOS 26/27): the
+	   heads' title and buttons move down out of it, their colour still runs up behind the clock
+	   (1.1.0.27); 0 without a status bar inset (computer, iPad without one) */
+	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
+	--fa-bottom: env(safe-area-inset-bottom, 0px);
+	color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+/* The page itself scrolls (the window), not a box in it: only then does iOS scroll the list to the
+   top on a tap on the status bar / Dynamic Island, and window.scrollTo works. overflow-x on both
+   html and body made body the scrolling box; on html alone it goes to the window. */
+html { overflow-x: hidden; }   /* nothing may make the app wider than the screen */
+/* scrollbars (1.1.0.81, Jo): Windows and Linux show them all the time (macOS only while scrolling).
+   The page's own one goes – the list scrolls with the wheel, the finger, the keys and the jump
+   buttons; behind the viewer it showed as a second bar. Inner areas keep a thin, quiet one. */
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+html, body {
+	/* a sideways trackpad swipe must not page the browser back (Mac app: the whole app slid away,
+	   1.1.0.53); the app's own sideways swipes (rows, pictures, viewer) are not affected */
+	overscroll-behavior-x: none;
+	margin: 0;
+	height: 100%;
+	background: var(--fa-ground);
+	color: var(--fa-ink);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	font-size: 16px;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+[hidden] { display: none !important; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--fa-gold-ink); text-decoration: none; }
+
+mark {
+	background: var(--fa-mark, #efe3b8);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.fa-primary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 54px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.fa-secondary {
+	min-height: 48px;
+	padding: 0 18px;
+	border: 1px solid var(--fa-line);
+	border-radius: 14px;
+	background: var(--fa-surface, #ffffff);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-textbtn {
+	min-height: 44px;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-gold-ink);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-iconbtn {
+	width: 44px;
+	height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	color: #ffffff;
+	font-size: 26px;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.fa-iconbtn.fa-dark { color: var(--fa-muted); }
+
+/* ---------------------------------------------------------------- sign in */
+
+.fa-login {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	background: var(--fa-head);
+	color: #ffffff;
+	padding: calc(var(--fa-top) + 96px) 28px calc(var(--fa-bottom) + 40px);
+	max-width: 520px;
+	margin: 0 auto;
+}
+
+.fa-login-top {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	text-align: center;
+}
+
+.fa-login-logo { width: 96px; height: 96px; }
+
+.fa-login h1 {
+	margin: 0;
+	font-size: 34px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+
+.fa-login p {
+	margin: 0;
+	font-size: 17px;
+	line-height: 1.45;
+	color: #cfcfca;
+	max-width: 300px;
+}
+
+.fa-login .fa-login-expired { color: #f0d58a; font-size: 15px; }
+
+.fa-login-bottom {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	text-align: center;
+	align-items: center;
+}
+
+.fa-login-bottom .fa-login-note { font-size: 14px; color: #b5b5af; }
+.fa-login-bottom .fa-login-host { font-size: 13px; color: #9d9d97; }
+
+/* ----------------------------------------------------------------- search */
+
+.fa-main {
+	min-height: 100%;
+	/* as wide as the window (iPad across, a wide app window): no narrow column in the middle;
+	   iPhone across: clear of the camera notch */
+	position: relative;
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+}
+
+.fa-head {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	background: var(--fa-head);
+	color: #ffffff;
+	padding: calc(var(--fa-top) + var(--fa-topgap) + 10px) 16px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.fa-head-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.fa-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 20px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	/* a button (1.1.1.58): back to the start */
+	border: 0;
+	padding: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.fa-brand svg { transition: transform .12s ease; }
+@media (hover: hover) { .fa-brand:hover svg { transform: scale(1.18); } }
+.fa-brand:focus-visible svg { transform: scale(1.18); }
+
+.fa-brand svg { width: 28px; height: 28px; }
+/* Back, left of the search field: only while there is a step to go back to */
+.fa-backbtn {
+	width: 46px;
+	height: 46px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-head-2);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+/* No focus ring after a tap, only for keyboard use */
+.fa-progress:focus:not(:focus-visible),
+.fa-hit:focus:not(:focus-visible) { outline: none; }
+
+.fa-search-row { display: flex; gap: 8px; }
+
+.fa-search {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 46px;
+	padding: 0 12px;
+	border-radius: 12px;
+	background: var(--fa-surface, #ffffff);
+}
+
+.fa-search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	font-size: 17px;
+	color: var(--fa-ink);
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.fa-search input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+
+.fa-search .fa-qclear {
+	margin-right: -8px;
+	color: var(--fa-sub, #6f6f6a);
+	font-size: 24px;
+}
+
+.fa-filterbtn {
+	position: relative;
+	width: 46px;
+	height: 46px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-head-2);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.fa-badge {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	border-radius: 10px;
+	background: #c9a94a;
+	color: var(--fa-ink);
+	font-size: 12px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.fa-body { padding: 10px 16px calc(var(--fa-bottom) + 110px); }
+
+.fa-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+}
+
+.fa-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 16px;
+	background: var(--fa-gold-soft);
+	color: var(--fa-gold-ink);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.fa-count { font-size: 14px; color: var(--fa-muted); }
+.fa-override { font-style: italic; }   /* the search field in place of the filter (1.1.1.99) */
+
+.fa-progress {
+	display: block;
+	width: 100%;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-card);
+	text-align: left;
+	color: inherit;
+}
+
+.fa-progress .fa-bar { display: block; }
+
+/* Tapped open: both rows with numbers, time left and what Fundus does (like the desktop page) */
+.fa-progress[aria-expanded="true"] .fa-progress-short { display: none; }
+
+.fa-progress-more {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.fa-prow { display: block; }
+.fa-prow-done .fa-bar { display: none; }   /* finished: ✓ and the number, no bar (1.1.1.103) */
+
+.fa-progress-note {
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--fa-muted);
+}
+
+.fa-progress-line {
+	display: flex;
+	font-variant-numeric: tabular-nums;
+	justify-content: space-between;
+	gap: 10px;
+	font-size: 13px;
+	color: var(--fa-text-2, #4a4a46);
+	margin-bottom: 6px;
+}
+
+.fa-progress-line span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+
+.fa-bar {
+	height: 5px;
+	border-radius: 3px;
+	background: var(--fa-line);
+	overflow: hidden;
+}
+
+.fa-bar span {
+	display: block;
+	height: 100%;
+	width: 0;
+	background: var(--fa-gold);
+	transition: width 0.4s ease;
+}
+
+.fa-results {
+	list-style: none;
+	margin: 12px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.fa-hit {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+	padding: 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--fa-card);
+	color: var(--fa-ink);
+	text-align: left;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.fa-hit:active { background: var(--fa-hover, #f1efe8); }
+
+/* Row under the mouse: thin gold frame (inset: nothing moves; not on touch screens, where it would stick) */
+/* the entry opened last: a thin blue frame (as thin as the gold one under the mouse), 1.0.4.73 */
+.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #2f6fd6; }
+
+@media (hover: hover) {
+	.fa-hit:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-gold); }
+	/* the blue frame (arrow keys, opened last) wins over the gold one on the same row */
+	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #2f6fd6; }
+}
+
+.fa-type {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+	background: #6b6b66;
+	color: #ffffff;
+	font-size: 12px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.fa-type-pdf { background: #b23a2e; }
+.fa-type-office { background: #2b5797; }
+.fa-type-text { background: #2f6b55; }
+.fa-type-code { background: #5b4b8a; }
+.fa-type-image { background: #7a4f9a; }
+.fa-type-video { background: #9a5a1f; }
+.fa-type-audio { background: #2f7a7a; }
+.fa-type-album { background: #2f7a7a; }
+.fa-type-mail { background: #4f6475; }
+.fa-type-folder { background: var(--fa-gold-dark); }
+
+.fa-hit-body {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.fa-hit-title {
+	font-size: 16px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.fa-hit-meta {
+	font-size: 13px;
+	color: var(--fa-muted);
+	overflow-wrap: anywhere;
+}
+
+.fa-hit-snippet {
+	font-size: 14px;
+	line-height: 1.35;
+	color: var(--fa-text-2, #3c3c39);
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.fa-empty {
+	padding: 40px 10px;
+	text-align: center;
+	color: var(--fa-muted);
+}
+
+.fa-more-row { display: flex; justify-content: center; padding-top: 14px; }
+
+.fa-fab {
+	position: fixed;
+	right: calc(env(safe-area-inset-right, 0px) + 20px);
+	bottom: calc(var(--fa-bottom) + 24px);
+	width: 60px;
+	height: 60px;
+	border: 0;
+	border-radius: 30px;
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+	z-index: 6;
+}
+
+/* ----------------------------------------------------------------- sheets */
+
+.fa-sheet-wrap {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+}
+
+.fa-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.fa-sheet {
+	position: relative;
+	width: 100%;
+	max-width: 760px;
+	max-height: calc(100% - var(--fa-top) - 40px);
+	display: flex;
+	flex-direction: column;
+	background: var(--fa-surface, #ffffff);
+	border-radius: 22px 22px 0 0;
+	box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
+	animation: fa-up 0.22s ease-out;
+}
+
+@keyframes fa-up {
+	from { transform: translateY(40px); opacity: 0.4; }
+	to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fa-sheet { animation: none; }
+}
+
+/* a sheet just closed: its copy slides down and fades (app.js sheetGhost) */
+.fa-sheet-ghost { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.fa-sheet-ghost .fa-sheet { animation: none; }
+.fa-ghost-frame { background: #ffffff; min-height: 240px; }
+
+.fa-grip {
+	align-self: center;
+	width: 40px;
+	height: 5px;
+	margin-top: 8px;
+	border-radius: 3px;
+	background: var(--fa-grip, #d4d2cc);
+}
+
+.fa-sheet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 16px 4px;
+}
+
+.fa-sheet-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+
+.fa-sheet-body {
+	flex: 1;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	padding: 4px 16px 8px;
+}
+
+.fa-sheet-body h3 {
+	margin: 18px 0 10px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--fa-muted);
+}
+
+.fa-h3-hint {
+	margin-left: 6px;
+	font-weight: 400;
+	opacity: .8;
+}
+
+.fa-sheet-body p { margin: 8px 0; line-height: 1.45; }
+
+.fa-sheet-foot { padding: 12px 16px calc(var(--fa-bottom) + 16px); }
+.fa-sheet-foot.fa-two { display: flex; flex-direction: column; gap: 10px; }
+
+.fa-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.fa-kind {
+	min-height: 40px;
+	padding: 0 14px;
+	border-radius: 20px;
+	border: 1px solid var(--fa-ctl-line, #dcdad4);
+	background: var(--fa-surface, #ffffff);
+	font-size: 15px;
+	font-weight: 500;
+}
+
+.fa-kind[aria-pressed="true"] {
+	border-color: var(--fa-gold-dark);
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+}
+
+/* music: search only in artist / album / title (1.1.0.66) – in the colour of the music badge */
+.fa-kind.fa-afield {
+	border-color: #2f7a7a;
+	color: #2f7a7a;
+	max-width: 160px;
+	overflow: hidden;
+	white-space: nowrap;
+	transition: max-width .28s ease, padding .28s ease, margin .28s ease, opacity .22s ease, border-width .28s ease;
+}
+/* closed: no width, and the gap before it taken back – the buttons after it move up softly */
+.fa-kind.fa-afield.fa-afield-shut {
+	max-width: 0;
+	padding-left: 0;
+	padding-right: 0;
+	margin-left: -8px;
+	border-width: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.fa-kind.fa-afield { transition: none; }
+}
+.fa-kind.fa-afield[aria-pressed="true"] { background: #2f7a7a; color: #ffffff; }
+.fa-chip.fa-afield { background: #d8ebea; color: #1f5656; }
+
+.fa-field {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 48px;
+	padding: 0 4px 0 12px;
+	border-radius: 12px;
+	background: var(--fa-field);
+}
+
+.fa-field input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	font-size: 16px;
+}
+
+.fa-clear {
+	width: 40px;
+	height: 40px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-muted);
+	font-size: 22px;
+}
+
+.fa-dates {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.fa-dates label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 13px;
+	color: var(--fa-muted);
+}
+
+.fa-dates input {
+	height: 44px;
+	width: 100%;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-field);
+	padding: 0 10px;
+	font-size: 15px;
+	color: var(--fa-ink);
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.fa-sorts {
+	display: flex;
+	flex-direction: column;
+	border-radius: 12px;
+	background: var(--fa-field);
+	overflow: hidden;
+}
+
+.fa-sort {
+	min-height: 46px;
+	border: 0;
+	border-bottom: 1px solid var(--fa-line, #e2e0da);
+	background: transparent;
+	font-size: 16px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0 14px;
+	text-align: left;
+}
+
+.fa-sort:last-child { border-bottom: 0; }
+.fa-sort svg { visibility: hidden; color: var(--fa-gold-dark); }
+.fa-sort[aria-checked="true"] svg { visibility: visible; }
+
+.fa-acct-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(var(--fa-bottom) + 20px); }
+
+.fa-row {
+	display: flex;
+	align-items: center;
+	min-height: 52px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-field);
+	color: var(--fa-ink);
+	font-size: 16px;
+	text-align: left;
+}
+
+.fa-danger { color: var(--fa-err-ink, #a3261b); }
+.fa-version { font-size: 13px; color: var(--fa-muted); text-align: center; }
+/* the note on Claude right above the versions, no space between (1.0.4.67) */
+.fa-about { text-align: center; }
+.fa-about p { margin: 0; }
+.fa-credit { font-size: 12px; color: var(--fa-muted); text-align: center; text-wrap: balance; }
+
+/* --------------------------------------------------------------- MiniMark */
+
+.fa-viewer {
+	position: fixed;
+	inset: 0;
+	z-index: 15;
+	display: flex;
+	flex-direction: column;
+	background: var(--fa-surface, #ffffff);
+	overflow: hidden;
+}
+
+.fa-viewer-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 6px 8px;
+	background: var(--fa-head);
+	color: #ffffff;
+}
+
+.fa-viewer-titles {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#fa-viewer-title {
+	font-size: 16px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* second line: "3 of 17" (paging through images) and the path */
+.fa-viewer-subrow { display: flex; min-width: 0; gap: 6px; }
+#fa-viewer-count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #e8e8e4; }
+#fa-viewer-count[hidden] { display: none; }
+#fa-viewer-count::after { content: ' ·'; font-weight: 400; color: #b5b5af; }
+/* a PDF's OCR result (1.1.1.79): after the path in the viewer, in the list's grey line; failed in red */
+/* the OCR button left of the magnifier (1.1.1.88): a small framed "OCR"; pressed = text shown */
+/* smaller since 1.1.1.91 (Jo) */
+.fa-ocrbtn span { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .04em; line-height: 1;
+	padding: 3px 4px 2px; border: 1.2px solid currentColor; border-radius: 4px; }
+.fa-ocrbtn[aria-pressed="true"] span { background: var(--fa-gold); border-color: var(--fa-gold); color: #1b1b1b; }
+.fa-ocrbtn.fx-ocr-failed { color: #ff6b6b; }
+/* the recognised text over the scan, to judge the recognition */
+.fa-ocr-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fa-ocr-layer rect { fill: rgba(255, 255, 255, .86); }
+.fa-ocr-layer text { fill: #b3001b; font-family: -apple-system, system-ui, sans-serif; }
+.fx-ocr-failed { color: #e5484d; }
+/* in the list: the framed "OCR" of the viewer's button (1.1.1.106) */
+.fx-ocr-badge { display: inline-block; font-size: .72em; font-weight: 700; letter-spacing: .04em; line-height: 1;
+	padding: 2px 4px 1px; border: 1.2px solid currentColor; border-radius: 4px; vertical-align: .08em; }
+.fx-ocr:not(.fx-ocr-failed) .fx-ocr-badge { color: var(--fa-gold-dark, #8a6d1f); }
+
+#fa-viewer-sub {
+	flex: 1;
+	min-width: 0;
+	font-size: 12px;
+	color: #b5b5af;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fa-viewer-frame {
+	flex: 1;
+	min-height: 0;
+	position: relative;
+	overflow: hidden;
+}
+
+/* iOS lets an iframe grow to the width of its content; width 1px + min-width 100% keeps it at
+   the screen width, and the clipping box above keeps anything wider from widening the app. */
+.fa-viewer-frame iframe {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 1px;
+	min-width: 100%;
+	max-width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* Images, video and audio: centred on dark; PDF in a frame; text as it is. */
+.fa-viewer-image,
+.fa-viewer-video,
+.fa-viewer-audio {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #111111;
+	color: #e8e8e4;
+}
+
+.fa-viewer-image img,
+.fa-viewer-video video {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.fa-viewer-video video {
+	width: 100%;
+}
+
+/* the image zooms and pages with its own gestures (not the page's zoom) */
+.fa-viewer-image { touch-action: none; }
+.fa-zimg { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }   /* no will-change: see app.js imgGet */
+
+/* paging through images: half-transparent arrows at the sides */
+.fa-imgnav {
+	position: absolute;
+	z-index: 2;
+	top: 50%;
+	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, .45);
+	color: #ffffff;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.fa-imgnav-prev { left: 10px; }
+.fa-imgspin { top: 50%; color: #ffffff; }   /* a picture still loading */
+.fa-imgnav-next { right: 10px; }
+@media (hover: hover) { .fa-imgnav { opacity: .75; } .fa-imgnav:hover { opacity: 1; background: rgba(0, 0, 0, .65); } }
+
+.fa-viewer-audio audio {
+	width: calc(100% - 32px);
+}
+
+.fa-viewer-text {
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+.fa-vtext {
+	margin: 0;
+	padding: 14px 16px calc(var(--fa-bottom) + 14px);
+	font: 13px/1.5 ui-monospace, Menlo, monospace;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* PDF (pdf.js): pages below each other on grey, fitted to the width; zoom makes them wider */
+.fa-viewer-pdf {
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+	/* scrolling only: pinch and double tap zoom the PDF itself (pdfGestureSetup), not the whole app */
+	touch-action: pan-x pan-y;
+	background: #525659;
+}
+
+.fa-pdf-pages {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	width: calc((100% - 20px) * var(--fa-pdf-zoom, 1));
+	margin: 0 auto;
+	padding: 10px 10px calc(var(--fa-bottom) + 76px);
+	box-sizing: content-box;
+}
+
+.fa-pdf-page {
+	width: 100%;
+	background: #ffffff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+/* The page's size comes only from its aspect ratio; the drawing and the marks of found words both
+   fill exactly that box, so they cannot drift apart (Safari sized an in-flow canvas differently). */
+.fa-pdf-page canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.fa-pdf-zoom {
+	position: fixed;
+	left: 50%;
+	bottom: calc(var(--fa-bottom) + 16px);
+	z-index: 16;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	transform: translateX(-50%);
+	border-radius: 24px;
+	background: rgba(36, 36, 36, .92);
+	color: #ffffff;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;   /* only shows the page; taps go to the PDF */
+}
+
+.fa-pdf-zoom[hidden] {
+	display: none;
+}
+
+.fa-pdf-zoom .fa-iconbtn:disabled {
+	opacity: .35;
+}
+
+#fa-pdf-pages {
+	min-width: 64px;
+	text-align: center;
+}
+
+/* Found words: marks over the PDF page, the current one stronger; the bar to go from one to the next */
+.fa-pdf-page {
+	position: relative;
+}
+
+.fa-pdf-mark {
+	position: absolute;
+	border-radius: 2px;
+	background: rgba(255, 213, 0, .38);
+	pointer-events: none;
+}
+
+.fa-pdf-mark.fa-mark-cur,
+.fa-vtext mark.fa-mark-cur {
+	background: rgba(255, 140, 0, .6);
+	box-shadow: 0 0 0 2px rgba(255, 140, 0, .9);
+}
+
+.fa-find {
+	position: fixed;
+	left: 50%;
+	bottom: calc(var(--fa-bottom) + 16px);
+	z-index: 16;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px;
+	transform: translateX(-50%);
+	border-radius: 24px;
+	background: rgba(36, 36, 36, .92);
+	color: #ffffff;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* above the zoom bar of a PDF */
+.fa-pdf-zoom:not([hidden]) ~ .fa-find {
+	bottom: calc(var(--fa-bottom) + 72px);
+}
+
+.fa-find[hidden] {
+	display: none;
+}
+
+.fa-find .fa-iconbtn {
+	width: 44px;
+	height: 44px;
+}
+
+.fa-find .fa-iconbtn:disabled {
+	opacity: .35;
+}
+
+#fa-find-pos {
+	min-width: 70px;
+	text-align: center;
+}
+
+/* "Cannot be shown here" with the way to Nextcloud */
+.fa-vfail {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	padding: 48px 24px;
+	text-align: center;
+	font-size: 15px;
+}
+
+/* Waiting for the first results: a small spinner in front of "Loading …" */
+.fa-empty.fa-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+}
+
+.fa-empty.fa-loading::before {
+	content: "";
+	width: 18px;
+	height: 18px;
+	border: 2.5px solid var(--fa-line);
+	border-top-color: var(--fa-gold);
+	border-radius: 50%;
+	animation: fa-spin .8s linear infinite;
+}
+
+/* A search is running: the old list dimmed, a spinner in the count line */
+.fa-searching {
+	opacity: .45;
+	transition: opacity .15s;
+}
+
+.fa-count.fa-count-busy::before {
+	content: "";
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin-right: 8px;
+	vertical-align: -1px;
+	border: 2px solid var(--fa-line);
+	border-top-color: var(--fa-gold);
+	border-radius: 50%;
+	animation: fa-spin .8s linear infinite;
+}
+
+@keyframes fa-spin {
+	to { transform: rotate(360deg); }
+}
+
+/* ------------------------------------------------------------------ toast */
+
+.fa-toast {
+	position: fixed;
+	left: 50%;
+	bottom: calc(var(--fa-bottom) + 100px);
+	transform: translateX(-50%);
+	width: max-content;   /* not squeezed to half the screen by left: 50% */
+	max-width: min(560px, calc(100% - 40px));
+	box-sizing: border-box;
+	padding: 12px 16px;
+	border-radius: 12px;
+	background: var(--fa-toast, #2f2f2d);
+	color: #ffffff;
+	font-size: 15px;
+	white-space: pre-line;   /* several lines (e.g. the search times) */
+	z-index: 30;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* MiniMark: read / edit switch in the viewer head (pencil = edit, tick = done) */
+#fa-viewer-edit .fa-ed-done { display: none; }
+#fa-viewer-edit.fa-editing .fa-ed-pen { display: none; }
+#fa-viewer-edit.fa-editing .fa-ed-done { display: block; }
+/* unsaved changes while editing: orange dot at the tick (MiniMark's colour for "changed") */
+#fa-viewer-edit { position: relative; }
+#fa-viewer-edit.fa-editing.fa-dirty::after {
+	content: '';
+	position: absolute;
+	top: 8px;
+	right: 6px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: #f0a030;
+	box-shadow: 0 0 0 2px var(--fa-head);
+}
+#fa-viewer-edit:disabled { opacity: .4; }
+
+/* Search history below the search field (js/history.js) */
+.fa-search { position: relative; }
+
+.fx-hist {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	right: 0;
+	z-index: 40;
+	max-height: 60vh;
+	overflow-y: auto;
+	padding: 4px 0;
+	border-radius: 12px;
+	background: var(--fa-surface, #ffffff);
+	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
+	color: var(--fa-ink);
+}
+
+.fx-hist[hidden] { display: none; }
+
+.fx-hist-row { display: flex; align-items: center; }
+
+.fx-hist-row.fx-hist-on { background: var(--fa-field); }
+
+.fx-hist-q {
+	flex: 1;
+	min-width: 0;
+	min-height: 44px;
+	padding: 0 6px 0 14px;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 16px;
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fx-hist-del {
+	width: 44px;
+	height: 44px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-sub-2, #8a8a85);
+	font-size: 22px;
+	flex-shrink: 0;
+}
+
+.fx-hist-clear {
+	display: block;
+	width: 100%;
+	min-height: 40px;
+	margin-top: 4px;
+	padding: 0 14px;
+	border: 0;
+	border-top: 1px solid var(--fa-line);
+	background: transparent;
+	color: var(--fa-gold-dark);
+	font-size: 14px;
+	text-align: left;
+}
+
+.fx-hist-clear.fx-hist-sure { color: var(--fa-err-ink, #b3261e); font-weight: 600; }
+
+/* Share sheet: rows with a second line; a prepared step turns gold ("Send now") */
+.fa-row2 {
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 2px;
+	padding: 8px 14px;
+}
+
+.fa-row-main { font-size: 16px; }
+.fa-row-sub { font-size: 13px; color: var(--fa-muted); }
+.fa-row-sub:empty { display: none; }
+.fa-row:disabled { opacity: .5; }
+.fa-row.fa-ready { background: var(--fa-gold); color: #ffffff; }
+.fa-row.fa-ready .fa-row-sub { color: rgba(255, 255, 255, .85); }
+.fa-row[hidden] { display: none; }
+/* share entries: an icon in front of the two lines */
+.fa-row2.fx-share-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; text-align: left; }
+.fx-share-ico { flex: none; display: flex; color: var(--fa-gold-dark, #7f6a24); }
+.fa-row.fa-ready .fx-share-ico { color: #ffffff; }
+.fx-share-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* Collect sheet (js/collect.js): same building blocks as the filter sheet – rounded fields, chips */
+.fa-collect .fa-sheet-body { padding-bottom: 12px; }
+.fx-col-label { display: block; margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--fa-muted); }
+.fx-col-mrow .fx-col-label { margin-top: 8px; }
+.fx-col-mline { display: flex; gap: 8px; align-items: center; }
+.fx-col-mbox { position: relative; flex: 1; min-width: 0; }
+
+.fx-col-input,
+.fx-col-area {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 48px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 12px;
+	outline: 0;
+	background: var(--fa-field);
+	color: var(--fa-ink);
+	font: inherit;
+	font-size: 16px;   /* no zoom on iOS */
+}
+
+.fx-col-area { padding: 12px; line-height: 1.45; resize: vertical; }
+.fx-col-input:focus-visible, .fx-col-area:focus-visible { box-shadow: 0 0 0 2px var(--fa-gold); }
+
+.fx-col-open,
+.fx-col-pickbtn {
+	min-height: 48px;
+	padding: 0 16px;
+	border: 1px solid var(--fa-ctl-line, #dcdad4);
+	border-radius: 12px;
+	background: var(--fa-surface, #ffffff);
+	color: var(--fa-gold-dark);
+	font-size: 15px;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.fx-col-open:disabled { color: var(--fa-sub-2, #b5b3ad); }
+/* the button to press next (like a focused one): blue frame */
+.fx-col-pickbtn.fx-col-default { border: 2px solid var(--fa-focus, #2f6fdb); color: var(--fa-focus, #2f6fdb); }
+
+.fx-col-list {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	right: 0;
+	z-index: 40;
+	max-height: 44vh;
+	overflow-y: auto;
+	padding: 4px 0;
+	border-radius: 12px;
+	background: var(--fa-surface, #ffffff);
+	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
+}
+
+.fx-col-list[hidden] { display: none; }
+
+.fx-col-row {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-ink);
+	font-size: 16px;
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fx-col-row.fx-col-on { background: var(--fa-field); }
+.fx-col-row.fx-col-cur { font-weight: 600; }
+.fx-col-row.fx-col-new { color: var(--fa-gold-dark); font-weight: 600; border-top: 1px solid var(--fa-line); }
+
+.fx-col-kinds { display: block; margin-top: 0; }
+.fx-col-kinds .fx-col-label { margin-top: 4px; }
+.fx-col-kindbtns { margin-bottom: 0; }
+.fx-col-mode:disabled { opacity: .45; cursor: default; }
+
+.fx-col-field { display: block; }
+.fx-col-tagsug { margin-top: 4px; }
+.fx-col-field[hidden] { display: none; }
+
+.fx-col-chosen, .fx-col-hits { list-style: none; margin: 8px 0 0; padding: 0; }
+
+.fx-col-chip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	margin-top: 6px;
+	padding: 0 4px 0 12px;
+	border-radius: 12px;
+	background: var(--fa-gold-soft);
+	color: var(--fa-gold-ink);
+}
+
+.fx-col-photothumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }   /* a chosen photo, small */
+.fx-col-chip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fx-col-chip-sub { font-size: 13px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+.fx-col-chip-x { width: 40px; height: 40px; border: 0; background: transparent; color: inherit; font-size: 22px; flex-shrink: 0; }
+
+.fx-col-hit {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	width: 100%;
+	padding: 8px 12px;
+	border: 0;
+	border-bottom: 1px solid var(--fa-line);
+	background: transparent;
+	color: var(--fa-ink);
+	text-align: left;
+}
+
+.fx-col-hit-name { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.fx-col-hit-path { font-size: 13px; color: var(--fa-muted); overflow-wrap: anywhere; }
+.fx-col-none { padding: 10px 12px; color: var(--fa-muted); }
+
+.fx-col-hint { margin: 12px 0 0; font-size: 14px; color: var(--fa-muted); line-height: 1.4; }
+.fx-col-hint[hidden] { display: none; }
+.fx-col-msg { min-height: 20px; margin: 12px 0 0; font-size: 14px; color: var(--fa-muted); }
+.fx-col-msg.fx-col-err { color: var(--fa-err-ink, #b3261e); }
+.fx-col-done[hidden], .fx-col[hidden] { display: none; }
+.fx-col-donetext { margin: 16px 0; font-size: 17px; font-weight: 600; }
+.fx-col-donebtns { display: flex; flex-wrap: wrap; gap: 10px; }
+.fx-col-busy { opacity: .7; }
+.fa-collect .fa-sheet-foot [hidden] { display: none; }
+
+.fa-mappen-body { padding-bottom: calc(var(--fa-bottom) + 20px); }
+
+/* A clip: twice as high as a file, with a square preview of its first image */
+.fa-hit.fa-hit-clip { height: 144px; min-height: 144px; align-items: stretch; }
+/* Always exactly twice as high as a normal row: title at most 2 lines, place one line, the rest text */
+.fa-hit-clip .fa-hit-body { height: 116px; overflow: hidden; gap: 2px; }
+.fa-hit-clip .fa-hit-title { line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex-shrink: 0; }
+.fa-hit-clip .fa-hit-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; flex-shrink: 0; }
+.fa-thumb {
+	flex-shrink: 0;
+	width: 116px;
+	height: 116px;
+	border-radius: 10px;
+	object-fit: cover;
+	background: var(--fa-field);
+}
+.fa-hit-clip .fa-type { width: 116px; height: 116px; font-size: 15px; }
+.fa-type-clip { background: #8a6d2b; }
+.fa-hit-clip .fa-hit-snippet { -webkit-line-clamp: 3; line-height: 1.3; }
+.fx-col-donetime { margin: 6px 0 0; font-size: 13px; color: var(--fa-muted); }
+.fx-col-donetime[hidden] { display: none; }
+
+/* Bookmarklet link: a button to drag onto the bookmarks bar */
+.fa-bmlink {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 18px;
+	border-radius: 22px;
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: grab;
+}
+.fa-bmlink.fa-shortcutlink { cursor: pointer; }
+
+/* Collect: the button shows the work going on (not greyed out) */
+.fx-col-saving, .fx-col-saving:disabled { opacity: 1 !important; cursor: progress; }
+.fx-col-saving::before { content: ''; display: inline-block; width: 15px; height: 15px; margin-right: 10px; vertical-align: -2px;
+	border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fx-col-spin .8s linear infinite; }
+@keyframes fx-col-spin { to { transform: rotate(360deg); } }
+
+/* Viewer: the open file was deleted elsewhere while it has unsaved changes */
+.fa-viewer-gone { cursor: pointer; position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + var(--fa-topgap) + 64px); z-index: 30;
+	padding: 10px 14px; border-radius: 12px; background: #b3261e; color: #fff; font-size: 14px; line-height: 1.35;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+
+/* Drag a clip row to the left (js/swipe.js): the row stays pushed aside over a red bin; the bin asks in a popup */
+.fx-swipe { position: relative; border-radius: 14px; }
+.fx-swipe > .fa-hit { position: relative; z-index: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.fx-swipe-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 76px; display: none; align-items: center; justify-content: center;
+	border: 0; border-radius: 0 14px 14px 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
+.fx-swipe.fx-swiping > .fx-swipe-bin, .fx-swipe.fx-swipe-open > .fx-swipe-bin { display: flex; }
+.fx-swipe.fx-swipe-gone { overflow: hidden; opacity: 0; transition: height .25s ease, opacity .2s ease, margin .25s ease; margin: 0; }
+
+.fx-swipe-pop { position: fixed; z-index: 10000; width: 220px; padding: 12px; border-radius: 14px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-size: 15px; }
+.fx-swipe-pop p { margin: 0 0 10px; font-weight: 600; }
+.fx-swipe-popbtns { display: flex; gap: 8px; }
+.fx-swipe-popbtns button { flex: 1; min-height: 40px; margin: 0; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.fx-swipe-no { border: 1px solid var(--fa-ctl-line, #c8c8c8); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
+.fx-swipe-yes { border: 0; background: #a3261b; color: #fff; }
+
+/* A clip without picture: a little page with title and text start (js/app.js miniPage) */
+.fx-page.fa-thumb { box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 9px 8px; overflow: hidden;
+	background: var(--fa-surface, #ffffff); border: 1px solid var(--fa-ctl-line, #dedad0); color: var(--fa-sub, #6b6b6b); text-align: left; }
+.fx-page .fx-page-t { font-size: 9px; font-weight: 700; line-height: 1.2; color: var(--fa-ink, #222); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex-shrink: 0; }
+.fx-page .fx-page-x { font-size: 7px; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; }
+
+/* Hint over the collect dialog: the installed shortcut / bookmark button is outdated */
+.fa-hintpop { position: fixed; z-index: 10001; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+	width: min(360px, calc(100vw - 24px)); box-sizing: border-box; padding: 14px; border-radius: 14px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-size: 15px; line-height: 1.35; }
+.fa-hintpop p { margin: 0 0 10px; }
+.fa-hintpop .fa-hintpop-t { font-weight: 700; }
+.fa-hintpop-btns { display: flex; gap: 8px; }
+.fa-hintpop-btns > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 10px;
+	font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.fa-hintpop-no { border: 1px solid var(--fa-ctl-line, #c8c8c8); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
+.fa-hintpop-yes { border: 0; background: var(--fa-gold-dark); color: #fff; }
+
+/* "Manage In Fundus erfassen": the four ways, each its own section */
+.fa-sheet-body h3.fa-bmsec { margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--fa-line, #e4e1d8); font-size: 16px; color: var(--fa-ink, #1f1f1d); }
+.fa-sheet-body h3.fa-bmsec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Paste content (collect dialog) */
+.fx-col-pastestat { margin: 0; padding: 12px; border-radius: 12px; background: var(--fa-surface-2, #f6f3ea); font-size: 15px; }
+.fx-col-pastebtns { display: flex; gap: 8px; margin-top: 8px; }
+.fx-col-pastebtns:not(:has(button:not([hidden]))) { display: none; }
+
+/* Properties of a Markdown file (js/props.js): panel below the viewer's head */
+.fa-iconbtn.fx-props-open { background: var(--fa-head-2); color: #ffffff; border-radius: 50%; }
+.fx-props { flex-shrink: 0; max-height: 45vh; overflow-y: auto; padding: 10px 16px 12px; padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
+	background: var(--fa-surface-2, #faf8f2); border-bottom: 1px solid var(--fa-line, #ebe8e0); font-size: 15px; color: var(--fa-ink, #222); }
+.fx-props[hidden] { display: none; }
+.fx-props-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 4px 0; align-items: start; }
+.fx-props-k { color: var(--fa-sub-2, #8a877f); font-size: 13px; padding-top: 3px; }
+.fx-props-link { color: var(--fa-gold-dark); text-decoration: underline; overflow-wrap: anywhere; font-size: 14px; }
+.fx-props-tagbox { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fx-props-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fx-props-chips[hidden] { display: none; }
+.fx-props-chip { display: inline-flex; align-items: center; gap: 2px; background: var(--fa-chip, #efe9d6); color: var(--fa-chip-ink, #5c4d1f); border-radius: 16px; padding: 3px 2px 3px 11px; font-size: 14px; }
+.fx-props-x { border: 0; background: none; color: var(--fa-chip-ink, #8a7a45); font-size: 17px; line-height: 1; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; }
+.fx-props-x:hover { background: var(--fa-hover, #e2d9bd); }
+.fx-props-input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px; font-size: 16px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
+.fx-props-input:focus-visible { outline: none; border-color: var(--fa-focus, #2f6fdb); box-shadow: 0 0 0 1px var(--fa-focus, #2f6fdb); }
+.fx-props-sug { margin: 0; max-height: min(25vh, 180px); overflow-y: auto; overscroll-behavior: contain; background: var(--fa-surface, #ffffff); border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px; }
+.fx-props-sug[hidden] { display: none; }
+.fx-props-opt { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
+.fx-props-opt.fx-props-on, .fx-props-opt:hover { background: var(--fa-hover, #f3efe2); }
+.fx-props-n { color: var(--fa-sub-2, #8a877f); font-size: 12px; }
+.fx-props-status { margin: 6px 0 0 92px; font-size: 13px; color: var(--fa-ok-ink, #3b7a3b); min-height: 0; }
+.fx-props-status:empty { display: none; }
+.fx-props-status.fx-props-err { color: var(--fa-err-ink, #b3261e); }
+
+/* Collect, note: (nearly) the whole screen; MiniMark (or the text field) fills the room below the tags */
+.fa-sheet.fx-col-tall { height: calc(100% - var(--fa-top) - 40px); }
+.fx-col-tall .fa-sheet-body { display: flex; flex-direction: column; }
+.fx-col-tall .fx-col:not([hidden]),
+.fx-col-tall .fx-col-fields { flex: 1 0 auto; display: flex; flex-direction: column; min-height: 0; }
+/* never squeezed below their content: on a short screen the sheet scrolls instead (before 1.0.4.40
+   the photo field, its hint and messages were drawn over each other on the iPhone) */
+.fx-col-tall .fx-col-fields > *:not(.fx-col-mm) { flex-shrink: 0; }
+.fx-col-tall .fx-col-mm:not([hidden]),
+.fx-col-tall [data-f="text"]:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 240px; }
+.fx-col-tall [data-f="text"] .fx-col-area { flex: 1; resize: none; }
+.fx-col-mm { position: relative; margin-top: 14px; border-radius: 12px; overflow: hidden; background: var(--fa-surface, #ffffff); box-shadow: inset 0 0 0 1px var(--fa-line, #e3e0d8); }
+.fx-col-mmframe { flex: 1; display: block; width: 100%; min-height: 240px; border: 0; background: transparent; }
+.fx-col-mmwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; color: var(--fa-sub, #6f6f6a); }
+.fx-col-mmwait[hidden] { display: none; }
+
+/* "Discard note?" over the sheet */
+.fx-col-ask { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.4); border-radius: inherit; }
+.fx-col-ask[hidden] { display: none; }
+.fx-col-askpanel { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px calc(var(--fa-bottom) + 16px); background: var(--fa-surface, #ffffff); border-radius: 22px 22px 0 0; }
+.fx-col-asktitle { margin: 0; font-size: 18px; font-weight: 700; }
+.fx-col-asktext { margin: 0 0 6px; color: var(--fa-text-2, #55544f); }
+.fx-col-ask .fx-col-askgo { background: #b3261e; border-color: #b3261e; color: #fff; }
+
+/* Collect: Art, Ordner, Tags fold to one line while writing below them; less room above and below */
+.fx-col-topsum { display: none; width: 100%; min-height: 44px; margin: 4px 0 0; padding: 0 14px; align-items: center; gap: 10px; border: 0; border-radius: 12px; background: var(--fa-field); color: var(--fa-muted); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.fx-col-topsumtext { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fx-col-topsumarrow { flex: none; width: 8px; height: 8px; margin: -4px 2px 0; border: solid var(--fa-sub, #6f6f6a); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fx-col-top.fx-col-folded .fx-col-topsum { display: flex; }
+.fx-col-top.fx-col-folded .fx-col-topbody { display: none; }
+.fx-col-top + .fx-col-fields { margin-top: 14px; border-top: 1px solid var(--fa-line, #eeebe4); }
+.fx-col-tall .fx-col-top + .fx-col-fields { margin-top: 0; border-top: 0; }
+.fx-col-msg:empty { display: none; }
+.fa-sheet.fx-col-tall .fa-sheet-body { padding-bottom: 0; }
+.fa-sheet.fx-col-tall .fa-sheet-foot { padding-top: 10px; }
+.fx-col-tall .fx-col-mm { margin-top: 10px; }
+
+/* Loading bar over MiniMark while it reads a (large) clip: runs, then fills with the progress */
+.fx-mmbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; height: 4px; overflow: hidden; background: rgba(127, 106, 36, 0.15); pointer-events: none; }
+.fx-mmbar-fill { width: 0; height: 100%; background: var(--fa-bar, #7f6a24); transition: width .15s linear; }
+.fx-mmbar-wait { visibility: hidden; }
+/* while a file is read but not yet shown (or before the bar has anything to show): a spinner */
+.fx-mmspin { position: absolute; left: 50%; top: 40%; z-index: 3; width: 34px; height: 34px; margin: -17px 0 0 -17px; box-sizing: border-box;
+	border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; color: var(--fa-bar, #7f6a24); opacity: .8; pointer-events: none;
+	animation: fx-col-spin .8s linear infinite; }
+.fx-mmspin[hidden] { display: none; }
+.fx-mmbar-run .fx-mmbar-fill { width: 30%; transition: none; animation: fx-mmrun 1.1s ease-in-out infinite; }
+@keyframes fx-mmrun { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .fx-mmbar-run .fx-mmbar-fill { animation: none; width: 100%; opacity: .5; } }
+
+/* Document: store as original / convert into a clip (pills, as the kinds in the filter) */
+.fx-col-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.fx-col-mode { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--fa-ctl-line, #dcdad4); background: var(--fa-surface, #ffffff); color: inherit; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.fx-col-mode[aria-pressed="true"] { border-color: var(--fa-gold-dark); background: var(--fa-gold-dark); color: #ffffff; }
+
+/* Folder choice in the filter: button at the right of the folder field, and its sheet */
+.fa-pickbtn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	height: 32px;
+	border-left: 1px solid var(--fa-line);
+	border-radius: 0;
+	color: var(--fa-gold-dark);
+}
+#fa-folders .fa-sheet { min-height: 70%; }
+.fa-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 20px 4px; }
+.fa-crumb { border: 0; background: none; padding: 6px 4px; font: inherit; font-size: 15px; color: var(--fa-gold-dark); }
+.fa-crumb-here, .fa-crumb:disabled { color: var(--fa-ink); font-weight: 600; opacity: 1; }
+.fa-crumb-sep { color: var(--fa-sub-2, #8a877f); }
+.fa-folders-hint { margin: 0; padding: 0 20px 8px; font-size: 13px; color: var(--fa-sub, #6f6f6a); }
+.fa-folders-list { display: flex; flex-direction: column; gap: 6px; }
+.fa-folder-row { gap: 12px; width: 100%; }
+.fa-folder-row svg { flex: none; color: var(--fa-chip-ink, #8a7a45); }
+.fa-folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-folder-go { color: var(--fa-sub-2, #b5b3ad); font-size: 22px; }
+.fa-folders-note { margin: 12px 4px; color: var(--fa-sub, #6f6f6a); }
+
+/* Language in the account menu: three choices side by side, the current one gold */
+.fa-langrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px 0 14px; border-radius: 12px; background: var(--fa-field); }
+.fa-langlabel { flex: 1; color: var(--fa-ink); font-size: 16px; }
+.fa-langseg { display: flex; gap: 4px; padding: 4px; }
+.fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 18px; background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
+.fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: #fff; }
+.fa-langseg button:disabled { opacity: .45; cursor: default; }   /* switched off by the administrator (1.1.1.37) */
+.fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
+
+/* ---------------------------------------------------------- dark */
+/* Follows the system (iPhone, Mac, Windows): dark when it is set to dark. The light values above stay as
+   the fallbacks of these variables; MiniMark in its frame follows the system by itself (#embed=1). */
+@media (prefers-color-scheme: dark) {
+	:root {
+		color-scheme: dark;
+		--fa-ink: #e9e7e1;
+		--fa-muted: #a3a19a;
+		--fa-ground: #141413;
+		--fa-card: #1f1f1d;
+		--fa-head: #0c0c0b;
+		--fa-head-2: #2a2a27;
+		--fa-gold: #b39a48;
+		--fa-gold-dark: #8f7a2e;
+		--fa-gold-ink: #e3d29a;
+		--fa-gold-soft: #3a3322;
+		--fa-line: #34332f;
+		--fa-field: #2a2926;
+		--fa-surface: #1f1f1d;
+		--fa-surface-2: #1a1a18;
+		--fa-ctl-line: #3d3c38;
+		--fa-text-2: #c4c2bb;
+		--fa-sub: #a3a19a;
+		--fa-sub-2: #8c8a83;
+		--fa-mark: #6b5a1e;
+		--fa-hover: #2c2b28;
+		--fa-chip: #3a3322;
+		--fa-chip-ink: #e3d29a;
+		--fa-grip: #4a4944;
+		--fa-toast: #3a3a37;
+		--fa-bar: #b39a48;
+		--fa-focus: #6c9cf0;
+		--fa-err-ink: #f08a80;
+		--fa-ok-ink: #7cc47c;
+	}
+	mark { color: inherit; }
+	.fa-hit { box-shadow: none; }
+	.fa-secondary, .fa-search, .fa-kind, .fx-col-mode { color: var(--fa-ink); }
+}
+
+/* Pin (viewer head, list): outline and slanted like 📌 when not pinned, filled and upright when pinned */
+/* the opened album's star (1.1.1.36): empty, half, full – all its songs favourites or none; the same star
+   as at the pictures, as big as theirs and larger on hover (1.1.1.50) */
+.fa-albumpin { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -8px 0 -8px 2px;
+	cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
+#fa-viewer-pin .fa-pin-f { display: none; }
+#fa-viewer-pin.fa-pinned .fa-pin-o { display: none; }
+#fa-viewer-pin.fa-pinned .fa-pin-f { display: block; color: var(--fa-gold); }
+#fa-viewer-find.fa-active { color: var(--fa-gold); }   /* MiniMark's find bar is open */
+.fa-pin-mark { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--fa-gold-dark); }
+
+/* Own tooltips (js/tooltip.js), in the style of MiniMark's */
+#fx-tip { position: fixed; z-index: 2147483647; max-width: 340px; padding: 3px 7px; border-radius: 5px; background: rgba(246, 246, 246, .98); color: #1d1d1f; border: .5px solid rgba(0, 0, 0, .18); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); font: 11px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; }
+#fx-tip[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { #fx-tip { background: rgba(44, 44, 46, .98); color: #ececec; border-color: rgba(255, 255, 255, .2); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); } }
+
+.fa-viewer-titles { cursor: default; -webkit-tap-highlight-color: transparent; }   /* click / tap: the whole name and path */
+
+/* sign-in log (measuring aid on) */
+.fa-authlog { margin: 6px 0 0; padding: 8px; max-height: 40vh; overflow: auto; border-radius: 8px; background: rgba(0, 0, 0, .05); font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.fa-authlog[hidden] { display: none; }
+
+/* Fundus+: what to switch on once */
+.fa-bmonce { margin-bottom: 2px; }
+.fa-bmsteps { margin: 0 0 8px; padding-left: 1.3em; }
+.fa-bmsteps li { margin: 2px 0; }
+
+/* an open sheet: the list behind it stays still (js/scrolllock.js); its own list does not pull the page along */
+html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:hidden: it would lose the list's place */
+.fa-sheet-body { overscroll-behavior: contain; }
+
+
+
+/* swiping back out of a document: what lies behind is darkened while the view covers it */
+.fx-swipe-dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+
+/* the folder chip carries a folder sign */
+.fa-chip-ico { flex: none; }
+
+/* Manage Fundus+: the Nextcloud address to copy for the iOS shortcut */
+.fx-srv-row { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px 0 12px; border-radius: 12px; background: var(--fa-field); }
+.fx-srv-addr { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--fa-ink); font: inherit; font-size: 15px; }
+.fx-srv-copy { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--fa-ink); cursor: pointer; }
+.fx-srv-copy:active { background: var(--fa-line, #e4e1da); }
+
+/*
+ * The spinner while a file is being prepared for showing (1.0.4.68): there from the start, it
+ * shows itself only after 0.25 s (1.0.4.69; 1 s before) – by the style sheet, not by a timer. A big Markdown file is built
+ * by MiniMark in the same thread as this page; for seconds no script of the page runs (a timer
+ * fired too late, a report "read in full" came only after the building). The turning and the
+ * showing are animations the browser runs on its own, also while the page is busy.
+ */
+/* Safari (Mac and iPhone): an element at opacity 0 is not drawn at all – when the animation then
+   raised it while the page was busy, there was nothing to show (no spinner in Safari, 1.0.4.70).
+   So it starts at 0.01 (invisible, but drawn) on a layer of its own (will-change). */
+/* No animation-delay (1.0.4.72): Safari starts a delayed animation only from the page's own script
+   loop – while MiniMark builds a big file that loop stands still, the spinner stayed invisible. The
+   wait is inside the animation instead (0.25 s at 0.01, then up): it runs from the first frame on. */
+.fx-spin-late { opacity: .01; will-change: transform, opacity;
+	animation: fx-spin-in .4s linear forwards, fx-col-spin .8s linear infinite; }
+@keyframes fx-spin-in { 0%, 62% { opacity: .01; } 100% { opacity: .8; } }
+/* "Reduce motion" on (the iPad, 1.0.4.73): it still turns – like the system's own activity indicator;
+   standing still it looked as if the app had hung. */
+
+/* MiniMark opening a file: a ring with the percentage, "Loading" (gold) then "Building" (green)
+   – design B, 1.0.4.74 (collect.js FundusMiniMark.bar) */
+.fx-mmring { position: absolute; left: 50%; top: 40%; z-index: 3; transform: translate(-50%, -36px); display: flex;
+	flex-direction: column; align-items: center; gap: 6px; pointer-events: none; color: var(--fx-ring-load, #7f6a24);
+	opacity: .01; will-change: opacity; animation: fx-ring-in .4s linear forwards;
+	padding: 14px 18px 10px; border-radius: 14px; background: rgba(255,255,255,.92); box-shadow: 0 2px 12px rgba(0,0,0,.18); }
+@media (prefers-color-scheme: dark) { .fx-mmring { background: rgba(30,30,30,.92); } }
+.fx-mmring[hidden] { display: none; }
+/* shows after 0.25 s like the spinner; no animation-delay (Safari did not start delayed animations
+   while the page was busy) */
+@keyframes fx-ring-in { 0%, 62% { opacity: .01; } 100% { opacity: 1; } }
+/* waiting for MiniMark's first report: an arc turns in the ring, no percentage yet */
+.fx-mmring-wait svg { will-change: transform; animation: fx-col-spin .9s linear infinite; }
+.fx-mmring svg { display: block; overflow: visible; }
+.fx-mmring-bg { fill: none; stroke: currentColor; stroke-opacity: .18; stroke-width: 6; }
+.fx-mmring-fg { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .15s linear; }
+.fx-mmring-pc { fill: currentColor; font: 500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.fx-mmring-step { font-size: 13px; line-height: 1.2; }
+.fx-mmring.fx-mmring-build { color: var(--fx-ring-build, #1d9e75); }
+
+/* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
+.fx-help { line-height: 1.5; }
+.fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }
+.fx-help h2:first-child { margin-top: .2em; }
+.fx-help h3 { font-size: 1em; font-weight: 600; margin: .9em 0 .3em; }
+.fx-help p { margin: .35em 0; }
+.fx-help ul { margin: .3em 0 .5em; padding-left: 1.3em; list-style: disc; }
+.fx-help li { margin: .25em 0; }
+.fx-help table { border-collapse: collapse; margin: .3em 0 .5em; }
+.fx-help td { padding: .2em .9em .2em 0; vertical-align: top; }
+.fx-help td:first-child { white-space: nowrap; }
+
+/* Viewer find bar (magnifier, 1.1.0.9/1.1.0.11): under the head, like MiniMark's find bar – with
+   MiniMark's colours, light and dark (1.1.0.91, Jo: it stayed white in the dark) */
+.fa-pfind {
+	--pf-paper: #ffffff; --pf-ink: #1d1d1f; --pf-muted: #737373; --pf-line: #e7e5e1; --pf-hover: #f1f0ee; --pf-accent: #2d6be0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	background: var(--pf-paper);
+	border-bottom: 1px solid var(--pf-line);
+	color: var(--pf-ink);
+	color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+	.fa-pfind { --pf-paper: #212124; --pf-ink: #e9e7e4; --pf-muted: #9b9995; --pf-line: #323236; --pf-hover: #2b2b2f; --pf-accent: #72a0ff; color-scheme: dark; }
+}
+.fa-pfind[hidden] { display: none; }
+.fa-pfind-field {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	max-width: 340px;
+}
+#fa-find-q {
+	width: 100%;
+	box-sizing: border-box;
+	height: 38px;
+	padding: 6px 76px 6px 10px;
+	border: 1px solid var(--pf-line);
+	border-radius: 7px;
+	background: var(--pf-paper);
+	color: var(--pf-ink);
+	font: inherit;
+	font-size: 15px;
+	-webkit-appearance: none;
+	appearance: none;
+}
+#fa-find-q:focus { outline: 2px solid var(--pf-accent); outline-offset: -1px; border-color: transparent; }
+#fa-find-q::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+#fa-pfind-count {
+	position: absolute;
+	right: 30px;
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--pf-muted);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+/* recently used words under the viewer's find field (1.1.0.47): the list of js/history.js,
+   drawn like MiniMark's, light or dark as the bar */
+.fa-pfind .fx-hist {
+	top: calc(100% + 3px);
+	right: auto;
+	min-width: 100%;
+	width: max-content;
+	max-width: min(420px, calc(100vw - 32px));
+	max-height: min(320px, 50vh);
+	padding: 0;
+	box-sizing: border-box;
+	border: 1px solid var(--pf-line);
+	border-radius: 9px;
+	background: var(--pf-paper);
+	color: var(--pf-ink);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+	z-index: 60;
+}
+.fa-pfind .fx-hist-row { border-bottom: 1px solid var(--pf-line); }
+.fa-pfind .fx-hist-row:last-child { border-bottom: 0; }
+.fa-pfind .fx-hist-row:hover, .fa-pfind .fx-hist-row.fx-hist-on { background: var(--pf-hover); }
+.fa-pfind .fx-hist-q { min-height: 40px; padding: 0 10px 0 14px; font-size: 15px; }
+.fa-pfind .fx-hist-del { width: 40px; height: 40px; color: var(--pf-muted); font-size: 20px; }
+.fa-pfind .fx-hist-del:hover { color: #c0392b; }
+.fa-pfind-clr {
+	position: absolute;
+	right: 0;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--pf-muted);
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+.fa-pfind-clr[hidden] { display: none; }
+.fa-pfind-clr svg { width: 16px; height: 16px; padding: 3.5px; box-sizing: border-box; border-radius: 50%; background: currentColor; fill: none; stroke: var(--pf-paper); stroke-width: 3; stroke-linecap: round; opacity: .75; }
+.fa-pfind-clr:hover svg { opacity: 1; }
+.fa-pfind-btn {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--pf-ink);
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+.fa-pfind-btn:hover:not(:disabled) { background: var(--pf-hover); }
+.fa-pfind-btn:disabled { opacity: .35; cursor: default; }
+.fa-pfind-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) {
+	#fa-find-q { font-size: 16px; }   /* 16 px on touch: Safari on the iPhone does not zoom in when the field gets the caret */
+}
+
+/* (i) photo details (1.1.0.17): a dark sheet over the lower part of the picture */
+.fa-exif { position: absolute; left: 0; right: 0; bottom: 0; z-index: 17; max-height: 60%; overflow-y: auto;
+	padding: 6px 18px calc(var(--fa-bottom) + 16px); border-radius: 16px 16px 0 0;
+	transform: translateY(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.fa-exif.fa-exif-in { transform: none; }
+@media (prefers-reduced-motion: reduce) { .fa-exif { transition: none; } }
+#fa-viewer-info.fa-active { color: var(--fa-gold); }
+.fx-exif { background: rgba(18,18,18,.82); color: #f2f2f2; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+	font-size: 14px; line-height: 1.35; box-shadow: 0 -4px 20px rgba(0,0,0,.25); }
+.fx-exif[hidden] { display: none; }
+.fx-exif-grip { width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: rgba(255,255,255,.35); }
+.fx-exif-date { font-size: 17px; font-weight: 600; }
+.fx-exif-place { margin-top: 2px; color: rgba(255,255,255,.75); }
+.fx-exif-place a { color: #8ec5ff; text-decoration: underline; }
+.fx-exif-rows { margin-top: 10px; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 4px; }
+.fx-exif-row { display: contents; }
+.fx-exif-k { color: rgba(255,255,255,.6); }
+.fx-exif-v { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fx-exif-none { margin-top: 8px; color: rgba(255,255,255,.6); font-style: italic; }
+.fx-exif-loading { opacity: .5; }
+@keyframes fx-exif-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* the handle: a bigger place to grab and pull (1.1.0.19) */
+.fa-exif .fx-exif-grip { box-sizing: content-box; width: 36px; padding: 10px 40px 12px; margin: -6px auto 0; background-clip: content-box; touch-action: none; cursor: grab; }
+.fx-mmring.fa-mediaring { top: 22%; }   /* pictures and videos: above the play button (1.1.0.25) */
+#fa-viewer-frame iframe.fa-office-wait { visibility: hidden; }   /* Nextcloud Office until its document is loaded (1.1.0.36) */
+#fa-viewer.fa-viewer-leaving { visibility: hidden; }   /* Office: gone at once while Back steps through its history (1.1.0.40) */
+
+
+/* music in the viewer (1.1.0.66): cover, title / artist / album, player */
+.fa-audio {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+	min-height: 100%;
+	box-sizing: border-box;
+	padding: 24px 16px calc(var(--fa-bottom) + 24px);
+	text-align: center;
+}
+.fa-audio.fa-audio-ghost { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.fa-audio-cover {
+	width: min(72vw, 360px);
+	height: auto;
+	aspect-ratio: 1 / 1;
+	object-fit: cover;
+	border-radius: 10px;
+	box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+}
+.fa-audio-cover[hidden] { display: none; }
+/* the whole cover always in view: never taller than the room below the title bar allows */
+.fa-audio-cover { max-height: calc(100dvh - var(--fa-top) - var(--fa-topgap) - 442px - var(--fa-bottom)); width: auto; max-width: min(72vw, 360px); }
+@supports not (height: 100dvh) {
+	.fa-audio-cover { max-height: calc(100vh - var(--fa-top) - var(--fa-topgap) - 442px - var(--fa-bottom)); }
+}
+/* landscape (1.1.0.80, Jo): cover on the left as big as the height allows, tags and player on the
+   right with the controls further apart – switches on turning the device, both ways */
+@media (orientation: landscape) {
+	.fa-audio {
+		display: grid;
+		width: 100%;
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: 1fr auto auto 1fr;
+		grid-template-areas: "cov ." "cov tags" "cov player" "cov .";
+		column-gap: clamp(24px, 5vw, 64px);
+		row-gap: 18px;
+		align-items: center;
+		/* right: room for the paging arrow, it lay over the remaining time */
+		padding: 12px max(68px, env(safe-area-inset-right, 0px)) calc(var(--fa-bottom) + 12px) max(24px, env(safe-area-inset-left, 0px));
+	}
+	.fa-audio-coverbox { grid-area: cov; align-self: center; }
+	.fa-audio-covercol { grid-area: cov; align-self: center; }
+	.fa-audio-cover {
+		grid-area: cov;
+		align-self: center;
+		width: auto;
+		/* never so big that the controls on the right get squeezed (1.1.1.1: a narrow window made the
+		   play button oval) – they need 270 px plus their gaps (4 × 3.5vw), plus padding and gap */
+		height: max(140px, min(calc(100dvh - var(--fa-top) - var(--fa-topgap) - 126px - var(--fa-bottom)), 46vw, 560px, calc(81vw - 380px)));
+		max-height: none;
+		max-width: none;
+	}
+	.fa-audio-tags { grid-area: tags; justify-self: center; max-width: 100%; }
+	.fa-audio .fa-player { grid-area: player; justify-self: center; width: min(100%, 640px); }
+	.fa-audio .fa-player { --fa-pgap: clamp(14px, 3.5vw, 44px); }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+	/* a phone on its side: a bit tighter in height */
+	.fa-audio { row-gap: 10px; }
+	.fa-audio-title { font-size: 17px; }
+}
+.fa-audio-tags { display: flex; flex-direction: column; gap: 3px; max-width: min(90vw, 560px); }
+.fa-audio-title { font-size: 19px; font-weight: 600; }
+.fa-audio-artist { font-size: 16px; }
+.fa-audio-album { font-size: 14px; opacity: .7; }
+/* "4 of 12" above the cover, as the album line (1.1.1.105) */
+.fa-audio-covercol { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fa-audio-pos { font-size: 14px; opacity: .7; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fa-audio-fmt { font-size: 12px; opacity: .5; font-variant-numeric: tabular-nums; }   /* format and bitrate (1.1.1.74) */
+.fa-audio audio { display: none; }   /* Fundus' own bar below (1.1.0.69) */
+
+/* Fundus' music player (1.1.0.69, look 1.1.0.70): free bar, times below, ⏮ ⏯ ⏭ – gold as Fundus */
+.fa-player {
+	width: min(90vw, 480px);
+	color: #e8e8e8;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.fa-player-track {
+	position: relative;
+	height: 28px;
+	margin: 0 4px;
+	cursor: pointer;
+}
+.fa-player-track::before,
+.fa-player-buf,
+.fa-player-done {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 50%;
+	height: 4px;
+	margin-top: -2px;
+	border-radius: 2px;
+}
+.fa-player-track::before { right: 0; background: rgba(255, 255, 255, .15); }
+.fa-player-buf { background: rgba(255, 255, 255, .28); }
+.fa-player-done { background: #d4b04a; }
+.fa-player-dot {
+	position: absolute;
+	top: 50%;
+	width: 14px;
+	height: 14px;
+	margin: -7px 0 0 -7px;
+	border-radius: 50%;
+	background: #f0d27a;
+	transition: transform .12s ease;
+}
+.fa-player-drag .fa-player-dot,
+.fa-player-track:hover .fa-player-dot { transform: scale(1.3); }
+.fa-player-times {
+	display: flex;
+	justify-content: space-between;
+	margin: 0 4px 6px;
+	font-size: 12px;
+	color: #a9a9a9;
+	font-variant-numeric: tabular-nums;
+}
+.fa-player-row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--fa-pgap, 14px);
+}
+/* volume, spectrum pill, repeat (Jo's "3", 1.1.0.85): on the grid of the row above – volume under ⏮,
+   the pill under play/pause, repeat under ⏭ – with room above */
+.fa-player-sub {
+	display: grid;
+	grid-template-columns: 52px 52px 62px 52px 52px;
+	column-gap: var(--fa-pgap, 14px);
+	justify-content: center;
+	align-items: center;
+	margin-top: 22px;
+}
+.fa-player-sub .fa-player-vol { grid-column: 1; justify-self: center; }
+.fa-player-sub .fa-player-eq { grid-column: 3; justify-self: center; }
+.fa-player-sub .fa-player-rep { grid-column: 5; justify-self: center; }
+/* favourites only (1.1.1.2): grey outline when off, gold filled with a dot when on, faint without favourites */
+/* the star sits halfway between the pill's right edge and the repeat icon (1.1.1.3): the pill (86 px)
+   is wider than its column (62 px), so the column's middle lies 12.5 px too far left */
+.fa-player-sub .fa-player-fav { grid-column: 4; justify-self: center; transform: translateX(12.5px); position: static; width: 48px; height: 48px;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #a9a9a9; }
+.fa-player-fav svg path { fill: none; }
+.fa-player-fav[data-on="1"] { color: #d4b04a; }
+.fa-player-fav[data-on="1"] svg path { fill: currentColor; }
+.fa-player-fav[data-on="1"] .fa-player-repdot { background: #d4b04a; }
+.fa-player-fav:disabled { opacity: .3; cursor: default; }
+.fa-player-sub .fa-player-btn.fa-player-vol,
+.fa-player-sub .fa-player-btn.fa-player-rep { position: static; }
+.fa-player-btn.fa-player-jump svg { width: 34px; height: 34px; }
+.fa-player-sub .fa-player-btn.fa-player-vol,
+.fa-player-sub .fa-player-btn.fa-player-rep { width: 48px; height: 48px; }
+.fa-player-sub .fa-player-btn svg { width: 26px; height: 26px; }
+/* the spectrum pill (Jo's "A"): gold bars in a dark pill, moving while playing, still when paused */
+.fa-player-eq { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 86px; height: 26px;
+	box-sizing: border-box; padding-bottom: 6px; border-radius: 13px; background: #1e1e1e; border: 1px solid rgba(255, 255, 255, .08); }
+.fa-player-eq span { display: block; width: 4px; height: 15px; border-radius: 2px; background: #d4b04a; transform-origin: 50% 100%;
+	transform: scaleY(.25); animation: fa-eq 1s ease-in-out infinite alternate; animation-play-state: paused; }
+.fa-player-eq.fa-player-eq-on span { animation-play-state: running; }
+.fa-player-eq span:nth-child(1) { animation-duration: .9s; }
+.fa-player-eq span:nth-child(2) { animation-duration: .55s; animation-delay: -.2s; }
+.fa-player-eq span:nth-child(3) { animation-duration: .75s; animation-delay: -.4s; }
+.fa-player-eq span:nth-child(4) { animation-duration: .5s; animation-delay: -.1s; }
+.fa-player-eq span:nth-child(5) { animation-duration: .8s; animation-delay: -.3s; }
+.fa-player-eq span:nth-child(6) { animation-duration: .6s; animation-delay: -.5s; }
+.fa-player-eq span:nth-child(7) { animation-duration: .95s; animation-delay: -.15s; }
+@keyframes fa-eq { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .fa-player-eq span { animation: none; transform: scaleY(.45); } }
+.fa-player-btn {
+	flex: none;   /* keeps its round shape however narrow the row */
+	aspect-ratio: 1;
+	width: 52px;
+	height: 52px;
+	display: grid;
+	place-items: center;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: inherit;
+	padding: 0;
+}
+.fa-player-btn:hover { background: rgba(255, 255, 255, .08); }
+.fa-player-btn svg { width: 30px; height: 30px; }   /* 1.1.0.84: a little bigger, play/pause stays */
+.fa-player-btn.fa-player-play {
+	width: 62px;
+	height: 62px;
+	background: #b8962e;
+	color: #1b1608;
+}
+.fa-player-btn.fa-player-play svg { width: 30px; height: 30px; }
+.fa-player-btn.fa-player-play:hover { background: #c9a63a; }
+.fa-player-btn.fa-player-vol { position: absolute; left: 0; width: 36px; height: 36px; color: #a9a9a9; }
+/* repeat (1.1.0.70, Jo's "B", on the right): grey when off; gold with a dot below for the list or one title */
+.fa-player-btn.fa-player-rep { position: absolute; right: 0; width: 36px; height: 40px; color: #a9a9a9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.fa-player-repdot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+.fa-player-btn.fa-player-rep[data-mode="all"],
+.fa-player-btn.fa-player-rep[data-mode="one"],
+.fa-player-btn.fa-player-rep[data-mode="shuffle"] { color: #d4b04a; }
+.fa-player-btn.fa-player-rep[data-mode="all"] .fa-player-repdot,
+.fa-player-btn.fa-player-rep[data-mode="one"] .fa-player-repdot,
+.fa-player-btn.fa-player-rep[data-mode="shuffle"] .fa-player-repdot { background: #d4b04a; }
+
+/* music in the background (1.1.0.75, Jo's "1"): a bar below the list – cover (back to the album),
+   title and album, prev / play / next, a gold line for the position */
+.fa-mini { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; background: #232323; color: #fff;
+	padding-bottom: env(safe-area-inset-bottom, 0px); }
+.fa-mini[hidden] { display: none; }
+.fa-mini { transform: translateY(100%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.fa-mini.fa-mini-in { transform: none; }
+@media (prefers-reduced-motion: reduce) { .fa-mini { transition: none; } }
+.fa-mini-line { height: 3px; background: #4a4a4a; }
+.fa-mini-line i { display: block; height: 3px; width: 0; background: #d4b04a; }
+.fa-mini-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; max-width: 900px; margin: 0 auto; }
+.fa-mini-cover { position: relative; flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 7px;
+	background: #3b3b3b; color: #d4b04a; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: visible; }   /* the star may stand out (1.1.1.44) */
+.fa-mini-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; border-radius: inherit; }
+/*
+ * The favourite star centred on the picture's lower right corner, the picture cut out round it – a
+ * quarter circle with the corner as its centre (1.1.1.49, Jo). --fx-s is the star's box; the cut
+ * leaves a small gap. Grey outline, gold when a favourite, empty when not; larger on hover.
+ */
+.fx-favbox { position: relative; flex: none; display: flex; --fx-s: 22px; }
+.fx-notch > :first-child, .fa-audio-coverbox > .fa-audio-cover, .fa-mini-cover img.fa-mini-has {
+	-webkit-mask: radial-gradient(circle at 100% 100%, transparent calc(var(--fx-s) / 2 + 3.5px), #000 calc(var(--fx-s) / 2 + 4px));
+	mask: radial-gradient(circle at 100% 100%, transparent calc(var(--fx-s) / 2 + 3.5px), #000 calc(var(--fx-s) / 2 + 4px)); }
+.fx-favstar { position: absolute; right: calc(var(--fx-s) / -2); bottom: calc(var(--fx-s) / -2); width: var(--fx-s); height: var(--fx-s); line-height: 0; pointer-events: none; }
+.fx-favstar svg { width: 100%; height: 100%; transition: transform .12s ease; }
+.fx-favstar-line { stroke: #8a8a8a; stroke-width: 1.3; stroke-linejoin: round; }
+.fx-favstar.fx-tap { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fx-favstar.fx-tap::before { content: ''; position: absolute; inset: -5px; }   /* a bigger target than the small star */
+.fx-favstar.fx-tap:hover svg, .fx-favstar.fx-tap:focus-visible svg { transform: scale(1.18); }
+.fx-favstar.fx-tap[data-busy] { opacity: .5; }
+.fx-favstar[hidden] { display: none; }
+.fa-hit .fx-favbox { --fx-s: 16px; align-self: flex-start; }   /* clips as big as the rest; at the picture, not the row's foot (1.1.1.50) */
+/* a picture with a frame (a clip's page): the cut gets the frame's line too (1.1.1.50) */
+.fx-notch:has(> .fx-page:first-child)::after { content: ''; position: absolute; right: calc(var(--fx-s) / -2 - 4.5px); bottom: calc(var(--fx-s) / -2 - 4.5px);
+	width: calc(var(--fx-s) + 9px); height: calc(var(--fx-s) + 9px); box-sizing: border-box; border: 1px solid var(--fa-ctl-line, #dedad0); border-radius: 50%;
+	clip-path: inset(0 50% 50% 0); pointer-events: none; }
+/* the album's star in the count line: a star like the songs', not absolute */
+.fx-albumpin { --fx-s: 16px; }
+.fx-albumpin .fx-favstar { position: relative; right: auto; bottom: auto; }
+.fx-albumpin:hover .fx-favstar svg, .fx-albumpin:focus-visible .fx-favstar svg { transform: scale(1.18); }
+.fa-audio-coverbox { position: relative; display: flex; flex: none; line-height: 0; --fx-s: 34px; }
+.fa-audio-coverbox:not(:has(.fa-audio-cover:not([hidden]))) .fx-favstar { display: none; }
+.fa-mini-cover { --fx-s: 15px; }
+.fa-mini-cover:has(img.fa-mini-has) { background: transparent; }   /* the cut shows the bar, not a grey square */
+.fa-mini-cover .fx-favstar { z-index: 1; }
+.fa-mini-cover img.fa-mini-has { display: block; }
+.fa-mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fa-mini-t1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-mini-t2 { font-size: 13px; color: #b5b5b5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-mini-btn { flex: none; width: 40px; height: 40px; border: 0; padding: 0; background: transparent; color: #e8e8e8;
+	display: flex; align-items: center; justify-content: center; border-radius: 20px; cursor: pointer; }
+.fa-mini-sep { flex: none; width: 1px; height: 26px; background: #444; margin: 0 -4px; }
+.fa-mini-btn.fa-mini-close { color: #9a9a9a; }
+.fa-mini-btn.fa-mini-play { width: 44px; height: 44px; border-radius: 22px; background: #b8962e; color: #fff; }
+/* room for the bar: the list ends above it, the + button moves up */
+body.fa-mini-on .fa-results { margin-bottom: 76px; }
+body.fa-mini-on .fa-fab { bottom: calc(var(--fa-bottom) + 24px + 66px); }
+/* the list loading on by itself (1.1.0.82) */
+.fx-list-loading { color: #8a8a85; font-size: 14px; padding: 6px 0; }
+.fx-list-loading[hidden] { display: none; }
+
+/* The A–Z bar (1.1.1.4): a column on the right, gold letters jump, dots are letters without entries */
+.fa-az { position: fixed; right: calc(2px + env(safe-area-inset-right, 0px)); top: var(--fa-az-top, 160px);
+	bottom: calc(var(--fa-bottom) + 24px + 68px); max-height: 620px;   /* clear of the + button */
+	z-index: 6; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px;
+	background: color-mix(in srgb, var(--fa-card, #fff) 82%, transparent); touch-action: none; user-select: none;
+	-webkit-user-select: none; justify-content: space-between; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.fa-az[hidden] { display: none; }
+.fa-az button { flex: 1 1 0; min-height: 0; width: 20px; padding: 0; border: 0; background: none; font: 600 11px/1 system-ui, sans-serif;
+	color: var(--fa-muted); opacity: .55; cursor: default; display: flex; align-items: center; justify-content: center; }
+.fa-az button.fa-az-has { color: var(--fa-gold); opacity: 1; cursor: pointer; font-size: 12px; }
+body.fa-mini-on .fa-az { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px); }
+body.fa-az-on .fa-results { padding-right: 22px; }
+.fa-az-tip { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: 72px; height: 72px;
+	border-radius: 16px; background: var(--fa-card, #fff); color: var(--fa-gold); font: 700 38px/72px system-ui, sans-serif;
+	text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0, 0, 0, .22), inset 0 0 0 1px var(--fa-gold); }
+.fa-az-tip[hidden] { display: none; }
+.fa-sec { margin: 6px 4px 6px; font: 700 13px/1 system-ui, sans-serif; color: var(--fa-gold); letter-spacing: .04em; }
+
+/* a cover from the internet (1.1.1.8): a small note under the tags, tap twice to remove it */
+.fa-audio-coverx { align-self: center; margin-top: 6px; padding: 3px 10px; border: 0; border-radius: 999px; background: none;
+	color: inherit; opacity: .55; font: 12px/1.3 system-ui, sans-serif; cursor: pointer; }
+.fa-audio-coverx:hover { opacity: .85; }
+.fa-audio-coverx.fa-armed { opacity: 1; color: #fff; background: #b3412f; }
+
+/* volume (1.1.1.9): a slider pill above the speaker button – gold up to the level, bottom is mute */
+.fa-vol-pop { position: fixed; z-index: 40; width: 46px; height: 206px; padding: 16px 0 6px; box-sizing: border-box; border-radius: 23px; background: #2a2927;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, .35); display: flex; flex-direction: column; align-items: center; gap: 8px; touch-action: none; cursor: pointer; outline: none; }
+/* × at the foot (1.1.1.67): straight to silence */
+.fa-vol-zero-btn { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; padding: 0;
+	background: none; color: #a9a9a9; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fa-vol-zero-btn svg { transition: transform .12s ease; }
+@media (hover: hover) { .fa-vol-zero-btn:hover { color: #ece9e1; background: rgba(255, 255, 255, .08); } .fa-vol-zero-btn:hover svg { transform: scale(1.18); } }
+.fa-vol-pop.fa-vol-zero .fa-vol-zero-btn { color: #d4b04a; }
+.fa-vol-pop:focus-visible { box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 0 2px #d4b04a; }
+.fa-vol-rail { position: relative; flex: 1; width: 6px; border-radius: 3px; background: #4a4843; }
+.fa-vol-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: #d4b04a; }
+.fa-vol-knob { position: absolute; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #ece9e1;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.fa-vol-pop.fa-vol-zero .fa-vol-knob { background: #8a877f; }
+
+/* the letter of the rows in sight (1.1.1.11): a gold disc behind it */
+.fa-az button.fa-az-cur { color: var(--fa-card, #fff); background: var(--fa-gold); border-radius: 50%; width: 18px; max-height: 18px; }
+
+/* an album with favourites (1.1.1.11): a gold star at the corner of its cover – full: all, half: some */
+/* the player's cover (1.1.1.35): its star, larger, on the dark ground; only while the cover is shown */
+.fa-audio-coverbox { position: relative; display: flex; flex: none; line-height: 0; }
+
+/* covers from the internet in the account menu (1.1.1.12): the numbers, the albums without a match */
+.fa-covstats-line { margin-top: 2px; }
+.fa-covstats-more { padding: 0; border: 0; background: none; color: var(--fa-gold); font: inherit; text-decoration: underline;
+	text-underline-offset: 2px; cursor: pointer; }
+.fa-covstats-list { margin: 4px 6px 8px; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.fa-covstats-list[hidden] { display: none; }
+.fa-covstats-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--fa-line, rgba(127, 127, 127, .18));
+	font-size: 13px; }
+.fa-covstats-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-covstats-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; color: var(--fa-muted); font-size: 12px; margin-top: 1px; }
+.fa-covstats-again { flex: none; padding: 4px 10px; border: 1px solid var(--fa-line, rgba(127, 127, 127, .3)); border-radius: 999px;
+	background: none; color: inherit; font: 12px/1.3 system-ui, sans-serif; cursor: pointer; }
+.fa-covstats-all { display: inline-block; margin: 2px 0 2px 8px; padding: 2px 9px; vertical-align: baseline; }
+.fa-covstats-all:disabled { opacity: .4; }
+.fa-covstats-again.fa-on { color: var(--fa-gold); border-color: var(--fa-gold); }
+.fa-covstats-off.fa-armed { color: #fff; background: #b3412f; border-color: #b3412f; }
+/* licence information (1.1.1.20): a link in the version line, a sheet with the packages */
+.fa-linkbtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline;
+	text-underline-offset: 2px; cursor: pointer; }
+.fa-lic-intro { margin: 0 4px 10px; font-size: 13px; color: var(--fa-muted); }
+#fa-lic .fx-lic-list { list-style: none; margin: 0 0 8px; padding: 0; }
+#fa-lic .fx-lic-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--fa-line, rgba(127, 127, 127, .18)); font-size: 15px; }
+#fa-lic .fx-lic-list a { color: var(--fa-gold); text-decoration: none; }
+#fa-lic .fx-lic { color: var(--fa-muted); font-size: 13px; text-align: right; }
+#fa-lic { z-index: 21; }   /* over the account sheet it is opened from (1.1.1.24) */
+
+.fa-player-vol { position: relative; }
+
+/* Buttons in the title bars (top bar, viewer and player): a little larger under the mouse, as the
+   favourite stars in the list (1.1.1.51, Jo) */
+/* a button drawn as text instead of an icon (the OCR button, 1.1.1.91) grows the same way */
+.fa-head .fa-iconbtn svg, .fa-head .fa-backbtn svg, .fa-head .fa-filterbtn svg, .fa-viewer-head .fa-iconbtn svg,
+.fa-head .fa-iconbtn > span, .fa-viewer-head .fa-iconbtn > span { transition: transform .12s ease; }
+@media (hover: hover) {
+	.fa-head .fa-iconbtn:hover:not(:disabled) svg, .fa-head .fa-backbtn:hover svg, .fa-head .fa-filterbtn:hover svg,
+	.fa-viewer-head .fa-iconbtn:hover:not(:disabled) svg,
+	.fa-head .fa-iconbtn:hover:not(:disabled) > span, .fa-viewer-head .fa-iconbtn:hover:not(:disabled) > span { transform: scale(1.18); }
+}
+.fa-head .fa-iconbtn:focus-visible svg, .fa-head .fa-backbtn:focus-visible svg, .fa-head .fa-filterbtn:focus-visible svg,
+.fa-viewer-head .fa-iconbtn:focus-visible svg,
+.fa-head .fa-iconbtn:focus-visible > span, .fa-viewer-head .fa-iconbtn:focus-visible > span { transform: scale(1.18); }
+/* the closest answer taken over by hand (1.1.1.55): gold, the step that ends the search */
+.fa-covstats-take { color: var(--fa-gold-dark); border-color: var(--fa-gold); }
+.fa-covstats-take[hidden] { display: none; }
+/* narrow screens: the name on its own line, the buttons below it on the right (1.1.1.55) */
+@media (max-width: 560px) {
+	.fa-covstats-list .fa-covstats-row { flex-wrap: wrap; row-gap: 6px; }
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name { flex-basis: 100%; }
+	.fa-covstats-list .fa-covstats-row > button:not([hidden]) ~ button, .fa-covstats-list .fa-covstats-row > button:not([hidden]) { margin-left: 0; }
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name + button:not([hidden]),
+	.fa-covstats-list .fa-covstats-row > .fa-covstats-name + button[hidden] + button { margin-left: auto; }
+}
+
+/* the whole picture switches the star (1.1.1.58): a bigger target, the star grows on hover */
+.fx-favbox.fx-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fx-favbox.fx-tap .fx-favstar svg { transition: transform .12s ease; }
+.fx-favbox.fx-tap:hover .fx-favstar svg, .fx-favbox.fx-tap:focus-visible .fx-favstar svg { transform: scale(1.18); }
+
+/* the player's buttons (big player, video): a little larger under the mouse, as the other
+   buttons (1.1.1.58, Jo) */
+.fa-player-btn svg { transition: transform .12s ease; }
+@media (hover: hover) {
+	.fa-player-btn:hover:not(:disabled) svg { transform: scale(1.18); }
+}
+.fa-player-btn:focus-visible svg { transform: scale(1.18); }
+/* the music player's title bar fades out after 10 s (1.1.1.68); a tap in the player brings it back */
+/* faded: the buttons and titles go, the bar's place turns the colour of what lies below (1.1.1.69) */
+.fa-viewer-head { transition: background-color .6s ease; }
+.fa-viewer-head > * { transition: opacity .6s ease; }
+.fa-viewer-head.fa-head-faded { background-color: var(--fa-under, transparent); pointer-events: none; }
+.fa-viewer-head.fa-head-faded > * { opacity: 0; }
+
+/* the table of search inputs, shown by a single "?" (1.1.1.100): fades in and out softly */
+.fa-syntax { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60; max-height: min(70vh, 560px); overflow: auto;
+	background: var(--fa-surface, #ffffff); color: var(--fa-ink, #1d1d1b); border: 1px solid var(--fa-line, #e4e2dc); border-radius: 12px;
+	box-shadow: 0 8px 28px rgba(0, 0, 0, .18); padding: 10px 14px 12px; overscroll-behavior: contain;
+	opacity: 0; transform: translateY(-6px); transition: opacity .22s ease, transform .22s ease; -webkit-overflow-scrolling: touch; }
+.fa-syntax.fa-syntax-open { opacity: 1; transform: none; }
+.fa-syntax-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 15px; }
+.fa-syntax-x { border: 0; background: none; color: var(--fa-muted); font-size: 22px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.fa-syntax table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.fa-syntax td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--fa-line, #e4e2dc); }
+.fa-syntax td:first-child { white-space: nowrap; padding-right: 14px; }
+.fa-syntax code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--fa-gold-dark); }
+.fa-syntax-foot { margin: 8px 0 0; font-size: 12.5px; color: var(--fa-muted); }
+@media (max-width: 520px) { .fa-syntax td:first-child { white-space: normal; } }
+@media (prefers-reduced-motion: reduce) { .fa-syntax { transition: none; } }

@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""Fundus OCR service (Fundus 1.1.1.88).
+
+A small helper that runs on the Nextcloud server itself, outside Nextcloud. Fundus inside a
+Nextcloud snap (or a container) cannot start programs of the host, but it can ask a local web
+address - so this service takes PDFs, runs ocrmypdf on them and keeps the PDFs with an
+invisible text layer ready. Pages that already carry text are left as they are (--skip-text).
+
+Since 1.1.1.78 the work is done here, one PDF after the other, in a thread of its own: Fundus
+hands a PDF over and fetches the result in a later background run. Nextcloud's background
+run never waits for ocrmypdf (before, a long PDF held up all of Nextcloud's background jobs).
+
+Only Python's standard library is used. Installed and started by fundus_ocr_setup.sh (systemd
+unit "fundus-ocr"); it listens on 127.0.0.1 unless told otherwise and answers only requests that
+carry the shared key (header X-Fundus-Key).
+
+  GET    /info                  -> {"service", "ocrmypdf", "langs": [...]}
+  POST   /jobs?lang=deu+eng[&oversample=400]   body: the PDF -> 202 {"id"}
+                                (oversample: small scans recognised at this resolution, 1.1.1.83)
+  GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail"}
+  GET    /jobs/<id>/pdf         -> the new PDF (state done)
+  DELETE /jobs/<id>             -> forgets the job and its files
+
+Settings (environment): FUNDUS_OCR_BIND, FUNDUS_OCR_PORT, FUNDUS_OCR_KEYFILE, FUNDUS_OCR_JOBS,
+FUNDUS_OCR_TIMEOUT (seconds per PDF), FUNDUS_OCR_MAX_MB, FUNDUS_OCR_BIN (the ocrmypdf program),
+FUNDUS_OCR_DIR (where jobs wait; default a folder in the temp directory).
+"""
+
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+SERVICE = '4'
+BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
+PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
+KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
+# CPU cores per PDF: all of the server's by default (1.1.1.96, Jo: 2 of 4 were used)
+JOBS = os.environ.get('FUNDUS_OCR_JOBS', '').strip() or str(os.cpu_count() or 2)
+TIMEOUT = int(os.environ.get('FUNDUS_OCR_TIMEOUT', '1800'))
+MAX_BYTES = int(os.environ.get('FUNDUS_OCR_MAX_MB', '300')) * 1024 * 1024
+OCR_BIN = os.environ.get('FUNDUS_OCR_BIN', 'ocrmypdf')
+WORK = os.environ.get('FUNDUS_OCR_DIR', os.path.join(tempfile.gettempdir(), 'fundus-ocr-jobs'))
+MAX_WAITING = 20                 # jobs accepted but not yet done
+FORGET_AFTER = 24 * 3600         # results nobody fetched are removed after a day
+LANG_RE = re.compile(r'^[a-z][a-z_]{1,15}(\+[a-z][a-z_]{1,15}){0,15}$')
+ID_RE = re.compile(r'^[A-Za-z0-9_-]{8,64}$')
+
+# ocrmypdf's exit codes, as names Fundus can show
+EXIT_NAMES = {
+    1: 'bad_args', 2: 'input_file', 3: 'missing_dependency', 4: 'invalid_output_pdf',
+    5: 'file_access_error', 6: 'already_done_ocr', 7: 'child_process_error', 8: 'encrypted_pdf',
+    9: 'invalid_config', 10: 'pdfa_conversion_failed', 15: 'other_error',
+}
+
+lock = threading.Lock()          # guards the job files' states
+wake = threading.Event()         # a new job: the worker looks at once
+_cache = {'t': 0.0, 'info': None}
+
+
+def the_key():
+    # systemd hands the key over as a credential (LoadCredential=key:...), else the key file
+    cred = os.environ.get('CREDENTIALS_DIRECTORY')
+    path = os.path.join(cred, 'key') if cred else KEYFILE
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read().strip()
+    except OSError:
+        return ''
+
+
+def run(cmd, timeout=30):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+
+def info():
+    # asked by the admin page; the answer is kept for a minute
+    if _cache['info'] is not None and time.time() - _cache['t'] < 60:
+        return _cache['info']
+    try:
+        version = run([OCR_BIN, '--version']).stdout.strip().splitlines()[0]
+    except Exception:  # noqa: BLE001 - reported as "no ocrmypdf"
+        version = ''
+    try:
+        out = run(['tesseract', '--list-langs'])
+        lines = (out.stdout or out.stderr).splitlines()
+        langs = sorted(x.strip() for x in lines[1:] if x.strip() and x.strip() not in ('osd', 'equ'))
+    except Exception:  # noqa: BLE001
+        langs = []
+    _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS)}
+    _cache['t'] = time.time()
+    return _cache['info']
+
+
+# ---------------------------------------------------------------- jobs on disk
+
+def job_dir(jid):
+    return os.path.join(WORK, jid)
+
+
+def read_state(jid):
+    try:
+        with open(os.path.join(job_dir(jid), 'state.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write_state(jid, st):
+    path = os.path.join(job_dir(jid), 'state.json')
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(st, f)
+    os.replace(tmp, path)
+
+
+def all_jobs():
+    try:
+        names = os.listdir(WORK)
+    except OSError:
+        return []
+    out = []
+    for jid in names:
+        st = read_state(jid)
+        if st is not None:
+            out.append((jid, st))
+    return out
+
+
+def worker():
+    """One PDF after the other, oldest first."""
+    while True:
+        wake.wait(30)
+        wake.clear()
+        while True:
+            with lock:
+                waiting = sorted((st.get('t', 0), jid, st) for jid, st in all_jobs() if st.get('state') == 'queued')
+                if not waiting:
+                    break
+                _, jid, st = waiting[0]
+                st['state'] = 'running'
+                st['started'] = time.time()
+                write_state(jid, st)
+            d = job_dir(jid)
+            src = os.path.join(d, 'in.pdf')
+            dst = os.path.join(d, 'out.pdf')
+            cmd = [OCR_BIN, '--skip-text', '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet']
+            if st.get('oversample'):
+                cmd += ['--oversample', str(st['oversample'])]   # recognised larger; the pictures in the PDF stay
+            cmd += [src, dst]
+            try:
+                res = run(cmd, timeout=TIMEOUT)
+                if res.returncode == 0 and os.path.isfile(dst):
+                    st.update(state='done')
+                else:
+                    detail = ' '.join((res.stderr or '').strip().splitlines()[-3:])[:400]
+                    st.update(state='failed', error=EXIT_NAMES.get(res.returncode, 'failed'), code=res.returncode, detail=detail)
+            except subprocess.TimeoutExpired:
+                st.update(state='failed', error='timeout')
+            except Exception as e:  # noqa: BLE001 - reported to Fundus
+                st.update(state='failed', error='failed', detail=str(e)[:400])
+            st['t_done'] = time.time()
+            with lock:
+                try:
+                    os.remove(src)
+                except OSError:
+                    pass
+                cur = read_state(jid)
+                if cur is not None and cur.get('forget'):
+                    shutil.rmtree(d, ignore_errors=True)   # Fundus gave it up meanwhile
+                elif os.path.isdir(d):
+                    write_state(jid, st)
+        tidy()
+
+
+def tidy():
+    """Results nobody fetched for a day are removed."""
+    now = time.time()
+    with lock:
+        for jid, st in all_jobs():
+            if st.get('state') in ('done', 'failed') and now - st.get('t_done', now) > FORGET_AFTER:
+                shutil.rmtree(job_dir(jid), ignore_errors=True)
+
+
+def recover():
+    """After a restart: a job that was running starts again."""
+    os.makedirs(WORK, mode=0o700, exist_ok=True)
+    with lock:
+        for jid, st in all_jobs():
+            if st.get('state') == 'running':
+                st['state'] = 'queued'
+                write_state(jid, st)
+
+
+# ---------------------------------------------------------------- web side
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = 'FundusOCR/' + SERVICE
+
+    def log_message(self, fmt, *args):   # quiet: systemd's journal gets only errors
+        pass
+
+    def send_json(self, status, data):
+        body = json.dumps(data).encode('utf-8')
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def authorised(self):
+        key = the_key()
+        given = self.headers.get('X-Fundus-Key', '')
+        if key == '' or not hmac.compare_digest(given.encode('utf-8'), key.encode('utf-8')):
+            self.send_json(403, {'error': 'forbidden'})
+            return False
+        return True
+
+    def job_of(self, path):
+        parts = path.strip('/').split('/')
+        if len(parts) < 2 or parts[0] != 'jobs' or not ID_RE.match(parts[1]):
+            return None, None
+        return parts[1], (parts[2] if len(parts) > 2 else '')
+
+    def do_GET(self):  # noqa: N802
+        path = urlparse(self.path).path
+        if not self.authorised():
+            return
+        if path == '/info':
+            self.send_json(200, info())
+            return
+        jid, rest = self.job_of(path)
+        st = read_state(jid) if jid else None
+        if st is None:
+            self.send_json(404, {'error': 'not_found'})
+            return
+        if rest == '':
+            out = {k: st.get(k) for k in ('state', 'error', 'code', 'detail')}
+            if st.get('started') and st.get('t_done'):
+                out['secs'] = round(st['t_done'] - st['started'], 2)   # how long ocrmypdf worked on it (1.1.1.88)
+            self.send_json(200, out)
+            return
+        out = os.path.join(job_dir(jid), 'out.pdf')
+        if rest != 'pdf' or st.get('state') != 'done' or not os.path.isfile(out):
+            self.send_json(404, {'error': 'not_ready'})
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/pdf')
+        self.send_header('Content-Length', str(os.path.getsize(out)))
+        self.end_headers()
+        with open(out, 'rb') as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+    def do_DELETE(self):  # noqa: N802
+        if not self.authorised():
+            return
+        jid, _ = self.job_of(urlparse(self.path).path)
+        if jid is None:
+            self.send_json(404, {'error': 'not_found'})
+            return
+        with lock:
+            st = read_state(jid)
+            if st is not None and st.get('state') == 'running':
+                st['forget'] = True    # removed when ocrmypdf is done with it
+                write_state(jid, st)
+            else:
+                shutil.rmtree(job_dir(jid), ignore_errors=True)
+        self.send_json(200, {'ok': True})
+
+    def do_POST(self):  # noqa: N802
+        url = urlparse(self.path)
+        if url.path != '/jobs':
+            self.send_json(404, {'error': 'not_found'})
+            return
+        if not self.authorised():
+            return
+        lang = (parse_qs(url.query).get('lang') or ['eng'])[0].strip().replace(' ', '+')   # an unencoded '+' arrives as a space
+        have = info()['langs']
+        if not LANG_RE.match(lang) or any(x not in have for x in lang.split('+')):
+            self.send_json(400, {'error': 'language', 'detail': lang})
+            return
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            size = 0
+        if size <= 0:
+            self.send_json(411, {'error': 'length_required'})
+            return
+        if size > MAX_BYTES:
+            self.send_json(413, {'error': 'too_large'})
+            return
+        with lock:
+            busy = sum(1 for _, st in all_jobs() if st.get('state') in ('queued', 'running'))
+        if busy >= MAX_WAITING:
+            self.send_json(429, {'error': 'busy'})
+            return
+        jid = secrets.token_urlsafe(16)
+        d = job_dir(jid)
+        os.makedirs(d, mode=0o700)
+        src = os.path.join(d, 'in.pdf')
+        left = size
+        with open(src, 'wb') as f:
+            while left > 0:
+                chunk = self.rfile.read(min(left, 1 << 20))
+                if not chunk:
+                    break
+                f.write(chunk)
+                left -= len(chunk)
+        with open(src, 'rb') as f:
+            head = f.read(1024)
+        if left > 0 or head.find(b'%PDF') < 0:
+            shutil.rmtree(d, ignore_errors=True)
+            self.send_json(400 if left > 0 else 415, {'error': 'incomplete' if left > 0 else 'not_pdf'})
+            return
+        try:
+            over = int((parse_qs(url.query).get('oversample') or ['0'])[0])
+        except ValueError:
+            over = 0
+        over = over if 150 <= over <= 600 else 0
+        with lock:
+            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 't': time.time()})
+        wake.set()
+        self.send_json(202, {'id': jid})
+
+
+def main():
+    if the_key() == '':
+        raise SystemExit('fundus-ocr: no key (' + KEYFILE + ')')
+    recover()
+    threading.Thread(target=worker, daemon=True).start()
+    wake.set()
+    ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
+
+
+if __name__ == '__main__':
+    main()

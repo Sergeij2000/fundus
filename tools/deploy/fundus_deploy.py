@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""
+Fundus deploy service (remote build, 1.1.1.108) – runs on the Nextcloud server as root.
+
+Every few minutes it fetches the deploy repository (read-only deploy key; only connections out,
+nothing is opened in). When the repository holds a version of Fundus that is not installed, it asks
+on the iPhone via ntfy: a message with the changes and a button "Installieren". The button posts
+"install <version> <code>" to a second ntfy topic, which this service watches; with the right
+version and code it checks the installer's SHA-256 against manifest.json and runs it at once.
+The result comes back as an ntfy message. Standard library only.
+
+Configuration: /etc/fundus-deploy/config (KEY=value), written by fundus_deploy_setup.sh.
+State: /var/lib/fundus-deploy/ (repository clone, state.json). Log: journalctl -u fundus-deploy
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
+STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
+VERSION = '1'
+CONF = None
+
+
+def log(msg):
+    print(time.strftime('%Y-%m-%d %H:%M:%S'), msg, flush=True)
+
+
+def conf():
+    c = {'BRANCH': 'deploy', 'NTFY_URL': 'https://ntfy.sh', 'FETCH_EVERY': '300', 'POLL_EVERY': '15',
+         'KEY': '/etc/fundus-deploy/deploy_key', 'INSTALL_ARGS': ''}
+    with open(CONF_FILE, encoding='utf-8') as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith('#') and '=' in line:
+                k, v = line.split('=', 1)
+                c[k.strip()] = v.strip().strip('"\'')
+    for k in ('REPO', 'TOPIC', 'CONFIRM'):
+        if not c.get(k):
+            raise SystemExit('config: ' + k + ' missing in ' + CONF_FILE)
+    return c
+
+
+def load_state():
+    try:
+        with open(os.path.join(STATE_DIR, 'state.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(s):
+    p = os.path.join(STATE_DIR, 'state.json')
+    with open(p + '.part', 'w', encoding='utf-8') as f:
+        json.dump(s, f)
+    os.replace(p + '.part', p)
+
+
+def git(c, *args):
+    env = dict(os.environ, GIT_SSH_COMMAND='ssh -i ' + c['KEY'] + ' -o IdentitiesOnly=yes -o BatchMode=yes '
+               '-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=' + os.path.join(STATE_DIR, 'known_hosts'),
+               GIT_TERMINAL_PROMPT='0')
+    return subprocess.run(['git', *args], cwd=os.path.join(STATE_DIR, 'repo'), env=env,
+                          capture_output=True, text=True, timeout=300)
+
+
+def fetch(c):
+    """The newest manifest from the repository, or None."""
+    repo = os.path.join(STATE_DIR, 'repo')
+    if not os.path.isdir(os.path.join(repo, '.git')):
+        os.makedirs(repo, exist_ok=True)
+        git(c, 'init', '-q')
+        git(c, 'remote', 'add', 'origin', c['REPO'])
+    r = git(c, 'fetch', '-q', '--depth', '1', 'origin', c['BRANCH'])
+    if r.returncode != 0:
+        log('fetch failed: ' + (r.stderr or r.stdout).strip()[:300])
+        return None
+    git(c, 'reset', '-q', '--hard', 'FETCH_HEAD')
+    try:
+        with open(os.path.join(repo, 'manifest.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        log('manifest unreadable: ' + str(e))
+        return None
+
+
+def installed_version():
+    """The version of the Fundus in this server's Nextcloud (snap or a normal installation)."""
+    extra = (CONF or {}).get('APPINFO', '')   # another place: APPINFO=/path/to/apps/fundus/appinfo/info.xml
+    for pat in ((extra,) if extra else ()) + ('/var/snap/nextcloud/current/nextcloud/extra-apps/fundus/appinfo/info.xml',
+                '/snap/nextcloud/current/htdocs/apps/fundus/appinfo/info.xml',
+                '/var/www/*/apps/fundus/appinfo/info.xml', '/var/www/*/*/apps/fundus/appinfo/info.xml',
+                '/var/www/*/custom_apps/fundus/appinfo/info.xml', '/srv/www/*/apps/fundus/appinfo/info.xml'):
+        for p in glob.glob(pat):
+            try:
+                m = re.search(r'<version>([^<]+)</version>', open(p, encoding='utf-8').read())
+                if m:
+                    return m.group(1).strip()
+            except Exception:
+                pass
+    return ''
+
+
+def ntfy(c, title, message, actions=None, tags=None, priority=3):
+    body = {'topic': c['TOPIC'], 'title': title, 'message': message, 'priority': priority}
+    if actions:
+        body['actions'] = actions
+    if tags:
+        body['tags'] = tags
+    req = urllib.request.Request(c['NTFY_URL'].rstrip('/'), data=json.dumps(body).encode('utf-8'),
+                                 headers={'Content-Type': 'application/json'}, method='POST')
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+    except Exception as e:
+        log('ntfy failed: ' + str(e))
+
+
+def confirms(c, since):
+    """New messages on the confirm topic: (text, id) – polled, nothing is held open."""
+    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM']) + '/json?poll=1&since=' + urllib.parse.quote(since or 'all')
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            out = []
+            for line in r.read().decode('utf-8', 'replace').splitlines():
+                try:
+                    m = json.loads(line)
+                except ValueError:
+                    continue
+                if m.get('event') == 'message':
+                    out.append((str(m.get('message', '')), str(m.get('id', ''))))
+            return out
+    except Exception as e:
+        log('confirm poll failed: ' + str(e))
+        return []
+
+
+def offer(c, st, man):
+    code = secrets.token_hex(6)
+    st['offer'] = {'version': man['version'], 'code': code, 't': int(time.time())}
+    save_state(st)
+    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM'])
+    notes = (man.get('notes') or '').strip()
+    if man.get('shortcut_note'):
+        notes += '\n\n' + man['shortcut_note']
+    ntfy(c, 'Fundus v' + man['version'] + ' bereit',
+         (notes[:1800] or 'Neue Version.') + '\n\nInstalliert: ' + (installed_version() or '–'),
+         actions=[{'action': 'http', 'label': 'Installieren', 'url': url, 'method': 'POST',
+                   'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'])
+    log('offered v' + man['version'])
+
+
+def install(c, st, man):
+    repo = os.path.join(STATE_DIR, 'repo')
+    src = os.path.join(repo, man.get('file') or 'fundus_installer.sh')
+    h = hashlib.sha256()
+    with open(src, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    if h.hexdigest() != man.get('sha256'):
+        ntfy(c, 'Fundus v' + man['version'] + ': nicht installiert', 'Die Prüfsumme des Installers passt nicht zu manifest.json.', tags=['warning'], priority=4)
+        log('checksum mismatch – not installed')
+        return
+    tmp = tempfile.mkdtemp(prefix='fundus-deploy-')
+    inst = os.path.join(tmp, 'fundus_installer_v' + man['version'].replace('.', '_') + '.sh')
+    shutil.copyfile(src, inst)
+    ntfy(c, 'Fundus v' + man['version'] + ' wird installiert …', 'Gleich fertig.', tags=['hourglass'], priority=2)
+    log('installing v' + man['version'])
+    t0 = time.time()
+    try:
+        r = subprocess.run(['bash', inst, *c['INSTALL_ARGS'].split()], capture_output=True, text=True, timeout=3600)
+        out = (r.stdout or '') + (r.stderr or '')
+        code = r.returncode
+    except Exception as e:
+        out, code = str(e), -1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    with open(os.path.join(STATE_DIR, 'last_install.log'), 'w', encoding='utf-8') as f:
+        f.write(out)
+    now = installed_version()
+    tail = '\n'.join([x for x in out.splitlines() if x.strip()][-8:])
+    if code == 0 and now == man['version']:
+        st['installed'] = now
+        st.pop('offer', None)
+        save_state(st)
+        ntfy(c, 'Fundus v' + now + ' installiert', 'In %d s.' % (time.time() - t0), tags=['white_check_mark'])
+        log('installed v' + now)
+    else:
+        ntfy(c, 'Fundus v' + man['version'] + ': Installation fehlgeschlagen',
+             'Rückgabe %s, installiert ist: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4)
+        log('install failed (%s)' % code)
+
+
+def main():
+    global CONF
+    c = CONF = conf()
+    os.makedirs(STATE_DIR, exist_ok=True)
+    os.chmod(STATE_DIR, 0o700)
+    st = load_state()
+    if 'since' not in st:
+        st['since'] = str(int(time.time()))   # older confirmations count for nothing
+        save_state(st)
+    me = os.path.realpath(__file__)
+    log('fundus-deploy %s: %s, topic %s' % (VERSION, c['REPO'], c['TOPIC']))
+    man = None
+    next_fetch = 0
+    while True:
+        if time.time() >= next_fetch:
+            next_fetch = time.time() + max(60, int(c['FETCH_EVERY']))
+            m = fetch(c)
+            if m and m.get('version'):
+                man = m
+                have = installed_version()
+                if have and have != st.get('installed'):
+                    st['installed'] = have
+                    save_state(st)
+                if man['version'] != have and (st.get('offer') or {}).get('version') != man['version']:
+                    offer(c, st, man)
+        for text, mid in confirms(c, st.get('since')):
+            st['since'] = mid or st.get('since')
+            save_state(st)
+            parts = text.split()
+            off = st.get('offer') or {}
+            if (len(parts) == 3 and parts[0] == 'install' and man and off
+                    and parts[1] == off.get('version') == man.get('version') and parts[2] == off.get('code')):
+                install(c, st, man)
+                # the package may bring a newer deploy service: start that one
+                for cand in glob.glob('/var/snap/nextcloud/current/nextcloud/extra-apps/fundus/tools/deploy/fundus_deploy.py') + \
+                        glob.glob('/var/www/*/apps/fundus/tools/deploy/fundus_deploy.py') + glob.glob('/var/www/*/custom_apps/fundus/tools/deploy/fundus_deploy.py'):
+                    try:
+                        if open(cand, 'rb').read() != open(me, 'rb').read():
+                            shutil.copyfile(cand, me + '.part')
+                            os.replace(me + '.part', me)
+                            log('deploy service updated – restarting')
+                            os.execv(sys.executable, [sys.executable, me])
+                    except OSError:
+                        pass
+                    break
+            elif parts and parts[0] == 'install':
+                log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
+        time.sleep(max(5, int(c['POLL_EVERY'])))
+
+
+if __name__ == '__main__':
+    main()

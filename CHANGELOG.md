@@ -1,0 +1,3277 @@
+# Changelog
+
+Alle nennenswerten Änderungen an Fundus. Versionsschema: Major.Minor.Patch.Build —
+die letzte Stelle zählt bei jeder Auslieferung hoch, die ersten drei nur auf Jos Anweisung.
+
+## 1.1.1.111 — 2026-12-07
+
+- App-Beschreibung (appinfo/info.xml) mit GitHub: Fehler melden → github.com/Sergeij2000/fundus/issues, Quelltext → github.com/Sergeij2000/fundus, Dokumentation für Nutzer (docs/HELP.md) und Administratoren (docs/INSTALL.md). Der App Store zeigt diese Links an. README mit Link „Fehler melden“; INSTALL.md mit dem fertigen Befehl für das Deploy-Setup.
+
+## 1.1.1.110 — 2026-12-07
+
+- Remote-Build mit zwei Repositorys: **öffentlich** `fundus` – Quelltext (AGPL), README, docs/, CHANGELOG, LICENSE, SECURITY, Formulare für Fehler und Wünsche, GitHub-Action „App Store“; **privat** `fundus-deploy` – nur der Installer für den eigenen Server. Angaben des eigenen Servers werden im öffentlichen Repository ersetzt (auch im Quelltext); bleibt eine übrig, bricht der Build ab.
+- GitHub-Action „App Store“: Bei jeder Version X.Y.Z.0 wartet sie auf die Freigabe in der GitHub-App, baut und signiert fundus-X.Y.Z.tar.gz (tools/make_release.sh, jetzt auch unter Linux), legt es als GitHub-Release mit den Änderungen ab und meldet es bei apps.nextcloud.com an. Schlüssel nur als Secret bei GitHub. Einrichtung: INSTALL.md 3b.
+
+## 1.1.1.109 — 2026-12-07
+
+- Remote-Build: Das GitHub-Repository wird lesbar. Zweig **main**: README mit Projektbeschreibung (deutsch, kurz englisch), Funktionen, Voraussetzungen und Dokumenten-Übersicht; docs/INSTALL.md, docs/HILFE.md und docs/HELP.md (aus der Hilfe der App), docs/SERVER.md, CHANGELOG.md, LICENSE, SECURITY.md – je Version ein Commit und ein Tag. Angaben des eigenen Servers (Adresse, Benutzer, internes Netz, ntfy-Thema) werden ersetzt; bleibt eine übrig, bricht der Build ab. Zweig **deploy**: Installer und manifest.json für den Server-Dienst.
+
+## 1.1.1.108 — 2026-12-07
+
+- Ausliefern ohne Mac (vorbereitet): tools/publish_fundus.sh baut den Installer (mit PHP-Bibliotheken) und legt ihn mit manifest.json in ein privates GitHub-Repository; der Deploy-Dienst auf dem Server (tools/deploy/, einmalig mit fundus_deploy_setup.sh einrichten) meldet eine neue Version per ntfy mit Knopf „Installieren“ und installiert nach dem Tipp sofort (Prüfsumme geprüft), Ergebnis wieder per ntfy. Nur Verbindungen nach außen; Deploy-Schlüssel ohne Schreibrecht. Siehe INSTALL.md 3b.
+- Installer: Ein Paket ohne iPhone-Kurzbefehl behält den bisher installierten.
+
+## 1.1.1.107 — 2026-12-07
+
+- Suche: `typ:ocr` (auch `ext:ocr`, `filetype:ocr`) wirkt wie der Filter „OCR“ – zusätzlich zum übrigen Filter, z. B. `typ:ocr rechnung`; über der Liste „Aus dem Suchfeld: OCR“. In der ?-Tabelle und der Hilfe ergänzt.
+
+## 1.1.1.106 — 2026-12-07
+
+- Liste (App und Nextcloud-Seite): OCR erscheint als umrahmtes **OCR** wie der Knopf im PDF-Viewer (App: gold, Seite: Schriftfarbe); fehlgeschlagen: rot mit „fehlgeschlagen“, Grund als Tipp.
+- Filter: neuer Eintrag „OCR“ – nur PDFs, die durch die Texterkennung gegangen sind (erkannt oder fehlgeschlagen), mit Anzahl; kombinierbar wie „Nicht gelesen“.
+
+## 1.1.1.105 — 2026-12-07
+
+- Großer Player (App): Direkt über dem Cover, waagerecht mittig, steht „4 von 12“ – der wievielte Titel der Liste spielt –, in Größe und Farbe der Album-Zeile. Ohne Cover steht es über dem Titel. Im Querformat über dem Cover in der linken Spalte.
+
+## 1.1.1.104 — 2026-12-07
+
+- Verwaltung → Fundus: neuer Abschnitt „Alle Benutzer“ ganz oben mit Dateien erfassen, Inhalte indizieren und OCR-Erkennung über alle Nutzer zusammen (fertige Schritte als „✓ Anzahl“), alle 30 s aktuell – nur für Admins. Die Fortschrittsanzeige in App und Fundus-Seite bleibt persönlich.
+
+## 1.1.1.103 — 2026-12-07
+
+- Fortschritt (App und Nextcloud-Seite): Ein fertiger Schritt zeigt nur noch „✓ Anzahl“ ohne Balken; Balken nur bei Schritten, die noch laufen. Auf der Nextcloud-Seite ist der noch offene Teil eines Balkens jetzt sichtbar (graue Spur auf grauem Grund fehlte).
+
+## 1.1.1.102 — 2026-12-07
+
+- OCR: Ein kleineres Ergebnis gilt nicht mehr als Fehler. Jo hat die als „viel kleiner“ abgelehnten PDFs geprüft (19–43 % der Originalgröße): gleicher Inhalt, gleiche Seiten, durchsuchbar. Nur ein fast leeres Ergebnis (unter 5 % oder unter 1 KB) wird noch abgelehnt. Seitenzahl, Lesbarkeit, Versionsverlauf und die Obergrenze bleiben geprüft.
+
+## 1.1.1.101 — 2026-12-07
+
+- „?“-Tabelle: Scrollen bewegte die Liste dahinter weiterhin (Jo, Safari und Chrome). Die Tabelle gilt jetzt wie jedes offene Blatt und jeder Dialog für die gemeinsame Scroll-Sperre (scrolllock.js): Solange sie offen ist, scrollt nur die Tabelle, die Liste bleibt stehen. Eigene Mausrad-/Finger-Abfangung der Tabelle entfernt. Neue Versionsnummer, damit der Browser die Dateien sicher neu lädt.
+
+## 1.1.1.100 — 2026-12-07
+
+- Suche: Ein einzelnes ? im Suchfeld blendet eine Tabelle aller Sucheingaben weich ein (App und Nextcloud-Seite), jede andere Eingabe blendet sie weich aus; für „?“ wird nicht gesucht. Hilfe und Tooltip des Suchfelds ergänzt.
+- OCR: Ein unstimmiges Ergebnis heißt jetzt „Scan.ocrmypdf_error.pdf“ statt „Scan.pdf.ocrmypdf_error“ – es bleibt ein PDF und öffnet sich wie jedes andere. Solche Dateien kommen selbst nie in die OCR-Erkennung. Eine Datei mit dem alten Namen wird beim nächsten Versuch für dasselbe PDF entfernt.
+
+## 1.1.1.99 — 2026-12-07
+
+- Suche wie bei Google, deutsch und englisch: `-wort` und `-"wortgruppe"` lassen aus, `ODER`/`OR`/`|` für eines von beiden, Klammern gruppieren, `"a * b"` (* = ein oder mehrere Wörter), `a NAHE(5) b` / `AROUND(5)`, Zahlenbereich `100..500`, `titel:`/`intitle:`, `pfad:`/`inurl:`, `text:`/`intext:`. Wortanfänge zählen wie bei der normalen Suche.
+- `typ:`/`ext:`/`filetype:` (Endung wie docx oder Art wie pdf, bilder, musik), `ordner:`/`site:`, `nach:`/`after:` und `vor:`/`before:` (Jahr, Monat, Tag) gelten statt Art, Ordner und Zeitraum im Filter; über der Liste steht dann „Aus dem Suchfeld: …“ (App und Nextcloud-Seite).
+- Hilfe ergänzt.
+
+## 1.1.1.98 — 2026-12-06
+
+- „Kleine Scans vergrößern“ wählt jetzt jeder Nutzer selbst (persönliche Einstellungen → Fundus), standardmäßig aus. Der Schalter auf der Verwaltungsseite ist weg; ändert man ihn, bleibt die Warteschlange, wie sie ist.
+
+## 1.1.1.97 — 2026-12-06
+
+- OCR-Ordner wählt jetzt jeder Nutzer selbst: persönliche Einstellungen → Fundus mit Schalter „Text in meinen gescannten PDFs erkennen“, „In diesen Ordnern erkennen“ (Standard /, mehrere mit ; oder , getrennt) und „Diese Ordner auslassen“ (Standard leer; / ist dort nicht erlaubt – dafür gibt es den Schalter). Eine Änderung baut nur die Warteschlange dieses Nutzers neu auf. Der Abschnitt erscheint nur, wenn der OCR-Dienst eingerichtet ist; ist die OCR vom Administrator ausgeschaltet, steht dort ein Hinweis.
+- Verwaltungsseite: Die beiden Ordnerfelder sind weg (Hinweis auf die persönlichen Einstellungen). Bisher dort eingestellte Ordner werden beim Update einmalig zum Startwert jedes Fundus-Nutzers, der noch nichts gewählt hat.
+- Rote Hinweise auf Verwaltungs- und Einstellungsseite gut lesbar.
+
+## 1.1.1.96 — 2026-12-06
+
+- OCR-Erkennung: neues Feld „Diese Ordner auslassen“ (durch Komma getrennt, z. B. /Musik, /Fotos; samt Unterordnern). Beim Ändern wird die Warteschlange neu aufgebaut, ohne diese Ordner.
+- OCR-Dienst nutzt jetzt alle Prozessorkerne des Servers (bisher fest 2). Fundus fragt das selbst ab; die Verwaltungsseite zeigt die Zahl hinter der ocrmypdf-Version. Der Installer richtet den Dienst neu ein (Dienst-Version 4).
+
+## 1.1.1.95 — 2026-12-06
+
+- Verwaltung → Fundus: Der Stopp-Hinweis der OCR-Erkennung ist gut lesbar – dunkle Schrift auf hellrotem Grund mit rotem Rand links (im dunklen Design hell auf dunkelrot).
+
+## 1.1.1.94 — 2026-12-06
+
+- Verwaltung → Fundus: Liste „Fehlgeschlagene PDFs“ (neueste zuerst, bis 200) mit Datum/Uhrzeit, Benutzer und Pfad als Link in die Dateien-App (öffnet den Ordner, die Datei markiert) und dem Grund darunter. Wird alle 30 s und nach „Erneut versuchen“/„Leeren“ aktualisiert.
+
+## 1.1.1.93 — 2026-12-06
+
+- OCR hält nicht mehr wegen eines einzelnen PDFs an: Ist das Ergebnis unstimmig (viel kleiner/größer, andere Seitenzahl, unlesbar) oder kann ocrmypdf das PDF nicht verarbeiten (z. B. verschlüsselt), wird nur dieses PDF rot als fehlgeschlagen markiert, die Datei bleibt unverändert, die übrigen laufen weiter. Ein unstimmiges Ergebnis liegt zum Ansehen neben der Datei als „<Name>.pdf.ocrmypdf_error“ und wird gelöscht, sobald das PDF später erkannt wird. Jede solche Datei steht auch im Nextcloud-Log.
+- Alles angehalten wird weiterhin, wenn das Original nicht im Versionsverlauf liegt oder das Speichern scheitert. Der Hinweis dazu erscheint auf der Verwaltungsseite jetzt ohne Neuladen, und der Schalter springt auf aus.
+
+## 1.1.1.92 — 2026-12-06
+
+- OCR-Erkennung schneller: Fundus gibt dem OCR-Dienst jetzt bis zu 16 PDFs auf einmal statt 2. Vorher stand der Dienst zwischen zwei Hintergrundläufen (alle 5 Minuten) meist still – höchstens etwa 24 PDFs pro Stunde.
+- Verwaltung → Fundus: Die Zahlen sind als „Alle Benutzer“ gekennzeichnet (die Zeile „OCR-Erkennung“ auf der Fundus-Seite zählt nur die eigenen PDFs – daher die Unterschiede). Dazu, wie viele gerade beim Dienst sind, eine Zeile mit dem Tempo (letzte Stunde, zuletzt fertig, geschätzte Restzeit); die Geschwindigkeitszeile wird jetzt auch alle 30 s erneuert.
+- Fortschritt (App und Nextcloud-Seite): Die Zeile „OCR-Erkennung“ zeigt „… pro Stunde“.
+- Hilfe: Spektrum-Pille (bewegt sich beim Spielen) und OCR-Tempo beschrieben.
+- MiniMark 1.4.4.1 unverändert übernommen: eingebettet gibt es sich nicht mehr als eigene Web-App aus (kein eigenes Manifest, kein eigener Service Worker; ein früherer wird abgemeldet). Fundus' Service Worker und Caches bleiben unberührt.
+
+## 1.1.1.91 — 2026-12-06
+
+- Viewer: OCR-Knopf in der Titelzeile kleiner; er wächst unter der Maus wie alle anderen Knöpfe der Titelzeilen.
+
+## 1.1.1.90 — 2026-12-06
+
+- Musik-Player: Das echte Spektrum (Balken folgen der Musik) ist entfernt, auf allen Geräten wieder die animierte Pille. Der Ton läuft dadurch wieder direkt aus dem Browser – ⏮ ⏭ und ±15 s springen auch in Desktop-Safari sofort. Die Änderungen aus 1.1.1.65, 1.1.1.66, 1.1.1.80 (Android) und 1.1.1.89 sind damit zurückgenommen.
+
+## 1.1.1.89 — 2026-12-06
+
+- Musik-Player (Desktop-Safari): ⏮ ⏭ und ±15 s reagierten verzögert, und ein Stück der alten Stelle war noch zu hören. Der Ton läuft für die Spektrum-Pille durch Web Audio, wo Safari etwa eine halbe Sekunde puffert. Jetzt mit kürzester Latenz, und beim Sprung wird der alte Ton sofort abgeschnitten.
+
+## 1.1.1.88 — 2026-12-06
+
+- Titel, die nichts sagen („Foto“, „Scan“, „Untitled“, „Dokument1“ …), aus PDFs und Office-Dateien werden nicht mehr als Überschrift gezeigt – stattdessen der Dateiname. Schon gespeicherte solche Titel werden einmal entfernt.
+- PDF-Viewer der App: Knopf „OCR“ links neben der Lupe bei erkannten PDFs (statt „· OCR Datum“ in der Titelzeile). Er legt den erkannten Text sichtbar über den Scan; das Datum steht im Tooltip. Fehlgeschlagen: rot, Grund im Tooltip.
+- Verwaltungsseite: Geschwindigkeit der OCR-Erkennung – wie lange die letzten 20 PDFs brauchten, im Schnitt je Seite. Der Installer bringt den OCR-Dienst dafür auf den neuen Stand.
+
+## 1.1.1.87 — 2026-12-06
+
+- OCR-Erkennung: Ausschalten und ein anderer Ordner wirken jetzt sofort, auch auf einen Hintergrundlauf, der schon läuft. Bisher arbeitete ein laufender Lauf (bis zu einigen Minuten) mit den alten Einstellungen weiter und nahm noch PDFs des alten Ordners auf.
+- Verwaltungsseite: Eine Anfrage, die nicht antwortet, hält spätestens nach 30 Sekunden nicht mehr alle folgenden auf (z. B. „Warteschlange leeren“).
+
+## 1.1.1.86 — 2026-12-06
+
+- WICHTIG, Fehler behoben: Nach der OCR-Erkennung fehlte das Original im Versionsverlauf. Fundus gab der neuen Datei ihr altes Datum zurück; Nextcloud benennt Versionen nach dem Datum und hielt das gesicherte Original deshalb für die aktuelle Datei. Jetzt bekommt die Datei das Datum der Erkennung.
+- Neue Absicherung: Fundus ersetzt nur, wenn Nextclouds Versionen eingeschaltet sind, und prüft danach, ob das Original im Versionsverlauf steht. Fehlt es, legt Fundus das Original sofort zurück und hält die OCR-Erkennung an.
+
+## 1.1.1.85 — 2026-12-06
+
+- Verwaltungsseite, OCR-Erkennung: Knopf „Warteschlange leeren“ (zweimal klicken) – die wartenden PDFs kommen von der Liste, die Dateien bleiben unverändert; was der OCR-Dienst gerade bearbeitet, wird dort verworfen. Beim Wiedereinschalten wird der Ordner neu durchsucht.
+
+## 1.1.1.84 — 2026-12-06
+
+- Großer Musik-Player: Die ausgeblendete Titelleiste kommt auch zurück, wenn die Maus an ihren Platz fährt, und bleibt sichtbar, solange die Maus darauf liegt.
+
+## 1.1.1.83 — 2026-12-06
+
+- OCR-Erkennung: neuer Schalter „Kleine Scans vergrößern (genauer, langsamer)“ auf der Verwaltungsseite, Vorgabe an. Die Seiten werden mit 400 dpi erkannt – hilft bei Handyfotos und kleinen Scans; die Bilder im PDF bleiben unverändert. Der Installer bringt den OCR-Dienst dafür auf den neuen Stand.
+
+## 1.1.1.82 — 2026-12-06
+
+- OCR-Erkennung: Gelöschte Dateien zählen nicht mehr mit (Verwaltungsseite und Fortschrittsbalken) und verschwinden beim nächsten Hintergrundlauf aus der Liste.
+- Das einmalige Neueinlesen der PDFs mit wenig Text gilt erst als erledigt, wenn es ganz durchgelaufen ist – ein abgebrochener Lauf holt es nach.
+
+## 1.1.1.81 — 2026-12-06
+
+- Nextcloud-Seite: Das Filter-Menü „Art“ öffnet sich über der Statuszeile unten (sie lag bisher darüber).
+- Nextcloud-Seite: Kein Stern mehr am rechten Rand der Listeneinträge – der Stern am Bild genügt (auch für Alben).
+
+## 1.1.1.80 — 2026-12-06
+
+- OCR-Sicherheitsnetz: Jedes Ergebnis wird vor dem Ersetzen geprüft – lesbar, gleiche Seitenzahl, nicht viel kleiner oder größer als das Original, danach mit der erwarteten Größe gespeichert. Bei jedem Fehler (auch wenn ocrmypdf scheitert) hält die OCR-Erkennung an und schaltet sich aus; die Datei bleibt unverändert. Die Verwaltungsseite zeigt rot Datei und Grund, die Fortschrittsanzeige „angehalten – siehe Verwaltungseinstellungen“. Erst Wiedereinschalten setzt fort. Wurde gar kein Text erkannt (Foto, leere Seite), bleibt die Datei ebenfalls unverändert – das ist kein Fehler.
+- PDF-Text: Text in einer OCR-Textschicht (ocrmypdf, viele Scanner-Apps) wurde bisher nicht gelesen – solche PDFs waren über ihren Inhalt nicht auffindbar. Jetzt schon; alle PDFs mit wenig Text werden einmal neu eingelesen. Scans, die schon eine Textschicht haben, schickt die OCR-Erkennung nicht mehr zu ocrmypdf.
+- Spektrum-Pille: lief nach einer Weile im Hintergrund wie in Zeitlupe (Desktop und Android) – der Browser hatte die Bildfolge verworfen, nur noch viermal pro Sekunde kam ein Bild. Sie startet jetzt von selbst neu. Unter Android ist das echte Spektrum wieder an.
+
+## 1.1.1.79 — 2026-12-06
+
+- OCR-Ergebnis sichtbar: In der Liste (App und Nextcloud-Seite) steht bei erkannten PDFs „OCR“, bei fehlgeschlagenen rot „OCR fehlgeschlagen“ (Grund beim Darüberzeigen). Im Viewer der App steht unter dem Titel hinter dem Pfad „OCR“ mit Datum bzw. rot „OCR fehlgeschlagen“.
+
+## 1.1.1.78 — 2026-12-06
+
+- Fehler behoben: Die OCR-Erkennung hielt den ganzen Hintergrundlauf von Nextcloud auf, solange ocrmypdf an einem PDF arbeitete (bis zu 30 Minuten) – neue Dateien wurden so lange nicht eingelesen, auch bei anderen Nutzern. Jetzt arbeitet der OCR-Dienst selbstständig: Fundus gibt PDFs dort ab und holt fertige Ergebnisse beim nächsten Lauf ab; der Hintergrundlauf ist nach wenigen Sekunden fertig.
+- Der Installer aktualisiert den OCR-Dienst dabei von selbst.
+
+## 1.1.1.77 — 2026-12-06
+
+- „Texterkennung“ heißt jetzt „OCR-Erkennung“ (Fortschrittsanzeige, Verwaltungsseite, Hilfe, Installer).
+- Nextcloud-Seite: Zeilen der Fortschrittsanzeige, die gerade nichts zu tun haben („Wortlisten erstellen“, „Albumcover-Suche“), standen leer mit da – sie bleiben jetzt weg.
+
+## 1.1.1.76 — 2026-12-06
+
+- Installer: richtet den OCR-Dienst für die Texterkennung selbst ein bzw. aktualisiert ihn, wenn ocrmypdf auf dem Server ist (fehlt die deutsche Sprache, wird sie per apt nachinstalliert). Mit `--ocr` installiert er auch ocrmypdf; `--no-ocr` lässt den Dienst unberührt. Kein Befehl mehr von Hand.
+
+## 1.1.1.75 — 2026-12-06
+
+- Fehler behoben: Die Fundus-App (eigene App-Seite) brach seit 1.1.1.71 mit „Interner Serverfehler“ ab. Ursache: Texte der Verwaltungsseite mit Platzhaltern (%s) wurden für die App ohne Werte übersetzt – PHP verweigert das. Solche Texte nimmt die App nicht mehr mit.
+
+## 1.1.1.74 — 2026-12-06
+
+- Großer Musik-Player: Unter Album und Jahr stehen Format und Bitrate, z. B. „AAC · 256 kbit/s“ (Durchschnitt aus Dateigröße und Spieldauer; nahe an einer üblichen Rate wird diese gezeigt; .m4a weit über AAC-Raten heißt „ALAC“).
+- Sperrbildschirm und Kontrollzentrum: ⏮ und ⏭ statt der 10-Sekunden-Sprünge; der Balken dort verschiebt die Stelle. Bei ausgeschaltetem Bildschirm geht ⏮/⏭ im selben Player weiter (wie das Ende eines Titels seit 1.1.1.73).
+
+## 1.1.1.73 — 2026-12-06
+
+- Fortschrittsanzeige (App und Nextcloud-Seite): eigener Balken „Texterkennung“ – wie viele PDFs dieses Nutzers schon erkannt sind, solange noch welche warten.
+- Musik bei ausgeschaltetem Bildschirm (iPhone): Am Ende eines Titels geht es auch aus dem großen Player heraus im selben Player mit dem nächsten Titel weiter – bisher wurde dafür ein neuer Player gestartet, den iOS ohne Tipp manchmal ablehnte, und die Musik blieb stehen. Kommt der Bildschirm zurück, zeigt der Player den Titel, der gerade läuft.
+
+## 1.1.1.72 — 2026-12-06
+
+- Texterkennung: Auf der Verwaltungsseite lässt sich ein Ordner angeben („Nur in diesem Ordner“, z. B. /Scans; / = alle Dateien) – nur PDFs darin und in seinen Unterordnern werden erkannt. Wechselt der Ordner, wird die Warteliste neu gebildet. Die Texterkennung ist nach der Installation aus; Ordner und Sprachen lassen sich schon vor dem Einschalten einstellen.
+
+## 1.1.1.71 — 2026-12-06
+
+- Texterkennung (OCR) für gescannte PDFs: Ein Administrator schaltet sie in den Verwaltungseinstellungen unter „Fundus“ für alle Nutzer ein und wählt die Sprachen (Vorgabe Deutsch und Englisch). PDFs mit kaum Text je Seite bekommen dann im Hintergrund mit ocrmypdf eine unsichtbare Textschicht; die Datei wird ersetzt und behält ihr Datum, das Original liegt im Versionsverlauf. Seiten mit Text bleiben unverändert. Schon eingelesene Scans kommen beim Einschalten einmal dran.
+- Dafür läuft auf dem Server ein kleiner Dienst (tools/ocr: einmal `sudo bash fundus_ocr_setup.sh`). Ist keiner eingerichtet – etwa auf einer gehosteten Nextcloud –, zeigt die Verwaltungsseite die Texterkennung gar nicht.
+- Filter „Musik & Audio“: Beim Einschalten ist „Interpret“ gleich vorgewählt (App und Nextcloud-Seite).
+- Verwaltungsseite: Zahlen (wartend, fertig, hatten schon Text, fehlgeschlagen) und „Fehlgeschlagene erneut versuchen“.
+
+## 1.1.1.70 — 2026-12-06
+
+- MiniMark 1.4.4.0 (unverändert übernommen): Die Suchleiste steht eingebettet direkt unter Fundus' Titelleiste – auf dem iPhone kein großer Abstand mehr, auch mit vorbesetztem Suchbegriff.
+
+## 1.1.1.69 — 2026-12-06
+
+- Spektrum-Pille: unter Android wieder das gleichmäßige Muster (echt lief sie nach ausgeschaltetem Bildschirm wie in Zeitlupe).
+- Großer Musik-Player: Blendet sich die Titelleiste aus, nimmt ihr Platz die Farbe des Players an – kein weißer Balken mehr (helles und dunkles Design).
+
+## 1.1.1.68 — 2026-12-06
+
+- MiniMark 1.4.3.0 (neuer Stand, unverändert übernommen): Der Einrichtungsdialog „Arbeitsweise wählen“ erscheint in Fundus nicht mehr (Lesen, Bearbeiten, Erfassen).
+- Liste: Das automatische Mitlaufen zum gespielten Stück (und die Pfeiltasten) hält den Eintrag oberhalb der Musikleiste unten.
+- Großer Musik-Player: Die Titelleiste blendet sich nach 10 Sekunden aus; ein Tipp in den Player (nicht auf Knöpfe, Cover oder Zeitleiste) holt sie für weitere 10 Sekunden zurück.
+- Spektrum-Pille: probeweise auch unter Android (Chrome) echt – bitte prüfen, ob die Musik bei ausgeschaltetem Bildschirm und in der Minileiste weiterspielt.
+- Viewer (MiniMark, PDF, Bilder …): bleibt im sichtbaren Teil des Bildschirms, auch wenn auf dem iPhone die Tastatur die Seite hochschiebt – die Titelleiste bleibt oben.
+
+## 1.1.1.67 — 2026-12-06
+
+- Lautstärke-Regler im Player: am unteren Ende ein ×, das die Lautstärke sofort auf 0 setzt (stumm); bei 0 ist es gold. Der Regler bleibt dabei offen.
+
+## 1.1.1.66 — 2026-12-06
+
+- Spektrum-Pille am Rechner: Die Balken kleben nicht mehr oben. Messbereich der Analyse erweitert (−90 bis −10 dB statt −100 bis −30 dB, laute Bässe stießen an die Obergrenze), dazu ein Ausgleich je Band (Auto-Leveling): jeder Balken zeigt, wie weit sein Band über seinem Pegel der letzten gut einer Sekunde liegt – Schläge springen hoch, Balken fallen weich zurück; Lautstärke und leise Stellen gleicht das von selbst aus. An „Sunset Prophesy“ abgestimmt: im Mittel halbe Höhe, ganz oben etwa 12–15 % der Zeit (vorher 54 %).
+
+## 1.1.1.65 — 2026-12-06
+
+- Spektrum-Pille im großen Player: Am Rechner (Mac, Windows, Linux) folgen die sieben Balken der Musik selbst – Bässe links, Höhen rechts; die eingestellte Lautstärke wird herausgerechnet. Auf iPhone, iPad und Android bleibt die bisherige gleichmäßige Bewegung (dort hielte die Analyse die Musik bei gesperrtem Bildschirm an).
+- Wechselt die Musik von selbst oder per Minileiste zum nächsten Stück, gleitet die Liste weich dorthin (vorher ein Sprung).
+
+## 1.1.1.64 — 2026-12-06
+
+- „Nur Favoriten“ wirkt jetzt: Die Suche des Servers bekam die Auswahl nicht weitergereicht (die Schnittstelle kannte den neuen Wert nicht) und lieferte deshalb wie bei „In Liste ganz oben“ alle Einträge.
+
+## 1.1.1.63 — 2026-12-06
+
+- Filter „Favoriten“ (App und Nextcloud-Seite): darunter klappen wie bei „Musik & Audio“ zwei Einträge auf – „In Liste ganz oben“ (voreingestellt, wie bisher: Favoriten oben, dann alle anderen) und „Nur Favoriten“ (nur Favoriten, in der gewählten Sortierung). „Nur Favoriten“ erscheint als eigener Chip und zählt im Filter-Zähler.
+
+## 1.1.1.62 — 2026-12-06
+
+- Ein Album öffnen, während Musik daraus läuft (aus der Alben- oder Interpretenliste): Das laufende Stück ist in der Stückliste markiert und in Sicht (vorher das erste Stück).
+- Wechselt die Musik das Stück, während die Liste zu sehen ist (Minileiste ⏮ ⏭ oder nächstes Stück von selbst), wandert die Markierung mit – in Sicht gebracht nur, wenn die bisherige Markierung zu sehen war (eine von Hand anders gerollte Liste bleibt stehen).
+
+## 1.1.1.61 — 2026-12-06
+
+- MiniMark 1.4.3.0 (neuer Stand aus dem MiniMark-Chat) übernommen: Erweitertes MD ist jetzt auch in MiniMarks eigener Nextcloud-App immer eingeschaltet; für Fundus (eingebettet) unverändert immer an. Geändert gegenüber 1.1.1.57 nur index.html und changelog.md.
+
+## 1.1.1.60 — 2026-12-06
+
+- Minileiste → großer Player: Die Liste, aus der du kommst, markiert vorher das laufende Stück (oder sein Album) – Zurück zeigt danach den richtigen Eintrag, auch über mehrere Stufen (Player → Stückliste → Albenliste).
+- Markierung nach Zurück: ein zweiter Versuch nach knapp einer halben Sekunde, falls Safari auf dem iPhone die Seitenposition erst nach seiner Wischbewegung zurücksetzt.
+
+## 1.1.1.59 — 2026-12-06
+
+- Markierung des laufenden Stücks: gilt jetzt in jeder Musikliste, auch in der Stückliste eines geöffneten Albums (vorher nur mit Buchstabenleiste). Die Liste rollt das Stück in Sicht, nachdem der Browser beim Zurück die alte Seitenposition wiederhergestellt hat – vorher stellte er die Liste danach wieder nach oben.
+
+## 1.1.1.58 — 2026-12-06
+
+- Liste (App und Nextcloud-Seite): Das ganze Cover, Clip-Bild oder Datei-Symbol schaltet den Favoriten-Stern um (vorher nur der kleine Stern); der Stern wird beim Drüberfahren größer. Geöffnet wird ein Eintrag mit einem Tipp auf seinen Text. Wischen zum Löschen beginnt weiterhin auch auf dem Bild.
+- Player (Musik und Video): Die Knöpfe werden beim Drüberfahren größer wie die übrigen Knöpfe.
+- App: Ein Tipp auf das Fundus-Zeichen oben links schaltet alle Filter aus, leert das Suchfeld und vergisst die Zurück-Schritte.
+- Musikliste mit Buchstabenleiste: Nach dem Schließen des Players und beim Zurück aus einem Album ist das Stück markiert, das gerade spielt (in Interpret- und Albumlisten sein Album), und in Sicht gebracht.
+
+## 1.1.1.57 — 2026-12-06
+
+- MiniMark 1.4.3.0 übernommen (unverändert aus dem MiniMark-Chat; ohne Funktionsänderung gegenüber 1.4.2.1): Lizenzangaben im Manifest, eingebettet ist das Erweiterte Markdown immer eingeschaltet (keine Nachfrage, kein Hinweisbalken). Fundus' eigene minimark/.htaccess bleibt; deepl.php und dlcount.php der Web-Fassung gehören nicht in Fundus.
+
+## 1.1.1.56 — 2026-12-06
+
+Favoriten neu gebaut (statt der Einzelsicherungen aus 1.1.1.51–1.1.1.55):
+- Ein Favoriten-Speicher für App und Nextcloud-Seite. Kein Stern hat mehr einen eigenen Stand: Liste, Listen für Zurück, Player, Musikleiste, Viewer, Dokumentfenster und Album-Sterne werden aus ihm gezeichnet.
+- Server-Antworten tragen eine Stand-Nummer (Uhr des Servers); eine Antwort, die älter ist als das Bekannte, ändert nichts. Noch nicht gespeicherte Klicks liegen über dem Stand des Servers; lehnt der Server einen ab, gilt für diese Datei wieder sein Stand, spätere Klicks bleiben.
+- Alben werden aus ihren Stücken gezählt: Der Server schickt zu jedem Album seine Stücke und zu jedem Stück sein Album.
+- Nach dem Speichern wird die Liste nicht mehr neu geholt (nur unter „Favoriten“, damit die Reihenfolge stimmt); Zeilen werden wegen eines Sterns nie neu gezeichnet – keine verschluckten Klicks, kein Springen.
+- Entfernt: Warten auf das Speichern, Verwerfen und Einrechnen von Antworten, Zählervergleiche, Nachtragen in gemerkte Listen.
+- Neuer Belastungstest tests/fav_stress.js (langsamer Server, vertauschte Antworten, Ablehnungen; App und Seite) – läuft vor jeder Lieferung, die Favoriten oder Listen berührt. Wird nicht auf den Server übertragen.
+
+## 1.1.1.55 — 2026-12-06
+
+- Albumcover-Suche: Unter einem Album ohne Treffer, zu dem ein Dienst eine nächste Antwort kennt, steht „Übernehmen“: Das Bild dieser Antwort wird das Cover des Albums (Zeile und Zahlen sofort, zurück, falls es nicht klappt). Bei Alben, die vor dieser Version gesucht wurden, fragt Fundus dazu einmal neu nach. Schmale Bildschirme: Name oben, Knöpfe darunter.
+- Favoriten: Listen warten nicht mehr, bis alle Umschaltungen gespeichert sind – ein Tipp auf ein Album gleich nach seinem Stern öffnet es sofort; noch nicht gespeicherte Umschaltungen werden in die Antwort des Servers eingerechnet. Vorher blockierte das Warten das Öffnen (beim Album-Stern setzt der Server alle Stücke einzeln, das dauert), weitere Tipps legten doppelte Schritte an, und Zurück sprang an den Anfang.
+
+## 1.1.1.54 — 2026-12-05
+
+- Liste springt nicht mehr an den Anfang: Jede Auffrischung im Hintergrund (Favorit gespeichert, Zurück, Änderung auf dem Server) holt so viele Einträge, wie gerade geladen sind, und die Liste bleibt beim aktuellen Eintrag stehen – App und Nextcloud-Seite, ein Weg für alle. Die App frischt jetzt auch lange Listen auf (vorher blieben sie bis zum Neuladen alt).
+- Sterne reagieren beim ersten Tippen: Eine Antwort des Servers, die vor dem letzten Umschalten erfragt wurde, wird verworfen; Einträge, deren Stand der Server bestätigt, werden nicht neu gezeichnet (vorher wurde die Zeile unter dem Finger ersetzt, der Tipp ging verloren oder der Stern sprang kurz zurück).
+- Nextcloud-Seite: Nach einer Auffrischung ohne Änderung lädt das Weiterscrollen nicht mehr vom Anfang.
+
+## 1.1.1.53 — 2026-12-05
+
+- App: Zurück aus einem Album in die Albenliste zeigt den Album-Stern so, wie er im Album zuletzt stand (voll, halb, leer) – sofort; danach holt die Liste den Stand vom Server. Das gilt für jede Liste, zu der man mit Zurück kommt, wenn sich unterwegs Favoriten geändert haben.
+- Ein ganzes Album umgeschaltet (Albenliste oder „… Titel“): jedes seiner Stücke gilt auch im Player, in der Musikleiste und bei „nur Favoriten“ abspielen sofort als (kein) Favorit – Stücke, die man danach einzeln umgeschaltet hat, behalten ihren Stand.
+
+## 1.1.1.52 — 2026-12-05
+
+- update_fundus.sh: Signieren des iPhone-Kurzbefehls bis zu viermal (Pausen 3, 6, 10 s) – der erste Versuch scheiterte oft, weil macOS seinen Signierdienst erst startet. Scheitert es ganz, steht die Meldung von macOS dabei.
+
+## 1.1.1.51 — 2026-12-05
+
+- Alle Schalter zeigen die Änderung sofort, ohne auf den Server zu warten: Sterne in der Liste (App und Nextcloud-Seite, auch der Stern rechts in der Zeile der Seite), Stern am Player-Cover und im Dokumentfenster, Album-Stern, Sprache, Ortsnamen, Albumcover, „Alle neu suchen“, Ausschließen/Zurückholen von Alben, Bearbeiten/Fertig und die Schalter der Admin-Seite.
+- Alle Änderungen gehen nacheinander und in der Reihenfolge der Klicks an den Server; keine geht verloren. Lehnt der Server ab, zeigt Fundus wieder den Stand des Servers.
+- Ein Stern zeigt sich überall gleich: Liste, Player, Dokumentfenster, Musikleiste; der Album-Stern zählt die Stücke mit.
+- Knöpfe in den Titelleisten (App oben, Viewer/Player, Kopf der Nextcloud-Seite, Dokumentfenster) werden beim Drüberfahren größer wie die Sterne.
+
+## 1.1.1.50 — 2026-12-05
+
+- Großer Player: der Favoriten-Stern oben in der Titelzeile ist weg; er steht nur noch am Cover.
+- Stern hinter „… Titel“ (geöffnetes Album, App und Nextcloud-Seite): derselbe Stern wie an den Bildern, gleich groß, beim Drüberfahren größer. Ein Klick färbt ihn und die Sterne aller Stücke sofort um; lehnt der Server ab, springen sie zurück. Auch die Album-Zeilen der Nextcloud-Seite benutzen diesen Stern.
+- Liste: in hohen Einträgen sitzt der Stern an der Ecke des Bildes, nicht mehr unten am Eintrag. Clips haben denselben kleinen Stern wie alle anderen Einträge.
+- Bilder mit Rahmen (Text-Vorschau eines Clips): der ausgesparte Viertelkreis bekommt dieselbe Randlinie.
+
+## v1.1.1.49 — 2026-12-05
+
+- Favoriten-Stern sitzt mit seinem Mittelpunkt auf der rechten unteren Ecke des Bildes; das Bild ist darum als Viertelkreis ausgespart (Listen, großer Player, Musikleiste). Stern etwas kleiner, mit Abstand zur Aussparung.
+
+## v1.1.1.48 — 2026-12-05
+
+- Favoriten-Stern in einer ausgesparten Ecke von Cover, Clip-Bild und Datei-Symbol: grauer Umriss, golden bei Favoriten, leer sonst, beim Darüberfahren etwas größer; Klick schaltet um (Listen, großer Player). Musikleiste: nur Anzeige.
+
+## v1.1.1.47 — 2026-12-05
+
+- Kein Favorit: beim Darüberfahren erscheint am Bild (Liste, großer Player) ein leerer Stern; ein Klick macht den Eintrag zum Favoriten (Album: alle Stücke). Bei Touch-Bedienung aus.
+
+## v1.1.1.46 — 2026-12-05
+
+- Favoriten-Stern am Bild lässt sich wegklicken (Listen in App und Nextcloud-Seite, großer Player); beim Album gehen alle Stücke aus den Favoriten.
+- Geöffnetes Album: Zusatz „Reihenfolge auf dem Album“ entfernt.
+
+## v1.1.1.45 — 2026-12-05
+
+- Album-Stern (geöffnetes Album, Album-Zeile der Nextcloud-Seite): schwarze Kontur, wenn halb oder ganz gefüllt.
+- Favoriten-Sterne in den Listen so groß wie der Album-Stern; Stern am Cover des großen Players kleiner.
+
+## v1.1.1.44 — 2026-12-05
+
+- Favoriten-Stern: Kontur überall schwarz; in der Musikleiste unten rechts, etwas über das Cover hinaus.
+
+## v1.1.1.43 — 2026-12-05
+
+- Favoriten-Stern ohne Scheibe und Ring: goldener Stern mit feiner Kontur – schwarz im hellen, weiß im dunklen Design (Player und Musikleiste immer weiß).
+
+## v1.1.1.42 — 2026-12-05
+
+- Favoriten-Stern: Ring schwarz auf hellem, weiß auf dunklem Grund (statt Gold); im Player und in der Musikleiste immer weiß.
+
+## v1.1.1.41 — 2026-12-05
+
+- Weniger Anfragen an den Server, solange nichts passiert: Änderungen und Fortschritt einmal pro Minute statt alle 10 bzw. 20 Sekunden, bei Bedienung sofort (höchstens alle 10 Sekunden). Soll iOS helfen, nach dem Wechsel ins WLAN eine langsame Mobilfunkverbindung aufzugeben. Abschaltbar im Code (QUIET_POLL).
+
+## v1.1.1.40 — 2026-12-05
+
+- Favoriten-Stern am Bild besser sichtbar: größer, weiter außerhalb des Bildes, mit Goldring (Listen in App und Nextcloud-Seite, Player, Musikleiste).
+
+## v1.1.1.39 — 2026-12-05
+
+- App-Daten: getestet bis Nextcloud 35 (Jos Server: 35.0.3).
+
+## v1.1.1.38 — 2026-12-05
+
+- MiniMark 1.4.2.0 übernommen: AGPL-3.0-or-later (minimark/COPYING), Hunspell unter LGPL 2.1, Emojis nur noch als Unicode (keine Bilder von GitHub, keine Verbindung nach außen).
+
+## v1.1.1.37 — 2026-12-05
+
+- Verwaltungseinstellungen → Fundus: Internetdienste erlauben, Ortsnamen-Server, Cover-Dienste einzeln (MusicBrainz, Deezer, Apple). Bestehende Installation: alles bleibt erlaubt; neue: alles aus.
+- App: Schalter für Ortsnamen und Albumcover ausgegraut, wenn der Administrator sie abgeschaltet hat.
+- App-Store: Lizenztext (COPYING, AGPL-3.0-or-later), Autor und Adressen in info.xml, Paket-Skript tools/make_release.sh (signiert).
+- Player: blieb schwarz, wenn im Hintergrund zum nächsten Titel gewechselt wurde – behoben.
+
+## v1.1.1.36 — 2026-12-05
+
+- Favoriten: ganzes Album auf einmal – Stern im geöffneten Album (App und Nextcloud-Seite) und in der Album-Zeile der Nextcloud-Seite; vorher traf der Stern der Album-Zeile nur einen Titel.
+
+## v1.1.1.35 — 2026-12-05
+
+- Favoriten-Stern überall gleich am Bild: Nextcloud-Seite (statt dauerhaft rechts in der Zeile), Cover im Player, Cover in der Musikleiste.
+
+## v1.1.1.34 — 2026-12-05
+
+- Albumcover: zweiter, unscharfer Durchgang bei Apple und Deezer (Interpret + Album frei, Wörter des Albumnamens im Treffer, nur eindeutige Treffer).
+- Albumcover: verstümmelte Umlaute nach Zeichensatz-Umstellung werden für die Suche repariert.
+- Liste „ohne Treffer“ zeigt die nächste Antwort der Dienste; alle bisherigen Fehlschläge werden einmal neu gesucht.
+
+## v1.1.1.33 — 2026-12-05
+
+- Albumcover: Fortschrittszeile und Statuszeile heißen „Albumcover-Suche … von … Alben“ – die Zahl zählt gesuchte Alben (geladen + ohne Treffer), nicht geladene Cover.
+
+- Player: AirPlay vollständig entfernt – keine Lautsprecher-Adressen mehr (Server-Adressen abgeschaltet, auch schon ausgegebene), kein AirPlay-Zeichen; Musik darf nicht mehr an AirPlay-Lautsprecher gehen.
+
+## v1.1.1.32 — 2026-12-05
+
+- Liste (App): der Favoriten-Stern steht an Cover, Clip-Bild oder Datei-Symbol statt vor dem Titel.
+
+## v1.1.1.31 — 2026-12-05
+
+- Player: Lautsprecher-Auswahl entfernt (nicht stabil). Stattdessen zeigt ein goldenes AirPlay-Zeichen im Player und in der Leiste unten, wenn die Musik über AirPlay läuft.
+- AirPlay über das System: die Lautsprecher bekommen automatisch die signierten Adressen; zurück auf dem Gerät nehmen neue Titel wieder die normale Adresse.
+
+## v1.1.1.30 — 2026-12-05
+
+- Musik: Alben mit Namen ohne suchbare Wörter („#1's“, „21“, „X“) öffnen sofort statt nach 10–20 s.
+
+## v1.1.1.29 — 2026-12-05
+
+- Player (iPhone): Blättern zwischen Titeln springt nicht mehr – das Cover gleitet Bild für Bild, auch wenn das iPhone kurz beschäftigt ist; das neue Cover wird vorher fertig vorbereitet.
+- Konto-Menü: „Alle neu suchen“ steht in der Zeile hinter den Zahlen.
+
+## v1.1.1.28 — 2026-12-05
+
+- Konto-Menü: Knopf „Alle ohne Treffer neu suchen“ nimmt alle Alben ohne Treffer wieder in die Cover-Suche.
+
+## v1.1.1.27 — 2026-12-05
+
+- Albumcover: Alben, die neu gesucht werden, zählen im Konto-Menü als „offen“; der Fortschrittsbalken läuft dafür mit.
+
+## v1.1.1.26 — 2026-12-05
+
+- Albumcover: Sampler („Various“, „VA“, „Diverse“ …) werden nur nach dem Albumtitel gesucht (MusicBrainz über „Various Artists“).
+- Albumcover: Zusätze wie „CD 1 v 2“, „[Deluxe Edition]“, „(Remastered)“ werden vor der Suche abgeschnitten.
+- Bisher nicht gefundene Alben werden einmal neu gesucht.
+
+## v1.1.1.25 — 2026-12-05
+
+- AirPlay: Lautstärke-Knopf öffnet den AirPlay-Dialog mit den Reglern der Lautsprecher.
+- Albumcover: früher nicht gefundene Alben werden mit allen drei Diensten neu gesucht; iTunes-Suche verbessert.
+- Konto-Menü: ausgeschlossene Alben lassen sich wieder in die Suche aufnehmen.
+
+## v1.1.1.24 — 2026-12-05
+
+- Viewer: Blättern beginnt erst, wenn die neue Seite fertig gezeichnet ist (iPhone).
+- App: Lizenzinformationen öffnen über dem Konto-Dialog, der danach wieder sichtbar ist.
+- AirPlay: Lautsprecher bekommen eine 12 Stunden gültige, signierte Adresse für die Musik (sie können sich nicht anmelden).
+
+## v1.1.1.23 — 2026-12-05
+
+- Viewer: Blättern auf dem iPhone gleitet weich (neue Animationstechnik).
+
+## v1.1.1.22 — 2026-12-05
+
+- Nextcloud-Seite: Versionsnummern stehen in der zweiten Fußzeile wie in der App.
+
+## v1.1.1.21 — 2026-12-05
+
+- Nextcloud-Seite: „Lizenzinformationen“ steht beim Claude-Satz; Esc schließt jedes Fenster wie sein × (abbrechen, nichts gespeichert).
+
+## v1.1.1.20 — 2026-12-05
+
+- Lizenzinformationen als eigenes Fenster (Nextcloud-Seite: Statuszeile, App: Versionszeile im Konto-Dialog) statt der langen Paketzeile.
+- Nextcloud-Seite: Fenster blenden weich ein.
+
+## v1.1.1.19 — 2026-12-05
+
+- Suchfeld leeren in Interpret-/Album-/Titel-Listen: die Liste bleibt jetzt wirklich beim gezeigten Eintrag.
+- Konto-Dialog und Nextcloud-Seite: verwendete Pakete mit Link zur Projektseite und Lizenz.
+
+## v1.1.1.18 — 2026-12-05
+
+- Nextcloud-Seite: „Albumcover“ in der Statuszeile vor „PDF-Text“.
+
+## v1.1.1.17 — 2026-12-05
+
+- Nextcloud-Seite: Statuszeile zeigt den Stand der Albumcover.
+
+## v1.1.1.16 — 2026-12-05
+
+- Albumcover: Fortschritt zeigt nur echte Zahlen und bewegt sich mit jedem Album; Suche läuft länger je Runde.
+- Nextcloud-Seite: Statuszeile mit den Versionsnummern bleibt unten immer sichtbar.
+
+## v1.1.1.15 — 2026-12-05
+
+- Konto-Menü: Album ausschließen wirkt sofort; die Liste „ohne Treffer“ ist beim Öffnen immer zugeklappt.
+
+## v1.1.1.14 — 2026-12-05
+
+- Albumcover: zuerst Deezer, dann Apple (iTunes), zuletzt MusicBrainz – deutlich schneller.
+- Fortschrittsbalken „Albumcover“ in App und Nextcloud-Seite; endet auch, wenn Alben dreimal fehlschlugen (sie stehen dann unter „ohne Treffer“).
+- Konto-Menü: Alben dauerhaft von der Cover-Suche ausschließen.
+- Player: „Nur Favoriten“ mit nur einem Favoriten und „Liste wiederholen“ spielt diesen Titel wieder von vorn.
+
+## v1.1.1.13 — 2026-12-05
+
+- Albumcover aus dem Internet: „Neu suchen“ funktioniert auch, während die Hintergrundsuche läuft; ein langsames Cover-Archiv hält die Suche nicht mehr auf.
+
+## v1.1.1.12 — 2026-12-05
+
+- Konto-Menü: Stand der Albumcover aus dem Internet, Liste der Alben ohne Treffer mit „Neu suchen“.
+
+## v1.1.1.11 — 2026-12-05
+
+- Viewer: Blättern von Stück zu Stück gleitet weich (beide Seiten als ein Streifen, sanfte Kurve).
+- A–Z-Leiste: Der Buchstabe der gerade sichtbaren Einträge ist markiert.
+- Albenliste: goldener Stern am Cover, wenn das Album Favoriten enthält (voll: alle, halb: einige).
+- Suchfeld leeren in Interpret-/Album-/Titel-Listen: die Liste bleibt beim gerade gezeigten Eintrag stehen.
+
+## v1.1.1.10 — 2026-12-04
+
+- Musik: Stücke ohne eigenes Cover zeigen das Cover eines anderen Stücks desselben Albums.
+
+## v1.1.1.9 — 2026-12-04
+
+- AirPlay-Auswahl (Safari) erscheint mit ihrer Spitze am Lautsprecher-Knopf.
+- Lautstärke-Regler im Player (Tipp auf den Lautstärke-Knopf), unten = stumm; auf iPhone/iPad weiter nur Stummschalten; schließt sich nach 5 s ohne Bedienung.
+
+## v1.1.1.8 — 2026-12-04
+
+- A–Z-Leiste: Ziehen über mehrere Buchstaben landet direkt beim richtigen Buchstaben (kein Zwischenstand im alten Bereich).
+- Albumcover aus dem Internet (MusicBrainz / Cover Art Archive) für Alben ohne Cover – im Konto-Menü einschaltbar, falsche Cover im Player entfernbar.
+- Player: Lautsprecher-Knopf (Ausgabegerät, AirPlay), nur sichtbar wenn der Browser wählen kann.
+- Blättern mit Trackpad / Magic Mouse: ein Wischen = ein Titel.
+
+## v1.1.1.7 — 2026-12-04
+
+- Zurück in die Liste sofort, ohne neues Laden (Cover bleiben).
+- Favoriten-Stern im Player schaltet sich nicht mehr von selbst ein, wenn ein Titel Favorit wird.
+
+## v1.1.1.6 — 2026-12-04
+
+- Listen als gleitendes Fenster: Sprung mit der A–Z-Leiste und Zurück laden nur den Bereich um die Stelle; beim Scrollen wandert das Fenster mit, die sichtbaren Einträge bleiben stehen.
+
+## v1.1.1.5 — 2026-12-04
+
+- A–Z-Leiste: Sprung lädt in einer Anfrage, die Liste flackert nicht mehr.
+- Zurück aus Album oder Ordner: die Liste steht wieder an derselben Stelle.
+
+## v1.1.1.4 — 2026-12-04
+
+- Musik-Listen (Interpret, Album, Titel): Leiste A–Z rechts zum Springen, alphabetische Sortierung ohne Suchwort, kleine Buchstaben-Überschriften in der Liste.
+
+## v1.1.1.3 — 2026-12-04
+- Player: the star sits evenly between the spectrum pill and the repeat button.
+
+## v1.1.1.2 — 2026-12-04
+- Music bar slides in from below and out again.
+- Player: star "favourites only" between the spectrum pill and repeat; faint when the list has no favourites.
+- Paging music: covers and tags show at once (neighbours preloaded, the album's picture kept).
+
+## v1.1.1.1 — 2026-12-04
+- Music player in landscape: in a narrower window the cover shrinks instead of the controls; the play button stays round.
+
+## v1.1.1.0 — 2026-12-04
+- Version raised to 1.1.1.0 (same state as 1.1.0.91).
+- MiniMark 1.4.1.0 embedded.
+
+## v1.1.0.91 — 2026-12-04
+- Viewer find bar: MiniMark's colours in light and dark mode (it stayed white in dark mode).
+
+## v1.1.0.90 — 2026-12-04
+- Music: an album's favourites keep their place among its songs (they were split off before 1.1.0.89 and moved to the front in 1.1.0.89).
+
+## v1.1.0.89 — 2026-12-04
+- Music: an album's favourites come first among its songs (opened album and the music list).
+
+## v1.1.0.88 — 2026-12-04
+- Music: paging (swipe, arrow keys, arrows) follows the repeat button – shuffle picks at random, "list" wraps; the 15 in the jump buttons centred; a title opened from another list goes on with that list.
+
+## v1.1.0.87 — 2026-12-04
+- Nextcloud page menu: "Open or install Fundus in the browser".
+- Icon addresses carry their own icon version instead of the app version: Chrome and Edge no longer report "App update available" with every release.
+
+## v1.1.0.86 — 2026-12-04
+- Music bar: a × to stop the music and hide the bar.
+
+## v1.1.0.85 — 2026-12-04
+- Music player: volume, spectrum pill and repeat on the grid of the buttons above, with more room; in landscape the paging arrow no longer covers the remaining time.
+
+## v1.1.0.84 — 2026-12-04
+- Music player: new 15 s icons, bigger buttons, a small animated spectrum pill below play/pause (still when paused).
+
+## v1.1.0.83 — 2026-12-04
+- Music player: 15 s back / on buttons beside play; volume and repeat moved to a row below.
+
+## v1.1.0.82 — 2026-12-04
+- Two-finger swipe back: no longer set off by a slightly slanted scroll; one swipe goes back one step only (it went on from the list behind).
+- The list loads on by itself near its end (no "Show more"), in the app and on the Nextcloud page; in long lists rows far off screen are emptied and filled again on the way back.
+
+## v1.1.0.81 — 2026-12-04
+- MiniMark 1.4.0.16 embedded: thin, quiet scroll bars on Windows and Linux.
+- Windows/Linux: no page scrollbar in the app (it showed a second bar behind the viewer); inner areas get a thin one.
+
+## v1.1.0.80 — 2026-12-04
+- Music player fits the screen: in landscape the whole cover on the left, title and controls (further apart) on the right; follows turning the device.
+
+## v1.1.0.79 — 2026-12-04
+- Album rows: "Artist · Album" as the title, the year alone below.
+
+## v1.1.0.78 — 2026-12-04
+- Artist without search words: albums listed by artist A–Z, then by year.
+- Swipe back in the list (as out of the player): from an album to the albums, from a folder, and on through earlier steps.
+
+## v1.1.0.77 — 2026-12-04
+- Repeat button: new state "Shuffle" – the songs of the list in random order, each once per round; ⏮ goes back.
+
+## v1.1.0.76 — 2026-12-04
+- Music bar: the cover opens the player of the song playing (over its album list).
+- While music plays, a song chosen in the list starts at once.
+- Paging music: the next title slides in right behind the one going out.
+
+## v1.1.0.75 — 2026-12-04
+- App: music keeps playing in the background while you search; a bar at the bottom with cover (back to the album), previous, play/pause and next.
+- Media keys control the background music.
+
+## v1.1.0.74 — 2026-12-04
+- Fix: an opened album showed no songs in larger music collections.
+
+## v1.1.0.73 — 2026-12-04
+- Artist and Album list albums; an album opens like a folder with its songs in album order (app and Nextcloud page).
+- Title lists the matching songs.
+- Turning "Music & audio" off also clears Artist/Album/Title and an opened album.
+
+## v1.1.0.72 — 2026-12-04
+- Songs of an album stay together in album order (disc, track); albums follow the chosen sort.
+- Track and disc numbers read from ID3v2, ID3v1.1, MP4, FLAC/OGG; music files read once more.
+- Fix: tag slots were misread when the first or last tag was empty.
+
+## v1.1.0.71 — 2026-12-04
+- Artist/Album/Title buttons: only music stays in the list while one is on, even with other kinds ticked.
+
+## v1.1.0.70 — 2026-12-03
+- Music player redesigned (gold progress, times row, prev/play/next); volume left, repeat right.
+- Auto-advance to the next music title in the list (photos/videos skipped); ⏭ starts the next title at once.
+- Repeat button: off / list / one title, stored per device.
+
+## v1.1.0.69 — 2026-12-03
+- Music: Fundus' own player bar – play/pause, time, a bar showing what is loaded and what has played with the position always visible (tap or drag to move), sound on/off; the same in every browser.
+
+## v1.1.0.68 — 2026-12-03
+- Reading music for the search is faster: the embedded cover (often several MB per song) is no longer read while indexing, only noted; the tags are read frame by frame.
+
+## v1.1.0.67 — 2026-12-03
+- Music pages like photos and videos: arrow buttons, "2 of 3", ← →, media keys and a sideways swipe (not on the player's bar).
+
+## v1.1.0.66 — 2026-12-03
+- Music (MP3, M4A/AAC/ALAC, FLAC, OGG/Opus): title, artist, album and year are read from the file (no new library) and searchable; the embedded album cover shows in the list (app and page), large in the player with the tags, and in the system's media controls. Music files are read once after the update.
+- Filter: with "Music & audio" chosen, "Artist", "Album" and "Title" appear right after it (own colour, opening and closing softly): the words are then looked for in that tag only.
+
+## v1.1.0.65 — 2026-12-03
+- Media keys act only while a video or a sound file is shown (play/pause, previous to the start); with a photo they do nothing. A sound file shows its name in the system's media controls too.
+
+## v1.1.0.64 — 2026-12-03
+- Media keys next / previous page with photos too, not only with videos.
+
+## v1.1.0.63 — 2026-12-03
+- Media key "previous": first back to the start of the video, pressed again at the start the previous photo or video (as music players do); "next" goes to the next one.
+
+## v1.1.0.62 — 2026-12-03
+- Video viewer: the keyboard's media keys (Mac and Windows) and the system's media controls play / pause the shown video; next / previous go to the next / previous photo or video. The video's name shows in the system's media controls.
+
+## v1.1.0.61 — 2026-12-03
+- Photo/video viewer: Space plays or pauses a video; ← → go to the previous / next photo or video also after a click into the video. Help: keys table.
+
+## v1.1.0.60 — 2026-12-03
+- PDF viewer: stepping through matches no longer leaves a white page with only the orange mark on it. A page that came back into view while its drawing was being cancelled is drawn again; pages flown past while gliding are not drawn at all (they had filled the queue).
+
+## v1.1.0.59 — 2026-12-03
+- MiniMark 1.4.0.15 embedded. In the app's PDF and text viewer the step to the next / previous match (Enter, Shift+Enter, the arrow buttons) glides like in MiniMark – same timing and curve; the first match while typing and on opening stays immediate; "reduce motion" jumps; a match already in sight is not scrolled to.
+
+## v1.1.0.58 — 2026-12-03
+- MiniMark 1.4.0.14 embedded. The keys go to the document the same way in every MiniMark view: Fundus asks MiniMark (focusDoc) instead of guessing its elements – arrows, page keys and space scroll program files (xml, py, json, cpp) as well as Markdown, at opening and after Esc in the find bar.
+
+## v1.1.0.57 — 2026-12-03
+- Arrow keys in the list (app and Fundus page): the marked row is shown below the head that stays at the top, no longer under it; the first row scrolls the list to its very top.
+
+## v1.1.0.56 — 2026-12-03
+- One way for the keys to reach what a viewer shows (MiniMark, PDF, text), when it opens and after the find bar closes. Also fixed: a PDF or text opened without a search – the arrow keys scrolled the list behind the viewer instead of the document.
+
+## v1.1.0.55 — 2026-12-03
+- After leaving the find field with Esc, the arrow keys scroll the text again (MiniMark, PDF and text viewer); in MiniMark's edit mode the cursor stays in the text as before.
+
+## v1.1.0.54 — 2026-12-03
+- Fundus page: the time left shows also while a few files wait (they counted as an open job without pace, so it stayed at "being estimated").
+- Opened from a Fundus search on a computer: the cursor is in the find field (MiniMark, PDF and text), so Enter / Shift+Enter go to the next / previous place at once. On phones and tablets as before (no on-screen keyboard).
+
+## v1.1.0.53 — 2026-12-03
+- Mac app: a sideways trackpad swipe on the list no longer pages the browser back (the whole app slid away to the right). The app's own sideways swipes (rows, pictures, viewer) work as before.
+
+## v1.1.0.52 — 2026-12-03
+- The word lists are a third row in the usual progress display ("Making word lists", with bar, count and time left) on the page and in the app; folded, the line shows the step still open. The separate display of 1.1.0.51 is gone.
+
+## v1.1.0.51 — 2026-12-03
+- Making the word lists for what was read before is much faster: short texts are only marked (all of a batch at once, their text is not read), the lists of a batch are saved together.
+- Progress: while the word lists are being made, the Fundus page and the app show "Making word lists for the search: … of …" with a bar; searching works meanwhile.
+
+## v1.1.0.50 — 2026-12-03
+- "Best match" no longer reads the whole texts of the best 300 hits: long texts (over 32 KB) keep a list of their words (about 6–7 % of the text), and the check whether a word stands in a text as typed reads that list. Same order as before; a word with other characters (e-mail, v1.1) is still looked for in the text. Lists for what was read before are made once from the stored texts (in the background, or at once with occ fundus:index).
+
+## v1.1.0.49 — 2026-12-03
+- The list "Code" without a search word is fast: program files carry the mark kind = 'code' in the index (set when a file is read or renamed; all existing entries are marked once after the update, in the background, and again when the list of program endings changes). Before, the database compared every name with 268 endings (7.3 s on Jo's server).
+
+## v1.1.0.48 — 2026-12-03
+- MiniMark 1.4.0.13 embedded: find no longer counts hidden places (folded header), marks in program files of any size, typing stays fluid in large files.
+
+## v1.1.0.47 — 2026-12-03
+- Viewer find field (PDF, text): the recently used words show below it as in MiniMark – tap takes one, × removes it, ↓/↑/↩/Esc. Built on the same list component as the search history (js/history.js) instead of the browser's datalist; one shared list with MiniMark's find field.
+- MiniMark 1.4.0.12 embedded (lists of recent words in its find and replace fields).
+
+## v1.1.0.46 — 2026-12-03
+- MiniMark 1.4.0.11 embedded (its change concerns only the desktop app; the web part differs by version number only).
+
+## v1.1.0.45 — 2026-12-03
+- MiniMark 1.4.0.10 embedded: in program files (JSON, scripts …) found words are now highlighted (yellow, current one orange), both for the own find bar and for the words of the Fundus search.
+
+## v1.1.0.44 — 2026-12-03
+- MiniMark 1.4.0.9 embedded: text files with an appended binary part (e.g. the Fundus installer) open as text, the binary part is written back unchanged on save; stray control characters (e.g. from PDF conversion) are removed on open with a notice.
+
+## v1.1.0.43 — 2026-12-03
+- Nach dem Schließen einer Datei springt die Liste nicht mehr von selbst zum verlassenen Eintrag zurück.
+
+## v1.1.0.42 — 2026-12-03
+- PDFs und Textdateien zeigen beim Laden dieselbe Ladekarte wie alle anderen Dateien.
+- Intern vereinheitlicht: Öffnen-Regeln, Hervorhebung der Suchwörter, Favoriten-Stern, Tastatursteuerung der App.
+- „Öffnen“ nach dem Erfassen eines Office-Dokuments nutzt Nextcloud Office.
+
+## v1.1.0.41 — 2026-12-03
+- Betrachter schließen: auch Nextcloud Office gleitet jetzt weich hinaus, wie Bilder, PDFs und MiniMark (ein gemeinsamer Ablauf für alle).
+
+## v1.1.0.40 — 2026-12-03
+- Nextcloud Office: „Zurück“ zeigt die Liste sofort, ohne weiße Pause.
+
+## v1.1.0.39 — 2026-12-03
+- Nextcloud Office: „Zurück“ nach Benutzung des Office-Menüs führt wieder zur Liste (vorher weißer, eingefrorener Bildschirm auf dem iPhone); der Office-Knopf „Dokument schließen“ ist am Computer ausgeblendet.
+
+## v1.1.0.38 — 2026-12-03
+- Office-Diagnose nur noch bei eingeschalteter Diagnose (Kontomenü).
+
+## v1.1.0.37 — 2026-12-03
+- Nextcloud Office: Ladekarte „Office-Anwendung wird gestartet …“, die Ansicht erscheint sobald das Dokument da ist; Office-Zurückpfeil auf dem iPhone ausgeblendet.
+
+## v1.1.0.36 — 2026-12-03
+- Nextcloud Office: statt des Server-Ladebilds die Fundus-Ladekarte, bis das Dokument da ist; die Symbole der Office-Leiste zucken nicht mehr; Tipp auf den Titel zeigt eine Diagnose zum Office-Zurückpfeil.
+
+## v1.1.0.35 — 2026-12-03
+- Suche im Betrachter: ohne vorherige Fundus-Suche steht das zuletzt gesuchte Wort im Feld, frühere Wörter werden zur Auswahl angeboten.
+
+## v1.1.0.34 — 2026-12-03
+- ⌘F / Strg+F öffnet im PDF- und Textbetrachter die Fundus-Suche (statt der Browser-Suche); in der Liste geht es ins Suchfeld.
+
+## v1.1.0.33 — 2026-12-03
+- Erfasste Dokumente und PDFs erscheinen nach wenigen Sekunden in der Liste (vorher erst nach dem Hintergrundlauf); die Liste lädt nach dem Erfassen selbst nach, bis der neue Eintrag da ist.
+- App: nach einem Update meldet sie einmal „Fundus wurde auf Version … aktualisiert“.
+
+## v1.1.0.32 — 2026-12-03
+- Erfassen einer PDF-Adresse (z. B. über Fundus+ aus Safari): das PDF wird als Dokument im gewählten Ordner gesichert statt eines leeren Clips.
+
+## v1.1.0.31 — 2026-12-03
+- Nextcloud Office: zweiter Anlauf, den eigenen Zurück-Pfeil von Office auszublenden (mehr Wege, auch über seine Lage oben links).
+
+## v1.1.0.30 — 2026-12-03
+- „Angepinnt“ heißt jetzt „Favoriten“; statt der Nadel ein Stern (Umriss, als Favorit golden gefüllt). App, Seite, Hilfe.
+
+## v1.1.0.29 — 2026-12-03
+- Filter „Angepinnt“: zeigt jetzt alle Einträge, die angepinnten zuerst (in der gewählten Sortierung). Ohne diesen Filter bleibt die normale Reihenfolge.
+
+## v1.1.0.28 — 2026-12-03
+- Nextcloud Office in der App: der eigene Zurück-Pfeil von Office wird ausgeblendet; zurück geht es über Fundus.
+
+## v1.1.0.27 — 2026-12-03
+- Angepinnte Einträge stehen in der Liste ganz oben, untereinander in der gewählten Sortierung (App und Seite).
+- iPhone: Titelleisten etwas tiefer, Titel und Knöpfe liegen nicht mehr in der Unschärfe unter der Statusleiste.
+
+## v1.1.0.26 — 2026-12-03
+- Nextcloud Office: ein Tipp auf „Zurück“ führt direkt zur Liste (vorher mehrere Tipps, dazwischen der leere Server-Hintergrund).
+
+## v1.1.0.25 — 2026-12-03
+- Videos: die Ladekarte verschwindet nach spätestens 2,5 s, wenn das iPhone nichts lädt, und liegt nicht mehr über dem Play-Knopf.
+
+## v1.1.0.24 — 2026-12-03
+- Filterliste: „Clip“ und „Ordner“ folgen direkt auf „Angepinnt“.
+
+## v1.1.0.23 — 2026-12-03
+- Filter: der Filterdialog zeigt immer alle Arten, auch während einer Suche.
+- Bilder und Videos zeigen beim Laden dieselbe Ladekarte („Laden“) wie andere Dateien.
+- Videos: die Ladeanzeige verschwindet, sobald das Vorschaubild da ist (vorher drehte er auf dem iPhone dauerhaft weiter).
+
+## v1.1.0.22 — 2026-12-03
+- Filter „E-Mail“ wieder aufgenommen; „E-Mail“ und „Sonstige“ stehen am Ende der Liste.
+
+## v1.1.0.21 — 2026-12-03
+- Word-, Excel-, PowerPoint- und LibreOffice-Dateien öffnen sich in der App in Nextcloud Office (lesen und bearbeiten). Ohne Nextcloud Office auf dem Server wie bisher in Nextcloud.
+
+## v1.1.0.20 — 2026-12-03
+- Word-/Excel-Dateien zeigten in der App nur Zeichensalat; sie öffnen wieder in Nextcloud.
+- Wischen zu einem Video: Video wird sofort angestoßen, Vorschaubild vom Server, Drehkreisel bis zum ersten Bild, nach 4 s erneuter Versuch.
+- Filter: alphabetisch sortiert, „Nur Dateinamen“ heißt „Dateinamen“, „E-Mail“ entfällt.
+
+## v1.1.0.19 — 2026-12-02
+- Fotodaten-Fenster in der App fährt von unten hinein und wieder hinaus (Tipp auf (i) oder den Griff) und lässt sich am Griff nach unten wegschieben.
+
+## v1.1.0.18 — 2026-12-02
+- Filter: „Bilder“ und „Videos“ zu einem Filter „Bilder & Videos“ zusammengefasst (App und Nextcloud-Seite). Ein früher gespeichertes „Bilder“ oder „Videos“ wird automatisch zu „Bilder & Videos“.
+
+## v1.1.0.17 — 2026-12-02
+- Neu: (i)-Knopf bei Fotos und Videos zeigt Aufnahmedatum, Ort (mit Kartenlink), Kamera, Objektiv, Belichtung, Brennweite und Größe; bei Videos Länge und Auflösung. In der App im Viewer-Kopf (Blatt über dem Bild, bleibt beim Blättern offen, Esc schließt), auf der Nextcloud-Seite in der Zeile (Dialog).
+- Server: neue Schnittstelle `/api/exif`.
+
+## v1.1.0.16 — 2026-12-02
+- PDF viewer (app): the + / − buttons are gone (zooming is by pinch, double tap, Ctrl/⌘ + wheel or the trackpad). The pill at the bottom shows only the page in view ("Seite 18") – "1 / 204" looked like a count of finds. Taps go through it to the PDF.
+- Help: adjusted.
+
+## v1.1.0.15 — 2026-12-02
+- App: a note or clip opened from a search showed two counts – MiniMark's find bar at the top and a second pill at the bottom with other word forms (e.g. 371 and 352). The app no longer hands MiniMark its own marks; the find bar is the only one, as on the Nextcloud page.
+
+## v1.1.0.14 — 2026-12-02
+- MiniMark 1.4.0.8 included: typographic quotes („…“, “…”, «…») mark a word sequence in MiniMark too – the same places as in Fundus.
+
+## v1.1.0.13 — 2026-12-02
+- One set of search rules everywhere – the list, the Nextcloud page, the find bar for PDFs and text files and MiniMark (1.4.0.7 included): words each on their own, "quoted words" in this order with any spaces, hyphens or line breaks between them; „typographic quotes“ count as quotes too (the iPhone keyboard makes those). "long-term" now finds the same places as "long term". MiniMark gets the search word with its quotes and counts the same places as Fundus.
+- Help: the magnifier follows the same rules as the search.
+
+## v1.1.0.12 — 2026-12-02
+- A note or clip opened from a Fundus search starts with MiniMark's find bar open and the search word in it, its places marked – as PDFs and text files do (app and Nextcloud page). The keys stay with the text (arrow keys scroll), no keyboard comes up on a phone. Opened without a search: as before.
+
+## v1.1.0.11 — 2026-12-02
+- One find bar for everything (app): PDFs and text files get the same find bar as MiniMark – under the head, a field with the count inside and a clear button, ⌃ ⌄ and ×. Opened from a Fundus search it appears by itself with the search word and its places marked (without bringing up the keyboard); the magnifier opens it with the caret in the field. The dark pill at the bottom is gone.
+- Text files can be searched with the magnifier too.
+- Help: the magnifier in PDFs and text files.
+
+## v1.1.0.10 — 2026-12-02
+- MiniMark 1.4.0.5 included: it puts Fundus' search word into its find field itself. Fundus' interim filling of that field is gone again; nothing changes for the user.
+
+## v1.1.0.9 — 2026-12-02
+- PDF viewer (app): zooming works again on the iPhone, in every way – pinch with two fingers (smoothly from page width up to 4×, around the fingers), double tap in to 2.5× at the place and the next one back to page width, Ctrl/⌘ + mouse wheel or the trackpad on a computer (around the mouse), double click, and the + / − buttons (from the current size). After zooming the pages are drawn sharp at the new size. Only the PDF zooms, not the whole app.
+- The swipe back no longer takes a two-finger gesture for itself, and rests while a PDF is zoomed (one finger then moves the page).
+- PDF viewer (app): find in the PDF with the magnifier in the head, as in Markdown files. The field opens at the top (the keyboard does not cover it); typing searches the PDF for exactly that text, Enter goes to the next place, Shift+Enter to the one before, Esc or × closes the field (the next Esc the PDF). Searched with Fundus before: its search word is in the field already and its places stay marked.
+- The same for Markdown files and clips in MiniMark (app and Nextcloud page): the magnifier opens MiniMark's find bar with Fundus' search word already in it, searched at once. A word already typed there stays.
+- Help: zooming PDFs, the magnifier in PDFs.
+
+## v1.1.0.8 — 2026-12-02
+- App: the list no longer flickers while typing a search word. It was dimmed for every search and lit again with the answer – with every letter. Now it is dimmed only when an answer takes longer than a second; the spinner in the count line still shows that a search runs.
+
+## v1.1.0.7 — 2026-12-02
+- Typing a search word: a clip that matched before and after no longer twitches with every letter. The list is still made anew (other marks), but each new row takes over the preview picture of the row before for the same file, so nothing loads or blinks again. App and Nextcloud page.
+
+## v1.1.0.6 — 2026-12-02
+- A file MiniMark does not open (not text) showed its reason twice: MiniMark shows it itself, also inside Fundus. Fundus' own message is gone again.
+
+## v1.1.0.5 — 2026-12-02
+- MiniMark 1.4.0.4 included: a file that is not text under a text or code name (e.g. an installer script with its archive behind it) no longer makes it hang; MiniMark does not open it.
+- Fundus shows MiniMark's reason as a message (app and Nextcloud page) – before, the viewer just stayed empty.
+- Reading text and program files stops where the text ends (first NUL character): the archive behind an installer script no longer ends up in the search as nonsense words.
+
+## v1.1.0.4 — 2026-12-02
+- Installing seemed to hang at "Kurzer Einlese-Durchlauf": the one-time re-reading of program files looked for them with 250 conditions on every name and queued them one by one (about 14 000 files: minutes). Now one pass over the names and 500 files per database statement.
+- The installer's short indexing run no longer waits for a cron run that is already reading.
+- The list of code endings is read from MiniMark once and kept (APCu), not on every search.
+
+## v1.1.0.3 — 2026-12-02
+- MiniMark 1.4.0.3 included (its Nextcloud app offers "Open with MiniMark" for code files too; the part inside Fundus is unchanged).
+
+## v1.1.0.2 — 2026-12-02
+- New kind "Code" in the filter (app and Nextcloud page): program files – every ending MiniMark shows with syntax colours (taken from the bundled MiniMark, so Fundus follows when it learns more). They open in MiniMark with the code in colour; the list shows their ending (PY, C, SWIFT …).
+- Program files are read as text now, also those Nextcloud gives no text type (.swift, .go …). All program files are read once more in the background after the update.
+- Help: program files and the filter "Code".
+- MiniMark 1.4.0.2 included (1.4.0.1 plus a fix in its own upload): all languages of highlight.js (about 190 – assembler, BASIC, Pascal, Fortran, Ada, Haskell …), loaded only when a file needs them. The "Code" kind follows its list of endings and file names (CMakeLists.txt, nginx.conf, Jenkinsfile …).
+
+## v1.1.0.1 — 2026-12-02
+- A note or clip opened in MiniMark (by Enter or a click) gets the keys at once: arrow keys, page keys and space scroll the text without clicking into it first. Before, they scrolled the list behind (app) or did nothing (Nextcloud page).
+- Help: keys table with scrolling in an open note or clip.
+
+## v1.1.0.0 — 2026-12-02
+- New version number 1.1.0.0 – it sums up the 1.0.4 series (help, progress ring, arrow keys and Esc, reading right after saving, …). No change in function compared to 1.0.4.86.
+- MiniMark 1.4.0.0 included (new number for the 1.3.9 series, no change in function).
+
+## v1.0.4.86 — 2026-12-02
+- Help: after an update with a new iOS shortcut, the old “Fundus+” may have to be deleted in the Shortcuts app by hand before adding the new one.
+
+## v1.0.4.85 — 2026-12-02
+- Help: the iOS shortcut needs "Ausführen von Skripten erlauben" and "Teilen großer Datenmengen erlauben" (Allow Running Scripts, Allow Sharing Large Amounts of Data).
+- German texts in "Manage Fundus+" use the setting's name as iOS shows it: „Ausführen von Skripten erlauben“.
+
+## v1.0.4.84 — 2026-12-02
+- Help: the section "What is Fundus?" rewritten (reading and indexing in the background, finding files through the database in a fraction of a second, collecting).
+
+## v1.0.4.83 — 2026-12-02
+- MiniMark 1.3.9.26 included (manual only).
+- Help: new first sentence (Fundus is an app on the Nextcloud server), searching via the Nextcloud page or the standalone web app, and a new section "Installing": the web app on iPhone/iPad, Android, Mac and PC, and the Fundus+ helpers (bookmark, Chrome extension, iOS shortcut, Android share menu).
+
+## v1.0.4.82 — 2026-12-02
+- New: Help in German and English – in the app under Account → Help, on the Nextcloud page in the menu → Help. Short and plain: searching, the list, viewing and editing, collecting, Fundus+, settings, keys. Shown in Fundus' language.
+
+## v1.0.4.81 — 2026-12-02
+- Arrow keys move the blue marker also when a row of the list has the focus (after clicking it, or after MiniMark closed) – on the Nextcloud page they scrolled the window instead. The focus moves along, so Enter opens the marked row. App and Nextcloud page.
+- Esc inside MiniMark (reading, no find bar or MiniMark dialog open) goes back to the list, as Esc outside it. App and Nextcloud page.
+
+## v1.0.4.80 — 2026-12-02
+- MiniMark 1.3.9.25 included: the last steps after building a large document run in small pieces, the page stays scrollable.
+- Progress ring: third step "Fertigstellen" (green ring, turning arc, no percentage) while MiniMark finishes ({finish}), app and Nextcloud page.
+- List: the blue frame (arrow keys, opened last) wins over the gold frame under the mouse on the same row (app and Nextcloud page).
+
+## v1.0.4.79 — 2026-12-02
+- MiniMark 1.3.9.24 included: building a large document frees its memory as it goes (the 40 MB "Flughandbuch" ended the web view on the iPhone shortly before the end). For comparison `&build=0` in MiniMark's address builds in one go as up to 1.3.9.21.
+
+## v1.0.4.78 — 2026-12-02
+- Opening a file in MiniMark: the progress card shows from the start (after 0.25 s) – an arc turns in the ring with "Laden" until MiniMark reports how far it is, then the same ring shows the percentage. Before, a spinner showed first and the card replaced it. Other kinds of files keep the spinner.
+
+## v1.0.4.77 — 2026-12-02
+- Reading right after saving: Markdown files without a size limit. Embedded pictures are dropped while reading and reading stops after 1 million characters, so even very large notes take only seconds – after the response, the save does not wait. Over 500 MB a file gets its name and folders only, as before. Plain text stays at 5 MB.
+
+## v1.0.4.76 — 2026-12-02
+- Reading right after saving: Markdown files up to 100 MB (pictures pasted into a note sit in the file and are dropped while reading – a 43 MB note with photos waited for the background run; 40 MB read in 0.2 s). Plain text stays at 5 MB.
+- `occ fundus:status`: queue paths without the leading "files".
+
+## v1.0.4.75 — 2026-12-02
+- MiniMark 1.3.9.23 included.
+- Arrow up/down on the list (app and Nextcloud page) move the blue marker to the entry above/below; Enter opens it.
+- Reading right after saving (notes, clips): waits at most 3 s for rows the background run holds (MySQL waited up to 50 s – "delete 31 s" in the log); then the background run reads the file. Only .md/.markdown/.txt up to 5 MB – scripts and installers (.sh) wait for the background run. A file read at once leaves the queue.
+- `occ fundus:status` shows the last files read right after saving with the outcome (or why not), and Nextcloud's cron mode and last cron run; the same at debug level in the log.
+- Leftovers of the old photo drop are removed through the root folder (IAppDataFactory does not exist in Nextcloud 35).
+
+## v1.0.4.74 — 2026-12-02
+- Progress ring for large Markdown files opened in MiniMark (app and Nextcloud page): gold "Laden" while downloading, green "Aufbauen" while MiniMark builds the document (MiniMark 1.3.9.22 `build` message); spinner until the first report; replaces the old progress bar.
+- Ring sits on a light card (dark in dark mode) so it stays readable over the document.
+- Files that load in one go show no ring (no flicker).
+
+## v1.0.4.73 — 2026-12-02
+
+- MiniMark 1.3.9.22: im MiniMark-Tab öffnen ⌘O/⇧⌘S eine Nextcloud-Dateiauswahl.
+- Der Spinner dreht sich auch, wenn „Bewegung reduzieren“ eingeschaltet ist (iPad).
+- Clips von Webseiten: Bilder von Bild-Servern (CDN, z. B. cdni.…) werden übernommen – Fundus fragt sie jetzt wie ein Browser mit der Seite als Herkunft an.
+- Der zuletzt geöffnete Eintrag der Liste bleibt mit einem feinen blauen Rahmen markiert; Enter öffnet ihn wieder (App und Nextcloud-Seite).
+
+## v1.0.4.72 — 2026-12-02
+
+- Spinner in Safari: die 0,25 s Wartezeit steckt jetzt in der Animation selbst statt in einer Startverzögerung, die Safari bei beschäftigter Seite nicht abarbeitet.
+
+## v1.0.4.71 — 2026-12-02
+
+- Spinner beim Aufbereiten auch in Safari (Mac und iPhone): er wird jetzt von Anfang an gezeichnet, nur unsichtbar, und erscheint nach 0,25 s.
+
+## v1.0.4.70 — 2026-12-02
+
+- Spinner auch beim erneuten Öffnen einer großen Markdown-Datei (aus dem Cache) auf dem iPhone: MiniMark startet erst, wenn der Spinner einmal gezeichnet ist.
+
+## v1.0.4.69 — 2026-12-02
+
+- Der Spinner beim Aufbereiten der Anzeige erscheint schon nach 0,25 s (vorher 1 s), bei allen Dateiarten.
+
+## v1.0.4.68 — 2026-12-02
+
+- Spinner bei allen Dateiarten, sobald das Aufbereiten der Anzeige länger als 1 s dauert – auch während ein großes Markdown-Dokument aufgebaut wird (erstes Laden und aus dem Cache), bei PDF bis die erste Seite da ist, bei Text und Bildern.
+
+## v1.0.4.67 — 2026-12-02
+
+- Hinweis lautet jetzt „Fundus und MiniMark wurden mit Hilfe von Anthropic Claude Opus 5.5 erstellt“ und steht im Konto-Dialog ohne Leerzeile direkt über der Versionsangabe.
+
+## v1.0.4.66 — 2026-12-02
+
+- Hinweis „Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt“ im Konto-Dialog der App, in der Fußzeile der Nextcloud-Seite und in der App-Beschreibung.
+
+## v1.0.4.65 — 2026-12-02
+
+- App-Start auf dem iPhone: das Logo zuckt auch nicht mehr kurz.
+- Teilen → Datei senden in Chrome/Edge: Markdown-Dateien gehen als Textdatei (.txt) mit gleichem Inhalt (Chrome sendet keine .md-Dateien); Dateiarten, die Chrome gar nicht sendet, sind gleich ausgegraut statt erst nach dem Antippen.
+
+## v1.0.4.64 — 2026-12-02
+
+- App-Start auf dem iPhone ruhiger: das Fundus-Logo des Startbildschirms erscheint gleich an der Stelle, an der iOS es zeigt (es sprang vorher nach unten).
+- Die Liste baut sich beim Start nicht mehr sichtbar neu auf: Einträge, die schon angezeigt sind, bleiben stehen, die Vorschaubilder verschwinden nicht mehr kurz.
+
+## v1.0.4.63 — 2026-12-02
+
+- App-Start nach einem Update: lädt nur noch einmal neu statt zweimal (das Symbol zuckte, die Liste baute sich mehrfach auf).
+
+## v1.0.4.62 — 2026-12-02
+
+- Erfassen über iOS-Kurzbefehl, Lesezeichen oder Chrome-Erweiterung lädt immer die aktuelle Fundus-Version vom Server statt einer im Browser gespeicherten älteren – damit geht es auch beim ersten Erfassen nach einem Update zurück zum Artikel.
+- Ortsnamen bei Fotos: wenn OpenStreetMap die Straße kennt, steht sie dabei („Berlin, Beymestraße“), sonst nur der Ort; die Überschrift nennt nur den Ort.
+
+## v1.0.4.61 — 2026-12-01
+
+- iOS-Kurzbefehl: sein Beschreibungstext erwähnt keine Fotos und keinen Foto-Schlüssel mehr.
+
+## v1.0.4.60 — 2026-12-01
+
+- „Fundus+ verwalten“: die Server-Adresse steht in einem Feld mit Kopier-Symbol; Kopieren (auch beim Antippen von „iOS-Kurzbefehl laden“) zeigt eine Meldung und klappt jetzt auch auf dem iPhone.
+- Erfassen: Titelfeld auch bei „Notiz“ (freiwillig – sonst aus der Notiz) und bei „Dokument“ als Clip (freiwillig – sonst vom Dokument).
+
+## v1.0.4.59 — 2026-12-01
+
+- Erfassen über den iOS-Kurzbefehl (und Lesezeichen/Erweiterung) direkt nach einem Fundus-Update: nach „Erfassen“ oder „Abbrechen“ geht es wieder zurück zum Artikel, statt Fundus im Browser offen zu lassen. Die neue Version lädt beim nächsten Start der App.
+
+## v1.0.4.58 — 2026-12-01
+
+- Fotos über den iOS-Kurzbefehl erfassen ist wieder entfernt – Fotos werden mit der „+“-Taste erfasst. Der Kurzbefehl nimmt wieder nur Webseiten; „Fundus+ verwalten“ zeigt keine Foto-Adresse mehr. Auf dem Server liegen gebliebene Fotos und Schlüssel werden einmal aufgeräumt.
+- Erfassen → Fotos: der Knopf „Fotos wählen“ ist blau umrandet; neues Feld „Titel (freiwillig – sonst von den Fotos)“.
+- „Fundus+ verwalten“ zeigt unter „iOS-Kurzbefehl“ die Adresse deiner Nextcloud (ohne https://) mit „Kopieren“; der Kurzbefehl fragt beim Hinzufügen mit der Vorgabe „https://“ – die kopierte Adresse direkt dahinter einsetzen.
+- „iOS-Kurzbefehl laden“ kopiert beim Antippen auch gleich die Server-Adresse (mit Meldung).
+- Erfassen: die Art wieder als Knöpfe wie im Filter statt als Auswahlliste.
+- App: alle Texte in „Fundus+ verwalten“ und anderswo wieder auf Deutsch (einige neuere Texte blieben englisch).
+
+## v1.0.4.57 — 2026-12-01
+
+- Schalter „Ortsnamen“ im Konto-Dialog jetzt auf Deutsch.
+- Foto-Clips heißen nicht mehr „Notiz“, wenn das Bild vor der Überschrift steht: der Titel ist die erste Zeile mit Text (z. B. „Fotos vom 23.11.2026“).
+- Beim schnellen Löschen mehrerer Einträge springt die Liste nicht mehr (App und Nextcloud-Seite): die Liste wird erst nach dem Löschen aufgefrischt und bleibt dabei an ihrer Stelle.
+
+## v1.0.4.56 — 2026-12-01
+
+- Fotos über „+“ erfassen: der Ortsname kann jetzt bei OpenStreetMap nachgeschlagen werden (vorher nur Koordinaten). Neuer Schalter „Ortsnamen“ im Konto-Dialog der App und im Menü der Nextcloud-Seite, Standard: aus. Übermittelt werden nur die Koordinaten.
+
+## v1.0.4.55 — 2026-12-01
+
+- Bildansicht am Mac (Chrome und Safari): mehrere schnelle Wischer hintereinander blättern jetzt jeder um – vorher wurde ein neuer Wisch, solange der Schwung des vorigen noch lief, verschluckt.
+- Bildansicht: lädt ein Bild länger, gleitet es nach spätestens 1,2 s trotzdem herein, der Spinner bleibt bis es da ist; kommt nach 6 s nichts, wird es noch einmal angefordert (gegen das gelegentlich schwarz bleibende Bild am iPhone).
+- Fotos erfassen: auf dem Gerät verkleinerte Fotos werden immer als JPEG gespeichert (Safari lieferte manchmal PNG – dieselben Fotos ergaben einmal 45 MB, einmal 9 MB); weniger Speicherbedarf beim Verkleinern.
+
+## v1.0.4.54 — 2026-12-01
+- **Erstes Foto-Erfassen nach einem Update:** Fundus merkte beim Abholen der Fotos, dass auf dem Server eine neuere Version liegt, und lud die Seite mitten im Abholen neu – die Fotos gingen verloren, übrig blieb die Liste. (1.0.4.51 hatte das nur für den bereits offenen Dialog verhindert, nicht für die Sekunden davor.) Jetzt wartet das Neuladen, bis das Abholen und der Erfassen-Dialog vorbei sind.
+
+## v1.0.4.53 — 2026-12-01
+- **Blättern auch über Videos:** Die Ansicht blättert durch Fotos und Videos der Liste in ihrer Reihenfolge („3 von 17“ zählt beide); Pfeile, Wischen, Trackpad und Pfeiltasten wie bei Fotos. Ein Video startet erst nach einem Tipp auf Abspielen und hält an, wenn weitergeblättert wird. Vorab geholt werden bei Videos nur Länge und erstes Bild. Wischen auf der Bedienleiste des Videos spult wie gewohnt, statt zu blättern; nach einem Klick ins Video spulen auch die Pfeiltasten. Musik und Ton blättern nicht mit.
+
+## v1.0.4.52 — 2026-12-01
+- **Bildansicht lädt wieder wie bis 1.0.4.40:** das Original, die Nachbarbilder (vorher/nachher) vorgeladen. Entfernt, was seither dazukam und in Safari (Mac und iPhone) bremste: das ausdrückliche Dekodieren der Bilder in voller Größe, die Vorschau-zuerst-Ladung und eine Dauer-Ebene auf dem Bild. Behalten: die vorgeladenen Bilder werden direkt gezeigt.
+- **Trackpad:** Das Blättern geschieht, sobald die Finger weit genug sind – nicht mehr erst nach dem Nachschwung (das gab die schwarze Pause ohne Spinner).
+- **Ordner-Filter mit Ordnersymbol:** Ein Ordner namens „Bilder“ sah in der Filterzeile aus wie die Art „Bilder“ ein zweites Mal.
+- **Fotos erfassen:** Art, Ordner und Tags bleiben aufgeklappt, damit der Ordner geändert werden kann.
+
+## v1.0.4.51 — 2026-12-01
+- **Fotos vom iPhone gehen beim ersten Mal nicht mehr verloren:** Kam gerade eine neue Fundus-Version an, lud sich die Seite neu, während der Erfassen-Dialog mit den Fotos offen war – zurück blieb die Liste, und die Fotos waren auf dem Server schon gelöscht. Jetzt wartet das Neuladen, bis der Dialog zu ist; die Fotos bleiben auf dem Server, bis der Dialog geschlossen ist, und erscheinen nach einem Neuladen wieder.
+- **Nach dem Erfassen** versucht Fundus den vom Kurzbefehl geöffneten Tab zu schließen (wo Safari es zulässt).
+- **Bildunterschrift:** „Berlin am 28.11.2026 um 14:05 Uhr“ – der Ortsname ist der Link zur Karte. Ohne Ortsnamen wie bisher mit Koordinaten.
+
+## v1.0.4.50 — 2026-12-01
+- **Fotos vom iPhone: Datum und Uhrzeit wieder in der Bildunterschrift.** Der Kurzbefehl schreibt die Aufnahmezeit als „2026-12-01T13:19:05+0100“ – diese Schreibweise kann Safari nicht lesen, das Datum fiel weg. Fundus liest sie jetzt selbst (Uhrzeit so, wie sie am Aufnahmeort war); notfalls steht die Zeit so da, wie sie kam.
+- **Ort in der Bildunterschrift:** Mit Ortsnamen ist der Name selbst der Link zur Karte (OpenStreetMap), die Koordinaten stehen nicht mehr extra da; ohne Ortsnamen sind die Koordinaten der Link.
+
+## v1.0.4.49 — 2026-12-01
+- **Bildansicht schnell auch auf dem iPhone:** Gezeigt wird zuerst Nextclouds Vorschau des Fotos (höchstens 2048 Pixel, rund 0,3 MB, vom Browser behalten) statt des Originals (3–6 MB) – das lud lange, und das iPhone warf die vorgeladenen Originale wieder aus dem Speicher (schwarzer Bildschirm). Beim Hineinzoomen kommt das Original mit allen Details nach. Solange ein Bild noch nicht gezeichnet ist, dreht sich der Spinner.
+- **Blättern mit dem Trackpad:** Zwei Finger seitwärts blättern zum nächsten/vorigen Bild; das Bild folgt den Fingern, der Nachschwung blättert nicht doppelt. Gezoomt verschieben zwei Finger das Bild. Bei einem einzelnen Bild führen zwei Finger nach rechts weiter zurück zur Liste.
+
+## v1.0.4.48 — 2026-12-01
+- **Fotos über den iPhone-Kurzbefehl – Ursache gefunden:** Ein falscher Klassenname im neuen Server-Teil ließ seit 1.0.4.37 jeden Aufruf mit einem Serverfehler scheitern – beim Abliefern durch den Kurzbefehl wie beim Abholen durch die App („konnten nicht geholt werden“). Behoben und jetzt gegen die echten Nextcloud-Schnittstellen geprüft.
+- **Kurzbefehl vereinfacht:** Die Adresse mit Foto-Schlüssel sieht jetzt so aus: `https://…/index.php/apps/fundus/k/<Schlüssel>`. Der Kurzbefehl sendet nur noch jedes Foto dorthin und öffnet danach Fundus – keine Zerlegung der Adresse, keine Sendungsnummer mehr. Kurzbefehl neu hinzufügen, mit der neuen Adresse aus „Fundus+ verwalten“.
+- **Klare Meldungen:** Kommt nichts an, sagt Fundus warum (Serverfehler mit Code, Foto leer/zu groß/falsches Format, oder: vom Kurzbefehl kam nichts an – dann die Adresse prüfen).
+
+## v1.0.4.47 — 2026-12-01
+- **Bildansicht lädt wieder vor:** Die Nachbarbilder wurden zwar geladen, vom Browser aber wieder verworfen (Nextcloud erlaubt kein Zwischenspeichern) – beim Blättern dann neu geladen, mit schwarzer Pause. Jetzt bleiben die vorgeladenen Bilder erhalten und werden direkt gezeigt. Ein Bild gleitet erst herein, wenn es gezeichnet werden kann; lädt es doch länger, dreht sich in der Mitte ein Spinner.
+- **Drucken auf iPhone/iPad:** PDFs und Bilder gehen nach „Jetzt drucken“ ins Teilen-Fenster, dort „Drucken“. Clips werden direkt gedruckt; wo die App vom Home-Bildschirm keinen Druckdialog öffnet, geht die Seite ebenfalls ins Teilen-Fenster. Kein bildschirmfüllendes Fenster ohne Bedienelemente mehr.
+
+## v1.0.4.46 — 2026-12-01
+- **Blatt hinunterwischen (Trackpad, Finger):** Seit 1.0.4.43 lief nach dem Hinunterwischen noch die Schließ-Animation – das Blatt sprang dafür wieder hoch und glitt erneut hinunter. Jetzt bleibt es nach dem Wischen einfach weg.
+
+## v1.0.4.45 — 2026-12-01
+- **„In Nextcloud öffnen“ im Teilen-Menü** statt als eigener Knopf im Kopf der Ansicht (gleiches Icon, gleiche Regel: nicht für Markdown, das MiniMark zeigt). Auch auf der Fundus-Seite im Teilen-Menü.
+
+## v1.0.4.44 — 2026-12-01
+- **Drucken:** neuer Eintrag im Teilen-Menü (App und Fundus-Seite). Gedruckt wird das Dokument selbst, nicht der Bildschirm: PDFs Seite für Seite, Clips so, wie MiniMark sie zeigt, Bilder auf die Seite eingepasst. Cmd/Ctrl+P bei offener Datei druckt ebenso das Dokument (auch in MiniMark). iPhone/iPad: nach dem Vorbereiten „Jetzt drucken“ tippen.
+- **Teilen-Menü mit Icons** vor jedem Eintrag.
+
+## v1.0.4.43 — 2026-12-01
+- **Zurückwischen animiert (wie in iPhone-Apps):** Die Ansicht folgt dem Finger und auf dem Trackpad den zwei Fingern, mit Schatten am Rand; die Liste dahinter ist abgedunkelt und wird heller. Weit genug losgelassen gleitet die Ansicht hinaus, sonst zurück. Dieselbe Bewegung beim Schließen über den Zurück-Pfeil, die Zurück-Taste und Esc; beim Öffnen gleitet sie von rechts herein. In der App und für MiniMark auf der Fundus-Seite.
+- **Blätter schließen animiert:** Konto, „Fundus+ verwalten“, Erfassen und die übrigen Blätter der App gleiten beim Schließen hinunter und blenden aus – wie sie beim Öffnen hereinkommen.
+
+## v1.0.4.42 — 2026-12-01
+- **MiniMark 1.3.9.19:** Auf iPhone/iPad zoomte beim Öffnen einer Datei das ganze Fenster samt Werkzeugleiste hinein – Safari tut das nicht mehr von selbst; Zoomen mit zwei Fingern vergrößert weiterhin nur das Dokument. In Fundus keine Änderung.
+
+## v1.0.4.41 — 2026-12-01
+- **MiniMark 1.3.9.18:** großer eingescannter PDF-Import ohne Absturz (Flughandbuch, 445 Seiten): Seiten mit erkanntem Text als Text, Bilder im Rahmen eines Budgets; über 1500 Seiten mit Meldung abgelehnt.
+- **Spinner beim Öffnen:** Solange eine Datei gelesen, aber noch nicht angezeigt ist (z. B. lange Datei aus dem Zwischenspeicher), dreht sich in der Mitte ein Spinner – in der App und auf der Fundus-Seite.
+- **Bildansicht:** Zoomen mit zwei Fingern (bis 5×), Verschieben des gezoomten Bildes, Doppeltipp zoomt hinein/heraus; am Computer Trackpad-Zoom und Ziehen mit der Maus. Blättern gleitet: das Bild folgt beim Wischen dem Finger, das nächste gleitet herein (auch mit Pfeilen und Tasten). Solange gezoomt, schließt Wischen vom Rand die Ansicht nicht.
+
+## v1.0.4.40 — 2026-12-01
+- **iPhone-Kurzbefehl, Fotos:** Der Kurzbefehl schickte das Foto-Feld leer ab (ein Datei-Feld braucht in Kurzbefehlen eine zusätzliche Hülle) – deshalb kam nichts an. Behoben; Kurzbefehl neu hinzufügen.
+- **Erfassen-Dialog auf kurzen Bildschirmen:** Fotos-Knopf, Hinweis und Meldungen wurden übereinander gezeichnet (auch die Fehlermeldung war dadurch unsichtbar). Jetzt rollt das Blatt stattdessen.
+
+## v1.0.4.39 — 2026-12-01
+- **Bildvorschau der App: blättern.** Durch die Bilder der Liste in ihrer Reihenfolge (Liste auf einen Ordner gefiltert = die Bilder dieses Ordners): Pfeile links/rechts am Bild, Wischen nach links/rechts, Pfeiltasten. Unter dem Titel „3 von 17“; das nächste und vorige Bild werden vorab geladen. Zurück schließt die Vorschau wie bisher. Am Ende der geladenen Liste wird die nächste Seite nachgeladen.
+
+## v1.0.4.38 — 2026-12-01
+- **MiniMark 1.3.9.17** (PDF-Import von Zeitschriftenseiten: zweispaltiger Text als Absätze, Silbentrennungen zusammengefügt, Spalten unter breiten Bildern nicht mehr als Tabelle, versteckte Lizenzmarken und Kolumnentitel weggelassen). In Fundus keine Änderung.
+
+## v1.0.4.37 — 2026-12-01
+- **iPhone-Kurzbefehl: Fotos kommen jetzt sicher an.** Safari gab die Bilder aus der Zwischenablage nicht an die Seite weiter. Der Kurzbefehl schickt die verkleinerten Fotos jetzt selbst an den Server; Fundus öffnet danach „Erfassen → Fotos“ mit den Fotos samt Datum, Uhrzeit und Ort. Knopf „Fotos einsetzen“ und Einsetz-Feld entfallen (damit auch die überlappende Darstellung).
+- **Foto-Schlüssel:** „Fundus+ verwalten“ (App und Fundus-Seite) zeigt die Adresse für den Kurzbefehl mit persönlichem Schlüssel, mit „Kopieren“ und „Neuer Schlüssel“. Der Schlüssel erlaubt nur das Abliefern von Fotos; falsche Schlüssel werden gebremst; nicht abgeholte Fotos werden nach einem Tag gelöscht. Ein alter Kurzbefehl bekommt einen Hinweis, ihn neu hinzuzufügen.
+- **Große Clips (z. B. umgewandelte Zeitschrift, 24 MB):** wurden als „zu groß zum Lesen“ nicht als Clip erkannt. Markdown wird jetzt stückweise gelesen, eingebettete Bilder dabei übersprungen; das Vorschaubild kommt aus dem Dateianfang. Bereits betroffene Dateien werden einmalig neu gelesen.
+
+## v1.0.4.36 — 2026-12-01
+- **MiniMark 1.3.9.16** (Desktop-App: Sichern in Cloud-Ordner ohne Nebendatei, wenn der Ordner das Umbenennen verweigert; abgelehnter Schritt ins Start-Protokoll). In Fundus keine Änderung.
+
+## v1.0.4.35 — 2026-12-01
+- **Fotos in Aufnahme-Reihenfolge** (die Fotoauswahl liefert die neuesten zuerst); ohne Datum wie gewählt.
+- **Android: Datum/Ort kamen nicht mit** – geteilte Bilder ohne Dateityp/-endung wurden nicht als JPEG erkannt (bzw. verworfen); jetzt am Inhalt erkannt.
+- **iPhone-Kurzbefehl: „Fotos einsetzen“ übernahm nichts** – Safari gibt aus der Zwischenablage nur PNG-Bilder an Webseiten; der Kurzbefehl legt die Fotos jetzt als PNG ab (Kurzbefehl neu hinzufügen). Zusätzlich ein Feld „Oder hier lange tippen und „Einsetzen“ wählen“. Der Knopf ist hervorgehoben wie in den anderen Erfassen-Arten.
+
+## v1.0.4.34 — 2026-12-01
+- **Liste bleibt hinter offenen Blättern/Dialogen stehen** (App: alle Blätter wie Konto, Fundus+ verwalten, Teilen, Filter, Ordner, Erfassen; Fundus-Seite: alle Dialoge): Wischen mit Trackpad oder Finger scrollt nur noch, was im Blatt scrollen kann – nie die Liste dahinter. Die Position der Liste bleibt erhalten.
+
+## v1.0.4.33 — 2026-12-01
+- **„Fundus+ verwalten“ (App und Fundus-Seite):** iOS-Kurzbefehl mit Fotos beschrieben; „Einmal einschalten“ als Liste: „Skripts ausführen erlauben“ (Webseiten) und „Teilen großer Datenmengen erlauben“ (viele Fotos), dazu beim ersten Lauf „Immer erlauben“. Android-Text nennt die Galerie. INSTALL.md ebenso.
+
+## v1.0.4.32 — 2026-12-01
+- **Fotos – Überschrift:** Ort der meisten Fotos (wenn bekannt) und ihr Tag bzw. Zeitraum vom ersten bis zum letzten Foto („Friedrichshafen, 12.–14.02.2026“); ohne Ort „Fotos vom …“. Folgt beim Hinzufügen/Entfernen, solange sie nicht von Hand geändert wurde.
+- **Bildunterschrift** mit Uhrzeit: „Aufgenommen am 12.02.2026 um 10:27 Uhr · Ort · Koordinaten“.
+- **iPhone/iPad: Kurzbefehl „Fundus+“ auch im Teilen-Menü von Fotos/Dateien.** Er verkleinert die Fotos, liest Aufnahmezeit, Koordinaten und Ort (Apple), legt die Fotos in die Zwischenablage und öffnet Fundus in Safari; dort „Fotos einsetzen“ antippen. Webseiten aus Safari wie bisher. Kurzbefehl muss neu hinzugefügt werden.
+- **Android: Fundus im Teilen-Menü der Galerie** (Fotos, mehrere) – öffnet „Erfassen → Fotos“ (Web Share Target per POST, der Service Worker übergibt die Fotos).
+
+## v1.0.4.31 — 2026-12-01
+- **Fotos erfassen** (neue Art „Fotos“, App und Fundus-Seite): mehrere Fotos aus Mediathek, Kamera oder Dateien in einen Clip. Verkleinert nach der Regel für eingebettete Bilder (höchstens 1200 × 1600, JPEG 78) – im Browser, sonst auf dem Server (JPEG, PNG, GIF, WebP; HEIC nur im Browser, Safari). Aufrecht gedreht, versteckte Bilddaten entfernt. Unter jedem Foto: Aufnahmedatum und Koordinaten (Link zur OpenStreetMap-Karte). Danach in MiniMark weiterschreiben; weitere Fotos werden angehängt, entfernte Fotos verschwinden samt Unterschrift, der Text bleibt. Datum des Clips = Zeitpunkt des Erfassens.
+- **Teilen → „In Clip umwandeln“ auch für Fotos** aus der Nextcloud.
+
+## v1.0.4.30 — 2026-12-01
+- **MiniMark 1.3.9.14:** PDF-Import erkennt gedruckte Inhaltsverzeichnisse (verschachtelte Liste mit Links, ohne Punktleisten), Abbildungs-/Tabellenverzeichnisse, römische Seitenzahlen, lange rahmenlose Tabellen.
+- **Geräte-Passwort für die App (iPad meldete sich über Nacht ab):** Die App holt sich, solange man angemeldet ist, einmal ein eigenes Nextcloud-App-Passwort (Nextclouds eigener Weg, wie die Nextcloud-Apps; sichtbar und widerrufbar unter Persönliche Einstellungen › Sicherheit). Ist die Sitzung weg und „angemeldet bleiben“ klappt nicht, meldet sich die App damit still wieder an. Widerrufen → vergessen, Anmeldeseite. Abmelden in der App löscht es hier und auf dem Server.
+- **Anmelde-Protokoll** (Diagnose): abgewiesene Anfragen, stille Neuanmeldung, Geräte-Passwort – im Konto-Blatt sichtbar, solange die Messhilfe an ist (fünfmal auf die Versionszeile tippen).
+
+## v1.0.4.29 — 2026-12-01
+- **MiniMark 1.3.9.13** (× im Such-/Ersetzen-Feld; Safari: alte Suchmarken bleiben nicht mehr stehen).
+- **Ganzer Name und Pfad als Hinweis** am Titel der Ansicht (App und Fundus-Seite): beim Überfahren mit der Maus und beim Klicken/Antippen des Titels; erneutes Tippen schließt.
+- **Fundus-Seite: Teilen-Knopf im Kopf der MiniMark-Ansicht** mit demselben Menü; „Im eigenen Browser-Tab öffnen“ ist jetzt ein Punkt dieses Menüs (statt eigenem Knopf) – und damit auch in der App (öffnet MiniMark in Safari).
+- **Webseiten erfassen: Codeblöcke ohne HTML** – farbig hervorgehobener Code kam mit `<span>`-Tags und als Zitat in den Clip (ZeroBrane); jetzt reiner Text im Codeblock. Platzhalterbilder (t.gif, 1×1) fallen weg.
+
+## v1.0.4.28 — 2026-12-01
+- **MiniMark 1.3.9.12** (Suchleiste eingebettet, F3).
+- **Lupe „Im Text suchen“** im Kopf der Ansicht (App und Fundus-Seite), links neben der Pinnadel: öffnet/schließt MiniMarks Suchleiste – im Lese- und im Bearbeitungsmodus; golden, solange sie offen ist (auch wenn per ⌘F/Esc/× geöffnet oder geschlossen).
+
+## v1.0.4.27 — 2026-11-30
+- **Teilen → „Auf diesem Gerät speichern“** (App und Fundus-Seite): Chrome/Edge am Computer fragen nach dem Ort, sonst lädt der Browser die Datei in „Downloads“ (iPhone: mit der Frage, wohin).
+
+## v1.0.4.26 — 2026-11-30
+- **MiniMark 1.3.9.11** (HTML-Import; zusammengefasste Tabellenzellen beim Einfügen).
+- **„In Clip umwandeln“ auch für HTML-Dateien** (.html, .htm) – Teilen-Menü in App und Fundus-Seite, ebenso „Datei wählen …“ beim Erfassen als Dokument → Clip.
+
+## v1.0.4.25 — 2026-11-30
+- Fundus-Seite: Teilen-Knopf sitzt in der Listenzeile dicht neben der Pinnadel.
+
+## v1.0.4.24 — 2026-11-30
+- **MiniMark 1.3.9.10:** Querformat-Seiten verkleinern den Rest nicht mehr (alles in Hochformat-Breite, breite Tabellen scrollen für sich); besserer PDF-Import.
+- **„In Clip umwandeln“ auch für Markdown, das noch kein Clip ist** (App und Fundus-Seite). Umwandelbar: PDF, Word (.docx), Text (.txt), Markdown (.md, .markdown). Der Clip kommt neben das Original.
+
+## v1.0.4.23 — 2026-11-30
+- **MiniMark 1.3.9.9:** Lesemodus zeigt die Zurück-/Vor-Knöpfe nach einem Sprung wieder (Inhaltsverzeichnis, Querverweis, Fußnote), Titelseite mit Kopf, Fuß und Logo; besserer PDF-Import (Briefköpfe, Listen, Summen, Randtext).
+
+## v1.0.4.22 — 2026-11-30
+- **Teilen auf der Fundus-Seite:** In jeder Listenzeile (bei Mausberührung, wie die Pinnadel) ein Teilen-Knopf mit demselben Menü wie in der App: Als Webseite senden (Clips; ohne sie zu öffnen), Datei senden, In Clip umwandeln (PDF, Word, Text), öffentlichen bzw. internen Link senden.
+- **Ein gemeinsames Teilen-Menü (js/share.js) für App und Fundus-Seite:** Die Einträge stehen nur noch an einer Stelle – ein neuer Punkt erscheint auf beiden Seiten.
+
+## v1.0.4.21 — 2026-11-30
+- **Verschobene Dateien sofort am neuen Ort:** Beim Verschieben oder Umbenennen übernimmt der Index den neuen Ort sofort (bei einem Ordner für alles darin). Die Liste zeigt die Datei dort, Öffnen klappt gleich; neu eingelesen wird im Hintergrund wie bisher. Vorher zeigte die Liste bis zum nächsten Durchlauf den alten Ort, und Öffnen meldete „nicht gefunden“.
+- **Absicherung beim Öffnen (App und Fundus-Seite):** Parallel zum Öffnen fragt Fundus nach, wo die Datei jetzt liegt (feste Nextcloud-Nummer). Woanders: wird von dort geöffnet, der Index nachgezogen. Weg: Ansicht zu, Hinweis, Eintrag verschwindet aus der Liste.
+- **Teilen → „In Clip umwandeln“** (App, bei PDF, Word, Text): öffnet „Erfassen“ als Dokument → Clip mit dieser Datei, MiniMark wandelt sie um; Ordner = der Ordner der Datei. Die von Hand gewählte Art/Variante im Erfassen bleibt gemerkt.
+
+## v1.0.4.20 — 2026-11-30
+- **MiniMark 1.3.9.7** (Lesemodus iPhone: kein Zurückspringen an den Anfang mehr; Messhilfe zeigt, wer die Position ändert).
+- **Clips mit HTML-Bildern (PDF-/Word-Import):** MiniMark schreibt Bilder mit fester Breite als `<img …>`. Die Liste zeigte deshalb `<img src="" …>` im Textausschnitt, und das Vorschaubild kam vom ersten Bild in Markdown-Schreibweise – bei der Dissertation eine fast leere Seite (weiß). Jetzt: HTML-Tags raus aus dem Text (Bild → Beschreibung), Vorschau vom ersten Bild in beiden Schreibweisen, (fast) einfarbige Bilder werden übersprungen. Clips werden einmal neu eingelesen; die Vorschau-Adresse ist neu (kein altes Bild aus dem Zwischenspeicher).
+
+## v1.0.4.19 — 2026-11-30
+- **Messhilfe für das Scroll-Springen auf dem iPhone:** Fünfmal schnell auf die Versionszeile im Konto-Menü tippen schaltet MiniMarks Messanzeige (&diag=1) im Leser ein bzw. aus (nur auf diesem Gerät).
+
+## v1.0.4.18 — 2026-11-30
+- **Tooltip „MiniMark“ weg:** Über einem geöffneten Clip erschien der Tooltip des MiniMark-Rahmens und verschwand nicht mehr (im Rahmen bekommt die Seite kein „Maus verlässt“). Rahmen bekommen nie einen Tooltip; ihr Titel bleibt nur für Vorlesehilfen.
+
+## v1.0.4.17 — 2026-11-30
+- **Versionen:** Fundus-Seite (Statuszeile) und App (Konto-Menü) zeigen neben der Fundus- auch die MiniMark-Version.
+- Tooltips im Menü: „Ausnahmen …“ → „Dateien und Ordner, die Fundus nicht einlesen soll“, „Dateien neu einlesen“ → „Indizierung aktualisieren“.
+- Fundus-Seite: Übersetzungen werden erst beim ersten Gebrauch gelesen – robust, falls das Skript vor dem Seiteninhalt läuft.
+
+## v1.0.4.16 — 2026-11-30
+- **Eigene Tooltips im Stil von MiniMark** (Fundus-Seite und App mit Maus/Trackpad): erscheinen zuverlässig nach etwa einer halben Sekunde, direkt nacheinander sofort; unter dem Element, oben, wenn unten kein Platz ist; auch beim Ansteuern mit der Tastatur. Die Tooltips des Browsers kamen nur gelegentlich.
+- Menü der Fundus-Seite: jeder Eintrag hat jetzt einen erklärenden Tooltip (auch die Sprachwahl, ebenso in der App).
+
+## v1.0.4.15 — 2026-11-30
+- **MiniMark spricht die Sprache von Fundus:** Fundus stellt MiniMarks Spracheinstellung vor jedem Öffnen auf die eigene Sprache (Leser, Notiz, Dokument-Clip; App und Fundus-Seite). Das eigenständige MiniMark bleibt unberührt.
+
+## v1.0.4.14 — 2026-11-30
+- **Sprachschalter** (App und Fundus-Seite) zeigt die neue Wahl sofort an, nicht erst nach der Antwort des Servers; lehnt der Server ab, springt er zurück.
+
+## v1.0.4.13 — 2026-11-30
+- **Englisch:** Fundus spricht Englisch, sobald Nextcloud-Konto *oder* Gerät (Betriebssystem/Browser) nicht auf Deutsch stehen; Deutsch nur, wenn beide Deutsch sind. Gilt für App (auch Anmeldeseite), Fundus-Seite und Meldungen des Servers gleich.
+- **Sprachschalter:** App → Konto-Menü „Sprache: Automatisch / Deutsch / English“, Fundus-Seite → Menü ☰ ebenso. Die Wahl gilt für das Konto auf allen Geräten; die Seite lädt danach in der neuen Sprache.
+- Feste deutsche Texte übersetzbar gemacht: Hinweis „App-Datei nicht geladen“, Sprachangabe der Seiten, Kommentare der Standard-Ausschlussliste (jetzt zweisprachig).
+- **Fundus-Seite – Knöpfe im MiniMark-Kopf** in derselben Reihenfolge wie in der App: Pinnadel, Eigenschaften, Stift/Haken (danach „eigener Tab“ und Schließen).
+- **Chrome-Erweiterung** folgt der Sprache von Chrome (Deutsch/Englisch); **iOS-Kurzbefehl** mit zweisprachigem Hinweis und Adressfrage – beide einmal neu einrichten.
+
+## v1.0.4.12 — 2026-11-30
+- **Fundus-Seite – Filterknopf:** Pfeil etwas größer und kräftiger; er zeigt jetzt den Ist-Zustand: nach oben = Filterbereich zugeklappt, nach unten = aufgeklappt.
+
+## v1.0.4.11 — 2026-11-30
+- **Fundus-Seite – Filterknopf:** Filterzeichen wieder in voller Größe, der kleine Pfeil sitzt unten rechts in der Ecke (Variante B).
+
+## v1.0.4.10 — 2026-11-30
+- **Fundus-Seite – Filterknopf:** wieder quadratisch und ohne Rahmen wie früher; ein kleineres Filterzeichen mit Pfeil daneben zeigt, ob der Filterbereich zu- (Pfeil nach unten) oder aufgeklappt ist (Pfeil nach oben, hinterlegt).
+
+## v1.0.4.9 — 2026-11-30
+- **Installer heißt jetzt `fundus_installer_vX_Y_Z_B.sh`** (bisher fundus_install_v…). Das Update-Skript räumt am Mac und auf dem Server auch Installer mit dem alten Namen weg. INSTALL.md und Werkzeuge angepasst.
+- **App – Ordnerauswahl im Filter:** Rechts im Ordnerfeld öffnet ein Knopf die Ordnerauswahl (Ordner für Ordner, Weg oben zum Zurückgehen, „… wählen“ übernimmt). Versteckte und ausgeschlossene Ordner erscheinen nicht. Neu auf dem Server: /api/folders.
+- **Fundus-Seite – Filterknopf:** zeigt mit Rahmen und Pfeil, ob der Filterbereich auf- oder zugeklappt ist (aufgeklappt: blau, Pfeil nach oben).
+- MiniMark 1.3.9 (6): Lesemodus flackert auf dem iPhone beim Scrollen nicht mehr.
+
+## v1.0.4.8 — 2026-11-30
+- **Fundus-Seite – MiniMark wie in der App:** öffnet im Lesemodus. Der Stift im Kopf schaltet in den Editor, der Haken sichert und kehrt zum Lesen zurück (oranger Punkt am Haken bei ungesicherten Änderungen). „In eigenem Tab öffnen“ öffnet weiter direkt den Editor.
+
+## v1.0.4.7 — 2026-11-30
+Sicherheitsprüfung (Pentest) – Behebungen:
+- **Suche:** Die mitgeschickte Zeitmessung enthält Treffer- und Größenzahlen nur noch für Admins. Sie wurden vor der Zugriffsprüfung gezählt und verrieten, wie viele Dokumente anderer Benutzer auf ein Suchwort passen. Der Status nennt die Warteschlange aller Benutzer nicht mehr.
+- **Installer:** Entwickler-Notizen (MEMORY/, SESSION, CHANGELOG, KONZEPT, README, INSTALL) und die Mac-Werkzeuge kommen nicht mehr auf den Server – sie enthielten Servername, Benutzer, interne Adresse und Port.
+- **Eigenschaften:** „Quelle“ ist nur noch bei Webadressen (http/https) ein Link; anderes steht als Text da.
+- **Abmelden:** löscht auch MiniMarks Zwischenspeicher der geöffneten Clips.
+- **Sicherheitsregel für MiniMark:** Die eingebettete MiniMark-Kopie bekommt eine eigene Sicherheitsregel (Content-Security-Policy, in minimark/.htaccess): Daten nur an den eigenen Server, keine Plug-ins, keine fremden Rahmen. Damit sind KI und DeepL in Fundus nicht erreichbar; das Standalone-MiniMark ist nicht betroffen.
+- MiniMark 1.3.9 (5): Handbuch beschreibt die Regel.
+
+## v1.0.4.6 — 2026-11-30
+- **iPhone-Kurzbefehl für jeden Server:** Der Kurzbefehl „Fundus+“ hat keine fest eingebaute Adresse mehr. Beim Hinzufügen auf dem iPhone fragt er einmal nach der Nextcloud-Adresse (vorbelegt mit https://nextcloud.com); Leerzeichen, ein Schrägstrich am Ende und ein fehlendes https:// werden ausgeglichen. Ein Mac signiert ihn einmal, jeder Server kann ihn anbieten.
+- **Sicherung:** Ein Server bietet „Kurzbefehl laden“ nur an, wenn der mitgelieferte Kurzbefehl zu ihm passt (neu: für alle; ein älterer mit fest eingebauter Adresse cloud.example.com nur dort).
+
+## v1.0.4.5 — 2026-11-30
+- MiniMark 1.3.9 (4): Ein geöffneter Clip zuckt beim Scrollen nicht mehr (seit 1.3.9 (2) zog ein nicht aufgehobener Scroll-Schutz die Ansicht beim Wischen mit dem Finger zurück).
+- INSTALL.md: Update und Erstinstallation, Deinstallieren und Neuinstallieren ausführlich.
+
+## v1.0.4.4 — 2026-11-30
+- **Anpinnen:** Im Kopf des Lesers (App) bzw. von MiniMark (Fundus-Seite) steht eine Pinnadel – schräg und umrandet wie 📌, wenn nicht angepinnt; senkrecht und gold, wenn angepinnt. Ein Tipp schaltet um. Angepinnte Einträge tragen in der Liste eine kleine Pinnadel vor dem Titel. Im Filter gibt es bei „Art“ den Eintrag „Angepinnt“ (kombinierbar mit anderen Arten). Gilt pro Benutzer und nur in Fundus, unabhängig von den Nextcloud-Favoriten.
+- **Fundus-Seite:** Jede Zeile hat rechts eine Pinnadel – sie erscheint beim Darüberfahren (auf Touch-Geräten immer) und bleibt sichtbar, solange der Eintrag angepinnt ist. So lassen sich auch PDF, Bilder und andere Dateien anpinnen, die in Nextcloud öffnen.
+
+## v1.0.4.3 — 2026-11-30
+- **Liste ruhiger:** Meldet der Server eine Änderung irgendwo in Nextcloud (Indizieren, Abgleich, andere Benutzer), holt die Liste die Treffer still im Hintergrund und baut sich nur neu auf, wenn sich bei den angezeigten Treffern wirklich etwas geändert hat. Kein mehrfaches Neuladen mehr nach der Rückkehr aus einem Clip. App und Fundus-Seite gleich.
+- **Teilen – Als Webseite senden:** Bei Clips und Notizen (in MiniMark geöffnet) steht oben die neue Zeile. MiniMark macht daraus eine einzige Webseiten-Datei (.html) mit allen Bildern, immer hell; sie lässt sich per WhatsApp, Mail usw. überall lesen. „Datei senden“ schickt weiter die md-Datei.
+- MiniMark 1.3.9 (3) (liefert die Webseite) und 1.3.9 (2): Im Lesemodus reagieren Objekte (Bilder, Tabellen, Formeln, Diagramme, Code …) nicht mehr wie im Editor – keine Griffe, Rahmen oder Menüs. Text markieren, Links und Suchtreffer bleiben.
+
+## v1.0.4.2 — 2026-11-30
+- **Teilen – Datei senden:** Es geht nur noch die Datei selbst hinaus. Bisher kam der Dateiname als zweites Teil mit (eigene txt-Datei beim Empfänger; WhatsApp machte daraus eine Textnachricht statt eines Dokuments).
+
+## v1.0.4.1 — 2026-11-29
+- MiniMark 1.3.9 (1): Beim Öffnen eines Dokuments blitzt die Werkzeugleiste nicht mehr kurz auf (Android, Chrome, Safari); eingebettet kein kurz falsches Farbschema.
+
+## v1.0.4.0 — 2026-11-29
+- Dunkles Design: Die App wird dunkel, wenn das Betriebssystem auf dunkel steht (alle Ansichten, Dialoge und die Leiste oben). Die Fundus-Seite in Nextcloud folgt dem Nextcloud-Design (bei „Systemeinstellung“ ebenfalls dem Betriebssystem).
+- MiniMark 1.3.9 (0): eingebettet ohne Handbuch- und Einstellungs-Knopf in der Werkzeugleiste; Farbschema folgt immer dem System.
+
+## v1.0.3.59 — 2026-11-29
+- MiniMark 1.3.8 (29): Import-Hinweise für Word und PDF einheitlich – reine Info verschwindet nach etwa 6 s von selbst, nur Hinweise auf verlorene Inhalte bleiben mit × stehen; beim Erfassen ohne „noch nicht gesichert“. Leere Seite ohne den Hinweis „Beginne zu schreiben …“.
+
+## v1.0.3.58 — 2026-11-29
+- Clip öffnen wartet nicht mehr auf die MiniMark-Prüfung beim Start („Rahmen 1,50 s“) – das war die Ursache für das langsame Laden und den Laufbalken auf dem iPhone. Gewartet wird nur noch, wenn tatsächlich gerade eine neue MiniMark-Version übernommen wird.
+
+## v1.0.3.57 — 2026-11-29
+
+- **Messzeile erweitert (Tipp auf die Trefferzahl nach dem Öffnen eines Clips):** welche MiniMark-Version im Rahmen
+  läuft, welche Version MiniMarks Offline-Helfer hat (aktiv / wartend / wird geladen) und wie viele
+  Fortschrittsmeldungen mit welcher Dateigröße kamen – um langsames Laden und den Laufbalken auf iOS einzugrenzen.
+
+## v1.0.3.56 — 2026-11-29
+
+- **App: Tippen auf Statusleiste/Dynamic Island führt an den Listenanfang (iPhone, iPad).** Bisher scrollte nicht die
+  Seite, sondern ein Kasten darin (overflow-x auf html und body machte body zum Scrollbereich) – iOS fand nichts zum
+  Hochscrollen, und Fundus' eigenes Zurücksetzen der Liste (window.scrollTo) wirkte nicht. Jetzt scrollt die Seite;
+  seitlich steht weiterhin nichts über.
+
+## v1.0.3.55 — 2026-11-29
+
+- **„Datei wählen …“ löst wieder aus.** Der Fokus auf den Knopf klappte Art/Ordner/Tags ein, der Knopf rutschte unter
+  dem Zeiger nach oben und der Klick ging daneben. Einklappen jetzt nur beim Schreiben (Textfelder, MiniMark), nicht
+  bei Knöpfen.
+- **Überschrift nicht doppelt bei langen Titeln.** Eine Überschrift ganz oben in Notiz/umgewandeltem Dokument wird als
+  Ganzes zur Clip-Überschrift (bisher auf 70 Zeichen gekürzt – die gekürzte Fassung kam dazu, die Zeile blieb stehen).
+
+## v1.0.3.54 — 2026-11-29
+
+- **HTTP 400 beim Erfassen von Notizen und umgewandelten Dokumenten behoben** (Fehler aus 1.0.3.53): „md“ war als
+  Text-Parameter angegeben, die App schickt aber eine Zahl – Nextcloud lehnt das mit 400 ab. Jetzt wie „pasted“ gelesen.
+- Testumgebung: antwortet wie Nextcloud mit 400, wenn ein Text-Parameter etwas anderes bekommt, und liest auch die
+  per getParam gelesenen Angaben aus dem Controller.
+
+## v1.0.3.53 — 2026-11-29
+
+- **Fehler seit 1.0.3.32 behoben: Markdown aus MiniMark kam beim Server nicht als Markdown an.** Die Schnittstelle
+  (ApiController::collect) reichte die Angaben „md“ (Text ist schon Markdown) und „file“ (Name des umgewandelten
+  Dokuments) nicht an den Dienst weiter. Folge: Notizen und umgewandelte Dokumente wurden wie getippter Klartext
+  behandelt – MiniMarks Kopfbereich landete als Text im Clip, jede Zeile bekam zwei Leerzeichen angehängt, und Titel
+  bzw. Dateiname wurden „Notiz“. Jetzt: Kopfbereich übernommen, Titel aus der Überschrift bzw. dem Dateinamen.
+- Kopfbereich wird auch erkannt, wenn seine Zeilen Leerzeichen am Ende haben.
+- Testumgebung: reicht an den Dienst jetzt nur die Angaben weiter, die auch die echte Schnittstelle nennt (aus deren
+  Quelltext gelesen) – so fällt so ein Fehler beim Testen auf.
+
+## v1.0.3.52 — 2026-11-29
+
+- **Dokument „In Clip umwandeln“.** Unter Art „Dokument“ ein Umschalter: „Als Original ablegen“ (wie bisher, mehrere
+  Dateien, ohne Tags) oder „In Clip umwandeln“: eine Markdown-, Word- oder PDF-Datei wählen – MiniMark wandelt sie samt
+  Bildern um und zeigt sie im Dialog (bearbeitbar); Erfassen legt sie als Clip mit Tags ab. Titel: Überschrift ganz oben,
+  sonst der Dateiname. Die Wahl wird gemerkt. App und Fundus-Seite. Braucht MiniMark 1.3.8 (27) (eingebaut).
+- **Ladebalken: Ursache des Zappelns behoben.** Der unsichtbare Balken stand von Anfang an in seiner Lauf-Form (30 %);
+  der erste Fortschritt machte ihn sichtbar und ließ ihn auf den echten Wert schrumpfen. Jetzt steht er leer bereit und
+  springt beim ersten Fortschritt ohne Animation auf den Wert; der Laufbalken nur noch, wenn nach 1,5 s nichts kommt.
+
+## v1.0.3.51 — 2026-11-29
+
+- **Laufbalken erst nach 5 s ohne Fortschritt.** Bei großen Clips braucht der Server oft länger als 1,5 s bis zu den
+  ersten Daten – der Laufbalken erschien dann noch kurz vor dem echten Fortschrittsbalken.
+
+## v1.0.3.50 — 2026-11-29
+
+- **Ladebalken ohne Gezappel.** Der hin- und herlaufende Balken erscheint erst, wenn nach 1,5 s noch keine
+  Fortschrittsmeldung von MiniMark da ist (ältere MiniMark, Server ohne Größenangabe); sonst gleich der sich füllende
+  Balken. Kurze Ladevorgänge zeigen gar keinen Balken.
+
+## v1.0.3.49 — 2026-11-29
+
+- **Neue MiniMark-Version gleich beim ersten Clip (wieder).** Beim ersten Start einer neuen Fundus-Version holt Fundus
+  MiniMark einmal neu und übernimmt es sofort (gemerkt je Gerät); danach keine Prüfungen bis zum nächsten Paket. Öffnet
+  man währenddessen einen Clip, wird höchstens 1,5 s gewartet. Bremst nicht mehr, seit MiniMarks Helfer die Clip-Dateien
+  nicht mehr durchreicht (MiniMark 1.3.8 (23)).
+
+## v1.0.3.48 — 2026-11-29
+
+- **MiniMark 1.3.8 (26) eingebaut:** MiniMark hält gelesene Clips selbst vor (mit Nextclouds Versionskennzeichen) und
+  fragt beim nächsten Öffnen nur „geändert?“ – unveränderte Clips erscheinen sofort, auch in Safari und auf dem iPhone
+  (dort nutzte der Browser seinen eigenen Zwischenspeicher nicht). Höchstens 50 Dateien / 100 MB; bei Abmeldung geleert.
+
+## v1.0.3.47 — 2026-11-29
+
+- **Ladebalken beim Öffnen eines Clips.** Oben im Leser (App) bzw. im MiniMark-Fenster (Fundus-Seite) läuft ein schmaler
+  Balken, bis MiniMark den Clip zeigt; sobald MiniMark meldet, wie viel der Datei schon da ist, füllt er sich (MiniMark
+  1.3.8 (25)). Ohne Größenangabe des Servers läuft er nur. Verschwindet beim Anzeigen, spätestens nach 60 s.
+- **MiniMark 1.3.8 (25) eingebaut** (meldet den Lesefortschritt).
+
+## v1.0.3.46 — 2026-11-29
+
+- **MiniMark 1.3.8 (24) eingebaut:** Clip-Dateien werden mit Nachfrage beim Server gelesen („geändert?“) – eine
+  unveränderte Datei kommt aus dem Zwischenspeicher des Browsers, statt jedes Mal ganz neu geladen zu werden.
+
+## v1.0.3.45 — 2026-11-29
+
+- **MiniMark 1.3.8 (23) eingebaut:** MiniMarks Offline-Helfer (Service Worker) fasst nur noch MiniMarks eigene Dateien an;
+  Clip-Dateien, Bilder und Anmeldeschlüssel aus Nextcloud lädt der Browser direkt. Auf dem iPhone dauerte das Lesen einer
+  2,4-MB-Clip-Datei vorher 5,4 s. (Wirkt, sobald die neue MiniMark-Version auf dem Gerät übernommen ist – ab dem zweiten,
+  spätestens dritten geöffneten Clip.)
+
+## v1.0.3.44 — 2026-11-29
+
+- **MiniMark-Auffrischung beim Start zurückgenommen.** Seit 1.0.3.35 übernahm Fundus beim ersten Start einer neuen
+  Fundus-Version MiniMark von sich aus; seitdem öffneten Clips auf dem iPhone sehr langsam (gemessen: MiniMark nach
+  0,1 s geladen, Clip erst nach ~15 s angezeigt). Jetzt wieder wie vorher: MiniMark übernimmt neue Versionen selbst;
+  Fundus greift nur noch ein, wenn eine Notiz stumm bleibt (alte MiniMark ohne Notizmodus).
+- Zeiten-Hinweis: zusätzlich „Datei … gelesen in …“ (Größe und Ladezeit der Datei im MiniMark-Rahmen).
+- Bleibt: Rahmen kommt mit fertiger Adresse auf die Seite (Safari: ein Zurück genügt).
+
+## v1.0.3.43 — 2026-11-29
+
+- **Messung beim Öffnen eines Clips (App).** Nach dem Öffnen eines Markdown-Clips zeigt der Zeiten-Hinweis (Tipp auf die
+  Trefferzahl) zusätzlich: Rahmen · MiniMark geladen · angezeigt (je ab dem Tipp) und ob MiniMark aus seinem
+  Offline-Vorrat kam – um die langsame Anzeige auf dem iPhone einzugrenzen.
+
+## v1.0.3.42 — 2026-11-29
+
+- **Clip öffnen wieder ohne Verzögerung.** Seit 1.0.3.35 fragte Fundus vor jedem MiniMark-Rahmen erst MiniMarks
+  Offline-Vorrat ab (auf dem iPhone spürbar). Jetzt wird nur noch gewartet, während Fundus MiniMark gerade auffrischt
+  (erster Start einer neuen Fundus-Version, höchstens 1,5 s); sonst kommt der Rahmen sofort.
+
+## v1.0.3.41 — 2026-11-29
+
+- **Safari/iPhone: Clip öffnen ohne weißen Zwischenschritt, ein Zurück genügt.** Seit 1.0.3.35 bekam der MiniMark-Rahmen
+  seine Adresse erst, nachdem er schon auf der Seite war – Safari legt dafür einen eigenen Schritt in den Verlauf (Zurück
+  zeigte erst eine leere Seite). Jetzt kommt der Rahmen mit fertiger Adresse auf die Seite (Leser der App, MiniMark-Dialog
+  der Fundus-Seite, Notiz im Erfassen-Dialog). Das Warten auf eine gerade laufende MiniMark-Auffrischung ist auf 1,5 s
+  begrenzt.
+- **MiniMark 1.3.8 (22) eingebaut:** Formeln und Werkzeuge mit Dialog setzen den Cursor wieder an die richtige Stelle
+  (auch nach dem automatischen Einklappen der Werkzeugleiste in Safari/iOS).
+
+## v1.0.3.40 — 2026-11-29
+
+- **MiniMark 1.3.8 (21) eingebaut:** die Notiz im Erfassen-Dialog hat dieselbe Schriftgröße wie später beim Lesen
+  (15 px statt 12 px); erweiterte Gestaltung setzt keine „schriftgroesse: 9pt“ mehr.
+
+## v1.0.3.39 — 2026-11-29
+
+- **Erfassen: Art, Ordner, Tags klappen ein.** Oben als eigener Bereich; beim Öffnen ausgeklappt, beim Tippen/Klicken in
+  MiniMark oder in ein Feld darunter auf eine Zeile „Art · Ordner · Tags“ eingeklappt – ein Tipp darauf klappt wieder auf;
+  fehlt der Ordner beim Erfassen, klappt er auf. Alle Arten, App und Fundus-Seite.
+- **Gleiche Reihenfolge bei allen Arten:** Webadresse · (Inhalt einfügen) · Titel · (Markierter Text) · Notiz; Notiz:
+  MiniMark; Dokument: Dateien (ohne Tags). „Auswahl“: markierter Text jetzt nach Webadresse und Titel.
+- **Weniger Abstand** zwischen Dialogkopf und „Art“ sowie zwischen MiniMark und „Erfassen“.
+
+## v1.0.3.38 — 2026-11-29
+
+- **MiniMark 1.3.8 (20) eingebaut:** die eingeblendete Werkzeugleiste klappt nach einem Werkzeug, beim Weiterschreiben
+  oder nach einem Klick in den Text wieder ein (eingebettetes Bearbeiten und Notiz).
+- **iPhone/iPad: kein automatisches Hineinzoomen** mehr, wenn ein Feld mit kleiner Schrift den Fokus bekommt (z. B. die
+  Notiz in MiniMark): `maximum-scale=1` im Viewport, nur auf iOS (dort bleibt das Zoomen mit zwei Fingern möglich;
+  Android würde es verlieren). App und Fundus-Seite.
+- **Notiz mit MiniMark-Dokumenteigenschaften:** schreibt MiniMark eigene Eigenschaften (Kopfbereich, z. B. Schriftgröße,
+  „minimark: 1“), kommen sie jetzt in Fundus' Kopfbereich statt als zweiter Kopfbereich in den Text.
+
+## v1.0.3.37 — 2026-11-29
+
+- **Notiz: Überschrift nicht doppelt.** Im einfachen Textfeld als „# Titel“ getippte erste Zeile stand im Clip zweimal
+  (Überschrift aus dem Titel + die Zeile selbst). Die erste Zeile wird jetzt ohne Markdown-Zeichen mit dem Titel verglichen.
+
+## v1.0.3.36 — 2026-11-29
+
+- **MiniMark-Auffrischung nur noch einmal je Fundus-Version.** MiniMark ändert sich nur mit einem neuen Paket: beim ersten
+  Start einer neuen Fundus-Version holt und übernimmt Fundus MiniMark einmal (gemerkt je Gerät in
+  `fundus.minimark.synced`); danach keine Prüfungen mehr – auch nicht bei der Rückkehr ins Fenster. Ohne MiniMark-Vorrat
+  (nie geöffnet) wird nichts gemerkt und beim nächsten Start nachgesehen (ohne Netz). Vor einem MiniMark-Rahmen wird nur
+  noch auf eine gerade laufende Auffrischung gewartet.
+
+## v1.0.3.35 — 2026-11-29
+
+- **Neue MiniMark-Version gleich beim ersten Dokument.** `window.FundusMiniMark` (collect.js, für App und Fundus-Seite):
+  sucht beim Start (nach 1 s) und bei jeder Rückkehr ins Fenster (höchstens einmal je Minute) eine neuere MiniMark-Version
+  in MiniMarks Offline-Vorrat, übernimmt sie sofort; vor jedem MiniMark-Rahmen (Leser, Fundus-Seite, Notiz) wird auf eine
+  gerade geladene Version gewartet (höchstens 4 s). Bisher zeigte erst das zweite oder dritte Dokument die neue Version.
+  Notiz nach einem Update: MiniMark nach ~2 s statt ~6 s.
+
+## v1.0.3.34 — 2026-11-29
+
+- **Notiz: MiniMark statt Ersatz-Textfeld nach einem Update.** MiniMark hält sich offline vor; der erste Notiz-Dialog nach
+  einem Update bekam noch die alte Version (ohne Notizmodus) → Textfeld ohne Werkzeugleiste, und das für die ganze
+  Sitzung. Jetzt: stumm → Fundus holt die neue MiniMark-Version, übernimmt sie und lädt den Editor neu (einmalig ~6 s);
+  Fundus stößt die Aktualisierung außerdem 4 s nach dem Start an. Textfeld nur noch, wenn auch danach nichts kommt –
+  und nur für diesen Dialog.
+
+## v1.0.3.33 — 2026-11-29
+
+- **MiniMark 1.3.8 (19) eingebaut** – mit Notizmodus (`#embed=1&note=1`): Notizen im Erfassen-Dialog werden jetzt in
+  MiniMark geschrieben (App und Fundus-Seite).
+
+## v1.0.3.32 — 2026-11-29
+
+- **Notiz im eingebetteten MiniMark.** Bei „Notiz“ ersetzt MiniMark (`#embed=1&note=1`) Titel- und Textfeld; die erste
+  Zeile wird Titel (Überschrift) und Dateiname, der Rest bleibt Markdown wie geschrieben. Der Dialog wird dafür fast
+  bildschirmhoch. Braucht MiniMark mit Notizmodus (Protokoll: ready/note, get→md, focus, submit); ältere MiniMark-Versionen
+  melden sich nicht → nach wenigen Sekunden das bisherige Textfeld (ohne Titelfeld).
+- **„Notiz verwerfen?“** Abbrechen, ×, Esc oder Wegwischen bei einer Notiz mit Text fragt erst nach.
+- **Tags direkt unter „Ordner“** bei allen Arten.
+- **Wegwischen mit dem Trackpad:** Zwei Finger nach unten schließen Blätter und den Erfassen-Dialog (Mausrad nicht).
+
+## v1.0.3.31 — 2026-11-29
+
+- **Erfassen: Art als Auswahlliste.** Statt sechs Knöpfen eine Klappliste „Art“ (spart Platz), alphabetisch sortiert;
+  Pfeil eingerückt wie bei den übrigen Listen. App und Fundus-Seite gleich.
+- **Wegwischen nach unten schließt.** Erfassen-Dialog (App und Fundus-Seite, nur mit dem Finger) sowie in der App alle
+  Blätter mit Griffleiste (Filter, Konto, Lesezeichen, Teilen) lassen sich nach unten wegwischen – wirkt wie Abbrechen/×.
+  Kurzes Ziehen federt zurück; ist eine Liste darin hochgescrollt, scrollt der Finger zuerst.
+
+## v1.0.3.30 — 2026-11-29
+
+- **Erfassen, Notiz: Tags über dem Text.** Bei „Notiz“ stand „Tags“ zuletzt, die Vorschlagsliste verschwand hinter
+  „Erfassen“. Reihenfolge jetzt Titel, Tags, Text. Außerdem rollt der Dialog beim Aufklappen der Liste so weit, dass
+  sie ganz zu sehen ist (bei allen Arten).
+
+## v1.0.3.29 — 2026-11-29
+
+- **update_fundus.sh meldet, welche Werkzeuge neu eingerichtet werden müssen:** Es vergleicht das zuletzt
+  installierte Projekt mit dem neuen Paket – Lesezeichen (Code des Lesezeichens), Chrome-Erweiterung (deren Dateien
+  und der Code) und iPhone-Kurzbefehl (Code und Aufbau, nicht die angezeigte Versionsnummer), genau so gerechnet wie
+  der Server, der „veraltet“ meldet (geänderte Kommentare zählen nicht). Am Ende steht dann ein roter, umrahmter
+  Block „NACH DER INSTALLATION NEU EINRICHTEN“ mit den betroffenen Werkzeugen und wie man sie lädt; die
+  Mitteilung am Mac/Telefon nennt sie auch. Sonst eine Zeile „unverändert – nichts neu einrichten“.
+
+## v1.0.3.28 — 2026-11-29
+
+- **Erfassen-Dialog: Tag-Vorschläge wie im Eigenschaften-Feld.** In „Tags“ (oder nach einem Komma) klappen sofort
+  die zuletzt benutzten Tags auf; Tippen zeigt passende vorhandene Tags. Antippen (oder Pfeiltasten + Enter) setzt
+  den Tag ein und hängt „, “ an, die Liste bleibt für den nächsten offen; Esc schließt nur die Liste, Enter ohne
+  Auswahl erfasst wie bisher. App und Fundus-Seite gleich.
+- **Tag-Liste sofort da:** Fundus lädt die Liste einmal je Seite, schon kurz nach dem Start, und hält sie im
+  Browser vor (je Nutzer); Erfassen-Dialog und Eigenschaften-Feld teilen sie. Ist sie älter als eine Minute, wird
+  sie im Hintergrund erneuert. Neu benutzte Tags rücken sofort nach vorn.
+
+## v1.0.3.27 — 2026-11-29
+
+- **Zurück nach dem Haken fragt nicht mehr „nicht gesichert“:** Speichert MiniMark nach dem Haken noch im Hintergrund,
+  wartet „Zurück“ (Knopf, Wischen, Browser-Zurück) auf das Speichern – Meldung „Speichern …“ – und schließt dann.
+  Nur wenn das Speichern scheitert oder nach 20 s nicht durch ist, kommt die Frage wie bisher.
+- **Zeitmessung:** Ein Tipp auf die eingeblendeten Zeiten blendet nur sie aus und öffnet nicht den Treffer darunter.
+- **Erfassen (SPIEGEL-Interviews):** Der ganze Interviewtext stand als Zitat da – SPIEGEL kennzeichnet den Fließtext
+  mit „RichText--highlight“, das galt als Textkasten. Fließtext-Abschnitte gelten nicht mehr als Kasten; echte
+  Kästen („Zur Person“) und hervorgehobene Zitate bleiben Zitate.
+- **Erfassen: „Außerdem in dieser Ausgabe“ / „Mehr zum Thema“** (Hinweise auf andere Artikel, von der Seite als
+  related_articles / article_teaser markiert) samt Überschrift, Lesezeit und Bild fallen weg. Andere
+  Referenzseiten (heise, t-online) unverändert.
+
+## v1.0.3.26 — 2026-11-29
+
+- **MiniMark 1.3.8 (18) übernommen** (unverändert): Der Haken schaltet sofort auf Lesen, gespeichert wird dahinter
+  (Fehler: Meldung, zurück zum Bearbeiten). Beim Bearbeiten in Fundus keine Tab-Leiste. Auf Touch-Geräten startet
+  die Werkzeugleiste eingeklappt (Knopf oben rechts klappt sie auf), mit Maus bleibt alles wie bisher.
+
+## v1.0.3.25 — 2026-11-29
+
+- **Orangefarbener Punkt am Haken:** Beim Bearbeiten eines Dokuments in der App zeigt der Haken oben einen orangen
+  Punkt, solange die Datei ungespeicherte Änderungen hat (Farbe wie MiniMarks „geändert“-Punkt); nach dem Speichern
+  verschwindet er.
+- Für MiniMark beauftragt (eigener Chat): beim Bearbeiten in Fundus ohne Tab-Leiste, Werkzeugleiste hinter einem
+  ☰-Knopf, Haken schaltet sofort auf Lesen und speichert im Hintergrund.
+
+## v1.0.3.24 — 2026-11-29
+
+- **Zeitmessung ausblenden:** Ein zweiter Tipp auf die Trefferzahl blendet die Zeiten wieder aus (Schalter), ebenso
+  jeder Tipp oder Klick an eine andere Stelle im Fundus-Fenster; sonst verschwinden sie nach 15 s von selbst.
+
+## v1.0.3.23 — 2026-11-29
+
+- **Listen ohne Suchwort schneller** (z. B. „Clip“, neueste zuerst): Die Datenbank kannte nur den Besitzer als
+  Suchhilfe und las für die 30 neuesten Clips alle Einträge des Nutzers (0,8 s auf Jos Server). Zwei neue
+  Datenbank-Indizes (Besitzer + Datum, Besitzer + Art + Datum) – sie werden beim Update einmalig angelegt.
+- Zeitmessung: Bei Listen ohne Suchwort heißt der erste Server-Schritt jetzt „Liste“ statt „Wörter“.
+
+## v1.0.3.22 — 2026-11-29
+
+- **Suche schneller: die Textausschnitte unter den Treffern.** Jos Messung zeigte: von 5,4–6,1 s Serverzeit
+  („steuern 2025“, 575 Treffer, darunter ganze SPIEGEL-Ausgaben, 8,3 MB Text auf der ersten Seite) gingen 5,3–5,9 s
+  allein in die Ausschnitte. Fundus zerlegte dafür jeden langen Text vollständig in Wörter und bestimmte von jedem
+  die Grundform; jetzt werden nur noch die Wörter herausgesucht, die mit den Anfangsbuchstaben eines Suchworts
+  beginnen (Umlaute mitbedacht), und die Fundstelle wird in einem Durchgang gesucht statt Wort für Wort. Gleiche
+  Ergebnisse (Vergleich alt/neu: Hervorhebungen und Ausschnitte identisch), im Test rund 50-mal schneller.
+
+## v1.0.3.21 — 2026-11-29
+
+- **Zeitmessung der Suche, zweite Zeile: die Schritte auf dem Server.** Wörter nachschlagen (mit Zahl der
+  Kandidaten), Daten laden, Prüfen (mit Zahl der geprüften Freigaben), Ordnen (mit Zahl und Größe der dafür
+  gelesenen Volltexte), Seite, Texte der angezeigten Treffer (Größe) und Ausschnitte. Anlass: auf dem iPhone
+  brauchte der Server 5,2 s für „steuern 2025“ (PDF), auf dem Mac 0,9 s ohne Suchwort. Die Meldung ist breiter und
+  bleibt 15 s stehen.
+
+## v1.0.3.20 — 2026-11-29
+
+- **Zeitmessung der Suche (App):** Ein Tipp auf die Trefferzahl („12 Treffer · beste zuerst“) zeigt, wo die Zeit
+  der letzten Suche blieb: Anmeldung (Sicherheitszeichen, Wiederholungen mit ihren Antworten, z. B. „401, 401, 200“,
+  stille Neuanmeldung), Server, Netz und Anzeige. Der Server meldet seine Rechenzeit dafür mit. Anlass: auf dem
+  iPad dauern Suchen deutlich länger.
+
+## v1.0.3.19 — 2026-11-28
+
+- **Erfassen: ein Bild in mehreren Größen nur noch einmal.** Seiten wie SPIEGEL legen dasselbe Bild zweimal an
+  (eine Größe für breite, eine für schmale Bildschirme, die andere jeweils versteckt) – im Clip stand es doppelt
+  (Aufmacherbild und „Mehr zum Thema“). Folgt auf ein Bild ohne Text dazwischen ein Bild mit derselben Beschreibung
+  im selben Link, Listenpunkt, Bildrahmen oder <picture>, bleibt nur das größere. Galerien mit verschiedenen
+  Bildern bleiben unberührt. Gilt für alle Erfassungswege.
+
+## v1.0.3.18 — 2026-11-28
+
+- **MiniMark 1.3.8 (17) übernommen** (unverändert): Im Lesemodus erscheint die Leiste „Dokumenteigenschaften“ nicht
+  mehr – die Angaben zeigt Fundus' Eigenschaften-Feld. Beim Bearbeiten ist sie wie bisher da und lässt sich öffnen;
+  in der Datei bleibt alles unverändert.
+
+## v1.0.3.17 — 2026-11-28
+
+- **MiniMark 1.3.8 (16) übernommen** (unverändert aus dem MiniMark-Chat): Im Lesemodus auf dem iPhone beginnt das
+  Dokument ohne Suchbegriff oben, ohne graue Streifen oben und unten (die Bildschirmränder des iPhones wurden im
+  Fundus-Rahmen doppelt berücksichtigt). Messhilfe: &diag=1 im Link.
+
+## v1.0.3.16 — 2026-11-28
+
+- **Tag-Liste kürzer:** Die aufgeklappte Vorschlagsliste ist höchstens etwa fünf Zeilen hoch (ein Viertel der
+  Bildschirmhöhe, höchstens 180 Punkte) und lässt sich darin verschieben – auf dem Telefon bleibt Platz für die
+  Tastatur. Mit den Pfeiltasten gewählte Einträge rollen ins Bild.
+- **Eigenschaften starten immer zugeklappt:** Jedes geöffnete Dokument beginnt mit geschlossener Tag-/
+  Eigenschaften-Anzeige (vorher merkte sich Fundus den letzten Zustand). App und Fundus-Seite gleich.
+
+## v1.0.3.15 — 2026-11-28
+
+- **Tags: zuletzt benutzte sofort zur Auswahl.** Ein Tipp/Klick in „Tag hinzufügen …“ klappt gleich die zuletzt
+  benutzten Tags auf (neueste zuerst, bis zu 8, ohne die schon gesetzten). Antippen fügt hinzu, die Liste bleibt für
+  den nächsten offen; Pfeiltasten wählen, Esc schließt, Tippen sucht wie bisher in allen Tags. „Zuletzt benutzt“ merkt
+  sich Fundus beim Hinzufügen im Eigenschaften-Feld und beim Erfassen mit Tags; vorher gelten die Tags der zuletzt
+  geänderten Dateien.
+- **Tags unter dem Eingabefeld:** Das Feld steht jetzt in voller Breite oben, die Vorschläge direkt darunter, die
+  vorhandenen Tags darunter – auf dem Telefon wird das Feld nicht mehr schmal. App und Fundus-Seite gleich.
+
+## v1.0.3.14 — 2026-11-28
+
+- **Kurzbefehl: erst den alten löschen, dann neu laden.** iOS legt trotz „Ersetzen“ einen zweiten „Fundus+“ an.
+  Der Hinweis „Kurzbefehl veraltet“ sagt jetzt „Lösch zuerst den alten „Fundus+“ in der Kurzbefehle-App, dann lade
+  ihn neu.“; ebenso die Beschreibung beim iOS-Kurzbefehl unter „„Fundus+“ verwalten“ (App und Fundus-Seite).
+
+## v1.0.3.13 — 2026-11-28
+
+- **Alle drei Werkzeuge heißen jetzt „Fundus+“** (vorher „Fundus ↑“): Lesezeichen, Chrome-Erweiterung und
+  iPhone-Kurzbefehl, ebenso alle Texte, Hinweise und der Menüeintrag „„Fundus+“ verwalten“. Grund: Seit dem Namen
+  mit Pfeil ersetzte iOS beim Neuladen den vorhandenen Kurzbefehl nicht mehr, sondern legte einen zweiten an. Das
+  „+“ ist ein gewöhnliches Zeichen; der Kurzbefehl wird als „Fundus+.shortcut“ geladen.
+- Einmalig: Kurzbefehl neu laden und die alten „Fundus ↑“ löschen; Erweiterung neu laden; Lesezeichen neu in die
+  Leiste ziehen (oder umbenennen).
+
+## v1.0.3.12 — 2026-11-28
+
+- **☰-Menü der Fundus-Seite neu geordnet und benannt:** „„Fundus ↑“ verwalten“, „Fundus im Browser öffnen“
+  (vorher „Fundus-App“), „Dateien neu einlesen“ (vorher „Meine Dateien neu einlesen“, auch während des Laufs),
+  „Ausnahmen …“. Pfeiltasten folgen der neuen Reihenfolge. Das ☰-Menü steht jetzt ganz rechts, das „+“ links
+  daneben.
+
+## v1.0.3.11 — 2026-11-28
+
+- **Fundus-Seite in Nextcloud wie die App aufgebaut** (weiter im Nextcloud-Stil): Neben der Suche ein Filter-Knopf
+  (Symbol, mit Zahl der aktiven Filter), der die Filter auf- und zuklappt – jetzt bei jeder Fensterbreite, der
+  Zustand bleibt gemerkt. Rechts daneben ein ☰-Menü mit „„Fundus ↑“ verwalten“, „Ausnahmen …“, „Meine Dateien neu
+  einlesen“ (zeigt wie bisher, wenn es läuft) und „Fundus-App“; schließt mit Auswahl, Klick daneben oder Esc,
+  Pfeiltasten gehen durch die Einträge. Der Erfassen-Knopf rechts in der Zeile zeigt wie in der App nur noch „+“ (runder Knopf in der
+  Nextcloud-Hauptfarbe, Hinweis beim Darüberfahren). Unten steht nur noch die Statuszeile.
+
+## v1.0.3.10 — 2026-11-28
+
+- **Tags sofort sichtbar:** Ein neuer oder entfernter Tag erscheint sofort in der Liste des Clips; geschrieben wird
+  gleich danach im Hintergrund. Mehrere Änderungen kurz hintereinander gehen zusammen hinaus, und eine Änderung
+  während eines laufenden Schreibens folgt ihm – nichts geht verloren, das Eingabefeld behält den Fokus.
+- **Mehrere Clips kurz hintereinander löschen:** Jeder gelöschte Clip verschwindet sofort aus der Liste und kommt
+  in eine Warteschlange; Nextcloud erledigt einen nach dem anderen. Am Ende eine Meldung („3 Clips sind im
+  Papierkorb.“); klappt einer nicht, kommt er mit Meldung zurück in die Liste. Wer die Seite verlässt, solange noch
+  welche warten, wird vom Browser gefragt. App und Fundus-Seite gleich.
+
+## v1.0.3.9 — 2026-11-28
+
+- **Startbildschirm ohne Sonderweg:** Auch das iPhone bekommt keine festen Startbilder mehr – wie das iPad zeigt
+  es beim Öffnen sofort den dunklen Hintergrund und dann das Fundus-Logo der Seite (in jeder Größe unverzerrt).
+
+## v1.0.3.8 — 2026-11-28
+
+- **Eigenschaften im Kopf der Ansicht:** Bei Markdown-Dateien (Clips und alle anderen .md) klappt ein neuer Knopf
+  (Tag-Symbol) unter Titel und Pfad die Eigenschaften auf: Quelle (Link), Autor, Erfasst/Erstellt – und die
+  Tags als Kärtchen mit ×. Neue Tags im Feld dahinter, mit Vorschlägen aus den schon verwendeten Tags (Häufigkeit,
+  Pfeiltasten, ↩ übernimmt oder legt neu an, Komma trennt). Jede Änderung wird sofort in die Datei geschrieben
+  (Kopfbereich wird angelegt, wenn er fehlt), die Ansicht lädt neu, die Suche kennt die Tags Sekunden später.
+  Mit ungespeicherten Änderungen in MiniMark warten die Tags; wurde die Datei inzwischen geändert, werden die
+  Eigenschaften neu geladen statt überschrieben. Auf- oder zugeklappt bleibt gemerkt. App und Fundus-Seite gleich.
+- **App so breit wie das Fenster:** keine schmale Spalte mehr in der Mitte (iPad quer, breite App-Fenster);
+  iPhone quer frei von der Kamera-Aussparung. Dialoge bleiben wie sie sind.
+- **iPad: kein verzerrtes Startbild mehr:** Die Startbilder für iPads entfallen – quer, in Split View oder mit
+  Stage Manager passte die Fenstergröße nie genau, und iPadOS zog das Bild in die Breite. Jetzt erscheint sofort der
+  dunkle Hintergrund mit dem unverzerrten Fundus-Startbild der Seite.
+
+## v1.0.3.7 — 2026-11-28
+
+- **Hänger beim Speichern, eigentliche Ursache:** Der Clip war nach ~3 s eingelesen (auf dem Mac schon sichtbar),
+  das Speichern wartete danach aber weiter: Fundus nahm den Clip aus der Warteschlange des Hintergrund-Einlesens
+  bzw. trug ihn dort ein – und hatte das Hintergrund-Einlesen ihn gerade in Arbeit, wartete das, bis es mit seinem
+  ganzen Stapel fertig war (84–94 s). Jetzt wird nur eingetragen, was noch nicht wartet (eine Abfrage, die nie
+  wartet), und nichts mehr herausgenommen – das Hintergrund-Einlesen sieht den Clip unverändert und erledigt den
+  Eintrag sofort.
+- **„Aus der Zwischenablage“ als vorgeschlagener Knopf (blau umrandet)**, solange die Seite noch nicht übernommen
+  ist – darf der Browser ohne Nachfrage hineinsehen, nur wenn dort wirklich etwas liegt. Gleich in App und
+  Fundus-Seite.
+- **Große Bilder kommen nach:** Bilder, die beim Speichern zu langsam kamen oder zu groß waren (heises Originale
+  mit mehreren MB, z. B. beim Einfügen unter Android), lädt der Server nach der Antwort noch einmal – mit bis zu
+  60 s und 60 MB je Bild – und setzt sie verkleinert in den Clip. Die Fertig-Meldung sagt „N große Bilder werden
+  noch geladen und erscheinen gleich im Clip.“ Bilder, die der Server nicht lesen kann (Format), wandelt wie
+  bisher der Browser um.
+- **Tabelle seitlich scrollen springt nicht mehr zur Liste zurück (Mac, zwei Finger):** Eine Wischbewegung, die
+  über etwas beginnt, das selbst seitlich scrollt (breite Tabelle, Codeblock, zu breite Seite), gehört ganz diesem –
+  auch wenn es am linken Rand ankommt und der Schwung weiterläuft. Zurück wischen geht von überall sonst.
+  App und Fundus-Seite (MiniMark) gleich.
+
+## v1.0.3.6 — 2026-11-28
+
+- **Speichern wartet nicht mehr auf den Suchindex:** Ein Clip (oder eine in MiniMark gespeicherte Notiz) wird erst
+  eingelesen, nachdem die Antwort an den Browser gegangen ist. Das Erfassen ist damit nach wenigen Sekunden
+  fertig (gemessen: 101,6 s, davon 94,2 s Index); die Liste zeigt den Clip wenige Sekunden später.
+- **Ursache messen:** Dauert das Einlesen eines Clips länger als 10 s, steht im Nextcloud-Protokoll, wo die Zeit
+  blieb („Fundus: indexing … at once took … s (terms …, delete …, doc …, postings …, commit …)“).
+- Ein leeres Zitat („>“ ohne Text) entfällt.
+
+## v1.0.3.5 — 2026-11-28
+
+- **Ursache sichtbar machen:** Kann der Browser eine Folgeseite nicht aufbereiten, schickt er den Grund mit; der
+  Server lädt diese Seite dann selbst (der Clip bleibt vollständig) und schreibt den Grund ins Nextcloud-Protokoll
+  („Fundus: the browser could not prepare page …“).
+
+## v1.0.3.4 — 2026-11-28
+
+- **Lesezeichen/Kurzbefehl/Erweiterung blieben bei „Fundus: 4 …“ stehen:** Ging beim Laden einer Folgeseite
+  eines mehrseitigen Artikels etwas schief (ein Fehler beim Aufbereiten dieser Seite), lief das Erfassen nicht
+  weiter – das Fenster blieb stehen. Jetzt wird eine solche Seite übersprungen, und nach spätestens 40 s wird mit
+  dem gesendet, was da ist. Das Fenster zeigt den Fortschritt („Fundus: 2 / 4 …“).
+- Lesezeichen „Fundus ↑“ neu in die Leiste ziehen, Erweiterung und iPhone-Kurzbefehl neu laden.
+
+## v1.0.3.3 — 2026-11-28
+
+Aus dem Vergleich des heise-Drucker-Artikels über Lesezeichen, Erweiterung, iPhone und Android:
+- **Autor:** Im Browser kam „heise online“ statt „Rudolf Opitz“ – die Haupttext-Erkennung hielt einen Link auf
+  die Website für die Autorzeile. Jetzt zählt der im Seitenkopf genannte Autor, außer er ist nur der Name der Website.
+- **Leere Zeilen aus Leerzeichen** (44 im Artikel, von leeren Absätzen der Seite) entfallen; Bild-Links ohne
+  Leerzeichen in den Klammern („[![…](…)](…)“).
+- **Eigenwerbung der Seite** („Mehr von c't Magazin“: ein Bild, das auf eine Start- oder Rubrikseite derselben
+  Website verlinkt) wird weggelassen – kam beim Einfügen unter Android mit.
+
+## v1.0.3.2 — 2026-11-28
+
+- **Hängen beim Speichern (Erweiterung):** Beim Speichern liest Fundus den Clip sofort in die Suche ein. Lief
+  gleichzeitig das Einlesen im Hintergrund, hielt dieses seine Datenbankzeilen fest, und das Speichern wartete
+  bis zu 50 s darauf (im Protokoll: „Lock wait timeout“). Jetzt wartet das sofortige Einlesen höchstens 3 s; dann
+  übernimmt es der Hintergrund. Die im Browser umgewandelten Bilder lösen nicht mehr bei jedem Viertel ein
+  erneutes Einlesen aus, sondern nur einmal am Ende; ein neuer Clip wird nach dem sofortigen Einlesen nicht noch
+  einmal im Hintergrund gelesen.
+- **Zeitangabe:** Dauert das Erfassen 3 s oder länger, nennt die Fertig-Meldung jetzt auch die Zeit für die Bilder
+  im Browser und deren Speichern (davon Server) – so ist bei einem Hänger erkennbar, ob Server oder Browser wartet.
+
+## v1.0.3.1 — 2026-11-28
+
+- **Installer ohne Warnflut:** Der Mac packte Datei-Zusatzangaben mit ein (z. B. die Download-Quarantäne), das
+  tar auf dem Server warnte bei jeder Datei („Ignoriere unbekanntes Schlüsselwort …“). Der Mac lässt sie jetzt
+  weg, und der Installer überhört sie zusätzlich (auch bei älteren Installern harmlos).
+
+## v1.0.3.0 — 2026-11-28
+
+- Neue Versionsreihe 1.0.3 (Stand wie 1.0.2.86): ein Installer für alle Server, Werkzeuge „Fundus ↑“,
+  Bilder in Anzeigegröße, lesbare Fehlermeldungen.
+
+## v1.0.2.86 — 2026-11-28
+
+- **Alle drei Werkzeuge heißen „Fundus ↑“:** iPhone-Kurzbefehl (Dateiname „Fundus ↑.shortcut“, iOS übernimmt ihn
+  als Namen), Chrome-Erweiterung (Name, Eintrag im Rechtsklick-Menü; Knopf-Tooltip „Fundus ↑ – Seite in Fundus
+  erfassen“) und wie schon das Lesezeichen. Alle Texte in App und Fundus-Seite („„Fundus ↑“ verwalten“, Hinweise
+  auf veraltete Fassungen, Anleitungen) nennen den neuen Namen.
+
+## v1.0.2.85 — 2026-11-28
+
+- **Lesezeichen heißt „Fundus ↑“** (vorher „In Fundus erfassen“): kurzer Name für die Lesezeichenleiste.
+  Auch der Hinweis auf ein veraltetes Lesezeichen nennt den neuen Namen. Erweiterung und iPhone-Kurzbefehl
+  heißen weiter „In Fundus erfassen“.
+
+## v1.0.2.84 — 2026-11-28
+
+- **Ein Installer statt Upload-Ordner:** `update_fundus.sh` packt App, PHP-Bibliotheken und iPhone-Kurzbefehl
+  in eine einzige Datei `fundus_install_vX_Y_Z_B.sh` (neben das ZIP) und lädt nur diese nach `~/Downloads`.
+  Auf dem Server: `bash ~/Downloads/fundus_install_vX_Y_Z_B.sh` (fragt selbst nach sudo). Eine Prüfsumme
+  verhindert, dass eine unvollständig übertragene Datei installiert.
+- **Auch für andere Server:** Die Datei allein genügt. Der Installer findet Nextcloud selbst (Snap oder normale
+  Installation, z. B. `/var/www/nextcloud`), sonst `--nextcloud=/pfad`.
+- Der frühere Upload-Ordner `~/Downloads/fundus` wird beim ersten Hochladen entfernt.
+
+## v1.0.2.83 — 2026-11-28
+
+Durchsicht aller Fehlermeldungen:
+- **Serverfehler lesbar:** Ein unerwarteter Fehler beim Erfassen oder beim Speichern der Ausschlussliste
+  kommt als Satz („Auf dem Server ist ein Fehler aufgetreten (…). Die Einzelheiten stehen im
+  Nextcloud-Protokoll.“) statt als rohe Programmmeldung.
+- **Bilder, die Webadresse bleiben, werden genannt:** Die Fertig-Meldung sagt, wie viele Bilder sich nicht
+  laden ließen.
+- **Fundus-Seite, Link in MiniMark auf eine fehlende Datei:** Meldung „Die Datei wurde nicht gefunden.“ wie in
+  der App (vorher nichts). Kurzmeldungen erscheinen jetzt auch über einem offenen Dialog. Eine verlinkte
+  Markdown-Datei öffnet mit Überschrift und Pfadzeile wie jede andere.
+- **App, Link teilen:** Lehnt das Teilen-Menü ab oder geht es schief, sagt die App das (vorher nichts).
+
+## v1.0.2.82 — 2026-11-28
+
+- **„Inhalt einfügen“ speicherte nicht (seit 1.0.2.64):** Beim Ergänzen von Titelbild und Vorspann aus dem
+  Seitenkopf wurden intern die Kopfangaben des Clips überschrieben, das Speichern brach mit einem Fehler ab.
+  Behoben; Teilen ohne Einfügen war nicht betroffen.
+- **Fehlermeldungen im Erfassen-Dialog sichtbar:** Die Meldungszeile rollt bei einem Fehler ins Bild (auf dem
+  Handy lag sie unter dem sichtbaren Teil, der Fehler blieb unbemerkt).
+
+## v1.0.2.81 — 2026-11-28
+
+- **Bilder in Anzeigegröße statt Riesen-Original (heise u. ä.):** Seiten, die ihre Bilder per Skript zeichnen
+  (heise: Original mit bis zu 5760 px und mehreren MB), haben gleich daneben eine einfache Fassung in den
+  Größen, die die Seite zeigt. Fundus nimmt jetzt diese (Server, Chrome-Erweiterung und iPhone gleich).
+  Vorher blieben einzelne Bilder wegen der Größe als Webadresse stehen, und das Nachladen im Browser
+  dauerte lange (iPhone 15 s).
+- **Bilder mit „Display“ in der Beschreibung fielen weg:** Die Erkennung von Video-Vorschaubildern („play“)
+  schlug auch bei „Display“ an. Jetzt nur noch bei ganzen Wörtern.
+- **Bild als Link auf sich selbst:** Beim Einbetten eines im Browser umgewandelten Bildes wurde auch das
+  Linkziel („groß ansehen“) durch die Bilddaten ersetzt, der Clip wurde doppelt so groß. Jetzt bleibt das
+  Linkziel die Webadresse.
+- Erweiterung und iPhone-Kurzbefehl neu installieren (geänderter Erfassungscode).
+
+## v1.0.2.80 — 2026-11-28
+
+- **Langer Dateiname im Kopf:** Die Pfadzeile unter dem Titel kürzt einen zu langen Dateinamen in der Mitte
+  („/Fundus/Heise/Drucker mit N…omeoffice.md“), sodass Anfang und Endung sichtbar bleiben. Passt sich beim
+  Ändern der Fenstergröße an; der volle Pfad steht im Tooltip. Gleich in der App und auf der Fundus-Seite.
+
+## v1.0.2.79 — 2026-11-28
+
+- **Kopf beim Öffnen einer Datei, korrigiert:** Oben steht der Titel des Clips (bei anderen Dateien der
+  Dateiname), darunter der vollständige Pfad mit Dateinamen. 1.0.2.78 ließ den Dateinamen weg, weil die
+  Überschrift bisher schon der Dateiname war. Gleich in der App und auf der Fundus-Seite.
+
+## v1.0.2.78 — 2026-11-28
+
+- **Große Tabellen verdrängen den Artikel nicht mehr:** Auf der Seite „Fazit und Testtabelle“ hielt die
+  Artikelerkennung die große Testtabelle (voller Kommas) für den eigentlichen Artikel – Fazit-Text, Tabellentitel
+  und die Kopfzeile „Gerät …“ fielen weg. Tabellen werden jetzt bei der Erkennung nicht mitbewertet und danach
+  wieder an ihre Stelle gesetzt. Gilt für alle Seiten und Tabellen.
+- **Werbebanner fallen weg:** Ein Bild, das nur ein Link auf eine andere Seite mit Kampagnen-Kennung ist
+  (wt_mc=, utm_…, affiliate…), ist Eigenwerbung (Newsletter-, Shop-, Abo-Banner) und kommt nicht mehr in den
+  Clip. Artikelbilder verlinken auf das Bild selbst und bleiben.
+- **Dateiname im Kopf:** Beim Öffnen einer Datei steht unter dem Titel jetzt der Dateiname und der Ordner (in
+  der App und auf der Fundus-Seite); „Geöffnet in MiniMark“ entfällt.
+
+## v1.0.2.77 — 2026-11-28
+
+- **Titelbild nicht mehr auf jeder Seite:** Bei mehrseitigen Artikeln setzte Fundus Vorspann und Titelbild vor
+  jede weitere Seite – das Titelbild stand so mehrfach im Clip (iPhone: 17 Bilder). Jetzt nur noch einmal oben.
+- **Gesperrte Folgeseiten:** Muss der Server eine weitere Seite selbst laden und ist sie nur für Abonnenten,
+  steht dort jetzt ein Hinweis statt Abo-Werbung und fremder Artikel-Teaser.
+- **Zustimmungs-Kästen fallen weg:** „Empfohlener redaktioneller Inhalt … mit Ihrer Zustimmung wird hier …
+  geladen“ (Preisvergleich, Videos usw.) kommt nicht mehr in den Clip; eingebettete Tabellen stehen weiter an
+  ihrer Stelle.
+- **Tabellen bleiben zusammen:** Leere Zwischenzeilen in Tabellen und Leerzeilen zwischen Tabellenzeilen, die
+  eine Tabelle in Einzelzeilen zerfallen ließen, werden entfernt.
+
+## v1.0.2.76 — 2026-11-28
+
+- **Tabellen auch auf den weiteren Seiten eines Artikels:** Erfasst man Seite 1 eines mehrseitigen Artikels,
+  holt das Lesezeichen die übrigen Seiten selbst nach – deren eingebettete Tabellen gingen dabei verloren, an
+  ihrer Stelle blieb „Empfohlener redaktioneller Inhalt“. Jetzt setzt es auch dort die Tabellen-Merker.
+- Lesezeichen, Erweiterung und Kurzbefehl haben sich geändert – bitte neu installieren.
+
+## v1.0.2.75 — 2026-11-28
+
+- **Durchsicht nach ähnlichen Fehlern wie bei „Versicherung 2024“:** Alle Stellen geprüft, an denen Wörter,
+  Wortstämme, Schlagwörter, Ordner, Ausschluss-Muster oder Kopfangaben als Schlüssel dienen (PHP macht daraus
+  Zahlen, wenn sie wie Zahlen aussehen). Indizierung, Ausschlüsse, Kopfangaben und Datenbankabfragen gehen
+  damit schon richtig um; betroffen waren nur die beiden in 1.0.2.73/74 behobenen Stellen der Suche.
+- Zusätzliche Absicherung: Der Textausschnitt unter einem Treffer nimmt Suchwörter immer als Text.
+
+## v1.0.2.74 — 2026-11-28
+
+- **Suche mit Zahlen – jetzt wirklich behoben:** 1.0.2.73 korrigierte nur die erste Stelle. Die im Text
+  gefundene „2024“ wurde danach noch einmal zur Zahl und ließ den Textausschnitt scheitern. Jetzt geprüft mit
+  dem echten Wortzerleger über Markierung und Textausschnitt (u. a. „Versicherung 2024“, „Rechnung 17 2024 Mai“).
+
+## v1.0.2.73 — 2026-11-28
+
+- **Suche mit Zahlen scheiterte** („Suche fehlgeschlagen“ z. B. bei „Steuererklärung 2024“): Beim Markieren der
+  Fundstellen machte PHP aus dem Suchwort „2024“ eine Zahl, die Wortvergleiche brachen ab. Behoben.
+- Beim Erfassen wurde der Bildtyp parallel geladener Bilder falsch gelesen (Warnung „Array to string
+  conversion“ im Nextcloud-Protokoll). Behoben.
+
+## v1.0.2.72 — 2026-11-28
+
+- **Erfassen bei offener Fundus-App:** Ist die Fundus-App am Computer offen, leitet Chrome eine Erfassung aus
+  dem Browser (Lesezeichen, Erweiterung) in dieses App-Fenster um. Dort ging sie bisher verloren – vorne blieb
+  z. B. der Dialog „„In Fundus erfassen“ verwalten“ stehen. Jetzt öffnet das App-Fenster den Erfassen-Dialog
+  mit der Seite.
+- Kommt eine Erfassung an (Browser oder Teilen-Menü), schließen sich vorher alle offenen Dialoge, Menüs und
+  Hinweise.
+- Esc schließt jetzt auch „„In Fundus erfassen“ verwalten“ und den Teilen-Dialog.
+
+## v1.0.2.71 — 2026-11-28
+
+- **Fehler aus 1.0.2.70 behoben: Erweiterung, Lesezeichen und Kurzbefehl starteten nicht**
+  („Uncaught SyntaxError: Unexpected end of input“). Der Erfassen-Code wird für sie zu einer einzigen Zeile
+  zusammengezogen; zwei neue Kommentarzeilen mit `//` machten dort den ganzen Rest zum Kommentar. Kommentare
+  korrigiert, und das Zusammenziehen entfernt solche Zeilen künftig selbst.
+- Bitte Erweiterung, Lesezeichen und Kurzbefehl noch einmal neu installieren.
+
+## v1.0.2.70 — 2026-11-28
+
+- **Eingebettete Tabellen (Datawrapper) kommen als Markdown-Tabelle in den Clip:** heise, Spiegel, Zeit u. a.
+  binden Tabellen als Fenster von Datawrapper ein – auf der Seite selbst stehen keine Daten. Fundus lädt beim
+  Erfassen die öffentliche Datendatei jeder Tabelle (höchstens 12 je Seite) und setzt sie mit ihrem Titel an die
+  Stelle des Fensters – auch wenn es noch hinter einem Zustimmungs-Kasten („Empfohlener redaktioneller Inhalt“)
+  wartet. Ist eine Tabelle nicht ladbar, bleibt alles wie bisher.
+- Lesezeichen, Erweiterung und Kurzbefehl schicken dafür statt der Fenster einen Merker mit. **Sie haben sich
+  damit geändert** – Fundus zeigt beim nächsten Erfassen den Hinweis zum Neu-Installieren.
+
+## v1.0.2.69 — 2026-11-28
+
+- **Kästen am echten Spiegel-Aufbau abgeglichen:** Die Kastenüberschrift („Wie diese Geschichte entstanden ist“)
+  fehlte – sie ist beim Spiegel nur eine fette Zeile, kein Überschrift-Element; jetzt kommt sie fett ins Zitat.
+- **Hervorgehobene Zitate** aus dem Text (»Das große Geld …«) werden ebenfalls Markdown-Zitate.
+- **Keine Bedienelemente als Kasten:** Die aufklappbare KI-Zusammenfassung und der Hinweis „Beitrag ist
+  freigeschaltet … von 4 Beiträgen verfügbar“ rutschten mit 1.0.2.68 in den Clip – Kästen mit Knöpfen oder
+  nachgeladenen Teilen bleiben jetzt draußen wie vorher.
+- „Foto:“ und der Name des Fotografen stehen wieder in einer Zeile.
+
+## v1.0.2.68 — 2026-11-28
+
+- **Textkästen werden zu Zitaten:** Ein Kasten neben dem Fließtext (z. B. Spiegel „Wie diese Geschichte
+  entstanden ist“, Infokästen) kommt als Markdown-Zitat (`> …`) in den Clip, seine Überschrift fett, Bild und
+  Bildunterschrift bleiben im Zitat. Erkannt an Kasten-Bezeichnungen im Seitenaufbau oder an einer
+  Hintergrundfarbe; nicht als Kasten gelten Link-Listen, Autorenkästen, Teilen-Leisten sowie Abo- und
+  Werbekästen.
+- **Tabellen bleiben Tabellen** (Markdown-Tabelle statt Fließtext).
+- Bilder und Bildunterschriften innerhalb eines Zitats behalten das Zitatzeichen.
+
+## v1.0.2.67 — 2026-11-27
+
+- **Kein „sudo pkill -f fundus:index“ mehr vor der Installation:** Das Installationsskript beendet ein laufendes
+  Einlesen (fundus:index) jetzt selbst, bevor es die alte Version entfernt – notfalls mit Nachdruck nach 10 s.
+  Installieren ist damit eine einzige Zeile.
+
+## v1.0.2.66 — 2026-11-27
+
+- **Installation liest gleich an:** Am Ende startet das Installationsskript einen kurzen Einlese-Durchlauf
+  (höchstens 1 Minute). Einmalige Nacharbeiten einer neuen Version – etwa das Neueinlesen der Markdown-Dateien
+  aus 1.0.2.65 – laufen damit sofort statt erst nach 5–10 Minuten mit dem Hintergrund-Durchlauf.
+
+## v1.0.2.65 — 2026-11-27
+
+- **Keine Backslashes mehr in Titeln:** Enthält ein Titel Anführungszeichen, steht er im Kopf der Datei als
+  `"… \"Spirale der Firmenpleiten\""` – so verlangt es das Format. Fundus las diese Schutzzeichen mit, die Liste
+  zeigte `\"Spirale der Firmenpleiten\`. Jetzt werden sie beim Lesen aufgelöst (auch `\\`, `\u00fc`, `'It''s'`).
+  Nach der Installation liest Fundus einmalig alle Markdown-Dateien neu ein, damit bestehende Titel stimmen.
+
+## v1.0.2.64 — 2026-11-27
+
+- **Eingefügter Inhalt bekommt Titelbild, Vorspann und Autor:** Die stehen im unsichtbaren Kopf der Seite und
+  kommen beim Kopieren nicht mit. Fundus holt sie jetzt von der Adresse der Seite dazu (auch bei Bezahlartikeln
+  frei zugänglich) – der Clip sieht aus wie mit dem Lesezeichen am Mac erfasst.
+
+## v1.0.2.63 — 2026-11-27
+
+- **Neu: „Inhalt einfügen“ im Erfassen-Dialog:** Für Android (und als Notlösung überall). Im Artikel alles
+  markieren und kopieren, an Fundus teilen, dann ins neue Feld einfügen – oder „Aus der Zwischenablage“ tippen.
+  Fundus übernimmt die Seite so, wie du sie kopiert hast, mit Überschriften und Bildern, auch angemeldet sichtbare
+  Bezahlartikel. Das Feld erscheint bei „Vereinfachte Seite“ und „Ganze Seite“, solange nicht schon Lesezeichen,
+  Erweiterung oder Kurzbefehl die Seite gebracht haben.
+- **Bezahlseiten beim Laden durch den Server:** Statt „Mehr lesen über“ und Skript-Code kommt jetzt der Anriss –
+  richtiger Titel, Vorspann, Titelbild – mit dem Vermerk „Nur Anriss“. Nach dem Speichern sagt Fundus, wie man den
+  ganzen Artikel bekommt.
+- **Allgemein:** Skript-Reste und Platzhalter („__proto_headline__“) fallen aus erfassten Seiten heraus. Eine
+  Überschrift aus einem Seitenkasten wird nicht mehr zum Titel, wenn sie mit dem Seitentitel nichts gemein hat.
+- Android-Teilen-Beschreibung im Menü „„In Fundus erfassen“ verwalten“ nennt den Weg über „Inhalt einfügen“.
+
+## v1.0.2.62 — 2026-11-27
+
+- **Keine „&amp;“ mehr im Clip:** Zeichen wie „&“, Anführungszeichen und geschützte Leerzeichen standen als
+  HTML-Code im erfassten Text („Berlin &amp; Brandenburg“). Jetzt als normale Zeichen – auch wenn die Seite sie
+  doppelt verschlüsselt hatte. In Code-Abschnitten und Link-Adressen bleibt alles, wie es ist; „&lt;“/„&gt;“
+  bleiben stehen, damit Text wie „<b>“ nicht zu HTML wird. Gilt für neu erfasste Clips.
+
+## v1.0.2.61 — 2026-11-27
+
+- **Kurzbefehl: zurück zum Artikel auch nach einer Anmeldung:** War Fundus in Safari gerade abgemeldet, führte
+  die Anmeldung auf die nackte Fundus-Seite – ohne Erfassen-Dialog und ohne den Weg zurück zum Artikel; der
+  Fundus-Tab blieb offen. Jetzt kehrt die Anmeldung genau dorthin zurück: der Dialog öffnet sich mit der Seite,
+  und nach „Fertig“ geht es zum Artikel. Gilt ebenso für Lesezeichen und Android-Teilen.
+
+## v1.0.2.60 — 2026-11-27
+
+- **Löschen sofort aus der Liste:** Nach „Löschen“ verschwindet der Clip sofort aus der Liste und taucht auch bei
+  späteren Aktualisierungen nicht wieder auf; Nextcloud legt ihn im Hintergrund in den Papierkorb. Dauert das
+  (langsames Netz) und meldet Nextcloud „gesperrt“ (423 – der Clip wird gerade noch verschoben), wartet Fundus und
+  prüft erneut, statt einen Fehler zu zeigen. Nur wenn das Löschen wirklich scheitert, kommt der Clip mit einer
+  Meldung zurück. App und Fundus-Seite.
+- **iOS-Kurzbefehl zeigt seine Version:** Ganz oben im Kurzbefehl steht jetzt ein Hinweis „In Fundus erfassen –
+  Version …“ mit der Fundus-Adresse (zu sehen beim Hinzufügen und Öffnen in der Kurzbefehle-App). Das Update-Skript
+  signiert ihn deshalb bei jeder neuen Version neu.
+
+## v1.0.2.59 — 2026-11-27
+
+- **Erfassen immer im Browser:** Die Auswahl „In der Fundus-App erfassen“ ist weg. Lesezeichen und
+  Chrome-Erweiterung öffnen den Erfassen-Dialog immer im Browser (Lesezeichen: eigenes Fenster bzw. Tab;
+  Erweiterung: kleines Fenster, im Vollbild ein Tab neben dem Artikel), auch wenn die Fundus-App offen ist. Die
+  Erweiterung braucht dafür keine Berechtigung für die Fundus-Adresse mehr (einmal neu laden – der Hinweis
+  beim Erfassen sagt es).
+- **Android:** Teilen bei schon offener Fundus-App öffnet den Erfassen-Dialog jetzt auch dort.
+
+## v1.0.2.58 — 2026-11-27
+
+- **Löschen bei langsamem Netz:** Bricht der Löschauftrag unterwegs ab (Funkloch, Zeitüberschreitung nach 30 s),
+  versucht Fundus es nach einem Moment selbst noch einmal; kam der erste schon an, gilt „schon weg“ als Erfolg.
+  Und eine Liste, die noch unterwegs war, als gelöscht wurde, bringt den gelöschten Clip nicht mehr zurück.
+  App und Fundus-Seite.
+
+## v1.0.2.57 — 2026-11-27
+
+- **Chrome-Erweiterung ohne Umweg:** Ist die Fundus-App offen, gibt die Erweiterung die Seite direkt an sie und
+  holt sie nach vorn – kein Zwischen-Tab mit „In der Fundus-App erfassen“ mehr; die App bleibt danach offen.
+  Ist sie nicht offen, öffnet sich ein kleines Fenster. Läuft Chrome im Vollbild (macOS machte daraus ein
+  bildschirmfüllendes Fenster), öffnet sich stattdessen ein Tab neben dem Artikel, der sich nach „Fertig“
+  schließt und zum Artikel zurückkehrt. Die Erweiterung muss dafür einmal neu geladen werden (der Hinweis beim
+  Erfassen sagt es); sie bekommt die Berechtigung für deine Fundus-Adresse.
+- **„In Fundus erfassen“ verwalten:** Einleitung weg, kurze Überschriften ohne Nummern (Lesezeichen,
+  Chrome-Erweiterung, iOS-Kurzbefehl, Android-Teilen-Menü), Trennlinien zwischen den Abschnitten.
+
+## v1.0.2.56 — 2026-11-27
+
+- **Fundus-App bleibt offen:** Wurde eine Seite über die Chrome-Erweiterung in der schon offenen Fundus-App
+  erfasst, schloss sich nach „Fertig“ die App. Jetzt schließt sich nur das kleine Fenster der Erweiterung –
+  auch dann, wenn die Seite an die App übergeben wurde.
+- **Konto-Menü aufgeräumt:** „Ansicht in Nextcloud öffnen“ (vorher „Computer-Ansicht öffnen“) und
+  „„In Fundus erfassen“ verwalten“. Dort stehen die vier Wege in eigenen Abschnitten mit kurzer Beschreibung:
+  1) Lesezeichen, 2) Chrome-Erweiterung, 3) iOS-Kurzbefehl, 4) „Fundus“ im Teilen-Menü von Android – alles auf
+  Deutsch (in der App fehlten Übersetzungen). Gleich auf der Fundus-Seite.
+
+## v1.0.2.55 — 2026-11-27
+
+- **Android: Fundus im Teilen-Menü:** Ist die Fundus-App auf dem Startbildschirm installiert, steht „Fundus“ im
+  Teilen-Menü jeder App. Eine geteilte Seite öffnet den Erfassen-Dialog („Vereinfachte Seite“, der Server lädt
+  sie); mit markiertem Text als „Auswahl“. Die Lesezeichen-Anleitung für Android und „Code kopieren“ entfallen.
+- **Chrome-Erweiterung „In Fundus erfassen“ (Mac/PC):** ersetzt den Lesezeichen-Knopf – Knopf neben der
+  Adressleiste, Eintrag im Rechtsklick-Menü, Alt+Shift+F. Nimmt die Seite wie der Lesezeichen-Knopf (gleicher
+  Code): so wie du sie siehst, mit Markierung und Folgeseiten. Erfassen-Dialog in eigenem kleinen Fenster, das sich
+  nach „Fertig“ schließt. Laden im Fenster „Lesezeichen-Knopf“ („Chrome-Erweiterung laden“), entpacken, in
+  chrome://extensions mit „Entpackte Erweiterung laden“. Veraltet sie, kommt beim Erfassen ein Hinweis.
+
+## v1.0.2.54 — 2026-11-27
+
+- **Lesezeichen-Knopf für Android (Chrome):** Im Fenster „Lesezeichen-Knopf“ (App und Fundus-Seite) gibt es jetzt
+  „Code kopieren“ und eine kurze Anleitung: Lesezeichen anlegen, bearbeiten, Code als Adresse einfügen; zum
+  Erfassen „Fundus“ in die Adressleiste tippen und das Lesezeichen wählen.
+
+## v1.0.2.53 — 2026-11-27
+
+- **Suchfeld auf dem iPhone:** Antippen öffnete die Liste der letzten Suchbegriffe so schnell, dass iOS das Feld
+  nicht aktivierte (kein Cursor, keine Eingabe) – derselbe Fehler wie beim Ordnerfeld (1.0.2.42). Jetzt gilt für
+  alle Listen unter einem Eingabefeld eine gemeinsame Regel: auf Touch-Geräten öffnet die Liste erst, wenn das
+  Feld aktiv ist; mit der Maus sofort. App und Fundus-Seite; künftige Listen nutzen dieselbe Regel.
+
+## v1.0.2.52 — 2026-11-27
+
+- **Trackpad: Zeile federt sofort zurück:** Nach dem Wischen mit zwei Fingern schickt Chrome noch bis zu einer
+  Sekunde lang „Schwung“ nach. Fundus wartete diesen ab, bevor die Zeile an den Mülleimer federte. Jetzt erkennt
+  es das Ausklingen und federt sofort; der restliche Schwung wird geschluckt.
+
+## v1.0.2.51 — 2026-11-27
+
+- **Ordner-Vorschlag aus der Webadresse:** Beim Erfassen mit Webadresse (Lesezeichen-Knopf, Kurzbefehl, Link
+  eingefügt) schlägt das Ordnerfeld den Namen der Website vor, so wie er in der Adresse steht:
+  `www.spiegel.de` → `/Fundus/spiegel`, `www.t-online.de` → `/Fundus/t-online`. Gibt es schon einen Ordner
+  dieses Namens in anderer Schreibweise („Spiegel“, „FAZ“) oder an anderer Stelle, nimmt Fundus diesen. Selbst
+  getippt oder aus der Liste gewählt, bleibt die eigene Wahl. Ohne Webadresse (Notiz, Dokument): wie bisher der
+  zuletzt benutzte Ordner.
+
+## v1.0.2.50 — 2026-11-27
+
+- **MiniMark 1.3.8.15 übernommen** (unverändert aus dem MiniMark-Chat): Der Kopfbereich eines Clips wird jetzt
+  auf allen Wegen erkannt – auch per Mail weitergeleitet (Byte-Order-Mark, Windows-Zeilenenden); beim Sichern
+  bleibt die Datei, wie sie war. Dazu Desktop-App mit Electron 45.5.0.
+
+## v1.0.2.49 — 2026-11-27
+
+- **Zeile federt zum Mülleimer zurück:** Weiter als bis zum Mülleimer geschoben, gibt die Zeile nur noch zäh nach
+  (wie ein Gummiband) und federt beim Loslassen genau bis an den Mülleimer zurück – mit Finger, Maus und
+  Trackpad. Endet das Ziehen auf ungewöhnliche Weise (Loslassen außerhalb, Browser bricht ab, Fenster verliert
+  den Fokus), federt sie trotzdem zurück statt stehen zu bleiben.
+
+## v1.0.2.48 — 2026-11-27
+
+- **Clip zum Löschen auch mit dem Trackpad zur Seite schieben:** Mit zwei Fingern nach links über einen Clip
+  wischen schiebt die Zeile zur Seite und zeigt den Mülleimer (wie in Mail auf dem Mac); nach rechts schiebt sie
+  zurück. Ziehen mit gedrückter Maustaste geht weiterhin.
+
+## v1.0.2.47 — 2026-11-27
+
+- **Hinweis bei veraltetem Kurzbefehl oder Lesezeichen-Knopf:** Beide senden jetzt die Version ihres Codes mit.
+  Kommt ein Clip von einem älteren Stand, erscheint über dem Erfassen-Dialog ein kleines Popup: beim iPhone-
+  Kurzbefehl mit „Kurzbefehl laden“ und „Später“, beim Lesezeichen-Knopf mit kurzer Anleitung. Nur wenn sich
+  der Code wirklich geändert hat (geänderte Kommentare zählen nicht). Kurzbefehle und Knöpfe von vor dieser
+  Version gelten als veraltet – einmal neu einrichten, dann ist Ruhe bis zur nächsten echten Änderung.
+
+## v1.0.2.46 — 2026-11-27
+
+- **Zurückwischen aus Dokumenten und Clips:** Ein geöffnetes Dokument (auch in MiniMark) schließt mit
+  - Touch: vom linken Rand nach rechts wischen – die Ansicht folgt dem Finger;
+  - Trackpad: mit zwei Fingern nach rechts wischen, wie „Zurück“ in Chrome.
+  Wie der Zurück-Pfeil: bei ungesicherten Änderungen kommt erst die Nachfrage. App und Fundus-Seite. Solange ein
+  Dokument offen ist, ist das eigene Zurückwischen des Browsers aus (sonst ginge es doppelt zurück).
+
+## v1.0.2.45 — 2026-11-27
+
+- **Erfassen-Knopf: Zähler oder Sekunden, nicht beides:** Beim Umwandeln der Bilder („2 von 2“) und beim
+  Hochladen mehrerer Dateien („1/3 · …“) zeigt der Knopf keine Sekunden mehr; die Sekunden laufen nur beim
+  Speichern des Clips.
+
+## v1.0.2.44 — 2026-11-27
+
+- **Löschen klappt beim ersten Mal:** Der Löschauftrag an Nextcloud lief ohne die Absicherung, die alle anderen
+  Anfragen der App haben. War das Sicherheitszeichen der Sitzung gerade veraltet oder wurde die Anmeldung gerade
+  erneuert, scheiterte der erste Versuch. Jetzt holt Fundus dann ein frisches Zeichen und versucht es erneut
+  (App: bis zur stillen Neuanmeldung, wie bei der Suche; Fundus-Seite: mit frischem Zeichen).
+
+## v1.0.2.43 — 2026-11-27
+
+- **Mini-Seite statt Symbol bei Clips ohne Bild:** In der Liste (App und Fundus-Seite) zeigt ein Clip ohne Bild
+  jetzt eine kleine weiße Seite mit seinem Titel und dem Anfang des Textes statt des „CLIP“-Symbols. Gilt sofort
+  auch für alle vorhandenen Clips; ebenso, wenn ein Vorschaubild nicht geladen werden kann.
+
+## v1.0.2.42 — 2026-11-27
+
+- **Löschen über den Mülleimer:** Einen Clip nach links ziehen schiebt die Zeile zur Seite und zeigt einen roten
+  Mülleimer. Erst ein Tipp/Klick darauf fragt in einem kleinen Popup daneben „Clip löschen?“ – „Löschen“ legt
+  ihn in den Papierkorb. Tipp woanders hin oder „Abbrechen“: die Zeile gleitet zurück. Der große Dialog entfällt.
+- **Ordnerfeld auf dem iPhone:** Antippen öffnete die Liste der zuletzt benutzten Ordner so schnell, dass iOS das
+  Feld nicht mehr aktivierte (kein Cursor, keine Eingabe). Auf Touch-Geräten öffnet die Liste jetzt erst, wenn
+  das Feld aktiv ist.
+- **Kurzbefehl: zurück zum Artikel über seine Adresse:** Nach dem Erfassen springt Fundus direkt zur Adresse des
+  Artikels zurück (statt „Zurück“ im Verlauf, das nach einer Anmeldeseite danebengehen konnte).
+- **Spiegel-Titelbild:** Trägt das Vorschaubild der Seite eine eigene Kennung in der Adresse (Spiegel), zählt
+  nur noch ein Bild mit derselben Kennung als „schon vorhanden“. Vorher galt das Heft-Cover aus dem
+  Werbekasten als Titelbild, und das echte Titelbild fehlte.
+
+## v1.0.2.41 — 2026-11-27
+
+- **Löschen ohne Warten im Dialog:** Nach „Löschen“ schließt sich die Nachfrage sofort; die Liste wird grau, bis
+  der Clip gelöscht und die Liste neu geladen ist (App und Fundus-Seite).
+
+## v1.0.2.40 — 2026-11-27
+
+- **Clips durch Ziehen nach links löschen:** In der Liste (App und Fundus-Seite) einen Clip mit dem Finger oder
+  mit gedrückter Maustaste nach links ziehen – dahinter erscheint rot „Löschen“. Weiter als ein Drittel der
+  Zeile und loslassen: Nachfrage „Clip löschen?“, dann kommt der Clip in den Papierkorb von Nextcloud (dort
+  wiederherstellbar). Kürzer gezogen oder „Abbrechen“: die Zeile gleitet zurück. Ziehen öffnet den Clip nicht;
+  nach oben/unten scrollt die Liste wie bisher.
+
+## v1.0.2.39 — 2026-11-27
+
+- **Dateien mit Datum in der Zukunft nicht mehr bei jeder Installation nachgeholt:** Das Nachholen nach einem
+  Update („Änderungen seit …“) nahm auch Dateien, deren Änderungsdatum in der Zukunft liegt (Kamera mit falsch
+  gestellter Uhr, z. B. Insta360-Videos vom „02.12.2026“). Sie kamen bei jedem Update in die Warteschlange,
+  obwohl sich nichts geändert hatte. Jetzt zählen nur Daten bis eine Stunde nach jetzt.
+
+## v1.0.2.38 — 2026-11-27
+
+- **Kurzbefehl-Knopf auch auf der Fundus-Seite:** Im Fenster „Lesezeichen-Knopf“ der Fundus-Seite (und ebenso im
+  gleichen Blatt der App) steht jetzt „iPhone-Kurzbefehl „In Fundus erfassen“ laden“ – wie im Konto-Menü der App.
+
+## v1.0.2.37 — 2026-11-26
+
+- **Kein „hängender“ Fortschritt bei 99 % mehr:** Warten nur noch wenige Dateien (bis 20 – gerade gespeichert
+  oder geändert, kommen beim nächsten Hintergrundlauf dran), zeigen App und Fundus-Seite keinen Fortschritt.
+- **`occ fundus:status <user>`** listet bei bis zu 20 wartenden Dateien jede einzeln: Schritt (Name/Inhalt),
+  seit wann, Versuche, Herkunft und Pfad – so ist sichtbar, was wartet und ob es wirklich hängt.
+- **Clips auf der Fundus-Seite nicht mehr unten abgeschnitten:** Die Zeile ist jetzt wirklich doppelt so hoch
+  (Bild und drei Textzeilen ganz sichtbar).
+
+## v1.0.2.36 — 2026-11-26
+
+- **Titelbild fehlte (Tagesspiegel):** Fundus nahm das Vorschaubild der Seite nicht in den Clip, wenn dessen
+  Dateiname irgendwo im Text vorkam („…/merz.jpeg“ – und „Merz“ steht im Artikel) oder wenn am Anfang nur ein
+  Platzhalter-Bild stand, das später ohnehin wegfällt. Jetzt zählt der Dateiname nur in Bildadressen, und nur
+  echte Bilder gelten als schon vorhandenes Titelbild.
+
+## v1.0.2.35 — 2026-11-26
+
+- **iPhone-Kurzbefehl direkt aus der App laden:** Das Update-Skript signiert den Kurzbefehl am Mac und lädt ihn
+  mit der App auf den Server. Auf dem iPhone steht im Konto-Menü der Fundus-App „iPhone-Kurzbefehl „In Fundus
+  erfassen“ laden“ – antippen, „Kurzbefehl hinzufügen“. Kein AirDrop, nichts mehr in „Downloads“.
+
+## v1.0.2.34 — 2026-11-26
+
+- **Kurzbefehl kommt fertig signiert vom Update-Skript:** `update_fundus.sh` erzeugt den iPhone-Kurzbefehl
+  „In Fundus erfassen“ am Mac selbst, signiert ihn und legt ihn in „Downloads“ (zeigt ihn im Finder) – nur wenn
+  er sich geändert hat. Danach nur noch per AirDrop aufs iPhone. Der Knopf „Kurzbefehl laden“ und das Signieren
+  von Hand entfallen.
+
+## v1.0.2.33 — 2026-11-26
+
+- **Kurzbefehl „In Fundus erfassen“ für iPhone und iPad:** Im Teilen-Menü von Safari erfasst er die Seite so, wie
+  du sie siehst – wie der Lesezeichen-Knopf am Mac (auch angemeldete Seiten, Markierung, weitere Seiten eines
+  Artikels). Der Erfassen-Dialog öffnet sich im selben Tab; nach „Fertig“ oder „Abbrechen“ geht es zurück zum
+  Artikel. Laden über „Kurzbefehl laden“ beim Lesezeichen-Knopf (App und Fundus-Seite), am Mac einmal signieren,
+  per AirDrop aufs iPhone (Anleitung in INSTALL.md).
+
+## v1.0.2.32 — 2026-11-26
+
+- **Listeneintrag unter der Maus mit goldenem Rand:** In App und auf der Fundus-Seite bekommt der Eintrag, über
+  dem die Maus steht, einen dünnen goldenen Rahmen (nichts verschiebt sich; auf Touch-Geräten nicht).
+
+## v1.0.2.31 — 2026-11-26
+
+- **Keine Bild-Dateinamen mehr im Suchtext:** Bildbeschreibungen, die nur ein Dateiname oder Code sind
+  („26C0326_004“, „foto.jpg“), kommen nicht mehr in den Suchtext und damit nicht mehr in die Vorschauzeilen der
+  Liste. Echte Beschreibungen bleiben; Zeichen wie „&#95;“ werden aufgelöst. Clips werden einmalig neu gelesen.
+- **Leerzeichen in zusammengesetzten Überschriften:** Besteht die Überschrift einer Seite aus Dachzeile und
+  Titel („Neu, stark, effizient und teuer“ + „Mercedes-Benz …“), kommt beim Erfassen ein Leerzeichen dazwischen.
+
+## v1.0.2.30 — 2026-11-26
+
+- **Erfassen-Knopf nach dem Umwandeln:** Sind alle Bilder umgewandelt, zeigt der Knopf wieder „Der Clip wird
+  gespeichert …“ mit den Sekunden, statt bei „8 von 8“ stehen zu bleiben. Der Mittelpunkt vor den Sekunden
+  (1.0.2.29) ist wieder weg.
+
+## v1.0.2.29 — 2026-11-26
+
+- **Sekunden im Erfassen-Knopf abgesetzt:** Die mitlaufende Zeit steht jetzt nach einem Mittelpunkt
+  („Bilder werden umgewandelt … 8 von 8 · 5 s“, ebenso beim Sichern).
+
+## v1.0.2.28 — 2026-11-26
+
+- **Bilder zuerst als JPEG/PNG anfordern:** Beim Abholen von Bildern bittet der Server jetzt ausdrücklich um
+  JPEG oder PNG statt WebP/AVIF. Viele Bildserver liefern dann gleich ein Format, das der Server selbst
+  verkleinern kann – die Umwandlung im Browser wird seltener nötig. Kommt trotzdem WebP/AVIF, bleibt es bei der
+  Umwandlung im Browser (1.0.2.27).
+
+## v1.0.2.27 — 2026-11-26
+
+- **WebP-Bilder kommen jetzt auch in den Clip:** Was der Server nicht umwandeln kann (WebP, AVIF – auf Jos Server
+  fehlt beides), wandelt nach dem Sichern der Browser um: Der Erfassen-Dialog holt jedes solche Bild über den
+  Server, verkleinert es (höchstens 1200 × 1600, auf weißem Grund) und bettet es als JPEG in den Clip ein. Der
+  Knopf zeigt dabei „Bilder werden umgewandelt … 1 von 3“. Was nicht klappt, behält seine Web-Adresse.
+  App und Fundus-Seite; der Lesezeichen-Knopf bleibt unverändert.
+
+## v1.0.2.26 — 2026-11-26
+
+- **Vorschau-Fehler aus 1.0.2.25 behoben:** Die Vorschau nahm das erste Bild überhaupt – stand vorn eines, das nur
+  als Web-Adresse im Clip ist (z. B. bei Spiegel), verdrängte es das eigene Bild. Jetzt wieder zuerst das erste
+  eigene Bild des Clips; nur ein Clip ganz ohne eigenes Bild nimmt eines aus dem Web. Vorhandene Clips liest der
+  nächste Indexlauf dafür noch einmal neu.
+
+## v1.0.2.25 — 2026-11-26
+
+- **Vorschau auch für Bilder, die im Web geblieben sind:** Konnte der Server ein Bild nicht umwandeln (WebP bei
+  n-tv), steht im Clip seine Web-Adresse – die Liste zeigte dann keine Vorschau. Jetzt lädt der Browser diese
+  Vorschau direkt von der Seite. Vorhandene Clips liest der nächste Indexlauf dafür einmal neu.
+- **Zeitmessung genauer:** Die Dauer-Zeile nennt jetzt auch „Datei“ (Schreiben des Clips in Nextcloud). Der Clip
+  wird dabei nicht mehr zweimal eingelesen.
+- `occ fundus:status` zeigt, welche Bildformate der Server umwandeln kann (GD, ImageMagick; WebP, AVIF, HEIC).
+
+## v1.0.2.24 — 2026-11-26
+
+- **Bilder nur noch im Clip selbst:** Fundus legt keine Originale mehr im versteckten Ordner `.pictures` ab. Die Bilder
+  stehen verkleinert (höchstens 1200 × 1600 Pixel) direkt in der Markdown-Datei – der Clip ist vollständig und auch
+  in Obsidian und anderen Programmen mit Bildern lesbar, und beim Löschen eines Clips bleibt nichts zurück.
+  Bilder, die der Server bisher nicht verkleinern konnte (WebP u. Ä.), wandelt er jetzt mit ImageMagick um, falls
+  vorhanden; kleine SVG-Grafiken kommen unverändert hinein. Geht beides nicht, bleibt die Web-Adresse des Bildes.
+- **Aufräumen alter Bilddateien:** `nextcloud.occ fundus:tidy-pictures <Benutzer>` listet Bilddateien in
+  `.pictures`-Ordnern, auf die kein Clip mehr verweist; mit `--delete` werden sie gelöscht (leere `.pictures`-Ordner
+  auch). Bilder, die ein Clip noch als Datei verwendet, bleiben.
+
+## v1.0.2.23 — 2026-11-26
+
+- **Mehrseitige Artikel in einem Clip** (z. B. Golem): Fundus erkennt die weiteren Seiten eines Artikels (Links wie
+  „…-2.html“, „?page=2“, „/seite-2/“ oder „nächste Seite“) und hängt ihren Haupttext samt Bildern an, jede Seite
+  unter einer Zwischenüberschrift (der Seitentitel aus dem Inhaltsverzeichnis, sonst „Seite 2“). Die Liste der
+  eigenen Seiten des Artikels fällt dabei weg. Höchstens 10 Seiten.
+  - **Lesezeichen-Knopf:** lädt die weiteren Seiten selbst im Browser – mit deiner Anmeldung, also auch hinter
+    einer Bezahlschranke. **Dafür den Knopf einmal neu in die Lesezeichenleiste ziehen** (Konto-Menü der App oder
+    Knopf unten auf der Fundus-Seite; den alten löschen).
+  - **Nur Adresse eingegeben (App, Fundus-Seite):** der Server holt die weiteren Seiten (ohne Anmeldung).
+
+## v1.0.2.22 — 2026-11-26
+
+- **Jeder Treffer zeigt, wo er passt:** Fundus findet Wörter auch in anderer Form („strasse“ → „Straße“, „haus“
+  → „Häuser“, halb getippt „Häu“ → „Häuser“). Markiert wurde bisher aber nur das getippte Wort – stand es so nicht
+  im Text, war in der Liste und in der geöffneten Datei nichts markiert. Jetzt liefert die Suche zu jedem Treffer
+  die Wörter mit, über die er gefunden wurde; sie werden in Titel, Textauszug, MiniMark, PDF und Textanzeige
+  markiert, und der Textauszug zeigt die Stelle.
+
+## v1.0.2.21 — 2026-11-26
+
+- **Filter in der App reagieren sofort:** Ein Tipp auf Art, Sortierung, Ordner oder Zeitraum zeigt sich gleich am
+  Knopf; gesucht wird erst beim Schließen des Filters („Treffer anzeigen“ bzw. Esc) – einmal für alle Änderungen.
+  Vorher lief nach jedem Tipp eine Suche, und der Knopf wechselte erst, wenn sie fertig war.
+- **Keine Treffer mehr über Wortähnlichkeit:** „heise“ fand auch Texte mit „heißt“ – Fundus verglich den
+  Wortstamm („heis“) als Wortanfang und „heißt“ beginnt so („heiss“). Den Wortstamm als Wortanfang nimmt Fundus
+  jetzt nur noch, wenn das Wort gerade erst getippt wird („Häu“ findet weiter „Haus“). Ein vollständiges Wort
+  findet seine Formen („Häuser“ → „Haus“) und Wörter, die mit ihm selbst beginnen („heise“ → „heise.de“).
+
+## v1.0.2.20 — 2026-11-26
+
+- **Fortschrittsanzeige „Dateien erfassen“ ohne Phantom-Rest:** Sie verglich mit Nextclouds Dateizahl, die auch
+  absichtlich ausgelassene Dateien (Ausschlussliste) enthält – rund 5.000 bei Jo. Darum kam sie nie auf 100 %, und
+  sobald ein paar Dateien warteten, stand dort „noch etwa 9 Tage“. Jetzt: erfasst von (erfasst + wartend).
+- `occ fundus:status`: Zeit des letzten Hintergrundlaufs in der eingestellten Zeitzone (vorher UTC – sah eine
+  Stunde zu alt aus); ein unbekannter Benutzername wird gemeldet statt „0 Dateien“ zu zeigen.
+
+## v1.0.2.19 — 2026-11-26
+
+- **Fundus-Seite in Nextcloud: Bedienelemente wieder da** (Fehler seit 1.0.2.0, beim Entfernen der Mappen mit
+  weggefallen): MiniMark-Fenster schließt wieder mit × und Esc (mit Rückfrage bei Ungesichertem), der Pfeil öffnet
+  es im eigenen Tab, „Ohne Sichern schließen / Weiter bearbeiten“ funktionieren; die × in Ordner, Tag, Von, Bis
+  leeren das Feld wieder; „Ausschlüsse“ öffnet wieder; Links aus MiniMark auf andere Dateien öffnen wieder.
+
+## v1.0.2.18 — 2026-11-26
+
+- **Clip-Zeilen immer genau doppelt so hoch** wie normale Einträge (App und Fundus-Seite). Lange Titel werden
+  gekürzt (App: höchstens 2 Zeilen, Fundus-Seite: 1 Zeile), Ort in einer Zeile, darunter der Text.
+- **Erfassen zeigt, wo die Zeit bleibt:** Dauert das Sichern 3 s oder länger, steht unter „Gesichert in …“ eine
+  Zeile wie „Dauer 30 s: Senden 3 s · Bilder 22 s · Seite 1 s · Index 2 s · Rest 2 s“ (auch im Nextcloud-Protokoll).
+- **Bilder gleichzeitig laden:** Der Server holte die Bilder einer Seite eins nach dem anderen – bei 10 Bildern
+  dauerte das Erfassen entsprechend lange. Jetzt holt er bis zu 8 gleichzeitig (über Nextclouds eigenen
+  Web-Zugriff, mit denselben Grenzen: 8 s je Bild, 20 s insgesamt).
+- Ein neuer Clip wird nicht mehr zweimal in den Index gelesen (seit 1.0.2.11 tat das schon das Datei-Ereignis).
+
+## v1.0.2.17 — 2026-11-26
+
+- **Kein Autorenfoto als Titelbild mehr:** Fotos der Autoren (im Autorenkasten oder als Link auf die Autorenseite),
+  Avatare und kleine Symbole (höchstens 150 Pixel laut Seite) kommen nicht mehr in den Clip. Bei t-online wurde das
+  Foto der Autorin sonst zum ersten Bild und damit zur Vorschau; jetzt ist es die Wetterkarte.
+
+## v1.0.2.16 — 2026-11-26
+
+- **MiniMark 1.3.8.13 übernommen** (unverändert aus dem MiniMark-Chat): Eingebettete Bilder mit Titel werden
+  angezeigt – auch in schon erfassten Clips (Spiegel, t-online …).
+- Bilder in neuen Clips behalten ihren Titel wieder (Rücknahme aus 1.0.2.15, auf Jos Wunsch).
+
+## v1.0.2.15 — 2026-11-26
+
+- **Bilder in Clips wieder sichtbar (t-online, Spiegel …):** Fundus schrieb an Bilder einen Titel (dieselbe
+  Beschreibung noch einmal). MiniMark kann ein eingebettetes Bild mit Titel nicht anzeigen. Neue Clips bekommen
+  keinen Titel mehr an Bildern; für vorhandene liegt ein Prompt an den MiniMark-Chat bei.
+- **Erfassen schneller:** Bilder werden nacheinander geladen; ein hängendes Bild hielt bis zu 15 s auf. Jetzt
+  höchstens 8 s je Bild (5 s für den Verbindungsaufbau) und 20 s für alle zusammen – danach behalten die übrigen
+  Bilder ihre Web-Adresse.
+
+## v1.0.2.14 — 2026-11-26
+
+- **„Anmeldung abgelaufen“ nach dem Erfassen aus dem Browser – Ursache behoben:** Die Seite, die der
+  Lesezeichen-Knopf aufruft, wird von der gelesenen Seite (heise, Spiegel …) aus angesprochen. Dabei schickt der
+  Browser keine Nextcloud-Cookies mit; Nextcloud legte deshalb eine leere Sitzung an, und deren Cookie ersetzte
+  im Browser die echte Anmeldung – alle offenen Fundus-Fenster waren danach abgemeldet. Diese Seite gibt jetzt
+  keine Cookies mehr zurück.
+- **Stilles Wiederanmelden in der App:** Meldet der Server trotzdem „nicht angemeldet“, meldet sich die App im
+  Hintergrund über das „angemeldet bleiben“ neu an (wie der Knopf „Anmelden“, nur unsichtbar) und versucht es
+  noch einmal. Erst wenn das nicht geht, erscheint die Anmeldeseite.
+
+## v1.0.2.13 — 2026-11-26
+
+- **t-online & Co.: Bilder im Clip sichtbar.** Manche Seiten legen um Bild und Bildunterschrift einen Link, der nur
+  ihre eigene Bildergalerie öffnet. In Markdown geht das nicht – MiniMark zeigte die Bilder als Text. Solche Links
+  fallen jetzt weg (Bild und Unterschrift bleiben), ebenso „Vergrößern“-Symbole. Ein Bild mit echtem Link auf eine
+  andere Seite bleibt verlinkt.
+- **Vorschautext in der Liste ohne Bild-Code:** Statt „![imago images …](…)“ steht nur noch die Bildbeschreibung.
+  Vorhandene Clips liest der nächste Indexlauf dafür einmal neu.
+
+## v1.0.2.12 — 2026-11-26
+
+- **Offene Datei woanders gelöscht** (App und Fundus-Seite): Wird die Datei, die gerade in MiniMark (bzw. in der
+  App-Anzeige) offen ist, gelöscht – in Nextcloud, auf einem anderen Gerät –, schließt Fundus sie innerhalb von
+  etwa 10 Sekunden und meldet „„…“ wurde gelöscht.“ Hat sie ungesicherte Änderungen, bleibt sie offen, und ein
+  roter Hinweis sagt „Diese Datei wurde gelöscht. Sichern legt sie neu an.“ (Antippen blendet ihn aus; nach dem
+  Sichern verschwindet er von selbst.)
+
+## v1.0.2.11 — 2026-11-26
+
+- **Clips und Textdateien sofort in Fundus:** Markdown- und Textdateien (Clips, Notizen …) liest Fundus jetzt
+  gleich beim Anlegen, Ändern, Kopieren oder Zurücklegen aus dem Papierkorb – sie stehen sofort in der Liste,
+  ein in MiniMark gesicherter Clip hat sofort die neue Vorschau. Vorher kam das erst mit dem nächsten
+  Hintergrundlauf (bis etwa 10 Minuten). PDF, Office, Bilder u. Ä. bleiben beim Hintergrundlauf, damit das
+  Hochladen schnell bleibt.
+- **Kopierte Dateien und Ordner** nimmt Fundus jetzt direkt auf (vorher erst bei einer späteren Prüfung).
+- Zurücklegen aus dem Papierkorb: Fundus hört jetzt auf Nextclouds richtiges Ereignis dafür (1.0.2.9 hatte einen
+  falschen Namen; es klappte trotzdem, nur erst beim Hintergrundlauf).
+
+## v1.0.2.10 — 2026-11-26
+
+- Erfassen: Der Knopf zeigt beim Sichern jetzt für alle Arten **„Der Clip wird gespeichert …“** (statt „Lade die
+  Seite …“ bzw. „Speichere …“). Dokumente zeigen weiter den Dateinamen und den Fortschritt.
+
+## v1.0.2.9 — 2026-11-26
+
+- **Aus dem Papierkorb zurückgelegt → wieder in Fundus:** Wird eine Datei oder ein Ordner in Nextcloud aus dem
+  Papierkorb wiederhergestellt, nimmt Fundus sie (bzw. den Ordner mit allem darin) neu auf. Bisher blieben sie
+  unsichtbar, weil Nextcloud dabei kein gewöhnliches Datei-Ereignis meldet.
+
+## v1.0.2.8 — 2026-11-26
+
+- **Spiegel: Titelbild nur noch einmal im Clip.** Das Titelbild aus den Angaben der Seite (seit 1.0.2.4) kommt
+  nur noch dazu, wenn der Artikel am Anfang kein eigenes Bild hat. Spiegel gibt dort eine andere Adresse und
+  Größe an als für das Bild im Artikel, deshalb stand es doppelt drin.
+- **Vorschau auch für WebP-Bilder:** Kann der Server ein Bild nicht selbst verkleinern (WebP u. Ä.), nimmt die
+  Clip-Vorschau Nextclouds eigenes Vorschaubild.
+
+## v1.0.2.7 — 2026-11-26
+
+- **Erfassen zeigt, dass es arbeitet:** Der Knopf „Erfassen“ wird während des Sicherns zu einem Knopf mit
+  drehendem Kreis und Text („Lade die Seite …“, „Sichere …“) und zählt ab 3 Sekunden die Sekunden mit. Er ist
+  dabei gesperrt (ein zweiter Klick tut nichts), sieht aber nicht mehr ausgegraut aus. App und Fundus-Seite.
+- **„Anmeldung abgelaufen“ nach dem Erfassen aus dem Browser:** Fragt Fundus den Server und bekommt „nicht
+  angemeldet“, versucht es jetzt ein drittes Mal nach gut einer Sekunde, bevor es die Anmeldung zeigt. Browser-Tab
+  des Lesezeichens und App-Fenster teilen sich das „angemeldet bleiben“; erneuert der eine es gerade, sieht der
+  andere einen Moment lang abgemeldet aus.
+- „1 Bild übernommen“ statt „1 Bilder übernommen“.
+
+## v1.0.2.6 — 2026-11-26
+
+- **Übersicht der nicht gelesenen Dateien:** Neuer Filter **„Nicht gelesen“** in App und Fundus-Seite (kombinierbar
+  mit den anderen Arten und Ordnern). Er zeigt die Dateien, deren Inhalt Fundus nicht lesen konnte; in der Zeile
+  steht der Grund: zu groß zum Lesen, verschlüsselt, Lesen brach mehrmals ab, ein fehlender Baustein auf dem
+  Server oder „Fehler: …“ mit der Meldung. Der Grund wird ab jetzt gespeichert; bei früher fehlgeschlagenen
+  Dateien steht „Grund unbekannt“, bis sie neu gelesen werden.
+- **Auf dem Server:** `nextcloud.occ fundus:status --failed` listet dieselben Dateien mit Pfad und Grund,
+  `--retry` lässt sie noch einmal lesen.
+
+## v1.0.2.5 — 2026-11-26
+
+- **MiniMark 1.3.8.12 übernommen** (unverändert aus dem MiniMark-Chat): In Fundus bleibt keine Änderung mehr
+  unbemerkt – der Haken („Fertig“) sichert sie, der Zurück-Pfeil fragt nach.
+
+## v1.0.2.4 — 2026-11-26
+
+- **Webseiten erfassen (z. B. heise):** Das Titelbild kommt jetzt mit – auch wenn die Seite es in einem eigenen
+  Bild-Baustein zeigt; fehlt es im Artikeltext, holt Fundus es aus den Angaben der Seite (dasselbe Bild, das
+  beim Teilen in sozialen Netzen erscheint). Ebenso der Vorspann unter der Überschrift. Werbung,
+  Video-Player (samt „Video abspielen“-Bild und Menütexten wie „Wiedergabegeschwindigkeit“), Menüs und
+  versteckte Teile fliegen vorher raus. Bildunterschriften stehen in einer eigenen Zeile unter dem Bild.
+  „Ganze Seite“ behält Navigation und Seitenspalten, nur Werbung und Player fallen weg.
+- **Das Vorschaubild eines Clips folgt seinem Inhalt:** Es ist immer das erste Bild, das im Clip steht
+  (eingebettet oder als Datei daneben). Wird das erste Bild ausgetauscht, gelöscht oder davor eines eingefügt,
+  ändert sich die Vorschau nach dem Sichern mit. Der Server macht das Vorschaubild selbst (quadratisch,
+  Bildmitte). Neue Clips schreiben deshalb kein „image:“ mehr in den Kopf. Vorhandene Clips liest der nächste
+  Indexlauf einmal neu ein.
+
+## v1.0.2.3 — 2026-11-26
+
+- **Lesezeichen-Knopf und offene Fundus-App (Chrome):** Ist ein Fenster der installierten Fundus-App offen,
+  zeigt der Knopf nur noch **„In der Fundus-App erfassen“**. Ein Klick holt das App-Fenster nach vorn, dort
+  öffnet sich der Erfassen-Dialog mit der Seite; der Browser-Tab schließt sich. „Hier im Browser erfassen“
+  bleibt als zweiter Weg. Ohne offene App läuft alles wie bisher im Tab bzw. kleinen Fenster.
+  (Chrome ab Version 139; die App bekommt dafür die Einstellung „vorhandenes Fenster nach vorn holen“ –
+  Chrome übernimmt sie beim nächsten Start der App.)
+- Lesezeichen-Knopf wieder ohne 🗂️ (die Weltkugel davor lässt sich nicht entfernen).
+
+## v1.0.2.2 — 2026-11-26
+
+- **Nach dem Erfassen baut sich die Liste neu auf** – auch mit Suchbegriff, und in allen offenen
+  Fundus-Fenstern dieses Browsers (App, Fundus-Seite), also auch, wenn über den Lesezeichen-Knopf in einem
+  eigenen Fenster erfasst wurde. Vorher erschien der Clip erst nach einer Filteränderung.
+- **Die Liste folgt jeder Änderung:** Der Server merkt sich die Zeit der letzten Änderung (Datei angelegt,
+  geändert, gelöscht – auch in der Nextcloud-Dateiansicht oder auf einem anderen Gerät). App und Fundus-Seite
+  fragen alle 10 Sekunden und beim Zurückkehren nach und bauen die Liste neu auf. Nicht, solange weitere Seiten
+  nachgeladen sind, die Anzeige oder ein Dialog offen ist – dann direkt danach.
+- **Gelöschte Dateien verschwinden zuverlässig:** Vor dem Anzeigen prüft Fundus, ob die Treffer noch
+  existieren; was fehlt (z. B. in den Papierkorb verschoben), fliegt aus Liste und Index.
+
+## v1.0.2.1 — 2026-11-26
+
+- **Bilder gesicherter Seiten:** Die Originale liegen im versteckten Ordner `.pictures/` neben dem Clip (in
+  Fundus und in der Nextcloud-Dateiansicht unsichtbar). Der Clip selbst enthält **verkleinerte Kopien
+  eingebettet** (höchstens 1200 × 1600 Pixel, JPEG) und ist damit für sich vollständig. Das Vorschaubild in
+  der Liste kommt aus dem ersten Original.
+- Eingebettete Bilder landen nicht im Suchindex; Clips werden dafür ganz gelesen (bis 40 MB).
+- Lesezeichen-Knopf heißt jetzt „🗂️ In Fundus erfassen“ – so ist er in der Lesezeichenleiste erkennbar
+  (ein eigenes Symbol erlauben Browser für solche Knöpfe nicht). Zum Übernehmen den Knopf neu in die Leiste ziehen.
+
+## v1.0.2.0 — 2026-11-26
+
+Erfassen neu, wie bei Joplin und Obsidian: **Clips statt Mappen.**
+
+- **Ein Clip = eine Markdown-Datei** im gewählten Ordner, mit Kopfangaben (Titel, Quelle, Autor, Datum,
+  Schlagwörter) – lesbar auch in Obsidian, MiniMark und jedem Texteditor.
+- **Ordner** frei wählbar (zuletzt benutzte oben, Tippen sucht Ordner): ein Name ohne „/“ liegt in `/Fundus`,
+  „/Arbeit/Clips“ genau dort; fehlende Ordner werden angelegt. **Schlagwörter** mit Komma getrennt.
+- **Arten:** Notiz · Link · Auswahl · Vereinfachte Seite (Hauptinhalt) · Ganze Seite · Dokument (hochladen).
+  Bilder gesicherter Seiten landen in `Bilder/` neben dem Clip.
+- **In der Liste** sind Clips doppelt so hoch, mit einem kleinen quadratischen Vorschaubild (erstes Bild des
+  Clips); ohne Bild steht „CLIP“ da. Neuer Filter **„Clip“**.
+- Nach dem Erfassen: „Öffnen“ zeigt den neuen Clip in MiniMark.
+- **Entfernt:** Mappen mit Übersichtsdatei, „MAP“-Einträge, „⋯“ (Umbenennen/Löschen), „Datei verknüpfen“,
+  „+“ an Treffern, „Zur Mappe hinzufügen“. Der Datei-Browser verhält sich wieder wie vor den Mappen.
+- Bereits angelegte Mappen bleiben als normale Ordner und Dateien erhalten.
+- Datenbank: zwei kleine Spalten (Clip-Kennung, Vorschaubild) – beim Update automatisch.
+
+## v1.0.1.6 — 2026-11-26
+
+- **Lesezeichen-Knopf repariert:** Der Dialog blieb leer. Viele Seiten und Nextcloud trennen aus
+  Sicherheitsgründen die Verbindung zum neu geöffneten Fenster, deshalb kam nichts an. Der Knopf schickt die
+  Seite jetzt wie ein Formular an Fundus; Fundus legt sie kurz im Browser ab und öffnet den Dialog damit.
+  Funktioniert auch, wenn der Browser einen Tab statt eines Fensters öffnet.
+  **Den Knopf bitte einmal neu in die Lesezeichenleiste ziehen** (der alte zeigt auf den alten Weg).
+
+## v1.0.1.5 — 2026-11-26
+
+- **Keine Reiter mehr:** Mappen stehen als je ein Eintrag (Abzeichen „MAP“) in der normalen Liste, ihr Inhalt
+  nicht einzeln. Datum = letzte Änderung in der Mappe, danach wird sortiert; bei „Beste Treffer“ stehen
+  Mappen oben. Eine Suche findet die Mappe, wenn ein Wort irgendwo in ihr vorkommt; der Ausschnitt kommt aus
+  der besten Datei darin. „⋯“ (umbenennen, löschen) nur an Mappen. Wer einen Ordner in einer Mappe öffnet,
+  sieht dort den Inhalt wie gewohnt.
+- **Überschriften in Markdown zählen mehr** in der Suche (alle Ebenen, nach dem Titel). Vorhandene
+  Markdown-Dateien werden dafür einmal neu eingelesen.
+- **Lesezeichen-Knopf „In Fundus erfassen“** (Bookmarklet, Mac): Konto-Menü der App bzw. Knopf unten auf
+  der Fundus-Seite → in die Lesezeichenleiste ziehen. Auf einer Seite angeklickt, öffnet er Fundus in einem
+  kleinen Fenster mit der Seite, so wie der Browser sie zeigt (auch hinter Bezahlschranken), und der
+  Markierung als Zitat. „Fertig“ schließt das Fenster.
+- Gesicherte Webseiten bekommen die Überschrift des Artikels als Titel statt des Tab-Titels („… | heise online“).
+
+## v1.0.1.4 — 2026-11-26
+
+- **Reiter „Dateien | Mappen“** oben (App: in der Kopfzeile, Fundus-Seite: vor dem Suchfeld) statt des Knopfs
+  „Mappen“. Suchfeld und Filter wirken im gewählten Bereich. Unter „Mappen“ ohne Suchbegriff und Art: die
+  Mappen selbst (zuletzt benutzte zuerst; Zeitraum und Sortierung gelten). Antippen öffnet die Übersicht in
+  MiniMark. Mit Suchbegriff: Treffer nur aus den Mappen.
+- **Mappe umbenennen und löschen:** „⋯“ an jeder Mappe. Umbenennen ändert Ordner, Übersichtsdatei und deren
+  Überschrift. Löschen braucht ein zweites Tippen und verschiebt die Mappe in den Papierkorb von Nextcloud.
+
+## v1.0.1.3 — 2026-11-26
+
+- **Knopf „Mappen“** – in der App oben neben dem Konto, auf der Fundus-Seite neben „Erfassen“: alle Mappen,
+  die zuletzt benutzten oben, mit Suchfeld. Antippen öffnet die Übersicht der Mappe in MiniMark.
+
+## v1.0.1.2 — 2026-11-26
+
+- **Erfassen meldete immer „Unknown kind“** (Webseite, Link, Notiz …): Der Server gab die Angaben aus dem
+  Dialog nicht weiter. Behoben.
+
+## v1.0.1.1 — 2026-11-26
+
+- **MiniMark 1.3.8.11** übernommen: In Mappen funktionieren Bilder und Links auf Dateien daneben
+  (Seiten/…, Dokumente, ../…). Ein Link öffnet die Datei in Fundus, „Zurück“ führt zur Übersicht.
+
+## v1.0.1.0 — 2026-11-26
+
+Stufe 2 „Erfassen“, Schritt 1: Mappen und Erfassen-Dialog.
+
+- **Mappen:** Eine Mappe ist ein Ordner in `/Fundus/<Name>/` mit der Übersicht `<Name>.md` (neueste Einträge
+  oben: Titel, Datum · Art, Quelle, Notiz; Ausschnitte als Zitat). Geteilt wird über die normale
+  Nextcloud-Ordnerfreigabe.
+- **Erfassen-Dialog** – derselbe in der Fundus-App („+“) und auf der Fundus-Seite in Nextcloud (Knopf
+  „Erfassen“): Mappe wählen (zuletzt benutzte oben, Tippen sucht, neuer Name legt eine neue Mappe an,
+  „Öffnen“ zeigt die Übersicht in MiniMark), Art wählen: Notiz, Link, Ausschnitt, Webseite, Dokument, Datei.
+- **Webseite → Markdown:** Fundus lädt die Seite, behält nur den Hauptinhalt (ohne Menüs/Werbung) und legt
+  ihn als `Seiten/<Titel>.md` ab, die Bilder in `Seiten/Bilder/`. Neue Bausteine `fivefilters/readability.php`
+  und `league/html-to-markdown`; fehlen sie, ist nur „Webseite“ ausgegraut.
+- **Dokument:** wird direkt in die Mappe hochgeladen (mehrere auf einmal möglich).
+- **Datei:** vorhandene Nextcloud-Datei suchen und verknüpfen – sie bleibt, wo sie ist. Auch über „Teilen →
+  Zur Mappe hinzufügen“ in der App und das „+“ an jedem Treffer auf der Fundus-Seite.
+- **Links aus MiniMark** (sobald MiniMark sie meldet): verknüpfte Dateien öffnen in Fundus, „Zurück“ führt
+  zur vorherigen Datei.
+- `update_fundus.sh`: kennt `composer.lock` die neuen Bibliotheken noch nicht, läuft einmal
+  `composer update` statt `install`.
+- Die Bibliotheken der App überlagern Nextclouds eigene nicht mehr (`prepend-autoloader: false`).
+
+## v1.0.0.92 — 2026-11-26
+
+- **Teilen – Datei, die der Browser nicht teilen will** (z. B. Markdown in Chrome auf dem Mac): Statt immer
+  wieder „Teilen wurde nicht erlaubt“ zeigt die Zeile jetzt, dass dieser Browser die Dateiart nicht teilt,
+  und verweist auf die Links.
+
+## v1.0.0.91 — 2026-11-26
+
+- **Fundus-App startete mit 1.0.0.90 nicht** („Fundus ist gerade nicht erreichbar …“): Ein neuer
+  Übersetzungstext enthielt ein Prozentzeichen, an dem Nextclouds Übersetzung scheitert – die App-Seite
+  brach mit einem Serverfehler ab. Text ohne Prozentzeichen, die Prozentzahl wird jetzt eingesetzt.
+
+## v1.0.0.90 — 2026-11-26
+
+- **Teilen in der Fundus-App mit Auswahl**:
+  - „Datei senden“: Die Datei wird nur für diesen Moment vom Server geladen (im Speicher, nichts auf dem
+    Gerät abgelegt) und als echte Datei an das Teilen-Menü gegeben (Nachrichten, Mail, AirDrop …). Mit
+    Fortschritt; braucht das Laden zu lange, wird die Zeile golden („Jetzt senden“) und ein zweites Tippen
+    öffnet das Teilen-Menü (iOS verlangt dafür einen frischen Fingertipp). Nur angeboten bis 200 MB und wenn
+    der Browser Dateien teilen kann.
+  - „Öffentlichen Link senden“: Nextcloud-Freigabelink, öffnet ohne Anmeldung, nur lesen, kein Passwort,
+    2 Tage gültig. Ein passender, noch gültiger Link derselben Datei wird wiederverwendet.
+  - „Internen Link senden“: wie bisher (nur mit Nextcloud-Anmeldung).
+
+## v1.0.0.89 — 2026-11-26
+
+- **Suchverlauf** (App und Nextcloud-Seite): Beim Antippen des Suchfelds bzw. beim Tippen klappt darunter
+  eine Liste früherer Suchbegriffe auf (die letzten 10, beim Tippen nur die passenden). Antippen sucht
+  sofort – die eingestellten Filter bleiben, wie sie sind. × entfernt einen Eintrag, „Verlauf löschen“
+  (zweimal tippen) alle. Gemerkt wird ein Begriff bei Enter, beim Öffnen eines Treffers oder wenn er 3 s
+  mit Treffern stehen bleibt – nicht jedes halb getippte Wort. Am Mac auch mit Pfeiltasten und Enter.
+- Der Verlauf liegt auf dem Server in den Nextcloud-Einstellungen des Kontos (höchstens 30 Begriffe) und
+  ist damit auf allen Geräten gleich.
+
+## v1.0.0.88 — 2026-11-26
+
+- **MiniMark 1.3.8 (10) übernommen** (unverändert aus dem MiniMark-Chat): Beim Lesen in Fundus lädt MiniMark
+  sich nicht mehr selbst neu; ein Update wird beim nächsten Öffnen einer Datei wirksam. Die Startlage
+  (erste Fundstelle) bleibt stehen, bis man selbst scrollt.
+
+## v1.0.0.87 — 2026-11-26
+
+- **MiniMark 1.3.8 (9) übernommen** (unverändert aus dem MiniMark-Chat): Im Lesemodus beginnt das Dokument
+  auf dem iPhone oben, die erste Fundstelle steht im oberen Drittel. In Fundus übernimmt MiniMark neue
+  Versionen selbst (ohne Rückfrage, nie mitten in ungesicherten Änderungen).
+
+## v1.0.0.86 — 2026-11-26
+
+- **MiniMark 1.3.8 (8) übernommen** (unverändert aus dem MiniMark-Chat): Im Lesemodus belegt auf dem iPhone
+  kein grauer Balken mehr den Platz über dem Dokument.
+
+## v1.0.0.85 — 2026-11-26
+
+- **Markdown in der Fundus-App erst zum Lesen**: MiniMark 1.3.8 (7) übernommen (unverändert aus dem
+  MiniMark-Chat). Fundus öffnet Markdown-Dateien jetzt im Lesemodus – nur das Dokument, ohne Tab-, Werkzeug-
+  und Statusleiste, keine Tastatur. Oben neben „Teilen“ ein Stift: schaltet in den normalen
+  Bearbeitungsmodus; dort wird er zum Haken („Fertig“), der sichert und zurück zum Lesen schaltet. Klappt
+  das Sichern nicht, bleibt MiniMark beim Bearbeiten und zeigt den Fehler.
+
+## v1.0.0.84 — 2026-11-26
+
+- **PDF-Fundstellen auf dem iPhone**: Seitenbild und Markierungen füllen jetzt genau denselben Rahmen
+  der Seite. Vorher bemaß Safari das Seitenbild anders als den Rahmen, die Markierungen rutschten nach
+  unten weg, je weiter unten auf der Seite, desto mehr.
+
+## v1.0.0.83 — 2026-11-26
+
+- **Fortschrittsanzeige stimmt wieder** (App und Nextcloud-Seite): Die mitlaufende Zahl zwischen zwei
+  echten Zählungen konnte weit vorauslaufen (bis 100 %) und blieb dann stehen. Das Tempo wird jetzt über
+  mindestens 20 s gemessen, die Vorschau läuft höchstens ~45 s voraus und wird zurückgenommen, wenn sie zu
+  weit war. Die zugeklappte Zeile zeigt denselben Stand wie die aufgeklappte.
+- **PDF-Fundstellen**: Markierung immer an der Schriftzeile ausgerichtet (manche PDFs, z. B. aus der
+  MiniMark-Seitenansicht, setzten sie eine Zeile zu tief); Teile eines Treffers in einer Zeile werden zu
+  einer Markierung zusammengefasst statt vieler kleiner.
+
+## v1.0.0.82 — 2026-11-25
+
+- **MiniMark 1.3.8 (6) übernommen** (unverändert aus dem MiniMark-Chat): Markdown-Dateien aus einer Suche
+  zeigen jetzt ebenfalls alle Fundstellen markiert, springen zur ersten und haben die Leiste „⌃ 3 / 12 ⌄“.
+
+## v1.0.0.81 — 2026-11-25
+
+- **PDF-Fundstellen sitzen genauer** (Fundus-App): Die Markierung wird jetzt mit der Schriftbreite des
+  Textes vermessen statt gleichmäßig auf die Buchstaben verteilt, die Höhe kommt aus den Schriftmaßen.
+  Markierungen, die keinen Sinn ergeben (außerhalb der Seite, unsichtbarer Text), werden weggelassen.
+
+## v1.0.0.80 — 2026-11-25
+
+- **Suchbegriff in der geöffneten Datei anspringen** (Fundus-App): Wurde ein PDF oder eine Textdatei über
+  eine Suche gefunden, markiert die App alle Fundstellen (gelb, die aktuelle orange) und springt zur ersten.
+  Unten eine Leiste „⌃ 3 / 12 ⌄“ mit Tasten zum Antippen; mit Tastatur auch Enter / Shift+Enter. Bei PDFs
+  wird Seite für Seite gesucht, die Anzahl wächst dabei („3 / 12+“). Markiert werden dieselben Wörter und
+  Wortformen wie in der Trefferliste. Beim Vergrößern bleibt die aktuelle Fundstelle im Blick.
+- Markdown: Fundus gibt MiniMark die Suchwörter mit (`&find=…`); markiert wird, sobald MiniMark das
+  unterstützt (Prompt für den MiniMark-Chat liegt bei).
+
+## v1.0.0.79 — 2026-11-25
+
+- **Lebendigere Fortschrittsanzeige** (Nextcloud-Seite und App): Zwischen zwei echten Zählungen (alle ~30 s)
+  zählen die Zahlen und Balken sekündlich im zuletzt gemessenen Tempo weiter – eine Vorhersage, die jede
+  echte Zählung korrigiert. Sie läuft höchstens ~45 s voraus und zählt nie rückwärts (außer die echte Zahl
+  sinkt, z. B. nach neuen Ausnahmen).
+
+## v1.0.0.78 — 2026-11-25
+
+- **Fundus-Seite in Nextcloud lädt sich nach einem Update selbst neu** (wie die App), sobald der Server
+  eine neuere Version meldet – nicht während MiniMark ungespeicherte Änderungen hat. Eine Seite, die über
+  ein Update hinweg offen blieb, lief sonst mit dem alten Programm weiter; eine Seite von vor 1.0.0.70 rief
+  dabei eine entfernte Schnittstelle auf und ihre Fortschrittsanzeige blieb stehen.
+
+## v1.0.0.77 — 2026-11-25
+
+- **Entwickler-Ordner werden ausgelassen** (Standard-Ausnahmen): `node_modules`, `bower_components`, `vendor`,
+  `__pycache__`, `venv`, `site-packages`, `Pods`, `DerivedData`, `*.framework` – fremde oder erzeugte
+  Programmdateien, die man nicht über Fundus sucht (`.git` u. ä. waren als versteckte Ordner schon
+  ausgenommen). Wer die Ausnahmen schon einmal selbst gespeichert hat, bekommt den Block einmalig
+  angehängt. Bereits erfasste Einträge daraus werden beim nächsten Lauf aus dem Index und der
+  Warteschlange entfernt. Einzelne Zeilen lassen sich unter „Ausnahmen …“ wieder löschen.
+
+## v1.0.0.76 — 2026-11-25
+
+- **MySQL-Speicher für Tabellen automatisch:** install_fundus.sh prüft `innodb_buffer_pool_size` und erhöht
+  ihn einmalig und dauerhaft (`SET PERSIST`) auf 2 GB (Server ab 8 GB RAM) bzw. 1 GB (ab 4 GB); nie kleiner.
+  Der Snap-Standard von 128 MB war der Hauptgrund für das langsame Einlesen.
+- Neue **README.md** mit Abschnitt „Server-Einstellungen / MySQL-Speicher“ (Hintergrund, Messwerte,
+  Befehle von Hand, Rücknahme); Hinweis in INSTALL.md.
+
+## v1.0.0.75 — 2026-11-25
+
+- **Wortverzeichnis nach Datei geordnet (MySQL):** Die Tabelle „welches Wort steht in welcher Datei“ war nach
+  Wörtern sortiert. Jede Datei mit 500 Wörtern schrieb so an 500 verstreute Stellen einer 2,3-Millionen-
+  Zeilen-Tabelle, und vor dem Neu-Einlesen wurde ebenso verstreut gelöscht – zufällige Plattenarbeit für
+  jede Datei (gemessen: 85 von 100 Sekunden „Speichern“). Jetzt liegen die Wörter einer Datei beieinander.
+  Gesucht wird über einen zusätzlichen Index – die Suche bleibt gleich schnell.
+  Einmaliger Umbau der Tabelle beim Update (einige Minuten).
+- `fundus:index` zeigt das Speichern aufgeteilt: Wörter nachschlagen, alte Einträge löschen, Eintrag
+  schreiben, Wortverzeichnis schreiben.
+
+## v1.0.0.74 — 2026-11-25
+
+- **Inhalte deutlich schneller indizieren:** Fundus speichert jetzt 25 Dateien (höchstens 10 Sekunden Arbeit)
+  mit einem einzigen Datenbank-Abschluss statt drei bis vier je Datei. Jeder Abschluss wartet, bis die
+  Platte ihn wirklich geschrieben hat; auf dem RAID war das der größte Teil der Zeit (gemessen: rund ein
+  Drittel der Zeit wartete der Server auf die Platte, kleine Dateien brauchten bis zu 9 s). Stirbt ein Lauf
+  mitten im Stapel, wird der Stapel vollständig zurückgenommen und später neu gelesen.
+- `fundus:index` zeigt in den 100er-Zeilen zusätzlich die Zeit für die Abschlüsse („commit“).
+
+## v1.0.0.73 — 2026-11-25
+
+- **Verschlüsselte PDFs mit leerem Passwort werden gelesen** – typisch für gekaufte Zeitschriften („Kopie
+  lizensiert an …“, z. B. Pilot und Flugzeug). Fundus entschlüsselt sie in eine Arbeitskopie nur zum Lesen
+  (RC4 40/128 Bit, AES-128, AES-256 nach PDF-Standard), das Original bleibt unverändert, die Kopie wird
+  sofort gelöscht. PDFs, die ein echtes Passwort brauchen, bleiben „nicht lesbar“. Keine neue Abhängigkeit.
+- Einmalig werden alle PDFs, deren Inhalt bisher nicht lesbar war, erneut gelesen.
+
+## v1.0.0.72 — 2026-11-25
+
+- `fundus:index -m`: die Minuten zählen erst, wenn der Lauf arbeitet (nicht schon beim Warten auf Cron).
+- Messung genauer: je Datei die Zeit fürs Finden, Lesen und Speichern (`-v`), in den 100er-Zeilen die Summen.
+
+## v1.0.0.71 — 2026-11-25
+
+- **Sonderzeichen in Texten repariert** („Ã–sterreich“, „â‚¬“, „Â»“ statt „Österreich“, „€“, „»“). Ein einziges
+  ungültiges Byte im gelesenen Text (häufig in PDFs) ließ Fundus den ganzen Text als altes
+  Windows-Format umdeuten. Jetzt werden nur die ungültigen Bytes umgewandelt, alles andere bleibt.
+- Einmalig werden alle Einträge mit so verstümmelten Zeichen neu gelesen.
+
+## v1.0.0.70 — 2026-11-25
+
+- **Nur noch ein Einlese-Weg: im Hintergrund.** Die Fundus-Seite in Nextcloud liest keine Dateien mehr selbst
+  ein (sie tat es in 12-Sekunden-Anfragen ohne Pause und hielt damit alle anderen Indexer ab). Sie zeigt nur
+  noch den Fortschritt: „Liest im Hintergrund …“ oder „Wartet auf den nächsten Hintergrundlauf …“.
+  „Neu einlesen“ stellt die Dateien in die Warteschlange.
+- **Sperre der Datenbank:** „Ein Indexer zur Zeit“ ist jetzt eine Sperre von MySQL/PostgreSQL selbst. Stirbt
+  ein Lauf, ist sie im selben Moment frei (vorher bis zu 2 Minuten bzw. 1 Stunde).
+- **`occ fundus:index` wartet** auf einen laufenden Cron-Durchgang (höchstens 10 Minuten, `-w`) und
+  übernimmt dann, statt abzubrechen.
+- **Messung eingebaut:** `fundus:index` schreibt alle 100 Dateien Tempo (Dateien/Minute), langsamste Datei
+  mit Dauer und Art sowie die Verteilung der Arten. Dateien über 30 Sekunden stehen im Nextcloud-Protokoll.
+- **PDF-Hilfsprozess** startet mit denselben PHP-Einstellungen wie Nextcloud. Kann er aus einem anderen
+  Grund als Speicher/Zeit nicht lesen, liest Fundus das PDF direkt – ein PDF wird nie nur wegen des
+  Hilfsprozesses als „nicht lesbar“ markiert (Fehler aus 1.0.0.68).
+
+## v1.0.0.69 — 2026-11-25
+
+- **PDFs aus Elsevier-Zeitschriften (und ähnliche) werden jetzt gelesen.** Ursache des Speicherüberlaufs war
+  ein Fehler in der PDF-Bibliothek: Steht in einer Schrift-Übersetzungstabelle das Listenende direkt vor
+  dem Abschlusswort (ohne Leerzeichen), erkennt sie den Eintrag nicht, liest Bruchstücke als riesige
+  Zeichenbereiche (bis zu 3,6 Milliarden Zeichen) und läuft über. Fundus lädt jetzt eine korrigierte Kopie
+  dieses Teils der Bibliothek (tools/pdf_font_fix.php; die Bibliothek selbst bleibt unverändert).
+- Einmalig werden alle PDFs, deren Inhalt bisher nicht lesbar war, erneut gelesen.
+
+## v1.0.0.68 — 2026-11-25
+
+- **Indizierung stand still – behoben.** Ursache: einzelne PDFs ließen die PDF-Bibliothek mehr als 1 GB
+  Speicher anfordern; PHP brach den ganzen Cron-Lauf ab. Danach blieb Fundus' „ein Indexer zur Zeit“-Sperre
+  bis zu einer Stunde liegen, und die folgenden Läufe taten nichts.
+  - PDFs werden jetzt (bei Cron und occ) in einem eigenen kleinen Prozess gelesen (tools/pdf_text.php,
+    höchstens 90 s). Scheitert er, wird nur dieses PDF als „Inhalt nicht lesbar“ markiert – nach Namen
+    bleibt es auffindbar –, und es geht mit der nächsten Datei weiter.
+  - Die Sperre ist jetzt eine „Ausleihe“ mit Ablaufzeit, die während der Arbeit erneuert wird: Stirbt ein
+    Lauf, ist sie nach spätestens 2 Minuten frei.
+
+## v1.0.0.67 — 2026-11-25
+
+- **Inhalte schneller indizieren:** Dateien auf der lokalen Platte (RAID) werden jetzt direkt dort gelesen,
+  statt sie vorher in eine Arbeitskopie zu kopieren (PDFs, Office-Dateien, der Anfang jedes Fotos). Office-
+  Dateien werden dabei ausdrücklich nur lesend geöffnet. Solange noch Namen erfasst werden, bekommen die
+  Inhalte jetzt die Hälfte jedes Laufs statt eines Viertels.
+
+## v1.0.0.66 — 2026-11-25
+
+- **iPhone: keine Anmeldung bei jedem Start mehr.** Beim Start meldet Nextcloud dich über das „angemeldet
+  bleiben“-Cookie wieder an – und erneuert es dabei. Die App schickte gleich mehrere Anfragen auf einmal;
+  nur die erste kam mit dem Cookie durch, die anderen sahen „abgemeldet“ aus, und die App zeigte die
+  Anmeldung. Jetzt geht genau eine Anfrage voraus, alle anderen warten auf sie; der Service Worker meldet
+  sich erst danach. Kommt trotzdem einmal „abgemeldet“ zurück, versucht die App es einmal erneut.
+- **Kein „Seite nicht gefunden“ mehr während eines Updates:** Ist Fundus gerade nicht erreichbar (z. B.
+  während install_fundus.sh), zeigt die App eine Warteseite mit Spinner, die es alle 5 Sekunden selbst
+  erneut versucht und dann die neue Version öffnet – statt Nextclouds Fehlerseite.
+
+## v1.0.0.65 — 2026-11-25
+
+- **PDFs mit pdf.js** (Mozilla, liegt jetzt in Fundus): alle Seiten untereinander, an die Bildschirmbreite
+  angepasst, Seitenzähler „3 / 12“, Knöpfe größer/kleiner. Große PDFs werden stückweise vom Server
+  gelesen, die erste Seite erscheint sofort; nichts wird auf dem Gerät gespeichert. Gleich auf iPhone und Mac.
+- **Suche reagiert sichtbar:** Während der Server sucht, wird die alte Liste blass und neben der Anzahl dreht
+  ein Spinner. Geänderte Filter erscheinen sofort als Chips, nicht erst mit der Antwort. Eine neue Suche
+  bricht die noch laufende ab – langsame Antworten stauen sich nicht mehr.
+- **Updates der installierten App (iOS):** Übernimmt eine neue Version, lädt die App sich neu, sobald der
+  Browser das meldet (wie in MiniMark), statt auf eine Nachricht zu warten, die beim Start verloren gehen
+  konnte. Beim Laden der neuen Version wartet die App auf den Server, statt nach 8 Sekunden die alte
+  Version zu zeigen. Ein neues Anlegen der Home-Bildschirm-Verknüpfung ist nicht mehr nötig.
+
+## v1.0.0.64 — 2026-11-25
+
+- **Direkt in der App** (wie bis 1.0.0.60): Bilder, Videos, Musik, PDFs und Textdateien. PDFs wieder auf
+  dem Weg von 1.0.0.60. Alles andere (Office, Archive …) öffnet ohne Umweg in Nextcloud – keine Karte,
+  kein „Herunterladen“. Kann das Gerät ein Video- oder Musikformat nicht abspielen, steht im Fenster ein
+  Hinweis mit „In Nextcloud öffnen“. Oben rechts im Anzeigefenster gibt es diesen Weg ebenfalls.
+
+## v1.0.0.63 — 2026-11-25
+
+- **Dateien öffnen in Nextcloud:** Alle Dateien außer Markdown öffnen wieder in Nextclouds eigenem Viewer
+  (Bilder, Videos, Musik, PDFs, Office …). Die Anzeige in der App, die Karte mit „Herunterladen“ und der
+  Knopf „In Nextcloud öffnen“ sind entfernt. Markdown öffnet weiter in MiniMark, Ordner in der App.
+- **Startbild unter iOS:** Beim Start der Fundus-App vom Home-Bildschirm zeigt iOS jetzt ein dunkles
+  Startbild mit dem Fundus-Logo statt eines weißen Bildschirms (für alle aktuellen iPhones und iPads).
+  Wirksam erst, wenn die App einmal neu zum Home-Bildschirm hinzugefügt wurde.
+
+## v1.0.0.62 — 2026-11-25
+
+- **Ordner öffnen repariert:** Der Inhalt eines geöffneten Ordners kommt jetzt direkt von Nextcloud statt
+  aus dem Fundus-Index – alle Unterordner und Dateien sind da, auch noch nicht erfasste. Unterordner
+  erscheinen immer (auch wenn ein Art-Filter wie „Bilder“ gesetzt ist), damit man weiter hineingehen kann.
+- **PDFs öffnen vorerst wieder in Nextcloud** (alle Seiten, an den Bildschirm angepasst). Die Anzeige in der
+  App zeigte unter iOS nur die erste Seite, nicht angepasst, und scheiterte an großen Dateien.
+
+## v1.0.0.61 — 2026-11-25
+
+- **Service Worker – sofortiger Start:** Die App liegt jetzt auf dem Gerät. Beim Öffnen erscheint sie
+  sofort, mit den Treffern vom letzten Mal; frische Treffer ersetzen sie, sobald der Server antwortet.
+  Auch ohne Netz öffnet sie (mit den letzten Treffern) statt einer Fehlerseite.
+- **Zuverlässige Updates (auch iOS):** Jede neue Version bringt einen neuen Service Worker mit, der
+  sofort übernimmt und der App Bescheid gibt; die App lädt dann die neue Version direkt vom Server.
+  Nichts wartet auf das Schließen aller Fenster, ein hängender Server hält nichts auf (nach wenigen
+  Sekunden geht es mit dem Gespeicherten weiter), und ein verpasstes Update wird beim nächsten
+  Zurückkehren in die App nachgeholt.
+- Abmelden löscht die gespeicherte App-Seite und die letzten Treffer vom Gerät.
+- **Ordner öffnen in der App** zeigt jetzt den Inhalt des Ordners (Unterordner zuerst) wie ein
+  Dateibrowser, statt der neuesten Dateien aus dem ganzen Baum. Vorher sah ein geöffneter Unterordner oft
+  genauso aus wie der Ordner darüber.
+
+## v1.0.0.60 — 2026-11-25
+
+- **Startbildschirm mit Spinner:** Sobald die Seite da ist, zeigt die App Logo und einen drehenden Kreis
+  (dunkel, kein weißer Bildschirm mehr), bis die ersten Treffer da sind. Beim Laden einer neuen Version
+  steht „Lade die neue Version …“.
+- **Update-Erkennung auch beim Zurückkehren:** Die App fragt den Server sofort, wenn sie wieder in den
+  Vordergrund kommt (iOS lädt sie dabei nicht neu) und beim Start – eine neue Version wird so gleich erkannt.
+
+## v1.0.0.59 — 2026-11-25
+
+- Ist die Liste gekürzt (ohne Suchbegriff höchstens 2.000 Einträge, mit Suchbegriff 5.000), steht hinter
+  der Zahl ein „+“: „2.000+ Treffer anzeigen“, „2.000+ Einträge“ – in der App und in der Desktop-Ansicht.
+
+## v1.0.0.58 — 2026-11-25
+
+- **Sicheres App-Update:** Die App merkt nach einem Update selbst, dass der Server neuer ist, und lädt
+  sich einmal neu (Suchbegriff und Filter bleiben; nicht bei ungespeicherten MiniMark-Änderungen).
+  Ist der Server gerade beschäftigt (Update, Wartung, kein Netz), zeigt sie „Der Server ist kurz
+  beschäftigt – neuer Versuch …“ und versucht es von selbst erneut, statt leer zu bleiben. Ein
+  abgelaufenes Sicherheitstoken wird automatisch erneuert. Die App-Seite kommt nie aus dem Browser-Cache.
+
+## v1.0.0.57 — 2026-11-25
+
+- Fehler behoben: In der App öffnete sich der Filter nicht mehr (Namensgleichheit im Skript seit 1.0.0.56).
+
+## v1.0.0.56 — 2026-11-25
+
+- **Mehrere Arten kombinierbar** (z. B. Bilder + Videos), in der App und in der Desktop-Ansicht.
+  App: im Filter jede Art an- und abtippen, „Alle“ hebt die Auswahl auf; jede gewählte Art ist ein
+  eigener Chip. Desktop: das Feld „Art“ öffnet eine Liste mit Häkchen. „Nur Dateinamen“ lässt sich mit
+  Arten kombinieren (z. B. nur Dateinamen + PDF).
+- Die Desktop-Ansicht merkt sich Suchbegriff und Filter jetzt auch beim nächsten Öffnen (wie die App).
+
+## v1.0.0.55 — 2026-11-25
+
+- **Fehler behoben: Einträge verschwanden aus dem Index.** Fand Nextclouds Suche nach der internen
+  Dateinummer eine Datei nicht, hielt Fundus sie für gelöscht und warf ihren Eintrag weg – so gingen rund
+  160.000 Einträge verloren (fast ganz „Arbeit“, „Obsidian“, ein Drittel von „Photos“). Jetzt gilt eine
+  Datei nur noch als gelöscht, wenn Nextclouds Dateitabelle das bestätigt; sonst sucht Fundus sie über
+  ihren Pfad oder versucht es später noch einmal.
+- **Einmalige Reparatur:** Nach dem Update stellt Fundus alle Dateien ohne Index-Eintrag wieder in die
+  Warteschlange (Herkunft „repair“). Zusätzlich gibt es `occ fundus:scan <user> --missing`.
+
+## v1.0.0.54 — 2026-11-25
+
+- **Dateien öffnen in der App selbst** statt im Nextcloud-Fenster: Bilder, Videos, Musik, PDFs und
+  Textdateien werden direkt angezeigt bzw. abgespielt. Bilder, die der Browser nicht kann (z. B. RAW),
+  kommen als Nextcloud-Vorschau. Alles andere (Office, Archive, nicht abspielbare Videoformate) zeigt
+  eine Karte mit Name, Größe, Datum und den Knöpfen „Herunterladen“ und „In Nextcloud öffnen“.
+- Neuer Knopf oben rechts im Anzeigefenster: „In Nextcloud öffnen“ (nicht bei Markdown/MiniMark).
+
+## v1.0.0.53 — 2026-11-25
+
+- Zurück-Knopf der App sitzt jetzt links neben dem Suchfeld (gleiche Form wie der Filter-Knopf rechts) und
+  ist nur da, wenn es einen Schritt zurück gibt.
+
+## v1.0.0.52 — 2026-11-25
+
+- **Zurück in der App:** Wer einen Ordner öffnet, kommt mit dem Zurück-Pfeil oben links (oder Wischen vom
+  linken Rand, Zurück-Taste bei Android, Esc) wieder in die vorherige Ansicht – mit Suchbegriff und Filtern
+  von vorher, Schritt für Schritt auch über mehrere Ordner. Eine in MiniMark geöffnete Datei schließt sich
+  auf demselben Weg (mit Rückfrage bei ungespeicherten Änderungen).
+- **Klarere Zählzeile ohne Suchbegriff:** statt „Zuletzt geändert · 37“ jetzt „37 Einträge · neueste zuerst“
+  (bzw. die gewählte Sortierung).
+- Kein blauer Fokusrahmen mehr nach dem Antippen der Fortschrittsanzeige oder eines Treffers (nur bei
+  Tastaturbedienung).
+
+## v1.0.0.51 — 2026-11-25
+
+- **Fortschritt auch in der Computer-Ansicht ein- und ausklappbar:** Ein Klick auf die Fortschrittsanzeige
+  (oder Enter/Leertaste) klappt sie auf eine Zeile mit Balken zusammen – die noch offene Aufgabe mit
+  Prozent und Restzeit, wie in der App –, der nächste Klick wieder auf. Der Zustand wird gemerkt.
+  Meldungen wie „Vorbereiten …“ oder Fehler bleiben immer offen.
+
+## v1.0.0.50 — 2026-11-25
+
+- **Fortschritt in der App aufklappbar:** Ein Tipp auf die Fortschrittszeile zeigt die ausführliche Ansicht
+  wie in der Computer-Ansicht – „Dateien erfassen“ und „Inhalte indizieren“ je mit Zahlen, Prozent und
+  Balken, Restzeit und Erklärung. Der nächste Tipp klappt sie wieder zu. Der Zustand wird gemerkt.
+
+## v1.0.0.49 — 2026-11-25
+
+- **Fortschritt sofort sichtbar:** Die aufwendigen Zählungen (Index, mit Inhalt, Gesamtzahl der Dateien,
+  Fortschritt) hält der Server jetzt fertig bereit: Der Hintergrund-Job aktualisiert sie alle 5 Minuten,
+  beim Lesen über die Seite höchstens alle 30 Sekunden. Fundus-Seite und App bringen die gespeicherten
+  Werte gleich beim Öffnen mit – Fortschritt und Statuszeile stehen sofort da, frische Werte folgen
+  wenige Sekunden später. Auch die laufenden Statusabfragen werden dadurch schneller.
+
+## v1.0.0.48 — 2026-11-25
+
+- **Ordner in der App öffnen zeigt wieder den Inhalt:** Ohne Suchwort sah Fundus nur die 2 000 zuletzt
+  geänderten Einträge an und filterte erst danach nach Ordner und Zeitraum – ältere Ordner blieben leer
+  („Keine Treffer“). Ordner und Zeitraum wirken jetzt direkt in der Datenbank (gilt auch für die
+  Computer-Ansicht).
+- **Letzter Suchbegriff bleibt:** Die App merkt sich den Suchbegriff (zusätzlich zu den Filtern) und zeigt
+  ihn beim nächsten Öffnen wieder.
+- **Knopf „Fundus-App“ öffnet im Browser:** Er führt jetzt auf `…/apps/fundus/web` – dieselbe App-Seite,
+  aber außerhalb des Bereichs der installierten App, und in einem neuen Tab. Die installierte Fundus-App
+  beansprucht nur noch ihre eigene Seite (`…/app`) statt ganz Nextcloud. Bereits installierte App-Symbole
+  einmal löschen und neu hinzufügen, damit das wirkt.
+
+## v1.0.0.47 — 2026-11-24
+
+- **× im Suchfeld** – in der Computer-Ansicht und in der App: erscheint, sobald etwas eingegeben ist, leert
+  das Feld und zeigt wieder die zuletzt geänderten Einträge. Am Computer ist es dasselbe × wie bei Ordner,
+  Tag und Datum. Das eingebaute × des Browsers ist ausgeblendet, damit nicht zwei erscheinen.
+
+## v1.0.0.46 — 2026-11-24
+
+- **Knopf „Fundus-App“** rechts neben dem Suchfeld der Computer-Ansicht: öffnet die eigenständige App in
+  einem eigenen Browser-Tab (von dort aus installierbar). Auf schmalen Bildschirmen nur das Symbol.
+
+## v1.0.0.45 — 2026-11-24
+
+- **Fundus-Symbol in den Farben von MiniMark:** Verlauf von oben #D78D37 nach unten #A85F24, Zeichen in
+  Creme #F8EFE2 – für das App-Symbol (Home-Bildschirm, Dock) und das Logo in der App (Kopfleiste,
+  Anmeldebildschirm). Das einfarbige Symbol in Nextclouds App-Leiste bleibt weiß, wie Nextcloud es verlangt.
+
+## v1.0.0.44 — 2026-11-24
+
+- **MiniMark 1.3.8.5** aus dem MiniMark-Chat unverändert eingebaut (Inhalt von `web/` ohne `.htaccess` und
+  PHP; Fundus' eigene `minimark/.htaccess` bleibt). Damit: nur die angeklickte Datei, keine früheren Tabs,
+  einzeilige Statusleiste, nie breiter als der Bildschirm, kein irreführender Speicher-Hinweis bei
+  Nextcloud-Dateien, kein Konsolenfehler beim Herausklicken.
+
+## v1.0.0.43 — 2026-11-24
+
+- **App wird nicht mehr breiter als der Bildschirm:** Auf dem iPhone konnte MiniMark das Fenster verbreitern;
+  das blieb auch nach dem Zurück so. MiniMark steckt jetzt in einem festen, abgeschnittenen Rahmen, die App
+  lässt kein seitliches Scrollen mehr zu und springt beim Schließen auf Bildschirmbreite zurück.
+- Fundus öffnet MiniMark mit dem Zusatz `embed=1` (App und Computer-Seite): Eine MiniMark-Version, die ihn
+  kennt, zeigt dann nur die angeklickte Datei, ohne frühere Tabs, mit schlanker Statusleiste. Ältere
+  MiniMark-Versionen übergehen den Zusatz.
+
+## v1.0.0.42 — 2026-11-24
+
+- **App blieb weiß:** Nextclouds Sicherheitsregeln ließen die App-Datei vermutlich nicht laufen. Die Seite
+  gibt der Datei jetzt Nextclouds Freigabe-Kennung (Nonce) mit und schaltet die strengere Regel ab.
+- Auch ohne laufendes Skript erscheint jetzt sofort der richtige Bildschirm (Anmelden bzw. Suche), und
+  ein Hinweis sagt, falls die App-Datei nicht geladen wurde.
+
+## v1.0.0.41 — 2026-11-24
+
+- **Fundus als eigenständige App (PWA) ohne Nextcloud-Oberfläche** unter `…/apps/fundus/app`, nach dem
+  freigegebenen Entwurf: dunkle Kopfleiste mit Suchfeld und Filter-Knopf (Zahl der aktiven Filter), aktive
+  Filter als Chips zum Entfernen, Trefferkarten (Art, Name, Ordner, Datum mit Uhrzeit, Ausschnitt mit
+  Markierung), schmale Fortschrittszeile mit Restzeit, Filter-Blatt von unten (Art mit Trefferzahl,
+  Ordner, Zeitraum, Sortierung, „N Treffer anzeigen“), Markdown in MiniMark im Vollbild (Zurück, Teilen,
+  Rückfrage bei ungespeicherten Änderungen), Konto-Blatt (Computer-Ansicht, Abmelden), eigener
+  Anmeldebildschirm mit „Bei Nextcloud anmelden“. Ordner-Treffer zeigen den Ordnerinhalt in der App;
+  andere Dateien öffnen in Nextclouds Anzeige. Filter werden auf dem Gerät gemerkt. „+“ zeigt vorerst
+  einen Hinweis (Erfassen folgt).
+- Das installierte App-Symbol startet jetzt in dieser App (Manifest), auch wenn es von der Fundus-Seite
+  aus installiert wird.
+- `update_fundus.sh` prüft auch die Versionsnummer in `js/app.js`.
+
+## v1.0.0.40 — 2026-11-24
+
+- **Ursache des ständigen Nachschubs gefunden:** Ein Nextcloud-Hintergrundprozess (`cron.php`) lief seit
+  11:47 ununterbrochen, weil der Fundus-Job alle 5 Minuten wieder fällig war und den Prozess dadurch nie
+  enden ließ. Er arbeitete die ganze Zeit mit dem Fundus-Code von damals – alle späteren Korrekturen
+  erreichten ihn nicht. Jetzt läuft Fundus höchstens einmal pro Hintergrundprozess, und ein Prozess, der
+  noch eine ältere Fundus-Version im Speicher hat, lässt Fundus ganz aus (Protokoll-Hinweis); der nächste,
+  frisch gestartete Prozess übernimmt.
+
+## v1.0.0.39 — 2026-11-24
+
+- **Wichtig – Updates kommen jetzt auch im Browser an:** `install_fundus.sh` startet nach dem Einspielen
+  PHP neu (`snap restart nextcloud.php-fpm`, wenige Sekunden Unterbrechung). Vorher konnte PHP den alten
+  Programmcode im Speicher behalten: Die Datenbank war schon neu, die Fundus-Seite lief aber mit dem alten
+  Server-Code weiter. So kamen Korrekturen seit etwa v1.0.0.27 (u. a. gegen den Nachschub in der
+  Warteschlange) bei der Seite womöglich nie an.
+
+## v1.0.0.38 — 2026-11-24
+
+- **Neue Fortschrittsanzeige mit zwei Balken und festen Gesamtzahlen:**
+  „Dateien erfassen – 178.495 von 1.043.210 – 17 %“: wie viele deiner Dateien und Ordner Fundus kennt,
+  gemessen an allem, was in deiner Nextcloud liegt (ohne Papierkorb, versteckte und temporäre Dateien).
+  „Inhalte indizieren – 58.647 von 112.300 – 52 %“: bei wie vielen Dateien mit lesbarem Inhalt (Text,
+  PDF, Office, E-Mail, Foto-Daten) der Inhalt durchsuchbar ist. Darunter „Datei: …“ und eine grobe
+  Restzeit („Noch etwa 9 Stunden“), geschätzt aus dem Tempo der letzten Minuten.
+  Die Zahlen kommen vom Server und bleiben nach dem Neuladen gleich. Kürzere Erklärung darunter.
+
+## v1.0.0.37 — 2026-11-24
+
+- **Filter auf dem Handy eingeklappt:** Auf schmalen Bildschirmen stehen die Filter hinter einem Knopf
+  „Filter“ neben dem Suchfeld; eine Zahl darauf zeigt, wie viele Filter gerade wirken. Offen/zu wird
+  gemerkt. Am Computer bleibt alles wie bisher.
+- Konzept: Lesezeichen sichern den Seitentext mit, markierter Text zusätzlich (Abschnitt „Erfassen von
+  Links“).
+
+## v1.0.0.36 — 2026-11-24
+
+- **Fundus als App installierbar (PWA-Grundlage):** Eigenes App-Manifest und App-Symbol. Auf dem iPhone/iPad
+  in Safari „Teilen → Zum Home-Bildschirm“, auf dem Mac in Safari „Ablage → Zum Dock hinzufügen“, in
+  Chrome „Installieren“ – Fundus startet dann als eigene App direkt in der Suche. Auf der Fundus-Seite
+  ersetzt Fundus dafür das Nextcloud-weite Manifest und Symbol durch seine eigenen.
+- Konzept: PWA statt iOS-Hülle/Electron; Teilen-Menü auf iOS über Kurzbefehl, dazu Bookmarklet.
+
+## v1.0.0.35 — 2026-11-24
+
+- Trefferliste zeigt beim Änderungsdatum auch die Uhrzeit („28.10.2019, 14:32“).
+
+## v1.0.0.34 — 2026-11-24
+
+- **Keine „Schritt 1/2“-Anzeige mehr:** Namen und Inhalte werden nebeneinander gelesen, die Nummerierung
+  war irreführend. Die Zeile nennt die größere Aufgabe mit Fortschritt („Inhalte lesen: 1.234 von
+  63.175“) und die andere nur, solange dort etwas offen ist („Dateinamen: 52 offen“). Die Anzeige „Gesamtzahl
+  noch offen“ mit hin- und herlaufendem Balken entfällt.
+
+## v1.0.0.33 — 2026-11-24
+
+- **Kürzere, verständlichere Fortschrittsanzeige:** z. B. „Schritt 1 von 2: Dateinamen erfassen – 872
+  erledigt, Gesamtzahl noch offen · Inhalte: 63.175 offen · Index: 111.747 Dateien, 48.250 mit Inhalt“;
+  Schritt 2: „Schritt 2 von 2: Inhalte lesen – … von …“.
+
+## v1.0.0.32 — 2026-11-24
+
+- **Ständiger Nachschub in Schritt 1 abgestellt (Absicherung):** Ein schon bekannter Ordner am selben Ort
+  stellt beim Durchgehen nichts mehr nach; nur neue Ordner (was noch nicht im Index ist) und verschobene
+  Ordner (alles darunter). Papierkorb, Versionen, Uploads und andere interne Nextcloud-Bereiche kommen
+  nie mehr in die Warteschlange.
+- **Herkunft je Eintrag:** Jeder Eintrag in der Warteschlange merkt sich, wer ihn hinzugefügt hat (Knopf,
+  Update-Prüfung, Dateiänderung, Ordner, Erstlauf …). Damit lässt sich ein unerwarteter Nachschub mit
+  einer Datenbankabfrage zuordnen. Neue Spalte `origin` (Datenbank-Migration beim Update).
+- Fällt das schnelle Einstellen in die Warteschlange auf den langsamen Weg zurück, steht das jetzt als
+  Warnung im Nextcloud-Protokoll.
+
+## v1.0.0.31 — 2026-11-24
+
+- **Ehrliche Fortschrittsanzeige in Schritt 1:** Kommen beim Durchsuchen der Ordner laufend neue Dateien
+  dazu, steht dort „Ordner werden durchsucht: … Namen erfasst, … warten, es kommen laufend neue dazu“ und
+  der Balken läuft hin und her, statt ein falsches „fast fertig“ zu zeigen. Prozente erst wieder, wenn
+  30 Sekunden lang nichts Neues dazukam.
+- **Inhalte nebenher:** Solange in Schritt 1 Namen warten, geht ein Viertel jedes Durchgangs an Schritt 2.
+  Neue Dateien werden so früher auch im Text durchsuchbar; die Anzeige nennt „nebenher: … Inhalte gelesen,
+  … warten“. Gilt für die Seite und den Hintergrund-Job.
+
+## v1.0.0.30 — 2026-11-24
+
+- **Prüfung nach dem Update schneller:** Sie hielt alle Einträge auf externen Speichern und in
+  Gruppenordnern für verschoben und stellte sie nach jedem Update erneut in Schritt 1. Jetzt vergleicht
+  sie dort den Pfad richtig (Einhängepunkt + Pfad im Speicher); nur wirklich verschobene, umbenannte oder
+  gelöschte Einträge kommen nach.
+
+## v1.0.0.29 — 2026-11-24
+
+- **„Beste Treffer“: genaue Treffer zuerst.** Treffer, die das Suchwort so enthalten, wie es getippt wurde
+  (oder eine längere Form: „Foreigner“ → „Foreigners“), stehen vor Treffern, die nur dieselbe Grundform
+  haben („Foreign“). Geprüft werden Name, Titel und Pfad aller Treffer und der Inhalt der besten 300
+  übrigen. Andere Sortierungen bleiben unverändert; wer nur das genaue Wort will, setzt es in
+  Anführungszeichen.
+
+## v1.0.0.28 — 2026-11-24
+
+- **MiniMark öffnet innerhalb von Fundus** – in einem großen Fenster über der Trefferliste statt in einem
+  eigenen Browser-Tab; funktioniert damit auch, wenn Nextcloud als Desktop-App installiert ist. Schließen
+  mit × (oder Esc, solange der Fokus nicht in MiniMark liegt); bei ungespeicherten Änderungen fragt Fundus
+  vorher („Weiter bearbeiten“ / „Ohne Speichern schließen“). Der Pfeil-Knopf in der Titelleiste verschiebt
+  MiniMark in einen eigenen Browser-Tab; ⌘-/Strg-Klick auf den Treffer öffnet ihn wie bisher direkt dort.
+  Suche, Filter und Trefferliste bleiben unverändert stehen. Auf schmalen Bildschirmen füllt das Fenster
+  die ganze Fläche.
+- Fundus erlaubt Nextcloud ausdrücklich, Inhalte vom eigenen Server in der Seite einzubetten.
+
+## v1.0.0.27 — 2026-11-24
+
+- **Schritt 1 endet wieder, Balken zeigt echten Fortschritt:** Ordner, die nicht im eigenen Speicher
+  liegen (externe Speicher, Gruppenordner, Freigaben), stellten beim Erfassen ihren ganzen Inhalt erneut in
+  die Warteschlange – auch Dateien, die schon erfasst waren. Jede Datei wurde so einmal pro Ordnerebene
+  darüber wieder bearbeitet; die Warteschlange füllte sich laufend nach und der Balken klebte rechts.
+  Jetzt kommt beim Durchgehen eines Ordners nur noch nach, was noch nicht im Index ist; nur ein
+  verschobener oder umbenannter Ordner stellt seinen ganzen Inhalt neu ein (neue Pfade).
+
+## v1.0.0.26 — 2026-11-24
+
+- **× zum Leeren auch bei Tag, Von und Bis** – wie beim Ordner: erscheint, sobald etwas im Feld steht,
+  leert es und sucht neu. Bei den Datumsfeldern sitzt es rechts neben dem Kalender-Symbol.
+- Fehler behoben: Das × im Ordnerfeld war auch bei leerem Feld zu sehen (die Darstellung der Knöpfe
+  überdeckte das Ausblenden). Gilt jetzt für alle kleinen Knöpfe.
+
+## v1.0.0.25 — 2026-11-24
+
+- **Ruhiger Upload-Zähler:** Statt der zuckenden Statuszeile von lftp zeigt `update_fundus.sh` beim
+  Hochladen eine Zeile „übertrage 120 / 275 Dateien …“, die mitzählt. Fehlermeldungen von lftp erscheinen
+  weiterhin in einer eigenen Zeile.
+
+## v1.0.0.24 — 2026-11-24
+
+- **Upload-Fehler behoben:** `update_fundus.sh` brach mit „put: invalid option -- 'o'“ ab – die Fertig-Marke
+  wurde mit einer Schreibweise hochgeladen, die lftp nicht kennt. Sie wird jetzt wie alle anderen Dateien
+  übertragen. Enthält alles aus v1.0.0.23 (englische Wortformen).
+
+## v1.0.0.23 — 2026-11-24
+
+- **Englische Wortformen:** Neben den deutschen werden jetzt auch englische Wortformen zusammengeführt
+  („invoices“ findet „invoice“, „running“ findet „run“). Jedes Wort steht unter seiner deutschen und
+  seiner englischen Grundform im Index; Wörter mit ä/ö/ü/ß gelten nur als deutsch.
+- **Einmaliges Neueinlesen:** Das Indexformat hat sich geändert (Version 2), deshalb liest Fundus nach dem
+  Update alle Dateien einmal neu ein. Die Suche läuft währenddessen weiter.
+- Statusanzeigen nennen die englischen Wortformen: `install_fundus.sh`, `update_fundus.sh`, Statuszeile
+  („Wortformen: Deutsch + Englisch“), `occ fundus:status` („English word forms“).
+
+## v1.0.0.22 — 2026-11-24
+
+- **Upload robuster:** Bricht die Übertragung ab, versucht `update_fundus.sh` es einmal von vorn. Als
+  letzte Datei kommt eine Fertig-Marke mit; `install_fundus.sh` installiert nur, wenn sie da ist und zur
+  Version passt – eine zu früh gestartete Installation kann einen halb hochgeladenen Ordner nicht mehr
+  übernehmen (und löschen).
+
+## v1.0.0.21 — 2026-11-24
+
+- **Fortschrittsbalken:** Kamen nach einem abgeschlossenen Schritt neue Dateien hinzu (z. B. Schritt 1 lief
+  wieder an, während Schritt 2 schon las), zählte der Balken gegen die alte Gesamtzahl und klebte am rechten
+  Rand. Jetzt beginnt die Zählung für die neuen Dateien von vorn; kommen während eines Schritts Dateien
+  dazu, wächst die Gesamtzahl und der Balken rückt entsprechend zurück.
+
+## v1.0.0.20 — 2026-11-24
+
+- **Sortierung in beide Richtungen:** „Beste Treffer“, „Neueste zuerst“, „Älteste zuerst“, „Name A–Z“,
+  „Name Z–A“. Ohne Suchwort kommen die Einträge gleich in dieser Reihenfolge aus der Datenbank – „Älteste
+  zuerst“ beginnt also wirklich mit den ältesten.
+
+## v1.0.0.19 — 2026-11-24
+
+- Liste „Art“ alphabetisch (in der Sprache der Oberfläche), „Alle“ bleibt oben.
+
+## v1.0.0.18 — 2026-11-24
+
+- **Treffer je Art:** Während einer Suche zeigt die Liste „Art“ hinter jedem Eintrag die Zahl der Treffer
+  („Alle (10)“, „Ordner (1)“, „Musik & Audio (9)“ …) – mit allen übrigen Filtern (Ordner, Tag, Zeitraum).
+  So sieht man vor dem Umschalten, wo etwas zu finden ist. Ohne Suchwort stehen keine Zahlen.
+- Trefferzähler über der Liste fett und mit Tausenderpunkt; ohne Suchwort heißt es „… zuletzt geänderte
+  Einträge“ (vorher „Dateien“, obwohl auch Ordner dabei sein können).
+
+## v1.0.0.17 — 2026-11-24
+
+- **Phrasensuche:** Text in Anführungszeichen (`"We live here"`, auch „…“ oder »…«) findet nur Dateien,
+  in denen genau diese Wörter in dieser Reihenfolge direkt hintereinander stehen – egal ob dazwischen ein
+  Leerzeichen, ein Satzzeichen oder ein Zeilenumbruch steht; Groß-/Kleinschreibung zählt nicht. Geprüft
+  werden Name, Ordnerpfad, Titel und gelesener Text. Phrasen lassen sich mit normalen Wörtern und
+  Platzhaltern kombinieren (`"rech* für" hangar`), auch mit „Nur Dateinamen“. Der Textausschnitt zeigt die
+  Stelle der Phrase, die ganze Phrase wird markiert. Phrasen-Treffer stehen vorn.
+
+## v1.0.0.16 — 2026-11-24
+
+- **Ordner sind suchbar:** Fundus nimmt jetzt auch Ordner (mit Namen und übergeordneten Ordnern) in den
+  Index auf. Ein Klick auf einen Ordner-Treffer öffnet ihn in „Dateien“. Beim ersten Start dieser Version
+  werden die Ordner einmal nachgetragen.
+- **Neue Arten im Filter:** „Ordner“, „Nur Dateinamen“ (Treffer nur, wenn alle Suchwörter im Dateinamen
+  stehen – der Inhalt zählt nicht), „Videos“, „Musik & Audio“. Leeres Suchfeld + Art = die zuletzt
+  geänderten Einträge dieser Art.
+- **Platzhalter in der Suche:** `*` = beliebige Zeichen, `?` = ein Zeichen. Nur Buchstaben/Ziffern (z. B.
+  `rech*`, `m?ller`, `*karte*`) suchen in Wörtern von Namen und Inhalten; mit Punkt, Unterstrich usw.
+  (z. B. `IMG_*.jpg`, `*.pdf`) im ganzen Datei- oder Ordnernamen. Kombinierbar mit normalen Wörtern.
+  Treffer werden auch hier markiert; Hinweis als Tooltip am Suchfeld.
+- Gelöschte Ordner verschwinden sofort aus dem Index.
+
+## v1.0.0.15 — 2026-11-24
+
+- **Speichern der Ausnahmen schnell:** Bisher wurden nach dem Speichern zusätzlich ALLE Dateien des
+  Benutzers neu vorgemerkt – bei großen Speichern eine sehr große Datenbank-Anweisung, die sich außerdem mit
+  dem gleichzeitig laufenden Einlesen um dieselbe Tabelle stritt. Jetzt nur noch, wenn ein Muster
+  **entfernt** wurde (nur dann können Dateien wieder hinzukommen).
+- **Anzeige beim Aufräumen:** „Räume auf: 5.000 von 17.617 Einträgen geprüft, 400 entfernt …“ – in Schritten
+  zu je 5.000 Einträgen; am Ende „Ausnahmen gespeichert: … geprüft, … entfernt.“
+- Während des Speicherns pausiert das Einlesen der Seite, damit beide nicht gleichzeitig in dieselben
+  Tabellen schreiben.
+
+## v1.0.0.14 — 2026-11-24
+
+- **Aufräumen nach dem Speichern der Ausnahmen viel schneller:** Bisher wurde jeder ausgenommene Eintrag
+  einzeln gelöscht (drei Datenbankbefehle je Datei – bei Tausenden `.DS_Store` sehr langsam). Jetzt: eine
+  Abfrage liest die Einträge seitenweise, die Treffer werden gesammelt mit wenigen Löschbefehlen entfernt
+  (500 je Befehl). Gilt auch für das einmalige Aufräumen nach dem Update und für gelöschte Dateien beim
+  Namen-Erfassen.
+
+## v1.0.0.13 — 2026-11-24
+
+- **Spinner, solange Fundus arbeitet:** im Ausnahmen-Dialog beim Laden der Liste und beim Speichern und
+  Aufräumen (Liste und Knöpfe ruhen solange, × und Abbrechen bleiben bedienbar) – und ebenso im
+  Fortschrittsfeld beim Vormerken und Einlesen; bei „Fertig“ und bei Fehlern verschwindet er.
+
+## v1.0.0.12 — 2026-11-24
+
+- **Ausnahmen-Dialog lag sichtbar unten auf der Seite** und ließ sich nicht schließen: Nextclouds eigene
+  Gestaltung zeigt Dialoge auch im geschlossenen Zustand an. Jetzt ist er zu, bis man „Ausnahmen …“ drückt,
+  erscheint dann mittig über abgedunkelter Seite und schließt mit ×, Esc oder Abbrechen.
+- Kommentare in der Standard-Ausnahmeliste auf Deutsch.
+
+## v1.0.0.11 — 2026-11-24
+
+- **Ausnahmen wirken auch auf alte Einträge:** Dateien, die schon vor 1.0.0.10 im Index standen (z. B.
+  `.DS_Store`), wurden nur entfernt, wenn man die Ausnahmeliste speicherte. Jetzt räumt Fundus beim nächsten
+  Einlesen einmal für alle Benutzer auf (und wieder, falls sich die Vorgaben ändern), und die Suche zeigt
+  ausgenommene Dateien ohnehin nie mehr an.
+
+## v1.0.0.10 — 2026-11-24
+
+- **Ausnahmen:** Knopf „Ausnahmen …“ unten auf der Seite. Eine Liste von Mustern bestimmt, welche Dateien
+  und Ordner nicht eingelesen werden. Vorgabe: versteckte Dateien und Ordner (`.DS_Store`, `._Name`,
+  `.git`, `.~lock…#`), Office-Sperr- und Temporärdateien (`~$*`, `~*.tmp`, `*.tmp`), `Thumbs.db`,
+  `desktop.ini`, `Icon?`, unfertige Downloads (`*.part`, `*.crdownload`). `*` = beliebige Zeichen,
+  `?` = ein Zeichen, `#` = Kommentar; ein Muster gilt für Datei- und Ordnernamen, mit `/` für einen Pfadteil.
+  Speichern entfernt passende Einträge sofort aus dem Index; was nicht mehr ausgenommen ist, wird eingelesen.
+  Die Liste gilt je Benutzer für seine eigenen Dateien.
+- Ausgenommene Dateien werden gar nicht erst vorgemerkt; wird eine Datei in einen ausgenommenen Namen
+  umbenannt, verschwindet sie aus dem Index.
+- **Fortschritt:** zeigt immer die Gesamtzahl im Index und wie viele davon schon mit Inhalt gelesen sind.
+- Unveränderte Dateien werden beim erneuten Vormerken im ersten Schritt sofort übersprungen (kein erneutes
+  Lesen des Inhalts).
+
+## v1.0.0.9 — 2026-11-24
+
+- **Namen erfassen viel schneller:** Statt jede Datei einzeln über das Dateisystem von Nextcloud zu
+  öffnen (ca. 0,5 s je Datei), liest Fundus Name, Ordner, Größe und Datum für bis zu 500 Dateien auf einmal
+  direkt aus Nextclouds Dateiliste und speichert sie in einem Zug. Ordner und Dateien auf externen
+  Speichern, Gruppenordnern und Freigaben gehen weiter den langsameren Weg.
+- Neue Suchwörter werden gesammelt in die Datenbank geschrieben statt einzeln (schneller auch beim Lesen
+  der Inhalte).
+
+## v1.0.0.8 — 2026-11-24
+
+- Feld „Ordner“: zeigt „Alle Ordner“, solange nichts eingetragen ist. Neben der Eingabe von Hand
+  öffnet der Ordner-Knopf die Ordnerauswahl von Nextcloud; „×“ im Feld stellt wieder auf alle Ordner.
+
+## v1.0.0.7 — 2026-11-24
+
+- **Einlesen in zwei Schritten:** Zuerst werden von allen wartenden Dateien nur Name und Ordner erfasst
+  (einige Tausend pro Minute) – damit ist alles schnell über den Namen auffindbar. Danach werden die
+  Inhalte gelesen, **neueste Dateien zuerst**. Noch nicht gelesene Dateien tragen „Inhalt folgt“.
+- **Fortschritt verständlicher:** „Schritt 1 von 2 – Namen erfassen: X von Y“ bzw. „Schritt 2 von 2 –
+  Inhalte lesen …“, darunter die Datei, die gerade gelesen wird, und die Zahl im Index. Ein Satz erklärt,
+  was Fundus einliest.
+- **Umfang:** Fundus liest jetzt alle Dateien ein, die man in Nextcloud öffnen kann – neben den eigenen
+  auch externe Speicher, Gruppenordner und Freigaben (bisher nur der eigene Speicher). Beim ersten Start
+  dieser Version werden diese einmal vorgemerkt.
+- Fotos: für die EXIF-Daten wird nur der Anfang der Datei gelesen (512 KB) statt der ganzen Datei.
+- Feld „Ordner“: Platzhalter „z. B. /Dokumente“ (vorher „/Fundus“ – sah aus wie eine Einschränkung, war aber
+  nur ein Beispiel; leer = alle Ordner).
+
+## v1.0.0.6 — 2026-11-24
+
+- **Keine Lücke mehr beim Update:** Das Installationsskript holt nach, was in den Sekunden passierte,
+  in denen Fundus aus war – Dateien, die in dieser Zeit geschrieben wurden, kommen in die Warteschlange;
+  Index-Einträge, deren Datei inzwischen gelöscht, verschoben oder umbenannt wurde, werden bereinigt.
+- `occ fundus:scan` kann das auch von Hand: `--since=<Unix-Zeit>` (nur seitdem geschriebene Dateien)
+  und `--check` (Index gegen die Dateiliste von Nextcloud prüfen).
+
+## v1.0.0.5 — 2026-11-24
+
+- **Fortschrittsanzeige beim Einlesen:** Unter der Suche erscheint ein Balken mit „Lese Dateien ein:
+  X von Y · Z im Index“. Die Seite liest dabei selbst ein (je Anfrage ca. 12 s), statt nur auf den
+  Cron zu warten; läuft gerade der Hintergrundjob, zeigt sie dessen Fortschritt. Am Ende „Fertig: …“,
+  Fehler stehen rot mit Grund.
+- Startet von selbst, wenn beim Öffnen Dateien warten oder der Index noch leer ist (erster Start:
+  alle Dateien werden vorgemerkt).
+- „Meine Dateien neu einlesen“ zeigt „Merke vor …“ und dann den Fortschritt; der Knopf ist währenddessen
+  gesperrt und beschriftet.
+- **Vormerken viel schneller:** alle Dateien eines Benutzers mit einer einzigen Datenbank-Anweisung statt
+  einer je Datei (bisher konnte das bei vielen Dateien Minuten dauern – der Knopf blieb so lange grau).
+- Nur ein Einleser gleichzeitig (Cron, occ oder Seite) – keine doppelte Arbeit.
+
+## v1.0.0.4 — 2026-11-24
+
+- Installationsskript zeigt, was es tut: Quelle, Ziel, Version (alt → neu), ob die PHP-Bibliotheken
+  dabei sind, dann die Schritte 1/4 bis 4/4 mit ✓/✗, die von Nextcloud gemeldete Version und die Dauer.
+
+## v1.0.0.3 — 2026-11-24
+
+- Installation auf dem Server direkt aus dem Upload:
+  `bash /home/BENUTZER/Downloads/fundus/tools/install_fundus.sh` – das Skript muss nicht mehr nach
+  extra-apps kopiert werden.
+
+## v1.0.0.2 — 2026-11-24
+
+- **Neues Build-Skript** `tools/update_fundus.sh` nach dem Muster von MiniMarks update_electron.sh:
+  `SFTP_PASS='…' ./tools/update_fundus.sh ~/Downloads/fundus_v1_0_0_2.zip` aus `~/Electron/Fundus`.
+  Prüft die Versionen, aktualisiert das Projekt, holt die PHP-Bibliotheken, lädt per SFTP hoch und
+  prüft das Ergebnis auf dem Server; Meldung am Ende per Mitteilung und Push.
+- Skripte liegen jetzt in `tools/` (vorher `deploy/`); `build_fundus.sh` und `command_lines.txt` entfallen.
+
+## v1.0.0.1 — 2026-11-24
+
+- **MiniMark eingebunden** (MiniMark 1.3.8.4): Ein Klick auf eine Markdown-Datei in den
+  Suchergebnissen öffnet sie in MiniMark – immer im selben Browser-Tab, jede Datei als eigener
+  MiniMark-Tab. Sichern schreibt direkt zurück nach Nextcloud; wurde die Datei dort inzwischen
+  geändert, fragt MiniMark vorher nach.
+- INSTALL.md und SESSION.md liegen jetzt im Paketstamm (wie bei MiniMark).
+
+## v1.0.0.0 — 2026-11-24
+
+Erste Version (Ausbaustufe 1: Grundgerüst und Suche).
+
+- **Einlesen im Hintergrund:** Neue, geänderte, verschobene und gelöschte Dateien werden
+  vorgemerkt und alle 5 Minuten per Nextcloud-Cron eingelesen (je Lauf höchstens 4 Minuten).
+  Uploads werden dadurch nicht langsamer.
+- **Erster Lauf:** Nach der Installation werden automatisch alle Dateien aller Benutzer
+  vorgemerkt. Ebenso, wenn sich das Index-Format ändert (z. B. Stemmer nachträglich installiert).
+- **Lesbare Formate:** PDF (smalot/pdfparser), DOCX/XLSX/PPTX, ODT/ODS/ODP, Markdown (mit
+  Kopfdaten title/tags), TXT/CSV/JSON/XML, HTML, E-Mail (.eml, auch mehrteilig), Fotos (EXIF:
+  Datum, Kamera, GPS). Alle anderen Dateien sind über Namen und Ordner auffindbar.
+- **Suche:** Alle Wörter müssen vorkommen; deutsche Wortformen werden zusammengeführt
+  („Rechnungen“ findet „Rechnung“); Treffer erscheinen schon beim Tippen. Titel, Tags und
+  Dateiname zählen mehr als Fließtext.
+- **Filter:** Art, Ordner, Tag, Zeitraum; Sortierung nach Treffergüte, Datum oder Name.
+- **Pro Benutzer:** Jeder findet nur, was er öffnen darf; geteilte Dateien erscheinen beim
+  Empfänger mit „geteilt von …“.
+- **Ordner /Fundus** wird beim ersten Öffnen der App angelegt.
+- **Nextcloud-Suchleiste:** Fundus liefert Treffer als eigene Gruppe „Fundus (Dateiinhalte)“.
+- **occ-Befehle:** `fundus:status`, `fundus:index`, `fundus:scan`.
+- **Schutz vor Endlosschleifen:** Eine Datei, die dreimal beim Einlesen abbricht (z. B. zu wenig
+  Speicher), wird nur noch über den Namen indiziert.
+- **Deploy-Skripte** nach dem Muster des insta360viewers (`deploy/`).

@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Command;
+
+use OCA\Fundus\Service\IndexStore;
+use OCA\Fundus\Service\QueueService;
+use OCA\Fundus\Service\StatusService;
+use OCP\IConfig;
+use OCP\IUserManager;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
+
+/**
+ * occ fundus:status [user] — overview of index and optional components.
+ * --failed: the files whose contents could not be read, with the reason; --retry: read them again.
+ */
+class Status extends Command {
+
+	public function __construct(private StatusService $status, private IndexStore $store, private QueueService $queue,
+		private IUserManager $users, private IConfig $config) {
+		parent::__construct();
+	}
+
+	protected function configure(): void {
+		$this->setName('fundus:status')
+			->setDescription('Show index size, queue and available components')
+			->addArgument('user', InputArgument::OPTIONAL, 'Limit counts to one user')
+			->addOption('failed', 'f', InputOption::VALUE_NONE, 'List the files whose contents could not be read, with the reason')
+			->addOption('retry', null, InputOption::VALUE_NONE, 'With --failed: queue these files to be read again');
+	}
+
+	protected function execute(InputInterface $input, OutputInterface $output): int {
+		$uid = $input->getArgument('user');
+		if ($uid !== null && !$this->users->userExists((string)$uid)) {
+			$output->writeln('<error>No user "' . $uid . '" in this Nextcloud.</error>');
+			return 1;
+		}
+		if ($input->getOption('failed')) {
+			return $this->failed($uid !== null ? (string)$uid : null, (bool)$input->getOption('retry'), $output);
+		}
+		$s = $this->status->status($uid !== null ? (string)$uid : null);
+		$yes = fn (bool $b) => $b ? 'yes' : 'NO';
+		$output->writeln('Fundus ' . $s['version']);
+		$output->writeln('  Files in index:     ' . $s['docs'] . ' (complete: ' . $s['docsComplete'] . ', name only: ' . ($s['docs'] - $s['docsComplete'] - $s['failed']) . ', failed: ' . $s['failed'] . ')');
+		$output->writeln('  Word stems:         ' . $this->store->countTerms());
+		$output->writeln('  Waiting in queue:   ' . $s['queue']);
+		// A few waiting: which ones, since when, and why (origin of the entry)
+		if ($s['queue'] > 0 && $s['queue'] <= 20) {
+			foreach ($this->queue->waiting($uid !== null ? (string)$uid : null, 20) as $w) {
+				$output->writeln('    ' . ($w['stage'] === QueueService::STAGE_NAME ? 'name   ' : 'content') . '  since '
+					. $this->localTime($w['created'], $uid !== null ? (string)$uid : $w['user_id'])
+					. '  tries ' . $w['attempts'] . '  (' . ($w['origin'] !== '' ? $w['origin'] : '?') . ')  '
+					. ($w['path'] !== '' ? ($uid === null ? $w['user_id'] . ': ' : '') . $w['path'] : '#' . $w['file_id'] . ' (gone)'));
+			}
+		}
+		$output->writeln('  Last background run: ' . ($s['lastRun'] ? $this->localTime((int)$s['lastRun'], $uid !== null ? (string)$uid : null) : 'never'));
+		// Nextcloud's own cron: how it runs and when it last ran (Fundus runs with it, every 5 min at most)
+		$mode = (string)$this->config->getAppValue('core', 'backgroundjobs_mode', 'ajax');
+		$lastCron = (int)$this->config->getAppValue('core', 'lastcron', '0');
+		$output->writeln('  Nextcloud cron:     ' . $mode . ', last ' . ($lastCron > 0 ? $this->localTime($lastCron, $uid !== null ? (string)$uid : null) : 'never'));
+		// Notes and clips read right after saving: the last ones, with what happened
+		$log = json_decode((string)$this->config->getAppValue('fundus', 'now_log', '[]'), true);
+		$log = array_values(array_filter(is_array($log) ? $log : [], fn ($e) => $uid === null || ($e['u'] ?? '') === $uid));
+		if ($log !== []) {
+			$output->writeln('  Read right after saving (last ' . min(8, count($log)) . '):');
+			foreach (array_slice($log, 0, 8) as $e) {
+				$output->writeln('    ' . $this->localTime((int)$e['t'], (string)($e['u'] ?? '')) . '  ' . ($uid === null ? $e['u'] . ': ' : '')
+					. $e['p'] . '  —  ' . $e['r'] . (isset($e['s']) && $e['s'] !== null ? sprintf(' (%.1f s)', $e['s']) : ''));
+			}
+		}
+		$output->writeln('  PDF text:           ' . $yes($s['pdf']));
+		$output->writeln('  German word forms:  ' . ($s['stemmer'] === 'snowball' ? 'yes (Snowball)' : 'simple fallback'));
+		$output->writeln('  English word forms: ' . $yes(!empty($s['stemmerEn'])));
+		$output->writeln('  Photo data (EXIF):  ' . $yes($s['exif']));
+		$output->writeln('  Office files (zip): ' . $yes($s['zip']));
+		// what the server can convert when pictures are embedded in clips
+		$gd = function_exists('gd_info') ? gd_info() : [];
+		$output->writeln('  Pictures GD:        ' . ($gd === [] ? 'NO' : 'yes (WebP: ' . $yes(!empty($gd['WebP Support'])) . ', AVIF: ' . $yes(!empty($gd['AVIF Support'])) . ')'));
+		$im = class_exists(\Imagick::class) ? \Imagick::queryFormats() : null;
+		$output->writeln('  Pictures ImageMagick: ' . ($im === null ? 'NO' : 'yes (WebP: ' . $yes(in_array('WEBP', $im, true)) . ', AVIF: ' . $yes(in_array('AVIF', $im, true)) . ', HEIC: ' . $yes(in_array('HEIC', $im, true)) . ')'));
+		return 0;
+	}
+
+	private function failed(?string $uid, bool $retry, OutputInterface $output): int {
+		$rows = $this->store->unreadDocs($uid);
+		foreach ($rows as $r) {
+			[$why, $msg] = IndexStore::reason($r['status'], $r['note']) ?? ['', ''];
+			$output->writeln(($uid === null ? $r['owner'] . ': ' : '') . $r['path'] . '  —  ' . str_replace('{msg}', $msg, $why));
+		}
+		$output->writeln(count($rows) . ' file(s) not read.');
+		if ($retry && $rows !== []) {
+			$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+			$prev = $this->queue->origin;
+			$this->queue->origin = 'repair';
+			foreach ($rows as $r) {
+				$this->queue->enqueue($r['owner'], $r['file_id']);
+			}
+			$this->queue->origin = $prev;
+			$output->writeln('Queued to be read again (next background run, or now: occ fundus:index).');
+		}
+		return 0;
+	}
+
+	/** A time in the user's (or the server's configured) time zone, with its name – PHP here runs in UTC. */
+	private function localTime(int $ts, ?string $uid): string {
+		$tz = $uid !== null ? (string)$this->config->getUserValue($uid, 'core', 'timezone', '') : '';
+		if ($tz === '') {
+			$tz = (string)$this->config->getSystemValue('default_timezone', '');
+		}
+		try {
+			$zone = new \DateTimeZone($tz !== '' ? $tz : 'UTC');
+		} catch (\Throwable $e) {
+			$zone = new \DateTimeZone('UTC');
+		}
+		return (new \DateTime('@' . $ts))->setTimezone($zone)->format('Y-m-d H:i:s T');
+	}
+}

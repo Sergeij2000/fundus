@@ -1,0 +1,264 @@
+/**
+ * Fundus – search history under the search field (used by the app and by the web page alike).
+ *
+ * Earlier search terms, newest first, kept on the server in the user's Nextcloud settings, so
+ * they are the same on every device. Only the term is kept: picking one leaves the filters as
+ * they are. The list opens when the search field is tapped or typed in, and shows the terms that
+ * contain what has been typed. A term is remembered when the search is confirmed (Enter, a hit
+ * opened, a term picked) or when it has stood for 3 s with results – not every half-typed word.
+ */
+(function () {
+	'use strict';
+
+	const SHOW = 10;
+	const IDLE_MS = 3000;
+
+	/**
+	 * Opens the list below a field when it is tapped or clicked – the one rule for every such list
+	 * (search history, folder field, and any later one): use this, never "pointerdown → show".
+	 * iPhone/iPad: something appearing under the finger while it taps (even a moment later, by a
+	 * timer) makes iOS drop the tap – the field then gets no cursor and takes no typing. So on
+	 * touch the list opens only once the field has the focus. Mouse: at once, also to open it again
+	 * in a field that already has the focus.
+	 */
+	window.FundusOpenOnTap = function (input, show) {
+		let tapped = false;
+		let tapTimer = null;
+		input.addEventListener('pointerdown', (e) => {
+			if (e.pointerType === 'mouse' || document.activeElement === input) {
+				setTimeout(show, 0);
+				return;
+			}
+			tapped = true;
+			clearTimeout(tapTimer);
+			tapTimer = setTimeout(() => {
+				tapped = false;
+			}, 1500);
+		});
+		input.addEventListener('focus', () => {
+			if (tapped) {
+				tapped = false;
+				show();
+			}
+		});
+	};
+
+	/**
+	 * @param {object} o
+	 *   input     the search field
+	 *   mount     element (position: relative) the list is put into, below the field
+	 *   request   (method, path, data) => Promise<{items}>  – talks to /api/history
+	 *   pick      (q) => void   put the term into the search and search
+	 *   hasHits   () => bool    the current search found something
+	 *   tr        (text) => translated text
+	 *   cacheKey  localStorage key (the list shows at once, before the server answers)
+	 *   noClear   true: no "Clear history" row (the find field in the viewer)
+	 *   allUntilTyped true: on opening all words show, also when the field holds one (the find
+	 *             field starts with the last word, selected); typing narrows them
+	 *   refetchMs how old the list may be when it opens (default 60 s; 0 = read it each time)
+	 */
+	window.FundusHistory = function (o) {
+		let items = [];
+		let open = false;
+		let active = -1;
+		let idle = null;
+		let confirmTimer = null;
+		let fetched = 0;
+		let typed = false;   // typed since the list opened (allUntilTyped)
+
+		try {
+			items = JSON.parse(localStorage.getItem(o.cacheKey) || '[]') || [];
+		} catch (e) {
+			items = [];
+		}
+
+		const box = document.createElement('div');
+		box.className = 'fx-hist';
+		box.hidden = true;
+		box.setAttribute('role', 'listbox');
+		o.mount.appendChild(box);
+		// Tapping the list must not take the focus from the field (it would close the list first).
+		box.addEventListener('mousedown', (e) => e.preventDefault());
+
+		function keep(list) {
+			if (!Array.isArray(list)) {
+				return;
+			}
+			items = list;
+			try {
+				localStorage.setItem(o.cacheKey, JSON.stringify(items));
+			} catch (e) {
+				// private mode: only from the server
+			}
+			if (open) {
+				render();
+			}
+		}
+
+		function call(method, path, data) {
+			return o.request(method, path, data).then((r) => keep(r && r.items)).catch(() => {});
+		}
+
+		function visible() {
+			const now = o.input.value.trim().toLowerCase();
+			const sub = o.allUntilTyped && !typed ? '' : now;
+			return items.filter((x) => {
+				const q = x.q.toLowerCase();
+				return q !== now && (sub === '' || q.includes(sub));
+			}).slice(0, SHOW);
+		}
+
+		function render() {
+			const list = visible();
+			box.textContent = '';
+			active = Math.min(active, list.length - 1);
+			if (!list.length) {
+				box.hidden = true;
+				return;
+			}
+			list.forEach((x, i) => {
+				const row = document.createElement('div');
+				row.className = 'fx-hist-row' + (i === active ? ' fx-hist-on' : '');
+				row.setAttribute('role', 'option');
+				const q = document.createElement('button');
+				q.type = 'button';
+				q.className = 'fx-hist-q';
+				q.textContent = x.q;
+				q.addEventListener('click', () => choose(x.q));
+				const del = document.createElement('button');
+				del.type = 'button';
+				del.className = 'fx-hist-del';
+				del.textContent = '×';
+				del.title = o.tr('Remove from history');
+				del.setAttribute('aria-label', o.tr('Remove from history') + ': ' + x.q);
+				del.addEventListener('click', () => {
+					items = items.filter((y) => y.q !== x.q);
+					render();
+					call('POST', '/api/history/remove', { q: x.q });
+				});
+				row.append(q, del);
+				box.appendChild(row);
+			});
+			const clear = document.createElement('button');
+			clear.type = 'button';
+			clear.className = 'fx-hist-clear';
+			clear.textContent = o.tr('Clear history');
+			clear.addEventListener('click', () => {
+				// Two taps: the whole list is gone otherwise by one slip of the finger.
+				if (!clear.classList.contains('fx-hist-sure')) {
+					clear.classList.add('fx-hist-sure');
+					clear.textContent = o.tr('Really clear the whole history?');
+					clearTimeout(confirmTimer);
+					confirmTimer = setTimeout(() => render(), 4000);
+					return;
+				}
+				items = [];
+				close();
+				call('POST', '/api/history/remove', { all: '1' });
+			});
+			if (!o.noClear) {
+				box.appendChild(clear);
+			}
+			box.hidden = false;
+		}
+
+		function show() {
+			if (Date.now() - fetched > (o.refetchMs !== undefined ? o.refetchMs : 60000)) {
+				fetched = Date.now();
+				call('GET', '/api/history');   // another device may have added to it
+			}
+			open = true;
+			active = -1;
+			render();
+		}
+		function showAll() {
+			typed = false;
+			show();
+		}
+
+		function close() {
+			open = false;
+			active = -1;
+			box.hidden = true;
+		}
+
+		function choose(q) {
+			close();
+			o.input.value = q;
+			o.pick(q);
+			remember(q);
+		}
+
+		function remember(q) {
+			clearTimeout(idle);
+			q = (q || '').trim();
+			if (q.length < 2) {
+				return;
+			}
+			// shown at once; the server's answer replaces it
+			items = [{ q, t: Math.floor(Date.now() / 1000) }].concat(items.filter((x) => x.q.toLowerCase() !== q.toLowerCase()));
+			call('POST', '/api/history', { q });
+		}
+
+		// Opens by tapping / clicking into the field or typing – not when the page puts the
+		// cursor there by itself.
+		window.FundusOpenOnTap(o.input, showAll);
+		o.input.addEventListener('input', () => {
+			typed = true;
+			show();
+			clearTimeout(idle);
+			const q = o.input.value.trim();
+			idle = setTimeout(() => {
+				if (o.input.value.trim() === q && o.hasHits()) {
+					remember(q);
+				}
+			}, IDLE_MS);
+		});
+		o.input.addEventListener('blur', () => setTimeout(() => {
+			if (document.activeElement !== o.input) {
+				close();
+			}
+		}, 150));
+		document.addEventListener('pointerdown', (e) => {
+			if (open && e.target !== o.input && !box.contains(e.target)) {
+				close();
+			}
+		});
+
+		fetched = Date.now();
+		call('GET', '/api/history');
+
+		return {
+			remember,
+			close,
+			refresh: () => call('GET', '/api/history'),
+			/** Keys in the search field; true when the list handled it (the page does nothing then). */
+			key(e) {
+				const n = box.hidden ? 0 : box.querySelectorAll('.fx-hist-row').length;
+				if (e.key === 'ArrowDown') {
+					if (!open || box.hidden) {
+						showAll();
+						return true;
+					}
+					active = Math.min(n - 1, active + 1);
+					render();
+					return true;
+				}
+				if (e.key === 'ArrowUp' && n) {
+					active = Math.max(-1, active - 1);
+					render();
+					return true;
+				}
+				if (e.key === 'Enter' && n && active >= 0) {
+					choose(visible()[active].q);
+					return true;
+				}
+				if (e.key === 'Escape' && open && !box.hidden) {
+					close();
+					return true;
+				}
+				return false;
+			},
+		};
+	};
+}());

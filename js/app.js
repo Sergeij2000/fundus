@@ -1,0 +1,8640 @@
+/**
+ * Fundus as its own app (PWA): search, filters, MiniMark – without Nextcloud's interface.
+ * Uses the same API as the Fundus page in Nextcloud. Plain JS, no build step.
+ */
+(function () {
+	'use strict';
+
+	/*
+	 * iOS zooms the whole page when a text field with a small font gets the focus – also inside
+	 * MiniMark's frame (the note in the collect dialog) – and leaves it zoomed, wider than the screen.
+	 * maximum-scale=1 stops that; iOS still lets the user zoom with two fingers. Only on iOS:
+	 * Android would lose the two-finger zoom with it.
+	 */
+	(function () {
+		const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+		const vp = iOS && document.querySelector('meta[name="viewport"]');
+		if (vp && !/maximum-scale/.test(vp.content)) {
+			vp.content += ', maximum-scale=1';
+		}
+	}());
+
+
+	const VERSION = '1.1.1.111';
+
+	const body = document.body;
+	const D = body.dataset;
+	const L10N = (() => {
+		try {
+			return JSON.parse(D.l10n || '{}');
+		} catch (e) {
+			return {};
+		}
+	})();
+
+	/** Translated text with {placeholders}. */
+	function tr(key, vars) {
+		let s = L10N[key] || key;
+		Object.keys(vars || {}).forEach((k) => {
+			s = s.split('{' + k + '}').join(vars[k]);
+		});
+		return s;
+	}
+
+	const $ = (id) => document.getElementById(id);
+	const fmtN = (n) => Number(n || 0).toLocaleString();
+
+	const FOLDER_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+
+	const KINDS = [
+		['', 'All'], ['pinned', 'Favorites'], ['folder', 'Folders'], ['names', 'File names'], ['unread', 'Not read'], ['ocr', 'OCR'], ['clip', 'Clip'], ['pdf', 'PDF'], ['office', 'Office'],
+		['text', 'Text & Markdown'], ['code', 'Code'], ['media', 'Images & videos'], ['audio', 'Music & audio'],
+		['mail', 'E-mail'], ['other', 'Other'],
+	];
+	const SORTS = [
+		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
+		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],
+		['name_desc', 'Name Z–A', 'name Z–A'],
+	];
+	const TYPE_LABEL = { folder: 'DIR', album: 'ALB', clip: 'CLIP', pdf: 'PDF', office: 'DOC', text: 'TXT', code: 'CODE', image: 'IMG', video: 'VID', audio: 'AUD', mail: 'MAIL', other: '···' };
+
+	const STORE_KEY = 'fundus.app.filters';
+	// album/albumName (1.1.0.73): an album opened like a folder – its key for the server, its name for the chip
+	const f = { q: '', type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' };
+	let hist = null;   // search history (js/history.js)
+	let swipeBack = null;   // swipe back out of the viewer (js/swipe.js)
+	let listCtl = null;     // the list loading on by itself (js/collect.js FundusList)
+	let collect = null;   // collect dialog (js/collect.js)
+	let props = null;     // properties panel of a Markdown file in the viewer (js/props.js)
+	let fromBrowser = false;   // opened by the bookmarklet (?collect=1)
+	let extId = '';   // opened by the Chrome extension: its id (it closes the window)
+	let backAfter = '';   // opened by the iPhone shortcut in the article's tab: where to go back to (&back=)
+	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
+
+	// ------------------------------------------------------------ helpers
+
+	/*
+	 * Security token for API calls. Only ONE request for it at a time, and every API call waits
+	 * for it: when the app starts after iOS closed it, Nextcloud signs the user in again from the
+	 * "stay signed in" cookie – and that cookie is renewed on use. Several requests at once all
+	 * tried to use the same cookie, only the first succeeded, the others looked signed out and
+	 * the app asked for the sign-in on every start.
+	 */
+	let csrfPending = null;
+	async function csrf(fresh) {
+		if (st.token && !fresh) {
+			return st.token;
+		}
+		if (!csrfPending) {
+			csrfPending = (async () => {
+				const r = await fetch(D.root + '/index.php/csrftoken', { credentials: 'same-origin', cache: 'no-store' });
+				if (r.ok) {
+					st.token = (await r.json()).token || '';
+				}
+				return st.token;
+			})().finally(() => {
+				csrfPending = null;
+			});
+		}
+		return csrfPending;
+	}
+
+	/** Start screen with spinner (in the page itself): away once there is something to see. */
+	function bootDone() {
+		const b = $('fa-boot');
+		if (b) {
+			b.classList.add('fa-boot-gone');
+		}
+	}
+
+	/** Spinner back on, e.g. while the new version loads. */
+	function bootShow(text) {
+		const b = $('fa-boot');
+		if (b) {
+			$('fa-boot-text').textContent = text;
+			b.style.animation = 'none';
+			b.classList.remove('fa-boot-gone');
+		}
+	}
+
+	class SignedOut extends Error {}
+
+	/**
+	 * Signed out for the server, but the browser may still hold the "stay signed in" cookie: a
+	 * hidden frame opens the sign-in page, which signs in again from it and ends at a tiny page.
+	 * Then the request is tried once more; only if that fails too, the sign-in screen shows.
+	 * At most once a minute.
+	 */
+	let reloginAt = 0;
+	let reloginPending = null;
+	function silentSignIn() {
+		if (reloginPending) {
+			return reloginPending;   // several requests at once: one sign-in for all
+		}
+		if (!D.relogin || Date.now() - reloginAt < 60000) {
+			return Promise.resolve(false);
+		}
+		reloginAt = Date.now();
+		reloginPending = new Promise((resolve) => {
+			const fr = document.createElement('iframe');
+			fr.hidden = true;
+			fr.setAttribute('aria-hidden', 'true');
+			const end = (ok) => {
+				clearTimeout(t);
+				fr.remove();
+				resolve(ok);
+			};
+			const t = setTimeout(() => end(false), 15000);
+			fr.addEventListener('load', () => end(true));
+			fr.src = D.relogin;
+			document.body.appendChild(fr);
+		}).then(async (ok) => {
+			st.token = '';
+			if (ok) {
+				await csrf(true);
+			}
+			return ok;
+		}).finally(() => {
+			reloginPending = null;
+		});
+		return reloginPending;
+	}
+
+	/*
+	 * Sign-in log (diagnosis, Jo 01.12.2026: the iPad signed out overnight, the iPhone not): what the
+	 * server refused and how signing in again went – kept on this device (last 40), shown in the
+	 * account sheet while the measuring aid is on (five taps on the version line).
+	 */
+	const AUTHLOG = 'fundus.authlog';
+	function authLog(ev) {
+		try {
+			const d = new Date();
+			const p2 = (n) => String(n).padStart(2, '0');
+			const t = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+			const l = JSON.parse(localStorage.getItem(AUTHLOG) || '[]');
+			l.push(t + '  ' + ev);
+			localStorage.setItem(AUTHLOG, JSON.stringify(l.slice(-60)));
+		} catch (e) {
+			// private mode: no log
+		}
+	}
+	function authLogShow() {
+		const pre = $('fa-authlog');
+		if (!pre) {
+			return;
+		}
+		pre.hidden = !mmDiag();
+		if (!pre.hidden) {
+			let l = [];
+			try {
+				l = JSON.parse(localStorage.getItem(AUTHLOG) || '[]');
+			} catch (e) {
+				l = [];
+			}
+			pre.textContent = 'Sign-in log' + (deviceGet() ? ' · device password: yes' : ' · device password: no') + '\n'
+				+ (l.length ? l.slice().reverse().join('\n') : '–');
+		}
+	}
+
+	/*
+	 * Device password (Jo 01.12.2026): Nextcloud's "stay signed in" cookie is replaced on every use;
+	 * when iPadOS ends the app in that very moment, the new one never arrives and the old one is gone –
+	 * signed out. So the app keeps its own app password, as Nextcloud's apps do: made once while signed
+	 * in (Nextcloud: Personal settings › Security lists it as a device and can revoke it), kept on this
+	 * device only, never sent anywhere but to this Nextcloud. Signed out, the app signs in with it
+	 * (a new browser session, the rest – MiniMark, files – works as before). Refused (revoked): forgotten.
+	 * Signing out in the app deletes it here and on the server.
+	 */
+	const DEVICE = 'fundus.device';
+	function deviceGet() {
+		try {
+			const d = JSON.parse(localStorage.getItem(DEVICE) || 'null');
+			return d && d.pass && d.login && (!D.uid || d.uid === D.uid) ? d : null;
+		} catch (e) {
+			return null;
+		}
+	}
+	function deviceForget() {
+		try {
+			localStorage.removeItem(DEVICE);
+		} catch (e) {
+			// nothing kept
+		}
+	}
+	const basic = (d) => 'Basic ' + btoa(unescape(encodeURIComponent(d.login + ':' + d.pass)));
+
+	/** Signed in: make the device password once (Nextcloud's own endpoint for app passwords). */
+	async function deviceEnsure() {
+		if (!D.uid || deviceGet() || deviceEnsure.busy) {
+			return;
+		}
+		deviceEnsure.busy = true;
+		try {
+			const r = await fetch(D.root + '/ocs/v2.php/core/getapppassword?format=json', {
+				credentials: 'same-origin',
+				cache: 'no-store',
+				headers: { 'OCS-APIREQUEST': 'true', Accept: 'application/json', requesttoken: await csrf() },
+			});
+			if (!r.ok) {
+				authLog('device password not given (HTTP ' + r.status + ')');
+				return;
+			}
+			const j = await r.json();
+			const pass = j && j.ocs && j.ocs.data && j.ocs.data.apppassword;
+			if (pass) {
+				localStorage.setItem(DEVICE, JSON.stringify({ uid: D.uid, login: D.loginName || D.uid, pass, at: Date.now() }));
+				authLog('device password made');
+			}
+		} catch (e) {
+			// next start
+		} finally {
+			deviceEnsure.busy = false;
+		}
+	}
+
+	/** Signed out: sign in with the device password (one try for all requests at once). */
+	let devicePending = null;
+	function deviceSignIn() {
+		const d = deviceGet();
+		if (!d) {
+			return Promise.resolve(false);
+		}
+		if (!devicePending) {
+			devicePending = (async () => {
+				let r;
+				try {
+					r = await fetch(D.root + '/ocs/v2.php/cloud/user?format=json', {
+						credentials: 'same-origin',
+						cache: 'no-store',
+						headers: { Authorization: basic(d), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+					});
+				} catch (e) {
+					authLog('device sign-in: no network');
+					return false;
+				}
+				if (r.status === 401) {
+					authLog('device sign-in refused (HTTP 401) – device password revoked, forgotten');
+					deviceForget();
+					return false;
+				}
+				if (!r.ok) {
+					authLog('device sign-in failed (HTTP ' + r.status + ')');
+					return false;
+				}
+				st.token = '';
+				await csrf(true);
+				authLog('device sign-in ok');
+				return true;
+			})().finally(() => {
+				devicePending = null;
+			});
+		}
+		return devicePending;
+	}
+
+	/** Before the last try after a 401/412: a moment for a sign-in renewal elsewhere to finish. */
+	function authPause() {
+		return new Promise((r) => setTimeout(r, 1200));
+	}
+
+	/** The server is busy for a moment (update, maintenance, no network): try again shortly. */
+	class Busy extends Error {}
+
+	/*
+	 * timing (optional): filled with where the time went – waiting for the sign-in (security token,
+	 * repeated tries, silent sign-in), the server's own work, the rest (network, transfer).
+	 */
+	async function api(path, signal, timing) {
+		let res;
+		const tm = Object.assign(timing || {}, { start: performance.now(), auth: 0, statuses: [], relogin: 0, server: -1, end: 0 });
+		for (let i = 0; i < 3; i++) {
+			if (i === 2) {
+				const p0 = performance.now();
+				await authPause();
+				tm.auth += performance.now() - p0;
+			}
+			const c0 = performance.now();
+			const token = await csrf(i > 0);
+			tm.auth += performance.now() - c0;
+			const f0 = performance.now();
+			try {
+				res = await fetch(D.api + path, {
+					credentials: 'same-origin',
+					cache: 'no-store',
+					signal,
+					headers: { requesttoken: token, 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+				});
+			} catch (e) {
+				if (signal && signal.aborted) {
+					throw e;   // replaced by a newer search
+				}
+				throw new Busy('network');
+			}
+			tm.statuses.push(res.status);
+			if (res.status === 401 || res.status === 412) {
+				tm.auth += performance.now() - f0;   // a refused try is sign-in time, too
+			}
+			// 412: the security token went stale (e.g. after a server update); 401: the sign-in was
+			// just being renewed by another request – in both cases: new token, try again; the third
+			// time after a short pause (the browser tab of the bookmarklet and this window share the
+			// "stay signed in" cookie; while one renews it, the other briefly looks signed out).
+			if (res.status !== 412 && res.status !== 401) {
+				break;
+			}
+		}
+		const r0 = performance.now();
+		const refused = res.status === 401 || res.status === 403;
+		if (refused) {
+			authLog('refused (HTTP ' + res.status + ') ' + path.split('?')[0]);
+		}
+		const again = async () => {
+			try {
+				res = await fetch(D.api + path, {
+					credentials: 'same-origin',
+					cache: 'no-store',
+					headers: { requesttoken: await csrf(), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+				});
+			} catch (e) {
+				throw new Busy('network');
+			}
+		};
+		if (refused && await silentSignIn()) {
+			await again();
+			authLog('cookie sign-in ' + (res.ok ? 'ok' : 'failed (HTTP ' + res.status + ')'));
+		}
+		if ((res.status === 401 || res.status === 403) && await deviceSignIn()) {
+			await again();
+		}
+		tm.relogin = performance.now() - r0;
+		if (res.status === 401 || res.status === 403) {
+			throw new SignedOut();
+		}
+		if (res.status === 503 || res.status === 502 || res.status === 504 || res.status === 412) {
+			throw new Busy('HTTP ' + res.status);
+		}
+		if (!res.ok) {
+			throw new Error('HTTP ' + res.status);
+		}
+		checkVersion(res.headers.get('X-Fundus-Version'));
+		// Server-Timing: "search;dur=5180, words;dur=40, …, n_cand;desc="5000"" – the server's steps and counts
+		tm.steps = {};
+		(res.headers.get('Server-Timing') || '').split(',').forEach((part) => {
+			const m = /^\s*([\w-]+)\s*;\s*(?:dur=([\d.]+)|desc="?([^"]*)"?)/.exec(part);
+			if (m) {
+				tm.steps[m[1]] = Number(m[2] !== undefined ? m[2] : m[3]);
+			}
+		});
+		tm.server = tm.steps.search !== undefined ? tm.steps.search : -1;
+		let data;
+		try {
+			data = await res.json();
+		} catch (e) {
+			throw new Busy('no JSON');   // e.g. Nextcloud's maintenance page
+		}
+		tm.end = performance.now();
+		return data;
+	}
+
+	/** POST with a JSON body (same sign-in handling as api()). */
+	async function apiPost(path, data) {
+		let res;
+		for (let i = 0; i < 3; i++) {
+			if (i === 2) {
+				await authPause();
+			}
+			res = await fetch(D.api + path, {
+				method: 'POST',
+				credentials: 'same-origin',
+				cache: 'no-store',
+				headers: {
+					requesttoken: await csrf(i > 0), 'OCS-APIREQUEST': 'true', Accept: 'application/json',
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(data || {}),
+			});
+			if (res.status !== 412 && res.status !== 401) {
+				break;
+			}
+		}
+		const post = async () => fetch(D.api + path, {
+			method: 'POST',
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers: {
+				requesttoken: await csrf(), 'OCS-APIREQUEST': 'true', Accept: 'application/json',
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify(data || {}),
+		});
+		if (res.status === 401 || res.status === 403) {
+			authLog('refused (HTTP ' + res.status + ') ' + path.split('?')[0]);
+			if (await silentSignIn()) {
+				res = await post();
+				authLog('cookie sign-in ' + (res.ok ? 'ok' : 'failed (HTTP ' + res.status + ')'));
+			}
+			if ((res.status === 401 || res.status === 403) && await deviceSignIn()) {
+				res = await post();
+			}
+		}
+		if (!res.ok) {
+			let msg = 'HTTP ' + res.status;
+			try {
+				const j = await res.json();
+				if (j && j.error) {
+					msg = j.error;
+				}
+			} catch (e) {
+				// no JSON
+			}
+			throw new Error(msg);
+		}
+		return res.json();
+	}
+
+	/**
+	 * After an update the server is newer than this page: load the new version (search term and
+	 * filters are kept). Not while MiniMark holds unsaved changes – then on the next answer
+	 * after it is closed.
+	 */
+	function checkVersion(server) {
+		if (server && server !== VERSION) {
+			reloadForUpdate(server);
+		}
+	}
+
+	const upd = { busy: false, pending: '' };
+	/*
+	 * Opened for collecting from the browser (bookmarklet window, extension window, the iOS
+	 * shortcut in the article's tab): never loaded anew for an update – that lost where to go back
+	 * to, and Fundus stayed open in the browser instead of the article (1.0.4.58). The next start
+	 * of the app brings the new version.
+	 */
+	function openedForCollecting() {
+		return fromBrowser || backAfter !== '';
+	}
+	/** Collecting: the collect dialog is open (an update waits until it is closed). */
+	function collectBusy() {
+		return !$('fa-collect').hidden;
+	}
+	/** Collecting is over: a new version held back meanwhile is loaded now. True when it reloads. */
+	function updateHeldBack() {
+		if (collectBusy()) {
+			return false;
+		}
+		if (openedForCollecting()) {
+			sw.pendingReload = false;   // this window goes back to the article or closes
+			upd.pending = '';
+			return false;
+		}
+		if (sw.pendingReload) {
+			sw.pendingReload = false;
+			save();
+			bootShow(tr('Loading the new version …'));
+			location.replace(location.pathname + '?fresh=' + Date.now());
+			return true;
+		}
+		if (upd.pending) {
+			const v = upd.pending;
+			upd.pending = '';
+			reloadForUpdate(v);
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Loads the current version, reliably also on iOS: first the service worker is asked to update
+	 * (at most a few seconds), then the page is opened with "?fresh=…", which the worker always
+	 * takes from the server. A second attempt for the same version only after a minute – no loop,
+	 * but nothing is swallowed either: the next return to the app tries again.
+	 */
+	async function reloadForUpdate(server) {
+		// Not in the little window of the bookmarklet: reloading would lose the page it brought
+		if (upd.busy || openedForCollecting() || (!$('fa-viewer').hidden && viewerDirty())) {
+			return;
+		}
+		if (collectBusy()) {
+			// collecting just now – photos from the shortcut being fetched, or the dialog open: the
+			// new version once that is over (1.0.4.54; before, the page loaded anew in the middle of
+			// fetching the photos, after an update – the first collecting then failed)
+			upd.pending = server;
+			return;
+		}
+		try {
+			const last = JSON.parse(sessionStorage.getItem('fundus.app.reloadedFor') || '{}');
+			if (last.v === server && Date.now() - last.t < 60000) {
+				return;
+			}
+			sessionStorage.setItem('fundus.app.reloadedFor', JSON.stringify({ v: server, t: Date.now() }));
+		} catch (e) {
+			// no session storage: still go on, the minute guard is then the busy flag
+		}
+		upd.busy = true;
+		save();
+		bootShow(tr('Loading the new version …'));
+		try {
+			const reg = sw.reg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+			if (reg) {
+				await Promise.race([reg.update(), new Promise((r) => setTimeout(r, 4000))]);
+			}
+		} catch (e) {
+			// the fresh page below is enough
+		}
+		location.replace(location.pathname + '?fresh=' + Date.now());
+	}
+
+	// ------------------------------------------------------- service worker
+
+	const sw = { reg: null, reloading: false, started: false, pendingReload: false, activated: '', waitTimer: 0 };
+
+	/** Installs the service worker (keeps the app on the device, see js/sw.js). */
+	function initServiceWorker() {
+		// An update brought us here with "?fresh=…": tidy the address again.
+		if (/[?&]fresh=/.test(location.search)) {
+			history.replaceState(history.state, '', location.pathname);
+		}
+		if (!('serviceWorker' in navigator) || !D.sw) {
+			return;
+		}
+		// Proven in MiniMark: when a new worker takes over, load the page anew. This does not
+		// depend on any message arriving in time – on iOS a message sent while the page was
+		// still starting could get lost, and the update looked swallowed.
+		const hadController = !!navigator.serviceWorker.controller;
+		// The new worker says which version it is ("fundus-activated", right after it took over). The
+		// same version as this page: nothing to load (1.0.4.63 – the page loaded for an update registers
+		// its worker under a new address, which installs it once more; that second take-over loaded the
+		// already new page a second time: the app started twice after every update). No word within
+		// 3 s (iOS may lose a message while starting): loaded anew, as before.
+		const swTakeover = () => {
+			if (!$('fa-viewer').hidden && viewerDirty()) {
+				return;   // MiniMark has unsaved changes: the next start brings the new version
+			}
+			if (openedForCollecting()) {
+				return;   // opened by the shortcut / bookmarklet: back to the article, not reloaded
+			}
+			if (collectBusy()) {
+				// collecting just now: the new version once that is over
+				sw.pendingReload = true;
+				return;
+			}
+			save();
+			bootShow(tr('Loading the new version …'));
+			location.replace(location.pathname + '?fresh=' + Date.now());
+		};
+		navigator.serviceWorker.addEventListener('controllerchange', () => {
+			if (!hadController || sw.reloading || sw.waitTimer) {
+				return;
+			}
+			if (sw.activated) {
+				if (sw.activated !== VERSION) {
+					sw.reloading = true;
+					swTakeover();
+				}
+				sw.activated = '';
+				return;
+			}
+			sw.waitTimer = setTimeout(() => {
+				sw.waitTimer = 0;
+				const v = sw.activated;
+				sw.activated = '';
+				if (v !== VERSION && !sw.reloading) {
+					sw.reloading = true;
+					swTakeover();
+				}
+			}, 3000);
+		});
+		navigator.serviceWorker.addEventListener('message', (e) => {
+			const d = e.data || {};
+			if (d.type === 'fundus-activated' && d.version) {
+				sw.activated = d.version;   // read by the take-over above
+				if (sw.waitTimer && d.version === VERSION) {
+					clearTimeout(sw.waitTimer);   // the same version: nothing to load
+					sw.waitTimer = 0;
+					sw.activated = '';
+				}
+			}
+			if (d.type === 'fundus-reload' || (d.type === 'fundus-activated' && d.version && d.version !== VERSION)) {
+				if (d.version === '' && D.uid) {
+					location.replace(location.pathname + '?fresh=' + Date.now());   // signed out elsewhere
+				} else if (d.version && d.version !== VERSION) {
+					reloadForUpdate(d.version);
+				}
+			}
+		});
+		if (navigator.serviceWorker.startMessages) {
+			navigator.serviceWorker.startMessages();   // deliver messages that came in while starting
+		}
+		const scope = D.sw.split('?')[0].replace(/[^/]*$/, '');
+		navigator.serviceWorker.register(D.sw, { scope, updateViaCache: 'none' }).then((reg) => {
+			sw.reg = reg;
+		}).catch(() => {
+			// without a worker the app still works, only not from the device
+		});
+	}
+
+	/**
+	 * The worker is set up – and asked to fetch the app page anew – only once the first answer
+	 * came: by then the sign-in is renewed. Earlier, its requests ran at the same time as the
+	 * app's and spoiled the "stay signed in" cookie (see csrf()).
+	 */
+	function swAfterSignIn() {
+		if (sw.started) {
+			return;
+		}
+		sw.started = true;
+		updatedNote();
+		initServiceWorker();
+		if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+			navigator.serviceWorker.controller.postMessage({ type: 'fundus-check', path: location.pathname });
+		}
+	}
+
+	/*
+	 * The first start of a new version says so once (1.1.0.33): an update often comes in without a
+	 * visible restart (the new version is ready when the app is opened) – now it shows that it did.
+	 */
+	function updatedNote() {
+		try {
+			const last = localStorage.getItem('fundus.app.version');
+			localStorage.setItem('fundus.app.version', VERSION);
+			if (last && last !== VERSION) {
+				setTimeout(() => toast(tr('Fundus was updated to version {v}.', { v: VERSION }), 4000), 800);
+			}
+		} catch (e) {
+			// no storage: no note
+		}
+	}
+
+	/** Back in the app: let the browser look for a new worker version too. */
+	function swCheck() {
+		if (sw.reg) {
+			sw.reg.update().catch(() => {});
+		}
+	}
+
+	/** Sign-out: nothing of this user stays on the device. */
+	async function swClear() {
+		try {
+			localStorage.removeItem(LAST_KEY);
+			if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+				navigator.serviceWorker.controller.postMessage({ type: 'fundus-clear' });
+			}
+			if (window.caches) {
+				const names = await caches.keys();
+				// also MiniMark's offline store of opened clips (minimark-nc): their contents must not
+				// stay on a device someone signs out of (pentest 1.0.4.7)
+				await Promise.all(names.filter((n) => n.startsWith('fundus-app-') || n === 'minimark-nc').map((n) => caches.delete(n)));
+			}
+			localStorage.removeItem('md-editor.ncKept');   // MiniMark's list of what that store held
+		} catch (e) {
+			// best effort
+		}
+	}
+
+	function toast(text, ms) {
+		const t = $('fa-toast');
+		t.textContent = text;
+		t.hidden = false;
+		delete t.dataset.timing;
+		clearTimeout(toast.timer);
+		toast.timer = setTimeout(hideToast, ms || 3200);
+	}
+
+	function hideToast() {
+		const t = $('fa-toast');
+		clearTimeout(toast.timer);
+		t.hidden = true;
+		delete t.dataset.timing;
+	}
+
+	/** The search times are on screen (tap on the hit count). */
+	function timingShown() {
+		const t = $('fa-toast');
+		return !t.hidden && t.dataset.timing === '1';
+	}
+
+	// The search times go away with any tap or click elsewhere in the window. A tap on the times
+	// themselves only hides them – it does not open the hit underneath.
+	document.addEventListener('pointerdown', (e) => {
+		if (!timingShown() || (e.target instanceof Element && e.target.closest('.fa-count'))) {
+			return;
+		}
+		const onToast = e.target instanceof Element && !!e.target.closest('#fa-toast');
+		hideToast();
+		if (onToast) {
+			e.preventDefault();
+			e.stopPropagation();
+			const eat = (c) => {
+				c.preventDefault();
+				c.stopPropagation();
+			};
+			document.addEventListener('click', eat, { capture: true, once: true });
+			setTimeout(() => document.removeEventListener('click', eat, true), 600);
+		}
+	}, true);
+
+	function save() {
+		try {
+			localStorage.setItem(STORE_KEY, JSON.stringify({ q: f.q, type: f.type, folder: f.folder, from: f.from, to: f.to, sort: f.sort, afield: f.afield, album: f.album, albumName: f.albumName, fav: f.fav }));
+		} catch (e) {
+			// private mode: not remembered
+		}
+	}
+
+	function load() {
+		try {
+			Object.assign(f, JSON.parse(localStorage.getItem(STORE_KEY) || '{}'));
+		} catch (e) {
+			// keep defaults
+		}
+		f.type = kinds().join(',');   // "image"/"video" from before 1.1.0.18 → "media"
+	}
+
+	function dirOf(path) {
+		const i = path.lastIndexOf('/');
+		return i > 0 ? path.slice(0, i) : '/';
+	}
+
+	function formatDate(ts) {
+		return ts ? new Date(ts * 1000).toLocaleString(undefined, {
+			year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+		}) : '';
+	}
+
+	function shortDate(iso) {
+		const d = new Date(iso + 'T00:00:00');
+		return isNaN(d) ? iso : d.toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' });
+	}
+
+	/** Regex for the searched words (and longer forms, phrases across spaces); null if none. */
+	function markRegex(marks) {
+		return window.FundusMarks.regex(marks);   // the rules shared with the desktop page (js/collect.js)
+	}
+
+	/**
+	 * Marks the searched words (and longer forms) without innerHTML – same rules as the desktop
+	 * page. Returns the <mark> elements (the text viewer jumps between them).
+	 */
+	function highlightInto(node, text, marks) {
+		return window.FundusMarks.into(node, text, marks || st.marks);
+	}
+
+	// ------------------------------------------------------------ screens
+
+	function showLogin(expired) {
+		authLog('sign-in screen' + (expired ? ' (expired)' : ''));
+		bootDone();
+		$('fa-main').hidden = true;
+		$('fa-viewer').hidden = true;
+		$('fa-filter').hidden = true;
+		$('fa-acct').hidden = true;
+		$('fa-login-expired').hidden = !expired;
+		$('fa-login').hidden = false;
+	}
+
+	function signedOut(e) {
+		if (e instanceof SignedOut) {
+			showLogin(true);
+			return true;
+		}
+		return false;
+	}
+
+	// ------------------------------------------------------------- search
+
+	let timer = null;
+	function scheduleSearch() {
+		clearTimeout(timer);
+		timer = setTimeout(() => search(false), 250);
+	}
+
+	/** What the list shows, to tell whether a fresh answer differs from it (not the server's timings). */
+	const listSig = (d) => JSON.stringify([d.total, !!d.more, d.typeCounts || null, d.hits]);
+
+	/**
+	 * quiet: a refresh because something changed somewhere on the server (any file, any user,
+	 * the indexer). Asked without any busy sign; the list is only rebuilt when what it shows
+	 * really changed – otherwise nothing on screen moves (iPhone: the list flickered several times
+	 * on return from a clip, 1.0.4.3).
+	 */
+	/*
+	 * After collecting (1.1.0.33): the list at once, and – until the new entry is in it – quietly
+	 * again after 2, 4, 7, 12 and 20 s. The server reads the new file right after its answer; a
+	 * document (PDF, Word) takes a few seconds, and before it seemed as if collecting had failed.
+	 */
+	function afterCollect(r) {
+		search(false);
+		const path = r && r.path;
+		if (!path) {
+			return;
+		}
+		const delays = [2000, 4000, 7000, 12000, 20000];
+		const shown = () => Array.prototype.some.call(document.querySelectorAll('li[data-path]'), (li) => li.dataset.path === path);
+		const step = (i) => {
+			if (i < delays.length) {
+				setTimeout(() => {
+					if (!shown()) {
+						search(false, true);
+						step(i + 1);
+					}
+				}, delays[i]);
+			}
+		};
+		step(0);
+	}
+
+	/*
+	 * More rows (below, above) never cancel a new list on its way (1.1.1.8): a jump in the A–Z bar
+	 * asks for a new window; a part above the old window asked meanwhile took its place, and the
+	 * jump landed in the old window (Jo: "first the U albums, then M").
+	 */
+	async function search(append, quiet) {
+		if (append && st.fresh) {
+			return;
+		}
+		const mine = !append ? (st.fresh = (st.fresh || 0) + 1) : 0;
+		try {
+			await searchRun(append, quiet);
+		} finally {
+			if (mine && st.fresh === mine) {
+				st.fresh = 0;
+			}
+		}
+	}
+	/** An entry of the list by what it is: an album or a file (1.1.1.11). */
+	function entryKey(h) {
+		return h.type === 'album' && h.album ? 'a:' + h.album.key : 'f:' + h.fileId;
+	}
+	async function searchRun(append, quiet) {
+		if (quiet && (append || st.searching)) {
+			return;   // a search of the reader's own is running: its answer is fresh anyway
+		}
+		/*
+		 * A quiet refresh (a change on the server, a switch saved, Back) asks for what is shown – the
+		 * same window, as many rows as are loaded (up to 100) – so the list stays where it is (1.1.1.54,
+		 * Jo: it jumped to the top when more than the first part was loaded). The one way for all.
+		 */
+		let qLim = 0;
+		let qPos = null;
+		if (quiet && !append && st.shownKey === lastKey() && st.offset > st.base) {
+			qPos = listPos();
+			const start = st.offset - st.base <= 100 ? st.base : Math.max(st.base, (qPos ? qPos.idx : st.base) - 30);
+			qLim = Math.min(100, Math.max(st.limit, st.offset - start));
+			st.startAt = start;
+		}
+		if (!append) {
+			st.offset = st.startAt;   // a window further down the list (A–Z bar, Back; 1.1.1.6)
+			st.startAt = 0;
+		}
+		// the part above the window (1.1.1.6): up to WIN_PART entries before its first row
+		const top = append === 'top';
+		const from = top ? Math.max(0, st.base - WIN_PART) : st.offset;
+		if (top && from >= st.base) {
+			return;
+		}
+		// the search field emptied in a list with the A–Z bar (1.1.1.11, Jo): the full list comes back at
+		// the entry that is at the top now, not at its beginning
+		let keep = null;
+		if (!append && !quiet && f.q === '' && st.shownQ && afield() && !album() && st.shownKey !== lastKey() && from === 0) {
+			const a = winAnchor($('fa-results'));
+			const h = a ? st.hitList[[...$('fa-results').children].indexOf(a.li)] : null;
+			const head = document.querySelector('.fa-head');
+			if (h) {
+				keep = { key: entryKey(h), dy: a.top - (head ? head.getBoundingClientRect().bottom : 0) };
+			}
+		}
+		const seq = ++st.seq;
+		// A newer search replaces the one still running (nothing queues up behind slow answers).
+		if (!append && st.ctrl) {
+			st.ctrl.abort();
+		}
+		const ctrl = st.ctrl = (window.AbortController ? new AbortController() : null);
+		if (!quiet) {
+			setSearching(true, append);
+			if (!append) {
+				renderChips();   // the chosen filters show at once, not only when the answer is there
+			}
+		}
+		const qs = new URLSearchParams({
+			q: f.q, type: f.type, folder: f.folder, tag: '', from: f.from, to: f.to, sort: f.sort, afield: afield(), album: album(), fav: favMode(),
+			offset: String(from), limit: String(top ? st.base - from : (keep ? 80 : (qLim || st.limit))), at: keep ? keep.key : '',
+			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
+			children: f.q === '' && f.folder !== '' ? '1' : '',
+		});
+		if (!append) {
+			const lq = new URLSearchParams(qs);
+			lq.delete('at');   // (only for this answer's start)
+			lq.set('limit', String(st.limit));
+			st.lastQs = lq.toString();   // the list's question: background music fetches more of it (1.1.0.75)
+		}
+		let data;
+		const tm = {};
+		try {
+			data = await api('/api/search?' + qs.toString(), ctrl ? ctrl.signal : undefined, tm);
+		} catch (e) {
+			if (seq !== st.seq || (ctrl && ctrl.signal.aborted)) {
+				return;   // a newer search took over
+			}
+			setSearching(false);
+			if (quiet) {
+				return;   // only a look whether something changed: the next change or return asks again
+			}
+			if (signedOut(e)) {
+				return;
+			}
+			if (e instanceof Busy && st.retries < 12) {
+				// Server busy (e.g. being updated): say so and try again by itself.
+				st.retries++;
+				bootDone();
+				if (!append && st.shownKey !== lastKey()) {
+					renderEmpty(tr('The server is busy for a moment – trying again …'));
+				}
+				clearTimeout(st.retryTimer);
+				st.retryTimer = setTimeout(() => {
+					if (seq === st.seq) {
+						search(append);
+					}
+				}, Math.min(15000, 1000 * 2 ** Math.min(st.retries, 4)));
+				return;
+			}
+			st.failed = true;
+			bootDone();
+			if (st.shownKey === lastKey()) {
+				toast(tr('Search failed. Please try again.'));   // keep what is on screen
+			} else {
+				renderEmpty(tr('Search failed. Please try again.'));
+			}
+			return;
+		}
+		if (seq !== st.seq) {
+			return;   // a newer search is under way
+		}
+		// what it says of the favourites goes into the store – where it is not older than what is known
+		window.FundusFav.learn(data, album());
+		st.retries = 0;
+		st.failed = false;
+		bootDone();
+		setSearching(false);
+		swAfterSignIn();
+		if (!append && from === 0 && !data.offset) {
+			try {
+				localStorage.setItem(LAST_KEY, JSON.stringify({ k: lastKey(), d: data }));
+			} catch (e) {
+				// full or private mode: just not kept
+			}
+		}
+		if (quiet && !append && st.shownKey === lastKey() && st.sig === listSig(withoutDeleted(data))) {
+			return;   // the same as on screen: leave it be
+		}
+		const moved = qPos && data.offset !== st.base;
+		showResults(data, append);
+		if (!append) {
+			st.shownQ = f.q;
+		}
+		if (moved && st.shownKey === lastKey()) {
+			scrollRow(qPos.idx - st.base, qPos.dy);   // a long window refreshed from its middle
+		}
+		if (keep) {
+			const i = st.hitList.findIndex((h) => entryKey(h) === keep.key);
+			if (i >= 0) {
+				scrollRow(i, keep.dy);
+			}
+		}
+		tm.shown = performance.now();
+		st.timing = tm;
+	}
+
+	/** The last search's times, for the hit count (tap): where a slow answer lost its time. */
+	function timingText() {
+		const t = st.timing;
+		if (!t || !t.end) {
+			return '';
+		}
+		const sec = (ms) => (ms / 1000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' s';
+		const total = t.shown - t.start;
+		const server = Math.max(0, t.server);
+		const net = Math.max(0, t.end - t.start - t.auth - t.relogin - server);
+		const parts = [
+			tr('Sign-in {t}', { t: sec(t.auth + t.relogin) }) + (t.statuses.length > 1 || t.relogin > 1
+				? ' (' + tr('tries: {list}', { list: t.statuses.join(', ') }) + (t.relogin > 1 ? ', ' + tr('silent sign-in {t}', { t: sec(t.relogin) }) : '') + ')' : ''),
+			t.server >= 0 ? tr('Server {t}', { t: sec(server) }) : '',
+			tr('Network {t}', { t: sec(net) }),
+			tr('Display {t}', { t: sec(t.shown - t.end) }),
+		].filter(Boolean);
+		let text = tr('Search {t}', { t: sec(total) }) + ': ' + parts.join(' · ');
+		// the server's own steps, when it sent them
+		const sp = t.steps || {};
+		const mb = (kb) => (kb / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' MB';
+		const steps = [
+			['list', tr('list {t}', { t: sec(sp.list || 0) })],
+			['words', tr('words {t}', { t: sec(sp.words || 0) }) + (sp.n_cand !== undefined ? ' (' + tr('{n} candidates', { n: sp.n_cand }) + ')' : '')],
+			['docs', tr('data {t}', { t: sec(sp.docs || 0) })],
+			['check', tr('checking {t}', { t: sec(sp.check || 0) }) + (sp.n_shared ? ' (' + tr('{n} shared', { n: sp.n_shared }) + ')' : '')],
+			['sort', tr('ranking {t}', { t: sec(sp.sort || 0) }) + (sp.n_lit ? ' (' + tr('{n} texts, {mb}', { n: sp.n_lit, mb: mb(sp.kb_lit || 0) }) + ')' : '')],
+			['page', tr('page {t}', { t: sec(sp.page || 0) })],
+			['texts', tr('texts {t}', { t: sec(sp.texts || 0) }) + (sp.kb_texts !== undefined ? ' (' + mb(sp.kb_texts) + ')' : '')],
+			['snippets', tr('snippets {t}', { t: sec(sp.snippets || 0) })],
+		].filter(([k]) => sp[k] !== undefined && !(k === 'words' && sp.list !== undefined)).map(([, v]) => v);
+		if (steps.length) {
+			text += '\n' + tr('Server: {steps}', { steps: steps.join(' · ') });
+		}
+		// the last clip opened in MiniMark: from the tap to the frame, MiniMark loaded, the file shown
+		const c = st.clipTiming;
+		if (c && c.ready) {
+			text += '\n' + tr('Last clip “{name}”: frame {a} · MiniMark loaded {b} · shown {c} · from the offline store: {store}', {
+				name: c.name.length > 30 ? c.name.slice(0, 29) + '…' : c.name,
+				a: sec(c.frame - c.t0), b: sec((c.load || c.ready) - c.t0), c: sec(c.ready - c.t0),
+				store: tr(c.store === 'yes' ? 'yes' : c.store === 'no' ? 'no' : 'unknown'),
+			});
+			if (c.fileMs !== undefined) {
+				text += ' · ' + tr('file {mb} read in {t}', { mb: mb(c.fileKb), t: sec(c.fileMs) });
+			}
+			// to find out why a clip loads slowly: the MiniMark in the frame, its offline helper, the progress reports
+			text += '\n' + tr('MiniMark {mm} · helper {sw} · progress reports {n} (size {size})', {
+				mm: c.mm || '?', sw: c.sw || '?', n: String(c.reports), size: c.total < 0 ? '–' : c.total > 0 ? mb(c.total / 1024) : tr('unknown'),
+			});
+		}
+		return text;
+	}
+
+	/**
+	 * While the server works: spinner in the count line – the app visibly lives. The list is dimmed
+	 * only when the answer takes longer than 1 s: dimmed and back with every letter typed made the
+	 * list flicker (1.1.0.8, Jo).
+	 */
+	function setSearching(on, append) {
+		st.searching = on;
+		clearTimeout(setSearching.t);
+		if (on && !append) {   // more rows at the end: the rows shown stay as they are (1.1.1.5)
+			setSearching.t = setTimeout(() => $('fa-results').classList.toggle('fa-searching', st.searching), 1000);
+		} else {
+			$('fa-results').classList.remove('fa-searching');
+		}
+		const c = document.querySelector('#fa-chips .fa-count');
+		if (c) {
+			c.classList.toggle('fa-count-busy', on);
+		}
+	}
+
+	// Last first page of results, shown at once when the app opens with the same search.
+	const LAST_KEY = 'fundus.app.last';
+
+	function lastKey() {
+		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.sort, afield(), album(), favMode()]);
+	}
+
+	/** On opening: the results of last time right away (fresh ones replace them shortly). */
+	function showLast() {
+		try {
+			const last = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+			if (last && last.k === lastKey() && last.d && Array.isArray(last.d.hits)) {
+				showResults(last.d, false);
+				return true;
+			}
+		} catch (e) {
+			// nothing usable kept
+		}
+		return false;
+	}
+
+	function showListLoading() {
+		renderEmpty(tr('Loading …'));
+		$('fa-results').firstChild.classList.add('fa-loading');
+	}
+
+	/**
+	 * Clips just deleted (path → time): an answer that was under way while deleting (slow network:
+	 * an automatic refresh) must not bring them back into the list.
+	 */
+	const justDeleted = new Map();
+	function withoutDeleted(data) {
+		const now = Date.now();
+		justDeleted.forEach((t, p) => {
+			if (t > 0 && now - t > 120000) {   // 0: still waiting to be deleted
+				justDeleted.delete(p);
+			}
+		});
+		if (!justDeleted.size || !Array.isArray(data.hits)) {
+			return data;
+		}
+		const hits = data.hits.filter((h) => !justDeleted.has(h.path));
+		return Object.assign({}, data, { hits, total: Math.max(0, (data.total || 0) - (data.hits.length - hits.length)) });
+	}
+
+
+	/*
+	 * The list rebuilt for the same search (a quiet refresh): what is on screen stays where it is.
+	 * A row in the upper third is the anchor; after the rebuild the list moves so that this row is
+	 * at the same height again (rows above it may have gone, e.g. deleted). Before (1.0.4.56) the
+	 * place was set while the list was empty – the page jumped (Jo: deleting several quickly).
+	 */
+	function scrollBoxOf(n) {
+		for (let p = n.parentElement; p && p !== document.body; p = p.parentElement) {
+			const oy = getComputedStyle(p).overflowY;
+			if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) {
+				return p;
+			}
+		}
+		return document.scrollingElement || document.documentElement;
+	}
+	function listAnchor(ul) {
+		const box = scrollBoxOf(ul);
+		const third = window.innerHeight / 3;
+		for (const li of ul.children) {
+			if (!li.dataset.path || li.classList.contains('fx-swipe-gone')) {
+				continue;
+			}
+			const r = li.getBoundingClientRect();
+			if (r.bottom > third) {
+				return { box, path: li.dataset.path, top: r.top, y: box.scrollTop };
+			}
+		}
+		return { box, path: '', top: 0, y: box.scrollTop };
+	}
+	function listRestore(ul, a) {
+		a.box.scrollTop = a.y;   // first the old place (the list is full again now) …
+		const li = a.path ? [...ul.children].find((x) => x.dataset.path === a.path) : null;
+		if (li) {
+			a.box.scrollTop += li.getBoundingClientRect().top - a.top;   // … then the anchor row back to its height
+		}
+	}
+
+	function showResults(data, append) {
+		data = withoutDeleted(data);
+		// the same search as shown, rebuilt: keep the place (else from the top)
+		const same = !append && data.offset === st.base && st.shownKey === lastKey();   // also a window further down (1.1.1.54)
+		const top = append === 'top';
+		const ul = $('fa-results');
+		const anchor = same ? listAnchor(ul) : null;
+		st.total = data.total;
+		st.albumFavs = data.albumFavs || null;
+		st.more = !!data.more;
+		st.override = data.override || null;   // the search field in place of the filter (1.1.1.99)
+		st.marks = data.marks || data.words || [];
+		/*
+		 * Rows already shown for the same entry stay as they are (1.0.4.64): on every start the list of
+		 * last time shows at once, then the fresh answer came and every row was made anew – all the
+		 * previews went blank and loaded again (the list "refreshed" visibly, Jo).
+		 */
+		const keep = new Map();
+		if (same) {
+			[...ul.children].forEach((li) => {
+				if (li.fxKey && !li.classList.contains('fx-swipe-gone') && !li.classList.contains('fx-swipe-busy')) {
+					keep.set(li.fxKey, li);
+				}
+			});
+		}
+		/*
+		 * The previews of the rows shown so far, by file (1.1.0.7): a new letter in the search field
+		 * makes every row anew (other marks), and a new picture element blinks while it loads and
+		 * decodes – even for the one clip that matched before and after (Jo: "zuckt bei jeder Taste").
+		 * The new row takes over the old row's preview element as it is.
+		 */
+		const thumbs = new Map();
+		if (!append) {
+			ul.querySelectorAll(':scope > li').forEach((li) => {
+				const t = li.querySelector('.fa-thumb');
+				if (t && li.dataset.thumbKey && !li.classList.contains('fx-swipe-gone')) {
+					thumbs.set(li.dataset.thumbKey, t);
+				}
+			});
+		}
+		if (!append) {
+			st.alpha = data.alpha || null;   // where each first letter starts (A–Z bar, 1.1.1.4)
+			st.counts = data.typeCounts || null;
+			if (!same) {
+				ul.textContent = '';
+				window.scrollTo(0, 0);
+			}
+			st.shownKey = lastKey();
+			st.sig = listSig(data);
+			st.hitList = [];
+			st.base = data.offset;
+		}
+		const fresh = [];
+		const rows = data.hits.map((h) => {
+			// without its favourite marks: a star switched never makes a row anew (its star is drawn
+			// from the favourites store; 1.1.1.56)
+			const key = window.FundusFav.rowKey(h, st.marks);
+			let li = keep.get(key);
+			if (li) {
+				keep.delete(key);
+			} else {
+				li = renderHit(h);
+				li.fxKey = key;
+				li.fxHit = h;
+				const old = thumbs.get(li.dataset.thumbKey || '');
+				const now = li.querySelector('.fa-thumb');
+				if (old && now && old !== now) {
+					now.replaceWith(old);   // the preview stays as it was, nothing loads again
+					thumbs.delete(li.dataset.thumbKey);
+				}
+			}
+			fresh.push(li.fxHit);   // in list order: the image viewer pages through its images
+			return li;
+		});
+		if (top) {
+			// above the window: the rows in sight stay where they are on the screen
+			const a = winAnchor(ul);
+			ul.prepend(...rows);
+			winKeep(a);
+			st.hitList = fresh.concat(st.hitList);
+			st.base = data.offset;
+		} else if (append) {
+			st.hitList.push(...fresh);
+			rows.forEach((li) => ul.appendChild(li));
+		} else if (rows.length !== ul.children.length || rows.some((li, i) => ul.children[i] !== li)) {
+			ul.replaceChildren(...rows);   // nothing changed: the rows are not even touched
+		}
+		if (!append) {
+			st.hitList = fresh;
+		}
+		if (anchor) {
+			listRestore(ul, anchor);
+		}
+		if (!top) {
+			st.offset = data.offset + data.hits.length;
+		}
+		winTrim(top);
+		if (listCtl) {
+			listCtl.check();   // the next part loads by itself near the end (1.1.0.82)
+		}
+		if (data.total === 0) {
+			renderEmpty(tr('No matches.'));
+		}
+		renderChips();
+		renderSheet();
+		azDraw();
+	}
+
+	/*
+	 * The list as a sliding window (1.1.1.6, Jo): never more than WIN rows. A part loaded below drops
+	 * as many rows far above (and the other way round); the rows in sight stay where they are on the
+	 * screen. A jump (A–Z bar, Back) loads the window around its row only, not the list up to it.
+	 */
+	const WIN = 150;
+	const WIN_PART = 50;
+	function winAnchor(ul) {
+		const head = document.querySelector('.fa-head');
+		const line = head ? head.getBoundingClientRect().bottom : 0;
+		for (const li of ul.children) {
+			const r = li.getBoundingClientRect();
+			if (r.bottom > line) {
+				return { li, top: r.top };
+			}
+		}
+		return null;
+	}
+	function winKeep(a) {
+		if (a && a.li.isConnected) {
+			const d = a.li.getBoundingClientRect().top - a.top;
+			if (Math.abs(d) > 0.5) {
+				window.scrollBy(0, d);
+			}
+		}
+	}
+	function winTrim(top) {
+		const ul = $('fa-results');
+		let n = ul.children.length - WIN;
+		if (n <= 0 || st.hitList.length !== ul.children.length) {
+			return;
+		}
+		if (top) {
+			// a part came in above: rows at the end go (far below the screen)
+			for (let k = 0; k < n; k++) {
+				ul.lastElementChild.remove();
+			}
+			st.hitList.length -= n;
+			st.offset -= n;
+			return;
+		}
+		// a part came in below: rows at the start go – only those well above the screen
+		const keepFrom = -window.innerHeight;
+		while (n > 0 && ul.children[n - 1].getBoundingClientRect().bottom > keepFrom) {
+			n--;
+		}
+		if (n <= 0) {
+			return;
+		}
+		const a = winAnchor(ul);
+		for (let k = 0; k < n; k++) {
+			ul.firstElementChild.remove();
+		}
+		winKeep(a);
+		st.hitList.splice(0, n);
+		st.base += n;
+	}
+	/** The window around entry idx of the whole list, that entry dy below the head. */
+	async function winAt(idx, dy) {
+		const i = idx - st.base;
+		if (i >= 0 && idx < st.offset && st.shownKey === lastKey()) {
+			scrollRow(i, dy);   // in the window already
+			return;
+		}
+		const lim = st.limit;
+		st.startAt = Math.max(0, idx - 20);
+		st.limit = 80;
+		try {
+			await search(false);
+		} finally {
+			st.limit = lim;
+		}
+		if (st.shownKey === lastKey()) {
+			scrollRow(idx - st.base, dy);
+		}
+	}
+
+	function renderEmpty(text) {
+		const ul = $('fa-results');
+		ul.textContent = '';
+		const li = document.createElement('li');
+		li.className = 'fa-empty';
+		li.textContent = text;
+		ul.appendChild(li);
+		$('fa-more').hidden = true;
+	}
+
+	/** Preview of a clip: its first picture, made by the server (the change time keeps it fresh). */
+	function clipThumbUrl(h) {
+		// a picture that stayed on the web: straight from there (the browser can show WebP)
+		return /^https?:\/\//i.test(h.thumb) ? h.thumb : D.api + '/api/thumb?id=' + h.fileId + '&v=' + h.mtime + 'h';
+	}
+
+	/** The cover of a music file at this size (/api/thumb, 1.1.0.66; the change time keeps it fresh). */
+	function coverUrl(h, size) {
+		// coverId: another song of the album when this one has no cover of its own (1.1.1.9)
+		return D.api + '/api/thumb?id=' + (h.coverId || h.fileId) + '&s=' + size + '&v=' + h.mtime + 'a' + (h.cover || '');
+	}
+
+	/** A clip without picture: a little page with its title and the start of its text instead of the badge. */
+	function miniPage(h, cls) {
+		const pg = document.createElement('span');
+		pg.className = 'fx-page ' + cls;
+		pg.setAttribute('aria-hidden', 'true');
+		const t = document.createElement('span');
+		t.className = 'fx-page-t';
+		const title = h.title || h.name.replace(/\.[^.]+$/, '');
+		t.textContent = title;
+		const x = document.createElement('span');
+		x.className = 'fx-page-x';
+		let lead = (h.lead || '').replace(/[*_#>`]+/g, '').replace(/\s+/g, ' ').trim();   // no Markdown marks
+		if (lead.toLowerCase().startsWith(title.toLowerCase())) {
+			lead = lead.slice(title.length).trim();   // the text starts with its heading
+		}
+		x.textContent = lead;
+		pg.append(t, x);
+		return pg;
+	}
+
+	/** Badge of a program file: its ending (PY, CPP …), CODE when longer or without one (Makefile). */
+	function codeLabel(name) {
+		const m = String(name || '').match(/\.([a-z0-9]{1,4})$/i);
+		return m ? m[1].toUpperCase() : 'CODE';
+	}
+
+	/*
+	 * The A–Z bar (1.1.1.4, Jo's variant C): with "Music & audio" and Artist, Album or Title chosen,
+	 * a column A–Z (and #) on the right; the letters that occur are gold and jump to the first entry
+	 * with that letter (tap or slide along), the others are dots. Parts of the list not loaded yet
+	 * load first.
+	 */
+	const AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+	let azEl = null;
+	let azWant = '';
+	let azBusy = false;
+	function azDraw() {
+		const on = !!(afield() && !album() && st.alpha && Object.keys(st.alpha).length && st.total > 0);
+		if (!on) {
+			if (azEl) {
+				azEl.hidden = true;
+			}
+			document.body.classList.remove('fa-az-on');
+			return;
+		}
+		if (!azEl) {
+			azEl = document.createElement('nav');
+			azEl.id = 'fa-az';
+			azEl.className = 'fa-az';
+			azEl.setAttribute('aria-label', tr('Jump to letter'));
+			AZ.forEach((L) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.dataset.l = L;
+				azEl.appendChild(b);
+			});
+			const tip = document.createElement('div');
+			tip.className = 'fa-az-tip';
+			tip.hidden = true;
+			document.body.appendChild(tip);
+			let down = false;
+			let tipT = 0;
+			const at = (e) => {
+				const r = azEl.getBoundingClientRect();
+				const k = Math.floor((e.clientY - r.top) / (r.height / AZ.length));
+				return AZ[Math.max(0, Math.min(AZ.length - 1, k))];
+			};
+			const pick = (e) => {
+				const L = at(e);
+				if (st.alpha && st.alpha[L] !== undefined) {
+					clearTimeout(tipT);
+					tip.textContent = L;
+					tip.hidden = false;
+					azJump(L);
+				}
+			};
+			azEl.addEventListener('pointerdown', (e) => {
+				e.preventDefault();
+				down = true;
+				try {
+					azEl.setPointerCapture(e.pointerId);
+				} catch (x) {
+					// older browsers: without capture
+				}
+				pick(e);
+			});
+			azEl.addEventListener('pointermove', (e) => {
+				if (down) {
+					pick(e);
+				}
+			});
+			const up = () => {
+				down = false;
+				clearTimeout(tipT);
+				tipT = setTimeout(() => { tip.hidden = true; }, 400);
+			};
+			azEl.addEventListener('pointerup', up);
+			azEl.addEventListener('pointercancel', up);
+			azEl.addEventListener('click', (e) => {
+				const b = e.target.closest('button');
+				if (b && e.detail === 0 && st.alpha && st.alpha[b.dataset.l] !== undefined) {
+					azJump(b.dataset.l);   // keyboard, screen reader
+				}
+			});
+			document.body.appendChild(azEl);
+		}
+		[...azEl.children].forEach((b) => {
+			const has = st.alpha[b.dataset.l] !== undefined;
+			b.textContent = has ? b.dataset.l : '•';
+			b.classList.toggle('fa-az-has', has);
+			b.tabIndex = has ? 0 : -1;
+			b.setAttribute('aria-hidden', has ? 'false' : 'true');
+		});
+		azPlace();
+		azEl.hidden = false;
+		document.body.classList.add('fa-az-on');
+		azMark();
+	}
+
+	/*
+	 * The letter of the first row in sight is marked in the bar (1.1.1.11, Jo) – while the list is
+	 * scrolled, and after a jump.
+	 */
+	let azRaf = 0;
+	function azMark() {
+		if (!azEl || azEl.hidden) {
+			return;
+		}
+		const a = winAnchor($('fa-results'));
+		const i = a ? [...$('fa-results').children].indexOf(a.li) : -1;
+		const h = i >= 0 ? st.hitList[i] : null;
+		const L = h && h.letter ? h.letter : '';
+		[...azEl.children].forEach((b) => b.classList.toggle('fa-az-cur', b.dataset.l === L));
+	}
+	window.addEventListener('scroll', () => {
+		if (azEl && !azEl.hidden && !azRaf) {
+			azRaf = requestAnimationFrame(() => {
+				azRaf = 0;
+				azMark();
+			});
+		}
+	}, { passive: true });
+	// the bar starts below the head (its height differs: chips, a second row)
+	function azPlace() {
+		const head = document.querySelector('.fa-head');
+		if (azEl && head) {
+			azEl.style.setProperty('--fa-az-top', Math.max(0, head.getBoundingClientRect().bottom - Math.min(0, head.getBoundingClientRect().top)) + 8 + 'px');
+		}
+	}
+	window.addEventListener('resize', () => { if (azEl && !azEl.hidden) azPlace(); });
+
+	async function azJump(L) {
+		azWant = L;
+		if (azBusy) {
+			return;   // the newest letter is taken up when the running load is done
+		}
+		azBusy = true;
+		try {
+			while (azWant) {
+				const want = azWant;
+				const idx = st.alpha ? st.alpha[want] : undefined;
+				if (idx === undefined) {
+					break;
+				}
+				await winAt(idx, 8);
+				if (want === azWant) {
+					azWant = '';
+				}
+			}
+		} finally {
+			azBusy = false;
+		}
+	}
+
+
+	/*
+	 * Favourites (1.1.1.11, Jo's "A"; for every entry since 1.1.1.32): a small gold star at the
+	 * corner of the cover, the clip's picture or the file's badge – not in the title any more. An
+	 * album: full when all its songs are favourites, half when some are.
+	 */
+	function favBox(h, pic) {
+		// the star clicked away (1.1.1.46): the list again
+		return window.FundusFav.box(h, pic, tr, fmtN, true);
+	}
+
+	function renderHit(h) {
+		const li = document.createElement('li');
+		li.dataset.path = h.path || '';
+		li.dataset.thumbKey = [h.fileId, h.mtime, h.thumb || '', h.title || ''].join('|');   // same preview (showResults)
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.className = 'fa-hit';
+		const badge = document.createElement('span');
+		badge.className = 'fa-type fa-type-' + h.type;
+		badge.textContent = h.type === 'clip' ? 'CLIP' : /\.(md|markdown|mdown)$/i.test(h.name) ? 'MD' : h.type === 'code' ? codeLabel(h.name) : (TYPE_LABEL[h.type] || '···');
+		// Music with a cover (only with the kind "Music & audio" chosen, the server decides; 1.1.0.66):
+		// the cover as the clip's picture is shown; when it does not load, the badge. An album: its cover.
+		if ((h.type === 'audio' || h.type === 'album') && h.thumb) {
+			b.classList.add('fa-hit-clip');
+			const img = document.createElement('img');
+			img.className = 'fa-thumb';
+			img.alt = '';
+			img.loading = 'lazy';
+			img.src = coverUrl(h, 240);
+			img.addEventListener('error', () => img.replaceWith(badge));
+			b.appendChild(favBox(h, img));
+		} else if (h.type === 'album') {
+			b.appendChild(favBox(h, badge));
+		} else if (h.type === 'clip') {
+			b.classList.add('fa-hit-clip');
+			if (h.thumb) {
+				const img = document.createElement('img');
+				img.className = 'fa-thumb';
+				img.alt = '';
+				img.loading = 'lazy';
+				img.referrerPolicy = 'no-referrer';
+				img.src = clipThumbUrl(h);
+				img.addEventListener('error', () => img.replaceWith(miniPage(h, 'fa-thumb')));
+				b.appendChild(favBox(h, img));
+			} else {
+				b.appendChild(favBox(h, miniPage(h, 'fa-thumb')));
+			}
+		} else {
+			b.appendChild(favBox(h, badge));
+		}
+		const bd = document.createElement('span');
+		bd.className = 'fa-hit-body';
+		const title = document.createElement('span');
+		title.className = 'fa-hit-title';
+		const hm = h.marks && h.marks.length ? st.marks.concat(h.marks) : undefined;   // this hit's own forms too
+		highlightInto(title, h.title || h.name, hm);
+		bd.appendChild(title);
+		const meta = document.createElement('span');
+		meta.className = 'fa-hit-meta';
+		const parts = [];
+		if (h.title && h.title !== h.name && h.type !== 'album') {
+			parts.push(h.name);
+		}
+		if (h.type === 'album' && h.album) {
+			parts.push(h.album.count === 1 ? tr('1 song') : tr('{n} songs', { n: fmtN(h.album.count) }));
+		}
+		parts.push(dirOf(h.path), formatDate(h.mtime));
+		if (h.shared && h.owner) {
+			parts.push(tr('shared by {user}', { user: h.owner }));
+		}
+		if (h.why) {
+			parts.push(tr(h.why[0], { msg: h.why[1] }));   // why the contents could not be read
+		} else if (h.status === 1) {
+			parts.push(tr('name only'));
+		} else if (h.status === 2) {
+			parts.push(tr('content could not be read'));
+		} else if (h.status === 3) {
+			parts.push(tr('content follows'));
+		}
+		meta.textContent = parts.filter(Boolean).join(' · ');
+		ocrNote(meta, h);
+		bd.appendChild(meta);
+		if (h.snippet) {
+			const sn = document.createElement('span');
+			sn.className = 'fa-hit-snippet';
+			highlightInto(sn, h.snippet, hm);
+			bd.appendChild(sn);
+		}
+		b.appendChild(bd);
+		if (h.type === 'folder') {
+			b.setAttribute('aria-label', tr('Show contents of this folder') + ': ' + h.name);
+		} else if (h.type === 'album') {
+			b.setAttribute('aria-label', tr('Show the songs of this album') + ': ' + h.name);
+		}
+		if (h.path && h.path === lastOpened) {
+			b.classList.add('fa-last');
+		}
+		b.addEventListener('click', () => openHit(h));
+		if (h.letterFirst) {
+			// the first entry with a new letter: a small heading above it (A–Z bar, 1.1.1.4)
+			const sec = document.createElement('div');
+			sec.className = 'fa-sec';
+			sec.textContent = h.letter;
+			li.appendChild(sec);
+		}
+		li.appendChild(b);
+		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
+		if (h.type === 'clip' && window.FundusSwipe && D.uid) {
+			window.FundusSwipe(li, b, { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel'), onDelete: () => deleteClip(h) });
+		}
+		return li;
+	}
+
+	/**
+	 * Delete confirmed: the clip leaves the list at once (and stays out of every refresh); Nextcloud
+	 * moves it into the trash bin in the background – on a slow network that may take a while. Only
+	 * if that really fails does it come back, with a message.
+	 */
+	function deleteClip(h) {
+		justDeleted.set(h.path, 0);   // out of the list until it is done
+		delQ.last = Date.now();
+		st.total = Math.max(0, st.total - 1);
+		renderChips();
+		delQ.list.push(h);
+		runDeletes();
+		return true;
+	}
+
+	/**
+	 * Clips to delete, one after the other: the next can be deleted at once (the row is gone), and
+	 * none is lost while an earlier one is still being moved into the trash bin – also several
+	 * in quick succession. One message at the end.
+	 */
+	const delQ = { list: [], busy: false, done: [], last: 0 };
+	async function runDeletes() {
+		if (delQ.busy) {
+			return;   // the running one takes it next
+		}
+		delQ.busy = true;
+		while (delQ.list.length) {
+			const h = delQ.list.shift();
+			try {
+				await deleteFile(h);
+				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
+				delQ.done.push(h);
+			} catch (err) {
+				justDeleted.delete(h.path);
+				toast(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + err.message }));
+				search(false);   // back into the list
+			}
+		}
+		delQ.busy = false;
+		delQ.last = Date.now();
+		setTimeout(refreshIfPending, 3100);   // a change held back meanwhile: now
+		const n = delQ.done.length;
+		if (n) {
+			toast(n === 1 ? tr('“{name}” is in the trash bin.', { name: delQ.done[0].title || delQ.done[0].name }) : tr('{n} clips are in the trash bin.', { n }));
+			delQ.done = [];
+		}
+	}
+	// leaving while clips are still waiting: the browser asks first
+	window.addEventListener('beforeunload', (e) => {
+		if (delQ.busy || delQ.list.length) {
+			e.preventDefault();
+			e.returnValue = '';
+		}
+	});
+
+
+	/**
+	 * WebDAV DELETE: Nextcloud puts the file into the trash bin (restorable there). With the same
+	 * sign-in handling as api(): a stale token or a sign-in being renewed just then (the first
+	 * attempt failed at times) – new token, again; then the silent sign-in. 404: already gone.
+	 */
+	async function deleteFile(h) {
+		// One attempt: at most 2 minutes. A network error counts as status 0 and is tried again.
+		const del = async (fresh) => {
+			const ctrl = window.AbortController ? new AbortController() : null;
+			const timer = ctrl ? setTimeout(() => ctrl.abort(), 120000) : null;
+			try {
+				return await fetch(davUrl(h), {
+					method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true' },
+					signal: ctrl ? ctrl.signal : undefined,
+				});
+			} catch (e) {
+				return { ok: false, status: 0 };
+			} finally {
+				clearTimeout(timer);
+			}
+		};
+		let res = await del(false);
+		let authTries = 0;
+		for (let i = 0; i < 12 && !res.ok && res.status !== 404; i++) {
+			if (res.status === 412 || res.status === 401) {
+				if (++authTries > 2) {
+					break;
+				}
+				if (authTries === 2) {
+					await authPause();
+				}
+				res = await del(true);
+			} else if (res.status === 0 || res.status === 423) {
+				// 0: the network; 423 "locked": an earlier attempt is still moving it into the trash
+				await new Promise((r) => setTimeout(r, 2500));
+				res = await del(false);
+			} else {
+				break;
+			}
+		}
+		if ((res.status === 401 || res.status === 403) && await silentSignIn()) {
+			res = await del(false);
+		}
+		// 404: gone – an earlier attempt got through, only its answer was lost
+		if (!res.ok && res.status !== 404) {
+			throw new Error(res.status ? 'HTTP ' + res.status : tr('no connection'));
+		}
+	}
+
+
+
+	/**
+	 * Markdown → MiniMark here (it reads and saves straight on the server); folder → its contents
+	 * here; every other file → Nextcloud's own viewer. Files stay on the server, nothing is downloaded.
+	 */
+	/*
+	 * The entry opened last stays marked in the list (a thin blue frame, 1.0.4.73) – also after
+	 * going back, after a refresh and on the next start; Enter opens it again.
+	 */
+	const LASTOPEN_KEY = 'fundus.app.lastOpened';
+	let lastOpened = '';
+	try {
+		lastOpened = localStorage.getItem(LASTOPEN_KEY) || '';
+	} catch (e) {
+		// nothing kept
+	}
+	function markLast(path) {
+		if (!path) {
+			return;
+		}
+		lastOpened = path;
+		try {
+			localStorage.setItem(LASTOPEN_KEY, path);
+		} catch (e) {
+			// kept for this session only
+		}
+		[...$('fa-results').children].forEach((li) => {
+			const b = li.querySelector('.fa-hit');
+			if (b) {
+				b.classList.toggle('fa-last', li.dataset.path === path);
+			}
+		});
+	}
+
+	function openHit(h) {
+		markLast(h.path);
+		if (hist && f.q) {
+			hist.remember(f.q);   // a hit opened: this search was worth keeping
+		}
+		if (h.type === 'folder' || h.type === 'album') {
+			// One step deeper: the current view goes on the back stack. An album opens like a folder
+			// (1.1.0.73): its songs in their order on the album.
+			navPush();
+			history.pushState({ fa: 'folder' }, '');
+			if (h.type === 'album') {
+				f.album = h.album.key;
+				f.albumName = h.name;
+			} else {
+				f.folder = h.path;
+			}
+			f.q = '';
+			$('fa-q').value = '';
+			qClearUi();
+			save();
+			updateBack();
+			// into an album while music plays (1.1.1.62, Jo): its list marks the song playing now
+			search(false).then(() => {
+				if (h.type === 'album') {
+					markPlaying();
+				}
+			});
+		} else {
+			const mode = openMode(h);
+			if (mode) {
+				openViewer(h, mode);
+			} else {
+				openInNextcloud(h);
+			}
+		}
+	}
+
+	/*
+	 * How a file opens – the one rule for every way (list, link in MiniMark, "Open" after
+	 * collecting, favourites) (1.1.0.42): Markdown and program files in MiniMark, pictures, videos,
+	 * PDFs and text in Fundus' viewer, Office files in Nextcloud Office; '' – in Nextcloud.
+	 */
+	function openMode(h) {
+		if ((/\.(md|markdown|mdown)$/i.test(h.name) || h.type === 'code') && D.uid) {
+			return 'md';   // program files too: MiniMark shows them with syntax colours
+		}
+		return showMode(h) || (isOffice(h) && h.fileId > 0 && office.ok !== false ? 'office' : '');
+	}
+
+	function openInNextcloud(h) {
+		window.open(D.root + '/index.php/f/' + h.fileId, '_blank', 'noopener');
+	}
+
+	const TEXT_MAX = 2 * 1024 * 1024;   // larger text files open in Nextcloud
+
+	/** Shown here: images, video, audio, PDF, text; '' = open in Nextcloud. */
+	function showMode(h) {
+		const m = String(h.mime || '').toLowerCase();
+		if (m.startsWith('image/')) {
+			return 'image';
+		}
+		if (m.startsWith('video/')) {
+			return 'video';
+		}
+		if (m.startsWith('audio/')) {
+			return 'audio';
+		}
+		if (m === 'application/pdf') {
+			return 'pdf';
+		}
+		// Office files are zipped XML ("…openxmlformats-officedocument…", 1.1.0.20): not text – they
+		// open in Nextcloud
+		if ((m.startsWith('text/') || /(^|[/+])(json|xml)$|yaml|javascript|x-sh|x-php|x-python/.test(m)) && !/officedocument|opendocument|ms-excel|msword|ms-powerpoint/.test(m) && !(h.size > TEXT_MAX)) {
+			return 'text';
+		}
+		return '';
+	}
+
+	/*
+	 * Word, Excel, PowerPoint and LibreOffice files open in Nextcloud Office (Collabora) inside the
+	 * viewer (1.1.0.21): the editor Nextcloud's own iPhone app uses – full screen, without
+	 * Nextcloud's page around it, reading and editing. Without Nextcloud Office on the server they
+	 * open in Nextcloud as before (office.ok false after the first try said so).
+	 */
+	const office = { ok: null };
+	function isOffice(h) {
+		const m = String(h.mime || '').toLowerCase();
+		return h.type === 'office' || /officedocument|opendocument|msword|ms-excel|ms-powerpoint|rtf/.test(m);
+	}
+	/*
+	 * Nextcloud Office's own back arrow ("<", Collabora's button "closemobile") is hidden in the
+	 * viewer (1.1.0.28): Fundus' Back is the one way out (Office's own led to the server's empty
+	 * page). Two ways, both repeated while the frame is there (Collabora loads late and may reload):
+	 *  1. Collabora's PostMessage API: "Hide_Button" closemobile, sent to its frame (inside
+	 *     Nextcloud Office's page; Fundus has the same address as Nextcloud, which Collabora
+	 *     accepts messages from).
+	 *  2. A style rule put into Collabora's page – possible with the built-in CODE server, whose
+	 *     pages come from Nextcloud's own address.
+	 */
+	const OFFICE_HIDE_CSS = '[id="closemobile"],[id^="closemobile"],[id$="closemobile"],[id*="-closemobile"],[id*="_closemobile"],'
+		+ '[id$="_item_closemobile"],.closemobile,[data-id="closemobile"],[data-command="closemobile"],img[src*="closemobile"],'
+		+ '#toolbar-mobile-back,#closebuttonwrapper,#closebutton,.fx-office-hidden{display:none!important}';
+	/** Every page inside the frame Fundus may reach (same address), the frame's own first. */
+	function officeDocs(fr) {
+		const out = [];
+		const walk = (f, depth) => {
+			let d = null;
+			try {
+				d = f.contentDocument;
+			} catch (e) {
+				d = null;   // another address
+			}
+			if (!d || depth > 3) {
+				return;
+			}
+			out.push({ doc: d, frame: f });
+			d.querySelectorAll('iframe').forEach((c) => walk(c, depth + 1));
+		};
+		walk(fr, 0);
+		return out;
+	}
+	/*
+	 * Collabora's back arrow sits at the very left of its top bar (mobile and tablet view). Should
+	 * its name have changed (the rule above then misses it), the small control found there is
+	 * hidden – only a button-like element no bigger than 80 × 80 in the top left corner.
+	 */
+	function officeHideCorner(d, diag) {
+		const w = d.defaultView;
+		if (!w || w.innerWidth < 200 || w.innerWidth >= 600) {
+			return;   // only Collabora's phone view: on a tablet the top left holds other controls
+		}
+		for (const [x, y] of [[18, 20], [24, 26], [14, 14]]) {
+			let el = d.elementFromPoint(x, y);
+			if (diag && el && !diag.corner) {
+				const r = el.getBoundingClientRect();
+				diag.corner = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : '')
+					+ ' ' + Math.round(r.width) + '×' + Math.round(r.height)
+					+ (el.parentElement ? ' < ' + el.parentElement.tagName.toLowerCase() + (el.parentElement.id ? '#' + el.parentElement.id : '') : '');
+			}
+			while (el && el !== d.body && el.tagName !== 'IFRAME') {
+				const r = el.getBoundingClientRect();
+				const clickable = el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.id || el.onclick
+					|| /button|btn|toolbutton|unotoolbutton/i.test(el.className && el.className.baseVal !== undefined ? el.className.baseVal : (el.className || ''));
+				if (r.width > 80 || r.height > 80) {
+					break;
+				}
+				if (clickable && r.left < 60 && r.top < 70 && (el.textContent || '').trim().length <= 1) {
+					el.classList.add('fx-office-hidden');
+					el.style.setProperty('display', 'none', 'important');
+					return;
+				}
+				el = el.parentElement;
+			}
+		}
+	}
+	/*
+	 * Watching Nextcloud Office in the viewer (1.1.0.36):
+	 *  - its frame stays hidden behind Fundus' loading card until Collabora reports the document
+	 *    loaded ("App_LoadingStatus" / "Document_Loaded", which it sends to Nextcloud Office's page –
+	 *    Fundus listens there, same address) – not the server's desert picture with "Built-in CODE
+	 *    server is starting" any more; after 40 s at the latest it shows anyway
+	 *  - "Hide_Button closemobile" goes to Collabora once it is loaded (and once more 2 s later) –
+	 *    before, every 0.7 s for a minute: Collabora redrew its toolbar each time (the icons
+	 *    twitched on the computer). Sent from Nextcloud Office's page itself (its own postMessage):
+	 *    Collabora takes such orders only from the page it is embedded in
+	 *  - the style rule and the top left corner as before (phone view)
+	 */
+	function officeHideClose(fr, reveal) {
+		const t0 = Date.now();
+		const seen = new WeakSet();
+		let loaded = false;
+		const diag = { docs: 0, collabora: false, events: [], corner: '' };
+		fr.fxDiag = diag;
+		const hideMsg = JSON.stringify({ MessageId: 'Hide_Button', SendTime: Date.now(), Values: { id: 'closemobile' } });
+		const sendHide = () => {
+			officeDocs(fr).forEach(({ doc }, i) => {
+				if (i !== 0) {
+					return;
+				}
+				// from Nextcloud Office's page (its realm): to each frame in it
+				doc.querySelectorAll('iframe').forEach((inner) => {
+					try {
+						doc.defaultView.Function('f', 'm', 'f.contentWindow.postMessage(m, "*")')(inner, hideMsg);
+					} catch (e) {
+						try {
+							inner.contentWindow.postMessage(hideMsg, '*');
+						} catch (er) {
+							// not ready
+						}
+					}
+				});
+			});
+		};
+		const ready = () => {
+			if (loaded) {
+				return;
+			}
+			loaded = true;
+			reveal();
+			sendHide();
+			setTimeout(sendHide, 2000);
+		};
+		// per page (document): the frame's window object stays the same when its page moves on,
+		// but what listened to the page before is gone with it
+		const listen = (doc) => {
+			const w = doc.defaultView;
+			if (!w || seen.has(doc)) {
+				return;
+			}
+			seen.add(doc);
+			w.addEventListener('message', (e) => {
+				let d = e.data;
+				if (typeof d === 'string') {
+					try {
+						d = JSON.parse(d);
+					} catch (er) {
+						return;
+					}
+				}
+				const id = d && d.MessageId;
+				const st = d && d.Values && d.Values.Status;
+				if (id && id !== 'Hide_Button') {
+					diag.events.push(id + (st ? ':' + st : ''));
+					diag.events = diag.events.slice(-8);
+				}
+				// loaded: its own report – or, when that came before Fundus listened (on the iPhone),
+				// the first word Collabora says about the open document
+				if ((id === 'App_LoadingStatus' && (st === 'Document_Loaded' || st === 'Failed'))
+					|| id === 'View_Added' || id === 'Views_List' || id === 'Doc_ModifiedStatus') {
+					ready();
+				}
+			});
+		};
+		const tick = () => {
+			if (!fr.isConnected) {
+				clearInterval(timer);
+				return;
+			}
+			const docs = officeDocs(fr);
+			diag.docs = docs.length;
+			docs.forEach(({ doc }, i) => {
+				listen(doc);
+				if (i === 0) {
+					return;   // Nextcloud Office's own page
+				}
+				diag.collabora = true;
+				try {
+					if (doc.head && !doc.getElementById('fundus-hide-close')) {
+						const st = doc.createElement('style');
+						st.id = 'fundus-hide-close';
+						st.textContent = OFFICE_HIDE_CSS;
+						doc.head.appendChild(st);
+					}
+					// Collabora's back arrow (named "toolbar-mobile-back" in its phone view – seen with
+					// Jo's iPhone, 1.1.0.37): hidden on the element itself, which beats any rule of
+					// Collabora's own
+					// and its "Close document" × of the computer view (#closebuttonwrapper, 1.1.0.39)
+					doc.querySelectorAll('#toolbar-mobile-back, [id="closemobile"], #closebuttonwrapper, #closebutton, .fx-office-hidden').forEach((el) => {
+						el.style.setProperty('display', 'none', 'important');
+					});
+					officeHideCorner(doc, diag);
+				} catch (e) {
+					// page changing just now
+				}
+			});
+			if (!loaded && Date.now() - t0 > 40000) {
+				ready();   // no word from Collabora: shown anyway
+			}
+			if (!docs.length && Date.now() - t0 > 3000) {
+				ready();   // Nextcloud Office's page not reachable here: no word can come
+			}
+		};
+		const timer = setInterval(tick, 500);
+		tick();
+	}
+	async function officeUrl(h) {
+		const res = await fetch(D.root + '/ocs/v2.php/apps/richdocuments/api/v1/document?format=json', {
+			method: 'POST',
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers: { requesttoken: await csrf(), 'OCS-APIREQUEST': 'true', Accept: 'application/json', 'Content-Type': 'application/json' },
+			body: JSON.stringify({ fileId: h.fileId }),
+		});
+		if (res.status === 404 || res.status === 501) {
+			// the route is missing: no Nextcloud Office here (a missing file answers inside OCS)
+			const j = await res.json().catch(() => null);
+			if (!j || !j.ocs) {
+				office.ok = false;
+			}
+			throw new Error('HTTP ' + res.status);
+		}
+		const j = await res.json().catch(() => null);
+		const url = j && j.ocs && j.ocs.data && j.ocs.data.url;
+		if (!res.ok || !url) {
+			throw new Error('HTTP ' + res.status);
+		}
+		office.ok = true;
+		return url;
+	}
+
+	// ------------------------------------------------------------- back
+
+	/**
+	 * Back: entering a folder and opening a file are steps the back button (in the header,
+	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
+	 */
+	const nav = { stack: [], pos: [], snap: [], viewer: false, skipPop: false };
+	/*
+	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
+	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
+	 * again after a jump to R).
+	 */
+	function navPush() {
+		nav.stack.push({ ...f });
+		nav.pos.push(listPos());
+		nav.snap.push(listSnap());
+	}
+	/*
+	 * The list as it stands, kept for Back (1.1.1.7, Jo: going back took seconds): its rows (with
+	 * their covers, already loaded) and what is known of it. Back puts them in again at once –
+	 * nothing is asked of the server.
+	 */
+	function listSnap() {
+		if (st.shownKey !== lastKey() || st.searching) {
+			return null;
+		}
+		return {
+			key: lastKey(), rows: [...$('fa-results').children], hitList: st.hitList.slice(), base: st.base, offset: st.offset,
+			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs,
+		};
+	}
+	function listUnsnap(sn) {
+		if (!sn || sn.key !== lastKey()) {
+			return false;
+		}
+		st.seq++;   // an answer still on its way (the album's) is not wanted any more
+		if (st.ctrl) {
+			st.ctrl.abort();
+		}
+		setSearching(false);
+		Object.assign(st, {
+			hitList: sn.hitList, base: sn.base, offset: sn.offset, total: sn.total, more: sn.more, marks: sn.marks,
+			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, shownKey: sn.key, failed: false, shownQ: f.q,
+		});
+		$('fa-results').replaceChildren(...sn.rows);
+		window.FundusFav.paint($('fa-results'));   // its stars as the favourites stand now (1.1.1.56)
+		[...$('fa-results').children].forEach((li) => {
+			const b = li.querySelector('.fa-hit');
+			if (b) {
+				b.classList.toggle('fa-last', li.dataset.path === lastOpened);
+			}
+		});
+		renderChips();
+		renderSheet();
+		azDraw();
+		if (listCtl) {
+			listCtl.check();
+		}
+		return true;
+	}
+	/** The first row in sight below the head: its place in the list and its distance from the head. */
+	function listPos() {
+		const head = document.querySelector('.fa-head');
+		const top = head ? head.getBoundingClientRect().bottom : 0;
+		const rows = $('fa-results').children;
+		for (let i = 0; i < rows.length; i++) {
+			const r = rows[i].getBoundingClientRect();
+			if (r.bottom > top + 1) {
+				return { idx: st.base + i, dy: r.top - top };
+			}
+		}
+		return null;
+	}
+	/** Row idx brought to dy below the head. */
+	function scrollRow(idx, dy) {
+		const li = $('fa-results').children[idx];
+		if (!li) {
+			return;
+		}
+		if (listCtl) {
+			listCtl.unpark(li);
+		}
+		const head = document.querySelector('.fa-head');
+		const top = head ? head.getBoundingClientRect().bottom : 0;
+		window.scrollTo(0, window.scrollY + li.getBoundingClientRect().top - top - dy);
+	}
+
+	function qClearUi() {
+		$('fa-q-clear').hidden = $('fa-q').value === '';
+	}
+
+	function updateBack() {
+		$('fa-back').hidden = nav.stack.length === 0;
+	}
+
+	async function restore(s, pos, sn) {
+		const fromAlbum = !!album();
+		Object.assign(f, s);
+		$('fa-q').value = f.q || '';
+		qClearUi();
+		save();
+		updateBack();
+		if (listUnsnap(sn)) {
+			// the list as it was, at once; then at its place
+			if (pos) {
+				scrollRow(pos.idx - st.base, pos.dy);
+			} else {
+				window.scrollTo(0, 0);
+			}
+			if (fromAlbum) {
+				markPlayingSoon();
+			}
+			return;
+		}
+		if (!pos || pos.idx === 0) {
+			await search(false);
+		} else {
+			await winAt(pos.idx, pos.dy);   // back at the place it was left: the window around it
+		}
+		if (fromAlbum) {
+			markPlayingSoon();
+		}
+	}
+	/** markPlaying once the browser has put the page where it stood for this step of the history. */
+	function markPlayingSoon(h) {
+		setTimeout(() => requestAnimationFrame(() => markPlaying(h)), 0);
+		// once more a little later: Safari on the iPhone may put the page back only after its slide
+		setTimeout(() => markPlaying(h), 450);
+	}
+
+	/*
+	 * Out of the player or an album back in a music list (1.1.1.58, Jo): the mark of
+	 * the current entry goes to what plays now – the song, or the album it belongs to (album and
+	 * artist lists) – and is brought into sight if it is in the list.
+	 */
+	function markPlaying(shown, follow) {
+		const h = shown || music.h;
+		// every music list: A–Z lists, an opened album's songs (1.1.1.59, Jo: not only with the A–Z bar)
+		if (!h || !(h.fileId > 0) || !kinds().includes('audio')) {
+			return;
+		}
+		const rows = [...$('fa-results').children];
+		const li = rows.find((l) => l.dataset.path === h.path)
+			|| rows.find((l) => l.fxHit && l.fxHit.type === 'album' && l.fxHit.album
+				&& ((l.fxHit.album.ids || []).includes(h.fileId) || (h.ak && l.fxHit.album.key === h.ak)));
+		if (!li || !li.dataset.path) {
+			return;
+		}
+		// follow (the next title in the music bar): brought into sight only when the mark was in sight –
+		// a list scrolled elsewhere by hand stays where it is
+		let bring = true;
+		if (follow) {
+			const was = document.querySelector('#fa-results .fa-hit.fa-last');
+			const r = was ? was.getBoundingClientRect() : null;
+			bring = !!r && r.bottom > 0 && r.top < window.innerHeight;
+		}
+		if (listCtl) {
+			listCtl.unpark(li);
+		}
+		markLast(li.dataset.path);
+		if (bring) {
+			window.FundusRows.show(li, document.querySelector('.fa-head'), false, !!follow, $('fa-mini'));   // the next title: gliding; above the music bar
+		}
+	}
+
+	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
+	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-lic', 'fa-share'];
+	const shown = (id) => !!$(id) && !$(id).hidden;
+	function onKey(e) {
+		if (keyFind(e) || keyEsc(e) || keyPage(e) || keyPlay(e) || keyList(e)) {
+			e.preventDefault();
+		}
+	}
+	/** ⌘F / Ctrl+F: Fundus' find bar in a PDF or text file (not the browser's, which cannot look
+	 *  into a PDF's pages, 1.1.0.34); in the list the search field. A dialog open: the browser's. */
+	function keyFind(e) {
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'f'
+			|| document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		if (shown('fa-viewer')) {
+			if (!findCan()) {
+				return false;
+			}
+			pdfFindToggle(true);
+			return true;
+		}
+		$('fa-q').focus();
+		$('fa-q').select();
+		return true;
+	}
+	/** Esc: what lies on top closes first – a dialog, the photo details, the find bar, the viewer,
+	 *  then the sheets. */
+	function keyEsc(e) {
+		if (volPop && e.key === 'Escape') {
+			volClose();   // the volume first
+			return true;
+		}
+		if (e.key !== 'Escape') {
+			return false;
+		}
+		if (shown('fa-ask')) {
+			closeSheet('fa-ask');
+		} else if (shown('fa-collect')) {
+			if (!collect) {
+				closeSheet('fa-collect');
+			} else if (!collect.escape()) {
+				collect.close();   // a note with text asks first
+			}
+		} else if (shown('fa-viewer') && exif.open) {
+			exifToggle(false);   // the photo details first, the viewer with the next Esc
+		} else if (shown('fa-viewer') && pdfQ.open) {
+			pdfFindToggle(false);   // the find field first, the file with the next Esc
+		} else if (shown('fa-viewer')) {
+			closeViewer();
+		} else {
+			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-share'].find(shown);   // the top one first
+			if (id) {
+				closeSheet(id);
+			}
+		}
+		return false;   // as before: the browser may still do its own (leaving full screen …)
+	}
+	/** ←/→ in the viewer: the picture or video before/after – also in a video clicked into (1.1.0.61;
+	 *  before, the arrows sought in it there). */
+	function keyPage(e) {
+		const media = e.key === 'MediaTrackNext' || e.key === 'MediaTrackPrevious';
+		if (media) {
+			return e.key === 'MediaTrackPrevious' ? vidPrev() : mediaNext();
+		}
+		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey
+			|| !shown('fa-viewer') || !PAGED.includes(viewer.mode) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+			|| document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		imgGo(e.key === 'ArrowLeft' ? -1 : 1);
+		return true;
+	}
+	/** m:ss or h:mm:ss */
+	function clock(sec) {
+		if (!isFinite(sec) || sec < 0) {
+			return '0:00';
+		}
+		sec = Math.floor(sec);
+		const h = Math.floor(sec / 3600);
+		const m = Math.floor((sec % 3600) / 60);
+		const s = String(sec % 60).padStart(2, '0');
+		return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
+	}
+	/**
+	 * Fundus' player for music (1.1.0.69; look of 1.1.0.70, Jo's choice "4"): a free bar with what is
+	 * loaded (light), what has played (gold) and the position as a dot that is always there – tap or
+	 * drag it –, the time played and left below, then ⏮ play/pause ⏭ and sound on/off. All through the
+	 * one way of the viewer: play/pause as Space and the media keys (vidPlay), ⏮ ⏭ as the media keys
+	 * (vidPrev: first to the start; mediaNext).
+	 */
+	function playerBar(m) {
+		const el = (tag, cls) => {
+			const x = document.createElement(tag);
+			x.className = cls;
+			return x;
+		};
+		const bar = el('div', 'fa-player');
+		const ico = (name) => '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' + {
+			play: '<path fill="currentColor" d="M8 5v14l11-7z"/>',
+			pause: '<path fill="currentColor" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>',
+			prev: '<path fill="currentColor" d="M6 5h2.2v14H6zM19 5v14L9.2 12z"/>',
+			next: '<path fill="currentColor" d="M15.8 5H18v14h-2.2zM5 5l9.8 7L5 19z"/>',
+			on: '<path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+			off: '<path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+		}[name] + '</svg>';
+		const track = el('div', 'fa-player-track');
+		track.setAttribute('role', 'slider');
+		track.setAttribute('aria-label', tr('Position'));
+		const buf = el('div', 'fa-player-buf');
+		const done = el('div', 'fa-player-done');
+		const dot = el('div', 'fa-player-dot');
+		track.append(buf, done, dot);
+		const times = el('div', 'fa-player-times');
+		const tNow = el('span', '');
+		const tLeft = el('span', '');
+		times.append(tNow, tLeft);
+		const btn = (cls, label, html, fn) => {
+			const b = el('button', 'fa-player-btn ' + cls);
+			b.type = 'button';
+			if (label) {
+				b.setAttribute('aria-label', tr(label));
+			}
+			if (html) {
+				b.innerHTML = html;
+			}
+			b.addEventListener('click', (e) => {
+				e.stopPropagation();
+				fn();
+			});
+			return b;
+		};
+		const play = btn('fa-player-play', '', '', () => {
+			if (!vidPlay()) {
+				const pr = m.paused ? m.play() : (m.pause(), null);
+				if (pr && pr.catch) {
+					pr.catch(() => {});
+				}
+			}
+		});
+		const prev = btn('', 'Previous file', ico('prev'), () => vidPrev());
+		const next = btn('', 'Next file', ico('next'), () => mediaNext());
+		// 15 s back / on (1.1.0.83, Jo's "B"): a circle arrow with 15 in it; never past the start or the end
+		// as Apple's (1.1.0.84, Jo): an almost closed circle, a filled arrow head at the top, 15 bold inside
+		const jumpIco = (fwd) => '<svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true">'
+			+ '<g' + (fwd ? ' transform="matrix(-1 0 0 1 28 0)"' : '') + '>'
+			+ '<path d="M14.6 4.05A10 10 0 1 1 8.6 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+			+ '<path d="M10.6 4.05 15 1.3v5.5z" fill="currentColor"/></g>'
+			// in the middle of the circle (14/14) – 1.1.0.88: the baseline guess sat low on the iPhone
+			+ '<text x="14" y="14.7" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="700" fill="currentColor" font-family="system-ui, -apple-system, sans-serif">15</text></svg>';
+		const jump = (sec) => {
+			const d = m.duration;
+			m.currentTime = Math.max(0, Math.min(isFinite(d) && d > 0 ? d - 0.25 : m.currentTime + sec, m.currentTime + sec));
+		};
+		const back15 = btn('fa-player-jump', '15 seconds back', jumpIco(false), () => jump(-15));
+		const fwd15 = btn('fa-player-jump', '15 seconds on', jumpIco(true), () => jump(15));
+		// volume (1.1.1.9): a slider pill opens above it; where a page cannot set the volume (iPhone,
+		// iPad) it only mutes
+		const vol = btn('fa-player-vol', '', '', () => {
+			if (volSettable) {
+				volOpen(vol);
+			} else {
+				m.muted = !m.muted;
+			}
+		});
+		// repeat: off → the list → this title → off (1.1.0.70)
+		const rep = btn('fa-player-rep', '', '', () => {
+			repeatNext();
+			drawRep();
+		});
+		const drawRep = () => {
+			const r = repeatMode();
+			rep.dataset.mode = r;
+			// Jo's choice "B": off grey, on gold with a dot below; one title: with a 1 in it
+			rep.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+				+ (r === 'shuffle'
+					? '<path d="M3 7h3.5c2 0 3.2.9 4.3 2.6l2.4 4.8c1.1 1.7 2.3 2.6 4.3 2.6H21M18 14l3 3-3 3M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3"/>'
+					: '<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>')
+				+ (r === 'one' ? '<path d="M11.2 10.2l1.3-1v6" stroke-width="1.6"/>' : '') + '</svg>'
+				+ '<span class="fa-player-repdot" aria-hidden="true"></span>';
+			const label = { off: 'Repeat: off', all: 'Repeat: the list', one: 'Repeat: this title', shuffle: 'Shuffle' }[r];
+			rep.setAttribute('aria-label', tr(label));
+			rep.title = tr(label);
+			rep.dataset.tip = tr(label);   // the tip shown on hover follows at once
+		};
+		drawRep();
+		// Jo's "B" (1.1.0.83): the five big ones in a row, volume and repeat below at the sides
+		const row = el('div', 'fa-player-row');
+		row.append(prev, back15, play, fwd15, next);
+		// below play/pause a pill with a little spectrum (Jo's "A", 1.1.0.84): it moves while playing
+		const pill = el('div', 'fa-player-eq');
+		pill.setAttribute('aria-hidden', 'true');
+		for (let i = 0; i < 7; i++) {
+			pill.appendChild(el('span', ''));
+		}
+		// favourites only (1.1.1.2): between the pill and repeat; grey when the list has none
+		const fav = btn('fa-player-fav', 'Favourites only', '', () => {
+			if (fav.disabled) {
+				return;
+			}
+			try {
+				localStorage.setItem(FAVONLY_KEY, favOnly() ? '0' : '1');
+			} catch (e) {
+				// stays as it is
+			}
+			favDraw();
+		});
+		fav.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.5 6 .9-4.4 4.3 1 6-5.3-2.8-5.3 2.8 1-6-4.4-4.3 6-.9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'
+			+ '<span class="fa-player-repdot" aria-hidden="true"></span>';
+		const sub = el('div', 'fa-player-sub');
+		sub.append(vol, pill, fav, rep);
+		favDraw(fav);
+		bar.append(track, times, row, sub);
+
+		let drag = null;   // the position while the dot is dragged
+		const draw = () => {
+			const d = m.duration;
+			const t = drag !== null ? drag : m.currentTime;
+			const known = isFinite(d) && d > 0;
+			const pct = known ? Math.min(100, (t / d) * 100) : 0;
+			done.style.width = pct + '%';
+			dot.style.left = pct + '%';
+			let b = 0;
+			try {
+				for (let i = 0; i < m.buffered.length; i++) {
+					if (m.buffered.start(i) <= m.currentTime + 0.5) {
+						b = Math.max(b, m.buffered.end(i));
+					}
+				}
+			} catch (e) {
+				b = 0;
+			}
+			buf.style.width = (known ? Math.min(100, (b / d) * 100) : 0) + '%';
+			tNow.textContent = clock(t);
+			tLeft.textContent = known ? '−' + clock(d - t) : '';
+			track.setAttribute('aria-valuenow', String(Math.round(t)));
+			const paused = m.paused || m.ended;
+			pill.classList.toggle('fa-player-eq-on', !paused);
+			if (play.dataset.state !== String(paused)) {
+				play.dataset.state = String(paused);
+				play.innerHTML = ico(paused ? 'play' : 'pause');
+				play.setAttribute('aria-label', tr(paused ? 'Play' : 'Pause'));
+			}
+			const muted = m.muted || m.volume === 0;
+			if (vol.dataset.state !== String(muted)) {
+				vol.dataset.state = String(muted);
+				vol.innerHTML = ico(muted ? 'off' : 'on');
+				vol.setAttribute('aria-label', tr(volSettable ? 'Volume' : (muted ? 'Sound on' : 'Sound off')));
+			}
+		};
+		// smooth while playing (timeupdate comes only four times a second)
+		let raf = 0;
+		let lastTick = 0;
+		const tick = () => {
+			lastTick = performance.now();
+			draw();
+			raf = !m.paused && bar.isConnected ? requestAnimationFrame(tick) : 0;
+		};
+		/*
+		 * The frame loop back after the page was out of sight (1.1.1.80, Jo: the player ran as in slow
+		 * motion after it had lain in the background – on the desktop and on Android). The
+		 * browser had dropped the waiting frame; the loop counted as running and was never asked for
+		 * again, so only the four time updates a second moved the bars. Now: no frame for a while
+		 * while playing and in sight → the loop starts afresh.
+		 */
+		const revive = () => {
+			if (!m.paused && bar.isConnected && !document.hidden && performance.now() - lastTick > 300) {
+				if (raf) {
+					cancelAnimationFrame(raf);
+				}
+				raf = requestAnimationFrame(tick);
+			}
+		};
+		// the player of the music may outlive this bar (1.1.0.75): a bar once shown and gone lets go of it
+		let placed = false;
+		const subs = [];
+		const on = (ev, fn) => {
+			const g = () => {
+				if (bar.isConnected) {
+					placed = true;
+				} else if (placed) {
+					subs.forEach(([e, x]) => m.removeEventListener(e, x));
+					return;
+				}
+				fn();
+			};
+			m.addEventListener(ev, g);
+			subs.push([ev, g]);
+		};
+		['loadedmetadata', 'durationchange', 'progress', 'pause', 'ended', 'volumechange', 'seeked'].forEach((ev) => on(ev, draw));
+		on('timeupdate', () => {
+			draw();
+			revive();
+		});
+		const onVisible = () => {
+			if (!bar.isConnected && placed) {
+				document.removeEventListener('visibilitychange', onVisible);
+				return;
+			}
+			revive();
+		};
+		document.addEventListener('visibilitychange', onVisible);
+		on('play', () => {
+			if (!raf) {
+				raf = requestAnimationFrame(tick);
+			}
+		});
+		// tap or drag on the bar: to that place (released: the music goes on from there)
+		const at = (x) => {
+			const r = track.getBoundingClientRect();
+			const d = m.duration;
+			return isFinite(d) && d > 0 ? Math.max(0, Math.min(1, (x - r.left) / r.width)) * d : 0;
+		};
+		track.addEventListener('pointerdown', (e) => {
+			e.stopPropagation();
+			track.setPointerCapture(e.pointerId);
+			drag = at(e.clientX);
+			bar.classList.add('fa-player-drag');
+			draw();
+		});
+		track.addEventListener('pointermove', (e) => {
+			if (drag !== null) {
+				drag = at(e.clientX);
+				draw();
+			}
+		});
+		const end = () => {
+			if (drag === null) {
+				return;
+			}
+			try {
+				m.currentTime = drag;
+			} catch (err) {
+				// not seekable yet
+			}
+			drag = null;
+			bar.classList.remove('fa-player-drag');
+			draw();
+		};
+		track.addEventListener('pointerup', end);
+		track.addEventListener('pointercancel', end);
+		draw();
+		return bar;
+	}
+
+	/** The video or sound file shown in the viewer (its player), or null – the media keys act only then
+	 *  (1.1.0.65: with a photo they do nothing). */
+	function viewerVideo() {
+		if (!shown('fa-viewer') || (viewer.mode !== 'video' && viewer.mode !== 'audio')) {
+			return null;
+		}
+		return $('fa-viewer-frame').querySelector(viewer.mode);
+	}
+	/**
+	 * Play / pause / step for the shown video – the one way for Space, the keyboard's media keys and
+	 * the system's media controls (1.1.0.62). A second toggle within 300 ms is the same press arriving
+	 * twice (some systems send a key and a media command for it): ignored.
+	 */
+	const vidCtl = { at: 0 };
+	function vidPlay(want) {
+		const v = viewerVideo() || musicBehind();
+		if (!v) {
+			return false;
+		}
+		const now = Date.now();
+		if (want === undefined) {
+			if (now - vidCtl.at < 300) {
+				return true;
+			}
+			want = v.paused || v.ended;
+		}
+		vidCtl.at = now;
+		if (want) {
+			const pr = v.play();
+			if (pr && pr.catch) {
+				pr.catch(() => {});
+			}
+		} else {
+			v.pause();
+		}
+		return true;
+	}
+	/** Space or the play/pause media key on a video in the viewer: play / pause (1.1.0.61/62) – also
+	 *  when the video itself has the focus (its own reaction is held back, else it would toggle twice). */
+	function keyPlay(e) {
+		const media = e.key === 'MediaPlayPause' || e.key === 'MediaPlay' || e.key === 'MediaPause' || e.key === 'MediaStop';
+		if ((e.key !== ' ' && !media) || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat
+			|| !(viewerVideo() || (media && musicBehind())) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+			|| document.activeElement.isContentEditable || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		return vidPlay(e.key === 'MediaPlay' ? true : (e.key === 'MediaPause' || e.key === 'MediaStop' ? false : undefined));
+	}
+	/**
+	 * The system's media controls (keyboard media keys on the Mac and on Windows, headphones, the
+	 * control centre) act on the shown video: play, pause, next / previous = the next / previous photo
+	 * or video, as ← →. Registered once; outside the video viewer they do nothing.
+	 */
+	function mediaSessionSetup() {
+		const ms = navigator.mediaSession;
+		if (!ms || !ms.setActionHandler) {
+			return;
+		}
+		const set = (a, fn) => {
+			try {
+				ms.setActionHandler(a, fn);
+			} catch (e) {
+				// this action is not known here
+			}
+		};
+		set('play', () => vidPlay(true));
+		set('pause', () => vidPlay(false));
+		set('stop', () => vidPlay(false));
+		set('nexttrack', mediaNext);
+		set('previoustrack', vidPrev);
+		// the lock screen shows ⏮ ⏭ instead of the 10-second jumps only while no jump is offered
+		// (1.1.1.74, Jo); the bar there moves the position
+		set('seekbackward', null);
+		set('seekforward', null);
+		set('seekto', (d) => {
+			const v = viewerVideo() || musicBehind();
+			if (v && d && isFinite(d.seekTime)) {
+				v.currentTime = d.seekTime;
+			}
+		});
+	}
+	/**
+	 * "Previous" of the media keys / controls (1.1.0.63): first back to the start of the video, from
+	 * there (within the first second) to the photo or video before – as music players do. ← stays a
+	 * plain step back.
+	 */
+	function vidPrev() {
+		const v = viewerVideo();
+		if ((!v || document.hidden) && music.el && (musicBehind() || v === music.el)) {
+			return musicPrev();   // the music in the background (1.1.0.75)
+		}
+		if (!v || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		if (v.currentTime > 1) {
+			v.currentTime = 0;
+		} else if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
+			const t = shufflePrev();   // shuffle: back the way it came
+			if (t) {
+				imgGo(-1, { play: true, to: t });
+			} else {
+				v.currentTime = 0;
+			}
+		} else if (PAGED.includes(viewer.mode)) {
+			imgGo(-1, { play: viewer.mode === 'audio' });   // music: the title before starts at once (1.1.0.70)
+		}
+		return true;
+	}
+	/** ⏭: the next one – while a video or music is shown; music: the next title starts at once (1.1.0.70). */
+	function mediaNext() {
+		const v = viewerVideo();
+		// screen off (lock screen ⏭): the same player goes on, the big player follows when the screen
+		// is back (1.1.1.74 – a new player started there may be refused by iOS)
+		if ((!v || document.hidden) && music.el && (musicBehind() || v === music.el)) {
+			musicStep(1, { play: true, wrap: repeatMode() === 'all' });   // the music in the background (1.1.0.75)
+			return true;
+		}
+		if (!v || !PAGED.includes(viewer.mode) || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
+			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			return true;
+		}
+		imgGo(1, { play: viewer.mode === 'audio', wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
+		return true;
+	}
+	/*
+	 * Repeat for music (1.1.0.70): off (to the end of the list, then stop), the list (after the last title
+	 * the first again), one title (it starts again). Kept in this browser.
+	 */
+	const REPEAT_KEY = 'fundus.app.repeat';
+	const REPEATS = ['off', 'all', 'one', 'shuffle'];
+	/*
+	 * Favourites only (1.1.1.2, the star in the player): only the list's favourites play – the end of
+	 * a title, ⏭ ⏮, swipe, keys, shuffle and the music in the background alike. A list without
+	 * favourites plays all (the star is grey then).
+	 */
+	const FAVONLY_KEY = 'fundus.app.favonly';
+	function favOnly() {
+		try {
+			return localStorage.getItem(FAVONLY_KEY) === '1';
+		} catch (e) {
+			return false;
+		}
+	}
+	const isFav = (x) => x.fileId > 0 && window.FundusFav.isOn(x.fileId, x.pinned);   // from the store (1.1.1.56)
+	const hasFav = (list) => list.some((x) => showMode(x) === 'audio' && isFav(x));
+	/** Which titles of this list may play next. */
+	function musicFilter(list) {
+		const fav = favOnly() && hasFav(list);
+		return (x) => !!x && showMode(x) === 'audio' && (!fav || isFav(x));
+	}
+	/*
+	 * Shuffle (1.1.0.77): the titles of the list in a random order, each once, then a new round. ⏮
+	 * goes back the way it came. The one way for the viewer and the music in the background.
+	 */
+	const shuf = { done: new Set(), back: [] };
+	const hitKey = (h) => String(h.fileId || h.path);
+	function shuffleNext(list, cur) {
+		const audio = list.filter(musicFilter(list));
+		if (cur) {
+			shuf.done.add(hitKey(cur));
+			shuf.back.push(cur);
+		}
+		let left = audio.filter((x) => !shuf.done.has(hitKey(x)));
+		if (!left.length) {
+			shuf.done.clear();   // all played: a new round, not starting with the one just heard
+			if (cur) {
+				shuf.done.add(hitKey(cur));
+			}
+			left = audio.filter((x) => !shuf.done.has(hitKey(x)));
+		}
+		return left.length ? left[Math.floor(Math.random() * left.length)] : cur;
+	}
+	function shufflePrev() {
+		const h = shuf.back.pop() || null;
+		if (h) {
+			shuf.done.delete(hitKey(h));
+		}
+		return h;
+	}
+	function repeatMode() {
+		try {
+			const r = localStorage.getItem(REPEAT_KEY);
+			return REPEATS.includes(r) ? r : 'off';
+		} catch (e) {
+			return 'off';
+		}
+	}
+	function repeatNext() {
+		const r = REPEATS[(REPEATS.indexOf(repeatMode()) + 1) % REPEATS.length];
+		try {
+			localStorage.setItem(REPEAT_KEY, r);
+		} catch (e) {
+			// not kept
+		}
+		return r;
+	}
+	/** A title has played to its end: the same again, the next one, or (at the end, without repeat) stop. */
+	function musicEnded(m) {
+		// Screen off or another app in front (1.1.1.73, Jo: on the iPhone the music stopped at the end
+		// of a title now and then): the next title goes into the same player, as for the music behind
+		// the list – a new player started without a tap is refused by iOS there. The viewer follows
+		// when the screen is back (musicViewerSync).
+		if (document.hidden || $('fa-viewer').hidden || viewer.mode !== 'audio' || viewerVideo() !== m) {
+			if (m === music.el) {
+				// in the background (1.1.0.75): the same again, the next title of its album, or stop
+				if (repeatMode() === 'one') {
+					m.currentTime = 0;
+					m.play().catch(() => {});
+				} else {
+					musicStep(1, { play: true, wrap: repeatMode() === 'all', ended: true });
+				}
+			}
+			return;
+		}
+		const r = repeatMode();
+		if (r === 'one') {
+			m.currentTime = 0;
+			vidPlay(true);
+			return;
+		}
+		if (r === 'shuffle') {
+			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			return;
+		}
+		if (r === 'all' && !st.more) {
+			// "the list again" with only this title to play – favourites only and it is the only
+			// favourite (Jo 05.12.2026): it starts again, as the list over again would
+			const list = imgList();
+			const playable = list.filter(musicFilter(list));
+			if (playable.length === 1 && sameHit(playable[0], viewer.hit)) {
+				m.currentTime = 0;
+				vidPlay(true);
+				return;
+			}
+		}
+		imgGo(1, { play: true, wrap: r === 'all' });
+	}
+	/*
+	 * Music in the background (1.1.0.75): the title playing goes on when the viewer closes and a new
+	 * search starts, until another title is started. Its queue is the list it was started from (an
+	 * album: its songs in their order). Below the list a bar (Jo's choice "1"): the cover – back to
+	 * that list –, title and album, ⏮ play/pause ⏭, a gold line for the position. Media keys, repeat
+	 * and the end of a title work on it as in the viewer.
+	 */
+	const music = { el: null, h: null, list: [], i: -1, qs: '', total: 0, f: null, label: '' };
+	function sameHit(a, b) {
+		return !!a && !!b && (a.fileId ? a.fileId === b.fileId : a.path === b.path);
+	}
+	/** The music playing (or paused) while the viewer does not show it – what the media keys and the bar act on. */
+	function musicBehind() {
+		return music.el && !viewerVideo() ? music.el : null;
+	}
+	/** The album a music hit belongs to, from its line in the list (for keeping the picture). */
+	function albumOf(h) {
+		const t = musicTags(h);
+		return t.album ? (t.album + '\n' + t.artist).toLowerCase() : '';
+	}
+	/** The covers of the titles before and after are fetched now, so paging shows them at once. */
+	function musicPreload(h) {
+		const list = imgList();
+		const i = imgIndex(list, h);
+		const keep = [];
+		const ok = musicFilter(list);
+		[1, -1].forEach((dir) => {
+			for (let j = i + dir, n = 0; list[j] && n < 2; j += dir) {
+				if (ok(list[j])) {
+					n++;
+					if (list[j].thumb === '@' && list[j].fileId > 0) {
+						const im = new Image();
+						im.src = coverUrl(list[j], 800);
+						keep.push(im);
+					}
+				}
+			}
+		});
+		musicPreload.keep = keep;   // held, so the browser does not drop them early
+	}
+	/** Title, artist, album of a music hit from its line in the list (title · artist · album …). */
+	function musicTags(h) {
+		const p = String(h.snippet || '').split(' · ');
+		return { title: p[0] || h.name, artist: p[1] || '', album: p[2] || '', cover: h.thumb === '@' };
+	}
+	/** A player for this title (one per title shown; the one that plays becomes the music). */
+	/*
+	 * Volume (1.1.1.9, Jo): the speaker button opens a slider pill above it – bottom is 0, which is
+	 * "mute"; the level is kept for every title and the music in the background. iPhone and iPad let no page set the volume (their buttons
+	 * do it): there the button only mutes, as before.
+	 */
+	const VOL_KEY = 'fundus.app.volume';
+	const volSettable = (() => {
+		try {
+			const a = document.createElement('audio');
+			a.volume = 0.5;
+			return Math.abs(a.volume - 0.5) < 0.01;
+		} catch (e) {
+			return false;
+		}
+	})();
+	function volLevel() {
+		try {
+			const v = parseFloat(localStorage.getItem(VOL_KEY) || '');
+			return isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+		} catch (e) {
+			return 1;
+		}
+	}
+	function volApply(m) {
+		if (!m || !volSettable) {
+			return;
+		}
+		const v = volLevel();
+		m.volume = v;
+		m.muted = v === 0;
+	}
+	function volSet(v) {
+		v = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+		try {
+			localStorage.setItem(VOL_KEY, String(v));
+		} catch (e) {
+			// for the players of now only
+		}
+		volApply(music.el);
+		const vm = viewerVideo();
+		if (vm && vm.tagName === 'AUDIO') {
+			volApply(vm);
+		}
+		if (volPop) {
+			volPop.fxDraw();
+		}
+	}
+	let volPop = null;
+	let volIdle = 0;
+	/** Nothing touched for 5 s: the slider closes by itself (Jo). Not while a finger holds it. */
+	function volKeepOpen(holding) {
+		clearTimeout(volIdle);
+		if (volPop && !holding) {
+			volIdle = setTimeout(volClose, 5000);
+		}
+	}
+	function volClose() {
+		clearTimeout(volIdle);
+		if (volPop) {
+			volPop.remove();
+			volPop = null;
+		}
+	}
+	function volOpen(b) {
+		if (volPop) {
+			volClose();
+			return;
+		}
+		const pop = document.createElement('div');
+		pop.className = 'fa-vol-pop';
+		pop.setAttribute('role', 'slider');
+		pop.setAttribute('aria-label', tr('Volume'));
+		pop.setAttribute('aria-orientation', 'vertical');
+		pop.setAttribute('aria-valuemin', '0');
+		pop.setAttribute('aria-valuemax', '100');
+		pop.tabIndex = 0;
+		const rail = document.createElement('div');
+		rail.className = 'fa-vol-rail';
+		const fill = document.createElement('div');
+		fill.className = 'fa-vol-fill';
+		const knob = document.createElement('div');
+		knob.className = 'fa-vol-knob';
+		rail.append(fill, knob);
+		// × at the foot of the pill: straight to 0 – silent, as mute (1.1.1.67, Jo)
+		const zero = document.createElement('button');
+		zero.type = 'button';
+		zero.className = 'fa-vol-zero-btn';
+		zero.setAttribute('aria-label', tr('Sound off'));
+		zero.title = tr('Sound off');
+		zero.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+		zero.addEventListener('pointerdown', (e) => e.stopPropagation());   // not a drag on the slider
+		zero.addEventListener('click', (e) => {
+			e.stopPropagation();
+			volSet(0);
+			volKeepOpen();
+		});
+		pop.append(rail, zero);
+		pop.fxDraw = () => {
+			const v = volLevel();
+			fill.style.height = (v * 100) + '%';
+			knob.style.bottom = 'calc(' + (v * 100) + '% - 9px)';
+			pop.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+			pop.classList.toggle('fa-vol-zero', v === 0);
+		};
+		const at = (e) => {
+			const r = rail.getBoundingClientRect();
+			return 1 - (e.clientY - r.top) / r.height;
+		};
+		let drag = false;
+		pop.addEventListener('pointerdown', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			drag = true;
+			volKeepOpen(true);
+			try {
+				pop.setPointerCapture(e.pointerId);
+			} catch (x) {
+				// without capture
+			}
+			volSet(at(e));
+		});
+		pop.addEventListener('pointermove', (e) => {
+			if (drag) {
+				volSet(at(e));
+			}
+		});
+		const up = () => {
+			drag = false;
+			volKeepOpen();
+		};
+		pop.addEventListener('pointerup', up);
+		pop.addEventListener('pointercancel', up);
+		pop.addEventListener('wheel', (e) => {
+			e.preventDefault();
+			volSet(volLevel() - e.deltaY / 400);
+			volKeepOpen();
+		}, { passive: false });
+		pop.addEventListener('keydown', (e) => {
+			const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+			if (d) {
+				e.preventDefault();
+				e.stopPropagation();
+				volSet(volLevel() + d);
+				volKeepOpen();
+			}
+		});
+		document.body.appendChild(pop);
+		volPop = pop;
+		volKeepOpen();
+		pop.fxDraw();
+		const r = b.getBoundingClientRect();
+		pop.style.left = (r.left + r.width / 2 - pop.offsetWidth / 2) + 'px';
+		pop.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+		const off = (e) => {
+			if (volPop && !volPop.contains(e.target) && !b.contains(e.target)) {
+				volClose();
+			}
+			if (!volPop) {
+				document.removeEventListener('pointerdown', off, true);
+			}
+		};
+		document.addEventListener('pointerdown', off, true);
+		pop.focus({ preventScroll: true });
+	}
+
+	// The choice of speakers, AirPlay addresses and the AirPlay mark (1.1.1.8–1.1.1.32) are gone (Jo
+	// 05.12.2026: the Sonos took over again by themselves). A device chosen then is forgotten.
+	try {
+		localStorage.removeItem('fundus.app.sink');
+	} catch (e) {
+		// nothing kept
+	}
+	function musicElement(h, onFail) {
+		const m = document.createElement('audio');
+		m.preload = 'metadata';
+		m.setAttribute('playsinline', '');
+		m.fxHit = h;
+		m.addEventListener('error', () => {
+			if (viewerVideo() === m) {
+				onFail();
+			}
+		});
+		m.addEventListener('play', () => {
+			musicAdopt(m);
+			mediaSessionNow(m.fxHit);   // its name in the system's media controls
+		});
+		m.addEventListener('ended', () => musicEnded(m));   // the next title, or the same again (repeat)
+		// format and bitrate line in the player (1.1.1.74): known once the length is known
+		['loadedmetadata', 'durationchange'].forEach((ev) => m.addEventListener(ev, () => {
+			if (m.fxFmt) {
+				m.fxFmt();
+			}
+		}));
+		['play', 'pause', 'ended', 'timeupdate', 'durationchange'].forEach((ev) => m.addEventListener(ev, () => {
+			if (m === music.el) {
+				miniDraw();
+			}
+		}));
+		// never onto AirPlay speakers by itself (1.1.1.33, Jo: the Sonos began to play on their own
+		// at the next title) – Fundus plays here only
+		m.disableRemotePlayback = true;
+		m.setAttribute('x-webkit-airplay', 'deny');
+		m.src = davUrl(h);
+		volApply(m);    // and its volume (1.1.1.9)
+		return m;
+	}
+	/** A title starts: it is the music now – a new one stops the one before; the list it came from is its queue. */
+	function musicAdopt(m) {
+		const h = m.fxHit;
+		if (music.el === m) {
+			const i = imgIndex(music.list, h);
+			if (i >= 0) {
+				music.i = i;
+			}
+			music.h = h;
+			miniDraw();
+			return;
+		}
+		if (music.el) {
+			music.el.pause();
+			music.el.remove();
+		}
+		music.el = m;
+		music.h = h;
+		musicQueueHere();
+		miniDraw();
+	}
+	/**
+	 * The list shown now is the music's queue (1.1.0.88): the title playing, opened again from another
+	 * list (the favourites), went on with the album it was started from – now with this list.
+	 */
+	function musicQueueHere() {
+		const lk = JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.sort, f.afield, f.album, f.fav]);
+		if (music.lk !== lk) {
+			shuf.done.clear();   // another list: shuffle starts afresh
+			shuf.back = [];
+			music.lk = lk;
+		}
+		music.list = imgList().filter((x) => showMode(x) === 'audio');
+		music.i = imgIndex(music.list, music.h);
+		music.qs = st.lastQs || '';
+		music.total = st.total;
+		music.f = { ...f };
+		music.label = album() ? f.albumName : '';
+	}
+	/** The viewer's page goes (closed, another file): the music playing moves out of it and plays on. */
+	function musicRescue() {
+		const m = music.el;
+		if (m && !m.paused && $('fa-viewer-frame').contains(m)) {
+			let home = $('fa-music-home');
+			if (!home) {
+				home = document.createElement('div');
+				home.id = 'fa-music-home';
+				home.hidden = true;
+				document.body.appendChild(home);
+			}
+			home.appendChild(m);   // moved, not removed: it keeps playing
+		}
+	}
+	/** Next / previous title of the music's queue (more of a long list fetched first). */
+	async function musicStep(dir, opts = {}) {
+		const m = music.el;
+		if (!m || musicStep.busy) {
+			return false;
+		}
+		let j = music.i + dir;
+		if (repeatMode() === 'shuffle') {
+			// shuffle: a random title of the list / back the way it came
+			const t = dir > 0 ? shuffleNext(music.list, music.h) : shufflePrev();
+			j = t ? imgIndex(music.list, t) : (dir > 0 ? music.list.length : 0);
+			if (!t && dir < 0) {
+				m.currentTime = 0;
+				return true;
+			}
+		} else if (j >= music.list.length && music.list.length < music.total && music.qs) {
+			musicStep.busy = true;
+			try {
+				const q = new URLSearchParams(music.qs);
+				q.set('offset', String(music.list.length));
+				q.set('limit', '100');
+				const d = await api('/api/search?' + q.toString());
+				music.list = music.list.concat((d.hits || []).filter((x) => showMode(x) === 'audio' && imgIndex(music.list, x) < 0));
+			} catch (e) {
+				// stays with what is known
+			}
+			musicStep.busy = false;
+		}
+		const ok = musicFilter(music.list);   // favourites only: the others are passed
+		while (music.list[j] && !ok(music.list[j])) {
+			j += dir;
+		}
+		if (j >= music.list.length) {
+			if (!opts.wrap) {
+				miniDraw();   // the end of the list: it stops
+				return false;
+			}
+			j = music.list.findIndex(ok);
+		}
+		if (j < 0) {
+			if (opts.wrap) {
+				for (j = music.list.length - 1; j >= 0 && !ok(music.list[j]); j--);
+			} else {
+				j = music.list.findIndex(ok);
+			}
+		}
+		const h = music.list[j];
+		if (!h) {
+			return false;
+		}
+		music.i = j;
+		music.h = h;
+		m.fxHit = h;
+		m.src = davUrl(h);
+		if (opts.play !== false) {
+			m.play().catch(() => {});
+		}
+		mediaSessionNow(h);
+		miniDraw();
+		if ($('fa-viewer').hidden) {
+			markPlaying(h, true);   // the list shown marks the new title (1.1.1.62, Jo)
+		}
+		return true;
+	}
+	/**
+	 * Back on the screen: the big player shows the title playing – it may have gone on in the background
+	 * (screen off) while the player still showed the one before (1.1.1.73). Same player, no break.
+	 */
+	function musicViewerSync() {
+		if (document.hidden || $('fa-viewer').hidden || viewer.mode !== 'audio' || !music.el || !music.h) {
+			return;
+		}
+		if (viewerVideo() === music.el && sameHit(viewer.hit, music.h)) {
+			return;
+		}
+		if (!music.el.paused || sameHit(music.el.fxHit, music.h)) {
+			openViewer(music.h, 'audio', true);
+		}
+	}
+	document.addEventListener('visibilitychange', musicViewerSync);
+	/**
+	 * Format and bitrate of a title (1.1.1.74, Jo's "A"): the format from the file name, the bitrate as
+	 * the average from size and length (right for constant and variable rates; a large picture in the
+	 * file adds a few per cent, so a value close to a usual rate shows that rate). An .m4a far above
+	 * any AAC rate is Apple Lossless.
+	 */
+	const AUDIO_FORMATS = { mp3: 'MP3', m4a: 'AAC', m4b: 'AAC', aac: 'AAC', mp4: 'AAC', flac: 'FLAC', ogg: 'Ogg Vorbis', oga: 'Ogg Vorbis',
+		opus: 'Opus', wav: 'WAV', aif: 'AIFF', aiff: 'AIFF', wma: 'WMA', alac: 'ALAC', ape: 'APE', wv: 'WavPack' };
+	const USUAL_KBPS = [64, 96, 128, 160, 192, 224, 256, 320];
+	function audioFormatText(h, dur) {
+		const ext = String(h.name || h.path || '').split('.').pop().toLowerCase();
+		let name = AUDIO_FORMATS[ext] || ext.toUpperCase();
+		let kbps = 0;
+		if (h.size > 0 && dur > 1 && isFinite(dur)) {
+			kbps = (h.size * 8) / dur / 1000;
+			const near = USUAL_KBPS.find((u) => kbps >= u * 0.97 && kbps <= u * 1.06);
+			kbps = near || Math.round(kbps);
+			if (name === 'AAC' && kbps >= 500) {
+				name = 'ALAC';
+			}
+		}
+		return name + (kbps > 0 ? ' · ' + fmtN(kbps) + ' kbit/s' : '');
+	}
+	/** ⏮ for the music behind: first to the start of the title, then the title before. */
+	function musicPrev() {
+		const m = music.el;
+		if (m.currentTime > 1) {
+			m.currentTime = 0;
+		} else {
+			musicStep(-1, { play: true, wrap: repeatMode() === 'all' });
+		}
+		return true;
+	}
+	/**
+	 * The cover in the bar: back to the player of the title playing (Jo 04.12.2026) – over the list it
+	 * came from, so ← → page through that album and closing the player shows it; Back returns to the
+	 * search before. The title plays on without a break (the viewer takes the same player).
+	 */
+	async function musicHome() {
+		if (!music.f || !music.h) {
+			return;
+		}
+		const key = (x) => JSON.stringify([x.q, x.type, x.folder, x.from, x.to, x.sort, x.afield, x.album, x.fav]);
+		// the list left behind marks what plays (its song, or its album) before it is kept for Back –
+		// Back then shows that entry (1.1.1.60, Jo)
+		markPlaying(music.h);
+		if (key(f) !== key(music.f)) {
+			navPush();
+			history.pushState({ fa: 'folder' }, '');
+			Object.assign(f, music.f);
+			$('fa-q').value = f.q || '';
+			qClearUi();
+			save();
+			updateBack();
+			await search(false);
+		}
+		const h = (st.hitList || []).find((x) => sameHit(x, music.h)) || music.h;
+		openHit(h);
+	}
+	/** The star in the player: on (gold, filled, dot), off (grey outline), no favourites in the list (faint). */
+	function favDraw(b) {
+		b = b || document.querySelector('#fa-viewer-frame .fa-player-fav');
+		if (!b) {
+			return;
+		}
+		const any = hasFav(imgList());
+		if (!any && favOnly()) {
+			// a list without favourites: the star is off (1.1.1.7, Jo) – marking a title as favourite
+			// later must not turn "favourites only" on by itself; only the star itself does
+			try {
+				localStorage.setItem(FAVONLY_KEY, '0');
+			} catch (e) {
+				// stays as it is
+			}
+		}
+		const on = favOnly() && any;
+		b.disabled = !any;
+		b.dataset.on = on ? '1' : '0';
+		const label = tr(!any ? 'No favourites in this list' : (on ? 'Favourites only: on' : 'Favourites only: off'));
+		b.title = label;
+		b.dataset.tip = label;
+		b.setAttribute('aria-label', label);
+		b.setAttribute('aria-pressed', on ? 'true' : 'false');
+	}
+	/** × in the bar: the music stops and is gone (the bar, the media keys) until a title is played again. */
+	function musicClose() {
+		const m = music.el;
+		music.el = null;
+		music.h = null;
+		if (m) {
+			m.pause();
+			m.remove();
+		}
+		try {
+			if (navigator.mediaSession) {
+				navigator.mediaSession.metadata = null;
+				navigator.mediaSession.playbackState = 'none';
+			}
+		} catch (e) {
+			// no media session here
+		}
+		miniDraw();
+	}
+	/** The bar below the list: shown while there is music and the viewer does not show it. */
+	function miniDraw() {
+		let bar = $('fa-mini');
+		const on = !!music.el && !!music.h && $('fa-viewer').hidden;
+		document.body.classList.toggle('fa-mini-on', on);
+		if (!bar) {
+			if (!on) {
+				return;
+			}
+			bar = document.createElement('div');
+			bar.id = 'fa-mini';
+			bar.className = 'fa-mini';
+			const ico = (d) => '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="' + d + '"/></svg>';
+			bar.innerHTML = '<div class="fa-mini-line"><i></i></div><div class="fa-mini-row">'
+				+ '<button type="button" class="fa-mini-cover"><img alt=""><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></svg></button>'
+				+ '<span class="fa-mini-text"><span class="fa-mini-t1"></span><span class="fa-mini-t2"></span></span>'
+				+ '<button type="button" class="fa-mini-btn fa-mini-prev">' + ico('M6 5h2.2v14H6zM19 5v14L9.2 12z') + '</button>'
+				+ '<button type="button" class="fa-mini-btn fa-mini-play"></button>'
+				+ '<button type="button" class="fa-mini-btn fa-mini-next">' + ico('M15.8 5H18v14h-2.2zM5 5l9.8 7L5 19z') + '</button>'
+				// Jo's "1" (1.1.0.86): a grey × after ⏭, set off by a thin line – it stops the music, the bar goes
+				+ '<span class="fa-mini-sep" aria-hidden="true"></span>'
+				+ '<button type="button" class="fa-mini-btn fa-mini-close"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>';
+			bar.querySelector('.fa-mini-cover').setAttribute('aria-label', tr('Back to the player'));
+			bar.querySelector('.fa-mini-cover').title = tr('Back to the player');
+			bar.querySelector('.fa-mini-prev').setAttribute('aria-label', tr('Previous file'));
+			bar.querySelector('.fa-mini-next').setAttribute('aria-label', tr('Next file'));
+			bar.querySelector('.fa-mini-cover').addEventListener('click', musicHome);
+			bar.querySelector('.fa-mini-prev').addEventListener('click', () => vidPrev());
+			bar.querySelector('.fa-mini-next').addEventListener('click', () => mediaNext());
+			bar.querySelector('.fa-mini-play').addEventListener('click', () => vidPlay());
+			bar.querySelector('.fa-mini-close').setAttribute('aria-label', tr('Stop and close'));
+			bar.querySelector('.fa-mini-close').title = tr('Stop and close');
+			bar.querySelector('.fa-mini-close').addEventListener('click', musicClose);
+			const img = bar.querySelector('.fa-mini-cover img');
+			img.addEventListener('load', () => img.classList.add('fa-mini-has'));
+			img.addEventListener('error', () => img.classList.remove('fa-mini-has'));
+			bar.hidden = true;   // comes in by sliding up, below
+			document.body.appendChild(bar);
+		}
+		// slides up from the bottom and back down (1.1.1.2)
+		clearTimeout(miniDraw.t);
+		if (on) {
+			if (bar.hidden) {
+				bar.hidden = false;
+				void bar.offsetHeight;   // the start place taken, so the slide is seen
+			}
+			bar.classList.add('fa-mini-in');
+		} else {
+			bar.classList.remove('fa-mini-in');
+			miniDraw.t = setTimeout(() => {
+				if (!bar.classList.contains('fa-mini-in')) {
+					bar.hidden = true;
+				}
+			}, 320);
+			return;
+		}
+		const m = music.el;
+		const h = music.h;
+		if (bar.dataset.file !== String(h.fileId || h.path)) {
+			bar.dataset.file = String(h.fileId || h.path);
+			const t = musicTags(h);
+			bar.querySelector('.fa-mini-t1').textContent = t.title;
+			bar.querySelector('.fa-mini-t2').textContent = music.label || [t.artist, t.album].filter(Boolean).join(' · ');
+			const img = bar.querySelector('.fa-mini-cover img');
+			img.classList.remove('fa-mini-has');
+			if (t.cover) {
+				img.src = coverUrl(h, 120);
+			} else {
+				img.removeAttribute('src');
+			}
+		}
+		// the star in the small cover's cut corner too (1.1.1.48): gold or empty, only shown – no click
+		const fav = h.fileId > 0 && window.FundusFav.isOn(h.fileId, h.pinned);
+		const favOn = fav ? '1' : '0';
+		let favStar = bar.querySelector('.fa-mini-cover .fx-favstar');
+		if (!favStar || favStar.dataset.on !== favOn) {
+			const s = window.FundusFav.star(fav ? 1 : 0, fav ? tr('Favorite') : '');
+			s.dataset.on = favOn;
+			if (favStar) {
+				favStar.replaceWith(s);
+			} else {
+				bar.querySelector('.fa-mini-cover').appendChild(s);
+			}
+		}
+		const paused = m.paused || m.ended;
+		const play = bar.querySelector('.fa-mini-play');
+		if (play.dataset.state !== String(paused)) {
+			play.dataset.state = String(paused);
+			play.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="'
+				+ (paused ? 'M8 5v14l11-7z' : 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z') + '"/></svg>';
+			play.setAttribute('aria-label', tr(paused ? 'Play' : 'Pause'));
+		}
+		const d = m.duration;
+		bar.querySelector('.fa-mini-line i').style.width = (isFinite(d) && d > 0 ? Math.min(100, (m.currentTime / d) * 100) : 0) + '%';
+	}
+	/** The shown video plays: its name in the system's media controls. */
+	function mediaSessionNow(h) {
+		try {
+			if (navigator.mediaSession && window.MediaMetadata) {
+				// music: its title, artist, album and cover (1.1.0.66), else the file name; in the
+				// background its tags from the list (1.1.0.75)
+				const inView = viewer.mode === 'audio' && sameHit(viewer.hit, h) && shown('fa-viewer');
+				const a = inView && viewer.audio ? viewer.audio : (showMode(h) === 'audio' ? musicTags(h) : null);
+				mediaSessionSetup();   // iOS forgets the ⏮ ⏭ of a page now and then: given again with every title
+				navigator.mediaSession.metadata = new MediaMetadata({
+					title: (a && a.title) || h.name || '',
+					artist: (a && a.artist) || 'Fundus',
+					album: (a && a.album) || '',
+					artwork: a && a.cover ? [{ src: new URL(coverUrl(h, 512), location.href).href, sizes: '512x512', type: 'image/jpeg' }] : [],
+				});
+			}
+		} catch (e) {
+			// no media session here
+		}
+	}
+	/** Enter on the list (nothing else open, no field in use): the entry opened last, again;
+	 *  ↑/↓: the marker moves to the entry above/below. */
+	function keyList(e) {
+		const arrow = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
+		if ((e.key !== 'Enter' && !arrow) || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+			return false;
+		}
+		const a = document.activeElement;
+		// a row of the list itself may have the focus (after a click): arrows still move along it
+		const inList = !!(a && a.closest && a.closest('#fa-results'));
+		if (a && !inList && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName) || a.isContentEditable)) {
+			return false;   // a field or a button of its own
+		}
+		if ((inList && !arrow) || shown('fa-viewer') || SHEETS.some(shown)) {
+			return false;   // Enter on a focused row: the row opens itself
+		}
+		// rows emptied far from the screen (long lists) count too: filled again when reached
+		const rows = [...$('fa-results').children].filter((li) => li.dataset.path && !li.classList.contains('fx-swipe-gone') && (li.fxParked || li.querySelector('.fa-hit')));
+		const cur = rows.find((li) => li.dataset.path === lastOpened) || null;
+		if (cur && listCtl) {
+			listCtl.unpark(cur);
+		}
+		const b = cur ? cur.querySelector('.fa-hit.fa-last') : null;
+		if (!arrow) {
+			if (!b) {
+				return false;
+			}
+			b.click();
+			return true;
+		}
+		if (!rows.length) {
+			return false;
+		}
+		const i = b ? rows.indexOf(cur) : -1;
+		const li = rows[i < 0 ? (arrow > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + arrow))];
+		if (listCtl) {
+			listCtl.unpark(li);
+		}
+		markLast(li.dataset.path);
+		window.FundusRows.show(li, document.querySelector('.fa-head'), li === rows[0] && st.base === 0, false, $('fa-mini'));
+		if (inList) {
+			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
+		}
+		return true;
+	}
+
+	function onPop() {
+		nav.popped = true;   // viewerBack() stops stepping
+		if (nav.skipPop) {
+			nav.skipPop = false;
+			return;
+		}
+		if (nav.viewer) {
+			if (viewerDirty()) {
+				history.pushState({ fa: 'viewer' }, '');   // stay; ask first – or wait for a save under way
+				afterSave(() => history.back());
+				return;
+			}
+			if (viewer.prev.length) {
+				const p = viewer.prev.pop();   // back to the file this one was opened from
+				openViewer(p.h, p.mode, true);
+				return;
+			}
+			nav.viewer = false;
+			closeViewerNow();
+			return;
+		}
+		if (nav.stack.length) {
+			restore(nav.stack.pop(), nav.pos.pop(), nav.snap.pop());
+		}
+	}
+
+	// -------------------------------------------------------- filter chips
+
+	/** Chosen kinds: f.type holds one or several, comma separated ("image,video"). */
+	function kinds() {
+		// "image" or "video" kept from before 1.1.0.18: now the one choice "media"
+		return [...new Set(f.type.split(',').filter(Boolean).map((k) => (k === 'image' || k === 'video' ? 'media' : k)))];
+	}
+
+	/** Tapping a kind adds or removes it; "All" clears the choice. */
+	/** Music: the words only in its artist, album or title (1.1.0.66), in this order after "Music & audio". */
+	const AFIELDS = [['artist', 'Artist'], ['album', 'Album'], ['title', 'Title']];
+	/** The tag to search in – only while "Music & audio" is chosen. */
+	function afield() {
+		return kinds().includes('audio') && AFIELDS.some((x) => x[0] === f.afield) ? f.afield : '';
+	}
+	/**
+	 * Below "Favorites" (1.1.1.63, Jo), as the music tags below "Music & audio": "At the top of the
+	 * list" (favourites first, then all others – as before) or "Favorites only". One of the two.
+	 */
+	const FAVMODES = [['', 'At the top of the list'], ['only', 'Favorites only']];
+	function favMode() {
+		return kinds().includes('pinned') && f.fav === 'only' ? 'only' : '';
+	}
+	/** The album opened (1.1.0.73) – only while "Music & audio" is chosen. */
+	function album() {
+		return kinds().includes('audio') ? f.album || '' : '';
+	}
+
+	function toggleKind(id) {
+		if (id === '') {
+			f.type = '';
+			return;
+		}
+		const k = kinds();
+		const i = k.indexOf(id);
+		if (i >= 0) {
+			k.splice(i, 1);
+			if (id === 'pinned') {
+				f.fav = '';   // favourites off: "only" goes with them
+			}
+			if (id === 'audio') {
+				// music off: its artist / album / title choice and an opened album go with it (Jo 04.12.2026)
+				f.afield = '';
+				f.album = '';
+				f.albumName = '';
+			}
+		} else {
+			k.push(id);
+			if (id === 'audio') {
+				f.afield = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
+			}
+		}
+		f.type = KINDS.map((x) => x[0]).filter((x) => k.includes(x)).join(',');
+	}
+
+	/** Number of hits; "2.000+" when the server cut the list off. */
+	function totalText() {
+		return fmtN(st.total) + (st.more ? '+' : '');
+	}
+
+	function activeCount() {
+		return kinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'from', 'to'].filter((k) => f[k] !== '').length;
+	}
+
+	function kindLabel(id) {
+		const k = KINDS.find((x) => x[0] === id);
+		return k ? tr(k[1]) : id;
+	}
+
+	function renderChips() {
+		const box = $('fa-chips');
+		box.textContent = '';
+		const add = (label, clear, icon) => {
+			const c = document.createElement('button');
+			c.type = 'button';
+			c.className = 'fa-chip';
+			c.setAttribute('aria-label', tr('Remove filter') + ': ' + label);
+			if (icon) {
+				c.insertAdjacentHTML('beforeend', icon);
+			}
+			c.appendChild(document.createTextNode(label));
+			c.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>');
+			c.addEventListener('click', () => {
+				clear();
+				save();
+				search(false);
+			});
+			box.appendChild(c);
+		};
+		kinds().forEach((id) => {
+			add(kindLabel(id), () => toggleKind(id));
+			if (id === 'pinned' && favMode()) {
+				add(tr('Favorites only'), () => { f.fav = ''; });
+				box.lastChild.classList.add('fa-afield');
+			}
+			if (id === 'audio' && afield()) {
+				add(tr(AFIELDS.find((x) => x[0] === afield())[1]), () => { f.afield = ''; });
+				box.lastChild.classList.add('fa-afield');
+			}
+			if (id === 'audio' && album()) {
+				// the opened album, with a record sign (1.1.0.73)
+				add(f.albumName || tr('Album'), () => { f.album = ''; f.albumName = ''; },
+					'<svg class="fa-chip-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></svg>');
+				box.lastChild.classList.add('fa-afield');
+			}
+		});
+		if (f.folder) {
+			// the folder with a folder sign: a folder named like a kind ("Bilder") looked like the kind twice
+			add(f.folder.split('/').filter(Boolean).pop() || '/', () => { f.folder = ''; },
+				'<svg class="fa-chip-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>');
+		}
+		if (f.from) {
+			add(tr('from {date}', { date: shortDate(f.from) }), () => { f.from = ''; });
+		}
+		if (f.to) {
+			add(tr('until {date}', { date: shortDate(f.to) }), () => { f.to = ''; });
+		}
+		const count = document.createElement('span');
+		count.className = 'fa-count' + (st.searching ? ' fa-count-busy' : '');
+		if (album()) {
+			// an opened album: its songs in their order on the album, whatever the chosen order
+			count.textContent = st.total === 1 && !st.more ? tr('1 song') : tr('{n} songs', { n: totalText() });   // no "order on the album" (1.1.1.46, Jo)
+		} else if (f.q === '') {
+			// No search term: everything (in the chosen folder/period), in the chosen order;
+			// "best match" has nothing to rank by and means newest first here.
+			const s0 = SORTS.find((x) => x[0] === f.sort && x[0] !== 'score') || SORTS[1];
+			count.textContent = (st.total === 1 && !st.more ? tr('1 entry') : tr('{n} entries', { n: totalText() })) + ' · ' + tr(s0[2]);
+		} else {
+			const s = SORTS.find((x) => x[0] === f.sort) || SORTS[0];
+			count.textContent = (st.total === 1 && !st.more ? tr('1 match') : tr('{n} matches', { n: totalText() })) + ' · ' + tr(s[2]);
+		}
+		// the search field took the place of the filter (ext:, ordner: … 1.1.1.99)
+		const ovText = f.q !== '' && window.FundusOverride ? window.FundusOverride(st.override, tr) : '';
+		if (ovText) {
+			const ov = document.createElement('span');
+			ov.className = 'fa-override';
+			ov.textContent = ' · ' + ovText;
+			count.appendChild(ov);
+		}
+		// tap: where the time of the last search went
+		count.title = timingText();
+		count.addEventListener('click', () => {
+			// a toggle: tapping again hides it
+			if (timingShown()) {
+				hideToast();
+				return;
+			}
+			const t = timingText();
+			if (t) {
+				toast(t, 15000);
+				$('fa-toast').dataset.timing = '1';
+			}
+		});
+		box.appendChild(count);
+		if (album() && st.albumFavs) {
+			// the opened album's star (1.1.1.36): all its songs favourites, or none – as on the page
+			box.appendChild(window.FundusFav.albumButton(f.album, st.albumFavs.ids, st.albumFavs, tr, 'fa-albumpin'));
+		}
+		const n = activeCount();
+		$('fa-filter-count').textContent = String(n);
+		$('fa-filter-count').hidden = n === 0;
+	}
+
+	// --------------------------------------------------------- filter sheet
+
+	/*
+	 * The kind buttons are made once and then only updated (1.1.0.66): the music tags ("Artist",
+	 * "Album", "Title") right after "Music & audio" open and close softly with it – buttons made anew on
+	 * every tap could not move.
+	 */
+	const kindBtns = { built: false, byId: {}, af: {}, fav: {} };
+	function renderSheet() {
+		const kindBox = $('fa-kinds');
+		if (!kindBtns.built || !kindBox.firstChild) {
+			kindBox.textContent = '';
+			// alphabetically in the user's language, "All" first, "E-mail" and "Other" last (as the
+			// Nextcloud page, 1.1.0.22);
+			// "Pinned", "Clip", "Folders" right after "All" (1.1.0.24)
+			const FIRST = ['', 'pinned', 'clip', 'folder'];
+			const LAST = ['mail', 'other'];
+			const pick = (ids) => ids.map((id) => KINDS.find((k) => k[0] === id));
+			const sorted = [...pick(FIRST), ...KINDS.filter((k) => !FIRST.includes(k[0]) && !LAST.includes(k[0])).sort((x, y) => tr(x[1]).localeCompare(tr(y[1]), undefined, { sensitivity: 'base' })),
+				...pick(LAST)];
+			sorted.forEach(([id]) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'fa-kind';
+				b.addEventListener('click', () => {
+					toggleKind(id);
+					sheetChanged();
+				});
+				kindBox.appendChild(b);
+				kindBtns.byId[id] = b;
+				// right after "Favorites": at the top of the list or favourites only (1.1.1.63), as the music tags
+				if (id === 'pinned') {
+					FAVMODES.forEach(([fid]) => {
+						const a = document.createElement('button');
+						a.type = 'button';
+						a.className = 'fa-kind fa-afield fa-afield-shut';
+						a.addEventListener('click', () => {
+							f.fav = fid;
+							sheetChanged();
+						});
+						kindBox.appendChild(a);
+						kindBtns.fav[fid] = a;
+					});
+				}
+				// right after "Music & audio": search only in one of its tags, in a colour of their own,
+				// one at a time; shown only while music is chosen
+				if (id === 'audio') {
+					AFIELDS.forEach(([fid]) => {
+						const a = document.createElement('button');
+						a.type = 'button';
+						a.className = 'fa-kind fa-afield fa-afield-shut';
+						a.addEventListener('click', () => {
+							f.afield = f.afield === fid ? '' : fid;
+							f.album = '';   // a new choice: back to the albums (or songs) it lists
+							f.albumName = '';
+							sheetChanged();
+						});
+						kindBox.appendChild(a);
+						kindBtns.af[fid] = a;
+					});
+				}
+			});
+			kindBtns.built = true;
+			// as it is now, without moving (the sheet just opened)
+			const music = kinds().includes('audio');
+			Object.values(kindBtns.af).forEach((a) => a.classList.toggle('fa-afield-shut', !music));
+			const favs = kinds().includes('pinned');
+			Object.values(kindBtns.fav).forEach((a) => a.classList.toggle('fa-afield-shut', !favs));
+		}
+		KINDS.forEach(([id, label]) => {
+			const b = kindBtns.byId[id];
+			const n = st.counts ? (st.counts[id] || 0) : null;
+			const on = id === '' ? f.type === '' : kinds().includes(id);
+			b.setAttribute('aria-pressed', on ? 'true' : 'false');
+			b.textContent = tr(label) + (n !== null ? ' ' + fmtN(n) : '');
+		});
+		const music = kinds().includes('audio');
+		AFIELDS.forEach(([fid, flabel]) => {
+			const a = kindBtns.af[fid];
+			a.textContent = tr(flabel);
+			a.setAttribute('aria-pressed', f.afield === fid ? 'true' : 'false');
+			a.classList.toggle('fa-afield-shut', !music);   // slides open / closed (CSS)
+			a.tabIndex = music ? 0 : -1;
+			a.setAttribute('aria-hidden', music ? 'false' : 'true');
+		});
+		const favs = kinds().includes('pinned');
+		FAVMODES.forEach(([fid, flabel]) => {
+			const a = kindBtns.fav[fid];
+			a.textContent = tr(flabel);
+			a.setAttribute('aria-pressed', favs && (f.fav === 'only' ? 'only' : '') === fid ? 'true' : 'false');
+			a.classList.toggle('fa-afield-shut', !favs);
+			a.tabIndex = favs ? 0 : -1;
+			a.setAttribute('aria-hidden', favs ? 'false' : 'true');
+		});
+		const sorts = $('fa-sorts');
+		sorts.textContent = '';
+		SORTS.forEach(([id, label]) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fa-sort';
+			b.setAttribute('role', 'radio');
+			b.setAttribute('aria-checked', f.sort === id ? 'true' : 'false');
+			b.textContent = tr(label);
+			b.insertAdjacentHTML('beforeend', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>');
+			b.addEventListener('click', () => {
+				f.sort = id;
+				sheetChanged();
+			});
+			sorts.appendChild(b);
+		});
+		if (document.activeElement !== $('fa-folder')) {
+			$('fa-folder').value = f.folder;
+		}
+		$('fa-folder-clear').hidden = f.folder === '';
+		$('fa-from').value = f.from;
+		$('fa-to').value = f.to;
+		$('fa-filter-done').textContent = sheet.dirty ? tr('Show matches') : tr('Show {n} matches', { n: totalText() });
+	}
+
+	/*
+	 * Filter sheet: a tap shows its effect on the buttons at once; the search runs only when the
+	 * sheet is closed (Done, Esc) – not after every tap, which made the buttons lag behind.
+	 */
+	const sheet = { dirty: false };
+
+	/*
+	 * Folder choice for the filter (the Fundus page uses Nextcloud's file picker; the app has
+	 * none): a sheet over the filter, one folder level at a time from /api/folders. The path above
+	 * goes back; the button below takes the folder shown.
+	 */
+	const fold = { path: '', seq: 0 };
+
+	function foldersOpen() {
+		const cur = $('fa-folder').value.trim();
+		openSheet('fa-folders');
+		foldersLoad(cur.replace(/\/+$/, ''), true);
+	}
+
+	async function foldersLoad(path, fallback) {
+		const seq = ++fold.seq;
+		const list = $('fa-folders-list');
+		const take = $('fa-folders-take');
+		take.disabled = true;
+		list.textContent = '';
+		const wait = document.createElement('p');
+		wait.className = 'fa-folders-note';
+		wait.textContent = tr('Loading …');
+		list.appendChild(wait);
+		let r;
+		try {
+			r = await api('/api/folders?path=' + encodeURIComponent(path));
+		} catch (e) {
+			if (seq !== fold.seq) {
+				return;
+			}
+			if (fallback && path !== '') {
+				foldersLoad('', false);   // the folder in the field is gone: start at the top
+				return;
+			}
+			wait.textContent = e.message || tr('No connection to the server.');
+			return;
+		}
+		if (seq !== fold.seq) {
+			return;
+		}
+		fold.path = r.path || '';
+		foldersPath();
+		list.textContent = '';
+		(r.folders || []).forEach((name) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fa-row fa-folder-row';
+			b.innerHTML = FOLDER_ICON;
+			const t = document.createElement('span');
+			t.className = 'fa-folder-name';
+			t.textContent = name;
+			const arrow = document.createElement('span');
+			arrow.className = 'fa-folder-go';
+			arrow.textContent = '›';
+			b.append(t, arrow);
+			b.addEventListener('click', () => foldersLoad(fold.path + '/' + name, false));
+			list.appendChild(b);
+		});
+		if (!(r.folders || []).length) {
+			const none = document.createElement('p');
+			none.className = 'fa-folders-note';
+			none.textContent = tr('No folders in here.');
+			list.appendChild(none);
+		}
+		const shown = fold.path === '' ? tr('All folders') : fold.path.split('/').pop();
+		take.textContent = tr('Choose “{name}”', { name: shown });
+		take.disabled = false;
+	}
+
+	function foldersPath() {
+		const nav = $('fa-folders-path');
+		nav.textContent = '';
+		const parts = fold.path.split('/').filter(Boolean);
+		const crumb = (label, path, last) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fa-crumb' + (last ? ' fa-crumb-here' : '');
+			b.textContent = label;
+			b.disabled = last;
+			b.addEventListener('click', () => foldersLoad(path, false));
+			nav.appendChild(b);
+		};
+		crumb(tr('All files'), '', parts.length === 0);
+		parts.forEach((p, i) => {
+			const sep = document.createElement('span');
+			sep.className = 'fa-crumb-sep';
+			sep.textContent = '›';
+			nav.appendChild(sep);
+			crumb(p, '/' + parts.slice(0, i + 1).join('/'), i === parts.length - 1);
+		});
+	}
+
+	function foldersTake() {
+		f.folder = fold.path;
+		$('fa-folder').value = fold.path;
+		$('fa-folder-clear').hidden = fold.path === '';
+		closeSheet('fa-folders');
+		sheetChanged();
+	}
+
+	function sheetChanged(noRender) {
+		save();
+		sheet.dirty = true;
+		if (!noRender) {
+			renderSheet();
+		}
+		renderChips();
+		$('fa-filter-done').textContent = tr('Show matches');
+	}
+
+	/*
+	 * Sheets slide away as they came (1.0.4.43): opening slides them up (CSS); when one is hidden
+	 * – by any way: ×, Cancel, the backdrop, done – a copy of it takes its place for a moment and
+	 * slides down and fades, its backdrop clearing. The real sheet is closed at once, so nothing
+	 * waits for the animation. The copy has no frames (MiniMark) and cannot be touched.
+	 */
+	function sheetOutSetup() {
+		if (!window.MutationObserver) {
+			return;
+		}
+		// where each scrolling part of a sheet stood: a hidden sheet reads 0
+		document.addEventListener('scroll', (e) => {
+			const t = e.target;
+			if (t && t.nodeType === 1 && t.closest('.fa-sheet-wrap')) {
+				t.fxTop = t.scrollTop;
+			}
+		}, true);
+		const mo = new MutationObserver((list) => {
+			for (const m of list) {
+				if (m.target.hidden && m.oldValue === null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+					sheetGhost(m.target);
+				}
+			}
+		});
+		document.querySelectorAll('.fa-sheet-wrap').forEach((w) => mo.observe(w, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }));
+	}
+	function sheetGhost(w) {
+		const sheetEl = w.querySelector('.fa-sheet');
+		if (!sheetEl || sheetEl.dataset.fxGone) {
+			return;   // swiped down: it is out of sight already
+		}
+		const g = w.cloneNode(true);
+		g.hidden = false;
+		g.classList.remove('fa-sheet-wrap');   // not counted as an open sheet anywhere
+		g.classList.add('fa-sheet-ghost');
+		g.setAttribute('aria-hidden', 'true');
+		g.inert = true;
+		// what was typed and chosen (a copy has the values the page came with)
+		const fo = w.querySelectorAll('input, textarea, select');
+		const fc = g.querySelectorAll('input, textarea, select');
+		fo.forEach((el, i) => {
+			if (fc[i] && el.type !== 'file') {
+				fc[i].value = el.value;
+				if ('checked' in el) {
+					fc[i].checked = el.checked;
+				}
+			}
+		});
+		const so = [...w.querySelectorAll('*')];
+		const sc = [...g.querySelectorAll('*')];
+		// frames and players: an empty area instead (a copied frame would load again)
+		g.querySelectorAll('iframe, video, audio').forEach((f) => {
+			const d = document.createElement('div');
+			d.className = f.className + ' fa-ghost-frame';
+			f.replaceWith(d);
+		});
+		w.after(g);
+		so.forEach((el, i) => {
+			if (el.fxTop && sc[i]) {
+				sc[i].scrollTop = el.fxTop;
+			}
+		});
+		const ms = 220;
+		const sh = g.querySelector('.fa-sheet');
+		const bd = g.querySelector('.fa-backdrop');
+		if (sh && sh.animate) {
+			sh.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(40px)', opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+		}
+		if (bd && bd.animate) {
+			bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+		}
+		setTimeout(() => g.remove(), ms + 20);
+	}
+
+	function openSheet(id) {
+		$(id).hidden = false;
+	}
+
+	function closeSheet(id) {
+		$(id).hidden = true;
+		if (id === 'fa-filter' && sheet.dirty) {
+			sheet.dirty = false;
+			search(false);   // the filters chosen in the sheet, all at once
+			return;
+		}
+		refreshIfPending();
+	}
+
+	// ------------------------------------------------------------ progress
+
+	const prog = { samples: [], timer: null };
+	/*
+	 * Between two real counts (the server counts at most every 30 s) the numbers keep moving
+	 * at the pace measured between the last two real changes – a forecast, corrected with every
+	 * real count. It never runs more than ~45 s ahead: a forecast that ran too far is pulled back
+	 * to that limit (before, one wrong pace stuck for good). Without change for 90 s it stops.
+	 */
+	function makeLive(render) {
+		const L = { real: null, t: 0, rate: 0, shown: 0, total: 0, timer: null, av: 0, at: 0 };
+		L.tick = () => {
+			if (L.real === null) {
+				return;
+			}
+			const cap = Math.min(L.total, L.real + L.rate * 45);
+			const est = Math.min(cap, L.real + (L.rate * (Date.now() - L.t)) / 1000);
+			L.shown = Math.max(L.real, Math.min(cap, Math.max(L.shown, est)));
+			render(Math.floor(Math.min(L.shown, L.total)), L.total);
+		};
+		L.set = (real, total) => {
+			const now = Date.now();
+			if (L.real === null || real < L.real) {
+				L.shown = real;
+				L.rate = 0;
+				L.t = now;
+				L.av = real;   // anchor for measuring the pace
+				L.at = now;
+			} else if (real > L.real) {
+				// The pace is measured over at least 20 s since the anchor: two counts that arrive
+				// almost together (status from a search and from the poll) would give an absurd pace.
+				if (now - L.at >= 20000) {
+					const r = (real - L.av) / ((now - L.at) / 1000);
+					L.rate = L.rate > 0 ? (L.rate + r) / 2 : r;
+					L.av = real;
+					L.at = now;
+				}
+				L.t = now;
+			} else if (now - L.t > 90000) {
+				L.rate = 0;   // nothing happened for a while: stand still
+			}
+			L.real = real;
+			L.total = total;
+			if (!L.timer) {
+				L.timer = setInterval(L.tick, 1000);
+			}
+			L.tick();
+		};
+		L.stop = () => {
+			clearInterval(L.timer);
+			L.timer = null;
+			L.real = null;
+		};
+		return L;
+	}
+
+	const pctOf = (d, t) => (t > 0 ? Math.floor((d * 100) / t) : 100);
+	// The folded line shows the open job from the same moving count as its row, so both agree.
+	const progShort = { kind: '', left: '' };
+	const rowRender = (id, kind) => (d, t) => {
+		// a step that is finished: a short line with ✓, no bar (1.1.1.103, Jo: full bars said nothing)
+		const fin = t > 0 && d >= t;
+		const row = $(id + '-bar').closest('.fa-prow');
+		if (row) {
+			row.classList.toggle('fa-prow-done', fin);
+		}
+		$(id + '-num').textContent = fin ? '✓ ' + fmtN(t) : tr('{done} of {total}', { done: fmtN(d), total: fmtN(t) }) + ' · ' + pctOf(d, t) + ' %';
+		$(id + '-bar').style.width = pctOf(d, t) + '%';
+		if (progShort.kind === kind) {
+			$('fa-progress-val').textContent = pctOf(d, t) + ' %' + (progShort.left ? ' · ' + progShort.left : '');
+			$('fa-progress-bar').style.width = pctOf(d, t) + '%';
+		}
+	};
+	const liveFiles = makeLive(rowRender('fa-pf', 'f'));
+	const liveContent = makeLive(rowRender('fa-pc', 'c'));
+	const liveWords = makeLive(rowRender('fa-pw', 'w'));
+	// album covers from the internet (1.1.1.14): real numbers only – they come in bursts (a run every
+	// 10 minutes), a forecast ran ahead and fell back (1.1.1.16, Jo: 126, then 106)
+	const coversRow = rowRender('fa-pv', 'v');
+	const liveCovers = { set: (d, t) => coversRow(d, t), stop: () => {} };
+	// scanned PDFs waiting for text recognition (1.1.1.73): real numbers, like the covers
+	const ocrRow = rowRender('fa-po', 'o');
+
+	/*
+	 * The list follows every change: the server notes the time of the last change to the files
+	 * (written or removed in the index, any file event). Asked every 10 seconds while the app is
+	 * visible and on return; when it moved, the list is built anew – unless more pages are loaded
+	 * below (they would be thrown away), the viewer or a sheet is open: then as soon as that is over.
+	 */
+	const changes = { t: null, pending: false, timer: null, last: 0 };
+	/*
+	 * Fewer requests while nothing happens (1.1.1.41, Jo): an open Fundus asked the server every
+	 * 10 s (changes) and 20 s (progress) – the connection was never idle, and iOS kept a slow mobile
+	 * connection even after joining a WLAN (an idle one is closed; the next request takes the WLAN).
+	 * Now once a minute, and on any tap or key if the last check is older than 10 s. To return to
+	 * the old pace: QUIET_POLL = false.
+	 */
+	const QUIET_POLL = true;
+	const POLL_CHANGES = QUIET_POLL ? 60000 : 10000;
+	const POLL_STATUS = QUIET_POLL ? 60000 : 20000;
+
+	function canRefresh() {
+		// not while clips are being deleted (or just were): the list would be rebuilt under the finger
+		if (delQ.busy || delQ.list.length || Date.now() - delQ.last < 3000) {
+			return false;
+		}
+		// a long list is refreshed where it stands too (searchRun, 1.1.1.54)
+		return $('fa-viewer').hidden && !document.querySelector('.fa-sheet-wrap:not([hidden])');
+	}
+	/** The list as the server has it, where it stands – now, or once the viewer or sheet is closed. */
+	function refreshList() {
+		if (canRefresh()) {
+			changes.pending = false;
+			search(false, true);
+		} else {
+			changes.pending = true;
+		}
+	}
+
+	async function checkChanged() {
+		if (document.visibilityState !== 'visible' || !D.uid) {
+			return;
+		}
+		changes.last = Date.now();
+		try {
+			const r = await api('/api/changed');
+			if (changes.t !== null && r.t !== changes.t) {
+				changes.pending = true;
+				checkViewerGone();
+			}
+			changes.t = r.t;
+		} catch (e) {
+			return;
+		}
+		if (changes.pending) {
+			refreshList();
+		}
+	}
+
+	/** A change came in while the list could not be rebuilt: now, if it can. */
+	function refreshIfPending() {
+		if (changes.pending) {
+			refreshList();
+		}
+	}
+
+	function watchChanges() {
+		clearInterval(changes.timer);
+		changes.timer = setInterval(checkChanged, POLL_CHANGES);
+		checkChanged();
+	}
+	if (QUIET_POLL) {
+		// working in Fundus: changes made elsewhere still show quickly (at most once per 10 s)
+		const busy = () => {
+			if (Date.now() - changes.last > 10000) {
+				checkChanged();
+			}
+		};
+		document.addEventListener('pointerdown', busy, { capture: true, passive: true });
+		document.addEventListener('keydown', busy, { capture: true, passive: true });
+	}
+
+	async function pollStatus(given) {
+		if (!given && (document.visibilityState !== 'visible' || !D.uid)) {
+			return;
+		}
+		let s = given;
+		if (!s) {
+			try {
+				s = await api('/api/status');
+			} catch (e) {
+				signedOut(e);
+				return;
+			}
+		}
+		const p = s.progress;
+		const box = $('fa-progress');
+		// only a few files waiting (just saved or changed): files and contents count as done
+		const settled = !p || s.settled;
+		const namesOpen = !settled && (s.queueNames || 0) > 0 && p.filesKnown < p.filesTotal;
+		const contentOpen = !settled && p.contentDone < p.contentTotal;
+		// word lists for "best match" made from the stored texts (1.1.0.50): the third row
+		const w = s.words || null;
+		const cv = s.covers || null;   // album covers being looked up (1.1.1.14): the fourth row
+		const oc = s.ocr || null;      // PDFs waiting for text recognition (1.1.1.73): the fifth row
+		if (!namesOpen && !contentOpen && !w && !cv && !oc) {
+			box.hidden = true;
+			liveFiles.stop();
+			liveContent.stop();
+			liveWords.stop();
+			liveCovers.stop();
+			return;
+		}
+		const now = Date.now();
+		const fK = p ? (namesOpen ? p.filesKnown : p.filesTotal) : 0;
+		const cD = p ? (contentOpen ? p.contentDone : p.contentTotal) : 0;
+		prog.samples = prog.samples.filter((x) => now - x.t < 600000);
+		prog.samples.push({ t: now, f: fK, c: cD, w: w ? w.done : 0 });
+		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : 'o')));
+		const left = kind === 'f' ? eta('f', p.filesTotal - p.filesKnown)
+			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' ? eta('w', w.total - w.done) : '';
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition' }[kind]);
+		progShort.kind = kind;
+		progShort.left = left;
+		// Opened view: all rows like on the desktop page.
+		if (p) {
+			liveFiles.set(fK, p.filesTotal);
+			liveContent.set(cD, p.contentTotal);
+		}
+		$('fa-pw-row').hidden = !w;
+		if (w) {
+			liveWords.set(w.done, w.total);
+		} else {
+			liveWords.stop();
+		}
+		$('fa-pv-row').hidden = !cv;
+		if (cv) {
+			liveCovers.set(cv.done, cv.total);
+		} else {
+			liveCovers.stop();
+		}
+		$('fa-po-row').hidden = !oc;
+		if (oc) {
+			ocrRow(oc.done, oc.total);
+			if (oc.hour > 0) {
+				// the pace (1.1.1.92, Jo: not to be seen that and how fast it goes on)
+				$('fa-po-num').textContent = tr('{n} per hour', { n: fmtN(oc.hour) }) + ' · ' + $('fa-po-num').textContent;
+			}
+			if (oc.halted) {
+				// stopped after an error (1.1.1.80): the admin switches it on again
+				$('fa-po-num').textContent = tr('stopped – see the administration settings');
+			}
+		}
+		$('fa-p-eta').textContent = left;
+		$('fa-p-eta').hidden = left === '';
+		box.hidden = false;
+	}
+
+	function eta(key, remaining) {
+		const a = prog.samples[0];
+		const b = prog.samples[prog.samples.length - 1];
+		const secs = (b.t - a.t) / 1000;
+		const rate = secs >= 120 ? (b[key] - a[key]) / secs : 0;
+		if (rate <= 0 || remaining <= 0) {
+			return '';
+		}
+		const m = remaining / rate / 60;
+		if (m < 5) {
+			return tr('A few minutes left');
+		}
+		if (m < 90) {
+			return tr('About {n} minutes left', { n: String(Math.round(m / 5) * 5) });
+		}
+		const h = m / 60;
+		return h < 48 ? tr('About {n} hours left', { n: String(Math.round(h)) }) : tr('About {n} days left', { n: String(Math.round(h / 24)) });
+	}
+
+	// ------------------------------------------------------------ MiniMark
+
+	// prev: files opened from inside the viewer (a link in MiniMark, "Open folder"); Back returns to them.
+	const viewer = { hit: null, mode: '', seq: 0, pdf: null, marks: [], prev: [] };
+
+	/** WebDAV address of a file (same sign-in as this page). */
+	function davUrl(h) {
+		return D.dav + '/' + h.path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+	}
+
+	function minimarkUrl(h) {
+		// embed=1: MiniMark shows only this file and does not restore earlier tabs (needs a MiniMark
+		// version that knows it; older ones ignore it).
+		// No &find= any more (1.1.0.15): after a Fundus search MiniMark opens with its find bar and the
+		// search word (autoFind at ready) – the marks from &find= came on top with a pill and a count of
+		// their own (other word forms: 352 next to the bar's 371). The Nextcloud page never passed them.
+		// view=1: MiniMark opens read-only without its bars; the edit button switches (MiniMark ≥ 1.3.8.7).
+		return D.minimark + '#nc=' + encodeURIComponent(davUrl(h)) + '&embed=1&view=1'
+			+ (mmDiag() ? '&diag=1' : '');
+	}
+
+	/** The file cannot be shown here after all (e.g. a video format the device does not play). */
+	function showFail(h, note) {
+		const box = $('fa-viewer-frame');
+		box.textContent = '';
+		const c = document.createElement('div');
+		c.className = 'fa-vfail';
+		const msg = document.createElement('div');
+		msg.textContent = note;
+		const nc = document.createElement('button');
+		nc.type = 'button';
+		nc.className = 'fa-secondary';
+		nc.textContent = tr('Open in Nextcloud');
+		nc.addEventListener('click', () => openInNextcloud(h));
+		c.append(msg, nc);
+		box.appendChild(c);
+	}
+
+	// ---------------------------------------------------------- find in file
+
+	/*
+	 * Jumps to the searched words in an opened PDF or text file: every place is marked, the
+	 * first one is shown, and "⌃ 3 / 12 ⌄" at the bottom goes to the previous or next one
+	 * (buttons to tap; with a keyboard also Enter / Shift+Enter). Same words and word forms as
+	 * the marks in the result list.
+	 */
+	const find = { list: [], at: -1, scanning: false };
+	/** The find field of the PDF viewer (magnifier in its head, 1.1.0.9): open, and its timer. */
+	const pdfQ = { open: false, t: 0 };
+
+	function findReset() {
+		find.list = [];
+		find.at = -1;
+		find.scanning = false;
+		$('fa-find').hidden = true;
+		pdfQ.open = false;
+		clearTimeout(pdfQ.t);
+		$('fa-pfind').hidden = true;
+		$('fa-find-q').value = '';
+		viewer.text = null;
+	}
+
+	function findUi() {
+		const n = find.list.length;
+		const typing = pdfQ.open;
+		// typing in the PDF's find field: its count sits in the field (as in MiniMark), not in the pill
+		$('fa-find').hidden = true;   // 1.1.0.11: the find bar under the head instead (as in MiniMark)
+		$('fa-find-pos').textContent = n === 0 ? tr('Searching …') : (find.at + 1) + ' / ' + n + (find.scanning ? '+' : '');
+		if (!typing && (n > 0 || find.scanning) && findCan()) {
+			// places of the Fundus search: the bar opens with its word; with a keyboard the cursor goes
+			// into it (Enter / Shift+Enter: next / previous place, 1.1.0.54), on a phone not (no keyboard)
+			pdfFindToggle(true, !!(window.FundusMiniMark && window.FundusMiniMark.keyboardFirst()));
+			return;
+		}
+		if (typing) {
+			const has = findTerms($('fa-find-q').value).length > 0;
+			$('fa-pfind-count').textContent = !has ? '' : (n === 0 ? (find.scanning ? '…' : '0/0') : (find.at + 1) + '/' + n + (find.scanning ? '+' : ''));
+			$('fa-pfind-prev').disabled = n < 2;
+			$('fa-pfind-next').disabled = n < 2;
+			$('fa-pfind-clr').hidden = !$('fa-find-q').value;
+		}
+		$('fa-find-prev').disabled = n < 2;
+		$('fa-find-next').disabled = n < 2;
+	}
+
+	/**
+	 * To place i: into the upper third. smooth (a step: ↩ / ⇧↩, ⌃ ⌄): it glides there, as in MiniMark
+	 * (FundusScroll, collect.js); the first place while typing or on opening: at once. A place already in
+	 * sight (40 px from the edges) is not scrolled to (1.1.0.59).
+	 */
+	function findGo(i, smooth) {
+		const n = find.list.length;
+		if (!n) {
+			return;
+		}
+		find.at = ((i % n) + n) % n;
+		find.list.forEach((x, j) => x.group.forEach((el) => el.classList.toggle('fa-mark-cur', j === find.at)));
+		const el = find.list[find.at].group[0];
+		const box = $('fa-viewer-frame');
+		const r = el.getBoundingClientRect();
+		const b = box.getBoundingClientRect();
+		const inSight = r.top >= b.top + 40 && r.bottom <= b.bottom - 40;
+		if (!inSight) {
+			window.FundusScroll.to(box, box.scrollTop + r.top - b.top - box.clientHeight / 3, !!smooth);
+		}
+		if (r.left < b.left || r.right > b.right) {
+			box.scrollLeft += r.left - b.left - box.clientWidth / 3;
+		}
+		findUi();
+	}
+
+	// ------------------------------------------------------------------ PDF
+
+	/*
+	 * PDFs with pdf.js (Mozilla, js/pdfjs): all pages one below the other, fitted to the width,
+	 * larger/smaller with the buttons. The file is read from the server in parts as needed
+	 * (large PDFs show their first page at once) and never saved on the device. Only the pages
+	 * near the visible part are drawn; pages far away are released again (memory on phones).
+	 */
+	let pdfLib = null;
+
+	async function loadPdfLib() {
+		if (!pdfLib) {
+			pdfLib = await import(D.web + '/js/pdfjs/pdf.mjs?v=' + VERSION);
+			pdfLib.GlobalWorkerOptions.workerSrc = D.web + '/js/pdfjs/pdf.worker.mjs?v=' + VERSION;
+		}
+		return pdfLib;
+	}
+
+	async function openPdf(h, box, seq) {
+		let spinOff = loadCard(box);
+		const lib = await loadPdfLib();
+		const task = lib.getDocument({ url: davUrl(h), withCredentials: true, disableAutoFetch: true, isEvalSupported: false });
+		const doc = await task.promise;
+		if (seq !== viewer.seq) {
+			doc.destroy();
+			return;
+		}
+		const first = await doc.getPage(1);
+		const base = first.getViewport({ scale: 1 });
+		const P = viewer.pdf = { doc, scale: 1, pages: [], obs: null, ratio: base.height / base.width };
+		spinOff();
+		box.textContent = '';
+		// the loading card stays until the first page is drawn
+		spinOff = loadCard(box);
+		P.spinOff = spinOff;
+		const list = document.createElement('div');
+		list.className = 'fa-pdf-pages';
+		box.appendChild(list);
+		for (let i = 1; i <= doc.numPages; i++) {
+			const pg = document.createElement('div');
+			pg.className = 'fa-pdf-page';
+			pg.dataset.n = String(i);
+			pg.style.aspectRatio = '1 / ' + P.ratio;   // corrected once the page is drawn
+			list.appendChild(pg);
+			P.pages.push({ el: pg, drawn: false, busy: false, task: null, want: false, wait: 0 });
+		}
+		P.obs = new IntersectionObserver((entries) => {
+			entries.forEach((e) => {
+				const p = P.pages[Number(e.target.dataset.n) - 1];
+				const n = Number(e.target.dataset.n);
+				p.want = e.isIntersecting;
+				clearTimeout(p.wait);
+				if (e.isIntersecting) {
+					// drawn once it stays near the visible part for a moment: pages flown past while
+					// gliding to a match (or a fast scroll) are not drawn – they filled the queue and the
+					// page arrived at stayed white (1.1.0.60)
+					p.wait = setTimeout(() => drawPage(P, p, n), 120);
+				} else {
+					releasePage(p);
+				}
+			});
+		}, { root: box, rootMargin: '150% 0px' });
+		P.pages.forEach((p) => P.obs.observe(p.el));
+		box.addEventListener('scroll', () => pdfCounter(P, box), { passive: true });
+		pdfZoomUi(P);
+		pdfCounter(P, box);
+		$('fa-pdf-zoom').hidden = false;
+		mmFindUi(false);   // the magnifier: a find field for the PDF (as in MiniMark)
+		pdfFind(P, viewer.marks).catch(() => {
+			find.scanning = false;
+			findUi();
+		});
+	}
+
+	/**
+	 * Looks for the searched words page by page in the PDF's text (pdf.js) and lays a mark over
+	 * every place. The first one is shown as soon as it is found; the count grows while the rest
+	 * of the document is searched ("2 / 7+").
+	 */
+	async function pdfFind(P, marks) {
+		const re = markRegex(marks);
+		if (!re) {
+			return;
+		}
+		const gen = P.findGen = (P.findGen || 0) + 1;   // a newer search (typed) stops this one
+		const stale = () => viewer.pdf !== P || P.findGen !== gen;
+		find.scanning = true;
+		findUi();
+		for (let n = 1; n <= P.doc.numPages; n++) {
+			if (stale()) {
+				return;
+			}
+			const page = await P.doc.getPage(n);
+			const tc = await page.getTextContent();
+			if (stale()) {
+				return;
+			}
+			const vp = page.getViewport({ scale: 1 });
+			let text = '';
+			const spans = [];
+			tc.items.forEach((it) => {
+				if (typeof it.str !== 'string') {
+					return;
+				}
+				spans.push({ start: text.length, it });
+				text += it.str + (it.hasEOL ? ' ' : '');
+			});
+			re.lastIndex = 0;
+			let m;
+			while ((m = re.exec(text)) !== null) {
+				if (m[0].length === 0) {
+					re.lastIndex++;
+					continue;
+				}
+				const a = m.index;
+				const b = a + m[0].length;
+				const boxes = [];
+				for (const sp of spans) {
+					const len = sp.it.str.length;
+					if (!len || sp.start + len <= a || sp.start >= b) {
+						continue;
+					}
+					const box = pdfMarkBox(vp, sp.it, tc.styles[sp.it.fontName],
+						Math.max(a, sp.start) - sp.start, Math.min(b, sp.start + len) - sp.start);
+					if (box) {
+						boxes.push(box);
+					}
+				}
+				const group = pdfMarkEls(vp, boxes);
+				group.forEach((d) => P.pages[n - 1].el.appendChild(d));
+				if (group.length) {
+					find.list.push({ group });
+					if (find.list.length === 1) {
+						findGo(0);
+					} else {
+						findUi();
+					}
+				}
+			}
+			page.cleanup();
+		}
+		find.scanning = false;
+		findUi();
+	}
+
+	/*
+	 * Box over characters [from, to) of one pdf.js text item, in page pixels (scale 1). The item only
+	 * tells where it starts and how wide it is, so the position inside it comes from measuring the
+	 * text in the item's font family (like pdf.js's own text layer); height from the font's ascent
+	 * and descent. Boxes that make no sense (outside the page, hidden text) are left out.
+	 */
+	const measureCtx = document.createElement('canvas').getContext('2d');
+
+	function textWidth(str, family) {
+		measureCtx.font = '100px ' + (family || 'sans-serif');
+		return measureCtx.measureText(str).width;
+	}
+
+	function pdfMarkBox(vp, it, style, from, to) {
+		const t = it.transform;
+		const size = Math.hypot(t[2], t[3]) || it.height || 10;
+		const full = textWidth(it.str, style && style.fontFamily);
+		const x0 = full > 0 ? textWidth(it.str.slice(0, from), style && style.fontFamily) / full : from / it.str.length;
+		const x1 = full > 0 ? textWidth(it.str.slice(0, to), style && style.fontFamily) / full : to / it.str.length;
+		const ascent = style && style.ascent > 0 && style.ascent < 1.5 ? style.ascent : 0.8;
+		const descent = style && style.descent < 0 && style.descent > -1 ? style.descent : -0.2;
+		// item space: x along the baseline, y up; mapped through the item's matrix (rotated text too)
+		const hx = Math.hypot(t[0], t[1]) || 1;
+		const ux = [t[0] / hx, t[1] / hx];
+		// "up" is always at right angles to the baseline: some PDFs (e.g. printed by Safari/Chrome)
+		// carry a mirrored text matrix, and taking its y axis put the marks a line too low
+		const uy = [-ux[1], ux[0]];
+		const w = it.width || 0;
+		const pts = [[w * x0, size * descent], [w * x1, size * descent], [w * x0, size * ascent], [w * x1, size * ascent]]
+			.map(([x, y]) => vp.convertToViewportPoint(t[4] + x * ux[0] + y * uy[0], t[5] + x * ux[1] + y * uy[1]));
+		const xs = pts.map((q) => q[0]);
+		const ys = pts.map((q) => q[1]);
+		const L = Math.min(...xs), R = Math.max(...xs), T = Math.min(...ys), B = Math.max(...ys);
+		if (!(R - L > 0.5) || !(B - T > 0.5) || R < 0 || B < 0 || L > vp.width || T > vp.height || B - T > vp.height / 4) {
+			return null;
+		}
+		return [L, T, R, B];
+	}
+
+	// One mark per line: pieces of one hit (a PDF often splits words into several text items)
+	// that lie on the same line become one box instead of a row of small overlapping ones.
+	function pdfMarkEls(vp, boxes) {
+		const lines = [];
+		boxes.forEach((b) => {
+			const l = lines.find((x) => Math.min(x[3], b[3]) - Math.max(x[1], b[1]) > 0.5 * Math.min(x[3] - x[1], b[3] - b[1]));
+			if (l) {
+				l[0] = Math.min(l[0], b[0]);
+				l[1] = Math.min(l[1], b[1]);
+				l[2] = Math.max(l[2], b[2]);
+				l[3] = Math.max(l[3], b[3]);
+			} else {
+				lines.push(b.slice());
+			}
+		});
+		return lines.map(([L, T, R, B]) => {
+			const d = document.createElement('div');
+			d.className = 'fa-pdf-mark';
+			d.style.left = (L / vp.width * 100) + '%';
+			d.style.top = (T / vp.height * 100) + '%';
+			d.style.width = ((R - L) / vp.width * 100) + '%';
+			d.style.height = ((B - T) / vp.height * 100) + '%';
+			return d;
+		});
+	}
+
+	async function drawPage(P, p, n) {
+		if (p.drawn || p.busy || viewer.pdf !== P) {
+			return;
+		}
+		p.busy = true;
+		try {
+			const page = await P.doc.getPage(n);
+			if (!p.want || viewer.pdf !== P) {
+				return;   // scrolled away meanwhile
+			}
+			const width = p.el.clientWidth || $('fa-viewer-frame').clientWidth;
+			const v1 = page.getViewport({ scale: 1 });
+			// at most 2600 pixels wide (zoomed 4× on a phone: 3100) – a canvas that size per page is
+			// what the phone can keep in memory for the pages around the visible part
+			const dpr = Math.min(window.devicePixelRatio || 1, 2, 2600 / Math.max(1, width));
+			const vp = page.getViewport({ scale: (width / v1.width) * dpr });
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.floor(vp.width);
+			canvas.height = Math.floor(vp.height);
+			p.el.style.aspectRatio = v1.width + ' / ' + v1.height;
+			p.task = page.render({ canvasContext: canvas.getContext('2d'), viewport: vp });
+			await p.task.promise;
+			if (viewer.pdf !== P) {
+				return;
+			}
+			const old = p.el.querySelector('canvas');
+			if (old) {
+				old.remove();
+			}
+			p.el.prepend(canvas);   // the marks of found words lie on top of it
+			p.drawn = true;
+			if (P.ocrShow) {
+				ocrLayer(P, p, page).catch(() => {});   // the recognised text shown: on this page too
+			}
+			if (Math.abs((p.el.clientWidth || width) - width) > 2) {
+				// zoomed while it was being drawn: once more at the new size
+				p.drawn = false;
+				setTimeout(() => drawPage(P, p, n), 0);
+			}
+			if (P.spinOff) {
+				P.spinOff();   // the first page is there
+				P.spinOff = null;
+			}
+		} catch (e) {
+			// cancelled (scrolled away or closed) – drawn again when it comes back
+		} finally {
+			p.busy = false;
+			p.task = null;
+			// it came back while this drawing was being cancelled (the observer does not tell again):
+			// draw it now – before, it stayed white with only the marks of found words on it
+			if (!p.drawn && p.want && viewer.pdf === P) {
+				setTimeout(() => drawPage(P, p, n), 0);
+			}
+		}
+	}
+
+	function releasePage(p) {
+		if (p.task) {
+			p.task.cancel();
+		}
+		const c = p.el.querySelector('canvas');
+		if (c) {
+			c.width = 0;   // gives the memory back at once (iOS keeps canvases otherwise)
+			c.height = 0;
+			c.remove();
+		}
+		p.drawn = false;
+	}
+
+	/** Page number while scrolling: "3 / 12". */
+	function pdfCounter(P, box) {
+		const mid = box.scrollTop + box.clientHeight / 2;
+		let n = 1;
+		for (const p of P.pages) {
+			if (p.el.offsetTop <= mid) {
+				n = Number(p.el.dataset.n);
+			} else {
+				break;
+			}
+		}
+		$('fa-pdf-pages').textContent = tr('Page {n}', { n });   // the page only – "1 / 204" looked like a count of finds
+	}
+
+	const PDF_MAX = 4;
+	function pdfZoomUi(P) {
+		$('fa-viewer-frame').style.setProperty('--fa-pdf-zoom', String(P.scale));
+	}
+	function pdfZoomed() {
+		return !$('fa-viewer').hidden && viewer.mode === 'pdf' && !!viewer.pdf && viewer.pdf.scale > 1.01;
+	}
+
+	/**
+	 * Zooms the PDF to scale sc (1 = page width … PDF_MAX) so that the point of the document that was
+	 * under the screen point (ax, ay) at the start (anchor from pdfAnchor) comes under (sx, sy) – the
+	 * fingers' middle, the mouse, the tapped place. The pages are only stretched here (sharp again in
+	 * pdfRedraw once the gesture ends).
+	 */
+	function pdfAnchor(cx, cy) {
+		const box = $('fa-viewer-frame');
+		const P = viewer.pdf;
+		if (!P) {
+			return null;
+		}
+		const r = box.getBoundingClientRect();
+		const px = box.scrollLeft + cx - r.left;
+		const py = box.scrollTop + cy - r.top;
+		// the page under the point (or the nearest one), and where in it – pages and gaps scale
+		// differently, so a plain factor would drift by many pages in a long document
+		let best = P.pages[0];
+		let dist = Infinity;
+		for (const pg of P.pages) {
+			const el = pg.el;
+			const d = py < el.offsetTop ? el.offsetTop - py : (py > el.offsetTop + el.offsetHeight ? py - el.offsetTop - el.offsetHeight : 0);
+			if (d < dist) {
+				dist = d;
+				best = pg;
+				if (d === 0) {
+					break;
+				}
+			}
+			if (el.offsetTop > py + 2000) {
+				break;
+			}
+		}
+		const el = best.el;
+		return { el, fx: (px - el.offsetLeft) / Math.max(1, el.offsetWidth), fy: (py - el.offsetTop) / Math.max(1, el.offsetHeight) };
+	}
+	function pdfScaleTo(sc, anchor, sx, sy) {
+		const P = viewer.pdf;
+		if (!P) {
+			return;
+		}
+		P.scale = Math.min(PDF_MAX, Math.max(1, sc));
+		pdfZoomUi(P);
+		if (anchor) {
+			const box = $('fa-viewer-frame');
+			const r = box.getBoundingClientRect();
+			box.scrollLeft = anchor.el.offsetLeft + anchor.fx * anchor.el.offsetWidth - (sx - r.left);
+			box.scrollTop = anchor.el.offsetTop + anchor.fy * anchor.el.offsetHeight - (sy - r.top);
+		}
+	}
+	/** Draws the pages in view anew at the current size (after a zoom); the others when they come. */
+	function pdfRedraw() {
+		const P = viewer.pdf;
+		if (!P) {
+			return;
+		}
+		const box = $('fa-viewer-frame');
+		P.pages.forEach((p) => {
+			p.drawn = false;   // the old drawing stays (stretched) until the sharp one replaces it
+		});
+		P.pages.forEach((p, i) => {
+			const r = p.el.getBoundingClientRect();
+			if (r.bottom > -box.clientHeight && r.top < box.clientHeight * 2.5) {
+				p.want = true;
+				drawPage(P, p, i + 1);
+			} else {
+				releasePage(p);
+			}
+		});
+		// no jump back to the current find: the zoom keeps the place the user zoomed into
+	}
+	/** Smoothly to scale sc around the screen point (x, y) – double tap, buttons. */
+	function pdfAnimate(sc, x, y) {
+		const P = viewer.pdf;
+		if (!P) {
+			return;
+		}
+		const anchor = pdfAnchor(x, y);
+		const from = P.scale;
+		const to = Math.min(PDF_MAX, Math.max(1, sc));
+		const t0 = performance.now();
+		const ms = 200;
+		cancelAnimationFrame(pdfAnimate.raf);
+		const step = (now) => {
+			const k = Math.min(1, (now - t0) / ms);
+			const e = 1 - Math.pow(1 - k, 3);
+			pdfScaleTo(from + (to - from) * e, anchor, x, y);
+			if (k < 1) {
+				pdfAnimate.raf = requestAnimationFrame(step);
+			} else {
+				pdfRedraw();
+			}
+		};
+		pdfAnimate.raf = requestAnimationFrame(step);
+	}
+
+	/*
+	 * Zooming the PDF (1.1.0.9): pinch with two fingers around their middle, double tap in (2.5×) and
+	 * out again to page width, trackpad pinch / Ctrl or Cmd + wheel around the mouse, double click.
+	 * One finger scrolls (also sideways when zoomed). Safari's own page zoom stays off: it scaled the
+	 * whole app, and the swipe back took two fingers for itself.
+	 */
+	function pdfGestureSetup() {
+		const box = $('fa-viewer-frame');
+		const on = () => !$('fa-viewer').hidden && viewer.mode === 'pdf' && !!viewer.pdf;
+		const g = { pinch: null, tap: null, wheelT: 0, gest: null };
+		['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => box.addEventListener(n, (e) => {
+			if (!on()) {
+				return;
+			}
+			e.preventDefault();
+			// Safari on the Mac: trackpad pinch (on the iPhone the touches below do it)
+			if (g.touchAt && Date.now() - g.touchAt < 1000) {
+				return;
+			}
+			if (n === 'gesturestart') {
+				g.gest = { s0: viewer.pdf.scale, anchor: pdfAnchor(e.clientX, e.clientY), x: e.clientX, y: e.clientY };
+			} else if (g.gest && n === 'gesturechange') {
+				pdfScaleTo(g.gest.s0 * e.scale, g.gest.anchor, g.gest.x, g.gest.y);
+			} else if (g.gest) {
+				g.gest = null;
+				pdfRedraw();
+			}
+		}));
+		const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+		const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+		box.addEventListener('touchstart', (e) => {
+			g.touchAt = Date.now();
+			if (!on()) {
+				return;
+			}
+			if (e.touches.length === 2) {
+				const [x, y] = mid(e.touches);
+				g.pinch = { d0: Math.max(10, gap(e.touches)), s0: viewer.pdf.scale, anchor: pdfAnchor(x, y) };
+				g.tap = null;
+				e.preventDefault();
+			} else if (e.touches.length > 2) {
+				g.pinch = null;
+			}
+		}, { passive: false });
+		box.addEventListener('touchmove', (e) => {
+			if (!g.pinch || !on()) {
+				return;
+			}
+			if (e.touches.length < 2) {
+				return;
+			}
+			e.preventDefault();
+			const [x, y] = mid(e.touches);
+			const sc = g.pinch.s0 * gap(e.touches) / g.pinch.d0;
+			cancelAnimationFrame(g.raf);
+			g.raf = requestAnimationFrame(() => pdfScaleTo(sc, g.pinch && g.pinch.anchor, x, y));
+		}, { passive: false });
+		box.addEventListener('touchend', (e) => {
+			if (!on()) {
+				return;
+			}
+			if (g.pinch) {
+				if (e.touches.length < 2) {
+					g.pinch = null;
+					g.tapBlock = Date.now();   // the fingers lifting is no tap
+					setTimeout(pdfRedraw, 30);
+				}
+				return;
+			}
+			// double tap: in to 2.5× at the place, the next one back to page width
+			if (e.touches.length || e.changedTouches.length !== 1 || Date.now() - (g.tapBlock || 0) < 400) {
+				return;
+			}
+			const t = e.changedTouches[0];
+			const now = Date.now();
+			if (g.tap && now - g.tap.at < 320 && Math.hypot(t.clientX - g.tap.x, t.clientY - g.tap.y) < 30) {
+				g.tap = null;
+				e.preventDefault();
+				pdfAnimate(viewer.pdf.scale > 1.01 ? 1 : 2.5, t.clientX, t.clientY);
+			} else {
+				g.tap = { at: now, x: t.clientX, y: t.clientY };
+			}
+		}, { passive: false });
+		box.addEventListener('touchmove', () => {
+			g.tap = null;   // a scroll is no tap
+		}, { passive: true });
+		// Computer: trackpad pinch (Chrome: a wheel with Ctrl) or Ctrl/Cmd + mouse wheel
+		box.addEventListener('wheel', (e) => {
+			if (!on() || !(e.ctrlKey || e.metaKey)) {
+				return;
+			}
+			e.preventDefault();
+			const P = viewer.pdf;
+			if (!g.wheel || Date.now() - g.wheel.at > 250 || Math.hypot(e.clientX - g.wheel.x, e.clientY - g.wheel.y) > 4) {
+				g.wheel = { anchor: pdfAnchor(e.clientX, e.clientY), x: e.clientX, y: e.clientY };
+			}
+			g.wheel.at = Date.now();
+			const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+			pdfScaleTo(P.scale * Math.exp(-dy * 0.01), g.wheel.anchor, g.wheel.x, g.wheel.y);
+			clearTimeout(g.wheelT);
+			g.wheelT = setTimeout(pdfRedraw, 200);
+		}, { passive: false });
+		box.addEventListener('dblclick', (e) => {
+			if (!on() || Date.now() - (g.touchAt || 0) < 1000) {
+				return;   // after a touch the double tap was handled already
+			}
+			e.preventDefault();
+			pdfAnimate(viewer.pdf.scale > 1.01 ? 1 : 2.5, e.clientX, e.clientY);
+		});
+	}
+
+	/*
+	 * The find bar under the head (1.1.0.11) – the same for PDFs and text files as MiniMark's own: field
+	 * with the count in it, ⌃ ⌄ and ×. Opened from a Fundus search it opens by itself with the search
+	 * word and its places marked (no keyboard); the magnifier opens it with the caret in the field.
+	 * Closing takes the marks away.
+	 */
+	/*
+	 * The words looked for in the viewer, most recent first (1.1.0.35): opened without a Fundus
+	 * search, the find field starts with the last one; the others are offered below the field.
+	 */
+	// one list with MiniMark's find field (1.1.0.47): same key, same rules (up to 30 kept, newest first)
+	const FIND_KEY = 'md-editor.findHist';
+	const FIND_OLD = 'fundus.app.findRecent';   // Fundus' own list until 1.1.0.46: merged in once
+	const FH_MAX = 30;
+	const FH_SHOW = 10;
+	function findRecent() {
+		const read = (k) => {
+			try {
+				const a = JSON.parse(localStorage.getItem(k) || '[]');
+				return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.trim()) : [];
+			} catch (e) {
+				return [];
+			}
+		};
+		let list = read(FIND_KEY);
+		const old = read(FIND_OLD);
+		if (old.length) {
+			list = [...list, ...old.filter((x) => !list.includes(x))];
+			findPut(list);
+			try {
+				localStorage.removeItem(FIND_OLD);
+			} catch (e) {
+				// stays for the next try
+			}
+		}
+		return list;
+	}
+	function findPut(list) {
+		try {
+			if (list.length) {
+				localStorage.setItem(FIND_KEY, JSON.stringify(list.slice(0, FH_MAX)));
+			} else {
+				localStorage.removeItem(FIND_KEY);
+			}
+		} catch (e) {
+			// not kept (private mode)
+		}
+	}
+	/** Kept as used (↩, a step, closing the bar, 3 s rest with places found); through the list when it is there. */
+	function findRemember(text) {
+		const t = String(text || '').trim();
+		if (t.length < 2) {
+			return;
+		}
+		if (findHist) {
+			findHist.remember(t);
+		} else {
+			findPut([t, ...findRecent().filter((x) => x !== t)]);
+		}
+	}
+	/*
+	 * The recently used words under the find field (1.1.0.47): the same list as under Fundus'
+	 * search field (js/history.js – the same opening rule, ↓/↑, ↩, × per row, Esc closes the list
+	 * first), but kept in this browser in the list MiniMark's find field uses, so both show the
+	 * same words.
+	 */
+	let findHist = null;
+	function findHistSetup() {
+		if (!window.FundusHistory) {
+			return;
+		}
+		const inp = $('fa-find-q');
+		findHist = window.FundusHistory({
+			input: inp,
+			mount: inp.parentElement,
+			request: (method, path, data) => {
+				if (path === '/api/history/remove') {
+					findPut(data && data.all ? [] : findRecent().filter((x) => x !== data.q));
+				} else if (method === 'POST') {
+					const t = String(data.q || '').trim();
+					findPut([t, ...findRecent().filter((x) => x !== t)]);
+				}
+				return Promise.resolve({ items: findRecent().map((q) => ({ q })) });
+			},
+			pick: () => {
+				pdfFindTyped();
+				findUi();
+			},
+			hasHits: () => find.list.length > 0,
+			tr,
+			cacheKey: 'fundus.app.findCache',
+			allUntilTyped: true,   // the field starts with the last word: all of them at first
+			noClear: true,   // as in MiniMark: × per word, no "clear all"
+			refetchMs: 0,    // MiniMark may have added words meanwhile: read the list each time
+		});
+	}
+	/**
+	 * The keys to what the viewer shows (1.1.0.56): arrows, page keys and space scroll the PDF or text
+	 * (the one rule in collect.js, FundusMiniMark.focusBox – MiniMark's page goes the same way). Not
+	 * while a field of the viewer has the cursor (the find field after a Fundus search).
+	 */
+	function viewerKeys() {
+		const a = document.activeElement;
+		if ($('fa-viewer').hidden || !window.FundusMiniMark
+			|| (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#fa-viewer'))) {
+			return;
+		}
+		if (viewer.mode === 'pdf' || viewer.mode === 'text') {
+			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
+		}
+	}
+	function findCan() {
+		return (viewer.mode === 'pdf' && !!viewer.pdf) || (viewer.mode === 'text' && !!viewer.text);
+	}
+	function pdfFindToggle(open, focus = true) {
+		const q = $('fa-find-q');
+		pdfQ.open = open;
+		clearTimeout(pdfQ.t);
+		$('fa-pfind').hidden = !open;
+		mmFindUi(findCan() ? open : null);
+		if (open) {
+			// searched with Fundus: its words are in the field already, their places stay marked
+			// (a change in the field searches anew for what is typed)
+			if (!q.value) {
+				// as searched, quotes included (same rules); without a Fundus search: the last word
+				// looked for here (1.1.0.35)
+				q.value = String(f.q || '').trim() || findRecent()[0] || '';
+			}
+			if (!find.list.length && !find.scanning && findTerms(q.value).length) {
+				pdfFindTyped();   // the word is there but not searched (any more): search it
+			}
+			if (focus) {
+				q.focus();
+				q.select();
+			}
+		} else {
+			findRemember(q.value);
+			q.value = '';
+			const had = document.activeElement === q;
+			q.blur();
+			if (had) {
+				viewerKeys();   // the keys to the PDF / text again
+			}
+			pdfFindClear();
+			if (viewer.mode === 'text' && viewer.text) {
+				textFind([]);
+			}
+		}
+		findUi();
+	}
+	/** All marks of found words away, a running search stopped. */
+	function pdfFindClear() {
+		const P = viewer.pdf;
+		if (P) {
+			P.findGen = (P.findGen || 0) + 1;
+			P.pages.forEach((p) => p.el.querySelectorAll('.fa-pdf-mark').forEach((m) => m.remove()));
+		}
+		find.list = [];
+		find.at = -1;
+		find.scanning = false;
+	}
+	/** A text file: its text anew with the marks of these words; to the first one. */
+	function textFind(marks) {
+		const v = viewer.text;
+		find.list = [];
+		find.at = -1;
+		const found = highlightInto(v.pre, v.t, marks);
+		found.forEach((el) => find.list.push({ group: [el] }));
+		if (find.list.length) {
+			findGo(0);
+		} else {
+			findUi();
+		}
+	}
+	/**
+	 * What is typed in a find bar, by Fundus' search rules (1.1.0.13 – the same in the list, PDFs, texts
+	 * and MiniMark): every word on its own; "in quotes" the words in this order (any spaces, hyphens,
+	 * line breaks between them); * and ? as in the search. Words under 2 characters do not count.
+	 */
+	function findTerms(text) {
+		const out = [];
+		// quotes also typographic („“ ” « »: the iPhone's keyboard makes those) – as the search itself
+		String(text || '').replace(/["\u201E\u201C\u201D\u00AB\u00BB]([^"\u201E\u201C\u201D\u00AB\u00BB]*)["\u201E\u201C\u201D\u00AB\u00BB]?|(\S+)/gu, (m, phrase, word) => {
+			const t = (phrase !== undefined ? phrase : word).trim();
+			if (t.replace(/[*?]/g, '').length >= 2) {
+				out.push(t);
+			}
+			return m;
+		});
+		return out;
+	}
+	/** Typed: after a short pause the PDF or text is searched anew (findTerms). */
+	function pdfFindTyped() {
+		clearTimeout(pdfQ.t);
+		pdfQ.t = setTimeout(() => {
+			const P = viewer.pdf;
+			const terms = findTerms($('fa-find-q').value);
+			if (viewer.mode === 'text' && viewer.text) {
+				textFind(terms);
+				return;
+			}
+			pdfFindClear();
+			findUi();
+			if (P && terms.length) {
+				pdfFind(P, terms).catch(() => {
+					find.scanning = false;
+					findUi();
+				});
+			}
+		}, 300);
+	}
+
+	function closePdf() {
+		const P = viewer.pdf;
+		$('fa-pdf-zoom').hidden = true;
+		$('fa-viewer-frame').style.removeProperty('--fa-pdf-zoom');
+		if (!P) {
+			return;
+		}
+		viewer.pdf = null;
+		if (P.obs) {
+			P.obs.disconnect();
+		}
+		P.pages.forEach((p) => releasePage(p));
+		P.doc.destroy();
+	}
+
+	// Shorten a path in the middle of its file name so the whole line fits its box ("/A/B/Long na…me.md").
+	// Kept on the element; fitted again whenever the box changes its width.
+	const fitObs = typeof ResizeObserver === 'function'
+		? new ResizeObserver((list) => list.forEach((e) => e.target.querySelectorAll('[data-fit]').forEach(fitNow)))
+		: null;
+	/**
+	 * A PDF's OCR result (1.1.1.79, Jo): "OCR" in the list's grey line – in red when it failed, the
+	 * reason as tip. In the viewer's title bar: "OCR <date>".
+	 */
+	function ocrNote(meta, h, viewerLine) {
+		if (!h.ocr || (h.ocr.s !== 'done' && h.ocr.s !== 'failed')) {
+			return;
+		}
+		const failed = h.ocr.s === 'failed';
+		if (!viewerLine && meta.textContent !== '') {
+			meta.appendChild(document.createTextNode(' · '));
+		}
+		const o = document.createElement('span');
+		o.className = 'fx-ocr' + (failed ? ' fx-ocr-failed' : '');
+		if (!viewerLine) {
+			// in the list: the framed "OCR" of the viewer's button (1.1.1.106, Jo: easier to see)
+			const b = document.createElement('span');
+			b.className = 'fx-ocr-badge';
+			b.textContent = 'OCR';
+			o.appendChild(b);
+			if (failed) {
+				o.appendChild(document.createTextNode(' ' + tr('failed')));
+			}
+		} else {
+			o.textContent = failed ? tr('OCR failed') : (h.ocr.t ? tr('OCR {date}', { date: new Date(h.ocr.t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }) }) : 'OCR');
+		}
+		o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
+		meta.appendChild(o);
+	}
+	/**
+	 * The OCR button left of the magnifier (1.1.1.88, Jo): for a PDF Fundus recognised. Its tip tells
+	 * when; pressed, the recognised text lies over the scan (to judge the recognition). Failed: red,
+	 * the reason as tip.
+	 */
+	function ocrButton(h, mode) {
+		const b = $('fa-viewer-ocrbtn');
+		const o = h.ocr && (h.ocr.s === 'done' || h.ocr.s === 'failed') && mode === 'pdf' ? h.ocr : null;
+		b.hidden = !o;
+		b.setAttribute('aria-pressed', 'false');
+		b.classList.toggle('fx-ocr-failed', !!o && o.s === 'failed');
+		if (!o) {
+			return;
+		}
+		const tip = o.s === 'failed'
+			? tr('OCR failed') + (o.why ? ': ' + o.why : '')
+			: tr('Recognised by OCR on {date} – show the recognised text', { date: new Date(o.t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }) });
+		b.title = tip;
+		b.setAttribute('aria-label', tip);
+	}
+	function ocrShow(on) {
+		const P = viewer.pdf;
+		$('fa-viewer-ocrbtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+		if (!P) {
+			return;
+		}
+		P.ocrShow = on;
+		P.pages.forEach((p, i) => {
+			if (!on) {
+				p.el.querySelectorAll('.fa-ocr-layer').forEach((x) => x.remove());
+			} else if (p.drawn) {
+				P.doc.getPage(i + 1).then((page) => ocrLayer(P, p, page)).catch(() => {});
+			}
+		});
+	}
+	/** The text of one page drawn visibly over it – as an SVG in the page's own units, so it zooms along. */
+	async function ocrLayer(P, p, page) {
+		if (!P.ocrShow || p.el.querySelector('.fa-ocr-layer')) {
+			return;
+		}
+		const vp = page.getViewport({ scale: 1 });
+		const tc = await page.getTextContent();
+		if (!P.ocrShow || viewer.pdf !== P || p.el.querySelector('.fa-ocr-layer')) {
+			return;
+		}
+		const NS = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(NS, 'svg');
+		svg.setAttribute('class', 'fa-ocr-layer');
+		svg.setAttribute('viewBox', '0 0 ' + vp.width + ' ' + vp.height);
+		svg.setAttribute('preserveAspectRatio', 'none');
+		tc.items.forEach((it) => {
+			if (!it.str || !it.str.trim()) {
+				return;
+			}
+			const box = pdfMarkBox(vp, it, tc.styles[it.fontName], 0, it.str.length);
+			if (!box) {
+				return;
+			}
+			const [L, T, R, B] = box;
+			// the paper behind a little wider than the word: OCR layers often measure words short
+			const pad = (B - T) * 0.25;
+			const r = document.createElementNS(NS, 'rect');
+			r.setAttribute('x', L - pad);
+			r.setAttribute('y', T);
+			r.setAttribute('width', R - L + 2 * pad);
+			r.setAttribute('height', B - T);
+			const t = document.createElementNS(NS, 'text');
+			t.setAttribute('x', L);
+			t.setAttribute('y', B - (B - T) * 0.2);
+			t.setAttribute('font-size', (B - T) * 0.82);
+			t.setAttribute('textLength', R - L);
+			t.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+			t.textContent = it.str;
+			svg.appendChild(r);
+			svg.appendChild(t);
+		});
+		p.el.appendChild(svg);
+	}
+	function fitPath(node, text) {
+		node.dataset.fit = String(text || '');
+		node.title = node.dataset.fit;
+		if (fitObs && node.parentElement && !node.parentElement.dataset.fitWatched) {
+			node.parentElement.dataset.fitWatched = '1';
+			fitObs.observe(node.parentElement);
+		}
+		fitNow(node);
+	}
+	function fitNow(node) {
+		const full = node.dataset.fit || '';
+		node.textContent = full;
+		if (node.clientWidth === 0 || node.scrollWidth <= node.clientWidth) {
+			return;
+		}
+		const cut = full.lastIndexOf('/') + 1;
+		const dir = full.slice(0, cut);
+		const name = full.slice(cut);
+		// shown with n characters left out of the middle of the name, or (when even a short name is
+		// too long) out of the middle of the whole line
+		const make = (n) => {
+			if (n <= name.length - 8) {
+				const keep = name.length - n;
+				const head = Math.ceil(keep / 2);
+				return dir + name.slice(0, head) + '…' + name.slice(name.length - (keep - head));
+			}
+			const keep = Math.max(full.length - n, 2);
+			const head = Math.ceil(keep / 2);
+			return full.slice(0, head) + '…' + full.slice(full.length - (keep - head));
+		};
+		let lo = 1;
+		let hi = full.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			node.textContent = make(mid);
+			if (node.scrollWidth <= node.clientWidth) {
+				hi = mid;
+			} else {
+				lo = mid + 1;
+			}
+		}
+		node.textContent = make(lo);
+	}
+
+	/*
+	 * Pin (viewer head): the user's own mark in Fundus, independent of the Nextcloud favourites.
+	 * The list shows a small pin, the kind "Pinned" in the filter only these entries.
+	 */
+	function pinUi() {
+		// drawn from the favourites store (1.1.1.56): the button at the top (not with music)
+		const h = viewer.hit;
+		const on = !!h && h.fileId > 0 && window.FundusFav.isOn(h.fileId, h.pinned);
+		const b = $('fa-viewer-pin');
+		b.classList.toggle('fa-pinned', on);
+		b.setAttribute('aria-pressed', on ? 'true' : 'false');
+		const label = tr(on ? 'Remove from favorites' : 'Add to favorites');
+		b.setAttribute('aria-label', label);
+		b.title = label;
+	}
+	// every change of a favourite: the viewer's button, the player's "favorites only", the music bar
+	window.FundusFav.onChange(() => {
+		pinUi();
+		favDraw();
+		if (music.el) {
+			miniDraw();
+		}
+	});
+
+	function pinShow(h, seq) {
+		const b = $('fa-viewer-pin');
+		// the player has its star at the cover: none at the top (1.1.1.50, Jo)
+		b.hidden = !(h.fileId > 0) || viewer.mode === 'audio';
+		b.disabled = false;
+		pinUi();
+		if (h.fileId > 0 && typeof h.pinned !== 'boolean') {
+			// opened from elsewhere (history, a link): asked – the answer goes into the store
+			api('/api/pin?id=' + h.fileId).then((r) => {
+				if (seq === viewer.seq) {
+					window.FundusFav.learnOne(h.fileId, !!r.pinned, r.rev);
+				}
+			}).catch(() => {});
+		}
+	}
+
+	function pinToggle() {
+		const h = viewer.hit;
+		if (h && h.fileId > 0) {
+			window.FundusFav.toggleFile(h.fileId, h.pinned);   // shown everywhere at once, saved in order
+		}
+	}
+
+	/*
+	 * The (i) of photos and videos (1.1.0.17): a sheet over the lower part of the picture with when
+	 * and where it was taken, camera, lens, exposure and size. It stays open while paging through
+	 * the pictures; Esc or a second tap on (i) closes it.
+	 */
+	const exif = { open: false, seq: 0 };
+	function exifShow(h, mode, seq) {
+		const can = (mode === 'image' || mode === 'video') && h.fileId > 0;
+		$('fa-viewer-info').hidden = !can;
+		if (!can) {
+			exifToggle(false, true);
+		} else if (exif.open) {
+			exifLoad(h, seq);
+		}
+	}
+	async function exifLoad(h, seq) {
+		const body = $('fa-exif-body');
+		const my = ++exif.seq;
+		body.classList.add('fx-exif-loading');
+		let d = null;
+		try {
+			d = await api('/api/exif?fileId=' + h.fileId);
+		} catch (e) {
+			d = null;
+		}
+		if (my !== exif.seq || seq !== viewer.seq || !exif.open) {
+			return;
+		}
+		body.classList.remove('fx-exif-loading');
+		d = d && d.name !== undefined ? d : { name: h.name, size: h.size, mtime: h.mtime, mime: h.mime || '' };
+		const v = viewer.mode === 'video' ? $('fa-viewer-frame').querySelector('video') : null;
+		const fill = () => {
+			if (v && v.duration && isFinite(v.duration)) {
+				d.duration = v.duration;
+				d.width = d.width || v.videoWidth;
+				d.height = d.height || v.videoHeight;
+			}
+			window.FundusExif.render(body, d, tr);
+		};
+		fill();
+		exifSlideIn();
+		if (v && !(v.duration > 0)) {
+			v.addEventListener('loadedmetadata', () => (my === exif.seq && exif.open ? fill() : null), { once: true });
+		}
+	}
+	function exifSlideIn() {
+		const sh = $('fa-exif');
+		clearTimeout(exif.inT);
+		if (exif.open && !sh.classList.contains('fa-exif-in')) {
+			void sh.offsetHeight;   // start below, then slide in
+			sh.classList.add('fa-exif-in');
+		}
+	}
+	/*
+	 * Pull the sheet down by its handle to close it (1.1.0.19): it follows the finger; let go
+	 * further than a third of its height (or with a quick flick) and it slides out, else back.
+	 */
+	function exifDragSetup() {
+		const sh = $('fa-exif');
+		const grip = sh.querySelector('.fx-exif-grip');
+		let d = null;
+		grip.addEventListener('pointerdown', (e) => {
+			if (!exif.open) {
+				return;
+			}
+			e.stopPropagation();
+			d = { y: e.clientY, t: performance.now(), dy: 0, v: 0, moved: false, id: e.pointerId };
+			try {
+				grip.setPointerCapture(e.pointerId);
+			} catch (er) {
+				// no capture: still follows while over the handle
+			}
+			sh.style.transition = 'none';
+		});
+		grip.addEventListener('pointermove', (e) => {
+			if (!d || e.pointerId !== d.id) {
+				return;
+			}
+			e.preventDefault();
+			const now = performance.now();
+			const dy = e.clientY - d.y;
+			d.v = (dy - d.dy) / Math.max(1, now - d.t);   // px per ms, the last step
+			d.t = now;
+			d.dy = dy;
+			if (Math.abs(dy) > 4) {
+				d.moved = true;
+			}
+			sh.style.transform = 'translateY(' + (dy > 0 ? dy : dy * 0.15) + 'px)';   // upwards only a little
+		});
+		const end = (e) => {
+			if (!d || e.pointerId !== d.id) {
+				return;
+			}
+			const g = d;
+			d = null;
+			sh.style.transition = '';
+			if (!g.moved) {
+				sh.style.transform = '';
+				return;   // a tap: the click closes it
+			}
+			exif.noClick = true;   // the click that follows the drag does nothing
+			setTimeout(() => (exif.noClick = false), 50);
+			void sh.offsetHeight;
+			sh.style.transform = '';
+			if (g.dy > sh.offsetHeight / 3 || g.v > 0.5) {
+				exifToggle(false);   // from where the finger left it, down and out
+			}
+		};
+		grip.addEventListener('pointerup', end);
+		grip.addEventListener('pointercancel', end);
+		// the viewer's own swipes (back, paging) do not see a drag on the handle
+		['touchstart', 'touchmove', 'touchend'].forEach((t) => grip.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
+	}
+	function exifToggle(open, instant) {
+		exif.open = !!open;
+		const sh = $('fa-exif');
+		// slides up from below and back down (1.1.0.19); "instant" when the viewer closes or shows
+		// something else
+		clearTimeout(exif.hideT);
+		clearTimeout(exif.inT);
+		if (exif.open) {
+			sh.hidden = false;
+			sh.style.transform = '';
+			// slides in once its lines are there (else it would grow after sliding in); a slow server:
+			// in with "Loading …" after 400 ms
+			exif.inT = setTimeout(exifSlideIn, 400);
+		} else {
+			sh.classList.remove('fa-exif-in');
+			const quick = instant || sh.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+			if (quick) {
+				sh.hidden = true;
+			} else {
+				exif.hideT = setTimeout(() => {
+					if (!exif.open) {
+						sh.hidden = true;
+					}
+				}, 300);
+			}
+		}
+		const b = $('fa-viewer-info');
+		b.classList.toggle('fa-active', exif.open);
+		b.setAttribute('aria-pressed', exif.open ? 'true' : 'false');
+		if (exif.open && viewer.hit) {
+			$('fa-exif-body').textContent = tr('Loading') + ' …';
+			exifLoad(viewer.hit, viewer.seq);
+		} else {
+			exif.seq++;
+		}
+	}
+	/*
+	 * The title bar of the big music player fades out after 10 s (1.1.1.68, Jo); a tap in the player –
+	 * not on a button, the cover or the time bar – brings it back for another 10 s. Every other viewer
+	 * keeps its title bar.
+	 */
+	const headFade = { t: 0 };
+	function headShow() {
+		const head = document.querySelector('.fa-viewer-head');
+		clearTimeout(headFade.t);
+		head.classList.remove('fa-head-faded');
+		if (viewer.mode === 'audio') {
+			headFade.t = setTimeout(() => {
+				if (viewer.mode === 'audio' && !$('fa-viewer').hidden && !volPop && !(matchMedia('(hover: hover)').matches && head.matches(':hover'))) {
+					// the bar's own place takes the colour of what lies below it (light and dark design alike),
+					// so no strip of the page shows through where it was (1.1.1.69)
+					head.style.setProperty('--fa-under', getComputedStyle($('fa-viewer-frame')).backgroundColor);
+					head.classList.add('fa-head-faded');
+				} else if (viewer.mode === 'audio') {
+					headShow();   // the volume slider is open, or the mouse rests on the bar: a little later
+				}
+			}, 10000);
+		}
+	}
+	function headFadeSetup() {
+		// the mouse over the place of the faded bar brings it back too (1.1.1.84, Jo); the faded bar
+		// lets the pointer through, so its place is measured
+		$('fa-viewer').addEventListener('pointermove', (e) => {
+			if (e.pointerType !== 'mouse' || viewer.mode !== 'audio') {
+				return;
+			}
+			const head = document.querySelector('.fa-viewer-head');
+			if (e.clientY <= head.getBoundingClientRect().bottom) {
+				headShow();
+			}
+		});
+		$('fa-viewer').addEventListener('pointerdown', (e) => {
+			if (viewer.mode !== 'audio' || e.target.closest('button, .fa-audio-coverbox, .fa-player-track, .fa-vol-pop, a, input')) {
+				return;
+			}
+			headShow();
+		});
+	}
+	/*
+	 * The viewer stays in the part of the screen that can be seen (1.1.1.68, Jo: on the iPhone its title
+	 * bar left the top – with the keyboard open the page is pushed up): pinned to the visual viewport.
+	 */
+	function viewerPin() {
+		const el = $('fa-viewer');
+		const v = window.visualViewport;
+		if (!v || el.hidden) {
+			el.style.top = '';
+			el.style.height = '';
+			el.style.bottom = '';
+			return;
+		}
+		const shifted = v.offsetTop > 0.5 || v.height < window.innerHeight - 0.5;
+		el.style.top = shifted ? v.offsetTop + 'px' : '';
+		el.style.height = shifted ? v.height + 'px' : '';
+		el.style.bottom = shifted ? 'auto' : '';
+	}
+
+	function openViewer(h, mode, noPush) {
+		if (viewer.leaving) {
+			// still sliding out (closed a moment ago): finish that at once, the new file comes in
+			const fin = viewer.leaving;
+			viewer.leaving = null;
+			swipeBack.cancel();
+			fin();
+		}
+		closePdf();
+		findReset();
+		viewer.hit = h;
+		markLast(h.path);   // paging through pictures: the one seen last stays marked
+		$('fa-viewer-gone').hidden = true;
+		viewer.mode = mode;
+		headShow();   // the title bar: shown (and in the music player faded out again after 10 s)
+		viewerPin();
+		// The words of the search that found this file: marked and jumped to inside it.
+		// Plus the words of this file that matched in another form ("heißt" for "heise", "Häuser" for "haus").
+		viewer.marks = f.q !== '' ? [...new Set(st.marks.concat(h.marks || []))] : [];
+		const seq = ++viewer.seq;
+		// Above the title (a clip's own title, else the file name), below where the file lies: its
+		// whole path with the file name
+		$('fa-viewer-title').textContent = h.title || h.name;
+		ocrButton(h, mode);
+		fitPath($('fa-viewer-sub'), h.path);
+		// the whole name and path as a tip: on hover, and on a click / tap on the (shortened) title
+		document.querySelector('.fa-viewer-titles').dataset.tip = (h.title || h.name) + (h.path ? '\n' + h.path : '');
+		if (props) {
+			props.show(h);
+		}
+		$('fa-viewer-count').hidden = true;   // images: "3 of 17" (imgNav)
+		pinShow(h, seq);
+		exifShow(h, mode, seq);
+		mmEditUi(null);   // shown once MiniMark reports that it can switch
+		const box = $('fa-viewer-frame');
+		musicRescue();   // the music playing stays alive when its page goes
+		box.textContent = '';
+		box.className = 'fa-viewer-frame' + (mode !== 'md' ? ' fa-viewer-' + mode : '');
+		const fail = (note) => {
+			if (seq === viewer.seq) {
+				showFail(h, note || tr('The file could not be loaded.'));
+			}
+		};
+		if (mode === 'md') {
+			// The frame goes in with its address already set: a frame that gets its address only after
+			// it is on the page adds a step to the browser's history in Safari (Back then showed an
+			// empty page first). A MiniMark version being fetched just now is waited for first – else
+			// the old one would show this file (js/collect.js).
+			// times of this opening, shown with the search times (tap on the hit count): where does a slow clip lose them?
+			const ct = { t0: performance.now(), name: h.title || h.name, frame: 0, load: 0, ready: 0, store: '', reports: 0, total: -1, mm: '', sw: '' };
+			// a loading bar until MiniMark shows the file (it reports how much it has read)
+			viewer.mmBar = window.FundusMiniMark ? window.FundusMiniMark.bar(box, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing') }) : null;
+			st.clipTiming = ct;
+			const mmGo = () => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				const fr = document.createElement('iframe');
+				fr.title = 'MiniMark';
+				fr.src = minimarkUrl(h);
+				ct.frame = performance.now();
+				fr.addEventListener('load', () => {
+					if (!ct.load) {
+						ct.load = performance.now();
+						try {
+							const sw = fr.contentWindow.navigator.serviceWorker;
+							ct.store = sw && sw.controller ? 'yes' : 'no';   // MiniMark came from its offline store?
+						} catch (e) {
+							ct.store = '?';
+						}
+					}
+				});
+				viewer.clipTiming = ct;
+				if (swipeBack) {
+					swipeBack.frame(fr);   // the swipe back works inside MiniMark too
+				}
+				fr.addEventListener('load', () => {
+					try {
+						shareList().printKeys(fr.contentWindow, () => ($('fa-viewer').hidden ? null : viewer.hit));   // Cmd+P inside MiniMark
+					} catch (e) {
+						// not reachable
+					}
+					if (window.FundusMiniMark && window.FundusMiniMark.escBack) {
+						// Esc inside MiniMark while reading: back to the list (as Esc outside it, 1.0.4.81)
+						window.FundusMiniMark.escBack(fr, {
+							editing: () => $('fa-viewer-edit').classList.contains('fa-editing'),
+							findOpen: () => $('fa-viewer-find').classList.contains('fa-active'),
+							close: () => {
+								if (!$('fa-viewer').hidden) {
+									closeViewer();
+								}
+							},
+						});
+					}
+				});
+				box.appendChild(fr);
+			};
+			const mmWait = window.FundusMiniMark && window.FundusMiniMark.ready(D.minimark);
+			// the spinner drawn first, then MiniMark (FundusMiniMark.painted, 1.0.4.70)
+			const drawn = () => (window.FundusMiniMark && window.FundusMiniMark.painted ? window.FundusMiniMark.painted() : Promise.resolve());
+			(mmWait || Promise.resolve()).then(drawn).then(mmGo);
+		} else if (mode === 'image') {
+			// the same picture element the paging loaded ahead (imgGet): shown at once, nothing loads again
+			const img = imgGet(h);
+			img.className = 'fa-zimg';
+			img.draggable = false;
+			img.style.transition = '';
+			img.style.transform = '';
+			if (img.fxFailed) {
+				fail();
+			} else {
+				img.addEventListener('fxfail', () => fail(), { once: true });
+			}
+			box.appendChild(img);
+			zoom.img = img;
+			zoomSet(1, 0, 0, false);
+			imgNav(h, box);
+			imgSpin(img, box, seq);
+			imgSlideIn(img);
+		} else if (mode === 'video') {
+			// pages like a picture (1.0.4.53): its element may have been made ahead (length and first
+			// frame only – a video is not loaded ahead); it plays after a tap on play
+			const m = vidGet(h);
+			m.style.transition = '';
+			m.style.transform = '';
+			if (m.fxFailed) {
+				fail(tr('This file cannot be played here.'));
+			} else {
+				m.addEventListener('fxfail', () => fail(tr('This file cannot be played here.')), { once: true });
+			}
+			box.appendChild(m);
+			vidWake(m);
+			if (m.readyState < 2 && !m.fxFailed && !m.fxPoster) {
+				// its first frame not there yet: the spinner (late, 0.25 s) until it is; nothing after
+				// 4 s: fetched once more (as pictures, imgSpin)
+				const spinOff = loadCard(box, '', true);
+				// over when a picture shows: its first frame, or the server's still picture
+				const done = () => {
+					clearTimeout(again);
+					spinOff();
+					m.removeEventListener('loadeddata', done);
+					m.removeEventListener('fxfail', done);
+					m.removeEventListener('fxposter', done);
+					m.removeEventListener('play', done);
+				};
+				const again = setTimeout(() => {
+					if (zoom.img === m && m.readyState < 2 && !m.fxFailed && !m.fxPoster) {
+						const u = m.src;
+						m.removeAttribute('src');
+						m.src = u;
+						m.load();
+					}
+				}, 4000);
+				m.addEventListener('loadeddata', done);
+				m.addEventListener('fxfail', done);
+				m.addEventListener('fxposter', done);
+				m.addEventListener('play', done);
+				// the iPhone fetches nothing of a video reached by a swipe until it is tapped (a tap on
+				// an arrow counts, a swipe does not): nothing being fetched after 2.5 s and no still
+				// picture – the card goes, the play button is what helps then (1.1.0.25)
+				setTimeout(() => {
+					if (m.networkState !== 2 || m.readyState >= 2) {
+						done();
+					}
+				}, 2500);
+				setTimeout(done, 8000);   // never a loading card forever
+			}
+			zoom.img = m;   // the element that slides (no zooming for videos)
+			zoom.s = 1;
+			zoom.x = 0;
+			zoom.y = 0;
+			imgNav(h, box);
+			imgSlideIn(m);
+		} else if (mode === 'audio') {
+			// music (1.1.0.66): the cover from the file, its title, artist, album and year, the player below
+			const wrap = document.createElement('div');
+			wrap.className = 'fa-audio';
+			const cov = document.createElement('img');
+			cov.className = 'fa-audio-cover';
+			cov.alt = '';
+			cov.hidden = true;
+			cov.addEventListener('load', () => {
+				cov.hidden = false;
+				viewer.lastCover = { key: albumOf(h), src: cov.src };
+			});
+			cov.addEventListener('error', () => cov.remove());
+			const tags = document.createElement('div');
+			tags.className = 'fa-audio-tags';
+			// no waiting for the cover when paging (1.1.1.2): the list says there is one – asked for at
+			// once (the neighbours were fetched before); a title of the same album shows the picture it
+			// had until its own is there
+			const ownCover = h.thumb === '@' && h.fileId > 0 ? coverUrl(h, 800) : '';
+			if (ownCover) {
+				const last = viewer.lastCover;
+				if (last && last.key && last.key === albumOf(h) && last.src !== ownCover) {
+					cov.src = last.src;
+					cov.hidden = false;
+					const im = new Image();
+					im.onload = () => {
+						cov.src = ownCover;
+					};
+					im.src = ownCover;
+				} else {
+					cov.src = ownCover;
+				}
+			}
+			musicPreload(h);
+			{
+				// the tags from the list at once, the file's own follow
+				const t = musicTags(h);
+				[['fa-audio-title', t.title], ['fa-audio-artist', t.artist], ['fa-audio-album', t.album]].forEach(([c, v]) => {
+					if (v) {
+						const d = document.createElement('div');
+						d.className = c;
+						d.textContent = v;
+						tags.appendChild(d);
+					}
+				});
+			}
+			// format and bitrate below album and year (1.1.1.74)
+			const fmtLine = document.createElement('div');
+			fmtLine.className = 'fa-audio-fmt';
+			fmtLine.textContent = audioFormatText(h, 0);
+			tags.appendChild(fmtLine);
+			// the title playing in the background (1.1.0.75): its own player, it plays on undisturbed
+			const reuse = !!music.el && sameHit(music.h, h);
+			const m = reuse ? music.el : musicElement(h, () => fail(tr('This file cannot be played here.')));
+			m.fxFmt = () => {
+				if (sameHit(m.fxHit, h)) {
+					fmtLine.textContent = audioFormatText(h, m.duration);
+				}
+			};
+			m.fxFmt();
+			if (!reuse && music.el && !music.el.paused && !music.el.ended) {
+				viewer.autoPlay = true;   // music was playing: the title chosen now plays on in its place (Jo 04.12.2026)
+			}
+			if (reuse) {
+				viewer.autoPlay = false;
+				musicQueueHere();   // opened from this list: it goes on with this list
+			} else if (viewer.autoPlay) {
+				// ⏭ ⏮, the end of the title before, or music was playing: this one starts at once
+				viewer.autoPlay = false;
+				const pr = m.play();
+				if (pr && pr.catch) {
+					pr.catch(() => {});
+				}
+			}
+			// a cover from the internet (1.1.1.8): a small note under the tags; a wrong one can go
+			// (tap, then tap again to confirm) – its album is not asked for again
+			let coverX = null;
+			if (String(h.cover || '').startsWith('o')) {
+				const x = coverX = document.createElement('button');
+				x.type = 'button';
+				x.className = 'fa-audio-coverx';
+				const idle = tr('Cover from the internet · remove');
+				x.textContent = idle;
+				let armed = 0;
+				x.addEventListener('click', async (e) => {
+					e.stopPropagation();
+					if (!armed) {
+						x.textContent = tr('Really remove this cover?');
+						x.classList.add('fa-armed');
+						armed = setTimeout(() => {
+							armed = 0;
+							x.textContent = idle;
+							x.classList.remove('fa-armed');
+						}, 4000);
+						return;
+					}
+					clearTimeout(armed);
+					x.disabled = true;
+					try {
+						await apiPost('/api/covers/forget', { id: h.fileId });
+						cov.remove();
+						x.remove();
+						viewer.lastCover = null;
+						(st.hitList || []).forEach((y) => {
+							if (y.cover === h.cover && albumOf(y) === albumOf(h)) {
+								y.thumb = null;
+								y.cover = '';
+							}
+						});
+						search(false, true);   // the list without the picture
+					} catch (err) {
+						x.disabled = false;
+						toast(tr('No connection to the server.'));
+					}
+				});
+				tags.appendChild(x);
+			}
+			// Fundus' own player bar (1.1.0.69): the position always shown (the browser's bar showed its
+			// dot only under the mouse), the same on every browser
+			// a favourite: its star at the cover's corner (1.1.1.35), kept up to date by pinUi
+			const covBox = document.createElement('span');
+			covBox.className = 'fa-audio-coverbox';
+			// clicked away (1.1.1.46) or – not a favourite – an empty star on hover, clicked on (1.1.1.47):
+			const favStar = window.FundusFav.star(1, '');
+			const favOff = window.FundusFav.star(0, '');
+			favOff.classList.add('fx-off');
+			[[favStar, tr('Remove from favorites')], [favOff, tr('Add to favorites')]].forEach(([s, t]) => {
+				s.classList.add('fx-tap');
+				s.setAttribute('role', 'button');
+				s.title = t;
+				s.setAttribute('aria-label', t);
+				s.addEventListener('pointerdown', (e) => e.stopPropagation());
+				s.addEventListener('click', (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					if (h.fileId > 0) {
+						window.FundusFav.toggleFile(h.fileId, h.pinned);
+					}
+				});
+			});
+			covBox.append(cov, favStar, favOff);
+			// drawn from the favourites store (1.1.1.56)
+			window.FundusFav.bind(covBox, () => {
+				const on = h.fileId > 0 && window.FundusFav.isOn(h.fileId, h.pinned);
+				favStar.hidden = !on;
+				favOff.hidden = on;
+			});
+			// "4 of 12" right above the cover, as the album line (1.1.1.105, Jo): the title's place among
+			// the songs of the list
+			const songs = imgList().filter((x) => showMode(x) === 'audio');
+			const at = songs.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
+			const coverCol = document.createElement('div');
+			coverCol.className = 'fa-audio-covercol';
+			coverCol.append(covBox);
+			if (at >= 0 && (songs.length > 1 || st.more)) {
+				const pos = document.createElement('div');
+				pos.className = 'fa-audio-pos';
+				pos.textContent = tr('{n} of {all}', { n: at + 1, all: songs.length + (st.more ? '+' : '') });
+				// no cover: above the title instead
+				const place = () => (ownCover && cov.parentNode ? coverCol.prepend(pos) : tags.prepend(pos));
+				place();
+				cov.addEventListener('error', () => setTimeout(place, 0));
+			}
+			wrap.append(coverCol, tags, m, playerBar(m));
+			box.appendChild(wrap);
+			// pages like a picture or a video (1.1.0.67): the same arrows, keys, media keys and swipe
+			zoom.img = wrap;   // the element that slides
+			zoom.s = 1;
+			zoom.x = 0;
+			zoom.y = 0;
+			imgNav(h, box);
+			imgSlideIn(wrap);
+			viewer.audio = null;
+			if (h.fileId > 0) {
+				api('/api/exif?fileId=' + h.fileId).then((d) => {
+					if (seq !== viewer.seq || !d) {
+						return;
+					}
+					viewer.audio = d;
+					tags.textContent = '';
+					const line = (cls, text) => {
+						if (text) {
+							const el = document.createElement('div');
+							el.className = cls;
+							el.textContent = text;
+							tags.appendChild(el);
+						}
+					};
+					line('fa-audio-title', d.title);
+					line('fa-audio-artist', d.artist);
+					line('fa-audio-album', [d.album, d.year].filter(Boolean).join(' · '));
+					tags.appendChild(fmtLine);   // format and bitrate stay below
+					if (coverX && coverX.isConnected === false && cov.isConnected) {
+						tags.appendChild(coverX);   // the note on a cover from the internet stays
+					}
+					if (d.cover && !ownCover) {
+						cov.src = coverUrl(h, 800);
+					}
+					if (!m.paused) {
+						mediaSessionNow(h);   // already playing: the tags now known
+					}
+				}).catch(() => {});
+			}
+		} else if (mode === 'office') {
+			const spinOff = loadCard(box, tr('Starting the office app …'));
+			officeUrl(h).then((url) => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				const fr = document.createElement('iframe');
+				fr.title = h.name;
+				fr.allow = 'clipboard-read; clipboard-write; fullscreen';
+				fr.src = url;   // set before it goes in (else Safari adds a step to Back, see MiniMark above)
+				fr.classList.add('fa-office-wait');   // hidden behind the loading card until the document is there
+				box.appendChild(fr);
+				officeHideClose(fr, () => {
+					fr.classList.remove('fa-office-wait');
+					spinOff();
+				});
+			}).catch(() => {
+				spinOff();
+				fail(office.ok === false ? tr('Nextcloud Office is not available on this server.') : tr('The file could not be opened in Nextcloud Office.'));
+			});
+		} else if (mode === 'pdf') {
+			openPdf(h, box, seq).then(() => {
+				if (seq === viewer.seq) {
+					viewerKeys();
+				}
+			}).catch(() => fail());
+		} else if (mode === 'text') {
+			loadCard(box);   // goes with the frame's content when the text is put in
+			fetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
+				if (!r.ok) {
+					throw new Error('HTTP ' + r.status);
+				}
+				return r.text();
+			}).then((t) => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				box.textContent = '';
+				const pre = document.createElement('pre');
+				pre.className = 'fa-vtext';
+				const found = highlightInto(pre, t, viewer.marks);
+				box.appendChild(pre);
+				viewerKeys();   // arrows scroll the text at once (a Fundus search then puts the cursor in its field)
+				viewer.text = { pre, t };   // for the find bar (typed words)
+				mmFindUi(false);   // the magnifier: the find bar (as for PDFs and in MiniMark)
+				found.forEach((el) => find.list.push({ group: [el] }));
+				if (find.list.length) {
+					findGo(0);
+				}
+			}).catch(() => fail());
+		}
+		const wasHidden = $('fa-viewer').hidden;
+		$('fa-viewer').hidden = false;
+		miniDraw();   // the music bar steps aside while the viewer is open
+		if (swipeBack) {
+			swipeBack.active(true);
+			if (wasHidden) {
+				swipeBack.enter();   // slides in from the right
+			}
+		}
+		if (!noPush) {
+			nav.viewer = true;
+			history.pushState({ fa: 'viewer' }, '');
+			nav.viewerLen = history.length;   // steps a frame adds after this are skipped on Back (viewerBack)
+		}
+		viewerWhere(h, mode, seq);
+	}
+
+	/**
+	 * Alongside opening (no wait): is the file still where the list says? Moved meanwhile (the index
+	 * had not caught up): open it again from its new place. Gone: close, say so, and the list drops it.
+	 */
+	async function viewerWhere(h, mode, seq) {
+		if (!h.fileId || h.whereChecked) {
+			return;
+		}
+		let r;
+		try {
+			r = await api('/api/exists?id=' + h.fileId);
+		} catch (e) {
+			return;   // offline or signed out: opening shows its own message
+		}
+		if (seq !== viewer.seq || viewer.hit !== h || $('fa-viewer').hidden) {
+			return;
+		}
+		if (r.exists === false) {
+			if (viewerDirty()) {
+				return;   // checkViewerGone() handles unsaved text
+			}
+			if (nav.viewer) {
+				nav.viewer = false;
+				nav.skipPop = true;
+				history.back();
+			}
+			closeViewerNow();
+			toast(tr('The file was not found.'));
+			search(false, true);
+			return;
+		}
+		if (typeof r.path === 'string' && r.path !== '' && r.path !== h.path) {
+			h.path = r.path;
+			h.name = r.name || h.name;
+			h.whereChecked = true;
+			if (!viewerDirty()) {
+				openViewer(h, mode, true);
+			}
+			search(false, true);
+		}
+	}
+
+	/*
+	 * Paging through images in the viewer (1.0.4.39): the images of the list, in its order (with the
+	 * list filtered to a folder: that folder's images). Arrows at the sides, a swipe to the left or
+	 * right (touch), the arrow keys; "3 of 17" under the title; the next and previous image load ahead.
+	 * Paging replaces the shown image – Back still closes the viewer. At the end of the loaded list
+	 * the next page of results is loaded when there is one.
+	 */
+	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
+	const PAGED = ['image', 'video', 'audio'];   // paged alike: arrows, ← →, media keys, swipe (music: 1.1.0.67)
+	function imgList() {
+		return (st.hitList || []).filter((x) => PAGED.includes(showMode(x)) && !justDeleted.has(x.path));
+	}
+	function imgIndex(list, h) {
+		return list.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
+	}
+	function imgNav(h, box) {
+		const list = imgList();
+		const i = imgIndex(list, h);
+		if (i < 0 || (list.length < 2 && !st.more)) {
+			return;
+		}
+		const cnt = $('fa-viewer-count');
+		cnt.textContent = tr('{n} of {all}', { n: i + 1, all: list.length + (st.more ? '+' : '') });
+		cnt.hidden = false;
+		const arrow = (dir) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fa-imgnav fa-imgnav-' + (dir < 0 ? 'prev' : 'next');
+			b.setAttribute('aria-label', tr(dir < 0 ? 'Previous file' : 'Next file'));
+			b.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'
+				+ (dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>';
+			b.addEventListener('click', (e) => {
+				e.stopPropagation();
+				imgGo(dir);
+			});
+			return b;
+		};
+		if (i > 0) {
+			box.appendChild(arrow(-1));
+		}
+		if (i < list.length - 1 || st.more) {
+			box.appendChild(arrow(1));
+		}
+		// load ahead, so paging shows the image at once (kept: see imgGet)
+		imgKeep([list[i - 1], h, list[i + 1]]);   // as up to 1.0.4.40: the one before and the one after
+	}
+	/*
+	 * The pictures loaded ahead are kept as elements (1.0.4.47). A loose new Image() could be
+	 * thrown away again by the browser – and Nextcloud sends files with "do not store", so the
+	 * picture was then loaded anew on paging: black for seconds. Now the very element that loaded
+	 * ahead is the one shown. Kept: the shown one and its neighbours; all go when the viewer closes.
+	 */
+	const imgCache = new Map();   // WebDAV address → <img>
+	/*
+	 * Pictures in the viewer – loaded as up to 1.0.4.40, when paging on the iPhone was quick: the
+	 * original file, and Nextcloud's preview only for a format the browser cannot show (HEIC in
+	 * Chrome). What 1.0.4.41–51 added made it slow and is gone again (1.0.4.52):
+	 *  - img.decode() on the shown picture and on the ones loaded ahead: it decodes a 12-megapixel
+	 *    photo in full (48 MB each) – Safari otherwise draws it at screen size; on the iPhone
+	 *    seconds, and its memory threw the decoded pictures out again;
+	 *  - will-change: transform and a transform kept on the picture at rest: a layer of its own,
+	 *    drawn at full size – a transform is set now only while it moves or is zoomed;
+	 *  - Nextcloud's preview first (1.0.4.49): made on the server first (seconds), and none at all
+	 *    for HEIC on this server (no Imagick) – the original only after that failed.
+	 * Kept from 1.0.4.47: the elements loaded ahead are held (a loose new Image() could be thrown
+	 * away – Nextcloud sends files with "do not store"), so paging shows the very element.
+	 */
+	function imgPreview(h) {
+		return D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=2048&y=2048&a=1';
+	}
+	function imgGet(h) {
+		const url = davUrl(h);
+		let im = imgCache.get(url);
+		if (!im) {
+			im = new Image();
+			im.alt = h.name;
+			im.addEventListener('error', () => {
+				// Formats the browser cannot show (e.g. HEIC, RAW): Nextcloud's preview instead.
+				if (!im.fxTried && h.fileId) {
+					im.fxTried = true;
+					im.src = imgPreview(h);
+				} else {
+					im.fxFailed = true;
+					im.dispatchEvent(new Event('fxfail'));
+				}
+			});
+			im.src = url;
+			imgCache.set(url, im);
+		}
+		return im;
+	}
+	/**
+	 * A video's element: only its length and first frame are fetched ahead (preload "metadata", and
+	 * "#t=0.001" so that Safari shows the first frame), never the video itself. Kept like pictures.
+	 */
+	function vidGet(h) {
+		const url = davUrl(h);
+		let m = imgCache.get(url);
+		if (!m) {
+			m = document.createElement('video');
+			m.controls = true;
+			m.preload = 'metadata';
+			m.playsInline = true;
+			m.setAttribute('playsinline', '');
+			m.addEventListener('error', () => {
+				m.fxFailed = true;
+				m.dispatchEvent(new Event('fxfail'));
+			});
+			m.addEventListener('play', () => mediaSessionNow(h));
+			// a still picture from the server while the first frame is not there yet (1.1.0.20; none
+			// if the server makes no video previews – then nothing is drawn, as before)
+			if (h.fileId) {
+				// loaded here first: once it is there, the video shows a picture (the iPhone fetches
+				// no frame of a video before play is tapped, 1.1.0.23)
+				const pi = new Image();
+				pi.onload = () => {
+					m.fxPoster = true;
+					m.dispatchEvent(new Event('fxposter'));
+				};
+				pi.src = imgPreview(h);
+				m.fxPosterImg = pi;   // held, so the browser does not drop it
+				m.poster = pi.src;
+			}
+			m.src = url + '#t=0.001';
+			imgCache.set(url, m);
+		}
+		return m;
+	}
+	/*
+	 * A video that has not fetched anything yet is told to (1.1.0.20). On the iPhone a video made
+	 * without a tap (loaded ahead, or reached by a swipe) sometimes stayed black: Safari had not
+	 * started fetching its first frame. load() from within the swipe or tap itself, and again when it
+	 * is shown and still nothing came.
+	 */
+	function vidWake(m) {
+		if (m && m.tagName === 'VIDEO' && !m.fxFailed && m.readyState === 0 && m.networkState !== 2) {
+			try {
+				m.load();
+			} catch (e) {
+				// stays as it is
+			}
+		}
+	}
+	/** Loads these ahead (pictures held, not decoded; videos only their first frame); forgets all others. */
+	function imgKeep(hits) {
+		const keep = new Set();
+		hits.forEach((x) => {
+			if (x && showMode(x) === 'image') {
+				imgGet(x);
+				keep.add(davUrl(x));
+			} else if (x && showMode(x) === 'video') {
+				vidGet(x);
+				keep.add(davUrl(x));
+			}
+		});
+		for (const [url, im] of imgCache) {
+			if (!keep.has(url) && im !== zoom.img) {
+				if (im.pause) {
+					im.pause();
+					im.removeAttribute('src');   // a video forgotten: its loading stops too
+					im.load();
+				}
+				imgCache.delete(url);
+			}
+		}
+	}
+	/** Loaded (the browser draws it as soon as it is shown) – or failed. */
+	function imgReady(img) {
+		if ((img.complete && img.naturalWidth) || img.fxFailed) {
+			return Promise.resolve();
+		}
+		return new Promise((res) => {
+			const done = () => {
+				img.removeEventListener('load', done);
+				img.removeEventListener('fxfail', done);
+				res();
+			};
+			img.addEventListener('load', done);
+			img.addEventListener('fxfail', done);
+		});
+	}
+	/** Still loading after a moment: a spinner in the middle until it is there. */
+	/*
+	 * The spinner for a file being prepared (all kinds, 1.0.4.68): in the frame at once, visible only
+	 * after 0.25 s (fx-spin-late – by the style sheet, so it also turns while the page is busy).
+	 * Returns the function that removes it.
+	 */
+	function viewSpin(box, cls) {
+		const sp = document.createElement('div');
+		sp.className = 'fx-mmspin fx-spin-late' + (cls ? ' ' + cls : '');
+		box.appendChild(sp);
+		return () => sp.remove();
+	}
+
+	/*
+	 * The one loading display of the viewer (1.1.0.23, for all files since 1.1.0.42): the card with
+	 * the ring and "Loading" (or what is said, e.g. Office starting) – as MiniMark shows it. The gold
+	 * spinner alone was hardly visible on a dark or busy picture. high: higher up (pictures, videos:
+	 * not on a video's play button). Returns the function that removes it.
+	 */
+	function loadCard(box, label, high) {
+		const bar = window.FundusMiniMark && window.FundusMiniMark.bar ? window.FundusMiniMark.bar(box, { load: label || tr('Loading') }) : null;
+		const card = box.querySelector('.fx-mmring:last-of-type');
+		if (card && high) {
+			card.classList.add('fa-mediaring');
+		}
+		if (bar && bar.done) {
+			return () => bar.done();
+		}
+		return viewSpin(box, 'fa-imgspin');
+	}
+
+	function imgSpin(img, box, seq) {
+		const spinOff = loadCard(box, '', true);
+		// nothing came after a while (Safari now and then leaves a request hanging – the picture
+		// stayed black until paged away and back, Jo 1.0.4.54): ask for it once more
+		const again = setTimeout(() => {
+			if (zoom.img === img && img.tagName === 'IMG' && !(img.complete && img.naturalWidth) && !img.fxFailed) {
+				const u = img.src;
+				img.removeAttribute('src');
+				img.src = u;
+			}
+		}, 6000);
+		imgReady(img).then(() => {
+			clearTimeout(again);
+			spinOff();
+		});
+		// another file shown meanwhile: the frame was emptied, the spinner with it
+		void seq;
+	}
+
+	/**
+	 * To the photo / video / title before or after (dir). opts.play: music starts at once (⏭ ⏮, the end of
+	 * a title, or music was playing); opts.wrap: past the end the first one again (repeat the list).
+	 * From music only music is turned to (photos and videos in between are passed by, 1.1.0.70).
+	 */
+	async function imgGo(dir, opts = {}) {
+		const h = viewer.hit;
+		if (!h || !PAGED.includes(viewer.mode) || $('fa-viewer').hidden) {
+			return;
+		}
+		const music = viewer.mode === 'audio';
+		if (music && !opts.to) {
+			// paging music – swipe, ← →, the arrows – follows the repeat button as the end of a title
+			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
+			// over again at its end
+			const r = repeatMode();
+			if (r === 'shuffle') {
+				const to = dir > 0 ? shuffleNext(imgList(), h) : shufflePrev();
+				if (!to || sameHit(to, h)) {
+					zoomSet(zoom.s, zoom.x, zoom.y, true);
+					return;
+				}
+				opts = { ...opts, to };
+			} else if (r === 'all' && opts.wrap === undefined) {
+				opts = { ...opts, wrap: true };
+			}
+		}
+		const cur = music ? viewerVideo() : null;
+		const play = opts.play !== undefined ? opts.play : !!(cur && !cur.paused && !cur.ended);
+		const pick = (list, i) => {
+			if (opts.to) {
+				return list[imgIndex(list, opts.to)];   // shuffle: this title
+			}
+			const ok = musicFilter(list);   // music: the titles that may play (favourites only)
+			let j = i + dir;
+			while (music && list[j] && !ok(list[j])) {
+				j += dir;
+			}
+			if (!list[j] && music && opts.wrap) {
+				const all = list.map((x, k) => [x, k]).filter(([x]) => ok(x));
+				const w = all.length ? all[dir > 0 ? 0 : all.length - 1] : null;
+				j = w && w[0] !== h ? w[1] : -1;
+			}
+			return list[j];
+		};
+		if (imgGo.busy) {
+			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
+			return;
+		}
+		let list = imgList();
+		let i = imgIndex(list, h);
+		if (i < 0) {
+			return;
+		}
+		if (!opts.to && dir > 0 && st.more && (i === list.length - 1 || (music && !list.slice(i + 1).some(musicFilter(list))))) {
+			imgGo.busy = true;
+			try {
+				await search(true, true);   // the next page of the list
+			} catch (e) {
+				// stays at this image
+			}
+			imgGo.busy = false;
+			list = imgList();
+			i = imgIndex(list, h);
+		}
+		const t = pick(list, i);
+		if (t && showMode(t) === 'video' && !imgGo.sliding) {
+			vidWake(vidGet(t));   // still inside the swipe or tap: Safari lets a video start fetching
+		}
+		if (t && viewer.hit === h) {
+			if (imgGo.sliding) {
+				return;   // one page turn at a time
+			}
+			imgGo.sliding = true;
+			if (music && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				// music (Jo 04.12.2026): the next title follows the one going out right behind it, like
+				// a strip – the old page stays a moment as a picture that slides out with it
+				// both pages move as one strip, same time, same curve, from where the finger left them
+				// (1.1.1.11: the new one came from further away and faster – a jolt)
+				const old = zoom.img;
+				const box = $('fa-viewer-frame');
+				const w = box.clientWidth;
+				const x0 = old ? slideX(old) : 0;
+				const ms = slideMs(-dir * w - x0, w);
+				if (old) {
+					old.remove();
+				}
+				viewer.slideIn = dir;
+				viewer.slideFrom = x0 + dir * w;
+				viewer.slideMs = ms;
+				viewer.autoPlay = play;
+				openViewer(t, 'audio', true);
+				if (old) {
+					old.classList.add('fa-audio-ghost');
+					old.setAttribute('aria-hidden', 'true');
+					old.style.transition = 'none';
+					old.style.transform = 'translate3d(' + x0 + 'px,0,0)';
+					box.appendChild(old);
+					void old.offsetWidth;
+					await slideTo(old, -dir * w, ms);
+					old.remove();
+				}
+				imgGo.sliding = false;
+				return;
+			}
+			try {
+				await imgSlideOut(dir);
+			} finally {
+				imgGo.sliding = false;
+			}
+			if (viewer.hit === h) {
+				viewer.slideIn = dir;
+				viewer.autoPlay = play && showMode(t) === 'audio';
+				openViewer(t, showMode(t), true);
+			}
+		} else {
+			zoomSet(zoom.s, zoom.x, zoom.y, true);   // the end of the list: back into place
+		}
+	}
+	/*
+	 * The image in the viewer (1.0.4.41): pinch to zoom (1×–5×, around the fingers), drag to move a
+	 * zoomed image, double tap to zoom in / out; unzoomed, the image follows a sideways swipe and
+	 * slides out, the next one slides in (arrows and keys slide too). Computer: pinch on the trackpad
+	 * (or Ctrl + wheel) zooms, dragging with the mouse moves a zoomed image.
+	 */
+	const zoom = { img: null, s: 1, x: 0, y: 0 };
+	function imgZoomed() {
+		return !$('fa-viewer').hidden && viewer.mode === 'image' && zoom.s > 1.01;
+	}
+	/** Scale and shift, kept so that the image never leaves an empty edge where it could fill it. */
+	function zoomSet(sc, x, y, animate) {
+		const img = zoom.img;
+		if (!img) {
+			return;
+		}
+		sc = Math.min(5, Math.max(1, sc));
+		const box = $('fa-viewer-frame');
+		const mx = Math.max(0, (img.offsetWidth * sc - box.clientWidth) / 2);
+		const my = Math.max(0, (img.offsetHeight * sc - box.clientHeight) / 2);
+		zoom.s = sc;
+		zoom.x = Math.min(mx, Math.max(-mx, x));
+		zoom.y = Math.min(my, Math.max(-my, y));
+		const rest = zoom.s === 1 && !zoom.x && !zoom.y;
+		img.style.transition = animate ? 'transform .22s ease-out' : 'none';
+		img.style.transform = 'translate(' + zoom.x + 'px,' + zoom.y + 'px) scale(' + zoom.s + ')';
+		if (rest) {
+			// at rest: no transform left on the picture (else it stays a layer of its own)
+			if (animate) {
+				setTimeout(() => {
+					if (zoom.img === img && zoom.s === 1 && !zoom.x && !zoom.y) {
+						img.style.transition = '';
+						img.style.transform = '';
+					}
+				}, 240);
+			} else {
+				img.style.transform = '';
+			}
+		}
+	}
+	/** Zoom to sc keeping the screen point (px, py) where it is. */
+	function zoomAt(sc, px, py, animate) {
+		const r = $('fa-viewer-frame').getBoundingClientRect();
+		const cx = r.left + r.width / 2;
+		const cy = r.top + r.height / 2;
+		const k = Math.min(5, Math.max(1, sc)) / zoom.s;
+		zoomSet(sc, px - cx - (px - cx - zoom.x) * k, py - cy - (py - cy - zoom.y) * k, animate);
+	}
+	// one soft curve for every page turn (1.1.1.11, Jo: it "flupped" over with a jolt): starts at the
+	// speed of the finger, slows down gently at the end
+	const SLIDE_EASE = 'cubic-bezier(.25,.75,.3,1)';
+	function slideTo(img, x, ms) {
+		// An animation with its own start and end (1.1.1.23): Safari on the iPhone let a CSS transition
+		// begun right after building the new page jump to its end (Jo: "unschönes Springen" there,
+		// smooth in Chrome). The end stays as the page's own style.
+		const from = slideX(img);
+		img.style.transition = 'none';
+		img.style.transform = 'translate3d(' + x + 'px,0,0)';
+		// a page out of sight draws no frames (1.1.1.37, Jo: the music played on in the background, the
+		// next title stood outside the screen and the player was black): straight to the end
+		if (!img.animate || document.hidden) {
+			return Promise.resolve();
+		}
+		const a = img.animate([{ transform: 'translate3d(' + from + 'px,0,0)' }, { transform: 'translate3d(' + x + 'px,0,0)' }],
+			{ duration: ms, easing: SLIDE_EASE });
+		// it begins once the screen draws smoothly again: the iPhone was busy some 300 ms with the new
+		// page, the animation ran on meanwhile and was seen only from the middle on (1.1.1.24). Both
+		// pages of one turn wait for the same moment.
+		a.pause();
+		return new Promise((res) => {
+			let done = false;
+			const end = () => {
+				if (!done) {
+					done = true;
+					try {
+						if (a.playState !== 'finished' && a.playState !== 'idle') {
+							a.finish();   // never left standing half way (hidden page, no frames)
+						}
+					} catch (e) {
+						// gone with its element
+					}
+					res();
+				}
+			};
+			a.onfinish = end;
+			a.oncancel = end;
+			// Fundus moves it frame by frame (1.1.1.29, Jo's video: after letting go the cover jumped to
+			// its place in ~50 ms – the iPhone was busy and the animation's clock ran on unseen). A frame
+			// that comes late adds one frame's time only: a busy moment holds the page, it never skips.
+			slideReady().then(() => {
+				let t = 0;
+				let last = 0;
+				const step = (now) => {
+					if (done || a.playState === 'idle') {
+						return;
+					}
+					if (document.hidden) {
+						end();
+						return;
+					}
+					t += last ? Math.min(now - last, 20) : 0;
+					last = now;
+					if (t >= ms) {
+						a.finish();
+						return;
+					}
+					a.currentTime = t;
+					requestAnimationFrame(step);
+				};
+				requestAnimationFrame(step);
+			});
+			setTimeout(end, ms + 1500);   // a hidden page draws no frames: it ends anyway, at its end
+		});
+	}
+	/**
+	 * Resolves when two frames in a row came quickly (the page is drawn, nothing blocks), at the
+	 * latest after 450 ms. One answer for all slides asked for within the same moment.
+	 */
+	let slideWait = null;
+	function slideReady() {
+		if (slideWait) {
+			return slideWait;
+		}
+		slideWait = new Promise((res) => {
+			const t0 = performance.now();
+			let last = 0;
+			let calm = 0;
+			setTimeout(res, 500);   // a hidden page has no frames: it goes on anyway
+			const step = (t) => {
+				calm = last && t - last < 34 ? calm + 1 : 0;
+				last = t;
+				if (calm >= 2 || t - t0 > 450) {
+					res();
+				} else {
+					requestAnimationFrame(step);
+				}
+			};
+			requestAnimationFrame(step);
+		});
+		slideWait.then(() => {
+			slideWait = null;
+		});
+		return slideWait;
+	}
+	/** Where a page stands sideways now (the finger may have moved it). */
+	function slideX(el) {
+		try {
+			return new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 || 0;
+		} catch (e) {
+			return 0;
+		}
+	}
+	/** The time for the rest of the way: a page half out already goes faster. */
+	function slideMs(rest, w) {
+		return Math.round(Math.max(200, Math.min(380, 380 * Math.abs(rest) / Math.max(1, w))));
+	}
+	/** The shown image slides out to the side (dir 1: to the left, for the next one). */
+	function imgSlideOut(dir) {
+		const img = zoom.img;
+		if (img && img.pause) {
+			img.pause();   // a video stops when paged away from
+		}
+		if (!img || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			return Promise.resolve();
+		}
+		const w = $('fa-viewer-frame').clientWidth;
+		return slideTo(img, -dir * w, slideMs(-dir * w - slideX(img), w) * 0.75);
+	}
+	/** The new image comes in from the side it was paged towards (once it can be drawn). */
+	function imgSlideIn(img) {
+		const dir = viewer.slideIn || 0;
+		viewer.slideIn = 0;
+		if (!dir || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			return;
+		}
+		const w = $('fa-viewer-frame').clientWidth;
+		// music: right behind the page going out, wherever the finger left it (1.1.1.11)
+		const from = viewer.slideFrom !== undefined ? viewer.slideFrom : dir * w;
+		const ms = viewer.slideMs || slideMs(from, w);
+		viewer.slideFrom = undefined;
+		viewer.slideMs = 0;
+		img.style.transition = 'none';
+		img.style.transform = 'translate3d(' + from + 'px,0,0)';
+		void img.offsetWidth;   // the start place is taken now, so a slide that begins at once is seen
+		const go = () => {
+			if (zoom.img === img) {
+				slideTo(img, 0, ms).then(() => {
+					if (zoom.img === img && zoom.s === 1) {
+						img.style.transform = '';
+					}
+				});
+			}
+		};
+		// once it can be drawn – meanwhile the spinner (imgSpin). A video at once (it shows its first
+		// frame when it has it). Still loading after 1.2 s: it comes in anyway, the spinner stays
+		// until it is there (else the frame stayed black and pushed aside, 1.0.4.55)
+		let gone = false;
+		const once = () => {
+			if (!gone) {
+				gone = true;
+				go();
+			}
+		};
+		if (img.classList.contains('fa-audio')) {
+			// music: its cover made ready first (1.1.1.29) – decoding it in the slide made the iPhone
+			// stumble; at most 0.4 s
+			const pic = img.querySelector('img');
+			if (pic && pic.decode) {
+				Promise.race([pic.decode().catch(() => {}), new Promise((r) => setTimeout(r, 400))]).then(once);
+			} else {
+				once();
+			}
+		} else if (img.tagName === 'VIDEO') {
+			once();   // a video: at once (it shows its first frame when it has it)
+		} else {
+			imgReady(img).then(once);
+			setTimeout(once, 1200);
+		}
+	}
+	function imgSwipeSetup() {
+		const box = $('fa-viewer-frame');
+		const g = { mode: '', x0: 0, y0: 0, dx: 0, d0: 1, s0: 1, tx: 0, ty: 0, mx: 0, my: 0, lastTap: 0, t0: 0 };
+		const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+		const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+		// a picture (zooms, pages) or a video (pages only; 1.0.4.53)
+		const isPage = () => PAGED.includes(viewer.mode) && zoom.img && !$('fa-viewer').hidden;
+		const isImg = () => viewer.mode === 'image' && isPage();
+		// a video or music: the swipe must not begin on the control bar (the time slider is dragged sideways)
+		const onControls = (y, target) => {
+			if (viewer.mode === 'audio') {
+				return !!(target && target.closest && target.closest('audio, .fa-player'));
+			}
+			if (viewer.mode !== 'video' || !zoom.img) {
+				return false;
+			}
+			return y > zoom.img.getBoundingClientRect().bottom - 64;
+		};
+		// Safari's own page zoom would scale the whole app: the image zooms instead
+		['gesturestart', 'gesturechange'].forEach((n) => box.addEventListener(n, (e) => {
+			if (isPage()) {
+				e.preventDefault();
+			}
+		}));
+		box.addEventListener('touchstart', (e) => {
+			g.touchAt = Date.now();
+			if (!isPage() || e.target.closest('.fa-imgnav')) {
+				g.mode = '';
+				return;
+			}
+			const t = e.touches;
+			if (!isImg()) {
+				// a video: only the sideways swipe, from above its control bar
+				g.mode = t.length === 1 && t[0].clientX > 32 && !onControls(t[0].clientY, e.target) ? 'swipe' : '';
+				g.x0 = t.length ? t[0].clientX : 0;
+				g.y0 = t.length ? t[0].clientY : 0;
+				g.dx = 0;
+				g.t0 = Date.now();
+				return;
+			}
+			if (t.length === 2) {
+				g.mode = 'pinch';
+				g.d0 = dist(t) || 1;
+				g.s0 = zoom.s;
+				[g.mx, g.my] = mid(t);
+				g.tx = zoom.x;
+				g.ty = zoom.y;
+			} else if (t.length === 1) {
+				g.x0 = t[0].clientX;
+				g.y0 = t[0].clientY;
+				g.tx = zoom.x;
+				g.ty = zoom.y;
+				g.dx = 0;
+				g.t0 = Date.now();
+				// unzoomed: a swipe to page (not from the left edge: that is Back); zoomed: moving the image
+				g.mode = zoom.s > 1.01 ? 'pan' : (g.x0 > 32 ? 'swipe' : '');
+			}
+		}, { passive: true });
+		box.addEventListener('touchmove', (e) => {
+			if (!g.mode || !isPage()) {
+				return;
+			}
+			const t = e.touches;
+			if (g.mode === 'pinch' && t.length === 2) {
+				e.preventDefault();
+				const [px, py] = mid(t);
+				const sc = Math.min(5, Math.max(0.8, g.s0 * dist(t) / g.d0));
+				const r = box.getBoundingClientRect();
+				const cx = r.left + r.width / 2;
+				const cy = r.top + r.height / 2;
+				const k = sc / g.s0;
+				// the point under the fingers at the start stays under them
+				const x = px - cx - (g.mx - cx - g.tx) * k;
+				const y = py - cy - (g.my - cy - g.ty) * k;
+				zoom.s = sc;
+				zoom.x = x;
+				zoom.y = y;
+				zoom.img.style.transition = 'none';
+				zoom.img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + sc + ')';
+			} else if (g.mode === 'pan' && t.length === 1) {
+				e.preventDefault();
+				zoomSet(zoom.s, g.tx + t[0].clientX - g.x0, g.ty + t[0].clientY - g.y0, false);
+			} else if (g.mode === 'swipe' && t.length === 1) {
+				const dx = t[0].clientX - g.x0;
+				const dy = t[0].clientY - g.y0;
+				if (!g.dx && Math.abs(dy) > Math.abs(dx)) {
+					g.mode = '';   // up or down: not a page turn
+					return;
+				}
+				e.preventDefault();
+				g.dx = dx;
+				zoom.img.style.transition = 'none';
+				zoom.img.style.transform = 'translate(' + dx + 'px,0)';
+			}
+		}, { passive: false });
+		box.addEventListener('touchend', (e) => {
+			if (!isPage()) {
+				return;
+			}
+			const mode = g.mode;
+			if (mode === 'pinch') {
+				if (e.touches.length) {
+					// one finger left: it goes on moving the image
+					g.mode = 'pan';
+					g.x0 = e.touches[0].clientX;
+					g.y0 = e.touches[0].clientY;
+					g.tx = zoom.x;
+					g.ty = zoom.y;
+					return;
+				}
+				g.mode = '';
+				zoomSet(zoom.s < 1.05 ? 1 : zoom.s, zoom.s < 1.05 ? 0 : zoom.x, zoom.s < 1.05 ? 0 : zoom.y, true);
+				return;
+			}
+			g.mode = '';
+			const ct = e.changedTouches[0];
+			// a double tap: zoom in where tapped, or back out
+			const moved = ct ? Math.hypot(ct.clientX - g.x0, ct.clientY - g.y0) : 99;
+			if (isImg() && moved < 10 && Date.now() - g.t0 < 300) {
+				const now = Date.now();
+				if (now - g.lastTap < 320) {
+					g.lastTap = 0;
+					zoom.s > 1.01 ? zoomSet(1, 0, 0, true) : zoomAt(2.5, ct.clientX, ct.clientY, true);
+					return;
+				}
+				g.lastTap = now;
+			}
+			if (mode === 'swipe' && g.dx) {
+				const fast = Math.abs(g.dx) / Math.max(1, Date.now() - g.t0) > 0.5;
+				if (Math.abs(g.dx) > box.clientWidth * 0.25 || (fast && Math.abs(g.dx) > 30)) {
+					imgGo(g.dx < 0 ? 1 : -1);
+				} else {
+					zoomSet(1, 0, 0, true);   // back into place
+				}
+			}
+		});
+		// computer: trackpad pinch (a wheel with Ctrl) zooms; two fingers sideways turn the page
+		// (the picture follows them; 1.0.4.49 – before only fingers on a touch screen did);
+		// the mouse moves a zoomed image
+		const W = { acc: 0, timer: 0, lockUntil: 0, last: 0, rise: 0, turnAt: 0 };
+		box.addEventListener('wheel', (e) => {
+			if (!isPage()) {
+				return;
+			}
+			if (e.ctrlKey && !isImg()) {
+				return;   // a video does not zoom
+			}
+			if (e.ctrlKey) {
+				e.preventDefault();
+				zoomAt(zoom.s * Math.exp(-e.deltaY / 100), e.clientX, e.clientY, false);
+				return;
+			}
+			if (zoom.s > 1.01) {
+				e.preventDefault();   // zoomed: two fingers move the picture
+				zoomSet(zoom.s, zoom.x - e.deltaX, zoom.y - e.deltaY, false);
+				return;
+			}
+			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || imgList().length < 2) {
+				return;   // a single picture: two fingers to the right go back to the list (js/swipe.js)
+			}
+			e.preventDefault();
+			const now = Date.now();
+			clearTimeout(W.timer);
+			const ad = Math.abs(e.deltaX);
+			// one swipe turns one page (1.1.1.8, Jo: the Magic Mouse turned several): the gesture shared
+			// with the swipe back (js/swipe.js) – after a turn the rest of it, fingers and momentum,
+			// does nothing until the wheel is quiet for a moment
+			const g = window.FundusGesture ? window.FundusGesture(e) : null;
+			if (g && g.vertical) {
+				return;   // began as scrolling up or down
+			}
+			if ((g && g.spent) || now < W.lockUntil) {
+				// the momentum only gets weaker – rising again several times in a row means a new swipe
+				// has begun ("nicht immer", Jo 1.0.4.54); not in the first 600 ms after the turn
+				W.rise = ad > W.last + 1 ? W.rise + 1 : 0;
+				W.last = ad;
+				if (W.rise < 4 || now - W.turnAt < 600) {
+					W.lockUntil = now + 250;
+					return;
+				}
+				if (g) {
+					g.spent = false;
+				}
+				W.lockUntil = 0;
+				W.rise = 0;
+				W.acc = 0;
+			}
+			W.last = ad;
+			W.acc -= e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+			const w = box.clientWidth;
+			const x = Math.max(-w * 0.5, Math.min(w * 0.5, W.acc * 0.8));
+			if (Math.abs(x) > Math.min(180, w * 0.22)) {   // a bit further than before 1.1.1.8 (120 px, 15 %)
+				// far enough: turn the page now – before 1.0.4.52 only when the wheel went quiet, i.e.
+				// after the whole momentum: a second or more with the picture pushed out (black)
+				W.acc = 0;
+				W.lockUntil = now + 250;
+				W.turnAt = now;
+				W.rise = 0;
+				if (g) {
+					g.spent = true;
+				}
+				imgGo(x < 0 ? 1 : -1);
+				return;
+			}
+			zoom.img.style.transition = 'none';
+			zoom.img.style.transform = 'translate(' + x + 'px,0)';
+			// fingers lifted short of it: back into place
+			W.timer = setTimeout(() => {
+				W.acc = 0;
+				zoomSet(1, 0, 0, true);
+			}, 150);
+		}, { passive: false });
+		box.addEventListener('dblclick', (e) => {
+			// (not after a touch: the double tap was handled already)
+			if (isImg() && !e.target.closest('.fa-imgnav') && Date.now() - (g.touchAt || 0) > 1000) {
+				zoom.s > 1.01 ? zoomSet(1, 0, 0, true) : zoomAt(2.5, e.clientX, e.clientY, true);
+			}
+		});
+		box.addEventListener('mousedown', (e) => {
+			if (!isImg() || zoom.s <= 1.01 || e.button !== 0) {
+				return;
+			}
+			e.preventDefault();
+			const x0 = e.clientX;
+			const y0 = e.clientY;
+			const tx = zoom.x;
+			const ty = zoom.y;
+			const mv = (ev) => zoomSet(zoom.s, tx + ev.clientX - x0, ty + ev.clientY - y0, false);
+			const up = () => {
+				window.removeEventListener('mousemove', mv);
+				window.removeEventListener('mouseup', up);
+			};
+			window.addEventListener('mousemove', mv);
+			window.addEventListener('mouseup', up);
+		});
+		window.addEventListener('resize', () => {
+			if (isImg()) {
+				zoomSet(zoom.s, zoom.x, zoom.y, false);
+			}
+		});
+	}
+
+	/**
+	 * Shows a file as a step of its own: from inside the viewer (a link in MiniMark, a folder
+	 * overview) the current file goes on the back stack. Files the app cannot show open in Nextcloud.
+	 */
+	function showFile(h) {
+		if (h.type === 'folder') {
+			window.open(D.root + '/index.php/apps/files/?dir=' + encodeURIComponent(h.path), '_blank', 'noopener');
+			return;
+		}
+		const mode = openMode(h);
+		if (!mode) {
+			openInNextcloud(h);
+			return;
+		}
+		if (nav.viewer && viewer.hit) {
+			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
+		}
+		openViewer(h, mode);
+	}
+
+	/** MiniMark asks to open a linked file (WebDAV address of this user). */
+	async function openLinked(dav) {
+		const base = D.dav + '/';
+		if (typeof dav === 'string' && dav.startsWith(location.origin + '/')) {
+			dav = dav.slice(location.origin.length);   // full address → path on this server
+		}
+		if (typeof dav !== 'string' || !dav.startsWith(base)) {
+			return;
+		}
+		let path;
+		try {
+			path = '/' + dav.slice(base.length).split('/').map(decodeURIComponent).join('/');
+		} catch (e) {
+			return;
+		}
+		try {
+			showFile(await api('/api/fileinfo?path=' + encodeURIComponent(path)));
+		} catch (e) {
+			toast(tr('The file was not found.'));
+		}
+	}
+
+	/** True if MiniMark shows unsaved changes (same check as on the desktop page). */
+	function viewerDirty() {
+		try {
+			const fr = $('fa-viewer-frame').querySelector('iframe');
+			const d = fr && fr.contentDocument;
+			return !!(d && (d.querySelector('#tabbar .dirty') || d.querySelector('#savestate .dirtydot')));
+		} catch (e) {
+			return false;
+		}
+	}
+
+	/*
+	 * MiniMark read / edit switch. MiniMark starts read-only (view=1) and reports {ready, edit};
+	 * the button sends {edit: true|false}. Going back to reading saves first (MiniMark does that);
+	 * if saving fails it stays in editing and shows the error itself. Older MiniMark versions
+	 * report nothing, so the button stays hidden.
+	 */
+	function mmFrame() {
+		return $('fa-viewer-frame').querySelector('iframe');
+	}
+
+	function mmEditUi(edit) {
+		const b = $('fa-viewer-edit');
+		clearTimeout(mmEditUi.wait);
+		// while editing: an orange dot at the tick as long as the file has unsaved changes (as in MiniMark)
+		clearInterval(mmEditUi.dirtyTimer);
+		b.classList.toggle('fa-dirty', edit === true && viewerDirty());
+		if (edit === true) {
+			mmEditUi.dirtyTimer = setInterval(() => b.classList.toggle('fa-dirty', viewerDirty()), 500);
+		}
+		b.hidden = edit === null;
+		b.disabled = false;
+		if (edit === null) {
+			mmEditToggle.pending = 0;
+			clearTimeout(mmEditToggle.wait);
+		}
+		b.classList.toggle('fa-editing', edit === true);
+		mmFindUi(edit === null ? null : undefined);   // the magnifier comes and goes with the switch
+		const label = tr(edit ? 'Done' : 'Edit');
+		b.setAttribute('aria-label', label);
+		b.title = label;
+	}
+
+	/**
+	 * Magnifier: opens / closes MiniMark's find bar (reading and editing); MiniMark reports {find} at
+	 * every opening and closing (also by keys, ×, Esc), the magnifier shows it in gold while open.
+	 * null: hidden (no MiniMark that can); undefined: only shown, state as it is.
+	 */
+	function mmFindUi(open) {
+		const b = $('fa-viewer-find');
+		b.hidden = open === null;
+		if (open !== undefined) {
+			b.classList.toggle('fa-active', open === true);
+			b.setAttribute('aria-pressed', open === true ? 'true' : 'false');
+		}
+	}
+
+	function mmFindToggle() {
+		const fr = mmFrame();
+		if (!fr || !fr.contentWindow) {
+			return;
+		}
+		const find = !$('fa-viewer-find').classList.contains('fa-active');
+		// with its quotes: MiniMark searches by the same rules (1.4.0.7); without a Fundus search the
+		// last word looked for in the viewer (1.1.0.35)
+		const text = find ? (String(f.q || '').trim() || findRecent()[0] || '') : '';
+		// searched with Fundus: MiniMark puts its words into the empty field and searches (MiniMark 1.4.0.5)
+		fr.contentWindow.postMessage({ mmFundus: find && text ? { find, text } : { find } }, location.origin);
+		if (find) {
+			fr.focus();   // the caret goes into MiniMark's search field (iPhone: the keyboard comes)
+		}
+	}
+
+	function mmEditToggle() {
+		const fr = mmFrame();
+		const b = $('fa-viewer-edit');
+		if (!fr || !fr.contentWindow || b.hidden) {
+			return;
+		}
+		// switched at once (1.1.1.51), every tap sent to MiniMark in order; its answer to the last
+		// one decides (it may refuse or still be saving); no answer within 20 s: back as it was
+		const edit = !b.classList.contains('fa-editing');
+		mmEditToggle.pending = (mmEditToggle.pending || 0) + 1;
+		b.classList.toggle('fa-editing', edit);
+		const label = tr(edit ? 'Done' : 'Edit');
+		b.setAttribute('aria-label', label);
+		b.title = label;
+		clearTimeout(mmEditToggle.wait);
+		mmEditToggle.wait = setTimeout(() => {
+			mmEditToggle.pending = 0;
+			if (!b.hidden) {
+				mmEditUi(mmEditToggle.sure === true);
+			}
+		}, 20000);
+		fr.contentWindow.postMessage({ mmFundus: { edit } }, location.origin);
+	}
+	/** MiniMark's answer: shown only when it answers the last tap (earlier answers are on the way). */
+	function mmEditReported(edit) {
+		mmEditToggle.sure = edit;
+		if (mmEditToggle.pending > 0 && --mmEditToggle.pending > 0) {
+			return;
+		}
+		clearTimeout(mmEditToggle.wait);
+		mmEditUi(edit);
+	}
+
+
+	window.addEventListener('message', (e) => {
+		const fr = mmFrame();
+		if (e.origin !== location.origin || !fr || e.source !== fr.contentWindow || !e.data || !e.data.mmFundus) {
+			return;
+		}
+		const m = e.data.mmFundus;
+		if (m.exportHtml && m.exportHtml.id && mmExports.has(m.exportHtml.id)) {
+			mmExports.get(m.exportHtml.id)(m.exportHtml);
+			return;
+		}
+		if (m.progress && viewer.clipTiming) {
+			viewer.clipTiming.reports++;   // how many progress reports, and the size MiniMark knew
+			viewer.clipTiming.total = Number(m.progress.total) || 0;
+		}
+		if (m.progress && viewer.mmBar) {
+			viewer.mmBar.progress(m.progress.loaded, m.progress.total);
+		}
+		if (m.build && viewer.mmBar && viewer.mmBar.build) {
+			viewer.mmBar.build(m.build.done, m.build.total);   // MiniMark builds a big document
+		}
+		if (m.finish && viewer.mmBar && viewer.mmBar.finish) {
+			viewer.mmBar.finish();   // MiniMark's last steps after building
+		}
+		if ((m.ready || typeof m.edit === 'boolean') && viewer.mmBar) {
+			viewer.mmBar.done();
+			viewer.mmBar = null;
+		}
+		if (m.ready && !$('fa-viewer').hidden && window.FundusMiniMark && window.FundusMiniMark.focusDoc) {
+			// opened from a Fundus search: MiniMark's find bar open with the search word (as for PDFs)
+			if (!(f.q && viewer.marks.length && window.FundusMiniMark.autoFind(fr, f.q))) {
+				window.FundusMiniMark.focusDoc(fr);   // arrow keys scroll the text at once
+			}
+		}
+		if (m.ready && viewer.clipTiming && !viewer.clipTiming.ready) {
+			const ct = viewer.clipTiming;
+			ct.ready = performance.now();   // MiniMark shows the file
+			// which MiniMark runs in the frame, and which version its offline helper has (active / waiting)
+			try {
+				const v = fr.contentDocument.getElementById('ver');
+				ct.mm = v ? v.textContent.trim() : '';
+			} catch (err) {
+				ct.mm = '';
+			}
+			if (navigator.serviceWorker) {
+				navigator.serviceWorker.getRegistration(new URL(D.minimark, location.href).href).then((r) => {
+					const ver = (w) => (w && (w.scriptURL.match(/[?&]v=([^&]+)/) || [])[1]) || (w ? '?' : '–');
+					ct.sw = r ? ver(r.active) + (r.waiting ? ' / ' + tr('waiting') + ' ' + ver(r.waiting) : '') + (r.installing ? ' / ' + tr('installing') + ' ' + ver(r.installing) : '') : tr('none');
+				}).catch(() => {});
+			}
+			// how long reading the file took (and its size): the rest up to "shown" is MiniMark building the page
+			try {
+				const f = fr.contentWindow.performance.getEntriesByType('resource').filter((r) => r.name.indexOf('/remote.php/dav/') >= 0 && r.initiatorType === 'fetch');
+				const last = f[f.length - 1];
+				if (last) {
+					ct.fileMs = last.responseEnd - last.startTime;
+					ct.fileKb = (last.encodedBodySize || last.transferSize || 0) / 1024;
+				}
+			} catch (err) {
+				// no times from the frame
+			}
+		}
+		if (typeof m.find === 'boolean') {
+			mmFindUi(m.find);
+			if (window.FundusMiniMark && window.FundusMiniMark.findReported) {
+				window.FundusMiniMark.findReported(fr, m.find);
+			}
+		}
+		if (typeof m.edit === 'boolean') {
+			mmEditReported(m.edit);
+			if (m.edit === false) {
+				$('fa-viewer-gone').hidden = true;   // saved (the file exists again)
+			}
+		}
+		if (typeof m.open === 'string') {
+			openLinked(m.open);   // a link to another file (MiniMark with link support)
+		}
+	});
+
+	function closeViewerNow() {
+		clearTimeout(headFade.t);
+		document.querySelector('.fa-viewer-head').classList.remove('fa-head-faded');
+		const wasPlayer = viewer.mode === 'audio' ? viewer.hit : null;   // the song shown in the player
+		volClose();
+		const gone = $('fa-viewer').classList.contains('fa-viewer-leaving');   // already out of sight (Office)
+		musicRescue();   // music plays on in the background (1.1.0.75)
+		mmEditUi(null);
+		exifToggle(false, true);
+		if (props) {
+			props.show(null);
+		}
+		viewer.hit = null;
+		zoom.img = null;
+		viewer.prev = [];
+		viewer.seq++;
+		setTimeout(refreshIfPending, 0);   // a change while the viewer was open
+		findReset();
+		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it
+		const finish = () => {
+			$('fa-viewer').hidden = true;
+			$('fa-viewer').classList.remove('fa-viewer-leaving');
+			viewerPin();
+			miniDraw();
+			if (wasPlayer) {
+				// the list's mark on the song playing now (1.1.1.58) – after the browser has put the page
+				// where it stood for this step of the history (it does so after Back: the list stood at the
+				// top again, 1.1.1.59)
+				markPlayingSoon(music.h || wasPlayer);
+			}
+			if (swipeBack) {
+				swipeBack.active(false);
+			}
+			$('fa-viewer-frame').textContent = '';   // also stops a playing video
+			imgCache.forEach((im) => im.pause && im.pause());
+			imgCache.clear();   // the pictures (and videos) loaded ahead
+			closePdf();
+			// Should anything have widened or zoomed the page, snap back to the screen width.
+			window.scrollTo(0, window.scrollY);
+			document.documentElement.scrollLeft = 0;
+			document.body.scrollLeft = 0;
+		};
+		if (swipeBack && !$('fa-viewer').hidden && !gone) {
+			viewer.leaving = finish;
+			swipeBack.leave(() => {
+				if (viewer.leaving === finish) {
+					viewer.leaving = null;
+					finish();
+				}
+			});
+		} else {
+			finish();
+		}
+	}
+
+	/**
+	 * Something changed on the server: if it was the open file being deleted (elsewhere – Files
+	 * app, another device), the viewer closes and says so. With unsaved changes in MiniMark it
+	 * stays open with a notice instead (saving there creates the file anew).
+	 */
+	async function checkViewerGone() {
+		const h = viewer.hit;
+		if (!h || !h.fileId || $('fa-viewer').hidden || h.gone) {
+			return;
+		}
+		let r;
+		try {
+			r = await api('/api/exists?id=' + h.fileId);
+		} catch (e) {
+			return;
+		}
+		if (r.exists !== false || viewer.hit !== h) {
+			return;
+		}
+		if (viewerDirty()) {
+			h.gone = true;   // saving makes a new file (new id): do not close it later for this
+			const g = $('fa-viewer-gone');
+			g.textContent = tr('This file was deleted. Saving creates it anew.');
+			g.hidden = false;
+			return;
+		}
+		if (nav.viewer) {
+			nav.viewer = false;
+			nav.skipPop = true;
+			history.back();
+		}
+		closeViewerNow();
+		toast(tr('“{name}” was deleted.', { name: h.name }));
+	}
+
+	/*
+	 * After the tick MiniMark is back in reading mode at once and saves behind it. Until the server has
+	 * the file, MiniMark still counts it as changed: that is no reason to ask "discard changes?" –
+	 * wait for the save instead (up to 20 s; only if it still has not gone through, ask as before).
+	 */
+	function viewerSaving() {
+		const b = $('fa-viewer-edit');
+		return !b.hidden && !b.classList.contains('fa-editing') && viewerDirty();
+	}
+
+	function afterSave(go) {
+		if (!viewerSaving()) {
+			if (viewerDirty()) {
+				openSheet('fa-ask');
+			} else {
+				go();
+			}
+			return;
+		}
+		if (afterSave.busy) {
+			return;   // already waiting (a second tap on "back")
+		}
+		afterSave.busy = true;
+		toast(tr('Saving …'), 20000);
+		const t0 = Date.now();
+		const tick = setInterval(() => {
+			if (viewerSaving() && Date.now() - t0 < 20000) {
+				return;
+			}
+			clearInterval(tick);
+			afterSave.busy = false;
+			hideToast();
+			if (viewerDirty()) {
+				openSheet('fa-ask');   // not saved (an error, or editing again): ask as before
+			} else {
+				go();
+			}
+		}, 200);
+	}
+
+	/*
+	 * Back out of the viewer in one step (1.1.0.26). A page inside the viewer's frame that moves on
+	 * by itself (Nextcloud Office: its one-time link leads on to the editor) adds its own steps to
+	 * the browser's history – a plain Back went back inside the frame (the server's empty
+	 * background), it took several taps to reach the list. The frame goes first, then Back skips
+	 * whatever steps it left.
+	 */
+	/*
+	 * Leaving the viewer – one door for every kind of file and every way (arrow, Esc, Back of the
+	 * browser through closeViewer) (1.1.0.41):
+	 *  1. the view slides out with its live content (picture, PDF, MiniMark, Office …);
+	 *  2. once it is out of sight: what the frame left behind is cleared (Office's frame goes, its
+	 *     own steps in the browser's history would otherwise be walked by Back);
+	 *  3. Back, step by step, until Fundus' own step is reached (its popstate comes; counting the
+	 *     steps by history.length went too far after Office's menu had gone forth and back, 1.1.0.39).
+	 * Back to a file this one was opened from: no sliding out, that file comes back instead.
+	 */
+	function viewerBack() {
+		const fr = $('fa-viewer-frame').querySelector('iframe');
+		const office = fr && viewer.mode === 'office';
+		const steps = () => {
+			if (office) {
+				fr.remove();
+			}
+			/*
+			 * While stepping back the browser must not put the list where it was when the file was
+			 * opened (1.1.0.43): the steps come after the view has slid out (and a frame's own steps
+			 * take a moment more) – the list jumped back to the entry just left, also when it had been
+			 * scrolled on by hand meanwhile (Jo: long Markdown files). Its own setting again after.
+			 */
+			try {
+				history.scrollRestoration = 'manual';
+				clearTimeout(nav.restoreT);
+				nav.restoreT = setTimeout(() => {
+					history.scrollRestoration = 'auto';
+				}, 3000);
+			} catch (e) {
+				// an older browser: as before
+			}
+			nav.popped = false;
+			let tries = 0;
+			const step = () => {
+				history.back();
+				setTimeout(() => {
+					if (!nav.popped && nav.viewer && history.state && history.state.fa === 'viewer') {
+						if (++tries < 12) {
+							step();   // that Back only went through the frame's own steps
+						} else {
+							closeViewerNow();   // never stays out of sight and open
+						}
+					}
+				}, 120);
+			};
+			step();
+		};
+		if (viewer.prev.length) {
+			steps();
+			return;
+		}
+		const out = () => {
+			$('fa-viewer').classList.add('fa-viewer-leaving');   // out of sight until closeViewerNow
+			steps();
+		};
+		if (swipeBack && !$('fa-viewer').hidden) {
+			swipeBack.leave(out);
+		} else {
+			out();
+		}
+	}
+	function closeViewer() {
+		if (viewerDirty()) {
+			afterSave(() => {
+				if (nav.viewer) {
+					viewerBack();
+				} else {
+					closeViewerNow();
+				}
+			});
+			return;
+		}
+		if (nav.viewer) {
+			viewerBack();   // onPop closes it
+		} else {
+			closeViewerNow();
+		}
+	}
+
+	/*
+	 * Share (viewer head): a sheet with three ways.
+	 *  - Send the file: it is loaded from the server for this moment only (in memory, up to
+	 *    200 MB) and handed to the system share sheet (Messages, Mail, AirDrop …).
+	 *  - Public link: Nextcloud link that opens without signing in, read only, 2 days.
+	 *  - Internal link: needs a Nextcloud sign-in (as before).
+	 * The share sheet must open right from a tap. When loading took too long for that (iOS),
+	 * the row turns gold – "Send now" – and the next tap opens it.
+	 */
+	/** The share list (js/share.js – the same entries as on the Fundus page). */
+	let shareUi = null;
+	function shareList() {
+		if (!shareUi && window.FundusShare) {
+			shareUi = window.FundusShare({
+				list: $('fa-share-list'),
+				cls: { row: 'fa-row fa-row2', main: 'fa-row-main', sub: 'fa-row-sub', ready: 'fa-ready' },
+				tr,
+				lang: D.lang,
+				toast,
+				api,
+				apiPost,
+				davUrl,
+				internalUrl: (h) => location.origin + D.root + '/index.php/f/' + h.fileId,
+				// the clip as it is shown (with unsaved changes), from the open MiniMark
+				exportPage: () => mmExportHtml(),
+				canPage: () => !!mmFrame(),   // only for a document MiniMark shows right now
+				convert: collect && D.minimark ? (file, folder) => collect.open({ file, folder }) : null,
+				// MiniMark alone in a browser tab (the app: Safari); with unsaved changes first save them here
+				openTab: D.minimark ? (h) => {
+					if (viewerDirty()) {
+						toast(tr('Please save your changes first.'));
+						return;
+					}
+					window.open(D.minimark + '#nc=' + encodeURIComponent(davUrl(h)) + '&embed=1', '_blank', 'noopener');
+				} : null,
+				canTab: () => !!mmFrame(),
+				openNc: openInNextcloud,   // was a button in the viewer head
+				dirty: viewerDirty,
+				close: () => closeSheet('fa-share'),
+			});
+		}
+		return shareUi;
+	}
+
+	function shareViewer() {
+		const h = viewer.hit;
+		const ui = shareList();
+		if (!h || !ui) {
+			return;
+		}
+		ui.show(h);
+		openSheet('fa-share');
+	}
+
+	function shareClose() {
+		if (shareUi) {
+			shareUi.reset();
+		}
+		closeSheet('fa-share');
+	}
+
+	/** MiniMark's answers to {exportHtml:{id}}, by id (see the message listener). */
+	const mmExports = new Map();
+
+	/** The document as MiniMark shows it, as one self-contained web page (MiniMark 1.3.9.3+). */
+	function mmExportHtml() {
+		const fr = mmFrame();
+		if (!fr || !fr.contentWindow) {
+			return Promise.reject(new Error('no MiniMark'));
+		}
+		const id = 'x' + Date.now() + Math.random().toString(36).slice(2, 7);
+		return new Promise((resolve, reject) => {
+			const t = setTimeout(() => {
+				mmExports.delete(id);
+				reject(new Error('timeout'));
+			}, 60000);
+			mmExports.set(id, (m) => {
+				clearTimeout(t);
+				mmExports.delete(id);
+				if (m.ok && typeof m.html === 'string') {
+					resolve(m);
+				} else {
+					reject(new Error(m.error || 'failed'));
+				}
+			});
+			fr.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+		});
+	}
+
+	// ---------------------------------------------------------------- init
+
+	/*
+	 * Opened by the bookmarklet (?collect=1): its receiving page left address, title, marked text and
+	 * the page as the browser showed it in this browser's storage (IndexedDB "fundus"). Taken once
+	 * and deleted; then the collect dialog opens with it. Nothing there (opened by hand): empty dialog.
+	 */
+	/** Running as the installed app (own window), not in a browser tab. */
+	const isAppWindow = () => (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches
+		|| window.matchMedia('(display-mode: window-controls-overlay)').matches)) || window.navigator.standalone === true;
+	let lastHandoff = 0;
+
+	/**
+	 * closeAfter: true in the bookmarklet's tab / little window (closing the dialog closes it),
+	 * false in the app window (the dialog closes, the app stays).
+	 */
+	/**
+	 * A small popup over the collect dialog: the installed shortcut / extension / bookmark button
+	 * is outdated (via: 'shortcut', 'extension' or 'bookmark').
+	 */
+	function outdatedHint(via) {
+		if (document.querySelector('.fa-hintpop')) {
+			return;
+		}
+		const kind = via === 'shortcut' || via === 'extension' ? via : 'bookmark';
+		const TEXT = {
+			shortcut: [tr('Your shortcut “Fundus+” is outdated'),
+				tr('It still works, but newer things are missing. Delete the old “Fundus+” in the Shortcuts app first, then load it anew.'), D.shortcut, tr('Load the shortcut'), 'Fundus+.shortcut'],
+			extension: [tr('Your Chrome extension “Fundus+” is outdated'),
+				tr('It still works, but newer things are missing. Load it anew, unpack it over the old folder and click “Reload” at the extension in chrome://extensions.'), D.extension, tr('Load the extension'), 'fundus-extension.zip'],
+			bookmark: [tr('Your bookmark button “{name}” is outdated', { name: 'Fundus+' }),
+				tr('It still works, but newer things are missing. Set it up anew: account menu → bookmark button, drag it onto the bookmarks bar and delete the old one.'), '', '', ''],
+		}[kind];
+		const pop = document.createElement('div');
+		pop.className = 'fa-hintpop';
+		pop.setAttribute('role', 'alertdialog');
+		const t = document.createElement('p');
+		t.className = 'fa-hintpop-t';
+		t.textContent = TEXT[0];
+		const x = document.createElement('p');
+		x.textContent = TEXT[1];
+		const btns = document.createElement('div');
+		btns.className = 'fa-hintpop-btns';
+		const later = document.createElement('button');
+		later.type = 'button';
+		later.className = 'fa-hintpop-no';
+		later.textContent = TEXT[2] ? tr('Later') : tr('OK');
+		later.addEventListener('click', () => pop.remove());
+		btns.appendChild(later);
+		if (TEXT[2]) {
+			const load = document.createElement('a');
+			load.className = 'fa-hintpop-yes';
+			load.href = TEXT[2];
+			load.setAttribute('download', TEXT[4]);
+			load.textContent = TEXT[3];
+			load.addEventListener('click', () => setTimeout(() => pop.remove(), 300));
+			btns.appendChild(load);
+		}
+		pop.append(t, x, btns);
+		document.body.appendChild(pop);
+		later.focus();
+	}
+
+	/*
+	 * Photos for "Collect → Photos": ?shared=1 – shared from another app on Android (manifest
+	 * share_target, POST): the service worker took the photos (and any text) and keeps them in the
+	 * cache "fundus-share" until here. (The iPhone shortcut's photo path is gone again, 1.0.4.58.)
+	 * True when it took the start (the rest of shareIn() then has nothing to do).
+	 */
+	function photosIn(q, own) {
+		if (own) {
+			try {
+				sessionStorage.removeItem('fundus.drop');   // left from 1.0.4.48–57
+			} catch (e) {
+				// nothing kept
+			}
+		}
+		if (!collect || !q.has('shared')) {
+			return false;
+		}
+		if (own) {
+			history.replaceState(history.state, '', location.pathname);   // reloading must not open it again
+		}
+		(async () => {
+			let meta = null;
+			const photos = [];
+			try {
+				const c = await caches.open('fundus-share');
+				const base = D.api + '/__share/';
+				const m = await c.match(base + 'meta');
+				meta = m ? await m.json() : null;
+				for (const key of (meta && meta.files) || []) {
+					const r = await c.match(key);
+					if (r) {
+						const b = await r.blob();
+						photos.push(new File([b], decodeURIComponent(r.headers.get('X-Name') || '') || tr('Photo'), { type: b.type }));
+					}
+				}
+				await caches.delete('fundus-share');
+			} catch (e) {
+				meta = null;
+			}
+			if (photos.length) {
+				closeOverlays();
+				collect.open({ photos });
+			} else if (meta) {
+				shareIn(new URLSearchParams({ share_title: meta.title || '', share_text: meta.text || '', share_url: meta.url || '' }));
+			}
+		})();
+		return true;
+	}
+
+	/**
+	 * Android: something shared to Fundus from another app (manifest share_target, GET
+	 * ?share_url=…&share_text=…&share_title=…). Chrome often puts the address into the text. A
+	 * shared page: the server loads it ("simplified page"); with marked text: a clip of that text.
+	 */
+	function shareIn(params) {
+		const q = params || new URLSearchParams(location.search);
+		if (photosIn(q, !params)) {
+			return;
+		}
+		if (!collect || !['share_url', 'share_text', 'share_title'].some((k) => q.has(k))) {
+			return;
+		}
+		if (!params) {
+			history.replaceState(history.state, '', location.pathname);   // reloading must not share again
+		}
+		const title = (q.get('share_title') || '').trim();
+		let text = (q.get('share_text') || '').trim();
+		let url = (q.get('share_url') || '').trim();
+		if (!/^https?:\/\//i.test(url)) {
+			const m = text.match(/https?:\/\/\S+/i);
+			url = m ? m[0] : '';
+		}
+		if (url) {
+			text = text.split(url).join(' ').replace(/\s+/g, ' ').trim();
+		}
+		if (text === title || /^[-–—|:·\s"„“”]*$/.test(text)) {
+			text = '';
+		}
+		if (!url && !text) {
+			return;
+		}
+		closeOverlays();
+		collect.open({
+			kind: url ? (text ? 'clip' : 'page') : 'note',
+			url,
+			title: text ? title : '',
+			pageTitle: title,
+			text,
+		});
+	}
+
+	/**
+	 * A collecting that arrives (from a browser or the share menu) comes first: every open sheet,
+	 * menu and popup goes, so the collect dialog is not hidden behind it.
+	 */
+	function closeOverlays() {
+		['fa-ask', 'fa-bm', 'fa-help', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
+			if ($(id) && !$(id).hidden) {
+				closeSheet(id);
+			}
+		});
+		document.querySelectorAll('.fa-hintpop').forEach((n) => n.remove());
+	}
+
+	/** Opens the collect dialog with page data (bookmarklet, shortcut, extension), or empty. */
+	function showCollected(d, openedHere) {
+		closeOverlays();
+		if (!d || typeof d.url !== 'string') {
+			collect.open();
+			return;
+		}
+		const html = typeof d.html === 'string' ? d.html : '';
+		const sel = typeof d.selection === 'string' ? d.selection : '';
+		collect.open({
+			kind: html ? 'page' : (sel ? 'clip' : 'link'),
+			url: d.url,
+			// a saved page takes the article's own title; a link the title of the tab
+			title: html ? '' : String(d.title || ''),
+			text: sel,
+			html,
+			pages: Array.isArray(d.pages) ? d.pages : [],   // further pages of the article
+		});
+		// the Chrome extension closes its window itself when the dialog is done
+		extId = typeof d.ext === 'string' && /^[a-p]{32}$/.test(d.ext) ? d.ext : '';
+		if (extId && openedHere) {
+			fromBrowser = true;   // the extension's popup window counts as "app-like" (display-mode) but is not the app
+		}
+		// sent by an older bookmarklet/shortcut/extension: say so (it has to be set up anew)
+		const outdated = d.via === 'extension' ? (D.extver && d.xv !== D.extver) : (D.bmver && d.sv !== D.bmver);
+		if (outdated) {
+			setTimeout(() => outdatedHint(d.via), 400);
+		}
+	}
+
+	function collectFromBrowser(closeAfter, openedHere = false) {
+		lastHandoff = Date.now();
+		fromBrowser = closeAfter;
+		const show = (d) => showCollected(d, openedHere);
+		// The address without ?collect=1: reloading must not open the dialog again
+		history.replaceState(history.state, '', location.pathname);
+		if (!window.indexedDB) {
+			show(null);
+			return;
+		}
+		const req = indexedDB.open('fundus', 1);
+		req.onupgradeneeded = () => req.result.createObjectStore('handoff');
+		req.onerror = () => show(null);
+		req.onsuccess = () => {
+			try {
+				const tx = req.result.transaction('handoff', 'readwrite');
+				const store = tx.objectStore('handoff');
+				const get = store.get('collect');
+				get.onsuccess = () => {
+					const v = get.result;
+					store.delete('collect');
+					// only fresh data (a few minutes old at most)
+					show(v && Date.now() - v.t < 10 * 60 * 1000 ? v.d : null);
+				};
+				get.onerror = () => show(null);
+			} catch (e) {
+				show(null);
+			}
+		};
+	}
+
+	/*
+	 * Language (account menu): automatic (German only when Nextcloud and this device speak German),
+	 * German or English – kept on the server for the user; the page is loaded anew in it.
+	 */
+	function langUi() {
+		const cur = document.body.dataset.langChoice || 'auto';
+		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => {
+			const on = b.dataset.lang === cur;
+			b.classList.toggle('fa-on', on);
+			b.setAttribute('aria-checked', on ? 'true' : 'false');
+		});
+	}
+
+	/*
+	 * Place names for photos with coordinates only (account dialog; 1.0.4.56): looked up by the server
+	 * at OpenStreetMap – only the coordinates go there. Off unless switched on; kept for the user.
+	 */
+	function geoUi() {
+		switchUi('geo', 'geocode');
+	}
+	function geoSet(v) {
+		return switchSet('geo', 'geocode', '/api/geocode', v);
+	}
+	/*
+	 * An on/off switch of the account dialog (place names; covers from the internet, 1.1.1.8): its
+	 * state in a data attribute of the page, shown at once, saved for the user on the server – back
+	 * as it was if the server refuses.
+	 */
+	function switchUi(attr, key) {
+		const cur = document.body.dataset[key] === '1' ? '1' : '0';
+		// the administrator switched the service off (1.1.1.37): the switch shows its state, greyed
+		const off = document.body.dataset['net' + key[0].toUpperCase() + key.slice(1)] === '0';
+		document.querySelectorAll('.fa-langseg button[data-' + attr + ']').forEach((b) => {
+			const on = b.dataset[attr] === cur;
+			b.classList.toggle('fa-on', on);
+			b.setAttribute('aria-checked', on ? 'true' : 'false');
+			b.disabled = off;
+		});
+		document.querySelectorAll('.fa-netoff[data-netoff="' + attr + '"]').forEach((p) => {
+			p.hidden = !off;
+		});
+	}
+	async function switchSet(attr, key, url, v) {
+		const before = document.body.dataset[key] === '1' ? '1' : '0';
+		if (v === before) {
+			return;
+		}
+		document.body.dataset[key] = v;
+		switchUi(attr, key);
+		try {
+			await window.FundusSend.push(() => apiPost(url, { on: v === '1' }));   // in order (1.1.1.51)
+		} catch (e) {
+			document.body.dataset[key] = before;
+			switchUi(attr, key);
+			toast(tr('No connection to the server.'));
+		}
+	}
+
+	/*
+	 * Covers from the internet in the account menu (1.1.1.12): how many are there, found none, wait;
+	 * a tap on "no match" lists those albums, each with "Search again" (asks MusicBrainz now).
+	 */
+	async function covStats(keepOpen) {
+		const box = $('fa-covstats');
+		if (!box) {
+			return;
+		}
+		if (keepOpen !== true) {
+			// the dialog opens with the list closed – at once, not only when the numbers are back
+			box.querySelectorAll('.fa-covstats-list').forEach((l) => {
+				l.hidden = true;
+			});
+			box.querySelectorAll('.fa-covstats-more').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+		}
+		if (document.body.dataset.covers !== '1') {
+			box.hidden = true;
+			return;
+		}
+		let d;
+		try {
+			d = await api('/api/covers');
+		} catch (e) {
+			box.hidden = true;
+			return;
+		}
+		if (!d || !d.on) {
+			box.hidden = true;
+			return;
+		}
+		box.textContent = '';
+		const line = document.createElement('p');
+		line.className = 'fa-langhint fa-covstats-line';
+		const cnt = { miss: d.miss, off: d.off, open: d.open, ok: d.ok };
+		const okEl = document.createElement('span');   // changes when a cover is taken over (1.1.1.55)
+		line.append(okEl, ' · ');
+		const list = document.createElement('div');
+		list.className = 'fa-covstats-list';
+		list.hidden = keepOpen !== true;
+		if (d.miss > 0) {
+			const more = document.createElement('button');
+			more.type = 'button';
+			more.className = 'fa-covstats-more';
+			more.textContent = tr('{n} without a match', { n: fmtN(d.miss) });
+			more.fxCount = () => {
+				more.textContent = tr('{n} without a match', { n: fmtN(cnt.miss) });
+			};
+			more.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+			more.addEventListener('click', () => {
+				list.hidden = !list.hidden;
+				more.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+			});
+			line.append(more);
+		} else {
+			line.append(tr('{n} without a match', { n: '0' }));
+		}
+		const waitEl = document.createElement('span');
+		line.append(' · ', waitEl);
+		// the excluded albums (1.1.1.25): a tap lists them, each can be taken back into the search
+		const offList = document.createElement('div');
+		offList.className = 'fa-covstats-list';
+		offList.hidden = true;
+		const offSep = document.createElement('span');
+		const offEl = document.createElement('button');
+		offEl.type = 'button';
+		offEl.className = 'fa-covstats-more';
+		offEl.setAttribute('aria-expanded', 'false');
+		offEl.addEventListener('click', () => {
+			offList.hidden = !offList.hidden;
+			offEl.setAttribute('aria-expanded', offList.hidden ? 'false' : 'true');
+		});
+		// all albums without a match asked for again in the next runs (1.1.1.28, Jo: after the search
+		// was improved) – faint when there are none
+		const allBtn = document.createElement('button');
+		allBtn.type = 'button';
+		allBtn.className = 'fa-covstats-again fa-covstats-all';
+		allBtn.textContent = tr('Search all again');
+		allBtn.title = tr('Search all without a match again');
+		allBtn.setAttribute('aria-label', allBtn.title);
+		allBtn.addEventListener('click', () => {
+			if (!cnt.miss) {
+				return;
+			}
+			// at once (1.1.1.51): all of them count as waiting, the list of misses is empty; sent in
+			// order; once nothing waits the numbers as the server has them (also after a refusal)
+			const n = cnt.miss;
+			cnt.open += n;
+			cnt.miss = 0;
+			list.textContent = '';
+			list.hidden = true;
+			const more = line.querySelector('.fa-covstats-more');
+			if (more && more.fxCount) {
+				more.fxCount();
+				more.setAttribute('aria-expanded', 'false');
+			}
+			offDraw();
+			toast(tr('{n} albums will be searched again', { n: fmtN(n) }));
+			window.FundusSend.push(() => apiPost('/api/covers/retryall', {}), 'covstats', () => covStats(false))
+				.catch(() => toast(tr('No connection to the server.')));
+		});
+		const offDraw = () => {
+			okEl.textContent = tr('{n} loaded', { n: fmtN(cnt.ok) });
+			allBtn.disabled = !cnt.miss;
+			waitEl.textContent = tr('{n} waiting', { n: fmtN(cnt.open) });
+			offSep.textContent = cnt.off ? ' · ' : '';
+			offEl.hidden = !cnt.off;
+			offEl.textContent = tr('{n} excluded', { n: fmtN(cnt.off) });
+			if (!cnt.off) {
+				offList.hidden = true;
+			}
+		};
+		line.append(offSep, offEl);
+		const offRow = (m) => {
+			const row = document.createElement('div');
+			row.className = 'fa-covstats-row';
+			const name = document.createElement('span');
+			name.className = 'fa-covstats-name';
+			name.textContent = m.artist + ' · ' + m.album;
+			const back = document.createElement('button');
+			back.type = 'button';
+			back.className = 'fa-covstats-again';
+			back.textContent = tr('Search again');
+			back.addEventListener('click', async () => {
+				// at once: the row goes, it counts as waiting – the next run asks for it
+				const next = row.nextSibling;
+				row.remove();
+				cnt.off--;
+				cnt.open++;
+				offDraw();
+				toast(tr('Album taken back into the search'));
+				try {
+					await window.FundusSend.push(() => apiPost('/api/covers/include', { k: m.k }));   // in order (1.1.1.51)
+				} catch (e) {
+					offList.insertBefore(row, next && next.parentNode === offList ? next : null);
+					cnt.off++;
+					cnt.open--;
+					offDraw();
+					toast(tr('No connection to the server.'));
+				}
+			});
+			row.append(name, back);
+			return row;
+		};
+		(d.offs || []).forEach((m) => offList.appendChild(offRow(m)));
+		offDraw();
+		(d.misses || []).forEach((m) => {
+			const row = document.createElement('div');
+			row.className = 'fa-covstats-row';
+			const name = document.createElement('span');
+			name.className = 'fa-covstats-name';
+			name.textContent = m.artist + ' · ' + m.album;
+			name.title = name.textContent;
+			if (m.hint) {
+				// the closest answer of a service (1.1.1.34): what it knows the album as
+				const hint = document.createElement('span');
+				hint.className = 'fa-covstats-hint';
+				hint.textContent = m.hint;
+				hint.title = tr('Closest answer of the cover services') + ': ' + m.hint;
+				name.appendChild(hint);
+			}
+			const again = document.createElement('button');
+			again.type = 'button';
+			again.className = 'fa-covstats-again';
+			again.textContent = tr('Search again');
+			again.addEventListener('click', async () => {
+				again.disabled = true;
+				again.textContent = tr('Searching …');
+				let r = 'error';   // only when the request itself failed
+				try {
+					r = (await apiPost('/api/covers/retry', { k: m.k })).status || 'busy';
+				} catch (e) {
+					r = 'error';
+				}
+				again.textContent = r === 'ok' ? tr('Cover found') : r === 'miss' ? tr('No match')
+					: r === 'busy' ? tr('The cover services are busy') : r === 'gone' ? tr('Album not found')
+					: r === 'blocked' ? tr('Switched off by the administrator') : tr('No connection to the server.');
+				again.classList.toggle('fa-on', r === 'ok');
+				again.disabled = r === 'ok';
+				if (r === 'ok') {
+					search(false, true);   // the list shows the cover
+				} else {
+					setTimeout(() => {
+						again.disabled = false;
+						again.textContent = tr('Search again');
+					}, 4000);
+				}
+			});
+			// left out of the search for good (1.1.1.14): tap, then tap again to confirm
+			const off = document.createElement('button');
+			off.type = 'button';
+			off.className = 'fa-covstats-again fa-covstats-off';
+			off.textContent = tr('Exclude');
+			let armed = 0;
+			off.addEventListener('click', async () => {
+				if (!armed) {
+					off.textContent = tr('Really exclude?');
+					off.classList.add('fa-armed');
+					armed = setTimeout(() => {
+						armed = 0;
+						off.textContent = tr('Exclude');
+						off.classList.remove('fa-armed');
+					}, 4000);
+					return;
+				}
+				clearTimeout(armed);
+				// at once, like deleting a clip (Jo): the row goes, the numbers change, the server is
+				// told meanwhile – back as it was if it cannot be reached
+				const next = row.nextSibling;
+				row.remove();
+				cnt.miss--;
+				cnt.off++;
+				offDraw();
+				const more = line.querySelector('.fa-covstats-more');
+				if (more && more.fxCount) {
+					more.fxCount();
+				}
+				toast(tr('Album excluded'));
+				const offR = offRow(m);
+				offList.appendChild(offR);
+				try {
+					await window.FundusSend.push(() => apiPost('/api/covers/exclude', { k: m.k }));   // in order (1.1.1.51)
+				} catch (e) {
+					offR.remove();
+					list.insertBefore(row, next && next.parentNode === list ? next : null);
+					cnt.miss++;
+					cnt.off--;
+					offDraw();
+					if (more && more.fxCount) {
+						more.fxCount();
+					}
+					off.textContent = tr('Exclude');
+					off.classList.remove('fa-armed');
+					armed = 0;
+					toast(tr('No connection to the server.'));
+				}
+			});
+			// the closest answer taken as the cover by hand (1.1.1.55, Jo): at once the row goes and the
+			// numbers change; the server fetches the picture meanwhile – back as it was if it cannot
+			const take = document.createElement('button');
+			take.type = 'button';
+			take.className = 'fa-covstats-again fa-covstats-take';
+			take.textContent = tr('Take over');
+			take.title = tr('Take the closest answer as the album cover');
+			take.hidden = !m.take;
+			take.addEventListener('click', () => {
+				const next = row.nextSibling;
+				row.remove();
+				cnt.miss--;
+				cnt.ok++;
+				offDraw();
+				const more = line.querySelector('.fa-covstats-more');
+				if (more && more.fxCount) {
+					more.fxCount();
+				}
+				toast(tr('Cover taken over'));
+				const back = (msg) => {
+					list.insertBefore(row, next && next.parentNode === list ? next : null);
+					cnt.miss++;
+					cnt.ok--;
+					offDraw();
+					if (more && more.fxCount) {
+						more.fxCount();
+					}
+					toast(msg);
+				};
+				window.FundusSend.push(() => apiPost('/api/covers/take', { k: m.k }), 'covtake', () => refreshList()).then((r) => {
+					const st2 = (r && r.status) || 'busy';
+					if (st2 !== 'ok') {
+						back(st2 === 'miss' ? tr('No picture to take over') : st2 === 'gone' ? tr('Album not found')
+							: st2 === 'blocked' ? tr('Switched off by the administrator') : tr('The cover services are busy'));
+					}
+				}).catch(() => back(tr('No connection to the server.')));
+			});
+			row.append(name, take, again, off);
+			list.appendChild(row);
+		});
+		line.append(allBtn);   // at the end of the numbers line (1.1.1.29)
+		box.append(line, list, offList);
+		box.hidden = false;
+	}
+
+	/*
+	 * Text into the clipboard, at once (in the tap itself – iOS: a promise that ends after the page
+	 * went on to the shortcut download was lost, so no copy and no message). True when copied.
+	 */
+	function copyNow(v, where) {
+		let ok = false;
+		const ta = document.createElement('textarea');
+		ta.value = v;
+		ta.readOnly = true;
+		ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+		// inside the dialog: outside a modal dialog nothing can be selected
+		(where || document.body).appendChild(ta);
+		try {
+			ta.select();
+			ta.setSelectionRange(0, v.length);
+			ok = document.execCommand('copy');
+		} catch (e) {
+			ok = false;
+		}
+		ta.remove();
+		if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(v).catch(() => {});
+			ok = true;   // most likely – the message still says what was meant
+		}
+		return ok;
+	}
+
+	/*
+	 * Manage Fundus+: the Nextcloud address for the iOS shortcut (without https://). The copy sign
+	 * next to it and "Load the iOS shortcut" both put it into the clipboard, with a message (1.0.4.60).
+	 */
+	function srvAddrSetup(box, link) {
+		if (!box) {
+			return;
+		}
+		const addr = box.querySelector('.fx-srv-addr');
+		const copy = () => {
+			if (copyNow(addr.value, box)) {
+				toast(tr('Server address copied: {addr}', { addr: addr.value }));
+			}
+		};
+		addr.addEventListener('focus', () => addr.select());
+		box.querySelector('.fx-srv-copy').addEventListener('click', copy);
+		if (link) {
+			link.addEventListener('click', copy);   // the download goes on as usual
+		}
+	}
+
+	async function langSet(lang) {
+		const before = document.body.dataset.langChoice || 'auto';
+		if (lang === before) {
+			return;
+		}
+		// shown at once (as the filters); back if the server refuses
+		document.body.dataset.langChoice = lang;
+		langUi();
+		try {
+			await window.FundusSend.push(() => apiPost('/api/lang', { lang }));   // in order (1.1.1.51)
+		} catch (e) {
+			document.body.dataset.langChoice = before;
+			langUi();
+			toast(tr('No connection to the server.'));
+			return;
+		}
+		try {
+			if (window.caches) {
+				const names = await caches.keys();
+				await Promise.all(names.filter((n) => n.startsWith('fundus-app-')).map((n) => caches.delete(n)));
+			}
+		} catch (e) {
+			// the page comes fresh anyway
+		}
+		location.replace(location.pathname + '?fresh=' + Date.now());
+	}
+
+	async function logout() {
+		const d = deviceGet();
+		deviceForget();
+		if (d) {
+			// the device password goes on the server too (else it would stay in Nextcloud's device list)
+			await fetch(D.root + '/ocs/v2.php/core/apppassword?format=json', {
+				method: 'DELETE',
+				credentials: 'omit',
+				cache: 'no-store',
+				headers: { Authorization: basic(d), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+			}).catch(() => {});
+		}
+		const t = await csrf().catch(() => '');
+		await swClear();
+		location.href = D.root + '/index.php/logout?requesttoken=' + encodeURIComponent(t);
+	}
+
+	/**
+	 * MiniMark (same origin, embedded) speaks the language Fundus speaks: it reads its language from
+	 * its own setting md-editor.lang – set here before any MiniMark frame opens (viewer, note,
+	 * document clip). The standalone MiniMark lives on another address and is not touched.
+	 */
+	/*
+	 * MiniMark's measuring aid (&diag=1: page, visible area and document positions live in a
+	 * corner) for finding display faults on the iPhone. Switched on and off by tapping the version
+	 * line in the account menu five times; kept on this device.
+	 */
+	function mmDiag() {
+		try {
+			return localStorage.getItem('fundus.mmdiag') === '1';
+		} catch (e) {
+			return false;
+		}
+	}
+
+	function mmDiagTap() {
+		const now = Date.now();
+		mmDiagTap.n = now - (mmDiagTap.t || 0) < 600 ? (mmDiagTap.n || 0) + 1 : 1;
+		mmDiagTap.t = now;
+		if (mmDiagTap.n < 5) {
+			return;
+		}
+		mmDiagTap.n = 0;
+		const on = !mmDiag();
+		try {
+			localStorage.setItem('fundus.mmdiag', on ? '1' : '0');
+		} catch (e) {
+			return;
+		}
+		toast(on ? 'Diag: on (MiniMark, Office)' : 'Diag: off');
+		authLogShow();
+	}
+
+	function mmLang() {
+		const l = document.body.dataset.lang === 'en' ? 'en' : 'de';
+		try {
+			localStorage.setItem('md-editor.lang', l);
+		} catch (e) {
+			// MiniMark then follows the device
+		}
+	}
+
+	function init() {
+		mmLang();
+		const nojs = $('fa-nojs');
+		if (nojs) {
+			nojs.remove();
+		}
+		if (!D.uid && deviceGet() !== null) {
+			// the page came signed out: sign in with the device password and load it again (once a minute)
+			let tried = 0;
+			try {
+				tried = Number(sessionStorage.getItem('fundus.devtry')) || 0;
+			} catch (e) {
+				tried = 0;
+			}
+			if (Date.now() - tried > 60000) {
+				try {
+					sessionStorage.setItem('fundus.devtry', String(Date.now()));
+				} catch (e) {
+					// once anyway
+				}
+				authLog('start: page signed out');
+				bootShow(tr('Signing in …'));
+				deviceSignIn().then((ok) => {
+					if (ok) {
+						location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
+					} else {
+						bootDone();
+						showLogin(true);
+					}
+				});
+				return;
+			}
+		}
+		if (!D.uid) {
+			// Signed out while collecting (iPhone shortcut, bookmark, share): after signing in come
+			// back to exactly this address – with the page waiting to be collected and the way back
+			// to the article (without it the dialog never opened and the tab stayed open).
+			if (location.search) {
+				try {
+					const a = $('fa-login-btn');
+					const u = new URL(a.href, location.href);
+					u.searchParams.set('redirect_url', location.pathname + location.search);
+					a.href = u.pathname + u.search;
+				} catch (e) {
+					// the plain sign-in stays
+				}
+			}
+			bootDone();
+			showLogin(false);
+			return;
+		}
+		authLog('opened, signed in');
+		setTimeout(deviceEnsure, 4000);   // the device password, once (not in the way of the first search)
+		$('fa-main').hidden = false;
+		load();
+		// Last search term and filters come back when the app is opened again.
+		$('fa-q').value = f.q || '';
+		// a single "?": the table of search inputs instead of a search (1.1.1.100)
+		const syntax = window.FundusSyntax ? window.FundusSyntax.attach($('fa-q'), document.querySelector('.fa-search-row'), tr, 'fa-syntax') : null;
+		$('fa-q').addEventListener('input', () => {
+			if (syntax && syntax.isOpen()) {
+				qClearUi();
+				return;
+			}
+			f.q = $('fa-q').value.trim();
+			qClearUi();
+			save();
+			scheduleSearch();
+		});
+		qClearUi();
+		// × in the search field: empties it and shows the latest entries again.
+		$('fa-q-clear').addEventListener('click', () => {
+			$('fa-q').value = '';
+			f.q = '';
+			save();
+			qClearUi();
+			search(false);
+			$('fa-q').focus();
+		});
+		$('fa-q').addEventListener('keydown', (e) => {
+			if (hist && hist.key(e)) {
+				e.preventDefault();
+				return;
+			}
+			if (e.key === 'Enter') {
+				if (hist) {
+					hist.remember(f.q);
+					hist.close();
+				}
+				$('fa-q').blur();   // closes the keyboard; the search already runs
+			}
+		});
+		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
+		if (window.FundusSwipeBack) {
+			swipeBack = window.FundusSwipeBack({
+				root: $('fa-viewer'),
+				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed(),
+				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
+				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
+				back: () => history.back(),   // as the back arrow: asks first with unsaved changes
+			});
+		}
+		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
+		// folder, and on through the steps before – as the back arrow
+		if (window.FundusSwipeBack) {
+			const listBack = window.FundusSwipeBack({
+				root: $('fa-results'),
+				isOpen: () => $('fa-viewer').hidden && nav.stack.length > 0 && !document.querySelector('.fa-sheet-wrap:not([hidden])'),
+				back: () => listBack.leave(() => history.back()),
+			});
+		}
+		// Earlier search terms below the field (js/history.js); picking one keeps the filters.
+		if (window.FundusHistory) {
+			hist = window.FundusHistory({
+				input: $('fa-q'),
+				mount: $('fa-q').closest('.fa-search'),
+				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
+				pick: (q) => {
+					f.q = q;
+					qClearUi();
+					save();
+					search(false);
+					$('fa-q').blur();   // keyboard away, the results come into view
+				},
+				hasHits: () => st.total > 0,
+				tr,
+				cacheKey: 'fundus.app.history',
+			});
+		}
+		// The list loads on by itself near its end; far rows are emptied in long lists (js/collect.js)
+		listCtl = window.FundusList($('fa-results'), $('fa-more').parentNode, $('fa-more'), {
+			more: () => st.offset < st.total && st.shownKey === lastKey(),
+			load: () => search(true),
+			less: () => st.base > 0 && st.shownKey === lastKey(),   // the window further up (1.1.1.6)
+			loadTop: () => search('top'),
+			failed: () => st.failed,
+			loadingText: tr('Loading …'),
+			retryText: tr('Try again'),
+			onBack: (li) => {
+				const b = li.querySelector('.fa-hit');
+				if (b) {
+					b.classList.toggle('fa-last', li.dataset.path === lastOpened);
+				}
+			},
+		});
+
+		// Filter sheet: closes only by its own buttons or Esc (it holds input fields).
+		$('fa-filter-btn').addEventListener('click', () => {
+			renderSheet();
+			openSheet('fa-filter');
+		});
+		$('fa-filter-done').addEventListener('click', () => closeSheet('fa-filter'));
+		// the Fundus sign: back to the start – all filters off, the search field empty, no steps to go
+		// back (1.1.1.58, Jo)
+		$('fa-home').addEventListener('click', () => {
+			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' });
+			$('fa-q').value = '';
+			if (hist) {
+				hist.close();
+			}
+			nav.stack.length = 0;
+			nav.pos.length = 0;
+			nav.snap.length = 0;
+			updateBack();
+			qClearUi();
+			save();
+			renderChips();
+			window.scrollTo(0, 0);
+			search(false);
+		});
+		$('fa-filter-reset').addEventListener('click', () => {
+			Object.assign(f, { type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' });
+			sheetChanged();
+		});
+		$('fa-folder').addEventListener('input', () => {
+			f.folder = $('fa-folder').value.trim();
+			$('fa-folder-clear').hidden = f.folder === '';
+			sheetChanged(true);   // keep typing: no new drawing of the sheet
+		});
+		$('fa-folder-pick').addEventListener('click', foldersOpen);
+		$('fa-folders-take').addEventListener('click', foldersTake);
+		$('fa-folders').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-folders')));
+		$('fa-folder-clear').addEventListener('click', () => {
+			f.folder = '';
+			$('fa-folder').value = '';
+			sheetChanged();
+		});
+		['from', 'to'].forEach((k) => $('fa-' + k).addEventListener('change', () => {
+			f[k] = $('fa-' + k).value;
+			sheetChanged(true);
+		}));
+
+		// Account sheet (no input fields: a tap beside it closes it too).
+		$('fa-account').addEventListener('click', () => {
+			$('fa-acct-title').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
+			authLogShow();
+			covStats();
+			openSheet('fa-acct');
+		});
+		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
+		$('fa-logout').addEventListener('click', logout);
+		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langSet(b.dataset.lang)));
+		geoUi();
+		document.querySelectorAll('.fa-langseg button[data-geo]').forEach((b) => b.addEventListener('click', () => geoSet(b.dataset.geo)));
+		switchUi('covers', 'covers');
+		document.querySelectorAll('.fa-langseg button[data-covers]').forEach((b) => b.addEventListener('click', () => switchSet('covers', 'covers', '/api/covers', b.dataset.covers).then(() => {
+			search(false, true);
+			covStats();
+		})));
+		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
+		langUi();
+
+		// Properties of a Markdown file (js/props.js): button in the viewer's head
+		if (window.FundusProps) {
+			props = window.FundusProps({
+				uid: D.uid || '',
+				button: $('fa-viewer-props'),
+				panel: $('fa-viewer-props-panel'),
+				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
+				tr,
+				dirty: viewerDirty,
+				reload: () => {
+					const fr = mmFrame();
+					if (fr && viewer.mode === 'md') {
+						mmEditUi(null);
+						try {
+							fr.contentWindow.location.reload();   // MiniMark reads the file anew
+						} catch (e) {
+							fr.src = minimarkUrl(viewer.hit);
+						}
+					}
+				},
+			});
+		}
+		// Collect (js/collect.js): the "+" button, and "Add to a folder" in the viewer's share sheet.
+		if (window.FundusCollect) {
+			collect = window.FundusCollect({
+				uid: D.uid || '',
+				minimark: D.minimark || '',   // notes are written in MiniMark
+				body: $('fa-collect-body'),
+				save: $('fa-collect-save'),
+				cancel: $('fa-collect-cancel'),
+				show: (on) => {
+					if (on) {
+						openSheet('fa-collect');
+						return;
+					}
+					closeSheet('fa-collect');
+					if (updateHeldBack()) {
+						return;   // a new version came while collecting: loaded now
+					}
+					// Opened by the bookmarklet: closing the dialog closes the little window
+					if (fromBrowser && backAfter) {
+						// the shortcut used the article's tab: back to the article – by its address, so
+						// a sign-in page in between does not get in the way
+						if (/^https?:\/\//i.test(backAfter)) {
+							location.replace(backAfter);
+						} else {
+							history.back();
+						}
+					} else if (fromBrowser && extId && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
+						// the extension's window: the extension closes it (a page may not)
+						try {
+							chrome.runtime.sendMessage(extId, { fundusClose: true });
+						} catch (err) {
+							window.close();
+						}
+					} else if (fromBrowser) {
+						window.close();
+					}
+				},
+				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
+				dav: D.dav,
+				token: () => csrf(),
+				imageUrl: (u) => D.api + '/api/collect/image?url=' + encodeURIComponent(u),
+				tr,
+				openFile: showFile,
+				// The list is built anew (same search, same place) – the new clip shows at once.
+				saved: (r) => afterCollect(r),
+			});
+			// Collected in another Fundus window (e.g. the bookmarklet's): this list too
+			if (window.FundusCollected) {
+				window.FundusCollected(() => search(false));
+			}
+			// the tag list ready (and kept in the browser) before a tag field is reached
+			setTimeout(() => window.FundusTags && window.FundusTags.get(), 1500);
+			watchChanges();
+		}
+		$('fa-add').addEventListener('click', () => collect && collect.open());
+		// Bookmarklet: set-up sheet (account menu); the link itself only works on other pages
+		$('fa-bm-open').addEventListener('click', () => {
+			closeSheet('fa-acct');
+			openSheet('fa-bm');
+		});
+		// Licence information (1.1.1.20): account sheet → its own sheet
+		// over the account sheet, which stays open beneath it and is closed on its own (Jo)
+		$('fa-lic-open').addEventListener('click', () => openSheet('fa-lic'));
+		$('fa-lic').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-lic')));
+		// Help: account sheet → its own sheet; the text comes from the server on first opening
+		$('fa-help-open').addEventListener('click', () => {
+			closeSheet('fa-acct');
+			openSheet('fa-help');
+			if (window.FundusMiniMark && window.FundusMiniMark.help) {
+				window.FundusMiniMark.help($('fa-help-body'), (path) => api(path), tr('The help could not be loaded.'));
+			}
+		});
+		$('fa-help').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-help')));
+		srvAddrSetup($('fa-srvaddr'), document.querySelector('#fa-bm a[download="Fundus+.shortcut"]'));
+		$('fa-bm').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-bm')));
+		document.querySelectorAll('.fa-bmlink:not(.fa-shortcutlink)').forEach((a) => a.addEventListener('click', (e) => {
+			e.preventDefault();
+			toast(tr('Drag me onto the bookmarks bar'));
+		}));
+		backAfter = new URLSearchParams(location.search).get('back') || '';
+		if (backAfter === '1' && history.length <= 1) {
+			backAfter = '';
+		}
+		if (new URLSearchParams(location.search).get('collect') === '1' && collect) {
+			collectFromBrowser(!isAppWindow(), true);   // this window was opened for collecting
+		}
+		shareIn();
+		// Android: a share while the app is already open arrives here (manifest: launch_handler
+		// focus-existing) – this window comes to the front and opens the dialog.
+		if (window.launchQueue && collect) {
+			window.launchQueue.setConsumer((params) => {
+				let url = null;
+				try {
+					url = params && params.targetURL ? new URL(params.targetURL) : null;
+				} catch (e) {
+					url = null;
+				}
+				if (!url || url.search === location.search) {
+					return;
+				}
+				// A collecting from the browser: Chrome brings this open app window to the front
+				// instead of loading the page anew (manifest: launch_handler focus-existing). The
+				// page data waits in the shared browser storage, as for a fresh window.
+				if (url.searchParams.get('collect') === '1') {
+					if (Date.now() - lastHandoff > 3000) {   // not the start of this very window
+						collectFromBrowser(false, false);
+					}
+					return;
+				}
+				shareIn(url.searchParams);
+			});
+		}
+		$('fa-collect-x').addEventListener('click', () => collect && collect.close());
+		// Swipe a sheet down to close it – the same way as its × (js/swipe.js)
+		if (window.FundusSheetSwipe) {
+			[
+				['fa-collect', () => (collect ? collect.close() : closeSheet('fa-collect'))],
+				['fa-filter', () => closeSheet('fa-filter')],
+				['fa-folders', () => closeSheet('fa-folders')],
+				['fa-acct', () => closeSheet('fa-acct')],
+				['fa-bm', () => closeSheet('fa-bm')],
+				['fa-help', () => closeSheet('fa-help')],
+				['fa-lic', () => closeSheet('fa-lic')],
+				['fa-share', () => shareClose()],
+			].forEach(([id, fn]) => window.FundusSheetSwipe($(id).querySelector('.fa-sheet'), fn,
+				// a note with text: back into place, then the question (js/collect.js)
+				id === 'fa-collect' && collect ? collect.canClose : null));
+		}
+
+		$('fa-viewer-pin').innerHTML = window.FundusFav.icons(22);   // the star shared with the page
+		headFadeSetup();
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', viewerPin);
+			window.visualViewport.addEventListener('scroll', viewerPin);
+		}
+		// the favourites store (1.1.1.56): how it saves, says a refusal, and – under "Favorites" –
+		// lets the list follow once all is saved (an entry taken out goes)
+		window.FundusFav.init({
+			post: apiPost,
+			error: () => toast(tr('The favorite could not be saved.')),
+			saved: () => {
+				if (kinds().includes('pinned')) {
+					refreshList();
+				}
+			},
+		});
+		$('fa-viewer-back').addEventListener('click', closeViewer);
+		// Nextcloud Office: with the diagnosis switched on (account menu, five taps on the version)
+		// a tap on the title tells what Fundus sees inside Office – how its back arrow was found
+		// (1.1.0.36/38)
+		document.querySelector('.fa-viewer-titles').addEventListener('click', () => {
+			const fr = viewer.mode === 'office' && mmDiag() ? $('fa-viewer-frame').querySelector('iframe') : null;
+			const d = fr && fr.fxDiag;
+			if (d) {
+				toast('Office: ' + d.docs + ' pages reachable · Collabora ' + (d.collabora ? 'yes' : 'no') + ' · corner: ' + (d.corner || '–')
+					+ ' · messages: ' + (d.events.join(', ') || '–'), 12000);
+			}
+		});
+		$('fa-viewer-share').addEventListener('click', shareViewer);
+		$('fa-share').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', shareClose));
+		$('fa-viewer-edit').addEventListener('click', mmEditToggle);
+		$('fa-viewer-find').addEventListener('click', () => (findCan() ? pdfFindToggle(!pdfQ.open) : mmFindToggle()));
+		$('fa-viewer-ocrbtn').addEventListener('click', (e) => {
+			const b = e.currentTarget;
+			if (b.classList.contains('fx-ocr-failed')) {
+				return;   // nothing to show; the tip tells why
+			}
+			ocrShow(b.getAttribute('aria-pressed') !== 'true');
+		});
+		$('fa-find-x').addEventListener('click', () => pdfFindToggle(false));
+		$('fa-pfind-prev').addEventListener('click', () => {
+			findRemember($('fa-find-q').value);
+			findGo(find.at - 1, true);
+		});
+		$('fa-pfind-next').addEventListener('click', () => {
+			findRemember($('fa-find-q').value);
+			findGo(find.at + 1, true);
+		});
+		$('fa-pfind-clr').addEventListener('click', () => {
+			$('fa-find-q').value = '';
+			$('fa-find-q').focus();
+			pdfFindTyped();
+			findUi();
+		});
+		$('fa-find-q').addEventListener('input', pdfFindTyped);
+		findHistSetup();
+		$('fa-find-q').addEventListener('keydown', (e) => {
+			if (!e.isComposing && findHist && findHist.key(e)) {
+				e.preventDefault();
+				e.stopPropagation();   // Esc closed the list, not the bar
+				return;
+			}
+			if (e.key === 'Enter' && !e.isComposing) {
+				e.preventDefault();
+				findRemember($('fa-find-q').value);
+				findGo(find.at + (e.shiftKey ? -1 : 1), true);   // Enter: next place, Shift+Enter: the one before
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();   // closes the field, not the PDF
+				pdfFindToggle(false);
+			}
+		});
+		document.querySelector('.fa-viewer-titles').addEventListener('click', (e) => {
+			if (window.FundusTip) {
+				window.FundusTip.toggle(e.currentTarget);
+			}
+		});
+		$('fa-viewer-pin').addEventListener('click', pinToggle);
+		$('fa-viewer-info').addEventListener('click', () => exifToggle(!exif.open));
+		// Nextcloud Office's own close button (in its frame): back to the list
+		window.addEventListener('message', (e) => {
+			if (e.origin !== location.origin || viewer.mode !== 'office' || $('fa-viewer').hidden) {
+				return;
+			}
+			let d = e.data;
+			if (typeof d === 'string') {
+				try {
+					d = JSON.parse(d);
+				} catch (er) {
+					// a plain word
+				}
+			}
+			const id = typeof d === 'string' ? d : d && (d.MessageId || d.type);
+			if (id === 'close' || id === 'UI_Close' || id === 'Close_Button') {
+				closeViewer();
+			}
+		});
+		exifDragSetup();
+		$('fa-exif').addEventListener('click', (e) => {
+			if (!e.target.closest('a') && !exif.noClick) {
+				exifToggle(false);   // a tap on the sheet closes it (links aside)
+			}
+		});
+		imgSwipeSetup();
+		pdfGestureSetup();
+		sheetOutSetup();
+		// Cmd/Ctrl+P while a file is shown prints the file, not the screen (js/share.js)
+		if (shareList()) {
+			shareList().printKeys(window, () => ($('fa-viewer').hidden ? null : viewer.hit));
+		}
+		$('fa-find-next').addEventListener('click', () => findGo(find.at + 1, true));
+		$('fa-find-prev').addEventListener('click', () => findGo(find.at - 1, true));
+		$('fa-ask-keep').addEventListener('click', () => closeSheet('fa-ask'));
+		$('fa-viewer-gone').addEventListener('click', () => {
+			$('fa-viewer-gone').hidden = true;   // tap: away
+		});
+		$('fa-ask-discard').addEventListener('click', () => {
+			closeSheet('fa-ask');
+			if (nav.viewer) {
+				nav.viewer = false;
+				nav.skipPop = true;
+				history.back();
+			}
+			closeViewerNow();
+		});
+		$('fa-back').addEventListener('click', () => history.back());
+		window.addEventListener('popstate', onPop);
+
+		// The keyboard – one place deciding what a key does now, in this order (1.1.0.42; before,
+		// five listeners of their own): ⌘F, Esc, ←/→ in the viewer, Enter/↑/↓ in the list.
+		document.addEventListener('keydown', onKey);
+		mediaSessionSetup();
+		// a video with the focus keeps the keys for itself (its controls, before the document hears
+		// them): Space and ← → are taken first here, so they work the same with and without a click
+		// into the video (1.1.0.61)
+		document.addEventListener('keydown', (e) => {
+			if (e.target && e.target.tagName === 'VIDEO' && (keyPlay(e) || keyPage(e))) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		}, true);
+
+
+		// Progress: a tap opens the detailed view, the next tap closes it (remembered).
+		const setOpen = (open) => {
+			$('fa-progress').setAttribute('aria-expanded', open ? 'true' : 'false');
+			$('fa-progress-more').hidden = !open;
+			try {
+				localStorage.setItem('fundus.app.progressOpen', open ? '1' : '0');
+			} catch (e) {
+				// not remembered
+			}
+		};
+		let pOpen = false;
+		try {
+			pOpen = localStorage.getItem('fundus.app.progressOpen') === '1';
+		} catch (e) {
+			pOpen = false;
+		}
+		setOpen(pOpen);
+		$('fa-progress').addEventListener('click', () => setOpen($('fa-progress').getAttribute('aria-expanded') !== 'true'));
+
+		// The app is usable at once: last time's results (or a spinner) while the server answers.
+		if (!showLast()) {
+			showListLoading();
+		}
+		bootDone();
+		search(false);
+		// Counts the server keeps ready: the progress line shows at once, the request updates it.
+		try {
+			const s0 = JSON.parse(D.status || 'null');
+			if (s0) {
+				pollStatus(s0);
+			}
+		} catch (e) {
+			// nothing stored yet
+		}
+		pollStatus();
+		prog.timer = setInterval(pollStatus, POLL_STATUS);
+		// A new package may bring a new MiniMark: once per Fundus version taken at once (js/collect.js)
+		if (window.FundusMiniMark && D.minimark) {
+			window.FundusMiniMark.sync(D.minimark, VERSION);
+		}
+
+		// Back in the app (iOS keeps it in memory and does not reload it): ask the server at once –
+		// its answer carries the version, so an update is noticed right away.
+		let lastResume = 0;
+		const resumed = () => {
+			if (document.visibilityState !== 'visible' || Date.now() - lastResume < 3000) {
+				return;
+			}
+			lastResume = Date.now();
+			swCheck();
+			pollStatus();
+			if (st.failed) {
+				search(false);   // the last search failed: try again on return
+			}
+			checkChanged();   // back in Fundus: changed meanwhile (e.g. deleted in Nextcloud)?
+		};
+		document.addEventListener('visibilitychange', resumed);
+		window.addEventListener('pageshow', resumed);
+		window.addEventListener('focus', resumed);
+		window.addEventListener('online', () => {
+			if (st.failed || st.retries > 0) {
+				st.retries = 0;
+				search(false);
+			}
+		});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+	window.FundusApp = { version: VERSION };
+}());

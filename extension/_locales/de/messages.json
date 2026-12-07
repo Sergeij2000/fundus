@@ -1,0 +1,6 @@
+{
+	"desc": { "message": "Erfasst die gelesene Seite in Fundus (__HOST__) – so wie du sie siehst." },
+	"title": { "message": "Fundus+ – Seite in Fundus erfassen" },
+	"cmd": { "message": "Seite in Fundus erfassen" },
+	"nothing": { "message": "Fundus: nichts zu erfassen." }
+}
