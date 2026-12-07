@@ -267,6 +267,7 @@ $l = $_['l10n'] ?? $l;
 		<dialog id="fundus-mail" class="fundus-modal fundus-mail-dlg" aria-labelledby="fundus-mail-title">
 			<div class="fm-head">
 				<span id="fundus-mail-title"><?php p($l->t('E-mail')); ?></span>
+				<button type="button" id="fundus-mail-share" class="fm-share" aria-haspopup="menu" aria-expanded="false" title="<?php p($l->t('Share')); ?>" aria-label="<?php p($l->t('Share')); ?>"></button>
 				<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>">×</button>
 			</div>
 			<div id="fundus-mail-body" class="fm-body"></div>

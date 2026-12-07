@@ -31,6 +31,7 @@
  *  o.convert(file, folder)             opens the collect dialog with the file (null: no such entry)
  *  o.openTab(h) / o.canTab(h)         MiniMark with the file in a tab of its own (null: no such entry)
  *  o.openNc(h)                         the file in Nextcloud (null: no such entry)
+ *  o.mailPage(h) → Promise<{html, name}>  a mail as one web page (send, save, print); null: mails not shareable
  *  o.dirty()   unsaved changes in the shown document; o.close() closes the sheet / menu
  *  o.lang      language for numbers and dates
  */
@@ -47,6 +48,11 @@
 	const IMG = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
 	// where pdf.js lies (next to this file), for printing PDFs
 	const BASE = (document.currentScript && document.currentScript.src || '').replace(/share\.js.*$/, '');
+	// a mail of a mail account and an attachment of one (1.1.1.133): no file in Nextcloud – no links,
+	// no Nextcloud, no clip; a mail is sent, saved and printed as a web page (o.mailPage)
+	const isMail = (h) => !!h && !!h.mail && !h.attachment;
+	const isAtt = (h) => !!h && !!h.attachment;
+	const notFile = (h) => isMail(h) || isAtt(h);
 	const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 	/* Icons of the entries (24 × 24, drawn with the text colour) */
@@ -105,24 +111,24 @@
 		// ---- the entries, in this order on both sides
 		const ITEMS = [
 			{ id: 'page', main: 'Send as a web page', sub: 'Readable on any device, with all pictures',
-				when: (h) => !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || '')) && canShareFiles(), go: sharePage },
+				when: (h) => (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
 			{ id: 'file', main: 'Send the file', sub: '',
-				when: (h) => canShareFiles() && !(h.size > SHARE_MAX), go: shareFile },
+				when: (h) => !isMail(h) && canShareFiles() && !(h.size > SHARE_MAX), go: shareFile },
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
-				when: () => true, go: shareSave },
+				when: (h) => !isMail(h) || !!o.mailPage, go: shareSave },
 			{ id: 'print', main: 'Print', sub: 'The document itself, page by page',
 				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
-				when: (h) => !!o.convert && clipFrom(h), go: shareClip },
+				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
 			{ id: 'tab', main: 'Open in its own browser tab', sub: 'MiniMark on its own, with all its menus',
-				when: (h) => !!o.openTab && (o.canTab ? o.canTab(h) : MD.test(h.name || '')), go: () => { const h = st.h; close(); o.openTab(h); } },
+				when: (h) => !notFile(h) && !!o.openTab && (o.canTab ? o.canTab(h) : MD.test(h.name || '')), go: () => { const h = st.h; close(); o.openTab(h); } },
 			// moved here from the viewer head (1.0.4.45); not for Markdown: MiniMark shows it
 			{ id: 'nc', main: 'Open in Nextcloud', sub: 'In the Nextcloud Files app, with all its menus',
-				when: (h) => !!o.openNc && !!h.fileId && h.type !== 'folder' && !MD.test(h.name || ''), go: () => { const h = st.h; close(); o.openNc(h); } },
+				when: (h) => !notFile(h) && !!o.openNc && !!h.fileId && h.type !== 'folder' && !MD.test(h.name || ''), go: () => { const h = st.h; close(); o.openNc(h); } },
 			{ id: 'public', main: 'Send a public link', sub: 'Opens without signing in · read only · valid for 2 days',
-				when: () => true, go: sharePublic },
+				when: (h) => !notFile(h), go: sharePublic },
 			{ id: 'link', main: 'Send the internal link', sub: 'Opens only with a Nextcloud sign-in',
-				when: () => true, go: shareInternal },
+				when: (h) => !notFile(h), go: shareInternal },
 		];
 
 		ITEMS.forEach((it) => {
@@ -192,6 +198,10 @@
 				r.b.disabled = false;
 				row(it.id, tr(it.main), it.sub ? tr(it.sub) : '', false, false);
 			});
+			if (isMail(h)) {
+				row('save', null, tr('As a web page'), false, false);
+				return;
+			}
 			const as = sendAs(h.name);
 			if (!as) {
 				row('file', null, tr('This browser does not share this kind of file – please send a link.'), false, false);
@@ -228,6 +238,11 @@
 
 		/** The file from the server, with progress in the row; null when outdated meanwhile. */
 		async function load(id, h, seq, max) {
+			if (isMail(h)) {
+				row(id, tr('Loading …'), null, false, true);
+				const r = await o.mailPage(h);
+				return seq === st.seq ? new File([r.html], mailName(h, r), { type: 'text/html' }) : null;
+			}
 			const ctrl = st.ctrl = (window.AbortController ? new AbortController() : null);
 			row(id, tr('Loading …'), null, false, true);
 			const res = await fetch(o.davUrl(h), { credentials: 'same-origin', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
@@ -267,6 +282,12 @@
 			}
 			const type = (blob.type || h.mime || 'application/octet-stream').split(';')[0];
 			return new File([blob], h.name, { type });
+		}
+
+		/** File name of a mail saved as a web page: its subject. */
+		function mailName(h, r) {
+			const base = String((r && r.name) || h.title || h.name || 'Mail').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim().slice(0, 120) || 'Mail';
+			return base + '.html';
 		}
 
 		const busy = (id) => rows[id].b.disabled || rows[id].b.getAttribute('aria-busy') === 'true';
@@ -329,7 +350,7 @@
 			if (window.showSaveFilePicker) {
 				let handle = null;
 				try {
-					handle = await window.showSaveFilePicker({ suggestedName: h.name });
+					handle = await window.showSaveFilePicker({ suggestedName: isMail(h) ? mailName(h) : h.name });
 				} catch (e) {
 					if (e && e.name === 'AbortError') {
 						return;   // the dialog was cancelled
@@ -357,9 +378,31 @@
 					return;
 				}
 			}
+			if (isMail(h)) {
+				// a mail: its web page made here, then the browser's download
+				const seq = ++st.seq;
+				try {
+					const file = await load('save', h, seq, 0);
+					if (!file) {
+						return;
+					}
+					const u = URL.createObjectURL(file);
+					const a = document.createElement('a');
+					a.href = u;
+					a.download = file.name;
+					document.body.appendChild(a);
+					a.click();
+					a.remove();
+					setTimeout(() => URL.revokeObjectURL(u), 60000);
+					close();
+				} catch (e) {
+					row('save', tr('Save on this device'), tr('The file could not be saved.'), false, false);
+				}
+				return;
+			}
 			// the server sends it straight to the browser's downloads (not through memory)
 			const a = document.createElement('a');
-			a.href = o.davUrl(h);
+			a.href = h.download || o.davUrl(h);   // an attachment: its download address
 			a.download = h.name;
 			a.rel = 'noopener';
 			document.body.appendChild(a);
@@ -392,11 +435,11 @@
 			const seq = ++st.seq;
 			row('page', tr('Loading …'), null, false, true);
 			try {
-				const r = await o.exportPage(h);
+				const r = isMail(h) ? await o.mailPage(h) : await o.exportPage(h);
 				if (seq !== st.seq) {
 					return;
 				}
-				const file = new File([r.html], h.name.replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
+				const file = new File([r.html], isMail(h) ? mailName(h, r) : h.name.replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
 				if (navigator.canShare && !navigator.canShare({ files: [file] })) {
 					row('page', tr('Send as a web page'), tr('The web page could not be shared.'), false, false);
 					btn.disabled = true;
@@ -506,7 +549,10 @@
 				return false;
 			}
 			const n = h.name || '';
-			return PDF.test(n) || IMG.test(n) || (!!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(n)));
+			if (isMail(h)) {
+				return !!o.mailPage;   // the mail as it is shown, with its header (1.1.1.133)
+			}
+			return PDF.test(n) || IMG.test(n) || (!isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(n)));
 		}
 
 		let pdfLib = null;
@@ -561,6 +607,11 @@
 		/** The page to print, made ready: { html, urls } (urls: pictures to give back afterwards). */
 		async function printable(h, seq) {
 			const n = h.name || '';
+			if (isMail(h)) {
+				row('print', tr('Preparing …'), null, false, true);
+				const r = await o.mailPage(h);
+				return { html: r.html, urls: [] };
+			}
 			if (PDF.test(n)) {
 				const file = await load('print', h, seq, 0);
 				if (!file) {

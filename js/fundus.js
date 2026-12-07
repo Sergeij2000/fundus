@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.132';
+	const VERSION = '1.1.1.133';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -504,7 +504,7 @@
 			if (box.value === 'audio') {
 				el.afield.value = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.1.132, Jo): mails newest first, music A–Z – as in the app
+			// the order that fits (1.1.1.133, Jo): mails newest first, music A–Z – as in the app
 			if (box.value === 'mail') {
 				el.sort.value = 'date';
 			} else if (box.value === 'audio') {
@@ -671,10 +671,25 @@
 			toast: notice,
 			api,
 			apiPost: postJson,
-			davUrl: (h) => root.dataset.dav + '/' + h.path.split('/').filter(Boolean).map(encodeURIComponent).join('/'),
+			// an attachment of a mail (1.1.1.133): its own address on the mail server's way
+			davUrl: (h) => h.url || (root.dataset.dav + '/' + h.path.split('/').filter(Boolean).map(encodeURIComponent).join('/')),
 			internalUrl: (h) => location.origin + window.OC.generateUrl('/f/' + h.fileId),
 			exportPage: (h) => (el.mm.open && mmState.id === h.fileId && mmFrame() ? mmExportFrame(mmFrame()) : mmExportFor(h)),
 			convert: root.dataset.minimark ? (file, folder) => openCollect({ file, folder }) : null,
+			// a mail as one web page (1.1.1.133): the one shown in the mail window, else fetched
+			mailPage: async (h) => {
+				let m = mailView.data && mailView.data.id === h.fileId ? mailView.data : null;
+				if (!m) {
+					const r = await fetch(window.OC.generateUrl('/apps/fundus/api/mail/message') + '?id=' + h.fileId, {
+						credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken, Accept: 'application/json' },
+					});
+					m = await r.json();
+					if (!r.ok) {
+						throw new Error(m.error || ('HTTP ' + r.status));
+					}
+				}
+				return window.FundusMail.page(m, tr);
+			},
 			openNc: (h) => window.open(window.OC.generateUrl('/f/' + h.fileId), '_blank', 'noopener'),
 			// MiniMark alone in a browser tab; the file shown in the dialog: closed first (asks about changes)
 			openTab: (h) => {
@@ -1055,8 +1070,14 @@
 		}
 	});
 
+	/** The mail window's mail and what it shows (1.1.1.133): for its share button. */
+	const mailView = { data: null, hit: null, shown: null };
+
 	/** One mail (1.1.1.120): the server fetches it from the mail server; shown like in the app. */
 	async function openMail(h) {
+		mailView.data = null;
+		mailView.hit = h;
+		mailView.shown = h;
 		const dlg = $('fundus-mail');
 		const body = $('fundus-mail-body');
 		$('fundus-mail-title').textContent = h.title || h.name;
@@ -1072,14 +1093,18 @@
 			if (!r.ok) {
 				throw new Error(m.error || ('HTTP ' + r.status));
 			}
-			const show = () => window.FundusMail.render(body, m, tr, {
+			mailView.data = m;
+			const show = () => (mailView.shown = h, window.FundusMail.render(body, m, tr, {
 				preferText: state.words.length > 0,   // search words: the text, where they are marked
 				attachmentUrl: (id, part) => window.OC.generateUrl('/apps/fundus/api/mail/attachment') + '?id=' + id + '&part=' + encodeURIComponent(part),
 				highlight: (pre, t) => highlightInto(pre, t, h.marks),
-				// PDFs and pictures in this window (1.1.1.132, Jo): "← mail" brings the mail back
+				// PDFs and pictures in this window (1.1.1.133, Jo): "← mail" brings the mail back
 				openAttachment: (a, url) => {
 					const pdf = /\.pdf$/i.test(a.name) || /pdf/i.test(a.type || '');
 					body.textContent = '';
+					// the share button of the window now means this attachment
+					mailView.shown = { fileId: 0, name: a.name, title: a.name, path: '', type: pdf ? 'pdf' : 'image', mime: a.type,
+						url: url + '&view=1', download: url, attachment: m.subject || h.name };
 					const bar = document.createElement('div');
 					bar.className = 'fm-attbar';
 					const back = document.createElement('button');
@@ -1107,7 +1132,7 @@
 					body.append(bar, view);
 					body.scrollTop = 0;
 				},
-			});
+			}));
 			show();
 		} catch (e) {
 			body.textContent = window.FundusMail.error(e, tr);
@@ -1253,7 +1278,7 @@
 			o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
 			meta.appendChild(o);
 		}
-		// a mail with attachments (1.1.1.132): a framed paper clip – the same frame and place as "OCR"
+		// a mail with attachments (1.1.1.133): a framed paper clip – the same frame and place as "OCR"
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
 			if (meta.textContent !== '') {
 				meta.appendChild(document.createTextNode(' · '));
@@ -2978,6 +3003,16 @@
 			helpDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => helpDlg.close()));
 		}
 		const mailDlg = $('fundus-mail');
+		if (mailDlg && $('fundus-mail-share')) {
+			// share: the mail – or the attachment shown – to send, save or print (1.1.1.133)
+			const sb = $('fundus-mail-share');
+			sb.innerHTML = SHARE_ICON;
+			sb.addEventListener('click', (e) => {
+				if (mailView.shown) {
+					shareMenuOpen(mailView.shown, e.currentTarget);
+				}
+			});
+		}
 		if (mailDlg) {
 			mailDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => mailDlg.close()));
 			mailDlg.addEventListener('click', (e) => {

@@ -807,6 +807,7 @@
 					bP.title = tr('The sender then learns that you opened the mail.');
 					bP.addEventListener('click', () => {
 						pictures.on = true;
+						m.picsLoaded = true;
 						bar.remove();
 						loadPictures();
 					});
@@ -833,6 +834,7 @@
 				bH.type = 'button';
 				bT.type = 'button';
 				const pick = (html) => {
+					m.shown = html ? 'html' : 'text';   // for sending / printing what is seen (1.1.1.133)
 					bH.classList.toggle('fx-on', html);
 					bT.classList.toggle('fx-on', !html);
 					if (html) {
@@ -921,6 +923,84 @@
 				a.appendChild(range.extractContents());
 				range.insertNode(a);
 			}
+		},
+		/**
+		 * A mail as one web page (1.1.1.133) – to send, save or print: its header (subject, sender,
+		 * recipients, date, account, attachment names) above the view shown (HTML or text). Pictures
+		 * go in as data, so the page works anywhere; pictures from the internet only if loaded.
+		 */
+		async page(m, tr) {
+			const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+			const who = (list) => (list || []).map((a) => (a.name ? a.name + ' <' + a.mail + '>' : a.mail)).join(', ');
+			const date = m.date ? new Date(m.date * 1000).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+			const rows = [[tr('Sender'), who(m.from)], [tr('Recipients'), who(m.to)], [tr('Copy to'), who(m.cc)], [tr('Date'), date],
+				[tr('Account'), (m.account || '') + (m.folder ? ' · ' + m.folder : '')],
+				[tr('Attachments'), (m.attachments || []).map((a) => a.name).join(', ')]];
+			const head = '<div style="font:14px/1.45 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#222;border-bottom:1px solid #ccc;margin:0 0 14px;padding:0 0 10px">'
+				+ '<h1 style="font-size:20px;margin:0 0 8px">' + esc(m.subject || '–') + '</h1><table style="border-collapse:collapse">'
+				+ rows.filter((r) => r[1]).map((r) => '<tr><td style="color:#777;padding:1px 14px 1px 0;vertical-align:top">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('')
+				+ '</table></div>';
+			const title = esc(m.subject || 'Mail');
+			const useHtml = !!m.html && m.shown !== 'text' && !(m.view === 'text' && !m.shown);
+			if (!useHtml) {
+				return { name: m.subject || 'Mail', html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title></head><body style="margin:16px">' + head
+					+ '<pre style="white-space:pre-wrap;word-break:break-word;font:14px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;margin:0">' + esc(m.text || '') + '</pre></body></html>' };
+			}
+			const doc = new DOMParser().parseFromString(m.html, 'text/html');
+			const pics = !!(m.imagesAuto || m.picsLoaded);
+			doc.querySelectorAll('[data-fx-src]').forEach((n) => {
+				if (pics) {
+					n.setAttribute('src', n.getAttribute('data-fx-src'));
+				}
+				n.removeAttribute('data-fx-src');
+			});
+			doc.querySelectorAll('[data-fx-bg]').forEach((n) => {
+				if (pics) {
+					n.setAttribute('background', n.getAttribute('data-fx-bg'));
+				}
+				n.removeAttribute('data-fx-bg');
+			});
+			const asData = async (u) => {
+				try {
+					const r = await fetch(u, { credentials: 'same-origin' });
+					if (!r.ok) {
+						return null;
+					}
+					const b = await r.blob();
+					if (b.size > 5 * 1024 * 1024) {
+						return null;
+					}
+					return await new Promise((res) => {
+						const fr = new FileReader();
+						fr.onload = () => res(String(fr.result));
+						fr.onerror = () => res(null);
+						fr.readAsDataURL(b);
+					});
+				} catch (e) {
+					return null;
+				}
+			};
+			const jobs = [];
+			doc.querySelectorAll('img[src], [background]').forEach((n) => {
+				const at = n.hasAttribute('src') && n.tagName === 'IMG' ? 'src' : 'background';
+				const u = n.getAttribute(at) || '';
+				if (u && !/^data:/i.test(u)) {
+					jobs.push(asData(u).then((d) => {
+						if (d) {
+							n.setAttribute(at, d);
+						} else {
+							n.removeAttribute(at);
+						}
+					}));
+				}
+			});
+			await Promise.all(jobs);
+			doc.querySelectorAll('base').forEach((b) => b.remove());   // links: as they are, not into a new tab
+			const t = doc.createElement('title');
+			t.textContent = m.subject || 'Mail';
+			doc.head.appendChild(t);
+			doc.body.insertAdjacentHTML('afterbegin', head);
+			return { name: m.subject || 'Mail', html: '<!DOCTYPE html>' + doc.documentElement.outerHTML };
 		},
 		/** The message the server gave for a failed fetch, in words for people. */
 		error(err, tr) {
