@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.126 — 2026-12-07
+
+- E-mail: "Load pictures from the internet" is shown as a pill, so it is recognisable as a button.
+
 ## 1.1.1.125 — 2026-12-07
 
 - E-mail: pictures inside a mail are shown. Pictures from the internet load with a button "Load pictures from the internet", or right away if switched on in the personal settings → Fundus (off at first). Fundus fetches them through the server, so the sender learns that the mail was opened, but not the device or place.

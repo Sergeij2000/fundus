@@ -757,7 +757,7 @@
 				});
 				if (m.images > 0 && !pictures.on) {
 					const bar = el('div', 'fx-mail-pics');
-					const bP = el('button', 'fx-mail-sw', tr('Load pictures from the internet ({n})', { n: m.images }));
+					const bP = el('button', 'fx-mail-pill', tr('Load pictures from the internet ({n})', { n: m.images }));
 					bP.type = 'button';
 					bP.title = tr('The sender then learns that you opened the mail.');
 					bP.addEventListener('click', () => {
