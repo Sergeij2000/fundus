@@ -40,7 +40,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.1.1.116"
+SCRIPT_VERSION="1.1.1.117"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -93,6 +93,8 @@ trap cleanup EXIT
 
 die() { FD_ERR="$*"; echo "ERROR: $*" >&2; exit 1; }
 say() { echo "$*"; }
+# how to add a missing tool on this computer (macOS: Homebrew, Linux: apt)
+inst_hint() { if [ "$(uname)" = "Darwin" ]; then echo "brew install $1"; else echo "sudo apt install $2"; fi; }
 hr()  { echo; if [ -t 1 ]; then printf '%s=== %s ===%s\n' $'\033[30;48;5;214m' "$*" $'\033[0m'; else echo "=== $* ==="; fi; }
 echo "update_fundus.sh v$(vtxt "$SCRIPT_VERSION")${FD_AUS_PAKET:+  (restarted with the version from the package)}"
 
@@ -311,7 +313,7 @@ if [ "$COMPOSER" = 1 ] && [ "$ONLYUP" = 0 ]; then
         fi
     else
         VENDOR_OK=0
-        say "  composer missing (brew install composer) – continuing without PDF text and word forms (German/English)."
+        say "  composer missing ($(inst_hint composer "composer php-cli")) – continuing without PDF text and word forms (German/English)."
     fi
 fi
 [ -f "$ROOT/vendor/autoload.php" ] && say "  vendor/ present – PDF text and word forms (German/English) active." \
@@ -423,7 +425,7 @@ say "  ${#FILES[@]} files, $(du -h "$INST" | cut -f1 | tr -d ' ') – this one f
 # --- 4. Hochladen -------------------------------------------------------------------------
 [ "$UPLOAD" = 1 ] || { say; say "Done (without upload)."; exit 0; }
 hr "Server"
-command -v lftp >/dev/null 2>&1 || die "lftp is not installed. Add it with:  brew install lftp"
+command -v lftp >/dev/null 2>&1 || die "lftp is not installed. Add it with:  $(inst_hint lftp lftp)"
 HOSTP="${SFTP_URL%%/*}"
 RPATH="${SFTP_URL#"$HOSTP"}"
 RPATH="${RPATH%/}"

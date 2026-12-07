@@ -6,16 +6,27 @@ files.
 
 | | Where |
 |---|---|
-| **Development/build** | Mac, project folder `~/Electron/Fundus` (with `tools/`) |
+| **Development/build** | build computer with macOS or Linux (apt-based, e.g. Debian/Ubuntu), project folder e.g. `~/Electron/Fundus` (with `tools/`) |
 | **Operation** | Server (cloud.example.com), Nextcloud as snap, app in `/var/snap/nextcloud/current/nextcloud/extra-apps/fundus` |
 
 ---
 
 ## 1. One-time setup
 
-### 1.1 Mac
+### 1.1 Build computer (macOS or Linux)
+
+Install the tools – this is the only step that differs between the systems:
+
+| | macOS | Linux (apt) |
+|---|---|---|
+| Package manager | [Homebrew](https://brew.sh) | apt (built in) |
+| Install | `brew install composer lftp` | `sudo apt install composer php-cli lftp unzip` |
+| PHP | comes with composer | `php-cli` (above) |
+| iPhone shortcut "Fundus+" | signed automatically (`shortcuts`, built into macOS) | not possible – the shortcut last signed on a Mac stays in use |
+| Message at the end | notification on the screen and push via ntfy | push via ntfy only |
+
+Everything else is the same on both systems:
 ```sh
-brew install composer lftp
 mkdir -p ~/Electron/Fundus && cd ~/Electron/Fundus
 unzip -j ~/Downloads/fundus_v1_0_0_2.zip 'fundus/tools/update_fundus.sh' -d tools
 SFTP_PASS='xxxxx' ./tools/update_fundus.sh --init ~/Downloads/fundus_v1_0_0_2.zip
@@ -25,7 +36,7 @@ SFTP_PASS='xxxxx' ./tools/update_fundus.sh --init ~/Downloads/fundus_v1_0_0_2.zi
   `wamania/php-stemmer` (German and English word forms: "invoices" finds "invoice", „Rechnungen“ finds „Rechnung“).
   Without composer Fundus still runs – PDFs are then found by name only, with simple word forms.
 - **lftp** uploads the app to the server.
-- `--init` sets up the empty folder `~/Electron/Fundus` as a project (first time only).
+- `--init` sets up the empty folder `~/Electron/Fundus` as a project (first time only). Any other folder works the same way.
 
 ### 1.2 Server
 - PHP extensions `zip` and `exif` (present in the snap, `exif` checked on 24.11.2026)
@@ -34,7 +45,7 @@ SFTP_PASS='xxxxx' ./tools/update_fundus.sh --init ~/Downloads/fundus_v1_0_0_2.zi
 
 ---
 
-## 2. New version (Mac)
+## 2. New version (build computer)
 
 ```sh
 cd ~/Electron/Fundus
@@ -47,11 +58,12 @@ The script
 2. updates the project – copies only what differs; files no longer in the package are reported as
    "ORPHANED" (not deleted, not uploaded),
 3. fetches the PHP libraries (`composer install` → `vendor/`),
-4. packs everything (app, PHP libraries, iPhone shortcut) into **one** file
+4. on macOS signs the iPhone shortcut if it changed (section 4b),
+5. packs everything (app, PHP libraries, iPhone shortcut) into **one** file
    `fundus_installer_vX_Y_Z_B.sh` and puts it next to the ZIP (older installers there are deleted),
-5. uploads it to `~/Downloads` on the server (first under a temporary name, then renamed; older
+6. uploads it to `~/Downloads` on the server (first under a temporary name, then renamed; older
    installers and the former upload folder `~/Downloads/fundus` are deleted) and compares the size as a check,
-6. reports at the end with a notification on the Mac and a push to the iPhone (ntfy, as with MiniMark).
+7. reports at the end with a push to the iPhone (ntfy, as with MiniMark), on macOS also with a notification on the screen.
 
 If the package carries a newer version of the script, it restarts itself with it.
 
@@ -149,7 +161,7 @@ Empty the queue: button "Empty the queue" on the admin page (click twice).
 By hand (without installer): `sudo bash …/extra-apps/fundus/tools/ocr/fundus_ocr_setup.sh`;
 remove with `--uninstall`. Nextcloud in Docker: `--bind 172.17.0.1 --occ "docker exec -u www-data nextcloud php occ"`.
 
-## 3b. Delivery without a Mac (remote build) and App Store – optional
+## 3b. Delivery without a build computer (remote build) and App Store – optional
 
 Two repositories on GitHub:
 
@@ -180,12 +192,12 @@ Then: Claude says "ready", within about a minute the iPhone gets "Fundus vX read
 Log: `journalctl -u fundus-deploy`, the last installation in `/var/lib/fundus-deploy/last_install.log`.
 Remove: `… fundus_deploy_setup.sh --uninstall`.
 
-Only the iPhone shortcut "Fundus+" still needs the Mac (only the Mac can sign it). A package
+Only the iPhone shortcut "Fundus+" still needs a Mac (only macOS can sign it). A package
 without a shortcut keeps the installed one; if it changes, the ntfy message says so.
 
 ### One-time: App Store
 
-1. App certificate: `./tools/make_release.sh --csr` on the Mac, submit `fundus.csr` by pull request at
+1. App certificate: `./tools/make_release.sh --csr` on the build computer (macOS or Linux), submit `fundus.csr` by pull request at
    github.com/nextcloud/app-certificate-requests, save the certificate you get back as `fundus.crt`;
    register the app on apps.nextcloud.com.
 2. In the repository `fundus` add the workflow file `.github/workflows/appstore.yml` once on github.com
@@ -235,13 +247,15 @@ files in the app folder.
 
 ---
 
-## 4a. Fundus as an app on iPhone, iPad or Mac
+## 4a. Fundus as an app on phone, tablet or computer
 
 Fundus has its own app page without the Nextcloud interface: `https://cloud.example.com/apps/fundus/app`
 (depending on the server setting also `…/index.php/apps/fundus/app`).
 
 - **iPhone/iPad:** open the address in Safari → Share → "Add to Home Screen".
-- **Mac:** in Safari "File → Add to Dock", in Chrome "Install".
+- **Android:** in Chrome menu → "Install app" (or "Add to Home screen").
+- **Computer (Linux, macOS, Windows):** in Chrome or Edge the install button in the address bar
+  ("Install"); on macOS also in Safari "File → Add to Dock". Or simply use a browser tab.
 - On first start tap "Sign in with Nextcloud" (password and confirmation code); then the app stays
   logged in until Nextcloud ends the login.
 
@@ -260,21 +274,22 @@ Fundus has its own app page without the Nextcloud interface: `https://cloud.exam
   the server fetches them.
 - Filter "Not read" (app and Fundus page): files whose content Fundus could not read, with the reason
   in the row (e.g. "too large to read", "encrypted", "error: …").
-- Bookmark button (Mac): account menu of the app or button at the bottom of the Fundus page → drag
+- Bookmark button (computer, any browser): account menu of the app or button at the bottom of the Fundus page → drag
   "Fundus+" into the bookmarks bar. Allow pop-ups for the page being read if the browser asks.
 - Android (since 1.0.2.55): install the Fundus app in Chrome on the home screen (menu → "Install app"
   or "Add to Home screen"). Then "Fundus" is in the share menu of every app; sharing a page opens the
   capture dialog (the server loads the page – paywalled content only as far as publicly visible).
-- Chrome extension (Mac/PC, since 1.0.2.55): window "Bookmark button" → "Load the Chrome extension"
+- Chrome extension (any computer with Chrome, since 1.0.2.55): window "Bookmark button" → "Load the Chrome extension"
   (fundus-extension.zip), unpack (keep the folder permanently), chrome://extensions → "Developer mode"
   on → "Load unpacked" → folder "fundus-extension". Use: button (pin it if needed), right-click
   "Fundus+" or Alt+Shift+F. New version: load again, unpack over the old folder, "Reload" the
   extension in chrome://extensions.
 - Shortcut "Fundus+" (iPhone/iPad, since 1.0.2.34): does in Safari's share menu the same as the
   bookmark button, in the same tab; after "Done" it goes back to the article. Setup:
-  1. The update script on the Mac signs it and uploads it with the app (signed again only when it
+  1. The update script signs it on macOS and uploads it with the app (signed again only when it
      changed; it lies in the project under `shortcut/`; needs php and the `shortcuts` command, both
-     present on the Mac). One shortcut for all servers.
+     present on macOS with composer installed). On Linux this step is skipped and the last signed
+     shortcut stays in use. One shortcut for all servers.
   2. On the iPhone in the Fundus app: "Manage “Fundus+”" → "Load the iOS shortcut" → when asked for the
      address enter your own Nextcloud address (e.g. `https://cloud.example.com`) → "Add shortcut" (delete
      an older one first). Web pages only – photos are captured with the "+" button (the photo route via
@@ -317,4 +332,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.116
+Stand: v1.1.1.117

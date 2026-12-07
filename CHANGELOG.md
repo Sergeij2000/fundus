@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.117 — 2026-12-07
+
+- INSTALL.md (also docs/INSTALL.md on GitHub): the build computer may be macOS or apt-based Linux; one table lists the only differences (Homebrew vs. apt, shortcut signing and screen notification only on macOS). Installing the app on Android and on any computer described.
+- update_fundus.sh: hints for missing tools name the right command for the system (brew or apt).
+
 ## 1.1.1.116 — 2026-12-07
 
 - GitHub page: states clearly that indexing, OCR and search run on the server, the app is only the interface and loads file data only on demand (read, edit, play); the same browser app on Linux, macOS, Windows, iOS, Android and more.
