@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.132 — 2026-12-07
+
+- E-mail: PDF and picture attachments open in Fundus' own viewer – in the app with search, zoom and Back to the mail; on the Nextcloud page inside the mail window with "Back to the mail" and "Download". Cmd/Ctrl-click still opens a new tab.
+
 ## 1.1.1.131 — 2026-12-07
 
 - E-mail: in the personal settings → Fundus you choose which view a mail opens in – HTML (after a search the text with the search words marked, as before), always HTML or always text. Mails sent only as HTML have a text view too.

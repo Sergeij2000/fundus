@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.131';
+	const VERSION = '1.1.1.132';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -789,8 +789,8 @@
 	 * page. Returns the <mark> elements (the text viewer jumps between them).
 	 */
 	/**
-	 * A mail with attachments (1.1.1.131): a framed paper clip at the end of its line in the list – the
-	 * same frame and place as "OCR" of a recognised PDF (1.1.1.131, Jo).
+	 * A mail with attachments (1.1.1.132): a framed paper clip at the end of its line in the list – the
+	 * same frame and place as "OCR" of a recognised PDF (1.1.1.132, Jo).
 	 */
 	function mailClip(meta, h) {
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
@@ -3615,7 +3615,7 @@
 			if (id === 'audio') {
 				f.afield = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.1.131, Jo): mails newest first, music A–Z
+			// the order that fits (1.1.1.132, Jo): mails newest first, music A–Z
 			if (id === 'mail') {
 				f.sort = 'date';
 			} else if (id === 'audio') {
@@ -4327,6 +4327,9 @@
 
 	/** WebDAV address of a file (same sign-in as this page). */
 	function davUrl(h) {
+		if (h.url) {
+			return h.url;   // an attachment of a mail (1.1.1.132): fetched through Fundus from the mail server
+		}
 		return D.dav + '/' + h.path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 	}
 
@@ -4352,8 +4355,21 @@
 		const nc = document.createElement('button');
 		nc.type = 'button';
 		nc.className = 'fa-secondary';
-		nc.textContent = tr('Open in Nextcloud');
-		nc.addEventListener('click', () => openInNextcloud(h));
+		if (h.attachment) {
+			// an attachment (1.1.1.132): no file in Nextcloud – the browser's download instead
+			nc.textContent = tr('Download');
+			nc.addEventListener('click', () => {
+				const a = document.createElement('a');
+				a.href = h.download;
+				a.download = h.name;
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+			});
+		} else {
+			nc.textContent = tr('Open in Nextcloud');
+			nc.addEventListener('click', () => openInNextcloud(h));
+		}
 		c.append(msg, nc);
 		box.appendChild(c);
 	}
@@ -5603,9 +5619,10 @@
 		// whole path with the file name
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
-		$('fa-viewer-share').hidden = mode === 'mail';   // a mail is not a file to send (1.1.1.120)
+		$('fa-viewer-share').hidden = mode === 'mail' || !!h.attachment;   // a mail or its attachment is not a file to send (1.1.1.120)
 		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
-		fitPath($('fa-viewer-sub'), h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
+		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
+			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
 		// the whole name and path as a tip: on hover, and on a click / tap on the (shortened) title
 		document.querySelector('.fa-viewer-titles').dataset.tip = (h.title || h.name) + (h.path ? '\n' + h.path : '');
 		if (props) {
@@ -5993,6 +6010,18 @@
 				window.FundusMail.render(box, m, tr, {
 					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
 					attachmentUrl: (id, part) => D.api + '/api/mail/attachment?id=' + id + '&part=' + encodeURIComponent(part),
+					// PDFs and pictures in Fundus' own viewer (1.1.1.132, Jo); Back returns to the mail
+					openAttachment: (a, url) => {
+						const pdf = /\.pdf$/i.test(a.name) || /pdf/i.test(a.type || '');
+						const ah = {
+							fileId: 0, name: a.name, title: a.name, path: '', type: pdf ? 'pdf' : 'image', mime: a.type,
+							url: url + '&view=1', download: url, attachment: m.subject || h.name,
+						};
+						if (viewer.hit) {
+							viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
+						}
+						openViewer(ah, pdf ? 'pdf' : 'image');
+					},
 					highlight: (pre, t) => {
 						const found = highlightInto(pre, t, viewer.marks);
 						viewer.text = { pre, t };   // for the find bar
@@ -7979,7 +8008,7 @@
 		$('fa-home').addEventListener('click', () => {
 			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: 'score', afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
-			// an open filter sheet (and its folder choice) closes too (1.1.1.131, Jo) – the search below
+			// an open filter sheet (and its folder choice) closes too (1.1.1.132, Jo) – the search below
 			// is the only one
 			['fa-folders', 'fa-filter'].forEach((id) => {
 				$(id).hidden = true;
@@ -7999,7 +8028,7 @@
 			search(false);
 		});
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"
-		// – filters off, sheet closed (1.1.1.131, Jo)
+		// – filters off, sheet closed (1.1.1.132, Jo)
 		$('fa-filter').querySelector('.fa-backdrop').addEventListener('click', (e) => {
 			const r = $('fa-home').getBoundingClientRect();
 			if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {

@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.1.131';
+	const VERSION = '1.1.1.132';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -504,7 +504,7 @@
 			if (box.value === 'audio') {
 				el.afield.value = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.1.131, Jo): mails newest first, music A–Z – as in the app
+			// the order that fits (1.1.1.132, Jo): mails newest first, music A–Z – as in the app
 			if (box.value === 'mail') {
 				el.sort.value = 'date';
 			} else if (box.value === 'audio') {
@@ -1072,11 +1072,43 @@
 			if (!r.ok) {
 				throw new Error(m.error || ('HTTP ' + r.status));
 			}
-			window.FundusMail.render(body, m, tr, {
+			const show = () => window.FundusMail.render(body, m, tr, {
 				preferText: state.words.length > 0,   // search words: the text, where they are marked
 				attachmentUrl: (id, part) => window.OC.generateUrl('/apps/fundus/api/mail/attachment') + '?id=' + id + '&part=' + encodeURIComponent(part),
 				highlight: (pre, t) => highlightInto(pre, t, h.marks),
+				// PDFs and pictures in this window (1.1.1.132, Jo): "← mail" brings the mail back
+				openAttachment: (a, url) => {
+					const pdf = /\.pdf$/i.test(a.name) || /pdf/i.test(a.type || '');
+					body.textContent = '';
+					const bar = document.createElement('div');
+					bar.className = 'fm-attbar';
+					const back = document.createElement('button');
+					back.type = 'button';
+					back.className = 'fx-mail-pill';
+					back.textContent = '← ' + tr('Back to the mail');
+					back.addEventListener('click', show);
+					const name = document.createElement('span');
+					name.className = 'fm-attname';
+					name.textContent = a.name;
+					const dl = document.createElement('a');
+					dl.className = 'fx-mail-pill';
+					dl.href = url;
+					dl.download = a.name;
+					dl.textContent = tr('Download');
+					bar.append(back, name, dl);
+					const view = pdf ? document.createElement('iframe') : document.createElement('img');
+					view.className = pdf ? 'fm-attpdf' : 'fm-attimg';
+					view.src = url + '&view=1';
+					if (pdf) {
+						view.title = a.name;
+					} else {
+						view.alt = a.name;
+					}
+					body.append(bar, view);
+					body.scrollTop = 0;
+				},
 			});
+			show();
 		} catch (e) {
 			body.textContent = window.FundusMail.error(e, tr);
 		}
@@ -1221,7 +1253,7 @@
 			o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
 			meta.appendChild(o);
 		}
-		// a mail with attachments (1.1.1.131): a framed paper clip – the same frame and place as "OCR"
+		// a mail with attachments (1.1.1.132): a framed paper clip – the same frame and place as "OCR"
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
 			if (meta.textContent !== '') {
 				meta.appendChild(document.createTextNode(' · '));

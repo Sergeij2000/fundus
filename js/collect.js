@@ -671,11 +671,22 @@
 						pill = el('a', 'fx-mail-pill fx-mail-attone');
 						// PDFs and pictures open in a new browser tab, everything else downloads (1.1.1.128, Jo)
 						const view = /\.(pdf|png|jpe?g|gif|webp)$/i.test(a.name || '') || /^(application\/pdf|image\/(png|jpe?g|gif|webp))$/i.test(a.type || '');
-						pill.href = opts.attachmentUrl(m.id, a.part) + (view ? '&view=1' : '');
+						const url = opts.attachmentUrl(m.id, a.part);
+						pill.href = url + (view ? '&view=1' : '');
 						if (view) {
 							pill.target = '_blank';
 							pill.rel = 'noopener';
 							pill.title = tr('Open');
+							if (opts.openAttachment) {
+								// the page's own viewer (1.1.1.132): the link stays for a new tab (Cmd-click, long press)
+								pill.addEventListener('click', (e) => {
+									if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) {
+										return;
+									}
+									e.preventDefault();
+									opts.openAttachment(a, url);
+								});
+							}
 						} else {
 							pill.setAttribute('download', a.name);
 							pill.title = tr('Download');
