@@ -53,6 +53,9 @@
 	const isMail = (h) => !!h && !!h.mail && !h.attachment;
 	const isAtt = (h) => !!h && !!h.attachment;
 	const notFile = (h) => isMail(h) || isAtt(h);
+	// Safari on a computer (1.1.1.136): print() only right from a tap – after loading it asked
+	// "This website is trying to print" first
+	const SAFARI = /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent);
 	const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 	/* Icons of the entries (24 × 24, drawn with the text colour) */
@@ -181,6 +184,10 @@
 			st.page = null;
 			st.url = '';
 			st.printReady = null;
+			if (st.printFrame) {
+				st.printFrame.done();   // made ready, not printed: the frame goes
+				st.printFrame = null;
+			}
 		}
 
 		function close() {
@@ -598,7 +605,9 @@
 			const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 			return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>'
 				+ '@page{margin:0}html,body{margin:0;padding:0;background:#fff}'
-				+ 'img{display:block;width:100%;height:100vh;object-fit:contain;break-after:page;page-break-after:always}'
+				// one page each, never taller than a page (1.1.1.136): a picture a little too high ran on and
+				// every second printed page came out empty (Safari)
+				+ 'img{display:block;width:99%;height:auto;max-height:95vh;object-fit:contain;margin:0 auto;break-after:page;page-break-after:always;break-inside:avoid}'
 				+ 'img:last-child{break-after:auto;page-break-after:auto}'
 				+ '@media screen{img{height:auto;max-height:none;margin:0 auto 12px}}'
 				+ '</style></head><body>' + pics.map((p) => '<img src="' + p.url + '" alt="">').join('') + '</body></html>';
@@ -656,6 +665,17 @@
 			if (!h || busy('print')) {
 				return;
 			}
+			if (st.printFrame) {
+				// made ready before (Safari): printed right from this tap
+				const pf = st.printFrame;
+				st.printFrame = null;
+				pf.w.addEventListener('afterprint', pf.done);
+				pf.w.focus();
+				pf.w.print();
+				setTimeout(pf.done, 120000);
+				close();
+				return;
+			}
 			if (st.printReady) {
 				const r = st.printReady;
 				st.printReady = null;
@@ -702,7 +722,9 @@
 				row('print', tr('Print now'), r.file ? tr('In the share window choose “Print”.') : h.name, true, false);
 				return;
 			}
-			close();
+			if (!SAFARI) {
+				close();
+			}
 			const f = document.createElement('iframe');
 			f.setAttribute('aria-hidden', 'true');
 			f.tabIndex = -1;
@@ -723,6 +745,16 @@
 			f.addEventListener('load', async () => {
 				const w = f.contentWindow;
 				await picturesReady(w.document);
+				if (SAFARI) {
+					// ready: the next tap prints (no question from Safari)
+					if (seq !== st.seq) {
+						done();
+						return;
+					}
+					st.printFrame = { w, done };
+					row('print', tr('Print now'), h.name, true, false);
+					return;
+				}
 				w.addEventListener('afterprint', done);
 				w.focus();
 				w.print();

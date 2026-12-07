@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.136 — 2026-12-07
+
+- Printing in Safari on a computer: no empty page after every page any more; the document is made ready first and "Print now" prints it with the next tap – Safari no longer asks "This website is trying to print".
+
 ## 1.1.1.135 — 2026-12-07
 
 - Printing on a computer (Safari, the app from the Dock): PDFs and pictures came out as empty pages; the hidden print frame now has the size of a page.
