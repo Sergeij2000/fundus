@@ -66,7 +66,7 @@ In English or German:
 ### Filter
 
 - The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: newest first.
-- On the phone, **pull the list down** at its top to load it anew – a spinner turns until the fresh list is there.
+- **Pull the list down** at its top to load it anew – with the finger on a phone, with two fingers on the trackpad (or the wheel) on a computer. A spinner turns until the fresh list is there.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
 
 <a id="fh-list"></a>
@@ -175,6 +175,7 @@ The **+** button opens “Collect”. Choose what you want to keep:
 - **Link**: a web address. Fundus keeps the page's text with it.
 - **Clip**: a web page with text and pictures, or just a marked part of it. If the address is a PDF, Fundus keeps the PDF itself as a document; the search finds its text.
 - **Document**: Markdown, Word, PDF or HTML, as the original or turned into a clip.
+- On a computer you can also **drag** files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note”. Is the dialog already open on that kind, they are added.
 - **Photos**: with the date and, if known, the place they were taken.
 
 You choose a folder and can add a title and tags. New notes and clips can be found within seconds.

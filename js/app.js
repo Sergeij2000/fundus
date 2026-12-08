@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.14';
+	const VERSION = '1.1.2.15';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -7893,14 +7893,17 @@
 	}
 
 	/*
-	 * Pull to refresh (1.1.2.14, Jo): at the top of the list, a short pull down on the results opens a
+	 * Pull to refresh (1.1.2.13, Jo): at the top of the list, a short pull down on the results opens a
 	 * spinner above them; let go past the mark and the search runs anew – the spinner turns until the
 	 * fresh list is there. Only a clear downward pull counts: taps, row swipes (sideways), scrolling and
 	 * an open sheet or viewer stay as they were. A window further down the list (A–Z bar) is not the top.
+	 * One way for every device (1.1.2.15, Jo): the finger on a phone, and on a computer the two fingers
+	 * on the trackpad (or the wheel) pulling on at the top – a gesture that begins at the top, so the
+	 * swing of a fast scroll up does not count.
 	 */
 	function initPullRefresh() {
 		const ul = $('fa-results');
-		if (!ul || !('ontouchstart' in window)) {
+		if (!ul) {
 			return;
 		}
 		const ptr = document.createElement('div');
@@ -7910,23 +7913,52 @@
 		ptr.appendChild(document.createElement('span'));
 		ul.parentNode.insertBefore(ptr, ul);
 		const PULL = 56;
-		let y0 = null;
-		let x0 = 0;
 		let pull = 0;
 		let pulling = false;
 		let busy = false;
-		const reset = () => {
+		const atTop = () => window.scrollY <= 0 && !st.base && !document.documentElement.classList.contains('fx-lock');
+		// the one spinner for both ways: open it as far as pulled …
+		const show = (px) => {
+			pull = Math.max(0, px);
+			if (!pulling) {
+				pulling = true;
+				ptr.classList.add('fa-ptr-pull');
+			}
+			ptr.style.height = Math.min(pull, PULL + 14) + 'px';
+			ptr.classList.toggle('fa-ptr-armed', pull >= PULL);
+			ptr.firstElementChild.style.transform = 'rotate(' + Math.round(pull * 5) + 'deg)';
+		};
+		// … and let go: past the mark the list is loaded anew, the spinner turning until it is there
+		const letGo = async () => {
+			if (!pulling) {
+				return;
+			}
+			const go = pull >= PULL;
+			pulling = false;
+			pull = 0;
 			ptr.classList.remove('fa-ptr-pull', 'fa-ptr-armed');
 			ptr.firstElementChild.style.transform = '';
 			ptr.style.height = '';
+			if (!go || busy) {
+				return;
+			}
+			busy = true;
+			ptr.classList.add('fa-ptr-busy');
+			const t0 = Date.now();
+			try {
+				await search(false);
+			} finally {
+				await new Promise((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - t0))));   // long enough to be seen
+				ptr.classList.remove('fa-ptr-busy');
+				busy = false;
+			}
 		};
+		// the finger (phone, tablet)
+		let y0 = null;
+		let x0 = 0;
 		ul.addEventListener('touchstart', (e) => {
-			const atTop = window.scrollY <= 0 && !st.base;
-			const locked = document.documentElement.classList.contains('fx-lock');
-			y0 = !busy && atTop && !locked && e.touches.length === 1 ? e.touches[0].clientY : null;
+			y0 = !busy && atTop() && e.touches.length === 1 ? e.touches[0].clientY : null;
 			x0 = y0 === null ? 0 : e.touches[0].clientX;
-			pull = 0;
-			pulling = false;
 		}, { passive: true });
 		ul.addEventListener('touchmove', (e) => {
 			if (y0 === null) {
@@ -7941,41 +7973,46 @@
 					}
 					return;
 				}
-				pulling = true;
-				ptr.classList.add('fa-ptr-pull');
 			}
 			e.preventDefault();   // the page does not bounce while the list is pulled
-			pull = Math.max(0, dy - 8) * 0.5;
-			ptr.style.height = Math.min(pull, PULL + 14) + 'px';
-			ptr.classList.toggle('fa-ptr-armed', pull >= PULL);
-			ptr.firstElementChild.style.transform = 'rotate(' + Math.round(pull * 5) + 'deg)';
+			show((dy - 8) * 0.5);
 		}, { passive: false });
-		const release = async () => {
-			if (!pulling) {
-				y0 = null;
-				return;
-			}
-			const go = pull >= PULL;
+		const touchEnd = () => {
 			y0 = null;
-			pulling = false;
-			reset();
-			if (!go) {
+			letGo();
+		};
+		ul.addEventListener('touchend', touchEnd);
+		ul.addEventListener('touchcancel', touchEnd);
+		// the trackpad or the wheel (computer): a gesture is a run of wheel events without a pause
+		let wLast = 0;
+		let wOk = false;
+		let wSum = 0;
+		let wEnd = 0;
+		document.addEventListener('wheel', (e) => {
+			const now = Date.now();
+			const fresh = now - wLast > 250;
+			wLast = now;
+			if (fresh) {
+				wOk = !busy && atTop() && e.deltaY < 0 && e.target instanceof Node && (ul.contains(e.target) || ptr.contains(e.target) || ul.parentNode.contains(e.target));
+				wSum = 0;
+			}
+			if (!wOk || Math.abs(e.deltaX) > Math.abs(e.deltaY) || window.scrollY > 0) {
+				if (pulling && window.scrollY > 0) {
+					wOk = false;
+					pull = 0;
+					letGo();
+				}
 				return;
 			}
-			busy = true;
-			ptr.classList.add('fa-ptr-busy');
-			const t0 = Date.now();
-			try {
-				await search(false);
-			} finally {
-				// long enough to be seen
-				await new Promise((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - t0))));
-				ptr.classList.remove('fa-ptr-busy');
-				busy = false;
-			}
-		};
-		ul.addEventListener('touchend', release);
-		ul.addEventListener('touchcancel', release);
+			const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+			wSum = Math.max(0, wSum - px);
+			show(wSum * 0.35);
+			clearTimeout(wEnd);
+			wEnd = setTimeout(() => {
+				wOk = false;
+				letGo();
+			}, 200);   // the fingers lifted (no more events): let go
+		}, { passive: true });
 	}
 
 	function init() {
@@ -8265,6 +8302,13 @@
 				// The list is built anew (same search, same place) – the new clip shows at once.
 				saved: (r) => afterCollect(r),
 			});
+			// a file, link or text dragged onto the window opens the fitting collect dialog (1.1.2.15, Jo)
+			if (window.FundusDropIn) {
+				window.FundusDropIn(tr('Drop here to collect in Fundus'), (d) => {
+					closeOverlays();
+					collect.drop(d);
+				});
+			}
 			// Collected in another Fundus window (e.g. the bookmarklet's): this list too
 			if (window.FundusCollected) {
 				window.FundusCollected(() => search(false));

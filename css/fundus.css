@@ -1676,3 +1676,9 @@ span.fx-mail-pill { cursor: default; }
 
 /* found words in a mail's head (1.1.2.14) */
 .fx-mail-head mark.fx-dm { background: rgba(255, 213, 0, .5); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* something dragged onto the window to collect (1.1.2.15): a frame over the page says where it goes */
+.fx-dropveil { position: fixed; inset: 0; z-index: 100000; background: rgba(20, 20, 20, .35); display: flex; align-items: center;
+	justify-content: center; pointer-events: none; }
+.fx-dropveil-box { margin: 16px; padding: 28px 36px; border: 3px dashed #fff; border-radius: 16px; color: #fff; font-size: 20px;
+	font-weight: 600; text-align: center; background: rgba(0, 0, 0, .35); max-width: 80vw; }

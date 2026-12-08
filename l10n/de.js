@@ -768,6 +768,7 @@ OC.L10N.register(
         "Password": "Passwort",
         "Test connection": "Verbindung testen",
         "Fetch folder list": "Ordnerliste abrufen",
+        "Drop here to collect in Fundus": "Hier ablegen, um in Fundus zu erfassen",
         "Index these folders": "Diese Ordner indizieren",
         "Sender": "Absender",
         "Recipients": "Empfänger",

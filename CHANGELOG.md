@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.15 — 2026-12-08
+
+- Pull to refresh works on computers too: at the top of the list, two fingers on the trackpad (or the wheel) pulling down open the same spinner and load the list anew. A fast scroll up that only swings past the top does not count.
+- The whole app no longer slides down with a pull (Safari on the iPhone, Chrome on a computer): the page has no bounce at its top or end any more.
+- Drag and drop (app and Nextcloud page): files, a link or text dragged onto the window open the fitting collect dialog – pictures "Photos", other files "Document", a link "Link", text "Note"; with the dialog already open on that kind they are added. A frame shows where to drop. Help updated.
+
 ## 1.1.2.14 — 2026-12-08
 
 - Mail viewer (app and Nextcloud page): search words are also found and marked in the header – subject, sender, recipients, date line, account. The find bar starts there, so a word found in the header no longer makes the view jump to the end of the mail. Help updated.

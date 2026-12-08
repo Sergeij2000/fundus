@@ -66,7 +66,7 @@ Deutsch und englisch:
 ### Filter
 
 - Mit dem **Filter** grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung. Voreingestellt und nach „Zurücksetzen“: neueste zuerst.
-- Auf dem Handy lädt **Herunterziehen der Liste** an ihrem Anfang sie neu – ein Kreis dreht sich, bis die frische Liste da ist.
+- **Herunterziehen der Liste** an ihrem Anfang lädt sie neu – am Handy mit dem Finger, am Computer mit zwei Fingern auf dem Trackpad (oder dem Mausrad). Ein Kreis dreht sich, bis die frische Liste da ist.
 - Ein Tipp auf das **Fundus**-Zeichen oben links (App) schaltet alle Filter aus und leert das Suchfeld.
 
 <a id="fh-list"></a>
@@ -175,6 +175,7 @@ Der Knopf **+** öffnet „Erfassen“. Wähle, was du sichern möchtest:
 - **Link**: eine Webadresse. Fundus sichert den Text der Seite mit.
 - **Clip**: eine Webseite mit Text und Bildern, auch nur ein markierter Ausschnitt. Ist die Adresse ein PDF, sichert Fundus das PDF selbst als Dokument; die Suche findet seinen Text.
 - **Dokument**: Markdown, Word, PDF oder HTML, als Original oder umgewandelt in einen Clip.
+- Am Computer kannst du Dateien, einen Link oder Text auch einfach auf das Fundus-Fenster **ziehen**: Bilder landen bei „Fotos“, andere Dateien bei „Dokument“, ein Link bei „Link“, Text bei „Notiz“. Ist der Dialog schon mit dieser Art offen, kommt es dazu.
 - **Fotos**: mit Datum und, wenn bekannt, dem Aufnahmeort.
 
 Du wählst einen Ordner und kannst Titel und Tags vergeben. Neue Notizen und Clips sind nach wenigen Sekunden auffindbar.

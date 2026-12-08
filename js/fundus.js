@@ -17,7 +17,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.14';
+	const VERSION = '1.1.2.15';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2831,6 +2831,15 @@
 				// The list is built anew (same search) – the new clip shows at once.
 				saved: (r) => afterCollect(r),
 			});
+			// a file, link or text dragged onto the page opens the fitting collect dialog (1.1.2.15, Jo)
+			if (window.FundusDropIn) {
+				window.FundusDropIn(tr('Drop here to collect in Fundus'), (d) => mmConfirm(() => {
+					if (el.mm.open) {
+						mmCloseNow(true);
+					}
+					collect.drop(d);
+				}));
+			}
 			// Collected in another Fundus window (e.g. the bookmarklet's): this list too
 			// The list follows every change (same as in the app): the server's time of the last
 			// change is asked every 10 seconds while the tab is visible and on return; when it moved,

@@ -3330,6 +3330,13 @@
 		docInput.addEventListener('change', () => {
 			const files = Array.from(docInput.files || []);
 			docInput.value = '';
+			docsAdd(files);
+		});
+		/** Files for the kind "Document" – chosen or dropped (1.1.2.15): stored, or one converted. */
+		function docsAdd(files) {
+			if (!files.length) {
+				return;
+			}
 			if (st.docMode === 'clip') {
 				// one file, converted by MiniMark into the document shown below
 				st.uploads = files.slice(0, 1);
@@ -3341,7 +3348,7 @@
 			}
 			st.uploads = st.uploads.concat(files);
 			renderChosen();
-		});
+		}
 
 		function fmtSize(n) {
 			return n >= 1048576 ? (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' MB'
@@ -3871,6 +3878,11 @@
 					// as it is
 				}
 			}
+			if (p.docs) {
+				// files dropped on the window (1.1.2.15): kind "Document" with them
+				setKind('doc');
+				docsAdd(p.docs);
+			}
 			if (p.photos) {
 				// photos shared to the app (Android)
 				setKind('photo');
@@ -3880,6 +3892,7 @@
 			}
 			suggestFolder();
 			o.show(true);
+			shown = true;
 			loadFolders(false);
 			focusFirst();
 			if (p.file && st.kind !== 'photo') {
@@ -3903,7 +3916,41 @@
 			closeAsk();
 			mmStop();
 			o.show(false);
+			shown = false;
 			return true;
+		}
+		let shown = false;
+
+		/**
+		 * Something dropped on the window (1.1.2.15, Jo): files – only pictures go to "Photos", any other
+		 * to "Document" –, a web address to "Link", text to "Note". With the dialog open on the fitting
+		 * kind it is added there (what is filled in stays); else the dialog opens with it.
+		 */
+		function drop(d) {
+			const files = (d.files || []).filter((f) => f && f.size !== undefined);
+			if (files.length) {
+				const photos = files.every((f) => PHOTO_FILE.test(f.name || '') || /^image\//.test(f.type || ''));
+				if (shown && st.kind === (photos ? 'photo' : 'doc')) {
+					photos ? photosAdd(files) : docsAdd(files);
+					return;
+				}
+				open(photos ? { photos: files } : { docs: files });
+				return;
+			}
+			const url = String(d.url || '').trim();
+			if (url) {
+				if (shown && ['link', 'page', 'full', 'clip'].includes(st.kind)) {
+					fUrl.value = url;
+					fUrl.dispatchEvent(new Event('input', { bubbles: true }));
+					return;
+				}
+				open({ kind: 'link', url, title: d.title || '' });
+				return;
+			}
+			const text = String(d.text || '').trim();
+			if (text) {
+				open({ kind: 'note', text });
+			}
 		}
 
 		// A web address typed or pasted: the folder follows it (while it is still the suggestion)
@@ -3933,6 +3980,7 @@
 		return {
 			open,
 			close,
+			drop,
 			/** False when closing would throw away a note (swiping down: the sheet springs back, close() asks). */
 			canClose: async () => !(await hasNote()),
 			/** Esc: first the question or the folder list, then the dialog. True when handled. */
@@ -3948,5 +3996,86 @@
 				return false;
 			},
 		};
+	};
+
+	/**
+	 * Files, a web address or text dragged onto the window from outside (1.1.2.15, Jo): a frame over the
+	 * page says where it goes; let go and onDrop({ files, url, title, text }) gets it. Drags that begin
+	 * inside the page (a row, a picture) are not meant. The app and the Nextcloud page share this.
+	 */
+	window.FundusDropIn = function (label, onDrop) {
+		let inside = false;
+		let depth = 0;
+		let veil = null;
+		const wanted = (e) => {
+			const t = Array.from((e.dataTransfer && e.dataTransfer.types) || []);
+			return !inside && (t.includes('Files') || t.includes('text/uri-list') || t.includes('text/plain'));
+		};
+		const hide = () => {
+			depth = 0;
+			if (veil) {
+				veil.remove();
+				veil = null;
+			}
+		};
+		document.addEventListener('dragstart', () => {
+			inside = true;
+		}, true);
+		document.addEventListener('dragend', () => {
+			inside = false;
+			hide();
+		}, true);
+		document.addEventListener('dragenter', (e) => {
+			if (!wanted(e)) {
+				return;
+			}
+			e.preventDefault();
+			depth++;
+			if (!veil) {
+				veil = document.createElement('div');
+				veil.className = 'fx-dropveil';
+				const b = document.createElement('div');
+				b.className = 'fx-dropveil-box';
+				b.textContent = label;
+				veil.appendChild(b);
+				document.body.appendChild(veil);
+			}
+		});
+		document.addEventListener('dragover', (e) => {
+			if (!wanted(e)) {
+				return;
+			}
+			e.preventDefault();
+			e.dataTransfer.dropEffect = 'copy';
+		});
+		document.addEventListener('dragleave', () => {
+			if (veil && --depth <= 0) {
+				hide();
+			}
+		});
+		document.addEventListener('drop', (e) => {
+			if (!wanted(e)) {
+				return;
+			}
+			e.preventDefault();
+			hide();
+			const dt = e.dataTransfer;
+			const files = Array.from(dt.files || []);
+			let url = '';
+			const list = dt.getData('text/uri-list') || '';
+			list.split(/\r?\n/).some((l) => {
+				const x = l.trim();
+				if (x && !x.startsWith('#') && /^https?:\/\//i.test(x)) {
+					url = x;
+					return true;
+				}
+				return false;
+			});
+			const text = dt.getData('text/plain') || '';
+			if (!url && /^https?:\/\/\S+$/i.test(text.trim())) {
+				url = text.trim();
+			}
+			onDrop({ files, url, title: '', text: url ? '' : text });
+		});
 	};
 }());
