@@ -135,8 +135,7 @@ $l = $_['l10n'] ?? $l;
 				<label><span><?php p($l->t('Sort')); ?></span>
 					<select id="fundus-sort">
 						<option value="score"><?php p($l->t('Best match')); ?></option>
-						<option value="date"><?php p($l->t('Newest first')); ?></option>
-						<option value="smart" selected><?php p($l->t('Newest first, names on top')); ?></option>
+						<option value="date" selected><?php p($l->t('Newest first')); ?></option>
 						<option value="date_asc"><?php p($l->t('Oldest first')); ?></option>
 						<option value="name"><?php p($l->t('Name A–Z')); ?></option>
 						<option value="name_desc"><?php p($l->t('Name Z–A')); ?></option>

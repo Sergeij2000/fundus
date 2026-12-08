@@ -65,7 +65,7 @@ Deutsch und englisch:
 
 ### Filter
 
-- Mit dem **Filter** grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung. Voreingestellt und nach „Zurücksetzen“: **neueste zuerst, Namen oben** – Dateien mit den Suchwörtern im Namen oder Titel (bei Mails im Betreff) zuerst, dann alle anderen, jeweils die neuesten oben.
+- Mit dem **Filter** grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung. Voreingestellt und nach „Zurücksetzen“: neueste zuerst.
 - Ein Tipp auf das **Fundus**-Zeichen oben links (App) schaltet alle Filter aus und leert das Suchfeld.
 
 <a id="fh-list"></a>
