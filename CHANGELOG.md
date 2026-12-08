@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.10 — 2026-12-08
+
+- Test release for the ntfy notifications (no change in the app).
+
 ## 1.1.2.9 — 2026-12-08
 
 - The order "Newest first, names on top" is removed again (too easily confused with "Newest first"); preset and after "Reset" stays "Newest first". A filter saved with it becomes "Newest first".
