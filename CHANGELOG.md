@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.141 — 2026-12-08
+
+- Test release for the verified release commit (no change in the app).
+
 ## 1.1.1.140 — 2026-12-08
 
 - GitHub releases show "Verified": the release workflow makes a commit with the same content through GitHub's API (GitHub signs it, the repository owner is the author) and tags the release on it. Main commits stay as they are. Needs the new release.yml pasted on github.com.
