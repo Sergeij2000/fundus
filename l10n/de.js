@@ -690,6 +690,8 @@ OC.L10N.register(
         "Speed: the last %1$s PDFs with %2$s pages took %3$s s – on average %4$s s per page": "Geschwindigkeit: die letzten %1$s PDFs mit %2$s Seiten brauchten %3$s s – im Schnitt %4$s s je Seite",
         "{n} at the OCR service": "{n} beim OCR-Dienst",
         "All users": "Alle Benutzer",
+        "Installed: version %1$s on %2$s": "Installiert: Version %1$s am %2$s",
+        "Installed: version %s": "Installiert: Version %s",
         "Last hour: {n} PDFs": "Letzte Stunde: {n} PDFs",
         "Last hour: none": "Letzte Stunde: keine",
         "last recognised {when}": "zuletzt fertig {when}",

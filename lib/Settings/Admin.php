@@ -14,7 +14,15 @@ use OCP\Settings\ISettings;
  * switch, place names (and the server for them), each cover service; text recognition (1.1.1.71).
  */
 class Admin implements ISettings {
-	public function __construct(private NetPolicy $net, private OcrService $ocr, private \OCA\Fundus\Service\StatusService $status) {
+	public function __construct(private NetPolicy $net, private OcrService $ocr, private \OCA\Fundus\Service\StatusService $status,
+		private \OCP\IConfig $config, private \OCP\IDateTimeFormatter $fmt) {
+	}
+
+	/** Installed version and when the installer ran (1.1.2.1) – so nobody has to look on the server */
+	private function installed(): array {
+		$v = (string)$this->config->getAppValue('fundus', 'installed_version', '');
+		$t = (int)$this->config->getAppValue('fundus', 'installed_at', '0');
+		return ['version' => $v, 'at' => $t > 0 ? $this->fmt->formatDateTime($t, 'short', 'short') : ''];
 	}
 
 	/** All users' progress (1.1.1.104); never in the way of the page */
@@ -29,7 +37,7 @@ class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		return new TemplateResponse('fundus', 'admin', ['net' => $this->net->all(), 'geocoderDefault' => NetPolicy::GEOCODER_DEFAULT,
 			// text recognition: null without a service set up – then the page does not offer it (1.1.1.71)
-			'ocr' => $this->ocr->settings(), 'all' => $this->allProgress()], '');
+			'ocr' => $this->ocr->settings(), 'all' => $this->allProgress(), 'installed' => $this->installed()], '');
 	}
 
 	public function getSection(): string {

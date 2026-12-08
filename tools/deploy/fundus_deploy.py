@@ -8,6 +8,8 @@ on the iPhone via ntfy: a message "Update <old> -> <new>" with the changes and a
 "install <version> <code>" to a second ntfy topic, which this service watches; with the right
 version and code it checks the installer's SHA-256 against manifest.json and runs it at once.
 The result comes back as an ntfy message. Standard library only.
+A message that cannot be sent (connection reset, ntfy away) is not lost (8): it is tried again
+after 10 s, then kept in pending.json and sent after 1 minute and then every 5 minutes, in order.
 
 Configuration: /etc/fundus-deploy/config (KEY=value), written by fundus_deploy_setup.sh.
 State: /var/lib/fundus-deploy/ (repository clone, state.json). Log: journalctl -u fundus-deploy
@@ -29,7 +31,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '7'
+VERSION = '8'
 CONF = None
 
 
@@ -118,6 +120,67 @@ def seq_of(version):
     return 'fundus-' + re.sub(r'[^A-Za-z0-9]', '-', str(version))[:50]
 
 
+PENDING = 'pending.json'
+RETRY_AFTER = [60, 300]          # waits for queued messages: 1 minute, then every 5 minutes
+MAX_AGE = 2 * 86400              # a message older than two days is no longer worth sending
+
+
+def _pending():
+    try:
+        with open(os.path.join(STATE_DIR, PENDING), encoding='utf-8') as f:
+            q = json.load(f)
+            return q if isinstance(q, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _save_pending(q):
+    p = os.path.join(STATE_DIR, PENDING)
+    if not q:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+        return
+    with open(p + '.part', 'w', encoding='utf-8') as f:
+        json.dump(q, f)
+    os.replace(p + '.part', p)
+
+
+def _post(c, body):
+    req = urllib.request.Request(c['NTFY_URL'].rstrip('/'), data=json.dumps(body).encode('utf-8'),
+                                 headers={'Content-Type': 'application/json'}, method='POST')
+    urllib.request.urlopen(req, timeout=20).read()
+
+
+def flush(c):
+    """Sends queued messages, oldest first; stops at the first failure so the order stays (8)."""
+    q = _pending()
+    if not q:
+        return True
+    now = time.time()
+    if now < q[0].get('next', 0):
+        return False
+    while q:
+        m = q[0]
+        if now - m.get('t', now) > MAX_AGE:
+            log('ntfy: dropped, too old: ' + m['body'].get('title', ''))
+            q.pop(0)
+            continue
+        try:
+            _post(c, m['body'])
+        except Exception as e:
+            m['tries'] = m.get('tries', 0) + 1
+            m['next'] = now + RETRY_AFTER[min(m['tries'] - 1, len(RETRY_AFTER) - 1)]
+            log('ntfy retry failed (%d): %s' % (m['tries'], e))
+            _save_pending(q)
+            return False
+        log('ntfy sent late: ' + m['body'].get('title', ''))
+        q.pop(0)
+    _save_pending(q)
+    return True
+
+
 def ntfy(c, title, message, actions=None, tags=None, priority=3, seq=None):
     body = {'topic': c['TOPIC'], 'title': title, 'message': message, 'priority': priority}
     if seq:
@@ -126,12 +189,25 @@ def ntfy(c, title, message, actions=None, tags=None, priority=3, seq=None):
         body['actions'] = actions
     if tags:
         body['tags'] = tags
-    req = urllib.request.Request(c['NTFY_URL'].rstrip('/'), data=json.dumps(body).encode('utf-8'),
-                                 headers={'Content-Type': 'application/json'}, method='POST')
-    try:
-        urllib.request.urlopen(req, timeout=20).read()
-    except Exception as e:
-        log('ntfy failed: ' + str(e))
+    # older messages still waiting go first – "installed" must not come before "installing"
+    if not flush(c):
+        q = _pending()
+        q.append({'body': body, 't': time.time(), 'tries': 0, 'next': 0})
+        _save_pending(q)
+        log('ntfy queued: ' + title)
+        return
+    for wait in (0, 10):
+        if wait:
+            time.sleep(wait)
+        try:
+            _post(c, body)
+            return
+        except Exception as e:
+            log('ntfy failed: ' + str(e))
+    q = _pending()
+    q.append({'body': body, 't': time.time(), 'tries': 0, 'next': time.time() + RETRY_AFTER[0]})
+    _save_pending(q)
+    log('ntfy queued: ' + title)
 
 
 def confirms(c, since):
@@ -277,7 +353,10 @@ def main():
                     save_state(st)
                 if man['version'] != have and (st.get('offer') or {}).get('version') != man['version']:
                     offer(c, st, man)
-        for text, mid in listen(c, st.get('since'), next_fetch):
+        flush(c)
+        q = _pending()
+        until = min(next_fetch, q[0].get('next', 0)) if q else next_fetch
+        for text, mid in listen(c, st.get('since'), max(until, time.time() + 5)):
             st['since'] = mid or st.get('since')
             save_state(st)
             parts = text.split()

@@ -13,6 +13,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 ?>
 <div id="fundus-admin" class="section">
 	<h2>Fundus</h2>
+	<?php $in = $_['installed'] ?? []; if (($in['version'] ?? '') !== '') { ?>
+	<p class="settings-hint" id="fundus-installed"><?php p($in['at'] !== '' ? $l->t('Installed: version %1$s on %2$s', [$in['version'], $in['at']]) : $l->t('Installed: version %s', [$in['version']])); ?></p>
+	<?php } ?>
 	<?php if (!empty($_['all'])) { ?>
 	<div id="fundus-all" data-all="<?php p((string)json_encode($_['all'])); ?>">
 		<h3><?php p($l->t('All users')); ?></h3>

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.1 — 2026-12-08
+
+- Deploy service: a message ntfy does not take (connection reset) is no longer lost – it is tried again after 10 s, then kept and sent after 1 minute and then every 5 minutes, in the right order.
+- Administration settings → Fundus show the installed version and when it was installed.
+
 ## 1.1.2.0 — 2026-12-08
 
 - Version 1.1.2: everything since 1.1.1.0 – e-mail search and viewer (HTML/text, pictures, attachments in Fundus' own viewer, deletions followed), shared folders in search, fair text recognition across users with repair of broken PDFs, settings for place names and album covers per user, verified GitHub releases.

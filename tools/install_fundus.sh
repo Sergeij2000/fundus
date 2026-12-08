@@ -198,6 +198,8 @@ step "app:enable (creates the tables the first time; a database update can take 
 occ app:enable fundus || fail "app:enable failed"
 V_NOW="$(occ app:list --output=json 2>/dev/null | grep -o '"fundus":"[^"]*"' | head -1 | sed 's/.*:"\(.*\)"/\1/')"
 if [ -n "$V_NOW" ]; then ok "active, Nextcloud reports v$(vtxt "$V_NOW")"; else ok "active"; fi
+# when it was installed – shown in Administration settings → Fundus (1.1.2.1)
+occ config:app:set fundus installed_at --value="$(date +%s)" >/dev/null 2>&1 || true
 # PHP keeps compiled code in memory (OPcache). Without a restart the web server may go on
 # running the OLD app code for a long time, while occ (and the database) already use the new one.
 step "restart PHP so the new version also runs in the browser …"
