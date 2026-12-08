@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.6 — 2026-12-08
+
+- INSTALL.md and the deploy setup: on the iPhone the ntfy web app (ntfy.sh/app on the Home Screen) is recommended instead of the App Store app, which shows messages late; do not reserve the topic, or the server gets "403 forbidden".
+
 ## 1.1.2.5 — 2026-12-08
 
 - Third test release for notifications through the ntfy web app (no change in the app).

@@ -191,7 +191,16 @@ left over, the build stops.
    (regular installation: `…/apps/fundus/tools/deploy/…`). The script shows
    - the **public key** → add it on GitHub in `fundus-deploy` under Settings → Deploy keys,
      do **not** tick "Allow write access";
-   - the **ntfy topic** → subscribe to it in the ntfy app on the iPhone.
+   - the **ntfy topic** → subscribe to it on the iPhone.
+
+   **iPhone: use the ntfy web app, not the ntfy app from the App Store.** The App Store app often shows
+   messages late or only after a second tap. Instead open **ntfy.sh/app** in Safari, add it with
+   Share → Add to Home Screen, start it from there, subscribe to the topic (server ntfy.sh) and allow
+   notifications. The pushes then come through Apple's web push, also when the web app is closed;
+   its list only catches up when you open it. No account is needed.
+   **Do not reserve the topic** (account menu in the web app): a reserved topic refuses anonymous
+   messages, the server then gets "403 forbidden" and nothing arrives. Messages that could not be
+   sent are kept and sent again every 5 minutes.
 
 Then: Claude says "ready", within about a minute the iPhone gets "Fundus vX ready" with "Update <old> -> <new>", the changes and the button
 **Update & Install**. One tap – the server installs within about 15 seconds and reports the result.
@@ -584,4 +593,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.2.5
+Stand: v1.1.2.6

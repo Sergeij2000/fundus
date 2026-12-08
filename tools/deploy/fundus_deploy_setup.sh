@@ -108,7 +108,8 @@ echo "   do NOT tick \"Allow write access\":"
 echo
 cat "$ETC/deploy_key.pub"
 echo
-echo "2) Subscribe to this topic in the ntfy app on the iPhone (server: $NTFY):"
+echo "2) Subscribe to this topic on the iPhone (server: $NTFY) – best in the ntfy web app: ntfy.sh/app in Safari,"
+echo "   Share -> Add to Home Screen; allow notifications; do NOT reserve the topic:"
 echo
 echo "   $TOPIC"
 echo
