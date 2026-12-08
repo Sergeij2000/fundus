@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.0 — 2026-12-08
+
+- Version 1.1.2: everything since 1.1.1.0 – e-mail search and viewer (HTML/text, pictures, attachments in Fundus' own viewer, deletions followed), shared folders in search, fair text recognition across users with repair of broken PDFs, settings for place names and album covers per user, verified GitHub releases.
+
 ## 1.1.1.141 — 2026-12-08
 
 - Test release for the verified release commit (no change in the app).
