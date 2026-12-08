@@ -65,7 +65,7 @@ In English or German:
 
 ### Filter
 
-- The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: newest first.
+- The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: **newest first, names on top** – files with the search words in their name or title (a mail: its subject) come first, then all others, each newest first.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
 
 <a id="fh-list"></a>

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.8 — 2026-12-08
+
+- New search order "Newest first, names on top", now preset and chosen by "Reset": files with all search words in their name or title (a mail: its subject) come first, then all others – each newest first. Without search words it is simply newest first. App and Nextcloud page; help updated.
+
 ## 1.1.2.7 — 2026-12-08
 
 - Search order: preset and after "Reset" (filter, Fundus sign) is now "Newest first" instead of "Best match" – in the app and on the Nextcloud page. Help updated.

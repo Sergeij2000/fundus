@@ -214,7 +214,13 @@ class SearchService {
 		$q = trim((string)($p['q'] ?? ''));
 		$limit = max(1, min(100, (int)($p['limit'] ?? 30)));
 		$offset = max(0, (int)($p['offset'] ?? 0));
-		$sort = in_array($p['sort'] ?? '', ['score', 'date', 'date_asc', 'name', 'name_desc'], true) ? $p['sort'] : 'score';
+		$sort = in_array($p['sort'] ?? '', ['score', 'date', 'date_asc', 'name', 'name_desc', 'smart'], true) ? $p['sort'] : 'score';
+		// "Newest first, name hits on top" (1.1.2.8, Jo): everywhere newest first, only at the end the hits
+		// with the words in their name or title move up (nameFirst)
+		$smart = $sort === 'smart';
+		if ($smart) {
+			$sort = 'date';
+		}
 		$capped = false;
 		// music (1.1.0.73): "Artist" and "Album" list albums; an album opened like a folder shows its songs
 		$music = in_array('audio', $kindsAsked, true);
@@ -463,6 +469,9 @@ class SearchService {
 			'name_desc' => usort($hits, fn ($a, $b) => strnatcasecmp($b['name'], $a['name'])),
 			default => $hits = $this->literalFirst($hits, $words),
 		};
+		if ($smart) {
+			$hits = $this->nameFirst($hits, $words);
+		}
 		// Filter "Pinned": pinned entries at the top of the list (1.1.0.27/29), among themselves in the
 		// chosen order too (usort and the filters keep the order: a stable split)
 		if ($this->pinFirst) {
@@ -1530,6 +1539,36 @@ class SearchService {
 		}
 		$t = strtotime($s . ($endOfDay ? ' 23:59:59' : ' 00:00:00'));
 		return $t === false ? null : $t;
+	}
+
+	/**
+	 * "Newest first, name hits on top" (1.1.2.8): the hits with all typed words in their name or title
+	 * (a mail: its subject) first, then the rest – each group keeps its order (newest first).
+	 */
+	private function nameFirst(array $hits, array $words): array {
+		$words = array_values(array_filter($words, fn ($w) => strpbrk($w, '*?') === false));
+		if ($words === [] || count($hits) < 2) {
+			return $hits;
+		}
+		$res = array_map(fn ($w) => '/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . '/iu', $words);
+		$top = [];
+		$rest = [];
+		foreach ($hits as $h) {
+			$text = $h['name'] . "\n" . ($h['title'] ?? '');
+			$all = true;
+			foreach ($res as $re) {
+				if (!preg_match($re, $text)) {
+					$all = false;
+					break;
+				}
+			}
+			if ($all) {
+				$top[] = $h;
+			} else {
+				$rest[] = $h;
+			}
+		}
+		return array_merge($top, $rest);
 	}
 
 	/** How many hits (best first) get their contents checked for the word as typed. */
