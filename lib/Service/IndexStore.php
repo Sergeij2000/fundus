@@ -1056,6 +1056,7 @@ class IndexStore {
 		}
 		$note = trim((string)$note);
 		$map = [
+			'could not be opened' => 'Could not be opened (several tries)',
 			'too large' => 'Too large to read',
 			'gave up' => 'Reading broke off several times',
 			'pdf library not installed' => 'PDF reader missing on the server',
@@ -1233,6 +1234,40 @@ class IndexStore {
 	}
 
 	/** @param int[] $fileIds */
+	/**
+	 * Entries waiting for their content to be read that no queue entry will ever read (1.1.2.20, Jo:
+	 * 18 000 such files; the list counted them as done, the admin page as open): file id and owner.
+	 * @return list<array{file_id:int,owner:string}>
+	 */
+	public function stuckPending(int $limit = 50000): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('d.file_id', 'd.owner')->from('fundus_docs', 'd')
+			->leftJoin('d', 'fundus_queue', 'q', $qb->expr()->eq('q.file_id', 'd.file_id'))
+			->where($qb->expr()->eq('d.status', $qb->createNamedParameter(self::STATUS_PENDING, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('q.file_id'))
+			->andWhere($qb->expr()->lt('d.file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))
+			->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$out = [];
+		while ($row = $r->fetch()) {
+			$out[] = ['file_id' => (int)$row['file_id'], 'owner' => (string)$row['owner']];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** Status and reason at once – e.g. "could not be opened" (1.1.2.20). @param int[] $fileIds */
+	public function setStatusNote(array $fileIds, int $status, string $note): void {
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')
+				->set('status', $qb->createNamedParameter($status, IQueryBuilder::PARAM_INT))
+				->set('note', $qb->createNamedParameter($note))
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->executeStatement();
+		}
+	}
+
 	public function setStatusMany(array $fileIds, int $status): void {
 		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
 			$qb = $this->db->getQueryBuilder();

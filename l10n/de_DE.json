@@ -273,6 +273,7 @@
         "Not read": "Nicht gelesen",
         "Too large to read": "zu groß zum Lesen",
         "Reading broke off several times": "Lesen brach mehrmals ab",
+        "Could not be opened (several tries)": "Ließ sich nicht öffnen (mehrere Versuche)",
         "PDF reader missing on the server": "PDF-Leser fehlt auf dem Server",
         "PHP extension zip missing on the server": "PHP-Erweiterung zip fehlt auf dem Server",
         "PHP extension exif missing on the server": "PHP-Erweiterung exif fehlt auf dem Server",

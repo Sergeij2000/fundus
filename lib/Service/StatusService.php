@@ -76,6 +76,15 @@ class StatusService {
 		];
 	}
 
+	/** Contents still to be read by the index (the admin page's measure); 0 when unknown. */
+	private function openContent(array $heavy): int {
+		$p = $heavy['progress'] ?? null;
+		if (!is_array($p)) {
+			$p = $this->progress(null);
+		}
+		return max(0, (int)($p['contentTotal'] ?? 0) - (int)($p['contentDone'] ?? 0));
+	}
+
 	/** Counts younger than this are reused (they cost a pass over the index and the file list). */
 	private const SNAP_TTL = 30;
 
@@ -141,7 +150,9 @@ class StatusService {
 			'queue' => $queue,
 			// A few files waiting is everyday business (just saved or changed, read in the next
 			// background run): no progress display for that – it looked like a hang at 99 %.
-			'settled' => $queue <= self::SETTLED,
+			// … but only when the index agrees (1.1.2.20, Jo): files marked as still to be read count too –
+			// the app showed "done" while the admin page (which counts those) showed 94 %
+			'settled' => $queue <= self::SETTLED && $this->openContent($heavy) <= self::SETTLED,
 			// (no count of all users' queue for a user: unused, and it told about other users' activity)
 			'queueNames' => $this->queue->count($uid, QueueService::STAGE_NAME),
 			'queueContent' => $this->queue->count($uid, QueueService::STAGE_CONTENT),

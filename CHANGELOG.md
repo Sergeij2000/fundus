@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.20 — 2026-12-08
+
+- Files left "content still to be read" with nothing in the queue to read them (Jo: about 18 000) are found and queued again – once an hour, in the background.
+- A file that cannot be opened after its tries no longer stays waiting for ever: it is marked "could not be opened (several tries)" and listed with the failed files.
+- The app's progress counts like the admin page: "done" only when the index has nearly nothing left to read, not just the queue.
+
 ## 1.1.2.19 — 2026-12-08
 
 - Every link opened from the app stays in the app (clips, mails, a photo's details, the account sheet): one way for all links. The share button's new "Open in the browser" (and "Send the link") is the only way out.

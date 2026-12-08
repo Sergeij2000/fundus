@@ -141,6 +141,7 @@ class Indexer {
 			$this->logger->warning('Fundus: tidying up excluded entries failed', ['exception' => $e]);
 		}
 		$this->requeueMissingOnce();
+		$this->requeueStuck();
 		$this->retryPdfsOnce();
 		$this->formTextPdfsOnce();
 		$this->emptyTitlesOnce();
@@ -475,7 +476,16 @@ class Indexer {
 					$this->indexFile($node, $uid, false, true);
 				}
 			} catch (\Throwable $e) {
-				// cannot be opened: an existing entry stays as it is
+				// cannot be opened: the entry keeps its name, but no longer counts as waiting (1.1.2.20 –
+				// before it stayed "waiting" for ever with nothing in the queue to read it)
+				try {
+					$d = $this->store->getDoc($fileId);
+					if ($d !== null && (int)$d['status'] === IndexStore::STATUS_PENDING) {
+						$this->store->setStatusNote([$fileId], IndexStore::STATUS_FAILED, 'could not be opened');
+					}
+				} catch (\Throwable $e2) {
+					// the next check finds it again
+				}
 			}
 			return 'gave-up';
 		}
@@ -812,6 +822,33 @@ class Indexer {
 	 * One-time repair (1.0.0.55): queues every home file without an index entry again – the
 	 * entries the old resolve() dropped by mistake. Later versions can bump the key to repeat it.
 	 */
+	/**
+	 * Files marked "content still to be read" with nothing in the queue to read them (1.1.2.20, Jo):
+	 * queued again – at most once an hour (one look at the index). A file that cannot be opened ends,
+	 * after its tries, as "could not be opened" instead of waiting for ever.
+	 */
+	private function requeueStuck(): void {
+		$key = 'stuck_check';
+		$last = (int)$this->config->getAppValue('fundus', $key, '0');
+		if (time() - $last < 3600) {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, (string)time());
+		try {
+			$rows = $this->store->stuckPending();
+			if ($rows === []) {
+				return;
+			}
+			$prev = $this->queue->origin;
+			$this->queue->origin = 'stuck';
+			$n = $this->queue->enqueueMany($rows);
+			$this->queue->origin = $prev;
+			$this->logger->info('Fundus: ' . $n . ' files waiting for their content without a queue entry – queued again');
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: looking for files left waiting failed: ' . $e->getMessage());
+		}
+	}
+
 	private function requeueMissingOnce(): void {
 		$key = 'missing_requeued';
 		if ($this->config->getAppValue('fundus', $key, '') === '1') {
