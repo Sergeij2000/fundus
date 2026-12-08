@@ -322,7 +322,8 @@ class MailService {
 		$n = 0;
 		try {
 			foreach ($this->rows($onlyUid) as $a) {
-				if ((int)$a['enabled'] !== 1 || microtime(true) > $deadline) {
+				// every account at least for its deletions (1.1.1.139) – a little past the time, they are quick
+				if ((int)$a['enabled'] !== 1 || microtime(true) > $deadline + 60) {
 					continue;
 				}
 				$n += $this->syncAccount($a, $deadline);
@@ -363,11 +364,20 @@ class MailService {
 					$this->purgeBox((int)$b['id']);
 				}
 			}
+			// first every folder's deletions (cheap: one list of numbers per folder), then the new and
+			// older mails as far as the time goes (1.1.1.139): a mail deleted in any folder leaves Fundus
+			// at the next run, even while a large folder is still being read
+			$ready = [];
 			foreach ($chosen as $raw) {
-				if (!isset($byRaw[$raw]) || microtime(true) > $deadline) {
-					continue;
+				if (isset($byRaw[$raw]) && microtime(true) < $deadline + 60) {
+					$ready[] = $this->pruneBox($c, $a, $byRaw[$raw]);
 				}
-				$n += $this->syncBox($c, $a, $byRaw[$raw], $deadline);
+			}
+			foreach ($ready as $r) {
+				if (microtime(true) > $deadline) {
+					break;
+				}
+				$n += $this->fillBox($c, $a, $r, $deadline);
 			}
 			$this->setState($id, ['error' => null, 'errorAt' => null, 'lastSync' => time()]);
 		} catch (ImapException $e) {
@@ -393,7 +403,7 @@ class MailService {
 	 * all are in – so the newest mails can be found first. Mails gone from the server leave the
 	 * index; a new UIDVALIDITY (the server renumbered the folder) starts the folder anew.
 	 */
-	private function syncBox(ImapClient $c, array $a, array $folder, float $deadline): int {
+	private function pruneBox(ImapClient $c, array $a, array $folder): array {
 		$acctId = (int)$a['id'];
 		$info = $c->examine($folder['raw']);
 		$box = null;
@@ -434,11 +444,22 @@ class MailService {
 			$low = $top + 1;
 		}
 		$this->saveBox($boxId, ['total' => count($uids), 'top' => $top, 'low' => $low]);
+		return ['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low];
+	}
+
+	/** The second half of a folder's run: its new mails, then older ones, as far as the time goes. */
+	private function fillBox(ImapClient $c, array $a, array $r, float $deadline): int {
+		['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low] = $r;
 		$label = (string)$a['label'];
 		$path = '/' . $label . '/' . self::displayFolder($folder);
 		$n = 0;
-		// new mails (above top), oldest of them first
-		$new = array_values(array_filter($uids, fn ($u) => $u > $top && !isset($known[$u])));
+		if (!array_filter($uids, fn ($u) => !isset($known[$u]))) {
+			return 0;   // nothing new in this folder
+		}
+		$c->examine($folder['raw']);   // the other folders were opened meanwhile
+		// new mails (above top) – and ones between low and top not in the index (marked deleted
+		// before, now not any more) –, oldest of them first
+		$new = array_values(array_filter($uids, fn ($u) => $u >= $low && !isset($known[$u])));
 		foreach (array_chunk($new, self::BATCH) as $chunk) {
 			if (microtime(true) > $deadline) {
 				return $n;

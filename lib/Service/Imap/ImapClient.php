@@ -128,9 +128,13 @@ class ImapClient {
 		return $out;
 	}
 
-	/** @return int[] all message UIDs of the opened mailbox, ascending */
+	/**
+	 * @return int[] the message UIDs of the opened mailbox, ascending – without those marked deleted
+	 * (1.1.1.139: a mail deleted in a client that only marks it leaves Fundus at once, not only when
+	 * the client removes it for good)
+	 */
 	public function allUids(): array {
-		$r = $this->command('UID SEARCH ALL');
+		$r = $this->command('UID SEARCH UNDELETED');
 		$out = [];
 		foreach ($r['untagged'] as $u) {
 			if (preg_match('/^\* SEARCH\b(.*)$/i', $u['line'], $m)) {
