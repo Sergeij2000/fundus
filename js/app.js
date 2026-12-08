@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.17';
+	const VERSION = '1.1.2.18';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1898,7 +1898,10 @@
 	 * in the viewer, with its back / close button to the list, as a map or a link of a clip does.
 	 */
 	function openInNextcloud(h) {
-		openWeb(D.root + '/index.php/f/' + h.fileId, h);
+		// its folder with the file marked (1.1.2.18): "/f/<id>" asks Nextcloud to open the file, and a file
+		// Nextcloud cannot show opens with its details panel – in the narrow app window that is the page
+		const dir = h.path ? (dirOf(h.path) || '/') : '';
+		openWeb(D.root + (dir ? '/index.php/apps/files/files/' + h.fileId + '?dir=' + encodeURIComponent(dir) : '/index.php/f/' + h.fileId), h);
 	}
 	/**
 	 * A web page inside the app (1.1.2.16): Nextcloud's own pages (same server) and the map of a photo's
@@ -1953,32 +1956,55 @@
 	 * is narrow in the app. Nextcloud builds it after loading, so it is looked for for a few seconds.
 	 */
 	function ncSidebarOff(fr) {
-		let n = 0;
-		const t = setInterval(() => {
-			n++;
-			let w = null;
+		// 1.1.2.18: watched until the reader does something in the page (then it is theirs) or 20 s are over –
+		// 1.1.2.17 looked only 4.5 s, a slow Nextcloud opened the panel later
+		let w;
+		let doc;
+		try {
+			w = fr.contentWindow;
+			doc = w.document;
+		} catch (e) {
+			return;   // another server's page
+		}
+		if (!doc || !doc.documentElement || fr.fxSidebarWatch) {
+			return;
+		}
+		fr.fxSidebarWatch = true;
+		let mine = false;
+		const close = () => {
+			if (mine) {
+				return;
+			}
+			const sb = doc.querySelector('.app-sidebar, #app-sidebar-vue, aside.app-sidebar');
+			if (!sb || sb.offsetParent === null) {
+				return;
+			}
 			try {
-				w = fr.contentWindow;
-				const sb = w && w.OCA && w.OCA.Files && w.OCA.Files.Sidebar;
-				const open = w && w.document.querySelector('.app-sidebar');
-				if (open) {
-					n = Math.max(n, 24);   // closed: watched one more second (Nextcloud may open it once more), then left to the reader
-					if (sb && typeof sb.close === 'function') {
-						sb.close();
-					} else {
-						const x = w.document.querySelector('.app-sidebar__close');
-						if (x) {
-							x.click();
-						}
-					}
+				const api = w.OCA && w.OCA.Files && w.OCA.Files.Sidebar;
+				if (api && typeof api.close === 'function') {
+					api.close();
+					return;
 				}
 			} catch (e) {
-				n = 99;   // another server's page: nothing to do
+				// the button below
 			}
-			if (n > 30) {
-				clearInterval(t);
+			const x = doc.querySelector('.app-sidebar__close, .app-sidebar-header__close, [aria-label="Close sidebar"], [aria-label="Seitenleiste schließen"]');
+			if (x) {
+				x.click();
 			}
-		}, 150);
+		};
+		const obs = new MutationObserver(close);
+		obs.observe(doc.documentElement, { childList: true, subtree: true });
+		const stop = () => {
+			obs.disconnect();
+			fr.fxSidebarWatch = false;
+		};
+		doc.addEventListener('pointerdown', () => {
+			mine = true;   // the reader's own clicks: a panel opened now stays
+			stop();
+		}, { capture: true, once: true });
+		setTimeout(stop, 20000);
+		close();
 	}
 	/** A link to open: inside the app where it can (inAppUrl). True when taken. */
 	function openLinkInApp(u) {
@@ -5785,24 +5811,17 @@
 							const own = w.open.bind(w);
 							w.open = (u, t, ft) => (openLinkInApp(u) ? null : own(u, t, ft));
 							w.fxOpenHooked = true;
-							// such a link opens at once, without MiniMark's question "open in the browser?"
-							// (1.1.2.17, Jo): reading – a click; editing – ⌘/Ctrl-click, as MiniMark has it
-							w.addEventListener('click', (e) => {
-								const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-								if (!a || e.button !== 0 || !inAppUrl(a.getAttribute('href'))) {
-									return;
-								}
-								const sel = w.getSelection();
-								if (sel && !sel.isCollapsed) {
-									return;
-								}
-								if (a.isContentEditable && !(e.metaKey || e.ctrlKey)) {
-									return;   // a click to write in the link
-								}
-								e.preventDefault();
-								e.stopImmediatePropagation();
-								openLinkInApp(a.getAttribute('href'));
-							}, true);
+							// such a link opens at once, without MiniMark's question "open in the browser?" (1.1.2.18,
+							// Jo): MiniMark's openLink() asks before it opens. Its script is a classic one, so the
+							// function is a property of its window and every call goes through it – taken here
+							// first. (1.1.2.17 listened for the click; MiniMark's own listener comes first, the
+							// question came anyway.)
+							if (typeof w.openLink === 'function') {
+								const ownLink = w.openLink;
+								w.openLink = function (href) {
+									return openLinkInApp(href) ? undefined : ownLink.apply(this, arguments);
+								};
+							}
 						}
 					} catch (e) {
 						// another page in the frame: as before
@@ -8096,7 +8115,7 @@
 			pulling = false;
 			cancelAnimationFrame(wheelAnim);
 			wheelAnim = 0;
-			if (y < HOLD || busy) {
+			if (Math.max(y, stiff(raw)) < HOLD || busy) {   // the wheel's pull counts where it points, not where the glide is
 				await spring(0);
 				ptr.classList.remove('fa-ptr-on');
 				return;
@@ -8155,38 +8174,58 @@
 		ul.addEventListener('touchend', touchEnd);
 		ul.addEventListener('touchcancel', touchEnd);
 		// the trackpad or the wheel (computer): a gesture is a run of wheel events without a pause; its
-		// steps come in bursts, so the page glides towards where they point instead of jumping
+		// steps come in bursts, so the page glides towards where they point instead of jumping.
+		// Lifting the fingers (1.1.2.18, Jo – the page stayed down a while, then sprang): a Mac goes on
+		// sending the swing ("momentum") as ever smaller steps, without a pause – a gesture that only
+		// fades counts as let go at its first fading steps, and its swing is not a pull any more.
 		let wLast = 0;
 		let wOk = false;
 		let wEnd = 0;
+		let wPrev = 0;
+		let wFall = 0;
+		let wPeak = 0;
 		const glide = () => {
 			const to = stiff(raw);
-			const v = y + (to - y) * 0.35;
+			const v = y + (to - y) * 0.25;
 			paint(Math.abs(to - v) < 0.3 ? to : v);
 			wheelAnim = pulling && Math.abs(to - y) > 0.3 ? requestAnimationFrame(glide) : 0;
+		};
+		const wheelLetGo = () => {
+			clearTimeout(wEnd);
+			wOk = false;
+			letGo();
 		};
 		document.addEventListener('wheel', (e) => {
 			const now = Date.now();
 			const fresh = now - wLast > 250;
 			wLast = now;
+			const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
 			if (fresh) {
-				wOk = !busy && atTop() && e.deltaY < 0 && e.target instanceof Node && body.contains(e.target);
+				wOk = !busy && atTop() && d < 0 && e.target instanceof Node && body.contains(e.target);
+				wPrev = 0;
+				wFall = 0;
+				wPeak = 0;
 			}
 			if (!wOk || Math.abs(e.deltaX) > Math.abs(e.deltaY) || window.scrollY > 0) {
+				return;
+			}
+			const m = Math.abs(d);
+			wPeak = Math.max(wPeak, m);
+			wFall = d < 0 && m < wPrev ? wFall + 1 : 0;
+			wPrev = m;
+			if (pulling && wFall >= 3 && m < wPeak * 0.6) {
+				wheelLetGo();   // only fading now: the fingers are off
 				return;
 			}
 			if (!pulling) {
 				start();
 			}
-			raw = Math.max(0, raw - (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) * 0.6);
+			raw = Math.max(0, raw - d * 0.45);
 			if (!wheelAnim) {
 				wheelAnim = requestAnimationFrame(glide);
 			}
 			clearTimeout(wEnd);
-			wEnd = setTimeout(() => {
-				wOk = false;
-				letGo();
-			}, 180);   // the fingers lifted (no more events): let go
+			wEnd = setTimeout(wheelLetGo, 160);   // no more events: let go
 		}, { passive: true });
 	}
 

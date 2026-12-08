@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.18 — 2026-12-08
+
+- Pull to refresh on a trackpad: the moment the fingers lift, the page springs back in one move. (A Mac keeps sending the swing after lifting; it was taken as pulling on, so the page stayed down about a second.) The pull follows the fingers more calmly.
+- Links in a clip to a map or a Nextcloud page really open without MiniMark's question now (1.1.2.17 did not: MiniMark answers the click first). Other links ask as before.
+- A file Nextcloud has to show opens in its folder with the file marked, without the details panel; a panel Nextcloud opens later anyway is closed too (watched until you click in the page).
+
 ## 1.1.2.17 — 2026-12-08
 
 - Pull to refresh: let go and the page springs back up in one move – no stop at the spinner; the loading shows in the count line. The pull is a little stiffer.
