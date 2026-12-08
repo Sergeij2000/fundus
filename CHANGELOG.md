@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.12 — 2026-12-08
+
+- Mail account: pulling the folder list down (touch) fetches it anew; a spinner above the list shows while the list is fetched – also after "Fetch folder list". Help updated.
+
 ## 1.1.2.11 — 2026-12-08
 
 - Personal settings → mail account: the button "Test connection" is now called "Fetch folder list" – that is what it does. Help updated.
