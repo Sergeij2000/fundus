@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.137 — 2026-12-07
+
+- Text recognition: PDFs whose pages Ghostscript cannot draw ("Ghostscript rasterizing failed") get further tries – another drawing program where ocrmypdf has one, going on over single bad pages, and a copy repaired with qpdf (if installed).
+- E-mail: search words are marked in the HTML view too, and the app's find bar works there; opened from a search, the bar opens with the words in every view.
+
 ## 1.1.1.136 — 2026-12-07
 
 - Printing in Safari on a computer: no empty page after every page any more; the document is made ready first and "Print now" prints it with the next tap – Safari no longer asks "This website is trying to print".

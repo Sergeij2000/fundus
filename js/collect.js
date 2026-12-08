@@ -798,6 +798,18 @@
 					}
 					fit();
 					setTimeout(fit, 300);
+					// search words marked here too, the find bar works in the HTML view (1.1.1.137)
+					if (opts.highlightHtml) {
+						try {
+							const d = fr.contentDocument;
+							const st = d.createElement('style');
+							st.textContent = 'mark.fx-dm{background:#ffe066;color:inherit;border-radius:2px;padding:0 1px}mark.fx-dm.fa-mark-cur{background:#ff9f1a;outline:2px solid #ff9f1a}';
+							(d.head || d.documentElement).appendChild(st);
+							opts.highlightHtml(d);
+						} catch (e) {
+							// the frame is gone
+						}
+					}
 				});
 				if (m.images > 0 && !pictures.on) {
 					const bar = el('div', 'fx-mail-pics');
@@ -1415,7 +1427,67 @@
 			}
 			return found;
 		}
-		return { regex, into };
+		/**
+		 * The words marked in a page that is there already (a mail's HTML, 1.1.1.137): earlier marks of
+		 * this kind away, then every text node outside script / style split around the words.
+		 * Returns the <mark> elements in page order.
+		 */
+		function dom(root, words) {
+			root.querySelectorAll('mark.fx-dm').forEach((mk) => {
+				const p = mk.parentNode;
+				while (mk.firstChild) {
+					p.insertBefore(mk.firstChild, mk);
+				}
+				p.removeChild(mk);
+				p.normalize();
+			});
+			const found = [];
+			const re = regex(words);
+			if (!re) {
+				return found;
+			}
+			const doc = root.ownerDocument;
+			const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+				acceptNode: (n) => (n.parentNode && /^(SCRIPT|STYLE|TITLE|TEXTAREA)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+			});
+			const nodes = [];
+			let n;
+			while ((n = walker.nextNode())) {
+				nodes.push(n);
+			}
+			nodes.forEach((t) => {
+				const text = t.nodeValue;
+				re.lastIndex = 0;
+				let m;
+				let last = 0;
+				const frag = doc.createDocumentFragment();
+				let any = false;
+				while ((m = re.exec(text)) !== null) {
+					if (m[0].length === 0) {
+						re.lastIndex++;
+						continue;
+					}
+					any = true;
+					if (m.index > last) {
+						frag.appendChild(doc.createTextNode(text.slice(last, m.index)));
+					}
+					const mk = doc.createElement('mark');
+					mk.className = 'fx-dm';
+					mk.textContent = m[0];
+					frag.appendChild(mk);
+					found.push(mk);
+					last = m.index + m[0].length;
+				}
+				if (any) {
+					if (last < text.length) {
+						frag.appendChild(doc.createTextNode(text.slice(last)));
+					}
+					t.parentNode.replaceChild(frag, t);
+				}
+			});
+			return found;
+		}
+		return { regex, into, dom };
 	}());
 
 	/*

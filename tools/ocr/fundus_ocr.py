@@ -82,6 +82,45 @@ def run(cmd, timeout=30):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
+_help = {}
+
+
+def has_option(opt):
+    """Whether this ocrmypdf knows an option (its --help, asked once)."""
+    if 'text' not in _help:
+        try:
+            _help['text'] = run([OCR_BIN, '--help'], timeout=60).stdout or ''
+        except Exception:  # noqa: BLE001
+            _help['text'] = ''
+    return opt in _help['text']
+
+
+def render_failed(res):
+    """ocrmypdf could not turn a page into a picture (Ghostscript and the like)."""
+    t = (res.stderr or '').lower()
+    return 'rasteriz' in t or 'ghostscript' in t or 'render' in t and 'error' in t
+
+
+def second_tries(cmd, src, dst, d):
+    """Other ways for a PDF whose pages Ghostscript could not draw (1.1.1.137): another drawing
+    program (pypdfium, where ocrmypdf has it), going on over single bad pages, and a copy of the PDF
+    put right by qpdf. Yields (command, description)."""
+    if has_option('--rasterizer'):
+        yield cmd[:-2] + ['--rasterizer', 'pypdfium', src, dst], 'pypdfium'
+    if has_option('--continue-on-soft-render-error'):
+        yield cmd[:-2] + ['--continue-on-soft-render-error', src, dst], 'soft render errors'
+    if shutil.which('qpdf'):
+        fixed = os.path.join(d, 'fixed.pdf')
+        try:
+            r = run(['qpdf', '--decrypt', '--object-streams=disable', src, fixed], timeout=TIMEOUT)
+            if r.returncode in (0, 3) and os.path.isfile(fixed):   # 3: repaired with warnings
+                yield cmd[:-2] + [fixed, dst], 'repaired by qpdf'
+                if has_option('--continue-on-soft-render-error'):
+                    yield cmd[:-2] + ['--continue-on-soft-render-error', fixed, dst], 'repaired by qpdf, soft render errors'
+        except Exception:  # noqa: BLE001 - no repair then
+            pass
+
+
 def info():
     # asked by the admin page; the answer is kept for a minute
     if _cache['info'] is not None and time.time() - _cache['t'] < 60:
@@ -175,6 +214,13 @@ def worker():
             cmd += [src, dst]
             try:
                 res = run(cmd, timeout=TIMEOUT)
+                if res.returncode != 0 and render_failed(res):
+                    for alt, how in second_tries(cmd, src, dst, d):
+                        res2 = run(alt, timeout=TIMEOUT)
+                        if res2.returncode == 0 and os.path.isfile(dst):
+                            res = res2
+                            st['how'] = how   # which way worked, for the log
+                            break
                 if res.returncode == 0 and os.path.isfile(dst):
                     st.update(state='done')
                 else:
@@ -186,10 +232,11 @@ def worker():
                 st.update(state='failed', error='failed', detail=str(e)[:400])
             st['t_done'] = time.time()
             with lock:
-                try:
-                    os.remove(src)
-                except OSError:
-                    pass
+                for f in (src, os.path.join(d, 'fixed.pdf')):
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
                 cur = read_state(jid)
                 if cur is not None and cur.get('forget'):
                     shutil.rmtree(d, ignore_errors=True)   # Fundus gave it up meanwhile
