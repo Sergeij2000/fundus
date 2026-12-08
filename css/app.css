@@ -2275,3 +2275,11 @@ span.fx-mail-pill { cursor: default; }
 	padding: 8px 14px; border-radius: 10px; background: rgba(30, 30, 30, .82); color: #fff; font-size: 13px; text-align: center;
 	pointer-events: none; transition: opacity .6s; z-index: 2; }
 .fa-web-tip.fa-web-tip-off { opacity: 0; }
+
+/* a light strip below the mini player and the big player on the iPad (1.1.2.21, Jo: with a short list –
+   an album of one title): the bars and the player now reach on below their box (a shadow of their own
+   colour, outside the screen when all is well), and the player's page is dark all the way down */
+.fa-mini { box-shadow: 0 60vh 0 0 #232323; }
+.fa-viewer:has(> .fa-viewer-frame.fa-viewer-audio),
+.fa-viewer:has(> .fa-viewer-frame.fa-viewer-video),
+.fa-viewer:has(> .fa-viewer-frame.fa-viewer-image) { background: #111111; box-shadow: 0 60vh 0 0 #111111; }

@@ -164,7 +164,6 @@ Musik (MP3, M4A, FLAC, OGG/Opus) zeigt in der Liste und beim Abspielen ihr Album
 - Unter dem Schalter steht, wie viele Cover geladen sind, wie viele Alben **ohne Treffer** blieben und wie viele noch offen sind. Während der Suche zeigt der Fortschrittsbalken oben eine Zeile „Albumcover-Suche“.
 - Ein Tipp auf „ohne Treffer“ zeigt diese Alben, jeweils mit der nächsten Antwort der Dienste (z. B. „Apple: Interpret · Titel“). Passt sie, übernimmt **Übernehmen** das Bild (etwa eine Sekunde je Album). **Neu suchen** fragt sofort noch einmal (z. B. nach korrigierten Tags), **Ausschließen** (zweimal tippen) nimmt ein Album aus der Suche; unter „ausgeschlossen“ holst du es zurück. **Alle neu suchen** nimmt alle Alben ohne Treffer auf einmal wieder auf; sie zählen dann als offen und werden in den nächsten Minuten neu abgefragt.
 - Antwortet bei einem Album dreimal kein Dienst, zählt es als „ohne Treffer“. Wird die Suche verbessert, kommen solche Alben von selbst noch einmal dran.
-- Unter einem geholten Cover steht im Player „Cover aus dem Internet · entfernen“: zweimal tippen entfernt ein falsches Cover, und für dieses Album wird nicht mehr gesucht.
 
 <a id="fh-collect"></a>
 

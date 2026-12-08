@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.21 — 2026-12-08
+
+- Music bar and big player on an album with a single song: no white strip below them any more on the iPad (the dark background reaches past the bottom edge). Not yet checked on a device.
+- The note "Cover from the internet · remove" under a fetched cover is gone from the big player.
+- The app no longer grows slower while you browse albums with music playing: each page of the viewer lets go of its music players, listeners and timers when you leave it; a player that is replaced lets go of its file; list rows that are gone are no longer watched.
+- "One door": helpers the app and the Nextcloud page each had their own copy of (fitting, copying, scroll position, folder of a path …) now exist once, shared by both.
+
 ## 1.1.2.20 — 2026-12-08
 
 - Files left "content still to be read" with nothing in the queue to read them (Jo: about 18 000) are found and queued again – once an hour, in the background.

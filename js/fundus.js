@@ -1,6 +1,8 @@
 /* Fundus — search page. Plain JavaScript, no build step. */
 (function () {
 	'use strict';
+	// shared with the Nextcloud page (1.1.2.21, "one door"): one copy of these helpers, in collect.js
+	const { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore } = window.FundusUtil;
 
 	/*
 	 * iOS zooms the whole page when a text field with a small font gets the focus – also inside
@@ -17,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.20';
+	const VERSION = '1.1.2.21';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -144,69 +146,11 @@
 	const listSig = (d, p) => JSON.stringify([JSON.stringify(p), d.total, !!d.more, d.typeCounts || null, d.hits]);
 
 
-	/*
-	 * The list rebuilt for the same search (a quiet refresh): what is on screen stays where it is.
-	 * A row in the upper third is the anchor; after the rebuild the list moves so that this row is
-	 * at the same height again (rows above it may have gone, e.g. deleted). Before (1.0.4.57) the
-	 * place was set while the list was empty – the page jumped (Jo: deleting several quickly).
-	 */
-	function scrollBoxOf(n) {
-		for (let p = n.parentElement; p && p !== document.body; p = p.parentElement) {
-			const oy = getComputedStyle(p).overflowY;
-			if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) {
-				return p;
-			}
-		}
-		return document.scrollingElement || document.documentElement;
-	}
-	function listAnchor(ul) {
-		const box = scrollBoxOf(ul);
-		const third = window.innerHeight / 3;
-		for (const li of ul.children) {
-			if (!li.dataset.path || li.classList.contains('fx-swipe-gone')) {
-				continue;
-			}
-			const r = li.getBoundingClientRect();
-			if (r.bottom > third) {
-				return { box, path: li.dataset.path, top: r.top, y: box.scrollTop };
-			}
-		}
-		return { box, path: '', top: 0, y: box.scrollTop };
-	}
-	function listRestore(ul, a) {
-		a.box.scrollTop = a.y;   // first the old place (the list is full again now) …
-		const li = a.path ? [...ul.children].find((x) => x.dataset.path === a.path) : null;
-		if (li) {
-			a.box.scrollTop += li.getBoundingClientRect().top - a.top;   // … then the anchor row back to its height
-		}
-	}
 
-	/*
-	 * Text into the clipboard, at once (in the tap itself – iOS: a promise that ends after the page
-	 * went on to the shortcut download was lost, so no copy and no message). True when copied.
-	 */
-	function copyNow(v, where) {
-		let ok = false;
-		const ta = document.createElement('textarea');
-		ta.value = v;
-		ta.readOnly = true;
-		ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
-		// inside the dialog: outside a modal dialog nothing can be selected
-		(where || document.body).appendChild(ta);
-		try {
-			ta.select();
-			ta.setSelectionRange(0, v.length);
-			ok = document.execCommand('copy');
-		} catch (e) {
-			ok = false;
-		}
-		ta.remove();
-		if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
-			navigator.clipboard.writeText(v).catch(() => {});
-			ok = true;   // most likely – the message still says what was meant
-		}
-		return ok;
-	}
+
+
+
+
 
 	/*
 	 * Manage Fundus+: the Nextcloud address for the iOS shortcut (without https://). The copy sign
@@ -584,25 +528,7 @@
 
 	const TYPE_LABEL = { folder: 'DIR', album: 'ALB', clip: 'CLIP', pdf: 'PDF', office: 'DOC', text: 'TXT', code: 'CODE', image: 'IMG', video: 'VID', audio: 'AUD', mail: 'MAIL', other: '···' };
 
-	/** A clip without picture: a little page with its title and the start of its text instead of the badge. */
-	function miniPage(h, cls) {
-		const pg = document.createElement('span');
-		pg.className = 'fx-page ' + cls;
-		pg.setAttribute('aria-hidden', 'true');
-		const t = document.createElement('span');
-		t.className = 'fx-page-t';
-		const title = h.title || h.name.replace(/\.[^.]+$/, '');
-		t.textContent = title;
-		const x = document.createElement('span');
-		x.className = 'fx-page-x';
-		let lead = (h.lead || '').replace(/[*_#>`]+/g, '').replace(/\s+/g, ' ').trim();   // no Markdown marks
-		if (lead.toLowerCase().startsWith(title.toLowerCase())) {
-			lead = lead.slice(title.length).trim();   // the text starts with its heading
-		}
-		x.textContent = lead;
-		pg.append(t, x);
-		return pg;
-	}
+
 
 	/* Pin in MiniMark's head: the user's own mark in Fundus (as in the app's viewer). */
 	const pinState = { id: 0, seq: 0 };
@@ -1521,54 +1447,8 @@
 		el.mmAsk.showModal();
 	}
 
-	// Shorten a path in the middle of its file name so the whole line fits its box ("/A/B/Long na…me.md").
-	// Kept on the element; fitted again whenever the box changes its width.
-	const fitObs = typeof ResizeObserver === 'function'
-		? new ResizeObserver((list) => list.forEach((e) => e.target.querySelectorAll('[data-fit]').forEach(fitNow)))
-		: null;
-	function fitPath(node, text) {
-		node.dataset.fit = String(text || '');
-		node.title = node.dataset.fit;
-		if (fitObs && node.parentElement && !node.parentElement.dataset.fitWatched) {
-			node.parentElement.dataset.fitWatched = '1';
-			fitObs.observe(node.parentElement);
-		}
-		fitNow(node);
-	}
-	function fitNow(node) {
-		const full = node.dataset.fit || '';
-		node.textContent = full;
-		if (node.clientWidth === 0 || node.scrollWidth <= node.clientWidth) {
-			return;
-		}
-		const cut = full.lastIndexOf('/') + 1;
-		const dir = full.slice(0, cut);
-		const name = full.slice(cut);
-		// shown with n characters left out of the middle of the name, or (when even a short name is
-		// too long) out of the middle of the whole line
-		const make = (n) => {
-			if (n <= name.length - 8) {
-				const keep = name.length - n;
-				const head = Math.ceil(keep / 2);
-				return dir + name.slice(0, head) + '…' + name.slice(name.length - (keep - head));
-			}
-			const keep = Math.max(full.length - n, 2);
-			const head = Math.ceil(keep / 2);
-			return full.slice(0, head) + '…' + full.slice(full.length - (keep - head));
-		};
-		let lo = 1;
-		let hi = full.length;
-		while (lo < hi) {
-			const mid = (lo + hi) >> 1;
-			node.textContent = make(mid);
-			if (node.scrollWidth <= node.clientWidth) {
-				hi = mid;
-			} else {
-				lo = mid + 1;
-			}
-		}
-		node.textContent = make(lo);
-	}
+
+
 
 	function mmLoad(url, name, id, path) {
 		mmState.id = id || 0;
@@ -1935,10 +1815,7 @@
 		window.FundusMarks.into(node, text, state.words.concat(extra || []));
 	}
 
-	function dirOf(path) {
-		const i = path.lastIndexOf('/');
-		return i > 0 ? path.slice(0, i) : '/';
-	}
+
 
 	/** Date and time of last change, e.g. "28.10.2019, 14:32" (browser language). */
 	function formatDate(ts) {
@@ -2143,58 +2020,7 @@
 		setFoldable(true);
 	}
 
-	/*
-	 * Between two real counts (the server counts at most every 30 s) the numbers keep moving
-	 * at the pace measured between the last two real changes – a forecast, corrected with every
-	 * real count. It never runs more than ~45 s ahead: a forecast that ran too far is pulled back
-	 * to that limit (before, one wrong pace stuck for good). Without change for 90 s it stops.
-	 */
-	function makeLive(render) {
-		const L = { real: null, t: 0, rate: 0, shown: 0, total: 0, timer: null, av: 0, at: 0 };
-		L.tick = () => {
-			if (L.real === null) {
-				return;
-			}
-			const cap = Math.min(L.total, L.real + L.rate * 45);
-			const est = Math.min(cap, L.real + (L.rate * (Date.now() - L.t)) / 1000);
-			L.shown = Math.max(L.real, Math.min(cap, Math.max(L.shown, est)));
-			render(Math.floor(Math.min(L.shown, L.total)), L.total);
-		};
-		L.set = (real, total) => {
-			const now = Date.now();
-			if (L.real === null || real < L.real) {
-				L.shown = real;
-				L.rate = 0;
-				L.t = now;
-				L.av = real;   // anchor for measuring the pace
-				L.at = now;
-			} else if (real > L.real) {
-				// The pace is measured over at least 20 s since the anchor: two counts that arrive
-				// almost together (status from a search and from the poll) would give an absurd pace.
-				if (now - L.at >= 20000) {
-					const r = (real - L.av) / ((now - L.at) / 1000);
-					L.rate = L.rate > 0 ? (L.rate + r) / 2 : r;
-					L.av = real;
-					L.at = now;
-				}
-				L.t = now;
-			} else if (now - L.t > 90000) {
-				L.rate = 0;   // nothing happened for a while: stand still
-			}
-			L.real = real;
-			L.total = total;
-			if (!L.timer) {
-				L.timer = setInterval(L.tick, 1000);
-			}
-			L.tick();
-		};
-		L.stop = () => {
-			clearInterval(L.timer);
-			L.timer = null;
-			L.real = null;
-		};
-		return L;
-	}
+
 
 	// The folded line shows the open job from the same moving count as its row, so both agree.
 	const progShort = { kind: '', left: '' };

@@ -164,7 +164,6 @@ Music (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, al
 - Under the switch you see how many covers are loaded, how many albums had **no match** and how many are still waiting. While covers are looked up, the progress bar at the top shows a row “Album cover search”.
 - A tap on “without a match” lists those albums, each with the closest answer of the services (e.g. “Apple: Artist · Title”). If it fits, **Take over** takes the picture (about a second per album). **Search again** asks once more right away (e.g. after you corrected the tags), **Exclude** (tap twice) leaves an album out of the search; under “excluded” you bring it back. **Search all again** takes all albums without a match back at once; they then count as waiting and are asked for again in the next minutes.
 - When no service answers for an album three times, it counts as “without a match”. When the search is improved, such albums are looked up once more by themselves.
-- Under a fetched cover the player shows “Cover from the internet · remove”: tap twice to remove a wrong cover, and that album is not looked up again.
 
 <a id="fh-collect"></a>
 
