@@ -65,7 +65,7 @@ In English or German:
 
 ### Filter
 
-- The **filter** narrows the list by kind, folder, tag and time span and sets the order.
+- The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: newest first.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
 
 <a id="fh-list"></a>

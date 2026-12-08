@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.7 — 2026-12-08
+
+- Search order: preset and after "Reset" (filter, Fundus sign) is now "Newest first" instead of "Best match" – in the app and on the Nextcloud page. Help updated.
+
 ## 1.1.2.6 — 2026-12-08
 
 - INSTALL.md and the deploy setup: on the iPhone the ntfy web app (ntfy.sh/app on the Home Screen) is recommended instead of the App Store app, which shows messages late; do not reserve the topic, or the server gets "403 forbidden".
