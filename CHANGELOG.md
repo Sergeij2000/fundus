@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.17 — 2026-12-08
+
+- Pull to refresh: let go and the page springs back up in one move – no stop at the spinner; the loading shows in the count line. The pull is a little stiffer.
+- A link in a clip to a map or a Nextcloud page opens in the app at once, without MiniMark's question "open in the browser?" (reading: a click; editing: ⌘/Ctrl-click).
+- A Nextcloud page in the app opens without the details panel beside the file.
+
 ## 1.1.2.16 — 2026-12-08
 
 - Pull to refresh in one piece: the page below the title bar follows the pull (finger or trackpad) and gets stiffer, the spinner turns in the gap; let go and it springs to the spinner's place, stays while the list loads – the old list stays in sight until the new one is there – and springs back.

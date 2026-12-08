@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.16';
+	const VERSION = '1.1.2.17';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1947,6 +1947,38 @@
 			return x.href;   // a page of this Nextcloud (not a file download, not Fundus itself)
 		}
 		return '';
+	}
+	/**
+	 * A Nextcloud page in the app opens the file's details beside it (1.1.2.17, Jo): closed – the page
+	 * is narrow in the app. Nextcloud builds it after loading, so it is looked for for a few seconds.
+	 */
+	function ncSidebarOff(fr) {
+		let n = 0;
+		const t = setInterval(() => {
+			n++;
+			let w = null;
+			try {
+				w = fr.contentWindow;
+				const sb = w && w.OCA && w.OCA.Files && w.OCA.Files.Sidebar;
+				const open = w && w.document.querySelector('.app-sidebar');
+				if (open) {
+					n = Math.max(n, 24);   // closed: watched one more second (Nextcloud may open it once more), then left to the reader
+					if (sb && typeof sb.close === 'function') {
+						sb.close();
+					} else {
+						const x = w.document.querySelector('.app-sidebar__close');
+						if (x) {
+							x.click();
+						}
+					}
+				}
+			} catch (e) {
+				n = 99;   // another server's page: nothing to do
+			}
+			if (n > 30) {
+				clearInterval(t);
+			}
+		}, 150);
 	}
 	/** A link to open: inside the app where it can (inAppUrl). True when taken. */
 	function openLinkInApp(u) {
@@ -5753,6 +5785,24 @@
 							const own = w.open.bind(w);
 							w.open = (u, t, ft) => (openLinkInApp(u) ? null : own(u, t, ft));
 							w.fxOpenHooked = true;
+							// such a link opens at once, without MiniMark's question "open in the browser?"
+							// (1.1.2.17, Jo): reading – a click; editing – ⌘/Ctrl-click, as MiniMark has it
+							w.addEventListener('click', (e) => {
+								const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+								if (!a || e.button !== 0 || !inAppUrl(a.getAttribute('href'))) {
+									return;
+								}
+								const sel = w.getSelection();
+								if (sel && !sel.isCollapsed) {
+									return;
+								}
+								if (a.isContentEditable && !(e.metaKey || e.ctrlKey)) {
+									return;   // a click to write in the link
+								}
+								e.preventDefault();
+								e.stopImmediatePropagation();
+								openLinkInApp(a.getAttribute('href'));
+							}, true);
 						}
 					} catch (e) {
 						// another page in the frame: as before
@@ -6078,7 +6128,10 @@
 			fr.title = h.title || h.name || 'Web';
 			fr.allow = 'clipboard-read; clipboard-write; fullscreen';
 			fr.src = h.webUrl;   // set before it goes in (Safari: no extra step in the history)
-			fr.addEventListener('load', () => spinOff(), { once: true });
+			fr.addEventListener('load', () => {
+				spinOff();
+				ncSidebarOff(fr);
+			});
 			box.appendChild(fr);
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
@@ -7982,9 +8035,9 @@
 	 * the finger on a phone; on a computer two fingers on the trackpad (or the wheel), a gesture that
 	 * begins at the top – the swing of a fast scroll up does not count.
 	 * In one piece (1.1.2.16, Jo – "a jerk show"): the whole page below the title bar moves with the
-	 * pull, getting stiffer the further it goes, the spinner turning in the gap; let go and it springs
-	 * to the spinner's place (or back), stays there while the list loads – the old list stays in sight,
-	 * the new one takes its place without a blank – and springs back up. Taps, sideways row swipes,
+	 * pull, getting stiffer the further it goes, the spinner turning in the gap. Let go and it springs
+	 * back up in one move (1.1.2.17, Jo: no stop on the way); the loading shows in the count line, the
+	 * old list stays in sight until the new one takes its place. Taps, sideways row swipes,
 	 * scrolling and an open sheet or viewer stay as they were. A window further down (A–Z bar) is not the top.
 	 */
 	function initPullRefresh() {
@@ -8000,7 +8053,7 @@
 		ptr.appendChild(document.createElement('span'));
 		body.insertBefore(ptr, body.firstChild);
 		const HOLD = 56;   // where the spinner stays while loading; also the mark to pass
-		const MAX = 150;   // the pull gets stiffer towards this
+		const MAX = 110;   // the pull gets stiffer towards this
 		let y = 0;          // shown offset
 		let raw = 0;        // the pull as made (before stiffening)
 		let pulling = false;
@@ -8026,7 +8079,7 @@
 					body.classList.remove('fa-ptr-spring');
 					ptr.classList.remove('fa-ptr-spring');
 					done();
-				}, 380);
+				}, 420);
 			});
 		});
 		let wheelAnim = 0;
@@ -8049,16 +8102,24 @@
 				return;
 			}
 			busy = true;
-			ptr.classList.add('fa-ptr-busy');
+			ptr.classList.add('fa-ptr-busy');   // it turns on while the page springs back
 			ptr.firstElementChild.style.transform = '';
-			await spring(HOLD);
+			const count = () => document.querySelector('#fa-chips .fa-count');
+			const back = spring(0).then(() => ptr.classList.remove('fa-ptr-busy', 'fa-ptr-on'));
+			const c0 = count();
+			if (c0) {
+				c0.classList.add('fa-count-busy');
+			}
 			const t0 = Date.now();
 			try {
 				await search(false, true);   // quietly: the list in sight stays until the new one is there
 			} finally {
 				await new Promise((r) => setTimeout(r, Math.max(0, 500 - (Date.now() - t0))));   // long enough to be seen
-				await spring(0);
-				ptr.classList.remove('fa-ptr-busy', 'fa-ptr-on');
+				const c = count();
+				if (c && !st.searching) {
+					c.classList.remove('fa-count-busy');
+				}
+				await back;
 				busy = false;
 			}
 		};
