@@ -2397,11 +2397,18 @@
 		}
 		/** The chosen file goes to MiniMark, which converts it into the document shown (Markdown, Word, PDF). */
 		async function mmImportNow() {
-			const f = st.kind === 'photo' ? st.photoMd : (st.docMode === 'clip' && st.kind === 'doc' && st.uploads[0]);
+			const f = st.kind === 'photo' ? st.photoMd : st.kind === 'note' ? st.noteFile
+				: (st.docMode === 'clip' && st.kind === 'doc' && st.uploads[0]);
 			if (!f || !mm.ready || st.importing === f) {
 				return;
 			}
 			st.importing = f;
+			if (st.kind === 'note') {
+				// text dropped on the window (1.1.2.16): into the note as it came (with its formatting)
+				st.noteFile = null;
+				mm.fr.contentWindow.postMessage({ mmFundus: { import: { name: f.name, data: await f.arrayBuffer() } } }, location.origin);
+				return;
+			}
 			if (st.kind !== 'photo') {
 				fold(true, true);   // Art, Ordner, Tags to one line: room for the converted document
 			}
@@ -3878,6 +3885,11 @@
 					// as it is
 				}
 			}
+			if (p.kind === 'note' && (p.text || p.html) && mmUse() && o.minimark) {
+				// a note written in MiniMark: the dropped text goes in there (1.1.2.16, Jo – it stayed empty)
+				st.noteFile = p.html ? new File([p.html], 'Note.html', { type: 'text/html' }) : new File([p.text], 'Note.txt', { type: 'text/plain' });
+				st.importing = null;
+			}
 			if (p.docs) {
 				// files dropped on the window (1.1.2.15): kind "Document" with them
 				setKind('doc');
@@ -3895,7 +3907,7 @@
 			shown = true;
 			loadFolders(false);
 			focusFirst();
-			if (p.file && st.kind !== 'photo') {
+			if ((p.file && st.kind !== 'photo') || st.noteFile) {
 				mmImportNow();   // at once if MiniMark is ready, else when it reports ready
 			}
 		}
@@ -3949,7 +3961,7 @@
 			}
 			const text = String(d.text || '').trim();
 			if (text) {
-				open({ kind: 'note', text });
+				open({ kind: 'note', text, html: d.html || '' });
 			}
 		}
 
@@ -4007,9 +4019,16 @@
 		let inside = false;
 		let depth = 0;
 		let veil = null;
+		// any drag from outside counts (1.1.2.16, Jo – marked text came through only now and then: some
+		// browsers tell its kind late or not at all); text over a field or MiniMark stays theirs
 		const wanted = (e) => {
-			const t = Array.from((e.dataTransfer && e.dataTransfer.types) || []);
-			return !inside && (t.includes('Files') || t.includes('text/uri-list') || t.includes('text/plain'));
+			if (inside || !e.dataTransfer) {
+				return false;
+			}
+			const t = Array.from(e.dataTransfer.types || []);
+			const el = e.target instanceof Element ? e.target : null;
+			const field = el && el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
+			return !(field && !t.includes('Files'));
 		};
 		const hide = () => {
 			depth = 0;
@@ -4054,7 +4073,7 @@
 			}
 		});
 		document.addEventListener('drop', (e) => {
-			if (!wanted(e)) {
+			if (inside || !wanted(e)) {
 				return;
 			}
 			e.preventDefault();
@@ -4075,7 +4094,11 @@
 			if (!url && /^https?:\/\/\S+$/i.test(text.trim())) {
 				url = text.trim();
 			}
-			onDrop({ files, url, title: '', text: url ? '' : text });
+			if (!files.length && !url && !text.trim()) {
+				return;
+			}
+			const html = url ? '' : (dt.getData('text/html') || '');
+			onDrop({ files, url, title: '', text: url ? '' : text, html });
 		});
 	};
 }());

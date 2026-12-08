@@ -176,6 +176,7 @@ class PageController extends Controller {
 		$response->addHeader('Cache-Control', 'no-store');
 		$csp = new ContentSecurityPolicy();
 		$csp->addAllowedFrameDomain("'self'");   // MiniMark
+		$csp->addAllowedFrameDomain('https://www.openstreetmap.org');   // a photo's place on the map, inside the app (1.1.2.16)
 		$csp->addAllowedMediaDomain("'self'");    // video and audio straight from WebDAV
 		$csp->addAllowedImageDomain("'self'");
 		$csp->addAllowedImageDomain('blob:');   // printing: the pages of a PDF as pictures (js/share.js)

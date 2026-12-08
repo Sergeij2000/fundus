@@ -106,6 +106,7 @@ In English or German:
 
 - Zoom **PDFs** with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click. The page you are looking at is shown at the bottom.
 - **Word, Excel and PowerPoint files** (LibreOffice too) open in **Nextcloud Office**. You read and edit them there; changes are saved automatically.
+- Files Fundus cannot show itself, folders, the map of a photo’s place and links to pages of your Nextcloud open **inside the app**; Back or × returns to where you were.
 
 ### Sharing
 
@@ -175,7 +176,7 @@ The **+** button opens “Collect”. Choose what you want to keep:
 - **Link**: a web address. Fundus keeps the page's text with it.
 - **Clip**: a web page with text and pictures, or just a marked part of it. If the address is a PDF, Fundus keeps the PDF itself as a document; the search finds its text.
 - **Document**: Markdown, Word, PDF or HTML, as the original or turned into a clip.
-- On a computer you can also **drag** files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note”. Is the dialog already open on that kind, they are added.
+- On a computer you can also **drag** files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note” (into the note itself, with its formatting). Is the dialog already open on that kind, they are added.
 - **Photos**: with the date and, if known, the place they were taken.
 
 You choose a folder and can add a title and tags. New notes and clips can be found within seconds.
@@ -244,7 +245,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 ### Searching and reading
 
 - Mails show up in the search results among your files, with sender, account and folder. All search rules apply, e.g. *invoice after:2025*.
-- Without a search word the list shows files only – otherwise thousands of mails would push the newest files out. Choose **E-mail** in the filter to see only mails.
+- With “All” the list shows mails and files together, newest first. Choose **E-mail** in the filter to see only mails.
 - In the list a framed paper clip at the end of the line (like “OCR” at PDFs) shows that a mail has attachments. Choosing “E-mail” in the filter sets the list to “Newest first”. Delete a mail in your mail program and it leaves Fundus at the next check (every 5 minutes) – also when the program only marks it as deleted. If it goes to the trash and that folder is chosen, it shows there. A tap fetches the mail fresh from the mail server: header, text and attachments. A tap on an attachment opens PDFs and pictures in Fundus' viewer (in the app with search and zoom; Back returns to the mail; on the Nextcloud page in the mail window with “Back to the mail”); anything else the browser downloads (it is fetched fresh from the mail server). HTML mails are shown sealed off – without programs and without pictures loaded from outside, so the sender does not learn that you opened them. A mail wider than the window is made smaller to fit. Pictures inside the mail show at once. Pictures from the internet load with the button **Load pictures from the internet** – or right away if you switch that on in the personal settings under “Fundus”. Fundus fetches them through your server: the sender then learns that you opened the mail, but not your device or place. Links open in the browser – in the HTML and in the text view. The share button (app: at the top of the viewer; Nextcloud page: in the mail window and in the list) offers for a mail **Print**, **Save on this device** and – where the device can – **Send as a web page**: the mail as it is shown right now (HTML or text), with its header. For an opened attachment: send, save, print. **HTML | Text** switches; after a search the text with the search words marked comes first. The search words are marked in both views and in the header (subject, sender, recipients), and the find bar at the top jumps from place to place – starting in the header. Which view a mail shows first is set in the personal settings under “Fundus”: as just described, always HTML or always text. A mail sent only as HTML has a text view too (Fundus makes the text from it, links with their address).
 - Mails can be favorites too (the star).
 

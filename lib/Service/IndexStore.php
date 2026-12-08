@@ -723,9 +723,11 @@ class IndexStore {
 		// Several kinds ("image,video"): only if every one of them follows from the MIME type.
 		$likes = ['folder' => 'httpd/unix-directory', 'video' => 'video/%', 'audio' => 'audio/%', 'image' => 'image/%', 'pdf' => 'application/pdf', 'mail' => 'message/%'];
 		$kinds = SearchService::typeList($type);
-		// indexed mails (1.1.1.120) only when the kind "E-mail" is chosen – thousands of mails would
-		// otherwise push the newest files out of the list
-		if (!in_array('mail', $kinds, true)) {
+		// indexed mails (1.1.1.120): in "All" too (1.1.2.16, Jo – they were missing there); left out only
+		// when other kinds are chosen (PDF, pictures …) or a condition no mail can meet
+		$real = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
+		$noMail = in_array('unread', $kinds, true) || in_array('ocr', $kinds, true) || in_array('names', $kinds, true);
+		if (($real !== [] && !in_array('mail', $real, true)) || ($real === [] && $noMail)) {
 			$qb->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)));
 		}
 		$byName = in_array('names', $kinds, true);

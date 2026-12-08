@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.15';
+	const VERSION = '1.1.2.16';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1893,8 +1893,70 @@
 		return showMode(h) || (isOffice(h) && h.fileId > 0 && office.ok !== false ? 'office' : '');
 	}
 
+	/*
+	 * A file the app cannot show opens in Nextcloud – inside the app (1.1.2.16, Jo): the Nextcloud page
+	 * in the viewer, with its back / close button to the list, as a map or a link of a clip does.
+	 */
 	function openInNextcloud(h) {
-		window.open(D.root + '/index.php/f/' + h.fileId, '_blank', 'noopener');
+		openWeb(D.root + '/index.php/f/' + h.fileId, h);
+	}
+	/**
+	 * A web page inside the app (1.1.2.16): Nextcloud's own pages (same server) and the map of a photo's
+	 * place (OpenStreetMap's map made for showing in other pages). From an open viewer it is a step of
+	 * its own – Back returns there; from the list, closing returns to the list.
+	 */
+	function openWeb(url, h) {
+		const page = Object.assign({ fileId: 0, name: '', title: '', path: '' }, h || {}, { webUrl: url });
+		if (nav.viewer && viewer.hit) {
+			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
+		}
+		openViewer(page, 'web');
+	}
+	/**
+	 * Which links open inside the app (1.1.2.16): a map at openstreetmap.org (as the map made for other
+	 * pages, with a marker at the place) and pages of this Nextcloud. Returns the address to show, or ''.
+	 */
+	function inAppUrl(u) {
+		let x;
+		try {
+			x = new URL(String(u || ''), location.href);
+		} catch (e) {
+			return '';
+		}
+		if (/(^|\.)openstreetmap\.org$/i.test(x.hostname)) {
+			const q = x.searchParams;
+			let lat = parseFloat(q.get('mlat'));
+			let lon = parseFloat(q.get('mlon'));
+			let z = 16;
+			const m = /map=(\d+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(x.hash);
+			if (m) {
+				z = Number(m[1]);
+				if (!Number.isFinite(lat)) {
+					lat = parseFloat(m[2]);
+					lon = parseFloat(m[3]);
+				}
+			}
+			if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+				return '';
+			}
+			const d = 0.004 * Math.pow(2, 16 - Math.max(3, Math.min(19, z)));
+			const b = [lon - d, lat - d * 0.6, lon + d, lat + d * 0.6].map((v) => v.toFixed(6)).join(',');
+			return 'https://www.openstreetmap.org/export/embed.html?bbox=' + b + '&layer=mapnik&marker=' + lat.toFixed(6) + ',' + lon.toFixed(6);
+		}
+		if (x.origin === location.origin && x.pathname.startsWith(new URL((D.root || '') + '/', location.href).pathname) && !/\/remote\.php\/|\/apps\/fundus\/(api|app)\b/.test(x.pathname)) {
+			return x.href;   // a page of this Nextcloud (not a file download, not Fundus itself)
+		}
+		return '';
+	}
+	/** A link to open: inside the app where it can (inAppUrl). True when taken. */
+	function openLinkInApp(u) {
+		const to = inAppUrl(u);
+		if (!to) {
+			return false;
+		}
+		const map = /openstreetmap/.test(to);
+		openWeb(to, { name: map ? tr('Map') : 'Nextcloud', title: map ? tr('Map') : 'Nextcloud' });
+		return true;
 	}
 
 	const TEXT_MAX = 2 * 1024 * 1024;   // larger text files open in Nextcloud
@@ -5641,7 +5703,8 @@
 		// whole path with the file name
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
-		$('fa-viewer-share').hidden = false;   // also a mail and its attachments: send, save, print (1.1.2.14)
+		// also a mail and its attachments: send, save, print (1.1.2.14); a map: nothing to share (1.1.2.16)
+		$('fa-viewer-share').hidden = mode === 'web' && !(h.fileId > 0);
 		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
 		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
 			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
@@ -5682,6 +5745,18 @@
 				fr.src = minimarkUrl(h);
 				ct.frame = performance.now();
 				fr.addEventListener('load', () => {
+					// a link in the clip to a map or a Nextcloud page opens inside the app (1.1.2.16, Jo):
+					// MiniMark opens links with window.open – of this frame (same server), so it is asked here first
+					try {
+						const w = fr.contentWindow;
+						if (w && !w.fxOpenHooked) {
+							const own = w.open.bind(w);
+							w.open = (u, t, ft) => (openLinkInApp(u) ? null : own(u, t, ft));
+							w.fxOpenHooked = true;
+						}
+					} catch (e) {
+						// another page in the frame: as before
+					}
 					if (!ct.load) {
 						ct.load = performance.now();
 						try {
@@ -5996,6 +6071,15 @@
 					}
 				}).catch(() => {});
 			}
+		} else if (mode === 'web') {
+			// a web page inside the app (1.1.2.16): Nextcloud's page of a file, a map
+			const spinOff = loadCard(box);
+			const fr = document.createElement('iframe');
+			fr.title = h.title || h.name || 'Web';
+			fr.allow = 'clipboard-read; clipboard-write; fullscreen';
+			fr.src = h.webUrl;   // set before it goes in (Safari: no extra step in the history)
+			fr.addEventListener('load', () => spinOff(), { once: true });
+			box.appendChild(fr);
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
 			officeUrl(h).then((url) => {
@@ -6983,7 +7067,7 @@
 	 */
 	function showFile(h) {
 		if (h.type === 'folder') {
-			window.open(D.root + '/index.php/apps/files/?dir=' + encodeURIComponent(h.path), '_blank', 'noopener');
+			openWeb(D.root + '/index.php/apps/files/?dir=' + encodeURIComponent(h.path), h);   // inside the app (1.1.2.16)
 			return;
 		}
 		const mode = openMode(h);
@@ -7893,17 +7977,20 @@
 	}
 
 	/*
-	 * Pull to refresh (1.1.2.13, Jo): at the top of the list, a short pull down on the results opens a
-	 * spinner above them; let go past the mark and the search runs anew – the spinner turns until the
-	 * fresh list is there. Only a clear downward pull counts: taps, row swipes (sideways), scrolling and
-	 * an open sheet or viewer stay as they were. A window further down the list (A–Z bar) is not the top.
-	 * One way for every device (1.1.2.15, Jo): the finger on a phone, and on a computer the two fingers
-	 * on the trackpad (or the wheel) pulling on at the top – a gesture that begins at the top, so the
-	 * swing of a fast scroll up does not count.
+	 * Pull to refresh (1.1.2.13, Jo): at the top of the list, a pull down on the results opens a spinner
+	 * above them; let go past the mark and the list is loaded anew. One way for every device (1.1.2.15):
+	 * the finger on a phone; on a computer two fingers on the trackpad (or the wheel), a gesture that
+	 * begins at the top – the swing of a fast scroll up does not count.
+	 * In one piece (1.1.2.16, Jo – "a jerk show"): the whole page below the title bar moves with the
+	 * pull, getting stiffer the further it goes, the spinner turning in the gap; let go and it springs
+	 * to the spinner's place (or back), stays there while the list loads – the old list stays in sight,
+	 * the new one takes its place without a blank – and springs back up. Taps, sideways row swipes,
+	 * scrolling and an open sheet or viewer stay as they were. A window further down (A–Z bar) is not the top.
 	 */
 	function initPullRefresh() {
 		const ul = $('fa-results');
-		if (!ul) {
+		const body = ul ? ul.closest('.fa-body') : null;
+		if (!body) {
 			return;
 		}
 		const ptr = document.createElement('div');
@@ -7911,49 +7998,71 @@
 		ptr.className = 'fa-ptr';
 		ptr.setAttribute('aria-hidden', 'true');
 		ptr.appendChild(document.createElement('span'));
-		ul.parentNode.insertBefore(ptr, ul);
-		const PULL = 56;
-		let pull = 0;
+		body.insertBefore(ptr, body.firstChild);
+		const HOLD = 56;   // where the spinner stays while loading; also the mark to pass
+		const MAX = 150;   // the pull gets stiffer towards this
+		let y = 0;          // shown offset
+		let raw = 0;        // the pull as made (before stiffening)
 		let pulling = false;
 		let busy = false;
 		const atTop = () => window.scrollY <= 0 && !st.base && !document.documentElement.classList.contains('fx-lock');
-		// the one spinner for both ways: open it as far as pulled …
-		const show = (px) => {
-			pull = Math.max(0, px);
-			if (!pulling) {
-				pulling = true;
-				ptr.classList.add('fa-ptr-pull');
+		const stiff = (r) => MAX * (1 - Math.exp(-Math.max(0, r) / MAX));
+		const paint = (v, spinning) => {
+			y = v;
+			body.style.transform = v > 0.5 ? 'translate3d(0,' + v.toFixed(1) + 'px,0)' : '';
+			ptr.style.opacity = String(Math.min(1, v / HOLD));
+			if (!spinning) {
+				ptr.firstElementChild.style.transform = 'rotate(' + Math.round(v * 4) + 'deg)';
 			}
-			ptr.style.height = Math.min(pull, PULL + 14) + 'px';
-			ptr.classList.toggle('fa-ptr-armed', pull >= PULL);
-			ptr.firstElementChild.style.transform = 'rotate(' + Math.round(pull * 5) + 'deg)';
+			ptr.classList.toggle('fa-ptr-armed', v >= HOLD);
 		};
-		// … and let go: past the mark the list is loaded anew, the spinner turning until it is there
+		// let go: a spring to the spinner's place (loading) or back to the top
+		const spring = (to) => new Promise((done) => {
+			body.classList.add('fa-ptr-spring');
+			ptr.classList.add('fa-ptr-spring');
+			requestAnimationFrame(() => {
+				paint(to, busy);
+				setTimeout(() => {
+					body.classList.remove('fa-ptr-spring');
+					ptr.classList.remove('fa-ptr-spring');
+					done();
+				}, 380);
+			});
+		});
+		let wheelAnim = 0;
+		const start = () => {
+			pulling = true;
+			raw = 0;
+			body.classList.remove('fa-ptr-spring');
+			ptr.classList.add('fa-ptr-on');
+		};
 		const letGo = async () => {
 			if (!pulling) {
 				return;
 			}
-			const go = pull >= PULL;
 			pulling = false;
-			pull = 0;
-			ptr.classList.remove('fa-ptr-pull', 'fa-ptr-armed');
-			ptr.firstElementChild.style.transform = '';
-			ptr.style.height = '';
-			if (!go || busy) {
+			cancelAnimationFrame(wheelAnim);
+			wheelAnim = 0;
+			if (y < HOLD || busy) {
+				await spring(0);
+				ptr.classList.remove('fa-ptr-on');
 				return;
 			}
 			busy = true;
 			ptr.classList.add('fa-ptr-busy');
+			ptr.firstElementChild.style.transform = '';
+			await spring(HOLD);
 			const t0 = Date.now();
 			try {
-				await search(false);
+				await search(false, true);   // quietly: the list in sight stays until the new one is there
 			} finally {
-				await new Promise((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - t0))));   // long enough to be seen
-				ptr.classList.remove('fa-ptr-busy');
+				await new Promise((r) => setTimeout(r, Math.max(0, 500 - (Date.now() - t0))));   // long enough to be seen
+				await spring(0);
+				ptr.classList.remove('fa-ptr-busy', 'fa-ptr-on');
 				busy = false;
 			}
 		};
-		// the finger (phone, tablet)
+		// the finger (phone, tablet): the page follows it directly
 		let y0 = null;
 		let x0 = 0;
 		ul.addEventListener('touchstart', (e) => {
@@ -7973,9 +8082,10 @@
 					}
 					return;
 				}
+				start();
 			}
-			e.preventDefault();   // the page does not bounce while the list is pulled
-			show((dy - 8) * 0.5);
+			e.preventDefault();   // the page does not scroll while the list is pulled
+			paint(stiff(dy - 8));
 		}, { passive: false });
 		const touchEnd = () => {
 			y0 = null;
@@ -7983,41 +8093,52 @@
 		};
 		ul.addEventListener('touchend', touchEnd);
 		ul.addEventListener('touchcancel', touchEnd);
-		// the trackpad or the wheel (computer): a gesture is a run of wheel events without a pause
+		// the trackpad or the wheel (computer): a gesture is a run of wheel events without a pause; its
+		// steps come in bursts, so the page glides towards where they point instead of jumping
 		let wLast = 0;
 		let wOk = false;
-		let wSum = 0;
 		let wEnd = 0;
+		const glide = () => {
+			const to = stiff(raw);
+			const v = y + (to - y) * 0.35;
+			paint(Math.abs(to - v) < 0.3 ? to : v);
+			wheelAnim = pulling && Math.abs(to - y) > 0.3 ? requestAnimationFrame(glide) : 0;
+		};
 		document.addEventListener('wheel', (e) => {
 			const now = Date.now();
 			const fresh = now - wLast > 250;
 			wLast = now;
 			if (fresh) {
-				wOk = !busy && atTop() && e.deltaY < 0 && e.target instanceof Node && (ul.contains(e.target) || ptr.contains(e.target) || ul.parentNode.contains(e.target));
-				wSum = 0;
+				wOk = !busy && atTop() && e.deltaY < 0 && e.target instanceof Node && body.contains(e.target);
 			}
 			if (!wOk || Math.abs(e.deltaX) > Math.abs(e.deltaY) || window.scrollY > 0) {
-				if (pulling && window.scrollY > 0) {
-					wOk = false;
-					pull = 0;
-					letGo();
-				}
 				return;
 			}
-			const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-			wSum = Math.max(0, wSum - px);
-			show(wSum * 0.35);
+			if (!pulling) {
+				start();
+			}
+			raw = Math.max(0, raw - (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) * 0.6);
+			if (!wheelAnim) {
+				wheelAnim = requestAnimationFrame(glide);
+			}
 			clearTimeout(wEnd);
 			wEnd = setTimeout(() => {
 				wOk = false;
 				letGo();
-			}, 200);   // the fingers lifted (no more events): let go
+			}, 180);   // the fingers lifted (no more events): let go
 		}, { passive: true });
 	}
 
 	function init() {
 		mmLang();
 		initPullRefresh();
+		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
+		document.addEventListener('click', (e) => {
+			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+			if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.target === '_blank' && openLinkInApp(a.href)) {
+				e.preventDefault();
+			}
+		});
 		const nojs = $('fa-nojs');
 		if (nojs) {
 			nojs.remove();

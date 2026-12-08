@@ -2248,12 +2248,16 @@ span.fx-mail-pill { cursor: default; }
 .fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }
 .fa-viewer-mail { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--fa-bottom); }
 
-/* Pull to refresh (1.1.2.13): the spinner above the results – opened by the finger, turning while the list loads */
-.fa-ptr { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: height .2s; }
-.fa-ptr.fa-ptr-pull { transition: none; }
-.fa-ptr.fa-ptr-busy { height: 48px; }
-.fa-ptr span { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
-	border: 2.5px solid var(--fa-line); border-top-color: var(--fa-gold); opacity: .5; }
+/* Pull to refresh (1.1.2.13; in one piece 1.1.2.16): the page below the title bar moves with the pull, the
+   spinner in the gap above it (hidden under the title bar at rest); a spring when let go */
+.fa-body { position: relative; }
+.fa-body.fa-ptr-spring { transition: transform .38s cubic-bezier(.22, 1.2, .36, 1); }
+.fa-ptr { position: absolute; left: 0; right: 0; top: -46px; height: 40px; display: none; align-items: center;
+	justify-content: center; pointer-events: none; opacity: 0; }
+.fa-ptr.fa-ptr-on { display: flex; }
+.fa-ptr.fa-ptr-spring { transition: opacity .38s; }
+.fa-ptr span { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%;
+	border: 2.5px solid var(--fa-line); border-top-color: var(--fa-gold); opacity: .55; transition: opacity .15s; }
 .fa-ptr.fa-ptr-armed span { opacity: 1; }
 .fa-ptr.fa-ptr-busy span { opacity: 1; animation: fa-spin .8s linear infinite; }
 

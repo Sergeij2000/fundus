@@ -1721,6 +1721,7 @@ class SearchService {
 	 * the list shows "OCR" (failed: in red), the viewer "OCR <date>". One small query for the page's PDFs.
 	 */
 	private function ocrMark(array $page): array {
+		$page = $this->dropGone($page);
 		$ids = [];
 		foreach ($page as $h) {
 			if (($h['mime'] ?? '') === 'application/pdf' && (int)($h['fileId'] ?? 0) > 0) {
@@ -1738,5 +1739,50 @@ class SearchService {
 		}
 		unset($h);
 		return $page;
+	}
+
+	/**
+	 * Entries of the page whose file is gone (1.1.2.16, Jo: a clip deleted in Files stayed in the list,
+	 * not to be opened, also after a refresh): not in Nextcloud's file list any more, or in the trash
+	 * bin. They leave the index at once and are not shown. One query for the page; mails, albums and
+	 * entries of other storages (group folders, external) are left as they are.
+	 */
+	private function dropGone(array $page): array {
+		$ids = [];
+		foreach ($page as $h) {
+			$id = (int)($h['fileId'] ?? 0);
+			if ($id > 0 && !MailService::isMail($id) && ($h['type'] ?? '') !== 'album') {
+				$ids[] = $id;
+			}
+		}
+		if ($ids === []) {
+			return $page;
+		}
+		try {
+			$db = \OCP\Server::get(\OCP\IDBConnection::class);
+			$qb = $db->getQueryBuilder();
+			$qb->select('fileid', 'path')->from('filecache')
+				->where($qb->expr()->in('fileid', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+			$found = [];
+			$res = $qb->executeQuery();
+			while ($row = $res->fetch()) {
+				$found[(int)$row['fileid']] = (string)$row['path'];
+			}
+			$res->closeCursor();
+		} catch (\Throwable $e) {
+			return $page;   // as it is; opening still finds out
+		}
+		$gone = [];
+		foreach ($ids as $id) {
+			if (!isset($found[$id]) || str_starts_with($found[$id], 'files_trashbin/')) {
+				$gone[] = $id;
+			}
+		}
+		if ($gone === []) {
+			return $page;
+		}
+		$this->store->removeDocs($gone);
+		$gone = array_flip($gone);
+		return array_values(array_filter($page, fn ($h) => !isset($gone[(int)($h['fileId'] ?? 0)])));
 	}
 }

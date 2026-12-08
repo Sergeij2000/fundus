@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.16 — 2026-12-08
+
+- Pull to refresh in one piece: the page below the title bar follows the pull (finger or trackpad) and gets stiffer, the spinner turns in the gap; let go and it springs to the spinner's place, stays while the list loads – the old list stays in sight until the new one is there – and springs back.
+- Inside the app: files Fundus cannot show itself, folders, the map of a photo's place (OpenStreetMap's map for other pages, with a marker) and links to pages of your Nextcloud open in the viewer; Back / × returns.
+- Mails show in "All" too (newest first, with the files); left out only when other kinds are chosen.
+- Text dropped on the window goes into the note itself (MiniMark), with its formatting; marked text from outside is taken reliably (also when the browser tells its kind late). Text dropped on a field stays the field's.
+- A file deleted in Nextcloud (e.g. a clip in Files) leaves the list at the next look at it: the list checks the entries it shows and drops those no longer there or in the trash bin.
+
 ## 1.1.2.15 — 2026-12-08
 
 - Pull to refresh works on computers too: at the top of the list, two fingers on the trackpad (or the wheel) pulling down open the same spinner and load the list anew. A fast scroll up that only swings past the top does not count.
