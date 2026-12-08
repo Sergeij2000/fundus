@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.3 — 2026-12-08
+
+- Test release for notifications through the ntfy web app (no change in the app).
+
 ## 1.1.2.2 — 2026-12-08
 
 - Deploy service: ntfy messages no longer carry a replacement id – the ntfy iOS app does not support replacing messages and delivered them late.

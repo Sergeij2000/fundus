@@ -2,7 +2,7 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.2.2** (08.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.2.3** (08.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is a content management system (CMS) for your own [Nextcloud](https://nextcloud.com) instance or server: it
 collects, indexes and organises what you keep – files, e-mails, web pages, clips and notes – and
