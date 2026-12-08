@@ -201,7 +201,7 @@ class MailService {
 	}
 
 	/**
-	 * Signs in and lists the folders – for "Test connection" (with the typed values; a stored
+	 * Signs in and lists the folders – for "Fetch folder list" (with the typed values; a stored
 	 * account's password is used when none is typed).
 	 *
 	 * @return array{folders:array,suggest:string[]}

@@ -63,7 +63,7 @@ $o = $_['ocr'];
 				<input type="text" id="fundus-mail-user" name="username" spellcheck="false" autocapitalize="off" autocomplete="off" required></p>
 			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-pass"><?php p($l->t('Password')); ?></label><br>
 				<input type="password" id="fundus-mail-pass" name="password" autocomplete="new-password"></p>
-			<p class="fundus-admin-row"><button type="button" id="fundus-mail-test"><?php p($l->t('Test connection')); ?></button></p>
+			<p class="fundus-admin-row"><button type="button" id="fundus-mail-test"><?php p($l->t('Fetch folder list')); ?></button></p>
 			<div id="fundus-mail-folders" class="fundus-mail-folders" hidden>
 				<p class="fundus-admin-label"><?php p($l->t('Index these folders')); ?></p>
 				<div id="fundus-mail-folderlist"></div>

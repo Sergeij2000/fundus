@@ -425,7 +425,7 @@
 	}
 	/*
 	 * Mail accounts (1.1.1.120): the list with how far each is indexed, "Add account", and the form
-	 * with "Test connection" – which signs in and offers the folders to index (inbox and sent mails
+	 * with "Fetch folder list" – which signs in and offers the folders to index (inbox and sent mails
 	 * chosen). Deleting asks for a second click.
 	 */
 	function mailStart() {
@@ -565,7 +565,7 @@
 			port.value = a ? a.port : 993;
 			form.username.value = a ? a.username : '';
 			form.password.placeholder = a && a.hasPassword ? t('unchanged') : '';
-			// the folders chosen so far (names as stored); "Test connection" brings the whole list
+			// the folders chosen so far (names as stored); "Fetch folder list" brings the whole list
 			folderBoxes(a ? a.folders.map((raw) => ({ raw, name: raw, special: raw.toUpperCase() === 'INBOX' ? 'inbox' : '' })) : [], a ? a.folders : []);
 			msg.textContent = '';
 			form.host.focus();

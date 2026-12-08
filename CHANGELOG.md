@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.11 — 2026-12-08
+
+- Personal settings → mail account: the button "Test connection" is now called "Fetch folder list" – that is what it does. Help updated.
+
 ## 1.1.2.10 — 2026-12-08
 
 - Test release for the ntfy notifications (no change in the app).
