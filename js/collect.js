@@ -793,6 +793,20 @@
 					} catch (e) {
 						// nothing to watch
 					}
+					// a link in the mail: where the page wants it (the app: inside the app, 1.1.2.19); the
+					// address goes over as it stands – the page decides what it may become
+					if (opts.openLink) {
+						try {
+							fr.contentDocument.addEventListener('click', (e) => {
+								const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+								if (a && opts.openLink(a.href)) {
+									e.preventDefault();
+								}
+							}, true);
+						} catch (e) {
+							// the frame is gone
+						}
+					}
 					if (pictures.on) {
 						loadPictures();
 					}

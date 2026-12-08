@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.19 — 2026-12-08
+
+- Every link opened from the app stays in the app (clips, mails, a photo's details, the account sheet): one way for all links. The share button's new "Open in the browser" (and "Send the link") is the only way out.
+- Safe against links that carry code: only web addresses open (javascript:, data:, file: … are refused); other sites run in a sandboxed frame – own origin, no navigating or replacing the app, no windows, no downloads, no referrer; anything of this server that is not a Nextcloud page (raw files, public downloads, the API) shows without scripts and in an origin of its own; a site leading back to this server is not shown. Unencrypted (http) pages are not shown in the app.
+
 ## 1.1.2.18 — 2026-12-08
 
 - Pull to refresh on a trackpad: the moment the fingers lift, the page springs back in one move. (A Mac keeps sending the swing after lifting; it was taken as pulling on, so the page stayed down about a second.) The pull follows the fingers more calmly.

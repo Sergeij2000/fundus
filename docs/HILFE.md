@@ -106,7 +106,7 @@ Deutsch und englisch:
 
 - **PDFs** zoomst du mit zwei Fingern oder per Doppeltipp (der nächste Doppeltipp geht zurück auf Seitenbreite), am Computer mit Strg/⌘ + Mausrad, auf dem Trackpad oder per Doppelklick. Unten steht die Seite, die du gerade siehst.
 - **Word-, Excel- und PowerPoint-Dateien** (auch LibreOffice) öffnen sich in **Nextcloud Office**. Dort liest und bearbeitest du sie; Änderungen werden automatisch gesichert.
-- Dateien, die Fundus nicht selbst zeigen kann, Ordner, die Karte zum Aufnahmeort eines Fotos und Links auf Seiten deiner Nextcloud öffnen sich **in der App**; „Zurück“ oder × führt wieder dorthin, wo du warst.
+- **Jeder Link öffnet sich in der App** – in Clips, Mails, den Details eines Fotos (sein Ort auf der Karte) –, ebenso Dateien, die Fundus nicht selbst zeigen kann, und Ordner (als Nextcloud-Seite). „Zurück“ oder × führt wieder dorthin, wo du warst. Nur der Teilen-Knopf verlässt die App: **Im Browser öffnen**. Fremde Seiten laufen abgeschottet: Sie kommen nicht an Fundus heran, können es nicht ersetzen und keine Fenster öffnen; geöffnet werden nur Webadressen (keine in einem Link versteckten Skripte). Eine Seite, die sich nicht in andere Seiten einbetten lässt, bleibt leer – dann „Im Browser öffnen“. Seiten ohne Verschlüsselung (http) zeigt die App nicht an.
 
 ### Teilen
 

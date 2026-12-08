@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.18';
+	const VERSION = '1.1.2.19';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1909,24 +1909,64 @@
 	 * its own – Back returns there; from the list, closing returns to the list.
 	 */
 	function openWeb(url, h) {
-		const page = Object.assign({ fileId: 0, name: '', title: '', path: '' }, h || {}, { webUrl: url });
+		const t = typeof url === 'string' ? webTarget(url) : url;
+		if (!t || t.kind === 'blocked') {
+			return;
+		}
+		const page = Object.assign({ fileId: 0, name: '', title: '', path: '' }, h || {}, { webUrl: t.url, webOrig: t.orig, webKind: t.kind, webMap: !!t.map });
+		if (!page.name) {
+			page.name = page.title = t.kind === 'nc' ? 'Nextcloud' : t.host;
+		}
+		if (!page.path && t.kind !== 'nc') {
+			page.path = t.host;   // below the title: where the page comes from
+		}
 		if (nav.viewer && viewer.hit) {
 			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
 		}
 		openViewer(page, 'web');
 	}
-	/**
-	 * Which links open inside the app (1.1.2.16): a map at openstreetmap.org (as the map made for other
-	 * pages, with a marker at the place) and pages of this Nextcloud. Returns the address to show, or ''.
+	/*
+	 * Every link opened from the app stays in the app (1.1.2.19, Jo) – the one door for links: in clips
+	 * (MiniMark), mails, a photo's details, the account sheet. Only the share menu ("Open in the browser")
+	 * leaves it. What a link may become is decided here, from the parsed address alone – never from text
+	 * put together into HTML or script:
+	 *  - only web addresses (https, http) open; javascript:, data:, blob:, file: and the like are refused,
+	 *    mailto: / tel: are left to the device (null)
+	 *  - another site ("site"): in a sandboxed frame – its scripts run in its own origin, which cannot
+	 *    reach Fundus; it may not navigate or replace the app, open windows or downloads
+	 *  - a page of this Nextcloud ("nc": its apps, a file, the settings): as it is – the same server and sign-in
+	 *  - anything else of this server (a file's raw address, a public link's download, the API …):
+	 *    "locked" – shown with scripts off and in an origin of its own, so nothing there can act as Fundus
+	 *  - http: not encrypted – browsers do not show it inside an https page ("insecure")
+	 *  - a map at openstreetmap.org: the map made for other pages, with a marker at the place
+	 * Returns { url, orig, kind, host } or null.
 	 */
-	function inAppUrl(u) {
+	function webTarget(u) {
 		let x;
 		try {
-			x = new URL(String(u || ''), location.href);
+			x = new URL(String(u || '').trim(), location.href);
 		} catch (e) {
-			return '';
+			return { kind: 'blocked' };
 		}
-		if (/(^|\.)openstreetmap\.org$/i.test(x.hostname)) {
+		const proto = x.protocol.toLowerCase();
+		if (/^(mailto|tel|sms|geo|facetime|maps):$/.test(proto)) {
+			return null;   // the device's own app (mail, phone …)
+		}
+		if (proto !== 'https:' && proto !== 'http:') {
+			return { kind: 'blocked' };   // javascript:, data:, blob:, file:, vbscript: …
+		}
+		const orig = x.href;
+		const host = x.hostname;
+		if (x.origin === location.origin) {
+			const base = new URL((D.root || '') + '/', location.href).pathname.replace(/\/$/, '');
+			const rest = x.pathname.startsWith(base + '/') ? x.pathname.slice(base.length) : null;
+			const ncPage = rest !== null
+				&& /^\/(index\.php\/)?(apps\/[a-z0-9_]+(\/|$)|f\/\d+$|settings\/)/i.test(rest)
+				&& !/^\/(index\.php\/)?apps\/fundus\/api\b/i.test(rest)
+				&& !/logout/i.test(rest);
+			return { url: orig, orig, host, kind: ncPage ? 'nc' : 'locked' };
+		}
+		if (/(^|\.)openstreetmap\.org$/i.test(host) && !/\/export\/embed\.html$/.test(x.pathname)) {
 			const q = x.searchParams;
 			let lat = parseFloat(q.get('mlat'));
 			let lon = parseFloat(q.get('mlon'));
@@ -1939,17 +1979,13 @@
 					lon = parseFloat(m[3]);
 				}
 			}
-			if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-				return '';
+			if (Number.isFinite(lat) && Number.isFinite(lon)) {
+				const d = 0.004 * Math.pow(2, 16 - Math.max(3, Math.min(19, z)));
+				const b = [lon - d, lat - d * 0.6, lon + d, lat + d * 0.6].map((v) => v.toFixed(6)).join(',');
+				return { url: 'https://www.openstreetmap.org/export/embed.html?bbox=' + b + '&layer=mapnik&marker=' + lat.toFixed(6) + ',' + lon.toFixed(6), orig, host, kind: 'site', map: true };
 			}
-			const d = 0.004 * Math.pow(2, 16 - Math.max(3, Math.min(19, z)));
-			const b = [lon - d, lat - d * 0.6, lon + d, lat + d * 0.6].map((v) => v.toFixed(6)).join(',');
-			return 'https://www.openstreetmap.org/export/embed.html?bbox=' + b + '&layer=mapnik&marker=' + lat.toFixed(6) + ',' + lon.toFixed(6);
 		}
-		if (x.origin === location.origin && x.pathname.startsWith(new URL((D.root || '') + '/', location.href).pathname) && !/\/remote\.php\/|\/apps\/fundus\/(api|app)\b/.test(x.pathname)) {
-			return x.href;   // a page of this Nextcloud (not a file download, not Fundus itself)
-		}
-		return '';
+		return { url: orig, orig, host, kind: proto === 'http:' ? 'insecure' : 'site' };
 	}
 	/**
 	 * A Nextcloud page in the app opens the file's details beside it (1.1.2.17, Jo): closed – the page
@@ -2006,16 +2042,20 @@
 		setTimeout(stop, 20000);
 		close();
 	}
-	/** A link to open: inside the app where it can (inAppUrl). True when taken. */
+	/** A link to open – inside the app (webTarget). True when taken (also when refused); false: the device's own (mailto: …). */
 	function openLinkInApp(u) {
-		const to = inAppUrl(u);
-		if (!to) {
+		const t = webTarget(u);
+		if (!t) {
 			return false;
 		}
-		const map = /openstreetmap/.test(to);
-		openWeb(to, { name: map ? tr('Map') : 'Nextcloud', title: map ? tr('Map') : 'Nextcloud' });
+		if (t.kind === 'blocked') {
+			toast(tr('This link cannot be opened.'));
+			return true;
+		}
+		openWeb(t, t.map ? { name: tr('Map'), title: tr('Map') } : null);
 		return true;
 	}
+
 
 	const TEXT_MAX = 2 * 1024 * 1024;   // larger text files open in Nextcloud
 
@@ -4495,7 +4535,11 @@
 			nc.textContent = tr('Open in Nextcloud');
 			nc.addEventListener('click', () => openInNextcloud(h));
 		}
-		c.append(msg, nc);
+		if (h.webUrl && !(h.fileId > 0)) {
+			c.append(msg);   // a web page: no file in Nextcloud (the share button opens it in the browser)
+		} else {
+			c.append(msg, nc);
+		}
 		box.appendChild(c);
 	}
 
@@ -5761,8 +5805,8 @@
 		// whole path with the file name
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
-		// also a mail and its attachments: send, save, print (1.1.2.14); a map: nothing to share (1.1.2.16)
-		$('fa-viewer-share').hidden = mode === 'web' && !(h.fileId > 0);
+		// also a mail and its attachments: send, save, print (1.1.2.14); a web page: open in the browser, its link (1.1.2.19)
+		$('fa-viewer-share').hidden = false;
 		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
 		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
 			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
@@ -5809,7 +5853,7 @@
 						const w = fr.contentWindow;
 						if (w && !w.fxOpenHooked) {
 							const own = w.open.bind(w);
-							w.open = (u, t, ft) => (openLinkInApp(u) ? null : own(u, t, ft));
+							w.open = (u, t, ft) => (/^https?:\/\//i.test(String(u || '')) && openLinkInApp(u) ? null : own(u, t, ft));
 							w.fxOpenHooked = true;
 							// such a link opens at once, without MiniMark's question "open in the browser?" (1.1.2.18,
 							// Jo): MiniMark's openLink() asks before it opens. Its script is a classic one, so the
@@ -5819,7 +5863,13 @@
 							if (typeof w.openLink === 'function') {
 								const ownLink = w.openLink;
 								w.openLink = function (href) {
-									return openLinkInApp(href) ? undefined : ownLink.apply(this, arguments);
+									// web addresses only (1.1.2.19): anchors (#…) and links to other files of the
+									// clip (relative) stay MiniMark's; "&amp;" as MiniMark reads it, "www." as https
+									let u = String(href || '').trim().replace(/&amp;/g, '&');
+									if (/^www\./i.test(u)) {
+										u = 'https://' + u;
+									}
+									return /^https?:\/\//i.test(u) && openLinkInApp(u) ? undefined : ownLink.apply(this, arguments);
 								};
 							}
 						}
@@ -6141,17 +6191,49 @@
 				}).catch(() => {});
 			}
 		} else if (mode === 'web') {
-			// a web page inside the app (1.1.2.16): Nextcloud's page of a file, a map
-			const spinOff = loadCard(box);
-			const fr = document.createElement('iframe');
-			fr.title = h.title || h.name || 'Web';
-			fr.allow = 'clipboard-read; clipboard-write; fullscreen';
-			fr.src = h.webUrl;   // set before it goes in (Safari: no extra step in the history)
-			fr.addEventListener('load', () => {
-				spinOff();
-				ncSidebarOff(fr);
-			});
-			box.appendChild(fr);
+			// a web page inside the app (1.1.2.16; every link 1.1.2.19) – how far it is trusted: webTarget
+			if (h.webKind === 'insecure') {
+				showFail(h, tr('This page is not encrypted (http) and cannot be shown inside Fundus. The share button opens it in the browser.'));
+			} else {
+				const spinOff = loadCard(box);
+				const fr = document.createElement('iframe');
+				fr.title = h.title || h.name || 'Web';
+				if (h.webKind === 'nc') {
+					fr.allow = 'clipboard-read; clipboard-write; fullscreen';   // this Nextcloud: as it is
+				} else {
+					// another site: its scripts in its own origin; no taking over the app (no top navigation),
+					// no windows, no downloads. Anything else of this server: no scripts and an origin of its own.
+					fr.setAttribute('sandbox', h.webKind === 'site' ? 'allow-scripts allow-forms allow-same-origin' : '');
+					fr.setAttribute('referrerpolicy', 'no-referrer');
+					fr.allow = 'fullscreen';
+				}
+				fr.src = h.webUrl;   // set as a property, never written into HTML; before it goes in (Safari history)
+				fr.addEventListener('load', () => {
+					spinOff();
+					if (h.webKind === 'nc') {
+						ncSidebarOff(fr);
+						return;
+					}
+					// another site that led on to this server: not shown – there it would count as Fundus
+					try {
+						if (fr.contentWindow.location.origin === location.origin) {
+							fr.remove();
+							showFail(h, tr('This link leads back to your server in a way Fundus does not open.'));
+						}
+					} catch (e) {
+						// another site's page: as it should be (not readable from here)
+					}
+				});
+				box.appendChild(fr);
+				if (h.webKind === 'site' && !h.webMap) {
+					// many sites do not let themselves be shown inside other pages: then the frame stays empty
+					const tip = document.createElement('div');
+					tip.className = 'fa-web-tip';
+					tip.textContent = tr('Page stays empty? The share button opens it in the browser.');
+					box.appendChild(tip);
+					setTimeout(() => tip.classList.add('fa-web-tip-off'), 6000);
+				}
+			}
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
 			officeUrl(h).then((url) => {
@@ -6188,6 +6270,7 @@
 				viewer.mailData = m;   // to send, save and print it as it is shown (1.1.2.14)
 				window.FundusMail.render(box, m, tr, {
 					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
+					openLink: (u) => openLinkInApp(u),   // links in the mail stay in the app (1.1.2.19)
 					attachmentUrl: (id, part) => D.api + '/api/mail/attachment?id=' + id + '&part=' + encodeURIComponent(part),
 					// PDFs and pictures in Fundus' own viewer (1.1.2.14, Jo); Back returns to the mail
 					openAttachment: (a, url) => {
@@ -8234,8 +8317,9 @@
 		initPullRefresh();
 		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
 		document.addEventListener('click', (e) => {
+			// every link that would leave the app (a new window) stays in it (1.1.2.19); downloads stay downloads
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-			if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.target === '_blank' && openLinkInApp(a.href)) {
+			if (a && !e.defaultPrevented && a.target === '_blank' && !a.hasAttribute('download') && openLinkInApp(a.href)) {
 				e.preventDefault();
 			}
 		});

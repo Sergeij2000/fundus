@@ -2269,3 +2269,9 @@ span.fx-mail-pill { cursor: default; }
 	justify-content: center; pointer-events: none; }
 .fx-dropveil-box { margin: 16px; padding: 28px 36px; border: 3px dashed #fff; border-radius: 16px; color: #fff; font-size: 20px;
 	font-weight: 600; text-align: center; background: rgba(0, 0, 0, .35); max-width: 80vw; }
+
+/* a web page in the app (1.1.2.19): the hint for sites that do not let themselves be shown, fading out */
+.fa-web-tip { position: absolute; left: 50%; bottom: calc(var(--fa-bottom, 0px) + 16px); transform: translateX(-50%); max-width: 86%;
+	padding: 8px 14px; border-radius: 10px; background: rgba(30, 30, 30, .82); color: #fff; font-size: 13px; text-align: center;
+	pointer-events: none; transition: opacity .6s; z-index: 2; }
+.fa-web-tip.fa-web-tip-off { opacity: 0; }

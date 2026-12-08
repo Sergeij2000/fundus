@@ -52,7 +52,10 @@
 	// no Nextcloud, no clip; a mail is sent, saved and printed as a web page (o.mailPage)
 	const isMail = (h) => !!h && !!h.mail && !h.attachment;
 	const isAtt = (h) => !!h && !!h.attachment;
-	const notFile = (h) => isMail(h) || isAtt(h);
+	// a web page shown in the app (1.1.2.19): a page of its own, or Nextcloud's page of a file (then a file)
+	const isWeb = (h) => !!h && !!h.webUrl;
+	const webOnly = (h) => isWeb(h) && !(h.fileId > 0);
+	const notFile = (h) => isMail(h) || isAtt(h) || webOnly(h);
 	// Safari on a computer (1.1.1.136): print() only right from a tap – after loading it asked
 	// "This website is trying to print" first
 	const SAFARI = /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent);
@@ -69,6 +72,8 @@
 		nc: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 		public: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
 		link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+		browser: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/><path d="M15 9l3-3M18 6h-3M18 6v3"/>',
+		weblink: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 	};
 
 	window.FundusShare = function (o) {
@@ -113,12 +118,22 @@
 
 		// ---- the entries, in this order on both sides
 		const ITEMS = [
+			// a web page in the app (1.1.2.19): the one way out of the app – on request, here
+			{ id: 'browser', main: 'Open in the browser', sub: 'Outside Fundus, in your browser',
+				when: (h) => isWeb(h), go: () => {
+					const h = st.h;
+					close();
+					// the address was checked when the page opened (only https / http)
+					window.open(h.webOrig || h.webUrl, '_blank', 'noopener,noreferrer');
+				} },
+			{ id: 'weblink', main: 'Send the link', sub: 'The address of the page',
+				when: (h) => webOnly(h), go: () => shareUrl(st.h.webOrig || st.h.webUrl, st.h.title || st.h.name || '') },
 			{ id: 'page', main: 'Send as a web page', sub: 'Readable on any device, with all pictures',
 				when: (h) => (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
 			{ id: 'file', main: 'Send the file', sub: '',
-				when: (h) => !isMail(h) && canShareFiles() && !(h.size > SHARE_MAX), go: shareFile },
+				when: (h) => !isMail(h) && !webOnly(h) && canShareFiles() && !(h.size > SHARE_MAX), go: shareFile },
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
-				when: (h) => !isMail(h) || !!o.mailPage, go: shareSave },
+				when: (h) => !webOnly(h) && (!isMail(h) || !!o.mailPage), go: shareSave },
 			{ id: 'print', main: 'Print', sub: 'The document itself, page by page',
 				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
@@ -208,6 +223,9 @@
 			if (isMail(h)) {
 				row('save', null, tr('As a web page'), false, false);
 				return;
+			}
+			if (webOnly(h)) {
+				return;   // a web page: the browser and its link only
 			}
 			const as = sendAs(h.name);
 			if (!as) {
@@ -552,7 +570,7 @@
 
 		/** What can be printed: a document MiniMark shows (its page), a PDF, a picture. */
 		function canPrint(h) {
-			if (!h || h.type === 'folder') {
+			if (!h || h.type === 'folder' || webOnly(h)) {
 				return false;
 			}
 			const n = h.name || '';
