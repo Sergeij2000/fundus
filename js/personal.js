@@ -612,7 +612,7 @@
 			form.hidden = true;
 			msg.textContent = '';
 		});
-		// "Fetch folder list" – by the button or by pulling the list down (1.1.2.12); a spinner while it runs
+		// "Fetch folder list" (1.1.2.12): a spinner above the folders while it runs
 		const ptr = document.getElementById('fundus-mail-ptr');
 		let fetching = false;
 		const fetchFolders = async () => {
@@ -636,62 +636,6 @@
 			}
 		};
 		document.getElementById('fundus-mail-test').addEventListener('click', fetchFolders);
-		/*
-		 * Pull to reload (1.1.2.12, Jo): with the top of the folder list in sight, a finger pulling the list
-		 * down opens the spinner above it; let go past the mark and the list is fetched anew. Only a clear
-		 * pull counts – a tap on a folder or a sideways move stays what it was.
-		 */
-		const PULL = 64;
-		let y0 = null;
-		let x0 = 0;
-		let pull = 0;
-		let pulling = false;
-		fbox.addEventListener('touchstart', (e) => {
-			const top = fbox.getBoundingClientRect().top;
-			y0 = !fetching && e.touches.length === 1 && top >= 0 && top < window.innerHeight ? e.touches[0].clientY : null;
-			x0 = y0 === null ? 0 : e.touches[0].clientX;
-			pull = 0;
-			pulling = false;
-		}, { passive: true });
-		fbox.addEventListener('touchmove', (e) => {
-			if (y0 === null) {
-				return;
-			}
-			const dy = e.touches[0].clientY - y0;
-			const dx = Math.abs(e.touches[0].clientX - x0);
-			if (!pulling) {
-				if (dy < 10 || dx > dy) {
-					if (dy < -10 || dx > 10) {
-						y0 = null;   // scrolling up or sideways: not a pull
-					}
-					return;
-				}
-				pulling = true;
-				ptr.classList.add('pull');
-			}
-			e.preventDefault();   // the page stays where it is while the list is pulled
-			pull = Math.max(0, dy - 10) * 0.5;
-			ptr.style.height = Math.min(pull, PULL + 16) + 'px';
-			ptr.classList.toggle('armed', pull >= PULL);
-			ptr.firstElementChild.style.transform = 'rotate(' + Math.round(pull * 4) + 'deg)';
-		}, { passive: false });
-		const release = () => {
-			if (!pulling) {
-				y0 = null;
-				return;
-			}
-			const go = pull >= PULL;
-			y0 = null;
-			pulling = false;
-			ptr.classList.remove('pull', 'armed');
-			ptr.firstElementChild.style.transform = '';
-			ptr.style.height = '';
-			if (go) {
-				fetchFolders();
-			}
-		};
-		fbox.addEventListener('touchend', release);
-		fbox.addEventListener('touchcancel', release);
 		form.addEventListener('submit', async (e) => {
 			e.preventDefault();
 			const v = values();

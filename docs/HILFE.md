@@ -66,6 +66,7 @@ Deutsch und englisch:
 ### Filter
 
 - Mit dem **Filter** grenzt du nach Art, Ordner, Tag und Zeitraum ein und wählst die Sortierung. Voreingestellt und nach „Zurücksetzen“: neueste zuerst.
+- Auf dem Handy lädt **Herunterziehen der Liste** an ihrem Anfang sie neu – ein Kreis dreht sich, bis die frische Liste da ist.
 - Ein Tipp auf das **Fundus**-Zeichen oben links (App) schaltet alle Filter aus und leert das Suchfeld.
 
 <a id="fh-list"></a>
@@ -228,7 +229,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 ### Einrichten
 
 - Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“.
-- Du richtest dein Konto in den persönlichen Einstellungen von Nextcloud unter „Fundus“ ein: **Konto hinzufügen**, IMAP-Server, Benutzername und Passwort eintragen, dann **Ordnerliste abrufen**. Fundus zeigt deine Ordner (auf dem Handy holt Herunterziehen der Liste sie neu); Posteingang und Gesendet sind vorgewählt. **Speichern**.
+- Du richtest dein Konto in den persönlichen Einstellungen von Nextcloud unter „Fundus“ ein: **Konto hinzufügen**, IMAP-Server, Benutzername und Passwort eintragen, dann **Ordnerliste abrufen**. Fundus zeigt deine Ordner; Posteingang und Gesendet sind vorgewählt. **Speichern**.
 - Für Gmail und iCloud brauchst du ein App-Passwort (beim Anbieter erzeugen). Konten von Microsoft (Outlook.com, Office 365) gehen noch nicht.
 - Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.
 

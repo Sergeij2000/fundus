@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.13 — 2026-12-08
+
+- App: pull the result list down at its top to load it anew – a spinner above the list turns until the fresh list is there. Taps, sideways row swipes, scrolling and open sheets are not affected. Help updated.
+- Mail account settings: the pull gesture of 1.1.2.12 is removed again (it was meant for the result list); the spinner while "Fetch folder list" runs stays.
+
 ## 1.1.2.12 — 2026-12-08
 
 - Mail account: pulling the folder list down (touch) fetches it anew; a spinner above the list shows while the list is fetched – also after "Fetch folder list". Help updated.

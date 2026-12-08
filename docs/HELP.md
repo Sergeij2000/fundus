@@ -66,6 +66,7 @@ In English or German:
 ### Filter
 
 - The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: newest first.
+- On the phone, **pull the list down** at its top to load it anew – a spinner turns until the fresh list is there.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
 
 <a id="fh-list"></a>
@@ -228,7 +229,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 ### Setting up
 
 - An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”.
-- You add your account in Nextcloud's personal settings under “Fundus”: **Add account**, enter IMAP server, user name and password, then **Fetch folder list**. Fundus shows your folders (on a phone, pulling the list down fetches it anew); inbox and sent mails are chosen. **Save**.
+- You add your account in Nextcloud's personal settings under “Fundus”: **Add account**, enter IMAP server, user name and password, then **Fetch folder list**. Fundus shows your folders; inbox and sent mails are chosen. **Save**.
 - Gmail and iCloud need an app password (create it at the provider). Microsoft accounts (Outlook.com, Office 365) do not work yet.
 - The password is stored encrypted and never shown again.
 

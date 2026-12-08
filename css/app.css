@@ -2243,3 +2243,12 @@ span.fx-mail-pill { cursor: default; }
 .fx-mail-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }
 .fa-viewer-mail { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--fa-bottom); }
+
+/* Pull to refresh (1.1.2.13): the spinner above the results – opened by the finger, turning while the list loads */
+.fa-ptr { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: height .2s; }
+.fa-ptr.fa-ptr-pull { transition: none; }
+.fa-ptr.fa-ptr-busy { height: 48px; }
+.fa-ptr span { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
+	border: 2.5px solid var(--fa-line); border-top-color: var(--fa-gold); opacity: .5; }
+.fa-ptr.fa-ptr-armed span { opacity: 1; }
+.fa-ptr.fa-ptr-busy span { opacity: 1; animation: fa-spin .8s linear infinite; }
