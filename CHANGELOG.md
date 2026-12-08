@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.5 — 2026-12-08
+
+- Third test release for notifications through the ntfy web app (no change in the app).
+
 ## 1.1.2.4 — 2026-12-08
 
 - Second test release for notifications through the ntfy web app (no change in the app).
