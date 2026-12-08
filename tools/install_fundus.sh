@@ -245,8 +245,8 @@ if [ "$OCR_MODE" != "off" ] && [ -f "$OCR_SETUP" ]; then
     if [ "$OCR_MODE" = "install" ] && ! command -v ocrmypdf >/dev/null 2>&1; then
         if command -v apt-get >/dev/null 2>&1; then
             step "OCR: install ocrmypdf and German (apt) …"
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ocrmypdf tesseract-ocr-deu >/dev/null \
-                && ok "installed" || echo "  ✗ installation failed – by hand: sudo apt install ocrmypdf tesseract-ocr-deu"
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ocrmypdf tesseract-ocr-deu qpdf >/dev/null \
+                && ok "installed" || echo "  ✗ installation failed – by hand: sudo apt install ocrmypdf tesseract-ocr-deu qpdf"
         else
             echo "  ! OCR: no apt – please install ocrmypdf with the server's package manager"
         fi

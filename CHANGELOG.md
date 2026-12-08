@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.1.138 — 2026-12-08
+
+- INSTALL.md: qpdf recommended for text recognition (repairs PDFs Ghostscript cannot draw); the installer's `--ocr` installs it too.
+
 ## 1.1.1.137 — 2026-12-07
 
 - Text recognition: PDFs whose pages Ghostscript cannot draw ("Ghostscript rasterizing failed") get further tries – another drawing program where ocrmypdf has one, going on over single bad pages, and a copy repaired with qpdf (if installed).

@@ -102,7 +102,7 @@ cloud.example.com is not offered on other servers.
 | --- | --- |
 | `--nextcloud=PATH` | Nextcloud folder (with `occ`), if it is not found by itself |
 | `--index-now` | index everything right after installing instead of waiting for cron |
-| `--ocr` | text recognition: install ocrmypdf and German (apt) if missing, set up the OCR service |
+| `--ocr` | text recognition: install ocrmypdf, German and qpdf (apt) if missing, set up the OCR service |
 | `--no-ocr` | leave the OCR service alone |
 | `-h`, `--help` | short help |
 
@@ -144,13 +144,19 @@ offer text recognition at all). The installer does everything:
 - If ocrmypdf is on the server, every installation sets up or updates the small service `fundus-ocr`
   (systemd, only 127.0.0.1:8783, with a key, uses all CPU cores), installs the German language if
   needed and enters address and key in Nextcloud.
-- For the first setup (installs ocrmypdf and German via apt): `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr`
+- For the first setup (installs ocrmypdf, German and qpdf via apt): `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr`
 - Leave it alone: `--no-ocr`.
 
 Then: Administration settings → Fundus → "Text recognition": choose the languages and switch it on. Each user
 decides in the personal settings (Personal settings → Fundus) whether their files are recognized,
 which folders are included and which are skipped (e.g. `/Music`). More languages:
 `sudo apt install tesseract-ocr-fra tesseract-ocr-spa` etc. (English is always included).
+
+Recommended: **qpdf** (`sudo apt install qpdf`; `--ocr` installs it). Some PDFs cannot be drawn by
+Ghostscript, which ocrmypdf uses – the admin page then shows "Ghostscript rasterizing failed". The
+OCR service then tries other ways by itself: another drawing program (where the ocrmypdf version has
+one), going on over single bad pages, and a copy of the PDF repaired with qpdf. Without qpdf the last
+way is left out. After installing qpdf: "Try the failed ones again" on the admin page.
 
 Safety net: if a single file fails (ocrmypdf fails, the result is unreadable, has a different page
 count or is almost empty), only that file is marked as failed and stays unchanged; the result is kept
@@ -551,4 +557,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: v1.1.1.137
+Stand: v1.1.1.138
