@@ -1,4 +1,4 @@
-# Fundus → GitHub releases and the Nextcloud App Store (1.1.1.122)
+# Fundus → GitHub releases and the Nextcloud App Store (1.1.1.122, verified releases 1.1.1.140)
 #
 # Runs on every new version on main (Claude puts each one there). The version comes from
 # appinfo/info.xml; a version that already has a release is skipped.
@@ -7,6 +7,9 @@
 #     libraries and the signed iPhone shortcut from shortcut/) and makes the release vX.Y.Z.B with
 #     the changes of this version from CHANGELOG.md. X.Y.Z.0 becomes "Latest", every other version
 #     a "Pre-release". The tag is made by this action (Claude's access may not push tags).
+#     Verified (1.1.1.140): the tag does not point at Claude's upload (unsigned) but at a commit
+#     this action makes through GitHub's API with the very same content – GitHub signs such
+#     commits itself, so the release shows "Verified", with the repository owner as author.
 #  2. "appstore", only for X.Y.Z.0: waits for the approval in the environment "appstore" (a required
 #     reviewer – the request comes to the GitHub app on the iPhone), builds and signs
 #     fundus-X.Y.Z.tar.gz (tools/make_release.sh), attaches it to the same release and hands it
@@ -76,6 +79,30 @@ jobs:
           bash tools/build_installer.sh . "$RUNNER_TEMP/dist" --shortcut shortcut | tee "$RUNNER_TEMP/build.txt"
           echo "INSTALLER=$(sed -n 's/^INSTALLER=//p' "$RUNNER_TEMP/build.txt")" >> "$GITHUB_ENV"
 
+      - name: Verified commit
+        if: steps.v.outputs.made == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # the same content as the upload, its child, made by GitHub (signed) – author: the owner
+          TREE="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          OWNER="${GITHUB_REPOSITORY_OWNER}"
+          OID="$(gh api "users/$OWNER" --jq .id)"
+          make() {
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/commits" -f message="Fundus $V4" -f tree="$TREE" \
+              -f "parents[]=$GITHUB_SHA" "$@" --jq .sha
+          }
+          REL="$(make -f "author[name]=$OWNER" -f "author[email]=$OID+$OWNER@users.noreply.github.com")"
+          OK="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REL" --jq .commit.verification.verified)"
+          if [ "$OK" != "true" ]; then
+            echo "not verified with the owner as author – made by the action alone"
+            REL="$(make)"
+            OK="$(gh api "repos/$GITHUB_REPOSITORY/commits/$REL" --jq .commit.verification.verified)"
+          fi
+          echo "release commit $REL (verified: $OK)"
+          echo "REL=$REL" >> "$GITHUB_ENV"
+
       - name: Release
         if: steps.v.outputs.made == 'true'
         env:
@@ -90,7 +117,7 @@ jobs:
             echo "**Install:** copy \`$(basename "$INSTALLER")\` to the server and run \`bash $(basename "$INSTALLER")\` (asks for sudo). Details: [docs/INSTALL.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/INSTALL.md)."
           } >> "$RUNNER_TEMP/notes.md"
           if [ "$B" = 0 ]; then KIND=(--latest); else KIND=(--prerelease --latest=false); fi
-          gh release create "v$V4" "$INSTALLER" --target "$GITHUB_SHA" --title "Fundus $V3 ($B)" \
+          gh release create "v$V4" "$INSTALLER" --target "${REL:-$GITHUB_SHA}" --title "Fundus $V3 ($B)" \
             --notes-file "$RUNNER_TEMP/notes.md" "${KIND[@]}"
 
   appstore:
