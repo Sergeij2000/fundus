@@ -1673,3 +1673,6 @@ span.fx-mail-pill { cursor: default; }
 .fundus-mail-dlg .fm-attname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .fundus-mail-dlg .fm-attpdf { display: block; width: 100%; height: calc(88vh - 120px); border: 0; }
 .fundus-mail-dlg .fm-attimg { display: block; max-width: 100%; margin: 12px auto; }
+
+/* found words in a mail's head (1.1.2.14) */
+.fx-mail-head mark.fx-dm { background: rgba(255, 213, 0, .5); color: inherit; border-radius: 2px; padding: 0 1px; }

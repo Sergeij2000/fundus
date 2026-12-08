@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.14 — 2026-12-08
+
+- Mail viewer (app and Nextcloud page): search words are also found and marked in the header – subject, sender, recipients, date line, account. The find bar starts there, so a word found in the header no longer makes the view jump to the end of the mail. Help updated.
+
 ## 1.1.2.13 — 2026-12-08
 
 - App: pull the result list down at its top to load it anew – a spinner above the list turns until the fresh list is there. Taps, sideways row swipes, scrolling and open sheets are not affected. Help updated.

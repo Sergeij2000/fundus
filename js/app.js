@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.13';
+	const VERSION = '1.1.2.14';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -794,8 +794,8 @@
 	 * page. Returns the <mark> elements (the text viewer jumps between them).
 	 */
 	/**
-	 * A mail with attachments (1.1.2.13): a framed paper clip at the end of its line in the list – the
-	 * same frame and place as "OCR" of a recognised PDF (1.1.2.13, Jo).
+	 * A mail with attachments (1.1.2.14): a framed paper clip at the end of its line in the list – the
+	 * same frame and place as "OCR" of a recognised PDF (1.1.2.14, Jo).
 	 */
 	function mailClip(meta, h) {
 		if (h.mail && h.mail.att && window.FundusMail && window.FundusMail.icon) {
@@ -3620,7 +3620,7 @@
 			if (id === 'audio') {
 				f.afield = 'artist';   // music on: "Artist" chosen at once (Jo, 1.1.1.71)
 			}
-			// the order that fits (1.1.2.13, Jo): mails newest first, music A–Z
+			// the order that fits (1.1.2.14, Jo): mails newest first, music A–Z
 			if (id === 'mail') {
 				f.sort = 'date';
 			} else if (id === 'audio') {
@@ -4333,7 +4333,7 @@
 	/** WebDAV address of a file (same sign-in as this page). */
 	function davUrl(h) {
 		if (h.url) {
-			return h.url;   // an attachment of a mail (1.1.2.13): fetched through Fundus from the mail server
+			return h.url;   // an attachment of a mail (1.1.2.14): fetched through Fundus from the mail server
 		}
 		return D.dav + '/' + h.path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
 	}
@@ -4361,7 +4361,7 @@
 		nc.type = 'button';
 		nc.className = 'fa-secondary';
 		if (h.attachment) {
-			// an attachment (1.1.2.13): no file in Nextcloud – the browser's download instead
+			// an attachment (1.1.2.14): no file in Nextcloud – the browser's download instead
 			nc.textContent = tr('Download');
 			nc.addEventListener('click', () => {
 				const a = document.createElement('a');
@@ -4443,7 +4443,7 @@
 		let r = el.getBoundingClientRect();
 		const frame = el.ownerDocument !== document && el.ownerDocument.defaultView ? el.ownerDocument.defaultView.frameElement : null;
 		if (frame) {
-			// a mark in a mail's HTML (1.1.2.13): its place in this page
+			// a mark in a mail's HTML (1.1.2.14): its place in this page
 			const fr = frame.getBoundingClientRect();
 			r = { top: fr.top + r.top, bottom: fr.top + r.bottom, left: fr.left + r.left, right: fr.left + r.right };
 		}
@@ -5127,12 +5127,23 @@
 		find.at = -1;
 		find.scanning = false;
 	}
+	/**
+	 * A mail's head (1.1.2.14, Jo): subject, sender, recipients … are searched too – their marks come
+	 * first, so a word found there is in sight and the view does not jump to the end of the mail.
+	 */
+	function mailHeadMarks(marks) {
+		if (viewer.mode !== 'mail') {
+			return [];
+		}
+		const roots = $('fa-viewer-frame').querySelectorAll('.fx-mail-head .fx-mail-subject, .fx-mail-head .fx-mail-meta');
+		return [...roots].flatMap((r) => window.FundusMarks.dom(r, marks));
+	}
 	/** A text file: its text anew with the marks of these words; to the first one. */
 	function textFind(marks) {
 		const v = viewer.text;
 		find.list = [];
 		find.at = -1;
-		const found = v.doc ? window.FundusMarks.dom(v.doc.body, marks) : highlightInto(v.pre, v.t, marks);
+		const found = mailHeadMarks(marks).concat(v.doc ? window.FundusMarks.dom(v.doc.body, marks) : highlightInto(v.pre, v.t, marks));
 		found.forEach((el) => find.list.push({ group: [el] }));
 		if (find.list.length) {
 			findGo(0);
@@ -5630,7 +5641,7 @@
 		// whole path with the file name
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
-		$('fa-viewer-share').hidden = false;   // also a mail and its attachments: send, save, print (1.1.2.13)
+		$('fa-viewer-share').hidden = false;   // also a mail and its attachments: send, save, print (1.1.2.14)
 		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
 		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
 			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
@@ -6018,11 +6029,11 @@
 				if (seq !== viewer.seq) {
 					return;
 				}
-				viewer.mailData = m;   // to send, save and print it as it is shown (1.1.2.13)
+				viewer.mailData = m;   // to send, save and print it as it is shown (1.1.2.14)
 				window.FundusMail.render(box, m, tr, {
 					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
 					attachmentUrl: (id, part) => D.api + '/api/mail/attachment?id=' + id + '&part=' + encodeURIComponent(part),
-					// PDFs and pictures in Fundus' own viewer (1.1.2.13, Jo); Back returns to the mail
+					// PDFs and pictures in Fundus' own viewer (1.1.2.14, Jo); Back returns to the mail
 					openAttachment: (a, url) => {
 						const pdf = /\.pdf$/i.test(a.name) || /pdf/i.test(a.type || '');
 						const ah = {
@@ -6035,7 +6046,7 @@
 						openViewer(ah, pdf ? 'pdf' : 'image');
 					},
 					highlight: (pre, t) => {
-						const found = highlightInto(pre, t, viewer.marks);
+						const found = mailHeadMarks(viewer.marks).concat(highlightInto(pre, t, viewer.marks));
 						viewer.text = { pre, t };   // for the find bar
 						find.list = [];
 						found.forEach((el) => find.list.push({ group: [el] }));
@@ -6049,13 +6060,13 @@
 						}
 						mmFindUi(false);
 					},
-					// the HTML view (1.1.2.13): the search words marked in it, the find bar for it too
+					// the HTML view (1.1.2.14): the search words marked in it, the find bar for it too
 					highlightHtml: (doc) => {
 						if (seq !== viewer.seq) {
 							return;
 						}
 						viewer.text = { doc };
-						const found = window.FundusMarks.dom(doc.body, viewer.marks);
+						const found = mailHeadMarks(viewer.marks).concat(window.FundusMarks.dom(doc.body, viewer.marks));
 						find.list = found.map((el) => ({ group: [el] }));
 						find.at = -1;
 						if (find.list.length) {
@@ -7447,7 +7458,7 @@
 				} : null,
 				canTab: () => !!mmFrame(),
 				openNc: openInNextcloud,   // was a button in the viewer head
-				// a mail as one web page (1.1.2.13): the one shown, else fetched
+				// a mail as one web page (1.1.2.14): the one shown, else fetched
 				mailPage: (h) => (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId))
 					.then((m) => window.FundusMail.page(m, tr)),
 				dirty: viewerDirty,
@@ -7882,7 +7893,7 @@
 	}
 
 	/*
-	 * Pull to refresh (1.1.2.13, Jo): at the top of the list, a short pull down on the results opens a
+	 * Pull to refresh (1.1.2.14, Jo): at the top of the list, a short pull down on the results opens a
 	 * spinner above them; let go past the mark and the search runs anew – the spinner turns until the
 	 * fresh list is there. Only a clear downward pull counts: taps, row swipes (sideways), scrolling and
 	 * an open sheet or viewer stay as they were. A window further down the list (A–Z bar) is not the top.
@@ -8125,7 +8136,7 @@
 		$('fa-home').addEventListener('click', () => {
 			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
-			// an open filter sheet (and its folder choice) closes too (1.1.2.13, Jo) – the search below
+			// an open filter sheet (and its folder choice) closes too (1.1.2.14, Jo) – the search below
 			// is the only one
 			['fa-folders', 'fa-filter'].forEach((id) => {
 				$(id).hidden = true;
@@ -8145,7 +8156,7 @@
 			search(false);
 		});
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"
-		// – filters off, sheet closed (1.1.2.13, Jo)
+		// – filters off, sheet closed (1.1.2.14, Jo)
 		$('fa-filter').querySelector('.fa-backdrop').addEventListener('click', (e) => {
 			const r = $('fa-home').getBoundingClientRect();
 			if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {

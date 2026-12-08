@@ -978,7 +978,8 @@ mark {
 }
 
 .fa-pdf-mark.fa-mark-cur,
-.fa-vtext mark.fa-mark-cur {
+.fa-vtext mark.fa-mark-cur,
+.fx-mail-head mark.fa-mark-cur {
 	background: rgba(255, 140, 0, .6);
 	box-shadow: 0 0 0 2px rgba(255, 140, 0, .9);
 }
@@ -2252,3 +2253,6 @@ span.fx-mail-pill { cursor: default; }
 	border: 2.5px solid var(--fa-line); border-top-color: var(--fa-gold); opacity: .5; }
 .fa-ptr.fa-ptr-armed span { opacity: 1; }
 .fa-ptr.fa-ptr-busy span { opacity: 1; animation: fa-spin .8s linear infinite; }
+
+/* found words in a mail's head (1.1.2.14) */
+.fx-mail-head mark.fx-dm { background: rgba(255, 213, 0, .5); color: inherit; border-radius: 2px; padding: 0 1px; }
