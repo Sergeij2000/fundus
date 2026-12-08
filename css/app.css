@@ -2276,10 +2276,10 @@ span.fx-mail-pill { cursor: default; }
 	pointer-events: none; transition: opacity .6s; z-index: 2; }
 .fa-web-tip.fa-web-tip-off { opacity: 0; }
 
-/* a light strip below the mini player and the big player on the iPad (1.1.2.21, Jo: with a short list –
-   an album of one title): the bars and the player now reach on below their box (a shadow of their own
-   colour, outside the screen when all is well), and the player's page is dark all the way down */
-.fa-mini { box-shadow: 0 60vh 0 0 #232323; }
-.fa-viewer:has(> .fa-viewer-frame.fa-viewer-audio),
-.fa-viewer:has(> .fa-viewer-frame.fa-viewer-video),
-.fa-viewer:has(> .fa-viewer-frame.fa-viewer-image) { background: #111111; box-shadow: 0 60vh 0 0 #111111; }
+/* The strip below the screen's fixed layers (1.1.2.22, Jo – iPad home screen app, an album with one
+   song): there the fixed layers stop short of the bottom edge and the page's ground shows through.
+   The ground (html) takes the colour of what is at the bottom: the music bar, the open viewer, or the
+   dark player. body keeps the list's own colour, so only that strip changes. */
+html:has(> body.fa-mini-on) { background: #232323; }
+html:has(> body > .fa-viewer:not([hidden])) { background: var(--fa-surface, #ffffff); }
+html:has(> body > .fa-viewer:not([hidden]) > .fa-viewer-frame:is(.fa-viewer-audio, .fa-viewer-video, .fa-viewer-image)) { background: #111111; }

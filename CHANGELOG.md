@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.22 — 2026-12-09
+
+- iPad home screen app, an album with one song: the light strip below the music bar and the big player is now in their colour. The strip is a gap of iOS below the screen's fixed layers (the height of the home bar); 1.1.2.21 tried to reach into it from the bar and the player, but iOS draws nothing of them there. Now the page's ground under everything takes the colour of what is at the bottom. Not yet checked on a device.
+
 ## 1.1.2.21 — 2026-12-08
 
 - Music bar and big player on an album with a single song: no white strip below them any more on the iPad (the dark background reaches past the bottom edge). Not yet checked on a device.
