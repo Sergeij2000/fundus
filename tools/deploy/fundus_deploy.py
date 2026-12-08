@@ -31,7 +31,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '8'
+VERSION = '9'
 CONF = None
 
 
@@ -115,8 +115,8 @@ def installed_version():
 
 
 def seq_of(version):
-    """The notification's sequence id (7): the offer, "installing" and "installed" of one version share
-    it, so ntfy replaces the offer – its button is gone after the tap (where the ntfy app can)."""
+    """The notification's sequence id (7) – no longer sent since 9 (the ntfy iOS app cannot replace
+    messages); kept for the callers."""
     return 'fundus-' + re.sub(r'[^A-Za-z0-9]', '-', str(version))[:50]
 
 
@@ -183,8 +183,8 @@ def flush(c):
 
 def ntfy(c, title, message, actions=None, tags=None, priority=3, seq=None):
     body = {'topic': c['TOPIC'], 'title': title, 'message': message, 'priority': priority}
-    if seq:
-        body['sequence_id'] = seq
+    # no sequence_id (9): the ntfy iOS app does not support replacing messages and may stumble on it;
+    # the seq argument is kept so callers stay unchanged
     if actions:
         body['actions'] = actions
     if tags:
