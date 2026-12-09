@@ -194,11 +194,13 @@ html { background: #242424; }
 		<div class="fa-grip" aria-hidden="true"></div>
 		<div class="fa-sheet-head">
 			<h2 id="fa-filter-title"><?php p($tx('Filter')); ?></h2>
-			<button id="fa-filter-reset" type="button" class="fa-textbtn"><?php p($tx('Reset')); ?></button>
+			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body">
 			<h3><?php p($tx('Type')); ?> <span class="fa-h3-hint"><?php p($tx('Several possible')); ?></span></h3>
 			<div id="fa-kinds" class="fa-kinds"></div>
+			<!-- 1.1.2.39 (Jo): at the end of the type buttons, right at the edge, in a colour of its own (js moves it into #fa-kinds) -->
+			<button id="fa-filter-reset" type="button" class="fa-kind fa-kind-reset"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h12v2.17a2 2 0 0 1-.59 1.42L15 12v3"/><path d="M9 12v8l6-2"/><path d="M4 4l5.5 6"/><path d="M3 3l18 18"/></svg><span><?php p($tx('Reset')); ?></span></button>
 			<h3><?php p($tx('Folder')); ?></h3>
 			<label class="fa-field">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -259,9 +261,9 @@ html { background: #242424; }
 			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Language')); ?>">
 				<span class="fa-langlabel"><?php p($tx('Language')); ?></span>
 				<span class="fa-langseg">
-					<button type="button" role="radio" data-lang="auto" title="<?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?>" aria-label="<?php p($tx('Automatic')); ?>">Auto</button>
-					<button type="button" role="radio" data-lang="de" lang="de" title="<?php p($tx('Fundus always in German')); ?>" aria-label="Deutsch">DE</button>
-					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>" aria-label="English">EN</button>
+					<button type="button" role="radio" data-lang="auto" title="<?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?>" aria-label="<?php p($tx('Automatic')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6"/><path d="M11 4h2"/><circle cx="18" cy="18" r="2"/><path d="M18 14.5v1.5M18 20v1.5M21.5 18H20M16 18h-1.5M20.5 15.5l-1 1M16.5 19.5l-1 1M20.5 20.5l-1-1M16.5 16.5l-1-1"/></svg></button>
+					<button type="button" role="radio" data-lang="de" lang="de" title="<?php p($tx('Fundus always in German')); ?>" aria-label="Deutsch" class="fa-segico"><svg class="fa-flag" width="26" height="18" viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg></button>
+					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>" aria-label="English" class="fa-segico"><svg class="fa-flag" width="26" height="18" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#012169"/><path d="M0 0l60 36M60 0L0 36" stroke="#fff" stroke-width="7"/><path d="M0 0l60 36M60 0L0 36" stroke="#C8102E" stroke-width="2.5"/><path d="M30 0v36M0 18h60" stroke="#fff" stroke-width="11"/><path d="M30 0v36M0 18h60" stroke="#C8102E" stroke-width="6.5"/></svg></button>
 				</span>
 			</div>
 			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.39 — 2026-12-09
+
+- Filter sheet (app): × at the top closes it; "Reset" is a dark red button at the end of the type buttons, at the right edge.
+- Language in the account sheet: icons – a phone with a cog for automatic, the German and the British flag (drawn, so Windows shows them too).
+
 ## 1.1.2.38 — 2026-12-09
 
 - Admin page, OCR: "Download the failed ones (zip)" – the failed PDFs the admin may open himself (his own and those shared with him), each with its kept failed result if there is one, and failed.txt with date, path and reason. Other users' files are left out and only counted.

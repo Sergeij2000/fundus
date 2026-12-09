@@ -598,6 +598,10 @@ mark {
 .fa-sheet-foot.fa-two { display: flex; flex-direction: column; gap: 10px; }
 
 .fa-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+/* "Reset" at the end of the type buttons, right at the edge, dark red (1.1.2.39, Jo: choice A) */
+.fa-kind.fa-kind-reset { margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+	background: #8a3b12; border-color: #8a3b12; color: #ffffff; font-weight: 600; }
+.fa-kind.fa-kind-reset svg { flex-shrink: 0; }
 
 .fa-kind {
 	min-height: 40px;
@@ -745,6 +749,8 @@ mark {
 .fa-iconrow svg, .fa-segico svg { display: block; }
 .fa-langseg button.fa-segico { padding: 0 12px; display: flex; align-items: center; }
 .fa-langseg button.fa-segico svg { width: 22px; height: 22px; }
+/* the language as flags (1.1.2.39, Jo: choice L1) – drawn, not emoji (Windows shows those as letters) */
+.fa-langseg button.fa-segico svg.fa-flag { width: 26px; height: 18px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); }
 .fa-version { font-size: 13px; color: var(--fa-muted); text-align: center; }
 /* the note on Claude right above the versions, no space between (1.0.4.67) */
 .fa-about { text-align: center; }

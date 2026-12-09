@@ -65,7 +65,7 @@ In English or German:
 
 ### Filter
 
-- The **filter** narrows the list by kind, folder, tag and time span and sets the order. After “Reset” and after a tap on the Fundus sign: newest first, without e-mail.
+- The **filter** narrows the list by kind, folder, tag and time span and sets the order. The red **Reset** button sits at the end of the kind buttons, × closes the filter. After “Reset” and after a tap on the Fundus sign: newest first, without e-mail.
 - **Two columns** (iPad across, a wide window on a computer; the iPhone stays in one column): the list on one side, the open document with its title bar on the other. Drag the line between them; a double tap or double click sets the widths as at first. Dragged to the edge – or with the four-corner button in the title bar – the list goes aside; the tab at the edge brings it back. In the account menu you choose whether the list is on the **left or right**. × empties the document side; after deleting the open entry, the next one opens. On a computer: ↑/↓ open the entry before/after (after a click into the list), and the document’s title can be dragged onto the desktop or into another app (Chrome and Edge drop the file, Safari a link to it). At the next start what was open last opens again.
 - **Pull the list down** at its top to load it anew – with the finger on a phone, with two fingers on the trackpad (or the wheel) on a computer. A spinner turns until the fresh list is there.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
@@ -254,7 +254,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ## Settings
 
-- **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page).
+- **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page). In the app these are icons: the phone with a cog for automatic, the German and the British flag. Fundus asks before switching, as it restarts for it.
 - **Account menu of the app**: three icons at the top – puzzle for Manage “Fundus+”, question mark for help, door with arrow (red) to sign out. Hovering or a long press shows the name.
 - The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the account menu leads there with **Settings in Nextcloud**, on the Nextcloud page the menu with **Settings**.
 - **Place names**: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.

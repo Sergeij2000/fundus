@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.38';
+	const VERSION = '1.1.2.39';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4244,6 +4244,7 @@
 	function renderSheet() {
 		const kindBox = $('fa-kinds');
 		if (!kindBtns.built || !kindBox.firstChild) {
+			const resetBtn = $('fa-filter-reset');   // kept while the box is emptied (it may sit in it)
 			kindBox.textContent = '';
 			// alphabetically in the user's language, "All" first, "E-mail" and "Other" last (as the
 			// Nextcloud page, 1.1.0.22);
@@ -4295,6 +4296,7 @@
 					});
 				}
 			});
+			kindBox.appendChild(resetBtn);   // the last one, pushed to the right edge (1.1.2.39)
 			kindBtns.built = true;
 			// as it is now, without moving (the sheet just opened)
 			const music = kinds().includes('audio');
@@ -8769,6 +8771,7 @@
 			openSheet('fa-filter');
 		});
 		$('fa-filter-done').addEventListener('click', () => closeSheet('fa-filter'));
+		$('fa-filter').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-filter')));
 		// the Fundus sign: back to the start – all filters off, the search field empty, no steps to go
 		// back (1.1.1.58, Jo)
 		$('fa-home').addEventListener('click', () => {
