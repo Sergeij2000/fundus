@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.46 — 2026-12-09
+
+- Music player: resetting the filters while the player is open no longer switches "favourites only" off. The star looks at the list that plays, not at the list shown, so it keeps its state (as repeat does).
+
 ## 1.1.2.45 — 2026-12-09
 
 - Two columns: the viewer can no longer be swiped out to the side (a leftover of one column); a swipe only goes back to the file it was opened from, as its back arrow.

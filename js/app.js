@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.45';
+	const VERSION = '1.1.2.46';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3841,7 +3841,10 @@
 		if (!b) {
 			return;
 		}
-		const any = hasFav(imgList());
+		// the list that plays (1.1.2.46, Jo: resetting the filters from the player switched the star off –
+		// the list shown changed, the music did not); before the music starts, the list shown
+		const playing = music.h && viewer.hit && sameHit(viewer.hit, music.h) && music.list && music.list.length;
+		const any = hasFav(playing ? music.list : imgList());
 		if (!any && favOnly()) {
 			// a list without favourites: the star is off (1.1.1.7, Jo) – marking a title as favourite
 			// later must not turn "favourites only" on by itself; only the star itself does
