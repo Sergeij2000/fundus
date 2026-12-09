@@ -3,8 +3,8 @@
 :root {
 	--fa-ink: #1d1d1b;
 	--fa-muted: #5f5f5a;
-	--fa-ground: #dfdcd4;   /* H2 (1.1.2.53, Jo): more contrast to the white cards; before #f7f7f5 */
-	--fa-chip-ground: #f3ecd6;   /* the filter chips above the list, lighter than the ground */
+	--fa-ground: #eceae4;   /* H1 (1.1.2.54, Jo): a warm light grey behind the white cards; H2 #dfdcd4 was too dark, before #f7f7f5 */
+	--fa-chip-ground: #efe7cf;   /* the filter chips above the list */
 	--fa-card: #ffffff;
 	--fa-head: #242424;
 	--fa-head-2: #3a3a38;

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.54 — 2026-12-09
+
+- Light appearance: the list's ground is a lighter warm grey (H1) – the darker one of 1.1.2.53 did not look right.
+
 ## 1.1.2.53 — 2026-12-09
 
 - The list's ground no longer follows the viewer (too restless). Instead, more contrast between ground and cards: light appearance – a warm grey ground behind the white cards, the filter chips above the list a little lighter; dark appearance – the ground as before, the cards a shade lighter. The cards change only with the system's light/dark appearance.
