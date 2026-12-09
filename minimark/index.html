@@ -2221,7 +2221,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.5";
+const VERSION = "1.4.4.6";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -22617,18 +22617,20 @@ for(const ev of ['wheel','touchstart','pointerdown','keydown']) evOn(window,ev,'
 // shorter): y – the browser stops at the end.
 const NPOS={want:null,seq:0,t:null,stop:null,top:null};
 function ncPosGet(){
-  if(document.body.classList.contains('pvon')){ let y=0; try{ y=Math.round(pvF.contentWindow.scrollY)||0; }catch{} return {i:null,off:null,y}; }
-  if(srcMode) return {i:null,off:null,y:Math.round(ta.scrollTop)};
+  if(document.body.classList.contains('pvon')){ let y=0; try{ y=Math.round(pvF.contentWindow.scrollY)||0; }catch{} return {i:null,off:null,fy:null,y}; }
+  if(srcMode) return {i:null,off:null,fy:null,y:Math.round(ta.scrollTop)};
   const top=scroller.getBoundingClientRect().top, bs=editor.children;
   for(let i=0;i<bs.length;i++){ const r=bs[i].getBoundingClientRect(); if(!r.height&&!r.width) continue;   // hidden: no place
-    if(r.bottom>top+0.5) return {i,off:Math.round(top-r.top),y:Math.round(scroller.scrollTop)}; }
-  return {i:null,off:null,y:Math.round(scroller.scrollTop)};
+    if(r.bottom>top+0.5) return {i,off:Math.round(top-r.top),fy:r.height?Math.min(1,Math.max(0,Math.round((top-r.top)/r.height*1e4)/1e4)):0,y:Math.round(scroller.scrollTop)}; }
+  return {i:null,off:null,fy:null,y:Math.round(scroller.scrollTop)};
 }
 function ncPosPut(p){
   if(document.body.classList.contains('pvon')){ try{ pvF.contentWindow.scrollTo(0,p.y||0); }catch{} return; }
   if(srcMode){ ta.scrollTop=p.y||0; return; }
   const b=p.i!=null?editor.children[p.i]:null;
-  if(b&&b.getClientRects().length) scroller.scrollTop+=b.getBoundingClientRect().top-scroller.getBoundingClientRect().top+(p.off||0);
+  // fy (1.4.4.6): the cut-off share of the block, measured anew each time – after a change of width the block (a picture) has
+  // another height, the same pixels would cut off another share of it
+  if(b&&b.getClientRects().length){ const r=b.getBoundingClientRect(); scroller.scrollTop+=r.top-scroller.getBoundingClientRect().top+(p.fy!=null?p.fy*r.height:(p.off||0)); }
   else scroller.scrollTop=p.y||0;
   NPOS.top=scroller.scrollTop; if(VIEW) scrollTo(0,0);
 }
@@ -22652,7 +22654,9 @@ for(const ev of ['wheel','touchstart','pointerdown','keydown']) evOn(window,ev,'
 //   field focused, its text selected (a second tap on Fundus' magnifier = new search); find:false – closes it.
 //   focusDoc:true – the focus where the keys scroll the visible text, in every view (focusDoc, 1.4.0.14).
 //   getPos:<id> – answered with pos:{id,i,off,y} (the reading place, ncPosGet): at once when the document stands, only while it
-//   is loading or being built after that (1.4.4.5). setPos:{i,off,y} – go to that place and hold it (ncPosHold); may come
+//   is loading or being built after that (1.4.4.5); with fy = the share of block i cut off at the top (0…1, off / its height,
+//   1.4.4.6; null in text and page view). setPos:{i,off,fy,y} – with fy the cut-off is fy × the block's height at that moment,
+//   at every placing while held (a picture smaller after the width changed); without fy off in px. Go there and hold it (ncPosHold); may come
 //   before the text: kept and set when the text is there; also after „ready“, also when the start position is already held
 //   (it ends that hold like a reader's action, and wins over the jump to the first of Fundus' marks, &find=).
 //   Order when opening (reading mode, #…&view=1): progress … → build:{done,total} (large documents) → finish:true → ready –
@@ -22674,7 +22678,7 @@ evOn(window,'message','Fundus: Lesemodus ein/aus',async e=>{
   if(m.getPos!==undefined){ await ready; try{ await ncOpening; }catch{} await lbWait();   // done already: only a few microtasks
     ncPost({pos:{id:m.getPos,...(NPOS.want&&!NPOS.again?NPOS.want:ncPosGet())}}); return; }   // a place not yet set: that one
   if(m.setPos&&typeof m.setPos==='object'){ const q=m.setPos, n=v=>Number.isFinite(+v)&&v!==null&&v!==''?+v:null;
-    const p={i:Number.isInteger(+q.i)&&+q.i>=0&&q.i!==null&&q.i!==''?+q.i:null,off:n(q.off)||0,y:Math.max(0,n(q.y)||0)};
+    const p={i:Number.isInteger(+q.i)&&+q.i>=0&&q.i!==null&&q.i!==''?+q.i:null,off:n(q.off)||0,fy:n(q.fy)!=null?Math.min(1,Math.max(0,n(q.fy))):null,y:Math.max(0,n(q.y)||0)};
     viewHold=false; NCF.hold=false; ncPosEnd(); NPOS.want=p; const seq=++NPOS.seq;   // the start position is left behind
     await ready; try{ await ncOpening; }catch{} await lbWait();
     if(seq===NPOS.seq&&NPOS.want===p) ncPosHold(); return; }

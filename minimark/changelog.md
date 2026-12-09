@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (6)
+
+Reading place for Fundus: getPos also reports fy, the share of the top block that is cut off (0…1); setPos with fy cuts off that share of the block's current height at every placing while held, so the place stays right when pictures got smaller or larger after the width changed.
+
 ## 1.4.4 (5)
 
 Fundus can ask for the reading place ({getPos} → {pos:{i,off,y}}) and set it ({setPos}) when it loads a document again after another view: the place is held while pictures above it load, ends at once when the reader scrolls, touches, clicks or types, falls back to the scroll position or the end when the block is gone, and wins over the start position and the jump to the first search mark.

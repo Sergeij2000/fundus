@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.71 — 2026-12-09
+- MiniMark 1.4.4.6 included: the reading place in Markdown keeps the share of the top block cut off (fy), so a picture that gets smaller or larger with the width stays at the same place.
+
 ## 1.1.2.70 — 2026-12-09
 - The reading place stays when the viewer gets wider or narrower (dragging the line, a wider window, the list put aside): PDF and text by the block at the top and how far it is cut off, Markdown through MiniMark (getPos / setPos).
 
