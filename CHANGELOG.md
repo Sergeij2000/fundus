@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.59 — 2026-12-09
+- Two columns: a map, a page or another file opened from an open document (e.g. a photo's place link) is a step again – Back is shown there and returns to the document. Hidden only on the top level. One rule for every way (link, folder, file in Nextcloud, mail attachment).
+
 ## 1.1.2.58 — 2026-12-09
 - Light mode: the fine grey edge now also frames the field cards in every sheet (filter, account, share, folders, collect, servers) — one rule for all.
 - Dark mode: no card edges anymore (list, progress, sheets).

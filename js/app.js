@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.58';
+	const VERSION = '1.1.2.59';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2182,7 +2182,9 @@
 				openViewer(h, mode);
 				viewer.fromList = false;
 			} else {
+				viewer.fromList = true;
 				openInNextcloud(h);
+				viewer.fromList = false;
 			}
 		}
 	}
@@ -2213,6 +2215,17 @@
 		openWeb(D.root + (dir ? '/index.php/apps/files/files/' + h.fileId + '?dir=' + encodeURIComponent(dir) : '/index.php/f/' + h.fileId), h);
 	}
 	/**
+	 * The one rule for steps inside the viewer (1.1.2.59, Jo): whatever is opened from an open viewer
+	 * (a link to a map, a page, another file, a mail's attachment) puts the file shown now on the back
+	 * stack – in one column and in two. Only a file picked in the list starts afresh. So Back / × is
+	 * hidden in two columns only on the top level, never on a step that has one above it.
+	 */
+	function viewerStepIn() {
+		if (viewer.hit && !viewer.fromList && !$('fa-viewer').hidden && !viewer.leaving) {
+			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
+		}
+	}
+	/**
 	 * A web page inside the app (1.1.2.16): Nextcloud's own pages (same server) and the map of a photo's
 	 * place (OpenStreetMap's map made for showing in other pages). From an open viewer it is a step of
 	 * its own – Back returns there; from the list, closing returns to the list.
@@ -2229,9 +2242,7 @@
 		if (!page.path && t.kind !== 'nc') {
 			page.path = t.host;   // below the title: where the page comes from
 		}
-		if (nav.viewer && viewer.hit) {
-			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
-		}
+		viewerStepIn();
 		openViewer(page, 'web');
 	}
 	/*
@@ -6565,9 +6576,7 @@
 							fileId: 0, name: a.name, title: a.name, path: '', type: pdf ? 'pdf' : 'image', mime: a.type,
 							url: url + '&view=1', download: url, attachment: m.subject || h.name,
 						};
-						if (viewer.hit) {
-							viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
-						}
+						viewerStepIn();
 						openViewer(ah, pdf ? 'pdf' : 'image');
 					},
 					highlight: (pre, t) => {
@@ -7529,9 +7538,7 @@
 			openInNextcloud(h);
 			return;
 		}
-		if (nav.viewer && viewer.hit) {
-			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
-		}
+		viewerStepIn();
 		openViewer(h, mode);
 	}
 
