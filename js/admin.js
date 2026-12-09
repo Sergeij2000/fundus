@@ -78,12 +78,24 @@
 			}, 30000);
 		}
 		// the failed PDFs with date, path (a link into the Files app, to its folder) and reason (1.1.1.94)
+		// how many failed in all (1.1.2.31, Jo): the list holds only the newest 200
+		let failedTotal = Number(document.getElementById('fundus-ocr-counts')?.dataset.failed || 0);
+		let failedShown = 0;
+		const failedHead = () => {
+			const h = document.querySelector('#fundus-ocr-failed .fundus-ocr-failed-head');
+			if (h) {
+				h.textContent = failedTotal > failedShown
+					? t('Failed PDFs – the newest {n} of {total}', { n: fmt(failedShown), total: fmt(failedTotal) })
+					: t('Failed PDFs') + ' (' + fmt(failedShown) + ')';
+			}
+		};
 		const failedList = (list) => {
 			const box = document.getElementById('fundus-ocr-failed');
 			if (!box || !Array.isArray(list)) {
 				return;
 			}
 			box.textContent = '';
+			failedShown = list.length;
 			if (!list.length) {
 				return;
 			}
@@ -110,6 +122,7 @@
 				ul.append(li);
 			});
 			box.append(h, ul);
+			failedHead();
 		};
 		failedList(JSON.parse(document.getElementById('fundus-ocr-failed')?.dataset.list || '[]'));
 		const counts = (c, sp) => {
@@ -124,6 +137,8 @@
 				parts.push([t('Skipped'), fmt(c.skipped)]);
 			}
 			el.textContent = t('All users') + ' – ' + parts.map(([k, n]) => k + ': ' + n).join(' · ');
+			failedTotal = Number(c.failed) || 0;
+			failedHead();
 			// the pace (1.1.1.92, Jo: not to be seen that and how fast it goes on)
 			const pace = document.getElementById('fundus-ocr-pace');
 			if (pace) {

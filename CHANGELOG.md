@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.31 — 2026-12-09
+
+- Administration settings → OCR: the list of failed PDFs says how many there are in all – "Failed PDFs – the newest 200 of 1,234" when it does not show them all, else "Failed PDFs (n)". "Try the failed ones again" always takes all of them.
+
 ## 1.1.2.30 — 2026-12-09
 
 - One gesture, one action: two fingers on the trackpad that close a view (back swipe) no longer go on in the list row now under the pointer – the momentum after it opened "Spam" or "Delete" there. The rest of such a gesture also starts no pull to refresh. Rows answer only to a gesture of their own.

@@ -847,7 +847,8 @@
         "Drag a mail in the list to the right to move it there. “Fetch folder list” offers all folders of the account.": "Eine Mail in der Liste nach rechts ziehen, um sie dorthin zu verschieben. „Ordnerliste abrufen“ bietet alle Ordner des Kontos an.",
         "none – no swipe to the right": "keiner – kein Wischen nach rechts",
         "without {kind}": "ohne {kind}",
-        "{kind} hidden": "{kind} ausgeblendet"
+        "{kind} hidden": "{kind} ausgeblendet",
+        "Failed PDFs – the newest {n} of {total}": "Fehlgeschlagene PDFs – die neuesten {n} von {total}"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
