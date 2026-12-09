@@ -174,6 +174,7 @@ mark {
 /* ----------------------------------------------------------------- search */
 
 .fa-main {
+	transition: background-color .35s ease;   /* the ground follows the viewer (1.1.2.50) */
 	min-height: 100%;
 	/* the list's own ground (1.1.2.36): the page's ground turns dark with the player open – in two
 	   columns that showed between the rows further down and scrolled along */
@@ -2408,3 +2409,13 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 		.fa-toast, .fa-viewer-gone, .fx-hist, .fx-col-list, .fa-az, .fa-az-tip { opacity: 0; }
 	}
 }
+
+/* Two columns: the list's ground in the tone of what the viewer shows (1.1.2.50, Jo) – dark beside the
+   player, pictures and videos, grey beside a PDF; the cards stay as they are. The lines on the ground
+   itself (count, empty list) get a colour that reads on it. */
+body.fa-split[data-ground="dark"] .fa-main { background: #161616; }
+body.fa-split[data-ground="grey"] .fa-main { background: #4a4d50; }
+body.fa-split[data-ground="dark"] .fa-main .fa-count, body.fa-split[data-ground="dark"] .fa-main .fa-empty { color: #a3a19a; }
+body.fa-split[data-ground="grey"] .fa-main .fa-count, body.fa-split[data-ground="grey"] .fa-main .fa-empty { color: #e2e0da; }
+body.fa-split[data-ground="grey"] .fa-main .fa-sec { color: #e3d29a; }
+@media (prefers-reduced-motion: reduce) { .fa-main { transition: none; } }

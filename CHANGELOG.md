@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.50 — 2026-12-09
+
+- Two columns: the list's ground takes the tone of what the viewer shows and fades over with every new choice – dark beside the music player, pictures and videos, grey beside a PDF, light beside documents, clips and mails. The cards stay as they are; the count line reads on every ground.
+
 ## 1.1.2.49 — 2026-12-09
 
 - Reset of the filters (app: "Reset" and the Fundus sign; Nextcloud page: reset) leaves out OCR too: the list starts without e-mails and without OCR, newest first.

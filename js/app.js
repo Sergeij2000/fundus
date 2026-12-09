@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.49';
+	const VERSION = '1.1.2.50';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1890,6 +1890,7 @@
 		const w = window.innerWidth;
 		const list = Math.round(Math.min(Math.max(w * split.frac, LIST_MIN), w - VIEW_MIN));
 		document.documentElement.style.setProperty('--fa-list', list + 'px');
+		groundSync();
 	}
 	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
 	function splitCheck() {
@@ -6631,6 +6632,7 @@
 		}
 		viewer.fadeIn = false;
 		miniDraw();   // the music bar steps aside while the viewer is open
+		groundSync();   // the list's ground to what is shown (1.1.2.50)
 		viewerBackIcon();
 		viewerDragUi();
 		splitRemember(h, mode);   // also in one column: turning to two columns shows it (1.1.2.34)
@@ -7757,6 +7759,7 @@
 		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it
 		const finish = () => {
 			$('fa-viewer').hidden = true;
+			groundSync();
 			$('fa-viewer').getAnimations().forEach((x) => x.cancel());   // a fade (two columns) ends with it
 			$('fa-viewer').classList.remove('fa-viewer-leaving');
 			viewerPin();
@@ -7866,6 +7869,20 @@
 		g.append(t, b);
 		g.hidden = false;
 	}
+	/*
+	 * The list's ground follows what the viewer shows (1.1.2.50, Jo): two columns only – dark beside the
+	 * player, pictures and videos, grey beside a PDF, light beside documents, mails and clips. The
+	 * colour fades over (CSS).
+	 */
+	const GROUND = { audio: 'dark', video: 'dark', image: 'dark', pdf: 'grey' };
+	function groundSync() {
+		const open = isSplit() && !split.max && !$('fa-viewer').hidden && viewer.hit;
+		const g = open ? (GROUND[viewer.mode] || '') : '';
+		if ((document.body.dataset.ground || '') !== g) {
+			document.body.dataset.ground = g;
+		}
+	}
+
 	/** Fades an element in (opacity), unless the system asks for less motion. */
 	function viewerFade(el, ms) {
 		if (el && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
