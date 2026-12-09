@@ -101,6 +101,7 @@ cloud.example.com is not offered on other servers.
 | Option | Effect |
 | --- | --- |
 | `--nextcloud=PATH` | Nextcloud folder (with `occ`), if it is not found by itself |
+| `--docker=NAME` | Nextcloud in this Docker container (found by itself for All-in-One and a single Nextcloud container) |
 | `--index-now` | index everything right after installing instead of waiting for cron |
 | `--ocr` | text recognition: install ocrmypdf, German and qpdf (apt) if missing, set up the OCR service |
 | `--no-ocr` | leave the OCR service alone |
@@ -131,8 +132,37 @@ It also checks the **MySQL memory for tables** and raises it once and permanentl
 3. Nextcloud cron indexes the rest in the background (every 5–10 minutes one run of at most
    4 minutes). At once and completely: install with `--index-now` or run `occ fundus:index` afterwards.
 
-Requirements: Nextcloud as snap or regular installation (otherwise `--nextcloud=PATH`), root or sudo,
-and **Nextcloud cron** must run (Administration settings → Basic settings → Background jobs: "Cron").
+Requirements: Nextcloud as snap, regular installation or Docker (otherwise `--nextcloud=PATH` or
+`--docker=NAME`), root or sudo, and **Nextcloud cron** must run (Administration settings → Basic
+settings → Background jobs: "Cron"; All-in-One runs it by itself).
+
+### Nextcloud All-in-One (AIO) and other Docker installations (1.1.2.74)
+
+Run the same installer on the server that runs Docker – nothing to do inside the container:
+
+```sh
+bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr
+```
+
+- **Found by itself** when neither a snap nor a regular installation is on the server: All-in-One's
+  container `nextcloud-aio-nextcloud`, else the one running container with `/var/www/html/occ`. Several
+  Nextcloud containers: `--docker=NAME`.
+- The app goes into the container's writable app folder (`/var/www/html/custom_apps` – kept by AIO
+  updates), owned by the web server's user; `occ` runs as `docker exec --user www-data … php occ`.
+  PHP in the container is reloaded (php-fpm or Apache). If the page still shows the old version:
+  restart the Nextcloud container (AIO interface: "Stop containers", "Start containers").
+- **Text recognition** (`--ocr`): ocrmypdf and the OCR service are installed on the **server**, not in
+  the container (an AIO update would remove them there). The service listens on the gateway address of
+  the container's Docker network (e.g. `172.19.0.1:8783`) and Nextcloud is told that address. A firewall
+  on the server (ufw) must let the container reach that port, e.g.
+  `sudo ufw allow from 172.16.0.0/12 to any port 8783 proto tcp`. Then switch it on under Administration
+  settings → Fundus → Text recognition.
+- **Deploy service** (remote build, 3b): set it up from an unpacked copy of the app on the server, the
+  same way; it finds the version in the container and lets the installer take the Docker way:
+  `tail -n +$(awk '/^__FUNDUS_PAYLOAD__$/{print NR+1; exit}' fundus_installer_vX_Y_Z_B.sh) fundus_installer_vX_Y_Z_B.sh | tar xzf -`
+  then `sudo bash fundus/tools/deploy/fundus_deploy_setup.sh --repo=…` (for a container that is not AIO's:
+  `--install-args="--docker=NAME"`).
+- The MySQL memory check (above) is for the snap only; AIO has its own database settings.
 
 ---
 
@@ -593,4 +623,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.1.2.73
+Stand: 1.1.2.74

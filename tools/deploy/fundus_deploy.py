@@ -97,8 +97,36 @@ def fetch(c):
         return None
 
 
+def docker_container():
+    """The Nextcloud container when Nextcloud runs in Docker (1.1.2.74): --docker=NAME in INSTALL_ARGS, else
+    Nextcloud All-in-One's container if it runs. '' for a snap or a normal installation."""
+    m = re.search(r'--docker=(\S+)', (CONF or {}).get('INSTALL_ARGS', '') or '')
+    if m:
+        return m.group(1)
+    if not shutil.which('docker'):
+        return ''
+    try:
+        r = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', 'nextcloud-aio-nextcloud'],
+                           capture_output=True, text=True, timeout=20)
+        return 'nextcloud-aio-nextcloud' if r.stdout.strip() == 'true' else ''
+    except Exception:
+        return ''
+
+
+def container_file(name, rel):
+    """A file of the Fundus app inside the container (custom_apps, else apps), as bytes; None if missing."""
+    for base in ('/var/www/html/custom_apps/fundus/', '/var/www/html/apps/fundus/'):
+        try:
+            r = subprocess.run(['docker', 'exec', name, 'cat', base + rel], capture_output=True, timeout=30)
+            if r.returncode == 0:
+                return r.stdout
+        except Exception:
+            pass
+    return None
+
+
 def installed_version():
-    """The version of the Fundus in this server's Nextcloud (snap or a normal installation)."""
+    """The version of the Fundus in this server's Nextcloud (snap, a normal installation or Docker)."""
     extra = (CONF or {}).get('APPINFO', '')   # another place: APPINFO=/path/to/apps/fundus/appinfo/info.xml
     for pat in ((extra,) if extra else ()) + ('/var/snap/nextcloud/current/nextcloud/extra-apps/fundus/appinfo/info.xml',
                 '/snap/nextcloud/current/htdocs/apps/fundus/appinfo/info.xml',
@@ -111,6 +139,12 @@ def installed_version():
                     return m.group(1).strip()
             except Exception:
                 pass
+    dc = docker_container()
+    if dc:
+        b = container_file(dc, 'appinfo/info.xml')
+        m = re.search(r'<version>([^<]+)</version>', b.decode('utf-8', 'replace')) if b else None
+        if m:
+            return m.group(1).strip()
     return ''
 
 
@@ -376,6 +410,19 @@ def main():
                     except OSError:
                         pass
                     break
+                else:
+                    # Nextcloud in Docker: the new deploy service is in the container
+                    dc = docker_container()
+                    new = container_file(dc, 'tools/deploy/fundus_deploy.py') if dc else None
+                    try:
+                        if new and new != open(me, 'rb').read():
+                            with open(me + '.part', 'wb') as f:
+                                f.write(new)
+                            os.replace(me + '.part', me)
+                            log('deploy service updated – restarting')
+                            os.execv(sys.executable, [sys.executable, me])
+                    except OSError:
+                        pass
             elif parts and parts[0] == 'install':
                 log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
                 # a second tap on a button the ntfy app could not take away (7): say so instead of nothing

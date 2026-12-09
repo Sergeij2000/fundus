@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.74 — 2026-12-09
+- Installer: Nextcloud in Docker – All-in-One (container `nextcloud-aio-nextcloud`) and other Docker installations are found by themselves when neither a snap nor a regular installation is on the server, or chosen with `--docker=NAME`. The app goes into the container's `custom_apps`, `occ` runs via `docker exec`, PHP in the container is reloaded. Snap and regular installations: unchanged.
+- Text recognition with Docker: ocrmypdf and the OCR service on the server, listening on the gateway of the container's network; the service waits for that address after a reboot.
+- Deploy service: reads the installed version (and its own update) from the container.
+- INSTALL.md: section on All-in-One and Docker.
+
 ## 1.1.2.73 — 2026-12-09
 - App icon on computers (Ubuntu, Windows): rounded corners drawn in, like MiniMark's ("any" icons); phones keep the full-bleed one they cut themselves ("maskable").
 - Narrowing the window in two columns: the columns follow at once again – the viewer was squeezed to a strip while the list kept its width (since 1.1.2.66 the layout waited for the size to settle; now only iPad and iPhone do).

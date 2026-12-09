@@ -92,7 +92,9 @@ KEY="$(cat "$ETC/key")"
 cat > "$UNIT" <<EOF
 [Unit]
 Description=Fundus OCR service (ocrmypdf for the Fundus Nextcloud app)
-After=network.target
+After=network.target docker.service
+# a Docker bridge address appears only with Docker: tried again until it is there (1.1.2.74)
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

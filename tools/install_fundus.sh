@@ -8,8 +8,9 @@
 #     That file alone is enough to install Fundus on any server with Nextcloud.
 #   - tools/install_fundus.sh inside an unpacked app folder: installs that folder.
 #
-# Nextcloud is found by itself (snap, or a normal installation under /var/www, /srv/www, …);
-# otherwise: --nextcloud=/path/to/nextcloud (the folder with occ).
+# Nextcloud is found by itself (snap, or a normal installation under /var/www, /srv/www, …, or – when
+# neither is there – a Nextcloud in Docker: All-in-One's "nextcloud-aio-nextcloud" or the one container
+# with /var/www/html/occ); otherwise: --nextcloud=/path/to/nextcloud or --docker=CONTAINER.
 
 # Filled in by update_fundus.sh when it builds the installer (empty: no app attached).
 FD_PAYLOAD_SHA=""
@@ -26,6 +27,8 @@ otherwise it asks for sudo).
 
 Options:
   --nextcloud=PATH  Nextcloud folder (with occ), when it is not found by itself.
+  --docker=NAME     Nextcloud in this Docker container (found by itself for Nextcloud
+                    All-in-One and when there is only one Nextcloud container).
   --index-now       After installing, process the indexing queue right away
                     (otherwise a 1-minute run, then cron does the rest).
   --ocr             Text recognition for scanned PDFs: install ocrmypdf and the German
@@ -37,6 +40,7 @@ EOF
 }
 
 NC_ARG=""
+DOCKER_ARG=""
 INDEX_NOW=0
 OCR_MODE=auto
 for arg in "$@"; do
@@ -45,6 +49,7 @@ for arg in "$@"; do
         --ocr) OCR_MODE=install ;;
         --no-ocr) OCR_MODE=off ;;
         --nextcloud=*) NC_ARG="${arg#--nextcloud=}" ;;
+        --docker=*) DOCKER_ARG="${arg#--docker=}" ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $arg"; usage; exit 1 ;;
     esac
@@ -96,8 +101,28 @@ fi
 [ -z "$FD_PAYLOAD_VER" ] || [ "$(ver_of "$SRC")" = "$FD_PAYLOAD_VER" ] || fail "installer damaged (version mismatch)"
 
 # --- Find Nextcloud: its app folder and how to run occ ------------------------------
-NC=""; APPS=""; OCC_MODE=""; WEB_USER=""
-if [ -z "$NC_ARG" ] && command -v snap >/dev/null 2>&1 && snap list nextcloud >/dev/null 2>&1; then
+NC=""; APPS=""; OCC_MODE=""; WEB_USER=""; DC=""
+# Nextcloud in Docker (1.1.2.74): All-in-One's container by its fixed name, else the one running container
+# that has Nextcloud's occ. Asked only when neither a snap nor a normal installation is found.
+docker_find() {
+    command -v docker >/dev/null 2>&1 || return 1
+    if [ -n "$DOCKER_ARG" ]; then DC="$DOCKER_ARG"; return 0; fi
+    if [ "$(docker inspect -f '{{.State.Running}}' nextcloud-aio-nextcloud 2>/dev/null)" = "true" ]; then
+        DC=nextcloud-aio-nextcloud; return 0
+    fi
+    local found=() c
+    for c in $(docker ps --format '{{.Names}}' 2>/dev/null); do
+        docker exec "$c" test -f /var/www/html/occ >/dev/null 2>&1 && found+=("$c")
+    done
+    [ "${#found[@]}" -eq 1 ] && { DC="${found[0]}"; return 0; }
+    [ "${#found[@]}" -gt 1 ] && fail "several Nextcloud containers (${found[*]}) – please specify one: --docker=NAME"
+    return 1
+}
+if [ -n "$DOCKER_ARG" ]; then
+    docker_find || fail "docker not found"
+    docker exec "$DC" test -f /var/www/html/occ || fail "no Nextcloud in container $DC (/var/www/html/occ missing)"
+    OCC_MODE=docker
+elif [ -z "$NC_ARG" ] && command -v snap >/dev/null 2>&1 && snap list nextcloud >/dev/null 2>&1; then
     OCC_MODE=snap
     APPS="/var/snap/nextcloud/current/nextcloud/extra-apps"
 else
@@ -112,17 +137,34 @@ else
             d="$(readlink -f "$d")"
             case " ${CANDS[*]} " in *" $d "*) ;; *) CANDS+=("$d") ;; esac
         done
-        [ "${#CANDS[@]}" -gt 0 ] || fail "Nextcloud not found – please specify: --nextcloud=/path/to/nextcloud"
-        [ "${#CANDS[@]}" -eq 1 ] || fail "several Nextclouds found (${CANDS[*]}) – please specify one: --nextcloud=/path"
-        NC="${CANDS[0]}"
+        if [ "${#CANDS[@]}" -eq 0 ] && docker_find; then
+            OCC_MODE=docker
+        else
+            [ "${#CANDS[@]}" -gt 0 ] || fail "Nextcloud not found – please specify: --nextcloud=/path/to/nextcloud (or --docker=CONTAINER)"
+            [ "${#CANDS[@]}" -eq 1 ] || fail "several Nextclouds found (${CANDS[*]}) – please specify one: --nextcloud=/path"
+            NC="${CANDS[0]}"
+        fi
     fi
-    OCC_MODE=php
-    WEB_USER="$(stat -c '%U' "$NC/config/config.php" 2>/dev/null)"
-    [ -n "$WEB_USER" ] && [ "$WEB_USER" != "root" ] || fail "owner of $NC/config/config.php could not be determined"
+    if [ "$OCC_MODE" != docker ]; then
+        OCC_MODE=php
+        WEB_USER="$(stat -c '%U' "$NC/config/config.php" 2>/dev/null)"
+        [ -n "$WEB_USER" ] && [ "$WEB_USER" != "root" ] || fail "owner of $NC/config/config.php could not be determined"
+    fi
 fi
+if [ "$OCC_MODE" = docker ]; then
+    NC=/var/www/html
+    WEB_USER="$(docker exec "$DC" stat -c '%U' "$NC/config/config.php" 2>/dev/null)"
+    [ -n "$WEB_USER" ] && [ "$WEB_USER" != "root" ] || WEB_USER=www-data
+    WEB_GROUP="$(docker exec "$DC" stat -c '%G' "$NC/config/config.php" 2>/dev/null)"
+    [ -n "$WEB_GROUP" ] && [ "$WEB_GROUP" != "root" ] || WEB_GROUP="$WEB_USER"
+fi
+# Commands inside the container (Docker) – on the server itself for the other kinds.
+in_nc() { docker exec "$DC" "$@"; }
 occ() {
     if [ "$OCC_MODE" = snap ]; then
         nextcloud.occ "$@"
+    elif [ "$OCC_MODE" = docker ]; then
+        docker exec --user "$WEB_USER" "$DC" php "$NC/occ" "$@"
     elif command -v runuser >/dev/null 2>&1; then
         runuser -u "$WEB_USER" -- php "$NC/occ" "$@"
     else
@@ -136,16 +178,30 @@ if [ "$OCC_MODE" = php ]; then
         foreach ((array)$p as $e) { if (!empty($e["writable"]) && !empty($e["path"])) { echo $e["path"]; break; } }' 2>/dev/null)"
     [ -n "$APPS" ] || { [ -d "$NC/custom_apps" ] && APPS="$NC/custom_apps"; } || APPS="$NC/apps"
 fi
-[ -d "$APPS" ] || fail "app folder $APPS not found"
-cd "$APPS" || fail "$APPS not accessible"
+if [ "$OCC_MODE" = docker ]; then
+    # the writable app folder from Nextcloud's settings, read with the container's own PHP
+    APPS="$(occ config:system:get apps_paths --output=json 2>/dev/null | docker exec -i "$DC" php -r '
+        $p = json_decode(stream_get_contents(STDIN), true);
+        foreach ((array)$p as $e) { if (!empty($e["writable"]) && !empty($e["path"])) { echo $e["path"]; break; } }' 2>/dev/null)"
+    [ -n "$APPS" ] || { in_nc test -d "$NC/custom_apps" && APPS="$NC/custom_apps"; } || APPS="$NC/apps"
+    in_nc test -d "$APPS" || fail "app folder $APPS not found in container $DC"
+    cd /tmp || fail "/tmp not accessible"
+else
+    [ -d "$APPS" ] || fail "app folder $APPS not found"
+    cd "$APPS" || fail "$APPS not accessible"
+fi
 
 V_NEW="$(ver_of "$SRC")"
-V_OLD="$(ver_of "$APPS/fundus")"
+if [ "$OCC_MODE" = docker ]; then
+    V_OLD="$(in_nc cat "$APPS/fundus/appinfo/info.xml" 2>/dev/null | sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' | head -1)"
+else
+    V_OLD="$(ver_of "$APPS/fundus")"
+fi
 NFILES="$(find "$SRC" -type f | wc -l | tr -d ' ')"
 echo "Install Fundus"
 echo "  Source   : $([ -n "$FD_PAYLOAD_SHA" ] && echo "installer $(basename "$SELF")" || echo "$SRC") ($NFILES files)"
-echo "  Nextcloud: $([ "$OCC_MODE" = snap ] && echo "Snap" || echo "$NC (occ as $WEB_USER)")"
-echo "  Target   : $APPS/fundus"
+echo "  Nextcloud: $(case "$OCC_MODE" in snap) echo "Snap" ;; docker) echo "Docker container $DC (occ as $WEB_USER)" ;; *) echo "$NC (occ as $WEB_USER)" ;; esac)"
+echo "  Target   : $APPS/fundus$([ "$OCC_MODE" = docker ] && echo " (in the container)")"
 if [ -n "$V_OLD" ]; then echo "  Version  : v$(vtxt "$V_OLD") → v$(vtxt "$V_NEW")"; else echo "  Version  : v$(vtxt "$V_NEW") (first installation)"; fi
 if [ -f "$SRC/vendor/autoload.php" ]; then
     echo "  PHP libraries: included (PDF text, German and English word forms)"
@@ -159,7 +215,12 @@ T_START=$(( $(date +%s) - 5 ))
 
 # A package built without a Mac (remote build, 1.1.1.108) carries no signed iPhone shortcut – only a
 # Mac can sign it. Then the one installed so far stays (it changes rarely; the build says when).
-if [ -n "$UNPACK" ] && [ ! -s "$SRC/shortcut/fundus.shortcut" ] && [ -s "$APPS/fundus/shortcut/fundus.shortcut" ]; then
+if [ "$OCC_MODE" = docker ]; then
+    if [ -n "$UNPACK" ] && [ ! -s "$SRC/shortcut/fundus.shortcut" ] && in_nc test -s "$APPS/fundus/shortcut/fundus.shortcut"; then
+        mkdir -p "$SRC/shortcut" && docker cp "$DC:$APPS/fundus/shortcut/." "$SRC/shortcut/" >/dev/null 2>&1 \
+            && echo "  Shortcut: the current one stays (package without shortcut)"
+    fi
+elif [ -n "$UNPACK" ] && [ ! -s "$SRC/shortcut/fundus.shortcut" ] && [ -s "$APPS/fundus/shortcut/fundus.shortcut" ]; then
     mkdir -p "$SRC/shortcut" && cp -p "$APPS/fundus/shortcut/"* "$SRC/shortcut/" 2>/dev/null \
         && echo "  Shortcut: the current one stays (package without shortcut)"
 fi
@@ -175,7 +236,17 @@ if pgrep -f "[f]undus:index" >/dev/null 2>&1; then
     fi
     ok "stopped"
 fi
-if [ -d "fundus" ]; then
+if [ "$OCC_MODE" = docker ]; then
+    if in_nc test -d "$APPS/fundus"; then
+        step "disable app …"
+        occ app:disable fundus || fail "app:disable failed – nothing changed"
+        step "delete folder …"
+        in_nc rm -rf "$APPS/fundus" || fail "old folder could not be deleted"
+        ok "v$(vtxt "$V_OLD") removed"
+    else
+        ok "no old version present"
+    fi
+elif [ -d "fundus" ]; then
     step "disable app …"
     occ app:disable fundus || fail "app:disable failed – nothing changed"
     step "delete folder …"
@@ -187,10 +258,18 @@ fi
 
 hr "2/4 Copy new version"
 step "copying $NFILES files …"
-cp -r "$SRC/" ./fundus || fail "copying failed"
-rm -f ./fundus/.upload-complete
-# a normal installation: the files belong to the web server's user, like the rest of Nextcloud
-[ -z "$WEB_USER" ] || chown -R "$WEB_USER:$(stat -c '%G' "$NC/config/config.php")" ./fundus
+if [ "$OCC_MODE" = docker ]; then
+    # into the container as one tar stream; there the files belong to the web server's user
+    in_nc mkdir -p "$APPS/fundus" || fail "folder could not be made in the container"
+    tar -C "$SRC" -cf - . | docker exec -i "$DC" tar -xf - -C "$APPS/fundus" || fail "copying into the container failed"
+    in_nc rm -f "$APPS/fundus/.upload-complete"
+    in_nc chown -R "$WEB_USER:$WEB_GROUP" "$APPS/fundus" || fail "owner could not be set in the container"
+else
+    cp -r "$SRC/" ./fundus || fail "copying failed"
+    rm -f ./fundus/.upload-complete
+    # a normal installation: the files belong to the web server's user, like the rest of Nextcloud
+    [ -z "$WEB_USER" ] || chown -R "$WEB_USER:$(stat -c '%G' "$NC/config/config.php")" ./fundus
+fi
 ok "copied to $APPS/fundus"
 
 hr "3/4 Enable app"
@@ -203,7 +282,24 @@ occ config:app:set fundus installed_at --value="$(date +%s)" >/dev/null 2>&1 || 
 # PHP keeps compiled code in memory (OPcache). Without a restart the web server may go on
 # running the OLD app code for a long time, while occ (and the database) already use the new one.
 step "restart PHP so the new version also runs in the browser …"
-if command -v snap >/dev/null 2>&1 && snap list nextcloud >/dev/null 2>&1; then
+if [ "$OCC_MODE" = docker ]; then
+    # The container's PHP: php-fpm (All-in-One, the fpm images) reloads on USR2, Apache with mod_php
+    # gracefully on USR1 – sent to its master process from here (the server sees the container's processes)
+    PM="$(docker top "$DC" -eo pid,args 2>/dev/null | awk '/php-fpm: master/ {print $1; exit}')"
+    if [ -n "$PM" ] && kill -USR2 "$PM" 2>/dev/null; then
+        ok "PHP in the container reloaded"
+    else
+        # Apache images: the web server is the container's first process
+        AM="$(docker inspect -f '{{.State.Pid}}' "$DC" 2>/dev/null)"
+        case "$(cat "/proc/$AM/cmdline" 2>/dev/null | tr '\0' ' ')" in *apache2*|*httpd*) ;; *) AM="" ;; esac
+        if [ -n "$AM" ] && kill -USR1 "$AM" 2>/dev/null; then
+            ok "web server in the container reloaded"
+        else
+            echo "  ! PHP in the container not found – if the page shows old errors: restart the Nextcloud container"
+            echo "    (All-in-One: in its interface \"Stop containers\", then \"Start containers\")"
+        fi
+    fi
+elif command -v snap >/dev/null 2>&1 && snap list nextcloud >/dev/null 2>&1; then
     snap restart nextcloud.php-fpm >/dev/null 2>&1 && ok "PHP restarted (a few seconds of interruption)" \
         || echo "  ✗ PHP restart failed – please run: sudo snap restart nextcloud.php-fpm"
 else
@@ -243,6 +339,7 @@ fi
 # service next to Nextcloud is set up or updated with every installation when ocrmypdf is on the
 # server (with --ocr it is installed first). Its key stays; the admin switches OCR on in Nextcloud.
 OCR_SETUP="$APPS/fundus/tools/ocr/fundus_ocr_setup.sh"
+[ "$OCC_MODE" != docker ] || OCR_SETUP="$SRC/tools/ocr/fundus_ocr_setup.sh"   # runs on this server, from the unpacked copy
 if [ "$OCR_MODE" != "off" ] && [ -f "$OCR_SETUP" ]; then
     if [ "$OCR_MODE" = "install" ] && ! command -v ocrmypdf >/dev/null 2>&1; then
         if command -v apt-get >/dev/null 2>&1; then
@@ -261,9 +358,17 @@ if [ "$OCR_MODE" != "off" ] && [ -f "$OCR_SETUP" ]; then
                 && ok "installed" || echo "  ✗ failed – by hand: sudo apt install tesseract-ocr-deu"
         fi
         step "OCR: set up or update the OCR service …"
-        if [ "$OCC_MODE" = snap ]; then OCR_OCC="nextcloud.occ"; else OCR_OCC="runuser -u $WEB_USER -- php $NC/occ"; fi
-        if bash "$OCR_SETUP" --occ "$OCR_OCC" >/tmp/fundus-ocr-setup.log 2>&1; then
+        OCR_ARGS=()
+        if [ "$OCC_MODE" = snap ]; then OCR_OCC="nextcloud.occ"
+        elif [ "$OCC_MODE" = docker ]; then
+            OCR_OCC="docker exec --user $WEB_USER $DC php $NC/occ"
+            # the service runs on this server; the container reaches it at the gateway of its Docker network
+            GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}} {{end}}' "$DC" 2>/dev/null | awk '{print $1}')"
+            if [ -n "$GW" ]; then OCR_ARGS=(--bind "$GW"); else echo "  ! Docker network gateway not found – OCR service on 172.17.0.1"; OCR_ARGS=(--bind 172.17.0.1); fi
+        else OCR_OCC="runuser -u $WEB_USER -- php $NC/occ"; fi
+        if bash "$OCR_SETUP" "${OCR_ARGS[@]}" --occ "$OCR_OCC" >/tmp/fundus-ocr-setup.log 2>&1; then
             ok "OCR service running – switch it on under Administration settings → Fundus → Text recognition"
+            [ "$OCC_MODE" != docker ] || echo "    (listens on ${OCR_ARGS[1]}:8783 for the container – a firewall must let the container reach it)"
         else
             echo "  ✗ OCR service: $(tail -n 1 /tmp/fundus-ocr-setup.log) (full log: /tmp/fundus-ocr-setup.log)"
         fi
@@ -295,7 +400,7 @@ fi
 
 echo
 echo "Done in $((SECONDS - T0)) s – Fundus v$(vtxt "$V_NEW") is installed."
-[ "$INDEX_NOW" = "1" ] || echo "Cron indexes whatever is still waiting in the background (every 5–10 minutes). Everything now: $([ "$OCC_MODE" = snap ] && echo nextcloud.occ || echo "sudo -u $WEB_USER php $NC/occ") fundus:index"
+[ "$INDEX_NOW" = "1" ] || echo "Cron indexes whatever is still waiting in the background (every 5–10 minutes). Everything now: $(case "$OCC_MODE" in snap) echo nextcloud.occ ;; docker) echo "sudo docker exec --user $WEB_USER $DC php occ" ;; *) echo "sudo -u $WEB_USER php $NC/occ" ;; esac) fundus:index"
 exit 0
 # Below: the app (tar.gz), attached by update_fundus.sh – nothing may follow "exit 0" but this.
 __FUNDUS_PAYLOAD__
