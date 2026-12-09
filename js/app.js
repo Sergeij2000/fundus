@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.29';
+	const VERSION = '1.1.2.30';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -53,6 +53,8 @@
 		['text', 'Text & Markdown'], ['code', 'Code'], ['media', 'Images & videos'], ['audio', 'Music & audio'],
 		['mail', 'E-mail'], ['other', 'Other'],
 	];
+	// What "Reset" and the Fundus sign set the kinds to (1.1.2.30, Jo): everything but the mails
+	const TYPE_RESET = '-mail';
 	const SORTS = [
 		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
 		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],
@@ -8146,7 +8148,8 @@
 			wLast = now;
 			const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
 			if (fresh) {
-				wOk = !busy && atTop() && d < 0 && e.target instanceof Node && body.contains(e.target);
+				// not the rest of a gesture that already did something (a back swipe, 1.1.2.30)
+				wOk = !busy && atTop() && d < 0 && e.target instanceof Node && body.contains(e.target) && !(window.FundusGesture && window.FundusGesture(e).spent);
 				wPrev = 0;
 				wFall = 0;
 				wPeak = 0;
@@ -8338,7 +8341,7 @@
 		// the Fundus sign: back to the start – all filters off, the search field empty, no steps to go
 		// back (1.1.1.58, Jo)
 		$('fa-home').addEventListener('click', () => {
-			Object.assign(f, { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
+			Object.assign(f, { q: '', type: TYPE_RESET, folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
 			// an open filter sheet (and its folder choice) closes too (1.1.2.14, Jo) – the search below
 			// is the only one
@@ -8368,7 +8371,7 @@
 			}
 		});
 		$('fa-filter-reset').addEventListener('click', () => {
-			Object.assign(f, { type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
+			Object.assign(f, { type: TYPE_RESET, folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
 			sheetChanged();
 		});
 		$('fa-folder').addEventListener('input', () => {

@@ -242,6 +242,16 @@
 			if (e.ctrlKey || li.classList.contains('fx-swipe-busy')) {
 				return;
 			}
+			// One gesture, one action (1.1.2.30, Jo): two fingers that just closed a view (back swipe)
+			// and the momentum after it must not go on in the row now under the pointer – it opened
+			// "Spam" or "Delete" there. The same gesture record as the back swipe and the pages.
+			const g = window.FundusGesture ? window.FundusGesture(e) : null;
+			if (g && g.spent && wx === null) {
+				if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+					e.preventDefault();   // nor the browser's own back swipe
+				}
+				return;
+			}
 			if (absorbing) {
 				// the momentum after the gesture: swallowed until the wheel is quiet for a moment
 				if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {

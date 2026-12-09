@@ -65,7 +65,7 @@ In English or German:
 
 ### Filter
 
-- The **filter** narrows the list by kind, folder, tag and time span and sets the order. Preset and after “Reset”: newest first.
+- The **filter** narrows the list by kind, folder, tag and time span and sets the order. After “Reset” and after a tap on the Fundus sign: newest first, without e-mail.
 - **Pull the list down** at its top to load it anew – with the finger on a phone, with two fingers on the trackpad (or the wheel) on a computer. A spinner turns until the fresh list is there.
 - A tap on the **Fundus** sign at the top left (app) turns all filters off and empties the search field.
 

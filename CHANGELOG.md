@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.30 — 2026-12-09
+
+- One gesture, one action: two fingers on the trackpad that close a view (back swipe) no longer go on in the list row now under the pointer – the momentum after it opened "Spam" or "Delete" there. The rest of such a gesture also starts no pull to refresh. Rows answer only to a gesture of their own.
+- "Reset" (app filter, Nextcloud page) and a tap on the Fundus sign set the kinds to "without E-mail".
+- White strip at the bottom of the iPhone/iPad home screen app with a short page (an album of one song): new attempt at its cause – with the status bar drawn over, iOS makes the frame for fixed layers shorter by its height while the page is shorter than the screen. The page is now always at least that much taller (home screen app only). Not yet checked on a device.
+
 ## 1.1.2.29 — 2026-12-09
 
 - Three states for every filter button (but "All" and "File names", which is a way of searching): only this kind – hidden – off. Several kinds can be hidden at once (e.g. "without PDF", "without E-mail"). Favourites, "Not read" and OCR can be hidden too. The server leaves them out already in its query where the kind is known there (folders, PDF, music, pictures and videos, clips, code, mails, favourites, not read, OCR).

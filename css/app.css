@@ -2286,6 +2286,13 @@ span.fx-mail-pill { cursor: default; }
    song): there the fixed layers stop short of the bottom edge and the page's ground shows through.
    The ground (html) takes the colour of what is at the bottom: the music bar, the open viewer, or the
    dark player. body keeps the list's own colour, so only that strip changes. */
+/* The cause (1.1.2.30, Jo: still there on iPhone and iPad, never on a computer): a home screen app
+   with "black-translucent" draws under the status bar, but while the page is shorter than the screen
+   (an album of one song) iOS makes its frame for fixed layers shorter by the height of that bar – the
+   strip at the bottom is just as high. Known iOS fix: the page is always at least that much taller. */
+@media (display-mode: standalone) {
+	html { min-height: calc(100% + env(safe-area-inset-top, 0px)); }
+}
 html:has(> body.fa-mini-on) { background: #232323; }
 html:has(> body > .fa-viewer:not([hidden])) { background: var(--fa-surface, #ffffff); }
 html:has(> body > .fa-viewer:not([hidden]) > .fa-viewer-frame:is(.fa-viewer-audio, .fa-viewer-video, .fa-viewer-image)) { background: #111111; }
