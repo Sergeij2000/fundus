@@ -1233,6 +1233,12 @@ mark {
 .fx-col-mrow .fx-col-label { margin-top: 8px; }
 .fx-col-mline { display: flex; gap: 8px; align-items: center; }
 .fx-col-mbox { position: relative; flex: 1; min-width: 0; }
+/* the folder picker button at the right of the folder field, behind a thin line (1.1.2.41, as in the filter) */
+.fx-col-mfield { position: relative; }
+.fx-col-haspick .fx-col-minput { padding-right: 58px; }
+.fx-col-mpick { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; align-items: center;
+	justify-content: center; width: 46px; height: 32px; padding: 0; border: 0; border-left: 1px solid var(--fa-line);
+	background: none; color: var(--fa-gold-dark); cursor: pointer; }
 
 .fx-col-input,
 .fx-col-area {
@@ -1547,6 +1553,7 @@ mark {
 	color: var(--fa-gold-dark);
 }
 #fa-folders .fa-sheet { min-height: 70%; }
+#fa-folders { z-index: 21; }   /* over the collect sheet, which opens it too (1.1.2.41) */
 .fa-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 0 20px 4px; }
 .fa-crumb { border: 0; background: none; padding: 6px 4px; font: inherit; font-size: 15px; color: var(--fa-gold-dark); }
 .fa-crumb-here, .fa-crumb:disabled { color: var(--fa-ink); font-weight: 600; opacity: 1; }

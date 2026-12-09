@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.40';
+	const VERSION = '1.1.2.41';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2773,6 +2773,11 @@
 		}
 		if (shown('fa-ask')) {
 			closeSheet('fa-ask');
+		} else if (shown('fa-folders') && fold.onTake) {
+			const done = fold.onTake;   // the folder picker over the collect sheet: it first
+			fold.onTake = null;
+			closeSheet('fa-folders');
+			done(null);
 		} else if (shown('fa-collect')) {
 			if (!collect) {
 				closeSheet('fa-collect');
@@ -4382,9 +4387,10 @@
 	 * none): a sheet over the filter, one folder level at a time from /api/folders. The path above
 	 * goes back; the button below takes the folder shown.
 	 */
-	const fold = { path: '', seq: 0 };
+	const fold = { path: '', seq: 0, onTake: null };   // onTake: the folder goes there, not into the filter (collect)
 
 	function foldersOpen() {
+		fold.onTake = null;
 		const cur = $('fa-folder').value.trim();
 		openSheet('fa-folders');
 		foldersLoad(cur.replace(/\/+$/, ''), true);
@@ -4469,7 +4475,26 @@
 		});
 	}
 
+	/** The folder picker for the collect sheet (1.1.2.41): starts in its folder; resolves with the folder or null. */
+	function foldersPick(start) {
+		return new Promise((resolve) => {
+			if (fold.onTake) {
+				fold.onTake(null);
+			}
+			fold.onTake = resolve;
+			openSheet('fa-folders');
+			foldersLoad(String(start || '').replace(/\/+$/, ''), true);
+		});
+	}
+
 	function foldersTake() {
+		if (fold.onTake) {
+			const done = fold.onTake;
+			fold.onTake = null;
+			closeSheet('fa-folders');
+			done(fold.path);
+			return;
+		}
 		f.folder = fold.path;
 		$('fa-folder').value = fold.path;
 		$('fa-folder-clear').hidden = fold.path === '';
@@ -8824,7 +8849,14 @@
 		});
 		$('fa-folder-pick').addEventListener('click', foldersOpen);
 		$('fa-folders-take').addEventListener('click', foldersTake);
-		$('fa-folders').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-folders')));
+		$('fa-folders').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => {
+			if (fold.onTake) {
+				const done = fold.onTake;
+				fold.onTake = null;
+				done(null);   // the collect sheet keeps its folder
+			}
+			closeSheet('fa-folders');
+		}));
 		$('fa-folder-clear').addEventListener('click', () => {
 			f.folder = '';
 			$('fa-folder').value = '';
@@ -8875,6 +8907,7 @@
 				uid: D.uid || '',
 				minimark: D.minimark || '',   // notes are written in MiniMark
 				body: $('fa-collect-body'),
+				pickFolder: foldersPick,   // the button in the folder field (1.1.2.41)
 				save: $('fa-collect-save'),
 				cancel: $('fa-collect-cancel'),
 				show: (on) => {

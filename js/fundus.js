@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.40';
+	const VERSION = '1.1.2.41';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2676,6 +2676,24 @@
 				uid: (window.OC && OC.getCurrentUser && OC.getCurrentUser() && OC.getCurrentUser().uid) || '',
 				minimark: root.dataset.minimark || '',   // notes are written in MiniMark
 				body: $('fundus-collect-body'),
+				// the button in the folder field (1.1.2.41): Nextcloud's folder picker, starting in its folder
+				pickFolder: (start) => new Promise((resolve) => {
+					const d = window.OC && window.OC.dialogs;
+					if (!d || typeof d.filepicker !== 'function') {
+						resolve(null);
+						return;
+					}
+					// a modal dialog lies over everything, Nextcloud's picker too: the collect dialog stays
+					// open, but not modal, while the picker is up
+					if (cDlg.open && cDlg.matches(':modal')) {
+						cDlg.close();
+						cDlg.show();
+					}
+					d.filepicker(tr('Choose folder …'), (path) => {
+						const p = Array.isArray(path) ? path[0] : path;
+						resolve(typeof p === 'string' && p !== '' ? (p === '/' ? '/' : '/' + p.replace(/^\/+|\/+$/g, '')) : null);
+					}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start || '/', { allowDirectoryChooser: true });
+				}),
 				save: $('fundus-collect-save'),
 				cancel: $('fundus-collect-cancel'),
 				show: (on) => {

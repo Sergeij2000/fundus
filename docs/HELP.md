@@ -179,7 +179,7 @@ The **+** button opens “Collect”. Choose what you want to keep:
 - On a computer you can also **drag** files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note” (into the note itself, with its formatting). Is the dialog already open on that kind, they are added.
 - **Photos**: with the date and, if known, the place they were taken.
 
-You choose a folder and can add a title and tags. New notes and clips can be found within seconds.
+You choose a folder – from the list below the field, or with the folder button at the right of the field, which starts in the folder already in the field – and can add a title and tags. New notes and clips can be found within seconds.
 
 <a id="fh-plus"></a>
 

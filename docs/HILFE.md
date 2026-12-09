@@ -179,7 +179,7 @@ Der Knopf **+** öffnet „Erfassen“. Wähle, was du sichern möchtest:
 - Am Computer kannst du Dateien, einen Link oder Text auch einfach auf das Fundus-Fenster **ziehen**: Bilder landen bei „Fotos“, andere Dateien bei „Dokument“, ein Link bei „Link“, Text bei „Notiz“ (gleich in die Notiz, mit seiner Formatierung). Ist der Dialog schon mit dieser Art offen, kommt es dazu.
 - **Fotos**: mit Datum und, wenn bekannt, dem Aufnahmeort.
 
-Du wählst einen Ordner und kannst Titel und Tags vergeben. Neue Notizen und Clips sind nach wenigen Sekunden auffindbar.
+Du wählst einen Ordner – aus der Liste unter dem Feld oder mit dem Ordner-Knopf rechts im Feld, der im Ordner beginnt, der schon im Feld steht – und kannst Titel und Tags vergeben. Neue Notizen und Clips sind nach wenigen Sekunden auffindbar.
 
 <a id="fh-plus"></a>
 

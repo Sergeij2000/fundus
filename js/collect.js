@@ -2161,7 +2161,33 @@
 		mList.hidden = true;
 		mList.setAttribute('role', 'listbox');
 		mList.addEventListener('mousedown', (e) => e.preventDefault());   // keep the focus in the field
-		mBox.append(mInput, mList);
+		// a button at the right of the field opens the folder picker (1.1.2.41, Jo: as in the filter) –
+		// it starts in the folder already in the field; the app and the Nextcloud page bring their own
+		const mField = el('div', 'fx-col-mfield');
+		mField.appendChild(mInput);
+		if (typeof o.pickFolder === 'function') {
+			const pickBtn = el('button', 'fx-col-mpick');
+			pickBtn.type = 'button';
+			pickBtn.title = tr('Choose folder …');
+			pickBtn.setAttribute('aria-label', tr('Choose folder …'));
+			pickBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
+			pickBtn.addEventListener('mousedown', (e) => e.preventDefault());   // the field keeps no focus: its list stays shut
+			pickBtn.addEventListener('click', async () => {
+				hideList();
+				let p = null;
+				try {
+					p = await o.pickFolder(mInput.value.trim());
+				} catch (e) {
+					p = null;
+				}
+				if (typeof p === 'string') {
+					pick(p === '' ? '/' : p);
+				}
+			});
+			mField.classList.add('fx-col-haspick');
+			mField.appendChild(pickBtn);
+		}
+		mBox.append(mField, mList);
 		mRow.append(mLabel, mBox);
 
 		// Fields (shown per kind)

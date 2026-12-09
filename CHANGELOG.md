@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.41 — 2026-12-09
+
+- Collect dialog (app and Nextcloud page): a folder button at the right of the folder field, behind a thin line, as in the filter. It opens the folder picker (app: Fundus' own, over the dialog; Nextcloud page: Nextcloud's) in the folder already in the field.
+
 ## 1.1.2.40 — 2026-12-09
 
 - Two columns: the page number of a PDF ("Page 6") sits in the middle of the viewer, not of the window.
