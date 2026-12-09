@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.44 — 2026-12-09
+
+- App description for the store: the fourth screenshot (the music player) is in too.
+
 ## 1.1.2.43 — 2026-12-09
 
 - Two columns: switching the list to the other side glides – list, viewer, the line between them, the buttons and the open account sheet slide to their new place.
