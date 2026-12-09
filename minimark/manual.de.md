@@ -1,6 +1,6 @@
 # MiniMark – Handbuch
 
-Stand: Version 1.4.4 (1)
+Stand: Version 1.4.4 (5)
 
 MiniMark ist ein WYSIWYG-Editor für Markdown-Dateien (`.md`). Du schreibst wie in
 einer Textverarbeitung, MiniMark speichert sauberes Markdown im Stil von GitHub.
@@ -213,6 +213,14 @@ des eigenen Systems.
   MiniMark sie als Quelltext). Bei einer gespeicherten Webseite zählt nur der Hauptinhalt; Menüs, Formularfelder und Skripte fallen
   weg. Bilder aus dem Netz bleiben verlinkt. Bilder neben der Datei bettet die Desktop-App ein; im Browser und in Fundus fehlen sie
   (Hinweis). Verbundene Tabellenzellen bleiben verbunden.
+- **LaTeX-Dateien importieren:** Datei-Menü › Import › „LaTeX-Datei …“ (Desktop-App: Ablage › Importieren) – wandelt eine
+  `.tex`-Datei in ein neues Dokument „Name.md“ um. Öffnet man eine `.tex`-Datei, zeigt MiniMark weiter ihren Quelltext (mit Farben).
+  Übernommen werden Titel, Autor und Datum (Kopfbereich und Überschrift), Kapitel und Abschnitte als Überschriften, fett, kursiv,
+  Schreibmaschinenschrift, Listen, Formeln (bleiben TeX, `align` usw. als abgesetzte Formel), Tabellen, Bilder mit Beschriftung,
+  Fußnoten, Links, Zitate, Codeblöcke, Seitenumbrüche, Verweise auf Abschnitte (als Link), Literaturangaben, Umlaute und
+  Akzente sowie einfache eigene Befehle (`\newcommand`, `\newenvironment`). Sätze aus `\newtheorem` und Gleichungen werden wie in
+  LaTeX nummeriert (Theorem 1, (1)); Zeichnungen aus der `picture`-Umgebung werden als Bild eingebettet. Bilder neben der Datei bettet die Desktop-App ein; sonst bleibt ein Verweis.
+  Eingebundene Dateien (`\input`, `.bib`) liest MiniMark nicht mit; Layout (Schriftgrößen, Abstände) fällt weg – der Hinweis nennt es.
 - **Mit Vorlage importieren:** Datei-Menü › Import › „Mit Vorlage …“ (Desktop-App: Ablage › Importieren). Datei wählen (PDF,
   Word oder Markdown) und eine Vorlage (ein offener Tab oder eine Markdown-/Word-Datei). Beim nächsten Öffnen sind Datei (mit ihrem Stand in
   Klammern) und Vorlage des letzten Imports wieder eingestellt (nach „Abbrechen“ die vorherigen); aus dem KI-Fenster heraus ist

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.60';
+	const VERSION = '1.1.2.61';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -70,6 +70,7 @@
 	// two columns (1.1.2.32, Jo): on, list put aside, list on the right, the list's share of the width
 	const split = { on: false, max: false, right: false, frac: 0.4, px: 0, keys: 'list', edge: false };   // px: the list's width (1.1.2.55), 0 = 40 % of the window
 	let hist = null;   // search history (js/history.js)
+	const mmPosWait = new Map();   // getPos questions to MiniMark waiting for their answer
 	let swipeBack = null;   // swipe back out of the viewer (js/swipe.js)
 	let listCtl = null;     // the list loading on by itself (js/collect.js FundusList)
 	let collect = null;   // collect dialog (js/collect.js)
@@ -2220,10 +2221,26 @@
 	 * stack – in one column and in two. Only a file picked in the list starts afresh. So Back / × is
 	 * hidden in two columns only on the top level, never on a step that has one above it.
 	 */
-	function viewerStepIn() {
-		if (viewer.hit && !viewer.fromList && !$('fa-viewer').hidden && !viewer.leaving) {
-			viewer.prev.push({ h: viewer.hit, mode: viewer.mode, pos: viewerPosGet() });
+	function viewerStepIn(go) {
+		if (!viewer.hit || viewer.fromList || $('fa-viewer').hidden || viewer.leaving) {
+			go();
+			return;
 		}
+		const step = { h: viewer.hit, mode: viewer.mode, pos: null };
+		const fr = viewer.mode === 'md' ? mmFrame() : null;
+		if (!fr) {
+			const box = $('fa-viewer-frame');
+			step.pos = box.scrollTop > 0 ? { top: box.scrollTop } : null;
+			viewer.prev.push(step);
+			go();
+			return;
+		}
+		// MiniMark tells where the reader is (getPos, MiniMark 1.4.4.5) – at most about 300 ms, then without
+		mmPosAsk(fr).then((pos) => {
+			step.pos = pos ? { mm: pos } : null;
+			viewer.prev.push(step);
+			go();
+		});
 	}
 	/** Back one step: the file it came from, at the place it was read (1.1.2.60, Jo: a map from a long Markdown file). */
 	function viewerStepBack() {
@@ -2231,106 +2248,65 @@
 		openViewer(p.h, p.mode, true);
 		viewerPosSet(p.pos);
 	}
-	/** MiniMark's scroller and text in the viewer's frame (same origin), or null. */
-	function viewerMm() {
-		const fr = $('fa-viewer-frame').querySelector('iframe');
-		try {
-			const d = fr && fr.contentDocument;
-			const sc = d && d.getElementById('scroll');
-			const ed = d && d.getElementById('editor');
-			return sc && ed ? { d, sc, ed } : null;
-		} catch (e) {
-			return null;
-		}
+	/** MiniMark's reading place: {i, off, y}, or null when it does not answer in time. */
+	function mmPosAsk(fr) {
+		return new Promise((done) => {
+			const id = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
+			const t = setTimeout(() => {
+				mmPosWait.delete(id);
+				done(null);
+			}, 300);
+			mmPosWait.set(id, (pos) => {
+				clearTimeout(t);
+				mmPosWait.delete(id);
+				done(pos);
+			});
+			try {
+				fr.contentWindow.postMessage({ mmFundus: { getPos: id } }, location.origin);
+			} catch (e) {
+				clearTimeout(t);
+				mmPosWait.delete(id);
+				done(null);
+			}
+		});
 	}
 	/**
-	 * Where the reader is: in MiniMark the first block at the top and how far it is cut off (a picture
-	 * loading above still finds the same place); otherwise how far the viewer is scrolled.
-	 */
-	function viewerPosGet() {
-		if (viewer.mode === 'md') {
-			const m = viewerMm();
-			if (!m) {
-				return null;
-			}
-			const top = m.sc.getBoundingClientRect().top;
-			const kids = m.ed.children;
-			for (let i = 0; i < kids.length; i++) {
-				const r = kids[i].getBoundingClientRect();
-				if (r.bottom > top + 1) {
-					return { i, off: r.top - top, y: m.sc.scrollTop };
-				}
-			}
-			return { y: m.sc.scrollTop };
-		}
-		const box = $('fa-viewer-frame');
-		return box.scrollTop > 0 ? { top: box.scrollTop } : null;
-	}
-	/**
-	 * Back at that place: tried again while the file builds up (pictures, PDF pages) for a few seconds,
-	 * until it holds – and left alone as soon as the reader scrolls or types.
+	 * Back at that place. MiniMark: handed over with setPos as soon as the new frame reports (it holds
+	 * the place while pictures load and lets go when the reader moves). Other viewers: tried again while
+	 * the file builds up (PDF pages) for a few seconds, until it holds – left alone once the reader scrolls.
 	 */
 	function viewerPosSet(pos) {
-		if (!pos || (pos.y === 0 && !pos.i && !pos.off) || pos.top === 0) {
+		if (!pos) {
+			return;
+		}
+		if (pos.mm) {
+			viewer.mmPos = pos.mm;   // sent by the message handler (mmPosSend)
+			return;
+		}
+		if (!pos.top) {
 			return;
 		}
 		const seq = viewer.seq;
+		const box = $('fa-viewer-frame');
 		const t0 = Date.now();
-		let n = 0, held = 0, stop = false, hooked = null;
+		let n = 0, held = 0, stop = false;
 		const quit = () => {
 			stop = true;
 		};
-		const hook = (t) => {
-			if (t && hooked !== t) {
-				hooked = t;
-				['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((e) => t.addEventListener(e, quit, { passive: true, once: true }));
-			}
-		};
-		hook($('fa-viewer-frame'));
+		['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((e) => box.addEventListener(e, quit, { passive: true, once: true }));
 		const tick = () => {
 			if (stop || seq !== viewer.seq || $('fa-viewer').hidden || n > 60 || Date.now() - t0 > 30000) {
-				return;   // tried for some seconds once the file is there (a slow start counts not)
+				return;
 			}
+			n++;
 			let ok = false;
-			if (pos.top !== undefined) {
-				const box = $('fa-viewer-frame');
-				n++;
-				if (box.scrollHeight >= pos.top + box.clientHeight || n > 20) {
-					box.scrollTop = pos.top;
-					ok = Math.abs(box.scrollTop - pos.top) < 2;
-				}
-			} else {
-				const m = viewerMm();
-				if (m) {
-					hook(m.d);
-					const el = pos.i !== undefined ? m.ed.children[pos.i] : null;
-					if (el || m.ed.children.length > 1) {
-						n++;   // the text is there
-					}
-					if (el || pos.i === undefined) {
-						// MiniMark's reading mode holds the start until the reader takes over (a wheel, a touch …):
-						// tell it so, else it pulls the text back to the top (MiniMark is left unchanged)
-						try {
-							m.d.defaultView.dispatchEvent(new m.d.defaultView.WheelEvent('wheel', { deltaY: 0 }));
-						} catch (e) {
-							// an old browser: as before
-						}
-					}
-					if (el) {
-						const d = el.getBoundingClientRect().top - m.sc.getBoundingClientRect().top - pos.off;
-						if (Math.abs(d) > 1) {
-							m.sc.scrollTop += d;
-						}
-						ok = Math.abs(el.getBoundingClientRect().top - m.sc.getBoundingClientRect().top - pos.off) < 2;
-					} else if (pos.i === undefined && m.sc.scrollHeight >= pos.y + m.sc.clientHeight) {
-						m.sc.scrollTop = pos.y;
-						ok = Math.abs(m.sc.scrollTop - pos.y) < 2;
-					}
-				}
+			if (box.scrollHeight >= pos.top + box.clientHeight || n > 20) {
+				box.scrollTop = pos.top;
+				ok = Math.abs(box.scrollTop - pos.top) < 2;
 			}
 			held = ok ? held + 1 : 0;
 			if (held < 6) {
-				setTimeout(tick, 150);   // about a second steady, at most nine
+				setTimeout(tick, 150);   // about a second steady
 			}
 		};
 		setTimeout(tick, 60);
@@ -2352,8 +2328,7 @@
 		if (!page.path && t.kind !== 'nc') {
 			page.path = t.host;   // below the title: where the page comes from
 		}
-		viewerStepIn();
-		openViewer(page, 'web');
+		viewerStepIn(() => openViewer(page, 'web'));
 	}
 	/*
 	 * Every link opened from the app stays in the app (1.1.2.19, Jo) – the one door for links: in clips
@@ -6232,6 +6207,8 @@
 	}
 
 	function openViewer(h, mode, noPush) {
+		viewer.mmPos = null;   // a place to go back to is set again after opening (viewerPosSet)
+		viewer.mmPosSent = false;
 		if (viewer.leaving) {
 			// still sliding out (closed a moment ago): finish that at once, the new file comes in
 			const fin = viewer.leaving;
@@ -6685,8 +6662,7 @@
 							fileId: 0, name: a.name, title: a.name, path: '', type: pdf ? 'pdf' : 'image', mime: a.type,
 							url: url + '&view=1', download: url, attachment: m.subject || h.name,
 						};
-						viewerStepIn();
-						openViewer(ah, pdf ? 'pdf' : 'image');
+						viewerStepIn(() => openViewer(ah, pdf ? 'pdf' : 'image'));
 					},
 					highlight: (pre, t) => {
 						const found = mailHeadMarks(viewer.marks).concat(highlightInto(pre, t, viewer.marks));
@@ -7647,8 +7623,7 @@
 			openInNextcloud(h);
 			return;
 		}
-		viewerStepIn();
-		openViewer(h, mode);
+		viewerStepIn(() => openViewer(h, mode));
 	}
 
 	/** MiniMark asks to open a linked file (WebDAV address of this user). */
@@ -7789,6 +7764,21 @@
 			return;
 		}
 		const m = e.data.mmFundus;
+		if (m.pos && mmPosWait.has(m.pos.id)) {
+			mmPosWait.get(m.pos.id)({ i: m.pos.i, off: m.pos.off, y: m.pos.y });
+			return;
+		}
+		// a place to go back to (viewerStepBack): handed over at the new frame's first report – MiniMark
+		// listens then; once more on "ready" in case the first report came too early (MiniMark 1.4.4.5)
+		const fin = m.ready || typeof m.edit === 'boolean';
+		if (viewer.mmPos && (fin || (!viewer.mmPosSent && (m.progress || m.build || m.finish)))) {
+			fr.contentWindow.postMessage({ mmFundus: { setPos: viewer.mmPos } }, location.origin);
+			viewer.mmPosSent = true;
+			viewer.mmPosSeq = viewer.seq;
+			if (fin) {
+				viewer.mmPos = null;
+			}
+		}
 		if (m.exportHtml && m.exportHtml.id && mmExports.has(m.exportHtml.id)) {
 			mmExports.get(m.exportHtml.id)(m.exportHtml);
 			return;
@@ -7812,7 +7802,8 @@
 		}
 		if (m.ready && !$('fa-viewer').hidden && window.FundusMiniMark && window.FundusMiniMark.focusDoc) {
 			// opened from a Fundus search: MiniMark's find bar open with the search word (as for PDFs)
-			if (!(f.q && viewer.marks.length && window.FundusMiniMark.autoFind(fr, f.q))) {
+			// back at a place (setPos): no jump to the first hit – the marks stay (MiniMark 1.4.4.5)
+			if (!(viewer.mmPosSeq !== viewer.seq && f.q && viewer.marks.length && window.FundusMiniMark.autoFind(fr, f.q))) {
 				window.FundusMiniMark.focusDoc(fr);   // arrow keys scroll the text at once
 			}
 		}

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.61 — 2026-12-09
+- MiniMark 1.4.4.5 included.
+- The reading place in a Markdown file is now asked from MiniMark (getPos) before a step out, and handed back on return (setPos) – it holds while pictures load, also when the file was opened with search words. The interim workaround of 1.1.2.60 is gone.
+
 ## 1.1.2.60 — 2026-12-09
 - Back from a step (e.g. the map of a photo's place) returns to the place in the document where you were reading, not to its top – MiniMark files (block at the top) and the other viewers (scroll position).
 

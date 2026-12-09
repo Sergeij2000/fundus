@@ -277,7 +277,7 @@ body.oldrag,body.oldrag *{cursor:col-resize!important;user-select:none!important
 #editor .svgb{margin:.6em 0;cursor:default}
 #editor math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math","Libertinus Math",math;font-size:1.12em}   /* Formeln (1.3.1.5) */
 #editor .mathi{cursor:pointer;border-radius:3px;padding:0 1px} #editor .mathb{display:block;margin:.6em 0;padding:.2em 0;text-align:center;cursor:pointer;border-radius:6px;overflow-x:auto;overflow-y:hidden}
-#editor .mathb{text-align:center!important} #editor .mathb[data-pos]{margin-left:0;margin-right:0} #editor .mathb{width:fit-content;max-width:100%;padding-left:.4em;padding-right:.4em} #editor .mathb:not([data-pos]){margin-left:auto!important;margin-right:auto!important} #editor .xd[align=left]>.mathb:not([data-pos]){margin-left:0!important} #editor .xd[align=right]>.mathb:not([data-pos]){margin-right:0!important}   /* Formelblock nur so breit wie die Formel: Hinterlegung, Rahmen und Griff sitzen an der Formel (1.3.4.38, Jo) */ #editor .mathb .katex-display{margin:0} #mathPop .mpv .katex-display{margin:0} #editor mtable.mmal>mtr>mtd{padding-left:0;padding-right:0} #editor mtable.mmal>mtr>mtd:nth-child(odd){text-align:right} #editor mtable.mmal>mtr>mtd:nth-child(even){text-align:left} #editor .mathb>math{display:inline-block;margin:0 auto} #scroll #editor.mathedge .mathi{cursor:text} #scroll  #scroll #editor :is(.mathi,.mathb).mathon{outline:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+#editor .mathb{text-align:center!important} #editor .mathb[data-pos]{margin-left:0;margin-right:0} #editor .mathb{width:fit-content;max-width:100%;padding-left:.4em;padding-right:.4em} #editor .mathb:not([data-pos]){margin-left:auto!important;margin-right:auto!important} #editor .xd[align=left]>.mathb:not([data-pos]){margin-left:0!important} #editor .xd[align=right]>.mathb:not([data-pos]){margin-right:0!important}   /* Formelblock nur so breit wie die Formel: Hinterlegung, Rahmen und Griff sitzen an der Formel (1.3.4.38, Jo) */ #editor .mathb .katex-display{margin:0} #editor .mathb:not([data-pos]):has(mtable[width="100%"]){width:auto} #editor .mathb:has(mtable[width="100%"]) :is(.katex-display,.katex,math){display:block;width:100%}   /* numbered formula (\tag): full width, the number at the right edge as in LaTeX (1.4.4.4) */ #mathPop .mpv .katex-display{margin:0} #editor mtable.mmal>mtr>mtd{padding-left:0;padding-right:0} #editor mtable.mmal>mtr>mtd:nth-child(odd){text-align:right} #editor mtable.mmal>mtr>mtd:nth-child(even){text-align:left} #editor .mathb>math{display:inline-block;margin:0 auto} #scroll #editor.mathedge .mathi{cursor:text} #scroll  #scroll #editor :is(.mathi,.mathb).mathon{outline:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 #stdBar{position:sticky;top:0;z-index:20} #stdCaret{position:absolute;width:2px;background:var(--accent);z-index:3;pointer-events:none;animation:vcBlink 1.06s steps(1) infinite} body.stdpv #gapLine,body.stdpv #vCaret,body.stdpv #ocFrame,body.stdpv #hovFrame,body.stdpv #tMenu,body.stdpv #liLines,body.stdpv #rzBox,body.stdpv #fpAnc,body.stdpv #fpWas,body.stdpv #fpPin,body.stdpv #fpTo,body.stdpv .fpguide,body.stdpv #dropLine,body.stdpv #imgBadge,body.stdpv #tGrip,body.stdpv #tMove,body.stdpv #tSelBox,body.stdpv #tEdge,body.stdpv #tGuides,body.stdpv #navBox,body.stdpv #navBack,body.stdpv #navFwd,body.stdpv #dragGhost,body.stdpv #blkPop,body.stdpv #mathPop,body.stdpv #ctxSub,body.stdpv #ttlBox{display:none!important} body.stdpv #editor{pointer-events:none;caret-color:transparent} body.stdpv #toolbar .rg:not([data-g=view]):not([data-g=help]),body.stdpv #toolbar .rg[data-g=view] .tb:not(#b-stdpv):not(#b-sidebar){opacity:.35;pointer-events:none} #ocFrame{position:fixed;border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);border-radius:6px;background:color-mix(in srgb,var(--accent) 7%,transparent);z-index:14;pointer-events:none} #liLines{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2} #liLines>i{position:absolute;width:2px;border-radius:1px;background:color-mix(in srgb,var(--accent) 40%,transparent)} #vCaret{position:fixed;width:2px;background:var(--accent);z-index:15;pointer-events:none;animation:vcBlink 1.06s steps(1) infinite} @keyframes vcBlink{50%{opacity:0}} #editor.vcon{caret-color:transparent}
 #editor .trzmk-w{box-shadow:inset -3px 0 0 var(--accent)} #editor .trzmk-h{box-shadow:inset 0 -3px 0 var(--accent)}   /* border being dragged */
 #rzBox{position:fixed;z-index:15;pointer-events:none;box-sizing:border-box} #rzBox i{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;box-sizing:border-box;background:#fff;border:2px solid var(--accent);border-radius:2px;pointer-events:auto}
@@ -2167,6 +2167,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
         <button data-file="importDocx"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m8 13 1.2 5 1.8-4 1.8 4 1.2-5"/></svg><span data-t="docxImp">Word-Dokument importieren …</span></button>
         <button data-file="importPdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 17v-4h1.5a1.5 1.5 0 0 1 0 3H8M13 13v4h1a2 2 0 0 0 0-4zM18 13h-2v4M16 15h1.5"/></svg><span data-t="pdfImp">PDF-Dokument …</span></button>
         <button data-file="importHtml"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9.5 12.5-2 2 2 2M14.5 12.5l2 2-2 2"/></svg><span data-t="htmlImp">HTML-Datei …</span></button>
+        <button data-file="importTex"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8 12h4M10 12v6M13 15l3 3M16 15l-3 3"/></svg><span data-t="texImp">LaTeX-Datei …</span></button>
         <button data-file="importVlg"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/><path d="M8 19h8"/></svg><span data-t="vlgMenu">Mit Vorlage …</span></button>
     </div></div>
     <div class="fsub"><button type="button" class="fsubbtn" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg><span data-t="fmExport">Exportieren</span><i class="subarr">›</i></button>
@@ -2214,12 +2215,13 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <input type="file" id="fileInput" multiple accept=".md,.markdown,.mdown,.txt,.docx,.pdf,application/pdf,text/markdown,text/plain,.c,.h,.cc,.cpp,.cxx,.hpp,.hh,.ino,.cs,.css,.scss,.less,.go,.java,.js,.mjs,.cjs,.jsx,.ts,.tsx,.json,.kt,.kts,.lua,.m,.mm,.pl,.pm,.php,.py,.r,.rb,.rs,.sh,.bash,.zsh,.sql,.swift,.vb,.yaml,.yml,.ini,.cfg,.conf,.toml,.xml,.html,.htm,.svg,.plist,.graphql,.gql,.diff,.patch,.mk" hidden>
 <input type="file" id="pdfInput" multiple accept=".pdf,application/pdf" hidden>
 <input type="file" id="htmlInput" multiple accept=".html,.htm,text/html" hidden>
+<input type="file" id="texInput" multiple accept=".tex,.latex,.ltx" hidden>
 <input type="file" id="docxInput" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
 
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.1";
+const VERSION = "1.4.4.5";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -2638,7 +2640,7 @@ de:{
   linkEdit:'Link bearbeiten', linkInsert:'Link einfügen', linkAddr:'Link-Adresse', linkEditHint:'Leer lassen, um den Link zu entfernen. {0}-Klick auf einen Link öffnet ihn.',
   tpSize:'{0} Zeilen × {1} Spalten', codeNoExport:'Code-Dateien lassen sich drucken und als PDF sichern – Word, HTML und E-Book gibt es nur für Markdown-Dokumente.', codeOnlyText:'Code-Dateien bleiben in der Textansicht.', tblDlgTitle:'Tabelle einfügen', tblCols:'Spalten', tblRows:'Zeilen', tblDlgHint:'Die erste Zeile ist die Kopfzeile.', tblDlgOk:'Einfügen', tpHint:'Größe wählen – 1. Zeile ist Kopfzeile', embedded:'Eingebettet: {0} MB',
   replaced1:'1 Treffer ersetzt', replacedN:'{0} Treffer ersetzt',
-  openFail:'Öffnen fehlgeschlagen: {0}', suNew:'Willkommen bei MiniMark {0}', suUpd:'MiniMark {0} – Arbeitsweise wählen', suIntro:'MiniMark kann auf zwei Arten arbeiten. Wähle, was zu dir passt – du kannst es jederzeit in den Einstellungen ändern.', suStdT:'Standard-Markdown', suStdD:'Nur was jedes Markdown-Programm versteht: Überschriften, fett und kursiv, Listen, Tabellen, Bilder, Links, Formeln, Fußnoten. Deine Dateien sehen in GitHub, Obsidian oder VS Code genauso aus wie hier.', suExtT:'Erweitertes MD', suExtD:'Zusätzlich Schrift, Größe und Farben, Ausrichtung und Einzüge, Tabellenrahmen und -farben, zweispaltige Abschnitte, frei platzierte Bilder sowie Seitenformat, Kopf- und Fußzeile für Druck und PDF. Andere Programme zeigen diese Gestaltung nur teilweise.', suAsk:'Hinweis zeigen, wenn ein Dokument dadurch kein Standard-Markdown mehr ist', suOk:'Übernehmen', pdfImp:'PDF-Dokument …', pdfWait:'PDF-Dokument wird umgewandelt …', pdfDone:'„{0}“ importiert – noch nicht gesichert.', impDoneNote:'„{0}“ importiert.', pdfScans:'{0} Seite(n) ohne Text (gescannt) als Bild übernommen.', pdfOcr:'{0} gescannte Seite(n) mit Texterkennung: Seitenbild und erkannter Text übernommen.', pdfTooBig:'PDF zu groß zum Umwandeln: {0} Seiten (höchstens {1}).', pdfImgLeft:'{0} Bild(er) weggelassen – das Dokument wäre sonst zu groß geworden.', pdfOcrText:'Erkannter Text (Seite {0})', pdfImgs:'{0} Bild(er) übernommen.', pdfTbls:'{0} Tabelle(n) erkannt.', pdfFail:'PDF-Import fehlgeschlagen: {0}', pdfPage:'Seite {0}', aiAtt:'Datei anhängen (Word, PDF, Markdown, Text, Bild) – oder hierher ziehen', aiAttDrop:'Dateien hier ablegen – sie gehen mit dem nächsten Auftrag an die KI', aiAttBad:'„{0}“: keine Text-, Word-, PDF- oder Bilddatei – wird nicht unterstützt.', aiAttFail:'„{0}“ ließ sich nicht lesen: {1}', aiAttWait:'„{0}“ wird gelesen …', aiAttRm:'Anhang entfernen', aiAttCut:'„{0}“ ist sehr lang – nur der Anfang ging mit.', aiAttPdfTxt:'„{0}“: als Text gelesen (PDF zu groß für die KI).', apRefAtt:'Anhänge', aiKeysHd:'Tasten ({0})', aiKeysFoldTip:'Tasten ein-/ausklappen', cmpGoTip:'Doppelklick: im Editor zu dieser Zeile', aiAttPages:'{0} S.', docxImp:'Word-Dokument importieren …', htmlImp:'HTML-Datei …', htmlFail:'HTML-Import fehlgeschlagen: {0}', htmlImgLost:'{0} Bild(er) neben der HTML-Datei konnten hier nicht gelesen werden und fehlen.', docxWait:'Word-Dokument wird umgewandelt …', docxDone:'„{0}“ importiert – noch nicht gesichert.', docxShapes:'Zeichnungen (Linien, Pfeile, Formen) wurden nicht übernommen, nur ihre Textfelder.', docxHfImg:'Kopf-/Fußzeile: ein Bild wurde als Logo übernommen, {0} weitere(s) nicht (MiniMark hat nur ein Logo).', docxImgFmt:'Bilder im Format {0} werden nicht unterstützt.', docxSize:'Das Seitenformat ist kein Standardformat – A4 eingestellt.', docxFail:'Word-Import fehlgeschlagen: {0}', docxExp:'Als Word-Dokument exportieren …', htmlExp:'Als HTML-Datei exportieren …', epubExp:'Als E-Book (EPUB) exportieren …', xExpWait:'Wird erstellt …', xExpDone:'Exportiert: {0}', xExpFail:'Export fehlgeschlagen: {0}', xExpSrc:'Der Export geht nur in der Markup-Ansicht (M↓).', docxExpWait:'Word-Dokument wird erstellt …', docxExpDone:'Als Word-Dokument gesichert: {0}', docxExpFail:'Word-Export fehlgeschlagen: {0}', aiStall:'Keine Antwort von {0} seit {1} s – abgebrochen. Mit ↑ im Eingabefeld den Auftrag noch einmal holen und senden.', aiNoImg:'Mit Bildern kam keine Antwort – ohne Bilder noch einmal geschickt', aiEmptyCut:'Die Verbindung endete, bevor Text kam (empfangen: {0}).', aiNoImgLong:'Mit den Bildern lieferte die KI keinen Text (Längengrenze) – deshalb ohne Bilder geschickt', docxExpImg:'Einige Bilder ließen sich nicht laden – an ihrer Stelle steht die Bildbeschreibung.', docxExpSrc:'Word-Export geht nur in der Markup-Ansicht (M↓).', fmImport:'Importieren', fmExport:'Exportieren', saveFail:'Speichern fehlgeschlagen: {0}', loadFail:'Laden fehlgeschlagen: {0}', noWrite:'keine Schreibberechtigung',
+  openFail:'Öffnen fehlgeschlagen: {0}', suNew:'Willkommen bei MiniMark {0}', suUpd:'MiniMark {0} – Arbeitsweise wählen', suIntro:'MiniMark kann auf zwei Arten arbeiten. Wähle, was zu dir passt – du kannst es jederzeit in den Einstellungen ändern.', suStdT:'Standard-Markdown', suStdD:'Nur was jedes Markdown-Programm versteht: Überschriften, fett und kursiv, Listen, Tabellen, Bilder, Links, Formeln, Fußnoten. Deine Dateien sehen in GitHub, Obsidian oder VS Code genauso aus wie hier.', suExtT:'Erweitertes MD', suExtD:'Zusätzlich Schrift, Größe und Farben, Ausrichtung und Einzüge, Tabellenrahmen und -farben, zweispaltige Abschnitte, frei platzierte Bilder sowie Seitenformat, Kopf- und Fußzeile für Druck und PDF. Andere Programme zeigen diese Gestaltung nur teilweise.', suAsk:'Hinweis zeigen, wenn ein Dokument dadurch kein Standard-Markdown mehr ist', suOk:'Übernehmen', pdfImp:'PDF-Dokument …', pdfWait:'PDF-Dokument wird umgewandelt …', pdfDone:'„{0}“ importiert – noch nicht gesichert.', impDoneNote:'„{0}“ importiert.', pdfScans:'{0} Seite(n) ohne Text (gescannt) als Bild übernommen.', pdfOcr:'{0} gescannte Seite(n) mit Texterkennung: Seitenbild und erkannter Text übernommen.', pdfTooBig:'PDF zu groß zum Umwandeln: {0} Seiten (höchstens {1}).', pdfImgLeft:'{0} Bild(er) weggelassen – das Dokument wäre sonst zu groß geworden.', pdfOcrText:'Erkannter Text (Seite {0})', pdfImgs:'{0} Bild(er) übernommen.', pdfTbls:'{0} Tabelle(n) erkannt.', pdfFail:'PDF-Import fehlgeschlagen: {0}', pdfPage:'Seite {0}', aiAtt:'Datei anhängen (Word, PDF, Markdown, Text, Bild) – oder hierher ziehen', aiAttDrop:'Dateien hier ablegen – sie gehen mit dem nächsten Auftrag an die KI', aiAttBad:'„{0}“: keine Text-, Word-, PDF- oder Bilddatei – wird nicht unterstützt.', aiAttFail:'„{0}“ ließ sich nicht lesen: {1}', aiAttWait:'„{0}“ wird gelesen …', aiAttRm:'Anhang entfernen', aiAttCut:'„{0}“ ist sehr lang – nur der Anfang ging mit.', aiAttPdfTxt:'„{0}“: als Text gelesen (PDF zu groß für die KI).', apRefAtt:'Anhänge', aiKeysHd:'Tasten ({0})', aiKeysFoldTip:'Tasten ein-/ausklappen', cmpGoTip:'Doppelklick: im Editor zu dieser Zeile', aiAttPages:'{0} S.', docxImp:'Word-Dokument importieren …', htmlImp:'HTML-Datei …', texImp:'LaTeX-Datei …', texFail:'LaTeX-Import fehlgeschlagen: {0}', texFiles:'Nicht mitgelesen (eigene Dateien): {0}.', texImgs:'{0} Bild(er) konnten nicht eingebettet werden – sie stehen als Verweis auf die Bilddatei im Text.', texLost:'Ohne Formatierung übernommen: {0}.', htmlFail:'HTML-Import fehlgeschlagen: {0}', htmlImgLost:'{0} Bild(er) neben der HTML-Datei konnten hier nicht gelesen werden und fehlen.', docxWait:'Word-Dokument wird umgewandelt …', docxDone:'„{0}“ importiert – noch nicht gesichert.', docxShapes:'Zeichnungen (Linien, Pfeile, Formen) wurden nicht übernommen, nur ihre Textfelder.', docxHfImg:'Kopf-/Fußzeile: ein Bild wurde als Logo übernommen, {0} weitere(s) nicht (MiniMark hat nur ein Logo).', docxImgFmt:'Bilder im Format {0} werden nicht unterstützt.', docxSize:'Das Seitenformat ist kein Standardformat – A4 eingestellt.', docxFail:'Word-Import fehlgeschlagen: {0}', docxExp:'Als Word-Dokument exportieren …', htmlExp:'Als HTML-Datei exportieren …', epubExp:'Als E-Book (EPUB) exportieren …', xExpWait:'Wird erstellt …', xExpDone:'Exportiert: {0}', xExpFail:'Export fehlgeschlagen: {0}', xExpSrc:'Der Export geht nur in der Markup-Ansicht (M↓).', docxExpWait:'Word-Dokument wird erstellt …', docxExpDone:'Als Word-Dokument gesichert: {0}', docxExpFail:'Word-Export fehlgeschlagen: {0}', aiStall:'Keine Antwort von {0} seit {1} s – abgebrochen. Mit ↑ im Eingabefeld den Auftrag noch einmal holen und senden.', aiNoImg:'Mit Bildern kam keine Antwort – ohne Bilder noch einmal geschickt', aiEmptyCut:'Die Verbindung endete, bevor Text kam (empfangen: {0}).', aiNoImgLong:'Mit den Bildern lieferte die KI keinen Text (Längengrenze) – deshalb ohne Bilder geschickt', docxExpImg:'Einige Bilder ließen sich nicht laden – an ihrer Stelle steht die Bildbeschreibung.', docxExpSrc:'Word-Export geht nur in der Markup-Ansicht (M↓).', fmImport:'Importieren', fmExport:'Exportieren', saveFail:'Speichern fehlgeschlagen: {0}', loadFail:'Laden fehlgeschlagen: {0}', noWrite:'keine Schreibberechtigung',
   overwriteQ:'„{0}“ wurde außerhalb des Editors geändert. Trotzdem überschreiben?', savedToast:'Gespeichert: {0}', downloaded:'Heruntergeladen: {0}',
   notLoaded:'Diese Datei ist noch nicht geladen – erst „{0}“.', unsavedMsg:'Es gibt ungespeicherte Änderungen.',
   gateMissing:'„{0}“ wurde nicht gefunden – verschoben, umbenannt oder gelöscht.',
@@ -2765,7 +2767,7 @@ en:{
   linkEdit:'Edit link', linkInsert:'Insert link', linkAddr:'Link address', linkEditHint:'Leave empty to remove the link. {0}-click a link to open it.',
   tpSize:'{0} rows × {1} columns', codeNoExport:'Code files can be printed and saved as PDF – Word, HTML and e-book are only available for Markdown documents.', codeOnlyText:'Code files stay in the text view.', tblDlgTitle:'Insert Table', tblCols:'Columns', tblRows:'Rows', tblDlgHint:'The first row is the header row.', tblDlgOk:'Insert', tpHint:'Choose size – first row is the header', embedded:'Embedded: {0} MB',
   replaced1:'1 match replaced', replacedN:'{0} matches replaced',
-  openFail:'Open failed: {0}', suNew:'Welcome to MiniMark {0}', suUpd:'MiniMark {0} – choose how to work', suIntro:'MiniMark can work in two ways. Choose what suits you – you can change it any time in the settings.', suStdT:'Standard Markdown', suStdD:'Only what every Markdown app understands: headings, bold and italic, lists, tables, images, links, formulas, footnotes. Your files look the same in GitHub, Obsidian or VS Code as they do here.', suExtT:'Extended MD', suExtD:'In addition font, size and colours, alignment and indents, table borders and colours, two-column sections, freely placed images as well as page size, header and footer for print and PDF. Other apps show this formatting only in part.', suAsk:'Show a notice when a document is no longer standard Markdown because of it', suOk:'Apply', pdfImp:'PDF Document …', pdfWait:'Converting PDF document …', pdfDone:'“{0}” imported – not saved yet.', impDoneNote:'“{0}” imported.', pdfScans:'{0} page(s) without text (scanned) taken over as images.', pdfOcr:'{0} scanned page(s) with text recognition: page picture and recognised text taken over.', pdfTooBig:'PDF too large to convert: {0} pages (at most {1}).', pdfImgLeft:'{0} picture(s) left out – the document would have become too large.', pdfOcrText:'Recognised text (page {0})', pdfImgs:'{0} image(s) taken over.', pdfTbls:'{0} table(s) found.', pdfFail:'PDF import failed: {0}', pdfPage:'Page {0}', aiAtt:'Attach a file (Word, PDF, Markdown, text, image) – or drag it here', aiAttDrop:'Drop files here – they go to the AI with the next request', aiAttBad:'“{0}”: not a text, Word, PDF or image file – not supported.', aiAttFail:'Could not read “{0}”: {1}', aiAttWait:'Reading “{0}” …', aiAttRm:'Remove attachment', aiAttCut:'“{0}” is very long – only the beginning was sent.', aiAttPdfTxt:'“{0}”: read as text (PDF too large for the AI).', apRefAtt:'Attachments', aiKeysHd:'Keys ({0})', aiKeysFoldTip:'Show/hide the keys', cmpGoTip:'Double-click: go to this line in the editor', aiAttPages:'{0} p.', docxImp:'Import Word document …', htmlImp:'HTML File …', htmlFail:'HTML import failed: {0}', htmlImgLost:'{0} picture(s) beside the HTML file could not be read here and are missing.', docxWait:'Converting Word document …', docxDone:'“{0}” imported – not saved yet.', docxShapes:'Drawings (lines, arrows, shapes) were not imported, only their text boxes.', docxHfImg:'Header/footer: one image was used as the logo, {0} more could not be imported (MiniMark has only one logo).', docxImgFmt:'Images in {0} format are not supported.', docxSize:'The page size is not a standard size – set to A4.', docxFail:'Word import failed: {0}', docxExp:'Export as Word document …', htmlExp:'Export as HTML file …', epubExp:'Export as e-book (EPUB) …', xExpWait:'Creating …', xExpDone:'Exported: {0}', xExpFail:'Export failed: {0}', xExpSrc:'Export only works in markup view (M↓).', docxExpWait:'Creating Word document …', docxExpDone:'Saved as Word document: {0}', docxExpFail:'Word export failed: {0}', aiStall:'No answer from {0} for {1} s – stopped. Press ↑ in the input field to get the request back and send it again.', aiNoImg:'No answer with the images – sent again without them', aiEmptyCut:'The connection ended before any text came (received: {0}).', aiNoImgLong:'With the images the AI wrote no text (length limit) – so they were left out', docxExpImg:'Some images could not be loaded – their description is shown instead.', docxExpSrc:'Word export only works in markup view (M↓).', fmImport:'Import', fmExport:'Export', saveFail:'Save failed: {0}', loadFail:'Loading failed: {0}', noWrite:'no write permission',
+  openFail:'Open failed: {0}', suNew:'Welcome to MiniMark {0}', suUpd:'MiniMark {0} – choose how to work', suIntro:'MiniMark can work in two ways. Choose what suits you – you can change it any time in the settings.', suStdT:'Standard Markdown', suStdD:'Only what every Markdown app understands: headings, bold and italic, lists, tables, images, links, formulas, footnotes. Your files look the same in GitHub, Obsidian or VS Code as they do here.', suExtT:'Extended MD', suExtD:'In addition font, size and colours, alignment and indents, table borders and colours, two-column sections, freely placed images as well as page size, header and footer for print and PDF. Other apps show this formatting only in part.', suAsk:'Show a notice when a document is no longer standard Markdown because of it', suOk:'Apply', pdfImp:'PDF Document …', pdfWait:'Converting PDF document …', pdfDone:'“{0}” imported – not saved yet.', impDoneNote:'“{0}” imported.', pdfScans:'{0} page(s) without text (scanned) taken over as images.', pdfOcr:'{0} scanned page(s) with text recognition: page picture and recognised text taken over.', pdfTooBig:'PDF too large to convert: {0} pages (at most {1}).', pdfImgLeft:'{0} picture(s) left out – the document would have become too large.', pdfOcrText:'Recognised text (page {0})', pdfImgs:'{0} image(s) taken over.', pdfTbls:'{0} table(s) found.', pdfFail:'PDF import failed: {0}', pdfPage:'Page {0}', aiAtt:'Attach a file (Word, PDF, Markdown, text, image) – or drag it here', aiAttDrop:'Drop files here – they go to the AI with the next request', aiAttBad:'“{0}”: not a text, Word, PDF or image file – not supported.', aiAttFail:'Could not read “{0}”: {1}', aiAttWait:'Reading “{0}” …', aiAttRm:'Remove attachment', aiAttCut:'“{0}” is very long – only the beginning was sent.', aiAttPdfTxt:'“{0}”: read as text (PDF too large for the AI).', apRefAtt:'Attachments', aiKeysHd:'Keys ({0})', aiKeysFoldTip:'Show/hide the keys', cmpGoTip:'Double-click: go to this line in the editor', aiAttPages:'{0} p.', docxImp:'Import Word document …', htmlImp:'HTML File …', texImp:'LaTeX File …', texFail:'LaTeX import failed: {0}', texFiles:'Not read (separate files): {0}.', texImgs:'{0} picture(s) could not be embedded – they stand in the text as a link to the picture file.', texLost:'Taken over without formatting: {0}.', htmlFail:'HTML import failed: {0}', htmlImgLost:'{0} picture(s) beside the HTML file could not be read here and are missing.', docxWait:'Converting Word document …', docxDone:'“{0}” imported – not saved yet.', docxShapes:'Drawings (lines, arrows, shapes) were not imported, only their text boxes.', docxHfImg:'Header/footer: one image was used as the logo, {0} more could not be imported (MiniMark has only one logo).', docxImgFmt:'Images in {0} format are not supported.', docxSize:'The page size is not a standard size – set to A4.', docxFail:'Word import failed: {0}', docxExp:'Export as Word document …', htmlExp:'Export as HTML file …', epubExp:'Export as e-book (EPUB) …', xExpWait:'Creating …', xExpDone:'Exported: {0}', xExpFail:'Export failed: {0}', xExpSrc:'Export only works in markup view (M↓).', docxExpWait:'Creating Word document …', docxExpDone:'Saved as Word document: {0}', docxExpFail:'Word export failed: {0}', aiStall:'No answer from {0} for {1} s – stopped. Press ↑ in the input field to get the request back and send it again.', aiNoImg:'No answer with the images – sent again without them', aiEmptyCut:'The connection ended before any text came (received: {0}).', aiNoImgLong:'With the images the AI wrote no text (length limit) – so they were left out', docxExpImg:'Some images could not be loaded – their description is shown instead.', docxExpSrc:'Word export only works in markup view (M↓).', fmImport:'Import', fmExport:'Export', saveFail:'Save failed: {0}', loadFail:'Loading failed: {0}', noWrite:'no write permission',
   overwriteQ:'“{0}” was changed outside the editor. Overwrite anyway?', savedToast:'Saved: {0}', downloaded:'Downloaded: {0}',
   notLoaded:'This file is not loaded yet – click “{0}” first.', unsavedMsg:'There are unsaved changes.',
   gateMissing:'“{0}” was not found – moved, renamed or deleted.',
@@ -3954,7 +3956,9 @@ function tableKeep(out,src){
   const k=out.length-1, tpl=document.createElement('template'); tpl.innerHTML=out[k].replace(MK,'');
   const t=tpl.content.firstElementChild; if(!t) return;
   const gen=tableMd0(t).replace(/^.*\n/,m=>frameMarkT(t.dataset)?'':m), raw=src.map(x=>x.replace(MK,'')).join('\n');
-  if(gen!==raw) out[k]=out[k].replace(/^<table/,`<table data-raw="${esc(raw)}" data-gen="${esc(gen)}"`);
+  // as a function: in a replacement text $' $& $` would be read as parts of the match – a formula like C$'$ in a cell broke
+  // the table (1.4.4.3, Jo's LaTeX sample)
+  if(gen!==raw) out[k]=out[k].replace(/^<table/,()=>`<table data-raw="${esc(raw)}" data-gen="${esc(gen)}"`);
 }
 function tableMd(t){
   const nm=(t.dataset.pos&&posMark(t.dataset.pos,t.dataset.wrap)?posMark(t.dataset.pos,t.dataset.wrap)+'\n':'')+(t.dataset.num?numMark(numOf(t.dataset))+'\n':''), nbp=frameMarkT(t.dataset)?frameMarkT(t.dataset)+'\n':'';
@@ -5545,7 +5549,7 @@ fmBtn.addEventListener('click',()=>{
 mouseOn(document,'mousedown','Datei-Menü: Klick daneben schließt',e=>{ if(!fmn.hidden&&!fmn.contains(e.target)&&!fmBtn.contains(e.target)) closeFile(); });
 fmn.querySelectorAll('[data-file]').forEach(b=>b.addEventListener('click',()=>{
   closeFile();
-  ({new:()=>newTab(),open:openFile,reopen:reopenTab,clone:cloneTab,compare:()=>openCompare(false),compareSaved:()=>openCompare(true),save,saveAs,embedAll:()=>embedAllImages(),pdf:()=>pgPdf(),importDocx:()=>docxPick(),importPdf:()=>pdfPick(),importHtml:()=>htmlPick(),importVlg:()=>vlgOpen(),exportDocx:()=>docxExport(), exportHtml:()=>xExport('html'), exportEpub:()=>xExport('epub'),print:()=>doPrint(),stdmd:()=>stdMdSave(),setup:()=>pgSetupOpen()})[b.dataset.file]();
+  ({new:()=>newTab(),open:openFile,reopen:reopenTab,clone:cloneTab,compare:()=>openCompare(false),compareSaved:()=>openCompare(true),save,saveAs,embedAll:()=>embedAllImages(),pdf:()=>pgPdf(),importDocx:()=>docxPick(),importPdf:()=>pdfPick(),importHtml:()=>htmlPick(),importTex:()=>texPick(),importVlg:()=>vlgOpen(),exportDocx:()=>docxExport(), exportHtml:()=>xExport('html'), exportEpub:()=>xExport('epub'),print:()=>doPrint(),stdmd:()=>stdMdSave(),setup:()=>pgSetupOpen()})[b.dataset.file]();
 }));
 const am=$('#alignMenu'), amBtn=$('#b-align');
 function closeAlign(){ am.hidden=true; amBtn.classList.remove('open'); }
@@ -19270,6 +19274,39 @@ async function htmlImport(buf,name,path){
   try{ const c=await htmlConvert(buf,name,path); impPlace(c); c.show(); }
   catch(err){ console.warn(err); toast(T('htmlFail',errText(err)),7000); }
 }
+// LaTeX (1.4.4.2, Jo): File → Import → LaTeX file only – opening a .tex file shows its source (Jo: B). Pictures next to the
+// file are embedded in the desktop app (also without an extension in \includegraphics); in the web app they stay as a link
+async function texConvert(buf,name,path){
+  let txt=new TextDecoder('utf-8').decode(buf);
+  if(txt.includes('\uFFFD')&&/\\usepackage\[(latin1|latin9|ansinew|cp1252)\]\{inputenc\}/.test(new TextDecoder('windows-1252').decode(buf))) txt=new TextDecoder('windows-1252').decode(buf);
+  const r=texToMd(txt); let md=r.md, gone=0;
+  const pics=[];
+  for(const [k,f] of r.imgs.entries()){
+    let src=f;
+    if(path&&NATIVE&&NATIVE.readImage&&!/^data:/.test(f)){   // a drawn picture (picture environment) is already a data URL
+       for(const x of /\.[a-z0-9]{2,4}$/i.test(f)?[f]:[f+'.png',f+'.jpg',f+'.jpeg',f+'.svg',f+'.gif',f]){ const d=await NATIVE.readImage(path,x); if(d&&d.dataUrl){ src=d.dataUrl; break; } } }
+    if(!/^data:/.test(src)){ gone++; if(!/\.[a-z0-9]{2,4}$/i.test(src)) src+='.png'; }
+    pics[k]=src;
+  }
+  md=md.replace(/\uE250(\d+)\uE251([^\uE252]*)\uE252/g,(m,k,alt)=>'!['+alt+']('+String(pics[k]).replace(/ /g,'%20')+')');
+  const fm=[['title',r.title],['author',r.author],['date',r.date]].filter(x=>x[1]).map(([k,v])=>k+': '+(/[:#"'\[\]{}]/.test(v)?JSON.stringify(v):v));
+  if(fm.length) md='---\n'+fm.join('\n')+'\n---\n\n'+md;
+  const nm=String(name||'LaTeX').replace(/\.(tex|latex|ltx)$/i,'')+'.md', loss=[];
+  if(r.files.length) loss.push(T('texFiles',r.files.join(', ')));
+  if(gone) loss.push(T('texImgs',gone));
+  const info=r.lost.size?[T('texLost',[...r.lost].slice(0,12).join(' ')+(r.lost.size>12?' …':''))]:[];
+  return {o:impDoc(nm,md),std:false,show:()=>impShow('docxDone',nm,info,loss)};
+}
+async function texImport(buf,name,path){
+  try{ const c=await texConvert(buf,name,path); impPlace(c); c.show(); }
+  catch(err){ console.warn(err); toast(T('texFail',errText(err)),7000); }
+}
+async function texPick(){
+  if(NATIVE&&NATIVE.docxDialog){ const ps=await NATIVE.docxDialog(curDir(),'tex'); for(const p of ps){ const r=await NATIVE.readBin(p);
+    if(r.error){ toast(T('cantOpen',p.split(/[\\/]/).pop(),errText(r.error)),6000); continue; }
+    await texImport(r.data.buffer?r.data.buffer.slice(r.data.byteOffset,r.data.byteOffset+r.data.byteLength):r.data,p.split(/[\\/]/).pop(),p); } return; }
+  $('#texInput').click();
+}
 async function htmlPick(){
   if(NATIVE&&NATIVE.docxDialog){ const ps=await NATIVE.docxDialog(curDir(),'html'); for(const p of ps) await importPath(p); return; }
   $('#htmlInput').click();
@@ -19809,7 +19846,7 @@ function pvMenuBlocked(cmd,arg){
   return false;   // btn: der Knopf selbst ist in der Seitenansicht gesperrt (menuBtnState)
 }
 const MENU={
-  zoom:d=>d?zoomStep(d):zoomSet(100), new:()=>newTab(), open:openFile, closeTab:()=>act&&closeTab(act.id), reopenTab:()=>reopenTab(), cloneTab:()=>cloneTab(), compare:()=>openCompare(false), compareSaved:()=>openCompare(true), save, saveAs, pdf:()=>pgPdf(), importDocx:()=>docxPick(),importPdf:()=>pdfPick(),importHtml:()=>htmlPick(),importVlg:()=>vlgOpen(),exportDocx:()=>docxExport(), exportHtml:()=>xExport('html'), exportEpub:()=>xExport('epub'), print:()=>doPrint(), settings:openSettings, help:()=>showManual(), ai:c=>c==='menu'?apKeyJ():c==='keys'?(apToggle(true,false),apOpen()&&aiKeyEdit(0)):c==='settings'?(openSettings(),setTimeout(()=>$('#aiSec').scrollIntoView({block:'start'}),50)):null,   // scroll-ok: settings dialog
+  zoom:d=>d?zoomStep(d):zoomSet(100), new:()=>newTab(), open:openFile, closeTab:()=>act&&closeTab(act.id), reopenTab:()=>reopenTab(), cloneTab:()=>cloneTab(), compare:()=>openCompare(false), compareSaved:()=>openCompare(true), save, saveAs, pdf:()=>pgPdf(), importDocx:()=>docxPick(),importPdf:()=>pdfPick(),importHtml:()=>htmlPick(),importTex:()=>texPick(),importVlg:()=>vlgOpen(),exportDocx:()=>docxExport(), exportHtml:()=>xExport('html'), exportEpub:()=>xExport('epub'), print:()=>doPrint(), settings:openSettings, help:()=>showManual(), ai:c=>c==='menu'?apKeyJ():c==='keys'?(apToggle(true,false),apOpen()&&aiKeyEdit(0)):c==='settings'?(openSettings(),setTimeout(()=>$('#aiSec').scrollIntoView({block:'start'}),50)):null,   // scroll-ok: settings dialog
   undo:()=>doUndo(false), redo:()=>doUndo(true),
   find:()=>openFind(false), replace:()=>openFind(true),
   findNext:()=>findOpen()?step(1):openFind(false), findPrev:()=>findOpen()?step(-1):openFind(false),
@@ -21744,6 +21781,7 @@ async function pdfPick(){
 }
 $('#pdfInput').addEventListener('change',async e=>{ for(const f of [...e.target.files]) await pdfImport(await f.arrayBuffer(),f.name); e.target.value=''; });
 $('#htmlInput').addEventListener('change',async e=>{ for(const f of [...e.target.files]) await htmlImport(await f.arrayBuffer(),f.name); e.target.value=''; });   // 1.3.9.11
+$('#texInput').addEventListener('change',async e=>{ for(const f of [...e.target.files]) await texImport(await f.arrayBuffer(),f.name); e.target.value=''; });   // 1.4.4.2
 // ---------- Shapes on an image (1.3.5.134, Jo): rectangle, rounded rectangle, ellipse, triangle, line, arrow, double arrow ----------
 // A shape is a text box section without text (23): bound to its image like a text box (anchor, % position), so it moves, is copied,
 // pasted, stacked and deleted the same way. Its box (x, y, w, h) is kept in % of the image; a line runs from corner to corner of its
@@ -22429,7 +22467,10 @@ function ncFindStart(hash){
       r.setStart(a,ao); r.setEnd(b,bo); NCF.ranges.push(r); }
     if(!NCF.ranges.length) return;
     if(NCF.hl){ CSS.highlights.set('ncfind',new Highlight(...NCF.ranges)); hlRepaint(); }
-    ncFindBar(); NCF.hold=true; ncFindGo(0);   // holds until the reader scrolls, touches or types
+    ncFindBar();
+    // a place Fundus set (setPos, 1.4.4.5) wins: marks and bar stay, no jump – ⌄ goes to the first hit
+    if(NPOS.want){ NCF.cur=-1; NCF.bar.querySelector('.ncfn').textContent='– / '+NCF.ranges.length; return; }
+    NCF.hold=true; ncFindGo(0);   // holds until the reader scrolls, touches or types
   }));
 }
 // soft: a step with ⌃⌄ / ↩ glides (like the find bar, 06 show); placing the first hit and holding it stay at once
@@ -22566,11 +22607,57 @@ new ResizeObserver(()=>{ if(NCF.bar&&NCF.y!=null&&(NCF.hold||Math.abs(scroller.s
 // for a moment the jump wins – until the reader touches, scrolls or types
 evOn(scroller,'scroll','Fundstellen: erster Sprung bleibt',()=>{ if(NCF.hold&&NCF.bar&&Math.abs(scroller.scrollTop-NCF.y)>2) ncFindGo(NCF.cur); });
 for(const ev of ['wheel','touchstart','pointerdown','keydown']) evOn(window,ev,'Fundstellen: Leser übernimmt',()=>{ NCF.hold=false; },{passive:true,capture:true,user:true});
+// ---------- Reading place for Fundus (getPos / setPos, 1.4.4.5) ----------
+// Fundus opens other views from a document (e.g. the map of a photo's place) and loads the document anew when it comes back –
+// it should stand where it was read. The place: i = index of the first block of the document (editor's children) still
+// visible at the top, off = how far its top lies above the top of the visible area (px), y = scrollTop as fallback.
+// Text view: only y (the text field's own scrolling); page view: only y (its frame, when readable).
+// Setting it holds the place at block i while pictures above it load and the height changes, until about 1 s nothing moved
+// (at most 15 s); the reader scrolling, touching, clicking or pressing a key ends it at once. No block i (the file got
+// shorter): y – the browser stops at the end.
+const NPOS={want:null,seq:0,t:null,stop:null,top:null};
+function ncPosGet(){
+  if(document.body.classList.contains('pvon')){ let y=0; try{ y=Math.round(pvF.contentWindow.scrollY)||0; }catch{} return {i:null,off:null,y}; }
+  if(srcMode) return {i:null,off:null,y:Math.round(ta.scrollTop)};
+  const top=scroller.getBoundingClientRect().top, bs=editor.children;
+  for(let i=0;i<bs.length;i++){ const r=bs[i].getBoundingClientRect(); if(!r.height&&!r.width) continue;   // hidden: no place
+    if(r.bottom>top+0.5) return {i,off:Math.round(top-r.top),y:Math.round(scroller.scrollTop)}; }
+  return {i:null,off:null,y:Math.round(scroller.scrollTop)};
+}
+function ncPosPut(p){
+  if(document.body.classList.contains('pvon')){ try{ pvF.contentWindow.scrollTo(0,p.y||0); }catch{} return; }
+  if(srcMode){ ta.scrollTop=p.y||0; return; }
+  const b=p.i!=null?editor.children[p.i]:null;
+  if(b&&b.getClientRects().length) scroller.scrollTop+=b.getBoundingClientRect().top-scroller.getBoundingClientRect().top+(p.off||0);
+  else scroller.scrollTop=p.y||0;
+  NPOS.top=scroller.scrollTop; if(VIEW) scrollTo(0,0);
+}
+function ncPosEnd(){ NPOS.want=null; NPOS.again=null; clearTimeout(NPOS.t); clearTimeout(NPOS.stop); NPOS.t=NPOS.stop=null; }
+// placed after the layout has settled (two frames); every change of size (pictures, bars) places it again and restarts the second
+function ncPosHold(){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(!NPOS.want) return;
+    ncPosPut(NPOS.want);
+    const again=()=>{ if(!NPOS.want) return; ncPosPut(NPOS.want); clearTimeout(NPOS.t); NPOS.t=setTimeout(ncPosEnd,1000); };
+    clearTimeout(NPOS.t); NPOS.t=setTimeout(ncPosEnd,1000); clearTimeout(NPOS.stop); NPOS.stop=setTimeout(ncPosEnd,15000);
+    NPOS.again=again; }));
+}
+new ResizeObserver(()=>{ if(NPOS.want&&NPOS.again) NPOS.again(); }).observe(editor);
+new ResizeObserver(()=>{ if(NPOS.want&&NPOS.again) NPOS.again(); }).observe(scroller);
+// the browser moving it (its own start position, scroll anchoring) while the place is held: back to block i
+evOn(scroller,'scroll','Fundus: gemerkte Stelle halten',()=>{ if(NPOS.want&&NPOS.again&&NPOS.top!=null&&Math.abs(scroller.scrollTop-NPOS.top)>2) NPOS.again(); });
+for(const ev of ['wheel','touchstart','pointerdown','keydown']) evOn(window,ev,'Fundus: Leser übernimmt die Stelle',()=>{ if(NPOS.want) ncPosEnd(); },{passive:true,capture:true,user:true});
 // Fundus switches: edit → editing as embedded; back → save first (like „Sichern“, to Nextcloud), only then reading mode
 // Fundus → MiniMark {mmFundus:{…}}: edit:true|false, get:<id>, focus:true, import:{name,data} (note mode), exportHtml:{id} (embedded),
 //   find:true – opens the find bar (reading and editing mode, also with the toolbar folded), caret into the field; open already:
 //   field focused, its text selected (a second tap on Fundus' magnifier = new search); find:false – closes it.
 //   focusDoc:true – the focus where the keys scroll the visible text, in every view (focusDoc, 1.4.0.14).
+//   getPos:<id> – answered with pos:{id,i,off,y} (the reading place, ncPosGet): at once when the document stands, only while it
+//   is loading or being built after that (1.4.4.5). setPos:{i,off,y} – go to that place and hold it (ncPosHold); may come
+//   before the text: kept and set when the text is there; also after „ready“, also when the start position is already held
+//   (it ends that hold like a reader's action, and wins over the jump to the first of Fundus' marks, &find=).
+//   Order when opening (reading mode, #…&view=1): progress … → build:{done,total} (large documents) → finish:true → ready –
+//   „ready“ comes when the text is complete in the page, so a setPos sent on „ready“ finds it. Fundus' marks (&find=) are
+//   placed two frames after „ready“; a setPos that arrives later still wins (it ends their hold).
 //   find:true with text:'…' – Fundus' search term goes into the field if it is empty, searched at once and selected (1.4.0.5),
 //   from the first hit (1.4.0.6); quotes stay in the field – embedded, the bar searches by Fundus' rules (06 fundusFindRe).
 // MiniMark → Fundus: ready, edit, error (also when a file cannot be opened, e.g. not text – before ready, 1.4.0.4), open, get+md, submit, note, progress:{loaded,total}, build:{done,total} (a large document
@@ -22584,6 +22671,13 @@ evOn(window,'message','Fundus: Lesemodus ein/aus',async e=>{
   const m=e.data.mmFundus;
   if(m.get!==undefined){ ncPost({get:m.get,md:binDrop(act,srcMode?ta.value:getMd())}); return; }   // the text as it would be saved
   if(m.focus){ ncFocusEnd(); return; }
+  if(m.getPos!==undefined){ await ready; try{ await ncOpening; }catch{} await lbWait();   // done already: only a few microtasks
+    ncPost({pos:{id:m.getPos,...(NPOS.want&&!NPOS.again?NPOS.want:ncPosGet())}}); return; }   // a place not yet set: that one
+  if(m.setPos&&typeof m.setPos==='object'){ const q=m.setPos, n=v=>Number.isFinite(+v)&&v!==null&&v!==''?+v:null;
+    const p={i:Number.isInteger(+q.i)&&+q.i>=0&&q.i!==null&&q.i!==''?+q.i:null,off:n(q.off)||0,y:Math.max(0,n(q.y)||0)};
+    viewHold=false; NCF.hold=false; ncPosEnd(); NPOS.want=p; const seq=++NPOS.seq;   // the start position is left behind
+    await ready; try{ await ncOpening; }catch{} await lbWait();
+    if(seq===NPOS.seq&&NPOS.want===p) ncPosHold(); return; }
   if(m.find===true||typeof m.edit==='boolean'){ await ready; try{ await ncOpening; }catch{} await lbWait(); }   // the file still coming or being built (09): after it
   if(m.focusDoc===true){ await ready; focusDoc(); return; }   // 1.4.0.14
   if(m.find===true){ await ready; if(findOpen()){ q.focus({preventScroll:true}); q.select(); } else openFind(false);
@@ -23041,6 +23135,363 @@ async function ncPick(mode,o){
     if(mode==='save'){ const n=$('#ncName'); n.focus(); const dot=n.value.lastIndexOf('.'); n.setSelectionRange(0,dot>0?dot:n.value.length); }
     else $('#ncList').focus();
   });
+}
+// ---------- LaTeX import (1.4.4.2, Jo) ----------
+// A .tex file becomes a new Markdown document: own converter, no library. Opening a .tex file still shows its source (code
+// file with colours); converting is only File → Import → LaTeX file (Jo: B). texToMd(text) gives {md, title, author, date,
+// imgs:[{file,alt}], lost:Set of commands/environments whose formatting is dropped, files:[\input/\include, .bib]}.
+// Formulas stay TeX (MiniMark sets them with KaTeX); what is only layout (sizes, spaces, centring) goes.
+const LTX_ACC={'"':{a:'ä',o:'ö',u:'ü',A:'Ä',O:'Ö',U:'Ü',e:'ë',i:'ï',I:'Ï',E:'Ë',y:'ÿ'},"'":{a:'á',e:'é',i:'í',o:'ó',u:'ú',A:'Á',E:'É',I:'Í',O:'Ó',U:'Ú',y:'ý',c:'ć',n:'ń',s:'ś',z:'ź'},
+  '`':{a:'à',e:'è',i:'ì',o:'ò',u:'ù',A:'À',E:'È',I:'Ì',O:'Ò',U:'Ù'},'^':{a:'â',e:'ê',i:'î',o:'ô',u:'û',A:'Â',E:'Ê',I:'Î',O:'Ô',U:'Û'},
+  '~':{a:'ã',n:'ñ',o:'õ',A:'Ã',N:'Ñ',O:'Õ'},'c':{c:'ç',C:'Ç',s:'ş',S:'Ş'},'v':{c:'č',s:'š',z:'ž',r:'ř',e:'ě',C:'Č',S:'Š',Z:'Ž',R:'Ř',n:'ň'},
+  'r':{a:'å',A:'Å',u:'ů'},'H':{o:'ő',u:'ű',O:'Ő',U:'Ű'},'=':{a:'ā',e:'ē',i:'ī',o:'ō',u:'ū'},'.':{z:'ż',Z:'Ż'},'k':{a:'ą',e:'ę'}};
+const LTX_SYM={ss:'ß',SS:'SS',ae:'æ',AE:'Æ',oe:'œ',OE:'Œ',o:'ø',O:'Ø',aa:'å',AA:'Å',l:'ł',L:'Ł',i:'ı',j:'ȷ',
+  ldots:'…',dots:'…',textellipsis:'…',S:'§',P:'¶',copyright:'©',textcopyright:'©',textregistered:'®',texttrademark:'™',
+  pounds:'£',euro:'€',EUR:'€',textdegree:'°',textbullet:'•',textendash:'–',textemdash:'—',textquoteright:'’',textquoteleft:'‘',
+  glqq:'„',grqq:'“',glq:'‚',grq:'‘',flqq:'«',frqq:'»',guillemotleft:'«',guillemotright:'»',textasciitilde:'~',textasciicircum:'^',
+  textbar:'|',textless:'<',textgreater:'>',textunderscore:'\\_',textbackslash:'\\\\',LaTeX:'LaTeX',TeX:'TeX',LaTeXe:'LaTeX2ε',
+  quad:'\u2003',qquad:'\u2003\u2003',enspace:'\u2002',thinspace:'\u2009',textperiodcentered:'·',dag:'†',ddag:'‡',checkmark:'✓'};
+// commands dropped with their arguments (number of {…}); layout only
+const LTX_DROP={usepackage:1,documentclass:1,label:1,index:1,vspace:1,'vspace*':1,hspace:1,'hspace*':1,setlength:2,addtolength:2,
+  setcounter:2,addtocounter:2,pagestyle:1,thispagestyle:1,pagenumbering:1,bibliographystyle:1,geometry:1,hypersetup:1,
+  newpage:0,clearpage:0,cleardoublepage:0,pagebreak:0,linebreak:0,nolinebreak:0,nopagebreak:0,noindent:0,indent:0,centering:0,
+  raggedright:0,raggedleft:0,par:0,medskip:0,bigskip:0,smallskip:0,vfill:0,hfill:0,null:0,appendix:0,maketitle:0,frontmatter:0,
+  mainmatter:0,backmatter:0,tableofcontents:0,listoffigures:0,listoftables:0,protect:0,relax:0,selectlanguage:1,graphicspath:1,
+  captionsetup:1,lstset:1,definecolor:3,color:1,normalsize:0,small:0,footnotesize:0,scriptsize:0,tiny:0,large:0,Large:0,LARGE:0,
+  huge:0,Huge:0,normalfont:0,sf:0,rm:0,qedhere:0,rmfamily:0,sffamily:0,ttfamily:0,mdseries:0,upshape:0,phantom:1,vskip:0,hskip:0,newline:0,nocite:1,
+  input:1,include:1,includeonly:1,bibliography:1,addbibresource:1,printbibliography:0,newtheorem:2,author:1,title:1,date:1,
+  thanks:1,and:0,today:0,FloatBarrier:0,makeatletter:0,makeatother:0,hline:0,toprule:0,midrule:0,bottomrule:0,cline:1,
+  cmidrule:1,endhead:0,endfirsthead:0,endfoot:0,endlastfoot:0,rowcolor:1,cellcolor:1,arraybackslash:0,vline:0};
+const LTX_KEEP=new Set(['textrm','textsf','textnormal','textup','textmd','mbox','makebox','fbox','framebox','hbox','text','textsc',
+  'uppercase','MakeUppercase','lowercase','MakeLowercase','textcolor','colorbox','hyperlink','hypertarget','enquote','foreignlanguage',
+  'resizebox','scalebox','rotatebox','parbox','raisebox','emph','textit','textsl','textbf','texttt','underline','uline','sout',
+  'textsuperscript','textsubscript','footnote','url','href','ref','eqref','autoref','cref','Cref','pageref','nameref','cite','citep',
+  'citet','parencite','textcite','autocite','footcite','includegraphics','caption','verb','lstinline','item','bibitem',
+  'part','chapter','section','subsection','subsubsection','paragraph','subparagraph']);
+const LTX_HEAD=['part','chapter','section','subsection','subsubsection','paragraph','subparagraph'];
+const LTX_MATH_ENV=/^(equation|align|alignat|aligned|gather|multline|flalign|eqnarray|displaymath|math|split)\*?$/;
+function texToMd(src){
+  const lost=new Set(), files=[], imgs=[], labels={}, block=[];
+  let fnN=0, exN=0, eqN=0, title='', author='', date='';
+  const thm={}, thmN={}, envDef={};
+  const BL=s=>{ block.push(s); return '\uE200'+(block.length-1)+'\uE201'; };   // a finished piece of Markdown, kept out of the text rules
+  const IL=s=>{ block.push(s); return '\uE205'+(block.length-1)+'\uE206'; };   // the same for a piece inside a line (code)
+  const expand=x=>{ for(let n=0;n<8&&/[\uE200\uE205]/.test(x);n++) x=x.replace(/[\uE200\uE205](\d+)[\uE201\uE206]/g,(m,k)=>block[k]); return x; };
+  let s=String(src).replace(/\r\n?/g,'\n');
+  // verbatim parts before comments are taken out (a % in code is no comment)
+  s=s.replace(/\\begin\{(verbatim\*?|Verbatim|lstlisting|minted|comment)\}(\[[^\]]*\])?(\{[^}]*\})?\n?([\s\S]*?)\\end\{\1\}/g,(m,env,opt,arg,body)=>{
+    if(env==='comment') return '';
+    let lang=env==='minted'&&arg?arg.slice(1,-1):(opt||'').match(/language\s*=\s*\{?([\w+#-]+)/i)?.[1]||'';
+    lang=lang.toLowerCase().replace(/^c\+\+$/,'cpp');
+    return BL('\n\n```'+lang+'\n'+body.replace(/\n$/,'')+'\n```\n\n'); });
+  s=s.replace(/\\(verb|lstinline)\*?([^\w\s{])([\s\S]*?)\2/g,(m,c,d,t)=>IL('`'+t+'`'));
+  s=s.replace(/\\lstinline\{([^}]*)\}/g,(m,t)=>IL('`'+t+'`'));
+  s=s.replace(/(^|[^\\])%.*$/gm,'$1').replace(/^[ \t]*%.*\n/gm,'');
+  // own commands: \newcommand{\x}[n]{body} and \def\x{body}, expanded everywhere (formulas too)
+  const mac={};
+  s=s.replace(/\\(?:re|provide)?newcommand\*?\s*\{?\\([a-zA-Z]+)\}?\s*(?:\[(\d)\])?(?:\[[^\]]*\])?\s*\{/g,(m,n,k,off,all)=>'\uE300'+n+'\uE301'+(k||0)+'\uE302{');
+  s=s.replace(/\\def\s*\\([a-zA-Z]+)\s*\{/g,(m,n)=>'\uE300'+n+'\uE3010\uE302{');
+  s=s.replace(/\\DeclareMathOperator\*?\s*\{\\([a-zA-Z]+)\}\s*\{/g,(m,n)=>'\uE300'+n+'\uE3010\uE303{');
+  for(let i;(i=s.indexOf('\uE300'))>=0;){
+    const j=s.indexOf('\uE301',i), k2=s.indexOf('\uE302',j), k3=s.indexOf('\uE303',j), q=k2<0?k3:k3<0?k2:Math.min(k2,k3);
+    const name=s.slice(i+1,j), n=+s.slice(j+1,q), br=texGroup(s,q+1);
+    if(!br){ s=s.slice(0,i)+s.slice(q+1); continue; }
+    mac[name]={n,body:s[q]==='\uE303'?'\\operatorname{'+br.inner+'}':br.inner};
+    s=s.slice(0,i)+s.slice(br.end);
+  }
+  const names=Object.keys(mac);
+  if(names.length){
+    const re=new RegExp('\\\\('+names.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![a-zA-Z])','g');
+    for(let pass=0;pass<6&&re.test(s);pass++){ re.lastIndex=0; let out='', last=0;
+      for(let m;(m=re.exec(s));){ const d=mac[m[1]]; let p=m.index+m[0].length; const args=[];
+        for(let a=0;a<d.n;a++){ while(/\s/.test(s[p]||'')) p++; const g=s[p]==='{'?texGroup(s,p):null; if(g){ args.push(g.inner); p=g.end; } else { args.push(s[p]||''); p++; } }
+        if(!d.n&&/[a-zA-Z]/.test(d.body.slice(-1))&&s[p]===' ') p++;   // a space after \x belongs to it
+        out+=s.slice(last,m.index)+d.body.replace(/#(\d)/g,(x,i)=>args[i-1]??''); last=p; re.lastIndex=p; }
+      s=out+s.slice(last); }
+  }
+  // \newtheorem{env}[shared counter]{Label}[within]: numbered like LaTeX (Theorem 1, Theorem 2 …); \newtheorem* without number
+  s=s.replace(/\\newtheorem(\*?)\s*\{([^}]+)\}\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}\s*(?:\[[^\]]*\])?/g,(m,st,env,sh,lab)=>{ thm[env.trim()]={label:texPlain(lab),star:!!st,cnt:(sh||env).trim()}; return ''; });
+  // \newenvironment{name}[n]{begin}{end}: the document's own definition wins (Jo's sample: proof as „Proof:“ … □)
+  for(let m;(m=s.match(/\\(?:re)?newenvironment\*?\s*\{([^}]+)\}\s*(?:\[(\d)\])?\s*(?:\[[^\]]*\])?\s*(?=\{)/));){
+    const a=texGroup(s,m.index+m[0].length), b=a&&texGroup(s,a.end+(s.slice(a.end).match(/^\s*/)[0].length));
+    if(!b){ s=s.slice(0,m.index)+s.slice(m.index+m[0].length); continue; }
+    envDef[m[1].trim()]={n:+(m[2]||0),open:a.inner,close:b.inner}; s=s.slice(0,m.index)+s.slice(b.end); }
+  for(const [nm,d] of Object.entries(envDef)){ const q=nm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    s=s.replace(new RegExp('\\\\begin\\{'+q+'\\}','g'),'\uE310'+nm+'\uE311');
+    for(let i;(i=s.indexOf('\uE310'+nm+'\uE311'))>=0;){ let p=i+nm.length+2; const args=[];
+      for(let k=0;k<d.n;k++){ while(/\s/.test(s[p]||'')) p++; const g=s[p]==='{'?texGroup(s,p):null; if(g){ args.push(g.inner); p=g.end; } else args.push(''); }
+      s=s.slice(0,i)+'{'+d.open.replace(/#(\d)/g,(x,k)=>args[k-1]??'')+' '+s.slice(p); }
+    s=s.replace(new RegExp('\\\\end\\{'+q+'\\}','g'),' '+d.close+'}'); }
+  // the preamble: title, author, date; the text between \begin{document} and \end{document}
+  const pre=s.split('\\begin{document}')[0];
+  const arg=(t,c)=>{ const i=t.search(new RegExp('\\\\'+c+'\\s*(\\[[^\\]]*\\])?\\s*\\{')); if(i<0) return ''; const g=texGroup(t,t.indexOf('{',i)); return g?g.inner:''; };
+  const lang=/\\usepackage\[[^\]]*\b(n?german|ngerman|austrian)\b/.test(pre)||/\\selectlanguage\{n?german\}/.test(s)?'de':'en';
+  title=arg(s,'title'); author=arg(s,'author'); date=arg(s,'date');
+  if(s.includes('\\begin{document}')) s=s.slice(s.indexOf('\\begin{document}')+16);
+  if(s.includes('\\end{document}')) s=s.slice(0,s.indexOf('\\end{document}'));
+  for(const m of s.matchAll(/\\(input|include)\s*\{([^}]*)\}/g)) files.push(m[2]);
+  for(const m of (pre+s).matchAll(/\\(bibliography|addbibresource)\s*\{([^}]*)\}/g)) files.push(m[2]);
+  // headings: the first level used is the top one (under the title's heading, if there is one)
+  const used=LTX_HEAD.filter(h=>new RegExp('\\\\'+h+'\\*?\\s*[\\[{]').test(s));
+  const hasTitle=!!title&&/\\maketitle/.test(s), base=hasTitle?2:1;
+  const lvl=h=>Math.min(6,base+Math.max(0,used.indexOf(h)));
+  // labels of headings: \ref to them becomes a link (slug as in MiniMark, 07 ghSlug)
+  for(const m of s.matchAll(/\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*(?:\[[^\]]*\])?\s*\{/g)){
+    const g=texGroup(s,m.index+m[0].length-1); if(!g) continue; const after=s.slice(g.end,g.end+200).match(/^\s*\\label\{([^}]*)\}/);
+    if(after) labels[after[1]]=texPlain(g.inner); }
+  const fns=[];
+  // ---- the converter: text with commands, groups and environments → Markdown ----
+  const conv=(t,ctx={})=>{
+    let o='', i=0;
+    while(i<t.length){
+      const c=t[i];
+      if(c==='\uE200'||c==='\uE205'){ const j=t.indexOf(c==='\uE200'?'\uE201':'\uE206',i); o+=t.slice(i,j+1); i=j+1; continue; }
+      if(c==='$'){   // math, inline or set apart
+        const disp=t[i+1]==='$', end=disp?t.indexOf('$$',i+2):texDollarEnd(t,i+1);
+        if(end<0){ o+='\\$'; i++; continue; }
+        const m=t.slice(i+(disp?2:1),end).trim(); o+=disp?BL('\n\n$$\n'+texMath(m)+'\n$$\n\n'):texInl(m,IL); i=end+(disp?2:1); continue; }
+      if(c==='{'){ const g=texGroup(t,i); if(!g){ i++; continue; } o+=convGroup(g.inner,ctx); i=g.end; continue; }
+      if(c==='}'){ i++; continue; }
+      if(c==='~'){ o+='\u00A0'; i++; continue; }
+      if(c==='&'&&ctx.tab){ o+='\uE210'; i++; continue; }
+      if(c==='-'&&t.startsWith('---',i)){ o+='—'; i+=3; continue; }
+      if(c==='-'&&t.startsWith('--',i)){ o+='–'; i+=2; continue; }
+      if(c==='`'&&t[i+1]==='`'){ o+=lang==='de'?'„':'“'; i+=2; continue; }   // German text: „…“
+      if(c==="'"&&t[i+1]==="'"){ o+=lang==='de'?'“':'”'; i+=2; continue; }
+      if(c==='`'){ o+='‘'; i++; continue; }
+      if(c==='"'&&/[`']/.test(t[i+1]||'')){ o+=t[i+1]==='`'?'„':'“'; i+=2; continue; }
+      if(c==='"'&&lang!=='de'&&!ctx.code){ o+='”'; i++; continue; }   // a lone " prints as ” (LaTeX's standard font)
+      if(c==='*'||c==='_'&&!ctx.code){ o+='\\'+c; i++; continue; }
+      if(c!=='\\'){ o+=c; i++; continue; }
+      // a command
+      const nx=t[i+1]||'';
+      if(nx==='\\'){ i+=2; const st=t.slice(i).match(/^\*?\s*(\[[^\]]*\])?/); i+=st[0].length; o+=ctx.tab?'\uE211':'\\\n'; continue; }
+      if('%&#{}_'.includes(nx)){ o+=nx==='_'||nx==='#'?'\\'+nx:nx; i+=2; continue; }
+      if(nx==='$'){ o+='\\$'; i+=2; continue; }
+      if(nx==='('||nx==='['){ const close=nx==='('?'\\)':'\\]', e=t.indexOf(close,i+2); if(e<0){ i+=2; continue; }
+        const m=texMath(t.slice(i+2,e).trim()); o+=nx==='('?texInl(m,IL):BL('\n\n$$\n'+m+'\n$$\n\n'); i=e+2; continue; }
+      if(' ,;:!/-@'.includes(nx)){ o+=nx===' '?' ':nx===','||nx===';'||nx===':'?'\u2009':''; i+=2; continue; }
+      if(LTX_ACC[nx]&&!/[a-zA-Z]/.test(nx)||/^[cvrHk.=]$/.test(nx)&&/[\s{]/.test(t[i+2]||'')&&LTX_ACC[nx]){
+        let p=i+2; while(t[p]===' ') p++; let ch;
+        if(t[p]==='{'){ const g=texGroup(t,p); ch=g?g.inner.replace(/^\\/,''):''; p=g?g.end:p+1; } else { ch=t[p]; p++; }
+        o+=(LTX_ACC[nx][ch]||ch); i=p; continue; }
+      const mm=t.slice(i+1).match(/^([a-zA-Z@]+)(\*?)/); if(!mm){ o+=nx; i+=2; continue; }
+      const name=mm[1]; i+=1+mm[0].length;
+      const opt=()=>{ const q=t.slice(i).match(/^\s*\[/); if(!q) return ''; let d=0, p=i+q[0].length-1; for(;p<t.length;p++){ if(t[p]==='[') d++; else if(t[p]===']'&&!--d) break; } const v=t.slice(i+q[0].length,p); i=p+1; return v; };
+      const req=()=>{ const q=t.slice(i).match(/^\s*\{/); if(!q){ const r=t.slice(i).match(/^\s*(\\[a-zA-Z]+|\S)/); if(!r) return ''; i+=r[0].length; return r[1]; } const g=texGroup(t,i+q[0].length-1); if(!g) return ''; i=g.end; return g.inner; };
+      const skipSp=()=>{ while(t[i]===' '||t[i]==='\t') i++; };
+      if(name==='begin'){ const env=req(); o+=envConv(env,t,ctx,(v)=>{ i=v; },i); continue; }
+      if(name==='end'){ req(); continue; }
+      if(LTX_SYM[name]!==undefined){ o+=LTX_SYM[name]; skipSp(); if(t[i]==='{'&&t[i+1]==='}') i+=2; continue; }
+      if(LTX_ACC[name]){ const a=req(); o+=LTX_ACC[name][a.replace(/^\\/,'')]||a; continue; }
+      if(LTX_HEAD.includes(name)){ opt(); const h=req(); o+=BL('\n\n'+'#'.repeat(lvl(name))+' '+convInline(h)+'\n\n'); skipSp(); continue; }
+      switch(name){
+        case 'maketitle': if(title) o+=BL('\n\n# '+convInline(title)+'\n\n'+(author||date?'*'+[author&&convInline(author.replace(/\s*\\and\b\s*/g,', ').replace(/\\\\/g,', ')),date&&convInline(date.replace(/\\today/g,new Date().toLocaleDateString(lang)))].filter(Boolean).join(' · ')+'*\n\n':'')); continue;
+        case 'textbf': case 'mathbf': o+=texWrap('**',conv(req(),ctx)); continue;
+        case 'emph': case 'textit': case 'textsl': o+=texWrap('*',conv(req(),ctx)); continue;
+        case 'texttt': { const v=texPlain(req()); o+='`'+v+'`'; continue; }
+        case 'underline': case 'uline': o+='<u>'+conv(req(),ctx)+'</u>'; continue;
+        case 'sout': o+='~~'+conv(req(),ctx)+'~~'; continue;
+        case 'textsuperscript': o+='<sup>'+conv(req(),ctx)+'</sup>'; continue;
+        case 'textsubscript': o+='<sub>'+conv(req(),ctx)+'</sub>'; continue;
+        case 'multicolumn': { const n=+req()||1; req(); o+=conv(req(),ctx)+'\uE210'.repeat(Math.max(0,n-1)); continue; }
+        case 'multirow': { opt(); req(); opt(); req(); o+=conv(req(),ctx); continue; }
+        case 'footnote': { opt(); const v=convInline(req()); fns.push(v); o+='[^'+(++fnN)+']'; continue; }
+        case 'url': { const u=texPlain(req()); o+='<'+u+'>'; continue; }
+        case 'href': { const u=texPlain(req()), v=convInline(req()); o+='['+v+']('+u.replace(/ /g,'%20')+')'; continue; }
+        case 'ref': case 'autoref': case 'cref': case 'Cref': case 'nameref': case 'pageref': { const l=req(); o+=labels[l]?'['+labels[l]+'](#'+ghSlug(labels[l])+')':'('+l+')'; continue; }
+        case 'eqref': o+='('+req()+')'; continue;
+        case 'cite': case 'citep': case 'citet': case 'parencite': case 'textcite': case 'autocite': case 'footcite': {   // [pre][post]{keys}; one [x] is the post note
+          const a=opt(), b=opt(), pre=b?a:'', post=b||a; o+='['+(pre?convInline(pre)+' ':'')+req().split(',').map(x=>x.trim()).join(', ')+(post?', '+convInline(post):'')+']'; continue; }
+        case 'includegraphics': { opt(); const f=texPlain(req()); imgs.push(f); o+='\uE220'+(imgs.length-1)+'\uE221'; continue; }
+        case 'caption': { opt(); const v=convInline(req()); if(ctx.fig) ctx.fig.cap=v; else if(ctx.tbl) ctx.tbl.cap=v; else o+=BL('\n\n*'+v+'*\n\n'); continue; }
+        case 'item': { const v=opt(); o+='\uE230'+(v?'\uE231'+convInline(v)+'\uE232':''); skipSp(); continue; }
+        case 'bibitem': { opt(); const k=req(); o+='\uE230\uE231['+k+']\uE232'; skipSp(); continue; }
+        case 'newpage': case 'clearpage': case 'cleardoublepage': case 'pagebreak': o+=BL('\n\n<div style="break-after:page"></div>\n\n'); continue;
+        case 'today': o+=new Date().toLocaleDateString(lang); skipSp(); continue;
+        case 'textcolor': case 'colorbox': req(); o+=conv(req(),ctx); continue;
+        case 'foreignlanguage': req(); o+=conv(req(),ctx); continue;
+        case 'hyperlink': req(); o+=conv(req(),ctx); continue;
+        case 'hypertarget': req(); o+=conv(req(),ctx); continue;
+        case 'resizebox': case 'scalebox': req(); if(name==='resizebox') req(); o+=conv(req(),ctx); continue;
+        case 'rotatebox': opt(); req(); o+=conv(req(),ctx); continue;
+        case 'parbox': opt(); req(); o+=conv(req(),ctx); continue;
+        case 'raisebox': req(); opt(); opt(); o+=conv(req(),ctx); continue;
+        case 'makebox': case 'framebox': opt(); opt(); o+=conv(req(),ctx); continue;
+        case 'enquote': o+=(lang==='de'?'„':'“')+conv(req(),ctx)+(lang==='de'?'“':'”'); continue;
+        case 'textsc': o+=conv(req(),ctx).toUpperCase(); continue;   // small capitals: as capitals (glosses: COMP, 3S)
+        case 'MakeUppercase': case 'uppercase': o+=conv(req(),ctx).toUpperCase(); continue;
+        case 'MakeLowercase': case 'lowercase': o+=conv(req(),ctx).toLowerCase(); continue;
+        case 'bf': case 'bfseries': case 'it': case 'itshape': case 'em': case 'sl': case 'slshape': case 'tt': case 'sc': case 'scshape': skipSp(); continue;   // switches: only at a group's start (convGroup)
+      }
+      if(LTX_KEEP.has(name)){ opt(); o+=conv(req(),ctx); continue; }
+      if(name in LTX_DROP){ if(name==='newline'){ o+=ctx.tab?' ':'\\\n'; continue; } opt(); for(let a=0;a<LTX_DROP[name];a++) req(); opt(); skipSp(); continue; }
+      // linguistics (lingmacros, tree-dvips – Jo's sample): numbered examples (n), glossed lines as a two-row table with the
+      // translation under it, tree nodes as their text; tree lines cannot be drawn (reported)
+      if(/^e?enumsentence$/.test(name)){ opt(); const v=expand(texBlocks(conv(req(),ctx))).replace(/\\\n*$/,''); o+=BL('\n\n**('+(++exN)+')** '+v.replace(/^\\\n/,'')+'\n\n'); continue; }
+      if(name==='ex'){ const k=+req()||0; o+=String(exN+k); continue; }   // the number only: the text writes „(\ex{1})“
+      if(/^(shortex|shortexnt|exi|exg)$/.test(name)){ if(name!=='exg') req();
+        const w=req(), g=req(), tr=name==='shortex'||name==='exg'?req():'';
+        const row=x=>conv(x,{...ctx,tab:true}).split('\uE210').map(c=>expand(c).replace(/\s+/g,' ').replace(/\|/g,'\\|').trim());
+        const a=row(w), b=row(g), n=Math.max(a.length,b.length), cell=(r,k)=>r[k]??'';
+        const tb='| '+Array.from({length:n},(_,k)=>cell(a,k)).join(' | ')+' |\n|'+'---|'.repeat(n)+'\n| '+Array.from({length:n},(_,k)=>cell(b,k)).join(' | ')+' |';
+        o+=BL('\n\n'+tb+(tr?'\n\n‘'+convInline(tr)+'’':'')+'\n\n'); continue; }
+      if(name==='node'){ req(); o+=conv(req(),ctx); continue; }
+      if(/^(a?bar)?a?nodeconnect$|^nodecurve$|^nodetriangle$|^(an|bar)?nodeconnect$/.test(name)){ opt(); while(/^\s*[\[{]/.test(t.slice(i))){ if(/^\s*\[/.test(t.slice(i))) opt(); else req(); } lost.add('\\'+name); skipSp(); continue; }
+      // unknown: its text stays (all its {…} parts, one after another), its name is reported
+      lost.add('\\'+name); opt(); if(/^\s*\{/.test(t.slice(i))){ let first=true; while(/^[ \t]*\{/.test(t.slice(i))){ o+=(first?'':' ')+conv(req(),ctx); first=false; opt(); } } else skipSp();
+    }
+    return o;
+  };
+  const convInline=t=>expand(conv(t,{}).replace(/\uE200(\d+)\uE201/g,(m,k)=>block[k].trim())).replace(/\\\n/g,' ').replace(/\s*\n\s*/g,' ').replace(/ {2,}/g,' ').trim();
+  // {\bf …} {\it …} {\em …} {\tt …}: a switch at a group's start formats the group
+  const convGroup=(g,ctx)=>{ const m=g.match(/^\s*\\(bf|bfseries|it|itshape|em|sl|slshape|tt|ttfamily|sc|scshape|sf|sffamily|rm|rmfamily|normalfont|scriptsize|small|large|Large|LARGE|footnotesize|tiny|huge|Huge|normalsize|centering|raggedright)\b\s*/);
+    if(!m) return conv(g,ctx); const r=conv(g.slice(m[0].length),ctx);
+    return /^(bf|bfseries)$/.test(m[1])?texWrap('**',r):/^(it|itshape|em|sl|slshape)$/.test(m[1])?texWrap('*',r):/^(sc|scshape)$/.test(m[1])?r.toUpperCase():/^(tt|ttfamily)$/.test(m[1])?'`'+texPlain(g.slice(m[0].length))+'`':r; };
+  // environments
+  const envConv=(env,t,ctx,setI,i0)=>{
+    let i=i0; const opt=()=>{ const q=t.slice(i).match(/^\s*\[/); if(!q) return ''; const e=t.indexOf(']',i); const v=t.slice(i+q[0].length,e); i=e+1; return v; };
+    const req=()=>{ const q=t.slice(i).match(/^\s*\{/); if(!q) return ''; const g=texGroup(t,i+q[0].length-1); if(!g) return ''; i=g.end; return g.inner; };
+    const body=()=>{ const b=texEnvBody(t,i,env); if(!b){ setI(t.length); return ''; } setI(b.end); return b.inner; };
+    const name=env.replace(/\*$/,'');
+    if(name==='picture'){ const q=t.slice(i).match(/^\s*\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)(?:\s*\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\))?/); if(q) i+=q[0].length;
+      const b=body(), ul=(t.slice(0,i0).match(/\\setlength\s*\{?\\unitlength\}?\s*\{([^}]*)\}(?![\s\S]*\\setlength\s*\{?\\unitlength)/)||[])[1];
+      const svg=texPicture(b,q?[+q[1],+q[2],+(q[3]||0),+(q[4]||0)]:[0,0,0,0],ul||'1pt',lost);
+      if(!svg) return ''; imgs.push(svg); return BL('\n\n\uE220'+(imgs.length-1)+'\uE221\n\n'); }
+    if(LTX_MATH_ENV.test(env)){ const b=body();
+      // equation (not equation*): numbered like LaTeX – \tag{n} at the right (KaTeX)
+      const tag=env==='equation'&&!/\\(nonumber|notag)\b/.test(b)?'\\tag{'+(++eqN)+'}':'';
+      return BL('\n\n$$\n'+texMathEnv(name,b)+(tag?' '+tag:'')+'\n$$\n\n'); }
+    if(name==='itemize'||name==='enumerate'||name==='description'||name==='thebibliography'){ opt(); if(name==='thebibliography') req(); const b=body();
+      return BL('\n\n'+texList(conv(b,ctx),name,expand)+'\n\n'); }
+    if(name==='quote'||name==='quotation'||name==='verse'){ const b=body(); return BL('\n\n'+expand(texBlocks(conv(b,ctx))).replace(/\n{3,}/g,'\n\n').trim().split('\n').map(l=>l?'> '+l:'>').join('\n')+'\n\n'); }
+    if(name==='abstract'){ const b=body(); return BL('\n\n**'+(lang==='de'?'Zusammenfassung':'Abstract')+'**\n\n'+texBlocks(conv(b,ctx))+'\n\n'); }
+    if(/^(tabular|tabularx|tabulary|longtable|tabu|array)$/.test(name)){ if(name==='tabularx'||name==='tabulary') req(); opt(); const spec=req(); const b=body();
+      const tb={cap:''}; const md=texTable(conv(b,{tab:true,tbl:tb}),spec); return BL('\n\n'+md+(tb.cap?'\n\n*'+tb.cap+'*':'')+'\n\n'); }
+    if(name==='figure'||name==='wrapfigure'||name==='subfigure'){ opt(); if(name==='wrapfigure'){ opt(); req(); req(); } else if(name==='subfigure'){ opt(); req(); }
+      const fg={cap:''}, r=texBlocks(conv(body(),{...ctx,fig:fg})), alt=fg.cap.replace(/[[\]*]/g,'');
+      return BL('\n\n'+r.replace(/\uE220(\d+)\uE221/g,(m,k)=>'\uE250'+k+'\uE251'+alt+'\uE252')+(fg.cap?'\n\n*'+fg.cap+'*':'')+'\n\n'); }
+    if(name==='table'){ opt(); const tb={cap:''}; const r=conv(body(),{...ctx,tbl:tb}); return r+(tb.cap?BL('\n\n*'+tb.cap+'*\n\n'):''); }
+    if(/^(document|center|flushleft|flushright|minipage|multicols|small|footnotesize|landscape|samepage|spacing|singlespace|onehalfspace|doublespace|otherlanguage|frame|adjustbox|titlepage)$/.test(name)){
+      if(name==='minipage'){ opt(); req(); } else if(name==='multicols'||name==='otherlanguage'||name==='adjustbox'||name==='spacing') req(); return conv(body(),ctx); }
+    if(thm[name]||/^(theorem|lemma|proof|definition|corollary|proposition|remark|example|note)$/.test(name)){ const o2=opt(); const b=body(), d=thm[name];
+      // defined with \newtheorem: label and number as LaTeX prints them; otherwise the name; a proof ends with □ (amsthm)
+      const num=d&&!d.star&&!env.endsWith('*')?' '+(thmN[d.cnt]=(thmN[d.cnt]||0)+1):'';
+      const label=d?d.label:name[0].toUpperCase()+name.slice(1), end=name==='proof'&&!d?' □':'';
+      return BL('\n\n**'+label+num+(o2?' ('+convInline(o2)+')':'')+'.** '+texBlocks(conv(b,ctx).replace(/\s+$/,'')+end)+'\n\n'); }
+    lost.add('{'+env+'}'); return conv(body(),ctx);
+  };
+  let md=conv(s,{});
+  md=texBlocks(md);
+  md=expand(md).replace(/\uE220(\d+)\uE221/g,(m,k)=>'\uE250'+k+'\uE251\uE252');   // pictures (outside a figure: no text); \uE250 n \uE251 text \uE252 → texConvert
+  if(fns.length) md+='\n\n'+fns.map((f,k)=>'[^'+(k+1)+']: '+f).join('\n');
+  md=md.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+'\n';
+  return {md, title:texPlain(title), author:texPlain(author.replace(/\s*\\and\b\s*/g,', ').replace(/\\\\/g,', ')), date:texPlain(date.replace(/\\today/g,new Date().toLocaleDateString(lang))), imgs, lost, files};
+}
+// helpers
+function texGroup(t,p){ if(t[p]!=='{') return null; let d=0; for(let i=p;i<t.length;i++){ const c=t[i]; if(c==='\\'){ i++; continue; } if(c==='{') d++; else if(c==='}'&&!--d) return {inner:t.slice(p+1,i),end:i+1}; } return null; }
+function texEnvBody(t,p,env){ const op='\\begin{'+env+'}', cl='\\end{'+env+'}'; let d=1, i=p;
+  while(i<t.length){ const a=t.indexOf(op,i), b=t.indexOf(cl,i); if(b<0) return null; if(a>=0&&a<b){ d++; i=a+op.length; continue; } if(!--d) return {inner:t.slice(p,b),end:b+cl.length}; i=b+cl.length; } return null; }
+function texDollarEnd(t,p){ for(let i=p;i<t.length;i++){ if(t[i]==='\\'){ i++; continue; } if(t[i]==='$') return i; if(t[i]==='\n'&&t[i+1]==='\n') return -1; } return -1; }
+// inline math: only primes and plain sub/superscripts (John$_i$, C$'$) become text – $…$ right after a letter is not read as a formula
+const LTX_MSYM={Box:'□',square:'□',blacksquare:'■',qed:'∎',bullet:'•',circ:'◦',ast:'∗',star:'⋆',diamond:'◇',triangle:'△',checkmark:'✓',dagger:'†',ddagger:'‡',S:'§',P:'¶',cdot:'·',ldots:'…',dots:'…'};
+function texInl(m,IL){ m=texMath(m).replace(/\\(hfill|hfil|quad|qquad|enspace|[,;:! ])(?![a-zA-Z])/g,' ').trim();
+  // only symbols (\bullet, \Box, \alpha …): as characters – a list mark or the end of a proof is no formula
+  const sy=k=>LTX_MSYM[k]||(typeof TEX_SYM!=='undefined'&&TEX_SYM[k])||(typeof TEX_OP!=='undefined'&&TEX_OP[k])||'';
+  if(!m) return ' ';
+  if(/^(\\[a-zA-Z]+\s*)+$/.test(m)&&m.match(/\\[a-zA-Z]+/g).every(x=>sy(x.slice(1)))) return m.match(/\\[a-zA-Z]+/g).map(x=>sy(x.slice(1))).join('');
+  if(m&&/^(?:'+|[_^](?:\{[\w ,.+\-]*\}|\w))+$/.test(m)) return IL(m.replace(/'+/g,q=>q.length>1?'″':'′').replace(/([_^])(?:\{([^{}]*)\}|(\w))/g,(x,k,g,c)=>{ const tg=k==='_'?'sub':'sup'; return `<${tg}>${g!==undefined?g:c}</${tg}>`; }));
+  return '$'+m+'$'; }
+function texMath(m){ return m.replace(/\\_(?=\{)/g,'_').replace(/\\(label|tag)\{[^}]*\}/g,'').replace(/\\(nonumber|notag)\b/g,'').replace(/\n\s*\n/g,'\n').trim(); }
+function texMathEnv(name,b){ b=texMath(b);
+  if(/^(align|alignat|flalign|eqnarray)$/.test(name)) return '\\begin{aligned}\n'+b.replace(/^\{\d+\}/,'').replace(/&\s*=\s*&/g,'&=')+'\n\\end{aligned}';
+  if(name==='gather'||name==='multline') return '\\begin{gathered}\n'+b+'\n\\end{gathered}';
+  if(name==='split') return '\\begin{split}\n'+b+'\n\\end{split}';
+  return b; }
+function texWrap(m,s){ const a=s.match(/^\s*/)[0], z=s.match(/\s*$/)[0], c=s.trim(); return c?a+m+c+m+z:s; }
+function texPlain(t){ return String(t||'').replace(/\\\\(\[[^\]]*\])?/g,' ').replace(/\\([_%&#$])/g,'$1').replace(/\\(textbf|textit|emph|texttt|textrm|mbox|text)\s*\{([^{}]*)\}/g,'$2').replace(/\\([a-zA-Z]+)\*?\s*/g,(m,n)=>typeof LTX_SYM[n]==='string'?LTX_SYM[n]:'').replace(/[{}]/g,'').replace(/~/g,' ').replace(/\s+/g,' ').trim(); }
+// paragraphs: single line ends join, blank lines part; finished pieces (\uE200…) stand on their own
+// paragraphs: a line break (\\) at a paragraph's end or before a block goes (Markdown showed the backslash); runs of spaces become one
+function texBlocks(md){ return md.split(/\n\s*\n/).map(p=>p.replace(/^[ \t]+/gm,'').replace(/(\S)[ \t]{2,}/g,'$1 ').replace(/\\\n\s*(?=\uE200|$)/g,'\n').replace(/\\\n?$/,'').replace(/([^\\\n\uE201])\n(?!\uE200)/g,'$1 ').replace(/\uE201[ \t]+/g,'\uE201').replace(/[ \t]+\uE200/g,m=>m.includes('\n')?m:'\uE200').trim()).filter(Boolean).join('\n\n'); }
+// a list: the converted body cut at \item marks; continuation lines indented under the mark
+function texList(b,kind,expand){
+  // \item[label] in enumerate/itemize: the label replaces the mark (LaTeX shows no number) – a bullet label stays a list item,
+  // any other label starts the line; numbering goes on where it stopped (5. …); a list inside an item stays tight
+  const parts=b.split('\uE230').slice(1); let n=0, prev='';
+  return parts.map(p=>{ let term=''; const m=p.match(/^\uE231([\s\S]*?)\uE232/); if(m){ term=m[1].trim(); p=p.slice(m[0].length); }
+    let body=expand(texBlocks(p)).replace(/\n{3,}/g,'\n\n').trim().replace(/\n\s*\n(?=[ \t]*(\d+\.|-) )/g,'\n');
+    let mark, sort;
+    if(term&&kind!=='description'&&kind!=='thebibliography'){ if(/^[•∙·*–—-]$/.test(term)){ mark='- '; sort='u'; } else { mark=''; body=term+'\u00A0'+body; sort='p'; } }
+    else { mark=kind==='enumerate'?(++n)+'. ':'- '; sort=kind==='enumerate'?'o':'u'; }
+    if(term&&(kind==='description'||kind==='thebibliography')) body='**'+term+'** '+body;
+    const pad=' '.repeat(mark.length||0), gap=prev&&(prev!==sort||sort==='p')?'\n':''; prev=sort;
+    return gap+mark+body.split('\n').map((l,k)=>k&&l?pad+l:l).join('\n');
+  }).join('\n');
+}
+// a table: rows at \\, cells at &; rules (\hline, \toprule …) go; \multicolumn spreads over empty cells
+function texTable(b,spec){
+  const al=[]; String(spec).replace(/@\{[^}]*\}|>\{[^}]*\}|<\{[^}]*\}|\*\{(\d+)\}\{([^}]*)\}|[lcrpmbXLCRJ](\{[^}]*\})?/g,(m,k,s2)=>{ if(k){ for(let i=0;i<+k;i++) for(const ch of s2.replace(/\{[^}]*\}/g,'')) if(/[lcrpmbX]/i.test(ch)) al.push(ch.toLowerCase()); } else if(/^[lcrpmbXLCRJ]/.test(m)) al.push(m[0].toLowerCase()); return m; });
+  const rows=b.replace(/\\(hline|toprule|midrule|bottomrule|endhead|endfirsthead|endfoot|endlastfoot)\b/g,'').replace(/\\cline\{[^}]*\}|\\cmidrule(\([^)]*\))?\{[^}]*\}/g,'')
+    .split('\uE211').map(r=>r.trim()).filter(r=>r.replace(/\uE210/g,'').trim()||r.includes('\uE210'));
+  const cells=rows.map(r=>r.split('\uE210').map(c=>c.replace(/\uE200(\d+)\uE201/g,' ').replace(/\s*\n\s*/g,' ').replace(/\|/g,'\\|').trim()));
+  const w=Math.max(al.length,...cells.map(r=>r.length),1);
+  const line=r=>'| '+Array.from({length:w},(_,k)=>r[k]??'').join(' | ')+' |';
+  const sep='|'+Array.from({length:w},(_,k)=>{ const a=al[k]||'l'; return a==='c'?':---:':a==='r'?'---:':'---'; }).join('|')+'|';
+  if(!cells.length) return '';
+  return [line(cells[0]),sep,...cells.slice(1).map(line)].join('\n');
+}
+// picture environment (LaTeX's own drawing commands): drawn as an SVG picture, embedded in the document. \put, \multiput,
+// \circle(*), \line, \vector, \oval with parts, \qbezier, \makebox/\framebox/\dashbox and text; \thicklines/\thinlines
+function texPicture(b,box,ul,lost){
+  const U={pt:1,bp:1.00375,mm:2.84526,cm:28.4526,in:72.27,em:10,ex:4.3,pc:12,px:0.75};
+  const um=String(ul).trim().match(/^(-?[\d.]*)\s*([a-z]{2})?/i)||[], unit=(+(um[1]||1)||1)*(U[(um[2]||'pt').toLowerCase()]||1);
+  const els=[]; let lw=0.4/unit, bb=[box[2],box[3],box[2]+box[0],box[3]+box[1]], clipN=0;
+  const ext=(x,y)=>{ bb=[Math.min(bb[0],x),Math.min(bb[1],y),Math.max(bb[2],x),Math.max(bb[3],y)]; };
+  const f=v=>+v.toFixed(3), X=x=>f(x), Y=y=>f(-y);
+  const num=s=>+s||0, pair=/^\s*\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/;
+  let i=0;
+  const grp=()=>{ while(/\s/.test(b[i]||'')) i++; if(b[i]!=='{'){ return ''; } const g=texGroup(b,i); if(!g){ i++; return ''; } i=g.end; return g.inner; };
+  const par=()=>{ const m=b.slice(i).match(pair); if(!m) return null; i+=m[0].length; return [num(m[1]),num(m[2])]; };
+  const sq=()=>{ const m=b.slice(i).match(/^\s*\[([^\]]*)\]/); if(!m) return ''; i+=m[0].length; return m[1]; };
+  const esc2=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const fs=10/unit;
+  const text=(x,y,t,anc,base)=>{ t=texPlain(t); if(!t) return; els.push(`<text x="${X(x)}" y="${Y(y)}" font-size="${f(fs)}" font-family="serif" text-anchor="${anc||'start'}"${base?` dominant-baseline="${base}"`:''}>${esc2(t)}</text>`); ext(x,y); ext(x+(anc==='middle'?t.length*fs*.25:anc==='end'?0:t.length*fs*.5),y+fs*.7); };
+  const boxed=(x,y,w,h,pos,t,frame,dash)=>{ pos=pos||''; const ax=pos.includes('l')?x+fs*.2:pos.includes('r')?x+w-fs*.2:x+w/2, ay=pos.includes('b')?y+fs*.3:pos.includes('t')?y+h-fs*.8:y+h/2;
+    if(frame) els.push(`<rect x="${X(x)}" y="${Y(y+h)}" width="${f(w)}" height="${f(h)}" fill="none" stroke="#000" stroke-width="${f(lw)}"${dash?` stroke-dasharray="${f(dash)}"`:''}/>`);
+    ext(x,y); ext(x+w,y+h); text(ax,ay,t,pos.includes('l')?'start':pos.includes('r')?'end':'middle',pos.includes('b')||pos.includes('t')?'':'central'); };
+  const obj=(x,y,o)=>{ const t=o.trim();
+    const mm=t.match(/^\\([a-zA-Z]+)(\*?)/);
+    if(!mm){ text(x,y,t); return; }
+    const save=[b,i]; b=t; i=mm[0].length; const c=mm[1], st=mm[2];
+    if(c==='circle'){ const d=num(grp()), r=d/2; els.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="${f(r)}" ${st?'fill="#000"':`fill="none" stroke="#000" stroke-width="${f(lw)}"`}/>`); ext(x-r,y-r); ext(x+r,y+r); }
+    else if(c==='line'||c==='vector'){ const p=par()||[1,0], l=num(grp()); let dx,dy; if(!p[0]){ dx=0; dy=Math.sign(p[1])*l; } else { dx=Math.sign(p[0])*l; dy=dx*p[1]/p[0]; }
+      els.push(`<line x1="${X(x)}" y1="${Y(y)}" x2="${X(x+dx)}" y2="${Y(y+dy)}" stroke="#000" stroke-width="${f(lw)}"${c==='vector'?' marker-end="url(#ah)"':''}/>`); ext(x,y); ext(x+dx,y+dy); }
+    else if(c==='oval'){ const rr=sq(), p=par()||[0,0], part=sq(), w=p[0], h=p[1], r=Math.min(w/2,h/2,rr?num(rr):20/unit);
+      let clip=''; if(part){ const id='c'+(++clipN), cx0=part.includes('r')?x:x-w/2-lw, cx1=part.includes('l')?x:x+w/2+lw, cy0=part.includes('t')?y:y-h/2-lw, cy1=part.includes('b')?y:y+h/2+lw;
+        els.push(`<clipPath id="${id}"><rect x="${X(cx0)}" y="${Y(cy1)}" width="${f(cx1-cx0)}" height="${f(cy1-cy0)}"/></clipPath>`); clip=` clip-path="url(#${id})"`; }
+      els.push(`<rect x="${X(x-w/2)}" y="${Y(y+h/2)}" width="${f(w)}" height="${f(h)}" rx="${f(r)}" fill="none" stroke="#000" stroke-width="${f(lw)}"${clip}/>`); ext(x-w/2,y-h/2); ext(x+w/2,y+h/2); }
+    else if(c==='makebox'||c==='framebox'){ const p=par(); if(p){ const pos=sq(); boxed(x,y,p[0],p[1],pos,grp(),c==='framebox'); } else { sq(); sq(); text(x,y,grp()); } }
+    else if(c==='dashbox'){ const d=num(grp()), p=par()||[0,0], pos=sq(); boxed(x,y,p[0],p[1],pos,grp(),true,d); }
+    else { lost.add('\\'+c); text(x,y,t); }
+    [b,i]=save; };
+  while(i<b.length){
+    const m=b.slice(i).match(/^\\([a-zA-Z]+)(\*?)/);
+    if(!m){ i++; continue; }
+    i+=m[0].length; const c=m[1];
+    if(c==='put'){ const p=par(); const o=grp(); if(p) obj(p[0],p[1],o); }
+    else if(c==='multiput'){ const p=par(), d=par(), n=num(grp()), o=grp(); if(p&&d) for(let k=0;k<n;k++) obj(p[0]+k*d[0],p[1]+k*d[1],o); }
+    else if(c==='qbezier'){ sq(); const a=par(), q=par(), e=par(); if(a&&q&&e){ els.push(`<path d="M${X(a[0])} ${Y(a[1])}Q${X(q[0])} ${Y(q[1])} ${X(e[0])} ${Y(e[1])}" fill="none" stroke="#000" stroke-width="${f(lw)}"/>`); ext(a[0],a[1]); ext(e[0],e[1]); ext(q[0],q[1]); } }
+    else if(c==='thicklines') lw=0.8/unit;
+    else if(c==='thinlines') lw=0.4/unit;
+    else if(c==='linethickness'){ const v=grp().match(/^(-?[\d.]+)\s*([a-z]{2})?/i); if(v) lw=(+v[1])*(U[(v[2]||'pt').toLowerCase()]||1)/unit; }
+    else if(c==='setlength'){ grp(); grp(); }
+    else lost.add('\\'+c);
+  }
+  if(!els.length) return '';
+  const pad=2/unit+lw, x0=bb[0]-pad, y0=bb[1]-pad, w=bb[2]-bb[0]+2*pad, h=bb[3]-bb[1]+2*pad, px=unit*96/72.27;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${f(w*px)}" height="${f(h*px)}" viewBox="${f(x0)} ${f(-(y0+h))} ${f(w)} ${f(h)}"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs><rect x="${f(x0)}" y="${f(-(y0+h))}" width="${f(w)}" height="${f(h)}" fill="#fff"/>${els.join('')}</svg>`;
+  const by=new TextEncoder().encode(svg); let bin=''; for(const c of by) bin+=String.fromCharCode(c);
+  return 'data:image/svg+xml;base64,'+btoa(bin);
 }
 </script>
 </body>

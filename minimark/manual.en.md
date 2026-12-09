@@ -1,6 +1,6 @@
 # MiniMark – Manual
 
-As of version 1.4.4 (1)
+As of version 1.4.4 (5)
 
 MiniMark is a WYSIWYG editor for Markdown files (`.md`). You write as in a word
 processor and MiniMark saves clean GitHub-style Markdown. A file you open and save
@@ -202,6 +202,13 @@ and **Alt** instead of ⌥. The tooltips in MiniMark always show the keys of you
   converted like pasted HTML into a new document “Name.md” (since 1.3.9.11; before, MiniMark opened it as source text). Of a saved
   web page only the main content counts; menus, form fields and scripts are left out. Pictures from the web stay linked. The desktop
   app embeds pictures beside the file; in the browser and in Fundus they are missing (hint). Merged table cells stay merged.
+- **Import LaTeX files:** file menu › Import › “LaTeX File …” (desktop app: File › Import) – converts a `.tex` file into a new
+  document “Name.md”. Opening a `.tex` file still shows its source (with colours). Taken over: title, author and date (header and
+  heading), chapters and sections as headings, bold, italic, typewriter, lists, formulas (stay TeX, `align` etc. as display
+  formulas), tables, pictures with captions, footnotes, links, quotes, code blocks, page breaks, references to sections (as links),
+  citations, umlauts and accents, and simple own commands (`\newcommand`, `\newenvironment`). Theorems from `\newtheorem` and
+  equations are numbered as in LaTeX (Theorem 1, (1)); drawings from the `picture` environment are embedded as a picture. The desktop app embeds pictures beside the file; else a
+  link stays. Included files (`\input`, `.bib`) are not read; layout (font sizes, spacing) is dropped – the hint names it.
 - **Import with a template:** file menu › Import › “With Template …” (desktop app: File › Import). Choose a file (PDF, Word or
   Markdown) and a template (an open tab or a Markdown/Word file). On the next opening the file (with its date in
   brackets) and template of the last import are set again (after “Cancel” the earlier ones); from the AI window “Then go

@@ -2,6 +2,22 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (5)
+
+Fundus can ask for the reading place ({getPos} → {pos:{i,off,y}}) and set it ({setPos}) when it loads a document again after another view: the place is held while pictures above it load, ends at once when the reader scrolls, touches, clicks or types, falls back to the scroll position or the end when the block is gone, and wins over the start position and the jump to the first search mark.
+
+## 1.4.4 (4)
+
+LaTeX import compared with a compiled PDF: drawings of the picture environment (\put, \multiput, circles, lines, arrows, ovals, Bézier curves, boxes, text) are embedded as a picture; theorems defined with \newtheorem are numbered (Theorem 1 (Name).), equations are numbered at the right edge like LaTeX; own environments (\newenvironment) are used as defined; \item[label] shows the label instead of the number (a bullet stays a list item); symbol-only formulas ($\bullet$, $\Box$) become characters; \LaTeX in the title stays; a lone " prints as ”; a nested list no longer makes its list loose; {\sf …} is no longer reported. Numbered formulas (\tag) now show their number at the right edge instead of over the formula.
+
+## 1.4.4 (3)
+
+LaTeX import improved with real-world files: example sentences (\enumsentence, \ex, glosses with \shortex/\exg) become numbered examples with an aligned two-row table and the translation in quotes; trees (\node, tree-dvips) become tables, connecting lines are named in the hint; small caps become capitals; simple sub/superscripts and primes right after a word (John$_i$, C$'$) become text instead of raw dollar signs; stray line breaks (\\) at paragraph ends no longer show; text after \end{document} is ignored as in LaTeX. Fixed: a table containing `$'` or `$&` in a cell broke when the document was shown.
+
+## 1.4.4 (2)
+
+LaTeX import: File → Import → “LaTeX File …” (also in the desktop app's menu) converts a `.tex` file into a new Markdown document – own converter, no new library. Title, author and date (header and heading), chapters and sections, bold/italic/typewriter, lists (also nested and description lists), formulas (stay TeX, align/gather/eqnarray as display formulas), tables (with alignment and merged cells spread), figures with captions (pictures beside the file embedded in the desktop app), footnotes, links, quotes, code blocks with language, page breaks, references to sections as links, citations and bibliography, umlauts, accents and quotes, and simple own commands (\newcommand, also in formulas). What cannot be taken over (included files, .bib, unknown commands' formatting) the hint names. Opening a `.tex` file still shows its source.
+
 ## 1.4.4 (1)
 
 In Nextcloud – embedded in Fundus and as MiniMark's own Nextcloud app – MiniMark no longer presents itself as a web app of its own: no manifest, no home-screen title and icon (taken out at the very top of the page) and no service worker; one registered earlier for MiniMark's folder is signed off and its caches deleted. On the iPhone a tap on the Live Activity of Fundus' music player opened MiniMark instead of Fundus. On its own (web app, desktop app) nothing changes.
