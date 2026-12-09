@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.48 — 2026-12-09
+
+- Two columns: the viewer has no × any more (closing only emptied the right side – the list is beside it anyway), and Esc no longer empties it. The back arrow shows only where it leads back to a file (an attachment → its mail). One column: as before.
+
 ## 1.1.2.47 — 2026-12-09
 
 - Every change soft, one rule (Jo): in two columns the viewer fades in when a file is opened from the list, the next file fades over the one before, and closing fades it out (a file opened meanwhile ends that at once). One column: the viewer slides in and out as before. Notes over the viewer, toasts, the lists below a field and the A–Z bar fade in and out. On the Nextcloud page the windows now also close the way they open (fading, sinking a little). With "reduce motion" set on the device everything is at once.

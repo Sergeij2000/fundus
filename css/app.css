@@ -117,6 +117,7 @@ mark {
 }
 
 .fa-iconbtn.fa-dark { color: var(--fa-muted); }
+#fa-viewer-back[hidden] { display: none; }   /* two columns without a file to go back to (1.1.2.48) */
 
 /* ---------------------------------------------------------------- sign in */
 

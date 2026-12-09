@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.47';
+	const VERSION = '1.1.2.48';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1967,6 +1967,9 @@
 			return;
 		}
 		const x = isSplit() && !viewer.prev.length;
+		// two columns (1.1.2.48, Jo): no × – closing would only empty the right side; the list is beside it.
+		// Back to the file it was opened from stays (an attachment → its mail).
+		b.hidden = x;
 		if (b.dataset.icon === (x ? 'x' : 'back')) {
 			return;
 		}
@@ -2817,8 +2820,8 @@
 			exifToggle(false);   // the photo details first, the viewer with the next Esc
 		} else if (shown('fa-viewer') && pdfQ.open) {
 			pdfFindToggle(false);   // the find field first, the file with the next Esc
-		} else if (shown('fa-viewer')) {
-			closeViewer();
+		} else if (shown('fa-viewer') && !(isSplit() && !viewer.prev.length)) {
+			closeViewer();   // two columns: only back to the file it came from – nothing to close to the list (1.1.2.48)
 		} else {
 			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-share'].find(shown);   // the top one first
 			if (id) {
