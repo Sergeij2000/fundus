@@ -863,7 +863,9 @@
         "Restart": "Neu starten",
         "Download the failed ones (zip)": "Fehlgeschlagene herunterladen (ZIP)",
         "Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons": "Nur die PDFs, die du selbst öffnen darfst – deine eigenen und die mit dir geteilten – mit einer Liste der Gründe",
-        "Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it, and then counts as read there. For Gmail and iCloud use an app password.": "Fundus indiziert die Mails dieser Konten (Absender, Empfänger, Betreff, Text – ohne Anhänge), damit du sie mit der Fundus-Suche findest. Die Mail selbst holt Fundus erst beim Öffnen vom Mailserver; sie gilt dann dort als gelesen. Für Gmail und iCloud ein App-Passwort verwenden."
+        "Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it, and then counts as read there. For Gmail and iCloud use an app password.": "Fundus indiziert die Mails dieser Konten (Absender, Empfänger, Betreff, Text – ohne Anhänge), damit du sie mit der Fundus-Suche findest. Die Mail selbst holt Fundus erst beim Öffnen vom Mailserver; sie gilt dann dort als gelesen. Für Gmail und iCloud ein App-Passwort verwenden.",
+        "This file was changed on the server.": "Diese Datei wurde auf dem Server geändert.",
+        "Load anew": "Neu laden"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

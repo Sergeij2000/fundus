@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.44';
+	const VERSION = '1.1.2.45';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1509,7 +1509,9 @@
 	function azPlace() {
 		const head = document.querySelector('.fa-head');
 		if (azEl && head) {
-			const top = Math.max(0, head.getBoundingClientRect().bottom - Math.min(0, head.getBoundingClientRect().top)) + 8 + 'px';
+			// the head's own height (1.1.2.45, Jo: squeezed to one row on the Mac) – it always stands at the
+			// top; its place on screen is no measure: while a sheet holds the page still it is shifted up
+			const top = head.offsetHeight + 8 + 'px';
 			azEl.style.setProperty('--fa-az-top', top);
 			// also as its own value (1.1.2.40, Jo: on the Mac the bar showed only after resizing the
 			// window – Safari did not draw it anew for the changed variable alone)
@@ -3829,7 +3831,9 @@
 			await search(false);
 		}
 		const h = (st.hitList || []).find((x) => sameHit(x, music.h)) || music.h;
+		viewer.fadeIn = true;
 		openHit(h);
+		viewer.fadeIn = false;   // only this opening (it may also not open the viewer)
 	}
 	/** The star in the player: on (gold, filled, dot), off (grey outline), no favourites in the list (faint). */
 	function favDraw(b) {
@@ -6100,6 +6104,7 @@
 		markLast(h.path);   // paging through pictures: the one seen last stays marked
 		$('fa-viewer-gone').hidden = true;
 		viewer.mode = mode;
+		viewerEtagTake(h);   // "changed on the server" is measured against this (1.1.2.45)
 		headShow();   // the title bar: shown (and in the music player faded out again after 10 s)
 		viewerPin();
 		// The words of the search that found this file: marked and jumped to inside it.
@@ -6608,6 +6613,13 @@
 		}
 		const wasHidden = $('fa-viewer').hidden;
 		$('fa-viewer').hidden = false;
+		// from the music bar back into the big player (1.1.2.45, Jo): it fades in softly
+		if (viewer.fadeIn) {
+			viewer.fadeIn = false;
+			if (wasHidden && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				$('fa-viewer').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+			}
+		}
 		miniDraw();   // the music bar steps aside while the viewer is open
 		viewerBackIcon();
 		viewerDragUi();
@@ -7621,6 +7633,9 @@
 	/** MiniMark's answer: shown only when it answers the last tap (earlier answers are on the way). */
 	function mmEditReported(edit) {
 		mmEditToggle.sure = edit;
+		if (edit) {
+			viewer.ownEdit = true;   // saving here changes the file's etag: not "changed on the server"
+		}
 		if (mmEditToggle.pending > 0 && --mmEditToggle.pending > 0) {
 			return;
 		}
@@ -7698,8 +7713,8 @@
 		}
 		if (typeof m.edit === 'boolean') {
 			mmEditReported(m.edit);
-			if (m.edit === false) {
-				$('fa-viewer-gone').hidden = true;   // saved (the file exists again)
+			if (m.edit === false && !$('fa-viewer-gone').classList.contains('fa-viewer-changed')) {
+				$('fa-viewer-gone').hidden = true;   // saved (the file exists again) – not the note "changed on the server"
 			}
 		}
 		if (typeof m.open === 'string') {
@@ -7782,6 +7797,82 @@
 	 * app, another device), the viewer closes and says so. With unsaved changes in MiniMark it
 	 * stays open with a notice instead (saving there creates the file anew).
 	 */
+	/*
+	 * An open file changed on the server (1.1.2.45, Jo): a note over the viewer offers to load it anew.
+	 * Measured by the file's etag – taken when it is opened, compared at every look for changes. Not for
+	 * what saves by itself (Office) or plays (music), nor for mails; not while it is edited here: own
+	 * saves change the etag too (the note would answer one's own saving), so after editing the etag
+	 * is only taken anew.
+	 */
+	const CHANGE_WATCH = ['pdf', 'image', 'video', 'md', 'text'];
+	function viewerChangedCheck(h, r) {
+		if (!r || !r.etag || !CHANGE_WATCH.includes(viewer.mode)) {
+			return;
+		}
+		if (!viewer.etag) {
+			viewer.etag = r.etag;
+			return;
+		}
+		if (r.etag === viewer.etag) {
+			return;
+		}
+		const editing = $('fa-viewer-edit').classList.contains('fa-editing') || viewerDirty();
+		if (viewer.ownEdit || editing) {
+			if (!editing) {
+				viewer.etag = r.etag;   // the own saving: the new state is the known one
+				viewer.ownEdit = false;
+			}
+			return;
+		}
+		viewer.etag = r.etag;
+		h.mtime = r.mtime || h.mtime;
+		const g = $('fa-viewer-gone');
+		g.textContent = '';
+		g.classList.add('fa-viewer-changed');
+		const t = document.createElement('span');
+		t.textContent = tr('This file was changed on the server.');
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.className = 'fa-viewer-reload';
+		b.textContent = tr('Load anew');
+		b.addEventListener('click', (e) => {
+			e.stopPropagation();
+			g.hidden = true;
+			viewerReload();
+		});
+		g.append(t, b);
+		g.hidden = false;
+	}
+	/** The open file once more from the server, in the same place in the history. */
+	function viewerReload() {
+		const h = viewer.hit;
+		if (!h || $('fa-viewer').hidden) {
+			return;
+		}
+		try {
+			imgCache.delete(davUrl(h));   // a picture loaded before would be shown again
+		} catch (e) {
+			// nothing kept
+		}
+		openViewer(h, viewer.mode, true);
+	}
+	/** The etag of the file just opened: what "changed" is measured against. */
+	async function viewerEtagTake(h) {
+		viewer.etag = '';
+		viewer.ownEdit = false;
+		if (!h || !h.fileId || !CHANGE_WATCH.includes(viewer.mode)) {
+			return;
+		}
+		try {
+			const r = await api('/api/exists?id=' + h.fileId);
+			if (viewer.hit === h && r && r.etag && !viewer.etag) {
+				viewer.etag = r.etag;
+			}
+		} catch (e) {
+			// taken at the next look for changes
+		}
+	}
+
 	async function checkViewerGone() {
 		const h = viewer.hit;
 		if (!h || !h.fileId || $('fa-viewer').hidden || h.gone) {
@@ -7793,12 +7884,17 @@
 		} catch (e) {
 			return;
 		}
-		if (r.exists !== false || viewer.hit !== h) {
+		if (viewer.hit !== h) {
+			return;
+		}
+		if (r.exists !== false) {
+			viewerChangedCheck(h, r);
 			return;
 		}
 		if (viewerDirty()) {
 			h.gone = true;   // saving makes a new file (new id): do not close it later for this
 			const g = $('fa-viewer-gone');
+			g.classList.remove('fa-viewer-changed');
 			g.textContent = tr('This file was deleted. Saving creates it anew.');
 			g.hidden = false;
 			return;
@@ -8625,7 +8721,8 @@
 		document.addEventListener('click', (e) => {
 			// every link that would leave the app (a new window) stays in it (1.1.2.19); downloads stay downloads
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-			if (a && !e.defaultPrevented && a.target === '_blank' && !a.hasAttribute('download') && openLinkInApp(a.href)) {
+			// data-external (1.1.2.45, Jo): the one exception – "Open the view in Nextcloud" goes to the browser
+			if (a && !e.defaultPrevented && a.target === '_blank' && !a.hasAttribute('download') && !a.hasAttribute('data-external') && openLinkInApp(a.href)) {
 				e.preventDefault();
 			}
 		});
@@ -8769,7 +8866,9 @@
 		if (window.FundusSwipeBack) {
 			swipeBack = window.FundusSwipeBack({
 				root: $('fa-viewer'),
-				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed(),
+				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
+				// only back to the file it was opened from (as its back arrow)
+				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
 				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
 				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),

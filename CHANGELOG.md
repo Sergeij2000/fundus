@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.45 — 2026-12-09
+
+- Two columns: the viewer can no longer be swiped out to the side (a leftover of one column); a swipe only goes back to the file it was opened from, as its back arrow.
+- A file open in the viewer that is changed on the server (PDF, picture, video, text and clips) shows a note with "Load anew". Not while it is edited here, not for Office files, music or mails.
+- "Open the view in Nextcloud" in the account sheet opens the browser again – the one exception to "every link stays in the app".
+- A–Z bar: placed by the head's own height. On the Mac it was squeezed to one row after picking a letter (it was measured while the page was held still).
+- From the music bar back into the big player: it fades in softly.
+
 ## 1.1.2.44 — 2026-12-09
 
 - App description for the store: the fourth screenshot (the music player) is in too.

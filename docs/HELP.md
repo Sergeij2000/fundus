@@ -107,7 +107,7 @@ In English or German:
 
 - Zoom **PDFs** with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click. The page you are looking at is shown at the bottom.
 - **Word, Excel and PowerPoint files** (LibreOffice too) open in **Nextcloud Office**. You read and edit them there; changes are saved automatically.
-- **Every link opens inside the app** – in clips, mails, a photo’s details (its place on the map) – and so do files Fundus cannot show itself and folders (as Nextcloud’s page). Back or × returns to where you were. Only the share button leaves the app: **Open in the browser**. Other sites run sealed off: they cannot reach Fundus, replace it or open windows; only web addresses open (no scripts hidden in a link). A site that does not let itself be shown inside other pages stays empty – then use “Open in the browser”. Pages without encryption (http) are not shown inside the app.
+- **Every link opens inside the app** – in clips, mails, a photo’s details (its place on the map) – and so do files Fundus cannot show itself and folders (as Nextcloud’s page). Back or × returns to where you were. Only two ways leave the app: **Open in the browser** in the share menu and **Open the view in Nextcloud** in the account menu. Other sites run sealed off: they cannot reach Fundus, replace it or open windows; only web addresses open (no scripts hidden in a link). A site that does not let itself be shown inside other pages stays empty – then use “Open in the browser”. Pages without encryption (http) are not shown inside the app.
 
 ### Sharing
 

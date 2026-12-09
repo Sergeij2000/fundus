@@ -477,7 +477,8 @@ class ApiController extends Controller {
 				// the next run takes it over
 			}
 			$path = $home->getRelativePath($node->getPath());
-			return ['exists' => true, 'path' => (string)$path, 'name' => $node->getName()];
+			// etag (1.1.2.45): the app sees that an open file was changed on the server
+			return ['exists' => true, 'path' => (string)$path, 'name' => $node->getName(), 'etag' => (string)$node->getEtag(), 'mtime' => (int)$node->getMTime()];
 		});
 	}
 

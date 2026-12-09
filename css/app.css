@@ -1414,6 +1414,12 @@ mark {
 .fa-viewer-gone { cursor: pointer; position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + var(--fa-topgap) + 64px); z-index: 30;
 	padding: 10px 14px; border-radius: 12px; background: #b3261e; color: #fff; font-size: 14px; line-height: 1.35;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+/* changed on the server (1.1.2.45): dark, with a button to load it anew */
+.fa-viewer-gone.fa-viewer-changed { display: flex; align-items: center; gap: 12px; background: #2b2b2b; }
+.fa-viewer-gone.fa-viewer-changed[hidden] { display: none; }
+.fa-viewer-changed > span { flex: 1; }
+.fa-viewer-reload { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--fa-gold, #b38b2e);
+	color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 
 /* Drag a clip row to the left (js/swipe.js): the row stays pushed aside over a red bin; the bin asks in a popup */
 .fx-swipe { position: relative; border-radius: 14px; }

@@ -864,6 +864,8 @@ OC.L10N.register(
         "Fundus starts anew in the other language. Music stops, and what is not saved yet – changes in MiniMark, a link being collected – is lost.": "Fundus startet in der anderen Sprache neu. Musik hält an, und was noch nicht gespeichert ist – Änderungen in MiniMark, ein Link, der gerade erfasst wird – geht verloren.",
         "Restart": "Neu starten",
         "Download the failed ones (zip)": "Fehlgeschlagene herunterladen (ZIP)",
-        "Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons": "Nur die PDFs, die du selbst öffnen darfst – deine eigenen und die mit dir geteilten – mit einer Liste der Gründe"
+        "Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons": "Nur die PDFs, die du selbst öffnen darfst – deine eigenen und die mit dir geteilten – mit einer Liste der Gründe",
+        "This file was changed on the server.": "Diese Datei wurde auf dem Server geändert.",
+        "Load anew": "Neu laden"
     },
 "nplurals=2; plural=(n != 1);");
