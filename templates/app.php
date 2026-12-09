@@ -250,14 +250,18 @@ html { background: #242424; }
 		<div class="fa-sheet-body fa-acct-list">
 			<a id="fa-desktop" class="fa-row" href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open the view in Nextcloud')); ?></a>
 			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
-			<button id="fa-bm-open" type="button" class="fa-row"><?php p($tx('Manage “Fundus+”')); ?></button>
-			<button id="fa-help-open" type="button" class="fa-row"><?php p($tx('Help')); ?></button>
+			<!-- icon buttons (1.1.2.35, Jo): Fundus+, help, sign out side by side; the name shows as tooltip -->
+			<div class="fa-acct-icons">
+				<button id="fa-bm-open" type="button" class="fa-row fa-iconrow" title="<?php p($tx('Manage “Fundus+”')); ?>" aria-label="<?php p($tx('Manage “Fundus+”')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></button>
+				<button id="fa-help-open" type="button" class="fa-row fa-iconrow" title="<?php p($tx('Help')); ?>" aria-label="<?php p($tx('Help')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17v.01"/><path d="M12 13.5a1.5 1.5 0 0 1 1-1.5a2.6 2.6 0 1 0-3-4"/></svg></button>
+				<button id="fa-logout" type="button" class="fa-row fa-iconrow fa-danger" title="<?php p($tx('Sign out')); ?>" aria-label="<?php p($tx('Sign out')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/><path d="M9 12h12l-3-3"/><path d="M18 15l3-3"/></svg></button>
+			</div>
 			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Language')); ?>">
 				<span class="fa-langlabel"><?php p($tx('Language')); ?></span>
 				<span class="fa-langseg">
-					<button type="button" role="radio" data-lang="auto" title="<?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?>"><?php p($tx('Automatic')); ?></button>
-					<button type="button" role="radio" data-lang="de" lang="de" title="<?php p($tx('Fundus always in German')); ?>">Deutsch</button>
-					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>">English</button>
+					<button type="button" role="radio" data-lang="auto" title="<?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?>" aria-label="<?php p($tx('Automatic')); ?>">Auto</button>
+					<button type="button" role="radio" data-lang="de" lang="de" title="<?php p($tx('Fundus always in German')); ?>" aria-label="Deutsch">DE</button>
+					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>" aria-label="English">EN</button>
 				</span>
 			</div>
 			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>
@@ -265,11 +269,10 @@ html { background: #242424; }
 			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">
 				<span class="fa-langlabel"><?php p($tx('List')); ?></span>
 				<span class="fa-langseg">
-					<button type="button" role="radio" data-side="left"><?php p($tx('Left')); ?></button>
-					<button type="button" role="radio" data-side="right"><?php p($tx('Right')); ?></button>
+					<button type="button" role="radio" data-side="left" class="fa-segico" title="<?php p($tx('Left')); ?>" aria-label="<?php p($tx('Left')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+					<button type="button" role="radio" data-side="right" class="fa-segico" title="<?php p($tx('Right')); ?>" aria-label="<?php p($tx('Right')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
 				</span>
 			</div>
-			<button id="fa-logout" type="button" class="fa-row fa-danger"><?php p($tx('Sign out')); ?></button>
 			<div class="fa-about">
 				<p class="fa-credit"><?php p($tx('Fundus and MiniMark were created with the help of Anthropic Claude Opus 5.5')); ?></p>
 				<p class="fa-version">Fundus v<?php p($_['version']); ?><?php if (($_['mmVersion'] ?? '') !== '') { ?> · MiniMark v<?php p($_['mmVersion']); ?><?php } ?>

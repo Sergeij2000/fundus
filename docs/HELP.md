@@ -185,7 +185,7 @@ You choose a folder and can add a title and tags. New notes and clips can be fou
 
 ## Fundus+: collecting web pages directly
 
-With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: account sheet, Nextcloud page: menu). Set up only what you need:
+With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: account sheet, puzzle icon; Nextcloud page: menu). Set up only what you need:
 
 - **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it.
 - **Chrome extension on a computer**: download and unpack it, and keep the folder. In Chrome open *chrome://extensions*, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.
@@ -255,6 +255,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 ## Settings
 
 - **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page).
+- **Account menu of the app**: three icons at the top – puzzle for Manage “Fundus+”, question mark for help, door with arrow (red) to sign out. Hovering or a long press shows the name.
 - The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the account menu leads there with **Settings in Nextcloud**, on the Nextcloud page the menu with **Settings**.
 - **Place names**: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.
 - **Album covers from the internet**: see [Music](#fh-music).

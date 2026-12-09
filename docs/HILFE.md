@@ -185,7 +185,7 @@ Du wählst einen Ordner und kannst Titel und Tags vergeben. Neue Notizen und Cli
 
 ## Fundus+: Webseiten direkt erfassen
 
-Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
+Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Puzzle-Symbol; Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
 
 - **Lesezeichen am Computer** (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken.
 - **Chrome-Erweiterung am Computer**: laden und entpacken, den Ordner aufheben. In Chrome *chrome://extensions* öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.
@@ -255,6 +255,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 ## Einstellungen
 
 - **Sprache**: Deutsch, Englisch oder automatisch (Konto-Menü der App, Menü der Nextcloud-Seite).
+- **Konto-Menü der App**: oben drei Symbole – Puzzle für „Fundus+“ verwalten, Fragezeichen für die Hilfe, Tür mit Pfeil (rot) zum Abmelden. Kurz verweilen oder lange drücken zeigt den Namen.
 - Die übrigen Einstellungen stehen in den persönlichen Einstellungen von Nextcloud unter „Fundus“: Ortsnamen, Albumcover, E-Mail-Konten und Texterkennung. In der App führt das Konto-Menü mit **Einstellungen in Nextcloud** dorthin, auf der Nextcloud-Seite das Menü mit **Einstellungen**.
 - **Ortsnamen**: Bei Fotos, die nur Koordinaten haben, schlägt Fundus den Ort nach. Dabei werden nur die Koordinaten verschickt. Standard ist aus.
 - **Albumcover aus dem Internet**: siehe [Musik](#fh-music).

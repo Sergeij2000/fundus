@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.35 — 2026-12-09
+
+- Account sheet of the app: icons instead of words. Manage “Fundus+” (puzzle), Help (question mark) and Sign out (door with arrow, red) sit side by side; language reads Auto · DE · EN; the list side shows two small sidebar icons. Hovering or a long press shows the name.
+
 ## 1.1.2.34 — 2026-12-09
 
 - Turning the iPad back to two columns: what was open comes back on the viewer side instead of the empty side with the Fundus sign. Also when it was opened in one column, or the viewer had gone in between without being closed on purpose. Closed on purpose (×, arrow, Esc, swipe back), the side stays empty.

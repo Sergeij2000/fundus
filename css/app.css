@@ -736,6 +736,12 @@ mark {
 }
 
 .fa-danger { color: var(--fa-err-ink, #a3261b); }
+/* account sheet: icon buttons side by side (1.1.2.35) */
+.fa-acct-icons { display: flex; gap: 8px; }
+.fa-row.fa-iconrow { flex: 1; justify-content: center; padding: 0; }
+.fa-iconrow svg, .fa-segico svg { display: block; }
+.fa-langseg button.fa-segico { padding: 0 12px; display: flex; align-items: center; }
+.fa-langseg button.fa-segico svg { width: 22px; height: 22px; }
 .fa-version { font-size: 13px; color: var(--fa-muted); text-align: center; }
 /* the note on Claude right above the versions, no space between (1.0.4.67) */
 .fa-about { text-align: center; }
