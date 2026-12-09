@@ -1088,6 +1088,8 @@ class OcrService {
 			}
 			// is the original in the version list? If not, it is put back and OCR stops
 			if (!$this->originalKept($vm, $user, $now, $orig, $mtime)) {
+				// what Nextcloud had right after the write (before the putting back changes the list)
+				$diag = $this->versionDiag($vm, $user, $now, $origSize) . $this->fsDiag();
 				// a second later, so the putting back gets its own date: in the same second Nextcloud
 				// took it for the same version and kept none of it (1.1.2.24, Jo: the file stayed the
 				// OCR result although the note said the original was put back)
@@ -1106,7 +1108,7 @@ class OcrService {
 				// storage, so the cause shows on the admin page and in the log
 				$back = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
 				$ok = $back instanceof File && (int)$back->getSize() === $origSize;
-				$why = 'Nextcloud kept no version of the original (' . $this->versionDiag($vm, $user, $now, $origSize)
+				$why = 'Nextcloud kept no version of the original (' . $diag
 					. ') – ' . ($ok ? 'the original was put back, the file is unchanged' : 'putting the original back FAILED – look at the version history');
 				// Only this PDF fails, OCR goes on (1.1.2.27, Jo: "every time OCR stops") – the original
 				// is back in place. OCR stops only if putting back failed, or after 3 such PDFs in a
@@ -1226,6 +1228,11 @@ class OcrService {
 		} catch (\Throwable $e) {
 			$session = null;
 		}
+		// 1.1.2.37 (Jo: still "kept no version" after 1.1.2.32): the versions app keeps the old content
+		// through Nextcloud's file system of the user being worked for (Storage::store asks it whether
+		// the file exists). In a background job that is not set up for the file's owner – so the write
+		// went through, but no version was made. Set up for the owner before the write.
+		$this->ownerFs((string)$user->getUID());
 		try {
 			$fn();
 		} finally {
@@ -1240,6 +1247,37 @@ class OcrService {
 					// the job goes on without a user, as before
 				}
 			}
+		}
+	}
+
+	/** Nextcloud's file system of $uid as the one in use (its home and mounts), as for a signed-in user. */
+	private function ownerFs(string $uid): void {
+		if ($uid === '' || !class_exists('\\OC\\Files\\Filesystem')) {
+			return;
+		}
+		try {
+			$root = '/' . $uid . '/files';
+			$now = \OC\Files\Filesystem::getRoot();
+			if ($now === $root) {
+				return;
+			}
+			// set up for another user (the job before) or for nothing: anew for the owner – init()
+			// does nothing while another one is in use; the mounts are set up again when used
+			if ($now !== null) {
+				\OC\Files\Filesystem::tearDown();
+			}
+			\OC\Files\Filesystem::init($uid, $root);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: file system of ' . $uid . ' not set up: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
+	/** The file system in use, for the error note: whose it is. */
+	private function fsDiag(): string {
+		try {
+			return class_exists('\\OC\\Files\\Filesystem') ? '; fs ' . ((string)\OC\Files\Filesystem::getRoot() ?: 'none') : '';
+		} catch (\Throwable $e) {
+			return '; fs none';
 		}
 	}
 

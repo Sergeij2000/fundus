@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.37 — 2026-12-09
+
+- OCR: "Nextcloud kept no version of the original" – the cause. Nextcloud's versions app keeps the old content through the file system of the user worked for; in the background job that was not set up for the file's owner, so the write made no version. Now it is set up for the owner before each write. The error note shows what Nextcloud listed right after the write (before putting the original back) and whose file system was in use.
+
 ## 1.1.2.36 — 2026-12-09
 
 - Two columns: paging in the player (or through pictures) brings the list along – the new title is marked and glides into sight below the head, on the iPad too.
