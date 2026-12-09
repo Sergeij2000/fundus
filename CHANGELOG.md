@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.65 — 2026-12-09
+- The iPhone stays in one column, also across (the rule of 1.1.2.64 for phones is taken back – it was the iPad that started in one column).
+- iPad started across: the window size is asked again shortly after start and when the app comes back to the front, as iPadOS may report it late.
+
 ## 1.1.2.64 — 2026-12-09
 - iPhone across: two columns (a touch device across, as soon as list and document fit side by side); the size is asked again shortly after start, as iOS may report it late.
 - Head: account button on the left, the Fundus sign left the head (B2); the field glides wider over account and filter while typing.

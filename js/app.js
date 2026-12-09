@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.64';
+	const VERSION = '1.1.2.65';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1816,14 +1816,8 @@
 	function splitWanted() {
 		const w = window.innerWidth;
 		const hgt = window.innerHeight;
-		if (!D.uid || w <= hgt * 1.15) {
-			return false;
-		}
-		// a phone across (1.1.2.64, Jo): two columns as soon as list and document both fit beside each other
-		if (splitDevice() === 'touch' && w >= LIST_MIN + VIEW_MIN && hgt >= 300) {
-			return true;
-		}
-		return w >= 900 && Math.min(w, hgt) >= 600;
+		// the iPhone stays in one column, also across (its height is below 600)
+		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600 && !!D.uid;
 	}
 	function splitDevice() {
 		return window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'desk';
@@ -9123,12 +9117,18 @@
 		};
 		window.addEventListener('resize', splitSoon);
 		window.addEventListener('orientationchange', () => setTimeout(splitCheck, 250));
-		// iOS may report the window's size late when the app starts across (1.1.2.64, Jo): ask again shortly after
+		// iPadOS may report the window's size late when the app starts across (1.1.2.65, Jo: the iPad started
+		// in one column): ask again shortly after, and when the app comes back to the front
 		if (window.visualViewport) {
 			window.visualViewport.addEventListener('resize', splitSoon);
 		}
 		window.addEventListener('pageshow', splitSoon);
 		[300, 1000, 2500].forEach((t) => setTimeout(splitCheck, t));
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) {
+				splitSoon();
+			}
+		});
 		$('fa-viewer-full').addEventListener('click', () => splitMax(!split.max));
 		document.querySelector('.fa-viewer-titles').addEventListener('dragstart', viewerDragStart);
 		document.querySelectorAll('.fa-langseg button[data-side]').forEach((b) => b.addEventListener('click', () => {
