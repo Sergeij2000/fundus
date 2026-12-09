@@ -254,7 +254,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 ## Einstellungen
 
-- **Sprache**: Deutsch, Englisch oder automatisch (Konto-Menü der App, Menü der Nextcloud-Seite). In der App stehen dafür Symbole: das Handy mit Zahnrad für automatisch, die deutsche und die britische Flagge. Vor dem Umschalten fragt Fundus nach, denn es startet dafür neu.
+- **Sprache**: Deutsch, Englisch oder automatisch (Konto-Menü der App, Menü der Nextcloud-Seite). In der App stehen dafür Symbole: ein „A“ im Kreispfeil für automatisch, die deutsche und die britische Flagge. Vor dem Umschalten fragt Fundus nach, denn es startet dafür neu.
 - **Konto-Menü der App**: oben drei Symbole – Puzzle für „Fundus+“ verwalten, Fragezeichen für die Hilfe, Tür mit Pfeil (rot) zum Abmelden. Kurz verweilen oder lange drücken zeigt den Namen.
 - Die übrigen Einstellungen stehen in den persönlichen Einstellungen von Nextcloud unter „Fundus“: Ortsnamen, Albumcover, E-Mail-Konten und Texterkennung. In der App führt das Konto-Menü mit **Einstellungen in Nextcloud** dorthin, auf der Nextcloud-Seite das Menü mit **Einstellungen**.
 - **Ortsnamen**: Bei Fotos, die nur Koordinaten haben, schlägt Fundus den Ort nach. Dabei werden nur die Koordinaten verschickt. Standard ist aus.

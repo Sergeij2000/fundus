@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.42 — 2026-12-09
+
+- Language in the account sheet: "Automatic" is an "A" in a circular arrow (instead of the phone with a cog).
+
 ## 1.1.2.41 — 2026-12-09
 
 - Collect dialog (app and Nextcloud page): a folder button at the right of the folder field, behind a thin line, as in the filter. It opens the folder picker (app: Fundus' own, over the dialog; Nextcloud page: Nextcloud's) in the folder already in the field.

@@ -254,7 +254,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ## Settings
 
-- **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page). In the app these are icons: the phone with a cog for automatic, the German and the British flag. Fundus asks before switching, as it restarts for it.
+- **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page). In the app these are icons: an “A” in a circular arrow for automatic, the German and the British flag. Fundus asks before switching, as it restarts for it.
 - **Account menu of the app**: three icons at the top – puzzle for Manage “Fundus+”, question mark for help, door with arrow (red) to sign out. Hovering or a long press shows the name.
 - The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the account menu leads there with **Settings in Nextcloud**, on the Nextcloud page the menu with **Settings**.
 - **Place names**: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.
