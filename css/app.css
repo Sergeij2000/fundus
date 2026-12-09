@@ -2447,3 +2447,7 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 	}
 }
 
+/* the size log in the ask sheet (1.1.2.66): its lines as they are, small, scrolling */
+#fa-ask.fa-ask-log #fa-ask-text { white-space: pre; overflow: auto; max-height: 55vh; font: 11px/1.45 ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
+.fa-version { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+

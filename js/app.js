@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.65';
+	const VERSION = '1.1.2.66';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1813,11 +1813,97 @@
 	function isSplit() {
 		return split.on;
 	}
+	/*
+	 * Two columns or one (1.1.2.66, from FZL-12C's findings): on a computer the window's shape decides; on
+	 * iPad and iPhone the device's own lying across – the window's height there drops when the on-screen
+	 * keyboard opens and made "across" look like "upright". The device must be at least 600 pt on its short
+	 * side (the iPhone stays in one column) and the window at least 900 pt wide (an iPad sharing the screen
+	 * with another app stays in one column while narrower).
+	 */
+	function splitTouch() {
+		const ua = navigator.userAgent || '';
+		if (/iPad|iPhone|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+			return true;
+		}
+		return !!(window.matchMedia && !(window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches));
+	}
+	function deviceAcross() {
+		try {
+			const o = screen.orientation;
+			if (o && typeof o.type === 'string') {
+				return /landscape/.test(o.type);
+			}
+		} catch (e) {
+			// next source
+		}
+		try {
+			if (typeof window.orientation === 'number') {
+				return Math.abs(window.orientation) === 90;
+			}
+		} catch (e) {
+			// next source
+		}
+		try {
+			if (screen.width !== screen.height) {
+				return screen.width > screen.height;
+			}
+		} catch (e) {
+			// none
+		}
+		return false;   // no source: rather upright than a wrong "across"
+	}
 	function splitWanted() {
+		if (!D.uid) {
+			return false;
+		}
 		const w = window.innerWidth;
 		const hgt = window.innerHeight;
-		// the iPhone stays in one column, also across (its height is below 600)
-		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600 && !!D.uid;
+		if (splitTouch()) {
+			return deviceAcross() && Math.min(screen.width, screen.height) >= 600 && w >= 900;
+		}
+		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600;
+	}
+	/*
+	 * The size log (1.1.2.66, Jo): every size event and every decision, to see on the device which value was
+	 * wrong should the iPad start in one column again. Long press on the version line in the account sheet.
+	 */
+	const sizeLogT0 = performance.now();
+	const sizeLogRows = [];
+	function sizeLog(ev) {
+		let o = '-';
+		try {
+			o = screen.orientation ? screen.orientation.type : (typeof window.orientation === 'number' ? 'o' + window.orientation : '-');
+		} catch (e) {
+			// none
+		}
+		const vv = window.visualViewport;
+		const land = window.matchMedia ? (window.matchMedia('(orientation: landscape)').matches ? 'L' : 'P') : '?';
+		sizeLogRows.push(String(Math.round(performance.now() - sizeLogT0)).padStart(6) + ' ms  ' + ev.padEnd(12) +
+			' win ' + window.innerWidth + '×' + window.innerHeight +
+			'  scr ' + screen.width + '×' + screen.height + '  ' + o +
+			'  vv ' + (vv ? Math.round(vv.width) + '×' + Math.round(vv.height) : '-') +
+			'  mq ' + land + '  → ' + (splitWanted() ? '2' : '1') + (split.on ? ' (2)' : ' (1)'));
+		if (sizeLogRows.length > 80) {
+			sizeLogRows.splice(1, sizeLogRows.length - 80);   // the first (the start) stays
+		}
+	}
+	function sizeLogShow() {
+		const head = 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n' + (splitTouch() ? 'touch' : 'desk') + '\n\n';
+		const text = head + sizeLogRows.join('\n');
+		askOpen({
+			title: tr('Size log'),
+			text,
+			go: tr('Share'),
+			keep: tr('Close'),
+			log: true,
+			onGo: () => {
+				if (navigator.share) {
+					navigator.share({ title: 'Fundus ' + tr('Size log'), text }).catch(() => {});
+				} else if (navigator.clipboard) {
+					navigator.clipboard.writeText(text).then(() => toast(tr('Copied to the clipboard'))).catch(() => {});
+				}
+			},
+		});
 	}
 	function splitDevice() {
 		return window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'desk';
@@ -1907,8 +1993,9 @@
 		document.documentElement.style.setProperty('--fa-list', list + 'px');
 	}
 	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
-	function splitCheck() {
+	function splitCheck(ev) {
 		const want = splitWanted();
+		sizeLog(typeof ev === 'string' ? ev : (ev && ev.type) || 'check');
 		if (want !== split.on) {
 			split.on = want;
 			const open = !$('fa-viewer').hidden;
@@ -8218,6 +8305,7 @@
 		$('fa-ask-discard').textContent = q.go || tr('Close without saving');
 		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
 		ask.onGo = q.onGo || null;
+		$('fa-ask').classList.toggle('fa-ask-log', !!q.log);   // the size log: lines kept, small, scrolling
 		openSheet('fa-ask');
 	}
 
@@ -9108,27 +9196,59 @@
 		});
 		// Two columns (1.1.2.32): by the window's size, now and whenever it changes
 		splitLoad();
-		splitCheck();
+		splitCheck('start');
 		splitBarSetup();
+		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
+		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
-		const splitSoon = () => {
-			cancelAnimationFrame(splitT);
-			splitT = requestAnimationFrame(splitCheck);
+		const splitSoon = (e) => {
+			const name = typeof e === 'string' ? e : (e && e.type) || 'event';
+			sizeLog(name + '·');
+			clearTimeout(splitT);
+			const settle = () => {
+				if (window.innerWidth < 200 || window.innerHeight < 200) {
+					splitT = setTimeout(settle, 120);
+					return;
+				}
+				splitCheck(name);
+			};
+			splitT = setTimeout(settle, 200);
 		};
 		window.addEventListener('resize', splitSoon);
-		window.addEventListener('orientationchange', () => setTimeout(splitCheck, 250));
-		// iPadOS may report the window's size late when the app starts across (1.1.2.65, Jo: the iPad started
-		// in one column): ask again shortly after, and when the app comes back to the front
+		window.addEventListener('orientationchange', splitSoon);
+		try {
+			if (screen.orientation && screen.orientation.addEventListener) {
+				screen.orientation.addEventListener('change', splitSoon);
+			}
+		} catch (e) {
+			// an older iOS: resize and orientationchange
+		}
 		if (window.visualViewport) {
 			window.visualViewport.addEventListener('resize', splitSoon);
 		}
 		window.addEventListener('pageshow', splitSoon);
-		[300, 1000, 2500].forEach((t) => setTimeout(splitCheck, t));
 		document.addEventListener('visibilitychange', () => {
 			if (!document.hidden) {
-				splitSoon();
+				splitSoon('visible');
 			}
 		});
+		// iPadOS may report the size late at start (1.1.2.65, Jo): asked again shortly after
+		[300, 1000, 2500].forEach((t) => setTimeout(() => splitCheck('+' + t), t));
+		// long press on the version line: the size log
+		const verLine = document.querySelector('.fa-version');
+		if (verLine) {
+			let lp = 0;
+			const off = () => clearTimeout(lp);
+			verLine.addEventListener('pointerdown', (e) => {
+				if (e.target.closest('button')) {
+					return;   // the licence link keeps its tap
+				}
+				off();
+				lp = setTimeout(sizeLogShow, 600);
+			});
+			['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => verLine.addEventListener(t, off));
+			verLine.addEventListener('contextmenu', (e) => e.preventDefault());
+		}
 		$('fa-viewer-full').addEventListener('click', () => splitMax(!split.max));
 		document.querySelector('.fa-viewer-titles').addEventListener('dragstart', viewerDragStart);
 		document.querySelectorAll('.fa-langseg button[data-side]').forEach((b) => b.addEventListener('click', () => {

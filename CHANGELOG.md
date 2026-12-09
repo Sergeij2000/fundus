@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.66 — 2026-12-09
+- Two columns on iPad decided by the device lying across (screen orientation, with fallbacks), the device's short side ≥ 600 pt and the window ≥ 900 pt wide – the on-screen keyboard no longer turns it into one column; computers unchanged (window shape). From FZL-12C's findings.
+- Size events: also the device's orientation change; decided after 200 ms of stillness, sizes below 200 pt passed over.
+- Size log: long press on the version line in the account sheet shows every size event and decision, to share.
+
 ## 1.1.2.65 — 2026-12-09
 - The iPhone stays in one column, also across (the rule of 1.1.2.64 for phones is taken back – it was the iPad that started in one column).
 - iPad started across: the window size is asked again shortly after start and when the app comes back to the front, as iPadOS may report it late.

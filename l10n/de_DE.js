@@ -866,6 +866,8 @@ OC.L10N.register(
         "Download the failed ones (zip)": "Fehlgeschlagene herunterladen (ZIP)",
         "Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons": "Nur die PDFs, die du selbst öffnen darfst – deine eigenen und die mit dir geteilten – mit einer Liste der Gründe",
         "This file was changed on the server.": "Diese Datei wurde auf dem Server geändert.",
-        "Load anew": "Neu laden"
+        "Load anew": "Neu laden",
+        "Size log": "Messzeilen",
+        "Copied to the clipboard": "In die Zwischenablage kopiert"
     },
 "nplurals=2; plural=(n != 1);");
