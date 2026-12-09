@@ -6,7 +6,7 @@
 	--fa-ground: #f7f7f5;   /* back to the first ground (1.1.2.57, Jo); the cards stand out by their edge */
 	--fa-chip-ground: #efe7cf;   /* the filter chips above the list */
 	--fa-chip-line: #6f6a5a;   /* their thin dark frame (1.1.2.57, Jo) */
-	--fa-card-line: #d9d6ce;   /* the fine grey edge of the list cards – the same in both appearances (1.1.2.57, Jo) */
+	--fa-card-line: #d9d6ce;   /* light: the fine grey edge of every card – list, progress and the sheets' field cards (1.1.2.58, Jo) */
 	--fa-card: #ffffff;
 	--fa-head: #242424;
 	--fa-head-2: #3a3a38;
@@ -748,6 +748,11 @@ mark {
 	font-size: 16px;
 	text-align: left;
 }
+
+/* one rule for every field-coloured card in the sheets (filter, account, share, folders, collect,
+   servers): the same fine edge as the list cards – light only, the dark value is transparent (1.1.2.58) */
+.fa-row, .fa-field, .fa-dates input, .fa-sorts, .fa-langrow, .fx-srv-row,
+.fx-col-input, .fx-col-area, .fx-col-topsum { box-shadow: inset 0 0 0 1px var(--fa-card-line); }
 
 .fa-danger { color: var(--fa-err-ink, #a3261b); }
 /* account sheet: icon buttons side by side (1.1.2.35) */
@@ -1600,6 +1605,7 @@ mark {
 		--fa-card: #282826;   /* D1 (1.1.2.53, Jo): a little lighter than the ground; before #1f1f1d */
 		--fa-chip-ground: #3a3322;
 		--fa-chip-line: transparent;   /* dark: the chips stand out already */
+		--fa-card-line: transparent;   /* dark: no card edges (1.1.2.58, Jo) */
 		--fa-head: #0c0c0b;
 		--fa-head-2: #2a2a27;
 		--fa-gold: #b39a48;
@@ -1626,7 +1632,7 @@ mark {
 		--fa-ok-ink: #7cc47c;
 	}
 	mark { color: inherit; }
-	.fa-hit { box-shadow: inset 0 0 0 1px var(--fa-card-line); }   /* the fine edge in the dark too (1.1.2.57) */
+	.fa-hit { box-shadow: none; }   /* dark: no edge, no shadow (1.1.2.58) */
 	.fa-secondary, .fa-search, .fa-kind, .fx-col-mode { color: var(--fa-ink); }
 }
 
@@ -2148,7 +2154,10 @@ body.fa-mini-on .fa-fab { bottom: calc(var(--fa-bottom) + 24px + 66px); }
 	color: var(--fa-muted); opacity: .55; cursor: default; display: flex; align-items: center; justify-content: center; }
 .fa-az button.fa-az-has { color: var(--fa-gold); opacity: 1; cursor: pointer; font-size: 12px; }
 body.fa-mini-on .fa-az { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px); }
-body.fa-az-on .fa-results { padding-right: 22px; }
+/* room for the letter bar: one value for the cards and the progress card, so both are always equally wide (1.1.2.58, Jo) */
+body.fa-az-on { --fa-az-room: 22px; }
+.fa-results { padding-right: var(--fa-az-room, 0px); }
+.fa-progress { width: calc(100% - var(--fa-az-room, 0px)); }
 .fa-az-tip { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: 72px; height: 72px;
 	border-radius: 16px; background: var(--fa-card, #fff); color: var(--fa-gold); font: 700 38px/72px system-ui, sans-serif;
 	text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0, 0, 0, .22), inset 0 0 0 1px var(--fa-gold); }
@@ -2396,7 +2405,7 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 	body.fa-split.fa-split-max .fa-split-bar { width: 36px; }
 	/* the A–Z bar clear of the wide catch area of the line (1.1.2.36, Jo: no letter could be picked) */
 	body.fa-split:not(.fa-split-right) .fa-az { right: calc(100% - var(--fa-list, 40vw) + 24px); }
-	body.fa-split.fa-az-on:not(.fa-split-right) .fa-results { padding-right: 44px; }
+	body.fa-split.fa-az-on:not(.fa-split-right) { --fa-az-room: 44px; }
 	body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 22px; height: 88px; margin-top: -44px; border-radius: 0 11px 11px 0; background: var(--fa-gold-dark); }
 	body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 14px; border-radius: 11px 0 0 11px; }
 }

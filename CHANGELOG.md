@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.58 — 2026-12-09
+- Light mode: the fine grey edge now also frames the field cards in every sheet (filter, account, share, folders, collect, servers) — one rule for all.
+- Dark mode: no card edges anymore (list, progress, sheets).
+- The progress card keeps clear of the A–Z bar, like the list.
+
 ## 1.1.2.57 — 2026-12-09
 
 - Light appearance: the list's ground is the first light one again; the cards stand out by a fine grey edge, the filter chips above the list by a thin dark frame. Dark appearance: the cards get the same fine grey edge. The progress card has the same edge as the list cards.
