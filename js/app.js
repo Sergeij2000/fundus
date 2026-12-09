@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.72';
+	const VERSION = '1.1.2.73';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9368,9 +9368,21 @@
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
+		let splitRaf = 0;
 		const splitSoon = (e) => {
 			const name = typeof e === 'string' ? e : (e && e.type) || 'event';
 			sizeLog(name + '·');
+			// the columns follow the window at once (1.1.2.73, Jo: narrowing the window squeezed the viewer to a
+			// strip while the list kept its width); on a computer its size is right at once, so it decides too –
+			// only iPad and iPhone wait for the size to settle
+			cancelAnimationFrame(splitRaf);
+			splitRaf = requestAnimationFrame(() => {
+				if (!splitTouch()) {
+					splitCheck(name);
+				} else if (window.innerWidth >= 200 && window.innerHeight >= 200) {
+					splitLayout();
+				}
+			});
 			clearTimeout(splitT);
 			const settle = () => {
 				if (window.innerWidth < 200 || window.innerHeight < 200) {

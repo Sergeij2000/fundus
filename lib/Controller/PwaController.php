@@ -67,8 +67,12 @@ class PwaController extends Controller {
 			'background_color' => '#242424',
 			'theme_color' => '#242424',
 			'icons' => [
-				['src' => $img . 'icon-192.png?v=' . Application::ICON_VERSION, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any maskable'],
-				['src' => $img . 'icon-512.png?v=' . Application::ICON_VERSION, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
+				// computers (Ubuntu, Windows) show the "any" icon as it is: rounded corners drawn in, as MiniMark's
+				// (1.1.2.73, Jo); phones cut the full-bleed "maskable" one themselves
+				['src' => $img . 'icon-any-192.png?v=' . Application::ICON_VERSION, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+				['src' => $img . 'icon-any-512.png?v=' . Application::ICON_VERSION, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+				['src' => $img . 'icon-192.png?v=' . Application::ICON_VERSION, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+				['src' => $img . 'icon-512.png?v=' . Application::ICON_VERSION, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
 			],
 		]);
 		$response->addHeader('Content-Type', 'application/manifest+json; charset=utf-8');

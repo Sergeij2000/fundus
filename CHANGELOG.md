@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.73 — 2026-12-09
+- App icon on computers (Ubuntu, Windows): rounded corners drawn in, like MiniMark's ("any" icons); phones keep the full-bleed one they cut themselves ("maskable").
+- Narrowing the window in two columns: the columns follow at once again – the viewer was squeezed to a strip while the list kept its width (since 1.1.2.66 the layout waited for the size to settle; now only iPad and iPhone do).
+
 ## 1.1.2.72 — 2026-12-09
 - OCR service 5: a PDF with a page that would be drawn far too large (ocrmypdf: "DecompressionBombError … exceeds limit") is tried once more with such pages (above 250 megapixels) left without text – the other pages get theirs. Seen with approach charts holding a very finely placed picture (1.4 billion pixels).
 

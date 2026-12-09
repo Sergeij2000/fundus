@@ -23,7 +23,7 @@ class Application extends App implements IBootstrap {
 	 * address made Chrome and Edge report "App update available" with every release. Raise it only
 	 * when the icon pictures change.
 	 */
-	public const ICON_VERSION = '1';
+	public const ICON_VERSION = '2';
 
 	/** Name of the per-user collection folder. */
 	public const FOLDER_NAME = 'Fundus';
