@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.34 — 2026-12-09
+
+- Turning the iPad back to two columns: what was open comes back on the viewer side instead of the empty side with the Fundus sign. Also when it was opened in one column, or the viewer had gone in between without being closed on purpose. Closed on purpose (×, arrow, Esc, swipe back), the side stays empty.
+
 ## 1.1.2.33 — 2026-12-09
 
 - Two columns on the iPad: the line between list and viewer is easy to catch with a finger – a catch area of 45 points and a bigger handle in the middle (gold while dragging); the tab that brings the list back is bigger too. With a mouse it stays as it was.

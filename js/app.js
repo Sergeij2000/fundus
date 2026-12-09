@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.33';
+	const VERSION = '1.1.2.34';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1881,6 +1881,11 @@
 			splitLayout();
 			miniDraw();
 			viewerBackIcon();
+			if (want) {
+				// back in two columns (turned the iPad back, 1.1.2.34, Jo): what was open comes back
+				// instead of the empty side
+				splitRestore();
+			}
 			return;
 		}
 		splitLayout();
@@ -6538,9 +6543,7 @@
 		miniDraw();   // the music bar steps aside while the viewer is open
 		viewerBackIcon();
 		viewerDragUi();
-		if (isSplit()) {
-			splitRemember(h, mode);
-		}
+		splitRemember(h, mode);   // also in one column: turning to two columns shows it (1.1.2.34)
 		if (swipeBack) {
 			swipeBack.active(true);
 			if (wasHidden && !isSplit()) {
@@ -7648,6 +7651,10 @@
 		if (props) {
 			props.show(null);
 		}
+		if (viewer.byUser) {
+			splitRemember(null);
+		}
+		viewer.byUser = false;
 		viewer.hit = null;
 		zoom.img = null;
 		viewer.prev = [];
@@ -7847,6 +7854,7 @@
 		}
 	}
 	function closeViewer() {
+		viewer.byUser = true;   // closed on purpose: not opened again in two columns (splitRestore)
 		if (isSplit() && !nav.viewer) {
 			// two columns: back to the file this one was opened from, else the right side empties
 			const go = () => {
@@ -8663,7 +8671,7 @@
 				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
 				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
-				back: () => (isSplit() ? closeViewer() : history.back()),   // as the back arrow: asks first with unsaved changes
+				back: () => (isSplit() ? closeViewer() : ((viewer.byUser = true), history.back())),   // as the back arrow: asks first with unsaved changes
 			});
 		}
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
