@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.25';
+	const VERSION = '1.1.2.26';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1286,7 +1286,7 @@
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
 		if (window.FundusSwipe && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, a, Object.assign(window.FundusMail.swipeWords(h, tr), { onDelete: () => deleteClip(h) }));
+			window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true }))));
 		}
 		return li;
 	}
@@ -1337,12 +1337,13 @@
 		while (delQ.list.length) {
 			const h = delQ.list.shift();
 			try {
-				await (h.mail ? api('/api/mail/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : deleteFile(h));
+				// into the spam folder (swipe to the right, 1.1.2.26), into the trash, or a clip into Nextcloud's bin
+				await (h.toSpam ? api('/api/mail/spam', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : h.mail ? api('/api/mail/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : deleteFile(h));
 				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
 				delQ.done.push(h);
 			} catch (err) {
 				justDeleted.delete(h.path);
-				notice(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
+				notice(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
 				search(false);   // back into the list
 			}
 		}

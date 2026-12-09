@@ -1393,6 +1393,8 @@ mark {
 .fx-swipe-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 76px; display: none; align-items: center; justify-content: center;
 	border: 0; border-radius: 0 14px 14px 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
 .fx-swipe.fx-swiping > .fx-swipe-bin, .fx-swipe.fx-swipe-open > .fx-swipe-bin { display: flex; }
+/* swipe to the right (1.1.2.26): the spam button on the left, orange */
+.fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; border-radius: 14px 0 0 14px; background: #b45309; }
 .fx-swipe.fx-swipe-gone { overflow: hidden; opacity: 0; transition: height .25s ease, opacity .2s ease, margin .25s ease; margin: 0; }
 
 .fx-swipe-pop { position: fixed; z-index: 10000; width: 220px; padding: 12px; border-radius: 14px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222);
@@ -1402,6 +1404,7 @@ mark {
 .fx-swipe-popbtns button { flex: 1; min-height: 40px; margin: 0; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
 .fx-swipe-no { border: 1px solid var(--fa-ctl-line, #c8c8c8); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
 .fx-swipe-yes { border: 0; background: #a3261b; color: #fff; }
+.fx-swipe-pop-spam .fx-swipe-yes { background: #b45309; }
 
 /* A clip without picture: a little page with title and text start (js/app.js miniPage) */
 .fx-page.fa-thumb { box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 9px 8px; overflow: hidden;

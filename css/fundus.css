@@ -1270,6 +1270,7 @@
 #fundus .fx-swipe-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 76px; display: none; align-items: center; justify-content: center;
 	margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
 #fundus .fx-swipe.fx-swiping > .fx-swipe-bin, #fundus .fx-swipe.fx-swipe-open > .fx-swipe-bin { display: flex; }
+#fundus .fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; background: #b45309; }
 #fundus .fx-swipe.fx-swipe-gone { overflow: hidden; opacity: 0; border-bottom-width: 0; transition: height .25s ease, opacity .2s ease; }
 
 .fx-swipe-pop { position: fixed; z-index: 10000; width: 220px; padding: 12px; border-radius: 14px; background: var(--color-main-background, #fff); color: var(--color-main-text, #222);
@@ -1279,6 +1280,7 @@
 .fx-swipe-popbtns button { flex: 1; min-height: 40px; margin: 0; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
 .fx-swipe-no { border: 1px solid var(--color-border-dark, #c8c8c8); background: var(--color-main-background, #fff); color: var(--color-main-text, #222); }
 .fx-swipe-yes { border: 0; background: #a3261b; color: #fff; }
+.fx-swipe-pop-spam .fx-swipe-yes { background: #b45309; }
 /* the list waits for its refresh (after deleting a clip) */
 #fundus .fundus-results.fundus-busy { opacity: .45; transition: opacity .15s; }
 

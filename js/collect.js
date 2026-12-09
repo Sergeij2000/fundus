@@ -1034,9 +1034,35 @@
 				? { label: tr('Delete'), ask: tr('Delete mail?'), cancel: tr('Cancel') }
 				: { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel') };
 		},
-		/** May this row be deleted by swiping: a clip, or a mail when the user allows it. */
+		/** May this row be swiped: a clip, or a mail that may be deleted or moved to spam. */
 		deletable(h) {
-			return h.type === 'clip' || !!(h.mail && h.mail.del);
+			return h.type === 'clip' || !!(h.mail && (h.mail.del || h.mail.spam));
+		},
+		/**
+		 * The options for FundusSwipe of one row (one door for the app and the Nextcloud page):
+		 * left = delete (clips; mails when allowed), right = into the spam folder (mails whose
+		 * account has one, 1.1.2.26). onDelete/onSpam: what the page does then.
+		 */
+		swipeOpts(h, tr, onDelete, onSpam) {
+			const o = FundusMail.swipeWords(h, tr);
+			if (!h.mail || h.mail.del) {
+				o.onDelete = onDelete;
+			}
+			if (h.mail && h.mail.spam) {
+				o.right = { label: tr('Spam'), ask: tr('Move mail to spam?'), onAction: onSpam };
+			}
+			return o;
+		},
+		/** Why a mail could not be moved to spam, in words for people. */
+		spamError(err, tr) {
+			const s = String(err && err.message ? err.message : err || '');
+			if (/no spam folder/.test(s)) {
+				return tr('No spam folder is chosen for this account (personal settings).');
+			}
+			if (/already in spam/.test(s)) {
+				return tr('The mail is already in the spam folder.');
+			}
+			return FundusMail.error(err, tr);
 		},
 		/** Why a mail could not be deleted, in words for people. */
 		trashError(err, tr) {
@@ -1056,6 +1082,9 @@
 		doneText(done, tr) {
 			const mails = done.filter((h) => h.mail).length;
 			const n = done.length;
+			if (done.every((h) => h.toSpam)) {
+				return n === 1 ? tr('“{name}” is in the spam folder.', { name: done[0].title || done[0].name }) : tr('{n} mails are in the spam folder.', { n });
+			}
 			if (n === 1) {
 				const name = done[0].title || done[0].name;
 				return mails ? tr('“{name}” is in the trash folder of the mail server.', { name }) : tr('“{name}” is in the trash bin.', { name });

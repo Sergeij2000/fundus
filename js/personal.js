@@ -555,6 +555,27 @@
 			});
 			fbox.hidden = folders.length === 0;
 		};
+		// the spam folder (1.1.2.26): "none" or one of the account's folders; preselected: the one
+		// chosen before, else the folder the server marks as spam
+		const spamSel = document.getElementById('fundus-mail-spam');
+		const spamOptions = (folders, current) => {
+			spamSel.textContent = '';
+			const none = document.createElement('option');
+			none.value = '';
+			none.textContent = t('none – no swipe to the right');
+			spamSel.appendChild(none);
+			const list = folders.slice();
+			if (current && !list.some((f) => f.raw === current)) {
+				list.push({ raw: current, name: current, special: '' });
+			}
+			list.forEach((f) => {
+				const o = document.createElement('option');
+				o.value = f.raw;
+				o.textContent = f.special === 'inbox' ? t('Inbox') + ' (INBOX)' : f.name;
+				spamSel.appendChild(o);
+			});
+			spamSel.value = current || '';
+		};
 		const openForm = (a) => {
 			editing = a || null;
 			form.hidden = false;
@@ -567,6 +588,7 @@
 			form.password.placeholder = a && a.hasPassword ? t('unchanged') : '';
 			// the folders chosen so far (names as stored); "Fetch folder list" brings the whole list
 			folderBoxes(a ? a.folders.map((raw) => ({ raw, name: raw, special: raw.toUpperCase() === 'INBOX' ? 'inbox' : '' })) : [], a ? a.folders : []);
+			spamOptions([], a ? a.spam || '' : '');
 			msg.textContent = '';
 			form.host.focus();
 		};
@@ -640,6 +662,7 @@
 				const r = await call('test', values());
 				const before = Array.from(flist.querySelectorAll('input:checked')).map((c) => c.value);
 				folderBoxes(r.folders, before.length ? before : r.suggest);
+				spamOptions(r.folders, spamSel.value || r.junk || '');
 				msg.textContent = t('Connection works – {n} folders. Choose the folders to index, then save.', { n: r.folders.length });
 			} catch (e) {
 				msg.textContent = words(e);
@@ -656,6 +679,7 @@
 			if (boxes.length) {
 				v.folders = Array.from(boxes).filter((c) => c.checked).map((c) => c.value);
 			}
+			v.spam = spamSel.value;
 			msg.textContent = t('Saving …');
 			try {
 				accounts = (await call('accounts', v)).accounts;

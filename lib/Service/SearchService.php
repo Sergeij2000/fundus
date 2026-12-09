@@ -463,6 +463,22 @@ class SearchService {
 			}
 		}
 
+		// mails that can go to their account's spam folder: swipe to the right (1.1.2.26)
+		$mailIdx = [];
+		foreach ($hits as $i => $h) {
+			if (isset($h['mail'])) {
+				$mailIdx[(int)$h['fileId']] = $i;
+			}
+		}
+		if ($mailIdx !== []) {
+			try {
+				foreach (\OCP\Server::get(MailService::class)->spamable($uid, array_keys($mailIdx)) as $fid => $yes) {
+					$hits[$mailIdx[$fid]]['mail']['spam'] = $yes;
+				}
+			} catch (\Throwable $e) {
+				// no swipe to the right then
+			}
+		}
 		$this->lap('check');
 		$this->timing['n_hits'] = count($hits);
 		$this->timing['n_shared'] = $foreignChecked;

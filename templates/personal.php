@@ -69,6 +69,9 @@ $o = $_['ocr'];
 				<p class="fundus-admin-label"><?php p($l->t('Index these folders')); ?></p>
 				<div id="fundus-mail-folderlist"></div>
 			</div>
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-spam"><?php p($l->t('Spam folder')); ?></label><br>
+				<select id="fundus-mail-spam"></select><br>
+				<em class="fundus-admin-hint"><?php p($l->t('Drag a mail in the list to the right to move it there. “Fetch folder list” offers all folders of the account.')); ?></em></p>
 			<p class="fundus-admin-row"><button type="submit" class="primary" id="fundus-mail-save"><?php p($l->t('Save')); ?></button>
 				<button type="button" id="fundus-mail-cancel"><?php p($l->t('Cancel')); ?></button></p>
 		</form>

@@ -274,7 +274,7 @@ class ApiController extends Controller {
 
 	#[NoAdminRequired]
 	public function saveMailAccount(): JSONResponse {
-		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'label', 'host', 'port', 'security', 'username', 'password', 'folders', 'enabled']));
+		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'label', 'host', 'port', 'security', 'username', 'password', 'folders', 'enabled', 'spam']));
 		return $this->mailCall(function ($uid, $mail) use ($p) {
 			$a = $mail->saveAccount($uid, $p);
 			return ['account' => $a, 'accounts' => $mail->accounts($uid)];
@@ -293,6 +293,12 @@ class ApiController extends Controller {
 	public function testMailAccount(): JSONResponse {
 		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'host', 'port', 'security', 'username', 'password']));
 		return $this->mailCall(fn ($uid, $mail) => $mail->test($uid, $p));
+	}
+
+	/** Moves one mail into its account's spam folder (1.1.2.26). */
+	#[NoAdminRequired]
+	public function spamMail(int $id = 0): JSONResponse {
+		return $this->mailCall(fn ($uid, $mail) => $mail->toSpam($uid, $id));
 	}
 
 	/** Deletes one mail: into the mail server's trash, out of the index (1.1.2.23). */

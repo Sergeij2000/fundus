@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.26 — 2026-12-09
+
+- Spam: each mail account can have a spam folder (personal settings, in the account's form; "Fetch folder list" offers all folders, the server's own spam folder is suggested). Then a mail in the list can be dragged to the right: an orange button with a shield appears on the left, asks "Move mail to spam?", and the mail moves into that folder on the mail server and leaves the list. Works without the permission to delete; a mail already in the spam folder has no swipe to the right. App and Nextcloud page alike, also with two fingers on the trackpad.
+- Swiping: a drag in a direction the row has no action for no longer opens the row when let go.
+
 ## 1.1.2.25 — 2026-12-09
 
 - Switching "Mails can be deleted in the Fundus list" in the personal settings now reaches an open Fundus app or Nextcloud page at once: its list is rebuilt the next time it looks for changes (when you come back to it, at the latest within a minute) – no restart needed.

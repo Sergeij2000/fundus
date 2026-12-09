@@ -835,7 +835,17 @@
         "{n} mails are in the trash folder of the mail server.": "{n} Mails liegen im Papierkorb des Mailservers.",
         "{n} entries are in the trash.": "{n} Einträge liegen im Papierkorb.",
         "Mails can be deleted in the Fundus list": "Mails in der Fundus-Liste löschen erlauben",
-        "Drag a mail in the list to the left, as a clip. It goes into the trash folder of the mail server and is restorable there. A mail already in the trash folder stays – delete it for good in your mail program.": "Eine Mail in der Liste nach links ziehen, wie einen Clip. Sie kommt in den Papierkorb des Mailservers und lässt sich dort wiederherstellen. Eine Mail, die schon im Papierkorb liegt, bleibt – endgültig löschen kannst du sie in deinem Mailprogramm."
+        "Drag a mail in the list to the left, as a clip. It goes into the trash folder of the mail server and is restorable there. A mail already in the trash folder stays – delete it for good in your mail program.": "Eine Mail in der Liste nach links ziehen, wie einen Clip. Sie kommt in den Papierkorb des Mailservers und lässt sich dort wiederherstellen. Eine Mail, die schon im Papierkorb liegt, bleibt – endgültig löschen kannst du sie in deinem Mailprogramm.",
+        "Spam": "Spam",
+        "Move mail to spam?": "Mail in den Spam-Ordner verschieben?",
+        "No spam folder is chosen for this account (personal settings).": "Für dieses Konto ist kein Spam-Ordner gewählt (persönliche Einstellungen).",
+        "The mail is already in the spam folder.": "Die Mail liegt schon im Spam-Ordner.",
+        "“{name}” is in the spam folder.": "„{name}“ liegt im Spam-Ordner.",
+        "{n} mails are in the spam folder.": "{n} Mails liegen im Spam-Ordner.",
+        "Could not move to spam: {err}": "Verschieben in den Spam-Ordner nicht möglich: {err}",
+        "Spam folder": "Spam-Ordner",
+        "Drag a mail in the list to the right to move it there. “Fetch folder list” offers all folders of the account.": "Eine Mail in der Liste nach rechts ziehen, um sie dorthin zu verschieben. „Ordnerliste abrufen“ bietet alle Ordner des Kontos an.",
+        "none – no swipe to the right": "keiner – kein Wischen nach rechts"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

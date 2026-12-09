@@ -7,7 +7,9 @@
  * true = gone, the row folds away). A tap anywhere else pushes the row back. A drag is never a
  * click (the row does not open). Up and down stays scrolling.
  *
- * opts: { label, ask, cancel, onDelete }
+ * opts: { label, ask, cancel, onDelete, right }
+ * right (1.1.2.26, a mail: into the spam folder): { label, ask, onAction } – the row can also be
+ * dragged to the right; then an orange button with a shield shows on the left, asking the same way.
  */
 (function () {
 	'use strict';
@@ -24,6 +26,7 @@
 	window.addEventListener('pointerup', () => setTimeout(() => dragging && dragging(), 0), true);
 	window.addEventListener('blur', () => dragging && dragging());
 
+	const SHIELD = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5.2-3.4 9.6-8 11-4.6-1.4-8-5.8-8-11V5l8-3zM9.17 7.76L12 10.59l2.83-2.83 1.41 1.41L13.41 12l2.83 2.83-1.41 1.41L12 13.41l-2.83 2.83-1.41-1.41L10.59 12 7.76 9.17z"/></svg>';
 	const BIN = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg>';
 
 	function closePop() {
@@ -64,7 +67,24 @@
 		bin.setAttribute('aria-label', opts.label);
 		bin.tabIndex = -1;
 		bin.innerHTML = BIN;
-		li.insertBefore(bin, row);
+		const L = typeof opts.onDelete === 'function';   // a swipe to the left (delete) – a mail may have only the right one
+		if (L) {
+			li.insertBefore(bin, row);
+		}
+		// the button on the left for a swipe to the right (only with opts.right)
+		const R = opts.right || null;
+		let left = null;
+		if (R) {
+			left = document.createElement('button');
+			left.type = 'button';
+			left.className = 'fx-swipe-bin fx-swipe-spam';
+			left.title = R.label;
+			left.setAttribute('aria-label', R.label);
+			left.tabIndex = -1;
+			left.innerHTML = SHIELD;
+			li.insertBefore(left, row);
+		}
+		const MAX = R ? OPEN : 0;   // how far to the right the row may go
 
 		let id = null;
 		let x0 = 0;
@@ -72,6 +92,7 @@
 		let base = 0;      // 0 closed, -OPEN open
 		let dx = 0;
 		let swiping = false;
+		let sideways = false;
 		const me = { li, close: () => move(0, true) };
 
 		function move(x, anim) {
@@ -79,7 +100,11 @@
 			row.style.transform = x ? 'translateX(' + x + 'px)' : '';
 			base = x;
 			li.classList.toggle('fx-swipe-open', x !== 0);
-			bin.tabIndex = x !== 0 ? 0 : -1;
+			li.classList.toggle('fx-swipe-open-r', x > 0);
+			bin.tabIndex = x < 0 ? 0 : -1;
+			if (left) {
+				left.tabIndex = x > 0 ? 0 : -1;
+			}
 			if (x === 0 && openRow === me) {
 				openRow = null;
 			}
@@ -93,8 +118,18 @@
 
 		/** Beyond the bin the row goes on only reluctantly (like a rubber band) – and springs back. */
 		function stretch(x) {
-			x = Math.min(0, x);
+			if (x > 0) {
+				x = Math.min(x, MAX + 220);
+				return x <= MAX ? x : MAX + (x - MAX) * 0.35;
+			}
+			if (!L) {
+				return 0;
+			}
 			return x >= -OPEN ? x : -OPEN - (Math.min(-x - OPEN, 220)) * 0.35;
+		}
+		/** Where the row comes to rest after a drag to x. */
+		function rest(x) {
+			return L && -x >= SNAP ? -OPEN : (R && x >= SNAP ? OPEN : 0);
 		}
 
 		row.addEventListener('pointerdown', (e) => {
@@ -104,6 +139,7 @@
 			id = e.pointerId;
 			x0 = e.clientX;
 			y0 = e.clientY;
+			sideways = false;
 			dx = base;
 			swiping = false;
 		});
@@ -119,7 +155,11 @@
 					id = null;   // up or down: scrolling, not a swipe
 					return;
 				}
-				if (Math.abs(mx) <= START || Math.abs(mx) <= Math.abs(my) || (base === 0 && mx > 0)) {
+				if (Math.abs(mx) <= START || Math.abs(mx) <= Math.abs(my)) {
+					return;
+				}
+				if ((base === 0 && mx > 0 && !R) || (base === 0 && mx < 0 && !L)) {
+					sideways = true;   // a drag the row has no action for: still no click when let go
 					return;
 				}
 				swiping = true;
@@ -144,6 +184,10 @@
 			}
 			id = null;
 			if (!swiping) {
+				if (sideways) {
+					swallowClick();
+					return;
+				}
 				// a tap on the open row: back, instead of opening it
 				if (base !== 0 && e.type === 'pointerup') {
 					swallowClick();
@@ -166,7 +210,7 @@
 			}
 			li.classList.remove('fx-swiping');
 			swallowClick();
-			move(-dx >= SNAP ? -OPEN : 0, true);
+			move(rest(dx), true);
 		}
 		row.addEventListener('pointerup', end);
 		row.addEventListener('pointercancel', end);
@@ -192,7 +236,7 @@
 			const x = wx;
 			wx = null;
 			li.classList.remove('fx-swiping');
-			move(-stretch(x) >= SNAP ? -OPEN : 0, true);
+			move(rest(stretch(x)), true);
 		};
 		row.addEventListener('wheel', (e) => {
 			if (e.ctrlKey || li.classList.contains('fx-swipe-busy')) {
@@ -213,8 +257,11 @@
 				return;
 			}
 			if (wx === null) {
-				if (e.deltaX < 0 && base === 0) {
+				if (e.deltaX < 0 && base === 0 && !R) {
 					return;   // to the right on a closed row: not ours (the browser's back swipe)
+				}
+				if (e.deltaX > 0 && base === 0 && !L) {
+					return;
 				}
 				wx = base;
 				peak = 0;
@@ -230,7 +277,7 @@
 			fading = abs < lastAbs ? fading + 1 : 0;
 			lastAbs = abs;
 			peak = Math.max(peak, abs);
-			wx = Math.max(-OPEN * 2.5, Math.min(0, wx - d));
+			wx = Math.max(L ? -OPEN * 2.5 : 0, Math.min(MAX * 2.5, wx - d));
 			row.style.transform = 'translateX(' + stretch(wx) + 'px)';
 			if (fading >= 3 && abs < peak * 0.5) {
 				// the movement fades: the fingers are off, the browser's momentum runs out – settle now
@@ -258,15 +305,26 @@
 
 		bin.addEventListener('click', (e) => {
 			e.stopPropagation();
-			if (base === 0) {
-				return;
+			if (base < 0) {
+				ask(bin, opts.ask, opts.label, opts.onDelete, false);
 			}
+		});
+		if (left) {
+			left.addEventListener('click', (e) => {
+				e.stopPropagation();
+				if (base > 0) {
+					ask(left, R.ask, R.label, R.onAction, true);
+				}
+			});
+		}
+		/** The small popup next to the button; "yes" runs act() – true: the row folds away. */
+		function ask(btnEl, question, label, act, onLeft) {
 			closePop();
 			pop = document.createElement('div');
-			pop.className = 'fx-swipe-pop';
+			pop.className = 'fx-swipe-pop' + (onLeft ? ' fx-swipe-pop-spam' : '');
 			pop.setAttribute('role', 'dialog');
 			const q = document.createElement('p');
-			q.textContent = opts.ask;
+			q.textContent = question;
 			const no = document.createElement('button');
 			no.type = 'button';
 			no.className = 'fx-swipe-no';
@@ -274,19 +332,19 @@
 			const yes = document.createElement('button');
 			yes.type = 'button';
 			yes.className = 'fx-swipe-yes';
-			yes.textContent = opts.label;
+			yes.textContent = label;
 			const btns = document.createElement('div');
 			btns.className = 'fx-swipe-popbtns';
 			btns.append(no, yes);
 			pop.append(q, btns);
 			document.body.appendChild(pop);
-			// next to the bin: left of it, vertically centred, inside the window
-			const r = bin.getBoundingClientRect();
+			// next to the button (left of the bin, right of the left button), vertically centred, inside the window
+			const r = btnEl.getBoundingClientRect();
 			const pw = pop.offsetWidth;
 			const ph = pop.offsetHeight;
-			const left = Math.max(8, Math.min(r.left - pw - 8, window.innerWidth - pw - 8));
+			const px = Math.max(8, Math.min(onLeft ? r.right + 8 : r.left - pw - 8, window.innerWidth - pw - 8));
 			const top = Math.max(8, Math.min(r.top + r.height / 2 - ph / 2, window.innerHeight - ph - 8));
-			pop.style.left = left + 'px';
+			pop.style.left = px + 'px';
 			pop.style.top = top + 'px';
 			no.addEventListener('click', () => {
 				closePop();
@@ -295,7 +353,7 @@
 			yes.addEventListener('click', () => {
 				closePop();
 				li.classList.add('fx-swipe-busy');
-				Promise.resolve(opts.onDelete()).then((gone) => {
+				Promise.resolve(act()).then((gone) => {
 					li.classList.remove('fx-swipe-busy');
 					if (gone) {
 						if (openRow === me) {
@@ -316,7 +374,7 @@
 				});
 			});
 			yes.focus();
-		});
+		}
 	};
 })();
 

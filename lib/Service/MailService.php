@@ -92,6 +92,7 @@ class MailService {
 			'folders' => json_decode((string)($a['folders'] ?? ''), true) ?: [], 'enabled' => (int)$a['enabled'] === 1,
 			'error' => $state['error'] ?? null, 'errorAt' => $state['errorAt'] ?? null, 'lastSync' => $state['lastSync'] ?? null,
 			'done' => $done, 'total' => $total,
+			'spam' => $this->spamFolder((string)$a['user_id'], (int)$a['id']),   // 1.1.2.26
 		];
 	}
 
@@ -189,6 +190,9 @@ class MailService {
 				$this->relabel($id, $label);
 			}
 		}
+		if (array_key_exists('spam', $p)) {
+			$this->setSpamFolder($uid, $id, (string)$p['spam']);
+		}
 		return $this->publicAccount($this->rows($uid, $id)[0]);
 	}
 
@@ -198,6 +202,7 @@ class MailService {
 			throw new \InvalidArgumentException('unknown account');
 		}
 		$this->purgeAccount($id, true);
+		$this->config->deleteUserValue($uid, 'fundus', 'mail_spam_' . $id);
 	}
 
 	/**
@@ -240,7 +245,13 @@ class MailService {
 			}
 		}
 		usort($list, fn ($a, $b) => (($b['special'] === 'inbox') <=> ($a['special'] === 'inbox')) ?: strnatcasecmp($a['name'], $b['name']));
-		return ['folders' => $list, 'suggest' => $suggest];
+		$junk = '';
+		foreach ($list as $f) {
+			if ($f['special'] === 'junk') {
+				$junk = $f['raw'];   // the server's own spam folder: offered first (1.1.2.26)
+			}
+		}
+		return ['folders' => $list, 'suggest' => $suggest, 'junk' => $junk];
 	}
 
 	private static function displayFolder(array $f): string {
@@ -831,6 +842,84 @@ class MailService {
 		}
 		$this->removeMails([$fileId - self::BASE]);
 		return ['ok' => true, 'trash' => ImapClient::decodeUtf7($trash)];
+	}
+
+	// ------------------------------------------------------------------ spam (1.1.2.26)
+
+	/** The account's spam folder (raw name as the server knows it), '' = none chosen. */
+	public function spamFolder(string $uid, int $acctId): string {
+		return $this->config->getUserValue($uid, 'fundus', 'mail_spam_' . $acctId, '');
+	}
+
+	private function setSpamFolder(string $uid, int $acctId, string $raw): void {
+		$raw = strlen($raw) <= 255 ? $raw : '';
+		if ($raw === $this->spamFolder($uid, $acctId)) {
+			return;
+		}
+		if ($raw === '') {
+			$this->config->deleteUserValue($uid, 'fundus', 'mail_spam_' . $acctId);
+		} else {
+			$this->config->setUserValue($uid, 'fundus', 'mail_spam_' . $acctId, $raw);
+		}
+		$this->store->markChanged();   // the lists offer the swipe to the right anew
+	}
+
+	/**
+	 * Which of these mails can go to their account's spam folder: one is chosen and the mail is
+	 * not in it already. @param int[] $fileIds @return array<int,bool> fileId => true
+	 */
+	public function spamable(string $uid, array $fileIds): array {
+		$rows = array_values(array_filter(array_map(fn ($f) => (int)$f - self::BASE, $fileIds), fn ($r) => $r > 0));
+		if ($rows === []) {
+			return [];
+		}
+		$out = [];
+		$spam = [];
+		foreach (array_chunk($rows, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('m.id', 'b.folder', 'b.acct_id')
+				->from('fundus_mail', 'm')
+				->innerJoin('m', 'fundus_mail_box', 'b', $qb->expr()->eq('b.id', 'm.box_id'))
+				->innerJoin('b', 'fundus_mail_acct', 'a', $qb->expr()->eq('a.id', 'b.acct_id'))
+				->where($qb->expr()->in('m.id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('a.user_id', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$acct = (int)$row['acct_id'];
+				$spam[$acct] ??= $this->spamFolder($uid, $acct);
+				if ($spam[$acct] !== '' && $spam[$acct] !== (string)$row['folder']) {
+					$out[self::BASE + (int)$row['id']] = true;
+				}
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * Moves one mail into its account's spam folder on the mail server (1.1.2.26, Jo: swipe to the
+	 * right); in Fundus it leaves the index (the spam folder's own index takes it, if it is indexed).
+	 */
+	public function toSpam(string $uid, int $fileId): array {
+		[$row, $a] = $this->mailRow($uid, $fileId);
+		$spam = $this->spamFolder($uid, (int)$a['id']);
+		if ($spam === '') {
+			throw new \InvalidArgumentException('no spam folder');
+		}
+		if ($spam === (string)$row['folder']) {
+			throw new \InvalidArgumentException('already in spam');
+		}
+		$c = $this->connect($a);
+		try {
+			$c->select((string)$row['folder']);
+			if ($c->fetchMeta([(int)$row['uid']]) !== []) {
+				$c->moveUid((int)$row['uid'], $spam);
+			}
+		} finally {
+			$c->close();
+		}
+		$this->removeMails([$fileId - self::BASE]);
+		return ['ok' => true, 'spam' => ImapClient::decodeUtf7($spam)];
 	}
 
 	// ------------------------------------------------------------------ pictures (1.1.1.125)
