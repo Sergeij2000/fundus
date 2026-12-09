@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.67';
+	const VERSION = '1.1.2.68';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8033,7 +8033,10 @@
 		if (props) {
 			props.show(null);
 		}
-		if (viewer.byUser) {
+		// closed on purpose in two columns: the right side stays empty, also after the next start. In one
+		// column, closing only goes back to the list – the entry stays marked there and opens again on the
+		// right when the device turns across (1.1.2.68, Jo)
+		if (viewer.byUser && isSplit()) {
 			splitRemember(null);
 		}
 		viewer.byUser = false;

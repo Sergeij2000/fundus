@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.68 — 2026-12-09
+- Turned upright, closed with the back arrow, turned across again: the entry still marked in the list opens on the right again. Closing in one column no longer forgets it – only closing in two columns does.
+
 ## 1.1.2.67 — 2026-12-09
 - The search field lets go of the focus when the keyboard is put away or something else is tapped – on iOS it stayed focused, wide, and covered the account button.
 - Back at the top of the list (no folder, album or artist list) by any way, the list's back arrow goes away – it stayed after a reset since the Fundus sign left the head.
