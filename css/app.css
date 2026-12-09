@@ -423,13 +423,14 @@ mark {
 .fa-hit:active { background: var(--fa-hover, #f1efe8); }
 
 /* Row under the mouse: thin gold frame (inset: nothing moves; not on touch screens, where it would stick) */
-/* the entry opened last: a thin blue frame (as thin as the gold one under the mouse), 1.0.4.73 */
-.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #2f6fd6; }
+/* the entry opened last: a gold frame, thicker than the one under the mouse (1.1.2.51, Jo: the blue one
+   was lost beside a dark list ground; before 1.0.4.73 blue, 1 px) */
+.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
 
 @media (hover: hover) {
 	.fa-hit:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-gold); }
-	/* the blue frame (arrow keys, opened last) wins over the gold one on the same row */
-	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #2f6fd6; }
+	/* the frame of the entry opened last (arrow keys) wins over the thin one under the mouse */
+	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
 }
 
 .fa-type {

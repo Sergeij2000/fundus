@@ -74,7 +74,7 @@ In English or German:
 
 ## The list
 
-- Tap an entry to open it. The one you opened last has a **blue frame**.
+- Tap an entry to open it. The one you opened last has a strong **gold frame**.
 - Covers, clip pictures and file badges carry a **star** at the lower right: gold for favorites, empty otherwise. A tap on the picture switches the favorite; a tap on the text opens the entry.
 - Choose **Favorites** in the filter and two choices open (both in the order you chose in the filter):
   - **At the top of the list** (preset) – your favorites come first, all others below them.
@@ -269,7 +269,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 | Key | Effect |
 |---|---|
-| **↑ ↓** | move the blue frame in the list |
+| **↑ ↓** | move the gold frame in the list |
 | **Enter** | open the marked entry |
 | **↑ ↓, Page ↑ ↓** | scroll an open note or clip |
 | **Esc** | back to the list |

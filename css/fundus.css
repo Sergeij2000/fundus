@@ -393,9 +393,9 @@
 	background: var(--color-background-hover);
 }
 
-/* the entry opened last: thin blue frame, as in the app (1.0.4.73) */
+/* the entry opened last: gold frame, thicker than under the mouse – as in the app (1.1.2.51) */
 .fundus-hit-link.fundus-last {
-	box-shadow: inset 0 0 0 1px #2f6fd6;
+	box-shadow: inset 0 0 0 2.5px #a08a3c;
 }
 
 /* Row under the mouse: thin gold frame, as in the app */
@@ -403,9 +403,9 @@
 	box-shadow: inset 0 0 0 1px #a08a3c;
 }
 
-/* the blue frame (arrow keys, opened last) wins over the gold one on the same row */
+/* the thick frame (arrow keys, opened last) wins over the thin one on the same row */
 .fundus-hit-link.fundus-last:hover {
-	box-shadow: inset 0 0 0 1px #2f6fd6;
+	box-shadow: inset 0 0 0 2.5px #a08a3c;
 }
 
 .fundus-badge {

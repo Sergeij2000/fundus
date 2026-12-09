@@ -74,7 +74,7 @@ Deutsch und englisch:
 
 ## Die Liste
 
-- Antippen öffnet einen Eintrag. Der zuletzt geöffnete hat einen **blauen Rahmen**.
+- Antippen öffnet einen Eintrag. Der zuletzt geöffnete hat einen kräftigen **goldenen Rahmen**.
 - Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen **Stern**: golden bei Favoriten, leer sonst. Ein Tipp auf das Bild schaltet den Favoriten um; ein Tipp auf den Text öffnet den Eintrag.
 - Wählst du im Filter **Favoriten**, klappen zwei Möglichkeiten auf (beide in der Sortierung, die du im Filter gewählt hast):
   - **In Liste ganz oben** (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen.
@@ -269,7 +269,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 | Taste | Wirkung |
 |---|---|
-| **↑ ↓** | in der Liste den blauen Rahmen bewegen |
+| **↑ ↓** | in der Liste den goldenen Rahmen bewegen |
 | **Enter** | den markierten Eintrag öffnen |
 | **↑ ↓, Bild ↑ ↓** | in einer geöffneten Notiz oder einem Clip scrollen |
 | **Esc** | zurück zur Liste |
