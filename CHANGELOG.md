@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.29 — 2026-12-09
+
+- Three states for every filter button (but "All" and "File names", which is a way of searching): only this kind – hidden – off. Several kinds can be hidden at once (e.g. "without PDF", "without E-mail"). Favourites, "Not read" and OCR can be hidden too. The server leaves them out already in its query where the kind is known there (folders, PDF, music, pictures and videos, clips, code, mails, favourites, not read, OCR).
+
 ## 1.1.2.28 — 2026-12-09
 
 - The filter can now also hide: the "E-mail" button has three states – only mails, mails hidden, off. Hidden, the button is crossed out with a closed eye and "without E-mail" shows above the list; on the Nextcloud page the box shows a dash. The count in the filter still says how many mails there are. Kept like every other filter (also after reopening the app).

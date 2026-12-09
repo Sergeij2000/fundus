@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.28';
+	const VERSION = '1.1.2.29';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3732,8 +3732,11 @@
 		return KINDS.map((x) => x[0]).filter((x) => k.includes(x)).concat(KINDS.map((x) => x[0]).filter((x) => x && h.includes(x)).map((x) => '-' + x)).join(',');
 	}
 	const EYE_OFF = '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.4M6.3 7.6C4.3 8.9 3 10.8 2.5 12c1 2 4.5 6 9.5 6 1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-	/** Kinds whose button has three states – only these, then hide, then off (1.1.2.28, Jo). */
-	const HIDEABLE = ['mail'];
+	/**
+	 * Kinds whose button has three states – only these, then hide, then off (1.1.2.28, Jo: mail;
+	 * 1.1.2.29: every kind). Not "All", and not "File names" (a way of searching, nothing to hide).
+	 */
+	const HIDEABLE = KINDS.map((k) => k[0]).filter((k) => k !== '' && k !== 'names');
 	function tapKind(id) {
 		if (HIDEABLE.includes(id)) {
 			const h = hiddenKinds();

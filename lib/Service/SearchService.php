@@ -439,7 +439,7 @@ class SearchService {
 			if ((($p['type'] ?? '') !== '' || !empty($p['ext'])) && !$this->passes($p, $type, $path, $d, $terms, $phrasesCheck)) {
 				continue;
 			}
-			if ($this->hidden !== [] && in_array($type, $this->hidden, true)) {
+			if ($this->hidden !== [] && $this->isHidden($type, $d, (int)$fileId)) {
 				continue;   // left out (counted above, so the filter still shows how many there are)
 			}
 			$hits[] = [
@@ -1508,6 +1508,28 @@ class SearchService {
 			}
 		}
 		return array_values(array_unique($out));
+	}
+
+	/**
+	 * Left out by a filter button in its third state (1.1.2.29, Jo: for every kind): a kind of file,
+	 * or one of the conditions favourites, "not read", OCR.
+	 */
+	private function isHidden(string $type, array $d, int $fileId): bool {
+		foreach ($this->hidden as $h) {
+			if ($h === $type || ($h === 'media' && ($type === 'image' || $type === 'video'))) {
+				return true;
+			}
+			if ($h === 'pinned' && isset($this->pinned[$fileId])) {
+				return true;
+			}
+			if ($h === 'unread' && in_array((int)($d['status'] ?? 0), [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true)) {
+				return true;
+			}
+			if ($h === 'ocr' && isset($this->ocrIds()[$fileId])) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private function passes(array $p, string $type, string $path, array $d, array $words = [], array $phrases = []): bool {

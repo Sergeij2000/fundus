@@ -745,6 +745,32 @@ class IndexStore {
 			// PDFs that went through text recognition, recognised or failed (1.1.1.106, Jo)
 			$qb->andWhere($qb->expr()->in('file_id', $qb->createFunction('(SELECT file_id FROM *PREFIX*fundus_ocr WHERE state IN (' . OcrService::ST_DONE . ', ' . OcrService::ST_FAILED . '))')));
 		}
+		// kinds left out (1.1.2.29): what the database can tell already here – the rest (Office,
+		// text, other: by name) leaves the list in SearchService::isHidden
+		foreach (SearchService::hiddenList($type) as $h) {
+			$notKind = fn (string $k) => $qb->expr()->orX($qb->expr()->isNull('kind'), $qb->expr()->neq('kind', $qb->createNamedParameter($k)));
+			if ($h === 'folder') {
+				$qb->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
+			} elseif ($h === 'pdf') {
+				$qb->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('application/pdf')));
+			} elseif ($h === 'audio') {
+				$qb->andWhere($qb->expr()->notLike('mimetype', $qb->createNamedParameter('audio/%')));
+			} elseif ($h === 'media') {
+				$qb->andWhere($qb->expr()->notLike('mimetype', $qb->createNamedParameter('image/%')))
+					->andWhere($qb->expr()->notLike('mimetype', $qb->createNamedParameter('video/%')));
+			} elseif ($h === 'clip') {
+				$qb->andWhere($notKind('clip'));
+			} elseif ($h === 'code') {
+				$this->syncCodeKinds();
+				$qb->andWhere($notKind('code'));
+			} elseif ($h === 'unread') {
+				$qb->andWhere($qb->expr()->notIn('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY)));
+			} elseif ($h === 'pinned' && $pinnedIds !== []) {
+				$qb->andWhere($qb->expr()->notIn('file_id', $qb->createNamedParameter($pinnedIds, IQueryBuilder::PARAM_INT_ARRAY)));
+			} elseif ($h === 'ocr') {
+				$qb->andWhere($qb->expr()->notIn('file_id', $qb->createFunction('(SELECT file_id FROM *PREFIX*fundus_ocr WHERE state IN (' . OcrService::ST_DONE . ', ' . OcrService::ST_FAILED . '))')));
+			}
+		}
 		$kinds = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
 		$mimeLikes = array_map(fn ($k) => $likes[$k] ?? null, $kinds);
 		if ($kinds === ['clip']) {
