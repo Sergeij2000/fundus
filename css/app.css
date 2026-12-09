@@ -2389,3 +2389,21 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 	body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 22px; height: 88px; margin-top: -44px; border-radius: 0 11px 11px 0; background: var(--fa-gold-dark); }
 	body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 14px; border-radius: 11px 0 0 11px; }
 }
+
+/* Soft in and out (1.1.2.47, Jo: every change and every window soft – one door). Sheets slide (fa-up
+   and the sheet's copy), the viewer slides (one column) or fades (two columns, js/app.js viewerFade);
+   the small things below fade: notes, toasts, the lists below a field, the A–Z bar and its letter.
+   Browsers without @starting-style show them at once, as before. */
+@media (prefers-reduced-motion: no-preference) {
+	.fa-toast, .fa-viewer-gone, .fx-hist, .fx-col-list, .fa-az, .fa-az-tip {
+		transition: opacity .2s ease, display .2s allow-discrete;
+		transition-behavior: allow-discrete;
+	}
+	.fa-toast[hidden], .fa-viewer-gone[hidden], .fx-hist[hidden], .fx-col-list[hidden], .fa-az[hidden], .fa-az-tip[hidden] {
+		display: none;
+		opacity: 0;
+	}
+	@starting-style {
+		.fa-toast, .fa-viewer-gone, .fx-hist, .fx-col-list, .fa-az, .fa-az-tip { opacity: 0; }
+	}
+}

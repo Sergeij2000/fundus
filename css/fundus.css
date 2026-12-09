@@ -1588,6 +1588,11 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fundus-modal[open]:not(.fundus-mm),
 .fundus-modal[open]:not(.fundus-mm) { animation: fx-modal-in .28s cubic-bezier(.25, .75, .3, 1); }
 .fundus-modal[open]:not(.fundus-mm)::backdrop { animation: fx-backdrop-in .28s ease-out; }
+/* and close the same way (1.1.2.47, js/fundus.js softClose) */
+@keyframes fx-modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px) scale(.99); } }
+@keyframes fx-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+#fundus .fundus-modal.fx-closing[open], .fundus-modal.fx-closing[open] { animation: fx-modal-out .18s ease-in forwards; }
+.fundus-modal.fx-closing[open]::backdrop { animation: fx-backdrop-out .18s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) {
 	#fundus .fundus-modal[open]:not(.fundus-mm),
 	.fundus-modal[open]:not(.fundus-mm),
@@ -1693,3 +1698,15 @@ span.fx-mail-pill { cursor: default; }
 
 /* a kind left out of the list (1.1.2.28): dash in the box, name crossed out – as the app's dashed button */
 #fundus .fundus-typemenu .fundus-typeitem.fundus-type-hide span { text-decoration: line-through; color: #9a3b2e; }
+
+/* Soft in and out (1.1.2.47, as in the app): the toast and the lists below a field fade */
+@media (prefers-reduced-motion: no-preference) {
+	#fundus .fundus-toast, #fundus .fx-hist, #fundus .fx-col-list {
+		transition: opacity .2s ease, display .2s allow-discrete;
+		transition-behavior: allow-discrete;
+	}
+	#fundus .fundus-toast[hidden], #fundus .fx-hist[hidden], #fundus .fx-col-list[hidden] { display: none; opacity: 0; }
+	@starting-style {
+		#fundus .fundus-toast, #fundus .fx-hist, #fundus .fx-col-list { opacity: 0; }
+	}
+}

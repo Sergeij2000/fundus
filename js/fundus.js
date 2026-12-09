@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.46';
+	const VERSION = '1.1.2.47';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2484,8 +2484,66 @@
 		}
 	}
 
+	/*
+	 * Windows close the way they opened (1.1.2.47, Jo: every change soft – one door): they fade out,
+	 * sinking a little. close() starts it; until it is over the window counts as closed already (open:
+	 * false), so opening it again at once works – it then simply stays. Esc closes at once (the browser
+	 * does that itself). The MiniMark window slides in its own way. Less motion wanted: at once.
+	 */
+	function softClose() {
+		const proto = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'open');
+		const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+		document.querySelectorAll('dialog.fundus-modal:not(.fundus-mm)').forEach((d) => {
+			if (d.fxSoft || !proto || !proto.get) {
+				return;
+			}
+			d.fxSoft = true;
+			const close = HTMLDialogElement.prototype.close;
+			const showModal = HTMLDialogElement.prototype.showModal;
+			const show = HTMLDialogElement.prototype.show;
+			let t = 0;
+			const now = () => {
+				clearTimeout(t);
+				t = 0;
+				d.classList.remove('fx-closing');
+			};
+			Object.defineProperty(d, 'open', { configurable: true, get: () => !t && proto.get.call(d) });
+			d.close = (v) => {
+				if (t || !proto.get.call(d)) {
+					return;
+				}
+				if (still()) {
+					close.call(d, v);
+					return;
+				}
+				d.classList.add('fx-closing');
+				t = setTimeout(() => {
+					now();
+					close.call(d, v);
+				}, 180);
+			};
+			d.showModal = () => {
+				if (t) {
+					now();   // opened again while fading out: it stays
+					if (proto.get.call(d)) {
+						return;
+					}
+				}
+				showModal.call(d);
+			};
+			d.show = () => {
+				if (t) {
+					now();
+					close.call(d);   // the collect window turns from modal to not modal (folder picker)
+				}
+				show.call(d);
+			};
+		});
+	}
+
 	function init() {
 		showVersions();   // at once, not only with the first status
+		softClose();
 		mmLang();
 		// Cmd/Ctrl+P while MiniMark shows a file prints the file, not the page (js/share.js)
 		if (shareMenu()) {

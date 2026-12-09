@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.46';
+	const VERSION = '1.1.2.47';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2162,7 +2162,9 @@
 		} else {
 			const mode = openMode(h);
 			if (mode) {
+				viewer.fromList = true;   // a file from the list: in two columns it fades in (viewerFade)
 				openViewer(h, mode);
+				viewer.fromList = false;
 			} else {
 				openInNextcloud(h);
 			}
@@ -6616,13 +6618,15 @@
 		}
 		const wasHidden = $('fa-viewer').hidden;
 		$('fa-viewer').hidden = false;
-		// from the music bar back into the big player (1.1.2.45, Jo): it fades in softly
-		if (viewer.fadeIn) {
-			viewer.fadeIn = false;
-			if (wasHidden && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-				$('fa-viewer').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
-			}
+		// soft in (1.1.2.45/47, Jo: every change soft – one door): from the music bar into the big player;
+		// in two columns every file from the list – the first fades in, the next fades over the one before
+		// (one column: the viewer slides in, swipeBack.enter; paging has its own slide)
+		if (viewer.fadeIn && wasHidden) {
+			viewerFade($('fa-viewer'), 320);
+		} else if (isSplit() && viewer.fromList) {
+			viewerFade(wasHidden ? $('fa-viewer') : $('fa-viewer-frame'), 220);
 		}
+		viewer.fadeIn = false;
 		miniDraw();   // the music bar steps aside while the viewer is open
 		viewerBackIcon();
 		viewerDragUi();
@@ -7750,6 +7754,7 @@
 		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it
 		const finish = () => {
 			$('fa-viewer').hidden = true;
+			$('fa-viewer').getAnimations().forEach((x) => x.cancel());   // a fade (two columns) ends with it
 			$('fa-viewer').classList.remove('fa-viewer-leaving');
 			viewerPin();
 			miniDraw();
@@ -7779,6 +7784,18 @@
 			split.max = false;
 			splitLayout();
 			splitRemember(null);
+			// it fades out (1.1.2.47, Jo: every change soft); a file opened meanwhile ends it at once
+			if (!$('fa-viewer').hidden && !gone && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				viewer.leaving = finish;
+				const a = $('fa-viewer').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+				a.onfinish = () => {
+					if (viewer.leaving === finish) {
+						viewer.leaving = null;
+						finish();
+					}
+				};
+				return;
+			}
 			finish();
 			return;
 		}
@@ -7845,6 +7862,12 @@
 		});
 		g.append(t, b);
 		g.hidden = false;
+	}
+	/** Fades an element in (opacity), unless the system asks for less motion. */
+	function viewerFade(el, ms) {
+		if (el && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' });
+		}
 	}
 	/** The open file once more from the server, in the same place in the history. */
 	function viewerReload() {
