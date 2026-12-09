@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.70 — 2026-12-09
+- The reading place stays when the viewer gets wider or narrower (dragging the line, a wider window, the list put aside): PDF and text by the block at the top and how far it is cut off, Markdown through MiniMark (getPos / setPos).
+
 ## 1.1.2.69 — 2026-12-09
 - Turned across into two columns with nothing open: the entry marked in the list (gold frame) opens on the right; only without a mark the last opened file. The size log also notes closing and what opened.
 

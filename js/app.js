@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.69';
+	const VERSION = '1.1.2.70';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2096,6 +2096,103 @@
 		} catch (e) {
 			// not kept
 		}
+	}
+	/*
+	 * The reading place stays when the viewer gets wider or narrower (1.1.2.70, Jo) – dragging the line,
+	 * a window made wider, the list put aside or brought back. Kept all the time from the reader's own
+	 * scrolling; on a width change it is put back, while the text flows anew (PDF pages are drawn again).
+	 * MiniMark tells and takes its place by message (getPos / setPos, MiniMark 1.4.4.5); the other viewers
+	 * by the block at the top of the view and how far it is cut off.
+	 */
+	const keep = { place: null, mm: null, hold: 0, w: 0, mmT: 0, askT: 0 };
+	function keepAnchor() {
+		const box = $('fa-viewer-frame');
+		if (box.scrollTop <= 0) {
+			return { top: 0 };
+		}
+		const r = box.getBoundingClientRect();
+		let el = document.elementFromPoint(r.left + r.width / 2, r.top + 6);
+		if (!el || !box.contains(el) || el === box) {
+			return { frac: box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight) };
+		}
+		// up to the largest block below the frame that is still only a part of the whole (a PDF page, a paragraph)
+		while (el.parentElement && el.parentElement !== box && el.parentElement.offsetHeight < box.scrollHeight * 0.9) {
+			el = el.parentElement;
+		}
+		const e = el.getBoundingClientRect();
+		return { el, fy: e.height > 0 ? (r.top - e.top) / e.height : 0, frac: box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight) };
+	}
+	function keepPut() {
+		const box = $('fa-viewer-frame');
+		const p = keep.place;
+		if (!p) {
+			return;
+		}
+		if (p.top === 0) {
+			box.scrollTop = 0;
+		} else if (p.el && box.contains(p.el) && p.el.offsetHeight > 0) {
+			const r = box.getBoundingClientRect();
+			const e = p.el.getBoundingClientRect();
+			box.scrollTop += (e.top + p.fy * e.height) - r.top;
+		} else if (p.frac !== undefined) {
+			box.scrollTop = p.frac * Math.max(0, box.scrollHeight - box.clientHeight);
+		}
+	}
+	function keepSetup() {
+		const box = $('fa-viewer-frame');
+		box.addEventListener('scroll', () => {
+			if (!keep.hold && viewer.mode !== 'md') {
+				keep.place = keepAnchor();
+			}
+		}, { passive: true });
+		if (!window.ResizeObserver) {
+			return;
+		}
+		new ResizeObserver(() => {
+			const w = box.clientWidth;
+			if (!w || w === keep.w || $('fa-viewer').hidden) {
+				keep.w = w;
+				return;
+			}
+			const first = !keep.w;
+			keep.w = w;
+			if (first) {
+				return;
+			}
+			clearTimeout(keep.hold);
+			keep.hold = setTimeout(() => {
+				keep.hold = 0;
+			}, 600);
+			if (viewer.mode === 'md') {
+				// MiniMark: once the width has been still for a moment, back to the place it told last
+				clearTimeout(keep.mmT);
+				keep.mmT = setTimeout(() => {
+					const fr = mmFrame();
+					if (keep.mm && fr && fr.contentWindow) {
+						fr.contentWindow.postMessage({ mmFundus: { setPos: keep.mm } }, location.origin);
+					}
+				}, 120);
+				return;
+			}
+			keepPut();
+			requestAnimationFrame(keepPut);   // once more when the pages have their new height
+			setTimeout(keepPut, 250);
+		}).observe(box);
+	}
+	/** MiniMark's place, asked shortly after the reader scrolled there (not while the width changes). */
+	function keepMmAsk() {
+		clearTimeout(keep.askT);
+		keep.askT = setTimeout(() => {
+			const fr = mmFrame();
+			if (keep.hold || !fr || viewer.mode !== 'md') {
+				return;
+			}
+			mmPosAsk(fr).then((pos) => {
+				if (pos && !keep.hold) {
+					keep.mm = pos;
+				}
+			});
+		}, 250);
 	}
 	function splitRestore() {
 		if (!isSplit() || (!$('fa-viewer').hidden && !viewer.leaving)) {
@@ -6391,6 +6488,8 @@
 
 	function openViewer(h, mode, noPush) {
 		viewer.mmPos = null;   // a place to go back to is set again after opening (viewerPosSet)
+		keep.place = null;
+		keep.mm = null;
 		viewer.mmPosSent = false;
 		if (viewer.leaving) {
 			// still sliding out (closed a moment ago): finish that at once, the new file comes in
@@ -7948,7 +8047,9 @@
 		}
 		const m = e.data.mmFundus;
 		if (m.pos && mmPosWait.has(m.pos.id)) {
-			mmPosWait.get(m.pos.id)({ i: m.pos.i, off: m.pos.off, y: m.pos.y });
+			const pos = Object.assign({}, m.pos);   // all MiniMark tells (i, off, y – and fy once it does)
+			delete pos.id;
+			mmPosWait.get(m.pos.id)(pos);
 			return;
 		}
 		// a place to go back to (viewerStepBack): handed over at the new frame's first report – MiniMark
@@ -7982,6 +8083,19 @@
 		if ((m.ready || typeof m.edit === 'boolean') && viewer.mmBar) {
 			viewer.mmBar.done();
 			viewer.mmBar = null;
+		}
+		if (fin) {
+			// its place from now on: asked after each scroll of the reader (keep, for width changes)
+			keep.mm = null;
+			try {
+				if (!fr.fxKeepHooked) {
+					fr.fxKeepHooked = true;
+					fr.contentWindow.addEventListener('scroll', () => keepMmAsk(), { capture: true, passive: true });
+				}
+			} catch (err) {
+				// another origin: no keeping
+			}
+			setTimeout(keepMmAsk, 1200);
 		}
 		if (m.ready && !$('fa-viewer').hidden && window.FundusMiniMark && window.FundusMiniMark.focusDoc) {
 			// opened from a Fundus search: MiniMark's find bar open with the search word (as for PDFs)
@@ -9250,6 +9364,7 @@
 		splitLoad();
 		splitCheck('start');
 		splitBarSetup();
+		keepSetup();
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
