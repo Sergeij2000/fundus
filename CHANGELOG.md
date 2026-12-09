@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.69 — 2026-12-09
+- Turned across into two columns with nothing open: the entry marked in the list (gold frame) opens on the right; only without a mark the last opened file. The size log also notes closing and what opened.
+
 ## 1.1.2.68 — 2026-12-09
 - Turned upright, closed with the back arrow, turned across again: the entry still marked in the list opens on the right again. Closing in one column no longer forgets it – only closing in two columns does.
 

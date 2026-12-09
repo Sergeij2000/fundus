@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.68';
+	const VERSION = '1.1.2.69';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2098,17 +2098,31 @@
 		}
 	}
 	function splitRestore() {
-		if (!isSplit() || !$('fa-viewer').hidden) {
+		if (!isSplit() || (!$('fa-viewer').hidden && !viewer.leaving)) {
+			return;
+		}
+		// the entry marked in the list (gold frame) first – what you see is what opens on the right
+		// (1.1.2.69, Jo: turned across again after closing upright, nothing opened)
+		const mark = document.querySelector('#fa-results .fa-hit.fa-last');
+		const li = mark ? mark.closest('li') : null;
+		const h = li ? hitOfRow(li) : null;
+		const mode = h ? openMode(h) : '';
+		if (h && mode) {
+			sizeLog('open marked');
+			openViewer(h, mode, true);
 			return;
 		}
 		try {
 			const j = JSON.parse(localStorage.getItem(SPLIT_LAST) || 'null');
 			if (j && j.h && j.mode) {
+				sizeLog('open last');
 				openViewer(j.h, j.mode, true);
+				return;
 			}
 		} catch (e) {
 			// nothing to open
 		}
+		sizeLog('nothing to open');
 	}
 	/** The hit shown in a row of the list. */
 	function hitOfRow(li) {
@@ -8036,6 +8050,7 @@
 		// closed on purpose in two columns: the right side stays empty, also after the next start. In one
 		// column, closing only goes back to the list – the entry stays marked there and opens again on the
 		// right when the device turns across (1.1.2.68, Jo)
+		sizeLog('close' + (viewer.byUser ? ' by hand' : '') + (isSplit() ? ' (2)' : ' (1)'));
 		if (viewer.byUser && isSplit()) {
 			splitRemember(null);
 		}
