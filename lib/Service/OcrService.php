@@ -439,6 +439,99 @@ class OcrService {
 		return $out;
 	}
 
+	/**
+	 * The failed PDFs as one zip, for looking at them (1.1.2.38, Jo: to hand them on for diagnosis).
+	 * Only the files the admin $uid may open himself – his own and those shared with him; another
+	 * user's files are left out (only counted). Beside each PDF its kept failed result, if there is
+	 * one, and failed.txt with date, path and reason of each.
+	 * @return array{path: string, files: int, left: int}|null  null: no zip possible here
+	 */
+	public function failedZip(string $uid, int $maxBytes = 500 * 1024 * 1024): ?array {
+		if (!class_exists(\ZipArchive::class)) {
+			return null;
+		}
+		$mine = $this->root->getUserFolder($uid);
+		$tmp = $this->temp->getTemporaryFile('.zip');
+		$zip = new \ZipArchive();
+		if ($tmp === false || $zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+			return null;
+		}
+		$lines = [];
+		$files = 0;
+		$left = 0;
+		$bytes = 0;
+		$used = [];
+		foreach ($this->failedList(1000) as $f) {
+			$node = $mine->getById((int)$f['id'])[0] ?? null;
+			if (!$node instanceof File) {
+				$left++;   // not his to see
+				continue;
+			}
+			$rel = ltrim((string)$mine->getRelativePath($node->getPath()), '/');
+			if ($rel === '' || isset($used[$rel])) {
+				continue;
+			}
+			$size = (int)$node->getSize();
+			if ($bytes + $size > $maxBytes) {
+				$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT IN THE ZIP (size limit)\t" . $f['why'];
+				continue;
+			}
+			try {
+				$this->zipAdd($zip, $rel, $node);
+			} catch (\Throwable $e) {
+				$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT READABLE: " . $e->getMessage() . "\t" . $f['why'];
+				continue;
+			}
+			$used[$rel] = true;
+			$bytes += $size;
+			$files++;
+			$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\t" . $f['why'];
+			// the failed result kept beside it (an implausible OCR result)
+			try {
+				$bad = self::badName($node->getName());
+				$dir = $node->getParent();
+				if ($dir->nodeExists($bad)) {
+					$b = $dir->get($bad);
+					if ($b instanceof File && $bytes + (int)$b->getSize() <= $maxBytes) {
+						$this->zipAdd($zip, dirname($rel) === '.' ? $bad : dirname($rel) . '/' . $bad, $b);
+						$bytes += (int)$b->getSize();
+					}
+				}
+			} catch (\Throwable $e) {
+			}
+		}
+		try {
+			$ver = (string)\OCP\Server::get(\OCP\App\IAppManager::class)->getAppVersion('fundus');
+		} catch (\Throwable $e) {
+			$ver = '';
+		}
+		$head = "Fundus " . $ver . " – failed OCR PDFs, " . date('Y-m-d H:i') . "\n"
+			. $files . " PDF(s) in this zip" . ($left > 0 ? ", " . $left . " of other users left out (not shared with you)" : '') . "\n\n"
+			. "date\tpath\treason\n";
+		$zip->addFromString('failed.txt', $head . implode("\n", $lines) . "\n");
+		$zip->close();
+		return ['path' => $tmp, 'files' => $files, 'left' => $left];
+	}
+
+	/** One file into the zip by way of a temporary copy – read only when the zip is closed, not held in memory. */
+	private function zipAdd(\ZipArchive $zip, string $name, File $node): void {
+		$tmp = $this->temp->getTemporaryFile();
+		$in = $node->fopen('rb');
+		$out = $tmp === false ? false : fopen($tmp, 'wb');
+		if ($in === false || $out === false) {
+			throw new \RuntimeException('cannot be read');
+		}
+		try {
+			stream_copy_to_stream($in, $out);
+		} finally {
+			fclose($in);
+			fclose($out);
+		}
+		if (!$zip->addFile($tmp, $name)) {
+			throw new \RuntimeException('cannot be put in the zip');
+		}
+	}
+
 	/** PDFs settled (recognised, had text, failed, skipped) since then – of one owner or of all. */
 	private function settledSince(int $since, ?string $owner): int {
 		try {

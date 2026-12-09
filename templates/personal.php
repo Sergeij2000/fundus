@@ -45,7 +45,7 @@ $o = $_['ocr'];
 	<?php if ($_['mail'] !== null) { ?>
 	<div id="fundus-mail" data-accounts="<?php p((string)json_encode($_['mail'])); ?>">
 		<h3><?php p($l->t('E-mail accounts')); ?></h3>
-		<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it; nothing on the server is changed. For Gmail and iCloud use an app password.')); ?></p>
+		<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it, and then counts as read there. For Gmail and iCloud use an app password.')); ?></p>
 		<div id="fundus-mail-list"></div>
 		<p class="fundus-admin-row"><button type="button" id="fundus-mail-add"><?php p($l->t('Add account')); ?></button></p>
 		<form id="fundus-mail-form" class="fundus-mail-form" hidden autocomplete="off">

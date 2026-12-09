@@ -741,6 +741,14 @@ class MailService {
 			$parts = ImapClient::textParts(ImapClient::leaves($m['structure']));
 			$want = array_merge($parts['plain'], $parts['html']);
 			$got = $c->fetchSections((int)$row['uid'], array_map(fn ($p) => $p['section'], $want), self::PART_SHOW);
+			// opened = read, on the mail server too (1.1.2.38, Jo) – as a mail program does; a mailbox
+			// the server keeps read-only, or a refusal, does not stop the mail from showing
+			try {
+				$c->select((string)$row['folder']);
+				$c->markSeen((int)$row['uid']);
+			} catch (\Throwable $e) {
+				$this->logger->info('Fundus mail: not marked read: ' . $e->getMessage(), ['app' => 'fundus']);
+			}
 		} finally {
 			$c->close();
 		}

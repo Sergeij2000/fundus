@@ -459,7 +459,7 @@ html { background: #242424; }
 	<div class="fa-backdrop"></div>
 	<section class="fa-sheet fa-sheet-small" role="alertdialog" aria-modal="true" aria-labelledby="fa-ask-title">
 		<div class="fa-sheet-head"><h2 id="fa-ask-title"><?php p($tx('Unsaved changes')); ?></h2></div>
-		<div class="fa-sheet-body"><p><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p></div>
+		<div class="fa-sheet-body"><p id="fa-ask-text"><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p></div>
 		<div class="fa-sheet-foot fa-two">
 			<button id="fa-ask-discard" type="button" class="fa-secondary"><?php p($tx('Close without saving')); ?></button>
 			<button id="fa-ask-keep" type="button" class="fa-primary"><?php p($tx('Keep editing')); ?></button>

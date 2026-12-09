@@ -38,6 +38,7 @@ return ['routes' => [
 	['name' => 'api#allProgress', 'url' => '/api/admin/progress', 'verb' => 'GET'],
 	['name' => 'api#retryOcr', 'url' => '/api/admin/ocr/retry', 'verb' => 'POST'],
 	['name' => 'api#clearOcr', 'url' => '/api/admin/ocr/clear', 'verb' => 'POST'],
+	['name' => 'api#ocrFailedZip', 'url' => '/api/admin/ocr/failed.zip', 'verb' => 'GET'],
 	['name' => 'api#myOcr', 'url' => '/api/ocr/me', 'verb' => 'GET'],
 	['name' => 'api#setMyOcr', 'url' => '/api/ocr/me', 'verb' => 'POST'],
 	['name' => 'api#setAlbumPin', 'url' => '/api/pin/album', 'verb' => 'POST'],

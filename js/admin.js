@@ -167,6 +167,7 @@
 				}
 			}
 			document.getElementById('fundus-ocr-retry').hidden = !(c.failed > 0);
+			document.getElementById('fundus-ocr-zip').hidden = !(c.failed > 0);
 			document.getElementById('fundus-ocr-clear').hidden = !(c.queued > 0);
 		};
 		const countsEl = document.getElementById('fundus-ocr-counts');
@@ -231,7 +232,14 @@
 			el.dataset.saved = el.value.trim();
 			el.addEventListener('change', () => save(el));
 		});
-		const retry = document.getElementById('fundus-ocr-retry');
+		// the failed PDFs as a zip (1.1.2.38): a plain download, only those the admin may open himself
+		const zipBtn = document.getElementById('fundus-ocr-zip');
+		if (zipBtn) {
+			zipBtn.addEventListener('click', () => {
+				window.location.href = window.OC.generateUrl('/apps/fundus/api/admin/ocr/failed.zip');
+			});
+		}
+				const retry = document.getElementById('fundus-ocr-retry');
 		if (retry) {
 			retry.addEventListener('click', () => {
 				retry.disabled = true;

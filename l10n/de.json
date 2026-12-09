@@ -759,7 +759,6 @@
         "E-mail accounts": "E-Mail-Konten",
         "Allow e-mail accounts (IMAP)": "E-Mail-Konten erlauben (IMAP)",
         "Users can connect their mailboxes in the personal settings. Fundus then connects to their mail servers and keeps an index of the mails (sender, recipients, subject, text – no attachments) in the database; the mail itself is fetched when it is opened. Passwords are stored encrypted.": "Benutzer können in den persönlichen Einstellungen ihre Postfächer verbinden. Fundus verbindet sich dann mit ihren Mailservern und legt einen Index der Mails (Absender, Empfänger, Betreff, Text – ohne Anhänge) in der Datenbank an; die Mail selbst wird beim Öffnen geholt. Passwörter werden verschlüsselt gespeichert.",
-        "Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it; nothing on the server is changed. For Gmail and iCloud use an app password.": "Fundus indiziert die Mails dieser Konten (Absender, Empfänger, Betreff, Text – ohne Anhänge), damit du sie mit der Fundus-Suche findest. Die Mail selbst holt Fundus erst beim Öffnen vom Mailserver; dort wird nichts verändert. Für Gmail und iCloud ein App-Passwort verwenden.",
         "Add account": "Konto hinzufügen",
         "e.g. Private": "z. B. Privat",
         "IMAP server": "IMAP-Server",
@@ -858,7 +857,13 @@
         "List": "Liste",
         "Left": "Links",
         "Right": "Rechts",
-        "Drag onto the desktop or into another app": "Auf den Schreibtisch oder in eine andere App ziehen"
+        "Drag onto the desktop or into another app": "Auf den Schreibtisch oder in eine andere App ziehen",
+        "Restart Fundus?": "Fundus neu starten?",
+        "Fundus starts anew in the other language. Music stops, and what is not saved yet – changes in MiniMark, a link being collected – is lost.": "Fundus startet in der anderen Sprache neu. Musik hält an, und was noch nicht gespeichert ist – Änderungen in MiniMark, ein Link, der gerade erfasst wird – geht verloren.",
+        "Restart": "Neu starten",
+        "Download the failed ones (zip)": "Fehlgeschlagene herunterladen (ZIP)",
+        "Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons": "Nur die PDFs, die du selbst öffnen darfst – deine eigenen und die mit dir geteilten – mit einer Liste der Gründe",
+        "Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it, and then counts as read there. For Gmail and iCloud use an app password.": "Fundus indiziert die Mails dieser Konten (Absender, Empfänger, Betreff, Text – ohne Anhänge), damit du sie mit der Fundus-Suche findest. Die Mail selbst holt Fundus erst beim Öffnen vom Mailserver; sie gilt dann dort als gelesen. Für Gmail und iCloud ein App-Passwort verwenden."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -593,6 +593,29 @@ class ApiController extends Controller {
 		return new JSONResponse($ocr->settings() ?? []);
 	}
 
+	/**
+	 * Text recognition: the failed PDFs the admin may open, as a zip (admins only, 1.1.2.38). A plain
+	 * download link of the admin page: GET, nothing changes on the server.
+	 */
+	#[NoCSRFRequired]
+	public function ocrFailedZip(): Http\Response {
+		$user = \OCP\Server::get(IUserSession::class)->getUser();
+		$z = $user === null ? null : \OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->failedZip($user->getUID());
+		if ($z === null) {
+			return new Http\NotFoundResponse();
+		}
+		$fh = fopen($z['path'], 'rb');
+		if ($fh === false) {
+			return new Http\NotFoundResponse();
+		}
+		$r = new Http\StreamResponse($fh);
+		$r->addHeader('Content-Type', 'application/zip');
+		$r->addHeader('Content-Disposition', 'attachment; filename="fundus-ocr-failed-' . date('Y-m-d') . '.zip"');
+		$r->addHeader('Content-Length', (string)filesize($z['path']));
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
+	}
+
 	/** All songs of an album favourites, or none (1.1.1.36): the album's star. @return {favs, count} */
 	#[NoAdminRequired]
 	public function setAlbumPin(string $album = ''): JSONResponse {

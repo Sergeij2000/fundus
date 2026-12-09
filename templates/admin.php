@@ -88,6 +88,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 			<p class="fundus-admin-row" id="fundus-ocr-speed"<?php if (empty($o['speed'])) { ?> hidden<?php } ?>><?php if (!empty($o['speed'])) { $sp = $o['speed']; p($l->t('Speed: the last %1$s PDFs with %2$s pages took %3$s s – on average %4$s s per page', [(string)$sp['files'], (string)$sp['pages'], number_format((float)$sp['secs'], 1, ',', '.'), number_format((float)$sp['perPage'], 1, ',', '.')])); } ?></p>
 			<div id="fundus-ocr-failed" data-list="<?php p((string)json_encode($o['failedList'] ?? [])); ?>"></div>
 			<p class="fundus-admin-row fundus-admin-btns"><button type="button" id="fundus-ocr-retry"<?php if ($c['failed'] === 0) { ?> hidden<?php } ?>><?php p($l->t('Try the failed ones again')); ?></button>
+				<button type="button" id="fundus-ocr-zip" title="<?php p($l->t('Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons')); ?>"<?php if ($c['failed'] === 0) { ?> hidden<?php } ?>><?php p($l->t('Download the failed ones (zip)')); ?></button>
 				<button type="button" id="fundus-ocr-clear" data-label="<?php p($l->t('Empty the queue')); ?>" data-ask="<?php p($l->t('Really empty the queue?')); ?>"<?php if ($c['queued'] === 0) { ?> hidden<?php } ?>><?php p($l->t('Empty the queue')); ?></button></p>
 		</div>
 	</div>

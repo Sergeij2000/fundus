@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.37';
+	const VERSION = '1.1.2.38';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1471,6 +1471,19 @@
 			fn();
 			return;
 		}
+		askOpen(null, fn);
+	}
+
+	/*
+	 * The one question dialog (as the app's, 1.1.2.38): MiniMark's unsaved changes, or o = { title,
+	 * text, go, keep } for another question (the restart for another language). fn runs on "go".
+	 */
+	function askOpen(o, fn) {
+		const q = o || {};
+		$('fundus-mm-ask-title').textContent = q.title || tr('Unsaved changes');
+		$('fundus-mm-ask-text').textContent = q.text || tr('MiniMark has changes that are not saved yet. If you close it now, they are lost.');
+		$('fundus-mm-discard').textContent = q.go || tr('Close without saving');
+		$('fundus-mm-keep').textContent = q.keep || tr('Keep editing');
 		mmState.after = fn;
 		el.mmAsk.showModal();
 	}
@@ -2837,24 +2850,33 @@
 		const langUi = () => langItems.forEach((x) => x.setAttribute('aria-checked', x.dataset.lang === langCur ? 'true' : 'false'));
 		langUi();
 		langItems.forEach((b) => {
-			b.addEventListener('click', async () => {
-				const before = langCur;
-				if (b.dataset.lang === before) {
+			b.addEventListener('click', () => {
+				if (b.dataset.lang === langCur) {
 					return;
 				}
-				langCur = b.dataset.lang;   // shown at once (as the app); back if the server refuses
-				langUi();
-				try {
-					const lang = langCur;
-					await window.FundusSend.push(() => postJson('/api/lang', { lang }));   // in order (1.1.1.51)
-					location.reload();
-				} catch (e) {
-					langCur = before;
-					langUi();
-					notice(tr('No connection to the server.'));
-				}
+				// the page loads anew: asked first (1.1.2.38, as in the app)
+				askOpen({
+					title: tr('Restart Fundus?'),
+					text: tr('Fundus starts anew in the other language. Music stops, and what is not saved yet – changes in MiniMark, a link being collected – is lost.'),
+					go: tr('Restart'),
+					keep: tr('Cancel'),
+				}, () => langChange(b));
 			});
 		});
+		async function langChange(b) {
+			const before = langCur;
+			langCur = b.dataset.lang;   // shown at once (as the app); back if the server refuses
+			langUi();
+			try {
+				const lang = langCur;
+				await window.FundusSend.push(() => postJson('/api/lang', { lang }));   // in order (1.1.1.51)
+				location.reload();
+			} catch (e) {
+				langCur = before;
+				langUi();
+				notice(tr('No connection to the server.'));
+			}
+		}
 		el.mm.addEventListener('cancel', (e) => {
 			e.preventDefault();
 			closeMiniMark();

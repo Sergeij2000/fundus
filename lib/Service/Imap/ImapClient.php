@@ -8,8 +8,9 @@ namespace OCA\Fundus\Service\Imap;
  * A small IMAP client (RFC 3501) for Fundus' mail index (1.1.1.120) – no PHP extension and no
  * library: a TLS socket, the few commands Fundus needs (LOGIN, LIST, EXAMINE, UID SEARCH,
  * UID FETCH) and a parser for the server's answers (atoms, quoted strings, literals, lists).
- * Read-only: every mailbox is opened with EXAMINE and bodies are fetched with BODY.PEEK, so
- * nothing on the server changes (not even the "seen" flag).
+ * Reading changes nothing: every mailbox is opened with EXAMINE and bodies are fetched with
+ * BODY.PEEK. Changes only on purpose: a mail opened in Fundus marked read (markSeen, 1.1.2.38),
+ * moving into the trash or the spam folder (select, moveUid).
  */
 class ImapClient {
 	/** @var resource|null */
@@ -131,6 +132,11 @@ class ImapClient {
 	/** Opens a mailbox for changes (1.1.2.23: moving a mail into the trash). */
 	public function select(string $raw): void {
 		$this->command('SELECT ' . $this->quote($raw));
+	}
+
+	/** Marks one message of the selected mailbox as read (1.1.2.38, Jo: opened in Fundus = read). */
+	public function markSeen(int $uid): void {
+		$this->command('UID STORE ' . $uid . ' +FLAGS.SILENT (\\Seen)');
 	}
 
 	/** Whether the server offers an extension (MOVE, UIDPLUS …). */

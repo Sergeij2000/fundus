@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.38 — 2026-12-09
+
+- Admin page, OCR: "Download the failed ones (zip)" – the failed PDFs the admin may open himself (his own and those shared with him), each with its kept failed result if there is one, and failed.txt with date, path and reason. Other users' files are left out and only counted.
+- Changing the language asks first (app and Nextcloud page): Fundus restarts, music stops, unsaved changes in MiniMark and a link being collected are lost. The question uses the same sheet/dialog as "unsaved changes".
+- A mail opened in Fundus counts as read on the mail server (as in a mail program). Help and personal settings say so.
+
 ## 1.1.2.37 — 2026-12-09
 
 - OCR: "Nextcloud kept no version of the original" – the cause. Nextcloud's versions app keeps the old content through the file system of the user worked for; in the background job that was not set up for the file's owner, so the write made no version. Now it is set up for the owner before each write. The error note shows what Nextcloud listed right after the write (before putting the original back) and whose file system was in use.

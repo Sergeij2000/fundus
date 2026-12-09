@@ -320,12 +320,12 @@ $l = $_['l10n'] ?? $l;
 				<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>">×</button>
 			</div>
 			<div class="fm-body">
-				<p><?php p($l->t('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p>
+				<p id="fundus-mm-ask-text"><?php p($l->t('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p>
 			</div>
 			<div class="fm-foot">
 				<span class="fm-spacer"></span>
 				<button type="button" id="fundus-mm-discard" class="fundus-btn"><?php p($l->t('Close without saving')); ?></button>
-				<button type="button" class="fundus-btn fm-primary" data-close><?php p($l->t('Keep editing')); ?></button>
+				<button type="button" id="fundus-mm-keep" class="fundus-btn fm-primary" data-close><?php p($l->t('Keep editing')); ?></button>
 			</div>
 		</dialog>
 	</div>

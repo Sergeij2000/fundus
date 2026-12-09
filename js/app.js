@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.37';
+	const VERSION = '1.1.2.38';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -7763,10 +7763,26 @@
 		return !b.hidden && !b.classList.contains('fa-editing') && viewerDirty();
 	}
 
+	/*
+	 * The one question sheet (fa-ask): "unsaved changes in MiniMark" as before, and since 1.1.2.38 the
+	 * restart for another language. o: { title, text, go, keep, onGo } – without o: MiniMark's question,
+	 * its "close without saving" closes the viewer.
+	 */
+	const ask = { onGo: null };
+	function askOpen(o) {
+		const q = o || {};
+		$('fa-ask-title').textContent = q.title || tr('Unsaved changes');
+		$('fa-ask-text').textContent = q.text || tr('MiniMark has changes that are not saved yet. If you close it now, they are lost.');
+		$('fa-ask-discard').textContent = q.go || tr('Close without saving');
+		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
+		ask.onGo = q.onGo || null;
+		openSheet('fa-ask');
+	}
+
 	function afterSave(go) {
 		if (!viewerSaving()) {
 			if (viewerDirty()) {
-				openSheet('fa-ask');
+				askOpen();
 			} else {
 				go();
 			}
@@ -7786,7 +7802,7 @@
 			afterSave.busy = false;
 			hideToast();
 			if (viewerDirty()) {
-				openSheet('fa-ask');   // not saved (an error, or editing again): ask as before
+				askOpen();   // not saved (an error, or editing again): ask as before
 			} else {
 				go();
 			}
@@ -8253,6 +8269,23 @@
 		if (link) {
 			link.addEventListener('click', copy);   // the download goes on as usual
 		}
+	}
+
+	/*
+	 * Another language restarts Fundus (1.1.2.38, Jo: content could be lost unexpectedly): asked
+	 * first – music stops, MiniMark's unsaved changes and a link being collected are gone.
+	 */
+	function langAsk(lang) {
+		if (lang === (document.body.dataset.langChoice || 'auto')) {
+			return;
+		}
+		askOpen({
+			title: tr('Restart Fundus?'),
+			text: tr('Fundus starts anew in the other language. Music stops, and what is not saved yet – changes in MiniMark, a link being collected – is lost.'),
+			go: tr('Restart'),
+			keep: tr('Cancel'),
+			onGo: () => langSet(lang),
+		});
 	}
 
 	async function langSet(lang) {
@@ -8798,7 +8831,7 @@
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
 		$('fa-logout').addEventListener('click', logout);
-		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langSet(b.dataset.lang)));
+		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langAsk(b.dataset.lang)));
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 
@@ -9079,6 +9112,12 @@
 		});
 		$('fa-ask-discard').addEventListener('click', () => {
 			closeSheet('fa-ask');
+			if (ask.onGo) {
+				const fn = ask.onGo;
+				ask.onGo = null;
+				fn();
+				return;
+			}
 			if (nav.viewer) {
 				nav.viewer = false;
 				nav.skipPop = true;
