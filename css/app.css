@@ -2344,3 +2344,15 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 /* the title of the file shown: drag it out of the window (two columns on a computer) */
 .fa-viewer-titles.fa-dragout { cursor: grab; }
 .fa-viewer-titles.fa-dragout:active { cursor: grabbing; }
+/* fingers (1.1.2.33, Jo: hard to catch on the iPad): a wide catch area and a bigger handle in the
+   middle, the line itself stays thin */
+@media (pointer: coarse) {
+	body.fa-split .fa-split-bar { left: calc(var(--fa-bar) - 22px); width: 45px; }
+	body.fa-split .fa-split-bar > span, body.fa-split .fa-split-bar.fa-dragging > span { left: 21px; }
+	body.fa-split .fa-split-bar::after { left: 16px; width: 13px; height: 76px; margin-top: -38px; border-radius: 7px; background: #a9a7a0;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, .25); opacity: 1; }
+	body.fa-split .fa-split-bar.fa-dragging::after { background: var(--fa-gold-dark); }
+	body.fa-split.fa-split-max .fa-split-bar { width: 36px; }
+	body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 22px; height: 88px; margin-top: -44px; border-radius: 0 11px 11px 0; background: var(--fa-gold-dark); }
+	body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 14px; border-radius: 11px 0 0 11px; }
+}

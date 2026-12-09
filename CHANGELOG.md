@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.33 — 2026-12-09
+
+- Two columns on the iPad: the line between list and viewer is easy to catch with a finger – a catch area of 45 points and a bigger handle in the middle (gold while dragging); the tab that brings the list back is bigger too. With a mouse it stays as it was.
+
 ## 1.1.2.32 — 2026-12-09
 
 - Two columns in the Fundus app (iPad across, a wide window on a computer; every iPhone stays in one column, a folding phone opened wide counts as a tablet by its size): the whole list with search and filter on one side, the viewer with its title bar on the other, a line between them to drag (double tap / double click: as at first). The list on the left or on the right (account menu). Dragged to the edge, or with the four-corner button in the viewer's title bar, the list goes aside; a tab at the edge brings it back. × empties the viewer side (← when there is a file to go back to inside it). The list marks and follows what is open; after deleting or moving to spam the open entry, the next one opens. ↑/↓ on a computer open the entry before/after. The title of the open file can be dragged onto the desktop or into another app (Chrome/Edge: the file, Safari: a link). What was open last opens again at the next start. The music bar stays with the list; filter, account and folder sheets open over the list only. The Nextcloud page stays as it is.
