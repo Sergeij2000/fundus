@@ -2,7 +2,7 @@
 
 **Find your files instead of searching for them – on your own Nextcloud server.**
 
-Current version: **v1.1.2.42** (09.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+Current version: **v1.1.2.43** (09.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
 
 Fundus is a content management system (CMS) for your own [Nextcloud](https://nextcloud.com) instance or server: it
 collects, indexes and organises what you keep – files, e-mails, web pages, clips and notes – and
@@ -58,7 +58,7 @@ a browser tab.
 
 ## Requirements
 
-- Nextcloud 28 to 35 (snap, Docker or regular installation), PHP 8.1 or newer
+- Nextcloud 33 to 35 (snap, Docker or regular installation), PHP 8.1 or newer
 - for text recognition: `ocrmypdf` with Tesseract (`apt install ocrmypdf tesseract-ocr-deu`)
 
 ## Installation in short

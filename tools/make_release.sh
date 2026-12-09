@@ -81,6 +81,14 @@ for js in js/app.js js/fundus.js; do
     grep -q "const VERSION = '$V3'" "$DST/$js" || die "version number not found in $js"
 done
 
+# --- 2b. CHANGELOG im Store-Format (1.1.2.43): "## X.Y.Z – Datum", alle Builds seit der letzten Store-Version
+if command -v python3 >/dev/null 2>&1; then
+    python3 "$ROOT/tools/store_changelog.py" "$ROOT/CHANGELOG.md" > "$DST/CHANGELOG.md"
+    grep -q "^## $V3 " "$DST/CHANGELOG.md" || die "CHANGELOG: no section for $V3"
+else
+    say "  note: python3 missing – CHANGELOG.md stays as it is (the store shows no changes for $V3)"
+fi
+
 # --- 3. PHP-Bibliotheken -------------------------------------------------------------------
 say "PHP libraries …"
 [ -f "$ROOT/composer.lock" ] && cp "$ROOT/composer.lock" "$DST/"

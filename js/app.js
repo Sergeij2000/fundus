@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.42';
+	const VERSION = '1.1.2.43';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1841,6 +1841,29 @@
 		}
 	}
 	/** Classes and the list's width; the side buttons in the account menu. */
+	/*
+	 * The list changes sides gliding (1.1.2.43, Jo): every part of the two columns is measured before
+	 * and after the change and slides from where it stood to where it stands now – the list, the
+	 * viewer or its empty side, the line between them, the + button, the A–Z bar, the music bar and
+	 * the open account sheet. Without motion wanted (system setting): at once, as before.
+	 */
+	const SPLIT_PARTS = ['.fa-main', '#fa-viewer', '#fa-split-empty', '#fa-split-bar', '.fa-fab', '#fa-az', '.fa-mini', '#fa-acct'];
+	function splitSlide(change) {
+		const els = SPLIT_PARTS.map((q) => document.querySelector(q)).filter((el) => el && !el.hidden && el.getClientRects().length);
+		const before = els.map((el) => el.getBoundingClientRect().left);
+		change();
+		if (!isSplit() || matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) {
+			return;
+		}
+		els.forEach((el, i) => {
+			const dx = before[i] - el.getBoundingClientRect().left;
+			if (Math.abs(dx) > 1) {
+				el.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'translateX(0)' }],
+					{ duration: 340, easing: 'cubic-bezier(.22, .8, .24, 1)' });
+			}
+		});
+	}
+
 	function splitLayout() {
 		const b = document.body.classList;
 		b.toggle('fa-split', split.on);
@@ -8710,9 +8733,13 @@
 		$('fa-viewer-full').addEventListener('click', () => splitMax(!split.max));
 		document.querySelector('.fa-viewer-titles').addEventListener('dragstart', viewerDragStart);
 		document.querySelectorAll('.fa-langseg button[data-side]').forEach((b) => b.addEventListener('click', () => {
-			split.right = b.dataset.side === 'right';
+			const right = b.dataset.side === 'right';
+			if (right === split.right) {
+				return;
+			}
+			split.right = right;
 			splitSave();
-			splitLayout();
+			splitSlide(splitLayout);
 		}));
 		// ↑/↓ on a computer: the entry before / after on the right – while the list was touched last
 		// (a click into the viewer gives the keys to it: scrolling a PDF)

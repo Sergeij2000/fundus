@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.43 — 2026-12-09
+
+- Two columns: switching the list to the other side glides – list, viewer, the line between them, the buttons and the open account sheet slide to their new place.
+- Prepared for the Nextcloud App Store (no store version yet): app description with licence AGPL-3.0-or-later, categories files and tools, three screenshots, Nextcloud 33 to 35 (the versions still maintained); THIRD-PARTY.md lists every component of others with its licence; the store package gets its changes as "## X.Y.Z" with all builds since the store version before (tools/store_changelog.py).
+
 ## 1.1.2.42 — 2026-12-09
 
 - Language in the account sheet: "Automatic" is an "A" in a circular arrow (instead of the phone with a cog).
