@@ -770,7 +770,13 @@ class MailService {
 	}
 
 	public function setDeleteAllowed(string $uid, bool $on): void {
+		if ($this->deleteAllowed($uid) === $on) {
+			return;
+		}
 		$this->config->setUserValue($uid, 'fundus', 'mail_delete', $on ? '1' : '0');
+		// the lists carry the setting with each mail: an open app or page rebuilds its list at its
+		// next look for changes (1.1.2.25, Jo: only took effect after restarting the app)
+		$this->store->markChanged();
 	}
 
 	/** Names a trash folder goes by when the server does not mark it (\Trash). */

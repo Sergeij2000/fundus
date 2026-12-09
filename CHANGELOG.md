@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.25 — 2026-12-09
+
+- Switching "Mails can be deleted in the Fundus list" in the personal settings now reaches an open Fundus app or Nextcloud page at once: its list is rebuilt the next time it looks for changes (when you come back to it, at the latest within a minute) – no restart needed.
+
 ## 1.1.2.24 — 2026-12-09
 
 - OCR stopped with "Nextcloud kept no version of the original" although the original was in the version history (Jo's screenshot: initial version 488 KB, current 423 KB). Fundus now finds the original by its content (not only by its size) and looks up to three times, as Nextcloud may list a new version a moment late. Only if the original is really missing does OCR stop.
