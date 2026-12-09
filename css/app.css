@@ -248,6 +248,16 @@ mark {
 .fa-head .fa-search, .fa-head .fa-filterbtn, .fa-head .fa-backbtn { height: 44px; }
 .fa-head .fa-filterbtn, .fa-head .fa-backbtn { width: 44px; }
 .fa-head #fa-account { width: 40px; margin-right: -4px; }
+/* typing (1.1.2.63, Jo): the field takes the room of filter and account – they glide out to the right,
+   and back in when the search is sent or the keyboard closes (the field loses the focus) */
+.fa-head .fa-filterbtn, .fa-head #fa-account { transition: width .26s ease, margin .26s ease, opacity .2s ease; }
+.fa-head.fa-typing .fa-filterbtn, .fa-head.fa-typing #fa-account { width: 0; min-width: 0; padding: 0; margin-left: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
+.fa-head.fa-typing #fa-account { margin-right: 0; }
+/* the earlier searches: always as wide as the cards of the list, whatever the field's width */
+.fa-head .fa-search { position: static; }
+.fa-head .fa-search-row { position: relative; }
+/* row: head padding 14 / 12, list 16 / 16 → 2px in from the left, 4px from the right, plus the letter bar's room */
+.fa-head .fx-hist { top: calc(100% + 6px); left: 2px; right: calc(4px + var(--fa-az-room, 0px)); }
 
 .fa-search {
 	flex: 1;

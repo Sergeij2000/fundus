@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.62';
+	const VERSION = '1.1.2.63';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8995,6 +8995,9 @@
 		$('fa-q').value = f.q || '';
 		// a single "?": the table of search inputs instead of a search (1.1.1.100)
 		const syntax = window.FundusSyntax ? window.FundusSyntax.attach($('fa-q'), document.querySelector('.fa-search-row'), tr, 'fa-syntax') : null;
+		// typing: the field widens over filter and account (CSS .fa-typing), narrower again on leaving it
+		$('fa-q').addEventListener('focus', () => document.querySelector('.fa-head').classList.add('fa-typing'));
+		$('fa-q').addEventListener('blur', () => document.querySelector('.fa-head').classList.remove('fa-typing'));
 		$('fa-q').addEventListener('input', () => {
 			if (syntax && syntax.isOpen()) {
 				qClearUi();

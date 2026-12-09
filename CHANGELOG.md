@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.63 — 2026-12-09
+- While typing, the search field widens over the filter and account buttons, which glide out to the right and back in when the search is sent or the keyboard closes.
+- The list of earlier searches is always as wide as the cards of the list.
+
 ## 1.1.2.62 — 2026-12-09
 - The list's head is one row now – Fundus sign (tap: filters back to start), search, filter, account – and exactly as high as the viewer's head; in two columns both heads form one dark band, the dividing line starts below it.
 - Help: the head; Back from a map returns to the document at the place read.
