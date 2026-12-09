@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.48';
+	const VERSION = '1.1.2.49';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -54,7 +54,7 @@
 		['mail', 'E-mail'], ['other', 'Other'],
 	];
 	// What "Reset" and the Fundus sign set the kinds to (1.1.2.30, Jo): everything but the mails
-	const TYPE_RESET = '-mail';
+	const TYPE_RESET = '-mail,-ocr';   // reset: without mails (1.1.2.30) and without OCR (1.1.2.49, Jo)
 	const SORTS = [
 		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
 		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],

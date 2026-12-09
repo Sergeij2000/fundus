@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.48';
+	const VERSION = '1.1.2.49';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3065,7 +3065,7 @@
 			KEYS.forEach((k) => {
 				el[k].value = k === 'sort' ? 'date' : '';   // Reset: newest first (1.1.2.7, Jo)
 			});
-			el.type.value = '-mail';   // … and without the mails (1.1.2.30, Jo – as the app)
+			el.type.value = '-mail,-ocr';   // … without the mails (1.1.2.30) and OCR (1.1.2.49, Jo – as the app)
 			clearUi();
 			search(false);
 			el.q.focus();

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.49 — 2026-12-09
+
+- Reset of the filters (app: "Reset" and the Fundus sign; Nextcloud page: reset) leaves out OCR too: the list starts without e-mails and without OCR, newest first.
+
 ## 1.1.2.48 — 2026-12-09
 
 - Two columns: the viewer has no × any more (closing only emptied the right side – the list is beside it anyway), and Esc no longer empties it. The back arrow shows only where it leads back to a file (an attachment → its mail). One column: as before.
