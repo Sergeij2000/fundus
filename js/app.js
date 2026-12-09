@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.66';
+	const VERSION = '1.1.2.67';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4453,6 +4453,14 @@
 	}
 
 	function renderChips() {
+		// back at the top (no folder, album or artist list) by any way – ×, a chip, "Reset": no steps left to
+		// go back (1.1.2.67, Jo: a back arrow stayed over the list; the Fundus sign that used to clear them is gone)
+		if (nav.stack.length && !f.folder && !f.album && !f.afield) {
+			nav.stack.length = 0;
+			nav.pos.length = 0;
+			nav.snap.length = 0;
+			updateBack();
+		}
 		const box = $('fa-chips');
 		box.textContent = '';
 		const add = (label, clear, icon) => {
@@ -9160,6 +9168,32 @@
 		// typing: the field widens over filter and account (CSS .fa-typing), narrower again on leaving it
 		$('fa-q').addEventListener('focus', () => document.querySelector('.fa-head').classList.add('fa-typing'));
 		$('fa-q').addEventListener('blur', () => document.querySelector('.fa-head').classList.remove('fa-typing'));
+		// iOS keeps the field focused when the keyboard is put away (its key on the iPad) or when something
+		// that takes no focus is tapped – the field stayed wide and covered the account (1.1.2.67, Jo). So: a tap
+		// outside the field, or the keyboard going away, lets go of it.
+		document.addEventListener('pointerdown', (e) => {
+			const q = $('fa-q');
+			if (document.activeElement === q && !(e.target instanceof Node && (q.closest('.fa-search').contains(e.target) || e.target.closest('.fx-hist, .fa-syntax')))) {
+				q.blur();
+			}
+		}, true);
+		if (window.visualViewport) {
+			let low = 0;   // the smallest visible height while typing: the keyboard is open
+			window.visualViewport.addEventListener('resize', () => {
+				const q = $('fa-q');
+				if (document.activeElement !== q) {
+					low = 0;
+					return;
+				}
+				const h = window.visualViewport.height;
+				if (!low || h < low) {
+					low = h;
+				} else if (h - low > 120) {
+					low = 0;
+					q.blur();   // the keyboard went away, the field still had the focus
+				}
+			});
+		}
 		qShortSetup();
 		$('fa-q').addEventListener('input', () => {
 			if (syntax && syntax.isOpen()) {

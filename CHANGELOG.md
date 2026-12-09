@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.67 — 2026-12-09
+- The search field lets go of the focus when the keyboard is put away or something else is tapped – on iOS it stayed focused, wide, and covered the account button.
+- Back at the top of the list (no folder, album or artist list) by any way, the list's back arrow goes away – it stayed after a reset since the Fundus sign left the head.
+
 ## 1.1.2.66 — 2026-12-09
 - Two columns on iPad decided by the device lying across (screen orientation, with fallbacks), the device's short side ≥ 600 pt and the window ≥ 900 pt wide – the on-screen keyboard no longer turns it into one column; computers unchanged (window shape). From FZL-12C's findings.
 - Size events: also the device's orientation change; decided after 200 ms of stillness, sizes below 200 pt passed over.
