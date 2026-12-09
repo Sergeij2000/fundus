@@ -748,6 +748,8 @@ mark {
 	position: fixed;
 	inset: 0;
 	z-index: 15;
+	/* sizes inside follow the viewer, not the window (1.1.2.32: in two columns it is narrower) */
+	container: viewer / size;
 	display: flex;
 	flex-direction: column;
 	background: var(--fa-surface, #ffffff);
@@ -1844,7 +1846,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 }
 .fa-audio.fa-audio-ghost { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
 .fa-audio-cover {
-	width: min(72vw, 360px);
+	width: min(72cqw, 360px);
 	height: auto;
 	aspect-ratio: 1 / 1;
 	object-fit: cover;
@@ -1853,20 +1855,17 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 }
 .fa-audio-cover[hidden] { display: none; }
 /* the whole cover always in view: never taller than the room below the title bar allows */
-.fa-audio-cover { max-height: calc(100dvh - var(--fa-top) - var(--fa-topgap) - 442px - var(--fa-bottom)); width: auto; max-width: min(72vw, 360px); }
-@supports not (height: 100dvh) {
-	.fa-audio-cover { max-height: calc(100vh - var(--fa-top) - var(--fa-topgap) - 442px - var(--fa-bottom)); }
-}
+.fa-audio-cover { max-height: calc(100cqh - var(--fa-top) - var(--fa-topgap) - 442px - var(--fa-bottom)); width: auto; max-width: min(72cqw, 360px); }
 /* landscape (1.1.0.80, Jo): cover on the left as big as the height allows, tags and player on the
    right with the controls further apart – switches on turning the device, both ways */
-@media (orientation: landscape) {
+@container viewer (orientation: landscape) {
 	.fa-audio {
 		display: grid;
 		width: 100%;
 		grid-template-columns: auto minmax(0, 1fr);
 		grid-template-rows: 1fr auto auto 1fr;
 		grid-template-areas: "cov ." "cov tags" "cov player" "cov .";
-		column-gap: clamp(24px, 5vw, 64px);
+		column-gap: clamp(24px, 5cqw, 64px);
 		row-gap: 18px;
 		align-items: center;
 		/* right: room for the paging arrow, it lay over the remaining time */
@@ -1879,21 +1878,21 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 		align-self: center;
 		width: auto;
 		/* never so big that the controls on the right get squeezed (1.1.1.1: a narrow window made the
-		   play button oval) – they need 270 px plus their gaps (4 × 3.5vw), plus padding and gap */
-		height: max(140px, min(calc(100dvh - var(--fa-top) - var(--fa-topgap) - 126px - var(--fa-bottom)), 46vw, 560px, calc(81vw - 380px)));
+		   play button oval) – they need 270 px plus their gaps (4 × 3.5cqw), plus padding and gap */
+		height: max(140px, min(calc(100cqh - var(--fa-top) - var(--fa-topgap) - 126px - var(--fa-bottom)), 46cqw, 560px, calc(81cqw - 380px)));
 		max-height: none;
 		max-width: none;
 	}
 	.fa-audio-tags { grid-area: tags; justify-self: center; max-width: 100%; }
 	.fa-audio .fa-player { grid-area: player; justify-self: center; width: min(100%, 640px); }
-	.fa-audio .fa-player { --fa-pgap: clamp(14px, 3.5vw, 44px); }
+	.fa-audio .fa-player { --fa-pgap: clamp(14px, 3.5cqw, 44px); }
 }
-@media (orientation: landscape) and (max-height: 420px) {
+@container viewer (orientation: landscape) and (max-height: 420px) {
 	/* a phone on its side: a bit tighter in height */
 	.fa-audio { row-gap: 10px; }
 	.fa-audio-title { font-size: 17px; }
 }
-.fa-audio-tags { display: flex; flex-direction: column; gap: 3px; max-width: min(90vw, 560px); }
+.fa-audio-tags { display: flex; flex-direction: column; gap: 3px; max-width: min(90cqw, 560px); }
 .fa-audio-title { font-size: 19px; font-weight: 600; }
 .fa-audio-artist { font-size: 16px; }
 .fa-audio-album { font-size: 14px; opacity: .7; }
@@ -1905,7 +1904,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 
 /* Fundus' music player (1.1.0.69, look 1.1.0.70): free bar, times below, ⏮ ⏯ ⏭ – gold as Fundus */
 .fa-player {
-	width: min(90vw, 480px);
+	width: min(90cqw, 480px);
 	color: #e8e8e8;
 	touch-action: none;
 	user-select: none;
@@ -2296,3 +2295,52 @@ span.fx-mail-pill { cursor: default; }
 html:has(> body.fa-mini-on) { background: #232323; }
 html:has(> body > .fa-viewer:not([hidden])) { background: var(--fa-surface, #ffffff); }
 html:has(> body > .fa-viewer:not([hidden]) > .fa-viewer-frame:is(.fa-viewer-audio, .fa-viewer-video, .fa-viewer-image)) { background: #111111; }
+
+/* ------------------------------------------------------------ two columns (1.1.2.32, Jo)
+   iPad across or a wide window: the list on one side, the viewer on the other, a line between them
+   to drag (--fa-list: the list's width). js/app.js switches body.fa-split by the window's size;
+   body.fa-split-right: the list on the right (a choice in the account menu – the hand that scrolls
+   the list does not cover the viewer). */
+.fa-split-empty, .fa-split-bar, .fa-split-only { display: none; }
+body.fa-split { --fa-vl: calc(var(--fa-list, 40vw) + 1px); --fa-vr: 0px; --fa-bar: var(--fa-list, 40vw); }
+body.fa-split.fa-split-right { --fa-vl: 0px; --fa-vr: calc(var(--fa-list, 40vw) + 1px); --fa-bar: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split .fa-main { width: var(--fa-list, 40vw); min-width: 0; }
+body.fa-split.fa-split-right .fa-main { margin-left: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split .fa-viewer, body.fa-split .fa-split-empty { left: var(--fa-vl); right: var(--fa-vr); }
+body.fa-split .fa-split-only { display: flex; }
+body.fa-split .fa-split-empty { position: fixed; top: 0; bottom: 0; z-index: 14; display: flex; flex-direction: column;
+	align-items: center; justify-content: center; gap: 14px; background: var(--fa-ground); color: var(--fa-muted, #8a8a85); font-size: 16px; }
+body.fa-split .fa-split-empty svg { opacity: .35; }
+body.fa-split .fa-split-bar { position: fixed; top: 0; bottom: 0; left: calc(var(--fa-bar) - 6px); width: 13px; z-index: 16;
+	display: block; cursor: col-resize; touch-action: none; }
+.fa-split-bar > span { position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--fa-ctl-line, #d6d4ce); }
+.fa-split-bar::after { content: ''; position: absolute; top: 50%; left: 3px; width: 7px; height: 44px; margin-top: -22px; border-radius: 4px;
+	background: #b9b7b0; opacity: .8; }
+.fa-split-bar:hover > span, .fa-split-bar.fa-dragging > span { background: var(--fa-gold-dark); width: 3px; left: 5px; }
+body.fa-split-drag, body.fa-split-drag * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+body.fa-split-drag iframe { pointer-events: none; }   /* the drag must not be lost into a frame */
+/* the list's own things stay in its column */
+body.fa-split .fa-mini { right: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split.fa-split-right .fa-mini { left: calc(100% - var(--fa-list, 40vw)); right: 0; }
+body.fa-split .fa-fab { right: calc(100% - var(--fa-list, 40vw) + 20px); }
+body.fa-split.fa-split-right .fa-fab { right: calc(env(safe-area-inset-right, 0px) + 20px); }
+body.fa-split .fa-az { right: calc(100% - var(--fa-list, 40vw) + 2px); }
+body.fa-split.fa-split-right .fa-az { right: calc(2px + env(safe-area-inset-right, 0px)); }
+body.fa-split #fa-filter, body.fa-split #fa-folders, body.fa-split #fa-acct { right: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split.fa-split-right #fa-filter, body.fa-split.fa-split-right #fa-folders, body.fa-split.fa-split-right #fa-acct { right: 0; left: calc(100% - var(--fa-list, 40vw)); }
+/* the list put aside (button in the viewer's head, or the line dragged to the edge): the viewer
+   alone, a small tab at that edge brings the list back */
+body.fa-split.fa-split-max { --fa-vl: 0px; --fa-vr: 0px; }
+body.fa-split.fa-split-max .fa-main, body.fa-split.fa-split-max .fa-mini, body.fa-split.fa-split-max .fa-fab,
+body.fa-split.fa-split-max .fa-az { visibility: hidden; }
+body.fa-split.fa-split-max .fa-split-bar { left: 0; width: 18px; }
+body.fa-split.fa-split-max.fa-split-right .fa-split-bar { left: auto; right: 0; }
+body.fa-split.fa-split-max .fa-split-bar > span { display: none; }
+body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 14px; height: 64px; margin-top: -32px; border-radius: 0 8px 8px 0; background: var(--fa-gold-dark); opacity: 1; }
+body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 4px; border-radius: 8px 0 0 8px; }
+#fa-viewer-full .fa-full-off { display: none; }
+body.fa-split-max #fa-viewer-full .fa-full-on { display: none; }
+body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
+/* the title of the file shown: drag it out of the window (two columns on a computer) */
+.fa-viewer-titles.fa-dragout { cursor: grab; }
+.fa-viewer-titles.fa-dragout:active { cursor: grabbing; }

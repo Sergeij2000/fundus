@@ -261,6 +261,14 @@ html { background: #242424; }
 				</span>
 			</div>
 			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>
+			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->
+			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">
+				<span class="fa-langlabel"><?php p($tx('List')); ?></span>
+				<span class="fa-langseg">
+					<button type="button" role="radio" data-side="left"><?php p($tx('Left')); ?></button>
+					<button type="button" role="radio" data-side="right"><?php p($tx('Right')); ?></button>
+				</span>
+			</div>
 			<button id="fa-logout" type="button" class="fa-row fa-danger"><?php p($tx('Sign out')); ?></button>
 			<div class="fa-about">
 				<p class="fa-credit"><?php p($tx('Fundus and MiniMark were created with the help of Anthropic Claude Opus 5.5')); ?></p>
@@ -340,6 +348,11 @@ html { background: #242424; }
 			<svg class="fa-ed-pen" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
 			<svg class="fa-ed-done" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
 		</button>
+		<!-- two columns (1.1.2.32): the list aside for a while, and back -->
+		<button id="fa-viewer-full" type="button" class="fa-iconbtn fa-split-only" aria-pressed="false" aria-label="<?php p($tx('Hide the list')); ?>" title="<?php p($tx('Hide the list')); ?>">
+			<svg class="fa-full-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+			<svg class="fa-full-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+		</button>
 		<button id="fa-viewer-share" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Share')); ?>">
 			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
 		</button>
@@ -382,6 +395,14 @@ html { background: #242424; }
 		</button>
 	</div>
 </div>
+
+<!-- Two columns (1.1.2.32, Jo – iPad across, a wide window): the right side while nothing is open,
+     and the line between list and viewer, to be dragged -->
+<div id="fa-split-empty" class="fa-split-empty" aria-hidden="true">
+	<svg width="64" height="64" aria-hidden="true"><use href="#fa-logo"/></svg>
+	<p><?php p($tx('Tap an entry in the list')); ?></p>
+</div>
+<div id="fa-split-bar" class="fa-split-bar" role="separator" aria-orientation="vertical" aria-label="<?php p($tx('Drag to change the width of the list')); ?>" title="<?php p($tx('Drag to change the width of the list – double-click: as at first')); ?>"><span></span></div>
 
 <!-- Bookmarklet: how to set it up (the link itself comes from the server, for this server) -->
 <div id="fa-bm" class="fa-sheet-wrap" hidden>

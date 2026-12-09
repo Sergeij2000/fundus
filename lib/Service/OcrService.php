@@ -1065,14 +1065,19 @@ class OcrService {
 			}
 			$origSize = (int)filesize($orig);
 			$want = filesize($pdf);
-			$fh = fopen($pdf, 'rb');
-			try {
-				$node->putContent($fh);   // a new version; the one before stays in the version history
-			} finally {
-				if (is_resource($fh)) {
-					fclose($fh);
+			// Nextcloud keeps the version before a write only for the user signed in – in the
+			// background nobody is (1.1.2.32, Jo: "Nextcloud kept no version", the version list held only
+			// the file itself). So the write happens as the file's owner.
+			$this->asOwner($user, function () use ($node, $pdf) {
+				$fh = fopen($pdf, 'rb');
+				try {
+					$node->putContent($fh);   // a new version; the one before stays in the version history
+				} finally {
+					if (is_resource($fh)) {
+						fclose($fh);
+					}
 				}
-			}
+			});
 			// The file keeps the date of now. (1.1.1.71–85 gave it back its old date: Nextcloud names
 			// versions by date, so the kept original then counted as the current file and vanished
 			// from the version list.)
@@ -1087,14 +1092,16 @@ class OcrService {
 				// took it for the same version and kept none of it (1.1.2.24, Jo: the file stayed the
 				// OCR result although the note said the original was put back)
 				sleep(1);
-				$fh = fopen($orig, 'rb');
-				try {
-					$now->putContent($fh);
-				} finally {
-					if (is_resource($fh)) {
-						fclose($fh);
+				$this->asOwner($user, function () use ($now, $orig) {
+					$fh = fopen($orig, 'rb');
+					try {
+						$now->putContent($fh);
+					} finally {
+						if (is_resource($fh)) {
+							fclose($fh);
+						}
 					}
-				}
+				});
 				// what Nextcloud had (1.1.2.23, Jo: "now and then"): the versions found and the kind of
 				// storage, so the cause shows on the admin page and in the log
 				$back = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
@@ -1194,6 +1201,45 @@ class OcrService {
 			return \OCP\Server::get($cls);
 		} catch (\Throwable $e) {
 			return null;
+		}
+	}
+
+	/**
+	 * Runs $fn with $user as the active user (only for this request, nothing is signed in) – the
+	 * versions app keeps the old content on a write only then. The user before comes back after.
+	 */
+	private function asOwner(object $user, callable $fn): void {
+		$session = null;
+		$before = null;
+		try {
+			$session = \OCP\Server::get(\OCP\IUserSession::class);
+			$before = $session->getUser();
+			if ($before === null || $before->getUID() !== $user->getUID()) {
+				if (method_exists($session, 'setVolatileActiveUser')) {
+					$session->setVolatileActiveUser($user);
+				} else {
+					$session->setUser($user);
+				}
+			} else {
+				$session = null;   // already the owner
+			}
+		} catch (\Throwable $e) {
+			$session = null;
+		}
+		try {
+			$fn();
+		} finally {
+			if ($session !== null) {
+				try {
+					if (method_exists($session, 'setVolatileActiveUser')) {
+						$session->setVolatileActiveUser($before);
+					} else {
+						$session->setUser($before);
+					}
+				} catch (\Throwable $e) {
+					// the job goes on without a user, as before
+				}
+			}
 		}
 	}
 

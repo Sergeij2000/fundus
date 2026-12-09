@@ -848,7 +848,17 @@
         "none – no swipe to the right": "keiner – kein Wischen nach rechts",
         "without {kind}": "ohne {kind}",
         "{kind} hidden": "{kind} ausgeblendet",
-        "Failed PDFs – the newest {n} of {total}": "Fehlgeschlagene PDFs – die neuesten {n} von {total}"
+        "Failed PDFs – the newest {n} of {total}": "Fehlgeschlagene PDFs – die neuesten {n} von {total}",
+        "Hide the list": "Liste ausblenden",
+        "Show the list": "Liste einblenden",
+        "Tap an entry in the list": "Eintrag in der Liste antippen",
+        "Drag to change the width of the list": "Ziehen ändert die Breite der Liste",
+        "Drag to change the width of the list – double-click: as at first": "Ziehen ändert die Breite der Liste – Doppelklick: wie anfangs",
+        "List in two columns": "Liste bei zwei Spalten",
+        "List": "Liste",
+        "Left": "Links",
+        "Right": "Rechts",
+        "Drag onto the desktop or into another app": "Auf den Schreibtisch oder in eine andere App ziehen"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

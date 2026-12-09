@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.31';
+	const VERSION = '1.1.2.32';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -67,6 +67,8 @@
 	// the order a fresh start and "Reset" choose (1.1.2.7, Jo): newest first – "best match" often ranks badly
 	const SORT_DEFAULT = 'date';
 	const f = { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' };
+	// two columns (1.1.2.32, Jo): on, list put aside, list on the right, the list's share of the width
+	const split = { on: false, max: false, right: false, frac: 0.4, keys: 'list', edge: false };
 	let hist = null;   // search history (js/history.js)
 	let swipeBack = null;   // swipe back out of the viewer (js/swipe.js)
 	let listCtl = null;     // the list loading on by itself (js/collect.js FundusList)
@@ -1657,6 +1659,15 @@
 	 * if that really fails does it come back, with a message.
 	 */
 	function deleteClip(h) {
+		// two columns: the one open on the right goes – the next of the list takes its place (1.1.2.32)
+		if (isSplit() && viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
+			const next = splitNeighbour(h.path, 1) || splitNeighbour(h.path, -1);
+			if (next) {
+				openHit(next);
+			} else {
+				closeViewerNow();
+			}
+		}
 		justDeleted.set(h.path, 0);   // out of the list until it is done
 		delQ.last = Date.now();
 		st.total = Math.max(0, st.total - 1);
@@ -1775,6 +1786,277 @@
 	} catch (e) {
 		// nothing kept
 	}
+	// ------------------------------------------------------------ two columns (1.1.2.32, Jo)
+	/*
+	 * iPad across or a wide window on a computer: the list on one side, the viewer on the other –
+	 * both at once. A phone stays in one column in every position (its shorter side is never 600
+	 * points); a folding phone opened wide counts as a tablet by its size. The one door for the
+	 * viewer stays: openViewer / closeViewer – in two columns the viewer only takes no steps in the
+	 * browser's history (Back belongs to the list then), and its arrow becomes × unless there is a
+	 * file to go back to inside it.
+	 */
+	const SPLIT_KEY = 'fundus.app.split';
+	const LIST_MIN = 320;
+	const VIEW_MIN = 420;
+	function isSplit() {
+		return split.on;
+	}
+	function splitWanted() {
+		const w = window.innerWidth;
+		const hgt = window.innerHeight;
+		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600 && !!D.uid;
+	}
+	function splitDevice() {
+		return window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'desk';
+	}
+	function splitLoad() {
+		try {
+			const j = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}');
+			split.right = !!j.right;
+			const fr = Number(j[splitDevice()]);
+			if (fr > 0.1 && fr < 0.9) {
+				split.frac = fr;
+			}
+		} catch (e) {
+			// the defaults
+		}
+	}
+	function splitSave() {
+		try {
+			const j = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}');
+			j.right = split.right;
+			j[splitDevice()] = Math.round(split.frac * 1000) / 1000;
+			localStorage.setItem(SPLIT_KEY, JSON.stringify(j));
+		} catch (e) {
+			// this session only
+		}
+	}
+	/** Classes and the list's width; the side buttons in the account menu. */
+	function splitLayout() {
+		const b = document.body.classList;
+		b.toggle('fa-split', split.on);
+		b.toggle('fa-split-right', split.on && split.right);
+		b.toggle('fa-split-max', split.on && split.max);
+		document.querySelectorAll('.fa-langseg button[data-side]').forEach((x) => {
+			const on = (x.dataset.side === 'right') === split.right;
+			x.classList.toggle('fa-on', on);
+			x.setAttribute('aria-checked', on ? 'true' : 'false');
+		});
+		viewerDragUi();
+		const full = $('fa-viewer-full');
+		if (full) {
+			full.setAttribute('aria-pressed', split.max ? 'true' : 'false');
+			const label = tr(split.max ? 'Show the list' : 'Hide the list');
+			full.setAttribute('aria-label', label);
+			full.title = label;
+		}
+		if (!split.on) {
+			return;
+		}
+		const w = window.innerWidth;
+		const list = Math.round(Math.min(Math.max(w * split.frac, LIST_MIN), w - VIEW_MIN));
+		document.documentElement.style.setProperty('--fa-list', list + 'px');
+	}
+	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
+	function splitCheck() {
+		const want = splitWanted();
+		if (want !== split.on) {
+			split.on = want;
+			const open = !$('fa-viewer').hidden;
+			if (want) {
+				// the viewer's step in the history was taken in one column: it is not ours now
+				if (open && nav.viewer) {
+					nav.viewer = false;
+					nav.stale = true;
+				}
+			} else {
+				split.max = false;
+				if (open) {
+					// one column: Back closes the viewer again
+					nav.viewer = true;
+					history.pushState({ fa: 'viewer' }, '');
+					nav.viewerLen = history.length;
+				}
+			}
+			splitLayout();
+			miniDraw();
+			viewerBackIcon();
+			return;
+		}
+		splitLayout();
+	}
+	/** The list put aside (the viewer alone) – only while something is open. */
+	function splitMax(on) {
+		split.max = !!on && isSplit() && !$('fa-viewer').hidden;
+		splitLayout();
+	}
+	/**
+	 * Two columns on a computer (1.1.2.32, Jo): the title of the file shown can be dragged out of
+	 * the window – onto the desktop, into the Finder or another app. Chrome and Edge drop the file
+	 * itself (DownloadURL); Safari knows no such drag and drops a link to it. Not for mails.
+	 */
+	function viewerDragUi() {
+		const t = document.querySelector('.fa-viewer-titles');
+		const h = viewer.hit;
+		const can = isSplit() && !!h && !h.mail && !!(h.path || h.url) && !$('fa-viewer').hidden
+			&& !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+		t.draggable = can;
+		t.classList.toggle('fa-dragout', can);
+		t.title = can ? tr('Drag onto the desktop or into another app') : '';
+	}
+	function viewerDragStart(e) {
+		const h = viewer.hit;
+		if (!h || !e.dataTransfer || !e.currentTarget.draggable) {
+			e.preventDefault();
+			return;
+		}
+		const url = new URL(davUrl(h), location.href).href;
+		const name = String(h.name || 'file').replace(/[:\/]/g, '_');
+		e.dataTransfer.effectAllowed = 'copy';
+		try {
+			e.dataTransfer.setData('DownloadURL', (h.mime || 'application/octet-stream') + ':' + name + ':' + url);
+		} catch (er) {
+			// a browser without it: the link below
+		}
+		e.dataTransfer.setData('text/uri-list', url);
+		e.dataTransfer.setData('text/plain', url);
+	}
+	/** The viewer's arrow: × in two columns, unless there is a file to go back to inside it. */
+	function viewerBackIcon() {
+		const b = $('fa-viewer-back');
+		if (!b) {
+			return;
+		}
+		const x = isSplit() && !viewer.prev.length;
+		if (b.dataset.icon === (x ? 'x' : 'back')) {
+			return;
+		}
+		b.dataset.icon = x ? 'x' : 'back';
+		b.innerHTML = x
+			? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+			: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+		b.setAttribute('aria-label', tr(x ? 'Close' : 'Back to the search'));
+	}
+	/** What was open last: opened again when the app starts in two columns. */
+	const SPLIT_LAST = 'fundus.app.splitLast';
+	function splitRemember(h, mode) {
+		try {
+			if (h && (h.fileId || h.url) && !h.attachment) {
+				const keep = Object.assign({}, h);
+				delete keep.snippet;
+				delete keep.marks;
+				localStorage.setItem(SPLIT_LAST, JSON.stringify({ h: keep, mode }));
+			} else if (!h) {
+				localStorage.removeItem(SPLIT_LAST);
+			}
+		} catch (e) {
+			// not kept
+		}
+	}
+	function splitRestore() {
+		if (!isSplit() || !$('fa-viewer').hidden) {
+			return;
+		}
+		try {
+			const j = JSON.parse(localStorage.getItem(SPLIT_LAST) || 'null');
+			if (j && j.h && j.mode) {
+				openViewer(j.h, j.mode, true);
+			}
+		} catch (e) {
+			// nothing to open
+		}
+	}
+	/** The hit shown in a row of the list. */
+	function hitOfRow(li) {
+		const i = [...$('fa-results').children].indexOf(li);
+		return i >= 0 ? st.hitList[i] || null : null;
+	}
+	/** The entry next to the one open now, in the list's order (folders and albums passed over). */
+	function splitNeighbour(path, step) {
+		const rows = [...$('fa-results').children].filter((li) => li.dataset.path);
+		let i = rows.findIndex((li) => li.dataset.path === path);
+		if (i < 0) {
+			return null;
+		}
+		for (i += step; i >= 0 && i < rows.length; i += step) {
+			const h = hitOfRow(rows[i]);
+			if (h && h.type !== 'folder' && h.type !== 'album' && !justDeleted.has(h.path) && openMode(h)) {
+				return h;
+			}
+		}
+		return null;
+	}
+	/** The line between the columns: drag it; double tap / double click: as at first; to the edge: the list aside. */
+	function splitBarSetup() {
+		const bar = $('fa-split-bar');
+		if (!bar) {
+			return;
+		}
+		let id = null;
+		let x0 = 0;
+		let moved = false;
+		let lastTap = 0;
+		bar.addEventListener('pointerdown', (e) => {
+			if (split.max || (e.pointerType === 'mouse' && e.button !== 0)) {
+				return;
+			}
+			id = e.pointerId;
+			x0 = e.clientX;
+			moved = false;
+			try {
+				bar.setPointerCapture(id);
+			} catch (er) {
+				// moves still come while on the line
+			}
+			bar.classList.add('fa-dragging');
+			document.body.classList.add('fa-split-drag');
+			e.preventDefault();
+		});
+		bar.addEventListener('pointermove', (e) => {
+			if (e.pointerId !== id) {
+				return;
+			}
+			if (Math.abs(e.clientX - x0) > 4) {
+				moved = true;
+			}
+			const w = window.innerWidth;
+			const list = split.right ? w - e.clientX : e.clientX;
+			split.edge = list < LIST_MIN - 100 && !$('fa-viewer').hidden;
+			split.frac = Math.min(Math.max(list, LIST_MIN), w - VIEW_MIN) / w;
+			splitLayout();
+		});
+		const end = (e) => {
+			if (e.pointerId !== id) {
+				return;
+			}
+			id = null;
+			bar.classList.remove('fa-dragging');
+			document.body.classList.remove('fa-split-drag');
+			if (split.edge) {
+				split.edge = false;
+				splitMax(true);   // dragged to the edge: the list aside
+			} else if (!moved) {
+				const now = Date.now();
+				if (now - lastTap < 350) {
+					split.frac = 0.4;   // double tap: as at first
+					splitLayout();
+					lastTap = 0;
+				} else {
+					lastTap = now;
+				}
+			}
+			splitSave();
+		};
+		bar.addEventListener('pointerup', end);
+		bar.addEventListener('pointercancel', end);
+		// the list aside: a tap on the tab at the edge brings it back
+		bar.addEventListener('click', () => {
+			if (split.max) {
+				splitMax(false);
+			}
+		});
+	}
+
 	function markLast(path) {
 		if (!path) {
 			return;
@@ -1789,6 +2071,15 @@
 			const b = li.querySelector('.fa-hit');
 			if (b) {
 				b.classList.toggle('fa-last', li.dataset.path === path);
+				// two columns: the list follows the viewer (paging through pictures, the next after deleting)
+				if (li.dataset.path === path && isSplit() && !split.max) {
+					const r = li.getBoundingClientRect();
+					const head = document.querySelector('.fa-head');
+					const top = head ? head.getBoundingClientRect().bottom : 0;
+					if (r.top < top || r.bottom > window.innerHeight) {
+						li.scrollIntoView({ block: 'nearest' });
+					}
+				}
 			}
 		});
 	}
@@ -2262,7 +2553,7 @@
 	 * Back: entering a folder and opening a file are steps the back button (in the header,
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
-	const nav = { stack: [], pos: [], snap: [], viewer: false, skipPop: false };
+	const nav = { stack: [], pos: [], snap: [], viewer: false, skipPop: false, stale: false };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
@@ -2465,6 +2756,8 @@
 			} else if (!collect.escape()) {
 				collect.close();   // a note with text asks first
 			}
+		} else if (isSplit() && ['fa-folders', 'fa-filter', 'fa-acct'].some(shown)) {
+			closeSheet(['fa-folders', 'fa-filter', 'fa-acct'].find(shown));   // two columns: the list's sheet first
 		} else if (shown('fa-viewer') && exif.open) {
 			exifToggle(false);   // the photo details first, the viewer with the next Esc
 		} else if (shown('fa-viewer') && pdfQ.open) {
@@ -3407,7 +3700,7 @@
 		}
 		mediaSessionNow(h);
 		miniDraw();
-		if ($('fa-viewer').hidden) {
+		if ($('fa-viewer').hidden || isSplit()) {
 			markPlaying(h, true);   // the list shown marks the new title (1.1.1.62, Jo)
 		}
 		return true;
@@ -3534,7 +3827,8 @@
 	/** The bar below the list: shown while there is music and the viewer does not show it. */
 	function miniDraw() {
 		let bar = $('fa-mini');
-		const on = !!music.el && !!music.h && $('fa-viewer').hidden;
+		// two columns (1.1.2.32): beside the viewer too – unless it shows the player itself
+		const on = !!music.el && !!music.h && ($('fa-viewer').hidden || (isSplit() && viewer.mode !== 'audio'));
 		document.body.classList.toggle('fa-mini-on', on);
 		if (!bar) {
 			if (!on) {
@@ -3696,6 +3990,10 @@
 		nav.popped = true;   // viewerBack() stops stepping
 		if (nav.skipPop) {
 			nav.skipPop = false;
+			return;
+		}
+		if (nav.stale) {
+			nav.stale = false;   // the viewer's step from one column, left over in two (1.1.2.32)
 			return;
 		}
 		if (nav.viewer) {
@@ -4310,7 +4608,7 @@
 			return false;
 		}
 		// a long list is refreshed where it stands too (searchRun, 1.1.1.54)
-		return $('fa-viewer').hidden && !document.querySelector('.fa-sheet-wrap:not([hidden])');
+		return ($('fa-viewer').hidden || isSplit()) && !document.querySelector('.fa-sheet-wrap:not([hidden])');
 	}
 	/** The list as the server has it, where it stands – now, or once the viewer or sheet is closed. */
 	function refreshList() {
@@ -6238,13 +6536,19 @@
 		const wasHidden = $('fa-viewer').hidden;
 		$('fa-viewer').hidden = false;
 		miniDraw();   // the music bar steps aside while the viewer is open
+		viewerBackIcon();
+		viewerDragUi();
+		if (isSplit()) {
+			splitRemember(h, mode);
+		}
 		if (swipeBack) {
 			swipeBack.active(true);
-			if (wasHidden) {
+			if (wasHidden && !isSplit()) {
 				swipeBack.enter();   // slides in from the right
 			}
 		}
-		if (!noPush) {
+		// two columns: the viewer takes no steps in the history – Back belongs to the list (1.1.2.32)
+		if (!noPush && !isSplit()) {
 			nav.viewer = true;
 			history.pushState({ fa: 'viewer' }, '');
 			nav.viewerLen = history.length;   // steps a frame adds after this are skipped on Back (viewerBack)
@@ -7374,6 +7678,17 @@
 			document.documentElement.scrollLeft = 0;
 			document.body.scrollLeft = 0;
 		};
+		if (isSplit()) {
+			// two columns: the right side empties at once, the list comes back if it was put aside
+			if (swipeBack) {
+				swipeBack.cancel();
+			}
+			split.max = false;
+			splitLayout();
+			splitRemember(null);
+			finish();
+			return;
+		}
 		if (swipeBack && !$('fa-viewer').hidden && !gone) {
 			viewer.leaving = finish;
 			swipeBack.leave(() => {
@@ -7532,6 +7847,23 @@
 		}
 	}
 	function closeViewer() {
+		if (isSplit() && !nav.viewer) {
+			// two columns: back to the file this one was opened from, else the right side empties
+			const go = () => {
+				if (viewer.prev.length) {
+					const p = viewer.prev.pop();
+					openViewer(p.h, p.mode, true);
+				} else {
+					closeViewerNow();
+				}
+			};
+			if (viewerDirty()) {
+				afterSave(go);
+			} else {
+				go();
+			}
+			return;
+		}
 		if (viewerDirty()) {
 			afterSave(() => {
 				if (nav.viewer) {
@@ -8278,14 +8610,60 @@
 				$('fa-q').blur();   // closes the keyboard; the search already runs
 			}
 		});
+		// Two columns (1.1.2.32): by the window's size, now and whenever it changes
+		splitLoad();
+		splitCheck();
+		splitBarSetup();
+		let splitT = 0;
+		const splitSoon = () => {
+			cancelAnimationFrame(splitT);
+			splitT = requestAnimationFrame(splitCheck);
+		};
+		window.addEventListener('resize', splitSoon);
+		window.addEventListener('orientationchange', () => setTimeout(splitCheck, 250));
+		$('fa-viewer-full').addEventListener('click', () => splitMax(!split.max));
+		document.querySelector('.fa-viewer-titles').addEventListener('dragstart', viewerDragStart);
+		document.querySelectorAll('.fa-langseg button[data-side]').forEach((b) => b.addEventListener('click', () => {
+			split.right = b.dataset.side === 'right';
+			splitSave();
+			splitLayout();
+		}));
+		// ↑/↓ on a computer: the entry before / after on the right – while the list was touched last
+		// (a click into the viewer gives the keys to it: scrolling a PDF)
+		document.addEventListener('pointerdown', (e) => {
+			split.keys = e.target instanceof Node && $('fa-viewer').contains(e.target) ? 'viewer' : 'list';
+		}, true);
+		document.addEventListener('keydown', (e) => {
+			if (!isSplit() || split.keys !== 'list' || e.altKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) {
+				return;
+			}
+			const a = document.activeElement;
+			if ((a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+				return;
+			}
+			const cur = viewer.hit && !$('fa-viewer').hidden ? viewer.hit.path : lastOpened;
+			let h = cur ? splitNeighbour(cur, e.key === 'ArrowDown' ? 1 : -1) : null;
+			if (!h && !viewer.hit) {
+				const li = [...$('fa-results').children].find((x) => x.dataset.path);
+				h = li ? hitOfRow(li) : null;
+			}
+			if (h) {
+				e.preventDefault();
+				openHit(h);
+			}
+		});
 		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
 		if (window.FundusSwipeBack) {
 			swipeBack = window.FundusSwipeBack({
 				root: $('fa-viewer'),
 				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed(),
+				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
+				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
+				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
+				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
 				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
-				back: () => history.back(),   // as the back arrow: asks first with unsaved changes
+				back: () => (isSplit() ? closeViewer() : history.back()),   // as the back arrow: asks first with unsaved changes
 			});
 		}
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
@@ -8293,7 +8671,10 @@
 		if (window.FundusSwipeBack) {
 			const listBack = window.FundusSwipeBack({
 				root: $('fa-results'),
-				isOpen: () => $('fa-viewer').hidden && nav.stack.length > 0 && !document.querySelector('.fa-sheet-wrap:not([hidden])'),
+				isOpen: () => ($('fa-viewer').hidden || isSplit()) && nav.stack.length > 0 && !document.querySelector('.fa-sheet-wrap:not([hidden])'),
+				// two columns: only over the list
+				within: (t) => !isSplit() || (t instanceof Node && t.ownerDocument === document && $('fa-main').contains(t)),
+				edgeLeft: () => (isSplit() ? $('fa-main').getBoundingClientRect().left : 0),
 				back: () => listBack.leave(() => history.back()),
 			});
 		}
@@ -8730,7 +9111,7 @@
 			showListLoading();
 		}
 		bootDone();
-		search(false);
+		Promise.resolve(search(false)).then(splitRestore, () => {});
 		// Counts the server keeps ready: the progress line shows at once, the request updates it.
 		try {
 			const s0 = JSON.parse(D.status || 'null');

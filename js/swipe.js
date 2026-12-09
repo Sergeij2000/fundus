@@ -488,7 +488,8 @@
 
 		function onWheel(e) {
 			const g = gestureStep(e);
-			if (!o.isOpen() || leaving || e.ctrlKey || (o.wheelOff && o.wheelOff())) {
+			// within (1.1.2.32, two columns): only gestures over this side of the window count
+			if (!o.isOpen() || leaving || e.ctrlKey || (o.wheelOff && o.wheelOff()) || (o.within && !o.within(e.target))) {
 				return;   // ctrl: pinch zoom; wheelOff: the view pages itself with two fingers (pictures)
 			}
 			if (g.spent || g.vertical) {
@@ -546,6 +547,9 @@
 				// a dialog: its own backdrop is what lies between
 				o.root.style.setProperty('--fx-back', String(Math.max(0, 1 - p)));
 				return;
+			}
+			if (o.noDim && o.noDim()) {
+				return;   // two columns: what lies beside it stays as it is
 			}
 			if (!dimEl) {
 				dimEl = document.createElement('div');
@@ -633,7 +637,9 @@
 					return;
 				}
 				const t = e.touches[0];
-				if (t.clientX + offsetX() > EDGE) {
+				// from the left edge of the view (in two columns not the window's edge, 1.1.2.32)
+				const left = o.edgeLeft ? o.edgeLeft() : 0;
+				if (t.clientX + offsetX() - left > EDGE || t.clientX + offsetX() < left || (o.within && !o.within(e.target))) {
 					return;
 				}
 				x0 = t.clientX;
