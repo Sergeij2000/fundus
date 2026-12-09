@@ -3,8 +3,10 @@
 :root {
 	--fa-ink: #1d1d1b;
 	--fa-muted: #5f5f5a;
-	--fa-ground: #eceae4;   /* H1 (1.1.2.54, Jo): a warm light grey behind the white cards; H2 #dfdcd4 was too dark, before #f7f7f5 */
+	--fa-ground: #f7f7f5;   /* back to the first ground (1.1.2.57, Jo); the cards stand out by their edge */
 	--fa-chip-ground: #efe7cf;   /* the filter chips above the list */
+	--fa-chip-line: #6f6a5a;   /* their thin dark frame (1.1.2.57, Jo) */
+	--fa-card-line: #d9d6ce;   /* the fine grey edge of the list cards – the same in both appearances (1.1.2.57, Jo) */
 	--fa-card: #ffffff;
 	--fa-head: #242424;
 	--fa-head-2: #3a3a38;
@@ -331,6 +333,7 @@ mark {
 	border: 0;
 	border-radius: 16px;
 	background: var(--fa-chip-ground, var(--fa-gold-soft));
+	box-shadow: inset 0 0 0 1px var(--fa-chip-line, transparent);
 	color: var(--fa-gold-ink);
 	font-size: 14px;
 	font-weight: 500;
@@ -347,6 +350,7 @@ mark {
 	border: 0;
 	border-radius: 12px;
 	background: var(--fa-card);
+	box-shadow: inset 0 0 0 1px var(--fa-card-line);   /* the same edge as the list cards (1.1.2.57) */
 	text-align: left;
 	color: inherit;
 }
@@ -417,7 +421,7 @@ mark {
 	background: var(--fa-card);
 	color: var(--fa-ink);
 	text-align: left;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-card-line);
 }
 
 .fa-hit:active { background: var(--fa-hover, #f1efe8); }
@@ -1595,6 +1599,7 @@ mark {
 		--fa-ground: #141413;
 		--fa-card: #282826;   /* D1 (1.1.2.53, Jo): a little lighter than the ground; before #1f1f1d */
 		--fa-chip-ground: #3a3322;
+		--fa-chip-line: transparent;   /* dark: the chips stand out already */
 		--fa-head: #0c0c0b;
 		--fa-head-2: #2a2a27;
 		--fa-gold: #b39a48;
@@ -1621,7 +1626,7 @@ mark {
 		--fa-ok-ink: #7cc47c;
 	}
 	mark { color: inherit; }
-	.fa-hit { box-shadow: none; }
+	.fa-hit { box-shadow: inset 0 0 0 1px var(--fa-card-line); }   /* the fine edge in the dark too (1.1.2.57) */
 	.fa-secondary, .fa-search, .fa-kind, .fx-col-mode { color: var(--fa-ink); }
 }
 

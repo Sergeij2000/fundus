@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.57 — 2026-12-09
+
+- Light appearance: the list's ground is the first light one again; the cards stand out by a fine grey edge, the filter chips above the list by a thin dark frame. Dark appearance: the cards get the same fine grey edge. The progress card has the same edge as the list cards.
+
 ## 1.1.2.56 — 2026-12-09
 
 - List: only the star at the corner of a cover, clip picture or file badge switches the favourite – with an area of about 44 points around it, easy to hit with a finger. A tap on the rest of the picture opens the entry. App and Nextcloud page; help updated.
