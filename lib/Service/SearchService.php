@@ -197,6 +197,8 @@ class SearchService {
 
 	/** Mails may be deleted from the list (per search, read once). */
 	private ?bool $mailDel = null;
+	/** Kinds left out of the list (hiddenList), still counted in the filter. */
+	private array $hidden = [];
 
 	private function run(string $uid, array $p): array {
 		$this->mailDel = null;
@@ -211,8 +213,9 @@ class SearchService {
 		// (IndexStore::recentDocs, matches) – only favourites, in the chosen order
 		$favOnly = in_array('pinned', $kindsAsked, true) && ($p['fav'] ?? '') === 'only';
 		$this->pinFirst = !$favOnly && in_array('pinned', $kindsAsked, true) && $this->pinned !== [];
+		$this->hidden = self::hiddenList((string)($p['type'] ?? ''));
 		if (!$favOnly) {
-			$p['type'] = implode(',', array_diff($kindsAsked, ['pinned']));
+			$p['type'] = implode(',', array_merge(array_diff($kindsAsked, ['pinned']), array_map(fn ($k) => '-' . $k, $this->hidden)));
 		}
 		$this->coversOn = $this->covers !== null && $this->covers->enabled($uid);
 		$q = trim((string)($p['q'] ?? ''));
@@ -435,6 +438,9 @@ class SearchService {
 			// … then the chosen kind.
 			if ((($p['type'] ?? '') !== '' || !empty($p['ext'])) && !$this->passes($p, $type, $path, $d, $terms, $phrasesCheck)) {
 				continue;
+			}
+			if ($this->hidden !== [] && in_array($type, $this->hidden, true)) {
+				continue;   // left out (counted above, so the filter still shows how many there are)
 			}
 			$hits[] = [
 				'fileId' => (int)$fileId,
@@ -1477,11 +1483,28 @@ class SearchService {
 	public static function typeList(string $type): array {
 		$out = [];
 		foreach (array_map('trim', explode(',', $type)) as $k) {
+			if (str_starts_with($k, '-')) {
+				continue;   // a kind to leave out (hiddenList), not one to show
+			}
 			// "media" (1.1.0.18): pictures and videos as one choice in the filter
 			foreach ($k === 'media' ? ['image', 'video'] : [$k] as $x) {
 				if ($x !== '') {
 					$out[] = $x;
 				}
+			}
+		}
+		return array_values(array_unique($out));
+	}
+
+	/**
+	 * Kinds to leave out (1.1.2.28, Jo: the mail button with three states – show only, hide, off):
+	 * "-mail" in the type. @return string[]
+	 */
+	public static function hiddenList(string $type): array {
+		$out = [];
+		foreach (array_map('trim', explode(',', $type)) as $k) {
+			if (str_starts_with($k, '-') && strlen($k) > 1) {
+				$out[] = substr($k, 1);
 			}
 		}
 		return array_values(array_unique($out));

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.27';
+	const VERSION = '1.1.2.28';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -767,7 +767,7 @@
 		if (f.sort === 'smart') {
 			f.sort = 'date';   // the order of 1.1.2.8, removed again (1.1.2.9)
 		}
-		f.type = kinds().join(',');   // "image"/"video" from before 1.1.0.18 → "media"
+		f.type = typeOf(kinds(), hiddenKinds());   // "image"/"video" from before 1.1.0.18 → "media"
 	}
 
 
@@ -3721,7 +3721,33 @@
 	/** Chosen kinds: f.type holds one or several, comma separated ("image,video"). */
 	function kinds() {
 		// "image" or "video" kept from before 1.1.0.18: now the one choice "media"
-		return [...new Set(f.type.split(',').filter(Boolean).map((k) => (k === 'image' || k === 'video' ? 'media' : k)))];
+		return [...new Set(f.type.split(',').filter((k) => k && k[0] !== '-').map((k) => (k === 'image' || k === 'video' ? 'media' : k)))];
+	}
+	/** Kinds left out of the list (1.1.2.28, Jo): "-mail" in f.type – the third state of their button. */
+	function hiddenKinds() {
+		return [...new Set(f.type.split(',').filter((k) => k.length > 1 && k[0] === '-').map((k) => k.slice(1)))];
+	}
+	/** f.type from the chosen and the hidden kinds, in the order of KINDS. */
+	function typeOf(k, h) {
+		return KINDS.map((x) => x[0]).filter((x) => k.includes(x)).concat(KINDS.map((x) => x[0]).filter((x) => x && h.includes(x)).map((x) => '-' + x)).join(',');
+	}
+	const EYE_OFF = '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.4M6.3 7.6C4.3 8.9 3 10.8 2.5 12c1 2 4.5 6 9.5 6 1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+	/** Kinds whose button has three states – only these, then hide, then off (1.1.2.28, Jo). */
+	const HIDEABLE = ['mail'];
+	function tapKind(id) {
+		if (HIDEABLE.includes(id)) {
+			const h = hiddenKinds();
+			if (kinds().includes(id)) {
+				toggleKind(id);   // only these → off …
+				f.type = typeOf(kinds(), h.concat(id));   // … and hidden
+				return;
+			}
+			if (h.includes(id)) {
+				f.type = typeOf(kinds(), h.filter((x) => x !== id));   // hidden → off
+				return;
+			}
+		}
+		toggleKind(id);
 	}
 
 	/** Tapping a kind adds or removes it; "All" clears the choice. */
@@ -3774,7 +3800,7 @@
 				f.sort = 'name';
 			}
 		}
-		f.type = KINDS.map((x) => x[0]).filter((x) => k.includes(x)).join(',');
+		f.type = typeOf(k, hiddenKinds());
 	}
 
 	/** Number of hits; "2.000+" when the server cut the list off. */
@@ -3783,7 +3809,7 @@
 	}
 
 	function activeCount() {
-		return kinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'from', 'to'].filter((k) => f[k] !== '').length;
+		return kinds().length + hiddenKinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'from', 'to'].filter((k) => f[k] !== '').length;
 	}
 
 	function kindLabel(id) {
@@ -3827,6 +3853,11 @@
 					'<svg class="fa-chip-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/></svg>');
 				box.lastChild.classList.add('fa-afield');
 			}
+		});
+		hiddenKinds().forEach((id) => {
+			add(tr('without {kind}', { kind: kindLabel(id) }), () => { f.type = typeOf(kinds(), hiddenKinds().filter((x) => x !== id)); },
+				EYE_OFF.replace('fa-kind-ico', 'fa-chip-ico'));
+			box.lastChild.classList.add('fa-chip-hide');
 		});
 		if (f.folder) {
 			// the folder with a folder sign: a folder named like a kind ("Bilder") looked like the kind twice
@@ -3910,7 +3941,7 @@
 				b.type = 'button';
 				b.className = 'fa-kind';
 				b.addEventListener('click', () => {
-					toggleKind(id);
+					tapKind(id);
 					sheetChanged();
 				});
 				kindBox.appendChild(b);
@@ -3958,8 +3989,16 @@
 			const b = kindBtns.byId[id];
 			const n = st.counts ? (st.counts[id] || 0) : null;
 			const on = id === '' ? f.type === '' : kinds().includes(id);
+			const off = id !== '' && hiddenKinds().includes(id);   // third state: left out (1.1.2.28)
 			b.setAttribute('aria-pressed', on ? 'true' : 'false');
+			b.classList.toggle('fa-kind-hide', off);
 			b.textContent = tr(label) + (n !== null ? ' ' + fmtN(n) : '');
+			if (off) {
+				b.insertAdjacentHTML('afterbegin', EYE_OFF);
+				b.setAttribute('aria-label', tr('{kind} hidden', { kind: tr(label) }));
+			} else {
+				b.removeAttribute('aria-label');
+			}
 		});
 		const music = kinds().includes('audio');
 		AFIELDS.forEach(([fid, flabel]) => {

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.27';
+	const VERSION = '1.1.2.28';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -321,7 +321,17 @@
 	/** Chosen kinds: the hidden field holds one or several, comma separated ("image,video"). */
 	function typeValues() {
 		// "image" or "video" kept from before 1.1.0.18: now the one choice "media"
-		return [...new Set(el.type.value.split(',').filter(Boolean).map((k) => (k === 'image' || k === 'video' ? 'media' : k)))];
+		return [...new Set(el.type.value.split(',').filter((k) => k && k[0] !== '-').map((k) => (k === 'image' || k === 'video' ? 'media' : k)))];
+	}
+	/** Kinds left out of the list (1.1.2.28, Jo): "-mail" in the field – the third state of their tick (as in the app). */
+	function hiddenKinds() {
+		return [...new Set(el.type.value.split(',').filter((k) => k.length > 1 && k[0] === '-').map((k) => k.slice(1)))];
+	}
+	/** Kinds with three states: only these, then hidden, then off. */
+	const HIDEABLE = ['mail'];
+	function setType(v, h) {
+		const order = typeItems().map((it) => it.querySelector('input').value);
+		el.type.value = order.filter((x) => x !== '' && v.includes(x)).concat(order.filter((x) => x !== '' && h.includes(x)).map((x) => '-' + x)).join(',');
 	}
 
 	function typeItems() {
@@ -379,11 +389,19 @@
 	function renderType() {
 		const v = typeValues();
 		const names = [];
+		const hid = hiddenKinds();
 		typeItems().forEach((it) => {
 			const box = it.querySelector('input');
-			box.checked = box.value === '' ? v.length === 0 : v.includes(box.value);
+			box.checked = box.value === '' ? v.length === 0 && hid.length === 0 : v.includes(box.value);
+			// hidden: a dash in the box, the name crossed out (1.1.2.28)
+			const off = box.value !== '' && hid.includes(box.value);
+			box.indeterminate = off;
+			it.classList.toggle('fundus-type-hide', off);
 			if (box.value !== '' && box.checked) {
 				names.push(it.dataset.label || it.querySelector('span').textContent);
+			}
+			if (off) {
+				names.push(tr('without {kind}', { kind: it.dataset.label || it.querySelector('span').textContent }));
 			}
 		});
 		// the music tags: open softly with "Music & audio", closed without it (CSS); one at a time
@@ -441,8 +459,17 @@
 			return;
 		}
 		let v = typeValues();
-		if (box.value === '') {
+		let h = hiddenKinds();
+		if (HIDEABLE.includes(box.value) && v.includes(box.value)) {
+			// only these → hidden
+			v = v.filter((x) => x !== box.value);
+			h.push(box.value);
+		} else if (HIDEABLE.includes(box.value) && h.includes(box.value)) {
+			// hidden → off
+			h = h.filter((x) => x !== box.value);
+		} else if (box.value === '') {
 			v = [];
+			h = [];
 		} else if (box.checked) {
 			v.push(box.value);
 			if (box.value === 'audio') {
@@ -457,8 +484,7 @@
 		} else {
 			v = v.filter((x) => x !== box.value);
 		}
-		const order = typeItems().map((it) => it.querySelector('input').value);
-		el.type.value = order.filter((x) => x !== '' && v.includes(x)).join(',');
+		setType(v, h);
 		if (!v.includes('pinned')) {
 			el.fav.value = '';   // favourites off: "only" goes with them
 		}
@@ -2221,7 +2247,7 @@
 
 	/** Number of active filters (type, folder, tag, from, to) on the "Filter" button. */
 	function filterBadge() {
-		const n = typeValues().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length;
+		const n = typeValues().length + hiddenKinds().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length;
 		el.filterCount.textContent = String(n);
 		el.filterCount.hidden = n === 0;
 	}
@@ -2415,7 +2441,7 @@
 				el[k].value = k === 'sort' && qs.get(k) === 'smart' ? 'date' : qs.get(k);   // removed again (1.1.2.9)
 			}
 		});
-		el.type.value = typeValues().join(',');   // "image"/"video" from before 1.1.0.18 → "media"
+		el.type.value = typeValues().concat(hiddenKinds().map((x) => '-' + x)).join(',');   // "image"/"video" from before 1.1.0.18 → "media"
 
 	}
 

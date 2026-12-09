@@ -727,7 +727,9 @@ class IndexStore {
 		// when other kinds are chosen (PDF, pictures …) or a condition no mail can meet
 		$real = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
 		$noMail = in_array('unread', $kinds, true) || in_array('ocr', $kinds, true) || in_array('names', $kinds, true);
-		if (($real !== [] && !in_array('mail', $real, true)) || ($real === [] && $noMail)) {
+		// hidden with the mail button's third state (1.1.2.28): "-mail"
+		$hideMail = in_array('mail', SearchService::hiddenList($type), true);
+		if (($real !== [] && !in_array('mail', $real, true)) || ($real === [] && $noMail) || $hideMail) {
 			$qb->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)));
 		}
 		$byName = in_array('names', $kinds, true);

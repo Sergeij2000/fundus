@@ -1684,3 +1684,6 @@ span.fx-mail-pill { cursor: default; }
 	justify-content: center; pointer-events: none; }
 .fx-dropveil-box { margin: 16px; padding: 28px 36px; border: 3px dashed #fff; border-radius: 16px; color: #fff; font-size: 20px;
 	font-weight: 600; text-align: center; background: rgba(0, 0, 0, .35); max-width: 80vw; }
+
+/* a kind left out of the list (1.1.2.28): dash in the box, name crossed out – as the app's dashed button */
+#fundus .fundus-typemenu .fundus-typeitem.fundus-type-hide span { text-decoration: line-through; color: #9a3b2e; }

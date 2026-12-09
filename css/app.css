@@ -611,6 +611,9 @@ mark {
 	background: var(--fa-gold-dark);
 	color: #ffffff;
 }
+/* the third state of a kind (1.1.2.28): left out of the list – crossed out, dashed, eye shut */
+.fa-kind.fa-kind-hide { border-style: dashed; border-color: #9a3b2e; color: #9a3b2e; text-decoration: line-through; }
+.fa-kind .fa-kind-ico { vertical-align: -3px; margin-right: 5px; }
 
 /* music: search only in artist / album / title (1.1.0.66) – in the colour of the music badge */
 .fa-kind.fa-afield {

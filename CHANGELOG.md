@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.28 — 2026-12-09
+
+- The filter can now also hide: the "E-mail" button has three states – only mails, mails hidden, off. Hidden, the button is crossed out with a closed eye and "without E-mail" shows above the list; on the Nextcloud page the box shows a dash. The count in the filter still says how many mails there are. Kept like every other filter (also after reopening the app).
+
 ## 1.1.2.27 — 2026-12-09
 
 - OCR: "Nextcloud kept no version of the original" although the one version listed had the original's size. Fundus now compares every listed version by its content, also one dated like the file now. If the original is really not found, only this PDF is marked as failed (the original is put back) and OCR goes on; it stops for everyone only after three such PDFs in a row or when putting back fails.
