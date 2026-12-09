@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.55 — 2026-12-09
+
+- Two columns: the list keeps its width when the window is made wider or narrower (also on turning the iPad); only when too little room is left for the document does it get narrower. Dragging the line sets the width, a double tap sets 40 % of the window as at first.
+
 ## 1.1.2.54 — 2026-12-09
 
 - Light appearance: the list's ground is a lighter warm grey (H1) – the darker one of 1.1.2.53 did not look right.

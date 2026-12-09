@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.54';
+	const VERSION = '1.1.2.55';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -68,7 +68,7 @@
 	const SORT_DEFAULT = 'date';
 	const f = { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' };
 	// two columns (1.1.2.32, Jo): on, list put aside, list on the right, the list's share of the width
-	const split = { on: false, max: false, right: false, frac: 0.4, keys: 'list', edge: false };
+	const split = { on: false, max: false, right: false, frac: 0.4, px: 0, keys: 'list', edge: false };   // px: the list's width (1.1.2.55), 0 = 40 % of the window
 	let hist = null;   // search history (js/history.js)
 	let swipeBack = null;   // swipe back out of the viewer (js/swipe.js)
 	let listCtl = null;     // the list loading on by itself (js/collect.js FundusList)
@@ -1824,9 +1824,13 @@
 		try {
 			const j = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}');
 			split.right = !!j.right;
+			// the list's width in pixels (1.1.2.55, Jo: a wider window must not widen the list); before a share
+			const px = Number(j[splitDevice() + 'Px']);
 			const fr = Number(j[splitDevice()]);
-			if (fr > 0.1 && fr < 0.9) {
-				split.frac = fr;
+			if (px >= LIST_MIN) {
+				split.px = px;
+			} else if (fr > 0.1 && fr < 0.9) {
+				split.px = Math.round(fr * window.innerWidth);
 			}
 		} catch (e) {
 			// the defaults
@@ -1836,7 +1840,12 @@
 		try {
 			const j = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}');
 			j.right = split.right;
-			j[splitDevice()] = Math.round(split.frac * 1000) / 1000;
+			if (split.px > 0) {
+				j[splitDevice() + 'Px'] = Math.round(split.px);
+			} else {
+				delete j[splitDevice() + 'Px'];
+			}
+			delete j[splitDevice()];
 			localStorage.setItem(SPLIT_KEY, JSON.stringify(j));
 		} catch (e) {
 			// this session only
@@ -1888,7 +1897,11 @@
 			return;
 		}
 		const w = window.innerWidth;
-		const list = Math.round(Math.min(Math.max(w * split.frac, LIST_MIN), w - VIEW_MIN));
+		// a fixed width – only made narrower when the window leaves too little for the viewer
+		if (!(split.px > 0)) {
+			split.px = Math.round(w * split.frac);   // first time: 40 % of the window, from then on fixed
+		}
+		const list = Math.round(Math.min(Math.max(split.px, LIST_MIN), w - VIEW_MIN));
 		document.documentElement.style.setProperty('--fa-list', list + 'px');
 	}
 	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
@@ -2064,7 +2077,7 @@
 			const w = window.innerWidth;
 			const list = split.right ? w - e.clientX : e.clientX;
 			split.edge = list < LIST_MIN - 100 && !$('fa-viewer').hidden;
-			split.frac = Math.min(Math.max(list, LIST_MIN), w - VIEW_MIN) / w;
+			split.px = Math.min(Math.max(list, LIST_MIN), w - VIEW_MIN);
 			splitLayout();
 		});
 		const end = (e) => {
@@ -2080,7 +2093,7 @@
 			} else if (!moved) {
 				const now = Date.now();
 				if (now - lastTap < 350) {
-					split.frac = 0.4;   // double tap: as at first
+					split.px = Math.round(window.innerWidth * split.frac);   // double tap: as at first (40 % of the window now)
 					splitLayout();
 					lastTap = 0;
 				} else {
