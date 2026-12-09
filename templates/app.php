@@ -122,7 +122,9 @@ html { background: #242424; }
 			<button id="fa-back" type="button" class="fa-backbtn" aria-label="<?php p($tx('Back')); ?>" hidden>
 				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
 			</button>
-			<button id="fa-home" type="button" class="fa-brand" title="<?php p($tx('Start: all filters off, search field empty')); ?>"><svg aria-hidden="true"><use href="#fa-logo"/></svg><span>Fundus</span></button>
+			<button id="fa-account" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Account')); ?>">
+				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+			</button>
 			<label class="fa-search">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
 				<input id="fa-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -132,9 +134,6 @@ html { background: #242424; }
 			<button id="fa-filter-btn" type="button" class="fa-filterbtn" aria-label="<?php p($tx('Filter')); ?>">
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
 				<span id="fa-filter-count" class="fa-badge" hidden></span>
-			</button>
-			<button id="fa-account" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Account')); ?>">
-				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
 			</button>
 		</div>
 	</header>

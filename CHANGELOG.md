@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.64 — 2026-12-09
+- iPhone across: two columns (a touch device across, as soon as list and document fit side by side); the size is asked again shortly after start, as iOS may report it late.
+- Head: account button on the left, the Fundus sign left the head (B2); the field glides wider over account and filter while typing.
+- A search term too long for the narrow field shows shortened in the middle once typing ends.
+
 ## 1.1.2.63 — 2026-12-09
 - While typing, the search field widens over the filter and account buttons, which glide out to the right and back in when the search is sent or the keyboard closes.
 - The list of earlier searches is always as wide as the cards of the list.

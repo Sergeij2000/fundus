@@ -247,12 +247,16 @@ mark {
 .fa-search-row { display: flex; align-items: center; gap: 8px; }
 .fa-head .fa-search, .fa-head .fa-filterbtn, .fa-head .fa-backbtn { height: 44px; }
 .fa-head .fa-filterbtn, .fa-head .fa-backbtn { width: 44px; }
-.fa-head #fa-account { width: 40px; margin-right: -4px; }
+.fa-head #fa-account { width: 40px; margin-left: -6px; margin-right: -2px; }   /* left in the head (1.1.2.64, Jo: B2) */
 /* typing (1.1.2.63, Jo): the field takes the room of filter and account – they glide out to the right,
    and back in when the search is sent or the keyboard closes (the field loses the focus) */
 .fa-head .fa-filterbtn, .fa-head #fa-account { transition: width .26s ease, margin .26s ease, opacity .2s ease; }
-.fa-head.fa-typing .fa-filterbtn, .fa-head.fa-typing #fa-account { width: 0; min-width: 0; padding: 0; margin-left: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
-.fa-head.fa-typing #fa-account { margin-right: 0; }
+.fa-head.fa-typing .fa-filterbtn { width: 0; min-width: 0; padding: 0; margin-left: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
+.fa-head.fa-typing #fa-account { width: 0; min-width: 0; padding: 0; margin-left: 0; margin-right: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
+/* a term too long for the narrow field: shown shortened in the middle (1.1.2.64, Jo) – the field's own text hidden meanwhile */
+.fa-qshort { position: absolute; pointer-events: none; white-space: pre; overflow: hidden; color: var(--fa-ink); font-size: 17px; display: flex; align-items: center; }
+.fa-qshort[hidden] { display: none; }
+.fa-search input.fa-qhide { color: transparent; }
 /* the earlier searches: always as wide as the cards of the list, whatever the field's width */
 .fa-head .fa-search { position: static; }
 .fa-head .fa-search-row { position: relative; }

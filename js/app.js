@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.63';
+	const VERSION = '1.1.2.64';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1816,7 +1816,14 @@
 	function splitWanted() {
 		const w = window.innerWidth;
 		const hgt = window.innerHeight;
-		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600 && !!D.uid;
+		if (!D.uid || w <= hgt * 1.15) {
+			return false;
+		}
+		// a phone across (1.1.2.64, Jo): two columns as soon as list and document both fit beside each other
+		if (splitDevice() === 'touch' && w >= LIST_MIN + VIEW_MIN && hgt >= 300) {
+			return true;
+		}
+		return w >= 900 && Math.min(w, hgt) >= 600;
 	}
 	function splitDevice() {
 		return window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'desk';
@@ -2796,6 +2803,79 @@
 		window.scrollTo(0, window.scrollY + li.getBoundingClientRect().top - top - dy);
 	}
 
+	/*
+	 * The search term in the narrow field (1.1.2.64, Jo): when it does not fit while the field is not being
+	 * typed in, it shows shortened in the middle ("Elk Grove … 2019"). The field keeps the whole term; the
+	 * short form lies over it and lets taps through. Updated whenever the field's size or text changes.
+	 */
+	function qShortSetup() {
+		const inp = $('fa-q');
+		const row = inp.closest('.fa-search-row');
+		const el = document.createElement('span');
+		el.className = 'fa-qshort';
+		el.hidden = true;
+		el.setAttribute('aria-hidden', 'true');
+		row.appendChild(el);
+		const ctx = document.createElement('canvas').getContext('2d');
+		let raf = 0;
+		const draw = () => {
+			raf = 0;
+			const v = inp.value;
+			const avail = inp.clientWidth - 2;
+			const cs = getComputedStyle(inp);
+			ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+			const w = (t) => ctx.measureText(t).width;
+			if (document.activeElement === inp || !v || avail <= 0 || w(v) <= avail) {
+				el.hidden = true;
+				inp.classList.remove('fa-qhide');
+				return;
+			}
+			// the most characters that fit, half from the start and half from the end
+			let lo = 0, hi = v.length;
+			const cut = (n) => v.slice(0, Math.ceil(n / 2)).trimEnd() + ' … ' + v.slice(v.length - Math.floor(n / 2)).trimStart();
+			while (lo < hi) {
+				const mid = Math.ceil((lo + hi) / 2);
+				if (w(cut(mid)) <= avail) {
+					lo = mid;
+				} else {
+					hi = mid - 1;
+				}
+			}
+			el.textContent = cut(lo);
+			el.style.left = inp.offsetLeft + 'px';
+			el.style.top = inp.offsetTop + 'px';
+			el.style.width = inp.clientWidth + 'px';
+			el.style.height = inp.offsetHeight + 'px';
+			el.style.font = ctx.font;
+			el.hidden = false;
+			inp.classList.add('fa-qhide');
+		};
+		const soon = () => {
+			if (!raf) {
+				raf = requestAnimationFrame(draw);
+			}
+		};
+		// every way the term is set (a picked search, the start, a step back …): through the field's value
+		const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+		Object.defineProperty(inp, 'value', {
+			configurable: true,
+			get() {
+				return d.get.call(this);
+			},
+			set(v) {
+				d.set.call(this, v);
+				soon();
+			},
+		});
+		inp.addEventListener('focus', draw);
+		inp.addEventListener('blur', soon);
+		inp.addEventListener('input', soon);
+		if (window.ResizeObserver) {
+			new ResizeObserver(soon).observe(inp);   // the field gliding narrower, a turned device, two columns
+		}
+		window.addEventListener('resize', soon);
+		soon();
+	}
 	function qClearUi() {
 		$('fa-q-clear').hidden = $('fa-q').value === '';
 	}
@@ -8998,6 +9078,7 @@
 		// typing: the field widens over filter and account (CSS .fa-typing), narrower again on leaving it
 		$('fa-q').addEventListener('focus', () => document.querySelector('.fa-head').classList.add('fa-typing'));
 		$('fa-q').addEventListener('blur', () => document.querySelector('.fa-head').classList.remove('fa-typing'));
+		qShortSetup();
 		$('fa-q').addEventListener('input', () => {
 			if (syntax && syntax.isOpen()) {
 				qClearUi();
@@ -9042,6 +9123,12 @@
 		};
 		window.addEventListener('resize', splitSoon);
 		window.addEventListener('orientationchange', () => setTimeout(splitCheck, 250));
+		// iOS may report the window's size late when the app starts across (1.1.2.64, Jo): ask again shortly after
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', splitSoon);
+		}
+		window.addEventListener('pageshow', splitSoon);
+		[300, 1000, 2500].forEach((t) => setTimeout(splitCheck, t));
 		$('fa-viewer-full').addEventListener('click', () => splitMax(!split.max));
 		document.querySelector('.fa-viewer-titles').addEventListener('dragstart', viewerDragStart);
 		document.querySelectorAll('.fa-langseg button[data-side]').forEach((b) => b.addEventListener('click', () => {
@@ -9149,7 +9236,8 @@
 		$('fa-filter').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-filter')));
 		// the Fundus sign: back to the start – all filters off, the search field empty, no steps to go
 		// back (1.1.1.58, Jo)
-		$('fa-home').addEventListener('click', () => {
+		const home = $('fa-home');   // the Fundus sign left the head in 1.1.2.64 (Jo: B2) – kept for a later place
+		if (home) home.addEventListener('click', () => {
 			Object.assign(f, { q: '', type: TYPE_RESET, folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
 			$('fa-q').value = '';
 			// an open filter sheet (and its folder choice) closes too (1.1.2.14, Jo) – the search below
@@ -9174,7 +9262,10 @@
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"
 		// – filters off, sheet closed (1.1.2.14, Jo)
 		$('fa-filter').querySelector('.fa-backdrop').addEventListener('click', (e) => {
-			const r = $('fa-home').getBoundingClientRect();
+			if (!home) {
+				return;
+			}
+			const r = home.getBoundingClientRect();
 			if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
 				$('fa-home').click();
 			}
