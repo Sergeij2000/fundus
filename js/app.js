@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.59';
+	const VERSION = '1.1.2.60';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2222,8 +2222,118 @@
 	 */
 	function viewerStepIn() {
 		if (viewer.hit && !viewer.fromList && !$('fa-viewer').hidden && !viewer.leaving) {
-			viewer.prev.push({ h: viewer.hit, mode: viewer.mode });
+			viewer.prev.push({ h: viewer.hit, mode: viewer.mode, pos: viewerPosGet() });
 		}
+	}
+	/** Back one step: the file it came from, at the place it was read (1.1.2.60, Jo: a map from a long Markdown file). */
+	function viewerStepBack() {
+		const p = viewer.prev.pop();
+		openViewer(p.h, p.mode, true);
+		viewerPosSet(p.pos);
+	}
+	/** MiniMark's scroller and text in the viewer's frame (same origin), or null. */
+	function viewerMm() {
+		const fr = $('fa-viewer-frame').querySelector('iframe');
+		try {
+			const d = fr && fr.contentDocument;
+			const sc = d && d.getElementById('scroll');
+			const ed = d && d.getElementById('editor');
+			return sc && ed ? { d, sc, ed } : null;
+		} catch (e) {
+			return null;
+		}
+	}
+	/**
+	 * Where the reader is: in MiniMark the first block at the top and how far it is cut off (a picture
+	 * loading above still finds the same place); otherwise how far the viewer is scrolled.
+	 */
+	function viewerPosGet() {
+		if (viewer.mode === 'md') {
+			const m = viewerMm();
+			if (!m) {
+				return null;
+			}
+			const top = m.sc.getBoundingClientRect().top;
+			const kids = m.ed.children;
+			for (let i = 0; i < kids.length; i++) {
+				const r = kids[i].getBoundingClientRect();
+				if (r.bottom > top + 1) {
+					return { i, off: r.top - top, y: m.sc.scrollTop };
+				}
+			}
+			return { y: m.sc.scrollTop };
+		}
+		const box = $('fa-viewer-frame');
+		return box.scrollTop > 0 ? { top: box.scrollTop } : null;
+	}
+	/**
+	 * Back at that place: tried again while the file builds up (pictures, PDF pages) for a few seconds,
+	 * until it holds – and left alone as soon as the reader scrolls or types.
+	 */
+	function viewerPosSet(pos) {
+		if (!pos || (pos.y === 0 && !pos.i && !pos.off) || pos.top === 0) {
+			return;
+		}
+		const seq = viewer.seq;
+		const t0 = Date.now();
+		let n = 0, held = 0, stop = false, hooked = null;
+		const quit = () => {
+			stop = true;
+		};
+		const hook = (t) => {
+			if (t && hooked !== t) {
+				hooked = t;
+				['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((e) => t.addEventListener(e, quit, { passive: true, once: true }));
+			}
+		};
+		hook($('fa-viewer-frame'));
+		const tick = () => {
+			if (stop || seq !== viewer.seq || $('fa-viewer').hidden || n > 60 || Date.now() - t0 > 30000) {
+				return;   // tried for some seconds once the file is there (a slow start counts not)
+			}
+			let ok = false;
+			if (pos.top !== undefined) {
+				const box = $('fa-viewer-frame');
+				n++;
+				if (box.scrollHeight >= pos.top + box.clientHeight || n > 20) {
+					box.scrollTop = pos.top;
+					ok = Math.abs(box.scrollTop - pos.top) < 2;
+				}
+			} else {
+				const m = viewerMm();
+				if (m) {
+					hook(m.d);
+					const el = pos.i !== undefined ? m.ed.children[pos.i] : null;
+					if (el || m.ed.children.length > 1) {
+						n++;   // the text is there
+					}
+					if (el || pos.i === undefined) {
+						// MiniMark's reading mode holds the start until the reader takes over (a wheel, a touch …):
+						// tell it so, else it pulls the text back to the top (MiniMark is left unchanged)
+						try {
+							m.d.defaultView.dispatchEvent(new m.d.defaultView.WheelEvent('wheel', { deltaY: 0 }));
+						} catch (e) {
+							// an old browser: as before
+						}
+					}
+					if (el) {
+						const d = el.getBoundingClientRect().top - m.sc.getBoundingClientRect().top - pos.off;
+						if (Math.abs(d) > 1) {
+							m.sc.scrollTop += d;
+						}
+						ok = Math.abs(el.getBoundingClientRect().top - m.sc.getBoundingClientRect().top - pos.off) < 2;
+					} else if (pos.i === undefined && m.sc.scrollHeight >= pos.y + m.sc.clientHeight) {
+						m.sc.scrollTop = pos.y;
+						ok = Math.abs(m.sc.scrollTop - pos.y) < 2;
+					}
+				}
+			}
+			held = ok ? held + 1 : 0;
+			if (held < 6) {
+				setTimeout(tick, 150);   // about a second steady, at most nine
+			}
+		};
+		setTimeout(tick, 60);
 	}
 	/**
 	 * A web page inside the app (1.1.2.16): Nextcloud's own pages (same server) and the map of a photo's
@@ -4090,8 +4200,7 @@
 				return;
 			}
 			if (viewer.prev.length) {
-				const p = viewer.prev.pop();   // back to the file this one was opened from
-				openViewer(p.h, p.mode, true);
+				viewerStepBack();   // back to the file this one was opened from, at its place
 				return;
 			}
 			nav.viewer = false;
@@ -8152,8 +8261,7 @@
 			// two columns: back to the file this one was opened from, else the right side empties
 			const go = () => {
 				if (viewer.prev.length) {
-					const p = viewer.prev.pop();
-					openViewer(p.h, p.mode, true);
+					viewerStepBack();
 				} else {
 					closeViewerNow();
 				}

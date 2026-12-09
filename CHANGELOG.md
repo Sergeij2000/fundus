@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.60 — 2026-12-09
+- Back from a step (e.g. the map of a photo's place) returns to the place in the document where you were reading, not to its top – MiniMark files (block at the top) and the other viewers (scroll position).
+
 ## 1.1.2.59 — 2026-12-09
 - Two columns: a map, a page or another file opened from an open document (e.g. a photo's place link) is a step again – Back is shown there and returns to the document. Hidden only on the top level. One rule for every way (link, folder, file in Nextcloud, mail attachment).
 
