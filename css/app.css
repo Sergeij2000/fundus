@@ -958,7 +958,9 @@ mark {
 }
 
 .fa-pdf-zoom {
-	position: fixed;
+	/* inside the viewer (1.1.2.40, Jo: in two columns it stood in the middle of the window, not of the
+	   PDF) – the viewer is the box it is placed in */
+	position: absolute;
 	left: 50%;
 	bottom: calc(var(--fa-bottom) + 16px);
 	z-index: 16;

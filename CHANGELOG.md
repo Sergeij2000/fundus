@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.40 — 2026-12-09
+
+- Two columns: the page number of a PDF ("Page 6") sits in the middle of the viewer, not of the window.
+- A–Z lists while the server changes a lot (OCR running): the list jumped back to its top on the second automatic refresh – a refresh that found nothing new left the list's window wrongly marked. It stays where it is now; a letter picked stays picked.
+- The A–Z bar is placed with its own position value too (Safari on the Mac drew it only after resizing the window).
+
 ## 1.1.2.39 — 2026-12-09
 
 - Filter sheet (app): × at the top closes it; "Reset" is a dark red button at the end of the type buttons, at the right edge.

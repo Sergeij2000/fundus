@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.39';
+	const VERSION = '1.1.2.40';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -925,6 +925,9 @@
 			qLim = Math.min(100, Math.max(st.limit, st.offset - start));
 			st.startAt = start;
 		}
+		// what the window held before: a quiet refresh that changes nothing must leave it so (1.1.2.40, Jo:
+		// with OCR running the list jumped back to its top – the second refresh then asked from the start)
+		const offBefore = st.offset;
 		if (!append) {
 			st.offset = st.startAt;   // a window further down the list (A–Z bar, Back; 1.1.1.6)
 			st.startAt = 0;
@@ -980,6 +983,7 @@
 			}
 			setSearching(false);
 			if (quiet) {
+				st.offset = offBefore;
 				return;   // only a look whether something changed: the next change or return asks again
 			}
 			if (signedOut(e)) {
@@ -1027,6 +1031,7 @@
 			}
 		}
 		if (quiet && !append && st.shownKey === lastKey() && st.sig === listSig(withoutDeleted(data))) {
+			st.offset = offBefore;
 			return;   // the same as on screen: leave it be
 		}
 		const moved = qPos && data.offset !== st.base;
@@ -1504,7 +1509,11 @@
 	function azPlace() {
 		const head = document.querySelector('.fa-head');
 		if (azEl && head) {
-			azEl.style.setProperty('--fa-az-top', Math.max(0, head.getBoundingClientRect().bottom - Math.min(0, head.getBoundingClientRect().top)) + 8 + 'px');
+			const top = Math.max(0, head.getBoundingClientRect().bottom - Math.min(0, head.getBoundingClientRect().top)) + 8 + 'px';
+			azEl.style.setProperty('--fa-az-top', top);
+			// also as its own value (1.1.2.40, Jo: on the Mac the bar showed only after resizing the
+			// window – Safari did not draw it anew for the changed variable alone)
+			azEl.style.top = top;
 		}
 	}
 	window.addEventListener('resize', () => { if (azEl && !azEl.hidden) azPlace(); });
