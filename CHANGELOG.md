@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.23 — 2026-12-09
+
+- Mails can be deleted from the list with the same gesture as clips: drag the row to the left, tap the bin. The mail goes into the trash folder of the mail server (restorable there) and leaves Fundus at once. Switched on per user in the personal settings ("Mails can be deleted in the Fundus list", off at first). Fundus never deletes for good: a mail already in the trash folder, or a server without one, stays with a message. The trash folder is the one the server marks as such, otherwise found by its usual names (Trash, Papierkorb, Gelöscht, Deleted Items …).
+- OCR "Nextcloud kept no version of the original": the note now also says which versions Nextcloud listed and on which kind of storage the file lies, so the cause can be found.
+- Help: links in mails open in Fundus (the text still said "in the browser").
+
 ## 1.1.2.22 — 2026-12-09
 
 - iPad home screen app, an album with one song: the light strip below the music bar and the big player is now in their colour. The strip is a gap of iOS below the screen's fixed layers (the height of the home bar); 1.1.2.21 tried to reach into it from the bar and the player, but iOS draws nothing of them there. Now the page's ground under everything takes the colour of what is at the bottom. Not yet checked on a device.

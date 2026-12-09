@@ -1091,7 +1091,10 @@ class OcrService {
 						fclose($fh);
 					}
 				}
-				$this->halt($fileId, $owner, 'Nextcloud kept no version of the original – the original was put back, the file is unchanged', $tries + 1, (int)$now->getMTime(), $now);
+				// what Nextcloud had (1.1.2.23, Jo: "now and then"): the versions found and the kind of
+				// storage, so the cause shows on the admin page and in the log
+				$this->halt($fileId, $owner, 'Nextcloud kept no version of the original (' . $this->versionDiag($vm, $user, $now, $origSize)
+					. ') – the original was put back, the file is unchanged', $tries + 1, (int)$now->getMTime(), $now);
 				return;
 			}
 			$mtime = (int)$now->getMTime();
@@ -1183,6 +1186,30 @@ class OcrService {
 	}
 
 	/** A version of the file with the original's size, older than the current file? */
+	/** Versions Nextcloud lists for the file and where the file lies – for the error note. */
+	private function versionDiag(object $vm, object $user, File $file, int $origSize): string {
+		$sizes = [];
+		try {
+			foreach ($vm->getVersionsForFile($user, $file) as $v) {
+				$sizes[] = (int)$v->getSize();
+			}
+			$found = $sizes === [] ? 'no versions' : count($sizes) . ' versions, sizes ' . implode('/', array_slice($sizes, 0, 5)) . ', original ' . $origSize;
+		} catch (\Throwable $e) {
+			$found = 'versions unreadable: ' . $e->getMessage();
+		}
+		$where = '';
+		try {
+			$mount = $file->getMountPoint();
+			$type = method_exists($mount, 'getMountType') ? (string)$mount->getMountType() : '';
+			$where = '; storage ' . ($type !== '' ? $type : 'home') . ($file->getOwner() !== null && $file->getOwner()->getUID() !== $user->getUID() ? ', owner ' . $file->getOwner()->getUID() : '');
+			if ($file->getStorage()->instanceOfStorage('\\OCA\\Files_External\\Lib\\Storage\\SMB') || $type === 'external') {
+				$where .= ' – external storage keeps no versions';
+			}
+		} catch (\Throwable $e) {
+		}
+		return $found . $where;
+	}
+
 	private function originalKept(object $vm, object $user, File $file, int $origSize): bool {
 		try {
 			foreach ($vm->getVersionsForFile($user, $file) as $v) {

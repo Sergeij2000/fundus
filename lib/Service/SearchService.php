@@ -195,7 +195,11 @@ class SearchService {
 		return [$p, $note];
 	}
 
+	/** Mails may be deleted from the list (per search, read once). */
+	private ?bool $mailDel = null;
+
 	private function run(string $uid, array $p): array {
+		$this->mailDel = null;
 		$this->timing = [];
 		$favRev = PinService::rev();   // before the favourites are read (PinService::rev)
 		$this->pinned = $this->pins->of($uid);
@@ -452,7 +456,9 @@ class SearchService {
 			];
 			if (($d['kind'] ?? '') === MailService::KIND) {
 				// a mail (1.1.1.120): its sender for the list; the path is "/<account>/<folder>/<uid>"
-				$hits[count($hits) - 1]['mail'] = ['from' => (string)($d['note'] ?? ''), 'att' => ($d['thumb'] ?? '') === MailService::ATT];
+				// del: the user lets mails be deleted from the list (1.1.2.23, personal settings)
+				$this->mailDel ??= \OCP\Server::get(\OCP\IConfig::class)->getUserValue($uid, 'fundus', 'mail_delete', '0') === '1';
+				$hits[count($hits) - 1]['mail'] = ['from' => (string)($d['note'] ?? ''), 'att' => ($d['thumb'] ?? '') === MailService::ATT, 'del' => $this->mailDel];
 				$hits[count($hits) - 1]['why'] = null;
 			}
 		}

@@ -826,7 +826,16 @@
         "Load pictures from the internet ({n})": "Bilder aus dem Internet laden ({n})",
         "The sender then learns that you opened the mail.": "Der Absender erfährt dann, dass du die Mail geöffnet hast.",
         "Load pictures from the internet in mails at once": "Bilder aus dem Internet in Mails sofort laden",
-        "The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.": "Der Absender erfährt dann, dass du die Mail geöffnet hast (nicht aber dein Gerät oder deinen Ort – Fundus holt die Bilder). Aus: Ein Knopf in der Mail lädt sie."
+        "The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.": "Der Absender erfährt dann, dass du die Mail geöffnet hast (nicht aber dein Gerät oder deinen Ort – Fundus holt die Bilder). Aus: Ein Knopf in der Mail lädt sie.",
+        "Delete mail?": "Mail löschen?",
+        "The mail server has no trash folder – the mail stays.": "Der Mailserver hat keinen Papierkorb – die Mail bleibt.",
+        "The mail is already in the trash folder of the mail server – delete it for good in your mail program.": "Die Mail liegt schon im Papierkorb des Mailservers – endgültig löschen kannst du sie in deinem Mailprogramm.",
+        "Deleting mails is switched off in the personal settings.": "Das Löschen von Mails ist in den persönlichen Einstellungen ausgeschaltet.",
+        "“{name}” is in the trash folder of the mail server.": "„{name}“ liegt im Papierkorb des Mailservers.",
+        "{n} mails are in the trash folder of the mail server.": "{n} Mails liegen im Papierkorb des Mailservers.",
+        "{n} entries are in the trash.": "{n} Einträge liegen im Papierkorb.",
+        "Mails can be deleted in the Fundus list": "Mails in der Fundus-Liste löschen erlauben",
+        "Drag a mail in the list to the left, as a clip. It goes into the trash folder of the mail server and is restorable there. A mail already in the trash folder stays – delete it for good in your mail program.": "Eine Mail in der Liste nach links ziehen, wie einen Clip. Sie kommt in den Papierkorb des Mailservers und lässt sich dort wiederherstellen. Eine Mail, die schon im Papierkorb liegt, bleibt – endgültig löschen kannst du sie in deinem Mailprogramm."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

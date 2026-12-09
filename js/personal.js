@@ -592,6 +592,19 @@
 				msg.textContent = t('Could not be saved.');
 			}
 		});
+		// mails may be deleted from the list (1.1.2.23): into the mail server's trash
+		const del = document.getElementById('fundus-mail-delete');
+		del.addEventListener('change', async () => {
+			msg.textContent = t('Saving …');
+			try {
+				const back = await call('prefs', { delete: del.checked });
+				del.checked = !!back.delete;
+				msg.textContent = t('Saved');
+			} catch (e) {
+				del.checked = !del.checked;
+				msg.textContent = t('Could not be saved.');
+			}
+		});
 		// which view a mail opens in (1.1.1.131)
 		const view = document.getElementById('fundus-mail-view');
 		view.dataset.saved = view.value;

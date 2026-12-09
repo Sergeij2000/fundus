@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.22';
+	const VERSION = '1.1.2.23';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1642,8 +1642,9 @@
 		}
 		li.appendChild(b);
 		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
-		if (h.type === 'clip' && window.FundusSwipe && D.uid) {
-			window.FundusSwipe(li, b, { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel'), onDelete: () => deleteClip(h) });
+		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		if (window.FundusSwipe && D.uid && window.FundusMail.deletable(h)) {
+			window.FundusSwipe(li, b, Object.assign(window.FundusMail.swipeWords(h, tr), { onDelete: () => deleteClip(h) }));
 		}
 		return li;
 	}
@@ -1677,12 +1678,12 @@
 		while (delQ.list.length) {
 			const h = delQ.list.shift();
 			try {
-				await deleteFile(h);
+				await (h.mail ? apiPost('/api/mail/delete', { id: h.fileId }) : deleteFile(h));
 				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
 				delQ.done.push(h);
 			} catch (err) {
 				justDeleted.delete(h.path);
-				toast(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + err.message }));
+				toast(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
 				search(false);   // back into the list
 			}
 		}
@@ -1691,7 +1692,7 @@
 		setTimeout(refreshIfPending, 3100);   // a change held back meanwhile: now
 		const n = delQ.done.length;
 		if (n) {
-			toast(n === 1 ? tr('“{name}” is in the trash bin.', { name: delQ.done[0].title || delQ.done[0].name }) : tr('{n} clips are in the trash bin.', { n }));
+			toast(window.FundusMail.doneText(delQ.done, tr));
 			delQ.done = [];
 		}
 	}

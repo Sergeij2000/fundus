@@ -762,6 +762,71 @@ class MailService {
 		];
 	}
 
+	// ------------------------------------------------------------------ deleting (1.1.2.23)
+
+	/** Mails may be deleted from the list (personal settings, off at first). */
+	public function deleteAllowed(string $uid): bool {
+		return $this->config->getUserValue($uid, 'fundus', 'mail_delete', '0') === '1';
+	}
+
+	public function setDeleteAllowed(string $uid, bool $on): void {
+		$this->config->setUserValue($uid, 'fundus', 'mail_delete', $on ? '1' : '0');
+	}
+
+	/** Names a trash folder goes by when the server does not mark it (\Trash). */
+	private const TRASH_NAMES = ['trash', 'papierkorb', 'deleted items', 'deleted messages', 'deleted',
+		'gelöschte elemente', 'gelöschte objekte', 'gelöscht', 'corbeille', 'papelera', 'cestino', 'prullenbak'];
+
+	/** The account's trash folder (raw name), or null. */
+	private function trashFolder(ImapClient $c): ?string {
+		$folders = $c->folders();
+		foreach ($folders as $f) {
+			if (in_array('\\trash', $f['flags'], true)) {
+				return $f['raw'];
+			}
+		}
+		foreach (self::TRASH_NAMES as $want) {
+			foreach ($folders as $f) {
+				$parts = $f['delim'] !== '' ? explode($f['delim'], $f['name']) : [$f['name']];
+				if (mb_strtolower(trim((string)end($parts)), 'UTF-8') === $want && !in_array('\\noselect', $f['flags'], true)) {
+					return $f['raw'];
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Deletes one mail (1.1.2.23, Jo): on the mail server it goes into the trash folder, in Fundus it
+	 * leaves the index. Never deleted for good: no trash folder, or the mail already in it → refused.
+	 * Only the user's own mails, only with the personal setting on.
+	 */
+	public function trash(string $uid, int $fileId): array {
+		if (!$this->deleteAllowed($uid)) {
+			throw new \InvalidArgumentException('mail delete off');
+		}
+		[$row, $a] = $this->mailRow($uid, $fileId);
+		$c = $this->connect($a);
+		try {
+			$trash = $this->trashFolder($c);
+			if ($trash === null) {
+				throw new \InvalidArgumentException('no trash folder');
+			}
+			if ($trash === (string)$row['folder']) {
+				throw new \InvalidArgumentException('already in trash');
+			}
+			$c->select((string)$row['folder']);
+			if ($c->fetchMeta([(int)$row['uid']]) !== []) {
+				$c->moveUid((int)$row['uid'], $trash);
+			}
+			// gone on the server already: only out of the index
+		} finally {
+			$c->close();
+		}
+		$this->removeMails([$fileId - self::BASE]);
+		return ['ok' => true, 'trash' => ImapClient::decodeUtf7($trash)];
+	}
+
 	// ------------------------------------------------------------------ pictures (1.1.1.125)
 
 	/** Pictures from the internet without asking (personal settings, off at first). */

@@ -1028,6 +1028,43 @@
 			doc.body.insertAdjacentHTML('afterbegin', head);
 			return { name: m.subject || 'Mail', html: '<!DOCTYPE html>' + doc.documentElement.outerHTML };
 		},
+		/** Swipe to delete (1.1.2.23): the same gesture as for clips, with its own words. */
+		swipeWords(h, tr) {
+			return h.mail
+				? { label: tr('Delete'), ask: tr('Delete mail?'), cancel: tr('Cancel') }
+				: { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel') };
+		},
+		/** May this row be deleted by swiping: a clip, or a mail when the user allows it. */
+		deletable(h) {
+			return h.type === 'clip' || !!(h.mail && h.mail.del);
+		},
+		/** Why a mail could not be deleted, in words for people. */
+		trashError(err, tr) {
+			const s = String(err && err.message ? err.message : err || '');
+			if (/no trash folder/.test(s)) {
+				return tr('The mail server has no trash folder – the mail stays.');
+			}
+			if (/already in trash/.test(s)) {
+				return tr('The mail is already in the trash folder of the mail server – delete it for good in your mail program.');
+			}
+			if (/mail delete off/.test(s)) {
+				return tr('Deleting mails is switched off in the personal settings.');
+			}
+			return FundusMail.error(err, tr);
+		},
+		/** The message after deleting: clips are in Nextcloud's trash bin, mails in the mail server's. */
+		doneText(done, tr) {
+			const mails = done.filter((h) => h.mail).length;
+			const n = done.length;
+			if (n === 1) {
+				const name = done[0].title || done[0].name;
+				return mails ? tr('“{name}” is in the trash folder of the mail server.', { name }) : tr('“{name}” is in the trash bin.', { name });
+			}
+			if (mails === n) {
+				return tr('{n} mails are in the trash folder of the mail server.', { n });
+			}
+			return mails ? tr('{n} entries are in the trash.', { n }) : tr('{n} clips are in the trash bin.', { n });
+		},
 		/** The message the server gave for a failed fetch, in words for people. */
 		error(err, tr) {
 			const s = String(err && err.message ? err.message : err || '');

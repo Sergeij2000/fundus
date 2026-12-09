@@ -128,6 +128,33 @@ class ImapClient {
 		return $out;
 	}
 
+	/** Opens a mailbox for changes (1.1.2.23: moving a mail into the trash). */
+	public function select(string $raw): void {
+		$this->command('SELECT ' . $this->quote($raw));
+	}
+
+	/** Whether the server offers an extension (MOVE, UIDPLUS …). */
+	public function has(string $cap): bool {
+		return isset($this->caps[strtoupper($cap)]);
+	}
+
+	/**
+	 * Moves one message of the selected mailbox into another (1.1.2.23). With MOVE in one step;
+	 * without it a copy, then the original is marked deleted and – with UIDPLUS – removed alone
+	 * (a plain EXPUNGE would also remove other mails a client has only marked).
+	 */
+	public function moveUid(int $uid, string $toRaw): void {
+		if ($this->has('MOVE')) {
+			$this->command('UID MOVE ' . $uid . ' ' . $this->quote($toRaw));
+			return;
+		}
+		$this->command('UID COPY ' . $uid . ' ' . $this->quote($toRaw));
+		$this->command('UID STORE ' . $uid . ' +FLAGS.SILENT (\\Deleted)');
+		if ($this->has('UIDPLUS')) {
+			$this->command('UID EXPUNGE ' . $uid);
+		}
+	}
+
 	/**
 	 * @return int[] the message UIDs of the opened mailbox, ascending – without those marked deleted
 	 * (1.1.1.139: a mail deleted in a client that only marks it leaves Fundus at once, not only when

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.22';
+	const VERSION = '1.1.2.23';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1284,8 +1284,9 @@
 		// no star at the right edge any more (1.1.1.81, Jo): the star on the picture does it, for albums too
 		li.appendChild(a);
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
-		if (h.type === 'clip' && window.FundusSwipe) {
-			window.FundusSwipe(li, a, { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel'), onDelete: () => deleteClip(h) });
+		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		if (window.FundusSwipe && window.FundusMail.deletable(h)) {
+			window.FundusSwipe(li, a, Object.assign(window.FundusMail.swipeWords(h, tr), { onDelete: () => deleteClip(h) }));
 		}
 		return li;
 	}
@@ -1336,12 +1337,12 @@
 		while (delQ.list.length) {
 			const h = delQ.list.shift();
 			try {
-				await deleteFile(h);
+				await (h.mail ? api('/api/mail/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : deleteFile(h));
 				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
 				delQ.done.push(h);
 			} catch (err) {
 				justDeleted.delete(h.path);
-				notice(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + err.message }));
+				notice(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
 				search(false);   // back into the list
 			}
 		}
@@ -1349,7 +1350,7 @@
 		delQ.last = Date.now();
 		const n = delQ.done.length;
 		if (n) {
-			notice(n === 1 ? tr('“{name}” is in the trash bin.', { name: delQ.done[0].title || delQ.done[0].name }) : tr('{n} clips are in the trash bin.', { n }));
+			notice(window.FundusMail.doneText(delQ.done, tr));
 			delQ.done = [];
 		}
 	}

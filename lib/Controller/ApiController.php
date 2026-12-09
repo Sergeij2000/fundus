@@ -295,6 +295,12 @@ class ApiController extends Controller {
 		return $this->mailCall(fn ($uid, $mail) => $mail->test($uid, $p));
 	}
 
+	/** Deletes one mail: into the mail server's trash, out of the index (1.1.2.23). */
+	#[NoAdminRequired]
+	public function deleteMail(int $id = 0): JSONResponse {
+		return $this->mailCall(fn ($uid, $mail) => $mail->trash($uid, $id));
+	}
+
 	/** One mail for display, fetched from the mail server now (only the user's own). */
 	#[NoAdminRequired]
 	public function mailMessage(int $id = 0): JSONResponse {
@@ -381,14 +387,18 @@ class ApiController extends Controller {
 	public function setMailPrefs(): JSONResponse {
 		$images = $this->request->getParam('images', null);
 		$view = $this->request->getParam('view', null);
-		return $this->mailCall(function ($uid, $mail) use ($images, $view) {
+		$del = $this->request->getParam('delete', null);
+		return $this->mailCall(function ($uid, $mail) use ($images, $view, $del) {
+			if ($del !== null) {
+				$mail->setDeleteAllowed($uid, filter_var($del, FILTER_VALIDATE_BOOLEAN));   // 1.1.2.23
+			}
 			if ($images !== null) {
 				$mail->setImagesAuto($uid, filter_var($images, FILTER_VALIDATE_BOOLEAN));
 			}
 			if ($view !== null) {
 				$mail->setView($uid, (string)$view);   // HTML or text first (1.1.1.131)
 			}
-			return ['images' => $mail->imagesAuto($uid), 'view' => $mail->view($uid)];
+			return ['images' => $mail->imagesAuto($uid), 'view' => $mail->view($uid), 'delete' => $mail->deleteAllowed($uid)];
 		});
 	}
 

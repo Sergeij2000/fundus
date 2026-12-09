@@ -81,6 +81,8 @@ $o = $_['ocr'];
 			<em class="fundus-admin-hint"><?php p($l->t('Switch any time in the mail with “HTML | Text”.')); ?></em></p>
 		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-mail-images"<?php if (!empty($_['mailImages'])) { ?> checked<?php } ?>><label for="fundus-mail-images"><?php p($l->t('Load pictures from the internet in mails at once')); ?></label><br>
 			<em class="fundus-admin-hint"><?php p($l->t('The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.')); ?></em></p>
+		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-mail-delete"<?php if (!empty($_['mailDelete'])) { ?> checked<?php } ?>><label for="fundus-mail-delete"><?php p($l->t('Mails can be deleted in the Fundus list')); ?></label><br>
+			<em class="fundus-admin-hint"><?php p($l->t('Drag a mail in the list to the left, as a clip. It goes into the trash folder of the mail server and is restorable there. A mail already in the trash folder stays – delete it for good in your mail program.')); ?></em></p>
 		<p id="fundus-mail-msg" class="fundus-admin-msg" aria-live="polite"></p>
 	</div>
 	<?php } ?>
