@@ -219,7 +219,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 
 - Ist die Erkennung fehlgeschlagen, steht in der Liste ein rotes **OCR** mit „fehlgeschlagen“; zeigst du darauf, erscheint der Grund. Die Datei bleibt unverändert, die übrigen PDFs laufen weiter.
 - Sah das Ergebnis nicht stimmig aus (fast leer, andere Seitenzahl, unlesbar – kleiner als das Original ist dagegen normal), liegt es zum Ansehen neben der Datei: aus „Scan.pdf“ wird „Scan.ocrmypdf\_error.pdf“. Es verschwindet, sobald das PDF später erkannt wird.
-- Nur wenn Nextcloud das Original nicht aufbewahren konnte oder das Speichern scheiterte, hält die Erkennung für alle an – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und Link zum Ordner.
+- Findet Fundus das Original nach dem Ersetzen nicht im Versionsverlauf, legt es das Original zurück, markiert nur dieses PDF als fehlgeschlagen und macht weiter. Für alle hält die Erkennung erst an, wenn das dreimal hintereinander passiert, wenn das Zurücklegen scheitert oder wenn das Speichern scheitert – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und Link zum Ordner.
 
 <a id="fh-mail"></a>
 

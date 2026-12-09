@@ -1099,12 +1099,25 @@ class OcrService {
 				// storage, so the cause shows on the admin page and in the log
 				$back = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
 				$ok = $back instanceof File && (int)$back->getSize() === $origSize;
-				$this->halt($fileId, $owner, 'Nextcloud kept no version of the original (' . $this->versionDiag($vm, $user, $now, $origSize)
-					. ') – ' . ($ok ? 'the original was put back, the file is unchanged' : 'putting the original back FAILED – look at the version history'),
-					$tries + 1, $back instanceof File ? (int)$back->getMTime() : 0, $back);
+				$why = 'Nextcloud kept no version of the original (' . $this->versionDiag($vm, $user, $now, $origSize)
+					. ') – ' . ($ok ? 'the original was put back, the file is unchanged' : 'putting the original back FAILED – look at the version history');
+				// Only this PDF fails, OCR goes on (1.1.2.27, Jo: "every time OCR stops") – the original
+				// is back in place. OCR stops only if putting back failed, or after 3 such PDFs in a
+				// row (then something is wrong with the versions in general).
+				$row = (int)$this->config->getAppValue('fundus', 'ocr_nover', '0') + 1;
+				$this->config->setAppValue('fundus', 'ocr_nover', (string)$row);
+				if (!$ok || $row >= 3) {
+					$this->config->setAppValue('fundus', 'ocr_nover', '0');
+					$this->halt($fileId, $owner, $why . ($ok ? ' (' . $row . ' PDFs in a row)' : ''), $tries + 1, $back instanceof File ? (int)$back->getMTime() : 0, $back);
+					return;
+				}
+				$this->setState($fileId, self::ST_FAILED, mb_substr($why, 0, 250), $tries + 1, $back instanceof File ? (int)$back->getMTime() : 0);
+				$rel = (string)$this->root->getUserFolder($owner)->getRelativePath($back->getPath());
+				$this->logger->warning('Fundus OCR: ' . $owner . ':' . $rel . ': ' . $why, ['app' => 'fundus']);
 				return;
 			}
 			$mtime = (int)$now->getMTime();
+			$this->config->setAppValue('fundus', 'ocr_nover', '0');   // a PDF with its original kept: the count starts anew
 			$this->setState($fileId, self::ST_DONE, null, $tries + 1, $mtime);
 			$this->noteSpeed($fileId);
 			$this->dropBad($now);
@@ -1231,9 +1244,9 @@ class OcrService {
 			}
 			try {
 				foreach ($vm->getVersionsForFile($user, $file) as $v) {
-					if ((int)$v->getTimestamp() === (int)$file->getMTime()) {
-						continue;   // the file as it is now
-					}
+					// every listed version by its content – also one dated like the file now (1.1.2.27,
+					// Jo: "1 version, size of the original" was passed over); the file as it is now has
+					// the OCR result, so its content never matches the original
 					$fh = null;
 					try {
 						$fh = method_exists($vm, 'read') ? $vm->read($v) : null;
@@ -1249,8 +1262,8 @@ class OcrService {
 						}
 						continue;
 					}
-					// not readable here: the original's date or its size
-					if ((int)$v->getTimestamp() === $origMtime || (int)$v->getSize() === $size) {
+					// not readable here: the original's date or its size (not the entry of the file now)
+					if ((int)$v->getTimestamp() !== (int)$file->getMTime() && ((int)$v->getTimestamp() === $origMtime || (int)$v->getSize() === $size)) {
 						return true;
 					}
 				}

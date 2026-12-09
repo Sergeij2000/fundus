@@ -747,6 +747,10 @@
 						b.style.transform = '';
 						b.style.width = '';
 						html.style.overflowX = '';
+						// the frame never scrolls on its own (1.1.2.27, Jo: on the iPhone the head stayed and
+						// the end of the mail could not be reached – the frame had scrolled inside itself
+						// after its content grew): it is as tall as its content, the view scrolls
+						html.style.overflowY = 'hidden';
 						const avail = fr.clientWidth;
 						const w = Math.max(html.scrollWidth, b.scrollWidth);
 						const h = html.scrollHeight;
@@ -787,7 +791,48 @@
 						// the frame is gone
 					}
 				};
+				// The frame takes its height as soon as the mail's text is there – not only when every
+				// picture has loaded ("load" can take seconds; meanwhile the frame was 200 px high and
+				// scrolled inside itself: the header stayed, the end could not be reached – 1.1.2.27, Jo).
+				// Any later growth (pictures, fonts, tables laid out late): the frame follows.
+				let watched = null;
+				const watch = () => {
+					try {
+						const d = fr.contentDocument;
+						if (!d || !d.body || d === watched || !/srcdoc/.test(d.URL)) {
+							return !!d && d === watched;
+						}
+						watched = d;
+						fit();
+						if (window.ResizeObserver) {
+							new ResizeObserver(refit).observe(d.body);
+						}
+						if (d.fonts && d.fonts.ready) {
+							d.fonts.ready.then(refit, () => {});
+						}
+						// a mail made smaller to fit keeps its full height inside: it must never be
+						// scrolled there (the page around it scrolls)
+						d.defaultView.addEventListener('scroll', () => {
+							const se = d.scrollingElement;
+							if (se && (se.scrollTop || se.scrollLeft)) {
+								se.scrollTop = 0;
+								se.scrollLeft = 0;
+							}
+						});
+						return true;
+					} catch (e) {
+						return false;
+					}
+				};
+				let early = 0;
+				const watchEarly = () => {
+					if (!watch() && fr.isConnected && ++early < 200) {
+						setTimeout(watchEarly, 50);
+					}
+				};
+				setTimeout(watchEarly, 0);
 				fr.addEventListener('load', () => {
+					watch();
 					try {
 						fr.contentDocument.querySelectorAll('img').forEach((i) => i.addEventListener('load', refit));
 					} catch (e) {

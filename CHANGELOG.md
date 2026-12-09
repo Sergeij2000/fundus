@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.27 — 2026-12-09
+
+- OCR: "Nextcloud kept no version of the original" although the one version listed had the original's size. Fundus now compares every listed version by its content, also one dated like the file now. If the original is really not found, only this PDF is marked as failed (the original is put back) and OCR goes on; it stops for everyone only after three such PDFs in a row or when putting back fails.
+- Mails in HTML (iPhone, Safari on the Mac): the header did not scroll along at times and the end of the mail could not be reached, or the header went away only halfway – the mail's frame scrolled inside itself. It got its height only when every picture had loaded (until then 200 px), and a mail made smaller to fit kept its full height inside. Now the frame takes its height as soon as the text is there, follows every later change, and never scrolls on its own.
+
 ## 1.1.2.26 — 2026-12-09
 
 - Spam: each mail account can have a spam folder (personal settings, in the account's form; "Fetch folder list" offers all folders, the server's own spam folder is suggested). Then a mail in the list can be dragged to the right: an orange button with a shield appears on the left, asks "Move mail to spam?", and the mail moves into that folder on the mail server and leaves the list. Works without the permission to delete; a mail already in the spam folder has no swipe to the right. App and Nextcloud page alike, also with two fingers on the trackpad.

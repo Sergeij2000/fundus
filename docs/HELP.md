@@ -219,7 +219,7 @@ Scanned PDFs (pictures without text) are at first found only by their name and f
 
 - If recognition failed, the list shows a red **OCR** with “failed”; point at it for the reason. The file stays unchanged and the other PDFs go on.
 - If the result did not look right (almost empty, other page count, unreadable – smaller than the original is normal), it lies beside the file for you to look at: “Scan.pdf” becomes “Scan.ocrmypdf\_error.pdf”. It goes once the PDF is recognised later.
-- Only when Nextcloud could not keep the original or saving failed does recognition stop for all, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link to their folder.
+- If Fundus cannot find the original in the version history after replacing, it puts the original back, marks only this PDF as failed and goes on. Recognition stops for all only when that happens three times in a row, when putting back fails or when saving fails, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link to their folder.
 
 <a id="fh-mail"></a>
 
