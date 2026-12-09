@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.62 — 2026-12-09
+- The list's head is one row now – Fundus sign (tap: filters back to start), search, filter, account – and exactly as high as the viewer's head; in two columns both heads form one dark band, the dividing line starts below it.
+- Help: the head; Back from a map returns to the document at the place read.
+
 ## 1.1.2.61 — 2026-12-09
 - MiniMark 1.4.4.5 included.
 - The reading place in a Markdown file is now asked from MiniMark (getPos) before a step out, and handed back on return (setPos) – it holds while pictures load, also when the file was opened with search words. The interim workaround of 1.1.2.60 is gone.

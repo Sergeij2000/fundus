@@ -21,6 +21,7 @@
 	   heads' title and buttons move down out of it, their colour still runs up behind the clock
 	   (1.1.0.27); 0 without a status bar inset (computer, iPad without one) */
 	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
+	--fa-headh: calc(var(--fa-top) + var(--fa-topgap) + 58px);   /* list head and viewer head alike (1.1.2.62) */
 	--fa-bottom: env(safe-area-inset-bottom, 0px);
 	color-scheme: light;
 }
@@ -194,16 +195,12 @@ mark {
 	z-index: 5;
 	background: var(--fa-head);
 	color: #ffffff;
-	padding: calc(var(--fa-top) + var(--fa-topgap) + 10px) 16px 14px;
+	/* one row (1.1.2.62, Jo: B1) – logo, search, filter, account – as high as the viewer's head */
+	min-height: var(--fa-headh);
+	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 12px 8px 14px;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-}
-
-.fa-head-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 }
 
 .fa-brand {
@@ -227,6 +224,8 @@ mark {
 .fa-brand:focus-visible svg { transform: scale(1.18); }
 
 .fa-brand svg { width: 28px; height: 28px; }
+.fa-head .fa-brand { flex-shrink: 0; padding: 0 4px 0 0; }
+.fa-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the name only for screen readers */
 /* Back, left of the search field: only while there is a step to go back to */
 .fa-backbtn {
 	width: 46px;
@@ -245,7 +244,10 @@ mark {
 .fa-progress:focus:not(:focus-visible),
 .fa-hit:focus:not(:focus-visible) { outline: none; }
 
-.fa-search-row { display: flex; gap: 8px; }
+.fa-search-row { display: flex; align-items: center; gap: 8px; }
+.fa-head .fa-search, .fa-head .fa-filterbtn, .fa-head .fa-backbtn { height: 44px; }
+.fa-head .fa-filterbtn, .fa-head .fa-backbtn { width: 44px; }
+.fa-head #fa-account { width: 40px; margin-right: -4px; }
 
 .fa-search {
 	flex: 1;
@@ -787,6 +789,7 @@ mark {
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	min-height: var(--fa-headh);
 	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 6px 8px;
 	background: var(--fa-head);
 	color: #ffffff;
@@ -2364,6 +2367,8 @@ body.fa-split .fa-split-empty svg { opacity: .35; }
 body.fa-split .fa-split-bar { position: fixed; top: 0; bottom: 0; left: calc(var(--fa-bar) - 6px); width: 13px; z-index: 16;
 	display: block; cursor: col-resize; touch-action: none; }
 .fa-split-bar > span { position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--fa-ctl-line, #d6d4ce); }
+/* beside the two heads the line is head-coloured: one dark band across both columns (1.1.2.62) */
+body.fa-split .fa-split-bar:not(:hover):not(.fa-dragging) > span { background: linear-gradient(var(--fa-head) var(--fa-headh), var(--fa-ctl-line, #d6d4ce) var(--fa-headh)); }
 .fa-split-bar::after { content: ''; position: absolute; top: 50%; left: 3px; width: 7px; height: 44px; margin-top: -22px; border-radius: 4px;
 	background: #b9b7b0; opacity: .8; }
 .fa-split-bar:hover > span, .fa-split-bar.fa-dragging > span { background: var(--fa-gold-dark); width: 3px; left: 5px; }
