@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.24 — 2026-12-09
+
+- OCR stopped with "Nextcloud kept no version of the original" although the original was in the version history (Jo's screenshot: initial version 488 KB, current 423 KB). Fundus now finds the original by its content (not only by its size) and looks up to three times, as Nextcloud may list a new version a moment late. Only if the original is really missing does OCR stop.
+- When the original has to be put back, Fundus waits a second first – in the same second Nextcloud took both writes for one version, and the file stayed the OCR result although the note said otherwise. Afterwards Fundus checks the file's size and says plainly if putting back failed.
+
 ## 1.1.2.23 — 2026-12-09
 
 - Mails can be deleted from the list with the same gesture as clips: drag the row to the left, tap the bin. The mail goes into the trash folder of the mail server (restorable there) and leaves Fundus at once. Switched on per user in the personal settings ("Mails can be deleted in the Fundus list", off at first). Fundus never deletes for good: a mail already in the trash folder, or a server without one, stays with a message. The trash folder is the one the server marks as such, otherwise found by its usual names (Trash, Papierkorb, Gelöscht, Deleted Items …).

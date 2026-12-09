@@ -1082,7 +1082,11 @@ class OcrService {
 				return;
 			}
 			// is the original in the version list? If not, it is put back and OCR stops
-			if (!$this->originalKept($vm, $user, $now, $origSize)) {
+			if (!$this->originalKept($vm, $user, $now, $orig, $mtime)) {
+				// a second later, so the putting back gets its own date: in the same second Nextcloud
+				// took it for the same version and kept none of it (1.1.2.24, Jo: the file stayed the
+				// OCR result although the note said the original was put back)
+				sleep(1);
 				$fh = fopen($orig, 'rb');
 				try {
 					$now->putContent($fh);
@@ -1093,8 +1097,11 @@ class OcrService {
 				}
 				// what Nextcloud had (1.1.2.23, Jo: "now and then"): the versions found and the kind of
 				// storage, so the cause shows on the admin page and in the log
+				$back = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
+				$ok = $back instanceof File && (int)$back->getSize() === $origSize;
 				$this->halt($fileId, $owner, 'Nextcloud kept no version of the original (' . $this->versionDiag($vm, $user, $now, $origSize)
-					. ') – the original was put back, the file is unchanged', $tries + 1, (int)$now->getMTime(), $now);
+					. ') – ' . ($ok ? 'the original was put back, the file is unchanged' : 'putting the original back FAILED – look at the version history'),
+					$tries + 1, $back instanceof File ? (int)$back->getMTime() : 0, $back);
 				return;
 			}
 			$mtime = (int)$now->getMTime();
@@ -1210,15 +1217,46 @@ class OcrService {
 		return $found . $where;
 	}
 
-	private function originalKept(object $vm, object $user, File $file, int $origSize): bool {
-		try {
-			foreach ($vm->getVersionsForFile($user, $file) as $v) {
-				if ((int)$v->getSize() === $origSize && (int)$v->getTimestamp() !== (int)$file->getMTime()) {
-					return true;
-				}
+	/**
+	 * Is the original among the file's versions? Compared by content (1.1.2.24, Jo: the original was
+	 * in the version history, yet the size check missed it), else by the original's date and size.
+	 * Nextcloud may write the version list a moment late: looked at up to three times.
+	 */
+	private function originalKept(object $vm, object $user, File $file, string $orig, int $origMtime): bool {
+		$hash = (string)hash_file('sha256', $orig);
+		$size = (int)filesize($orig);
+		for ($i = 0; $i < 3; $i++) {
+			if ($i > 0) {
+				sleep(1);
 			}
-		} catch (\Throwable $e) {
-			$this->logger->warning('Fundus OCR: versions could not be read: ' . $e->getMessage(), ['app' => 'fundus']);
+			try {
+				foreach ($vm->getVersionsForFile($user, $file) as $v) {
+					if ((int)$v->getTimestamp() === (int)$file->getMTime()) {
+						continue;   // the file as it is now
+					}
+					$fh = null;
+					try {
+						$fh = method_exists($vm, 'read') ? $vm->read($v) : null;
+					} catch (\Throwable $e) {
+						$fh = null;
+					}
+					if (is_resource($fh)) {
+						$ctx = hash_init('sha256');
+						hash_update_stream($ctx, $fh);
+						fclose($fh);
+						if (hash_final($ctx) === $hash) {
+							return true;
+						}
+						continue;
+					}
+					// not readable here: the original's date or its size
+					if ((int)$v->getTimestamp() === $origMtime || (int)$v->getSize() === $size) {
+						return true;
+					}
+				}
+			} catch (\Throwable $e) {
+				$this->logger->warning('Fundus OCR: versions could not be read: ' . $e->getMessage(), ['app' => 'fundus']);
+			}
 		}
 		return false;
 	}
