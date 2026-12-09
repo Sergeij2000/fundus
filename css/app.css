@@ -3,7 +3,8 @@
 :root {
 	--fa-ink: #1d1d1b;
 	--fa-muted: #5f5f5a;
-	--fa-ground: #f7f7f5;
+	--fa-ground: #dfdcd4;   /* H2 (1.1.2.53, Jo): more contrast to the white cards; before #f7f7f5 */
+	--fa-chip-ground: #f3ecd6;   /* the filter chips above the list, lighter than the ground */
 	--fa-card: #ffffff;
 	--fa-head: #242424;
 	--fa-head-2: #3a3a38;
@@ -174,7 +175,6 @@ mark {
 /* ----------------------------------------------------------------- search */
 
 .fa-main {
-	transition: background-color .35s ease;   /* the ground follows the viewer (1.1.2.50) */
 	min-height: 100%;
 	/* the list's own ground (1.1.2.36): the page's ground turns dark with the player open – in two
 	   columns that showed between the rows further down and scrolled along */
@@ -330,7 +330,7 @@ mark {
 	padding: 0 12px;
 	border: 0;
 	border-radius: 16px;
-	background: var(--fa-gold-soft);
+	background: var(--fa-chip-ground, var(--fa-gold-soft));
 	color: var(--fa-gold-ink);
 	font-size: 14px;
 	font-weight: 500;
@@ -1593,7 +1593,8 @@ mark {
 		--fa-ink: #e9e7e1;
 		--fa-muted: #a3a19a;
 		--fa-ground: #141413;
-		--fa-card: #1f1f1d;
+		--fa-card: #282826;   /* D1 (1.1.2.53, Jo): a little lighter than the ground; before #1f1f1d */
+		--fa-chip-ground: #3a3322;
 		--fa-head: #0c0c0b;
 		--fa-head-2: #2a2a27;
 		--fa-gold: #b39a48;
@@ -2411,12 +2412,3 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 	}
 }
 
-/* Two columns: the list's ground in the tone of what the viewer shows (1.1.2.50, Jo) – dark beside the
-   player, pictures and videos, grey beside a PDF; the cards stay as they are. The lines on the ground
-   itself (count, empty list) get a colour that reads on it. */
-body.fa-split[data-ground="dark"] .fa-main { background: #161616; }
-body.fa-split[data-ground="grey"] .fa-main { background: #4a4d50; }
-body.fa-split[data-ground="dark"] .fa-main .fa-count, body.fa-split[data-ground="dark"] .fa-main .fa-empty { color: #a3a19a; }
-body.fa-split[data-ground="grey"] .fa-main .fa-count, body.fa-split[data-ground="grey"] .fa-main .fa-empty { color: #e2e0da; }
-body.fa-split[data-ground="grey"] .fa-main .fa-sec { color: #e3d29a; }
-@media (prefers-reduced-motion: reduce) { .fa-main { transition: none; } }
