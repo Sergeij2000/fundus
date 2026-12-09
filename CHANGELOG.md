@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.72 — 2026-12-09
+- OCR service 5: a PDF with a page that would be drawn far too large (ocrmypdf: "DecompressionBombError … exceeds limit") is tried once more with such pages (above 250 megapixels) left without text – the other pages get theirs. Seen with approach charts holding a very finely placed picture (1.4 billion pixels).
+
 ## 1.1.2.71 — 2026-12-09
 - MiniMark 1.4.4.6 included: the reading place in Markdown keeps the share of the top block cut off (fy), so a picture that gets smaller or larger with the width stays at the same place.
 

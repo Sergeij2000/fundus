@@ -40,7 +40,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-SERVICE = '4'
+SERVICE = '5'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -99,6 +99,14 @@ def render_failed(res):
     """ocrmypdf could not turn a page into a picture (Ghostscript and the like)."""
     t = (res.stderr or '').lower()
     return 'rasteriz' in t or 'ghostscript' in t or 'render' in t and 'error' in t
+
+
+def too_big(res):
+    """A page that would be drawn far too large (1.1.2.72, Jo: approach charts with a picture placed very
+    small, so ocrmypdf drew the page at almost 4000 dpi – 1.4 billion pixels, above the picture library's
+    limit). Such pages are better left without text than eating the server's memory."""
+    t = (res.stderr or '')
+    return 'DecompressionBomb' in t or 'exceeds limit of' in t
 
 
 def second_tries(cmd, src, dst, d):
@@ -214,6 +222,12 @@ def worker():
             cmd += [src, dst]
             try:
                 res = run(cmd, timeout=TIMEOUT)
+                if res.returncode != 0 and too_big(res) and has_option('--skip-big'):
+                    # the other pages get their text; pages above 250 megapixels stay as they are
+                    res2 = run(cmd[:-2] + ['--skip-big', '250', src, dst], timeout=TIMEOUT)
+                    if res2.returncode == 0 and os.path.isfile(dst):
+                        st['how'] = 'very large pages left without text'
+                    res = res2
                 if res.returncode != 0 and render_failed(res):
                     for alt, how in second_tries(cmd, src, dst, d):
                         res2 = run(alt, timeout=TIMEOUT)
