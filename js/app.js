@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.51';
+	const VERSION = '1.1.2.52';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4774,7 +4774,7 @@
 		const oc = s.ocr || null;      // PDFs waiting for text recognition (1.1.1.73): the fifth row
 		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
 		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml) {
-			box.hidden = true;
+			softShow(box, false);   // folds away softly (1.1.2.52)
 			liveFiles.stop();
 			liveContent.stop();
 			liveWords.stop();
@@ -4827,7 +4827,7 @@
 		}
 		$('fa-p-eta').textContent = left;
 		$('fa-p-eta').hidden = left === '';
-		box.hidden = false;
+		softShow(box, true);
 	}
 
 	function eta(key, remaining) {
@@ -7883,6 +7883,70 @@
 		}
 	}
 
+	/*
+	 * Soft changes of size (1.1.2.52, Jo: every change soft – one door). softHeight: change() makes an
+	 * element taller or shorter (more rows), it glides from the height before to the height after.
+	 * softShow: an element comes or goes – it unfolds from nothing and fades in, or folds away and
+	 * fades out, the list below moving along. Less motion wanted: at once.
+	 */
+	const softOk = () => !!Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+	function softHeight(el, change) {
+		if (!el || el.hidden || !softOk()) {
+			change();
+			return;
+		}
+		const from = el.offsetHeight;
+		change();
+		const to = el.offsetHeight;
+		if (Math.abs(to - from) < 2) {
+			return;
+		}
+		el.style.overflow = 'hidden';
+		const a = el.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: 'cubic-bezier(.25, .8, .3, 1)' });
+		a.onfinish = a.oncancel = () => { el.style.overflow = ''; };
+	}
+	function softShow(el, show) {
+		if (!el) {
+			return;
+		}
+		if (el.fxFolding === false) {
+			if (show && el.fxFold) {
+				el.fxFold.cancel();   // folding away, and needed again: it simply stays
+			}
+			return;
+		}
+		if (el.hidden === !show) {
+			return;
+		}
+		if (el.fxFold) {
+			el.fxFold.cancel();
+		}
+		if (!softOk()) {
+			el.hidden = !show;
+			return;
+		}
+		el.hidden = false;
+		const cs = getComputedStyle(el);
+		const full = { height: el.offsetHeight + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, opacity: 1 };
+		const none = { height: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
+		Object.assign(full, { paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom });
+		el.style.overflow = 'hidden';
+		el.fxFolding = show ? null : false;
+		const a = el.fxFold = el.animate(show ? [none, full] : [full, none], { duration: 280, easing: 'cubic-bezier(.25, .8, .3, 1)' });
+		const end = () => {
+			el.style.overflow = '';
+			el.fxFold = null;
+			el.fxFolding = null;
+		};
+		a.onfinish = () => {
+			if (!show) {
+				el.hidden = true;
+			}
+			end();
+		};
+		a.oncancel = end;
+	}
+
 	/** Fades an element in (opacity), unless the system asks for less motion. */
 	function viewerFade(el, ms) {
 		if (el && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -9361,9 +9425,13 @@
 
 
 		// Progress: a tap opens the detailed view, the next tap closes it (remembered).
-		const setOpen = (open) => {
-			$('fa-progress').setAttribute('aria-expanded', open ? 'true' : 'false');
-			$('fa-progress-more').hidden = !open;
+		const setOpen = (open, soft) => {
+			const pill = $('fa-progress');
+			// opening and closing glide (1.1.2.52, Jo: one door): the pill's height from before to after
+			softHeight(soft ? pill : null, () => {
+				pill.setAttribute('aria-expanded', open ? 'true' : 'false');
+				$('fa-progress-more').hidden = !open;
+			});
 			try {
 				localStorage.setItem('fundus.app.progressOpen', open ? '1' : '0');
 			} catch (e) {
@@ -9377,7 +9445,7 @@
 			pOpen = false;
 		}
 		setOpen(pOpen);
-		$('fa-progress').addEventListener('click', () => setOpen($('fa-progress').getAttribute('aria-expanded') !== 'true'));
+		$('fa-progress').addEventListener('click', () => setOpen($('fa-progress').getAttribute('aria-expanded') !== 'true', true));
 
 		// The app is usable at once: last time's results (or a spinner) while the server answers.
 		if (!showLast()) {

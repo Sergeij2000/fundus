@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.52 — 2026-12-09
+
+- The progress pill opens and closes gliding, and it unfolds when work begins and folds away when it is done – the list below moves along softly instead of jumping.
+
 ## 1.1.2.51 — 2026-12-09
 
 - The entry opened last (and the one the arrow keys move to) has a gold frame again, thicker than the thin one under the mouse – the blue one was lost beside a dark list ground. App and Nextcloud page; help updated.
