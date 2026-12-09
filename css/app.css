@@ -2097,6 +2097,8 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-favstar-line { stroke: #8a8a8a; stroke-width: 1.3; stroke-linejoin: round; }
 .fx-favstar.fx-tap { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .fx-favstar.fx-tap::before { content: ''; position: absolute; inset: -5px; }   /* a bigger target than the small star */
+/* in the list: about 44 points around the star – a finger hits it, the rest of the picture opens the entry (1.1.2.56) */
+.fx-favbox .fx-favstar.fx-tap::before { inset: max(-14px, calc((44px - var(--fx-s)) / -2)); }
 .fx-favstar.fx-tap:hover svg, .fx-favstar.fx-tap:focus-visible svg { transform: scale(1.18); }
 .fx-favstar.fx-tap[data-busy] { opacity: .5; }
 .fx-favstar[hidden] { display: none; }

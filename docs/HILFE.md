@@ -75,7 +75,7 @@ Deutsch und englisch:
 ## Die Liste
 
 - Antippen öffnet einen Eintrag. Der zuletzt geöffnete hat einen kräftigen **goldenen Rahmen**.
-- Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen **Stern**: golden bei Favoriten, leer sonst. Ein Tipp auf das Bild schaltet den Favoriten um; ein Tipp auf den Text öffnet den Eintrag.
+- Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen **Stern**: golden bei Favoriten, leer sonst. Ein Tipp auf den Stern (und knapp daneben) schaltet den Favoriten um; ein Tipp auf das übrige Bild oder den Text öffnet den Eintrag.
 - Wählst du im Filter **Favoriten**, klappen zwei Möglichkeiten auf (beide in der Sortierung, die du im Filter gewählt hast):
   - **In Liste ganz oben** (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen.
   - **Nur Favoriten** – die Liste zeigt nur deine Favoriten.

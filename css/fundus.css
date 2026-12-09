@@ -1073,6 +1073,7 @@
 #fundus .fx-favstar-line { stroke: #8a8a8a; stroke-width: 1.3; stroke-linejoin: round; }
 #fundus .fx-favstar.fx-tap { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #fundus .fx-favstar.fx-tap::before { content: ''; position: absolute; inset: -5px; }
+#fundus .fx-favbox .fx-favstar.fx-tap::before { inset: max(-14px, calc((44px - var(--fx-s)) / -2)); }   /* about 44 px around the star (1.1.2.56) */
 #fundus .fx-favstar.fx-tap:hover svg, #fundus .fx-favstar.fx-tap:focus-visible svg { transform: scale(1.18); }
 #fundus .fx-favstar.fx-tap[data-busy] { opacity: .5; }
 #fundus .fundus-hit .fx-favbox { --fx-s: 16px; }   /* clips as big as the rest (1.1.1.50) */

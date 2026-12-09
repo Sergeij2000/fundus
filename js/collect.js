@@ -482,9 +482,10 @@
 				return { n: on ? 1 : 0, all: on, count: 1 };
 			};
 			if (tap) {
-				// the whole picture switches the star (1.1.1.58, Jo: the small star alone was hard to hit on
-				// a small iPhone); a swipe starting on it still swipes the row (the swipe takes its click)
-				tappable(b, () => (isAlbum ? toggleAlbum(h.album.key, ids, fb) : toggleFile(h.fileId, h.pinned)), true);
+				// the star switches, with a finger-sized area around it (1.1.2.56, Jo: the whole picture was
+				// too much; 1.1.1.58 had made it so because the small star alone was hard to hit). A swipe
+				// starting on it still swipes the row (the swipe takes its click).
+				tappable(s, () => (isAlbum ? toggleAlbum(h.album.key, ids, fb) : toggleFile(h.fileId, h.pinned)), true);
 			}
 			return bind(b, () => {
 				const { n, all, count } = state();
@@ -493,7 +494,7 @@
 					: tr(n ? 'Remove from favorites' : 'Add to favorites'))
 					: !n ? '' : !isAlbum ? tr('Favorite') : all ? tr('All songs are favourites')
 						: tr('{n} of {m} songs are favourites', { n: fmtN(n), m: fmtN(count) });
-				const el = tap ? b : s;
+				const el = s;
 				if (el.title !== t) {
 					el.title = t;
 					if (tap) {

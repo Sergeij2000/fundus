@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.56 — 2026-12-09
+
+- List: only the star at the corner of a cover, clip picture or file badge switches the favourite – with an area of about 44 points around it, easy to hit with a finger. A tap on the rest of the picture opens the entry. App and Nextcloud page; help updated.
+
 ## 1.1.2.55 — 2026-12-09
 
 - Two columns: the list keeps its width when the window is made wider or narrower (also on turning the iPad); only when too little room is left for the document does it get narrower. Dragging the line sets the width, a double tap sets 40 % of the window as at first.
