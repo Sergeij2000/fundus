@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.36 — 2026-12-09
+
+- Two columns: paging in the player (or through pictures) brings the list along – the new title is marked and glides into sight below the head, on the iPad too.
+- Two columns with the player open: the list keeps its own light ground all the way down; before, the dark ground of the player showed between the rows further down and scrolled along.
+- Two columns on the iPad: the A–Z bar sits clear of the wide catch area of the line, every letter can be picked again.
+
 ## 1.1.2.35 — 2026-12-09
 
 - Account sheet of the app: icons instead of words. Manage “Fundus+” (puzzle), Help (question mark) and Sign out (door with arrow, red) sit side by side; language reads Auto · DE · EN; the list side shows two small sidebar icons. Hovering or a long press shows the name.

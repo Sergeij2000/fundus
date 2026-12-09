@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.35';
+	const VERSION = '1.1.2.36';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2072,21 +2072,30 @@
 		} catch (e) {
 			// kept for this session only
 		}
+		let follow = null;
 		[...$('fa-results').children].forEach((li) => {
 			const b = li.querySelector('.fa-hit');
 			if (b) {
 				b.classList.toggle('fa-last', li.dataset.path === path);
-				// two columns: the list follows the viewer (paging through pictures, the next after deleting)
-				if (li.dataset.path === path && isSplit() && !split.max) {
-					const r = li.getBoundingClientRect();
-					const head = document.querySelector('.fa-head');
-					const top = head ? head.getBoundingClientRect().bottom : 0;
-					if (r.top < top || r.bottom > window.innerHeight) {
-						li.scrollIntoView({ block: 'nearest' });
-					}
+				if (li.dataset.path === path) {
+					follow = li;
 				}
 			}
 		});
+		// two columns: the list follows the viewer (paging through pictures and music, the next after
+		// deleting). 1.1.2.36 (Jo: paging in the player left the list behind on the iPad): the same way
+		// the music bar brings its title into sight – below the head, gliding, after the page turn's
+		// frame; scrollIntoView did not move the list on the iPad
+		if (follow && isSplit() && !split.max) {
+			if (listCtl) {
+				listCtl.unpark(follow);
+			}
+			requestAnimationFrame(() => {
+				if (follow.isConnected) {
+					window.FundusRows.show(follow, document.querySelector('.fa-head'), false, true, $('fa-mini'));
+				}
+			});
+		}
 	}
 
 	function openHit(h) {
