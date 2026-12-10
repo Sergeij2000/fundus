@@ -1744,3 +1744,6 @@ span.fx-mail-pill { cursor: default; }
 #fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link,
 #fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link:active { scale: none; filter: none; background: var(--color-main-background, #fff); }
 #fundus .fx-swipe.fx-swiping > .fundus-hit-link { will-change: transform; }
+/* the action's colour goes on behind the card's rounded corners (1.1.3.6) */
+#fundus .fx-swipe-bin { width: 104px; padding-left: 28px; box-sizing: border-box; }
+#fundus .fx-swipe-bin.fx-swipe-spam { padding-left: 0; padding-right: 28px; }

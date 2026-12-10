@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.6 — 2026-12-10
+
+- Swipe actions: the red (delete) and orange (spam) colour goes on behind the card's rounded corners – the button reaches 28 px under the card (app and Nextcloud page).
+
 ## 1.1.3.5 — 2026-12-10
 
 - The list changes softly everywhere (one door): one step deeper (folder, album, music list) slides in from the right, Back from the left – also in the left column of two (album titles → album list was a hard switch); a new list from filter or search fades in (not while typing).
