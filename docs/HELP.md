@@ -237,7 +237,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ### Indexing
 
-- In the background Fundus reads sender, recipients, subject, date and text of each mail – without attachments; only their names can be searched. The newest mails come first.
+- In the background Fundus reads sender, recipients, subject, date and text of each mail – without attachments; only their names can be searched. The newest mails come first. Their date is – as in a mail program – when they arrived on the mail server, not the date the sender wrote into the mail; the order and the period filter follow it.
 - For large mailboxes the first run takes a while; the progress display shows a row “E-mail”, the settings show how far each account is. After that Fundus fetches new mails every 5 minutes.
 - Delete a mail in your mail program and it leaves Fundus too. Open a mail in Fundus and it counts as read on the mail server too – as in a mail program. Mails not read yet carry a small orange dot at the top right of their card; it goes once you open the mail. Read it in another mail program and it goes at the next sync. Otherwise Fundus changes something on the mail server only when you delete a mail or move it to the spam folder.
 - Removing an account takes all its mails out of the index.

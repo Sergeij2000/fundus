@@ -199,6 +199,28 @@ class ImapClient {
 	}
 
 	/**
+	 * When each message of the folder arrived on the server (INTERNALDATE, 1.1.2.83): uid => time.
+	 * Only the dates, cheap also for a big folder.
+	 *
+	 * @return array<int,int>
+	 */
+	public function arrivals(): array {
+		$r = $this->command('UID FETCH 1:* (UID INTERNALDATE)');
+		$out = [];
+		foreach ($r['untagged'] as $u) {
+			$items = $this->fetchItems($u['tokens']);
+			if ($items === null || !isset($items['UID'], $items['INTERNALDATE'])) {
+				continue;
+			}
+			$t = (int)(strtotime((string)$items['INTERNALDATE']) ?: 0);
+			if ($t > 0) {
+				$out[(int)$items['UID']] = $t;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Envelope, structure, size and date of some messages.
 	 *
 	 * @param int[] $uids

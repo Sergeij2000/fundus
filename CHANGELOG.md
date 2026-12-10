@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.83 — 2026-12-10
+
+- Mail: a mail's date is its arrival on the mail server (INTERNALDATE), as in a mail program – not the date in its header. Mails indexed before get it once per folder at the next mail run (only the dates are fetched).
+
 ## 1.1.2.82 — 2026-12-10
 
 - Filter: saved filters. "Save as …" keeps kinds, folder, period, order (and the search if asked) under a name; the names show as pills at the top of the filter (app) or in a "Saved filters" list (Nextcloud page). Tap sets the combination, the matching one is highlighted; same name replaces; long press / right click deletes. Kept per user on the server (`/api/filter/presets`).

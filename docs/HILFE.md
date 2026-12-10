@@ -237,7 +237,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 ### Indizieren
 
-- Fundus liest im Hintergrund Absender, Empfänger, Betreff, Datum und Text jeder Mail – ohne Anhänge; nur deren Namen lassen sich suchen. Die neuesten Mails kommen zuerst.
+- Fundus liest im Hintergrund Absender, Empfänger, Betreff, Datum und Text jeder Mail – ohne Anhänge; nur deren Namen lassen sich suchen. Die neuesten Mails kommen zuerst. Als Datum gilt – wie im Mailprogramm – die Ankunft auf dem Mailserver, nicht das Datum, das der Absender in die Mail schreibt; danach richten sich Reihenfolge und Zeitraum-Filter.
 - Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails.
 - Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Öffnest du eine Mail in Fundus, gilt sie auch auf dem Mailserver als gelesen – wie in einem Mailprogramm. Noch ungelesene Mails tragen in der Liste einen kleinen orangen Punkt rechts oben in der Karte; er verschwindet, sobald du die Mail öffnest. Liest du sie in einem anderen Mailprogramm, verschwindet er beim nächsten Abgleich. Sonst ändert Fundus am Mailserver nur etwas, wenn du eine Mail löschst oder in den Spam-Ordner schiebst.
 - Ein Konto entfernen nimmt alle seine Mails aus dem Index.

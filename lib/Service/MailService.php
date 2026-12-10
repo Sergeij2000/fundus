@@ -463,6 +463,20 @@ class MailService {
 				$this->logger->warning('Fundus mail: read state not taken over: ' . $e->getMessage(), ['app' => 'fundus']);
 			}
 		}
+		// the arrival on the server as a mail's date (1.1.2.83, Jo: "more intuitive" – the order of the
+		// mail program): mails indexed before get it once per folder
+		if ($known !== [] && !$this->arrivalDone($boxId)) {
+			try {
+				$this->takeArrival($c, $known);
+				$this->arrivalDone($boxId, true);
+			} catch (ImapException $e) {
+				if ($e->kind === 'connect') {
+					throw $e;
+				}
+			} catch (\Throwable $e) {
+				$this->logger->warning('Fundus mail: arrival dates not taken over: ' . $e->getMessage(), ['app' => 'fundus']);
+			}
+		}
 		$top = (int)$box['top'];
 		$low = (int)$box['low'];
 		if ($top === 0 && $uids !== []) {
@@ -507,6 +521,56 @@ class MailService {
 				$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter($to, IQueryBuilder::PARAM_INT))
 					->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
 					->executeStatement();
+			}
+		}
+	}
+
+	/** The folders whose mails already carry their arrival as date (1.1.2.83); $set marks one done. */
+	private function arrivalDone(int $boxId, bool $set = false): bool {
+		$done = json_decode($this->config->getAppValue('fundus', 'mail_arrival', '[]'), true);
+		$done = is_array($done) ? $done : [];
+		if ($set && !in_array($boxId, $done, true)) {
+			$done[] = $boxId;
+			$this->config->setAppValue('fundus', 'mail_arrival', (string)json_encode(array_values($done)));
+		}
+		return in_array($boxId, $done, true);
+	}
+
+	/** The indexed mails of a folder get the time they arrived on the server as their date. */
+	private function takeArrival(ImapClient $c, array $known): void {
+		$want = [];
+		foreach ($c->arrivals() as $u => $t) {
+			if (isset($known[$u])) {
+				$want[self::BASE + (int)$known[$u]] = $t;
+			}
+		}
+		foreach (array_chunk(array_keys($want), 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'mtime')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			$change = [];
+			while ($row = $r->fetch()) {
+				if ((int)$row['mtime'] !== $want[(int)$row['file_id']]) {
+					$change[(int)$row['file_id']] = $want[(int)$row['file_id']];
+				}
+			}
+			$r->closeCursor();
+			if ($change === []) {
+				continue;
+			}
+			$this->db->beginTransaction();
+			try {
+				foreach ($change as $fid => $t) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->update('fundus_docs')->set('mtime', $qb->createNamedParameter($t, IQueryBuilder::PARAM_INT))
+						->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fid, IQueryBuilder::PARAM_INT)))
+						->executeStatement();
+				}
+				$this->db->commit();
+			} catch (\Throwable $e) {
+				$this->db->rollBack();
+				throw $e;
 			}
 		}
 	}
@@ -655,7 +719,7 @@ class MailService {
 			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text, 'meta' => $meta]);
 			$this->store->saveDoc([
 				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
-				'size' => $m['size'], 'mtime' => $env['date'] ?: ($m['internal'] ?: time()), 'title' => $subject, 'tags' => '',
+				'size' => $m['size'], 'mtime' => $m['internal'] ?: ($env['date'] ?: time()),   // arrival first (1.1.2.83) 'title' => $subject, 'tags' => '',
 				'content' => trim($text . "\n\n" . $meta), 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
 				// thumb 'att': the mail has attachments – the list shows a paper clip (1.1.1.127)
 				'kind' => self::KIND, 'thumb' => $names !== [] ? self::ATT : null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
