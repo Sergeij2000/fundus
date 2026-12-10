@@ -221,6 +221,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 
 - Ist die Erkennung fehlgeschlagen, steht in der Liste ein rotes **OCR** mit „fehlgeschlagen“; zeigst du darauf, erscheint der Grund. Die Datei bleibt unverändert, die übrigen PDFs laufen weiter.
 - Sah das Ergebnis nicht stimmig aus (fast leer, andere Seitenzahl, unlesbar – kleiner als das Original ist dagegen normal), liegt es zum Ansehen neben der Datei: aus „Scan.pdf“ wird „Scan.ocrmypdf\_error.pdf“. Es verschwindet, sobald das PDF später erkannt wird.
+- Sehr große PDFs (etwa ganze Zeitschriften-Scans), die Fundus' PDF-Leser nicht öffnen kann, prüft und durchsucht Fundus über den erkannten Text, den der Texterkennungs-Dienst mitliefert. PDFs mit beschädigten Bildern oder ungewöhnlichem Aufbau lässt der Dienst erst reparieren und versucht es dann noch einmal. Die „…ocrmypdf\_error.pdf“-Dateien erscheinen nicht in Liste und Suche – sie liegen nur zum Ansehen im Ordner.
 - Findet Fundus das Original nach dem Ersetzen nicht im Versionsverlauf, legt es das Original zurück, markiert nur dieses PDF als fehlgeschlagen und macht weiter. Für alle hält die Erkennung erst an, wenn das dreimal hintereinander passiert, wenn das Zurücklegen scheitert oder wenn das Speichern scheitert – mit Hinweis in den Verwaltungseinstellungen. Dort stehen auch alle fehlgeschlagenen PDFs mit Datum, Grund und Link zum Ordner. „Fehlgeschlagene erneut versuchen“ stellt sie wieder an und schaltet eine angehaltene Texterkennung gleich wieder ein.
 
 <a id="fh-mail"></a>

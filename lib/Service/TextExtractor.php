@@ -696,7 +696,7 @@ class TextExtractor {
 	private const PDF_TIMEOUT = 90;          // seconds per PDF
 	private const PDF_MEMORY = '768M';       // memory for the PDF process
 
-	private const PDF_TOO_HEAVY = 1;
+	public const PDF_TOO_HEAVY = 1;
 	private const PDF_PROCESS_FAILED = 2;
 
 	private function pdfIsolated(string $path): array {

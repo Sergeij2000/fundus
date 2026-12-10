@@ -153,6 +153,7 @@ class Indexer {
 		$this->markdownHeadingsOnce('md_yaml_1265');   // \" in front matter titles undone
 		$this->markdownHeadingsOnce('clip_html_10420', true);   // <img>/<div> out of the text, preview also from <img>
 		$this->tooLargeMarkdownOnce();
+		$this->ocrSideQueue();
 		$this->photoDropGoneOnce();
 		$this->fixEncodingOnce();
 		$this->codeFilesOnce();
@@ -712,6 +713,21 @@ class Indexer {
 	}
 
 	/** One-time (1.0.4.37): Markdown files over 20 MB are read now (embedded pictures dropped while reading). */
+	/** PDFs whose recognised text the OCR kept (too big to read here, 1.1.2.92): read again now. */
+	private function ocrSideQueue(): void {
+		$new = $this->ocr->takeSideNew();
+		if ($new === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_map('intval', array_keys($new)), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($new as $id => $owner) {
+			$this->queue->enqueue((string)$owner, (int)$id);
+		}
+		$this->queue->origin = $prev;
+	}
+
 	private function tooLargeMarkdownOnce(): void {
 		$key = 'md_large_10437';
 		if ($this->config->getAppValue('fundus', $key, '') === '1') {
@@ -1053,6 +1069,13 @@ class Indexer {
 				$this->phase['read'] += microtime(true) - $tr;
 			} elseif ($kind !== 'none') {
 				$ex['note'] = 'too large';
+			}
+			// a PDF too big for the reader whose text the OCR kept (1.1.2.92): that text is its content
+			if ($kind === 'pdf' && ($ex['status'] ?? '') !== 'ok') {
+				$side = $this->ocr->sideText($fileId, $mtime, $size);
+				if ($side !== null && trim($side) !== '') {
+					$ex = ['kind' => 'pdf', 'status' => 'ok', 'title' => null, 'tags' => [], 'text' => $side, 'meta' => '', 'note' => null];
+				}
 			}
 		}
 

@@ -134,6 +134,11 @@ TXT;
 
 	/** True if any part of the path (folders or file name) matches a pattern of the user. */
 	public function isExcluded(string $uid, string $path): bool {
+		// a failed OCR result kept beside its PDF for a look (…ocrmypdf_error.pdf): not in the list and
+		// the search (1.1.2.92, Jo) – it stays in the folder
+		if (str_ends_with(mb_strtolower($path, 'UTF-8'), \OCA\Fundus\Service\OcrService::BAD_SUFFIX)) {
+			return true;
+		}
 		$rules = $this->rules($uid);
 		if ($rules === []) {
 			return false;

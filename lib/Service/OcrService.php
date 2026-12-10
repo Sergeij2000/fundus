@@ -650,6 +650,10 @@ class OcrService {
 	/** The service's state of the PDF collect() last asked about. */
 	private string $lastState = '';
 	private int $lastPages = 0;
+	/** The service's recognised text of the result being written (1.1.2.92), null when it sent none. */
+	private ?string $sideText = null;
+	/** The result was too big for Fundus' PDF reader: its text is kept from the service's text. */
+	private bool $sideNeeded = false;
 
 	/** The error: noted at the file, OCR off, the reason kept for the admin page and the log. */
 	private function halt(int $fileId, string $owner, string $why, int $tries, int $mtime, ?\OCP\Files\Node $node = null): void {
@@ -1034,7 +1038,15 @@ class OcrService {
 			if ($code !== 200 || filesize($out) < 100 || !str_contains($head, '%PDF')) {
 				$this->halt($fileId, (string)$row['owner'], 'no PDF came back from the OCR service', $tries + 1, (int)$row['mtime']);
 			} else {
+				// the recognised text as plain text, from service 6 on (1.1.2.92): checks and indexes a
+				// result too big for Fundus' PDF reader
+				$this->sideText = null;
+				[$tc, $tb] = $this->ask('GET', '/jobs/' . rawurlencode($job) . '/text', ['timeout' => 120]);
+				if ($tc === 200 && is_string($tb)) {
+					$this->sideText = $tb;
+				}
 				$this->writeResult($row, $out);
+				$this->sideText = null;
 			}
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
 			return 'done';
@@ -1283,6 +1295,9 @@ class OcrService {
 			$this->setState($fileId, self::ST_DONE, null, $tries + 1, $mtime);
 			$this->noteSpeed($fileId);
 			$this->dropBad($now);
+			if ($this->sideNeeded) {
+				$this->sideKeep($fileId, $owner, $mtime, (int)$now->getSize(), $this->sideClean((string)$this->sideText));
+			}
 		} catch (\OCP\Lock\LockedException $e) {
 			// in use right now: fetched and saved again next time
 			if ($tries + 1 >= self::MAX_TRIES) {
@@ -1509,6 +1524,61 @@ class OcrService {
 		return false;
 	}
 
+	/** The service's text without ocrmypdf's notes for pages it left alone. */
+	private function sideClean(string $t): string {
+		$t = (string)preg_replace('/\[OCR skipped on page\(s\)[^\]]*\]/i', '', $t);
+		return str_replace("\f", "\n\n", $t);
+	}
+
+	private function sideFolder(): \OCP\Files\SimpleFS\ISimpleFolder {
+		$app = \OCP\Server::get(\OCP\Files\AppData\IAppDataFactory::class)->get('fundus');
+		try {
+			return $app->getFolder('ocrtext');
+		} catch (\OCP\Files\NotFoundException $e) {
+			return $app->newFolder('ocrtext');
+		}
+	}
+
+	/**
+	 * Keeps the recognised text of a PDF too big for Fundus' reader (1.1.2.92), tied to the file's date
+	 * and size – changed later, the text no longer counts. The indexer is told to read the file again.
+	 */
+	private function sideKeep(int $fileId, string $owner, int $mtime, int $size, string $text): void {
+		try {
+			$this->sideFolder()->newFile($fileId . '.txt', $mtime . ' ' . $size . "\n" . mb_substr($text, 0, 2000000));
+			$new = json_decode($this->config->getAppValue('fundus', 'ocr_side_new', '{}'), true);
+			$new = is_array($new) ? $new : [];
+			$new[(string)$fileId] = $owner;
+			$this->config->setAppValue('fundus', 'ocr_side_new', (string)json_encode($new));
+		} catch (\Throwable $e) {
+			$this->logger->info('Fundus OCR: text not kept: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
+	/** The kept text of this PDF as it is now (date and size), or null. */
+	public function sideText(int $fileId, int $mtime, int $size): ?string {
+		try {
+			$c = $this->sideFolder()->getFile($fileId . '.txt')->getContent();
+		} catch (\Throwable $e) {
+			return null;
+		}
+		$nl = strpos($c, "\n");
+		if ($nl === false || substr($c, 0, $nl) !== $mtime . ' ' . $size) {
+			return null;
+		}
+		return substr($c, $nl + 1);
+	}
+
+	/** Files whose text was kept since last asked: file id => owner (for the indexer). */
+	public function takeSideNew(): array {
+		$new = json_decode($this->config->getAppValue('fundus', 'ocr_side_new', '{}'), true);
+		if (!is_array($new) || $new === []) {
+			return [];
+		}
+		$this->config->deleteAppValue('fundus', 'ocr_side_new');
+		return $new;
+	}
+
 	/** A stream of the version whose content is the original (by its hash), or false. */
 	private function versionStream(object $vm, object $user, File $file, string $hash) {
 		try {
@@ -1563,10 +1633,22 @@ class OcrService {
 		if ($b > $a * 5 + 5 * 1024 * 1024) {
 			return sprintf('the result is much larger than the original (%s instead of %s bytes)', $b, $a);
 		}
+		$this->sideNeeded = false;
 		try {
 			$exB = $this->extractor->pdf($new);
 		} catch (\Throwable $e) {
-			return 'the result cannot be read: ' . $e->getMessage();
+			// too big for Fundus' PDF reader (1.1.2.92, Jo: FAA handbook, BYTE): checked by the text the
+			// service sent along instead – the pages are ocrmypdf's own, one per page of the original
+			$side = $this->sideClean((string)$this->sideText);
+			if ($this->sideText === null || $e->getCode() !== TextExtractor::PDF_TOO_HEAVY) {
+				return 'the result cannot be read: ' . $e->getMessage();
+			}
+			$this->lastPages = substr_count((string)$this->sideText, "\f") + 1;
+			if (mb_strlen((string)preg_replace('/\s+/u', '', $side)) < 10) {
+				return 'notext';
+			}
+			$this->sideNeeded = true;
+			return null;
 		}
 		$pagesA = 0;
 		$textA = '';

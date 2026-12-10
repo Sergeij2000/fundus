@@ -40,7 +40,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-SERVICE = '5'
+SERVICE = '6'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -101,6 +101,14 @@ def render_failed(res):
     return 'rasteriz' in t or 'ghostscript' in t or 'render' in t and 'error' in t
 
 
+def broken_input(res):
+    """A PDF ocrmypdf could not take in or put out cleanly (1.1.2.92, Jo's list): a picture with broken
+    data ("broken data stream when reading image file") or a result that failed ocrmypdf's own check
+    (invalid_output_pdf). A repaired / rewritten copy is tried then."""
+    t = (res.stderr or '').lower()
+    return res.returncode == 4 or 'broken data stream' in t or 'image file is truncated' in t or 'cannot identify image' in t
+
+
 def too_big(res):
     """A page that would be drawn far too large (1.1.2.72, Jo: approach charts with a picture placed very
     small, so ocrmypdf drew the page at almost 4000 dpi – 1.4 billion pixels, above the picture library's
@@ -126,6 +134,18 @@ def second_tries(cmd, src, dst, d):
                 if has_option('--continue-on-soft-render-error'):
                     yield cmd[:-2] + ['--continue-on-soft-render-error', fixed, dst], 'repaired by qpdf, soft render errors'
         except Exception:  # noqa: BLE001 - no repair then
+            pass
+    gs = shutil.which('gs')
+    if gs:
+        # rewritten by Ghostscript (1.1.2.92): its pictures newly packed – a broken one is read as far as
+        # it goes instead of stopping the picture library
+        again = os.path.join(d, 'fixed_gs.pdf')
+        try:
+            r = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dPDFSETTINGS=/prepress',
+                     '-o', again, src], timeout=TIMEOUT)
+            if r.returncode == 0 and os.path.isfile(again) and os.path.getsize(again) > 0:
+                yield cmd[:-2] + [again, dst], 'rewritten by Ghostscript'
+        except Exception:  # noqa: BLE001 - no rewrite then
             pass
 
 
@@ -216,7 +236,10 @@ def worker():
             d = job_dir(jid)
             src = os.path.join(d, 'in.pdf')
             dst = os.path.join(d, 'out.pdf')
-            cmd = [OCR_BIN, '--skip-text', '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet']
+            side = os.path.join(d, 'out.txt')
+            # the recognised text also as plain text (1.1.2.92): Fundus checks and indexes big results by it
+            # without opening a PDF its reader cannot hold
+            cmd = [OCR_BIN, '--skip-text', '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet', '--sidecar', side]
             if st.get('oversample'):
                 cmd += ['--oversample', str(st['oversample'])]   # recognised larger; the pictures in the PDF stay
             cmd += [src, dst]
@@ -228,7 +251,7 @@ def worker():
                     if res2.returncode == 0 and os.path.isfile(dst):
                         st['how'] = 'very large pages left without text'
                     res = res2
-                if res.returncode != 0 and render_failed(res):
+                if res.returncode != 0 and (render_failed(res) or broken_input(res)):
                     for alt, how in second_tries(cmd, src, dst, d):
                         res2 = run(alt, timeout=TIMEOUT)
                         if res2.returncode == 0 and os.path.isfile(dst):
@@ -246,7 +269,7 @@ def worker():
                 st.update(state='failed', error='failed', detail=str(e)[:400])
             st['t_done'] = time.time()
             with lock:
-                for f in (src, os.path.join(d, 'fixed.pdf')):
+                for f in (src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf')):
                     try:
                         os.remove(f)
                     except OSError:
@@ -325,6 +348,19 @@ class Handler(BaseHTTPRequestHandler):
             if st.get('started') and st.get('t_done'):
                 out['secs'] = round(st['t_done'] - st['started'], 2)   # how long ocrmypdf worked on it (1.1.1.88)
             self.send_json(200, out)
+            return
+        if rest == 'text':
+            # the recognised text (1.1.2.92), as long as the job is there
+            side = os.path.join(job_dir(jid), 'out.txt')
+            if st.get('state') != 'done' or not os.path.isfile(side):
+                self.send_json(404, {'error': 'not_ready'})
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Content-Length', str(os.path.getsize(side)))
+            self.end_headers()
+            with open(side, 'rb') as f:
+                shutil.copyfileobj(f, self.wfile, 1 << 20)
             return
         out = os.path.join(job_dir(jid), 'out.pdf')
         if rest != 'pdf' or st.get('state') != 'done' or not os.path.isfile(out):

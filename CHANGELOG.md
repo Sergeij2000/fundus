@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.92 — 2026-12-10
+
+- OCR service 6: writes the recognised text along (`--sidecar`, served at /jobs/<id>/text); a broken picture ("broken data stream") or an invalid result (exit 4) gets the second tries too, now also a copy rewritten by Ghostscript.
+- OCR: a result too big for Fundus' PDF reader is checked by that text instead of failing; the text is kept (app data, tied to date and size) and the indexer takes it as the content of the big PDF – such files become searchable.
+- "…ocrmypdf_error.pdf" files are left out of the list and the search.
+
 ## 1.1.2.91 — 2026-12-10
 
 - Sheets (filter, account, forward …) open at their top again instead of where they were scrolled to when closed.
