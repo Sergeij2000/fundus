@@ -406,6 +406,21 @@ class ApiController extends Controller {
 		return new JSONResponse(['default' => $fd->set($uid, $v)]);
 	}
 
+	/** The saved filters (1.1.2.82): the whole list, in its order (adding, replacing, deleting). */
+	#[NoAdminRequired]
+	public function setFilterPresets(): JSONResponse {
+		$uid = $this->userSession->getUser()?->getUID();
+		if ($uid === null) {
+			return new JSONResponse(['error' => 'not signed in'], 401);
+		}
+		$list = $this->request->getParam('presets', []);
+		if (is_string($list)) {
+			$list = json_decode($list, true);
+		}
+		$fd = \OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class);
+		return new JSONResponse(['presets' => $fd->setPresets($uid, is_array($list) ? $list : [])]);
+	}
+
 	/** Mail settings of this user (1.1.1.125): pictures from the internet without asking. */
 	#[NoAdminRequired]
 	public function setMailPrefs(): JSONResponse {

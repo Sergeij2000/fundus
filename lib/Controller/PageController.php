@@ -78,6 +78,7 @@ class PageController extends Controller {
 			'l10nMap' => $this->jsTranslations(),
 			'mmVersion' => $this->minimarkVersion(),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
+			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 			'lang' => $this->lang->current(),
 			'langChoice' => $this->lang->choice(),
 			'geocode' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->enabled($uid),
@@ -168,6 +169,7 @@ class PageController extends Controller {
 			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
 			'mmVersion' => $this->minimarkVersion(),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
+			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 		], TemplateResponse::RENDER_AS_BLANK);
 		// For the service worker: which version and user this page was made for (it keeps only
 		// pages of a signed-in user and notices when a fresh page differs from the kept one).
@@ -405,6 +407,7 @@ class PageController extends Controller {
 			'Reset', 'Type', 'Folder', 'All folders', 'Period', 'From', 'To', 'Sort', 'Show {n} matches',
 			'Save as default', 'Saved as default – “Reset” brings it back', 'Could not save the default', 'Size log', 'Copied to the clipboard', 'Hide filters', 'Show filters', 'Zoom', 'Larger', 'Smaller', 'Back to 100 %', 'Not read yet',
 			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Recently recognised', 'recently recognised',
+			'Saved filters', 'Long press to delete', 'Save as …', 'Keeps this filter under a name of your own – shown at the top of the filter.', 'Could not save the filter', 'Save filter as …', 'Kinds, folder, period and order are kept under this name. The same name again replaces it.', 'e.g. Scans 2026', 'With the search “{q}”', 'No name – nothing saved', 'Saved as “{name}”', 'Delete saved filter?', '“{name}” deleted', 'Choose …', 'Save', 'Cancel', 'Delete',
 			'All', 'Folders', 'File names', 'PDF', 'Office', 'Text & Markdown', 'Images & videos', 'Images', 'Videos',
 			'Music & audio', 'E-mail', 'Other',
 			'from {date}', 'until {date}', 'Remove filter', 'Recording files', 'Indexing contents',

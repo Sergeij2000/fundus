@@ -35,6 +35,57 @@ class FilterDefault {
 		return $c;
 	}
 
+	/*
+	 * Saved filters (1.1.2.82, Jo): besides the default, filter combinations under a name of the user's
+	 * own – kinds, folder, period, order, list, favourites, and the search words if asked for. One list
+	 * per user, the same on every device and on the Nextcloud page.
+	 */
+	private const PRESETS = 'filter_presets';
+	private const MAX_PRESETS = 30;
+
+	/** @return list<array<string,string>> */
+	public function presets(string $uid): array {
+		$j = json_decode($this->config->getUserValue($uid, 'fundus', self::PRESETS, ''), true);
+		return is_array($j) ? $this->cleanList($j) : [];
+	}
+
+	/** @param array<mixed> $list the whole list, in its order @return list<array<string,string>> */
+	public function setPresets(string $uid, array $list): array {
+		$c = $this->cleanList($list);
+		if ($c === []) {
+			$this->config->deleteUserValue($uid, 'fundus', self::PRESETS);
+		} else {
+			$this->config->setUserValue($uid, 'fundus', self::PRESETS, (string)json_encode($c));
+		}
+		return $c;
+	}
+
+	/** @param array<mixed> $list @return list<array<string,string>> */
+	private function cleanList(array $list): array {
+		$out = [];
+		$seen = [];
+		foreach ($list as $v) {
+			if (!is_array($v)) {
+				continue;
+			}
+			$name = mb_substr(trim((string)preg_replace('/\s+/u', ' ', (string)($v['name'] ?? ''))), 0, 40);
+			if ($name === '' || isset($seen[mb_strtolower($name)])) {
+				continue;   // no name, or a name twice: the first one counts
+			}
+			$seen[mb_strtolower($name)] = true;
+			$day = fn ($k) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($v[$k] ?? '')) ? (string)$v[$k] : '';
+			$out[] = ['name' => $name] + $this->clean($v) + [
+				'from' => $day('from'),
+				'to' => $day('to'),
+				'q' => mb_substr(trim((string)($v['q'] ?? '')), 0, 300),
+			];
+			if (count($out) >= self::MAX_PRESETS) {
+				break;
+			}
+		}
+		return $out;
+	}
+
 	/** @param array<string,mixed> $v @return array<string,string> */
 	private function clean(array $v): array {
 		$s = fn ($k, $max) => mb_substr(trim((string)($v[$k] ?? '')), 0, $max);

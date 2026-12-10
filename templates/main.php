@@ -5,7 +5,7 @@
 $l = $_['l10n'] ?? $l;
 ?>
 <div id="app-content">
-	<div id="fundus" data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>" class="fundus" lang="<?php p($_['lang'] ?? 'de'); ?>" data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>"
+	<div id="fundus" data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>" class="fundus" lang="<?php p($_['lang'] ?? 'de'); ?>" data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>" data-filter-presets="<?php p($_['filterPresets'] ?? '[]'); ?>"
 		data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 		data-mmversion="<?php p($_['mmVersion'] ?? ''); ?>"
 		data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
@@ -144,6 +144,14 @@ $l = $_['l10n'] ?? $l;
 				</label>
 				<button id="fundus-reset" type="button" class="fundus-btn"><?php p($l->t('Reset')); ?></button>
 				<button id="fundus-save-default" type="button" class="fundus-btn" title="<?php p($l->t('“Reset” brings back these kinds, this folder and this order.')); ?>"><?php p($l->t('Save as default')); ?></button>
+				<!-- saved filters (1.1.2.82): the same list as in the app -->
+				<label><span><?php p($l->t('Saved filters')); ?></span>
+					<select id="fundus-preset">
+						<option value=""><?php p($l->t('Choose …')); ?></option>
+					</select>
+				</label>
+				<button id="fundus-preset-save" type="button" class="fundus-btn" title="<?php p($l->t('Keeps this filter under a name of your own – shown at the top of the filter.')); ?>"><?php p($l->t('Save as …')); ?></button>
+				<button id="fundus-preset-del" type="button" class="fundus-btn" hidden><?php p($l->t('Delete')); ?></button>
 			</div>
 		</header>
 		<div id="fundus-progress" class="fundus-progress" hidden aria-live="polite">

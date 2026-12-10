@@ -878,7 +878,21 @@
         "Back to 100 %": "Zurück auf 100 %",
         "Not read yet": "Noch nicht gelesen",
         "Recently recognised": "Zuletzt erkannt",
-        "recently recognised": "zuletzt erkannt"
+        "recently recognised": "zuletzt erkannt",
+        "Saved filters": "Gespeicherte Filter",
+        "Long press to delete": "Lange drücken zum Löschen",
+        "Save as …": "Speichern unter …",
+        "Keeps this filter under a name of your own – shown at the top of the filter.": "Legt diesen Filter unter einem eigenen Namen ab – er erscheint oben im Filter.",
+        "Could not save the filter": "Der Filter konnte nicht gespeichert werden",
+        "Save filter as …": "Filter speichern unter …",
+        "Kinds, folder, period and order are kept under this name. The same name again replaces it.": "Arten, Ordner, Zeitraum und Sortierung werden unter diesem Namen gespeichert. Derselbe Name ersetzt den bisherigen.",
+        "e.g. Scans 2026": "z. B. Scans 2026",
+        "With the search “{q}”": "Mit der Suche „{q}“",
+        "No name – nothing saved": "Kein Name – nichts gespeichert",
+        "Saved as “{name}”": "Gespeichert als „{name}“",
+        "Delete saved filter?": "Gespeicherten Filter löschen?",
+        "“{name}” deleted": "„{name}“ gelöscht",
+        "Choose …": "Auswählen …"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

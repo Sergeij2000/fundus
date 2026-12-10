@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.81';
+	const VERSION = '1.1.2.82';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -79,6 +79,13 @@
 		filterDef = JSON.parse(document.body.dataset.filterDefault || 'null');
 	} catch (e) {
 		filterDef = null;
+	}
+	// saved filters (1.1.2.82, Jo): filter combinations under a name of the user's own, kept on the server
+	let presets = [];
+	try {
+		presets = JSON.parse(document.body.dataset.filterPresets || '[]') || [];
+	} catch (e) {
+		presets = [];
 	}
 	function filterStart() {
 		const d = filterDef || {};
@@ -4881,6 +4888,7 @@
 			});
 			sorts.appendChild(b);
 		});
+		presetsRender();
 		if (document.activeElement !== $('fa-folder')) {
 			$('fa-folder').value = f.folder;
 		}
@@ -5014,6 +5022,134 @@
 		$('fa-folder-clear').hidden = fold.path === '';
 		closeSheet('fa-folders');
 		sheetChanged();
+	}
+
+	/*
+	 * Saved filters (1.1.2.82, Jo: choice A). A tap sets the whole combination (the search runs when
+	 * the sheet closes, as with every filter tap); the one matching the filter now is gold. A long press
+	 * (or right click) asks to delete it. "Save as …" under the order keeps the filter now under a name;
+	 * the same name again replaces it.
+	 */
+	function presetOf(name, withQ) {
+		return { name, type: f.type || '', folder: f.folder || '', sort: sortNow() || SORT_DEFAULT, afield: f.afield || '',
+			fav: f.fav === 'only' ? 'only' : '', from: f.from || '', to: f.to || '', q: withQ ? f.q : '' };
+	}
+	function presetOn(p) {
+		const now = presetOf(p.name, p.q !== '');
+		return ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to', 'q'].every((k) => String(p[k] || '') === String(now[k] || ''));
+	}
+	function presetApply(p) {
+		Object.assign(f, { type: p.type || '', folder: p.folder || '', sort: p.sort || SORT_DEFAULT, afield: p.afield || '',
+			fav: p.fav || '', from: p.from || '', to: p.to || '', album: '', albumName: '' });
+		if (p.q) {
+			f.q = p.q;
+			$('fa-q').value = p.q;
+		}
+		sheetChanged();
+	}
+	async function presetsStore(list, done) {
+		try {
+			const j = await apiPost('/api/filter/presets', { presets: list });
+			if (!j || !Array.isArray(j.presets)) {
+				throw new Error('save');
+			}
+			presets = j.presets;
+			renderSheet();
+			toast(done);
+		} catch (e) {
+			toast(tr('Could not save the filter'));
+		}
+	}
+	function presetSaveAs() {
+		const on = presets.find(presetOn);
+		askOpen({
+			title: tr('Save filter as …'),
+			text: tr('Kinds, folder, period and order are kept under this name. The same name again replaces it.'),
+			input: { value: on ? on.name : '', placeholder: tr('e.g. Scans 2026') },
+			check: f.q ? { label: tr('With the search “{q}”', { q: f.q }), checked: !!(on && on.q) } : null,
+			go: tr('Save'),
+			keep: tr('Cancel'),
+			primaryGo: true,
+			onGo: (r) => {
+				const name = r && r.value ? r.value.replace(/\s+/g, ' ').slice(0, 40) : '';
+				if (!name) {
+					toast(tr('No name – nothing saved'));
+					return;
+				}
+				const p = presetOf(name, !!(r.checked && f.q));
+				const list = presets.slice();
+				const i = list.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+				if (i >= 0) {
+					list[i] = p;
+				} else {
+					list.push(p);
+				}
+				presetsStore(list, tr('Saved as “{name}”', { name }));
+			},
+		});
+	}
+	function presetDelete(p) {
+		askOpen({
+			title: tr('Delete saved filter?'),
+			text: '„' + p.name + '“',
+			go: tr('Delete'),
+			keep: tr('Cancel'),
+			onGo: () => presetsStore(presets.filter((x) => x.name !== p.name), tr('“{name}” deleted', { name: p.name })),
+		});
+	}
+	function presetsRender() {
+		const box = $('fa-presets');
+		$('fa-presets-box').hidden = presets.length === 0;
+		box.textContent = '';
+		presets.forEach((p) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fa-kind fa-preset';
+			b.textContent = p.name;
+			b.title = p.q ? tr('With the search “{q}”', { q: p.q }) : '';
+			b.setAttribute('aria-pressed', presetOn(p) ? 'true' : 'false');
+			let timer = 0;
+			let long = false;
+			let x0 = 0;
+			let y0 = 0;
+			const stop = () => {
+				clearTimeout(timer);
+				timer = 0;
+			};
+			b.addEventListener('pointerdown', (e) => {
+				long = false;
+				x0 = e.clientX;
+				y0 = e.clientY;
+				stop();
+				timer = setTimeout(() => {
+					long = true;
+					presetDelete(p);
+				}, 600);
+			});
+			b.addEventListener('pointermove', (e) => {
+				if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) {
+					stop();
+				}
+			});
+			['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, stop));
+			b.addEventListener('contextmenu', (e) => {
+				e.preventDefault();
+				stop();
+				if (!long) {
+					long = true;
+					presetDelete(p);
+				}
+			});
+			b.addEventListener('click', (e) => {
+				if (long) {
+					long = false;
+					e.preventDefault();
+					return;
+				}
+				presetApply(p);
+			});
+			box.appendChild(b);
+		});
 	}
 
 	/** The filter "OCR" shows only recognised PDFs (not "without OCR"). */
@@ -8546,7 +8682,23 @@
 		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
 		ask.onGo = q.onGo || null;
 		$('fa-ask').classList.toggle('fa-ask-log', !!q.log);   // the size log: lines kept, small, scrolling
+		// a name to type and a choice to tick (1.1.2.82: "Save as …"); the main button then is the action
+		$('fa-ask-field').hidden = !q.input;
+		$('fa-ask-input').value = q.input ? (q.input.value || '') : '';
+		$('fa-ask-input').placeholder = q.input ? (q.input.placeholder || '') : '';
+		$('fa-ask-checkrow').hidden = !q.check;
+		$('fa-ask-check').checked = !!(q.check && q.check.checked);
+		$('fa-ask-checktext').textContent = q.check ? q.check.label : '';
+		$('fa-ask-discard').className = q.primaryGo ? 'fa-primary' : 'fa-secondary';
+		$('fa-ask-keep').className = q.primaryGo ? 'fa-secondary' : 'fa-primary';
+		$('fa-ask').classList.toggle('fa-ask-form', !!q.primaryGo);
 		openSheet('fa-ask');
+		if (q.input) {
+			setTimeout(() => {
+				$('fa-ask-input').focus();
+				$('fa-ask-input').select();
+			}, 250);
+		}
 	}
 
 	function afterSave(go) {
@@ -9689,6 +9841,13 @@
 			Object.assign(f, filterStart());
 			sheetChanged();
 		});
+		$('fa-filter-saveas').addEventListener('click', presetSaveAs);
+		$('fa-ask-input').addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' && !e.isComposing) {
+				e.preventDefault();
+				$('fa-ask-discard').click();
+			}
+		});
 		$('fa-filter-save').addEventListener('click', async () => {
 			const v = { type: f.type || '', folder: f.folder || '', sort: sortNow() || SORT_DEFAULT, afield: f.afield || '', fav: f.fav === 'only' ? 'only' : '' };
 			try {
@@ -10021,7 +10180,7 @@
 			if (ask.onGo) {
 				const fn = ask.onGo;
 				ask.onGo = null;
-				fn();
+				fn({ value: $('fa-ask-input').value.trim(), checked: $('fa-ask-check').checked });
 				return;
 			}
 			if (nav.viewer) {

@@ -2502,3 +2502,11 @@ button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-
 html.fa-collecting body::after { content: ''; position: fixed; inset: 0; z-index: 14; background: rgba(0, 0, 0, .82);
 	-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: none; }
 html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
+
+/* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
+#fa-presets-box h3:first-child { margin-top: 0; }
+.fa-preset { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#fa-ask-field { margin-top: 10px; }
+#fa-ask-field input { flex: 1; min-width: 0; }
+.fa-ask-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; }
+.fa-ask-check input { width: 20px; height: 20px; accent-color: var(--fa-gold-dark); flex-shrink: 0; }

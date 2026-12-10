@@ -458,6 +458,9 @@ class MailService {
 				if ($e->kind === 'connect') {
 					throw $e;
 				}
+			} catch (\Throwable $e) {
+				// the read state is an extra: it must never stop the mails themselves (1.1.2.82)
+				$this->logger->warning('Fundus mail: read state not taken over: ' . $e->getMessage(), ['app' => 'fundus']);
 			}
 		}
 		$top = (int)$box['top'];
@@ -479,27 +482,32 @@ class MailService {
 	 * @param array<int,int> $unseen uid => (anything): the mails without \Seen
 	 */
 	private function takeSeen(int $boxId, array $known, array $unseen): void {
-		$now0 = [];
+		// In small steps (1.1.2.82): one statement with every unread mail of a big folder in it broke the
+		// whole mail run (too many values in one query) – Jo: "no mails any more". Now the rows marked
+		// unread are read first and only the differences are written, 500 at a time.
+		$want0 = [];
 		foreach ($unseen as $u => $_) {
 			if (isset($known[$u])) {
-				$now0[] = $known[$u];
+				$want0[(int)$known[$u]] = true;
 			}
 		}
-		// all read except those: the rows marked unread that are read now
+		$is0 = [];
 		$qb = $this->db->getQueryBuilder();
-		$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT))
+		$qb->select('id')->from('fundus_mail')
 			->where($qb->expr()->eq('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
-		if ($now0 !== []) {
-			$qb->andWhere($qb->expr()->notIn('id', $qb->createNamedParameter($now0, IQueryBuilder::PARAM_INT_ARRAY)));
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			$is0[(int)$row['id']] = true;
 		}
-		$qb->executeStatement();
-		foreach (array_chunk($now0, 500) as $chunk) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
-				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
-				->andWhere($qb->expr()->eq('seen', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
-				->executeStatement();
+		$r->closeCursor();
+		foreach ([1 => array_keys(array_diff_key($is0, $want0)), 0 => array_keys(array_diff_key($want0, $is0))] as $to => $ids) {
+			foreach (array_chunk($ids, 500) as $chunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter($to, IQueryBuilder::PARAM_INT))
+					->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			}
 		}
 	}
 

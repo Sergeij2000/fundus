@@ -75,7 +75,7 @@ html { background: #242424; }
 	data-status="<?php p($_['initialStatus']); ?>"
 	data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 	data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
-	data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>"
+	data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>" data-filter-presets="<?php p($_['filterPresets'] ?? '[]'); ?>"
 	data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
 	data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>"
 	data-net-geocode="<?php p(!empty($_['netGeocode']) ? '1' : '0'); ?>"
@@ -196,6 +196,11 @@ html { background: #242424; }
 			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body">
+			<!-- saved filters (1.1.2.82, Jo: choice A): a tap sets the whole combination; long press deletes -->
+			<div id="fa-presets-box" hidden>
+				<h3><?php p($tx('Saved filters')); ?> <span class="fa-h3-hint"><?php p($tx('Long press to delete')); ?></span></h3>
+				<div id="fa-presets" class="fa-kinds fa-presets"></div>
+			</div>
 			<h3><?php p($tx('Type')); ?> <span class="fa-h3-hint"><?php p($tx('Several possible')); ?></span></h3>
 			<div id="fa-kinds" class="fa-kinds"></div>
 			<!-- 1.1.2.39 (Jo): at the end of the type buttons, right at the edge, in a colour of its own (js moves it into #fa-kinds) -->
@@ -218,6 +223,8 @@ html { background: #242424; }
 			<div id="fa-sorts" class="fa-sorts"></div>
 			<button id="fa-filter-save" type="button" class="fa-secondary fa-filter-save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg><span><?php p($tx('Save as default')); ?></span></button>
 			<p class="fa-filter-save-hint"><?php p($tx('“Reset” brings back these kinds, this folder and this order.')); ?></p>
+			<button id="fa-filter-saveas" type="button" class="fa-secondary fa-filter-save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4"/><path d="M12 12v6M9 15h6"/></svg><span><?php p($tx('Save as …')); ?></span></button>
+			<p class="fa-filter-save-hint"><?php p($tx('Keeps this filter under a name of your own – shown at the top of the filter.')); ?></p>
 		</div>
 		<div class="fa-sheet-foot">
 			<button id="fa-filter-done" type="button" class="fa-primary"></button>
@@ -471,7 +478,10 @@ html { background: #242424; }
 	<div class="fa-backdrop"></div>
 	<section class="fa-sheet fa-sheet-small" role="alertdialog" aria-modal="true" aria-labelledby="fa-ask-title">
 		<div class="fa-sheet-head"><h2 id="fa-ask-title"><?php p($tx('Unsaved changes')); ?></h2></div>
-		<div class="fa-sheet-body"><p id="fa-ask-text"><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p></div>
+		<div class="fa-sheet-body"><p id="fa-ask-text"><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p>
+			<label id="fa-ask-field" class="fa-field" hidden><input id="fa-ask-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
+			<label id="fa-ask-checkrow" class="fa-ask-check" hidden><input id="fa-ask-check" type="checkbox"><span id="fa-ask-checktext"></span></label>
+		</div>
 		<div class="fa-sheet-foot fa-two">
 			<button id="fa-ask-discard" type="button" class="fa-secondary"><?php p($tx('Close without saving')); ?></button>
 			<button id="fa-ask-keep" type="button" class="fa-primary"><?php p($tx('Keep editing')); ?></button>

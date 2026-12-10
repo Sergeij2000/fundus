@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.82 — 2026-12-10
+
+- Filter: saved filters. "Save as …" keeps kinds, folder, period, order (and the search if asked) under a name; the names show as pills at the top of the filter (app) or in a "Saved filters" list (Nextcloud page). Tap sets the combination, the matching one is highlighted; same name replaces; long press / right click deletes. Kept per user on the server (`/api/filter/presets`).
+- Mail: taking over the read state works in small steps and can no longer stop a mail run (one statement with every unread mail of a big folder could fail).
+
 ## 1.1.2.81 — 2026-12-10
 
 - Filter: new sort order "Recently recognised", offered only while the kind "OCR" is on (app and Nextcloud page); the PDFs converted last come first. Without "OCR" it counts as newest first. Can be saved as default.

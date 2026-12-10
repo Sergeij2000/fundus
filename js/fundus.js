@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.81';
+	const VERSION = '1.1.2.82';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -77,6 +77,122 @@
 	const state = { offset: 0, limit: 30, total: 0, words: [], seq: 0 };
 
 	/*
+	 * Saved filters (1.1.2.82, Jo): the same list as in the app. Choosing one sets the whole
+	 * combination and searches; the list shows the one matching the filter now (else "Choose …").
+	 * "Save as …" asks for a name (the same name again replaces it), "Delete" removes the chosen one.
+	 */
+	let presets = [];
+	const PRESET_KEYS = ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to'];
+	function presetNow(name, withQ) {
+		const p = { name, q: withQ ? el.q.value.trim() : '' };
+		PRESET_KEYS.forEach((k) => {
+			p[k] = el[k] ? String(el[k].value || '').trim() : '';
+		});
+		p.fav = p.fav === 'only' ? 'only' : '';
+		return p;
+	}
+	function presetOn(p) {
+		const now = presetNow(p.name, !!p.q);
+		return PRESET_KEYS.concat(['q']).every((k) => String(p[k] || '') === String(now[k] || ''));
+	}
+	function presetSync() {
+		const sel = $('fundus-preset');
+		if (!sel) {
+			return;
+		}
+		const on = presets.findIndex(presetOn);
+		sel.value = on >= 0 ? String(on) : '';
+		$('fundus-preset-del').hidden = on < 0;
+	}
+	function presetFill() {
+		const sel = $('fundus-preset');
+		while (sel.options.length > 1) {
+			sel.remove(1);
+		}
+		presets.forEach((p, i) => {
+			const o = document.createElement('option');
+			o.value = String(i);
+			o.textContent = p.q ? p.name + ' · „' + p.q + '“' : p.name;
+			sel.appendChild(o);
+		});
+		presetSync();
+	}
+	async function presetStore(list, done) {
+		const say = (m) => (window.OC && window.OC.Notification && window.OC.Notification.showTemporary ? window.OC.Notification.showTemporary(m) : null);
+		try {
+			const j = await api('/api/filter/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ presets: list }) });
+			if (!j || !Array.isArray(j.presets)) {
+				throw new Error('save');
+			}
+			presets = j.presets;
+			presetFill();
+			say(done);
+		} catch (e) {
+			say(tr('Could not save the filter'));
+		}
+	}
+	function presetSetup() {
+		const sel = $('fundus-preset');
+		if (!sel) {
+			return;
+		}
+		try {
+			presets = JSON.parse($('fundus').dataset.filterPresets || '[]') || [];
+		} catch (e) {
+			presets = [];
+		}
+		presetFill();
+		sel.addEventListener('change', () => {
+			const p = presets[Number(sel.value)];
+			if (!p || sel.value === '') {
+				presetSync();
+				return;
+			}
+			PRESET_KEYS.forEach((k) => {
+				if (el[k]) {
+					el[k].value = p[k] || (k === 'sort' ? 'date' : '');
+				}
+			});
+			if (p.q) {
+				el.q.value = p.q;
+			}
+			['album', 'albumname'].forEach((k) => {
+				if (el[k]) {
+					el[k].value = '';
+				}
+			});
+			clearUi();
+			search(false);
+		});
+		$('fundus-preset-save').addEventListener('click', () => {
+			const on = presets.find(presetOn);
+			const raw = window.prompt(tr('Kinds, folder, period and order are kept under this name. The same name again replaces it.'), on ? on.name : '');
+			const name = (raw || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+			if (!name) {
+				return;
+			}
+			const q = el.q.value.trim();
+			const withQ = q !== '' && window.confirm(tr('With the search “{q}”', { q }) + '?');
+			const p = presetNow(name, withQ);
+			const list = presets.slice();
+			const i = list.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+			if (i >= 0) {
+				list[i] = p;
+			} else {
+				list.push(p);
+			}
+			presetStore(list, tr('Saved as “{name}”', { name }));
+		});
+		$('fundus-preset-del').addEventListener('click', () => {
+			const p = presets[Number(sel.value)];
+			if (!p || sel.value === '' || !window.confirm(tr('Delete saved filter?') + '\n„' + p.name + '“')) {
+				return;
+			}
+			presetStore(presets.filter((x) => x.name !== p.name), tr('“{name}” deleted', { name: p.name }));
+		});
+	}
+
+	/*
 	 * "Recently recognised" (1.1.2.81): offered only with the kind "OCR" on (not "without OCR");
 	 * chosen before and the kind off again → newest first. Called before every search.
 	 */
@@ -94,6 +210,7 @@
 
 	function params() {
 		ocrSortSync();
+		presetSync();
 		return {
 			q: el.q.value.trim(),
 			type: el.type.value,
@@ -3108,6 +3225,7 @@
 			search(false);
 			el.q.focus();
 		});
+		presetSetup();
 		const saveDef = $('fundus-save-default');
 		if (saveDef) {
 			saveDef.addEventListener('click', async () => {
