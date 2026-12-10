@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.76 — 2026-12-10
+- MiniMark 1.4.4.7 included: a save that meets “HTTP 423 Locked” (the file briefly locked, e.g. while being indexed) is tried again by itself for about 6.5 s.
+- ⌘S / Ctrl+S saves the open MiniMark document also when the list or the search field has the focus – in the app and on the Nextcloud page; the browser's “save page” no longer opens.
+- The filter chips above the list fold away like the progress pill: a small chip with the number of filters on the left folds and unfolds them (remembered on the device).
+- In two columns, scrolling a document to its end no longer scrolls the list behind it (every scrolling box of the viewer keeps its scrolling to itself).
+
 ## 1.1.2.75 — 2026-12-10
 - Account sheet: the Fundus sign beside “Signed in as …”.
 - Filter: “Save as default” keeps the current kinds, folder, order (and artist/album/title list, favourites only) for the user on the server; “Reset” brings it back – in the app and on the Nextcloud page (button there too), on every device. Without a saved default: newest first, without e-mail and OCR, as before.

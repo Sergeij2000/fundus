@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (7)
+
+Saving into Nextcloud tries again when the file is locked for a moment (HTTP 423 or 503, e.g. while Fundus indexes it) – after 0.5, 1, 2 and 3 seconds; only if it is still locked then, a plain message asks to save again. Fundus can trigger saving ({save:true}), the same as ⌘S / Ctrl+S, when ⌘S is pressed outside MiniMark.
+
 ## 1.4.4 (6)
 
 Reading place for Fundus: getPos also reports fy, the share of the top block that is cut off (0…1); setPos with fy cuts off that share of the block's current height at every placing while held, so the place stays right when pictures got smaller or larger after the width changed.

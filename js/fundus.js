@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.75';
+	const VERSION = '1.1.2.76';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3097,6 +3097,18 @@
 				}
 			});
 		}
+		// ⌘S / Ctrl+S anywhere on the page while MiniMark is open (1.1.2.76, as in the app): saved by MiniMark
+		document.addEventListener('keydown', (e) => {
+			if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
+				return;
+			}
+			const fr = el.mm.open ? mmFrame() : null;
+			if (!fr) {
+				return;
+			}
+			e.preventDefault();
+			fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
+		}, true);
 		el.prog.addEventListener('click', toggleProgress);
 		el.prog.addEventListener('keydown', (e) => {
 			if ((e.key === 'Enter' || e.key === ' ') && e.target === el.prog) {

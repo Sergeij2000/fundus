@@ -2459,3 +2459,13 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 .fa-filter-save { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 16px; color: var(--fa-ink); }
 .fa-filter-save-hint { margin: 6px 2px 0; font-size: 13px; color: var(--fa-muted, #6f6f6a); }
 
+/* the filter row folds away like the progress pill (1.1.2.76): folded, only its small chip with the number */
+.fa-chips.fa-chips-closed > .fa-chip:not(.fa-chips-tog) { display: none; }
+.fa-chips-tog { gap: 5px; padding: 0 10px; }
+.fa-chips-tog .fa-chips-chev { transition: transform .2s ease; }
+.fa-chips-tog[aria-expanded="true"] .fa-chips-chev { transform: rotate(180deg); }
+
+
+/* scrolling a document to its end never moves the list behind it (1.1.2.76, Jo: in two columns the mail
+   scrolled on into the list) – every scrolling box of the viewer keeps its scrolling to itself */
+#fa-viewer, #fa-viewer * { overscroll-behavior: contain; }

@@ -872,6 +872,8 @@ OC.L10N.register(
         "Save as default": "Als Standard speichern",
         "“Reset” brings back these kinds, this folder and this order.": "„Zurücksetzen“ stellt diese Arten, diesen Ordner und diese Sortierung wieder her.",
         "Saved as default – “Reset” brings it back": "Als Standard gespeichert – „Zurücksetzen“ stellt ihn wieder her",
-        "Could not save the default": "Standard konnte nicht gespeichert werden"
+        "Could not save the default": "Standard konnte nicht gespeichert werden",
+        "Hide filters": "Filter einklappen",
+        "Show filters": "Filter ausklappen"
     },
 "nplurals=2; plural=(n != 1);");

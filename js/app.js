@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.75';
+	const VERSION = '1.1.2.76';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4581,6 +4581,13 @@
 		return k ? tr(k[1]) : id;
 	}
 
+	const CHIPS_KEY = 'fundus.app.chipsOpen';
+	let chipsOpen = true;
+	try {
+		chipsOpen = localStorage.getItem(CHIPS_KEY) !== '0';
+	} catch (e) {
+		chipsOpen = true;
+	}
 	function renderChips() {
 		// back at the top (no folder, album or artist list) by any way – ×, a chip, "Reset": no steps left to
 		// go back (1.1.2.67, Jo: a back arrow stayed over the list; the Fundus sign that used to clear them is gone)
@@ -4641,6 +4648,31 @@
 		}
 		if (f.to) {
 			add(tr('until {date}', { date: shortDate(f.to) }), () => { f.to = ''; });
+		}
+		// The filter row folds away like the progress pill (1.1.2.76, Jo): folded, one small chip with the
+		// number of filters stands for them; a tap unfolds them again (remembered on this device).
+		const nChips = box.children.length;
+		box.classList.toggle('fa-chips-closed', nChips > 0 && !chipsOpen);
+		if (nChips > 0) {
+			const tog = document.createElement('button');
+			tog.type = 'button';
+			tog.className = 'fa-chip fa-chips-tog';
+			tog.setAttribute('aria-expanded', chipsOpen ? 'true' : 'false');
+			tog.setAttribute('aria-label', tr(chipsOpen ? 'Hide filters' : 'Show filters'));
+			tog.title = tog.getAttribute('aria-label');
+			tog.innerHTML = '<svg class="fa-chip-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>' +
+				'<span>' + nChips + '</span>' +
+				'<svg class="fa-chips-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+			tog.addEventListener('click', () => {
+				chipsOpen = !chipsOpen;
+				try {
+					localStorage.setItem(CHIPS_KEY, chipsOpen ? '1' : '0');
+				} catch (e) {
+					// not remembered
+				}
+				softHeight(box, renderChips);   // gliding, as the progress pill (one door)
+			});
+			box.insertBefore(tog, box.firstChild);
 		}
 		const count = document.createElement('span');
 		count.className = 'fa-count' + (st.searching ? ' fa-count-busy' : '');
@@ -9383,6 +9415,19 @@
 		splitCheck('start');
 		splitBarSetup();
 		keepSetup();
+		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the
+		// browser's own "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway.
+		document.addEventListener('keydown', (e) => {
+			if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
+				return;
+			}
+			const fr = viewer.mode === 'md' && !$('fa-viewer').hidden ? mmFrame() : null;
+			if (!fr) {
+				return;
+			}
+			e.preventDefault();
+			fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
+		}, true);
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;

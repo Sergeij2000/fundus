@@ -2221,7 +2221,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.6";
+const VERSION = "1.4.4.7";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -2653,7 +2653,7 @@ de:{
   cantOpen:'„{0}“ lässt sich nicht öffnen: {1}', inTableAlready:'Der Cursor steht schon in einer Tabelle.',
   movedDeleted:'„{0}“ wurde verschoben oder gelöscht.', extChg:'„{0}“ wurde von einem anderen Programm geändert.', extChgDirty:'„{0}“ wurde von einem anderen Programm geändert. Beim Laden gehen die ungesicherten Änderungen in diesem Tab verloren.', extChgLoad:'Geänderte Datei laden', extChgKeep:'Meine Fassung behalten', extChgToast:'„{0}“ wurde von einem anderen Programm geändert – siehe Tab.', extChgTab:'Von einem anderen Programm geändert',
   extReloaded:'„{0}“ wurde außerhalb geändert und neu geladen.',
-  fileNotFound:'Datei nicht gefunden', ncImpType:'Diese Datei kann nicht übernommen werden: {0} (möglich: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Nicht bei Nextcloud angemeldet – bitte in Nextcloud anmelden und erneut versuchen', ncFindPrev:'Vorige Fundstelle', ncFindNext:'Nächste Fundstelle', ncSaveFail:'Sichern fehlgeschlagen',
+  fileNotFound:'Datei nicht gefunden', ncLocked:'Die Datei ist gerade in Nextcloud gesperrt – bitte gleich noch einmal speichern.', ncImpType:'Diese Datei kann nicht übernommen werden: {0} (möglich: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Nicht bei Nextcloud angemeldet – bitte in Nextcloud anmelden und erneut versuchen', ncFindPrev:'Vorige Fundstelle', ncFindNext:'Nächste Fundstelle', ncSaveFail:'Sichern fehlgeschlagen',
   fhDel:'Aus der Liste entfernen',
   binTail:'Binärdaten, {0} – bleiben beim Speichern unverändert', binTailOk:'„{0}“ hat hinter dem Text Binärdaten (z. B. ein Archiv) – sie sind als eine Zeile ⟦…⟧ zusammengefasst und werden beim Speichern unverändert zurückgeschrieben.', binTailRo:'„{0}“ hat hinter dem Text Binärdaten, und der Text käme beim Speichern nicht Byte für Byte zurück – nur zum Lesen, Speichern ist gesperrt.', binRoSave:'„{0}“ kann nicht gespeichert werden: die Binärdaten hinter dem Text kämen nicht unverändert zurück.', binTailEdit:'Die Zeile mit den Binärdaten lässt sich nicht bearbeiten.', ctlGone:'{0} Steuerzeichen (unsichtbar, z. B. aus einer PDF-Umwandlung) wurden entfernt – die Datei ändert sich erst beim Speichern.',
   binFile:'„{0}“ ist ab Zeile {1} kein Text (z. B. ein Programm oder Archiv) – MiniMark öffnet die Datei nicht, damit beim Speichern nichts zerstört wird.',
@@ -2780,7 +2780,7 @@ en:{
   cantOpen:'“{0}” can’t be opened: {1}', inTableAlready:'The cursor is already in a table.',
   movedDeleted:'“{0}” was moved or deleted.', extChg:'“{0}” was changed by another program.', extChgDirty:'“{0}” was changed by another program. Loading it discards the unsaved changes in this tab.', extChgLoad:'Load changed file', extChgKeep:'Keep my version', extChgToast:'“{0}” was changed by another program – see its tab.', extChgTab:'Changed by another program',
   extReloaded:'“{0}” was changed outside and reloaded.',
-  fileNotFound:'File not found', ncImpType:'This file cannot be taken over: {0} (possible: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Not signed in to Nextcloud – please sign in to Nextcloud and try again', ncFindPrev:'Previous match', ncFindNext:'Next match', ncSaveFail:'Saving failed',
+  fileNotFound:'File not found', ncLocked:'The file is locked in Nextcloud right now – please save again in a moment.', ncImpType:'This file cannot be taken over: {0} (possible: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Not signed in to Nextcloud – please sign in to Nextcloud and try again', ncFindPrev:'Previous match', ncFindNext:'Next match', ncSaveFail:'Saving failed',
   fhDel:'Remove from the list',
   binTail:'binary data, {0} – kept unchanged when saved', binTailOk:'“{0}” has binary data behind its text (e.g. an archive) – shown as one line ⟦…⟧ and written back unchanged when saved.', binTailRo:'“{0}” has binary data behind its text, and the text would not come back byte for byte – read only, saving is blocked.', binRoSave:'“{0}” cannot be saved: the binary data behind its text would not come back unchanged.', binTailEdit:'The line with the binary data cannot be edited.', ctlGone:'{0} control characters (invisible, e.g. from a PDF conversion) were taken out – the file changes only when saved.',
   binFile:'“{0}” is no text from line {1} on (e.g. a program or archive) – MiniMark does not open it, so that saving cannot destroy it.',
@@ -4233,11 +4233,15 @@ class DavHandle{
   async createWritable(){
     const parts=[], u=this.dav, name=this.name;
     return { write:async t=>{ parts.push(t); }, close:async()=>{
-      const r=await ncFetch(u,{method:'PUT',headers:{'Content-Type':davType(name)},body:new Blob(parts)});
+      // 423 Locked / 503: Nextcloud locks a file briefly while it is read (Fundus indexing it) – tried again after 0.5/1/2/3 s
+      // (about 7 s in all, 1.4.4.7); still locked: a plain message instead of „HTTP 423“
+      const body=new Blob(parts); let r;
+      for(const w of [500,1000,2000,3000,0]){ r=await ncFetch(u,{method:'PUT',headers:{'Content-Type':davType(name)},body});
+        if((r.status!==423&&r.status!==503)||!w) break; await new Promise(z=>setTimeout(z,w)); }
       ncKeptDrop(u);   // written: the kept copy is out of date (the next read stores the new one)
       if(r.ok) ncRecentAdd(u,name);
       if(r.status===401||r.status===403) ncKeptClear();
-      if(!r.ok) throw Object.assign(new Error(r.status===401||r.status===403?T('ncLogin'):'HTTP '+r.status),{mm:1}); } };
+      if(!r.ok) throw Object.assign(new Error(r.status===401||r.status===403?T('ncLogin'):r.status===423||r.status===503?T('ncLocked'):'HTTP '+r.status),{mm:1}); } };
   }
   async queryPermission(){ return 'granted'; }
   async requestPermission(){ return 'granted'; }
@@ -22653,6 +22657,8 @@ for(const ev of ['wheel','touchstart','pointerdown','keydown']) evOn(window,ev,'
 //   find:true – opens the find bar (reading and editing mode, also with the toolbar folded), caret into the field; open already:
 //   field focused, its text selected (a second tap on Fundus' magnifier = new search); find:false – closes it.
 //   focusDoc:true – the focus where the keys scroll the visible text, in every view (focusDoc, 1.4.0.14).
+//   save:true – the same as ⌘S / Ctrl+S here (save(): template, changed on the server, not yet loaded – all its questions); after
+//   the file is loaded and built, like find/edit (1.4.4.7). Fundus sends it for ⌘S while its focus is outside MiniMark.
 //   getPos:<id> – answered with pos:{id,i,off,y} (the reading place, ncPosGet): at once when the document stands, only while it
 //   is loading or being built after that (1.4.4.5); with fy = the share of block i cut off at the top (0…1, off / its height,
 //   1.4.4.6; null in text and page view). setPos:{i,off,fy,y} – with fy the cut-off is fy × the block's height at that moment,
@@ -22682,7 +22688,7 @@ evOn(window,'message','Fundus: Lesemodus ein/aus',async e=>{
     viewHold=false; NCF.hold=false; ncPosEnd(); NPOS.want=p; const seq=++NPOS.seq;   // the start position is left behind
     await ready; try{ await ncOpening; }catch{} await lbWait();
     if(seq===NPOS.seq&&NPOS.want===p) ncPosHold(); return; }
-  if(m.find===true||typeof m.edit==='boolean'){ await ready; try{ await ncOpening; }catch{} await lbWait(); }   // the file still coming or being built (09): after it
+  if(m.find===true||m.save===true||typeof m.edit==='boolean'){ await ready; try{ await ncOpening; }catch{} await lbWait(); }   // the file still coming or being built (09): after it
   if(m.focusDoc===true){ await ready; focusDoc(); return; }   // 1.4.0.14
   if(m.find===true){ await ready; if(findOpen()){ q.focus({preventScroll:true}); q.select(); } else openFind(false);
     // text: Fundus' search term (1.4.0.5) – only into an empty field, searched at once like typed (input event), selected for overwriting
@@ -22692,6 +22698,7 @@ evOn(window,'message','Fundus: Lesemodus ein/aus',async e=>{
     if(t){ if(!document.body.classList.contains('pvon')){ refreshFind(); if(matches.length){ cur=0; show(true); } } q.focus({preventScroll:true}); q.select(); }
     return; }
   if(m.find===false){ if(findOpen()) closeFind(); return; }
+  if(m.save===true){ save(); return; }   // ⌘S in Fundus outside MiniMark: the same as ⌘S here, with all its questions
   if(m.import&&NOTE){ await ready; ncImport(m.import.name,m.import.data); return; }
   if(m.exportHtml&&EMBED){ await ready; ncExportHtml(m.exportHtml.id); return; }
   if(typeof m.edit!=='boolean') return;
