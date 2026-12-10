@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.4.0 — 2026-12-10
+
+- Store version 1.1.4: new App Store description (English and German) with features and getting started; settings with a gear, theme (automatic, light, dark), saved filters with ×, unread-mail dot, soft list changes, "back to the top" in the viewer, OCR for very large and damaged PDFs. Same content as 1.1.3.7.
+
 ## 1.1.3.7 — 2026-12-10
 
 - App Store page: a new, fuller description in English and German (what Fundus does, its features, getting started) and a new short summary; the description was shown as a code block before (indented lines).
