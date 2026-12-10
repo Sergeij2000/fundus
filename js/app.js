@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.88';
+	const VERSION = '1.1.2.89';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5026,8 +5026,8 @@
 
 	/*
 	 * Saved filters (1.1.2.82, Jo: choice A). A tap sets the whole combination (the search runs when
-	 * the sheet closes, as with every filter tap); the one matching the filter now is gold. A long press
-	 * (or right click) asks to delete it. "Save as …" under the order keeps the filter now under a name;
+	 * the sheet closes, as with every filter tap); the one matching the filter now is gold. Its × asks to
+	 * delete it. "Save as …" under the order keeps the filter now under a name;
 	 * the same name again replaces it.
 	 */
 	function presetOf(name, withQ) {
@@ -5105,45 +5105,21 @@
 			const b = document.createElement('button');
 			b.type = 'button';
 			b.className = 'fa-kind fa-preset';
-			b.textContent = p.name;
+			b.appendChild(Object.assign(document.createElement('span'), { className: 'fa-preset-name', textContent: p.name }));
 			b.title = p.q ? tr('With the search “{q}”', { q: p.q }) : '';
 			b.setAttribute('aria-pressed', presetOn(p) ? 'true' : 'false');
-			let timer = 0;
-			let long = false;
-			let x0 = 0;
-			let y0 = 0;
-			const stop = () => {
-				clearTimeout(timer);
-				timer = 0;
-			};
-			b.addEventListener('pointerdown', (e) => {
-				long = false;
-				x0 = e.clientX;
-				y0 = e.clientY;
-				stop();
-				timer = setTimeout(() => {
-					long = true;
-					presetDelete(p);
-				}, 600);
-			});
-			b.addEventListener('pointermove', (e) => {
-				if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) {
-					stop();
-				}
-			});
-			['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, stop));
-			b.addEventListener('contextmenu', (e) => {
-				e.preventDefault();
-				stop();
-				if (!long) {
-					long = true;
-					presetDelete(p);
-				}
-			});
+			// the × deletes (asks first) – like the × of the filter chips and of the search history
+			// (1.1.2.89, Jo: one way to delete instead of a long press of its own)
+			const x = document.createElement('span');
+			x.className = 'fa-preset-x';
+			x.setAttribute('role', 'button');
+			x.setAttribute('aria-label', tr('Delete saved filter?') + ' ' + p.name);
+			x.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>');
+			b.appendChild(x);
 			b.addEventListener('click', (e) => {
-				if (long) {
-					long = false;
+				if (e.target.closest('.fa-preset-x')) {
 					e.preventDefault();
+					presetDelete(p);
 					return;
 				}
 				presetApply(p);

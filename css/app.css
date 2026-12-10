@@ -2527,3 +2527,9 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit,
 .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit:active { scale: none; filter: none; background: var(--fa-surface, #ffffff); }
 .fx-swipe.fx-swiping > .fa-hit { will-change: transform; }
+
+/* saved filters: the × deletes (1.1.2.89) – a wider spot to hit it, the name keeps its ellipsis */
+.fa-preset { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
+.fa-preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-preset-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px 0; border-radius: 50%; flex: none; opacity: .75; }
+.fa-preset-x:hover { opacity: 1; background: rgba(0, 0, 0, .08); }

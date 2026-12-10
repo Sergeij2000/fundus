@@ -196,9 +196,9 @@ html { background: #242424; }
 			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body">
-			<!-- saved filters (1.1.2.82, Jo: choice A): a tap sets the whole combination; long press deletes -->
+			<!-- saved filters (1.1.2.82, Jo: choice A): a tap sets the whole combination; its × deletes (asks first) -->
 			<div id="fa-presets-box" hidden>
-				<h3><?php p($tx('Saved filters')); ?> <span class="fa-h3-hint"><?php p($tx('Long press to delete')); ?></span></h3>
+				<h3><?php p($tx('Saved filters')); ?></h3>
 				<div id="fa-presets" class="fa-kinds fa-presets"></div>
 			</div>
 			<h3><?php p($tx('Type')); ?> <span class="fa-h3-hint"><?php p($tx('Several possible')); ?></span></h3>

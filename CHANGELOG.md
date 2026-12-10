@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.89 — 2026-12-10
+
+- Saved filters: deleted with the × on the pill (asks first), like the × of the filter chips and of the search history; the long press of its own is gone (one way to delete).
+
 ## 1.1.2.88 — 2026-12-10
 
 - Admin page, text recognition: "Try the failed ones again" also switches a stopped recognition back on – failed ones queued first, then on. Switched off by hand it stays off.
