@@ -252,6 +252,16 @@
 						const j = await r.json();
 						counts(j.counts, j.speed);
 						failedList(j.failedList);
+						// switched on again after a stop (1.1.2.88): the switch shows it, the stop note goes
+						if (j.on) {
+							root.querySelectorAll('input[type=checkbox][data-name="on"]').forEach((el) => {
+								el.checked = true;
+							});
+							const halt = document.getElementById('fundus-ocr-halt');
+							if (halt) {
+								halt.remove();
+							}
+						}
 						msg.textContent = t('Saved');
 					} catch (e) {
 						msg.textContent = t('Could not be saved.');

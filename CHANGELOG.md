@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.88 — 2026-12-10
+
+- Admin page, text recognition: "Try the failed ones again" also switches a stopped recognition back on – failed ones queued first, then on. Switched off by hand it stays off.
+
 ## 1.1.2.87 — 2026-12-10
 
 - OCR (important): the copy of the original could vanish while the job ran (Nextcloud's temporary files are cleared when a file system is set up anew) – the version check then failed and the "putting back" wrote an EMPTY file. Now: Fundus' own temporary files; the original's fingerprint is taken before the write; putting back uses the copy or else the original from the version list, and writes nothing at all without it. The first write refuses an unreadable result too.

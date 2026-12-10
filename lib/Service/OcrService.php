@@ -696,11 +696,23 @@ class OcrService {
 
 	/** "Try the failed ones again" on the admin page. @return how many */
 	public function retryFailed(): int {
+		// OCR stopped after an error: switched on again in the same go (1.1.2.88, Jo: "the button can do
+		// that itself, in the right order") – first the failed ones back on the list, then on. Only after
+		// a stop: switched off by hand it stays off.
+		$stopped = $this->config->getAppValue('fundus', 'ocr_halt', '') !== ''
+			&& $this->config->getAppValue('fundus', 'ocr_on', '0') !== '1';
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_ocr')->set('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT))
 			->set('tries', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))->set('note', $qb->createNamedParameter(null, IQueryBuilder::PARAM_NULL))
 			->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_FAILED, IQueryBuilder::PARAM_INT)));
-		return $qb->executeStatement();
+		$n = $qb->executeStatement();
+		if ($stopped && $this->configured()) {
+			$this->config->setAppValue('fundus', 'ocr_nover', '0');
+			$this->config->setAppValue('fundus', 'ocr_on', '1');
+			$this->config->deleteAppValue('fundus', 'ocr_halt');
+			$this->freshCache = [];
+		}
+		return $n;
 	}
 
 	/**
