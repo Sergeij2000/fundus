@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.1 — 2026-12-10
+
+- Saved filters: choosing one empties the search field unless the filter was saved with a search (app and Nextcloud page).
+
 ## 1.1.3.0 — 2026-12-10
 
 - First version for the Nextcloud App Store (app certificate issued by Nextcloud). Same content as 1.1.2.94.

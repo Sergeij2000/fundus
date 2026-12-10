@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.0';
+	const VERSION = '1.1.3.1';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -153,9 +153,7 @@
 					el[k].value = p[k] || (k === 'sort' ? 'date' : '');
 				}
 			});
-			if (p.q) {
-				el.q.value = p.q;
-			}
+			el.q.value = p.q || '';   // the saved search, or emptied (1.1.3.1, Jo)
 			['album', 'albumname'].forEach((k) => {
 				if (el[k]) {
 					el[k].value = '';

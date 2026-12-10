@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.0';
+	const VERSION = '1.1.3.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5084,10 +5084,9 @@
 	function presetApply(p) {
 		Object.assign(f, { type: p.type || '', folder: p.folder || '', sort: p.sort || SORT_DEFAULT, afield: p.afield || '',
 			fav: p.fav || '', from: p.from || '', to: p.to || '', album: '', albumName: '' });
-		if (p.q) {
-			f.q = p.q;
-			$('fa-q').value = p.q;
-		}
+		// the search field takes the saved search, or is emptied (1.1.3.1, Jo)
+		f.q = p.q || '';
+		$('fa-q').value = f.q;
 		sheetChanged();
 	}
 	async function presetsStore(list, done) {
