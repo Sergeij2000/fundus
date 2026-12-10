@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.2 — 2026-12-10
+
+- Account sheet: a "Theme" row under the language – automatic (like the device), light or dark, symbols like the language row; applies at once, kept per device (js/theme.js switches the style sheets' colour-scheme rules).
+- App Store description: a "Getting started" section, and a German description (shown in the store with the next store version).
+
 ## 1.1.3.1 — 2026-12-10
 
 - Saved filters: choosing one empties the search field unless the filter was saved with a search (app and Nextcloud page).

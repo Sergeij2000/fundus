@@ -257,6 +257,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 ## Einstellungen
 
 - **Sprache**: Deutsch, Englisch oder automatisch (Konto-Menü der App, Menü der Nextcloud-Seite). In der App stehen dafür Symbole: ein „A“ im Kreispfeil für automatisch, die deutsche und die britische Flagge. Vor dem Umschalten fragt Fundus nach, denn es startet dafür neu.
+- **Thema** (Konto-Menü der App): automatisch wie das Gerät (halb gefüllter Kreis), immer hell (Sonne) oder immer dunkel (Mond). Gilt sofort und nur auf diesem Gerät. MiniMark folgt weiter der Einstellung des Geräts.
 - **Konto-Menü der App**: oben drei Symbole – Puzzle für „Fundus+“ verwalten, Fragezeichen für die Hilfe, Tür mit Pfeil (rot) zum Abmelden. Kurz verweilen oder lange drücken zeigt den Namen.
 - **Zoom** (nur iPhone und iPad, Konto-Menü): − und + machen Fundus kleiner oder größer (75 bis 150 %), ein Tipp auf die Prozentzahl setzt auf 100 % zurück. Das Gerät merkt es sich. Am Computer zoomt der Browser mit ⌘+ und ⌘− (Strg+ / Strg−), ⌘0 setzt zurück.
 - Die übrigen Einstellungen stehen in den persönlichen Einstellungen von Nextcloud unter „Fundus“: Ortsnamen, Albumcover, E-Mail-Konten und Texterkennung. In der App führt das Konto-Menü mit **Einstellungen in Nextcloud** dorthin, auf der Nextcloud-Seite das Menü mit **Einstellungen**.

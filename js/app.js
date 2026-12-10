@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.1';
+	const VERSION = '1.1.3.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9926,6 +9926,22 @@
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
 		$('fa-logout').addEventListener('click', logout);
 		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langAsk(b.dataset.lang)));
+		// light or dark (1.1.3.2): at once, on this device (js/theme.js)
+		const themeUi = () => {
+			const cur = window.FundusTheme ? window.FundusTheme.get() : 'auto';
+			document.querySelectorAll('.fa-langseg button[data-theme]').forEach((b) => {
+				const on = b.dataset.theme === cur;
+				b.classList.toggle('fa-on', on);
+				b.setAttribute('aria-checked', on ? 'true' : 'false');
+			});
+		};
+		document.querySelectorAll('.fa-langseg button[data-theme]').forEach((b) => b.addEventListener('click', () => {
+			if (window.FundusTheme) {
+				window.FundusTheme.set(b.dataset.theme);
+			}
+			themeUi();
+		}));
+		themeUi();
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 
