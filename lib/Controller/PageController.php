@@ -77,6 +77,7 @@ class PageController extends Controller {
 			'l10n' => $this->l,
 			'l10nMap' => $this->jsTranslations(),
 			'mmVersion' => $this->minimarkVersion(),
+			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'lang' => $this->lang->current(),
 			'langChoice' => $this->lang->choice(),
 			'geocode' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->enabled($uid),
@@ -166,6 +167,7 @@ class PageController extends Controller {
 			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),
 			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
 			'mmVersion' => $this->minimarkVersion(),
+			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 		], TemplateResponse::RENDER_AS_BLANK);
 		// For the service worker: which version and user this page was made for (it keeps only
 		// pages of a signed-in user and notices when a fresh page differs from the kept one).
@@ -401,6 +403,7 @@ class PageController extends Controller {
 			'{n} matches', '1 match', 'No matches.', 'Recently changed', 'best first', 'newest first',
 			'oldest first', 'name A–Z', 'name Z–A', 'Show more', 'Search failed. Please try again.', 'Search {t}', 'Sign-in {t}', 'tries: {list}', 'silent sign-in {t}', 'Server {t}', 'Network {t}', 'Display {t}', 'list {t}', 'words {t}', '{n} candidates', 'data {t}', 'checking {t}', '{n} shared', 'ranking {t}', '{n} texts, {mb}', 'page {t}', 'texts {t}', 'snippets {t}', 'Server: {steps}',
 			'Reset', 'Type', 'Folder', 'All folders', 'Period', 'From', 'To', 'Sort', 'Show {n} matches',
+			'Save as default', 'Saved as default – “Reset” brings it back', 'Could not save the default', 'Size log', 'Copied to the clipboard',
 			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A',
 			'All', 'Folders', 'File names', 'PDF', 'Office', 'Text & Markdown', 'Images & videos', 'Images', 'Videos',
 			'Music & audio', 'E-mail', 'Other',

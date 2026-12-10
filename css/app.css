@@ -2451,3 +2451,11 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 #fa-ask.fa-ask-log #fa-ask-text { white-space: pre; overflow: auto; max-height: 55vh; font: 11px/1.45 ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
 .fa-version { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
+/* the Fundus sign beside "Signed in as …" (1.1.2.75) */
+.fa-acct-headline { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fa-acct-logo { width: 30px; height: 30px; flex-shrink: 0; }
+.fa-acct-headline h2 { min-width: 0; }
+/* "Save as default" in the filter sheet (1.1.2.75) */
+.fa-filter-save { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 16px; color: var(--fa-ink); }
+.fa-filter-save-hint { margin: 6px 2px 0; font-size: 13px; color: var(--fa-muted, #6f6f6a); }
+

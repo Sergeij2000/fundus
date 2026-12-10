@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.74';
+	const VERSION = '1.1.2.75';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3061,15 +3061,42 @@
 		el.filters.addEventListener('change', filterBadge);
 		el.filters.addEventListener('input', filterBadge);
 		filterBadge();
+		// What "Reset" brings back (1.1.2.75, Jo): the filter saved as default – the same one as in the app –,
+		// else newest first without mails and OCR
+		let filterDef = null;
+		try {
+			filterDef = JSON.parse($('fundus').dataset.filterDefault || 'null');
+		} catch (e) {
+			filterDef = null;
+		}
 		el.reset.addEventListener('click', () => {
+			const d = filterDef || {};
 			KEYS.forEach((k) => {
 				el[k].value = k === 'sort' ? 'date' : '';   // Reset: newest first (1.1.2.7, Jo)
 			});
-			el.type.value = '-mail,-ocr';   // … without the mails (1.1.2.30) and OCR (1.1.2.49, Jo – as the app)
+			el.type.value = d.type !== undefined ? d.type : '-mail,-ocr';   // … without mails (1.1.2.30) and OCR (1.1.2.49)
+			el.folder.value = d.folder || '';
+			el.sort.value = d.sort || 'date';
+			el.afield.value = d.afield || '';
+			el.fav.value = d.fav || '';
 			clearUi();
 			search(false);
 			el.q.focus();
 		});
+		const saveDef = $('fundus-save-default');
+		if (saveDef) {
+			saveDef.addEventListener('click', async () => {
+				const v = { type: el.type.value, folder: el.folder.value, sort: el.sort.value, afield: el.afield.value, fav: el.fav.value === 'only' ? 'only' : '' };
+				const say = (m) => (window.OC && window.OC.Notification && window.OC.Notification.showTemporary ? window.OC.Notification.showTemporary(m) : null);
+				try {
+					const j = await api('/api/filter/default', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
+					filterDef = j && j.default ? j.default : filterDef;
+					say(tr('Saved as default – “Reset” brings it back'));
+				} catch (e) {
+					say(tr('Could not save the default'));
+				}
+			});
+		}
 		el.prog.addEventListener('click', toggleProgress);
 		el.prog.addEventListener('keydown', (e) => {
 			if ((e.key === 'Enter' || e.key === ' ') && e.target === el.prog) {

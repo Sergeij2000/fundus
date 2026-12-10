@@ -868,6 +868,10 @@ OC.L10N.register(
         "This file was changed on the server.": "Diese Datei wurde auf dem Server geändert.",
         "Load anew": "Neu laden",
         "Size log": "Messzeilen",
-        "Copied to the clipboard": "In die Zwischenablage kopiert"
+        "Copied to the clipboard": "In die Zwischenablage kopiert",
+        "Save as default": "Als Standard speichern",
+        "“Reset” brings back these kinds, this folder and this order.": "„Zurücksetzen“ stellt diese Arten, diesen Ordner und diese Sortierung wieder her.",
+        "Saved as default – “Reset” brings it back": "Als Standard gespeichert – „Zurücksetzen“ stellt ihn wieder her",
+        "Could not save the default": "Standard konnte nicht gespeichert werden"
     },
 "nplurals=2; plural=(n != 1);");

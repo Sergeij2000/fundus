@@ -5,7 +5,7 @@
 $l = $_['l10n'] ?? $l;
 ?>
 <div id="app-content">
-	<div id="fundus" data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>" class="fundus" lang="<?php p($_['lang'] ?? 'de'); ?>"
+	<div id="fundus" data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>" class="fundus" lang="<?php p($_['lang'] ?? 'de'); ?>" data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>"
 		data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 		data-mmversion="<?php p($_['mmVersion'] ?? ''); ?>"
 		data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
@@ -142,6 +142,7 @@ $l = $_['l10n'] ?? $l;
 					</select>
 				</label>
 				<button id="fundus-reset" type="button" class="fundus-btn"><?php p($l->t('Reset')); ?></button>
+				<button id="fundus-save-default" type="button" class="fundus-btn" title="<?php p($l->t('“Reset” brings back these kinds, this folder and this order.')); ?>"><?php p($l->t('Save as default')); ?></button>
 			</div>
 		</header>
 		<div id="fundus-progress" class="fundus-progress" hidden aria-live="polite">

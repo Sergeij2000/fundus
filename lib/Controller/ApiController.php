@@ -388,6 +388,24 @@ class ApiController extends Controller {
 		return $r;
 	}
 
+	/** The filter saved as default (1.1.2.75): what "Reset" brings back; clear=1 forgets it. */
+	#[NoAdminRequired]
+	public function setFilterDefault(): JSONResponse {
+		$uid = $this->userSession->getUser()?->getUID();
+		if ($uid === null) {
+			return new JSONResponse(['error' => 'not signed in'], 401);
+		}
+		$fd = \OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class);
+		if ($this->request->getParam('clear')) {
+			return new JSONResponse(['default' => $fd->set($uid, null)]);
+		}
+		$v = [];
+		foreach (['type', 'folder', 'sort', 'afield', 'fav'] as $k) {
+			$v[$k] = (string)$this->request->getParam($k, '');
+		}
+		return new JSONResponse(['default' => $fd->set($uid, $v)]);
+	}
+
 	/** Mail settings of this user (1.1.1.125): pictures from the internet without asking. */
 	#[NoAdminRequired]
 	public function setMailPrefs(): JSONResponse {

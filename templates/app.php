@@ -75,6 +75,7 @@ html { background: #242424; }
 	data-status="<?php p($_['initialStatus']); ?>"
 	data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 	data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
+	data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>"
 	data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
 	data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>"
 	data-net-geocode="<?php p(!empty($_['netGeocode']) ? '1' : '0'); ?>"
@@ -214,6 +215,8 @@ html { background: #242424; }
 			</div>
 			<h3><?php p($tx('Sort')); ?></h3>
 			<div id="fa-sorts" class="fa-sorts"></div>
+			<button id="fa-filter-save" type="button" class="fa-secondary fa-filter-save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg><span><?php p($tx('Save as default')); ?></span></button>
+			<p class="fa-filter-save-hint"><?php p($tx('“Reset” brings back these kinds, this folder and this order.')); ?></p>
 		</div>
 		<div class="fa-sheet-foot">
 			<button id="fa-filter-done" type="button" class="fa-primary"></button>
@@ -243,7 +246,7 @@ html { background: #242424; }
 	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-acct-title">
 		<div class="fa-grip" aria-hidden="true"></div>
 		<div class="fa-sheet-head">
-			<h2 id="fa-acct-title"></h2>
+			<div class="fa-acct-headline"><svg class="fa-acct-logo" aria-hidden="true"><use href="#fa-logo"/></svg><h2 id="fa-acct-title"></h2></div>
 			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body fa-acct-list">

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.74';
+	const VERSION = '1.1.2.75';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -66,6 +66,24 @@
 	// album/albumName (1.1.0.73): an album opened like a folder – its key for the server, its name for the chip
 	// the order a fresh start and "Reset" choose (1.1.2.7, Jo): newest first – "best match" often ranks badly
 	const SORT_DEFAULT = 'date';
+	/*
+	 * What "Reset" brings back (1.1.2.75, Jo): the filter saved as default with "Save as default" (kinds,
+	 * folder, order, artist/album/title list, favourites – kept for the user on the server), else the
+	 * built-in start: newest first, without mails and OCR.
+	 */
+	let filterDef = null;
+	try {
+		filterDef = JSON.parse(document.body.dataset.filterDefault || 'null');
+	} catch (e) {
+		filterDef = null;
+	}
+	function filterStart() {
+		const d = filterDef || {};
+		return {
+			type: d.type !== undefined ? d.type : TYPE_RESET, folder: d.folder || '', from: '', to: '',
+			sort: d.sort || SORT_DEFAULT, afield: d.afield || '', album: '', albumName: '', fav: d.fav || '',
+		};
+	}
 	const f = { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' };
 	// two columns (1.1.2.32, Jo): on, list put aside, list on the right, the list's share of the width
 	const split = { on: false, max: false, right: false, frac: 0.4, px: 0, keys: 'list', edge: false };   // px: the list's width (1.1.2.55), 0 = 40 % of the window
@@ -9537,7 +9555,7 @@
 		// back (1.1.1.58, Jo)
 		const home = $('fa-home');   // the Fundus sign left the head in 1.1.2.64 (Jo: B2) – kept for a later place
 		if (home) home.addEventListener('click', () => {
-			Object.assign(f, { q: '', type: TYPE_RESET, folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
+			Object.assign(f, { q: '' }, filterStart());
 			$('fa-q').value = '';
 			// an open filter sheet (and its folder choice) closes too (1.1.2.14, Jo) – the search below
 			// is the only one
@@ -9570,8 +9588,21 @@
 			}
 		});
 		$('fa-filter-reset').addEventListener('click', () => {
-			Object.assign(f, { type: TYPE_RESET, folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' });
+			Object.assign(f, filterStart());
 			sheetChanged();
+		});
+		$('fa-filter-save').addEventListener('click', async () => {
+			const v = { type: f.type || '', folder: f.folder || '', sort: f.sort || SORT_DEFAULT, afield: f.afield || '', fav: f.fav === 'only' ? 'only' : '' };
+			try {
+				const j = await apiPost('/api/filter/default', v);
+				if (!j || !j.default) {
+					throw new Error('save');
+				}
+				filterDef = j.default;
+				toast(tr('Saved as default – “Reset” brings it back'));
+			} catch (e) {
+				toast(tr('Could not save the default'));
+			}
 		});
 		$('fa-folder').addEventListener('input', () => {
 			f.folder = $('fa-folder').value.trim();

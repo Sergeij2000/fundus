@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.75 — 2026-12-10
+- Account sheet: the Fundus sign beside “Signed in as …”.
+- Filter: “Save as default” keeps the current kinds, folder, order (and artist/album/title list, favourites only) for the user on the server; “Reset” brings it back – in the app and on the Nextcloud page (button there too), on every device. Without a saved default: newest first, without e-mail and OCR, as before.
+- The size log's title and its “copied” note are translated now.
+
 ## 1.1.2.74 — 2026-12-09
 - Installer: Nextcloud in Docker – All-in-One (container `nextcloud-aio-nextcloud`) and other Docker installations are found by themselves when neither a snap nor a regular installation is on the server, or chosen with `--docker=NAME`. The app goes into the container's `custom_apps`, `occ` runs via `docker exec`, PHP in the container is reloaded. Snap and regular installations: unchanged.
 - Text recognition with Docker: ocrmypdf and the OCR service on the server, listening on the gateway of the container's network; the service waits for that address after a reboot.
