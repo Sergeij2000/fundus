@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.0 — 2026-12-10
+
+- First version for the Nextcloud App Store (app certificate issued by Nextcloud). Same content as 1.1.2.94.
+
 ## 1.1.2.94 — 2026-12-10
 
 - Admin page: the zip of failed OCR PDFs is named with the time too (fundus-ocr-failed-YYYY-MM-DD-HH-MM.zip); its list shows the user's local times instead of UTC.
