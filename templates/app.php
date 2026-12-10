@@ -96,6 +96,7 @@ html { background: #242424; }
    (boot.js, below) iOS could already show the page before it had run – the logo still jumped once.
    The file follows anyway: it keeps the place on turning and stands in should this be blocked. */ ?>
 <script<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>>(function(){var b=document.getElementById('fa-boot'),s=window.screen;if(!b||!s)return;var w=innerWidth,h=innerHeight,L=Math.max(s.width,s.height),S=Math.min(s.width,s.height),x=w>h,sw=x?L:S,sh=x?S:L;if(Math.abs(w-sw)<=2&&sh>=h&&sh-h<120){b.style.bottom='auto';b.style.height=sh+'px';}})();</script>
+<script src="<?php p($_['web'] . '/js/zoom.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script src="<?php p($_['web'] . '/js/boot.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 
 <!-- Sign-in screen -->
@@ -273,6 +274,15 @@ html { background: #242424; }
 				<span class="fa-langseg">
 					<button type="button" role="radio" data-side="left" class="fa-segico" title="<?php p($tx('Left')); ?>" aria-label="<?php p($tx('Left')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
 					<button type="button" role="radio" data-side="right" class="fa-segico" title="<?php p($tx('Right')); ?>" aria-label="<?php p($tx('Right')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+				</span>
+			</div>
+			<!-- zoom on iPhone and iPad (1.1.2.78, Jo): computers zoom with ⌘+ / ⌘− of the browser -->
+			<div id="fa-zoomrow" class="fa-langrow" hidden>
+				<span class="fa-langlabel"><?php p($tx('Zoom')); ?></span>
+				<span class="fa-langseg">
+					<button id="fa-zoom-out" type="button" class="fa-segico" title="<?php p($tx('Smaller')); ?>" aria-label="<?php p($tx('Smaller')); ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+					<button id="fa-zoom-reset" type="button" class="fa-segico fa-zoomval" title="<?php p($tx('Back to 100 %')); ?>" aria-label="<?php p($tx('Back to 100 %')); ?>">100 %</button>
+					<button id="fa-zoom-in" type="button" class="fa-segico" title="<?php p($tx('Larger')); ?>" aria-label="<?php p($tx('Larger')); ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
 				</span>
 			</div>
 			<div class="fa-about">

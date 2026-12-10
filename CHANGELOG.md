@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.78 — 2026-12-10
+- Zoom on iPhone and iPad: a row in the account sheet with −, the percentage (tap: back to 100 %) and + (75–150 %), kept per device. The page asks to be laid out narrower or wider (its viewport), so layout, dividing line and letter bar keep working. Computers: no row – the browser's ⌘+ / ⌘− / ⌘0.
+
 ## 1.1.2.77 — 2026-12-10
 - Every button answers a press: it gives way a little and darkens while held (lighter on dark heads and dark buttons; wide rows and the footer buttons only slightly) – in the app and on the Nextcloud page, also on iOS. Without movement when the device asks for reduced motion.
 

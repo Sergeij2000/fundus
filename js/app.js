@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.77';
+	const VERSION = '1.1.2.78';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2211,6 +2211,34 @@
 				}
 			});
 		}, 250);
+	}
+	/** The zoom row in the account sheet (1.1.2.78): iPhone and iPad only – zoom.js does the work. */
+	function zoomSetup() {
+		const Z = window.FundusZoom;
+		if (!Z || !Z.on) {
+			return;
+		}
+		$('fa-zoomrow').hidden = false;
+		const show = () => {
+			const z = Z.get();
+			$('fa-zoom-reset').textContent = Math.round(z * 100) + ' %';
+			$('fa-zoom-out').disabled = z <= Z.steps[0];
+			$('fa-zoom-in').disabled = z >= Z.steps[Z.steps.length - 1];
+			$('fa-zoom-reset').setAttribute('aria-pressed', z === 1 ? 'true' : 'false');
+		};
+		const step = (d) => {
+			const i = Z.steps.indexOf(Z.get());
+			const n = Z.steps[Math.max(0, Math.min(Z.steps.length - 1, i + d))];
+			Z.set(n);
+			show();
+		};
+		$('fa-zoom-out').addEventListener('click', () => step(-1));
+		$('fa-zoom-in').addEventListener('click', () => step(1));
+		$('fa-zoom-reset').addEventListener('click', () => {
+			Z.set(1);
+			show();
+		});
+		show();
 	}
 	function splitRestore() {
 		if (!isSplit() || (!$('fa-viewer').hidden && !viewer.leaving)) {
@@ -9415,6 +9443,7 @@
 		splitCheck('start');
 		splitBarSetup();
 		keepSetup();
+		zoomSetup();
 		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
 		document.addEventListener('touchstart', () => {}, { passive: true });
 		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the

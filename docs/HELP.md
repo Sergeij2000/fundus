@@ -256,6 +256,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 - **Language**: German, English or automatic (account menu of the app, menu of the Nextcloud page). In the app these are icons: an “A” in a circular arrow for automatic, the German and the British flag. Fundus asks before switching, as it restarts for it.
 - **Account menu of the app**: three icons at the top – puzzle for Manage “Fundus+”, question mark for help, door with arrow (red) to sign out. Hovering or a long press shows the name.
+- **Zoom** (iPhone and iPad only, account menu): − and + make Fundus smaller or larger (75 to 150 %), a tap on the percentage goes back to 100 %. The device keeps it. On a computer the browser zooms with ⌘+ and ⌘− (Ctrl+ / Ctrl−), ⌘0 resets.
 - The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the account menu leads there with **Settings in Nextcloud**, on the Nextcloud page the menu with **Settings**.
 - **Place names**: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.
 - **Album covers from the internet**: see [Music](#fh-music).

@@ -873,7 +873,9 @@
         "Saved as default – “Reset” brings it back": "Als Standard gespeichert – „Zurücksetzen“ stellt ihn wieder her",
         "Could not save the default": "Standard konnte nicht gespeichert werden",
         "Hide filters": "Filter einklappen",
-        "Show filters": "Filter ausklappen"
+        "Show filters": "Filter ausklappen",
+        "Zoom": "Zoom",
+        "Back to 100 %": "Zurück auf 100 %"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
