@@ -4,7 +4,7 @@
     <id>fundus</id>
     <name>Fundus</name>
     <summary lang="en">Find anything in your files, mails and notes – by its content</summary>
-    <summary lang="de">Finde alles in Dateien, Mails und Notizen – am Inhalt</summary>
+    <summary lang="de">Finde alles in Dateien, Mails und Notizen – über den Inhalt</summary>
     <description lang="en"><![CDATA[
 **Find anything in your Nextcloud – by its content, not just its name.**
 
@@ -32,7 +32,7 @@ Text recognition and automatic updates come with the installer from the [GitHub 
 *Fundus was created with the help of Anthropic Claude Opus 5.5.*
     ]]></description>
     <description lang="de"><![CDATA[
-**Finde alles in deiner Nextcloud – am Inhalt, nicht nur am Namen.**
+**Finde alles in deiner Nextcloud – über den Inhalt, nicht nur über den Namen.**
 
 Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen privaten Suchindex, direkt in deiner Nextcloud. Ein Wort eintippen – und jedes PDF, jeder Brief, jede Notiz, Mail und jedes Foto, in dem es vorkommt, erscheint, mit hervorgehobenen Treffern.
 
@@ -57,7 +57,7 @@ Texterkennung und automatische Updates bringt der Installer aus den [GitHub-Rele
 
 *Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.*
     ]]></description>
-    <version>1.1.4.0</version>
+    <version>1.1.5.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
