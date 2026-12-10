@@ -1737,3 +1737,10 @@ span.fx-mail-pill { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
 	.fx-swipe.fx-swipe-open > .fx-swipe-bin svg, .fx-swipe-pop { animation: none; }
 }
+
+/* 1.1.2.86: only the button of the side the row moves to; no press look on a row being swiped */
+#fundus .fx-swipe.fx-swipe-settle > .fx-swipe-bin { display: flex; }
+#fundus .fx-swipe[data-dir="l"] > .fx-swipe-bin.fx-swipe-spam, #fundus .fx-swipe[data-dir="r"] > .fx-swipe-bin:not(.fx-swipe-spam) { display: none; }
+#fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link,
+#fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link:active { scale: none; filter: none; background: var(--color-main-background, #fff); }
+#fundus .fx-swipe.fx-swiping > .fundus-hit-link { will-change: transform; }

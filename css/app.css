@@ -2519,3 +2519,11 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
 	.fx-swipe.fx-swipe-open > .fx-swipe-bin svg, .fx-swipe-pop { animation: none; }
 }
+
+/* 1.1.2.86 (Jo: both buttons shone through on the iPhone): only the button of the side the row moves
+   to, also while it springs back; no press look (smaller, darker) on a row being swiped */
+.fx-swipe.fx-swipe-settle > .fx-swipe-bin { display: flex; }
+.fx-swipe[data-dir="l"] > .fx-swipe-bin.fx-swipe-spam, .fx-swipe[data-dir="r"] > .fx-swipe-bin:not(.fx-swipe-spam) { display: none; }
+.fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit,
+.fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit:active { scale: none; filter: none; background: var(--fa-surface, #ffffff); }
+.fx-swipe.fx-swiping > .fa-hit { will-change: transform; }

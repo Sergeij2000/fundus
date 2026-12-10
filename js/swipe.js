@@ -99,7 +99,44 @@
 		const SPRING = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 			? 'transform .2s ease' : 'transform .45s cubic-bezier(.28, 1.7, .48, 1)';
 		let from = 0;      // where the row was when the gesture began
+		// Only the button of the side the row moves to shows (1.1.2.86, Jo: on the iPhone both shone
+		// through while the row moved); it stays until the row has sprung back.
+		let settleT = null;
+		function side(x) {
+			if (from !== 0) {
+				x = from;   // a row pulled back from one side keeps that side's button (also past the middle)
+			}
+			if (x < 0) {
+				li.dataset.dir = 'l';
+			} else if (x > 0) {
+				li.dataset.dir = 'r';
+			}
+		}
+		// the row's position, at most once per frame (1.1.2.86: Safari on the Mac stuttered)
+		let frameX = null;
+		function paint(x) {
+			side(x);
+			if (frameX === null) {
+				requestAnimationFrame(() => {
+					if (frameX !== null) {
+						row.style.transform = 'translateX(' + frameX + 'px)';
+						frameX = null;
+					}
+				});
+			}
+			frameX = x;
+		}
 		function move(x, anim) {
+			frameX = null;
+			const prev = base;
+			clearTimeout(settleT);
+			if (x === 0 && prev !== 0 && anim) {
+				li.classList.add('fx-swipe-settle');
+				settleT = setTimeout(() => li.classList.remove('fx-swipe-settle'), 520);
+			} else {
+				li.classList.remove('fx-swipe-settle');
+			}
+			side(x);
 			row.style.transition = anim ? SPRING : '';
 			row.style.transform = x ? 'translateX(' + x + 'px)' : '';
 			base = x;
@@ -188,7 +225,7 @@
 			}
 			e.preventDefault();
 			dx = stretch(base + mx);
-			row.style.transform = 'translateX(' + dx + 'px)';
+			paint(dx);
 		});
 
 		const end = (e) => {
@@ -240,6 +277,7 @@
 		let lastAbs = 0;
 		let fading = 0;
 		let absorbing = false;
+		let absorbLast = 0;
 		let absorbTimer = null;
 		const settleWheel = () => {
 			clearTimeout(wTimer);
@@ -264,6 +302,17 @@
 					e.preventDefault();   // nor the browser's own back swipe
 				}
 				return;
+			}
+			if (absorbing) {
+				// a new gesture right after (the movement grows again instead of fading): it counts at
+				// once (1.1.2.86, Jo: in Safari a swipe after a swipe reacted only after a delay)
+				const a = Math.abs(e.deltaX);
+				if (a > 6 && a > absorbLast * 2) {
+					absorbing = false;
+					clearTimeout(absorbTimer);
+				} else {
+					absorbLast = a;
+				}
 			}
 			if (absorbing) {
 				// the momentum after the gesture: swallowed until the wheel is quiet for a moment
@@ -302,11 +351,12 @@
 			lastAbs = abs;
 			peak = Math.max(peak, abs);
 			wx = Math.max(L ? -OPEN * 2.5 : 0, Math.min(MAX * 2.5, wx - d));
-			row.style.transform = 'translateX(' + stretch(wx) + 'px)';
+			paint(stretch(wx));
 			if (fading >= 3 && abs < peak * 0.5) {
 				// the movement fades: the fingers are off, the browser's momentum runs out – settle now
 				settleWheel();
 				absorbing = true;
+				absorbLast = abs;
 				clearTimeout(absorbTimer);
 				absorbTimer = setTimeout(() => {
 					absorbing = false;

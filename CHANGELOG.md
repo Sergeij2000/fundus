@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.86 — 2026-12-10
+
+- Swipe actions: only the button of the side the row moves to shows – also while it springs back –, and a row being swiped no longer takes the press look (smaller, greyed), which let both buttons shine through on the iPhone. Smoother on Safari (position once per frame), and a trackpad swipe right after another one counts at once instead of being swallowed as momentum.
+
 ## 1.1.2.85 — 2026-12-10
 
 - Swipe actions: an open row dragged back stops in the middle (a little give) instead of going on into the other side's action – delete cancelled no longer opens "spam". The rows settle with a springy bounce, the action sign pops in and its question springs up (calm with reduced motion).
