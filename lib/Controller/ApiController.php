@@ -644,7 +644,9 @@ class ApiController extends Controller {
 		}
 		$r = new Http\StreamResponse($fh);
 		$r->addHeader('Content-Type', 'application/zip');
-		$r->addHeader('Content-Disposition', 'attachment; filename="fundus-ocr-failed-' . date('Y-m-d') . '.zip"');
+		// with the time (1.1.2.94, Jo: several downloads a day without renaming), in the user's time zone
+		$when = \OCP\Server::get(\OCA\Fundus\Service\OcrService::class)->localTime('Y-m-d-H-i');
+		$r->addHeader('Content-Disposition', 'attachment; filename="fundus-ocr-failed-' . $when . '.zip"');
 		$r->addHeader('Content-Length', (string)filesize($z['path']));
 		$r->addHeader('Cache-Control', 'no-store');
 		return $r;

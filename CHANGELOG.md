@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.94 — 2026-12-10
+
+- Admin page: the zip of failed OCR PDFs is named with the time too (fundus-ocr-failed-YYYY-MM-DD-HH-MM.zip); its list shows the user's local times instead of UTC.
+- OCR service 7: for broken pictures only the Ghostscript rewrite is tried (the other second tries would each run the whole recognition for nothing), and Ghostscript now repacks JPEGs instead of passing them through – tested with Jo's "Pilot und Flugzeug 2021-03": the rewritten copy reads cleanly.
+
 ## 1.1.2.93 — 2026-12-10
 
 - Collecting from the bookmark/extension in split view: the movable divider is hidden under the dimmed background too.

@@ -473,19 +473,19 @@ class OcrService {
 			}
 			$size = (int)$node->getSize();
 			if ($bytes + $size > $maxBytes) {
-				$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT IN THE ZIP (size limit)\t" . $f['why'];
+				$lines[] = $this->localTime('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT IN THE ZIP (size limit)\t" . $f['why'];
 				continue;
 			}
 			try {
 				$this->zipAdd($zip, $rel, $node);
 			} catch (\Throwable $e) {
-				$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT READABLE: " . $e->getMessage() . "\t" . $f['why'];
+				$lines[] = $this->localTime('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\tNOT READABLE: " . $e->getMessage() . "\t" . $f['why'];
 				continue;
 			}
 			$used[$rel] = true;
 			$bytes += $size;
 			$files++;
-			$lines[] = date('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\t" . $f['why'];
+			$lines[] = $this->localTime('Y-m-d H:i', (int)$f['t']) . "\t" . $rel . "\t" . $f['why'];
 			// the failed result kept beside it (an implausible OCR result)
 			try {
 				$bad = self::badName($node->getName());
@@ -505,7 +505,7 @@ class OcrService {
 		} catch (\Throwable $e) {
 			$ver = '';
 		}
-		$head = "Fundus " . $ver . " – failed OCR PDFs, " . date('Y-m-d H:i') . "\n"
+		$head = "Fundus " . $ver . " – failed OCR PDFs, " . $this->localTime('Y-m-d H:i') . "\n"
 			. $files . " PDF(s) in this zip" . ($left > 0 ? ", " . $left . " of other users left out (not shared with you)" : '') . "\n\n"
 			. "date\tpath\treason\n";
 		$zip->addFromString('failed.txt', $head . implode("\n", $lines) . "\n");
@@ -1522,6 +1522,16 @@ class OcrService {
 			}
 		}
 		return false;
+	}
+
+	/** A time in the user's time zone (1.1.2.94: the zip listed the server's UTC). */
+	public function localTime(string $fmt, ?int $t = null): string {
+		try {
+			$tz = \OCP\Server::get(\OCP\IDateTimeZone::class)->getTimeZone();
+			return (new \DateTime('@' . ($t ?? time())))->setTimezone($tz)->format($fmt);
+		} catch (\Throwable $e) {
+			return date($fmt, $t ?? time());
+		}
 	}
 
 	/** The service's text without ocrmypdf's notes for pages it left alone. */

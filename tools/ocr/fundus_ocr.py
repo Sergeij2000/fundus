@@ -40,7 +40,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-SERVICE = '6'
+SERVICE = '7'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -117,10 +117,31 @@ def too_big(res):
     return 'DecompressionBomb' in t or 'exceeds limit of' in t
 
 
-def second_tries(cmd, src, dst, d):
+def gs_rewrite(cmd, src, dst, d):
+    """A copy rewritten by Ghostscript with its pictures newly packed (1.1.2.92/94): a broken JPEG is read
+    as far as it goes – Ghostscript passes JPEGs through unchanged unless told not to."""
+    gs = shutil.which('gs')
+    if not gs:
+        return
+    again = os.path.join(d, 'fixed_gs.pdf')
+    try:
+        r = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dPDFSETTINGS=/prepress',
+                 '-dPassThroughJPEGImages=false', '-dPassThroughJPXImages=false', '-o', again, src], timeout=TIMEOUT)
+        if r.returncode == 0 and os.path.isfile(again) and os.path.getsize(again) > 0:
+            yield cmd[:-2] + [again, dst], 'rewritten by Ghostscript'
+    except Exception:  # noqa: BLE001 - no rewrite then
+        pass
+
+
+def second_tries(cmd, src, dst, d, broken=False):
     """Other ways for a PDF whose pages Ghostscript could not draw (1.1.1.137): another drawing
     program (pypdfium, where ocrmypdf has it), going on over single bad pages, and a copy of the PDF
     put right by qpdf. Yields (command, description)."""
+    if broken:
+        # broken pictures (1.1.2.94, Jo's "Pilot und Flugzeug"): only the rewrite helps – the other
+        # ways would each run the whole recognition again for nothing
+        yield from gs_rewrite(cmd, src, dst, d)
+        return
     if has_option('--rasterizer'):
         yield cmd[:-2] + ['--rasterizer', 'pypdfium', src, dst], 'pypdfium'
     if has_option('--continue-on-soft-render-error'):
@@ -135,18 +156,7 @@ def second_tries(cmd, src, dst, d):
                     yield cmd[:-2] + ['--continue-on-soft-render-error', fixed, dst], 'repaired by qpdf, soft render errors'
         except Exception:  # noqa: BLE001 - no repair then
             pass
-    gs = shutil.which('gs')
-    if gs:
-        # rewritten by Ghostscript (1.1.2.92): its pictures newly packed – a broken one is read as far as
-        # it goes instead of stopping the picture library
-        again = os.path.join(d, 'fixed_gs.pdf')
-        try:
-            r = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dPDFSETTINGS=/prepress',
-                     '-o', again, src], timeout=TIMEOUT)
-            if r.returncode == 0 and os.path.isfile(again) and os.path.getsize(again) > 0:
-                yield cmd[:-2] + [again, dst], 'rewritten by Ghostscript'
-        except Exception:  # noqa: BLE001 - no rewrite then
-            pass
+    yield from gs_rewrite(cmd, src, dst, d)
 
 
 def info():
@@ -252,7 +262,7 @@ def worker():
                         st['how'] = 'very large pages left without text'
                     res = res2
                 if res.returncode != 0 and (render_failed(res) or broken_input(res)):
-                    for alt, how in second_tries(cmd, src, dst, d):
+                    for alt, how in second_tries(cmd, src, dst, d, broken=broken_input(res) and not render_failed(res)):
                         res2 = run(alt, timeout=TIMEOUT)
                         if res2.returncode == 0 and os.path.isfile(dst):
                             res = res2
