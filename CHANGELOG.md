@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.7 — 2026-12-10
+
+- App Store page: a new, fuller description in English and German (what Fundus does, its features, getting started) and a new short summary; the description was shown as a code block before (indented lines).
+
 ## 1.1.3.6 — 2026-12-10
 
 - Swipe actions: the red (delete) and orange (spam) colour goes on behind the card's rounded corners – the button reaches 28 px under the card (app and Nextcloud page).
