@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.90 — 2026-12-10
+
+- Viewer: a "back to the top" button over the top right of a long document once it is scrolled down more than a screen, like Chrome's PDF viewer – PDF, text, mail and MiniMark (asked for its place, sent to the start with setPos).
+
 ## 1.1.2.89 — 2026-12-10
 
 - Saved filters: deleted with the × on the pill (asks first), like the × of the filter chips and of the search history; the long press of its own is gone (one way to delete).
