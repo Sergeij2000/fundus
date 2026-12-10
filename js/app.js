@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.90';
+	const VERSION = '1.1.2.91';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5266,6 +5266,10 @@
 
 	function openSheet(id) {
 		$(id).hidden = false;
+		// every sheet opens at its top (1.1.2.91, Jo: the filter kept where it was scrolled to when closed)
+		$(id).querySelectorAll('.fa-sheet-body').forEach((el) => {
+			el.scrollTop = 0;
+		});
 	}
 
 	function closeSheet(id) {
@@ -5650,6 +5654,13 @@
 		let spinOff = loadCard(box);
 		const lib = await loadPdfLib();
 		const task = lib.getDocument({ url: davUrl(h), withCredentials: true, disableAutoFetch: true, isEvalSupported: false });
+		// how much of the file has come so far, as a percentage in the ring (1.1.2.91, Jo: a big PDF
+		// showed only the turning arc). Read in parts, the first page often shows long before 100 %.
+		task.onProgress = (p) => {
+			if (spinOff.progress && p && p.total > 0) {
+				spinOff.progress(p.loaded, p.total);
+			}
+		};
 		const doc = await task.promise;
 		if (seq !== viewer.seq) {
 			doc.destroy();
@@ -7542,7 +7553,9 @@
 			card.classList.add('fa-mediaring');
 		}
 		if (bar && bar.done) {
-			return () => bar.done();
+			const off = () => bar.done();
+			off.progress = (loaded, total) => bar.progress(loaded, total);   // a percentage where it is known (1.1.2.91)
+			return off;
 		}
 		return viewSpin(box, 'fa-imgspin');
 	}

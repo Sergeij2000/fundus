@@ -1915,10 +1915,9 @@
 						return;   // a late report of the reading: the building is already on
 					}
 					show('load', loaded, total);
-					if (total > 0 && loaded >= total) {
-						clearTimeout(t);
-						t = setTimeout(done, 60000);   // read: MiniMark builds the page, then it says "ready"
-					}
+					// every report gives another minute: a big file still coming keeps its ring (1.1.2.91)
+					clearTimeout(t);
+					t = setTimeout(done, 60000);
 				},
 				build(doneN, total) {
 					show('build', doneN, total);

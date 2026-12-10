@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.91 — 2026-12-10
+
+- Sheets (filter, account, forward …) open at their top again instead of where they were scrolled to when closed.
+- PDF viewer: the loading ring shows how much of the file has come (percentage) instead of only the turning arc; every report keeps the ring another minute.
+
 ## 1.1.2.90 — 2026-12-10
 
 - Viewer: a "back to the top" button over the top right of a long document once it is scrolled down more than a screen, like Chrome's PDF viewer – PDF, text, mail and MiniMark (asked for its place, sent to the start with setPos).
