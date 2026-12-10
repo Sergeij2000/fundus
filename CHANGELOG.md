@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.80 — 2026-12-10
+
+- Mail: unread mails show a small orange dot at the top right of their card (app and Nextcloud page); it goes when the mail is opened, and at the next sync when it was read elsewhere. New column `seen` in `fundus_mail`.
+- OCR: the recognised PDF gets the original's date plus one minute instead of the date of now, so it no longer turns up among the newest files; the original stays in the version history.
+- Collecting from the bookmark, the extension or the share menu: the page behind the collect dialog is dimmed away from the first paint on.
+
 ## 1.1.2.79 — 2026-12-10
 - MiniMark 1.4.4.8 included: inside Fundus ⌘+ / ⌘− / ⌘0 reach the browser also while the cursor is in a document, so they zoom Fundus as a whole (MiniMark's own text zoom stays on its −/+ buttons and the trackpad pinch).
 

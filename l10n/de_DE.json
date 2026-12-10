@@ -875,7 +875,8 @@
         "Hide filters": "Filter einklappen",
         "Show filters": "Filter ausklappen",
         "Zoom": "Zoom",
-        "Back to 100 %": "Zurück auf 100 %"
+        "Back to 100 %": "Zurück auf 100 %",
+        "Not read yet": "Noch nicht gelesen"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

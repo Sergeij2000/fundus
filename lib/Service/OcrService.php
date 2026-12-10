@@ -1171,9 +1171,10 @@ class OcrService {
 					}
 				}
 			});
-			// The file keeps the date of now. (1.1.1.71–85 gave it back its old date: Nextcloud names
-			// versions by date, so the kept original then counted as the current file and vanished
-			// from the version list.)
+			// The file keeps the date of now for the moment; once the original is found in the version
+			// list it gets the original's date plus one minute (below). (1.1.1.71–85 gave it back the
+			// very same old date: Nextcloud names versions by date, so the kept original then counted
+			// as the current file and vanished from the version list.)
 			$now = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
 			if (!$now instanceof File || (int)$now->getSize() !== $want) {
 				$this->halt($fileId, $owner, 'the new file has not the expected size after saving – check its version history', $tries + 1, $mtime, $node);
@@ -1217,6 +1218,21 @@ class OcrService {
 				$rel = (string)$this->root->getUserFolder($owner)->getRelativePath($back->getPath());
 				$this->logger->warning('Fundus OCR: ' . $owner . ':' . $rel . ': ' . $why, ['app' => 'fundus']);
 				return;
+			}
+			// The OCR result gets the original's date plus one minute (1.1.2.80, Jo: the date of now put
+			// every converted PDF back among the newest files). Only now, after the original is known
+			// to be in the version list: the kept original carries its own date, the current file one
+			// minute more, so Nextcloud sees two different versions. Never later than now.
+			$want = min($mtime + 60, (int)$now->getMTime());
+			if ($want > $mtime && $want !== (int)$now->getMTime()) {
+				try {
+					$this->asOwner($user, function () use ($now, $want) {
+						$now->touch($want);
+					});
+					$now = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
+				} catch (\Throwable $e) {
+					$this->logger->info('Fundus OCR: date not set back: ' . $e->getMessage(), ['app' => 'fundus']);
+				}
 			}
 			$mtime = (int)$now->getMTime();
 			$this->config->setAppValue('fundus', 'ocr_nover', '0');   // a PDF with its original kept: the count starts anew

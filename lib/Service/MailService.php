@@ -447,6 +447,19 @@ class MailService {
 		if ($gone !== []) {
 			$this->removeMails(array_values($gone));
 		}
+		// read or not (1.1.2.80): the server's flags for the mails in the index – also those read in another
+		// program since the last run; a server that does not answer the question changes nothing
+		$unseen = [];
+		if ($uids !== []) {
+			try {
+				$unseen = array_flip($c->unseenUids());
+				$this->takeSeen($boxId, $known, $unseen);
+			} catch (ImapException $e) {
+				if ($e->kind === 'connect') {
+					throw $e;
+				}
+			}
+		}
 		$top = (int)$box['top'];
 		$low = (int)$box['low'];
 		if ($top === 0 && $uids !== []) {
@@ -455,12 +468,80 @@ class MailService {
 			$low = $top + 1;
 		}
 		$this->saveBox($boxId, ['total' => count($uids), 'top' => $top, 'low' => $low]);
-		return ['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low];
+		return ['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low, 'unseen' => $unseen];
+	}
+
+	/**
+	 * The read state of a folder's indexed mails as the server has it: unread ones to 0, the others to 1 –
+	 * only rows that change are written.
+	 *
+	 * @param array<int,int> $known uid => row id
+	 * @param array<int,int> $unseen uid => (anything): the mails without \Seen
+	 */
+	private function takeSeen(int $boxId, array $known, array $unseen): void {
+		$now0 = [];
+		foreach ($unseen as $u => $_) {
+			if (isset($known[$u])) {
+				$now0[] = $known[$u];
+			}
+		}
+		// all read except those: the rows marked unread that are read now
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('box_id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+		if ($now0 !== []) {
+			$qb->andWhere($qb->expr()->notIn('id', $qb->createNamedParameter($now0, IQueryBuilder::PARAM_INT_ARRAY)));
+		}
+		$qb->executeStatement();
+		foreach (array_chunk($now0, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('seen', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+		}
+	}
+
+	/** One mail read (opened in Fundus): its dot goes at once. */
+	private function setSeen(int $rowId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_mail')->set('seen', $qb->createNamedParameter(1, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($rowId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
+	/**
+	 * Which of these mails are not read yet (1.1.2.80) – for the dot in the list.
+	 *
+	 * @param int[] $fileIds
+	 * @return array<int,bool> file id => true
+	 */
+	public function unread(string $uid, array $fileIds): array {
+		$rows = array_values(array_filter(array_map(fn ($f) => (int)$f - self::BASE, $fileIds), fn ($r) => $r > 0));
+		$out = [];
+		foreach (array_chunk($rows, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('m.id')
+				->from('fundus_mail', 'm')
+				->innerJoin('m', 'fundus_mail_box', 'b', $qb->expr()->eq('b.id', 'm.box_id'))
+				->innerJoin('b', 'fundus_mail_acct', 'a', $qb->expr()->eq('a.id', 'b.acct_id'))
+				->where($qb->expr()->in('m.id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('m.seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->eq('a.user_id', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[self::BASE + (int)$row['id']] = true;
+			}
+			$r->closeCursor();
+		}
+		return $out;
 	}
 
 	/** The second half of a folder's run: its new mails, then older ones, as far as the time goes. */
 	private function fillBox(ImapClient $c, array $a, array $r, float $deadline): int {
 		['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low] = $r;
+		$unseen = $r['unseen'] ?? [];
 		$label = (string)$a['label'];
 		$path = '/' . $label . '/' . self::displayFolder($folder);
 		$n = 0;
@@ -475,7 +556,7 @@ class MailService {
 			if (microtime(true) > $deadline) {
 				return $n;
 			}
-			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk);
+			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk, $unseen);
 			$top = max($top, (int)end($chunk));
 			$this->saveBox($boxId, ['top' => $top]);
 		}
@@ -485,7 +566,7 @@ class MailService {
 			if (microtime(true) > $deadline) {
 				return $n;
 			}
-			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk);
+			$n += $this->indexBatch($c, (string)$a['user_id'], $boxId, $path, $chunk, $unseen);
 			$low = min($low, (int)end($chunk));
 			$this->saveBox($boxId, ['low' => $low]);
 		}
@@ -515,7 +596,7 @@ class MailService {
 	}
 
 	/** Reads some mails (envelope, structure, text parts) and puts them into the index. */
-	private function indexBatch(ImapClient $c, string $uid, int $boxId, string $path, array $uids): int {
+	private function indexBatch(ImapClient $c, string $uid, int $boxId, string $path, array $uids, array $unseen = []): int {
 		$metas = $c->fetchMeta($uids);
 		$n = 0;
 		foreach ($uids as $u) {
@@ -551,6 +632,7 @@ class MailService {
 			$qb->insert('fundus_mail')->values([
 				'box_id' => $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT),
 				'uid' => $qb->createNamedParameter($u, IQueryBuilder::PARAM_INT),
+				'seen' => $qb->createNamedParameter(isset($unseen[$u]) ? 0 : 1, IQueryBuilder::PARAM_INT),
 			]);
 			try {
 				$qb->executeStatement();
@@ -746,6 +828,7 @@ class MailService {
 			try {
 				$c->select((string)$row['folder']);
 				$c->markSeen((int)$row['uid']);
+				$this->setSeen($fileId - self::BASE);   // the dot in the list goes (1.1.2.80)
 			} catch (\Throwable $e) {
 				$this->logger->info('Fundus mail: not marked read: ' . $e->getMessage(), ['app' => 'fundus']);
 			}

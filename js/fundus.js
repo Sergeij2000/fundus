@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.79';
+	const VERSION = '1.1.2.80';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1045,6 +1045,9 @@
 			if (!r.ok) {
 				throw new Error(m.error || ('HTTP ' + r.status));
 			}
+			if (window.FundusMail && window.FundusMail.read) {
+				window.FundusMail.read(h.fileId, [h]);   // opened = read: its dot goes (1.1.2.80)
+			}
 			mailView.data = m;
 			const headMarks = () => [...body.querySelectorAll('.fx-mail-head .fx-mail-subject, .fx-mail-head .fx-mail-meta')]
 				.flatMap((r) => window.FundusMarks.dom(r, state.words.concat(h.marks || [])));
@@ -1308,6 +1311,10 @@
 			a.appendChild(shareButton(h));
 		}
 		// no star at the right edge any more (1.1.1.81, Jo): the star on the picture does it, for albums too
+		const dot = window.FundusMail && window.FundusMail.unreadDot ? window.FundusMail.unreadDot(h, tr) : null;
+		if (dot) {
+			a.appendChild(dot);   // a mail not read yet (1.1.2.80)
+		}
 		li.appendChild(a);
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash

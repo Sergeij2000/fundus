@@ -10,6 +10,17 @@
  */
 (function () {
 	'use strict';
+	// Opened for collecting (bookmark, browser extension, share menu): the list behind the collect
+	// dialog is veiled from the first paint on (1.1.2.80, Jo: the whole page with its hits showed
+	// behind it). app.js lifts the veil when the dialog closes and the window stays.
+	try {
+		const q = new URLSearchParams(location.search);
+		if (q.get('collect') === '1' || q.has('share_url') || q.has('share_text') || q.has('share_title')) {
+			document.documentElement.classList.add('fa-collecting');
+		}
+	} catch (e) {
+		// no veil
+	}
 	const b = document.getElementById('fa-boot');
 	if (!b || !window.screen) {
 		return;

@@ -181,6 +181,24 @@ class ImapClient {
 	}
 
 	/**
+	 * The messages of the open folder not read yet (no \\Seen flag) – for the dot on unread mails (1.1.2.80).
+	 *
+	 * @return int[]
+	 */
+	public function unseenUids(): array {
+		$r = $this->command('UID SEARCH UNSEEN UNDELETED');
+		$out = [];
+		foreach ($r['untagged'] as $u) {
+			if (preg_match('/^\* SEARCH\b(.*)$/i', $u['line'], $m)) {
+				foreach (preg_split('/\s+/', trim($m[1]), -1, PREG_SPLIT_NO_EMPTY) as $n) {
+					$out[] = (int)$n;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Envelope, structure, size and date of some messages.
 	 *
 	 * @param int[] $uids

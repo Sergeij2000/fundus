@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.79';
+	const VERSION = '1.1.2.80';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -431,6 +431,9 @@
 		const d = await res.json().catch(() => ({}));
 		if (!res.ok) {
 			throw new Error(d.error || ('HTTP ' + res.status));
+		}
+		if (window.FundusMail && window.FundusMail.read) {
+			window.FundusMail.read(id, st.hitList);   // opened = read on the server: its dot goes (1.1.2.80)
 		}
 		return d;
 	}
@@ -1673,6 +1676,10 @@
 			sec.className = 'fa-sec';
 			sec.textContent = h.letter;
 			li.appendChild(sec);
+		}
+		const dot = window.FundusMail && window.FundusMail.unreadDot ? window.FundusMail.unreadDot(h, tr) : null;
+		if (dot) {
+			b.appendChild(dot);   // a mail not read yet (1.1.2.80)
 		}
 		li.appendChild(b);
 		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
@@ -9754,6 +9761,7 @@
 						return;
 					}
 					closeSheet('fa-collect');
+					document.documentElement.classList.remove('fa-collecting');   // the window stays: the list shows (boot.js)
 					if (updateHeldBack()) {
 						return;   // a new version came while collecting: loaded now
 					}

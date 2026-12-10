@@ -187,7 +187,7 @@ Du wählst einen Ordner – aus der Liste unter dem Feld oder mit dem Ordner-Kno
 
 Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Puzzle-Symbol; Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
 
-- **Lesezeichen am Computer** (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken.
+- **Lesezeichen am Computer** (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken. Hinter dem Erfassen-Dialog ist die Fundus-Seite abgedunkelt (gilt auch für die Chrome-Erweiterung und das Teilen-Menü).
 - **Chrome-Erweiterung am Computer**: laden und entpacken, den Ordner aufheben. In Chrome *chrome://extensions* öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.
 - **iOS-Kurzbefehl auf iPhone und iPad**:
   - In „Fundus+“ verwalten die Serveradresse kopieren, dann den Kurzbefehl laden und hinzufügen. Er fragt nach der Adresse deiner Nextcloud: hier einsetzen.
@@ -210,7 +210,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 
 ### Was passiert
 
-- Die Datei wird ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud.
+- Die Datei wird ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud. Die erkannte Fassung bekommt das Datum des Originals plus eine Minute – so rutscht das PDF nicht unter die neuesten Dateien.
 - Das dauert je Seite einige Sekunden. Solange PDFs warten, zeigt der Fortschrittsbalken oben eine Zeile „OCR-Erkennung“ mit deinen PDFs und dem Tempo („… pro Stunde“).
 - Haben mehrere Benutzer PDFs in der Warteschlange, kommen sie **abwechselnd** dran, jeweils die neuesten PDFs zuerst. Ein neues PDF muss also nicht warten, bis die Tausenden eines anderen erkannt sind.
 - Erkannte PDFs tragen in der Liste ein **OCR**. Im Filter zeigt „OCR“ nur diese PDFs.
@@ -239,7 +239,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 - Fundus liest im Hintergrund Absender, Empfänger, Betreff, Datum und Text jeder Mail – ohne Anhänge; nur deren Namen lassen sich suchen. Die neuesten Mails kommen zuerst.
 - Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails.
-- Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Öffnest du eine Mail in Fundus, gilt sie auch auf dem Mailserver als gelesen – wie in einem Mailprogramm. Sonst ändert Fundus am Mailserver nur etwas, wenn du eine Mail löschst oder in den Spam-Ordner schiebst.
+- Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Öffnest du eine Mail in Fundus, gilt sie auch auf dem Mailserver als gelesen – wie in einem Mailprogramm. Noch ungelesene Mails tragen in der Liste einen kleinen orangen Punkt rechts oben in der Karte; er verschwindet, sobald du die Mail öffnest. Liest du sie in einem anderen Mailprogramm, verschwindet er beim nächsten Abgleich. Sonst ändert Fundus am Mailserver nur etwas, wenn du eine Mail löschst oder in den Spam-Ordner schiebst.
 - Ein Konto entfernen nimmt alle seine Mails aus dem Index.
 
 ### Suchen und lesen

@@ -635,6 +635,29 @@
 	const FundusMail = window.FundusMail = {
 		/** An outlined icon (clip, picture) – also for the lists: a mail with attachments. */
 		icon: mailIcon,
+		/**
+		 * The dot of a mail not read yet (1.1.2.80, Jo): orange as MiniMark's "changed" dot, top right in its
+		 * card – both lists. null for a read mail.
+		 */
+		unreadDot(h, tr) {
+			if (!h || !h.mail || !h.mail.unread) {
+				return null;
+			}
+			const d = document.createElement('span');
+			d.className = 'fx-unread';
+			d.dataset.fid = String(h.fileId);
+			d.title = tr ? tr('Not read yet') : '';
+			return d;
+		},
+		/** Opened = read: the dot goes at once, everywhere it shows; the list's data says so too. */
+		read(fileId, hits) {
+			document.querySelectorAll('.fx-unread[data-fid="' + String(Number(fileId)) + '"]').forEach((n) => n.remove());
+			(hits || []).forEach((x) => {
+				if (x && x.mail && Number(x.fileId) === Number(fileId)) {
+					x.mail.unread = false;
+				}
+			});
+		},
 		render(box, m, tr, opts) {
 			opts = opts || {};
 			const el = (tag, cls, text) => {

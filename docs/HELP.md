@@ -187,7 +187,7 @@ You choose a folder – from the list below the field, or with the folder button
 
 With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: account sheet, puzzle icon; Nextcloud page: menu). Set up only what you need:
 
-- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it.
+- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Behind the collect dialog the Fundus page is dimmed (the Chrome extension and the share menu too).
 - **Chrome extension on a computer**: download and unpack it, and keep the folder. In Chrome open *chrome://extensions*, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.
 - **iOS shortcut on iPhone and iPad**:
   - In Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there.
@@ -210,7 +210,7 @@ Scanned PDFs (pictures without text) are at first found only by their name and f
 
 ### What happens
 
-- The file is replaced; the original stays in the file's version history in Nextcloud.
+- The file is replaced; the original stays in the file's version history in Nextcloud. The recognised file gets the original's date plus one minute – so the PDF does not turn up among the newest files.
 - It takes a few seconds per page. While PDFs wait, the progress display at the top shows a row “Text recognition” with your PDFs and the pace (“… per hour”).
 - When several users have PDFs waiting, they take **turns**, each with their newest PDFs first. A new PDF does not wait until another user’s thousands are recognised.
 - Recognised PDFs show **OCR** in the list. In the filter, “OCR” shows only these PDFs.
@@ -239,7 +239,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 - In the background Fundus reads sender, recipients, subject, date and text of each mail – without attachments; only their names can be searched. The newest mails come first.
 - For large mailboxes the first run takes a while; the progress display shows a row “E-mail”, the settings show how far each account is. After that Fundus fetches new mails every 5 minutes.
-- Delete a mail in your mail program and it leaves Fundus too. Open a mail in Fundus and it counts as read on the mail server too – as in a mail program. Otherwise Fundus changes something on the mail server only when you delete a mail or move it to the spam folder.
+- Delete a mail in your mail program and it leaves Fundus too. Open a mail in Fundus and it counts as read on the mail server too – as in a mail program. Mails not read yet carry a small orange dot at the top right of their card; it goes once you open the mail. Read it in another mail program and it goes at the next sync. Otherwise Fundus changes something on the mail server only when you delete a mail or move it to the spam folder.
 - Removing an account takes all its mails out of the index.
 
 ### Searching and reading

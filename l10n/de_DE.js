@@ -876,6 +876,7 @@ OC.L10N.register(
         "Hide filters": "Filter einklappen",
         "Show filters": "Filter ausklappen",
         "Zoom": "Zoom",
-        "Back to 100 %": "Zurück auf 100 %"
+        "Back to 100 %": "Zurück auf 100 %",
+        "Not read yet": "Noch nicht gelesen"
     },
 "nplurals=2; plural=(n != 1);");

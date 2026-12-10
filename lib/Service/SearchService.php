@@ -481,6 +481,10 @@ class SearchService {
 				foreach (\OCP\Server::get(MailService::class)->spamable($uid, array_keys($mailIdx)) as $fid => $yes) {
 					$hits[$mailIdx[$fid]]['mail']['spam'] = $yes;
 				}
+				// not read yet: a dot on the card (1.1.2.80)
+				foreach (\OCP\Server::get(MailService::class)->unread($uid, array_keys($mailIdx)) as $fid => $yes) {
+					$hits[$mailIdx[$fid]]['mail']['unread'] = $yes;
+				}
 			} catch (\Throwable $e) {
 				// no swipe to the right then
 			}
