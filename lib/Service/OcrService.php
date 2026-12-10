@@ -1008,7 +1008,7 @@ class OcrService {
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
 			return 'done';
 		}
-		$out = $this->temp->getTemporaryFile('.pdf');
+		$out = $this->ownTemp();
 		if ($out === false) {
 			return 'waiting';
 		}
@@ -1120,7 +1120,7 @@ class OcrService {
 				return;
 			}
 			// the plausibility check
-			$orig = $this->temp->getTemporaryFile('.pdf');
+			$orig = $this->ownTemp();
 			if ($orig === false) {
 				return;   // no room for a copy now: fetched again next time
 			}
@@ -1173,12 +1173,16 @@ class OcrService {
 				return;
 			}
 			$origSize = (int)filesize($orig);
+			$origHash = (string)hash_file('sha256', $orig);   // before the write (1.1.2.87, see ownTemp)
 			$want = filesize($pdf);
 			// Nextcloud keeps the version before a write only for the user signed in – in the
 			// background nobody is (1.1.2.32, Jo: "Nextcloud kept no version", the version list held only
 			// the file itself). So the write happens as the file's owner.
 			$this->asOwner($user, function () use ($node, $pdf) {
-				$fh = fopen($pdf, 'rb');
+				$fh = @fopen($pdf, 'rb');
+				if (!is_resource($fh)) {
+					throw new \RuntimeException('the OCR result is not readable – nothing was written');   // never an empty file (1.1.2.87)
+				}
 				try {
 					$node->putContent($fh);   // a new version; the one before stays in the version history
 				} finally {
@@ -1197,15 +1201,25 @@ class OcrService {
 				return;
 			}
 			// is the original in the version list? If not, it is put back and OCR stops
-			if (!$this->originalKept($vm, $user, $now, $orig, $mtime)) {
+			if (!$this->originalKept($vm, $user, $now, $origHash, $origSize, $mtime)) {
 				// what Nextcloud had right after the write (before the putting back changes the list)
 				$diag = $this->versionDiag($vm, $user, $now, $origSize) . $this->fsDiag();
 				// a second later, so the putting back gets its own date: in the same second Nextcloud
 				// took it for the same version and kept none of it (1.1.2.24, Jo: the file stayed the
 				// OCR result although the note said the original was put back)
 				sleep(1);
-				$this->asOwner($user, function () use ($now, $orig) {
-					$fh = fopen($orig, 'rb');
+				// Never write without the original in hand (1.1.2.87, Jo: the copy was gone, nothing was
+				// read – and the file was saved EMPTY). The copy here, else the original from the
+				// version list; neither of them: the file is left as it is (the OCR result).
+				$this->asOwner($user, function () use ($now, $orig, $origHash, $origSize, $vm, $user) {
+					clearstatcache(true, $orig);
+					$fh = is_file($orig) && (int)filesize($orig) === $origSize ? fopen($orig, 'rb') : false;
+					if (!is_resource($fh)) {
+						$fh = $this->versionStream($vm, $user, $now, $origHash);
+					}
+					if (!is_resource($fh)) {
+						return;
+					}
 					try {
 						$now->putContent($fh);
 					} finally {
@@ -1219,7 +1233,9 @@ class OcrService {
 				$back = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? $now;
 				$ok = $back instanceof File && (int)$back->getSize() === $origSize;
 				$why = 'Nextcloud kept no version of the original (' . $diag
-					. ') – ' . ($ok ? 'the original was put back, the file is unchanged' : 'putting the original back FAILED – look at the version history');
+					. ') – ' . ($ok ? 'the original was put back, the file is unchanged'
+						: 'putting the original back FAILED – the file holds ' . ($back instanceof File ? $back->getSize() . ' bytes' : 'nothing')
+						. ' (original ' . $origSize . ') – look at the version history');
 				// Only this PDF fails, OCR goes on (1.1.2.27, Jo: "every time OCR stops") – the original
 				// is back in place. OCR stops only if putting back failed, or after 3 such PDFs in a
 				// row (then something is wrong with the versions in general).
@@ -1444,9 +1460,7 @@ class OcrService {
 	 * in the version history, yet the size check missed it), else by the original's date and size.
 	 * Nextcloud may write the version list a moment late: looked at up to three times.
 	 */
-	private function originalKept(object $vm, object $user, File $file, string $orig, int $origMtime): bool {
-		$hash = (string)hash_file('sha256', $orig);
-		$size = (int)filesize($orig);
+	private function originalKept(object $vm, object $user, File $file, string $hash, int $size, int $origMtime): bool {
 		for ($i = 0; $i < 3; $i++) {
 			if ($i > 0) {
 				sleep(1);
@@ -1481,6 +1495,47 @@ class OcrService {
 			}
 		}
 		return false;
+	}
+
+	/** A stream of the version whose content is the original (by its hash), or false. */
+	private function versionStream(object $vm, object $user, File $file, string $hash) {
+		try {
+			foreach ($vm->getVersionsForFile($user, $file) as $v) {
+				if (!method_exists($vm, 'read')) {
+					return false;
+				}
+				$fh = $vm->read($v);
+				if (!is_resource($fh)) {
+					continue;
+				}
+				$ctx = hash_init('sha256');
+				hash_update_stream($ctx, $fh);
+				if (hash_final($ctx) !== $hash) {
+					fclose($fh);
+					continue;
+				}
+				if (@rewind($fh)) {
+					return $fh;
+				}
+				fclose($fh);
+				return $vm->read($v);   // not rewindable: opened once more
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: versions could not be read: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+		return false;
+	}
+
+	/**
+	 * A temporary file of Fundus' own (1.1.2.87). Nextcloud's temporary files can be cleared while the
+	 * job still runs (a file system set up anew for another user clears them) – that took away the copy
+	 * of the original between writing the OCR result and checking the versions.
+	 *
+	 * @return string|false
+	 */
+	private function ownTemp() {
+		$p = @tempnam(sys_get_temp_dir(), 'fundus_ocr_');
+		return is_string($p) && $p !== '' ? $p : false;
 	}
 
 	/** null = plausible, 'notext' = nothing recognised, else the reason it is not. */
@@ -1554,7 +1609,7 @@ class OcrService {
 			$this->setState($fileId, self::ST_SKIPPED, 'read only', $tries, $mtime);
 			return 'settled';
 		}
-		$in = $this->temp->getTemporaryFile('.pdf');
+		$in = $this->ownTemp();
 		if ($in === false) {
 			return 'busy';
 		}

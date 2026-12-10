@@ -321,6 +321,7 @@ class MailService {
 
 	public function run(float $deadline, ?string $onlyUid = null): int {
 		$this->markAttachments();
+		$this->titleRepair();
 		if (!$this->allowed()) {
 			return 0;
 		}
@@ -525,6 +526,27 @@ class MailService {
 		}
 	}
 
+	/**
+	 * 1.1.2.83 saved mails without their subject as title (a misplaced comment cut off the line) – Jo's
+	 * log: "Undefined array key title". The title is the subject, kept as the name too: taken from there,
+	 * once.
+	 */
+	private function titleRepair(): void {
+		if ($this->config->getAppValue('fundus', 'mail_title_fix', '') === '1') {
+			return;
+		}
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')->set('title', 'name')
+				->where($qb->expr()->eq('mimetype', $qb->createNamedParameter(self::MIME)))
+				->andWhere($qb->expr()->isNull('title'))
+				->executeStatement();
+			$this->config->setAppValue('fundus', 'mail_title_fix', '1');
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus mail: titles not repaired: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
 	/** The folders whose mails already carry their arrival as date (1.1.2.83); $set marks one done. */
 	private function arrivalDone(int $boxId, bool $set = false): bool {
 		$done = json_decode($this->config->getAppValue('fundus', 'mail_arrival', '[]'), true);
@@ -719,7 +741,7 @@ class MailService {
 			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text, 'meta' => $meta]);
 			$this->store->saveDoc([
 				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
-				'size' => $m['size'], 'mtime' => $m['internal'] ?: ($env['date'] ?: time()),   // arrival first (1.1.2.83) 'title' => $subject, 'tags' => '',
+				'size' => $m['size'], 'mtime' => $m['internal'] ?: ($env['date'] ?: time()), 'title' => $subject, 'tags' => '',   // arrival first (1.1.2.83)
 				'content' => trim($text . "\n\n" . $meta), 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
 				// thumb 'att': the mail has attachments – the list shows a paper clip (1.1.1.127)
 				'kind' => self::KIND, 'thumb' => $names !== [] ? self::ATT : null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.87 — 2026-12-10
+
+- OCR (important): the copy of the original could vanish while the job ran (Nextcloud's temporary files are cleared when a file system is set up anew) – the version check then failed and the "putting back" wrote an EMPTY file. Now: Fundus' own temporary files; the original's fingerprint is taken before the write; putting back uses the copy or else the original from the version list, and writes nothing at all without it. The first write refuses an unreadable result too.
+- Mail: 1.1.2.83 saved new mails without their subject as title (log: "Undefined array key title/tags"); fixed, and the titles are repaired once from the subject.
+
 ## 1.1.2.86 — 2026-12-10
 
 - Swipe actions: only the button of the side the row moves to shows – also while it springs back –, and a row being swiped no longer takes the press look (smaller, greyed), which let both buttons shine through on the iPhone. Smoother on Safari (position once per frame), and a trackpad swipe right after another one counts at once instead of being swallowed as momentum.
