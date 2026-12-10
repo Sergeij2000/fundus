@@ -893,6 +893,7 @@ OC.L10N.register(
     "Saved as “{name}”" : "Gespeichert als „{name}“",
     "Delete saved filter?" : "Gespeicherten Filter löschen?",
     "“{name}” deleted" : "„{name}“ gelöscht",
-    "Choose …" : "Auswählen …"
+    "Choose …" : "Auswählen …",
+    "Back to the top" : "Zurück zum Anfang"
     },
 "nplurals=2; plural=(n != 1);");

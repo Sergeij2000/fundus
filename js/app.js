@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.89';
+	const VERSION = '1.1.2.90';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2157,6 +2157,49 @@
 		const e = el.getBoundingClientRect();
 		return { el, fy: e.height > 0 ? (r.top - e.top) / e.height : 0, frac: box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight) };
 	}
+	/*
+	 * Back to the top (1.1.2.90, Jo: in a long document there was no good way back on the desktop) – a
+	 * button over the top right of the document, like Chrome's PDF viewer, once it is scrolled down more
+	 * than a screen. The same for every viewer that scrolls: PDF, text, mail, and MiniMark (which tells
+	 * its place on asking and goes to the start with setPos).
+	 */
+	(function toTopSetup() {
+		const btn = $('fa-totop');
+		const box = $('fa-viewer-frame');
+		if (!btn || !box) {
+			return;
+		}
+		const show = (on) => {
+			if (on) {
+				btn.style.top = (box.offsetTop + 12) + 'px';
+			}
+			btn.classList.toggle('fa-totop-on', !!on);
+			btn.hidden = !on;
+		};
+		const far = () => box.scrollTop > Math.max(300, box.clientHeight * 0.8);
+		box.addEventListener('scroll', () => show(far()), { passive: true });   // MiniMark's frame itself never scrolls
+		// MiniMark scrolls inside its own page: it is asked for its place now and then while it is open
+		setInterval(async () => {
+			if ($('fa-viewer').hidden || viewer.mode !== 'md') {
+				return;   // the others tell by scrolling
+			}
+			const fr = mmFrame();
+			const p = fr ? await mmPosAsk(fr) : null;
+			show(!!p && (p.y || 0) > Math.max(300, box.clientHeight * 0.8));
+		}, 1000);
+		btn.addEventListener('click', () => {
+			const fr = box.scrollTop > 0 ? null : mmFrame();
+			if (fr) {
+				fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0 } } }, location.origin);
+			} else {
+				box.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+			}
+			show(false);
+		});
+		// a new document starts at its top: the button goes
+		new MutationObserver(() => show(far())).observe(box, { attributes: true, attributeFilter: ['class'] });
+	})();
+
 	function keepPut() {
 		const box = $('fa-viewer-frame');
 		const p = keep.place;

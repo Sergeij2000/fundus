@@ -106,6 +106,7 @@ Deutsch und englisch:
 ### PDFs und Office-Dateien
 
 - **PDFs** zoomst du mit zwei Fingern oder per Doppeltipp (der nächste Doppeltipp geht zurück auf Seitenbreite), am Computer mit Strg/⌘ + Mausrad, auf dem Trackpad oder per Doppelklick. Unten steht die Seite, die du gerade siehst.
+- Bist du in einem langen Dokument (PDF, Text, Mail, Markdown) weit nach unten gescrollt, erscheint rechts oben ein grauer Knopf mit Pfeil nach oben – er bringt dich zurück an den Anfang.
 - **Word-, Excel- und PowerPoint-Dateien** (auch LibreOffice) öffnen sich in **Nextcloud Office**. Dort liest und bearbeitest du sie; Änderungen werden automatisch gesichert.
 - **Jeder Link öffnet sich in der App** – in Clips, Mails, den Details eines Fotos (sein Ort auf der Karte) –, ebenso Dateien, die Fundus nicht selbst zeigen kann, und Ordner (als Nextcloud-Seite). „Zurück“ oder × führt wieder dorthin, wo du warst. Nur zwei Wege verlassen die App: **Im Browser öffnen** im Teilen-Menü und **Ansicht in Nextcloud öffnen** im Konto-Menü. Fremde Seiten laufen abgeschottet: Sie kommen nicht an Fundus heran, können es nicht ersetzen und keine Fenster öffnen; geöffnet werden nur Webadressen (keine in einem Link versteckten Skripte). Eine Seite, die sich nicht in andere Seiten einbetten lässt, bleibt leer – dann „Im Browser öffnen“. Seiten ohne Verschlüsselung (http) zeigt die App nicht an.
 

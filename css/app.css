@@ -2533,3 +2533,11 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 .fa-preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fa-preset-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px 0; border-radius: 50%; flex: none; opacity: .75; }
 .fa-preset-x:hover { opacity: 1; background: rgba(0, 0, 0, .08); }
+
+/* back to the top of a long document (1.1.2.90): a grey square over the top right, like Chrome's PDF viewer */
+.fa-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.fa-totop:hover { background: rgba(60, 64, 67, .9); }
+.fa-totop.fa-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
