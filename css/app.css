@@ -2541,3 +2541,5 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 .fa-totop:hover { background: rgba(60, 64, 67, .9); }
 .fa-totop.fa-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
+/* the movable divider lies above the veil's layer: hidden while collecting (1.1.2.93, Jo) */
+html.fa-collecting .fa-split-bar { visibility: hidden; }

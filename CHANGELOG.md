@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.93 — 2026-12-10
+
+- Collecting from the bookmark/extension in split view: the movable divider is hidden under the dimmed background too.
+
 ## 1.1.2.92 — 2026-12-10
 
 - OCR service 6: writes the recognised text along (`--sidecar`, served at /jobs/<id>/text); a broken picture ("broken data stream") or an invalid result (exit 4) gets the second tries too, now also a copy rewritten by Ghostscript.
