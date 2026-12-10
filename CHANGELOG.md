@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.4 — 2026-12-10
+
+- Viewer: "back to the top" glides there softly (its own animation, about 0.3 to 0.7 s) also when the device asks for less motion – the browser's smooth scrolling then jumped; a wheel or touch on the way stops it.
+
 ## 1.1.3.3 — 2026-12-10
 
 - The account sheet is now "Settings": a gear instead of the person at the top left, the title "Settings" with "Signed in as …" small below it; the hint line under the language is gone (its text stays the automatic button's tooltip). Help and store description follow.

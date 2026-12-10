@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.3';
+	const VERSION = '1.1.3.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2192,10 +2192,38 @@
 			if (fr) {
 				fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0 } } }, location.origin);
 			} else {
-				box.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+				glideTop(box);
 			}
 			show(false);
 		});
+		// a soft glide to the top (1.1.3.4, Jo): done here, frame by frame – the browser's own smooth
+		// scrolling is switched off when the device asks for less motion, and jumps then. Long
+		// documents take a little longer, at most 0.7 s; a wheel or touch on the way stops it.
+		function glideTop(el) {
+			const from = el.scrollTop;
+			if (from <= 0) {
+				return;
+			}
+			const ms = Math.min(700, 300 + from / 40);
+			const t0 = performance.now();
+			let stop = false;
+			const quit = () => {
+				stop = true;
+			};
+			['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, quit, { passive: true, once: true }));
+			const step = (t) => {
+				if (stop) {
+					return;
+				}
+				const k = Math.min(1, (t - t0) / ms);
+				const ease = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+				el.scrollTop = Math.round(from * (1 - ease));
+				if (k < 1) {
+					requestAnimationFrame(step);
+				}
+			};
+			requestAnimationFrame(step);
+		}
 		// a new document starts at its top: the button goes
 		new MutationObserver(() => show(far())).observe(box, { attributes: true, attributeFilter: ['class'] });
 	})();
