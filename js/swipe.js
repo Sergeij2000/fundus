@@ -95,8 +95,12 @@
 		let sideways = false;
 		const me = { li, close: () => move(0, true) };
 
+		// a springy settle (1.1.2.85, Jo: stronger bounce for the actions) – calmer with reduced motion
+		const SPRING = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			? 'transform .2s ease' : 'transform .45s cubic-bezier(.28, 1.7, .48, 1)';
+		let from = 0;      // where the row was when the gesture began
 		function move(x, anim) {
-			row.style.transition = anim ? 'transform .2s ease' : '';
+			row.style.transition = anim ? SPRING : '';
 			row.style.transform = x ? 'translateX(' + x + 'px)' : '';
 			base = x;
 			li.classList.toggle('fx-swipe-open', x !== 0);
@@ -118,6 +122,14 @@
 
 		/** Beyond the bin the row goes on only reluctantly (like a rubber band) – and springs back. */
 		function stretch(x) {
+			// One gesture, one action (1.1.2.85, Jo): an open row dragged back stops in the middle –
+			// a little give past it, but never on into the other side's action
+			if (from < 0 && x > 0) {
+				return Math.min(x * 0.12, 14);
+			}
+			if (from > 0 && x < 0) {
+				return Math.max(x * 0.12, -14);
+			}
 			if (x > 0) {
 				x = Math.min(x, MAX + 220);
 				return x <= MAX ? x : MAX + (x - MAX) * 0.35;
@@ -141,6 +153,7 @@
 			y0 = e.clientY;
 			sideways = false;
 			dx = base;
+			from = base;
 			swiping = false;
 		});
 
@@ -274,6 +287,7 @@
 					return;
 				}
 				wx = base;
+				from = base;
 				peak = 0;
 				lastAbs = 0;
 				fading = 0;

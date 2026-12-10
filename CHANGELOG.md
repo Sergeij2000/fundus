@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.85 — 2026-12-10
+
+- Swipe actions: an open row dragged back stops in the middle (a little give) instead of going on into the other side's action – delete cancelled no longer opens "spam". The rows settle with a springy bounce, the action sign pops in and its question springs up (calm with reduced motion).
+
 ## 1.1.2.84 — 2026-12-10
 
 - PDF reading from cron: a reader process that started and then died on a PDF (out of memory, killed, fatal error) now counts as "too heavy"; the PDF is no longer read again inside the cron process, which ran out of 1 GB and ended the whole background job every few minutes on the same PDF.
