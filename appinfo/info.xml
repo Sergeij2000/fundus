@@ -14,7 +14,7 @@
 
         Fundus was created with the help of Anthropic Claude Opus 5.5.
     ]]></description>
-    <version>1.1.2.83</version>
+    <version>1.1.2.84</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>

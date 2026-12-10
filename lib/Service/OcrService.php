@@ -1132,7 +1132,23 @@ class OcrService {
 			stream_copy_to_stream($src, $dst);
 			fclose($src);
 			fclose($dst);
-			$why = $this->implausible($orig, $pdf);
+			// A crash guard (1.1.2.84): reading the PDFs for the check could run out of memory and end
+			// the whole cron job – then the same PDF came again every few minutes. The file is noted
+			// before and cleared after; found still noted, the check is skipped as "too heavy".
+			$mark = $this->config->getAppValue('fundus', 'ocr_reading', '');
+			if ($mark === (string)$fileId) {
+				$this->config->deleteAppValue('fundus', 'ocr_reading');
+				$kept = $this->keepBad($node, $pdf);
+				$note = 'the PDF is too heavy for Fundus\' PDF reader (the check ran out of memory) – the file is unchanged' . ($kept !== null ? '; the result is kept as ' . $kept : '');
+				$this->setState($fileId, self::ST_FAILED, mb_substr($note, 0, 250), $tries + 1, $mtime);
+				return;
+			}
+			$this->config->setAppValue('fundus', 'ocr_reading', (string)$fileId);
+			try {
+				$why = $this->implausible($orig, $pdf);
+			} finally {
+				$this->config->deleteAppValue('fundus', 'ocr_reading');
+			}
 			if ($why === 'notext') {
 				$this->setState($fileId, self::ST_SKIPPED, 'no text recognised', $tries + 1, $mtime);
 				return;

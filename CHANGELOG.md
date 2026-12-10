@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.84 — 2026-12-10
+
+- PDF reading from cron: a reader process that started and then died on a PDF (out of memory, killed, fatal error) now counts as "too heavy"; the PDF is no longer read again inside the cron process, which ran out of 1 GB and ended the whole background job every few minutes on the same PDF.
+- OCR: a crash guard around the plausibility check – a PDF whose check ended the job is marked failed ("too heavy for Fundus' PDF reader") instead of coming again.
+
 ## 1.1.2.83 — 2026-12-10
 
 - Mail: a mail's date is its arrival on the mail server (INTERNALDATE), as in a mail program – not the date in its header. Mails indexed before get it once per folder at the next mail run (only the dates are fetched).

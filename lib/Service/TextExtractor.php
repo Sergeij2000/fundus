@@ -762,8 +762,19 @@ class TextExtractor {
 			if ($code === 3) {
 				throw new \RuntimeException('PDF ' . trim(substr($err, 0, 200)), self::PDF_TOO_HEAVY);
 			}
-			if (str_contains($err, 'memory size')) {
+			$said = $err . "\n" . substr($out, 0, 2000);
+			if (str_contains($said, 'memory size')) {
 				throw new \RuntimeException('PDF too complex (memory)', self::PDF_TOO_HEAVY);
+			}
+			// Read here again only if the helper could not start at all. A helper that started and
+			// died on the PDF (out of memory with the message somewhere else, killed, a fatal error)
+			// counts as "too heavy": reading it in this process ran out of memory and took the whole
+			// cron job down, every few minutes on the same PDF (1.1.2.84, Jo's log: 1 GB exhausted
+			// in the PDF library from cron.php).
+			$startup = $code === 126 || $code === 127 || $code === 2
+				|| preg_match('/Could not open input file|Failed opening required|Unable to load dynamic library/i', $said);
+			if (!$startup) {
+				throw new \RuntimeException('PDF not readable (reader stopped, code ' . $code . ')', self::PDF_TOO_HEAVY);
 			}
 			throw new \RuntimeException('PDF helper failed: ' . trim(substr($err, 0, 300)), self::PDF_PROCESS_FAILED);
 		}
