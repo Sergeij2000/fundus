@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.80';
+	const VERSION = '1.1.2.81';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -76,7 +76,24 @@
 
 	const state = { offset: 0, limit: 30, total: 0, words: [], seq: 0 };
 
+	/*
+	 * "Recently recognised" (1.1.2.81): offered only with the kind "OCR" on (not "without OCR");
+	 * chosen before and the kind off again → newest first. Called before every search.
+	 */
+	function ocrSortSync() {
+		const on = el.type.value.split(',').includes('ocr');
+		const o = el.sort.querySelector('option[value="ocr"]');
+		if (o) {
+			o.hidden = !on;
+			o.disabled = !on;
+		}
+		if (!on && el.sort.value === 'ocr') {
+			el.sort.value = 'date';
+		}
+	}
+
 	function params() {
+		ocrSortSync();
 		return {
 			q: el.q.value.trim(),
 			type: el.type.value,
@@ -332,6 +349,7 @@
 	function setType(v, h) {
 		const order = typeItems().map((it) => it.querySelector('input').value);
 		el.type.value = order.filter((x) => x !== '' && v.includes(x)).concat(order.filter((x) => x !== '' && h.includes(x)).map((x) => '-' + x)).join(',');
+		ocrSortSync();
 	}
 
 	function typeItems() {

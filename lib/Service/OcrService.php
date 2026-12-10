@@ -598,12 +598,12 @@ class OcrService {
 		$out = [];
 		try {
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id')->from('fundus_ocr')
+			$qb->select('file_id', 'updated')->from('fundus_ocr')
 				->where($qb->expr()->in('state', $qb->createNamedParameter([self::ST_DONE, self::ST_FAILED], IQueryBuilder::PARAM_INT_ARRAY)))
 				->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
-				$out[(int)$row['file_id']] = true;
+				$out[(int)$row['file_id']] = max(1, (int)$row['updated']);   // when it was settled (1.1.2.81: "Recently recognised")
 			}
 			$r->closeCursor();
 		} catch (\Throwable $e) {

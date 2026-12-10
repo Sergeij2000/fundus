@@ -404,7 +404,7 @@ class PageController extends Controller {
 			'oldest first', 'name A–Z', 'name Z–A', 'Show more', 'Search failed. Please try again.', 'Search {t}', 'Sign-in {t}', 'tries: {list}', 'silent sign-in {t}', 'Server {t}', 'Network {t}', 'Display {t}', 'list {t}', 'words {t}', '{n} candidates', 'data {t}', 'checking {t}', '{n} shared', 'ranking {t}', '{n} texts, {mb}', 'page {t}', 'texts {t}', 'snippets {t}', 'Server: {steps}',
 			'Reset', 'Type', 'Folder', 'All folders', 'Period', 'From', 'To', 'Sort', 'Show {n} matches',
 			'Save as default', 'Saved as default – “Reset” brings it back', 'Could not save the default', 'Size log', 'Copied to the clipboard', 'Hide filters', 'Show filters', 'Zoom', 'Larger', 'Smaller', 'Back to 100 %', 'Not read yet',
-			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A',
+			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Recently recognised', 'recently recognised',
 			'All', 'Folders', 'File names', 'PDF', 'Office', 'Text & Markdown', 'Images & videos', 'Images', 'Videos',
 			'Music & audio', 'E-mail', 'Other',
 			'from {date}', 'until {date}', 'Remove filter', 'Recording files', 'Indexing contents',

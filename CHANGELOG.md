@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.81 — 2026-12-10
+
+- Filter: new sort order "Recently recognised", offered only while the kind "OCR" is on (app and Nextcloud page); the PDFs converted last come first. Without "OCR" it counts as newest first. Can be saved as default.
+
 ## 1.1.2.80 — 2026-12-10
 
 - Mail: unread mails show a small orange dot at the top right of their card (app and Nextcloud page); it goes when the mail is opened, and at the next sync when it was read elsewhere. New column `seen` in `fundus_mail`.

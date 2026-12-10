@@ -144,6 +144,11 @@ class SearchService {
 
 	private string $ocrUid = '';
 
+	/** When the hit's PDF was recognised last (0: never) – for "Recently recognised". */
+	private function ocrTime(array $h): int {
+		return (int)($this->ocrIds()[(int)($h['fileId'] ?? 0)] ?? 0);
+	}
+
 	/** @var list<list<array{not:bool, a:array}>>|null alternatives of the advanced input (QueryParser) */
 	private ?array $adv = null;
 	/** @var array<int, array<int,int>|null> candidates per alternative */
@@ -221,7 +226,11 @@ class SearchService {
 		$q = trim((string)($p['q'] ?? ''));
 		$limit = max(1, min(100, (int)($p['limit'] ?? 30)));
 		$offset = max(0, (int)($p['offset'] ?? 0));
-		$sort = in_array($p['sort'] ?? '', ['score', 'date', 'date_asc', 'name', 'name_desc', 'smart'], true) ? $p['sort'] : 'score';
+		$sort = in_array($p['sort'] ?? '', ['score', 'date', 'date_asc', 'name', 'name_desc', 'smart', 'ocr'], true) ? $p['sort'] : 'score';
+		// "Recently recognised" (1.1.2.81): only with the filter "OCR" on, else newest first
+		if ($sort === 'ocr' && !in_array('ocr', self::typeList((string)($p['type'] ?? '')), true)) {
+			$sort = 'date';
+		}
 		// "smart" (1.1.2.8, removed again in 1.1.2.9): a filter saved then means newest first
 		if ($sort === 'smart') {
 			$sort = 'date';
@@ -497,6 +506,7 @@ class SearchService {
 			'date_asc' => usort($hits, fn ($a, $b) => $a['mtime'] <=> $b['mtime']),
 			'name' => usort($hits, fn ($a, $b) => strnatcasecmp($a['name'], $b['name'])),
 			'name_desc' => usort($hits, fn ($a, $b) => strnatcasecmp($b['name'], $a['name'])),
+			'ocr' => usort($hits, fn ($a, $b) => $this->ocrTime($b) <=> $this->ocrTime($a) ?: $b['mtime'] <=> $a['mtime']),
 			default => $hits = $this->literalFirst($hits, $words),
 		};
 		// Filter "Pinned": pinned entries at the top of the list (1.1.0.27/29), among themselves in the
@@ -1147,6 +1157,7 @@ class SearchService {
 			'date_asc' => fn ($a, $b) => $a['mtime'] <=> $b['mtime'],
 			'name' => fn ($a, $b) => strnatcasecmp($a['name'], $b['name']),
 			'name_desc' => fn ($a, $b) => strnatcasecmp($b['name'], $a['name']),
+			'ocr' => fn ($a, $b) => $this->ocrTime($b) <=> $this->ocrTime($a) ?: $b['mtime'] <=> $a['mtime'],
 			default => fn ($a, $b) => $b['mtime'] <=> $a['mtime'],
 		};
 		// filter "Pinned": pinned entries first (1.1.0.29), then folders, each in the chosen order

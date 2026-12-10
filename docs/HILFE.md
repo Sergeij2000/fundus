@@ -213,7 +213,7 @@ Gescannte PDFs (Bilder ohne Text) findet die Suche zunächst nur nach Namen und 
 - Die Datei wird ersetzt; das Original liegt im Versionsverlauf der Datei in Nextcloud. Die erkannte Fassung bekommt das Datum des Originals plus eine Minute – so rutscht das PDF nicht unter die neuesten Dateien.
 - Das dauert je Seite einige Sekunden. Solange PDFs warten, zeigt der Fortschrittsbalken oben eine Zeile „OCR-Erkennung“ mit deinen PDFs und dem Tempo („… pro Stunde“).
 - Haben mehrere Benutzer PDFs in der Warteschlange, kommen sie **abwechselnd** dran, jeweils die neuesten PDFs zuerst. Ein neues PDF muss also nicht warten, bis die Tausenden eines anderen erkannt sind.
-- Erkannte PDFs tragen in der Liste ein **OCR**. Im Filter zeigt „OCR“ nur diese PDFs.
+- Erkannte PDFs tragen in der Liste ein **OCR**. Im Filter zeigt „OCR“ nur diese PDFs. Ist „OCR“ eingeschaltet, gibt es bei der Sortierung zusätzlich **Zuletzt erkannt**: die zuletzt umgewandelten PDFs zuerst.
 - Im PDF-Viewer der App legt der Knopf **OCR** links neben der Lupe den erkannten Text sichtbar über den Scan – so siehst du, wie gut die Erkennung war. Zeigst du darauf, nennt er das Datum.
 
 ### Wenn es nicht klappt

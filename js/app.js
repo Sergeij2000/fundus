@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.80';
+	const VERSION = '1.1.2.81';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -59,6 +59,9 @@
 		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
 		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],
 		['name_desc', 'Name Z–A', 'name Z–A'],
+		// only with the filter "OCR" on: the PDFs recognised last first (1.1.2.81, Jo – the OCR
+		// result keeps nearly the original's date, so "newest first" no longer shows them)
+		['ocr', 'Recently recognised', 'recently recognised'],
 	];
 	const TYPE_LABEL = { folder: 'DIR', album: 'ALB', clip: 'CLIP', pdf: 'PDF', office: 'DOC', text: 'TXT', code: 'CODE', image: 'IMG', video: 'VID', audio: 'AUD', mail: 'MAIL', other: '···' };
 
@@ -984,7 +987,7 @@
 			}
 		}
 		const qs = new URLSearchParams({
-			q: f.q, type: f.type, folder: f.folder, tag: '', from: f.from, to: f.to, sort: f.sort, afield: afield(), album: album(), fav: favMode(),
+			q: f.q, type: f.type, folder: f.folder, tag: '', from: f.from, to: f.to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
 			offset: String(from), limit: String(top ? st.base - from : (keep ? 80 : (qLim || st.limit))), at: keep ? keep.key : '',
 			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
 			children: f.q === '' && f.folder !== '' ? '1' : '',
@@ -4717,10 +4720,10 @@
 		} else if (f.q === '') {
 			// No search term: everything (in the chosen folder/period), in the chosen order;
 			// "best match" has nothing to rank by and means newest first here.
-			const s0 = SORTS.find((x) => x[0] === f.sort && x[0] !== 'score') || SORTS[1];
+			const s0 = SORTS.find((x) => x[0] === sortNow() && x[0] !== 'score') || SORTS[1];
 			count.textContent = (st.total === 1 && !st.more ? tr('1 entry') : tr('{n} entries', { n: totalText() })) + ' · ' + tr(s0[2]);
 		} else {
-			const s = SORTS.find((x) => x[0] === f.sort) || SORTS[0];
+			const s = SORTS.find((x) => x[0] === sortNow()) || SORTS[0];
 			count.textContent = (st.total === 1 && !st.more ? tr('1 match') : tr('{n} matches', { n: totalText() })) + ' · ' + tr(s[2]);
 		}
 		// the search field took the place of the filter (ext:, ordner: … 1.1.1.99)
@@ -4862,11 +4865,14 @@
 		const sorts = $('fa-sorts');
 		sorts.textContent = '';
 		SORTS.forEach(([id, label]) => {
+			if (id === 'ocr' && !ocrOnly()) {
+				return;   // "Recently recognised" only with the filter "OCR" on
+			}
 			const b = document.createElement('button');
 			b.type = 'button';
 			b.className = 'fa-sort';
 			b.setAttribute('role', 'radio');
-			b.setAttribute('aria-checked', f.sort === id ? 'true' : 'false');
+			b.setAttribute('aria-checked', sortNow() === id ? 'true' : 'false');
 			b.textContent = tr(label);
 			b.insertAdjacentHTML('beforeend', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>');
 			b.addEventListener('click', () => {
@@ -5008,6 +5014,15 @@
 		$('fa-folder-clear').hidden = fold.path === '';
 		closeSheet('fa-folders');
 		sheetChanged();
+	}
+
+	/** The filter "OCR" shows only recognised PDFs (not "without OCR"). */
+	function ocrOnly() {
+		return String(f.type || '').split(',').includes('ocr');
+	}
+	/** The order asked for: "Recently recognised" counts only with the filter "OCR" on, else newest first. */
+	function sortNow() {
+		return f.sort === 'ocr' && !ocrOnly() ? 'date' : f.sort;
 	}
 
 	function sheetChanged(noRender) {
@@ -9675,7 +9690,7 @@
 			sheetChanged();
 		});
 		$('fa-filter-save').addEventListener('click', async () => {
-			const v = { type: f.type || '', folder: f.folder || '', sort: f.sort || SORT_DEFAULT, afield: f.afield || '', fav: f.fav === 'only' ? 'only' : '' };
+			const v = { type: f.type || '', folder: f.folder || '', sort: sortNow() || SORT_DEFAULT, afield: f.afield || '', fav: f.fav === 'only' ? 'only' : '' };
 			try {
 				const j = await apiPost('/api/filter/default', v);
 				if (!j || !j.default) {

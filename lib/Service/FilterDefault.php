@@ -13,7 +13,7 @@ use OCP\IConfig;
  */
 class FilterDefault {
 	private const KEY = 'filter_default';
-	private const SORTS = ['score', 'date', 'date_asc', 'name', 'name_desc', 'smart'];
+	private const SORTS = ['score', 'date', 'date_asc', 'name', 'name_desc', 'smart', 'ocr'];
 
 	public function __construct(private IConfig $config) {
 	}

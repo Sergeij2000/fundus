@@ -139,6 +139,7 @@ $l = $_['l10n'] ?? $l;
 						<option value="date_asc"><?php p($l->t('Oldest first')); ?></option>
 						<option value="name"><?php p($l->t('Name A–Z')); ?></option>
 						<option value="name_desc"><?php p($l->t('Name Z–A')); ?></option>
+						<option value="ocr" hidden disabled><?php p($l->t('Recently recognised')); ?></option>
 					</select>
 				</label>
 				<button id="fundus-reset" type="button" class="fundus-btn"><?php p($l->t('Reset')); ?></button>
