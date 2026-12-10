@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.76';
+	const VERSION = '1.1.2.77';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9415,6 +9415,8 @@
 		splitCheck('start');
 		splitBarSetup();
 		keepSetup();
+		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
+		document.addEventListener('touchstart', () => {}, { passive: true });
 		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the
 		// browser's own "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway.
 		document.addEventListener('keydown', (e) => {

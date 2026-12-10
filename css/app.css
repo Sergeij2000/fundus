@@ -2469,3 +2469,18 @@ body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
 /* scrolling a document to its end never moves the list behind it (1.1.2.76, Jo: in two columns the mail
    scrolled on into the list) – every scrolling box of the viewer keeps its scrolling to itself */
 #fa-viewer, #fa-viewer * { overscroll-behavior: contain; }
+
+/* every button answers a press (1.1.2.77, Jo): it gives way a little and darkens while held – on its own
+   "scale" and a filter, so buttons that are moved or turned (transform) keep that */
+button, [role="button"], a.fa-row, label.fa-kind { transition: scale .09s ease, filter .09s ease; }
+button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { scale: .95; filter: brightness(.9); }
+@media (prefers-color-scheme: dark) {
+	button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { filter: brightness(1.25); }
+}
+/* on the dark heads (list and viewer) and dark buttons: lighter instead of darker, else it is not seen */
+:is(.fa-head, .fa-viewer-head) :is(button, [role="button"]):not(:disabled):active, button.fa-dark:not(:disabled):active { filter: brightness(1.45); }
+/* wide buttons (a whole row, the footer button): less, or the press looks like a jump */
+.fa-row:active, .fa-primary:not(:disabled):active, .fa-secondary:not(:disabled):active, .fa-hit:active { scale: .985; }
+@media (prefers-reduced-motion: reduce) {
+	button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { scale: none; }
+}

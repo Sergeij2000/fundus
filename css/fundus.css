@@ -1711,3 +1711,13 @@ span.fx-mail-pill { cursor: default; }
 		#fundus .fundus-toast, #fundus .fx-hist, #fundus .fx-col-list { opacity: 0; }
 	}
 }
+
+/* every Fundus button answers a press (1.1.2.77, as in the app): gives way a little and darkens while held */
+:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button, [role="button"]) { transition: scale .09s ease, filter .09s ease; }
+:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { scale: .95; filter: brightness(.9); }
+@media (prefers-color-scheme: dark) {
+	:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { filter: brightness(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+	:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { scale: none; }
+}

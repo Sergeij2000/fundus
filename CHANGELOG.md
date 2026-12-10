@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.77 — 2026-12-10
+- Every button answers a press: it gives way a little and darkens while held (lighter on dark heads and dark buttons; wide rows and the footer buttons only slightly) – in the app and on the Nextcloud page, also on iOS. Without movement when the device asks for reduced motion.
+
 ## 1.1.2.76 — 2026-12-10
 - MiniMark 1.4.4.7 included: a save that meets “HTTP 423 Locked” (the file briefly locked, e.g. while being indexed) is tried again by itself for about 6.5 s.
 - ⌘S / Ctrl+S saves the open MiniMark document also when the list or the search field has the focus – in the app and on the Nextcloud page; the browser's “save page” no longer opens.

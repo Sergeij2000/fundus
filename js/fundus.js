@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.2.76';
+	const VERSION = '1.1.2.77';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3109,6 +3109,7 @@
 			e.preventDefault();
 			fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
 		}, true);
+		document.addEventListener('touchstart', () => {}, { passive: true });   // iOS: pressed look of buttons (1.1.2.77)
 		el.prog.addEventListener('click', toggleProgress);
 		el.prog.addEventListener('keydown', (e) => {
 			if ((e.key === 'Enter' || e.key === ' ') && e.target === el.prog) {
