@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.5 — 2026-12-10
+
+- The list changes softly everywhere (one door): one step deeper (folder, album, music list) slides in from the right, Back from the left – also in the left column of two (album titles → album list was a hard switch); a new list from filter or search fades in (not while typing).
+- A tap through a sheet's shade onto the music bar closes the sheet and does what was tapped (e.g. "next" with the settings open).
+- Settings: "List" is now "List position".
+
 ## 1.1.3.4 — 2026-12-10
 
 - Viewer: "back to the top" glides there softly (its own animation, about 0.3 to 0.7 s) also when the device asks for less motion – the browser's smooth scrolling then jumped; a wheel or touch on the way stops it.

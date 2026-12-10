@@ -899,7 +899,8 @@
         "Always light": "Immer hell",
         "Always dark": "Immer dunkel",
         "Light": "Hell",
-        "Dark": "Dunkel"
+        "Dark": "Dunkel",
+        "List position": "Position der Liste"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

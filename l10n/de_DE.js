@@ -900,6 +900,7 @@ OC.L10N.register(
     "Always light" : "Immer hell",
     "Always dark" : "Immer dunkel",
     "Light" : "Hell",
-    "Dark" : "Dunkel"
+    "Dark" : "Dunkel",
+    "List position" : "Position der Liste"
     },
 "nplurals=2; plural=(n != 1);");

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.4';
+	const VERSION = '1.1.3.5';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1252,6 +1252,9 @@
 			if (!same) {
 				ul.textContent = '';
 				window.scrollTo(0, 0);
+				listMove();   // the new rows come in softly (they are added below, before the next paint)
+			} else {
+				listMove.want = '';
 			}
 			st.shownKey = lastKey();
 			st.sig = listSig(data);
@@ -3054,7 +3057,31 @@
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
 	 * again after a jump to R).
 	 */
+	/*
+	 * A new list comes in softly (1.1.3.5, Jo: "every change animated – one door"). One step deeper (a
+	 * folder, an album, the music list) slides in from the right, Back from the left – like pages –
+	 * in both layouts, also in the left column of two. Any other new list (filter, search) fades in,
+	 * except while typing, where it would flicker. Without motion wanted (system setting): at once.
+	 */
+	function listMove() {
+		const dir = listMove.want;
+		listMove.want = '';
+		const ul = $('fa-results');
+		if (!ul || !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			return;
+		}
+		if (dir === 'in' || dir === 'back') {
+			const dx = dir === 'in' ? 56 : -56;
+			ul.animate([{ transform: 'translateX(' + dx + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+				{ duration: 320, easing: 'cubic-bezier(.22, .8, .24, 1)' });
+		} else if (document.activeElement !== $('fa-q')) {
+			ul.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+		}
+	}
+	listMove.want = '';
+
 	function navPush() {
+		listMove.want = 'in';   // the next list slides in from the right (1.1.3.5)
 		nav.stack.push({ ...f });
 		nav.pos.push(listPos());
 		nav.snap.push(listSnap());
@@ -3087,6 +3114,7 @@
 			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, shownKey: sn.key, failed: false, shownQ: f.q,
 		});
 		$('fa-results').replaceChildren(...sn.rows);
+		listMove();
 		window.FundusFav.paint($('fa-results'));   // its stars as the favourites stand now (1.1.1.56)
 		[...$('fa-results').children].forEach((li) => {
 			const b = li.querySelector('.fa-hit');
@@ -3211,6 +3239,7 @@
 	}
 
 	async function restore(s, pos, sn) {
+		listMove.want = 'back';   // the list before slides back in from the left (1.1.3.5)
 		const fromAlbum = !!album();
 		Object.assign(f, s);
 		$('fa-q').value = f.q || '';
@@ -9953,6 +9982,19 @@
 			openSheet('fa-acct');
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
+		// A tap through a sheet's shade onto the music bar (1.1.3.5, Jo: "next" with the settings open):
+		// the sheet closes (its own handler, above) and the button tapped does its work too – for every
+		// sheet with a shade that closes it.
+		document.addEventListener('click', (e) => {
+			if (!e.isTrusted || !e.target.closest || !e.target.closest('.fa-backdrop[data-close]')) {
+				return;
+			}
+			const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest('.fa-mini'));
+			const btn = under ? under.closest('button, [role="button"]') : null;
+			if (btn && !btn.disabled) {
+				btn.click();
+			}
+		});
 		$('fa-logout').addEventListener('click', logout);
 		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langAsk(b.dataset.lang)));
 		// light or dark (1.1.3.2): at once, on this device (js/theme.js)

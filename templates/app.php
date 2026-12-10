@@ -287,7 +287,7 @@ html { background: #242424; }
 			</div>
 			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->
 			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">
-				<span class="fa-langlabel"><?php p($tx('List')); ?></span>
+				<span class="fa-langlabel"><?php p($tx('List position')); ?></span>
 				<span class="fa-langseg">
 					<button type="button" role="radio" data-side="left" class="fa-segico" title="<?php p($tx('Left')); ?>" aria-label="<?php p($tx('Left')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
 					<button type="button" role="radio" data-side="right" class="fa-segico" title="<?php p($tx('Right')); ?>" aria-label="<?php p($tx('Right')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
