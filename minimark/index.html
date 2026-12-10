@@ -2221,7 +2221,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.7";
+const VERSION = "1.4.4.8";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -19703,9 +19703,11 @@ function menuBtn(id){
   // ⌘[ / ⌘] gestrichen (Jo, 1.3.5.78): auf deutscher Mac-Tastatur nicht tippbar (⌥5/⌥6) – ⌥⌘← / ⌥⌘→ wie im Menü
   G('view:back','view-back',{mac:'⌥⌘←',pc:'⌥←'},()=>navGo(-1),{ks:'nav'});
   G('view:fwd','view-fwd',{mac:'⌥⌘→',pc:'⌥→'},()=>navGo(1),{ks:'nav'});
-  G('view:zoom0','view-zoom0','⌘0',()=>zoomSet(100));
-  G('view:zoomIn','view-zoomin','⌘+',()=>zoomStep(1));   // ⌘= ist auf US-Tastatur tiefgestellt (Windows/Linux, wie Word)
-  G('view:zoomOut','view-zoomout','⌘-',()=>zoomStep(-1));
+  // embedded in Fundus (1.4.4.8): no keys – ⌘+ / ⌘− / ⌘0 reach the browser, which zooms Fundus as a whole (with the caret in the
+  // document they did nothing there); MiniMark's zoom stays on the −/+ buttons and the trackpad, the tooltips show no key
+  G('view:zoom0','view-zoom0',EMBED?'':'⌘0',()=>zoomSet(100));
+  G('view:zoomIn','view-zoomin',EMBED?'':'⌘+',()=>zoomStep(1));   // ⌘= ist auf US-Tastatur tiefgestellt (Windows/Linux, wie Word)
+  G('view:zoomOut','view-zoomout',EMBED?'':'⌘-',()=>zoomStep(-1));
   // Tabs wechseln: nur Desktop-App (das Menü); ⇧⌘] / ⇧⌘[ gestrichen (Jo, 1.3.5.78: deutsche Mac-Tastatur)
   G('win:next','win-next','⌃Tab',()=>{},{kx:1});
   G('win:prev','win-prev','⌃⇧Tab',()=>{},{kx:1});

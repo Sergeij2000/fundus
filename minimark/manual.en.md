@@ -1,6 +1,6 @@
 # MiniMark – Manual
 
-As of version 1.4.4 (7)
+As of version 1.4.4 (8)
 
 MiniMark is a WYSIWYG editor for Markdown files (`.md`). You write as in a word
 processor and MiniMark saves clean GitHub-style Markdown. A file you open and save

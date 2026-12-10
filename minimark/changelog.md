@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (8)
+
+Embedded in Fundus, ⌘+ / ⌘− / ⌘0 (Ctrl on Windows/Linux) are left to the browser, which zooms Fundus as a whole; MiniMark's own zoom stays on the −/+ buttons in the status bar and the trackpad. Elsewhere unchanged.
+
 ## 1.4.4 (7)
 
 Saving into Nextcloud tries again when the file is locked for a moment (HTTP 423 or 503, e.g. while Fundus indexes it) – after 0.5, 1, 2 and 3 seconds; only if it is still locked then, a plain message asks to save again. Fundus can trigger saving ({save:true}), the same as ⌘S / Ctrl+S, when ⌘S is pressed outside MiniMark.

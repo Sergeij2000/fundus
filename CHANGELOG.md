@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.2.79 — 2026-12-10
+- MiniMark 1.4.4.8 included: inside Fundus ⌘+ / ⌘− / ⌘0 reach the browser also while the cursor is in a document, so they zoom Fundus as a whole (MiniMark's own text zoom stays on its −/+ buttons and the trackpad pinch).
+
 ## 1.1.2.78 — 2026-12-10
 - Zoom on iPhone and iPad: a row in the account sheet with −, the percentage (tap: back to 100 %) and + (75–150 %), kept per device. The page asks to be laid out narrower or wider (its viewport), so layout, dividing line and letter bar keep working. Computers: no row – the browser's ⌘+ / ⌘− / ⌘0.
 
