@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.3.2';
+	const VERSION = '1.1.3.3';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9919,7 +9919,8 @@
 
 		// Account sheet (no input fields: a tap beside it closes it too).
 		$('fa-account').addEventListener('click', () => {
-			$('fa-acct-title').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
+			// "Settings", who is signed in below it (1.1.3.3, Jo: choice A)
+			$('fa-acct-who').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
 			authLogShow();
 			openSheet('fa-acct');
 		});

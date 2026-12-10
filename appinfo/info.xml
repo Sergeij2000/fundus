@@ -16,9 +16,9 @@ Runs entirely in PHP inside Nextcloud — no extra services required.
 
 1. Open `https://<your-nextcloud>/index.php/apps/fundus/web`.
 2. Install the page as an app: on the desktop via the install icon in the address bar, on iPhone/iPad via Share → *Add to Home Screen*.
-3. Open the account dialog with the button at the top left.
+3. Open the settings with the gear button at the top left.
 4. Under **Manage Fundus+**, add the bookmark (browsers) or the Apple shortcut (iPhone/iPad) to collect pages and files.
-5. Questions? The help is in the account dialog.
+5. Questions? The help is in the settings (question mark).
 
 Fundus was created with the help of Anthropic Claude Opus 5.5.
     ]]></description>
@@ -34,13 +34,13 @@ Läuft vollständig in PHP innerhalb von Nextcloud – keine zusätzlichen Diens
 
 1. `https://<deine-nextcloud>/index.php/apps/fundus/web` öffnen.
 2. Die Seite als App installieren: am Computer über das Installations-Symbol in der Adressleiste, auf iPhone/iPad über Teilen → *Zum Home-Bildschirm*.
-3. Den Kontodialog über den Knopf oben links öffnen.
+3. Die Einstellungen über das Zahnrad oben links öffnen.
 4. Unter **Fundus+ verwalten** das Lesezeichen (Browser) oder den Apple-Kurzbefehl (iPhone/iPad) hinzufügen, um Seiten und Dateien zu erfassen.
-5. Fragen? Die Hilfe ist im Kontodialog.
+5. Fragen? Die Hilfe ist in den Einstellungen (Fragezeichen).
 
 Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.
     ]]></description>
-    <version>1.1.3.2</version>
+    <version>1.1.3.3</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>

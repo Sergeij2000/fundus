@@ -2543,3 +2543,8 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 @media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
 /* the movable divider lies above the veil's layer: hidden while collecting (1.1.2.93, Jo) */
 html.fa-collecting .fa-split-bar { visibility: hidden; }
+
+/* the settings sheet's head (1.1.3.3): "Settings", who is signed in small below it */
+.fa-acct-titles { min-width: 0; display: flex; flex-direction: column; }
+.fa-acct-titles h2 { line-height: 1.2; }
+.fa-acct-who { margin: 1px 0 0; font-size: 13px; color: var(--fa-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

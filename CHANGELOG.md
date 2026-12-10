@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.3.3 — 2026-12-10
+
+- The account sheet is now "Settings": a gear instead of the person at the top left, the title "Settings" with "Signed in as …" small below it; the hint line under the language is gone (its text stays the automatic button's tooltip). Help and store description follow.
+
 ## 1.1.3.2 — 2026-12-10
 
 - Account sheet: a "Theme" row under the language – automatic (like the device), light or dark, symbols like the language row; applies at once, kept per device (js/theme.js switches the style sheets' colour-scheme rules).

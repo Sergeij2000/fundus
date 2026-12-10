@@ -125,8 +125,9 @@ html { background: #242424; }
 			<button id="fa-back" type="button" class="fa-backbtn" aria-label="<?php p($tx('Back')); ?>" hidden>
 				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
 			</button>
-			<button id="fa-account" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Account')); ?>">
-				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+			<button id="fa-account" type="button" class="fa-iconbtn" aria-label="<?php p($tx('Settings')); ?>" title="<?php p($tx('Settings')); ?>">
+				<!-- a gear (1.1.3.3, Jo): the sheet is Fundus' settings -->
+				<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg>
 			</button>
 			<label class="fa-search">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -255,7 +256,7 @@ html { background: #242424; }
 	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-acct-title">
 		<div class="fa-grip" aria-hidden="true"></div>
 		<div class="fa-sheet-head">
-			<div class="fa-acct-headline"><svg class="fa-acct-logo" aria-hidden="true"><use href="#fa-logo"/></svg><h2 id="fa-acct-title"></h2></div>
+			<div class="fa-acct-headline"><svg class="fa-acct-logo" aria-hidden="true"><use href="#fa-logo"/></svg><div class="fa-acct-titles"><h2 id="fa-acct-title"><?php p($tx('Settings')); ?></h2><p id="fa-acct-who" class="fa-acct-who"></p></div></div>
 			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
@@ -275,7 +276,6 @@ html { background: #242424; }
 					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>" aria-label="English" class="fa-segico"><svg class="fa-flag" width="26" height="18" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#012169"/><path d="M0 0l60 36M60 0L0 36" stroke="#fff" stroke-width="7"/><path d="M0 0l60 36M60 0L0 36" stroke="#C8102E" stroke-width="2.5"/><path d="M30 0v36M0 18h60" stroke="#fff" stroke-width="11"/><path d="M30 0v36M0 18h60" stroke="#C8102E" stroke-width="6.5"/></svg></button>
 				</span>
 			</div>
-			<p class="fa-langhint"><?php p($tx('Automatic: German only when Nextcloud and this device are set to German')); ?></p>
 			<!-- light or dark (1.1.3.2, Jo: choice A – symbols like the language row), kept on this device -->
 			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Theme')); ?>">
 				<span class="fa-langlabel"><?php p($tx('Theme')); ?></span>
