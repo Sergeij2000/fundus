@@ -4549,4 +4549,58 @@
 	}
 	window.FundusUtil = { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore };
 
+	/*
+	 * Period relative to now (1.1.8.22/29): the one place where the app and the Fundus page work it out.
+	 * 'last:24h' (h, d, w), 'today', 'yesterday', 'week' (from Monday), 'month', 'year'; 'range' and ''
+	 * use the dates. range() gives the moments for the search ("@seconds", in this device's time).
+	 */
+	const SPAN_RE = /^(today|yesterday|week|month|year|last:\d{1,4}[hdw])$/;
+	const SPAN_SECS = { h: 3600, d: 86400, w: 604800 };
+	window.FundusSpan = {
+		relative: (span) => SPAN_RE.test(span || ''),
+		valid: (span) => span === '' || span === 'range' || SPAN_RE.test(span || ''),
+		last(span) {
+			const m = /^last:(\d{1,4})([hdw])$/.exec(span || '');
+			return m ? { n: Number(m[1]), u: m[2] } : null;
+		},
+		range(span) {
+			const now = new Date();
+			const at = (d) => '@' + Math.floor(d.getTime() / 1000);
+			const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+			const l = this.last(span);
+			if (l) {
+				return { from: '@' + Math.floor(now.getTime() / 1000 - l.n * SPAN_SECS[l.u]), to: '' };
+			}
+			if (span === 'yesterday') {
+				const y = new Date(day0);
+				y.setDate(y.getDate() - 1);
+				return { from: at(y), to: '@' + (Math.floor(day0.getTime() / 1000) - 1) };
+			}
+			if (span === 'week') {
+				const w = new Date(day0);
+				w.setDate(w.getDate() - ((w.getDay() + 6) % 7));
+				return { from: at(w), to: '' };
+			}
+			if (span === 'month') {
+				return { from: at(new Date(now.getFullYear(), now.getMonth(), 1)), to: '' };
+			}
+			if (span === 'year') {
+				return { from: at(new Date(now.getFullYear(), 0, 1)), to: '' };
+			}
+			if (span === 'today') {
+				return { from: at(day0), to: '' };
+			}
+			return { from: '', to: '' };
+		},
+		/** As the result row and the Fundus page show it ("Last 24 h", "Today" …). */
+		label(span, tr) {
+			const l = this.last(span);
+			if (l) {
+				const unit = l.u === 'h' ? tr('h') : l.u === 'd' ? (l.n === 1 ? tr('day') : tr('days')) : (l.n === 1 ? tr('week') : tr('weeks'));
+				return tr('Last {n} {unit}', { n: l.n, unit });
+			}
+			return tr({ today: 'Today', yesterday: 'Yesterday', week: 'This week', month: 'This month', year: 'This year' }[span] || '');
+		},
+	};
+
 }());

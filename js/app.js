@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.28';
+	const VERSION = '1.1.8.29';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4830,7 +4830,6 @@
 	 */
 	const SPANS = [['last', 'Last'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['range', 'From – to …']];
 	const LAST_DEFAULT = 'last:24h';
-	const LAST_SECS = { h: 3600, d: 86400, w: 604800 };
 	function spanKind() {
 		return /^last:/.test(f.span || '') ? 'last' : f.span || '';
 	}
@@ -4849,51 +4848,18 @@
 	}
 	/** The period as the result row shows it. */
 	function spanLabel() {
-		const k = spanKind();
-		if (k === 'last') {
-			const l = spanLast();
-			return tr('Last {n} {unit}', { n: l.n, unit: unitText(l.u, l.n) });
-		}
-		const it = SPANS.find((x) => x[0] === k);
-		return it ? tr(it[1]) : '';
+		return window.FundusSpan ? window.FundusSpan.label(f.span || '', tr) : '';
 	}
-	/** From and to for the search: dates for "From – to", moments ("@seconds") for the others. */
+	/** From and to for the search: dates for "From – to", moments ("@seconds") for the others (js/collect.js). */
 	function spanRange() {
-		const k = spanKind();
-		if (k === 'range') {
+		if (spanKind() === 'range') {
 			return { from: f.from || '', to: f.to || '' };
 		}
-		if (!k) {
-			return { from: '', to: '' };
-		}
-		const now = new Date();
-		const at = (d) => '@' + Math.floor(d.getTime() / 1000);
-		const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-		if (k === 'last') {
-			const l = spanLast();
-			return { from: '@' + Math.floor(now.getTime() / 1000 - l.n * LAST_SECS[l.u]), to: '' };
-		}
-		if (k === 'yesterday') {
-			const y = new Date(day0);
-			y.setDate(y.getDate() - 1);
-			return { from: at(y), to: '@' + (Math.floor(day0.getTime() / 1000) - 1) };
-		}
-		if (k === 'week') {
-			const w = new Date(day0);
-			w.setDate(w.getDate() - ((w.getDay() + 6) % 7));   // from Monday
-			return { from: at(w), to: '' };
-		}
-		if (k === 'month') {
-			return { from: at(new Date(now.getFullYear(), now.getMonth(), 1)), to: '' };
-		}
-		if (k === 'year') {
-			return { from: at(new Date(now.getFullYear(), 0, 1)), to: '' };
-		}
-		return { from: at(day0), to: '' };   // today
+		return window.FundusSpan ? window.FundusSpan.range(f.span || '') : { from: '', to: '' };
 	}
 	/** Kept consistent: dates only with "From – to", old filters with dates become "From – to". */
 	function spanTidy() {
-		if (typeof f.span !== 'string' || !/^(|today|yesterday|week|month|year|range|last:\d{1,4}[hdw])$/.test(f.span)) {
+		if (typeof f.span !== 'string' || !(window.FundusSpan ? window.FundusSpan.valid(f.span) : f.span === '')) {
 			f.span = '';
 		}
 		if (!f.span && (f.from || f.to)) {

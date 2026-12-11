@@ -765,8 +765,6 @@ class IndexStore {
 			} elseif ($h === 'code') {
 				$this->syncCodeKinds();
 				$qb->andWhere($notKind('code'));
-			} elseif ($h === 'unread') {
-				$qb->andWhere($qb->expr()->notIn('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY)));
 			} elseif ($h === 'pinned' && $pinnedIds !== []) {
 				$qb->andWhere($qb->expr()->notIn('file_id', $qb->createNamedParameter($pinnedIds, IQueryBuilder::PARAM_INT_ARRAY)));
 			} elseif ($h === 'ocr') {

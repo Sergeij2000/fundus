@@ -1773,3 +1773,9 @@ span.fx-mail-pill { cursor: default; }
 #fundus .fundus-sharepill:disabled { opacity: .4; cursor: default; }
 #fundus .fundus-sharepill[hidden] { display: none; }
 #fundus .fundus-sharepill[aria-busy="true"] { opacity: .6; }
+
+/* a period relative to now from a saved filter (1.1.8.29): a note with ×, the dates stay empty */
+#fundus .fundus-spannote { display: inline-flex; align-items: center; gap: 6px; align-self: end; padding: 4px 4px 4px 12px; border-radius: 16px;
+	background: #d8ebea; color: #1f5656; font-size: 13px; }
+#fundus .fundus-spannote[hidden] { display: none; }
+#fundus .fundus-spannote button { min-height: 0; height: 24px; width: 24px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.28';
+	const VERSION = '1.1.8.29';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -82,7 +82,7 @@
 	 * "Save as …" asks for a name (the same name again replaces it), "Delete" removes the chosen one.
 	 */
 	let presets = [];
-	const PRESET_KEYS = ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to'];
+	const PRESET_KEYS = ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to', 'span'];
 	function presetNow(name, withQ) {
 		const p = { name, q: withQ ? el.q.value.trim() : '' };
 		PRESET_KEYS.forEach((k) => {
@@ -131,36 +131,6 @@
 			say(tr('Could not save the filter'));
 		}
 	}
-	/** The dates a relative period of the app covers now ("last:24h", "today", "week" …); null for none. */
-	function spanDates(span) {
-		const now = new Date();
-		const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-		const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-		const m = /^last:(\d{1,4})([hdw])$/.exec(span);
-		if (m) {
-			return { from: iso(new Date(now.getTime() - Number(m[1]) * { h: 3600000, d: 86400000, w: 604800000 }[m[2]])), to: '' };
-		}
-		if (span === 'today') {
-			return { from: iso(day0), to: '' };
-		}
-		if (span === 'yesterday') {
-			const y = new Date(day0);
-			y.setDate(y.getDate() - 1);
-			return { from: iso(y), to: iso(y) };
-		}
-		if (span === 'week') {
-			const w = new Date(day0);
-			w.setDate(w.getDate() - ((w.getDay() + 6) % 7));
-			return { from: iso(w), to: '' };
-		}
-		if (span === 'month') {
-			return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: '' };
-		}
-		if (span === 'year') {
-			return { from: iso(new Date(now.getFullYear(), 0, 1)), to: '' };
-		}
-		return null;
-	}
 	function presetSetup() {
 		const sel = $('fundus-preset');
 		if (!sel) {
@@ -183,12 +153,10 @@
 					el[k].value = p[k] || (k === 'sort' ? 'date' : '');
 				}
 			});
-			// a period relative to now, saved in the app (1.1.8.22): here as the dates it covers today
-			const sd = spanDates(p.span || '');
-			if (sd) {
-				el.from.value = sd.from;
-				el.to.value = sd.to;
-			}
+			// a period relative to now ("Last 24 h", 1.1.8.29): kept as it is, worked out at each search
+			el.span.value = window.FundusSpan && window.FundusSpan.relative(p.span || '') ? p.span : '';
+			spanUi();
+			setType(typeValues(), hiddenKinds());   // "Not read" only with mails (1.1.8.29)
 			el.q.value = p.q || '';   // the saved search, or emptied (1.1.3.1, Jo)
 			['album', 'albumname'].forEach((k) => {
 				if (el[k]) {
@@ -254,8 +222,8 @@
 			albumname: albumOpen() ? el.albumname.value : '',
 			folder: el.folder.value.trim(),
 			tag: el.tag.value.trim(),
-			from: el.from.value,
-			to: el.to.value,
+			from: spanNow().from,
+			to: spanNow().to,
 			sort: el.sort.value,
 		};
 	}
@@ -498,9 +466,15 @@
 	/** Kinds with three states: only these, then hidden, then off – every kind but "All" and "File names" (1.1.2.29). */
 	const HIDEABLE = ['pinned', 'folder', 'ocr', 'clip', 'pdf', 'office', 'text', 'code', 'media', 'audio', 'mail', 'other'];
 	function setType(v, h) {
-		const order = typeItems().map((it) => it.querySelector('input').value);
+		// "Not read" only with the mails (1.1.8.29), never hidden – old states lose it
+		v = v.filter((x) => x !== 'unread' || v.includes('mail'));
+		h = h.filter((x) => x !== 'unread');
+		const order = typeItems().map((it) => it.querySelector('input').value).concat(['unread']);
 		el.type.value = order.filter((x) => x !== '' && v.includes(x)).concat(order.filter((x) => x !== '' && h.includes(x)).map((x) => '-' + x)).join(',');
 		ocrSortSync();
+	}
+	function unreadItems() {
+		return [...el.typeMenu.querySelectorAll('.fundus-unreaditem')];
 	}
 
 	function typeItems() {
@@ -551,7 +525,7 @@
 		el.albumName.textContent = open ? el.albumname.value : '';
 	}
 	function afieldItems() {
-		return [...el.typeMenu.querySelectorAll('.fundus-afielditem:not(.fundus-favitem)')];
+		return [...el.typeMenu.querySelectorAll('.fundus-afielditem:not(.fundus-favitem):not(.fundus-unreaditem)')];
 	}
 
 	/** Ticks and button text follow the hidden field (after load, reset, URL …). */
@@ -584,6 +558,17 @@
 				names.push(it.querySelector('span').textContent);
 			}
 		});
+		// "Not read": open with "E-mail" (1.1.8.29)
+		const mails = v.includes('mail');
+		unreadItems().forEach((it) => {
+			const box = it.querySelector('input');
+			it.classList.toggle('fundus-afield-shut', !mails);
+			box.tabIndex = mails ? 0 : -1;
+			box.checked = mails && v.includes('unread');
+			if (box.checked) {
+				names.push(it.dataset.label || it.querySelector('span').textContent);
+			}
+		});
 		const favs = v.includes('pinned');
 		favItems().forEach((it) => {
 			const box = it.querySelector('input');
@@ -608,6 +593,14 @@
 	function onTypeTick(e) {
 		const box = e.target;
 		if (!(box instanceof HTMLInputElement)) {
+			return;
+		}
+		if (box.closest('.fundus-unreaditem')) {
+			const v = typeValues().filter((x) => x !== 'unread');
+			setType(box.checked ? v.concat('unread') : v, hiddenKinds());
+			renderType();
+			filterBadge();
+			search(false);
 			return;
 		}
 		if (box.closest('.fundus-favitem')) {
@@ -698,8 +691,12 @@
 		const all = [...FIRST.flatMap(byVal), ...items, ...LAST.flatMap(byVal)];
 		const af = afieldItems();
 		const fv = favItems();
+		const ur = unreadItems();
 		all.forEach((it) => {
 			el.typeMenu.appendChild(it);
+			if (val(it) === 'mail') {
+				ur.forEach((x) => el.typeMenu.appendChild(x));   // "Not read" right after it
+			}
 			if (val(it) === 'audio') {
 				af.forEach((x) => el.typeMenu.appendChild(x));   // the music tags right after it
 			}
@@ -718,6 +715,13 @@
 			}
 			const val = it.querySelector('input').value;
 			sp.textContent = counts ? it.dataset.label + ' (' + fmtN(counts[val] || 0) + ')' : it.dataset.label;
+		});
+		unreadItems().forEach((it) => {
+			const sp = it.querySelector('span');
+			if (it.dataset.label === undefined) {
+				it.dataset.label = sp.textContent;
+			}
+			sp.textContent = counts ? it.dataset.label + ' (' + fmtN(counts.unread || 0) + ')' : it.dataset.label;
 		});
 	}
 
@@ -2431,12 +2435,39 @@
 
 	// ---------------------------------------------------------- folder field
 
+	/*
+	 * A period relative to now ("Last 24 h", "Today" … 1.1.8.29), as the app has it: it comes with a saved
+	 * filter, stays relative and is worked out at each search to the second (js/collect.js). Shown as a
+	 * note with × above the dates; a date typed takes its place.
+	 */
+	function spanNow() {
+		const sp = el.span ? el.span.value : '';
+		if (window.FundusSpan && window.FundusSpan.relative(sp)) {
+			return window.FundusSpan.range(sp);
+		}
+		return { from: el.from.value, to: el.to.value };
+	}
+	function spanUi() {
+		if (!el.spanNote) {
+			return;
+		}
+		const sp = el.span.value;
+		const on = !!(window.FundusSpan && window.FundusSpan.relative(sp));
+		el.spanNote.hidden = !on;
+		el.spanText.textContent = on ? window.FundusSpan.label(sp, tr) : '';
+		if (on) {
+			el.from.value = '';
+			el.to.value = '';
+		}
+	}
+
 	/** Every × (folder, tag, from, to) shows only when its field has content. */
 	function clearUi() {
 		document.querySelectorAll('#fundus .fundus-clearbtn').forEach((b) => {
 			const f = document.getElementById(b.dataset.for);
 			b.hidden = !f || f.value.trim() === '';
 		});
+		spanUi();
 		renderType();
 		filterBadge();
 	}
@@ -2445,7 +2476,8 @@
 
 	/** Number of active filters (type, folder, tag, from, to) on the "Filter" button. */
 	function filterBadge() {
-		const n = typeValues().length + hiddenKinds().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length;
+		const n = typeValues().length + hiddenKinds().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length
+			+ (el.span && el.span.value ? 1 : 0);
 		el.filterCount.textContent = String(n);
 		el.filterCount.hidden = n === 0;
 	}
@@ -2605,7 +2637,7 @@
 
 	// ------------------------------------------------------------ url state
 
-	const KEYS = ['q', 'type', 'folder', 'tag', 'from', 'to', 'sort', 'afield', 'fav', 'album', 'albumname'];
+	const KEYS = ['q', 'type', 'folder', 'tag', 'from', 'to', 'span', 'sort', 'afield', 'fav', 'album', 'albumname'];
 
 	function saveToUrl(p) {
 		const qs = new URLSearchParams();
@@ -2639,7 +2671,7 @@
 				el[k].value = k === 'sort' && qs.get(k) === 'smart' ? 'date' : qs.get(k);   // removed again (1.1.2.9)
 			}
 		});
-		el.type.value = typeValues().concat(hiddenKinds().map((x) => '-' + x)).join(',');   // "image"/"video" from before 1.1.0.18 → "media"
+		setType(typeValues(), hiddenKinds());   // "image"/"video" from before 1.1.0.18 → "media"; "Not read" only with mails
 
 	}
 
@@ -2803,6 +2835,29 @@
 		if (!el.q) {
 			return;
 		}
+		// the period relative to now: a field of its own (kept with the filters), its note above "From"
+		el.span = document.createElement('input');
+		el.span.type = 'hidden';
+		el.spanNote = document.createElement('span');
+		el.spanNote.className = 'fundus-spannote';
+		el.spanNote.hidden = true;
+		el.spanText = document.createElement('span');
+		const spanX = document.createElement('button');
+		spanX.type = 'button';
+		spanX.className = 'fundus-iconbtn fundus-clearbtn-span';
+		spanX.textContent = '×';
+		spanX.setAttribute('aria-label', tr('Remove filter'));
+		spanX.addEventListener('click', () => {
+			el.span.value = '';
+			spanUi();
+			filterBadge();
+			search(false);
+		});
+		el.spanNote.append(el.spanText, spanX);
+		const fromLabel = el.from.closest('label');
+		if (fromLabel) {
+			fromLabel.parentNode.insertBefore(el.spanNote, fromLabel);
+		}
 		sortTypeOptions();
 		initType();
 		// an opened album: its button and the browser's Back return to the albums (1.1.0.73)
@@ -2824,7 +2879,12 @@
 			}
 		});
 		['folder', 'tag'].forEach((k) => el[k].addEventListener('input', scheduleSearch));
-		['from', 'to', 'sort'].forEach((k) => el[k].addEventListener('change', () => search(false)));
+		['from', 'to'].forEach((k) => el[k].addEventListener('change', () => {
+			el.span.value = '';   // a date typed: the dates count, no longer a period relative to now
+			spanUi();
+			search(false);
+		}));
+		el.sort.addEventListener('change', () => search(false));
 		// Earlier search terms below the field (js/history.js); picking one keeps the filters.
 		if (window.FundusHistory) {
 			hist = window.FundusHistory({

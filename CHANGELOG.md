@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.29 — 2026-12-11
+
+Review (Jo: "one door"):
+- Fundus page: "Not read" follows "E-mail" in the kind list as in the app (opens with it, goes with it, its count the unread mails) – no box "Unread mails" of its own any more. So a mail read there always leaves the list.
+- Old states cleaned up in both: "Not read" without "E-mail" or in its third state ("hidden") goes. The server no longer knows "Not read hidden" (it still hid files whose contents could not be read, unseen).
+- Period: one place works it out for the app and the Fundus page (js/collect.js). On the Fundus page a saved filter with "Last 24 h" etc. stays relative: a note above "From" with ×, sent to the server to the second (before: turned into dates, to the day); the filter count counts it as one; the saved filter shows as chosen and is saved again as it is. Typing a date takes its place.
+- Help updated.
+
 ## 1.1.8.28 — 2026-12-11
 
 - Search: wildcards in or at a mail address still work (Jo) – "hans*@example.com", "*@example.com", "h?ns@example.com", "hans@example.*", "hans@*"; * stands for any characters of an address, ? for one. Phrases with a wildcard in a word ("rech* 2025") no longer miss files where that word is longer. Help updated.

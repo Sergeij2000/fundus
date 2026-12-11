@@ -83,7 +83,6 @@ $l = $_['l10n'] ?? $l;
 						<label class="fundus-afielditem fundus-favitem fundus-afield-shut" data-fav="only"><input type="checkbox" value="only" tabindex="-1"><span><?php p($l->t('Favorites only')); ?></span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="folder"><span><?php p($l->t('Folders')); ?></span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="names"><span><?php p($l->t('File names')); ?></span></label>
-						<label class="fundus-typeitem"><input type="checkbox" value="unread"><span><?php p($l->t('Unread mails')); ?></span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="ocr"><span>OCR</span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="clip"><span>Clip</span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="pdf"><span>PDF</span></label>
@@ -97,6 +96,8 @@ $l = $_['l10n'] ?? $l;
 						<label class="fundus-afielditem fundus-afield-shut" data-afield="album"><input type="checkbox" value="album" tabindex="-1"><span><?php p($l->t('Album')); ?></span></label>
 						<label class="fundus-afielditem fundus-afield-shut" data-afield="title"><input type="checkbox" value="title" tabindex="-1"><span><?php p($l->t('Title')); ?></span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="mail"><span><?php p($l->t('E-mail')); ?></span></label>
+						<!-- "Not read" (1.1.8.29, as in the app): only for mails, right after "E-mail", open while it is ticked -->
+						<label class="fundus-afielditem fundus-unreaditem fundus-afield-shut"><input type="checkbox" value="unread" tabindex="-1"><span><?php p($l->t('Not read')); ?></span></label>
 						<label class="fundus-typeitem"><input type="checkbox" value="other"><span><?php p($l->t('Other')); ?></span></label>
 					</div>
 				</div>
