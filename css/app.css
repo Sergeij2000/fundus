@@ -2323,7 +2323,7 @@ span.fx-mail-pill { cursor: default; }
 /* Pull to refresh (1.1.2.13; in one piece 1.1.2.16): the page below the title bar moves with the pull, the
    spinner in the gap above it (hidden under the title bar at rest); a spring when let go */
 .fa-body { position: relative; }
-.fa-body.fa-ptr-spring { transition: transform .38s cubic-bezier(.22, 1.2, .36, 1); }
+.fa-body.fa-ptr-spring { transition: transform .6s cubic-bezier(.3, 1.65, .5, 1); }   /* a clear bounce (1.1.8.4, Jo) */
 .fa-ptr { position: absolute; left: 0; right: 0; top: -46px; height: 40px; display: none; align-items: center;
 	justify-content: center; pointer-events: none; opacity: 0; }
 .fa-ptr.fa-ptr-on { display: flex; }
@@ -2572,3 +2572,7 @@ html.fa-collecting .fa-split-bar { visibility: hidden; }
    button in a wide window, the app looked half drawn */
 body.fa-signin .fa-split-empty, body.fa-signin .fa-split-bar, body.fa-signin .fa-fab, body.fa-signin #fa-az,
 body.fa-signin .fa-mini { display: none !important; }
+
+/* the list's own "back to the top" (1.1.8.4): fixed over the list, placed by app.js */
+.fa-listtop { position: fixed; right: auto; z-index: 7; }
+@media (prefers-reduced-motion: reduce) { .fa-body.fa-ptr-spring { transition-duration: .2s; transition-timing-function: ease-out; } }

@@ -106,7 +106,7 @@ In English or German:
 ### PDFs and Office files
 
 - Zoom **PDFs** with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click. The page you are looking at is shown at the bottom.
-- Scrolled far down a long document (PDF, text, mail, Markdown), a grey button with an arrow up shows at the top right – it takes you back to the start.
+- Scrolled far down a long document (PDF, text, mail, Markdown), a grey button with an arrow up shows at the top right – it takes you back to the start. The list has the same button once you have scrolled far down.
 - **Word, Excel and PowerPoint files** (LibreOffice too) open in **Nextcloud Office**. You read and edit them there; changes are saved automatically.
 - **Every link opens inside the app** – in clips, mails, a photo’s details (its place on the map) – and so do files Fundus cannot show itself and folders (as Nextcloud’s page). Back or × returns to where you were. Only two ways leave the app: **Open in the browser** in the share menu and **Open Fundus in Nextcloud** in the settings menu. Other sites run sealed off: they cannot reach Fundus, replace it or open windows; only web addresses open (no scripts hidden in a link). A site that does not let itself be shown inside other pages stays empty – then use “Open in the browser”. Pages without encryption (http) are not shown inside the app.
 

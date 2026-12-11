@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.3';
+	const VERSION = '1.1.8.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2235,6 +2235,49 @@
 		}
 		// a new document starts at its top: the button goes
 		new MutationObserver(() => show(far())).observe(box, { attributes: true, attributeFilter: ['class'] });
+
+		// The same for the list (1.1.8.4, Jo: "like the viewer"): over its top right corner, below the
+		// head – left of the A–Z bar when that shows –, once the list is scrolled well down; a tap
+		// glides it back up. Not while the viewer covers the list (one column) or the sign-in shows.
+		const lbtn = $('fa-listtop');
+		if (lbtn) {
+			const page = document.scrollingElement || document.documentElement;
+			const lfar = () => window.scrollY > Math.max(300, window.innerHeight * 0.8)
+				&& !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
+			const lplace = () => {
+				const ul = $('fa-results');
+				const head = document.querySelector('.fa-head');
+				if (!ul || !head) {
+					return;
+				}
+				let right = ul.getBoundingClientRect().right;
+				const az = $('fa-az');
+				if (az && !az.hidden) {
+					right = Math.min(right, az.getBoundingClientRect().left);
+				}
+				lbtn.style.left = Math.round(right - 44 - 14) + 'px';
+				lbtn.style.top = Math.round(head.getBoundingClientRect().bottom + 12) + 'px';
+			};
+			const lshow = () => {
+				const on = lfar();
+				if (on) {
+					lplace();
+				}
+				if (on !== !lbtn.hidden) {
+					lbtn.classList.toggle('fa-totop-on', on);
+					lbtn.hidden = !on;
+				}
+			};
+			window.addEventListener('scroll', lshow, { passive: true });
+			window.addEventListener('resize', lshow);
+			new MutationObserver(lshow).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
+			// two columns switched on/off or the list moved to the other side: the button goes along
+			new MutationObserver(() => setTimeout(lshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+			lbtn.addEventListener('click', () => {
+				glideTop(page);
+				lbtn.hidden = true;
+			});
+		}
 	})();
 
 	function keepPut() {
@@ -9430,7 +9473,7 @@
 		ptr.appendChild(document.createElement('span'));
 		body.insertBefore(ptr, body.firstChild);
 		const HOLD = 56;   // where the spinner stays while loading; also the mark to pass
-		const MAX = 110;   // the pull gets stiffer towards this
+		const MAX = 140;   // the pull gets stiffer towards this (1.1.8.4, Jo: more give, a bigger bounce)
 		let y = 0;          // shown offset
 		let raw = 0;        // the pull as made (before stiffening)
 		let pulling = false;
@@ -9456,7 +9499,7 @@
 					body.classList.remove('fa-ptr-spring');
 					ptr.classList.remove('fa-ptr-spring');
 					done();
-				}, 420);
+				}, 620);
 			});
 		});
 		let wheelAnim = 0;

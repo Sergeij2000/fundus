@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.4 — 2026-12-11
+
+- Pull to refresh: the list gives more and springs back with a clear bounce.
+- The list gets the viewer's "back to the top" button: top right below the head (left of the A–Z bar), once the list is scrolled well down; a tap glides it back up. Not while the viewer covers the list.
+
 ## 1.1.8.3 — 2026-12-11
 
 - Tidying after the PHPStan check (no change in what Fundus does): function descriptions made to match the code (OCR settings, page conversion), an unused helper and three unused constructor values removed, empty-part filters written out plainly.
