@@ -2631,3 +2631,6 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }
 .fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
 .fx-share-pill[hidden] { display: none; }
+
+/* the filter button takes a long press (1.1.8.26): no text selection or callout on iOS */
+#fa-filter-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

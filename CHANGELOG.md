@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.26 — 2026-12-11
+
+- A long press on the filter button sets the filter back to its default at once (Jo) – as "Reset" in the sheet: kinds, folder and order as saved with "Save as default", no period; the search word stays. A short message says so; an open filter closes. A short tap opens the filter as before. Help updated.
+
 ## 1.1.8.25 — 2026-12-11
 
 - "Not read" is now only for mails (Jo): a choice after "E-mail" in the filter, as the music tags after "Music & audio" – shown while "E-mail" is chosen, off with it; its number counts the unread mails. The kind button "Not read" (files whose contents could not be read) is gone; old filters with it alone lose it. On the Nextcloud page the box is called "Unread mails". Server: "unread" means mails not read yet in every path.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.25';
+	const VERSION = '1.1.8.26';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10553,7 +10553,52 @@
 		});
 
 		// Filter sheet: closes only by its own buttons or Esc (it holds input fields).
-		$('fa-filter-btn').addEventListener('click', () => {
+		// long press on the filter button (1.1.8.26, Jo): the filter back to its default – as "Reset" in the
+		// sheet (kinds, folder and order as saved with "Save as default"); the search word stays
+		const fbtn = $('fa-filter-btn');
+		const lp = { t: 0, done: false, x: 0, y: 0 };
+		const lpStop = () => clearTimeout(lp.t);
+		fbtn.addEventListener('pointerdown', (e) => {
+			if (e.button > 0) {
+				return;
+			}
+			lp.done = false;
+			lp.x = e.clientX;
+			lp.y = e.clientY;
+			clearTimeout(lp.t);
+			lp.t = setTimeout(() => {
+				lp.done = true;
+				if (!$('fa-filter').hidden) {
+					sheet.dirty = false;   // an open filter goes, without a search of its own
+					closeSheet('fa-filter');
+				}
+				Object.assign(f, filterStart());
+				kindTidy();
+				spanTidy();
+				save();
+				renderChips();
+				search(false);
+				if (navigator.vibrate) {
+					navigator.vibrate(15);
+				}
+				toast(tr('Filter reset to default'));
+			}, 600);
+		});
+		fbtn.addEventListener('pointermove', (e) => {
+			if (Math.abs(e.clientX - lp.x) > 10 || Math.abs(e.clientY - lp.y) > 10) {
+				lpStop();
+			}
+		});
+		['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => fbtn.addEventListener(n, lpStop));
+		fbtn.addEventListener('contextmenu', (e) => e.preventDefault());   // no menu of the browser on a long press
+		fbtn.addEventListener('click', (e) => {
+			if (lp.done) {
+				lp.done = false;   // the click after the long press: nothing more
+				e.stopImmediatePropagation();
+				e.preventDefault();
+			}
+		}, true);
+		fbtn.addEventListener('click', () => {
 			if (!$('fa-filter').hidden) {
 				closeSheet('fa-filter');   // open: the button closes it (1.1.8.5)
 				return;

@@ -955,6 +955,7 @@ OC.L10N.register(
     "Last {n} {unit}" : "Letzte {n} {unit}",
     "Number" : "Zahl",
     "Hours, days or weeks" : "Stunden, Tage oder Wochen",
-    "Unread mails" : "Ungelesene Mails"
+    "Unread mails" : "Ungelesene Mails",
+    "Filter reset to default" : "Filter auf Standard zurückgesetzt"
     },
 "nplurals=2; plural=(n != 1);");
