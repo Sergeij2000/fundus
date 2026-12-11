@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.15 — 2026-12-11
+
+- One column → two columns: the divider no longer runs on its own as a gold line from the right – it moves with the viewer's edge (with an open document from the left with it, else in from the right with the empty side), and it does not light up while it slides under the mouse.
+
 ## 1.1.8.14 — 2026-12-11
 
 - Cmd+P / Ctrl+P on a computer opens the print dialog at once for the document shown: its printout (PDF from the viewer up to 40 pages, picture, mail) is laid out a moment after it opened, in Fundus' own page – no waiting, and Safari no longer asks "This website is trying to print". A clip is laid out when asked (it may still be edited).

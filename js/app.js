@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.14';
+	const VERSION = '1.1.8.15';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2030,14 +2030,26 @@
 		const side = after[1] || after[2];
 		const fromDx = side ? (split.right ? -side.right : W - side.left) : 0;
 		const opt = { duration: 380, easing: 'cubic-bezier(.22, .8, .24, 1)' };
+		// the bar sits on the viewer side's inner edge: it moves with that edge, never on its own
+		const s0 = (before[1] && after[1]) ? before[1] : null;
+		const barDx = s0 ? (split.right ? s0.right - after[1].right : s0.left - after[1].left) : fromDx;
+		const bar = els[3];
+		if (bar && after[3]) {
+			// no hover colour while the bar slides under a resting pointer
+			bar.style.pointerEvents = 'none';
+			setTimeout(() => { bar.style.pointerEvents = ''; }, opt.duration + 40);
+			if (Math.abs(barDx) > 1) {
+				bar.animate([{ transform: 'translateX(' + barDx + 'px)' }, { transform: 'translateX(0)' }], opt);
+			}
+		}
 		els.forEach((el, i) => {
 			const r0 = before[i];
 			const r1 = after[i];
-			if (!r1) {
+			if (!r1 || i === 3) {
 				return;
 			}
 			if (!r0) {
-				if (fromDx && (i === 2 || i === 3)) {
+				if (fromDx && i === 2) {
 					el.animate([{ transform: 'translateX(' + fromDx + 'px)' }, { transform: 'translateX(0)' }], opt);
 				}
 				return;
