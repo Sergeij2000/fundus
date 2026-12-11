@@ -1555,13 +1555,39 @@ class OcrService {
 	 */
 	private function sideKeep(int $fileId, string $owner, int $mtime, int $size, string $text): void {
 		try {
-			$this->sideFolder()->newFile($fileId . '.txt', $mtime . ' ' . $size . "\n" . mb_substr($text, 0, 2000000));
+			// recognised again (a changed file): the kept text is replaced, not added beside it
+			$body = $mtime . ' ' . $size . "\n" . mb_substr($text, 0, 2000000);
+			$dir = $this->sideFolder();
+			try {
+				$dir->getFile($fileId . '.txt')->putContent($body);
+			} catch (\OCP\Files\NotFoundException $e) {
+				$dir->newFile($fileId . '.txt', $body);
+			}
 			$new = json_decode($this->config->getAppValue('fundus', 'ocr_side_new', '{}'), true);
 			$new = is_array($new) ? $new : [];
 			$new[(string)$fileId] = $owner;
 			$this->config->setAppValue('fundus', 'ocr_side_new', (string)json_encode($new));
 		} catch (\Throwable $e) {
 			$this->logger->info('Fundus OCR: text not kept: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
+	/** Kept texts of files that are gone (1.1.8.2): removed, so the folder does not keep growing. */
+	public function sideDrop(array $fileIds): void {
+		if ($fileIds === []) {
+			return;
+		}
+		try {
+			$dir = $this->sideFolder();
+		} catch (\Throwable $e) {
+			return;
+		}
+		foreach ($fileIds as $id) {
+			try {
+				$dir->getFile((int)$id . '.txt')->delete();
+			} catch (\Throwable $e) {
+				// none kept for this file
+			}
 		}
 	}
 

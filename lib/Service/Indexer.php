@@ -259,12 +259,14 @@ class Indexer {
 		$toContent = [];
 		$toRemove = [];
 		$gone = [];
+		$deleted = [];   // no longer on the server at all (not in the trash bin, not only left out)
 		$slow = [];
 		foreach ($batch as $item) {
 			$id = $item['file_id'];
 			$info = $infos[$id] ?? null;
 			if ($info === null) {
 				$gone[] = $id;
+				$deleted[] = $id;
 				$toRemove[] = $item['id'];
 				continue;
 			}
@@ -344,6 +346,9 @@ class Indexer {
 			return count($batch);
 		}
 		$this->store->removeDocs($gone);
+		// a deleted PDF's kept OCR text goes too (1.1.8.2) – not one in the trash bin or left out by the
+		// user: brought back, it would have to be recognised again
+		$this->ocr->sideDrop($deleted);
 		$this->queue->removeMany($toRemove);
 		$this->queue->toContentStageMany($toContent);
 		$this->doneNames += count($batch) - count($slow);

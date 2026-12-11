@@ -438,6 +438,13 @@ class PageController extends Controller {
 			if (str_contains($k, '%')) {
 				continue;
 			}
+			// Nextcloud refuses "|" in translations and hands back its complaint instead (1.1.8.2: the row
+			// "One of them – also ODER or |" of the search table read "Can not use pipe character …"):
+			// such texts straight from the German file
+			if (str_contains($k, '|')) {
+				$out[$k] = $this->lang->current() === 'de' && is_string($j['translations'][$k] ?? null) ? $j['translations'][$k] : $k;
+				continue;
+			}
 			try {
 				$out[$k] = $this->l->t($k);
 			} catch (\Throwable $e) {

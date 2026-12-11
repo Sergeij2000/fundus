@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.2 — 2026-12-11
+
+- Review (Jo): the app's search table showed "Can not use pipe character in translations" in German for the row "One of them – also ODER or |" – texts with "|" now come straight from the German file.
+- OCR text kept for very large PDFs: recognised again, the old text is replaced (instead of possibly failing), and the text of a PDF deleted for good is removed (not one in the trash bin or left out by the user).
+
 ## 1.1.8.1 — 2026-12-11
 
 - Mail account: "Only mails of the last … days" was not saved (the server dropped the value) and always went back to "all" – now kept.
