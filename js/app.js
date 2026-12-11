@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.32';
+	const VERSION = '1.1.8.33';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1955,8 +1955,9 @@
 		if (splitTouch()) {
 			// the window's own shape decides (1.1.8.17): Safari reports the device's turn later than the new size
 			// wide enough for both columns (1.1.8.32, Jo: an unfolded foldable stayed in one column at under
-			// 900 points) – still never a phone held across (its short side is under 600)
-			return w > hgt && Math.min(screen.width, screen.height) >= 600 && w >= LIST_MIN + VIEW_MIN;
+			// 900 points) – still never a phone held across (its short side is under 600). The window's own
+			// size counts, not the screen's (1.1.8.33: the iPhone Duo reports its outer screen, 466×678)
+			return w > hgt && Math.min(w, hgt) >= 600 && w >= LIST_MIN + VIEW_MIN;
 		}
 		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600;
 	}

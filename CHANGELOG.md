@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.33 — 2026-12-11
+
+- Two columns on touch devices: the window's own size decides, no longer the screen's (Jo's size log: the unfolded iPhone Duo reports a window of 867×669 but a screen of 466×678 – its outer screen – so it stayed in one column). Rule: wider than high, short side at least 600, at least 740 wide. A phone held across stays in one column (short side under 600).
+
 ## 1.1.8.32 — 2026-12-11
 
 - A mail opened right at the start (two columns: the one shown last) no longer fails with "The mail could not be loaded" when the sign-in is still being renewed (Jo: Ubuntu at every start). A refused or unanswered first try renews the sign-in the way every other request does, then tries once more. Should it still fail, the message says why in short ("HTTP 401", "network" …).
