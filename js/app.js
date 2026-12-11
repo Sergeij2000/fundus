@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.16';
+	const VERSION = '1.1.8.17';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1873,31 +1873,6 @@
 		}
 		return !!(window.matchMedia && !(window.matchMedia('(pointer: fine)').matches && window.matchMedia('(hover: hover)').matches));
 	}
-	function deviceAcross() {
-		try {
-			const o = screen.orientation;
-			if (o && typeof o.type === 'string') {
-				return /landscape/.test(o.type);
-			}
-		} catch (e) {
-			// next source
-		}
-		try {
-			if (typeof window.orientation === 'number') {
-				return Math.abs(window.orientation) === 90;
-			}
-		} catch (e) {
-			// next source
-		}
-		try {
-			if (screen.width !== screen.height) {
-				return screen.width > screen.height;
-			}
-		} catch (e) {
-			// none
-		}
-		return false;   // no source: rather upright than a wrong "across"
-	}
 	function splitWanted() {
 		if (!D.uid) {
 			return false;
@@ -1905,7 +1880,8 @@
 		const w = window.innerWidth;
 		const hgt = window.innerHeight;
 		if (splitTouch()) {
-			return deviceAcross() && Math.min(screen.width, screen.height) >= 600 && w >= 900;
+			// the window's own shape decides (1.1.8.17): Safari reports the device's turn later than the new size
+			return w > hgt && Math.min(screen.width, screen.height) >= 600 && w >= 900;
 		}
 		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600;
 	}
@@ -10106,12 +10082,10 @@
 				const h = window.innerHeight;
 				if (!splitTouch()) {
 					splitCheck(name);
-				} else if (w >= 200 && h >= 200 && deviceAcross() === (w > h)) {
-					// iPad turned (1.1.8.16, Jo: the columns came 0.5–1 s late): once the window's shape matches the
-					// device's turn the size is final – decided at once; the settle step below still checks again
-					splitCheck(name);
 				} else if (w >= 200 && h >= 200) {
-					splitLayout();
+					// iPad turned (1.1.8.16/17, Jo: the columns came late): a real size is decided at once, during
+					// iPadOS' own turn; the settle step below checks again should a size in between have been wrong
+					splitCheck(name);
 				}
 			});
 			clearTimeout(splitT);
