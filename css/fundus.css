@@ -1779,3 +1779,16 @@ span.fx-mail-pill { cursor: default; }
 	background: #d8ebea; color: #1f5656; font-size: 13px; }
 #fundus .fundus-spannote[hidden] { display: none; }
 #fundus .fundus-spannote button { min-height: 0; height: 24px; width: 24px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+
+/* a long press reached (1.1.8.30, js/collect.js FundusLongPress – the same rule as in the app) */
+@keyframes fx-lp-pulse {
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+}
+#fundus .fx-lp-pulse { animation: fx-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); }
+#fundus .fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+	@keyframes fx-lp-flash { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
+	#fundus .fx-lp-pulse { animation: fx-lp-flash .4s ease; }
+}

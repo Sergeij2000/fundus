@@ -2632,5 +2632,15 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
 .fx-share-pill[hidden] { display: none; }
 
-/* the filter button takes a long press (1.1.8.26): no text selection or callout on iOS */
-#fa-filter-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* a long press reached (1.1.8.30, js/collect.js FundusLongPress – every control): it pulses once, a gold ring going out */
+@keyframes fa-lp-pulse {
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+}
+.fx-lp-pulse { animation: fa-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); }
+.fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+	@keyframes fa-lp-flash { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
+	.fx-lp-pulse { animation: fa-lp-flash .4s ease; }
+}

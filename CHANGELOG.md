@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.30 — 2026-12-11
+
+- Long press – one rule for every control (Jo): when the time is reached the control pulses once clearly (it swells a little, a gold ring goes out; with "reduce motion" a short flash), plus a short buzz where the device has one; then its action runs, the following click does nothing more, the browser's long-press menu stays away. One shared piece of code (js/collect.js) on both pages; the filter button and the version line use it now, every later long press will too. Help updated.
+
 ## 1.1.8.29 — 2026-12-11
 
 Review (Jo: "one door"):

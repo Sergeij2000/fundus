@@ -4550,6 +4550,56 @@
 	window.FundusUtil = { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore };
 
 	/*
+	 * Long press – the one rule for every control (1.1.8.30, Jo): held for 600 ms without moving, the
+	 * control pulses once clearly (a gold ring going out; a short buzz where the device has one) and its
+	 * long-press action runs. The click that follows does nothing more; the browser's own menu of a long
+	 * press stays away. skip(e): a press there keeps its ordinary tap (e.g. a link inside).
+	 */
+	window.FundusLongPress = function (el, onLong, opts) {
+		if (!el) {
+			return;
+		}
+		const o = opts || {};
+		const lp = { t: 0, done: false, x: 0, y: 0 };
+		const stop = () => clearTimeout(lp.t);
+		el.addEventListener('pointerdown', (e) => {
+			if (e.button > 0 || (o.skip && o.skip(e))) {
+				return;
+			}
+			lp.done = false;
+			lp.x = e.clientX;
+			lp.y = e.clientY;
+			clearTimeout(lp.t);
+			lp.t = setTimeout(() => {
+				lp.done = true;
+				el.classList.remove('fx-lp-pulse');
+				void el.offsetWidth;   // the animation again on a second long press
+				el.classList.add('fx-lp-pulse');
+				setTimeout(() => el.classList.remove('fx-lp-pulse'), 600);
+				if (navigator.vibrate) {
+					navigator.vibrate(15);
+				}
+				onLong();
+			}, o.ms || 600);
+		});
+		el.addEventListener('pointermove', (e) => {
+			if (Math.abs(e.clientX - lp.x) > 10 || Math.abs(e.clientY - lp.y) > 10) {
+				stop();
+			}
+		});
+		['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => el.addEventListener(n, stop));
+		el.addEventListener('contextmenu', (e) => e.preventDefault());
+		el.addEventListener('click', (e) => {
+			if (lp.done) {
+				lp.done = false;
+				e.stopImmediatePropagation();
+				e.preventDefault();
+			}
+		}, true);
+		el.classList.add('fx-lp');
+	};
+
+	/*
 	 * Period relative to now (1.1.8.22/29): the one place where the app and the Fundus page work it out.
 	 * 'last:24h' (h, d, w), 'today', 'yesterday', 'week' (from Monday), 'month', 'year'; 'range' and ''
 	 * use the dates. range() gives the moments for the search ("@seconds", in this device's time).
