@@ -112,7 +112,7 @@ Deutsch und englisch:
 
 ### Teilen
 
-Über **Teilen** schickst du die Datei oder einen Link. Ein öffentlicher Link gilt zwei Tage und erlaubt nur Lesen.
+Über **Teilen** schickst, sicherst oder druckst du die Datei oder schickst einen Link. Die Datei liegt schon bereit, wenn das Menü aufgeht – jeder Eintrag wirkt beim ersten Tipp. Auf iPhone und iPad ist das ein einziger Eintrag „Teilen, sichern, drucken …“: Er öffnet Apples Teilen-Fenster mit Mail, AirDrop, „In Dateien sichern“ und „Drucken“. Am Computer öffnet „Drucken“ gleich den Druckdialog. Unter „Link senden“ wählst du „Öffentlich“ (ohne Anmeldung, nur lesen, zwei Tage gültig) oder „Intern“ (mit Nextcloud-Anmeldung).
 
 <a id="fh-music"></a>
 

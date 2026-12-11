@@ -2612,3 +2612,10 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fa-pdf-page .textLayer.fx-tl .fx-tl-line { position: absolute; transform-origin: 0 0; white-space: pre; font: 100px/1 sans-serif;
 	font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; color: transparent; cursor: text; z-index: 1; }
 .fa-pdf-page .textLayer.fx-tl .fx-tl-line span { position: static; color: transparent; white-space: pre; }
+
+/* "Send a link" with its two choices in it (1.1.8.12): the filter's choice buttons */
+.fx-share-group { cursor: default; }
+.fx-share-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.fa-kind.fx-share-pill { min-height: 34px; font-size: 14px; color: var(--fa-ink, inherit); }
+.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: #ffffff; }
+.fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }

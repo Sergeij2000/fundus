@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.11';
+	const VERSION = '1.1.8.12';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9209,7 +9209,9 @@
 		if (!shareUi && window.FundusShare) {
 			shareUi = window.FundusShare({
 				list: $('fa-share-list'),
-				cls: { row: 'fa-row fa-row2', main: 'fa-row-main', sub: 'fa-row-sub', ready: 'fa-ready' },
+				cls: { row: 'fa-row fa-row2', main: 'fa-row-main', sub: 'fa-row-sub', ready: 'fa-ready', pill: 'fa-kind' },
+				// the PDF the viewer shows: its data straight from the viewer, nothing loaded again (1.1.8.12)
+				pdfData: (h) => (viewer.pdf && viewer.pdf.doc && viewer.hit && viewer.hit.fileId === h.fileId ? viewer.pdf.doc.getData() : null),
 				tr,
 				lang: D.lang,
 				toast,

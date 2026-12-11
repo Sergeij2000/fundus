@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.12 — 2026-12-11
+
+- Share list (Jo: choice A): the file is made ready as the list opens – a PDF straight from the viewer (not loaded again), other files up to 60 MB fetched at once, a mail or clip made into its web page. Every entry works on the first tap: no gold "Print now" / "Send now" in between, and Safari on the Mac no longer asks "This website is trying to print" (the printout is laid out in Fundus' own page, not in a hidden frame).
+- iPhone/iPad: "Send the file", "Save on this device" and "Print" are one entry, "Share, save, print …" – Apple's share window with mail, AirDrop, Save to Files and Print.
+- The two link entries are one, "Send a link", with the choices "Public" and "Internal" in it.
+
 ## 1.1.8.11 — 2026-12-11
 
 - PDF text marking rebuilt properly (Jo: "as in the Mac's Preview"): the text layer no longer guesses. While pdf.js draws a page it notes where every letter goes (a small, marked addition to js/pdfjs/pdf.mjs); each drawn line becomes one invisible text line over it, every letter exactly as wide as the drawn one. A marking starts and ends at the letters, a double click takes the word, copying keeps lines and spaces. Independent of the browser's smallest font size and of the PDF's fonts; rotated pages too. Pages with drawn (Type 3) fonts or vertical text keep pdf.js' own text layer. The ink-matching of 1.1.8.9/1.1.8.10 is gone.

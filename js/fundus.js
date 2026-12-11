@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.11';
+	const VERSION = '1.1.8.12';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -750,7 +750,7 @@
 		const root = document.getElementById('fundus');
 		shareM.ui = window.FundusShare({
 			list: menu,
-			cls: { row: 'fundus-menuitem fundus-sharerow', main: 'fundus-share-main', sub: 'fundus-share-sub', ready: 'fx-ready', role: 'menuitem' },
+			cls: { row: 'fundus-menuitem fundus-sharerow', main: 'fundus-share-main', sub: 'fundus-share-sub', ready: 'fx-ready', role: 'menuitem', pill: 'fundus-sharepill' },
 			tr,
 			lang: root.lang || undefined,
 			toast: notice,

@@ -912,6 +912,14 @@ OC.L10N.register(
     "takes effect at the next mail run" : "wirkt beim nächsten Mail-Abruf",
     "Switching e-mail off removes all mails from the index – the mailboxes stay as they are." : "Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind.",
     "All mails" : "Alle Mails",
-    "last {n} days" : "letzte {n} Tage"
+    "last {n} days" : "letzte {n} Tage",
+    "Share, save, print …" : "Teilen, sichern, drucken …",
+    "Mail, AirDrop, save in Files, print" : "Mail, AirDrop, in „Dateien“ sichern, drucken",
+    "Send a link" : "Link senden",
+    "Public" : "Öffentlich",
+    "Internal" : "Intern",
+    "Send the Markdown file" : "Die Markdown-Datei senden",
+    "Creating …" : "Wird erstellt …",
+    "Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in" : "Öffentlich: ohne Anmeldung, nur lesen, 2 Tage · Intern: mit Nextcloud-Anmeldung"
     },
 "nplurals=2; plural=(n != 1);");

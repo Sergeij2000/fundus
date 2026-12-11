@@ -14,9 +14,12 @@
  *    shown does the same (printKeys).
  *  - Public link: opens without signing in, read only, 2 days.
  *  - Internal link: needs a Nextcloud sign-in.
- * The share sheet must open right from a tap. When loading took too long for that (iOS), the row turns
- * gold – "Send now" – and the next tap opens it. Without a system share sheet (computer browsers) a link
- * is copied instead.
+ * The share sheet and the print dialog open only right from a tap. So the file is made ready as the
+ * list opens (1.1.8.12: a PDF from the viewer, else fetched up to 60 MB; a printout laid out on a
+ * computer) – every entry works on the first tap. iPhone/iPad have one entry for Apple's share window
+ * (send, save, print); the two links are one entry with its two choices. Only what was not ready in
+ * time turns gold – "Send now" / "Print now" – for the next tap. Without a system share sheet
+ * (computer browsers) a link is copied instead.
  *
  * Each entry has an icon in front (1.0.4.44).
  *
@@ -73,6 +76,8 @@
 		public: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
 		link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 		browser: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/><path d="M15 9l3-3M18 6h-3M18 6v3"/>',
+		apple: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6h14v-6"/>',
+		links: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 		weblink: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 	};
 
@@ -108,6 +113,10 @@
 			}
 			return null;
 		}
+		/** iPhone/iPad: a mail or a document MiniMark shows goes into the share window as its web page. */
+		function pageOf(h) {
+			return isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''));
+		}
 		function canShareFiles() {
 			try {
 				return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] }));
@@ -128,14 +137,18 @@
 				} },
 			{ id: 'weblink', main: 'Send the link', sub: 'The address of the page',
 				when: (h) => webOnly(h), go: () => shareUrl(st.h.webOrig || st.h.webUrl, st.h.title || st.h.name || '') },
+			// iPhone / iPad (1.1.8.12, Jo): one entry for Apple's share window – it has mail, AirDrop,
+			// "Save to Files" and "Print"; the file is ready before the tap, so it opens at once
+			{ id: 'apple', main: 'Share, save, print …', sub: 'Mail, AirDrop, save in Files, print',
+				when: (h) => IOS && canShareFiles() && !webOnly(h) && h.type !== 'folder' && !(h.size > SHARE_MAX), go: shareApple },
 			{ id: 'page', main: 'Send as a web page', sub: 'Readable on any device, with all pictures',
-				when: (h) => (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
+				when: (h) => !IOS && (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
 			{ id: 'file', main: 'Send the file', sub: '',
-				when: (h) => !isMail(h) && !webOnly(h) && canShareFiles() && !(h.size > SHARE_MAX), go: shareFile },
+				when: (h) => !isMail(h) && !webOnly(h) && canShareFiles() && !(h.size > SHARE_MAX) && (!IOS || pageOf(h)), go: shareFile },
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
-				when: (h) => !webOnly(h) && (!isMail(h) || !!o.mailPage), go: shareSave },
+				when: (h) => !IOS && !webOnly(h) && (!isMail(h) || !!o.mailPage), go: shareSave },
 			{ id: 'print', main: 'Print', sub: 'The document itself, page by page',
-				when: (h) => canPrint(h), go: () => print(st.h) },
+				when: (h) => !IOS && canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
 			{ id: 'tab', main: 'Open in its own browser tab', sub: 'MiniMark on its own, with all its menus',
@@ -143,15 +156,21 @@
 			// moved here from the viewer head (1.0.4.45); not for Markdown: MiniMark shows it
 			{ id: 'nc', main: 'Open in Nextcloud', sub: 'In the Nextcloud Files app, with all its menus',
 				when: (h) => !notFile(h) && !!o.openNc && !!h.fileId && h.type !== 'folder' && !MD.test(h.name || ''), go: () => { const h = st.h; close(); o.openNc(h); } },
-			{ id: 'public', main: 'Send a public link', sub: 'Opens without signing in · read only · valid for 2 days',
-				when: (h) => !notFile(h), go: sharePublic },
-			{ id: 'link', main: 'Send the internal link', sub: 'Opens only with a Nextcloud sign-in',
-				when: (h) => !notFile(h), go: shareInternal },
+			// the two links in one entry (1.1.8.12, Jo): the choice right in it
+			{ id: 'links', main: 'Send a link', sub: 'Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in', when: (h) => !notFile(h), go: null,
+				pills: [
+					{ id: 'public', main: 'Public', title: 'Opens without signing in · read only · valid for 2 days', go: () => sharePublic() },
+					{ id: 'link', main: 'Internal', title: 'Opens only with a Nextcloud sign-in', go: () => shareInternal() },
+				] },
 		];
 
+		const pills = {};
 		ITEMS.forEach((it) => {
-			const b = document.createElement('button');
-			b.type = 'button';
+			// an entry with its own choices is no button itself (buttons cannot hold buttons)
+			const b = document.createElement(it.pills ? 'div' : 'button');
+			if (!it.pills) {
+				b.type = 'button';
+			}
 			b.className = o.cls.row;
 			b.dataset.share = it.id;
 			if (o.cls.role) {
@@ -171,7 +190,23 @@
 			txt.append(m, s);
 			b.classList.add('fx-share-row');
 			b.append(ico, txt);
-			b.addEventListener('click', () => it.go());
+			if (it.pills) {
+				b.classList.add('fx-share-group');
+				const box = document.createElement('span');
+				box.className = 'fx-share-pills';
+				it.pills.forEach((pl) => {
+					const pb = document.createElement('button');
+					pb.type = 'button';
+					pb.className = 'fx-share-pill' + (o.cls.pill ? ' ' + o.cls.pill : '');
+					pb.dataset.share = pl.id;
+					pb.addEventListener('click', () => pl.go());
+					box.appendChild(pb);
+					pills[pl.id] = { b: pb, pl };
+				});
+				txt.appendChild(box);
+			} else {
+				b.addEventListener('click', () => it.go());
+			}
 			o.list.appendChild(b);
 			rows[it.id] = { b, m, s, it };
 		});
@@ -189,8 +224,24 @@
 			r.b.setAttribute('aria-busy', busy ? 'true' : 'false');
 		}
 
+		/** A link choice: its text (null: as at first), gold when it needs a fresh tap, busy while made. */
+		function pill(id, text, ready, isBusy) {
+			const p = pills[id];
+			if (!p) {
+				return;
+			}
+			p.b.textContent = text === null ? tr(p.pl.main) : text;
+			p.b.title = tr(p.pl.title);
+			p.b.classList.toggle('fx-ready', !!ready);
+			p.b.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+		}
+
 		function reset() {
 			st.seq++;
+			if (st.prep && st.prep.print) {
+				st.prep.print.drop();
+			}
+			st.prep = null;
 			if (st.ctrl) {
 				st.ctrl.abort();
 			}
@@ -198,11 +249,6 @@
 			st.file = null;   // the memory goes back at once
 			st.page = null;
 			st.url = '';
-			st.printReady = null;
-			if (st.printFrame) {
-				st.printFrame.done();   // made ready, not printed: the frame goes
-				st.printFrame = null;
-			}
 		}
 
 		function close() {
@@ -220,6 +266,11 @@
 				r.b.disabled = false;
 				row(it.id, tr(it.main), it.sub ? tr(it.sub) : '', false, false);
 			});
+			Object.keys(pills).forEach((id) => pill(id, null, false, false));
+			if (IOS && pageOf(h) && !isMail(h)) {
+				row('file', tr('Send the Markdown file'), null, false, false);
+			}
+			setTimeout(() => prepare(h, st.seq), 0);   // after the sheet is drawn
 			if (isMail(h)) {
 				row('save', null, tr('As a web page'), false, false);
 				return;
@@ -262,7 +313,7 @@
 		}
 
 		/** The file from the server, with progress in the row; null when outdated meanwhile. */
-		async function load(id, h, seq, max) {
+		async function load(id, h, seq, max, asIs) {
 			if (isMail(h)) {
 				row(id, tr('Loading …'), null, false, true);
 				const r = await o.mailPage(h);
@@ -302,7 +353,7 @@
 				return null;
 			}
 			const as = sendAs(h.name);
-			if (as && as.txt && id === 'file') {
+			if (as && as.txt && id === 'file' && !asIs) {
 				return new File([blob], as.name, { type: 'text/plain' });   // Chrome: Markdown as .txt
 			}
 			const type = (blob.type || h.mime || 'application/octet-stream').split(';')[0];
@@ -317,12 +368,181 @@
 
 		const busy = (id) => rows[id].b.disabled || rows[id].b.getAttribute('aria-busy') === 'true';
 
+		/*
+		 * Made ready as the sheet opens (1.1.8.12, Jo: "over several cushions"): a browser opens its
+		 * share window or print dialog only right from a tap – loading after the tap used it up, so the
+		 * row turned gold and wanted a second tap, and Safari asked "This website is trying to print"
+		 * on top. Now the file is there before the tap: a PDF the viewer shows comes from the viewer
+		 * (nothing loaded again), other files up to 60 MB are fetched as the sheet opens, a mail or a
+		 * clip is made into its web page. On a computer the printout is laid out too, in this page
+		 * (not in a hidden frame), so "Print" opens the print dialog at once.
+		 */
+		const PRE_MAX = 60 * 1024 * 1024;
+		const PRINT_PAGES = 40;   // larger PDFs are laid out for printing only when asked
+
+		async function prepFile(h, seq, id) {
+			if (isMail(h)) {
+				const r = await o.mailPage(h);
+				return new File([r.html], mailName(h, r), { type: 'text/html' });
+			}
+			if (IOS && pageOf(h)) {
+				const r = await o.exportPage(h);
+				return new File([r.html], String(h.name || 'Fundus').replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
+			}
+			if (PDF.test(h.name || '') && o.pdfData) {
+				const d = await o.pdfData(h);
+				if (d) {
+					return new File([d], h.name, { type: 'application/pdf' });
+				}
+			}
+			if (h.size > PRE_MAX) {
+				return null;
+			}
+			const f = await load(id, h, seq, SHARE_MAX, true);
+			// the right type, so that Apple's share window offers "Print" (a server may say octet-stream)
+			return f && PDF.test(h.name || '') && f.type !== 'application/pdf' ? new File([f], f.name, { type: 'application/pdf' }) : f;
+		}
+
+		async function prepare(h, seq) {
+			if (seq !== st.seq || !h || h.type === 'folder' || webOnly(h)) {
+				return;
+			}
+			const id = IOS ? 'apple' : ['file', 'print', 'save'].find((x) => !rows[x].b.hidden);
+			if (!id || rows[id].b.hidden || (IOS && rows.apple.b.hidden)) {
+				return;
+			}
+			const P = st.prep = { file: null, print: null, want: null, wantPrint: null };
+			const keep = { m: rows[id].m.textContent, s: rows[id].s.textContent };
+			row(id, tr('Loading …'), null, false, true);
+			let file = null;
+			try {
+				file = await prepFile(h, seq, id);
+			} catch (e) {
+				file = null;
+			}
+			if (seq !== st.seq || st.prep !== P) {
+				return;
+			}
+			row(id, keep.m, keep.s, false, false);
+			P.file = file;
+			if (P.want) {
+				P.want(file);
+			}
+			if (!IOS && canPrint(h) && !rows.print.b.hidden) {
+				preparePrint(h, seq, file, P);
+			}
+		}
+
+		async function preparePrint(h, seq, file, P) {
+			const keep = { m: rows.print.m.textContent, s: rows.print.s.textContent };
+			try {
+				const r = await printable(h, seq, file, true);
+				if (!r || seq !== st.seq || st.prep !== P) {
+					if (r) {
+						r.urls.forEach((u) => URL.revokeObjectURL(u));
+					}
+					if (seq === st.seq) {
+						row('print', keep.m, keep.s, false, false);
+					}
+					return;
+				}
+				const pr = await printRoot(r);
+				if (seq !== st.seq || st.prep !== P) {
+					pr.drop();
+					return;
+				}
+				P.print = pr;
+				row('print', keep.m, keep.s, false, false);
+				if (P.wantPrint) {
+					P.wantPrint();
+				}
+			} catch (e) {
+				if (seq === st.seq) {
+					row('print', keep.m, keep.s, false, false);
+				}
+			}
+		}
+
+		/** Apple's share window with the file – right in the tap, nothing awaited before it. */
+		function shareTap(file, id) {
+			if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+				row(id, null, tr('This kind of file cannot be shared here – please send a link.'), false, false);
+				rows[id].b.disabled = true;
+				return;
+			}
+			navigator.share({ files: [file] }).then(() => close(), (e) => {
+				if (e && e.name === 'AbortError') {
+					close();   // the share window was dismissed
+				} else if (e && e.name === 'NotAllowedError') {
+					row(id, tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);   // needs a fresh tap
+				} else {
+					o.toast(tr('Sharing failed: {err}', { err: (e && (e.message || e.name)) || '' }));
+				}
+			});
+		}
+
+		/** iPhone/iPad: send, save, print – all in Apple's share window. */
+		async function shareApple() {
+			const h = st.h;
+			if (!h) {
+				return;
+			}
+			const P = st.prep;
+			if (P && P.file) {
+				shareTap(P.file, 'apple');
+				return;
+			}
+			if (P && rows.apple.b.getAttribute('aria-busy') === 'true') {
+				// still loading: ready, the row turns gold and the next tap opens the share window
+				P.want = (file) => {
+					if (file) {
+						row('apple', tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);
+					}
+				};
+				return;
+			}
+			// not made ready (too large, or failed): now, then the next tap
+			const seq = ++st.seq;
+			const Q = st.prep = { file: null, print: null, want: null, wantPrint: null };
+			try {
+				const file = await prepFile(Object.assign({}, h, { size: 0 }), seq, 'apple');
+				if (seq !== st.seq || !file) {
+					return;
+				}
+				Q.file = file;
+				row('apple', tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);
+			} catch (e) {
+				if (seq === st.seq) {
+					row('apple', tr('Share, save, print …'), tr('The file could not be loaded.'), false, false);
+				}
+			}
+		}
+
 		async function shareFile() {
 			const h = st.h;
-			if (!h || busy('file')) {
+			if (!h) {
+				return;
+			}
+			if (busy('file')) {
+				if (st.prep && !st.prep.file) {
+					// still loading: ready, the row turns gold – the next tap sends
+					st.prep.want = (file) => {
+						if (file) {
+							row('file', tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);
+						}
+					};
+				}
 				return;
 			}
 			const btn = rows.file.b;
+			if (!st.file && st.prep && st.prep.file && !IOS) {
+				// made ready as the sheet opened: the share window right now
+				const as = sendAs(h.name);
+				const f = as && as.txt ? new File([st.prep.file], as.name, { type: 'text/plain' }) : st.prep.file;
+				st.file = f;
+				shareTap(f, 'file');
+				return;
+			}
 			if (st.file) {
 				// A fresh tap that is still refused: the browser does not share this kind of file
 				// (Chrome on the Mac e.g. refuses Markdown). Say so and offer the links instead.
@@ -385,7 +605,7 @@
 				if (handle) {
 					const seq = ++st.seq;
 					try {
-						const file = await load('save', h, seq, 0);
+						const file = (st.prep && st.prep.file) || await load('save', h, seq, 0);
 						if (!file) {
 							return;
 						}
@@ -407,7 +627,7 @@
 				// a mail: its web page made here, then the browser's download
 				const seq = ++st.seq;
 				try {
-					const file = await load('save', h, seq, 0);
+					const file = (st.prep && st.prep.file) || await load('save', h, seq, 0);
 					if (!file) {
 						return;
 					}
@@ -533,7 +753,7 @@
 
 		async function sharePublic() {
 			const h = st.h;
-			if (!h || rows.public.b.getAttribute('aria-busy') === 'true') {
+			if (!h || pills.public.b.getAttribute('aria-busy') === 'true') {
 				return;
 			}
 			if (st.url) {
@@ -541,13 +761,14 @@
 				return;
 			}
 			const seq = st.seq;
-			row('public', tr('Creating the link …'), null, false, true);
+			pill('public', tr('Creating …'), false, true);
 			let r;
 			try {
 				r = await o.apiPost('/api/share/public', { fileId: h.fileId });
 			} catch (e) {
 				if (seq === st.seq) {
-					row('public', tr('Send a public link'), tr('The public link could not be created: {err}', { err: e.message }), false, false);
+					pill('public', null, false, false);
+					o.toast(tr('The public link could not be created: {err}', { err: e.message }));
 				}
 				return;
 			}
@@ -555,7 +776,7 @@
 				return;
 			}
 			st.url = r.url;
-			row('public', tr('Send link now'), tr('valid until {date}', { date: shortDate(r.expires) }), true, false);
+			pill('public', tr('Send link now') + ' · ' + tr('valid until {date}', { date: shortDate(r.expires) }), true, false);
 			await shareOut(r.url, h.name);
 		}
 
@@ -590,11 +811,14 @@
 		}
 
 		/** A PDF as pictures of its pages (about 150 dpi), one after the other – the memory goes back page by page. */
-		async function pdfPages(file, seq) {
+		async function pdfPages(file, seq, maxPages) {
 			const lib = await pdfjs();
 			const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 			const out = [];
 			try {
+				if (maxPages && doc.numPages > maxPages) {
+					return null;   // too many to lay out ahead: when asked
+				}
 				for (let i = 1; i <= doc.numPages; i++) {
 					if (seq !== st.seq) {
 						return null;
@@ -632,7 +856,7 @@
 		}
 
 		/** The page to print, made ready: { html, urls } (urls: pictures to give back afterwards). */
-		async function printable(h, seq) {
+		async function printable(h, seq, ready, ahead) {
 			const n = h.name || '';
 			if (isMail(h)) {
 				row('print', tr('Preparing …'), null, false, true);
@@ -640,15 +864,15 @@
 				return { html: r.html, urls: [] };
 			}
 			if (PDF.test(n)) {
-				const file = await load('print', h, seq, 0);
+				const file = ready || await load('print', h, seq, 0, true);
 				if (!file) {
 					return null;
 				}
-				const pics = await pdfPages(file, seq);
+				const pics = await pdfPages(file, seq, ahead ? PRINT_PAGES : 0);
 				return pics && { html: picturesPage(h.title || n, pics), urls: pics.map((p) => p.url) };
 			}
 			if (IMG.test(n)) {
-				const file = await load('print', h, seq, 0);
+				const file = ready || await load('print', h, seq, 0, true);
 				if (!file) {
 					return null;
 				}
@@ -670,125 +894,13 @@
 		}
 
 		/**
-		 * Print in a hidden frame (the browser's print dialog shows only that document) – computer,
-		 * Android. iPhone/iPad (1.0.4.47): Safari prints from a frame the whole app, and in the app
-		 * from the Home Screen a window of its own shows the page full-screen without any controls and
-		 * no print dialog (Jo). There instead:
-		 *  - PDF, picture: the file into the share window – its "Print" prints it as it is;
-		 *  - a clip: printed right in this page (everything else hidden for printing); where that
-		 *    does not open the print dialog, the page goes into the share window instead.
-		 * Both need a fresh tap after preparing: the row turns gold ("Print now").
+		 * The page to print laid out in this page, hidden (1.1.8.12): its own part, its styles kept apart
+		 * from the app's; for printing everything else is hidden. → { print(), drop() } once its pictures
+		 * are there. Printing this page right from the tap opens the print dialog at once – a hidden frame
+		 * made Safari ask "This website is trying to print" first.
 		 */
-		async function print(h) {
-			if (!h || busy('print')) {
-				return;
-			}
-			if (st.printFrame) {
-				// made ready before (Safari): printed right from this tap
-				const pf = st.printFrame;
-				st.printFrame = null;
-				pf.w.addEventListener('afterprint', pf.done);
-				pf.w.focus();
-				pf.w.print();
-				setTimeout(pf.done, 120000);
-				close();
-				return;
-			}
-			if (st.printReady) {
-				const r = st.printReady;
-				st.printReady = null;
-				if (r.file) {
-					try {
-						if (!(await shareNow({ files: [r.file] }))) {
-							st.printReady = r;   // needs another tap
-						}
-					} catch (e) {
-						row('print', tr('Print'), tr('The document could not be prepared for printing.'), false, false);
-					}
-					return;
-				}
-				const ok = await printInPage(r.html);
-				if (!ok) {
-					// no print dialog here: the share window has "Print"
-					st.printReady = { file: new File([r.html], (h.name || 'Fundus').replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' }) };
-					row('print', tr('Print now'), tr('In the share window choose “Print”.'), true, false);
-				}
-				return;
-			}
-			const seq = ++st.seq;
-			let r;
-			try {
-				if (IOS && (PDF.test(h.name || '') || IMG.test(h.name || ''))) {
-					const file = await load('print', h, seq, 0);
-					// the right type, so that the share window offers "Print" (a server may say octet-stream)
-					r = file && { file: PDF.test(h.name || '') && file.type !== 'application/pdf' ? new File([file], file.name, { type: 'application/pdf' }) : file };
-				} else {
-					r = await printable(h, seq);
-				}
-			} catch (e) {
-				if (seq === st.seq) {
-					row('print', tr('Print'), tr('The document could not be prepared for printing.'), false, false);
-				}
-				return;
-			}
-			if (!r || seq !== st.seq) {
-				return;
-			}
-			row('print', tr('Print'), tr('The document itself, page by page'), false, false);
-			if (IOS) {
-				st.printReady = r;
-				row('print', tr('Print now'), r.file ? tr('In the share window choose “Print”.') : h.name, true, false);
-				return;
-			}
-			if (!SAFARI) {
-				close();
-			}
-			const f = document.createElement('iframe');
-			f.setAttribute('aria-hidden', 'true');
-			f.tabIndex = -1;
-			// the size of an A4 page (at 96 dpi), out of sight (1.1.1.135): Safari lays out what it prints
-			// from a frame at the frame's own size – in a frame of 1 × 1 px "one page high" (100vh) was
-			// 1 px, and a PDF came out as empty pages
-			f.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none';
-			let gone = false;
-			const done = () => {
-				if (!gone) {
-					gone = true;
-					setTimeout(() => {
-						f.remove();
-						r.urls.forEach((u) => URL.revokeObjectURL(u));
-					}, 1000);
-				}
-			};
-			f.addEventListener('load', async () => {
-				const w = f.contentWindow;
-				await picturesReady(w.document);
-				if (SAFARI) {
-					// ready: the next tap prints (no question from Safari)
-					if (seq !== st.seq) {
-						done();
-						return;
-					}
-					st.printFrame = { w, done };
-					row('print', tr('Print now'), h.name, true, false);
-					return;
-				}
-				w.addEventListener('afterprint', done);
-				w.focus();
-				w.print();
-				setTimeout(done, 120000);   // no afterprint (older browsers)
-			}, { once: true });
-			f.srcdoc = r.html;
-			document.body.appendChild(f);
-		}
-
-		/**
-		 * Prints a page right in this window: it goes into a part of its own (its styles kept apart
-		 * from the app's), and for printing everything else is hidden. Resolves false when no print
-		 * dialog came (no "beforeprint" – the app from the Home Screen on older iOS).
-		 */
-		function printInPage(html) {
-			const doc = new DOMParser().parseFromString(html, 'text/html');
+		async function printRoot(r) {
+			const doc = new DOMParser().parseFromString(r.html, 'text/html');
 			const host = document.createElement('div');
 			host.id = 'fx-printroot';
 			const root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
@@ -796,37 +908,106 @@
 			const css = document.createElement('style');
 			css.id = 'fx-printcss';
 			css.textContent = '#fx-printroot{display:none}@media print{body>*:not(#fx-printroot){display:none!important}#fx-printroot{display:block!important}html,body{background:#fff!important;overflow:visible!important;height:auto!important}}';
+			document.querySelectorAll('#fx-printroot, #fx-printcss').forEach((n) => n.remove());   // one at a time
 			document.head.appendChild(css);
 			document.body.appendChild(host);
-			let began = false;
-			const before = () => {
-				began = true;
-				close();   // the sheet goes only once printing really begins (else it offers the share window)
-			};
-			const cleanup = () => {
-				window.removeEventListener('beforeprint', before);
-				window.removeEventListener('afterprint', cleanup);
-				host.remove();
-				css.remove();
-			};
-			window.addEventListener('beforeprint', before);
-			window.addEventListener('afterprint', cleanup);
-			return picturesReady(root.querySelectorAll ? { images: root.querySelectorAll('img') } : document).then(() => new Promise((res) => {
-				try {
-					window.print();
-				} catch (e) {
-					// not here
+			let gone = false;
+			const drop = () => {
+				if (!gone) {
+					gone = true;
+					host.remove();
+					css.remove();
+					(r.urls || []).forEach((u) => URL.revokeObjectURL(u));
 				}
-				setTimeout(() => {
-					if (!began) {
-						cleanup();
-						res(false);
-					} else {
-						res(true);
+			};
+			await picturesReady({ images: root.querySelectorAll ? root.querySelectorAll('img') : [] });
+			return {
+				drop,
+				print() {
+					const after = () => {
+						window.removeEventListener('afterprint', after);
+						setTimeout(drop, 500);
+					};
+					window.addEventListener('afterprint', after);
+					window.print();
+					setTimeout(drop, 300000);   // no afterprint (older browsers)
+				},
+			};
+		}
+
+		/**
+		 * Print. On a computer from this page (printRoot) – laid out as the sheet opened, so the dialog
+		 * opens at once. Not laid out yet (a long PDF, Cmd+P): laid out now with progress in the row,
+		 * then printed – Safari needs a fresh tap for that ("Print now"). iPhone/iPad have no "Print"
+		 * entry: Apple's share window prints (shareApple); Cmd+P on an iPad keyboard comes here and goes
+		 * the same way.
+		 */
+		async function print(h) {
+			if (!h) {
+				return;
+			}
+			if (IOS) {
+				const P = st.prep;
+				if (P && P.file) {
+					shareTap(P.file, 'apple');
+				} else {
+					shareApple();
+				}
+				return;
+			}
+			if (st.prep && st.prep.print) {
+				const pr = st.prep.print;
+				st.prep.print = null;
+				close();
+				pr.print();
+				return;
+			}
+			if (busy('print')) {
+				if (st.prep && !st.prep.print) {
+					// being laid out: printed when ready (Chrome, Edge), or the row turns gold (Safari)
+					st.prep.wantPrint = () => {
+						if (SAFARI) {
+							row('print', tr('Print now'), h.name, true, false);
+						} else {
+							const pr = st.prep.print;
+							st.prep.print = null;
+							close();
+							pr.print();
+						}
+					};
+				}
+				return;
+			}
+			const seq = ++st.seq;
+			let pr;
+			try {
+				const r = await printable(h, seq, st.prep && st.prep.file, false);
+				if (!r || seq !== st.seq) {
+					if (r) {
+						r.urls.forEach((u) => URL.revokeObjectURL(u));
 					}
-				}, 1200);
-				setTimeout(cleanup, 300000);   // no afterprint
-			}));
+					return;
+				}
+				pr = await printRoot(r);
+			} catch (e) {
+				if (seq === st.seq) {
+					row('print', tr('Print'), tr('The document could not be prepared for printing.'), false, false);
+				}
+				return;
+			}
+			if (seq !== st.seq) {
+				pr.drop();
+				return;
+			}
+			if (SAFARI) {
+				// Safari: only right from a tap – the next one prints
+				st.prep = st.prep || { file: null, print: null, want: null, wantPrint: null };
+				st.prep.print = pr;
+				row('print', tr('Print now'), h.name, true, false);
+				return;
+			}
+			close();
+			pr.print();
 		}
 
 		/**
