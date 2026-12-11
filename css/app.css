@@ -2619,3 +2619,5 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fa-kind.fx-share-pill { min-height: 34px; font-size: 14px; color: var(--fa-ink, inherit); }
 .fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: #ffffff; }
 .fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }
+.fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
+.fx-share-pill[hidden] { display: none; }

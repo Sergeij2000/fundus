@@ -920,6 +920,9 @@ OC.L10N.register(
     "Internal" : "Intern",
     "Send the Markdown file" : "Die Markdown-Datei senden",
     "Creating …" : "Wird erstellt …",
-    "Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in" : "Öffentlich: ohne Anmeldung, nur lesen, 2 Tage · Intern: mit Nextcloud-Anmeldung"
+    "Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in" : "Öffentlich: ohne Anmeldung, nur lesen, 2 Tage · Intern: mit Nextcloud-Anmeldung",
+    "The file" : "Die Datei",
+    "Send" : "Senden",
+    "As web page" : "Als Webseite"
     },
 "nplurals=2; plural=(n != 1);");

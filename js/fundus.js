@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.17';
+	const VERSION = '1.1.8.18';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -856,8 +856,10 @@
 		m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
 		m.style.top = (r.bottom + 6 + hgt > window.innerHeight - 8 && r.top - 6 - hgt > 8 ? r.top - 6 - hgt : r.bottom + 6) + 'px';
 		const first = [...m.querySelectorAll('.fundus-sharerow')].find((x) => !x.hidden);
-		if (first) {
-			first.focus({ preventScroll: true });
+		// an entry with choices is no button: its first choice takes the focus
+		const target = first && first.classList.contains('fx-share-group') ? [...first.querySelectorAll('button')].find((x) => !x.hidden) : first;
+		if (target) {
+			target.focus({ preventScroll: true });
 		}
 	}
 

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.18 — 2026-12-11
+
+- Share list (Jo: choice A – Android had more entries than the computer): outside iPhone/iPad, "Send the file", "Send as a web page" and "Save on this device" are one entry, "The file", with the choices "Send" (where the browser can share files), "As web page" (mails, clips) and "Save" – as "Send a link" holds "Public" and "Internal". Gold, busy and the notes work on the choices as on the rows before. iPhone/iPad unchanged. Help updated.
+
 ## 1.1.8.17 — 2026-12-11
 
 - iPad turned (Jo's recording: one column stayed ~0.2 s after the turn, then the columns jumped): Safari reports the device's turn later than the window's new size, and the two columns waited for it. The window's own shape now decides (wider than high), at once – during iPadOS' own turn. The later checks stay as a safety net.

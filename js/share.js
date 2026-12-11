@@ -141,6 +141,9 @@
 			// "Save to Files" and "Print"; the file is ready before the tap, so it opens at once
 			{ id: 'apple', main: 'Share, save, print …', sub: 'Mail, AirDrop, save in Files, print',
 				when: (h) => IOS && canShareFiles() && !webOnly(h) && h.type !== 'folder' && !(h.size > SHARE_MAX), go: shareApple },
+			// not on iPhone/iPad (1.1.8.18, Jo: Android had more entries than the computer): sending, the web
+			// page and saving are choices in one entry, as the two links are – the three items below become them
+			{ id: 'filegrp', main: 'The file', sub: '', when: (h) => !IOS && FILE_GROUP.some((g) => ITEMS.find((x) => x.id === g.id).when(h)), go: null, group: true },
 			{ id: 'page', main: 'Send as a web page', sub: 'Readable on any device, with all pictures',
 				when: (h) => !IOS && (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
 			{ id: 'file', main: 'Send the file', sub: '',
@@ -164,15 +167,32 @@
 				] },
 		];
 
+		// the members of "The file" (not iOS) and their choice's label, in this order
+		const FILE_GROUP = [{ id: 'file', label: 'Send' }, { id: 'page', label: 'As web page' }, { id: 'save', label: 'Save' }];
 		const pills = {};
+		let groupBox = null;
+		let groupRow = null;
 		ITEMS.forEach((it) => {
+			const member = !IOS && FILE_GROUP.find((g) => g.id === it.id);
+			if (member) {
+				// a choice in "The file": the row's state (text, gold, busy, disabled, hidden) goes on the choice
+				const pb = document.createElement('button');
+				pb.type = 'button';
+				pb.className = 'fx-share-pill' + (o.cls.pill ? ' ' + o.cls.pill : '');
+				pb.dataset.share = it.id;
+				pb.addEventListener('click', () => it.go());
+				groupBox.appendChild(pb);
+				rows[it.id] = { b: pb, m: pb, s: groupRow.s, it, label: member.label };
+				return;
+			}
 			// an entry with its own choices is no button itself (buttons cannot hold buttons)
-			const b = document.createElement(it.pills ? 'div' : 'button');
-			if (!it.pills) {
+			const b = document.createElement(it.pills || it.group ? 'div' : 'button');
+			if (!(it.pills || it.group)) {
 				b.type = 'button';
 			}
 			b.className = o.cls.row;
 			b.dataset.share = it.id;
+			const hasPills = !!(it.pills || it.group);
 			if (o.cls.role) {
 				b.setAttribute('role', o.cls.role);
 			}
@@ -184,17 +204,20 @@
 			ico.className = 'fx-share-ico';
 			ico.setAttribute('aria-hidden', 'true');
 			ico.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-				+ (ICON[it.id] || '') + '</svg>';
+				+ (ICON[it.group ? 'file' : it.id] || '') + '</svg>';
 			const txt = document.createElement('span');
 			txt.className = 'fx-share-txt';
 			txt.append(m, s);
 			b.classList.add('fx-share-row');
 			b.append(ico, txt);
-			if (it.pills) {
+			if (hasPills) {
 				b.classList.add('fx-share-group');
 				const box = document.createElement('span');
 				box.className = 'fx-share-pills';
-				it.pills.forEach((pl) => {
+				if (it.group) {
+					groupBox = box;
+				}
+				(it.pills || []).forEach((pl) => {
 					const pb = document.createElement('button');
 					pb.type = 'button';
 					pb.className = 'fx-share-pill' + (o.cls.pill ? ' ' + o.cls.pill : '');
@@ -209,18 +232,22 @@
 			}
 			o.list.appendChild(b);
 			rows[it.id] = { b, m, s, it };
+			if (it.group) {
+				groupRow = rows[it.id];
+			}
 		});
 
 		function row(id, main, sub, ready, busy) {
 			const r = rows[id];
 			if (main !== null) {
-				r.m.textContent = main;
+				// a choice shows its short label, not the entry's long name
+				r.m.textContent = r.label && main === tr(r.it.main) ? tr(r.label) : main;
 			}
 			if (sub !== null) {
 				r.s.textContent = sub;
 				r.s.hidden = sub === '';
 			}
-			r.b.classList.toggle(o.cls.ready, !!ready);
+			r.b.classList.toggle(r.label ? 'fx-ready' : o.cls.ready, !!ready);
 			r.b.setAttribute('aria-busy', busy ? 'true' : 'false');
 		}
 
@@ -264,7 +291,7 @@
 				const r = rows[it.id];
 				r.b.hidden = !it.when(h);
 				r.b.disabled = false;
-				row(it.id, tr(it.main), it.sub ? tr(it.sub) : '', false, false);
+				row(it.id, tr(it.main), r.label ? null : (it.sub ? tr(it.sub) : ''), false, false);
 			});
 			Object.keys(pills).forEach((id) => pill(id, null, false, false));
 			if (IOS && pageOf(h) && !isMail(h)) {
@@ -272,7 +299,9 @@
 			}
 			setTimeout(() => prepare(h, st.seq), 0);   // after the sheet is drawn
 			if (isMail(h)) {
-				row('save', null, tr('As a web page'), false, false);
+				if (!rows.save.label) {
+					row('save', null, tr('As a web page'), false, false);
+				}
 				return;
 			}
 			if (webOnly(h)) {

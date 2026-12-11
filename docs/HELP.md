@@ -112,7 +112,7 @@ In English or German:
 
 ### Sharing
 
-**Share** sends, saves or prints the file, or sends a link. The file is ready when the menu opens – every entry works on the first tap. On iPhone and iPad this is one entry, “Share, save, print …”: it opens Apple’s share window with mail, AirDrop, “Save to Files” and “Print”. On a computer “Print” opens the print dialog at once. Under “Send a link” choose “Public” (no sign-in, read only, valid for two days) or “Internal” (with a Nextcloud sign-in).
+**Share** sends, saves or prints the file, or sends a link. The file is ready when the menu opens – every entry works on the first tap. On iPhone and iPad this is one entry, “Share, save, print …”: it opens Apple’s share window with mail, AirDrop, “Save to Files” and “Print”. Elsewhere the entry **The file** holds the choices “Send” (the device’s share window, where the browser offers it), “As web page” (mails and clips) and “Save”. On a computer “Print” opens the print dialog at once. Under “Send a link” choose “Public” (no sign-in, read only, valid for two days) or “Internal” (with a Nextcloud sign-in).
 
 <a id="fh-music"></a>
 
