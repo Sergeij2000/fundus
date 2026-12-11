@@ -59,6 +59,10 @@
 		if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) {
 			return;
 		}
+		// two columns (1.1.7.1, Jo): a sheet over the list leaves the viewer side free – it scrolls
+		if (document.body.classList.contains('fa-split') && e.target && e.target.closest && e.target.closest('#fa-viewer, #fa-split-empty')) {
+			return;
+		}
 		const sheet = top();
 		if (sheet && e.cancelable && !canScroll(e.target, sheet, dx, dy)) {
 			e.preventDefault();

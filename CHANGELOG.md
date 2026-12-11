@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.7.1 — 2026-12-11
+
+- Two columns: a tap or click into the viewer (also into a mail, a PDF or MiniMark) closes the settings, filter or folder sheet over the list – the tap does its work too. The viewer keeps scrolling while such a sheet is open.
+
 ## 1.1.7.0 — 2026-12-11
 
 - Store version 1.1.7: "Only mails of the last … days" is a setting of each user (personal settings), no longer of the admin.

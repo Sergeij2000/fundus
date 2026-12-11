@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.7.0';
+	const VERSION = '1.1.7.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10022,6 +10022,27 @@
 				btn.click();
 			}
 		});
+		// Two columns (1.1.7.1, Jo: "a click into the viewer should close the settings"): the sheets over
+		// the list (settings, filter, folders) close as soon as the viewer side is touched – the touch
+		// itself does its work too. Also inside a frame (a mail, a PDF, MiniMark), which takes the click
+		// for itself: the window then loses the focus to it.
+		const LIST_SHEETS = ['fa-acct', 'fa-filter', 'fa-folders'];
+		const closeListSheets = () => {
+			if (isSplit()) {
+				LIST_SHEETS.filter((id) => $(id) && !$(id).hidden).forEach((id) => closeSheet(id));
+			}
+		};
+		document.addEventListener('pointerdown', (e) => {
+			if (e.target instanceof Element && e.target.closest('#fa-viewer, #fa-split-empty, #fa-split-bar')) {
+				closeListSheets();
+			}
+		}, true);
+		window.addEventListener('blur', () => setTimeout(() => {
+			const a = document.activeElement;
+			if (a && a.tagName === 'IFRAME' && a.closest('#fa-viewer')) {
+				closeListSheets();
+			}
+		}, 0));
 		$('fa-logout').addEventListener('click', logout);
 		document.querySelectorAll('.fa-langseg button[data-lang]').forEach((b) => b.addEventListener('click', () => langAsk(b.dataset.lang)));
 		// light or dark (1.1.3.2): at once, on this device (js/theme.js)
