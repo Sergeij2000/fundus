@@ -485,7 +485,7 @@
 				name.textContent = a.label;
 				const who = document.createElement('span');
 				who.className = 'fundus-mail-acct-who';
-				who.textContent = a.username + ' · ' + a.host;
+				who.textContent = a.username + ' · ' + a.host + (a.days > 0 ? ' · ' + t('last {n} days', { n: a.days }) : '');
 				head.append(name, who);
 				const st = document.createElement('div');
 				st.className = 'fundus-admin-hint';
@@ -589,6 +589,8 @@
 			// the folders chosen so far (names as stored); "Fetch folder list" brings the whole list
 			folderBoxes(a ? a.folders.map((raw) => ({ raw, name: raw, special: raw.toUpperCase() === 'INBOX' ? 'inbox' : '' })) : [], a ? a.folders : []);
 			spamOptions([], a ? a.spam || '' : '');
+			days.value = a && a.days > 0 ? String(a.days) : '';
+			daysX();
 			msg.textContent = '';
 			form.host.focus();
 		};
@@ -597,9 +599,28 @@
 				port.value = sec.value === 'ssl' ? 993 : 143;
 			}
 		});
+		// the account's period for mails (1.1.7.3): digits only, × back to all
+		const days = document.getElementById('fundus-mail-days');
+		const daysXBtn = document.getElementById('fundus-mail-days-x');
+		const daysX = () => {
+			daysXBtn.hidden = days.value === '';
+		};
+		days.addEventListener('input', () => {
+			const v = days.value.replace(/\D+/g, '').slice(0, 5).replace(/^0+/, '');
+			if (v !== days.value) {
+				days.value = v;
+			}
+			daysX();
+		});
+		daysXBtn.addEventListener('click', () => {
+			days.value = '';
+			daysX();
+			days.focus();
+		});
 		const values = () => ({
 			id: editing ? editing.id : 0, label: form.label.value.trim(), host: form.host.value.trim(), security: sec.value,
 			port: Number(port.value) || 993, username: form.username.value.trim(), password: form.password.value,
+			days: days.value.trim(),
 		});
 		// pictures from the internet at once or by a button in the mail (1.1.1.125)
 		const imgs = document.getElementById('fundus-mail-images');
@@ -640,24 +661,6 @@
 			} catch (e) {
 				view.value = view.dataset.saved;
 				msg.textContent = t('Could not be saved.');
-			}
-		});
-		// only the mails of the last days (1.1.6.1): saved when the field is left or Enter
-		const days = document.getElementById('fundus-mail-days');
-		days.dataset.saved = days.value;
-		days.addEventListener('change', async () => {
-			if (days.value === days.dataset.saved) {
-				return;
-			}
-			msg.textContent = t('Saving …');
-			try {
-				const back = await call('prefs', { days: days.value.trim() });
-				days.value = back.days > 0 ? String(back.days) : '';
-				days.dataset.saved = days.value;
-				msg.textContent = t('Saved') + ' – ' + t('takes effect at the next mail run');
-			} catch (e) {
-				days.value = days.dataset.saved;
-				msg.textContent = t('Enter a number of days, or leave it empty for all mails.');
 			}
 		});
 		document.getElementById('fundus-mail-add').addEventListener('click', () => openForm(null));

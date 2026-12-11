@@ -93,6 +93,7 @@ class MailService {
 			'error' => $state['error'] ?? null, 'errorAt' => $state['errorAt'] ?? null, 'lastSync' => $state['lastSync'] ?? null,
 			'done' => $done, 'total' => $total,
 			'spam' => $this->spamFolder((string)$a['user_id'], (int)$a['id']),   // 1.1.2.26
+			'days' => $this->days((string)$a['user_id'], (int)$a['id']),   // 1.1.7.3
 		];
 	}
 
@@ -158,6 +159,10 @@ class MailService {
 		if ($old === null && $pass === null) {
 			throw new \InvalidArgumentException('password missing');
 		}
+		$days = array_key_exists('days', $p) ? trim((string)$p['days']) : null;
+		if ($days !== null && $days !== '' && !preg_match('/^\d{1,5}$/', $days)) {
+			throw new \InvalidArgumentException('invalid days');   // checked before anything is written
+		}
 		$enabled = array_key_exists('enabled', $p) ? ($p['enabled'] === true || $p['enabled'] === 1 || $p['enabled'] === '1' || $p['enabled'] === 'true') : ($old === null || (int)$old['enabled'] === 1);
 		$values = [
 			'label' => $label, 'host' => $host, 'port' => $port, 'security' => $security, 'username' => $user,
@@ -193,6 +198,9 @@ class MailService {
 		if (array_key_exists('spam', $p)) {
 			$this->setSpamFolder($uid, $id, (string)$p['spam']);
 		}
+		if ($days !== null) {
+			$this->setDays($uid, $id, $days);
+		}
 		return $this->publicAccount($this->rows($uid, $id)[0]);
 	}
 
@@ -203,6 +211,7 @@ class MailService {
 		}
 		$this->purgeAccount($id, true);
 		$this->config->deleteUserValue($uid, 'fundus', 'mail_spam_' . $id);
+		$this->config->deleteUserValue($uid, 'fundus', 'mail_days_' . $id);
 	}
 
 	/**
@@ -444,7 +453,7 @@ class MailService {
 		$boxId = (int)$box['id'];
 		// with a period set by the user (personal settings, 1.1.6.1) only the mails of the last days:
 		// older ones count as gone and leave the index just below
-		$days = $this->days((string)$a['user_id']);
+		$days = $this->days((string)$a['user_id'], $acctId);
 		$uids = $info['exists'] > 0 ? $c->allUids($days > 0 ? time() - $days * 86400 : 0) : [];
 		// what the index has of this folder: gone from the server → out of the index
 		$known = $this->knownUids($boxId);
@@ -800,17 +809,24 @@ class MailService {
 		$qb->delete('fundus_mail_box')->where($qb->expr()->eq('id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))->executeStatement();
 	}
 
-	/** The user's period for mails in days (personal settings, 1.1.6.1; was the admin's in 1.1.5.1); 0 = all. */
-	public function days(string $uid): int {
-		return max(0, min(36500, (int)$this->config->getUserValue($uid, 'fundus', 'mail_days', '0')));
+	/**
+	 * An account's period for mails in days (1.1.7.3, Jo: set in the account itself); 0 = all. Not set
+	 * yet: the user's value of 1.1.6.1 (one for all accounts) – shown in the account, so it is seen.
+	 */
+	public function days(string $uid, int $acctId): int {
+		$v = $this->config->getUserValue($uid, 'fundus', 'mail_days_' . $acctId, '');
+		if ($v === '') {
+			$v = $this->config->getUserValue($uid, 'fundus', 'mail_days', '0');
+		}
+		return max(0, min(36500, (int)$v));
 	}
 
-	public function setDays(string $uid, string $d): void {
+	private function setDays(string $uid, int $acctId, string $d): void {
 		$d = trim($d);
 		if ($d !== '' && !preg_match('/^\d{1,5}$/', $d)) {
 			throw new \InvalidArgumentException('invalid days');
 		}
-		$this->config->setUserValue($uid, 'fundus', 'mail_days', (string)min(36500, (int)$d));
+		$this->config->setUserValue($uid, 'fundus', 'mail_days_' . $acctId, (string)min(36500, (int)$d));
 	}
 
 	/**

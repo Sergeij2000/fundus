@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.7.3 — 2026-12-11
+
+- "Only mails of the last … days" is set per mail account now, in the account's form (below the spam folder) – no longer one field for all accounts. A plain field for digits with × to go back to "all" (no +/– arrows; browsers no longer offer the mail addresses for it). The account list shows "last N days". A value set in 1.1.6.1–1.1.7.2 appears in every account until changed there.
+
 ## 1.1.7.2 — 2026-12-11
 
 - Two columns: anything opened in the viewer (a file, a link, "Settings in Nextcloud", going back to the one before) closes the settings, filter or folder sheet over the list – "Settings in Nextcloud" opened on the right left the settings open, and the mail gone back to no longer scrolled.

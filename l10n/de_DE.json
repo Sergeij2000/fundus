@@ -909,7 +909,9 @@
         "Open Fundus in Nextcloud": "Fundus in Nextcloud öffnen",
         "Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run.": "Leer: alle Mails. Ältere Mails werden nicht abgeholt; schon erfasste verlassen den Index beim nächsten Mail-Abruf.",
         "takes effect at the next mail run": "wirkt beim nächsten Mail-Abruf",
-        "Switching e-mail off removes all mails from the index – the mailboxes stay as they are.": "Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind."
+        "Switching e-mail off removes all mails from the index – the mailboxes stay as they are.": "Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind.",
+        "All mails": "Alle Mails",
+        "last {n} days": "letzte {n} Tage"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
