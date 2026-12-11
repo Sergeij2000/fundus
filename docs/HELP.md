@@ -38,7 +38,7 @@ You search in Fundus on your Nextcloud page or in the standalone Fundus app. The
 
 - Type one or more words. Fundus finds what contains **all** of them. “invoice” also finds “invoices”.
 - Fundus searches your files and what others share with you (shares, group folders, external storages) – in the list without a search word too. Such files show with their path in your files.
-- **"In quotes"** finds exactly these words in this order. A single word in quotes finds only the whole word: *"invoice"* does not find “invoices”.
+- **"In quotes"** finds exactly these words in this order. A single word in quotes finds only the whole word: *"invoice"* does not find “invoices”. A mail address always counts this way, even without quotes: *hans@example.com* finds exactly this address, not “ohans@example.com”.
 - **\*** stands for any characters, **?** for one character, e.g. *inv\** or *m?ller*.
 - A single **?** in the search field shows all search inputs as a table; any other input hides it again.
 - Without a search word the list shows the most recently changed entries.

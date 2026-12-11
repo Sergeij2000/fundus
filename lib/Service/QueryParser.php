@@ -200,12 +200,20 @@ class QueryParser {
 		}
 		if ($phrase !== null) {
 			$t = ['t' => 'phrase', 'v' => $s === '' ? $phrase : $s . ' ' . $phrase];
+		} elseif (self::isMail($s)) {
+			// a mail address (1.1.8.27, Jo): always as a whole, as if in quotes
+			$t = ['t' => 'phrase', 'v' => $s];
 		} elseif (preg_match('/^(\d+(?:[.,]\d+)?)\.\.(\d+(?:[.,]\d+)?)$/u', $s, $m)) {
 			$lo = (float)str_replace(',', '.', $m[1]);
 			$hi = (float)str_replace(',', '.', $m[2]);
 			$t = ['t' => 'range', 'a' => ['k' => 'range', 'lo' => min($lo, $hi), 'hi' => max($lo, $hi)]];
 		}
 		return $not ? ['t' => 'not', 'x' => $t] : $t;
+	}
+
+	/** A mail address ("name@example.com"). */
+	public static function isMail(string $s): bool {
+		return (bool)preg_match('/^[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)*\.\p{L}{2,}$/u', $s);
 	}
 
 	private function override(string $f, string $v): void {

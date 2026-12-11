@@ -38,7 +38,7 @@ Du suchst in Fundus auf deiner Nextcloud-Seite oder in der eigenständigen Fundu
 
 - Gib ein oder mehrere Wörter ein. Gefunden wird, was **alle** Wörter enthält. „Rechnung“ findet auch „Rechnungen“.
 - Gesucht wird in deinen Dateien und in dem, was andere mit dir teilen (Freigaben, Gruppenordner, externe Speicher) – auch in der Liste ohne Suchwort. Solche Dateien stehen mit ihrem Pfad in deinen Dateien da.
-- **"In Anführungszeichen"** sucht genau diese Wörter in dieser Reihenfolge. Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: *"rechnung"* findet nicht „Rechnungen“.
+- **"In Anführungszeichen"** sucht genau diese Wörter in dieser Reihenfolge. Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: *"rechnung"* findet nicht „Rechnungen“. Eine Mailadresse gilt immer so, auch ohne Anführungszeichen: *hans@example.com* findet genau diese Adresse, nicht „ohans@example.com“.
 - **\*** steht für beliebige Zeichen, **?** für ein Zeichen, z. B. *rech\** oder *m?ller*.
 - Ein einzelnes **?** im Suchfeld zeigt alle Sucheingaben als Tabelle; jede andere Eingabe blendet sie wieder aus.
 - Ohne Suchwort zeigt die Liste die zuletzt geänderten Einträge.

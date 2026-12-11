@@ -798,6 +798,10 @@ class SearchService {
 
 	/** "We live here" → the words in this order, separated only by spaces, punctuation or line breaks. */
 	public function phraseRegex(string $ph): string {
+		if (QueryParser::isMail($ph)) {
+			// a mail address (1.1.8.27): exactly this one – not a longer one around it ("x.ops@…", "…com.au")
+			return '~(?<![\p{L}\p{N}._%+\-])' . preg_quote($ph, '~') . '(?![\p{L}\p{N}_%+\-]|\.[\p{L}\p{N}])~iu';
+		}
 		$parts = preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 		$one = function (string $part): string {
 			$x = '';

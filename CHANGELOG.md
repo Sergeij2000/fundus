@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.27 — 2026-12-11
+
+- Search: a mail address in the search field always counts as a whole, as if in quotes (Jo) – "hans@example.com" finds exactly this address, not "ohans@example.com" or "hans@example.com.au"; upper and lower case do not matter. Help updated.
+
 ## 1.1.8.26 — 2026-12-11
 
 - A long press on the filter button sets the filter back to its default at once (Jo) – as "Reset" in the sheet: kinds, folder and order as saved with "Save as default", no period; the search word stays. A short message says so; an open filter closes. A short tap opens the filter as before. Help updated.
