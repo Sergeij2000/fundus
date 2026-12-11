@@ -232,7 +232,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ### Setting up
 
-- An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”.
+- An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”. There they can also keep only the mails of the last days (e.g. 365); older ones leave the index at the next mail run. Switching e-mail off removes all mails from the index – the mailboxes are not touched, the accounts stay set up.
 - You add your account in Nextcloud's personal settings under “Fundus”: **Add account**, enter IMAP server, user name and password, then **Fetch folder list**. Fundus shows your folders; inbox and sent mails are chosen. **Save**.
 - Gmail and iCloud need an app password (create it at the provider). Microsoft accounts (Outlook.com, Office 365) do not work yet.
 - The password is stored encrypted and never shown again.

@@ -69,6 +69,7 @@ class NetPolicy {
 			'geocoderUrl' => trim($this->config->getAppValue('fundus', 'geocoder_url', '')),
 			'covers' => $c,
 			'mail' => $this->mailAllowed(),
+			'mailDays' => max(0, (int)$this->config->getAppValue('fundus', 'mail_days', '0')),
 		];
 	}
 
@@ -89,6 +90,14 @@ class NetPolicy {
 		}
 		if (array_key_exists('mail', $p)) {
 			$this->config->setAppValue('fundus', 'mail', $b($p['mail']));
+		}
+		if (array_key_exists('mailDays', $p)) {
+			// only the mails of the last days (1.1.5.1); empty or 0 = all
+			$d = trim((string)$p['mailDays']);
+			if ($d !== '' && !preg_match('/^\d{1,5}$/', $d)) {
+				throw new \InvalidArgumentException('invalid days');
+			}
+			$this->config->setAppValue('fundus', 'mail_days', (string)min(36500, (int)$d));
 		}
 		foreach (self::SERVICES as $s) {
 			if (isset($p['covers']) && is_array($p['covers']) && array_key_exists($s, $p['covers'])) {

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.5.1 — 2026-12-11
+
+- Admin page, e-mail: switching e-mail off removes every mail from the index at once (asked first; the accounts stay, the mailboxes are not touched; switched on again, the mails are fetched anew).
+- Admin page, e-mail: "Only mails of the last … days" – older mails are not fetched, and those already in the index leave it at the next mail run (IMAP SEARCH SINCE). Empty: all.
+
 ## 1.1.5.0 — 2026-12-10
 
 - Store version 1.1.5 (replaces 1.1.4, which was not released to the store): the German summary and headline say "über den Inhalt". Otherwise the same content as 1.1.4.0.

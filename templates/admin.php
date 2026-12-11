@@ -41,6 +41,12 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	</div>
 	<h3><?php p($l->t('E-mail accounts')); ?></h3>
 	<?php $box('fundus-mail', 'mail', !empty($n['mail']), $l->t('Allow e-mail accounts (IMAP)'), $l->t('Users can connect their mailboxes in the personal settings. Fundus then connects to their mail servers and keeps an index of the mails (sender, recipients, subject, text – no attachments) in the database; the mail itself is fetched when it is opened. Passwords are stored encrypted.')); ?>
+	<p class="fundus-admin-row fundus-admin-sub">
+		<!-- the period for mails (1.1.5.1, Jo): older ones are not fetched, or leave the index again -->
+		<label for="fundus-maildays"><?php p($l->t('Only mails of the last … days')); ?></label><br>
+		<input type="number" id="fundus-maildays" data-name="mailDays" min="0" max="36500" step="1" inputmode="numeric" value="<?php p(!empty($n['mailDays']) ? (string)$n['mailDays'] : ''); ?>" placeholder="<?php p($l->t('all')); ?>" style="width: 8em">
+		<br><em class="fundus-admin-hint"><?php p($l->t('Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run. Switching e-mail off removes all mails from the index – the mailboxes stay as they are.')); ?></em>
+	</p>
 	<?php $o = $_['ocr'] ?? null; if (is_array($o)) {
 		// text recognition (1.1.1.71): only where a server-side OCR service was set up
 		$names = ['deu' => $l->t('German'), 'eng' => $l->t('English'), 'fra' => $l->t('French'), 'spa' => $l->t('Spanish'),

@@ -901,6 +901,11 @@ OC.L10N.register(
     "Always dark" : "Immer dunkel",
     "Light" : "Hell",
     "Dark" : "Dunkel",
-    "List position" : "Position der Liste"
+    "List position" : "Position der Liste",
+    "Only mails of the last … days" : "Nur Mails der letzten … Tage",
+    "all" : "alle",
+    "Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run. Switching e-mail off removes all mails from the index – the mailboxes stay as they are." : "Leer: alle Mails. Ältere Mails werden nicht abgeholt; schon erfasste verlassen den Index beim nächsten Mail-Durchlauf. Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind.",
+    "Switch e-mail off? All mails leave the Fundus index. The mailboxes stay as they are; switched on again, the mails are fetched anew." : "E-Mail ausschalten? Alle Mails werden aus dem Fundus-Index entfernt. Die Postfächer bleiben, wie sie sind; wieder eingeschaltet, werden die Mails neu abgeholt.",
+    "Enter a number of days, or leave it empty for all mails." : "Eine Anzahl Tage eingeben – oder leer lassen für alle Mails."
     },
 "nplurals=2; plural=(n != 1);");

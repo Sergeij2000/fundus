@@ -575,7 +575,13 @@ class ApiController extends Controller {
 	 */
 	public function setNetPolicy(): JSONResponse {
 		try {
-			return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->save($this->request->getParams()));
+			$p = $this->request->getParams();
+			$out = \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->save($p);
+			// mail switched off (1.1.5.1, Jo): the mails leave the index at once
+			if (array_key_exists('mail', $p) && empty($out['mail'])) {
+				\OCP\Server::get(\OCA\Fundus\Service\MailService::class)->purgeIndex();
+			}
+			return new JSONResponse($out);
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}

@@ -221,14 +221,23 @@
 						el.value = before;
 					}
 					msg.textContent = e.message === 'at least one language' ? t('At least one language must stay chosen.')
+						: e.message === 'invalid days' ? t('Enter a number of days, or leave it empty for all mails.')
 						: e.message === 'invalid folder' ? t('This folder name is not possible.') : t('Could not be saved.');
 					draw();
 				}
 			});
 		};
-		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', () => save(el)));
+		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', () => {
+			// e-mail off takes every mail out of the index (1.1.5.1): asked first
+			if (el.dataset.name === 'mail' && !el.checked
+				&& !window.confirm(t('Switch e-mail off? All mails leave the Fundus index. The mailboxes stay as they are; switched on again, the mails are fetched anew.'))) {
+				el.checked = true;
+				return;
+			}
+			save(el);
+		}));
 		// text fields (server address, OCR folder): saved when left or with Enter
-		root.querySelectorAll('input[type=url][data-name], input[type=text][data-name]').forEach((el) => {
+		root.querySelectorAll('input[type=url][data-name], input[type=text][data-name], input[type=number][data-name]').forEach((el) => {
 			el.dataset.saved = el.value.trim();
 			el.addEventListener('change', () => save(el));
 		});

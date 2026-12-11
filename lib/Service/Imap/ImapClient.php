@@ -166,8 +166,10 @@ class ImapClient {
 	 * (1.1.1.139: a mail deleted in a client that only marks it leaves Fundus at once, not only when
 	 * the client removes it for good)
 	 */
-	public function allUids(): array {
-		$r = $this->command('UID SEARCH UNDELETED');
+	public function allUids(int $since = 0): array {
+		// only those that arrived on or after a day (1.1.5.1: the admin's period for mails); IMAP counts
+		// whole days in the server's time zone
+		$r = $this->command('UID SEARCH UNDELETED' . ($since > 0 ? ' SINCE ' . gmdate('j-M-Y', $since) : ''));
 		$out = [];
 		foreach ($r['untagged'] as $u) {
 			if (preg_match('/^\* SEARCH\b(.*)$/i', $u['line'], $m)) {

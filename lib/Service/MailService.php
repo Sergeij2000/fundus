@@ -323,6 +323,7 @@ class MailService {
 		$this->markAttachments();
 		$this->titleRepair();
 		if (!$this->allowed()) {
+			$this->purgeIndex();   // switched off: no mails left in the index (1.1.5.1), cheap when there are none
 			return 0;
 		}
 		// one run at a time (cron and occ could meet)
@@ -441,7 +442,10 @@ class MailService {
 			$box = ['id' => (int)$qb->getLastInsertId(), 'top' => 0, 'low' => 0];
 		}
 		$boxId = (int)$box['id'];
-		$uids = $info['exists'] > 0 ? $c->allUids() : [];
+		// with a period set by the admin (1.1.5.1) only the mails of the last days: older ones count as
+		// gone and leave the index just below
+		$days = $this->days();
+		$uids = $info['exists'] > 0 ? $c->allUids($days > 0 ? time() - $days * 86400 : 0) : [];
 		// what the index has of this folder: gone from the server → out of the index
 		$known = $this->knownUids($boxId);
 		$gone = array_diff_key($known, array_flip($uids));
@@ -794,6 +798,43 @@ class MailService {
 		$this->removeMails(array_values($this->knownUids($boxId)));
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete('fundus_mail_box')->where($qb->expr()->eq('id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	/** The admin's period for mails in days (1.1.5.1); 0 = all. */
+	public function days(): int {
+		return max(0, min(36500, (int)$this->config->getAppValue('fundus', 'mail_days', '0')));
+	}
+
+	/**
+	 * Mail switched off by the admin (1.1.5.1, Jo): every mail out of the index – the accounts (and
+	 * their passwords) stay, so switched on again the mails are fetched anew. The mailboxes on the mail
+	 * servers are not touched.
+	 */
+	public function purgeIndex(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from('fundus_mail_box');
+		$r = $qb->executeQuery();
+		$ids = [];
+		while ($row = $r->fetch()) {
+			$ids[] = (int)$row['id'];
+		}
+		$r->closeCursor();
+		foreach ($ids as $id) {
+			$this->purgeBox($id);
+		}
+		// what may be left without a folder row (an older version, an interrupted run)
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')->from('fundus_mail');
+		$r = $qb->executeQuery();
+		$rest = [];
+		while ($row = $r->fetch()) {
+			$rest[] = (int)$row['id'];
+		}
+		$r->closeCursor();
+		if ($rest !== []) {
+			$this->removeMails($rest);
+		}
+		return count($ids);
 	}
 
 	private function purgeAccount(int $id, bool $andAccount): void {

@@ -232,7 +232,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 ### Einrichten
 
-- Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“.
+- Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“. Dort kann er auch festlegen, dass nur die Mails der letzten Tage erfasst werden (z. B. 365); ältere verlassen den Index beim nächsten Mail-Durchlauf. Schaltet er E-Mail aus, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben unberührt, die Konten bleiben eingerichtet.
 - Du richtest dein Konto in den persönlichen Einstellungen von Nextcloud unter „Fundus“ ein: **Konto hinzufügen**, IMAP-Server, Benutzername und Passwort eintragen, dann **Ordnerliste abrufen**. Fundus zeigt deine Ordner; Posteingang und Gesendet sind vorgewählt. **Speichern**.
 - Für Gmail und iCloud brauchst du ein App-Passwort (beim Anbieter erzeugen). Konten von Microsoft (Outlook.com, Office 365) gehen noch nicht.
 - Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.
