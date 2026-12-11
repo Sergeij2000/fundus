@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.9 — 2026-12-11
+
+- PDF text marking hits the words: pdf.js' text pieces (a whole line in a stand-in font) are matched with the drawn page – each word gets its own piece at its drawn place and width, the line at its drawn height. Marking no longer misses words or stops inside them, and on the iPhone it no longer sits between two lines. Lines whose words cannot be told apart keep pdf.js' piece (at the drawn height).
+
 ## 1.1.8.8 — 2026-12-11
 
 - Settings, filter or folder sheet open: the search field rests (dimmed, no typing) – it changed the list behind the sheet, unseen on a phone. Gear and filter button stay usable.

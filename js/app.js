@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.8';
+	const VERSION = '1.1.8.9';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6087,10 +6087,211 @@
 		const end = document.createElement('div');
 		end.className = 'endOfContent';
 		div.appendChild(end);
+		// the words laid exactly over the drawn ones (1.1.8.9) – a moment later, not in the way of scrolling
+		setTimeout(() => {
+			if (div.isConnected) {
+				pdfWordFit(p, div, tl.textDivs);
+			}
+		}, 60);
 		// marking with the mouse: pdf.js' trick so the marking does not jump past the end of a line
 		div.addEventListener('mousedown', () => div.classList.add('selecting'));
 		window.addEventListener('mouseup', () => div.classList.remove('selecting'));
 	}
+	/*
+	 * pdf.js lays each line of text over the page in a stand-in font, stretched to the line's width –
+	 * the letters inside drift from the drawn ones where the PDF's font is narrower or wider (Jo: the
+	 * marking missed words, half words could not be marked; on the iPhone it sat between two lines).
+	 * Here every line is matched with the drawing itself (1.1.8.9): the inked columns of the line show
+	 * where its words are, the inked rows where the line really sits. Each word then gets its own piece,
+	 * stretched to exactly its drawn width, at its drawn place. A line whose words cannot be told apart
+	 * keeps pdf.js' piece (moved to its drawn height).
+	 */
+	const wordCtx = document.createElement('canvas').getContext('2d');
+	function pdfWordFit(p, layer, divs) {
+		const canvas = p.el.querySelector('canvas');
+		const W = p.el.clientWidth;
+		const H = p.el.clientHeight;
+		if (!canvas || !W || !H || !canvas.width) {
+			return;
+		}
+		let cx;
+		try {
+			cx = canvas.getContext('2d', { willReadFrequently: true });
+		} catch (e) {
+			return;
+		}
+		const rc = canvas.width / W;   // canvas pixels per page pixel
+		const lum = (d, i) => d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+		const work = (divs || []).filter((d) => d.isConnected && d.textContent.trim() !== '' && !/rotate/.test(d.style.transform));
+		let i = 0;
+		const step = () => {
+			if (!layer.isConnected) {
+				return;
+			}
+			const t0 = performance.now();
+			for (; i < work.length && performance.now() - t0 < 12; i++) {
+				try {
+					fitOne(work[i]);
+				} catch (e) {
+					// this line stays as pdf.js laid it
+				}
+			}
+			if (i < work.length) {
+				setTimeout(step, 0);
+			}
+		};
+		const fitOne = (div) => {
+			const sx = Number((/scaleX\(([\d.e-]+)\)/.exec(div.style.transform) || [0, 1])[1]) || 1;
+			const rest = div.style.transform.replace(/scaleX\([^)]*\)\s*/, '');
+			const left = parseFloat(div.style.left) / 100 * W;
+			const top = parseFloat(div.style.top) / 100 * H;
+			const w = div.offsetWidth * sx;
+			const h = div.offsetHeight;
+			if (!(w > 2 && h > 2) || !isFinite(left) || !isFinite(top)) {
+				return;
+			}
+			// the drawn line: the rows with ink around the piece, the run that overlaps it most
+			const x0 = Math.max(0, Math.floor(left * rc));
+			const x1 = Math.min(canvas.width, Math.ceil((left + w) * rc));
+			const y0 = Math.max(0, Math.floor((top - 0.6 * h) * rc));
+			const y1 = Math.min(canvas.height, Math.ceil((top + 1.6 * h) * rc));
+			if (x1 - x0 < 2 || y1 - y0 < 2) {
+				return;
+			}
+			const img = cx.getImageData(x0, y0, x1 - x0, y1 - y0);
+			const d = img.data;
+			const iw = img.width;
+			const ih = img.height;
+			// the paper's shade: the most common lightness here (text is the smaller part)
+			const hist = new Uint32Array(64);
+			for (let k = 0; k < d.length; k += 16) {
+				hist[lum(d, k) >> 2]++;
+			}
+			let bg = 0;
+			for (let k = 1; k < 64; k++) {
+				if (hist[k] > hist[bg]) {
+					bg = k;
+				}
+			}
+			bg = bg * 4 + 2;
+			const ink = (x, y) => Math.abs(lum(d, (y * iw + x) * 4) - bg) > 70;
+			const rows = new Uint16Array(ih);
+			for (let y = 0; y < ih; y++) {
+				for (let x = 0; x < iw; x++) {
+					if (ink(x, y)) {
+						rows[y]++;
+					}
+				}
+			}
+			const boxA = top * rc - y0;   // the piece's own box in this cut-out
+			const boxB = (top + h) * rc - y0;
+			let best = null;
+			for (let y = 0; y < ih;) {
+				if (!rows[y]) {
+					y++;
+					continue;
+				}
+				let e = y;
+				while (e < ih && rows[e]) {
+					e++;
+				}
+				const ov = Math.min(e, boxB) - Math.max(y, boxA);
+				if (ov > 0 && (!best || ov > best.ov)) {
+					best = { a: y, b: e, ov };
+				}
+				y = e;
+			}
+			if (!best) {
+				return;   // nothing drawn here (white text, a picture): as pdf.js laid it
+			}
+			// moved to the drawn height: the ink's middle at the piece's middle (only a clear offset)
+			const dy = ((best.a + best.b) / 2 - (boxA + boxB) / 2) / rc;
+			const newTop = Math.abs(dy) > 0.15 * h ? top + dy : top;
+			// the columns with ink in that run: the words are the inked stretches, split at the widest gaps
+			const cols = new Uint8Array(iw);
+			for (let x = 0; x < iw; x++) {
+				for (let y = best.a; y < best.b; y++) {
+					if (ink(x, y)) {
+						cols[x] = 1;
+						break;
+					}
+				}
+			}
+			const runs = [];
+			for (let x = 0; x < iw;) {
+				if (!cols[x]) {
+					x++;
+					continue;
+				}
+				let e = x;
+				while (e < iw && cols[e]) {
+					e++;
+				}
+				runs.push([x, e]);
+				x = e;
+			}
+			if (!runs.length) {
+				return;
+			}
+			const words = div.textContent.split(/\s+/).filter((x) => x !== '');
+			const lead = /^\s/.test(div.textContent) ? ' ' : '';
+			const tail = /\s$/.test(div.textContent) ? ' ' : '';
+			let segs = null;
+			if (words.length === 1) {
+				segs = [[runs[0][0], runs[runs.length - 1][1]]];
+			} else if (runs.length >= words.length) {
+				const gaps = [];
+				for (let k = 1; k < runs.length; k++) {
+					gaps.push({ k, w: runs[k][0] - runs[k - 1][1] });
+				}
+				const cut = gaps.slice().sort((a, b) => b.w - a.w).slice(0, words.length - 1);
+				const smallestCut = cut.length ? cut[cut.length - 1].w : 0;
+				const largestKept = gaps.length > cut.length ? gaps.slice().sort((a, b) => b.w - a.w)[cut.length].w : 0;
+				// only when the word gaps are clearly wider than the gaps between letters
+				if (smallestCut >= Math.max(2, 1.4 * largestKept)) {
+					const at = cut.map((c) => c.k).sort((a, b) => a - b);
+					segs = [];
+					let from = 0;
+					at.concat([runs.length]).forEach((k) => {
+						segs.push([runs[from][0], runs[k - 1][1]]);
+						from = k;
+					});
+				}
+			}
+			const font = getComputedStyle(div);
+			const fontPx = parseFloat(font.fontSize);
+			if (!segs || !(fontPx > 0)) {
+				if (newTop !== top) {
+					div.style.top = (newTop / H * 100).toFixed(3) + '%';
+				}
+				return;
+			}
+			wordCtx.font = fontPx + 'px ' + font.fontFamily;
+			const frag = document.createDocumentFragment();
+			segs.forEach(([a, b], k) => {
+				const sp = document.createElement('span');
+				sp.setAttribute('role', 'presentation');
+				const word = words[k];
+				sp.textContent = (k === 0 ? lead : '') + word + (k < words.length - 1 ? ' ' : tail);
+				sp.style.left = ((x0 + a) / rc / W * 100).toFixed(3) + '%';
+				sp.style.top = (newTop / H * 100).toFixed(3) + '%';
+				sp.style.fontSize = div.style.fontSize;
+				sp.style.fontFamily = div.style.fontFamily;
+				const nat = wordCtx.measureText(word).width || 1;
+				// a leading space would push the word right: it starts at the drawn word, the space before it
+				const pre = k === 0 && lead ? wordCtx.measureText(' ').width : 0;
+				const sc = ((b - a) / rc) / nat;
+				if (pre) {
+					sp.style.left = ((x0 + a) / rc / W * 100 - pre * sc / W * 100).toFixed(3) + '%';
+				}
+				sp.style.transform = ('scaleX(' + sc.toFixed(5) + ') ' + rest).trim();
+				frag.appendChild(sp);
+			});
+			div.replaceWith(frag);
+		};
+		step();
+	}
+
 	// the page grew or shrank (zoom, a wider window): the text layer goes along at once
 	const pdfTextFit = new ResizeObserver((entries) => entries.forEach((e) => {
 		const tl = e.target.querySelector('.textLayer');
