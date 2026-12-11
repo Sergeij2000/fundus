@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.15';
+	const VERSION = '1.1.8.16';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10102,9 +10102,15 @@
 			// only iPad and iPhone wait for the size to settle
 			cancelAnimationFrame(splitRaf);
 			splitRaf = requestAnimationFrame(() => {
+				const w = window.innerWidth;
+				const h = window.innerHeight;
 				if (!splitTouch()) {
 					splitCheck(name);
-				} else if (window.innerWidth >= 200 && window.innerHeight >= 200) {
+				} else if (w >= 200 && h >= 200 && deviceAcross() === (w > h)) {
+					// iPad turned (1.1.8.16, Jo: the columns came 0.5–1 s late): once the window's shape matches the
+					// device's turn the size is final – decided at once; the settle step below still checks again
+					splitCheck(name);
+				} else if (w >= 200 && h >= 200) {
 					splitLayout();
 				}
 			});

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.16 — 2026-12-11
+
+- iPad turned: one column ↔ two columns no longer comes 0.5–1 s late. As soon as the window's shape matches the device's turn the columns change (before: only once the size had been still for 200 ms after the turn); the later check stays as a safety net.
+
 ## 1.1.8.15 — 2026-12-11
 
 - One column → two columns: the divider no longer runs on its own as a gold line from the right – it moves with the viewer's edge (with an open document from the left with it, else in from the right with the empty side), and it does not light up while it slides under the mouse.
