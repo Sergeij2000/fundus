@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.5.2';
+	const VERSION = '1.1.5.3';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -291,6 +291,7 @@
 
 	/** Signed out: sign in with the device password (one try for all requests at once). */
 	let devicePending = null;
+	let deviceNoNet = false;   // the last device sign-in failed for the network, not for the password (1.1.5.3)
 	function deviceSignIn() {
 		const d = deviceGet();
 		if (!d) {
@@ -307,8 +308,10 @@
 					});
 				} catch (e) {
 					authLog('device sign-in: no network');
+					deviceNoNet = true;
 					return false;
 				}
+				deviceNoNet = false;
 				if (r.status === 401) {
 					authLog('device sign-in refused (HTTP 401) – device password revoked, forgotten');
 					deviceForget();
@@ -316,6 +319,7 @@
 				}
 				if (!r.ok) {
 					authLog('device sign-in failed (HTTP ' + r.status + ')');
+					deviceNoNet = r.status >= 500;   // server not ready (waking up, updating): worth another try
 					return false;
 				}
 				st.token = '';
@@ -865,6 +869,8 @@
 		$('fa-acct').hidden = true;
 		$('fa-login-expired').hidden = !expired;
 		$('fa-login').hidden = false;
+		// the two-column parts (right side, the bar, …) stay away from the sign-in screen (1.1.5.3, Jo)
+		document.body.classList.add('fa-signin');
 	}
 
 	function signedOut(e) {
@@ -9577,7 +9583,7 @@
 		document.addEventListener('click', (e) => {
 			// every link that would leave the app (a new window) stays in it (1.1.2.19); downloads stay downloads
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-			// data-external (1.1.2.45, Jo): the one exception – "Open the view in Nextcloud" goes to the browser
+			// data-external (1.1.2.45, Jo): the one exception – "Open Fundus in Nextcloud" goes to the browser
 			if (a && !e.defaultPrevented && a.target === '_blank' && !a.hasAttribute('download') && !a.hasAttribute('data-external') && openLinkInApp(a.href)) {
 				e.preventDefault();
 			}
@@ -9602,14 +9608,33 @@
 				}
 				authLog('start: page signed out');
 				bootShow(tr('Signing in …'));
-				deviceSignIn().then((ok) => {
+				// Right after the computer wakes up the network is often not there yet (1.1.5.3, Jo: the app
+				// came up half drawn, a second start was fine): no network → try again when it is back, or
+				// every few seconds, for about half a minute; only then the sign-in screen.
+				const until = Date.now() + 30000;
+				const attempt = () => deviceSignIn().then((ok) => {
 					if (ok) {
 						location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
-					} else {
-						bootDone();
-						showLogin(true);
+						return;
 					}
+					if (deviceNoNet && Date.now() < until) {
+						authLog('start: no network yet, trying again');
+						let done = false;
+						const again = () => {
+							if (!done) {
+								done = true;
+								window.removeEventListener('online', again);
+								attempt();
+							}
+						};
+						window.addEventListener('online', again);
+						setTimeout(again, 3000);
+						return;
+					}
+					bootDone();
+					showLogin(true);
 				});
+				attempt();
 				return;
 			}
 		}

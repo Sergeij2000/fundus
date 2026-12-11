@@ -21,8 +21,8 @@ Fundus reads your files in the background and builds a private search index for 
 - **Your data stays home:** everything runs on your own server – no cloud service involved.
 
 ### Getting started
-1. Open `https://<your-nextcloud>/index.php/apps/fundus/web`.
-2. Install the page as an app: on the desktop via the install icon in the address bar, on iPhone/iPad via Share → *Add to Home Screen*.
+1. In Nextcloud, open **Fundus** (icon in the top bar), then the **☰** menu on the right → **Open or install Fundus in the browser**.
+2. Install the page as an app: in Chrome/Edge via the install icon in the address bar, in Safari on the Mac via *File → Add to Dock*, on iPhone/iPad via Share → *Add to Home Screen*.
 3. Open the settings with the gear button at the top left.
 4. Under **Manage Fundus+**, add the bookmark (browsers) or the Apple shortcut (iPhone/iPad) to collect pages and files.
 5. Questions? The help is in the settings (question mark).
@@ -47,8 +47,8 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
 - **Deine Daten bleiben zu Hause:** alles läuft auf deinem eigenen Server – ohne fremden Cloud-Dienst.
 
 ### Erste Schritte
-1. `https://<deine-nextcloud>/index.php/apps/fundus/web` öffnen.
-2. Die Seite als App installieren: am Computer über das Installations-Symbol in der Adressleiste, auf iPhone/iPad über Teilen → *Zum Home-Bildschirm*.
+1. In Nextcloud **Fundus** öffnen (Symbol oben in der Leiste), dann rechts das Menü **☰** → **Fundus im Browser öffnen/installieren**.
+2. Die Seite als App installieren: in Chrome/Edge über das Installations-Symbol in der Adressleiste, in Safari auf dem Mac über *Ablage → Zum Dock hinzufügen*, auf iPhone/iPad über Teilen → *Zum Home-Bildschirm*.
 3. Die Einstellungen über das Zahnrad oben links öffnen.
 4. Unter **Fundus+ verwalten** das Lesezeichen (Browser) oder den Apple-Kurzbefehl (iPhone/iPad) hinzufügen, um Seiten und Dateien zu erfassen.
 5. Fragen? Die Hilfe ist in den Einstellungen (Fragezeichen).
@@ -57,7 +57,7 @@ Texterkennung und automatische Updates bringt der Installer aus den [GitHub-Rele
 
 *Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.*
     ]]></description>
-    <version>1.1.5.2</version>
+    <version>1.1.5.3</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>

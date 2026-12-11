@@ -319,7 +319,7 @@ OC.L10N.register(
         "It still works, but newer things are missing. Load it anew, unpack it over the old folder and click “Reload” at the extension in chrome://extensions.": "Sie funktioniert noch, aber Neuerungen fehlen. Lade sie neu, entpacke sie über den alten Ordner und klicke in chrome://extensions bei der Erweiterung auf „Neu laden“.",
         "Load the extension": "Erweiterung laden",
         "Manage “Fundus+”": "„Fundus+“ verwalten",
-        "Open the view in Nextcloud": "Ansicht in Nextcloud öffnen",
+        "Open Fundus in Nextcloud": "Fundus in Nextcloud öffnen",
         "Four ways to collect the page you are reading into Fundus. Set up those for your devices.": "Vier Wege, die Seite, die du gerade liest, in Fundus zu erfassen. Richte die für deine Geräte ein.",
         "1) Install the bookmark “Fundus+”": "1) Lesezeichen „Fundus+“ installieren",
         "For Safari and other browsers on the Mac or PC. It takes the page as you see it – also articles behind a paywall you are signed in to; marked text comes along as a quote. Drag the button onto the bookmarks bar, then click it on any page.": "Für Safari und andere Browser am Mac oder PC. Es nimmt die Seite so, wie du sie siehst – auch Artikel hinter einer Bezahlschranke, bei denen du angemeldet bist; markierter Text kommt als Zitat mit. Den Knopf in die Lesezeichenleiste ziehen, danach auf jeder Seite anklicken.",

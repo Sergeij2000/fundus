@@ -2567,3 +2567,8 @@ html.fa-collecting .fa-split-bar { visibility: hidden; }
    under the card, its sign stays in the middle of the part that shows */
 .fx-swipe-bin { width: 104px; padding-left: 28px; box-sizing: border-box; }
 .fx-swipe-bin.fx-swipe-spam { padding-left: 0; padding-right: 28px; }
+
+/* The sign-in screen (1.1.5.3, Jo): nothing of the two-column view over it – it covered the sign-in
+   button in a wide window, the app looked half drawn */
+body.fa-signin .fa-split-empty, body.fa-signin .fa-split-bar, body.fa-signin .fa-fab, body.fa-signin #fa-az,
+body.fa-signin .fa-mini { display: none !important; }

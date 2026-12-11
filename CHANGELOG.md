@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.5.3 — 2026-12-11
+
+- App start signed out (computer just woke up, network not there yet): the device sign-in tries again when the network is back, or every 3 s for about 30 s, before the sign-in screen shows.
+- Sign-in screen in a wide window: the parts of the two-column view (right side, bar, buttons) no longer cover it – the app looked half drawn.
+- "Open the view in Nextcloud" → "Open Fundus in Nextcloud" / „Fundus in Nextcloud öffnen“.
+- App Store description, "Getting started": no fixed address any more (it depends on the server) – Fundus' ☰ menu in Nextcloud → "Open or install Fundus in the browser"; installing in Safari on the Mac added.
+
 ## 1.1.5.2 — 2026-12-11
 
 - Mail view (app and Nextcloud page): the head folds – arrow next to the subject or a tap on the subject; folded, one line with sender and date stays. The choice is kept for all mails; a search word in a folded head opens it.

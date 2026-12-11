@@ -53,7 +53,7 @@ html { background: #242424; }
 <script defer src="<?php p($_['web'] . '/js/scrolllock.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/app.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 </head>
-<body
+<body<?php if ($_['uid'] === '') { ?> class="fa-signin"<?php } ?>
 	data-uid="<?php p($_['uid']); ?>"
 	data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>"
 	data-login-name="<?php p($_['loginName'] ?? ''); ?>"
@@ -260,7 +260,7 @@ html { background: #242424; }
 			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
-			<a id="fa-desktop" class="fa-row" data-external href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open the view in Nextcloud')); ?></a>
+			<a id="fa-desktop" class="fa-row" data-external href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open Fundus in Nextcloud')); ?></a>
 			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
 			<!-- icon buttons (1.1.2.35, Jo): Fundus+, help, sign out side by side; the name shows as tooltip -->
 			<div class="fa-acct-icons">
