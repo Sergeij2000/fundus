@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.7.1';
+	const VERSION = '1.1.7.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6816,7 +6816,19 @@
 		el.style.bottom = shifted ? 'auto' : '';
 	}
 
+	/**
+	 * Two columns: the sheets over the list (settings, filter, folders) close as soon as the viewer side
+	 * is used – touched (1.1.7.1) or given something to show (1.1.7.2, Jo: "Settings in Nextcloud"
+	 * opened on the right, the settings stayed open and the mail gone back to no longer scrolled).
+	 */
+	function closeListSheets() {
+		if (isSplit()) {
+			['fa-acct', 'fa-filter', 'fa-folders'].filter((id) => $(id) && !$(id).hidden).forEach((id) => closeSheet(id));
+		}
+	}
+
 	function openViewer(h, mode, noPush) {
+		closeListSheets();
 		viewer.mmPos = null;   // a place to go back to is set again after opening (viewerPosSet)
 		keep.place = null;
 		keep.mm = null;
@@ -10026,12 +10038,6 @@
 		// the list (settings, filter, folders) close as soon as the viewer side is touched – the touch
 		// itself does its work too. Also inside a frame (a mail, a PDF, MiniMark), which takes the click
 		// for itself: the window then loses the focus to it.
-		const LIST_SHEETS = ['fa-acct', 'fa-filter', 'fa-folders'];
-		const closeListSheets = () => {
-			if (isSplit()) {
-				LIST_SHEETS.filter((id) => $(id) && !$(id).hidden).forEach((id) => closeSheet(id));
-			}
-		};
 		document.addEventListener('pointerdown', (e) => {
 			if (e.target instanceof Element && e.target.closest('#fa-viewer, #fa-split-empty, #fa-split-bar')) {
 				closeListSheets();

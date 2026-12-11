@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.7.2 — 2026-12-11
+
+- Two columns: anything opened in the viewer (a file, a link, "Settings in Nextcloud", going back to the one before) closes the settings, filter or folder sheet over the list – "Settings in Nextcloud" opened on the right left the settings open, and the mail gone back to no longer scrolled.
+
 ## 1.1.7.1 — 2026-12-11
 
 - Two columns: a tap or click into the viewer (also into a mail, a PDF or MiniMark) closes the settings, filter or folder sheet over the list – the tap does its work too. The viewer keeps scrolling while such a sheet is open.
