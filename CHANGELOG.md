@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.5 — 2026-12-11
+
+- A second tap on the gear closes the settings, a second tap on the filter button closes the filter – also where the sheet's shade lies over the button.
+
 ## 1.1.8.4 — 2026-12-11
 
 - Pull to refresh: the list gives more and springs back with a clear bounce.
