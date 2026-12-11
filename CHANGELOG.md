@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.8 — 2026-12-11
+
+- Settings, filter or folder sheet open: the search field rests (dimmed, no typing) – it changed the list behind the sheet, unseen on a phone. Gear and filter button stay usable.
+- PDF viewer: text can be marked and copied – pdf.js' see-through text layer over each page (drag with the mouse, double click marks a word, press and hold on iPhone/iPad). A double click beside the text still zooms.
+
 ## 1.1.8.7 — 2026-12-11
 
 - Settings, filter and folder sheet: the list's head is no longer dimmed (Jo: choice A) – the gold on-state of the gear and the filter button is clearly seen, and both work directly (a second tap closes; the gear while the filter is open swaps the two).

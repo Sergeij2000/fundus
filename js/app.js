@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.7';
+	const VERSION = '1.1.8.8';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5377,6 +5377,14 @@
 	 */
 	const SHEET_BUTTONS = { 'fa-acct': 'fa-account', 'fa-filter': 'fa-filter-btn' };
 	function sheetButton(id, open) {
+		// the search field rests while a sheet over the list is open (1.1.8.8)
+		setTimeout(() => {
+			const any = ['fa-acct', 'fa-filter', 'fa-folders'].some((x) => $(x) && !$(x).hidden);
+			document.body.classList.toggle('fa-listsheet', any);
+			if (any && document.activeElement === $('fa-q')) {
+				$('fa-q').blur();
+			}
+		}, 0);
 		const b = SHEET_BUTTONS[id] ? $(SHEET_BUTTONS[id]) : null;
 		if (b) {
 			b.classList.toggle('fa-active', open);   // the viewer head's on-state (find, details)
@@ -5824,12 +5832,14 @@
 		const list = document.createElement('div');
 		list.className = 'fa-pdf-pages';
 		box.appendChild(list);
+		pdfTextFit.disconnect();   // only the open PDF's pages are watched
 		for (let i = 1; i <= doc.numPages; i++) {
 			const pg = document.createElement('div');
 			pg.className = 'fa-pdf-page';
 			pg.dataset.n = String(i);
 			pg.style.aspectRatio = '1 / ' + P.ratio;   // corrected once the page is drawn
 			list.appendChild(pg);
+			pdfTextFit.observe(pg);
 			P.pages.push({ el: pg, drawn: false, busy: false, task: null, want: false, wait: 0 });
 		}
 		P.obs = new IntersectionObserver((entries) => {
@@ -6027,6 +6037,7 @@
 			}
 			p.el.prepend(canvas);   // the marks of found words lie on top of it
 			p.drawn = true;
+			pdfTextLayer(p, page, v1).catch(() => {});   // the text to mark and copy (1.1.8.8)
 			if (P.ocrShow) {
 				ocrLayer(P, p, page).catch(() => {});   // the recognised text shown: on this page too
 			}
@@ -6052,9 +6063,49 @@
 		}
 	}
 
+	/**
+	 * The page's text as an invisible layer over the drawing (1.1.8.8, Jo: text could not be marked to
+	 * copy it): pdf.js' own text layer – the words lie exactly over the drawn ones, see-through, so
+	 * marking and ⌘C / "Copy" work as on a web page. Its size follows the page (zoom) by one value.
+	 */
+	async function pdfTextLayer(p, page, v1) {
+		const old = p.el.querySelector('.textLayer');
+		if (old) {
+			old.remove();
+		}
+		if (!pdfLib || !pdfLib.TextLayer) {
+			return;
+		}
+		const k = (p.el.clientWidth || 1) / v1.width;
+		const div = document.createElement('div');
+		div.className = 'textLayer';
+		div.dataset.pw = String(v1.width);
+		div.style.setProperty('--scale-factor', String(k));
+		p.el.appendChild(div);
+		const tl = new pdfLib.TextLayer({ textContentSource: page.streamTextContent({ includeMarkedContent: true, disableNormalization: true }), container: div, viewport: page.getViewport({ scale: k }) });
+		await tl.render();
+		const end = document.createElement('div');
+		end.className = 'endOfContent';
+		div.appendChild(end);
+		// marking with the mouse: pdf.js' trick so the marking does not jump past the end of a line
+		div.addEventListener('mousedown', () => div.classList.add('selecting'));
+		window.addEventListener('mouseup', () => div.classList.remove('selecting'));
+	}
+	// the page grew or shrank (zoom, a wider window): the text layer goes along at once
+	const pdfTextFit = new ResizeObserver((entries) => entries.forEach((e) => {
+		const tl = e.target.querySelector('.textLayer');
+		if (tl) {
+			tl.style.setProperty('--scale-factor', String(e.target.clientWidth / Number(tl.dataset.pw || 1)));
+		}
+	}));
+
 	function releasePage(p) {
 		if (p.task) {
 			p.task.cancel();
+		}
+		const tl = p.el.querySelector('.textLayer');
+		if (tl) {
+			tl.remove();
 		}
 		const c = p.el.querySelector('canvas');
 		if (c) {
@@ -6288,6 +6339,9 @@
 		box.addEventListener('dblclick', (e) => {
 			if (!on() || Date.now() - (g.touchAt || 0) < 1000) {
 				return;   // after a touch the double tap was handled already
+			}
+			if (e.target instanceof Element && e.target.closest('.textLayer span')) {
+				return;   // on a word: the browser marks it (1.1.8.8) – zoom with a double click beside the text
 			}
 			e.preventDefault();
 			pdfAnimate(viewer.pdf.scale > 1.01 ? 1 : 2.5, e.clientX, e.clientY);
