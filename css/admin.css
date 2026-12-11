@@ -107,6 +107,10 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 /* An account's period for mails (1.1.7.3): a plain field with × inside to go back to "all" */
 #fundus-mail .fundus-days { position: relative; display: inline-flex; align-items: center; }
 #fundus-mail .fundus-mail-form .fundus-days input { width: 9em; padding-right: 30px; margin: 0; }
+/* a number field without the little up / down arrows (1.1.8.31): typed, × back to all */
+#fundus-mail .fundus-days input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+#fundus-mail .fundus-days input[type="number"]::-webkit-outer-spin-button,
+#fundus-mail .fundus-days input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 #fundus-mail .fundus-days-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; min-height: 0; min-width: 0;
 	margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-maxcontrast); font-size: 18px; line-height: 24px; cursor: pointer; }
 #fundus-mail .fundus-days-x:hover { background: var(--color-background-hover); color: var(--color-main-text); }

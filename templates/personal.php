@@ -72,9 +72,10 @@ $o = $_['ocr'];
 			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-spam"><?php p($l->t('Spam folder')); ?></label><br>
 				<select id="fundus-mail-spam"></select><br>
 				<em class="fundus-admin-hint"><?php p($l->t('Drag a mail in the list to the right to move it there. “Fetch folder list” offers all folders of the account.')); ?></em></p>
-			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-days"><?php p($l->t('Only mails of the last … days')); ?></label><br>
-				<!-- the period for mails of this account (1.1.7.3, Jo); × sets it back to all -->
-				<span class="fundus-days"><input type="text" id="fundus-mail-days" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="<?php p($l->t('all')); ?>"><button type="button" id="fundus-mail-days-x" class="fundus-days-x" title="<?php p($l->t('All mails')); ?>" aria-label="<?php p($l->t('All mails')); ?>" hidden>×</button></span><br>
+			<p class="fundus-admin-row"><span class="fundus-admin-label" id="fundus-acct-period-label"><?php p($l->t('Only mails of the last … days')); ?></span><br>
+				<!-- the period for mails of this account (1.1.7.3, Jo); × sets it back to all. A number field whose
+				     name, id and label link say nothing of mail (1.1.8.31, Jo): Safari offered mail addresses to fill in -->
+				<span class="fundus-days"><input type="number" id="fundus-acct-period" min="1" max="99999" step="1" inputmode="numeric" autocomplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" aria-labelledby="fundus-acct-period-label" placeholder="<?php p($l->t('all')); ?>"><button type="button" id="fundus-mail-days-x" class="fundus-days-x" title="<?php p($l->t('All mails')); ?>" aria-label="<?php p($l->t('All mails')); ?>" hidden>×</button></span><br>
 				<em class="fundus-admin-hint"><?php p($l->t('Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run.')); ?></em></p>
 			<p class="fundus-admin-row"><button type="submit" class="primary" id="fundus-mail-save"><?php p($l->t('Save')); ?></button>
 				<button type="button" id="fundus-mail-cancel"><?php p($l->t('Cancel')); ?></button></p>

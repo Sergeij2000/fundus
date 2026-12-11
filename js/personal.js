@@ -600,7 +600,7 @@
 			}
 		});
 		// the account's period for mails (1.1.7.3): digits only, × back to all
-		const days = document.getElementById('fundus-mail-days');
+		const days = document.getElementById('fundus-acct-period');
 		const daysXBtn = document.getElementById('fundus-mail-days-x');
 		const daysX = () => {
 			daysXBtn.hidden = days.value === '';

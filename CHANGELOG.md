@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.31 — 2026-12-11
+
+- Personal settings, mail account, "Only mails of the last … days": Safari offered the user's mail addresses for it (it took the field for a mail address by its name and its label). Now a plain number field (no arrows; × back to all) whose name, id and label link say nothing of mail – no mail addresses to fill in.
+
 ## 1.1.8.30 — 2026-12-11
 
 - Long press – one rule for every control (Jo): when the time is reached the control pulses once clearly (it swells a little, a gold ring goes out; with "reduce motion" a short flash), plus a short buzz where the device has one; then its action runs, the following click does nothing more, the browser's long-press menu stays away. One shared piece of code (js/collect.js) on both pages; the filter button and the version line use it now, every later long press will too. Help updated.
