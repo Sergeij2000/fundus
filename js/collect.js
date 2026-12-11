@@ -1231,7 +1231,8 @@
 			if (/not allowed/.test(s)) {
 				return tr('E-mail accounts are switched off by the administrator.');
 			}
-			return tr('The mail could not be loaded.');
+			// the reason in short, so that it can be told apart (1.1.8.32): "HTTP 401", "network" …
+			return tr('The mail could not be loaded.') + (/^(HTTP \d+|network)$/.test(s) ? ' (' + s + ')' : '');
 		},
 	};
 

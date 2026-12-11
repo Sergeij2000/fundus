@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.32 — 2026-12-11
+
+- A mail opened right at the start (two columns: the one shown last) no longer fails with "The mail could not be loaded" when the sign-in is still being renewed (Jo: Ubuntu at every start). A refused or unanswered first try renews the sign-in the way every other request does, then tries once more. Should it still fail, the message says why in short ("HTTP 401", "network" …).
+- Two columns on touch devices from 740 points width (list 320 + viewer 420) instead of 900 – an unfolded foldable held across (Jo: iPhone Duo) gets them; a phone held across still not (its short side is under 600).
+
 ## 1.1.8.31 — 2026-12-11
 
 - Personal settings, mail account, "Only mails of the last … days": Safari offered the user's mail addresses for it (it took the field for a mail address by its name and its label). Now a plain number field (no arrows; × back to all) whose name, id and label link say nothing of mail – no mail addresses to fill in.

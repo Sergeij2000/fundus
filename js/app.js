@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.31';
+	const VERSION = '1.1.8.32';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -438,10 +438,30 @@
 
 	/** One mail, fetched by the server from the mail server (1.1.1.120); the server's error text on failure. */
 	async function mailFetch(id) {
-		const res = await fetch(D.api + '/api/mail/message?id=' + id, {
-			credentials: 'same-origin', cache: 'no-store',
-			headers: { requesttoken: await csrf(), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
-		});
+		const once = async (fresh) => {
+			try {
+				return await fetch(D.api + '/api/mail/message?id=' + id, {
+					credentials: 'same-origin', cache: 'no-store',
+					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+				});
+			} catch (e) {
+				return null;   // no network (yet)
+			}
+		};
+		let res = await once(false);
+		// refused or no answer (1.1.8.32, Jo: at the start on Ubuntu the mail shown last never loaded): the
+		// sign-in renewed the way every other request does it (api()), then once more
+		if (!res || res.status === 401 || res.status === 403 || res.status === 412) {
+			try {
+				await api('/api/changed');
+			} catch (e) {
+				// signed out for good or offline: the try below says so
+			}
+			res = await once(true);
+		}
+		if (!res) {
+			throw new Error('network');
+		}
 		const d = await res.json().catch(() => ({}));
 		if (!res.ok) {
 			throw new Error(d.error || ('HTTP ' + res.status));
@@ -1934,7 +1954,9 @@
 		const hgt = window.innerHeight;
 		if (splitTouch()) {
 			// the window's own shape decides (1.1.8.17): Safari reports the device's turn later than the new size
-			return w > hgt && Math.min(screen.width, screen.height) >= 600 && w >= 900;
+			// wide enough for both columns (1.1.8.32, Jo: an unfolded foldable stayed in one column at under
+			// 900 points) – still never a phone held across (its short side is under 600)
+			return w > hgt && Math.min(screen.width, screen.height) >= 600 && w >= LIST_MIN + VIEW_MIN;
 		}
 		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600;
 	}
