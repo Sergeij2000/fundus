@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.9';
+	const VERSION = '1.1.8.10';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6106,7 +6106,6 @@
 	 * stretched to exactly its drawn width, at its drawn place. A line whose words cannot be told apart
 	 * keeps pdf.js' piece (moved to its drawn height).
 	 */
-	const wordCtx = document.createElement('canvas').getContext('2d');
 	function pdfWordFit(p, layer, divs) {
 		const canvas = p.el.querySelector('canvas');
 		const W = p.el.clientWidth;
@@ -6141,20 +6140,23 @@
 			}
 		};
 		const fitOne = (div) => {
-			const sx = Number((/scaleX\(([\d.e-]+)\)/.exec(div.style.transform) || [0, 1])[1]) || 1;
-			const rest = div.style.transform.replace(/scaleX\([^)]*\)\s*/, '');
-			const left = parseFloat(div.style.left) / 100 * W;
-			const top = parseFloat(div.style.top) / 100 * H;
-			const w = div.offsetWidth * sx;
-			const h = div.offsetHeight;
-			if (!(w > 2 && h > 2) || !isFinite(left) || !isFinite(top)) {
+			// where the piece really shows, in page pixels: from its rendered box (pdf.js may scale the
+			// pieces down for a smallest font size, and the page may be pinched right now)
+			const pr = p.el.getBoundingClientRect();
+			const r = div.getBoundingClientRect();
+			const k = pr.width > 0 ? W / pr.width : 1;
+			const left = (r.left - pr.left) * k;
+			const top = (r.top - pr.top) * k;
+			const w = r.width * k;
+			const h = r.height * k;
+			if (!(w > 2 && h > 2)) {
 				return;
 			}
-			// the drawn line: the rows with ink around the piece, the run that overlaps it most
+			const rest = div.style.transform.replace(/scaleX\([^)]*\)\s*/, '').trim();
 			const x0 = Math.max(0, Math.floor(left * rc));
 			const x1 = Math.min(canvas.width, Math.ceil((left + w) * rc));
-			const y0 = Math.max(0, Math.floor((top - 0.6 * h) * rc));
-			const y1 = Math.min(canvas.height, Math.ceil((top + 1.6 * h) * rc));
+			const y0 = Math.max(0, Math.floor((top - 0.5 * h) * rc));
+			const y1 = Math.min(canvas.height, Math.ceil((top + 1.5 * h) * rc));
 			if (x1 - x0 < 2 || y1 - y0 < 2) {
 				return;
 			}
@@ -6164,13 +6166,13 @@
 			const ih = img.height;
 			// the paper's shade: the most common lightness here (text is the smaller part)
 			const hist = new Uint32Array(64);
-			for (let k = 0; k < d.length; k += 16) {
-				hist[lum(d, k) >> 2]++;
+			for (let q = 0; q < d.length; q += 16) {
+				hist[lum(d, q) >> 2]++;
 			}
 			let bg = 0;
-			for (let k = 1; k < 64; k++) {
-				if (hist[k] > hist[bg]) {
-					bg = k;
+			for (let q = 1; q < 64; q++) {
+				if (hist[q] > hist[bg]) {
+					bg = q;
 				}
 			}
 			bg = bg * 4 + 2;
@@ -6183,7 +6185,8 @@
 					}
 				}
 			}
-			const boxA = top * rc - y0;   // the piece's own box in this cut-out
+			// the drawn line: the run of inked rows that overlaps the piece's box most
+			const boxA = top * rc - y0;
 			const boxB = (top + h) * rc - y0;
 			let best = null;
 			for (let y = 0; y < ih;) {
@@ -6201,12 +6204,13 @@
 				}
 				y = e;
 			}
-			if (!best) {
-				return;   // nothing drawn here (white text, a picture): as pdf.js laid it
+			if (!best || best.b - best.a > 1.6 * (boxB - boxA)) {
+				return;   // nothing drawn here, or lines run together: as pdf.js laid it
 			}
-			// moved to the drawn height: the ink's middle at the piece's middle (only a clear offset)
-			const dy = ((best.a + best.b) / 2 - (boxA + boxB) / 2) / rc;
-			const newTop = Math.abs(dy) > 0.15 * h ? top + dy : top;
+			// the piece's middle moved to the ink's middle – only a clear offset, at most half a line
+			let dy = ((best.a + best.b) / 2 - (boxA + boxB) / 2) / rc;
+			dy = Math.abs(dy) > 0.15 * h ? Math.max(-0.5 * h, Math.min(0.5 * h, dy)) : 0;
+			const topPct = parseFloat(div.style.top) + dy / H * 100;
 			// the columns with ink in that run: the words are the inked stretches, split at the widest gaps
 			const cols = new Uint8Array(iw);
 			for (let x = 0; x < iw; x++) {
@@ -6230,64 +6234,61 @@
 				runs.push([x, e]);
 				x = e;
 			}
-			if (!runs.length) {
-				return;
-			}
 			const words = div.textContent.split(/\s+/).filter((x) => x !== '');
-			const lead = /^\s/.test(div.textContent) ? ' ' : '';
-			const tail = /\s$/.test(div.textContent) ? ' ' : '';
 			let segs = null;
-			if (words.length === 1) {
+			if (runs.length && words.length === 1) {
 				segs = [[runs[0][0], runs[runs.length - 1][1]]];
-			} else if (runs.length >= words.length) {
+			} else if (words.length > 1 && runs.length >= words.length) {
 				const gaps = [];
-				for (let k = 1; k < runs.length; k++) {
-					gaps.push({ k, w: runs[k][0] - runs[k - 1][1] });
+				for (let q = 1; q < runs.length; q++) {
+					gaps.push({ q, w: runs[q][0] - runs[q - 1][1] });
 				}
-				const cut = gaps.slice().sort((a, b) => b.w - a.w).slice(0, words.length - 1);
+				const byWidth = gaps.slice().sort((a, b) => b.w - a.w);
+				const cut = byWidth.slice(0, words.length - 1);
 				const smallestCut = cut.length ? cut[cut.length - 1].w : 0;
-				const largestKept = gaps.length > cut.length ? gaps.slice().sort((a, b) => b.w - a.w)[cut.length].w : 0;
+				const largestKept = byWidth.length > cut.length ? byWidth[cut.length].w : 0;
 				// only when the word gaps are clearly wider than the gaps between letters
 				if (smallestCut >= Math.max(2, 1.4 * largestKept)) {
-					const at = cut.map((c) => c.k).sort((a, b) => a - b);
+					const at = cut.map((c) => c.q).sort((a, b) => a - b);
 					segs = [];
 					let from = 0;
-					at.concat([runs.length]).forEach((k) => {
-						segs.push([runs[from][0], runs[k - 1][1]]);
-						from = k;
+					at.concat([runs.length]).forEach((q) => {
+						segs.push([runs[from][0], runs[q - 1][1]]);
+						from = q;
 					});
 				}
 			}
-			const font = getComputedStyle(div);
-			const fontPx = parseFloat(font.fontSize);
-			if (!segs || !(fontPx > 0)) {
-				if (newTop !== top) {
-					div.style.top = (newTop / H * 100).toFixed(3) + '%';
+			if (!segs) {
+				if (dy) {
+					div.style.top = topPct.toFixed(3) + '%';
 				}
 				return;
 			}
-			wordCtx.font = fontPx + 'px ' + font.fontFamily;
-			const frag = document.createDocumentFragment();
-			segs.forEach(([a, b], k) => {
+			const tail = /\s$/.test(div.textContent) ? ' ' : '';
+			const spans = segs.map(([a], q) => {
 				const sp = document.createElement('span');
 				sp.setAttribute('role', 'presentation');
-				const word = words[k];
-				sp.textContent = (k === 0 ? lead : '') + word + (k < words.length - 1 ? ' ' : tail);
+				sp.textContent = words[q];
 				sp.style.left = ((x0 + a) / rc / W * 100).toFixed(3) + '%';
-				sp.style.top = (newTop / H * 100).toFixed(3) + '%';
+				sp.style.top = topPct.toFixed(3) + '%';
 				sp.style.fontSize = div.style.fontSize;
 				sp.style.fontFamily = div.style.fontFamily;
-				const nat = wordCtx.measureText(word).width || 1;
-				// a leading space would push the word right: it starts at the drawn word, the space before it
-				const pre = k === 0 && lead ? wordCtx.measureText(' ').width : 0;
-				const sc = ((b - a) / rc) / nat;
-				if (pre) {
-					sp.style.left = ((x0 + a) / rc / W * 100 - pre * sc / W * 100).toFixed(3) + '%';
+				if (rest) {
+					sp.style.transform = rest;
 				}
-				sp.style.transform = ('scaleX(' + sc.toFixed(5) + ') ' + rest).trim();
-				frag.appendChild(sp);
+				return sp;
 			});
-			div.replaceWith(frag);
+			div.replaceWith(...spans);
+			// each word stretched to its drawn width, measured as it shows (whatever pdf.js' scaling)
+			spans.forEach((sp, q) => {
+				const nat = sp.getBoundingClientRect().width * k;
+				const want = (segs[q][1] - segs[q][0]) / rc;
+				if (nat > 0) {
+					sp.style.transform = ('scaleX(' + (want / nat).toFixed(5) + ') ' + rest).trim();
+				}
+				// the spaces for copying, after the word is measured: they hang into the gap
+				sp.textContent = words[q] + (q < words.length - 1 ? ' ' : tail);
+			});
 		};
 		step();
 	}
