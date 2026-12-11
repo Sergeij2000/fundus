@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.9.0 — 2026-12-11
+
+- Store version 1.1.9: PDF text can be marked and copied exactly; a simpler share menu ("The file", links with a time you choose, up to "for ever"); Cmd/Ctrl+P prints at once; filter "Period" (last x hours/days/weeks, today, this week …), "Not read" for unread mails; long press on the filter button back to the default; mail addresses searched as a whole (wildcards allowed); two columns on foldables; many smaller fixes. New first screenshot for the App Store.
+
 ## 1.1.8.33 — 2026-12-11
 
 - Two columns on touch devices: the window's own size decides, no longer the screen's (Jo's size log: the unfolded iPhone Duo reports a window of 867×669 but a screen of 466×678 – its outer screen – so it stayed in one column). Rule: wider than high, short side at least 600, at least 740 wide. A phone held across stays in one column (short side under 600).

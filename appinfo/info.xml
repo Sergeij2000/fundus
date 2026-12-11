@@ -55,7 +55,7 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
 
 *Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.*
     ]]></description>
-    <version>1.1.8.33</version>
+    <version>1.1.9.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
@@ -71,7 +71,7 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
     <website>https://jofabry.de/index.html?project=projekt-fundus</website>
     <bugs>https://github.com/Sergeij2000/fundus/issues</bugs>
     <repository type="git">https://github.com/Sergeij2000/fundus.git</repository>
-    <screenshot small-thumbnail="https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/list.png">https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/list.png</screenshot>
+    <screenshot small-thumbnail="https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/duo.png">https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/duo.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/filter.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/viewer.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/Sergeij2000/fundus/main/docs/images/player.png</screenshot>
