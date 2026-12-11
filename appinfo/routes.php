@@ -18,7 +18,6 @@ return ['routes' => [
 	['name' => 'api#rescan', 'url' => '/api/rescan', 'verb' => 'POST'],
 	['name' => 'api#publicLink', 'url' => '/api/share/public', 'verb' => 'POST'],
 	['name' => 'api#linkDays', 'url' => '/api/share/days', 'verb' => 'GET'],
-	['name' => 'api#setLinkDays', 'url' => '/api/share/days', 'verb' => 'POST'],
 	['name' => 'api#getHistory', 'url' => '/api/history', 'verb' => 'GET'],
 	['name' => 'api#addHistory', 'url' => '/api/history', 'verb' => 'POST'],
 	['name' => 'api#removeHistory', 'url' => '/api/history/remove', 'verb' => 'POST'],

@@ -239,8 +239,8 @@
 
 		/*
 		 * How long a public link stays valid (1.1.8.19, Jo: choice B): "Public" first shows the days
-		 * to choose, the default from the settings in gold; a tap on one makes the link. The choices
-		 * come from the server (within the admin's limit) when the sheet opens.
+		 * to choose, the last choice in gold (1.1.8.22: no setting of its own); a tap on one makes the
+		 * link. The choices come from the server (within the admin's limit) when the sheet opens.
 		 */
 		const linkDays = { days: 2, choices: [1, 2, 7, 30] };
 		const dayBox = rows.links.b.querySelector('.fx-share-pills');

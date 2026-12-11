@@ -209,6 +209,11 @@ html { background: #242424; }
 			<div id="fa-kinds" class="fa-kinds"></div>
 			<!-- 1.1.2.39 (Jo): at the end of the type buttons, right at the edge, in a colour of its own (js moves it into #fa-kinds) -->
 			<button id="fa-filter-reset" type="button" class="fa-kind fa-kind-reset"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h12v2.17a2 2 0 0 1-.59 1.42L15 12v3"/><path d="M9 12v8l6-2"/><path d="M4 4l5.5 6"/><path d="M3 3l18 18"/></svg><span><?php p($tx('Reset')); ?></span></button>
+			<!-- "From – to …" under "Period" among the kinds (1.1.8.22, Jo): the dates only when chosen -->
+			<div id="fa-dates" class="fa-dates" hidden>
+				<label><?php p($tx('From')); ?><input id="fa-from" type="date"></label>
+				<label><?php p($tx('To')); ?><input id="fa-to" type="date"></label>
+			</div>
 			<h3><?php p($tx('Folder')); ?></h3>
 			<label class="fa-field">
 				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f6f6a" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -218,11 +223,6 @@ html { background: #242424; }
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>
 				</button>
 			</label>
-			<h3><?php p($tx('Period')); ?></h3>
-			<div class="fa-dates">
-				<label><?php p($tx('From')); ?><input id="fa-from" type="date"></label>
-				<label><?php p($tx('To')); ?><input id="fa-to" type="date"></label>
-			</div>
 			<h3><?php p($tx('Sort')); ?></h3>
 			<div id="fa-sorts" class="fa-sorts"></div>
 			<button id="fa-filter-save" type="button" class="fa-secondary fa-filter-save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg><span><?php p($tx('Save as default')); ?></span></button>
@@ -286,11 +286,6 @@ html { background: #242424; }
 					<button type="button" role="radio" data-theme="light" title="<?php p($tx('Always light')); ?>" aria-label="<?php p($tx('Light')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
 					<button type="button" role="radio" data-theme="dark" title="<?php p($tx('Always dark')); ?>" aria-label="<?php p($tx('Dark')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 				</span>
-			</div>
-			<!-- how long a public link stays valid (1.1.8.19, Jo): the default for "Send a link → Public", kept on the server -->
-			<div id="fa-linkdays" class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Public links: valid for (days)')); ?>" hidden>
-				<span class="fa-langlabel"><?php p($tx('Public links (days)')); ?></span>
-				<span class="fa-langseg"></span>
 			</div>
 			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->
 			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">

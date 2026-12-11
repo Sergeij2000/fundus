@@ -224,24 +224,13 @@ class ApiController extends Controller {
 		}
 	}
 
-	/** How long public links stay valid: the user's default, the choices, the admin's limit (1.1.8.19). */
+	/** How long public links stay valid: the last choice, the choices, the admin's limit (1.1.8.19). */
 	#[NoAdminRequired]
 	public function linkDays(): JSONResponse {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse($this->publicLinks->settings($uid));
-	}
-
-	/** Sets the user's default days for public links (kept within the choices). */
-	#[NoAdminRequired]
-	public function setLinkDays(int $days = 0): JSONResponse {
-		$uid = $this->uid();
-		if ($uid === null) {
-			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
-		}
-		$this->publicLinks->setDefaultDays($uid, $days);
 		return new JSONResponse($this->publicLinks->settings($uid));
 	}
 

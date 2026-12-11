@@ -15,7 +15,8 @@ use OCP\Share\IShare;
 /**
  * Public link for "share" in the app: anyone with the link can open and download the file
  * without signing in – read only, no password. Valid for the days chosen when sharing (1.1.8.19,
- * Jo; 1.1.8.20: also for ever); the user's default is kept on the server, a limit the admin set in Nextcloud is kept to.
+ * Jo; 1.1.8.20: also for ever); the last choice is kept on the server and offered first next time
+ * (1.1.8.22), a limit the admin set in Nextcloud is kept to.
  * The date is fixed on the link when it is made: a later change applies to new links only.
  * A link Fundus (or the user) already made for the same file that ends on the same day is used
  * again instead of piling up new ones.
@@ -71,11 +72,6 @@ class PublicLinkService {
 		return $this->fit((int)$this->config->getUserValue($uid, 'fundus', self::KEY, (string)self::DAYS));
 	}
 
-	public function setDefaultDays(string $uid, int $days): int {
-		$d = $this->fit($days);
-		$this->config->setUserValue($uid, 'fundus', self::KEY, (string)$d);
-		return $d;
-	}
 
 	/** @return array{days:int,choices:list<int>,max:int} */
 	public function settings(string $uid): array {
@@ -93,6 +89,8 @@ class PublicLinkService {
 		}
 		$node = $nodes[0];
 		$days = $days !== 0 ? $this->fit($days) : $this->defaultDays($uid);
+		// the choice made is the one shown first next time (1.1.8.22, Jo: no setting of its own)
+		$this->config->setUserValue($uid, 'fundus', self::KEY, (string)$days);
 		$want = $days === self::FOREVER ? null : (new \DateTime('today'))->modify('+' . $days . ' days');
 
 		// An existing read-only link without password that ends on that very day: take it (one that

@@ -938,7 +938,22 @@
         "valid for ever": "unbegrenzt gültig",
         "Valid for ever": "Gilt unbegrenzt",
         "Valid for {days}, until {date}": "Gültig für {days}, bis {date}",
-        "Valid until {date}": "Gültig bis {date}"
+        "Valid until {date}": "Gültig bis {date}",
+        "Last": "Letzte",
+        "Today": "Heute",
+        "Yesterday": "Gestern",
+        "This week": "Diese Woche",
+        "This month": "Dieser Monat",
+        "This year": "Dieses Jahr",
+        "From – to …": "Von – bis …",
+        "h": "h",
+        "day": "Tag",
+        "days": "Tage",
+        "week": "Woche",
+        "weeks": "Wochen",
+        "Last {n} {unit}": "Letzte {n} {unit}",
+        "Number": "Zahl",
+        "Hours, days or weeks": "Stunden, Tage oder Wochen"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

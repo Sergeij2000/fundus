@@ -1611,6 +1611,10 @@ class SearchService {
 	}
 
 	private function day(string $s, bool $endOfDay): ?int {
+		// "@<seconds>": a moment the app worked out in the user's own time (1.1.8.22: last 24 h, today, this week …)
+		if (preg_match('/^@(\d{1,12})$/', $s, $m)) {
+			return (int)$m[1];
+		}
 		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) {
 			return null;
 		}

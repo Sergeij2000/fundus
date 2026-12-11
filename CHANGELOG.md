@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.22 — 2026-12-11
+
+- Filter: "Period" is a chip among the kinds (Jo). Tapped, its choices follow it as the music tags follow "Music & audio": "Last 24 h" (chosen at once; the number can be typed, the unit taps through hours, days, weeks), "Today", "Yesterday", "This week" (from Monday), "This month", "This year", or "From – to …", which shows the two date fields. One at a time; a second tap on "Period" turns it off. The section "Period" with the date fields always shown is gone – the filter is shorter. A relative period is worked out at each search in the device's own time and stays relative in a saved filter (on the Nextcloud page such a saved filter becomes the dates it covers at that moment). Above the list it shows as one chip, e.g. "Last 24 h ×", with a clock sign. Older filters with dates become "From – to …".
+- Server: from/to also take a moment ("@seconds"); saved filters keep "span".
+- Public links: the setting "Public links (days)" is gone again (Jo: choice A) – sharing offers the last choice in gold instead, kept on the server for all devices.
+- Help updated.
+
 ## 1.1.8.21 — 2026-12-11
 
 - Settings, "Public links (days)": in a narrow list column the choices go below the label instead of running out of the row (Jo's iPad: ∞ was cut off).

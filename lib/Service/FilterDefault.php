@@ -77,6 +77,8 @@ class FilterDefault {
 			$out[] = ['name' => $name] + $this->clean($v) + [
 				'from' => $day('from'),
 				'to' => $day('to'),
+				// a period relative to now (1.1.8.22): stays relative when the filter is chosen again
+				'span' => preg_match('/^(today|yesterday|week|month|year|range|last:\d{1,4}[hdw])$/', (string)($v['span'] ?? '')) ? (string)$v['span'] : '',
 				'q' => mb_substr(trim((string)($v['q'] ?? '')), 0, 300),
 			];
 			if (count($out) >= self::MAX_PRESETS) {

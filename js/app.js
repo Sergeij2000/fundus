@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.21';
+	const VERSION = '1.1.8.22';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -90,11 +90,11 @@
 	function filterStart() {
 		const d = filterDef || {};
 		return {
-			type: d.type !== undefined ? d.type : TYPE_RESET, folder: d.folder || '', from: '', to: '',
+			type: d.type !== undefined ? d.type : TYPE_RESET, folder: d.folder || '', from: '', to: '', span: '',
 			sort: d.sort || SORT_DEFAULT, afield: d.afield || '', album: '', albumName: '', fav: d.fav || '',
 		};
 	}
-	const f = { q: '', type: '', folder: '', from: '', to: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' };
+	const f = { q: '', type: '', folder: '', from: '', to: '', span: '', sort: SORT_DEFAULT, afield: '', album: '', albumName: '', fav: '' };
 	// two columns (1.1.2.32, Jo): on, list put aside, list on the right, the list's share of the width
 	const split = { on: false, max: false, right: false, frac: 0.4, px: 0, keys: 'list', edge: false };   // px: the list's width (1.1.2.55), 0 = 40 % of the window
 	let hist = null;   // search history (js/history.js)
@@ -792,7 +792,7 @@
 
 	function save() {
 		try {
-			localStorage.setItem(STORE_KEY, JSON.stringify({ q: f.q, type: f.type, folder: f.folder, from: f.from, to: f.to, sort: f.sort, afield: f.afield, album: f.album, albumName: f.albumName, fav: f.fav }));
+			localStorage.setItem(STORE_KEY, JSON.stringify({ q: f.q, type: f.type, folder: f.folder, from: f.from, to: f.to, span: f.span, sort: f.sort, afield: f.afield, album: f.album, albumName: f.albumName, fav: f.fav }));
 		} catch (e) {
 			// private mode: not remembered
 		}
@@ -808,6 +808,7 @@
 			f.sort = 'date';   // the order of 1.1.2.8, removed again (1.1.2.9)
 		}
 		f.type = typeOf(kinds(), hiddenKinds());   // "image"/"video" from before 1.1.0.18 → "media"
+		spanTidy();
 	}
 
 
@@ -1002,7 +1003,7 @@
 			}
 		}
 		const qs = new URLSearchParams({
-			q: f.q, type: f.type, folder: f.folder, tag: '', from: f.from, to: f.to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
+			q: f.q, type: f.type, folder: f.folder, tag: '', from: spanRange().from, to: spanRange().to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
 			offset: String(from), limit: String(top ? st.base - from : (keep ? 80 : (qLim || st.limit))), at: keep ? keep.key : '',
 			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
 			children: f.q === '' && f.folder !== '' ? '1' : '',
@@ -1168,7 +1169,7 @@
 	const LAST_KEY = 'fundus.app.last';
 
 	function lastKey() {
-		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.sort, afield(), album(), favMode()]);
+		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode()]);
 	}
 
 	/** On opening: the results of last time right away (fresh ones replace them shortly). */
@@ -4256,7 +4257,7 @@
 	 * list (the favourites), went on with the album it was started from – now with this list.
 	 */
 	function musicQueueHere() {
-		const lk = JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.sort, f.afield, f.album, f.fav]);
+		const lk = JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, f.afield, f.album, f.fav]);
 		if (music.lk !== lk) {
 			shuf.done.clear();   // another list: shuffle starts afresh
 			shuf.back = [];
@@ -4757,6 +4758,90 @@
 	function favMode() {
 		return kinds().includes('pinned') && f.fav === 'only' ? 'only' : '';
 	}
+	/*
+	 * Period (1.1.8.22, Jo): a chip "Period" among the kinds; on, its choices follow it as the music
+	 * tags follow "Music & audio" – "Last 24 h" (number and unit to change), today, yesterday, this
+	 * week, month, year, or "From – to …" with the two date fields. One at a time. A relative one is
+	 * worked out at each search (in this device's time) and stays relative in a saved filter.
+	 * f.span: '' (off), 'last:24h', 'today', 'yesterday', 'week', 'month', 'year', 'range'.
+	 */
+	const SPANS = [['last', 'Last'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['range', 'From – to …']];
+	const LAST_DEFAULT = 'last:24h';
+	const LAST_SECS = { h: 3600, d: 86400, w: 604800 };
+	function spanKind() {
+		return /^last:/.test(f.span || '') ? 'last' : f.span || '';
+	}
+	function spanLast() {
+		const m = /^last:(\d{1,4})([hdw])$/.exec(f.span || '') || /^last:(\d{1,4})([hdw])$/.exec(spanLast.kept || LAST_DEFAULT);
+		return { n: Number(m[1]), u: m[2] };
+	}
+	function unitText(u, n) {
+		if (u === 'h') {
+			return tr('h');
+		}
+		if (u === 'd') {
+			return n === 1 ? tr('day') : tr('days');
+		}
+		return n === 1 ? tr('week') : tr('weeks');
+	}
+	/** The period as the result row shows it. */
+	function spanLabel() {
+		const k = spanKind();
+		if (k === 'last') {
+			const l = spanLast();
+			return tr('Last {n} {unit}', { n: l.n, unit: unitText(l.u, l.n) });
+		}
+		const it = SPANS.find((x) => x[0] === k);
+		return it ? tr(it[1]) : '';
+	}
+	/** From and to for the search: dates for "From – to", moments ("@seconds") for the others. */
+	function spanRange() {
+		const k = spanKind();
+		if (k === 'range') {
+			return { from: f.from || '', to: f.to || '' };
+		}
+		if (!k) {
+			return { from: '', to: '' };
+		}
+		const now = new Date();
+		const at = (d) => '@' + Math.floor(d.getTime() / 1000);
+		const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+		if (k === 'last') {
+			const l = spanLast();
+			return { from: '@' + Math.floor(now.getTime() / 1000 - l.n * LAST_SECS[l.u]), to: '' };
+		}
+		if (k === 'yesterday') {
+			const y = new Date(day0);
+			y.setDate(y.getDate() - 1);
+			return { from: at(y), to: '@' + (Math.floor(day0.getTime() / 1000) - 1) };
+		}
+		if (k === 'week') {
+			const w = new Date(day0);
+			w.setDate(w.getDate() - ((w.getDay() + 6) % 7));   // from Monday
+			return { from: at(w), to: '' };
+		}
+		if (k === 'month') {
+			return { from: at(new Date(now.getFullYear(), now.getMonth(), 1)), to: '' };
+		}
+		if (k === 'year') {
+			return { from: at(new Date(now.getFullYear(), 0, 1)), to: '' };
+		}
+		return { from: at(day0), to: '' };   // today
+	}
+	/** Kept consistent: dates only with "From – to", old filters with dates become "From – to". */
+	function spanTidy() {
+		if (typeof f.span !== 'string' || !/^(|today|yesterday|week|month|year|range|last:\d{1,4}[hdw])$/.test(f.span)) {
+			f.span = '';
+		}
+		if (!f.span && (f.from || f.to)) {
+			f.span = 'range';
+		}
+		if (f.span !== 'range') {
+			f.from = '';
+			f.to = '';
+		}
+	}
+
 	/** The album opened (1.1.0.73) – only while "Music & audio" is chosen. */
 	function album() {
 		return kinds().includes('audio') ? f.album || '' : '';
@@ -4801,7 +4886,8 @@
 	}
 
 	function activeCount() {
-		return kinds().length + hiddenKinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'from', 'to'].filter((k) => f[k] !== '').length;
+		return kinds().length + hiddenKinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + (f.folder !== '' ? 1 : 0)
+			+ (spanKind() === 'range' ? ['from', 'to'].filter((k) => f[k] !== '').length : (f.span ? 1 : 0));
 	}
 
 	function kindLabel(id) {
@@ -4871,11 +4957,21 @@
 			add(f.folder.split('/').filter(Boolean).pop() || '/', () => { f.folder = ''; },
 				'<svg class="fa-chip-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>');
 		}
-		if (f.from) {
-			add(tr('from {date}', { date: shortDate(f.from) }), () => { f.from = ''; });
-		}
-		if (f.to) {
-			add(tr('until {date}', { date: shortDate(f.to) }), () => { f.to = ''; });
+		const clock = '<svg class="fa-chip-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+		if (spanKind() === 'range') {
+			const off = () => {
+				if (!f.from && !f.to) {
+					f.span = '';
+				}
+			};
+			if (f.from) {
+				add(tr('from {date}', { date: shortDate(f.from) }), () => { f.from = ''; off(); }, clock);
+			}
+			if (f.to) {
+				add(tr('until {date}', { date: shortDate(f.to) }), () => { f.to = ''; off(); }, clock);
+			}
+		} else if (f.span) {
+			add(spanLabel(), () => { f.span = ''; }, clock);
 		}
 		// The filter row folds away like the progress pill (1.1.2.76, Jo): folded, one small chip with the
 		// number of filters stands for them; a tap unfolds them again (remembered on this device).
@@ -4955,7 +5051,7 @@
 	 * "Album", "Title") right after "Music & audio" open and close softly with it – buttons made anew on
 	 * every tap could not move.
 	 */
-	const kindBtns = { built: false, byId: {}, af: {}, fav: {} };
+	const kindBtns = { built: false, byId: {}, af: {}, fav: {}, span: {}, period: null, lastN: null, lastU: null };
 	function renderSheet() {
 		const kindBox = $('fa-kinds');
 		if (!kindBtns.built || !kindBox.firstChild) {
@@ -5011,8 +5107,93 @@
 					});
 				}
 			});
+			// "Period" and its choices after the kinds (1.1.8.22, Jo), as the music tags after "Music & audio"
+			const per = document.createElement('button');
+			per.type = 'button';
+			per.className = 'fa-kind fa-period';
+			per.addEventListener('click', () => {
+				if (f.span) {
+					if (spanKind() === 'last') {
+						spanLast.kept = f.span;   // the hours or days typed come back with it
+					}
+					f.span = '';
+				} else {
+					f.span = spanLast.kept || LAST_DEFAULT;   // on: "Last 24 h" chosen at once
+				}
+				spanTidy();
+				sheetChanged();
+			});
+			kindBox.appendChild(per);
+			kindBtns.period = per;
+			SPANS.forEach(([sid]) => {
+				const a = document.createElement(sid === 'last' ? 'div' : 'button');
+				a.className = 'fa-kind fa-afield fa-afield-shut fa-span';
+				if (sid === 'last') {
+					// "Last [24] [h]": the number can be typed, the unit changes with a tap (h → days → weeks)
+					a.classList.add('fa-lastchip');
+					a.setAttribute('role', 'button');
+					const lab = document.createElement('span');
+					lab.className = 'fa-lastlab';
+					const n = document.createElement('input');
+					n.type = 'text';
+					n.inputMode = 'numeric';
+					n.maxLength = 4;
+					n.className = 'fa-lastn';
+					n.setAttribute('aria-label', tr('Number'));
+					const u = document.createElement('button');
+					u.type = 'button';
+					u.className = 'fa-lastu';
+					a.append(lab, n, u);
+					n.addEventListener('input', () => {
+						n.value = n.value.replace(/\D/g, '').slice(0, 4);
+						const v = Number(n.value);
+						if (v > 0) {
+							f.span = 'last:' + v + spanLast().u;
+							spanTidy();
+							sheetChanged();
+						}
+					});
+					n.addEventListener('blur', () => renderSheet());
+					u.addEventListener('click', (e) => {
+						e.stopPropagation();
+						const l = spanLast();
+						f.span = 'last:' + l.n + { h: 'd', d: 'w', w: 'h' }[l.u];
+						spanTidy();
+						sheetChanged();
+					});
+					a.addEventListener('click', (e) => {
+						if (e.target === n || spanKind() === 'last') {
+							if (spanKind() !== 'last') {
+								f.span = 'last:' + spanLast().n + spanLast().u;
+								spanTidy();
+								sheetChanged();
+							}
+							return;
+						}
+						f.span = 'last:' + spanLast().n + spanLast().u;
+						spanTidy();
+						sheetChanged();
+					});
+					kindBtns.lastN = n;
+					kindBtns.lastU = u;
+					kindBtns.lastLab = lab;
+				} else {
+					a.type = 'button';
+					a.addEventListener('click', () => {
+						if (spanKind() === 'last') {
+							spanLast.kept = f.span;
+						}
+						f.span = sid;
+						spanTidy();
+						sheetChanged();
+					});
+				}
+				kindBox.appendChild(a);
+				kindBtns.span[sid] = a;
+			});
 			kindBox.appendChild(resetBtn);   // the last one, pushed to the right edge (1.1.2.39)
 			kindBtns.built = true;
+			Object.values(kindBtns.span).forEach((a) => a.classList.toggle('fa-afield-shut', !f.span));
 			// as it is now, without moving (the sheet just opened)
 			const music = kinds().includes('audio');
 			Object.values(kindBtns.af).forEach((a) => a.classList.toggle('fa-afield-shut', !music));
@@ -5052,6 +5233,31 @@
 			a.tabIndex = favs ? 0 : -1;
 			a.setAttribute('aria-hidden', favs ? 'false' : 'true');
 		});
+		const perOn = !!f.span;
+		kindBtns.period.textContent = tr('Period');
+		kindBtns.period.insertAdjacentHTML('afterbegin', '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>');
+		kindBtns.period.setAttribute('aria-pressed', perOn ? 'true' : 'false');
+		SPANS.forEach(([sid, slabel]) => {
+			const a = kindBtns.span[sid];
+			if (sid === 'last') {
+				const l = spanLast();
+				kindBtns.lastLab.textContent = tr(slabel);
+				if (document.activeElement !== kindBtns.lastN) {
+					kindBtns.lastN.value = String(l.n);
+				}
+				kindBtns.lastU.textContent = unitText(l.u, l.n);
+				kindBtns.lastU.title = tr('Hours, days or weeks');
+				kindBtns.lastN.tabIndex = perOn ? 0 : -1;
+				kindBtns.lastU.tabIndex = perOn ? 0 : -1;
+			} else {
+				a.textContent = tr(slabel);
+				a.tabIndex = perOn ? 0 : -1;
+			}
+			a.setAttribute('aria-pressed', spanKind() === sid ? 'true' : 'false');
+			a.classList.toggle('fa-afield-shut', !perOn);
+			a.setAttribute('aria-hidden', perOn ? 'false' : 'true');
+		});
+		$('fa-dates').hidden = spanKind() !== 'range';
 		const sorts = $('fa-sorts');
 		sorts.textContent = '';
 		SORTS.forEach(([id, label]) => {
@@ -5215,15 +5421,16 @@
 	 */
 	function presetOf(name, withQ) {
 		return { name, type: f.type || '', folder: f.folder || '', sort: sortNow() || SORT_DEFAULT, afield: f.afield || '',
-			fav: f.fav === 'only' ? 'only' : '', from: f.from || '', to: f.to || '', q: withQ ? f.q : '' };
+			fav: f.fav === 'only' ? 'only' : '', from: f.from || '', to: f.to || '', span: f.span || '', q: withQ ? f.q : '' };
 	}
 	function presetOn(p) {
 		const now = presetOf(p.name, p.q !== '');
-		return ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to', 'q'].every((k) => String(p[k] || '') === String(now[k] || ''));
+		return ['type', 'folder', 'sort', 'afield', 'fav', 'from', 'to', 'span', 'q'].every((k) => String(p[k] || '') === String(now[k] || ''));
 	}
 	function presetApply(p) {
 		Object.assign(f, { type: p.type || '', folder: p.folder || '', sort: p.sort || SORT_DEFAULT, afield: p.afield || '',
-			fav: p.fav || '', from: p.from || '', to: p.to || '', album: '', albumName: '' });
+			fav: p.fav || '', from: p.from || '', to: p.to || '', span: p.span || '', album: '', albumName: '' });
+		spanTidy();
 		// the search field takes the saved search, or is emptied (1.1.3.1, Jo)
 		f.q = p.q || '';
 		$('fa-q').value = f.q;
@@ -9256,60 +9463,6 @@
 	 * The share sheet must open right from a tap. When loading took too long for that (iOS),
 	 * the row turns gold – "Send now" – and the next tap opens it.
 	 */
-	/*
-	 * Settings: how long a public link stays valid (1.1.8.19, Jo) – the default for "Send a link →
-	 * Public", where the days can still be chosen for each link. Choices within the admin's limit.
-	 */
-	const LINKDAYS = 'fundus.linkDays';
-	function linkDaysDraw(r) {
-		const row = $('fa-linkdays');
-		try {
-			if (r) {
-				localStorage.setItem(LINKDAYS, JSON.stringify(r));   // shown at once next time, then refreshed
-			}
-		} catch (e) {
-			// private mode: drawn when the server answered
-		}
-		const seg = row.querySelector('.fa-langseg');
-		if (!r || !Array.isArray(r.choices) || !r.choices.length) {
-			row.hidden = true;
-			return;
-		}
-		seg.textContent = '';
-		r.choices.forEach((d) => {
-			const b = document.createElement('button');
-			b.type = 'button';
-			b.setAttribute('role', 'radio');
-			b.dataset.days = String(d);
-			b.textContent = d < 0 ? '∞' : String(d);
-			b.title = d < 0 ? tr('Valid for ever') : (d === 1 ? tr('Valid for 1 day') : tr('Valid for {n} days', { n: d }));
-			b.setAttribute('aria-label', b.title);
-			const on = Number(d) === Number(r.days);
-			b.classList.toggle('fa-on', on);
-			b.setAttribute('aria-checked', on ? 'true' : 'false');
-			seg.appendChild(b);
-		});
-		row.hidden = false;
-	}
-	async function linkDaysUi() {
-		if (!D.uid) {
-			return;
-		}
-		try {
-			const kept = JSON.parse(localStorage.getItem(LINKDAYS) || 'null');
-			if (kept) {
-				linkDaysDraw(kept);
-			}
-		} catch (e) {
-			// nothing kept
-		}
-		try {
-			linkDaysDraw(await api('/api/share/days'));
-		} catch (e) {
-			// offline: the row stays as it was
-		}
-	}
-
 	/** The share list (js/share.js – the same entries as on the Fundus page). */
 	let shareUi = null;
 	function shareList() {
@@ -10378,6 +10531,7 @@
 		});
 		['from', 'to'].forEach((k) => $('fa-' + k).addEventListener('change', () => {
 			f[k] = $('fa-' + k).value;
+			f.span = 'range';
 			sheetChanged(true);
 		}));
 
@@ -10391,7 +10545,6 @@
 			$('fa-acct-who').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
 			authLogShow();
 			openSheet('fa-acct');
-			linkDaysUi();
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
 		// A tap through a sheet's shade onto the music bar (1.1.3.5, Jo: "next" with the settings open):
@@ -10441,17 +10594,6 @@
 		}));
 		themeUi();
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
-		$('fa-linkdays').addEventListener('click', async (e) => {
-			const b = e.target.closest('button[data-days]');
-			if (!b || b.classList.contains('fa-on')) {
-				return;
-			}
-			try {
-				linkDaysDraw(await apiPost('/api/share/days', { days: Number(b.dataset.days) }));
-			} catch (err) {
-				toast(tr('Could not be saved.'));
-			}
-		});
 		langUi();
 
 		// Properties of a Markdown file (js/props.js): button in the viewer's head

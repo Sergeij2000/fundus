@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.21';
+	const VERSION = '1.1.8.22';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -131,6 +131,36 @@
 			say(tr('Could not save the filter'));
 		}
 	}
+	/** The dates a relative period of the app covers now ("last:24h", "today", "week" …); null for none. */
+	function spanDates(span) {
+		const now = new Date();
+		const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+		const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+		const m = /^last:(\d{1,4})([hdw])$/.exec(span);
+		if (m) {
+			return { from: iso(new Date(now.getTime() - Number(m[1]) * { h: 3600000, d: 86400000, w: 604800000 }[m[2]])), to: '' };
+		}
+		if (span === 'today') {
+			return { from: iso(day0), to: '' };
+		}
+		if (span === 'yesterday') {
+			const y = new Date(day0);
+			y.setDate(y.getDate() - 1);
+			return { from: iso(y), to: iso(y) };
+		}
+		if (span === 'week') {
+			const w = new Date(day0);
+			w.setDate(w.getDate() - ((w.getDay() + 6) % 7));
+			return { from: iso(w), to: '' };
+		}
+		if (span === 'month') {
+			return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: '' };
+		}
+		if (span === 'year') {
+			return { from: iso(new Date(now.getFullYear(), 0, 1)), to: '' };
+		}
+		return null;
+	}
 	function presetSetup() {
 		const sel = $('fundus-preset');
 		if (!sel) {
@@ -153,6 +183,12 @@
 					el[k].value = p[k] || (k === 'sort' ? 'date' : '');
 				}
 			});
+			// a period relative to now, saved in the app (1.1.8.22): here as the dates it covers today
+			const sd = spanDates(p.span || '');
+			if (sd) {
+				el.from.value = sd.from;
+				el.to.value = sd.to;
+			}
 			el.q.value = p.q || '';   // the saved search, or emptied (1.1.3.1, Jo)
 			['album', 'albumname'].forEach((k) => {
 				if (el[k]) {
