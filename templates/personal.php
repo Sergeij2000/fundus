@@ -82,6 +82,10 @@ $o = $_['ocr'];
 				<?php } ?>
 			</select><br>
 			<em class="fundus-admin-hint"><?php p($l->t('Switch any time in the mail with “HTML | Text”.')); ?></em></p>
+		<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-days"><?php p($l->t('Only mails of the last … days')); ?></label><br>
+			<!-- the period for mails (1.1.6.1, Jo: a setting of each user, not of the admin) -->
+			<input type="number" id="fundus-mail-days" min="0" max="36500" step="1" inputmode="numeric" value="<?php p(!empty($_['mailDays']) ? (string)$_['mailDays'] : ''); ?>" placeholder="<?php p($l->t('all')); ?>" style="width: 8em"><br>
+			<em class="fundus-admin-hint"><?php p($l->t('Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run.')); ?></em></p>
 		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-mail-images"<?php if (!empty($_['mailImages'])) { ?> checked<?php } ?>><label for="fundus-mail-images"><?php p($l->t('Load pictures from the internet in mails at once')); ?></label><br>
 			<em class="fundus-admin-hint"><?php p($l->t('The sender then learns that you opened the mail (not your device or place – Fundus fetches the pictures). Off: a button in the mail loads them.')); ?></em></p>
 		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-mail-delete"<?php if (!empty($_['mailDelete'])) { ?> checked<?php } ?>><label for="fundus-mail-delete"><?php p($l->t('Mails can be deleted in the Fundus list')); ?></label><br>

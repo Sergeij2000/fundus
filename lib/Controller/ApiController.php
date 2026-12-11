@@ -427,7 +427,11 @@ class ApiController extends Controller {
 		$images = $this->request->getParam('images', null);
 		$view = $this->request->getParam('view', null);
 		$del = $this->request->getParam('delete', null);
-		return $this->mailCall(function ($uid, $mail) use ($images, $view, $del) {
+		$days = $this->request->getParam('days', null);
+		return $this->mailCall(function ($uid, $mail) use ($images, $view, $del, $days) {
+			if ($days !== null) {
+				$mail->setDays($uid, (string)$days);   // only the mails of the last days (1.1.6.1)
+			}
 			if ($del !== null) {
 				$mail->setDeleteAllowed($uid, filter_var($del, FILTER_VALIDATE_BOOLEAN));   // 1.1.2.23
 			}
@@ -437,7 +441,7 @@ class ApiController extends Controller {
 			if ($view !== null) {
 				$mail->setView($uid, (string)$view);   // HTML or text first (1.1.1.131)
 			}
-			return ['images' => $mail->imagesAuto($uid), 'view' => $mail->view($uid), 'delete' => $mail->deleteAllowed($uid)];
+			return ['images' => $mail->imagesAuto($uid), 'view' => $mail->view($uid), 'delete' => $mail->deleteAllowed($uid), 'days' => $mail->days($uid)];
 		});
 	}
 

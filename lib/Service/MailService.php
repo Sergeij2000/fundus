@@ -442,9 +442,9 @@ class MailService {
 			$box = ['id' => (int)$qb->getLastInsertId(), 'top' => 0, 'low' => 0];
 		}
 		$boxId = (int)$box['id'];
-		// with a period set by the admin (1.1.5.1) only the mails of the last days: older ones count as
-		// gone and leave the index just below
-		$days = $this->days();
+		// with a period set by the user (personal settings, 1.1.6.1) only the mails of the last days:
+		// older ones count as gone and leave the index just below
+		$days = $this->days((string)$a['user_id']);
 		$uids = $info['exists'] > 0 ? $c->allUids($days > 0 ? time() - $days * 86400 : 0) : [];
 		// what the index has of this folder: gone from the server → out of the index
 		$known = $this->knownUids($boxId);
@@ -800,9 +800,17 @@ class MailService {
 		$qb->delete('fundus_mail_box')->where($qb->expr()->eq('id', $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT)))->executeStatement();
 	}
 
-	/** The admin's period for mails in days (1.1.5.1); 0 = all. */
-	public function days(): int {
-		return max(0, min(36500, (int)$this->config->getAppValue('fundus', 'mail_days', '0')));
+	/** The user's period for mails in days (personal settings, 1.1.6.1; was the admin's in 1.1.5.1); 0 = all. */
+	public function days(string $uid): int {
+		return max(0, min(36500, (int)$this->config->getUserValue($uid, 'fundus', 'mail_days', '0')));
+	}
+
+	public function setDays(string $uid, string $d): void {
+		$d = trim($d);
+		if ($d !== '' && !preg_match('/^\d{1,5}$/', $d)) {
+			throw new \InvalidArgumentException('invalid days');
+		}
+		$this->config->setUserValue($uid, 'fundus', 'mail_days', (string)min(36500, (int)$d));
 	}
 
 	/**

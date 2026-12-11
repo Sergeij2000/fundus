@@ -907,6 +907,9 @@ OC.L10N.register(
     "Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run. Switching e-mail off removes all mails from the index – the mailboxes stay as they are." : "Leer: alle Mails. Ältere Mails werden nicht abgeholt; schon erfasste verlassen den Index beim nächsten Mail-Durchlauf. Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind.",
     "Switch e-mail off? All mails leave the Fundus index. The mailboxes stay as they are; switched on again, the mails are fetched anew." : "E-Mail ausschalten? Alle Mails werden aus dem Fundus-Index entfernt. Die Postfächer bleiben, wie sie sind; wieder eingeschaltet, werden die Mails neu abgeholt.",
     "Enter a number of days, or leave it empty for all mails." : "Eine Anzahl Tage eingeben – oder leer lassen für alle Mails.",
-    "Show or hide the mail head" : "Mail-Kopf ein- oder ausklappen"
+    "Show or hide the mail head" : "Mail-Kopf ein- oder ausklappen",
+    "Empty: all mails. Older mails are not fetched; those already in the index leave it at the next mail run." : "Leer: alle Mails. Ältere Mails werden nicht abgeholt; schon erfasste verlassen den Index beim nächsten Mail-Abruf.",
+    "takes effect at the next mail run" : "wirkt beim nächsten Mail-Abruf",
+    "Switching e-mail off removes all mails from the index – the mailboxes stay as they are." : "Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind."
     },
 "nplurals=2; plural=(n != 1);");

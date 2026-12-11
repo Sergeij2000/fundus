@@ -642,6 +642,24 @@
 				msg.textContent = t('Could not be saved.');
 			}
 		});
+		// only the mails of the last days (1.1.6.1): saved when the field is left or Enter
+		const days = document.getElementById('fundus-mail-days');
+		days.dataset.saved = days.value;
+		days.addEventListener('change', async () => {
+			if (days.value === days.dataset.saved) {
+				return;
+			}
+			msg.textContent = t('Saving …');
+			try {
+				const back = await call('prefs', { days: days.value.trim() });
+				days.value = back.days > 0 ? String(back.days) : '';
+				days.dataset.saved = days.value;
+				msg.textContent = t('Saved') + ' – ' + t('takes effect at the next mail run');
+			} catch (e) {
+				days.value = days.dataset.saved;
+				msg.textContent = t('Enter a number of days, or leave it empty for all mails.');
+			}
+		});
 		document.getElementById('fundus-mail-add').addEventListener('click', () => openForm(null));
 		document.getElementById('fundus-mail-cancel').addEventListener('click', () => {
 			form.hidden = true;

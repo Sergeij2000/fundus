@@ -232,7 +232,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ### Setting up
 
-- An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”. There they can also keep only the mails of the last days (e.g. 365); older ones leave the index at the next mail run. Switching e-mail off removes all mails from the index – the mailboxes are not touched, the accounts stay set up.
+- An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”. Switching e-mail off removes all mails from the index – the mailboxes are not touched, the accounts stay set up.
 - You add your account in Nextcloud's personal settings under “Fundus”: **Add account**, enter IMAP server, user name and password, then **Fetch folder list**. Fundus shows your folders; inbox and sent mails are chosen. **Save**.
 - Gmail and iCloud need an app password (create it at the provider). Microsoft accounts (Outlook.com, Office 365) do not work yet.
 - The password is stored encrypted and never shown again.
@@ -243,6 +243,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 - For large mailboxes the first run takes a while; the progress display shows a row “E-mail”, the settings show how far each account is. After that Fundus fetches new mails every 5 minutes.
 - Delete a mail in your mail program and it leaves Fundus too. Open a mail in Fundus and it counts as read on the mail server too – as in a mail program. Mails not read yet carry a small orange dot at the top right of their card; it goes once you open the mail. Read it in another mail program and it goes at the next sync. Otherwise Fundus changes something on the mail server only when you delete a mail or move it to the spam folder.
 - Removing an account takes all its mails out of the index.
+- **Only mails of the last … days** (personal settings, below your accounts): e.g. 365 – Fundus does not fetch older mails, and those already in the index leave it at the next mail run. Empty: all mails.
 
 ### Searching and reading
 

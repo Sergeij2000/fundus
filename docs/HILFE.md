@@ -232,7 +232,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 
 ### Einrichten
 
-- Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“. Dort kann er auch festlegen, dass nur die Mails der letzten Tage erfasst werden (z. B. 365); ältere verlassen den Index beim nächsten Mail-Durchlauf. Schaltet er E-Mail aus, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben unberührt, die Konten bleiben eingerichtet.
+- Ein Administrator erlaubt E-Mail-Konten in den Nextcloud-Verwaltungseinstellungen unter „Fundus“. Schaltet er E-Mail aus, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben unberührt, die Konten bleiben eingerichtet.
 - Du richtest dein Konto in den persönlichen Einstellungen von Nextcloud unter „Fundus“ ein: **Konto hinzufügen**, IMAP-Server, Benutzername und Passwort eintragen, dann **Ordnerliste abrufen**. Fundus zeigt deine Ordner; Posteingang und Gesendet sind vorgewählt. **Speichern**.
 - Für Gmail und iCloud brauchst du ein App-Passwort (beim Anbieter erzeugen). Konten von Microsoft (Outlook.com, Office 365) gehen noch nicht.
 - Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.
@@ -243,6 +243,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 - Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails.
 - Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Öffnest du eine Mail in Fundus, gilt sie auch auf dem Mailserver als gelesen – wie in einem Mailprogramm. Noch ungelesene Mails tragen in der Liste einen kleinen orangen Punkt rechts oben in der Karte; er verschwindet, sobald du die Mail öffnest. Liest du sie in einem anderen Mailprogramm, verschwindet er beim nächsten Abgleich. Sonst ändert Fundus am Mailserver nur etwas, wenn du eine Mail löschst oder in den Spam-Ordner schiebst.
 - Ein Konto entfernen nimmt alle seine Mails aus dem Index.
+- **Nur Mails der letzten … Tage** (persönliche Einstellungen, unter deinen Konten): z. B. 365 – ältere Mails holt Fundus nicht ab, schon erfasste verlassen den Index beim nächsten Mail-Abruf. Leer: alle Mails.
 
 ### Suchen und lesen
 
