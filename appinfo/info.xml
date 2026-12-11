@@ -25,9 +25,8 @@ Fundus reads your files in the background and builds a private search index for 
 2. Install the page as an app: in Chrome/Edge via the install icon in the address bar, in Safari on the Mac via *File → Add to Dock*, on iPhone/iPad via Share → *Add to Home Screen*.
 3. Open the settings with the gear button at the top left.
 4. Under **Manage Fundus+**, add the bookmark (browsers) or the Apple shortcut (iPhone/iPad) to collect pages and files.
-5. Questions? The help is in the settings (question mark).
-
-Text recognition and automatic updates come with the installer from the [GitHub releases](https://github.com/Sergeij2000/fundus/releases).
+5. The App Store version comes without text recognition (OCR) for scanned PDFs. For it, download the installer from the [GitHub releases](https://github.com/Sergeij2000/fundus/releases) and run it directly on the server (administrator rights needed).
+6. Questions? The help is in the settings dialog.
 
 *Fundus was created with the help of Anthropic Claude Opus 5.5.*
     ]]></description>
@@ -51,13 +50,12 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
 2. Die Seite als App installieren: in Chrome/Edge über das Installations-Symbol in der Adressleiste, in Safari auf dem Mac über *Ablage → Zum Dock hinzufügen*, auf iPhone/iPad über Teilen → *Zum Home-Bildschirm*.
 3. Die Einstellungen über das Zahnrad oben links öffnen.
 4. Unter **Fundus+ verwalten** das Lesezeichen (Browser) oder den Apple-Kurzbefehl (iPhone/iPad) hinzufügen, um Seiten und Dateien zu erfassen.
-5. Fragen? Die Hilfe ist in den Einstellungen (Fragezeichen).
-
-Texterkennung und automatische Updates bringt der Installer aus den [GitHub-Releases](https://github.com/Sergeij2000/fundus/releases) mit.
+5. Die App-Store-Version enthält keine Texterkennung (OCR) für gescannte PDFs. Dafür den Installer aus den [GitHub-Releases](https://github.com/Sergeij2000/fundus/releases) herunterladen und direkt auf dem Server ausführen (Administratorrechte nötig).
+6. Fragen? Die Hilfe befindet sich im Einstellungsdialog.
 
 *Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.*
     ]]></description>
-    <version>1.1.7.3</version>
+    <version>1.1.8.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
