@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.13';
+	const VERSION = '1.1.8.14';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6096,6 +6096,7 @@
 			if (P.spinOff) {
 				P.spinOff();   // the first page is there
 				P.spinOff = null;
+				primeShown(800);   // the PDF is loaded now: its printout can be laid out
 			}
 		} catch (e) {
 			// cancelled (scrolled away or closed) – drawn again when it comes back
@@ -7122,8 +7123,24 @@
 		}
 	}
 
+	/**
+	 * Cmd/Ctrl+P on a computer (1.1.8.14): the printout of the document shown laid out a moment after
+	 * it is there, so the keys open the print dialog at once (js/share.js prime).
+	 */
+	let primeT = 0;
+	function primeShown(ms) {
+		clearTimeout(primeT);
+		primeT = setTimeout(() => {
+			const ui = shareList();
+			if (ui && ui.prime) {
+				ui.prime($('fa-viewer').hidden ? null : viewer.hit);
+			}
+		}, ms);
+	}
+
 	function openViewer(h, mode, noPush) {
 		closeListSheets();
+		primeShown(1500);
 		viewer.mmPos = null;   // a place to go back to is set again after opening (viewerPosSet)
 		keep.place = null;
 		keep.mm = null;
@@ -8789,6 +8806,10 @@
 	});
 
 	function closeViewerNow() {
+		clearTimeout(primeT);   // nothing shown: the laid-out printout goes
+		if (shareUi && shareUi.prime) {
+			shareUi.prime(null);
+		}
 		clearTimeout(headFade.t);
 		document.querySelector('.fa-viewer-head').classList.remove('fa-head-faded');
 		const wasPlayer = viewer.mode === 'audio' ? viewer.hit : null;   // the song shown in the player

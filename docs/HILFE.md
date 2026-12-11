@@ -283,7 +283,7 @@ Fundus durchsucht auf Wunsch auch deine Mails – Postfächer bei GMX, web.de, T
 | **Leertaste** | ein Video oder Musik starten oder anhalten |
 | **Medientasten** | bei einem Video oder einer Tondatei: Start/Pause; ⏮ an den Anfang, nochmal: voriger Eintrag; ⏭ nächster Eintrag (bei Fotos ohne Wirkung) |
 | **⌘F / Strg+F** | in der Liste: ins Suchfeld; in einer Datei: im Text suchen |
-| **⌘P / Strg+P** | die geöffnete Datei drucken |
+| **⌘P / Strg+P** | die geöffnete Datei drucken – der Druckdialog kommt sofort (PDF, Bild, Mail; ein Clip wird erst vorbereitet) |
 
 <a id="fh-install"></a>
 

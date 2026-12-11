@@ -283,7 +283,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 | **Space** | play or pause a video or music |
 | **Media keys** | with a video or sound file: play/pause; ⏮ to the start, again: the previous one; ⏭ the next one (no effect with photos) |
 | **⌘F / Ctrl+F** | in the list: to the search field; in a file: search the text |
-| **⌘P / Ctrl+P** | print the open file |
+| **⌘P / Ctrl+P** | print the open file – the print dialog comes at once (PDF, picture, mail; a clip is laid out first) |
 
 <a id="fh-install"></a>
 

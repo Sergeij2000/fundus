@@ -428,7 +428,7 @@
 			if (P.want) {
 				P.want(file);
 			}
-			if (!IOS && canPrint(h) && !rows.print.b.hidden) {
+			if (!IOS && canPrint(h) && !rows.print.b.hidden && !(primed && primed.k === keyOf(h))) {
 				preparePrint(h, seq, file, P);
 			}
 		}
@@ -811,7 +811,8 @@
 		}
 
 		/** A PDF as pictures of its pages (about 150 dpi), one after the other – the memory goes back page by page. */
-		async function pdfPages(file, seq, maxPages) {
+		async function pdfPages(file, seq, maxPages, quiet) {
+			const alive = typeof seq === 'function' ? seq : () => seq === st.seq;
 			const lib = await pdfjs();
 			const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
 			const out = [];
@@ -820,10 +821,12 @@
 					return null;   // too many to lay out ahead: when asked
 				}
 				for (let i = 1; i <= doc.numPages; i++) {
-					if (seq !== st.seq) {
+					if (!alive()) {
 						return null;
 					}
-					row('print', tr('Preparing … {p}', { p: i + ' / ' + doc.numPages }), null, false, true);
+					if (!quiet) {
+						row('print', tr('Preparing … {p}', { p: i + ' / ' + doc.numPages }), null, false, true);
+					}
 					const page = await doc.getPage(i);
 					const vp = page.getViewport({ scale: 150 / 72 });
 					const c = document.createElement('canvas');
@@ -856,10 +859,12 @@
 		}
 
 		/** The page to print, made ready: { html, urls } (urls: pictures to give back afterwards). */
-		async function printable(h, seq, ready, ahead) {
+		async function printable(h, seq, ready, ahead, quiet) {
 			const n = h.name || '';
 			if (isMail(h)) {
-				row('print', tr('Preparing …'), null, false, true);
+				if (!quiet) {
+					row('print', tr('Preparing …'), null, false, true);
+				}
 				const r = await o.mailPage(h);
 				return { html: r.html, urls: [] };
 			}
@@ -868,7 +873,7 @@
 				if (!file) {
 					return null;
 				}
-				const pics = await pdfPages(file, seq, ahead ? PRINT_PAGES : 0);
+				const pics = await pdfPages(file, seq, ahead ? PRINT_PAGES : 0, quiet);
 				return pics && { html: picturesPage(h.title || n, pics), urls: pics.map((p) => p.url) };
 			}
 			if (IMG.test(n)) {
@@ -923,6 +928,7 @@
 			await picturesReady({ images: root.querySelectorAll ? root.querySelectorAll('img') : [] });
 			return {
 				drop,
+				ok: () => host.isConnected,
 				print() {
 					const after = () => {
 						window.removeEventListener('afterprint', after);
@@ -933,6 +939,68 @@
 					setTimeout(drop, 300000);   // no afterprint (older browsers)
 				},
 			};
+		}
+
+		/*
+		 * Cmd/Ctrl+P on a computer (1.1.8.14, Jo): the printout of the document shown is laid out a moment
+		 * after it opened, so the keys open the print dialog at once – Safari would ask "This website is
+		 * trying to print" for one laid out only after the keys. PDFs from the viewer (up to 40 pages),
+		 * pictures and mails; a clip is laid out when asked (it may still be edited).
+		 */
+		let primed = null;
+		const keyOf = (h) => (h ? String(h.fileId || h.url || h.name || '') + '@' + String(h.mtime || '') : '');
+		function dropPrimed() {
+			if (primed && primed.pr) {
+				primed.pr.drop();
+			}
+			primed = null;
+		}
+		async function prime(h) {
+			const fine = !window.matchMedia || window.matchMedia('(pointer: fine)').matches;
+			if (IOS || !fine || !h || !canPrint(h) || (!isMail(h) && !PDF.test(h.name || '') && !IMG.test(h.name || ''))) {
+				dropPrimed();
+				return;
+			}
+			const k = keyOf(h);
+			if (primed && primed.k === k) {
+				return;
+			}
+			dropPrimed();
+			const me = primed = { k, pr: null };
+			const alive = () => primed === me;
+			try {
+				let file = null;
+				if (PDF.test(h.name || '')) {
+					const d = o.pdfData ? await o.pdfData(h) : null;
+					if (!d) {
+						if (alive()) {
+							primed = null;   // not loaded in the viewer yet: asked again once it is
+						}
+						return;
+					}
+					file = new File([d], h.name, { type: 'application/pdf' });
+				}
+				const r = await printable(h, alive, file, true, true);
+				if (!r || !alive()) {
+					if (r) {
+						r.urls.forEach((u) => URL.revokeObjectURL(u));
+					}
+					if (alive()) {
+						primed = null;
+					}
+					return;
+				}
+				const pr = await printRoot(r);
+				if (!alive()) {
+					pr.drop();
+					return;
+				}
+				me.pr = pr;
+			} catch (e) {
+				if (alive()) {
+					primed = null;
+				}
+			}
 		}
 
 		/**
@@ -953,6 +1021,15 @@
 				} else {
 					shareApple();
 				}
+				return;
+			}
+			if (primed && primed.pr && primed.k === keyOf(h) && primed.pr.ok()) {
+				// laid out ahead (Cmd/Ctrl+P, or the share list): the dialog at once – laid out again after
+				const pr = primed.pr;
+				primed = null;
+				close();
+				pr.print();
+				setTimeout(() => prime(h), 1500);
 				return;
 			}
 			if (st.prep && st.prep.print) {
@@ -1029,6 +1106,6 @@
 			}, true);
 		}
 
-		return { show, reset, print: (h) => { st.h = h; reset(); print(h); }, canPrint, printKeys };
+		return { show, reset, print: (h) => { st.h = h; reset(); print(h); }, canPrint, printKeys, prime };
 	};
 }());

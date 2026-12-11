@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.14 — 2026-12-11
+
+- Cmd+P / Ctrl+P on a computer opens the print dialog at once for the document shown: its printout (PDF from the viewer up to 40 pages, picture, mail) is laid out a moment after it opened, in Fundus' own page – no waiting, and Safari no longer asks "This website is trying to print". A clip is laid out when asked (it may still be edited).
+
 ## 1.1.8.13 — 2026-12-11
 
 - One column ↔ two columns (iPad turned, window made wider or narrower) glides, as switching the list's side does: going to two columns the viewer's side slides in from its edge (an open document slides from full width to its place, uncovering the list); going back to one column an open document widens over the list, else the list widens to the full window. Not with "reduce motion".
