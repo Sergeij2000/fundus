@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.9.2';
+	const VERSION = '1.1.9.3';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1091,6 +1091,22 @@
 	} catch (e) {
 		// nothing kept
 	}
+	/*
+	 * "Best match" learns from the user's habits (1.1.9.3, as in the app): a file opened and not left
+	 * again within 3 seconds (no other hit opened meanwhile) counts, with the search words it was found by.
+	 */
+	const learnT = { t: 0 };
+	function learnSoon(h) {
+		clearTimeout(learnT.t);
+		if (!h || !(h.fileId > 0) || h.type === 'folder' || h.type === 'album') {
+			return;
+		}
+		const q = el.q.value.trim();
+		learnT.t = setTimeout(() => {
+			api('/api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: h.fileId, q }) }).catch(() => {});
+		}, 3000);
+	}
+
 	function markLast(path) {
 		if (!path) {
 			return;
@@ -1317,6 +1333,7 @@
 			if (hist) {
 				hist.remember(el.q.value);
 			}
+			learnSoon(h);
 		});
 		const mm = minimarkHref(h);
 		if (h.type === 'album') {

@@ -378,6 +378,20 @@ class SearchService {
 
 		$this->lap('words');
 		$this->timing['n_cand'] = count($scores);
+		// "Best match" learns from the user's habits (1.1.9.3, Jo): what is opened often, and what was
+		// opened after these words, moves up – at most twice its score, among the hits only
+		if ($sort === 'score' && $words !== [] && $scores !== []) {
+			try {
+				foreach (\OCP\Server::get(LearnService::class)->factors($uid, (string)($p['q'] ?? '')) as $id => $fac) {
+					if (isset($scores[$id])) {
+						$scores[$id] = (int)round($scores[$id] * $fac);
+					}
+				}
+			} catch (\Throwable $e) {
+				// nothing learnt then
+			}
+			$this->lap('learn');
+		}
 		arsort($scores);
 		// an album's songs and the list of all albums are never cut off
 		if (count($scores) > self::MAX_CANDIDATES) {

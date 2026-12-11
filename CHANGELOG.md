@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.9.3 — 2026-12-11
+
+- "Best match" learns from the user's habits (Jo: choices – adds to the ranking, invisible, fades by half in a quarter of a year), only with this order: a file opened often moves up in every search it matches (up to +50 %); files opened after certain search words (word stems, "nearly the same" words count too) come up together when those words are searched again (up to +100 %); together at most twice its score, among the matching files only – hits with the words in name or title stay in front. Only a file open for 3 seconds counts (app: shown in the viewer; Fundus page: no other hit opened within 3 s). Kept per user on the server (all devices); "Clear history" clears it. New: LearnService, POST /api/learn. Help updated.
+- App Store pictures under new names (store-1 … store-4) – the store takes them with the next store version.
+
 ## 1.1.9.2 — 2026-12-11
 
 - App Store pictures: the other three replaced too (Jo) – the filter on the iPhone, the player with the list on the left and a file with the list on the right on the iPad; same file names, so the store shows them without a new store version.

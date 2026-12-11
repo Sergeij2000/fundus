@@ -203,7 +203,21 @@ class ApiController extends Controller {
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
+		if ($all === '1') {
+			\OCP\Server::get(\OCA\Fundus\Service\LearnService::class)->clear($uid);   // what was learnt goes with it (1.1.9.3)
+		}
 		return new JSONResponse(['items' => $this->history->remove($uid, $all === '1' ? null : $q)]);
+	}
+
+	/** A file was opened for a few seconds after the search q (1.1.9.3): "Best match" learns from it. */
+	#[NoAdminRequired]
+	public function learn(int $fileId = 0, string $q = ''): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		\OCP\Server::get(\OCA\Fundus\Service\LearnService::class)->record($uid, $fileId, mb_substr($q, 0, 300));
+		return new JSONResponse(['ok' => true]);
 	}
 
 	/** Public link to one file: read only, no password, valid for $days (0: the user's default). */

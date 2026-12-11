@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.9.2';
+	const VERSION = '1.1.9.3';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -486,6 +486,25 @@
 	 * Jo) – not while it is shown, but as soon as another entry opens or the viewer closes.
 	 */
 	const readOut = new Set();
+
+	/*
+	 * "Best match" learns from the user's habits (1.1.9.3, Jo): a file shown in the viewer for 3 seconds
+	 * counts as opened, with the search words it was found by (the server keeps it: LearnService).
+	 * Paging through quickly or closing at once does not count.
+	 */
+	let learnT = 0;
+	function learnSoon(h) {
+		clearTimeout(learnT);
+		if (!h || !(h.fileId > 0) || h.type === 'folder' || h.type === 'album' || !D.uid) {
+			return;
+		}
+		const q = f.q || '';
+		learnT = setTimeout(() => {
+			if (viewer.hit && viewer.hit.fileId === h.fileId && !$('fa-viewer').hidden) {
+				apiPost('/api/learn', { fileId: h.fileId, q }).catch(() => {});
+			}
+		}, 3000);
+	}
 	function unreadMails() {
 		const k = kinds();
 		return k.includes('unread') && k.includes('mail');
@@ -7446,6 +7465,7 @@
 		closePdf();
 		findReset();
 		readOutFlush(Number(h.fileId));   // a mail read before this one leaves the list of unread mails
+		learnSoon(h);
 		viewer.hit = h;
 		markLast(h.path);   // paging through pictures: the one seen last stays marked
 		$('fa-viewer-gone').hidden = true;
@@ -9099,6 +9119,7 @@
 
 	function closeViewerNow() {
 		readOutFlush(-1);   // the mail read just now leaves the list of unread mails
+		clearTimeout(learnT);   // closed within the 3 seconds: not counted
 		clearTimeout(primeT);   // nothing shown: the laid-out printout goes
 		if (shareUi && shareUi.prime) {
 			shareUi.prime(null);
