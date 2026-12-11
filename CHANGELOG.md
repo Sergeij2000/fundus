@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.13 — 2026-12-11
+
+- One column ↔ two columns (iPad turned, window made wider or narrower) glides, as switching the list's side does: going to two columns the viewer's side slides in from its edge (an open document slides from full width to its place, uncovering the list); going back to one column an open document widens over the list, else the list widens to the full window. Not with "reduce motion".
+
 ## 1.1.8.12 — 2026-12-11
 
 - Share list (Jo: choice A): the file is made ready as the list opens – a PDF straight from the viewer (not loaded again), other files up to 60 MB fetched at once, a mail or clip made into its web page. Every entry works on the first tap: no gold "Print now" / "Send now" in between, and Safari on the Mac no longer asks "This website is trying to print" (the printout is laid out in Fundus' own page, not in a hidden frame).

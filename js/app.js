@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.12';
+	const VERSION = '1.1.8.13';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2009,6 +2009,50 @@
 		});
 	}
 
+	/*
+	 * One column ↔ two columns (1.1.8.13, Jo: "gliding, as when the list changes sides"): the viewer's
+	 * side slides in from its edge or out over the list, the list widens or narrows softly. Measured
+	 * before and after the change; a part that shows in both glides from its old place (or is uncovered
+	 * from its old width), a part that comes slides in from the viewer's edge.
+	 */
+	function splitMorph(change) {
+		const Q = ['.fa-main', '#fa-viewer', '#fa-split-empty', '#fa-split-bar'];
+		const vis = (el) => el && !el.hidden && el.getClientRects().length && getComputedStyle(el).display !== 'none';
+		const els = Q.map((q) => document.querySelector(q));
+		const before = els.map((el) => (vis(el) ? el.getBoundingClientRect() : null));
+		change();
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) {
+			return;
+		}
+		const after = els.map((el) => (vis(el) ? el.getBoundingClientRect() : null));
+		const W = window.innerWidth;
+		// the viewer's side now (two columns): the edge new parts come in from
+		const side = after[1] || after[2];
+		const fromDx = side ? (split.right ? -side.right : W - side.left) : 0;
+		const opt = { duration: 380, easing: 'cubic-bezier(.22, .8, .24, 1)' };
+		els.forEach((el, i) => {
+			const r0 = before[i];
+			const r1 = after[i];
+			if (!r1) {
+				return;
+			}
+			if (!r0) {
+				if (fromDx && (i === 2 || i === 3)) {
+					el.animate([{ transform: 'translateX(' + fromDx + 'px)' }, { transform: 'translateX(0)' }], opt);
+				}
+				return;
+			}
+			if (r1.width > r0.width + 1) {
+				// wider now: uncovered from its old width
+				const l = Math.max(0, r0.left - r1.left);
+				const r = Math.max(0, r1.right - r0.right);
+				el.animate([{ clipPath: 'inset(0 ' + r + 'px 0 ' + l + 'px)' }, { clipPath: 'inset(0 0 0 0)' }], opt);
+			} else if (Math.abs(r0.left - r1.left) > 1) {
+				el.animate([{ transform: 'translateX(' + (r0.left - r1.left) + 'px)' }, { transform: 'translateX(0)' }], opt);
+			}
+		});
+	}
+
 	function splitLayout() {
 		const b = document.body.classList;
 		b.toggle('fa-split', split.on);
@@ -2060,7 +2104,7 @@
 					nav.viewerLen = history.length;
 				}
 			}
-			splitLayout();
+			splitMorph(splitLayout);
 			miniDraw();
 			viewerBackIcon();
 			if (want) {
