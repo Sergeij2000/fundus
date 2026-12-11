@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.7.0 — 2026-12-11
+
+- Store version 1.1.7: "Only mails of the last … days" is a setting of each user (personal settings), no longer of the admin.
+
 ## 1.1.6.1 — 2026-12-11
 
 - "Only mails of the last … days" moved from the admin page to each user's personal settings (below the mail accounts) – every user decides for their own mails. A value set on the admin page in 1.1.5.1–1.1.6.0 no longer counts.
