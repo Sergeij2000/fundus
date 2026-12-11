@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.5.1';
+	const VERSION = '1.1.5.2';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1182,8 +1182,12 @@
 				window.FundusMail.read(h.fileId, [h]);   // opened = read: its dot goes (1.1.2.80)
 			}
 			mailView.data = m;
-			const headMarks = () => [...body.querySelectorAll('.fx-mail-head .fx-mail-subject, .fx-mail-head .fx-mail-meta')]
-				.flatMap((r) => window.FundusMarks.dom(r, state.words.concat(h.marks || [])));
+			const headMarks = () => {
+				const found = [...body.querySelectorAll('.fx-mail-head .fx-mail-subject, .fx-mail-head .fx-mail-meta')]
+					.flatMap((r) => window.FundusMarks.dom(r, state.words.concat(h.marks || [])));
+				window.FundusMail.openHead(body);   // a word in a folded head: it opens (1.1.5.2)
+				return found;
+			};
 			const show = () => (mailView.shown = h, window.FundusMail.render(body, m, tr, {
 				preferText: state.words.length > 0,   // search words: the text, where they are marked
 				attachmentUrl: (id, part) => window.OC.generateUrl('/apps/fundus/api/mail/attachment') + '?id=' + id + '&part=' + encodeURIComponent(part),

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.5.2 — 2026-12-11
+
+- Mail view (app and Nextcloud page): the head folds – arrow next to the subject or a tap on the subject; folded, one line with sender and date stays. The choice is kept for all mails; a search word in a folded head opens it.
+
 ## 1.1.5.1 — 2026-12-11
 
 - Admin page, e-mail: switching e-mail off removes every mail from the index at once (asked first; the accounts stay, the mailboxes are not touched; switched on again, the mails are fetched anew).

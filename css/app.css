@@ -2333,6 +2333,21 @@ span.fx-mail-pill { cursor: default; }
 .fa-ptr.fa-ptr-armed span { opacity: 1; }
 .fa-ptr.fa-ptr-busy span { opacity: 1; animation: fa-spin .8s linear infinite; }
 
+/* The mail head folds (1.1.5.2, Jo): subject with an arrow; folded only a short line (sender · date) */
+.fx-mail-top { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.fx-mail-top .fx-mail-subject { flex: 1; min-width: 0; }
+.fx-mail-fold { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; margin: -3px -6px 0 0; padding: 0;
+	border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .6; cursor: pointer; box-shadow: none; }
+.fx-mail-fold:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+.fx-mail-fold .fx-mail-ico { transition: transform .2s ease; transform: rotate(180deg); }
+.fx-mail-head.fx-folded .fx-mail-fold .fx-mail-ico { transform: rotate(0deg); }
+.fx-mail-sum { display: none; font-size: .92em; opacity: .7; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-mail-head.fx-folded .fx-mail-sum { display: block; }
+.fx-mail-head.fx-folded .fx-mail-meta { display: none; }
+#fundus-mail .fx-mail-head.fx-folded .fx-mail-meta { display: none; }
+#fundus-mail .fx-mail-fold { min-height: 0; height: 30px; width: 30px; margin: -3px -6px 0 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+@media (prefers-reduced-motion: reduce) { .fx-mail-fold .fx-mail-ico { transition: none; } }
+
 /* found words in a mail's head (1.1.2.14) */
 .fx-mail-head mark.fx-dm { background: rgba(255, 213, 0, .5); color: inherit; border-radius: 2px; padding: 0 1px; }
 

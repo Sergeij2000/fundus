@@ -614,6 +614,7 @@
 	// outlined icons as in the viewer bar (1.1.1.127): paper clip, picture
 	const MAIL_ICONS = {
 		clip: '<path d="M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
+		chevron: '<path d="M6 9l6 6 6-6"/>',
 		picture: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="M21 15.5l-4.6-4.6a1.6 1.6 0 0 0-2.3 0L5.5 19.5"/>',
 	};
 	const mailIcon = (name, size) => {
@@ -635,6 +636,21 @@
 	const FundusMail = window.FundusMail = {
 		/** An outlined icon (clip, picture) – also for the lists: a mail with attachments. */
 		icon: mailIcon,
+		/**
+		 * A word found in a folded head (1.1.5.2): the head opens, so the mark is in sight. Called by the
+		 * find code of the app and of the Nextcloud page after marking the head.
+		 */
+		openHead(root) {
+			(root || document).querySelectorAll('.fx-mail-head.fx-folded').forEach((h) => {
+				if (h.querySelector('.fx-mail-meta mark')) {
+					h.classList.remove('fx-folded');
+					const b = h.querySelector('.fx-mail-fold');
+					if (b) {
+						b.setAttribute('aria-expanded', 'true');
+					}
+				}
+			});
+		},
 		/**
 		 * The dot of a mail not read yet (1.1.2.80, Jo): orange as MiniMark's "changed" dot, top right in its
 		 * card – both lists. null for a read mail.
@@ -673,7 +689,43 @@
 			const who = (list) => (list || []).map((a) => (a.name ? a.name + ' <' + a.mail + '>' : a.mail)).join(', ');
 			const wrap = el('div', 'fx-mail');
 			const head = el('div', 'fx-mail-head');
-			head.appendChild(el('h2', 'fx-mail-subject', m.subject || '–'));
+			// The head folds (1.1.5.2, Jo): subject and a short line (sender · date) stay; recipients, copy
+			// and account show when open. Tap the subject line or the arrow; the choice is kept for every
+			// mail (this browser).
+			const FOLD_KEY = 'fundus.mail.headFolded';
+			let folded = false;
+			try {
+				folded = localStorage.getItem(FOLD_KEY) === '1';
+			} catch (e) { /* private mode */ }
+			const top = el('div', 'fx-mail-top');
+			top.appendChild(el('h2', 'fx-mail-subject', m.subject || '–'));
+			const fold = el('button', 'fx-mail-fold');
+			fold.type = 'button';
+			fold.title = tr('Show or hide the mail head');
+			fold.setAttribute('aria-label', fold.title);
+			fold.appendChild(mailIcon('chevron', 18));
+			top.appendChild(fold);
+			head.appendChild(top);
+			const setFold = (on, keep) => {
+				head.classList.toggle('fx-folded', on);
+				fold.setAttribute('aria-expanded', on ? 'false' : 'true');
+				if (keep) {
+					try {
+						localStorage.setItem(FOLD_KEY, on ? '1' : '0');
+					} catch (e) { /* private mode */ }
+				}
+			};
+			top.addEventListener('click', (e) => {
+				if (window.getSelection && String(window.getSelection()).length && e.target !== fold && !fold.contains(e.target)) {
+					return;   // selecting the subject to copy it does not fold
+				}
+				setFold(!head.classList.contains('fx-folded'), true);
+			});
+			const firstFrom = (m.from || [])[0];
+			const sumDate = m.date ? new Date(m.date * 1000).toLocaleString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+			const sum = el('div', 'fx-mail-sum', [firstFrom ? (firstFrom.name || firstFrom.mail) : '', sumDate].filter(Boolean).join(' · '));
+			sum.addEventListener('click', () => setFold(false, true));
+			head.appendChild(sum);
 			const rows = [[tr('Sender'), who(m.from)], [tr('Recipients'), who(m.to)], [tr('Copy to'), who(m.cc)],
 				[tr('Date'), m.date ? new Date(m.date * 1000).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''],
 				[tr('Account'), (m.account || '') + (m.folder ? ' · ' + m.folder : '')]];
@@ -685,6 +737,7 @@
 				}
 			});
 			head.appendChild(dl);
+			setFold(folded, false);
 			if (m.attachments && m.attachments.length) {
 				const at = el('div', 'fx-mail-att');
 				m.attachments.forEach((a) => {

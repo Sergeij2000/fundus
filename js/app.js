@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.5.1';
+	const VERSION = '1.1.5.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6373,7 +6373,9 @@
 			return [];
 		}
 		const roots = $('fa-viewer-frame').querySelectorAll('.fx-mail-head .fx-mail-subject, .fx-mail-head .fx-mail-meta');
-		return [...roots].flatMap((r) => window.FundusMarks.dom(r, marks));
+		const found = [...roots].flatMap((r) => window.FundusMarks.dom(r, marks));
+		window.FundusMail.openHead($('fa-viewer-frame'));   // a word in a folded head: it opens (1.1.5.2)
+		return found;
 	}
 	/** A text file: its text anew with the marks of these words; to the first one. */
 	function textFind(marks) {
