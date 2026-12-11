@@ -1497,7 +1497,6 @@ mark {
 .fx-col-pastebtns:not(:has(button:not([hidden]))) { display: none; }
 
 /* Properties of a Markdown file (js/props.js): panel below the viewer's head */
-.fa-iconbtn.fx-props-open { background: var(--fa-head-2); color: #ffffff; border-radius: 50%; }
 .fx-props { flex-shrink: 0; max-height: 45vh; overflow-y: auto; padding: 10px 16px 12px; padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
 	background: var(--fa-surface-2, #faf8f2); border-bottom: 1px solid var(--fa-line, #ebe8e0); font-size: 15px; color: var(--fa-ink, #222); }
 .fx-props[hidden] { display: none; }
@@ -2580,3 +2579,12 @@ body.fa-signin .fa-mini { display: none !important; }
 /* the gear and the filter button while their sheet is open (1.1.8.6, Jo): the on-state of the viewer's
    head buttons (find, photo details) – one door: a gold icon */
 .fa-head #fa-account.fa-active, .fa-head .fa-filterbtn.fa-active { color: var(--fa-gold); }
+
+/* The sheets over the list leave its head bright (1.1.8.7, Jo: choice A): the shade and the sheet
+   start below the head, which stays usable – gear and filter button show their on-state there */
+#fa-acct, #fa-filter, #fa-folders { pointer-events: none; }
+#fa-acct > *, #fa-filter > *, #fa-folders > * { pointer-events: auto; }
+#fa-acct .fa-backdrop, #fa-filter .fa-backdrop, #fa-folders .fa-backdrop { top: var(--fa-shade-top, 0px); }
+#fa-acct .fa-sheet, #fa-filter .fa-sheet, #fa-folders .fa-sheet { max-height: calc(100% - var(--fa-shade-top, var(--fa-top)) - 12px); }
+/* the properties of a Markdown file open: the same on-state as find and photo details (one door) */
+.fa-iconbtn.fx-props-open { color: var(--fa-gold); }

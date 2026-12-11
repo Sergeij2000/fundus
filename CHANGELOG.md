@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.7 — 2026-12-11
+
+- Settings, filter and folder sheet: the list's head is no longer dimmed (Jo: choice A) – the gold on-state of the gear and the filter button is clearly seen, and both work directly (a second tap closes; the gear while the filter is open swaps the two).
+- One on-state for the app's head buttons: the properties button of a Markdown file now also shows a gold icon while open (before: a dark round background).
+
 ## 1.1.8.6 — 2026-12-11
 
 - The gear and the filter button show while their sheet is open – with the on-state of the viewer's head buttons (a gold icon, as for find and photo details).

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.6';
+	const VERSION = '1.1.8.7';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5384,7 +5384,32 @@
 		}
 	}
 
+	// The sheets over the list (settings, filter, folders): their shade starts below the list's head
+	// (1.1.8.7, Jo: choice A) – the head stays bright, the gear and the filter button show their gold
+	// on-state and work as ever (a second tap closes).
+	const LIST_SHEETS = ['fa-acct', 'fa-filter', 'fa-folders'];
+	function shadeTop(id) {
+		const head = document.querySelector('.fa-head');
+		if (LIST_SHEETS.includes(id) && head && !$('fa-main').hidden) {
+			$(id).style.setProperty('--fa-shade-top', Math.max(0, Math.round(head.getBoundingClientRect().bottom)) + 'px');
+		}
+	}
+	window.addEventListener('resize', () => LIST_SHEETS.forEach((id) => {
+		if ($(id) && !$(id).hidden) {
+			shadeTop(id);
+		}
+	}));
+
 	function openSheet(id) {
+		// the head stays usable: the gear while the filter is open (or the other way round) swaps them
+		const other = { 'fa-acct': 'fa-filter', 'fa-filter': 'fa-acct' }[id];
+		if (other && !$(other).hidden) {
+			closeSheet(other);
+			if (other === 'fa-filter' && !$('fa-folders').hidden) {
+				closeSheet('fa-folders');
+			}
+		}
+		shadeTop(id);
 		$(id).hidden = false;
 		sheetButton(id, true);
 		// every sheet opens at its top (1.1.2.91, Jo: the filter kept where it was scrolled to when closed)
@@ -10089,28 +10114,6 @@
 			openSheet('fa-acct');
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
-		// The button that opened a sheet closes it again (1.1.8.5, Jo): the settings sheet over the gear,
-		// the filter sheet over the filter button. The shade lies over the button, so a tap there is
-		// taken from the shade – also for the filter sheet, whose shade otherwise does not close it.
-		const OPENERS = [['fa-acct', 'fa-account'], ['fa-filter', 'fa-filter-btn']];
-		document.addEventListener('click', (e) => {
-			const bd = e.target instanceof Element ? e.target.closest('.fa-backdrop') : null;
-			if (!bd) {
-				return;
-			}
-			for (const [sheetId, btnId] of OPENERS) {
-				const sh = $(sheetId);
-				const btn = $(btnId);
-				if (!sh || sh.hidden || !btn || !sh.contains(bd)) {
-					continue;
-				}
-				const r = btn.getBoundingClientRect();
-				if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-					e.stopPropagation();
-					closeSheet(sheetId);
-				}
-			}
-		}, true);
 		// A tap through a sheet's shade onto the music bar (1.1.3.5, Jo: "next" with the settings open):
 		// the sheet closes (its own handler, above) and the button tapped does its work too – for every
 		// sheet with a shade that closes it.
