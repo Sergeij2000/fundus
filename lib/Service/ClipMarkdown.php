@@ -64,8 +64,8 @@ class ClipMarkdown {
 
 	/** Relative path from folder $fromDir to $to (both relative to the user's files, with or without leading /). */
 	public static function relPath(string $fromDir, string $to): string {
-		$a = array_values(array_filter(explode('/', $fromDir), 'strlen'));
-		$b = array_values(array_filter(explode('/', $to), 'strlen'));
+		$a = array_values(array_filter(explode('/', $fromDir), fn ($s) => $s !== ''));
+		$b = array_values(array_filter(explode('/', $to), fn ($s) => $s !== ''));
 		$i = 0;
 		while ($i < count($a) && $i < count($b) - 1 && $a[$i] === $b[$i]) {
 			$i++;

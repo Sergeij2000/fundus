@@ -1197,16 +1197,6 @@ class CollectService {
 		return $f;
 	}
 
-	private function sub(Folder $f, string $name): Folder {
-		if ($f->nodeExists($name)) {
-			$n = $f->get($name);
-			if ($n instanceof Folder) {
-				return $n;
-			}
-		}
-		return $f->newFolder($name);
-	}
-
 	/** Path relative to the user's files ("/Fundus/…"). */
 	private function userPath(string $uid, \OCP\Files\Node $n): string {
 		$home = $this->root->getUserFolder($uid)->getPath();

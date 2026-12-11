@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace OCA\Fundus\Service;
 
 use OCP\App\IAppManager;
-use OCP\Files\IRootFolder;
 use OCP\IConfig;
 
 /** What the index looks like and which optional parts are available. */
@@ -18,7 +17,6 @@ class StatusService {
 		private Tokenizer $tokenizer,
 		private IConfig $config,
 		private IAppManager $appManager,
-		private IRootFolder $root,
 		private WorkerLock $lock,
 	) {
 	}

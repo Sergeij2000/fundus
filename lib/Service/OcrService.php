@@ -139,7 +139,7 @@ class OcrService {
 		];
 	}
 
-	/** @var array<string, array{on:bool, folders:list<string>, skip:list<string>}> */
+	/** @var array<string, array{on:bool, folders:list<string>, skip:list<string>, oversample:bool}> */
 	private array $scopeCache = [];
 
 	public static function normFolder(string $f): string {

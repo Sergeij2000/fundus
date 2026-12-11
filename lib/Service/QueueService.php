@@ -7,7 +7,6 @@ namespace OCA\Fundus\Service;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Folder;
-use OCP\Files\IMimeTypeLoader;
 use OCP\Files\IRootFolder;
 use OCP\IDBConnection;
 use OCP\IUser;
@@ -24,7 +23,6 @@ class QueueService {
 		private IDBConnection $db,
 		private IRootFolder $root,
 		private IUserManager $userManager,
-		private IMimeTypeLoader $mimeLoader,
 		private LoggerInterface $logger,
 		private IUserMountCache $mountCache,
 	) {

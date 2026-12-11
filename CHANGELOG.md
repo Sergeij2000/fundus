@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.3 — 2026-12-11
+
+- Tidying after the PHPStan check (no change in what Fundus does): function descriptions made to match the code (OCR settings, page conversion), an unused helper and three unused constructor values removed, empty-part filters written out plainly.
+
 ## 1.1.8.2 — 2026-12-11
 
 - Review (Jo): the app's search table showed "Can not use pipe character in translations" in German for the row "One of them – also ODER or |" – texts with "|" now come straight from the German file.

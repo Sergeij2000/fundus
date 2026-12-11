@@ -34,7 +34,7 @@ class PageConverter {
 	 *        path to put in the Markdown (relative to the page) or null to keep the web address
 	 * @param ?callable(list<string> $urls): void $prefetch  gets all picture addresses before the
 	 *        first $saveImage call, so they can be fetched at the same time instead of one by one
-	 * @return array{title:string, markdown:string, byline:string, excerpt:string}
+	 * @return array{title:string, markdown:string, byline:string, excerpt:string, locked:bool, chars:int}
 	 */
 	public static function convert(string $html, string $url, ?callable $saveImage = null, bool $full = false, ?callable $prefetch = null, bool $withLead = true): array {
 		self::$prefetch = $prefetch;
@@ -987,7 +987,7 @@ class PageConverter {
 			// the site advertising itself: a picture linked to its own start or section page
 			// ("Mehr von c't Magazin" → heise.de/ct)
 			$own = $host !== '' && $base((string)parse_url($href, PHP_URL_HOST)) === $host
-				&& count(array_filter(explode('/', $path), 'strlen')) <= 1;
+				&& count(array_filter(explode('/', $path), fn ($s) => $s !== '')) <= 1;
 			if ($ad || $own) {
 				$a->parentNode->removeChild($a);
 			}
