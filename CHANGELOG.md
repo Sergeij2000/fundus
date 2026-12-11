@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.25 — 2026-12-11
+
+- "Not read" is now only for mails (Jo): a choice after "E-mail" in the filter, as the music tags after "Music & audio" – shown while "E-mail" is chosen, off with it; its number counts the unread mails. The kind button "Not read" (files whose contents could not be read) is gone; old filters with it alone lose it. On the Nextcloud page the box is called "Unread mails". Server: "unread" means mails not read yet in every path.
+- In that list a mail read turns grey at once and leaves it as soon as another entry opens or the viewer closes.
+- Help updated.
+
 ## 1.1.8.24 — 2026-12-11
 
 - "Not read" with "E-mail": a mail read there leaves the list (Jo) – not while it is shown, but as soon as another entry opens or the viewer closes; the count goes down with it. On the Nextcloud page when the mail window closes. Help updated.

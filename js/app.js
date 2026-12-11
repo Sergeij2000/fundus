@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.24';
+	const VERSION = '1.1.8.25';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -451,6 +451,12 @@
 		}
 		if (unreadMails()) {
 			readOut.add(Number(id));   // leaves the list of unread mails once it is no longer shown
+			// till then its card turns grey (1.1.8.25, Jo)
+			const i = st.hitList.findIndex((x) => Number(x.fileId) === Number(id));
+			const li = i >= 0 ? $('fa-results').children[i] : null;
+			if (li) {
+				li.classList.add('fa-readout');
+			}
 		}
 		return d;
 	}
@@ -850,6 +856,7 @@
 			f.sort = 'date';   // the order of 1.1.2.8, removed again (1.1.2.9)
 		}
 		f.type = typeOf(kinds(), hiddenKinds());   // "image"/"video" from before 1.1.0.18 → "media"
+		kindTidy();
 		spanTidy();
 	}
 
@@ -4771,7 +4778,18 @@
 	 * Kinds whose button has three states – only these, then hide, then off (1.1.2.28, Jo: mail;
 	 * 1.1.2.29: every kind). Not "All", and not "File names" (a way of searching, nothing to hide).
 	 */
-	const HIDEABLE = KINDS.map((k) => k[0]).filter((k) => k !== '' && k !== 'names');
+	const HIDEABLE = KINDS.map((k) => k[0]).filter((k) => k !== '' && k !== 'names' && k !== 'unread');
+	/*
+	 * "Not read" (1.1.8.25, Jo): only for mails – a choice after "E-mail", as the music tags after
+	 * "Music & audio"; off with the mails. Old filters with it alone (unreadable files) lose it.
+	 */
+	function kindTidy() {
+		const k = kinds();
+		const h = hiddenKinds();
+		if ((k.includes('unread') && !k.includes('mail')) || h.includes('unread')) {
+			f.type = typeOf(k.filter((x) => x !== 'unread' || k.includes('mail')), h.filter((x) => x !== 'unread'));
+		}
+	}
 	function tapKind(id) {
 		if (HIDEABLE.includes(id)) {
 			const h = hiddenKinds();
@@ -4904,6 +4922,12 @@
 			if (id === 'pinned') {
 				f.fav = '';   // favourites off: "only" goes with them
 			}
+			if (id === 'mail') {
+				const u = k.indexOf('unread');
+				if (u >= 0) {
+					k.splice(u, 1);   // "Not read" goes with the mails (1.1.8.25)
+				}
+			}
 			if (id === 'audio') {
 				// music off: its artist / album / title choice and an opened album go with it (Jo 04.12.2026)
 				f.afield = '';
@@ -4976,7 +5000,14 @@
 			box.appendChild(c);
 		};
 		kinds().forEach((id) => {
+			if (id === 'unread') {
+				return;   // after "E-mail" (below)
+			}
 			add(kindLabel(id), () => toggleKind(id));
+			if (id === 'mail' && kinds().includes('unread')) {
+				add(tr('Not read'), () => toggleKind('unread'));
+				box.lastChild.classList.add('fa-afield');
+			}
 			if (id === 'pinned' && favMode()) {
 				add(tr('Favorites only'), () => { f.fav = ''; });
 				box.lastChild.classList.add('fa-afield');
@@ -5110,7 +5141,7 @@
 			const pick = (ids) => ids.map((id) => KINDS.find((k) => k[0] === id));
 			const sorted = [...pick(FIRST), ...KINDS.filter((k) => !FIRST.includes(k[0]) && !LAST.includes(k[0])).sort((x, y) => tr(x[1]).localeCompare(tr(y[1]), undefined, { sensitivity: 'base' })),
 				...pick(LAST)];
-			sorted.forEach(([id]) => {
+			sorted.filter(([id]) => id !== 'unread').forEach(([id]) => {
 				const b = document.createElement('button');
 				b.type = 'button';
 				b.className = 'fa-kind';
@@ -5133,6 +5164,18 @@
 						kindBox.appendChild(a);
 						kindBtns.fav[fid] = a;
 					});
+				}
+				// right after "E-mail": "Not read" – only the mails not read yet (1.1.8.25, Jo)
+				if (id === 'mail') {
+					const a = document.createElement('button');
+					a.type = 'button';
+					a.className = 'fa-kind fa-afield fa-afield-shut';
+					a.addEventListener('click', () => {
+						toggleKind('unread');
+						sheetChanged();
+					});
+					kindBox.appendChild(a);
+					kindBtns.unread = a;
 				}
 				// right after "Music & audio": search only in one of its tags, in a colour of their own,
 				// one at a time; shown only while music is chosen
@@ -5245,9 +5288,25 @@
 			Object.values(kindBtns.af).forEach((a) => a.classList.toggle('fa-afield-shut', !music));
 			const favs = kinds().includes('pinned');
 			Object.values(kindBtns.fav).forEach((a) => a.classList.toggle('fa-afield-shut', !favs));
+			if (kindBtns.unread) {
+				kindBtns.unread.classList.toggle('fa-afield-shut', !kinds().includes('mail'));
+			}
+		}
+		const mails = kinds().includes('mail');
+		if (kindBtns.unread) {
+			const a = kindBtns.unread;
+			const n = st.counts ? (st.counts.unread || 0) : null;
+			a.textContent = tr('Not read') + (n !== null && mails ? ' ' + fmtN(n) : '');
+			a.setAttribute('aria-pressed', kinds().includes('unread') ? 'true' : 'false');
+			a.classList.toggle('fa-afield-shut', !mails);
+			a.tabIndex = mails ? 0 : -1;
+			a.setAttribute('aria-hidden', mails ? 'false' : 'true');
 		}
 		KINDS.forEach(([id, label]) => {
 			const b = kindBtns.byId[id];
+			if (!b) {
+				return;   // "Not read": a choice of the mails (above)
+			}
 			const n = st.counts ? (st.counts[id] || 0) : null;
 			const on = id === '' ? f.type === '' : kinds().includes(id);
 			const off = id !== '' && hiddenKinds().includes(id);   // third state: left out (1.1.2.28)
@@ -5476,6 +5535,7 @@
 	function presetApply(p) {
 		Object.assign(f, { type: p.type || '', folder: p.folder || '', sort: p.sort || SORT_DEFAULT, afield: p.afield || '',
 			fav: p.fav || '', from: p.from || '', to: p.to || '', span: p.span || '', album: '', albumName: '' });
+		kindTidy();
 		spanTidy();
 		// the search field takes the saved search, or is emptied (1.1.3.1, Jo)
 		f.q = p.q || '';
@@ -5573,6 +5633,7 @@
 	}
 
 	function sheetChanged(noRender) {
+		kindTidy();
 		save();
 		sheet.dirty = true;
 		if (!noRender) {

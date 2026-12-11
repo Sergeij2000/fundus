@@ -954,6 +954,7 @@ OC.L10N.register(
     "weeks" : "Wochen",
     "Last {n} {unit}" : "Letzte {n} {unit}",
     "Number" : "Zahl",
-    "Hours, days or weeks" : "Stunden, Tage oder Wochen"
+    "Hours, days or weeks" : "Stunden, Tage oder Wochen",
+    "Unread mails" : "Ungelesene Mails"
     },
 "nplurals=2; plural=(n != 1);");

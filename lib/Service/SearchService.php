@@ -449,9 +449,8 @@ class SearchService {
 				if ($this->passes(['type' => 'names'] + $pAll, $type, $path, $d, $terms, $phrasesCheck)) {
 					$typeCounts['names'] = ($typeCounts['names'] ?? 0) + 1;
 				}
-				if (IndexStore::reason((int)$d['status'], null) !== null
-					|| ($type === 'mail' && in_array('mail', self::typeList((string)($p['type'] ?? '')), true) && isset($this->unseenMails()[(int)$fileId]))) {
-					$typeCounts['unread'] = ($typeCounts['unread'] ?? 0) + 1;
+				if ($type === 'mail' && isset($this->unseenMails()[(int)$fileId])) {
+					$typeCounts['unread'] = ($typeCounts['unread'] ?? 0) + 1;   // mails not read yet (1.1.8.25)
 				}
 				if (isset($this->pinned[(int)$fileId])) {
 					$typeCounts['pinned'] = ($typeCounts['pinned'] ?? 0) + 1;
@@ -1568,14 +1567,14 @@ class SearchService {
 		// its own (the NAME must match) and combines with kinds: "names,pdf" = PDFs by name.
 		$kinds = self::typeList((string)($p['type'] ?? ''));
 		$byName = in_array('names', $kinds, true);
-		// "unread": contents could not be read (name only or failed) – a condition like "names";
-		// with "E-mail" chosen too, for mails: not yet read in the mailbox (1.1.8.23, Jo)
+		// "unread": mails not yet read in the mailbox (1.1.8.23; 1.1.8.25, Jo: only for mails – a choice
+		// of "E-mail"); other kinds chosen beside it stay as they are, alone it means the mails only
 		if (in_array('unread', $kinds, true)) {
-			if ($type === 'mail' && in_array('mail', $kinds, true)) {
+			if ($type === 'mail') {
 				if (!isset($this->unseenMails()[(int)($d['file_id'] ?? 0)])) {
 					return false;
 				}
-			} elseif (!in_array((int)($d['status'] ?? 0), [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true)) {
+			} elseif (array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']) === []) {
 				return false;
 			}
 		}

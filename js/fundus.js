@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.24';
+	const VERSION = '1.1.8.25';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -496,7 +496,7 @@
 		return [...new Set(el.type.value.split(',').filter((k) => k.length > 1 && k[0] === '-').map((k) => k.slice(1)))];
 	}
 	/** Kinds with three states: only these, then hidden, then off – every kind but "All" and "File names" (1.1.2.29). */
-	const HIDEABLE = ['pinned', 'folder', 'unread', 'ocr', 'clip', 'pdf', 'office', 'text', 'code', 'media', 'audio', 'mail', 'other'];
+	const HIDEABLE = ['pinned', 'folder', 'ocr', 'clip', 'pdf', 'office', 'text', 'code', 'media', 'audio', 'mail', 'other'];
 	function setType(v, h) {
 		const order = typeItems().map((it) => it.querySelector('input').value);
 		el.type.value = order.filter((x) => x !== '' && v.includes(x)).concat(order.filter((x) => x !== '' && h.includes(x)).map((x) => '-' + x)).join(',');

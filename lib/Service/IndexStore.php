@@ -726,7 +726,7 @@ class IndexStore {
 		// indexed mails (1.1.1.120): in "All" too (1.1.2.16, Jo – they were missing there); left out only
 		// when other kinds are chosen (PDF, pictures …) or a condition no mail can meet
 		$real = array_values(array_diff($kinds, ['names', 'unread', 'pinned', 'ocr']));
-		$noMail = (in_array('unread', $kinds, true) && !in_array('mail', $kinds, true)) || in_array('ocr', $kinds, true) || in_array('names', $kinds, true);
+		$noMail = in_array('ocr', $kinds, true) || in_array('names', $kinds, true);
 		// hidden with the mail button's third state (1.1.2.28): "-mail"
 		$hideMail = in_array('mail', SearchService::hiddenList($type), true);
 		if (($real !== [] && !in_array('mail', $real, true)) || ($real === [] && $noMail) || $hideMail) {
@@ -734,15 +734,10 @@ class IndexStore {
 		}
 		$byName = in_array('names', $kinds, true);
 		if (in_array('unread', $kinds, true)) {
-			// contents could not be read (a condition, combines with kinds like "names")
-			$unreadable = $qb->expr()->in('status', $qb->createNamedParameter([self::STATUS_NAMEONLY, self::STATUS_FAILED], IQueryBuilder::PARAM_INT_ARRAY));
-			if (in_array('mail', $kinds, true)) {
-				// with "E-mail" (1.1.8.23, Jo): mails not yet read in the mailbox
-				$qb->andWhere($qb->expr()->orX($unreadable, $qb->expr()->in('file_id', $qb->createFunction('(SELECT ' . MailService::BASE
-					. ' + m.id FROM *PREFIX*fundus_mail m WHERE m.seen = 0)'))));
-			} else {
-				$qb->andWhere($unreadable);
-			}
+			// mails not yet read in the mailbox (1.1.8.23; 1.1.8.25: only for mails) – other kinds chosen
+			// beside it stay, alone it means the unread mails only
+			$unseen = $qb->expr()->in('file_id', $qb->createFunction('(SELECT ' . MailService::BASE . ' + m.id FROM *PREFIX*fundus_mail m WHERE m.seen = 0)'));
+			$qb->andWhere($real === [] ? $unseen : $qb->expr()->orX($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)), $unseen));
 		}
 		if (in_array('pinned', $kinds, true)) {
 			// only the user's pinned entries ([-1]: none pinned – nothing found)

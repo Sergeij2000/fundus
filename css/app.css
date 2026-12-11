@@ -669,6 +669,8 @@ mark {
 }
 .fa-kind.fa-afield[aria-pressed="true"] { background: #2f7a7a; color: #ffffff; }
 .fa-chip.fa-afield { background: #d8ebea; color: #1f5656; }
+/* a mail read in the list of unread mails (1.1.8.25): grey until it leaves the list */
+#fa-results > li.fa-readout { opacity: .45; filter: grayscale(1); transition: opacity .25s ease, filter .25s ease; }
 /* period (1.1.8.22): its choices as the music tags; "Last [24] [h]" with a number field and a unit to tap */
 .fa-kind.fa-lastchip { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; max-width: 220px; cursor: pointer; box-sizing: border-box; }
 .fa-kind.fa-lastchip.fa-afield-shut { max-width: 0; }
