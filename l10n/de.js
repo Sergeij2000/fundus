@@ -817,7 +817,7 @@ OC.L10N.register(
         "A mail opens in": "Eine Mail öffnet in der Ansicht",
         "HTML – after a search the text with the search words marked": "HTML – nach einer Suche der Text mit markierten Suchwörtern",
         "HTML": "HTML",
-        "Switch any time in the mail with “HTML | Text”.": "Umschalten jederzeit in der Mail mit „HTML | Text“.",
+        "Switch any time in the mail with “HTML” or “Text”.": "Umschalten jederzeit in der Mail mit „HTML“ oder „Text“.",
         "Place names, album covers (also those without a match), e-mail accounts, text recognition": "Ortsnamen, Albumcover (auch die ohne Treffer), E-Mail-Konten, Texterkennung",
         "Settings": "Einstellungen",
         "Has attachments": "Hat Anhänge",

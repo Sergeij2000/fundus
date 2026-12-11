@@ -814,7 +814,6 @@
         "A mail opens in": "Eine Mail öffnet in der Ansicht",
         "HTML – after a search the text with the search words marked": "HTML – nach einer Suche der Text mit markierten Suchwörtern",
         "HTML": "HTML",
-        "Switch any time in the mail with “HTML | Text”.": "Umschalten jederzeit in der Mail mit „HTML | Text“.",
         "Place names, album covers (also those without a match), e-mail accounts, text recognition": "Ortsnamen, Albumcover (auch die ohne Treffer), E-Mail-Konten, Texterkennung",
         "Settings": "Einstellungen",
         "Has attachments": "Hat Anhänge",
@@ -911,7 +910,8 @@
         "takes effect at the next mail run": "wirkt beim nächsten Mail-Abruf",
         "Switching e-mail off removes all mails from the index – the mailboxes stay as they are.": "Wird E-Mail ausgeschaltet, entfernt Fundus alle Mails aus dem Index – die Postfächer bleiben, wie sie sind.",
         "All mails": "Alle Mails",
-        "last {n} days": "letzte {n} Tage"
+        "last {n} days": "letzte {n} Tage",
+        "Switch any time in the mail with “HTML” or “Text”.": "Umschalten jederzeit in der Mail mit „HTML“ oder „Text“."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -274,7 +274,7 @@ class ApiController extends Controller {
 
 	#[NoAdminRequired]
 	public function saveMailAccount(): JSONResponse {
-		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'label', 'host', 'port', 'security', 'username', 'password', 'folders', 'enabled', 'spam']));
+		$p = array_intersect_key($this->request->getParams(), array_flip(['id', 'label', 'host', 'port', 'security', 'username', 'password', 'folders', 'enabled', 'spam', 'days']));
 		return $this->mailCall(function ($uid, $mail) use ($p) {
 			$a = $mail->saveAccount($uid, $p);
 			return ['account' => $a, 'accounts' => $mail->accounts($uid)];

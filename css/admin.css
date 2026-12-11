@@ -111,3 +111,6 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 	margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text-maxcontrast); font-size: 18px; line-height: 24px; cursor: pointer; }
 #fundus-mail .fundus-days-x:hover { background: var(--color-background-hover); color: var(--color-main-text); }
 #fundus-mail .fundus-days-x[hidden] { display: none; }
+
+/* "A mail opens in" stays inside a narrow window (1.1.8.1; it ran off the iPhone's screen) */
+#fundus-mail #fundus-mail-view { max-width: 100%; box-sizing: border-box; }

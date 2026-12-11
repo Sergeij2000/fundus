@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.1 — 2026-12-11
+
+- Mail account: "Only mails of the last … days" was not saved (the server dropped the value) and always went back to "all" – now kept.
+- Personal settings: under "A mail opens in" Nextcloud showed "Can not use pipe character in translations" instead of the hint – the hint no longer has a "|". The field no longer runs off a narrow screen.
+
 ## 1.1.8.0 — 2026-12-11
 
 - Store version 1.1.8: the period for mails per account (with × back to "all"), a click into the viewer closes the settings in two columns, and "Getting started" in the App Store description says that text recognition needs the installer on the server.
