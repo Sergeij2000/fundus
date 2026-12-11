@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.9.2 — 2026-12-11
+
+- App Store pictures: the other three replaced too (Jo) – the filter on the iPhone, the player with the list on the left and a file with the list on the right on the iPad; same file names, so the store shows them without a new store version.
+
 ## 1.1.9.1 — 2026-12-11
 
 - App Store picture: the store kept the old first screenshot (list.png) after 1.1.9 – that file now holds the iPhone Duo picture too, so the store shows it whichever of the two it has.
