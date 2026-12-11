@@ -213,7 +213,9 @@ class QueryParser {
 
 	/** A mail address ("name@example.com"). */
 	public static function isMail(string $s): bool {
-		return (bool)preg_match('/^[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)*\.\p{L}{2,}$/u', $s);
+		// wildcards inside or at it stay possible (1.1.8.28, Jo): "hans*@example.com", "*@example.*", "h?ns@…"
+		return (bool)preg_match('/^[\p{L}\p{N}._%+\-*?]+@(?:\*|[\p{L}\p{N}\-*?]+(?:\.[\p{L}\p{N}\-*?]+)*(?:\.(?:\p{L}{2,}|\*)|\*))$/u', $s)
+			&& preg_match('/[\p{L}\p{N}]/u', $s);
 	}
 
 	private function override(string $f, string $v): void {

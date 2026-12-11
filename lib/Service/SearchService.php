@@ -746,7 +746,10 @@ class SearchService {
 	 * @return array<int,int> file_id => score
 	 */
 	private function phraseCandidates(string $ph): array {
-		$words = array_values(array_unique($this->tokenizer->words(str_replace(['*', '?'], ' ', $ph))));
+		// a word with a wildcard ("hans*", "m?ller") narrows nothing here – the exact check further below
+		// takes it (1.1.8.28: before, "hans*@…" looked for the word "hans" only)
+		$plain = array_filter(preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [], fn ($x) => !preg_match('/[*?]/', $x));
+		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
 		if ($words === []) {
 			$out = [];
 			foreach ($this->store->docsByText(mb_strtolower($ph, 'UTF-8')) as $id) {
@@ -800,7 +803,13 @@ class SearchService {
 	public function phraseRegex(string $ph): string {
 		if (QueryParser::isMail($ph)) {
 			// a mail address (1.1.8.27): exactly this one – not a longer one around it ("x.ops@…", "…com.au")
-			return '~(?<![\p{L}\p{N}._%+\-])' . preg_quote($ph, '~') . '(?![\p{L}\p{N}_%+\-]|\.[\p{L}\p{N}])~iu';
+			// * any address characters, ? one of them (1.1.8.28)
+			$c = '[\p{L}\p{N}._%+\-]';
+			$body = '';
+			foreach (preg_split('//u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $ch) {
+				$body .= $ch === '*' ? $c . '*' : ($ch === '?' ? $c : preg_quote($ch, '~'));
+			}
+			return '~(?<![\p{L}\p{N}._%+\-])' . $body . '(?![\p{L}\p{N}_%+\-]|\.[\p{L}\p{N}])~iu';
 		}
 		$parts = preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 		$one = function (string $part): string {

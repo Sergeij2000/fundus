@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.28 — 2026-12-11
+
+- Search: wildcards in or at a mail address still work (Jo) – "hans*@example.com", "*@example.com", "h?ns@example.com", "hans@example.*", "hans@*"; * stands for any characters of an address, ? for one. Phrases with a wildcard in a word ("rech* 2025") no longer miss files where that word is longer. Help updated.
+
 ## 1.1.8.27 — 2026-12-11
 
 - Search: a mail address in the search field always counts as a whole, as if in quotes (Jo) – "hans@example.com" finds exactly this address, not "ohans@example.com" or "hans@example.com.au"; upper and lower case do not matter. Help updated.
