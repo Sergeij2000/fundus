@@ -645,6 +645,24 @@ class MailService {
 		return $out;
 	}
 
+	/** @return array<int,bool> all the user's mails not yet read (fileId => true), for the filter "Not read" with "E-mail" */
+	public function unseenIds(string $uid): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('m.id')
+			->from('fundus_mail', 'm')
+			->innerJoin('m', 'fundus_mail_box', 'b', $qb->expr()->eq('b.id', 'm.box_id'))
+			->innerJoin('b', 'fundus_mail_acct', 'a', $qb->expr()->eq('a.id', 'b.acct_id'))
+			->where($qb->expr()->eq('m.seen', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('a.user_id', $qb->createNamedParameter($uid)));
+		$out = [];
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			$out[self::BASE + (int)$row['id']] = true;
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
 	/** The second half of a folder's run: its new mails, then older ones, as far as the time goes. */
 	private function fillBox(ImapClient $c, array $a, array $r, float $deadline): int {
 		['folder' => $folder, 'boxId' => $boxId, 'uids' => $uids, 'known' => $known, 'top' => $top, 'low' => $low] = $r;

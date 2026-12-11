@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.23 — 2026-12-11
+
+- Filter: a number typed into "Last [x] h" and straight onto "Show matches": one tap takes it and closes the filter (before: the first tap only left the field – on the iPad the keyboard going away moved the button). The number is selected when the field is entered, so typing replaces it.
+- Filter: "Not read" together with "E-mail" shows the mails not yet read in the mailbox (Jo) – with "Today" the unread mails of today. "Not read" alone keeps its meaning (files whose contents could not be read); its count includes the unread mails while "E-mail" is chosen.
+- Search field on a computer: Esc leaves it as Enter does – it narrows again (Jo). An open file stays.
+- Help updated.
+
 ## 1.1.8.22 — 2026-12-11
 
 - Filter: "Period" is a chip among the kinds (Jo). Tapped, its choices follow it as the music tags follow "Music & audio": "Last 24 h" (chosen at once; the number can be typed, the unit taps through hours, days, weeks), "Today", "Yesterday", "This week" (from Monday), "This month", "This year", or "From – to …", which shows the two date fields. One at a time; a second tap on "Period" turns it off. The section "Period" with the date fields always shown is gone – the filter is shorter. A relative period is worked out at each search in the device's own time and stays relative in a saved filter (on the Nextcloud page such a saved filter becomes the dates it covers at that moment). Above the list it shows as one chip, e.g. "Last 24 h ×", with a clock sign. Older filters with dates become "From – to …".

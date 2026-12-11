@@ -120,6 +120,7 @@ class SearchService {
 		$this->advSets = [];
 		$this->atomSets = [];
 		$this->ocrSet = null;
+		$this->unseenSet = null;
 		$this->ocrUid = $uid;
 		$r = $this->run($uid, $p);
 		if ($note !== []) {
@@ -130,6 +131,20 @@ class SearchService {
 
 	/** @var array<int,bool>|null files that went through text recognition (filter "OCR", 1.1.1.106) */
 	private ?array $ocrSet = null;
+	/** @var array<int,bool>|null the user's unread mails (fileId => true), asked once per search */
+	private ?array $unseenSet = null;
+
+	/** The user's mails not yet read (1.1.8.23): "Not read" together with "E-mail" means these. */
+	private function unseenMails(): array {
+		if ($this->unseenSet === null) {
+			$this->unseenSet = [];
+			try {
+				$this->unseenSet = \OCP\Server::get(MailService::class)->unseenIds($this->ocrUid);
+			} catch (\Throwable $e) {
+			}
+		}
+		return $this->unseenSet;
+	}
 
 	private function ocrIds(): array {
 		if ($this->ocrSet === null) {
@@ -434,7 +449,8 @@ class SearchService {
 				if ($this->passes(['type' => 'names'] + $pAll, $type, $path, $d, $terms, $phrasesCheck)) {
 					$typeCounts['names'] = ($typeCounts['names'] ?? 0) + 1;
 				}
-				if (IndexStore::reason((int)$d['status'], null) !== null) {
+				if (IndexStore::reason((int)$d['status'], null) !== null
+					|| ($type === 'mail' && in_array('mail', self::typeList((string)($p['type'] ?? '')), true) && isset($this->unseenMails()[(int)$fileId]))) {
 					$typeCounts['unread'] = ($typeCounts['unread'] ?? 0) + 1;
 				}
 				if (isset($this->pinned[(int)$fileId])) {
@@ -1552,9 +1568,16 @@ class SearchService {
 		// its own (the NAME must match) and combines with kinds: "names,pdf" = PDFs by name.
 		$kinds = self::typeList((string)($p['type'] ?? ''));
 		$byName = in_array('names', $kinds, true);
-		// "unread": contents could not be read (name only or failed) – a condition like "names"
-		if (in_array('unread', $kinds, true) && !in_array((int)($d['status'] ?? 0), [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true)) {
-			return false;
+		// "unread": contents could not be read (name only or failed) – a condition like "names";
+		// with "E-mail" chosen too, for mails: not yet read in the mailbox (1.1.8.23, Jo)
+		if (in_array('unread', $kinds, true)) {
+			if ($type === 'mail' && in_array('mail', $kinds, true)) {
+				if (!isset($this->unseenMails()[(int)($d['file_id'] ?? 0)])) {
+					return false;
+				}
+			} elseif (!in_array((int)($d['status'] ?? 0), [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true)) {
+				return false;
+			}
 		}
 		// "pinned": only what the user pinned – a condition too, combines with every kind
 		if (in_array('pinned', $kinds, true) && !isset($this->pinned[(int)($d['file_id'] ?? 0)])) {

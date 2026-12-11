@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.22';
+	const VERSION = '1.1.8.23';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5154,6 +5154,7 @@
 						}
 					});
 					n.addEventListener('blur', () => renderSheet());
+					n.addEventListener('focus', () => n.select());   // typing replaces the number
 					u.addEventListener('click', (e) => {
 						e.stopPropagation();
 						const l = spanLast();
@@ -10250,6 +10251,11 @@
 					hist.close();
 				}
 				$('fa-q').blur();   // closes the keyboard; the search already runs
+			} else if (e.key === 'Escape' && !e.isComposing && !(syntax && syntax.isOpen())) {
+				// Esc leaves the field as Enter does (1.1.8.23, Jo): it narrows again; the search already runs
+				e.preventDefault();
+				e.stopPropagation();   // only the field – an open file stays
+				$('fa-q').blur();
 			}
 		});
 		// Two columns (1.1.2.32): by the window's size, now and whenever it changes
@@ -10448,6 +10454,23 @@
 			openSheet('fa-filter');
 		});
 		$('fa-filter-done').addEventListener('click', () => closeSheet('fa-filter'));
+		// typed into a field of the filter ("Last [6] h") and straight onto "Show matches" (1.1.8.23, Jo): one
+		// tap – the field keeps its value, the keyboard going away no longer moves the button from under the tap
+		$('fa-filter-done').addEventListener('pointerdown', (e) => {
+			const a = document.activeElement;
+			if (a && a !== document.body && $('fa-filter').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
+				e.preventDefault();
+				a.blur();
+				closeSheet('fa-filter');
+				// the click that follows must not reach what lies under the closed sheet (a hit of the list)
+				const eat = (c) => {
+					c.preventDefault();
+					c.stopPropagation();
+				};
+				document.addEventListener('click', eat, { capture: true, once: true });
+				setTimeout(() => document.removeEventListener('click', eat, true), 600);
+			}
+		});
 		$('fa-filter').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-filter')));
 		// the Fundus sign: back to the start – all filters off, the search field empty, no steps to go
 		// back (1.1.1.58, Jo)
