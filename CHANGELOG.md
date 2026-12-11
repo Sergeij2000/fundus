@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.6 — 2026-12-11
+
+- The gear and the filter button show while their sheet is open – with the on-state of the viewer's head buttons (a gold icon, as for find and photo details).
+
 ## 1.1.8.5 — 2026-12-11
 
 - A second tap on the gear closes the settings, a second tap on the filter button closes the filter – also where the sheet's shade lies over the button.

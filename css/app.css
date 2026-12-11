@@ -2576,3 +2576,7 @@ body.fa-signin .fa-mini { display: none !important; }
 /* the list's own "back to the top" (1.1.8.4): fixed over the list, placed by app.js */
 .fa-listtop { position: fixed; right: auto; z-index: 7; }
 @media (prefers-reduced-motion: reduce) { .fa-body.fa-ptr-spring { transition-duration: .2s; transition-timing-function: ease-out; } }
+
+/* the gear and the filter button while their sheet is open (1.1.8.6, Jo): the on-state of the viewer's
+   head buttons (find, photo details) – one door: a gold icon */
+.fa-head #fa-account.fa-active, .fa-head .fa-filterbtn.fa-active { color: var(--fa-gold); }

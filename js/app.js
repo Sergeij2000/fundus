@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.5';
+	const VERSION = '1.1.8.6';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -867,6 +867,8 @@
 		$('fa-viewer').hidden = true;
 		$('fa-filter').hidden = true;
 		$('fa-acct').hidden = true;
+		sheetButton('fa-filter', false);
+		sheetButton('fa-acct', false);
 		$('fa-login-expired').hidden = !expired;
 		$('fa-login').hidden = false;
 		// the two-column parts (right side, the bar, …) stay away from the sign-in screen (1.1.5.3, Jo)
@@ -5369,8 +5371,22 @@
 		setTimeout(() => g.remove(), ms + 20);
 	}
 
+	/**
+	 * The button that opens a sheet shows while it is open (1.1.8.6, Jo): the gear for the settings,
+	 * the filter button for the filter – the on-state of the viewer's head buttons (a gold icon).
+	 */
+	const SHEET_BUTTONS = { 'fa-acct': 'fa-account', 'fa-filter': 'fa-filter-btn' };
+	function sheetButton(id, open) {
+		const b = SHEET_BUTTONS[id] ? $(SHEET_BUTTONS[id]) : null;
+		if (b) {
+			b.classList.toggle('fa-active', open);   // the viewer head's on-state (find, details)
+			b.setAttribute('aria-expanded', open ? 'true' : 'false');
+		}
+	}
+
 	function openSheet(id) {
 		$(id).hidden = false;
+		sheetButton(id, true);
 		// every sheet opens at its top (1.1.2.91, Jo: the filter kept where it was scrolled to when closed)
 		$(id).querySelectorAll('.fa-sheet-body').forEach((el) => {
 			el.scrollTop = 0;
@@ -5379,6 +5395,7 @@
 
 	function closeSheet(id) {
 		$(id).hidden = true;
+		sheetButton(id, false);
 		if (id === 'fa-filter' && sheet.dirty) {
 			sheet.dirty = false;
 			search(false);   // the filters chosen in the sheet, all at once
