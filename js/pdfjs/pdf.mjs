@@ -8539,11 +8539,37 @@ class CanvasGraphics {
     }
     let x = 0,
       i;
+    // Fundus (1.1.8.11): where each glyph is drawn, for Fundus' own text layer – exact positions
+    // instead of a stand-in font stretched over a whole line. Only on the page's own canvas.
+    const fxSink = ctx.canvas && ctx.canvas.__fxGlyphs;
+    let fxM = null, fxEm = 0, fxAsc = 0.8;
+    if (fxSink) {
+      if (vertical) {
+        fxSink.incomplete = true;
+      } else {
+        fxM = ctx.getTransform();
+        fxEm = fontSize / fontSizeScale;
+        fxAsc = font.ascent > 0.3 && font.ascent < 1.5 ? font.ascent : 0.8;
+      }
+    }
     for (i = 0; i < glyphsLength; ++i) {
       const glyph = glyphs[i];
       if (typeof glyph === "number") {
         x += spacingDir * glyph * fontSize / 1000;
         continue;
+      }
+      if (fxM) {
+        const gx = x / fontSizeScale;
+        const adv = glyph.width * widthAdvanceScale / fontSizeScale;
+        const m = fxM;
+        fxSink.push({
+          u: glyph.unicode,
+          sp: !!glyph.isSpace,
+          bx: m.a * gx + m.e, by: m.b * gx + m.f,
+          ex: m.a * (gx + adv) + m.e, ey: m.b * (gx + adv) + m.f,
+          tx: m.a * gx - m.c * fxAsc * fxEm + m.e, ty: m.b * gx - m.d * fxAsc * fxEm + m.f,
+          em: Math.hypot(m.c, m.d) * fxEm
+        });
       }
       let restoreNeeded = false;
       const spacing = (glyph.isSpace ? wordSpacing : 0) + charSpacing;
@@ -8603,6 +8629,9 @@ class CanvasGraphics {
   }
   showType3Text(glyphs) {
     const ctx = this.ctx;
+    if (ctx.canvas && ctx.canvas.__fxGlyphs) {
+      ctx.canvas.__fxGlyphs.incomplete = true;   // Fundus: no glyph positions here – pdf.js' own text layer
+    }
     const current = this.current;
     const font = current.font;
     const fontSize = current.fontSize;

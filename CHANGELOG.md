@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.11 — 2026-12-11
+
+- PDF text marking rebuilt properly (Jo: "as in the Mac's Preview"): the text layer no longer guesses. While pdf.js draws a page it notes where every letter goes (a small, marked addition to js/pdfjs/pdf.mjs); each drawn line becomes one invisible text line over it, every letter exactly as wide as the drawn one. A marking starts and ends at the letters, a double click takes the word, copying keeps lines and spaces. Independent of the browser's smallest font size and of the PDF's fonts; rotated pages too. Pages with drawn (Type 3) fonts or vertical text keep pdf.js' own text layer. The ink-matching of 1.1.8.9/1.1.8.10 is gone.
+
 ## 1.1.8.10 — 2026-12-11
 
 - PDF text marking: 1.1.8.9 placed the word pieces wrong (too high, squeezed) in browsers with a smallest font size – the iPhone and many Macs. The pieces are now measured as they show, whatever pdf.js' scaling for the smallest font size, and the height correction is limited to half a line.
