@@ -83,7 +83,7 @@
 
 	window.FundusShare = function (o) {
 		const tr = o.tr;
-		const st = { seq: 0, ctrl: null, file: null, url: '', page: null, h: null };
+		const st = { seq: 0, ctrl: null, file: null, url: '', note: '', page: null, h: null };
 		const rows = {};
 
 		function fmtSize(n) {
@@ -346,6 +346,7 @@
 			st.file = null;   // the memory goes back at once
 			st.page = null;
 			st.url = '';
+			st.note = '';
 		}
 
 		function close() {
@@ -824,9 +825,10 @@
 		}
 
 		/** Shares a link, or copies it where the system share sheet is missing (computer browsers). */
-		async function shareUrl(url, title) {
+		async function shareUrl(url, title, text) {
 			if (navigator.share) {
-				return shareNow({ title, url });
+				// a note goes with the link where the share window passes it on (mail, messages); copying keeps the bare address
+				return shareNow(text ? { title, text, url } : { title, url });
 			}
 			try {
 				await navigator.clipboard.writeText(url);
@@ -839,10 +841,10 @@
 		}
 
 		/** Shares a link and says so when that did not work (the share sheet refused or failed). */
-		async function shareOut(url, title) {
+		async function shareOut(url, title, text) {
 			let ok;
 			try {
-				ok = await shareUrl(url, title);
+				ok = await shareUrl(url, title, text);
 			} catch (e) {
 				o.toast(tr('Sharing failed: {err}', { err: e.message || e.name || '' }));
 				return;
@@ -858,7 +860,7 @@
 				return;
 			}
 			if (st.url) {
-				await shareOut(st.url, h.name);
+				await shareOut(st.url, h.name, st.note);
 				return;
 			}
 			const seq = st.seq;
@@ -877,8 +879,11 @@
 				return;
 			}
 			st.url = r.url;
+			// "Valid for 2 days, until 13.12.2026" with the link (1.1.8.21, Jo) – none for a link without end
+			st.note = r.expires && days > 0 ? tr('Valid for {days}, until {date}', { days: daysText(days), date: shortDate(r.expires) })
+				: r.expires ? tr('Valid until {date}', { date: shortDate(r.expires) }) : '';
 			pill('public', tr('Send link now') + ' · ' + (r.expires ? tr('valid until {date}', { date: shortDate(r.expires) }) : tr('valid for ever')), true, false);
-			await shareOut(r.url, h.name);
+			await shareOut(r.url, h.name, st.note);
 		}
 
 		async function shareInternal() {

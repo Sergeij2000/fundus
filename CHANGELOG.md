@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.21 — 2026-12-11
+
+- Settings, "Public links (days)": in a narrow list column the choices go below the label instead of running out of the row (Jo's iPad: ∞ was cut off).
+- A public link goes with a note, "Valid for 2 days, until 13.12.2026" (in Fundus' language), where the share window passes text on – mail, messages; none for a link without end. Copying the link (no share window) keeps the bare address. Help updated.
+
 ## 1.1.8.20 — 2026-12-11
 
 - Public links: "∞" – valid for ever – as a further choice, when sharing and in the settings (Jo). Not offered when the Nextcloud admin set a limit for public links (a default "for ever" then becomes the longest allowed). On Nextcloud 30 and later the link gets no default end date put on it. An existing never-ending link is used again for "∞" only.

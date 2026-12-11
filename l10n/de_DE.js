@@ -937,6 +937,8 @@ OC.L10N.register(
     "The public link is valid for ever" : "Der öffentliche Link gilt unbegrenzt",
     "For ever" : "Unbegrenzt",
     "valid for ever" : "unbegrenzt gültig",
-    "Valid for ever" : "Gilt unbegrenzt"
+    "Valid for ever" : "Gilt unbegrenzt",
+    "Valid for {days}, until {date}" : "Gültig für {days}, bis {date}",
+    "Valid until {date}" : "Gültig bis {date}"
     },
 "nplurals=2; plural=(n != 1);");

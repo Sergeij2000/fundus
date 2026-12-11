@@ -1607,7 +1607,11 @@ mark {
 .fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 18px; background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
 .fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: #fff; }
 .fa-langseg button:disabled { opacity: .45; cursor: default; }
-#fa-linkdays .fa-langseg button { min-width: 46px; }   /* days for public links (1.1.8.19): as wide as the symbol buttons */   /* switched off by the administrator (1.1.1.37) */
+#fa-linkdays .fa-langseg button { min-width: 42px; }   /* days for public links (1.1.8.19): as wide as the symbol buttons */
+/* a narrow list column (1.1.8.21, Jo): the choices go below the label instead of running out of the row */
+#fa-linkdays { flex-wrap: wrap; column-gap: 12px; row-gap: 0; padding-top: 6px; padding-bottom: 2px; }
+#fa-linkdays .fa-langlabel { white-space: nowrap; }
+#fa-linkdays .fa-langseg { margin-left: auto; }   /* switched off by the administrator (1.1.1.37) */
 .fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
 
 /* ---------------------------------------------------------- dark */
