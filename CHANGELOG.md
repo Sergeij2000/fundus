@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.9.1 — 2026-12-11
+
+- App Store picture: the store kept the old first screenshot (list.png) after 1.1.9 – that file now holds the iPhone Duo picture too, so the store shows it whichever of the two it has.
+
 ## 1.1.9.0 — 2026-12-11
 
 - Store version 1.1.9: PDF text can be marked and copied exactly; a simpler share menu ("The file", links with a time you choose, up to "for ever"); Cmd/Ctrl+P prints at once; filter "Period" (last x hours/days/weeks, today, this week …), "Not read" for unread mails; long press on the filter button back to the default; mail addresses searched as a whole (wildcards allowed); two columns on foldables; many smaller fixes. New first screenshot for the App Store.
