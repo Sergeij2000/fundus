@@ -1606,7 +1606,8 @@ mark {
 .fa-langseg { display: flex; gap: 4px; padding: 4px; }
 .fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 18px; background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
 .fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: #fff; }
-.fa-langseg button:disabled { opacity: .45; cursor: default; }   /* switched off by the administrator (1.1.1.37) */
+.fa-langseg button:disabled { opacity: .45; cursor: default; }
+#fa-linkdays .fa-langseg button { min-width: 46px; }   /* days for public links (1.1.8.19): as wide as the symbol buttons */   /* switched off by the administrator (1.1.1.37) */
 .fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
 
 /* ---------------------------------------------------------- dark */

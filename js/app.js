@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.18';
+	const VERSION = '1.1.8.19';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9256,6 +9256,60 @@
 	 * The share sheet must open right from a tap. When loading took too long for that (iOS),
 	 * the row turns gold – "Send now" – and the next tap opens it.
 	 */
+	/*
+	 * Settings: how long a public link stays valid (1.1.8.19, Jo) – the default for "Send a link →
+	 * Public", where the days can still be chosen for each link. Choices within the admin's limit.
+	 */
+	const LINKDAYS = 'fundus.linkDays';
+	function linkDaysDraw(r) {
+		const row = $('fa-linkdays');
+		try {
+			if (r) {
+				localStorage.setItem(LINKDAYS, JSON.stringify(r));   // shown at once next time, then refreshed
+			}
+		} catch (e) {
+			// private mode: drawn when the server answered
+		}
+		const seg = row.querySelector('.fa-langseg');
+		if (!r || !Array.isArray(r.choices) || !r.choices.length) {
+			row.hidden = true;
+			return;
+		}
+		seg.textContent = '';
+		r.choices.forEach((d) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.setAttribute('role', 'radio');
+			b.dataset.days = String(d);
+			b.textContent = String(d);
+			b.title = d === 1 ? tr('Valid for 1 day') : tr('Valid for {n} days', { n: d });
+			b.setAttribute('aria-label', b.title);
+			const on = Number(d) === Number(r.days);
+			b.classList.toggle('fa-on', on);
+			b.setAttribute('aria-checked', on ? 'true' : 'false');
+			seg.appendChild(b);
+		});
+		row.hidden = false;
+	}
+	async function linkDaysUi() {
+		if (!D.uid) {
+			return;
+		}
+		try {
+			const kept = JSON.parse(localStorage.getItem(LINKDAYS) || 'null');
+			if (kept) {
+				linkDaysDraw(kept);
+			}
+		} catch (e) {
+			// nothing kept
+		}
+		try {
+			linkDaysDraw(await api('/api/share/days'));
+		} catch (e) {
+			// offline: the row stays as it was
+		}
+	}
+
 	/** The share list (js/share.js – the same entries as on the Fundus page). */
 	let shareUi = null;
 	function shareList() {
@@ -10337,6 +10391,7 @@
 			$('fa-acct-who').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
 			authLogShow();
 			openSheet('fa-acct');
+			linkDaysUi();
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));
 		// A tap through a sheet's shade onto the music bar (1.1.3.5, Jo: "next" with the settings open):
@@ -10386,6 +10441,17 @@
 		}));
 		themeUi();
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
+		$('fa-linkdays').addEventListener('click', async (e) => {
+			const b = e.target.closest('button[data-days]');
+			if (!b || b.classList.contains('fa-on')) {
+				return;
+			}
+			try {
+				linkDaysDraw(await apiPost('/api/share/days', { days: Number(b.dataset.days) }));
+			} catch (err) {
+				toast(tr('Could not be saved.'));
+			}
+		});
 		langUi();
 
 		// Properties of a Markdown file (js/props.js): button in the viewer's head

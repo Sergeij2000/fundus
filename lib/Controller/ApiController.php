@@ -206,15 +206,15 @@ class ApiController extends Controller {
 		return new JSONResponse(['items' => $this->history->remove($uid, $all === '1' ? null : $q)]);
 	}
 
-	/** Public link to one file: read only, no password, valid for 2 days (the app's "share"). */
+	/** Public link to one file: read only, no password, valid for $days (0: the user's default). */
 	#[NoAdminRequired]
-	public function publicLink(int $fileId = 0): JSONResponse {
+	public function publicLink(int $fileId = 0, int $days = 0): JSONResponse {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 		try {
-			return new JSONResponse($this->publicLinks->link($uid, $fileId));
+			return new JSONResponse($this->publicLinks->link($uid, $fileId, $days));
 		} catch (\OCP\Files\NotFoundException $e) {
 			return new JSONResponse(['error' => 'not found'], Http::STATUS_NOT_FOUND);
 		} catch (\Throwable $e) {
@@ -222,6 +222,27 @@ class ApiController extends Controller {
 			$msg = $e instanceof \OCP\Share\Exceptions\GenericShareException ? $e->getHint() : $e->getMessage();
 			return new JSONResponse(['error' => $msg], Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
+	}
+
+	/** How long public links stay valid: the user's default, the choices, the admin's limit (1.1.8.19). */
+	#[NoAdminRequired]
+	public function linkDays(): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse($this->publicLinks->settings($uid));
+	}
+
+	/** Sets the user's default days for public links (kept within the choices). */
+	#[NoAdminRequired]
+	public function setLinkDays(int $days = 0): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		$this->publicLinks->setDefaultDays($uid, $days);
+		return new JSONResponse($this->publicLinks->settings($uid));
 	}
 
 	/** Time of the last change to the files (ms); the lists ask for it and refresh when it moves. */

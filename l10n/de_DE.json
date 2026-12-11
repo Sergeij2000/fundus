@@ -922,7 +922,17 @@
         "Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in": "Öffentlich: ohne Anmeldung, nur lesen, 2 Tage · Intern: mit Nextcloud-Anmeldung",
         "The file": "Die Datei",
         "Send": "Senden",
-        "As web page": "Als Webseite"
+        "As web page": "Als Webseite",
+        "1 day": "1 Tag",
+        "{n} days": "{n} Tage",
+        "The public link is valid for {days}": "Der öffentliche Link gilt {days}",
+        "How long shall the public link be valid?": "Wie lange soll der öffentliche Link gelten?",
+        "Public: without signing in, read only, for the days you choose · Internal: with a Nextcloud sign-in": "Öffentlich: ohne Anmeldung, nur lesen, für die gewählten Tage · Intern: mit Nextcloud-Anmeldung",
+        "Opens without signing in · read only · for the days you choose": "Öffnet ohne Anmeldung · nur lesen · für die gewählten Tage",
+        "Public links: valid for (days)": "Öffentliche Links: gültig für (Tage)",
+        "Public links (days)": "Öffentliche Links (Tage)",
+        "Valid for 1 day": "Gilt 1 Tag",
+        "Valid for {n} days": "Gilt {n} Tage"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -287,6 +287,11 @@ html { background: #242424; }
 					<button type="button" role="radio" data-theme="dark" title="<?php p($tx('Always dark')); ?>" aria-label="<?php p($tx('Dark')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 				</span>
 			</div>
+			<!-- how long a public link stays valid (1.1.8.19, Jo): the default for "Send a link → Public", kept on the server -->
+			<div id="fa-linkdays" class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Public links: valid for (days)')); ?>" hidden>
+				<span class="fa-langlabel"><?php p($tx('Public links (days)')); ?></span>
+				<span class="fa-langseg"></span>
+			</div>
 			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->
 			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">
 				<span class="fa-langlabel"><?php p($tx('List position')); ?></span>

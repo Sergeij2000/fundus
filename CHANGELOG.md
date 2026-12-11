@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.19 — 2026-12-11
+
+- Public links: valid for the days you choose (Jo: choice B), no longer always 2. "Send a link → Public" first asks "How long shall the public link be valid?" – 1, 2, 7 or 30 days, the default in gold; a tap makes the link. The default is set in the app's settings, "Public links (days)", kept on the server for all devices and the Fundus page. A limit the Nextcloud admin set for public links is kept to (its days become the last choice). The date is fixed on the link: changing the default later does not change links already sent. An existing link is used again only when it ends on the very day chosen (before: any that lasted at least as long – it could hand out more time than chosen).
+- New: GET/POST /api/share/days; /api/share/public takes days. Help updated.
+
 ## 1.1.8.18 — 2026-12-11
 
 - Share list (Jo: choice A – Android had more entries than the computer): outside iPhone/iPad, "Send the file", "Send as a web page" and "Save on this device" are one entry, "The file", with the choices "Send" (where the browser can share files), "As web page" (mails, clips) and "Save" – as "Send a link" holds "Public" and "Internal". Gold, busy and the notes work on the choices as on the rows before. iPhone/iPad unchanged. Help updated.

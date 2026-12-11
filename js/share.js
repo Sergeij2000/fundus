@@ -160,9 +160,9 @@
 			{ id: 'nc', main: 'Open in Nextcloud', sub: 'In the Nextcloud Files app, with all its menus',
 				when: (h) => !notFile(h) && !!o.openNc && !!h.fileId && h.type !== 'folder' && !MD.test(h.name || ''), go: () => { const h = st.h; close(); o.openNc(h); } },
 			// the two links in one entry (1.1.8.12, Jo): the choice right in it
-			{ id: 'links', main: 'Send a link', sub: 'Public: without signing in, read only, 2 days · Internal: with a Nextcloud sign-in', when: (h) => !notFile(h), go: null,
+			{ id: 'links', main: 'Send a link', sub: 'Public: without signing in, read only, for the days you choose · Internal: with a Nextcloud sign-in', when: (h) => !notFile(h), go: null,
 				pills: [
-					{ id: 'public', main: 'Public', title: 'Opens without signing in · read only · valid for 2 days', go: () => sharePublic() },
+					{ id: 'public', main: 'Public', title: 'Opens without signing in · read only · for the days you choose', go: () => (st.url ? sharePublic(0) : pickDays()) },
 					{ id: 'link', main: 'Internal', title: 'Opens only with a Nextcloud sign-in', go: () => shareInternal() },
 				] },
 		];
@@ -237,6 +237,70 @@
 			}
 		});
 
+		/*
+		 * How long a public link stays valid (1.1.8.19, Jo: choice B): "Public" first shows the days
+		 * to choose, the default from the settings in gold; a tap on one makes the link. The choices
+		 * come from the server (within the admin's limit) when the sheet opens.
+		 */
+		const linkDays = { days: 2, choices: [1, 2, 7, 30] };
+		const dayBox = rows.links.b.querySelector('.fx-share-pills');
+		const dayPills = [];
+		function daysText(d) {
+			return d === 1 ? tr('1 day') : tr('{n} days', { n: d });
+		}
+		function dayPillsDraw() {
+			dayPills.forEach((b) => b.remove());
+			dayPills.length = 0;
+			linkDays.choices.forEach((d) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'fx-share-pill' + (o.cls.pill ? ' ' + o.cls.pill : '');
+				b.dataset.days = String(d);
+				b.textContent = daysText(d);
+				b.title = tr('The public link is valid for {days}', { days: daysText(d) });
+				b.classList.toggle('fx-ready', d === linkDays.days);
+				b.hidden = true;
+				b.addEventListener('click', () => {
+					daysShown(false);
+					sharePublic(d);
+				});
+				dayBox.appendChild(b);
+				dayPills.push(b);
+			});
+		}
+		function daysShown(on) {
+			pills.public.b.hidden = on;
+			pills.link.b.hidden = on;
+			dayPills.forEach((b) => { b.hidden = !on; });
+			rows.links.s.textContent = on ? tr('How long shall the public link be valid?') : tr(rows.links.it.sub);
+		}
+		function pickDays() {
+			if (!pills.public.b.hidden && pills.public.b.getAttribute('aria-busy') === 'true') {
+				return;
+			}
+			dayPillsDraw();
+			daysShown(true);
+			const first = dayPills.find((b) => b.classList.contains('fx-ready')) || dayPills[0];
+			if (first) {
+				first.focus({ preventScroll: true });
+			}
+		}
+		/** The user's default and the choices, from the server – each time the sheet opens (changed elsewhere). */
+		async function daysLoad() {
+			if (!o.api) {
+				return;
+			}
+			try {
+				const r = await o.api('/api/share/days');
+				if (r && Array.isArray(r.choices) && r.choices.length) {
+					linkDays.choices = r.choices.map(Number).filter((d) => d > 0);
+					linkDays.days = Number(r.days) || linkDays.choices[0];
+				}
+			} catch (e) {
+				// offline: the last known choices
+			}
+		}
+
 		function row(id, main, sub, ready, busy) {
 			const r = rows[id];
 			if (main !== null) {
@@ -294,6 +358,8 @@
 				row(it.id, tr(it.main), r.label ? null : (it.sub ? tr(it.sub) : ''), false, false);
 			});
 			Object.keys(pills).forEach((id) => pill(id, null, false, false));
+			daysShown(false);
+			daysLoad();
 			if (IOS && pageOf(h) && !isMail(h)) {
 				row('file', tr('Send the Markdown file'), null, false, false);
 			}
@@ -780,7 +846,7 @@
 			}
 		}
 
-		async function sharePublic() {
+		async function sharePublic(days) {
 			const h = st.h;
 			if (!h || pills.public.b.getAttribute('aria-busy') === 'true') {
 				return;
@@ -793,7 +859,7 @@
 			pill('public', tr('Creating …'), false, true);
 			let r;
 			try {
-				r = await o.apiPost('/api/share/public', { fileId: h.fileId });
+				r = await o.apiPost('/api/share/public', { fileId: h.fileId, days: days || 0 });
 			} catch (e) {
 				if (seq === st.seq) {
 					pill('public', null, false, false);
