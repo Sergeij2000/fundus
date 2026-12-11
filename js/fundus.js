@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.23';
+	const VERSION = '1.1.8.24';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1194,7 +1194,7 @@
 	});
 
 	/** The mail window's mail and what it shows (1.1.2.14): for its share button. */
-	const mailView = { data: null, hit: null, shown: null };
+	const mailView = { data: null, hit: null, shown: null, readOut: '' };
 
 	/** One mail (1.1.1.120): the server fetches it from the mail server; shown like in the app. */
 	async function openMail(h) {
@@ -1218,6 +1218,9 @@
 			}
 			if (window.FundusMail && window.FundusMail.read) {
 				window.FundusMail.read(h.fileId, [h]);   // opened = read: its dot goes (1.1.2.80)
+			}
+			if (typeValues().includes('unread') && typeValues().includes('mail')) {
+				mailView.readOut = h.path;   // leaves the list of unread mails when the mail window closes (1.1.8.24)
 			}
 			mailView.data = m;
 			const headMarks = () => {
@@ -3182,6 +3185,23 @@
 		}
 		if (mailDlg) {
 			mailDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => mailDlg.close()));
+			// "Not read" with "E-mail": the mail read just now leaves that list (1.1.8.24, Jo)
+			mailDlg.addEventListener('close', () => {
+				const path = mailView.readOut;
+				mailView.readOut = '';
+				if (!path || !(typeValues().includes('unread') && typeValues().includes('mail'))) {
+					return;
+				}
+				const li = [...document.querySelectorAll('#fundus-results > li')].find((x) => x.dataset.path === path);
+				if (li) {
+					li.remove();
+					state.total = Math.max(0, (state.total || 0) - 1);
+					const c = el.count.firstChild;
+					if (c && c.nodeType === 3) {
+						c.textContent = c.textContent.replace(/\d[\d.,]*/, fmtN(state.total));
+					}
+				}
+			});
 			mailDlg.addEventListener('click', (e) => {
 				if (e.target === mailDlg) {
 					mailDlg.close();   // a click beside the dialog

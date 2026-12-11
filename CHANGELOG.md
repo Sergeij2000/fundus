@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.24 — 2026-12-11
+
+- "Not read" with "E-mail": a mail read there leaves the list (Jo) – not while it is shown, but as soon as another entry opens or the viewer closes; the count goes down with it. On the Nextcloud page when the mail window closes. Help updated.
+
 ## 1.1.8.23 — 2026-12-11
 
 - Filter: a number typed into "Last [x] h" and straight onto "Show matches": one tap takes it and closes the filter (before: the first tap only left the field – on the iPad the keyboard going away moved the button). The number is selected when the field is entered, so typing replaces it.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.23';
+	const VERSION = '1.1.8.24';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -449,7 +449,49 @@
 		if (window.FundusMail && window.FundusMail.read) {
 			window.FundusMail.read(id, st.hitList);   // opened = read on the server: its dot goes (1.1.2.80)
 		}
+		if (unreadMails()) {
+			readOut.add(Number(id));   // leaves the list of unread mails once it is no longer shown
+		}
 		return d;
+	}
+
+	/*
+	 * "Not read" with "E-mail" (1.1.8.23): the unread mails. One read here leaves that list (1.1.8.24,
+	 * Jo) – not while it is shown, but as soon as another entry opens or the viewer closes.
+	 */
+	const readOut = new Set();
+	function unreadMails() {
+		const k = kinds();
+		return k.includes('unread') && k.includes('mail');
+	}
+	function readOutFlush(keepId) {
+		if (!readOut.size) {
+			return;
+		}
+		let gone = 0;
+		[...readOut].forEach((id) => {
+			if (id === keepId) {
+				return;
+			}
+			readOut.delete(id);
+			if (!unreadMails()) {
+				return;
+			}
+			const i = st.hitList.findIndex((x) => Number(x.fileId) === id);
+			if (i < 0) {
+				return;
+			}
+			const li = $('fa-results').children[i];
+			if (li) {
+				li.remove();
+			}
+			st.hitList.splice(i, 1);
+			st.total = Math.max(0, st.total - 1);
+			gone++;
+		});
+		if (gone) {
+			renderChips();   // the count above the list
+		}
 	}
 
 	/** POST with a JSON body (same sign-in handling as api()). */
@@ -935,6 +977,9 @@
 	async function search(append, quiet) {
 		if (append && st.fresh) {
 			return;
+		}
+		if (!append) {
+			readOut.clear();   // a new list from the server: read mails are not in it anyway
 		}
 		const mine = !append ? (st.fresh = (st.fresh || 0) + 1) : 0;
 		try {
@@ -7350,6 +7395,7 @@
 		}
 		closePdf();
 		findReset();
+		readOutFlush(Number(h.fileId));   // a mail read before this one leaves the list of unread mails
 		viewer.hit = h;
 		markLast(h.path);   // paging through pictures: the one seen last stays marked
 		$('fa-viewer-gone').hidden = true;
@@ -9002,6 +9048,7 @@
 	});
 
 	function closeViewerNow() {
+		readOutFlush(-1);   // the mail read just now leaves the list of unread mails
 		clearTimeout(primeT);   // nothing shown: the laid-out printout goes
 		if (shareUi && shareUi.prime) {
 			shareUi.prime(null);
