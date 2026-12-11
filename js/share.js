@@ -246,6 +246,9 @@
 		const dayBox = rows.links.b.querySelector('.fx-share-pills');
 		const dayPills = [];
 		function daysText(d) {
+			if (d < 0) {
+				return '∞';   // for ever (1.1.8.20, Jo)
+			}
 			return d === 1 ? tr('1 day') : tr('{n} days', { n: d });
 		}
 		function dayPillsDraw() {
@@ -257,7 +260,10 @@
 				b.className = 'fx-share-pill' + (o.cls.pill ? ' ' + o.cls.pill : '');
 				b.dataset.days = String(d);
 				b.textContent = daysText(d);
-				b.title = tr('The public link is valid for {days}', { days: daysText(d) });
+				b.title = d < 0 ? tr('The public link is valid for ever') : tr('The public link is valid for {days}', { days: daysText(d) });
+				if (d < 0) {
+					b.setAttribute('aria-label', tr('For ever'));
+				}
 				b.classList.toggle('fx-ready', d === linkDays.days);
 				b.hidden = true;
 				b.addEventListener('click', () => {
@@ -293,7 +299,7 @@
 			try {
 				const r = await o.api('/api/share/days');
 				if (r && Array.isArray(r.choices) && r.choices.length) {
-					linkDays.choices = r.choices.map(Number).filter((d) => d > 0);
+					linkDays.choices = r.choices.map(Number).filter((d) => d > 0 || d === -1);
 					linkDays.days = Number(r.days) || linkDays.choices[0];
 				}
 			} catch (e) {
@@ -871,7 +877,7 @@
 				return;
 			}
 			st.url = r.url;
-			pill('public', tr('Send link now') + ' · ' + tr('valid until {date}', { date: shortDate(r.expires) }), true, false);
+			pill('public', tr('Send link now') + ' · ' + (r.expires ? tr('valid until {date}', { date: shortDate(r.expires) }) : tr('valid for ever')), true, false);
 			await shareOut(r.url, h.name);
 		}
 

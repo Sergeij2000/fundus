@@ -15,7 +15,7 @@ use OCP\Share\IShare;
 /**
  * Public link for "share" in the app: anyone with the link can open and download the file
  * without signing in – read only, no password. Valid for the days chosen when sharing (1.1.8.19,
- * Jo); the user's default is kept on the server, a limit the admin set in Nextcloud is kept to.
+ * Jo; 1.1.8.20: also for ever); the user's default is kept on the server, a limit the admin set in Nextcloud is kept to.
  * The date is fixed on the link when it is made: a later change applies to new links only.
  * A link Fundus (or the user) already made for the same file that ends on the same day is used
  * again instead of piling up new ones.
@@ -23,6 +23,7 @@ use OCP\Share\IShare;
 class PublicLinkService {
 
 	public const DAYS = 2;
+	public const FOREVER = -1;   // no end date (1.1.8.20, Jo) – only where the admin set no limit
 	public const CHOICES = [1, 2, 7, 30];
 	private const KEY = 'link_days';
 
@@ -43,19 +44,22 @@ class PublicLinkService {
 	public function choices(): array {
 		$max = $this->maxDays();
 		if ($max === 0) {
-			return self::CHOICES;
+			return [...self::CHOICES, self::FOREVER];
 		}
 		$c = array_values(array_filter(self::CHOICES, static fn (int $d): bool => $d < $max));
 		$c[] = $max;
 		return $c;
 	}
 
-	/** Days within the choices: the nearest one not above $days (else the smallest). */
+	/** Days within the choices: the nearest one not above $days (else the smallest); "for ever" the longest allowed. */
 	private function fit(int $days): int {
 		$c = $this->choices();
+		if ($days === self::FOREVER) {
+			return in_array(self::FOREVER, $c, true) ? self::FOREVER : max($c);
+		}
 		$best = $c[0];
 		foreach ($c as $d) {
-			if ($d <= $days) {
+			if ($d > 0 && $d <= $days) {
 				$best = $d;
 			}
 		}
@@ -88,15 +92,15 @@ class PublicLinkService {
 			throw new NotFoundException('File not found');
 		}
 		$node = $nodes[0];
-		$days = $days > 0 ? $this->fit($days) : $this->defaultDays($uid);
-		$want = (new \DateTime('today'))->modify('+' . $days . ' days');
+		$days = $days !== 0 ? $this->fit($days) : $this->defaultDays($uid);
+		$want = $days === self::FOREVER ? null : (new \DateTime('today'))->modify('+' . $days . ' days');
 
 		// An existing read-only link without password that ends on that very day: take it (one that
 		// ends later would hand out more time than chosen, one that ends sooner less).
 		foreach ($this->shares->getSharesBy($uid, IShare::TYPE_LINK, $node, false, 50) as $s) {
 			$exp = $s->getExpirationDate();
 			if ($s->getPermissions() === Constants::PERMISSION_READ && ($s->getPassword() === null || $s->getPassword() === '')
-				&& $exp !== null && $exp->format('Y-m-d') === $want->format('Y-m-d') && !$s->getHideDownload()) {
+				&& ($want === null ? $exp === null : $exp !== null && $exp->format('Y-m-d') === $want->format('Y-m-d')) && !$s->getHideDownload()) {
 				return $this->answer($s);
 			}
 		}
@@ -107,6 +111,9 @@ class PublicLinkService {
 			->setSharedBy($uid)
 			->setPermissions(Constants::PERMISSION_READ)
 			->setExpirationDate($want);
+		if ($want === null && method_exists($s, 'setNoExpirationDate')) {
+			$s->setNoExpirationDate(true);   // Nextcloud 30+: no default end date put on it
+		}
 		$s = $this->shares->createShare($s);
 		return $this->answer($s);
 	}

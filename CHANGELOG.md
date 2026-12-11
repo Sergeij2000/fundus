@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.1.8.20 — 2026-12-11
+
+- Public links: "∞" – valid for ever – as a further choice, when sharing and in the settings (Jo). Not offered when the Nextcloud admin set a limit for public links (a default "for ever" then becomes the longest allowed). On Nextcloud 30 and later the link gets no default end date put on it. An existing never-ending link is used again for "∞" only.
+
 ## 1.1.8.19 — 2026-12-11
 
 - Public links: valid for the days you choose (Jo: choice B), no longer always 2. "Send a link → Public" first asks "How long shall the public link be valid?" – 1, 2, 7 or 30 days, the default in gold; a tap makes the link. The default is set in the app's settings, "Public links (days)", kept on the server for all devices and the Fundus page. A limit the Nextcloud admin set for public links is kept to (its days become the last choice). The date is fixed on the link: changing the default later does not change links already sent. An existing link is used again only when it ends on the very day chosen (before: any that lasted at least as long – it could hand out more time than chosen).

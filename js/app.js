@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.1.8.19';
+	const VERSION = '1.1.8.20';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9281,8 +9281,8 @@
 			b.type = 'button';
 			b.setAttribute('role', 'radio');
 			b.dataset.days = String(d);
-			b.textContent = String(d);
-			b.title = d === 1 ? tr('Valid for 1 day') : tr('Valid for {n} days', { n: d });
+			b.textContent = d < 0 ? '∞' : String(d);
+			b.title = d < 0 ? tr('Valid for ever') : (d === 1 ? tr('Valid for 1 day') : tr('Valid for {n} days', { n: d }));
 			b.setAttribute('aria-label', b.title);
 			const on = Number(d) === Number(r.days);
 			b.classList.toggle('fa-on', on);
