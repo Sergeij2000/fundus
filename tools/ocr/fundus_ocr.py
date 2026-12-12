@@ -36,6 +36,7 @@ import re
 import secrets
 import shutil
 import signal
+import sys
 import subprocess
 import tempfile
 import threading
@@ -44,7 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '9'
+SERVICE = '10'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -190,9 +191,9 @@ def second_tries(cmd, src, dst, d, broken=False):
 
 
 def info():
-    # asked by the admin page; the answer is kept for a minute
+    # asked by the admin page; the answer is kept for a minute (the self-test always as it is now)
     if _cache['info'] is not None and time.time() - _cache['t'] < 60:
-        return _cache['info']
+        return dict(_cache['info'], selftest=SELFTEST)
     try:
         version = run([OCR_BIN, '--version']).stdout.strip().splitlines()[0]
     except Exception:  # noqa: BLE001 - reported as "no ocrmypdf"
@@ -205,7 +206,49 @@ def info():
         langs = []
     _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS)}
     _cache['t'] = time.time()
-    return _cache['info']
+    return dict(_cache['info'], selftest=SELFTEST)
+
+
+# ---------------------------------------------------------------- self-test (Fundus 1.2.2.5)
+# At every start one small PDF goes the whole way (Ghostscript, tesseract, ocrmypdf) in exactly the
+# service's surroundings, before any user's PDF. In 1.2.0.2 Ghostscript could not write where the
+# service let it, and every PDF failed for hours unnoticed; now Fundus shows the reason on its admin
+# page within a minute and sends no PDFs until the service works again.
+
+SELFTEST = {'state': 'pending'}
+
+
+def log(msg):
+    print('fundus-ocr: ' + msg, file=sys.stderr, flush=True)   # into the journal (journalctl -u fundus-ocr)
+SELFTEST_PS = '/Helvetica findfont 48 scalefont setfont 72 600 moveto (Fundus self test) show showpage'
+
+
+def selftest():
+    global SELFTEST
+    t0 = time.time()
+    d = tempfile.mkdtemp(prefix='fundus-selftest-')
+    try:
+        src, out = os.path.join(d, 'in.pdf'), os.path.join(d, 'out.pdf')
+        r = run(['gs', '-q', '-dSAFER', '-sDEVICE=pdfwrite', '-o', src, '-c', SELFTEST_PS], timeout=60)
+        if r.returncode != 0 or not os.path.exists(src):
+            raise RuntimeError('Ghostscript: ' + ' '.join((r.stderr or r.stdout or '').strip().splitlines()[-2:])[:300])
+        r = run([OCR_BIN, '--force-ocr', '-l', 'eng', src, out], timeout=300)
+        if r.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) == 0:
+            raise RuntimeError('ocrmypdf: ' + ' '.join((r.stderr or '').strip().splitlines()[-2:])[:300])
+        SELFTEST = {'state': 'ok', 't': int(time.time()), 'secs': round(time.time() - t0, 1)}
+        log('self-test ok (%.1f s)' % (time.time() - t0))
+    except Exception as e:  # noqa: BLE001 - every reason is reported
+        SELFTEST = {'state': 'failed', 't': int(time.time()), 'detail': str(e)[:400]}
+        log('SELF-TEST FAILED: ' + str(e)[:400])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        clean_tmp()
+
+
+def start_worker():
+    """The self-test first, then the PDFs: a broken service takes no user's PDF."""
+    selftest()
+    worker()
 
 
 # ---------------------------------------------------------------- jobs on disk
@@ -494,7 +537,7 @@ def main():
     if the_key() == '':
         raise SystemExit('fundus-ocr: no key (' + KEYFILE + ')')
     recover()
-    threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=start_worker, daemon=True).start()
     wake.set()
     ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()
 

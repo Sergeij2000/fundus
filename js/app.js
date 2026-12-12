@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.4';
+	const VERSION = '1.2.2.5';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9905,6 +9905,11 @@
 			return;
 		}
 		const addr = box.querySelector('.fx-srv-addr');
+		// the server gives the address; when it came empty (1.2.2.5, Jo: an empty field on the iPad) the
+		// page's own address stands in – the same: host and Nextcloud's folder, without https://
+		if (!addr.value.trim()) {
+			addr.value = location.host + (D.root || '');
+		}
 		const copy = () => {
 			if (copyNow(addr.value, box)) {
 				toast(tr('Server address copied: {addr}', { addr: addr.value }));

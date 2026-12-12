@@ -282,11 +282,28 @@ class OcrService {
 			if (!is_array($d) || !isset($d['langs']) || !is_array($d['langs'])) {
 				return null;
 			}
+			// the service's self-test at its start (service 10, Fundus 1.2.2.5): pending, ok or failed + detail
+			$st = is_array($d['selftest'] ?? null) ? $d['selftest'] : null;
 			return $this->infoCache = ['service' => (string)($d['service'] ?? ''), 'ocrmypdf' => (string)($d['ocrmypdf'] ?? ''), 'jobs' => (int)($d['jobs'] ?? 0),
-				'langs' => array_values(array_map('strval', $d['langs']))];
+				'langs' => array_values(array_map('strval', $d['langs'])),
+				'selftest' => $st === null ? null : ['state' => (string)($st['state'] ?? ''), 'detail' => (string)($st['detail'] ?? ''), 't' => (int)($st['t'] ?? 0)]];
 		} catch (\Throwable $e) {
 			return null;
 		}
+	}
+
+	/** The service answered and its self-test failed (an old service without a self-test: never). */
+	public function selftestFailed(): bool {
+		$i = $this->info();
+		$failed = ($i['selftest']['state'] ?? '') === 'failed';
+		$was = $this->config->getAppValue('fundus', 'ocr_selftest_failed', '') === '1';
+		if ($failed !== $was && $i !== null) {
+			$this->config->setAppValue('fundus', 'ocr_selftest_failed', $failed ? '1' : '');
+			if ($failed) {
+				$this->logger->error('Fundus OCR: the service failed its self-test, no PDFs are sent: ' . ($i['selftest']['detail'] ?? ''), ['app' => 'fundus']);
+			}
+		}
+		return $failed;
 	}
 
 	/** For the admin page; null = no service set up – the page shows no OCR part at all. */
@@ -299,6 +316,7 @@ class OcrService {
 			'on' => $this->config->getAppValue('fundus', 'ocr_on', '0') === '1',
 			'url' => $this->url(),
 			'reachable' => $info !== null,
+			'selftest' => $info['selftest'] ?? null,
 			'version' => $info['ocrmypdf'] ?? '',
 			'jobs' => $info['jobs'] ?? 0,
 			'available' => $info['langs'] ?? [],
@@ -769,6 +787,11 @@ class OcrService {
 		$guard = \OCP\Server::get(SpaceGuard::class);
 		$guard->watch();
 		if ($guard->critical()) {
+			return 0;
+		}
+		// the service failed its self-test (1.2.2.5): no PDF is sent – each would only fail; the admin
+		// page names the reason; after the service is repaired and restarted it goes on by itself
+		if ($this->selftestFailed()) {
 			return 0;
 		}
 		$this->stopped = false;

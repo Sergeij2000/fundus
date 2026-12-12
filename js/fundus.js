@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.4';
+	const VERSION = '1.2.2.5';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -297,6 +297,10 @@
 			return;
 		}
 		const addr = box.querySelector('.fx-srv-addr');
+		// empty from the server (1.2.2.5): the page's own address – host and Nextcloud's folder
+		if (!addr.value.trim()) {
+			addr.value = location.host + ((window.OC && OC.webroot) || '');
+		}
 		const copy = () => {
 			if (copyNow(addr.value, box)) {
 				notice(tr('Server address copied: {addr}', { addr: addr.value }));

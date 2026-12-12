@@ -961,6 +961,7 @@ OC.L10N.register(
     "The server's data storage is full ({free} free) – e-mail and text recognition are paused until there is room again." : "Der Datenspeicher des Servers ist voll ({free} frei) – E-Mail und Texterkennung pausieren, bis wieder Platz ist.",
     "The server's temporary storage is almost full ({free} free)." : "Der Zwischenspeicher des Servers ist fast voll ({free} frei).",
     "The server's data storage is almost full ({free} free)." : "Der Datenspeicher des Servers ist fast voll ({free} frei).",
-    "Filter – long press: back to the default" : "Filter – lange drücken: zurück zum Standard"
+    "Filter – long press: back to the default" : "Filter – lange drücken: zurück zum Standard",
+    "The OCR service failed its self-test at its start, so no PDFs are sent to it: %s. Repair the cause, then on the server: sudo systemctl restart fundus-ocr" : "Der OCR-Dienst hat beim Start seinen Selbsttest nicht bestanden, deshalb bekommt er keine PDFs: %s. Ursache beheben, dann auf dem Server: sudo systemctl restart fundus-ocr"
     },
 "nplurals=2; plural=(n != 1);");

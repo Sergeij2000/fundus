@@ -66,6 +66,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 			<p class="fundus-admin-halt" id="fundus-ocr-halt"><?php p($l->t('OCR stopped on %1$s after an error and is switched off: %2$s – %3$s. The file is unchanged. Check it, then switch OCR on again.', [
 				\OCP\Server::get(\OCP\IDateTimeFormatter::class)->formatDateTime((int)($hh['t'] ?? 0), 'short', 'short'), trim(($hh['owner'] ?? '') . ': ' . ($hh['path'] ?? ''), ': '), (string)($hh['why'] ?? '')])); ?></p>
 		<?php } ?>
+		<?php if (($o['selftest']['state'] ?? '') === 'failed') { ?>
+			<p class="fundus-admin-halt" id="fundus-ocr-selftest"><?php p($l->t('The OCR service failed its self-test at its start, so no PDFs are sent to it: %s. Repair the cause, then on the server: sudo systemctl restart fundus-ocr', [$o['selftest']['detail'] ?: '?'])); ?></p>
+		<?php } ?>
 		<?php if (!$o['reachable']) { ?>
 			<p class="fundus-admin-warn"><?php p($l->t('The OCR service at %s does not answer. On the server: sudo systemctl status fundus-ocr', [$o['url']])); ?></p>
 		<?php } ?>

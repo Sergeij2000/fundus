@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.5 — 2026-12-12
+
+- OCR service: a self-test at every start (one small PDF through Ghostscript, tesseract and ocrmypdf). Fails it, the admin page shows the reason in red and Fundus sends it no PDFs until it works again.
+- Fundus+: the server address to copy is never empty – the page's own address stands in.
+- Checks: the main flows in a real browser (tests/ui) – collect signed in and out on iPhone and iPad, the Fundus+ address, search, example filters, back to the top, help, storage warning; required before every store version.
+
 ## 1.2.2.4 — 2026-12-12
 
 - Collect: the black background never covers the sign-in, and it goes after 8 s when no collect dialog came (on the iPad Fundus+ showed only a black page).

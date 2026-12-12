@@ -84,7 +84,9 @@ If the package carries a newer version of the script, it restarts itself with it
 Before every store version (X.Y.Z.0) the publish script runs `tests/run_checks.sh` and builds **no**
 store version when a check fails. The checks cover what only shows after a while or after a setting
 changed – mail index over time (new mails first, period shortened and widened again, dropped connection,
-deleted mails), the server running short of storage, and the OCR service (stopped runs leave nothing).
+deleted mails), the server running short of storage, the OCR service (stopped runs leave nothing, its
+self-test), and the main flows in a real browser (`tests/ui/` – collect signed in and out on iPhone and
+iPad, the Fundus+ address, search, example filters, back to the top, help, storage warning).
 
 ```sh
 bash tests/run_checks.sh
@@ -192,6 +194,10 @@ offer text recognition at all). The installer does everything:
   (which can be a small RAM disk shared with the database); the programs' temporary files stay in the
   service's private `/tmp` (Ghostscript may only write there) and are removed after every PDF, also
   after a run was stopped.
+- At every start the service sends one small test PDF the whole way (Ghostscript, tesseract, ocrmypdf) in
+  its own surroundings. Fails it, the admin page shows the reason in red and Fundus sends it no PDFs
+  until it is repaired and restarted (`sudo systemctl restart fundus-ocr`); `journalctl -u fundus-ocr`
+  shows the same.
 - For the first setup (installs ocrmypdf, German and qpdf via apt): `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr`
 - Leave it alone: `--no-ocr`.
 
@@ -641,4 +647,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.2.4
+Stand: 1.2.2.5
