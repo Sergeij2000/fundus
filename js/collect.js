@@ -2199,7 +2199,7 @@
 			kind: 'page', folders: [], base: '/Fundus', pageOk: true, loaded: 0, busy: false, done: null, tick: 0, saveLabel: '',
 			uploads: [], searchSeq: 0, found: [], listOpen: false, active: -1,
 			docMode: (function () { try { return localStorage.getItem(DOCMODE_KEY) === 'clip' ? 'clip' : 'orig'; } catch (e) { return 'orig'; } }()),
-			docName: '', importing: null,   // a document converted into a clip: its file's name, the file sent to MiniMark
+			docName: '', docTitle: '', importing: null,   // a document converted into a clip: its file's name, the file sent to MiniMark
 			photos: [], photoMd: null,   // "Photos": the prepared photos ({name, src, size, cap}), the clip made of them
 			folderAuto: true,   // the folder is still the suggestion (from the web address), not typed or picked
 			browser: null,   // page content from the bookmarklet: {html, selection}
@@ -2632,6 +2632,7 @@
 				busy(false);
 				if (m.imported.ok) {
 					setMsg('');
+					st.docTitle = String(m.imported.title || '').trim();   // the document's own heading (MiniMark 1.4.4.9)
 				} else {
 					setMsg(tr('The file could not be converted: {error}', { error: String(m.imported.error || '') }), true);
 				}
@@ -3611,6 +3612,7 @@
 				// one file, converted by MiniMark into the document shown below
 				st.uploads = files.slice(0, 1);
 				st.docName = files[0] ? files[0].name : '';
+				st.docTitle = '';
 				st.importing = null;
 				renderChosen();
 				mmImportNow();
@@ -3762,6 +3764,7 @@
 					const data = { folder, kind: asNote ? 'note' : k, title: asNote ? '' : fTitle.value.trim(), tags: fTags.value, note: asNote ? '' : fNote.value };
 					if (docClip && k === 'doc') {
 						data.file = st.docName;
+						data.docTitle = st.docTitle || '';   // its main heading further down is the title (1.2.3.5)
 					}
 					if (noteMd !== null) {
 						// a title of one's own (note, converted document, photos): the heading on top

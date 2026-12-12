@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.5 — 2026-12-12
+
+- MiniMark 1.4.4.9 taken over.
+- A document converted into a clip (PDF, Word, Markdown) whose own main heading stands further down (a PDF report: authority's name first, then “# Aviation Accident Preliminary Report”): that heading is the clip's title – as MiniMark reports it on converting –, and Fundus no longer puts a second main heading from the file's name above it. A “# comment” in a code block does not count.
+- New server check: converted documents and their title.
+
 ## 1.2.3.4 — 2026-12-12
 
 - With a mouse (computer, iPad with trackpad) the wide search field gets narrow again once the mouse moves on to the list or the document (after 0.3 s, no flicker); it keeps the focus – typing on widens it again. Touch unchanged. Help updated.

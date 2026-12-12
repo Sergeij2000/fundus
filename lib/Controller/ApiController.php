@@ -483,6 +483,9 @@ class ApiController extends Controller {
 		$in['md'] = (bool)$this->request->getParam('md', false);
 		$file = $this->request->getParam('file', '');
 		$in['file'] = is_string($file) ? $file : '';
+		// its own main heading as MiniMark reported it on converting (1.2.3.5)
+		$docTitle = $this->request->getParam('docTitle', '');
+		$in['docTitle'] = is_string($docTitle) ? mb_substr($docTitle, 0, 500) : '';
 		// further pages of the article, as the browser loaded them: [{url, html}]
 		$pages = $this->request->getParam('pages', []);
 		$in['pages'] = is_array($pages) ? array_slice($pages, 0, 10) : [];

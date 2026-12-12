@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (9)
+
+PDF import improved with a report made by Hancom PDF (HWP): tables made of shaded cells (no visible lines) become real tables – also with a heading cell over all columns and white rows between shaded ones; multi-line cells are joined. A box mark before a short bold or larger line („□ Synopsis“) is a heading, not a task; a list mark on a larger line of its own, with no list around it and a gap or table after it („◦ Black Boxes“), is a subheading. In documents whose paragraphs start with an indented line and whose lines end unevenly, a short line no longer ends its paragraph. A paragraph going on on the next page is joined (in all documents: no sentence end before, a small letter after). Checked against 37 earlier sample PDFs: simple texts and lists unchanged.
+
 ## 1.4.4 (8)
 
 Embedded in Fundus, ⌘+ / ⌘− / ⌘0 (Ctrl on Windows/Linux) are left to the browser, which zooms Fundus as a whole; MiniMark's own zoom stays on the −/+ buttons in the status bar and the trackpad. Elsewhere unchanged.

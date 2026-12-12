@@ -210,7 +210,8 @@ class ClipMarkdown {
 			$fm[] = (string)$line;
 		}
 		$fm[] = '---';
-		$out = implode("\n", $fm) . "\n\n# " . self::inline((string)$m['title']) . "\n";
+		// the document's own main heading stands further down (a converted document, 1.2.3.5): none on top
+		$out = implode("\n", $fm) . "\n" . (empty($m['ownHeading']) ? "\n# " . self::inline((string)$m['title']) . "\n" : '');
 		$note = self::text($note);
 		if ($note !== '') {
 			$out .= "\n**" . self::inline($noteLabel) . ":** " . self::breaks($note) . "\n";

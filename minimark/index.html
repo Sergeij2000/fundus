@@ -2221,7 +2221,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.8";
+const VERSION = "1.4.4.9";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -20978,6 +20978,64 @@ function pdfBoxTables(G,Q,T){
     const lines=Q.filter(l=>l.parts.some(p=>p.x>=x0-1&&p.x+p.w<=x1+2)&&l.y>y0&&l.y<y1); if(lines.length<3) continue;
     out.push({x0,x1,y0,y1,noFrame:true,cont:true,lines,hh:[{x0,x1,y:y1},{x0,x1,y:y0}],vv:[{x:x0,y0,y1},{x:x1,y0,y1}]}); }
   return out; }
+// Tables made of shaded cells only (Hancom PDF from HWP: each cell a filled box, the borders too light to count): filled boxes
+// meeting edge to edge and covering a rectangle together, at least two columns and two rows, with text in them. The box edges
+// are its rows and columns (1.4.4.9, Jo: the ARAIB report's tables came out as running text and coloured blocks)
+function pdfGridTables(G,Q,T){
+  const C=G.F.filter(f=>f.x1-f.x0>8&&f.y1-f.y0>8&&!T.some(t=>f.x0<t.x1-1&&f.x1>t.x0+1&&f.y0<t.y1-1&&f.y1>t.y0+1)), n=C.length, up=C.map((_,i)=>i);
+  const find=i=>{ while(up[i]!==i) i=up[i]=up[up[i]]; return i; };
+  const ov=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0);
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){ const a=C[i], b=C[j];
+    const side=(Math.abs(a.x1-b.x0)<1.5||Math.abs(b.x1-a.x0)<1.5)&&ov(a.y0,a.y1,b.y0,b.y1)>Math.min(a.y1-a.y0,b.y1-b.y0)*0.5;
+    const stack=(Math.abs(a.y1-b.y0)<1.5||Math.abs(b.y1-a.y0)<1.5)&&ov(a.x0,a.x1,b.x0,b.x1)>Math.min(a.x1-a.x0,b.x1-b.x0)*0.5
+      // a white row between shaded ones (every other row shaded): the boxes above and below it have the same edges
+      ||Math.abs(a.x0-b.x0)<1.5&&Math.abs(a.x1-b.x1)<1.5&&Math.max(a.y0,b.y0)-Math.min(a.y1,b.y1)>0&&Math.max(a.y0,b.y0)-Math.min(a.y1,b.y1)<=48;
+    if(side||stack) up[find(i)]=find(j); }
+  const grp=new Map(); C.forEach((f,i)=>{ const r=find(i); (grp.get(r)||grp.set(r,[]).get(r)).push(f); });
+  const out=[], uniq=(a,d)=>a.sort((p,q)=>p-q).filter((v,i,A)=>!i||v-A[i-1]>d);
+  for(const S of grp.values()){ if(S.length<4) continue;
+    const x0=Math.min(...S.map(f=>f.x0)), x1=Math.max(...S.map(f=>f.x1)); let y0=Math.min(...S.map(f=>f.y0)), y1=Math.max(...S.map(f=>f.y1));
+    // gaps: no grid – each band between box edges filled across (or not at all: a white row); white boxes (a checklist's box
+    // under a coloured bar) are pdfBoxTables' part
+    if(x1-x0<60||S.some(f=>f.light)) continue;
+    { const yb=uniq(S.flatMap(f=>[f.y0,f.y1]),1);
+      if(yb.slice(0,-1).some((y,k)=>{ const a=y, b=yb[k+1], iv=S.filter(f=>f.y0<b-0.5&&f.y1>a+0.5).map(f=>[f.x0,f.x1]).sort((p,q)=>p[0]-q[0]); if(!iv.length) return false;
+        let cov=0, e=x0; for(const [p,q] of iv){ if(q>e){ cov+=q-Math.max(p,e); e=q; } } return cov<(x1-x0)*0.9; })) continue; }
+    let xs=uniq(S.flatMap(f=>[f.x0,f.x1]).filter(x=>x>x0+3&&x<x1-3),3), ys=uniq(S.flatMap(f=>[f.y0,f.y1]),3);
+    let lines=Q.filter(l=>l.parts.some(p=>p.x>=x0-1&&p.x+p.w<=x1+2)&&l.y>y0&&l.y<y1); if(lines.length<2) continue;
+    // a column no text stands in (a narrow spacer box in a letter's layout) goes into the one after it
+    // a column no text stands in (a narrow spacer box in a letter's layout) joins the one before it: the borders kept are the left
+    // edges of the columns with text, the first one's aside
+    { const P=lines.flatMap(l=>l.parts.filter(p=>p.s.trim()&&p.x>=x0-1&&p.x+p.w<=x1+2)).map(p=>p.x+Math.min(p.w,6)/2), bx=[x0,...xs,x1];
+      const full=bx.slice(0,-1).map((b,k)=>P.some(c=>c>=b&&c<bx[k+1])), first=full.indexOf(true);
+      xs=xs.filter((x,k)=>full[k+1]&&k+1>first); }
+    if(!xs.length||ys.length<3) continue;
+    // a grid: two rows at least with boxes side by side (a coloured bar over one row of boxes – a letter's info box – is no table)
+    // (text in two of the boxes side by side: shaded bars made of two boxes over a checklist's section, its text in the first, are no grid)
+    if(ys.slice(0,-1).filter((y,k)=>{ const B=S.filter(f=>f.y0<ys[k+1]-1.5&&f.y1>y+1.5), P=lines.filter(l=>l.y>y&&l.y<ys[k+1]).flatMap(l=>l.parts.filter(p=>p.s.trim()));
+      return B.filter(f=>P.some(p=>p.x>=f.x0-1&&p.x<f.x1-1)).length>=2; }).length<2) continue;
+    // a white row at the top or bottom (a glossary's heading „Term | Meaning“, its last row, every other row shaded): the line right
+    // above or below, inside the table's width, its cells' text starting where the columns' text starts
+    { const ce=[x0,...xs,x1], cs=ce.slice(0,-1).map((x,k)=>Math.min(...lines.flatMap(l=>l.parts).filter(p=>p.s.trim()&&p.x>=x-1&&p.x<ce[k+1]-1).map(p=>p.x),x1));
+      const hs=ys.slice(1).map((y,k)=>y-ys[k]).filter(h=>h>8).sort((a,b)=>a-b), rh=hs.length?hs[hs.length>>1]:20;
+      const fits=l=>{ const P=l.parts.filter(p=>p.s.trim()); if(!P.length||P.some(p=>p.x<x0-1||p.x+p.w>x1+2)) return false;
+        const by=ce.slice(0,-1).map((x,k)=>P.filter(p=>p.x>=x-1&&p.x<ce[k+1]-1).sort((a,b)=>a.x-b.x)[0]);
+        return by.filter(Boolean).length>=2&&by.every((p,k)=>!p||Math.abs(p.x-cs[k])<=4); };
+      for(let go=true;go;){ go=false;
+        const up=Q.filter(l=>!l.o&&l.y>y1&&l.y-y1<=rh*1.2).sort((a,b)=>a.y-b.y)[0];
+        if(up&&!Q.some(l=>l!==up&&l.y>y1&&l.y<up.y)&&fits(up)){ y1=up.y+Math.max(up.h,(rh+up.h)/2); ys.push(y1); go=true; }
+        const dn=Q.filter(l=>!l.o&&l.y<y0&&y0-l.y<=rh*1.2).sort((a,b)=>b.y-a.y)[0];
+        if(dn&&!Q.some(l=>l!==dn&&l.y<y0&&l.y>dn.y)&&fits(dn)){ y0=dn.y-Math.max(dn.h*0.4,(rh-dn.h)/2); ys.push(y0); go=true; } }
+      ys=uniq(ys,3); lines=Q.filter(l=>l.parts.some(p=>p.x>=x0-1&&p.x+p.w<=x1+2)&&l.y>y0&&l.y<y1); }
+    // a column border where any row has one; a cell over several columns (a heading row) is found by its text running across
+    // a row that is one box over the whole width (the METAR heading) is one cell over all columns; the borders are light (no „schwarz“)
+    // its text runs across a column border – unless its words start where the columns' text starts (column labels on a bar)
+    const colL=xs.map(x=>Math.min(...lines.flatMap(l=>l.parts).filter(p=>p.s.trim()&&p.x>=x-1).map(p=>p.x),x1));
+    const starts=l=>l.parts.flatMap(p=>{ const cw=p.w/Math.max(1,p.s.length), r=[p.x]; for(let j=1;j<p.s.length;j++) if(p.s[j-1]===' '&&p.s[j]!==' ') r.push(p.x+j*cw); return r; });
+    const cross=(a,b)=>{ const L=Q.filter(l=>l.y<a&&l.y>b); return L.some(l=>l.parts.some(p=>xs.some(x=>p.x<x-2&&p.x+p.w>x+2)))&&!L.every(l=>colL.every(c=>starts(l).some(v=>Math.abs(v-c)<=4))); };
+    const whole=S.filter(f=>f.x0<=x0+1.5&&f.x1>=x1-1.5&&cross(f.y1,f.y0)).map(f=>[f.y1,f.y0]);
+    out.push({x0,x1,y0,y1,lines,grid:true,hh:ys.map(y=>({x0,x1,y,dk:false})),vv:[{x:x0,y0,y1},...xs.map(x=>({x,y0,y1})),{x:x1,y0,y1}].map(v=>({...v,dk:false})),whole}); }
+  return out; }
 // One table's rows and columns from the PDF's lines, fills and text (cells: lists of lines)
 function pdfTableRows(t,F,body){
   const {x0,x1,y0,y1}=t, W=x1-x0;
@@ -21017,7 +21075,7 @@ function pdfTableRows(t,F,body){
   const nC=bx.length-1;
   // row bands from the inner horizontal lines that go across most of the frame
   // a shaded bar across the table (a heading row inside it) bounds rows like a line does
-  const bars=F.filter(f=>!f.light&&f.x1-f.x0>W*0.5&&f.x0>=x0-3&&f.x1<=x1+3&&f.y0>=y0-2&&f.y1<=y1+2&&f.y1-f.y0<30).map(f=>({...f})).sort((a,b)=>b.y1-a.y1);
+  const bars=t.grid?[]:F.filter(f=>!f.light&&f.x1-f.x0>W*0.5&&f.x0>=x0-3&&f.x1<=x1+3&&f.y0>=y0-2&&f.y1<=y1+2&&f.y1-f.y0<30).map(f=>({...f})).sort((a,b)=>b.y1-a.y1);
   for(let i=bars.length-1;i>0;i--){ const a=bars[i-1], b=bars[i]; if(a.c===b.c&&b.y1>=a.y0-3){ a.y0=Math.min(a.y0,b.y0); bars.splice(i,1); } }   // one bar over two lines (and Word's inner and outer shade)
   const barYs=bars.flatMap(f=>[f.y1,f.y0]);
   const ys=[...t.hh.filter(h=>h.x1-h.x0>W*0.5).map(h=>h.y),...barYs].sort((a,b)=>b-a).filter((y,i,a)=>!i||a[i-1]-y>3);
@@ -21036,7 +21094,8 @@ function pdfTableRows(t,F,body){
     const lineOf=y=>pcs.filter(p=>Math.abs(p.ly-y)<0.6).sort((a,b)=>a.x-b.x), txt=y=>lineOf(y).map((p,i,a)=>(i&&p.x-(a[i-1].x+a[i-1].w)>1?' ':'')+p.s).join('').trim();
     const numbered=lx!=null&&Ys.some(y=>PDF_NUM.test(txt(y))), head=bands.length>1&&top===bands[0][0]&&(t.noFrame&&!t.cont||bars.some(f=>Math.abs(f.y1-top)<3&&Math.abs(f.y0-bot)<3));   // first row a coloured bar: the table's heading
     const bold=y=>/b/.test((lineOf(y)[0]||{}).st||'');   // checklist rows inside one band (a grid with lines across has a band per row)
-    if(head){ rows.push({top,bot,span:true,head:true,cells:[Ys.map(y=>{ const q=lineOf(y); return pdfLineSet({h:Math.max(...q.map(p=>p.h)),y},q); })]}); continue; }   // the heading bar: one cell over the table
+    const whole=t.whole&&t.whole.some(([a,b])=>a>=top-1.5&&b<=bot+1.5&&a-b>=(top-bot)-3);   // a grid table's box over the whole width (pdfGridTables)
+    if(head||whole){ rows.push({top,bot,span:true,head:head||!rows.length,cells:[Ys.map(y=>{ const q=lineOf(y); return pdfLineSet({h:Math.max(...q.map(p=>p.h)),y},q); })]}); continue; }   // the heading bar: one cell over the table
     let row=null;
     for(const y of Ys){ const ps=pcs.filter(p=>Math.abs(p.ly-y)<0.6); const c0=ps.some(p=>cp(p)===0);
       if(nC>1&&!rset&&ps.some(p=>bx.slice(1,-1).some(b=>p.x<b-2&&p.x+p.w>b+2))||rset&&!ps.some(p=>rset.has(p))&&ps.some(p=>p.x+p.w>bx[1]+2)){   // runs across a column border: a row over all columns
@@ -21498,6 +21557,23 @@ async function pdfToMd(buf,opt={}){
   const lsp=gaps.length>20?Math.round(gaps.sort((a,b)=>a-b)[gaps.length>>1]*20)/20:0;   // e.g. 1.15
   const big0=[...cnt].filter(([s,c])=>s>=body*1.15&&c<=all*0.2).map(([s])=>s).sort((a,b)=>b-a);
   const big=big0.filter((s,i)=>!i||onPg.get(s).size>=2||pages.length<3).slice(0,4), lvl=s=>{ const i=big.indexOf(s); return i<0?0:i+1; };
+  // paragraphs whose first line is set in (Hancom PDF from HWP, 1.4.4.9: lines end unevenly, a short line ends no paragraph – only
+  // a line set in or a larger gap starts one): three such first lines in the document – set in 6 to 30 pt from the usual left edge,
+  // the next line at that edge, the line before (if close) a finished sentence
+  let indN=0, flush0=0, longN=0, blockN=0;
+  for(const p of pages){ if(p.ocr||p.turned) continue; const B=p.lines.filter(l=>Math.abs(l.size-body)<0.6); if(B.length<6) continue;
+    const c=new Map(); for(const l of B){ const x=Math.round(l.x); c.set(x,(c.get(x)||0)+1); } const xm=+[...c].sort((a,b)=>b[1]-a[1])[0][0];
+    const rs=B.map(l=>l.r).sort((a,b)=>a-b), R=rs[Math.floor(rs.length*0.9)], long=l=>l.r>=R-(R-xm)*0.2;   // running text: lines reaching near the right edge (a checklist's short lines are no paragraphs)
+    for(const l of B) if(long(l)){ longN++; if(Math.abs(l.r-R)<=2) flush0++; }   // justified text: most long lines end at the same edge
+    // paragraphs without a set-in line: a sentence ends a short line, the next starts at the left edge right below it
+    for(let i=0;i<p.lines.length-1;i++){ const a=p.lines[i], b=p.lines[i+1]; if(Math.abs(a.size-body)<0.6&&Math.abs(b.size-body)<0.6&&!long(a)&&/[.!?]$/.test(a.t.trim())
+      &&Math.abs(a.x-xm)<=2&&Math.abs(b.x-xm)<=2&&a.y-b.y>0&&a.y-b.y<=body*1.6&&!PDF_BULLET.test(b.t.trim())&&!PDF_NUM.test(b.t.trim())) blockN++; }
+    for(let i=0;i<p.lines.length-1;i++){ const l=p.lines[i], nx=p.lines[i+1], t=l.t.trim(); if(Math.abs(l.size-body)>=0.6||PDF_BULLET.test(t)||PDF_NUM.test(t)||!long(l)||!long(nx)||/\S\s{3,}\S/.test(t+' '+nx.t.trim())) continue;   // a tab gap: a table's or form's line
+      const d=l.x-xm; if(d<6||d>30||Math.abs(nx.x-xm)>2||Math.abs(nx.size-l.size)>0.6||l.y-nx.y<=0||l.y-nx.y>body*2) continue;
+      const pv=p.lines[i-1]; if(pv&&Math.abs(pv.x-xm)<=2&&pv.y-l.y<=body*1.6&&!/[.!?:]["”’)]?$/.test(pv.t.trim())) continue;
+      indN++; } }
+  const indentDoc=indN>=3&&indN>=blockN*2&&flush0<longN*0.4;   // only ragged text: in justified text a short line does end its paragraph
+  let lastH=0;   // the last heading's level (not one made from a list mark): a lone list mark's line is one level below it
   // a number alone: a page number – or, on a page of a printed table of contents (three lines with dot leaders and a number), an
   // entry's page („… Nuclear Power“ / „13“) unless at the page's head or foot (1.3.9.14). Elsewhere it goes as before (labels of
   // drawings: „200“, „82“)
@@ -21591,7 +21667,7 @@ async function pdfToMd(buf,opt={}){
     const cut=(l,keep)=>{ const rest=l.parts.filter(keep); return rest.length===l.parts.length?[l]:rest.length?[pdfLineSet(l,rest)]:[]; };
     for(const r of R) Q=Q.flatMap(l=>l.y>=r.y0-2&&l.y<=r.y1+2?cut(l,p=>!(p.x>=r.x0-2&&p.x+p.w<=r.x1+2)):[l]);
     // tables: their text leaves the running text (pieces of a line outside the frame stay)
-    let TB=[]; try{ const T0=pdfTables(G,Q); TB=[...T0,...pdfBoxTables(G,Q,T0)].map(t=>({...t,R:pdfTableRows(t,G.F,body)})).filter(t=>t.R); }catch(e){ console.warn(e); TB=[]; }
+    let TB=[]; try{ const T0=pdfTables(G,Q); T0.push(...pdfGridTables(G,Q,T0)); TB=[...T0,...pdfBoxTables(G,Q,T0)].map(t=>({...t,R:pdfTableRows(t,G.F,body)})).filter(t=>t.R); }catch(e){ console.warn(e); TB=[]; }
     for(const t of TB){ Q=Q.flatMap(l=>t.lines.includes(l)?cut(l,p=>!(p.x>=t.x0-1&&p.x+p.w<=t.x1+2)):[l]); }
     // coloured boxes around text (headings on a coloured bar …): a line lies in the smallest filled area holding it whole
     const FB=G.F.filter(f=>!TB.some(t=>f.x0>=t.x0-2&&f.x1<=t.x1+2&&f.y0>=t.y0-2&&f.y1<=t.y1+2)).sort((a,b)=>(a.x1-a.x0)*(a.y1-a.y0)-(b.x1-b.x0)*(b.y1-b.y0));
@@ -21626,12 +21702,12 @@ async function pdfToMd(buf,opt={}){
     // one at the usual left edge is not centred
     const pmid=(vx0+vx1)/2, xm=(()=>{ const c=new Map(); for(const l of Q) if(!l.o&&(l.col??-1)===-1){ const k=Math.round(l.x); c.set(k,(c.get(k)||0)+1); } const b=[...c].sort((a,b)=>b[1]-a[1])[0]; return b&&b[1]>=3?b[0]:null; })(), cen=l=>(l.col??-1)===-1&&l.cr==null&&!l.box&&(Math.abs((l.x+l.r)/2-mid)<3&&l.x-pgL>15&&pgR-l.r>15&&(xm==null||Math.abs(l.x-xm)>2)||Math.abs((l.x+l.r)/2-pmid)<3&&l.x-pgL>4&&(xm==null||Math.abs(l.x-xm)>2)&&l.r-l.x<(pgR-pgL)*(l.size!==body?0.96:0.85));
     // the paragraph being built: {segs, h (heading level), li …, c (centred), bg (box colour), gap (a new paragraph, not a line of the one before)}
-    let cur=null;
+    let cur=null; const pgStart=BL.length;
     const flush=()=>{ if(!cur) return; const b=cur; cur=null; if(!b.segs.length) return;
-      if(b.h){ BL.push({kind:'h',md:'#'.repeat(b.h)+' '+WR.inline(b.segs.map(q=>({...q,b:0}))).trim(),align:b.c?'center':'',bg:b.bg||''}); return; }
+      if(b.h){ if(!b.sub) lastH=b.h; BL.push({kind:'h',md:'#'.repeat(b.h)+' '+WR.inline(b.segs.map(q=>({...q,b:0}))).trim(),align:b.c?'center':'',bg:b.bg||''}); return; }
       if(b.li){ BL.push({kind:'li',md:(b.ord?'1. ':'- ')+(b.task!=null?(b.task?'[x] ':'[ ] '):'')+WR.inline(b.segs).trim(),ord:b.ord,num:b.num,il:b.il,lpos:0,bg:b.bg||'',segs:b.segs,tl:18}); return; }
       if(b.code){ BL.push({kind:'code',text:b.segs.map(q=>q.t).join(''),gap:b.gap}); return; }
-      BL.push({kind:'p',md:K.mdEsc(WR.inline(b.segs).trim()),align:b.c?'center':'',bg:b.bg||'',ind:b.ind||0,before:0,after:0,gap:b.gap!==false,psegs:b.segs}); };
+      BL.push({kind:'p',md:K.mdEsc(WR.inline(b.segs).trim()),align:b.c?'center':'',bg:b.bg||'',ind:b.ind||0,before:0,after:0,gap:b.gap!==false,psegs:b.segs,pg:k,setIn:!!b.setIn,pgFirst:BL.length===pgStart}); };
     // left-column lines under the end of the right column, followed by full-width lines: the note under both columns
     { const c1=Q.filter(l=>l.col===1&&!l.img); if(c1.length){ const b1=Math.min(...c1.map(l=>l.o?l.y0:l.y-l.h*0.3)), fi=Q.findIndex(l=>(l.col??-1)===-1&&!l.o&&l.y<b1);
       if(fi>=0){ const tail=Q.filter(l=>l.col===0&&!l.o&&l.y>Q[fi].y&&l.y+l.h<b1); if(tail.length&&!Q.some(l=>l.col===0&&l.y>Math.max(...tail.map(t=>t.y))+1)) tail.length=0;   // the left column itself stays
@@ -21674,12 +21750,22 @@ async function pdfToMd(buf,opt={}){
       // recognised text: its sizes are estimates and specks in photos (a logo, a letter) come out large – larger print of mostly
       // letters, with two words of three letters or one of eight, is a title (level 1), a subheading found by its spacing (pdfOcrHeads) is level 2 (Jo, test 1.3.7.11)
       if(pages[k].ocr){ h=l.ohead?2:h?1:0; const nL=(t.match(/\p{L}/gu)||[]).length; if(h&&(!/\p{L}{3,}\s+\p{L}{3,}|\p{L}{8,}/u.test(t)||nL<t.replace(/\s/g,'').length*0.7)) h=0; }
+      // a mark before a heading (1.4.4.9, the ARAIB report): „□ Synopsis“ – a box before a short bold or larger text – is a heading,
+      // no task; „◦ Black Boxes“ – a list mark on a line of its own, no list item before or after it, a gap or a table after it – a
+      // subheading one level below the last heading (a list „◦ Accident Number: …“ stays a list)
+      let hSkip=0, hSub=false; const ld=l.t.length-l.t.trimStart().length;
+      { const bx=/^[☐□❏]\s*/.exec(t), rest=bx?t.slice(bx[0].length):'';
+        if(bx&&rest&&rest.length<=80&&!/[.,;:]$/.test(rest)&&(l.bold||lvl(l.size))){ h=lvl(l.size)||2; hSkip=ld+bx[0].length; }
+        else if(!bx){ const m=PDF_BULLET.exec(t), r2=m?t.slice(m[0].length):'';
+          const isB=q=>q&&!q.o&&(q.col??-1)===(l.col??-1)&&PDF_BULLET.test((q.t||'').trim()), pv=Q[i-1], nx=Q[i+1];
+          if(m&&!/^[-–—]/.test(m[0])&&(l.size>=body+0.5||l.bold)&&/^\p{L}/u.test(r2)&&/[\p{L}\p{N})]$/u.test(r2)&&l.x<=(xm??left)+10&&r2.length<=60&&!/[.,;:!?]$/.test(r2)&&!/:\s/.test(r2)&&l.size>=body-0.5&&!l.box
+            &&!isB(pv)&&!isB(nx)&&nx&&(nx.o||nx.y<l.y-lg*1.25)){ h=Math.min(6,(lastH||2)+1); hSkip=ld+m[0].length; hSub=true; } } }
       // three or more short centred lines close together (the contents list on a title page) are lines, not headings
       const cRun=h&&cen(l)?(()=>{ const ok=(a,b)=>a&&b&&!a.o&&!b.o&&a.size===b.size&&cen(a)&&cen(b)&&a.y-b.y<a.size*1.6; let n=1;
         for(let j=i;j>0&&ok(Q[j-1],Q[j]);j--) n++; for(let j=i;j<Q.length-1&&ok(Q[j],Q[j+1]);j++) n++; return n; })():0;
       if(h&&cRun<3){
         if(cur&&cur.h===h&&cur.bg===bg&&prev&&prev.size===l.size&&prev.y-l.y<l.size*1.6&&(l.ohead&&prev.ohead===l.ohead||prev.r-(prev.cl??left)>((prev.cr??right)-(prev.cl??left))*0.6||cur.c&&cen(l)&&prev.r-prev.x>(right-left)*0.5)){ cur.segs=pdfJoin(cur.segs,pdfSegs(l,0,ink)); continue; }   // heading over two lines (the first one full: a list of short titles stays a list)
-        flush(); cur={segs:pdfSegs(l,0,ink),h,c:cen(l),bg}; continue; }
+        flush(); cur={segs:pdfSegs(l,hSkip,ink),h,c:cen(l),bg,sub:hSub}; continue; }
       if(cur&&cur.h){ flush(); }
       // a contents line with dot leaders: Word's tab line with dots (three or more become MiniMark's contents)
       if(PDF_TOC.test(t)){ flush(); const pn=(t.match(/(\d+)\s*$/)||[])[1]||'', tt=t.replace(PDF_TOC,'').trim();
@@ -21695,7 +21781,9 @@ async function pdfToMd(buf,opt={}){
       const hyph=prev&&/[a-zäöüß]-$/.test(prev.t.trim())&&/^[a-zäöüß]/.test(t);
       // a line with a tab gap in a column of running text („Gemisch   voll reich“ – a checklist's item and value) ends its paragraph
       const pcr=prev&&prev.cr!=null&&!(prev.box&&!pages[k].ocr);   // inside a box its own edges count (a checklist box in a column)
-      const pr=prev&&(pcr?prev.cr:right), gapBig=!hyph&&(!prev||pcr&&/\S\s{3,}\S/.test(prev.t)||prev.y-l.y>lg*1.25||prev.size!==l.size||prev.r<pr-Math.max(3*body,(pcr&&prev.cl!=null?prev.cr-prev.cl:right-left)*0.12)&&!(l.ohead&&prev.ohead===l.ohead)||(alone&&l.bold)||boldCut);   // cr: the right edge of the line's column
+      // paragraphs with a set-in first line (indentDoc): a line set in starts one, a short line before does not end one
+      const ix=l.cl??xm??left, setIn=indentDoc&&Math.abs(l.size-body)<0.6&&l.x-ix>=6&&l.x-ix<=30, ragged=indentDoc&&prev&&Math.abs(prev.size-body)<0.6;
+      const pr=prev&&(pcr?prev.cr:right), gapBig=!hyph&&(!prev||pcr&&/\S\s{3,}\S/.test(prev.t)||prev.y-l.y>lg*1.25||prev.size!==l.size||prev.r<pr-Math.max(3*body,(pcr&&prev.cl!=null?prev.cr-prev.cl:right-left)*0.12)&&!(l.ohead&&prev.ohead===l.ohead)&&!ragged||setIn||(alone&&l.bold)||boldCut);   // cr: the right edge of the line's column
       // a number or dash at the start of a line inside a running sentence („Ab dem / 20. Januar …“) is no list
       const cont=(bul||num)&&cur&&!cur.li&&!cur.h&&!cur.code&&!cur.c&&!gapBig&&!/[.:!?]$/.test(prev.t.trim());
       if((bul||num)&&!cont){ flush(); const p1=l.parts.length>1&&l.parts[0].s.trim().length<=3?l.parts[1]:null;   // where the item's text starts (its next lines start there)
@@ -21710,11 +21798,18 @@ async function pdfToMd(buf,opt={}){
       if(cur&&cur.bg===bg&&!cur.code&&(!gapBig||liNext)&&!(cur.li&&l.x<=cur.x+2)){ cur.segs=pdfJoin(cur.segs,pdfSegs(l,lead,ink)); if(cur.ind&&xm!=null&&Math.abs(l.x-xm-cur.ind)>3) cur.ind=0; continue; }   // indented as a whole only
       // a paragraph set in from the usual left edge as a whole (a name or address in a letter's sentence) keeps its indent
       const din=(l.col??-1)===-1&&!l.box&&xm!=null?l.x-xm:0;
-      flush(); cur={segs:pdfSegs(l,lead,ink),bg,gap:true,ind:din>=12&&din<=72?Math.round(din):0};   // wider: text beside a picture, no indent
+      flush(); cur={segs:pdfSegs(l,lead,ink),bg,gap:true,ind:din>=12&&din<=72&&!setIn?Math.round(din):0,setIn};   // wider: text beside a picture, no indent
     }
     flush();
   }
   setCols(1);
+  // a paragraph going on on the next page (1.4.4.9: „… to land on it after“ / „aligning with the runway …“): the page's last block and
+  // the next page's first, nothing between – first lines set in (indentDoc): unless the next one is set in; else: no sentence end
+  // before, a small letter after
+  for(let i=BL.length-2;i>=0;i--){ const a=BL[i], b=BL[i+1]; if(a.kind!=='p'||b.kind!=='p'||!b.pgFirst||b.pg!==a.pg+1||!a.psegs||!b.psegs||a.align||b.align||a.bg!==b.bg||a.img||b.img) continue;
+    const ta=a.psegs.map(q=>q.t||'').join('').trim(), tb=b.psegs.map(q=>q.t||'').join('').trim();
+    if(indentDoc?b.setIn:(/[.!?:]["”’)]?$/.test(ta)||!/^[a-zäöüß]/.test(tb))) continue;
+    a.psegs=pdfJoin(a.psegs,b.psegs); a.md=K.mdEsc(WR.inline(a.psegs).trim()); BL.splice(i+1,1); }
   // a framed table going on on the next page (same columns, nothing but the page end between them) is one table
   const wOf=b=>(b.model.rows.find(r=>r.cells.length>1)||b.model.rows[0]).cells.map(c=>c.w);
   for(let i=BL.length-1;i>0;i--){ const b=BL[i]; if(b.kind!=='tbl') continue; let j=i-1; while(j>=0&&(BL[j].kind==='page'&&!(BL[j+1]&&BL[j+1].kind==='pagebg')||BL[j].kind==='sec')) j--;

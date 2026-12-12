@@ -152,6 +152,17 @@ class CollectService {
 					// A document converted into a clip (Markdown, Word, PDF): its heading at the top is the
 					// title; without one, the file's name (and the text stays as it is)
 					$file = trim((string)($in['file'] ?? ''));
+					// The document has its own main heading further down (1.2.3.5, Jo: a PDF report starts with
+					// the authority's name, its title "# Aviation Accident Preliminary Report" follows – Fundus
+					// put "# HL8088 Preliminary Report" from the file's name above it): that heading is the
+					// title – as MiniMark reported it (1.4.4.9), else its own text –, no second one on top
+					if ($title === '' && $file !== '') {
+						$own = self::ownHeading($body, (string)($in['docTitle'] ?? ''));
+						if ($own !== '') {
+							$title = $own;
+							$meta['ownHeading'] = true;
+						}
+					}
 					if ($title === '' && $file !== '' && !preg_match('/^\s*#{1,6}\s+\S/u', $body)) {
 						$title = ClipMarkdown::titleFrom((string)preg_replace('/\.(md|markdown|txt|docx|pdf)$/i', '', basename($file)));
 					}
@@ -476,6 +487,21 @@ class CollectService {
 	}
 
 	/** $md without its first line when that is a heading saying the same as $label (case, marks and spaces aside). */
+	/**
+	 * A converted document's own main heading when it does not stand at the very top (1.2.3.5): the
+	 * title MiniMark reported (its first heading), else the text of the first "# " line. '' when the
+	 * document starts with a heading (that one becomes the title as before) or has no main heading.
+	 */
+	public static function ownHeading(string $body, string $said): string {
+		// not a "# comment" in a code block
+		$plain = preg_replace('/^(```|~~~)[^\n]*\n.*?^\1[ \t]*$/msu', '', $body) ?? $body;
+		if (preg_match('/^\s*#{1,6}\s+\S/u', $body) || !preg_match('/^#[ \t]+(.+?)[ \t#]*$/mu', $plain, $h1)) {
+			return '';
+		}
+		$said = ClipMarkdown::plainLine(trim($said));
+		return mb_substr($said !== '' ? $said : ClipMarkdown::plainLine('# ' . $h1[1]), 0, 250);
+	}
+
 	public static function withoutHeading(string $md, string $label): string {
 		$norm = static function (string $t): string {
 			$t = preg_replace('/[*_`\\\\]+/u', '', $t) ?? $t;
