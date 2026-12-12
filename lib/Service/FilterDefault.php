@@ -43,9 +43,28 @@ class FilterDefault {
 	private const PRESETS = 'filter_presets';
 	private const MAX_PRESETS = 30;
 
+	/*
+	 * Three examples a user finds the first time (1.2.1.1, Jo) – once only: deleted ones do not come back,
+	 * and a user who already saved filters of their own gets none.
+	 */
+	private const SEEDED = 'filter_presets_seeded';
+	private const EXAMPLES = [
+		['name' => 'Good Morning', 'type' => 'mail', 'span' => 'last:24h', 'sort' => 'date'],   // the mails of the last 24 hours
+		['name' => 'Mucke', 'type' => 'audio', 'afield' => 'artist', 'sort' => 'name'],          // music only, by artist
+		['name' => 'Favorite Clips', 'type' => 'pinned,clip', 'fav' => 'only', 'sort' => 'date'], // clips marked as favourites
+	];
+
 	/** @return list<array<string,string>> */
 	public function presets(string $uid): array {
-		$j = json_decode($this->config->getUserValue($uid, 'fundus', self::PRESETS, ''), true);
+		$raw = $this->config->getUserValue($uid, 'fundus', self::PRESETS, '');
+		if ($raw === '' && $this->config->getUserValue($uid, 'fundus', self::SEEDED, '') === '') {
+			$this->config->setUserValue($uid, 'fundus', self::SEEDED, '1');
+			return $this->setPresets($uid, self::EXAMPLES);
+		}
+		if ($raw !== '' && $this->config->getUserValue($uid, 'fundus', self::SEEDED, '') === '') {
+			$this->config->setUserValue($uid, 'fundus', self::SEEDED, '1');   // filters of their own: no examples
+		}
+		$j = json_decode($raw, true);
 		return is_array($j) ? $this->cleanList($j) : [];
 	}
 
