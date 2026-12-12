@@ -42,7 +42,13 @@ class PageConverter {
 		$locked = self::locked($html);
 		$pageTitle = self::titleOf($html);
 		$lead = self::metaOf($html, ['og:image', 'twitter:image']);
-		$leadText = self::metaOf($html, ['og:description', 'description', 'twitter:description']);
+		$leadText = self::metaOf($html, ['og:description', 'twitter:description']);
+		if ($leadText === '') {
+			// the plain description often only describes the site ("Aviation Herald - News, Incidents and
+			// Accidents in Aviation", 1.2.3.2): taken only when it shares a word with the page's title
+			$desc = self::metaOf($html, ['description']);
+			$leadText = $desc !== '' && self::sharesWord($desc, $pageTitle) ? $desc : '';
+		}
 		$html = self::prepare($html, $full, $url);
 		if ($full) {
 			return ['locked' => $locked] + self::full($html, $url, $saveImage);
@@ -344,6 +350,7 @@ class PageConverter {
 		self::plainCode($doc);
 		self::dropSpacers($doc);
 		self::boxesToQuotes($doc);
+		self::layoutTables($doc);
 		if (!$full) {
 			self::holdTables($doc);
 		} else {
@@ -417,6 +424,20 @@ class PageConverter {
 					$a->parentNode?->removeChild($a);
 				}
 			}
+		}
+		// A <span> holding paragraphs made of two line breaks (The Aviation Herald: the whole article in one
+		// <span class="sitetext">, 1.2.3.2) is a block: as a span its first paragraph ran into the second
+		$xp0 = new \DOMXPath($doc);
+		foreach (iterator_to_array($xp0->query('//span[br[following-sibling::node()[not(self::text() and normalize-space(.)="")][1][self::br]]]') ?: []) as $span) {
+			/** @var \DOMElement $span */
+			$div = $doc->createElement('div');
+			if ($span->hasAttribute('class')) {
+				$div->setAttribute('class', $span->getAttribute('class'));
+			}
+			while ($span->firstChild) {
+				$div->appendChild($span->firstChild);
+			}
+			$span->parentNode?->replaceChild($div, $span);
 		}
 		// A paragraph inside a <span> (Spiegel caption: <span>Foto: <p>Name</p></span>) breaks the
 		// line in two – it is only a run of text there
@@ -998,6 +1019,72 @@ class PageConverter {
 	private static array $heldTables = [];
 
 	/**
+	 * Tables that only lay the page out (1.2.3.2, Jo: The Aviation Herald builds the whole page from
+	 * tables – the clip became one giant table row, navigation buttons, ads and comments in it) are
+	 * taken apart: each cell becomes a plain block, so the main-content detection finds the article
+	 * and the buttons go like on any other page. A table is a layout table when the page says so
+	 * (role="presentation"), when it holds another table, or when it has no head cells or caption and
+	 * a cell holds a long text (over 500 letters) or boxes, forms or headings of its own. Tables of data (head cells, short cells) stay.
+	 */
+	private static function layoutTables(\DOMDocument $doc): void {
+		$layout = function (\DOMElement $t): bool {
+			$role = strtolower(trim($t->getAttribute('role')));
+			if ($role === 'presentation' || $role === 'none') {
+				return true;
+			}
+			if ($t->getElementsByTagName('table')->length > 0) {
+				return true;
+			}
+			if ($t->getElementsByTagName('th')->length > 0 || $t->getElementsByTagName('caption')->length > 0
+				|| $t->getElementsByTagName('thead')->length > 0) {
+				return false;
+			}
+			foreach ($t->getElementsByTagName('td') as $td) {
+				/** @var \DOMElement $td */
+				if (mb_strlen(trim(preg_replace('/\s+/u', ' ', $td->textContent) ?? '')) > 500) {
+					return true;
+				}
+				// not <p> or lists: shops and wikis put those in cells of real tables
+				foreach (['div', 'form', 'hr', 'h1', 'h2', 'h3'] as $block) {
+					if ($td->getElementsByTagName($block)->length > 0) {
+						return true;
+					}
+				}
+			}
+			return false;
+		};
+		// decided first for all (an outer table holds the inner ones until it is taken apart)
+		$apart = array_values(array_filter(iterator_to_array($doc->getElementsByTagName('table')), $layout));
+		foreach ($apart as $t) {
+			/** @var \DOMElement $t */
+			if ($t->parentNode === null) {
+				continue;
+			}
+			$box = $doc->createElement('div');
+			foreach (iterator_to_array($t->getElementsByTagName('tr')) as $tr) {
+				/** @var \DOMElement $tr */
+				$own = $tr;
+				for ($p = $tr->parentNode; $p instanceof \DOMElement && strtolower($p->tagName) !== 'table'; $p = $p->parentNode);
+				if ($p !== $t) {
+					continue;   // a row of an inner table: goes with that one
+				}
+				foreach (iterator_to_array($own->childNodes) as $cell) {
+					if (!$cell instanceof \DOMElement || !in_array(strtolower($cell->tagName), ['td', 'th'], true)) {
+						continue;
+					}
+					$div = $doc->createElement('div');
+					while ($cell->firstChild) {
+						$div->appendChild($cell->firstChild);
+					}
+					$box->appendChild($div);
+				}
+			}
+			// what stood in the table outside rows (a form wrapped around cells)
+			$t->parentNode->replaceChild($box, $t);
+		}
+	}
+
+	/**
 	 * Tables wait outside while the main content is looked for: a big table (a test table full of
 	 * commas) otherwise counts as the article, and the text around it – even its title and head
 	 * row – was dropped. A short marker keeps its place.
@@ -1089,7 +1176,9 @@ class PageConverter {
 			$w = $img->getAttribute('width');
 			$h = $img->getAttribute('height');
 			if (preg_match('#(^|/)(t|spacer|blank|pixel|1x1|transparent|clear|clearpixel|dot)\.(gif|png)$#i', $src)
-				|| ($w !== '' && (int)$w <= 2 && $h !== '' && (int)$h <= 2)) {
+				|| ($w !== '' && (int)$w <= 2 && $h !== '' && (int)$h <= 2)
+				// hidden by the page itself (a counting pixel, 1.2.3.2)
+				|| preg_match('/display\s*:\s*none|visibility\s*:\s*hidden/i', $img->getAttribute('style'))) {
 				$img->parentNode?->removeChild($img);
 			}
 		}

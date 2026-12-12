@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.1';
+	const VERSION = '1.2.3.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10753,7 +10753,21 @@
 				return;
 			}
 			// "Settings", who is signed in below it (1.1.3.3, Jo: choice A)
-			$('fa-acct-who').textContent = tr('Signed in to {server} as {name}', { server: location.hostname, name: D.name || D.uid });   // which server too (1.2.3.1)
+			{
+				// which server too (1.2.3.1); server and login name stand out, the login, not the display name (1.2.3.2)
+				const who = $('fa-acct-who');
+				const parts = tr('Signed in to {server} as {name}', { server: '\u0001s\u0001', name: '\u0001n\u0001' }).split('\u0001');
+				who.textContent = '';
+				parts.forEach((part) => {
+					if (part === 's' || part === 'n') {
+						const b = document.createElement('strong');
+						b.textContent = part === 's' ? location.hostname : D.uid;
+						who.appendChild(b);
+					} else if (part !== '') {
+						who.appendChild(document.createTextNode(part));
+					}
+				});
+			}
 			authLogShow();
 			openSheet('fa-acct');
 		});

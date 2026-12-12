@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.2 — 2026-12-12
+
+- Clips of web pages built from tables (The Aviation Herald): the clip was one giant table row with navigation buttons, ads and comments. Tables that only lay the page out are taken apart now, so the article is found; its paragraphs stay apart; a hidden counting pixel and the site's general description no longer come along. Tables of data stay tables.
+- App settings: “Signed in to **server** as **login**” – server and login name in bold, the login name instead of the display name.
+- New server check: the page converter (layout tables, data tables, paragraphs, description). The server checks now also install the app's two page packages.
+
 ## 1.2.3.1 — 2026-12-12
 
 - App settings: the line under the title names the server too – “Signed in to <server> as <name>”; on narrow phones it may take two lines instead of being cut off.
