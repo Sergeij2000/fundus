@@ -1831,3 +1831,11 @@ body[data-themes*="dark"] .fx-shot-dark { display: block !important; }
 .fx-totop[hidden] { display: none; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
+
+/* Labels of controls are not selectable (1.2.2.11, as in the app): buttons, tabs, menu entries, switches,
+   form labels – on the Fundus page and in its dialogs. Text fields and the documents stay selectable. */
+#fundus :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], label, summary, select),
+.fundus-modal :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], label, summary, select) {
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+#fundus :is(input, textarea), .fundus-modal :is(input, textarea) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }

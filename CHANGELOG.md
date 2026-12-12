@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.11 — 2026-12-12
+
+- Two columns on a folding phone opened across in Safari (iPhone Duo: 951×585 – Safari's bars take the rest of the height): the short side needs 500 points now, not 600. A phone held across (at most about 440) stays in one column.
+- Labels of controls can no longer be selected (a long press on a button marked its word and iOS offered "Copy") – app and Nextcloud page. Text fields, mails, documents and the help stay selectable; list entries are no longer selectable.
+- New browser checks: columns by window size, selectable or not.
+
 ## 1.2.2.10 — 2026-12-12
 
 - iPad: after switching to another app (iOS turns the app across and back for a moment) the next Back only slid the viewer out of sight – it stayed open, and every file opened afterwards stayed invisible until the app was restarted. Found with the size log of 1.2.2.9. The viewer's own history step is now taken back instead of a second one on top, and a Back that closes the viewer is never swallowed. Cause: since 1.1.2.32.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.10';
+	const VERSION = '1.2.2.11';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1939,7 +1939,7 @@
 	// ------------------------------------------------------------ two columns (1.1.2.32, Jo)
 	/*
 	 * iPad across or a wide window on a computer: the list on one side, the viewer on the other –
-	 * both at once. A phone stays in one column in every position (its shorter side is never 600
+	 * both at once. A phone stays in one column in every position (its shorter side is at most about 440
 	 * points); a folding phone opened wide counts as a tablet by its size. The one door for the
 	 * viewer stays: openViewer / closeViewer – in two columns the viewer only takes no steps in the
 	 * browser's history (Back belongs to the list then), and its arrow becomes × unless there is a
@@ -1954,7 +1954,7 @@
 	/*
 	 * Two columns or one (1.1.2.66, from FZL-12C's findings): on a computer the window's shape decides; on
 	 * iPad and iPhone the device's own lying across – the window's height there drops when the on-screen
-	 * keyboard opens and made "across" look like "upright". The device must be at least 600 pt on its short
+	 * keyboard opens and made "across" look like "upright". The device must be at least 500 pt on its short
 	 * side (the iPhone stays in one column) and the window at least 900 pt wide (an iPad sharing the screen
 	 * with another app stays in one column while narrower).
 	 */
@@ -1974,9 +1974,11 @@
 		if (splitTouch()) {
 			// the window's own shape decides (1.1.8.17): Safari reports the device's turn later than the new size
 			// wide enough for both columns (1.1.8.32, Jo: an unfolded foldable stayed in one column at under
-			// 900 points) – still never a phone held across (its short side is under 600). The window's own
-			// size counts, not the screen's (1.1.8.33: the iPhone Duo reports its outer screen, 466×678)
-			return w > hgt && Math.min(w, hgt) >= 600 && w >= LIST_MIN + VIEW_MIN;
+			// 900 points) – still never a phone held across (its short side is at most about 440). The window's
+			// own size counts, not the screen's (1.1.8.33: the iPhone Duo reports its outer screen, 466×678).
+			// 500, not 600 (1.2.2.11, Jo: the Duo unfolded across in Safari is 951×585 – Safari's bars take
+			// the rest – and stayed in one column)
+			return w > hgt && Math.min(w, hgt) >= 500 && w >= LIST_MIN + VIEW_MIN;
 		}
 		return w >= 900 && w > hgt * 1.15 && Math.min(w, hgt) >= 600;
 	}

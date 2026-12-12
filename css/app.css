@@ -2688,3 +2688,12 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fx-totop[hidden] { display: none; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
+
+/* Labels of controls are not selectable (1.2.2.11, Jo: a long press on "Close" marked its word and iOS
+   offered "Copy"): buttons, tabs, menu entries, switches, form labels and the like – text fields, editable
+   spots and the documents themselves stay selectable. */
+button, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
+label, summary, select, .fa-head, .fa-chips, .fa-viewer-head, .fa-sheet-head {
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
