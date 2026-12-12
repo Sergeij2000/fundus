@@ -2522,10 +2522,13 @@ button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-
 .fa-hit:has(.fx-unread), .fundus-hit-link:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
 
 /* Opened for collecting (bookmark, extension, share menu): the page behind the collect dialog is
-   dimmed away from the first paint on, under the viewer and the sheets (1.1.2.80, boot.js) */
-html.fa-collecting body::after { content: ''; position: fixed; inset: 0; z-index: 14; background: rgba(0, 0, 0, .82);
-	-webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); pointer-events: none; }
+   black from the first paint on (1.1.2.80, boot.js). 1.2.0.3 (Jo): ALL of it – before, the shade lay
+   under the viewer (z-index 15–17), so an open PDF stayed bright next to the dimmed list. Now over
+   the viewer and the split bar, under the sheets (20 and up: collect, folders, questions). */
+html.fa-collecting body::after { content: ''; position: fixed; inset: 0; z-index: 19; background: #000; pointer-events: none; }
 html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
+/* the collect sheet opened inside the app ("+", "Collect more"): the same plain black behind it */
+#fa-collect .fa-backdrop { background: #000; }
 
 /* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
 #fa-presets-box h3:first-child { margin-top: 0; }

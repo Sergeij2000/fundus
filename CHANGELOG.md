@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.0.3 — 2026-12-12
+
+- Collect: everything behind the collect dialog is plain black – also an open viewer (it stayed bright before).
+
 ## 1.2.0.2 — 2026-12-12
 
 - Server storage running short: a line above the progress (app, Nextcloud page, admin page); when it is
