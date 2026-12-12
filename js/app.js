@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.5';
+	const VERSION = '1.2.2.6';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2328,14 +2328,37 @@
 		btn.addEventListener('click', () => {
 			const fr = box.scrollTop > 0 ? null : mmFrame();
 			if (fr) {
-				// glide (Fundus 1.2.2.2): MiniMark glides there like the other viewers – a MiniMark that does not know it
-				// yet ignores the word and jumps as before
-				fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0, glide: true } } }, location.origin);
+				// MiniMark's page is ours (same origin): its scrolling part glides like the other viewers
+				// (1.2.2.6, Jo: an md still jumped). Only if none is found: MiniMark is asked to go there.
+				const sc = mmScroller(fr);
+				if (sc) {
+					glideTop(sc);
+				} else {
+					fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0, glide: true } } }, location.origin);
+				}
 			} else {
 				glideTop(box);
 			}
 			show(false);
 		});
+		/** The element that scrolls inside MiniMark's page: the one scrolled furthest down, or null. */
+		function mmScroller(fr) {
+			try {
+				const d = fr.contentDocument;
+				if (!d) {
+					return null;
+				}
+				let best = null;
+				for (const el of [d.scrollingElement, ...d.querySelectorAll('body *')]) {
+					if (el && el.scrollTop > 0 && (!best || el.scrollTop > best.scrollTop)) {
+						best = el;
+					}
+				}
+				return best;
+			} catch (e) {
+				return null;   // not reachable: MiniMark is asked instead
+			}
+		}
 		// a soft glide to the top (1.1.3.4, Jo) – one for all since 1.2.2.1 (collect.js)
 		function glideTop(el) {
 			window.FundusGlideTop(el);

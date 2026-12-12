@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.6 — 2026-12-12
+
+- Back to the top in a Markdown file (MiniMark): Fundus glides MiniMark's page itself, like the other viewers – before, it jumped.
+
 ## 1.2.2.5 — 2026-12-12
 
 - OCR service: a self-test at every start (one small PDF through Ghostscript, tesseract and ocrmypdf). Fails it, the admin page shows the reason in red and Fundus sends it no PDFs until it works again.
