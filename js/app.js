@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.1';
+	const VERSION = '1.2.2.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2328,7 +2328,9 @@
 		btn.addEventListener('click', () => {
 			const fr = box.scrollTop > 0 ? null : mmFrame();
 			if (fr) {
-				fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0 } } }, location.origin);
+				// glide (Fundus 1.2.2.2): MiniMark glides there like the other viewers – a MiniMark that does not know it
+				// yet ignores the word and jumps as before
+				fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0, glide: true } } }, location.origin);
 			} else {
 				glideTop(box);
 			}
