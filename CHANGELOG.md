@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.0 — 2026-12-12
+
+- Store version 1.2.2: three example saved filters (“Good Morning”, “Mucke”, “Favorite Clips”), a help with a picture for every topic (light and dark, German and English) and the buttons as small icons in the text, tooltip with the long press on the filter button.
+
 ## 1.2.1.3 — 2026-12-12
 
 - Help: a picture for every topic, light or dark like the page, German and English; the buttons the text names show as small icons (taken from the real buttons of the page).
