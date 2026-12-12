@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.7';
+	const VERSION = '1.2.2.8';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -7425,7 +7425,22 @@
 			el.style.bottom = '';
 			return;
 		}
-		const shifted = v.offsetTop > 0.5 || v.height < window.innerHeight - 0.5;
+		// Only while a keyboard can be open (1.2.2.8, Jo: back from Safari the iPad reported a passing smaller
+		// size, the viewer kept it and ended at two thirds of the screen): a text field or an editable spot
+		// has the focus, here or inside MiniMark's frame. Otherwise the viewer takes the whole screen again.
+		const editable = (e) => !!e && (e.tagName === 'TEXTAREA' || e.isContentEditable
+			|| (e.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|file|color|image|hidden)$/i.test(e.type || '')));
+		let a = document.activeElement;
+		if (a && a.tagName === 'IFRAME') {
+			// MiniMark's frame (our own page): typing only when a spot inside it takes text
+			try {
+				a = a.contentDocument ? a.contentDocument.activeElement : null;
+			} catch (e) {
+				a = null;
+			}
+		}
+		const typing = editable(a);
+		const shifted = typing && (v.offsetTop > 0.5 || v.height < window.innerHeight - 0.5);
 		el.style.top = shifted ? v.offsetTop + 'px' : '';
 		el.style.height = shifted ? v.height + 'px' : '';
 		el.style.bottom = shifted ? 'auto' : '';
@@ -10934,6 +10949,20 @@
 			window.visualViewport.addEventListener('resize', viewerPin);
 			window.visualViewport.addEventListener('scroll', viewerPin);
 		}
+		// Back in the app, turned, or a field left: measured again, also a moment later when iOS has
+		// settled its size (1.2.2.8)
+		const pinSoon = () => {
+			viewerPin();
+			[300, 1000].forEach((t) => setTimeout(viewerPin, t));
+		};
+		window.addEventListener('resize', pinSoon);
+		window.addEventListener('pageshow', pinSoon);
+		window.addEventListener('focusout', () => setTimeout(viewerPin, 50));
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) {
+				pinSoon();
+			}
+		});
 		// the favourites store (1.1.1.56): how it saves, says a refusal, and – under "Favorites" –
 		// lets the list follow once all is saved (an entry taken out goes)
 		window.FundusFav.init({

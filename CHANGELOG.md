@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.8 — 2026-12-12
+
+- iPad/iPhone viewer: back from another app or after turning the device, it no longer keeps a passing smaller height (it ended at two thirds of the screen). It only follows a smaller visible area while a text field has the focus (keyboard), also inside MiniMark. Test version, not yet confirmed on iOS.
+- New browser check: viewer height without/with keyboard, after returning, after turning.
+
 ## 1.2.2.7 — 2026-12-12
 
 - Back to the top on iPad and iPhone: Safari's own smooth scrolling (the first tap only flickered); all scrolled parts of a MiniMark page glide together; a safety glide when it still is not at the top after 1.5 s.
