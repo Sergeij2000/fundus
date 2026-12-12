@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.6';
+	const VERSION = '1.2.2.7';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2330,9 +2330,9 @@
 			if (fr) {
 				// MiniMark's page is ours (same origin): its scrolling part glides like the other viewers
 				// (1.2.2.6, Jo: an md still jumped). Only if none is found: MiniMark is asked to go there.
-				const sc = mmScroller(fr);
-				if (sc) {
-					glideTop(sc);
+				const sc = mmScrollers(fr);
+				if (sc.length) {
+					sc.forEach(glideTop);   // all together: on iPad/iPhone the page itself can be off its top too
 				} else {
 					fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0, glide: true } } }, location.origin);
 				}
@@ -2341,22 +2341,21 @@
 			}
 			show(false);
 		});
-		/** The element that scrolls inside MiniMark's page: the one scrolled furthest down, or null. */
-		function mmScroller(fr) {
+		/**
+		 * Everything that is scrolled inside MiniMark's page. iPad and iPhone (1.2.2.7, Jo: the first tap
+		 * only made the viewer flicker, the second one went up): there the page's own element can be a
+		 * little off its top besides MiniMark's scrolling part – 1.2.2.6 took only the one scrolled
+		 * furthest, so the first tap moved the page and the text stayed. All of them glide together now.
+		 */
+		function mmScrollers(fr) {
 			try {
 				const d = fr.contentDocument;
 				if (!d) {
-					return null;
+					return [];
 				}
-				let best = null;
-				for (const el of [d.scrollingElement, ...d.querySelectorAll('body *')]) {
-					if (el && el.scrollTop > 0 && (!best || el.scrollTop > best.scrollTop)) {
-						best = el;
-					}
-				}
-				return best;
+				return [d.scrollingElement, ...d.querySelectorAll('body *')].filter((el) => el && el.scrollTop > 0);
 			} catch (e) {
-				return null;   // not reachable: MiniMark is asked instead
+				return [];   // not reachable: MiniMark is asked instead
 			}
 		}
 		// a soft glide to the top (1.1.3.4, Jo) – one for all since 1.2.2.1 (collect.js)
@@ -5922,9 +5921,11 @@
 		}
 		// the server running short of storage (1.2.0.2): a line above the progress, also when nothing is in progress
 		const sp = $('fa-space');
-		sp.textContent = s.space ? s.space.text : '';
-		sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
-		softShow(sp, !!s.space);
+		if (sp) {   // a page from before 1.2.0.2 still open with this script: no line, no error
+			sp.textContent = s.space ? s.space.text : '';
+			sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
+			softShow(sp, !!s.space);
+		}
 		const p = s.progress;
 		const box = $('fa-progress');
 		// only a few files waiting (just saved or changed): files and contents count as done

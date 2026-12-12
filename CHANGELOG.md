@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.7 — 2026-12-12
+
+- Back to the top on iPad and iPhone: Safari's own smooth scrolling (the first tap only flickered); all scrolled parts of a MiniMark page glide together; a safety glide when it still is not at the top after 1.5 s.
+- Collected articles over several pages: a page's heading is no longer shown twice.
+- The storage line never breaks an app page that is still open from before.
+
 ## 1.2.2.6 — 2026-12-12
 
 - Back to the top in a Markdown file (MiniMark): Fundus glides MiniMark's page itself, like the other viewers – before, it jumped.

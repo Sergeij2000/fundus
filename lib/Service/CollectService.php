@@ -444,7 +444,9 @@ class CollectService {
 					$this->imgSecs += microtime(true) - $ts;
 				}, false);   // no second lead text and title picture
 			$this->prefetched = [];
-			$parts[] = $head . "\n\n" . $c['markdown'];
+			// the page's own first heading is often its name in the list of pages: once is enough
+			// (1.2.2.7, Jo: golem.de showed every page heading twice)
+			$parts[] = $head . "\n\n" . self::withoutHeading($c['markdown'], $label);
 			foreach (PageConverter::pageLinks($ph, $u) as $k => $v) {
 				if (!isset($seen[$k]) && !isset($queue[$k])) {
 					$queue[$k] = $v;   // a page that only names the next one (rel="next")
@@ -471,6 +473,25 @@ class CollectService {
 		}
 		$md = implode("\n", $lines);
 		return preg_replace("/\n{3,}/", "\n\n", $md) ?? $md;
+	}
+
+	/** $md without its first line when that is a heading saying the same as $label (case, marks and spaces aside). */
+	public static function withoutHeading(string $md, string $label): string {
+		$norm = static function (string $t): string {
+			$t = preg_replace('/[*_`\\\\]+/u', '', $t) ?? $t;
+			$t = preg_replace('/[\s\x{00A0}]+/u', ' ', $t) ?? $t;
+			$t = preg_replace('/^[\s.:\x{2013}-]+|[\s.:\x{2013}-]+$/u', '', $t) ?? $t;
+			return mb_strtolower($t);
+		};
+		$want = $norm($label);
+		if ($want === '') {
+			return $md;
+		}
+		$lead = ltrim($md);
+		if (!preg_match('/^#{1,6}[ \t]+([^\n]*?)[ \t#]*(?:\n|$)/u', $lead, $m) || $norm($m[1]) !== $want) {
+			return $md;
+		}
+		return ltrim(substr($lead, strlen($m[0])), "\n");
 	}
 
 	/**

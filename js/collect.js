@@ -4588,6 +4588,37 @@
 		if (from <= 0) {
 			return;
 		}
+		// iPad and iPhone (1.2.2.7, Jo: the first tap only made the viewer flicker, the second went up):
+		// Safari scrolls a touched box in its own thread and takes no scrollTop from the page until that
+		// scroll is settled – the first glide was thrown back. Its own smooth scrolling runs in that same
+		// thread, so there it is used; the box is first stopped (overflow off and on ends a coasting flick).
+		const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+		if (touch && 'scrollBehavior' in document.documentElement.style) {
+			const ov = el.style.overflowY;
+			el.style.overflowY = 'hidden';
+			void el.offsetHeight;
+			el.style.overflowY = ov;
+			el.scrollTo({ top: 0, behavior: 'smooth' });
+			// safety: still not at the top after 1.5 s and not touched meanwhile – glide there frame by frame
+			let touched = false;
+			const mark = () => {
+				touched = true;
+			};
+			['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, mark, { passive: true, once: true }));
+			setTimeout(() => {
+				if (!touched && el.scrollTop > 2) {
+					glideFrames(el);
+				}
+			}, 1500);
+			return;
+		}
+		glideFrames(el);
+	};
+	function glideFrames(el) {
+		const from = el.scrollTop;
+		if (from <= 0) {
+			return;
+		}
 		// frame by frame: the browser's smooth scrolling jumps when the device asks for less motion;
 		// at most 0.7 s; a wheel or touch on the way stops it
 		const ms = Math.min(700, 300 + from / 40);
@@ -4609,7 +4640,7 @@
 			}
 		};
 		requestAnimationFrame(step);
-	};
+	}
 	window.FundusToTop = function (box, label) {
 		if (!box || box.dataset.totop === '1') {
 			return;
