@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.0.1 — 2026-12-12
+
+- Mail: new mails are always fetched first. After the mail period was widened (e.g. 30 days → all), the mails dropped before were re-fetched oldest first and ahead of new mails, so new mails did not appear for a long time. Re-fetched and older mails now follow, newest first.
+
 ## 1.2.0.0 — 2026-12-11
 
 - Store version 1.2: "Best match" learns from what you open – files you open often, and files you opened after certain search words, move up when you search again (only with this order, invisible, fading over a quarter of a year, cleared with the history). New App Store pictures.

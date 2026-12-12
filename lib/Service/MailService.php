@@ -674,9 +674,8 @@ class MailService {
 			return 0;   // nothing new in this folder
 		}
 		$c->examine($folder['raw']);   // the other folders were opened meanwhile
-		// new mails (above top) – and ones between low and top not in the index (marked deleted
-		// before, now not any more) –, oldest of them first
-		$new = array_values(array_filter($uids, fn ($u) => $u >= $low && !isset($known[$u])));
+		// new mails (above top) first, oldest of them first – they are what the user waits for
+		$new = array_values(array_filter($uids, fn ($u) => $u > $top && !isset($known[$u])));
 		foreach (array_chunk($new, self::BATCH) as $chunk) {
 			if (microtime(true) > $deadline) {
 				return $n;
@@ -685,8 +684,11 @@ class MailService {
 			$top = max($top, (int)end($chunk));
 			$this->saveBox($boxId, ['top' => $top]);
 		}
-		// older mails (below low), newest of them first
-		$old = array_reverse(array_values(array_filter($uids, fn ($u) => $u < $low && !isset($known[$u]))));
+		// then everything else not in the index, newest first: older mails below low, and gaps between low
+		// and top (mails marked deleted before, or dropped by a shorter period and wanted again when the
+		// period grew – 1.2.0.1: those were taken oldest first, ahead of the new mails, which then waited
+		// behind thousands of old ones)
+		$old = array_reverse(array_values(array_filter($uids, fn ($u) => $u <= $top && !isset($known[$u]))));
 		foreach (array_chunk($old, self::BATCH) as $chunk) {
 			if (microtime(true) > $deadline) {
 				return $n;
