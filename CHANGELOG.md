@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.3 — 2026-12-12
+
+- OCR service: every PDF failed with “Ghostscript rasterizing failed” since 1.2.0.2 – Ghostscript may not write its temporary files in the service's folder on the disk. The programs use the private /tmp again; the service removes their leftovers after every PDF and at the start. The waiting PDFs stay on the disk.
+
 ## 1.2.2.2 — 2026-12-12
 
 - Back to the top in MiniMark documents: Fundus asks MiniMark to glide (setPos with glide) – takes effect with a MiniMark that knows it.

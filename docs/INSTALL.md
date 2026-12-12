@@ -188,9 +188,10 @@ offer text recognition at all). The installer does everything:
 
 - If ocrmypdf is on the server, every installation sets up or updates the small service `fundus-ocr`
   (systemd, only 127.0.0.1:8783, with a key, uses all CPU cores), installs the German language if
-  needed and enters address and key in Nextcloud. It works in `/var/lib/fundus-ocr` on the disk, not in
-  `/tmp` (which can be a small RAM disk shared with the database), and removes the programs' temporary
-  files after every PDF, also after a run was stopped.
+  needed and enters address and key in Nextcloud. The waiting PDFs lie in `/var/lib/fundus-ocr` on the disk, not in `/tmp`
+  (which can be a small RAM disk shared with the database); the programs' temporary files stay in the
+  service's private `/tmp` (Ghostscript may only write there) and are removed after every PDF, also
+  after a run was stopped.
 - For the first setup (installs ocrmypdf, German and qpdf via apt): `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr`
 - Leave it alone: `--no-ocr`.
 
@@ -640,4 +641,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.2.2
+Stand: 1.2.2.3
