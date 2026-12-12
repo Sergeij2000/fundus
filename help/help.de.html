@@ -236,7 +236,8 @@
 <h3>Indizieren</h3>
 <ul>
 <li>Fundus liest im Hintergrund Absender, Empfänger, Betreff, Datum und Text jeder Mail – ohne Anhänge; nur deren Namen lassen sich suchen. Die neuesten Mails kommen zuerst. Als Datum gilt – wie im Mailprogramm – die Ankunft auf dem Mailserver, nicht das Datum, das der Absender in die Mail schreibt; danach richten sich Reihenfolge und Zeitraum-Filter.</li>
-<li>Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails.</li>
+<li>Bei großen Postfächern dauert der erste Durchlauf eine Weile; der Fortschrittsbalken zeigt eine Zeile „E-Mail“, die Einstellungen zeigen den Stand je Konto. Danach holt Fundus alle 5 Minuten neue Mails, die neuesten immer zuerst.</li>
+<li>Wird auf dem Server der Speicher knapp, steht über dem Fortschritt eine rote Zeile „Der Zwischenspeicher des Servers ist fast voll …“. Ist er ganz voll, pausieren E-Mail und Texterkennung und machen von selbst weiter, sobald wieder Platz ist. Admins bekommen dazu eine Nextcloud-Benachrichtigung.</li>
 <li>Löschst du eine Mail im Mailprogramm, verschwindet sie auch aus Fundus. Öffnest du eine Mail in Fundus, gilt sie auch auf dem Mailserver als gelesen – wie in einem Mailprogramm. Noch ungelesene Mails tragen in der Liste einen kleinen orangen Punkt rechts oben in der Karte; er verschwindet, sobald du die Mail öffnest. Liest du sie in einem anderen Mailprogramm, verschwindet er beim nächsten Abgleich. Sonst ändert Fundus am Mailserver nur etwas, wenn du eine Mail löschst oder in den Spam-Ordner schiebst.</li>
 <li>Ein Konto entfernen nimmt alle seine Mails aus dem Index.</li>
 <li><b>Nur Mails der letzten … Tage</b> (je Konto, im Formular des Kontos; × setzt auf „alle“ zurück): z. B. 365 – ältere Mails holt Fundus nicht ab, schon erfasste verlassen den Index beim nächsten Mail-Abruf. Leer: alle Mails.</li>

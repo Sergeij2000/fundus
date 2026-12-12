@@ -956,6 +956,10 @@ OC.L10N.register(
     "Number" : "Zahl",
     "Hours, days or weeks" : "Stunden, Tage oder Wochen",
     "Unread mails" : "Ungelesene Mails",
-    "Filter reset to default" : "Filter auf Standard zurückgesetzt"
+    "Filter reset to default" : "Filter auf Standard zurückgesetzt",
+    "The server's temporary storage is full ({free} free) – e-mail and text recognition are paused until there is room again." : "Der Zwischenspeicher des Servers ist voll ({free} frei) – E-Mail und Texterkennung pausieren, bis wieder Platz ist.",
+    "The server's data storage is full ({free} free) – e-mail and text recognition are paused until there is room again." : "Der Datenspeicher des Servers ist voll ({free} frei) – E-Mail und Texterkennung pausieren, bis wieder Platz ist.",
+    "The server's temporary storage is almost full ({free} free)." : "Der Zwischenspeicher des Servers ist fast voll ({free} frei).",
+    "The server's data storage is almost full ({free} free)." : "Der Datenspeicher des Servers ist fast voll ({free} frei)."
     },
 "nplurals=2; plural=(n != 1);");

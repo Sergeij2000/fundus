@@ -103,6 +103,11 @@ Environment=FUNDUS_OCR_BIND=$BIND
 Environment=FUNDUS_OCR_PORT=$PORT
 $( [ -n "$JOBS" ] && echo "Environment=FUNDUS_OCR_JOBS=$JOBS" )
 Environment=HOME=/tmp
+# jobs and the programs' temporary files on the disk, not in /tmp (1.2.0.2): /tmp can be a small RAM
+# disk shared with the database – it filled up on Jo's server
+StateDirectory=fundus-ocr
+Environment=FUNDUS_OCR_DIR=/var/lib/fundus-ocr/jobs
+Environment=TMPDIR=/var/lib/fundus-ocr/tmp
 LoadCredential=key:$ETC/key
 DynamicUser=yes
 PrivateTmp=yes

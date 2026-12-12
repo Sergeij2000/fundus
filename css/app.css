@@ -2644,3 +2644,11 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 	@keyframes fa-lp-flash { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
 	.fx-lp-pulse { animation: fa-lp-flash .4s ease; }
 }
+
+/* the server running short of storage (1.2.0.2): a card like the progress, its text in the error colour;
+   critical (mails and text recognition paused) in red like the progress errors of the Nextcloud page */
+.fa-space { display: block; width: calc(100% - var(--fa-az-room, 0px)); margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; box-sizing: border-box;
+	background: var(--fa-card); box-shadow: inset 0 0 0 1px var(--fa-card-line); color: var(--fa-err-ink, #b3261e); font: 600 14px/1.35 system-ui, sans-serif; }
+.fa-space::before { content: '⚠ '; }
+.fa-space.fa-space-critical { background: var(--color-error, #c0392b); color: #fff; box-shadow: none; }
+.fa-space[hidden] { display: none; }

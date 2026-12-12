@@ -53,6 +53,15 @@ grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "updat
 grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 say "Fundus v$V_APP"
 
+# --- store versions only after the checks (1.2.0.2, Jo: a regression in a main function must never reach
+# the App Store again) – mail over time, storage running short, the OCR service. Other versions skip them
+# (they stay quick); FD_RUN_CHECKS=1 runs them for any version.
+if [[ "$V_APP" == *.0 || "${FD_RUN_CHECKS:-}" = 1 ]]; then
+    [ -f "$ROOT/tests/run_checks.sh" ] || die "store version without tests/run_checks.sh"
+    say "  checks before the store version …"
+    bash "$ROOT/tests/run_checks.sh" || die "checks failed – no store version"
+fi
+
 # --- the workflow file shown in INSTALL.md must be the real one ---------------------------------------
 python3 - "$ROOT" <<'PYCHK' || die "INSTALL.md: the example release.yml differs from tools/repo/github/workflows/release.yml"
 import sys, re

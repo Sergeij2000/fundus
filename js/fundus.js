@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.0.1';
+	const VERSION = '1.2.0.2';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2103,6 +2103,13 @@
 			tr('PDF text: {v}', { v: s.pdf ? tr('on') : tr('missing') }),
 			tr('word forms: {v}', { v: s.stemmer === 'snowball' ? (s.stemmerEn ? tr('German + English') : tr('on')) : tr('simple') }),
 		].filter(Boolean).join(' · ');
+		// the server running short of storage (1.2.0.2): the line the server wrote, as in the app
+		const sp = $('fundus-space');
+		if (sp) {
+			sp.hidden = !s.space;
+			sp.textContent = s.space ? s.space.text : '';
+			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
+		}
 		showVersions();
 	}
 

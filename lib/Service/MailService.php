@@ -279,7 +279,15 @@ class MailService {
 		}
 	}
 
+	/** For tests (1.2.0.2): the storage check and the mail server stand-in to use. */
+	public ?SpaceGuard $space = null;
+	/** @var (\Closure(array): ImapClient)|null */
+	public ?\Closure $clientFactory = null;
+
 	private function connect(array $a): ImapClient {
+		if ($this->clientFactory !== null) {
+			return ($this->clientFactory)($a);
+		}
 		$c = new ImapClient(30);
 		$c->connect((string)$a['host'], (int)$a['port'], (string)$a['security'], (string)$a['username'], $this->secret($a), true, self::caFile());
 		return $c;
@@ -333,6 +341,13 @@ class MailService {
 		$this->titleRepair();
 		if (!$this->allowed()) {
 			$this->purgeIndex();   // switched off: no mails left in the index (1.1.5.1), cheap when there are none
+			return 0;
+		}
+		// the server's storage full (1.2.0.2): pause – the database could not save the mails anyway;
+		// goes on by itself once there is room again
+		$guard = $this->space ?? \OCP\Server::get(SpaceGuard::class);
+		$guard->watch();
+		if ($guard->critical()) {
 			return 0;
 		}
 		// one run at a time (cron and occ could meet)

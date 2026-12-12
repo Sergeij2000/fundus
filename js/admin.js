@@ -52,6 +52,13 @@
 				row.querySelector('.fundus-all-num').textContent = fin ? '✓ ' + fmt(v.total)
 					: t('{done} of {total}', { done: fmt(v.done), total: fmt(v.total) }) + ' · ' + pct + ' %';
 			});
+			// the server running short of storage (1.2.0.2): the line the server wrote, as in the other displays
+			const sp = document.getElementById('fundus-all-space');
+			if (sp) {
+				sp.hidden = !a.space;
+				sp.textContent = a.space ? a.space.text : '';
+				sp.classList.toggle('fundus-space-critical', !!a.space && a.space.level === 'critical');
+			}
 			const u = document.getElementById('fundus-all-users');
 			if (u) {
 				u.textContent = t('Files of {n} users with a Fundus index together.', { n: fmt(a.users) });

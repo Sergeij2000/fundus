@@ -50,6 +50,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener('OCP\\Files\\Events\\Node\\NodeRestoredEvent', FileEventListener::class);
 		$context->registerEventListener('OCA\\Files_Trashbin\\Events\\NodeRestoredEvent', FileEventListener::class);
 		$context->registerSearchProvider(FundusSearchProvider::class);
+		// the admins hear of a server running short of storage (1.2.0.2)
+		$context->registerNotifierService(\OCA\Fundus\Notification\Notifier::class);
 		// Fundus' own language rule (German only when account and device speak German, or as the user
 		// set it) for every class of the app that asks for translations – one place, no mixing.
 		$context->registerService(\OCP\IL10N::class,

@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.0.2 — 2026-12-12
+
+- Server storage running short: a line above the progress (app, Nextcloud page, admin page); when it is
+  critical, e-mail and text recognition pause and go on by themselves; admins get a Nextcloud notification.
+- OCR service: works in /var/lib/fundus-ocr on the disk instead of /tmp; a stopped run takes all its
+  programs and their temporary files with it; leftovers are removed at the start.
+- Checks before every store version (tests/run_checks.sh): mail index over time, storage, OCR service –
+  the publish script builds no store version when one fails.
+- New App Store pictures (fundus-1 … fundus-4, the Duo first); a private line in one of them made unreadable.
+
 ## 1.2.0.1 — 2026-12-12
 
 - Mail: new mails are always fetched first. After the mail period was widened (e.g. 30 days → all), the mails dropped before were re-fetched oldest first and ahead of new mails, so new mails did not appear for a long time. Re-fetched and older mails now follow, newest first.

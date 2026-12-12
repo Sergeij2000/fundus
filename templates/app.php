@@ -145,6 +145,7 @@ html { background: #242424; }
 	<div class="fa-body">
 		<p id="fa-nojs" class="fa-empty"><?php p($tx('The app file (js/app.js) was not loaded. Please open the app again; if this message stays, the server blocks the script.')); ?></p>
 		<div id="fa-chips" class="fa-chips"></div>
+		<p id="fa-space" class="fa-space" role="alert" hidden></p>
 		<button id="fa-progress" type="button" class="fa-progress" aria-expanded="false" aria-controls="fa-progress-more" hidden>
 			<span class="fa-progress-short">
 				<span class="fa-progress-line"><span id="fa-progress-label"></span><span id="fa-progress-val"></span></span>

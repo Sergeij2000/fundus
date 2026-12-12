@@ -765,6 +765,12 @@ class OcrService {
 		if (!$this->active()) {
 			return 0;
 		}
+		// the server's storage full (1.2.0.2): pause instead of failing PDF after PDF; goes on by itself
+		$guard = \OCP\Server::get(SpaceGuard::class);
+		$guard->watch();
+		if ($guard->critical()) {
+			return 0;
+		}
 		$this->stopped = false;
 		$this->forgetGone();
 		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {

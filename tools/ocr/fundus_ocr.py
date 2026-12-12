@@ -24,7 +24,8 @@ carry the shared key (header X-Fundus-Key).
 
 Settings (environment): FUNDUS_OCR_BIND, FUNDUS_OCR_PORT, FUNDUS_OCR_KEYFILE, FUNDUS_OCR_JOBS,
 FUNDUS_OCR_TIMEOUT (seconds per PDF), FUNDUS_OCR_MAX_MB, FUNDUS_OCR_BIN (the ocrmypdf program),
-FUNDUS_OCR_DIR (where jobs wait; default a folder in the temp directory).
+FUNDUS_OCR_DIR (where jobs wait; default a folder in the temp directory - the setup puts it on the
+disk, /var/lib/fundus-ocr, since 1.2.0.2: the temp directory can be a small RAM disk).
 """
 
 import hmac
@@ -33,6 +34,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -40,7 +42,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-SERVICE = '7'
+# the temp folder the setup names (1.2.0.2) exists before anything asks for it
+if os.environ.get('TMPDIR'):
+    os.makedirs(os.environ['TMPDIR'], mode=0o700, exist_ok=True)
+
+SERVICE = '8'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -78,8 +84,29 @@ def the_key():
         return ''
 
 
+JOB_TMP = None   # the running PDF's own temp folder (Fundus 1.2.0.2); None outside a job
+
+
 def run(cmd, timeout=30):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    """Runs a program in a process group of its own. On timeout the whole group is killed (ocrmypdf,
+    tesseract, Ghostscript …), and inside a job the programs keep their temporary files in the job's
+    folder (TMPDIR): a killed ocrmypdf cannot clean up, and its leftovers in the shared temp folder
+    filled a server's RAM disk (Fundus 1.2.0.2) - now they go with the job."""
+    env = None
+    if JOB_TMP:
+        os.makedirs(JOB_TMP, mode=0o700, exist_ok=True)
+        env = dict(os.environ, TMPDIR=JOB_TMP, TEMP=JOB_TMP, TMP=JOB_TMP)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
 _help = {}
@@ -231,6 +258,7 @@ def pick(waiting):
 
 def worker():
     """One PDF after the other; the users take turns, each user's oldest first."""
+    global JOB_TMP
     while True:
         wake.wait(30)
         wake.clear()
@@ -244,6 +272,7 @@ def worker():
                 st['started'] = time.time()
                 write_state(jid, st)
             d = job_dir(jid)
+            JOB_TMP = os.path.join(d, 'tmp')
             src = os.path.join(d, 'in.pdf')
             dst = os.path.join(d, 'out.pdf')
             side = os.path.join(d, 'out.txt')
@@ -278,6 +307,8 @@ def worker():
             except Exception as e:  # noqa: BLE001 - reported to Fundus
                 st.update(state='failed', error='failed', detail=str(e)[:400])
             st['t_done'] = time.time()
+            shutil.rmtree(JOB_TMP, ignore_errors=True)   # whatever the programs left, also after a timeout
+            JOB_TMP = None
             with lock:
                 for f in (src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf')):
                     try:
@@ -302,10 +333,19 @@ def tidy():
 
 
 def recover():
-    """After a restart: a job that was running starts again."""
+    """After a restart: a job that was running starts again; what killed programs left is removed."""
     os.makedirs(WORK, mode=0o700, exist_ok=True)
+    # ocrmypdf's own temp folders of a run that was killed (before 1.2.0.2 in the shared temp folder)
+    tmp = tempfile.gettempdir()
+    try:
+        for name in os.listdir(tmp):
+            if name.startswith('ocrmypdf.'):
+                shutil.rmtree(os.path.join(tmp, name), ignore_errors=True)
+    except OSError:
+        pass
     with lock:
         for jid, st in all_jobs():
+            shutil.rmtree(os.path.join(job_dir(jid), 'tmp'), ignore_errors=True)
             if st.get('state') == 'running':
                 st['state'] = 'queued'
                 write_state(jid, st)

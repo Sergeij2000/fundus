@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.0.1';
+	const VERSION = '1.2.0.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5917,6 +5917,11 @@
 				return;
 			}
 		}
+		// the server running short of storage (1.2.0.2): a line above the progress, also when nothing is in progress
+		const sp = $('fa-space');
+		sp.textContent = s.space ? s.space.text : '';
+		sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
+		softShow(sp, !!s.space);
 		const p = s.progress;
 		const box = $('fa-progress');
 		// only a few files waiting (just saved or changed): files and contents count as done

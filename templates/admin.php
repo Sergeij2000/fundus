@@ -19,6 +19,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	<?php if (!empty($_['all'])) { ?>
 	<div id="fundus-all" data-all="<?php p((string)json_encode($_['all'])); ?>">
 		<h3><?php p($l->t('All users')); ?></h3>
+		<p id="fundus-all-space" class="fundus-space" role="alert" hidden></p>
 		<div class="fundus-all-row" data-k="files"><span><?php p($l->t('Recording files')); ?></span><span class="fundus-all-bar"><span></span></span><span class="fundus-all-num"></span></div>
 		<div class="fundus-all-row" data-k="content"><span><?php p($l->t('Indexing contents')); ?></span><span class="fundus-all-bar"><span></span></span><span class="fundus-all-num"></span></div>
 		<div class="fundus-all-row" data-k="ocr" hidden><span><?php p($l->t('Text recognition')); ?></span><span class="fundus-all-bar"><span></span></span><span class="fundus-all-num"></span></div>

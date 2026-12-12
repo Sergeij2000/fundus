@@ -71,6 +71,7 @@ class StatusService {
 			'content' => ['done' => $p['contentDone'], 'total' => $p['contentTotal']],
 			'ocr' => $ocr,
 			'users' => count($this->store->owners()),
+			'space' => $this->space(),
 		];
 	}
 
@@ -169,6 +170,18 @@ class StatusService {
 			'ocr' => $uid !== null ? \OCP\Server::get(OcrService::class)->progress($uid) : null,
 			// mails being indexed (1.1.1.120): a progress row of its own
 			'mail' => $uid !== null ? \OCP\Server::get(MailService::class)->progress($uid) : null,
+			// the server running short of storage (1.2.0.2): a line of its own, also when nothing is in progress
+			'space' => $this->space(),
 		];
+	}
+
+	/** @return array{level:string,text:string}|null */
+	private function space(): ?array {
+		try {
+			$r = \OCP\Server::get(SpaceGuard::class)->report();
+			return $r === null ? null : ['level' => $r['level'], 'text' => SpaceGuard::text($r, \OCP\Server::get(\OCP\IL10N::class))];
+		} catch (\Throwable $e) {
+			return null;
+		}
 	}
 }

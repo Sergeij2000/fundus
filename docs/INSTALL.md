@@ -79,6 +79,21 @@ If the package carries a newer version of the script, it restarts itself with it
 | `--no-notify` | no message at the end |
 | `-h`, `--help` | help |
 
+## 2a. Checks before a store version
+
+Before every store version (X.Y.Z.0) the publish script runs `tests/run_checks.sh` and builds **no**
+store version when a check fails. The checks cover what only shows after a while or after a setting
+changed – mail index over time (new mails first, period shortened and widened again, dropped connection,
+deleted mails), the server running short of storage, and the OCR service (stopped runs leave nothing).
+
+```sh
+bash tests/run_checks.sh
+```
+
+They need PHP 8.1+, composer and python3; the PHP packages for the checks are installed once into
+`~/.cache/fundus-tests` (never into the app). New areas get their checks in `tests/server/` (one file
+per area, `bootstrap.php` gives database and settings, `FakeImap.php` a mail server in memory).
+
 ---
 
 ## 3. Install (server)
@@ -173,7 +188,9 @@ offer text recognition at all). The installer does everything:
 
 - If ocrmypdf is on the server, every installation sets up or updates the small service `fundus-ocr`
   (systemd, only 127.0.0.1:8783, with a key, uses all CPU cores), installs the German language if
-  needed and enters address and key in Nextcloud.
+  needed and enters address and key in Nextcloud. It works in `/var/lib/fundus-ocr` on the disk, not in
+  `/tmp` (which can be a small RAM disk shared with the database), and removes the programs' temporary
+  files after every PDF, also after a run was stopped.
 - For the first setup (installs ocrmypdf, German and qpdf via apt): `bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr`
 - Leave it alone: `--no-ocr`.
 
@@ -623,4 +640,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.0.1
+Stand: 1.2.0.2
