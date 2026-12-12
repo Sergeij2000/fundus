@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.4 — 2026-12-12
+
+- With a mouse (computer, iPad with trackpad) the wide search field gets narrow again once the mouse moves on to the list or the document (after 0.3 s, no flicker); it keeps the focus – typing on widens it again. Touch unchanged. Help updated.
+- New browser check: narrow again with the mouse.
+
 ## 1.2.3.3 — 2026-12-12
 
 - Search, “Best match”: a word in a file's tags counts 30 instead of 8 – a clip tagged “Flugunfall” fell behind every magazine with the word a few times in its text (text gives up to 10). The update reads the files that have tags once more in the background (only those). Help: tags come first in “Best match”.

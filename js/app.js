@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.3';
+	const VERSION = '1.2.3.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10372,6 +10372,37 @@
 		// typing: the field widens over filter and account (CSS .fa-typing), narrower again on leaving it
 		$('fa-q').addEventListener('focus', () => document.querySelector('.fa-head').classList.add('fa-typing'));
 		$('fa-q').addEventListener('blur', () => document.querySelector('.fa-head').classList.remove('fa-typing'));
+		// With a mouse (computer, iPad with trackpad) there is no keyboard to put away (1.2.3.4, Jo): the
+		// field gets narrow again once the mouse moves on to the list or the viewer – after a short pause,
+		// so a quick pass over the edge does not flicker. The field keeps the focus: typing on (or a click
+		// into it) widens it again. Fingers stay as they are – there the keyboard going away does it.
+		{
+			const head = document.querySelector('.fa-head');
+			let narrowT = 0;
+			document.addEventListener('pointermove', (e) => {
+				if (e.pointerType !== 'mouse' || !head.classList.contains('fa-typing')) {
+					return;
+				}
+				if (head.contains(e.target)) {
+					clearTimeout(narrowT);
+					narrowT = 0;
+				} else if (!narrowT) {
+					narrowT = setTimeout(() => {
+						narrowT = 0;
+						head.classList.remove('fa-typing');
+					}, 300);
+				}
+			}, { passive: true });
+			const widen = () => {
+				clearTimeout(narrowT);
+				narrowT = 0;
+				if (document.activeElement === $('fa-q')) {
+					head.classList.add('fa-typing');
+				}
+			};
+			$('fa-q').addEventListener('input', widen);
+			$('fa-q').addEventListener('pointerdown', widen);
+		}
 		// iOS keeps the field focused when the keyboard is put away (its key on the iPad) or when something
 		// that takes no focus is tapped – the field stayed wide and covered the account (1.1.2.67, Jo). So: a tap
 		// outside the field, or the keyboard going away, lets go of it.
