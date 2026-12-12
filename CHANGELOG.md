@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.1.0 — 2026-12-12
+
+- Store version 1.2.1: everything since 1.2.0 – new mails always first, warning and pause when the server's storage runs short, OCR service cleans up after itself, plain black behind the collect dialog, checks before every store version, new App Store pictures (the Duo first).
+
 ## 1.2.0.3 — 2026-12-12
 
 - Collect: everything behind the collect dialog is plain black – also an open viewer (it stayed bright before).
