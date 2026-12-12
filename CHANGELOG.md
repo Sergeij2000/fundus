@@ -3,6 +3,19 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.0 — 2026-12-12
+
+Store version 1.2.3 – fixes for 1.2.2:
+- Text recognition: every PDF failed with the service set up by 1.2.2 (Ghostscript could not write its temporary files). The service now tests itself at every start with a small PDF; a failed self-test shows on the admin page and no PDFs are sent until it works. Run the OCR setup again after updating.
+- Collecting from the browser (Fundus+): the black background no longer hides the sign-in.
+- iPad: after switching to another app, closing the viewer no longer leaves it invisible for every file opened afterwards; the viewer no longer keeps a wrong height after returning or turning.
+- Back to the top glides on iPad and iPhone with the first tap, also in Markdown files.
+- Folding phones opened across in Safari get two columns.
+- Collected articles over several pages: no doubled page headings.
+- Labels of buttons and other controls can no longer be selected.
+- Fundus+ setup: the server address is always filled in.
+- Not yet confirmed on a real device: labels not selectable in Safari on iPhone/iPad.
+
 ## 1.2.2.11 — 2026-12-12
 
 - Two columns on a folding phone opened across in Safari (iPhone Duo: 951×585 – Safari's bars take the rest of the height): the short side needs 500 points now, not 600. A phone held across (at most about 440) stays in one column.
