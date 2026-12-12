@@ -186,6 +186,7 @@ html { background: #242424; }
 
 	<!-- back to the top of a long list (1.1.8.4, Jo): the viewer's button, for the list -->
 	<button id="fa-listtop" type="button" class="fa-totop fa-listtop" hidden aria-label="<?php p($tx('Back to the top')); ?>" title="<?php p($tx('Back to the top')); ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg></button>
+	<button id="fa-listdown" type="button" class="fa-totop fa-listtop fa-listdown" hidden aria-label="<?php p($tx('One page down')); ?>" title="<?php p($tx('One page down')); ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
 	<button id="fa-add" type="button" class="fa-fab" aria-label="<?php p($tx('Collect')); ?>">
 		<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 	</button>

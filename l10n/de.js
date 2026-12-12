@@ -896,6 +896,8 @@ OC.L10N.register(
     "“{name}” deleted" : "„{name}“ gelöscht",
     "Choose …" : "Auswählen …",
     "Back to the top" : "Zurück zum Anfang",
+    "One page up" : "Eine Seite nach oben",
+    "One page down" : "Eine Seite nach unten",
     "Theme" : "Thema",
     "Automatic: like this device" : "Automatisch: wie dieses Gerät",
     "Always light" : "Immer hell",

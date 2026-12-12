@@ -138,6 +138,7 @@ Musik (MP3, M4A, FLAC, OGG/Opus) zeigt in der Liste und beim Abspielen ihr Album
 
 - Ohne Suchwort ist die Liste alphabetisch: bei Interpret nach Interpret (je Interpret nach Jahr), bei Album nach Albumname, bei Titel nach Titel – mit einer kleinen Überschrift beim ersten Eintrag jedes Buchstabens. Umlaute und Akzente zählen zum Grundbuchstaben (Ä bei A).
 - Rechts steht eine Leiste A–Z (und # für Ziffern und Zeichen): Goldene Buchstaben kommen in der Liste vor, Punkte nicht. Tippe einen Buchstaben an oder fahr an der Leiste entlang – die Liste springt zum ersten passenden Eintrag. Beim Scrollen ist der aktuelle Buchstabe gold hinterlegt.
+- Rechts über und unter der Liste blättern zwei Pfeile sanft eine Seite nach oben oder unten.
 - Schließt du den Player oder gehst aus einem Album zurück, ist das Stück markiert, das gerade spielt (bzw. sein Album), und die Liste zeigt es. Leerst du das Suchfeld nach einer Suche, bleibt die Liste beim Eintrag stehen, den du gerade oben siehst.
 
 ### Favoriten

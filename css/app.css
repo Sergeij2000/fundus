@@ -2184,7 +2184,7 @@ body.fa-mini-on .fa-az { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px); }
 body.fa-az-on { --fa-az-room: 22px; }
 .fa-results { padding-right: var(--fa-az-room, 0px); }
 .fa-progress { width: calc(100% - var(--fa-az-room, 0px)); }
-.fa-az-tip { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: 72px; height: 72px;
+.fa-az-tip { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20;   /* over the list and the viewer (1.2.3.7) */ width: 72px; height: 72px;
 	border-radius: 16px; background: var(--fa-card, #fff); color: var(--fa-gold); font: 700 38px/72px system-ui, sans-serif;
 	text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0, 0, 0, .22), inset 0 0 0 1px var(--fa-gold); }
 .fa-az-tip[hidden] { display: none; }
@@ -2698,3 +2698,9 @@ label, summary, select, .fa-head, .fa-chips, .fa-viewer-head, .fa-sheet-head {
 	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+
+/* the music list: one page down (1.2.3.7), at the bottom of the list's column, clear of the + button
+   (and the music bar) – like the A–Z bar's end */
+.fa-listdown { top: auto; bottom: calc(var(--fa-bottom) + 24px + 68px + 8px); }
+body.fa-mini-on .fa-listdown { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px + 8px); }
+body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }

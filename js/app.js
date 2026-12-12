@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.6';
+	const VERSION = '1.2.3.7';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1574,7 +1574,15 @@
 				if (st.alpha && st.alpha[L] !== undefined) {
 					clearTimeout(tipT);
 					tip.textContent = L;
+					// over the list (1.2.3.7, Jo: in two columns the letter stood in the middle of the
+					// screen – under the viewer, never seen)
+					const m = isSplit() ? document.querySelector('.fa-main').getBoundingClientRect() : null;
+					tip.style.left = m ? Math.round(m.left + m.width / 2) + 'px' : '';
 					tip.hidden = false;
+					if (L !== pick.last) {
+						pick.last = L;
+						sizeLog('az ' + L + ' at ' + Math.round(window.scrollY) + ' (' + e.pointerType + ')');   // measuring aid (1.2.3.7)
+					}
 					azJump(L);
 				}
 			};
@@ -1595,6 +1603,7 @@
 			});
 			const up = () => {
 				down = false;
+				pick.last = '';
 				clearTimeout(tipT);
 				tipT = setTimeout(() => { tip.hidden = true; }, 400);
 			};
@@ -2219,8 +2228,35 @@
 	}
 	/** The list put aside (the viewer alone) – only while something is open. */
 	function splitMax(on) {
-		split.max = !!on && isSplit() && !$('fa-viewer').hidden;
+		const want = !!on && isSplit() && !$('fa-viewer').hidden;
+		const v = $('fa-viewer');
+		const main = document.querySelector('.fa-main');
+		const bar = $('fa-split-bar');
+		const r0 = want !== split.max && !v.hidden ? v.getBoundingClientRect() : null;
+		const b0 = r0 && bar ? bar.getBoundingClientRect().left : 0;
+		split.max = want;
 		splitLayout();
+		// gliding (1.2.3.7, Jo: "fluid, as when the list changes sides"): the viewer's edge moves to the
+		// screen's edge (or back), the list slides out at its side (or back in), the divider with it
+		if (!r0 || matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) {
+			return;
+		}
+		const r1 = v.getBoundingClientRect();
+		const W = window.innerWidth;
+		const opt = { duration: 380, easing: 'cubic-bezier(.22, .8, .24, 1)' };
+		v.animate([{ left: r0.left + 'px', right: (W - r0.right) + 'px' }, { left: r1.left + 'px', right: (W - r1.right) + 'px' }], opt);
+		const away = (split.right ? 1 : -1) * (main ? main.getBoundingClientRect().width + 2 : W);
+		const parts = [main, $('fa-az'), document.querySelector('.fa-fab'), $('fa-listtop'), $('fa-listdown')]
+			.filter((el) => el && !el.hidden && el.getClientRects().length);
+		parts.forEach((el) => el.animate(want
+			? [{ visibility: 'visible', transform: 'translateX(0)' }, { visibility: 'visible', transform: 'translateX(' + away + 'px)' }]
+			: [{ transform: 'translateX(' + away + 'px)' }, { transform: 'translateX(0)' }], opt));
+		if (bar && bar.getClientRects().length) {
+			const dx = b0 - bar.getBoundingClientRect().left;
+			if (Math.abs(dx) > 1) {
+				bar.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'translateX(0)' }], opt);
+			}
+		}
 	}
 	/**
 	 * Two columns on a computer (1.1.2.32, Jo): the title of the file shown can be dragged out of
@@ -2391,7 +2427,7 @@
 		const lbtn = $('fa-listtop');
 		if (lbtn) {
 			const page = document.scrollingElement || document.documentElement;
-			const lfar = () => window.scrollY > Math.max(300, window.innerHeight * 0.8)
+			const lfar = () => (window.scrollY > ($('fa-az') && !$('fa-az').hidden ? 40 : Math.max(300, window.innerHeight * 0.8)))
 				&& !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
 			const lplace = () => {
 				const ul = $('fa-results');
@@ -2423,9 +2459,86 @@
 			// two columns switched on/off or the list moved to the other side: the button goes along
 			new MutationObserver(() => setTimeout(lshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 			lbtn.addEventListener('click', () => {
+				if (paging()) {
+					pageGlide(-1);   // the music list: one page up (1.2.3.7)
+					return;
+				}
 				glideTop(page);
 				lbtn.hidden = true;
 			});
+			// The music list (with the A–Z bar, 1.2.3.7, Jo): "back to the top" only reached the start of
+			// the part loaded – fine as a page up. So there the arrow goes one page up, and a second one
+			// one page down, both gliding. The other lists keep "back to the top".
+			const dbtn = $('fa-listdown');
+			const upIcon = lbtn.innerHTML;
+			const PAGE_UP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+			const paging = () => { const az = $('fa-az'); return !!az && !az.hidden; };
+			const pageSize = () => {
+				const head = document.querySelector('.fa-head');
+				return Math.max(120, window.innerHeight - (head ? head.getBoundingClientRect().bottom : 0) - 60);
+			};
+			let glideRaf = 0;
+			function pageGlide(dir) {
+				cancelAnimationFrame(glideRaf);
+				const y0 = window.scrollY;
+				const max = Math.max(0, page.scrollHeight - window.innerHeight);
+				const y1 = Math.max(0, Math.min(max, y0 + dir * pageSize()));
+				if (Math.abs(y1 - y0) < 2) {
+					return;
+				}
+				if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+					window.scrollTo(0, y1);
+					return;
+				}
+				const t0 = performance.now();
+				const T = 420;
+				const stop = () => {
+					cancelAnimationFrame(glideRaf);
+					['wheel', 'touchstart', 'keydown'].forEach((ev) => window.removeEventListener(ev, stop));
+				};
+				['wheel', 'touchstart', 'keydown'].forEach((ev) => window.addEventListener(ev, stop, { passive: true }));
+				const step = (now) => {
+					const k = Math.min(1, (now - t0) / T);
+					const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+					window.scrollTo(0, y0 + (y1 - y0) * e);
+					if (k < 1) {
+						glideRaf = requestAnimationFrame(step);
+					} else {
+						stop();
+					}
+				};
+				glideRaf = requestAnimationFrame(step);
+			}
+			if (dbtn) {
+				dbtn.addEventListener('click', () => pageGlide(1));
+				const dshow = () => {
+					const listOk = !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
+					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8;
+					const on = paging() && listOk && more;
+					if (on) {
+						lplace();   // the same column as the upper arrow
+						dbtn.style.left = lbtn.style.left;
+					}
+					if (on !== !dbtn.hidden) {
+						dbtn.classList.toggle('fa-totop-on', on);
+						dbtn.hidden = !on;
+					}
+					// the upper arrow: one page up in the music list, its old self elsewhere
+					const pg = paging();
+					if (lbtn.dataset.page !== (pg ? '1' : '')) {
+						lbtn.dataset.page = pg ? '1' : '';
+						lbtn.innerHTML = pg ? PAGE_UP : upIcon;
+						const t = pg ? tr('One page up') : tr('Back to the top');
+						lbtn.title = t;
+						lbtn.setAttribute('aria-label', t);
+					}
+				};
+				window.addEventListener('scroll', dshow, { passive: true });
+				window.addEventListener('resize', dshow);
+				new MutationObserver(dshow).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
+				new MutationObserver(() => setTimeout(dshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+				new MutationObserver(dshow).observe($('fa-results'), { childList: true });
+			}
 		}
 	})();
 

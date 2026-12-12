@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.7 — 2026-12-13
+
+- Two columns: hiding the list (viewer to full width) and showing it again glides – the viewer's edge moves, the list slides out at its side and back in.
+- Two columns, A–Z bar: the letter shows over the list – it stood in the middle of the screen, under the viewer. The size log notes each letter picked (measuring aid for the iPad).
+- Music list (with the A–Z bar): the upper arrow goes one page up (it only reached the start of the part loaded anyway), a second arrow below goes one page down – both gliding. Other lists keep “back to the top”. Help updated.
+- New browser check: music list paging, the letter over the list, the viewer to full width and back.
+
 ## 1.2.3.6 — 2026-12-12
 
 - Mail: new mails were fetched twice from the mail server in the same run (since 1.2.0.1) – the line between new and old mails is now the one from before the run.
