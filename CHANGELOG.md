@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.1 — 2026-12-12
+
+- App settings: the line under the title names the server too – “Signed in to <server> as <name>”; on narrow phones it may take two lines instead of being cut off.
+
 ## 1.2.3.0 — 2026-12-12
 
 Store version 1.2.3 – fixes for 1.2.2:

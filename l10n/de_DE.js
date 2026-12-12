@@ -104,6 +104,7 @@ OC.L10N.register(
         "Open the computer view": "Computer-Ansicht öffnen",
         "Sign out": "Abmelden",
         "Signed in as {name}": "Angemeldet als {name}",
+        "Signed in to {server} as {name}": "Angemeldet bei {server} als {name}",
         "Your sign-in has expired.": "Deine Anmeldung ist abgelaufen.",
         "Show contents of this folder": "Inhalt dieses Ordners anzeigen",
         "Recording files": "Dateien erfassen",

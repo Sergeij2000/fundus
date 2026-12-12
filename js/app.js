@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.0';
+	const VERSION = '1.2.3.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10753,7 +10753,7 @@
 				return;
 			}
 			// "Settings", who is signed in below it (1.1.3.3, Jo: choice A)
-			$('fa-acct-who').textContent = tr('Signed in as {name}', { name: D.name || D.uid });
+			$('fa-acct-who').textContent = tr('Signed in to {server} as {name}', { server: location.hostname, name: D.name || D.uid });   // which server too (1.2.3.1)
 			authLogShow();
 			openSheet('fa-acct');
 		});
