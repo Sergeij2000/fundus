@@ -113,7 +113,7 @@ In English or German:
 
 ### “Best match” learns
 
-With the order **Best match** Fundus learns from what you open: a file you open often moves up in every search it matches, and files you opened after certain search words come up together when you search for them again. Only what stayed open for a few seconds counts; old habits fade (after a quarter of a year an open counts half). It only adds to the usual ranking – hits with your words in the name or title stay in front – and it works quietly on all your devices. “Clear history” also clears what was learnt. Other orders (newest, name …) are not affected.
+With the order **Best match** Fundus learns from what you open: a file you open often moves up in every search it matches, and files you opened after certain search words come up together when you search for them again. Only what stayed open for a few seconds counts; old habits fade (after a quarter of a year an open counts half). It only adds to the usual ranking – hits with your words as a **tag** come first, then those with them in the name or title – and it works quietly on all your devices. “Clear history” also clears what was learnt. Other orders (newest, name …) are not affected.
 
 ### Sharing
 

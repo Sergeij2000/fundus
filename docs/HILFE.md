@@ -113,7 +113,7 @@ Deutsch und englisch:
 
 ### „Beste Treffer“ lernt
 
-Bei der Sortierung **Beste Treffer** lernt Fundus aus dem, was du öffnest: Eine Datei, die du oft öffnest, rückt bei jeder passenden Suche nach oben, und Dateien, die du nach bestimmten Suchwörtern geöffnet hast, erscheinen beim nächsten Mal mit diesen Wörtern gemeinsam weiter oben. Es zählt nur, was ein paar Sekunden offen war; alte Gewohnheiten verblassen (nach einem Vierteljahr zählt ein Öffnen nur noch halb). Das ergänzt die übliche Bewertung – Treffer mit deinen Wörtern im Namen oder Titel bleiben vorn – und wirkt unsichtbar auf allen deinen Geräten. „Verlauf löschen“ löscht auch das Gelernte. Andere Sortierungen (neueste, Name …) bleiben unberührt.
+Bei der Sortierung **Beste Treffer** lernt Fundus aus dem, was du öffnest: Eine Datei, die du oft öffnest, rückt bei jeder passenden Suche nach oben, und Dateien, die du nach bestimmten Suchwörtern geöffnet hast, erscheinen beim nächsten Mal mit diesen Wörtern gemeinsam weiter oben. Es zählt nur, was ein paar Sekunden offen war; alte Gewohnheiten verblassen (nach einem Vierteljahr zählt ein Öffnen nur noch halb). Das ergänzt die übliche Bewertung – Treffer mit deinen Wörtern als **Tag** stehen ganz vorn, dann die mit ihnen im Namen oder Titel – und wirkt unsichtbar auf allen deinen Geräten. „Verlauf löschen“ löscht auch das Gelernte. Andere Sortierungen (neueste, Name …) bleiben unberührt.
 
 ### Teilen
 

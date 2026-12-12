@@ -21,6 +21,8 @@ class Indexer {
 
 	/** Bump when extraction or weighting changes; old documents are then re-read. */
 	public const INDEX_SCHEMA = 2;   // 2: English word forms too
+	/** Weight of a word in a file's tags (1.2.3.3; before 8) – more than any word of its text alone. */
+	public const TAG_WEIGHT = 30;
 
 	/** Bump when the set of files to scan grows (2: external storages, group folders, shares). */
 	private const SCAN_VERSION = 3;   // 3: folders too
@@ -1253,8 +1255,11 @@ class Indexer {
 		if (!empty($ex['title'])) {
 			$add((string)$ex['title'], 5, 3);
 		}
+		// A tag is the user's own filing and counts most (1.2.3.3, Jo: with 8 a clip tagged "Flugunfall"
+		// fell behind every magazine that has the word a few times in its text – text gives up to 10,
+		// a title up to 15)
 		if (!empty($ex['tags'])) {
-			$add(implode(' ', $ex['tags']), 8, 1);
+			$add(implode(' ', $ex['tags']), self::TAG_WEIGHT, 1);
 		}
 		// Headings (Markdown ## …) weigh more than running text, a little less than the title
 		if (!empty($ex['headings'])) {

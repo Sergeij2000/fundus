@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.3 — 2026-12-12
+
+- Search, “Best match”: a word in a file's tags counts 30 instead of 8 – a clip tagged “Flugunfall” fell behind every magazine with the word a few times in its text (text gives up to 10). The update reads the files that have tags once more in the background (only those). Help: tags come first in “Best match”.
+- New server check: tag weight and the one-time reading of tagged files.
+
 ## 1.2.3.2 — 2026-12-12
 
 - Clips of web pages built from tables (The Aviation Herald): the clip was one giant table row with navigation buttons, ads and comments. Tables that only lay the page out are taken apart now, so the article is found; its paragraphs stay apart; a hidden counting pixel and the site's general description no longer come along. Tables of data stay tables.
