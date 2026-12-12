@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.0';
+	const VERSION = '1.2.2.1';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2785,6 +2785,10 @@
 	function init() {
 		showVersions();   // at once, not only with the first status
 		softClose();
+		// every dialog body that scrolls a long way (help, Fundus+, collect …): back to the top (1.2.2.1)
+		if (window.FundusToTop) {
+			document.querySelectorAll('dialog.fundus-modal:not(.fundus-mm) .fm-body').forEach((b) => window.FundusToTop(b, tr('Back to the top')));
+		}
 		mmLang();
 		// Cmd/Ctrl+P while MiniMark shows a file prints the file, not the page (js/share.js)
 		if (shareMenu()) {

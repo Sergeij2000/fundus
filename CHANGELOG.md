@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.1 — 2026-12-12
+
+- “Back to the top” button also in the help and every long sheet or dialog (filter, settings, collect, Fundus+), in the app and on the Nextcloud page.
+
 ## 1.2.2.0 — 2026-12-12
 
 - Store version 1.2.2: three example saved filters (“Good Morning”, “Mucke”, “Favorite Clips”), a help with a picture for every topic (light and dark, German and English) and the buttons as small icons in the text, tooltip with the long press on the filter button.

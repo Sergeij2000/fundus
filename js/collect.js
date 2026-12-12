@@ -4578,6 +4578,74 @@
 	window.FundusUtil = { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore };
 
 	/*
+	 * Back to the top (1.2.2.1, Jo: "also in the help") – the one button for everything that scrolls a
+	 * long way: the viewer and the list have had it (app.js), now every sheet and dialog body too (help,
+	 * filter, settings, Fundus+, collect …; app and Nextcloud page). Over the top right of the box once it
+	 * is scrolled down more than a screen; a tap glides it back up (FundusGlideTop, also the viewer's).
+	 */
+	window.FundusGlideTop = function (el) {
+		const from = el.scrollTop;
+		if (from <= 0) {
+			return;
+		}
+		// frame by frame: the browser's smooth scrolling jumps when the device asks for less motion;
+		// at most 0.7 s; a wheel or touch on the way stops it
+		const ms = Math.min(700, 300 + from / 40);
+		const t0 = performance.now();
+		let stop = false;
+		const quit = () => {
+			stop = true;
+		};
+		['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, quit, { passive: true, once: true }));
+		const step = (t) => {
+			if (stop) {
+				return;
+			}
+			const k = Math.min(1, (t - t0) / ms);
+			const ease = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+			el.scrollTop = Math.round(from * (1 - ease));
+			if (k < 1) {
+				requestAnimationFrame(step);
+			}
+		};
+		requestAnimationFrame(step);
+	};
+	window.FundusToTop = function (box, label) {
+		if (!box || box.dataset.totop === '1') {
+			return;
+		}
+		box.dataset.totop = '1';
+		const host = box.offsetParent || box.parentElement;
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'fx-totop';
+		btn.hidden = true;
+		if (label) {
+			btn.setAttribute('aria-label', label);
+			btn.title = label;
+		}
+		btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>';
+		box.parentElement.appendChild(btn);
+		const far = () => box.scrollTop > Math.max(300, box.clientHeight * 0.8);
+		const show = () => {
+			const on = far() && box.offsetParent !== null;
+			if (on) {
+				btn.style.top = (box.offsetTop + 12) + 'px';
+			}
+			if (on !== !btn.hidden) {
+				btn.classList.toggle('fx-totop-on', on);
+				btn.hidden = !on;
+			}
+		};
+		box.addEventListener('scroll', show, { passive: true });
+		btn.addEventListener('click', () => {
+			window.FundusGlideTop(box);
+			btn.hidden = true;
+		});
+		void host;
+	};
+
+	/*
 	 * Long press – the one rule for every control (1.1.8.30, Jo): held for 600 ms without moving, the
 	 * control pulses once clearly (a gold ring going out; a short buzz where the device has one) and its
 	 * long-press action runs. The click that follows does nothing more; the browser's own menu of a long
