@@ -76,7 +76,7 @@ Deutsch und englisch:
 ## Die Liste
 
 - Antippen öffnet einen Eintrag. Der zuletzt geöffnete hat einen kräftigen **goldenen Rahmen**.
-- Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen **Stern**: golden bei Favoriten, leer sonst. Ein Tipp auf den Stern (und knapp daneben) schaltet den Favoriten um; ein Tipp auf das übrige Bild oder den Text öffnet den Eintrag.
+- Cover, Clip-Bild und Datei-Symbol tragen unten rechts einen **Stern** : golden bei Favoriten, leer sonst. Ein Tipp auf den Stern (und knapp daneben) schaltet den Favoriten um; ein Tipp auf das übrige Bild oder den Text öffnet den Eintrag.
 - Wählst du im Filter **Favoriten**, klappen zwei Möglichkeiten auf (beide in der Sortierung, die du im Filter gewählt hast):
   - **In Liste ganz oben** (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen.
   - **Nur Favoriten** – die Liste zeigt nur deine Favoriten.
@@ -191,7 +191,7 @@ Du wählst einen Ordner – aus der Liste unter dem Feld oder mit dem Ordner-Kno
 
 ## Fundus+: Webseiten direkt erfassen
 
-Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Puzzle-Symbol; Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
+Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Puzzle-Symbol ; Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
 
 - **Lesezeichen am Computer** (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken. Hinter dem Erfassen-Dialog ist die Fundus-Seite abgedunkelt (gilt auch für die Chrome-Erweiterung und das Teilen-Menü).
 - **Chrome-Erweiterung am Computer**: laden und entpacken, den Ordner aufheben. In Chrome *chrome://extensions* öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.

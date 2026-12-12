@@ -191,7 +191,7 @@ You choose a folder – from the list below the field, or with the folder button
 
 ## Fundus+: collecting web pages directly
 
-With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: settings menu, puzzle icon; Nextcloud page: menu). Set up only what you need:
+With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: settings menu, puzzle icon ; Nextcloud page: menu). Set up only what you need:
 
 - **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Behind the collect dialog the Fundus page is dimmed (the Chrome extension and the share menu too).
 - **Chrome extension on a computer**: download and unpack it, and keep the folder. In Chrome open *chrome://extensions*, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.
@@ -297,7 +297,7 @@ If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX,
 
 ### The Fundus app
 
-Open Fundus on your Nextcloud page and choose **“Open or install Fundus in the browser”** in the menu (☰). The first time, you sign in once with your password and confirmation code; after that Fundus stays signed in. Then install the page as an app:
+Open Fundus on your Nextcloud page and choose **“Open or install Fundus in the browser”** in the menu (☰) . The first time, you sign in once with your password and confirmation code; after that Fundus stays signed in. Then install the page as an app:
 
 - **iPhone and iPad** (Safari): share button → “Add to Home Screen”.
 - **Android** (Chrome): Chrome menu (⋮) → “Install app” or “Add to Home screen”.

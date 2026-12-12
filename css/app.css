@@ -2661,3 +2661,17 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fx-help-shots figure { margin: 0; }
 .fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
 .fx-help-shots figcaption { margin-top: .35em; font-size: .9em; line-height: 1.35; opacity: .85; }
+
+/* buttons named in the help (1.2.1.3): the real button's icon in a small key cap (js/collect.js) */
+.fx-hbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; margin: 0 2px;
+	vertical-align: -5px; border-radius: 7px; background: rgba(128, 128, 128, .18); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); color: inherit; }
+.fx-hbtn svg { display: block; }
+/* one picture per help topic (1.2.1.3), in the look the page has: light or dark */
+.fx-help-shot { margin: .5em 0 .8em; max-width: 640px; }
+.fx-help-shot img, .fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
+.fx-help-shot.fx-phone { max-width: 300px; }
+.fx-shot-dark { display: none !important; }
+@media (prefers-color-scheme: dark) {
+	.fx-shot-light { display: none !important; }
+	.fx-shot-dark { display: block !important; }
+}
