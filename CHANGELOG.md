@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.1.2 — 2026-12-12
+
+- Help: the three example filters with pictures (German and English).
+- Filter button: tooltip “Filter – long press: back to the default”.
+
 ## 1.2.1.1 — 2026-12-12
 
 - Three example saved filters for every user who has none yet: “Good Morning” (mails of the last 24 hours), “Mucke” (music only, by artist), “Favorite Clips” (favourite clips only). Once only – deleted ones do not come back.

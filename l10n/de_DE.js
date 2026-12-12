@@ -960,6 +960,7 @@ OC.L10N.register(
     "The server's temporary storage is full ({free} free) – e-mail and text recognition are paused until there is room again." : "Der Zwischenspeicher des Servers ist voll ({free} frei) – E-Mail und Texterkennung pausieren, bis wieder Platz ist.",
     "The server's data storage is full ({free} free) – e-mail and text recognition are paused until there is room again." : "Der Datenspeicher des Servers ist voll ({free} frei) – E-Mail und Texterkennung pausieren, bis wieder Platz ist.",
     "The server's temporary storage is almost full ({free} free)." : "Der Zwischenspeicher des Servers ist fast voll ({free} frei).",
-    "The server's data storage is almost full ({free} free)." : "Der Datenspeicher des Servers ist fast voll ({free} frei)."
+    "The server's data storage is almost full ({free} free)." : "Der Datenspeicher des Servers ist fast voll ({free} frei).",
+    "Filter – long press: back to the default" : "Filter – lange drücken: zurück zum Standard"
     },
 "nplurals=2; plural=(n != 1);");

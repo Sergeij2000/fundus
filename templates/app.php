@@ -135,7 +135,7 @@ html { background: #242424; }
 					placeholder="<?php p($tx('Search in Fundus …')); ?>" aria-label="<?php p($tx('Search')); ?>">
 				<button id="fa-q-clear" type="button" class="fa-clear fa-qclear" aria-label="<?php p($tx('Clear search')); ?>" hidden>×</button>
 			</label>
-			<button id="fa-filter-btn" type="button" class="fa-filterbtn" aria-label="<?php p($tx('Filter')); ?>">
+			<button id="fa-filter-btn" type="button" class="fa-filterbtn" aria-label="<?php p($tx('Filter')); ?>" title="<?php p($tx('Filter – long press: back to the default')); ?>">
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
 				<span id="fa-filter-count" class="fa-badge" hidden></span>
 			</button>

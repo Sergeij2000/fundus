@@ -797,6 +797,14 @@ class ApiController extends Controller {
 		$f = $this->appManager->getAppPath(Application::APP_ID) . '/help/help.' . $lang . '.html';
 		$html = is_readable($f) ? (string)file_get_contents($f) : '';
 		$html = preg_replace('/<!--.*?-->/s', '', $html) ?? $html;   // the note for whoever edits it
+		// pictures (1.2.1.1): src="help-img/x.webp" → img/help/x.webp of the app, wherever it is installed
+		$html = preg_replace_callback('#src="help-img/([a-z0-9._-]+)"#i', function ($m) {
+			try {
+				return 'src="' . \OCP\Server::get(\OCP\IURLGenerator::class)->imagePath(Application::APP_ID, 'help/' . $m[1]) . '"';
+			} catch (\Throwable $e) {
+				return 'src=""';
+			}
+		}, $html) ?? $html;
 		return new JSONResponse(['lang' => $lang, 'html' => trim($html)]);
 	}
 
