@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.9';
+	const VERSION = '1.2.2.10';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2185,9 +2185,17 @@
 			} else {
 				split.max = false;
 				if (open) {
-					// one column: Back closes the viewer again
+					// one column: Back closes the viewer again. Its own step from before two columns is still
+					// the current one (turned across and straight back – iOS does that when switching to
+					// another app, 1.2.2.10): taken back, not a second one on top. Before, the left-over step
+					// swallowed the next Back: the viewer slid out of sight but stayed open, and every file
+					// opened afterwards stayed invisible until the app was restarted.
 					nav.viewer = true;
-					history.pushState({ fa: 'viewer' }, '');
+					if (nav.stale && history.state && history.state.fa === 'viewer') {
+						nav.stale = false;
+					} else {
+						history.pushState({ fa: 'viewer' }, '');
+					}
 					nav.viewerLen = history.length;
 				}
 			}
@@ -4783,8 +4791,10 @@
 			nav.skipPop = false;
 			return;
 		}
-		if (nav.stale) {
-			nav.stale = false;   // the viewer's step from one column, left over in two (1.1.2.32)
+		// the viewer's step from one column, left over in two (1.1.2.32) – but never while the viewer is
+		// being closed by Back: that Back is the user's and closes it (1.2.2.10)
+		if (nav.stale && !(nav.viewer && $('fa-viewer').classList.contains('fa-viewer-leaving'))) {
+			nav.stale = false;
 			return;
 		}
 		if (nav.viewer) {

@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.10 — 2026-12-12
+
+- iPad: after switching to another app (iOS turns the app across and back for a moment) the next Back only slid the viewer out of sight – it stayed open, and every file opened afterwards stayed invisible until the app was restarted. Found with the size log of 1.2.2.9. The viewer's own history step is now taken back instead of a second one on top, and a Back that closes the viewer is never swallowed. Cause: since 1.1.2.32.
+- New browser check: turned across and back, Back, next file shows.
+- The measuring aid of 1.2.2.9 stays for now.
+
 ## 1.2.2.9 — 2026-12-12
 
 - Measuring aid only (no change in behaviour): the size log (long press on the version line in the settings) now also records opening the viewer and where it stood a moment later, every new decision on the viewer's height (what had the focus, what iOS reported), the app going to the background and back, and script errors. For Jo's report: after collecting in Safari the viewer no longer showed until the app was restarted.
