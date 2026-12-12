@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.3';
+	const VERSION = '1.2.2.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10753,6 +10753,14 @@
 				},
 			});
 		}
+		// The black veil while collecting (boot.js, 1.2.0.3) never outlasts a collect dialog that did not
+		// come (1.2.2.4, Jo: on the iPad Fundus+ showed only a black page): after 8 s without the dialog the
+		// page shows again – with whatever it has to say (signing in, an error)
+		setTimeout(() => {
+			if (document.documentElement.classList.contains('fa-collecting') && $('fa-collect').hidden) {
+				document.documentElement.classList.remove('fa-collecting');
+			}
+		}, 8000);
 		// Collect (js/collect.js): the "+" button, and "Add to a folder" in the viewer's share sheet.
 		if (window.FundusCollect) {
 			collect = window.FundusCollect({

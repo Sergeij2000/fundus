@@ -2526,6 +2526,9 @@ button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-
    under the viewer (z-index 15–17), so an open PDF stayed bright next to the dimmed list. Now over
    the viewer and the split bar, under the sheets (20 and up: collect, folders, questions). */
 html.fa-collecting body::after { content: ''; position: fixed; inset: 0; z-index: 19; background: #000; pointer-events: none; }
+/* never over the sign-in (1.2.2.4, Jo: on the iPad Fundus+ showed only a black page – the Safari tab
+   had to sign in again, and the sign-in lay under the veil) */
+html.fa-collecting body:has(#fa-login:not([hidden]))::after { display: none; }
 html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 /* the collect sheet opened inside the app ("+", "Collect more"): the same plain black behind it */
 #fa-collect .fa-backdrop { background: #000; }
