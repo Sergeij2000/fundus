@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.5';
+	const VERSION = '1.2.3.6';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -261,11 +261,15 @@
 	const basic = (d) => 'Basic ' + btoa(unescape(encodeURIComponent(d.login + ':' + d.pass)));
 
 	/** Signed in: make the device password once (Nextcloud's own endpoint for app passwords). */
-	async function deviceEnsure() {
+	function deviceEnsure() {
 		if (!D.uid || deviceGet() || deviceEnsure.busy) {
-			return;
+			return deviceEnsure.p || Promise.resolve();
 		}
 		deviceEnsure.busy = true;
+		deviceEnsure.p = deviceMake();
+		return deviceEnsure.p;
+	}
+	async function deviceMake() {
 		try {
 			const r = await fetch(D.root + '/ocs/v2.php/core/getapppassword?format=json', {
 				credentials: 'same-origin',
@@ -10362,7 +10366,11 @@
 			return;
 		}
 		authLog('opened, signed in');
-		setTimeout(deviceEnsure, 4000);   // the device password, once (not in the way of the first search)
+		// the device password, once (not in the way of the first search) – opened for collecting (Fundus+
+		// in Safari, which keeps its own sign-in): at once, the page is often closed again within seconds
+		// and Safari then never got one (1.2.3.6, Jo: signing in again and again in Fundus+)
+		// (read from the address: fromBrowser and backAfter are only set further down)
+		setTimeout(deviceEnsure, new URLSearchParams(location.search).get('collect') === '1' ? 0 : 4000);
 		$('fa-main').hidden = false;
 		load();
 		// Last search term and filters come back when the app is opened again.
@@ -10901,24 +10909,32 @@
 					if (updateHeldBack()) {
 						return;   // a new version came while collecting: loaded now
 					}
-					// Opened by the bookmarklet: closing the dialog closes the little window
-					if (fromBrowser && backAfter) {
-						// the shortcut used the article's tab: back to the article – by its address, so
-						// a sign-in page in between does not get in the way
-						if (/^https?:\/\//i.test(backAfter)) {
-							location.replace(backAfter);
-						} else {
-							history.back();
-						}
-					} else if (fromBrowser && extId && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
-						// the extension's window: the extension closes it (a page may not)
-						try {
-							chrome.runtime.sendMessage(extId, { fundusClose: true });
-						} catch (err) {
+					// Opened by the bookmarklet: closing the dialog closes the little window – once the device
+					// password asked for at the start is there (at most 2 s), else this browser never gets one
+					const leave = () => {
+						if (fromBrowser && backAfter) {
+							// the shortcut used the article's tab: back to the article – by its address, so
+							// a sign-in page in between does not get in the way
+							if (/^https?:\/\//i.test(backAfter)) {
+								location.replace(backAfter);
+							} else {
+								history.back();
+							}
+						} else if (fromBrowser && extId && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
+							// the extension's window: the extension closes it (a page may not)
+							try {
+								chrome.runtime.sendMessage(extId, { fundusClose: true });
+							} catch (err) {
+								window.close();
+							}
+						} else if (fromBrowser) {
 							window.close();
 						}
-					} else if (fromBrowser) {
-						window.close();
+					};
+					if (fromBrowser && deviceEnsure.busy) {
+						Promise.race([deviceEnsure.p, new Promise((r) => setTimeout(r, 2000))]).then(leave, leave);
+					} else {
+						leave();
 					}
 				},
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),

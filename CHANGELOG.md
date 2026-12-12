@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.6 — 2026-12-12
+
+- Mail: new mails were fetched twice from the mail server in the same run (since 1.2.0.1) – the line between new and old mails is now the one from before the run.
+- Fundus+ (collecting from Safari or a bookmark): the device password is asked for at once, not after 4 s, and the window waits for it (at most 2 s) before going back to the article. Safari, which keeps its own sign-in, often never got one – and asked for the password again and again.
+- New checks: no mail fetched twice; the device password when opened for collecting.
+
 ## 1.2.3.5 — 2026-12-12
 
 - MiniMark 1.4.4.9 taken over.

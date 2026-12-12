@@ -690,7 +690,8 @@ class MailService {
 		}
 		$c->examine($folder['raw']);   // the other folders were opened meanwhile
 		// new mails (above top) first, oldest of them first – they are what the user waits for
-		$new = array_values(array_filter($uids, fn ($u) => $u > $top && !isset($known[$u])));
+		$top0 = $top;   // the line between new and old as it was before this run
+		$new = array_values(array_filter($uids, fn ($u) => $u > $top0 && !isset($known[$u])));
 		foreach (array_chunk($new, self::BATCH) as $chunk) {
 			if (microtime(true) > $deadline) {
 				return $n;
@@ -703,7 +704,9 @@ class MailService {
 		// and top (mails marked deleted before, or dropped by a shorter period and wanted again when the
 		// period grew – 1.2.0.1: those were taken oldest first, ahead of the new mails, which then waited
 		// behind thousands of old ones)
-		$old = array_reverse(array_values(array_filter($uids, fn ($u) => $u <= $top && !isset($known[$u]))));
+		// (below the old top: the new ones just read lie above it – with the top moved up they were read
+		// a second time, 1.2.3.6)
+		$old = array_reverse(array_values(array_filter($uids, fn ($u) => $u <= $top0 && !isset($known[$u]))));
 		foreach (array_chunk($old, self::BATCH) as $chunk) {
 			if (microtime(true) > $deadline) {
 				return $n;
