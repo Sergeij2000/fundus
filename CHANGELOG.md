@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.2.9 — 2026-12-12
+
+- Measuring aid only (no change in behaviour): the size log (long press on the version line in the settings) now also records opening the viewer and where it stood a moment later, every new decision on the viewer's height (what had the focus, what iOS reported), the app going to the background and back, and script errors. For Jo's report: after collecting in Safari the viewer no longer showed until the app was restarted.
+
 ## 1.2.2.8 — 2026-12-12
 
 - iPad/iPhone viewer: back from another app or after turning the device, it no longer keeps a passing smaller height (it ended at two thirds of the screen). It only follows a smaller visible area while a text field has the focus (keyboard), also inside MiniMark. Test version, not yet confirmed on iOS.

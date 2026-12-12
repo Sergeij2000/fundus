@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.2.8';
+	const VERSION = '1.2.2.9';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1986,6 +1986,10 @@
 	 */
 	const sizeLogT0 = performance.now();
 	const sizeLogRows = [];
+	// script errors too (1.2.2.9): a step that broke off shows up here
+	window.addEventListener('error', (e) => sizeLog('ERROR ' + String(e.message || '').slice(0, 120) + ' @' + (e.lineno || '?')));
+	window.addEventListener('unhandledrejection', (e) => sizeLog('ERROR (async) ' + String((e.reason && e.reason.message) || e.reason || '').slice(0, 120)));
+	document.addEventListener('visibilitychange', () => sizeLog(document.hidden ? 'hidden' : 'visible'));
 	function sizeLog(ev) {
 		let o = '-';
 		try {
@@ -7444,6 +7448,15 @@
 		el.style.top = shifted ? v.offsetTop + 'px' : '';
 		el.style.height = shifted ? v.height + 'px' : '';
 		el.style.bottom = shifted ? 'auto' : '';
+		// measuring aid (1.2.2.9, Jo: after collecting in Safari the viewer no longer showed): every new
+		// decision into the size log – what had the focus, what iOS reported, what the viewer took
+		const fe = document.activeElement;
+		const note = 'pin ' + (shifted ? 'ON' : 'off') + ' focus ' + (fe ? fe.tagName.toLowerCase() + (fe.id ? '#' + fe.id : '') : '-')
+			+ (a && a !== fe ? '>' + a.tagName.toLowerCase() : '') + ' vv ' + Math.round(v.height) + '@' + Math.round(v.offsetTop);
+		if (note !== viewerPin.last) {
+			viewerPin.last = note;
+			sizeLog(note);
+		}
 	}
 
 	/**
@@ -7473,6 +7486,13 @@
 	}
 
 	function openViewer(h, mode, noPush) {
+		sizeLog('open ' + mode);
+		setTimeout(() => {
+			const el = $('fa-viewer');
+			const r = el.getBoundingClientRect();
+			sizeLog('shown ' + (el.hidden ? 'HIDDEN' : 'top ' + Math.round(r.top) + ' h ' + Math.round(r.height) + ' w ' + Math.round(r.width))
+				+ ' ' + getComputedStyle(el).visibility + '/' + getComputedStyle(el).opacity);
+		}, 800);
 		closeListSheets();
 		primeShown(1500);
 		viewer.mmPos = null;   // a place to go back to is set again after opening (viewerPosSet)
