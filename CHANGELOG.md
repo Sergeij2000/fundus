@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.19 — 2026-12-13
+
+- iPhone/iPad (Jo's test of 1.2.3.18): "Print" in the share list now opens Apple's print window with the document itself, as on a computer. Before it opened Apple's share window, which offers "Print" only for PDFs and pictures – never for a clip, not even as a web page. A clip is laid out in Fundus' own page as the list opens; where it is not ready yet the row turns gold ("Print now") and the next tap prints. Cmd+P on an iPad keyboard goes the same way. "Share, save, print …" is unchanged (Apple's share window, a clip as a web page). Help updated.
+- Check 'iosprint' now taps "Print" and checks that the print window gets the clip and the share window is not opened (fails on 1.2.3.18), plus the counter-check for "Share, save, print …".
+- Test plans: one file per version, tests/Fundus_Tests_<version>.md, in Jo's format; tests/ keeps every plan as the archive.
+
 ## 1.2.3.18 — 2026-12-13
 
 - Fix (Jo): the folder chooser opened from the collect sheet could not be scrolled – by finger, trackpad or wheel. The scroll lock (the list behind an open sheet stays still) took the sheet that comes last in the page for the one on top; the collect sheet comes after the folder chooser. Now the sheet the finger or pointer is in decides, else the one stacked highest – for every sheet or dialog over another one; on the Fundus page Nextcloud's own folder picker over the collect dialog scrolls too (it was stopped the same way). New checks 'folderscroll' and 'folderscrollnc', both failing on 1.2.3.17.

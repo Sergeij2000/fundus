@@ -151,8 +151,8 @@
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
 				when: (h) => !IOS && !webOnly(h) && (!isMail(h) || !!o.mailPage), go: shareSave },
 			{ id: 'print', main: 'Print', sub: 'The document itself, page by page',
-				// iPhone/iPad too (1.2.3.17, Jo): Apple's share window offers no "Print" for a clip (a web page)
-				// any more – printing was gone there; now its own entry, as on a computer
+				// iPhone/iPad too (1.2.3.17, Jo): Apple's share window offers no "Print" for a clip (a web page);
+				// since 1.2.3.19 it opens Apple's print window itself, as on a computer
 				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
@@ -1114,23 +1114,15 @@
 		/**
 		 * Print. On a computer from this page (printRoot) – laid out as the sheet opened, so the dialog
 		 * opens at once. Not laid out yet (a long PDF, Cmd+P): laid out now with progress in the row,
-		 * then printed – Safari needs a fresh tap for that ("Print now"). iPhone/iPad have no "Print"
-		 * entry: Apple's share window prints (shareApple); Cmd+P on an iPad keyboard comes here and goes
-		 * the same way.
+		 * then printed – Safari needs a fresh tap for that ("Print now"). iPhone/iPad the same (1.2.3.19):
+		 * Apple's share window cannot print a clip; Cmd+P on an iPad keyboard comes here too.
 		 */
 		async function print(h) {
 			if (!h) {
 				return;
 			}
-			if (IOS) {
-				const P = st.prep;
-				if (P && P.file) {
-					shareTap(P.file, 'apple');
-				} else {
-					shareApple();
-				}
-				return;
-			}
+			// iPhone/iPad as on a computer (1.2.3.19, Jo): Apple's share window offers "Print" only for
+			// PDFs and pictures, never for a clip (also not as a web page) – so this page prints itself
 			if (primed && primed.pr && primed.k === keyOf(h) && primed.pr.ok()) {
 				// laid out ahead (Cmd/Ctrl+P, or the share list): the dialog at once – laid out again after
 				const pr = primed.pr;
@@ -1151,7 +1143,7 @@
 				if (st.prep && !st.prep.print) {
 					// being laid out: printed when ready (Chrome, Edge), or the row turns gold (Safari)
 					st.prep.wantPrint = () => {
-						if (SAFARI) {
+						if (SAFARI || IOS) {
 							row('print', tr('Print now'), h.name, true, false);
 						} else {
 							const pr = st.prep.print;
@@ -1184,8 +1176,8 @@
 				pr.drop();
 				return;
 			}
-			if (SAFARI) {
-				// Safari: only right from a tap – the next one prints
+			if (SAFARI || IOS) {
+				// Safari, iPhone/iPad: only right from a tap – the next one prints
 				st.prep = st.prep || { file: null, print: null, want: null, wantPrint: null };
 				st.prep.print = pr;
 				row('print', tr('Print now'), h.name, true, false);
