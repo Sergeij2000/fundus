@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.10 — 2026-12-13
+
+- Server: `sudo fundus-update` installs the waiting version without ntfy (deploy service 10) – the same checks as the button, progress in the terminal; `--check` only tells. The button afterwards says "already installed". The deploy service takes up a newer version of itself when it starts (also after a Fundus update installed by hand).
+- Swipe back in the list (out of an album, a folder): the list pushed out stays out of sight until the one before is in – before, it stood in place again for a moment and the change looked hard.
+- Clips: highlighted quotes ("pull quotes": data-area="quote", classes with quote/pullquote/zitat, a figure with only a blockquote, a short aside, large bold text starting with a quotation mark) become "> **…**"; who said it stays plain. Quotes in the running text as before.
+- Fundus+: the dialogs glide all the way in from the bottom edge and out again; the black page stays until the window goes.
+- Size log: each Back (what it goes to, kept or loaded) and each "back to the music" – measuring aid for a Back that went to the playing album first.
+- Checks: 'glide' (new), 'music' (swipe back), server 'pull_quote.php', tests/deploy_now.py (as root). All fail on 1.2.3.9.
+
 ## 1.2.3.9 — 2026-12-13
 
 - A file read and closed in one column belongs to its list: once another list is shown, turning to two columns no longer opens it again (it lay over the music list after turning back). Same list: as before; restart in two columns: as before.

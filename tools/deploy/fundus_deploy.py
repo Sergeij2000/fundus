@@ -11,6 +11,11 @@ The result comes back as an ntfy message. Standard library only.
 A message that cannot be sent (connection reset, ntfy away) is not lost (8): it is tried again
 after 10 s, then kept in pending.json and sent after 1 minute and then every 5 minutes, in order.
 
+Parallel way (10, Jo: ntfy slow at times): on the server, `sudo fundus-update` does the same as the
+button – fetches the repository, checks the installer and installs; it shows the progress in the
+terminal and sends the usual ntfy messages. `sudo fundus-update --check` only says what is waiting.
+The command is put in /usr/local/sbin by the service when it starts.
+
 Configuration: /etc/fundus-deploy/config (KEY=value), written by fundus_deploy_setup.sh.
 State: /var/lib/fundus-deploy/ (repository clone, state.json). Log: journalctl -u fundus-deploy
 """
@@ -31,7 +36,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '9'
+VERSION = '10'
 CONF = None
 
 
@@ -362,8 +367,87 @@ def install(c, st, man):
         log('install failed (%s)' % code)
 
 
+def self_update(me):
+    """The package may bring a newer deploy service: it replaces this file. True when it did."""
+    for cand in glob.glob('/var/snap/nextcloud/current/nextcloud/extra-apps/fundus/tools/deploy/fundus_deploy.py') + \
+            glob.glob('/var/www/*/apps/fundus/tools/deploy/fundus_deploy.py') + glob.glob('/var/www/*/custom_apps/fundus/tools/deploy/fundus_deploy.py'):
+        try:
+            if open(cand, 'rb').read() != open(me, 'rb').read():
+                shutil.copyfile(cand, me + '.part')
+                os.replace(me + '.part', me)
+                return True
+        except OSError:
+            pass
+        return False
+    # Nextcloud in Docker: the new deploy service is in the container
+    dc = docker_container()
+    new = container_file(dc, 'tools/deploy/fundus_deploy.py') if dc else None
+    try:
+        if new and new != open(me, 'rb').read():
+            with open(me + '.part', 'wb') as f:
+                f.write(new)
+            os.replace(me + '.part', me)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+UPDATE_CMD = '/usr/local/sbin/fundus-update'
+
+
+def put_command(me):
+    """`fundus-update` on the server (10): calls this file with --now."""
+    body = '#!/bin/sh\n# Fundus: install the newest version now, without waiting for ntfy (fundus-deploy)\nexec /usr/bin/env python3 %s --now "$@"\n' % me
+    try:
+        if not os.path.exists(UPDATE_CMD) or open(UPDATE_CMD, encoding='utf-8').read() != body:
+            os.makedirs(os.path.dirname(UPDATE_CMD), exist_ok=True)
+            with open(UPDATE_CMD + '.part', 'w', encoding='utf-8') as f:
+                f.write(body)
+            os.chmod(UPDATE_CMD + '.part', 0o755)
+            os.replace(UPDATE_CMD + '.part', UPDATE_CMD)
+            log('command ready: ' + UPDATE_CMD)
+    except OSError as e:
+        log('command not written: ' + str(e))
+
+
+def now(args):
+    """The parallel way (10): what the button does, started on the server itself."""
+    global CONF
+    if os.geteuid() != 0:
+        raise SystemExit('Please start it with sudo: sudo fundus-update')
+    c = CONF = conf()
+    st = load_state()
+    man = None
+    for k in range(3):
+        man = fetch(c)   # the service may be fetching at this moment: then once more
+        if man and man.get('version'):
+            break
+        time.sleep(3)
+    if not man or not man.get('version'):
+        raise SystemExit('The repository could not be fetched – see above.')
+    have = installed_version()
+    if man['version'] == have:
+        log('v' + have + ' is installed – nothing to do.')
+        return 0
+    log('waiting: v' + man['version'] + ' (installed: ' + (have or '–') + ')')
+    if '--check' in args:
+        return 0
+    install(c, st, man)
+    if installed_version() != man['version']:
+        log('see /var/lib/fundus-deploy/last_install.log')
+        return 1
+    if self_update(os.path.realpath(__file__)):
+        log('deploy service updated – restarting it')
+        subprocess.run(['systemctl', 'restart', 'fundus-deploy'], capture_output=True)
+    flush(c)   # the messages for the phone; if ntfy is slow, the service sends them on later
+    return 0
+
+
 def main():
     global CONF
+    if '--now' in sys.argv[1:]:
+        sys.exit(now(sys.argv[1:]))
     c = CONF = conf()
     os.makedirs(STATE_DIR, exist_ok=True)
     os.chmod(STATE_DIR, 0o700)
@@ -372,7 +456,12 @@ def main():
         st['since'] = str(int(time.time()))   # older confirmations count for nothing
         save_state(st)
     me = os.path.realpath(__file__)
+    # Fundus installed by hand (not by the button): its newer deploy service is taken up on the next start (10)
+    if self_update(me):
+        log('deploy service updated – restarting')
+        os.execv(sys.executable, [sys.executable, me])
     log('fundus-deploy %s: %s, topic %s' % (VERSION, c['REPO'], c['TOPIC']))
+    put_command(me)
     man = None
     next_fetch = 0
     while True:
@@ -397,32 +486,17 @@ def main():
             off = st.get('offer') or {}
             if (len(parts) == 3 and parts[0] == 'install' and man and off
                     and parts[1] == off.get('version') == man.get('version') and parts[2] == off.get('code')):
+                if installed_version() == man['version']:
+                    # already installed meanwhile with `fundus-update` on the server (10)
+                    st.pop('offer', None)
+                    save_state(st)
+                    ntfy(c, 'Fundus v' + man['version'] + ' is already installed', 'Nothing to do.',
+                         tags=['information_source'], priority=2, seq=seq_of(man['version']))
+                    continue
                 install(c, st, man)
-                # the package may bring a newer deploy service: start that one
-                for cand in glob.glob('/var/snap/nextcloud/current/nextcloud/extra-apps/fundus/tools/deploy/fundus_deploy.py') + \
-                        glob.glob('/var/www/*/apps/fundus/tools/deploy/fundus_deploy.py') + glob.glob('/var/www/*/custom_apps/fundus/tools/deploy/fundus_deploy.py'):
-                    try:
-                        if open(cand, 'rb').read() != open(me, 'rb').read():
-                            shutil.copyfile(cand, me + '.part')
-                            os.replace(me + '.part', me)
-                            log('deploy service updated – restarting')
-                            os.execv(sys.executable, [sys.executable, me])
-                    except OSError:
-                        pass
-                    break
-                else:
-                    # Nextcloud in Docker: the new deploy service is in the container
-                    dc = docker_container()
-                    new = container_file(dc, 'tools/deploy/fundus_deploy.py') if dc else None
-                    try:
-                        if new and new != open(me, 'rb').read():
-                            with open(me + '.part', 'wb') as f:
-                                f.write(new)
-                            os.replace(me + '.part', me)
-                            log('deploy service updated – restarting')
-                            os.execv(sys.executable, [sys.executable, me])
-                    except OSError:
-                        pass
+                if self_update(me):
+                    log('deploy service updated – restarting')
+                    os.execv(sys.executable, [sys.executable, me])
             elif parts and parts[0] == 'install':
                 log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
                 # a second tap on a button the ntfy app could not take away (7): say so instead of nothing

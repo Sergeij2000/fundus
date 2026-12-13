@@ -349,6 +349,7 @@ class PageConverter {
 		}
 		self::plainCode($doc);
 		self::dropSpacers($doc);
+		self::pullQuotes($doc);
 		self::boxesToQuotes($doc);
 		self::layoutTables($doc);
 		if (!$full) {
@@ -1181,6 +1182,95 @@ class PageConverter {
 				|| preg_match('/display\s*:\s*none|visibility\s*:\s*hidden/i', $img->getAttribute('style'))) {
 				$img->parentNode?->removeChild($img);
 			}
+		}
+	}
+
+	/**
+	 * Highlighted quotes ("pull quotes", 1.2.3.10, Jo): on the page large, bold and coloured – as a plain
+	 * quote in Markdown they went under in the text. They become a quote in bold: "> **»…«**", a line
+	 * after it (who said it) stays plain. Found by: a part marked as a quote (data-area="quote", a class
+	 * with quote/pullquote/pull-quote/zitat), a <figure> holding only a <blockquote> (and a caption), a
+	 * short <aside>, or a short line in large bold letters (text-2xl …) that starts with a quotation mark.
+	 * Quotes in the running text (a <blockquote> with paragraphs) stay as they are.
+	 */
+	private static function pullQuotes(\DOMDocument $doc): void {
+		$xp = new \DOMXPath($doc);
+		$done = [];
+		$inside = function (\DOMNode $e) use (&$done): bool {
+			for ($p = $e; $p instanceof \DOMElement; $p = $p->parentNode) {
+				if (isset($done[spl_object_id($p)]) || strtolower($p->tagName) === 'blockquote' && $p !== $e) {
+					return true;
+				}
+			}
+			return false;
+		};
+		$norm = fn (string $t): string => trim(preg_replace('/\s+/u', ' ', $t) ?? '');
+		$widget = fn (\DOMElement $e): bool => $e->hasAttribute('x-data')
+			|| ($xp->query('.//button|.//input|.//select|.//textarea|.//form|.//article|.//h1|.//pre|.//table|.//ul|.//ol', $e)?->length ?? 0) > 0;
+		$turn = function (\DOMElement $e, array $lines) use ($doc, &$done): void {
+			$q = $doc->createElement('blockquote');
+			foreach ($lines as $i => $t) {
+				$pEl = $doc->createElement('p');
+				if ($i === 0) {
+					$st = $doc->createElement('strong');
+					$st->appendChild($doc->createTextNode($t));
+					$pEl->appendChild($st);
+				} else {
+					$pEl->appendChild($doc->createTextNode($t));
+				}
+				$q->appendChild($pEl);
+			}
+			$e->parentNode?->replaceChild($q, $e);
+			$done[spl_object_id($q)] = true;
+		};
+		// the lines of a box: the text of its innermost blocks, in order
+		$lines = function (\DOMElement $e) use ($xp, $norm): array {
+			$out = [];
+			foreach (iterator_to_array($xp->query('.//*[self::p or self::div or self::span or self::blockquote or self::cite or self::figcaption or self::footer or self::q]'
+				. '[not(.//p or .//div or .//blockquote or .//figcaption or .//footer or .//cite)]', $e) ?: []) as $b) {
+				$t = $norm($b->textContent);
+				if ($t !== '' && !in_array($t, $out, true) && !array_filter($out, fn ($o) => str_contains($o, $t))) {
+					$out[] = $t;
+				}
+			}
+			return $out ?: [$norm($e->textContent)];
+		};
+		foreach (iterator_to_array($doc->getElementsByTagName('*')) as $e) {
+			/** @var \DOMElement $e */
+			$tag = strtolower($e->tagName);
+			if (!in_array($tag, ['div', 'section', 'aside', 'figure', 'p', 'span'], true) || $inside($e)) {
+				continue;
+			}
+			$cls = strtolower($e->getAttribute('class') . ' ' . $e->getAttribute('id') . ' ' . $e->getAttribute('data-area'));
+			$words = preg_split('/[^a-z0-9]+/', $cls) ?: [];
+			$text = $norm($e->textContent);
+			$len = mb_strlen($text);
+			if ($len < 15 || $len > 600 || $widget($e)) {
+				continue;
+			}
+			$marked = in_array($tag, ['div', 'section', 'aside', 'figure'], true) && array_intersect($words, ['quote', 'pullquote', 'zitat']) !== [];
+			$figure = $tag === 'figure' && $e->getElementsByTagName('blockquote')->length === 1
+				&& ($xp->query('.//p[not(ancestor::blockquote) and not(ancestor::figcaption)]', $e)?->length ?? 0) === 0;
+			$aside = $tag === 'aside' && $len <= 300 && $e->getElementsByTagName('p')->length <= 2;
+			$styled = !$e->getElementsByTagName('div')->length && !$e->getElementsByTagName('p')->length && $len <= 300
+				&& preg_match('/(^|\s)font-(bold|extrabold|black)(\s|$)/', $cls) && preg_match('/(^|\s)(\w+:)?text-[2-5]xl(\s|$)/', $cls)
+				&& preg_match('/^[»«„“”"‚‘\']/u', $text);
+			if (!$marked && !$figure && !$aside && !$styled) {
+				continue;
+			}
+			$linked = 0;
+			foreach ($e->getElementsByTagName('a') as $a) {
+				$linked += mb_strlen(trim($a->textContent));
+			}
+			if ($linked / $len > 0.4 || $e->getElementsByTagName('img')->length > 0 && !$figure) {
+				continue;   // a list of links or a picture box: no quote
+			}
+			$ls = $lines($e);
+			// a quote in the running text that is marked as such (several paragraphs): left to the boxes
+			if (count($ls) > 3 || mb_strlen($ls[0]) > 400) {
+				continue;
+			}
+			$turn($e, $ls);
 		}
 	}
 

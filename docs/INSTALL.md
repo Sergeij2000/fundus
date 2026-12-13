@@ -261,6 +261,21 @@ Then: Claude says "ready", within about a minute the iPhone gets "Fundus vX read
 Log: `journalctl -u fundus-deploy`, the last installation in `/var/lib/fundus-deploy/last_install.log`.
 Remove: `… fundus_deploy_setup.sh --uninstall`.
 
+**Without waiting for ntfy** (deploy service 10, from Fundus 1.2.3.10): on the server
+
+    sudo fundus-update
+
+does the same as the button – fetches the repository, checks the installer and installs; the
+progress shows in the terminal, the iPhone gets the usual messages (later, if ntfy is slow).
+`sudo fundus-update --check` only says which version is waiting. A tap on the button afterwards
+only answers "already installed". The command is put in `/usr/local/sbin` by the deploy service when
+it starts; the service takes up a newer version of itself when it starts, too. If the command is not
+there yet (the deploy service is older than 10): once `sudo systemctl restart fundus-deploy` after a
+Fundus update installed by hand – or, for the very first time, copy the service from the app:
+`sudo install -m 755 /var/snap/nextcloud/current/nextcloud/extra-apps/fundus/tools/deploy/fundus_deploy.py /usr/local/lib/fundus-deploy/fundus_deploy.py && sudo systemctl restart fundus-deploy`
+(other installations: the app's folder instead of `/var/snap/…/extra-apps/fundus`).
+Check of the command (as root, nothing on the server is touched): `sudo python3 tests/deploy_now.py`.
+
 Only the iPhone shortcut "Fundus+" still needs a Mac (only macOS can sign it). A package
 without a shortcut keeps the installed one. When a version changes the shortcut:
 
@@ -647,4 +662,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.3.9
+Stand: 1.2.3.10

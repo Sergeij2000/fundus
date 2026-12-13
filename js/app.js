@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.9';
+	const VERSION = '1.2.3.10';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3483,7 +3483,9 @@
 	 */
 	function listLeave(dir) {
 		const ul = $('fa-results');
-		listLeaveEnd();
+		if (ul && ul.fxLeave) {
+			return;   // already out of sight (pushed out by a swipe): it stays out, not shown again to go out
+		}
 		if (!ul || !ul.children.length || !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			return;
 		}
@@ -3492,6 +3494,17 @@
 			{ duration: 180, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
 		clearTimeout(listLeave.t);
 		listLeave.t = setTimeout(listLeaveEnd, 8000);   // no answer at all: the old list shows again
+	}
+	/** The list out of sight at once, where a swipe has pushed it (no sliding of its own); listMove ends it. */
+	function listHold() {
+		const ul = $('fa-results');
+		listLeaveEnd();
+		if (!ul || !Element.prototype.animate) {
+			return;
+		}
+		ul.fxLeave = ul.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
+		clearTimeout(listLeave.t);
+		listLeave.t = setTimeout(listLeaveEnd, 8000);
 	}
 	function listLeaveEnd() {
 		const ul = $('fa-results');
@@ -4820,6 +4833,7 @@
 		// the list left behind marks what plays (its song, or its album) before it is kept for Back –
 		// Back then shows that entry (1.1.1.60, Jo)
 		markPlaying(music.h);
+		sizeLog('music home' + (listOnly === true ? ' (player tap)' : '') + (key(f) !== key(music.f) ? ' to ' + (music.f.albumName || music.f.q || music.f.afield || 'list') : ' (list already shown)') + ' stack ' + nav.stack.length);
 		if (key(f) !== key(music.f)) {
 			navPush();
 			history.pushState({ fa: 'folder' }, '');
@@ -5055,6 +5069,14 @@
 
 	function onPop() {
 		nav.popped = true;   // viewerBack() stops stepping
+		// a list held out of sight by a swipe comes back if this Back does not go to the list before
+		const held = !(nav.stack.length && !nav.skipPop && !nav.stale && !nav.viewer);
+		if (held) {
+			listLeaveEnd();
+		}
+		// measuring aid (1.2.3.10, Jo: a Back out of an album went first to the playing album's songs)
+		sizeLog('back' + (nav.skipPop ? ' skip' : '') + (nav.stale ? ' stale' : '') + (nav.viewer ? ' viewer' : '') + ' stack ' + nav.stack.length
+			+ (nav.stack.length ? ' to ' + (nav.stack[nav.stack.length - 1].albumName || nav.stack[nav.stack.length - 1].q || nav.stack[nav.stack.length - 1].afield || 'list') + (nav.snap[nav.snap.length - 1] ? ' (kept)' : ' (load)') : ''));
 		if (nav.skipPop) {
 			nav.skipPop = false;
 			return;
@@ -5954,12 +5976,42 @@
 		}, true);
 		const mo = new MutationObserver((list) => {
 			for (const m of list) {
-				if (m.target.hidden && m.oldValue === null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+					continue;
+				}
+				if (m.target.hidden && m.oldValue === null) {
 					sheetGhost(m.target);
+				} else if (!m.target.hidden && m.oldValue !== null && sheetFull()) {
+					sheetSlideIn(m.target);
 				}
 			}
 		});
 		document.querySelectorAll('.fa-sheet-wrap').forEach((w) => mo.observe(w, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }));
+	}
+	/*
+	 * Collecting from outside (Fundus+: bookmark, extension, shortcut, share menu – 1.2.3.10, Jo): the
+	 * dialogs glide all the way in from the bottom edge over the black page and all the way out again,
+	 * instead of the short lift of the sheets in the app.
+	 */
+	const SHEET_FULL_MS = 360;
+	function sheetFull() {
+		return document.documentElement.classList.contains('fa-collecting');
+	}
+	function sheetSlideIn(w) {
+		const sh = w.querySelector('.fa-sheet');
+		if (!sh || !sh.animate) {
+			return;
+		}
+		// below the edge from the first frame on – the page may still be drawing its first picture
+		sh.style.animation = 'none';
+		sh.style.transform = 'translateY(100%)';
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			sh.style.transform = '';
+			sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: SHEET_FULL_MS, easing: 'cubic-bezier(.22, .8, .24, 1)' })
+				.finished.catch(() => {}).then(() => {
+					sh.style.animation = '';
+				});
+		}));
 	}
 	function sheetGhost(w) {
 		const sheetEl = w.querySelector('.fa-sheet');
@@ -5997,11 +6049,14 @@
 				sc[i].scrollTop = el.fxTop;
 			}
 		});
-		const ms = 220;
+		const full = sheetFull();
+		const ms = full ? SHEET_FULL_MS : 220;
 		const sh = g.querySelector('.fa-sheet');
 		const bd = g.querySelector('.fa-backdrop');
 		if (sh && sh.animate) {
-			sh.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(40px)', opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+			sh.animate(full ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
+				: [{ transform: 'none', opacity: 1 }, { transform: 'translateY(40px)', opacity: 0 }],
+			{ duration: ms, easing: full ? 'cubic-bezier(.4, 0, 1, 1)' : 'ease-in', fill: 'forwards' });
 		}
 		if (bd && bd.animate) {
 			bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
@@ -10889,7 +10944,12 @@
 				// two columns: only over the list
 				within: (t) => !isSplit() || (t instanceof Node && t.ownerDocument === document && $('fa-main').contains(t)),
 				edgeLeft: () => (isSplit() ? $('fa-main').getBoundingClientRect().left : 0),
-				back: () => listBack.leave(() => history.back()),
+				// the list pushed out stays out of sight until the one before is in (1.2.3.10, Jo: back out of
+				// an album changed hard – the swipe put the old list back in place for a moment first)
+				back: () => listBack.leave(() => {
+					listHold();
+					history.back();
+				}),
 			});
 		}
 		// Earlier search terms below the field (js/history.js); picking one keeps the filters.
@@ -11178,8 +11238,13 @@
 						openSheet('fa-collect');
 						return;
 					}
+					// the dialog glides out over the black page first (1.2.3.10, Jo); then the window goes (or the
+					// list shows, when it stays)
+					const glide = sheetFull() && !matchMedia('(prefers-reduced-motion: reduce)').matches ? SHEET_FULL_MS + 40 : 0;
 					closeSheet('fa-collect');
-					document.documentElement.classList.remove('fa-collecting');   // the window stays: the list shows (boot.js)
+					if (!fromBrowser) {
+						setTimeout(() => document.documentElement.classList.remove('fa-collecting'), glide);   // the window stays: the list shows (boot.js)
+					}
 					if (updateHeldBack()) {
 						return;   // a new version came while collecting: loaded now
 					}
@@ -11205,10 +11270,16 @@
 							window.close();
 						}
 					};
-					if (fromBrowser && deviceEnsure.busy) {
-						Promise.race([deviceEnsure.p, new Promise((r) => setTimeout(r, 2000))]).then(leave, leave);
-					} else {
+					// the window could not go (a tab not opened by a script stays): the list shows after all
+					const leaveOr = () => {
 						leave();
+						setTimeout(() => document.documentElement.classList.remove('fa-collecting'), 600);
+					};
+					const gone = new Promise((r) => setTimeout(r, glide));
+					if (fromBrowser && deviceEnsure.busy) {
+						Promise.all([gone, Promise.race([deviceEnsure.p, new Promise((r) => setTimeout(r, 2000))])]).then(leaveOr, leaveOr);
+					} else {
+						gone.then(leaveOr);
 					}
 				},
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
