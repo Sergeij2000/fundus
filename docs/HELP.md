@@ -195,6 +195,7 @@ You choose a folder – from the list below the field, or with the folder button
 
 With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: settings menu, puzzle icon ; Nextcloud page: menu). Set up only what you need:
 
+- At the top of the collect dialog it says which account the clip goes into: “Signed in to … as …”. Fundus signs in again silently only as the account last signed in in this browser – never as anybody else.
 - **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Behind the collect dialog the Fundus page is dimmed (the Chrome extension and the share menu too).
 - **Chrome extension on a computer**: download and unpack it, and keep the folder. In Chrome open *chrome://extensions*, switch on “Developer mode” at the top right, choose “Load unpacked” and pick the folder. You then have a Fundus button next to the address bar and the keys Alt+Shift+F.
 - **iOS shortcut on iPhone and iPad**:

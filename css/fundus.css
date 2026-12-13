@@ -1086,6 +1086,10 @@
 /* Collect dialog (js/collect.js) in the style of the other dialogs; form fields like the filter fields */
 #fundus .fundus-collect[open] { width: min(620px, 94vw); overflow: visible; }
 #fundus .fundus-collect .fm-head { border-radius: 10px 10px 0 0; }
+/* the collect dialog's title with the account the clip goes into (1.2.3.15) */
+.fundus-collect .fm-titles { display: flex; flex-direction: column; min-width: 0; }
+.fundus-collect .fm-who { font-size: 12px; font-weight: 400; color: inherit; opacity: .78; overflow-wrap: anywhere; }   /* on the head's own colour */
+.fundus-collect .fm-who strong { color: inherit; font-weight: 600; }
 #fundus .fundus-collect .fm-body { max-height: calc(90vh - 120px); overflow-y: auto; }
 #fundus .fx-col-label { display: block; margin: 12px 0 4px; font-size: 12px; color: var(--color-text-maxcontrast, #555); }
 #fundus .fx-col-mrow .fx-col-label { margin-top: 0; }

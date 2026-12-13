@@ -312,6 +312,7 @@ html { background: #242424; }
 					· <button id="fa-lic-open" type="button" class="fa-linkbtn"><?php p($tx('Licence information')); ?></button></p>
 			</div>
 			<pre id="fa-authlog" class="fa-authlog" hidden></pre>
+			<button id="fa-authlog-share" type="button" class="fa-secondary fa-authlog-share" hidden><?php p($tx('Share')); ?></button>
 		</div>
 	</section>
 </div>
@@ -478,7 +479,8 @@ html { background: #242424; }
 	<section class="fa-sheet fa-collect" role="dialog" aria-modal="true" aria-labelledby="fa-collect-title">
 		<div class="fa-grip" aria-hidden="true"></div>
 		<div class="fa-sheet-head">
-			<h2 id="fa-collect-title"><?php p($tx('Collect')); ?></h2>
+			<!-- which account the clip goes into (1.2.3.15, Jo: clips went into another account unnoticed) -->
+			<div class="fa-acct-titles"><h2 id="fa-collect-title"><?php p($tx('Collect')); ?></h2><p id="fa-collect-who" class="fa-acct-who"></p></div>
 			<button id="fa-collect-x" type="button" class="fa-iconbtn fa-dark" aria-label="<?php p($tx('Close')); ?>">×</button>
 		</div>
 		<div id="fa-collect-body" class="fa-sheet-body"></div>

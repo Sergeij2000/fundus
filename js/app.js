@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.14';
+	const VERSION = '1.2.3.15';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -221,6 +221,16 @@
 			return;
 		}
 		pre.hidden = !mmDiag();
+		// shared like the size log (1.2.3.15, Jo): with version and browser on top
+		const sh = $('fa-authlog-share');
+		if (sh) {
+			sh.hidden = pre.hidden;
+			if (!sh.fxBound) {
+				sh.fxBound = true;
+				sh.addEventListener('click', () => shareLog(tr('Sign-in log'), 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n'
+					+ location.hostname + ' · ' + (D.uid || '–') + '\n\n' + $('fa-authlog').textContent));
+			}
+		}
 		if (!pre.hidden) {
 			let l = [];
 			try {
@@ -243,13 +253,55 @@
 	 * Signing out in the app deletes it here and on the server.
 	 */
 	const DEVICE = 'fundus.device';
-	function deviceGet() {
+	/*
+	 * Whose device password it is (1.2.3.15, Jo – it was dangerous): the device password is kept for the
+	 * server's address, not for a person. Signed out, Fundus used to sign in with whatever was kept –
+	 * on Jo's iPhone that was another account's, left from an earlier sign-in in that Safari, and his
+	 * clips went into that account without a word. Now it signs in only as the account that was last
+	 * signed in in this browser (LASTUID); a device password of anybody else is revoked on the server
+	 * and forgotten here, and the sign-in page shows.
+	 */
+	const LASTUID = 'fundus.lastuid';
+	function lastUid() {
+		try {
+			return localStorage.getItem(LASTUID) || '';
+		} catch (e) {
+			return '';
+		}
+	}
+	function deviceStored() {
 		try {
 			const d = JSON.parse(localStorage.getItem(DEVICE) || 'null');
-			return d && d.pass && d.login && (!D.uid || d.uid === D.uid) ? d : null;
+			return d && d.pass && d.login ? d : null;
 		} catch (e) {
 			return null;
 		}
+	}
+	function deviceGet() {
+		const d = deviceStored();
+		if (!d) {
+			return null;
+		}
+		if (D.uid) {
+			return d.uid === D.uid ? d : null;
+		}
+		const last = lastUid();
+		if (last && d.uid !== last) {
+			deviceDrop(d);   // another account's: not used, revoked
+			return null;
+		}
+		return d;
+	}
+	/** A device password that is not this browser's account's any more: revoked on the server, forgotten here. */
+	function deviceDrop(d) {
+		authLog('device password of another account (' + d.uid + ') revoked and forgotten');
+		deviceForget();
+		fetch(D.root + '/ocs/v2.php/core/apppassword?format=json', {
+			method: 'DELETE',
+			credentials: 'omit',
+			cache: 'no-store',
+			headers: { Authorization: basic(d), 'OCS-APIREQUEST': 'true', Accept: 'application/json' },
+		}).catch(() => {});
 	}
 	function deviceForget() {
 		try {
@@ -2041,6 +2093,14 @@
 			sizeLogRows.splice(1, sizeLogRows.length - 80);   // the first (the start) stays
 		}
 	}
+	/** A log handed on: the share sheet, else the clipboard – the size log and the sign-in log alike. */
+	function shareLog(title, text) {
+		if (navigator.share) {
+			navigator.share({ title: 'Fundus ' + title, text }).catch(() => {});
+		} else if (navigator.clipboard) {
+			navigator.clipboard.writeText(text).then(() => toast(tr('Copied to the clipboard'))).catch(() => {});
+		}
+	}
 	function sizeLogShow() {
 		const head = 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n' + (splitTouch() ? 'touch' : 'desk') + '\n\n';
 		const text = head + sizeLogRows.join('\n');
@@ -2050,13 +2110,7 @@
 			go: tr('Share'),
 			keep: tr('Close'),
 			log: true,
-			onGo: () => {
-				if (navigator.share) {
-					navigator.share({ title: 'Fundus ' + tr('Size log'), text }).catch(() => {});
-				} else if (navigator.clipboard) {
-					navigator.clipboard.writeText(text).then(() => toast(tr('Copied to the clipboard'))).catch(() => {});
-				}
-			},
+			onGo: () => shareLog(tr('Size log'), text),
 		});
 	}
 	function splitDevice() {
@@ -6065,6 +6119,27 @@
 			bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
 		}
 		setTimeout(() => g.remove(), ms + 20);
+	}
+
+	/**
+	 * "Signed in to cloud.example.com as …" – server and login name in bold (1.2.3.1/1.2.3.2). Under the title of
+	 * the settings and of the collect dialog (1.2.3.15, Jo: clips went into another account unnoticed).
+	 */
+	function whoFill(who) {
+		if (!who) {
+			return;
+		}
+		const parts = tr('Signed in to {server} as {name}', { server: '\u0001s\u0001', name: '\u0001n\u0001' }).split('\u0001');
+		who.textContent = '';
+		parts.forEach((part) => {
+			if (part === 's' || part === 'n') {
+				const b = document.createElement('strong');
+				b.textContent = part === 's' ? location.hostname : D.uid;
+				who.appendChild(b);
+			} else if (part !== '') {
+				who.appendChild(document.createTextNode(part));
+			}
+		});
 	}
 
 	/**
@@ -10644,6 +10719,11 @@
 				const until = Date.now() + 30000;
 				const attempt = () => deviceSignIn().then((ok) => {
 					if (ok) {
+						try {
+							sessionStorage.setItem('fundus.devwho', '1');   // said once signed in (1.2.3.15)
+						} catch (e) {
+							// not said
+						}
 						location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
 						return;
 					}
@@ -10687,6 +10767,28 @@
 			return;
 		}
 		authLog('opened, signed in');
+		// this browser's account (1.2.3.15): only it may be signed in again silently; a device password
+		// of another account kept here goes at once
+		try {
+			localStorage.setItem(LASTUID, D.uid);
+		} catch (e) {
+			// not kept
+		}
+		{
+			const kept = deviceStored();
+			if (kept && kept.uid !== D.uid) {
+				deviceDrop(kept);
+			}
+		}
+		// signed in again silently with the device password: said, with the account (1.2.3.15)
+		try {
+			if (sessionStorage.getItem('fundus.devwho')) {
+				sessionStorage.removeItem('fundus.devwho');
+				setTimeout(() => toast(tr('Signed in again as {name}', { name: D.uid })), 800);
+			}
+		} catch (e) {
+			// nothing said
+		}
 		// the device password, once (not in the way of the first search) – opened for collecting (Fundus+
 		// in Safari, which keeps its own sign-in): at once, the page is often closed again within seconds
 		// and Safari then never got one (1.2.3.6, Jo: signing in again and again in Fundus+)
@@ -11129,21 +11231,7 @@
 				return;
 			}
 			// "Settings", who is signed in below it (1.1.3.3, Jo: choice A)
-			{
-				// which server too (1.2.3.1); server and login name stand out, the login, not the display name (1.2.3.2)
-				const who = $('fa-acct-who');
-				const parts = tr('Signed in to {server} as {name}', { server: '\u0001s\u0001', name: '\u0001n\u0001' }).split('\u0001');
-				who.textContent = '';
-				parts.forEach((part) => {
-					if (part === 's' || part === 'n') {
-						const b = document.createElement('strong');
-						b.textContent = part === 's' ? location.hostname : D.uid;
-						who.appendChild(b);
-					} else if (part !== '') {
-						who.appendChild(document.createTextNode(part));
-					}
-				});
-			}
+			whoFill($('fa-acct-who'));
 			authLogShow();
 			openSheet('fa-acct');
 		});
@@ -11238,6 +11326,7 @@
 				cancel: $('fa-collect-cancel'),
 				show: (on) => {
 					if (on) {
+						whoFill($('fa-collect-who'));
 						openSheet('fa-collect');
 						return;
 					}

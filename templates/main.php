@@ -316,7 +316,7 @@ $l = $_['l10n'] ?? $l;
 		</dialog>
 		<dialog id="fundus-collect" class="fundus-modal fundus-collect" aria-labelledby="fundus-collect-title">
 			<div class="fm-head">
-				<span id="fundus-collect-title"><?php p($l->t('Collect')); ?></span>
+				<span class="fm-titles"><span id="fundus-collect-title"><?php p($l->t('Collect')); ?></span><span id="fundus-collect-who" class="fm-who"></span></span>
 				<button type="button" id="fundus-collect-x" class="fm-close" aria-label="<?php p($l->t('Close')); ?>">×</button>
 			</div>
 			<div id="fundus-collect-body" class="fm-body"></div>

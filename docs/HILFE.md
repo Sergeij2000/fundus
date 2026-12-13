@@ -195,6 +195,7 @@ Du wählst einen Ordner – aus der Liste unter dem Feld oder mit dem Ordner-Kno
 
 Mit Fundus+ landet die Seite, die du gerade liest, mit einem Klick in Fundus – auch Artikel, für die du angemeldet bist. Die Einrichtung findest du unter **„Fundus+“ verwalten** (App: Konto-Blatt, Puzzle-Symbol ; Nextcloud-Seite: Menü). Richte nur ein, was du brauchst:
 
+- Oben im Erfassen-Dialog steht, in welches Konto der Clip geht: „Angemeldet bei … als …“. Fundus meldet sich still nur als das Konto wieder an, das in diesem Browser zuletzt angemeldet war – nie als jemand anderes.
 - **Lesezeichen am Computer** (Safari und andere Browser): den Knopf „Fundus+“ in die Lesezeichenleiste ziehen. Auf einer Seite, die du sichern möchtest, einfach anklicken. Hinter dem Erfassen-Dialog ist die Fundus-Seite abgedunkelt (gilt auch für die Chrome-Erweiterung und das Teilen-Menü).
 - **Chrome-Erweiterung am Computer**: laden und entpacken, den Ordner aufheben. In Chrome *chrome://extensions* öffnen, oben rechts den „Entwicklermodus“ einschalten, „Entpackte Erweiterung laden“ wählen und den Ordner angeben. Danach gibt es einen Fundus-Knopf neben der Adressleiste und die Tasten Alt+Shift+F.
 - **iOS-Kurzbefehl auf iPhone und iPad**:

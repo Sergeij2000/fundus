@@ -1683,6 +1683,7 @@ mark {
 /* sign-in log (measuring aid on) */
 .fa-authlog { margin: 6px 0 0; padding: 8px; max-height: 40vh; overflow: auto; border-radius: 8px; background: rgba(0, 0, 0, .05); font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .fa-authlog[hidden] { display: none; }
+.fa-authlog-share { margin-top: 8px; }   /* the sign-in log handed on (1.2.3.15) */
 
 /* Fundus+: what to switch on once */
 .fa-bmonce { margin-bottom: 2px; }
@@ -2581,6 +2582,7 @@ html.fa-collecting .fa-split-bar { visibility: hidden; }
 /* the settings sheet's head (1.1.3.3): "Settings", who is signed in small below it */
 .fa-acct-titles { min-width: 0; display: flex; flex-direction: column; }
 .fa-acct-titles h2 { line-height: 1.2; }
+#fa-collect .fa-sheet-head .fa-acct-titles { flex: 1; }   /* the collect dialog's title with its account line (1.2.3.15) */
 .fa-acct-who { margin: 1px 0 0; font-size: 13px; color: var(--fa-muted); overflow-wrap: anywhere; }
 .fa-acct-who strong { color: var(--fa-ink); font-weight: 600; }   /* server and login name stand out (1.2.3.2) */   /* may take two lines on narrow phones (server name, 1.2.3.1) */
 /* the action's colour goes on behind the card's rounded corners (1.1.3.6, Jo): the button reaches 28px

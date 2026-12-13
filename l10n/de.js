@@ -105,6 +105,8 @@ OC.L10N.register(
         "Sign out": "Abmelden",
         "Signed in as {name}": "Angemeldet als {name}",
         "Signed in to {server} as {name}": "Angemeldet bei {server} als {name}",
+        "Signed in again as {name}": "Wieder angemeldet als {name}",
+        "Sign-in log": "Anmelde-Protokoll",
         "Your sign-in has expired.": "Deine Anmeldung ist abgelaufen.",
         "Show contents of this folder": "Inhalt dieses Ordners anzeigen",
         "Recording files": "Dateien erfassen",

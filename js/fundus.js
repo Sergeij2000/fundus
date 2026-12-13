@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.14';
+	const VERSION = '1.2.3.15';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3006,6 +3006,22 @@
 		// Collect dialog (js/collect.js), same as in the app.
 		const cDlg = $('fundus-collect');
 		if (window.FundusCollect && cDlg) {
+			// which account the clip goes into, as in the app (1.2.3.15): server and login name in bold
+			{
+				const who = $('fundus-collect-who');
+				const uid = (window.OC && OC.getCurrentUser && OC.getCurrentUser() && OC.getCurrentUser().uid) || '';
+				if (who && uid && window.t) {
+					window.t('fundus', 'Signed in to {server} as {name}', { server: '\u0001s\u0001', name: '\u0001n\u0001' }).split('\u0001').forEach((part) => {
+						if (part === 's' || part === 'n') {
+							const b = document.createElement('strong');
+							b.textContent = part === 's' ? location.hostname : uid;
+							who.appendChild(b);
+						} else if (part !== '') {
+							who.appendChild(document.createTextNode(part));
+						}
+					});
+				}
+			}
 			const root = document.getElementById('fundus');
 			collect = window.FundusCollect({
 				uid: (window.OC && OC.getCurrentUser && OC.getCurrentUser() && OC.getCurrentUser().uid) || '',
