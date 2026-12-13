@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.15';
+	const VERSION = '1.2.3.16';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -222,13 +222,14 @@
 		}
 		pre.hidden = !mmDiag();
 		// shared like the size log (1.2.3.15, Jo): with version and browser on top
-		const sh = $('fa-authlog-share');
-		if (sh) {
-			sh.hidden = pre.hidden;
-			if (!sh.fxBound) {
-				sh.fxBound = true;
-				sh.addEventListener('click', () => shareLog(tr('Sign-in log'), 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n'
+		const btns = $('fa-authlog-btns');
+		if (btns) {
+			btns.hidden = pre.hidden;
+			if (!btns.fxBound) {
+				btns.fxBound = true;
+				$('fa-authlog-share').addEventListener('click', () => shareLog(tr('Sign-in log'), 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n'
 					+ location.hostname + ' · ' + (D.uid || '–') + '\n\n' + $('fa-authlog').textContent));
+				$('fa-authlog-close').addEventListener('click', () => closeSheet('fa-acct'));
 			}
 		}
 		if (!pre.hidden) {

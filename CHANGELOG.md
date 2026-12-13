@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.16 — 2026-12-13
+
+- Sign-in log (measuring aid in the settings): the same two buttons as the size log's window – "Share" and "Close" (closes the settings), same look and order.
+
 ## 1.2.3.15 — 2026-12-13
 
 - Security: Fundus signed in silently with a device password kept in the browser, whoever it belonged to. On Jo's iPhone Safari a device password of another account (left from a sign-in on 7 December) signed in when Safari's own sign-in had run out, and clips went into that account without a word. Now a device password is used only for the account last signed in in this browser; one of another account is revoked on the server and forgotten, and the sign-in page shows. Signed in as one account, a kept device password of another goes at once.

@@ -1683,7 +1683,8 @@ mark {
 /* sign-in log (measuring aid on) */
 .fa-authlog { margin: 6px 0 0; padding: 8px; max-height: 40vh; overflow: auto; border-radius: 8px; background: rgba(0, 0, 0, .05); font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .fa-authlog[hidden] { display: none; }
-.fa-authlog-share { margin-top: 8px; }   /* the sign-in log handed on (1.2.3.15) */
+.fa-authlog-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }   /* as the size log's window: Share, Close (1.2.3.16) */
+.fa-authlog-btns[hidden] { display: none; }
 
 /* Fundus+: what to switch on once */
 .fa-bmonce { margin-bottom: 2px; }
