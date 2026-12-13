@@ -65,9 +65,7 @@ html { background: #242424; }
 	data-login="<?php p($_['login']); ?>"
 	data-relogin="<?php p($_['relogin'] ?? ''); ?>"
 	data-bmver="<?php p($_['bmVersion'] ?? ''); ?>"
-	data-extver="<?php p($_['extVersion'] ?? ''); ?>"
 	data-shortcut="<?php p($_['shortcut'] ?? ''); ?>"
-	data-extension="<?php p($_['extension'] ?? ''); ?>"
 	data-minimark="<?php p($_['minimark']); ?>"
 	data-dav="<?php p($_['dav']); ?>"
 	data-web="<?php p($_['web']); ?>"
@@ -454,9 +452,6 @@ html { background: #242424; }
 			<h3 class="fa-bmsec"><?php p($tx('Bookmark')); ?></h3>
 			<p><?php p($tx('For Safari and other browsers on the Mac or PC. It takes the page as you see it – also articles behind a paywall you are signed in to; marked text comes along as a quote. Drag the button onto the bookmarks bar, then click it on any page.')); ?></p>
 			<p><a class="fa-bmlink" href="<?php p($_['bookmarklet']); ?>" title="<?php p($tx('Drag me onto the bookmarks bar')); ?>">Fundus+</a></p>
-			<h3 class="fa-bmsec"><?php p($tx('Chrome extension')); ?></h3>
-			<p><?php p($tx('For Chrome on the Mac or PC. It takes the page like the bookmark and adds a button next to the address bar, “Fundus+” in the right-click menu and the keys Alt+Shift+F. Load it, unpack it and keep the folder; in chrome://extensions switch on “Developer mode”, choose “Load unpacked” and pick the folder.')); ?></p>
-			<?php if (($_['extension'] ?? '') !== '') { ?><p><a class="fa-bmlink fa-shortcutlink" href="<?php p($_['extension']); ?>" download="fundus-extension.zip"><?php p($tx('Load the Chrome extension')); ?></a></p><?php } ?>
 			<h3 class="fa-bmsec"><?php p($tx('iOS shortcut')); ?></h3>
 			<p><?php p($tx('For Safari on iPhone and iPad, in the share menu. It takes the page as you see it. Delete an older “Fundus+” in the Shortcuts app first, then load it on the iPhone or iPad and add it; then switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts”.')); ?></p>
 			<?php if (($_['shortcut'] ?? '') !== '') { ?><p><a class="fa-bmlink fa-shortcutlink" href="<?php p($_['shortcut']); ?>" download="Fundus+.shortcut"><?php p($tx('Load the iOS shortcut')); ?></a></p><?php } ?>

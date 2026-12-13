@@ -107,48 +107,4 @@ class Shortcut {
 			. '</dict></dict></array>'
 			. '</dict></plist>' . "\n";
 	}
-
-	/** Fingerprint of the extension's code (its files and the bookmarklet's code). */
-	public static function extensionVersion(string $appPath): string {
-		$all = self::code($appPath . '/js/bookmarklet.js');
-		foreach (self::EXT_FILES as $f) {
-			$all .= "\n" . (string)@file_get_contents($appPath . '/extension/' . $f);
-		}
-		return substr(sha1($all), 0, 10);
-	}
-
-	// the texts in Chrome's language (German or English, _locales/), as the Fundus page and app do
-	private const EXT_FILES = ['manifest.json', 'background.js', 'hook.js', 'send.html', 'send.js',
-		'_locales/en/messages.json', '_locales/de/messages.json'];
-
-	/**
-	 * The Chrome extension "Fundus+" as a zip (folder extension/ with this server's
-	 * addresses and the bookmarklet's code filled in). '' when PHP cannot write zip files.
-	 */
-	public static function extensionZip(string $appPath, string $target, string $version): string {
-		if (!class_exists(\ZipArchive::class)) {
-			return '';
-		}
-		$parts = parse_url($target);
-		$origin = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
-		// Chrome takes up to four numbers, each below 65536
-		$ver = implode('.', array_slice(array_map(fn ($n) => (string)min(65535, (int)$n), explode('.', $version)), 0, 4));
-		$xv = self::extensionVersion($appPath);
-		$fill = fn (string $t) => str_replace(['__URL__', '__ORIGIN__', '__HOST__', '__VERSION__', '__XV__'], [$target, $origin, (string)($parts['host'] ?? ''), $ver, $xv], $t);
-		$tmp = tempnam(sys_get_temp_dir(), 'fundus-ext');
-		$zip = new \ZipArchive();
-		if ($tmp === false || $zip->open($tmp, \ZipArchive::OVERWRITE) !== true) {
-			return '';
-		}
-		$dir = $appPath . '/extension/';
-		foreach (self::EXT_FILES as $f) {
-			$zip->addFromString('fundus-extension/' . $f, $fill((string)@file_get_contents($dir . $f)));
-		}
-		$zip->addFromString('fundus-extension/bookmarklet.js', self::source($appPath . '/js/bookmarklet.js', $target));
-		$zip->addFile($appPath . '/img/pwa/icon-192.png', 'fundus-extension/icon.png');
-		$zip->close();
-		$data = (string)@file_get_contents($tmp);
-		@unlink($tmp);
-		return $data;
-	}
 }

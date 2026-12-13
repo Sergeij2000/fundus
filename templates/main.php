@@ -43,7 +43,7 @@ $l = $_['l10n'] ?? $l;
 					</button>
 					<div id="fundus-menu" class="fundus-menu" role="menu" hidden>
 						<button id="fundus-bm-open" type="button" class="fundus-menuitem" role="menuitem"
-							title="<?php p($l->t('Bookmark, Chrome extension and iOS shortcut for collecting web pages')); ?>"><?php p($l->t('Manage “Fundus+”')); ?></button>
+							title="<?php p($l->t('Bookmark and iOS shortcut for collecting web pages')); ?>"><?php p($l->t('Manage “Fundus+”')); ?></button>
 						<a id="fundus-app-link" class="fundus-menuitem" role="menuitem" href="<?php p($_['appUrl']); ?>" target="_blank" rel="noopener"
 							title="<?php p($l->t('Open Fundus as its own app (to install on iPhone, iPad or Mac)')); ?>"><?php p($l->t('Open or install Fundus in the browser')); ?></a>
 						<button id="fundus-rescan" type="button" class="fundus-menuitem" role="menuitem"
@@ -300,9 +300,6 @@ $l = $_['l10n'] ?? $l;
 				<h3 class="fundus-bmsec"><?php p($l->t('Bookmark')); ?></h3>
 				<p><?php p($l->t('For Safari and other browsers on the Mac or PC. It takes the page as you see it – also articles behind a paywall you are signed in to; marked text comes along as a quote. Drag the button onto the bookmarks bar, then click it on any page.')); ?></p>
 				<p><a class="fundus-bmlink" href="<?php p($_['bookmarklet']); ?>" title="<?php p($l->t('Drag me onto the bookmarks bar')); ?>">Fundus+</a></p>
-				<h3 class="fundus-bmsec"><?php p($l->t('Chrome extension')); ?></h3>
-				<p><?php p($l->t('For Chrome on the Mac or PC. It takes the page like the bookmark and adds a button next to the address bar, “Fundus+” in the right-click menu and the keys Alt+Shift+F. Load it, unpack it and keep the folder; in chrome://extensions switch on “Developer mode”, choose “Load unpacked” and pick the folder.')); ?></p>
-				<?php if (($_['extension'] ?? '') !== '') { ?><p><a class="fundus-bmlink fundus-shortcutlink" href="<?php p($_['extension']); ?>" download="fundus-extension.zip"><?php p($l->t('Load the Chrome extension')); ?></a></p><?php } ?>
 				<h3 class="fundus-bmsec"><?php p($l->t('iOS shortcut')); ?></h3>
 				<p><?php p($l->t('For Safari on iPhone and iPad, in the share menu. It takes the page as you see it. Delete an older “Fundus+” in the Shortcuts app first, then load it on the iPhone or iPad and add it; then switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts”.')); ?></p>
 				<?php if (($_['shortcut'] ?? '') !== '') { ?><p><a class="fundus-bmlink fundus-shortcutlink" href="<?php p($_['shortcut']); ?>" download="Fundus+.shortcut"><?php p($l->t('Load the iOS shortcut')); ?></a></p><?php } ?>

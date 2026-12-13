@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.24';
+	const VERSION = '1.2.3.25';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -104,7 +104,6 @@
 	let collect = null;   // collect dialog (js/collect.js)
 	let props = null;     // properties panel of a Markdown file in the viewer (js/props.js)
 	let fromBrowser = false;   // opened by the bookmarklet (?collect=1)
-	let extId = '';   // opened by the Chrome extension: its id (it closes the window)
 	let backAfter = '';   // opened by the iPhone shortcut in the article's tab: where to go back to (&back=)
 	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
 
@@ -660,7 +659,7 @@
 
 	const upd = { busy: false, pending: '' };
 	/*
-	 * Opened for collecting from the browser (bookmarklet window, extension window, the iOS
+	 * Opened for collecting from the browser (bookmarklet window, the iOS
 	 * shortcut in the article's tab): never loaded anew for an update – that lost where to go back
 	 * to, and Fundus stayed open in the browser instead of the article (1.0.4.58). The next start
 	 * of the app brings the new version.
@@ -6109,7 +6108,7 @@
 		document.querySelectorAll('.fa-sheet-wrap').forEach((w) => mo.observe(w, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true }));
 	}
 	/*
-	 * Collecting from outside (Fundus+: bookmark, extension, shortcut, share menu – 1.2.3.10, Jo): the
+	 * Collecting from outside (Fundus+: bookmark, shortcut, share menu – 1.2.3.10, Jo): the
 	 * dialogs glide all the way in from the bottom edge over the black page and all the way out again,
 	 * instead of the short lift of the sheets in the app.
 	 */
@@ -10231,19 +10230,17 @@
 	 * false in the app window (the dialog closes, the app stays).
 	 */
 	/**
-	 * A small popup over the collect dialog: the installed shortcut / extension / bookmark button
-	 * is outdated (via: 'shortcut', 'extension' or 'bookmark').
+	 * A small popup over the collect dialog: the installed shortcut / bookmark button is outdated
+	 * (via: 'shortcut' or 'bookmark').
 	 */
 	function outdatedHint(via) {
 		if (document.querySelector('.fa-hintpop')) {
 			return;
 		}
-		const kind = via === 'shortcut' || via === 'extension' ? via : 'bookmark';
+		const kind = via === 'shortcut' ? via : 'bookmark';
 		const TEXT = {
 			shortcut: [tr('Your shortcut “Fundus+” is outdated'),
 				tr('It still works, but newer things are missing. Delete the old “Fundus+” in the Shortcuts app first, then load it anew.'), D.shortcut, tr('Load the shortcut'), 'Fundus+.shortcut'],
-			extension: [tr('Your Chrome extension “Fundus+” is outdated'),
-				tr('It still works, but newer things are missing. Load it anew, unpack it over the old folder and click “Reload” at the extension in chrome://extensions.'), D.extension, tr('Load the extension'), 'fundus-extension.zip'],
 			bookmark: [tr('Your bookmark button “{name}” is outdated', { name: 'Fundus+' }),
 				tr('It still works, but newer things are missing. Set it up anew: account menu → bookmark button, drag it onto the bookmarks bar and delete the old one.'), '', '', ''],
 		}[kind];
@@ -10381,8 +10378,8 @@
 		document.querySelectorAll('.fa-hintpop').forEach((n) => n.remove());
 	}
 
-	/** Opens the collect dialog with page data (bookmarklet, shortcut, extension), or empty. */
-	function showCollected(d, openedHere) {
+	/** Opens the collect dialog with page data (bookmarklet, shortcut), or empty. */
+	function showCollected(d) {
 		closeOverlays();
 		if (!d || typeof d.url !== 'string') {
 			collect.open();
@@ -10399,22 +10396,17 @@
 			html,
 			pages: Array.isArray(d.pages) ? d.pages : [],   // further pages of the article
 		});
-		// the Chrome extension closes its window itself when the dialog is done
-		extId = typeof d.ext === 'string' && /^[a-p]{32}$/.test(d.ext) ? d.ext : '';
-		if (extId && openedHere) {
-			fromBrowser = true;   // the extension's popup window counts as "app-like" (display-mode) but is not the app
-		}
-		// sent by an older bookmarklet/shortcut/extension: say so (it has to be set up anew)
-		const outdated = d.via === 'extension' ? (D.extver && d.xv !== D.extver) : (D.bmver && d.sv !== D.bmver);
+		// sent by an older bookmarklet/shortcut: say so (it has to be set up anew)
+		const outdated = D.bmver && d.sv !== D.bmver;
 		if (outdated) {
 			setTimeout(() => outdatedHint(d.via), 400);
 		}
 	}
 
-	function collectFromBrowser(closeAfter, openedHere = false) {
+	function collectFromBrowser(closeAfter) {
 		lastHandoff = Date.now();
 		fromBrowser = closeAfter;
-		const show = (d) => showCollected(d, openedHere);
+		const show = (d) => showCollected(d);
 		// The address without ?collect=1: reloading must not open the dialog again
 		history.replaceState(history.state, '', location.pathname);
 		if (!window.indexedDB) {
@@ -11441,13 +11433,6 @@
 							} else {
 								history.back();
 							}
-						} else if (fromBrowser && extId && window.chrome && chrome.runtime && chrome.runtime.sendMessage) {
-							// the extension's window: the extension closes it (a page may not)
-							try {
-								chrome.runtime.sendMessage(extId, { fundusClose: true });
-							} catch (err) {
-								window.close();
-							}
 						} else if (fromBrowser) {
 							window.close();
 						}
@@ -11518,7 +11503,7 @@
 			backAfter = '';
 		}
 		if (new URLSearchParams(location.search).get('collect') === '1' && collect) {
-			collectFromBrowser(!isAppWindow(), true);   // this window was opened for collecting
+			collectFromBrowser(!isAppWindow());   // this window was opened for collecting
 		}
 		shareIn();
 		// Android: a share while the app is already open arrives here (manifest: launch_handler
@@ -11539,7 +11524,7 @@
 				// page data waits in the shared browser storage, as for a fresh window.
 				if (url.searchParams.get('collect') === '1') {
 					if (Date.now() - lastHandoff > 3000) {   // not the start of this very window
-						collectFromBrowser(false, false);
+						collectFromBrowser(false);
 					}
 					return;
 				}

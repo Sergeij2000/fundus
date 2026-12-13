@@ -609,11 +609,6 @@ Fundus has its own app page without the Nextcloud interface: `https://cloud.exam
 - Android (since 1.0.2.55): install the Fundus app in Chrome on the home screen (menu → "Install app"
   or "Add to Home screen"). Then "Fundus" is in the share menu of every app; sharing a page opens the
   capture dialog (the server loads the page – paywalled content only as far as publicly visible).
-- Chrome extension (any computer with Chrome, since 1.0.2.55): window "Bookmark button" → "Load the Chrome extension"
-  (fundus-extension.zip), unpack (keep the folder permanently), chrome://extensions → "Developer mode"
-  on → "Load unpacked" → folder "fundus-extension". Use: button (pin it if needed), right-click
-  "Fundus+" or Alt+Shift+F. New version: load again, unpack over the old folder, "Reload" the
-  extension in chrome://extensions.
 - Shortcut "Fundus+" (iPhone/iPad, since 1.0.2.34): does in Safari's share menu the same as the
   bookmark button, in the same tab; after "Done" it goes back to the article. Setup:
   1. The update script signs it on macOS and uploads it with the app (signed again only when it
@@ -662,4 +657,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.3.24
+Stand: 1.2.3.25

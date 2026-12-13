@@ -40,7 +40,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.2.3.24"
+SCRIPT_VERSION="1.2.3.25"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -240,19 +240,17 @@ say "Package : $SRC_ARG"
 say "Project : $ROOT"
 say "Version : ${V_OLD:+v$(vtxt "$V_OLD") → }v$(vtxt "$V_APP")"
 
-# --- Werkzeuge: müssen Lesezeichen, Chrome-Erweiterung oder iPhone-Kurzbefehl neu eingerichtet werden? ---
+# --- Werkzeuge: müssen Lesezeichen oder iPhone-Kurzbefehl neu eingerichtet werden? ---
 # Fingerprints as the server computes them (lib/Service/Shortcut.php): the bookmarklet's code without
 # comments and line breaks – a changed comment needs no new setup. Old = the project as last installed.
 bm_code() { [ -f "$1/js/bookmarklet.js" ] && perl -0777 -pe 's{/\*.*?\*/}{}gs; s{^[ \t]*//[^\n]*$}{}mg; s/\s*\n\s*//g; s/^\s+|\s+$//g' "$1/js/bookmarklet.js"; }
 fp_bm()  { bm_code "$1" | shasum | cut -c1-12; }
-fp_ext() { { bm_code "$1"; for f in manifest.json background.js hook.js send.html send.js _locales/en/messages.json _locales/de/messages.json; do printf '\n'; cat "$1/extension/$f" 2>/dev/null; done; } | shasum | cut -c1-12; }
 # the shortcut: the bookmarklet's code and how the shortcut is built (its name, its one action) –
 # not the version number shown in it
 fp_sc()  { { bm_code "$1"; sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$1/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$1/tools/make_shortcut.php" 2>/dev/null; } | shasum | cut -c1-12; }
 TOOLS_NEW=()
 if is_project "$ROOT" && command -v perl >/dev/null 2>&1; then
     [ "$(fp_bm "$ROOT")" = "$(fp_bm "$PKG")" ] || TOOLS_NEW+=("bookmark button \"Fundus+\" (Safari/Chrome on the Mac)")
-    [ "$(fp_ext "$ROOT")" = "$(fp_ext "$PKG")" ] || TOOLS_NEW+=("Chrome extension \"Fundus+\"")
     [ "$(fp_sc "$ROOT")" = "$(fp_sc "$PKG")" ] || TOOLS_NEW+=("iPhone/iPad shortcut \"Fundus+\"")
     TOOLS_KNOWN=1
 else
@@ -494,12 +492,11 @@ if [ "${#TOOLS_NEW[@]}" -gt 0 ]; then
     for t in "${TOOLS_NEW[@]}"; do B+=("  •  $t"); done
     B+=("" "Load: Fundus app → account menu, or Fundus page → ☰ → manage \"Fundus+\"."
         "Shortcut: first delete the old one in the Shortcuts app, then load it again."
-        "Extension: unpack over the old folder, \"Reload\" in chrome://extensions."
         "Bookmark button: drag it into the bookmarks bar again, delete the old one.")
     banner "${B[@]}"
     FD_TOOLS_MSG="Set up again: ${TOOLS_NEW[*]}"
 elif [ "$TOOLS_KNOWN" = 1 ]; then
-    say "Bookmark button, Chrome extension and iPhone shortcut: unchanged – nothing to set up again."
+    say "Bookmark button and iPhone shortcut: unchanged – nothing to set up again."
 fi
 say "Done. Now install on the server:"
 say "  ssh mein-server"

@@ -2520,7 +2520,7 @@ button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-
 @media (prefers-color-scheme: dark) { .fx-unread { background: #f0a030; } }
 .fa-hit:has(.fx-unread), .fundus-hit-link:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
 
-/* Opened for collecting (bookmark, extension, share menu): the page behind the collect dialog is
+/* Opened for collecting (bookmark, share menu): the page behind the collect dialog is
    black from the first paint on (1.1.2.80, boot.js). 1.2.0.3 (Jo): ALL of it – before, the shade lay
    under the viewer (z-index 15–17), so an open PDF stayed bright next to the dimmed list. Now over
    the viewer and the split bar, under the sheets (20 and up: collect, folders, questions). */

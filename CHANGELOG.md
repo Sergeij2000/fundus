@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.25 — 2026-12-13
+
+- The Chrome extension is gone (Jo): "Manage Fundus+" (app and Fundus page) holds the bookmark and the iOS shortcut (the app also Android's share menu). Removed: its section, download and texts (de/en), the folder extension/ and its download address, its outdated hint and the closing of its window, its fingerprint in update_fundus.sh and make_release.sh, the help's entry, INSTALL and the GitHub README. A page sent by a still installed old extension is taken like one from the bookmark. The bookmark and the iOS shortcut are unchanged.
+- Check 'plusnochrome': "Manage Fundus+" in the app and on the Fundus page, and the help in both languages, name no Chrome extension; bookmark and shortcut are there (fails on 1.2.3.24).
+
 ## 1.2.3.24 — 2026-12-13
 
 - MiniMark 1.4.4.10 (index.html, sw.js, changelog, manuals; Fundus' own .htaccess kept): saving no longer asks "changed outside the editor" when the file only got a newer time but still holds what was loaded or last saved (touched by a sync client or the server); when it really differs, the question names both times (Jo: the question came on ⌘S in the viewer).

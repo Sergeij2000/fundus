@@ -10,7 +10,7 @@
  *  - App page (navigation to …/app or …/web): from the cache at once, then fetched again in the
  *    background. If the fresh page is a different version or user, the open app is told to
  *    reload. "?fresh=…" in the address means: from the server first (used after an update).
- *    "?collect=1" (bookmarklet, iOS shortcut, extension) too: collecting always runs the
+ *    "?collect=1" (bookmarklet, iOS shortcut) too: collecting always runs the
  *    server's current version, never one kept from before an update.
  *  - Fundus' own script, style and image files: from the cache, else from the server.
  *  - Everything else (API, WebDAV, MiniMark, Nextcloud): untouched.
