@@ -4002,7 +4002,36 @@
 			});
 		}
 
+		/*
+		 * The dialog changing between the form and "Saved in …" (1.2.3.13, Jo: the tall form jumped to the
+		 * short note): its height glides from the old to the new, the new content fades in. Both ways
+		 * ("Collect more" back to the form). Nothing while it is not shown, nor without motion wanted.
+		 */
+		function morphStart() {
+			const sh = o.body.closest('.fa-sheet');
+			if (!sh || !sh.offsetHeight || !sh.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+				return null;
+			}
+			return { sh, h: sh.getBoundingClientRect().height };
+		}
+		function morphEnd(m) {
+			if (!m) {
+				return;
+			}
+			const h = m.sh.getBoundingClientRect().height;
+			const ease = 'cubic-bezier(.22, .8, .24, 1)';
+			if (Math.abs(h - m.h) > 2) {
+				m.sh.animate([{ height: m.h + 'px', overflow: 'hidden' }, { height: h + 'px', overflow: 'hidden' }], { duration: 340, easing: ease });
+			}
+			[o.body, m.sh.querySelector('.fa-sheet-foot')].forEach((x) => {
+				if (x) {
+					x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+				}
+			});
+		}
+
 		function done(r) {
+			const mo = morphStart();
 			st.done = r;
 			form.hidden = true;
 			doneBox.hidden = false;
@@ -4028,6 +4057,7 @@
 			}
 			announce(r);
 			doneOpen.focus();
+			morphEnd(mo);
 		}
 
 		doneOpen.addEventListener('click', () => {
@@ -4045,6 +4075,7 @@
 
 		/* Empty form; the folder, the tags and the kind stay as they were. */
 		function reset(all) {
+			const mo = st.done ? morphStart() : null;   // from "Saved in …" back to the form
 			st.done = null;
 			mmStop();   // a new, empty note (MiniMark starts again when the kind is "note")
 			mm.failed = !o.minimark;
@@ -4076,6 +4107,7 @@
 			setKind(st.kind);
 			fold(false);   // a new clip: Art, Ordner, Tags open
 			focusFirst();
+			morphEnd(mo);
 		}
 
 		function focusFirst() {

@@ -111,6 +111,43 @@
 			n.parentNode.replaceChild(i, n);
 		}
 	};
+	/* Highlighted quotes keep their colour (1.2.3.12, Jo: Spiegel's red quotes came grey into the clip).
+	   The colour is in the page's style sheet, not in its HTML: read here from the page as shown and
+	   written onto the copy (data-fundus-color), where the server finds it. Only clearly coloured text
+	   (not black, grey or white), only short parts that may be such a quote. */
+	var quoteSel = '[data-area="quote"],[class*="quote"],[class*="Quote"],[class*="zitat"],[class*="Zitat"],aside,figure,[class*="text-2xl"],[class*="text-3xl"],[class*="text-4xl"]';
+	var markColors = function (live, copy) {
+		var a = live.querySelectorAll(quoteSel);
+		var b = copy.querySelectorAll(quoteSel);
+		for (var i = 0; i < a.length && i < b.length && i < 300; i++) {
+			var t = (a[i].textContent || '').replace(/\s+/g, ' ').trim();
+			if (t.length < 15 || t.length > 600) {
+				continue;
+			}
+			/* the element that holds the words: the first with text of its own */
+			var leaf = null;
+			var all = [a[i]].concat(Array.prototype.slice.call(a[i].querySelectorAll('*')));
+			for (var j = 0; j < all.length && !leaf; j++) {
+				for (var c = all[j].firstChild; c; c = c.nextSibling) {
+					if (c.nodeType === 3 && c.nodeValue.trim().length >= 10) {
+						leaf = all[j];
+						break;
+					}
+				}
+			}
+			var rgb = leaf ? String(getComputedStyle(leaf).color).match(/\d+(\.\d+)?/g) : null;
+			if (!rgb || rgb.length < 3 || (rgb.length > 3 && parseFloat(rgb[3]) < 0.5)) {
+				continue;
+			}
+			var r = Math.round(+rgb[0]);
+			var g = Math.round(+rgb[1]);
+			var bl = Math.round(+rgb[2]);
+			if (Math.max(r, g, bl) - Math.min(r, g, bl) < 60) {
+				continue;
+			}
+			b[i].setAttribute('data-fundus-color', '#' + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1));
+		}
+	};
 	var clean = function (root) {
 		var junk = root.querySelectorAll(junkSel);
 		for (var j = 0; j < junk.length; j++) {
@@ -121,6 +158,9 @@
 	try {
 		var root = document.documentElement;
 		var copy = root.cloneNode(true);
+		try {
+			markColors(root, copy);
+		} catch (e) {}
 		var a = root.querySelectorAll('img');
 		var b = copy.querySelectorAll('img');
 		for (var i = 0; i < a.length && i < b.length; i++) {

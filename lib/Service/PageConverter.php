@@ -99,6 +99,7 @@ class PageConverter {
 		if ($top !== '') {
 			$md = trim($conv->convert(self::images($top, $url, $saveImage))) . "\n\n" . ltrim($md);
 		}
+		$md = self::colorMarks($md);
 		$md = self::captionsApart($md);   // pictures one below the other, captions below them
 		$md = self::joinTableRows($md);
 		$md = self::plainEntities($md);
@@ -1286,6 +1287,15 @@ class PageConverter {
 	}
 
 	/**
+	 * A coloured quote (1.2.3.12): its marks become a span with the colour – the form MiniMark shows
+	 * and keeps (Extended MD, shown also with the tools off). Marks left over go.
+	 */
+	public static function colorMarks(string $md): string {
+		$md = preg_replace('/\x{E000}(#[0-9a-f]{6})\x{E001}(.*?)\x{E002}/us', '<span style="color:$1">$2</span>', $md) ?? $md;
+		return str_replace(["\u{E000}", "\u{E001}", "\u{E002}"], '', $md);
+	}
+
+	/**
 	 * Highlighted quotes ("pull quotes", 1.2.3.10, Jo): on the page large, bold and coloured – as a plain
 	 * quote in Markdown they went under in the text. They become a quote in bold: "> **»…«**", a line
 	 * after it (who said it) stays plain. Found by: a part marked as a quote (data-area="quote", a class
@@ -1307,13 +1317,21 @@ class PageConverter {
 		$norm = fn (string $t): string => trim(preg_replace('/\s+/u', ' ', $t) ?? '');
 		$widget = fn (\DOMElement $e): bool => $e->hasAttribute('x-data')
 			|| ($xp->query('.//button|.//input|.//select|.//textarea|.//form|.//article|.//h1|.//pre|.//table|.//ul|.//ol', $e)?->length ?? 0) > 0;
-		$turn = function (\DOMElement $e, array $lines) use ($doc, &$done): void {
+		$turn = function (\DOMElement $e, array $lines) use ($doc, $xp, &$done): void {
+			// its colour on the page, as Fundus+ read it there (1.2.3.12): kept with marks the Markdown
+			// converter leaves alone, made a coloured span afterwards (colorMarks)
+			$col = strtolower($e->getAttribute('data-fundus-color'));
+			if ($col === '') {
+				$c = $xp->query('.//*[@data-fundus-color]', $e)?->item(0);
+				$col = $c instanceof \DOMElement ? strtolower($c->getAttribute('data-fundus-color')) : '';
+			}
+			$col = preg_match('/^#[0-9a-f]{6}$/', $col) ? $col : '';
 			$q = $doc->createElement('blockquote');
 			foreach ($lines as $i => $t) {
 				$pEl = $doc->createElement('p');
 				if ($i === 0) {
 					$st = $doc->createElement('strong');
-					$st->appendChild($doc->createTextNode($t));
+					$st->appendChild($doc->createTextNode($col !== '' ? "\u{E000}" . $col . "\u{E001}" . $t . "\u{E002}" : $t));
 					$pEl->appendChild($st);
 				} else {
 					$pEl->appendChild($doc->createTextNode($t));

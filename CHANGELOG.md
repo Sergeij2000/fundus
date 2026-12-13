@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.13 — 2026-12-13
+
+- Clips: highlighted quotes keep their colour (Spiegel's red). Fundus+ (bookmark, Chrome extension, iOS shortcut) reads the colour of short quote-like parts from the page as shown – it is only in the page's style sheet – and marks the copy; the server writes the quote as "> **<span style="color:#…">…</span>**", which MiniMark shows. Only clearly coloured text (not black, grey, white).
+- Fundus+ changes with it: bookmark, Chrome extension and iOS shortcut have to be set up anew once (the app says so when collecting with an old one). The shortcut needs update_fundus.sh on a Mac (signing).
+- Collect dialog: the change to "Saved in …" and back ("Collect more") glides – the height moves from the old to the new, the new content fades in (it jumped before).
+- Checks: 'bmcolor' (browser), 'pull_quote.php' (colour), 'morph' (collect ↔ done) – all fail on 1.2.3.12.
+
 ## 1.2.3.12 — 2026-12-13
 
 - Fundus+: after gliding in, the dialog no longer drops and rises once more – the sheets' own short lift stayed switched off only for the glide and then played a second time.
