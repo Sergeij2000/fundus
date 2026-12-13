@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (10)
+
+Saving no longer asks „changed outside the editor“ when the file only got a newer time but still holds what was loaded or last saved (touched by a sync client or the server). When the content really differs, the question now also tells when the file was changed and when it was loaded or last saved here.
+
 ## 1.4.4 (9)
 
 PDF import improved with a report made by Hancom PDF (HWP): tables made of shaded cells (no visible lines) become real tables – also with a heading cell over all columns and white rows between shaded ones; multi-line cells are joined. A box mark before a short bold or larger line („□ Synopsis“) is a heading, not a task; a list mark on a larger line of its own, with no list around it and a gap or table after it („◦ Black Boxes“), is a subheading. In documents whose paragraphs start with an indented line and whose lines end unevenly, a short line no longer ends its paragraph. A paragraph going on on the next page is joined (in all documents: no sentence end before, a small letter after). Checked against 37 earlier sample PDFs: simple texts and lists unchanged.

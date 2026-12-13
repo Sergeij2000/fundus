@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.24 — 2026-12-13
+
+- MiniMark 1.4.4.10 (index.html, sw.js, changelog, manuals; Fundus' own .htaccess kept): saving no longer asks "changed outside the editor" when the file only got a newer time but still holds what was loaded or last saved (touched by a sync client or the server); when it really differs, the question names both times (Jo: the question came on ⌘S in the viewer).
+- Checked for the MiniMark chat: Fundus never writes a Markdown file when it is opened or saved in the viewer (indexing only reads). It writes one only when tags are changed in the properties panel, and into a new clip when its pictures are fetched afterwards (within about a minute of collecting).
+
 ## 1.2.3.23 — 2026-12-13
 
 - Print in Safari (Jo: a clip opened and printed at once – Safari asked "This website is trying to print"): only the page laid out after the tap may print, and Safari allows that only right from a tap – Fundus turns the row gold ("Print now") for Safari and prints on the next tap. Safari was known by the word "Safari" in its identifier; without it (an app placed in the Dock …) it was taken for Chrome, and the page printed by itself once laid out. Now Safari's engine (WebKit) decides. Measuring aid: each print notes in the size log (long press on the version line) whether it came right from a tap and whether Safari was known.

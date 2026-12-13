@@ -1,6 +1,6 @@
 # MiniMark – Handbuch
 
-Stand: Version 1.4.4 (9)
+Stand: Version 1.4.4 (10)
 
 MiniMark ist ein WYSIWYG-Editor für Markdown-Dateien (`.md`). Du schreibst wie in
 einer Textverarbeitung, MiniMark speichert sauberes Markdown im Stil von GitHub.
