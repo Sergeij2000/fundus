@@ -51,6 +51,7 @@
 	const IMG = /\.(jpe?g|png|gif|webp|bmp|svg)$/i;
 	// where pdf.js lies (next to this file), for printing PDFs
 	const BASE = (document.currentScript && document.currentScript.src || '').replace(/share\.js.*$/, '');
+	const VER = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([^&#]+)/) || [])[1] || '';
 	// a mail of a mail account and an attachment of one (1.1.1.133): no file in Nextcloud – no links,
 	// no Nextcloud, no clip; a mail is sent, saved and printed as a web page (o.mailPage)
 	const isMail = (h) => !!h && !!h.mail && !h.attachment;
@@ -539,6 +540,38 @@
 
 		async function preparePrint(h, seq, file, P) {
 			const keep = { m: rows.print.m.textContent, s: rows.print.s.textContent };
+			if (IOS) {
+				// iPhone/iPad (1.2.3.20): a PDF or a picture is printed from Apple's share window as it is;
+				// anything else becomes a PDF now, so that the tap opens the share window at once
+				if (PDF.test(h.name || '') || IMG.test(h.name || '')) {
+					P.pdf = file;
+					return;
+				}
+				row('print', tr('Preparing …'), null, false, true);
+				try {
+					const r = await printable(h, seq, file, true);
+					if (!r || seq !== st.seq || st.prep !== P) {
+						if (seq === st.seq) {
+							row('print', keep.m, keep.s, false, false);
+						}
+						return;
+					}
+					const pdf = await clipPdf(r.html, h.name || h.title);
+					if (seq !== st.seq || st.prep !== P) {
+						return;
+					}
+					P.pdf = pdf;
+				} catch (e) {
+					P.pdfFailed = true;
+				}
+				if (seq === st.seq && st.prep === P) {
+					row('print', keep.m, P.pdfFailed ? tr('The document could not be prepared for printing.') : keep.s, false, false);
+					if (P.wantPrint && P.pdf) {
+						P.wantPrint();
+					}
+				}
+				return;
+			}
 			try {
 				const r = await printable(h, seq, file, true);
 				if (!r || seq !== st.seq || st.prep !== P) {
@@ -578,7 +611,7 @@
 				if (e && e.name === 'AbortError') {
 					close();   // the share window was dismissed
 				} else if (e && e.name === 'NotAllowedError') {
-					row(id, tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);   // needs a fresh tap
+					row(id, id === 'print' ? tr('Print now') : tr('Send now'), file.name + ' · ' + fmtSize(file.size), true, false);   // needs a fresh tap
 				} else {
 					o.toast(tr('Sharing failed: {err}', { err: (e && (e.message || e.name)) || '' }));
 				}
@@ -1050,6 +1083,361 @@
 		}
 
 		/*
+		 * A clip as a PDF (1.2.3.20, Jo): iPhone/iPad. A web app on the home screen cannot print itself
+		 * (iOS ignores the page's print command there), and Apple's share window offers "Print" only for
+		 * PDFs and pictures. So the page of the clip (exportPage) is set as a PDF with jsPDF (loaded only
+		 * here): headings, text with bold/italic/colour/links, quotes, lists, code, tables, pictures.
+		 * Its own layout – simpler than the screen, all the content is there.
+		 */
+		let jsPdfLib = null;
+		function jsPdf() {
+			if (!jsPdfLib) {
+				jsPdfLib = new Promise((res, rej) => {
+					if (window.jspdf && window.jspdf.jsPDF) {
+						res(window.jspdf.jsPDF);
+						return;
+					}
+					const sc = document.createElement('script');
+					sc.src = BASE + 'jspdf/jspdf.umd.min.js?v=' + VER;
+					const nn = document.querySelector('script[nonce]');   // the Nextcloud page allows scripts by its nonce
+					if (nn) {
+						sc.nonce = nn.nonce || nn.getAttribute('nonce');
+					}
+					sc.onload = () => (window.jspdf && window.jspdf.jsPDF ? res(window.jspdf.jsPDF) : rej(new Error('jsPDF')));
+					sc.onerror = () => { jsPdfLib = null; rej(new Error('jsPDF')); };
+					document.head.appendChild(sc);
+				});
+			}
+			return jsPdfLib;
+		}
+
+		// the standard PDF fonts know Windows-1252 only: other signs as near as possible, the rest left out
+		const CP1252 = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+		const NEAR = { '→': '->', '←': '<-', '⇒': '=>', '≤': '<=', '≥': '>=', '≠': '!=', '−': '-', '‐': '-', '‑': '-', '‒': '-', '″': '"', '′': "'", ' ': ' ', ' ': ' ', ' ': ' ', '​': '', '✓': 'v', '✔': 'v', '✗': 'x', '★': '*', '☆': '*', '›': '>', '‹': '<' };
+		function pdfText(t) {
+			let out = '';
+			for (const c of String(t).normalize('NFC')) {
+				const n = c.codePointAt(0);
+				if (n < 256 || CP1252.includes(c)) {
+					out += c;
+				} else if (NEAR[c] !== undefined) {
+					out += NEAR[c];
+				}
+			}
+			return out;
+		}
+
+		/** A picture as JPEG data for the PDF: { data, w, h } or null (not loadable, or blocked). */
+		async function pdfPicture(src) {
+			const draw = (img) => {
+				const w = img.naturalWidth || img.width;
+				const h = img.naturalHeight || img.height;
+				if (!w || !h) {
+					return null;
+				}
+				const k = Math.min(1, 1600 / Math.max(w, h));
+				const c = document.createElement('canvas');
+				c.width = Math.round(w * k);
+				c.height = Math.round(h * k);
+				const g = c.getContext('2d');
+				g.fillStyle = '#fff';
+				g.fillRect(0, 0, c.width, c.height);
+				g.drawImage(img, 0, 0, c.width, c.height);
+				return { data: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height };
+			};
+			const load = (u) => new Promise((res) => {
+				const img = new Image();
+				img.crossOrigin = /^(data|blob):/i.test(u) ? null : 'anonymous';
+				img.onload = () => { try { res(draw(img)); } catch (e) { res(null); } };
+				img.onerror = () => res(null);
+				img.src = u;
+				setTimeout(() => res(null), 15000);
+			});
+			if (!src) {
+				return null;
+			}
+			const p = await load(src);
+			if (p || /^(data|blob):/i.test(src)) {
+				return p;
+			}
+			// a picture of another site without permission: fetched once more, else left out
+			try {
+				const r = await fetch(src, { mode: 'cors', credentials: 'omit' });
+				if (!r.ok) {
+					return null;
+				}
+				const u = URL.createObjectURL(await r.blob());
+				try {
+					return await load(u);
+				} finally {
+					URL.revokeObjectURL(u);
+				}
+			} catch (e) {
+				return null;
+			}
+		}
+
+		async function clipPdf(html, name) {
+			const JsPDF = await jsPdf();
+			const doc = new DOMParser().parseFromString(html, 'text/html');
+			const pdf = new JsPDF({ unit: 'pt', format: 'a4', compress: true });
+			const W = pdf.internal.pageSize.getWidth();
+			const H = pdf.internal.pageSize.getHeight();
+			const M = 54;
+			let y = M;
+			const room = (need) => {
+				if (y + need > H - M) {
+					pdf.addPage();
+					y = M;
+				}
+			};
+			const colourOf = (el) => {
+				const v = (el.style && el.style.color) || el.getAttribute('color') || '';
+				const m = v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+				if (m) {
+					const x = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+					return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16)];
+				}
+				const r = v.match(/rgb\(\s*(\d+)\D+(\d+)\D+(\d+)/i);
+				return r ? [+r[1], +r[2], +r[3]] : null;
+			};
+			// the inline content of a block as runs of text with their style
+			const runsOf = (el, st0) => {
+				const out = [];
+				const walk = (n, st) => {
+					if (n.nodeType === 3) {
+						out.push({ t: n.nodeValue, ...st });
+						return;
+					}
+					if (n.nodeType !== 1) {
+						return;
+					}
+					const tag = n.tagName.toLowerCase();
+					if (tag === 'br') {
+						out.push({ t: '\n', ...st });
+						return;
+					}
+					if (tag === 'img' || tag === 'script' || tag === 'style' || tag === 'svg') {
+						return;
+					}
+					const s = { ...st };
+					if (/^(b|strong|th)$/.test(tag)) s.b = true;
+					if (/^(i|em|cite)$/.test(tag)) s.i = true;
+					if (/^(code|kbd|samp|tt)$/.test(tag)) s.mono = true;
+					if (tag === 'a' && /^https?:/i.test(n.getAttribute('href') || '')) s.link = n.getAttribute('href');
+					if (/^(s|del|strike)$/.test(tag)) s.strike = true;
+					const c = colourOf(n);
+					if (c) s.col = c;
+					n.childNodes.forEach((k) => walk(k, s));
+				};
+				el.childNodes.forEach((k) => walk(k, st0 || {}));
+				return out;
+			};
+			const fontFor = (r) => {
+				pdf.setFont(r.mono ? 'courier' : 'helvetica', r.b && r.i ? 'bolditalic' : r.b ? 'bold' : r.i ? 'italic' : 'normal');
+			};
+			// lays out runs in the width, from x; size in pt
+			const flow = (runs, x, width, size, opt) => {
+				const lh = size * 1.35;
+				const words = [];
+				runs.forEach((r) => {
+					String(r.t).split(/(\n|[ \t\r]+)/).forEach((w) => {
+						if (w === '') return;
+						words.push({ ...r, t: w === '\n' ? '\n' : /^\s+$/.test(w) ? ' ' : pdfText(w) });
+					});
+				});
+				let line = [];
+				let lw = 0;
+				const put = () => {
+					while (line.length && line[line.length - 1].t === ' ') line.pop();
+					if (!line.length) {
+						return;
+					}
+					room(lh);
+					let cx = x;
+					line.forEach((w) => {
+						fontFor(w);
+						pdf.setFontSize(size);
+						const col = w.link ? [26, 95, 180] : w.col || (opt && opt.col) || [20, 20, 20];
+						pdf.setTextColor(col[0], col[1], col[2]);
+						const ww = pdf.getTextWidth(w.t);
+						if (w.link && w.t !== ' ') {
+							pdf.textWithLink(w.t, cx, y + size, { url: w.link });
+						} else {
+							pdf.text(w.t, cx, y + size);
+						}
+						if (w.strike && w.t !== ' ') {
+							pdf.setDrawColor(col[0], col[1], col[2]);
+							pdf.line(cx, y + size * 0.68, cx + ww, y + size * 0.68);
+						}
+						cx += ww;
+					});
+					y += lh;
+					line = [];
+					lw = 0;
+				};
+				words.forEach((w) => {
+					if (w.t === '\n') {
+						put();
+						return;
+					}
+					if (w.t === ' ' && !line.length) {
+						return;
+					}
+					fontFor(w);
+					pdf.setFontSize(size);
+					let ww = pdf.getTextWidth(w.t);
+					if (lw + ww > width && line.length) {
+						put();
+						if (w.t === ' ') return;
+					}
+					// a word longer than the line (an address): split
+					while (ww > width && w.t.length > 1) {
+						let k = w.t.length - 1;
+						while (k > 1 && pdf.getTextWidth(w.t.slice(0, k)) > width) k--;
+						line.push({ ...w, t: w.t.slice(0, k) });
+						put();
+						w = { ...w, t: w.t.slice(k) };
+						ww = pdf.getTextWidth(w.t);
+					}
+					line.push(w);
+					lw += ww;
+				});
+				put();
+			};
+			const SIZES = { h1: 20, h2: 16, h3: 14, h4: 12.5, h5: 11.5, h6: 11 };
+			const block = async (el, x, width, depth) => {
+				for (const n of [...el.childNodes]) {
+					if (n.nodeType === 3) {
+						if (n.nodeValue.trim()) {
+							flow([{ t: n.nodeValue }], x, width, 11);
+						}
+						continue;
+					}
+					if (n.nodeType !== 1) {
+						continue;
+					}
+					const tag = n.tagName.toLowerCase();
+					if (/^(script|style|nav|button|template|noscript|svg|head)$/.test(tag) || n.hidden) {
+						continue;
+					}
+					if (SIZES[tag]) {
+						y += tag === 'h1' ? 4 : 8;
+						room(SIZES[tag] * 2.6);
+						flow(runsOf(n, { b: true }), x, width, SIZES[tag], { col: colourOf(n) });
+						y += 4;
+					} else if (tag === 'p' || tag === 'figcaption' || tag === 'dt' || tag === 'dd' || tag === 'summary') {
+						if (n.querySelector('img') && !n.textContent.trim()) {
+							await block(n, x, width, depth);
+							continue;
+						}
+						for (const img of n.querySelectorAll('img')) {
+							await picture(img, x, width);
+						}
+						const small = tag === 'figcaption';
+						flow(runsOf(n, small ? { i: true } : {}), x + (tag === 'dd' ? 14 : 0), width - (tag === 'dd' ? 14 : 0), small ? 9 : 11, small ? { col: [100, 100, 100] } : null);
+						y += small ? 4 : 6;
+					} else if (tag === 'blockquote') {
+						const y0 = y;
+						const page = pdf.internal.getNumberOfPages();
+						await block(n, x + 14, width - 14, depth + 1);
+						if (pdf.internal.getNumberOfPages() === page) {
+							pdf.setDrawColor(190, 190, 190);
+							pdf.setLineWidth(2);
+							pdf.line(x + 3, y0, x + 3, y - 4);
+						}
+						y += 4;
+					} else if (tag === 'ul' || tag === 'ol') {
+						let k = parseInt(n.getAttribute('start') || '1', 10) || 1;
+						for (const li of [...n.children].filter((c) => c.tagName.toLowerCase() === 'li')) {
+							const mark = tag === 'ol' ? (k++) + '.' : (li.querySelector('input[type=checkbox]') ? (li.querySelector('input[type=checkbox]').checked ? '[x]' : '[ ]') : '•');
+							room(15);
+							pdf.setFont('helvetica', 'normal');
+							pdf.setFontSize(11);
+							pdf.setTextColor(20, 20, 20);
+							pdf.text(mark, x + 2, y + 11);
+							const inner = li.cloneNode(true);
+							const subs = [...inner.querySelectorAll(':scope > ul, :scope > ol')];
+							subs.forEach((s2) => s2.remove());
+							flow(runsOf(inner), x + 18, width - 18, 11);
+							for (const s2 of [...li.children].filter((c) => /^(ul|ol)$/i.test(c.tagName))) {
+								await block({ childNodes: [s2] }, x + 18, width - 18, depth + 1);
+							}
+						}
+						y += 4;
+					} else if (tag === 'pre') {
+						const lines = n.textContent.replace(/\n$/, '').split('\n');
+						pdf.setFont('courier', 'normal');
+						pdf.setFontSize(8.5);
+						pdf.setTextColor(30, 30, 30);
+						lines.forEach((l) => {
+							pdf.splitTextToSize(pdfText(l) || ' ', width - 8).forEach((part) => {
+								room(11);
+								pdf.text(part, x + 4, y + 8.5);
+								y += 11;
+							});
+						});
+						y += 6;
+					} else if (tag === 'hr') {
+						room(14);
+						pdf.setDrawColor(200, 200, 200);
+						pdf.setLineWidth(0.6);
+						pdf.line(x, y + 6, x + width, y + 6);
+						y += 14;
+					} else if (tag === 'img') {
+						await picture(n, x, width);
+					} else if (tag === 'table') {
+						for (const tr2 of n.querySelectorAll('tr')) {
+							const cells = [...tr2.children];
+							const head = cells.some((c) => c.tagName.toLowerCase() === 'th');
+							const runs = [];
+							cells.forEach((c, i) => {
+								if (i) runs.push({ t: '  |  ', col: [150, 150, 150] });
+								runs.push(...runsOf(c, head ? { b: true } : {}));
+							});
+							flow(runs, x, width, 9.5);
+							pdf.setDrawColor(225, 225, 225);
+							pdf.setLineWidth(0.4);
+							pdf.line(x, y + 1, x + width, y + 1);
+							y += 3;
+						}
+						y += 6;
+					} else if (tag === 'iframe' || tag === 'video' || tag === 'audio') {
+						continue;
+					} else {
+						// div, section, article, figure, details …: their parts; loose text of their own as a paragraph
+						const loose = [...n.childNodes].some((c) => (c.nodeType === 3 && c.nodeValue.trim()) || (c.nodeType === 1 && /^(a|b|strong|i|em|span|code|br|s|del|u|mark|small|sub|sup|kbd)$/i.test(c.tagName)));
+						if (loose && !n.querySelector('p, h1, h2, h3, h4, h5, h6, ul, ol, table, pre, blockquote, div, figure')) {
+							flow(runsOf(n), x, width, 11);
+							y += 6;
+						} else {
+							await block(n, x, width, depth);
+						}
+					}
+				}
+			};
+			const picture = async (img, x, width) => {
+				const p = await pdfPicture(img.currentSrc || img.getAttribute('src') || '');
+				if (!p) {
+					return;
+				}
+				let w = Math.min(width, p.w * 0.75);
+				let h = w * p.h / p.w;
+				const maxH = H - 2 * M - 30;
+				if (h > maxH) {
+					h = maxH;
+					w = h * p.w / p.h;
+				}
+				room(h + 8);
+				pdf.addImage(p.data, 'JPEG', x, y, w, h);
+				y += h + 8;
+			};
+			await block(doc.body, M, W - 2 * M, 0);
+			const base = String(name || 'Clip').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Clip';
+			return new File([pdf.output('blob')], base + '.pdf', { type: 'application/pdf' });
+		}
+
+		/*
 		 * Cmd/Ctrl+P on a computer (1.1.8.14, Jo): the printout of the document shown is laid out a moment
 		 * after it opened, so the keys open the print dialog at once – Safari would ask "This website is
 		 * trying to print" for one laid out only after the keys. PDFs from the viewer (up to 40 pages),
@@ -1114,15 +1502,59 @@
 		/**
 		 * Print. On a computer from this page (printRoot) – laid out as the sheet opened, so the dialog
 		 * opens at once. Not laid out yet (a long PDF, Cmd+P): laid out now with progress in the row,
-		 * then printed – Safari needs a fresh tap for that ("Print now"). iPhone/iPad the same (1.2.3.19):
-		 * Apple's share window cannot print a clip; Cmd+P on an iPad keyboard comes here too.
+		 * then printed – Safari needs a fresh tap for that ("Print now"). iPhone/iPad: printApple – a PDF
+		 * through Apple's share window (1.2.3.20); Cmd+P on an iPad keyboard comes here too.
 		 */
+		async function printApple(h) {
+			const P = st.prep;
+			if (P && P.pdf) {
+				shareTap(P.pdf, 'print');
+				return;
+			}
+			if (P && !P.pdfFailed && (busy('print') || busy('apple'))) {
+				// still being made: ready, the row turns gold and the next tap opens the share window
+				P.wantPrint = () => row('print', tr('Print now'), P.pdf.name, true, false);
+				return;
+			}
+			// not made ready (too large, or the list was not prepared): now, then the next tap
+			const seq = ++st.seq;
+			const Q = st.prep = { file: null, print: null, want: null, wantPrint: null, pdf: null };
+			row('print', tr('Preparing …'), null, false, true);
+			try {
+				let file = null;
+				if (PDF.test(h.name || '') || IMG.test(h.name || '')) {
+					file = await prepFile(Object.assign({}, h, { size: 0 }), seq, 'print');
+				} else {
+					const r = await printable(h, seq, null, true);
+					file = r && await clipPdf(r.html, h.name || h.title);
+				}
+				if (seq !== st.seq || st.prep !== Q) {
+					return;
+				}
+				if (!file) {
+					row('print', tr('Print'), tr('The document could not be prepared for printing.'), false, false);
+					return;
+				}
+				Q.pdf = file;
+				row('print', tr('Print now'), file.name, true, false);
+			} catch (e) {
+				if (seq === st.seq) {
+					row('print', tr('Print'), tr('The document could not be prepared for printing.'), false, false);
+				}
+			}
+		}
+
 		async function print(h) {
 			if (!h) {
 				return;
 			}
-			// iPhone/iPad as on a computer (1.2.3.19, Jo): Apple's share window offers "Print" only for
-			// PDFs and pictures, never for a clip (also not as a web page) – so this page prints itself
+			// iPhone/iPad (1.2.3.20, Jo): a web app on the home screen cannot print itself (1.2.3.19 tried:
+			// nothing happened), and Apple's share window prints only PDFs and pictures – the PDF made as
+			// the list opened (a clip as a PDF, see clipPdf) goes to Apple's share window, right in the tap
+			if (IOS) {
+				printApple(h);
+				return;
+			}
 			if (primed && primed.pr && primed.k === keyOf(h) && primed.pr.ok()) {
 				// laid out ahead (Cmd/Ctrl+P, or the share list): the dialog at once – laid out again after
 				const pr = primed.pr;

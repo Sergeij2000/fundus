@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.20 — 2026-12-13
+
+- iPhone/iPad, Print (Jo's test of 1.2.3.19: nothing happened): a web app on the home screen cannot print itself – iOS ignores the page's print command there (Safari prints). Apple's share window prints PDFs and pictures only. Now "Print" makes a clip a PDF (headings, text with bold/italic/colour/links, quotes, lists, code, tables, pictures; its own simple A4 layout) as the share list opens and hands it to Apple's share window – choose "Print" there. PDFs and pictures go to the share window as they are (as up to 1.2.3.16). Not ready yet: the row turns gold ("Print now"), the next tap shares. New third-party part: jsPDF 4.2.1 (MIT, js/jspdf/, loaded only for this; THIRD-PARTY.md).
+- Print or share as a web page right after opening a clip gave an empty page: MiniMark was asked before it showed the document. The app and the Fundus page now wait for MiniMark's "ready" of that document.
+- Checks: 'iosprint' – Print hands a PDF to the share window, the PDF holds the clip's text (read back with PDF.js), the page does not print itself; 'printearly' – Print at once after opening prints the clip's text (both fail on 1.2.3.19). Help updated (de/en).
+
 ## 1.2.3.19 — 2026-12-13
 
 - iPhone/iPad (Jo's test of 1.2.3.18): "Print" in the share list now opens Apple's print window with the document itself, as on a computer. Before it opened Apple's share window, which offers "Print" only for PDFs and pictures – never for a clip, not even as a web page. A clip is laid out in Fundus' own page as the list opens; where it is not ready yet the row turns gold ("Print now") and the next tap prints. Cmd+P on an iPad keyboard goes the same way. "Share, save, print …" is unchanged (Apple's share window, a clip as a web page). Help updated.

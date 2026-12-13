@@ -9,6 +9,7 @@ texts are in the files named below. All are compatible with the AGPL-3.0-or-late
 | Component | Where | Licence | Licence text |
 |---|---|---|---|
 | PDF.js (Mozilla) 4.10.38 – modified: `pdf.mjs` notes where each letter is drawn (marked "Fundus") | `js/pdfjs/` | Apache-2.0 | `js/pdfjs/LICENSE.txt` |
+| jsPDF 4.2.1 – makes a clip a PDF for printing on iPhone/iPad (loaded only then) | `js/jspdf/` | MIT | `js/jspdf/LICENSE.txt` |
 
 ## In MiniMark (the editor shipped in `minimark/`, by the same author, AGPL-3.0-or-later)
 

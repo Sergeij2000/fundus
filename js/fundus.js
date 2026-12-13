@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.19';
+	const VERSION = '1.2.3.20';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -932,7 +932,20 @@
 			};
 			const t = setTimeout(() => end(reject, new Error('timeout')), 60000);
 			window.addEventListener('message', on);
-			f.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+			// only once MiniMark shows the document (its "ready"); another one opened meanwhile: none
+			const load = mmState.load;
+			const ask = () => {
+				if (mmState.load !== load || mmFrame() !== f) {
+					end(reject, new Error('changed'));
+					return;
+				}
+				f.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+			};
+			if (mmState.readyLoad === load) {
+				ask();
+			} else {
+				(mmState.readyWait = mmState.readyWait || []).push(ask);
+			}
 		});
 	}
 
@@ -1703,6 +1716,7 @@
 
 	function mmLoad(url, name, id, path) {
 		mmState.id = id || 0;
+		mmState.load = (mmState.load || 0) + 1;   // each document shown: its own "ready" (1.2.3.20)
 		// the file shown, for the share menu (from the list; a moved file keeps its new place)
 		if (!mmState.hit || mmState.hit.fileId !== id) {
 			mmState.hit = { fileId: id, name: String(path || '').split('/').pop(), path };
@@ -3164,6 +3178,12 @@
 			}
 			if (e.data.mmFundus.finish && mmState.bar && mmState.bar.finish) {
 				mmState.bar.finish();   // MiniMark's last steps after building
+			}
+			if (e.data.mmFundus.ready || typeof e.data.mmFundus.edit === 'boolean') {
+				// the document is shown (1.2.3.20): an export waiting for it goes now – asked right after
+				// opening, MiniMark gave an empty page (an empty printout or PDF)
+				mmState.readyLoad = mmState.load;
+				(mmState.readyWait || []).splice(0).forEach((go) => go());
 			}
 			if ((e.data.mmFundus.ready || typeof e.data.mmFundus.edit === 'boolean') && mmState.bar) {
 				mmState.bar.done();

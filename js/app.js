@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.19';
+	const VERSION = '1.2.3.20';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9505,6 +9505,10 @@
 			viewer.mmBar = null;
 		}
 		if (fin) {
+			// the document is shown (1.2.3.20): an export waiting for it goes now – asked right after
+			// opening, MiniMark gave an empty page (an empty printout, an empty PDF on the iPhone)
+			viewer.mmReadySeq = viewer.seq;
+			mmReadyWait.splice(0).forEach((go) => go());
 			// its place from now on: asked after each scroll of the reader (keep, for width changes)
 			keep.mm = null;
 			try {
@@ -10101,7 +10105,16 @@
 			return Promise.reject(new Error('no MiniMark'));
 		}
 		const id = 'x' + Date.now() + Math.random().toString(36).slice(2, 7);
+		const seq = viewer.seq;
 		return new Promise((resolve, reject) => {
+			// only once MiniMark shows the document (its "ready"); another document opened meanwhile: none
+			const ask = () => {
+				if (viewer.seq !== seq || mmFrame() !== fr) {
+					reject(new Error('changed'));
+					return;
+				}
+				fr.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+			};
 			const t = setTimeout(() => {
 				mmExports.delete(id);
 				reject(new Error('timeout'));
@@ -10115,9 +10128,14 @@
 					reject(new Error(m.error || 'failed'));
 				}
 			});
-			fr.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+			if (viewer.mmReadySeq === seq) {
+				ask();
+			} else {
+				mmReadyWait.push(ask);
+			}
 		});
 	}
+	const mmReadyWait = [];
 
 	// ---------------------------------------------------------------- init
 
