@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.23 — 2026-12-13
+
+- Print in Safari (Jo: a clip opened and printed at once – Safari asked "This website is trying to print"): only the page laid out after the tap may print, and Safari allows that only right from a tap – Fundus turns the row gold ("Print now") for Safari and prints on the next tap. Safari was known by the word "Safari" in its identifier; without it (an app placed in the Dock …) it was taken for Chrome, and the page printed by itself once laid out. Now Safari's engine (WebKit) decides. Measuring aid: each print notes in the size log (long press on the version line) whether it came right from a tap and whether Safari was known.
+- The clip PDF (iPhone/iPad): words of the same look go onto the page in one piece – copied or searched text keeps its spaces ("TobiasWagner" in Jo's PDF). Its links work in the PDF itself (saved in Files); a printout cannot keep them – Jo's PDF was iOS's print, which turns links into text.
+- Check 'printtap': Safari's engine without its name prints only on the tap on "Print now" (fails on 1.2.3.22).
+
 ## 1.2.3.22 — 2026-12-13
 
 - Embedded pieces behind a consent box (Jo: the Instagram note in a Spiegel clip linked to the article, not the post): Spiegel keeps the post in a <template> beside the box, filled only after consent – Fundus+ dropped it as clutter before the page left the browser, so the server never saw the address (YouTube in that layout too). Fundus+ now notes the address of an embedded post (Instagram permalink first; YouTube, X, TikTok, Vimeo … as the server knows them) and a video's title on the element around it before tidying up; the server's note takes them from there. The services' tracking parts (utm_…, ig_rid, si …) are left out of the link. Fundus+ must be set up again (bookmarklet changed). Help mentions Instagram.

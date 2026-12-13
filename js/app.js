@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.22';
+	const VERSION = '1.2.3.23';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10132,6 +10132,7 @@
 				internalUrl: (h) => location.origin + D.root + '/index.php/f/' + h.fileId,
 				// the clip as it is shown (with unsaved changes), from the open MiniMark
 				exportPage: () => mmExportHtml(),
+				log: (t) => sizeLog(t),   // measuring aids of the share list (1.2.3.23)
 				canPage: () => !!mmFrame(),   // only for a document MiniMark shows right now
 				convert: collect && D.minimark ? (file, folder) => collect.open({ file, folder }) : null,
 				// MiniMark alone in a browser tab (the app: Safari); with unsaved changes first save them here

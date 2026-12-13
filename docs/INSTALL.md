@@ -662,4 +662,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.3.22
+Stand: 1.2.3.23

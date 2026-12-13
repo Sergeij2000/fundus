@@ -64,6 +64,11 @@
 	// "This website is trying to print" first
 	const SAFARI = /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent);
 	const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	// Safari's engine, also where the name "Safari" is missing (an app placed in the Dock …; 1.2.3.23, Jo: Safari asked
+	// "This website is trying to print" – the page printed by itself once laid out, as only Chrome may):
+	// it prints only right from a tap
+	const WEBKIT = /AppleWebKit/i.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Android|Firefox|FxiOS/i.test(navigator.userAgent);
+	const TAP_PRINT = SAFARI || IOS || WEBKIT;
 
 	/* Icons of the entries (24 × 24, drawn with the text colour) */
 	const ICON = {
@@ -1071,6 +1076,11 @@
 				drop,
 				ok: () => host.isConnected,
 				print() {
+					// measuring aid (1.2.3.23): in the size log – right from a tap? Safari's engine known?
+					if (o.log) {
+						const ua = navigator.userActivation;
+						o.log('print: ' + (ua ? (ua.isActive ? 'right from a tap' : 'NOT from a tap') : 'tap unknown') + ', ' + (TAP_PRINT ? 'Safari/WebKit' : 'other browser') + (SAFARI ? '' : ' (no "Safari" in the name)'));
+					}
 					const after = () => {
 						window.removeEventListener('afterprint', after);
 						setTimeout(drop, 500);
@@ -1254,19 +1264,30 @@
 						return;
 					}
 					room(lh);
-					let cx = x;
+					// words of the same look in one piece (1.2.3.23): copied or searched text keeps its spaces
+					const same = (a, c) => a.b === c.b && a.i === c.i && a.mono === c.mono && a.link === c.link && a.strike === c.strike && String(a.col) === String(c.col);
+					const runs = [];
 					line.forEach((w) => {
+						const last = runs[runs.length - 1];
+						if (last && same(last, w)) {
+							last.t += w.t;
+						} else {
+							runs.push({ ...w });
+						}
+					});
+					let cx = x;
+					runs.forEach((w) => {
 						fontFor(w);
 						pdf.setFontSize(size);
 						const col = w.link ? [26, 95, 180] : w.col || (opt && opt.col) || [20, 20, 20];
 						pdf.setTextColor(col[0], col[1], col[2]);
 						const ww = pdf.getTextWidth(w.t);
-						if (w.link && w.t !== ' ') {
+						if (w.link && w.t.trim()) {
 							pdf.textWithLink(w.t, cx, y + size, { url: w.link });
 						} else {
 							pdf.text(w.t, cx, y + size);
 						}
-						if (w.strike && w.t !== ' ') {
+						if (w.strike && w.t.trim()) {
 							pdf.setDrawColor(col[0], col[1], col[2]);
 							pdf.line(cx, y + size * 0.68, cx + ww, y + size * 0.68);
 						}
@@ -1575,7 +1596,7 @@
 				if (st.prep && !st.prep.print) {
 					// being laid out: printed when ready (Chrome, Edge), or the row turns gold (Safari)
 					st.prep.wantPrint = () => {
-						if (SAFARI || IOS) {
+						if (TAP_PRINT) {
 							row('print', tr('Print now'), h.name, true, false);
 						} else {
 							const pr = st.prep.print;
@@ -1608,7 +1629,7 @@
 				pr.drop();
 				return;
 			}
-			if (SAFARI || IOS) {
+			if (TAP_PRINT) {
 				// Safari, iPhone/iPad: only right from a tap – the next one prints
 				st.prep = st.prep || { file: null, print: null, want: null, wantPrint: null };
 				st.prep.print = pr;
