@@ -19,10 +19,33 @@
 	// also the table of search inputs ("?" in the search field, 1.1.1.101)
 	const OPEN = '.fa-sheet-wrap:not([hidden]), #fundus dialog[open], .fa-syntax:not([hidden]), .fundus-syntax:not([hidden])';
 
-	/** The topmost open sheet or dialog (the last one in the page), or null. */
-	function top() {
-		const all = document.querySelectorAll(OPEN);
-		return all.length ? all[all.length - 1] : null;
+	/** z-index of an open sheet as stacked on the page (auto counts as 0). */
+	function layer(el) {
+		const z = parseInt(getComputedStyle(el).zIndex, 10);
+		return isNaN(z) ? 0 : z;
+	}
+
+	/**
+	 * The topmost open sheet or dialog, or null. With a target: the open sheet that holds it –
+	 * only what is on top can be touched (1.2.3.18, Jo: the folder chooser over the collect sheet
+	 * did not scroll – the collect sheet comes later in the page and was taken as "on top").
+	 * Otherwise the one stacked highest; equal height: the later one in the page.
+	 */
+	function top(target) {
+		const all = Array.from(document.querySelectorAll(OPEN));
+		if (!all.length) {
+			return null;
+		}
+		const n = target && (target.nodeType === 1 ? target : target.parentElement);
+		if (n) {
+			// innermost first: a sheet inside another open one wins
+			for (let i = all.length - 1; i >= 0; i--) {
+				if (all[i].contains(n) && !all.some((o) => o !== all[i] && all[i].contains(o) && o.contains(n))) {
+					return all[i];
+				}
+			}
+		}
+		return all.reduce((a, b) => (layer(b) >= layer(a) ? b : a));
 	}
 
 	function update() {
@@ -63,7 +86,13 @@
 		if (document.body.classList.contains('fa-split') && e.target && e.target.closest && e.target.closest('#fa-viewer, #fa-split-empty')) {
 			return;
 		}
-		const sheet = top();
+		// a window of someone else on top (Nextcloud's folder picker over the collect dialog,
+		// 1.2.3.18): its own lists scroll – it is not the page behind
+		if (e.target && e.target.closest && !e.target.closest(OPEN)
+			&& e.target.closest('[role="dialog"], .modal-mask, .oc-dialog, dialog[open]')) {
+			return;
+		}
+		const sheet = top(e.target);
 		if (sheet && e.cancelable && !canScroll(e.target, sheet, dx, dy)) {
 			e.preventDefault();
 		}

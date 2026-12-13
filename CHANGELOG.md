@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.18 — 2026-12-13
+
+- Fix (Jo): the folder chooser opened from the collect sheet could not be scrolled – by finger, trackpad or wheel. The scroll lock (the list behind an open sheet stays still) took the sheet that comes last in the page for the one on top; the collect sheet comes after the folder chooser. Now the sheet the finger or pointer is in decides, else the one stacked highest – for every sheet or dialog over another one; on the Fundus page Nextcloud's own folder picker over the collect dialog scrolls too (it was stopped the same way). New checks 'folderscroll' and 'folderscrollnc', both failing on 1.2.3.17.
+- New way of working against regressions:
+  - tests/BESTAETIGT.md: every function Jo confirmed, with device, version and the check that guards it.
+  - tests/TESTPLAN.md: per version, what only a real device can show (iPhone/iPad, iOS windows, the server) – numbered, with steps and the expected result. The first one holds everything open since 1.2.3.10.
+  - The whole browser round runs before every delivery, in Chrome and in WebKit (Safari's engine): FUNDUS_ENGINE=chromium | webkit | both. Checks that need Chrome's devtools are skipped in WebKit and say so.
+  - Checks made steady: 'morph' notes each glide as it starts; 'collect' waits until the dialog is in place (a cold start in WebKit is slower); 'totop' scrolls directly where mobile WebKit has no mouse wheel, and allows the fewer frames of Safari's own smooth scrolling on Linux.
+- WebKit results only the device can settle show as OPEN (not FAIL) and stand in the test plan: the collect glide (fails in turn on this machine; confirmed on the iPhone in 1.2.3.13) and MiniMark back-to-top (the note's frame loads again after scrolling – test plan 1).
+
 ## 1.2.3.17 — 2026-12-13
 
 - Sign-in log: a window of its own over the settings, like the size log (Share, Close); closed, it stays closed. Before it hung at the bottom of the settings and was there again at every opening (1.2.3.16 only hid it until then).
