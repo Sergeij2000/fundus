@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.25';
+	const VERSION = '1.2.3.26';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3626,7 +3626,10 @@
 		listMove.want = 'in';   // the next list slides in from the right (1.1.3.5)
 		nav.stack.push({ ...f });
 		nav.pos.push(listPos());
-		nav.snap.push(listSnap());
+		const sn = listSnap();
+		nav.snap.push(sn);
+		// measuring aid (1.2.3.26): kept for Back, or why not
+		sizeLog('deeper: list ' + (sn ? 'kept (' + sn.rows.length + ' rows' + (st.searching ? ', more loading' : '') + ')' : 'NOT kept (' + (st.shownKey !== lastKey() ? 'another list shown' : 'empty') + ')'));
 	}
 	/*
 	 * The list as it stands, kept for Back (1.1.1.7, Jo: going back took seconds): its rows (with
@@ -3634,7 +3637,10 @@
 	 * nothing is asked of the server.
 	 */
 	function listSnap() {
-		if (st.shownKey !== lastKey() || st.searching) {
+		// the rows shown are this search's – also while more of it is still loading (1.2.3.26, Jo: Back
+		// showed a black list for seconds – a long list was loading its next rows, nothing was kept, and
+		// Back had to wait for the server); the answer on its way is dropped by the next search
+		if (st.shownKey !== lastKey() || !$('fa-results').children.length) {
 			return null;
 		}
 		return {

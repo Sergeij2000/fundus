@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.26 — 2026-12-13
+
+- Back to a list (Jo, video: iPad, "All" while music played – the player's cover opened the album; swiping back showed an empty black list for seconds, then the list came): the list is kept for Back when one goes deeper (folder, album, the player's cover), so that Back shows it at once – but it was kept only while no search ran. A long list loading its next rows (seconds on the server) was not kept, and Back had to wait for the server with the list out of sight. Now the rows shown are kept also while more of them are loading; the answer on its way is dropped, the list loads on from where it stood. Measuring aid: the size log notes at each step deeper whether the list was kept ("deeper: list kept …" / "NOT kept …").
+- Check 'backkept': going deeper while the next rows of a long list are still loading – Back shows the list at once, the late answer leaves it whole (fails on 1.2.3.25).
+
 ## 1.2.3.25 — 2026-12-13
 
 - The Chrome extension is gone (Jo): "Manage Fundus+" (app and Fundus page) holds the bookmark and the iOS shortcut (the app also Android's share menu). Removed: its section, download and texts (de/en), the folder extension/ and its download address, its outdated hint and the closing of its window, its fingerprint in update_fundus.sh and make_release.sh, the help's entry, INSTALL and the GitHub README. A page sent by a still installed old extension is taken like one from the bookmark. The bookmark and the iOS shortcut are unchanged.
