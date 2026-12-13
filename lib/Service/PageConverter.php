@@ -343,7 +343,7 @@ class PageConverter {
 		self::fallbackImages($doc);
 		self::imageTwins($doc);
 		self::embeddedTables($doc);
-		self::dropConsentBoxes($doc);
+		self::dropConsentBoxes($doc, $url);
 		if (!$full) {
 			self::dropPromoBanners($doc, $url);
 		}
@@ -935,8 +935,30 @@ class PageConverter {
 	 * … geladen"): what they hold is not in the page, a clip cannot show it. Embedded tables were
 	 * already put in their place. Also empty table rows (spacers) – they cut a Markdown table apart.
 	 */
-	private static function dropConsentBoxes(\DOMDocument $doc): void {
+	private static function dropConsentBoxes(\DOMDocument $doc, string $url = ''): void {
 		$xp = new \DOMXPath($doc);
+		// Recognised by their wording (1.2.3.11, Jo: Spiegel's "Empfohlener externer Inhalt" came into the
+		// clip as plain text, as if it were part of the article): the smallest part holding the heading
+		// and the consent sentence
+		$heads = '/^\s*(Empfohlener (externer|redaktioneller) Inhalt|Externer Inhalt|Recommended (external|editorial) content)\s*$/iu';
+		$consent = '/einverstanden, dass|Zustimmung jederzeit|externe Inhalte angezeigt|I agree|consent to/iu';
+		foreach (iterator_to_array($xp->query('//text()[contains(., "mpfohlener") or contains(., "xterner Inhalt") or contains(., "ecommended")]') ?: []) as $t) {
+			if (!preg_match($heads, $t->nodeValue ?? '')) {
+				continue;
+			}
+			for ($e = $t->parentNode; $e instanceof \DOMElement && strtolower($e->tagName) !== 'body'; $e = $e->parentNode) {
+				$text = $e->textContent;
+				if (mb_strlen($text) > 1500) {
+					break;
+				}
+				if (preg_match($consent, $text)) {
+					if ($e->parentNode !== null) {
+						self::markEmbed($doc, $e, $url);
+					}
+					break;
+				}
+			}
+		}
 		$q = '//*[contains(local-name(), "opt-in") or contains(concat(" ", normalize-space(@class), " "), " opt-in ")'
 			. ' or contains(@class, "opt-in__") or contains(@class, "embed-consent") or contains(@class, "consent-box")]';
 		foreach (iterator_to_array($xp->query($q) ?: []) as $e) {
@@ -950,7 +972,7 @@ class PageConverter {
 					continue 2;
 				}
 			}
-			$e->parentNode->removeChild($e);
+			self::markEmbed($doc, $e, $url);
 		}
 		foreach (iterator_to_array($doc->getElementsByTagName('tr')) as $tr) {
 			/** @var \DOMElement $tr */
@@ -958,6 +980,60 @@ class PageConverter {
 				$tr->parentNode?->removeChild($tr);
 			}
 		}
+	}
+
+	/**
+	 * A consent box in place of an embedded piece (a video, a post) becomes a short note in the clip
+	 * (1.2.3.11): what it was, from where, and a link to it – the piece itself is not in the page:
+	 * "> **Externer Inhalt: YouTube** – nicht im Clip enthalten. [Im Original ansehen](…)". The link is the
+	 * embedded piece's own address when the box carries one (any attribute, a template), else the article.
+	 */
+	private static function markEmbed(\DOMDocument $doc, \DOMElement $e, string $url): void {
+		$text = trim(preg_replace('/\s+/u', ' ', $e->textContent) ?? '');
+		// the wrappers around nothing but the box go with it: the note stands among the paragraphs
+		// (a lone note in an empty wrapper is taken for page furniture and left out of the clip)
+		for ($p = $e->parentNode; $p instanceof \DOMElement && !in_array(strtolower($p->tagName), ['body', 'article', 'main'], true)
+			&& trim(preg_replace('/\s+/u', ' ', $p->textContent) ?? '') === $text; $p = $p->parentNode) {
+			$e = $p;
+		}
+		$de = (bool)preg_match('/[äöüß]|Inhalt|Zustimmung|einverstanden/iu', $text);
+		$from = '';
+		if (preg_match('/(?:Inhalt|content)\s+(?:von|from)\s+([A-Z][\w.+-]*(?:\s[A-Z][\w.+-]*)?)/u', $text, $m)) {
+			$from = rtrim($m[1], '.,');
+		}
+		// the piece's own address, if the box carries it somewhere (not the privacy page or a consent link)
+		$link = '';
+		$html = $doc->saveHTML($e) ?: '';
+		if (preg_match_all('#https?:(?:\\\\?/){2}[^\s"\'<>\\\\]+#i', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $all)) {
+			foreach ($all[0] as $u) {
+				$u = str_replace('\\/', '/', $u);
+				if (preg_match('#(youtube(-nocookie)?\.com/(embed/|watch|shorts/)|youtu\.be/|vimeo\.com/|twitter\.com/|//x\.com/|instagram\.com/|tiktok\.com/|facebook\.com/|spotify\.com/|soundcloud\.com/|bsky\.app/|mastodon|datawrapper\.de|datawrapper\.dwcdn|flourish\.studio|podigee|apple\.com/.*podcast)#i', $u)
+					&& !preg_match('#datenschutz|privacy|/consent|cookie-?(policy|richtlinie|hinweis)#i', $u)) {
+					$link = preg_replace('#youtube(-nocookie)?\.com/embed/([\w-]+).*#i', 'youtube.com/watch?v=$2', $u) ?? $u;
+					if ($from === '' && preg_match('#//(?:www\.)?([a-z0-9-]+)\.#i', $link, $h)) {
+						$from = ['youtube' => 'YouTube', 'youtu' => 'YouTube', 'twitter' => 'X', 'x' => 'X', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'vimeo' => 'Vimeo',
+							'facebook' => 'Facebook', 'spotify' => 'Spotify', 'soundcloud' => 'SoundCloud', 'bsky' => 'Bluesky', 'datawrapper' => 'Datawrapper'][strtolower($h[1])] ?? '';
+					}
+					break;
+				}
+			}
+		}
+		$q = $doc->createElement('blockquote');
+		$pEl = $doc->createElement('p');
+		$st = $doc->createElement('strong');
+		$st->appendChild($doc->createTextNode(($de ? 'Externer Inhalt' : 'External content') . ($from !== '' ? ': ' . $from : '')));
+		$pEl->appendChild($st);
+		$pEl->appendChild($doc->createTextNode($de ? ' – nicht im Clip enthalten. ' : ' – not in the clip. '));
+		$target = $link !== '' ? $link : $url;
+		if ($target !== '') {
+			$a = $doc->createElement('a');
+			$a->setAttribute('href', $target);
+			$a->appendChild($doc->createTextNode($de ? ($link !== '' ? 'Im Original ansehen' : 'Im Artikel ansehen') : ($link !== '' ? 'View the original' : 'View in the article')));
+			$pEl->appendChild($a);
+		}
+		$q->appendChild($pEl);
+		$q->setAttribute('data-fundus-embed', '1');
+		$e->parentNode?->replaceChild($q, $e);
 	}
 
 	/**

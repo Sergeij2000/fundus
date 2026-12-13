@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.11 — 2026-12-13
+
+- Clips: a consent box in place of an embedded piece ("Empfohlener externer Inhalt" on Spiegel, "Empfohlener redaktioneller Inhalt" …) becomes one short note: "> **Externer Inhalt: YouTube** – nicht im Clip enthalten. [Im Original ansehen](…)" – the link is the piece's own address when the box carries it, else the article. Found by its wording (heading + consent sentence) and, as before, by its class; boxes found by class were dropped without a word until now.
+- Help: clips – quotes in bold, embedded content as a note.
+- Checks: server 'embed_consent.php' (fails on 1.2.3.10).
+
 ## 1.2.3.10 — 2026-12-13
 
 - Server: `sudo fundus-update` installs the waiting version without ntfy (deploy service 10) – the same checks as the button, progress in the terminal; `--check` only tells. The button afterwards says "already installed". The deploy service takes up a newer version of itself when it starts (also after a Fundus update installed by hand).
