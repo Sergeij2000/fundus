@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.12 — 2026-12-13
+
+- Fundus+: after gliding in, the dialog no longer drops and rises once more – the sheets' own short lift stayed switched off only for the glide and then played a second time.
+- Clips (Spiegel, checked with a real article): the embedded video sits beside the consent box in the same section – the note now covers the whole section, links to the video and names it ("> **Externer Inhalt: YouTube** – „…“ – nicht im Clip enthalten. [Im Original ansehen](…)"). Before, the note was left out of the clip.
+- Checks: 'glide' (no second lift), 'embed_consent.php' (Spiegel's real layout). Both fail on 1.2.3.11.
+
 ## 1.2.3.11 — 2026-12-13
 
 - Clips: a consent box in place of an embedded piece ("Empfohlener externer Inhalt" on Spiegel, "Empfohlener redaktioneller Inhalt" …) becomes one short note: "> **Externer Inhalt: YouTube** – nicht im Clip enthalten. [Im Original ansehen](…)" – the link is the piece's own address when the box carries it, else the article. Found by its wording (heading + consent sentence) and, as before, by its class; boxes found by class were dropped without a word until now.

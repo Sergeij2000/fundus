@@ -992,8 +992,21 @@ class PageConverter {
 		$text = trim(preg_replace('/\s+/u', ' ', $e->textContent) ?? '');
 		// the wrappers around nothing but the box go with it: the note stands among the paragraphs
 		// (a lone note in an empty wrapper is taken for page furniture and left out of the clip)
+		// – also the parts of the embed beside it (Spiegel: the video in a <template>, a hidden "revoke" line):
+		// visible text only a little more, no paragraph of the article
+		$vis = static function (\DOMElement $n): int {
+			$t = $n->textContent;
+			foreach (['style', 'script', 'template', 'noscript'] as $tag) {
+				foreach ($n->getElementsByTagName($tag) as $x) {
+					$t = str_replace($x->textContent, '', $t);
+				}
+			}
+			return mb_strlen(trim(preg_replace('/\s+/u', ' ', $t) ?? ''));
+		};
+		$own = $vis($e);
 		for ($p = $e->parentNode; $p instanceof \DOMElement && !in_array(strtolower($p->tagName), ['body', 'article', 'main'], true)
-			&& trim(preg_replace('/\s+/u', ' ', $p->textContent) ?? '') === $text; $p = $p->parentNode) {
+			&& $p->getElementsByTagName('p')->length === $e->getElementsByTagName('p')->length
+			&& $p->getElementsByTagName('h2')->length === $e->getElementsByTagName('h2')->length && $vis($p) <= $own + 400; $p = $p->parentNode) {
 			$e = $p;
 		}
 		$de = (bool)preg_match('/[äöüß]|Inhalt|Zustimmung|einverstanden/iu', $text);
@@ -1018,11 +1031,22 @@ class PageConverter {
 				}
 			}
 		}
+		// the piece's own title (Spiegel: the video's frame carries it)
+		$title = '';
+		foreach ($e->getElementsByTagName('iframe') as $f) {
+			$title = trim(preg_replace('/\s+/u', ' ', $f->getAttribute('title')) ?? '');
+			if ($title !== '') {
+				break;
+			}
+		}
 		$q = $doc->createElement('blockquote');
 		$pEl = $doc->createElement('p');
 		$st = $doc->createElement('strong');
 		$st->appendChild($doc->createTextNode(($de ? 'Externer Inhalt' : 'External content') . ($from !== '' ? ': ' . $from : '')));
 		$pEl->appendChild($st);
+		if ($title !== '') {
+			$pEl->appendChild($doc->createTextNode($de ? ' – „' . $title . '“' : ' – “' . $title . '”'));
+		}
 		$pEl->appendChild($doc->createTextNode($de ? ' – nicht im Clip enthalten. ' : ' – not in the clip. '));
 		$target = $link !== '' ? $link : $url;
 		if ($target !== '') {

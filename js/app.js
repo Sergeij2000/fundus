@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.11';
+	const VERSION = '1.2.3.12';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5981,6 +5981,10 @@
 				}
 				if (m.target.hidden && m.oldValue === null) {
 					sheetGhost(m.target);
+					const sh = m.target.querySelector('.fa-sheet');
+					if (sh && sh.style.animation === 'none') {
+						sh.style.animation = '';   // hidden now: the next opening in the app lifts in as usual
+					}
 				} else if (!m.target.hidden && m.oldValue !== null && sheetFull()) {
 					sheetSlideIn(m.target);
 				}
@@ -6007,10 +6011,9 @@
 		sh.style.transform = 'translateY(100%)';
 		requestAnimationFrame(() => requestAnimationFrame(() => {
 			sh.style.transform = '';
-			sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: SHEET_FULL_MS, easing: 'cubic-bezier(.22, .8, .24, 1)' })
-				.finished.catch(() => {}).then(() => {
-					sh.style.animation = '';
-				});
+			// the sheets' own short lift (CSS) stays off while it is open: switched on again it would play a
+			// second time (1.2.3.11, Jo: after gliding in, the dialog dropped and rose once more)
+			sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: SHEET_FULL_MS, easing: 'cubic-bezier(.22, .8, .24, 1)' });
 		}));
 	}
 	function sheetGhost(w) {
