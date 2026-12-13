@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.14 — 2026-12-13
+
+- Collect: "Collect" tapped while the folder for the site is still being looked up on the server now waits for it (at most 4 s). Before, the clip went to the first guess ("/Fundus/spiegel") instead of the folder in use ("/Dokumente/SPIEGEL") – on the iPhone, where the answer comes later, every time.
+- Build: a change of the page code the iOS shortcut carries (js/bookmarklet.js) is noticed – the ntfy message says that the shortcut has to be signed on a Mac (1.2.3.13 came without that note).
+- Checks: 'folderwait' (fails on 1.2.3.13).
+
 ## 1.2.3.13 — 2026-12-13
 
 - Clips: highlighted quotes keep their colour (Spiegel's red). Fundus+ (bookmark, Chrome extension, iOS shortcut) reads the colour of short quote-like parts from the page as shown – it is only in the page's style sheet – and marks the copy; the server writes the quote as "> **<span style="color:#…">…</span>**", which MiniMark shows. Only clearly coloured text (not black, grey, white).

@@ -85,7 +85,8 @@ I_SIZE="$(sed -n 's/^SIZE=//p' <<<"$BUILD")"
 [ -s "$INST" ] || die "no installer"
 
 # --- shortcut: did its sources change since the last package? -------------------------------------
-fp_sc() { { sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$ROOT/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$ROOT/tools/make_shortcut.php" 2>/dev/null; } | sha256sum | cut -c1-12; }
+# (1.2.3.13: the page code the shortcut carries – js/bookmarklet.js – counts too; a change there went unnoticed)
+fp_sc() { { sed -n -e '/function shortcutSource/,/^\t}/p' -e '/function plist/,$p' "$ROOT/lib/Service/Shortcut.php" 2>/dev/null; grep -v 'Version' "$ROOT/tools/make_shortcut.php" 2>/dev/null; cat "$ROOT/js/bookmarklet.js" 2>/dev/null; } | sha256sum | cut -c1-12; }
 SC_FP="$(fp_sc)"
 git -C "$REPO" fetch -q origin 2>/dev/null || true
 SC_OLD="$(cd "$REPO" && git show origin/deploy:manifest.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("shortcut_fp",""))' 2>/dev/null || true)"

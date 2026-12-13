@@ -2953,6 +2953,7 @@
 			if (!force && Date.now() - st.loaded < 30000) {
 				return;
 			}
+			st.foldersBusy = true;   // submit waits for it (1.2.3.14)
 			try {
 				const r = await o.request('GET', '/api/collect/folders');
 				st.folders = Array.isArray(r.folders) ? r.folders : [];
@@ -2962,6 +2963,7 @@
 			} catch (e) {
 				setMsg(tr('The folders could not be loaded: {err}', { err: e.message }), true);
 			}
+			st.foldersBusy = false;
 			['page', 'full'].forEach((k) => {
 				kindOpt[k].disabled = !st.pageOk;
 				kindOpt[k].title = st.pageOk ? '' : tr('Saving web pages is not available on this server.');
@@ -3033,6 +3035,7 @@
 				return;
 			}
 			// a folder of that name not used lately (in any spelling, e.g. "Spiegel", "FAZ"): that one
+			st.suggesting = seq;
 			o.request('GET', '/api/search?q=' + encodeURIComponent(name) + '&type=folder&limit=30').then((r) => {
 				if (seq !== siteSeq || !st.folderAuto) {
 					return;
@@ -3044,6 +3047,10 @@
 				}
 			}).catch(() => {
 				// the suggestion stays
+			}).finally(() => {
+				if (st.suggesting === seq) {
+					st.suggesting = 0;
+				}
 			});
 		}
 
@@ -3692,10 +3699,21 @@
 				close(true);
 				return;
 			}
-			if (st.busy) {
+			if (st.busy || st.waiting) {
 				return;
 			}
 			hideList();
+			// The folder the address suggests may still be looked up on the server (1.2.3.14, Jo: on the
+			// iPhone "Collect" was tapped before the answer – the clip went to "/Fundus/spiegel" instead of
+			// the "/Dokumente/SPIEGEL" in use): waited for, at most 4 s, while the folder is the suggested one
+			if (st.folderAuto && (st.foldersBusy || st.suggesting)) {
+				st.waiting = true;
+				const t0 = Date.now();
+				while (st.folderAuto && (st.foldersBusy || st.suggesting) && Date.now() - t0 < 4000) {
+					await new Promise((r) => setTimeout(r, 50));
+				}
+				st.waiting = false;
+			}
 			const folder = mInput.value.trim();
 			if (!folder) {
 				setMsg(tr('Please choose a folder.'), true);
