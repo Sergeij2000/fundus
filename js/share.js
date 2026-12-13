@@ -151,7 +151,9 @@
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
 				when: (h) => !IOS && !webOnly(h) && (!isMail(h) || !!o.mailPage), go: shareSave },
 			{ id: 'print', main: 'Print', sub: 'The document itself, page by page',
-				when: (h) => !IOS && canPrint(h), go: () => print(st.h) },
+				// iPhone/iPad too (1.2.3.17, Jo): Apple's share window offers no "Print" for a clip (a web page)
+				// any more – printing was gone there; now its own entry, as on a computer
+				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
 			{ id: 'tab', main: 'Open in its own browser tab', sub: 'MiniMark on its own, with all its menus',
@@ -530,7 +532,7 @@
 			if (P.want) {
 				P.want(file);
 			}
-			if (!IOS && canPrint(h) && !rows.print.b.hidden && !(primed && primed.k === keyOf(h))) {
+			if (canPrint(h) && !rows.print.b.hidden && !(primed && primed.k === keyOf(h))) {
 				preparePrint(h, seq, file, P);
 			}
 		}

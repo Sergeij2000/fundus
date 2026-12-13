@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.17 — 2026-12-13
+
+- Sign-in log: a window of its own over the settings, like the size log (Share, Close); closed, it stays closed. Before it hung at the bottom of the settings and was there again at every opening (1.2.3.16 only hid it until then).
+- iPhone/iPad: the share list has its own "Print" entry again, as on a computer – Apple's share window offered no "Print" for a clip (a web page). Help updated.
+- Checks: 'authlog', 'iosprint' (both fail on 1.2.3.16).
+
 ## 1.2.3.16 — 2026-12-13
 
 - Sign-in log (measuring aid in the settings): the same two buttons as the size log's window – "Share" and "Close" (closes the settings), same look and order.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.16';
+	const VERSION = '1.2.3.17';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -215,33 +215,28 @@
 			// private mode: no log
 		}
 	}
+	/*
+	 * The sign-in log (five taps on the version line): a window of its own over the settings, like the
+	 * size log – Share and Close; closed, it stays closed (1.2.3.17, Jo: it hung at the bottom of the
+	 * settings and was there again at every opening until five more taps).
+	 */
 	function authLogShow() {
-		const pre = $('fa-authlog');
-		if (!pre) {
-			return;
+		let l = [];
+		try {
+			l = JSON.parse(localStorage.getItem(AUTHLOG) || '[]');
+		} catch (e) {
+			l = [];
 		}
-		pre.hidden = !mmDiag();
-		// shared like the size log (1.2.3.15, Jo): with version and browser on top
-		const btns = $('fa-authlog-btns');
-		if (btns) {
-			btns.hidden = pre.hidden;
-			if (!btns.fxBound) {
-				btns.fxBound = true;
-				$('fa-authlog-share').addEventListener('click', () => shareLog(tr('Sign-in log'), 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n'
-					+ location.hostname + ' · ' + (D.uid || '–') + '\n\n' + $('fa-authlog').textContent));
-				$('fa-authlog-close').addEventListener('click', () => closeSheet('fa-acct'));
-			}
-		}
-		if (!pre.hidden) {
-			let l = [];
-			try {
-				l = JSON.parse(localStorage.getItem(AUTHLOG) || '[]');
-			} catch (e) {
-				l = [];
-			}
-			pre.textContent = 'Sign-in log' + (deviceGet() ? ' · device password: yes' : ' · device password: no') + '\n'
-				+ (l.length ? l.slice().reverse().join('\n') : '–');
-		}
+		const text = 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n' + location.hostname + ' · ' + (D.uid || '–') + '\n\n'
+			+ 'device password: ' + (deviceGet() ? 'yes' : 'no') + '\n' + (l.length ? l.slice().reverse().join('\n') : '–');
+		askOpen({
+			title: tr('Sign-in log'),
+			text,
+			go: tr('Share'),
+			keep: tr('Close'),
+			log: true,
+			onGo: () => shareLog(tr('Sign-in log'), text),
+		});
 	}
 
 	/*
@@ -11233,7 +11228,6 @@
 			}
 			// "Settings", who is signed in below it (1.1.3.3, Jo: choice A)
 			whoFill($('fa-acct-who'));
-			authLogShow();
 			openSheet('fa-acct');
 		});
 		$('fa-acct').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-acct')));

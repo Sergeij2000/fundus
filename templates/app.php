@@ -311,12 +311,6 @@ html { background: #242424; }
 				<p class="fa-version">Fundus v<?php p($_['version']); ?><?php if (($_['mmVersion'] ?? '') !== '') { ?> · MiniMark v<?php p($_['mmVersion']); ?><?php } ?>
 					· <button id="fa-lic-open" type="button" class="fa-linkbtn"><?php p($tx('Licence information')); ?></button></p>
 			</div>
-			<pre id="fa-authlog" class="fa-authlog" hidden></pre>
-			<!-- the same two buttons as the size log's window (1.2.3.16, Jo): Share, Close -->
-			<div id="fa-authlog-btns" class="fa-authlog-btns" hidden>
-				<button id="fa-authlog-share" type="button" class="fa-secondary"><?php p($tx('Share')); ?></button>
-				<button id="fa-authlog-close" type="button" class="fa-primary"><?php p($tx('Close')); ?></button>
-			</div>
 		</div>
 	</section>
 </div>
