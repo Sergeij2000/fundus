@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.8 — 2026-12-13
+
+- Restarted inside an album: a back step to the list above is set up, so the back arrow leads out again.
+- Two columns, player at full width: pulling the gold tab inward (or tapping it) brings the list back like the full-width button; the touch no longer reaches the system's edge-swipe back.
+- Filter sheet: the saved filters sit on a softly tinted, rounded field so they stand out.
+- Checks: 'music' covers the tab pull/tap and the album restart (fail on 1.2.3.7).
+
 ## 1.2.3.7 — 2026-12-13
 
 - Two columns: hiding the list (viewer to full width) and showing it again glides – the viewer's edge moves, the list slides out at its side and back in.

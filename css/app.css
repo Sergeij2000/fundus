@@ -2534,6 +2534,9 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 #fa-collect .fa-backdrop { background: #000; }
 
 /* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
+/* 1.2.3.8 (Jo): the saved filters stand out a little from the rest of the sheet – the same soft field
+   colour and rounding as the rows in settings; the white pills stay readable on it, light and dark */
+#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: 12px; background: var(--fa-field); }
 #fa-presets-box h3:first-child { margin-top: 0; }
 .fa-preset { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #fa-ask-field { margin-top: 10px; }
@@ -2704,3 +2707,5 @@ input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user
 .fa-listdown { top: auto; bottom: calc(var(--fa-bottom) + 24px + 68px + 8px); }
 body.fa-mini-on .fa-listdown { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px + 8px); }
 body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }
+/* the tab of the list put aside: pulled by the finger, not scrolled (1.2.3.8) */
+body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.7';
+	const VERSION = '1.2.3.8';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2699,7 +2699,29 @@
 		let x0 = 0;
 		let moved = false;
 		let lastTap = 0;
+		// The list aside: the tab at the edge is pulled inwards (1.2.3.8, Jo: pulling it did nothing of
+		// ours – on the iPad the system's own "back" swipe from the screen's edge took over, went back
+		// through the history and left a black screen). Pulled a little way: the list comes back, as
+		// with the button. The touch is kept from the system.
+		let maxId = null;
+		let maxX0 = 0;
+		bar.addEventListener('touchstart', (e) => {
+			if (split.max) {
+				e.preventDefault();
+			}
+		}, { passive: false });
 		bar.addEventListener('pointerdown', (e) => {
+			if (split.max && !(e.pointerType === 'mouse' && e.button !== 0)) {
+				maxId = e.pointerId;
+				maxX0 = e.clientX;
+				try {
+					bar.setPointerCapture(maxId);
+				} catch (er) {
+					// moves still come while on the tab
+				}
+				e.preventDefault();
+				return;
+			}
 			if (split.max || (e.pointerType === 'mouse' && e.button !== 0)) {
 				return;
 			}
@@ -2716,6 +2738,14 @@
 			e.preventDefault();
 		});
 		bar.addEventListener('pointermove', (e) => {
+			if (e.pointerId === maxId) {
+				if ((split.right ? maxX0 - e.clientX : e.clientX - maxX0) > 24) {
+					maxId = null;
+					bar.maxPulled = Date.now();   // the click that follows does not put it aside again
+					splitMax(false);
+				}
+				return;
+			}
 			if (e.pointerId !== id) {
 				return;
 			}
@@ -2729,6 +2759,15 @@
 			splitLayout();
 		});
 		const end = (e) => {
+			if (e.pointerId === maxId) {
+				// a tap on the tab (the touch kept from the system brings no click): the list back too
+				maxId = null;
+				if (e.type === 'pointerup' && split.max) {
+					bar.maxPulled = Date.now();
+					splitMax(false);
+				}
+				return;
+			}
 			if (e.pointerId !== id) {
 				return;
 			}
@@ -2754,7 +2793,7 @@
 		bar.addEventListener('pointercancel', end);
 		// the list aside: a tap on the tab at the edge brings it back
 		bar.addEventListener('click', () => {
-			if (split.max) {
+			if (split.max && !(bar.maxPulled && Date.now() - bar.maxPulled < 600)) {
 				splitMax(false);
 			}
 		});
@@ -10486,6 +10525,17 @@
 		setTimeout(deviceEnsure, new URLSearchParams(location.search).get('collect') === '1' ? 0 : 4000);
 		$('fa-main').hidden = false;
 		load();
+		// Opened again inside an album (1.2.3.8, Jo: closed in an album, after the start there was no way
+		// back to the music list but another filter): the step before it is made again – the list without
+		// the album –, so the back arrow and Back lead out of it as before. Not for a folder: one chosen in
+		// the filter is no step (its chip clears it), and it must not get a back arrow.
+		if (album() && !new URLSearchParams(location.search).get('collect')) {
+			nav.stack.push({ ...f, album: '', albumName: '' });
+			nav.pos.push(null);
+			nav.snap.push(null);
+			history.pushState({ fa: 'folder' }, '');
+			updateBack();
+		}
 		// Last search term and filters come back when the app is opened again.
 		$('fa-q').value = f.q || '';
 		// a single "?": the table of search inputs instead of a search (1.1.1.100)
