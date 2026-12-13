@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.21 — 2026-12-13
+
+- List pictures (Jo: on the iPad clip pictures were sometimes missing after a start, until the next start): after a pause the sign-in is renewed as the app starts; a picture asked for in that moment was refused (the server saw no one signed in) and the list showed the stand-in for good – the searches try again, the pictures did not. Now a failed picture shows its stand-in at once and is asked for again after 1.5, 4 and 10 s; it takes its place when it comes. Clip pictures and music covers in the list (app and Fundus page), the player's cover and the mini player's cover. Each later success or final failure is noted in the sign-in log ("picture loaded on try …"), to confirm the cause on the device.
+- Check 'picretry': the first ask for every picture refused – all pictures are in the list a moment later (app and Fundus page; fails on 1.2.3.20).
+
 ## 1.2.3.20 — 2026-12-13
 
 - iPhone/iPad, Print (Jo's test of 1.2.3.19: nothing happened): a web app on the home screen cannot print itself – iOS ignores the page's print command there (Safari prints). Apple's share window prints PDFs and pictures only. Now "Print" makes a clip a PDF (headings, text with bold/italic/colour/links, quotes, lists, code, tables, pictures; its own simple A4 layout) as the share list opens and hands it to Apple's share window – choose "Print" there. PDFs and pictures go to the share window as they are (as up to 1.2.3.16). Not ready yet: the row turns gold ("Print now"), the next tap shares. New third-party part: jsPDF 4.2.1 (MIT, js/jspdf/, loaded only for this; THIRD-PARTY.md).

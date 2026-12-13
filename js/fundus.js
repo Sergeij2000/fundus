@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.20';
+	const VERSION = '1.2.3.21';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1333,6 +1333,43 @@
 		}
 	}
 
+	/*
+	 * A list picture that failed (1.2.3.20, as in the app): what stands in for it shows at once, the
+	 * picture is asked for again after 1.5, 4 and 10 s and takes its place when it comes – a picture
+	 * asked for while the sign-in was being renewed was refused and stayed missing.
+	 */
+	function listPic(img, fallback) {
+		img.addEventListener('error', () => {
+			if (img.fxRetrying || !img.isConnected) {
+				return;
+			}
+			img.fxRetrying = true;
+			const url = img.getAttribute('src') || '';
+			const fb = fallback();
+			img.replaceWith(fb);
+			let n = 0;
+			const again = () => {
+				if (n >= 3 || !url || /^(data|blob):/i.test(url)) {
+					return;
+				}
+				const k = ++n;
+				setTimeout(() => {
+					const t = new Image();
+					t.referrerPolicy = img.referrerPolicy || '';
+					t.onload = () => {
+						img.src = t.src;
+						if (fb.isConnected) {
+							fb.replaceWith(img);
+						}
+					};
+					t.onerror = again;
+					t.src = url + (url.includes('?') ? '&' : '?') + 'r=' + k;
+				}, [1500, 4000, 10000][k - 1]);
+			};
+			again();
+		});
+	}
+
 	function renderHit(h) {
 		const li = document.createElement('li');
 		li.className = 'fundus-hit';
@@ -1402,7 +1439,7 @@
 			img.alt = '';
 			img.loading = 'lazy';
 			img.src = window.OC.generateUrl('/apps/fundus/api/thumb') + '?id=' + (h.coverId || h.fileId) + '&s=240&v=' + h.mtime + 'a' + (h.cover || '');
-			img.addEventListener('error', () => img.replaceWith(badge));
+			listPic(img, () => badge);
 			a.appendChild(favBox(h, img));
 		} else if (h.type === 'clip') {
 			li.classList.add('fundus-hit-clip');
@@ -1414,7 +1451,7 @@
 				// first picture of the clip; one that stayed on the web straight from there
 				img.src = /^https?:\/\//i.test(h.thumb) ? h.thumb : window.OC.generateUrl('/apps/fundus/api/thumb') + '?id=' + h.fileId + '&v=' + h.mtime + 'h';
 				img.referrerPolicy = 'no-referrer';
-				img.addEventListener('error', () => img.replaceWith(miniPage(h, 'fundus-thumb')));
+				listPic(img, () => miniPage(h, 'fundus-thumb'));
 				a.appendChild(favBox(h, img));
 			} else {
 				a.appendChild(favBox(h, miniPage(h, 'fundus-thumb')));

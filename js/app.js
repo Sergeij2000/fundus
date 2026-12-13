@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.20';
+	const VERSION = '1.2.3.21';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1558,6 +1558,65 @@
 		$('fa-more').hidden = true;
 	}
 
+	/*
+	 * A picture of the server that failed (1.2.3.20, Jo: on the iPad clip pictures were sometimes
+	 * missing after a start, until the next start). After a pause the sign-in is renewed as the app
+	 * starts; a picture asked for in that moment is refused (the server sees no one signed in) – the
+	 * list's searches try again, the pictures did not. Now: what stands in for it shows at once, the
+	 * picture is asked for again after 1.5, 4 and 10 s and takes its place when it comes (noted in
+	 * the sign-in log). → the element that was put in its place, or null (gave up / nothing put).
+	 */
+	const PIC_RETRY = [1500, 4000, 10000];
+	function picRetry(img, stand) {
+		const url = img.getAttribute('src') || '';
+		if (!url || /^(data|blob):/i.test(url)) {
+			return;
+		}
+		let n = 0;
+		// another picture put in its place meanwhile (the mini player's next title): stop
+		const same = () => {
+			const now = img.getAttribute('src') || '';
+			return now === url || now.startsWith(url + (url.includes('?') ? '&' : '?') + 'r=');
+		};
+		const again = () => {
+			if (!same()) {
+				return;
+			}
+			if (n >= PIC_RETRY.length) {
+				authLog('picture not loaded after ' + n + ' more tries: ' + url.replace(/^.*\/api\//, '').slice(0, 40));
+				return;
+			}
+			const k = ++n;
+			setTimeout(() => {
+				const t = new Image();
+				t.referrerPolicy = img.referrerPolicy || '';
+				t.onload = () => {
+					if (!same()) {
+						return;
+					}
+					authLog('picture loaded on try ' + (k + 1) + ': ' + url.replace(/^.*\/api\//, '').slice(0, 40));
+					img.src = t.src;
+					stand.back(img);
+				};
+				t.onerror = again;
+				t.src = url + (url.includes('?') ? '&' : '?') + 'r=' + k;
+			}, PIC_RETRY[k - 1]);
+		};
+		again();
+	}
+	/** An <img> of the list: on failure `fallback()` in its place, and back when a later try loads. */
+	function listPic(img, fallback) {
+		img.addEventListener('error', () => {
+			if (img.fxRetrying || !img.isConnected) {
+				return;
+			}
+			img.fxRetrying = true;
+			const fb = fallback();
+			img.replaceWith(fb);
+			picRetry(img, { back: (im) => { if (fb.isConnected) fb.replaceWith(im); } });
+		});
+	}
+
 	/** Preview of a clip: its first picture, made by the server (the change time keeps it fresh). */
 	function clipThumbUrl(h) {
 		// a picture that stayed on the web: straight from there (the browser can show WebP)
@@ -1787,7 +1846,7 @@
 			img.alt = '';
 			img.loading = 'lazy';
 			img.src = coverUrl(h, 240);
-			img.addEventListener('error', () => img.replaceWith(badge));
+			listPic(img, () => badge);
 			b.appendChild(favBox(h, img));
 		} else if (h.type === 'album') {
 			b.appendChild(favBox(h, badge));
@@ -1800,7 +1859,7 @@
 				img.loading = 'lazy';
 				img.referrerPolicy = 'no-referrer';
 				img.src = clipThumbUrl(h);
-				img.addEventListener('error', () => img.replaceWith(miniPage(h, 'fa-thumb')));
+				listPic(img, () => miniPage(h, 'fa-thumb'));
 				b.appendChild(favBox(h, img));
 			} else {
 				b.appendChild(favBox(h, miniPage(h, 'fa-thumb')));
@@ -4991,7 +5050,14 @@
 			bar.querySelector('.fa-mini-close').addEventListener('click', musicClose);
 			const img = bar.querySelector('.fa-mini-cover img');
 			img.addEventListener('load', () => img.classList.add('fa-mini-has'));
-			img.addEventListener('error', () => img.classList.remove('fa-mini-has'));
+			img.addEventListener('error', () => {
+				img.classList.remove('fa-mini-has');
+				// tried again (1.2.3.20), unless another title's cover came meanwhile
+				const was = img.getAttribute('src');
+				if (was && !/[?&]r=\d/.test(was)) {
+					picRetry(img, { back: () => {} });
+				}
+			});
 			bar.hidden = true;   // comes in by sliding up, below
 			document.body.appendChild(bar);
 		}
@@ -8126,7 +8192,17 @@
 				cov.hidden = false;
 				viewer.lastCover = { key: albumOf(h), src: cov.src };
 			});
-			cov.addEventListener('error', () => cov.remove());
+			cov.addEventListener('error', () => {
+				if (cov.fxRetrying) {
+					return;
+				}
+				cov.fxRetrying = true;
+				const parent = cov.parentNode;
+				const next = cov.nextSibling;
+				cov.remove();
+				// tried again (1.2.3.20): back in its place when it comes, as long as this title is shown
+				picRetry(cov, { back: (im) => { if (parent && parent.isConnected && !im.isConnected) parent.insertBefore(im, next && next.parentNode === parent ? next : null); } });
+			});
 			const tags = document.createElement('div');
 			tags.className = 'fa-audio-tags';
 			// no waiting for the cover when paging (1.1.1.2): the list says there is one – asked for at
