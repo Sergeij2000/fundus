@@ -2171,7 +2171,8 @@ body.fa-mini-on .fa-fab { bottom: calc(var(--fa-bottom) + 24px + 66px); }
 
 /* The A–Z bar (1.1.1.4): a column on the right, gold letters jump, dots are letters without entries */
 .fa-az { position: fixed; right: calc(2px + env(safe-area-inset-right, 0px)); top: var(--fa-az-top, 160px);
-	bottom: calc(var(--fa-bottom) + 24px + 68px); max-height: 620px;   /* clear of the + button */
+	bottom: calc(var(--fa-bottom) + 24px + 68px);   /* clear of the + button; no upper limit any more (1.2.3.9, Jo: on the
+	   upright iPad and a tall window it stopped half-way – "squeezed, as if still in two columns") */
 	z-index: 6; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px;
 	background: color-mix(in srgb, var(--fa-card, #fff) 82%, transparent); touch-action: none; user-select: none;
 	-webkit-user-select: none; justify-content: space-between; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }

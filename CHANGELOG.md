@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.9 — 2026-12-13
+
+- A file read and closed in one column belongs to its list: once another list is shown, turning to two columns no longer opens it again (it lay over the music list after turning back). Same list: as before; restart in two columns: as before.
+- A–Z bar: no 620 px limit – it reaches down to the + button on tall screens (upright iPad, tall windows).
+- A list that must first come from the server (back out of an album after a restart, into a folder or album, back to the music's list) slides out at once instead of standing still and switching hard.
+- Two columns: a tap on the big player (not on a button, the bar or the star) brings back the list it plays from; the player stays.
+- Size log: the A–Z bar's on/off with its reason and how it is drawn (measuring aid: bar and page arrows missing now and then).
+- Checks: 'turnlist' (new), 'music' extended (player tap, back glide); musmock plays two minutes of silence. All fail on 1.2.3.8.
+
 ## 1.2.3.8 — 2026-12-13
 
 - Restarted inside an album: a back step to the list above is set up, so the back arrow leads out again.

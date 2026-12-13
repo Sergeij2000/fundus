@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.8';
+	const VERSION = '1.2.3.9';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1359,6 +1359,7 @@
 				listMove();   // the new rows come in softly (they are added below, before the next paint)
 			} else {
 				listMove.want = '';
+				listLeaveEnd();   // the same list again: it stays as it was
 			}
 			st.shownKey = lastKey();
 			st.sig = listSig(data);
@@ -1419,6 +1420,7 @@
 		renderChips();
 		renderSheet();
 		azDraw();
+		splitLastTie();
 	}
 
 	/*
@@ -1540,6 +1542,22 @@
 	let azBusy = false;
 	function azDraw() {
 		const on = !!(afield() && !album() && st.alpha && Object.keys(st.alpha).length && st.total > 0);
+		// measuring aid (1.2.3.9, Jo: now and then the music list showed without the bar and the page
+		// arrows): each change of the bar, why, and how it is drawn a moment later
+		const why = (afield() || '-') + (album() ? ' album' : '') + ' alpha ' + (st.alpha ? Object.keys(st.alpha).length : 0) + ' total ' + st.total;
+		if (on !== azDraw.on) {
+			azDraw.on = on;
+			sizeLog('az ' + (on ? 'on' : 'off') + ' (' + why + ')');
+			if (on) {
+				setTimeout(() => {
+					if (azEl) {
+						const cs = getComputedStyle(azEl);
+						const r = azEl.getBoundingClientRect();
+						sizeLog('az shown ' + (azEl.hidden ? 'hidden' : cs.display + '/' + cs.opacity + '/' + cs.visibility) + ' ' + Math.round(r.top) + '+' + Math.round(r.height) + (cs.transform !== 'none' ? ' ' + cs.transform : ''));
+					}
+				}, 800);
+			}
+		}
 		if (!on) {
 			if (azEl) {
 				azEl.hidden = true;
@@ -2316,12 +2334,38 @@
 				const keep = Object.assign({}, h);
 				delete keep.snippet;
 				delete keep.marks;
-				localStorage.setItem(SPLIT_LAST, JSON.stringify({ h: keep, mode }));
+				localStorage.setItem(SPLIT_LAST, JSON.stringify({ h: keep, mode, k: lastKey() }));
 			} else if (!h) {
 				localStorage.removeItem(SPLIT_LAST);
 			}
 		} catch (e) {
 			// not kept
+		}
+	}
+	/*
+	 * The file kept for two columns belongs to the list it was read beside (1.2.3.9, Jo: an article read
+	 * and closed in one column, then the music list chosen – turned across, the article opened on the
+	 * right; turned back, it lay over the albums). While it is open, every list shown is its list; once
+	 * it is closed, another list lets it go. Called after each list shown.
+	 */
+	function splitLastTie() {
+		try {
+			const j = JSON.parse(localStorage.getItem(SPLIT_LAST) || 'null');
+			if (!j || !j.h) {
+				return;
+			}
+			const k = lastKey();
+			if (!$('fa-viewer').hidden && !viewer.leaving) {
+				if (j.k !== k) {
+					j.k = k;
+					localStorage.setItem(SPLIT_LAST, JSON.stringify(j));
+				}
+			} else if (j.k !== k) {
+				localStorage.removeItem(SPLIT_LAST);
+				sizeLog('last file let go (other list)');
+			}
+		} catch (e) {
+			// nothing kept
 		}
 	}
 	/*
@@ -2856,12 +2900,13 @@
 			qClearUi();
 			save();
 			updateBack();
+			listLeave('in');
 			// into an album while music plays (1.1.1.62, Jo): its list marks the song playing now
 			search(false).then(() => {
 				if (h.type === 'album') {
 					markPlaying();
 				}
-			});
+			}).finally(listLeaveEnd);
 		} else {
 			const mode = openMode(h);
 			if (mode) {
@@ -3416,6 +3461,7 @@
 	function listMove() {
 		const dir = listMove.want;
 		listMove.want = '';
+		listLeaveEnd();
 		const ul = $('fa-results');
 		if (!ul || !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			return;
@@ -3429,6 +3475,31 @@
 		}
 	}
 	listMove.want = '';
+	/*
+	 * The list shown goes out at once when the next one must first come from the server (1.2.3.9, Jo:
+	 * back from an album after a restart changed hard – the songs stood still until the albums were
+	 * there). Out to the left when going deeper, to the right going back, like a page; the new list
+	 * then slides in from the other side (listMove), which ends this. Without motion wanted: nothing.
+	 */
+	function listLeave(dir) {
+		const ul = $('fa-results');
+		listLeaveEnd();
+		if (!ul || !ul.children.length || !Element.prototype.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			return;
+		}
+		const dx = dir === 'in' ? -56 : 56;
+		ul.fxLeave = ul.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + dx + 'px)', opacity: 0 }],
+			{ duration: 180, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+		clearTimeout(listLeave.t);
+		listLeave.t = setTimeout(listLeaveEnd, 8000);   // no answer at all: the old list shows again
+	}
+	function listLeaveEnd() {
+		const ul = $('fa-results');
+		if (ul && ul.fxLeave) {
+			ul.fxLeave.cancel();
+			ul.fxLeave = null;
+		}
+	}
 
 	function navPush() {
 		listMove.want = 'in';   // the next list slides in from the right (1.1.3.5)
@@ -3608,10 +3679,15 @@
 			}
 			return;
 		}
-		if (!pos || pos.idx === 0) {
-			await search(false);
-		} else {
-			await winAt(pos.idx, pos.dy);   // back at the place it was left: the window around it
+		listLeave('back');   // not kept (e.g. after a restart): the list goes out while the one before loads
+		try {
+			if (!pos || pos.idx === 0) {
+				await search(false);
+			} else {
+				await winAt(pos.idx, pos.dy);   // back at the place it was left: the window around it
+			}
+		} finally {
+			listLeaveEnd();
 		}
 		if (fromAlbum) {
 			markPlayingSoon();
@@ -4706,12 +4782,37 @@
 		}
 		return true;
 	}
+	/*
+	 * Two columns, the big player beside a list browsed elsewhere (1.2.3.9, Jo): a tap on the player
+	 * – not on one of its buttons, the bar or the star – brings back the list it plays from, like the
+	 * cover in the small player does in one column. The player stays as it is. A swipe (paging to the
+	 * next title) is no tap.
+	 */
+	function playerTapHome(wrap, h) {
+		let x0 = 0;
+		let y0 = 0;
+		let t0 = 0;
+		wrap.addEventListener('pointerdown', (e) => {
+			x0 = e.clientX;
+			y0 = e.clientY;
+			t0 = Date.now();
+		});
+		wrap.addEventListener('click', (e) => {
+			if (!document.body.classList.contains('fa-split') || split.max || !t0
+				|| Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || Date.now() - t0 > 600
+				|| e.target.closest('button, a, input, select, textarea, [role=button], [role=slider], .fa-player')
+				|| !music.h || !sameHit(music.h, h) || !sameHit(viewer.hit, h)) {
+				return;
+			}
+			musicHome(true);
+		});
+	}
 	/**
 	 * The cover in the bar: back to the player of the title playing (Jo 04.12.2026) – over the list it
 	 * came from, so ← → page through that album and closing the player shows it; Back returns to the
 	 * search before. The title plays on without a break (the viewer takes the same player).
 	 */
-	async function musicHome() {
+	async function musicHome(listOnly) {
 		if (!music.f || !music.h) {
 			return;
 		}
@@ -4727,7 +4828,16 @@
 			qClearUi();
 			save();
 			updateBack();
-			await search(false);
+			listLeave('in');
+			try {
+				await search(false);
+			} finally {
+				listLeaveEnd();
+			}
+		}
+		if (listOnly === true) {
+			markPlayingSoon();   // the player stays as it is; the list beside it shows the title playing
+			return;
 		}
 		const h = (st.hitList || []).find((x) => sameHit(x, music.h)) || music.h;
 		viewer.fadeIn = true;
@@ -7998,6 +8108,7 @@
 			}
 			wrap.append(coverCol, tags, m, playerBar(m));
 			box.appendChild(wrap);
+			playerTapHome(wrap, h);
 			// pages like a picture or a video (1.1.0.67): the same arrows, keys, media keys and swipe
 			zoom.img = wrap;   // the element that slides
 			zoom.s = 1;

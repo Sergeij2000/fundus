@@ -139,6 +139,7 @@ Music (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, al
 - Without words the list is alphabetical: with Artist by artist (each artist's albums by year), with Album by album name, with Title by title – with a small heading at the first entry of each letter. Umlauts and accents count as their base letter (Ä as A).
 - A bar A–Z (and # for digits and signs) stands on the right: gold letters occur in the list, dots do not. Tap a letter or slide along the bar – the list jumps to the first matching entry. While you scroll, the current letter is marked gold.
 - Two arrows on the right, above and below the list, glide one page up or down.
+- In two columns the big player stays open while you browse other lists on the left. A tap on the player (not on a button) brings back the list it plays from – like the cover in the music bar in one column.
 - When you close the player or go back out of an album, the song playing now (or its album) is marked and shown. If you empty the search field after a search, the list stays at the entry you see at the top.
 
 ### Favorites
