@@ -148,6 +148,42 @@
 			b[i].setAttribute('data-fundus-color', '#' + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1));
 		}
 	};
+	/* Embedded posts behind a consent box (Spiegel: Instagram in a <template>, filled only after
+	   consent): their address would go with the clutter. It is noted on the surrounding element first
+	   (data-fundus-embed-url), so the clip can link to the post itself and not only to the article. */
+	var embedHosts = /(youtube(-nocookie)?\.com\/(embed\/|watch|shorts\/)|youtu\.be\/|vimeo\.com\/|twitter\.com\/|\/\/x\.com\/|instagram\.com\/|tiktok\.com\/|facebook\.com\/|spotify\.com\/|soundcloud\.com\/|bsky\.app\/|mastodon|podigee|apple\.com\/.*podcast)/i;
+	var markEmbeds = function (root) {
+		var els = root.querySelectorAll('template,noscript,iframe');
+		for (var k = 0; k < els.length; k++) {
+			var el = els[k];
+			var par = el.parentNode;
+			if (!par || !par.setAttribute || par.getAttribute('data-fundus-embed-url')) {
+				continue;
+			}
+			var t = el.tagName === 'IFRAME' ? (el.getAttribute('src') || '') + ' ' + (el.getAttribute('data-src') || '') : (el.innerHTML || el.textContent || '');
+			t = t.replace(/&amp;/g, '&').replace(/\\\//g, '/');
+			/* the post's own address first (Instagram, X), else the first one of a known service */
+			var pm = t.match(/data-(?:instgrm-permalink|href|url)=["'](https?:\/\/[^"'<>\s]+)["']/i);
+			var url = pm && embedHosts.test(pm[1]) ? pm[1] : '';
+			if (!url) {
+				var all = t.match(/https?:\/\/[^"'<>\s\\]+/gi) || [];
+				for (var q = 0; q < all.length; q++) {
+					if (embedHosts.test(all[q]) && !/datenschutz|privacy|\/consent|cookie-?(policy|richtlinie|hinweis)|\/embeds?\.js|platform\.|\/widgets\.js/i.test(all[q])) {
+						url = all[q];
+						break;
+					}
+				}
+			}
+			if (url) {
+				par.setAttribute('data-fundus-embed-url', url);
+				/* the piece's own title (a video's frame carries it) */
+				var tm = el.tagName === 'IFRAME' ? el.getAttribute('title') || '' : ((el.innerHTML || '').match(/<iframe\b[^>]*\btitle=["']([^"']+)["']/i) || ['', ''])[1];
+				if (tm) {
+					par.setAttribute('data-fundus-embed-title', tm.replace(/&amp;/g, '&').replace(/&quot;/g, '"'));
+				}
+			}
+		}
+	};
 	var clean = function (root) {
 		var junk = root.querySelectorAll(junkSel);
 		for (var j = 0; j < junk.length; j++) {
@@ -170,6 +206,9 @@
 		}
 		markTables(copy, document);
 		markTwins(copy, document);
+		try {
+			markEmbeds(copy);
+		} catch (e) {}
 		clean(copy);
 		html = '<!doctype html>' + copy.outerHTML;
 	} catch (e) {}
@@ -303,6 +342,9 @@
 					var d = new DOMParser().parseFromString(txt, 'text/html');
 					markTables(d.documentElement, d);
 					markTwins(d.documentElement, d);
+					try {
+						markEmbeds(d.documentElement);
+					} catch (e) {}
 					clean(d.documentElement);
 					var h = '<!doctype html>' + d.documentElement.outerHTML;
 					if (total + h.length <= LIMIT) {

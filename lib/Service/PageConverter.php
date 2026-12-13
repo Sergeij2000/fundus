@@ -1024,6 +1024,12 @@ class PageConverter {
 				if (preg_match('#(youtube(-nocookie)?\.com/(embed/|watch|shorts/)|youtu\.be/|vimeo\.com/|twitter\.com/|//x\.com/|instagram\.com/|tiktok\.com/|facebook\.com/|spotify\.com/|soundcloud\.com/|bsky\.app/|mastodon|datawrapper\.de|datawrapper\.dwcdn|flourish\.studio|podigee|apple\.com/.*podcast)#i', $u)
 					&& !preg_match('#datenschutz|privacy|/consent|cookie-?(policy|richtlinie|hinweis)#i', $u)) {
 					$link = preg_replace('#youtube(-nocookie)?\.com/embed/([\w-]+).*#i', 'youtube.com/watch?v=$2', $u) ?? $u;
+					// without the services' tracking parts (utm_…, ig_rid; 1.2.3.22)
+					do {
+						$was = $link;
+						$link = preg_replace('#([?&])(?:utm_[a-z]+|ig_rid|igsh|si|fbclid)=[^&\#]*&?#i', '$1', $link) ?? $link;
+					} while ($link !== $was);
+					$link = rtrim($link, '?&');
 					if ($from === '' && preg_match('#//(?:www\.)?([a-z0-9-]+)\.#i', $link, $h)) {
 						$from = ['youtube' => 'YouTube', 'youtu' => 'YouTube', 'twitter' => 'X', 'x' => 'X', 'instagram' => 'Instagram', 'tiktok' => 'TikTok', 'vimeo' => 'Vimeo',
 							'facebook' => 'Facebook', 'spotify' => 'Spotify', 'soundcloud' => 'SoundCloud', 'bsky' => 'Bluesky', 'datawrapper' => 'Datawrapper'][strtolower($h[1])] ?? '';
@@ -1038,6 +1044,16 @@ class PageConverter {
 			$title = trim(preg_replace('/\s+/u', ' ', $f->getAttribute('title')) ?? '');
 			if ($title !== '') {
 				break;
+			}
+		}
+		if ($title === '') {
+			// Fundus+ notes it on the element around the frame it drops (1.2.3.22)
+			$xp = new \DOMXPath($doc);
+			foreach ($xp->query('descendant-or-self::*[@data-fundus-embed-title]', $e) ?: [] as $f) {
+				$title = trim(preg_replace('/\s+/u', ' ', $f->getAttribute('data-fundus-embed-title')) ?? '');
+				if ($title !== '') {
+					break;
+				}
 			}
 		}
 		$q = $doc->createElement('blockquote');

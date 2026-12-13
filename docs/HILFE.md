@@ -182,7 +182,7 @@ Der Knopf **+** öffnet „Erfassen“. Wähle, was du sichern möchtest:
 
 - **Notiz**: freier Text.
 - **Link**: eine Webadresse. Fundus sichert den Text der Seite mit.
-- **Clip**: eine Webseite mit Text und Bildern, auch nur ein markierter Ausschnitt. Ist die Adresse ein PDF, sichert Fundus das PDF selbst als Dokument; die Suche findet seinen Text. Hervorgehobene Zitate kommen fett in den Clip – über Fundus+ erfasst auch in ihrer Farbe auf der Seite. Eingebettete Inhalte, die erst nach Zustimmung laden (z. B. ein YouTube-Video), stehen als kurzer Hinweis mit Link zum Original darin.
+- **Clip**: eine Webseite mit Text und Bildern, auch nur ein markierter Ausschnitt. Ist die Adresse ein PDF, sichert Fundus das PDF selbst als Dokument; die Suche findet seinen Text. Hervorgehobene Zitate kommen fett in den Clip – über Fundus+ erfasst auch in ihrer Farbe auf der Seite. Eingebettete Inhalte, die erst nach Zustimmung laden (z. B. ein YouTube-Video oder ein Instagram-Beitrag), stehen als kurzer Hinweis mit Link zum Original darin.
 - **Dokument**: Markdown, Word, PDF oder HTML, als Original oder umgewandelt in einen Clip.
 - Am Computer kannst du Dateien, einen Link oder Text auch einfach auf das Fundus-Fenster **ziehen**: Bilder landen bei „Fotos“, andere Dateien bei „Dokument“, ein Link bei „Link“, Text bei „Notiz“ (gleich in die Notiz, mit seiner Formatierung). Ist der Dialog schon mit dieser Art offen, kommt es dazu.
 - **Fotos**: mit Datum und, wenn bekannt, dem Aufnahmeort.

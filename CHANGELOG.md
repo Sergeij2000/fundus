@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.22 — 2026-12-13
+
+- Embedded pieces behind a consent box (Jo: the Instagram note in a Spiegel clip linked to the article, not the post): Spiegel keeps the post in a <template> beside the box, filled only after consent – Fundus+ dropped it as clutter before the page left the browser, so the server never saw the address (YouTube in that layout too). Fundus+ now notes the address of an embedded post (Instagram permalink first; YouTube, X, TikTok, Vimeo … as the server knows them) and a video's title on the element around it before tidying up; the server's note takes them from there. The services' tracking parts (utm_…, ig_rid, si …) are left out of the link. Fundus+ must be set up again (bookmarklet changed). Help mentions Instagram.
+- Checks: 'bmembed' – the whole way, page in Spiegel's layout → Fundus+ → server: Instagram links to the post, YouTube to the video with its title (both fail on 1.2.3.21); embed_consent.php: the address as Fundus+ notes it, without tracking parts. Also run once on the real page Jo sent (not kept: someone else's page).
+
 ## 1.2.3.21 — 2026-12-13
 
 - List pictures (Jo: on the iPad clip pictures were sometimes missing after a start, until the next start): after a pause the sign-in is renewed as the app starts; a picture asked for in that moment was refused (the server saw no one signed in) and the list showed the stand-in for good – the searches try again, the pictures did not. Now a failed picture shows its stand-in at once and is asked for again after 1.5, 4 and 10 s; it takes its place when it comes. Clip pictures and music covers in the list (app and Fundus page), the player's cover and the mini player's cover. Each later success or final failure is noted in the sign-in log ("picture loaded on try …"), to confirm the cause on the device.
