@@ -75,6 +75,14 @@ class CollectService {
 		return $out;
 	}
 
+	/** Takes one folder off the list of folders collected into lately (null: all); returns the list left. */
+	public function forget(string $uid, ?string $path): array {
+		$key = $path === null ? null : mb_strtolower($path);
+		$list = $key === null ? [] : array_values(array_filter($this->recent($uid), fn ($x) => mb_strtolower($x) !== $key));
+		$this->config->setUserValue($uid, Application::APP_ID, self::RECENT_KEY, json_encode($list, JSON_UNESCAPED_UNICODE));
+		return $this->folders($uid);
+	}
+
 	/** A free file name in the folder for an upload (the browser then writes it via WebDAV). */
 	public function target(string $uid, string $folder, string $name): array {
 		$f = $this->folder($uid, $folder);

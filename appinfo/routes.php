@@ -23,6 +23,7 @@ return ['routes' => [
 	['name' => 'api#removeHistory', 'url' => '/api/history/remove', 'verb' => 'POST'],
 	['name' => 'api#changed', 'url' => '/api/changed', 'verb' => 'GET'],
 	['name' => 'api#collectFolders', 'url' => '/api/collect/folders', 'verb' => 'GET'],
+	['name' => 'api#collectFoldersRemove', 'url' => '/api/collect/folders/remove', 'verb' => 'POST'],
 	['name' => 'api#collect', 'url' => '/api/collect', 'verb' => 'POST'],
 	['name' => 'api#collectTarget', 'url' => '/api/collect/target', 'verb' => 'POST'],
 	['name' => 'api#collectPhoto', 'url' => '/api/collect/photo', 'verb' => 'POST'],

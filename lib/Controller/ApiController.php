@@ -472,6 +472,12 @@ class ApiController extends Controller {
 			'page' => $this->collector->pageAvailable()]);
 	}
 
+	/** Forgets one folder of the list of folders collected into lately, or all of them (all=1) (1.2.3.30). */
+	#[NoAdminRequired]
+	public function collectFoldersRemove(string $path = '', string $all = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['folders' => $this->collector->forget($uid, $all === '1' ? null : $path)]);
+	}
+
 	/** One clip: note, link, marked text, web page (main content or whole) or an uploaded document. */
 	#[NoAdminRequired]
 	public function collect(string $folder = '', string $kind = '', string $title = '', string $url = '', string $text = '',

@@ -2197,7 +2197,7 @@
 		const tr = o.tr;
 		const st = {
 			kind: 'page', folders: [], base: '/Fundus', pageOk: true, loaded: 0, busy: false, done: null, tick: 0, saveLabel: '',
-			uploads: [], searchSeq: 0, found: [], listOpen: false, active: -1,
+			uploads: [], searchSeq: 0, found: [], listOpen: false, listTyped: false, active: -1,
 			docMode: (function () { try { return localStorage.getItem(DOCMODE_KEY) === 'clip' ? 'clip' : 'orig'; } catch (e) { return 'orig'; } }()),
 			docName: '', docTitle: '', importing: null,   // a document converted into a clip: its file's name, the file sent to MiniMark
 			photos: [], photoMd: null,   // "Photos": the prepared photos ({name, src, size, cap}), the clip made of them
@@ -3061,20 +3061,36 @@
 		};
 		const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
+		// The list of folders works as the search history does (1.2.3.30, Jo: one door): on opening all
+		// folders used lately, newest first – also when the field already holds a suggestion –, narrowed
+		// once typed into; × takes one off, "Clear history" (two taps) all of them.
 		function listItems() {
 			const typed = mInput.value.trim();
 			const path = asPath(typed);
 			const all = st.folders.concat(st.found.filter((p) => !st.folders.some((f) => same(f, p))));
 			let items = all;
-			if (typed && !all.some((p) => same(p, path))) {
+			if (st.listTyped && typed && !all.some((p) => same(p, path))) {
 				const t = typed.toLowerCase();
 				items = all.filter((p) => p.toLowerCase().includes(t));
 			}
-			const out = items.slice(0, 40).map((p) => ({ path: p, isNew: false }));
+			const out = items.slice(0, 40).map((p) => ({ path: p, isNew: false, recent: st.folders.some((f) => same(f, p)) }));
 			if (typed && !all.some((p) => same(p, path))) {
-				out.push({ path, isNew: true });
+				out.push({ path, isNew: true, recent: false });
 			}
 			return out;
+		}
+
+		let clearTimer = null;
+		function forget(path) {
+			st.folders = path === null ? [] : st.folders.filter((f) => !same(f, path));
+			o.request('POST', '/api/collect/folders/remove', path === null ? { all: '1' } : { path }).then((r) => {
+				if (r && Array.isArray(r.folders)) {
+					st.folders = r.folders;
+					if (st.listOpen) {
+						renderList();
+					}
+				}
+			}).catch(() => {});
 		}
 
 		function renderList() {
@@ -3086,19 +3102,56 @@
 				return;
 			}
 			items.forEach((it, i) => {
-				const b = el('button', 'fx-col-row' + (i === st.active ? ' fx-col-on' : '') + (it.isNew ? ' fx-col-new' : '')
+				const row = el('div', 'fx-hist-row' + (i === st.active ? ' fx-hist-on' : '') + (it.isNew ? ' fx-col-new' : '')
 					+ (!it.isNew && same(it.path, asPath(mInput.value)) ? ' fx-col-cur' : ''));
+				row.setAttribute('role', 'option');
+				const b = el('button', 'fx-hist-q');
 				b.type = 'button';
-				b.setAttribute('role', 'option');
 				b.textContent = it.isNew ? tr('New folder “{name}”', { name: it.path }) : it.path;
 				b.addEventListener('click', () => pick(it.path));
-				mList.appendChild(b);
+				row.appendChild(b);
+				if (it.recent) {
+					const del = el('button', 'fx-hist-del');
+					del.type = 'button';
+					del.textContent = '×';
+					del.title = tr('Remove from history');
+					del.setAttribute('aria-label', tr('Remove from history') + ': ' + it.path);
+					del.addEventListener('click', () => {
+						forget(it.path);
+						renderList();
+					});
+					row.appendChild(del);
+				}
+				mList.appendChild(row);
 			});
+			if (st.folders.length) {
+				const clear = el('button', 'fx-hist-clear');
+				clear.type = 'button';
+				clear.textContent = tr('Clear history');
+				clear.addEventListener('click', () => {
+					// two taps: the whole list is gone otherwise by one slip of the finger
+					if (!clear.classList.contains('fx-hist-sure')) {
+						clear.classList.add('fx-hist-sure');
+						clear.textContent = tr('Really clear the whole history?');
+						clearTimeout(clearTimer);
+						clearTimer = setTimeout(() => {
+							if (st.listOpen) {
+								renderList();
+							}
+						}, 4000);
+						return;
+					}
+					forget(null);
+					renderList();
+				});
+				mList.appendChild(clear);
+			}
 			mList.hidden = false;
 		}
 
 		function showList() {
 			st.listOpen = true;
+			st.listTyped = false;
 			st.active = -1;
 			renderList();
 		}
@@ -3150,11 +3203,14 @@
 		mInput.addEventListener('input', () => {
 			st.folderAuto = false;   // typed: the user's choice from now on
 			searchFolders();
-			showList();
+			st.listOpen = true;
+			st.listTyped = true;   // narrowed to what is typed from now on
+			st.active = -1;
+			renderList();
 		});
 		mInput.addEventListener('blur', () => setTimeout(hideList, 150));
 		mInput.addEventListener('keydown', (e) => {
-			const n = mList.hidden ? 0 : mList.children.length;
+			const n = mList.hidden ? 0 : mList.querySelectorAll('.fx-hist-row').length;
 			if (e.key === 'ArrowDown') {
 				e.preventDefault();
 				if (mList.hidden) {

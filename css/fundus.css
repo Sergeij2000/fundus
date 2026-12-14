@@ -1,6 +1,10 @@
 /* Fundus — uses Nextcloud theme variables, so light and dark themes both work. */
 
 #fundus {
+	/* lists dropping down under a field – search history, folders, tags (1.2.3.30, Jo): set apart from
+	   the page. Change the look of all of them here, and only here. */
+	--fx-pop: var(--color-background-dark, #ededed);
+	--fx-pop-on: var(--color-background-darker, #dbdbdb);
 	max-width: 960px;
 	margin: 0 auto;
 	padding: 16px 20px 32px;
@@ -981,7 +985,7 @@
 	padding: 6px 0;
 	border: 1px solid var(--color-border, #ededed);
 	border-radius: var(--border-radius-large, 10px);
-	background: var(--color-main-background, #fff);
+	background: var(--fx-pop);
 	box-shadow: 0 2px 12px var(--color-box-shadow, rgba(0, 0, 0, .2));
 }
 
@@ -990,7 +994,7 @@
 #fundus .fx-hist-row { display: flex; align-items: center; }
 
 #fundus .fx-hist-row:hover,
-#fundus .fx-hist-row.fx-hist-on { background: var(--color-background-hover, #f5f5f5); }
+#fundus .fx-hist-row.fx-hist-on { background: var(--fx-pop-on); }
 
 #fundus .fx-hist-q {
 	flex: 1;
@@ -1156,7 +1160,7 @@
 	padding: 6px 0;
 	border: 1px solid var(--color-border, #ededed);
 	border-radius: var(--border-radius-large, 10px);
-	background: var(--color-main-background, #fff);
+	background: var(--fx-pop);
 	box-shadow: 0 2px 12px var(--color-box-shadow, rgba(0, 0, 0, .2));
 }
 
@@ -1181,9 +1185,13 @@
 	cursor: pointer;
 }
 
-#fundus .fx-col-row:hover, #fundus .fx-col-row.fx-col-on { background: var(--color-background-hover, #f5f5f5); }
+#fundus .fx-col-row:hover, #fundus .fx-col-row.fx-col-on { background: var(--fx-pop-on); }
 #fundus .fx-col-row.fx-col-cur { font-weight: 600; }
 #fundus .fx-col-row.fx-col-new { color: var(--color-primary-element, #00679e); border-top: 1px solid var(--color-border, #ededed); }
+/* the folder list in the history's rows (1.2.3.30): the folder in the field bold, a new one coloured */
+#fundus .fx-col-list .fx-col-cur .fx-hist-q { font-weight: 600; }
+#fundus .fx-col-list .fx-col-new { border-top: 1px solid var(--color-border, #ededed); }
+#fundus .fx-col-list .fx-col-new .fx-hist-q { color: var(--color-primary-element, #00679e); font-weight: 600; }
 
 #fundus .fx-col-kinds { display: block; margin: 0 0 12px; }
 #fundus .fx-col-kinds .fx-col-label { margin-top: 0; }
@@ -1334,10 +1342,10 @@
 #fundus .fx-props-x { border: 0; background: none; min-height: 0; height: 22px; width: 22px; margin: 0; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; cursor: pointer; color: inherit; }
 #fundus .fx-props-x:hover { background: rgba(0, 0, 0, .08); }
 #fundus .fx-props-input { width: 100%; box-sizing: border-box; height: 30px; min-height: 0; margin: 0; padding: 0 8px; }
-#fundus .fx-props-sug { margin: 0; max-height: min(25vh, 180px); overflow-y: auto; overscroll-behavior: contain; background: var(--color-main-background, #fff); border: 1px solid var(--color-border, #ddd); border-radius: 8px; }
+#fundus .fx-props-sug { margin: 0; max-height: min(25vh, 180px); overflow-y: auto; overscroll-behavior: contain; background: var(--fx-pop); border: 1px solid var(--color-border, #ddd); border-radius: 8px; }
 #fundus .fx-props-sug[hidden] { display: none; }
 #fundus .fx-props-opt { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; cursor: pointer; }
-#fundus .fx-props-opt.fx-props-on, #fundus .fx-props-opt:hover { background: var(--color-background-hover, #f2f2f2); }
+#fundus .fx-props-opt.fx-props-on, #fundus .fx-props-opt:hover { background: var(--fx-pop-on); }
 #fundus .fx-props-n { color: var(--color-text-maxcontrast, #767676); font-size: 12px; }
 #fundus .fx-props-status { margin: 4px 0 0 88px; font-size: 13px; color: var(--color-success, #2d7b41); }
 #fundus .fx-props-status:empty { display: none; }

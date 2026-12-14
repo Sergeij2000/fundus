@@ -16,6 +16,10 @@
 	--fa-gold-soft: #ece6d2;
 	--fa-line: #e4e2dc;
 	--fa-field: #f1f0ec;
+	/* lists dropping down under a field – search history, folders, tags (1.2.3.30, Jo): set apart from
+	   the sheet as the saved filters are. Change the look of all of them here, and only here. */
+	--fa-pop: var(--fa-field);
+	--fa-pop-on: var(--fa-line);   /* the row chosen with the keys / under the mouse */
 	--fa-top: env(safe-area-inset-top, 0px);
 	/* the iPhone lays a blur under its status bar that reaches a little below it (iOS 26/27): the
 	   heads' title and buttons move down out of it, their colour still runs up behind the clock
@@ -1192,7 +1196,7 @@ mark {
 	overflow-y: auto;
 	padding: 4px 0;
 	border-radius: 12px;
-	background: var(--fa-surface, #ffffff);
+	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 	color: var(--fa-ink);
 }
@@ -1201,7 +1205,7 @@ mark {
 
 .fx-hist-row { display: flex; align-items: center; }
 
-.fx-hist-row.fx-hist-on { background: var(--fa-field); }
+.fx-hist-row.fx-hist-on { background: var(--fa-pop-on); }
 
 .fx-hist-q {
 	flex: 1;
@@ -1325,7 +1329,7 @@ mark {
 	overflow-y: auto;
 	padding: 4px 0;
 	border-radius: 12px;
-	background: var(--fa-surface, #ffffff);
+	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 }
 
@@ -1346,7 +1350,11 @@ mark {
 	white-space: nowrap;
 }
 
-.fx-col-row.fx-col-on { background: var(--fa-field); }
+.fx-col-row.fx-col-on { background: var(--fa-pop-on); }
+/* the folder list in the history's rows (1.2.3.30): the folder in the field bold, a new one in gold */
+.fx-col-list .fx-col-cur .fx-hist-q { font-weight: 600; }
+.fx-col-list .fx-col-new { border-top: 1px solid var(--fa-line); }
+.fx-col-list .fx-col-new .fx-hist-q { color: var(--fa-gold-dark); font-weight: 600; }
 .fx-col-row.fx-col-cur { font-weight: 600; }
 .fx-col-row.fx-col-new { color: var(--fa-gold-dark); font-weight: 600; border-top: 1px solid var(--fa-line); }
 
@@ -1521,10 +1529,10 @@ mark {
 .fx-props-x:hover { background: var(--fa-hover, #e2d9bd); }
 .fx-props-input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px; font-size: 16px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
 .fx-props-input:focus-visible { outline: none; border-color: var(--fa-focus, #2f6fdb); box-shadow: 0 0 0 1px var(--fa-focus, #2f6fdb); }
-.fx-props-sug { margin: 0; max-height: min(25vh, 180px); overflow-y: auto; overscroll-behavior: contain; background: var(--fa-surface, #ffffff); border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px; }
+.fx-props-sug { margin: 0; max-height: min(25vh, 180px); overflow-y: auto; overscroll-behavior: contain; background: var(--fa-pop); border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px; }
 .fx-props-sug[hidden] { display: none; }
 .fx-props-opt { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
-.fx-props-opt.fx-props-on, .fx-props-opt:hover { background: var(--fa-hover, #f3efe2); }
+.fx-props-opt.fx-props-on, .fx-props-opt:hover { background: var(--fa-pop-on); }
 .fx-props-n { color: var(--fa-sub-2, #8a877f); font-size: 12px; }
 .fx-props-status { margin: 6px 0 0 92px; font-size: 13px; color: var(--fa-ok-ink, #3b7a3b); min-height: 0; }
 .fx-props-status:empty { display: none; }
@@ -1640,6 +1648,8 @@ mark {
 		--fa-gold-soft: #3a3322;
 		--fa-line: #34332f;
 		--fa-field: #2a2926;
+		--fa-pop: #393834;      /* dark: clearly lighter than the sheet and the field (Jo) */
+		--fa-pop-on: #46443f;
 		--fa-surface: #1f1f1d;
 		--fa-surface-2: #1a1a18;
 		--fa-ctl-line: #3d3c38;

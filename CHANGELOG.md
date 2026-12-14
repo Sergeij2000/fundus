@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.30 — 2026-12-14
+
+- Collect dialog (app and Fundus+): the folder list works like the search history. On opening it shows all folders used lately, newest first – also when the field already holds a suggested new folder; typing narrows it. Each folder can be removed with ×, “Clear history” (two taps) removes all. New: POST /api/collect/folders/remove.
+- Lists dropping down under a field (search history, folders, tag suggestions) have one shared background, set apart from the dialog: `--fa-pop` / `--fa-pop-on` in app.css, `--fx-pop` / `--fx-pop-on` on the Nextcloud page. In dark mode clearly lighter than the dialog.
+- Help (de/en) updated; a sentence of the two-column help corrected.
+
 ## 1.2.3.29 — 2026-12-14
 
 - Music list: the page-down arrow now sits right under the page-up arrow at the top right of the list. At the start or end of the list the arrow concerned is switched off (pale) instead of hidden, so both arrows always keep their place.
