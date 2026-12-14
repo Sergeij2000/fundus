@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.26';
+	const VERSION = '1.2.3.27';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -194,6 +194,26 @@
 			reloginPending = null;
 		});
 		return reloginPending;
+	}
+
+	/*
+	 * Signed out (a refused request): signed in again, then the request once more (retry(); now()
+	 * gives its answer). With a device password that one goes first (1.2.3.27, Jo: "the simpler the
+	 * better" – after a pause every request of the start tried the cookie sign-in, failed, and only then
+	 * the device password signed in); the cookie sign-in only without one, or when it fails.
+	 */
+	async function signInAgain(retry, now) {
+		const bad = () => now().status === 401 || now().status === 403;
+		if (deviceGet() && await deviceSignIn()) {
+			await retry();
+			if (!bad()) {
+				return;
+			}
+		}
+		if (await silentSignIn()) {
+			await retry();
+			authLog('cookie sign-in ' + (now().ok ? 'ok' : 'failed (HTTP ' + now().status + ')'));
+		}
 	}
 
 	/*
@@ -450,12 +470,8 @@
 				throw new Busy('network');
 			}
 		};
-		if (refused && await silentSignIn()) {
-			await again();
-			authLog('cookie sign-in ' + (res.ok ? 'ok' : 'failed (HTTP ' + res.status + ')'));
-		}
-		if ((res.status === 401 || res.status === 403) && await deviceSignIn()) {
-			await again();
+		if (refused) {
+			await signInAgain(again, () => res);
 		}
 		tm.relogin = performance.now() - r0;
 		if (res.status === 401 || res.status === 403) {
@@ -623,13 +639,7 @@
 		});
 		if (res.status === 401 || res.status === 403) {
 			authLog('refused (HTTP ' + res.status + ') ' + path.split('?')[0]);
-			if (await silentSignIn()) {
-				res = await post();
-				authLog('cookie sign-in ' + (res.ok ? 'ok' : 'failed (HTTP ' + res.status + ')'));
-			}
-			if ((res.status === 401 || res.status === 403) && await deviceSignIn()) {
-				res = await post();
-			}
+			await signInAgain(async () => { res = await post(); }, () => res);
 		}
 		if (!res.ok) {
 			let msg = 'HTTP ' + res.status;
@@ -2047,8 +2057,8 @@
 				break;
 			}
 		}
-		if ((res.status === 401 || res.status === 403) && await silentSignIn()) {
-			res = await del(false);
+		if (res.status === 401 || res.status === 403) {
+			await signInAgain(async () => { res = await del(false); }, () => res);
 		}
 		// 404: gone – an earlier attempt got through, only its answer was lost
 		if (!res.ok && res.status !== 404) {
@@ -3611,6 +3621,7 @@
 			return;
 		}
 		ul.fxLeave = ul.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
+		sizeLog('list held (swipe)');   // measuring aid (1.2.3.27)
 		clearTimeout(listLeave.t);
 		listLeave.t = setTimeout(listLeaveEnd, 8000);
 	}
@@ -3619,7 +3630,38 @@
 		if (ul && ul.fxLeave) {
 			ul.fxLeave.cancel();
 			ul.fxLeave = null;
+			sizeLog('list shown again');   // measuring aid (1.2.3.27)
 		}
+	}
+	/*
+	 * Measuring aid (1.2.3.27, Jo: after Back the list stayed black for about 8 s on the iPad; here it
+	 * could not be made to happen): what the list column shows 0.3, 1.5, 4 and 8.5 s after a Back –
+	 * the list's own state and what lies on top in its middle.
+	 */
+	function backProbe() {
+		clearTimeout(backProbe.t);
+		const steps = [300, 1500, 4000, 8500];
+		let i = 0;
+		const look = () => {
+			const ul = $('fa-results');
+			const main = $('fa-main') || document.body;
+			const r = main.getBoundingClientRect();
+			const x = Math.round(r.left + Math.min(150, r.width / 2));
+			const y = Math.round(window.innerHeight * 0.6);
+			const el = document.elementFromPoint(x, y);
+			const li = el && el.closest('#fa-results > li');
+			const what = !el ? 'nothing' : li ? (li.classList.contains('fx-parked') ? 'PARKED row' : 'row “' + li.textContent.trim().slice(0, 18) + '”')
+				: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').slice(0, 2).join('.') : '');
+			const cs = getComputedStyle(ul);
+			sizeLog('after back +' + steps[i] + ' ms: list op ' + cs.opacity + (ul.fxLeave ? ' HELD' : '') + ' anims ' + (ul.getAnimations ? ul.getAnimations().length : '?')
+				+ (ul.style.transform ? ' moved ' + ul.style.transform : '') + ' rows ' + ul.children.length + ' y ' + Math.round(scrollY) + '/' + document.documentElement.scrollHeight
+				+ ' at ' + x + ',' + y + ': ' + what);
+			i++;
+			if (i < steps.length) {
+				backProbe.t = setTimeout(look, steps[i] - steps[i - 1]);
+			}
+		};
+		backProbe.t = setTimeout(look, steps[0]);
 	}
 
 	function navPush() {
@@ -5223,6 +5265,7 @@
 			return;
 		}
 		if (nav.stack.length) {
+			backProbe();
 			restore(nav.stack.pop(), nav.pos.pop(), nav.snap.pop());
 		}
 	}

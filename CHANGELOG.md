@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.27 — 2026-12-14
+
+- Signing in again after a pause (Jo: "the simpler the better"): every request of the start was refused, each tried the cookie sign-in, failed (5–8 lines in the sign-in log), and only then the device password signed in. With a device password that one goes first now – one sign-in, the requests once more; the cookie sign-in only without one or when it fails. The same one way for searches, saving and deleting.
+- Measuring aid for the black list after Back (Jo: still black for about 8 s on the iPad – the list was kept and put back, the size log says so; here it could not be made to happen): the size log notes when the list is held out of sight by a swipe and shown again, and 0.3, 1.5, 4 and 8.5 s after each Back the list's state (opacity, held, animations, moved, rows, scroll) and what lies on top in the middle of the list column.
+- Checks: 'signinorder' – session expired at the start: one device sign-in, no cookie attempts, the list comes (fails on 1.2.3.26); 'acctguard' notes every note shown from the start (it read them once at the end and missed one already gone).
+
 ## 1.2.3.26 — 2026-12-13
 
 - Back to a list (Jo, video: iPad, "All" while music played – the player's cover opened the album; swiping back showed an empty black list for seconds, then the list came): the list is kept for Back when one goes deeper (folder, album, the player's cover), so that Back shows it at once – but it was kept only while no search ran. A long list loading its next rows (seconds on the server) was not kept, and Back had to wait for the server with the list out of sight. Now the rows shown are kept also while more of them are loading; the answer on its way is dropped, the list loads on from where it stood. Measuring aid: the size log notes at each step deeper whether the list was kept ("deeper: list kept …" / "NOT kept …").
