@@ -56,6 +56,9 @@
 	 *   allUntilTyped true: on opening all words show, also when the field holds one (the find
 	 *             field starts with the last word, selected); typing narrows them
 	 *   refetchMs how old the list may be when it opens (default 60 s; 0 = read it each time)
+	 *   arrowOpens false: ↓ does not open a closed list (the viewer's find field, 1.2.3.33: the cursor
+	 *             is put there when a document opens – ↓ belongs to the document or the list then);
+	 *             a click into the field or typing opens it
 	 */
 	window.FundusHistory = function (o) {
 		let items = [];
@@ -231,12 +234,16 @@
 		return {
 			remember,
 			close,
+			isOpen: () => open && !box.hidden,
 			refresh: () => call('GET', '/api/history'),
 			/** Keys in the search field; true when the list handled it (the page does nothing then). */
 			key(e) {
 				const n = box.hidden ? 0 : box.querySelectorAll('.fx-hist-row').length;
 				if (e.key === 'ArrowDown') {
 					if (!open || box.hidden) {
+						if (o.arrowOpens === false) {
+							return false;
+						}
 						showAll();
 						return true;
 					}

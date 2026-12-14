@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.33 — 2026-12-14
+
+- Two columns, computer: with the cursor in the viewer's find field (after ⌘F, or put there when a document opens from a search), ↓ opened the field's list of words – a PDF did not scroll, the list did not go on. The list now opens only with a click into the field or typing; ↑/↓ follow the mouse pointer as everywhere (over the document: scroll, over the list: entry before/after). The same for MiniMark's find field while its list is closed.
+- MiniMark's find field opens its list of words as soon as it gets the cursor, also when Fundus puts it there – a request for the MiniMark chat (not changed here).
+- Help (de/en) updated.
+
 ## 1.2.3.32 — 2026-12-14
 
 - Collect dialog, folder list (Jo's test of 1.2.3.30): a new folder (suggested or typed) is listed first. On opening only the folders used lately follow – folders the index had found for an earlier word no longer mix in (they had no ×, and some only contained the word somewhere inside). While typing, index folders show only if their path contains what is typed, after the ones used lately and still without ×, as they are not in the history.

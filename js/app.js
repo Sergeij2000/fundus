@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.32';
+	const VERSION = '1.2.3.33';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3949,7 +3949,16 @@
 			return false;
 		}
 		const a = doc.activeElement;
-		const typing = !!(a && (/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(a.tagName) || a.isContentEditable));
+		// the viewer's find field gets the cursor by itself when a document opens from a search: while its
+		// list of words is closed, ↑/↓ follow the pointer as everywhere (1.2.3.33, Jo: ↓ opened that list,
+		// a PDF did not scroll)
+		const listShut = (inp) => {
+			const box = inp.parentElement && inp.parentElement.querySelector('.fhist');   // MiniMark's list of words
+			return !box || box.hidden;
+		};
+		const findIdle = (a === $('fa-find-q') && !(findHist && findHist.isOpen()))
+			|| (doc !== document && !!a && a.id === 'q' && !!a.closest('#findbar') && listShut(a));   // MiniMark's find field
+		const typing = !findIdle && !!(a && (/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(a.tagName) || a.isContentEditable));
 		// a field of the app itself (search, tags) keeps its keys; text in the viewer (MiniMark) only while
 		// the pointer is over it – then the caret moves as in any text
 		if (typing && (doc === document || split.keys === 'viewer')) {
@@ -7582,6 +7591,7 @@
 			allUntilTyped: true,   // the field starts with the last word: all of them at first
 			noClear: true,   // as in MiniMark: × per word, no "clear all"
 			refetchMs: 0,    // MiniMark may have added words meanwhile: read the list each time
+			arrowOpens: false,   // 1.2.3.33 (Jo): opening a document put the cursor here – ↓ opened this list
 		});
 	}
 	/**
