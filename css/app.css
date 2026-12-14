@@ -2702,10 +2702,10 @@ label, summary, select, .fa-head, .fa-chips, .fa-viewer-head, .fa-sheet-head {
 }
 input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
 
-/* the music list: one page down (1.2.3.7), at the bottom of the list's column, clear of the + button
-   (and the music bar) – like the A–Z bar's end */
-.fa-listdown { top: auto; bottom: calc(var(--fa-bottom) + 24px + 68px + 8px); }
-body.fa-mini-on .fa-listdown { bottom: calc(var(--fa-bottom) + 24px + 66px + 68px + 8px); }
+/* the music list: one page down (1.2.3.7) */
+/* (1.2.3.28, Jo) right under the upper arrow (placed by the script); at an end switched off, not hidden */
+.fa-totop:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.fa-totop:disabled:hover { background: rgba(60, 64, 67, .72); }
 body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }
 /* the tab of the list put aside: pulled by the finger, not scrolled (1.2.3.8) */
 body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }

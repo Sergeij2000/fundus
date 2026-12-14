@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.29 — 2026-12-14
+
+- Music list: the page-down arrow now sits right under the page-up arrow at the top right of the list. At the start or end of the list the arrow concerned is switched off (pale) instead of hidden, so both arrows always keep their place.
+- Help (de/en) updated.
+
 ## 1.2.3.28 — 2026-12-14
 
 - Two columns: after a swipe back over the list the list no longer stays black for about 8 seconds. On the iPad (Safari) the browser's own back swipe from the screen edge went back first; the app's swipe then hid the list again with nothing left to show it. A Back that already happened during the swipe is now recognised: the list is not hidden and not sent back a second time.

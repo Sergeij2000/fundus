@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.28';
+	const VERSION = '1.2.3.29';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2589,7 +2589,9 @@
 		const lbtn = $('fa-listtop');
 		if (lbtn) {
 			const page = document.scrollingElement || document.documentElement;
-			const lfar = () => (window.scrollY > ($('fa-az') && !$('fa-az').hidden ? 40 : Math.max(300, window.innerHeight * 0.8)))
+			// the music list (1.2.3.28, Jo): both arrows always there, one under the other – at an end only
+			// switched off, so neither moves
+			const lfar = () => ($('fa-az') && !$('fa-az').hidden ? true : window.scrollY > Math.max(300, window.innerHeight * 0.8))
 				&& !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
 			const lplace = () => {
 				const ul = $('fa-results');
@@ -2610,6 +2612,7 @@
 				if (on) {
 					lplace();
 				}
+				lbtn.disabled = on && paging() && window.scrollY <= 2;   // at the top: one page up goes nowhere
 				if (on !== !lbtn.hidden) {
 					lbtn.classList.toggle('fa-totop-on', on);
 					lbtn.hidden = !on;
@@ -2676,11 +2679,14 @@
 				const dshow = () => {
 					const listOk = !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
 					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8;
-					const on = paging() && listOk && more;
+					const on = paging() && listOk;
 					if (on) {
-						lplace();   // the same column as the upper arrow
+						lplace();   // right under the upper arrow (1.2.3.28, Jo)
 						dbtn.style.left = lbtn.style.left;
+						dbtn.style.top = (parseFloat(lbtn.style.top) + 44 + 8) + 'px';
+						dbtn.style.bottom = 'auto';
 					}
+					dbtn.disabled = on && !more;   // at the end: switched off, not hidden
 					if (on !== !dbtn.hidden) {
 						dbtn.classList.toggle('fa-totop-on', on);
 						dbtn.hidden = !on;
