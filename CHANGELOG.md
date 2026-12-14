@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.28 — 2026-12-14
+
+- Two columns: after a swipe back over the list the list no longer stays black for about 8 seconds. On the iPad (Safari) the browser's own back swipe from the screen edge went back first; the app's swipe then hid the list again with nothing left to show it. A Back that already happened during the swipe is now recognised: the list is not hidden and not sent back a second time.
+- Two columns, computer: the arrow keys ↑/↓ work where the mouse pointer is – over the list they open the entry before/after, over the document they scroll it (also MiniMark notes and clips that were clicked into). Text being edited under the pointer keeps the cursor keys. Without a mouse it stays as before (where was clicked last). One column unchanged.
+- Help (de/en) updated.
+
 ## 1.2.3.27 — 2026-12-14
 
 - Signing in again after a pause (Jo: "the simpler the better"): every request of the start was refused, each tried the cookie sign-in, failed (5–8 lines in the sign-in log), and only then the device password signed in. With a device password that one goes first now – one sign-in, the requests once more; the cookie sign-in only without one or when it fails. The same one way for searches, saving and deleting.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.27';
+	const VERSION = '1.2.3.28';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3904,6 +3904,113 @@
 		}
 	}
 
+	/* ---------------------------------------------------------------- ↑/↓ where the pointer is (1.2.3.28) */
+	const keyAt = { x: -1, y: -1, frame: null };   // the mouse pointer: where, and in which page of the viewer
+	/** ↑/↓: over the list (two columns) the entry before / after opens, over the viewer what lies under
+	 *  the pointer scrolls (two columns only). A field, a dialog or a video keep their keys. */
+	function keyArrows(e, doc) {
+		const dir = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
+		if (!dir || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) {
+			return false;
+		}
+		// two columns only (Jo): with one column the list and the viewer each keep their own keys
+		if (!isSplit() || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+			return false;
+		}
+		const a = doc.activeElement;
+		const typing = !!(a && (/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(a.tagName) || a.isContentEditable));
+		// a field of the app itself (search, tags) keeps its keys; text in the viewer (MiniMark) only while
+		// the pointer is over it – then the caret moves as in any text
+		if (typing && (doc === document || split.keys === 'viewer')) {
+			return false;
+		}
+		if (split.keys === 'viewer') {
+			return shown('fa-viewer') && keyScroll(dir, e.repeat);
+		}
+		const cur = viewer.hit && !$('fa-viewer').hidden ? viewer.hit.path : lastOpened;
+		let h = cur ? splitNeighbour(cur, dir) : null;
+		if (!h && !viewer.hit) {
+			const li = [...$('fa-results').children].find((x) => x.dataset.path);
+			h = li ? hitOfRow(li) : null;
+		}
+		if (!h) {
+			return false;
+		}
+		openHit(h);
+		return true;
+	}
+	/** Scrolls what lies under the pointer in the viewer one step, as the arrow keys do there. */
+	function keyScroll(dir, repeat) {
+		const frame = $('fa-viewer-frame');
+		let doc = document;
+		let el = null;
+		if (keyAt.frame && frame.contains(keyAt.frame)) {
+			try {
+				doc = keyAt.frame.contentWindow.document;
+				el = doc.elementFromPoint(keyAt.x, keyAt.y);
+			} catch (err) {
+				doc = null;
+			}
+		} else if (keyAt.x >= 0) {
+			el = document.elementFromPoint(keyAt.x, keyAt.y);
+			if (el instanceof HTMLIFrameElement && frame.contains(el)) {
+				try {
+					doc = el.contentWindow.document;
+					const r = el.getBoundingClientRect();
+					el = doc.elementFromPoint(r.width / 2, r.height / 2);
+				} catch (err) {
+					el.focus();   // another site's page: it takes the keys from now on
+					return true;
+				}
+			}
+		}
+		if (!doc) {
+			return false;
+		}
+		const view = doc.defaultView;
+		const canScroll = (x) => {
+			if (x === doc.scrollingElement || x === doc.body) {
+				return doc.scrollingElement.scrollHeight > doc.scrollingElement.clientHeight + 1;
+			}
+			const oy = view.getComputedStyle(x).overflowY;
+			return (oy === 'auto' || oy === 'scroll' || oy === 'overlay') && x.scrollHeight > x.clientHeight + 1;
+		};
+		let box = el;
+		while (box && box.nodeType === 1 && !canScroll(box)) {
+			box = box.parentElement;
+		}
+		if (!box && doc === document) {
+			// the pointer on a part of the viewer that does not scroll (its bar): what the viewer shows
+			box = [frame, ...frame.querySelectorAll('*')].find((x) => x.clientHeight > 80 && canScroll(x)) || null;
+		}
+		if (!box && doc !== document && canScroll(doc.scrollingElement)) {
+			box = doc.scrollingElement;
+		}
+		if (!box) {
+			return false;
+		}
+		if (box === doc.body) {
+			box = doc.scrollingElement;
+		}
+		box.scrollBy({ top: dir * 40, behavior: repeat ? 'auto' : 'smooth' });
+		return true;
+	}
+	/** The pointer back over the list: another site's page in the viewer gives the keys back (they
+	 *  cannot be heard inside it). */
+	function keysOutOfFrame() {
+		const a = document.activeElement;
+		if (!(a instanceof HTMLIFrameElement) || !$('fa-viewer').contains(a)) {
+			return;
+		}
+		try {
+			if (a.contentWindow.document) {
+				return;   // a page of this server: its keys are heard there
+			}
+		} catch (err) {
+			a.blur();
+		}
+	}
+
 	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
 	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-lic', 'fa-share'];
 	const shown = (id) => !!$(id) && !$(id).hidden;
@@ -5232,6 +5339,7 @@
 
 	function onPop() {
 		nav.popped = true;   // viewerBack() stops stepping
+		nav.poppedAt = performance.now();   // a list swipe in flight knows the Back came already (1.2.3.28)
 		// a list held out of sight by a swipe comes back if this Back does not go to the list before
 		const held = !(nav.stack.length && !nav.skipPop && !nav.stale && !nav.viewer);
 		if (held) {
@@ -11132,28 +11240,58 @@
 			splitSave();
 			splitSlide(splitLayout);
 		}));
-		// ↑/↓ on a computer: the entry before / after on the right – while the list was touched last
-		// (a click into the viewer gives the keys to it: scrolling a PDF)
+		// ↑/↓ on a computer (1.2.3.28, Jo): the keys work where the mouse pointer is – over the list they
+		// open the entry before / after, over the viewer they scroll what lies under the pointer there.
+		// Without a mouse (touch, a keyboard alone) where it was tapped / clicked last (as before).
+		const pointAt = (e, fr) => {
+			if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') {
+				return;
+			}
+			keyAt.frame = fr || null;
+			keyAt.x = e.clientX;
+			keyAt.y = e.clientY;
+			const into = fr ? 'viewer' : (e.target instanceof Node && $('fa-viewer').contains(e.target) ? 'viewer' : 'list');
+			if (into === 'list' && split.keys === 'viewer') {
+				keysOutOfFrame();
+			}
+			split.keys = into;
+		};
 		document.addEventListener('pointerdown', (e) => {
+			keyAt.frame = null;
 			split.keys = e.target instanceof Node && $('fa-viewer').contains(e.target) ? 'viewer' : 'list';
 		}, true);
+		document.addEventListener('pointerover', (e) => pointAt(e), true);
+		document.addEventListener('pointermove', (e) => pointAt(e), true);
+		// a page in the viewer (MiniMark, this Nextcloud) hears the keys itself once clicked into: its keys
+		// and its pointer are taken there too (load does not bubble – heard on the way down)
+		$('fa-viewer').addEventListener('load', (e) => {
+			const fr = e.target;
+			if (!(fr instanceof HTMLIFrameElement)) {
+				return;
+			}
+			try {
+				const w = fr.contentWindow;
+				if (w && w.document && !w.fxKeysHooked) {
+					w.fxKeysHooked = true;
+					w.document.addEventListener('pointermove', (ev) => pointAt(ev, fr), true);
+					w.document.addEventListener('pointerdown', () => {
+						keyAt.frame = fr;
+						split.keys = 'viewer';
+					}, true);
+					w.addEventListener('keydown', (ev) => {
+						if (keyArrows(ev, w.document)) {
+							ev.preventDefault();
+							ev.stopPropagation();
+						}
+					}, true);
+				}
+			} catch (err) {
+				// another site's page: its keys stay its own (see keysOutOfFrame)
+			}
+		}, true);
 		document.addEventListener('keydown', (e) => {
-			if (!isSplit() || split.keys !== 'list' || e.altKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) {
-				return;
-			}
-			const a = document.activeElement;
-			if ((a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
-				return;
-			}
-			const cur = viewer.hit && !$('fa-viewer').hidden ? viewer.hit.path : lastOpened;
-			let h = cur ? splitNeighbour(cur, e.key === 'ArrowDown' ? 1 : -1) : null;
-			if (!h && !viewer.hit) {
-				const li = [...$('fa-results').children].find((x) => x.dataset.path);
-				h = li ? hitOfRow(li) : null;
-			}
-			if (h) {
+			if (keyArrows(e, document)) {
 				e.preventDefault();
-				openHit(h);
 			}
 		});
 		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
@@ -11183,10 +11321,20 @@
 				edgeLeft: () => (isSplit() ? $('fa-main').getBoundingClientRect().left : 0),
 				// the list pushed out stays out of sight until the one before is in (1.2.3.10, Jo: back out of
 				// an album changed hard – the swipe put the old list back in place for a moment first)
-				back: () => listBack.leave(() => {
-					listHold();
-					history.back();
-				}),
+				// (1.2.3.28, Jo: black for 8 s after a swipe in two columns on the iPad) a Back of its own during
+				// the swipe – Safari's swipe from the screen's edge, the same finger – is back already: then the
+				// list is neither held (nothing would show it again) nor sent back a second time
+				back: () => {
+					const t0 = performance.now();
+					listBack.leave(() => {
+						if (nav.poppedAt > t0 - 600) {
+							sizeLog('swipe: back came on its own – list not held');
+							return;
+						}
+						listHold();
+						history.back();
+					});
+				},
 			});
 		}
 		// Earlier search terms below the field (js/history.js); picking one keeps the filters.
