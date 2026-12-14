@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.38 — 2026-12-14
+
+- Swiping a folder with something in it away: the message now reads “Only empty folders can be deleted.” (de: „Nur leere Ordner können gelöscht werden.“, Jo).
+
 ## 1.2.3.37 — 2026-12-14
 
 - Video over a slow line (Jo): one failed load made the video “cannot be played here” until the app was loaded again – the failed player was kept. Now a failed video is not kept; the message offers “Try again”, and opened again later it loads afresh. What failed (network, format/server, decode, aborted) goes into the size log. After 4 s without a first picture the video is fetched once more only when nothing at all has arrived – before, a slow but progressing download was thrown away.

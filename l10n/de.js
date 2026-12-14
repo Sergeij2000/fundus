@@ -962,7 +962,7 @@ OC.L10N.register(
     "Bookmark and iOS shortcut for collecting web pages" : "Lesezeichen und iOS-Kurzbefehl zum Erfassen von Webseiten",
     "Delete folder?" : "Ordner löschen?",
     "Delete file?" : "Datei löschen?",
-    "The folder is not empty – delete what is in it first." : "Der Ordner ist nicht leer – lösche zuerst, was darin liegt.",
+    "Only empty folders can be deleted." : "Nur leere Ordner können gelöscht werden.",
     "This folder belongs to someone else and cannot be deleted here." : "Dieser Ordner gehört jemand anderem und kann hier nicht gelöscht werden.",
     "{n} entries are in the trash bin." : "{n} Einträge sind im Papierkorb."
     },

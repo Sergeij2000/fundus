@@ -1170,7 +1170,7 @@
 		folderError(err, tr) {
 			const s = String(err && err.message ? err.message : err || '');
 			if (/not empty/.test(s)) {
-				return tr('The folder is not empty – delete what is in it first.');
+				return tr('Only empty folders can be deleted.');
 			}
 			if (/not yours/.test(s)) {
 				return tr('This folder belongs to someone else and cannot be deleted here.');
