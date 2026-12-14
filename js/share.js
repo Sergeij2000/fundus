@@ -164,9 +164,10 @@
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
 			{ id: 'tab', main: 'Open in its own browser tab', sub: 'MiniMark on its own, with all its menus',
 				when: (h) => !notFile(h) && !!o.openTab && (o.canTab ? o.canTab(h) : MD.test(h.name || '')), go: () => { const h = st.h; close(); o.openTab(h); } },
-			// moved here from the viewer head (1.0.4.45); not for Markdown: MiniMark shows it
+			// moved here from the viewer head (1.0.4.45); since 1.2.3.35 (Jo) for every file, notes and clips
+			// too – in the app it opens in the viewer as "Open Fundus in Nextcloud" does
 			{ id: 'nc', main: 'Open in Nextcloud', sub: 'In the Nextcloud Files app, with all its menus',
-				when: (h) => !notFile(h) && !!o.openNc && !!h.fileId && h.type !== 'folder' && !MD.test(h.name || ''), go: () => { const h = st.h; close(); o.openNc(h); } },
+				when: (h) => !notFile(h) && !!o.openNc && !!h.fileId && h.type !== 'folder', go: () => { const h = st.h; close(); o.openNc(h); } },
 			// the two links in one entry (1.1.8.12, Jo): the choice right in it
 			{ id: 'links', main: 'Send a link', sub: 'Public: without signing in, read only, for the days you choose · Internal: with a Nextcloud sign-in', when: (h) => !notFile(h), go: null,
 				pills: [

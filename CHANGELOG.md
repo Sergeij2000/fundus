@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.35 — 2026-12-14
+
+- Share list: “Open in Nextcloud” now for every file, notes and clips (Markdown) included – in the app it opens Nextcloud's Files app with the file inside the viewer, as “Open Fundus in Nextcloud” in the settings does; Back returns to the file.
+- The public repository carries the list of known open faults of the current version (OFFEN_<version>.md) next to this changelog.
+- Help (de/en) updated.
+
 ## 1.2.3.34 — 2026-12-14
 
 - Delete by a swipe to the left now for every document and folder of one's own, not only clips – app and Nextcloud page alike, through the same way as clips: asked first, into Nextcloud's trash bin (restorable). A folder only when it is empty; otherwise a message and it stays (checked before asking to delete, and again by the server when deleting: POST /api/folder/delete, check=1 only asks). Files and folders someone else shared, and albums, cannot be swiped. The search answer carries `del` for each hit.
