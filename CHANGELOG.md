@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.32 — 2026-12-14
+
+- Collect dialog, folder list (Jo's test of 1.2.3.30): a new folder (suggested or typed) is listed first. On opening only the folders used lately follow – folders the index had found for an earlier word no longer mix in (they had no ×, and some only contained the word somewhere inside). While typing, index folders show only if their path contains what is typed, after the ones used lately and still without ×, as they are not in the history.
+- Help (de/en) updated.
+
 ## 1.2.3.31 — 2026-12-14
 
 - Two columns: a note with unsaved changes was replaced without asking when another entry was picked in the list (click or ↑/↓) – opening a file never checked for unsaved changes, only closing did. Now every way that puts another file into the viewer asks first (opening from the list or with the keys, links, favourites, restart); “Keep editing” leaves the note and the gold frame where they were, “Close without saving” opens the other file without a second question.

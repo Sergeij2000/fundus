@@ -1190,7 +1190,7 @@
 #fundus .fx-col-row.fx-col-new { color: var(--color-primary-element, #00679e); border-top: 1px solid var(--color-border, #ededed); }
 /* the folder list in the history's rows (1.2.3.30): the folder in the field bold, a new one coloured */
 #fundus .fx-col-list .fx-col-cur .fx-hist-q { font-weight: 600; }
-#fundus .fx-col-list .fx-col-new { border-top: 1px solid var(--color-border, #ededed); }
+#fundus .fx-col-list .fx-col-new { border-bottom: 1px solid var(--color-border, #ededed); }
 #fundus .fx-col-list .fx-col-new .fx-hist-q { color: var(--color-primary-element, #00679e); font-weight: 600; }
 
 #fundus .fx-col-kinds { display: block; margin: 0 0 12px; }

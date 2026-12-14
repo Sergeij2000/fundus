@@ -1353,7 +1353,7 @@ mark {
 .fx-col-row.fx-col-on { background: var(--fa-pop-on); }
 /* the folder list in the history's rows (1.2.3.30): the folder in the field bold, a new one in gold */
 .fx-col-list .fx-col-cur .fx-hist-q { font-weight: 600; }
-.fx-col-list .fx-col-new { border-top: 1px solid var(--fa-line); }
+.fx-col-list .fx-col-new { border-bottom: 1px solid var(--fa-line); }
 .fx-col-list .fx-col-new .fx-hist-q { color: var(--fa-gold-dark); font-weight: 600; }
 .fx-col-row.fx-col-cur { font-weight: 600; }
 .fx-col-row.fx-col-new { color: var(--fa-gold-dark); font-weight: 600; border-top: 1px solid var(--fa-line); }

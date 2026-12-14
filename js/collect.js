@@ -3061,22 +3061,26 @@
 		};
 		const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-		// The list of folders works as the search history does (1.2.3.30, Jo: one door): on opening all
-		// folders used lately, newest first – also when the field already holds a suggestion –, narrowed
-		// once typed into; × takes one off, "Clear history" (two taps) all of them.
+		// The list of folders works as the search history does (1.2.3.30, Jo: one door): on opening the
+		// folders used lately, newest first – a new folder in the field (suggested or typed) first of all
+		// (1.2.3.32, Jo) –; once typed into, the matching ones, then folders of the same name found in
+		// the index (not used yet: no ×). × takes one off, "Clear history" (two taps) all of them.
 		function listItems() {
 			const typed = mInput.value.trim();
 			const path = asPath(typed);
-			const all = st.folders.concat(st.found.filter((p) => !st.folders.some((f) => same(f, p))));
-			let items = all;
-			if (st.listTyped && typed && !all.some((p) => same(p, path))) {
+			const known = (p) => st.folders.some((f) => same(f, p));
+			let recent = st.folders;
+			let found = [];
+			if (st.listTyped && typed) {
 				const t = typed.toLowerCase();
-				items = all.filter((p) => p.toLowerCase().includes(t));
+				recent = st.folders.filter((p) => p.toLowerCase().includes(t));
+				found = st.found.filter((p) => !known(p) && p.toLowerCase().includes(t));
 			}
-			const out = items.slice(0, 40).map((p) => ({ path: p, isNew: false, recent: st.folders.some((f) => same(f, p)) }));
-			if (typed && !all.some((p) => same(p, path))) {
+			const out = [];
+			if (typed && !known(path) && !found.some((p) => same(p, path))) {
 				out.push({ path, isNew: true, recent: false });
 			}
+			recent.concat(found).slice(0, 40).forEach((p) => out.push({ path: p, isNew: false, recent: known(p) }));
 			return out;
 		}
 
@@ -3151,7 +3155,6 @@
 
 		function showList() {
 			st.listOpen = true;
-			st.listTyped = false;
 			st.active = -1;
 			renderList();
 		}
@@ -3163,6 +3166,7 @@
 
 		function pick(path) {
 			st.folderAuto = false;
+			st.listTyped = false;
 			mInput.value = path;
 			hideList();
 		}
@@ -3208,7 +3212,14 @@
 			st.active = -1;
 			renderList();
 		});
-		mInput.addEventListener('blur', () => setTimeout(hideList, 150));
+		mInput.addEventListener('blur', () => setTimeout(() => {
+			hideList();
+			// typed into "since the field was entered": the next visit shows all again. Reset here, not on
+			// opening the list – an opening that came late (a tap's timer, the folders' answer) undid typing
+			if (document.activeElement !== mInput) {
+				st.listTyped = false;
+			}
+		}, 150));
 		mInput.addEventListener('keydown', (e) => {
 			const n = mList.hidden ? 0 : mList.querySelectorAll('.fx-hist-row').length;
 			if (e.key === 'ArrowDown') {
