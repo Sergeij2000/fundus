@@ -22,7 +22,7 @@ if ($path === '' || !is_readable($path)) {
 	fwrite(STDERR, "cannot read file\n");
 	exit(2);
 }
-require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/../../vendor/autoload.php';
 
 require_once __DIR__ . '/pdf_font_fix.php';
 
@@ -34,7 +34,7 @@ if (method_exists($config, 'setDecodeMemoryLimit')) {
 	$config->setDecodeMemoryLimit(64 * 1024 * 1024);
 }
 // Encrypted with an empty password (bought magazines): read an unencrypted working copy.
-require_once __DIR__ . '/../lib/Service/PdfDecryptor.php';
+require_once __DIR__ . '/../Service/PdfDecryptor.php';
 $copy = null;
 if (\OCA\Fundus\Service\PdfDecryptor::isEncrypted($path)) {
 	$copy = tempnam(sys_get_temp_dir(), 'fundus_pdf_');
@@ -51,7 +51,7 @@ if (\OCA\Fundus\Service\PdfDecryptor::isEncrypted($path)) {
 	});
 }
 $pdf = (new \Smalot\PdfParser\Parser([], $config))->parseFile($path);
-require_once __DIR__ . '/../lib/Service/PdfFormText.php';
+require_once __DIR__ . '/../Service/PdfFormText.php';
 $text = \OCA\Fundus\Service\PdfFormText::complete($pdf, (string)$pdf->getText());   // with an OCR layer in a form (1.1.1.80)
 $title = null;
 $meta = '';

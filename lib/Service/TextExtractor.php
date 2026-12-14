@@ -627,7 +627,7 @@ class TextExtractor {
 
 	public function pdf(string $path): array {
 		// From cron/occ: in a process of its own, so a PDF that needs too much memory cannot
-		// take the whole run down with it (see tools/pdf_text.php).
+		// take the whole run down with it (see lib/Pdf/pdf_text.php).
 		if (PHP_SAPI === 'cli' && function_exists('proc_open') && PHP_BINARY !== '') {
 			try {
 				return $this->pdfIsolated($path);
@@ -640,7 +640,7 @@ class TextExtractor {
 				// only because of the helper process.
 			}
 		}
-		require_once __DIR__ . '/../../tools/pdf_font_fix.php';   // same repair as in the PDF process
+		require_once __DIR__ . '/../Pdf/pdf_font_fix.php';   // same repair as in the PDF process (lib/Pdf since 1.2.3.36: tools/ is not in the store package)
 		if (PdfDecryptor::isEncrypted($path)) {
 			$copy = $this->tempPath();
 			try {
@@ -714,7 +714,7 @@ class TextExtractor {
 			$first = trim(explode(',', $scanned)[0]);
 			$env = getenv() + ['PHP_INI_SCAN_DIR' => dirname($first)];
 		}
-		array_push($cmd, '-d', 'memory_limit=' . self::PDF_MEMORY, __DIR__ . '/../../tools/pdf_text.php', $path);
+		array_push($cmd, '-d', 'memory_limit=' . self::PDF_MEMORY, __DIR__ . '/../Pdf/pdf_text.php', $path);
 		$proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
 		if (!is_resource($proc)) {
 			throw new \RuntimeException('cannot start PDF reader', self::PDF_PROCESS_FAILED);

@@ -4,7 +4,7 @@
 #
 #   Nur Versionen X.Y.Z.0 gehen in den Store, dort als X.Y.Z (die Builds > 0 bleiben lokal).
 #
-#   1. kopiert die App ohne Arbeitsdateien (MEMORY/, SESSION.md, KONZEPT.md, INSTALL.md, tools/)
+#   1. kopiert die App ohne Arbeitsdateien (MEMORY/, SESSION.md, KONZEPT.md, INSTALL.md, tools/, tests/)
 #      in einen Bauordner
 #   2. schreibt dort die Version dreistellig (info.xml und die Versionsnummer in den Skripten)
 #   3. holt die PHP-Bibliotheken (composer install --no-dev) und nimmt den iPhone-Kurzbefehl mit
@@ -62,11 +62,9 @@ trap 'rm -rf "$BUILD"' EXIT
 DST="$BUILD/$APP"
 mkdir -p "$DST"
 say "Fundus v$V4 → store version $V3"
-(cd "$ROOT" && find . -type f \
-    -not -path './.git/*' -not -path './vendor/*' -not -path './MEMORY/*' -not -path './tools/*' \
-    -not -name 'SESSION.md' -not -name 'KONZEPT.md' -not -name 'INSTALL.md' \
-    -not -name '.DS_Store' -not -name 'composer.lock' -not -name '*.new[0-9]*' -not -path './shortcut/.source.sha' \
-    | sed 's#^\./##') | while IFS= read -r f; do
+# the list of files: tools/release_files.sh (shared with the check tests/server/release_tree.php;
+# since 1.2.3.36 also without tests/ – test plans and notes are no part of the app)
+bash "$ROOT/tools/release_files.sh" "$ROOT" | while IFS= read -r f; do
     mkdir -p "$DST/$(dirname "$f")"
     cp -p "$ROOT/$f" "$DST/$f"
 done

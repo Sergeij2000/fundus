@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.36 — 2026-12-14
+
+- Store package: PDFs could not be read (“Failed opening required …/tools/pdf_font_fix.php”). The process that reads a PDF and its font repair lay in tools/, which the store package leaves out. Both now lie in lib/Pdf/, which every package contains. The store package's file list is one script (tools/release_files.sh) for building and for a check that reads a PDF inside such a package; test plans and notes (tests/) are no longer part of the store package either.
+
 ## 1.2.3.35 — 2026-12-14
 
 - Share list: “Open in Nextcloud” now for every file, notes and clips (Markdown) included – in the app it opens Nextcloud's Files app with the file inside the viewer, as “Open Fundus in Nextcloud” in the settings does; Back returns to the file.

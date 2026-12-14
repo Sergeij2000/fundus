@@ -18,7 +18,7 @@ if (!defined('FUNDUS_PDF_FONT_FIX')) {
 	if ($class !== 'Smalot\PdfParser\Font') {
 		return;
 	}
-	$file = __DIR__ . '/../vendor/smalot/pdfparser/src/Smalot/PdfParser/Font.php';
+	$file = __DIR__ . '/../../vendor/smalot/pdfparser/src/Smalot/PdfParser/Font.php';
 	$src = @file_get_contents($file);
 	if ($src === false) {
 		return;
