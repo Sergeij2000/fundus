@@ -958,7 +958,12 @@
         "The server's data storage is almost full ({free} free).": "Der Datenspeicher des Servers ist fast voll ({free} frei).",
         "Filter – long press: back to the default": "Filter – lange drücken: zurück zum Standard",
         "The OCR service failed its self-test at its start, so no PDFs are sent to it: %s. Repair the cause, then on the server: sudo systemctl restart fundus-ocr": "Der OCR-Dienst hat beim Start seinen Selbsttest nicht bestanden, deshalb bekommt er keine PDFs: %s. Ursache beheben, dann auf dem Server: sudo systemctl restart fundus-ocr",
-        "Bookmark and iOS shortcut for collecting web pages": "Lesezeichen und iOS-Kurzbefehl zum Erfassen von Webseiten"
+        "Bookmark and iOS shortcut for collecting web pages": "Lesezeichen und iOS-Kurzbefehl zum Erfassen von Webseiten",
+        "Delete folder?": "Ordner löschen?",
+        "Delete file?": "Datei löschen?",
+        "The folder is not empty – delete what is in it first.": "Der Ordner ist nicht leer – lösche zuerst, was darin liegt.",
+        "This folder belongs to someone else and cannot be deleted here.": "Dieser Ordner gehört jemand anderem und kann hier nicht gelöscht werden.",
+        "{n} entries are in the trash bin.": "{n} Einträge sind im Papierkorb."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

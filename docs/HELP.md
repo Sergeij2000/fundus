@@ -80,7 +80,7 @@ In English or German:
 - Choose **Favorites** in the filter and two choices open (both in the order you chose in the filter):
   - **At the top of the list** (preset) – your favorites come first, all others below them.
   - **Favorites only** – the list shows your favorites only.
-- To **delete a clip**, drag its row to the left and tap the red bin. It goes to the Nextcloud trash bin and can be restored there.
+- To **delete a clip, a document or a folder**, drag its row to the left, tap the red bin and confirm with “Delete”. Everything goes to the Nextcloud trash bin and can be restored there. A folder can only be deleted when it is empty – otherwise Fundus says so and it stays. Files and folders someone else shared with you, and albums, cannot be dragged away.
 
 <a id="fh-view"></a>
 

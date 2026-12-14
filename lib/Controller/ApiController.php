@@ -465,6 +465,38 @@ class ApiController extends Controller {
 		});
 	}
 
+	/**
+	 * A folder of one's own to delete by a swipe (1.2.3.34, Jo): only when it is empty – else a
+	 * message. check=1 only asks (empty / not); without it the empty folder goes into Nextcloud's
+	 * trash bin. Folders shared by someone else are never touched.
+	 */
+	#[NoAdminRequired]
+	public function folderDelete(string $path = '', string $check = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($path, $check) {
+			$path = '/' . trim($path, '/');
+			if ($path === '/') {
+				throw new \InvalidArgumentException('not a folder');
+			}
+			$node = $this->root->getUserFolder($uid)->get(ltrim($path, '/'));
+			if (!$node instanceof \OCP\Files\Folder) {
+				throw new \InvalidArgumentException('not a folder');
+			}
+			$owner = $node->getOwner();
+			if (($owner !== null && $owner->getUID() !== $uid) || !$node->isDeletable()) {
+				throw new \InvalidArgumentException('not yours');
+			}
+			$empty = $node->getDirectoryListing() === [];
+			if ($check === '1') {
+				return ['empty' => $empty];
+			}
+			if (!$empty) {
+				throw new \InvalidArgumentException('not empty');
+			}
+			$node->delete();
+			return ['ok' => true];
+		});
+	}
+
 	/** Folders collected into lately; page = web pages can be saved on this server. */
 	#[NoAdminRequired]
 	public function collectFolders(): JSONResponse {

@@ -1152,23 +1152,44 @@
 		},
 		/** Swipe to delete (1.1.2.23): the same gesture as for clips, with its own words. */
 		swipeWords(h, tr) {
-			return h.mail
-				? { label: tr('Delete'), ask: tr('Delete mail?'), cancel: tr('Cancel') }
-				: { label: tr('Delete'), ask: tr('Delete clip?'), cancel: tr('Cancel') };
+			const ask = h.mail ? 'Delete mail?' : h.type === 'clip' ? 'Delete clip?' : h.type === 'folder' ? 'Delete folder?' : 'Delete file?';
+			return { label: tr('Delete'), ask: tr(ask), cancel: tr('Cancel') };
 		},
-		/** May this row be swiped: a clip, or a mail that may be deleted or moved to spam. */
+		/**
+		 * May this row be swiped: a mail that may be deleted or moved to spam; since 1.2.3.34 (Jo) every
+		 * document and folder of one's own (the server says del) – never one someone else shared, never
+		 * an album. A clip of an older answer without del: as before.
+		 */
 		deletable(h) {
-			return h.type === 'clip' || !!(h.mail && (h.mail.del || h.mail.spam));
+			if (h.mail) {
+				return !!(h.mail.del || h.mail.spam);
+			}
+			return h.type !== 'album' && (h.del === true || (h.type === 'clip' && h.del !== false && !h.shared));
+		},
+		/** Why a folder could not be deleted, in words for people (1.2.3.34). */
+		folderError(err, tr) {
+			const s = String(err && err.message ? err.message : err || '');
+			if (/not empty/.test(s)) {
+				return tr('The folder is not empty – delete what is in it first.');
+			}
+			if (/not yours/.test(s)) {
+				return tr('This folder belongs to someone else and cannot be deleted here.');
+			}
+			return s;
 		},
 		/**
 		 * The options for FundusSwipe of one row (one door for the app and the Nextcloud page):
 		 * left = delete (clips; mails when allowed), right = into the spam folder (mails whose
 		 * account has one, 1.1.2.26). onDelete/onSpam: what the page does then.
 		 */
-		swipeOpts(h, tr, onDelete, onSpam) {
+		swipeOpts(h, tr, onDelete, onSpam, folderEmpty) {
 			const o = FundusMail.swipeWords(h, tr);
 			if (!h.mail || h.mail.del) {
-				o.onDelete = onDelete;
+				// a folder only when it is empty (1.2.3.34, Jo): asked first – not empty: the page says so,
+				// the row springs back (the server checks again when it deletes)
+				o.onDelete = h.type === 'folder' && folderEmpty
+					? () => Promise.resolve(folderEmpty(h)).then((ok) => (ok ? onDelete() : false))
+					: onDelete;
 			}
 			if (h.mail && h.mail.spam) {
 				o.right = { label: tr('Spam'), ask: tr('Move mail to spam?'), onAction: onSpam };
@@ -1214,7 +1235,8 @@
 			if (mails === n) {
 				return tr('{n} mails are in the trash folder of the mail server.', { n });
 			}
-			return mails ? tr('{n} entries are in the trash.', { n }) : tr('{n} clips are in the trash bin.', { n });
+			return mails ? tr('{n} entries are in the trash.', { n })
+				: done.every((h) => h.type === 'clip') ? tr('{n} clips are in the trash bin.', { n }) : tr('{n} entries are in the trash bin.', { n });
 		},
 		/** The message the server gave for a failed fetch, in words for people. */
 		error(err, tr) {

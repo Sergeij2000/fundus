@@ -80,7 +80,7 @@ Deutsch und englisch:
 - Wählst du im Filter **Favoriten**, klappen zwei Möglichkeiten auf (beide in der Sortierung, die du im Filter gewählt hast):
   - **In Liste ganz oben** (voreingestellt) – deine Favoriten stehen oben, darunter alle anderen.
   - **Nur Favoriten** – die Liste zeigt nur deine Favoriten.
-- Einen **Clip löschen**: die Zeile nach links ziehen und auf den roten Mülleimer tippen. Er landet im Papierkorb von Nextcloud und lässt sich dort wiederherstellen.
+- Einen **Clip, ein Dokument oder einen Ordner löschen**: die Zeile nach links ziehen, auf den roten Mülleimer tippen und mit „Löschen“ bestätigen. Alles landet im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ein Ordner lässt sich nur löschen, wenn er leer ist – sonst sagt Fundus das, und er bleibt. Dateien und Ordner, die dir jemand anderes freigegeben hat, und Alben lassen sich nicht wegziehen.
 
 <a id="fh-view"></a>
 

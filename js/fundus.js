@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.33';
+	const VERSION = '1.2.3.34';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1572,7 +1572,7 @@
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
 		if (window.FundusSwipe && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true }))));
+			window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
 		}
 		return li;
 	}
@@ -1601,6 +1601,20 @@
 	 * moves it into the trash bin in the background. Only if that really fails does it come back,
 	 * with a message (as in the app).
 	 */
+	/** A folder to delete by a swipe: empty? Else the reason in a message (1.2.3.34, as in the app). */
+	async function folderEmpty(h) {
+		try {
+			const r = await api('/api/folder/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: h.path, check: '1' }) });
+			if (r && r.empty) {
+				return true;
+			}
+			notice(window.FundusMail.folderError(new Error('not empty'), tr));
+		} catch (err) {
+			notice(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + window.FundusMail.folderError(err, tr) }));
+		}
+		return false;
+	}
+
 	function deleteClip(h) {
 		justDeleted.set(h.path, 0);   // out of the list until it is done
 		delQ.last = Date.now();
@@ -1624,12 +1638,13 @@
 			const h = delQ.list.shift();
 			try {
 				// into the spam folder (swipe to the right, 1.1.2.26), into the trash, or a clip into Nextcloud's bin
-				await (h.toSpam ? api('/api/mail/spam', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : h.mail ? api('/api/mail/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : deleteFile(h));
+				await (h.toSpam ? api('/api/mail/spam', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) }) : h.mail ? api('/api/mail/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: h.fileId }) })
+					: h.type === 'folder' ? api('/api/folder/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: h.path }) }) : deleteFile(h));
 				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
 				delQ.done.push(h);
 			} catch (err) {
 				justDeleted.delete(h.path);
-				notice(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
+				notice(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : h.type === 'folder' ? window.FundusMail.folderError(err, tr) : err.message) }));
 				search(false);   // back into the list
 			}
 		}

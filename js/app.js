@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.33';
+	const VERSION = '1.2.3.34';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1945,7 +1945,7 @@
 		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
 		if (window.FundusSwipe && D.uid && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true }))));
+			window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
 		}
 		return li;
 	}
@@ -1955,6 +1955,20 @@
 	 * moves it into the trash bin in the background – on a slow network that may take a while. Only
 	 * if that really fails does it come back, with a message.
 	 */
+	/** A folder to delete by a swipe: empty? Else the reason in a message (1.2.3.34). */
+	async function folderEmpty(h) {
+		try {
+			const r = await apiPost('/api/folder/delete', { path: h.path, check: '1' });
+			if (r && r.empty) {
+				return true;
+			}
+			toast(window.FundusMail.folderError(new Error('not empty'), tr));
+		} catch (err) {
+			toast(tr('Could not delete: {err}', { err: (h.title || h.name) + ' – ' + window.FundusMail.folderError(err, tr) }));
+		}
+		return false;
+	}
+
 	function deleteClip(h) {
 		// two columns: the one open on the right goes – the next of the list takes its place (1.1.2.32)
 		if (isSplit() && viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
@@ -1989,12 +2003,13 @@
 			const h = delQ.list.shift();
 			try {
 				// into the spam folder (swipe to the right, 1.1.2.26), into the trash, or a clip into Nextcloud's bin
-				await (h.toSpam ? apiPost('/api/mail/spam', { id: h.fileId }) : h.mail ? apiPost('/api/mail/delete', { id: h.fileId }) : deleteFile(h));
+				await (h.toSpam ? apiPost('/api/mail/spam', { id: h.fileId }) : h.mail ? apiPost('/api/mail/delete', { id: h.fileId })
+					: h.type === 'folder' ? apiPost('/api/folder/delete', { path: h.path }) : deleteFile(h));
 				justDeleted.set(h.path, Date.now());   // a refresh may still find it for a moment
 				delQ.done.push(h);
 			} catch (err) {
 				justDeleted.delete(h.path);
-				toast(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : err.message) }));
+				toast(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : h.type === 'folder' ? window.FundusMail.folderError(err, tr) : err.message) }));
 				search(false);   // back into the list
 			}
 		}

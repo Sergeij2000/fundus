@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.34 — 2026-12-14
+
+- Delete by a swipe to the left now for every document and folder of one's own, not only clips – app and Nextcloud page alike, through the same way as clips: asked first, into Nextcloud's trash bin (restorable). A folder only when it is empty; otherwise a message and it stays (checked before asking to delete, and again by the server when deleting: POST /api/folder/delete, check=1 only asks). Files and folders someone else shared, and albums, cannot be swiped. The search answer carries `del` for each hit.
+- Help (de/en) updated.
+
 ## 1.2.3.33 — 2026-12-14
 
 - Two columns, computer: with the cursor in the viewer's find field (after ⌘F, or put there when a document opens from a search), ↓ opened the field's list of words – a PDF did not scroll, the list did not go on. The list now opens only with a click into the field or typing; ↑/↓ follow the mouse pointer as everywhere (over the document: scroll, over the list: entry before/after). The same for MiniMark's find field while its list is closed.

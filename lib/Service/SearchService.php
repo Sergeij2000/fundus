@@ -493,6 +493,7 @@ class SearchService {
 				'status' => (int)$d['status'],
 				'shared' => $shared,
 				'owner' => $shared ? (string)$d['owner'] : null,
+				'del' => !$shared,   // may be deleted by a swipe (1.2.3.34): one's own, never someone else's
 				'score' => $words === [] ? 0 : (int)$score,
 				'thumb' => $thumb,
 				'why' => IndexStore::reason((int)$d['status'], $d['note'] ?? null),
@@ -1140,6 +1141,16 @@ class SearchService {
 		return $wholeName ? '~^' . $re . '$~iu' : '~' . $re . '~iu';
 	}
 
+	/** A node of one's own that may be deleted (a share received from someone else: never). */
+	private function ownDeletable(\OCP\Files\Node $n, string $uid): bool {
+		try {
+			$o = $n->getOwner();
+			return ($o === null || $o->getUID() === $uid) && $n->isDeletable();
+		} catch (\Throwable $e) {
+			return false;
+		}
+	}
+
 	/**
 	 * Contents of one folder straight from Nextcloud (not from the index), so every subfolder and
 	 * file is there – also those Fundus has not recorded (yet). Subfolders first, then files, each
@@ -1188,6 +1199,7 @@ class SearchService {
 				'status' => $doc !== null ? (int)$doc['status'] : 0,
 				'shared' => false,
 				'owner' => null,
+				'del' => $this->ownDeletable($n, $uid),   // 1.2.3.34: one's own and deletable – not what others shared
 				'score' => 0,
 				'snippet' => '',
 				'thumb' => $thumb,
