@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.39 — 2026-12-14
+
+- No page zoom by mouse or trackpad in the app on a computer (Jo: the Magic Mouse zoomed the whole app deep in). Pinch and Ctrl/Cmd + wheel are stopped for the page, also in a same-origin page in the viewer (MiniMark, Nextcloud); PDFs and pictures still zoom themselves; iPhone/iPad keep their zoom; ⌘+/⌘−/⌘0 still work. Safari's smart zoom (one-finger double tap) cannot be stopped by a page – the help says how to undo or switch it off.
+
 ## 1.2.3.38 — 2026-12-14
 
 - Swiping a folder with something in it away: the message now reads “Only empty folders can be deleted.” (de: „Nur leere Ordner können gelöscht werden.“, Jo).

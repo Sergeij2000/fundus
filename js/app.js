@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.38';
+	const VERSION = '1.2.3.39';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2796,6 +2796,29 @@
 				}
 			});
 		}, 250);
+	}
+	/*
+	 * No page zoom by mouse or trackpad on a computer (1.2.3.39, Jo: the Magic Mouse zoomed the whole
+	 * app deep in and it would not come back). Pinch (Safari: gesture events; Chrome/Edge/Firefox: a wheel
+	 * with Ctrl) and Ctrl/Cmd + wheel are stopped for the page – heard last, on the window, so the PDF
+	 * and picture viewers still zoom their own content first. The same for same-origin pages in the
+	 * viewer (MiniMark, Nextcloud). iPhone/iPad keep their zoom (settings row, two fingers).
+	 * Not stoppable from a page: Safari's smart zoom (one-finger double tap) – a second double tap undoes it.
+	 */
+	function noPageZoom(w) {
+		if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+			return;
+		}
+		if (!w || w.fxNoZoom) {
+			return;
+		}
+		w.fxNoZoom = true;
+		['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => w.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+		w.addEventListener('wheel', (e) => {
+			if (e.ctrlKey || e.metaKey) {
+				e.preventDefault();
+			}
+		}, { passive: false });
 	}
 	/** The zoom row in the account sheet (1.1.2.78): iPhone and iPad only – zoom.js does the work. */
 	function zoomSetup() {
@@ -11242,6 +11265,7 @@
 		splitBarSetup();
 		keepSetup();
 		zoomSetup();
+		noPageZoom(window);
 		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
 		document.addEventListener('touchstart', () => {}, { passive: true });
 		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the
@@ -11357,6 +11381,7 @@
 			}
 			try {
 				const w = fr.contentWindow;
+				noPageZoom(w);
 				if (w && w.document && !w.fxKeysHooked) {
 					w.fxKeysHooked = true;
 					w.document.addEventListener('pointermove', (ev) => pointAt(ev, fr), true);
