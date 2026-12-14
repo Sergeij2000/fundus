@@ -88,7 +88,7 @@ In English or German:
 
 ### Notes, clips and program code
 
-- Notes and clips open in **MiniMark**. The **pencil** lets you edit, the **tick** saves. On a computer **⌘S** or **Ctrl+S** saves too – also while the list or the search field has the focus.
+- Notes and clips open in **MiniMark**. The **pencil** lets you edit, the **tick** saves. On a computer **⌘S** or **Ctrl+S** saves too – also while the list or the search field has the focus. If the note has unsaved changes, Fundus asks every time before anything else takes its place – another entry picked in the list (also with ↑/↓), a link followed, or closing it.
 - **Program files** (e.g. .py, .c, .js, .swift, .asm, .bas – about 190 languages) open in MiniMark too, with the code in colour. The filter lists them under **Code**.
 - **Properties** shows and changes the tags and other details of a note or clip.
 

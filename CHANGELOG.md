@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.31 — 2026-12-14
+
+- Two columns: a note with unsaved changes was replaced without asking when another entry was picked in the list (click or ↑/↓) – opening a file never checked for unsaved changes, only closing did. Now every way that puts another file into the viewer asks first (opening from the list or with the keys, links, favourites, restart); “Keep editing” leaves the note and the gold frame where they were, “Close without saving” opens the other file without a second question.
+- Help (de/en) updated.
+
 ## 1.2.3.30 — 2026-12-14
 
 - Collect dialog (app and Fundus+): the folder list works like the search history. On opening it shows all folders used lately, newest first – also when the field already holds a suggested new folder; typing narrows it. Each folder can be removed with ×, “Clear history” (two taps) removes all. New: POST /api/collect/folders/remove.

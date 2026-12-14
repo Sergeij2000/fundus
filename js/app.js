@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.30';
+	const VERSION = '1.2.3.31';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3003,7 +3003,29 @@
 		}
 	}
 
+	/**
+	 * A document with unsaved changes is never replaced without asking (1.2.3.31, Jo: another entry
+	 * picked in the list, by click or by ↑/↓, closed it without a word). Every way that opens another
+	 * file comes through here: openHit (list, keys) and openViewer (links, favourites, restart …).
+	 * true: go on; false: asked – "Close without saving" runs again() (then let through once).
+	 */
+	function leaveAsked(h, again) {
+		if (Date.now() - (viewer.leaveOk || 0) < 3000 || $('fa-viewer').hidden || !viewerDirty() || (h && viewer.hit && viewer.hit.path === h.path)) {
+			return true;
+		}
+		askOpen({
+			onGo: () => {
+				viewer.leaveOk = Date.now();   // answered: the way on (also when it waits for MiniMark) asks no more
+				again();
+			},
+		});
+		return false;
+	}
+
 	function openHit(h) {
+		if (h.type !== 'folder' && h.type !== 'album' && !leaveAsked(h, () => openHit(h))) {
+			return;   // the entry framed in gold stays the open one
+		}
 		markLast(h.path);
 		if (hist && f.q) {
 			hist.remember(f.q);   // a hit opened: this search was worth keeping
@@ -3077,6 +3099,9 @@
 	 * hidden in two columns only on the top level, never on a step that has one above it.
 	 */
 	function viewerStepIn(go) {
+		if (!leaveAsked(null, () => viewerStepIn(go))) {
+			return;   // asked first – the file is not put on the way back before the answer
+		}
 		if (!viewer.hit || viewer.fromList || $('fa-viewer').hidden || viewer.leaving) {
 			go();
 			return;
@@ -8121,6 +8146,10 @@
 	}
 
 	function openViewer(h, mode, noPush) {
+		if (!leaveAsked(h, () => openViewer(h, mode, noPush))) {
+			return;
+		}
+		viewer.leaveOk = 0;
 		sizeLog('open ' + mode);
 		setTimeout(() => {
 			const el = $('fa-viewer');

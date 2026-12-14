@@ -88,7 +88,7 @@ Deutsch und englisch:
 
 ### Notizen, Clips und Programmcode
 
-- Notizen und Clips öffnen sich in **MiniMark**. Mit dem **Stift** bearbeitest du sie, der **Haken** sichert. Am Computer sichert auch **⌘S** bzw. **Strg+S** – auch wenn gerade die Liste oder das Suchfeld den Fokus hat.
+- Notizen und Clips öffnen sich in **MiniMark**. Mit dem **Stift** bearbeitest du sie, der **Haken** sichert. Am Computer sichert auch **⌘S** bzw. **Strg+S** – auch wenn gerade die Liste oder das Suchfeld den Fokus hat. Hat die Notiz ungespeicherte Änderungen, fragt Fundus jedes Mal, bevor etwas anderes sie ersetzt – ob du in der Liste einen anderen Eintrag wählst (auch mit ↑/↓), einem Link folgst oder sie schließt.
 - **Programmdateien** (z. B. .py, .c, .js, .swift, .asm, .bas – rund 190 Sprachen) öffnen sich ebenfalls in MiniMark, mit farbig hervorgehobenem Code. Im Filter findest du sie unter **Code**.
 - Unter **Eigenschaften** siehst und änderst du die Tags und weitere Angaben einer Notiz oder eines Clips.
 
