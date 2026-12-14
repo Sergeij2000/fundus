@@ -142,9 +142,9 @@ if [ -n "$PUB" ]; then
     cp "$ROOT/COPYING" "$OUT/LICENSE"
     cp "$ROOT/tools/repo/SECURITY.md" "$OUT/SECURITY.md"
     sed -f "$SAN" "$ROOT/INSTALL.md" > "$OUT/docs/INSTALL.md"
-    # the known open faults of this version next to CHANGELOG.md (1.2.3.35, Jo) – only the current one
+    # the known open faults of this version next to CHANGELOG.md (1.2.3.35, Jo), always named OFFEN.md (1.2.4.0, Jo)
     if [ -f "$ROOT/tests/OFFEN_$V_APP.md" ]; then
-        sed -f "$SAN" "$ROOT/tests/OFFEN_$V_APP.md" > "$OUT/OFFEN_$V_APP.md"
+        sed -f "$SAN" "$ROOT/tests/OFFEN_$V_APP.md" > "$OUT/OFFEN.md"
     else
         say "  note: tests/OFFEN_$V_APP.md is missing – no list of open faults in the repository"
     fi

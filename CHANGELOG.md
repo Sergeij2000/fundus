@@ -3,6 +3,19 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.0 — 2026-12-14
+
+Store version 1.2.4:
+- PDFs: the store package now brings the helpers that read PDF text – with 1.2.3 PDFs could not be read.
+- Swipe left deletes any own file or empty folder (into the trash bin, after asking); shares from others stay untouched.
+- “Open in Nextcloud” in the share menu of every file.
+- Unsaved changes are no longer lost when another document is opened.
+- The folder field of the collect dialog keeps the recently used folders, like the search history.
+- Two columns: ↑/↓ move in the list or scroll the document – where the mouse pointer is.
+- Video over a slow connection: “Try again”, and opened again it loads afresh.
+- On a computer mouse and trackpad no longer zoom the whole app; PDFs and pictures still zoom.
+- The repository keeps the known open faults in OFFEN.md next to this file.
+
 ## 1.2.3.39 — 2026-12-14
 
 - No page zoom by mouse or trackpad in the app on a computer (Jo: the Magic Mouse zoomed the whole app deep in). Pinch and Ctrl/Cmd + wheel are stopped for the page, also in a same-origin page in the viewer (MiniMark, Nextcloud); PDFs and pictures still zoom themselves; iPhone/iPad keep their zoom; ⌘+/⌘−/⌘0 still work. Safari's smart zoom (one-finger double tap) cannot be stopped by a page – the help says how to undo or switch it off.
