@@ -102,6 +102,7 @@ Deutsch und englisch:
 ### Fotos und Videos
 
 - Mit Wischen oder den Pfeilen blätterst du zum nächsten Bild.
+- Lädt ein Video nicht – etwa bei schwacher Verbindung –, steht dort „Erneut versuchen“; auch beim nächsten Öffnen lädt Fundus es neu.
 - Das **(i)** oben zeigt, wann und wo ein Foto aufgenommen wurde, mit welcher Kamera und welchen Einstellungen; bei Videos Länge und Größe. Es bleibt beim Blättern offen. Schließen: auf das (i) oder den Griff tippen oder das Fenster am Griff nach unten schieben. Auf der Nextcloud-Seite steht das (i) in der Zeile des Fotos.
 
 ### PDFs und Office-Dateien

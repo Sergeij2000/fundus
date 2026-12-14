@@ -102,6 +102,7 @@ In English or German:
 ### Photos and videos
 
 - Swipe or use the arrows to go to the next picture.
+- If a video does not load – over a weak connection, say –, “Try again” is offered; opened again later, Fundus loads it afresh too.
 - The **(i)** at the top shows when and where a photo was taken, with which camera and settings; for videos their length and size. It stays open while you page through. To close it, tap the (i) or the handle, or pull the panel down by its handle. On the Nextcloud page the (i) sits in the photo's row.
 
 ### PDFs and Office files

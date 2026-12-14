@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.3.36';
+	const VERSION = '1.2.3.37';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6726,7 +6726,7 @@
 	}
 
 	/** The file cannot be shown here after all (e.g. a video format the device does not play). */
-	function showFail(h, note) {
+	function showFail(h, note, retry) {
 		const box = $('fa-viewer-frame');
 		box.textContent = '';
 		const c = document.createElement('div');
@@ -6755,6 +6755,15 @@
 			c.append(msg);   // a web page: no file in Nextcloud (the share button opens it in the browser)
 		} else {
 			c.append(msg, nc);
+		}
+		if (retry) {
+			// 1.2.3.37 (Jo): a video that did not load over a slow line – once more, as it comes now
+			const again = document.createElement('button');
+			again.type = 'button';
+			again.className = 'fa-secondary';
+			again.textContent = tr('Try again');
+			again.addEventListener('click', retry);
+			c.append(again);
 		}
 		box.appendChild(c);
 	}
@@ -8232,9 +8241,9 @@
 		viewerLeave();   // the music playing stays alive when its page goes; the rest lets go
 		box.textContent = '';
 		box.className = 'fa-viewer-frame' + (mode !== 'md' ? ' fa-viewer-' + mode : '');
-		const fail = (note) => {
+		const fail = (note, retry) => {
 			if (seq === viewer.seq) {
-				showFail(h, note || tr('The file could not be loaded.'));
+				showFail(h, note || tr('The file could not be loaded.'), retry);
 			}
 		};
 		if (mode === 'md') {
@@ -8348,10 +8357,12 @@
 			const m = vidGet(h);
 			m.style.transition = '';
 			m.style.transform = '';
+			// the failed element is not kept (vidGet): "Try again" loads the video afresh (1.2.3.37)
+			const vidFail = () => fail(tr('This file cannot be played here.'), () => openViewer(h, mode, true));
 			if (m.fxFailed) {
-				fail(tr('This file cannot be played here.'));
+				vidFail();
 			} else {
-				m.addEventListener('fxfail', () => fail(tr('This file cannot be played here.')), { once: true });
+				m.addEventListener('fxfail', vidFail, { once: true });
 			}
 			box.appendChild(m);
 			vidWake(m);
@@ -8369,7 +8380,9 @@
 					m.removeEventListener('play', done);
 				};
 				const again = setTimeout(() => {
-					if (zoom.img === m && m.readyState < 2 && !m.fxFailed && !m.fxPoster) {
+					// fetched once more only when nothing at all came (1.2.3.37, Jo: over a slow line this
+					// threw away what was arriving and made it slower still)
+					if (zoom.img === m && m.readyState < 2 && !m.fxFailed && !m.fxPoster && !m.fxGot) {
 						const u = m.src;
 						m.removeAttribute('src');
 						m.src = u;
@@ -8895,9 +8908,22 @@
 			m.playsInline = true;
 			m.setAttribute('playsinline', '');
 			m.addEventListener('error', () => {
+				// what went wrong, in the size log (1.2.3.37, Jo: a video did not play over a slow line);
+				// a failed element is not kept – opened again, it loads afresh
+				const e = m.error;
+				const kind = e ? ({ 1: 'aborted', 2: 'network', 3: 'decode', 4: 'format or server' })[e.code] || 'code ' + e.code : 'unknown';
+				sizeLog('video error: ' + kind + (e && e.message ? ' – ' + e.message : '') + ' (' + (h.name || '') + ', ' + (m.fxGot ? 'data had come' : 'no data yet') + ')');
+				if (imgCache.get(url) === m) {
+					imgCache.delete(url);
+				}
 				m.fxFailed = true;
 				m.dispatchEvent(new Event('fxfail'));
 			});
+			const got = () => {
+				m.fxGot = true;
+			};
+			m.addEventListener('progress', got);
+			m.addEventListener('loadedmetadata', got);
 			m.addEventListener('play', () => mediaSessionNow(h));
 			// a still picture from the server while the first frame is not there yet (1.1.0.20; none
 			// if the server makes no video previews – then nothing is drawn, as before)

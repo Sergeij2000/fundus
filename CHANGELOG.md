@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.3.37 — 2026-12-14
+
+- Video over a slow line (Jo): one failed load made the video “cannot be played here” until the app was loaded again – the failed player was kept. Now a failed video is not kept; the message offers “Try again”, and opened again later it loads afresh. What failed (network, format/server, decode, aborted) goes into the size log. After 4 s without a first picture the video is fetched once more only when nothing at all has arrived – before, a slow but progressing download was thrown away.
+- Help (de/en) updated.
+
 ## 1.2.3.36 — 2026-12-14
 
 - Store package: PDFs could not be read (“Failed opening required …/tools/pdf_font_fix.php”). The process that reads a PDF and its font repair lay in tools/, which the store package leaves out. Both now lie in lib/Pdf/, which every package contains. The store package's file list is one script (tools/release_files.sh) for building and for a check that reads a PDF inside such a package; test plans and notes (tests/) are no longer part of the store package either.
