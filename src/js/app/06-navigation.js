@@ -851,7 +851,7 @@
 			} else {
 				window.scrollTo(0, 0);
 			}
-			if (fromAlbum) {
+			if (fromAlbum && musicPlays()) {
 				markPlayingSoon();
 			}
 			return;
@@ -866,9 +866,17 @@
 		} finally {
 			listLeaveEnd();
 		}
-		if (fromAlbum) {
+		if (fromAlbum && musicPlays()) {
 			markPlayingSoon();
 		}
+	}
+	/**
+	 * Back out of an album the mark goes to the title playing (1.1.1.58) – only while one plays: with
+	 * nothing playing the list stayed no longer where it was but jumped to the title played last
+	 * (#7, Jo 1.2.3.28; 1.2.4.17).
+	 */
+	function musicPlays() {
+		return !!(music.el && !music.el.paused);
 	}
 	/** markPlaying once the browser has put the page where it stood for this step of the history. */
 	function markPlayingSoon(h) {

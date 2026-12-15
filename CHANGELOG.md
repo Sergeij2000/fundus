@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.17 — 2026-12-15
+
+- #7 (Jo): back out of an album the music list jumped to the title played last even when nothing played any more. The mark follows the title only while one plays; otherwise the list stays where it was. Check 'albumback' (new; fails on 1.2.4.16).
+
 ## 1.2.4.16 — 2026-12-15
 
 - The paging arrows everywhere (Jo: one door): every sheet and dialog that scrolls a long way – help, filter, settings, collect, Fundus+, mail – in the app and on the Nextcloud page, and on the Nextcloud page also its list and MiniMark's window, now have the same two arrows as the app's list and documents (FundusBoxPager in collect.js; the single "back to the top" button FundusToTop is gone). A tap one page, held to the very start or end. On the Nextcloud page holding ↓ in the list loads on part by part and glides on to the server's end (a wheel, touch or key stops it).
