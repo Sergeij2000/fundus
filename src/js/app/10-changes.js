@@ -341,12 +341,25 @@
 
 	/** The file's ETag on the server: a string, null (the server said no – gone, not allowed) or undefined (no network). */
 	async function pdfEtag(url) {
+		// an answer that does not come counts as no network (1.2.4.21, Jo: at the start the last PDF
+		// showed only the loading card – the step that hung is in the size log)
+		const ctrl = new AbortController();
+		const t = setTimeout(() => ctrl.abort(), 8000);
 		try {
-			const r = await fetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store' });
+			const r = await fetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store', signal: ctrl.signal });
+			pdfStep('check HTTP ' + r.status);
 			return r.ok ? (r.headers.get('ETag') || '') : null;
 		} catch (e) {
+			pdfStep('check ' + (ctrl.signal.aborted ? 'no answer in 8 s' : 'failed: ' + ((e && e.message) || e)));
 			return undefined;
+		} finally {
+			clearTimeout(t);
 		}
+	}
+	/** Measuring aid (1.2.4.21): the steps of opening a PDF with their time, in the size log. */
+	let pdfStepT = 0;
+	function pdfStep(what) {
+		sizeLog('pdf ' + Math.round(performance.now() - pdfStepT) + ' ms: ' + what);
 	}
 
 	/** { etag, data? } – data: the kept PDF, when it is still the file on the server (or the server cannot be reached). */
@@ -445,6 +458,7 @@
 				}
 				try {
 					const r = await fetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
+					pdfStep('download HTTP ' + r.status);
 					if (!r.ok) {
 						throw Object.assign(new Error('HTTP ' + r.status), { refused: true });
 					}
@@ -532,15 +546,23 @@
 		const dl = {};
 		let spinOff = loadCard(box, '', false, { onPause: () => dl.toggle && dl.toggle() });
 		const url = davUrl(h);
+		pdfStepT = performance.now();
+		pdfStep('open' + (performance.now() < 20000 ? ' (app start)' : ''));
 		// a mail's attachment (h.url) is not kept; the check runs while pdf.js loads
 		const keptP = h.url ? Promise.resolve({}) : pdfKeptGet(url);
 		const lib = await loadPdfLib();
+		pdfStep('pdf.js ready');
 		const kept = await keptP;
+		pdfStep(kept.data ? 'kept on the device' : 'to load');
 		let data = kept.data;
 		if (!data) {
 			viewer.pdfDl = dl;
 			try {
 				data = await pdfDownload(url, kept.etag, h.size, spinOff, dl);
+				pdfStep('loaded ' + Math.round(data.byteLength / 1024) + ' KB');
+			} catch (e) {
+				pdfStep('load stopped: ' + ((e && e.message) || e));
+				throw e;
 			} finally {
 				if (viewer.pdfDl === dl) {
 					viewer.pdfDl = null;
@@ -561,6 +583,7 @@
 				viewer.pdfTask = null;
 			}
 		});
+		pdfStep('read by pdf.js, ' + doc.numPages + ' pages');
 		if (seq !== viewer.seq) {
 			doc.destroy();
 			return;

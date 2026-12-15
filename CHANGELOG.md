@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.21 — 2026-12-15
+
+- Measuring aid (Jo, Mac: at the start the PDF open last showed only the loading card; searched and opened, it came at once): opening a PDF writes its steps with their time into the size log (long press on the version line) – start, server check, pdf.js ready, kept or to load, download answer, loaded, read by pdf.js. The server check (HEAD) gives up after 8 s and counts as no network, so a check that never answers cannot hold the PDF any more.
+
 ## 1.2.4.20 — 2026-12-15
 
 - #11 (Jo: still only "Pilot und Flugzeug" magazines on top; with a typo, "Flugunfalll", the tagged clips came first): "Best match" has a second step – hits with the word as written (name, title, path, contents) come before those sharing only its stem. Tags were not looked at there: English clips tagged "Flugunfall" fell behind every magazine with the word in its text, after 1.2.4.19 had put them first. A tag now counts as the word written. Server check 'tags_first' extended (fails on 1.2.4.19).
