@@ -968,6 +968,7 @@ OC.L10N.register(
     "Pause download" : "Anhalten",
     "Resume download" : "Fortsetzen",
     "Download paused" : "Angehalten",
-    "Connection lost" : "Unterbrochen"
+    "Connection lost" : "Unterbrochen",
+    "One page up – hold: back to the top" : "Eine Seite nach oben – halten: zum Anfang"
     },
 "nplurals=2; plural=(n != 1);");

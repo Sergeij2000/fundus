@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.11 — 2026-12-15
+
+- The two paging arrows in every list (Jo: "sinngemäß auch in die Listen der anderen Filter"): a list longer than the screen, or with more on the server, has them at its top right as the music list – one page up, one page down, gliding, switched off only at the list's real start or end. "Back to the top" is now holding the upper arrow – to the very first entry, also when the part loaded starts further down. A list shorter than the screen shows no arrows. Help de/en. Checks 'music' and 'pagewin' extended.
+
 ## 1.2.4.10 — 2026-12-15
 
 - Music list, paging with the arrows (Jo, OFFEN #5): the page now stands where the arrow put it until scrolled on. The list is a window – a part loaded below drops rows far above and keeps the rows in sight in place; the arrows glided to fixed positions and then ran past by what was dropped, so pages jumped over rows and the end seemed to recede. They glide step by step relative to where the page is now. The down arrow is switched off only at the list's real end on the server (before: at the end of the part loaded so far), the up arrow only at its real beginning. Loading on stays as it is. Check 'pagewin' (Chrome and WebKit; fails on 1.2.4.9).

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.10';
+	const VERSION = '1.2.4.11';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2606,8 +2606,7 @@
 			const page = document.scrollingElement || document.documentElement;
 			// the music list (1.2.3.28, Jo): both arrows always there, one under the other – at an end only
 			// switched off, so neither moves
-			const lfar = () => ($('fa-az') && !$('fa-az').hidden ? true : window.scrollY > Math.max(300, window.innerHeight * 0.8))
-				&& !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
+			const lfar = () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
 			const lplace = () => {
 				const ul = $('fa-results');
 				const head = document.querySelector('.fa-head');
@@ -2633,7 +2632,7 @@
 			const lshow = () => {
 				const on = lfar();
 				// at the top: one page up goes nowhere – unless the list (a window) has more above on the server
-				lbtn.disabled = on && paging() && window.scrollY <= 2 && !(st.base > 0);
+				lbtn.disabled = on && window.scrollY <= 2 && !(st.base > 0);
 				if (on !== !lbtn.hidden) {
 					lbtn.classList.toggle('fa-totop-on', on);
 					lbtn.hidden = !on;
@@ -2661,21 +2660,38 @@
 			new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
 			// two columns switched on/off or the list moved to the other side: the button goes along
 			new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-			lbtn.addEventListener('click', () => {
-				if (paging()) {
-					pageGlide(-1);   // the music list: one page up (1.2.3.7)
-					return;
-				}
-				glideTop(page);
-				lbtn.hidden = true;
-			});
-			// The music list (with the A–Z bar, 1.2.3.7, Jo): "back to the top" only reached the start of
-			// the part loaded – fine as a page up. So there the arrow goes one page up, and a second one
-			// one page down, both gliding. The other lists keep "back to the top".
+			lbtn.addEventListener('click', () => pageGlide(-1));
+			// held: back to the very beginning of the list – also when the window (the part loaded) starts
+			// further down; the arrow alone only goes one page up (1.2.4.11)
+			if (window.FundusLongPress) {
+				window.FundusLongPress(lbtn, () => {
+					if (st.base > 0) {
+						winAt(0, 0);
+					} else {
+						glideTop(page);
+					}
+				});
+			}
+			// The music list (with the A–Z bar, 1.2.3.7, Jo): one page up and one page down, both gliding.
+			// Since 1.2.4.11 (Jo: "sinngemäß auch in die Listen der anderen Filter") every list longer than
+			// the screen – or with more on the server – has the same two arrows; "back to the top" is now
+			// holding the upper one.
 			const dbtn = $('fa-listdown');
-			const upIcon = lbtn.innerHTML;
 			const PAGE_UP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
-			const paging = () => { const az = $('fa-az'); return !!az && !az.hidden; };
+			lbtn.innerHTML = PAGE_UP;
+			lbtn.title = tr('One page up – hold: back to the top');
+			lbtn.setAttribute('aria-label', lbtn.title);
+			const paging = () => {
+				const az = $('fa-az');
+				if (az && !az.hidden) {
+					return true;
+				}
+				const ul = $('fa-results');
+				if (!ul || !ul.firstElementChild || ul.firstElementChild.classList.contains('fa-empty')) {
+					return false;
+				}
+				return page.scrollHeight > window.innerHeight + 8 || st.offset < st.total || st.base > 0;
+			};
 			const pageSize = () => {
 				const head = document.querySelector('.fa-head');
 				return Math.max(120, window.innerHeight - (head ? head.getBoundingClientRect().bottom : 0) - 60);
@@ -2732,15 +2748,6 @@
 					if (on !== !dbtn.hidden) {
 						dbtn.classList.toggle('fa-totop-on', on);
 						dbtn.hidden = !on;
-					}
-					// the upper arrow: one page up in the music list, its old self elsewhere
-					const pg = paging();
-					if (lbtn.dataset.page !== (pg ? '1' : '')) {
-						lbtn.dataset.page = pg ? '1' : '';
-						lbtn.innerHTML = pg ? PAGE_UP : upIcon;
-						const t = pg ? tr('One page up') : tr('Back to the top');
-						lbtn.title = t;
-						lbtn.setAttribute('aria-label', t);
 					}
 				};
 				window.FundusListArrows = dshow;   // also after a change of the layout (relayout)
