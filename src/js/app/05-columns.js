@@ -536,24 +536,46 @@
 					right = Math.min(right, az.getBoundingClientRect().left);
 				}
 				lbtn.style.left = Math.round(right - 44 - 14) + 'px';
-				lbtn.style.top = Math.round(head.getBoundingClientRect().bottom + 12) + 'px';
+				// the head's own height, as for the A–Z bar (azPlace): its place on screen is no measure – on
+				// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)
+				lbtn.style.top = Math.round(head.offsetHeight + 12) + 'px';
+				const dbtn = $('fa-listdown');
+				if (dbtn) {
+					dbtn.style.left = lbtn.style.left;   // right under the upper arrow (1.2.3.28, Jo)
+					dbtn.style.top = (head.offsetHeight + 12 + 44 + 8) + 'px';
+					dbtn.style.bottom = 'auto';
+				}
 			};
 			const lshow = () => {
 				const on = lfar();
-				if (on) {
-					lplace();
-				}
 				lbtn.disabled = on && paging() && window.scrollY <= 2;   // at the top: one page up goes nowhere
 				if (on !== !lbtn.hidden) {
 					lbtn.classList.toggle('fa-totop-on', on);
 					lbtn.hidden = !on;
 				}
 			};
+			// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo: on iPhone and iPad the
+			// arrows wandered while the list glided, stood aside after coming back from an album, once both
+			// were gone): the window, the columns and the A–Z bar coming or going (body classes), the viewer,
+			// the list or the head changing size.
+			// Shown or hidden after each of these as well – before, only scrolling did that.
+			const relayout = () => {
+				lplace();
+				lshow();
+				if (window.FundusListArrows) {
+					window.FundusListArrows();
+				}
+			};
 			window.addEventListener('scroll', lshow, { passive: true });
-			window.addEventListener('resize', lshow);
-			new MutationObserver(lshow).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
+			window.addEventListener('resize', relayout);
+			if (window.ResizeObserver) {
+				const ro = new ResizeObserver(relayout);
+				ro.observe($('fa-results'));
+				ro.observe(document.querySelector('.fa-head'));
+			}
+			new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
 			// two columns switched on/off or the list moved to the other side: the button goes along
-			new MutationObserver(() => setTimeout(lshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+			new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 			lbtn.addEventListener('click', () => {
 				if (paging()) {
 					pageGlide(-1);   // the music list: one page up (1.2.3.7)
@@ -611,12 +633,6 @@
 					const listOk = !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
 					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8;
 					const on = paging() && listOk;
-					if (on) {
-						lplace();   // right under the upper arrow (1.2.3.28, Jo)
-						dbtn.style.left = lbtn.style.left;
-						dbtn.style.top = (parseFloat(lbtn.style.top) + 44 + 8) + 'px';
-						dbtn.style.bottom = 'auto';
-					}
 					dbtn.disabled = on && !more;   // at the end: switched off, not hidden
 					if (on !== !dbtn.hidden) {
 						dbtn.classList.toggle('fa-totop-on', on);
@@ -632,8 +648,8 @@
 						lbtn.setAttribute('aria-label', t);
 					}
 				};
+				window.FundusListArrows = dshow;   // also after a change of the layout (relayout)
 				window.addEventListener('scroll', dshow, { passive: true });
-				window.addEventListener('resize', dshow);
 				new MutationObserver(dshow).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
 				new MutationObserver(() => setTimeout(dshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 				new MutationObserver(dshow).observe($('fa-results'), { childList: true });

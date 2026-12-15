@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.9 — 2026-12-15
+
+- Music list: the two page arrows stay in their place (Jo, OFFEN #3/#4: on the iPad beside the player they wandered while the list glided; on the iPhone they stood aside after coming back from an album, once both were gone). They were placed again at every scroll, by where the head stood on the screen at that moment – which moves while iOS glides and bounces. Now they go by the head's height, like the A–Z bar, and are placed only when the layout changes (window, columns, A–Z bar, viewer, list or head size) – and shown again then, not only after scrolling. Check 'music' extended (fails on 1.2.4.8).
+
 ## 1.2.4.8 — 2026-12-15
 
 - "Pause download", "Resume download" and "Cancel" in the loading card (Jo: slow or hanging downloads). They come softly after 2 s of loading. A PDF is now downloaded by Fundus itself: pausing keeps what has come, resuming asks the server only for the rest (Range, If-Range with the ETag – a file changed meanwhile comes whole again); a broken connection pauses by itself ("Connection lost"). "Cancel" is the viewer's Back – in every loading card, also MiniMark's on the Nextcloud page; pictures and videos still loading stop. Before, a PDF went on downloading after Back. The ring stands still while paused and stays however long the pause takes.
