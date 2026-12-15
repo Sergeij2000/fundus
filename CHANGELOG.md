@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.7 — 2026-12-15
+
+- PDFs kept on the device (Jo: on the iPhone the same PDF was loaded anew at every opening). The PDFs opened last stay in the app's own store, together up to 300 MB (one up to 150 MB); the one used longest ago goes first. Before a kept PDF is shown, a short request asks the server whether the file has changed (its ETag) – changed: loaded anew; no network: the kept one is shown. A PDF opened for the first time is fetched whole in the background so that it can be kept. Signing out deletes them all. App only (the Nextcloud page has no PDF viewer of its own); help de/en. Check 'pdfkeep' (Chrome and WebKit; fails on 1.2.4.6).
+
 ## 1.2.4.6 — 2026-12-15
 
 - Checks over the sources (stage 3 of the split, Jo): `node tools/code_check.js` looks for a name declared twice at the top of the same script, top-level names nothing uses, comments in the middle of a line that seem to hide code, and comments not in English (CSS too). Findings already reported are listed in tests/code_check_known.txt; a new one stops publishing and the store checks. Found and only reported, not changed: two names nothing uses (FH_SHOW in the app, mmVersionLabel on the Nextcloud page). Nothing changes in the app.

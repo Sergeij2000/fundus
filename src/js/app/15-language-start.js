@@ -98,6 +98,7 @@
 			}).catch(() => {});
 		}
 		const t = await csrf().catch(() => '');
+		await pdfKeptClear();   // the PDFs kept on the device (1.2.4.7)
 		await swClear();
 		location.href = D.root + '/index.php/logout?requesttoken=' + encodeURIComponent(t);
 	}

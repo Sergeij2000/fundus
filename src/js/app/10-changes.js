@@ -313,10 +313,125 @@
 		return pdfLib;
 	}
 
+	/*
+	 * PDFs kept on the device (1.2.4.7, Jo: the same PDF was loaded anew at every opening – on the
+	 * iPhone over LTE). The PDFs opened last, together at most 300 MB, lie in the browser's own store
+	 * (Cache Storage "fundus-pdf"); the one used longest ago goes first. Before a kept one is shown, a
+	 * short HEAD asks the server for the file's ETag: changed → loaded anew; no answer at all (no
+	 * network) → the kept one is shown. A PDF over 150 MB is not kept. Signing out deletes them all.
+	 * The list of what is kept (ETag, size, last use) is in localStorage under PDF_KEEP.key.
+	 */
+	const PDF_KEEP = { name: 'fundus-pdf', key: 'fundus.pdfkept', max: 300 * 1024 * 1024, one: 150 * 1024 * 1024 };
+
+	function pdfKeptIndex() {
+		try {
+			return JSON.parse(localStorage.getItem(PDF_KEEP.key) || '{}') || {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function pdfKeptSave(ix) {
+		try {
+			localStorage.setItem(PDF_KEEP.key, JSON.stringify(ix));
+		} catch (e) {
+			// no room for the list: the PDFs are simply loaded again
+		}
+	}
+
+	/** The file's ETag on the server: a string, null (the server said no – gone, not allowed) or undefined (no network). */
+	async function pdfEtag(url) {
+		try {
+			const r = await fetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store' });
+			return r.ok ? (r.headers.get('ETag') || '') : null;
+		} catch (e) {
+			return undefined;
+		}
+	}
+
+	/** { etag, data? } – data: the kept PDF, when it is still the file on the server (or the server cannot be reached). */
+	async function pdfKeptGet(url) {
+		const etag = await pdfEtag(url);
+		const ix = pdfKeptIndex();
+		const e = ix[url];
+		if (!e || !window.caches) {
+			return { etag };
+		}
+		try {
+			const c = await caches.open(PDF_KEEP.name);
+			if (etag !== undefined && etag !== e.etag) {
+				delete ix[url];
+				pdfKeptSave(ix);
+				await c.delete(url);
+				return { etag };
+			}
+			const r = await c.match(url);
+			if (!r) {
+				delete ix[url];
+				pdfKeptSave(ix);
+				return { etag };
+			}
+			const data = new Uint8Array(await r.arrayBuffer());
+			e.used = Date.now();
+			pdfKeptSave(ix);
+			sizeLog('pdf: from the device (' + Math.round(data.byteLength / 1024) + ' KB' + (etag === undefined ? ', server not reached' : '') + ')');
+			return { etag, data };
+		} catch (err) {
+			return { etag };
+		}
+	}
+
+	/** Keeps an opened PDF (all of it – the rest is fetched now), then makes room: the one used longest ago goes first. */
+	async function pdfKeep(url, etag, doc) {
+		if (!etag || !window.caches) {
+			return;
+		}
+		try {
+			const data = await doc.getData();
+			if (data.byteLength > PDF_KEEP.one) {
+				return;
+			}
+			const c = await caches.open(PDF_KEEP.name);
+			await c.put(url, new Response(data, { headers: { 'Content-Type': 'application/pdf' } }));
+			const ix = pdfKeptIndex();
+			ix[url] = { etag, size: data.byteLength, used: Date.now() };
+			let total = Object.values(ix).reduce((sum, x) => sum + (x.size || 0), 0);
+			for (const [u, x] of Object.entries(ix).sort((a, b) => a[1].used - b[1].used)) {
+				if (total <= PDF_KEEP.max) {
+					break;
+				}
+				if (u !== url) {
+					total -= x.size || 0;
+					delete ix[u];
+					await c.delete(u);
+				}
+			}
+			pdfKeptSave(ix);
+		} catch (e) {
+			// the device has no room, or the PDF was closed meanwhile: not kept this time
+		}
+	}
+
+	/** Signing out: no PDF of this account stays on the device. */
+	async function pdfKeptClear() {
+		try {
+			localStorage.removeItem(PDF_KEEP.key);
+			if (window.caches) {
+				await caches.delete(PDF_KEEP.name);
+			}
+		} catch (e) {
+			// nothing kept
+		}
+	}
+
 	async function openPdf(h, box, seq) {
 		let spinOff = loadCard(box);
+		const url = davUrl(h);
+		// a mail's attachment (h.url) is not kept; the check runs while pdf.js loads
+		const keptP = h.url ? Promise.resolve({}) : pdfKeptGet(url);
 		const lib = await loadPdfLib();
-		const task = lib.getDocument({ url: davUrl(h), withCredentials: true, disableAutoFetch: true, isEvalSupported: false });
+		const kept = await keptP;
+		const task = lib.getDocument(kept.data ? { data: kept.data, isEvalSupported: false } : { url, withCredentials: true, disableAutoFetch: true, isEvalSupported: false });
 		// how much of the file has come so far, as a percentage in the ring (1.1.2.91, Jo: a big PDF
 		// showed only the turning arc). Read in parts, the first page often shows long before 100 %.
 		task.onProgress = (p) => {
@@ -328,6 +443,9 @@
 		if (seq !== viewer.seq) {
 			doc.destroy();
 			return;
+		}
+		if (!kept.data && kept.etag && !(h.size > PDF_KEEP.one)) {
+			pdfKeep(url, kept.etag, doc);   // in the background, kept for the next time
 		}
 		const first = await doc.getPage(1);
 		const base = first.getViewport({ scale: 1 });
