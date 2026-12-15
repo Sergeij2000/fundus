@@ -968,7 +968,8 @@
         "Resume download": "Fortsetzen",
         "Download paused": "Angehalten",
         "Connection lost": "Unterbrochen",
-        "One page up – hold: back to the top": "Eine Seite nach oben – halten: zum Anfang"
+        "One page up – hold: back to the top": "Eine Seite nach oben – halten: zum Anfang",
+        "One page down – hold: to the end": "Eine Seite nach unten – halten: zum Ende"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

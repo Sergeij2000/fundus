@@ -452,236 +452,186 @@
 		return { el, fy: e.height > 0 ? (r.top - e.top) / e.height : 0, frac: box.scrollTop / Math.max(1, box.scrollHeight - box.clientHeight) };
 	}
 	/*
-	 * Back to the top (1.1.2.90, Jo: in a long document there was no good way back on the desktop) – a
-	 * button over the top right of the document, like Chrome's PDF viewer, once it is scrolled down more
-	 * than a screen. The same for every viewer that scrolls: PDF, text, mail, and MiniMark (which tells
-	 * its place on asking and goes to the start with setPos).
+	 * Paging arrows for the document in the viewer and for the list (1.2.4.13, Jo: the same look and
+	 * behaviour everywhere in Fundus – one door; FundusPager, js/collect.js). Before: the viewer had one "back to the top"
+	 * button (1.1.2.90), the list two paging arrows (1.2.3.7 music, 1.2.4.11 every list). Now both have the
+	 * same two arrows: one page up / down, gliding; held: to the very beginning or end – of the document,
+	 * of the whole list on the server. Shown while there is more than fits.
 	 */
-	(function toTopSetup() {
-		const btn = $('fa-totop');
+	(function pagerSetup() {
 		const box = $('fa-viewer-frame');
-		if (!btn || !box) {
-			return;
-		}
-		const show = (on) => {
-			if (on) {
-				btn.style.top = (box.offsetTop + 12) + 'px';
-			}
-			btn.classList.toggle('fa-totop-on', !!on);
-			btn.hidden = !on;
-		};
-		const far = () => box.scrollTop > Math.max(300, box.clientHeight * 0.8);
-		box.addEventListener('scroll', () => show(far()), { passive: true });   // MiniMark's frame itself never scrolls
-		// MiniMark scrolls inside its own page: it is asked for its place now and then while it is open
-		setInterval(async () => {
-			if ($('fa-viewer').hidden || viewer.mode !== 'md') {
-				return;   // the others tell by scrolling
+		const page = document.scrollingElement || document.documentElement;
+		// ---- the document in the viewer: PDF, text, mail – and MiniMark, which scrolls inside its own page
+		// found once per MiniMark page and kept (looking through all its elements now and then slowed it)
+		const mmFound = new WeakMap();
+		const mmScroller = () => {
+			if (viewer.mode !== 'md' || box.scrollHeight > box.clientHeight + 8) {
+				return null;
 			}
 			const fr = mmFrame();
-			const p = fr ? await mmPosAsk(fr) : null;
-			show(!!p && (p.y || 0) > Math.max(300, box.clientHeight * 0.8));
-		}, 1000);
-		btn.addEventListener('click', () => {
-			const fr = box.scrollTop > 0 ? null : mmFrame();
-			if (fr) {
-				// MiniMark's page is ours (same origin): its scrolling part glides like the other viewers
-				// (1.2.2.6, Jo: an md still jumped). Only if none is found: MiniMark is asked to go there.
-				const sc = mmScrollers(fr);
-				if (sc.length) {
-					sc.forEach(glideTop);   // all together: on iPad/iPhone the page itself can be off its top too
-				} else {
-					fr.contentWindow.postMessage({ mmFundus: { setPos: { i: 0, off: 0, fy: 0, y: 0, glide: true } } }, location.origin);
-				}
-			} else {
-				glideTop(box);
-			}
-			show(false);
-		});
-		/**
-		 * Everything that is scrolled inside MiniMark's page. iPad and iPhone (1.2.2.7, Jo: the first tap
-		 * only made the viewer flicker, the second one went up): there the page's own element can be a
-		 * little off its top besides MiniMark's scrolling part – 1.2.2.6 took only the one scrolled
-		 * furthest, so the first tap moved the page and the text stayed. All of them glide together now.
-		 */
-		function mmScrollers(fr) {
 			try {
-				const d = fr.contentDocument;
-				if (!d) {
-					return [];
+				const d = fr && fr.contentDocument;
+				if (!d || !d.body) {
+					return null;
 				}
-				return [d.scrollingElement, ...d.querySelectorAll('body *')].filter((el) => el && el.scrollTop > 0);
+				const had = mmFound.get(d);
+				if (had && had.isConnected && had.scrollHeight > had.clientHeight + 8) {
+					return had;
+				}
+				// MiniMark's page is ours (same origin): the element that scrolls the text – the one scrolled
+				// furthest, else the largest that can scroll
+				const all = [d.scrollingElement, ...d.querySelectorAll('body *')].filter((el) => el && el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 120
+					&& (el === d.scrollingElement || /(auto|scroll)/.test(d.defaultView.getComputedStyle(el).overflowY)));
+				all.sort((a, b) => (b.scrollTop - a.scrollTop) || (b.clientHeight - a.clientHeight));
+				if (all[0]) {
+					mmFound.set(d, all[0]);
+				}
+				return all[0] || null;
 			} catch (e) {
-				return [];   // not reachable: MiniMark is asked instead
+				return null;
 			}
+		};
+		const mmScrolled = () => {
+			try {
+				const d = mmFrame().contentDocument;
+				return [d.scrollingElement, ...d.querySelectorAll('body *')].filter((x) => x && x.scrollTop > 0);
+			} catch (e) {
+				return [];
+			}
+		};
+		const docEl = () => mmScroller() || box;
+		const docLong = (el) => el.scrollHeight > el.clientHeight + 8;
+		const vpager = window.FundusPager({
+			up: $('fa-totop'),
+			down: $('fa-viewdown'),
+			onCls: 'fa-totop-on',
+			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
+			visible: () => !$('fa-viewer').hidden && docLong(docEl()),
+			canUp: () => docEl().scrollTop > 2,
+			canDown: () => { const el = docEl(); return el.scrollTop + el.clientHeight < el.scrollHeight - 2; },
+			page: (dir) => { const el = docEl(); window.FundusGlideBy(el, dir * Math.max(120, el.clientHeight - 60)); },
+			end: (dir) => {
+				const el = docEl();
+				if (dir < 0) {
+					// MiniMark: everything scrolled in its page glides together – on iPad and iPhone the page
+					// itself can be a little off its top besides MiniMark's scrolling part (1.2.2.7)
+					const many = el !== box ? mmScrolled() : [];
+					(many.length ? many : [el]).forEach((x) => window.FundusGlideTop(x));
+				} else {
+					window.FundusGlideBy(el, el.scrollHeight - el.clientHeight - el.scrollTop);
+				}
+			},
+		});
+		const vplace = () => {
+			// over the top right of the document (right edge by the style sheet, as before)
+			vpager.place('', box.offsetTop + 12);
+		};
+		const vupdate = () => {
+			vplace();
+			vpager.update();
+		};
+		box.addEventListener('scroll', vpager.update, { passive: true });
+		// a new document starts at its top; the viewer opening, closing, getting wider
+		new MutationObserver(vupdate).observe(box, { attributes: true, attributeFilter: ['class'] });
+		new MutationObserver(vupdate).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
+		if (window.ResizeObserver) {
+			new ResizeObserver(vupdate).observe(box);
 		}
-		// a soft glide to the top (1.1.3.4, Jo) – one for all since 1.2.2.1 (collect.js)
-		function glideTop(el) {
-			window.FundusGlideTop(el);
-		}
+		// MiniMark (and pages loading late, PDF pages drawn) tell nothing by themselves: looked at now and then
+		let mmHooked = null;
+		setInterval(() => {
+			if ($('fa-viewer').hidden) {
+				return;
+			}
+			const el = mmScroller();
+			if (el && el !== mmHooked) {
+				mmHooked = el;
+				el.addEventListener('scroll', vpager.update, { passive: true });
+			}
+			vupdate();
+		}, 700);
 		// every sheet that scrolls a long way (help, filter, settings, Fundus+, collect …): the same button
 		document.querySelectorAll('.fa-sheet-body').forEach((b) => window.FundusToTop(b, tr('Back to the top')));
-		// a new document starts at its top: the button goes
-		new MutationObserver(() => show(far())).observe(box, { attributes: true, attributeFilter: ['class'] });
 
-		// The same for the list (1.1.8.4, Jo: "like the viewer"): over its top right corner, below the
-		// head – left of the A–Z bar when that shows –, once the list is scrolled well down; a tap
-		// glides it back up. Not while the viewer covers the list (one column) or the sign-in shows.
+		// ---- the list: over its top right corner, below the head – left of the A–Z bar when that shows
 		const lbtn = $('fa-listtop');
-		if (lbtn) {
-			const page = document.scrollingElement || document.documentElement;
-			// the music list (1.2.3.28, Jo): both arrows always there, one under the other – at an end only
-			// switched off, so neither moves
-			const lfar = () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
-			const lplace = () => {
-				const ul = $('fa-results');
-				const head = document.querySelector('.fa-head');
-				if (!ul || !head) {
-					return;
-				}
-				let right = ul.getBoundingClientRect().right;
-				const az = $('fa-az');
-				if (az && !az.hidden) {
-					right = Math.min(right, az.getBoundingClientRect().left);
-				}
-				lbtn.style.left = Math.round(right - 44 - 14) + 'px';
-				// the head's own height, as for the A–Z bar (azPlace): its place on screen is no measure – on
-				// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)
-				lbtn.style.top = Math.round(head.offsetHeight + 12) + 'px';
-				const dbtn = $('fa-listdown');
-				if (dbtn) {
-					dbtn.style.left = lbtn.style.left;   // right under the upper arrow (1.2.3.28, Jo)
-					dbtn.style.top = (head.offsetHeight + 12 + 44 + 8) + 'px';
-					dbtn.style.bottom = 'auto';
-				}
-			};
-			const lshow = () => {
-				const on = lfar();
-				// at the top: one page up goes nowhere – unless the list (a window) has more above on the server
-				lbtn.disabled = on && window.scrollY <= 2 && !(st.base > 0);
-				if (on !== !lbtn.hidden) {
-					lbtn.classList.toggle('fa-totop-on', on);
-					lbtn.hidden = !on;
-				}
-			};
-			// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo: on iPhone and iPad the
-			// arrows wandered while the list glided, stood aside after coming back from an album, once both
-			// were gone): the window, the columns and the A–Z bar coming or going (body classes), the viewer,
-			// the list or the head changing size.
-			// Shown or hidden after each of these as well – before, only scrolling did that.
-			const relayout = () => {
-				lplace();
-				lshow();
-				if (window.FundusListArrows) {
-					window.FundusListArrows();
-				}
-			};
-			window.addEventListener('scroll', lshow, { passive: true });
-			window.addEventListener('resize', relayout);
-			if (window.ResizeObserver) {
-				const ro = new ResizeObserver(relayout);
-				ro.observe($('fa-results'));
-				ro.observe(document.querySelector('.fa-head'));
-			}
-			new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
-			// two columns switched on/off or the list moved to the other side: the button goes along
-			new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-			lbtn.addEventListener('click', () => pageGlide(-1));
-			// held: back to the very beginning of the list – also when the window (the part loaded) starts
-			// further down; the arrow alone only goes one page up (1.2.4.11)
-			if (window.FundusLongPress) {
-				window.FundusLongPress(lbtn, () => {
-					if (st.base > 0) {
-						winAt(0, 0);
-					} else {
-						glideTop(page);
-					}
-				});
-			}
-			// The music list (with the A–Z bar, 1.2.3.7, Jo): one page up and one page down, both gliding.
-			// Since 1.2.4.11 (Jo: "sinngemäß auch in die Listen der anderen Filter") every list longer than
-			// the screen – or with more on the server – has the same two arrows; "back to the top" is now
-			// holding the upper one.
-			const dbtn = $('fa-listdown');
-			const PAGE_UP = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
-			lbtn.innerHTML = PAGE_UP;
-			lbtn.title = tr('One page up – hold: back to the top');
-			lbtn.setAttribute('aria-label', lbtn.title);
-			const paging = () => {
-				const az = $('fa-az');
-				if (az && !az.hidden) {
-					return true;
-				}
-				const ul = $('fa-results');
-				if (!ul || !ul.firstElementChild || ul.firstElementChild.classList.contains('fa-empty')) {
-					return false;
-				}
-				return page.scrollHeight > window.innerHeight + 8 || st.offset < st.total || st.base > 0;
-			};
-			const pageSize = () => {
-				const head = document.querySelector('.fa-head');
-				return Math.max(120, window.innerHeight - (head ? head.getBoundingClientRect().bottom : 0) - 60);
-			};
-			let glideRaf = 0;
-			function pageGlide(dir) {
-				cancelAnimationFrame(glideRaf);
-				const y0 = window.scrollY;
-				const max = Math.max(0, page.scrollHeight - window.innerHeight);
-				const y1 = Math.max(0, Math.min(max, y0 + dir * pageSize()));
-				if (Math.abs(y1 - y0) < 2) {
-					return;
-				}
-				if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-					window.scrollTo(0, y1);
-					return;
-				}
-				const t0 = performance.now();
-				const T = 420;
-				// step by step relative to where it is (1.2.4.10, Jo OFFEN #5): the list is a window – a part
-				// loaded below drops rows far above and keeps the rows in sight in place (winTrim/winKeep);
-				// gliding to fixed positions then ran past or back, and the page did not stand where the arrow
-				// had put it
-				const dist = y1 - y0;
-				let went = 0;
-				const stop = () => {
-					cancelAnimationFrame(glideRaf);
-					['wheel', 'touchstart', 'keydown'].forEach((ev) => window.removeEventListener(ev, stop));
-				};
-				['wheel', 'touchstart', 'keydown'].forEach((ev) => window.addEventListener(ev, stop, { passive: true }));
-				const step = (now) => {
-					const k = Math.min(1, (now - t0) / T);
-					const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-					const want = Math.round(dist * e);
-					window.scrollBy(0, want - went);
-					went = want;
-					if (k < 1) {
-						glideRaf = requestAnimationFrame(step);
-					} else {
-						stop();
-					}
-				};
-				glideRaf = requestAnimationFrame(step);
-			}
-			if (dbtn) {
-				dbtn.addEventListener('click', () => pageGlide(1));
-				const dshow = () => {
-					const listOk = !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
-					// switched off only at the real end of the list on the server (1.2.4.10, Jo), not at the end of
-					// the part loaded so far – the next part comes as the list nears its end
-					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8 || st.offset < st.total;
-					const on = paging() && listOk;
-					dbtn.disabled = on && !more;   // at the end: switched off, not hidden
-					if (on !== !dbtn.hidden) {
-						dbtn.classList.toggle('fa-totop-on', on);
-						dbtn.hidden = !on;
-					}
-				};
-				window.FundusListArrows = dshow;   // also after a change of the layout (relayout)
-				window.addEventListener('scroll', dshow, { passive: true });
-				new MutationObserver(dshow).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
-				new MutationObserver(() => setTimeout(dshow, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-				new MutationObserver(dshow).observe($('fa-results'), { childList: true });
-			}
+		const dbtn = $('fa-listdown');
+		if (!lbtn || !dbtn) {
+			return;
 		}
+		// a list longer than the screen, or with more on the server (or the music list with its A–Z bar)
+		const paging = () => {
+			const az = $('fa-az');
+			if (az && !az.hidden) {
+				return true;
+			}
+			const ul = $('fa-results');
+			if (!ul || !ul.firstElementChild || ul.firstElementChild.classList.contains('fa-empty')) {
+				return false;
+			}
+			return page.scrollHeight > window.innerHeight + 8 || st.offset < st.total || st.base > 0;
+		};
+		const pageSize = () => {
+			const head = document.querySelector('.fa-head');
+			return Math.max(120, window.innerHeight - (head ? head.getBoundingClientRect().bottom : 0) - 60);
+		};
+		const lpager = window.FundusPager({
+			up: lbtn,
+			down: dbtn,
+			onCls: 'fa-totop-on',
+			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
+			visible: () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden),
+			// switched off only at the real start or end of the list on the server (1.2.4.10, Jo)
+			canUp: () => window.scrollY > 2 || st.base > 0,
+			canDown: () => window.scrollY + window.innerHeight < page.scrollHeight - 8 || st.offset < st.total,
+			page: (dir) => window.FundusGlideBy(null, dir * pageSize()),
+			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
+			end: async (dir) => {
+				if (dir < 0) {
+					if (st.base > 0) {
+						await winAt(0, 0);
+					} else {
+						window.FundusGlideTop(page);
+					}
+					return;
+				}
+				if (st.offset < st.total) {
+					await winAt(Math.max(0, st.total - 1), 0);
+				}
+				window.FundusGlideBy(null, page.scrollHeight - window.innerHeight - window.scrollY);
+			},
+		});
+		const lplace = () => {
+			const ul = $('fa-results');
+			const head = document.querySelector('.fa-head');
+			if (!ul || !head) {
+				return;
+			}
+			let right = ul.getBoundingClientRect().right;
+			const az = $('fa-az');
+			if (az && !az.hidden) {
+				right = Math.min(right, az.getBoundingClientRect().left);
+			}
+			// the head's own height, as for the A–Z bar (azPlace): its place on screen is no measure – on
+			// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)
+			lpager.place(Math.round(right - 44 - 14) + 'px', Math.round(head.offsetHeight + 12));
+		};
+		// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo): the window, the columns
+		// and the A–Z bar coming or going (body classes), the viewer, the list or the head changing size.
+		const relayout = () => {
+			lplace();
+			lpager.update();
+		};
+		window.addEventListener('scroll', lpager.update, { passive: true });
+		window.addEventListener('resize', relayout);
+		if (window.ResizeObserver) {
+			const ro = new ResizeObserver(relayout);
+			ro.observe($('fa-results'));
+			ro.observe(document.querySelector('.fa-head'));
+		}
+		new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
+		new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+		new MutationObserver(lpager.update).observe($('fa-results'), { childList: true });
 	})();
 
 	function keepPut() {

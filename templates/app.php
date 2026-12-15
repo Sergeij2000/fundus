@@ -412,8 +412,9 @@ html { background: #242424; }
 		</button>
 	</div>
 	<div id="fa-viewer-frame" class="fa-viewer-frame"></div>
-	<!-- back to the top of a long document (1.1.2.90, Jo: like Chrome's PDF viewer), shown once scrolled down -->
+	<!-- paging arrows of a long document (1.1.2.90 back to the top; 1.2.4.13 one page up / down, held: to the start / end – js FundusPager) -->
 	<button id="fa-totop" type="button" class="fa-totop" hidden aria-label="<?php p($tx('Back to the top')); ?>" title="<?php p($tx('Back to the top')); ?>"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg></button>
+	<button id="fa-viewdown" type="button" class="fa-totop fa-viewdown" hidden></button>
 	<!-- (i): when and where a photo was taken, camera, exposure (1.1.0.17) -->
 	<div id="fa-exif" class="fx-exif fa-exif" role="dialog" aria-label="<?php p($tx('Photo details')); ?>" hidden><div class="fx-exif-grip" aria-hidden="true"></div><div id="fa-exif-body"></div></div>
 	<!-- PDF: the page in view (zooming is by pinch, double tap, Ctrl/Cmd + wheel – no buttons since 1.1.0.16) -->

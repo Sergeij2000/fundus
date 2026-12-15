@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.13 — 2026-12-15
+
+- One kind of paging arrows for the list and for documents (Jo: the same look and behaviour everywhere – one door, FundusPager in collect.js): ↑ one page up, ↓ one page down, gliding; held: to the very start or end – of the whole list on the server, of the document. A document in the viewer (PDF, text, mail, Markdown in MiniMark) now has both arrows, shown while it is longer than the view – before, one "back to the top" button that showed only after scrolling down. At an end the arrow concerned is switched off. Help de/en. The sheets and dialogs, and the Nextcloud page, follow in the next version.
+- Checks: 'docpager' (new), 'pagewin' (holding ↓ to the list's end), 'totop' (holding ↑).
+
 ## 1.2.4.12 — 2026-12-15
 
 - iPad: Back after turning to two columns (Jo, OFFEN #6, part of #10). A file opened upright leaves a step in the history; turned across, that step was kept and the next Back – whichever it was – was swallowed: out of an album or folder opened after turning (e.g. by a tap on the cover), the first swipe back did nothing visible and only the second went back. The left-over step is now taken back at once when turning across; only when another step already lies above it, the old way applies. Check 'stalestep' (Chrome and WebKit; fails on 1.2.4.11).

@@ -403,6 +403,117 @@
 	};
 
 	/*
+	 * Paging arrows – the one way for everything that scrolls a long way (1.2.4.13, Jo: the same look and
+	 * behaviour everywhere in Fundus – one door): two buttons one under the other,
+	 * ↑ one page up, ↓ one page down, both gliding; held (FundusLongPress): to the very beginning or end –
+	 * of the whole list on the server, of the document. Shown while there is more than fits; at an end the
+	 * arrow concerned is switched off, not hidden, so neither moves. What paging means is the caller's:
+	 * o: { up, down: the two buttons (made in o.parent with class o.cls when not given), labels: {up, down},
+	 *      onCls: the class while shown, visible(), canUp(), canDown(), page(dir), end(dir) }
+	 * → { up, down, update(), place(left, top) }
+	 */
+	const PAGE_ICON = {
+		up: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+		down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+	};
+	window.FundusPager = function (o) {
+		const make = (k) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = (o.cls || 'fx-totop') + ' fx-page-' + k;
+			b.hidden = true;
+			o.parent.appendChild(b);
+			return b;
+		};
+		const up = o.up || make('up');
+		const down = o.down || make('down');
+		[[up, 'up'], [down, 'down']].forEach(([b, k]) => {
+			b.innerHTML = PAGE_ICON[k];
+			b.title = o.labels[k];
+			b.setAttribute('aria-label', o.labels[k]);
+		});
+		// the long press first: its click guard must come before the tap (Safari keeps the order at the target)
+		if (window.FundusLongPress) {
+			window.FundusLongPress(up, () => o.end(-1));
+			window.FundusLongPress(down, () => o.end(1));
+		}
+		up.addEventListener('click', () => o.page(-1));
+		down.addEventListener('click', () => o.page(1));
+		const onCls = o.onCls || 'fx-totop-on';
+		return {
+			up,
+			down,
+			update() {
+				const on = !!o.visible();
+				up.disabled = on && !o.canUp();
+				down.disabled = on && !o.canDown();
+				[up, down].forEach((b) => {
+					if (on !== !b.hidden) {
+						b.classList.toggle(onCls, on);
+						b.hidden = !on;
+					}
+				});
+			},
+			place(left, top) {
+				up.style.left = left;
+				down.style.left = left;
+				up.style.top = top + 'px';
+				down.style.top = (top + 44 + 8) + 'px';
+				down.style.bottom = 'auto';
+			},
+		};
+	};
+
+	/*
+	 * A glide by dy (el: a scrolling box, null: the page) – step by step relative to where it is, so that
+	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
+	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
+	 * scrolling (see FundusGlideTop).
+	 */
+	window.FundusGlideBy = function (el, dy) {
+		if (Math.abs(dy) < 2) {
+			return;
+		}
+		const touch = el && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
+		if (touch) {
+			const ov = el.style.overflowY;
+			el.style.overflowY = 'hidden';
+			void el.offsetHeight;
+			el.style.overflowY = ov;
+			el.scrollBy({ top: dy, behavior: 'smooth' });
+			return;
+		}
+		const by = (d) => (el ? el.scrollBy(0, d) : window.scrollBy(0, d));
+		if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			by(dy);
+			return;
+		}
+		const on = el || window;
+		const t0 = performance.now();
+		const T = 420;
+		let went = 0;
+		let raf = 0;
+		const stop = () => {
+			cancelAnimationFrame(raf);
+			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop));
+		};
+		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true }));
+		const step = (now) => {
+			const k = Math.min(1, (now - t0) / T);
+			const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+			const want = Math.round(dy * e);
+			by(want - went);
+			went = want;
+			if (k < 1) {
+				raf = requestAnimationFrame(step);
+			} else {
+				stop();
+			}
+		};
+		raf = requestAnimationFrame(step);
+	};
+
+	/*
 	 * Long press – the one rule for every control (1.1.8.30, Jo): held for 600 ms without moving, the
 	 * control pulses once clearly (a gold ring going out; a short buzz where the device has one) and its
 	 * long-press action runs. The click that follows does nothing more; the browser's own menu of a long
