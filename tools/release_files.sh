@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="${1:?app folder}"
 cd "$ROOT" && find . -type f \
-    -not -path './.git/*' -not -path './vendor/*' -not -path './MEMORY/*' -not -path './tools/*' -not -path './tests/*' \
+    -not -path './.git/*' -not -path './vendor/*' -not -path './MEMORY/*' -not -path './tools/*' -not -path './tests/*' -not -path './src/*' \
     -not -name 'SESSION.md' -not -name 'KONZEPT.md' -not -name 'INSTALL.md' \
     -not -name '.DS_Store' -not -name 'composer.lock' -not -name '*.new[0-9]*' -not -path './shortcut/.source.sha' \
     | sed 's#^\./##'

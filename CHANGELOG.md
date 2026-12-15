@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.1 — 2026-12-15
+
+- Sources split into small files (Jo; the pattern MiniMark uses since 1.3.5.1): the scripts are now written in src/js/<name>/NN-part.js and put together by `node tools/build.js` into the same js/<name>.js as before – byte for byte identical to 1.2.4.0, nothing changes in the app. `node tools/build.js --check` reports a delivered file that differs from its sources; publishing and the store checks stop then. src/ stays out of the store package, the installer and the server; the public repository has it.
+
 ## 1.2.4.0 — 2026-12-14
 
 Store version 1.2.4:

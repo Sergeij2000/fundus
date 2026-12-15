@@ -52,6 +52,10 @@ done
 grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "update_fundus.sh: SCRIPT_VERSION does not match $V_APP"
 grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 say "Fundus v$V_APP"
+# the delivered scripts are built from src/ (1.2.4.1) – never published when they differ from it
+if [ -d "$ROOT/src" ]; then
+    node "$ROOT/tools/build.js" --check >/dev/null || die "js/ does not match src/ – run node tools/build.js"
+fi
 
 # --- store versions only after the checks (1.2.0.2, Jo: a regression in a main function must never reach
 # the App Store again) – mail over time, storage running short, the OCR service. Other versions skip them

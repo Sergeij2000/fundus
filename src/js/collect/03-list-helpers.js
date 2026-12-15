@@ -1,0 +1,466 @@
+//@@ collect.js – search inputs table, scrolling, list loading on, marking words
+	/**
+	 * The table of search inputs (1.1.1.100, Jo): a single "?" in the search field shows it, any
+	 * other input hides it – softly, under the search row. Both the app and the Fundus page.
+	 * attach(input, row, tr, cls) → isOpen(): the page skips its search while it shows.
+	 */
+	window.FundusSyntax = (function () {
+		const ROWS = [
+			["invoice telekom", "All words – word beginnings count too"],
+			["\"invoice\"", "Only the whole word"],
+			["\"invoice telekom\"", "These words in this order"],
+			["inv*ce  m?ller", "* any characters, ? one character"],
+			["invoice -telekom", "Without this word – also -\"…\" or -( … )"],
+			["invoice OR reminder", "One of them – also ODER or |"],
+			["(invoice OR reminder) telekom", "Brackets group"],
+			["\"invoice * telekom\"", "* alone: one or more words"],
+			["invoice AROUND(5) telekom", "At most 5 words between – also NAHE(5)"],
+			["100..500", "A number from 100 to 500"],
+			["intitle:invoice", "In the name or document title – also titel:"],
+			["inurl:scans", "In folder or file names – also pfad:"],
+			["intext:invoice", "In the contents only – also text:"],
+			["ext:pdf  ext:docx  ext:ocr", "Kind or ending, instead of the filter – also typ:, filetype:"],
+			["site:/Scans", "Folder, instead of the filter – also ordner:"],
+			["after:2025  before:2025-06", "Period (date of change), instead of the filter – also nach:, vor:"],
+		];
+		return {
+			attach(input, row, tr, cls) {
+				const box = document.createElement('div');
+				box.className = cls;
+				box.hidden = true;
+				box.setAttribute('role', 'dialog');
+				box.setAttribute('aria-label', tr('Search input'));
+				const head = document.createElement('div');
+				head.className = cls + '-head';
+				const h = document.createElement('strong');
+				h.textContent = tr('Search input');
+				const x = document.createElement('button');
+				x.type = 'button';
+				x.className = cls + '-x';
+				x.textContent = '×';
+				x.setAttribute('aria-label', tr('Close'));
+				head.append(h, x);
+				const tbl = document.createElement('table');
+				ROWS.forEach(([ex, what]) => {
+					const tr0 = document.createElement('tr');
+					const a = document.createElement('td');
+					const code = document.createElement('code');
+					code.textContent = tr(ex);
+					a.append(code);
+					const b = document.createElement('td');
+					b.textContent = tr(what);
+					tr0.append(a, b);
+					tbl.append(tr0);
+				});
+				const foot = document.createElement('p');
+				foot.className = cls + '-foot';
+				foot.textContent = tr('Type ? alone to see this table.');
+				box.append(head, tbl, foot);
+				row.style.position = row.style.position || 'relative';
+				row.append(box);
+				// scrolling in the table never moves the list behind it (1.1.1.101, Jo): it counts as an open
+				// sheet for js/scrolllock.js – the same rule as for every sheet and dialog
+				let open = false;
+				let t = 0;
+				const show = (on) => {
+					if (on === open) {
+						return;
+					}
+					open = on;
+					clearTimeout(t);
+					if (on) {
+						box.hidden = false;
+						// next frame: from the closed look to the open one (transition in the CSS)
+						requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add(cls + '-open')));
+					} else {
+						box.classList.remove(cls + '-open');
+						t = setTimeout(() => {
+							box.hidden = true;
+						}, 260);
+					}
+				};
+				const sync = () => show(input.value.trim() === '?');
+				input.addEventListener('input', sync);
+				input.addEventListener('keydown', (e) => {
+					if (e.key === 'Escape' && open) {
+						e.stopPropagation();
+						input.value = '';
+						input.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+				});
+				x.addEventListener('click', () => {
+					input.value = '';
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+					input.focus();
+				});
+				sync();
+				return { isOpen: () => input.value.trim() === '?' };
+			},
+		};
+	}());
+
+	window.FundusScroll = (function () {
+		const anim = new WeakMap();
+		const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		function stop(el) {
+			cancelAnimationFrame(anim.get(el) || 0);
+			anim.delete(el);
+		}
+		function to(el, top, smooth) {
+			top = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+			stop(el);
+			const from = el.scrollTop;
+			const d = top - from;
+			if (!smooth || reduced() || Math.abs(d) < 2) {
+				el.scrollTop = top;
+				return;
+			}
+			const dur = Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5));
+			const t0 = performance.now();
+			const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+			const step = (now) => {
+				const t = Math.min(1, (now - t0) / dur);
+				el.scrollTop = from + d * ease(t);
+				if (t < 1) {
+					anim.set(el, requestAnimationFrame(step));
+				} else {
+					anim.delete(el);
+				}
+			};
+			anim.set(el, requestAnimationFrame(step));
+			// the reader takes over: wheel, trackpad or a finger stops the gliding
+			const off = () => {
+				stop(el);
+				el.removeEventListener('wheel', off);
+				el.removeEventListener('touchstart', off);
+			};
+			el.addEventListener('wheel', off, { passive: true, once: true });
+			el.addEventListener('touchstart', off, { passive: true, once: true });
+		}
+		return { to };
+	}());
+
+	/*
+	 * The list loads on by itself (1.1.0.82, Jo; app and Nextcloud page alike): no "Show more" – a
+	 * look-out below the last row starts the next part 1½ screens before the end, so the rows are
+	 * there before the eye. A part that fails: "Try again" in its place.
+	 * Long lists (over 300 rows): rows far above or below the screen (some 100 rows kept as a buffer)
+	 * are emptied – their height stays, so nothing moves; their content waits and comes back as they
+	 * come near. The data stays: nothing is asked of the server again.
+	 *
+	 * ul: the list; foot: the element below it (holds btn); btn: the button for "Try again"
+	 * o: { more() → more to load, load() → promise (one part more), failed() → the last part failed,
+	 *      loadingText, retryText, onBack(li) → a row filled again (bring its marks up to date),
+	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise }
+	 * → { check() after the list changed, unpark(li), unparkAll() }
+	 */
+	window.FundusList = function (ul, foot, btn, o) {
+		const PARK_FROM = 300;   // rows before far ones are emptied
+		const KEEP = '9000px';   // about 100 rows above and below the screen stay as they are
+		let busy = false;
+		const note = document.createElement('span');
+		note.className = 'fx-list-loading';
+		note.textContent = o.loadingText;
+		note.hidden = true;
+		foot.insertBefore(note, btn);
+		function wantMore() {
+			if (busy || !o.more() || ul.offsetParent === null) {
+				return false;
+			}
+			return foot.getBoundingClientRect().top < window.innerHeight * 2.5;   // within 1½ screens below
+		}
+		// the list a window further down (1.1.1.6): the part above loads as the top comes near
+		function wantLess() {
+			if (busy || !o.less || !o.less() || ul.offsetParent === null) {
+				return false;
+			}
+			return ul.getBoundingClientRect().top > -window.innerHeight * 1.5;
+		}
+		async function next() {
+			if (wantLess()) {
+				busy = true;
+				try {
+					await o.loadTop();
+				} finally {
+					busy = false;
+				}
+				requestAnimationFrame(next);
+				return;
+			}
+			if (!wantMore()) {
+				return;
+			}
+			busy = true;
+			btn.hidden = true;
+			note.hidden = false;
+			try {
+				await o.load();
+			} finally {
+				busy = false;
+				note.hidden = true;
+			}
+			if (o.failed && o.failed()) {
+				btn.textContent = o.retryText;
+				btn.hidden = !o.more();
+				return;
+			}
+			requestAnimationFrame(next);   // still near the end (a fast scroll, a short part): on
+		}
+		btn.addEventListener('click', (e) => {
+			e.stopImmediatePropagation();
+			btn.hidden = true;
+			next();
+		}, true);
+		new IntersectionObserver((ents) => {
+			if (ents.some((x) => x.isIntersecting)) {
+				next();
+			}
+		}, { rootMargin: '0px 0px 150% 0px' }).observe(foot);
+		let scrollT = 0;
+		window.addEventListener('scroll', () => {
+			if (!busy && (o.more() || (o.less && o.less()))) {
+				if (!scrollT) {   // at most every 120 ms – not only after scrolling stopped (held arrow key)
+					scrollT = setTimeout(() => {
+						scrollT = 0;
+						next();
+					}, 120);
+				}   // moved within the margin: the observer says nothing new
+			}
+		}, { passive: true });
+
+		// far rows emptied
+		function park(li) {
+			if (li.fxParked || !li.isConnected || li.classList.contains('fx-swipe-busy') || li.contains(document.activeElement)) {
+				return;
+			}
+			const h = li.offsetHeight;
+			if (!h) {
+				return;
+			}
+			const frag = document.createDocumentFragment();
+			while (li.firstChild) {
+				frag.appendChild(li.firstChild);
+			}
+			li.fxParked = frag;
+			li.style.height = h + 'px';
+			li.classList.add('fx-parked');
+		}
+		function unpark(li) {
+			if (!li || !li.fxParked) {
+				return;
+			}
+			li.appendChild(li.fxParked);
+			li.fxParked = null;
+			li.style.height = '';
+			li.classList.remove('fx-parked');
+			if (o.onBack) {
+				o.onBack(li);
+			}
+		}
+		const far = new IntersectionObserver((ents) => {
+			const many = ul.children.length > PARK_FROM;
+			ents.forEach((x) => {
+				if (x.isIntersecting) {
+					unpark(x.target);
+				} else if (many) {
+					park(x.target);
+				}
+			});
+		}, { rootMargin: KEEP + ' 0px' });
+		const seen = new WeakSet();
+		function watchRows() {
+			for (const li of ul.children) {
+				if (!seen.has(li) && li.dataset && li.dataset.path) {
+					seen.add(li);
+					far.observe(li);
+				}
+			}
+		}
+		let checkT = 0;
+		function check() {
+			btn.hidden = true;
+			clearTimeout(checkT);
+			checkT = setTimeout(next, 0);
+		}
+		new MutationObserver((muts) => {
+			// rows taken out of the list (a new search): no longer watched – the watcher kept every row
+			// ever shown alive, with its pictures (1.1.2.21, Jo: the app grew slower while browsing)
+			muts.forEach((mu) => mu.removedNodes.forEach((n) => {
+				if (n.nodeType === 1 && !n.isConnected) {
+					far.unobserve(n);
+					seen.delete(n);   // back in a list later: watched again
+				}
+			}));
+			watchRows();
+			check();
+		}).observe(ul, { childList: true });
+		watchRows();
+		return {
+			check,
+			unpark,
+			unparkAll() {
+				for (const li of ul.children) {
+					unpark(li);
+				}
+			},
+		};
+	};
+
+	/*
+	 * A row of the list brought into sight – one way for the app and the Nextcloud page (1.1.0.57):
+	 * the arrow keys move the marker along the list. scrollIntoView knew nothing of the head that stays
+	 * at the top (search field, title bar): the row it showed sat under it. Here the visible part starts
+	 * below that head; the first row scrolls the list to its very top (count, chips and progress show).
+	 * head: the element that stays at the top of the scrolling area.
+	 */
+	window.FundusRows = (function () {
+		function scroller(el) {
+			for (let n = el.parentElement; n; n = n.parentElement) {
+				const o = getComputedStyle(n).overflowY;
+				if (/(auto|scroll)/.test(o) && n.scrollHeight > n.clientHeight + 1) {
+					return n;
+				}
+			}
+			return document.scrollingElement || document.documentElement;
+		}
+		function show(li, head, first, smooth, foot) {
+			const sc = scroller(li);
+			const win = sc === document.scrollingElement || sc === document.documentElement;
+			if (first) {
+				sc.scrollTop = 0;
+				return;
+			}
+			const gap = 8;
+			const top = Math.max(win ? 0 : sc.getBoundingClientRect().top, head ? head.getBoundingClientRect().bottom : 0) + gap;
+			let bottom = (win ? window.innerHeight : sc.getBoundingClientRect().bottom) - gap;
+			// something lying over the foot of the list (the music bar, 1.1.1.68): the row stops above it
+			if (foot && !foot.hidden && foot.offsetHeight) {
+				bottom = Math.min(bottom, foot.getBoundingClientRect().top - gap);
+			}
+			const r = li.getBoundingClientRect();
+			let to = null;
+			if (r.top < top) {
+				to = sc.scrollTop - (top - r.top);
+			} else if (r.bottom > bottom) {
+				to = sc.scrollTop + Math.min(r.bottom - bottom, r.top - top);   // a row taller than the view: its top
+			}
+			if (to !== null) {
+				// smooth (1.1.1.65, Jo: the music moving on to the next title in the list glides there)
+				if (smooth && window.FundusScroll) {
+					window.FundusScroll.to(sc, to, true);
+				} else {
+					sc.scrollTop = to;
+				}
+			}
+		}
+		return { show };
+	}());
+
+	/*
+	 * Marking the searched words – one set of rules for the app and the Nextcloud page (1.1.0.42;
+	 * before, each had its own copy): words of 2 letters and more, and their longer forms; * = any
+	 * letters/digits, ? = one; between the words of a phrase any separator (spaces, punctuation,
+	 * line breaks, hyphens/dashes/slashes: "long-term" = "long term", 1.1.0.13). No innerHTML.
+	 */
+	window.FundusMarks = (function () {
+		function regex(words) {
+			const ws = (words || []).filter((w) => w && w.length >= 2);
+			if (!ws.length) {
+				return null;
+			}
+			const esc = ws.map((w) => w.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+				.replace(/[\s\-\u2010-\u2015/]+/g, '[^\\p{L}\\p{N}]+')
+				.replace(/\*/g, '[\\p{L}\\p{N}._-]*').replace(/\?/g, '[\\p{L}\\p{N}._-]'));
+			return new RegExp('(' + esc.join('|') + ')[\\p{L}\\p{N}]*', 'giu');
+		}
+		/** Puts text into node with the words marked; returns the <mark> elements. */
+		function into(node, text, words) {
+			const re = regex(words);
+			const found = [];
+			if (!re) {
+				node.textContent = text;
+				return found;
+			}
+			let last = 0;
+			let m;
+			while ((m = re.exec(text)) !== null) {
+				if (m.index > last) {
+					node.appendChild(document.createTextNode(text.slice(last, m.index)));
+				}
+				const mk = document.createElement('mark');
+				mk.textContent = m[0];
+				node.appendChild(mk);
+				found.push(mk);
+				last = m.index + m[0].length;
+				if (m[0].length === 0) {
+					re.lastIndex++;
+				}
+			}
+			if (last < text.length) {
+				node.appendChild(document.createTextNode(text.slice(last)));
+			}
+			return found;
+		}
+		/**
+		 * The words marked in a page that is there already (a mail's HTML, 1.1.1.137): earlier marks of
+		 * this kind away, then every text node outside script / style split around the words.
+		 * Returns the <mark> elements in page order.
+		 */
+		function dom(root, words) {
+			root.querySelectorAll('mark.fx-dm').forEach((mk) => {
+				const p = mk.parentNode;
+				while (mk.firstChild) {
+					p.insertBefore(mk.firstChild, mk);
+				}
+				p.removeChild(mk);
+				p.normalize();
+			});
+			const found = [];
+			const re = regex(words);
+			if (!re) {
+				return found;
+			}
+			const doc = root.ownerDocument;
+			const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+				acceptNode: (n) => (n.parentNode && /^(SCRIPT|STYLE|TITLE|TEXTAREA)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+			});
+			const nodes = [];
+			let n;
+			while ((n = walker.nextNode())) {
+				nodes.push(n);
+			}
+			nodes.forEach((t) => {
+				const text = t.nodeValue;
+				re.lastIndex = 0;
+				let m;
+				let last = 0;
+				const frag = doc.createDocumentFragment();
+				let any = false;
+				while ((m = re.exec(text)) !== null) {
+					if (m[0].length === 0) {
+						re.lastIndex++;
+						continue;
+					}
+					any = true;
+					if (m.index > last) {
+						frag.appendChild(doc.createTextNode(text.slice(last, m.index)));
+					}
+					const mk = doc.createElement('mark');
+					mk.className = 'fx-dm';
+					mk.textContent = m[0];
+					frag.appendChild(mk);
+					found.push(mk);
+					last = m.index + m[0].length;
+				}
+				if (any) {
+					if (last < text.length) {
+						frag.appendChild(doc.createTextNode(text.slice(last)));
+					}
+					t.parentNode.replaceChild(frag, t);
+				}
+			});
+			return found;
+		}
+		return { regex, into, dom };
+	}());
+

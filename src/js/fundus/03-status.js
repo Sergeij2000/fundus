@@ -1,0 +1,513 @@
+//@@ fundus.js – status, progress, rescan, filter menu
+	function showStatus(s) {
+		el.status.textContent = [
+			tr('Index: {n} files', { n: fmtN(s.docs) }),
+			tr('waiting: {n}', { n: fmtN(s.queue) }),
+			tr('content follows: {n}', { n: fmtN(s.queueContent) }),
+			// album covers from the internet, when switched on (1.1.1.17; before "PDF text" since 1.1.1.18)
+			s.coversAll ? tr('album cover search: {done} of {total} albums', { done: fmtN(s.coversAll.done), total: fmtN(s.coversAll.total) }) : '',
+			tr('PDF text: {v}', { v: s.pdf ? tr('on') : tr('missing') }),
+			tr('word forms: {v}', { v: s.stemmer === 'snowball' ? (s.stemmerEn ? tr('German + English') : tr('on')) : tr('simple') }),
+		].filter(Boolean).join(' · ');
+		// the server running short of storage (1.2.0.2): the line the server wrote, as in the app
+		const sp = $('fundus-space');
+		if (sp) {
+			sp.hidden = !s.space;
+			sp.textContent = s.space ? s.space.text : '';
+			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
+		}
+		showVersions();
+	}
+
+	async function loadStatus() {
+		try {
+			const s = await api('/api/status');
+			showStatus(s);
+			return s;
+		} catch (e) {
+			el.status.textContent = '';
+			showVersions();
+			return null;
+		}
+	}
+
+	// ------------------------------------------------------------- progress
+	// Files are read in the background only (cron, or "occ fundus:index"); the page shows how
+	// far it is.
+
+	const work = { running: false, totalN: 0, totalC: 0, doneN: 0, doneC: 0 };
+
+	/**
+	 * @param {boolean} [busy] spinner on/off; default: on while reading runs
+	 */
+	function progress(text, pct, sub, busy) {
+		liveFiles.stop();
+		liveContent.stop();
+		liveWords.stop();
+		liveCovers.stop();
+		setFoldable(false);
+		el.prog.hidden = false;
+		el.progSingle.hidden = false;
+		el.progRows.hidden = true;
+		el.progText.parentNode.hidden = false;
+		el.progEta.textContent = '';
+		el.progSpin.hidden = !(busy === undefined ? work.running : busy);
+		el.progText.textContent = text;
+		el.progSub.textContent = sub || '';
+		// pct null: total not known yet – the bar runs to and fro instead of showing a share.
+		el.prog.classList.toggle('fundus-progress-open', pct === null);
+		el.progBar.style.width = pct === null ? '' : Math.max(0, Math.min(100, pct)) + '%';
+		el.prog.classList.toggle('fundus-progress-error', false);
+	}
+
+	function progressError(text) {
+		progress(text, 100, '', false);
+		el.prog.classList.add('fundus-progress-error');
+	}
+
+	function setRescanBusy(on, label) {
+		el.rescan.disabled = on;
+		el.rescan.textContent = on ? label : tr('Re-read files');
+	}
+
+	/**
+	 * Progress against fixed yardsticks from the server (same numbers after a reload):
+	 * "Recording files" = files known to Fundus of all files in the user's Nextcloud,
+	 * "Indexing contents" = files with readable content done of those known.
+	 */
+	function showPhase(s) {
+		const p = s.progress;
+		if (!p) {
+			return;
+		}
+		el.prog.hidden = false;
+		el.progSpin.hidden = !s.busy;
+		el.progText.textContent = s.busy ? tr('Reading in the background …') : tr('Waiting for the next background run …');
+		// The bars show the activity; the head line (spinner + text) only for background reading.
+		el.progText.parentNode.hidden = el.progText.textContent === '';
+		el.progSingle.hidden = true;
+		el.progRows.hidden = false;
+		el.prog.classList.remove('fundus-progress-error');
+		// only a few files waiting (settled, just saved or changed): names and contents count as done –
+		// the word lists are what is open (as in the app). Those few files had no pace, so the time left
+		// was never shown (1.1.0.54).
+		const settled = s.queue === 0 || s.settled;
+		// Names queue empty: every file there is has been recorded (the rest are exclusions).
+		const filesDone = settled || (s.queueNames || 0) === 0 ? p.filesTotal : Math.min(p.filesKnown, p.filesTotal);
+		const cDone = settled ? p.contentTotal : p.contentDone;
+		const w = s.words || null;
+		const left = eta(filesDone, p.filesTotal, cDone, p.contentTotal, w ? w.done : 0, w ? w.total : 0);
+		el.progEta.textContent = left;
+		// Folded view: the job that is still open, with percent and time left (like the app).
+		const namesOpen = filesDone < p.filesTotal;
+		const contentOpen = cDone < p.contentTotal;
+		const cv = s.covers || null;
+		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
+		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
+		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind]);
+		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
+		liveFiles.set(filesDone, p.filesTotal);
+		liveContent.set(cDone, p.contentTotal);
+		el.rowWords.hidden = !w;
+		if (w) {
+			liveWords.set(w.done, w.total);
+		} else {
+			liveWords.stop();
+		}
+		$('fundus-prow-covers').hidden = !cv;
+		if (cv) {
+			liveCovers.set(cv.done, cv.total);
+		} else {
+			liveCovers.stop();
+		}
+		$('fundus-prow-mail').hidden = !ml;
+		if (ml) {
+			setRow($('fundus-bar-mail'), $('fundus-num-mail'), ml.done, ml.total);
+			shortRow('m', ml.done, ml.total);
+		}
+		$('fundus-prow-ocr').hidden = !oc;
+		if (oc) {
+			setRow($('fundus-bar-ocr'), $('fundus-num-ocr'), oc.done, oc.total);
+			shortRow('o', oc.done, oc.total);
+			if (oc.hour > 0) {
+				// the pace (1.1.1.92, Jo: not to be seen that and how fast it goes on)
+				$('fundus-num-ocr').textContent = tr('{n} per hour', { n: fmtN(oc.hour) }) + ' · ' + $('fundus-num-ocr').textContent;
+			}
+			if (oc.halted) {
+				// stopped after an error (1.1.1.80): the admin switches it on again
+				$('fundus-num-ocr').textContent = tr('stopped – see the administration settings');
+			}
+		}
+		setFoldable(true);
+	}
+
+	// ------------------------------------------------- fold / unfold progress
+
+	let progOpen = true;
+	try {
+		progOpen = localStorage.getItem('fundus.progressOpen') !== '0';
+	} catch (e) {
+		progOpen = true;
+	}
+
+	/** Two-row progress can be folded; plain messages (errors, "Preparing …") cannot. */
+	function setFoldable(on) {
+		el.prog.classList.toggle('fundus-progress-toggle', on);
+		el.prog.classList.toggle('fundus-progress-collapsed', on && !progOpen);
+		$('fundus-progress-short').hidden = !on || progOpen;
+		if (on) {
+			el.prog.setAttribute('role', 'button');
+			el.prog.setAttribute('tabindex', '0');
+			el.prog.setAttribute('aria-expanded', progOpen ? 'true' : 'false');
+			el.prog.title = tr('Show or hide details');
+		} else {
+			['role', 'tabindex', 'aria-expanded', 'title'].forEach((a) => el.prog.removeAttribute(a));
+		}
+	}
+
+	function toggleProgress() {
+		if (!el.prog.classList.contains('fundus-progress-toggle')) {
+			return;
+		}
+		progOpen = !progOpen;
+		try {
+			localStorage.setItem('fundus.progressOpen', progOpen ? '1' : '0');
+		} catch (e) {
+			// not remembered
+		}
+		setFoldable(true);
+	}
+
+
+
+	// The folded line shows the open job from the same moving count as its row, so both agree.
+	const progShort = { kind: '', left: '' };
+	function shortRow(kind, d, t) {
+		if (progShort.kind !== kind) {
+			return;
+		}
+		const pct = t > 0 ? Math.floor((d * 100) / t) : 100;
+		$('fundus-short-val').textContent = pct + ' %' + (progShort.left ? ' · ' + progShort.left : '');
+		$('fundus-short-bar').style.width = pct + '%';
+	}
+	const liveFiles = makeLive((d, t) => {
+		setRow(el.barFiles, el.numFiles, d, t);
+		shortRow('f', d, t);
+	});
+	const liveContent = makeLive((d, t) => {
+		setRow(el.barContent, el.numContent, d, t);
+		shortRow('c', d, t);
+	});
+	// word lists for "best match" made from the stored texts (1.1.0.50): the third row
+	const liveWords = makeLive((d, t) => {
+		setRow(el.barWords, el.numWords, d, t);
+		shortRow('w', d, t);
+	});
+	// album covers from the internet being looked up (1.1.1.14): the fourth row
+	// real numbers only (1.1.1.16): the covers come in bursts, a forecast ran ahead and fell back
+	const liveCovers = {
+		set: (d, t) => {
+			setRow($('fundus-bar-covers'), $('fundus-num-covers'), d, t);
+			shortRow('v', d, t);
+		},
+		stop: () => {},
+	};
+
+	function setRow(bar, num, done, total) {
+		const pct = total > 0 ? Math.floor((done * 100) / total) : 100;
+		bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+		// a step that is finished: a short line with ✓, no bar (1.1.1.103, Jo: full bars said nothing)
+		const fin = total > 0 && done >= total;
+		const row = bar.closest('.fundus-prow');
+		if (row) {
+			row.classList.toggle('fundus-prow-done', fin);
+		}
+		num.textContent = fin ? '✓ ' + fmtN(total) : tr('{done} of {total}', { done: fmtN(done), total: fmtN(total) }) + '   ' + pct + ' %';
+	}
+
+	/**
+	 * Rough time left from the pace of the last minutes. While names are still recorded only half
+	 * of each run goes to contents, so contents speed up about twofold afterwards.
+	 */
+	function eta(fDone, fTotal, cDone, cTotal, wDone = 0, wTotal = 0) {
+		const now = Date.now();
+		work.samples = (work.samples || []).filter((x) => now - x.t < 600000);
+		work.samples.push({ t: now, f: fDone, c: cDone, w: wDone });
+		const first = work.samples[0];
+		const secs = (now - first.t) / 1000;
+		const remF = Math.max(0, fTotal - fDone);
+		const remC = Math.max(0, cTotal - cDone);
+		const remW = Math.max(0, wTotal - wDone);
+		if (remF === 0 && remC === 0 && remW === 0) {
+			return '';
+		}
+		if (secs < 120) {
+			return tr('Time left is being estimated …');
+		}
+		// word lists are made alongside (a share of each run): the longer of the two
+		const rateW = (wDone - (first.w || 0)) / secs;
+		const tW = remW > 0 ? (rateW > 0 ? remW / rateW : -1) : 0;
+		if (remF === 0 && remC === 0) {
+			return tW > 0 ? fmtDuration(tW) : '';
+		}
+		const tFC = etaFiles(first, secs, fDone, fTotal, cDone, cTotal, remF, remC);
+		if (tFC < 0 || tW < 0) {
+			return '';
+		}
+		return fmtDuration(Math.max(tFC, tW));
+	}
+
+	/** Seconds left for names and contents (-1: no pace yet). */
+	function etaFiles(first, secs, fDone, fTotal, cDone, cTotal, remF, remC) {
+		const rateF = (fDone - first.f) / secs;
+		const rateC = (cDone - first.c) / secs;
+		let t = 0;
+		if (remF > 0) {
+			if (rateF <= 0) {
+				return -1;
+			}
+			t = remF / rateF;
+		}
+		// Contents still to come with the files not recorded yet (same share as so far).
+		const share = fDone > 0 ? cTotal / fDone : 0;
+		const remCAll = remC + remF * share;
+		const after = remF > 0 ? rateC * 2 : rateC;
+		if (remCAll > 0) {
+			if (after <= 0) {
+				return -1;
+			}
+			t += Math.max(0, remCAll - rateC * t) / after;
+		}
+		return t;
+	}
+
+	function fmtDuration(sec) {
+		const m = sec / 60;
+		if (m < 5) {
+			return tr('A few minutes left');
+		}
+		if (m < 90) {
+			return tr('About {n} minutes left', { n: String(Math.round(m / 5) * 5) });
+		}
+		const h = m / 60;
+		if (h < 48) {
+			return tr('About {n} hours left', { n: String(Math.round(h)) });
+		}
+		return tr('About {n} days left', { n: String(Math.round(h / 24)) });
+	}
+
+	/**
+	 * Shows the progress of the background indexing (cron or "occ fundus:index") while files wait.
+	 * The page itself no longer reads files: before 1.0.0.70 it did, in 12-second requests one
+	 * after the other, and while it was open no other indexer could work.
+	 *
+	 * @param {string} [note] shown first and kept in front of the final message (e.g. after saving exclusions)
+	 */
+	async function watch(note) {
+		if (work.running) {
+			return;
+		}
+		Object.assign(work, { running: true, samples: [] });
+		if (note) {
+			progress(note, 0, '', false);
+			await sleep(4000);
+		}
+		let s = null;
+		let lastRefresh = Date.now();
+		try {
+			for (;;) {
+				s = await loadStatus();
+				// none or only a few files waiting (just saved or changed), no word lists being made: done
+				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail) {
+					break;
+				}
+				if (s) {
+					showPhase(s);
+					// New results while the index grows (only when nothing is being searched).
+					if (Date.now() - lastRefresh > 60000 && (state.total === 0 || el.q.value.trim() === '')) {
+						lastRefresh = Date.now();
+						search(false);
+					}
+				}
+				await sleep(15000);
+			}
+			progress((note ? note + ' ' : '') + tr('Done: {n} files in the index, {c} of them with content.', { n: fmtN(s ? s.docs : 0), c: fmtN(s ? s.docsComplete : 0) }), 100, '', false);
+			setTimeout(() => {
+				if (!work.running) {
+					el.prog.hidden = true;
+				}
+			}, 8000);
+			search(false);
+		} finally {
+			work.running = false;
+		}
+	}
+
+	async function rescan() {
+		if (work.running) {
+			return;
+		}
+		setRescanBusy(true, tr('Queuing …'));
+		progress(tr('Queuing your files …'), 0, '', true);
+		try {
+			const r = await api('/api/rescan', { method: 'POST' });
+			progress(tr('{n} files queued.', { n: fmtN(r.queued) }), 0, '', true);
+		} catch (e) {
+			setRescanBusy(false);
+			progressError(tr('Could not queue files: {err}', { err: e.message }));
+			return;
+		}
+		setRescanBusy(false);
+		watch();
+	}
+
+	// ---------------------------------------------------------- folder field
+
+	/*
+	 * A period relative to now ("Last 24 h", "Today" … 1.1.8.29), as the app has it: it comes with a saved
+	 * filter, stays relative and is worked out at each search to the second (js/collect.js). Shown as a
+	 * note with × above the dates; a date typed takes its place.
+	 */
+	function spanNow() {
+		const sp = el.span ? el.span.value : '';
+		if (window.FundusSpan && window.FundusSpan.relative(sp)) {
+			return window.FundusSpan.range(sp);
+		}
+		return { from: el.from.value, to: el.to.value };
+	}
+	function spanUi() {
+		if (!el.spanNote) {
+			return;
+		}
+		const sp = el.span.value;
+		const on = !!(window.FundusSpan && window.FundusSpan.relative(sp));
+		el.spanNote.hidden = !on;
+		el.spanText.textContent = on ? window.FundusSpan.label(sp, tr) : '';
+		if (on) {
+			el.from.value = '';
+			el.to.value = '';
+		}
+	}
+
+	/** Every × (folder, tag, from, to) shows only when its field has content. */
+	function clearUi() {
+		document.querySelectorAll('#fundus .fundus-clearbtn').forEach((b) => {
+			const f = document.getElementById(b.dataset.for);
+			b.hidden = !f || f.value.trim() === '';
+		});
+		spanUi();
+		renderType();
+		filterBadge();
+	}
+
+	// ------------------------------------------------ filters folded on phones
+
+	/** Number of active filters (type, folder, tag, from, to) on the "Filter" button. */
+	function filterBadge() {
+		const n = typeValues().length + hiddenKinds().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length
+			+ (el.span && el.span.value ? 1 : 0);
+		el.filterCount.textContent = String(n);
+		el.filterCount.hidden = n === 0;
+	}
+
+	function setFiltersOpen(open) {
+		el.filters.classList.toggle('open', open);
+		el.filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+		try {
+			localStorage.setItem('fundus.filtersOpen', open ? '1' : '0');
+		} catch (e) {
+			// private mode etc.: just not remembered
+		}
+	}
+
+	/**
+	 * The menu behind the ☰ button (as the app's account menu): manage "Fundus+", exclusions,
+	 * re-read my files, the Fundus app. A choice closes it, as do a click elsewhere and Esc.
+	 */
+	function setupMenu() {
+		const btn = $('fundus-menu-btn');
+		const menu = $('fundus-menu');
+		if (!btn || !menu) {
+			return;
+		}
+		const items = () => [...menu.querySelectorAll('.fundus-menuitem')].filter((x) => !x.hidden);
+		const setOpen = (on, focusFirst) => {
+			menu.hidden = !on;
+			btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+			if (on && focusFirst) {
+				const first = items().find((x) => !x.disabled);
+				if (first) {
+					first.focus();
+				}
+			}
+		};
+		btn.addEventListener('click', () => setOpen(menu.hidden, false));
+		btn.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				setOpen(true, true);
+			}
+		});
+		menu.addEventListener('click', (e) => {
+			if (e.target.closest('.fundus-menuitem')) {
+				setOpen(false, false);   // the item does its own thing
+			}
+		});
+		menu.addEventListener('keydown', (e) => {
+			const list = items();
+			const i = list.indexOf(document.activeElement);
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				const n = list[(i + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
+				if (n) {
+					n.focus();
+				}
+			}
+		});
+		document.addEventListener('pointerdown', (e) => {
+			if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) {
+				setOpen(false, false);
+			}
+		});
+		document.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape' && !menu.hidden) {
+				e.preventDefault();
+				setOpen(false, false);
+				btn.focus();
+			}
+		});
+	}
+
+	/** Nextcloud's own folder picker (the same dialog as in Files). */
+	function pickFolder() {
+		const d = window.OC && window.OC.dialogs;
+		if (!d || typeof d.filepicker !== 'function') {
+			return;
+		}
+		const start = el.folder.value.trim() || '/';
+		d.filepicker(tr('Choose folder …'), (path) => {
+			const p = Array.isArray(path) ? path[0] : path;
+			if (typeof p !== 'string' || p === '') {
+				return;
+			}
+			el.folder.value = p === '/' ? '' : '/' + p.replace(/^\/+|\/+$/g, '');
+			clearUi();
+			search(false);
+		}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start, { allowDirectoryChooser: true });
+	}
+
+	// ------------------------------------------------------------ exclusions
+
+	let exclDefaults = '';
+
+	/** Dialog at work: spinner with text; list and buttons rest (only × and Cancel stay usable). */
+	function exclBusy(on, text) {
+		el.exclSpin.hidden = !on;
+		el.exclMsg.textContent = text || '';
+		el.exclText.readOnly = on;
+		el.exclSave.disabled = on;
+		el.exclDefaults.disabled = on;
+	}
+

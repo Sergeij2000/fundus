@@ -1,0 +1,579 @@
+//@@ app.js – fading, questions, share from the viewer, outdated Fundus+ hints
+	/** Fades an element in (opacity), unless the system asks for less motion. */
+	function viewerFade(el, ms) {
+		if (el && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' });
+		}
+	}
+	/** The open file once more from the server, in the same place in the history. */
+	function viewerReload() {
+		const h = viewer.hit;
+		if (!h || $('fa-viewer').hidden) {
+			return;
+		}
+		try {
+			imgCache.delete(davUrl(h));   // a picture loaded before would be shown again
+		} catch (e) {
+			// nothing kept
+		}
+		openViewer(h, viewer.mode, true);
+	}
+	/** The etag of the file just opened: what "changed" is measured against. */
+	async function viewerEtagTake(h) {
+		viewer.etag = '';
+		viewer.ownEdit = false;
+		if (!h || !h.fileId || !CHANGE_WATCH.includes(viewer.mode)) {
+			return;
+		}
+		try {
+			const r = await api('/api/exists?id=' + h.fileId);
+			if (viewer.hit === h && r && r.etag && !viewer.etag) {
+				viewer.etag = r.etag;
+			}
+		} catch (e) {
+			// taken at the next look for changes
+		}
+	}
+
+	async function checkViewerGone() {
+		const h = viewer.hit;
+		if (!h || !h.fileId || $('fa-viewer').hidden || h.gone) {
+			return;
+		}
+		let r;
+		try {
+			r = await api('/api/exists?id=' + h.fileId);
+		} catch (e) {
+			return;
+		}
+		if (viewer.hit !== h) {
+			return;
+		}
+		if (r.exists !== false) {
+			viewerChangedCheck(h, r);
+			return;
+		}
+		if (viewerDirty()) {
+			h.gone = true;   // saving makes a new file (new id): do not close it later for this
+			const g = $('fa-viewer-gone');
+			g.classList.remove('fa-viewer-changed');
+			g.textContent = tr('This file was deleted. Saving creates it anew.');
+			g.hidden = false;
+			return;
+		}
+		if (nav.viewer) {
+			nav.viewer = false;
+			nav.skipPop = true;
+			history.back();
+		}
+		closeViewerNow();
+		toast(tr('“{name}” was deleted.', { name: h.name }));
+	}
+
+	/*
+	 * After the tick MiniMark is back in reading mode at once and saves behind it. Until the server has
+	 * the file, MiniMark still counts it as changed: that is no reason to ask "discard changes?" –
+	 * wait for the save instead (up to 20 s; only if it still has not gone through, ask as before).
+	 */
+	function viewerSaving() {
+		const b = $('fa-viewer-edit');
+		return !b.hidden && !b.classList.contains('fa-editing') && viewerDirty();
+	}
+
+	/*
+	 * The one question sheet (fa-ask): "unsaved changes in MiniMark" as before, and since 1.1.2.38 the
+	 * restart for another language. o: { title, text, go, keep, onGo } – without o: MiniMark's question,
+	 * its "close without saving" closes the viewer.
+	 */
+	const ask = { onGo: null };
+	function askOpen(o) {
+		const q = o || {};
+		$('fa-ask-title').textContent = q.title || tr('Unsaved changes');
+		$('fa-ask-text').textContent = q.text || tr('MiniMark has changes that are not saved yet. If you close it now, they are lost.');
+		$('fa-ask-discard').textContent = q.go || tr('Close without saving');
+		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
+		ask.onGo = q.onGo || null;
+		$('fa-ask').classList.toggle('fa-ask-log', !!q.log);   // the size log: lines kept, small, scrolling
+		// a name to type and a choice to tick (1.1.2.82: "Save as …"); the main button then is the action
+		$('fa-ask-field').hidden = !q.input;
+		$('fa-ask-input').value = q.input ? (q.input.value || '') : '';
+		$('fa-ask-input').placeholder = q.input ? (q.input.placeholder || '') : '';
+		$('fa-ask-checkrow').hidden = !q.check;
+		$('fa-ask-check').checked = !!(q.check && q.check.checked);
+		$('fa-ask-checktext').textContent = q.check ? q.check.label : '';
+		$('fa-ask-discard').className = q.primaryGo ? 'fa-primary' : 'fa-secondary';
+		$('fa-ask-keep').className = q.primaryGo ? 'fa-secondary' : 'fa-primary';
+		$('fa-ask').classList.toggle('fa-ask-form', !!q.primaryGo);
+		openSheet('fa-ask');
+		if (q.input) {
+			setTimeout(() => {
+				$('fa-ask-input').focus();
+				$('fa-ask-input').select();
+			}, 250);
+		}
+	}
+
+	function afterSave(go) {
+		if (!viewerSaving()) {
+			if (viewerDirty()) {
+				askOpen();
+			} else {
+				go();
+			}
+			return;
+		}
+		if (afterSave.busy) {
+			return;   // already waiting (a second tap on "back")
+		}
+		afterSave.busy = true;
+		toast(tr('Saving …'), 20000);
+		const t0 = Date.now();
+		const tick = setInterval(() => {
+			if (viewerSaving() && Date.now() - t0 < 20000) {
+				return;
+			}
+			clearInterval(tick);
+			afterSave.busy = false;
+			hideToast();
+			if (viewerDirty()) {
+				askOpen();   // not saved (an error, or editing again): ask as before
+			} else {
+				go();
+			}
+		}, 200);
+	}
+
+	/*
+	 * Back out of the viewer in one step (1.1.0.26). A page inside the viewer's frame that moves on
+	 * by itself (Nextcloud Office: its one-time link leads on to the editor) adds its own steps to
+	 * the browser's history – a plain Back went back inside the frame (the server's empty
+	 * background), it took several taps to reach the list. The frame goes first, then Back skips
+	 * whatever steps it left.
+	 */
+	/*
+	 * Leaving the viewer – one door for every kind of file and every way (arrow, Esc, Back of the
+	 * browser through closeViewer) (1.1.0.41):
+	 *  1. the view slides out with its live content (picture, PDF, MiniMark, Office …);
+	 *  2. once it is out of sight: what the frame left behind is cleared (Office's frame goes, its
+	 *     own steps in the browser's history would otherwise be walked by Back);
+	 *  3. Back, step by step, until Fundus' own step is reached (its popstate comes; counting the
+	 *     steps by history.length went too far after Office's menu had gone forth and back, 1.1.0.39).
+	 * Back to a file this one was opened from: no sliding out, that file comes back instead.
+	 */
+	function viewerBack() {
+		const fr = $('fa-viewer-frame').querySelector('iframe');
+		const office = fr && viewer.mode === 'office';
+		const steps = () => {
+			if (office) {
+				fr.remove();
+			}
+			/*
+			 * While stepping back the browser must not put the list where it was when the file was
+			 * opened (1.1.0.43): the steps come after the view has slid out (and a frame's own steps
+			 * take a moment more) – the list jumped back to the entry just left, also when it had been
+			 * scrolled on by hand meanwhile (Jo: long Markdown files). Its own setting again after.
+			 */
+			try {
+				history.scrollRestoration = 'manual';
+				clearTimeout(nav.restoreT);
+				nav.restoreT = setTimeout(() => {
+					history.scrollRestoration = 'auto';
+				}, 3000);
+			} catch (e) {
+				// an older browser: as before
+			}
+			nav.popped = false;
+			let tries = 0;
+			const step = () => {
+				history.back();
+				setTimeout(() => {
+					if (!nav.popped && nav.viewer && history.state && history.state.fa === 'viewer') {
+						if (++tries < 12) {
+							step();   // that Back only went through the frame's own steps
+						} else {
+							closeViewerNow();   // never stays out of sight and open
+						}
+					}
+				}, 120);
+			};
+			step();
+		};
+		if (viewer.prev.length) {
+			steps();
+			return;
+		}
+		const out = () => {
+			$('fa-viewer').classList.add('fa-viewer-leaving');   // out of sight until closeViewerNow
+			steps();
+		};
+		if (swipeBack && !$('fa-viewer').hidden) {
+			swipeBack.leave(out);
+		} else {
+			out();
+		}
+	}
+	function closeViewer() {
+		viewer.byUser = true;   // closed on purpose: not opened again in two columns (splitRestore)
+		if (isSplit() && !nav.viewer) {
+			// two columns: back to the file this one was opened from, else the right side empties
+			const go = () => {
+				if (viewer.prev.length) {
+					viewerStepBack();
+				} else {
+					closeViewerNow();
+				}
+			};
+			if (viewerDirty()) {
+				afterSave(go);
+			} else {
+				go();
+			}
+			return;
+		}
+		if (viewerDirty()) {
+			afterSave(() => {
+				if (nav.viewer) {
+					viewerBack();
+				} else {
+					closeViewerNow();
+				}
+			});
+			return;
+		}
+		if (nav.viewer) {
+			viewerBack();   // onPop closes it
+		} else {
+			closeViewerNow();
+		}
+	}
+
+	/*
+	 * Share (viewer head): a sheet with three ways.
+	 *  - Send the file: it is loaded from the server for this moment only (in memory, up to
+	 *    200 MB) and handed to the system share sheet (Messages, Mail, AirDrop …).
+	 *  - Public link: Nextcloud link that opens without signing in, read only, 2 days.
+	 *  - Internal link: needs a Nextcloud sign-in (as before).
+	 * The share sheet must open right from a tap. When loading took too long for that (iOS),
+	 * the row turns gold – "Send now" – and the next tap opens it.
+	 */
+	/** The share list (js/share.js – the same entries as on the Fundus page). */
+	let shareUi = null;
+	function shareList() {
+		if (!shareUi && window.FundusShare) {
+			shareUi = window.FundusShare({
+				list: $('fa-share-list'),
+				cls: { row: 'fa-row fa-row2', main: 'fa-row-main', sub: 'fa-row-sub', ready: 'fa-ready', pill: 'fa-kind' },
+				// the PDF the viewer shows: its data straight from the viewer, nothing loaded again (1.1.8.12)
+				pdfData: (h) => (viewer.pdf && viewer.pdf.doc && viewer.hit && viewer.hit.fileId === h.fileId ? viewer.pdf.doc.getData() : null),
+				tr,
+				lang: D.lang,
+				toast,
+				api,
+				apiPost,
+				davUrl,
+				internalUrl: (h) => location.origin + D.root + '/index.php/f/' + h.fileId,
+				// the clip as it is shown (with unsaved changes), from the open MiniMark
+				exportPage: () => mmExportHtml(),
+				log: (t) => sizeLog(t),   // measuring aids of the share list (1.2.3.23)
+				canPage: () => !!mmFrame(),   // only for a document MiniMark shows right now
+				convert: collect && D.minimark ? (file, folder) => collect.open({ file, folder }) : null,
+				// MiniMark alone in a browser tab (the app: Safari); with unsaved changes first save them here
+				openTab: D.minimark ? (h) => {
+					if (viewerDirty()) {
+						toast(tr('Please save your changes first.'));
+						return;
+					}
+					window.open(D.minimark + '#nc=' + encodeURIComponent(davUrl(h)) + '&embed=1', '_blank', 'noopener');
+				} : null,
+				canTab: () => !!mmFrame(),
+				openNc: openInNextcloud,   // was a button in the viewer head
+				// a mail as one web page (1.1.2.14): the one shown, else fetched
+				mailPage: (h) => (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId))
+					.then((m) => window.FundusMail.page(m, tr)),
+				dirty: viewerDirty,
+				close: () => closeSheet('fa-share'),
+			});
+		}
+		return shareUi;
+	}
+
+	function shareViewer() {
+		const h = viewer.hit;
+		const ui = shareList();
+		if (!h || !ui) {
+			return;
+		}
+		ui.show(h);
+		openSheet('fa-share');
+	}
+
+	function shareClose() {
+		if (shareUi) {
+			shareUi.reset();
+		}
+		closeSheet('fa-share');
+	}
+
+	/** MiniMark's answers to {exportHtml:{id}}, by id (see the message listener). */
+	const mmExports = new Map();
+
+	/** The document as MiniMark shows it, as one self-contained web page (MiniMark 1.3.9.3+). */
+	function mmExportHtml() {
+		const fr = mmFrame();
+		if (!fr || !fr.contentWindow) {
+			return Promise.reject(new Error('no MiniMark'));
+		}
+		const id = 'x' + Date.now() + Math.random().toString(36).slice(2, 7);
+		const seq = viewer.seq;
+		return new Promise((resolve, reject) => {
+			// only once MiniMark shows the document (its "ready"); another document opened meanwhile: none
+			const ask = () => {
+				if (viewer.seq !== seq || mmFrame() !== fr) {
+					reject(new Error('changed'));
+					return;
+				}
+				fr.contentWindow.postMessage({ mmFundus: { exportHtml: { id } } }, location.origin);
+			};
+			const t = setTimeout(() => {
+				mmExports.delete(id);
+				reject(new Error('timeout'));
+			}, 60000);
+			mmExports.set(id, (m) => {
+				clearTimeout(t);
+				mmExports.delete(id);
+				if (m.ok && typeof m.html === 'string') {
+					resolve(m);
+				} else {
+					reject(new Error(m.error || 'failed'));
+				}
+			});
+			if (viewer.mmReadySeq === seq) {
+				ask();
+			} else {
+				mmReadyWait.push(ask);
+			}
+		});
+	}
+	const mmReadyWait = [];
+
+	// ---------------------------------------------------------------- init
+
+	/*
+	 * Opened by the bookmarklet (?collect=1): its receiving page left address, title, marked text and
+	 * the page as the browser showed it in this browser's storage (IndexedDB "fundus"). Taken once
+	 * and deleted; then the collect dialog opens with it. Nothing there (opened by hand): empty dialog.
+	 */
+	/** Running as the installed app (own window), not in a browser tab. */
+	const isAppWindow = () => (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches
+		|| window.matchMedia('(display-mode: window-controls-overlay)').matches)) || window.navigator.standalone === true;
+	let lastHandoff = 0;
+
+	/**
+	 * closeAfter: true in the bookmarklet's tab / little window (closing the dialog closes it),
+	 * false in the app window (the dialog closes, the app stays).
+	 */
+	/**
+	 * A small popup over the collect dialog: the installed shortcut / bookmark button is outdated
+	 * (via: 'shortcut' or 'bookmark').
+	 */
+	function outdatedHint(via) {
+		if (document.querySelector('.fa-hintpop')) {
+			return;
+		}
+		const kind = via === 'shortcut' ? via : 'bookmark';
+		const TEXT = {
+			shortcut: [tr('Your shortcut “Fundus+” is outdated'),
+				tr('It still works, but newer things are missing. Delete the old “Fundus+” in the Shortcuts app first, then load it anew.'), D.shortcut, tr('Load the shortcut'), 'Fundus+.shortcut'],
+			bookmark: [tr('Your bookmark button “{name}” is outdated', { name: 'Fundus+' }),
+				tr('It still works, but newer things are missing. Set it up anew: account menu → bookmark button, drag it onto the bookmarks bar and delete the old one.'), '', '', ''],
+		}[kind];
+		const pop = document.createElement('div');
+		pop.className = 'fa-hintpop';
+		pop.setAttribute('role', 'alertdialog');
+		const t = document.createElement('p');
+		t.className = 'fa-hintpop-t';
+		t.textContent = TEXT[0];
+		const x = document.createElement('p');
+		x.textContent = TEXT[1];
+		const btns = document.createElement('div');
+		btns.className = 'fa-hintpop-btns';
+		const later = document.createElement('button');
+		later.type = 'button';
+		later.className = 'fa-hintpop-no';
+		later.textContent = TEXT[2] ? tr('Later') : tr('OK');
+		later.addEventListener('click', () => pop.remove());
+		btns.appendChild(later);
+		if (TEXT[2]) {
+			const load = document.createElement('a');
+			load.className = 'fa-hintpop-yes';
+			load.href = TEXT[2];
+			load.setAttribute('download', TEXT[4]);
+			load.textContent = TEXT[3];
+			load.addEventListener('click', () => setTimeout(() => pop.remove(), 300));
+			btns.appendChild(load);
+		}
+		pop.append(t, x, btns);
+		document.body.appendChild(pop);
+		later.focus();
+	}
+
+	/*
+	 * Photos for "Collect → Photos": ?shared=1 – shared from another app on Android (manifest
+	 * share_target, POST): the service worker took the photos (and any text) and keeps them in the
+	 * cache "fundus-share" until here. (The iPhone shortcut's photo path is gone again, 1.0.4.58.)
+	 * True when it took the start (the rest of shareIn() then has nothing to do).
+	 */
+	function photosIn(q, own) {
+		if (own) {
+			try {
+				sessionStorage.removeItem('fundus.drop');   // left from 1.0.4.48–57
+			} catch (e) {
+				// nothing kept
+			}
+		}
+		if (!collect || !q.has('shared')) {
+			return false;
+		}
+		if (own) {
+			history.replaceState(history.state, '', location.pathname);   // reloading must not open it again
+		}
+		(async () => {
+			let meta = null;
+			const photos = [];
+			try {
+				const c = await caches.open('fundus-share');
+				const base = D.api + '/__share/';
+				const m = await c.match(base + 'meta');
+				meta = m ? await m.json() : null;
+				for (const key of (meta && meta.files) || []) {
+					const r = await c.match(key);
+					if (r) {
+						const b = await r.blob();
+						photos.push(new File([b], decodeURIComponent(r.headers.get('X-Name') || '') || tr('Photo'), { type: b.type }));
+					}
+				}
+				await caches.delete('fundus-share');
+			} catch (e) {
+				meta = null;
+			}
+			if (photos.length) {
+				closeOverlays();
+				collect.open({ photos });
+			} else if (meta) {
+				shareIn(new URLSearchParams({ share_title: meta.title || '', share_text: meta.text || '', share_url: meta.url || '' }));
+			}
+		})();
+		return true;
+	}
+
+	/**
+	 * Android: something shared to Fundus from another app (manifest share_target, GET
+	 * ?share_url=…&share_text=…&share_title=…). Chrome often puts the address into the text. A
+	 * shared page: the server loads it ("simplified page"); with marked text: a clip of that text.
+	 */
+	function shareIn(params) {
+		const q = params || new URLSearchParams(location.search);
+		if (photosIn(q, !params)) {
+			return;
+		}
+		if (!collect || !['share_url', 'share_text', 'share_title'].some((k) => q.has(k))) {
+			return;
+		}
+		if (!params) {
+			history.replaceState(history.state, '', location.pathname);   // reloading must not share again
+		}
+		const title = (q.get('share_title') || '').trim();
+		let text = (q.get('share_text') || '').trim();
+		let url = (q.get('share_url') || '').trim();
+		if (!/^https?:\/\//i.test(url)) {
+			const m = text.match(/https?:\/\/\S+/i);
+			url = m ? m[0] : '';
+		}
+		if (url) {
+			text = text.split(url).join(' ').replace(/\s+/g, ' ').trim();
+		}
+		if (text === title || /^[-–—|:·\s"„“”]*$/.test(text)) {
+			text = '';
+		}
+		if (!url && !text) {
+			return;
+		}
+		closeOverlays();
+		collect.open({
+			kind: url ? (text ? 'clip' : 'page') : 'note',
+			url,
+			title: text ? title : '',
+			pageTitle: title,
+			text,
+		});
+	}
+
+	/**
+	 * A collecting that arrives (from a browser or the share menu) comes first: every open sheet,
+	 * menu and popup goes, so the collect dialog is not hidden behind it.
+	 */
+	function closeOverlays() {
+		['fa-ask', 'fa-bm', 'fa-help', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
+			if ($(id) && !$(id).hidden) {
+				closeSheet(id);
+			}
+		});
+		document.querySelectorAll('.fa-hintpop').forEach((n) => n.remove());
+	}
+
+	/** Opens the collect dialog with page data (bookmarklet, shortcut), or empty. */
+	function showCollected(d) {
+		closeOverlays();
+		if (!d || typeof d.url !== 'string') {
+			collect.open();
+			return;
+		}
+		const html = typeof d.html === 'string' ? d.html : '';
+		const sel = typeof d.selection === 'string' ? d.selection : '';
+		collect.open({
+			kind: html ? 'page' : (sel ? 'clip' : 'link'),
+			url: d.url,
+			// a saved page takes the article's own title; a link the title of the tab
+			title: html ? '' : String(d.title || ''),
+			text: sel,
+			html,
+			pages: Array.isArray(d.pages) ? d.pages : [],   // further pages of the article
+		});
+		// sent by an older bookmarklet/shortcut: say so (it has to be set up anew)
+		const outdated = D.bmver && d.sv !== D.bmver;
+		if (outdated) {
+			setTimeout(() => outdatedHint(d.via), 400);
+		}
+	}
+
+	function collectFromBrowser(closeAfter) {
+		lastHandoff = Date.now();
+		fromBrowser = closeAfter;
+		const show = (d) => showCollected(d);
+		// The address without ?collect=1: reloading must not open the dialog again
+		history.replaceState(history.state, '', location.pathname);
+		if (!window.indexedDB) {
+			show(null);
+			return;
+		}
+		const req = indexedDB.open('fundus', 1);
+		req.onupgradeneeded = () => req.result.createObjectStore('handoff');
+		req.onerror = () => show(null);
+		req.onsuccess = () => {
+			try {
+				const tx = req.result.transaction('handoff', 'readwrite');
+				const store = tx.objectStore('handoff');
+				const get = store.get('collect');
+				get.onsuccess = () => {
+					const v = get.result;
+					store.delete('collect');
+					// only fresh data (a few minutes old at most)
+					show(v && Date.now() - v.t < 10 * 60 * 1000 ? v.d : null);
+				};
+				get.onerror = () => show(null);
+			} catch (e) {
+				show(null);
+			}
+		};
+	}
+
