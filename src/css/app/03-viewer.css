@@ -1,0 +1,346 @@
+/*@@ app.css – MiniMark, pictures, video, audio, PDF in the viewer */
+/* --------------------------------------------------------------- MiniMark */
+
+.fa-viewer {
+	position: fixed;
+	inset: 0;
+	z-index: 15;
+	/* sizes inside follow the viewer, not the window (1.1.2.32: in two columns it is narrower) */
+	container: viewer / size;
+	display: flex;
+	flex-direction: column;
+	background: var(--fa-surface, #ffffff);
+	overflow: hidden;
+}
+
+.fa-viewer-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: var(--fa-headh);
+	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 6px 8px;
+	background: var(--fa-head);
+	color: #ffffff;
+}
+
+.fa-viewer-titles {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#fa-viewer-title {
+	font-size: 16px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* second line: "3 of 17" (paging through images) and the path */
+.fa-viewer-subrow { display: flex; min-width: 0; gap: 6px; }
+#fa-viewer-count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #e8e8e4; }
+#fa-viewer-count[hidden] { display: none; }
+#fa-viewer-count::after { content: ' ·'; font-weight: 400; color: #b5b5af; }
+/* a PDF's OCR result (1.1.1.79): after the path in the viewer, in the list's grey line; failed in red */
+/* the OCR button left of the magnifier (1.1.1.88): a small framed "OCR"; pressed = text shown */
+/* smaller since 1.1.1.91 (Jo) */
+.fa-ocrbtn span { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .04em; line-height: 1;
+	padding: 3px 4px 2px; border: 1.2px solid currentColor; border-radius: 4px; }
+.fa-ocrbtn[aria-pressed="true"] span { background: var(--fa-gold); border-color: var(--fa-gold); color: #1b1b1b; }
+.fa-ocrbtn.fx-ocr-failed { color: #ff6b6b; }
+/* the recognised text over the scan, to judge the recognition */
+.fa-ocr-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fa-ocr-layer rect { fill: rgba(255, 255, 255, .86); }
+.fa-ocr-layer text { fill: #b3001b; font-family: -apple-system, system-ui, sans-serif; }
+.fx-ocr-failed { color: #e5484d; }
+/* a mail with attachments: the paper clip in the same frame (1.1.1.128) */
+.fx-ocr-badge.fx-att-badge { display: inline-flex; align-items: center; padding: 2px 4px 1px; vertical-align: -.25em; }
+.fx-att-badge svg { display: block; width: 1.1em; height: 1.1em; stroke-width: 2.1; }
+.fx-att .fx-ocr-badge { color: var(--fa-muted); }
+/* in the list: the framed "OCR" of the viewer's button (1.1.1.106) */
+.fx-ocr-badge { display: inline-block; font-size: .72em; font-weight: 700; letter-spacing: .04em; line-height: 1;
+	padding: 2px 4px 1px; border: 1.2px solid currentColor; border-radius: 4px; vertical-align: .08em; }
+.fx-ocr:not(.fx-ocr-failed) .fx-ocr-badge { color: var(--fa-muted); }   /* grey, as the line (1.1.1.129, Jo) */
+
+#fa-viewer-sub {
+	flex: 1;
+	min-width: 0;
+	font-size: 12px;
+	color: #b5b5af;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.fa-viewer-frame {
+	flex: 1;
+	min-height: 0;
+	position: relative;
+	overflow: hidden;
+}
+
+/* iOS lets an iframe grow to the width of its content; width 1px + min-width 100% keeps it at
+   the screen width, and the clipping box above keeps anything wider from widening the app. */
+.fa-viewer-frame iframe {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 1px;
+	min-width: 100%;
+	max-width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* Images, video and audio: centred on dark; PDF in a frame; text as it is. */
+.fa-viewer-image,
+.fa-viewer-video,
+.fa-viewer-audio {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #111111;
+	color: #e8e8e4;
+}
+
+.fa-viewer-image img,
+.fa-viewer-video video {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.fa-viewer-video video {
+	width: 100%;
+}
+
+/* the image zooms and pages with its own gestures (not the page's zoom) */
+.fa-viewer-image { touch-action: none; }
+.fa-zimg { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }   /* no will-change: see app.js imgGet */
+
+/* paging through images: half-transparent arrows at the sides */
+.fa-imgnav {
+	position: absolute;
+	z-index: 2;
+	top: 50%;
+	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, .45);
+	color: #ffffff;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.fa-imgnav-prev { left: 10px; }
+.fa-imgspin { top: 50%; color: #ffffff; }   /* a picture still loading */
+.fa-imgnav-next { right: 10px; }
+@media (hover: hover) { .fa-imgnav { opacity: .75; } .fa-imgnav:hover { opacity: 1; background: rgba(0, 0, 0, .65); } }
+
+.fa-viewer-audio audio {
+	width: calc(100% - 32px);
+}
+
+.fa-viewer-text {
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+}
+
+.fa-vtext {
+	margin: 0;
+	padding: 14px 16px calc(var(--fa-bottom) + 14px);
+	font: 13px/1.5 ui-monospace, Menlo, monospace;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* PDF (pdf.js): pages below each other on grey, fitted to the width; zoom makes them wider */
+.fa-viewer-pdf {
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+	/* scrolling only: pinch and double tap zoom the PDF itself (pdfGestureSetup), not the whole app */
+	touch-action: pan-x pan-y;
+	background: #525659;
+}
+
+.fa-pdf-pages {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	width: calc((100% - 20px) * var(--fa-pdf-zoom, 1));
+	margin: 0 auto;
+	padding: 10px 10px calc(var(--fa-bottom) + 76px);
+	box-sizing: content-box;
+}
+
+.fa-pdf-page {
+	width: 100%;
+	background: #ffffff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+/* The page's size comes only from its aspect ratio; the drawing and the marks of found words both
+   fill exactly that box, so they cannot drift apart (Safari sized an in-flow canvas differently). */
+.fa-pdf-page canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.fa-pdf-zoom {
+	/* inside the viewer (1.1.2.40, Jo: in two columns it stood in the middle of the window, not of the
+	   PDF) – the viewer is the box it is placed in */
+	position: absolute;
+	left: 50%;
+	bottom: calc(var(--fa-bottom) + 16px);
+	z-index: 16;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 16px;
+	transform: translateX(-50%);
+	border-radius: 24px;
+	background: rgba(36, 36, 36, .92);
+	color: #ffffff;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;   /* only shows the page; taps go to the PDF */
+}
+
+.fa-pdf-zoom[hidden] {
+	display: none;
+}
+
+.fa-pdf-zoom .fa-iconbtn:disabled {
+	opacity: .35;
+}
+
+#fa-pdf-pages {
+	min-width: 64px;
+	text-align: center;
+}
+
+/* Found words: marks over the PDF page, the current one stronger; the bar to go from one to the next */
+.fa-pdf-page {
+	position: relative;
+}
+
+.fa-pdf-mark {
+	position: absolute;
+	border-radius: 2px;
+	background: rgba(255, 213, 0, .38);
+	pointer-events: none;
+}
+
+.fa-pdf-mark.fa-mark-cur,
+.fa-vtext mark.fa-mark-cur,
+.fx-mail-head mark.fa-mark-cur {
+	background: rgba(255, 140, 0, .6);
+	box-shadow: 0 0 0 2px rgba(255, 140, 0, .9);
+}
+
+.fa-find {
+	position: fixed;
+	left: 50%;
+	bottom: calc(var(--fa-bottom) + 16px);
+	z-index: 16;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px;
+	transform: translateX(-50%);
+	border-radius: 24px;
+	background: rgba(36, 36, 36, .92);
+	color: #ffffff;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* above the zoom bar of a PDF */
+.fa-pdf-zoom:not([hidden]) ~ .fa-find {
+	bottom: calc(var(--fa-bottom) + 72px);
+}
+
+.fa-find[hidden] {
+	display: none;
+}
+
+.fa-find .fa-iconbtn {
+	width: 44px;
+	height: 44px;
+}
+
+.fa-find .fa-iconbtn:disabled {
+	opacity: .35;
+}
+
+#fa-find-pos {
+	min-width: 70px;
+	text-align: center;
+}
+
+/* "Cannot be shown here" with the way to Nextcloud */
+.fa-vfail {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	padding: 48px 24px;
+	text-align: center;
+	font-size: 15px;
+}
+
+/* Waiting for the first results: a small spinner in front of "Loading …" */
+.fa-empty.fa-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+}
+
+.fa-empty.fa-loading::before {
+	content: "";
+	width: 18px;
+	height: 18px;
+	border: 2.5px solid var(--fa-line);
+	border-top-color: var(--fa-gold);
+	border-radius: 50%;
+	animation: fa-spin .8s linear infinite;
+}
+
+/* A search is running: the old list dimmed, a spinner in the count line */
+.fa-searching {
+	opacity: .45;
+	transition: opacity .15s;
+}
+
+.fa-count.fa-count-busy::before {
+	content: "";
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin-right: 8px;
+	vertical-align: -1px;
+	border: 2px solid var(--fa-line);
+	border-top-color: var(--fa-gold);
+	border-radius: 50%;
+	animation: fa-spin .8s linear infinite;
+}
+
+@keyframes fa-spin {
+	to { transform: rotate(360deg); }
+}
+

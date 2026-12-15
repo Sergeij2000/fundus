@@ -1,0 +1,311 @@
+/*@@ fundus.css – help, albums, fades, mails and later additions */
+/* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
+.fx-help { line-height: 1.5; }
+.fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }
+.fx-help h2:first-child { margin-top: .2em; }
+.fx-help h3 { font-size: 1em; font-weight: 600; margin: .9em 0 .3em; }
+.fx-help p { margin: .35em 0; }
+.fx-help ul { margin: .3em 0 .5em; padding-left: 1.3em; list-style: disc; }
+.fx-help li { margin: .25em 0; }
+.fx-help table { border-collapse: collapse; margin: .3em 0 .5em; }
+.fx-help td { padding: .2em .9em .2em 0; vertical-align: top; }
+.fx-help td:first-child { white-space: nowrap; }
+.fx-help th { text-align: left; font-weight: 600; padding: .2em .9em .3em 0; opacity: .7; }
+.fx-help .fx-toc { margin: .3em 0 .8em; padding-left: 1.6em; list-style: decimal; columns: 2 16em; column-gap: 1.5em; }
+.fx-help .fx-toc li { margin: .15em 0; break-inside: avoid; }
+.fx-help a[href^="#"] { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
+.fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+#fundus-help .fm-body { max-height: calc(88vh - 56px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 14px; }
+.fx-exif { background: rgba(18,18,18,.82); color: #f2f2f2; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+	font-size: 14px; line-height: 1.35; box-shadow: 0 -4px 20px rgba(0,0,0,.25); }
+.fx-exif[hidden] { display: none; }
+.fx-exif-grip { width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: rgba(255,255,255,.35); }
+.fx-exif-date { font-size: 17px; font-weight: 600; }
+.fx-exif-place { margin-top: 2px; color: rgba(255,255,255,.75); }
+.fx-exif-place a { color: #8ec5ff; text-decoration: underline; }
+.fx-exif-rows { margin-top: 10px; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 4px; }
+.fx-exif-row { display: contents; }
+.fx-exif-k { color: rgba(255,255,255,.6); }
+.fx-exif-v { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fx-exif-none { margin-top: 8px; color: rgba(255,255,255,.6); font-style: italic; }
+.fx-exif-loading { opacity: .5; }
+@keyframes fx-exif-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+#fundus .fundus-infobtn + .fundus-sharebtn { margin-left: -16px; }   /* (i), share and pin close together */
+.fundus-exif-dlg { width: min(420px, 94vw); background: #1e1e1e; }
+.fundus-exif-dlg .fm-body.fx-exif { padding: 14px 18px 18px; box-shadow: none; border-radius: 0 0 10px 10px; background: #1e1e1e; }
+
+/* an opened album (1.1.0.73): back to the albums, its name */
+.fundus-albumbar { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.fundus-albumbar[hidden] { display: none; }
+#fundus-album-back::before { content: '‹'; margin-right: 6px; font-size: 1.2em; line-height: 1; }
+.fundus-album-name { font-weight: 600; color: #2f7a7a; }
+/* the list loading on by itself (1.1.0.82) */
+.fx-list-loading { color: var(--color-text-maxcontrast, #767676); font-size: 14px; padding: 6px 0; }
+.fx-list-loading[hidden] { display: none; }
+/* licence information (1.1.1.20): a link in the status line, a window with the packages */
+#fundus .fundus-linkbtn { padding: 0; margin: 0; min-height: 0; border: 0; background: none; color: inherit; font: inherit;
+	text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#fundus .fundus-licmodal { width: min(460px, calc(100vw - 32px)); }
+#fundus .fundus-lic-intro { margin: 0 0 8px; font-size: 13px; color: var(--color-text-maxcontrast, #6b6b6b); }
+#fundus .fundus-licmodal .fx-lic-list { list-style: none; margin: 0; padding: 0; }
+#fundus .fundus-licmodal .fx-lic-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--color-border, #ddd); }
+#fundus .fundus-licmodal .fx-lic-list a { color: var(--color-primary-element, #00679e); }
+#fundus .fundus-licmodal .fx-lic { color: var(--color-text-maxcontrast, #6b6b6b); font-size: 12px; }
+
+/* every window of the page fades in, rising a little (1.1.1.20, Jo) – the MiniMark view slides in its own way */
+@keyframes fx-modal-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes fx-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+#fundus .fundus-modal[open]:not(.fundus-mm),
+.fundus-modal[open]:not(.fundus-mm) { animation: fx-modal-in .28s cubic-bezier(.25, .75, .3, 1); }
+.fundus-modal[open]:not(.fundus-mm)::backdrop { animation: fx-backdrop-in .28s ease-out; }
+/* and close the same way (1.1.2.47, js/fundus.js softClose) */
+@keyframes fx-modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(12px) scale(.99); } }
+@keyframes fx-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+#fundus .fundus-modal.fx-closing[open], .fundus-modal.fx-closing[open] { animation: fx-modal-out .18s ease-in forwards; }
+.fundus-modal.fx-closing[open]::backdrop { animation: fx-backdrop-out .18s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+	#fundus .fundus-modal[open]:not(.fundus-mm),
+	.fundus-modal[open]:not(.fundus-mm),
+	.fundus-modal[open]:not(.fundus-mm)::backdrop { animation: none; }
+}
+
+/* Buttons in the title bars (the page's head, the document window): a little larger under the
+   mouse, as the favourite stars in the list (1.1.1.51, Jo) */
+#fundus .fundus-head .fundus-iconbtn2 svg, #fundus .fm-headbtns button svg { transition: transform .12s ease; }
+#fundus .fundus-head .fundus-iconbtn2:hover svg, #fundus .fm-headbtns button:hover:not(:disabled) svg,
+#fundus .fundus-head .fundus-iconbtn2:focus-visible svg, #fundus .fm-headbtns button:focus-visible svg { transform: scale(1.18); }
+
+/* the whole picture switches the star (1.1.1.58): a bigger target, the star grows on hover */
+#fundus .fx-favbox.fx-tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#fundus .fx-favbox.fx-tap .fx-favstar svg { transition: transform .12s ease; }
+#fundus .fx-favbox.fx-tap:hover .fx-favstar svg, #fundus .fx-favbox.fx-tap:focus-visible .fx-favstar svg { transform: scale(1.18); }
+
+/* a PDF's OCR result in the list (1.1.1.79): failed in red */
+.fx-ocr-failed { color: var(--color-error, #c9302c); }
+/* a mail with attachments: the paper clip in the same frame (1.1.1.128) */
+#fundus .fx-ocr-badge.fx-att-badge { display: inline-flex; align-items: center; padding: 2px 4px 1px; vertical-align: -.25em; }
+#fundus .fx-att-badge svg { display: block; width: 1.1em; height: 1.1em; stroke-width: 2.1; }
+/* in the list: the framed "OCR" of the viewer's button (1.1.1.106) */
+#fundus .fx-ocr-badge { display: inline-block; font-size: .72em; font-weight: 700; letter-spacing: .04em; line-height: 1;
+	padding: 2px 4px 1px; border: 1.2px solid currentColor; border-radius: 4px; vertical-align: .08em; }
+
+/* the search field in place of the filter (1.1.1.99) */
+#fundus .fundus-override { font-style: italic; }
+
+/* the table of search inputs, shown by a single "?" (1.1.1.100): fades in and out softly */
+#fundus .fundus-syntax { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; max-height: min(70vh, 560px); overflow: auto;
+	max-width: 760px; background: var(--color-main-background, #fff); color: var(--color-main-text, #222);
+	border: 1px solid var(--color-border, #ededed); border-radius: var(--border-radius-large, 10px);
+	box-shadow: 0 2px 12px var(--color-box-shadow, rgba(0, 0, 0, .2)); padding: 10px 14px 12px; overscroll-behavior: contain;
+	opacity: 0; transform: translateY(-6px); transition: opacity .22s ease, transform .22s ease; }
+#fundus .fundus-syntax.fundus-syntax-open { opacity: 1; transform: none; }
+#fundus .fundus-syntax-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#fundus .fundus-syntax-x { border: 0; background: none; min-height: 0; color: var(--color-text-maxcontrast, #767676); font-size: 20px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+#fundus .fundus-syntax table { border-collapse: collapse; width: 100%; }
+#fundus .fundus-syntax td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--color-border, #ededed); }
+#fundus .fundus-syntax td:first-child { white-space: nowrap; padding-right: 16px; }
+#fundus .fundus-syntax code { font-family: ui-monospace, Menlo, monospace; color: var(--color-primary-element-text-dark, var(--color-primary, #0082c9)); background: none; }
+#fundus .fundus-syntax-foot { margin: 8px 0 0; color: var(--color-text-maxcontrast, #767676); }
+@media (prefers-reduced-motion: reduce) { #fundus .fundus-syntax { transition: none; } }
+
+/* A mail of a mail account (1.1.1.120): header, attachment names, HTML in a frame or the text */
+.fx-mail { padding: 14px 16px 24px; max-width: 980px; margin: 0 auto; box-sizing: border-box; }
+.fx-mail-head { border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); padding-bottom: 10px; margin-bottom: 12px; }
+.fx-mail-subject { font-size: 1.15em; font-weight: 650; margin: 0 0 8px; line-height: 1.3; overflow-wrap: anywhere; }
+.fx-mail-meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: .92em; }
+.fx-mail-meta dt { opacity: .6; }
+.fx-mail-meta dd { margin: 0; overflow-wrap: anywhere; }
+.fx-mail-att { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fx-mail-switch { display: inline-flex; margin-top: 10px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; overflow: hidden; }
+.fx-mail-sw { font: inherit; font-size: .85em; padding: 4px 12px; border: 0; background: transparent; color: inherit; cursor: pointer; margin: 0; min-height: 0; border-radius: 0; }
+.fx-mail-sw.fx-on { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 600; }
+.fx-mail-pics { margin: 0 0 10px; }
+.fx-mail-pill { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .85em; line-height: 1.3; padding: 4px 12px 4px 9px; margin: 0; min-height: 0;
+	border: 1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius: 999px; background: transparent; color: inherit; text-decoration: none; cursor: pointer; }
+.fx-mail-pill:hover { background: color-mix(in srgb, currentColor 8%, transparent); border-color: color-mix(in srgb, currentColor 50%, transparent); }
+span.fx-mail-pill { cursor: default; }
+.fx-mail-pill .fx-mail-ico { flex: none; opacity: .8; }
+.fx-mail-link { color: var(--color-primary-element, #2a7ae2); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.fx-mail-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }
+.fundus-mail-dlg { width: min(980px, 94vw); }
+/* The mail window as compact as in the app (1.1.1.134, Jo): Nextcloud's own rules for dl / dt / dd
+   (inline blocks, 12 px padding, dt 130 px wide and right-aligned) and for buttons (34 px high, border,
+   bold) reach into it – set back here with the window's id, which outranks them. */
+#fundus-mail .fx-mail { font-size: 15px; line-height: 1.45; }
+#fundus-mail .fx-mail-meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; padding: 0; font-size: .92em; line-height: 1.45; }
+#fundus-mail .fx-mail-meta dt, #fundus-mail .fx-mail-meta dd { display: block; width: auto; margin: 0; padding: 0; text-align: left; white-space: normal; line-height: 1.45; font-weight: normal; }
+#fundus-mail .fx-mail-meta dt { opacity: .6; }
+#fundus-mail .fx-mail-meta dd { overflow-wrap: anywhere; }
+#fundus-mail .fx-mail-subject { margin: 0 0 8px; padding: 0; font-size: 1.15em; font-weight: 650; line-height: 1.3; }
+#fundus-mail .fx-mail-switch { padding: 0; }
+#fundus-mail .fx-mail-sw { min-height: 0; height: auto; width: auto; margin: 0; padding: 4px 12px; border: 0; border-radius: 0; box-shadow: none;
+	background: transparent; color: inherit; font: inherit; font-size: .85em; font-weight: normal; line-height: 1.3; opacity: 1; }
+#fundus-mail .fx-mail-sw.fx-on { background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 600; }
+#fundus-mail .fx-mail-pill { min-height: 0; height: auto; width: auto; margin: 0; padding: 4px 12px 4px 9px; box-shadow: none; background: transparent; color: inherit;
+	font: inherit; font-size: .85em; font-weight: normal; line-height: 1.3; border: 1px solid color-mix(in srgb, currentColor 32%, transparent); border-radius: 999px; opacity: 1; }
+#fundus-mail .fx-mail-pill:hover { background: color-mix(in srgb, currentColor 8%, transparent); border-color: color-mix(in srgb, currentColor 50%, transparent); }
+#fundus-mail .fm-head { justify-content: flex-start; gap: 4px; }
+#fundus-mail #fundus-mail-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fundus-mail .fm-share { min-height: 0; height: 30px; width: 30px; margin: 0; padding: 0; border: 0; border-radius: 6px; box-shadow: none;
+	background: transparent; color: #b9b4ac; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+#fundus-mail .fm-share:hover, #fundus-mail .fm-share.fx-open { background: #2a2a2a; color: #e8e4dc; }
+#fundus-mail .fm-close { flex: none; }
+.fundus-mail-dlg .fm-body { max-height: calc(88vh - 56px); overflow-y: auto; overscroll-behavior: contain; padding: 0; }
+.fundus-mail-dlg .fm-attbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); position: sticky; top: 0; background: var(--color-main-background); }
+.fundus-mail-dlg .fm-attname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fundus-mail-dlg .fm-attpdf { display: block; width: 100%; height: calc(88vh - 120px); border: 0; }
+.fundus-mail-dlg .fm-attimg { display: block; max-width: 100%; margin: 12px auto; }
+
+/* The mail head folds (1.1.5.2, Jo): subject with an arrow; folded only a short line (sender · date) */
+.fx-mail-top { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.fx-mail-top .fx-mail-subject { flex: 1; min-width: 0; }
+.fx-mail-fold { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; margin: -3px -6px 0 0; padding: 0;
+	border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .6; cursor: pointer; box-shadow: none; }
+.fx-mail-fold:hover { opacity: 1; background: color-mix(in srgb, currentColor 8%, transparent); }
+.fx-mail-fold .fx-mail-ico { transition: transform .2s ease; transform: rotate(180deg); }
+.fx-mail-head.fx-folded .fx-mail-fold .fx-mail-ico { transform: rotate(0deg); }
+.fx-mail-sum { display: none; font-size: .92em; opacity: .7; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-mail-head.fx-folded .fx-mail-sum { display: block; }
+.fx-mail-head.fx-folded .fx-mail-meta { display: none; }
+#fundus-mail .fx-mail-head.fx-folded .fx-mail-meta { display: none; }
+#fundus-mail .fx-mail-fold { min-height: 0; height: 30px; width: 30px; margin: -3px -6px 0 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+@media (prefers-reduced-motion: reduce) { .fx-mail-fold .fx-mail-ico { transition: none; } }
+
+/* found words in a mail's head (1.1.2.14) */
+.fx-mail-head mark.fx-dm { background: rgba(255, 213, 0, .5); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+/* something dragged onto the window to collect (1.1.2.15): a frame over the page says where it goes */
+.fx-dropveil { position: fixed; inset: 0; z-index: 100000; background: rgba(20, 20, 20, .35); display: flex; align-items: center;
+	justify-content: center; pointer-events: none; }
+.fx-dropveil-box { margin: 16px; padding: 28px 36px; border: 3px dashed #fff; border-radius: 16px; color: #fff; font-size: 20px;
+	font-weight: 600; text-align: center; background: rgba(0, 0, 0, .35); max-width: 80vw; }
+
+/* a kind left out of the list (1.1.2.28): dash in the box, name crossed out – as the app's dashed button */
+#fundus .fundus-typemenu .fundus-typeitem.fundus-type-hide span { text-decoration: line-through; color: #9a3b2e; }
+
+/* Soft in and out (1.1.2.47, as in the app): the toast and the lists below a field fade */
+@media (prefers-reduced-motion: no-preference) {
+	#fundus .fundus-toast, #fundus .fx-hist, #fundus .fx-col-list {
+		transition: opacity .2s ease, display .2s allow-discrete;
+		transition-behavior: allow-discrete;
+	}
+	#fundus .fundus-toast[hidden], #fundus .fx-hist[hidden], #fundus .fx-col-list[hidden] { display: none; opacity: 0; }
+	@starting-style {
+		#fundus .fundus-toast, #fundus .fx-hist, #fundus .fx-col-list { opacity: 0; }
+	}
+}
+
+/* every Fundus button answers a press (1.1.2.77, as in the app): gives way a little and darkens while held */
+:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button, [role="button"]) { transition: scale .09s ease, filter .09s ease; }
+:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { scale: .95; filter: brightness(.9); }
+@media (prefers-color-scheme: dark) {
+	:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { filter: brightness(1.25); }
+}
+@media (prefers-reduced-motion: reduce) {
+	:is(#fundus, .fundus-modal, [class^="fx-"], [class*=" fx-"]) :is(button:not(:disabled), [role="button"]):active { scale: none; }
+}
+
+/* a mail not read yet (1.1.2.80, Jo): a small dot top right in its card – the orange of MiniMark's
+   "changed" dot; it goes when the mail is opened (or read elsewhere, at the next mail run) */
+.fa-hit, .fundus-hit-link { position: relative; }
+.fx-unread { position: absolute; top: 10px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: #d97706; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .fx-unread { background: #f0a030; } }
+.fa-hit:has(.fx-unread), .fundus-hit-link:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
+
+/* swipe actions with more bounce (1.1.2.85, Jo): the button's sign pops in, its question springs up */
+@keyframes fx-swipe-pop-in { 0% { transform: scale(.35); } 55% { transform: scale(1.3); } 78% { transform: scale(.9); } 100% { transform: scale(1); } }
+@keyframes fx-swipe-ask-in { 0% { transform: scale(.7); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+.fx-swipe.fx-swipe-open > .fx-swipe-bin svg { animation: fx-swipe-pop-in .5s ease-out; }
+.fx-swipe-pop { animation: fx-swipe-ask-in .32s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.fx-swipe.fx-swipe-open > .fx-swipe-bin svg, .fx-swipe-pop { animation: none; }
+}
+
+/* 1.1.2.86: only the button of the side the row moves to; no press look on a row being swiped */
+#fundus .fx-swipe.fx-swipe-settle > .fx-swipe-bin { display: flex; }
+#fundus .fx-swipe[data-dir="l"] > .fx-swipe-bin.fx-swipe-spam, #fundus .fx-swipe[data-dir="r"] > .fx-swipe-bin:not(.fx-swipe-spam) { display: none; }
+#fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link,
+#fundus .fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fundus-hit-link:active { scale: none; filter: none; background: var(--color-main-background, #fff); }
+#fundus .fx-swipe.fx-swiping > .fundus-hit-link { will-change: transform; }
+/* the action's colour goes on behind the card's rounded corners (1.1.3.6) */
+#fundus .fx-swipe-bin { width: 104px; padding-left: 28px; box-sizing: border-box; }
+#fundus .fx-swipe-bin.fx-swipe-spam { padding-left: 0; padding-right: 28px; }
+
+/* "Send a link" with its two choices in it (1.1.8.12) */
+#fundus .fundus-sharerow.fx-share-group { cursor: default; }
+#fundus .fx-share-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+#fundus .fundus-sharepill { min-height: 0; height: auto; margin: 0; padding: 3px 12px; border: 1px solid var(--color-border-dark, #d0d0d0); border-radius: 14px;
+	background: var(--color-main-background, #fff); color: var(--color-main-text, #222); font: inherit; font-size: 13px; cursor: pointer; }
+#fundus .fundus-sharepill:hover { background: var(--color-background-hover, #f5f5f5); }
+#fundus .fundus-sharepill.fx-ready { background: #a08a3c; border-color: #a08a3c; color: #fff; }
+#fundus .fundus-sharepill:disabled { opacity: .4; cursor: default; }
+#fundus .fundus-sharepill[hidden] { display: none; }
+#fundus .fundus-sharepill[aria-busy="true"] { opacity: .6; }
+
+/* a period relative to now from a saved filter (1.1.8.29): a note with ×, the dates stay empty */
+#fundus .fundus-spannote { display: inline-flex; align-items: center; gap: 6px; align-self: end; padding: 4px 4px 4px 12px; border-radius: 16px;
+	background: #d8ebea; color: #1f5656; font-size: 13px; }
+#fundus .fundus-spannote[hidden] { display: none; }
+#fundus .fundus-spannote button { min-height: 0; height: 24px; width: 24px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+
+/* a long press reached (1.1.8.30, js/collect.js FundusLongPress – the same rule as in the app) */
+@keyframes fx-lp-pulse {
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+}
+#fundus .fx-lp-pulse { animation: fx-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); }
+#fundus .fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+	@keyframes fx-lp-flash { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
+	#fundus .fx-lp-pulse { animation: fx-lp-flash .4s ease; }
+}
+
+/* the server running short of storage (1.2.0.2) – the same line on the admin page (admin.css) */
+.fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid var(--color-error, #c0392b);
+	color: var(--color-error-text, var(--color-error, #c0392b)); font-weight: 600; }
+.fundus-space::before { content: '⚠ '; }
+.fundus-space.fundus-space-critical { background: var(--color-error, #c0392b); color: #fff; }
+.fundus-space[hidden] { display: none; }
+
+/* pictures in the help (1.2.1.1): side by side where there is room, below each other on a phone */
+.fx-help-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: .6em 0 .4em; max-width: 900px; }
+.fx-help-shots figure { margin: 0; }
+.fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
+.fx-help-shots figcaption { margin-top: .35em; font-size: .9em; line-height: 1.35; opacity: .85; }
+
+/* buttons named in the help (1.2.1.3): the real button's icon in a small key cap (js/collect.js) */
+.fx-hbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; margin: 0 2px;
+	vertical-align: -5px; border-radius: 7px; background: rgba(128, 128, 128, .18); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); color: inherit; }
+.fx-hbtn svg { display: block; }
+/* one picture per help topic (1.2.1.3), in the look the page has: light or dark */
+.fx-help-shot { margin: .5em 0 .8em; max-width: 640px; }
+.fx-help-shot img, .fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
+.fx-help-shot.fx-phone { max-width: 300px; }
+.fx-shot-dark { display: none !important; }
+@media (prefers-color-scheme: dark) {
+	body:not([data-themes*="light"]) .fx-shot-light { display: none !important; }
+	body:not([data-themes*="light"]) .fx-shot-dark { display: block !important; }
+}
+body[data-themes*="dark"] .fx-shot-light { display: none !important; }
+body[data-themes*="dark"] .fx-shot-dark { display: block !important; }
+
+/* back to the top in every sheet / dialog that scrolls (1.2.2.1, js/collect.js FundusToTop) – the look
+   of the viewer's button */
+.fx-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer; padding: 0;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.fx-totop:hover { background: rgba(60, 64, 67, .9); }
+.fx-totop[hidden] { display: none; }
+.fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
+
+/* Labels of controls are not selectable (1.2.2.11, as in the app): buttons, tabs, menu entries, switches,
+   form labels – on the Fundus page and in its dialogs. Text fields and the documents stay selectable. */
+#fundus :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], label, summary, select),
+.fundus-modal :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], label, summary, select) {
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+#fundus :is(input, textarea), .fundus-modal :is(input, textarea) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }

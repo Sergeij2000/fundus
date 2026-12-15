@@ -1,0 +1,411 @@
+/*@@ app.css – sign in, search field, the list and its rows */
+/* ---------------------------------------------------------------- sign in */
+
+.fa-login {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	background: var(--fa-head);
+	color: #ffffff;
+	padding: calc(var(--fa-top) + 96px) 28px calc(var(--fa-bottom) + 40px);
+	max-width: 520px;
+	margin: 0 auto;
+}
+
+.fa-login-top {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	text-align: center;
+}
+
+.fa-login-logo { width: 96px; height: 96px; }
+
+.fa-login h1 {
+	margin: 0;
+	font-size: 34px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+
+.fa-login p {
+	margin: 0;
+	font-size: 17px;
+	line-height: 1.45;
+	color: #cfcfca;
+	max-width: 300px;
+}
+
+.fa-login .fa-login-expired { color: #f0d58a; font-size: 15px; }
+
+.fa-login-bottom {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	text-align: center;
+	align-items: center;
+}
+
+.fa-login-bottom .fa-login-note { font-size: 14px; color: #b5b5af; }
+.fa-login-bottom .fa-login-host { font-size: 13px; color: #9d9d97; }
+
+/* ----------------------------------------------------------------- search */
+
+.fa-main {
+	min-height: 100%;
+	/* the list's own ground (1.1.2.36): the page's ground turns dark with the player open – in two
+	   columns that showed between the rows further down and scrolled along */
+	background: var(--fa-ground);
+	/* as wide as the window (iPad across, a wide app window): no narrow column in the middle;
+	   iPhone across: clear of the camera notch */
+	position: relative;
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+}
+
+.fa-head {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+	background: var(--fa-head);
+	color: #ffffff;
+	/* one row (1.1.2.62, Jo: B1) – logo, search, filter, account – as high as the viewer's head */
+	min-height: var(--fa-headh);
+	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 12px 8px 14px;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+
+.fa-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 20px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	/* a button (1.1.1.58): back to the start */
+	border: 0;
+	padding: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+.fa-brand svg { transition: transform .12s ease; }
+@media (hover: hover) { .fa-brand:hover svg { transform: scale(1.18); } }
+.fa-brand:focus-visible svg { transform: scale(1.18); }
+
+.fa-brand svg { width: 28px; height: 28px; }
+.fa-head .fa-brand { flex-shrink: 0; padding: 0 4px 0 0; }
+.fa-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the name only for screen readers */
+/* Back, left of the search field: only while there is a step to go back to */
+.fa-backbtn {
+	width: 46px;
+	height: 46px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-head-2);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+/* No focus ring after a tap, only for keyboard use */
+.fa-progress:focus:not(:focus-visible),
+.fa-hit:focus:not(:focus-visible) { outline: none; }
+
+.fa-search-row { display: flex; align-items: center; gap: 8px; }
+.fa-head .fa-search, .fa-head .fa-filterbtn, .fa-head .fa-backbtn { height: 44px; }
+.fa-head .fa-filterbtn, .fa-head .fa-backbtn { width: 44px; }
+.fa-head #fa-account { width: 40px; margin-left: -6px; margin-right: -2px; }   /* left in the head (1.1.2.64, Jo: B2) */
+/* typing (1.1.2.63, Jo): the field takes the room of filter and account – they glide out to the right,
+   and back in when the search is sent or the keyboard closes (the field loses the focus) */
+.fa-head .fa-filterbtn, .fa-head #fa-account { transition: width .26s ease, margin .26s ease, opacity .2s ease; }
+.fa-head.fa-typing .fa-filterbtn { width: 0; min-width: 0; padding: 0; margin-left: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
+.fa-head.fa-typing #fa-account { width: 0; min-width: 0; padding: 0; margin-left: 0; margin-right: -8px; opacity: 0; pointer-events: none; overflow: hidden; }
+/* a term too long for the narrow field: shown shortened in the middle (1.1.2.64, Jo) – the field's own text hidden meanwhile */
+.fa-qshort { position: absolute; pointer-events: none; white-space: pre; overflow: hidden; color: var(--fa-ink); font-size: 17px; display: flex; align-items: center; }
+.fa-qshort[hidden] { display: none; }
+.fa-search input.fa-qhide { color: transparent; }
+/* the earlier searches: always as wide as the cards of the list, whatever the field's width */
+.fa-head .fa-search { position: static; }
+.fa-head .fa-search-row { position: relative; }
+/* row: head padding 14 / 12, list 16 / 16 → 2px in from the left, 4px from the right, plus the letter bar's room */
+.fa-head .fx-hist { top: calc(100% + 6px); left: 2px; right: calc(4px + var(--fa-az-room, 0px)); }
+
+.fa-search {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 46px;
+	padding: 0 12px;
+	border-radius: 12px;
+	background: var(--fa-surface, #ffffff);
+}
+
+.fa-search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	font-size: 17px;
+	color: var(--fa-ink);
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.fa-search input::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+
+.fa-search .fa-qclear {
+	margin-right: -8px;
+	color: var(--fa-sub, #6f6f6a);
+	font-size: 24px;
+}
+
+.fa-filterbtn {
+	position: relative;
+	width: 46px;
+	height: 46px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-head-2);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.fa-badge {
+	position: absolute;
+	top: -4px;
+	right: -4px;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	border-radius: 10px;
+	background: #c9a94a;
+	color: var(--fa-ink);
+	font-size: 12px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.fa-body { padding: 10px 16px calc(var(--fa-bottom) + 110px); }
+
+.fa-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+}
+
+.fa-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 16px;
+	background: var(--fa-chip-ground, var(--fa-gold-soft));
+	box-shadow: inset 0 0 0 1px var(--fa-chip-line, transparent);
+	color: var(--fa-gold-ink);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.fa-count { font-size: 14px; color: var(--fa-muted); }
+.fa-override { font-style: italic; }   /* the search field in place of the filter (1.1.1.99) */
+
+.fa-progress {
+	display: block;
+	width: 100%;
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--fa-card);
+	box-shadow: inset 0 0 0 1px var(--fa-card-line);   /* the same edge as the list cards (1.1.2.57) */
+	text-align: left;
+	color: inherit;
+}
+
+.fa-progress .fa-bar { display: block; }
+
+/* Tapped open: both rows with numbers, time left and what Fundus does (like the desktop page) */
+.fa-progress[aria-expanded="true"] .fa-progress-short { display: none; }
+
+.fa-progress-more {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.fa-prow { display: block; }
+.fa-prow-done .fa-bar { display: none; }   /* finished: ✓ and the number, no bar (1.1.1.103) */
+
+.fa-progress-note {
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--fa-muted);
+}
+
+.fa-progress-line {
+	display: flex;
+	font-variant-numeric: tabular-nums;
+	justify-content: space-between;
+	gap: 10px;
+	font-size: 13px;
+	color: var(--fa-text-2, #4a4a46);
+	margin-bottom: 6px;
+}
+
+.fa-progress-line span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+
+.fa-bar {
+	height: 5px;
+	border-radius: 3px;
+	background: var(--fa-line);
+	overflow: hidden;
+}
+
+.fa-bar span {
+	display: block;
+	height: 100%;
+	width: 0;
+	background: var(--fa-gold);
+	transition: width 0.4s ease;
+}
+
+.fa-results {
+	list-style: none;
+	margin: 12px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.fa-hit {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+	padding: 14px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--fa-card);
+	color: var(--fa-ink);
+	text-align: left;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-card-line);
+}
+
+.fa-hit:active { background: var(--fa-hover, #f1efe8); }
+
+/* Row under the mouse: thin gold frame (inset: nothing moves; not on touch screens, where it would stick) */
+/* the entry opened last: a gold frame, thicker than the one under the mouse (1.1.2.51, Jo: the blue one
+   was lost beside a dark list ground; before 1.0.4.73 blue, 1 px) */
+.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+
+@media (hover: hover) {
+	.fa-hit:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-gold); }
+	/* the frame of the entry opened last (arrow keys) wins over the thin one under the mouse */
+	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+}
+
+.fa-type {
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+	background: #6b6b66;
+	color: #ffffff;
+	font-size: 12px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.fa-type-pdf { background: #b23a2e; }
+.fa-type-office { background: #2b5797; }
+.fa-type-text { background: #2f6b55; }
+.fa-type-code { background: #5b4b8a; }
+.fa-type-image { background: #7a4f9a; }
+.fa-type-video { background: #9a5a1f; }
+.fa-type-audio { background: #2f7a7a; }
+.fa-type-album { background: #2f7a7a; }
+.fa-type-mail { background: #4f6475; }
+.fa-type-folder { background: var(--fa-gold-dark); }
+
+.fa-hit-body {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.fa-hit-title {
+	font-size: 16px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.fa-hit-meta {
+	font-size: 13px;
+	color: var(--fa-muted);
+	overflow-wrap: anywhere;
+}
+
+.fa-hit-snippet {
+	font-size: 14px;
+	line-height: 1.35;
+	color: var(--fa-text-2, #3c3c39);
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.fa-empty {
+	padding: 40px 10px;
+	text-align: center;
+	color: var(--fa-muted);
+}
+
+.fa-more-row { display: flex; justify-content: center; padding-top: 14px; }
+
+.fa-fab {
+	position: fixed;
+	right: calc(env(safe-area-inset-right, 0px) + 20px);
+	bottom: calc(var(--fa-bottom) + 24px);
+	width: 60px;
+	height: 60px;
+	border: 0;
+	border-radius: 30px;
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+	z-index: 6;
+}
+

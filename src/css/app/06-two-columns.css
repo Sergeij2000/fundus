@@ -1,0 +1,324 @@
+/*@@ app.css – two columns and what came later */
+/* ------------------------------------------------------------ two columns (1.1.2.32, Jo)
+   iPad across or a wide window: the list on one side, the viewer on the other, a line between them
+   to drag (--fa-list: the list's width). js/app.js switches body.fa-split by the window's size;
+   body.fa-split-right: the list on the right (a choice in the account menu – the hand that scrolls
+   the list does not cover the viewer). */
+.fa-split-empty, .fa-split-bar, .fa-split-only { display: none; }
+body.fa-split { --fa-vl: calc(var(--fa-list, 40vw) + 1px); --fa-vr: 0px; --fa-bar: var(--fa-list, 40vw); }
+body.fa-split.fa-split-right { --fa-vl: 0px; --fa-vr: calc(var(--fa-list, 40vw) + 1px); --fa-bar: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split .fa-main { width: var(--fa-list, 40vw); min-width: 0; }
+body.fa-split.fa-split-right .fa-main { margin-left: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split .fa-viewer, body.fa-split .fa-split-empty { left: var(--fa-vl); right: var(--fa-vr); }
+body.fa-split .fa-split-only { display: flex; }
+body.fa-split .fa-split-empty { position: fixed; top: 0; bottom: 0; z-index: 14; display: flex; flex-direction: column;
+	align-items: center; justify-content: center; gap: 14px; background: var(--fa-ground); color: var(--fa-muted, #8a8a85); font-size: 16px; }
+body.fa-split .fa-split-empty svg { opacity: .35; }
+body.fa-split .fa-split-bar { position: fixed; top: 0; bottom: 0; left: calc(var(--fa-bar) - 6px); width: 13px; z-index: 16;
+	display: block; cursor: col-resize; touch-action: none; }
+.fa-split-bar > span { position: absolute; top: 0; bottom: 0; left: 6px; width: 1px; background: var(--fa-ctl-line, #d6d4ce); }
+/* beside the two heads the line is head-coloured: one dark band across both columns (1.1.2.62) */
+body.fa-split .fa-split-bar:not(:hover):not(.fa-dragging) > span { background: linear-gradient(var(--fa-head) var(--fa-headh), var(--fa-ctl-line, #d6d4ce) var(--fa-headh)); }
+.fa-split-bar::after { content: ''; position: absolute; top: 50%; left: 3px; width: 7px; height: 44px; margin-top: -22px; border-radius: 4px;
+	background: #b9b7b0; opacity: .8; }
+.fa-split-bar:hover > span, .fa-split-bar.fa-dragging > span { background: var(--fa-gold-dark); width: 3px; left: 5px; }
+body.fa-split-drag, body.fa-split-drag * { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none !important; }
+body.fa-split-drag iframe { pointer-events: none; }   /* the drag must not be lost into a frame */
+/* the list's own things stay in its column */
+body.fa-split .fa-mini { right: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split.fa-split-right .fa-mini { left: calc(100% - var(--fa-list, 40vw)); right: 0; }
+body.fa-split .fa-fab { right: calc(100% - var(--fa-list, 40vw) + 20px); }
+body.fa-split.fa-split-right .fa-fab { right: calc(env(safe-area-inset-right, 0px) + 20px); }
+body.fa-split .fa-az { right: calc(100% - var(--fa-list, 40vw) + 2px); }
+body.fa-split.fa-split-right .fa-az { right: calc(2px + env(safe-area-inset-right, 0px)); }
+body.fa-split #fa-filter, body.fa-split #fa-folders, body.fa-split #fa-acct { right: calc(100% - var(--fa-list, 40vw)); }
+body.fa-split.fa-split-right #fa-filter, body.fa-split.fa-split-right #fa-folders, body.fa-split.fa-split-right #fa-acct { right: 0; left: calc(100% - var(--fa-list, 40vw)); }
+/* the list put aside (button in the viewer's head, or the line dragged to the edge): the viewer
+   alone, a small tab at that edge brings the list back */
+body.fa-split.fa-split-max { --fa-vl: 0px; --fa-vr: 0px; }
+body.fa-split.fa-split-max .fa-main, body.fa-split.fa-split-max .fa-mini, body.fa-split.fa-split-max .fa-fab,
+body.fa-split.fa-split-max .fa-az { visibility: hidden; }
+body.fa-split.fa-split-max .fa-split-bar { left: 0; width: 18px; }
+body.fa-split.fa-split-max.fa-split-right .fa-split-bar { left: auto; right: 0; }
+body.fa-split.fa-split-max .fa-split-bar > span { display: none; }
+body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 14px; height: 64px; margin-top: -32px; border-radius: 0 8px 8px 0; background: var(--fa-gold-dark); opacity: 1; }
+body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 4px; border-radius: 8px 0 0 8px; }
+#fa-viewer-full .fa-full-off { display: none; }
+body.fa-split-max #fa-viewer-full .fa-full-on { display: none; }
+body.fa-split-max #fa-viewer-full .fa-full-off { display: block; }
+/* the title of the file shown: drag it out of the window (two columns on a computer) */
+.fa-viewer-titles.fa-dragout { cursor: grab; }
+.fa-viewer-titles.fa-dragout:active { cursor: grabbing; }
+/* fingers (1.1.2.33, Jo: hard to catch on the iPad): a wide catch area and a bigger handle in the
+   middle, the line itself stays thin */
+@media (pointer: coarse) {
+	body.fa-split .fa-split-bar { left: calc(var(--fa-bar) - 22px); width: 45px; }
+	body.fa-split .fa-split-bar > span, body.fa-split .fa-split-bar.fa-dragging > span { left: 21px; }
+	body.fa-split .fa-split-bar::after { left: 16px; width: 13px; height: 76px; margin-top: -38px; border-radius: 7px; background: #a9a7a0;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, .25); opacity: 1; }
+	body.fa-split .fa-split-bar.fa-dragging::after { background: var(--fa-gold-dark); }
+	body.fa-split.fa-split-max .fa-split-bar { width: 36px; }
+	/* the A–Z bar clear of the wide catch area of the line (1.1.2.36, Jo: no letter could be picked) */
+	body.fa-split:not(.fa-split-right) .fa-az { right: calc(100% - var(--fa-list, 40vw) + 24px); }
+	body.fa-split.fa-az-on:not(.fa-split-right) { --fa-az-room: 44px; }
+	body.fa-split.fa-split-max .fa-split-bar::after { left: 0; width: 22px; height: 88px; margin-top: -44px; border-radius: 0 11px 11px 0; background: var(--fa-gold-dark); }
+	body.fa-split.fa-split-max.fa-split-right .fa-split-bar::after { left: 14px; border-radius: 11px 0 0 11px; }
+}
+
+/* Soft in and out (1.1.2.47, Jo: every change and every window soft – one door). Sheets slide (fa-up
+   and the sheet's copy), the viewer slides (one column) or fades (two columns, js/app.js viewerFade);
+   the small things below fade: notes, toasts, the lists below a field, the A–Z bar and its letter.
+   Browsers without @starting-style show them at once, as before. */
+@media (prefers-reduced-motion: no-preference) {
+	.fa-toast, .fa-viewer-gone, .fx-hist, .fx-col-list, .fa-az, .fa-az-tip {
+		transition: opacity .2s ease, display .2s allow-discrete;
+		transition-behavior: allow-discrete;
+	}
+	.fa-toast[hidden], .fa-viewer-gone[hidden], .fx-hist[hidden], .fx-col-list[hidden], .fa-az[hidden], .fa-az-tip[hidden] {
+		display: none;
+		opacity: 0;
+	}
+	@starting-style {
+		.fa-toast, .fa-viewer-gone, .fx-hist, .fx-col-list, .fa-az, .fa-az-tip { opacity: 0; }
+	}
+}
+
+/* the size log in the ask sheet (1.1.2.66): its lines as they are, small, scrolling */
+#fa-ask.fa-ask-log #fa-ask-text { white-space: pre; overflow: auto; max-height: 55vh; font: 11px/1.45 ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
+.fa-version { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* the Fundus sign beside "Signed in as …" (1.1.2.75) */
+.fa-acct-headline { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fa-acct-logo { width: 30px; height: 30px; flex-shrink: 0; }
+.fa-acct-headline h2 { min-width: 0; }
+/* "Save as default" in the filter sheet (1.1.2.75) */
+.fa-filter-save { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 16px; color: var(--fa-ink); }
+.fa-filter-save-hint { margin: 6px 2px 0; font-size: 13px; color: var(--fa-muted, #6f6f6a); }
+
+/* the filter row folds away like the progress pill (1.1.2.76): folded, only its small chip with the number */
+.fa-chips.fa-chips-closed > .fa-chip:not(.fa-chips-tog) { display: none; }
+.fa-chips-tog { gap: 5px; padding: 0 10px; }
+.fa-chips-tog .fa-chips-chev { transition: transform .2s ease; }
+.fa-chips-tog[aria-expanded="true"] .fa-chips-chev { transform: rotate(180deg); }
+
+
+/* scrolling a document to its end never moves the list behind it (1.1.2.76, Jo: in two columns the mail
+   scrolled on into the list) – every scrolling box of the viewer keeps its scrolling to itself */
+#fa-viewer, #fa-viewer * { overscroll-behavior: contain; }
+
+/* every button answers a press (1.1.2.77, Jo): it gives way a little and darkens while held – on its own
+   "scale" and a filter, so buttons that are moved or turned (transform) keep that */
+button, [role="button"], a.fa-row, label.fa-kind { transition: scale .09s ease, filter .09s ease; }
+button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { scale: .95; filter: brightness(.9); }
+@media (prefers-color-scheme: dark) {
+	button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { filter: brightness(1.25); }
+}
+/* on the dark heads (list and viewer) and dark buttons: lighter instead of darker, else it is not seen */
+:is(.fa-head, .fa-viewer-head) :is(button, [role="button"]):not(:disabled):active, button.fa-dark:not(:disabled):active { filter: brightness(1.45); }
+/* wide buttons (a whole row, the footer button): less, or the press looks like a jump */
+.fa-row:active, .fa-primary:not(:disabled):active, .fa-secondary:not(:disabled):active, .fa-hit:active { scale: .985; }
+@media (prefers-reduced-motion: reduce) {
+	button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-kind:active { scale: none; }
+}
+
+/* the zoom row in the account sheet (1.1.2.78): − / percent / + like the other rows' buttons */
+#fa-zoomrow[hidden] { display: none; }
+.fa-zoomval { width: auto; min-width: 64px; padding: 0 10px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+
+/* a mail not read yet (1.1.2.80, Jo): a small dot top right in its card – the orange of MiniMark's
+   "changed" dot; it goes when the mail is opened (or read elsewhere, at the next mail run) */
+.fa-hit, .fundus-hit-link { position: relative; }
+.fx-unread { position: absolute; top: 10px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: #d97706; pointer-events: none; }
+@media (prefers-color-scheme: dark) { .fx-unread { background: #f0a030; } }
+.fa-hit:has(.fx-unread), .fundus-hit-link:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
+
+/* Opened for collecting (bookmark, share menu): the page behind the collect dialog is
+   black from the first paint on (1.1.2.80, boot.js). 1.2.0.3 (Jo): ALL of it – before, the shade lay
+   under the viewer (z-index 15–17), so an open PDF stayed bright next to the dimmed list. Now over
+   the viewer and the split bar, under the sheets (20 and up: collect, folders, questions). */
+html.fa-collecting body::after { content: ''; position: fixed; inset: 0; z-index: 19; background: #000; pointer-events: none; }
+/* never over the sign-in (1.2.2.4, Jo: on the iPad Fundus+ showed only a black page – the Safari tab
+   had to sign in again, and the sign-in lay under the veil) */
+html.fa-collecting body:has(#fa-login:not([hidden]))::after { display: none; }
+html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
+/* the collect sheet opened inside the app ("+", "Collect more"): the same plain black behind it */
+#fa-collect .fa-backdrop { background: #000; }
+
+/* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
+/* 1.2.3.8 (Jo): the saved filters stand out a little from the rest of the sheet – the same soft field
+   colour and rounding as the rows in settings; the white pills stay readable on it, light and dark */
+#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: 12px; background: var(--fa-field); }
+#fa-presets-box h3:first-child { margin-top: 0; }
+.fa-preset { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#fa-ask-field { margin-top: 10px; }
+#fa-ask-field input { flex: 1; min-width: 0; }
+.fa-ask-check { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; }
+.fa-ask-check input { width: 20px; height: 20px; accent-color: var(--fa-gold-dark); flex-shrink: 0; }
+
+/* swipe actions with more bounce (1.1.2.85, Jo): the button's sign pops in, its question springs up */
+@keyframes fx-swipe-pop-in { 0% { transform: scale(.35); } 55% { transform: scale(1.3); } 78% { transform: scale(.9); } 100% { transform: scale(1); } }
+@keyframes fx-swipe-ask-in { 0% { transform: scale(.7); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+.fx-swipe.fx-swipe-open > .fx-swipe-bin svg { animation: fx-swipe-pop-in .5s ease-out; }
+.fx-swipe-pop { animation: fx-swipe-ask-in .32s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+	.fx-swipe.fx-swipe-open > .fx-swipe-bin svg, .fx-swipe-pop { animation: none; }
+}
+
+/* 1.1.2.86 (Jo: both buttons shone through on the iPhone): only the button of the side the row moves
+   to, also while it springs back; no press look (smaller, darker) on a row being swiped */
+.fx-swipe.fx-swipe-settle > .fx-swipe-bin { display: flex; }
+.fx-swipe[data-dir="l"] > .fx-swipe-bin.fx-swipe-spam, .fx-swipe[data-dir="r"] > .fx-swipe-bin:not(.fx-swipe-spam) { display: none; }
+.fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit,
+.fx-swipe:is(.fx-swiping, .fx-swipe-open, .fx-swipe-settle) > .fa-hit:active { scale: none; filter: none; background: var(--fa-surface, #ffffff); }
+.fx-swipe.fx-swiping > .fa-hit { will-change: transform; }
+
+/* saved filters: the × deletes (1.1.2.89) – a wider spot to hit it, the name keeps its ellipsis */
+.fa-preset { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
+.fa-preset-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fa-preset-x { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px 0; border-radius: 50%; flex: none; opacity: .75; }
+.fa-preset-x:hover { opacity: 1; background: rgba(0, 0, 0, .08); }
+
+/* back to the top of a long document (1.1.2.90): a grey square over the top right, like Chrome's PDF viewer */
+.fa-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.fa-totop:hover { background: rgba(60, 64, 67, .9); }
+.fa-totop.fa-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
+/* the movable divider lies above the veil's layer: hidden while collecting (1.1.2.93, Jo) */
+html.fa-collecting .fa-split-bar { visibility: hidden; }
+
+/* the settings sheet's head (1.1.3.3): "Settings", who is signed in small below it */
+.fa-acct-titles { min-width: 0; display: flex; flex-direction: column; }
+.fa-acct-titles h2 { line-height: 1.2; }
+#fa-collect .fa-sheet-head .fa-acct-titles { flex: 1; }   /* the collect dialog's title with its account line (1.2.3.15) */
+.fa-acct-who { margin: 1px 0 0; font-size: 13px; color: var(--fa-muted); overflow-wrap: anywhere; }
+.fa-acct-who strong { color: var(--fa-ink); font-weight: 600; }   /* server and login name stand out (1.2.3.2) */   /* may take two lines on narrow phones (server name, 1.2.3.1) */
+/* the action's colour goes on behind the card's rounded corners (1.1.3.6, Jo): the button reaches 28px
+   under the card, its sign stays in the middle of the part that shows */
+.fx-swipe-bin { width: 104px; padding-left: 28px; box-sizing: border-box; }
+.fx-swipe-bin.fx-swipe-spam { padding-left: 0; padding-right: 28px; }
+
+/* The sign-in screen (1.1.5.3, Jo): nothing of the two-column view over it – it covered the sign-in
+   button in a wide window, the app looked half drawn */
+body.fa-signin .fa-split-empty, body.fa-signin .fa-split-bar, body.fa-signin .fa-fab, body.fa-signin #fa-az,
+body.fa-signin .fa-mini { display: none !important; }
+
+/* the list's own "back to the top" (1.1.8.4): fixed over the list, placed by app.js */
+.fa-listtop { position: fixed; right: auto; z-index: 7; }
+@media (prefers-reduced-motion: reduce) { .fa-body.fa-ptr-spring { transition-duration: .2s; transition-timing-function: ease-out; } }
+
+/* the gear and the filter button while their sheet is open (1.1.8.6, Jo): the on-state of the viewer's
+   head buttons (find, photo details) – one door: a gold icon */
+.fa-head #fa-account.fa-active, .fa-head .fa-filterbtn.fa-active { color: var(--fa-gold); }
+
+/* The sheets over the list leave its head bright (1.1.8.7, Jo: choice A): the shade and the sheet
+   start below the head, which stays usable – gear and filter button show their on-state there */
+#fa-acct, #fa-filter, #fa-folders { pointer-events: none; }
+#fa-acct > *, #fa-filter > *, #fa-folders > * { pointer-events: auto; }
+#fa-acct .fa-backdrop, #fa-filter .fa-backdrop, #fa-folders .fa-backdrop { top: var(--fa-shade-top, 0px); }
+#fa-acct .fa-sheet, #fa-filter .fa-sheet, #fa-folders .fa-sheet { max-height: calc(100% - var(--fa-shade-top, var(--fa-top)) - 12px); }
+/* the properties of a Markdown file open: the same on-state as find and photo details (one door) */
+.fa-iconbtn.fx-props-open { color: var(--fa-gold); }
+
+/* The PDF's text over its drawing (1.1.8.8): pdf.js' text layer, see-through, to mark and copy */
+.fa-pdf-page .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; z-index: 1;
+	-webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText;
+	-webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.fa-pdf-page .textLayer span, .fa-pdf-page .textLayer br { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.fa-pdf-page .textLayer > :not(.markedContent), .fa-pdf-page .textLayer .markedContent span:not(.markedContent) { z-index: 1; }
+.fa-pdf-page .textLayer span.markedContent { top: 0; height: 0; }
+.fa-pdf-page .textLayer ::selection { background: rgba(0, 100, 255, .28); }
+.fa-pdf-page .textLayer br::selection { background: transparent; }
+.fa-pdf-page .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; -webkit-user-select: none; user-select: none; }
+.fa-pdf-page .textLayer.selecting .endOfContent { top: 0; }
+.fa-pdf-page .fa-pdf-mark { z-index: 2; }
+
+/* A sheet over the list open (1.1.8.8, Jo): the head stays bright for gear and filter button, but the
+   search field rests – typing there changed the list behind the sheet, unseen on a phone */
+body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
+
+/* Fundus' own text layer (1.1.8.11): one invisible line per drawn line, each letter exactly as wide as
+   the drawn one – the stand-in font at 100 px, scaled to the drawing; no kerning or ligatures, so the
+   widths stay as measured */
+.fa-pdf-page .textLayer.fx-tl .fx-tl-line { position: absolute; transform-origin: 0 0; white-space: pre; font: 100px/1 sans-serif;
+	font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; color: transparent; cursor: text; z-index: 1; }
+.fa-pdf-page .textLayer.fx-tl .fx-tl-line span { position: static; color: transparent; white-space: pre; }
+
+/* "Send a link" with its two choices in it (1.1.8.12): the filter's choice buttons */
+.fx-share-group { cursor: default; }
+.fx-share-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.fa-kind.fx-share-pill { min-height: 34px; font-size: 14px; color: var(--fa-ink, inherit); }
+.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: #ffffff; }
+.fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }
+.fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
+.fx-share-pill[hidden] { display: none; }
+
+/* a long press reached (1.1.8.30, js/collect.js FundusLongPress – every control): it pulses once, a gold ring going out */
+@keyframes fa-lp-pulse {
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+}
+.fx-lp-pulse { animation: fa-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); }
+.fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (prefers-reduced-motion: reduce) {
+	@keyframes fa-lp-flash { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
+	.fx-lp-pulse { animation: fa-lp-flash .4s ease; }
+}
+
+/* the server running short of storage (1.2.0.2): a card like the progress, its text in the error colour;
+   critical (mails and text recognition paused) in red like the progress errors of the Nextcloud page */
+.fa-space { display: block; width: calc(100% - var(--fa-az-room, 0px)); margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; box-sizing: border-box;
+	background: var(--fa-card); box-shadow: inset 0 0 0 1px var(--fa-card-line); color: var(--fa-err-ink, #b3261e); font: 600 14px/1.35 system-ui, sans-serif; }
+.fa-space::before { content: '⚠ '; }
+.fa-space.fa-space-critical { background: var(--color-error, #c0392b); color: #fff; box-shadow: none; }
+.fa-space[hidden] { display: none; }
+
+/* pictures in the help (1.2.1.1): side by side where there is room, below each other on a phone */
+.fx-help-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: .6em 0 .4em; max-width: 900px; }
+.fx-help-shots figure { margin: 0; }
+.fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
+.fx-help-shots figcaption { margin-top: .35em; font-size: .9em; line-height: 1.35; opacity: .85; }
+
+/* buttons named in the help (1.2.1.3): the real button's icon in a small key cap (js/collect.js) */
+.fx-hbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; margin: 0 2px;
+	vertical-align: -5px; border-radius: 7px; background: rgba(128, 128, 128, .18); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); color: inherit; }
+.fx-hbtn svg { display: block; }
+/* one picture per help topic (1.2.1.3), in the look the page has: light or dark */
+.fx-help-shot { margin: .5em 0 .8em; max-width: 640px; }
+.fx-help-shot img, .fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
+.fx-help-shot.fx-phone { max-width: 300px; }
+.fx-shot-dark { display: none !important; }
+@media (prefers-color-scheme: dark) {
+	.fx-shot-light { display: none !important; }
+	.fx-shot-dark { display: block !important; }
+}
+
+/* back to the top in every sheet / dialog that scrolls (1.2.2.1, js/collect.js FundusToTop) – the look
+   of the viewer's button */
+.fx-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer; padding: 0;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.fx-totop:hover { background: rgba(60, 64, 67, .9); }
+.fx-totop[hidden] { display: none; }
+.fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
+
+/* Labels of controls are not selectable (1.2.2.11, Jo: a long press on "Close" marked its word and iOS
+   offered "Copy"): buttons, tabs, menu entries, switches, form labels and the like – text fields, editable
+   spots and the documents themselves stay selectable. */
+button, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="switch"],
+label, summary, select, .fa-head, .fa-chips, .fa-viewer-head, .fa-sheet-head {
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+
+/* the music list: one page down (1.2.3.7) */
+/* (1.2.3.28, Jo) right under the upper arrow (placed by the script); at an end switched off, not hidden */
+.fa-totop:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.fa-totop:disabled:hover { background: rgba(60, 64, 67, .72); }
+body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }
+/* the tab of the list put aside: pulled by the finger, not scrolled (1.2.3.8) */
+body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }

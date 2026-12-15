@@ -2,13 +2,14 @@
 /*
  * Fundus – assembles the delivered files from their sources (1.2.4.1).
  *
- *   node tools/build.js          writes js/<name>.js from src/js/<name>/NN-*.js
+ *   node tools/build.js          writes js/<name>.js from src/js/<name>/NN-*.js and css/<name>.css
+ *                                from src/css/<name>/NN-*.css (1.2.4.5)
  *   node tools/build.js --check  reports whether the delivered files match src/ (exit code 1 if not)
  *
- * NEVER EDIT THE DELIVERED FILES (js/*.js) DIRECTLY – work only in src/, then run this tool.
+ * NEVER EDIT THE DELIVERED FILES (js/*.js, css/*.css) DIRECTLY – work only in src/, then run this tool.
  * The delivered files stay exactly what Nextcloud and the app load: one file per name, built by
  * putting the parts together in the order of their two-digit numbers. The first line of each part
- * ("//@@ …", for people) is left out. Third-party code (js/pdfjs, js/jspdf) is not built here.
+ * ("//@@ …" or "/*@@ …", for people) is left out. Third-party code (js/pdfjs, js/jspdf) is not built here.
  * Only Node's own modules – no dependencies.
  */
 'use strict';
@@ -28,6 +29,7 @@ const RETIRED = [];
  * mark of a part's first line. */
 const KINDS = [
 	{ src: 'js', out: 'js', ext: '.js', head: '//@@' },
+	{ src: 'css', out: 'css', ext: '.css', head: '/*@@' },
 ];
 
 function parts(dir, kind) {

@@ -1,0 +1,130 @@
+/*@@ app.css – colours, the page, buttons */
+/* Fundus as its own app (PWA) – mobile first, also usable in a wide window. */
+
+:root {
+	--fa-ink: #1d1d1b;
+	--fa-muted: #5f5f5a;
+	--fa-ground: #f7f7f5;   /* back to the first ground (1.1.2.57, Jo); the cards stand out by their edge */
+	--fa-chip-ground: #efe7cf;   /* the filter chips above the list */
+	--fa-chip-line: #6f6a5a;   /* their thin dark frame (1.1.2.57, Jo) */
+	--fa-card-line: #d9d6ce;   /* light: the fine grey edge of every card – list, progress and the sheets' field cards (1.1.2.58, Jo) */
+	--fa-card: #ffffff;
+	--fa-head: #242424;
+	--fa-head-2: #3a3a38;
+	--fa-gold: #a08a3c;
+	--fa-gold-dark: #806b22;
+	--fa-gold-ink: #4d4013;
+	--fa-gold-soft: #ece6d2;
+	--fa-line: #e4e2dc;
+	--fa-field: #f1f0ec;
+	/* lists dropping down under a field – search history, folders, tags (1.2.3.30, Jo): set apart from
+	   the sheet as the saved filters are. Change the look of all of them here, and only here. */
+	--fa-pop: var(--fa-field);
+	--fa-pop-on: var(--fa-line);   /* the row chosen with the keys / under the mouse */
+	--fa-top: env(safe-area-inset-top, 0px);
+	/* the iPhone lays a blur under its status bar that reaches a little below it (iOS 26/27): the
+	   heads' title and buttons move down out of it, their colour still runs up behind the clock
+	   (1.1.0.27); 0 without a status bar inset (computer, iPad without one) */
+	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
+	--fa-headh: calc(var(--fa-top) + var(--fa-topgap) + 58px);   /* list head and viewer head alike (1.1.2.62) */
+	--fa-bottom: env(safe-area-inset-bottom, 0px);
+	color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+/* The page itself scrolls (the window), not a box in it: only then does iOS scroll the list to the
+   top on a tap on the status bar / Dynamic Island, and window.scrollTo works. overflow-x on both
+   html and body made body the scrolling box; on html alone it goes to the window. */
+html { overflow-x: hidden; }   /* nothing may make the app wider than the screen */
+/* scrollbars (1.1.0.81, Jo): Windows and Linux show them all the time (macOS only while scrolling).
+   The page's own one goes – the list scrolls with the wheel, the finger, the keys and the jump
+   buttons; behind the viewer it showed as a second bar. Inner areas keep a thin, quiet one. */
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+html, body {
+	/* a sideways trackpad swipe must not page the browser back (Mac app: the whole app slid away,
+	   1.1.0.53); the app's own sideways swipes (rows, pictures, viewer) are not affected */
+	overscroll-behavior-x: none;
+	/* no bounce at the top or the end either (1.1.2.15, Jo): in Safari on the iPhone and in Chrome on a
+	   computer the whole app slid down with a pull – the list's own pull to refresh is the one way */
+	overscroll-behavior-y: none;
+	margin: 0;
+	height: 100%;
+	background: var(--fa-ground);
+	color: var(--fa-ink);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	font-size: 16px;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+[hidden] { display: none !important; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--fa-gold-ink); text-decoration: none; }
+
+mark {
+	background: var(--fa-mark, #efe3b8);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.fa-primary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 54px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--fa-gold-dark);
+	color: #ffffff;
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.fa-secondary {
+	min-height: 48px;
+	padding: 0 18px;
+	border: 1px solid var(--fa-line);
+	border-radius: 14px;
+	background: var(--fa-surface, #ffffff);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-textbtn {
+	min-height: 44px;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-gold-ink);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-iconbtn {
+	width: 44px;
+	height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	color: #ffffff;
+	font-size: 26px;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.fa-iconbtn.fa-dark { color: var(--fa-muted); }
+#fa-viewer-back[hidden] { display: none; }   /* two columns without a file to go back to (1.1.2.48) */
+
