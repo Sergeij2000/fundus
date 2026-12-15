@@ -964,6 +964,10 @@ OC.L10N.register(
     "Delete file?" : "Datei löschen?",
     "Only empty folders can be deleted." : "Nur leere Ordner können gelöscht werden.",
     "This folder belongs to someone else and cannot be deleted here." : "Dieser Ordner gehört jemand anderem und kann hier nicht gelöscht werden.",
-    "{n} entries are in the trash bin." : "{n} Einträge sind im Papierkorb."
+    "{n} entries are in the trash bin." : "{n} Einträge sind im Papierkorb.",
+    "Pause download" : "Anhalten",
+    "Resume download" : "Fortsetzen",
+    "Download paused" : "Angehalten",
+    "Connection lost" : "Unterbrochen"
     },
 "nplurals=2; plural=(n != 1);");

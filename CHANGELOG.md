@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.8 — 2026-12-15
+
+- "Pause download", "Resume download" and "Cancel" in the loading card (Jo: slow or hanging downloads). They come softly after 2 s of loading. A PDF is now downloaded by Fundus itself: pausing keeps what has come, resuming asks the server only for the rest (Range, If-Range with the ETag – a file changed meanwhile comes whole again); a broken connection pauses by itself ("Connection lost"). "Cancel" is the viewer's Back – in every loading card, also MiniMark's on the Nextcloud page; pictures and videos still loading stop. Before, a PDF went on downloading after Back. The ring stands still while paused and stays however long the pause takes.
+- A PDF opened for the first time shows once it is all there (before, pdf.js could show the first page earlier where the server allowed parts – on Jo's server it came at about 90 % anyway); kept on the device it opens at once.
+- Help de/en. Check 'loadcancel' (Chrome and WebKit; fails on 1.2.4.7).
+
 ## 1.2.4.7 — 2026-12-15
 
 - PDFs kept on the device (Jo: on the iPhone the same PDF was loaded anew at every opening). The PDFs opened last stay in the app's own store, together up to 300 MB (one up to 150 MB); the one used longest ago goes first. Before a kept PDF is shown, a short request asks the server whether the file has changed (its ETag) – changed: loaded anew; no network: the kept one is shown. A PDF opened for the first time is fetched whole in the background so that it can be kept. Signing out deletes them all. App only (the Nextcloud page has no PDF viewer of its own); help de/en. Check 'pdfkeep' (Chrome and WebKit; fails on 1.2.4.6).

@@ -657,4 +657,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.4.7
+Stand: 1.2.4.8

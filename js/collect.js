@@ -1933,7 +1933,7 @@
 		 * Gone when MiniMark shows the file (done) – at the latest after 60 s.
 		 * Before the first report (and for files that send none, e.g. from the cache and small)
 		 * the same card with a turning arc, appearing after 0.25 s by itself (it turns even while
-		 * MiniMark keeps the page busy). labels: {load, build, finish}.
+		 * MiniMark keeps the page busy). labels: {load, build, finish, cancel, onCancel, pause, resume, paused, onPause}.
 		 */
 		function bar(box, labels) {
 			labels = labels || {};
@@ -1959,6 +1959,35 @@
 			const pc = ring.querySelector('.fx-mmring-pc');
 			const step = ring.querySelector('.fx-mmring-step');
 			step.textContent = labels.load || '';
+			// a way out of a slow or hanging download (1.2.4.8, Jo): "Pause"/"Resume" (where the page runs
+			// the download itself: labels.onPause) and "Cancel" in the card, shown softly once it has taken
+			// 2 s – quick ones never show them. What they do is the page's.
+			let pz = null;
+			const btn = (text, fn) => {
+				const x = document.createElement('button');
+				x.type = 'button';
+				x.className = 'fx-mmring-x';
+				x.textContent = text;
+				x.addEventListener('click', (e) => {
+					e.stopPropagation();
+					fn();
+				});
+				return x;
+			};
+			if (labels.onPause || labels.onCancel) {
+				const row = document.createElement('div');
+				row.className = 'fx-mmring-btns';
+				if (labels.onPause) {
+					pz = btn(labels.pause || 'Pause', labels.onPause);
+					pz.classList.add('fx-mmring-pz');
+					row.appendChild(pz);
+				}
+				if (labels.onCancel) {
+					row.appendChild(btn(labels.cancel || 'Cancel', labels.onCancel));
+				}
+				ring.appendChild(row);
+				setTimeout(() => ring.classList.add('fx-mmring-slow'), 2000);
+			}
 			box.appendChild(ring);
 			let phase = '';
 			const t0 = Date.now();
@@ -1998,6 +2027,20 @@
 			};
 			t = setTimeout(done, 60000);
 			return {
+				// paused (by hand, or the connection broke – why): the ring stands, the button says "Resume";
+				// it stays however long the pause takes
+				paused(on, why) {
+					ring.classList.toggle('fx-mmring-paused', on);
+					ring.classList.add('fx-mmring-slow');
+					if (pz) {
+						pz.textContent = on ? (labels.resume || 'Resume') : (labels.pause || 'Pause');
+					}
+					step.textContent = on ? (why || labels.paused || '') : (phase === 'build' ? (labels.build || '') : (labels.load || ''));
+					clearTimeout(t);
+					if (!on) {
+						t = setTimeout(done, 60000);
+					}
+				},
 				progress(loaded, total) {
 					if (phase === 'build') {
 						return;   // a late report of the reading: the building is already on

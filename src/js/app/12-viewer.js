@@ -74,7 +74,7 @@
 			// times of this opening, shown with the search times (tap on the hit count): where does a slow clip lose them?
 			const ct = { t0: performance.now(), name: h.title || h.name, frame: 0, load: 0, ready: 0, store: '', reports: 0, total: -1, mm: '', sw: '' };
 			// a loading bar until MiniMark shows the file (it reports how much it has read)
-			viewer.mmBar = window.FundusMiniMark ? window.FundusMiniMark.bar(box, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing') }) : null;
+			viewer.mmBar = window.FundusMiniMark ? window.FundusMiniMark.bar(box, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing'), cancel: tr('Cancel'), onCancel: closeViewer }) : null;
 			st.clipTiming = ct;
 			const mmGo = () => {
 				if (seq !== viewer.seq) {
@@ -837,10 +837,20 @@
 	 * The one loading display of the viewer (1.1.0.23, for all files since 1.1.0.42): the card with
 	 * the ring and "Loading" (or what is said, e.g. Office starting) – as MiniMark shows it. The gold
 	 * spinner alone was hardly visible on a dark or busy picture. high: higher up (pictures, videos:
-	 * not on a video's play button). Returns the function that removes it.
+	 * not on a video's play button). Returns the function that removes it. Its "Cancel" (after 2 s) is the
+	 * viewer's Back (1.2.4.8): closing stops what is still loading.
 	 */
-	function loadCard(box, label, high) {
-		const bar = window.FundusMiniMark && window.FundusMiniMark.bar ? window.FundusMiniMark.bar(box, { load: label || tr('Loading') }) : null;
+	function loadCard(box, label, high, more) {
+		const bar = window.FundusMiniMark && window.FundusMiniMark.bar ? window.FundusMiniMark.bar(box, {
+			load: label || tr('Loading'),
+			cancel: tr('Cancel'),
+			onCancel: closeViewer,
+			// a download Fundus runs itself (PDF) can also pause and resume (1.2.4.8)
+			pause: tr('Pause download'),
+			resume: tr('Resume download'),
+			paused: tr('Download paused'),
+			onPause: more && more.onPause,
+		}) : null;
 		const card = box.querySelector('.fx-mmring:last-of-type');
 		if (card && high) {
 			card.classList.add('fa-mediaring');
@@ -848,6 +858,7 @@
 		if (bar && bar.done) {
 			const off = () => bar.done();
 			off.progress = (loaded, total) => bar.progress(loaded, total);   // a percentage where it is known (1.1.2.91)
+			off.paused = (on, why) => bar.paused(on, why);
 			return off;
 		}
 		return viewSpin(box, 'fa-imgspin');

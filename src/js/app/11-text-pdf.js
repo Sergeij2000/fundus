@@ -738,6 +738,15 @@
 	}
 
 	function closePdf() {
+		// a PDF still coming: its download stops (before 1.2.4.8 it went on after Back)
+		if (viewer.pdfDl) {
+			viewer.pdfDl.cancel();
+			viewer.pdfDl = null;
+		}
+		if (viewer.pdfTask) {
+			viewer.pdfTask.destroy();
+			viewer.pdfTask = null;
+		}
 		const P = viewer.pdf;
 		$('fa-pdf-zoom').hidden = true;
 		$('fa-viewer-frame').style.removeProperty('--fa-pdf-zoom');

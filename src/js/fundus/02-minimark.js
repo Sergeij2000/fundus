@@ -59,7 +59,7 @@
 		if (mmState.bar) {
 			mmState.bar.done();
 		}
-		mmState.bar = window.FundusMiniMark ? window.FundusMiniMark.bar(el.mmFrame, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing') }) : null;
+		mmState.bar = window.FundusMiniMark ? window.FundusMiniMark.bar(el.mmFrame, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing'), cancel: tr('Cancel'), onCancel: closeMiniMark }) : null;
 		const go = () => {
 			if (mmState.url !== url || !el.mm.open) {
 				return;

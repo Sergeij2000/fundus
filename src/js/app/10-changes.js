@@ -152,7 +152,7 @@
 	// ------------------------------------------------------------ MiniMark
 
 	// prev: files opened from inside the viewer (a link in MiniMark, "Open folder"); Back returns to them.
-	const viewer = { hit: null, mode: '', seq: 0, pdf: null, marks: [], prev: [] };
+	const viewer = { hit: null, mode: '', seq: 0, pdf: null, pdfTask: null, pdfDl: null, marks: [], prev: [] };
 
 	/** WebDAV address of a file (same sign-in as this page). */
 	function davUrl(h) {
@@ -299,8 +299,8 @@
 
 	/*
 	 * PDFs with pdf.js (Mozilla, js/pdfjs): all pages one below the other, fitted to the width,
-	 * larger/smaller with the buttons. The file is read from the server in parts as needed
-	 * (large PDFs show their first page at once) and never saved on the device. Only the pages
+	 * larger/smaller with the buttons. Since 1.2.4.8 the file is downloaded whole by Fundus itself
+	 * (pause, resume, cancel) and kept on the device (PDF_KEEP). Only the pages
 	 * near the visible part are drawn; pages far away are released again (memory on phones).
 	 */
 	let pdfLib = null;
@@ -381,20 +381,19 @@
 		}
 	}
 
-	/** Keeps an opened PDF (all of it – the rest is fetched now), then makes room: the one used longest ago goes first. */
-	async function pdfKeep(url, etag, doc) {
-		if (!etag || !window.caches) {
+	/**
+	 * Keeps a downloaded PDF, then makes room: the one used longest ago goes first. resp: a Response
+	 * made of the bytes before they went to pdf.js (which takes them over), size: their length.
+	 */
+	async function pdfKeep(url, etag, resp, size) {
+		if (!etag || !window.caches || size > PDF_KEEP.one) {
 			return;
 		}
 		try {
-			const data = await doc.getData();
-			if (data.byteLength > PDF_KEEP.one) {
-				return;
-			}
 			const c = await caches.open(PDF_KEEP.name);
-			await c.put(url, new Response(data, { headers: { 'Content-Type': 'application/pdf' } }));
+			await c.put(url, resp);
 			const ix = pdfKeptIndex();
-			ix[url] = { etag, size: data.byteLength, used: Date.now() };
+			ix[url] = { etag, size, used: Date.now() };
 			let total = Object.values(ix).reduce((sum, x) => sum + (x.size || 0), 0);
 			for (const [u, x] of Object.entries(ix).sort((a, b) => a[1].used - b[1].used)) {
 				if (total <= PDF_KEEP.max) {
@@ -408,8 +407,112 @@
 			}
 			pdfKeptSave(ix);
 		} catch (e) {
-			// the device has no room, or the PDF was closed meanwhile: not kept this time
+			// the device has no room: not kept this time
 		}
+	}
+
+	/*
+	 * The download of a PDF in Fundus' own hands (1.2.4.8, Jo: pause, resume and cancel a slow or
+	 * hanging download). One request, read as it comes; the ring shows how much. dl (filled here):
+	 * toggle() pauses (the request stops, what came is kept) or resumes (a new request asks only for
+	 * the rest – Range, If-Range with the ETag: a file changed meanwhile comes whole again); cancel().
+	 * A broken connection pauses by itself ("Connection lost"); "Resume" goes on from there.
+	 * Resolves with the bytes, rejects on cancel or when the server refuses.
+	 */
+	function pdfDownload(url, etag, size, card, dl) {
+		return new Promise((resolve, reject) => {
+			let buf = new Uint8Array(size > 0 ? size : 1 << 20);
+			let got = 0;
+			let total = size > 0 ? size : 0;
+			let ctrl = null;
+			const put = (v) => {
+				if (got + v.byteLength > buf.byteLength) {
+					const more = new Uint8Array(Math.max(buf.byteLength * 2, got + v.byteLength));
+					more.set(buf.subarray(0, got));
+					buf = more;
+				}
+				buf.set(v, got);
+				got += v.byteLength;
+			};
+			const run = async () => {
+				const mine = ctrl = new AbortController();
+				const headers = {};
+				if (got > 0) {
+					headers.Range = 'bytes=' + got + '-';
+					if (etag) {
+						headers['If-Range'] = etag;
+					}
+				}
+				try {
+					const r = await fetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
+					if (!r.ok) {
+						throw Object.assign(new Error('HTTP ' + r.status), { refused: true });
+					}
+					if (got > 0 && r.status !== 206) {
+						got = 0;   // the whole file again (changed meanwhile, or no Range)
+					}
+					const len = Number(r.headers.get('Content-Length')) || 0;
+					if (len) {
+						total = got + len;
+					}
+					const rd = r.body.getReader();
+					for (;;) {
+						const { done, value } = await rd.read();
+						if (done) {
+							break;
+						}
+						put(value);
+						if (card.progress && total > 0) {
+							card.progress(got, total);
+						}
+					}
+					dl.state = 'done';
+					resolve(got === buf.byteLength ? buf : buf.slice(0, got));
+				} catch (e) {
+					if (dl.state === 'cancel' || (dl.state === 'pause' && mine.signal.aborted)) {
+						return;   // stopped by hand
+					}
+					if (e.refused) {
+						dl.state = 'fail';
+						reject(e);
+						return;
+					}
+					dl.state = 'pause';
+					if (card.paused) {
+						card.paused(true, tr('Connection lost'));
+					}
+					sizeLog('pdf: download interrupted at ' + Math.round(got / 1024) + ' KB');
+				}
+			};
+			dl.state = 'run';
+			dl.toggle = () => {
+				if (dl.state === 'run') {
+					dl.state = 'pause';
+					ctrl.abort();
+					if (card.paused) {
+						card.paused(true);
+					}
+					sizeLog('pdf: download paused at ' + Math.round(got / 1024) + ' KB');
+				} else if (dl.state === 'pause') {
+					dl.state = 'run';
+					if (card.paused) {
+						card.paused(false);
+					}
+					run();
+				}
+			};
+			dl.cancel = () => {
+				if (dl.state === 'done' || dl.state === 'cancel') {
+					return;
+				}
+				dl.state = 'cancel';
+				if (ctrl) {
+					ctrl.abort();
+				}
+				reject(new Error('cancelled'));
+			};
+			run();
+		});
 	}
 
 	/** Signing out: no PDF of this account stays on the device. */
@@ -425,27 +528,42 @@
 	}
 
 	async function openPdf(h, box, seq) {
-		let spinOff = loadCard(box);
+		// the card's "Pause"/"Resume" and "Cancel" (1.2.4.8): the download below, Back (closePdf)
+		const dl = {};
+		let spinOff = loadCard(box, '', false, { onPause: () => dl.toggle && dl.toggle() });
 		const url = davUrl(h);
 		// a mail's attachment (h.url) is not kept; the check runs while pdf.js loads
 		const keptP = h.url ? Promise.resolve({}) : pdfKeptGet(url);
 		const lib = await loadPdfLib();
 		const kept = await keptP;
-		const task = lib.getDocument(kept.data ? { data: kept.data, isEvalSupported: false } : { url, withCredentials: true, disableAutoFetch: true, isEvalSupported: false });
-		// how much of the file has come so far, as a percentage in the ring (1.1.2.91, Jo: a big PDF
-		// showed only the turning arc). Read in parts, the first page often shows long before 100 %.
-		task.onProgress = (p) => {
-			if (spinOff.progress && p && p.total > 0) {
-				spinOff.progress(p.loaded, p.total);
+		let data = kept.data;
+		if (!data) {
+			viewer.pdfDl = dl;
+			try {
+				data = await pdfDownload(url, kept.etag, h.size, spinOff, dl);
+			} finally {
+				if (viewer.pdfDl === dl) {
+					viewer.pdfDl = null;
+				}
 			}
-		};
-		const doc = await task.promise;
+			if (seq !== viewer.seq) {
+				return;
+			}
+			if (!h.url && kept.etag && data.byteLength <= PDF_KEEP.one) {
+				// the copy for the device is made now: pdf.js takes the bytes over
+				pdfKeep(url, kept.etag, new Response(data), data.byteLength);
+			}
+		}
+		const task = lib.getDocument({ data, isEvalSupported: false });
+		viewer.pdfTask = task;   // closing the viewer stops it (closePdf)
+		const doc = await task.promise.finally(() => {
+			if (viewer.pdfTask === task) {
+				viewer.pdfTask = null;
+			}
+		});
 		if (seq !== viewer.seq) {
 			doc.destroy();
 			return;
-		}
-		if (!kept.data && kept.etag && !(h.size > PDF_KEEP.one)) {
-			pdfKeep(url, kept.etag, doc);   // in the background, kept for the next time
 		}
 		const first = await doc.getPage(1);
 		const base = first.getViewport({ scale: 1 });

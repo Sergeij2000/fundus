@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.7';
+	const VERSION = '1.2.4.8';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1785,7 +1785,7 @@
 		if (mmState.bar) {
 			mmState.bar.done();
 		}
-		mmState.bar = window.FundusMiniMark ? window.FundusMiniMark.bar(el.mmFrame, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing') }) : null;
+		mmState.bar = window.FundusMiniMark ? window.FundusMiniMark.bar(el.mmFrame, { load: tr('Loading'), build: tr('Building'), finish: tr('Finishing'), cancel: tr('Cancel'), onCancel: closeMiniMark }) : null;
 		const go = () => {
 			if (mmState.url !== url || !el.mm.open) {
 				return;

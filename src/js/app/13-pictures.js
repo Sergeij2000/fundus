@@ -890,7 +890,18 @@
 				swipeBack.active(false);
 			}
 			$('fa-viewer-frame').textContent = '';   // also stops a playing video
-			imgCache.forEach((im) => im.pause && im.pause());
+			imgCache.forEach((im) => {
+				if (im.pause) {
+					im.pause();
+				}
+				// a picture or video still coming stops loading (1.2.4.8: "Cancel" in the card)
+				if (!(im.complete && im.naturalWidth) && !(im.readyState >= 3)) {
+					im.removeAttribute('src');
+					if (im.load) {
+						im.load();
+					}
+				}
+			});
 			imgCache.clear();   // the pictures (and videos) loaded ahead
 			closePdf();
 			// Should anything have widened or zoomed the page, snap back to the screen width.
