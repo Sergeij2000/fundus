@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.18 — 2026-12-15
+
+- #12 (Jo): PDFs marked "PDF not readable (reader stopped, code 255)". Cause, found with Jo's file: its table of object positions (xref) points to the wrong places; viewers rebuild it silently, the PDF library gave up ("Missing catalog") with an exception that ended the PDF process. Now a PDF the library gives up on is read once more from a copy with a table rebuilt from where its objects really are (PdfXrefRepair; the file itself stays unchanged) – in the PDF process and in the web request alike. Jo's file is a scan without text: it now goes on to text recognition like other scans.
+- A PDF still not readable says why: the PDF process ends with exit code 4 and the library's reason, shown with the file ("PDF not readable: …"); a PHP crash names its line.
+- Once after the update the PDFs marked "reader stopped" are read again.
+- Check: server 'pdf_repair' (new).
+
 ## 1.2.4.17 — 2026-12-15
 
 - #7 (Jo): back out of an album the music list jumped to the title played last even when nothing played any more. The mark follows the title only while one plays; otherwise the list stays where it was. Check 'albumback' (new; fails on 1.2.4.16).

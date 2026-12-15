@@ -50,9 +50,20 @@ if (\OCA\Fundus\Service\PdfDecryptor::isEncrypted($path)) {
 		@unlink($copy);
 	});
 }
-$pdf = (new \Smalot\PdfParser\Parser([], $config))->parseFile($path);
+// The PDF library gives up on a PDF with an exception: its reason goes to stderr and the exit code 4
+// says "read, but not readable" – before, PHP ended with 255 and the reason was lost (#12, 1.2.4.18).
+// A damaged table of object positions: read from a repaired copy (PdfXrefRepair, 1.2.4.18).
 require_once __DIR__ . '/../Service/PdfFormText.php';
-$text = \OCA\Fundus\Service\PdfFormText::complete($pdf, (string)$pdf->getText());   // with an OCR layer in a form (1.1.1.80)
+require_once __DIR__ . '/../Service/PdfXrefRepair.php';
+try {
+	[$pdf, $text] = \OCA\Fundus\Service\PdfXrefRepair::read(static function (string $p) use ($config): array {
+		$pdf = (new \Smalot\PdfParser\Parser([], $config))->parseFile($p);
+		return [$pdf, \OCA\Fundus\Service\PdfFormText::complete($pdf, (string)$pdf->getText())];   // with an OCR layer in a form (1.1.1.80)
+	}, $path);
+} catch (\Throwable $e) {
+	fwrite(STDERR, 'reason: ' . preg_replace('/\s+/', ' ', substr($e->getMessage(), 0, 300)) . ' (' . basename(str_replace('\\', '/', get_class($e))) . ")\n");
+	exit(4);
+}
 $title = null;
 $meta = '';
 try {

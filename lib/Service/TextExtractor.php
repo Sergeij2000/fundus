@@ -669,8 +669,11 @@ class TextExtractor {
 			}
 		}
 		$parser = $config !== null ? new \Smalot\PdfParser\Parser([], $config) : new \Smalot\PdfParser\Parser();
-		$pdf = $parser->parseFile($path);
-		$text = PdfFormText::complete($pdf, (string)$pdf->getText());   // with an OCR layer in a form (1.1.1.80)
+		// a damaged table of object positions: read from a repaired copy (1.2.4.18, as lib/Pdf/pdf_text.php)
+		[$pdf, $text] = PdfXrefRepair::read(static function (string $p) use ($parser): array {
+			$pdf = $parser->parseFile($p);
+			return [$pdf, PdfFormText::complete($pdf, (string)$pdf->getText())];   // with an OCR layer in a form (1.1.1.80)
+		}, $path);
 		$title = null;
 		$meta = '';
 		try {
@@ -759,27 +762,40 @@ class TextExtractor {
 		proc_close($proc);
 		$data = json_decode($out, true);
 		if ($code !== 0 || !is_array($data)) {
-			if ($code === 3) {
-				throw new \RuntimeException('PDF ' . trim(substr($err, 0, 200)), self::PDF_TOO_HEAVY);
-			}
-			$said = $err . "\n" . substr($out, 0, 2000);
-			if (str_contains($said, 'memory size')) {
-				throw new \RuntimeException('PDF too complex (memory)', self::PDF_TOO_HEAVY);
-			}
-			// Read here again only if the helper could not start at all. A helper that started and
-			// died on the PDF (out of memory with the message somewhere else, killed, a fatal error)
-			// counts as "too heavy": reading it in this process ran out of memory and took the whole
-			// cron job down, every few minutes on the same PDF (1.1.2.84, Jo's log: 1 GB exhausted
-			// in the PDF library from cron.php).
-			$startup = $code === 126 || $code === 127 || $code === 2
-				|| preg_match('/Could not open input file|Failed opening required|Unable to load dynamic library/i', $said);
-			if (!$startup) {
-				throw new \RuntimeException('PDF not readable (reader stopped, code ' . $code . ')', self::PDF_TOO_HEAVY);
-			}
-			throw new \RuntimeException('PDF helper failed: ' . trim(substr($err, 0, 300)), self::PDF_PROCESS_FAILED);
+			throw self::pdfFailure((int)$code, $err, $out);
 		}
 		return ['title' => TitleFilter::useful(isset($data['title']) ? (string)$data['title'] : null), 'text' => $this->toUtf8((string)($data['text'] ?? '')), 'meta' => (string)($data['meta'] ?? ''),
 			'pages' => (int)($data['pages'] ?? 0)];
+	}
+
+	/**
+	 * What the PDF helper's end says, as the error shown with the file. With the helper's reason where
+	 * it gave one (#12, 1.2.4.18, Jo: "reader stopped, code 255" told nothing).
+	 */
+	public static function pdfFailure(int $code, string $err, string $out): \RuntimeException {
+		if ($code === 3) {
+			return new \RuntimeException('PDF ' . trim(substr($err, 0, 200)), self::PDF_TOO_HEAVY);
+		}
+		if ($code === 4 && preg_match('/reason: ([^\n]+)/', $err, $m)) {
+			return new \RuntimeException('PDF not readable: ' . trim(substr($m[1], 0, 240)), self::PDF_TOO_HEAVY);
+		}
+		$said = $err . "\n" . substr($out, 0, 2000);
+		if (str_contains($said, 'memory size')) {
+			return new \RuntimeException('PDF too complex (memory)', self::PDF_TOO_HEAVY);
+		}
+		// Read here again only if the helper could not start at all. A helper that started and
+		// died on the PDF (out of memory with the message somewhere else, killed, a fatal error)
+		// counts as "too heavy": reading it in this process ran out of memory and took the whole
+		// cron job down, every few minutes on the same PDF (1.1.2.84, Jo's log: 1 GB exhausted
+		// in the PDF library from cron.php).
+		$startup = $code === 126 || $code === 127 || $code === 2
+			|| preg_match('/Could not open input file|Failed opening required|Unable to load dynamic library/i', $said);
+		if (!$startup) {
+			// a fatal error of PHP itself (not an exception of the PDF library): its line, when there is one
+			$why = preg_match('/(?:Fatal error|Uncaught)[: ]+([^\n]{1,200})/i', $said, $m) ? ': ' . trim($m[1]) : '';
+			return new \RuntimeException('PDF not readable (reader stopped, code ' . $code . ')' . $why, self::PDF_TOO_HEAVY);
+		}
+		return new \RuntimeException('PDF helper failed: ' . trim(substr($err, 0, 300)), self::PDF_PROCESS_FAILED);
 	}
 
 	// ------------------------------------------------------------------- EXIF

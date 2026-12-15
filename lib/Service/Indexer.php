@@ -145,6 +145,7 @@ class Indexer {
 		$this->requeueMissingOnce();
 		$this->requeueStuck();
 		$this->retryPdfsOnce();
+		$this->retryStoppedPdfsOnce();
 		$this->formTextPdfsOnce();
 		$this->emptyTitlesOnce();
 		$this->markdownHeadingsOnce();
@@ -819,6 +820,30 @@ class Indexer {
 		$this->queue->origin = $prev;
 		$this->config->setAppValue('fundus', $key, '1');
 		$this->logger->info('Fundus: ' . count($rows) . ' PDFs with little text queued to be read again (OCR layer)');
+	}
+
+	/**
+	 * Once after 1.2.4.18: PDFs marked "reader stopped, code …" are read again – now the helper tells
+	 * why it gave up, and that reason is shown with the file (#12, Jo).
+	 */
+	private function retryStoppedPdfsOnce(): void {
+		$key = 'pdf_retry_stopped_124_18';
+		if ($this->config->getAppValue('fundus', $key, '') === '1') {
+			return;
+		}
+		$this->config->setAppValue('fundus', $key, '1');
+		$rows = array_values(array_filter($this->store->unreadDocs(), static fn (array $r): bool => str_contains((string)$r['note'], 'reader stopped')));
+		if ($rows === []) {
+			return;
+		}
+		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = 'repair';
+		foreach ($rows as $r) {
+			$this->queue->enqueue($r['owner'], $r['file_id']);
+		}
+		$this->queue->origin = $prev;
+		$this->logger->info('Fundus: ' . count($rows) . ' PDFs whose reader stopped queued again');
 	}
 
 	private function retryPdfsOnce(): void {
