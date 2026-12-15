@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.10 — 2026-12-15
+
+- Music list, paging with the arrows (Jo, OFFEN #5): the page now stands where the arrow put it until scrolled on. The list is a window – a part loaded below drops rows far above and keeps the rows in sight in place; the arrows glided to fixed positions and then ran past by what was dropped, so pages jumped over rows and the end seemed to recede. They glide step by step relative to where the page is now. The down arrow is switched off only at the list's real end on the server (before: at the end of the part loaded so far), the up arrow only at its real beginning. Loading on stays as it is. Check 'pagewin' (Chrome and WebKit; fails on 1.2.4.9).
+
 ## 1.2.4.9 — 2026-12-15
 
 - Music list: the two page arrows stay in their place (Jo, OFFEN #3/#4: on the iPad beside the player they wandered while the list glided; on the iPhone they stood aside after coming back from an album, once both were gone). They were placed again at every scroll, by where the head stood on the screen at that moment – which moves while iOS glides and bounces. Now they go by the head's height, like the A–Z bar, and are placed only when the layout changes (window, columns, A–Z bar, viewer, list or head size) – and shown again then, not only after scrolling. Check 'music' extended (fails on 1.2.4.8).

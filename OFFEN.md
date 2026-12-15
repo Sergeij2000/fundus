@@ -1,11 +1,10 @@
-# Fundus 1.2.4.9 – bekannte offene Fehler
+# Fundus 1.2.4.10 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 
 | # | Fehler | Gerät | gemeldet | Beleg |
 |---|---|---|---|---|
 | 2 | Langer Clip: ↑/↓ mit dem Zeiger über dem Dokument scrollen nicht richtig (vielleicht dieselbe Ursache wie das Suchfeld – mit 1.2.3.33 bitte noch einmal ansehen) | Mac | 1.2.3.29 | Bildschirmaufnahme 10.31.44 |
-| 5 | Musikliste lädt am Ende immer wieder nach – das Ende ist schwer zu erreichen | iPhone | 1.2.3.29 | Testplan |
 | 6 | Nach Cover-Tippen zeigt Zurückwischen erst wieder die Titelliste des Albums, erst der zweite Wisch „Alle“ | iPad quer | 1.2.3.28 (lange bekannt) | Testplan |
 | 7 | Zurückwischen springt zum zuletzt gespielten Album statt an die Listenstelle, auch wenn nichts mehr spielt | iPhone | 1.2.3.28 | Testplan |
 | 8 | Eine Spalte: zurück zur Liste mit ← zeigt die Listenkarte vergrößert | Mac | 1.2.3.28 | Screenshot |

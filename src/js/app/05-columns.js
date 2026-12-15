@@ -548,7 +548,8 @@
 			};
 			const lshow = () => {
 				const on = lfar();
-				lbtn.disabled = on && paging() && window.scrollY <= 2;   // at the top: one page up goes nowhere
+				// at the top: one page up goes nowhere – unless the list (a window) has more above on the server
+				lbtn.disabled = on && paging() && window.scrollY <= 2 && !(st.base > 0);
 				if (on !== !lbtn.hidden) {
 					lbtn.classList.toggle('fa-totop-on', on);
 					lbtn.hidden = !on;
@@ -610,6 +611,12 @@
 				}
 				const t0 = performance.now();
 				const T = 420;
+				// step by step relative to where it is (1.2.4.10, Jo OFFEN #5): the list is a window – a part
+				// loaded below drops rows far above and keeps the rows in sight in place (winTrim/winKeep);
+				// gliding to fixed positions then ran past or back, and the page did not stand where the arrow
+				// had put it
+				const dist = y1 - y0;
+				let went = 0;
 				const stop = () => {
 					cancelAnimationFrame(glideRaf);
 					['wheel', 'touchstart', 'keydown'].forEach((ev) => window.removeEventListener(ev, stop));
@@ -618,7 +625,9 @@
 				const step = (now) => {
 					const k = Math.min(1, (now - t0) / T);
 					const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-					window.scrollTo(0, y0 + (y1 - y0) * e);
+					const want = Math.round(dist * e);
+					window.scrollBy(0, want - went);
+					went = want;
 					if (k < 1) {
 						glideRaf = requestAnimationFrame(step);
 					} else {
@@ -631,7 +640,9 @@
 				dbtn.addEventListener('click', () => pageGlide(1));
 				const dshow = () => {
 					const listOk = !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden);
-					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8;
+					// switched off only at the real end of the list on the server (1.2.4.10, Jo), not at the end of
+					// the part loaded so far – the next part comes as the list nears its end
+					const more = window.scrollY + window.innerHeight < page.scrollHeight - 8 || st.offset < st.total;
 					const on = paging() && listOk;
 					dbtn.disabled = on && !more;   // at the end: switched off, not hidden
 					if (on !== !dbtn.hidden) {
