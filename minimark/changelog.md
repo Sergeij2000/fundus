@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (11)
+
+In Fundus' capture dialog (embedded note) the toolbar starts folded on every device, from the first frame on – more room to write. The saved toolbar setting stays as it is; Fundus' viewer and MiniMark on its own are unchanged.
+
 ## 1.4.4 (10)
 
 Saving no longer asks „changed outside the editor“ when the file only got a newer time but still holds what was loaded or last saved (touched by a sync client or the server). When the content really differs, the question now also tells when the file was changed and when it was loaded or last saved here.

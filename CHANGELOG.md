@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.4 — 2026-12-15
+
+- MiniMark 1.4.4.11 (index.html, sw.js, changelog, manuals; Fundus' own .htaccess kept): in the collect dialog MiniMark starts with its toolbar folded on every device, without a flash – more room to write (Jo). The saved toolbar setting is not touched; a note in the viewer and MiniMark alone are as before. Check 'mmfold' (fails with MiniMark 1.4.4.10).
+
 ## 1.2.4.3 — 2026-12-15
 
 - Collect, Document: "Choose files …" looks like "Choose photos …" (blue frame, Jo) – it was the only source picker still in gold. App and Nextcloud page. Check 'pickbtn' (fails on 1.2.4.2).

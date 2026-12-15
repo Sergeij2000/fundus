@@ -1747,6 +1747,8 @@ try{document.documentElement.lang=localStorage.getItem('md-editor.lang')||'de';}
    (ncEditUi, 28) – no fully drawn toolbar flashing first */
 (function(){var c=false,h=location.hash;try{c=localStorage.getItem('md-editor.tbColl')==='1';}catch(e){}
 if(/(?:^#|&)embed=1(?:&|$)/.test(h)&&!/(?:^#|&)view=1(?:&|$)/.test(h)&&matchMedia('(hover: none) and (pointer: coarse)').matches)c=true;
+/* Fundus' capture dialog (#embed=1&note=1, 1.4.4.11): always folded, on every device – more room to write */
+if(/(?:^#|&)embed=1(?:&|$)/.test(h)&&/(?:^#|&)note=1(?:&|$)/.test(h))c=true;
 if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 
 <div class="app">
@@ -2221,7 +2223,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.10";
+const VERSION = "1.4.4.11";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -9442,7 +9444,10 @@ evOn(document,'change','Werkzeugleiste (eingebettet): Auswahlfeld gewählt',e=>{
 evOn(document,'pointerdown','Werkzeugleiste (eingebettet): Klick in den Text',e=>{ if(tbAuto()&&e.target.closest?.('#scroll,#source')) tbAutoFold(true); },{passive:true,capture:true});
 evOn(document,'input','Werkzeugleiste (eingebettet): Weiterschreiben',e=>{ if(tbAuto()&&!tbPopOpen()&&(e.target===ta||editor.contains(e.target))) tbAutoFold(); });
 mouseOn(document,'mousemove','Werkzeugleiste (eingebettet): Maus vom Rand weg',e=>{ if(tbNoPeek&&!e.target.closest?.('#tbhot,.tabrow,#toolbar')) tbNoPeek=false; });
-(()=>{ let c=false; try{ c=localStorage.getItem(TB_KEY)==='1'; }catch{} tbCollapse(c,false); })();
+// Fundus' capture dialog (#embed=1&note=1, 1.4.4.11): folded from the start on every device, the saved setting untouched (Fundus'
+// viewer and MiniMark share it); the button and the slide-in at the top edge work as usual, opening is for this note only
+(()=>{ const note=/(?:^#|&)embed=1(?:&|$)/.test(location.hash)&&/(?:^#|&)note=1(?:&|$)/.test(location.hash);
+  let c=false; try{ c=localStorage.getItem(TB_KEY)==='1'; }catch{} if(note) tbCollapse(true,false,false); else tbCollapse(c,false); })();
 // Ohne sichtbare Scrollleiste: normales Mausrad (senkrecht) schiebt die Tabs waagrecht
 tabbar.addEventListener('wheel',e=>{ if(tabbar.scrollWidth<=tabbar.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY)) return; tabbar.scrollLeft+=e.deltaY; e.preventDefault(); },{passive:false});
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
