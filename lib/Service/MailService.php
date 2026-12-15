@@ -1311,6 +1311,9 @@ class MailService {
 	 * HTML of a mail for a sandboxed frame without scripts: scripts, frames, forms and event
 	 * handlers out, a policy that loads nothing from outside (no tracking pictures), links open
 	 * in a new tab. The frame's sandbox does the rest.
+	 * The app's mail frame (src/js/collect/02-mail.js) lets Fundus' own listeners run in it only when the
+	 * document begins exactly with this charset and policy (default-src 'none') – keep the two in step
+	 * (checked by tests/server/mail_html.php).
 	 */
 	public static function safeHtml(string $html): string {
 		$html = preg_replace('/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*>.*?<\/\1\s*>/is', '', $html) ?? '';

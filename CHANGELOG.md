@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.2 — 2026-12-15
+
+- A pinch over an HTML mail no longer zooms the whole app (Jo, Mac Safari). The mail's frame ran none of Fundus' own listeners in Safari (a frame without scripts); now it may, while the mail's own scripts stay stopped by the policy at the top of the mail's page (MailService::safeHtml, default-src 'none'), after the server has already taken them out – only for pages built that way, anything else keeps the old frame. The guard is there as soon as the mail's text is, not only after every picture has loaded (that gap was in Chrome too). In Safari this also brings what the frame did elsewhere already: links in the mail open inside the app, the height follows late pictures.
+- Over another site's page in the viewer the app still cannot stop a pinch (help de/en says so).
+- Check 'mailzoom' (Chrome and WebKit, fails on 1.2.4.1) and server check mail_html.php (the policy and the frame's expectation stay in step).
+
 ## 1.2.4.1 — 2026-12-15
 
 - Sources split into small files (Jo; the pattern MiniMark uses since 1.3.5.1): the scripts are now written in src/js/<name>/NN-part.js and put together by `node tools/build.js` into the same js/<name>.js as before – byte for byte identical to 1.2.4.0, nothing changes in the app. `node tools/build.js --check` reports a delivered file that differs from its sources; publishing and the store checks stop then. src/ stays out of the store package, the installer and the server; the public repository has it.

@@ -1,4 +1,4 @@
-# Fundus 1.2.4.1 – bekannte offene Fehler
+# Fundus 1.2.4.2 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 
@@ -18,4 +18,3 @@ Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, we
 | 13 | Rundgang (nicht Jo): Zeitprüfungen schlagen unter Last vereinzelt fehl, einzeln nie – großer Player (1.2.3.31), Ordnerliste (1.2.3.32, Ursache entschärft), Fundus+ „kein zweites Anheben“ (1.2.3.32 und 1.2.3.33, beide Male 17 Bilder – einzeln und unter dreifacher Last nie) und Konto-Hinweis (1.2.3.32), in Safari-Technik Drucken ohne Safari-Namen (auch 1.2.3.35) und Rückfrage bei ↓ mit ungespeicherten Änderungen (1.2.3.33, einzeln fehlerfrei); 1.2.3.34 nur Safari-Technik: Mail gleitet nach oben (bekannt) und ein Netzfehler des Testservers beim Gerätepasswort während der Ordnerlisten-Prüfung | – | 1.2.3.31 | Rundgang |
 | 15 | MiniMark fragt beim Sichern „… wurde außerhalb des Editors geändert“ beim Testplan 1.2.3.33 (Datei geändert 14:19:48, geladen/gesichert 14:19:08) – wer hat die Datei 40 s nach dem Laden geschrieben? | Mac | 1.2.3.33 | Screenshot |
 | 16 | Prüfung (nicht Jo): Ein Ordner in den Suchergebnissen, etwa 2 s nach der Suche angeklickt, öffnet sich auf dem Testserver oft nicht (auch mit 1.2.3.33) – ob das am Gerät vorkommt, ist offen | – | 1.2.3.35 | Rundgang |
-| 18 | Mac (Safari): Zusammenziehen auf dem Trackpad über einer HTML-Mail (z. B. Cron-Report) zoomt das ganze Fenster – im abgeschotteten Mail-Rahmen darf Fundus die Geste nicht abfangen (in Safari-Technik nachgestellt); ebenso bei fremden Webseiten im Viewer (grundsätzlich nicht abfangbar). Wartet auf Jos Entscheidung (Abschottung lockern oder so lassen) | Mac | 1.2.4.0 | Video 15.12. |

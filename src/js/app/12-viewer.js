@@ -479,6 +479,9 @@
 				window.FundusMail.render(box, m, tr, {
 					preferText: viewer.marks.length > 0,   // search words: the text, where they are marked
 					openLink: (u) => openLinkInApp(u),   // links in the mail stay in the app (1.1.2.19)
+					// no page zoom over the mail from the moment its text is there – the viewer's frame hook
+					// only comes with 'load', which waits for every picture (1.2.4.2)
+					frameReady: (fr) => noPageZoom(fr.contentWindow),
 					attachmentUrl: (id, part) => D.api + '/api/mail/attachment?id=' + id + '&part=' + encodeURIComponent(part),
 					// PDFs and pictures in Fundus' own viewer (1.1.2.14, Jo); Back returns to the mail
 					openAttachment: (a, url) => {

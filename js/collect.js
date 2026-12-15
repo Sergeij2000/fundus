@@ -806,8 +806,17 @@
 				body.textContent = '';
 				const fr = document.createElement('iframe');
 				fr.className = 'fx-mail-frame';
-				// no scripts (no allow-scripts): same origin only lets Fundus read the height; links open outside
-				fr.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+				// The mail's own scripts never run. Before 1.2.4.2 that was the sandbox alone (no allow-scripts) –
+				// but Safari then ran none of Fundus' own listeners in the frame either: a pinch over an HTML
+				// mail zoomed the whole app (Jo), links, the height and the scroll guard below were dead there.
+				// Now the frame may run Fundus' listeners, and the mail's scripts are stopped by the policy at
+				// the very top of the document the server builds (MailService::safeHtml: default-src 'none',
+				// so no script of any kind – inline, handler attribute or javascript: link) after it has
+				// already taken scripts, handlers and javascript: links out; the page's own policy applies
+				// too. Without that policy at the top (anything not built by safeHtml) the old sandbox stays.
+				// No allow-forms, no allow-top-navigation: the mail can neither send forms nor lead the app away.
+				const guarded = /^<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';/.test(m.html);
+				fr.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' + (guarded ? ' allow-scripts' : ''));
 				fr.setAttribute('referrerpolicy', 'no-referrer');
 				fr.title = m.subject || '';
 				// A mail wider than the window (newsletters with a fixed width) is made smaller until it
@@ -880,6 +889,9 @@
 							return !!d && d === watched;
 						}
 						watched = d;
+						if (opts.frameReady) {
+							opts.frameReady(fr);   // the page may hook into the mail's document now (app: no page zoom)
+						}
 						fit();
 						if (window.ResizeObserver) {
 							new ResizeObserver(refit).observe(d.body);
