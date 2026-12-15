@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.22';
+	const VERSION = '1.2.4.23';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8437,14 +8437,20 @@
 			}
 		}
 		const typing = editable(a);
-		const shifted = typing && (v.offsetTop > 0.5 || v.height < window.innerHeight - 0.5);
+		// The visible part moved down the page without a keyboard (1.2.4.23, Jo, iPad: the viewer's head was
+		// gone, its lower part at the top and the list below it – the size log: "vv 0@661"): the viewer
+		// follows it there too, with the window's height – iPadOS then reported the visible height as 0.
+		// (not while the page is zoomed with two fingers: then the visible part moves by right)
+		const moved = !typing && v.offsetTop > 0.5 && Math.abs((v.scale || 1) - 1) < 0.01;
+		const shifted = moved || (typing && (v.offsetTop > 0.5 || v.height < window.innerHeight - 0.5));
+		const hgt = typing && v.height > 100 ? v.height : window.innerHeight;
 		el.style.top = shifted ? v.offsetTop + 'px' : '';
-		el.style.height = shifted ? v.height + 'px' : '';
+		el.style.height = shifted ? hgt + 'px' : '';
 		el.style.bottom = shifted ? 'auto' : '';
 		// measuring aid (1.2.2.9, Jo: after collecting in Safari the viewer no longer showed): every new
 		// decision into the size log – what had the focus, what iOS reported, what the viewer took
 		const fe = document.activeElement;
-		const note = 'pin ' + (shifted ? 'ON' : 'off') + ' focus ' + (fe ? fe.tagName.toLowerCase() + (fe.id ? '#' + fe.id : '') : '-')
+		const note = 'pin ' + (shifted ? (moved ? 'MOVED' : 'ON') : 'off') + ' focus ' + (fe ? fe.tagName.toLowerCase() + (fe.id ? '#' + fe.id : '') : '-')
 			+ (a && a !== fe ? '>' + a.tagName.toLowerCase() : '') + ' vv ' + Math.round(v.height) + '@' + Math.round(v.offsetTop);
 		if (note !== viewerPin.last) {
 			viewerPin.last = note;

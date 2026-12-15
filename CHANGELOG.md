@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.23 — 2026-12-15
+
+- iPad (Jo, screenshots and size log): the viewer's head was gone, its lower part showed at the top of the screen and the list below it; in two columns the right side stayed empty. iPadOS had moved the visible part of the page down ("vv 0@661" – and reported its height as 0) without a keyboard. Since 1.2.2.8 the viewer followed the visible part only while typing. It now follows it also when nobody types (with the window's height; not while the page is zoomed with two fingers). The size log notes it as "pin MOVED". What makes iPadOS move it is not known yet. Check 'vvmove' (new; fails on 1.2.4.22).
+- #9 closed: Share → "Open in the browser" is the way for pages that refuse to be shown inside Fundus (Instagram).
+
 ## 1.2.4.22 — 2026-12-15
 
 - #20 (Jo, Mac, screenshot): at the start Safari's own "Sign in to …" dialog came up, or the PDF open last showed only the loading card. With the session expired, Nextcloud asked the browser for a password for files fetched over WebDAV. All of the app's file requests now go one way (davFetch): marked as requests of the page (X-Requested-With, as MiniMark does), so Nextcloud answers only 401 – then Fundus signs in again itself and asks once more. Also the file delete of the app and the Nextcloud page. Check 'davauth' (new; fails on 1.2.4.21).
