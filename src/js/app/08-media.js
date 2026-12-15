@@ -986,6 +986,9 @@
 	function onPop() {
 		nav.popped = true;   // viewerBack() stops stepping
 		nav.poppedAt = performance.now();   // a list swipe in flight knows the Back came already (1.2.3.28)
+		if (window.FundusGestureSpend) {
+			window.FundusGestureSpend();   // a Back by Safari's own swipe: the rest of the two fingers goes nowhere (1.2.4.22)
+		}
 		// a list held out of sight by a swipe comes back if this Back does not go to the list before
 		const held = !(nav.stack.length && !nav.skipPop && !nav.stale && !nav.viewer);
 		if (held) {

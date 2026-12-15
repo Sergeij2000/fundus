@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.21';
+	const VERSION = '1.2.4.22';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2044,7 +2044,7 @@
 			try {
 				return await fetch(davUrl(h), {
 					method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
-					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true' },
+					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true', 'X-Requested-With': 'XMLHttpRequest' },   // no password dialog of the browser (1.2.4.22)
 					signal: ctrl ? ctrl.signal : undefined,
 				});
 			} catch (e) {
@@ -5405,6 +5405,9 @@
 	function onPop() {
 		nav.popped = true;   // viewerBack() stops stepping
 		nav.poppedAt = performance.now();   // a list swipe in flight knows the Back came already (1.2.3.28)
+		if (window.FundusGestureSpend) {
+			window.FundusGestureSpend();   // a Back by Safari's own swipe: the rest of the two fingers goes nowhere (1.2.4.22)
+		}
 		// a list held out of sight by a swipe comes back if this Back does not go to the list before
 		const held = !(nav.stack.length && !nav.skipPop && !nav.stale && !nav.viewer);
 		if (held) {
@@ -6717,6 +6720,24 @@
 	const viewer = { hit: null, mode: '', seq: 0, pdf: null, pdfTask: null, pdfDl: null, marks: [], prev: [] };
 
 	/** WebDAV address of a file (same sign-in as this page). */
+	/*
+	 * A file fetched from Nextcloud (WebDAV) – the one way for all of them (1.2.4.22, Jo: at the start
+	 * Safari's own "Sign in to cloud.example.com" dialog came up, or the last PDF showed only the loading
+	 * card). With an expired session Nextcloud asked the browser for a password; marked as a request of
+	 * the page (X-Requested-With, as MiniMark does) it does not, it only says 401 – then Fundus signs in
+	 * again itself and asks once more.
+	 */
+	async function davFetch(url, o) {
+		const opts = Object.assign({}, o, { headers: Object.assign({ 'X-Requested-With': 'XMLHttpRequest' }, (o && o.headers) || {}) });
+		let res = await fetch(url, opts);
+		if (res.status === 401) {
+			await signInAgain(async () => {
+				res = await fetch(url, opts);
+			}, () => res);
+		}
+		return res;
+	}
+
 	function davUrl(h) {
 		if (h.url) {
 			return h.url;   // an attachment of a mail (1.1.2.14): fetched through Fundus from the mail server
@@ -6908,7 +6929,7 @@
 		const ctrl = new AbortController();
 		const t = setTimeout(() => ctrl.abort(), 8000);
 		try {
-			const r = await fetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store', signal: ctrl.signal });
+			const r = await davFetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store', signal: ctrl.signal });
 			pdfStep('check HTTP ' + r.status);
 			return r.ok ? (r.headers.get('ETag') || '') : null;
 		} catch (e) {
@@ -7019,7 +7040,7 @@
 					}
 				}
 				try {
-					const r = await fetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
+					const r = await davFetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
 					pdfStep('download HTTP ' + r.status);
 					if (!r.ok) {
 						throw Object.assign(new Error('HTTP ' + r.status), { refused: true });
@@ -8989,7 +9010,7 @@
 			});
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
-			fetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
+			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
 				if (!r.ok) {
 					throw new Error('HTTP ' + r.status);
 				}

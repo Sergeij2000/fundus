@@ -823,16 +823,20 @@ class Indexer {
 	}
 
 	/**
-	 * Once after 1.2.4.18: PDFs marked "reader stopped, code …" are read again – now the helper tells
-	 * why it gave up, and that reason is shown with the file (#12, Jo).
+	 * Once after 1.2.4.18 (again after 1.2.4.22): PDFs that could not be read are read again – damaged
+	 * ones are now read from a repaired copy, and a reason is shown with the file (#12, Jo).
 	 */
 	private function retryStoppedPdfsOnce(): void {
-		$key = 'pdf_retry_stopped_124_18';
+		// 1.2.4.22: also PDFs that failed with another reason of the PDF library ("Missing catalog.", read
+		// in the web request before 1.2.4.18) – not those too big or too heavy, they would only fail again
+		$key = 'pdf_retry_failed_124_22';
 		if ($this->config->getAppValue('fundus', $key, '') === '1') {
 			return;
 		}
 		$this->config->setAppValue('fundus', $key, '1');
-		$rows = array_values(array_filter($this->store->unreadDocs(), static fn (array $r): bool => str_contains((string)$r['note'], 'reader stopped')));
+		$rows = array_values(array_filter($this->store->unreadDocs(), static fn (array $r): bool => $r['status'] === IndexStore::STATUS_FAILED
+			&& str_ends_with(strtolower($r['path']), '.pdf')
+			&& !preg_match('/memory|too (large|big|complex|heavy)|time ?out|timed out/i', (string)$r['note'])));
 		if ($rows === []) {
 			return;
 		}
@@ -843,7 +847,7 @@ class Indexer {
 			$this->queue->enqueue($r['owner'], $r['file_id']);
 		}
 		$this->queue->origin = $prev;
-		$this->logger->info('Fundus: ' . count($rows) . ' PDFs whose reader stopped queued again');
+		$this->logger->info('Fundus: ' . count($rows) . ' unreadable PDFs queued again');
 	}
 
 	private function retryPdfsOnce(): void {

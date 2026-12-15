@@ -155,6 +155,24 @@
 	const viewer = { hit: null, mode: '', seq: 0, pdf: null, pdfTask: null, pdfDl: null, marks: [], prev: [] };
 
 	/** WebDAV address of a file (same sign-in as this page). */
+	/*
+	 * A file fetched from Nextcloud (WebDAV) – the one way for all of them (1.2.4.22, Jo: at the start
+	 * Safari's own "Sign in to cloud.example.com" dialog came up, or the last PDF showed only the loading
+	 * card). With an expired session Nextcloud asked the browser for a password; marked as a request of
+	 * the page (X-Requested-With, as MiniMark does) it does not, it only says 401 – then Fundus signs in
+	 * again itself and asks once more.
+	 */
+	async function davFetch(url, o) {
+		const opts = Object.assign({}, o, { headers: Object.assign({ 'X-Requested-With': 'XMLHttpRequest' }, (o && o.headers) || {}) });
+		let res = await fetch(url, opts);
+		if (res.status === 401) {
+			await signInAgain(async () => {
+				res = await fetch(url, opts);
+			}, () => res);
+		}
+		return res;
+	}
+
 	function davUrl(h) {
 		if (h.url) {
 			return h.url;   // an attachment of a mail (1.1.2.14): fetched through Fundus from the mail server
@@ -346,7 +364,7 @@
 		const ctrl = new AbortController();
 		const t = setTimeout(() => ctrl.abort(), 8000);
 		try {
-			const r = await fetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store', signal: ctrl.signal });
+			const r = await davFetch(url, { method: 'HEAD', credentials: 'include', cache: 'no-store', signal: ctrl.signal });
 			pdfStep('check HTTP ' + r.status);
 			return r.ok ? (r.headers.get('ETag') || '') : null;
 		} catch (e) {
@@ -457,7 +475,7 @@
 					}
 				}
 				try {
-					const r = await fetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
+					const r = await davFetch(url, { credentials: 'include', cache: 'no-store', headers, signal: mine.signal });
 					pdfStep('download HTTP ' + r.status);
 					if (!r.ok) {
 						throw Object.assign(new Error('HTTP ' + r.status), { refused: true });

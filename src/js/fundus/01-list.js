@@ -769,7 +769,7 @@
 			const ctrl = window.AbortController ? new AbortController() : null;
 			const timer = ctrl ? setTimeout(() => ctrl.abort(), 120000) : null;
 			try {
-				return await fetch(url, { method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers: { requesttoken: tok, 'OCS-APIREQUEST': 'true' }, signal: ctrl ? ctrl.signal : undefined });
+				return await fetch(url, { method: 'DELETE', credentials: 'same-origin', cache: 'no-store', headers: { requesttoken: tok, 'OCS-APIREQUEST': 'true', 'X-Requested-With': 'XMLHttpRequest' }, signal: ctrl ? ctrl.signal : undefined });
 			} catch (e) {
 				return { ok: false, status: 0 };
 			} finally {

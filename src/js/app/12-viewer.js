@@ -531,7 +531,7 @@
 			});
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
-			fetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
+			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
 				if (!r.ok) {
 					throw new Error('HTTP ' + r.status);
 				}

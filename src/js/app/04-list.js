@@ -397,7 +397,7 @@
 			try {
 				return await fetch(davUrl(h), {
 					method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
-					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true' },
+					headers: { requesttoken: await csrf(fresh), 'OCS-APIREQUEST': 'true', 'X-Requested-With': 'XMLHttpRequest' },   // no password dialog of the browser (1.2.4.22)
 					signal: ctrl ? ctrl.signal : undefined,
 				});
 			} catch (e) {

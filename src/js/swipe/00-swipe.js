@@ -484,14 +484,18 @@
 	 *  - it went back once: the rest of it (the fingers, the momentum after) does nothing more – it
 	 *    went back a second time from the list behind ("overshooting" into the album)
 	 */
-	const gesture = { t: 0, x: 0, y: 0, spent: false, vertical: false };
+	const gesture = { t: 0, x: 0, y: 0, spent: false, spentAt: 0, vertical: false };
+	const SPENT_HOLD = 1200;   // ms a spent gesture stays spent across pauses (the momentum lasts about that long)
 	function gestureStep(e) {
 		if (e.__fxGesture) {
 			return gesture;   // the same event, seen by another swipe back
 		}
 		e.__fxGesture = true;
 		const now = Date.now();
-		if (now - gesture.t > QUIET) {
+		// a gesture that closed a view stays spent for a while even across a pause: Safari can stall
+		// while the list comes back, and the rest of the momentum then looked like a new gesture – it
+		// opened "Move to the trash" in the row under the pointer (Jo, 1.2.4.22, video)
+		if (now - gesture.t > QUIET && !(gesture.spent && now - gesture.spentAt < SPENT_HOLD)) {
 			gesture.x = 0;
 			gesture.y = 0;
 			gesture.spent = false;
@@ -509,6 +513,20 @@
 
 	// the same gesture for paging in the viewer (1.1.1.8): one swipe turns one page
 	window.FundusGesture = gestureStep;
+	/** The gesture going on (two fingers on a trackpad) has done its part: the rest goes nowhere. */
+	function gestureSpend() {
+		gesture.spent = true;
+		gesture.spentAt = Date.now();
+	}
+	/**
+	 * A Back that came while two fingers were still moving – Safari's own back swipe, not ours: the
+	 * rest of that gesture is spent too (1.2.4.22).
+	 */
+	window.FundusGestureSpend = function () {
+		if (Date.now() - gesture.t < QUIET) {
+			gestureSpend();
+		}
+	};
 
 	window.FundusSwipeBack = function (o) {
 		let acc = 0;
@@ -521,7 +539,7 @@
 				return;
 			}
 			fired = now;
-			gesture.spent = true;   // the rest of this gesture goes nowhere
+			gestureSpend();   // the rest of this gesture goes nowhere
 			o.back();
 			// back() did not close the view (it asks about unsaved changes): back into place
 			setTimeout(() => {

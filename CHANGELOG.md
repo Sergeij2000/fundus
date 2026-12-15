@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.22 — 2026-12-15
+
+- #20 (Jo, Mac, screenshot): at the start Safari's own "Sign in to …" dialog came up, or the PDF open last showed only the loading card. With the session expired, Nextcloud asked the browser for a password for files fetched over WebDAV. All of the app's file requests now go one way (davFetch): marked as requests of the page (X-Requested-With, as MiniMark does), so Nextcloud answers only 401 – then Fundus signs in again itself and asks once more. Also the file delete of the app and the Nextcloud page. Check 'davauth' (new; fails on 1.2.4.21).
+- Swiping back with two fingers from a document to the list (one column) went on into the list – the rest of the momentum opened "Move to the trash" in the row under the pointer (Jo, video). Safari can stall while the list comes back; after the pause the momentum counted as a new gesture. A gesture that closed a view now stays spent across such a pause (1.2 s), and a Back by Safari's own swipe while two fingers move spends it too. Check 'gesturehold' (new; fails on 1.2.4.21).
+- PDFs that could not be read for another reason of the PDF library ("Missing catalog.", read in a web request before 1.2.4.18) are read once more after the update – damaged ones now from a repaired copy.
+
 ## 1.2.4.21 — 2026-12-15
 
 - Measuring aid (Jo, Mac: at the start the PDF open last showed only the loading card; searched and opened, it came at once): opening a PDF writes its steps with their time into the size log (long press on the version line) – start, server check, pdf.js ready, kept or to load, download answer, loaded, read by pdf.js. The server check (HEAD) gives up after 8 s and counts as no network, so a check that never answers cannot hold the PDF any more.
