@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.20 — 2026-12-15
+
+- #11 (Jo: still only "Pilot und Flugzeug" magazines on top; with a typo, "Flugunfalll", the tagged clips came first): "Best match" has a second step – hits with the word as written (name, title, path, contents) come before those sharing only its stem. Tags were not looked at there: English clips tagged "Flugunfall" fell behind every magazine with the word in its text, after 1.2.4.19 had put them first. A tag now counts as the word written. Server check 'tags_first' extended (fails on 1.2.4.19).
+
 ## 1.2.4.19 — 2026-12-15
 
 - #19: a new search term and at once Enter opened the row marked in the old list instead of searching – the field let go of the focus, and the Enter went on to the list's keys. Enter in the search field now only searches. Check 'qenter' (new; fails on 1.2.4.18 on the iPhone).

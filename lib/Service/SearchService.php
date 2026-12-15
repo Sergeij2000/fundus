@@ -1690,7 +1690,9 @@ class SearchService {
 	 * "Best match": hits that contain the words as typed (or longer forms: "Foreigner" →
 	 * "Foreigners") come before hits that only share the word stem ("Foreign"). Name, title
 	 * and path are checked for all hits, the contents for the best LITERAL_CHECK of the rest.
-	 * Within each group the score order stays.
+	 * Within each group the score order stays. A tag counts as written in the file (#11, 1.2.4.20, Jo:
+	 * English clips tagged "Flugunfall" have the word only as a tag – they fell behind every magazine
+	 * with it in the text, though their tag had put them first).
 	 */
 	private function literalFirst(array $hits, array $words): array {
 		$words = array_values(array_filter($words, fn ($w) => strpbrk($w, '*?') === false));
@@ -1708,7 +1710,7 @@ class SearchService {
 		};
 		$open = [];
 		foreach ($hits as $i => $h) {
-			$hits[$i]['_lit'] = $has($h['name'] . "\n" . ($h['title'] ?? '') . "\n" . $h['path']) ? 1 : 0;
+			$hits[$i]['_lit'] = $has($h['name'] . "\n" . ($h['title'] ?? '') . "\n" . $h['path'] . "\n" . implode("\n", (array)($h['tags'] ?? []))) ? 1 : 0;
 			if (!$hits[$i]['_lit'] && count($open) < self::LITERAL_CHECK) {
 				$open[$h['fileId']] = $i;
 			}
