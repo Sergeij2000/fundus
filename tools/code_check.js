@@ -1,0 +1,262 @@
+#!/usr/bin/env node
+/*
+ * Fundus – checks over all source files in src/ (1.2.4.6, stage 3 of the split).
+ *
+ *   node tools/code_check.js             reports findings; exit code 1 if there is one that is not
+ *                                        in the list of known ones (tests/code_check_known.txt)
+ *   node tools/code_check.js --all       lists every finding, known ones too
+ *   node tools/code_check.js --known     writes the current findings as the known ones (only after
+ *                                        they were reported to Jo – old findings are reported, never
+ *                                        silently "repaired")
+ *
+ * What it looks for:
+ *   dup      a name declared twice at the top level of the same delivered script (two parts of
+ *            js/app.js, say) – the later one wins without a word
+ *   unused   a top-level name of a script that nothing else in that script names
+ *   swallow  a comment in the middle of a line that seems to hide code ("x(); // note; y();")
+ *   german   a code comment that is not in English (quotes – Jo's words – do not count)
+ *
+ * Only Node's own modules – no dependencies. A finding is known by file, kind and name or text,
+ * not by its line, so moving code does not make it new.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const SRC = path.join(ROOT, 'src');
+const KNOWN = path.join(ROOT, 'tests', 'code_check_known.txt');
+
+/*
+ * Splits JavaScript into code and comments. Strings, template literals and regular expression
+ * literals count as code but their content is blanked, so that a "//" inside them is not taken
+ * for a comment. Returns per line: { code, comments: [{ text, inline }] }.
+ */
+function scanJs(text) {
+	const lines = text.split('\n').map(() => ({ code: '', comments: [] }));
+	let ln = 0;
+	let i = 0;
+	let last = '';   // last significant code character (decides between division and a regex)
+	const tmpl = [];   // open ${ … } inside template literals: brace depth at their start
+	let depth = 0;
+	const put = (s) => { lines[ln].code += s; };
+	const regexMayStart = () => last === '' || /[(,=:[!&|?{};+\-*%<>~^]/.test(last) || /\b(return|typeof|case|do|else|in|of|void|yield|await)$/.test(lines[ln].code.trimEnd());
+	while (i < text.length) {
+		const c = text[i];
+		const n = text[i + 1];
+		if (c === '\n') {
+			ln++;
+			i++;
+			continue;
+		}
+		if (c === '/' && n === '/') {
+			const end = text.indexOf('\n', i);
+			const body = text.slice(i + 2, end < 0 ? text.length : end);
+			lines[ln].comments.push({ text: body, inline: lines[ln].code.trim() !== '' });
+			i = end < 0 ? text.length : end;
+			continue;
+		}
+		if (c === '/' && n === '*') {
+			const end = text.indexOf('*/', i + 2);
+			const body = text.slice(i + 2, end < 0 ? text.length : end);
+			const inline = lines[ln].code.trim() !== '';
+			body.split('\n').forEach((part, k) => {
+				lines[ln + k].comments.push({ text: part, inline: inline && k === 0, block: true });
+			});
+			ln += body.split('\n').length - 1;
+			i = end < 0 ? text.length : end + 2;
+			continue;
+		}
+		if (c === '"' || c === '\'') {
+			let j = i + 1;
+			while (j < text.length && text[j] !== c && text[j] !== '\n') {
+				j += text[j] === '\\' ? 2 : 1;
+			}
+			put(c + c);
+			last = c;
+			i = j + 1;
+			continue;
+		}
+		if (c === '`' || (c === '}' && tmpl.length && tmpl[tmpl.length - 1] === depth)) {
+			if (c === '}') {
+				tmpl.pop();
+			}
+			let j = i + 1;
+			while (j < text.length && text[j] !== '`' && !(text[j] === '$' && text[j + 1] === '{')) {
+				if (text[j] === '\n') {
+					ln++;
+				}
+				j += text[j] === '\\' ? 2 : 1;
+			}
+			put('``');
+			last = '`';
+			if (text[j] === '$') {
+				tmpl.push(depth);
+				i = j + 2;
+			} else {
+				i = j + 1;
+			}
+			continue;
+		}
+		if (c === '/' && regexMayStart()) {
+			let j = i + 1;
+			let cls = false;
+			while (j < text.length && text[j] !== '\n' && (cls || text[j] !== '/')) {
+				if (text[j] === '\\') {
+					j++;
+				} else if (text[j] === '[') {
+					cls = true;
+				} else if (text[j] === ']') {
+					cls = false;
+				}
+				j++;
+			}
+			j++;
+			while (/[a-z]/.test(text[j] || '')) {
+				j++;
+			}
+			put('/r/');
+			last = '/';
+			i = j;
+			continue;
+		}
+		if (c === '{') {
+			depth++;
+		} else if (c === '}') {
+			depth--;
+		}
+		put(c);
+		if (!/\s/.test(c)) {
+			last = c;
+		}
+		i++;
+	}
+	return lines;
+}
+
+/** Comments of a CSS file, per line. */
+function scanCss(text) {
+	const lines = text.split('\n').map(() => ({ code: '', comments: [] }));
+	let ln = 0;
+	let i = 0;
+	while (i < text.length) {
+		if (text[i] === '\n') {
+			ln++;
+			i++;
+		} else if (text[i] === '/' && text[i + 1] === '*') {
+			const end = text.indexOf('*/', i + 2);
+			const body = text.slice(i + 2, end < 0 ? text.length : end);
+			body.split('\n').forEach((part, k) => lines[ln + k].comments.push({ text: part, block: true }));
+			ln += body.split('\n').length - 1;
+			i = end < 0 ? text.length : end + 2;
+		} else {
+			lines[ln].code += text[i];
+			i++;
+		}
+	}
+	return lines;
+}
+
+// German in a comment: umlauts or common German words – after Jo's quoted words are taken out
+const GERMAN = /[äöüÄÖÜß]|\b(und|oder|nicht|wird|werden|wenn|dann|auch|noch|bei|beim|für|mit|ohne|ist|sind|der|die|das|dem|den|des|ein|eine|einen|einem|nur|schon|immer|hier|dort|sonst|weil|damit|soll|muss|kann|nach|vor|über|unter|zum|zur|Datei|Liste|Knopf|Seite)\b/;
+function withoutQuotes(s) {
+	return s
+		.replace(/„[^“]*“/g, '')
+		.replace(/"[^"]*"/g, '')
+		.replace(/“[^”]*”/g, '')
+		.replace(/'[^']*'/g, '')
+		.replace(/«[^»]*»/g, '')
+		.replace(/\([^)]*Jo[^)]*\)/g, '');
+}
+// code hidden behind an inline comment: a statement end followed by more code
+const SWALLOW = /;\s*(const|let|var|if|for|while|return|function)\b|;\s*[A-Za-z_$][\w$.]*\s*(=[^=]|\()|^\s*\}\s*(else|catch|finally)?\s*[({]?\s*$/;
+
+function* parts(kind) {
+	const base = path.join(SRC, kind);
+	if (!fs.existsSync(base)) {
+		return;
+	}
+	for (const out of fs.readdirSync(base).sort()) {
+		const dir = path.join(base, out);
+		if (!fs.statSync(dir).isDirectory()) {
+			continue;
+		}
+		const files = fs.readdirSync(dir).filter((f) => /^\d\d-/.test(f)).sort();
+		yield { out, files: files.map((f) => ({ name: kind + '/' + out + '/' + f, text: fs.readFileSync(path.join(dir, f), 'utf8') })) };
+	}
+}
+
+function check() {
+	const found = [];
+	const add = (file, line, kind, key, what) => found.push({ file, line, kind, key: file.split('/').slice(0, 2).join('/') + ' | ' + kind + ' | ' + key, what });
+	for (const { out, files } of parts('js')) {
+		// top-level names of this delivered script: one tab in (inside its outer function) or none
+		const decl = new Map();
+		const scanned = files.map((f) => ({ f, lines: scanJs(f.text) }));
+		// the top level: one tab in when the script wraps itself in a function, else the left edge
+		const all = scanned.map(({ lines }) => lines.map((l) => l.code).join('\n')).join('\n');
+		const top = /^\s*(?:'use strict';\s*)?(?:\(function\b|\(\(\)\s*=>|\(async\b|!function\b)/.test(all) ? '\t' : '';
+		for (const { f, lines } of scanned) {
+			lines.forEach((l, k) => {
+				const m = new RegExp('^' + top + '(?:async\\s+)?(?:function\\s*\\*?\\s*([A-Za-z_$][\\w$]*)|(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=)').exec(l.code);
+				if (m && k > 0) {
+					const name = m[1] || m[2];
+					if (decl.has(name)) {
+						const p = decl.get(name);
+						add(f.name, k + 1, 'dup', name, '"' + name + '" is declared again (first in ' + p.file + ':' + p.line + ')');
+					} else {
+						decl.set(name, { file: f.name, line: k + 1 });
+					}
+				}
+				for (const c of l.comments) {
+					if (c.inline && !c.block && SWALLOW.test(c.text)) {
+						add(f.name, k + 1, 'swallow', c.text.trim().slice(0, 60), 'a comment that seems to hide code: //' + c.text.trim().slice(0, 80));
+					}
+					const t = withoutQuotes(c.text);
+					if (GERMAN.test(t) && !/^@@/.test(c.text.trim())) {
+						add(f.name, k + 1, 'german', c.text.trim().slice(0, 60), 'comment not in English: ' + c.text.trim().slice(0, 90));
+					}
+				}
+			});
+		}
+		const code = all;
+		for (const [name, p] of decl) {
+			const uses = (code.match(new RegExp('(^|[^\\w$.])' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
+			if (uses < 2) {
+				add(p.file, p.line, 'unused', name, '"' + name + '" is never used in js/' + out + '.js');
+			}
+		}
+	}
+	for (const { files } of parts('css')) {
+		for (const f of files) {
+			scanCss(f.text).forEach((l, k) => {
+				for (const c of l.comments) {
+					const t = withoutQuotes(c.text);
+					if (GERMAN.test(t) && !/^@@/.test(c.text.trim())) {
+						add(f.name, k + 1, 'german', c.text.trim().slice(0, 60), 'comment not in English: ' + c.text.trim().slice(0, 90));
+					}
+				}
+			});
+		}
+	}
+	return found;
+}
+
+const found = check();
+const known = new Set(fs.existsSync(KNOWN) ? fs.readFileSync(KNOWN, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')) : []);
+if (process.argv.includes('--known')) {
+	const head = '# Findings of tools/code_check.js reported to Jo and accepted for now (one per line: script | kind | name or text).\n'
+		+ '# A new finding makes the check fail; repair it, or report it and add it here with node tools/code_check.js --known.\n';
+	fs.writeFileSync(KNOWN, head + [...new Set(found.map((x) => x.key))].sort().join('\n') + '\n');
+	console.log('  ' + found.length + ' findings written as known');
+	process.exit(0);
+}
+const all = process.argv.includes('--all');
+const fresh = found.filter((x) => !known.has(x.key));
+for (const x of (all ? found : fresh)) {
+	console.log('  ' + (known.has(x.key) ? 'known ' : 'NEW   ') + x.kind.padEnd(8) + x.file + ':' + x.line + '  ' + x.what);
+}
+const by = {};
+found.forEach((x) => { by[x.kind] = (by[x.kind] || 0) + 1; });
+console.log('  ' + found.length + ' findings (' + Object.entries(by).map(([k, v]) => k + ' ' + v).join(', ') + '), ' + fresh.length + ' new');
+process.exit(fresh.length ? 1 : 0);

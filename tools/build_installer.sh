@@ -52,7 +52,7 @@ mkdir -p "$STAGE/fundus"
 # only what runs on the server (as update_fundus.sh: notes, build and Mac tools stay at home)
 on_server() {
     case "$1" in
-        src/*|tools/build.js|MEMORY/*|*/MEMORY/*|tests/*|docs/*|.github/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/build_installer.sh|tools/repo/*|vendor/*|shortcut/*) return 1 ;;
+        src/*|tools/build.js|tools/code_check.js|MEMORY/*|*/MEMORY/*|tests/*|docs/*|.github/*|tools/update_fundus.sh|tools/install_fundus.sh|tools/make_shortcut.php|tools/publish_fundus.sh|tools/build_installer.sh|tools/repo/*|vendor/*|shortcut/*) return 1 ;;
         */*) return 0 ;;
         *.md|LICENSE) return 1 ;;
     esac

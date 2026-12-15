@@ -55,6 +55,7 @@ say "Fundus v$V_APP"
 # the delivered scripts are built from src/ (1.2.4.1) – never published when they differ from it
 if [ -d "$ROOT/src" ]; then
     node "$ROOT/tools/build.js" --check >/dev/null || die "js/ does not match src/ – run node tools/build.js"
+    node "$ROOT/tools/code_check.js" || die "code check: new findings in src/ (node tools/code_check.js)"
 fi
 
 # --- store versions only after the checks (1.2.0.2, Jo: a regression in a main function must never reach

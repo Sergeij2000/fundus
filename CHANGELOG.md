@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.6 — 2026-12-15
+
+- Checks over the sources (stage 3 of the split, Jo): `node tools/code_check.js` looks for a name declared twice at the top of the same script, top-level names nothing uses, comments in the middle of a line that seem to hide code, and comments not in English (CSS too). Findings already reported are listed in tests/code_check_known.txt; a new one stops publishing and the store checks. Found and only reported, not changed: two names nothing uses (FH_SHOW in the app, mmVersionLabel on the Nextcloud page). Nothing changes in the app.
+
 ## 1.2.4.5 — 2026-12-15
 
 - Style sheets split into small files like the scripts (stage 2, Jo): src/css/<name>/NN-part.css → `node tools/build.js` → the same css/app.css, css/fundus.css and css/admin.css as before, byte for byte – nothing changes in the app.
