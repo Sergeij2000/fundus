@@ -259,10 +259,19 @@
 			split.on = want;
 			const open = !$('fa-viewer').hidden;
 			if (want) {
-				// the viewer's step in the history was taken in one column: it is not ours now
+				// the viewer's step in the history was taken in one column: it is not ours now. Taken back at
+				// once when it is the current step (1.2.4.12, Jo OFFEN #6/#10: kept, it swallowed the next Back
+				// – whichever that was: out of a folder or album opened after turning, the first Back did
+				// nothing and only the second went back). Only when something else lies above it, the old way:
+				// the next Back is skipped.
 				if (open && nav.viewer) {
 					nav.viewer = false;
-					nav.stale = true;
+					if (history.state && history.state.fa === 'viewer') {
+						nav.skipPop = true;
+						history.back();
+					} else {
+						nav.stale = true;
+					}
 				}
 			} else {
 				split.max = false;
