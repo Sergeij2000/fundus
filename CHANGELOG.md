@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.15 — 2026-12-15
+
+- "Manage Fundus+" (app and Nextcloud page): under the drag link a button "Download the bookmark file with icon" (Jo: Chrome shows the Fundus icon only on an imported bookmark). The server makes fundus-bookmarklet.html (Netscape bookmark format) on every download from the same code as the drag link – same server address, same sv id, so a new bookmarklet version is in it at once; signed-in users only. The icon is img/pwa/icon-32.png, icon-any-192.png made 32×32 once (pixel-identical to Jo's working file). Below it a short how-to for importing it into Chrome. Help de/en.
+- Checks: server 'bookmark_file' (new), 'plusnochrome' extended.
+
 ## 1.2.4.14 — 2026-12-15
 
 - Holding a list's paging arrow glides to the very start or end like in a document (Jo: it jumped). When the start or end lies outside the part loaded, that part is loaded first, the page is put a screen and a half before it, and then it glides there. Check 'pagewin' (fails on 1.2.4.13).

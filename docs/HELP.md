@@ -200,7 +200,7 @@ You choose a folder – from the list below the field (as with the search field:
 With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under **Manage “Fundus+”** (app: settings menu, puzzle icon ; Nextcloud page: menu). Set up only what you need:
 
 - At the top of the collect dialog it says which account the clip goes into: “Signed in to … as …”. Fundus signs in again silently only as the account last signed in in this browser – never as anybody else.
-- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Behind the collect dialog the Fundus page is dimmed (the share menu too).
+- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. In Chrome it also comes with an icon: “Download the bookmark file with icon” and read the file in with the bookmark manager (Cmd + Option + B) → ⋮ → “Import bookmarks”; then drag “Fundus+” from the folder “Imported” onto the bar. Behind the collect dialog the Fundus page is dimmed (the share menu too).
 - **iOS shortcut on iPhone and iPad**:
   - In Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there.
   - Switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts” and “Allow Sharing Large Amounts of Data”.

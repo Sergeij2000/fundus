@@ -12,6 +12,7 @@ return ['routes' => [
 	['name' => 'page#collectIn', 'url' => '/collect/in', 'verb' => 'POST'],
 	['name' => 'page#collectPage', 'url' => '/collect/page', 'verb' => 'GET'],
 	['name' => 'page#shortcut', 'url' => '/shortcut', 'verb' => 'GET'],
+	['name' => 'page#bookmarkletFile', 'url' => '/bookmarklet', 'verb' => 'GET'],
 	['name' => 'api#search', 'url' => '/api/search', 'verb' => 'GET'],
 	['name' => 'api#status', 'url' => '/api/status', 'verb' => 'GET'],
 	['name' => 'api#rescan', 'url' => '/api/rescan', 'verb' => 'POST'],
