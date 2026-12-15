@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.27 — 2026-12-16
+
+- Fundus never leaves its page by itself any more (Jo, iPad video: with 1.2.4.26 a swipe back in the top list showed Fundus' start screen – the page loaded anew). With nothing on the stack 1.2.4.26 let a Back leave the page in a browser tab, and told a tab from the app by what Safari reports; the iPad, posing as a Mac, did not report the app – the Back left the page and Safari loaded Fundus anew. The same test held back 1.2.4.25's guard, so it had probably never worked on the iPad. Now a Back with nothing on the stack changes nothing, in the app and in a tab alike. The size log notes at the start whether Safari reports the app ("app window: yes/no"). Check 'rootguard' changed (fails on 1.2.4.26).
+
 ## 1.2.4.26 — 2026-12-15
 
 - Back – one door (Jo: "a stack: push on the way in, pop on the way back; an empty stack – no back arrow, no swipe back, the card's own swipe free"). Fundus' own stack alone decides what Back shows: every step deeper (folder, album, a file in one column, a file opened from a file) is on it with the list's place and the entry marked; the back arrow, a swipe, Esc and the browser's/system's Back each take exactly one step off it (navBack). The browser's history is no longer used for the steps: before, every step was one there too, and Safari's own Back (the swipe from the screen's edge, Android's back key) came as a second door – a step swallowed, the album's songs flashing, the page left and Fundus started anew. It keeps only two steps of Fundus: a Back of the browser lands below, Fundus puts its step back at once and takes one step off its stack. Safari's Back right after a swipe of ours (the same finger) – or ours right after its – counts once. With nothing on the stack the app stays; in a browser tab Back leaves the page as ever.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.26';
+	const VERSION = '1.2.4.27';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5442,8 +5442,8 @@
 	 * Safari's own Back – the swipe from the screen's edge – came as a second door: the step swallowed,
 	 * the album's songs flashing, the page left and Fundus started anew). It keeps only two steps of its
 	 * own: one below ("base") and Fundus' ("top"). A Back of the browser lands below, Fundus puts its
-	 * step back at once and takes one step off its stack. In a browser tab a Back with nothing left on
-	 * the stack leaves the page, as ever; in the app (home screen, Dock) Fundus stays.
+	 * step back at once and takes one step off its stack. With nothing left on the stack Fundus stays –
+	 * in the app and in a browser tab alike (1.2.4.27).
 	 */
 	const BACK_TWIN = 700;   // ms: the browser's Back right after one of ours (or ours right after its) is the same Back
 	function topPush() {
@@ -5464,6 +5464,7 @@
 		history.replaceState({ faBase: 1 }, '');
 		topPush();
 		nav.guarded = true;
+		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
 	}
 	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
 	function navBack(how) {
@@ -5507,12 +5508,11 @@
 			return;   // a window opened to collect: its Back goes to the article
 		}
 		// the browser's or the system's Back (or a step a frame left behind): Fundus' step back on top,
-		// and exactly one step off the stack
+		// and exactly one step off the stack. Nothing on it: Fundus stays – also in a browser tab
+		// (1.2.4.27, Jo, iPad video: the iPad, posing as a Mac, did not say it runs as an app; 1.2.4.26
+		// took it for a tab, left the page there, and Safari loaded Fundus anew)
 		topPush();
-		const twin = backTwin('browser');
-		if (!navBack('browser') && !twin && !isAppWindow()) {
-			history.go(-2);   // a browser tab, nothing left: Back leaves the page as ever
-		}
+		navBack('browser');
 	}
 
 	// -------------------------------------------------------- filter chips
