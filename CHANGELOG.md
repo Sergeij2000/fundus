@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.25 — 2026-12-15
+
+- #22 (Jo, iPad videos; the size log of 1.2.4.24 showed "the run before … left normally" right after "back stack 1 to artist"): swiped back out of an album, the screen went black and Fundus started anew – the music stopped, the list from the start. No crash: the swipe from the screen's edge is also Safari's own Back, and at the app's first step it left the page; Safari loaded the page before it, Fundus anew. In the app (home screen, Dock) Fundus now keeps a step below its first one: a Back too many lands there and Fundus stays ("back past the start: stayed in the app" in the size log). In a browser tab Back may leave as ever; a window opened for collecting goes back to its article. Check 'rootguard' (new; fails on 1.2.4.24).
+
 ## 1.2.4.24 — 2026-12-15
 
 - Measuring aid (Jo, iPad video: while albums were swiped back and forth with music playing, the screen went black and Fundus started anew – music stopped, the list from the start; the size log began only after that): the size log is kept on the device as it grows. At the next start it is shown as "the run before" below the current one, marked "left normally" or "ENDED WITHOUT NOTICE (crash or reload)". Every 15 s while the page shows it notes what the page holds (elements, pictures, audio, frames, list rows) – something growing before a crash shows up. Check 'sizelogkeep' (new).

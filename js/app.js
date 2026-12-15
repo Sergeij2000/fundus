@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.24';
+	const VERSION = '1.2.4.25';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5452,7 +5452,34 @@
 		return true;
 	}
 
+	/*
+	 * A step below the app's first one (1.2.4.25, Jo, iPad videos: swiped back out of an album, the
+	 * screen went black and Fundus started anew – the music stopped). The swipe from the screen's edge
+	 * is also Safari's own Back: at the app's first step that Back left the page, and Safari loaded the
+	 * page before it, Fundus anew. Now a Back too many lands on this step and Fundus stays. Only in the
+	 * app (on the home screen / in the Dock); in a browser tab Back may leave as ever, and a window
+	 * opened for collecting goes back to its article.
+	 */
+	function rootGuard() {
+		const q = new URLSearchParams(location.search);
+		if (q.get('back') || q.get('collect') === '1' || q.get('share') || !isAppWindow()) {
+			return;
+		}
+		if (!(history.state && history.state.fa === 'root')) {
+			history.replaceState({ faBase: 1 }, '');
+			history.pushState({ fa: 'root' }, '');
+		}
+	}
+
 	function onPop() {
+		if (history.state && history.state.faBase) {
+			// a Back past the app's first step: stay (see rootGuard)
+			history.pushState({ fa: 'root' }, '');
+			nav.skipPop = false;
+			nav.stale = false;
+			sizeLog('back past the start: stayed in the app');
+			return;
+		}
 		nav.popped = true;   // viewerBack() stops stepping
 		nav.poppedAt = performance.now();   // a list swipe in flight knows the Back came already (1.2.3.28)
 		if (window.FundusGestureSpend) {
@@ -11390,6 +11417,7 @@
 
 	function init() {
 		mmLang();
+		rootGuard();   // first: before anything opened at the start adds a step of its own
 		initPullRefresh();
 		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
 		document.addEventListener('click', (e) => {

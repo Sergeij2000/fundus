@@ -332,6 +332,7 @@
 
 	function init() {
 		mmLang();
+		rootGuard();   // first: before anything opened at the start adds a step of its own
 		initPullRefresh();
 		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
 		document.addEventListener('click', (e) => {
