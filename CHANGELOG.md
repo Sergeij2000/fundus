@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.3 — 2026-12-15
+
+- Collect, Document: "Choose files …" looks like "Choose photos …" (blue frame, Jo) – it was the only source picker still in gold. App and Nextcloud page. Check 'pickbtn' (fails on 1.2.4.2).
+
 ## 1.2.4.2 — 2026-12-15
 
 - A pinch over an HTML mail no longer zooms the whole app (Jo, Mac Safari). The mail's frame ran none of Fundus' own listeners in Safari (a frame without scripts); now it may, while the mail's own scripts stay stopped by the policy at the top of the mail's page (MailService::safeHtml, default-src 'none'), after the server has already taken them out – only for pages built that way, anything else keeps the old frame. The guard is there as soon as the mail's text is, not only after every picture has loaded (that gap was in Chrome too). In Safari this also brings what the frame did elsewhere already: links in the mail open inside the app, the height follows late pictures.

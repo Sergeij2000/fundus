@@ -2351,7 +2351,7 @@
 		// Document: choose files (several possible)
 		const docBox = el('div', 'fx-col-field fx-col-docs');
 		docBox.dataset.f = 'doc';
-		const docBtn = el('button', 'fx-col-pickbtn', tr('Choose files …'));
+		const docBtn = el('button', 'fx-col-pickbtn fx-col-default', tr('Choose files …'));   // a source picker: looks like "Choose photos" (1.2.4.3, Jo)
 		docBtn.type = 'button';
 		const docInput = el('input');
 		docInput.type = 'file';
