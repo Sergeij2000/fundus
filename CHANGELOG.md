@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.14 — 2026-12-15
+
+- Holding a list's paging arrow glides to the very start or end like in a document (Jo: it jumped). When the start or end lies outside the part loaded, that part is loaded first, the page is put a screen and a half before it, and then it glides there. Check 'pagewin' (fails on 1.2.4.13).
+
 ## 1.2.4.13 — 2026-12-15
 
 - One kind of paging arrows for the list and for documents (Jo: the same look and behaviour everywhere – one door, FundusPager in collect.js): ↑ one page up, ↓ one page down, gliding; held: to the very start or end – of the whole list on the server, of the document. A document in the viewer (PDF, text, mail, Markdown in MiniMark) now has both arrows, shown while it is longer than the view – before, one "back to the top" button that showed only after scrolling down. At an end the arrow concerned is switched off. Help de/en. The sheets and dialogs, and the Nextcloud page, follow in the next version.

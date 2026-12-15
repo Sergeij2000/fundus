@@ -586,17 +586,22 @@
 			canDown: () => window.scrollY + window.innerHeight < page.scrollHeight - 8 || st.offset < st.total,
 			page: (dir) => window.FundusGlideBy(null, dir * pageSize()),
 			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
+			// When the start or end is not in the part loaded, that part is loaded first and the page put a
+			// screen and a half before it – then it glides there, as in a document (1.2.4.14, Jo: it jumped)
 			end: async (dir) => {
+				const run = Math.round(window.innerHeight * 1.5);
 				if (dir < 0) {
 					if (st.base > 0) {
 						await winAt(0, 0);
-					} else {
-						window.FundusGlideTop(page);
+						window.scrollTo(0, Math.min(run, page.scrollHeight - window.innerHeight));
 					}
+					window.FundusGlideBy(null, -window.scrollY);   // the page: frame by frame, as paging
 					return;
 				}
 				if (st.offset < st.total) {
 					await winAt(Math.max(0, st.total - 1), 0);
+					const max = page.scrollHeight - window.innerHeight;
+					window.scrollTo(0, Math.max(0, max - run));
 				}
 				window.FundusGlideBy(null, page.scrollHeight - window.innerHeight - window.scrollY);
 			},
