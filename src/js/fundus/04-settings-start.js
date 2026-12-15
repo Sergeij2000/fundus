@@ -176,13 +176,132 @@
 		});
 	}
 
+	/*
+	 * Paging arrows on the Nextcloud page as in the app (1.2.4.16, Jo: one door): the list and MiniMark's
+	 * window. ↑/↓ one page, gliding; held: to the very start or end. The list loads on as it goes – held ↓
+	 * glides on part by part until the server has no more (a wheel, touch or key stops it).
+	 */
+	function pagersSetup(labels) {
+		// MiniMark's window: the text scrolls inside MiniMark's own page
+		const mmPager = window.FundusBoxPager(el.mmFrame, labels, {
+			el: () => window.FundusFrameScroller(mmFrame()),
+			top: (x) => {
+				const many = window.FundusFrameScrolled(mmFrame());
+				(many.length ? many : [x]).forEach((y) => window.FundusGlideTop(y));
+			},
+		});
+		let mmHooked = null;
+		setInterval(() => {
+			if (!mmPager || !el.mm.open) {
+				return;
+			}
+			const x = window.FundusFrameScroller(mmFrame());
+			if (x && x !== mmHooked) {
+				mmHooked = x;
+				x.addEventListener('scroll', mmPager.update, { passive: true });
+			}
+			mmPager.update();
+		}, 700);
+
+		// the list: the element that scrolls the Nextcloud page (its content area, else the page itself)
+		const root = $('fundus');
+		const scroller = () => {
+			for (let n = root.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+				if (n.scrollHeight > n.clientHeight + 8 && /(auto|scroll)/.test(getComputedStyle(n).overflowY)) {
+					return n;
+				}
+			}
+			return null;
+		};
+		const sc = () => scroller() || document.scrollingElement || document.documentElement;
+		const glide = (dy) => window.FundusGlideBy(scroller(), dy);
+		const head = () => root.querySelector('.fundus-head');
+		const more = () => state.offset < state.total && !state.failed;
+		const pageSize = () => {
+			const h = head();
+			return Math.max(120, window.innerHeight - (h ? h.getBoundingClientRect().bottom : 0) - 60);
+		};
+		const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+		const lpager = window.FundusPager({
+			parent: root,
+			cls: 'fx-totop fundus-listpager',
+			labels,
+			visible: () => {
+				const f = el.results.firstElementChild;
+				const s = sc();
+				return !!f && el.results.offsetParent !== null && (s.scrollHeight > s.clientHeight + 8 || more());
+			},
+			canUp: () => sc().scrollTop > 2,
+			canDown: () => { const s = sc(); return s.scrollTop + s.clientHeight < s.scrollHeight - 8 || more(); },
+			page: (dir) => glide(dir * pageSize()),
+			end: async (dir) => {
+				if (dir < 0) {
+					glide(-sc().scrollTop);
+					return;
+				}
+				let stopped = false;
+				const stop = () => {
+					stopped = true;
+				};
+				['wheel', 'touchstart', 'keydown'].forEach((ev) => window.addEventListener(ev, stop, { passive: true, capture: true, once: true }));
+				for (let round = 0; round < 400 && !stopped; round++) {
+					const s = sc();
+					const before = s.scrollHeight;
+					glide(s.scrollHeight - s.clientHeight - s.scrollTop);
+					await wait(480);
+					if (!more()) {
+						break;
+					}
+					// the list loads its next part by itself near the end (FundusList)
+					for (let t = 0; t < 40 && !stopped && sc().scrollHeight === before && more(); t++) {
+						await wait(100);
+					}
+					if (sc().scrollHeight === before) {
+						break;
+					}
+				}
+				['wheel', 'touchstart', 'keydown'].forEach((ev) => window.removeEventListener(ev, stop, { capture: true }));
+				if (!stopped) {
+					const s = sc();
+					glide(s.scrollHeight - s.clientHeight - s.scrollTop);
+				}
+			},
+		});
+		// over the list's top right corner, below the search bar (which stays on top)
+		const place = () => {
+			const r = el.results.getBoundingClientRect();
+			const h = head();
+			const top = Math.max(h ? h.getBoundingClientRect().bottom : 0, r.top) + 12;
+			lpager.place(Math.round(r.right - 44 - 8) + 'px', Math.round(top));
+		};
+		let queued = false;
+		const update = () => {
+			if (queued) {
+				return;
+			}
+			queued = true;
+			requestAnimationFrame(() => {
+				queued = false;
+				lpager.update();
+				if (!lpager.up.hidden) {
+					place();
+				}
+			});
+		};
+		document.addEventListener('scroll', update, { passive: true, capture: true });
+		window.addEventListener('resize', update);
+		new MutationObserver(update).observe(el.results, { childList: true });
+		new MutationObserver(update).observe(root, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+		update();
+	}
+
 	function init() {
 		showVersions();   // at once, not only with the first status
 		softClose();
-		// every dialog body that scrolls a long way (help, Fundus+, collect …): back to the top (1.2.2.1)
-		if (window.FundusToTop) {
-			document.querySelectorAll('dialog.fundus-modal:not(.fundus-mm) .fm-body').forEach((b) => window.FundusToTop(b, tr('Back to the top')));
-		}
+		// every dialog body that scrolls a long way (help, Fundus+, collect, mail …): the paging arrows of
+		// the app (1.2.4.16; before: one "back to the top" button, 1.2.2.1)
+		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
+		document.querySelectorAll('dialog.fundus-modal:not(.fundus-mm) .fm-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 		mmLang();
 		// Cmd/Ctrl+P while MiniMark shows a file prints the file, not the page (js/share.js)
 		if (shareMenu()) {
@@ -357,6 +476,7 @@
 				}
 			},
 		});
+		pagersSetup(pageLabels);
 		$('fundus-mm-pin').innerHTML = window.FundusFav.icons(16);   // the star shared with the app
 		// the favourites store (1.1.1.56), as in the app
 		window.FundusFav.init({

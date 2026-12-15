@@ -462,43 +462,9 @@
 		const box = $('fa-viewer-frame');
 		const page = document.scrollingElement || document.documentElement;
 		// ---- the document in the viewer: PDF, text, mail – and MiniMark, which scrolls inside its own page
-		// found once per MiniMark page and kept (looking through all its elements now and then slowed it)
-		const mmFound = new WeakMap();
-		const mmScroller = () => {
-			if (viewer.mode !== 'md' || box.scrollHeight > box.clientHeight + 8) {
-				return null;
-			}
-			const fr = mmFrame();
-			try {
-				const d = fr && fr.contentDocument;
-				if (!d || !d.body) {
-					return null;
-				}
-				const had = mmFound.get(d);
-				if (had && had.isConnected && had.scrollHeight > had.clientHeight + 8) {
-					return had;
-				}
-				// MiniMark's page is ours (same origin): the element that scrolls the text – the one scrolled
-				// furthest, else the largest that can scroll
-				const all = [d.scrollingElement, ...d.querySelectorAll('body *')].filter((el) => el && el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 120
-					&& (el === d.scrollingElement || /(auto|scroll)/.test(d.defaultView.getComputedStyle(el).overflowY)));
-				all.sort((a, b) => (b.scrollTop - a.scrollTop) || (b.clientHeight - a.clientHeight));
-				if (all[0]) {
-					mmFound.set(d, all[0]);
-				}
-				return all[0] || null;
-			} catch (e) {
-				return null;
-			}
-		};
-		const mmScrolled = () => {
-			try {
-				const d = mmFrame().contentDocument;
-				return [d.scrollingElement, ...d.querySelectorAll('body *')].filter((x) => x && x.scrollTop > 0);
-			} catch (e) {
-				return [];
-			}
-		};
+		// the element scrolling MiniMark's text: one way for app and Nextcloud page (js/collect.js, 1.2.4.16)
+		const mmScroller = () => (viewer.mode !== 'md' || box.scrollHeight > box.clientHeight + 8 ? null : window.FundusFrameScroller(mmFrame()));
+		const mmScrolled = () => window.FundusFrameScrolled(mmFrame());
 		const docEl = () => mmScroller() || box;
 		const docLong = (el) => el.scrollHeight > el.clientHeight + 8;
 		const vpager = window.FundusPager({
@@ -518,7 +484,7 @@
 					const many = el !== box ? mmScrolled() : [];
 					(many.length ? many : [el]).forEach((x) => window.FundusGlideTop(x));
 				} else {
-					window.FundusGlideBy(el, el.scrollHeight - el.clientHeight - el.scrollTop);
+					window.FundusGlideEnd(el);
 				}
 			},
 		});
@@ -550,8 +516,9 @@
 			}
 			vupdate();
 		}, 700);
-		// every sheet that scrolls a long way (help, filter, settings, Fundus+, collect …): the same button
-		document.querySelectorAll('.fa-sheet-body').forEach((b) => window.FundusToTop(b, tr('Back to the top')));
+		// every sheet that scrolls a long way (help, filter, settings, Fundus+, collect …): the same arrows (1.2.4.16)
+		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
+		document.querySelectorAll('.fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 
 		// ---- the list: over its top right corner, below the head – left of the A–Z bar when that shows
 		const lbtn = $('fa-listtop');

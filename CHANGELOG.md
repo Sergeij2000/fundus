@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.16 — 2026-12-15
+
+- The paging arrows everywhere (Jo: one door): every sheet and dialog that scrolls a long way – help, filter, settings, collect, Fundus+, mail – in the app and on the Nextcloud page, and on the Nextcloud page also its list and MiniMark's window, now have the same two arrows as the app's list and documents (FundusBoxPager in collect.js; the single "back to the top" button FundusToTop is gone). A tap one page, held to the very start or end. On the Nextcloud page holding ↓ in the list loads on part by part and glides on to the server's end (a wheel, touch or key stops it).
+- Holding ↓ follows when the content grows on the way (pictures loading in the help, pages drawn) – FundusGlideEnd, also in the viewer.
+- MiniMark in reading mode held a note at its start until the reader scrolled in it himself: the arrows did nothing in a note just opened (also in the app's viewer). An arrow now counts as the reader taking over.
+- MiniMark's scrolling element is found by one helper for app and Nextcloud page (FundusFrameScroller).
+- Help de/en. Check 'sheetpager' (new).
+
 ## 1.2.4.15 — 2026-12-15
 
 - "Manage Fundus+" (app and Nextcloud page): under the drag link a button "Download the bookmark file with icon" (Jo: Chrome shows the Fundus icon only on an imported bookmark). The server makes fundus-bookmarklet.html (Netscape bookmark format) on every download from the same code as the drag link – same server address, same sv id, so a new bookmarklet version is in it at once; signed-in users only. The icon is img/pwa/icon-32.png, icon-any-192.png made 32×32 once (pixel-identical to Jo's working file). Below it a short how-to for importing it into Chrome. Help de/en.

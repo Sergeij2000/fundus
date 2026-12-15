@@ -299,6 +299,8 @@ body[data-themes*="dark"] .fx-shot-dark { display: block !important; }
 	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .fx-totop:hover { background: rgba(60, 64, 67, .9); }
 .fx-totop[hidden] { display: none; }
+/* the list's paging arrows: fixed over the list's top right corner, placed by the script (1.2.4.16) */
+#fundus .fx-totop.fundus-listpager { position: fixed; right: auto; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
 

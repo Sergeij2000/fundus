@@ -367,41 +367,6 @@
 		};
 		requestAnimationFrame(step);
 	}
-	window.FundusToTop = function (box, label) {
-		if (!box || box.dataset.totop === '1') {
-			return;
-		}
-		box.dataset.totop = '1';
-		const host = box.offsetParent || box.parentElement;
-		const btn = document.createElement('button');
-		btn.type = 'button';
-		btn.className = 'fx-totop';
-		btn.hidden = true;
-		if (label) {
-			btn.setAttribute('aria-label', label);
-			btn.title = label;
-		}
-		btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>';
-		box.parentElement.appendChild(btn);
-		const far = () => box.scrollTop > Math.max(300, box.clientHeight * 0.8);
-		const show = () => {
-			const on = far() && box.offsetParent !== null;
-			if (on) {
-				btn.style.top = (box.offsetTop + 12) + 'px';
-			}
-			if (on !== !btn.hidden) {
-				btn.classList.toggle('fx-totop-on', on);
-				btn.hidden = !on;
-			}
-		};
-		box.addEventListener('scroll', show, { passive: true });
-		btn.addEventListener('click', () => {
-			window.FundusGlideTop(box);
-			btn.hidden = true;
-		});
-		void host;
-	};
-
 	/*
 	 * Paging arrows – the one way for everything that scrolls a long way (1.2.4.13, Jo: the same look and
 	 * behaviour everywhere in Fundus – one door): two buttons one under the other,
@@ -465,6 +430,102 @@
 	};
 
 	/*
+	 * The element that scrolls the text inside a MiniMark frame (its page is ours, same origin): the one
+	 * scrolled furthest, else the largest that can scroll. Found once per page and kept – looking through
+	 * all its elements now and then slowed MiniMark (1.2.4.13). null: nothing in it scrolls.
+	 */
+	const frameFound = new WeakMap();
+	window.FundusFrameScroller = function (fr) {
+		try {
+			const d = fr && fr.contentDocument;
+			if (!d || !d.body) {
+				return null;
+			}
+			const had = frameFound.get(d);
+			if (had && had.isConnected && had.scrollHeight > had.clientHeight + 8) {
+				return had;
+			}
+			const all = [d.scrollingElement, ...d.querySelectorAll('body *')].filter((el) => el && el.scrollHeight > el.clientHeight + 8 && el.clientHeight > 120
+				&& (el === d.scrollingElement || /(auto|scroll)/.test(d.defaultView.getComputedStyle(el).overflowY)));
+			all.sort((a, b) => (b.scrollTop - a.scrollTop) || (b.clientHeight - a.clientHeight));
+			if (all[0]) {
+				frameFound.set(d, all[0]);
+			}
+			return all[0] || null;
+		} catch (e) {
+			return null;
+		}
+	};
+	/** Everything scrolled inside a MiniMark frame: glides back together (1.2.2.7). */
+	window.FundusFrameScrolled = function (fr) {
+		try {
+			const d = fr.contentDocument;
+			return [d.scrollingElement, ...d.querySelectorAll('body *')].filter((x) => x && x.scrollTop > 0);
+		} catch (e) {
+			return [];
+		}
+	};
+
+	/*
+	 * Paging arrows for a box that scrolls a long way – every sheet and dialog (1.2.4.16, Jo: the same
+	 * arrows everywhere, one door). Before: one "back to the top" button (FundusToTop, 1.2.2.1).
+	 * The arrows sit over the box's top right corner. opt (all optional): el() the element that really
+	 * scrolls (a MiniMark frame's text), top() what holding ↑ does. → { update }
+	 */
+	window.FundusBoxPager = function (box, labels, opt) {
+		if (!box || box.dataset.pager === '1') {
+			return null;
+		}
+		box.dataset.pager = '1';
+		opt = opt || {};
+		const el = () => (opt.el && opt.el()) || box;
+		const shown = () => box.getClientRects().length > 0;
+		const pager = window.FundusPager({
+			parent: box.parentElement,
+			labels,
+			visible: () => shown() && el().scrollHeight > el().clientHeight + 8,
+			canUp: () => el().scrollTop > 2,
+			canDown: () => { const x = el(); return x.scrollTop + x.clientHeight < x.scrollHeight - 2; },
+			page: (dir) => { const x = el(); window.FundusGlideBy(x, dir * Math.max(120, x.clientHeight - 60)); },
+			end: (dir) => {
+				const x = el();
+				if (dir < 0) {
+					if (opt.top) {
+						opt.top(x);
+					} else {
+						window.FundusGlideTop(x);
+					}
+				} else {
+					window.FundusGlideEnd(x);
+				}
+			},
+		});
+		const update = () => {
+			if (shown()) {
+				pager.place('', box.offsetTop + 12);
+			}
+			pager.update();
+		};
+		let queued = false;
+		const soon = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(() => {
+					queued = false;
+					update();
+				});
+			}
+		};
+		box.addEventListener('scroll', pager.update, { passive: true });
+		// opening (size from nothing), new content, a wider window
+		if (window.ResizeObserver) {
+			new ResizeObserver(soon).observe(box);
+		}
+		new MutationObserver(soon).observe(box, { childList: true, subtree: true });
+		return { update };
+	};
+
+	/*
 	 * A glide by dy (el: a scrolling box, null: the page) – step by step relative to where it is, so that
 	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
 	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
@@ -473,6 +534,16 @@
 	window.FundusGlideBy = function (el, dy) {
 		if (Math.abs(dy) < 2) {
 			return;
+		}
+		// inside a MiniMark frame: MiniMark holds the start of a note in reading mode until the reader
+		// scrolls himself (a wheel, touch or key in its page) – an arrow of Fundus counts as that (1.2.4.16)
+		if (el && el.ownerDocument !== document) {
+			try {
+				const W = el.ownerDocument.defaultView;
+				el.dispatchEvent(new W.WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
+			} catch (e) {
+				// an old browser without WheelEvent: the glide alone
+			}
 		}
 		const touch = el && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
 		if (touch) {
@@ -493,7 +564,10 @@
 		const T = 420;
 		let went = 0;
 		let raf = 0;
-		const stop = () => {
+		const stop = (e) => {
+			if (e && e.isTrusted === false) {
+				return;   // a take-over wheel of a later glide, not the reader
+			}
 			cancelAnimationFrame(raf);
 			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop));
 		};
@@ -511,6 +585,34 @@
 			}
 		};
 		raf = requestAnimationFrame(step);
+	};
+
+	/*
+	 * A glide to the very end of el (null: the page) that follows when the content grows on the way –
+	 * pictures loading, pages drawn (1.2.4.16). A wheel, touch or key stops it.
+	 */
+	window.FundusGlideEnd = function (el) {
+		const x = () => el || document.scrollingElement || document.documentElement;
+		const left = () => x().scrollHeight - x().clientHeight - x().scrollTop;
+		const on = el ? (el.ownerDocument.defaultView || window) : window;
+		let stopped = false;
+		const stop = (e) => {
+			if (e.isTrusted) {   // not the take-over wheel of FundusGlideBy
+				stopped = true;
+			}
+		};
+		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true, capture: true }));
+		let round = 0;
+		const go = () => {
+			if (!stopped && round++ < 8 && left() > 2) {
+				window.FundusGlideBy(el, left());
+				setTimeout(go, 520);
+				return;
+			}
+			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop, { capture: true }));
+		};
+		window.FundusGlideBy(el, left());
+		setTimeout(go, 520);
 	};
 
 	/*
