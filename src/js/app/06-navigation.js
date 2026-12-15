@@ -11,7 +11,6 @@
 			// One step deeper: the current view goes on the back stack. An album opens like a folder
 			// (1.1.0.73): its songs in their order on the album.
 			navPush();
-			history.pushState({ fa: 'folder' }, '');
 			if (h.type === 'album') {
 				f.album = h.album.key;
 				f.albumName = h.name;
@@ -572,7 +571,8 @@
 	 * Back: entering a folder and opening a file are steps the back button (in the header,
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
-	const nav = { stack: [], pos: [], snap: [], viewer: false, skipPop: false, stale: false };
+	// the back stack (Back – one door, 1.2.4.26: navBack); viewer: the open file is a step of it (one column)
+	const nav = { stack: [], pos: [], snap: [], viewer: false, topN: 0, guarded: false, lastBack: 0, lastBackHow: '' };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A

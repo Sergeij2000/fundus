@@ -740,7 +740,6 @@
 		sizeLog('music home' + (listOnly === true ? ' (player tap)' : '') + (key(f) !== key(music.f) ? ' to ' + (music.f.albumName || music.f.q || music.f.afield || 'list') : ' (list already shown)') + ' stack ' + nav.stack.length);
 		if (key(f) !== key(music.f)) {
 			navPush();
-			history.pushState({ fa: 'folder' }, '');
 			Object.assign(f, music.f);
 			$('fa-q').value = f.q || '';
 			qClearUi();
@@ -984,73 +983,85 @@
 	}
 
 	/*
-	 * A step below the app's first one (1.2.4.25, Jo, iPad videos: swiped back out of an album, the
-	 * screen went black and Fundus started anew – the music stopped). The swipe from the screen's edge
-	 * is also Safari's own Back: at the app's first step that Back left the page, and Safari loaded the
-	 * page before it, Fundus anew. Now a Back too many lands on this step and Fundus stays. Only in the
-	 * app (on the home screen / in the Dock); in a browser tab Back may leave as ever, and a window
-	 * opened for collecting goes back to its article.
+	 * Back – one door (1.2.4.26, Jo): Fundus' own stack decides, nothing else. Every step deeper (a folder,
+	 * an album, a file in one column, a file opened from a file) is on it with the list's place and the
+	 * entry marked; Back – the arrow, a swipe, Esc, the browser's or the system's Back – takes exactly one
+	 * step off it and shows what that step holds. An empty stack: no back arrow, no swipe back, the
+	 * list's own swipes (trash, spam) are free.
+	 * The browser's history is not used for the steps any more (before, every step was one there too, and
+	 * Safari's own Back – the swipe from the screen's edge – came as a second door: the step swallowed,
+	 * the album's songs flashing, the page left and Fundus started anew). It keeps only two steps of its
+	 * own: one below ("base") and Fundus' ("top"). A Back of the browser lands below, Fundus puts its
+	 * step back at once and takes one step off its stack. In a browser tab a Back with nothing left on
+	 * the stack leaves the page, as ever; in the app (home screen, Dock) Fundus stays.
 	 */
+	const BACK_TWIN = 700;   // ms: the browser's Back right after one of ours (or ours right after its) is the same Back
+	function topPush() {
+		nav.topN = (nav.topN || 0) + 1;
+		history.pushState({ fa: 'top', n: nav.topN }, '');
+	}
+	/** At the start: the two steps of Fundus in the browser's history (not for a window opened to collect). */
 	function rootGuard() {
 		const q = new URLSearchParams(location.search);
-		if (q.get('back') || q.get('collect') === '1' || q.get('share') || !isAppWindow()) {
-			return;
+		if (q.get('back') || q.get('collect') === '1') {
+			return;   // goes back to its article by itself
 		}
-		if (!(history.state && history.state.fa === 'root')) {
-			history.replaceState({ faBase: 1 }, '');
-			history.pushState({ fa: 'root' }, '');
+		try {
+			history.scrollRestoration = 'manual';   // the lists keep their places themselves
+		} catch (e) {
+			// an older browser
 		}
+		history.replaceState({ faBase: 1 }, '');
+		topPush();
+		nav.guarded = true;
 	}
-
-	function onPop() {
-		if (history.state && history.state.faBase) {
-			// a Back past the app's first step: stay (see rootGuard)
-			history.pushState({ fa: 'root' }, '');
-			nav.skipPop = false;
-			nav.stale = false;
-			sizeLog('back past the start: stayed in the app');
-			return;
+	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
+	function navBack(how) {
+		const now = performance.now();
+		if (nav.lastBack && now - nav.lastBack < BACK_TWIN && (how === 'browser') !== (nav.lastBackHow === 'browser')) {
+			sizeLog('back (' + how + ') right after ' + nav.lastBackHow + ': the same Back');
+			return true;
 		}
-		nav.popped = true;   // viewerBack() stops stepping
-		nav.poppedAt = performance.now();   // a list swipe in flight knows the Back came already (1.2.3.28)
+		nav.lastBack = now;
+		nav.lastBackHow = how;
 		if (window.FundusGestureSpend) {
-			window.FundusGestureSpend();   // a Back by Safari's own swipe: the rest of the two fingers goes nowhere (1.2.4.22)
+			window.FundusGestureSpend();   // the rest of the two fingers goes nowhere (1.2.4.22)
 		}
-		// a list held out of sight by a swipe comes back if this Back does not go to the list before
-		const held = !(nav.stack.length && !nav.skipPop && !nav.stale && !nav.viewer);
-		if (held) {
-			listLeaveEnd();
-		}
-		// measuring aid (1.2.3.10, Jo: a Back out of an album went first to the playing album's songs)
-		sizeLog('back' + (nav.skipPop ? ' skip' : '') + (nav.stale ? ' stale' : '') + (nav.viewer ? ' viewer' : '') + ' stack ' + nav.stack.length
-			+ (nav.stack.length ? ' to ' + (nav.stack[nav.stack.length - 1].albumName || nav.stack[nav.stack.length - 1].q || nav.stack[nav.stack.length - 1].afield || 'list') + (nav.snap[nav.snap.length - 1] ? ' (kept)' : ' (load)') : ''));
-		if (nav.skipPop) {
-			nav.skipPop = false;
-			return;
-		}
-		// the viewer's step from one column, left over in two (1.1.2.32) – but never while the viewer is
-		// being closed by Back: that Back is the user's and closes it (1.2.2.10)
-		if (nav.stale && !(nav.viewer && $('fa-viewer').classList.contains('fa-viewer-leaving'))) {
-			nav.stale = false;
-			return;
-		}
-		if (nav.viewer) {
-			if (viewerDirty()) {
-				history.pushState({ fa: 'viewer' }, '');   // stay; ask first – or wait for a save under way
-				afterSave(() => history.back());
-				return;
-			}
-			if (viewer.prev.length) {
-				viewerStepBack();   // back to the file this one was opened from, at its place
-				return;
-			}
-			nav.viewer = false;
-			closeViewerNow();
-			return;
+		if (nav.viewer && !$('fa-viewer').hidden) {
+			sizeLog('back (' + how + '): the file' + (viewer.prev.length ? ' – to the one before' : ''));
+			viewer.byUser = true;
+			closeViewer();   // asks first with unsaved changes; a file opened from this one comes back
+			return true;
 		}
 		if (nav.stack.length) {
+			const to = nav.stack[nav.stack.length - 1];
+			sizeLog('back (' + how + ') stack ' + nav.stack.length + ' to ' + (to.albumName || to.q || to.afield || to.folder || 'list') + (nav.snap[nav.snap.length - 1] ? ' (kept)' : ' (load)'));
 			backProbe();
 			restore(nav.stack.pop(), nav.pos.pop(), nav.snap.pop());
+			return true;
+		}
+		listLeaveEnd();   // a list held out of sight by a swipe comes back
+		sizeLog('back (' + how + '): nothing below');
+		return false;
+	}
+	/** Our Back would be the twin of the browser's just before (the same swipe): checked before a swipe holds the list. */
+	function backTwin(how) {
+		return !!nav.lastBack && performance.now() - nav.lastBack < BACK_TWIN && (how === 'browser') !== (nav.lastBackHow === 'browser');
+	}
+	function onPop() {
+		const s = history.state || {};
+		if (s.fa === 'top' && s.n === nav.topN) {
+			return;   // a frame's own step (Office, a Nextcloud page) – nothing of Fundus'
+		}
+		if (!nav.guarded) {
+			return;   // a window opened to collect: its Back goes to the article
+		}
+		// the browser's or the system's Back (or a step a frame left behind): Fundus' step back on top,
+		// and exactly one step off the stack
+		topPush();
+		const twin = backTwin('browser');
+		if (!navBack('browser') && !twin && !isAppWindow()) {
+			history.go(-2);   // a browser tab, nothing left: Back leaves the page as ever
 		}
 	}
 

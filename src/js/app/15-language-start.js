@@ -454,7 +454,6 @@
 			nav.stack.push({ ...f, album: '', albumName: '' });
 			nav.pos.push(null);
 			nav.snap.push(null);
-			history.pushState({ fa: 'folder' }, '');
 			updateBack();
 		}
 		// Last search term and filters come back when the app is opened again.
@@ -719,7 +718,7 @@
 				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
 				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
-				back: () => (isSplit() ? closeViewer() : ((viewer.byUser = true), history.back())),   // as the back arrow: asks first with unsaved changes
+				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
@@ -737,14 +736,13 @@
 				// the swipe – Safari's swipe from the screen's edge, the same finger – is back already: then the
 				// list is neither held (nothing would show it again) nor sent back a second time
 				back: () => {
-					const t0 = performance.now();
 					listBack.leave(() => {
-						if (nav.poppedAt > t0 - 600) {
-							sizeLog('swipe: back came on its own – list not held');
+						if (backTwin('swipe')) {
+							sizeLog('swipe: the browser\'s Back came already – list not held');
 							return;
 						}
 						listHold();
-						history.back();
+						navBack('swipe');
 					});
 				},
 			});
@@ -1296,14 +1294,10 @@
 				fn({ value: $('fa-ask-input').value.trim(), checked: $('fa-ask-check').checked });
 				return;
 			}
-			if (nav.viewer) {
-				nav.viewer = false;
-				nav.skipPop = true;
-				history.back();
-			}
+			nav.viewer = false;
 			closeViewerNow();
 		});
-		$('fa-back').addEventListener('click', () => history.back());
+		$('fa-back').addEventListener('click', () => navBack('arrow'));
 		window.addEventListener('popstate', onPop);
 
 		// The keyboard – one place deciding what a key does now, in this order (1.1.0.42; before,

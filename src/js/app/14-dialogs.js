@@ -61,11 +61,7 @@
 			g.hidden = false;
 			return;
 		}
-		if (nav.viewer) {
-			nav.viewer = false;
-			nav.skipPop = true;
-			history.back();
-		}
+		nav.viewer = false;
 		closeViewerNow();
 		toast(tr('“{name}” was deleted.', { name: h.name }));
 	}
@@ -151,60 +147,33 @@
 	 * whatever steps it left.
 	 */
 	/*
-	 * Leaving the viewer – one door for every kind of file and every way (arrow, Esc, Back of the
-	 * browser through closeViewer) (1.1.0.41):
+	 * Leaving the viewer – one door for every kind of file and every way (arrow, Esc, swipe, the browser's
+	 * Back – all through navBack and closeViewer) (1.1.0.41):
 	 *  1. the view slides out with its live content (picture, PDF, MiniMark, Office …);
-	 *  2. once it is out of sight: what the frame left behind is cleared (Office's frame goes, its
-	 *     own steps in the browser's history would otherwise be walked by Back);
-	 *  3. Back, step by step, until Fundus' own step is reached (its popstate comes; counting the
-	 *     steps by history.length went too far after Office's menu had gone forth and back, 1.1.0.39).
-	 * Back to a file this one was opened from: no sliding out, that file comes back instead.
+	 *  2. once it is out of sight it is closed – or the file this one was opened from comes back instead.
+	 * Since 1.2.4.26 no Back through the browser's history any more (before, Fundus stepped back through
+	 * it, past the steps a frame such as Office's had added; the stack alone decides now).
 	 */
 	function viewerBack() {
 		const fr = $('fa-viewer-frame').querySelector('iframe');
-		const office = fr && viewer.mode === 'office';
-		const steps = () => {
-			if (office) {
+		const done = () => {
+			if (fr && viewer.mode === 'office') {
 				fr.remove();
 			}
-			/*
-			 * While stepping back the browser must not put the list where it was when the file was
-			 * opened (1.1.0.43): the steps come after the view has slid out (and a frame's own steps
-			 * take a moment more) – the list jumped back to the entry just left, also when it had been
-			 * scrolled on by hand meanwhile (Jo: long Markdown files). Its own setting again after.
-			 */
-			try {
-				history.scrollRestoration = 'manual';
-				clearTimeout(nav.restoreT);
-				nav.restoreT = setTimeout(() => {
-					history.scrollRestoration = 'auto';
-				}, 3000);
-			} catch (e) {
-				// an older browser: as before
+			if (viewer.prev.length) {
+				viewerStepBack();   // back to the file this one was opened from, at its place
+				return;
 			}
-			nav.popped = false;
-			let tries = 0;
-			const step = () => {
-				history.back();
-				setTimeout(() => {
-					if (!nav.popped && nav.viewer && history.state && history.state.fa === 'viewer') {
-						if (++tries < 12) {
-							step();   // that Back only went through the frame's own steps
-						} else {
-							closeViewerNow();   // never stays out of sight and open
-						}
-					}
-				}, 120);
-			};
-			step();
+			nav.viewer = false;
+			closeViewerNow();
 		};
 		if (viewer.prev.length) {
-			steps();
+			done();
 			return;
 		}
 		const out = () => {
 			$('fa-viewer').classList.add('fa-viewer-leaving');   // out of sight until closeViewerNow
-			steps();
+			done();
 		};
 		if (swipeBack && !$('fa-viewer').hidden) {
 			swipeBack.leave(out);
@@ -241,7 +210,7 @@
 			return;
 		}
 		if (nav.viewer) {
-			viewerBack();   // onPop closes it
+			viewerBack();
 		} else {
 			closeViewerNow();
 		}

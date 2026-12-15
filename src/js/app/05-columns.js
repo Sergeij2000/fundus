@@ -309,35 +309,16 @@
 			split.on = want;
 			const open = !$('fa-viewer').hidden;
 			if (want) {
-				// the viewer's step in the history was taken in one column: it is not ours now. Taken back at
-				// once when it is the current step (1.2.4.12, Jo OFFEN #6/#10: kept, it swallowed the next Back
-				// – whichever that was: out of a folder or album opened after turning, the first Back did
-				// nothing and only the second went back). Only when something else lies above it, the old way:
-				// the next Back is skipped.
-				if (open && nav.viewer) {
+				// two columns: the open file is no step of the back stack – Back belongs to the list (1.2.4.26:
+				// only the stack, no step of the browser's history to take back or skip any more)
+				if (open) {
 					nav.viewer = false;
-					if (history.state && history.state.fa === 'viewer') {
-						nav.skipPop = true;
-						history.back();
-					} else {
-						nav.stale = true;
-					}
 				}
 			} else {
 				split.max = false;
+				// one column: Back closes the open file again
 				if (open) {
-					// one column: Back closes the viewer again. Its own step from before two columns is still
-					// the current one (turned across and straight back – iOS does that when switching to
-					// another app, 1.2.2.10): taken back, not a second one on top. Before, the left-over step
-					// swallowed the next Back: the viewer slid out of sight but stayed open, and every file
-					// opened afterwards stayed invisible until the app was restarted.
 					nav.viewer = true;
-					if (nav.stale && history.state && history.state.fa === 'viewer') {
-						nav.stale = false;
-					} else {
-						history.pushState({ fa: 'viewer' }, '');
-					}
-					nav.viewerLen = history.length;
 				}
 			}
 			splitMorph(splitLayout);

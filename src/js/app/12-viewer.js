@@ -575,11 +575,10 @@
 				swipeBack.enter();   // slides in from the right
 			}
 		}
-		// two columns: the viewer takes no steps in the history – Back belongs to the list (1.1.2.32)
+		// one column: the open file is a step of the back stack (1.2.4.26: not of the browser's history);
+		// two columns: no step – Back belongs to the list (1.1.2.32)
 		if (!noPush && !isSplit()) {
 			nav.viewer = true;
-			history.pushState({ fa: 'viewer' }, '');
-			nav.viewerLen = history.length;   // steps a frame adds after this are skipped on Back (viewerBack)
 		}
 		viewerWhere(h, mode, seq);
 	}
@@ -605,11 +604,7 @@
 			if (viewerDirty()) {
 				return;   // checkViewerGone() handles unsaved text
 			}
-			if (nav.viewer) {
-				nav.viewer = false;
-				nav.skipPop = true;
-				history.back();
-			}
+			nav.viewer = false;
 			closeViewerNow();
 			toast(tr('The file was not found.'));
 			search(false, true);
