@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.24 — 2026-12-15
+
+- Measuring aid (Jo, iPad video: while albums were swiped back and forth with music playing, the screen went black and Fundus started anew – music stopped, the list from the start; the size log began only after that): the size log is kept on the device as it grows. At the next start it is shown as "the run before" below the current one, marked "left normally" or "ENDED WITHOUT NOTICE (crash or reload)". Every 15 s while the page shows it notes what the page holds (elements, pictures, audio, frames, list rows) – something growing before a crash shows up. Check 'sizelogkeep' (new).
+
 ## 1.2.4.23 — 2026-12-15
 
 - iPad (Jo, screenshots and size log): the viewer's head was gone, its lower part showed at the top of the screen and the list below it; in two columns the right side stayed empty. iPadOS had moved the visible part of the page down ("vv 0@661" – and reported its height as 0) without a keyboard. Since 1.2.2.8 the viewer followed the visible part only while typing. It now follows it also when nobody types (with the window's height; not while the page is zoomed with two fingers). The size log notes it as "pin MOVED". What makes iPadOS move it is not known yet. Check 'vvmove' (new; fails on 1.2.4.22).

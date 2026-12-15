@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.23';
+	const VERSION = '1.2.4.24';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2171,7 +2171,55 @@
 		if (sizeLogRows.length > 80) {
 			sizeLogRows.splice(1, sizeLogRows.length - 80);   // the first (the start) stays
 		}
+		sizeLogKeep();
 	}
+	/*
+	 * The size log outlives the page (1.2.4.24, Jo, iPad video: while albums were swiped the screen went
+	 * black and Fundus started anew – the log of the run before was lost). Kept on the device as it grows;
+	 * at the next start it becomes "the run before", with whether it ended on its own (pagehide) or not.
+	 */
+	const SIZELOG_KEY = 'fundus.sizelog';
+	const sizeLogStart = new Date();
+	let sizeLogT = 0;
+	let sizeLogPrev = null;
+	function sizeLogKeep(now) {
+		const put = () => {
+			sizeLogT = 0;
+			try {
+				localStorage.setItem(SIZELOG_KEY, JSON.stringify({ at: sizeLogStart.toISOString(), ended: !!sizeLogKeep.ended, rows: sizeLogRows }));
+			} catch (e) {
+				// no room: not kept
+			}
+		};
+		if (now) {
+			clearTimeout(sizeLogT);
+			put();
+		} else if (!sizeLogT) {
+			sizeLogT = setTimeout(put, 1000);
+		}
+	}
+	try {
+		sizeLogPrev = JSON.parse(localStorage.getItem(SIZELOG_KEY) || 'null');
+		localStorage.removeItem(SIZELOG_KEY);
+	} catch (e) {
+		sizeLogPrev = null;
+	}
+	window.addEventListener('pagehide', () => {
+		sizeLogKeep.ended = true;
+		sizeLogKeep(true);
+	});
+	window.addEventListener('pageshow', () => {
+		sizeLogKeep.ended = false;
+	});
+	// what the page holds, every 15 s while it shows: something growing before a crash shows up here
+	setInterval(() => {
+		if (document.hidden) {
+			return;
+		}
+		const n = (sel) => document.querySelectorAll(sel).length;
+		const mem = performance.memory ? ' heap ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '';
+		sizeLog('holds: nodes ' + n('*') + ', img ' + n('img') + ', audio ' + n('audio, video') + ', frames ' + n('iframe') + ', rows ' + n('#fa-results > li') + mem);
+	}, 15000);
 	/** A log handed on: the share sheet, else the clipboard – the size log and the sign-in log alike. */
 	function shareLog(title, text) {
 		if (navigator.share) {
@@ -2182,7 +2230,9 @@
 	}
 	function sizeLogShow() {
 		const head = 'Fundus ' + VERSION + ' · ' + (navigator.userAgent || '') + '\n' + (splitTouch() ? 'touch' : 'desk') + '\n\n';
-		const text = head + sizeLogRows.join('\n');
+		const p = sizeLogPrev;
+		const before = p && p.rows ? '\n\n— the run before, started ' + new Date(p.at).toLocaleString() + (p.ended ? ', left normally' : ', ENDED WITHOUT NOTICE (crash or reload)') + ' —\n' + p.rows.join('\n') : '';
+		const text = head + sizeLogRows.join('\n') + before;
 		askOpen({
 			title: tr('Size log'),
 			text,

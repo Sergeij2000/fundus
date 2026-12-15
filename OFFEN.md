@@ -1,4 +1,4 @@
-# Fundus 1.2.4.23 – bekannte offene Fehler
+# Fundus 1.2.4.24 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 
@@ -9,3 +9,4 @@ Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, we
 | 15 | MiniMark fragt beim Sichern „… wurde außerhalb des Editors geändert“ beim Testplan 1.2.3.33 (Datei geändert 14:19:48, geladen/gesichert 14:19:08) – wer hat die Datei 40 s nach dem Laden geschrieben? | Mac | 1.2.3.33 | Screenshot |
 | 16 | Prüfung (nicht Jo): Ein Ordner in den Suchergebnissen, etwa 2 s nach der Suche angeklickt, öffnet sich auf dem Testserver oft nicht (auch mit 1.2.3.33) – ob das am Gerät vorkommt, ist offen | – | 1.2.3.35 | Rundgang |
 | 21 | iPad: Safari verschiebt den sichtbaren Ausschnitt ohne Tastatur („vv 0@661“) – seit 1.2.4.23 rückt das Dokument mit; was die Verschiebung auslöst, ist offen (Verdacht: Gleiten im MiniMark-Fenster) | iPad | 1.2.4.22 | Messzeilen |
+| 22 | iPad: beim Hin- und Herwischen zwischen Alben mit laufender Musik wird der Bildschirm schwarz und Fundus startet neu (Musik stoppt) – Messhilfe seit 1.2.4.24 (Messzeilen „the run before“); dabei auch die kurz leere Titelliste von #10 | iPad | 1.2.4.23 | Video, Messzeilen |
