@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.19 — 2026-12-15
+
+- #19: a new search term and at once Enter opened the row marked in the old list instead of searching – the field let go of the focus, and the Enter went on to the list's keys. Enter in the search field now only searches. Check 'qenter' (new; fails on 1.2.4.18 on the iPhone).
+- #11 (Jo): searching a tag with "Best match" showed only "Pilot und Flugzeug" magazines. Title, headings, text and metadata of a magazine give up to 25 points, and "Best match" doubles a file opened often – more than a tag's 30. A file tagged with a searched word now stands before every file without that tag (SearchService::tagsFirst); among themselves the order by score stays. Server check 'tags_first' (new; reproduces the case: magazine 66, tagged clip 30).
+- The list's paging arrows covered the progress card (Jo, screenshot): while it shows, folded or open, they sit below it – at its place in the page, so they still do not move while the list scrolls. Check 'progpager' (new).
+
 ## 1.2.4.18 — 2026-12-15
 
 - #12 (Jo): PDFs marked "PDF not readable (reader stopped, code 255)". Cause, found with Jo's file: its table of object positions (xref) points to the wrong places; viewers rebuild it silently, the PDF library gave up ("Missing catalog") with an exception that ended the PDF process. Now a PDF the library gives up on is read once more from a copy with a table rebuilt from where its objects really are (PdfXrefRepair; the file itself stays unchanged) – in the PDF process and in the web request alike. Jo's file is a scan without text: it now goes on to text recognition like other scans.

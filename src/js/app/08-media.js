@@ -939,6 +939,11 @@
 		if ((e.key !== 'Enter' && !arrow) || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
 			return false;
 		}
+		if (e.target === $('fa-q')) {
+			// Enter in the search field is the search's: the field lets go of the focus first, so it
+			// arrived here and opened the row marked in the old list (#19, 1.2.4.19)
+			return false;
+		}
 		const a = document.activeElement;
 		// a row of the list itself may have the focus (after a click): arrows still move along it
 		const inList = !!(a && a.closest && a.closest('#fa-results'));

@@ -521,6 +521,30 @@ class IndexStore {
 	}
 
 	/**
+	 * The tags of those of $fileIds that have tags (#11, 1.2.4.19: "Best match" puts them first).
+	 *
+	 * @param int[] $fileIds
+	 * @return array<int,string> file id => tags
+	 */
+	public function taggedOf(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'tags')
+				->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->isNotNull('tags'))
+				->andWhere($qb->expr()->neq('tags', $qb->createNamedParameter('')));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = (string)$row['tags'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
 	 * Document rows (without content) for file ids.
 	 *
 	 * @param int[] $fileIds

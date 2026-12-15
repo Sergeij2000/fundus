@@ -586,7 +586,14 @@
 			}
 			// the head's own height, as for the A–Z bar (azPlace): its place on screen is no measure – on
 			// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)
-			lpager.place(Math.round(right - 44 - 14) + 'px', Math.round(head.offsetHeight + 12));
+			// below the progress card while it shows, folded or open (1.2.4.19, Jo: the arrows covered it) –
+			// its place in the page, not on screen, so the arrows still do not move while the list scrolls
+			let top = head.offsetHeight;
+			const prog = $('fa-progress');
+			if (prog && !prog.hidden && prog.offsetParent !== null) {
+				top = Math.max(top, prog.getBoundingClientRect().bottom + window.scrollY);
+			}
+			lpager.place(Math.round(right - 44 - 14) + 'px', Math.round(top + 12));
 		};
 		// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo): the window, the columns
 		// and the A–Z bar coming or going (body classes), the viewer, the list or the head changing size.
@@ -600,7 +607,9 @@
 			const ro = new ResizeObserver(relayout);
 			ro.observe($('fa-results'));
 			ro.observe(document.querySelector('.fa-head'));
+			ro.observe($('fa-progress'));   // folded open and shut
 		}
+		new MutationObserver(relayout).observe($('fa-progress'), { attributes: true, attributeFilter: ['hidden'] });
 		new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
 		new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 		new MutationObserver(lpager.update).observe($('fa-results'), { childList: true });

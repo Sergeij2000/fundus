@@ -391,6 +391,9 @@ class SearchService {
 				// nothing learnt then
 			}
 			$this->lap('learn');
+			// a file tagged with a word searched for comes first (#11, 1.2.4.19)
+			$scores = self::tagsFirst($scores, $this->store->taggedOf(array_keys($scores)), $words, $this->tokenizer);
+			$this->lap('tags');
 		}
 		arsort($scores);
 		// an album's songs and the list of all albums are never cut off
@@ -1737,6 +1740,38 @@ class SearchService {
 			$out[] = $hits[$i];
 		}
 		return $out;
+	}
+
+	/** Added to the score of a file tagged with a searched word: more than any other file can reach. */
+	public const TAG_FIRST = 1000000;
+
+	/**
+	 * "Best match": a file tagged with a word searched for stands before every file without that tag –
+	 * a tag is the user's own filing (#11, Jo: searching a tag showed only "Pilot und Flugzeug"
+	 * magazines – their title, headings and text, doubled for a magazine opened often, came to more
+	 * than a tag's weight). Among themselves the tagged files keep their order by score.
+	 *
+	 * @param array<int,int> $scores
+	 * @param array<int,string> $tags file id => its tags (only files with tags)
+	 * @param string[] $words the words searched for
+	 * @return array<int,int>
+	 */
+	public static function tagsFirst(array $scores, array $tags, array $words, Tokenizer $tok): array {
+		if ($tags === [] || $words === []) {
+			return $scores;
+		}
+		$want = [];
+		foreach ($words as $w) {
+			foreach ($tok->stems(mb_strtolower($w)) as $st) {
+				$want[$st] = true;
+			}
+		}
+		foreach ($tags as $id => $t) {
+			if (isset($scores[$id]) && array_intersect_key($tok->stemCounts(str_replace(',', ' ', $t)), $want) !== []) {
+				$scores[$id] += self::TAG_FIRST;
+			}
+		}
+		return $scores;
 	}
 
 	/**
