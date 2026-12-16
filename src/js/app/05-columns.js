@@ -619,7 +619,9 @@
 			if (!ul || !head) {
 				return;
 			}
-			let right = ul.getBoundingClientRect().right;
+			// flush with the cards' right edge (1.2.4.33, Jo), not 14 points inside it
+			const card = ul.querySelector('.fa-hit');
+			let right = card ? card.getBoundingClientRect().right : ul.getBoundingClientRect().right;
 			const az = $('fa-az');
 			if (az && !az.hidden) {
 				right = Math.min(right, az.getBoundingClientRect().left);
@@ -633,7 +635,7 @@
 			if (prog && !prog.hidden && prog.offsetParent !== null) {
 				top = Math.max(top, prog.getBoundingClientRect().bottom + window.scrollY);
 			}
-			lpager.place(Math.round(right - 44 - 14) + 'px', Math.round(top + 12));
+			lpager.place(Math.round(right - (lbtn.offsetWidth || 44)) + 'px', Math.round(top + 12));
 		};
 		// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo): the window, the columns
 		// and the A–Z bar coming or going (body classes), the viewer, the list or the head changing size.

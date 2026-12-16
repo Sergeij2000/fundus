@@ -272,7 +272,7 @@
 			const r = el.results.getBoundingClientRect();
 			const h = head();
 			const top = Math.max(h ? h.getBoundingClientRect().bottom : 0, r.top) + 12;
-			lpager.place(Math.round(r.right - 44 - 8) + 'px', Math.round(top));
+			lpager.place(Math.round(r.right - 44) + 'px', Math.round(top));   // flush with the rows' right edge (1.2.4.33)
 		};
 		let queued = false;
 		const update = () => {

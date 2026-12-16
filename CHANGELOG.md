@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.33 — 2026-12-16
+
+- The list's paging arrows stand flush with the right edge of the list's cards (Jo), no longer 14 points inside it – in one column and two, also left of the A–Z bar; on the Nextcloud page flush with the rows. Check 'pagerflush' (new).
+
 ## 1.2.4.32 — 2026-12-16
 
 - Collecting held back by an ad blocker (Jo: on iPhone and iPad every clip ended at once with "Load failed" – uBlock Origin Lite, newly installed, stopped the saving before it left Safari; the server never saw it). When the browser refuses within a second of sending ("Load failed", "Failed to fetch", "NetworkError …" – Jo: "within a second the ad blocker, otherwise the other error"), the collect dialog now says: "Collecting failed – perhaps an ad blocker is holding it back. Turn it off for this page and try again." A connection lost later keeps the browser's own words. Help de/en (Fundus+: how to turn the blocker off). Check 'collectblock' (new).
