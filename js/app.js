@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.29';
+	const VERSION = '1.2.4.30';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -695,7 +695,7 @@
 			sw.pendingReload = false;
 			save();
 			bootShow(tr('Loading the new version …'));
-			location.replace(location.pathname + '?fresh=' + Date.now());
+			pageAnew(location.pathname + '?fresh=' + Date.now());
 			return true;
 		}
 		if (upd.pending) {
@@ -745,7 +745,7 @@
 		} catch (e) {
 			// the fresh page below is enough
 		}
-		location.replace(location.pathname + '?fresh=' + Date.now());
+		pageAnew(location.pathname + '?fresh=' + Date.now());
 	}
 
 	// ------------------------------------------------------- service worker
@@ -784,7 +784,7 @@
 			}
 			save();
 			bootShow(tr('Loading the new version …'));
-			location.replace(location.pathname + '?fresh=' + Date.now());
+			pageAnew(location.pathname + '?fresh=' + Date.now());
 		};
 		navigator.serviceWorker.addEventListener('controllerchange', () => {
 			if (!hadController || sw.reloading || sw.waitTimer) {
@@ -820,7 +820,7 @@
 			}
 			if (d.type === 'fundus-reload' || (d.type === 'fundus-activated' && d.version && d.version !== VERSION)) {
 				if (d.version === '' && D.uid) {
-					location.replace(location.pathname + '?fresh=' + Date.now());   // signed out elsewhere
+					pageAnew(location.pathname + '?fresh=' + Date.now());   // signed out elsewhere
 				} else if (d.version && d.version !== VERSION) {
 					reloadForUpdate(d.version);
 				}
@@ -2168,8 +2168,8 @@
 			'  scr ' + screen.width + '×' + screen.height + '  ' + o +
 			'  vv ' + (vv ? Math.round(vv.width) + '×' + Math.round(vv.height) : '-') +
 			'  mq ' + land + '  → ' + (splitWanted() ? '2' : '1') + (split.on ? ' (2)' : ' (1)'));
-		if (sizeLogRows.length > 80) {
-			sizeLogRows.splice(1, sizeLogRows.length - 80);   // the first (the start) stays
+		if (sizeLogRows.length > 400) {
+			sizeLogRows.splice(2, sizeLogRows.length - 400);   // the first two (the start) stay; 400, not 80 (1.2.4.30: a turn was cut off)
 		}
 		sizeLogKeep();
 	}
@@ -2387,6 +2387,14 @@
 	}
 	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
 	function splitCheck(ev) {
+		const t0 = performance.now();
+		splitCheckRun(ev);
+		const took = performance.now() - t0;
+		if (took > 60) {
+			sizeLog('columns took ' + Math.round(took) + ' ms');   // measuring aid (1.2.4.30)
+		}
+	}
+	function splitCheckRun(ev) {
 		const want = splitWanted();
 		sizeLog(typeof ev === 'string' ? ev : (ev && ev.type) || 'check');
 		if (want !== split.on) {
@@ -3642,7 +3650,7 @@
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
 	// the back stack (Back – one door, 1.2.4.26: navBack); viewer: the open file is a step of it (one column)
-	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0 };
+	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0, mirror: true, reloadTo: '', before: false };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
@@ -5458,7 +5466,34 @@
 	const BACK_TWIN = 700;   // ms: the browser's Back right after one of ours (or ours right after its) is the same Back
 	/** Steps Fundus' history entries must stand for: the stack, and in one column the open file with those it came from. */
 	function navDepth() {
+		if (!nav.mirror) {
+			return 0;   // iPhone/iPad as an app: nothing in the history (1.2.4.30)
+		}
 		return nav.stack.length + (nav.viewer && viewer.hit ? 1 + viewer.prev.length : 0);
+	}
+	/*
+	 * A page loaded anew (an update, a new sign-in) first goes back to Fundus' lowest entry and is
+	 * replaced there (1.2.4.30): the entries above it would stay behind as pages of their own – a Back
+	 * onto one loaded Fundus anew, and they made the next start keep an entry below the top list (the
+	 * white page on a swipe back there, Jo's size log "history before Fundus: yes").
+	 */
+	function pageAnew(url) {
+		if (nav.guarded && !nav.before) {
+			try {
+				// the new page starts where this one started: nothing of Fundus' below it (what history.length
+				// says then also counts the entries left above – they are no pages before Fundus)
+				sessionStorage.setItem('fundus.histbottom', '1');
+			} catch (e) {
+				// not kept: the new page counts itself
+			}
+		}
+		if (!nav.guarded || nav.hist <= 0 || nav.reloadTo) {
+			location.replace(url);
+			return;
+		}
+		nav.reloadTo = url;
+		history.go(-nav.hist);
+		setTimeout(() => location.replace(url), 700);   // no answer: anew from here
 	}
 	/** History = stack: entries added at once, surplus ones taken away (after a swipe of ours: BACK_TWIN later). */
 	function histSync() {
@@ -5507,7 +5542,15 @@
 		// pages before Fundus in this window (a sign-in page, an earlier load): a Back past the top list
 		// would leave Fundus and load it anew – then one entry below it keeps Safari's Back inside Fundus.
 		// None (opened from the home screen): nothing below – Safari's Back at the top list goes nowhere.
-		const before = history.length > 1;
+		let bottom = false;
+		try {
+			bottom = sessionStorage.getItem('fundus.histbottom') === '1';   // loaded anew by Fundus at its lowest entry
+			sessionStorage.removeItem('fundus.histbottom');
+		} catch (e) {
+			// none
+		}
+		const before = !bottom && history.length > 1;
+		nav.before = before;
 		if (before) {
 			history.replaceState({ fa: 'step', d: -1 }, '');
 			history.pushState({ fa: 'step', d: 0 }, '');
@@ -5516,8 +5559,14 @@
 		}
 		nav.hist = 0;
 		nav.guarded = true;
+		// iPhone and iPad as an app (1.2.4.30, Jo, videos: a white page at the left edge on every swipe back,
+		// and past the top list): there Fundus' own swipe does every Back, and an entry in the history only
+		// gave iOS' own swipe something to show – a blank page sliding in. So nothing goes into it there;
+		// with nothing to go back to, iOS' swipe does nothing and Fundus' own swipe alone acts. A browser tab
+		// and the computer keep one entry per step (the back button, two fingers on a Mac).
+		nav.mirror = !(isAppWindow() && splitTouch());
 		sizeLog('history before Fundus: ' + (before ? 'yes (' + history.length + ', one entry below kept)' : 'no'));
-		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
+		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + (nav.mirror ? '' : ', history: none') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
 	}
 	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
 	function navBack(how) {
@@ -5559,6 +5608,10 @@
 	function onPop() {
 		if (!nav.guarded) {
 			return;   // a window opened to collect: its Back goes to the article
+		}
+		if (nav.reloadTo) {
+			location.replace(nav.reloadTo);   // back at the lowest entry: the page anew here
+			return;
 		}
 		const s = history.state || {};
 		let d = s.fa === 'step' && typeof s.d === 'number' ? s.d : null;
@@ -11252,7 +11305,7 @@
 		} catch (e) {
 			// the page comes fresh anyway
 		}
-		location.replace(location.pathname + '?fresh=' + Date.now());
+		pageAnew(location.pathname + '?fresh=' + Date.now());
 	}
 
 	async function logout() {
@@ -11544,7 +11597,7 @@
 						} catch (e) {
 							// not said
 						}
-						location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
+						pageAnew(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
 						return;
 					}
 					if (deviceNoNet && Date.now() < until) {
@@ -11758,6 +11811,19 @@
 		const splitSoon = (e) => {
 			const name = typeof e === 'string' ? e : (e && e.type) || 'event';
 			sizeLog(name + '·');
+			// measuring aid (1.2.4.30, Jo, iPad video: turned upright, the picture from across stayed for
+			// seconds): when the page could draw again after a size event – a late picture is noted
+			if (!splitSoon.probe) {
+				const t = performance.now();
+				splitSoon.probe = true;
+				requestAnimationFrame(() => {
+					splitSoon.probe = false;
+					const late = performance.now() - t;
+					if (late > 150) {
+						sizeLog('drawn only after ' + Math.round(late) + ' ms (' + name + ')');
+					}
+				});
+			}
 			// the columns follow the window at once (1.1.2.73, Jo: narrowing the window squeezed the viewer to a
 			// strip while the list kept its width); on a computer its size is right at once, so it decides too –
 			// only iPad and iPhone wait for the size to settle

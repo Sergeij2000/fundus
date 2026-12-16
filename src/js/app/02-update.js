@@ -140,7 +140,7 @@
 			sw.pendingReload = false;
 			save();
 			bootShow(tr('Loading the new version …'));
-			location.replace(location.pathname + '?fresh=' + Date.now());
+			pageAnew(location.pathname + '?fresh=' + Date.now());
 			return true;
 		}
 		if (upd.pending) {
@@ -190,7 +190,7 @@
 		} catch (e) {
 			// the fresh page below is enough
 		}
-		location.replace(location.pathname + '?fresh=' + Date.now());
+		pageAnew(location.pathname + '?fresh=' + Date.now());
 	}
 
 	// ------------------------------------------------------- service worker
@@ -229,7 +229,7 @@
 			}
 			save();
 			bootShow(tr('Loading the new version …'));
-			location.replace(location.pathname + '?fresh=' + Date.now());
+			pageAnew(location.pathname + '?fresh=' + Date.now());
 		};
 		navigator.serviceWorker.addEventListener('controllerchange', () => {
 			if (!hadController || sw.reloading || sw.waitTimer) {
@@ -265,7 +265,7 @@
 			}
 			if (d.type === 'fundus-reload' || (d.type === 'fundus-activated' && d.version && d.version !== VERSION)) {
 				if (d.version === '' && D.uid) {
-					location.replace(location.pathname + '?fresh=' + Date.now());   // signed out elsewhere
+					pageAnew(location.pathname + '?fresh=' + Date.now());   // signed out elsewhere
 				} else if (d.version && d.version !== VERSION) {
 					reloadForUpdate(d.version);
 				}

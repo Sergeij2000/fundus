@@ -575,7 +575,7 @@
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
 	// the back stack (Back – one door, 1.2.4.26: navBack); viewer: the open file is a step of it (one column)
-	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0 };
+	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0, mirror: true, reloadTo: '', before: false };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A

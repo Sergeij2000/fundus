@@ -84,8 +84,8 @@
 			'  scr ' + screen.width + '×' + screen.height + '  ' + o +
 			'  vv ' + (vv ? Math.round(vv.width) + '×' + Math.round(vv.height) : '-') +
 			'  mq ' + land + '  → ' + (splitWanted() ? '2' : '1') + (split.on ? ' (2)' : ' (1)'));
-		if (sizeLogRows.length > 80) {
-			sizeLogRows.splice(1, sizeLogRows.length - 80);   // the first (the start) stays
+		if (sizeLogRows.length > 400) {
+			sizeLogRows.splice(2, sizeLogRows.length - 400);   // the first two (the start) stay; 400, not 80 (1.2.4.30: a turn was cut off)
 		}
 		sizeLogKeep();
 	}
@@ -303,6 +303,14 @@
 	}
 	/** The window's size decides (also on turning the iPad, or a window made wider or narrower). */
 	function splitCheck(ev) {
+		const t0 = performance.now();
+		splitCheckRun(ev);
+		const took = performance.now() - t0;
+		if (took > 60) {
+			sizeLog('columns took ' + Math.round(took) + ' ms');   // measuring aid (1.2.4.30)
+		}
+	}
+	function splitCheckRun(ev) {
 		const want = splitWanted();
 		sizeLog(typeof ev === 'string' ? ev : (ev && ev.type) || 'check');
 		if (want !== split.on) {

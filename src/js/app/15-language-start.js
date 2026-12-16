@@ -82,7 +82,7 @@
 		} catch (e) {
 			// the page comes fresh anyway
 		}
-		location.replace(location.pathname + '?fresh=' + Date.now());
+		pageAnew(location.pathname + '?fresh=' + Date.now());
 	}
 
 	async function logout() {
@@ -374,7 +374,7 @@
 						} catch (e) {
 							// not said
 						}
-						location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
+						pageAnew(location.pathname + (location.search ? location.search + '&' : '?') + 'fresh=' + Date.now());
 						return;
 					}
 					if (deviceNoNet && Date.now() < until) {
@@ -588,6 +588,19 @@
 		const splitSoon = (e) => {
 			const name = typeof e === 'string' ? e : (e && e.type) || 'event';
 			sizeLog(name + '·');
+			// measuring aid (1.2.4.30, Jo, iPad video: turned upright, the picture from across stayed for
+			// seconds): when the page could draw again after a size event – a late picture is noted
+			if (!splitSoon.probe) {
+				const t = performance.now();
+				splitSoon.probe = true;
+				requestAnimationFrame(() => {
+					splitSoon.probe = false;
+					const late = performance.now() - t;
+					if (late > 150) {
+						sizeLog('drawn only after ' + Math.round(late) + ' ms (' + name + ')');
+					}
+				});
+			}
 			// the columns follow the window at once (1.1.2.73, Jo: narrowing the window squeezed the viewer to a
 			// strip while the list kept its width); on a computer its size is right at once, so it decides too –
 			// only iPad and iPhone wait for the size to settle
