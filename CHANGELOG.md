@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.35 — 2026-12-16
+
+- Swipe back out of a note or clip on iPhone and iPad (Jo: a finger from the left edge closed every document but Markdown and clips). Those show in MiniMark's own frame, and the finger's touch stayed in it. A thin strip over the frame's left edge, below the head, now takes the finger for Fundus – on touch devices only, while a frame shows. Check 'mmedge' (new: a note and a PDF closed by a finger from the edge).
+- Forward into the file opened last (Jo): back in the list in one column, a finger from the right edge to the left – beside the cards, so a card keeps its own swipe (trash, spam) – opens the entry framed in gold again; on a Mac two fingers to the left beside the cards. Not over the A–Z bar or a button, not in two columns (the file shows beside the list there). Help de/en. Check 'swipeforward' (new).
+
 ## 1.2.4.34 — 2026-12-16
 
 - App window (Jo: "Geh den Umbau so an"): the page itself never scrolls any more – the list scrolls in its own box, in one column and two. Before, the whole page scrolled and the head, the viewer, the music bar, the + button, the A–Z bar and the paging arrows lay on it as pinned layers: iPadOS moved the visible part against them (#21: the music bar in the middle of the screen, the head gone), a turn rebuilt a page 12 000 points tall, and in two columns the whole page could be pushed sideways (a white page beside it). One door for the list's scrolling (listY/listTo/listBy/listView/listMax); every place that scrolled or measured the page goes through it: a new search to the top, Back to the same place, the list's window loading on above and below, pull to refresh, the paging arrows, the A–Z bar, the title playing brought into sight. The paging arrows glide the list step by step also on iPhone and iPad (the browser's own smooth scrolling ran past rows loaded meanwhile). Plan: MEMORY/UMBAU_APPFENSTER.md.

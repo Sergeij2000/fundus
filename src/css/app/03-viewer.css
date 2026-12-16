@@ -74,6 +74,12 @@
 	text-overflow: ellipsis;
 }
 
+/* the left edge over a frame (MiniMark, Office): a finger there swipes back (1.2.4.35) – touch only */
+.fa-edge { display: none; }
+@media (pointer: coarse) {
+	.fa-viewer:has(#fa-viewer-frame iframe) > .fa-edge { display: block; position: absolute; left: 0; bottom: 0; width: 24px; z-index: 6; touch-action: pan-y; }
+}
+
 .fa-viewer-frame {
 	flex: 1;
 	min-height: 0;

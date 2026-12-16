@@ -1,4 +1,4 @@
-# Fundus 1.2.4.34 – bekannte offene Fehler
+# Fundus 1.2.4.35 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 
@@ -11,3 +11,4 @@ Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, we
 | 21 | iPad: Safari verschiebt den sichtbaren Ausschnitt ohne Tastatur („vv 0@661“) – seit 1.2.4.23 rückt das Dokument mit, seit 1.2.4.28 auch die Liste; seit 1.2.4.34 rollt die Seite gar nicht mehr (App-Fenster) – sollte damit verschwinden; was die Verschiebung auslöst, ist offen (Verdacht: Gleiten im MiniMark-Fenster) | iPad | 1.2.4.22 | Messzeilen |
 | 24 | iPad: nach dem Drehen von quer nach hochkant bleibt einige Sekunden das Bild der Querlage stehen (Liste nur oben links, Rest schwarz), dann stimmt es – Messhilfe seit 1.2.4.30; mit 1.2.4.34 (nur noch die Liste rollt, nicht eine 12 000 Punkte hohe Seite) bitte erneut prüfen | iPad | 1.2.4.29 | Video |
 | 25 | Lesezeichen „Fundus+“ zeigt den Globus statt des Fundus-Icons – am Lesezeichen ist seit 1.2.4.15 nichts geändert; offen: welcher Browser, welches Lesezeichen | ? | 1.2.4.30 | Screenshot |
+| 26 | Update bei laufendem Fundus (1.2.4.34): Teile der alten Version blieben aktiv, Liste dunkel/hängend – erst nach komplettem Beenden und Neustart richtig | iPad, iPhone | 1.2.4.34 | Videos, Jo |

@@ -718,6 +718,25 @@
 				e.preventDefault();
 			}
 		});
+		// A finger at the left edge over a frame (MiniMark: notes and clips) belongs to Fundus (1.2.4.35, Jo:
+		// on iPhone and iPad the swipe back out of a note or clip did nothing – the touch stayed inside
+		// MiniMark's page). A thin strip over the frame's left edge, below the head, takes it; only on
+		// touch devices and only while a frame shows – elsewhere it stays out of the way.
+		(function edgeStrip() {
+			const v = $('fa-viewer');
+			const strip = document.createElement('div');
+			strip.className = 'fa-edge';
+			strip.setAttribute('aria-hidden', 'true');
+			v.appendChild(strip);
+			const place = () => {
+				const head = v.querySelector('.fa-viewer-head');
+				strip.style.top = (head ? head.offsetHeight : 0) + 'px';
+			};
+			place();
+			if (window.ResizeObserver) {
+				new ResizeObserver(place).observe(v.querySelector('.fa-viewer-head'));
+			}
+		})();
 		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
 		if (window.FundusSwipeBack) {
 			swipeBack = window.FundusSwipeBack({
@@ -734,6 +753,82 @@
 				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
+		/*
+		 * Forward into the file opened last (1.2.4.35, Jo): in one column, a finger from the right edge to
+		 * the left – the mirror of the swipe back – or two fingers to the left on a trackpad away from the
+		 * cards opens the marked entry again, as a tap on it would. From the edge only, so it never meets
+		 * a card's own swipe (trash, spam); not over the A–Z bar or a button.
+		 */
+		(function swipeForward() {
+			const EDGE = 28;
+			const GO = 90;
+			const marked = () => document.querySelector('#fa-results .fa-hit.fa-last');
+			const may = (t) => !isSplit() && $('fa-viewer').hidden && !document.querySelector('.fa-sheet-wrap:not([hidden])')
+				&& !!marked() && !(t instanceof Element && t.closest('button, #fa-az, .fa-az, input, textarea'));
+			const open = (how) => {
+				const m = marked();
+				if (m) {
+					sizeLog('forward (' + how + '): the file opened last');
+					m.click();
+				}
+			};
+			const main = $('fa-main');
+			let x0 = null;
+			let y0 = 0;
+			main.addEventListener('touchstart', (e) => {
+				x0 = null;
+				// on a card its own swipe wins (trash, spam): only beside the cards, at the edge
+				if (e.touches.length !== 1 || !may(e.target) || (e.target instanceof Element && e.target.closest('#fa-results > li'))) {
+					return;
+				}
+				const t = e.touches[0];
+				const right = main.getBoundingClientRect().right;
+				if (t.clientX < right - EDGE) {
+					return;
+				}
+				x0 = t.clientX;
+				y0 = t.clientY;
+			}, { passive: true });
+			main.addEventListener('touchmove', (e) => {
+				if (x0 === null) {
+					return;
+				}
+				const t = e.touches[0];
+				const mx = x0 - t.clientX;
+				if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > mx) {
+					x0 = null;   // scrolling
+					return;
+				}
+				if (mx > 12) {
+					e.preventDefault();   // the page does not move sideways meanwhile
+				}
+				if (mx >= GO) {
+					x0 = null;
+					open('swipe');
+				}
+			}, { passive: false });
+			main.addEventListener('touchend', () => { x0 = null; }, { passive: true });
+			// two fingers on a trackpad, to the left, not over a card (there it swipes the card)
+			let acc = 0;
+			let accT = 0;
+			main.addEventListener('wheel', (e) => {
+				if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 || e.deltaX <= 0 || !may(e.target)
+					|| (e.target instanceof Element && e.target.closest('#fa-results > li'))) {
+					return;
+				}
+				const now = Date.now();
+				if (now - accT > 300) {
+					acc = 0;
+				}
+				accT = now;
+				acc += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+				if (acc >= 160) {
+					acc = 0;
+					accT = now + 800;   // the rest of this gesture's momentum goes nowhere
+					open('wheel');
+				}
+			}, { passive: true });
+		})();
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
 		// folder, and on through the steps before – as the back arrow
 		if (window.FundusSwipeBack) {
