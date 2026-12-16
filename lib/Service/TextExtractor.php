@@ -335,6 +335,11 @@ class TextExtractor {
 				$headings[] = preg_replace('/\[([^\]]*)\]\([^)]*\)/', '$1', $hm[1]) ?? $hm[1];
 			}
 		}
+		// A clip's own link to its page under the heading (1.2.4.31): the address is in the header already –
+		// not again at the start of the list's text piece
+		if ($clip && isset($fm['source']) && is_string($fm['source']) && $fm['source'] !== '') {
+			$body = preg_replace('/^\[[^\]\n]*\]\(' . preg_quote(\OCA\Fundus\Service\ClipMarkdown::webTarget($fm['source']), '/') . '\)[ \t]*\r?\n/m', '', $body, 1) ?? $body;
+		}
 		// Strip Markdown syntax that adds noise; keep link text and URLs.
 		// Pictures → their description only (embedded ones arrive with the data already taken out: "![x]()")
 		$text = preg_replace_callback('/!\[([^\]\n]*)\]\([^)\n]*\)/', fn ($m) => ' ' . self::altText($m[1]) . ' ', $body) ?? $body;

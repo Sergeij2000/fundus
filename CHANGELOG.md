@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.31 — 2026-12-16
+
+- A clipped web page (the whole page, the article, or marked text from a page) shows the link to the page right under its heading (Jo) – also in MiniMark, Obsidian or a shared copy, where the header with the address is not shown. The list's text piece does not start with it (the address is in the header already). Help de/en.
+- Saved links ("Link" in collecting) and the new link keep a web address as it is: "?", "#" and "%" were encoded like a file name before ("?x=1" became "%3Fx=1") – a link with such an address led to a page not found. Check tests/server/clip_source.php (new).
+- Clips saved before keep their form.
+- Searching for "(2)" (Jo: Fundus searched endlessly): brackets around nothing that means something (one digit or letter, "der") went the way of the advanced search without any condition – the newest 2 000 entries, each checked. Now such input finds nothing at once, as "2" without brackets. Check tests/server/adv_empty.php (new).
+
 ## 1.2.4.30 — 2026-12-16
 
 - iPhone and iPad as an app (Jo, iPad videos: in two columns the list could be pushed on to the left, a white page behind it; on the iPhone a white strip at the left edge on every swipe back). The white page is iOS' own swipe back showing the entry before in the browser's history – an empty picture. On iPhone and iPad as an app Fundus now writes nothing into the history: its own swipe and the back arrow do every step as before, iOS' swipe has nothing to go back to and stays still. A browser tab and the computer keep one entry per step (back button, two fingers on a Mac), as in 1.2.4.29.

@@ -94,6 +94,20 @@ class ClipMarkdown {
 		return '[' . self::inline($text) . '](' . self::target($target) . ')';
 	}
 
+	/**
+	 * A link to a web page (1.2.4.31): its address as it is – "?", "#" and "%" belong to it (target() is
+	 * for file paths and made "?x=1" into "%3Fx=1", a page not found); only what ends a Markdown link
+	 * is encoded.
+	 */
+	public static function webLink(string $text, string $url): string {
+		return '[' . self::inline($text) . '](' . self::webTarget($url) . ')';
+	}
+
+	/** A web address as a Markdown link target (see webLink). */
+	public static function webTarget(string $url): string {
+		return strtr($url, [' ' => '%20', '(' => '%28', ')' => '%29', '<' => '%3C', '>' => '%3E']);
+	}
+
 	/** Host of a web address for the source link ("www." dropped). */
 	public static function host(string $url): string {
 		$h = (string)parse_url($url, PHP_URL_HOST);
@@ -187,7 +201,8 @@ class ClipMarkdown {
 
 	/**
 	 * The whole clip file.
-	 *   $m: title, source, author, created, tags (list), image (relative path, optional)
+	 *   $m: title, source, author, created, tags (list), image (relative path, optional),
+	 *       sourceLink (true: the source as a link under the heading)
 	 *   $note: the user's own note; $quote: marked text; $body: the page as Markdown (or link text)
 	 */
 	public static function document(array $m, string $note, string $quote, string $body, string $noteLabel = 'Note'): string {
@@ -212,6 +227,11 @@ class ClipMarkdown {
 		$fm[] = '---';
 		// the document's own main heading stands further down (a converted document, 1.2.3.5): none on top
 		$out = implode("\n", $fm) . "\n" . (empty($m['ownHeading']) ? "\n# " . self::inline((string)$m['title']) . "\n" : '');
+		// a clipped web page: the link to it right under the heading (1.2.4.31, Jo) – one click back to the
+		// page, also in MiniMark, Obsidian or a shared copy, where the header is not shown
+		if (!empty($m['sourceLink']) && !empty($m['source'])) {
+			$out .= "\n" . self::webLink((string)$m['source'], (string)$m['source']) . "\n";
+		}
 		$note = self::text($note);
 		if ($note !== '') {
 			$out .= "\n**" . self::inline($noteLabel) . ":** " . self::breaks($note) . "\n";

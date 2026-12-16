@@ -223,7 +223,7 @@ class CollectService {
 				break;
 			case 'link':
 				$title = $title !== '' ? $title : $this->fetchTitle($url, (string)($in['html'] ?? ''));
-				$body = ClipMarkdown::link($url, $url);
+				$body = ClipMarkdown::webLink($url, $url);
 				break;
 			case 'page':
 			case 'full':
@@ -320,6 +320,8 @@ class CollectService {
 			$title = $kind === 'note' ? $this->l->t('Note') : ClipMarkdown::host($url);
 		}
 		$meta['title'] = $title;
+		// clipped from a web page (the whole page, an article, marked text): its address under the heading
+		$meta['sourceLink'] = $url !== '' && in_array($kind, ['clip', 'page', 'full'], true);
 		$md = ClipMarkdown::document($meta, $note, $quote, $body, $this->l->t('Note'));
 		$name = ClipMarkdown::freeName(ClipMarkdown::pageFileName($title), fn ($x) => $folder->nodeExists($x));
 		$tw = microtime(true);

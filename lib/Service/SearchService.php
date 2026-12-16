@@ -300,6 +300,11 @@ class SearchService {
 				$scores = $this->phraseCandidates($name);
 			}
 		} elseif ($this->adv !== null) {
+			// Nothing in the brackets that means something ("(2)", "(a)", "( )" – Jo 1.2.4.31: Fundus searched
+			// endlessly): as such input without brackets – nothing sensible to find
+			if (!$this->advMeans()) {
+				return ['total' => 0, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [], 'hits' => []];
+			}
 			if ($sort === 'score' && $words === [] && $patterns === [] && $phrases === []) {
 				$sort = 'date';
 			}
@@ -912,6 +917,22 @@ class SearchService {
 			}
 		}
 		return $all;
+	}
+
+	/**
+	 * Whether the advanced input holds one condition that means something: a word of its own (not
+	 * "der", not one letter or digit), a phrase, a field, a range, "near" – also negated ("-telekom").
+	 */
+	private function advMeans(): bool {
+		foreach ($this->adv as $branch) {
+			foreach ($branch as $lit) {
+				$a = $lit['a'];
+				if ($a['k'] !== 'word' || $this->wordSet((string)$a['v']) !== null) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Files that may hold a condition, from the word index; null: no restriction from it. */

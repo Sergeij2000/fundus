@@ -186,7 +186,7 @@ The **+** button opens “Collect”. Choose what you want to keep:
 
 - **Note**: free text.
 - **Link**: a web address. Fundus keeps the page's text with it.
-- **Clip**: a web page with text and pictures, or just a marked part of it. If the address is a PDF, Fundus keeps the PDF itself as a document; the search finds its text. Highlighted quotes come into the clip in bold – collected with Fundus+ also in their colour on the page. Embedded content that loads only after consent (a YouTube video or an Instagram post, say) appears as a short note with a link to the original.
+- **Clip**: a web page with text and pictures, or just a marked part of it. The link to the page stands under the heading. If the address is a PDF, Fundus keeps the PDF itself as a document; the search finds its text. Highlighted quotes come into the clip in bold – collected with Fundus+ also in their colour on the page. Embedded content that loads only after consent (a YouTube video or an Instagram post, say) appears as a short note with a link to the original.
 - **Document**: Markdown, Word, PDF or HTML, as the original or turned into a clip.
 - On a computer you can also **drag** files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note” (into the note itself, with its formatting). Is the dialog already open on that kind, they are added.
 - **Photos**: with the date and, if known, the place they were taken.
