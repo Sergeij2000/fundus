@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.36 — 2026-12-16
+
+- Forward into the file opened last, as Jo described it (iPad screenshots: in two columns a swipe from the screen's right edge landed in the player – it turned to the next title – or on the line between the columns): the swipe starts at the right edge of a card that is not the one framed in gold, and goes to the left – in one column and two, always inside the list, left of the A–Z bar. The gold card keeps its own swipe (trash, spam); the other cards keep theirs everywhere but at their right edge. On a Mac two fingers to the left there (or beside the cards). In two columns, where the file shows beside the list already, the same start changes nothing. Help de/en. Check 'swipeforward' changed (one column: edge of another card opens, middle of a card and edge of the gold card do not; two columns: nothing moves).
+
 ## 1.2.4.35 — 2026-12-16
 
 - Swipe back out of a note or clip on iPhone and iPad (Jo: a finger from the left edge closed every document but Markdown and clips). Those show in MiniMark's own frame, and the finger's touch stayed in it. A thin strip over the frame's left edge, below the head, now takes the finger for Fundus – on touch devices only, while a frame shows. Check 'mmedge' (new: a note and a PDF closed by a finger from the edge).

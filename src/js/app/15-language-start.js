@@ -754,17 +754,29 @@
 			});
 		}
 		/*
-		 * Forward into the file opened last (1.2.4.35, Jo): in one column, a finger from the right edge to
-		 * the left – the mirror of the swipe back – or two fingers to the left on a trackpad away from the
-		 * cards opens the marked entry again, as a tap on it would. From the edge only, so it never meets
-		 * a card's own swipe (trash, spam); not over the A–Z bar or a button.
+		 * Forward into the file opened last (1.2.4.35/36, Jo): a finger from the right edge of a card that
+		 * is NOT the one marked, to the left – or two fingers to the left there on a trackpad – opens the
+		 * marked entry (framed in gold) again, as a tap on it would. The marked card keeps its own swipe
+		 * (trash, spam); on the other cards it starts anywhere but at their right edge. In one column and
+		 * in two (there the start lies in the list, left of the A–Z bar – never over the player).
 		 */
 		(function swipeForward() {
 			const EDGE = 28;
 			const GO = 90;
 			const marked = () => document.querySelector('#fa-results .fa-hit.fa-last');
-			const may = (t) => !isSplit() && $('fa-viewer').hidden && !document.querySelector('.fa-sheet-wrap:not([hidden])')
-				&& !!marked() && !(t instanceof Element && t.closest('button, #fa-az, .fa-az, input, textarea'));
+			const shownNow = () => !$('fa-viewer').hidden && viewer.hit && marked() && marked().closest('li')
+				&& marked().closest('li').dataset.path === viewer.hit.path;
+			const may = () => !!marked() && !shownNow() && ($('fa-viewer').hidden || isSplit())
+				&& !document.querySelector('.fa-sheet-wrap:not([hidden])');
+			/** The card whose right edge (EDGE points) lies under x, y – not the marked one. */
+			const edgeCard = (t, x) => {
+				const card = t instanceof Element ? t.closest('#fa-results .fa-hit') : null;
+				if (!card || card.classList.contains('fa-last')) {
+					return null;
+				}
+				const r = card.getBoundingClientRect();
+				return x >= r.right - EDGE && x <= r.right ? card : null;
+			};
 			const open = (how) => {
 				const m = marked();
 				if (m) {
@@ -773,17 +785,20 @@
 				}
 			};
 			const main = $('fa-main');
+			// the card's own swipe (trash) does not start at its right edge: that start belongs to this gesture –
+			// always while there is a marked entry, also when it shows already (two columns), so the same finger
+			// never does two different things on the same spot
+			main.addEventListener('pointerdown', (e) => {
+				if (e.pointerType === 'touch' && marked() && edgeCard(e.target, e.clientX)) {
+					e.stopPropagation();
+				}
+			}, true);
 			let x0 = null;
 			let y0 = 0;
 			main.addEventListener('touchstart', (e) => {
 				x0 = null;
-				// on a card its own swipe wins (trash, spam): only beside the cards, at the edge
-				if (e.touches.length !== 1 || !may(e.target) || (e.target instanceof Element && e.target.closest('#fa-results > li'))) {
-					return;
-				}
 				const t = e.touches[0];
-				const right = main.getBoundingClientRect().right;
-				if (t.clientX < right - EDGE) {
+				if (e.touches.length !== 1 || !may() || !edgeCard(e.target, t.clientX)) {
 					return;
 				}
 				x0 = t.clientX;
@@ -808,12 +823,23 @@
 				}
 			}, { passive: false });
 			main.addEventListener('touchend', () => { x0 = null; }, { passive: true });
-			// two fingers on a trackpad, to the left, not over a card (there it swipes the card)
+			// two fingers on a trackpad, to the left: at the right edge of a card not marked (the card's own
+			// wheel swipe does not start there) or beside the cards – never over the marked one
 			let acc = 0;
 			let accT = 0;
 			main.addEventListener('wheel', (e) => {
-				if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5 || e.deltaX <= 0 || !may(e.target)
-					|| (e.target instanceof Element && e.target.closest('#fa-results > li'))) {
+				if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) {
+					return;
+				}
+				const t = e.target instanceof Element ? e.target : null;
+				const onCard = t && t.closest('#fa-results > li');
+				if (onCard && !edgeCard(t, e.clientX)) {
+					return;   // the card's own swipe
+				}
+				if (onCard && marked()) {
+					e.stopPropagation();   // a card's right edge: never the card's own wheel swipe
+				}
+				if (e.deltaX <= 0 || !may()) {
 					return;
 				}
 				const now = Date.now();
@@ -827,7 +853,7 @@
 					accT = now + 800;   // the rest of this gesture's momentum goes nowhere
 					open('wheel');
 				}
-			}, { passive: true });
+			}, { passive: true, capture: true });
 		})();
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
 		// folder, and on through the steps before – as the back arrow
