@@ -321,6 +321,7 @@
 					nav.viewer = true;
 				}
 			}
+			histSync();   // one column: the open file is an entry again; two: not
 			splitMorph(splitLayout);
 			miniDraw();
 			viewerBackIcon();

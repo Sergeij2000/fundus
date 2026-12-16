@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.28';
+	const VERSION = '1.2.4.29';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2405,6 +2405,7 @@
 					nav.viewer = true;
 				}
 			}
+			histSync();   // one column: the open file is an entry again; two: not
 			splitMorph(splitLayout);
 			miniDraw();
 			viewerBackIcon();
@@ -3155,6 +3156,7 @@
 			step.pos = box.scrollTop > 0 ? { top: box.scrollTop } : null;
 			viewer.prev.push(step);
 			go();
+			histSync();
 			return;
 		}
 		// MiniMark tells where the reader is (getPos, MiniMark 1.4.4.5) – at most about 300 ms, then without
@@ -3162,6 +3164,7 @@
 			step.pos = pos ? { mm: pos } : null;
 			viewer.prev.push(step);
 			go();
+			histSync();
 		});
 	}
 	/** Back one step: the file it came from, at the place it was read (1.1.2.60, Jo: a map from a long Markdown file). */
@@ -3169,6 +3172,7 @@
 		const p = viewer.prev.pop();
 		openViewer(p.h, p.mode, true);
 		viewerPosSet(p.pos);
+		histSync();
 	}
 	/** MiniMark's reading place: {i, off, y}, or null when it does not answer in time. */
 	function mmPosAsk(fr) {
@@ -3638,7 +3642,7 @@
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
 	// the back stack (Back – one door, 1.2.4.26: navBack); viewer: the open file is a step of it (one column)
-	const nav = { stack: [], pos: [], snap: [], viewer: false, topN: 0, guarded: false, lastBack: 0, lastBackHow: '' };
+	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0 };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
@@ -3900,6 +3904,7 @@
 
 	function updateBack() {
 		$('fa-back').hidden = nav.stack.length === 0;
+		histSync();   // the browser's history follows the stack (1.2.4.29)
 	}
 
 	async function restore(s, pos, sn) {
@@ -5438,19 +5443,57 @@
 	 * entry marked; Back – the arrow, a swipe, Esc, the browser's or the system's Back – takes exactly one
 	 * step off it and shows what that step holds. An empty stack: no back arrow, no swipe back, the
 	 * list's own swipes (trash, spam) are free.
-	 * The browser's history is not used for the steps any more (before, every step was one there too, and
-	 * Safari's own Back – the swipe from the screen's edge – came as a second door: the step swallowed,
-	 * the album's songs flashing, the page left and Fundus started anew). It keeps only two steps of its
-	 * own: one below ("base") and Fundus' ("top"). A Back of the browser lands below, Fundus puts its
-	 * step back at once and takes one step off its stack. With nothing left on the stack Fundus stays –
-	 * in the app and in a browser tab alike (1.2.4.27).
+	 * The browser's history mirrors the stack (1.2.4.29, Jo, iPad video of 1.2.4.27: a Back out of the
+	 * player started Fundus anew, a swipe back in the top list showed a white page): one entry of Fundus
+	 * per step, none for the top list. A page cannot delete the history or stop Safari's own Back (the
+	 * swipe from the screen's edge, two fingers on a Mac); with nothing of Fundus' in it, that Back has
+	 * nowhere to go in the app – the top list is locked. Every Back takes one step off the stack; Fundus
+	 * then takes its entry away by itself (histSync). Safari's Back takes the entry itself and Fundus the
+	 * step. Both from the same finger count once: after a swipe of ours its entry goes only after
+	 * BACK_TWIN, so Safari's Back of the same finger takes that one – never one more, which would leave
+	 * the page. A Forward of the browser is taken back.
+	 * 1.2.4.25–1.2.4.27 kept a spare entry above the top list instead – that spare entry was what let
+	 * Safari swipe back there (white page) and, with a swipe of ours at the same time, leave Fundus.
 	 */
 	const BACK_TWIN = 700;   // ms: the browser's Back right after one of ours (or ours right after its) is the same Back
-	function topPush() {
-		nav.topN = (nav.topN || 0) + 1;
-		history.pushState({ fa: 'top', n: nav.topN }, '');
+	/** Steps Fundus' history entries must stand for: the stack, and in one column the open file with those it came from. */
+	function navDepth() {
+		return nav.stack.length + (nav.viewer && viewer.hit ? 1 + viewer.prev.length : 0);
 	}
-	/** At the start: the two steps of Fundus in the browser's history (not for a window opened to collect). */
+	/** History = stack: entries added at once, surplus ones taken away (after a swipe of ours: BACK_TWIN later). */
+	function histSync() {
+		if (!nav.guarded || nav.goPending) {
+			return;   // a window opened to collect; or a step back in the history still on its way (onPop goes on)
+		}
+		const want = navDepth();
+		while (nav.hist < want) {
+			nav.hist++;
+			history.pushState({ fa: 'step', d: nav.hist }, '');
+		}
+		if (nav.hist > want) {
+			const wait = nav.goHold - performance.now();
+			clearTimeout(nav.goT);
+			if (wait > 0) {
+				nav.goT = setTimeout(histSync, wait + 10);
+				return;
+			}
+			nav.goPending = nav.hist - want;
+			sizeLog('history back ' + nav.goPending + ' (to ' + want + ')');
+			history.go(-nav.goPending);
+			// a frame's own entries (Office) can take the step instead and no popstate comes: then Fundus
+			// counts again from where the history stands
+			nav.goWatch = setTimeout(() => {
+				if (nav.goPending) {
+					const st = history.state || {};
+					sizeLog('history back: no answer – counted again');
+					nav.goPending = 0;
+					nav.hist = st.fa === 'step' && typeof st.d === 'number' ? st.d : nav.hist;
+					histSync();
+				}
+			}, 1500);
+		}
+	}
+	/** At the start: the page's entry is the bottom of Fundus' history (not for a window opened to collect). */
 	function rootGuard() {
 		const q = new URLSearchParams(location.search);
 		if (q.get('back') || q.get('collect') === '1') {
@@ -5461,9 +5504,19 @@
 		} catch (e) {
 			// an older browser
 		}
-		history.replaceState({ faBase: 1 }, '');
-		topPush();
+		// pages before Fundus in this window (a sign-in page, an earlier load): a Back past the top list
+		// would leave Fundus and load it anew – then one entry below it keeps Safari's Back inside Fundus.
+		// None (opened from the home screen): nothing below – Safari's Back at the top list goes nowhere.
+		const before = history.length > 1;
+		if (before) {
+			history.replaceState({ fa: 'step', d: -1 }, '');
+			history.pushState({ fa: 'step', d: 0 }, '');
+		} else {
+			history.replaceState({ fa: 'step', d: 0 }, '');
+		}
+		nav.hist = 0;
 		nav.guarded = true;
+		sizeLog('history before Fundus: ' + (before ? 'yes (' + history.length + ', one entry below kept)' : 'no'));
 		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
 	}
 	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
@@ -5475,6 +5528,9 @@
 		}
 		nav.lastBack = now;
 		nav.lastBackHow = how;
+		if (how === 'swipe') {
+			nav.goHold = now + BACK_TWIN;   // Safari's Back of the same finger may still come and take the entry
+		}
 		if (window.FundusGestureSpend) {
 			window.FundusGestureSpend();   // the rest of the two fingers goes nowhere (1.2.4.22)
 		}
@@ -5489,6 +5545,7 @@
 			sizeLog('back (' + how + ') stack ' + nav.stack.length + ' to ' + (to.albumName || to.q || to.afield || to.folder || 'list') + (nav.snap[nav.snap.length - 1] ? ' (kept)' : ' (load)'));
 			backProbe();
 			restore(nav.stack.pop(), nav.pos.pop(), nav.snap.pop());
+			histSync();
 			return true;
 		}
 		listLeaveEnd();   // a list held out of sight by a swipe comes back
@@ -5500,19 +5557,53 @@
 		return !!nav.lastBack && performance.now() - nav.lastBack < BACK_TWIN && (how === 'browser') !== (nav.lastBackHow === 'browser');
 	}
 	function onPop() {
-		const s = history.state || {};
-		if (s.fa === 'top' && s.n === nav.topN) {
-			return;   // a frame's own step (Office, a Nextcloud page) – nothing of Fundus'
-		}
 		if (!nav.guarded) {
 			return;   // a window opened to collect: its Back goes to the article
 		}
-		// the browser's or the system's Back (or a step a frame left behind): Fundus' step back on top,
-		// and exactly one step off the stack. Nothing on it: Fundus stays – also in a browser tab
-		// (1.2.4.27, Jo, iPad video: the iPad, posing as a Mac, did not say it runs as an app; 1.2.4.26
-		// took it for a tab, left the page there, and Safari loaded Fundus anew)
-		topPush();
-		navBack('browser');
+		const s = history.state || {};
+		let d = s.fa === 'step' && typeof s.d === 'number' ? s.d : null;
+		if (d === null) {
+			sizeLog('history: an entry not of Fundus\' – left alone');
+			return;
+		}
+		if (d < 0) {
+			// past the top list onto the entry below it: back up – Fundus stays (pages were before it)
+			history.pushState({ fa: 'step', d: 0 }, '');
+			sizeLog('back past the top list: stayed');
+			d = 0;
+		}
+		if (nav.goPending) {
+			// Fundus' own step back in the history arrived
+			clearTimeout(nav.goWatch);
+			nav.goPending = 0;
+			nav.hist = d;
+			histSync();
+			return;
+		}
+		if (d === nav.hist) {
+			return;   // a frame's own step (Office, a Nextcloud page) – nothing of Fundus'
+		}
+		if (d > nav.hist) {
+			// the browser's Forward: Fundus has no step forward – taken back
+			sizeLog('history: forward to ' + d + ' – taken back');
+			nav.hist = d;
+			histSync();
+			return;
+		}
+		// the browser's or the system's Back: it took the entry, Fundus takes the step
+		const steps = nav.hist - d;
+		nav.hist = d;
+		clearTimeout(nav.goT);
+		if (backTwin('browser')) {
+			sizeLog('back (browser) right after ' + nav.lastBackHow + ': the same Back – its entry taken');
+			nav.lastBack = 0;
+		} else {
+			for (let i = 0; i < steps; i++) {
+				navBack('browser');
+				nav.lastBack = 0;   // several entries at once (a long press on Back): each one step
+			}
+		}
+		histSync();
 	}
 
 	// -------------------------------------------------------- filter chips
@@ -9170,6 +9261,7 @@
 		if (!noPush && !isSplit()) {
 			nav.viewer = true;
 		}
+		histSync();
 		viewerWhere(h, mode, seq);
 	}
 
@@ -10340,6 +10432,7 @@
 		zoom.img = null;
 		viewer.prev = [];
 		viewer.seq++;
+		histSync();   // the open file's entries go from the browser's history (1.2.4.29)
 		setTimeout(refreshIfPending, 0);   // a change while the viewer was open
 		findReset();
 		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it

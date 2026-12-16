@@ -89,6 +89,7 @@
 			step.pos = box.scrollTop > 0 ? { top: box.scrollTop } : null;
 			viewer.prev.push(step);
 			go();
+			histSync();
 			return;
 		}
 		// MiniMark tells where the reader is (getPos, MiniMark 1.4.4.5) – at most about 300 ms, then without
@@ -96,6 +97,7 @@
 			step.pos = pos ? { mm: pos } : null;
 			viewer.prev.push(step);
 			go();
+			histSync();
 		});
 	}
 	/** Back one step: the file it came from, at the place it was read (1.1.2.60, Jo: a map from a long Markdown file). */
@@ -103,6 +105,7 @@
 		const p = viewer.prev.pop();
 		openViewer(p.h, p.mode, true);
 		viewerPosSet(p.pos);
+		histSync();
 	}
 	/** MiniMark's reading place: {i, off, y}, or null when it does not answer in time. */
 	function mmPosAsk(fr) {
@@ -572,7 +575,7 @@
 	 * swipe back, Android's back key, Esc) undoes – one at a time, like in a browser.
 	 */
 	// the back stack (Back – one door, 1.2.4.26: navBack); viewer: the open file is a step of it (one column)
-	const nav = { stack: [], pos: [], snap: [], viewer: false, topN: 0, guarded: false, lastBack: 0, lastBackHow: '' };
+	const nav = { stack: [], pos: [], snap: [], viewer: false, guarded: false, lastBack: 0, lastBackHow: '', hist: 0, goPending: 0, goHold: 0, goT: 0, goWatch: 0 };
 	/*
 	 * One step deeper (a folder, an album): the view so far goes on the back stack – with the place
 	 * in its list (1.1.1.5): Back shows the same rows again, not the top (Jo: the artists began at A
@@ -834,6 +837,7 @@
 
 	function updateBack() {
 		$('fa-back').hidden = nav.stack.length === 0;
+		histSync();   // the browser's history follows the stack (1.2.4.29)
 	}
 
 	async function restore(s, pos, sn) {

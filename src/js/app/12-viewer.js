@@ -580,6 +580,7 @@
 		if (!noPush && !isSplit()) {
 			nav.viewer = true;
 		}
+		histSync();
 		viewerWhere(h, mode, seq);
 	}
 
