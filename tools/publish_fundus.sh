@@ -15,7 +15,7 @@
 #   6. private deploy repository: installer and manifest on the branch "deploy" as its only commit
 #      (force: it holds only the latest installer); the server's deploy service reads that branch
 #
-# The server's deploy service (tools/deploy/) sees the new version, asks on the iPhone via ntfy
+# The server's deploy service (tools/deploy/) sees the new version, asks on the iPhone via notify
 # and installs after "Installieren".
 #
 # Not here: the iPhone shortcut "Fundus+" – only a Mac can sign it. The package carries none;
@@ -209,4 +209,4 @@ git add fundus_installer.sh manifest.json
 git -c push.negotiate=true push -q -f origin fd-deploy:deploy || die "push (deploy) failed"
 git checkout -q -B deploy
 git branch -D fd-deploy -q 2>/dev/null || true
-say "Done: v$V_APP is ready – the server will report via ntfy."
+say "Done: v$V_APP is ready – the server will report via notify."

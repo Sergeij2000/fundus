@@ -19,5 +19,5 @@ been checked.
 
 The optional deploy service on the server only opens outgoing connections. It reads the deploy
 repository with a deploy key without write access and installs a new version only after a
-confirmation on the phone (ntfy), once it has compared the checksum from `manifest.json`.
+confirmation on the phone (notify), once it has compared the checksum from `manifest.json`.
 No passwords are kept in the repository or in the build.

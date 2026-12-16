@@ -4,17 +4,17 @@ Fundus deploy service (remote build, 1.1.1.108) – runs on the Nextcloud server
 
 Every minute it fetches the deploy repository (read-only deploy key; only connections out,
 nothing is opened in). When the repository holds a version of Fundus that is not installed, it asks
-on the iPhone via ntfy: a message "Update <old> -> <new>" with the changes and a button "Update & Install". The button posts
-"install <version> <code>" to a second ntfy topic, which this service watches; with the right
-version and code it checks the installer's SHA-256 against manifest.json and runs it at once.
-The result comes back as an ntfy message. Standard library only.
-Every message goes to ntfy and, in parallel, to notify (11, Jo's own service, same JSON as ntfy).
-A message that cannot be sent (connection reset, ntfy away) is not lost (8): it is tried again
-after 10 s, then kept in pending.json and sent after 1 minute and then every 5 minutes, in order.
+on the iPhone via notify (Jo's own push service, ntfy-compatible JSON): a message "Update <old> -> <new>"
+with the changes and a button "Update & Install". The button posts "install <version> <code>" to a
+second topic, which this service polls; with the right version and code it checks the installer's
+SHA-256 against manifest.json and runs it at once. The result comes back as a message.
+Standard library only. Since 12 only notify is used (ntfy.sh dropped, Jo); NOTIFY_URL is the server.
+A message that cannot be sent (connection reset, server away) is not lost (8): it is tried again
+after 10 s, then kept in pending_notify.json and sent after 1 minute and then every 5 minutes, in order.
 
-Parallel way (10, Jo: ntfy slow at times): on the server, `sudo fundus-update` does the same as the
+Parallel way (10): on the server, `sudo fundus-update` does the same as the
 button – fetches the repository, checks the installer and installs; it shows the progress in the
-terminal and sends the usual ntfy messages. `sudo fundus-update --check` only says what is waiting.
+terminal and sends the usual messages. `sudo fundus-update --check` only says what is waiting.
 The command is put in /usr/local/sbin by the service when it starts.
 
 Configuration: /etc/fundus-deploy/config (KEY=value), written by fundus_deploy_setup.sh.
@@ -26,7 +26,6 @@ import json
 import os
 import re
 import secrets
-import socket
 import shutil
 import subprocess
 import sys
@@ -37,7 +36,7 @@ import urllib.request
 
 CONF_FILE = os.environ.get('FUNDUS_DEPLOY_CONF', '/etc/fundus-deploy/config')
 STATE_DIR = os.environ.get('FUNDUS_DEPLOY_STATE', '/var/lib/fundus-deploy')
-VERSION = '11'
+VERSION = '12'
 CONF = None
 
 
@@ -46,7 +45,7 @@ def log(msg):
 
 
 def conf():
-    c = {'BRANCH': 'deploy', 'NTFY_URL': 'https://ntfy.sh', 'NOTIFY_URL': '',
+    c = {'BRANCH': 'deploy', 'NOTIFY_URL': '',
          'FETCH_EVERY': '60', 'POLL_EVERY': '15',
          'KEY': '/etc/fundus-deploy/deploy_key', 'INSTALL_ARGS': ''}
     with open(CONF_FILE, encoding='utf-8') as f:
@@ -55,7 +54,7 @@ def conf():
             if line and not line.startswith('#') and '=' in line:
                 k, v = line.split('=', 1)
                 c[k.strip()] = v.strip().strip('"\'')
-    for k in ('REPO', 'TOPIC', 'CONFIRM'):
+    for k in ('REPO', 'TOPIC', 'CONFIRM', 'NOTIFY_URL'):
         if not c.get(k):
             raise SystemExit('config: ' + k + ' missing in ' + CONF_FILE)
     return c
@@ -156,7 +155,7 @@ def installed_version():
 
 
 def seq_of(version):
-    """The notification's sequence id (7) – no longer sent since 9 (the ntfy iOS app cannot replace
+    """The notification's sequence id (7) – no longer sent since 9 (the phone app cannot replace
     messages); kept for the callers."""
     return 'fundus-' + re.sub(r'[^A-Za-z0-9]', '-', str(version))[:50]
 
@@ -165,11 +164,10 @@ PENDING = 'pending.json'
 RETRY_AFTER = [60, 300]          # waits for queued messages: 1 minute, then every 5 minutes
 MAX_AGE = 2 * 86400              # a message older than two days is no longer worth sending
 
-# Where the messages for the phone go (11, Jo): ntfy and, in parallel, Jo's own service notify, which
-# takes the same JSON as ntfy. Each has its own queue, so one being away never holds up the other;
-# an empty NOTIFY_URL (or NTFY_URL) in the config switches that one off. The "Update & Install" button
-# posts to the CONFIRM topic on ntfy in both.
-TARGETS = [('ntfy', 'NTFY_URL', PENDING), ('notify', 'NOTIFY_URL', 'pending_notify.json')]
+# Where the messages for the phone go (12, Jo): only notify. An NTFY_URL line left in an older config
+# is ignored, and the old ntfy queue (pending.json) is dropped at start. The "Update & Install"
+# button posts to the CONFIRM topic on notify.
+TARGETS = [('notify', 'NOTIFY_URL', 'pending_notify.json')]
 
 
 def _targets(c):
@@ -198,7 +196,7 @@ def _save_pending(q, name=PENDING):
     os.replace(p + '.part', p)
 
 
-def _post(c, body, key='NTFY_URL'):
+def _post(c, body, key='NOTIFY_URL'):
     req = urllib.request.Request(c[key].rstrip('/'), data=json.dumps(body).encode('utf-8'),
                                  headers={'Content-Type': 'application/json'}, method='POST')
     urllib.request.urlopen(req, timeout=20).read()
@@ -270,21 +268,20 @@ def _send_one(c, target, body, title):
     log(name + ' queued: ' + title)
 
 
-def ntfy(c, title, message, actions=None, tags=None, priority=3, seq=None):
+def push(c, title, message, actions=None, tags=None, priority=3, seq=None):
     body = {'topic': c['TOPIC'], 'title': title, 'message': message, 'priority': priority}
-    # no sequence_id (9): the ntfy iOS app does not support replacing messages and may stumble on it;
-    # the seq argument is kept so callers stay unchanged
+    # no sequence_id (9); the seq argument is kept so callers stay unchanged
     if actions:
         body['actions'] = actions
     if tags:
         body['tags'] = tags
-    for t in _targets(c):   # ntfy and notify (11), each on its own
+    for t in _targets(c):
         _send_one(c, t, body, title)
 
 
 def confirms(c, since):
     """New messages on the confirm topic: (text, id) – polled, nothing is held open."""
-    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM']) + '/json?poll=1&since=' + urllib.parse.quote(since or 'all')
+    url = c['NOTIFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM']) + '/json?poll=1&since=' + urllib.parse.quote(since or 'all')
     try:
         with urllib.request.urlopen(url, timeout=30) as r:
             out = []
@@ -301,48 +298,30 @@ def confirms(c, since):
         return []
 
 
-def listen(c, since, until):
-    """Waits on the confirm topic until a message comes or the time is up (6): the tap on
-    "Update & Install" is seen at once instead of at the next poll. One open connection that
-    ntfy keeps alive; if it cannot be opened, one poll as before."""
-    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM']) + '/json?since=' + urllib.parse.quote(since or 'all')
-    out = []
-    t0 = time.time()
-    try:
-        with urllib.request.urlopen(url, timeout=55) as r:
-            while time.time() < until and not out:
-                line = r.readline()
-                if not line:
-                    break
-                try:
-                    m = json.loads(line.decode('utf-8', 'replace'))
-                except ValueError:
-                    continue
-                if m.get('event') == 'message':
-                    out.append((str(m.get('message', '')), str(m.get('id', ''))))
-    except (socket.timeout, TimeoutError):
-        pass
-    except Exception as e:
-        log('confirm stream failed: ' + str(e))
-        time.sleep(max(5, int(c['POLL_EVERY'])))
-        return confirms(c, since)
-    if not out and time.time() - t0 < 2:
-        time.sleep(5)   # closed at once: no running in circles
-    return out
+def listen(c, since, until, quick=False):
+    """Waits on the confirm topic until a message comes or the time is up. notify answers polls only
+    (12), so it asks every few seconds while an offer is open (the tap is seen within 5 s), otherwise
+    every POLL_EVERY seconds."""
+    every = 5 if quick else max(5, int(c['POLL_EVERY']))
+    while True:
+        out = confirms(c, since)
+        if out or time.time() + every > until:
+            return out
+        time.sleep(every)
 
 
 def offer(c, st, man):
     code = secrets.token_hex(6)
     st['offer'] = {'version': man['version'], 'code': code, 't': int(time.time())}
     save_state(st)
-    url = c['NTFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM'])
+    url = c['NOTIFY_URL'].rstrip('/') + '/' + urllib.parse.quote(c['CONFIRM'])
     notes = (man.get('notes') or '').strip()
     if man.get('shortcut_note'):
         notes += '\n\n' + man['shortcut_note']
     have = installed_version()
     # first line: from which version to which, so the message says at once what the button does
     head = ('Update ' + have + ' -> ' + man['version']) if have else ('Install ' + man['version'])
-    ntfy(c, 'Fundus v' + man['version'] + ' ready',
+    push(c, 'Fundus v' + man['version'] + ' ready',
          head + '\n\n' + (notes[:1800] or 'New version.'),
          actions=[{'action': 'http', 'label': 'Update & Install', 'url': url, 'method': 'POST',
                    'body': 'install ' + man['version'] + ' ' + code, 'clear': True}], tags=['package'],
@@ -358,7 +337,7 @@ def install(c, st, man):
         for block in iter(lambda: f.read(1 << 20), b''):
             h.update(block)
     if h.hexdigest() != man.get('sha256'):
-        ntfy(c, 'Fundus v' + man['version'] + ': not installed', 'The installer checksum does not match manifest.json.', tags=['warning'], priority=4)
+        push(c, 'Fundus v' + man['version'] + ': not installed', 'The installer checksum does not match manifest.json.', tags=['warning'], priority=4)
         log('checksum mismatch – not installed')
         return
     tmp = tempfile.mkdtemp(prefix='fundus-deploy-')
@@ -366,7 +345,7 @@ def install(c, st, man):
     shutil.copyfile(src, inst)
     before = installed_version()   # for the message at the end: "Updating <before> to <new> took …"
     # at once after the tap, with a sound (6, Jo: no answer after pressing the button)
-    ntfy(c, 'Fundus v' + man['version'] + ' installing …',
+    push(c, 'Fundus v' + man['version'] + ' installing …',
          (('Updating %s to %s' % (before, man['version'])) if before and before != man['version']
           else ('Installing %s' % man['version'])) + ' – the message "installed" follows in about half a minute.',
          tags=['hourglass'], priority=3, seq=seq_of(man['version']))
@@ -389,12 +368,12 @@ def install(c, st, man):
         st.pop('offer', None)
         save_state(st)
         took = '%d s' % (time.time() - t0)
-        ntfy(c, 'Fundus v' + now + ' installed',
+        push(c, 'Fundus v' + now + ' installed',
              ('Updating %s to %s took %s.' % (before, now, took)) if before and before != now
              else ('Installing %s took %s.' % (now, took)), tags=['white_check_mark'], seq=seq_of(now))
         log('installed v' + now)
     else:
-        ntfy(c, 'Fundus v' + man['version'] + ': installation failed',
+        push(c, 'Fundus v' + man['version'] + ': installation failed',
              'Exit code %s, installed: %s\n\n%s' % (code, now or '–', tail[-1500:]), tags=['x'], priority=4,
              seq=seq_of(man['version']))
         log('install failed (%s)' % code)
@@ -431,7 +410,7 @@ UPDATE_CMD = '/usr/local/sbin/fundus-update'
 
 def put_command(me):
     """`fundus-update` on the server (10): calls this file with --now."""
-    body = '#!/bin/sh\n# Fundus: install the newest version now, without waiting for ntfy (fundus-deploy)\nexec /usr/bin/env python3 %s --now "$@"\n' % me
+    body = '#!/bin/sh\n# Fundus: install the newest version now, without waiting for the button (fundus-deploy)\nexec /usr/bin/env python3 %s --now "$@"\n' % me
     try:
         if not os.path.exists(UPDATE_CMD) or open(UPDATE_CMD, encoding='utf-8').read() != body:
             os.makedirs(os.path.dirname(UPDATE_CMD), exist_ok=True)
@@ -473,8 +452,23 @@ def now(args):
     if self_update(os.path.realpath(__file__)):
         log('deploy service updated – restarting it')
         subprocess.run(['systemctl', 'restart', 'fundus-deploy'], capture_output=True)
-    flush(c)   # the messages for the phone; if ntfy is slow, the service sends them on later
+    flush(c)   # the messages for the phone; if notify is away, the service sends them on later
     return 0
+
+
+def start_state():
+    """The state at the start of the service."""
+    st = load_state()
+    if 'since' not in st or st.get('confirm_via') != 'notify':
+        # older confirmations count for nothing; a since from ntfy (before 12) means nothing to notify
+        st['since'] = str(int(time.time()))
+        st['confirm_via'] = 'notify'
+        save_state(st)
+    try:
+        os.remove(os.path.join(STATE_DIR, PENDING))   # the old ntfy queue (before 12)
+    except OSError:
+        pass
+    return st
 
 
 def main():
@@ -484,10 +478,7 @@ def main():
     c = CONF = conf()
     os.makedirs(STATE_DIR, exist_ok=True)
     os.chmod(STATE_DIR, 0o700)
-    st = load_state()
-    if 'since' not in st:
-        st['since'] = str(int(time.time()))   # older confirmations count for nothing
-        save_state(st)
+    st = start_state()
     me = os.path.realpath(__file__)
     # Fundus installed by hand (not by the button): its newer deploy service is taken up on the next start (10)
     if self_update(me):
@@ -512,7 +503,7 @@ def main():
         flush(c)
         due = next_retry(c)
         until = min(next_fetch, due) if due else next_fetch
-        for text, mid in listen(c, st.get('since'), max(until, time.time() + 5)):
+        for text, mid in listen(c, st.get('since'), max(until, time.time() + 5), quick=time.time() - (st.get('offer') or {}).get('t', 0) < 86400):   # quick for a day after an offer
             st['since'] = mid or st.get('since')
             save_state(st)
             parts = text.split()
@@ -523,7 +514,7 @@ def main():
                     # already installed meanwhile with `fundus-update` on the server (10)
                     st.pop('offer', None)
                     save_state(st)
-                    ntfy(c, 'Fundus v' + man['version'] + ' is already installed', 'Nothing to do.',
+                    push(c, 'Fundus v' + man['version'] + ' is already installed', 'Nothing to do.',
                          tags=['information_source'], priority=2, seq=seq_of(man['version']))
                     continue
                 install(c, st, man)
@@ -532,9 +523,9 @@ def main():
                     os.execv(sys.executable, [sys.executable, me])
             elif parts and parts[0] == 'install':
                 log('confirmation ignored (old or wrong code): ' + ' '.join(parts[:2]))
-                # a second tap on a button the ntfy app could not take away (7): say so instead of nothing
+                # a second tap on a button that could not be taken away (7): say so instead of nothing
                 if len(parts) >= 2 and parts[1] == installed_version():
-                    ntfy(c, 'Fundus v' + parts[1] + ' is already installed', 'Nothing to do.',
+                    push(c, 'Fundus v' + parts[1] + ' is already installed', 'Nothing to do.',
                          tags=['information_source'], priority=2, seq=seq_of(parts[1]))
 
 

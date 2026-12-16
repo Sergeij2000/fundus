@@ -23,7 +23,7 @@ Install the tools – this is the only step that differs between the systems:
 | Install | `brew install composer lftp` | `sudo apt install composer php-cli lftp unzip` |
 | PHP | comes with composer | `php-cli` (above) |
 | iPhone shortcut "Fundus+" | signed automatically (`shortcuts`, built into macOS) | not possible – the shortcut last signed on a Mac stays in use |
-| Message at the end | notification on the screen and push via ntfy | push via ntfy only |
+| Message at the end | notification on the screen and push via notify | push via notify only |
 
 Everything else is the same on both systems:
 ```sh
@@ -63,7 +63,7 @@ The script
    `fundus_installer_vX_Y_Z_B.sh` and puts it next to the ZIP (older installers there are deleted),
 6. uploads it to `~/Downloads` on the server (first under a temporary name, then renamed; older
    installers and the former upload folder `~/Downloads/fundus` are deleted) and compares the size as a check,
-7. reports at the end with a push to the iPhone (ntfy, as with MiniMark), on macOS also with a notification on the screen.
+7. reports at the end with a push to the iPhone (notify, an ntfy-compatible push service), on macOS also with a notification on the screen.
 
 If the package carries a newer version of the script, it restarts itself with it.
 
@@ -231,7 +231,7 @@ Two repositories on GitHub:
 | `fundus-deploy` | **private** | branch `deploy`: installer and `manifest.json` of the newest version | only your server |
 
 Claude builds both in its environment (`tools/publish_fundus.sh`). Details of your own server
-(address, user, internal network, ntfy topic) are replaced in the public repository; if one is
+(address, user, internal network, push topic) are replaced in the public repository; if one is
 left over, the build stops.
 
 ### One-time: your own server
@@ -245,28 +245,24 @@ left over, the build stops.
    (regular installation: `…/apps/fundus/tools/deploy/…`). The script shows
    - the **public key** → add it on GitHub in `fundus-deploy` under Settings → Deploy keys,
      do **not** tick "Allow write access";
-   - the **ntfy topic** → subscribe to it on the iPhone.
+   - the **topic** → subscribe to it in the notify app on the iPhone.
 
-   **iPhone: use the ntfy web app, not the ntfy app from the App Store.** The App Store app often shows
-   messages late or only after a second tap. Instead open **ntfy.sh/app** in Safari, add it with
-   Share → Add to Home Screen, start it from there, subscribe to the topic (server ntfy.sh) and allow
-   notifications. The pushes then come through Apple's web push, also when the web app is closed;
-   its list only catches up when you open it. No account is needed.
-   **Do not reserve the topic** (account menu in the web app): a reserved topic refuses anonymous
-   messages, the server then gets "403 forbidden" and nothing arrives. Messages that could not be
-   sent are kept and sent again every 5 minutes.
+   Messages go through **notify** (your own ntfy-compatible push service; option `--notify=URL`,
+   since 1.2.4.42 the only one – ntfy.sh is no longer used). Open the notify app in Safari, add it
+   with Share → Add to Home Screen, start it from there, subscribe to the topic and allow
+   notifications. Messages that could not be sent are kept and sent again every 5 minutes.
 
 Then: Claude says "ready", within about a minute the iPhone gets "Fundus vX ready" with "Update <old> -> <new>", the changes and the button
 **Update & Install**. One tap – the server installs within about 15 seconds and reports the result.
 Log: `journalctl -u fundus-deploy`, the last installation in `/var/lib/fundus-deploy/last_install.log`.
 Remove: `… fundus_deploy_setup.sh --uninstall`.
 
-**Without waiting for ntfy** (deploy service 10, from Fundus 1.2.3.10): on the server
+**Without the button** (deploy service 10, from Fundus 1.2.3.10): on the server
 
     sudo fundus-update
 
 does the same as the button – fetches the repository, checks the installer and installs; the
-progress shows in the terminal, the iPhone gets the usual messages (later, if ntfy is slow).
+progress shows in the terminal, the iPhone gets the usual messages (later, if notify is away).
 `sudo fundus-update --check` only says which version is waiting. A tap on the button afterwards
 only answers "already installed". The command is put in `/usr/local/sbin` by the deploy service when
 it starts; the service takes up a newer version of itself when it starts, too. If the command is not
@@ -280,7 +276,7 @@ Only the iPhone shortcut "Fundus+" still needs a Mac (only macOS can sign it). A
 without a shortcut keeps the installed one. When a version changes the shortcut:
 
 1. The build notices it (it compares a fingerprint of the shortcut with the previous version) and
-   the ntfy message adds: "The iPhone shortcut has changed – run update_fundus.sh once on a Mac so
+   the message adds: "The iPhone shortcut has changed – run update_fundus.sh once on a Mac so
    that it is signed again."
 2. Install as usual with "Update & Install" – the server keeps the old shortcut meanwhile, it goes
    on working.
@@ -657,4 +653,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.4.41
+Stand: 1.2.4.42

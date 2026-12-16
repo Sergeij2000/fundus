@@ -30,10 +30,9 @@
 #     --no-notify            keine Meldung am Ende
 #     -h, --help             Hilfe
 #
-# Meldung am Ende: Mitteilung auf dem Mac und Push aufs iPhone über ntfy
-# (Thema: FD_NTFY_TOPIC=…, Server: FD_NTFY_URL=…, abschalten: --no-notify oder FD_NTFY_TOPIC=).
-# Same push in parallel to notify (Jo's own service, ntfy syntax): FD_NOTIFY_URL=… (default
-# https://notify.example.com, same topic; FD_NOTIFY_URL= switches it off).
+# Meldung am Ende: Mitteilung auf dem Mac und Push aufs iPhone über notify
+# (Thema: FD_NOTIFY_TOPIC=…, Server: FD_NOTIFY_URL=…, abschalten: --no-notify oder FD_NOTIFY_TOPIC=).
+# Since 1.2.4.42 only notify (ntfy.sh dropped); the old name FD_NTFY_TOPIC still works.
 #
 # Voraussetzungen: lftp (brew install lftp), composer (brew install composer)
 #
@@ -42,7 +41,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.2.4.41"
+SCRIPT_VERSION="1.2.4.42"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -58,8 +57,7 @@ if [ -z "${FD_AUS_KOPIE:-}" ]; then
 fi
 
 TMP=""; STAGE=""
-FD_NTFY_TOPIC="${FD_NTFY_TOPIC-mein-ntfy-thema}"
-FD_NTFY_URL="${FD_NTFY_URL:-https://ntfy.sh}"
+FD_NOTIFY_TOPIC="${FD_NOTIFY_TOPIC-${FD_NTFY_TOPIC-mein-thema}}"
 FD_NOTIFY_URL="${FD_NOTIFY_URL-}"
 NOTIFY=1; FD_ERR=""; PROJ_OK=""; VENDOR_OK=""; UPLOAD_OK=""
 notify_end() {
@@ -78,13 +76,9 @@ notify_end() {
         local esc="${t//\\/\\\\}"; esc="${esc//\"/\\\"}"
         osascript -e "display notification \"$esc\" with title \"$title\" sound name \"$([ "$ok" = 1 ] && echo Glass || echo Basso)\"" >/dev/null 2>&1 || true
     fi
-    if [ -n "$FD_NTFY_TOPIC" ] && command -v curl >/dev/null 2>&1; then
-        local srv
-        for srv in "$FD_NTFY_URL" "$FD_NOTIFY_URL"; do   # ntfy and notify, the same message
-            [ -n "$srv" ] || continue
-            curl -s -m 10 -H "Title: $title" -H "Tags: $tags" -H "Priority: $prio" \
-                 --data-binary "$t" "$srv/$FD_NTFY_TOPIC" >/dev/null 2>&1 || true
-        done
+    if [ -n "$FD_NOTIFY_TOPIC" ] && [ -n "$FD_NOTIFY_URL" ] && command -v curl >/dev/null 2>&1; then
+        curl -s -m 10 -H "Title: $title" -H "Tags: $tags" -H "Priority: $prio" \
+             --data-binary "$t" "$FD_NOTIFY_URL/$FD_NOTIFY_TOPIC" >/dev/null 2>&1 || true
     fi
 }
 cleanup() {
