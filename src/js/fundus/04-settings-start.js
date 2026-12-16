@@ -189,12 +189,14 @@
 				const many = window.FundusFrameScrolled(mmFrame());
 				(many.length ? many : [x]).forEach((y) => window.FundusGlideTop(y));
 			},
+			below: () => window.FundusFrameBarBelow(mmFrame(), el.mmFrame),   // under MiniMark's toolbar (1.2.4.43)
 		});
 		let mmHooked = null;
 		setInterval(() => {
 			if (!mmPager || !el.mm.open) {
 				return;
 			}
+			window.FundusFrameBarWatch(mmFrame(), mmPager.update);
 			const x = window.FundusFrameScroller(mmFrame());
 			if (x && x !== mmHooked) {
 				mmHooked = x;

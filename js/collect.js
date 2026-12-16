@@ -4957,10 +4957,61 @@
 	};
 
 	/*
+	 * MiniMark's toolbar (1.2.4.43, Jo): when it folds out it covers the top of the text, and the paging
+	 * arrows sat over its buttons on the right. The arrows go below its lower edge, folded in or out.
+	 * → how far below the top of box the toolbar's lower edge is (0: no toolbar, folded away, no frame).
+	 */
+	window.FundusFrameBarBelow = function (fr, box) {
+		try {
+			const t = fr && fr.contentDocument && fr.contentDocument.getElementById('toolbar');
+			const r = t && t.getBoundingClientRect();
+			if (!r || !r.height) {
+				return 0;
+			}
+			const y = fr.getBoundingClientRect().top + Math.max(0, r.bottom);
+			return Math.max(0, Math.round(y - box.getBoundingClientRect().top));
+		} catch (e) {
+			return 0;
+		}
+	};
+	/** Calls fn on every frame while MiniMark's toolbar slides in or out, so the arrows go along. */
+	const barWatched = new WeakSet();
+	window.FundusFrameBarWatch = function (fr, fn) {
+		try {
+			const d = fr && fr.contentDocument;
+			if (!d || barWatched.has(d)) {
+				return;
+			}
+			barWatched.add(d);
+			let until = 0;
+			const run = () => {
+				fn();
+				if (performance.now() < until) {
+					requestAnimationFrame(run);
+				}
+			};
+			const go = (e) => {
+				if (e.target && e.target.id === 'toolbar') {
+					const was = until > performance.now();
+					until = performance.now() + 400;
+					if (!was) {
+						requestAnimationFrame(run);
+					}
+				}
+			};
+			d.addEventListener('transitionrun', go, true);
+			d.addEventListener('transitionend', go, true);
+		} catch (e) {
+			// another origin: nothing to watch
+		}
+	};
+
+	/*
 	 * Paging arrows for a box that scrolls a long way – every sheet and dialog (1.2.4.16, Jo: the same
 	 * arrows everywhere, one door). Before: one "back to the top" button (FundusToTop, 1.2.2.1).
 	 * The arrows sit over the box's top right corner. opt (all optional): el() the element that really
-	 * scrolls (a MiniMark frame's text), top() what holding ↑ does. → { update }
+	 * scrolls (a MiniMark frame's text), top() what holding ↑ does, below() how far down from the box's
+	 * top the arrows start (MiniMark's toolbar). → { update }
 	 */
 	window.FundusBoxPager = function (box, labels, opt) {
 		if (!box || box.dataset.pager === '1') {
@@ -4992,7 +5043,7 @@
 		});
 		const update = () => {
 			if (shown()) {
-				pager.place('', box.offsetTop + 12);
+				pager.place('', box.offsetTop + (opt.below ? opt.below() : 0) + 12);
 			}
 			pager.update();
 		};

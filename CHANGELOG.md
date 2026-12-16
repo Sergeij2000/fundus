@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.43 — 2026-12-16
+
+- The paging arrows over a MiniMark note or clip sit below MiniMark's toolbar (Jo: when the toolbar folded out, the arrows covered its buttons on the right). They start just below its lower edge, folded in or out, and slide along while it moves; app and Nextcloud page alike. PDF, text and mail unchanged. Check 'mmbar' (new: fails on 1.2.4.42).
+
 ## 1.2.4.42 — 2026-12-16
 
 - Messages only through notify (Jo: ntfy.sh dropped, so the ntfy app can go). Deploy service 12: the messages, the "Update & Install" button and the wait for the tap all use NOTIFY_URL; an NTFY_URL line left in an older config is ignored, the old ntfy queue is removed at start. notify answers polls only, so the service asks every 5 s for a day after an offer, otherwise every 15 s. update_fundus.sh sends its message at the end only to notify (FD_NOTIFY_TOPIC; the old FD_NTFY_TOPIC still works). Setup: option --ntfy removed, --notify=URL is the server. Checks tests/deploy_notify.py (13) and tests/deploy_now.py (7).

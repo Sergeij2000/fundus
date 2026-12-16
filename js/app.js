@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.42';
+	const VERSION = '1.2.4.43';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2675,7 +2675,9 @@
 		});
 		const vplace = () => {
 			// over the top right of the document (right edge by the style sheet, as before)
-			vpager.place('', box.offsetTop + 12);
+			// MiniMark: below its toolbar, folded in or out (1.2.4.43)
+			const below = viewer.mode === 'md' ? window.FundusFrameBarBelow(mmFrame(), box) : 0;
+			vpager.place('', box.offsetTop + below + 12);
 		};
 		const vupdate = () => {
 			vplace();
@@ -2693,6 +2695,9 @@
 		setInterval(() => {
 			if ($('fa-viewer').hidden) {
 				return;
+			}
+			if (viewer.mode === 'md') {
+				window.FundusFrameBarWatch(mmFrame(), vupdate);
 			}
 			const el = mmScroller();
 			if (el && el !== mmHooked) {
