@@ -1110,12 +1110,48 @@
 		});
 	}
 	/*
+	 * The page moved under the visible part (1.2.4.28, Jo, iPad video: in one column the search bar was gone
+	 * and the music bar stood in the middle of the list, moving with it). iPadOS had moved the visible part
+	 * down the page without a keyboard (#21, "vv …@661"): everything fixed to the screen – the head, the music
+	 * bar, the + button, the arrows – stayed at the old place. The page is scrolled by that much, so it lines
+	 * up with what is seen again; the content stays where it is on the screen. Not while typing (the keyboard
+	 * moves it on purpose) nor zoomed with two fingers.
+	 */
+	function vvRealign(v) {
+		if (!v || v.offsetTop <= 0.5 || Math.abs((v.scale || 1) - 1) >= 0.01) {
+			return;
+		}
+		const ed = (e) => !!e && (e.tagName === 'TEXTAREA' || e.isContentEditable
+			|| (e.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|file|color|image|hidden)$/i.test(e.type || '')));
+		let a = document.activeElement;
+		try {
+			if (a && a.tagName === 'IFRAME' && a.contentDocument) {
+				a = a.contentDocument.activeElement;
+			}
+		} catch (e) {
+			a = null;
+		}
+		if (ed(a)) {
+			return;
+		}
+		const by = Math.round(v.offsetTop);
+		const now = performance.now();
+		const last = vvRealign.last;
+		if (last && last.by === by && now - last.t < 1500) {
+			return;   // the same offset still there right after: once only – never scrolling on and on
+		}
+		vvRealign.last = { by, t: now };
+		window.scrollTo(window.scrollX, window.scrollY + by);
+		sizeLog('vv realigned by ' + by);
+	}
+	/*
 	 * The viewer stays in the part of the screen that can be seen (1.1.1.68, Jo: on the iPhone its title
 	 * bar left the top – with the keyboard open the page is pushed up): pinned to the visual viewport.
 	 */
 	function viewerPin() {
 		const el = $('fa-viewer');
 		const v = window.visualViewport;
+		vvRealign(v);
 		if (!v || el.hidden) {
 			el.style.top = '';
 			el.style.height = '';

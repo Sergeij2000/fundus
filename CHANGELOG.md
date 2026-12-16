@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.28 — 2026-12-16
+
+- iPad, one column (Jo, video of 1.2.4.26): the music bar stood in the middle of the screen and moved with the list, the head of the page was gone. iPadOS had moved the visible part of the page down again (#21) – this time in the list, where only the viewer followed it since 1.2.4.23. Now Fundus scrolls the page itself by as much as iPadOS moved it, so head, list and music bar line up with the screen again – once per shift, never on and on, not while typing or zoomed with two fingers. The size log notes it as "vv realigned by …". Check 'vvmove' extended (the list part fails on 1.2.4.27).
+
 ## 1.2.4.27 — 2026-12-16
 
 - Fundus never leaves its page by itself any more (Jo, iPad video: with 1.2.4.26 a swipe back in the top list showed Fundus' start screen – the page loaded anew). With nothing on the stack 1.2.4.26 let a Back leave the page in a browser tab, and told a tab from the app by what Safari reports; the iPad, posing as a Mac, did not report the app – the Back left the page and Safari loaded Fundus anew. The same test held back 1.2.4.25's guard, so it had probably never worked on the iPad. Now a Back with nothing on the stack changes nothing, in the app and in a tab alike. The size log notes at the start whether Safari reports the app ("app window: yes/no"). Check 'rootguard' changed (fails on 1.2.4.26).
