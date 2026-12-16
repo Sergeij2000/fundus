@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.40 — 2026-12-16
+
+- No change – a new number only, for a second test of the messages through notify (Jo).
+
 ## 1.2.4.39 — 2026-12-16
 
 - No change – a new number only, so that the deploy service (now 11) announces a version through ntfy and notify at once (Jo: testing notify).
