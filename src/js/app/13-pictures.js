@@ -906,7 +906,7 @@
 			imgCache.clear();   // the pictures (and videos) loaded ahead
 			closePdf();
 			// Should anything have widened or zoomed the page, snap back to the screen width.
-			window.scrollTo(0, window.scrollY);
+			window.scrollTo(0, 0);   // the page itself never scrolls (1.2.4.34)
 			document.documentElement.scrollLeft = 0;
 			document.body.scrollLeft = 0;
 		};

@@ -177,7 +177,7 @@
 		let raw = 0;        // the pull as made (before stiffening)
 		let pulling = false;
 		let busy = false;
-		const atTop = () => window.scrollY <= 0 && !st.base && !document.documentElement.classList.contains('fx-lock');
+		const atTop = () => listY() <= 0 && !st.base && !document.documentElement.classList.contains('fx-lock');
 		const stiff = (r) => MAX * (1 - Math.exp(-Math.max(0, r) / MAX));
 		const paint = (v, spinning) => {
 			y = v;
@@ -256,8 +256,8 @@
 			const dy = e.touches[0].clientY - y0;
 			const dx = Math.abs(e.touches[0].clientX - x0);
 			if (!pulling) {
-				if (dy < 8 || dx > dy || window.scrollY > 0) {
-					if (dy < -8 || dx > 8 || window.scrollY > 0) {
+				if (dy < 8 || dx > dy || listY() > 0) {
+					if (dy < -8 || dx > 8 || listY() > 0) {
 						y0 = null;   // scrolling, or a row swiped sideways: not a pull
 					}
 					return;
@@ -307,7 +307,7 @@
 				wFall = 0;
 				wPeak = 0;
 			}
-			if (!wOk || Math.abs(e.deltaX) > Math.abs(e.deltaY) || window.scrollY > 0) {
+			if (!wOk || Math.abs(e.deltaX) > Math.abs(e.deltaY) || listY() > 0) {
 				return;
 			}
 			const m = Math.abs(d);
@@ -780,6 +780,7 @@
 		}
 		// The list loads on by itself near its end; far rows are emptied in long lists (js/collect.js)
 		listCtl = window.FundusList($('fa-results'), $('fa-more').parentNode, $('fa-more'), {
+			scroller: listBox(),   // the list's own box (1.2.4.34)
 			more: () => st.offset < st.total && st.shownKey === lastKey(),
 			load: () => search(true),
 			less: () => st.base > 0 && st.shownKey === lastKey(),   // the window further up (1.1.1.6)
@@ -863,7 +864,7 @@
 			qClearUi();
 			save();
 			renderChips();
-			window.scrollTo(0, 0);
+			listTo(0);
 			search(false);
 		});
 		// the Fundus sign lies under the filter sheet's shade: a tap there still means "back to the start"

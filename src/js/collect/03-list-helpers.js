@@ -151,7 +151,8 @@
 	 * ul: the list; foot: the element below it (holds btn); btn: the button for "Try again"
 	 * o: { more() → more to load, load() → promise (one part more), failed() → the last part failed,
 	 *      loadingText, retryText, onBack(li) → a row filled again (bring its marks up to date),
-	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise }
+	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise,
+	 *      scroller: the box the list scrolls in (the app, 1.2.4.34; none: the page) }
 	 * → { check() after the list changed, unpark(li), unparkAll() }
 	 */
 	window.FundusList = function (ul, foot, btn, o) {
@@ -163,18 +164,22 @@
 		note.textContent = o.loadingText;
 		note.hidden = true;
 		foot.insertBefore(note, btn);
+		const sc = o.scroller || null;
+		const view = () => (sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight });
 		function wantMore() {
 			if (busy || !o.more() || ul.offsetParent === null) {
 				return false;
 			}
-			return foot.getBoundingClientRect().top < window.innerHeight * 2.5;   // within 1½ screens below
+			const v = view();
+			return foot.getBoundingClientRect().top < v.bottom + v.height * 1.5;   // within 1½ screens below
 		}
 		// the list a window further down (1.1.1.6): the part above loads as the top comes near
 		function wantLess() {
 			if (busy || !o.less || !o.less() || ul.offsetParent === null) {
 				return false;
 			}
-			return ul.getBoundingClientRect().top > -window.innerHeight * 1.5;
+			const v = view();
+			return ul.getBoundingClientRect().top > v.top - v.height * 1.5;
 		}
 		async function next() {
 			if (wantLess()) {
@@ -215,9 +220,9 @@
 			if (ents.some((x) => x.isIntersecting)) {
 				next();
 			}
-		}, { rootMargin: '0px 0px 150% 0px' }).observe(foot);
+		}, { root: sc, rootMargin: '0px 0px 150% 0px' }).observe(foot);
 		let scrollT = 0;
-		window.addEventListener('scroll', () => {
+		(sc || window).addEventListener('scroll', () => {
 			if (!busy && (o.more() || (o.less && o.less()))) {
 				if (!scrollT) {   // at most every 120 ms – not only after scrolling stopped (held arrow key)
 					scrollT = setTimeout(() => {
@@ -266,7 +271,7 @@
 					park(x.target);
 				}
 			});
-		}, { rootMargin: KEEP + ' 0px' });
+		}, { root: sc, rootMargin: KEEP + ' 0px' });
 		const seen = new WeakSet();
 		function watchRows() {
 			for (const li of ul.children) {

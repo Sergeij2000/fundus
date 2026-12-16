@@ -1422,7 +1422,8 @@
 	 * ul: the list; foot: the element below it (holds btn); btn: the button for "Try again"
 	 * o: { more() → more to load, load() → promise (one part more), failed() → the last part failed,
 	 *      loadingText, retryText, onBack(li) → a row filled again (bring its marks up to date),
-	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise }
+	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise,
+	 *      scroller: the box the list scrolls in (the app, 1.2.4.34; none: the page) }
 	 * → { check() after the list changed, unpark(li), unparkAll() }
 	 */
 	window.FundusList = function (ul, foot, btn, o) {
@@ -1434,18 +1435,22 @@
 		note.textContent = o.loadingText;
 		note.hidden = true;
 		foot.insertBefore(note, btn);
+		const sc = o.scroller || null;
+		const view = () => (sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight });
 		function wantMore() {
 			if (busy || !o.more() || ul.offsetParent === null) {
 				return false;
 			}
-			return foot.getBoundingClientRect().top < window.innerHeight * 2.5;   // within 1½ screens below
+			const v = view();
+			return foot.getBoundingClientRect().top < v.bottom + v.height * 1.5;   // within 1½ screens below
 		}
 		// the list a window further down (1.1.1.6): the part above loads as the top comes near
 		function wantLess() {
 			if (busy || !o.less || !o.less() || ul.offsetParent === null) {
 				return false;
 			}
-			return ul.getBoundingClientRect().top > -window.innerHeight * 1.5;
+			const v = view();
+			return ul.getBoundingClientRect().top > v.top - v.height * 1.5;
 		}
 		async function next() {
 			if (wantLess()) {
@@ -1486,9 +1491,9 @@
 			if (ents.some((x) => x.isIntersecting)) {
 				next();
 			}
-		}, { rootMargin: '0px 0px 150% 0px' }).observe(foot);
+		}, { root: sc, rootMargin: '0px 0px 150% 0px' }).observe(foot);
 		let scrollT = 0;
-		window.addEventListener('scroll', () => {
+		(sc || window).addEventListener('scroll', () => {
 			if (!busy && (o.more() || (o.less && o.less()))) {
 				if (!scrollT) {   // at most every 120 ms – not only after scrolling stopped (held arrow key)
 					scrollT = setTimeout(() => {
@@ -1537,7 +1542,7 @@
 					park(x.target);
 				}
 			});
-		}, { rootMargin: KEEP + ' 0px' });
+		}, { root: sc, rootMargin: KEEP + ' 0px' });
 		const seen = new WeakSet();
 		function watchRows() {
 			for (const li of ul.children) {
@@ -2987,7 +2992,7 @@
 			// holding it back (1.2.4.32, Jo: uBlock Origin Lite on the iPhone stopped every clip at once
 			// with "Load failed"). Later it is a connection lost on the way – the browser's words stay.
 			if (error && st.sentAt && Date.now() - st.sentAt < 1000 && /Load failed|Failed to fetch|NetworkError/i.test(String(text || ''))) {
-				text = tr('Collecting failed – perhaps an ad blocker is holding it back. Turn it off for this page and try again.');
+				text = tr('Collecting failed – is an ad blocker on? Turn it off for this page and try again.');
 			}
 			if (error) {
 				st.sentAt = 0;
@@ -5011,12 +5016,12 @@
 	};
 
 	/*
-	 * A glide by dy (el: a scrolling box, null: the page) – step by step relative to where it is, so that
+	 * A glide by dy (el: a scrolling box, null: the page; opt.steps: step by step also on touch devices) – step by step relative to where it is, so that
 	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
 	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
 	 * scrolling (see FundusGlideTop).
 	 */
-	window.FundusGlideBy = function (el, dy) {
+	window.FundusGlideBy = function (el, dy, opt) {
 		if (Math.abs(dy) < 2) {
 			return;
 		}
@@ -5030,7 +5035,9 @@
 				// an old browser without WheelEvent: the glide alone
 			}
 		}
-		const touch = el && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
+		// opt.steps: always step by step – the list's own box (1.2.4.34), whose window of rows loads on while
+		// it glides (the browser's own smooth scrolling ran past rows put in or taken out meanwhile)
+		const touch = el && !(opt && opt.steps) && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
 		if (touch) {
 			const ov = el.style.overflowY;
 			el.style.overflowY = 'hidden';

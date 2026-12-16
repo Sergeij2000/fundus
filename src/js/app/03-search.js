@@ -438,7 +438,7 @@
 			st.counts = data.typeCounts || null;
 			if (!same) {
 				ul.textContent = '';
-				window.scrollTo(0, 0);
+				listTo(0);
 				listMove();   // the new rows come in softly (they are added below, before the next paint)
 			} else {
 				listMove.want = '';
@@ -528,7 +528,7 @@
 		if (a && a.li.isConnected) {
 			const d = a.li.getBoundingClientRect().top - a.top;
 			if (Math.abs(d) > 0.5) {
-				window.scrollBy(0, d);
+				listBy(d);
 			}
 		}
 	}

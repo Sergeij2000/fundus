@@ -7,6 +7,41 @@
 	 * The entry opened last stays marked in the list (a thin blue frame, 1.0.4.73) – also after
 	 * going back, after a refresh and on the next start; Enter opens it again.
 	 */
+	/*
+	 * The list scrolls in its own box (1.2.4.34, Jo: "app window"): the page itself never scrolls. Before,
+	 * the whole page scrolled and everything else lay on it as pinned layers – iPadOS moved the visible
+	 * part against them (the music bar in the middle, the head gone), a turn rebuilt a page 12 000 points
+	 * tall, and in two columns the page could be pushed sideways. One door for the list's scrolling.
+	 */
+	function listBox() {
+		return document.getElementById('fa-main');
+	}
+	function listY() {
+		const b = listBox();
+		return b ? b.scrollTop : 0;
+	}
+	function listTo(y) {
+		const b = listBox();
+		if (b) {
+			b.scrollTop = Math.max(0, y);
+		}
+	}
+	function listBy(d) {
+		const b = listBox();
+		if (b) {
+			b.scrollTop += d;
+		}
+	}
+	/** Height of the list's box (what shows of it). */
+	function listView() {
+		const b = listBox();
+		return b && b.clientHeight ? b.clientHeight : window.innerHeight;
+	}
+	function listMax() {
+		const b = listBox();
+		return b ? Math.max(0, b.scrollHeight - b.clientHeight) : 0;
+	}
+
 	const LASTOPEN_KEY = 'fundus.app.lastOpened';
 	let lastOpened = '';
 	try {
@@ -500,7 +535,6 @@
 	 */
 	(function pagerSetup() {
 		const box = $('fa-viewer-frame');
-		const page = document.scrollingElement || document.documentElement;
 		// ---- the document in the viewer: PDF, text, mail – and MiniMark, which scrolls inside its own page
 		// the element scrolling MiniMark's text: one way for app and Nextcloud page (js/collect.js, 1.2.4.16)
 		const mmScroller = () => (viewer.mode !== 'md' || box.scrollHeight > box.clientHeight + 8 ? null : window.FundusFrameScroller(mmFrame()));
@@ -576,11 +610,11 @@
 			if (!ul || !ul.firstElementChild || ul.firstElementChild.classList.contains('fa-empty')) {
 				return false;
 			}
-			return page.scrollHeight > window.innerHeight + 8 || st.offset < st.total || st.base > 0;
+			return listMax() > 8 || st.offset < st.total || st.base > 0;
 		};
 		const pageSize = () => {
 			const head = document.querySelector('.fa-head');
-			return Math.max(120, window.innerHeight - (head ? head.getBoundingClientRect().bottom : 0) - 60);
+			return Math.max(120, listView() - (head ? head.offsetHeight : 0) - 60);
 		};
 		const lpager = window.FundusPager({
 			up: lbtn,
@@ -589,28 +623,27 @@
 			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
 			visible: () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden),
 			// switched off only at the real start or end of the list on the server (1.2.4.10, Jo)
-			canUp: () => window.scrollY > 2 || st.base > 0,
-			canDown: () => window.scrollY + window.innerHeight < page.scrollHeight - 8 || st.offset < st.total,
-			page: (dir) => window.FundusGlideBy(null, dir * pageSize()),
+			canUp: () => listY() > 2 || st.base > 0,
+			canDown: () => listY() < listMax() - 8 || st.offset < st.total,
+			page: (dir) => window.FundusGlideBy(listBox(), dir * pageSize(), { steps: true }),
 			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
 			// When the start or end is not in the part loaded, that part is loaded first and the page put a
 			// screen and a half before it – then it glides there, as in a document (1.2.4.14, Jo: it jumped)
 			end: async (dir) => {
-				const run = Math.round(window.innerHeight * 1.5);
+				const run = Math.round(listView() * 1.5);
 				if (dir < 0) {
 					if (st.base > 0) {
 						await winAt(0, 0);
-						window.scrollTo(0, Math.min(run, page.scrollHeight - window.innerHeight));
+						listTo(Math.min(run, listMax()));
 					}
-					window.FundusGlideBy(null, -window.scrollY);   // the page: frame by frame, as paging
+					window.FundusGlideBy(listBox(), -listY(), { steps: true });   // the list: frame by frame, as paging
 					return;
 				}
 				if (st.offset < st.total) {
 					await winAt(Math.max(0, st.total - 1), 0);
-					const max = page.scrollHeight - window.innerHeight;
-					window.scrollTo(0, Math.max(0, max - run));
+					listTo(Math.max(0, listMax() - run));
 				}
-				window.FundusGlideBy(null, page.scrollHeight - window.innerHeight - window.scrollY);
+				window.FundusGlideBy(listBox(), listMax() - listY(), { steps: true });
 			},
 		});
 		const lplace = () => {
@@ -633,7 +666,7 @@
 			let top = head.offsetHeight;
 			const prog = $('fa-progress');
 			if (prog && !prog.hidden && prog.offsetParent !== null) {
-				top = Math.max(top, prog.getBoundingClientRect().bottom + window.scrollY);
+				top = Math.max(top, prog.getBoundingClientRect().bottom + listY());
 			}
 			lpager.place(Math.round(right - (lbtn.offsetWidth || 44)) + 'px', Math.round(top + 12));
 		};
@@ -643,7 +676,7 @@
 			lplace();
 			lpager.update();
 		};
-		window.addEventListener('scroll', lpager.update, { passive: true });
+		listBox().addEventListener('scroll', lpager.update, { passive: true });
 		window.addEventListener('resize', relayout);
 		if (window.ResizeObserver) {
 			const ro = new ResizeObserver(relayout);

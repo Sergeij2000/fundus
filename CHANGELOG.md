@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.34 — 2026-12-16
+
+- App window (Jo: "Geh den Umbau so an"): the page itself never scrolls any more – the list scrolls in its own box, in one column and two. Before, the whole page scrolled and the head, the viewer, the music bar, the + button, the A–Z bar and the paging arrows lay on it as pinned layers: iPadOS moved the visible part against them (#21: the music bar in the middle of the screen, the head gone), a turn rebuilt a page 12 000 points tall, and in two columns the whole page could be pushed sideways (a white page beside it). One door for the list's scrolling (listY/listTo/listBy/listView/listMax); every place that scrolled or measured the page goes through it: a new search to the top, Back to the same place, the list's window loading on above and below, pull to refresh, the paging arrows, the A–Z bar, the title playing brought into sight. The paging arrows glide the list step by step also on iPhone and iPad (the browser's own smooth scrolling ran past rows loaded meanwhile). Plan: MEMORY/UMBAU_APPFENSTER.md.
+- Not any more: a tap on the iPhone's status bar does not take the list to its top (iOS does that only for the page itself) – holding the upper paging arrow does.
+- Collecting held back by an ad blocker: the message reads "Collecting failed – is an ad blocker on? Turn it off for this page and try again." (Jo).
+- Check 'appwindow' (new): the list scrolls, the page stays at 0 up, down and sideways, the head at the top – iPhone, iPad two columns, Mac. Full run Chromium 266 checks; the two failing ones (paging through the long list on a phone) fixed and green. Full run WebKit 211 checks: 'sheetpager' (the test browser crashes, known) and 'pdfkeep' (fails now and then also with 1.2.4.33) – none from this change; 'appwindow' made fit for WebKit and green. 'appwindow' fails on 1.2.4.33 (the page scrolled 2 500 points).
+
 ## 1.2.4.33 — 2026-12-16
 
 - The list's paging arrows stand flush with the right edge of the list's cards (Jo), no longer 14 points inside it – in one column and two, also left of the A–Z bar; on the Nextcloud page flush with the rows. Check 'pagerflush' (new).

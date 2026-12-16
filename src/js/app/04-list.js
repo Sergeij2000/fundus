@@ -68,7 +68,7 @@
 					tip.hidden = false;
 					if (L !== pick.last) {
 						pick.last = L;
-						sizeLog('az ' + L + ' at ' + Math.round(window.scrollY) + ' (' + e.pointerType + ')');   // measuring aid (1.2.3.7)
+						sizeLog('az ' + L + ' at ' + Math.round(listY()) + ' (' + e.pointerType + ')');   // measuring aid (1.2.3.7)
 					}
 					azJump(L);
 				}
@@ -132,7 +132,7 @@
 		const L = h && h.letter ? h.letter : '';
 		[...azEl.children].forEach((b) => b.classList.toggle('fa-az-cur', b.dataset.l === L));
 	}
-	window.addEventListener('scroll', () => {
+	listBox().addEventListener('scroll', () => {
 		if (azEl && !azEl.hidden && !azRaf) {
 			azRaf = requestAnimationFrame(() => {
 				azRaf = 0;

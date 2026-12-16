@@ -207,7 +207,7 @@ OC.L10N.register(
         "Please choose a file.": "Bitte eine Datei wählen.",
         "Loading the page …": "Lade die Seite …",
         "Saving failed.": "Speichern fehlgeschlagen.",
-        "Collecting failed – perhaps an ad blocker is holding it back. Turn it off for this page and try again.": "Erfassen fehlgeschlagen – vielleicht hält ein Werbeblocker es zurück. Schalte ihn für diese Seite aus und versuche es noch einmal.",
+        "Collecting failed – is an ad blocker on? Turn it off for this page and try again.": "Erfassen fehlgeschlagen – ist ein Werbeblocker aktiv? Schalte ihn für diese Seite aus und versuche es noch einmal.",
         "Collected in “{name}”.": "Erfasst in „{name}“.",
         "{n} images kept.": "{n} Bilder übernommen.",
         "Collect more": "Weiter erfassen",

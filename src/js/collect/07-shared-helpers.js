@@ -526,12 +526,12 @@
 	};
 
 	/*
-	 * A glide by dy (el: a scrolling box, null: the page) – step by step relative to where it is, so that
+	 * A glide by dy (el: a scrolling box, null: the page; opt.steps: step by step also on touch devices) – step by step relative to where it is, so that
 	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
 	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
 	 * scrolling (see FundusGlideTop).
 	 */
-	window.FundusGlideBy = function (el, dy) {
+	window.FundusGlideBy = function (el, dy, opt) {
 		if (Math.abs(dy) < 2) {
 			return;
 		}
@@ -545,7 +545,9 @@
 				// an old browser without WheelEvent: the glide alone
 			}
 		}
-		const touch = el && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
+		// opt.steps: always step by step – the list's own box (1.2.4.34), whose window of rows loads on while
+		// it glides (the browser's own smooth scrolling ran past rows put in or taken out meanwhile)
+		const touch = el && !(opt && opt.steps) && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
 		if (touch) {
 			const ov = el.style.overflowY;
 			el.style.overflowY = 'hidden';

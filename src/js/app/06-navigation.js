@@ -665,7 +665,7 @@
 				: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').slice(0, 2).join('.') : '');
 			const cs = getComputedStyle(ul);
 			sizeLog('after back +' + steps[i] + ' ms: list op ' + cs.opacity + (ul.fxLeave ? ' HELD' : '') + ' anims ' + (ul.getAnimations ? ul.getAnimations().length : '?')
-				+ (ul.style.transform ? ' moved ' + ul.style.transform : '') + ' rows ' + ul.children.length + ' y ' + Math.round(scrollY) + '/' + document.documentElement.scrollHeight
+				+ (ul.style.transform ? ' moved ' + ul.style.transform : '') + ' rows ' + ul.children.length + ' y ' + Math.round(listY()) + '/' + listBox().scrollHeight
 				+ ' at ' + x + ',' + y + ': ' + what);
 			i++;
 			if (i < steps.length) {
@@ -755,7 +755,7 @@
 		}
 		const head = document.querySelector('.fa-head');
 		const top = head ? head.getBoundingClientRect().bottom : 0;
-		window.scrollTo(0, window.scrollY + li.getBoundingClientRect().top - top - dy);
+		listTo(listY() + li.getBoundingClientRect().top - top - dy);
 	}
 
 	/*
@@ -853,7 +853,7 @@
 			if (pos) {
 				scrollRow(pos.idx - st.base, pos.dy);
 			} else {
-				window.scrollTo(0, 0);
+				listTo(0);
 			}
 			if (fromAlbum && musicPlays()) {
 				markPlayingSoon();
