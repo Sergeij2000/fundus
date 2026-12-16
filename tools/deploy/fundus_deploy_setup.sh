@@ -15,6 +15,8 @@
 # Options:
 #   --repo=URL         the deploy repository (SSH form, git@github.com:…)
 #   --ntfy=URL         ntfy server (default https://ntfy.sh)
+#   --notify=URL       the same messages in parallel to notify, Jo's own service with ntfy's JSON
+#                      (default https://notify.example.com; --notify= switches it off)
 #   --topic=NAME       topic for the messages (default: kept, or a new random one)
 #   --install-args=…   options for the installer (e.g. "--no-ocr")
 #   --uninstall        stop and remove the service (keeps /etc/fundus-deploy)
@@ -27,15 +29,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ETC=/etc/fundus-deploy
 LIB=/usr/local/lib/fundus-deploy
 UNIT=/etc/systemd/system/fundus-deploy.service
-REPO=""; NTFY=""; TOPIC=""; IARGS=""; UNINSTALL=0
+REPO=""; NTFY=""; NOTIFY=""; NOTIFY_SET=0; TOPIC=""; IARGS=""; UNINSTALL=0
 for a in "$@"; do
     case "$a" in
         --repo=*) REPO="${a#*=}" ;;
         --ntfy=*) NTFY="${a#*=}" ;;
+        --notify=*) NOTIFY="${a#*=}"; NOTIFY_SET=1 ;;
         --topic=*) TOPIC="${a#*=}" ;;
         --install-args=*) IARGS="${a#*=}" ;;
         --uninstall) UNINSTALL=1 ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
         *) die "unknown option: $a" ;;
     esac
 done
@@ -58,6 +61,10 @@ old() { sed -n "s/^$1=//p" "$ETC/config" 2>/dev/null | head -1 || true; }
 REPO="${REPO:-$(old REPO)}"
 [ -n "$REPO" ] || die "--repo=git@github.com:USER/fundus-deploy.git missing"
 NTFY="${NTFY:-$(old NTFY_URL)}"; NTFY="${NTFY:-https://ntfy.sh}"
+# notify: given anew, or kept as it was (also kept switched off), or the default
+if [ "$NOTIFY_SET" = 0 ]; then
+    if grep -q '^NOTIFY_URL=' "$ETC/config" 2>/dev/null; then NOTIFY="$(old NOTIFY_URL)"; else NOTIFY=""; fi
+fi
 TOPIC="${TOPIC:-$(old TOPIC)}"; TOPIC="${TOPIC:-fundus-deploy-$(head -c 9 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 CONFIRM="$(old CONFIRM)"; CONFIRM="${CONFIRM:-fundus-ok-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 IARGS="${IARGS:-$(old INSTALL_ARGS)}"
@@ -69,6 +76,7 @@ cat > "$ETC/config" <<EOF
 REPO=$REPO
 BRANCH=deploy
 NTFY_URL=$NTFY
+NOTIFY_URL=$NOTIFY
 TOPIC=$TOPIC
 CONFIRM=$CONFIRM
 KEY=$ETC/deploy_key
@@ -114,3 +122,4 @@ echo
 echo "   $TOPIC"
 echo
 echo "   (The second topic – $CONFIRM – is only for the \"Update & Install\" button; do not subscribe to it.)"
+if [ -n "$NOTIFY" ]; then echo "   The same messages also go to notify ($NOTIFY) – subscribe to the same topic there."; fi

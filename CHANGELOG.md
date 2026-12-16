@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.38 — 2026-12-16
+
+- Messages also through notify (Jo: his own push service at notify.example.com, which takes ntfy's messages unchanged). Every message of the deploy service ("ready" with the "Update & Install" button, "installing", "installed", "failed") goes to ntfy and, in parallel, to notify – the same content, each with its own queue: if one of them is away, its copies wait and follow later, the other is not held up. The button posts the confirmation as before, so it works from either app. Same for the message at the end of update_fundus.sh on the Mac. Default address https://notify.example.com, same topic as ntfy; switch off with NOTIFY_URL= in /etc/fundus-deploy/config (or --notify= for the setup script), FD_NOTIFY_URL= for update_fundus.sh. Deploy service 11 (it updates itself; nothing to set up). Checks tests/deploy_notify.py (new), tests/deploy_now.py extended.
+
 ## 1.2.4.37 — 2026-12-16
 
 - Back to 1.2.4.34 (Jo: 1.2.4.34 worked best; 1.2.4.35/1.2.4.36 brought regressions with the swipe forward: on Desktop Safari it mostly started the card's delete, the A–Z bar went now and then, an album did not open its titles, a sign-in dialog at every start). The swipe forward into the file opened last is gone again, all its code with it.

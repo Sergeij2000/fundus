@@ -32,6 +32,8 @@
 #
 # Meldung am Ende: Mitteilung auf dem Mac und Push aufs iPhone über ntfy
 # (Thema: FD_NTFY_TOPIC=…, Server: FD_NTFY_URL=…, abschalten: --no-notify oder FD_NTFY_TOPIC=).
+# Same push in parallel to notify (Jo's own service, ntfy syntax): FD_NOTIFY_URL=… (default
+# https://notify.example.com, same topic; FD_NOTIFY_URL= switches it off).
 #
 # Voraussetzungen: lftp (brew install lftp), composer (brew install composer)
 #
@@ -40,7 +42,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.2.4.37"
+SCRIPT_VERSION="1.2.4.38"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -58,6 +60,7 @@ fi
 TMP=""; STAGE=""
 FD_NTFY_TOPIC="${FD_NTFY_TOPIC-mein-ntfy-thema}"
 FD_NTFY_URL="${FD_NTFY_URL:-https://ntfy.sh}"
+FD_NOTIFY_URL="${FD_NOTIFY_URL-}"
 NOTIFY=1; FD_ERR=""; PROJ_OK=""; VENDOR_OK=""; UPLOAD_OK=""
 notify_end() {
     local rc="$1" ok=1 parts="" t prio tags title
@@ -76,8 +79,12 @@ notify_end() {
         osascript -e "display notification \"$esc\" with title \"$title\" sound name \"$([ "$ok" = 1 ] && echo Glass || echo Basso)\"" >/dev/null 2>&1 || true
     fi
     if [ -n "$FD_NTFY_TOPIC" ] && command -v curl >/dev/null 2>&1; then
-        curl -s -m 10 -H "Title: $title" -H "Tags: $tags" -H "Priority: $prio" \
-             --data-binary "$t" "$FD_NTFY_URL/$FD_NTFY_TOPIC" >/dev/null 2>&1 || true
+        local srv
+        for srv in "$FD_NTFY_URL" "$FD_NOTIFY_URL"; do   # ntfy and notify, the same message
+            [ -n "$srv" ] || continue
+            curl -s -m 10 -H "Title: $title" -H "Tags: $tags" -H "Priority: $prio" \
+                 --data-binary "$t" "$srv/$FD_NTFY_TOPIC" >/dev/null 2>&1 || true
+        done
     fi
 }
 cleanup() {

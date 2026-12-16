@@ -119,7 +119,7 @@ say "  manifest.json: v$V_APP, SHA-256 ${I_SHA:0:12}…"
 # --- 5. public repository: source and documents ------------------------------------------------------
 SAN="$ROOT/tools/repo/sanitize.sed"
 # written in pieces, so that this script itself (it is in the public repository) holds none of them
-PRIV="more\\.fab""ry|hj""fabry|192\\.16""8\\.|:91""20|jo-bu""ild-"
+PRIV="more\\.fab""ry|hj""fabry|192\\.16""8\\.|:91""20|jo-bu""ild-|notify\\.jofa""bry"
 # commits under the repository owner's GitHub account (its no-reply address, not a private one) and
 # without a signature of the build machine: GitHub then names the owner and shows no "Unverified"
 # (1.1.1.128). FD_GIT_NAME / FD_GIT_EMAIL change it; FD_COMMIT_TRAILER adds lines to the message.
