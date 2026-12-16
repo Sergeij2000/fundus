@@ -4957,22 +4957,44 @@
 	};
 
 	/*
-	 * MiniMark's toolbar (1.2.4.43, Jo): when it folds out it covers the top of the text, and the paging
-	 * arrows sat over its buttons on the right. The arrows go below its lower edge, folded in or out.
-	 * → how far below the top of box the toolbar's lower edge is (0: no toolbar, folded away, no frame).
+	 * The paging arrows over MiniMark (1.2.4.43/44, Jo): in the top right corner of its white document
+	 * area, the same small gap to its top and to its right edge; when the toolbar is folded out it covers
+	 * the top of the area – then below the toolbar's lower edge. → the corner { x: right, y: top } in the
+	 * window, or null (no MiniMark, another origin).
 	 */
-	window.FundusFrameBarBelow = function (fr, box) {
+	window.FundusFrameDocCorner = function (fr) {
 		try {
-			const t = fr && fr.contentDocument && fr.contentDocument.getElementById('toolbar');
-			const r = t && t.getBoundingClientRect();
-			if (!r || !r.height) {
-				return 0;
+			const d = fr && fr.contentDocument;
+			const ed = d && (d.getElementById('editor') || window.FundusFrameScroller(fr));
+			const e = ed && ed.getBoundingClientRect();
+			if (!e || !e.width || !e.height) {
+				return null;
 			}
-			const y = fr.getBoundingClientRect().top + Math.max(0, r.bottom);
-			return Math.max(0, Math.round(y - box.getBoundingClientRect().top));
+			const f = fr.getBoundingClientRect();
+			const sc = d.getElementById('scroll');
+			let top = sc ? Math.max(e.top, sc.getBoundingClientRect().top) : e.top;   // the area scrolled up: its visible top
+			const t = d.getElementById('toolbar');
+			const r = t && t.getBoundingClientRect();
+			if (r && r.height && r.bottom > top && r.left < e.right && r.right > e.right - 60) {
+				top = r.bottom;   // the folded out toolbar lies over the top of the area
+			}
+			return { x: f.left + Math.min(e.right, f.width), y: f.top + Math.max(0, top) };
 		} catch (e) {
-			return 0;
+			return null;
 		}
+	};
+	const PAGER_GAP = 8;   // gap of the arrows to the top and the right edge of MiniMark's document area
+	window.FundusPagerGap = PAGER_GAP;
+	/** Puts a pair of paging arrows gap pixels inside the corner { x, y } (window coordinates). */
+	window.FundusPagerAt = function (pager, corner, gap) {
+		let cb = pager.up.parentElement;
+		while (cb && cb !== document.body && getComputedStyle(cb).position === 'static') {
+			cb = cb.parentElement;
+		}
+		const c = (cb || document.body).getBoundingClientRect();
+		const w = pager.up.offsetWidth || 44;
+		pager.place((corner.x - gap - w - c.left - (cb ? cb.clientLeft : 0)) + 'px', corner.y + gap - c.top - (cb ? cb.clientTop : 0) + (cb ? cb.scrollTop : 0));
+		[pager.up, pager.down].forEach((b) => { b.style.right = 'auto'; });
 	};
 	/** Calls fn on every frame while MiniMark's toolbar slides in or out, so the arrows go along. */
 	const barWatched = new WeakSet();
@@ -5010,8 +5032,8 @@
 	 * Paging arrows for a box that scrolls a long way – every sheet and dialog (1.2.4.16, Jo: the same
 	 * arrows everywhere, one door). Before: one "back to the top" button (FundusToTop, 1.2.2.1).
 	 * The arrows sit over the box's top right corner. opt (all optional): el() the element that really
-	 * scrolls (a MiniMark frame's text), top() what holding ↑ does, below() how far down from the box's
-	 * top the arrows start (MiniMark's toolbar). → { update }
+	 * scrolls (a MiniMark frame's text), top() what holding ↑ does, corner() where the arrows sit instead
+	 * of the box's top right (MiniMark's document area). → { update }
 	 */
 	window.FundusBoxPager = function (box, labels, opt) {
 		if (!box || box.dataset.pager === '1') {
@@ -5043,7 +5065,13 @@
 		});
 		const update = () => {
 			if (shown()) {
-				pager.place('', box.offsetTop + (opt.below ? opt.below() : 0) + 12);
+				const k = opt.corner && opt.corner();
+				if (k) {
+					window.FundusPagerAt(pager, k, PAGER_GAP);
+				} else {
+					pager.place('', box.offsetTop + 12);
+					[pager.up, pager.down].forEach((b) => { b.style.right = ''; });
+				}
 			}
 			pager.update();
 		};

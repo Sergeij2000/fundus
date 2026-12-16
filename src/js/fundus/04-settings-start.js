@@ -189,7 +189,7 @@
 				const many = window.FundusFrameScrolled(mmFrame());
 				(many.length ? many : [x]).forEach((y) => window.FundusGlideTop(y));
 			},
-			below: () => window.FundusFrameBarBelow(mmFrame(), el.mmFrame),   // under MiniMark's toolbar (1.2.4.43)
+			corner: () => window.FundusFrameDocCorner(mmFrame()),   // MiniMark's document area (1.2.4.44)
 		});
 		let mmHooked = null;
 		setInterval(() => {

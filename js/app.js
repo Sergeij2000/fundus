@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.43';
+	const VERSION = '1.2.4.44';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2675,9 +2675,14 @@
 		});
 		const vplace = () => {
 			// over the top right of the document (right edge by the style sheet, as before)
-			// MiniMark: below its toolbar, folded in or out (1.2.4.43)
-			const below = viewer.mode === 'md' ? window.FundusFrameBarBelow(mmFrame(), box) : 0;
-			vpager.place('', box.offsetTop + below + 12);
+			// MiniMark: in the top right corner of its document area, below the toolbar when it is folded out (1.2.4.44)
+			const k = viewer.mode === 'md' ? window.FundusFrameDocCorner(mmFrame()) : null;
+			if (k) {
+				window.FundusPagerAt(vpager, k, window.FundusPagerGap);
+				return;
+			}
+			[vpager.up, vpager.down].forEach((b) => { b.style.right = ''; });
+			vpager.place('', box.offsetTop + 12);
 		};
 		const vupdate = () => {
 			vplace();
@@ -2768,9 +2773,11 @@
 			if (!ul || !head) {
 				return;
 			}
-			// flush with the cards' right edge (1.2.4.33, Jo), not 14 points inside it
+			// flush with the filter button's right edge (1.2.4.44, Jo); before: the cards' right edge (1.2.4.33)
+			const fb = $('fa-filter-btn');
+			const fr = fb && fb.offsetParent !== null ? fb.getBoundingClientRect() : null;
 			const card = ul.querySelector('.fa-hit');
-			let right = card ? card.getBoundingClientRect().right : ul.getBoundingClientRect().right;
+			let right = fr && fr.width ? fr.right : card ? card.getBoundingClientRect().right : ul.getBoundingClientRect().right;
 			const az = $('fa-az');
 			if (az && !az.hidden) {
 				right = Math.min(right, az.getBoundingClientRect().left);

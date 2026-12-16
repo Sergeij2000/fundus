@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.44 — 2026-12-16
+
+- The paging arrows over a MiniMark note or clip sit in the top right corner of its white document area, with the same gap of 8 pixels to its top and its right edge (Jo: closer to the edges, the same gap both ways). With the toolbar folded out they sit 8 below it; MiniMark's find bar pushes the area down, so the arrows no longer cover its buttons (in 1.2.4.43 they sat at the top of MiniMark's window, over the find bar's close button). App and Nextcloud page alike.
+- List: the paging arrows end flush with the filter button (before: with the cards).
+- Checks 'mmbar' (rewritten: corner, toolbar folded in and out, find bar reading and editing – fails on 1.2.4.43) and 'pagerflush' (filter button).
+
 ## 1.2.4.43 — 2026-12-16
 
 - The paging arrows over a MiniMark note or clip sit below MiniMark's toolbar (Jo: when the toolbar folded out, the arrows covered its buttons on the right). They start just below its lower edge, folded in or out, and slide along while it moves; app and Nextcloud page alike. PDF, text and mail unchanged. Check 'mmbar' (new: fails on 1.2.4.42).
