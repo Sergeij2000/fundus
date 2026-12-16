@@ -711,6 +711,16 @@
 		});
 
 		function setMsg(text, error) {
+			// the browser's own words for a request that never left it (Safari "Load failed", Chrome
+			// "Failed to fetch", Firefox "NetworkError …") within a second of sending: an ad blocker
+			// holding it back (1.2.4.32, Jo: uBlock Origin Lite on the iPhone stopped every clip at once
+			// with "Load failed"). Later it is a connection lost on the way – the browser's words stay.
+			if (error && st.sentAt && Date.now() - st.sentAt < 1000 && /Load failed|Failed to fetch|NetworkError/i.test(String(text || ''))) {
+				text = tr('Collecting failed – perhaps an ad blocker is holding it back. Turn it off for this page and try again.');
+			}
+			if (error) {
+				st.sentAt = 0;
+			}
 			msg.textContent = text || '';
 			msg.classList.toggle('fx-col-err', !!error);
 			// an error must be seen: the message line may be below the visible part of the sheet

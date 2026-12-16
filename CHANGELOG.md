@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.32 — 2026-12-16
+
+- Collecting held back by an ad blocker (Jo: on iPhone and iPad every clip ended at once with "Load failed" – uBlock Origin Lite, newly installed, stopped the saving before it left Safari; the server never saw it). When the browser refuses within a second of sending ("Load failed", "Failed to fetch", "NetworkError …" – Jo: "within a second the ad blocker, otherwise the other error"), the collect dialog now says: "Collecting failed – perhaps an ad blocker is holding it back. Turn it off for this page and try again." A connection lost later keeps the browser's own words. Help de/en (Fundus+: how to turn the blocker off). Check 'collectblock' (new).
+
 ## 1.2.4.31 — 2026-12-16
 
 - A clipped web page (the whole page, the article, or marked text from a page) shows the link to the page right under its heading (Jo) – also in MiniMark, Obsidian or a shared copy, where the header with the address is not shown. The list's text piece does not start with it (the address is in the header already). Help de/en.

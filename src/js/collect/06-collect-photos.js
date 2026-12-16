@@ -586,8 +586,10 @@
 						const f = files[i];
 						const label = files.length > 1 ? (i + 1) + '/' + files.length + ' · ' + f.name : f.name;
 						busy(true, label, files.length > 1);
+						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 						const t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
 						await upload(t.path, f, (p) => setMsg(label + ' · ' + tr('Loading … {p}', { p: Math.round(p * 100) + ' %' })));
+						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 						r = await o.request('POST', '/api/collect', { folder, kind: 'doc', name: t.name });
 						st.uploads.shift();
 						renderChosen();
@@ -631,7 +633,9 @@
 						}
 					}
 					const t0 = Date.now();
+					st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 					r = await o.request('POST', '/api/collect', data);
+					st.sentAt = 0;
 					const left = r.webImages ? r.webImages.length : 0;
 					const got = left && o.imageUrl ? await convertWeb(r) : 0;
 					r.images = (r.images || 0) + got;
