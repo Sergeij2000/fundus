@@ -817,6 +817,12 @@
 		if (!isSplit() || (!$('fa-viewer').hidden && !viewer.leaving)) {
 			return;
 		}
+		if (!sessionOk) {
+			// not before the server has answered once: a file loaded straight while signed out brings up
+			// the browser's own sign-in dialog (1.2.4.41)
+			whenSignedIn(splitRestore);
+			return;
+		}
 		// the entry marked in the list (gold frame) first – what you see is what opens on the right
 		// (1.1.2.69, Jo: turned across again after closing upright, nothing opened)
 		const mark = document.querySelector('#fa-results .fa-hit.fa-last');

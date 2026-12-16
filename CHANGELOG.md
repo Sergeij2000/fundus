@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.41 — 2026-12-16
+
+- No sign-in dialog of the browser at the start (Jo: at every start Safari asked for user name and password for the server; Cancel or empty fields – Fundus signed in anyway). The page comes up from the app's store; when its sign-in is gone, Fundus signs in again by itself with the device password. But in two columns the file opened last (here a song) was opened at once, loaded straight from the files – the server refused it with its own sign-in request, and the browser showed its dialog. Now the file opened last opens only after the server has answered the page once (signed in, possibly after the silent sign-in). The sign-in log notes "first answer: signed in". Check 'nodialog' (new: fails on 1.2.4.40 – the file was loaded 0.4 s after the start, before any answer).
+
 ## 1.2.4.40 — 2026-12-16
 
 - No change – a new number only, for a second test of the messages through notify (Jo).

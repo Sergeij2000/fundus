@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.40';
+	const VERSION = '1.2.4.41';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -416,6 +416,30 @@
 	 * timing (optional): filled with where the time went – waiting for the sign-in (security token,
 	 * repeated tries, silent sign-in), the server's own work, the rest (network, transfer).
 	 */
+	/*
+	 * Whether the server has taken a request of this page yet (1.2.4.41, Jo: a sign-in dialog of the
+	 * browser at every start). A page from the app's store can come up with its sign-in gone; what it
+	 * then loads straight from the files (the song or picture opened last) is refused with the server's
+	 * own sign-in request, and the browser shows its dialog. So such loads wait for the first answer.
+	 */
+	let sessionOk = false;
+	const sessionWait = [];
+	function sessionSeen() {
+		if (!sessionOk) {
+			sessionOk = true;
+			authLog('first answer: signed in');
+			sessionWait.splice(0).forEach((f) => f());
+		}
+	}
+	/** Runs f now when the server has answered this page once, else after its first answer. */
+	function whenSignedIn(f) {
+		if (sessionOk) {
+			f();
+		} else {
+			sessionWait.push(f);
+		}
+	}
+
 	async function api(path, signal, timing) {
 		let res;
 		const tm = Object.assign(timing || {}, { start: performance.now(), auth: 0, statuses: [], relogin: 0, server: -1, end: 0 });
@@ -479,6 +503,9 @@
 		}
 		if (res.status === 503 || res.status === 502 || res.status === 504 || res.status === 412) {
 			throw new Busy('HTTP ' + res.status);
+		}
+		if (res.ok) {
+			sessionSeen();
 		}
 		if (!res.ok) {
 			throw new Error('HTTP ' + res.status);
@@ -2899,6 +2926,12 @@
 	}
 	function splitRestore() {
 		if (!isSplit() || (!$('fa-viewer').hidden && !viewer.leaving)) {
+			return;
+		}
+		if (!sessionOk) {
+			// not before the server has answered once: a file loaded straight while signed out brings up
+			// the browser's own sign-in dialog (1.2.4.41)
+			whenSignedIn(splitRestore);
 			return;
 		}
 		// the entry marked in the list (gold frame) first – what you see is what opens on the right
