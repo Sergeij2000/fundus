@@ -1,4 +1,4 @@
-# Fundus 1.2.4.36 – bekannte offene Fehler
+# Fundus 1.2.4.37 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 
@@ -12,3 +12,4 @@ Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, we
 | 24 | iPad: nach dem Drehen von quer nach hochkant bleibt einige Sekunden das Bild der Querlage stehen (Liste nur oben links, Rest schwarz), dann stimmt es – Messhilfe seit 1.2.4.30; mit 1.2.4.34 (nur noch die Liste rollt, nicht eine 12 000 Punkte hohe Seite) bitte erneut prüfen | iPad | 1.2.4.29 | Video |
 | 25 | Lesezeichen „Fundus+“ zeigt den Globus statt des Fundus-Icons – am Lesezeichen ist seit 1.2.4.15 nichts geändert; offen: welcher Browser, welches Lesezeichen | ? | 1.2.4.30 | Screenshot |
 | 26 | Update bei laufendem Fundus (1.2.4.34): Teile der alten Version blieben aktiv, Liste dunkel/hängend – erst nach komplettem Beenden und Neustart richtig | iPad, iPhone | 1.2.4.34 | Videos, Jo |
+| 27 | Vorwärtswischen ins zuletzt geöffnete Dokument – in 1.2.4.35/36 gebaut, Regressionen (Löschen statt Öffnen, A–Z-Leiste weg, Album öffnet nicht, Anmeldedialog beim Start), mit 1.2.4.37 wieder entfernt; neu planen, mit Schalter und Gerätetest | Mac (Safari), iPad | 1.2.4.36 | Video, Jo |

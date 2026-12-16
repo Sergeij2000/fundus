@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.37 — 2026-12-16
+
+- Back to 1.2.4.34 (Jo: 1.2.4.34 worked best; 1.2.4.35/1.2.4.36 brought regressions with the swipe forward: on Desktop Safari it mostly started the card's delete, the A–Z bar went now and then, an album did not open its titles, a sign-in dialog at every start). The swipe forward into the file opened last is gone again, all its code with it.
+- Kept from 1.2.4.35, alone: the swipe back out of a note or clip on iPhone and iPad – a thin strip over MiniMark's left edge (24 points, below the head, touch devices only, only while an embedded frame shows) takes the finger for Fundus. Help de/en (swiping). Check 'mmedge'.
+- The code is 1.2.4.34's line for line plus that strip (checked against the 1.2.4.34 package: lines only added in app.js and app.css; collect.js, swipe.js and fundus.js unchanged).
+
 ## 1.2.4.36 — 2026-12-16
 
 - Forward into the file opened last, as Jo described it (iPad screenshots: in two columns a swipe from the screen's right edge landed in the player – it turned to the next title – or on the line between the columns): the swipe starts at the right edge of a card that is not the one framed in gold, and goes to the left – in one column and two, always inside the list, left of the A–Z bar. The gold card keeps its own swipe (trash, spam); the other cards keep theirs everywhere but at their right edge. On a Mac two fingers to the left there (or beside the cards). In two columns, where the file shows beside the list already, the same start changes nothing. Help de/en. Check 'swipeforward' changed (one column: edge of another card opens, middle of a card and edge of the gold card do not; two columns: nothing moves).

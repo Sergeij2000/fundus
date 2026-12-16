@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.36';
+	const VERSION = '1.2.4.37';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -12011,108 +12011,22 @@
 				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
-		/*
-		 * Forward into the file opened last (1.2.4.35/36, Jo): a finger from the right edge of a card that
-		 * is NOT the one marked, to the left – or two fingers to the left there on a trackpad – opens the
-		 * marked entry (framed in gold) again, as a tap on it would. The marked card keeps its own swipe
-		 * (trash, spam); on the other cards it starts anywhere but at their right edge. In one column and
-		 * in two (there the start lies in the list, left of the A–Z bar – never over the player).
-		 */
-		(function swipeForward() {
-			const EDGE = 28;
-			const GO = 90;
-			const marked = () => document.querySelector('#fa-results .fa-hit.fa-last');
-			const shownNow = () => !$('fa-viewer').hidden && viewer.hit && marked() && marked().closest('li')
-				&& marked().closest('li').dataset.path === viewer.hit.path;
-			const may = () => !!marked() && !shownNow() && ($('fa-viewer').hidden || isSplit())
-				&& !document.querySelector('.fa-sheet-wrap:not([hidden])');
-			/** The card whose right edge (EDGE points) lies under x, y – not the marked one. */
-			const edgeCard = (t, x) => {
-				const card = t instanceof Element ? t.closest('#fa-results .fa-hit') : null;
-				if (!card || card.classList.contains('fa-last')) {
-					return null;
-				}
-				const r = card.getBoundingClientRect();
-				return x >= r.right - EDGE && x <= r.right ? card : null;
-			};
-			const open = (how) => {
-				const m = marked();
-				if (m) {
-					sizeLog('forward (' + how + '): the file opened last');
-					m.click();
-				}
-			};
-			const main = $('fa-main');
-			// the card's own swipe (trash) does not start at its right edge: that start belongs to this gesture –
-			// always while there is a marked entry, also when it shows already (two columns), so the same finger
-			// never does two different things on the same spot
-			main.addEventListener('pointerdown', (e) => {
-				if (e.pointerType === 'touch' && marked() && edgeCard(e.target, e.clientX)) {
-					e.stopPropagation();
-				}
-			}, true);
-			let x0 = null;
-			let y0 = 0;
-			main.addEventListener('touchstart', (e) => {
-				x0 = null;
-				const t = e.touches[0];
-				if (e.touches.length !== 1 || !may() || !edgeCard(e.target, t.clientX)) {
-					return;
-				}
-				x0 = t.clientX;
-				y0 = t.clientY;
-			}, { passive: true });
-			main.addEventListener('touchmove', (e) => {
-				if (x0 === null) {
-					return;
-				}
-				const t = e.touches[0];
-				const mx = x0 - t.clientX;
-				if (Math.abs(t.clientY - y0) > 12 && Math.abs(t.clientY - y0) > mx) {
-					x0 = null;   // scrolling
-					return;
-				}
-				if (mx > 12) {
-					e.preventDefault();   // the page does not move sideways meanwhile
-				}
-				if (mx >= GO) {
-					x0 = null;
-					open('swipe');
-				}
-			}, { passive: false });
-			main.addEventListener('touchend', () => { x0 = null; }, { passive: true });
-			// two fingers on a trackpad, to the left: at the right edge of a card not marked (the card's own
-			// wheel swipe does not start there) or beside the cards – never over the marked one
-			let acc = 0;
-			let accT = 0;
-			main.addEventListener('wheel', (e) => {
-				if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) {
-					return;
-				}
-				const t = e.target instanceof Element ? e.target : null;
-				const onCard = t && t.closest('#fa-results > li');
-				if (onCard && !edgeCard(t, e.clientX)) {
-					return;   // the card's own swipe
-				}
-				if (onCard && marked()) {
-					e.stopPropagation();   // a card's right edge: never the card's own wheel swipe
-				}
-				if (e.deltaX <= 0 || !may()) {
-					return;
-				}
-				const now = Date.now();
-				if (now - accT > 300) {
-					acc = 0;
-				}
-				accT = now;
-				acc += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
-				if (acc >= 160) {
-					acc = 0;
-					accT = now + 800;   // the rest of this gesture's momentum goes nowhere
-					open('wheel');
-				}
-			}, { passive: true, capture: true });
-		})();
+		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
+		if (window.FundusSwipeBack) {
+			swipeBack = window.FundusSwipeBack({
+				root: $('fa-viewer'),
+				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
+				// only back to the file it was opened from (as its back arrow)
+				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
+				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
+				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
+				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
+				noDim: () => isSplit(),
+				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
+				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
+				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
+			});
+		}
 		// The same swipe back in the list (Jo 04.12.2026): out of an album to the albums, out of a
 		// folder, and on through the steps before – as the back arrow
 		if (window.FundusSwipeBack) {
