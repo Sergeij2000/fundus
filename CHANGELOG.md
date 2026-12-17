@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.19 — 2026-12-17
+
+- occ fundus:index stopped with "Deadlock found when trying to get lock" (Jo: a fundus:scan had queued 354 000 files, cron was reading them while occ filled the word lists). Filling the word lists (sequence terms) and the clean-up of encoded data now take the same worker lock as reading files: only one process writes to the index at a time. occ fundus:index waits while the background job is busy ("waiting – the background job is busy …", every 15 s) and goes on when it pauses; cron skips them while occ works. A step the database still stops because of a deadlock (e.g. a file saved in the browser at that moment) is undone by the database and done again next time, without an error.
+- Server checks: blob_cleanup.php (13) – both wait while another worker holds the lock; compound_rule.php, fill_compounds.php with the lock.
+
 ## 1.2.6.18 — 2026-12-17
 
 - MiniMark 1.4.4.12: long base64 data in text and code files (runs of 200+ characters, data:…;base64,…, blocks of lines as in PEM or mail) shows as one line ⟦Base64 data …⟧ and is written back byte for byte on save – an invoice JSON with its logo and PDF inside opens quickly now (Jo).

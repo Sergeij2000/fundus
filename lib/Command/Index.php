@@ -68,8 +68,19 @@ class Index extends Command {
 				$t['rows'], $t['kb'], $t['terms'], $t['new'], $t['posts'], $t['select'], $t['texts'], $t['weigh'], $t['lookup'],
 				$t['insert_terms'], $t['insert_posts'], $t['commit']));
 		};
+		$waitLine = function () use ($output): void {   // 1.2.6.19: another worker is busy – wait, do not collide
+			$output->writeln('    waiting – the background job is busy (reading files); going on when it pauses …');
+			sleep(15);
+		};
 		while (($n = $this->indexer->fillCompounds(microtime(true) + 30, $stepLine)) !== null
-			&& ($n > 0 || $this->indexer->compoundsPurging())) {
+			&& ($n !== 0 || $this->indexer->compoundsPurging() || $this->indexer->workerBusy)) {
+			if ($n < 0 || $this->indexer->workerBusy) {
+				$waitLine();
+				if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+					break;
+				}
+				continue;
+			}
 			$sq += $n;
 			if ($n > 0) {   // nothing added while the old ones are being removed (1.2.6.17)
 				$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
@@ -92,6 +103,9 @@ class Index extends Command {
 			}
 		};
 		while ($this->indexer->tidyBlobs(microtime(true) + 30, $blobLine)) {
+			if ($this->indexer->workerBusy) {
+				$waitLine();
+			}
 			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
 				break;
 			}

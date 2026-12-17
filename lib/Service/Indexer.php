@@ -1302,15 +1302,33 @@ class Indexer {
 	 * @return bool true while there is work it could do now
 	 */
 	public function tidyBlobs(float $deadline, ?callable $report = null): bool {
+		$this->workerBusy = false;
 		$step = $this->config->getAppValue('fundus', 'blobs_step', '');
 		if ($step === 'done' || $this->store->compoundsPurging()) {
 			return false;
 		}
+		// only one worker writes to the index at a time (1.2.6.19): true (work left) while another one works
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return true;
+		}
+		try {
+			return $this->tidyBlobsLocked($deadline, $report, $step);
+		} catch (\Throwable $e) {
+			$this->deadlockStep($e);
+			return true;
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	private function tidyBlobsLocked(float $deadline, ?callable $report, string $step): bool {
 		if ($step === '') {
 			$step = 'scan';
 			$this->config->setAppValue('fundus', 'blobs_step', $step);
 		}
 		while (microtime(true) < $deadline) {
+			$this->lock->renew();
 			if ($step === 'scan') {
 				$t0 = microtime(true);
 				$after = (int)$this->config->getAppValue('fundus', 'blobs_last', '0');
@@ -1371,9 +1389,46 @@ class Indexer {
 
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
 	public function fillCompounds(float $deadline, ?callable $report = null): ?int {
-		return $this->store->fillCompounds($deadline, fn (array $d, string $text): array => $this->compoundWeights(
-			(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? ''), $text,
-			(string)$d['mimetype'] === 'httpd/unix-directory'), $report);
+		// only one worker writes to the index at a time (1.2.6.19, Jo: occ fundus:index stopped with "Deadlock
+		// found" while cron was reading the 354 000 files a fundus:scan had queued): -1 while another one works
+		$this->workerBusy = false;
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			return $this->store->fillCompounds($deadline, fn (array $d, string $text): array => $this->compoundWeights(
+				(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? ''), $text,
+				(string)$d['mimetype'] === 'httpd/unix-directory'), function (array $t) use ($report): void {
+					$this->lock->renew();
+					if ($report !== null) {
+						$report($t);
+					}
+				});
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/** True when the last fillCompounds()/tidyBlobs() found another worker busy (1.2.6.19). */
+	public bool $workerBusy = false;
+
+	/**
+	 * A step the database stopped because of a deadlock (another process writing, e.g. a file saved in the
+	 * browser) is undone by the database; it is done again next time – no error for the caller (1.2.6.19).
+	 */
+	private function deadlockStep(\Throwable $e): int {
+		if ($this->db->inTransaction()) {
+			$this->db->rollBack();
+		}
+		if (stripos($e->getMessage(), 'deadlock') === false && stripos($e->getMessage(), 'lock wait timeout') === false) {
+			throw $e;
+		}
+		$this->logger->info('Fundus: index step stopped by a deadlock, done again next time');
+		$this->workerBusy = true;
+		return 0;
 	}
 
 	public function buildWeights(string $name, string $path, array $ex, bool $isFolder = false): array {
