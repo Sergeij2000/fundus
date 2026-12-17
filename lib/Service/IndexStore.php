@@ -333,6 +333,11 @@ class IndexStore {
 		}
 	}
 
+	/** Which of these stems are index words (one query; the search's word variants, 1.2.6.3). @return array<string,true> */
+	public function knownTerms(array $stems): array {
+		return $stems === [] ? [] : array_fill_keys(array_keys($this->lookupTerms(array_values(array_unique($stems)))), true);
+	}
+
 	/** @return array<string,int> */
 	private function lookupTerms(array $stems): array {
 		$out = [];

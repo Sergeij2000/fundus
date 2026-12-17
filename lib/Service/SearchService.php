@@ -90,6 +90,13 @@ class SearchService {
 	private bool $pinFirst = false;
 
 	/**
+	 * Word variants of the search (1.2.6.3, Jo: "Fundus to do" should also find "Fundus todo"): words next
+	 * to each other written together, and a word split in two. Each: ['words' => string[], 'phrase' => ?string].
+	 * @var array<int, array{words: string[], phrase: ?string}>
+	 */
+	private array $variants = [];
+
+	/**
 	 * @param array{q?:string,type?:string,folder?:string,tag?:string,from?:string,to?:string,sort?:string,offset?:int,limit?:int} $p
 	 * @return array{total:int,offset:int,limit:int,words:string[],marks:string[],hits:array}
 	 */
@@ -280,6 +287,8 @@ class SearchService {
 		}
 		$patterns = array_values(array_unique($patterns));
 		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
+		$this->variants = ($this->adv === null && $patterns === [] && $phrases === [] && $words !== [])
+			? $this->wordVariants($plain, $words) : [];
 		$scores = [];
 		if ($albumKey !== '' && $words === [] && $patterns === [] && $phrases === []) {
 			// an album opened (1.1.0.74): the files with its name's words, from the word index – not
@@ -362,23 +371,12 @@ class SearchService {
 					break;
 				}
 			}
-			foreach ($scores === [] ? [] : $words as $word) {
-				$m = $this->matchWord($word);
-				if ($m['exact'] === [] && $m['prefix'] === []) {
-					$scores = [];
-					break;
-				}
-				$wordScores = $this->store->postings($m['exact']);
-				foreach ($this->store->postings($m['prefix']) as $f => $w) {
-					// Prefix matches count half, exact stems rank first.
-					$wordScores[$f] = max($wordScores[$f] ?? 0, intdiv($w, 2) + 1);
-				}
-				$scores = $scores === null ? $wordScores : $this->intersect($scores, $wordScores);
-				if ($scores === []) {
-					break;
-				}
+			if ($scores !== []) {
+				$ws = $this->wordScores($words);
+				$scores = $scores === null ? $ws : $this->intersect($scores, $ws);
 			}
 			$scores ??= [];
+			$scores = $this->withVariants($scores);
 		}
 
 		$this->lap('words');
@@ -633,6 +631,19 @@ class SearchService {
 		foreach ($words as $w) {
 			$qStems[$w] = $this->tokenizer->stems($w);
 		}
+		// the word variants (1.2.6.3) show in the text piece too
+		$varWords = [];
+		$varPhrases = [];
+		foreach ($this->variants as $v) {
+			if ($v['phrase'] !== null) {
+				$varPhrases[] = $v['phrase'];
+			} else {
+				array_push($varWords, ...$v['words']);
+			}
+		}
+		foreach (array_unique($varWords) as $w) {
+			$qStems[$w] ??= $this->tokenizer->stems($w);
+		}
 		foreach ($page as &$h) {
 			if ($h['type'] === 'audio') {
 				// the song's album (1.1.1.56): the album's star switches it in the app and page at once
@@ -658,7 +669,7 @@ class SearchService {
 				? $h['album']['year']
 				: ($h['type'] === 'audio'
 				? AudioTags::pretty((string)($contents[$h['fileId']] ?? ''))   // music: its tags as one line
-				: $this->snippet($contents[$h['fileId']] ?? '', array_merge($words, $patterns, $h['marks']), $phrases));
+				: $this->snippet($contents[$h['fileId']] ?? '', array_merge($words, $patterns, $h['marks'], $varWords), array_merge($phrases, $varPhrases)));
 			// a clip without picture: the start of its text, for the little page in its place
 			if ($h['type'] === 'clip' && empty($h['thumb'])) {
 				$h['lead'] = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $contents[$h['fileId']] ?? '')), 0, 400, 'UTF-8');
@@ -674,6 +685,14 @@ class SearchService {
 				if (mb_strlen($s, 'UTF-8') >= 3) {
 					$marks[] = $s;
 				}
+			}
+		}
+		// the word variants (1.2.6.3): "todo" marked for "to do", and "to do" for "todo"
+		foreach ($this->variants as $v) {
+			if ($v['phrase'] !== null) {
+				$phrases[] = $v['phrase'];
+			} else {
+				array_push($marks, ...$v['words']);
 			}
 		}
 		// Phrases are marked as a whole (the page joins their words across spaces and line breaks).
@@ -1652,7 +1671,7 @@ class SearchService {
 		}
 		if ($byName) {
 			// Files whose NAME matches every word and phrase (content does not count).
-			if ($type === 'folder' || !$this->nameMatches((string)$d['name'], $words)) {
+			if ($type === 'folder' || !$this->nameMatchesAny((string)$d['name'], $words)) {
 				return false;
 			}
 			foreach ($phrases as $ph) {
@@ -1798,6 +1817,111 @@ class SearchService {
 	}
 
 	/**
+	 * Files with every one of these words (exact stems full, a word still being typed half) – the plain
+	 * word search. @return array<int,int>
+	 */
+	private function wordScores(array $words): array {
+		$scores = null;
+		foreach ($words as $word) {
+			$m = $this->matchWord($word);
+			if ($m['exact'] === [] && $m['prefix'] === []) {
+				return [];
+			}
+			$wordScores = $this->store->postings($m['exact']);
+			foreach ($this->store->postings($m['prefix']) as $f => $w) {
+				// Prefix matches count half, exact stems rank first.
+				$wordScores[$f] = max($wordScores[$f] ?? 0, intdiv($w, 2) + 1);
+			}
+			$scores = $scores === null ? $wordScores : $this->intersect($scores, $wordScores);
+			if ($scores === []) {
+				return [];
+			}
+		}
+		return $scores ?? [];
+	}
+
+	/** The hits of the word variants (1.2.6.3) join the hits of the words as typed, a little behind them. */
+	private function withVariants(array $scores): array {
+		foreach ($this->variants as $v) {
+			$vs = $this->wordScores($v['words']);
+			if ($vs !== [] && $v['phrase'] !== null) {
+				// a word split in two: the two parts next to each other ("todo" → "to do")
+				$vs = count($vs) > 3000 ? [] : $this->keepPhraseHits($vs, $this->store->docs(array_keys($vs)), [$v['phrase']]);
+			}
+			foreach ($vs as $f => $w) {
+				$scores[$f] = max($scores[$f] ?? 0, intdiv($w * 4, 5) + 1);
+			}
+		}
+		return $scores;
+	}
+
+	/**
+	 * The search's word variants (1.2.6.3, Jo): two words typed next to each other also written together
+	 * ("to do" → "todo", "E Mail" → "email" – also with a stopword like "to", which the plain search drops),
+	 * and a typed word also as two words next to each other ("todo" → "to do", "Flugplatz" → "Flug platz")
+	 * when both parts are index words (or stopwords). At most 6, so a search stays quick.
+	 * @param string[] $plain the typed terms; @param string[] $words their words
+	 * @return array<int, array{words: string[], phrase: ?string}>
+	 */
+	private function wordVariants(array $plain, array $words): array {
+		$raw = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(implode(' ', $plain), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$out = [];
+		$seen = [implode(' ', $words) => true];
+		// together
+		for ($i = 0; $i + 1 < count($raw); $i++) {
+			$joined = $raw[$i] . $raw[$i + 1];
+			if (mb_strlen($joined, 'UTF-8') < 3 || preg_match('/^\p{N}+$/u', $joined)) {
+				continue;
+			}
+			$list = $raw;
+			array_splice($list, $i, 2, [$joined]);
+			$w = array_values(array_unique($this->tokenizer->words(implode(' ', $list))));
+			if ($w !== [] && !isset($seen[implode(' ', $w)])) {
+				$seen[implode(' ', $w)] = true;
+				$out[] = ['words' => $w, 'phrase' => null];
+			}
+		}
+		// apart: which parts are index words – one query for all
+		$splits = [];
+		$stems = [];
+		foreach ($words as $k => $word) {
+			$len = mb_strlen($word, 'UTF-8');
+			if ($len < 4 || $len > 30 || preg_match('/\p{N}/u', $word)) {
+				continue;
+			}
+			for ($i = 2; $i <= $len - 2; $i++) {
+				$a = mb_substr($word, 0, $i, 'UTF-8');
+				$b = mb_substr($word, $i, null, 'UTF-8');
+				$splits[] = [$k, $a, $b];
+				$stems[] = $this->tokenizer->stem($a);
+				$stems[] = $this->tokenizer->stem($b);
+			}
+		}
+		$known = $this->store->knownTerms($stems);
+		foreach ($splits as [$k, $a, $b]) {
+			if (count($out) >= 6) {
+				break;
+			}
+			$stopA = $this->tokenizer->words($a) === [];
+			$stopB = $this->tokenizer->words($b) === [];
+			$okA = $stopA || isset($known[$this->tokenizer->stem($a)]);
+			$okB = $stopB || isset($known[$this->tokenizer->stem($b)]);
+			if (!$okA || !$okB || ($stopA && $stopB)) {
+				continue;
+			}
+			$list = $words;
+			array_splice($list, $k, 1, array_merge($stopA ? [] : [$a], $stopB ? [] : [$b]));
+			$w = array_values(array_unique($list));
+			$key = implode(' ', $w) . '|' . $a . ' ' . $b;
+			if (!isset($seen[$key])) {
+				$seen[$key] = true;
+				$out[] = ['words' => $w, 'phrase' => $a . ' ' . $b];
+			}
+		}
+		return array_slice($out, 0, 6);
+	}
+
+	/**
 	 * Term ids for a search word: exact for any of its stems (German, English),
 	 * prefix for longer stems starting with the word or a stem.
 	 *
@@ -1813,6 +1937,19 @@ class SearchService {
 		}
 		$exact = array_values(array_unique($exact));
 		return ['exact' => $exact, 'prefix' => array_values(array_diff(array_unique($prefix), $exact))];
+	}
+
+	/** nameMatches() for the words as typed or one of their variants (1.2.6.3). */
+	private function nameMatchesAny(string $name, array $words): bool {
+		if ($this->nameMatches($name, $words)) {
+			return true;
+		}
+		foreach ($this->variants as $v) {
+			if ($this->nameMatches($name, $v['words'])) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** True if every word (or one of its stems) starts a word of the name. */
