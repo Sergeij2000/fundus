@@ -256,6 +256,34 @@ class Tokenizer {
 		return $out;
 	}
 
+	/** Sequence terms of running text at most (1.2.6.16): the most frequent ones of a document. */
+	public const MAX_TEXT_COMPOUNDS = 2000;
+
+	/**
+	 * The sequence terms of running text (body, metadata) – fewer than compounds() (1.2.6.16, Jo: the word
+	 * lists took days, 500 entries brought up to 98 000 new terms, nearly all from figures nobody searches):
+	 * two numbers alone ("12_50", "10_30", "3_4", also the end of "v1_2_6_6") are left out – names,
+	 * paths, titles and tags still give them; and a document gives at most MAX_TEXT_COMPOUNDS, its most
+	 * frequent ones (a table of figures no longer floods the index).
+	 *
+	 * @return array<string,int> term => occurrences
+	 */
+	public function textCompounds(string $text): array {
+		$out = [];
+		foreach ($this->compounds($text) as $k => $n) {
+			$k = (string)$k;
+			if (!preg_match('/^\p{N}+_\p{N}+$/u', $k)) {
+				$out[$k] = $n;
+			}
+		}
+		if (count($out) > self::MAX_TEXT_COMPOUNDS) {
+			// most frequent first, equal ones by the term (the same text always gives the same terms)
+			uksort($out, fn ($a, $b) => ($out[$b] <=> $out[$a]) ?: strcmp((string)$a, (string)$b));
+			$out = array_slice($out, 0, self::MAX_TEXT_COMPOUNDS, true);
+		}
+		return $out;
+	}
+
 	/** "V1.2.6.6" → "v1_2_6_6": lower case, every run of other characters one "_". */
 	public static function compoundKey(string $s): string {
 		return implode('_', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($s, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: []);

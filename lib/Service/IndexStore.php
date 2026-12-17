@@ -1018,8 +1018,20 @@ class IndexStore {
 	 * @return int|null entries done; null = all are done
 	 */
 	public function fillCompounds(float $deadline, callable $weigh, ?callable $report = null): ?int {
+		// 1.2.6.16: the narrower rule for running text – the sequence terms made so far are removed and
+		// every entry gets them anew (from the text the index holds, no file read again)
+		if ($this->config->getAppValue('fundus', 'compounds_rule', '') !== self::COMPOUND_RULE) {
+			foreach (['compounds_filled', 'compounds_since', 'compounds_last', 'compounds_purge_last'] as $k) {
+				$this->config->deleteAppValue('fundus', $k);
+			}
+			$this->config->setAppValue('fundus', 'compounds_purge', '1');
+			$this->config->setAppValue('fundus', 'compounds_rule', self::COMPOUND_RULE);
+		}
 		if ($this->config->getAppValue('fundus', 'compounds_filled', '') === '1') {
 			return null;
+		}
+		if ($this->config->getAppValue('fundus', 'compounds_purge', '') === '1' && !$this->purgeCompounds($deadline, $report)) {
+			return 0;   // the removal goes on in the next run
 		}
 		$since = (int)$this->config->getAppValue('fundus', 'compounds_since', '0');
 		if ($since === 0) {
@@ -1135,6 +1147,92 @@ class IndexStore {
 		return $done;
 	}
 
+	/** Raised when the rule for sequence terms changes: they are removed and made anew. */
+	private const COMPOUND_RULE = '2';
+
+	/**
+	 * Removes every sequence term (a term with "_" – word stems never hold one) and its postings, through
+	 * the term table by id, 5 000 at a time, until $deadline (1.2.6.16). Entries read meanwhile lose theirs
+	 * too: the filling afterwards starts from the end of the removal, so it takes them again.
+	 *
+	 * @return bool true when all are removed
+	 */
+	private function purgeCompounds(float $deadline, ?callable $report): bool {
+		$last = (int)$this->config->getAppValue('fundus', 'compounds_purge_last', '0');
+		while (microtime(true) < $deadline) {
+			$t0 = microtime(true);
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'term')->from('fundus_terms')
+				->where($qb->expr()->gt('id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->orderBy('id', 'ASC')
+				->setMaxResults(5000);
+			$r = $qb->executeQuery();
+			$ids = [];
+			$seen = 0;
+			while ($row = $r->fetch()) {
+				$seen++;
+				$last = (int)$row['id'];
+				if (str_contains((string)$row['term'], '_')) {
+					$ids[] = (int)$row['id'];
+				}
+			}
+			$r->closeCursor();
+			$posts = 0;
+			foreach (array_chunk($ids, 500) as $chunk) {
+				$d = $this->db->getQueryBuilder();
+				$d->delete('fundus_post')->where($d->expr()->in('term_id', $d->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+				$posts += $d->executeStatement();
+				$d = $this->db->getQueryBuilder();
+				$d->delete('fundus_terms')->where($d->expr()->in('id', $d->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+				$d->executeStatement();
+			}
+			$this->config->setAppValue('fundus', 'compounds_purge_last', (string)$last);
+			if ($ids !== []) {
+				$this->markChanged();
+			}
+			if ($report !== null) {
+				$report(['purge' => true, 'seen' => $seen, 'terms' => count($ids), 'posts' => $posts, 'secs' => microtime(true) - $t0]);
+			}
+			if ($seen < 5000) {
+				$this->config->deleteAppValue('fundus', 'compounds_purge');
+				$this->config->setAppValue('fundus', 'compounds_since', (string)time());
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Space of Fundus' tables in the database, in bytes (1.2.6.16, for occ fundus:status): name => [data,
+	 * indexes, free]. MySQL/MariaDB and PostgreSQL; empty where the database does not tell.
+	 */
+	public function tableSizes(): array {
+		$prefix = (string)$this->config->getSystemValue('dbtableprefix', 'oc_');
+		$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+		$out = [];
+		try {
+			if ($provider === 'mysql') {
+				$rows = $this->db->executeQuery('SELECT table_name AS n, data_length AS d, index_length AS i, data_free AS f '
+					. 'FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE ?',
+					[$prefix . 'fundus\_%'])->fetchAll();
+			} elseif ($provider === 'postgres') {
+				$rows = $this->db->executeQuery('SELECT relname AS n, pg_relation_size(c.oid) AS d, pg_indexes_size(c.oid) AS i, 0 AS f '
+					. "FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace WHERE c.relkind = 'r' "
+					. 'AND s.nspname = current_schema() AND relname LIKE ?', [$prefix . 'fundus\_%'])->fetchAll();
+			} else {
+				return [];
+			}
+		} catch (\Throwable $e) {
+			return [];
+		}
+		foreach ($rows as $row) {
+			$row = array_change_key_case($row, CASE_LOWER);
+			$out[substr((string)$row['n'], strlen($prefix))] = [(int)$row['d'], (int)$row['i'], (int)$row['f']];
+		}
+		ksort($out);
+		return $out;
+	}
+
 	/** Entries still without their sequence terms (1.2.6.9; 0 once all are done – for the progress display). */
 	public function compoundsLeft(?string $owner): int {
 		if ($this->config->getAppValue('fundus', 'compounds_filled', '') === '1') {
@@ -1154,6 +1252,12 @@ class IndexStore {
 		$n = (int)$r->fetchOne();
 		$r->closeCursor();
 		return $n;
+	}
+
+	/** Whether the old sequence terms are still being removed (1.2.6.16). */
+	public function compoundsPurging(): bool {
+		return $this->config->getAppValue('fundus', 'compounds_purge', '') === '1'
+			|| $this->config->getAppValue('fundus', 'compounds_rule', '') !== self::COMPOUND_RULE;
 	}
 
 	/** Whether every entry has its sequence terms (1.2.6.9) – until then the search also looks at names. */

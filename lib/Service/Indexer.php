@@ -1273,8 +1273,8 @@ class Indexer {
 	 */
 	public function compoundWeights(string $name, string $path, string $title, string $tags, string $text, bool $isFolder): array {
 		$w = [];
-		$add = function (string $t, int $factor, int $cap) use (&$w): void {
-			foreach ($this->tokenizer->compounds($t) as $k => $n) {
+		$add = function (string $t, int $factor, int $cap, bool $body = false) use (&$w): void {
+			foreach (($body ? $this->tokenizer->textCompounds($t) : $this->tokenizer->compounds($t)) as $k => $n) {
 				$w[$k] = min(1000, ($w[$k] ?? 0) + min($n, $cap) * $factor);
 			}
 		};
@@ -1283,13 +1283,18 @@ class Indexer {
 		$add(str_replace('/', ' ', trim(dirname($path), '/.')), 2, 1);
 		$add($title, 5, 3);
 		$add(str_replace(',', ' ', $tags), self::TAG_WEIGHT, 1);
-		$add($text, 1, 10);
+		$add($text, 1, 10, true);   // running text: the narrower rule (1.2.6.16)
 		return $w;
 	}
 
 	/** Files waiting to be read (all stages). */
 	public function queueCount(): int {
 		return $this->queue->count();
+	}
+
+	/** Whether the old sequence terms are still being removed (1.2.6.16). */
+	public function compoundsPurging(): bool {
+		return $this->store->compoundsPurging();
 	}
 
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
@@ -1301,8 +1306,10 @@ class Indexer {
 
 	public function buildWeights(string $name, string $path, array $ex, bool $isFolder = false): array {
 		$w = [];
-		$add = function (string $text, int $factor, int $cap) use (&$w): void {
-			foreach ($this->tokenizer->stemCounts($text) + $this->tokenizer->compounds($text) as $stem => $n) {
+		// $body: running text and metadata take the narrower sequence rule (Tokenizer::textCompounds, 1.2.6.16)
+		$add = function (string $text, int $factor, int $cap, bool $body = false) use (&$w): void {
+			$seq = $body ? $this->tokenizer->textCompounds($text) : $this->tokenizer->compounds($text);
+			foreach ($this->tokenizer->stemCounts($text) + $seq as $stem => $n) {
 				$w[$stem] = ($w[$stem] ?? 0) + min($n, $cap) * $factor;
 			}
 		};
@@ -1329,10 +1336,10 @@ class Indexer {
 			$add((string)$ex['headings'], 4, 3);
 		}
 		if ($ex['text'] !== '') {
-			$add($ex['text'], 1, 10);
+			$add($ex['text'], 1, 10, true);
 		}
 		if ($ex['meta'] !== '') {
-			$add($ex['meta'], 1, 3);
+			$add($ex['meta'], 1, 3, true);
 		}
 		foreach ($w as $k => $v) {
 			$w[$k] = min($v, 1000);

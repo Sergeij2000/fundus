@@ -48,6 +48,21 @@ class Status extends Command {
 		$output->writeln('Fundus ' . $s['version']);
 		$output->writeln('  Files in index:     ' . $s['docs'] . ' (complete: ' . $s['docsComplete'] . ', name only: ' . ($s['docs'] - $s['docsComplete'] - $s['failed']) . ', failed: ' . $s['failed'] . ')');
 		$output->writeln('  Word stems:         ' . $this->store->countTerms());
+		// space in the database (1.2.6.16, Jo); "free" is space the database keeps for reuse
+		$sizes = $this->store->tableSizes();
+		if ($sizes !== []) {
+			$mb = fn (int $b): string => number_format($b / 1048576, 1) . ' MB';
+			$sum = 0;
+			$lines = [];
+			foreach ($sizes as $name => [$d, $i, $f]) {
+				$sum += $d + $i;
+				$lines[] = sprintf('    %-17s %10s  (data %s, indexes %s%s)', $name, $mb($d + $i), $mb($d), $mb($i), $f > 0 ? ', free ' . $mb($f) : '');
+			}
+			$output->writeln('  Database space:     ' . $mb($sum));
+			foreach ($lines as $l) {
+				$output->writeln($l);
+			}
+		}
 		$output->writeln('  Waiting in queue:   ' . $s['queue']);
 		// A few waiting: which ones, since when, and why (origin of the entry)
 		if ($s['queue'] > 0 && $s['queue'] <= 20) {

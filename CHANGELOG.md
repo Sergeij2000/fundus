@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.16 — 2026-12-17
+
+- "Making word lists" took days (measured with 1.2.6.15 on Jo's server: adding new terms took 45–105 s per 500 entries – up to 98 000 new terms, nearly all figures from tables and amounts). Running text and metadata now give fewer sequence terms (Tokenizer::textCompounds): two numbers alone ("12,50", "10:30", "3.4", also the end "6_6" of "v1_2_6_6") are left out – file names, paths, titles and tags still give them – and one document gives at most 2 000, its most frequent ones. "1.2.6.6", "17.12.2026", "v1.2.6.6", "IMG_1234" are found as before. The same rule for files read from now on and for entries read before.
+- The sequence terms made so far are removed once (all terms with "_", word stems never hold one; 5 000 terms per step, in the background or with occ fundus:index, which prints each step) and made anew with the new rule from the stored texts – no file is read again. "Making word lists" starts again from 0.
+- occ fundus:status shows the space of Fundus' tables in the database (MySQL/MariaDB, PostgreSQL): data, indexes and space kept free for reuse.
+- Help de/en. New server check compound_rule.php (13); fill_compounds.php adjusted.
+
 ## 1.2.6.15 — 2026-12-17
 
 - Measuring aid for "Making word lists" (Jo: still very slow; occ fundus:index did one step of 500 entries in over 30 s, the next not within 3.5 min – so not the cron's time limit, the work itself). Each step now records where its time goes: reading the entries, reading their texts (and how much text), working out the sequence terms, looking up the terms, adding new terms, adding the postings, committing – with the counts (entries, KB, terms, new terms, postings). occ fundus:index prints one line per step. No change to what is done.
