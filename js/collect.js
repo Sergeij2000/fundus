@@ -1645,7 +1645,7 @@
 				return null;
 			}
 			const esc = ws.map((w) => w.replace(/[.+^${}()|[\]\\]/g, '\\$&')
-				.replace(/[\s\-\u2010-\u2015/]+/g, '[^\\p{L}\\p{N}]+')
+				.replace(/(?:[\s\-\u2010-\u2015/_]|\\\.)+/g, '[^\\p{L}\\p{N}]+')   // "1_2_6_6" also marks "1.2.6.6" (1.2.6.7)
 				.replace(/\*/g, '[\\p{L}\\p{N}._-]*').replace(/\?/g, '[\\p{L}\\p{N}._-]'));
 			return new RegExp('(' + esc.join('|') + ')[\\p{L}\\p{N}]*', 'giu');
 		}

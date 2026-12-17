@@ -275,20 +275,25 @@ class SearchService {
 			}
 			return ' ';
 		}, $q) ?? $q;
-		$phrases = array_values(array_unique($phrases));
 
 		// Terms with * or ? are wildcard patterns, everything else goes through the word index.
 		$plain = [];
 		$patterns = [];
 		foreach (preg_split('/\s+/u', $rest, -1, PREG_SPLIT_NO_EMPTY) as $t) {
 			$t = trim($t, "\"'");
-			if (strpbrk($t, '*?') === false) {
+			$compound = self::compoundTerm($t);
+			if ($compound !== null) {
+				// "1_2_6_6", "v1.2.6.6", "IMG_1234" (1.2.6.7, Jo: "1_2_6_6" found nothing, "v1_2_6_6" thousands):
+				// exactly this sequence, as a phrase – single digits are no index words
+				$phrases[] = $compound;
+			} elseif (strpbrk($t, '*?') === false) {
 				$plain[] = $t;
 			} elseif (preg_match('/[^*?]/u', $t)) {   // "*" alone means "anything" – no condition
 				$patterns[] = mb_strtolower($t, 'UTF-8');
 			}
 		}
 		$patterns = array_values(array_unique($patterns));
+		$phrases = array_values(array_unique($phrases));
 		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
 		$this->variants = ($this->adv === null && $patterns === [] && $phrases === [] && $words !== [])
 			? $this->wordVariants($plain, $words) : [];
@@ -819,10 +824,15 @@ class SearchService {
 		// takes it (1.1.8.28: before, "hans*@…" looked for the word "hans" only)
 		$plain = array_filter(preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [], fn ($x) => !preg_match('/[*?]/', $x));
 		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
-		if ($words === []) {
+		$parts = preg_split('/[^\p{L}\p{N}]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		// parts the index does not hold ("1_2_6_6", "v1_2_6_6": single digits): the text itself, any one
+		// separator between the parts – the word index alone would give every file with "v1"
+		$short = count($parts) > 1 && !preg_match('/[*?\s]/u', $ph) && count($words) < count($parts);
+		if ($words === [] || $short) {
 			$out = [];
-			foreach ($this->store->docsByText(mb_strtolower($ph, 'UTF-8')) as $id) {
-				$out[$id] = 10;
+			$ids = count($parts) > 1 && !preg_match('/[*?]/u', $ph) ? $this->store->docsByParts($parts) : $this->store->docsByText(mb_strtolower($ph, 'UTF-8'));
+			foreach ($ids as $id) {
+				$out[$id] = $short ? 20 : 10;
 			}
 			return $out;
 		}
@@ -905,7 +915,21 @@ class SearchService {
 			$re .= ($n === 0 || ($prevStar && $n - 1 === 0) ? '' : $sep) . $one($part);
 			$words++;
 		}
-		return '~(?<![\p{L}\p{N}])' . $re . '(?![\p{L}\p{N}])~iu';
+		// starting with a digit, it may follow a letter: "1_2_6_6" in "v1_2_6_6" (1.2.6.7), never another digit
+		$start = preg_match('/^\p{N}/u', $parts[0] ?? '') ? '(?<!\p{N})' : '(?<![\p{L}\p{N}])';
+		return '~' . $start . $re . '(?![\p{L}\p{N}])~iu';
+	}
+
+	/**
+	 * A typed term of letters and digits joined by punctuation, with a digit in it ("1_2_6_6",
+	 * "v1.2.6.6", "IMG_1234"), without the punctuation around it – else null. Searched as a phrase.
+	 */
+	public static function compoundTerm(string $t): ?string {
+		if (strpbrk($t, '*?') !== false || QueryParser::isMail($t)) {
+			return null;
+		}
+		$t = (string)preg_replace('/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/u', '', $t);
+		return preg_match('/^[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s]+[\p{L}\p{N}]+)+$/u', $t) && preg_match('/\p{N}/u', $t) ? $t : null;
 	}
 
 	/**

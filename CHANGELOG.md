@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.7 — 2026-12-17
+
+- Search: a term of letters and digits joined by punctuation, with a digit in it ("1_2_6_6", "v1.2.6.6", "IMG_1234", "17.12.2026"), is searched as exactly this sequence, whatever character separates the parts (Jo: "1_2_6_6" found nothing – single digits are no index words, the input was dropped as "only single characters"; "v1_2_6_6" listed 5 000+ files – everything with "v1"). Candidates straight from name and text (any one character between the parts), then checked like a phrase. Starting with a digit it may follow a letter ("1_2_6_6" in "v1_2_6_6"), never another digit.
+- Marks in the list and viewer: "_" and "." count as separators like spaces and dashes ("1_2_6_6" also marks "1.2.6.6").
+- Help de/en. New server check compound_terms.php (6).
+
 ## 1.2.6.6 — 2026-12-17
 
 - Release workflow: actions/checkout@v4 → @v6 (Node 24). GitHub warned that the v4 step targets the deprecated Node 20. No change to the app itself.

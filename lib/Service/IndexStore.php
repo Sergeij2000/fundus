@@ -467,7 +467,22 @@ class IndexStore {
 	 * @return int[]
 	 */
 	public function docsByText(string $text): array {
-		$like = '%' . $this->db->escapeLikeParameter(mb_strtolower($text, 'UTF-8')) . '%';
+		return $this->docsByLike('%' . $this->db->escapeLikeParameter(mb_strtolower($text, 'UTF-8')) . '%');
+	}
+
+	/**
+	 * Entries whose name or text holds these parts in order, one character of any kind between them
+	 * ("1", "2", "6" → "1_2_6", "1.2.6", "1-2-6"). At most 5 000.
+	 *
+	 * @param string[] $parts
+	 * @return int[]
+	 */
+	public function docsByParts(array $parts): array {
+		return $this->docsByLike('%' . implode('_', array_map(fn ($p) => $this->db->escapeLikeParameter(mb_strtolower($p, 'UTF-8')), $parts)) . '%');
+	}
+
+	/** @return int[] */
+	private function docsByLike(string $like): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id')->from('fundus_docs')
 			->where($qb->expr()->orX(
