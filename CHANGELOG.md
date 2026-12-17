@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.5.1 — 2026-12-17
+
+- The typing spot in a MiniMark note stays in sight when the on-screen keyboard opens (Jo, iPhone: it stayed behind the keyboard). Since the app window (1.2.4.34) the page itself no longer scrolls, so iOS could no longer push it up; Fundus now moves MiniMark's own scroller – and, in the collect dialog, the dialog around it – so the spot sits just above the keyboard. Brought up at once and again after MiniMark's own 600 ms hold of its text after a change of size. Viewer and collect dialog, app and Nextcloud page; MiniMark itself unchanged.
+- Check 'kbcaret' (new, Chrome and WebKit; fails on 1.2.5.0).
+
 ## 1.2.5.0 — 2026-12-17
 
 Store version 1.2.5:

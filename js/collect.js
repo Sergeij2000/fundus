@@ -4946,6 +4946,101 @@
 			return null;
 		}
 	};
+	/*
+	 * The typing spot in a MiniMark frame stays in sight when the on-screen keyboard opens (1.2.5.1, Jo,
+	 * iPhone: it stayed behind the keyboard). Since the app window (1.2.4.34) the page itself no longer
+	 * scrolls, so iOS cannot push it up any more; the frame's own scroller is moved instead. Viewer and
+	 * collect dialog alike, app and Nextcloud page.
+	 */
+	window.FundusFrameCaretShow = function (fr) {
+		try {
+			const d = fr && fr.contentDocument;
+			const sel = d && d.getSelection();
+			if (!sel || !sel.rangeCount) {
+				return false;
+			}
+			const rg = sel.getRangeAt(0);
+			let c = rg.getClientRects()[0] || rg.getBoundingClientRect();
+			if (!c || (!c.height && !c.top)) {
+				// an empty line has no box of its own: the block it is in
+				const n = rg.startContainer.nodeType === 1 ? rg.startContainer : rg.startContainer.parentElement;
+				c = n && n.getBoundingClientRect();
+			}
+			const sc = window.FundusFrameScroller(fr) || (d.activeElement && d.activeElement.isContentEditable ? d.activeElement : null);
+			if (!c || !sc) {
+				return false;
+			}
+			const f = fr.getBoundingClientRect();
+			const v = window.visualViewport;
+			const bottom = Math.min(f.bottom, v ? v.offsetTop + v.height : window.innerHeight);
+			const k = window.FundusFrameDocCorner(fr);
+			const top = Math.max(f.top, k ? k.y : f.top, v ? v.offsetTop : 0);
+			const room = 32;   // a line and a bit between the spot and the keyboard
+			const vb = v ? v.offsetTop + v.height : window.innerHeight;
+			const y0 = f.top + c.top;
+			let y1 = f.top + (c.bottom || c.top + 20);
+			if (y1 > bottom - room) {
+				const was = sc.scrollTop;
+				sc.scrollTop += y1 - (bottom - room);
+				y1 -= sc.scrollTop - was;
+				// the frame itself lower than the keyboard (the collect dialog's note): what holds it scrolls too
+				for (let el = fr.parentElement; el && y1 > vb - room && el !== document.documentElement; el = el.parentElement) {
+					if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+						const eb = Math.min(el.getBoundingClientRect().bottom, vb) - room;
+						if (y1 > eb) {
+							const w = el.scrollTop;
+							el.scrollTop += y1 - eb;
+							y1 -= el.scrollTop - w;
+						}
+					}
+				}
+				return true;
+			}
+			if (y0 < top + room / 2) {
+				sc.scrollTop -= (top + room / 2) - y0;
+				return true;
+			}
+			return false;
+		} catch (e) {
+			return false;
+		}
+	};
+	if (window.visualViewport) {
+		// the keyboard opens or the visible part moves while a MiniMark frame takes text: after the
+		// viewer or the sheet has taken the new size (and once more when iOS has settled)
+		let caretT = 0;
+		const caretSoon = () => {
+			const fr = document.activeElement;
+			if (!fr || fr.tagName !== 'IFRAME') {
+				return;
+			}
+			let a = null;
+			try {
+				a = fr.contentDocument && fr.contentDocument.activeElement;
+			} catch (e) {
+				return;
+			}
+			if (!a || !(a.isContentEditable || a.tagName === 'TEXTAREA')) {
+				return;
+			}
+			// MiniMark holds its text in place for 600 ms after a change of size (layHold – right for a window
+			// made bigger or smaller); the spot is brought up at once and again once that hold has ended
+			const when = [120, 750, 1100];
+			clearTimeout(caretT);
+			const next = (k) => {
+				caretT = setTimeout(() => {
+					window.FundusFrameCaretShow(fr);
+					if (k + 1 < when.length) {
+						next(k + 1);
+					}
+				}, when[k] - (k ? when[k - 1] : 0));
+			};
+			next(0);
+		};
+		window.visualViewport.addEventListener('resize', caretSoon);
+		window.visualViewport.addEventListener('scroll', caretSoon);
+		window.addEventListener('resize', caretSoon);
+	}
 	/** Everything scrolled inside a MiniMark frame: glides back together (1.2.2.7). */
 	window.FundusFrameScrolled = function (fr) {
 		try {
