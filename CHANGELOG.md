@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.14 — 2026-12-17
+
+- cmd+Q did not quit the Fundus web app (Safari, Mac) after a term had been picked with the mouse from the list of earlier searches (Jo; clicking into the search field made it work again, a term typed and Enter was fine). The list kept the click from being an ordinary click (so that the field keeps the cursor) – after that the app let go of the field and nothing on the page held the keyboard. In the app's search field a picked term is now an ordinary click; the list stays open while the mouse is held on a term. The viewer's find field and the Nextcloud page keep the cursor in the field as before (keepFocus); × and "Clear history" unchanged.
+- Not reproduced on a Mac here; checked in Chrome: picking (also held 0.6 s), × keeps the list and the field's cursor, both kinds of field.
+
 ## 1.2.6.13 — 2026-12-17
 
 - "Making word lists" stood still (Jo: 17 881 → 18 964 in about half an hour, "22 hours"). Likely cause: each step read the texts of 500 entries at once (200 before 1.2.6.11) – with long PDF texts more than a cron process may hold; PHP then ends it without a message, before the step is saved, and the next run tries the same entries again. Now the texts are read 20 at a time, as for the word lists of 1.1.0.51.

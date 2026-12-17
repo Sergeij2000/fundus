@@ -441,6 +441,7 @@
 				},
 				hasHits: () => state.total > 0,
 				tr,
+				keepFocus: true,   // 1.2.6.14: picking a term leaves the cursor here, as before
 				cacheKey: 'fundus.desktop.history',
 			});
 		}

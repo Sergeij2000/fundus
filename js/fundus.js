@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.13';
+	const VERSION = '1.2.6.14';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3117,6 +3117,7 @@
 				},
 				hasHits: () => state.total > 0,
 				tr,
+				keepFocus: true,   // 1.2.6.14: picking a term leaves the cursor here, as before
 				cacheKey: 'fundus.desktop.history',
 			});
 		}

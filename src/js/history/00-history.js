@@ -57,6 +57,8 @@
 	 *   allUntilTyped true: on opening all words show, also when the field holds one (the find
 	 *             field starts with the last word, selected); typing narrows them
 	 *   refetchMs how old the list may be when it opens (default 60 s; 0 = read it each time)
+	 *   keepFocus true: the field keeps the cursor while a term is picked (the viewer's find field, the
+	 *             Nextcloud page); otherwise the click on a term is an ordinary click (the app's search field)
 	 *   arrowOpens false: ↓ does not open a closed list (the viewer's find field, 1.2.3.33: the cursor
 	 *             is put there when a document opens – ↓ belongs to the document or the list then);
 	 *             a click into the field or typing opens it
@@ -81,8 +83,24 @@
 		box.hidden = true;
 		box.setAttribute('role', 'listbox');
 		o.mount.appendChild(box);
-		// Tapping the list must not take the focus from the field (it would close the list first).
-		box.addEventListener('mousedown', (e) => e.preventDefault());
+		// Tapping the list must not take the focus from the field (it would close the list first) – except a
+		// term picked: that click is left as an ordinary click (1.2.6.14, Jo: after picking a term with the mouse
+		// in the Safari web app, cmd+Q did not quit until he clicked into the field; Enter, which takes no
+		// blocked mousedown, was fine). Fields that keep the cursor (keepFocus) stay as they were.
+		let pressing = false;   // a term held down: the field's blur must not close the list under the mouse
+		box.addEventListener('mousedown', (e) => {
+			if (o.keepFocus || !(e.target instanceof Element && e.target.closest('.fx-hist-q'))) {
+				e.preventDefault();
+			}
+		});
+		box.addEventListener('pointerdown', (e) => {
+			pressing = !o.keepFocus && !!(e.target instanceof Element && e.target.closest('.fx-hist-q'));
+		});
+		const letGo = () => setTimeout(() => {
+			pressing = false;
+		}, 400);   // the click comes after pointerup
+		document.addEventListener('pointerup', letGo, true);
+		document.addEventListener('pointercancel', letGo, true);
 
 		function keep(list) {
 			if (!Array.isArray(list)) {
@@ -187,6 +205,7 @@
 		}
 
 		function choose(q) {
+			pressing = false;
 			close();
 			o.input.value = q;
 			o.pick(q);
@@ -219,7 +238,7 @@
 			}, IDLE_MS);
 		});
 		o.input.addEventListener('blur', () => setTimeout(() => {
-			if (document.activeElement !== o.input) {
+			if (document.activeElement !== o.input && !pressing) {
 				close();
 			}
 		}, 150));

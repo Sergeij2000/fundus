@@ -605,6 +605,7 @@
 			allUntilTyped: true,   // the field starts with the last word: all of them at first
 			noClear: true,   // as in MiniMark: × per word, no "clear all"
 			refetchMs: 0,    // MiniMark may have added words meanwhile: read the list each time
+			keepFocus: true,   // 1.2.6.14: picking a term leaves the cursor here, as before
 			arrowOpens: false,   // 1.2.3.33 (Jo): opening a document put the cursor here – ↓ opened this list
 		});
 	}
