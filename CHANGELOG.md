@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.6 — 2026-12-17
+
+- Release workflow: actions/checkout@v4 → @v6 (Node 24). GitHub warned that the v4 step targets the deprecated Node 20. No change to the app itself.
+
 ## 1.2.6.5 — 2026-12-17
 
 - Close words first in every order (Jo: with "newest first", "Fundus to do" put newer installers with "Fundus" alone before "Fundus todo"; "Fundus todo" already came first). With two or more words, the hits are split: files where the words stand close together first, the rest after them – each part in the chosen order (newest first, name …). "Close" (nearSet): the words as typed, small ones included – a stopword goes with the word after it ("to do" is one unit), short words match only whole – with at most 3 words between, two units also the other way round; or two typed words written as one ("todo"), or one typed word as its two parts next to each other ("to do"). Why the words as typed: without "to", "Fundus to do" searched "fundus" and "do…", and a shell script's "for f in fundus/*.php; do" counted as close.

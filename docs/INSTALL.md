@@ -378,7 +378,7 @@ jobs:
       store: ${{ steps.v.outputs.store }}
       made: ${{ steps.v.outputs.made }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Version
         id: v
@@ -462,7 +462,7 @@ jobs:
     env:
       TAG: ${{ needs.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -653,4 +653,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.6.5
+Stand: 1.2.6.6
