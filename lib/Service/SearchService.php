@@ -639,7 +639,7 @@ class SearchService {
 		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);
 		$qStems = [];
 		foreach ($words as $w) {
-			$qStems[$w] = $this->tokenizer->stems($w);
+			$qStems[$w] = $this->tokenizer->searchStems($w);
 		}
 		// the word variants (1.2.6.3) show in the text piece too
 		$varWords = [];
@@ -652,7 +652,7 @@ class SearchService {
 			}
 		}
 		foreach (array_unique($varWords) as $w) {
-			$qStems[$w] ??= $this->tokenizer->stems($w);
+			$qStems[$w] ??= $this->tokenizer->searchStems($w);
 		}
 		foreach ($page as &$h) {
 			if ($h['type'] === 'audio') {
@@ -691,7 +691,7 @@ class SearchService {
 		// Words and their stems, for highlighting ("rechnungen" also marks "Rechnung"); patterns as they are.
 		$marks = array_merge($words, $patterns);
 		foreach ($words as $w) {
-			foreach ($this->tokenizer->stems($w) as $s) {
+			foreach (array_merge($this->tokenizer->spellings($w), $this->tokenizer->searchStems($w)) as $s) {
 				if (mb_strlen($s, 'UTF-8') >= 3) {
 					$marks[] = $s;
 				}
@@ -1855,7 +1855,7 @@ class SearchService {
 		}
 		$want = [];
 		foreach ($words as $w) {
-			foreach ($tok->stems(mb_strtolower($w)) as $st) {
+			foreach ($tok->searchStems(mb_strtolower($w)) as $st) {
 				$want[$st] = true;
 			}
 		}
@@ -1940,7 +1940,7 @@ class SearchService {
 		$stems = [];
 		foreach ($lists as $l) {
 			foreach ($l as $w) {
-				$stems[$w] ??= $this->tokenizer->stems($w);
+				$stems[$w] ??= $this->tokenizer->searchStems($w);
 			}
 		}
 		$hit = function (string $tok, string $w) use ($stems): bool {
@@ -2001,7 +2001,7 @@ class SearchService {
 			if ($small($w)) {
 				return '(?<![\\p{L}\\p{N}])' . $q($w) . '(?![\\p{L}\\p{N}])';
 			}
-			$alts = array_unique(array_filter(array_merge([$w], $this->tokenizer->stems($w)), fn ($x) => $x !== ''));
+			$alts = array_unique(array_filter(array_merge($this->tokenizer->spellings($w), $this->tokenizer->searchStems($w)), fn ($x) => $x !== ''));
 			return '(?<![\\p{L}\\p{N}])(?:' . implode('|', array_map($q, $alts)) . ')[\\p{L}\\p{N}]*';
 		};
 		// the typed words as units: a stopword goes with the word after it ("to do" is one unit)
@@ -2204,7 +2204,7 @@ class SearchService {
 	private function matchWord(string $word): array {
 		$exact = [];
 		$prefix = [];
-		foreach ($this->tokenizer->stems($word) as $stem) {
+		foreach ($this->tokenizer->searchStems($word) as $stem) {
 			$m = $this->store->matchTerms($stem, $word);
 			array_push($exact, ...$m['exact']);
 			array_push($prefix, ...$m['prefix']);
@@ -2246,7 +2246,7 @@ class SearchService {
 				continue;
 			}
 			$hit = false;
-			$needles = array_merge([$w], $this->tokenizer->stems($w));
+			$needles = array_merge($this->tokenizer->spellings($w), $this->tokenizer->searchStems($w));
 			foreach (array_merge($parts, $stems) as $x) {
 				foreach ($needles as $nd) {
 					if (str_starts_with($x, $nd)) {
@@ -2293,7 +2293,7 @@ class SearchService {
 				}
 				continue;
 			}
-			foreach (array_merge([$w], $this->tokenizer->stems($w)) as $needle) {
+			foreach (array_merge($this->tokenizer->spellings($w), $this->tokenizer->searchStems($w)) as $needle) {
 				if (mb_strlen($needle, 'UTF-8') >= 2) {
 					$needles[] = preg_quote($needle, '/');
 				}

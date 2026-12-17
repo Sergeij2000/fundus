@@ -32,7 +32,7 @@
 #
 # Meldung am Ende: Mitteilung auf dem Mac und Push aufs iPhone über notify
 # (Thema: FD_NOTIFY_TOPIC=…, Server: FD_NOTIFY_URL=…, abschalten: --no-notify oder FD_NOTIFY_TOPIC=).
-# Since 1.2.6.9 only notify (ntfy.sh dropped); the old name FD_NTFY_TOPIC still works.
+# Since 1.2.6.10 only notify (ntfy.sh dropped); the old name FD_NTFY_TOPIC still works.
 #
 # Voraussetzungen: lftp (brew install lftp), composer (brew install composer)
 #
@@ -41,7 +41,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.2.6.9"
+SCRIPT_VERSION="1.2.6.10"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 

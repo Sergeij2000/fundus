@@ -183,6 +183,35 @@ class Tokenizer {
 	}
 
 	/**
+	 * A searched word as typed and in its other German spelling (1.2.6.10, Jo: "Mueller" should find
+	 * "Müller"): ä/ö/ü ↔ ae/oe/ue. "Muller" ↔ "Müller" and ß ↔ ss the German stemmer already joins.
+	 *
+	 * @return string[] the word first
+	 */
+	public function spellings(string $word): array {
+		$out = [$word];
+		if (preg_match('/[äöü]/u', $word)) {
+			$out[] = strtr($word, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue']);
+		} elseif (preg_match('/[aou]e/u', $word)) {
+			$out[] = strtr($word, ['ae' => 'ä', 'oe' => 'ö', 'ue' => 'ü']);
+		}
+		return array_values(array_unique($out));
+	}
+
+	/**
+	 * The stems a searched word is looked up by: those of every spelling (spellings()).
+	 *
+	 * @return string[]
+	 */
+	public function searchStems(string $word): array {
+		$out = [];
+		foreach ($this->spellings($word) as $w) {
+			array_push($out, ...$this->stems($w));
+		}
+		return array_values(array_unique($out));
+	}
+
+	/**
 	 * Counts stems in a text.
 	 *
 	 * @return array<string,int> stem => occurrences

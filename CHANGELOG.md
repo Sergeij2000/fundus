@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.10 — 2026-12-17
+
+- German spellings when searching (Jo): a searched word is also looked up in its other spelling – ä/ö/ü ↔ ae/oe/ue ("Mueller" finds "Müller", "Müller" finds "Mueller"). "Muller" ↔ "Müller" and "ß" ↔ "ss" the German stemmer joined already. Search side only (Tokenizer::spellings/searchStems in matchWord, names filter, closeness, marks, snippet, tags first) – the index stays as it is, nothing is read again.
+- Help de/en. New server check spellings.php (6; with the old lookup 3 fail).
+
 ## 1.2.6.9 — 2026-12-17
 
 - Sequences in the index (Jo: "1_2_6_6" worked with 1.2.6.8 but took very long – it looked through every text with LIKE). Letters and digits joined by punctuation, with a digit in it, now become index terms (Tokenizer::compounds): the parts joined by "_", from every part on and from where letters and digits meet ("fundus_installer_v1_2_6_6" → "fundus_installer_v1_2_6_6", "installer_v1_2_6_6", "v1_2_6_6", "1_2_6_6", "2_6_6", "6_6"). The search finds a sequence by the start of a term (indexed LIKE 'key%'), then checks it exactly as before. buildWeights adds them for everything read from now on.
