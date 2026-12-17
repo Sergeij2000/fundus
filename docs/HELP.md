@@ -36,7 +36,7 @@ You search in Fundus on your Nextcloud page or in the standalone Fundus app. The
 
 ### Basics
 
-- Type one or more words. Fundus finds what contains **all** of them. “invoice” also finds “invoices”. Written together or apart does not matter: *to do* also finds “todo”, *todo* also “to do” – what is written just as typed comes first. With “Best match”, files where the words stand close together come higher.
+- Type one or more words. Fundus finds what contains **all** of them. “invoice” also finds “invoices”. Written together or apart does not matter: *to do* also finds “todo”, *todo* also “to do” – what is written just as typed comes first. With two or more words, files where they stand close together (at most three words between) come first – in every order, the others below; within both groups the chosen order applies, e.g. “newest first”.
 - Fundus searches your files and what others share with you (shares, group folders, external storages) – in the list without a search word too. Such files show with their path in your files.
 - **"In quotes"** finds exactly these words in this order. A single word in quotes finds only the whole word: *"invoice"* does not find “invoices”. A mail address always counts this way, even without quotes: *hans@example.com* finds exactly this address, not “ohans@example.com”. Wildcards still work in it: *hans\*@example.com*, *\*@example.com*, *h?ns@example.\**.
 - **\*** stands for any characters, **?** for one character, e.g. *inv\** or *m?ller*.

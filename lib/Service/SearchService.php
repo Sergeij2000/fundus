@@ -96,6 +96,9 @@ class SearchService {
 	 */
 	private array $variants = [];
 
+	/** @var string[] the typed words in order, small words like "to" included (nearSet, 1.2.6.5) */
+	private array $typed = [];
+
 	/**
 	 * @param array{q?:string,type?:string,folder?:string,tag?:string,from?:string,to?:string,sort?:string,offset?:int,limit?:int} $p
 	 * @return array{total:int,offset:int,limit:int,words:string[],marks:string[],hits:array}
@@ -550,6 +553,25 @@ class SearchService {
 			'ocr' => usort($hits, fn ($a, $b) => $this->ocrTime($b) <=> $this->ocrTime($a) ?: $b['mtime'] <=> $a['mtime']),
 			default => $hits = $this->literalFirst($hits, $words),
 		};
+		// every other order too (1.2.6.5, Jo: "Fundus to do", newest first, put newer files with "Fundus"
+		// alone before "Fundus todo"): files where the words stand close together first, the rest after
+		// them – each part in the chosen order
+		if ($sort !== 'score' && count($words) >= 2 && $this->adv === null && count($hits) > 1) {
+			$near = $this->nearSet(array_map(fn ($h) => (int)$h['fileId'], $hits), $words);
+			if ($near !== []) {
+				$first = [];
+				$rest = [];
+				foreach ($hits as $h) {
+					if (isset($near[(int)$h['fileId']])) {
+						$first[] = $h;
+					} else {
+						$rest[] = $h;
+					}
+				}
+				$hits = array_merge($first, $rest);
+			}
+			$this->lap('near');
+		}
 		// Filter "Pinned": pinned entries at the top of the list (1.1.0.27/29), among themselves in the
 		// chosen order too (usort and the filters keep the order: a stable split)
 		if ($this->pinFirst) {
@@ -1850,7 +1872,8 @@ class SearchService {
 	 * stood alone – the nearer the words, the higher). For the best 300 hits the shortest stretch of the
 	 * name, title and text holding every searched word is found – counted in the text as written, small
 	 * words included ("Flug zum Platz": one word between). The words as typed and each variant count
-	 * ("to do" → "todo" next to "Fundus"). Right next to each other ×3, within 3 words ×2, within 12 ×1.4.
+	 * ("to do" → "todo" next to "Fundus"). Only files nearSet() finds close (1.2.6.5): right next to each other
+	 * ×3, else ×2.
 	 */
 	private function closeFirst(array $scores, array $words): array {
 		arsort($scores);
@@ -1876,7 +1899,9 @@ class SearchService {
 			}
 			return false;
 		};
-		foreach (array_chunk($top, 100) as $chunk) {
+		// only files where the words as typed stand close (nearSet: no lone "do" of a shell script, 1.2.6.5)
+		$near = $this->nearSet($top, $words);
+		foreach (array_chunk(array_keys($near), 100) as $chunk) {
 			$docs = $this->store->docs($chunk);
 			$texts = $this->store->contents($chunk);
 			foreach ($chunk as $id) {
@@ -1892,13 +1917,105 @@ class SearchService {
 						}
 					}
 				}
-				$f = $best <= 0 ? 3.0 : ($best <= 3 ? 2.0 : ($best <= 12 ? 1.4 : 1.0));
+				$f = $best <= 0 ? 3.0 : 2.0;   // close (nearSet): right next to each other ×3, else ×2
 				if ($f > 1.0) {
 					$scores[$id] = (int)round($scores[$id] * $f);
 				}
 			}
 		}
 		return $scores;
+	}
+
+	/**
+	 * The files where the searched words stand close together (1.2.6.5): the words as typed – small ones
+	 * like "to" included, so "Fundus to do" never counts a lone "do" (a shell script's "; do") – in this
+	 * order or, for two, the other way round, with at most 3 words between each; or a variant: two typed
+	 * words written as one ("todo"), one typed word as two right next to each other ("to do"). In name,
+	 * title or text (its first 200 000 characters). @return array<int, true>
+	 */
+	private function nearSet(array $ids, array $words): array {
+		$typed = $this->typed !== [] ? $this->typed : $words;
+		if (count($typed) < 2) {
+			return [];
+		}
+		$q = fn (string $w): string => preg_quote($w, '/');
+		$small = fn (string $w): bool => $this->tokenizer->words($w) === [] || mb_strlen($w, 'UTF-8') <= 3;
+		// one typed word: itself or one of its stems and what follows ("Rechnung" → "Rechnungen"); a small
+		// word ("to", "do") only as itself
+		$word = function (string $w) use ($q, $small): string {
+			if ($small($w)) {
+				return '(?<![\\p{L}\\p{N}])' . $q($w) . '(?![\\p{L}\\p{N}])';
+			}
+			$alts = array_unique(array_filter(array_merge([$w], $this->tokenizer->stems($w)), fn ($x) => $x !== ''));
+			return '(?<![\\p{L}\\p{N}])(?:' . implode('|', array_map($q, $alts)) . ')[\\p{L}\\p{N}]*';
+		};
+		// the typed words as units: a stopword goes with the word after it ("to do" is one unit)
+		$units = function (array $toks) use ($word): array {
+			$u = [];
+			for ($i = 0, $n = count($toks); $i < $n; $i++) {
+				if ($this->tokenizer->words($toks[$i]) === [] && $i + 1 < $n) {
+					$u[] = $word($toks[$i]) . '[^\\p{L}\\p{N}]+' . $word($toks[$i + 1]);
+					$i++;
+				} else {
+					$u[] = $word($toks[$i]);
+				}
+			}
+			return $u;
+		};
+		$gap = '(?:[^\\p{L}\\p{N}]+[\\p{L}\\p{N}]+){0,3}[^\\p{L}\\p{N}]+';
+		$seqs = [$units($typed)];
+		// two typed words written as one
+		for ($i = 0; $i + 1 < count($typed); $i++) {
+			$t = $typed;
+			array_splice($t, $i, 2, [$typed[$i] . $typed[$i + 1]]);
+			$seqs[] = $units($t);
+		}
+		// one typed word as two, right next to each other (the split variants found in the index)
+		foreach ($this->variants as $v) {
+			if ($v['phrase'] === null) {
+				continue;
+			}
+			[$a, $b] = explode(' ', $v['phrase'], 2);
+			$k = array_search($a . $b, $typed, true);
+			if ($k !== false) {
+				$t = $typed;
+				array_splice($t, $k, 1, ['qqsplitqq']);   // its place, filled below
+				$u = $units($t);
+				foreach ($u as $j => $x) {
+					if (str_contains($x, 'qqsplitqq')) {
+						$u[$j] = '(?<![\\p{L}\\p{N}])' . $q($a) . '[^\\p{L}\\p{N}]+' . $q($b) . '(?![\\p{L}\\p{N}])';
+					}
+				}
+				$seqs[] = $u;
+			}
+		}
+		$res = [];
+		foreach ($seqs as $u) {
+			if (count($u) === 1) {
+				$res[] = '/' . $u[0] . '/iu';   // all typed words in one word
+				continue;
+			}
+			$res[] = '/' . implode($gap, $u) . '/iu';
+			if (count($u) === 2) {
+				$res[] = '/' . $u[1] . $gap . $u[0] . '/iu';   // the other way round too
+			}
+		}
+		$out = [];
+		foreach (array_chunk($ids, 100) as $chunk) {
+			$docs = $this->store->docs($chunk);
+			$texts = $this->store->contents($chunk);
+			foreach ($chunk as $id) {
+				$d = $docs[$id] ?? [];
+				$hay = (string)($d['name'] ?? '') . "\n" . (string)($d['title'] ?? '') . "\n" . mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8');
+				foreach ($res as $re) {
+					if (@preg_match($re, $hay) === 1) {
+						$out[$id] = true;
+						break;
+					}
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -1966,6 +2083,7 @@ class SearchService {
 	 */
 	private function wordVariants(array $plain, array $words): array {
 		$raw = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(implode(' ', $plain), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$this->typed = $raw;   // for nearSet: the words as typed, small ones included
 		$out = [];
 		$seen = [implode(' ', $words) => true];
 		// together

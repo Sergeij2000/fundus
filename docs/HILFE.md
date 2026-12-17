@@ -36,7 +36,7 @@ Du suchst in Fundus auf deiner Nextcloud-Seite oder in der eigenständigen Fundu
 
 ### Grundregeln
 
-- Gib ein oder mehrere Wörter ein. Gefunden wird, was **alle** Wörter enthält. „Rechnung“ findet auch „Rechnungen“. Zusammen oder getrennt geschrieben ist egal: *to do* findet auch „todo“, *todo* auch „to do“ – was genau so geschrieben ist wie eingegeben, steht vorn. Bei „Beste Treffer“ stehen Dateien weiter oben, in denen die Suchwörter nah beieinander stehen.
+- Gib ein oder mehrere Wörter ein. Gefunden wird, was **alle** Wörter enthält. „Rechnung“ findet auch „Rechnungen“. Zusammen oder getrennt geschrieben ist egal: *to do* findet auch „todo“, *todo* auch „to do“ – was genau so geschrieben ist wie eingegeben, steht vorn. Bei zwei oder mehr Suchwörtern kommen die Dateien zuerst, in denen sie nah beieinander stehen (höchstens drei Wörter dazwischen) – bei jeder Sortierung, darunter die übrigen; innerhalb beider Gruppen gilt die gewählte Reihenfolge, z. B. „neueste zuerst“.
 - Gesucht wird in deinen Dateien und in dem, was andere mit dir teilen (Freigaben, Gruppenordner, externe Speicher) – auch in der Liste ohne Suchwort. Solche Dateien stehen mit ihrem Pfad in deinen Dateien da.
 - **"In Anführungszeichen"** sucht genau diese Wörter in dieser Reihenfolge. Ein einzelnes Wort in Anführungszeichen findet nur das ganze Wort: *"rechnung"* findet nicht „Rechnungen“. Eine Mailadresse gilt immer so, auch ohne Anführungszeichen: *hans@example.com* findet genau diese Adresse, nicht „ohans@example.com“. Platzhalter gehen darin weiter: *hans\*@example.com*, *\*@example.com*, *h?ns@example.\**.
 - **\*** steht für beliebige Zeichen, **?** für ein Zeichen, z. B. *rech\** oder *m?ller*.

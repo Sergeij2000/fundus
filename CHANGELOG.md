@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.5 — 2026-12-17
+
+- Close words first in every order (Jo: with "newest first", "Fundus to do" put newer installers with "Fundus" alone before "Fundus todo"; "Fundus todo" already came first). With two or more words, the hits are split: files where the words stand close together first, the rest after them – each part in the chosen order (newest first, name …). "Close" (nearSet): the words as typed, small ones included – a stopword goes with the word after it ("to do" is one unit), short words match only whole – with at most 3 words between, two units also the other way round; or two typed words written as one ("todo"), or one typed word as its two parts next to each other ("to do"). Why the words as typed: without "to", "Fundus to do" searched "fundus" and "do…", and a shell script's "for f in fundus/*.php; do" counted as close.
+- "Best match": the closeness bonus (1.2.6.4) only for those close files – ×3 right next to each other, else ×2.
+- Help de/en. Server check word_variants.php extended (14, with the shell loop).
+
 ## 1.2.6.4 — 2026-12-17
 
 - "Best match": words close to each other rank higher (Jo: "Fundus todo" came after files where "Fundus" stood alone). For the best 300 hits the shortest stretch of name, title and text holding every searched word is found, counted in the text as written – small words included ("Flug zum Platz": one word between); the words as typed and each variant count ("to do" next to "Fundus" as "todo"). Right next to each other ×3, within 3 words ×2, within 12 ×1.4. "Newest first" and the other orders stay as they are.
