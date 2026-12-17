@@ -3,6 +3,21 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.5.0 — 2026-12-17
+
+Store version 1.2.5:
+- Paging arrows in every list and every long document (PDF, text, mail, notes): a tap pages one screen, holding goes to the very start or end. Not in dialogs to fill in; over notes they sit in the corner of the document, below the toolbar and the find bar.
+- Back is one path: the swipe, the back arrow and the browser's Back go the same way, step by step – also on iPhone and iPad, in one column and two.
+- The list scrolls in its own box; the page itself stays put (no white strips, no shifted heads on iPhone and iPad).
+- PDFs: opened PDFs are kept on the device (up to 300 MB); loading can be paused, resumed or cancelled; PDFs with a broken table of objects are read; one not readable says why.
+- Search: "Best match" puts hits with the words in title or tags first; brackets around nothing meaningful no longer search endlessly.
+- Clipped web pages show the link to the page under their heading; saved links keep their address unchanged.
+- Collecting stopped by an ad blocker says so.
+- Mails: no pinch zoom of the whole app over a mail; in "Not read" a mail being read cannot be swiped away until it has left the list.
+- No sign-in dialog of the browser at the start.
+- "Manage Fundus+": a bookmark file with the Fundus icon to download.
+- MiniMark 1.4.4.11.
+
 ## 1.2.4.47 — 2026-12-17
 
 - "Not read", completed (Jo: a grey mail could still be swiped and deleted): 1.2.4.46 locked only the swipe by finger and mouse; two fingers on a trackpad come as wheel events and were missed. Now every way in is locked – finger, mouse, trackpad – and so are a delete or spam button and a question already open when the mail was opened. The lock also stays when the list is drawn anew. Check 'readhold' extended (trackpad, button already open – both fail on 1.2.4.46).
