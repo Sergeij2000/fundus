@@ -1043,7 +1043,7 @@ class IndexStore {
 		while (microtime(true) < $deadline) {
 			// where the time goes, step by step (1.2.6.15 – measuring aid: a step of 500 took minutes on Jo's server)
 			$tm = ['rows' => 0, 'kb' => 0, 'terms' => 0, 'new' => 0, 'posts' => 0, 'select' => 0.0, 'texts' => 0.0, 'weigh' => 0.0,
-				'lookup' => 0.0, 'insert_terms' => 0.0, 'insert_posts' => 0.0, 'commit' => 0.0];
+				'lookup' => 0.0, 'insert_terms' => 0.0, 'insert_posts' => 0.0, 'commit' => 0.0, 'heavy' => []];
 			$lap = microtime(true);
 			$took = function (string $k) use (&$tm, &$lap): void {
 				$now = microtime(true);
@@ -1082,7 +1082,11 @@ class IndexStore {
 					foreach ($weights[$id] as $k => $x) {
 						$all[(string)$k] = true;
 					}
+					// the entries with the most terms, for the report (1.2.6.20 – which files make a step slow)
+					$tm['heavy'][] = [count($weights[$id]), (string)$rows[$id]['path']];
 				}
+				usort($tm['heavy'], fn ($a, $b) => $b[0] <=> $a[0]);
+				$tm['heavy'] = array_slice($tm['heavy'], 0, 3);
 				unset($texts);
 				$took('weigh');
 			}
@@ -1285,6 +1289,12 @@ class IndexStore {
 		$out = [];
 		try {
 			if ($provider === 'mysql') {
+				// MySQL 8 keeps these figures up to a day (1.2.6.20, Jo: unchanged after millions of rows deleted)
+				try {
+					$this->db->executeStatement('SET SESSION information_schema_stats_expiry = 0');
+				} catch (\Throwable $e) {
+					// MariaDB has no such setting – its figures are current anyway
+				}
 				$rows = $this->db->executeQuery('SELECT table_name AS n, data_length AS d, index_length AS i, data_free AS f '
 					. 'FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE ?',
 					[$prefix . 'fundus\_%'])->fetchAll();

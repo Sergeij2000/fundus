@@ -67,6 +67,11 @@ class Index extends Command {
 				. 'weigh %.1f s, lookup %.1f s, insert terms %.1f s, insert postings %.1f s, commit %.1f s',
 				$t['rows'], $t['kb'], $t['terms'], $t['new'], $t['posts'], $t['select'], $t['texts'], $t['weigh'], $t['lookup'],
 				$t['insert_terms'], $t['insert_posts'], $t['commit']));
+			if ($t['new'] > 20000) {   // 1.2.6.20: name the entries that give the most terms
+				foreach ($t['heavy'] as [$n, $path]) {
+					$output->writeln(sprintf('      %6d terms  %s', $n, $path));
+				}
+			}
 		};
 		$waitLine = function () use ($output): void {   // 1.2.6.19: another worker is busy – wait, do not collide
 			$output->writeln('    waiting – the background job is busy (reading files); going on when it pauses …');

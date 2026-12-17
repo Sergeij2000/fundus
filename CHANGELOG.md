@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.20 — 2026-12-18
+
+- Word lists slow again in one stretch (Jo: 150 s per step of 500, 150 000–165 000 new terms each – about 100 entries per step gave the full 2 000 sequence terms: tables of amounts, addresses, figures). A document's running text now gives at most its 200 most frequent sequence terms (Tokenizer::MAX_TEXT_COMPOUNDS, 2 000 before); an ordinary text has a handful. Entries already filled keep theirs. Encoded data is also left out when the word lists are filled from texts stored before 1.2.6.18 (textCompounds strips it, as TextExtractor does when reading).
+- occ fundus:index names the three entries with the most terms when a step brings more than 20 000 new ones.
+- occ fundus:status: "Database space" counted afresh (MySQL 8 kept its figures up to a day – unchanged after millions of rows were deleted).
+- Help de/en: 200.
+
 ## 1.2.6.19 — 2026-12-17
 
 - occ fundus:index stopped with "Deadlock found when trying to get lock" (Jo: a fundus:scan had queued 354 000 files, cron was reading them while occ filled the word lists). Filling the word lists (sequence terms) and the clean-up of encoded data now take the same worker lock as reading files: only one process writes to the index at a time. occ fundus:index waits while the background job is busy ("waiting – the background job is busy …", every 15 s) and goes on when it pauses; cron skips them while occ works. A step the database still stops because of a deadlock (e.g. a file saved in the browser at that moment) is undone by the database and done again next time, without an error.

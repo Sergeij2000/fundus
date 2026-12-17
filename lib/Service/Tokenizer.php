@@ -256,8 +256,12 @@ class Tokenizer {
 		return $out;
 	}
 
-	/** Sequence terms of running text at most (1.2.6.16): the most frequent ones of a document. */
-	public const MAX_TEXT_COMPOUNDS = 2000;
+	/**
+	 * Sequence terms of running text at most (1.2.6.16): the most frequent ones of a document. 200 since
+	 * 1.2.6.20 (2 000 before): on Jo's server ~100 entries per 500 – tables of amounts, addresses, figures –
+	 * each gave the full 2 000, 150 s per step; an ordinary text has a handful.
+	 */
+	public const MAX_TEXT_COMPOUNDS = 200;
 
 	/**
 	 * The sequence terms of running text (body, metadata) – fewer than compounds() (1.2.6.16, Jo: the word
@@ -269,6 +273,9 @@ class Tokenizer {
 	 * @return array<string,int> term => occurrences
 	 */
 	public function textCompounds(string $text): array {
+		// encoded data first out (1.2.6.20: texts stored before 1.2.6.18 still hold it – each block gave up to
+		// the 2 000 terms below, ~100 such entries per 500 on Jo's server, 150 s per step)
+		$text = TextExtractor::stripBlobs($text);
 		$out = [];
 		foreach ($this->compounds($text) as $k => $n) {
 			$k = (string)$k;
