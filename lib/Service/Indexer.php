@@ -1292,6 +1292,78 @@ class Indexer {
 		return $this->queue->count();
 	}
 
+	/**
+	 * One-off clean-up of encoded data in the index (1.2.6.18, Jo): (1) entries whose stored text holds base64
+	 * data are read again – TextExtractor leaves it out now; (2) then the terms no entry uses any more go.
+	 * Starts when the old sequence terms are removed (1.2.6.16); step 2 waits until every entry has its
+	 * sequence terms and no file waits to be read, so nothing being saved loses a word.
+	 *
+	 * @param callable|null $report fn(array) – one line per step for occ fundus:index
+	 * @return bool true while there is work it could do now
+	 */
+	public function tidyBlobs(float $deadline, ?callable $report = null): bool {
+		$step = $this->config->getAppValue('fundus', 'blobs_step', '');
+		if ($step === 'done' || $this->store->compoundsPurging()) {
+			return false;
+		}
+		if ($step === '') {
+			$step = 'scan';
+			$this->config->setAppValue('fundus', 'blobs_step', $step);
+		}
+		while (microtime(true) < $deadline) {
+			if ($step === 'scan') {
+				$t0 = microtime(true);
+				$after = (int)$this->config->getAppValue('fundus', 'blobs_last', '0');
+				$r = $this->store->docsWithBlobs($after, 500);
+				if ($r['rows'] !== []) {
+					$this->store->setStatusMany(array_column($r['rows'], 'file_id'), IndexStore::STATUS_PENDING);
+					$prev = $this->queue->origin;
+					$this->queue->origin = 'repair';
+					$this->queue->enqueueMany($r['rows']);
+					$this->queue->origin = $prev;
+					$this->config->setAppValue('fundus', 'blobs_found',
+						(string)((int)$this->config->getAppValue('fundus', 'blobs_found', '0') + count($r['rows'])));
+				}
+				$this->config->setAppValue('fundus', 'blobs_last', (string)$r['last']);
+				if ($report !== null) {
+					$report(['step' => 'scan', 'seen' => $r['seen'], 'found' => count($r['rows']), 'last' => $r['last'], 'secs' => microtime(true) - $t0]);
+				}
+				if ($r['seen'] < 500) {
+					$step = 'prune';
+					$this->config->setAppValue('fundus', 'blobs_prune_top', (string)$this->store->maxTermId());
+					$this->config->setAppValue('fundus', 'blobs_prune_last', '0');
+					$this->config->setAppValue('fundus', 'blobs_step', $step);
+					$this->logger->info('Fundus: ' . $this->config->getAppValue('fundus', 'blobs_found', '0') . ' entries with encoded data queued to be read again');
+				}
+				continue;
+			}
+			// step 2: unused terms – only when nothing is being filled or read
+			if (!$this->store->compoundsDone() || $this->queue->count() > 0) {
+				return false;
+			}
+			$t0 = microtime(true);
+			$top = (int)$this->config->getAppValue('fundus', 'blobs_prune_top', '0');
+			$after = (int)$this->config->getAppValue('fundus', 'blobs_prune_last', '0');
+			$n = $this->store->deleteUnusedTerms($after, 20000, $top);
+			$last = min($after + 20000, $top);
+			$this->config->setAppValue('fundus', 'blobs_prune_last', (string)$last);
+			$this->config->setAppValue('fundus', 'blobs_pruned',
+				(string)((int)$this->config->getAppValue('fundus', 'blobs_pruned', '0') + $n));
+			if ($n > 0) {
+				$this->store->markChanged();
+			}
+			if ($report !== null) {
+				$report(['step' => 'prune', 'deleted' => $n, 'last' => $last, 'top' => $top, 'secs' => microtime(true) - $t0]);
+			}
+			if ($last >= $top) {
+				$this->config->setAppValue('fundus', 'blobs_step', 'done');
+				$this->logger->info('Fundus: ' . $this->config->getAppValue('fundus', 'blobs_pruned', '0') . ' unused terms deleted');
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Whether the old sequence terms are still being removed (1.2.6.16). */
 	public function compoundsPurging(): bool {
 		return $this->store->compoundsPurging();

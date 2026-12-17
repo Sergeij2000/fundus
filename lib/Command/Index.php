@@ -81,6 +81,21 @@ class Index extends Command {
 		if ($sq > 0) {
 			$output->writeln(sprintf('Sequence terms: %d entries in %.0f s.', $sq, microtime(true) - $sqStart));
 		}
+		// encoded data out of the index, once (1.2.6.18)
+		$blobLine = function (array $t) use ($output): void {
+			if ($t['step'] === 'scan') {
+				$output->writeln(sprintf('    encoded data: %d entries looked at (up to id %d), %d to read again – %.1f s',
+					$t['seen'], $t['last'], $t['found'], $t['secs']));
+			} else {
+				$output->writeln(sprintf('    unused terms: up to term %s of %s (%d %%), %d deleted – %.1f s', number_format($t['last']),
+					number_format($t['top']), $t['top'] > 0 ? (int)floor(100 * $t['last'] / $t['top']) : 100, $t['deleted'], $t['secs']));
+			}
+		};
+		while ($this->indexer->tidyBlobs(microtime(true) + 30, $blobLine)) {
+			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				break;
+			}
+		}
 		$output->writeln(sprintf('Queue: %d files (names: %d, contents: %d).', $this->queue->count(),
 			$this->queue->count(null, QueueService::STAGE_NAME), $this->queue->count(null, QueueService::STAGE_CONTENT)));
 

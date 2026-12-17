@@ -70,6 +70,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not add sequence terms', ['exception' => $e]);
 		}
+		// encoded data out of the index, once (1.2.6.18): entries read again, then unused terms deleted
+		try {
+			$this->indexer->tidyBlobs(microtime(true) + 60);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not clean encoded data out of the index', ['exception' => $e]);
+		}
 		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
 		// Counts for the progress display, ready before anyone opens Fundus.
 		$this->status->refreshSnapshots();

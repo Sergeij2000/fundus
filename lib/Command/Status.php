@@ -64,6 +64,16 @@ class Status extends Command {
 			}
 		}
 		$output->writeln('  Waiting in queue:   ' . $s['queue']);
+		// the one-off clean-up of encoded data (1.2.6.18)
+		$g = fn (string $k, string $d = '0') => $this->config->getAppValue('fundus', $k, $d);
+		$tb = ['step' => $g('blobs_step', ''), 'found' => (int)$g('blobs_found'), 'pruned' => (int)$g('blobs_pruned'),
+			'last' => (int)$g('blobs_prune_last'), 'top' => (int)$g('blobs_prune_top')];
+		$output->writeln('  Encoded data clean-up: ' . match ($tb['step']) {
+			'' => 'waits for the removal of old sequence terms',
+			'scan' => 'looking through the texts (' . $tb['found'] . ' to read again so far)',
+			'prune' => 'deleting unused terms (' . $tb['pruned'] . ' so far, at ' . ($tb['top'] > 0 ? (int)floor(100 * $tb['last'] / $tb['top']) : 0) . ' %; starts when the word lists are done and the queue is empty)',
+			default => 'done (' . $tb['found'] . ' entries read again, ' . $tb['pruned'] . ' unused terms deleted)',
+		});
 		// A few waiting: which ones, since when, and why (origin of the entry)
 		if ($s['queue'] > 0 && $s['queue'] <= 20) {
 			foreach ($this->queue->waiting($uid !== null ? (string)$uid : null, 20) as $w) {

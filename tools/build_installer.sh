@@ -34,6 +34,12 @@ V_APP="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$ROOT/appinfo/info.xml" 
 [ -n "$V_APP" ] || die "no version in appinfo/info.xml"
 grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_fundus.sh without marker __FUNDUS_PAYLOAD__"
 
+# --- MiniMark complete? (1.2.6.18: a package without minimark/vendor – code colours, formulas, spelling –
+# went out as 1.2.6.14–1.2.6.17 unnoticed) --------------------------------------------------------------
+for f in minimark/index.html minimark/sw.js minimark/vendor/highlight.min.js minimark/vendor/katex/katex.min.js minimark/vendor/hunspell.wasm minimark/vendor/pdfjs; do
+    [ -e "$ROOT/$f" ] || die "MiniMark incomplete: $f missing – copy web/ of the MiniMark package to minimark/ again"
+done
+
 # --- PHP libraries --------------------------------------------------------------------------------
 CACHE="${FD_VENDOR_CACHE:-$HOME/.cache/fundus-vendor}"
 mkdir -p "$CACHE"

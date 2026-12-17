@@ -789,6 +789,7 @@ class MailService {
 			// "/<account>/<folder>/<uid>": the folder is its "directory", the uid keeps each mail apart
 			// (the lists mark "opened last" by path)
 			$docPath = $path . '/' . $u;
+			$text = TextExtractor::stripBlobs($text);   // encoded data: no words in it (1.2.6.18, as for files)
 			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text, 'meta' => $meta]);
 			$this->store->saveDoc([
 				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,

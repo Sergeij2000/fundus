@@ -260,8 +260,33 @@ class TextExtractor {
 		. '|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}'
 		. '|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|(.)/s';
 
+	/**
+	 * Encoded data in a text (1.2.6.18, Jo: an invoice JSON with its logo and PDF as base64 gave 68 000 random
+	 * "words"): data:…;base64,… addresses, runs of at least 200 base64 characters without a space, and blocks
+	 * of 3 or more lines of 60+ base64 characters (mail, PEM). The same limits as MiniMark 1.4.4.12 uses to
+	 * fold them. Each block becomes one space.
+	 */
+	public static function stripBlobs(string $s): string {
+		if (strlen($s) < 180) {
+			return $s;
+		}
+		$s = preg_replace('~data:[\w.+/-]+;base64,[A-Za-z0-9+/=\s]*~', ' ', $s) ?? $s;
+		$s = preg_replace('~(?:^[ \t]*[A-Za-z0-9+/]{60,}={0,2}[ \t]*\r?$\n?){3,}~m', ' ', $s) ?? $s;
+		// a long run counts only with digits, capitals and small letters in it – as encoded data has, unlike a
+		// long path or address made of words and slashes
+		return preg_replace_callback('~(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{200,}={0,2}~',
+			static fn (array $m): string => preg_match('/\d/', $m[0]) && preg_match('/[A-Z]/', $m[0]) && preg_match('/[a-z]/', $m[0]) ? ' ' : $m[0],
+			$s) ?? $s;
+	}
+
+	/** Whether a text holds encoded data that stripBlobs() takes out (for the one-off clean-up, 1.2.6.18). */
+	public static function hasBlobs(string $s): bool {
+		return strlen($s) >= 180 && self::stripBlobs($s) !== $s;
+	}
+
 	private function clean(string $s): string {
 		$s = str_replace("\0", '', $s);
+		$s = self::stripBlobs($s);   // encoded data: no words in it (1.2.6.18)
 		$s = preg_replace('/[ \t\x{00A0}]+/u', ' ', $s) ?? $s;
 		$s = preg_replace('/\s*\n\s*\n\s*/u', "\n\n", $s) ?? $s;
 		$s = trim($s);

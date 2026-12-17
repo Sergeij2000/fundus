@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (12)
+
+Long Base64 data in text and code files (a JSON with a logo and a whole PDF as Base64, data:…;base64,… addresses, Base64 blocks in e-mails and PEM files) is shown as one line ⟦Base64 data, size – kept unchanged when saved⟧ and written back byte for byte when saved. Such files now open many times faster; highlighting and search skip the data. The line cannot be edited; a file whose data is missing for a line (an old recovery copy) is not saved. Markdown documents are unchanged (their data addresses are pictures).
+
 ## 1.4.4 (11)
 
 In Fundus' capture dialog (embedded note) the toolbar starts folded on every device, from the first frame on – more room to write. The saved toolbar setting stays as it is; Fundus' viewer and MiniMark on its own are unchanged.

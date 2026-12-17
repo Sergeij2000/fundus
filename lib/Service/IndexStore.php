@@ -1147,6 +1147,70 @@ class IndexStore {
 		return $done;
 	}
 
+	/**
+	 * Entries whose stored text holds encoded data (1.2.6.18, TextExtractor::hasBlobs), onwards by file id from
+	 * $after, files only (not mails), $limit entries looked at.
+	 * @return array{rows: array<int,array{file_id:int,owner:string}>, last: int, seen: int}
+	 */
+	public function docsWithBlobs(int $after, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner')->from('fundus_docs')
+			->where($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))
+			->orderBy('file_id', 'ASC')
+			->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$owners = [];
+		while ($row = $r->fetch()) {
+			$owners[(int)$row['file_id']] = (string)$row['owner'];
+		}
+		$r->closeCursor();
+		$out = [];
+		foreach (array_chunk(array_keys($owners), 20) as $chunk) {   // texts 20 at a time (1.2.6.13)
+			foreach ($this->contents($chunk) as $id => $text) {
+				if (TextExtractor::hasBlobs($text)) {
+					$out[] = ['file_id' => $id, 'owner' => $owners[$id]];
+				}
+			}
+		}
+		return ['rows' => $out, 'last' => $owners === [] ? $after : max(array_keys($owners)), 'seen' => count($owners)];
+	}
+
+	/**
+	 * Deletes terms that no entry uses any more (1.2.6.18), ids $after+1 … $after+$span, none above $top (a term
+	 * made after the clean-up started may be waiting for its postings). @return int terms deleted
+	 */
+	public function deleteUnusedTerms(int $after, int $span, int $top): int {
+		$to = min($after + $span, $top);
+		if ($to <= $after) {
+			return 0;
+		}
+		$r = $this->db->executeQuery(
+			'SELECT t.id FROM `*PREFIX*fundus_terms` t LEFT JOIN `*PREFIX*fundus_post` p ON p.term_id = t.id '
+			. 'WHERE t.id > ? AND t.id <= ? AND p.term_id IS NULL', [$after, $to]);
+		$ids = [];
+		while (($id = $r->fetchOne()) !== false) {
+			$ids[] = (int)$id;
+		}
+		$r->closeCursor();
+		foreach (array_chunk($ids, 1000) as $chunk) {
+			$d = $this->db->getQueryBuilder();
+			$d->delete('fundus_terms')->where($d->expr()->in('id', $d->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$d->executeStatement();
+		}
+		return count($ids);
+	}
+
+	/** The highest term id (0: none). */
+	public function maxTermId(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->max('id'))->from('fundus_terms');
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
 	/** Raised when the rule for sequence terms changes: they are removed and made anew. */
 	private const COMPOUND_RULE = '2';
 

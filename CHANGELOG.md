@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.18 — 2026-12-17
+
+- MiniMark 1.4.4.12: long base64 data in text and code files (runs of 200+ characters, data:…;base64,…, blocks of lines as in PEM or mail) shows as one line ⟦Base64 data …⟧ and is written back byte for byte on save – an invoice JSON with its logo and PDF inside opens quickly now (Jo).
+- MiniMark's vendor/ folder (code colours, formulas, spelling, PDF) is back: it was missing from the packages and installers of 1.2.6.14–1.2.6.17 (the package they were built from came without it). Building an installer now stops when MiniMark is incomplete.
+- Encoded data stays out of the index (Jo: the invoice JSON gave 68 000 random "words"): the one place every text passes before it is indexed (TextExtractor::clean, and mails) leaves out data:…;base64,… addresses, runs of 200+ base64 characters with digits, capitals and small letters, and blocks of 3+ lines of 60+ base64 characters. The invoice keeps its number, dates, amounts and names.
+- One-off clean-up in the background, after the old sequence terms are removed (1.2.6.16): entries whose stored text holds such data are read again; then, when every entry has its sequence terms and no file waits to be read, the terms no entry uses any more are deleted (20 000 term ids per step, none made after the clean-up started). occ fundus:index prints each step, occ fundus:status shows where it stands.
+- New server check blob_cleanup.php (11).
+
 ## 1.2.6.17 — 2026-12-17
 
 - Text piece in the list (Jo: with "fundus to do" it showed the start of the file, not where the words stand together). It now starts where the typed words stand close together – the same patterns as the ranking (nearRegexes, one door with nearSet): first as typed right next to each other, then a variant right next to each other ("todo" for "to do"), then with up to 3 words between; the first that matches decides. A phrase in quotes still comes first; no closeness: the first place of a word as before. Looked for in the first 100 000 characters.
