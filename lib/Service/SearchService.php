@@ -539,19 +539,19 @@ class SearchService {
 		// every other order too (1.2.6.5, Jo: "Fundus to do", newest first, put newer files with "Fundus"
 		// alone before "Fundus todo"): files where the words stand close together first, the rest after
 		// them – each part in the chosen order
-		if ($sort !== 'score' && count($words) >= 2 && $this->adv === null && count($hits) > 1) {
-			$near = $this->nearSet(array_map(fn ($h) => (int)$h['fileId'], $hits), $words);
+		// Words close together first (1.2.6.5, Jo: "Fundus todo" before newer installers with "Fundus" alone):
+		// files where they stand close in the name or title first (1.2.6.11, Jo: "Fundus todo.md" before newer
+		// notes that only mention "fundus to do" in their text), then close in the text, then the rest – each
+		// part in the chosen order. "Best match": its closeness bonus orders the text, only the name/title
+		// part is split off here.
+		if (count($words) >= 2 && $this->adv === null && count($hits) > 1) {
+			$near = $this->nearSet(array_map(fn ($h) => (int)$h['fileId'], $hits), $words, $sort === 'score');
 			if ($near !== []) {
-				$first = [];
-				$rest = [];
+				$parts = [2 => [], 1 => [], 0 => []];
 				foreach ($hits as $h) {
-					if (isset($near[(int)$h['fileId']])) {
-						$first[] = $h;
-					} else {
-						$rest[] = $h;
-					}
+					$parts[$near[(int)$h['fileId']] ?? 0][] = $h;
 				}
-				$hits = array_merge($first, $rest);
+				$hits = array_merge($parts[2], $parts[1], $parts[0]);
 			}
 			$this->lap('near');
 		}
@@ -1986,9 +1986,10 @@ class SearchService {
 	 * like "to" included, so "Fundus to do" never counts a lone "do" (a shell script's "; do") – in this
 	 * order or, for two, the other way round, with at most 3 words between each; or a variant: two typed
 	 * words written as one ("todo"), one typed word as two right next to each other ("to do"). In name,
-	 * title or text (its first 200 000 characters). @return array<int, true>
+	 * title or text (its first 200 000 characters). @return array<int, int> 2: close in the name or title,
+	 * 1: in the text only (1.2.6.11); with $namesOnly the name and title only
 	 */
-	private function nearSet(array $ids, array $words): array {
+	private function nearSet(array $ids, array $words, bool $namesOnly = false): array {
 		$typed = $this->typed !== [] ? $this->typed : $words;
 		if (count($typed) < 2) {
 			return [];
@@ -2056,17 +2057,25 @@ class SearchService {
 			}
 		}
 		$out = [];
+		$found = function (string $hay) use ($res): bool {
+			foreach ($res as $re) {
+				if (@preg_match($re, $hay) === 1) {
+					return true;
+				}
+			}
+			return false;
+		};
 		foreach (array_chunk($ids, 100) as $chunk) {
 			$docs = $this->store->docs($chunk);
-			$texts = $this->store->contents($chunk);
+			$texts = $namesOnly ? [] : $this->store->contents($chunk);
 			foreach ($chunk as $id) {
 				$d = $docs[$id] ?? [];
-				$hay = (string)($d['name'] ?? '') . "\n" . (string)($d['title'] ?? '') . "\n" . mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8');
-				foreach ($res as $re) {
-					if (@preg_match($re, $hay) === 1) {
-						$out[$id] = true;
-						break;
-					}
+				// the file name without its ending, camelCase and "_" apart ("Fundus_todo.md", "FundusTodo")
+				$name = (string)preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', pathinfo((string)($d['name'] ?? ''), PATHINFO_FILENAME));
+				if ($found(str_replace('_', ' ', $name) . "\n" . (string)($d['title'] ?? ''))) {
+					$out[$id] = 2;
+				} elseif (!$namesOnly && $found(mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8'))) {
+					$out[$id] = 1;
 				}
 			}
 		}

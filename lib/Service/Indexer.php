@@ -1287,6 +1287,11 @@ class Indexer {
 		return $w;
 	}
 
+	/** Files waiting to be read (all stages). */
+	public function queueCount(): int {
+		return $this->queue->count();
+	}
+
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
 	public function fillCompounds(float $deadline): ?int {
 		return $this->store->fillCompounds($deadline, fn (array $d, string $text): array => $this->compoundWeights(

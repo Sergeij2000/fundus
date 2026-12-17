@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.11 — 2026-12-17
+
+- Close in the name or heading first (Jo: "fundus todo" should be at the top when a file's name or heading has these words – newer test plans quoting "fundus to do" in their text had moved "Fundus todo.md" down). nearSet tells apart: close in the file name (without ending, camelCase and "_" apart) or title (2), close in the text only (1). The list: name/title first, then text, then the rest – each part in the chosen order. "Best match": the name/title part split off on top (names only, no texts loaded), the closeness bonus orders the rest as before.
+- Sequence terms for older entries (1.2.6.9) faster (Jo: "7 days"): while no file waits to be read, the whole cron run (4 min) instead of one minute, 500 entries per step instead of 200.
+- Help de/en. word_variants.php: 17 checks (name before text, names only).
+
 ## 1.2.6.10 — 2026-12-17
 
 - German spellings when searching (Jo): a searched word is also looked up in its other spelling – ä/ö/ü ↔ ae/oe/ue ("Mueller" finds "Müller", "Müller" finds "Mueller"). "Muller" ↔ "Müller" and "ß" ↔ "ss" the German stemmer joined already. Search side only (Tokenizer::spellings/searchStems in matchWord, names filter, closeness, marks, snippet, tags first) – the index stays as it is, nothing is read again.

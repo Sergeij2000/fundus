@@ -1034,7 +1034,7 @@ class IndexStore {
 				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
 				->andWhere($qb->expr()->lt('indexed_at', $qb->createNamedParameter($since, IQueryBuilder::PARAM_INT)))
 				->orderBy('file_id', 'ASC')
-				->setMaxResults(200);
+				->setMaxResults(500);
 			$r = $qb->executeQuery();
 			$rows = [];
 			while ($row = $r->fetch()) {

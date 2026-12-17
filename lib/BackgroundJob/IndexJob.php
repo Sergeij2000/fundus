@@ -63,9 +63,10 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not make word lists', ['exception' => $e]);
 		}
-		// sequence terms ("v1_2_6_6", 1.2.6.9) for what was read before: from the stored texts, a minute per run
+		// sequence terms ("v1_2_6_6", 1.2.6.9) for what was read before: from the stored texts – a minute per
+		// run while files wait to be read, else the whole run (1.2.6.11, Jo: a minute a run meant 7 days)
 		try {
-			$this->indexer->fillCompounds(microtime(true) + 60);
+			$this->indexer->fillCompounds(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not add sequence terms', ['exception' => $e]);
 		}
