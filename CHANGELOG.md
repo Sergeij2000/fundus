@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.47 — 2026-12-17
+
+- "Not read", completed (Jo: a grey mail could still be swiped and deleted): 1.2.4.46 locked only the swipe by finger and mouse; two fingers on a trackpad come as wheel events and were missed. Now every way in is locked – finger, mouse, trackpad – and so are a delete or spam button and a question already open when the mail was opened. The lock also stays when the list is drawn anew. Check 'readhold' extended (trackpad, button already open – both fail on 1.2.4.46).
+
 ## 1.2.4.46 — 2026-12-17
 
 - "Not read" (Jo): a mail being read can no longer be swiped – neither deleted nor moved to spam – from the moment it opens until it has left the list. Deleting it right after opening (which marks it read on the mail server) reported success while the mail stayed in its folder. Swipe module: class fx-swipe-held. Help de/en.

@@ -95,6 +95,12 @@
 		let swiping = false;
 		let sideways = false;
 		const me = { li, close: () => move(0, true) };
+		/*
+		 * fx-swipe-held: this row takes no swipe and no action for now – an unread mail being read in "Not
+		 * read" (1.2.4.46, Jo). Every way in: finger, mouse, two fingers on a trackpad (1.2.4.47: missed in
+		 * 1.2.4.46), and a button or question already open.
+		 */
+		const held = () => li.classList.contains('fx-swipe-held');
 
 		// a springy settle (1.1.2.85, Jo: stronger bounce for the actions) – calmer with reduced motion
 		const SPRING = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -183,8 +189,7 @@
 		}
 
 		row.addEventListener('pointerdown', (e) => {
-			// fx-swipe-held: no swipe for now (1.2.4.46: an unread mail being read in "Not read")
-			if (id !== null || (e.pointerType === 'mouse' && e.button !== 0) || li.classList.contains('fx-swipe-busy') || li.classList.contains('fx-swipe-held')) {
+			if (id !== null || (e.pointerType === 'mouse' && e.button !== 0) || li.classList.contains('fx-swipe-busy') || held()) {
 				return;
 			}
 			id = e.pointerId;
@@ -292,7 +297,7 @@
 			move(rest(stretch(x)), true);
 		};
 		row.addEventListener('wheel', (e) => {
-			if (e.ctrlKey || li.classList.contains('fx-swipe-busy')) {
+			if (e.ctrlKey || li.classList.contains('fx-swipe-busy') || held()) {   // two fingers on a trackpad too (1.2.4.47)
 				return;
 			}
 			// One gesture, one action (1.1.2.30, Jo): two fingers that just closed a view (back swipe)
@@ -381,6 +386,10 @@
 
 		bin.addEventListener('click', (e) => {
 			e.stopPropagation();
+			if (held()) {
+				move(0, true);
+				return;
+			}
 			if (base < 0) {
 				ask(bin, opts.ask, opts.label, opts.onDelete, false);
 			}
@@ -388,6 +397,10 @@
 		if (left) {
 			left.addEventListener('click', (e) => {
 				e.stopPropagation();
+				if (held()) {
+					move(0, true);
+					return;
+				}
 				if (base > 0) {
 					ask(left, R.ask, R.label, R.onAction, true);
 				}
@@ -428,6 +441,10 @@
 			});
 			yes.addEventListener('click', () => {
 				closePop();
+				if (held()) {   // locked while the question was open
+					move(0, true);
+					return;
+				}
 				li.classList.add('fx-swipe-busy');
 				Promise.resolve(act()).then((gone) => {
 					li.classList.remove('fx-swipe-busy');

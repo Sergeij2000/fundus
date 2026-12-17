@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.46';
+	const VERSION = '1.2.4.47';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1991,6 +1991,13 @@
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
 		if (window.FundusSwipe && D.uid && window.FundusMail.deletable(h)) {
 			window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+		}
+		// "Not read": a mail read or being read keeps its grey and its lock when the list is drawn anew (1.2.4.47)
+		if (h.mail && unreadMails() && (readOut.has(Number(h.fileId)) || (viewer.hit && Number(viewer.hit.fileId) === Number(h.fileId) && !$('fa-viewer').hidden))) {
+			li.classList.add('fx-swipe-held');
+			if (readOut.has(Number(h.fileId))) {
+				li.classList.add('fa-readout');
+			}
 		}
 		return li;
 	}
