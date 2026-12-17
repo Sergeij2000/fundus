@@ -362,29 +362,7 @@ class SearchService {
 				$scores[$id] = (int)$row['mtime'];
 			}
 		} else {
-			$scores = null;
-			// Phrases: first narrow down by their words, the exact order is checked further below.
-			foreach ($phrases as $ph) {
-				$phScores = $this->phraseCandidates($ph);
-				$scores = $scores === null ? $phScores : $this->intersect($scores, $phScores);
-				if ($scores === []) {
-					break;
-				}
-			}
-			// Wildcard terms (each narrows the candidates like a word does).
-			foreach ($scores === [] ? [] : $patterns as $pat) {
-				$patScores = $this->patternScores($pat);
-				$scores = $scores === null ? $patScores : $this->intersect($scores, $patScores);
-				if ($scores === []) {
-					break;
-				}
-			}
-			if ($scores !== []) {
-				$ws = $this->wordScores($words);
-				$scores = $scores === null ? $ws : $this->intersect($scores, $ws);
-			}
-			$scores ??= [];
-			$scores = $this->withVariants($scores, count($words));
+			$scores = $this->candidates($phrases, $patterns, $words);
 		}
 
 		$this->lap('words');
@@ -1871,6 +1849,37 @@ class SearchService {
 	 * Files with every one of these words (exact stems full, a word still being typed half) – the plain
 	 * word search. @return array<int,int>
 	 */
+	/**
+	 * The files holding every phrase, pattern and word (phrases still checked word for word later).
+	 * @return array<int,int> file id → score
+	 */
+	private function candidates(array $phrases, array $patterns, array $words): array {
+		$scores = null;
+		// Phrases: first narrow down by their words, the exact order is checked further below.
+		foreach ($phrases as $ph) {
+			$phScores = $this->phraseCandidates($ph);
+			$scores = $scores === null ? $phScores : $this->intersect($scores, $phScores);
+			if ($scores === []) {
+				break;
+			}
+		}
+		// Wildcard terms (each narrows the candidates like a word does).
+		foreach ($scores === [] ? [] : $patterns as $pat) {
+			$patScores = $this->patternScores($pat);
+			$scores = $scores === null ? $patScores : $this->intersect($scores, $patScores);
+			if ($scores === []) {
+				break;
+			}
+		}
+		// no words beside phrases or patterns: nothing to narrow (1.2.6.8 – an empty word list emptied
+		// the list: "v1_2_6_6" alone, and a phrase in quotes alone since 1.2.6.3)
+		if ($scores !== [] && $words !== []) {
+			$ws = $this->wordScores($words);
+			$scores = $scores === null ? $ws : $this->intersect($scores, $ws);
+		}
+		return $this->withVariants($scores ?? [], count($words));
+	}
+
 	private function wordScores(array $words): array {
 		$scores = null;
 		foreach ($words as $word) {
