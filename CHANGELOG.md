@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.17 — 2026-12-17
+
+- Text piece in the list (Jo: with "fundus to do" it showed the start of the file, not where the words stand together). It now starts where the typed words stand close together – the same patterns as the ranking (nearRegexes, one door with nearSet): first as typed right next to each other, then a variant right next to each other ("todo" for "to do"), then with up to 3 words between; the first that matches decides. A phrase in quotes still comes first; no closeness: the first place of a word as before. Looked for in the first 100 000 characters.
+- occ fundus:index while removing the old sequence terms (1.2.6.16): "up to term X of Y (N %) – n of these 5 000 removed" (Jo: "0 of 5000 terms looked at" read as if nothing was looked at); no "sequence terms added: 0 entries" lines.
+- Server check word_variants.php extended (22).
+
 ## 1.2.6.16 — 2026-12-17
 
 - "Making word lists" took days (measured with 1.2.6.15 on Jo's server: adding new terms took 45–105 s per 500 entries – up to 98 000 new terms, nearly all figures from tables and amounts). Running text and metadata now give fewer sequence terms (Tokenizer::textCompounds): two numbers alone ("12,50", "10:30", "3.4", also the end "6_6" of "v1_2_6_6") are left out – file names, paths, titles and tags still give them – and one document gives at most 2 000, its most frequent ones. "1.2.6.6", "17.12.2026", "v1.2.6.6", "IMG_1234" are found as before. The same rule for files read from now on and for entries read before.

@@ -654,6 +654,12 @@ class SearchService {
 		foreach (array_unique($varWords) as $w) {
 			$qStems[$w] ??= $this->tokenizer->searchStems($w);
 		}
+		// the typed words close together: where the text piece starts (1.2.6.17)
+		// closest first: as typed right next to each other, a variant right next to each other ("todo" for
+		// "to do"), then as typed and as a variant with up to 3 words between
+		$nearRes = $this->adv === null && $phrases === [] && $patterns === []
+			? [$this->nearRegexes($words, 0, true), $this->nearRegexes($words, 0, false), $this->nearRegexes($words, 3, true), $this->nearRegexes($words, 3, false)]
+			: [];
 		foreach ($page as &$h) {
 			if ($h['type'] === 'audio') {
 				// the song's album (1.1.1.56): the album's star switches it in the app and page at once
@@ -679,7 +685,7 @@ class SearchService {
 				? $h['album']['year']
 				: ($h['type'] === 'audio'
 				? AudioTags::pretty((string)($contents[$h['fileId']] ?? ''))   // music: its tags as one line
-				: $this->snippet($contents[$h['fileId']] ?? '', array_merge($words, $patterns, $h['marks'], $varWords), array_merge($phrases, $varPhrases)));
+				: $this->snippet($contents[$h['fileId']] ?? '', array_merge($words, $patterns, $h['marks'], $varWords), $phrases, $nearRes, $varPhrases));
 			// a clip without picture: the start of its text, for the little page in its place
 			if ($h['type'] === 'clip' && empty($h['thumb'])) {
 				$h['lead'] = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $contents[$h['fileId']] ?? '')), 0, 400, 'UTF-8');
@@ -1990,6 +1996,47 @@ class SearchService {
 	 * 1: in the text only (1.2.6.11); with $namesOnly the name and title only
 	 */
 	private function nearSet(array $ids, array $words, bool $namesOnly = false): array {
+		$res = $this->nearRegexes($words);
+		if ($res === []) {
+			return [];
+		}
+		$out = [];
+		$found = function (string $hay) use ($res): bool {
+			foreach ($res as $re) {
+				if (@preg_match($re, $hay) === 1) {
+					return true;
+				}
+			}
+			return false;
+		};
+		foreach (array_chunk($ids, 100) as $chunk) {
+			$docs = $this->store->docs($chunk);
+			$texts = $namesOnly ? [] : $this->store->contents($chunk);
+			foreach ($chunk as $id) {
+				$d = $docs[$id] ?? [];
+				// the file name without its ending, camelCase and "_" apart ("Fundus_todo.md", "FundusTodo")
+				$name = (string)preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', pathinfo((string)($d['name'] ?? ''), PATHINFO_FILENAME));
+				if ($found(str_replace('_', ' ', $name) . "\n" . (string)($d['title'] ?? ''))) {
+					$out[$id] = 2;
+				} elseif (!$namesOnly && $found(mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8'))) {
+					$out[$id] = 1;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The patterns for "the typed words close together" (1.2.6.5; one door since 1.2.6.17 – nearSet ranks
+	 * with them, snippet() shows where they match): the words as typed as units (a stopword goes with the
+	 * word after it), at most 3 words between, two units also the other way round; two typed words written
+	 * as one; one typed word as its two parts next to each other. Empty with fewer than two typed words.
+	 * @param string[] $words the search words (used when the typed words are not known)
+	 * @param int $gapMax words allowed between two units (0: right next to each other)
+	 * @param ?bool $typedOnly true: only the words as typed, false: only the variants, null: both
+	 * @return string[] regular expressions
+	 */
+	private function nearRegexes(array $words, int $gapMax = 3, ?bool $typedOnly = null): array {
 		$typed = $this->typed !== [] ? $this->typed : $words;
 		if (count($typed) < 2) {
 			return [];
@@ -2018,7 +2065,7 @@ class SearchService {
 			}
 			return $u;
 		};
-		$gap = '(?:[^\\p{L}\\p{N}]+[\\p{L}\\p{N}]+){0,3}[^\\p{L}\\p{N}]+';
+		$gap = '(?:[^\\p{L}\\p{N}]+[\\p{L}\\p{N}]+){0,' . $gapMax . '}[^\\p{L}\\p{N}]+';
 		$seqs = [$units($typed)];
 		// two typed words written as one
 		for ($i = 0; $i + 1 < count($typed); $i++) {
@@ -2046,40 +2093,20 @@ class SearchService {
 			}
 		}
 		$res = [];
-		foreach ($seqs as $u) {
+		foreach ($seqs as $k => $u) {
+			if ($typedOnly !== null && ($k === 0) !== $typedOnly) {
+				continue;
+			}
 			if (count($u) === 1) {
 				$res[] = '/' . $u[0] . '/iu';   // all typed words in one word
 				continue;
 			}
 			$res[] = '/' . implode($gap, $u) . '/iu';
-			if (count($u) === 2) {
-				$res[] = '/' . $u[1] . $gap . $u[0] . '/iu';   // the other way round too
+			if (count($u) === 2 && $gapMax > 0) {
+				$res[] = '/' . $u[1] . $gap . $u[0] . '/iu';   // the other way round too (not for "right next to each other")
 			}
 		}
-		$out = [];
-		$found = function (string $hay) use ($res): bool {
-			foreach ($res as $re) {
-				if (@preg_match($re, $hay) === 1) {
-					return true;
-				}
-			}
-			return false;
-		};
-		foreach (array_chunk($ids, 100) as $chunk) {
-			$docs = $this->store->docs($chunk);
-			$texts = $namesOnly ? [] : $this->store->contents($chunk);
-			foreach ($chunk as $id) {
-				$d = $docs[$id] ?? [];
-				// the file name without its ending, camelCase and "_" apart ("Fundus_todo.md", "FundusTodo")
-				$name = (string)preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', pathinfo((string)($d['name'] ?? ''), PATHINFO_FILENAME));
-				if ($found(str_replace('_', ' ', $name) . "\n" . (string)($d['title'] ?? ''))) {
-					$out[$id] = 2;
-				} elseif (!$namesOnly && $found(mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8'))) {
-					$out[$id] = 1;
-				}
-			}
-		}
-		return $out;
+		return $res;
 	}
 
 	/**
@@ -2272,7 +2299,7 @@ class SearchService {
 	}
 
 	/** Text around the first match, about 250 characters. */
-	public function snippet(string $content, array $words, array $phrases = []): string {
+	public function snippet(string $content, array $words, array $phrases = [], array $near = [], array $varPhrases = []): string {
 		if ($content === '') {
 			return '';
 		}
@@ -2280,6 +2307,31 @@ class SearchService {
 		$words = array_map('strval', $words);
 		$phrases = array_map('strval', $phrases);
 		$pos = null;
+		// the typed words close together (1.2.6.17, Jo: "fundus to do" showed the start of the file, not the
+		// place where the words stand together) – after a phrase in quotes, before the single words; the
+		// earliest such place (the same patterns as the ranking, nearRegexes)
+		// $near: groups of patterns, closest first – the first group that matches decides
+		if ($phrases === [] && $near !== []) {
+			// the first 100 000 characters: a long text with a word on every line costs ~3 ms per pattern there
+			$hay = mb_substr($content, 0, 100000, 'UTF-8');
+			foreach ($near as $group) {
+				foreach ((array)$group as $re) {
+					if (@preg_match($re, $hay, $m, PREG_OFFSET_CAPTURE) === 1) {
+						$p = mb_strlen(substr($hay, 0, $m[0][1]), 'UTF-8');
+						if ($pos === null || $p < $pos) {
+							$pos = $p;
+						}
+					}
+				}
+				if ($pos !== null) {
+					$words = [];
+					break;
+				}
+			}
+		}
+		if ($pos === null) {
+			$phrases = array_merge($phrases, array_map('strval', $varPhrases));
+		}
 		foreach ($phrases as $ph) {
 			if (preg_match($this->phraseRegex($ph), $content, $m, PREG_OFFSET_CAPTURE)) {
 				$p = mb_strlen(substr($content, 0, $m[0][1]), 'UTF-8');

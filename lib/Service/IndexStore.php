@@ -1159,6 +1159,14 @@ class IndexStore {
 	 */
 	private function purgeCompounds(float $deadline, ?callable $report): bool {
 		$last = (int)$this->config->getAppValue('fundus', 'compounds_purge_last', '0');
+		$top = 0;   // the highest term id: how far the removal has come (1.2.6.17, for occ fundus:index)
+		if ($report !== null) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select($qb->func()->max('id'))->from('fundus_terms');
+			$r = $qb->executeQuery();
+			$top = (int)$r->fetchOne();
+			$r->closeCursor();
+		}
 		while (microtime(true) < $deadline) {
 			$t0 = microtime(true);
 			$qb = $this->db->getQueryBuilder();
@@ -1191,7 +1199,8 @@ class IndexStore {
 				$this->markChanged();
 			}
 			if ($report !== null) {
-				$report(['purge' => true, 'seen' => $seen, 'terms' => count($ids), 'posts' => $posts, 'secs' => microtime(true) - $t0]);
+				$report(['purge' => true, 'seen' => $seen, 'terms' => count($ids), 'posts' => $posts, 'secs' => microtime(true) - $t0,
+					'last' => $last, 'top' => max($top, $last)]);
 			}
 			if ($seen < 5000) {
 				$this->config->deleteAppValue('fundus', 'compounds_purge');

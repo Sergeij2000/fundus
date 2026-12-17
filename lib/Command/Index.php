@@ -57,7 +57,9 @@ class Index extends Command {
 		// each step of 500 with where its time went (1.2.6.15, measuring aid)
 		$stepLine = function (array $t) use ($output): void {
 			if (!empty($t['purge'])) {   // 1.2.6.16: the old sequence terms going
-				$output->writeln(sprintf('    removing old sequence terms: %d of %d terms looked at, %d postings – %.1f s',
+				// 1.2.6.17: where it stands (Jo: "0 of 5000 terms looked at" read as if nothing was looked at)
+				$output->writeln(sprintf('    removing old sequence terms: up to term %s of %s (%d %%) – %d of these %d removed, %d postings, %.1f s',
+					number_format($t['last']), number_format($t['top']), $t['top'] > 0 ? (int)floor(100 * $t['last'] / $t['top']) : 100,
 					$t['terms'], $t['seen'], $t['posts'], $t['secs']));
 				return;
 			}
@@ -69,7 +71,9 @@ class Index extends Command {
 		while (($n = $this->indexer->fillCompounds(microtime(true) + 30, $stepLine)) !== null
 			&& ($n > 0 || $this->indexer->compoundsPurging())) {
 			$sq += $n;
-			$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
+			if ($n > 0) {   // nothing added while the old ones are being removed (1.2.6.17)
+				$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
+			}
 			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
 				break;
 			}
