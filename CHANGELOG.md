@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.2 — 2026-12-17
+
+- "Download the bookmark file with icon" removed (OFFEN #25, Jo: the imported "Fundus+" showed no icon in Chrome any more, also imported anew). Jo's test with four bookmarks: Chrome kept the icon from the file only for an ordinary web address – none for a bookmark that runs a script, short or long, in any form. A web address cannot do Fundus+' work (it leaves the page before anything runs, and the browser does not even say which page it was). Gone: the button and its Chrome how-to (app and Nextcloud page), the route /bookmarklet, PageController::bookmarkletFile/bookmarkFile, their texts and the server check bookmark_file.php. Help de/en says Chrome shows no icon for it. Check 'plusnochrome' turned round.
+
 ## 1.2.6.1 — 2026-12-17
 
 - Update while Fundus runs (OFFEN #26, Jo: parts of the old version stayed active – the list dark and hanging – until Fundus was quit). Two causes made safe: (1) the app's service worker threw away the old version's files at once when it took over, so a page of the old version still running got the new scripts from the server for whatever it loaded later – old and new mixed. It now keeps the store of the version just before until the next update, and such a page gets its own files from it. (2) "Loading the new version …" covered the app and waited for a new page that iOS may never deliver: still there after 8 s, it is loaded once more; after 20 s the cover goes and the app can be used.

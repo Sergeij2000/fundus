@@ -202,7 +202,7 @@ With Fundus+ the page you are reading goes into Fundus with one click – includ
 
 - At the top of the collect dialog it says which account the clip goes into: “Signed in to … as …”. Fundus signs in again silently only as the account last signed in in this browser – never as anybody else.
 - If collecting says “Collecting failed – is an ad blocker on?”: an ad blocker (uBlock Origin Lite, say) stopped the saving. Turn it off for your Nextcloud page – in Safari through the symbol on the left of the address bar, set the blocker’s filtering to “No filtering”.
-- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. In Chrome it also comes with an icon: “Download the bookmark file with icon” and read the file in with the bookmark manager (Cmd + Option + B) → ⋮ → “Import bookmarks”; then drag “Fundus+” from the folder “Imported” onto the bar. Behind the collect dialog the Fundus page is dimmed (the share menu too).
+- **Bookmark on a computer** (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Chrome shows no icon of its own for such a bookmark (it keeps icons only for ordinary web addresses). Behind the collect dialog the Fundus page is dimmed (the share menu too).
 - **iOS shortcut on iPhone and iPad**:
   - In Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there.
   - Switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts” and “Allow Sharing Large Amounts of Data”.

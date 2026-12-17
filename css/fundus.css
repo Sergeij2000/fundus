@@ -1267,7 +1267,6 @@
 }
 .fundus-modal .fundus-bmlink.fundus-shortcutlink { cursor: pointer; }
 /* How to import the bookmark file into Chrome (1.2.4.15) */
-.fundus-modal p.fundus-bmhint { margin-top: 6px; font-size: 13px; color: var(--color-text-maxcontrast); }
 
 /* Collect: the button shows the work going on (not greyed out) */
 #fundus .fx-col-saving, #fundus .fx-col-saving:disabled { opacity: 1 !important; cursor: progress; }

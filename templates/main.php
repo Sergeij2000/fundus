@@ -300,8 +300,6 @@ $l = $_['l10n'] ?? $l;
 				<h3 class="fundus-bmsec"><?php p($l->t('Bookmark')); ?></h3>
 				<p><?php p($l->t('For Safari and other browsers on the Mac or PC. It takes the page as you see it – also articles behind a paywall you are signed in to; marked text comes along as a quote. Drag the button onto the bookmarks bar, then click it on any page.')); ?></p>
 				<p><a class="fundus-bmlink" href="<?php p($_['bookmarklet']); ?>" title="<?php p($l->t('Drag me onto the bookmarks bar')); ?>">Fundus+</a></p>
-				<p><a class="fundus-bmlink fundus-shortcutlink fundus-bmfile" href="<?php p($_['bookmarkFile'] ?? ''); ?>" download="fundus-bookmarklet.html"><?php p($l->t('Download the bookmark file with icon')); ?></a></p>
-				<p class="fundus-bmhint"><?php p($l->t('Chrome: bookmark manager (Cmd + Option + B) → ⋮ → Import bookmarks → choose the file. “Fundus+” lands in the folder “Imported”; drag it from there onto the bookmarks bar, then delete the old version and the empty folder.')); ?></p>
 				<h3 class="fundus-bmsec"><?php p($l->t('iOS shortcut')); ?></h3>
 				<p><?php p($l->t('For Safari on iPhone and iPad, in the share menu. It takes the page as you see it. Delete an older “Fundus+” in the Shortcuts app first, then load it on the iPhone or iPad and add it; then switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts”.')); ?></p>
 				<?php if (($_['shortcut'] ?? '') !== '') { ?><p><a class="fundus-bmlink fundus-shortcutlink" href="<?php p($_['shortcut']); ?>" download="Fundus+.shortcut"><?php p($l->t('Load the iOS shortcut')); ?></a></p><?php } ?>

@@ -1471,7 +1471,6 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 }
 .fa-bmlink.fa-shortcutlink { cursor: pointer; }
 /* How to import the bookmark file into Chrome (1.2.4.15) */
-.fa-sheet-body p.fa-bmhint { margin-top: 6px; font-size: 13px; color: var(--fa-muted); }
 
 /* Collect: the button shows the work going on (not greyed out) */
 .fx-col-saving, .fx-col-saving:disabled { opacity: 1 !important; cursor: progress; }
