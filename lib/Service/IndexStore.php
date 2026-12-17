@@ -1017,7 +1017,7 @@ class IndexStore {
 	 * @param callable(array,string):array<string,int> $weigh entry row and its text → term weights
 	 * @return int|null entries done; null = all are done
 	 */
-	public function fillCompounds(float $deadline, callable $weigh): ?int {
+	public function fillCompounds(float $deadline, callable $weigh, ?callable $report = null): ?int {
 		if ($this->config->getAppValue('fundus', 'compounds_filled', '') === '1') {
 			return null;
 		}
@@ -1029,6 +1029,15 @@ class IndexStore {
 		$last = (int)$this->config->getAppValue('fundus', 'compounds_last', '0');
 		$done = 0;
 		while (microtime(true) < $deadline) {
+			// where the time goes, step by step (1.2.6.15 – measuring aid: a step of 500 took minutes on Jo's server)
+			$tm = ['rows' => 0, 'kb' => 0, 'terms' => 0, 'new' => 0, 'posts' => 0, 'select' => 0.0, 'texts' => 0.0, 'weigh' => 0.0,
+				'lookup' => 0.0, 'insert_terms' => 0.0, 'insert_posts' => 0.0, 'commit' => 0.0];
+			$lap = microtime(true);
+			$took = function (string $k) use (&$tm, &$lap): void {
+				$now = microtime(true);
+				$tm[$k] += $now - $lap;
+				$lap = $now;
+			};
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('file_id', 'name', 'path', 'title', 'tags', 'mimetype')->from('fundus_docs')
 				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
@@ -1041,6 +1050,7 @@ class IndexStore {
 				$rows[(int)$row['file_id']] = $row;
 			}
 			$r->closeCursor();
+			$took('select');
 			if ($rows === []) {
 				$this->config->setAppValue('fundus', 'compounds_filled', '1');
 				return $done === 0 ? null : $done;
@@ -1051,6 +1061,10 @@ class IndexStore {
 			$all = [];
 			foreach (array_chunk(array_keys($rows), 20) as $chunk) {
 				$texts = $this->contents($chunk);
+				$took('texts');
+				foreach ($texts as $t) {
+					$tm['kb'] += strlen($t) / 1024;
+				}
 				foreach ($chunk as $id) {
 					$weights[$id] = $weigh($rows[$id], $texts[$id] ?? '');
 					foreach ($weights[$id] as $k => $x) {
@@ -1058,8 +1072,22 @@ class IndexStore {
 					}
 				}
 				unset($texts);
+				$took('weigh');
 			}
-			$termIds = $all === [] ? [] : $this->termIds(array_keys($all));
+			// as termIds(), in its two parts, timed apart
+			$stems = array_map('strval', array_keys($all));
+			$termIds = $stems === [] ? [] : $this->lookupTerms($stems);
+			$took('lookup');
+			$missing = array_values(array_diff($stems, array_map('strval', array_keys($termIds))));
+			if ($missing !== []) {
+				$this->insertTerms($missing);
+				$took('insert_terms');
+				$termIds += $this->lookupTerms($missing);
+				$took('lookup');
+			}
+			$tm['rows'] = count($rows);
+			$tm['terms'] = count($stems);
+			$tm['new'] = count($missing);
 			$post = [];
 			foreach ($weights as $id => $w) {
 				foreach ($w as $k => $x) {
@@ -1086,7 +1114,9 @@ class IndexStore {
 					}
 					$this->db->executeStatement($head . implode(',', array_fill(0, count($chunk), '(?,?,?)')) . $tail, $params);
 				}
+				$took('insert_posts');
 				$this->db->commit();
+				$took('commit');
 			} catch (\Throwable $e) {
 				$this->db->rollBack();
 				throw $e;
@@ -1096,6 +1126,10 @@ class IndexStore {
 			$this->config->setAppValue('fundus', 'compounds_last', (string)$last);
 			if ($post !== []) {
 				$this->markChanged();
+			}
+			$tm['posts'] = count($post);
+			if ($report !== null) {
+				$report($tm);
 			}
 		}
 		return $done;

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.15 — 2026-12-17
+
+- Measuring aid for "Making word lists" (Jo: still very slow; occ fundus:index did one step of 500 entries in over 30 s, the next not within 3.5 min – so not the cron's time limit, the work itself). Each step now records where its time goes: reading the entries, reading their texts (and how much text), working out the sequence terms, looking up the terms, adding new terms, adding the postings, committing – with the counts (entries, KB, terms, new terms, postings). occ fundus:index prints one line per step. No change to what is done.
+- Server check fill_compounds.php: every step reported (7).
+
 ## 1.2.6.14 — 2026-12-17
 
 - cmd+Q did not quit the Fundus web app (Safari, Mac) after a term had been picked with the mouse from the list of earlier searches (Jo; clicking into the search field made it work again, a term typed and Enter was fine). The list kept the click from being an ordinary click (so that the field keeps the cursor) – after that the app let go of the field and nothing on the page held the keyboard. In the app's search field a picked term is now an ordinary click; the list stays open while the mouse is held on a term. The viewer's find field and the Nextcloud page keep the cursor in the field as before (keepFocus); × and "Clear history" unchanged.

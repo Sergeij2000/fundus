@@ -54,7 +54,14 @@ class Index extends Command {
 		// sequence terms ("v1_2_6_6", 1.2.6.9) for what was read before
 		$sq = 0;
 		$sqStart = microtime(true);
-		while (($n = $this->indexer->fillCompounds(microtime(true) + 30)) !== null && $n > 0) {
+		// each step of 500 with where its time went (1.2.6.15, measuring aid)
+		$stepLine = function (array $t) use ($output): void {
+			$output->writeln(sprintf('    step: %d entries, %d KB text, %d terms (%d new), %d postings – select %.1f s, texts %.1f s, '
+				. 'weigh %.1f s, lookup %.1f s, insert terms %.1f s, insert postings %.1f s, commit %.1f s',
+				$t['rows'], $t['kb'], $t['terms'], $t['new'], $t['posts'], $t['select'], $t['texts'], $t['weigh'], $t['lookup'],
+				$t['insert_terms'], $t['insert_posts'], $t['commit']));
+		};
+		while (($n = $this->indexer->fillCompounds(microtime(true) + 30, $stepLine)) !== null && $n > 0) {
 			$sq += $n;
 			$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
 			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {

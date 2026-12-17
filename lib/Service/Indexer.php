@@ -1293,10 +1293,10 @@ class Indexer {
 	}
 
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
-	public function fillCompounds(float $deadline): ?int {
+	public function fillCompounds(float $deadline, ?callable $report = null): ?int {
 		return $this->store->fillCompounds($deadline, fn (array $d, string $text): array => $this->compoundWeights(
 			(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? ''), $text,
-			(string)$d['mimetype'] === 'httpd/unix-directory'));
+			(string)$d['mimetype'] === 'httpd/unix-directory'), $report);
 	}
 
 	public function buildWeights(string $name, string $path, array $ex, bool $isFolder = false): array {
