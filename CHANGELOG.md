@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.4 — 2026-12-17
+
+- "Best match": words close to each other rank higher (Jo: "Fundus todo" came after files where "Fundus" stood alone). For the best 300 hits the shortest stretch of name, title and text holding every searched word is found, counted in the text as written – small words included ("Flug zum Platz": one word between); the words as typed and each variant count ("to do" next to "Fundus" as "todo"). Right next to each other ×3, within 3 words ×2, within 12 ×1.4. "Newest first" and the other orders stay as they are.
+- Variants: two typed words written together in the text count as much as the words as typed (before 4/5; "Flug platz" → "Flugplatz" first); a word split in two stays at 4/5.
+- Help de/en. Server check word_variants.php extended (10).
+
 ## 1.2.6.3 — 2026-12-17
 
 - Search: written together or apart (Jo's todo: "Fundus to do" should also find "Fundus todo"). Besides the words as typed, the search tries up to six variants: two words next to each other written together ("to do" → "todo", also with a stopword like "to" that the plain search drops), and a typed word as two words next to each other ("todo" → "to do", "Flugplatz" → "Flug platz") when both parts are index words or stopwords – checked in one query; the two parts must stand next to each other. Hits of a variant join a little behind the words as typed (4/5 of their score). The filter "File names" takes the variants too; the found spelling is marked in the list and the text piece. Not for quotes, wildcards or the advanced search. Help de/en. Server check word_variants.php (new).

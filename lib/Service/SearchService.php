@@ -376,13 +376,18 @@ class SearchService {
 				$scores = $scores === null ? $ws : $this->intersect($scores, $ws);
 			}
 			$scores ??= [];
-			$scores = $this->withVariants($scores);
+			$scores = $this->withVariants($scores, count($words));
 		}
 
 		$this->lap('words');
 		$this->timing['n_cand'] = count($scores);
 		// "Best match" learns from the user's habits (1.1.9.3, Jo): what is opened often, and what was
 		// opened after these words, moves up – at most twice its score, among the hits only
+		if ($sort === 'score' && count($words) >= 2 && $scores !== [] && $this->adv === null) {
+			// words close to each other in the text rank higher (1.2.6.4, Jo: "fundus todo" first)
+			$scores = $this->closeFirst($scores, $words);
+			$this->lap('near');
+		}
 		if ($sort === 'score' && $words !== [] && $scores !== []) {
 			try {
 				foreach (\OCP\Server::get(LearnService::class)->factors($uid, (string)($p['q'] ?? '')) as $id => $fac) {
@@ -1840,16 +1845,112 @@ class SearchService {
 		return $scores ?? [];
 	}
 
-	/** The hits of the word variants (1.2.6.3) join the hits of the words as typed, a little behind them. */
-	private function withVariants(array $scores): array {
+	/**
+	 * Words close to each other score higher (1.2.6.4, Jo: "Fundus todo" came after files where "Fundus"
+	 * stood alone – the nearer the words, the higher). For the best 300 hits the shortest stretch of the
+	 * name, title and text holding every searched word is found – counted in the text as written, small
+	 * words included ("Flug zum Platz": one word between). The words as typed and each variant count
+	 * ("to do" → "todo" next to "Fundus"). Right next to each other ×3, within 3 words ×2, within 12 ×1.4.
+	 */
+	private function closeFirst(array $scores, array $words): array {
+		arsort($scores);
+		$top = array_slice(array_keys($scores), 0, 300);
+		$lists = [$words];
+		foreach ($this->variants as $v) {
+			$lists[] = $v['words'];
+		}
+		$stems = [];
+		foreach ($lists as $l) {
+			foreach ($l as $w) {
+				$stems[$w] ??= $this->tokenizer->stems($w);
+			}
+		}
+		$hit = function (string $tok, string $w) use ($stems): bool {
+			if (str_starts_with($tok, $w)) {
+				return true;
+			}
+			foreach ($stems[$w] as $st) {
+				if ($st !== '' && str_starts_with($tok, $st)) {
+					return true;
+				}
+			}
+			return false;
+		};
+		foreach (array_chunk($top, 100) as $chunk) {
+			$docs = $this->store->docs($chunk);
+			$texts = $this->store->contents($chunk);
+			foreach ($chunk as $id) {
+				$d = $docs[$id] ?? [];
+				$best = PHP_INT_MAX;
+				foreach ([(string)($d['name'] ?? '') . ' ' . (string)($d['title'] ?? ''), mb_substr((string)($texts[$id] ?? ''), 0, 200000, 'UTF-8')] as $text) {
+					// every word of the text keeps its place, small words included
+					$toks = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+					foreach ($lists as $list) {
+						$best = min($best, self::nearest($toks, $list, $hit));
+						if ($best <= 0) {
+							break 2;
+						}
+					}
+				}
+				$f = $best <= 0 ? 3.0 : ($best <= 3 ? 2.0 : ($best <= 12 ? 1.4 : 1.0));
+				if ($f > 1.0) {
+					$scores[$id] = (int)round($scores[$id] * $f);
+				}
+			}
+		}
+		return $scores;
+	}
+
+	/**
+	 * How many other words stand in the shortest stretch of $toks holding every word of $list (0: right
+	 * next to each other; one word alone: 0 when it is there); PHP_INT_MAX: not all there.
+	 */
+	private static function nearest(array $toks, array $list, callable $hit): int {
+		$n = count($list);
+		$pos = [];
+		foreach ($toks as $i => $t) {
+			foreach ($list as $k => $w) {
+				if ($hit($t, $w)) {
+					$pos[] = [$i, $k];
+					break;   // one word of the text stands for one searched word
+				}
+			}
+		}
+		$best = PHP_INT_MAX;
+		$need = [];
+		$have = 0;
+		$l = 0;
+		for ($r = 0, $m = count($pos); $r < $m; $r++) {
+			$k = $pos[$r][1];
+			$need[$k] = ($need[$k] ?? 0) + 1;
+			if ($need[$k] === 1) {
+				$have++;
+			}
+			while ($have === $n) {
+				$best = min($best, $pos[$r][0] - $pos[$l][0] - ($n - 1));
+				$kl = $pos[$l][1];
+				if (--$need[$kl] === 0) {
+					$have--;
+				}
+				$l++;
+			}
+		}
+		return $best;
+	}
+
+	/** The hits of the word variants (1.2.6.3) join the hits of the words as typed. */
+	private function withVariants(array $scores, int $typed): array {
 		foreach ($this->variants as $v) {
 			$vs = $this->wordScores($v['words']);
 			if ($vs !== [] && $v['phrase'] !== null) {
 				// a word split in two: the two parts next to each other ("todo" → "to do")
 				$vs = count($vs) > 3000 ? [] : $this->keepPhraseHits($vs, $this->store->docs(array_keys($vs)), [$v['phrase']]);
 			}
+			// as many words as typed count (two words written together are one word in the text, 1.2.6.4);
+			// a word split in two stays a little behind the word as typed
+			$k = max(1, $typed) / max(1, count($v['words'])) * ($v['phrase'] !== null ? 0.8 : 1.0);
 			foreach ($vs as $f => $w) {
-				$scores[$f] = max($scores[$f] ?? 0, intdiv($w * 4, 5) + 1);
+				$scores[$f] = max($scores[$f] ?? 0, (int)round($w * $k));
 			}
 		}
 		return $scores;
