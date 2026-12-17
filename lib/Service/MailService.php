@@ -1123,8 +1123,11 @@ class MailService {
 			$c->select((string)$row['folder']);
 			if ($c->fetchMeta([(int)$row['uid']]) !== []) {
 				$c->moveUid((int)$row['uid'], $trash);
+			} else {
+				// gone on the server already: only out of the index – logged, so a mail that stayed in its
+				// folder can be traced (1.2.4.46, Jo: deleted right after reading in "Not read")
+				$this->logger->warning('Fundus mail: delete found no mail uid ' . (int)$row['uid'] . ' in its folder, only taken out of the index', ['app' => 'fundus']);
 			}
-			// gone on the server already: only out of the index
 		} finally {
 			$c->close();
 		}

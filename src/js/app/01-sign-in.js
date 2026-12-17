@@ -420,8 +420,24 @@
 		return data;
 	}
 
+	/**
+	 * "Not read" (1.2.4.46, Jo): a mail being read can no longer be swiped – not deleted, not moved to
+	 * spam – until it has left the list. Opening marks it read on the mail server; a delete on top of
+	 * that reported success while the mail stayed in its folder.
+	 */
+	function readHold(id, on) {
+		const i = st.hitList.findIndex((x) => Number(x.fileId) === Number(id));
+		const li = i >= 0 ? $('fa-results').children[i] : null;
+		if (li) {
+			li.classList.toggle('fx-swipe-held', on);
+		}
+	}
+
 	/** One mail, fetched by the server from the mail server (1.1.1.120); the server's error text on failure. */
 	async function mailFetch(id) {
+		if (unreadMails()) {
+			readHold(id, true);   // from the moment it opens
+		}
 		const once = async (fresh) => {
 			try {
 				return await fetch(D.api + '/api/mail/message?id=' + id, {
@@ -444,10 +460,12 @@
 			res = await once(true);
 		}
 		if (!res) {
+			readHold(id, false);
 			throw new Error('network');
 		}
 		const d = await res.json().catch(() => ({}));
 		if (!res.ok) {
+			readHold(id, false);   // not opened, not marked read: it may be swiped again
 			throw new Error(d.error || ('HTTP ' + res.status));
 		}
 		if (window.FundusMail && window.FundusMail.read) {

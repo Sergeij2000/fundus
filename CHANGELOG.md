@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.46 — 2026-12-17
+
+- "Not read" (Jo): a mail being read can no longer be swiped – neither deleted nor moved to spam – from the moment it opens until it has left the list. Deleting it right after opening (which marks it read on the mail server) reported success while the mail stayed in its folder. Swipe module: class fx-swipe-held. Help de/en.
+- Server: a delete that finds the mail no longer in its folder (and so only takes it out of the index) now writes a warning to the Nextcloud log, so such a case can be traced.
+- Check 'readhold' (new: fails on 1.2.4.45).
+
 ## 1.2.4.45 — 2026-12-17
 
 - No paging arrows in dialogs (Jo: they lay over the saved filters). Dialogs to fill in – filter, settings, collect, Fundus+, questions – have none of their own any more (1.2.4.16 gave every long sheet arrows); help and licence keep theirs, on the Nextcloud page also the mail. While any dialog is open, the arrows of the list and the viewer are hidden (one CSS rule for app and Nextcloud page, also for Nextcloud's own dialogs).

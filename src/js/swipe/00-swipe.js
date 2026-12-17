@@ -183,7 +183,8 @@
 		}
 
 		row.addEventListener('pointerdown', (e) => {
-			if (id !== null || (e.pointerType === 'mouse' && e.button !== 0) || li.classList.contains('fx-swipe-busy')) {
+			// fx-swipe-held: no swipe for now (1.2.4.46: an unread mail being read in "Not read")
+			if (id !== null || (e.pointerType === 'mouse' && e.button !== 0) || li.classList.contains('fx-swipe-busy') || li.classList.contains('fx-swipe-held')) {
 				return;
 			}
 			id = e.pointerId;
