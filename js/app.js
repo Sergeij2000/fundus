@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.44';
+	const VERSION = '1.2.4.45';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2711,9 +2711,10 @@
 			}
 			vupdate();
 		}, 700);
-		// every sheet that scrolls a long way (help, filter, settings, Fundus+, collect …): the same arrows (1.2.4.16)
+		// sheets to read that scroll a long way – help and licence – have the same arrows (1.2.4.16); dialogs
+		// to fill in (filter, settings, collect …) none (1.2.4.45, Jo: they lay over the saved filters)
 		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
-		document.querySelectorAll('.fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
+		document.querySelectorAll('#fa-help .fa-sheet-body, #fa-lic .fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 
 		// ---- the list: over its top right corner, below the head – left of the A–Z bar when that shows
 		const lbtn = $('fa-listtop');
@@ -2780,7 +2781,7 @@
 			let right = fr && fr.width ? fr.right : card ? card.getBoundingClientRect().right : ul.getBoundingClientRect().right;
 			const az = $('fa-az');
 			if (az && !az.hidden) {
-				right = Math.min(right, az.getBoundingClientRect().left);
+				right = Math.min(right, az.getBoundingClientRect().left - window.FundusPagerGap);   // room to the letters (1.2.4.45, Jo)
 			}
 			// the head's own height, as for the A–Z bar (azPlace): its place on screen is no measure – on
 			// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)

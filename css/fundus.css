@@ -1854,6 +1854,9 @@ body[data-themes*="dark"] .fx-shot-dark { display: block !important; }
 /* the list's paging arrows: fixed over the list's top right corner, placed by the script (1.2.4.16) */
 #fundus .fx-totop.fundus-listpager { position: fixed; right: auto; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
+/* no paging arrows while a dialog is open (1.2.4.45, Jo: they lay over the filter sheet) */
+/* (the arrows of a sheet to read, inside the dialog itself, stay) */
+html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidden], [hidden] *)) :is(.fa-totop, .fx-totop):not(:is([role="dialog"], [role="alertdialog"], dialog, .fa-sheet-wrap) *) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
 
 /* Labels of controls are not selectable (1.2.2.11, as in the app): buttons, tabs, menu entries, switches,

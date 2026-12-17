@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.4.45 — 2026-12-17
+
+- No paging arrows in dialogs (Jo: they lay over the saved filters). Dialogs to fill in – filter, settings, collect, Fundus+, questions – have none of their own any more (1.2.4.16 gave every long sheet arrows); help and licence keep theirs, on the Nextcloud page also the mail. While any dialog is open, the arrows of the list and the viewer are hidden (one CSS rule for app and Nextcloud page, also for Nextcloud's own dialogs).
+- Music list with the A–Z bar: the list's arrows end 8 pixels left of the bar instead of touching it (Jo: they covered part of the letters).
+- Help de/en. Checks 'dlgpager' and 'azgap' (new, both fail on 1.2.4.44).
+
 ## 1.2.4.44 — 2026-12-16
 
 - The paging arrows over a MiniMark note or clip sit in the top right corner of its white document area, with the same gap of 8 pixels to its top and its right edge (Jo: closer to the edges, the same gap both ways). With the toolbar folded out they sit 8 below it; MiniMark's find bar pushes the area down, so the arrows no longer cover its buttons (in 1.2.4.43 they sat at the top of MiniMark's window, over the find bar's close button). App and Nextcloud page alike.

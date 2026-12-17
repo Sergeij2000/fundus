@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.4.44';
+	const VERSION = '1.2.4.45';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2976,10 +2976,10 @@
 	function init() {
 		showVersions();   // at once, not only with the first status
 		softClose();
-		// every dialog body that scrolls a long way (help, Fundus+, collect, mail …): the paging arrows of
-		// the app (1.2.4.16; before: one "back to the top" button, 1.2.2.1)
+		// dialogs to read that scroll a long way – help, mail, licence – have the paging arrows of the app
+		// (1.2.4.16; before: one "back to the top" button, 1.2.2.1); dialogs to fill in none (1.2.4.45, Jo)
 		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
-		document.querySelectorAll('dialog.fundus-modal:not(.fundus-mm) .fm-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
+		document.querySelectorAll('#fundus-help .fm-body, #fundus-mail .fm-body, #fundus-lic .fm-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 		mmLang();
 		// Cmd/Ctrl+P while MiniMark shows a file prints the file, not the page (js/share.js)
 		if (shareMenu()) {

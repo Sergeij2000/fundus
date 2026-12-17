@@ -2746,6 +2746,9 @@ input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user
 /* (1.2.3.28, Jo) right under the upper arrow (placed by the script); at an end switched off, not hidden */
 .fa-totop:disabled { opacity: .35; cursor: default; box-shadow: none; }
 .fa-totop:disabled:hover { background: rgba(60, 64, 67, .72); }
+/* no paging arrows while a dialog is open (1.2.4.45, Jo: they lay over the filter sheet) */
+/* (the arrows of a sheet to read, inside the dialog itself, stay) */
+html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidden], [hidden] *)) :is(.fa-totop, .fx-totop):not(:is([role="dialog"], [role="alertdialog"], dialog, .fa-sheet-wrap) *) { display: none !important; }
 body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }
 /* the tab of the list put aside: pulled by the finger, not scrolled (1.2.3.8) */
 body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
