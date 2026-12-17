@@ -1045,14 +1045,19 @@ class IndexStore {
 				$this->config->setAppValue('fundus', 'compounds_filled', '1');
 				return $done === 0 ? null : $done;
 			}
-			$texts = $this->contents(array_keys($rows));
+			// the texts 20 at a time (1.2.6.13): 500 long PDF texts at once could exceed the memory a cron
+			// process may use – it then died without a word, and the work stood still
 			$weights = [];
 			$all = [];
-			foreach ($rows as $id => $row) {
-				$weights[$id] = $weigh($row, $texts[$id] ?? '');
-				foreach ($weights[$id] as $k => $x) {
-					$all[(string)$k] = true;
+			foreach (array_chunk(array_keys($rows), 20) as $chunk) {
+				$texts = $this->contents($chunk);
+				foreach ($chunk as $id) {
+					$weights[$id] = $weigh($rows[$id], $texts[$id] ?? '');
+					foreach ($weights[$id] as $k => $x) {
+						$all[(string)$k] = true;
+					}
 				}
+				unset($texts);
 			}
 			$termIds = $all === [] ? [] : $this->termIds(array_keys($all));
 			$post = [];

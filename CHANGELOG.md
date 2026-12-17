@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.13 — 2026-12-17
+
+- "Making word lists" stood still (Jo: 17 881 → 18 964 in about half an hour, "22 hours"). Likely cause: each step read the texts of 500 entries at once (200 before 1.2.6.11) – with long PDF texts more than a cron process may hold; PHP then ends it without a message, before the step is saved, and the next run tries the same entries again. Now the texts are read 20 at a time, as for the word lists of 1.1.0.51.
+- Not measured on the server; the Nextcloud log shows whether a run ends with "Allowed memory size … exhausted".
+
 ## 1.2.6.12 — 2026-12-17
 
 - "Making word lists" still slow (Jo). Likely cause: before each insert of the sequence terms, a DELETE of up to 300 term/file pairs (in case an entry had been saved anew meanwhile) – with that many alternatives the database may look through all postings each time. Now the rows go in with INSERT IGNORE (MySQL), ON CONFLICT DO NOTHING (PostgreSQL), INSERT OR IGNORE (SQLite): rows already there are skipped, nothing is deleted.
