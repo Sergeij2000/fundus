@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.5.2 — 2026-12-17
+
+- The typing spot moves up above MiniMark's status line (zoom, version), not only above the keyboard (Jo, iPhone screenshot: the line sat half behind it).
+- Editing a note starts with MiniMark's find bar closed, also when it was open for reading (Jo, Mac Safari).
+- MiniMark's toolbar while editing: folded in at first, then as left last – Fundus keeps the state itself, since the embedded MiniMark does not (Jo: folded in, it was out again after another document).
+- Help de/en. Checks 'kbcaret' (status line) and 'mmeditbars' (new) – both fail on 1.2.5.1.
+
 ## 1.2.5.1 — 2026-12-17
 
 - The typing spot in a MiniMark note stays in sight when the on-screen keyboard opens (Jo, iPhone: it stayed behind the keyboard). Since the app window (1.2.4.34) the page itself no longer scrolls, so iOS could no longer push it up; Fundus now moves MiniMark's own scroller – and, in the collect dialog, the dialog around it – so the spot sits just above the keyboard. Brought up at once and again after MiniMark's own 600 ms hold of its text after a change of size. Viewer and collect dialog, app and Nextcloud page; MiniMark itself unchanged.

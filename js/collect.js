@@ -4972,7 +4972,10 @@
 			}
 			const f = fr.getBoundingClientRect();
 			const v = window.visualViewport;
-			const bottom = Math.min(f.bottom, v ? v.offsetTop + v.height : window.innerHeight);
+			// the text area's own lower edge: MiniMark's status line (zoom, version) lies below it (1.2.5.2, Jo:
+			// the line typed in sat half behind it)
+			const sb = f.top + sc.getBoundingClientRect().bottom;
+			const bottom = Math.min(f.bottom, sb, v ? v.offsetTop + v.height : window.innerHeight);
 			const k = window.FundusFrameDocCorner(fr);
 			const top = Math.max(f.top, k ? k.y : f.top, v ? v.offsetTop : 0);
 			const room = 32;   // a line and a bit between the spot and the keyboard

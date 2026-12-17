@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.5.1';
+	const VERSION = '1.2.5.2';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -10432,7 +10432,61 @@
 				mmEditUi(mmEditToggle.sure === true);
 			}
 		}, 20000);
+		if (edit && $('fa-viewer-find').classList.contains('fa-active')) {
+			// editing starts with the find bar closed, also when it was open for reading (1.2.5.2, Jo)
+			fr.contentWindow.postMessage({ mmFundus: { find: false } }, location.origin);
+		}
 		fr.contentWindow.postMessage({ mmFundus: { edit } }, location.origin);
+	}
+	/*
+	 * MiniMark's toolbar while editing (1.2.5.2, Jo: folded in, it was out again in the next note – the
+	 * embedded MiniMark does not keep it): Fundus keeps the last state itself, folded in at first.
+	 */
+	const TB_KEY = 'fundus.mm.tbFolded';
+	function mmToolbarKeep() {
+		const fr = mmFrame();
+		let d = null;
+		try {
+			d = fr && fr.contentDocument;
+		} catch (e) {
+			return;
+		}
+		if (!d || !d.body) {
+			return;
+		}
+		let want = true;
+		try {
+			want = localStorage.getItem(TB_KEY) !== '0';
+		} catch (e) {
+			// no storage: folded in
+		}
+		const put = () => {
+			const t = d.getElementById('tbToggle');
+			if (t && d.body.classList.contains('tbcoll') !== want) {
+				t.click();   // MiniMark's own button: its own way of folding
+			}
+		};
+		// now and once MiniMark has set up its bars for editing
+		put();
+		setTimeout(put, 300);
+		setTimeout(() => {
+			put();
+			if (d.fundusTbWatch) {
+				return;
+			}
+			// from here on every change by the user is kept
+			d.fundusTbWatch = new MutationObserver(() => {
+				if (!$('fa-viewer-edit').classList.contains('fa-editing')) {
+					return;   // reading: no toolbar to keep
+				}
+				try {
+					localStorage.setItem(TB_KEY, d.body.classList.contains('tbcoll') ? '1' : '0');
+				} catch (e) {
+					// no storage
+				}
+			});
+			d.fundusTbWatch.observe(d.body, { attributes: true, attributeFilter: ['class'] });
+		}, 800);
 	}
 	/** MiniMark's answer: shown only when it answers the last tap (earlier answers are on the way). */
 	function mmEditReported(edit) {
@@ -10445,6 +10499,9 @@
 		}
 		clearTimeout(mmEditToggle.wait);
 		mmEditUi(edit);
+		if (edit) {
+			mmToolbarKeep();
+		}
 	}
 
 
