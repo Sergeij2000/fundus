@@ -44,7 +44,7 @@ jobs:
       store: ${{ steps.v.outputs.store }}
       made: ${{ steps.v.outputs.made }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Version
         id: v
@@ -128,7 +128,7 @@ jobs:
     env:
       TAG: ${{ needs.release.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: shivammathur/setup-php@v2
         with:
