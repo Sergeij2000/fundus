@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.0';
+	const VERSION = '1.2.6.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -5584,6 +5584,7 @@
 	 * white page on a swipe back there, Jo's size log "history before Fundus: yes").
 	 */
 	function pageAnew(url) {
+		pageAnewWatch(url);
 		if (nav.guarded && !nav.before) {
 			try {
 				// the new page starts where this one started: nothing of Fundus' below it (what history.length
@@ -5600,6 +5601,35 @@
 		nav.reloadTo = url;
 		history.go(-nav.hist);
 		setTimeout(() => location.replace(url), 700);   // no answer: anew from here
+	}
+	/*
+	 * A safety net for loading anew (1.2.6.1, Jo: after an update the app stayed dark and hanging until it
+	 * was quit – "Loading the new version …" over everything, and the new page never came; iOS may drop a
+	 * navigation of an app just brought back). Still here after 8 s: loaded once more, the hard way. Still
+	 * here after 20 s: the cover goes, so the app can be used, and the next return tries again.
+	 */
+	function pageAnewWatch(url) {
+		if (pageAnewWatch.on) {
+			return;
+		}
+		pageAnewWatch.on = true;
+		setTimeout(() => {
+			sizeLog('load anew: no new page after 8 s – once more');
+			try {
+				location.href = url;
+			} catch (e) {
+				location.reload();
+			}
+		}, 8000);
+		setTimeout(() => {
+			sizeLog('load anew: no new page after 20 s – the cover goes');
+			pageAnewWatch.on = false;
+			upd.busy = false;
+			const bt = $('fa-boot');
+			if (bt) {
+				bt.classList.add('fa-boot-gone');
+			}
+		}, 20000);
 	}
 	/** History = stack: entries added at once, surplus ones taken away (after a swipe of ours: BACK_TWIN later). */
 	function histSync() {

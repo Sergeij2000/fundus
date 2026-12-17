@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.1 — 2026-12-17
+
+- Update while Fundus runs (OFFEN #26, Jo: parts of the old version stayed active – the list dark and hanging – until Fundus was quit). Two causes made safe: (1) the app's service worker threw away the old version's files at once when it took over, so a page of the old version still running got the new scripts from the server for whatever it loaded later – old and new mixed. It now keeps the store of the version just before until the next update, and such a page gets its own files from it. (2) "Loading the new version …" covered the app and waited for a new page that iOS may never deliver: still there after 8 s, it is loaded once more; after 20 s the cover goes and the app can be used.
+- OFFEN: #10, #15, #21, #24, #27, #28 closed (Jo: fixed or no longer seen; #27 dropped); #25 described as Jo found it.
+- Checks 'updwatch' (browser) and tests/sw_cache.js (the worker across an update, also in the store checks) – both fail on 1.2.6.0.
+
 ## 1.2.6.0 — 2026-12-17
 
 Store version 1.2.6:

@@ -185,9 +185,17 @@ async function recheck(path) {
 	}
 }
 
+/*
+ * A page of the version before may still run while this worker has taken over (iOS keeps the app in
+ * the background; 1.2.6.1, Jo: after an update parts of the old version stayed active – the list dark
+ * and hanging until Fundus was quit). What it loads later is taken from its own version's store where
+ * it is there, so it never mixes its old scripts with new ones from the server. The store of the
+ * version before is therefore kept until the next update (see activate).
+ */
 async function handleAsset(event) {
 	const cache = await caches.open(CACHE);
-	const hit = await cache.match(event.request, { ignoreVary: true });
+	const hit = await cache.match(event.request, { ignoreVary: true })
+		|| await caches.match(event.request, { ignoreVary: true });   // the version before
 	if (hit) {
 		return hit;
 	}
@@ -217,8 +225,20 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
 	event.waitUntil((async () => {
-		const names = await caches.keys();
-		await Promise.all(names.filter((n) => n.startsWith('fundus-app-') && n !== CACHE).map((n) => caches.delete(n)));
+		// the store of the version before stays (a page of it may still run, see handleAsset); older ones go
+		const names = (await caches.keys()).filter((n) => n.startsWith('fundus-app-') && n !== CACHE);
+		let keep = '';
+		try {
+			keep = (await (await caches.open('fundus-meta')).match('/last-version').then((r) => (r ? r.text() : ''))) || '';
+		} catch (e) {
+			keep = '';
+		}
+		await Promise.all(names.filter((n) => n !== keep).map((n) => caches.delete(n)));
+		try {
+			await (await caches.open('fundus-meta')).put('/last-version', new Response(CACHE));
+		} catch (e) {
+			// not kept: the next update clears all older stores
+		}
 		await self.clients.claim();
 		await tellClients({ type: 'fundus-activated', version: VERSION });
 	})());
