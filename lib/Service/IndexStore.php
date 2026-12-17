@@ -470,17 +470,6 @@ class IndexStore {
 		return $this->docsByLike('%' . $this->db->escapeLikeParameter(mb_strtolower($text, 'UTF-8')) . '%');
 	}
 
-	/**
-	 * Entries whose name or text holds these parts in order, one character of any kind between them
-	 * ("1", "2", "6" → "1_2_6", "1.2.6", "1-2-6"). At most 5 000.
-	 *
-	 * @param string[] $parts
-	 * @return int[]
-	 */
-	public function docsByParts(array $parts): array {
-		return $this->docsByLike('%' . implode('_', array_map(fn ($p) => $this->db->escapeLikeParameter(mb_strtolower($p, 'UTF-8')), $parts)) . '%');
-	}
-
 	/** @return int[] */
 	private function docsByLike(string $like): array {
 		$qb = $this->db->getQueryBuilder();
@@ -1018,6 +1007,121 @@ class IndexStore {
 			$this->config->setAppValue('fundus', 'words_last', (string)$last);
 		}
 		return $done;
+	}
+
+	/**
+	 * Adds the sequence terms (1.2.6.9, Tokenizer::compounds) to entries read before, from what the index
+	 * holds – no file is read again. Entries saved since the first run have them already. Some at a
+	 * time until $deadline, onwards by file id.
+	 *
+	 * @param callable(array,string):array<string,int> $weigh entry row and its text → term weights
+	 * @return int|null entries done; null = all are done
+	 */
+	public function fillCompounds(float $deadline, callable $weigh): ?int {
+		if ($this->config->getAppValue('fundus', 'compounds_filled', '') === '1') {
+			return null;
+		}
+		$since = (int)$this->config->getAppValue('fundus', 'compounds_since', '0');
+		if ($since === 0) {
+			$since = time();
+			$this->config->setAppValue('fundus', 'compounds_since', (string)$since);
+		}
+		$last = (int)$this->config->getAppValue('fundus', 'compounds_last', '0');
+		$done = 0;
+		while (microtime(true) < $deadline) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'name', 'path', 'title', 'tags', 'mimetype')->from('fundus_docs')
+				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->lt('indexed_at', $qb->createNamedParameter($since, IQueryBuilder::PARAM_INT)))
+				->orderBy('file_id', 'ASC')
+				->setMaxResults(200);
+			$r = $qb->executeQuery();
+			$rows = [];
+			while ($row = $r->fetch()) {
+				$rows[(int)$row['file_id']] = $row;
+			}
+			$r->closeCursor();
+			if ($rows === []) {
+				$this->config->setAppValue('fundus', 'compounds_filled', '1');
+				return $done === 0 ? null : $done;
+			}
+			$texts = $this->contents(array_keys($rows));
+			$weights = [];
+			$all = [];
+			foreach ($rows as $id => $row) {
+				$weights[$id] = $weigh($row, $texts[$id] ?? '');
+				foreach ($weights[$id] as $k => $x) {
+					$all[(string)$k] = true;
+				}
+			}
+			$termIds = $all === [] ? [] : $this->termIds(array_keys($all));
+			$post = [];
+			foreach ($weights as $id => $w) {
+				foreach ($w as $k => $x) {
+					if (isset($termIds[(string)$k])) {
+						$post[] = [$termIds[(string)$k], $id, (int)$x];
+					}
+				}
+			}
+			$this->db->beginTransaction();
+			try {
+				foreach (array_chunk($post, 300) as $chunk) {
+					// one entry saved anew meanwhile has its terms already: drop those rows first
+					$del = $this->db->getQueryBuilder();
+					$or = [];
+					foreach ($chunk as $p) {
+						$or[] = $del->expr()->andX(
+							$del->expr()->eq('term_id', $del->createNamedParameter($p[0], IQueryBuilder::PARAM_INT)),
+							$del->expr()->eq('file_id', $del->createNamedParameter($p[1], IQueryBuilder::PARAM_INT)));
+					}
+					$del->delete('fundus_post')->where($del->expr()->orX(...$or))->executeStatement();
+					$sql = 'INSERT INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES '
+						. implode(',', array_fill(0, count($chunk), '(?,?,?)'));
+					$params = [];
+					foreach ($chunk as $p) {
+						array_push($params, $p[0], $p[1], $p[2]);
+					}
+					$this->db->executeStatement($sql, $params);
+				}
+				$this->db->commit();
+			} catch (\Throwable $e) {
+				$this->db->rollBack();
+				throw $e;
+			}
+			$last = max(array_keys($rows));
+			$done += count($rows);
+			$this->config->setAppValue('fundus', 'compounds_last', (string)$last);
+			if ($post !== []) {
+				$this->markChanged();
+			}
+		}
+		return $done;
+	}
+
+	/** Entries still without their sequence terms (1.2.6.9; 0 once all are done – for the progress display). */
+	public function compoundsLeft(?string $owner): int {
+		if ($this->config->getAppValue('fundus', 'compounds_filled', '') === '1') {
+			return 0;
+		}
+		$since = (int)$this->config->getAppValue('fundus', 'compounds_since', '0');
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+			->where($qb->expr()->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'compounds_last', '0'), IQueryBuilder::PARAM_INT)));
+		if ($since > 0) {
+			$qb->andWhere($qb->expr()->lt('indexed_at', $qb->createNamedParameter($since, IQueryBuilder::PARAM_INT)));
+		}
+		if ($owner !== null) {
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/** Whether every entry has its sequence terms (1.2.6.9) – until then the search also looks at names. */
+	public function compoundsDone(): bool {
+		return $this->config->getAppValue('fundus', 'compounds_filled', '') === '1';
 	}
 
 	/** Entries of a user still without a word list (0 once all are made; for the progress display). */

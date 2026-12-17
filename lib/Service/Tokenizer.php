@@ -197,6 +197,56 @@ class Tokenizer {
 		return $counts;
 	}
 
+	/**
+	 * Letters and digits joined by punctuation, with a digit in it ("v1_2_6_6", "17.12.2026", "IMG_1234"),
+	 * as index terms (1.2.6.9, Jo: "1_2_6_6" must find "fundus_v1_2_6_6.zip" quickly): the parts joined by
+	 * "_", from every part on and from where letters and digits meet inside a part ("v1" → "1"), so the
+	 * search finds a sequence by the start of a term. Only stretches with a separator, at most MAX_STEM.
+	 *
+	 * @return array<string,int> term => occurrences
+	 */
+	public function compounds(string $text): array {
+		if ($text === '' || !preg_match('/\p{N}/u', $text)
+			|| !preg_match_all('/[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s]+[\p{L}\p{N}]+)+/u', mb_strtolower($text, 'UTF-8'), $m)) {
+			return [];
+		}
+		$out = [];
+		foreach ($m[0] as $c) {
+			if (!preg_match('/\p{N}/u', $c)) {
+				continue;
+			}
+			$key = self::compoundKey($c);
+			foreach (self::compoundStarts($key) as $s) {
+				$suf = mb_substr($key, $s, null, 'UTF-8');
+				if (!str_contains($suf, '_') || mb_strlen($suf, 'UTF-8') > self::MAX_STEM || !preg_match('/\p{N}/u', $suf)) {
+					continue;
+				}
+				$out[$suf] = ($out[$suf] ?? 0) + 1;
+			}
+		}
+		return $out;
+	}
+
+	/** "V1.2.6.6" → "v1_2_6_6": lower case, every run of other characters one "_". */
+	public static function compoundKey(string $s): string {
+		return implode('_', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($s, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+	}
+
+	/** @return int[] character positions in a compound key where a term may start */
+	private static function compoundStarts(string $key): array {
+		$starts = [];
+		$chars = preg_split('//u', $key, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$prev = '';
+		foreach ($chars as $i => $ch) {
+			$kind = $ch === '_' ? '_' : (preg_match('/\p{N}/u', $ch) ? 'n' : 'l');
+			if ($kind !== '_' && ($prev === '' || $prev === '_' || $prev !== $kind)) {
+				$starts[] = $i;
+			}
+			$prev = $kind;
+		}
+		return array_slice($starts, -16);   // a very long sequence: its last stretches
+	}
+
 	/** Fallback when the Snowball stemmer is not bundled. */
 	private function simpleStem(string $w): string {
 		$len = mb_strlen($w, 'UTF-8');

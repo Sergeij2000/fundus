@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.9 — 2026-12-17
+
+- Sequences in the index (Jo: "1_2_6_6" worked with 1.2.6.8 but took very long – it looked through every text with LIKE). Letters and digits joined by punctuation, with a digit in it, now become index terms (Tokenizer::compounds): the parts joined by "_", from every part on and from where letters and digits meet ("fundus_installer_v1_2_6_6" → "fundus_installer_v1_2_6_6", "installer_v1_2_6_6", "v1_2_6_6", "1_2_6_6", "2_6_6", "6_6"). The search finds a sequence by the start of a term (indexed LIKE 'key%'), then checks it exactly as before. buildWeights adds them for everything read from now on.
+- Entries read before get them in the background from the text the index holds – no file is read again (IndexStore::fillCompounds, a minute per cron run, and in occ fundus:index); progress in "Making word lists". Until done, the search also looks at file names (no longer through all texts).
+- Help de/en. compound_terms.php: 12 checks (sequence terms, no look through the texts, names meanwhile).
+
 ## 1.2.6.8 — 2026-12-17
 
 - Fix (Jo: with 1.2.6.7 "v1_2_6_6" found nothing at all): a search of only phrases or patterns, without words beside them, ended with an empty list – the empty word list was intersected with the candidates (since 1.2.6.3, when the word step became its own function; a phrase in quotes alone was hit as well). The candidate step is now one function (candidates()), and compound_terms.php runs it as the search does (7 checks; with the old line 5 fail).

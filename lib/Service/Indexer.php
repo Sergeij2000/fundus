@@ -1265,10 +1265,39 @@ class Indexer {
 	 *
 	 * @return array<string,int>
 	 */
+	/**
+	 * Only the sequence terms (Tokenizer::compounds) of an entry, with buildWeights' factors – for entries
+	 * read before 1.2.6.9, from what the index holds (IndexStore::fillCompounds), no file read again.
+	 *
+	 * @return array<string,int>
+	 */
+	public function compoundWeights(string $name, string $path, string $title, string $tags, string $text, bool $isFolder): array {
+		$w = [];
+		$add = function (string $t, int $factor, int $cap) use (&$w): void {
+			foreach ($this->tokenizer->compounds($t) as $k => $n) {
+				$w[$k] = min(1000, ($w[$k] ?? 0) + min($n, $cap) * $factor);
+			}
+		};
+		$base = $isFolder ? $name : pathinfo($name, PATHINFO_FILENAME);
+		$add((preg_replace('/(\p{Ll})(\p{Lu})/u', '$1 $2', $base) ?? $base), 6, 2);
+		$add(str_replace('/', ' ', trim(dirname($path), '/.')), 2, 1);
+		$add($title, 5, 3);
+		$add(str_replace(',', ' ', $tags), self::TAG_WEIGHT, 1);
+		$add($text, 1, 10);
+		return $w;
+	}
+
+	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
+	public function fillCompounds(float $deadline): ?int {
+		return $this->store->fillCompounds($deadline, fn (array $d, string $text): array => $this->compoundWeights(
+			(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? ''), $text,
+			(string)$d['mimetype'] === 'httpd/unix-directory'));
+	}
+
 	public function buildWeights(string $name, string $path, array $ex, bool $isFolder = false): array {
 		$w = [];
 		$add = function (string $text, int $factor, int $cap) use (&$w): void {
-			foreach ($this->tokenizer->stemCounts($text) as $stem => $n) {
+			foreach ($this->tokenizer->stemCounts($text) + $this->tokenizer->compounds($text) as $stem => $n) {
 				$w[$stem] = ($w[$stem] ?? 0) + min($n, $cap) * $factor;
 			}
 		};

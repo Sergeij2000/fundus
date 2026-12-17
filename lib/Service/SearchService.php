@@ -802,15 +802,16 @@ class SearchService {
 		// takes it (1.1.8.28: before, "hans*@…" looked for the word "hans" only)
 		$plain = array_filter(preg_split('/[^\p{L}\p{N}*?]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [], fn ($x) => !preg_match('/[*?]/', $x));
 		$words = array_values(array_unique($this->tokenizer->words(implode(' ', $plain))));
-		$parts = preg_split('/[^\p{L}\p{N}]+/u', $ph, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-		// parts the index does not hold ("1_2_6_6", "v1_2_6_6": single digits): the text itself, any one
-		// separator between the parts – the word index alone would give every file with "v1"
-		$short = count($parts) > 1 && !preg_match('/[*?\s]/u', $ph) && count($words) < count($parts);
-		if ($words === [] || $short) {
+		// a sequence ("1_2_6_6", "v1.2.6.6"; 1.2.6.9): from the index's sequence terms that start with it
+		// (Tokenizer::compounds) – the word index alone would give every file with "v1", a look through
+		// all texts took long
+		if (self::compoundTerm($ph) === $ph) {
+			return $this->sequenceCandidates($ph);
+		}
+		if ($words === []) {
 			$out = [];
-			$ids = count($parts) > 1 && !preg_match('/[*?]/u', $ph) ? $this->store->docsByParts($parts) : $this->store->docsByText(mb_strtolower($ph, 'UTF-8'));
-			foreach ($ids as $id) {
-				$out[$id] = $short ? 20 : 10;
+			foreach ($this->store->docsByText(mb_strtolower($ph, 'UTF-8')) as $id) {
+				$out[$id] = 10;
 			}
 			return $out;
 		}
@@ -828,6 +829,27 @@ class SearchService {
 		}
 		// A phrase is a strong signal: rank its hits higher than loose word matches.
 		return array_map(fn ($s) => $s * 2, $scores ?? []);
+	}
+
+	/**
+	 * Files with a sequence of letters and digits (1.2.6.9): the sequence terms starting with it (the
+	 * exact check comes later). Until every entry read before has them (IndexStore::fillCompounds),
+	 * also the file names holding it.
+	 * @return array<int,int> file id → score
+	 */
+	private function sequenceCandidates(string $ph): array {
+		$key = Tokenizer::compoundKey($ph);
+		$out = [];
+		foreach ($this->store->postings($this->store->termIdsLike([$this->store->escapeLike($key) . '%'])) as $f => $w) {
+			$out[$f] = $w * 2;
+		}
+		if (!$this->store->compoundsDone()) {
+			$parts = array_map(fn ($p) => $this->store->escapeLike($p), explode('_', $key));
+			foreach ($this->store->docsByNamePattern('%' . implode('_', $parts) . '%') as $id) {
+				$out[$id] ??= 20;
+			}
+		}
+		return $out;
 	}
 
 	/**

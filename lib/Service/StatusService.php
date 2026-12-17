@@ -94,7 +94,8 @@ class StatusService {
 	private function heavy(?string $uid): array {
 		$docs = $this->store->countDocs($uid);
 		// word lists still being made from the stored texts (1.1.0.50/51): a progress of its own
-		$left = $this->store->wordsLeft($uid);
+		// … and the sequence terms added from the stored texts (1.2.6.9)
+		$left = max($this->store->wordsLeft($uid), $this->store->compoundsLeft($uid));
 		return [
 			'words' => $left > 0 ? ['done' => max(0, $docs - $left), 'total' => $docs] : null,
 			'docs' => $docs,

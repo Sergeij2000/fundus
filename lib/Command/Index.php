@@ -51,6 +51,19 @@ class Index extends Command {
 		if ($wl > 0) {
 			$output->writeln(sprintf('Word lists: %d entries in %.0f s.', $wl, microtime(true) - $wlStart));
 		}
+		// sequence terms ("v1_2_6_6", 1.2.6.9) for what was read before
+		$sq = 0;
+		$sqStart = microtime(true);
+		while (($n = $this->indexer->fillCompounds(microtime(true) + 30)) !== null && $n > 0) {
+			$sq += $n;
+			$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
+			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				break;
+			}
+		}
+		if ($sq > 0) {
+			$output->writeln(sprintf('Sequence terms: %d entries in %.0f s.', $sq, microtime(true) - $sqStart));
+		}
 		$output->writeln(sprintf('Queue: %d files (names: %d, contents: %d).', $this->queue->count(),
 			$this->queue->count(null, QueueService::STAGE_NAME), $this->queue->count(null, QueueService::STAGE_CONTENT)));
 
