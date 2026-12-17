@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.12 — 2026-12-17
+
+- "Making word lists" still slow (Jo). Likely cause: before each insert of the sequence terms, a DELETE of up to 300 term/file pairs (in case an entry had been saved anew meanwhile) – with that many alternatives the database may look through all postings each time. Now the rows go in with INSERT IGNORE (MySQL), ON CONFLICT DO NOTHING (PostgreSQL), INSERT OR IGNORE (SQLite): rows already there are skipped, nothing is deleted.
+- New server check fill_compounds.php on a real SQLite database (6): postings made, an entry saved anew meanwhile keeps its row without an error, several steps, marked done. The speed on MySQL is not measured here.
+
 ## 1.2.6.11 — 2026-12-17
 
 - Close in the name or heading first (Jo: "fundus todo" should be at the top when a file's name or heading has these words – newer test plans quoting "fundus to do" in their text had moved "Fundus todo.md" down). nearSet tells apart: close in the file name (without ending, camelCase and "_" apart) or title (2), close in the text only (1). The list: name/title first, then text, then the rest – each part in the chosen order. "Best match": the name/title part split off on top (names only, no texts loaded), the closeness bonus orders the rest as before.

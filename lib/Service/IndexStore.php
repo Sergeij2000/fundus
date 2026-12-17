@@ -1065,23 +1065,21 @@ class IndexStore {
 			}
 			$this->db->beginTransaction();
 			try {
+				// an entry saved anew meanwhile has its terms already: those rows are skipped by the database
+				// (1.2.6.12 – a DELETE of 300 term/file pairs before each insert made the database look
+				// through all postings: hours for the "word lists")
+				$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+				[$head, $tail] = match ($provider) {
+					'postgres' => ['INSERT INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES ', ' ON CONFLICT DO NOTHING'],
+					'sqlite' => ['INSERT OR IGNORE INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES ', ''],
+					default => ['INSERT IGNORE INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES ', ''],
+				};
 				foreach (array_chunk($post, 300) as $chunk) {
-					// one entry saved anew meanwhile has its terms already: drop those rows first
-					$del = $this->db->getQueryBuilder();
-					$or = [];
-					foreach ($chunk as $p) {
-						$or[] = $del->expr()->andX(
-							$del->expr()->eq('term_id', $del->createNamedParameter($p[0], IQueryBuilder::PARAM_INT)),
-							$del->expr()->eq('file_id', $del->createNamedParameter($p[1], IQueryBuilder::PARAM_INT)));
-					}
-					$del->delete('fundus_post')->where($del->expr()->orX(...$or))->executeStatement();
-					$sql = 'INSERT INTO `*PREFIX*fundus_post` (`term_id`, `file_id`, `weight`) VALUES '
-						. implode(',', array_fill(0, count($chunk), '(?,?,?)'));
 					$params = [];
 					foreach ($chunk as $p) {
 						array_push($params, $p[0], $p[1], $p[2]);
 					}
-					$this->db->executeStatement($sql, $params);
+					$this->db->executeStatement($head . implode(',', array_fill(0, count($chunk), '(?,?,?)')) . $tail, $params);
 				}
 				$this->db->commit();
 			} catch (\Throwable $e) {
