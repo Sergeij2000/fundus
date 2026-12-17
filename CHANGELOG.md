@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.0 — 2026-12-17
+
+Store version 1.2.6:
+- Notes and clips in MiniMark: on iPhone and iPad the spot you type at moves up above the keyboard (in the viewer and in the collect dialog).
+- Editing a note starts with the find bar closed, and the toolbar as you left it last (folded in at first).
+- Checks (no change to the app): the check of kept PDFs failed now and then. Three causes in the test set-up, none in Fundus: the test page carried an old version number, so the app saw an update and loaded itself anew at random moments; the made-up PDF was unknown to the stub, so Fundus' "is the file still there?" closed the viewer soon after opening; and the check counted a page drawn at the opening before. All three fixed (10 of 10 runs passed). The video check 'vidretry' had relied on that chance reload to show its made-up list; it now searches for it itself.
+
 ## 1.2.5.2 — 2026-12-17
 
 - The typing spot moves up above MiniMark's status line (zoom, version), not only above the keyboard (Jo, iPhone screenshot: the line sat half behind it).
