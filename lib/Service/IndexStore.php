@@ -1215,21 +1215,33 @@ class IndexStore {
 		return count($ids);
 	}
 
-	/** The highest file id in the index (0: none) – 1.2.6.24, for the measurement. */
-	public function maxFileId(): int {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select($qb->func()->max('file_id'))->from('fundus_docs');
-		$r = $qb->executeQuery();
-		$n = (int)$r->fetchOne();
-		$r->closeCursor();
-		return $n;
+	/** @var int[]|null all file ids in order, for docsAt() – read anew for each measurement */
+	private ?array $sampleIds = null;
+
+	public function forgetSample(): void {
+		$this->sampleIds = null;
 	}
 
-	/** $limit entries after file id $after with names and stored text (1.2.6.24, for the measurement). */
-	public function docsFrom(int $after, int $limit): array {
+	/**
+	 * $limit entries from position $offset (by file id) with names and stored text – spread by position, not
+	 * by file id (1.2.6.25: mails' ids lie far above the files'). For the measurement.
+	 */
+	public function docsAt(int $offset, int $limit): array {
+		// the file id at that position once from all ids (a large OFFSET would walk the table for each run)
+		if ($this->sampleIds === null) {
+			$this->sampleIds = [];
+			$r = $this->db->executeQuery('SELECT file_id FROM `*PREFIX*fundus_docs` ORDER BY file_id');
+			while (($id = $r->fetchOne()) !== false) {
+				$this->sampleIds[] = (int)$id;
+			}
+			$r->closeCursor();
+		}
+		if (!isset($this->sampleIds[$offset])) {
+			return [];
+		}
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'name', 'path', 'title', 'tags', 'content')->from('fundus_docs')
-			->where($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->where($qb->expr()->gte('file_id', $qb->createNamedParameter($this->sampleIds[$offset], IQueryBuilder::PARAM_INT)))
 			->orderBy('file_id', 'ASC')->setMaxResults($limit);
 		$r = $qb->executeQuery();
 		$rows = $r->fetchAll();
@@ -1370,17 +1382,9 @@ class IndexStore {
 		$packed = 0;
 		$seen = 0;
 		$done = [];
-		$q = $this->db->getQueryBuilder();
-		$q->select($q->func()->max('file_id'))->from('fundus_docs');
-		$top = (int)$q->executeQuery()->fetchOne();
-		for ($i = 0; $i < 20 && $top > 0; $i++) {   // 20 runs of 100 entries from spread-out starting points
-			$from = (int)floor($top * $i / 20);
-			$q = $this->db->getQueryBuilder();
-			$q->select('file_id', 'content')->from('fundus_docs')
-				->where($q->expr()->gt('file_id', $q->createNamedParameter($from, IQueryBuilder::PARAM_INT)))
-				->orderBy('file_id', 'ASC')->setMaxResults(100);
-			$rr = $q->executeQuery();
-			while ($row = $rr->fetch()) {
+		$this->forgetSample();
+		for ($i = 0; $i < 20 && $n > 0; $i++) {   // 20 runs of 100 entries, spread by position (1.2.6.25)
+			foreach ($this->docsAt((int)floor($n * $i / 20), 100) as $row) {
 				$c = (string)$row['content'];
 				if ($c === '' || isset($done[(int)$row['file_id']])) {
 					continue;   // a small index: the runs overlap
@@ -1390,7 +1394,6 @@ class IndexStore {
 				$packed += strlen((string)gzcompress($c, 6));
 				$seen++;
 			}
-			$rr->closeCursor();
 		}
 		$part('texts', ['entries' => $n, 'bytes' => $bytes, 'sample' => $seen, 'ratio' => $raw > 0 ? $packed / $raw : 1.0], microtime(true) - $t0);
 	}

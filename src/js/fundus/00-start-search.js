@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.24';
+	const VERSION = '1.2.6.25';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */

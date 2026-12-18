@@ -1405,10 +1405,13 @@ class Indexer {
 		$keep = ['jo' => 0, 'jo+' => 0];
 		$posts = 0;
 		$entries = 0;
-		$top = $this->store->maxFileId();
+		// spread by position in the index, not by file id (1.2.6.25: mails sit far above the files' ids, so
+		// most runs found nothing – 200 files instead of 5 000)
+		$this->store->forgetSample();
+		$n = $this->store->countDocs();
 		$done = [];
-		for ($i = 0; $i < $runs && $top > 0; $i++) {
-			foreach ($this->store->docsFrom((int)floor($top * $i / $runs), $per) as $d) {
+		for ($i = 0; $i < $runs && $n > 0; $i++) {
+			foreach ($this->store->docsAt((int)floor($n * $i / $runs), $per) as $d) {
 				$id = (int)$d['file_id'];
 				if (isset($done[$id])) {
 					continue;
@@ -1441,8 +1444,8 @@ class Indexer {
 					if (!isset($seen[$t])) {
 						$seen[$t] = true;
 						$kinds[$k][1]++;
-						if (count($examples[$k] ?? []) < 4) {
-							$examples[$k][] = $c;
+						if (count($examples[$k] ?? []) < 4 && !in_array($c, $examples[$k] ?? [], true)) {
+							$examples[$k][] = mb_strlen($c, 'UTF-8') > 40 ? mb_substr($c, 0, 39, 'UTF-8') . '…' : $c;
 						}
 					}
 					$origin[isset($names[$t]) ? 'name' : 'text']++;
@@ -1460,6 +1463,8 @@ class Indexer {
 	/** The kind of a number sequence as written (1.2.6.24, measurement only). */
 	public static function sequenceKind(string $c): string {
 		return match (true) {
+			str_contains($c, '@') => 'e-mail address',
+			(bool)preg_match('~://|^www\.|\.(html?|php|aspx?|jsp)\b|[?&#=]~', $c) => 'web address (URL)',
 			(bool)preg_match('/^0x[0-9a-f_]+$/', $c),
 			(bool)preg_match('/^(?=.*[a-f])(?=.*\d)[0-9a-f]{2,}(?:[-:_][0-9a-f]{2,}){2,}$/', $c) => 'hex, UUID, MAC',
 			(bool)preg_match('/^-?\d{1,3}\.\d{3,}[,;]-?\d{1,3}\.\d{3,}$/', $c) => 'coordinates',

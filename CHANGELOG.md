@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.25 — 2026-12-18
+
+- occ fundus:status --space: the samples (stored texts, kinds of sequences) were far too small – 122 and 200 files instead of ~2 000 and ~5 000 (Jo's run): the starting points were spread over the range of file ids, and the mails' ids lie far above the files'. Now spread by position in the index (all ids read once, the runs start at every n-th). Kinds of sequences: e-mail addresses and web addresses (URL) are kinds of their own (they had counted as "codes" and "with _"); examples without repeats, long ones shortened.
+- Server check space_report.php (6).
+
 ## 1.2.6.24 — 2026-12-18
 
 - occ fundus:status --space, part 4 "Kinds of sequences" (Jo: "the more we know before building, the better"): on a sample of ~5 000 files spread over the index, through the same rules as indexing, the sequence terms are sorted by the kind of number they come from – version/IP (1.2.3), date, time/timestamp, amount, coordinates, hex/UUID/MAC, with "_" (names), letters and digits (codes), two numbers, other figures – with their share of the postings and terms, ≈ MB projected onto the figures of part 1, and examples. Also: how many come from names/paths/titles/tags and how many from the text, and what would stay and be saved under Jo's proposed rule ("1.1.1" with at least two dots, or number_number/letter) and under the same plus "img_1234" and "2026-12-17". The terms themselves no longer show the punctuation ("12,50" and "12:50" are both "12_50"), hence the sample. Changes nothing.
