@@ -1501,15 +1501,16 @@ class IndexStore {
 	/**
 	 * Document type and sender of one entry (1.2.6.37). A row set by hand (manual) is kept; a row with
 	 * nothing found is not written (no row = nothing known).
-	 * @param array{0:string,1:string} $cls
+	 * @param array{0:string,1:string,2?:string} $cls type, sender, area (1.2.6.38)
 	 */
 	public function saveClass(int $fileId, array $cls): void {
+		$cls[2] ??= '';
 		try {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 				->andWhere($qb->expr()->eq('manual', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
 			$qb->executeStatement();
-			if ($cls[0] === '' && $cls[1] === '') {
+			if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '') {
 				return;
 			}
 			// a row left: set by hand – it stays (no failing insert: PostgreSQL would end the transaction)
@@ -1526,6 +1527,7 @@ class IndexStore {
 				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
 				'doctype' => $qb->createNamedParameter($cls[0]),
 				'sender' => $qb->createNamedParameter($cls[1]),
+				'area' => $qb->createNamedParameter($cls[2]),
 			])->executeStatement();
 		} catch (\Throwable $e) {
 			// set by hand (manual) – it stays; or the table is not there yet (before the update ran)
@@ -1533,14 +1535,14 @@ class IndexStore {
 	}
 
 	/**
-	 * Type and sender of entries (1.2.6.37).
-	 * @return array<int,array{0:string,1:string}>
+	 * Type, sender and area of entries (1.2.6.37, area 1.2.6.38).
+	 * @return array<int,array{0:string,1:string,2:string}>
 	 */
 	public function classesOf(array $ids): array {
 		$out = [];
 		foreach (array_chunk(array_values(array_unique(array_map('intval', $ids))), self::CHUNK) as $chunk) {
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'doctype', 'sender')->from('fundus_class')
+			$qb->select('file_id', 'doctype', 'sender', 'area')->from('fundus_class')
 				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			try {
 				$r = $qb->executeQuery();
@@ -1548,7 +1550,7 @@ class IndexStore {
 				return [];
 			}
 			while (($row = $r->fetch()) !== false) {
-				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender']];
+				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender'], (string)($row['area'] ?? '')];
 			}
 			$r->closeCursor();
 		}
@@ -1559,11 +1561,14 @@ class IndexStore {
 	 * Entries of these types and/or this sender (art:, von:; 1.2.6.37), newest first.
 	 * @return array<int,int> file id → mtime
 	 */
-	public function classIds(array $types, string $sender, int $limit): array {
+	public function classIds(array $types, string $sender, int $limit, array $areas = []): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('c.file_id', 'd.mtime')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id');
 		if ($types !== []) {
 			$qb->andWhere($qb->expr()->in('c.doctype', $qb->createNamedParameter(array_values($types), IQueryBuilder::PARAM_STR_ARRAY)));
+		}
+		if ($areas !== []) {
+			$qb->andWhere($qb->expr()->in('c.area', $qb->createNamedParameter(array_values($areas), IQueryBuilder::PARAM_STR_ARRAY)));
 		}
 		if ($sender !== '') {
 			$qb->andWhere($qb->expr()->iLike('c.sender', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($sender) . '%')));
@@ -1588,10 +1593,11 @@ class IndexStore {
 	 * @return int|null entries done; null = all are done
 	 */
 	public function fillClasses(float $deadline): ?int {
-		if ($this->config->getAppValue('fundus', 'class_rule', '') !== DocTypes::RULE) {
+		// the rules and the admin's list (1.2.6.38): a change – all anew
+		if ($this->config->getAppValue('fundus', 'class_rule', '') !== self::classRule()) {
 			$this->config->deleteAppValue('fundus', 'class_last');
 			$this->config->deleteAppValue('fundus', 'class_done');
-			$this->config->setAppValue('fundus', 'class_rule', DocTypes::RULE);
+			$this->config->setAppValue('fundus', 'class_rule', self::classRule());
 		}
 		if ($this->config->getAppValue('fundus', 'class_done', '') === '1') {
 			return null;
@@ -1600,7 +1606,7 @@ class IndexStore {
 		$done = 0;
 		while (microtime(true) < $deadline) {
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
+			$qb->select('file_id', 'path', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
 				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
 				->orderBy('file_id')->setMaxResults(300);
 			$r = $qb->executeQuery();
@@ -1627,9 +1633,18 @@ class IndexStore {
 		return $done;
 	}
 
+	/** The version of the recognition: the rules and the admin's list of types and areas (1.2.6.38). */
+	public static function classRule(): string {
+		return DocTypes::RULE . '-' . DocRules::fingerprint(DocRules::current());
+	}
+
 	/** Entries still without type and sender (1.2.6.37; 0 once all are done – for the progress display). */
 	public function classesLeft(?string $owner): int {
-		if ($this->config->getAppValue('fundus', 'class_done', '') === '1' && $this->config->getAppValue('fundus', 'class_rule', '') === DocTypes::RULE) {
+		$rule = $this->config->getAppValue('fundus', 'class_rule', '');
+		if ($rule !== self::classRule()) {
+			return $this->countEntries($owner);   // a new list: all anew (fillClasses starts over at its next run)
+		}
+		if ($this->config->getAppValue('fundus', 'class_done', '') === '1') {
 			return 0;
 		}
 		$qb = $this->db->getQueryBuilder();
@@ -1651,13 +1666,21 @@ class IndexStore {
 	public function classSummary(int $senders = 8): array {
 		$out = [];
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('doctype', 'sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class')->groupBy('doctype', 'sender');
+		$qb->select('doctype', 'sender', 'area')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class')->groupBy('doctype', 'sender', 'area');
 		$r = $qb->executeQuery();
 		while (($row = $r->fetch()) !== false) {
 			$t = (string)$row['doctype'];
 			$out[$t]['n'] = ($out[$t]['n'] ?? 0) + (int)$row['n'];
 			if ((string)$row['sender'] !== '') {
-				$out[$t]['senders'][(string)$row['sender']] = (int)$row['n'];
+				$out[$t]['senders'][(string)$row['sender']] = ($out[$t]['senders'][(string)$row['sender']] ?? 0) + (int)$row['n'];
+			}
+			// areas (1.2.6.38): under the key "@<area>"
+			if ((string)($row['area'] ?? '') !== '') {
+				$a = '@' . $row['area'];
+				$out[$a]['n'] = ($out[$a]['n'] ?? 0) + (int)$row['n'];
+				if ((string)$row['sender'] !== '') {
+					$out[$a]['senders'][(string)$row['sender']] = ($out[$a]['senders'][(string)$row['sender']] ?? 0) + (int)$row['n'];
+				}
 			}
 		}
 		$r->closeCursor();

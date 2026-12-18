@@ -66,10 +66,12 @@ In English or German:
 
 ### Document types and senders
 
-While reading, Fundus recognises what a document is and who sent it, and shows it in the list as a label, e.g. “Invoice · Apple”. Types: invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, letter. It judges by the head of the document (name, title, first page), the sender by the letterhead (a company with GmbH, Ltd., Inc. …, a web address) or the mail.
+While reading, Fundus recognises what a document is and who sent it, and shows it in the list as a label, e.g. “Invoice · Apple”. Types: invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, statement of charges, budget plan, minutes, invitation, letter. Areas: property management, craftsmen, health, aviation, car, taxes, bank. The administrator keeps the list in the administration settings → Fundus: rename, add words, switch off, add own types and areas; an area can be given senders and folders (what lies in /WEG belongs to the property management). It judges by the head of the document (name, title, first page), the sender by the letterhead (a company with GmbH, Ltd., Inc. …, a web address) or the mail.
 
 | *invoice apple* | A document type among the search words: its documents first, those from the named sender at the very top – then everything else with the words |
 |---|---|
+| *invoice craftsmen* | Type and area among the search words: craftsmen's invoices first |
+| *area:craftsmen* | only this area (also *bereich:*) |
 | *type:invoice*, *from:apple* | only this document type or only this sender (also *art:*, *von:*); without other words: all of them, newest first |
 
 For documents read before, Fundus catches up in the background (“Recognizing document types” in the progress display). Overview for the administrator: *occ fundus:status --types*.

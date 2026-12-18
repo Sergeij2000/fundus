@@ -1295,6 +1295,7 @@
 			["after:2025  before:2025-06", "Period (date of change), instead of the filter – also nach:, vor:"],
 			["invoice apple", "A document type among the words: its entries first, from that sender before them"],
 			["type:invoice  from:apple", "Only this document type, only this sender – also art:, von:"],
+			["area:craftsmen invoice", "Only this area (property management, craftsmen …) – also bereich:"],
 		];
 		return {
 			attach(input, row, tr, cls) {
@@ -1434,17 +1435,25 @@
 	window.FundusDocType = (function () {
 		const LABELS = { reminder: 'Payment reminder', invoice: 'Invoice', offer: 'Offer', payslip: 'Payslip', statement: 'Bank statement',
 			boarding: 'Boarding pass', flight: 'Flight documents', travel: 'Travel documents', lab: 'Lab report', medical: "Doctor's letter",
-			insurance: 'Insurance', contract: 'Contract', notice: 'Official notice', delivery: 'Delivery note', manual: 'Manual', letter: 'Letter' };
+			insurance: 'Insurance', contract: 'Contract', notice: 'Official notice', delivery: 'Delivery note', manual: 'Manual', letter: 'Letter',
+			budget: 'Budget plan', settlement: 'Statement of charges', minutes: 'Minutes', invitation: 'Invitation' };
+		// areas (1.2.6.38): what an entry belongs to
+		const AREAS = { property: 'Property management', craft: 'Craftsmen', health: 'Health', aviation: 'Aviation', car: 'Car', tax: 'Taxes', bank: 'Bank' };
 		return {
 			label: (type, tr) => (LABELS[type] ? tr(LABELS[type]) : ''),
-			/** Puts the label at the start of the hit's line (meta); nothing for an entry without a type. */
+			/**
+			 * Puts the label at the start of the hit's line (meta): type · area · sender – the admin's names where
+			 * given (doctypeName, areaName); nothing for an entry without type and area.
+			 */
 			mark(meta, h, tr) {
-				if (!h || !h.doctype || !LABELS[h.doctype]) {
+				const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
+				const area = h && h.area ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '';
+				if (!type && !area) {
 					return;
 				}
 				const b = document.createElement('span');
 				b.className = 'fx-ocr-badge fx-doctype';
-				b.textContent = tr(LABELS[h.doctype]) + (h.sender && !h.mail ? ' · ' + h.sender : '');
+				b.textContent = [type, area, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
 				meta.insertBefore(document.createTextNode(' '), meta.firstChild);
 				meta.insertBefore(b, meta.firstChild);
 			},

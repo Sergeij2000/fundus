@@ -652,6 +652,17 @@ class ApiController extends Controller {
 		}
 	}
 
+	/** Document types and areas (Administration settings → Fundus, 1.2.6.38): the list. Admins only. */
+	public function getDocRules(): JSONResponse {
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load());
+	}
+
+	/** Saves the list; every entry is then recognised anew in the background (IndexStore::fillClasses). Admins only. */
+	public function setDocRules(): JSONResponse {
+		$p = $this->request->getParams();
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->save(['types' => $p['types'] ?? [], 'areas' => $p['areas'] ?? []]));
+	}
+
 	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */
 	public function setOcr(): JSONResponse {
 		try {

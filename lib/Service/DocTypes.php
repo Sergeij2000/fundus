@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '1';
+	public const RULE = '2';   // 2: areas, the property-management types, the admin's list (1.2.6.38)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -52,6 +52,11 @@ class DocTypes {
 		'contract' => ['/\b(vertrag|vertragsnummer|mietvertrag|arbeitsvertrag|kaufvertrag|dienstvertrag|vereinbarung|contract|agreement)\b/u', 4, 2, 0],
 		'notice' => ['/\b(bescheid|steuerbescheid|einkommensteuerbescheid|bußgeldbescheid|festsetzung|finanzamt|rechtsbehelfsbelehrung)\b/u', 4, 3, 0],
 		'delivery' => ['/\b(lieferschein|delivery note|packing slip|packliste)\b/u', 5, 4, 0],
+		// property management (1.2.6.38, Jo)
+		'budget' => ['/\b(wirtschaftsplan|gesamtwirtschaftsplan|einzelwirtschaftsplan|wirtschaftsplanentwurf)\b/u', 5, 3, 0],
+		'settlement' => ['/\b(nebenkostenabrechnung|betriebskostenabrechnung|hausgeldabrechnung|heizkostenabrechnung|jahresabrechnung|einzelabrechnung|gesamtabrechnung|abrechnung)\b/u', 4, 3, 0],
+		'minutes' => ['/\b(protokoll|niederschrift|beschlussprotokoll|versammlungsprotokoll|sitzungsprotokoll|beschluss-sammlung|beschlusssammlung)\b/u', 4, 3, 0],
+		'invitation' => ['/\b(einladung|tagesordnung|invitation)\b/u', 4, 3, 0],
 		'manual' => ['/\b(bedienungsanleitung|benutzerhandbuch|handbuch|gebrauchsanweisung|betriebsanleitung|installationsanleitung|montageanleitung|user manual|user guide|owner.s manual|operating instructions|quick start guide|manual)\b/u', 5, 3, 0],
 	];
 
@@ -62,26 +67,73 @@ class DocTypes {
 	private const NO_SENDER = ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo',
 		'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton', 'example', 'w3', 'schema', 'adobe', 'microsoft'];
 
-	/** The words of a query that name a type: type => the words. */
-	public static function typeWords(array $words): array {
+	/** German names of the built-in areas – words that name them in a query (1.2.6.38) */
+	private const AREA_NAMES_DE = ['property' => 'hausverwaltung', 'craft' => 'handwerker', 'health' => 'gesundheit', 'aviation' => 'fliegerei',
+		'car' => 'auto', 'tax' => 'steuer', 'bank' => 'bank'];
+
+	/** The words of a query that name a type: type => the words (the admin's list: its words and names). */
+	public static function typeWords(array $words, ?array $rules = null): array {
+		$rules ??= DocRules::current();
 		$out = [];
 		foreach ($words as $w) {
 			$w = mb_strtolower((string)$w, 'UTF-8');
-			foreach (self::TYPES as $type => [, $syn]) {
-				if (in_array($w, $syn, true)) {
-					$out[$type][] = $w;
+			foreach ($rules['types'] as $e) {
+				if (!$e['off'] && (in_array($w, $e['words'], true) || ($e['name'] !== '' && $w === mb_strtolower($e['name'], 'UTF-8')))) {
+					$out[$e['id']][] = $w;
 				}
 			}
 		}
 		return $out;
 	}
 
+	/** The words of a query that name an area: area => the words (its name, German or English, or the admin's). */
+	public static function areaWords(array $words, ?array $rules = null): array {
+		$rules ??= DocRules::current();
+		$out = [];
+		foreach ($words as $w) {
+			$w = mb_strtolower((string)$w, 'UTF-8');
+			foreach ($rules['areas'] as $e) {
+				if (!$e['off'] && in_array($w, self::areaNames($e), true)) {
+					$out[$e['id']][] = $w;
+				}
+			}
+		}
+		return $out;
+	}
+
+	private static function areaNames(array $e): array {
+		$n = [];
+		if ($e['name'] !== '') {
+			$n[] = mb_strtolower($e['name'], 'UTF-8');
+		}
+		if (isset(DocRules::AREAS[$e['id']])) {
+			$n[] = mb_strtolower(DocRules::AREAS[$e['id']][0], 'UTF-8');
+			$n[] = self::AREA_NAMES_DE[$e['id']] ?? '';
+		}
+		return array_filter($n);
+	}
+
 	/** The type named by a word of art:… (also the English key and the label). */
-	public static function typeOf(string $w): ?string {
+	public static function typeOf(string $w, ?array $rules = null): ?string {
 		$w = mb_strtolower(trim($w), 'UTF-8');
-		foreach (self::TYPES as $type => [$label, $syn]) {
-			if ($w === $type || $w === mb_strtolower($label, 'UTF-8') || in_array($w, $syn, true)) {
-				return $type;
+		$rules ??= DocRules::current();
+		foreach ($rules['types'] as $e) {
+			$label = DocRules::builtinTypes()[$e['id']][0] ?? '';
+			if (!$e['off'] && ($w === $e['id'] || $w === mb_strtolower($label, 'UTF-8') || in_array($w, $e['words'], true)
+				|| ($e['name'] !== '' && $w === mb_strtolower($e['name'], 'UTF-8')))) {
+				return $e['id'];
+			}
+		}
+		return null;
+	}
+
+	/** The area named after bereich:… */
+	public static function areaOf(string $w, ?array $rules = null): ?string {
+		$w = mb_strtolower(trim($w), 'UTF-8');
+		$rules ??= DocRules::current();
+		foreach ($rules['areas'] as $e) {
+			if (!$e['off'] && ($w === $e['id'] || in_array($w, self::areaNames($e), true))) {
+				return $e['id'];
 			}
 		}
 		return null;
@@ -90,27 +142,89 @@ class DocTypes {
 	/**
 	 * What a document is and who sent it.
 	 * $d: name, title, mimetype, kind, note (a mail's sender); $text: its stored text.
-	 * @return array{0:string,1:string} [type or '', sender or '']
+	 * @return array{0:string,1:string,2:string} [type or '', sender or '', area or '']
 	 */
-	public static function classify(array $d, string $text): array {
+	public static function classify(array $d, string $text, ?array $rules = null): array {
+		$rules ??= DocRules::current();
 		$kind = (string)($d['kind'] ?? '');
 		$mime = (string)($d['mimetype'] ?? '');
 		$isMail = $kind === MailService::KIND;
 		// only what has a text to judge: documents and mails, no pictures, music, films, program files
 		if (mb_strlen(trim($text), 'UTF-8') < 40 || preg_match('#^(audio|video)/#', $mime) || in_array($kind, ['code'], true)) {
-			return ['', ''];
+			return ['', '', ''];
 		}
 		$name = (string)($d['name'] ?? '');
 		$top = mb_strtolower(preg_replace('/[_\-.]+/u', ' ', pathinfo($name, PATHINFO_FILENAME)) . ' ' . (string)($d['title'] ?? ''), 'UTF-8');
 		$head = mb_substr($text, 0, 2500, 'UTF-8');
 		$headL = mb_strtolower($head, 'UTF-8');
-		$type = self::typeFrom($top, $headL, $text, $isMail);
-		$sender = $isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head);
-		return [$type, mb_substr($sender, 0, 80, 'UTF-8')];
+		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
+		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
+		$area = self::areaFrom((string)($d['path'] ?? ''), $sender, $top, $headL, $rules);
+		return [$type, $sender, $area];
 	}
 
-	private static function typeFrom(string $top, string $headL, string $text, bool $isMail): string {
+	/** A regex for words: short ones whole, longer ones also as the start of a word ("hausgeld" in "hausgeldabrechnung"). */
+	private static function wordsRegex(array $words): ?string {
+		$parts = [];
+		foreach ($words as $w) {
+			$w = trim((string)$w);
+			if ($w !== '') {
+				$parts[] = preg_quote($w, '/') . (mb_strlen($w, 'UTF-8') <= 4 ? '\b' : '');
+			}
+		}
+		return $parts === [] ? null : '/\b(' . implode('|', $parts) . ')/u';
+	}
+
+	/**
+	 * The area (1.2.6.38): a folder of it (sure), one of its senders, else its words – in the name or title 3,
+	 * each different one in the head 1; at least 2 (two different words of it in the head).
+	 */
+	private static function areaFrom(string $path, string $sender, string $top, string $headL, array $rules): string {
+		$best = '';
+		$bestScore = 1;
+		$pathL = mb_strtolower($path, 'UTF-8');
+		$senderL = mb_strtolower($sender, 'UTF-8');
+		foreach ($rules['areas'] as $e) {
+			if ($e['off']) {
+				continue;
+			}
+			$s = 0;
+			foreach ($e['folders'] ?? [] as $f) {
+				$f = mb_strtolower(rtrim($f, '/'), 'UTF-8');
+				if ($f !== '' && ($pathL === $f || str_starts_with($pathL, $f . '/'))) {
+					$s += 20;
+				}
+			}
+			foreach ($e['senders'] ?? [] as $x) {
+				if ($senderL !== '' && str_contains($senderL, mb_strtolower($x, 'UTF-8'))) {
+					$s += 10;
+				}
+			}
+			$re = self::wordsRegex($e['words']);
+			if ($re !== null) {
+				if (preg_match($re, $top)) {
+					$s += 3;
+				}
+				if (preg_match_all($re, $headL, $m)) {
+					$s += min(4, count(array_unique($m[1])));
+				}
+			}
+			if ($s > $bestScore) {
+				$best = $e['id'];
+				$bestScore = $s;
+			}
+		}
+		return $best;
+	}
+
+	private static function typeFrom(string $top, string $headL, string $text, bool $isMail, array $rules): string {
 		$score = [];
+		$on = [];
+		foreach ($rules['types'] as $e) {
+			if (!$e['off']) {
+				$on[$e['id']] = $e;
+			}
+		}
 		foreach (self::RULES as $type => [$re, $wTop, $wHead]) {
 			$s = 0;
 			if (preg_match($re, $top)) {
@@ -122,6 +236,31 @@ class DocTypes {
 			}
 			$score[$type] = $s;
 		}
+		// the admin's words: own types, and words added to a built-in one (its own words only name it in a query)
+		$builtin = DocRules::builtinTypes();
+		foreach ($on as $id => $e) {
+			$extra = array_diff($e['words'], $builtin[$id][1] ?? []);
+			$re = self::wordsRegex($extra);
+			if ($re === null) {
+				continue;
+			}
+			$s = $score[$id] ?? 0;
+			if (preg_match($re, $top)) {
+				$s += 4;
+			}
+			$n = preg_match_all($re, $headL);
+			if ($n > 0) {
+				$s += 3 + min(2, $n - 1);
+			}
+			$score[$id] = $s;
+		}
+		// switched off: not chosen
+		foreach (array_keys($score) as $id) {
+			if (!isset($on[$id])) {
+				unset($score[$id]);
+			}
+		}
+		$score += array_fill_keys(['invoice', 'boarding', 'lab', 'manual', 'offer', 'contract', 'insurance', 'notice'], 0);
 		// an invoice shows its money: a total, tax, an amount
 		if ($score['invoice'] > 0 && preg_match('/\b(mwst|ust|umsatzsteuer|mehrwertsteuer|vat|netto|brutto|gesamtbetrag|endbetrag|zu zahlen|total|summe)\b/u', $headL)
 			&& preg_match('/\d[\d.]*,\d{2}\b|\d[\d,]*\.\d{2}\b/u', $headL)) {
@@ -152,12 +291,12 @@ class DocTypes {
 		$best = '';
 		$top = 3;
 		foreach ($score as $type => $s) {
-			if ($s > $top) {
+			if ($s > $top && isset($on[$type])) {
 				$best = $type;
 				$top = $s;
 			}
 		}
-		if ($best === '' && !$isMail && preg_match('/\b(sehr geehrte|sehr geehrter|mit freundlichen grüßen|mit freundlichem gruß|dear (sir|madam|mr|mrs|ms))\b/u', $headL)) {
+		if ($best === '' && !$isMail && isset($on['letter']) && preg_match('/\b(sehr geehrte|sehr geehrter|mit freundlichen grüßen|mit freundlichem gruß|dear (sir|madam|mr|mrs|ms))\b/u', $headL)) {
 			$best = 'letter';
 		}
 		return $best;

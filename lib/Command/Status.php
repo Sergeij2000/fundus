@@ -180,18 +180,33 @@ class Status extends Command {
 		if ($left > 0) {
 			$output->writeln('Still recognising: ' . number_format($left) . ' entries left – the numbers grow until it is done.');
 		}
-		$labels = array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocTypes::TYPES);
-		foreach ($this->store->classSummary(10) as $type => $o) {
-			$output->writeln(sprintf('%-18s %9s', $type === '' ? '(sender only)' : ($labels[$type] ?? $type), number_format($o['n'])));
-			$parts = [];
-			foreach ($o['senders'] as $name => $n) {
-				$parts[] = $name . ' ' . number_format($n);
-			}
-			if ($parts !== []) {
-				$output->writeln('    ' . implode(', ', $parts));
+		$rules = \OCA\Fundus\Service\DocRules::current();
+		$sum = $this->store->classSummary(10);
+		foreach ([false, true] as $areas) {
+			$output->writeln($areas ? 'Areas:' : 'Document types:');
+			foreach ($sum as $key => $o) {
+				$isArea = str_starts_with((string)$key, '@');
+				if ($isArea !== $areas) {
+					continue;
+				}
+				$id = $isArea ? substr((string)$key, 1) : (string)$key;
+				$name = $id === '' ? '(sender only)' : \OCA\Fundus\Service\DocRules::label($rules, $isArea ? 'areas' : 'types', $id)[0];
+				$this->typeLine($output, $name, $o);
 			}
 		}
 		return 0;
+	}
+
+	/** One type or area with its count and its most frequent senders. */
+	private function typeLine(OutputInterface $output, string $name, array $o): void {
+		$output->writeln(sprintf('  %-22s %9s', $name, number_format($o['n'])));
+		$parts = [];
+		foreach ($o['senders'] as $sender => $n) {
+			$parts[] = $sender . ' ' . number_format($n);
+		}
+		if ($parts !== []) {
+			$output->writeln('      ' . implode(', ', $parts));
+		}
 	}
 
 	/** occ fundus:status --space (1.2.6.22): where the index space goes, part by part as it is measured. */

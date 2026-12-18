@@ -125,3 +125,18 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fundus-space::before { content: '⚠ '; }
 .fundus-space.fundus-space-critical { background: var(--color-error, #c0392b); color: #fff; }
 .fundus-space[hidden] { display: none; }
+
+/* document types and areas (1.2.6.38): one card per entry – name and switch, words, for areas senders and folders */
+#fundus-docrules h4 { margin: 14px 0 6px; font-weight: 600; }
+.fundus-dr-list { display: flex; flex-direction: column; gap: 8px; max-width: 900px; }
+.fundus-dr-row { border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px); padding: 8px 12px; display: grid; gap: 6px;
+	grid-template-columns: 1fr 1fr; }
+.fundus-dr-row.fundus-dr-off { opacity: .55; }
+.fundus-dr-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fundus-dr-field { display: flex; flex-direction: column; gap: 2px; font-size: .92em; color: var(--color-text-maxcontrast, #767676); }
+.fundus-dr-field input, .fundus-dr-field textarea { color: var(--color-main-text, #222); width: 100%; box-sizing: border-box; margin: 0; }
+.fundus-dr-wide { grid-column: 1 / -1; }
+.fundus-dr-name { flex: 1; min-width: 200px; flex-direction: row; align-items: center; gap: 8px; }
+.fundus-dr-name span { flex: none; }
+.fundus-dr-del { margin-left: auto; }
+@media (max-width: 640px) { .fundus-dr-row { grid-template-columns: 1fr; } }

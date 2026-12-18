@@ -22,6 +22,7 @@ namespace OCA\Fundus\Service;
  *   after:/nach:, before:/vor:   period (2025, 2025-06, 2025-06-15; date of change)
  *   art:rechnung, typ:invoice     a document type (1.2.6.37, DocTypes) – other words after art:/typ: stay file kinds
  *   von:/from:/absender:         the sender (1.2.6.37)
+ *   bereich:/area:               an area: hausverwaltung, handwerker … (1.2.6.38, DocRules)
  *
  * The expression is turned into alternatives (OR of ANDs), each a list of conditions with a
  * "not" mark. Plain input (words, phrases, wildcards only) stays as before: 'advanced' false.
@@ -41,6 +42,7 @@ class QueryParser {
 		'after' => 'after', 'nach' => 'after', 'seit' => 'after', 'ab' => 'after',
 		'before' => 'before', 'vor' => 'before', 'bis' => 'before',
 		'von' => 'sender', 'from' => 'sender', 'absender' => 'sender', 'sender' => 'sender',
+		'bereich' => 'area', 'area' => 'area',
 	];
 	/** Words for the kinds of Fundus (filter "Art"); anything else after ext: is a file ending */
 	private const KINDS = [
@@ -242,6 +244,13 @@ class QueryParser {
 				} else {
 					$this->over['ext'][] = $x;
 				}
+			}
+			return;
+		}
+		if ($f === 'area') {
+			$a = DocTypes::areaOf($v);
+			if ($a !== null) {
+				$this->over['areas'][] = $a;   // 1.2.6.38
 			}
 			return;
 		}

@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.38 — 2026-12-18
+
+- Areas besides document types (Jo: "Hausverwaltung" and "Handwerker" were missing – they say what a document belongs to, not what it is): each entry gets type, area and sender, the label reads "Invoice · Craftsmen · Elektro Schulz". Built-in areas: property management, craftsmen, health, aviation, car, taxes, bank – recognised by a folder of the area (surest), one of its senders, or two of its words in the head (one in the name or title). No words of every invoice's foot (tax number, bank, IBAN).
+- New types for the property management: statement of charges (Abrechnung: Hausgeld, Nebenkosten, Jahresabrechnung), budget plan (Wirtschaftsplan), minutes (Protokoll), invitation (Einladung).
+- Administration settings → Fundus → "Document types and areas": the list, saved at once – built-in entries renamed, given words or switched off; own types and areas added and removed; areas with senders and folders. A change makes Fundus recognise all documents anew in the background (rule number + fingerprint of the list). DocRules, API /api/admin/docrules (admins only).
+- Search: an area among the words ("rechnung handwerker", "hausverwaltung") puts its entries first (× 4), a type or area alone lists all its entries; bereich:/area: asks for an area outright. occ fundus:status --types lists areas too.
+- fundus_class gets the column area (migration). Help (de/en). Server check doc_types.php (41); browser checks admin_docrules.js (new), doctype_badge.js, touch_search_close.js run.
+
 ## 1.2.6.37 — 2026-12-18
 
 - Document types and senders (Jo: "Rechnung Apple" found every document holding both words, such as the AppleCare terms with 312 × "Apple" and one "Rechnung"): while reading, Fundus judges what a document is by its head (name, title, first page) – invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, letter – and who sent it (a company with its legal form in the letterhead, a web or mail domain, a mail's sender). Fixed rules (DocTypes), no outside service; an embedded ZUGFeRD/XRechnung makes an invoice sure; mails only get the clear kinds (no "offer" from newsletters). New table fundus_class; a type set by hand will stay (for the next step: correcting in the properties).

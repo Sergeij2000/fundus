@@ -354,6 +354,139 @@
 			}, 30000);
 		}
 		draw();
+		docRules(post, msg, t);
+	}
+
+	/*
+	 * Document types and areas (1.2.6.38, Jo): the list, editable – built-in entries renamed, given words or
+	 * switched off; own ones added and removed. Each change is saved at once, like the rest of this page.
+	 */
+	function docRules(post, msg, t) {
+		const box = document.getElementById('fundus-docrules');
+		if (!box) {
+			return;
+		}
+		let rules;
+		let labels;
+		try {
+			rules = JSON.parse(box.dataset.rules);
+			labels = JSON.parse(box.dataset.labels);
+		} catch (e) {
+			return;
+		}
+		const list = (v) => (v || []).join(', ');
+		const split = (v) => String(v || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+		let timer = 0;
+		const save = () => {
+			clearTimeout(timer);
+			timer = setTimeout(async () => {
+				msg.textContent = t('Saving …');
+				try {
+					const r = await post('docrules', rules);
+					if (!r.ok) {
+						throw new Error(String(r.status));
+					}
+					rules = await r.json();
+					draw();
+					msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
+				} catch (e) {
+					msg.textContent = t('Could not be saved.');
+				}
+			}, 400);
+		};
+		const field = (cls, label, value, onChange, wide, hint) => {
+			const w = document.createElement('label');
+			w.className = 'fundus-dr-field ' + cls + (wide ? ' fundus-dr-wide' : '');
+			const s = document.createElement('span');
+			s.textContent = label;
+			const i = document.createElement(wide ? 'textarea' : 'input');
+			if (!wide) {
+				i.type = 'text';
+			} else {
+				i.rows = Math.min(6, Math.ceil(String(value).length / 100) + 1);   // all words in view
+			}
+			i.value = value;
+			if (hint) {
+				i.placeholder = hint;
+			}
+			i.spellcheck = false;
+			i.addEventListener('change', () => onChange(i.value));
+			w.append(s, i);
+			return w;
+		};
+		function row(kind, e) {
+			const r = document.createElement('div');
+			r.className = 'fundus-dr-row' + (e.off ? ' fundus-dr-off' : '');
+			const head = document.createElement('div');
+			head.className = 'fundus-dr-head';
+			const on = document.createElement('input');
+			on.type = 'checkbox';
+			on.className = 'checkbox';
+			on.id = 'fundus-dr-' + kind + '-' + e.id;
+			on.checked = !e.off;
+			on.addEventListener('change', () => {
+				e.off = !on.checked;
+				r.classList.toggle('fundus-dr-off', e.off);
+				save();
+			});
+			const onL = document.createElement('label');
+			onL.htmlFor = on.id;
+			onL.textContent = t('active');
+			const def = e.builtin ? t(labels[kind][e.id] || e.id) : '';
+			const name = field('fundus-dr-name', t('Name'), e.name || def, (v) => {
+				e.name = v.trim() === def ? '' : v.trim();   // the built-in name stays translatable
+				save();
+			});
+			head.append(on, onL, name);
+			if (!e.builtin) {
+				const del = document.createElement('button');
+				del.type = 'button';
+				del.className = 'fundus-dr-del';
+				del.textContent = t('Remove');
+				del.addEventListener('click', () => {
+					rules[kind] = rules[kind].filter((x) => x !== e);
+					draw();
+					save();
+				});
+				head.append(del);
+			}
+			r.append(head, field('fundus-dr-words', t('Words'), list(e.words), (v) => {
+				e.words = split(v).map((x) => x.toLowerCase());
+				save();
+			}, true));
+			if (kind === 'areas') {
+				r.append(field('fundus-dr-senders', t('Senders'), list(e.senders), (v) => {
+					e.senders = split(v);
+					save();
+				}, false, t('Company names, separated by commas')), field('fundus-dr-folders', t('Folders'), list(e.folders), (v) => {
+					e.folders = split(v);
+					save();
+				}, false, t('e.g. /House/Craftsmen')));
+			}
+			return r;
+		}
+		function draw() {
+			box.querySelectorAll('.fundus-dr-list').forEach((l) => {
+				const kind = l.dataset.kind;
+				l.textContent = '';
+				(rules[kind] || []).forEach((e) => l.append(row(kind, e)));
+			});
+		}
+		box.querySelectorAll('.fundus-dr-add').forEach((b) => b.addEventListener('click', () => {
+			const kind = b.dataset.kind;
+			const e = { id: '', name: '', words: [], off: false, builtin: false };
+			if (kind === 'areas') {
+				e.senders = [];
+				e.folders = [];
+			}
+			rules[kind].push(e);
+			draw();
+			// the new row's name field: type the name – saved when it is left (an entry without a name is not kept)
+			const rows = box.querySelectorAll('.fundus-dr-list[data-kind="' + kind + '"] .fundus-dr-row');
+			const inp = rows[rows.length - 1].querySelector('.fundus-dr-name input');
+			inp.focus();
+		}));
+		draw();
 	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', start);

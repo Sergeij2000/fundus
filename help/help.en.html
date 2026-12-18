@@ -58,9 +58,11 @@
 </table>
 <p><i>ext:</i>, <i>site:</i>, <i>after:</i> and <i>before:</i> take the place of kind, folder and period in the filter; above the list it then says “From the search field: …”.</p>
 <h3>Document types and senders</h3>
-<p>While reading, Fundus recognises what a document is and who sent it, and shows it in the list as a label, e.g. “Invoice · Apple”. Types: invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, letter. It judges by the head of the document (name, title, first page), the sender by the letterhead (a company with GmbH, Ltd., Inc. …, a web address) or the mail.</p>
+<p>While reading, Fundus recognises what a document is and who sent it, and shows it in the list as a label, e.g. “Invoice · Apple”. Types: invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, statement of charges, budget plan, minutes, invitation, letter. Areas: property management, craftsmen, health, aviation, car, taxes, bank. The administrator keeps the list in the administration settings → Fundus: rename, add words, switch off, add own types and areas; an area can be given senders and folders (what lies in /WEG belongs to the property management). It judges by the head of the document (name, title, first page), the sender by the letterhead (a company with GmbH, Ltd., Inc. …, a web address) or the mail.</p>
 <table>
 <tr><td><i>invoice apple</i></td><td>A document type among the search words: its documents first, those from the named sender at the very top – then everything else with the words</td></tr>
+<tr><td><i>invoice craftsmen</i></td><td>Type and area among the search words: craftsmen's invoices first</td></tr>
+<tr><td><i>area:craftsmen</i></td><td>only this area (also <i>bereich:</i>)</td></tr>
 <tr><td><i>type:invoice</i>, <i>from:apple</i></td><td>only this document type or only this sender (also <i>art:</i>, <i>von:</i>); without other words: all of them, newest first</td></tr>
 </table>
 <p>For documents read before, Fundus catches up in the background (“Recognizing document types” in the progress display). Overview for the administrator: <i>occ fundus:status --types</i>.</p>
