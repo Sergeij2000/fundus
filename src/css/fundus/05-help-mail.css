@@ -317,3 +317,6 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #fundus :is(input, textarea), .fundus-modal :is(input, textarea) { -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+
+/* document type and sender in the list (1.2.6.37): the framed look of "OCR", in the accent colour, one piece */
+#fundus .fx-doctype { font-size: .82em; color: var(--fa-gold, #b8952e); font-weight: 600; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: -.1em; }

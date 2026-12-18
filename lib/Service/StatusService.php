@@ -103,6 +103,10 @@ class StatusService {
 		$words = $opt !== null ? $opt + ['tidy' => true, 'opt' => true]
 			: ($tidy !== null ? $tidy + ['tidy' => true]
 			: ($left > 0 ? self::wordsProgress($this->store->countEntries($uid), $left) : null));
+		// then the document types (1.2.6.37), in the same row
+		if ($words === null && ($cl = $this->store->classesLeft($uid)) > 0) {
+			$words = self::wordsProgress($this->store->countEntries($uid), $cl) + ['cls' => true];
+		}
 		// reorganized after an update (1.2.6.32): the users are told, once and below the bar
 		$reorg = $this->store->reorganizing();
 		if ($words !== null && $reorg !== null) {

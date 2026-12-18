@@ -584,6 +584,9 @@
 		if (h.title && h.title !== h.name && h.type !== 'album') {
 			meta.textContent = h.name + ' · ' + meta.textContent;
 		}
+		if (window.FundusDocType) {
+			window.FundusDocType.mark(meta, h, tr);   // "Rechnung · Apple" (1.2.6.37)
+		}
 
 		// a PDF's OCR result (1.1.1.79, Jo): "OCR", in red when it failed – the reason as tip
 		if (h.ocr && (h.ocr.s === 'done' || h.ocr.s === 'failed')) {

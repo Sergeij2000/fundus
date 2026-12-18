@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.37 — 2026-12-18
+
+- Document types and senders (Jo: "Rechnung Apple" found every document holding both words, such as the AppleCare terms with 312 × "Apple" and one "Rechnung"): while reading, Fundus judges what a document is by its head (name, title, first page) – invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, letter – and who sent it (a company with its legal form in the letterhead, a web or mail domain, a mail's sender). Fixed rules (DocTypes), no outside service; an embedded ZUGFeRD/XRechnung makes an invoice sure; mails only get the clear kinds (no "offer" from newsletters). New table fundus_class; a type set by hand will stay (for the next step: correcting in the properties).
+- Search: a type among the words ("rechnung apple", "rechnungen", "invoice") puts that type's entries first (× 5) and those from a sender named besides it at the very top (× 3 more), also entries of the type without the type's word in them; everything else with the words follows. art:rechnung / typ:invoice and von:apple / from: / absender: ask for them outright (art:pdf stays the file kind); alone they list all such entries, newest first. Search-input table: two new rows.
+- List (app and Nextcloud page): a framed label "Invoice · Apple" at the start of a hit's line (mails: the type only).
+- Entries read before get theirs in the background from the stored texts, after the word lists, shown as "Recognizing document types" in the progress display; occ fundus:index does it too. occ fundus:status shows the state; occ fundus:status --types the count per type with the most frequent senders.
+- Help (de/en). Server check doc_types.php (24); browser checks doctype_badge.js, touch_search_close.js, page_search_close.js run.
+
 ## 1.2.6.36 — 2026-12-18
 
 - Search field on iPhone/iPad (Jo's second video – 1.2.6.35 was not enough): typing "?" left the search history list open under the table, and it stayed when the table closed; the list's round ↑ ↓ buttons covered the history list's × buttons; and on the Nextcloud page a history list that was "open" without entries swallowed the click on the table's ×. Now "?" closes the history list (the table takes over), a field emptied without the cursor opens no list, the ↑ ↓ buttons hide while any history list shows, and only a list that is visible takes the tap beside it.

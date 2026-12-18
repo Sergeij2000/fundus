@@ -115,6 +115,23 @@ class Index extends Command {
 				break;
 			}
 		}
+		// document types and senders (1.2.6.37)
+		$cl = 0;
+		$clStart = microtime(true);
+		while (($n = $this->indexer->fillClasses(microtime(true) + 30)) !== null) {
+			if ($n < 0 || $this->indexer->workerBusy) {
+				$waitLine();
+			} else {
+				$cl += $n;
+				$output->writeln(sprintf('  document types recognised: %d entries', $cl));
+			}
+			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				break;
+			}
+		}
+		if ($cl > 0) {
+			$output->writeln(sprintf('Document types: %d entries in %.0f s.', $cl, microtime(true) - $clStart));
+		}
 		$output->writeln(sprintf('Queue: %d files (names: %d, contents: %d).', $this->queue->count(),
 			$this->queue->count(null, QueueService::STAGE_NAME), $this->queue->count(null, QueueService::STAGE_CONTENT)));
 

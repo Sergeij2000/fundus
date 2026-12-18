@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.36';
+	const VERSION = '1.2.6.37';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1492,6 +1492,9 @@
 		if (h.title && h.title !== h.name && h.type !== 'album') {
 			meta.textContent = h.name + ' · ' + meta.textContent;
 		}
+		if (window.FundusDocType) {
+			window.FundusDocType.mark(meta, h, tr);   // "Rechnung · Apple" (1.2.6.37)
+		}
 
 		// a PDF's OCR result (1.1.1.79, Jo): "OCR", in red when it failed – the reason as tip
 		if (h.ocr && (h.ocr.s === 'done' || h.ocr.s === 'failed')) {
@@ -2261,7 +2264,7 @@
 		const cDone = settled ? p.contentTotal : p.contentDone;
 		const w = s.words || null;
 		// clean-up and making of the word lists count differently: a fresh pace when one follows the other (1.2.6.29)
-		const mode = w ? (w.opt ? 'z' : w.tidy ? 't' : 'w') : '';
+		const mode = w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : '';
 		if (work.tidy !== mode) {
 			work.tidy = mode;
 			work.samples = [];
@@ -2274,11 +2277,11 @@
 		const cv = s.covers || null;
 		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
 		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
-		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : 'w') : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
 		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
 		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind])
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
@@ -2288,7 +2291,7 @@
 		$('fundus-prow-content').hidden = !contentOpen;
 		el.rowWords.hidden = !w;
 		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
-		$('fundus-prow-words-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : 'Making word lists');
+		$('fundus-prow-words-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : w && w.cls ? 'Recognizing document types' : 'Making word lists');
 		reorgNote(w);
 		if (w) {
 			liveWords.set(w.done, w.total);
@@ -2411,7 +2414,7 @@
 	// word lists for "best match" made from the stored texts (1.1.0.50): the third row
 	const liveWords = makeLive((d, t) => {
 		setRow(el.barWords, el.numWords, d, t);
-		shortRow(progShort.kind === 't' || progShort.kind === 'z' ? progShort.kind : 'w', d, t);   // making or tidying the word lists
+		shortRow(['t', 'z', 'k'].includes(progShort.kind) ? progShort.kind : 'w', d, t);   // making or tidying the word lists
 	});
 	// album covers from the internet being looked up (1.1.1.14): the fourth row
 	// real numbers only (1.1.1.16): the covers come in bursts, a forecast ran ahead and fell back

@@ -106,6 +106,8 @@ class IndexStore {
 				'note' => $qb->createNamedParameter(isset($doc['note']) && $doc['note'] !== null ? mb_substr((string)$doc['note'], 0, 255) : null),
 			])->executeStatement();
 			$this->timing['doc'] += microtime(true) - $t;
+			// what it is and who sent it (1.2.6.37) – a type set by hand stays
+			$this->saveClass($fileId, DocTypes::classify($doc, (string)$doc['content']));
 
 			$t = microtime(true);
 			$rows = [];
@@ -153,6 +155,14 @@ class IndexStore {
 				$qb->delete($table)
 					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
 					->executeStatement();
+			}
+			try {   // type and sender (1.2.6.37) – a leftover row would do no harm
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('fundus_class')
+					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			} catch (\Throwable $e) {
+				// the table not there yet (before the update ran)
 			}
 		}
 	}
@@ -1485,6 +1495,178 @@ class IndexStore {
 			$out[substr((string)$row['n'], strlen($prefix))] = [(int)$row['d'], (int)$row['i'], (int)$row['f']];
 		}
 		ksort($out);
+		return $out;
+	}
+
+	/**
+	 * Document type and sender of one entry (1.2.6.37). A row set by hand (manual) is kept; a row with
+	 * nothing found is not written (no row = nothing known).
+	 * @param array{0:string,1:string} $cls
+	 */
+	public function saveClass(int $fileId, array $cls): void {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->eq('manual', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			if ($cls[0] === '' && $cls[1] === '') {
+				return;
+			}
+			// a row left: set by hand – it stays (no failing insert: PostgreSQL would end the transaction)
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->from('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+			$r = $qb->executeQuery();
+			$kept = $r->fetchOne() !== false;
+			$r->closeCursor();
+			if ($kept) {
+				return;
+			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->insert('fundus_class')->values([
+				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
+				'doctype' => $qb->createNamedParameter($cls[0]),
+				'sender' => $qb->createNamedParameter($cls[1]),
+			])->executeStatement();
+		} catch (\Throwable $e) {
+			// set by hand (manual) – it stays; or the table is not there yet (before the update ran)
+		}
+	}
+
+	/**
+	 * Type and sender of entries (1.2.6.37).
+	 * @return array<int,array{0:string,1:string}>
+	 */
+	public function classesOf(array $ids): array {
+		$out = [];
+		foreach (array_chunk(array_values(array_unique(array_map('intval', $ids))), self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'doctype', 'sender')->from('fundus_class')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			try {
+				$r = $qb->executeQuery();
+			} catch (\Throwable $e) {
+				return [];
+			}
+			while (($row = $r->fetch()) !== false) {
+				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender']];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
+	 * Entries of these types and/or this sender (art:, von:; 1.2.6.37), newest first.
+	 * @return array<int,int> file id → mtime
+	 */
+	public function classIds(array $types, string $sender, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('c.file_id', 'd.mtime')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id');
+		if ($types !== []) {
+			$qb->andWhere($qb->expr()->in('c.doctype', $qb->createNamedParameter(array_values($types), IQueryBuilder::PARAM_STR_ARRAY)));
+		}
+		if ($sender !== '') {
+			$qb->andWhere($qb->expr()->iLike('c.sender', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($sender) . '%')));
+		}
+		$qb->orderBy('d.mtime', 'DESC')->setMaxResults($limit);
+		$out = [];
+		try {
+			$r = $qb->executeQuery();
+		} catch (\Throwable $e) {
+			return [];
+		}
+		while (($row = $r->fetch()) !== false) {
+			$out[(int)$row['file_id']] = (int)$row['mtime'];
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/**
+	 * Type and sender for the entries read before 1.2.6.37 (and anew when DocTypes::RULE changes), from
+	 * the stored texts, in steps of 300 – no file read again. Manual rows stay.
+	 * @return int|null entries done; null = all are done
+	 */
+	public function fillClasses(float $deadline): ?int {
+		if ($this->config->getAppValue('fundus', 'class_rule', '') !== DocTypes::RULE) {
+			$this->config->deleteAppValue('fundus', 'class_last');
+			$this->config->deleteAppValue('fundus', 'class_done');
+			$this->config->setAppValue('fundus', 'class_rule', DocTypes::RULE);
+		}
+		if ($this->config->getAppValue('fundus', 'class_done', '') === '1') {
+			return null;
+		}
+		$last = (int)$this->config->getAppValue('fundus', 'class_last', '0');
+		$done = 0;
+		while (microtime(true) < $deadline) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
+				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->orderBy('file_id')->setMaxResults(300);
+			$r = $qb->executeQuery();
+			$rows = $r->fetchAll();
+			$r->closeCursor();
+			if ($rows === []) {
+				$this->config->setAppValue('fundus', 'class_done', '1');
+				return $done > 0 ? $done : null;
+			}
+			$this->db->beginTransaction();
+			try {
+				foreach ($rows as $row) {
+					$this->saveClass((int)$row['file_id'], DocTypes::classify($row, is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content']));
+					$last = (int)$row['file_id'];
+				}
+				$this->db->commit();
+			} catch (\Throwable $e) {
+				$this->db->rollBack();
+				throw $e;
+			}
+			$done += count($rows);
+			$this->config->setAppValue('fundus', 'class_last', (string)$last);
+		}
+		return $done;
+	}
+
+	/** Entries still without type and sender (1.2.6.37; 0 once all are done – for the progress display). */
+	public function classesLeft(?string $owner): int {
+		if ($this->config->getAppValue('fundus', 'class_done', '') === '1' && $this->config->getAppValue('fundus', 'class_rule', '') === DocTypes::RULE) {
+			return 0;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+			->where($qb->expr()->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'class_last', '0'), IQueryBuilder::PARAM_INT)));
+		if ($owner !== null) {
+			$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/**
+	 * How many entries of each type, and the most frequent senders of each (occ fundus:status --types).
+	 * @return array<string,array{n:int,senders:array<string,int>}>
+	 */
+	public function classSummary(int $senders = 8): array {
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('doctype', 'sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class')->groupBy('doctype', 'sender');
+		$r = $qb->executeQuery();
+		while (($row = $r->fetch()) !== false) {
+			$t = (string)$row['doctype'];
+			$out[$t]['n'] = ($out[$t]['n'] ?? 0) + (int)$row['n'];
+			if ((string)$row['sender'] !== '') {
+				$out[$t]['senders'][(string)$row['sender']] = (int)$row['n'];
+			}
+		}
+		$r->closeCursor();
+		foreach ($out as &$o) {
+			$o['senders'] ??= [];
+			arsort($o['senders']);
+			$o['senders'] = array_slice($o['senders'] ?? [], 0, $senders, true);
+		}
+		uasort($out, fn ($a, $b) => $b['n'] <=> $a['n']);
 		return $out;
 	}
 

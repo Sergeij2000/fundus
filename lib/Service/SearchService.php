@@ -222,6 +222,9 @@ class SearchService {
 				$note[$k] = $o[$k];
 			}
 		}
+		// document type and sender (1.2.6.37): conditions, kept apart from the filter
+		$p['doctypes'] = array_values(array_unique($o['doctypes'] ?? []));
+		$p['sender'] = (string)($o['sender'] ?? '');
 		return [$p, $note];
 	}
 
@@ -298,7 +301,21 @@ class SearchService {
 		$this->variants = ($this->adv === null && $patterns === [] && $phrases === [] && $words !== [])
 			? $this->wordVariants($plain, $words) : [];
 		$scores = [];
-		if ($albumKey !== '' && $words === [] && $patterns === [] && $phrases === []) {
+		// document type and sender (1.2.6.37): art:rechnung, von:apple – and a type named among the words
+		$askTypes = (array)($p['doctypes'] ?? []);
+		$askSender = trim((string)($p['sender'] ?? ''));
+		$typeWords = $this->adv === null ? DocTypes::typeWords($plain) : [];
+		if (($askTypes !== [] || $askSender !== '') && $this->adv === null && $words === [] && $patterns === [] && $phrases === []) {
+			// only the condition: its entries, newest first
+			$scores = $this->store->classIds($askTypes, $askSender, self::MAX_RECENT + 1);
+			if (count($scores) > self::MAX_RECENT) {
+				$capped = true;
+				$scores = array_slice($scores, 0, self::MAX_RECENT, true);
+			}
+			if ($sort === 'score') {
+				$sort = 'date';
+			}
+		} elseif ($albumKey !== '' && $words === [] && $patterns === [] && $phrases === []) {
 			// an album opened (1.1.0.74): the files with its name's words, from the word index – not
 			// the newest entries, where an older album was missing ("0+ Titel")
 			if ($sort === 'score') {
@@ -365,6 +382,30 @@ class SearchService {
 			$scores = $this->candidates($phrases, $patterns, $words);
 		}
 
+		// a type named among the words (1.2.6.37, Jo: "Rechnung Apple"): the entries of that type holding the
+		// other words count too, even without the type's word in them ("Invoice" for "Rechnung")
+		if ($typeWords !== [] && $sort === 'score' && $patterns === [] && $phrases === []) {
+			$restWords = $this->tokenizer->words(implode(' ', array_diff(array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), $plain), array_merge(...array_values($typeWords)))));
+			if ($restWords !== []) {
+				$more = $this->candidates([], [], $restWords);
+				arsort($more);
+				$more = array_slice($more, 0, self::MAX_CANDIDATES, true);   // the best of them – enough to find the type's entries
+				$cls = $this->store->classesOf(array_keys($more));
+				foreach ($more as $id => $sc) {
+					if (isset($cls[$id], $typeWords[$cls[$id][0]])) {
+						$scores[$id] = max($scores[$id] ?? 0, $sc);
+					}
+				}
+			}
+		}
+		if (($askTypes !== [] || $askSender !== '') && ($words !== [] || $patterns !== [] || $phrases !== [] || $this->adv !== null)) {
+			// art:/von: with words: only entries of that type / from that sender
+			$cls = $this->store->classesOf(array_keys($scores));
+			$sl = mb_strtolower($askSender, 'UTF-8');
+			$scores = array_filter($scores, fn ($id) => isset($cls[$id])
+				&& ($askTypes === [] || in_array($cls[$id][0], $askTypes, true))
+				&& ($sl === '' || str_contains(mb_strtolower($cls[$id][1], 'UTF-8'), $sl)), ARRAY_FILTER_USE_KEY);
+		}
 		$this->lap('words');
 		$this->timing['n_cand'] = count($scores);
 		// "Best match" learns from the user's habits (1.1.9.3, Jo): what is opened often, and what was
@@ -388,6 +429,12 @@ class SearchService {
 			// a file tagged with a word searched for comes first (#11, 1.2.4.19)
 			$scores = self::tagsFirst($scores, $this->store->taggedOf(array_keys($scores)), $words, $this->tokenizer);
 			$this->lap('tags');
+			// a type named among the words (1.2.6.37): entries of that type first, from a sender named besides it
+			// before them – "Rechnung Apple": Apple's invoices, then other invoices with "Apple", then the rest
+			if ($typeWords !== []) {
+				$scores = self::typesFirst($scores, $this->store->classesOf(array_keys($scores)), $typeWords, $plain);
+				$this->lap('types');
+			}
 		}
 		arsort($scores);
 		// an album's songs and the list of all albums are never cut off
@@ -634,6 +681,15 @@ class SearchService {
 			$page[] = $h;
 		}
 		$this->lap('page');
+		// document type and sender for the list (1.2.6.37)
+		$cls = $this->store->classesOf(array_column($page, 'fileId'));
+		foreach ($page as &$h) {
+			if (isset($cls[$h['fileId']])) {
+				$h['doctype'] = $cls[$h['fileId']][0] !== '' ? $cls[$h['fileId']][0] : null;
+				$h['sender'] = $cls[$h['fileId']][1] !== '' ? $cls[$h['fileId']][1] : null;
+			}
+		}
+		unset($h);
 		$contents = $this->store->contents(array_column($page, 'fileId'));
 		$this->lap('texts');
 		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);
@@ -1872,6 +1928,36 @@ class SearchService {
 	 * @param string[] $words the words searched for
 	 * @return array<int,int>
 	 */
+	/**
+	 * Entries of a type named in the query first (1.2.6.37): × 5, and × 3 more when one of the other words is
+	 * (part of) the sender's name.
+	 * @param array<int,array{0:string,1:string}> $cls
+	 * @param array<string,list<string>> $typeWords type => the words naming it
+	 */
+	public static function typesFirst(array $scores, array $cls, array $typeWords, array $plain): array {
+		$tw = array_merge(...array_values($typeWords));
+		$others = array_values(array_filter(array_map(fn ($w) => mb_strtolower(trim($w, "\"'"), 'UTF-8'), $plain),
+			fn ($w) => mb_strlen($w, 'UTF-8') >= 3 && !in_array($w, $tw, true)));
+		foreach ($scores as $id => $s) {
+			if (!isset($cls[$id])) {
+				continue;
+			}
+			[$type, $sender] = $cls[$id];
+			$f = isset($typeWords[$type]) ? 5 : 1;
+			$sl = mb_strtolower($sender, 'UTF-8');
+			if ($sl !== '') {
+				foreach ($others as $w) {
+					if (preg_match('/(^|[^\p{L}])' . preg_quote($w, '/') . '/u', $sl)) {
+						$f *= 3;
+						break;
+					}
+				}
+			}
+			$scores[$id] = (int)round(max(1, $s) * $f);
+		}
+		return $scores;
+	}
+
 	public static function tagsFirst(array $scores, array $tags, array $words, Tokenizer $tok): array {
 		if ($tags === [] || $words === []) {
 			return $scores;

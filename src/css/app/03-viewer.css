@@ -350,3 +350,6 @@
 	to { transform: rotate(360deg); }
 }
 
+
+/* document type and sender in the list (1.2.6.37): the framed look of "OCR", in the accent colour, one piece */
+.fx-doctype { color: var(--fa-gold, #b8952e); font-weight: 600; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: -.1em; }

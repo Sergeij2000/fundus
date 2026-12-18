@@ -264,6 +264,9 @@
 			parts.push(tr('content follows'));
 		}
 		meta.textContent = parts.filter(Boolean).join(' · ');
+		if (window.FundusDocType) {
+			window.FundusDocType.mark(meta, h, tr);   // "Rechnung · Apple" (1.2.6.37)
+		}
 		ocrNote(meta, h);
 		mailClip(meta, h);
 		bd.appendChild(meta);

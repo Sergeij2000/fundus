@@ -20,6 +20,8 @@ namespace OCA\Fundus\Service;
  *   ext:/filetype:/typ:          file type (pdf, docx … or a kind: bild, musik, video …; typ:ocr as the filter "OCR")
  *   site:/ordner:/folder:        folder with its subfolders
  *   after:/nach:, before:/vor:   period (2025, 2025-06, 2025-06-15; date of change)
+ *   art:rechnung, typ:invoice     a document type (1.2.6.37, DocTypes) – other words after art:/typ: stay file kinds
+ *   von:/from:/absender:         the sender (1.2.6.37)
  *
  * The expression is turned into alternatives (OR of ANDs), each a list of conditions with a
  * "not" mark. Plain input (words, phrases, wildcards only) stays as before: 'advanced' false.
@@ -38,6 +40,7 @@ class QueryParser {
 		'site' => 'folder', 'ordner' => 'folder', 'folder' => 'folder',
 		'after' => 'after', 'nach' => 'after', 'seit' => 'after', 'ab' => 'after',
 		'before' => 'before', 'vor' => 'before', 'bis' => 'before',
+		'von' => 'sender', 'from' => 'sender', 'absender' => 'sender', 'sender' => 'sender',
 	];
 	/** Words for the kinds of Fundus (filter "Art"); anything else after ext: is a file ending */
 	private const KINDS = [
@@ -229,7 +232,9 @@ class QueryParser {
 				if ($x === '') {
 					continue;
 				}
-				if ($x === 'ocr') {
+				if (DocTypes::typeOf($x) !== null && !isset(self::KINDS[$x])) {
+					$this->over['doctypes'][] = DocTypes::typeOf($x);   // a document type (1.2.6.37)
+				} elseif ($x === 'ocr') {
 					// a condition as the filter "OCR" (1.1.1.107): the kind from the filter stays
 					$this->over['conds'][] = 'ocr';
 				} elseif (isset(self::KINDS[$x])) {
@@ -238,6 +243,10 @@ class QueryParser {
 					$this->over['ext'][] = $x;
 				}
 			}
+			return;
+		}
+		if ($f === 'sender') {
+			$this->over['sender'] = $v;   // 1.2.6.37
 			return;
 		}
 		if ($f === 'folder') {

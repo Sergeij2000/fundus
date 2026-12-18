@@ -1464,6 +1464,11 @@ class Indexer {
 		return $this->store->compoundsPurging();
 	}
 
+	/** Every entry has its sequence terms (1.2.6.37: the document types come after them). */
+	public function compoundsDone(): bool {
+		return $this->store->compoundsDone() && !$this->store->compoundsPurging();
+	}
+
 	/**
 	 * Which kinds of number sequences the sequence terms come from (1.2.6.24, Jo: "the more we know before
 	 * building, the better"), on a sample of entries spread over the index – the terms themselves no longer
@@ -1568,6 +1573,22 @@ class Indexer {
 						$report($t);
 					}
 				});
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/** Type and sender for entries read before (1.2.6.37): see IndexStore::fillClasses(); -1 while another worker writes. */
+	public function fillClasses(float $deadline): ?int {
+		$this->workerBusy = false;
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			return $this->store->fillClasses($deadline);
 		} catch (\Throwable $e) {
 			return $this->deadlockStep($e);
 		} finally {

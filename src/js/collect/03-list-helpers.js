@@ -22,6 +22,8 @@
 			["ext:pdf  ext:docx  ext:ocr", "Kind or ending, instead of the filter – also typ:, filetype:"],
 			["site:/Scans", "Folder, instead of the filter – also ordner:"],
 			["after:2025  before:2025-06", "Period (date of change), instead of the filter – also nach:, vor:"],
+			["invoice apple", "A document type among the words: its entries first, from that sender before them"],
+			["type:invoice  from:apple", "Only this document type, only this sender – also art:, von:"],
 		];
 		return {
 			attach(input, row, tr, cls) {
@@ -150,6 +152,30 @@
 				}, true);
 				sync();
 				return { isOpen: () => input.value.trim() === '?' };
+			},
+		};
+	}());
+
+	/*
+	 * Document type and sender of a hit (1.2.6.37): "Rechnung · Apple" at the start of its line in the list – the
+	 * framed look of "OCR". A mail shows its sender anyway, so only the type there. Same in the app and on the page.
+	 */
+	window.FundusDocType = (function () {
+		const LABELS = { reminder: 'Payment reminder', invoice: 'Invoice', offer: 'Offer', payslip: 'Payslip', statement: 'Bank statement',
+			boarding: 'Boarding pass', flight: 'Flight documents', travel: 'Travel documents', lab: 'Lab report', medical: "Doctor's letter",
+			insurance: 'Insurance', contract: 'Contract', notice: 'Official notice', delivery: 'Delivery note', manual: 'Manual', letter: 'Letter' };
+		return {
+			label: (type, tr) => (LABELS[type] ? tr(LABELS[type]) : ''),
+			/** Puts the label at the start of the hit's line (meta); nothing for an entry without a type. */
+			mark(meta, h, tr) {
+				if (!h || !h.doctype || !LABELS[h.doctype]) {
+					return;
+				}
+				const b = document.createElement('span');
+				b.className = 'fx-ocr-badge fx-doctype';
+				b.textContent = tr(LABELS[h.doctype]) + (h.sender && !h.mail ? ' · ' + h.sender : '');
+				meta.insertBefore(document.createTextNode(' '), meta.firstChild);
+				meta.insertBefore(b, meta.firstChild);
 			},
 		};
 	}());

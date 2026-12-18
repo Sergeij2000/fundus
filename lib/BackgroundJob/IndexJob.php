@@ -76,6 +76,14 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not clean encoded data out of the index', ['exception' => $e]);
 		}
+		// document types and senders (1.2.6.37) for what was read before: after the sequence terms, a minute a run
+		try {
+			if ($this->indexer->compoundsDone()) {
+				$this->indexer->fillClasses(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not recognise document types', ['exception' => $e]);
+		}
 		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
 		// space left inside the tables by a clean-up: given back once, at night (1.2.6.33)
 		try {

@@ -33,7 +33,8 @@ class Status extends Command {
 			->addArgument('user', InputArgument::OPTIONAL, 'Limit counts to one user')
 			->addOption('failed', 'f', InputOption::VALUE_NONE, 'List the files whose contents could not be read, with the reason')
 			->addOption('retry', null, InputOption::VALUE_NONE, 'With --failed: queue these files to be read again')
-			->addOption('space', null, InputOption::VALUE_NONE, 'Where the index space goes: sequence terms, postings per file, stored texts packed (takes minutes)');
+			->addOption('space', null, InputOption::VALUE_NONE, 'Where the index space goes: sequence terms, postings per file, stored texts packed (takes minutes)')
+			->addOption('types', null, InputOption::VALUE_NONE, 'Document types recognised (invoice, contract …) with their most frequent senders');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -47,6 +48,9 @@ class Status extends Command {
 		}
 		if ($input->getOption('space')) {
 			return $this->space($output);
+		}
+		if ($input->getOption('types')) {
+			return $this->types($output);
 		}
 		$s = $this->status->status($uid !== null ? (string)$uid : null);
 		$yes = fn (bool $b) => $b ? 'yes' : 'NO';
@@ -79,6 +83,9 @@ class Status extends Command {
 			'prune' => 'deleting unused terms (' . $tb['pruned'] . ' so far, at ' . ($tb['top'] > 0 ? (int)floor(100 * $tb['last'] / $tb['top']) : 0) . ' %; starts when the word lists are done and the queue is empty)',
 			default => 'done (' . $tb['found'] . ' entries read again, ' . $tb['pruned'] . ' unused terms deleted)',
 		});
+		// document types and senders (1.2.6.37)
+		$cl = $this->store->classesLeft(null);
+		$output->writeln('  Document types:     ' . ($cl > 0 ? 'recognising – ' . number_format($cl) . ' entries left (details: --types)' : 'done (details: --types)'));
 		// A few waiting: which ones, since when, and why (origin of the entry)
 		if ($s['queue'] > 0 && $s['queue'] <= 20) {
 			foreach ($this->queue->waiting($uid !== null ? (string)$uid : null, 20) as $w) {
@@ -165,6 +172,26 @@ class Status extends Command {
 		} elseif ($base <= 0) {
 			$output->writeln('  occ fundus:optimize has never run – after a large clean-up it gives back the unused space inside the tables');
 		}
+	}
+
+	/** occ fundus:status --types (1.2.6.37): how many entries of each type, and from whom. */
+	private function types(OutputInterface $output): int {
+		$left = $this->store->classesLeft(null);
+		if ($left > 0) {
+			$output->writeln('Still recognising: ' . number_format($left) . ' entries left – the numbers grow until it is done.');
+		}
+		$labels = array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocTypes::TYPES);
+		foreach ($this->store->classSummary(10) as $type => $o) {
+			$output->writeln(sprintf('%-18s %9s', $type === '' ? '(sender only)' : ($labels[$type] ?? $type), number_format($o['n'])));
+			$parts = [];
+			foreach ($o['senders'] as $name => $n) {
+				$parts[] = $name . ' ' . number_format($n);
+			}
+			if ($parts !== []) {
+				$output->writeln('    ' . implode(', ', $parts));
+			}
+		}
+		return 0;
 	}
 
 	/** occ fundus:status --space (1.2.6.22): where the index space goes, part by part as it is measured. */
