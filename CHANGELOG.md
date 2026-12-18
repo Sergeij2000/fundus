@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.23 — 2026-12-18
+
+- MySQL memory for tables: install_fundus.sh now raises innodb_buffer_pool_size to 4 GB on servers with 16 GB (MemTotal ≥ 12 000 000 kB – a 16 GB server reports about 14.5 GB), 2 GB from 8 GB, 1 GB from 4 GB as before; never lowered (Jo: "the server is there for Nextcloud alone – 4 GB of 16 GB is fine"). Measured on Jo's server: Fundus' word index alone is now over 600 MB, its postings 4.5 GB; 9.8 GB of 14 GB free. README "MySQL memory" updated.
+
 ## 1.2.6.22 — 2026-12-18
 
 - occ fundus:status --space: where the index space goes (Jo: "mainly to make the database smaller"). Measures, part by part: the sequence terms and their postings with their share of the space; postings per file in groups (1–500 … over 5 000) and what a limit of 1 000 / 2 000 / 3 000 postings per file would save; the stored texts and how small they would be packed (gzip, sample of ~2 000 files). Reads every term and posting once – takes minutes. Nothing is changed.

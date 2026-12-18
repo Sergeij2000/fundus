@@ -320,7 +320,10 @@ if command -v nextcloud.mysql-client >/dev/null 2>&1; then
     BP_NOW="$(nextcloud.mysql-client -N -e 'SELECT @@innodb_buffer_pool_size' 2>/dev/null | tr -dc '0-9')"
     MEM_KB="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null)"
     BP_WANT=0
-    if [ -n "$MEM_KB" ] && [ "$MEM_KB" -ge 7500000 ]; then BP_WANT=2147483648      # >= 8 GB RAM: 2 GB
+    # 1.2.6.23 (Jo: "the server is there for Nextcloud alone – 4 GB of 16 GB is fine"); a 16 GB server
+    # reports about 14.5 GB here, hence the lower threshold
+    if [ -n "$MEM_KB" ] && [ "$MEM_KB" -ge 12000000 ]; then BP_WANT=4294967296    # >= 16 GB RAM: 4 GB
+    elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -ge 7500000 ]; then BP_WANT=2147483648    # >= 8 GB RAM: 2 GB
     elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -ge 3700000 ]; then BP_WANT=1073741824    # >= 4 GB RAM: 1 GB
     fi
     if [ -z "$BP_NOW" ]; then

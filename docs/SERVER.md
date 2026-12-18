@@ -8,13 +8,15 @@ too small for Nextcloud's file list and Fundus' index (together several hundred 
 has to go to disk on almost every change, and indexing the contents crawls.
 
 **Measured (25.11.2026, cloud.example.com, 14 GB RAM):** with 128 MB about 21 files/minute
-(source files), after rebuilding the word index (1.0.0.75) about 80, plus 2 GB memory.
+(source files), after rebuilding the word index (1.0.0.75) about 80, plus 2 GB memory. Since
+1.2.6.23 4 GB on servers with 16 GB: the word index alone has grown to well over 600 MB.
 
 **Automatically:** `tools/install_fundus.sh` checks the value on every installation (since 1.0.0.76)
 and raises it when it is smaller than
 
 | Server memory | MySQL memory |
 |---|---|
+| 16 GB or more | 4 GB |
 | 8 GB or more | 2 GB |
 | 4 GB or more | 1 GB |
 | less | unchanged |
@@ -25,7 +27,7 @@ It is never lowered. The output is in step 3 ("check MySQL memory for tables").
 
 ```
 free -g                                     # server memory ("total")
-sudo nextcloud.mysql-client -e "SET PERSIST innodb_buffer_pool_size = 2147483648"   # 2 GB
+sudo nextcloud.mysql-client -e "SET PERSIST innodb_buffer_pool_size = 4294967296"   # 4 GB (2 GB: 2147483648)
 sudo nextcloud.mysql-client -e "SHOW VARIABLES LIKE 'innodb_buffer_pool_size'"      # check
 ```
 
