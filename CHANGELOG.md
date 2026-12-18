@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.50 — 2026-12-18
+
+- Reading the attachments of older mails (Jo: "160 of 3408" after several runs, "Indexed 15 mails in 44 s" with --minutes 5): one run took only one batch of 40 mails – some 7 hours for 3,408 mails, and occ --minutes ended early. Now batch after batch as long as the run's time lasts (the mail job 3 minutes every 5 minutes, occ the minutes given).
+
 ## 1.2.6.49 — 2026-12-18
 
 - Card heading (Jo: one-page Apple invoices showed "Rechnung oder zur Auslieferung der Ware"): the cause was not the second VAT number but the length – on a one-page invoice the closing line "Bei Fragen zu dieser Rechnung oder zur Auslieferung der Ware" lies within the first 3,000 characters Fundus looks at, on the two-page one it does not. A type's word inside a sentence is no heading any more (a sentence before it, or "oder/und/zu/an …" after it); such invoices get their number: "Rechnung UA37909531". All documents recognised once more in the background.

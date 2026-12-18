@@ -902,6 +902,23 @@ class MailService {
 	 * @return how many mails got a text
 	 */
 	private function attachmentBackfill(float $deadline): int {
+		// batch after batch while the time lasts (1.2.6.50, Jo: "160 of 3408" – one batch of 40 per run, 7 hours in all)
+		$n = 0;
+		$this->attStop = false;
+		while (!$this->attStop && microtime(true) < $deadline && $this->config->getAppValue('fundus', 'mail_att_done', '') !== '1') {
+			$before = (int)$this->config->getAppValue('fundus', 'mail_att_last', '0');
+			$n += $this->attachmentBatch($deadline);
+			if ((int)$this->config->getAppValue('fundus', 'mail_att_last', '0') === $before) {
+				break;   // no step forward (a server not to be reached): again at the next run
+			}
+		}
+		return $n;
+	}
+
+	/** Set when a batch ended early (time up, server not reached): no further batch in this run. */
+	private bool $attStop = false;
+
+	private function attachmentBatch(float $deadline): int {
 		if ($this->config->getAppValue('fundus', 'mail_att_done', '') === '1' || microtime(true) > $deadline) {
 			return 0;
 		}
@@ -953,6 +970,7 @@ class MailService {
 				$c = $this->connect($a);
 			} catch (ImapException $e) {
 				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . $a['host'] . ': ' . $e->getMessage());
+				$this->attStop = true;
 				return $n;   // not to be reached now: again at the next run, from the same place
 			}
 			try {
@@ -968,6 +986,7 @@ class MailService {
 					}
 					foreach ($mails as $u => $d) {
 						if (microtime(true) > $deadline) {
+							$this->attStop = true;
 							return $n;
 						}
 						$m = $metas[$u] ?? null;
@@ -982,6 +1001,7 @@ class MailService {
 			} catch (ImapException $e) {
 				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . $a['host'] . ': ' . $e->getMessage());
 				$this->logger->info('Fundus mail: attachments of ' . $a['host'] . ': ' . $e->getMessage(), ['app' => 'fundus']);
+				$this->attStop = true;
 				return $n;
 			} finally {
 				$c->close();
