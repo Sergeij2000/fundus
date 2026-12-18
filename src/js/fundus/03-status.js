@@ -125,7 +125,7 @@
 		el.rowWords.hidden = !w;
 		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
 		$('fundus-prow-words-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : w && w.cls ? 'Recognizing document types' : 'Making word lists');
-		reorgNote(w);
+		reorgNote(w, progShort.kind === 'm' && ml && ml.att ? 'a' : progShort.kind);
 		if (w) {
 			liveWords.set(w.done, w.total);
 		} else {
@@ -163,7 +163,20 @@
 	 * Reorganized after an update (1.2.6.32, Jo: the users do not know what Fundus does): below the bar
 	 * instead of the usual line while it runs, and once as a message – per reorganization and device.
 	 */
-	function reorgNote(w) {
+	/*
+	 * The line below the bar names what the running job does (1.2.6.47, Jo: "Reading mail attachments" was explained as
+	 * recording names): one line per kind, the files' line for recording and indexing.
+	 */
+	const SCOPE_NOTES = {
+		w: 'Fundus makes word lists from the stored texts, so that “Best match” finds the most fitting hits.',
+		t: 'Fundus tidies its word lists – they get smaller, and search keeps working.',
+		k: 'Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.',
+		v: 'Fundus looks up album covers for your music online.',
+		o: 'Scanned PDFs get a text layer, so that their contents can be found.',
+		m: 'Fundus reads your mails in the background, newest first.',
+		a: 'Fundus fetches the PDF attachments of older mails once from the mail server and reads their beginning – so that an invoice sent by mail is recognized as an invoice.',
+	};
+	function reorgNote(w, kind) {
 		if (w && w.opt) {
 			// the tables being rewritten (1.2.6.34): the line below the bar, no message – it takes minutes
 			$('fundus-progress-scope').textContent = tr('The database is being reorganized in the background. No data is lost, and search keeps working.');
@@ -171,7 +184,7 @@
 		}
 		const mark = w && w.reorg ? String(w.reorg) : '';
 		$('fundus-progress-scope').textContent = tr(mark ? 'After the update, the database is reorganized in the background. No data is lost, and search keeps working.'
-			: 'Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.');
+			: SCOPE_NOTES[kind] || 'Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.');
 		if (!mark) {
 			return;
 		}

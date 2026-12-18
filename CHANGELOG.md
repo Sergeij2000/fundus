@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.47 — 2026-12-18
+
+- Card heading (Jo: Apple's invoices became "Rechnung an"): a line that says nothing beyond the type's word ("Rechnung an", "Vertrag zwischen") or is the letterhead (the sender or a legal form in it) is no subject; without one, the document's number under its type: "Rechnungsnummer: UA34631751" → "Rechnung UA34631751". Sender without a document word before it ("Rechnung Apple" → "Apple"). All documents recognised once more in the background.
+- The line below the progress bar names what the running job does (Jo: "Reading mail attachments" was explained as recording file names): word lists, tidying, document types, covers, OCR, mails, mail attachments.
+- occ fundus:mail shows how far the attachments of older mails are read and their last error; an error there no longer ends the mail run unseen.
+
 ## 1.2.6.46 — 2026-12-18
 
 - Mails with PDF attachments (Jo: invoices come as attachments): the start of up to two attached PDFs (10 MB each) is read with the mail – type, sender and area take it into account, its words can be searched for (an invoice number). Mails indexed before: once in the background, the e-mail progress row reads "Reading mail attachments".

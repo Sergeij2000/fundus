@@ -377,7 +377,12 @@ class MailService {
 				$n += $this->syncAccount($a, $deadline);
 			}
 			// the PDFs attached to mails indexed before (1.2.6.46): with the time left
-			$n += $this->attachmentBackfill($deadline);
+			try {
+				$n += $this->attachmentBackfill($deadline);
+			} catch (\Throwable $e) {
+				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . get_class($e) . ': ' . $e->getMessage());
+				$this->logger->warning('Fundus mail: attachments: ' . $e->getMessage(), ['app' => 'fundus', 'exception' => $e]);
+			}
 		} finally {
 			$this->config->setAppValue('fundus', 'mail_lock', '0');
 		}
@@ -947,6 +952,7 @@ class MailService {
 			try {
 				$c = $this->connect($a);
 			} catch (ImapException $e) {
+				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . $a['host'] . ': ' . $e->getMessage());
 				return $n;   // not to be reached now: again at the next run, from the same place
 			}
 			try {
@@ -974,6 +980,7 @@ class MailService {
 					}
 				}
 			} catch (ImapException $e) {
+				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . $a['host'] . ': ' . $e->getMessage());
 				$this->logger->info('Fundus mail: attachments of ' . $a['host'] . ': ' . $e->getMessage(), ['app' => 'fundus']);
 				return $n;
 			} finally {
@@ -1552,7 +1559,7 @@ class MailService {
 	}
 
 	/** Reading the attachments of mails indexed before (1.2.6.46): the same row, "Reading mail attachments". */
-	private function attachmentProgress(string $uid): ?array {
+	private function attachmentProgress(?string $uid): ?array {
 		if ($this->config->getAppValue('fundus', 'mail_att_done', '') === '1') {
 			return null;
 		}
@@ -1562,8 +1569,10 @@ class MailService {
 				$qb = $this->db->getQueryBuilder();
 				$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
 					->where($qb->expr()->eq('kind', $qb->createNamedParameter(self::KIND)))
-					->andWhere($qb->expr()->eq('thumb', $qb->createNamedParameter(self::ATT)))
-					->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+					->andWhere($qb->expr()->eq('thumb', $qb->createNamedParameter(self::ATT)));
+				if ($uid !== null) {
+					$qb->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+				}
 				if ($done) {
 					$qb->andWhere($qb->expr()->lte('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)));
 				}
@@ -1578,6 +1587,16 @@ class MailService {
 		} catch (\Throwable $e) {
 			return null;
 		}
+	}
+
+	/**
+	 * Reading the attachments of older mails, for occ fundus:mail (1.2.6.47): done/total of all users or one, 'finished',
+	 * and the last error with its time.
+	 */
+	public function attachmentState(?string $uid): array {
+		$p = $this->attachmentProgress($uid);
+		return ['finished' => $this->config->getAppValue('fundus', 'mail_att_done', '') === '1', 'done' => $p['done'] ?? 0, 'total' => $p['total'] ?? 0,
+			'error' => $this->config->getAppValue('fundus', 'mail_att_error', ''), 'last' => (int)$this->config->getAppValue('fundus', 'mail_att_last', '0')];
 	}
 
 	/** All accounts (occ fundus:mail), with their user. */

@@ -43,6 +43,14 @@ class Mail extends Command {
 			$output->writeln(sprintf('%s · %s (%s@%s:%d) · %d of %d mails%s%s', $a['user'], $a['label'], $a['username'], $a['host'], $a['port'],
 				$a['done'], $a['total'], $a['enabled'] ? '' : ' · off', $a['error'] ? ' · ERROR ' . $a['error'] : ''));
 		}
+		// the PDF attachments of mails indexed before 1.2.6.46 (1.2.6.47, Jo: nothing to be seen happening)
+		$s = $this->mail->attachmentState($uid !== null ? (string)$uid : null);
+		$output->writeln($s['finished'] ? 'Mail attachments: all read.'
+			: sprintf('Mail attachments: %d of %d mails with attachments read%s – the mail job goes on every 5 minutes after the new mails, or now with --minutes.',
+				$s['done'], $s['total'], $s['last'] === 0 ? ' (not started yet)' : ''));
+		if ($s['error'] !== '') {
+			$output->writeln('<comment>Mail attachments, last error: ' . $s['error'] . '</comment>');
+		}
 		return 0;
 	}
 }

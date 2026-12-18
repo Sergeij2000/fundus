@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '4';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46)
+	public const RULE = '5';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -172,7 +172,7 @@ class DocTypes {
 		$subject = '';
 		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
 			&& TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) === null) {
-			$subject = self::subjectOf($head, $type, $rules);
+			$subject = self::subjectOf($head, $type, $rules, $sender);
 		}
 		return [$type, $sender, $area, $subject];
 	}
@@ -184,14 +184,14 @@ class DocTypes {
 	 * ("Wirtschaftsplan vom …", "Rechnung Nr. 4711") – the type found first. No letterhead, address, phone or
 	 * bank line, nothing shorter than two words.
 	 */
-	public static function subjectOf(string $head, string $type, ?array $rules = null): string {
+	public static function subjectOf(string $head, string $type, ?array $rules = null, string $sender = ''): string {
 		$rules ??= DocRules::current();
 		$head = mb_substr($head, 0, 3000, 'UTF-8');
 		$lines = preg_split('/\R/u', $head) ?: [];
 		foreach ($lines as $l) {
 			if (preg_match('/^\s*(betreff|betr\.|subject|gegenstand|thema|re)\s*:\s*(\S.{3,})$/iu', $l, $m)) {
 				$s = self::tidySubject($m[2]);
-				if ($s !== '') {
+				if ($s !== '' && (preg_match('/\s/u', $s) || preg_match('/\d/u', $s) || mb_strlen($s, 'UTF-8') >= 6)) {
 					return $s;
 				}
 			}
@@ -229,12 +229,54 @@ class DocTypes {
 				$before = trim(substr($l, 0, $at));
 				$l = $before !== '' && preg_match('/^(\p{Lu}\p{Ll}+\s?){1,2}$/u', $before) ? $before . ' ' . substr($l, $at) : substr($l, $at);
 				$s = self::tidySubject($l);
-				if ($s !== '' && preg_match('/\s/u', $s)) {
+				// the letterhead ("Rechnung Apple Distribution International Ltd. …", 1.2.6.47): the sender or a legal form in it
+				if ($s !== '' && (($sender !== '' && mb_stripos($s, $sender, 0, 'UTF-8') !== false)
+					|| preg_match('/\s(GmbH|AG|SE|KG|OHG|GbR|UG|Ltd\.?|Limited|Inc\.?|LLC|S\.A\.|B\.V\.|plc|mbH)(?![\p{L}])/u', $s))) {
+					continue;
+				}
+				if ($s !== '' && preg_match('/\s/u', $s) && self::saysSomething($s)) {
 					return $s;
 				}
 			}
 		}
+		// no such line: the document's number under its type (1.2.6.47, Jo: Apple's invoices became "Rechnung an" –
+		// "Rechnungsnummer: UA34631751" makes "Rechnung UA34631751")
+		if (preg_match('/\b(rechnungsnummer|rechnungs-?nr\.?|rechnung nr\.?|invoice (?:number|no\.?)|belegnummer|beleg-?nr\.?|angebotsnummer|angebots-?nr\.?|vertragsnummer|vertrags-?nr\.?|versicherungsnummer|versicherungsschein-?nr\.?|policennummer|auftragsnummer|auftrags-?nr\.?|bestellnummer|order (?:number|no\.?)|lieferscheinnummer|lieferschein-?nr\.?|gutschriftsnummer)\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])\b/iu', $head, $nm)
+			&& preg_match('/\d/u', $nm[2])) {
+			$k = mb_strtolower($nm[1], 'UTF-8');
+			$word = match (true) {
+				str_starts_with($k, 'rechnung') => 'Rechnung',
+				str_starts_with($k, 'invoice') => 'Invoice',
+				str_starts_with($k, 'beleg') => 'Beleg',
+				str_starts_with($k, 'angebot') => 'Angebot',
+				str_starts_with($k, 'vertrag') => 'Vertrag',
+				str_starts_with($k, 'versicherung'), str_starts_with($k, 'police') => 'Versicherung',
+				str_starts_with($k, 'auftrag') => 'Auftrag',
+				str_starts_with($k, 'bestell'), str_starts_with($k, 'order') => 'Bestellung',
+				str_starts_with($k, 'lieferschein') => 'Lieferschein',
+				default => 'Gutschrift',
+			};
+			return $word . ' ' . $nm[2];
+		}
 		return '';
+	}
+
+	/**
+	 * A heading tells something beyond the type's word: a number or a word of 4 letters that is no filler
+	 * ("Rechnung an", "Rechnung für", "Vertrag zwischen" do not; "Rechnung Nr. 4711", "Wirtschaftsplan vom 1.1.2024" do).
+	 */
+	private static function saysSomething(string $s): bool {
+		$rest = preg_replace('/^\S+\s*/u', '', $s) ?? '';
+		if (preg_match('/\d/u', $rest)) {
+			return true;
+		}
+		foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($rest, 'UTF-8')) ?: [] as $w) {
+			if (mb_strlen($w, 'UTF-8') >= 4 && !in_array($w, ['zwischen', 'über', 'ueber', 'gegen', 'durch', 'nach', 'unter', 'ihre', 'ihren', 'ihrer', 'unsere',
+				'unser', 'diese', 'dieser', 'eine', 'einer', 'from', 'with', 'your', 'kopie', 'copy', 'original', 'seite', 'page'], true)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** A subject cut to a heading: up to 90 characters, at a comma after a long start, no ending signs. */
@@ -325,6 +367,12 @@ class DocTypes {
 			}
 		}
 		return $best;
+	}
+
+	/** Words that head a document before the sender's name ("Rechnung Apple Distribution …") – no part of the name. */
+	private static function docWords(): array {
+		return array_fill_keys(['rechnung', 'rechnungen', 'invoice', 'quittung', 'receipt', 'gutschrift', 'angebot', 'mahnung', 'zahlungserinnerung',
+			'lieferschein', 'kontoauszug', 'bescheid', 'rechnungsnummer', 'kopie', 'copy', 'original', 'duplikat', 'beleg', 'auftragsbestätigung', 'bestellbestätigung'], 1);
 	}
 
 	/** "info@galant.de", "@galant.de", "galant.de": a mail address or domain, no company name. */
@@ -475,8 +523,9 @@ class DocTypes {
 		$keep = [];
 		foreach (explode(' ', $n) as $w) {
 			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
-			// numbers before the name ("24 Firma 1 GALANT …" – a date's end and a list number, 1.2.6.46): left out
-			if ($keep === [] && !preg_match('/\p{L}/u', $w)) {
+			// numbers before the name ("24 Firma 1 GALANT …" – a date's end and a list number, 1.2.6.46): left out; so is a
+			// document's word before it ("Rechnung Apple Distribution …" → "Apple", 1.2.6.47)
+			if ($keep === [] && (!preg_match('/\p{L}/u', $w) || isset(self::docWords()[$lw]))) {
 				continue;
 			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
