@@ -101,12 +101,22 @@ class StatusService {
 		$tidy = $this->store->tidyProgress();
 		return [
 			'words' => $tidy !== null ? $tidy + ['tidy' => true]
-				: ($left > 0 ? ['done' => max(0, $docs - $left), 'total' => $docs] : null),
+				: ($left > 0 ? self::wordsProgress($this->store->countEntries($uid), $left) : null),
 			'docs' => $docs,
 			'docsComplete' => $this->store->countDocs($uid, IndexStore::STATUS_OK),
 			'failed' => $this->store->countDocs($uid, IndexStore::STATUS_FAILED),
 			'progress' => $uid !== null ? $this->progress($uid) : null,
 		];
+	}
+
+	/**
+	 * Progress of the word lists (1.2.6.31): over all entries, files and mails – the entries still to do
+	 * include the mails, so measured against the files alone the bar stood at 0 % (Jo).
+	 * @return array{done:int,total:int}
+	 */
+	private static function wordsProgress(int $entries, int $left): array {
+		$total = max($entries, $left);
+		return ['done' => $total - $left, 'total' => $total];
 	}
 
 	/**

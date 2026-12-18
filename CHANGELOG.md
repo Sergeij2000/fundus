@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.31 — 2026-12-18
+
+- Progress "Making word lists" stood at "0 of 347,750 · 0 %" while the word lists were being made (Jo: activity must always be visible): the entries still to do counted files and indexed mails, the total files only – the mails filled the difference, so the bar stayed at 0 % until they were done. Now measured over all entries (IndexStore::countEntries), files and mails.
+
 ## 1.2.6.30 — 2026-12-18
 
 - German texts: "freiwillig" → "optional" in the title fields (Jo): "Titel (optional)", "Titel (optional – sonst von der Seite / von den Fotos / aus der Notiz / vom Dokument)" – de and de_DE.

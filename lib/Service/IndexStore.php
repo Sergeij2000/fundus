@@ -1580,6 +1580,22 @@ class IndexStore {
 		return $out;
 	}
 
+	/**
+	 * All entries, files and indexed mails (1.2.6.31): the measure for the word lists, which are made for
+	 * both – with files only, the mails still to do kept the bar at 0 % for a long while.
+	 */
+	public function countEntries(?string $owner = null): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs');
+		if ($owner !== null) {
+			$qb->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		}
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
 	public function countDocs(?string $owner = null, ?int $status = null): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
