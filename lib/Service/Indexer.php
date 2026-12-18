@@ -1402,7 +1402,7 @@ class Indexer {
 		$examples = [];
 		$seen = [];
 		$origin = ['name' => 0, 'text' => 0];
-		$keep = ['jo' => 0, 'jo+' => 0];
+		$keep = ['jo' => 0, 'jo+' => 0, 'new' => 0];
 		$posts = 0;
 		$entries = 0;
 		// spread by position in the index, not by file id (1.2.6.25: mails sit far above the files' ids, so
@@ -1435,6 +1435,31 @@ class Indexer {
 						}
 					}
 				}
+				// the proposed rule (1.2.6.27): paths apart at "/", each sequence through keepSequence(), the
+				// text's 200 most frequent as now
+				$newTerms = [];
+				foreach (preg_split('~[/\s]+~u', mb_strtolower(implode(' ', [(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? '')]), 'UTF-8')) ?: [] as $seg) {
+					foreach ($this->tokenizer->rawSequences($seg) as $c) {
+						if (Tokenizer::keepSequence($c)) {
+							foreach (Tokenizer::sequenceTerms($c) as $t) {
+								$newTerms[$t] = true;
+							}
+						}
+					}
+				}
+				$cnt = [];
+				foreach ($this->tokenizer->rawSequences($text) as $c) {
+					if (Tokenizer::keepSequence($c)) {
+						foreach (Tokenizer::sequenceTerms($c) as $t) {
+							$cnt[$t] = ($cnt[$t] ?? 0) + 1;
+						}
+					}
+				}
+				if (count($cnt) > Tokenizer::MAX_TEXT_COMPOUNDS) {
+					uksort($cnt, fn ($a, $b) => ($cnt[$b] <=> $cnt[$a]) ?: strcmp((string)$a, (string)$b));
+					$cnt = array_slice($cnt, 0, Tokenizer::MAX_TEXT_COMPOUNDS, true);
+				}
+				$keep['new'] += count($newTerms + $cnt);
 				foreach (array_keys($names + $textTerms) as $t) {
 					$t = (string)$t;
 					$c = $raw[$t] ?? $t;
@@ -1464,6 +1489,7 @@ class Indexer {
 	public static function sequenceKind(string $c): string {
 		return match (true) {
 			str_contains($c, '@') => 'e-mail address',
+			(bool)preg_match('/[^\p{L}\p{N}._\-\/:,@%+()#?&=]/u', $c) => 'garble (odd characters)',
 			(bool)preg_match('~://|^www\.|\.(html?|php|aspx?|jsp)\b|[?&#=]~', $c) => 'web address (URL)',
 			(bool)preg_match('/^0x[0-9a-f_]+$/', $c),
 			(bool)preg_match('/^(?=.*[a-f])(?=.*\d)[0-9a-f]{2,}(?:[-:_][0-9a-f]{2,}){2,}$/', $c) => 'hex, UUID, MAC',

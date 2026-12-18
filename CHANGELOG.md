@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.27 — 2026-12-18
+
+- occ fundus:status --space measures a proposed rule for sequence terms before it is used (Jo: "the more we know before building, the better"; amounts and IP addresses are worth finding, GPS coordinates are not, nor garble from binary files). The rule (Tokenizer::keepSequence, not yet used for the index): paths apart at every "/" (a path without spaces is no longer one long sequence); left out: a word joined to a number by "-" or "%" ("2-fußabdruck", "100%ige", "co2-bilanz"), web-address pieces ("…html#faq_…"), garble (odd characters, or a long piece switching between letters and digits again and again), coordinates (decimals with 4+ places), and two numbers with ".", "," or ":" unless an amount with two decimals – "12,50" comes back, "3.4" and "10:30" stay out, "250912-55" and "030/123456" stay. Kept: dates, versions, IP addresses, times with seconds, amounts, e-mail addresses, codes ("a320-214", "lh_6lv464"), tax and invoice numbers. The kinds table has a line "garble (odd characters)"; the last line shows what the rule keeps and saves.
+- Server check space_report.php (9).
+
 ## 1.2.6.26 — 2026-12-18
 
 - occ fundus:status --space starts with the memory (Jo): the server's usable memory, how much is available and how much swap is used (from /proc/meminfo); MySQL's memory for tables (buffer pool) – its size and share of the server, how much of it holds data and how much is free, and how many reads it served from memory since MySQL started (the rest went to the disk); the size of Fundus' tables next to it (the buffer pool is shared with all of Nextcloud). Figures that cannot be read show "?".

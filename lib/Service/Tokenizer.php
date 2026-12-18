@@ -317,6 +317,52 @@ class Tokenizer {
 		return $out;
 	}
 
+	/**
+	 * Proposed rule for sequences (1.2.6.27 – measured in occ fundus:status --space, not yet used for the
+	 * index; Jo, 18.12.2026): which sequences as written are worth a term. Left out: web-address pieces
+	 * ("innovation.html#faq_…"), a word joined to a number by "-" or "%" ("2-fußabdruck", "100%ige",
+	 * "co2-bilanz" – the words are found anyway), garble from binary files (a long piece switching between
+	 * letters and digits again and again, or odd characters), coordinates (decimals with 4+ places), and two
+	 * numbers alone with ".", "," or ":" unless an amount with two decimals ("12,50" stays, "3.4" and "10:30" go;
+	 * "250912-55" stays). Kept: dates,
+	 * versions, IP addresses, times with seconds, amounts, e-mail addresses, codes ("a320-214",
+	 * "lh_6lv464"), tax and invoice numbers.
+	 */
+	public static function keepSequence(string $c): bool {
+		if (preg_match('~://|^www\.|\.(html?|php|aspx?|jsp)\b|[?&#=]~', $c)) {
+			return false;
+		}
+		$parts = preg_split('/[^\p{L}\p{N}]+/u', $c, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$seps = preg_replace('/[\p{L}\p{N}]+/u', '', $c) ?? '';
+		// a word joined to a number: only "-" and "%" between, and one part is a word of 3+ letters
+		if ($seps !== '' && preg_match('/^[-%]+$/', $seps)) {
+			foreach ($parts as $p) {
+				if (preg_match('/^\p{L}{3,}$/u', $p)) {
+					return false;
+				}
+			}
+		}
+		// garble: odd characters, or a long piece that switches between letters and digits 4+ times
+		if (preg_match('/[^\p{L}\p{N}._\-\/:,@%+()]/u', $c)) {
+			return false;
+		}
+		foreach ($parts as $p) {
+			if (mb_strlen($p, 'UTF-8') >= 10 && preg_match_all('/\p{L}+|\p{N}+/u', $p) >= 5) {
+				return false;
+			}
+		}
+		// coordinates: a decimal with 4 or more places
+		if (preg_match('/(^|[^\d.])-?\d{1,3}\.\d{4,}($|[^\d.])/', $c)) {
+			return false;
+		}
+		// two numbers alone: only an amount with two decimals
+		// ("250912-55", "030/123456" with "-" or "/" stay: invoice and phone numbers)
+		if (count($parts) === 2 && preg_match('/^\d+[.,:]\d+$/', $c)) {
+			return (bool)preg_match('/^\d+[.,]\d{2}$/', $c);
+		}
+		return true;
+	}
+
 	/** "V1.2.6.6" → "v1_2_6_6": lower case, every run of other characters one "_". */
 	public static function compoundKey(string $s): string {
 		return implode('_', preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($s, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: []);
