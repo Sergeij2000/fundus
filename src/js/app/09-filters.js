@@ -1062,7 +1062,7 @@
 		}
 		$(id + '-num').textContent = fin ? '✓ ' + fmtN(t) : tr('{done} of {total}', { done: fmtN(d), total: fmtN(t) }) + ' · ' + pctOf(d, t) + ' %';
 		$(id + '-bar').style.width = pctOf(d, t) + '%';
-		if (progShort.kind === kind || (kind === 'w' && progShort.kind === 't')) {   // making or tidying the word lists
+		if (progShort.kind === kind || (kind === 'w' && (progShort.kind === 't' || progShort.kind === 'z'))) {   // making or tidying the word lists
 			$('fa-progress-val').textContent = pctOf(d, t) + ' %' + (progShort.left ? ' · ' + progShort.left : '');
 			$('fa-progress-bar').style.width = pctOf(d, t) + '%';
 		}

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.34 — 2026-12-18
+
+- Progress: while fundus:optimize runs (by hand or at night), the progress display shows "Reorganizing the database" with its bar, and below it "The database is being reorganized in the background. No data is lost, and search keeps working." (Jo: the users are to be told). App and Nextcloud page, folded and opened; before the word lists. MySQL tells no progress of its own: the bar counts the tables done by size and estimates the one being rewritten from the pace so far (at most 95 % of it until done). A run broken off (process died) is no longer shown after 6 hours. IndexStore::optimizeProgress, app value optimize_run.
+- Server check optimize.php (8).
+
 ## 1.2.6.33 — 2026-12-18
 
 - occ fundus:optimize (Jo: after the reorganization 5.3 million postings fewer, yet fundus_post grew from 4,525 to 4,680 MB – MySQL keeps the space of deleted rows inside the table, and its half-empty pages in memory): rewrites fundus_terms, fundus_docs and fundus_post without it and shows the sizes before and after. MySQL/MariaDB: OPTIMIZE TABLE (online, Fundus keeps working); PostgreSQL: VACUUM FULL (each table locked meanwhile); SQLite: VACUUM. Waits while the background job writes.

@@ -1332,8 +1332,21 @@ class Indexer {
 		if (!$this->lock->claim()) {
 			return false;
 		}
+		// the progress display follows it (1.2.6.34, Jo): sizes in MB, the pace from the tables done so far
+		$sizes = $this->store->tableSizes();
+		$mbOf = fn (string $t): float => isset($sizes[$t]) ? ($sizes[$t][0] + $sizes[$t][1]) / 1048576 : 0.0;
+		$total = 0.0;
+		foreach (IndexStore::OPTIMIZE_TABLES as $t) {
+			$total += $mbOf($t);
+		}
+		$run = ['start' => time(), 'done' => 0.0, 'total' => $total, 'cur' => 0.0, 't' => time(), 'rate' => 0.0, 'i' => 0, 'n' => count(IndexStore::OPTIMIZE_TABLES)];
+		$spent = 0.0;
 		try {
-			foreach (IndexStore::OPTIMIZE_TABLES as $t) {
+			foreach (IndexStore::OPTIMIZE_TABLES as $i => $t) {
+				$run['cur'] = $mbOf($t);
+				$run['t'] = time();
+				$run['i'] = $i;
+				$this->config->setAppValue('fundus', 'optimize_run', (string)json_encode($run));
 				$t0 = microtime(true);
 				$err = '';
 				try {
@@ -1343,6 +1356,9 @@ class Indexer {
 					$this->logger->warning('Fundus: could not optimize ' . $t, ['exception' => $e]);
 				}
 				$this->lock->renew();
+				$spent += microtime(true) - $t0;
+				$run['done'] += $run['cur'];
+				$run['rate'] = $spent > 1 && $run['done'] > 0 ? $run['done'] / $spent : 0.0;
 				if ($line !== null) {
 					$line($t, microtime(true) - $t0, $err);
 				}
@@ -1357,6 +1373,7 @@ class Indexer {
 			$this->logger->info('Fundus: tables optimized');
 			return true;
 		} finally {
+			$this->config->deleteAppValue('fundus', 'optimize_run');
 			$this->lock->release();
 		}
 	}

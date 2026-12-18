@@ -85,18 +85,19 @@
 		const fK = p ? (namesOpen ? p.filesKnown : p.filesTotal) : 0;
 		const cD = p ? (contentOpen ? p.contentDone : p.contentTotal) : 0;
 		// clean-up and making of the word lists count differently: a fresh pace when one follows the other
-		if (prog.tidy !== Boolean(w && w.tidy)) {
-			prog.tidy = Boolean(w && w.tidy);
+		const mode = w ? (w.opt ? 'z' : w.tidy ? 't' : 'w') : '';
+		if (prog.tidy !== mode) {
+			prog.tidy = mode;
 			prog.samples = [];
 		}
 		prog.samples = prog.samples.filter((x) => now - x.t < 600000);
 		prog.samples.push({ t: now, f: fK, c: cD, w: w ? w.done : 0 });
-		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.tidy ? 't' : 'w') : (cv ? 'v' : (oc ? 'o' : 'm'))));
+		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : 'w') : (cv ? 'v' : (oc ? 'o' : 'm'))));
 		const left = kind === 'f' ? eta('f', p.filesTotal - p.filesKnown)
-			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' ? eta('w', w.total - w.done) : '';
+			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' || kind === 'z' ? eta('w', w.total - w.done) : '';
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
 		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
-		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[kind])
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		progShort.kind = kind;
 		progShort.left = left;
@@ -110,7 +111,7 @@
 		$('fa-pc-row').hidden = !contentOpen;
 		$('fa-pw-row').hidden = !w;
 		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
-		$('fa-pw-label').textContent = tr(w && w.tidy ? 'Tidying word lists' : 'Making word lists');
+		$('fa-pw-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : 'Making word lists');
 		reorgNote(w, $('fa-p-scope'), (t) => toast(t, 8000));
 		if (w) {
 			liveWords.set(w.done, w.total);
@@ -149,6 +150,11 @@
 	 * instead of the usual line while it runs, and once as a message – per reorganization and device.
 	 */
 	function reorgNote(w, scope, say) {
+		if (w && w.opt) {
+			// the tables being rewritten (1.2.6.34): the line below the bar, no message – it takes minutes
+			scope.textContent = tr('The database is being reorganized in the background. No data is lost, and search keeps working.');
+			return;
+		}
 		const mark = w && w.reorg ? String(w.reorg) : '';
 		scope.textContent = tr(mark ? 'After the update, the database is reorganized in the background. No data is lost, and search keeps working.'
 			: 'Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.');

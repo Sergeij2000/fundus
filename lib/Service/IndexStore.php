@@ -1515,6 +1515,27 @@ class IndexStore {
 		}
 	}
 
+	/**
+	 * How far fundus:optimize has come (1.2.6.34, Jo: the users are to see it in the progress bar), in MB: the
+	 * tables done, and of the one being rewritten what its pace so far suggests (MySQL tells no progress of
+	 * its own; at most 95 % until it is done). Without sizes (SQLite): tables. null when none runs – or when
+	 * a run was broken off long ago (the mark of a process that died).
+	 * @return array{done:int,total:int}|null
+	 */
+	public function optimizeProgress(): ?array {
+		$run = json_decode($this->config->getAppValue('fundus', 'optimize_run', ''), true);
+		if (!is_array($run) || time() - (int)($run['start'] ?? 0) > 6 * 3600) {
+			return null;
+		}
+		if ((float)$run['total'] <= 0) {
+			return ['done' => (int)$run['i'], 'total' => max(1, (int)$run['n'])];
+		}
+		// pace: from the tables done; before that, a cautious 10 MB/s
+		$rate = (float)$run['rate'] > 0 ? (float)$run['rate'] : 10.0;
+		$cur = min((float)$run['cur'] * 0.95, max(0, time() - (int)$run['t']) * $rate);
+		return ['done' => (int)round((float)$run['done'] + $cur), 'total' => (int)round((float)$run['total'])];
+	}
+
 	/** Postings in the index (1.2.6.33: the yardstick for unused space inside fundus_post). */
 	public function countPostings(): int {
 		$qb = $this->db->getQueryBuilder();
