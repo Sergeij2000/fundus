@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.52 — 2026-12-18
+
+- Card heading without a subject: the number by which the matter is found again, by type (Jo) – invoice, reminder, delivery note: order no. → job no. → invoice no. → receipt no.; offer: offer no. → job no.; contract: contract no.; insurance: policy no.; official notice: file reference → tax no. Form "Rechnung · Bestellnr. W1801871147", one number only. Of two numbers of one kind, a plain label goes before one with a word before it ("Bestellnummer:" before "Apple Bestellnummer:"). Mails use the same list. All entries recognised once more in the background.
+
 ## 1.2.6.51 — 2026-12-18
 
 - Mails: the heading carries the order number, else the document's number (Jo: all of Apple's mails were "Deine Rechnung von Apple", told apart only by their date) – "Deine Rechnung von Apple · Bestellnr. MLV50846JK". From the mail's text and its PDF attachments; not when the subject holds the number already. All entries recognised once more in the background.

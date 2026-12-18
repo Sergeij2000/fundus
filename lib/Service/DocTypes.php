@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '7';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51)
+	public const RULE = '8';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -176,7 +176,7 @@ class DocTypes {
 		}
 		// a mail: its subject with the order's or document's number (1.2.6.51, Jo: all of Apple's mails were "Deine Rechnung
 		// von Apple" – told apart only by their date)
-		if ($isMail && ($no = self::mailNumber($head)) !== null) {
+		if ($isMail && ($no = self::mailNumber($head, $type)) !== null) {
 			$t = trim((string)($d['title'] ?? $d['name'] ?? ''));
 			if ($t !== '' && mb_stripos($t, $no[1], 0, 'UTF-8') === false) {
 				$subject = mb_substr($t . ' · ' . $no[0] . ' ' . $no[1], 0, 200, 'UTF-8');
@@ -185,25 +185,77 @@ class DocTypes {
 		return [$type, $sender, $area, $subject];
 	}
 
+	/** Kinds of numbers: label shown, the words that name it in a document. */
+	private const NUMBERS = [
+		'order' => ['Bestellnr.', 'bestellnummer|bestell-?nr\\.?|bestellung nr\\.?|order (?:number|no\\.?|id)|order#'],
+		'job' => ['Auftragsnr.', 'auftragsnummer|auftrags-?nr\\.?'],
+		'invoice' => ['Rechnungsnr.', 'rechnungsnummer|rechnungs-?nr\\.?|rechnung nr\\.?|invoice (?:number|no\\.?)'],
+		'receipt' => ['Belegnr.', 'belegnummer|beleg-?nr\\.?|dokument-?nr\\.?|dokumentnummer|quittungsnummer|receipt (?:number|no\\.?)'],
+		'offer' => ['Angebotsnr.', 'angebotsnummer|angebots-?nr\\.?|angebot nr\\.?|quotation (?:number|no\\.?)'],
+		'contract' => ['Vertragsnr.', 'vertragsnummer|vertrags-?nr\\.?|contract (?:number|no\\.?)'],
+		'policy' => ['Policennr.', 'versicherungsscheinnummer|versicherungsschein-?nr\\.?|policennummer|policen-?nr\\.?|police nr\\.?|versicherungsnummer|policy (?:number|no\\.?)'],
+		'file' => ['Az.', 'aktenzeichen|geschäftszeichen|az\\.'],
+		'tax' => ['Steuernr.', 'steuernummer|steuer-?nr\\.?'],
+	];
+
 	/**
-	 * The number that tells a mail apart (1.2.6.51): the order number first, else the document's, invoice's or
-	 * receipt's number. @return array{0:string,1:string}|null [label, number] – label "Bestellnr." / "Beleg-Nr."
+	 * Which numbers name the matter, by type, best first (1.2.6.52, Jo): the order ties an order's mails, invoice and
+	 * delivery note together. Mails of no type: order, job, invoice, receipt.
 	 */
-	public static function mailNumber(string $text): ?array {
-		$val = '\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])(?![\p{L}\p{N}])';
-		foreach ([
-			['Bestellnr.', '(?:bestellnummer|bestell-?nr\.?|bestellung nr\.?|order (?:number|no\.?|id)|order#|auftragsnummer|auftrags-?nr\.?)'],
-			['Beleg-Nr.', '(?:dokument-?nr\.?|dokumentnummer|belegnummer|beleg-?nr\.?|rechnungsnummer|rechnungs-?nr\.?|invoice (?:number|no\.?)|quittungsnummer|receipt (?:number|no\.?))'],
-		] as [$label, $re]) {
-			if (preg_match_all('/\b' . $re . $val . '/iu', $text, $mm, PREG_SET_ORDER)) {
-				foreach ($mm as $m) {
-					if (preg_match('/\d/u', $m[1])) {
-						return [$label, $m[1]];
-					}
+	private const NUMBER_ORDER = [
+		'invoice' => ['order', 'job', 'invoice', 'receipt'],
+		'reminder' => ['order', 'job', 'invoice', 'receipt'],
+		'delivery' => ['order', 'job', 'invoice', 'receipt'],
+		'offer' => ['offer', 'job'],
+		'contract' => ['contract'],
+		'insurance' => ['policy'],
+		'notice' => ['file', 'tax'],
+	];
+
+	/** German names of the types that get a number (the admin's own name wins). */
+	private const TYPE_DE = ['invoice' => 'Rechnung', 'reminder' => 'Mahnung', 'delivery' => 'Lieferschein', 'offer' => 'Angebot',
+		'contract' => 'Vertrag', 'insurance' => 'Versicherung', 'notice' => 'Bescheid'];
+
+	private static function typeName(string $type, array $rules): string {
+		$l = DocRules::label($rules, 'types', $type);
+		return $l[1] ? $l[0] : (self::TYPE_DE[$type] ?? $l[0]);
+	}
+
+	/**
+	 * The number that names a document's matter (1.2.6.52): by its type's list, the first kind found. Of one kind, a
+	 * plain label goes before one with a word right before it ("Bestellnummer: W1801871147" before "Apple Bestellnummer:
+	 * AFB2410595" – such a word marks an inner number). @return array{0:string,1:string}|null [label, number]
+	 */
+	public static function numberFor(string $text, string $type, bool $mail = false): ?array {
+		$kinds = self::NUMBER_ORDER[$type] ?? ($mail ? ['order', 'job', 'invoice', 'receipt'] : []);
+		foreach ($kinds as $k) {
+			[$label, $re] = self::NUMBERS[$k];
+			if (!preg_match_all('/(?<pre>(?:^|[^\n])(?:\p{L}+[ \-])?)\b(?:' . $re . ')\s*[:#.]?\s*(?<no>[A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])(?![\p{L}\p{N}])/imu', $text, $mm, PREG_SET_ORDER)) {
+				continue;
+			}
+			$plain = null;
+			$extra = null;
+			foreach ($mm as $m) {
+				if (!preg_match('/\d/u', $m['no'])) {
+					continue;
 				}
+				// a word right before the label (one space or a hyphen): an addition ("Apple Bestellnummer")
+				if (preg_match('/\p{L}+[ \-]$/u', $m['pre'])) {
+					$extra ??= $m['no'];
+				} else {
+					$plain ??= $m['no'];
+				}
+			}
+			if (($no = $plain ?? $extra) !== null) {
+				return [$label, $no];
 			}
 		}
 		return null;
+	}
+
+	/** The number that tells a mail apart (1.2.6.51; by its type's list since 1.2.6.52). */
+	public static function mailNumber(string $text, string $type = ''): ?array {
+		return self::numberFor($text, $type, true);
 	}
 
 	/**
@@ -274,24 +326,9 @@ class DocTypes {
 				}
 			}
 		}
-		// no such line: the document's number under its type (1.2.6.47, Jo: Apple's invoices became "Rechnung an" –
-		// "Rechnungsnummer: UA34631751" makes "Rechnung UA34631751")
-		if (preg_match('/\b(rechnungsnummer|rechnungs-?nr\.?|rechnung nr\.?|invoice (?:number|no\.?)|belegnummer|beleg-?nr\.?|angebotsnummer|angebots-?nr\.?|vertragsnummer|vertrags-?nr\.?|versicherungsnummer|versicherungsschein-?nr\.?|policennummer|auftragsnummer|auftrags-?nr\.?|bestellnummer|order (?:number|no\.?)|lieferscheinnummer|lieferschein-?nr\.?|gutschriftsnummer)\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])\b/iu', $head, $nm)
-			&& preg_match('/\d/u', $nm[2])) {
-			$k = mb_strtolower($nm[1], 'UTF-8');
-			$word = match (true) {
-				str_starts_with($k, 'rechnung') => 'Rechnung',
-				str_starts_with($k, 'invoice') => 'Invoice',
-				str_starts_with($k, 'beleg') => 'Beleg',
-				str_starts_with($k, 'angebot') => 'Angebot',
-				str_starts_with($k, 'vertrag') => 'Vertrag',
-				str_starts_with($k, 'versicherung'), str_starts_with($k, 'police') => 'Versicherung',
-				str_starts_with($k, 'auftrag') => 'Auftrag',
-				str_starts_with($k, 'bestell'), str_starts_with($k, 'order') => 'Bestellung',
-				str_starts_with($k, 'lieferschein') => 'Lieferschein',
-				default => 'Gutschrift',
-			};
-			return $word . ' ' . $nm[2];
+		// no such line: the number by which the matter is found again, after the type (1.2.6.52, Jo): "Rechnung · Bestellnr. W1801871147"
+		if (($no = self::numberFor($head, $type)) !== null) {
+			return self::typeName($type, $rules) . ' · ' . $no[0] . ' ' . $no[1];
 		}
 		return '';
 	}
