@@ -136,6 +136,7 @@
 			active = Math.min(active, list.length - 1);
 			if (!list.length) {
 				box.hidden = true;
+				mark();
 				return;
 			}
 			list.forEach((x, i) => {
@@ -182,6 +183,7 @@
 				box.appendChild(clear);
 			}
 			box.hidden = false;
+			mark();
 		}
 
 		function show() {
@@ -202,6 +204,15 @@
 			open = false;
 			active = -1;
 			box.hidden = true;
+			mark();
+		}
+
+		// while a list shows, the page lifts the search head above the list's round buttons (↑ ↓) and hides them
+		// (1.2.6.36, Jo: they covered the list's × buttons) – one mark for all lists of the page
+		function mark() {
+			const on = !box.hidden;
+			box.classList.toggle('fx-hist-shown', on);
+			document.body.classList.toggle('fx-hist-on', !!document.querySelector('.fx-hist-shown'));
 		}
 
 		function choose(q) {
@@ -228,6 +239,12 @@
 		window.FundusOpenOnTap(o.input, showAll);
 		o.input.addEventListener('input', () => {
 			typed = true;
+			// "?" alone shows the search-input table instead (1.2.6.36, Jo: the list stayed open under it and was
+			// left behind when the table closed); a field emptied without the cursor opens nothing
+			if (o.input.value.trim() === '?' || document.activeElement !== o.input) {
+				close();
+				return;
+			}
 			show();
 			clearTimeout(idle);
 			const q = o.input.value.trim();
@@ -247,7 +264,7 @@
 		// passed on (an entry of the list behind)
 		let swallow = 0;
 		document.addEventListener('pointerdown', (e) => {
-			if (open && e.target !== o.input && !box.contains(e.target)) {
+			if (open && !box.hidden && e.target !== o.input && !box.contains(e.target)) {   // shown, not merely open
 				close();
 				if (document.activeElement === o.input) {
 					o.input.blur();

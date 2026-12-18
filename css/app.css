@@ -2338,8 +2338,9 @@ body.fa-az-on { --fa-az-room: 22px; }
 .fa-syntax-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 15px; }
 .fa-syntax-x { margin: -10px -10px -10px 0; cursor: pointer; }   /* the dialogs' × (.fa-iconbtn), 44 × 44 (1.2.6.35) */
 /* open: above the list's round buttons (↑ ↓), which are hidden meanwhile (1.2.6.35, Jo: ↑ covered the ×) */
-body.fa-syntax-on .fa-head { z-index: 8; }
-body.fa-syntax-on .fa-listtop, body.fa-syntax-on .fa-totop { visibility: hidden; }
+body.fa-syntax-on .fa-head, body.fx-hist-on .fa-head { z-index: 8; }
+body.fa-syntax-on .fa-listtop, body.fa-syntax-on .fa-totop,
+body.fx-hist-on .fa-listtop, body.fx-hist-on .fa-totop { visibility: hidden; }   /* the same for the search history (1.2.6.36) */
 .fa-syntax table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 .fa-syntax td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--fa-line, #e4e2dc); }
 .fa-syntax td:first-child { white-space: nowrap; padding-right: 14px; }

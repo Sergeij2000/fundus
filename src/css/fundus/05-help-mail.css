@@ -104,7 +104,7 @@
 #fundus .fundus-syntax-x { min-height: 0; height: 30px; width: 30px; margin: 0; padding: 0; border: none; border-radius: 6px; background: transparent;
 	color: #7a7570; font-size: 20px; line-height: 30px; cursor: pointer; }   /* the dialogs' × (.fm-close, 1.2.6.35) */
 #fundus .fundus-syntax-x:hover { background: rgba(127, 127, 127, .18); }
-body.fundus-syntax-on .fx-totop { visibility: hidden; }
+body.fundus-syntax-on .fx-totop, body.fx-hist-on .fx-totop { visibility: hidden; }
 #fundus .fundus-syntax table { border-collapse: collapse; width: 100%; }
 #fundus .fundus-syntax td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--color-border, #ededed); }
 #fundus .fundus-syntax td:first-child { white-space: nowrap; padding-right: 16px; }

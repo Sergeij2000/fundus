@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.36 — 2026-12-18
+
+- Search field on iPhone/iPad (Jo's second video – 1.2.6.35 was not enough): typing "?" left the search history list open under the table, and it stayed when the table closed; the list's round ↑ ↓ buttons covered the history list's × buttons; and on the Nextcloud page a history list that was "open" without entries swallowed the click on the table's ×. Now "?" closes the history list (the table takes over), a field emptied without the cursor opens no list, the ↑ ↓ buttons hide while any history list shows, and only a list that is visible takes the tap beside it.
+- Checked as a user would, in the browser (iPhone portrait and landscape, iPad, Mac; app and Nextcloud page): tap into the empty field → history; "?" → table only; × / tap beside / the field's clear button / deleting "?" / Esc → everything closed, field empty, no keyboard, nothing opened; picking a search from the history still works. Kept as tests/ui/touch_search_close.js and page_search_close.js.
+
 ## 1.2.6.35 — 2026-12-18
 
 - The search-input table ("?" in the search field) on touch screens (Jo's iPhone video): its × lay under the list's round ↑ button and could not be hit; the field's clear button emptied the field but left the table open; and the empty field then opened the search history. Now the table lies above the list's buttons (hidden meanwhile), its × is the dialogs' close button (app 44 × 44, Nextcloud page as the dialogs), and it closes by ×, a tap beside it (that tap is not passed on), Esc, the field's clear button or deleting the "?" – the field ends empty, without the cursor: no keyboard, no history list. The foot line says how it closes, by device ("Esc closes it" / "× or a tap beside it closes it"). App and Nextcloud page.
