@@ -150,6 +150,23 @@ class Status extends Command {
 		return (new \DateTime('@' . $ts))->setTimezone($zone)->format('Y-m-d H:i:s T');
 	}
 
+	/**
+	 * Unused space inside the tables (1.2.6.33): after a clean-up MySQL keeps the space of deleted rows. Compared
+	 * with the bytes per posting right after the last fundus:optimize; before the first one only a hint.
+	 */
+	private function optimizeHint(OutputInterface $output, float $per, int $posts, int $postSize, callable $mb): void {
+		$base = (float)$this->config->getAppValue('fundus', 'optimize_bpp', '0');
+		$cmd = 'occ fundus:optimize gives it back';
+		if ($this->config->getAppValue('fundus', 'optimize_due', '') === '1') {
+			$output->writeln('  a clean-up left unused space inside the tables – ' . $cmd . ' (Fundus does it by itself at night, 2–5 h)');
+		} elseif ($base > 0 && $per > $base * 1.15) {
+			$output->writeln(sprintf('  ≈ %s unused inside fundus_post (%d bytes per posting, %d after the last optimize) – %s',
+				$mb(max(0, $postSize - $base * $posts)), (int)round($per), (int)round($base), $cmd));
+		} elseif ($base <= 0) {
+			$output->writeln('  occ fundus:optimize has never run – after a large clean-up it gives back the unused space inside the tables');
+		}
+	}
+
 	/** occ fundus:status --space (1.2.6.22): where the index space goes, part by part as it is measured. */
 	private function space(OutputInterface $output): int {
 		$mb = fn (float $b): string => number_format($b / 1048576, 0) . ' MB';
@@ -199,6 +216,7 @@ class Status extends Command {
 				foreach ($d['over'] as $cap => $cut) {
 					$output->writeln(sprintf('  at most %s postings per file would save %s postings ≈ %s', $num($cap), $num($cut), $mb($per * $cut)));
 				}
+				$this->optimizeHint($output, $per, $d['total'], $size('fundus_post'), $mb);
 			} else {
 				$output->writeln(sprintf('Stored texts: %s files, %s of text  [%.0f s]', $num($d['entries']), $mb($d['bytes']), $secs));
 				$output->writeln(sprintf('  packed (sample of %s files): %d %% of the size – would save ≈ %s', $num($d['sample']), (int)round(100 * $d['ratio']), $mb($d['bytes'] * (1 - $d['ratio']))));

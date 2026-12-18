@@ -1071,6 +1071,10 @@ class IndexStore {
 			$took('select');
 			if ($rows === []) {
 				$this->config->setAppValue('fundus', 'compounds_filled', '1');
+				// after a reorganization the tables hold the space of what was removed: given back at night (1.2.6.33)
+				if ($this->config->getAppValue('fundus', 'reorg', '') !== '') {
+					$this->config->setAppValue('fundus', 'optimize_due', '1');
+				}
 				return $done === 0 ? null : $done;
 			}
 			// the texts 20 at a time (1.2.6.13): 500 long PDF texts at once could exceed the memory a cron
@@ -1482,6 +1486,43 @@ class IndexStore {
 		}
 		ksort($out);
 		return $out;
+	}
+
+	/** The tables fundus:optimize rewrites (1.2.6.33), smallest first. */
+	public const OPTIMIZE_TABLES = ['fundus_terms', 'fundus_docs', 'fundus_post'];
+
+	/**
+	 * Rewrites one table without the space deleted rows left behind (1.2.6.33, Jo: 5.3 million postings fewer,
+	 * yet fundus_post grew – MySQL keeps freed space inside the table, and in memory the half-empty pages too).
+	 * MySQL/MariaDB: OPTIMIZE TABLE (rebuilt online, Fundus keeps working); PostgreSQL: VACUUM FULL (the table is
+	 * locked meanwhile); SQLite: VACUUM (the whole database file, once). Throws on an error.
+	 */
+	public function optimizeTable(string $table): void {
+		$prefix = (string)$this->config->getSystemValue('dbtableprefix', 'oc_');
+		$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+		$name = $prefix . $table;
+		if ($provider === 'mysql') {
+			foreach ($this->db->executeQuery('OPTIMIZE TABLE `' . $name . '`')->fetchAll() as $row) {
+				$row = array_change_key_case($row, CASE_LOWER);
+				if (strtolower((string)($row['msg_type'] ?? '')) === 'error') {
+					throw new \RuntimeException((string)($row['msg_text'] ?? 'OPTIMIZE TABLE failed'));
+				}
+			}
+		} elseif ($provider === 'postgres') {
+			$this->db->executeStatement('VACUUM FULL ANALYZE "' . $name . '"');
+		} elseif ($table === self::OPTIMIZE_TABLES[0]) {
+			$this->db->executeStatement('VACUUM');   // SQLite: the whole file at once
+		}
+	}
+
+	/** Postings in the index (1.2.6.33: the yardstick for unused space inside fundus_post). */
+	public function countPostings(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_post');
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
 	}
 
 	/** Entries still without their sequence terms (1.2.6.9; 0 once all are done – for the progress display). */

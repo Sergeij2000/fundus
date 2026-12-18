@@ -77,6 +77,12 @@ class IndexJob extends TimedJob {
 			$this->logger->warning('Fundus: could not clean encoded data out of the index', ['exception' => $e]);
 		}
 		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
+		// space left inside the tables by a clean-up: given back once, at night (1.2.6.33)
+		try {
+			$this->indexer->optimizeAtNight();
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not optimize the tables', ['exception' => $e]);
+		}
 		// Counts for the progress display, ready before anyone opens Fundus.
 		$this->status->refreshSnapshots();
 	}

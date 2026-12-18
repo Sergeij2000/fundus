@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.33 — 2026-12-18
+
+- occ fundus:optimize (Jo: after the reorganization 5.3 million postings fewer, yet fundus_post grew from 4,525 to 4,680 MB – MySQL keeps the space of deleted rows inside the table, and its half-empty pages in memory): rewrites fundus_terms, fundus_docs and fundus_post without it and shows the sizes before and after. MySQL/MariaDB: OPTIMIZE TABLE (online, Fundus keeps working); PostgreSQL: VACUUM FULL (each table locked meanwhile); SQLite: VACUUM. Waits while the background job writes.
+- After a reorganization by an update (and after the one-off clean-up of encoded data) the background job does it by itself once, between 2 and 5 at night (time zone from config.php "default_timezone", else UTC).
+- occ fundus:status --space: below the postings, a line on unused space inside the tables – due after a clean-up, ≈ MB compared with the bytes per posting right after the last optimize, or that it has never run.
+- INSTALL.md: fundus:status --space and fundus:optimize in the command table. Server check optimize.php (5, new).
+
 ## 1.2.6.32 — 2026-12-18
 
 - Progress (Jo: one bar is enough, activity always visible): folded, one line as before for the job that is on, now naming the further jobs running at the same time ("Making word lists · 1 more"); opened, only the jobs that are running – finished rows with ✓ ("Recording files ✓ 347,750") are left out. App and Nextcloud page. The folded value also moves while the word lists are tidied (it stayed still in 1.2.6.29–31).

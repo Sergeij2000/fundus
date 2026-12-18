@@ -1322,6 +1322,65 @@ class Indexer {
 		}
 	}
 
+	/**
+	 * Rewrites Fundus' tables without the space deleted rows left behind (1.2.6.33): occ fundus:optimize, and
+	 * the background job once after a reorganization, at night. Afterwards the bytes per posting are kept as
+	 * the yardstick for occ fundus:status --space. $line(table, seconds, error) after each table.
+	 * @return bool false when another worker writes to the index (nothing done)
+	 */
+	public function optimize(?callable $line = null): bool {
+		if (!$this->lock->claim()) {
+			return false;
+		}
+		try {
+			foreach (IndexStore::OPTIMIZE_TABLES as $t) {
+				$t0 = microtime(true);
+				$err = '';
+				try {
+					$this->store->optimizeTable($t);
+				} catch (\Throwable $e) {
+					$err = $e->getMessage();
+					$this->logger->warning('Fundus: could not optimize ' . $t, ['exception' => $e]);
+				}
+				$this->lock->renew();
+				if ($line !== null) {
+					$line($t, microtime(true) - $t0, $err);
+				}
+			}
+			$sizes = $this->store->tableSizes();
+			$posts = $this->store->countPostings();
+			if (isset($sizes['fundus_post']) && $posts > 0) {
+				$this->config->setAppValue('fundus', 'optimize_bpp', (string)round(($sizes['fundus_post'][0] + $sizes['fundus_post'][1]) / $posts, 1));
+			}
+			$this->config->setAppValue('fundus', 'optimize_done', (string)time());
+			$this->config->deleteAppValue('fundus', 'optimize_due');
+			$this->logger->info('Fundus: tables optimized');
+			return true;
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/**
+	 * The background job's part (1.2.6.33): when a clean-up left space inside the tables, rewrite them once,
+	 * between 2 and 5 at night (the server's time zone in config.php "default_timezone", else UTC).
+	 */
+	public function optimizeAtNight(): void {
+		if ($this->config->getAppValue('fundus', 'optimize_due', '') !== '1' || $this->store->compoundsPurging()
+			|| !$this->store->compoundsDone()) {
+			return;
+		}
+		try {
+			$zone = new \DateTimeZone((string)$this->config->getSystemValue('default_timezone', 'UTC'));
+		} catch (\Throwable $e) {
+			$zone = new \DateTimeZone('UTC');
+		}
+		$hour = (int)(new \DateTime('now', $zone))->format('G');
+		if ($hour >= 2 && $hour < 5) {
+			$this->optimize();
+		}
+	}
+
 	private function tidyBlobsLocked(float $deadline, ?callable $report, string $step): bool {
 		if ($step === '') {
 			$step = 'scan';
@@ -1375,6 +1434,7 @@ class Indexer {
 			}
 			if ($last >= $top) {
 				$this->config->setAppValue('fundus', 'blobs_step', 'done');
+				$this->config->setAppValue('fundus', 'optimize_due', '1');   // the space of the deleted terms (1.2.6.33)
 				$this->logger->info('Fundus: ' . $this->config->getAppValue('fundus', 'blobs_pruned', '0') . ' unused terms deleted');
 				return false;
 			}

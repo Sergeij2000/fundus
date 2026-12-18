@@ -562,6 +562,8 @@ More commands:
 | `nextcloud.occ fundus:scan --all` | all users |
 | `nextcloud.occ fundus:scan --check` | check the index against the file list (catch up on deleted and moved files) |
 | `nextcloud.occ fundus:scan --all --since=<Unix time>` | queue only files written since then |
+| `nextcloud.occ fundus:status --space` | where the index space and the database's memory go (several minutes) |
+| `nextcloud.occ fundus:optimize` | give back the space deleted entries left inside Fundus' tables (minutes; needs free disk space about the size of the largest table). After a reorganization by an update Fundus does it by itself once, at night 2–5 h |
 
 ### MiniMark in Fundus
 Click a search result with an `.md` file in Fundus → MiniMark opens in its own browser tab with the
@@ -653,4 +655,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.6.32
+Stand: 1.2.6.33
