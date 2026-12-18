@@ -34,7 +34,7 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 
 /* the failed PDFs (1.1.1.94) */
 #fundus-admin .fundus-ocr-failed-head { margin-top: 10px; font-weight: 600; }
-#fundus-admin .fundus-ocr-failed-list { list-style: none; padding: 0; margin: 4px 0 10px; max-height: 320px; overflow: auto; color: var(--color-text-maxcontrast); }
+#fundus-admin .fundus-ocr-failed-list { list-style: none; margin: 4px 0 10px; color: var(--color-text-maxcontrast); }
 #fundus-admin .fundus-ocr-failed-list li { margin: 3px 0; line-height: 1.4; }
 #fundus-admin .fundus-ocr-failed-list a { color: var(--color-main-text); text-decoration: underline; margin: 0 .6em; word-break: break-all; }
 #fundus-admin .fundus-ocr-failed-why { display: block; font-size: .92em; margin-left: 1.2em; }
@@ -73,7 +73,7 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fa-covstats-line { margin-top: 2px; }
 .fa-covstats-more { padding: 0; border: 0; background: none; color: var(--color-primary-element); font: inherit; text-decoration: underline;
 	text-underline-offset: 2px; cursor: pointer; }
-.fa-covstats-list { margin: 4px 6px 8px; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.fa-covstats-list { margin: 4px 6px 8px; display: flex; flex-direction: column; gap: 2px; }
 .fa-covstats-list[hidden] { display: none; }
 .fa-covstats-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--color-border, rgba(127, 127, 127, .18));
 	font-size: 13px; }
@@ -128,10 +128,7 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 
 /* document types and areas (1.2.6.38): one card per entry – name and switch, words, for areas senders and folders */
 #fundus-docrules h4 { margin: 14px 0 6px; font-weight: 600; }
-.fundus-dr-list { display: flex; flex-direction: column; gap: 8px; max-width: 900px; position: relative;
-	/* a view of its own (1.2.6.41, Jo): the page no longer grows with every entry */
-	max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; box-sizing: border-box;
-	border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px); background: var(--color-background-hover, rgba(127, 127, 127, .05)); }
+.fundus-dr-list { display: flex; flex-direction: column; gap: 8px; max-width: 900px; }   /* a view of its own (1.2.6.41): .fundus-scrollbox */
 .fundus-dr-row { background: var(--color-main-background, #fff); }
 .fundus-dr-row { border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px); padding: 8px 12px; display: grid; gap: 6px;
 	grid-template-columns: 1fr 1fr; }
@@ -150,3 +147,23 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fundus-dr-pick { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 40px; height: 34px; min-height: 0; margin: 0; padding: 0;
 	border: 0; background: transparent; color: var(--color-text-maxcontrast, #767676); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .fundus-dr-pick:hover { color: var(--color-main-text, #222); }
+
+/*
+ * Lists that scroll inside the settings (1.2.6.42, Jo: "framed, clearly set off from the page") – failed PDFs,
+ * document types, areas, albums without a cover: one look for all. A frame in Fundus' gold (the app's --fa-gold,
+ * light and dark), a slightly tinted ground, and a soft shadow at the edge where more follows (the classes
+ * fsb-more-up / fsb-more-down are set while scrolling, see scrollShade in admin.js / personal.js).
+ */
+.fundus-scrollbox { position: relative; max-height: min(60vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; box-sizing: border-box;
+	border: 2px solid #a08a3c; border-radius: var(--border-radius-large, 10px); background: #fbf8f0; --fsb-shade: rgba(0, 0, 0, .3); }
+.fundus-scrollbox::before, .fundus-scrollbox::after { content: ''; display: block; position: sticky; z-index: 2; flex: none; height: 14px; margin: 0 -6px;
+	pointer-events: none; opacity: 0; transition: opacity .15s; }
+.fundus-scrollbox::before { top: -6px; margin-top: -6px; margin-bottom: -8px; background: linear-gradient(var(--fsb-shade), transparent); }
+.fundus-scrollbox::after { bottom: -6px; margin-bottom: -6px; margin-top: -8px; background: linear-gradient(transparent, var(--fsb-shade)); }
+.fundus-scrollbox.fsb-more-up::before, .fundus-scrollbox.fsb-more-down::after { opacity: 1; }
+.fundus-scrollbox[hidden] { display: none; }
+@media (prefers-color-scheme: dark) {
+	.fundus-scrollbox { border-color: #b39a48; background: #26221a; --fsb-shade: rgba(0, 0, 0, .75); }
+}
+body[data-themes*="dark"] .fundus-scrollbox { border-color: #b39a48; background: #26221a; --fsb-shade: rgba(0, 0, 0, .75); }
+body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background: #fbf8f0; --fsb-shade: rgba(0, 0, 0, .3); }

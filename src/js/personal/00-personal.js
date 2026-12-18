@@ -180,7 +180,7 @@
 			const okEl = document.createElement('span');   // changes when a cover is taken over (1.1.1.55)
 			line.append(okEl, ' · ');
 			const list = document.createElement('div');
-			list.className = 'fa-covstats-list';
+			list.className = 'fa-covstats-list fundus-scrollbox';
 			list.hidden = keepOpen !== true;
 			if (d.miss > 0) {
 				const more = document.createElement('button');
@@ -203,7 +203,7 @@
 			line.append(' · ', waitEl);
 			// the excluded albums (1.1.1.25): a tap lists them, each can be taken back into the search
 			const offList = document.createElement('div');
-			offList.className = 'fa-covstats-list';
+			offList.className = 'fa-covstats-list fundus-scrollbox';
 			offList.hidden = true;
 			const offSep = document.createElement('span');
 			const offEl = document.createElement('button');
@@ -727,9 +727,42 @@
 		}, 30000);
 	}
 
+	/*
+	 * The shadow at the edge of a framed list where more follows (1.2.6.42, .fundus-scrollbox in admin.css) – set
+	 * while scrolling and whenever lists change or appear. The same in admin.js and personal.js.
+	 */
+	function scrollShade() {
+		const mark = (el) => {
+			el.classList.toggle('fsb-more-up', el.scrollTop > 2);
+			el.classList.toggle('fsb-more-down', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+		};
+		const all = () => document.querySelectorAll('.fundus-scrollbox').forEach(mark);
+		document.addEventListener('scroll', (e) => {
+			if (e.target instanceof Element && e.target.classList.contains('fundus-scrollbox')) {
+				mark(e.target);
+			}
+		}, true);
+		let queued = false;
+		const soon = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(() => {
+					queued = false;
+					all();
+				});
+			}
+		};
+		new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+		window.addEventListener('resize', soon);
+		all();
+	}
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', start);
+		document.addEventListener('DOMContentLoaded', () => {
+			start();
+			scrollShade();
+		});
 	} else {
 		start();
+		scrollShade();
 	}
 }());

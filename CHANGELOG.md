@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.42 — 2026-12-18
+
+- Lists that scroll inside the settings (Jo: clearly set off from the page, all alike): "Failed PDFs", "Document types", "Areas" (administration settings) and the albums without a cover (personal settings) – one look: a frame in Fundus' gold (the app's gold, light and dark), a slightly tinted ground, a soft shadow at the edge where more follows (top, bottom or both, set while scrolling). At most 60 % of the window high. Dark as the stop notice: the system's setting and the design chosen in Nextcloud.
+- Browser check scrollbox_frame.js (light and dark: frame colour, shadows at top, middle, end).
+
 ## 1.2.6.41 — 2026-12-18
 
 - Administration settings → Fundus → "Document types and areas" (Jo: the list was bulky and grew with every entry): each list now sits in a view of its own that scrolls (at most 60 % of the window), alphabetically by name. A new type or area appears at the top of its list; once named, the list is sorted again and scrolled to it, with the cursor in its words.

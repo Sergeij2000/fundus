@@ -102,10 +102,10 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<h3><?php p($l->t('Document types and areas')); ?></h3>
 		<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (type) and what it belongs to (area) and shows it in the list, e.g. "Invoice · Craftsmen · Elektro Schulz". Words: they name the entry in a search and mark it in the name, title and first page of a document. An area also by its senders and folders – a folder is the surest rule. After a change Fundus recognises all documents anew in the background.')); ?></p>
 		<h4><?php p($l->t('Document types')); ?></h4>
-		<div class="fundus-dr-list" data-kind="types"></div>
+		<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>
 		<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="types"><?php p($l->t('Add a type')); ?></button></p>
 		<h4><?php p($l->t('Areas')); ?></h4>
-		<div class="fundus-dr-list" data-kind="areas"></div>
+		<div class="fundus-dr-list fundus-scrollbox" data-kind="areas"></div>
 		<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="areas"><?php p($l->t('Add an area')); ?></button></p>
 	</div>
 	<?php } ?>
