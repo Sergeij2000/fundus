@@ -739,6 +739,8 @@ OC.L10N.register(
         "Period (date of change), instead of the filter – also nach:, vor:": "Zeitraum (Änderungsdatum), statt Filter – auch after:, before:",
         "Search input": "Sucheingaben",
         "Type ? alone to see this table.": "Ein einzelnes ? im Suchfeld zeigt diese Tabelle.",
+        "Type ? alone to see this table. Esc closes it.": "Ein einzelnes ? im Suchfeld zeigt diese Tabelle, Esc schließt sie.",
+        "Type ? alone to see this table. × or a tap beside it closes it.": "Ein einzelnes ? im Suchfeld zeigt diese Tabelle, × oder Tippen daneben schließt sie.",
         "From the search field: {what}": "Aus dem Suchfeld: {what}",
         "Which folders are recognised and whether small scans are enlarged each user chooses in the personal settings → Fundus.": "Welche Ordner erkannt werden und ob kleine Scans vergrößert werden, legt jeder Nutzer in seinen persönlichen Einstellungen → Fundus fest.",
         "Which folders are recognised each user chooses in the personal settings → Fundus.": "Welche Ordner erkannt werden, legt jeder Nutzer in seinen persönlichen Einstellungen → Fundus fest.",

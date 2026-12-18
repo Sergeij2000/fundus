@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.35 — 2026-12-18
+
+- The search-input table ("?" in the search field) on touch screens (Jo's iPhone video): its × lay under the list's round ↑ button and could not be hit; the field's clear button emptied the field but left the table open; and the empty field then opened the search history. Now the table lies above the list's buttons (hidden meanwhile), its × is the dialogs' close button (app 44 × 44, Nextcloud page as the dialogs), and it closes by ×, a tap beside it (that tap is not passed on), Esc, the field's clear button or deleting the "?" – the field ends empty, without the cursor: no keyboard, no history list. The foot line says how it closes, by device ("Esc closes it" / "× or a tap beside it closes it"). App and Nextcloud page.
+- Search history lists (search field, folder field, find in a document): a tap beside the list closes it and leaves the field, without picking a search; that tap is not passed on.
+
 ## 1.2.6.34 — 2026-12-18
 
 - Progress: while fundus:optimize runs (by hand or at night), the progress display shows "Reorganizing the database" with its bar, and below it "The database is being reorganized in the background. No data is lost, and search keeps working." (Jo: the users are to be told). App and Nextcloud page, folded and opened; before the word lists. MySQL tells no progress of its own: the bar counts the tables done by size and estimates the one being rewritten from the pace so far (at most 95 % of it until done). A run broken off (process died) is no longer shown after 6 hours. IndexStore::optimizeProgress, app value optimize_run.

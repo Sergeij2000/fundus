@@ -241,11 +241,26 @@
 				close();
 			}
 		}, 150));
+		// a tap beside the list closes it and leaves the field – no keyboard, nothing picked (1.2.6.35, Jo: on
+		// the iPhone the list of an empty field was only left by picking a search); the tap itself is not
+		// passed on (an entry of the list behind)
+		let swallow = 0;
 		document.addEventListener('pointerdown', (e) => {
 			if (open && e.target !== o.input && !box.contains(e.target)) {
 				close();
+				if (document.activeElement === o.input) {
+					o.input.blur();
+				}
+				swallow = Date.now();
 			}
-		});
+		}, true);
+		document.addEventListener('click', (e) => {
+			if (swallow && Date.now() - swallow < 700) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+			swallow = 0;
+		}, true);
 
 		fetched = Date.now();
 		call('GET', '/api/history');

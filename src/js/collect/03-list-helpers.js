@@ -36,7 +36,8 @@
 				h.textContent = tr('Search input');
 				const x = document.createElement('button');
 				x.type = 'button';
-				x.className = cls + '-x';
+				// the close button of the other dialogs (1.2.6.35, Jo: the small × was not to be hit on the iPhone)
+				x.className = cls + '-x' + (cls === 'fa-syntax' ? ' fa-iconbtn fa-dark' : ' fm-close');
 				x.textContent = '×';
 				x.setAttribute('aria-label', tr('Close'));
 				head.append(h, x);
@@ -54,7 +55,10 @@
 				});
 				const foot = document.createElement('p');
 				foot.className = cls + '-foot';
-				foot.textContent = tr('Type ? alone to see this table.');
+				// how it closes, by the device (1.2.6.35): no Esc key on a touch screen
+				const touch = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+				foot.textContent = tr(touch ? 'Type ? alone to see this table. × or a tap beside it closes it.'
+					: 'Type ? alone to see this table. Esc closes it.');
 				box.append(head, tbl, foot);
 				row.style.position = row.style.position || 'relative';
 				row.append(box);
@@ -62,7 +66,7 @@
 				// sheet for js/scrolllock.js – the same rule as for every sheet and dialog
 				let open = false;
 				let t = 0;
-				const show = (on) => {
+				let show = (on) => {
 					if (on === open) {
 						return;
 					}
@@ -79,20 +83,71 @@
 						}, 260);
 					}
 				};
-				const sync = () => show(input.value.trim() === '?');
+				/*
+				 * Closing (1.2.6.35, Jo: on the iPhone neither the × nor the field's clear button closed it, and an
+				 * empty field then opened the search history, left only by picking a search): the × of the table,
+				 * a tap beside it, Esc, the field's clear button, deleting the "?" – the field ends empty, without
+				 * the cursor (no keyboard, no history list).
+				 */
+				const close = () => {
+					input.blur();
+					if (input.value !== '') {
+						input.value = '';
+						input.dispatchEvent(new Event('input', { bubbles: true }));
+					}
+					show(false);
+					watch();
+				};
+				let watching = 0;
+				// the field emptied without an input event (its clear button): noticed while the table shows
+				const watch = () => {
+					cancelAnimationFrame(watching);
+					if (!open) {
+						return;
+					}
+					watching = requestAnimationFrame(() => {
+						if (open && input.value.trim() !== '?') {
+							if (input.value.trim() === '') {
+								input.blur();
+							}
+							show(false);
+						}
+						watch();
+					});
+				};
+				const sync = () => {
+					show(input.value.trim() === '?');
+					document.body.classList.toggle(cls + '-on', open);   // above the list's buttons (CSS)
+					watch();
+				};
+				const shown = show;
+				show = (on) => {
+					shown(on);
+					document.body.classList.toggle(cls + '-on', open);
+				};
 				input.addEventListener('input', sync);
 				input.addEventListener('keydown', (e) => {
 					if (e.key === 'Escape' && open) {
 						e.stopPropagation();
-						input.value = '';
-						input.dispatchEvent(new Event('input', { bubbles: true }));
+						close();
 					}
 				});
-				x.addEventListener('click', () => {
-					input.value = '';
-					input.dispatchEvent(new Event('input', { bubbles: true }));
-					input.focus();
-				});
+				x.addEventListener('click', close);
+				// a tap beside it closes it – and only that: the click there is not passed on (an entry of the list)
+				let swallow = 0;
+				document.addEventListener('pointerdown', (e) => {
+					if (open && e.target instanceof Node && !box.contains(e.target) && e.target !== input) {
+						close();
+						swallow = Date.now();
+					}
+				}, true);
+				document.addEventListener('click', (e) => {
+					if (swallow && Date.now() - swallow < 700) {
+						e.preventDefault();
+						e.stopPropagation();
+					}
+					swallow = 0;
+				}, true);
 				sync();
 				return { isOpen: () => input.value.trim() === '?' };
 			},
