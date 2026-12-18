@@ -28,16 +28,26 @@ class TitleFilter {
 		if ($t === '') {
 			return null;
 		}
+		// what the program that made the PDF wrote in (1.2.6.45, Jo: "Microsoft Word - 00029972.docx" above a
+		// Wirtschaftsplan): the program's name, a path and the file's extension go; what is left is judged
+		$t = preg_replace('/^(microsoft\s+(office\s+)?(word|excel|powerpoint|outlook|publisher)|libreoffice|openoffice|pages|adobe\s+indesign)\s*[-–:]\s*/iu', '', $t) ?? $t;
+		if (preg_match('#^([a-z]:\\\\|\\\\\\\\|/|file:)#i', $t)) {
+			$t = (string)preg_replace('#^.*[\\\\/]#', '', $t);   // a path: its last part
+		}
+		$t = trim((string)preg_replace('/\.(docx?|dotx?|xlsx?|pptx?|odt|ods|odp|rtf|txt|pdf|pages|numbers|key|indd|qxd|ps|tiff?|jpe?g|png)$/iu', '', $t));
+		if ($t === '') {
+			return null;
+		}
 		$low = mb_strtolower($t);
 		if (in_array($low, self::EMPTY_WORDS, true)) {
 			return null;
 		}
 		// "Scan 12", "IMG_4711", "Dokument1", "Foto 2025-03-01 14.22.10": a word above plus numbers only
-		if (preg_match('/^(foto|photo|bild|image|img|scan|dokument|document|doc|pdf|untitled|unbenannt)[\s_\-]*[\d\s_\-.:]*$/u', $low)) {
+		if (preg_match('/^(foto|photo|bild|image|img|scan|dokument|document|doc|pdf|untitled|unbenannt|ohne titel|mappe|book|tabelle|sheet|präsentation|presentation|folie|slide|seite|page|druck|print|dsc|pxl)[\s_\-]*[\d\s_\-.:]*$/u', $low)) {
 			return null;
 		}
-		if (!preg_match('/\p{L}/u', $t)) {
-			return null;   // numbers and signs only
+		if (!preg_match('/\p{L}{3}/u', $t)) {
+			return null;   // numbers and signs only, or a code ("00029972", "A4 3b")
 		}
 		return $t;
 	}

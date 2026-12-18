@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '2';   // 2: areas, the property-management types, the admin's list (1.2.6.38)
+	public const RULE = '3';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -142,7 +142,7 @@ class DocTypes {
 	/**
 	 * What a document is and who sent it.
 	 * $d: name, title, mimetype, kind, note (a mail's sender); $text: its stored text.
-	 * @return array{0:string,1:string,2:string} [type or '', sender or '', area or '']
+	 * @return array{0:string,1:string,2:string,3:string} [type or '', sender or '', area or '', subject or '']
 	 */
 	public static function classify(array $d, string $text, ?array $rules = null): array {
 		$rules ??= DocRules::current();
@@ -151,7 +151,7 @@ class DocTypes {
 		$isMail = $kind === MailService::KIND;
 		// only what has a text to judge: documents and mails, no pictures, music, films, program files
 		if (mb_strlen(trim($text), 'UTF-8') < 40 || preg_match('#^(audio|video)/#', $mime) || in_array($kind, ['code'], true)) {
-			return ['', '', ''];
+			return ['', '', '', ''];
 		}
 		$name = (string)($d['name'] ?? '');
 		$top = mb_strtolower(preg_replace('/[_\-.]+/u', ' ', pathinfo($name, PATHINFO_FILENAME)) . ' ' . (string)($d['title'] ?? ''), 'UTF-8');
@@ -160,7 +160,79 @@ class DocTypes {
 		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
 		$area = self::areaFrom((string)($d['path'] ?? ''), $sender, $top, $headL, $rules);
-		return [$type, $sender, $area];
+		// the subject (1.2.6.45): only where the document has no title of its own that says something
+		$subject = '';
+		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
+			&& TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) === null) {
+			$subject = self::subjectOf($head, $type, $rules);
+		}
+		return [$type, $sender, $area, $subject];
+	}
+
+	/**
+	 * What a document is about, from its first page (1.2.6.45, Jo: a Wirtschaftsplan showed as
+	 * "Microsoft Word - 00029972.docx"; its first page says "Wirtschaftsplan vom 01.01.2024 bis 31.12.2024").
+	 * A line "Betreff:" / "Betr.:" / "Subject:"; else a short line that starts with a word of a document type
+	 * ("Wirtschaftsplan vom …", "Rechnung Nr. 4711") – the type found first. No letterhead, address, phone or
+	 * bank line, nothing shorter than two words.
+	 */
+	public static function subjectOf(string $head, string $type, ?array $rules = null): string {
+		$rules ??= DocRules::current();
+		$head = mb_substr($head, 0, 3000, 'UTF-8');
+		$lines = preg_split('/\R/u', $head) ?: [];
+		foreach ($lines as $l) {
+			if (preg_match('/^\s*(betreff|betr\.|subject|gegenstand|thema|re)\s*:\s*(\S.{3,})$/iu', $l, $m)) {
+				$s = self::tidySubject($m[2]);
+				if ($s !== '') {
+					return $s;
+				}
+			}
+		}
+		// the words of the types: the one found first, then all others (longer ones first: "nebenkostenabrechnung" before "abrechnung")
+		$first = [];
+		$all = [];
+		foreach ($rules['types'] as $e) {
+			if ($e['off']) {
+				continue;
+			}
+			foreach ($e['words'] as $w) {
+				if (mb_strlen($w, 'UTF-8') >= 5) {
+					$e['id'] === $type ? $first[] = $w : $all[] = $w;
+				}
+			}
+		}
+		foreach ([$first, $all] as $words) {
+			if ($words === []) {
+				continue;
+			}
+			usort($words, fn ($a, $b) => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+			$re = '/^(' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), $words)) . ')(?=[\s:,.\-–]|$)/iu';
+			foreach ($lines as $l) {
+				$l = trim(preg_replace('/\s+/u', ' ', $l) ?? '');
+				if (!preg_match($re, $l) || preg_match('/@|www\.|https?:|\b(tel|fax|telefon|iban|bic|ust-?id|steuer-?nr)\b/iu', $l)) {
+					continue;
+				}
+				$s = self::tidySubject($l);
+				if ($s !== '' && preg_match('/\s/u', $s)) {
+					return $s;
+				}
+			}
+		}
+		return '';
+	}
+
+	/** A subject cut to a heading: up to 90 characters, at a comma after a long start, no ending signs. */
+	private static function tidySubject(string $s): string {
+		$s = trim(preg_replace('/\s+/u', ' ', $s) ?? '');
+		if (mb_strlen($s, 'UTF-8') > 60 && ($c = mb_strpos($s, ', ', 25, 'UTF-8')) !== false) {
+			$s = mb_substr($s, 0, $c, 'UTF-8');
+		}
+		if (mb_strlen($s, 'UTF-8') > 90) {
+			$s = mb_substr($s, 0, 90, 'UTF-8');
+			$s = (string)preg_replace('/\s+\S*$/u', '', $s) . ' …';
+		}
+		$s = rtrim($s, " ,;:-–");
+		return preg_match('/\p{L}{3}/u', $s) ? $s : '';
 	}
 
 	/** A regex for words: short ones whole, longer ones also as the start of a word ("hausgeld" in "hausgeldabrechnung"). */
@@ -362,6 +434,13 @@ class DocTypes {
 			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
 			if ($w === '' || in_array($lw, self::FILLER, true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
+				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
+				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
+					$keep[] = $m[1];
+					if (count($keep) === 2) {
+						break;
+					}
+				}
 				if ($keep !== []) {
 					break;   // a filler after the name ends it
 				}
@@ -371,6 +450,11 @@ class DocTypes {
 			if (count($keep) === 2) {
 				break;
 			}
+		}
+		// "Immobilienverwaltungs GmbH", "…verwaltungs-gesellschaft": no joining s left over (1.2.6.45, Jo: "GALANT Immobilienverwaltungs")
+		if ($keep !== []) {
+			$i = count($keep) - 1;
+			$keep[$i] = (string)preg_replace('/(\p{L}{3}(ung|heit|keit|schaft|ion|ität))s-?$/u', '$1', rtrim($keep[$i], ',.'));
 		}
 		$s = trim(implode(' ', $keep), " ,.-");
 		// a name needs letters, and no sentence start ("Sehr", "Ihre")

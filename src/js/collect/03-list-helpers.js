@@ -168,8 +168,59 @@
 			budget: 'Budget plan', settlement: 'Statement of charges', minutes: 'Minutes', invitation: 'Invitation' };
 		// areas (1.2.6.38): what an entry belongs to
 		const AREAS = { property: 'Property management', craft: 'Craftsmen', health: 'Health', aviation: 'Aviation', car: 'Car', tax: 'Taxes', bank: 'Bank' };
+		const DOCS = ['pdf', 'office', 'text'];
+		const base = (n) => String(n || '').replace(/\.[a-z0-9]{1,5}$/i, '');
+		const norm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+		// a file name that says nothing about the document ("Scan_0012.pdf", "IMG_4711", "20250301-1234.pdf")
+		const emptyName = (n) => {
+			const b = base(n);
+			return !/\p{L}{3}/u.test(b) || /^(scan|scanned|img|dsc|pxl|dok|doc|document|dokument|foto|photo|image|bild|untitled|unbenannt|download|datei|file|kopie|copy|seite|page)[\W_\d]*$/iu.test(b);
+		};
 		return {
 			label: (type, tr) => (LABELS[type] ? tr(LABELS[type]) : ''),
+			/**
+			 * The heading of a document's card (1.2.6.45, Jo: "the subject, not the file name"): its title or the
+			 * subject from its first page (the server sends it as title); without either a name that says nothing gives
+			 * way to type · sender · month ("Rechnung · Telekom · März 2025"); else the name without its extension.
+			 * Other entries (pictures, music, folders, mails) keep title or name.
+			 */
+			heading(h, tr) {
+				if (h.title) {
+					return h.title;
+				}
+				if (!h || !DOCS.includes(h.type) || h.mail) {
+					return h.name;
+				}
+				if (emptyName(h.name)) {
+					const type = h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
+					if (type || h.sender) {
+						const when = h.mtime ? new Date(h.mtime * 1000).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
+						return [type, h.sender, when].filter(Boolean).join(' · ');
+					}
+				}
+				return base(h.name) || h.name;
+			},
+			/** The file name below the heading only when it tells something the heading does not (1.2.6.45). */
+			nameAdds(h, heading) {
+				if (!h || h.type === 'album' || h.mail || heading === h.name) {
+					return false;
+				}
+				const n = norm(base(h.name));
+				return n !== '' && !norm(heading).includes(n);
+			},
+			/**
+			 * Where it lies, in one line (1.2.6.45, Jo: the path took three lines): the last two folders (the last one
+			 * only when they are long), "…/" before them when it lies deeper; the whole path as tip.
+			 */
+			place(dir) {
+				const d = String(dir || '');
+				const parts = d.split('/').filter(Boolean);
+				if (parts.length <= 2) {
+					return d;
+				}
+				const two = parts.slice(-2).join('/');
+				return '…/' + (two.length <= 40 ? two : parts[parts.length - 1]);   // long names: the last folder only
+			},
 			/**
 			 * Puts the label at the start of the hit's line (meta): type · area · sender – the admin's names where
 			 * given (doctypeName, areaName); nothing for an entry without type and area.

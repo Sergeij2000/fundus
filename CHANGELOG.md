@@ -3,6 +3,19 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.45 — 2026-12-18
+
+- Cards of documents show what the document is (Jo: a Wirtschaftsplan showed as "Microsoft Word - 00029972.docx", its subject only small in the text):
+  - A. Titles the writing program put in are left out: "Microsoft Word - …", file names with .docx/.pdf …, paths, "Untitled-3", "Mappe1", numbers only. "Microsoft Word - Wirtschaftsplan 2024.docx" keeps "Wirtschaftsplan 2024". Stored titles are cleaned once in the background.
+  - B. Without a title of its own, the subject from the first page: a line "Betreff:"/"Betr.:"/"Subject:", else a short line starting with a document type ("Wirtschaftsplan vom 01.01.2024 bis 31.12.2024", "Rechnung Nr. 4711 …"). Worked out in the background from the stored texts ("Recognising document types" runs once more) – no file is read again.
+  - C. A file name that says nothing ("Scan_0012.pdf") gives way to type · sender · month ("Rechnung · Telekom · März 2025"); else the name without its extension.
+  - D. Below the heading: the file name only where it tells more, the path in one line (the last folders; the whole path as tip on the computer).
+  - E. Sender without a leftover joining s: "GALANT Immobilienverwaltung", not "…verwaltungs".
+  - F. All words searched for in the subject: the entry ranks higher ("wirtschaftsplan 2024").
+- OCR: signed PDFs (ocrmypdf refuses them so as not to break the signature) are no longer failures – set aside for good, also the ones that failed before; "Try the failed ones again" leaves them alone. Each failed PDF on the admin page has "Hide" (set aside for good, unless the file changes); "Show again" brings those back. The admin page counts both.
+- Admin page, areas: the folder button sits inside the field's border, with the line before it as in the Collect dialog (Jo: it stuck out).
+- Server checks ocr_aside.php (new), doc_types.php (subject, titles, sender); browser checks doc_cards.js, ocr_aside.js, folder_pick_align.js.
+
 ## 1.2.6.44 — 2026-12-18
 
 - The question "already exists" also for notes, clips, links, web pages and PDFs from the web (Jo: a clip or note made twice was told apart only by the small "(1)" in its name on the card): Cancel, Replace (asked once more), Keep both ("Name (1).md"). The finished clip waits on the server meanwhile (an hour at most) – the page is not loaded and converted a second time. Cancel keeps everything in the dialog. A replaced file keeps its former state in Nextcloud's versions.

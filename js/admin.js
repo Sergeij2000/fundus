@@ -96,14 +96,62 @@
 					: t('Failed PDFs') + ' (' + fmt(failedShown) + ')';
 			}
 		};
-		const failedList = (list) => {
+		// set aside for good (1.2.6.45, Jo: the same signed PDFs came back on every "try again"): signed ones by
+		// themselves, others with "Hide" in their row; "Show again" brings the hidden ones back among the failed
+		let asideNow = null;
+		const asideRow = (box, aside) => {
+			if (!aside || !(aside.signed > 0 || aside.hand > 0)) {
+				return;
+			}
+			const p = document.createElement('p');
+			p.className = 'fundus-admin-row fundus-ocr-aside-row';
+			const parts = [];
+			if (aside.signed > 0) {
+				parts.push(aside.signed === 1 ? t('1 signed PDF (it cannot be changed without breaking its signature)')
+					: t('{n} signed PDFs (they cannot be changed without breaking their signature)', { n: fmt(aside.signed) }));
+			}
+			if (aside.hand > 0) {
+				parts.push(aside.hand === 1 ? t('1 PDF hidden by hand') : t('{n} PDFs hidden by hand', { n: fmt(aside.hand) }));
+			}
+			p.textContent = t('Set aside for good:') + ' ' + parts.join(' · ');
+			if (aside.hand > 0) {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'fundus-ocr-aside-back';
+				b.textContent = t('Show again');
+				b.addEventListener('click', () => setAside([], true));
+				p.append(' ', b);
+			}
+			box.append(p);
+		};
+		const setAside = (ids, back) => {
+			tail = tail.then(async () => {
+				try {
+					const r = await post('ocr/aside', back ? { back: true } : { ids });
+					if (!r.ok) {
+						throw new Error('HTTP ' + r.status);
+					}
+					const j = await r.json();
+					counts(j.counts, j.speed);
+					failedList(j.failedList, j.aside);
+					msg.textContent = t('Saved');
+				} catch (e) {
+					msg.textContent = t('Could not be saved.');
+				}
+			});
+		};
+		const failedList = (list, aside) => {
 			const box = document.getElementById('fundus-ocr-failed');
 			if (!box || !Array.isArray(list)) {
 				return;
 			}
+			if (aside !== undefined) {
+				asideNow = aside;
+			}
 			box.textContent = '';
 			failedShown = list.length;
 			if (!list.length) {
+				asideRow(box, asideNow);
 				return;
 			}
 			const h = document.createElement('p');
@@ -125,13 +173,27 @@
 				const why = document.createElement('span');
 				why.className = 'fundus-ocr-failed-why';
 				why.textContent = f.why;
-				li.append(when, a, why);
+				const hide = document.createElement('button');
+				hide.type = 'button';
+				hide.className = 'fundus-ocr-aside';
+				hide.textContent = t('Hide');
+				hide.title = t('Hide this PDF for good – it is no longer tried again (unless the file changes)');
+				hide.addEventListener('click', () => {
+					li.remove();   // gone at once; the counts follow from the server
+					failedShown--;
+					failedTotal--;
+					failedHead();
+					setAside([f.id], false);
+				});
+				li.append(when, a, hide, why);
 				ul.append(li);
 			});
 			box.append(h, ul);
+			asideRow(box, asideNow);
 			failedHead();
 		};
-		failedList(JSON.parse(document.getElementById('fundus-ocr-failed')?.dataset.list || '[]'));
+		const failedBox = document.getElementById('fundus-ocr-failed');
+		failedList(JSON.parse(failedBox?.dataset.list || '[]'), JSON.parse(failedBox?.dataset.aside || 'null'));
 		const counts = (c, sp) => {
 			const el = document.getElementById('fundus-ocr-counts');
 			if (!el || !c) {
@@ -214,7 +276,7 @@
 					}
 					if (api === 'ocr') {
 						counts(back.counts, back.speed);
-						failedList(back.failedList);
+						failedList(back.failedList, back.aside);
 						const halt = document.getElementById('fundus-ocr-halt');
 						if (halt && name === 'on' && v) {
 							halt.remove();   // switched on again: the stop is over
@@ -267,7 +329,7 @@
 						}
 						const j = await r.json();
 						counts(j.counts, j.speed);
-						failedList(j.failedList);
+						failedList(j.failedList, j.aside);
 						// switched on again after a stop (1.1.2.88): the switch shows it, the stop note goes
 						if (j.on) {
 							root.querySelectorAll('input[type=checkbox][data-name="on"]').forEach((el) => {
@@ -312,7 +374,7 @@
 						}
 						const j = await r.json();
 						counts(j.counts, j.speed);
-						failedList(j.failedList);
+						failedList(j.failedList, j.aside);
 						msg.textContent = t('Saved');
 					} catch (e) {
 						msg.textContent = t('Could not be saved.');
@@ -330,7 +392,7 @@
 					if (r.ok) {
 						const j = await r.json();
 						counts(j.counts, j.speed);
-						failedList(j.failedList);
+						failedList(j.failedList, j.aside);
 						// stopped meanwhile (1.1.1.93, Jo: no error was to be seen): the switch goes off,
 						// the notice appears without reloading the page
 						if (j.halt && !j.on) {

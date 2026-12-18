@@ -234,12 +234,14 @@
 		const title = document.createElement('span');
 		title.className = 'fa-hit-title';
 		const hm = h.marks && h.marks.length ? st.marks.concat(h.marks) : undefined;   // this hit's own forms too
-		highlightInto(title, h.title || h.name, hm);
+		const DT = window.FundusDocType;
+		const head = DT ? DT.heading(h, tr) : (h.title || h.name);   // the subject rather than the file name (1.2.6.45)
+		highlightInto(title, head, hm);
 		bd.appendChild(title);
 		const meta = document.createElement('span');
 		meta.className = 'fa-hit-meta';
 		const parts = [];
-		if (h.title && h.title !== h.name && h.type !== 'album') {
+		if (DT ? DT.nameAdds(h, head) : (h.title && h.title !== h.name && h.type !== 'album')) {
 			parts.push(h.name);
 		}
 		if (h.type === 'album' && h.album) {
@@ -249,7 +251,11 @@
 			// a mail (1.1.1.120): sender, account / folder, date
 			parts.push(h.mail.from, dirOf(h.path).replace(/^\//, ''), formatDate(h.mtime));
 		} else {
-			parts.push(dirOf(h.path), formatDate(h.mtime));
+			// the last folders only, the whole path as tip (1.2.6.45)
+			parts.push(DT ? DT.place(dirOf(h.path)) : dirOf(h.path), formatDate(h.mtime));
+			if (dirOf(h.path)) {
+				meta.title = dirOf(h.path);
+			}
 		}
 		if (h.shared && h.owner) {
 			parts.push(tr('shared by {user}', { user: h.owner }));

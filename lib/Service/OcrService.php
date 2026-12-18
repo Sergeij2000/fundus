@@ -41,6 +41,12 @@ class OcrService {
 	public const MAX_BYTES = 300 * 1024 * 1024;
 	public const DEFAULT_LANGS = ['deu', 'eng'];
 	private const MAX_TRIES = 3;
+	/**
+	 * Notes of PDFs set aside for good (1.2.6.45, Jo: the same signed PDFs failed again on every "try again"):
+	 * signed ones cannot be changed without breaking their signature; the admin sets others aside by hand.
+	 */
+	public const NOTE_SIGNED = 'signed – cannot be changed';
+	public const NOTE_HIDDEN = 'set aside: ';
 	/** PDFs handed to the service at a time: it works on one, the next waits there. */
 	// PDFs handed to the service at a time (1.1.1.92, Jo: no progress to be seen): with only 2 the
 	// service idled most of the 5 minutes between two runs – about 24 PDFs an hour at most. The
@@ -311,8 +317,10 @@ class OcrService {
 		if (!$this->configured()) {
 			return null;
 		}
+		$this->settleSigned();
 		$info = $this->info();
 		return [
+			'aside' => $this->asideCounts(),
 			'on' => $this->config->getAppValue('fundus', 'ocr_on', '0') === '1',
 			'url' => $this->url(),
 			'reachable' => $info !== null,
@@ -716,6 +724,79 @@ class OcrService {
 		return $n;
 	}
 
+	/** ocrmypdf refused a PDF because of its digital signature (1.2.6.45). */
+	public static function signed(string $why): bool {
+		return (bool)preg_match('/DigitalSignatureError|has a digital signature/i', $why);
+	}
+
+	/**
+	 * The signed PDFs that failed before 1.2.6.45 set aside for good (each time the admin page or the job looks):
+	 * they would fail again on every "try again". @return how many
+	 */
+	public function settleSigned(): int {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_ocr')->set('state', $qb->createNamedParameter(self::ST_SKIPPED, IQueryBuilder::PARAM_INT))
+				->set('note', $qb->createNamedParameter(self::NOTE_SIGNED))
+				->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_FAILED, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->like('note', $qb->createNamedParameter('%DigitalSignatureError%')));
+			return $qb->executeStatement();
+		} catch (\Throwable $e) {
+			return 0;
+		}
+	}
+
+	/**
+	 * Failed PDFs set aside by the admin (1.2.6.45): out of the list of failed ones and out of "try again" –
+	 * unless the file changes (noteIndexed puts a changed one on the list again). @return how many
+	 */
+	public function setAside(array $ids): int {
+		$n = 0;
+		foreach (array_unique(array_map('intval', $ids)) as $id) {
+			$row = $this->row($id);
+			if ($row !== null && (int)$row['state'] === self::ST_FAILED) {
+				$this->setState($id, self::ST_SKIPPED, mb_substr(self::NOTE_HIDDEN . (string)($row['note'] ?? ''), 0, 250), (int)$row['tries'], (int)$row['mtime']);
+				$n++;
+			}
+		}
+		return $n;
+	}
+
+	/** The PDFs the admin set aside back among the failed ones (1.2.6.45). @return how many */
+	public function bringBack(): int {
+		$n = 0;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'note', 'tries', 'mtime')->from('fundus_ocr')
+			->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_SKIPPED, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->like('note', $qb->createNamedParameter($this->db->escapeLikeParameter(self::NOTE_HIDDEN) . '%')));
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		foreach ($rows as $row) {
+			$this->setState((int)$row['file_id'], self::ST_FAILED, mb_substr((string)$row['note'], strlen(self::NOTE_HIDDEN)), (int)$row['tries'], (int)$row['mtime']);
+			$n++;
+		}
+		return $n;
+	}
+
+	/** How many are set aside: signed ones and by hand (1.2.6.45). @return array{signed:int, hand:int} */
+	public function asideCounts(): array {
+		$out = ['signed' => 0, 'hand' => 0];
+		try {
+			foreach (['signed' => self::NOTE_SIGNED, 'hand' => $this->db->escapeLikeParameter(self::NOTE_HIDDEN) . '%'] as $k => $like) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_ocr')
+					->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_SKIPPED, IQueryBuilder::PARAM_INT)))
+					->andWhere($qb->expr()->like('note', $qb->createNamedParameter($like)));
+				$r = $qb->executeQuery();
+				$out[$k] = (int)$r->fetchOne();
+				$r->closeCursor();
+			}
+		} catch (\Throwable $e) {
+		}
+		return $out;
+	}
+
 	/** "Try the failed ones again" on the admin page. @return how many */
 	public function retryFailed(): int {
 		// OCR stopped after an error: switched on again in the same go (1.1.2.88, Jo: "the button can do
@@ -796,6 +877,7 @@ class OcrService {
 		}
 		$this->stopped = false;
 		$this->forgetGone();
+		$this->settleSigned();
 		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {
 			$added = $this->backfill();
 			$this->config->setAppValue('fundus', 'ocr_backfill', '1');
@@ -1048,6 +1130,12 @@ class OcrService {
 		if ($state !== 'done') {
 			// ocrmypdf could not read this PDF (e.g. encrypted): only this one fails, OCR goes on (1.1.1.93)
 			$why = 'ocrmypdf: ' . self::why(422, $body);
+			if (self::signed($why)) {
+				// signed (1.2.6.45): it stays as it is, for good – no failure, nothing to try again
+				$this->setState($fileId, self::ST_SKIPPED, self::NOTE_SIGNED, $tries + 1, (int)$row['mtime']);
+				$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
+				return 'done';
+			}
 			$this->setState($fileId, self::ST_FAILED, mb_substr($why, 0, 250), $tries + 1, (int)$row['mtime']);
 			$this->logger->warning('Fundus OCR: ' . $row['owner'] . ': file ' . $fileId . ': ' . $why, ['app' => 'fundus']);
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);

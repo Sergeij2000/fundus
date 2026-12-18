@@ -1505,21 +1505,24 @@ class IndexStore {
 	 */
 	public function saveClass(int $fileId, array $cls): void {
 		$cls[2] ??= '';
+		$cls[3] ??= '';   // the subject (1.2.6.45)
 		try {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 				->andWhere($qb->expr()->eq('manual', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
 			$qb->executeStatement();
-			if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '') {
+			if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '' && $cls[3] === '') {
 				return;
 			}
-			// a row left: set by hand – it stays (no failing insert: PostgreSQL would end the transaction)
+			// a row left: set by hand – it stays (no failing insert: PostgreSQL would end the transaction); only
+			// its subject follows the document
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('file_id')->from('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
 			$r = $qb->executeQuery();
 			$kept = $r->fetchOne() !== false;
 			$r->closeCursor();
 			if ($kept) {
+				$this->saveSubject($fileId, $cls[3]);
 				return;
 			}
 			$qb = $this->db->getQueryBuilder();
@@ -1529,28 +1532,51 @@ class IndexStore {
 				'sender' => $qb->createNamedParameter($cls[1]),
 				'area' => $qb->createNamedParameter($cls[2]),
 			])->executeStatement();
+			if ($cls[3] !== '') {
+				$this->saveSubject($fileId, $cls[3]);   // apart: before the update ran there is no column for it
+			}
 		} catch (\Throwable $e) {
 			// set by hand (manual) – it stays; or the table is not there yet (before the update ran)
 		}
 	}
 
+	private function saveSubject(int $fileId, string $subject): void {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_class')->set('subject', $qb->createNamedParameter($subject !== '' ? mb_substr($subject, 0, 200, 'UTF-8') : null,
+				$subject !== '' ? IQueryBuilder::PARAM_STR : IQueryBuilder::PARAM_NULL))
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+		} catch (\Throwable $e) {
+			// no column yet
+		}
+	}
+
 	/**
-	 * Type, sender and area of entries (1.2.6.37, area 1.2.6.38).
-	 * @return array<int,array{0:string,1:string,2:string}>
+	 * Type, sender, area and subject of entries (1.2.6.37, area 1.2.6.38, subject 1.2.6.45).
+	 * @return array<int,array{0:string,1:string,2:string,3:string}>
 	 */
 	public function classesOf(array $ids): array {
 		$out = [];
+		$withSubject = true;
 		foreach (array_chunk(array_values(array_unique(array_map('intval', $ids))), self::CHUNK) as $chunk) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'doctype', 'sender', 'area')->from('fundus_class')
-				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
-			try {
-				$r = $qb->executeQuery();
-			} catch (\Throwable $e) {
-				return [];
+			$r = null;
+			foreach ($withSubject ? [true, false] : [false] as $sub) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select(...($sub ? ['file_id', 'doctype', 'sender', 'area', 'subject'] : ['file_id', 'doctype', 'sender', 'area']))->from('fundus_class')
+					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+				try {
+					$r = $qb->executeQuery();
+					break;
+				} catch (\Throwable $e) {
+					$withSubject = false;   // before the update ran: no subject column yet
+					$r = null;
+				}
+			}
+			if ($r === null) {
+				return $out;
 			}
 			while (($row = $r->fetch()) !== false) {
-				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender'], (string)($row['area'] ?? '')];
+				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender'], (string)($row['area'] ?? ''), (string)($row['subject'] ?? '')];
 			}
 			$r->closeCursor();
 		}
@@ -1619,6 +1645,14 @@ class IndexStore {
 			$this->db->beginTransaction();
 			try {
 				foreach ($rows as $row) {
+					// a stored title that says nothing ("Microsoft Word - 00029972.docx") goes, a cleaned one stays (1.2.6.45)
+					if ($row['title'] !== null && $row['title'] !== '' && in_array((string)$row['kind'], ['pdf', 'office'], true)
+						&& ($useful = TitleFilter::useful((string)$row['title'])) !== $row['title']) {
+						$row['title'] = $useful;
+						$qb = $this->db->getQueryBuilder();
+						$qb->update('fundus_docs')->set('title', $qb->createNamedParameter($useful, $useful === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
+							->where($qb->expr()->eq('file_id', $qb->createNamedParameter((int)$row['file_id'], IQueryBuilder::PARAM_INT)))->executeStatement();
+					}
 					$this->saveClass((int)$row['file_id'], DocTypes::classify($row, is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content']));
 					$last = (int)$row['file_id'];
 				}

@@ -39,6 +39,10 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 #fundus-admin .fundus-ocr-failed-list li { margin: 3px 0; line-height: 1.4; }
 #fundus-admin .fundus-ocr-failed-list a { color: var(--color-main-text); text-decoration: underline; margin: 0 .6em; word-break: break-all; }
 #fundus-admin .fundus-ocr-failed-why { display: block; font-size: .92em; margin-left: 1.2em; }
+/* "Hide" in a failed PDF's row and "Show again" (1.2.6.45): small, a link's look – not a row of big buttons */
+#fundus-admin .fundus-ocr-aside, #fundus-admin .fundus-ocr-aside-back { min-height: 0; margin: 0 0 0 .2em; padding: 0 .6em; height: 22px; line-height: 20px;
+	font-size: .88em; font-weight: normal; border-radius: 11px; vertical-align: 1px; }
+#fundus-admin .fundus-ocr-aside-row { color: var(--color-text-maxcontrast); margin-top: 6px; }
 
 /* all users' progress (1.1.1.104): as the progress display, a finished step without its bar */
 #fundus-admin #fundus-all { margin-bottom: 18px; max-width: 720px; }
@@ -142,12 +146,15 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fundus-dr-name span { flex: none; }
 .fundus-dr-del { margin-left: auto; }
 @media (max-width: 640px) { .fundus-dr-row { grid-template-columns: 1fr; } }
-/* the folder field with the picker button at its right (1.2.6.40) – as in the "Collect" dialog */
+/* the folder field with the picker button at its right (1.2.6.40) – as in the "Collect" dialog: a line before it, inside the
+   field's border whatever Nextcloud's buttons look like (1.2.6.45, Jo: it stuck out of the field) */
 .fundus-dr-pickbox { position: relative; display: block; }
 .fundus-dr-pickbox input { padding-right: 44px !important; }
-.fundus-dr-pick { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 40px; height: 34px; min-height: 0; margin: 0; padding: 0;
-	border: 0; background: transparent; color: var(--color-text-maxcontrast, #767676); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.fundus-dr-pick:hover { color: var(--color-main-text, #222); }
+.fundus-dr-pick { position: absolute !important; right: 3px !important; top: 6px !important; bottom: 6px !important; height: auto !important; width: 42px !important;
+	min-height: 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; transform: none !important;
+	border: 0 !important; border-left: 1px solid var(--color-border-maxcontrast, #949494) !important; border-radius: 0 !important; background: transparent !important;
+	color: var(--color-primary-element, #7f6a24); display: flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; }
+.fundus-dr-pick:hover, .fundus-dr-pick:focus-visible { color: var(--color-primary-element-hover, #6b5a1e); }
 
 /*
  * Lists that scroll inside the settings (1.2.6.42, Jo: "framed, clearly set off from the page") – failed PDFs,

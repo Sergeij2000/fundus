@@ -714,6 +714,13 @@ class ApiController extends Controller {
 		return new JSONResponse($ocr->settings() ?? []);
 	}
 
+	/** Text recognition: failed PDFs set aside for good, or (back) all set aside ones back (admins only, 1.2.6.45). */
+	public function asideOcr(array $ids = [], bool $back = false): JSONResponse {
+		$ocr = \OCP\Server::get(\OCA\Fundus\Service\OcrService::class);
+		$back ? $ocr->bringBack() : $ocr->setAside($ids);
+		return new JSONResponse($ocr->settings() ?? []);
+	}
+
 	/**
 	 * Text recognition: the failed PDFs the admin may open, as a zip (admins only, 1.1.2.38). A plain
 	 * download link of the admin page: GET, nothing changes on the server.

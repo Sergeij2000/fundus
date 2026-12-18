@@ -448,6 +448,13 @@ class SearchService {
 				$scores = self::typesFirst($scores, $this->store->classesOf(array_keys($scores)), $typeWords, $plain, $areaWords);
 				$this->lap('types');
 			}
+			// all words in a document's subject (1.2.6.45): it counts like its title – "wirtschaftsplan 2024" brings up the
+			// Wirtschaftsplan of 2024 before others that only mention both somewhere
+			arsort($scores);
+			$top = array_slice($scores, 0, 1500, true);
+			$subjects = array_filter(array_map(fn ($c) => $c[3] ?? '', $this->store->classesOf(array_keys($top))));
+			$scores = self::subjectFirst($scores, $subjects, $words, $this->tokenizer);
+			$this->lap('subject');
 		}
 		arsort($scores);
 		// an album's songs and the list of all albums are never cut off
@@ -694,24 +701,7 @@ class SearchService {
 			$page[] = $h;
 		}
 		$this->lap('page');
-		// document type, sender and area for the list (1.2.6.37/38): ids, and the admin's names where given
-		$cls = $this->store->classesOf(array_column($page, 'fileId'));
-		$rules = DocRules::current();
-		foreach ($page as &$h) {
-			if (isset($cls[$h['fileId']])) {
-				[$t, $s, $a] = $cls[$h['fileId']];
-				$h['doctype'] = $t !== '' ? $t : null;
-				$h['sender'] = $s !== '' ? $s : null;
-				$h['area'] = $a !== '' ? $a : null;
-				if ($t !== '' && ($l = DocRules::label($rules, 'types', $t))[1]) {
-					$h['doctypeName'] = $l[0];
-				}
-				if ($a !== '' && ($l = DocRules::label($rules, 'areas', $a))[1]) {
-					$h['areaName'] = $l[0];
-				}
-			}
-		}
-		unset($h);
+		$page = $this->dressDocs($page);
 		$contents = $this->store->contents(array_column($page, 'fileId'));
 		$this->lap('texts');
 		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);
@@ -828,6 +818,39 @@ class SearchService {
 	private static function alphaLetter(string $s): string {
 		$c = strtoupper(substr(self::alphaKey($s), 0, 1));
 		return $c >= 'A' && $c <= 'Z' && strlen($c) === 1 ? $c : '#';
+	}
+
+	/**
+	 * Document type, sender and area for the list (1.2.6.37/38): ids, and the admin's names where given. And the
+	 * card's heading (1.2.6.45, Jo: a Wirtschaftsplan showed as "Microsoft Word - 00029972.docx"): a stored title
+	 * that says nothing is left out, the subject from the first page takes its place (titleFrom 'subject').
+	 */
+	private function dressDocs(array $page): array {
+		$cls = $this->store->classesOf(array_column(array_filter($page, fn ($h) => !in_array($h['type'] ?? '', ['folder', 'album'], true)), 'fileId'));
+		$rules = DocRules::current();
+		foreach ($page as &$h) {
+			if (($h['title'] ?? null) !== null && in_array($h['type'] ?? '', ['pdf', 'office'], true)) {
+				$h['title'] = TitleFilter::useful((string)$h['title']);
+			}
+			if (isset($cls[$h['fileId']])) {
+				[$t, $s, $a, $sub] = $cls[$h['fileId']] + [3 => ''];
+				$h['doctype'] = $t !== '' ? $t : null;
+				$h['sender'] = $s !== '' ? $s : null;
+				$h['area'] = $a !== '' ? $a : null;
+				if ($t !== '' && ($l = DocRules::label($rules, 'types', $t))[1]) {
+					$h['doctypeName'] = $l[0];
+				}
+				if ($a !== '' && ($l = DocRules::label($rules, 'areas', $a))[1]) {
+					$h['areaName'] = $l[0];
+				}
+				if ($sub !== '' && ($h['title'] ?? null) === null && empty($h['mail'])) {
+					$h['title'] = $sub;
+					$h['titleFrom'] = 'subject';
+				}
+			}
+		}
+		unset($h);
+		return $page;
 	}
 
 	/** "Title" without words (1.1.1.4): the songs A–Z by their title (the file name without one). */
@@ -1414,7 +1437,7 @@ class SearchService {
 		usort($hits, fn ($a, $b) => ($pf ? ($b['pinned'] <=> $a['pinned']) : 0) ?: (($b['type'] === 'folder') <=> ($a['type'] === 'folder')) ?: $cmp($a, $b));
 		$page = array_slice($hits, $offset, $limit);
 		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
-			'typeCounts' => null, 'hits' => $this->ocrMark($page)];
+			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page))];
 	}
 
 	/**
@@ -1979,6 +2002,35 @@ class SearchService {
 				}
 			}
 			$scores[$id] = (int)round(max(1, $s) * $f);
+		}
+		return $scores;
+	}
+
+	/** Entries whose subject holds every word searched for: twice their score (1.2.6.45). */
+	public static function subjectFirst(array $scores, array $subjects, array $words, Tokenizer $tok): array {
+		$words = array_values(array_filter($words, fn ($w) => strpbrk($w, '*?') === false));
+		if ($subjects === [] || $words === []) {
+			return $scores;
+		}
+		$want = [];
+		foreach ($words as $w) {
+			$want[] = array_flip($tok->searchStems(mb_strtolower($w)));
+		}
+		foreach ($subjects as $id => $sub) {
+			if (!isset($scores[$id])) {
+				continue;
+			}
+			$have = $tok->stemCounts(mb_strtolower($sub));
+			$all = true;
+			foreach ($want as $st) {
+				if (array_intersect_key($have, $st) === []) {
+					$all = false;
+					break;
+				}
+			}
+			if ($all) {
+				$scores[$id] = (int)round(max(1, $scores[$id]) * 2);
+			}
 		}
 		return $scores;
 	}

@@ -557,7 +557,9 @@
 
 		const title = document.createElement('div');
 		title.className = 'fundus-hit-title';
-		highlightInto(title, h.title || h.name, h.marks);
+		const DT = window.FundusDocType;
+		const head = DT ? DT.heading(h, tr) : (h.title || h.name);   // the subject rather than the file name (1.2.6.45)
+		highlightInto(title, head, h.marks);
 		body.appendChild(title);
 
 		const meta = document.createElement('div');
@@ -567,7 +569,7 @@
 			: h.mail
 				// a mail (1.1.1.120): sender, account / folder, date
 				? [h.mail.from, dirOf(h.path).replace(/^\//, ''), formatDate(h.mtime)]
-				: [dirOf(h.path), formatDate(h.mtime), h.type === 'folder' ? tr('Folder') : formatSize(h.size)];
+				: [DT ? DT.place(dirOf(h.path)) : dirOf(h.path), formatDate(h.mtime), h.type === 'folder' ? tr('Folder') : formatSize(h.size)];
 		if (h.shared && h.owner) {
 			parts.push(tr('shared by {user}', { user: h.owner }));
 		}
@@ -581,7 +583,10 @@
 			parts.push(tr('content follows'));
 		}
 		meta.textContent = parts.filter(Boolean).join(' · ');
-		if (h.title && h.title !== h.name && h.type !== 'album') {
+		if (!h.mail && dirOf(h.path)) {
+			meta.title = dirOf(h.path);   // the whole path (1.2.6.45)
+		}
+		if (DT ? DT.nameAdds(h, head) : (h.title && h.title !== h.name && h.type !== 'album')) {
 			meta.textContent = h.name + ' · ' + meta.textContent;
 		}
 		if (window.FundusDocType) {
