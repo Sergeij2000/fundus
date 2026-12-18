@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.30 — 2026-12-18
+
+- German texts: "freiwillig" → "optional" in the title fields (Jo): "Titel (optional)", "Titel (optional – sonst von der Seite / von den Fotos / aus der Notiz / vom Dokument)" – de and de_DE.
+
 ## 1.2.6.29 — 2026-12-18
 
 - Progress bar: while the word lists are cleaned up – old sequence terms removed after a rule change, the look for encoded data, unused terms deleted – the row says "Tidying word lists" and its bar moves with the clean-up (Jo: it stood at 0 % for hours and looked frozen). App and Nextcloud page, folded and opened view; the time left starts afresh when the making of the word lists follows. IndexStore::tidyProgress (whole index).
