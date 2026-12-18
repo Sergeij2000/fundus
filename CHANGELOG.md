@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.54 — 2026-12-18
+
+- German wording (Jo): "Dokumentenart(en)" instead of "Dokumentart(en)" – admin page, progress row, search help.
+
 ## 1.2.6.53 — 2026-12-18
 
 - Text recognition of scans lying sideways or upside down (Jo: a prescription scanned at 90° became "ELL easuehny] 29622 ‘Bevan …"):

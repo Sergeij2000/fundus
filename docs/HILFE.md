@@ -64,17 +64,17 @@ Deutsch und englisch:
 
 *typ:*, *ordner:*, *nach:* und *vor:* gelten statt Art, Ordner und Zeitraum im Filter; über der Liste steht dann „Aus dem Suchfeld: …“.
 
-### Dokumentarten und Absender
+### Dokumentenarten und Absender
 
 Fundus erkennt beim Lesen, was ein Dokument ist (Art), wozu es gehört (Bereich) und von wem es kommt, und zeigt es in der Liste als Etikett, z. B. „Rechnung · Handwerker · Elektro Schulz“. Arten: Rechnung, Mahnung, Angebot, Vertrag, Versicherung, Kontoauszug, Lohn/Gehalt, Bescheid, Lieferschein, Flugunterlagen, Bordkarte, Reiseunterlagen, Arztbrief, Laborbericht, Handbuch, Abrechnung, Wirtschaftsplan, Protokoll, Einladung, Brief. Bereiche: Hausverwaltung, Handwerker, Gesundheit, Fliegerei, Auto, Steuer, Bank. Die Liste pflegt der Administrator in den Verwaltungseinstellungen → Fundus: umbenennen, Wörter ergänzen, abschalten, eigene Arten und Bereiche anlegen; einem Bereich lassen sich Absender und Ordner zuordnen (was in /WEG liegt, gehört zur Hausverwaltung). Erkannt wird am Kopf des Dokuments (Name, Titel, erste Seite), der Absender am Briefkopf (Firma mit GmbH, AG, Ltd. …, Web-Adresse) oder an der Mail.
 
-| *rechnung apple* | Steht eine Dokumentart unter den Suchwörtern, kommen ihre Dokumente zuerst, die vom genannten Absender ganz oben – danach alles andere mit den Wörtern |
+| *rechnung apple* | Steht eine Dokumentenart unter den Suchwörtern, kommen ihre Dokumente zuerst, die vom genannten Absender ganz oben – danach alles andere mit den Wörtern |
 |---|---|
 | *rechnung handwerker* | Art und Bereich unter den Suchwörtern: Rechnungen von Handwerkern zuerst |
 | *bereich:hausverwaltung* | nur dieser Bereich (auch *area:*) |
-| *art:rechnung*, *von:apple* | nur diese Dokumentart bzw. nur dieser Absender (auch *typ:*, *absender:*); ohne weitere Wörter: alle, neueste zuerst |
+| *art:rechnung*, *von:apple* | nur diese Dokumentenart bzw. nur dieser Absender (auch *typ:*, *absender:*); ohne weitere Wörter: alle, neueste zuerst |
 
-Für schon gelesene Dokumente holt Fundus das im Hintergrund nach („Dokumentarten erkennen“ in der Fortschrittsanzeige). Übersicht für den Administrator: *occ fundus:status --types*.
+Für schon gelesene Dokumente holt Fundus das im Hintergrund nach („Dokumentenarten erkennen“ in der Fortschrittsanzeige). Übersicht für den Administrator: *occ fundus:status --types*.
 
 ### Filter
 
