@@ -241,16 +241,42 @@ class Tokenizer {
 		}
 		$out = [];
 		foreach ($m[0] as $c) {
-			if (!preg_match('/\p{N}/u', $c)) {
-				continue;
-			}
-			$key = self::compoundKey($c);
-			foreach (self::compoundStarts($key) as $s) {
-				$suf = mb_substr($key, $s, null, 'UTF-8');
-				if (!str_contains($suf, '_') || mb_strlen($suf, 'UTF-8') > self::MAX_STEM || !preg_match('/\p{N}/u', $suf)) {
-					continue;
-				}
+			foreach (self::sequenceTerms($c) as $suf) {
 				$out[$suf] = ($out[$suf] ?? 0) + 1;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The sequences of a text as written ("12,50", "v1.2.6.6", "0x4000_5400"), lower case – what compounds()
+	 * makes its terms from (1.2.6.24, for the measurement in occ fundus:status --space).
+	 * @return string[]
+	 */
+	public function rawSequences(string $text): array {
+		if ($text === '' || !preg_match('/\p{N}/u', $text)
+			|| !preg_match_all('/[\p{L}\p{N}]+(?:[^\p{L}\p{N}\s]+[\p{L}\p{N}]+)+/u', mb_strtolower($text, 'UTF-8'), $m)) {
+			return [];
+		}
+		return array_values(array_filter($m[0], fn ($c) => preg_match('/\p{N}/u', $c) === 1));
+	}
+
+	/**
+	 * The terms one sequence as written gives: its key ("v1_2_6_6") and its ends from each switch between
+	 * letters and digits ("1_2_6_6", "2_6_6" …) that still hold a "_" and a digit. One door for compounds()
+	 * and the measurement (1.2.6.24).
+	 * @return string[]
+	 */
+	public static function sequenceTerms(string $c): array {
+		if (!preg_match('/\p{N}/u', $c)) {
+			return [];
+		}
+		$key = self::compoundKey($c);
+		$out = [];
+		foreach (self::compoundStarts($key) as $s) {
+			$suf = mb_substr($key, $s, null, 'UTF-8');
+			if (str_contains($suf, '_') && mb_strlen($suf, 'UTF-8') <= self::MAX_STEM && preg_match('/\p{N}/u', $suf)) {
+				$out[] = $suf;
 			}
 		}
 		return $out;

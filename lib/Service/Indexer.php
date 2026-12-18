@@ -1387,6 +1387,103 @@ class Indexer {
 		return $this->store->compoundsPurging();
 	}
 
+	/**
+	 * Which kinds of number sequences the sequence terms come from (1.2.6.24, Jo: "the more we know before
+	 * building, the better"), on a sample of entries spread over the index – the terms themselves no longer
+	 * show the punctuation ("12,50", "12:50" and "12.50" are all "12_50"), so the entries' names and stored
+	 * texts are read again here, through the same rules as indexing (sequenceTerms, textCompounds).
+	 * Counts each entry's terms (= its postings) by kind, by origin (name/path/title/tags or text), and
+	 * which would stay under Jo's proposed rule. Changes nothing.
+	 *
+	 * @return array{entries:int, posts:int, kinds:array<string,array{0:int,1:int}>, origin:array<string,int>, keep:array<string,int>, examples:array<string,string[]>}
+	 */
+	public function sequenceSample(int $runs = 50, int $per = 100): array {
+		$kinds = [];
+		$examples = [];
+		$seen = [];
+		$origin = ['name' => 0, 'text' => 0];
+		$keep = ['jo' => 0, 'jo+' => 0];
+		$posts = 0;
+		$entries = 0;
+		$top = $this->store->maxFileId();
+		$done = [];
+		for ($i = 0; $i < $runs && $top > 0; $i++) {
+			foreach ($this->store->docsFrom((int)floor($top * $i / $runs), $per) as $d) {
+				$id = (int)$d['file_id'];
+				if (isset($done[$id])) {
+					continue;
+				}
+				$done[$id] = true;
+				$entries++;
+				$raw = [];   // term => the sequence as written that gave it first
+				$names = [];
+				foreach ($this->tokenizer->rawSequences(implode(' ', [(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? '')])) as $c) {
+					foreach (Tokenizer::sequenceTerms($c) as $t) {
+						$raw[$t] ??= $c;
+						$names[$t] = true;
+					}
+				}
+				$text = TextExtractor::stripBlobs((string)($d['content'] ?? ''));
+				$textTerms = $this->tokenizer->textCompounds($text);
+				if ($textTerms !== []) {
+					foreach ($this->tokenizer->rawSequences($text) as $c) {
+						foreach (Tokenizer::sequenceTerms($c) as $t) {
+							$raw[$t] ??= $c;
+						}
+					}
+				}
+				foreach (array_keys($names + $textTerms) as $t) {
+					$t = (string)$t;
+					$c = $raw[$t] ?? $t;
+					$k = self::sequenceKind($c);
+					$kinds[$k] ??= [0, 0];
+					$kinds[$k][0]++;
+					if (!isset($seen[$t])) {
+						$seen[$t] = true;
+						$kinds[$k][1]++;
+						if (count($examples[$k] ?? []) < 4) {
+							$examples[$k][] = $c;
+						}
+					}
+					$origin[isset($names[$t]) ? 'name' : 'text']++;
+					[$jo, $joPlus] = self::joRule($c);
+					$keep['jo'] += $jo ? 1 : 0;
+					$keep['jo+'] += $joPlus ? 1 : 0;
+					$posts++;
+				}
+			}
+		}
+		arsort($kinds);
+		return ['entries' => $entries, 'posts' => $posts, 'kinds' => $kinds, 'origin' => $origin, 'keep' => $keep, 'examples' => $examples];
+	}
+
+	/** The kind of a number sequence as written (1.2.6.24, measurement only). */
+	public static function sequenceKind(string $c): string {
+		return match (true) {
+			(bool)preg_match('/^0x[0-9a-f_]+$/', $c),
+			(bool)preg_match('/^(?=.*[a-f])(?=.*\d)[0-9a-f]{2,}(?:[-:_][0-9a-f]{2,}){2,}$/', $c) => 'hex, UUID, MAC',
+			(bool)preg_match('/^-?\d{1,3}\.\d{3,}[,;]-?\d{1,3}\.\d{3,}$/', $c) => 'coordinates',
+			(bool)preg_match('/\d:\d\d/', $c) => 'time, timestamp',
+			(bool)preg_match('/^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$|^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}\/\d{1,2}\/\d{2,4}$/', $c) => 'date',
+			(bool)preg_match('/^[-+]?\d{1,3}(\.\d{3})*,\d{1,2}$|^\d{1,3}(,\d{3})+(\.\d+)?$/', $c) => 'amount',
+			(bool)preg_match('/^v?\d+(\.\d+){2,}$/', $c) => 'version, IP (1.2.3)',
+			str_contains($c, '_') => 'with "_" (names)',
+			(bool)preg_match('/\p{L}/u', $c) => 'letters and digits (codes)',
+			(bool)preg_match('/^\d+([.,]\d+)$/', $c) => 'two numbers (12,50 / 3.4)',
+			default => 'other figures (250912-55 …)',
+		};
+	}
+
+	/**
+	 * Jo's proposed rule (18.12.2026): a sequence counts when it holds a number with at least two dots
+	 * ("1.1.1") or a number followed by "_" and a number or letter ("1_1", "20190512_x"). "jo+" also keeps
+	 * letter_number ("img_1234") and ISO dates ("2026-12-17"). @return array{0:bool,1:bool}
+	 */
+	public static function joRule(string $c): array {
+		$jo = (bool)preg_match('/\d\.\d+\.\d/', $c) || (bool)preg_match('/\d_[\p{L}\p{N}]/u', $c);
+		return [$jo, $jo || (bool)preg_match('/\p{L}_\d/u', $c) || (bool)preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $c)];
+	}
+
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
 	public function fillCompounds(float $deadline, ?callable $report = null): ?int {
 		// only one worker writes to the index at a time (1.2.6.19, Jo: occ fundus:index stopped with "Deadlock

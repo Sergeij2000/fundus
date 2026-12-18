@@ -1215,6 +1215,28 @@ class IndexStore {
 		return count($ids);
 	}
 
+	/** The highest file id in the index (0: none) – 1.2.6.24, for the measurement. */
+	public function maxFileId(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->max('file_id'))->from('fundus_docs');
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
+	}
+
+	/** $limit entries after file id $after with names and stored text (1.2.6.24, for the measurement). */
+	public function docsFrom(int $after, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'name', 'path', 'title', 'tags', 'content')->from('fundus_docs')
+			->where($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
+			->orderBy('file_id', 'ASC')->setMaxResults($limit);
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		return $rows;
+	}
+
 	/** The highest term id (0: none). */
 	public function maxTermId(): int {
 		$qb = $this->db->getQueryBuilder();

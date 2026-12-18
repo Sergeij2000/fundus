@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Fundus\Command;
 
 use OCA\Fundus\Service\IndexStore;
+use OCA\Fundus\Service\Indexer;
 use OCA\Fundus\Service\QueueService;
 use OCA\Fundus\Service\StatusService;
 use OCP\IConfig;
@@ -22,7 +23,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 class Status extends Command {
 
 	public function __construct(private StatusService $status, private IndexStore $store, private QueueService $queue,
-		private IUserManager $users, private IConfig $config) {
+		private IUserManager $users, private IConfig $config, private Indexer $indexer) {
 		parent::__construct();
 	}
 
@@ -161,13 +162,17 @@ class Status extends Command {
 			$output->writeln(sprintf('  %-13s %s', $t, $mb($size($t))));
 		}
 		$seqPosts = 0;
-		$this->store->spaceReport(function (string $name, array $d, float $secs) use ($output, $mb, $num, $size, $rows, &$seqPosts): void {
+		$seqTerms = 0;
+		$perPost = 0.0;
+		$this->store->spaceReport(function (string $name, array $d, float $secs) use ($output, $mb, $num, $size, $rows, &$seqPosts, &$seqTerms, &$perPost): void {
 			if ($name === 'sequences') {
 				$output->writeln(sprintf('Sequence terms (1.2.6.9): %s of %s terms, %s postings  [%.0f s]', $num($d['terms']), $num($rows), $num($d['posts']), $secs));
 				$output->writeln(sprintf('  ≈ %s of fundus_terms (by share of rows)', $mb($rows > 0 ? $size('fundus_terms') * $d['terms'] / $rows : 0)));
 				$seqPosts = $d['posts'];
+				$seqTerms = $d['terms'];
 			} elseif ($name === 'postings') {
 				$per = $d['total'] > 0 ? $size('fundus_post') / $d['total'] : 0;
+				$perPost = $per;
 				$output->writeln(sprintf('Postings: %s for %s files, ≈ %d bytes each  [%.0f s]', $num($d['total']), $num($d['entries']), $per, $secs));
 				$output->writeln(sprintf('  of these sequence terms: ≈ %s', $mb($per * $seqPosts)));
 				foreach ($d['buckets'] as $k => [$files, $posts]) {
@@ -181,6 +186,28 @@ class Status extends Command {
 				$output->writeln(sprintf('  packed (sample of %s files): %d %% of the size – would save ≈ %s', $num($d['sample']), (int)round(100 * $d['ratio']), $mb($d['bytes'] * (1 - $d['ratio']))));
 			}
 		});
+		// 4. which kinds of sequences (1.2.6.24) – on a sample, shares projected onto the figures of part 1
+		$t0 = microtime(true);
+		$s = $this->indexer->sequenceSample();
+		$termsPerRow = $rows > 0 ? $size('fundus_terms') / $rows : 0;
+		$output->writeln(sprintf('Kinds of sequences (sample of %s files, %s sequence postings)  [%.0f s]', $num($s['entries']), $num($s['posts']), microtime(true) - $t0));
+		if ($s['posts'] === 0) {
+			return 0;
+		}
+		$distinct = array_sum(array_column($s['kinds'], 1));
+		$output->writeln('  kind                          postings     ≈ MB   terms     ≈ MB   examples');
+		foreach ($s['kinds'] as $k => [$p, $t]) {
+			$sp = $p / $s['posts'];
+			$st = $distinct > 0 ? $t / $distinct : 0;
+			$output->writeln(sprintf('  %-28s %5.1f %%  %7s  %5.1f %%  %7s   %s', $k, 100 * $sp, $mb($sp * $seqPosts * $perPost), 100 * $st,
+				$mb($st * $seqTerms * $termsPerRow), implode('  ', $s['examples'][$k] ?? [])));
+		}
+		$output->writeln(sprintf('  from name/path/title/tags: %.1f %%, from the text: %.1f %%', 100 * $s['origin']['name'] / $s['posts'], 100 * $s['origin']['text'] / $s['posts']));
+		$all = $seqPosts * $perPost + $seqTerms * $termsPerRow;
+		foreach (['jo' => 'only "1.1.1" and "1_x" (your rule)', 'jo+' => 'the same plus "img_1234" and "2026-12-17"'] as $k => $label) {
+			$f = $s['keep'][$k] / $s['posts'];
+			$output->writeln(sprintf('  keeping %s: %.0f %% stay – saves ≈ %s', $label, 100 * $f, $mb($all * (1 - $f))));
+		}
 		return 0;
 	}
 }

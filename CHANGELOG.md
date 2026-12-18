@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.24 — 2026-12-18
+
+- occ fundus:status --space, part 4 "Kinds of sequences" (Jo: "the more we know before building, the better"): on a sample of ~5 000 files spread over the index, through the same rules as indexing, the sequence terms are sorted by the kind of number they come from – version/IP (1.2.3), date, time/timestamp, amount, coordinates, hex/UUID/MAC, with "_" (names), letters and digits (codes), two numbers, other figures – with their share of the postings and terms, ≈ MB projected onto the figures of part 1, and examples. Also: how many come from names/paths/titles/tags and how many from the text, and what would stay and be saved under Jo's proposed rule ("1.1.1" with at least two dots, or number_number/letter) and under the same plus "img_1234" and "2026-12-17". The terms themselves no longer show the punctuation ("12,50" and "12:50" are both "12_50"), hence the sample. Changes nothing.
+- Tokenizer: the terms of one sequence come from one place (sequenceTerms), used by indexing and the measurement.
+- Server check space_report.php (5).
+
 ## 1.2.6.23 — 2026-12-18
 
 - MySQL memory for tables: install_fundus.sh now raises innodb_buffer_pool_size to 4 GB on servers with 16 GB (MemTotal ≥ 12 000 000 kB – a 16 GB server reports about 14.5 GB), 2 GB from 8 GB, 1 GB from 4 GB as before; never lowered (Jo: "the server is there for Nextcloud alone – 4 GB of 16 GB is fine"). Measured on Jo's server: Fundus' word index alone is now over 600 MB, its postings 4.5 GB; 9.8 GB of 14 GB free. README "MySQL memory" updated.
