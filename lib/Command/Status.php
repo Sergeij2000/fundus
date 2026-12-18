@@ -31,7 +31,8 @@ class Status extends Command {
 			->setDescription('Show index size, queue and available components')
 			->addArgument('user', InputArgument::OPTIONAL, 'Limit counts to one user')
 			->addOption('failed', 'f', InputOption::VALUE_NONE, 'List the files whose contents could not be read, with the reason')
-			->addOption('retry', null, InputOption::VALUE_NONE, 'With --failed: queue these files to be read again');
+			->addOption('retry', null, InputOption::VALUE_NONE, 'With --failed: queue these files to be read again')
+			->addOption('space', null, InputOption::VALUE_NONE, 'Where the index space goes: sequence terms, postings per file, stored texts packed (takes minutes)');
 	}
 
 	protected function execute(InputInterface $input, OutputInterface $output): int {
@@ -42,6 +43,9 @@ class Status extends Command {
 		}
 		if ($input->getOption('failed')) {
 			return $this->failed($uid !== null ? (string)$uid : null, (bool)$input->getOption('retry'), $output);
+		}
+		if ($input->getOption('space')) {
+			return $this->space($output);
 		}
 		$s = $this->status->status($uid !== null ? (string)$uid : null);
 		$yes = fn (bool $b) => $b ? 'yes' : 'NO';
@@ -143,5 +147,40 @@ class Status extends Command {
 			$zone = new \DateTimeZone('UTC');
 		}
 		return (new \DateTime('@' . $ts))->setTimezone($zone)->format('Y-m-d H:i:s T');
+	}
+
+	/** occ fundus:status --space (1.2.6.22): where the index space goes, part by part as it is measured. */
+	private function space(OutputInterface $output): int {
+		$mb = fn (float $b): string => number_format($b / 1048576, 0) . ' MB';
+		$num = fn (int $n): string => number_format($n);
+		$sizes = $this->store->tableSizes();
+		$size = fn (string $t): int => isset($sizes[$t]) ? $sizes[$t][0] + $sizes[$t][1] : 0;
+		$rows = $this->store->countTerms();
+		$output->writeln('Fundus index space – measuring (several minutes) …');
+		foreach (['fundus_post', 'fundus_docs', 'fundus_terms'] as $t) {
+			$output->writeln(sprintf('  %-13s %s', $t, $mb($size($t))));
+		}
+		$seqPosts = 0;
+		$this->store->spaceReport(function (string $name, array $d, float $secs) use ($output, $mb, $num, $size, $rows, &$seqPosts): void {
+			if ($name === 'sequences') {
+				$output->writeln(sprintf('Sequence terms (1.2.6.9): %s of %s terms, %s postings  [%.0f s]', $num($d['terms']), $num($rows), $num($d['posts']), $secs));
+				$output->writeln(sprintf('  ≈ %s of fundus_terms (by share of rows)', $mb($rows > 0 ? $size('fundus_terms') * $d['terms'] / $rows : 0)));
+				$seqPosts = $d['posts'];
+			} elseif ($name === 'postings') {
+				$per = $d['total'] > 0 ? $size('fundus_post') / $d['total'] : 0;
+				$output->writeln(sprintf('Postings: %s for %s files, ≈ %d bytes each  [%.0f s]', $num($d['total']), $num($d['entries']), $per, $secs));
+				$output->writeln(sprintf('  of these sequence terms: ≈ %s', $mb($per * $seqPosts)));
+				foreach ($d['buckets'] as $k => [$files, $posts]) {
+					$output->writeln(sprintf('  %-12s postings per file: %8s files, %11s postings ≈ %s', $k, $num($files), $num($posts), $mb($per * $posts)));
+				}
+				foreach ($d['over'] as $cap => $cut) {
+					$output->writeln(sprintf('  at most %s postings per file would save %s postings ≈ %s', $num($cap), $num($cut), $mb($per * $cut)));
+				}
+			} else {
+				$output->writeln(sprintf('Stored texts: %s files, %s of text  [%.0f s]', $num($d['entries']), $mb($d['bytes']), $secs));
+				$output->writeln(sprintf('  packed (sample of %s files): %d %% of the size – would save ≈ %s', $num($d['sample']), (int)round(100 * $d['ratio']), $mb($d['bytes'] * (1 - $d['ratio']))));
+			}
+		});
+		return 0;
 	}
 }

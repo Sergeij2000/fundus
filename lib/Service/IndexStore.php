@@ -1290,6 +1290,90 @@ class IndexStore {
 	}
 
 	/**
+	 * Where the index space goes (1.2.6.22, Jo: "mainly to make the database smaller"), for occ fundus:status
+	 * --space. Reads every term and posting once – takes minutes on a large index. Each part is reported
+	 * through $part(name, array, seconds) as soon as it is known.
+	 */
+	public function spaceReport(callable $part): void {
+		// 1. sequence terms ("_" – word stems never hold one) and their postings
+		$t0 = microtime(true);
+		$seq = [];
+		$r = $this->db->executeQuery("SELECT id FROM `*PREFIX*fundus_terms` WHERE term LIKE ? ESCAPE '!'", ['%!_%']);
+		while (($id = $r->fetchOne()) !== false) {
+			$seq[] = (int)$id;
+		}
+		$r->closeCursor();
+		$posts = 0;
+		foreach (array_chunk($seq, 1000) as $chunk) {
+			$q = $this->db->getQueryBuilder();
+			$q->select($q->func()->count('*'))->from('fundus_post')
+				->where($q->expr()->in('term_id', $q->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$posts += (int)$q->executeQuery()->fetchOne();
+		}
+		$part('sequences', ['terms' => count($seq), 'posts' => $posts], microtime(true) - $t0);
+		unset($seq);
+
+		// 2. postings per entry: how many entries have how many, and what a lower limit per entry would save
+		$t0 = microtime(true);
+		$r = $this->db->executeQuery('SELECT COUNT(*) FROM `*PREFIX*fundus_post` GROUP BY file_id');
+		$counts = [];
+		while (($c = $r->fetchOne()) !== false) {
+			$counts[] = (int)$c;
+		}
+		$r->closeCursor();
+		$buckets = ['1–500' => [0, 0], '501–1 000' => [0, 0], '1 001–2 000' => [0, 0], '2 001–5 000' => [0, 0], 'over 5 000' => [0, 0]];
+		$over = [1000 => 0, 2000 => 0, 3000 => 0];
+		foreach ($counts as $c) {
+			$k = $c <= 500 ? '1–500' : ($c <= 1000 ? '501–1 000' : ($c <= 2000 ? '1 001–2 000' : ($c <= 5000 ? '2 001–5 000' : 'over 5 000')));
+			$buckets[$k][0]++;
+			$buckets[$k][1] += $c;
+			foreach ($over as $cap => $x) {
+				if ($c > $cap) {
+					$over[$cap] += $c - $cap;
+				}
+			}
+		}
+		$part('postings', ['entries' => count($counts), 'total' => array_sum($counts), 'buckets' => $buckets, 'over' => $over], microtime(true) - $t0);
+		unset($counts);
+
+		// 3. stored texts: their size, and packed (gzip level 6) on a sample of about 2 000 entries
+		$t0 = microtime(true);
+		$q = $this->db->getQueryBuilder();
+		$q->select($q->func()->count('*'))->from('fundus_docs');
+		$n = (int)$q->executeQuery()->fetchOne();
+		$r = $this->db->executeQuery('SELECT SUM(LENGTH(content)) FROM `*PREFIX*fundus_docs`');
+		$bytes = (int)$r->fetchOne();
+		$r->closeCursor();
+		$raw = 0;
+		$packed = 0;
+		$seen = 0;
+		$done = [];
+		$q = $this->db->getQueryBuilder();
+		$q->select($q->func()->max('file_id'))->from('fundus_docs');
+		$top = (int)$q->executeQuery()->fetchOne();
+		for ($i = 0; $i < 20 && $top > 0; $i++) {   // 20 runs of 100 entries from spread-out starting points
+			$from = (int)floor($top * $i / 20);
+			$q = $this->db->getQueryBuilder();
+			$q->select('file_id', 'content')->from('fundus_docs')
+				->where($q->expr()->gt('file_id', $q->createNamedParameter($from, IQueryBuilder::PARAM_INT)))
+				->orderBy('file_id', 'ASC')->setMaxResults(100);
+			$rr = $q->executeQuery();
+			while ($row = $rr->fetch()) {
+				$c = (string)$row['content'];
+				if ($c === '' || isset($done[(int)$row['file_id']])) {
+					continue;   // a small index: the runs overlap
+				}
+				$done[(int)$row['file_id']] = true;
+				$raw += strlen($c);
+				$packed += strlen((string)gzcompress($c, 6));
+				$seen++;
+			}
+			$rr->closeCursor();
+		}
+		$part('texts', ['entries' => $n, 'bytes' => $bytes, 'sample' => $seen, 'ratio' => $raw > 0 ? $packed / $raw : 1.0], microtime(true) - $t0);
+	}
+
+	/**
 	 * Space of Fundus' tables in the database, in bytes (1.2.6.16, for occ fundus:status): name => [data,
 	 * indexes, free]. MySQL/MariaDB and PostgreSQL; empty where the database does not tell.
 	 */

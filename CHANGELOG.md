@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.22 — 2026-12-18
+
+- occ fundus:status --space: where the index space goes (Jo: "mainly to make the database smaller"). Measures, part by part: the sequence terms and their postings with their share of the space; postings per file in groups (1–500 … over 5 000) and what a limit of 1 000 / 2 000 / 3 000 postings per file would save; the stored texts and how small they would be packed (gzip, sample of ~2 000 files). Reads every term and posting once – takes minutes. Nothing is changed.
+- New server check space_report.php (3).
+
 ## 1.2.6.21 — 2026-12-18
 
 - Deleting unused terms (1.2.6.18) was far too slow (Jo: 62 s for 20 000 term ids, 8.4 million to go – hours). The check joined every posting of a term; for a frequent word that is hundreds of thousands. Now it reads the terms of the range and, through the postings' primary key, one entry per used term (GROUP BY term_id – MySQL's "index for group-by"), and deletes the rest. Same result.
