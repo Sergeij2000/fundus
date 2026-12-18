@@ -846,6 +846,9 @@ class SearchService {
 				if ($sub !== '' && ($h['title'] ?? null) === null && empty($h['mail'])) {
 					$h['title'] = $sub;
 					$h['titleFrom'] = 'subject';
+				} elseif ($sub !== '' && ($h['type'] ?? '') === 'mail') {
+					$h['title'] = $sub;   // a mail's subject with its order or document number (1.2.6.51)
+					$h['titleFrom'] = 'subject';
 				}
 			}
 		}

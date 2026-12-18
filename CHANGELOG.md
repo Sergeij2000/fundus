@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.51 — 2026-12-18
+
+- Mails: the heading carries the order number, else the document's number (Jo: all of Apple's mails were "Deine Rechnung von Apple", told apart only by their date) – "Deine Rechnung von Apple · Bestellnr. MLV50846JK". From the mail's text and its PDF attachments; not when the subject holds the number already. All entries recognised once more in the background.
+- Text below the bar while recognising document types (Jo's wording): "Fundus ermittelt die Art jedes Dokumentes und von wem es kommt, aus den gespeicherten Texten, keine Datei wird neu eingelesen."
+
 ## 1.2.6.50 — 2026-12-18
 
 - Reading the attachments of older mails (Jo: "160 of 3408" after several runs, "Indexed 15 mails in 44 s" with --minutes 5): one run took only one batch of 40 mails – some 7 hours for 3,408 mails, and occ --minutes ended early. Now batch after batch as long as the run's time lasts (the mail job 3 minutes every 5 minutes, occ the minutes given).

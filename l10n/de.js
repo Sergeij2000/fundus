@@ -549,7 +549,7 @@ OC.L10N.register(
         "Saving was cancelled – nothing was saved.": "Speichern abgebrochen – es wurde nichts gespeichert.",
         "Fundus makes word lists from the stored texts, so that “Best match” finds the most fitting hits.": "Fundus erstellt aus den gespeicherten Texten Wortlisten, damit „Beste Treffer“ das Passendste findet.",
         "Fundus tidies its word lists – they get smaller, and search keeps working.": "Fundus räumt seine Wortlisten auf – sie werden kleiner, die Suche funktioniert weiter.",
-        "Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.": "Fundus ermittelt, was jedes Dokument ist und von wem es kommt – aus den gespeicherten Texten, keine Datei wird neu gelesen.",
+        "Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.": "Fundus ermittelt die Art jedes Dokumentes und von wem es kommt, aus den gespeicherten Texten, keine Datei wird neu eingelesen.",
         "Fundus looks up album covers for your music online.": "Fundus sucht im Netz Albumcover für deine Musik.",
         "Scanned PDFs get a text layer, so that their contents can be found.": "Gescannte PDFs bekommen eine Textebene, damit ihr Inhalt gefunden wird.",
         "Fundus reads your mails in the background, newest first.": "Fundus liest deine Mails im Hintergrund, neueste zuerst.",

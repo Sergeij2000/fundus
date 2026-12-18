@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '6';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49)
+	public const RULE = '7';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -174,7 +174,36 @@ class DocTypes {
 			&& TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) === null) {
 			$subject = self::subjectOf($head, $type, $rules, $sender);
 		}
+		// a mail: its subject with the order's or document's number (1.2.6.51, Jo: all of Apple's mails were "Deine Rechnung
+		// von Apple" – told apart only by their date)
+		if ($isMail && ($no = self::mailNumber($head)) !== null) {
+			$t = trim((string)($d['title'] ?? $d['name'] ?? ''));
+			if ($t !== '' && mb_stripos($t, $no[1], 0, 'UTF-8') === false) {
+				$subject = mb_substr($t . ' · ' . $no[0] . ' ' . $no[1], 0, 200, 'UTF-8');
+			}
+		}
 		return [$type, $sender, $area, $subject];
+	}
+
+	/**
+	 * The number that tells a mail apart (1.2.6.51): the order number first, else the document's, invoice's or
+	 * receipt's number. @return array{0:string,1:string}|null [label, number] – label "Bestellnr." / "Beleg-Nr."
+	 */
+	public static function mailNumber(string $text): ?array {
+		$val = '\s*[:#.]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])(?![\p{L}\p{N}])';
+		foreach ([
+			['Bestellnr.', '(?:bestellnummer|bestell-?nr\.?|bestellung nr\.?|order (?:number|no\.?|id)|order#|auftragsnummer|auftrags-?nr\.?)'],
+			['Beleg-Nr.', '(?:dokument-?nr\.?|dokumentnummer|belegnummer|beleg-?nr\.?|rechnungsnummer|rechnungs-?nr\.?|invoice (?:number|no\.?)|quittungsnummer|receipt (?:number|no\.?))'],
+		] as [$label, $re]) {
+			if (preg_match_all('/\b' . $re . $val . '/iu', $text, $mm, PREG_SET_ORDER)) {
+				foreach ($mm as $m) {
+					if (preg_match('/\d/u', $m[1])) {
+						return [$label, $m[1]];
+					}
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
