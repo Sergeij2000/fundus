@@ -491,8 +491,14 @@
 			onL.textContent = t('active');
 			const def = e.builtin ? t(labels[kind][e.id] || e.id) : '';
 			const name = field('fundus-dr-name', t('Name'), e.name || def, (v) => {
+				const isNew = !e.builtin && !e.id && e.name === '';
 				e.name = v.trim() === def ? '' : v.trim();   // the built-in name stays translatable
 				save();
+				// a new entry named (1.2.6.41, Jo): the list sorted again, scrolled to it, the cursor in its words
+				if (isNew && e.name !== '') {
+					draw();
+					show(kind, e, '.fundus-dr-words textarea');
+				}
 			});
 			head.append(on, onL, name);
 			if (!e.builtin) {
@@ -520,14 +526,41 @@
 					save();
 				}, false, t('e.g. /House/Craftsmen')));
 			}
+			r.fdEntry = e;
+			r.dataset.name = e.name || def;
 			return r;
 		}
+		// shown name: the admin's, else the translated built-in one
+		const shownName = (kind, e) => e.name || (e.builtin ? t(labels[kind][e.id] || e.id) : '');
+		/*
+		 * Each list alphabetically (1.2.6.41, Jo), in a view of its own that scrolls – the page no longer grows
+		 * with every entry; a new entry still without a name at the top
+		 */
 		function draw() {
 			box.querySelectorAll('.fundus-dr-list').forEach((l) => {
 				const kind = l.dataset.kind;
+				const top = l.scrollTop;
 				l.textContent = '';
-				(rules[kind] || []).forEach((e) => l.append(row(kind, e)));
+				(rules[kind] || []).slice().sort((a, b) => {
+					const na = shownName(kind, a);
+					const nb = shownName(kind, b);
+					return (na === '' ? 0 : 1) - (nb === '' ? 0 : 1) || na.localeCompare(nb, undefined, { sensitivity: 'base' });
+				}).forEach((e) => l.append(row(kind, e)));
+				l.scrollTop = top;
 			});
+		}
+		/** Scrolls the list (not the page) to an entry and puts the cursor into one of its fields. */
+		function show(kind, e, sel) {
+			const l = box.querySelector('.fundus-dr-list[data-kind="' + kind + '"]');
+			const r = [...l.children].find((x) => x.fdEntry === e);
+			if (!r) {
+				return;
+			}
+			l.scrollTop = Math.max(0, r.offsetTop - 6);   // the list is the row's offset parent (position: relative)
+			const f = r.querySelector(sel);
+			if (f) {
+				f.focus({ preventScroll: true });
+			}
 		}
 		box.querySelectorAll('.fundus-dr-add').forEach((b) => b.addEventListener('click', () => {
 			const kind = b.dataset.kind;
@@ -538,10 +571,8 @@
 			}
 			rules[kind].push(e);
 			draw();
-			// the new row's name field: type the name – saved when it is left (an entry without a name is not kept)
-			const rows = box.querySelectorAll('.fundus-dr-list[data-kind="' + kind + '"] .fundus-dr-row');
-			const inp = rows[rows.length - 1].querySelector('.fundus-dr-name input');
-			inp.focus();
+			// the new row at the top of its list: type the name – saved when it is left (an entry without a name is not kept)
+			show(kind, e, '.fundus-dr-name input');
 		}));
 		draw();
 	}

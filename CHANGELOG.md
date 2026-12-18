@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.41 — 2026-12-18
+
+- Administration settings → Fundus → "Document types and areas" (Jo: the list was bulky and grew with every entry): each list now sits in a view of its own that scrolls (at most 60 % of the window), alphabetically by name. A new type or area appears at the top of its list; once named, the list is sorted again and scrolled to it, with the cursor in its words.
+- Browser check admin_docrules.js: sorted, scrolling view, new area sorted in and shown, a type at the end of the alphabet scrolled to.
+
 ## 1.2.6.40 — 2026-12-18
 
 - Administration settings → Fundus → "Document types and areas" (Jo): after each input the page jumped elsewhere – everything was drawn anew when saved. Now the page stays as it is (new entries only take their ids), the cursor stays where the user went on.
