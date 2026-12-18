@@ -1651,6 +1651,11 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-langseg button:disabled { opacity: .45; cursor: default; }   /* switched off by the administrator (1.1.1.37) */
 .fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
 
+
+/* a question with several answers (1.2.6.43: file already there) – "Discard note?" with more buttons and "Apply to all" */
+.fx-col-askall { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; cursor: pointer; }
+.fx-col-askall input { width: 18px; height: 18px; margin: 0; accent-color: var(--fa-gold, #a08a3c); }
+.fx-col-choice .fx-col-askbtn { order: 1; }
 /* ---------------------------------------------------------- dark */
 /* Follows the system (iPhone, Mac, Windows): dark when it is set to dark. The light values above stay as
    the fallbacks of these variables; MiniMark in its frame follows the system by itself (#embed=1). */

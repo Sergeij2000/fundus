@@ -462,3 +462,8 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-mmring-paused svg { animation: none; }
 .fx-mmring-slow .fx-mmring-x { pointer-events: auto; visibility: visible; opacity: 1; transition: opacity .3s ease; }
 
+
+/* a question with several answers (1.2.6.43: file already there) – "Discard note?" with more buttons and "Apply to all" */
+#fundus .fx-col-askall { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; cursor: pointer; }
+#fundus .fx-col-askall input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary-element, #a08a3c); }
+#fundus .fx-col-choice .fx-col-askbtn { order: 1; }

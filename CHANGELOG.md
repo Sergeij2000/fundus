@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.43 — 2026-12-18
+
+- Collect → Document into a folder where a file of the same name is (Jo): a question instead of a silent new name – "Cancel", "Replace", "Keep both". "Replace" is asked once more ("Really replace …? Its former state stays in the version history of Nextcloud." – "Back" returns to the choice). "Keep both" names the new file "Name (1).pdf", "Name (2).pdf" … as macOS does. With several files, "Apply to all" (as in Finder) answers the next conflicts too. "Cancel" stops: that file and those after it stay chosen in the dialog. A tap beside the question or Esc is "Cancel". App, Nextcloud page and bookmarklet (one collect dialog).
+- Numbering of names that are taken starts at (1) everywhere (also clips and PDFs from the web, before (2)).
+- Server: /api/collect/target answers "exists" and takes the mode overwrite / keep. Browser check collect_exists.js (keep both with apply to all, replace with the second question and back, cancel by a tap beside).
+
 ## 1.2.6.42 — 2026-12-18
 
 - Lists that scroll inside the settings (Jo: clearly set off from the page, all alike): "Failed PDFs", "Document types", "Areas" (administration settings) and the albums without a cover (personal settings) – one look: a frame in Fundus' gold (the app's gold, light and dark), a slightly tinted ground, a soft shadow at the edge where more follows (top, bottom or both, set while scrolling). At most 60 % of the window high. Dark as the stop notice: the system's setting and the design chosen in Nextcloud.

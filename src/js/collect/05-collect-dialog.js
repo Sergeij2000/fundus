@@ -542,6 +542,56 @@
 			}
 		}
 
+		/*
+		 * A question with several answers (1.2.6.43: a file of that name is there already) – the look of
+		 * "Discard note?". buttons: [{id, label, danger}] (the last one has the focus); all: a checkbox "Apply to all"
+		 * below the text. Resolves {id, all}; a tap beside it or Esc: the first button's id (cancel).
+		 */
+		function askChoice(title, text, buttons, all) {
+			return new Promise((resolve) => {
+				const box = el('div', 'fx-col-ask');
+				const panel = el('div', 'fx-col-askpanel fx-col-choice');
+				panel.setAttribute('role', 'alertdialog');
+				panel.append(el('h3', 'fx-col-asktitle', title), el('p', 'fx-col-asktext', text));
+				let cb = null;
+				if (all) {
+					const lab = el('label', 'fx-col-askall');
+					cb = el('input');
+					cb.type = 'checkbox';
+					lab.append(cb, document.createTextNode(' ' + tr('Apply to all')));
+					panel.append(lab);
+				}
+				const end = (id) => {
+					document.removeEventListener('keydown', key, true);
+					box.remove();
+					resolve({ id, all: !!(cb && cb.checked) });
+				};
+				const key = (e) => {
+					if (e.key === 'Escape') {
+						e.preventDefault();
+						e.stopPropagation();
+						end(buttons[0].id);
+					}
+				};
+				const btns = buttons.map((b) => {
+					const x = el('button', (b.danger ? o.save.className + ' fx-col-askgo' : o.cancel.className + ' fx-col-askstay') + ' fx-col-askbtn', b.label);
+					x.type = 'button';
+					x.addEventListener('click', () => end(b.id));
+					return x;
+				});
+				panel.append(...btns);
+				box.appendChild(panel);
+				box.addEventListener('click', (e) => {
+					if (e.target === box) {
+						end(buttons[0].id);
+					}
+				});
+				document.addEventListener('keydown', key, true);
+				frameOf().appendChild(box);
+				btns[btns.length - 1].focus();
+			});
+		}
+
 		function setKind(id) {
 			if ((id === 'page' || id === 'full') && !st.pageOk) {
 				return;

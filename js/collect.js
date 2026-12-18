@@ -2908,6 +2908,56 @@
 			}
 		}
 
+		/*
+		 * A question with several answers (1.2.6.43: a file of that name is there already) – the look of
+		 * "Discard note?". buttons: [{id, label, danger}] (the last one has the focus); all: a checkbox "Apply to all"
+		 * below the text. Resolves {id, all}; a tap beside it or Esc: the first button's id (cancel).
+		 */
+		function askChoice(title, text, buttons, all) {
+			return new Promise((resolve) => {
+				const box = el('div', 'fx-col-ask');
+				const panel = el('div', 'fx-col-askpanel fx-col-choice');
+				panel.setAttribute('role', 'alertdialog');
+				panel.append(el('h3', 'fx-col-asktitle', title), el('p', 'fx-col-asktext', text));
+				let cb = null;
+				if (all) {
+					const lab = el('label', 'fx-col-askall');
+					cb = el('input');
+					cb.type = 'checkbox';
+					lab.append(cb, document.createTextNode(' ' + tr('Apply to all')));
+					panel.append(lab);
+				}
+				const end = (id) => {
+					document.removeEventListener('keydown', key, true);
+					box.remove();
+					resolve({ id, all: !!(cb && cb.checked) });
+				};
+				const key = (e) => {
+					if (e.key === 'Escape') {
+						e.preventDefault();
+						e.stopPropagation();
+						end(buttons[0].id);
+					}
+				};
+				const btns = buttons.map((b) => {
+					const x = el('button', (b.danger ? o.save.className + ' fx-col-askgo' : o.cancel.className + ' fx-col-askstay') + ' fx-col-askbtn', b.label);
+					x.type = 'button';
+					x.addEventListener('click', () => end(b.id));
+					return x;
+				});
+				panel.append(...btns);
+				box.appendChild(panel);
+				box.addEventListener('click', (e) => {
+					if (e.target === box) {
+						end(buttons[0].id);
+					}
+				});
+				document.addEventListener('keydown', key, true);
+				frameOf().appendChild(box);
+				btns[btns.length - 1].focus();
+			});
+		}
+
 		function setKind(id) {
 			if ((id === 'page' || id === 'full') && !st.pageOk) {
 				return;
@@ -4013,12 +4063,27 @@
 				let r = null;
 				if (k === 'doc' && !docClip) {
 					const files = st.uploads.slice();
+					let forAll = '';   // "Apply to all": the answer for the next files of the same name too
 					for (let i = 0; i < files.length; i++) {
 						const f = files[i];
 						const label = files.length > 1 ? (i + 1) + '/' + files.length + ' · ' + f.name : f.name;
 						busy(true, label, files.length > 1);
 						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
-						const t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
+						let t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
+						if (t.exists) {
+							// a file of that name is there already (1.2.6.43, Jo): cancel, replace or keep both
+							busy(false);
+							const mode = forAll || await askExists(t, files.length - i > 1);
+							if (mode === 'cancel') {
+								setMsg(tr('Saving was cancelled – "{name}" and the files after it were not saved.', { name: f.name }), true);
+								return;
+							}
+							if (mode.endsWith('!')) {
+								forAll = mode.slice(0, -1);
+							}
+							busy(true, label, files.length > 1);
+							t = await o.request('POST', '/api/collect/target', { folder, name: f.name, mode: mode.replace('!', '') });
+						}
 						await upload(t.path, f, (p) => setMsg(label + ' · ' + tr('Loading … {p}', { p: Math.round(p * 100) + ' %' })));
 						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 						r = await o.request('POST', '/api/collect', { folder, kind: 'doc', name: t.name });
@@ -4080,6 +4145,29 @@
 			} catch (e) {
 				busy(false);
 				setMsg(e.message || tr('Saving failed.'), true);
+			}
+		}
+
+		/*
+		 * A file of that name is there already (1.2.6.43, Jo): Cancel, Replace (asked once more – the file is
+		 * replaced; its former state stays in Nextcloud's versions), Keep both ("Name (1).pdf", as macOS).
+		 * more: further files follow – "Apply to all" is offered. Returns 'cancel', 'overwrite' or 'keep',
+		 * with "!" when it is to apply to all.
+		 */
+		async function askExists(t, more) {
+			for (;;) {
+				const a = await askChoice(tr('"{name}" already exists', { name: t.name }),
+					tr('A file with this name is already in "{folder}". Do you want to replace it, or keep both files?', { folder: t.folder || '/' }),
+					[{ id: 'cancel', label: tr('Cancel') }, { id: 'overwrite', label: tr('Replace'), danger: true }, { id: 'keep', label: tr('Keep both') }], more);
+				if (a.id !== 'overwrite') {
+					return a.id + (a.all && a.id !== 'cancel' ? '!' : '');
+				}
+				const sure = await askChoice(a.all ? tr('Really replace all files of the same name?') : tr('Really replace "{name}"?', { name: t.name }),
+					tr('The existing file is replaced by the new one. Its former state stays in the version history of Nextcloud.'),
+					[{ id: 'no', label: tr('Back') }, { id: 'yes', label: tr('Replace'), danger: true }], false);
+				if (sure.id === 'yes') {
+					return 'overwrite' + (a.all ? '!' : '');
+				}
 			}
 		}
 

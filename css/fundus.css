@@ -1550,6 +1550,11 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-mmring-paused svg { animation: none; }
 .fx-mmring-slow .fx-mmring-x { pointer-events: auto; visibility: visible; opacity: 1; transition: opacity .3s ease; }
 
+
+/* a question with several answers (1.2.6.43: file already there) – "Discard note?" with more buttons and "Apply to all" */
+#fundus .fx-col-askall { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; cursor: pointer; }
+#fundus .fx-col-askall input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary-element, #a08a3c); }
+#fundus .fx-col-choice .fx-col-askbtn { order: 1; }
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }

@@ -83,15 +83,32 @@ class CollectService {
 		return $this->folders($uid);
 	}
 
-	/** A free file name in the folder for an upload (the browser then writes it via WebDAV). */
-	public function target(string $uid, string $folder, string $name): array {
+	/**
+	 * The file name in the folder for an upload (the browser then writes it via WebDAV).
+	 * A file of that name there already (1.2.6.43, Jo): $mode '' answers exists (the dialog asks: cancel,
+	 * overwrite, keep both); 'overwrite' gives that name – the upload replaces the file, its former state stays in
+	 * Nextcloud's versions; 'keep' gives "Name (1).pdf", "Name (2).pdf" … as macOS does.
+	 */
+	public function target(string $uid, string $folder, string $name, string $mode = ''): array {
 		$f = $this->folder($uid, $folder);
 		$clean = ClipMarkdown::cleanName($name, 200);
 		if ($clean === '') {
 			throw new \InvalidArgumentException($this->l->t('The file name is not usable.'));
 		}
-		$clean = ClipMarkdown::freeName($clean, fn ($n) => $f->nodeExists($n));
-		return ['name' => $clean, 'path' => $this->userPath($uid, $f) . '/' . $clean, 'folder' => $this->userPath($uid, $f)];
+		$path = $this->userPath($uid, $f);
+		if ($f->nodeExists($clean)) {
+			if ($mode === '') {
+				return ['exists' => true, 'name' => $clean, 'keep' => ClipMarkdown::freeName($clean, fn ($n) => $f->nodeExists($n)), 'folder' => $path];
+			}
+			if ($mode === 'overwrite') {
+				if (!$f->get($clean) instanceof \OCP\Files\File) {
+					throw new \InvalidArgumentException($this->l->t('A folder of this name is there already.'));
+				}
+			} else {
+				$clean = ClipMarkdown::freeName($clean, fn ($n) => $f->nodeExists($n));
+			}
+		}
+		return ['name' => $clean, 'path' => $path . '/' . $clean, 'folder' => $path];
 	}
 
 	/**

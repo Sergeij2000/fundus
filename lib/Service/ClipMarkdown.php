@@ -53,7 +53,8 @@ class ClipMarkdown {
 		$dot = strrpos($name, '.');
 		$base = $dot > 0 ? substr($name, 0, $dot) : $name;
 		$ext = $dot > 0 ? substr($name, $dot) : '';
-		for ($i = 2; $i < 1000; $i++) {
+		// "Name (1).pdf", "Name (2).pdf" … as macOS keeps both (1.2.6.43, Jo)
+		for ($i = 1; $i < 1000; $i++) {
 			$try = $base . ' (' . $i . ')' . $ext;
 			if (!$exists($try)) {
 				return $try;

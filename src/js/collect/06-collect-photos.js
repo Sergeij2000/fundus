@@ -582,12 +582,27 @@
 				let r = null;
 				if (k === 'doc' && !docClip) {
 					const files = st.uploads.slice();
+					let forAll = '';   // "Apply to all": the answer for the next files of the same name too
 					for (let i = 0; i < files.length; i++) {
 						const f = files[i];
 						const label = files.length > 1 ? (i + 1) + '/' + files.length + ' · ' + f.name : f.name;
 						busy(true, label, files.length > 1);
 						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
-						const t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
+						let t = await o.request('POST', '/api/collect/target', { folder, name: f.name });
+						if (t.exists) {
+							// a file of that name is there already (1.2.6.43, Jo): cancel, replace or keep both
+							busy(false);
+							const mode = forAll || await askExists(t, files.length - i > 1);
+							if (mode === 'cancel') {
+								setMsg(tr('Saving was cancelled – "{name}" and the files after it were not saved.', { name: f.name }), true);
+								return;
+							}
+							if (mode.endsWith('!')) {
+								forAll = mode.slice(0, -1);
+							}
+							busy(true, label, files.length > 1);
+							t = await o.request('POST', '/api/collect/target', { folder, name: f.name, mode: mode.replace('!', '') });
+						}
 						await upload(t.path, f, (p) => setMsg(label + ' · ' + tr('Loading … {p}', { p: Math.round(p * 100) + ' %' })));
 						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 						r = await o.request('POST', '/api/collect', { folder, kind: 'doc', name: t.name });
@@ -649,6 +664,29 @@
 			} catch (e) {
 				busy(false);
 				setMsg(e.message || tr('Saving failed.'), true);
+			}
+		}
+
+		/*
+		 * A file of that name is there already (1.2.6.43, Jo): Cancel, Replace (asked once more – the file is
+		 * replaced; its former state stays in Nextcloud's versions), Keep both ("Name (1).pdf", as macOS).
+		 * more: further files follow – "Apply to all" is offered. Returns 'cancel', 'overwrite' or 'keep',
+		 * with "!" when it is to apply to all.
+		 */
+		async function askExists(t, more) {
+			for (;;) {
+				const a = await askChoice(tr('"{name}" already exists', { name: t.name }),
+					tr('A file with this name is already in "{folder}". Do you want to replace it, or keep both files?', { folder: t.folder || '/' }),
+					[{ id: 'cancel', label: tr('Cancel') }, { id: 'overwrite', label: tr('Replace'), danger: true }, { id: 'keep', label: tr('Keep both') }], more);
+				if (a.id !== 'overwrite') {
+					return a.id + (a.all && a.id !== 'cancel' ? '!' : '');
+				}
+				const sure = await askChoice(a.all ? tr('Really replace all files of the same name?') : tr('Really replace "{name}"?', { name: t.name }),
+					tr('The existing file is replaced by the new one. Its former state stays in the version history of Nextcloud.'),
+					[{ id: 'no', label: tr('Back') }, { id: 'yes', label: tr('Replace'), danger: true }], false);
+				if (sure.id === 'yes') {
+					return 'overwrite' + (a.all ? '!' : '');
+				}
 			}
 		}
 

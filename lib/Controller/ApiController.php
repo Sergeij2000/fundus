@@ -539,8 +539,8 @@ class ApiController extends Controller {
 
 	/** Free file name in a folder for an upload (written by the browser via WebDAV). */
 	#[NoAdminRequired]
-	public function collectTarget(string $folder = '', string $name = ''): JSONResponse {
-		return $this->collectCall(fn ($uid) => $this->collector->target($uid, $folder, $name));
+	public function collectTarget(string $folder = '', string $name = '', string $mode = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => $this->collector->target($uid, $folder, $name, in_array($mode, ['overwrite', 'keep'], true) ? $mode : ''));
 	}
 
 	/**
