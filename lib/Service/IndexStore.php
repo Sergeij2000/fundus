@@ -1189,14 +1189,24 @@ class IndexStore {
 		if ($to <= $after) {
 			return 0;
 		}
-		$r = $this->db->executeQuery(
-			'SELECT t.id FROM `*PREFIX*fundus_terms` t LEFT JOIN `*PREFIX*fundus_post` p ON p.term_id = t.id '
-			. 'WHERE t.id > ? AND t.id <= ? AND p.term_id IS NULL', [$after, $to]);
-		$ids = [];
+		// the terms of the range, and those of them any entry uses – the latter one per term through the
+		// postings' primary key (term_id first; MySQL reads one index entry per term, "index for group-by").
+		// 1.2.6.21: the join before read every posting of a frequent word – 62 s for 20 000 ids on Jo's server.
+		$r = $this->db->executeQuery('SELECT id FROM `*PREFIX*fundus_terms` WHERE id > ? AND id <= ?', [$after, $to]);
+		$all = [];
 		while (($id = $r->fetchOne()) !== false) {
-			$ids[] = (int)$id;
+			$all[(int)$id] = true;
 		}
 		$r->closeCursor();
+		if ($all === []) {
+			return 0;
+		}
+		$r = $this->db->executeQuery('SELECT term_id FROM `*PREFIX*fundus_post` WHERE term_id > ? AND term_id <= ? GROUP BY term_id', [$after, $to]);
+		while (($id = $r->fetchOne()) !== false) {
+			unset($all[(int)$id]);
+		}
+		$r->closeCursor();
+		$ids = array_keys($all);
 		foreach (array_chunk($ids, 1000) as $chunk) {
 			$d = $this->db->getQueryBuilder();
 			$d->delete('fundus_terms')->where($d->expr()->in('id', $d->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));

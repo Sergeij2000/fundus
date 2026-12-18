@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.21 — 2026-12-18
+
+- Deleting unused terms (1.2.6.18) was far too slow (Jo: 62 s for 20 000 term ids, 8.4 million to go – hours). The check joined every posting of a term; for a frequent word that is hundreds of thousands. Now it reads the terms of the range and, through the postings' primary key, one entry per used term (GROUP BY term_id – MySQL's "index for group-by"), and deletes the rest. Same result.
+
 ## 1.2.6.20 — 2026-12-18
 
 - Word lists slow again in one stretch (Jo: 150 s per step of 500, 150 000–165 000 new terms each – about 100 entries per step gave the full 2 000 sequence terms: tables of amounts, addresses, figures). A document's running text now gives at most its 200 most frequent sequence terms (Tokenizer::MAX_TEXT_COMPOUNDS, 2 000 before); an ordinary text has a handful. Entries already filled keep theirs. Encoded data is also left out when the word lists are filled from texts stored before 1.2.6.18 (textCompounds strips it, as TextExtractor does when reading).
