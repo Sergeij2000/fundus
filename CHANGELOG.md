@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.48 — 2026-12-18
+
+- MiniMark 1.4.4.13 taken into minimark/ (Fundus' own .htaccess kept, deepl.php/dlcount.php left out as before): Mermaid diagrams – code blocks with the language mermaid are drawn as diagrams (light/dark), a click on the diagram opens its text for editing; the file keeps the plain code block. New: minimark/vendor/mermaid/mermaid.min.js and minimark/vendor/LICENSE-mermaid.txt (MIT), checked by the installer build; Mermaid named in the app's credits.
+- Browser check minimark_mermaid.js: the four diagrams of Fundus_Dokumentarten_und_Bereiche.md under Fundus' security rule for MiniMark, light and dark, no refusals.
+
 ## 1.2.6.47 — 2026-12-18
 
 - Card heading (Jo: Apple's invoices became "Rechnung an"): a line that says nothing beyond the type's word ("Rechnung an", "Vertrag zwischen") or is the letterhead (the sender or a legal form in it) is no subject; without one, the document's number under its type: "Rechnungsnummer: UA34631751" → "Rechnung UA34631751". Sender without a document word before it ("Rechnung Apple" → "Apple"). All documents recognised once more in the background.

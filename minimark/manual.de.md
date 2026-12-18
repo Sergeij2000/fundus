@@ -1,6 +1,6 @@
 # MiniMark – Handbuch
 
-Stand: Version 1.4.4 (12)
+Stand: Version 1.4.4 (13)
 
 MiniMark ist ein WYSIWYG-Editor für Markdown-Dateien (`.md`). Du schreibst wie in
 einer Textverarbeitung, MiniMark speichert sauberes Markdown im Stil von GitHub.
@@ -63,7 +63,7 @@ Die Desktop-App ist auf Deutsch und Englisch ausgelegt. Texte, die vom eingebaut
 Titelleiste verschieben. MiniMark merkt sich die Stelle bis zum nächsten Start und öffnet den Dialog wieder dort.
 
 **Über MiniMark** (Mac: Menü „MiniMark“): Reiter **Info** mit Version, Website-Link und Copyright, Reiter **Lizenzen** mit
-den Lizenztexten der enthaltenen Komponenten (pdf.js, KaTeX, highlight.js, Hunspell) zum Auswählen. Esc schließt das Fenster. Es ist hell wie alle MiniMark-Dialoge.
+den Lizenztexten der enthaltenen Komponenten (pdf.js, KaTeX, Mermaid, highlight.js, Hunspell) zum Auswählen. Esc schließt das Fenster. Es ist hell wie alle MiniMark-Dialoge.
 
 Die Downloads der Desktop-App zeigt die Web-Version in einem Hinweis beim Start und in
 den Einstellungen unter „Desktop-App › Downloads …“. Ein Klick auf **Herunterladen** lädt die
@@ -848,6 +848,14 @@ Pfeile mit Beschriftung (`\xrightarrow{…}`), Kästen (`\boxed{…}`), Farben (
 (`\ce{H2O}`, `\ce{CH4 + 2O2 -> CO2 + 2H2O}`, Einheiten mit `\pu{1013 hPa}`). Gesetzt wird mit **KaTeX** – überall gleich,
 im Editor, in der Seitenansicht und im Druck/PDF; die Datei enthält nur die Schreibweise mit `$`. Fehler erscheinen rot,
 im Formelfeld steht unten, was nicht stimmt (z. B. fehlende `}`). Beim Übersetzen mit DeepL bleiben Formeln unverändert.
+
+### Diagramme (Mermaid)
+
+Ein Codeblock mit der Sprache `mermaid` wird als Diagramm gezeichnet – Ablaufdiagramme (`flowchart TB` / `LR`), Gruppen
+(`subgraph`), Sequenz-, Zustands-, Klassen- und weitere Diagramme der Mermaid-Sprache. Ein Klick auf das Diagramm öffnet seinen
+Text darüber zum Bearbeiten; verlässt die Schreibmarke den Text, wird neu gezeichnet. Ein fehlerhaftes Diagramm zeigt seinen
+Fehler rot unter dem Text. In der Datei bleibt der Codeblock, wie GitHub, Obsidian und andere ihn lesen. Im dunklen Design
+erscheint das Diagramm dunkel; Drucken, PDF, HTML und Word bekommen es als Bild in hellen Farben.
 
 ## 9. Inhalts- und Bildverzeichnis
 
@@ -1734,7 +1742,7 @@ weitergeben und verändern; wer eine veränderte Fassung anderen anbietet – au
 derselben Lizenz zugänglich machen. MiniMark wird **ohne jede Gewährleistung** geliefert. Der vollständige Lizenztext steht in
 der Datei `COPYING`.
 
-Mitgelieferte Teile anderer behalten ihre eigenen Lizenzen: highlight.js (BSD-3-Clause), KaTeX (MIT), pdf.js (Apache-2.0),
+Mitgelieferte Teile anderer behalten ihre eigenen Lizenzen: highlight.js (BSD-3-Clause), KaTeX (MIT), Mermaid (MIT), pdf.js (Apache-2.0),
 die Emoji-Liste gemoji (MIT), Hunspell für die Rechtschreibprüfung (LGPL 2.1) und die Wörterbücher (siehe `dict/LICENSES.txt`).
 Die Texte liegen unter `vendor/LICENSE-*.txt`.
 

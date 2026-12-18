@@ -1,6 +1,6 @@
 # MiniMark – Manual
 
-As of version 1.4.4 (12)
+As of version 1.4.4 (13)
 
 MiniMark is a WYSIWYG editor for Markdown files (`.md`). You write as in a word
 processor and MiniMark saves clean GitHub-style Markdown. A file you open and save
@@ -61,7 +61,7 @@ The desktop app is made for German and English. Texts that come from the built-i
 remembers the place until the next start and opens the dialog there again.
 
 **About MiniMark** (Mac: “MiniMark” menu): tab **Info** with version, website link and copyright, tab **Licences** with
-the licence texts of the bundled components (pdf.js, KaTeX, highlight.js, Hunspell) to pick from. Esc closes the window. It is light like all MiniMark dialogs.
+the licence texts of the bundled components (pdf.js, KaTeX, Mermaid, highlight.js, Hunspell) to pick from. Esc closes the window. It is light like all MiniMark dialogs.
 
 The web version offers the desktop app downloads in a notice at startup and in the
 settings under “Desktop app › Downloads …”. **Download** loads the file with a progress bar
@@ -807,6 +807,14 @@ Supported are among others superscripts/subscripts (`x^2`, `v_y`), fractions (`\
 `\ce{CH4 + 2O2 -> CO2 + 2H2O}`, units with `\pu{1013 hPa}`). Typeset with **KaTeX** – identical everywhere, in the editor, the
 page view and print/PDF; the file only contains the `$` notation. Errors show in red; the formula field says what is wrong
 (e.g. a missing `}`). Translating with DeepL leaves formulas unchanged.
+
+### Diagrams (Mermaid)
+
+A code block with the language `mermaid` is drawn as a diagram – flowcharts (`flowchart TB` / `LR`), groups (`subgraph`),
+sequence, state, class and the other diagrams of the Mermaid language. A click on the diagram opens its text above it for
+editing; when the caret leaves the text, it is drawn again. A faulty diagram shows its error in red below the text. The file
+keeps the code block, as GitHub, Obsidian and others read it. In the dark design the diagram is dark; print, PDF, HTML and
+Word get it as a picture in light colours.
 
 ## 9. Table of contents and list of images
 
@@ -1656,7 +1664,7 @@ software under the **GNU Affero General Public License, version 3 or later** (AG
 MiniMark; whoever offers a changed version to others – also over a server – must make its source available under the same
 licence. MiniMark comes **without any warranty**. The full licence text is in the file `COPYING`.
 
-Parts by others keep their own licences: highlight.js (BSD-3-Clause), KaTeX (MIT), pdf.js (Apache-2.0), the gemoji emoji list
+Parts by others keep their own licences: highlight.js (BSD-3-Clause), KaTeX (MIT), Mermaid (MIT), pdf.js (Apache-2.0), the gemoji emoji list
 (MIT), Hunspell for spell checking (LGPL 2.1) and the dictionaries (see `dict/LICENSES.txt`). The texts are in
 `vendor/LICENSE-*.txt`.
 

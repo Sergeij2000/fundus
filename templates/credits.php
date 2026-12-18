@@ -12,6 +12,7 @@ $fundusCredits = [
 	['HTML To Markdown', 'https://github.com/thephpleague/html-to-markdown', 'MIT'],
 	['highlight.js', 'https://highlightjs.org/', 'BSD-3-Clause'],
 	['KaTeX', 'https://katex.org/', 'MIT'],
+	['Mermaid', 'https://mermaid.js.org/', 'MIT'],
 	['Hunspell', 'https://hunspell.github.io/', 'LGPL-2.1'],
 	['gemoji', 'https://github.com/github/gemoji', 'MIT'],
 	['Dictionaries', 'https://github.com/wooorm/dictionaries', 'GPL-3.0 · MPL-2.0 · SCOWL (per language)'],

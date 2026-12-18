@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (13)
+
+Mermaid diagrams: a code block with the language mermaid is drawn as its diagram (light and dark design); a click opens its text for editing, a faulty diagram shows its error. The file keeps the plain code block. Print, PDF, HTML and Word get the diagram as a picture. Mermaid (MIT) is bundled and loaded only for documents that contain a diagram. Desktop app: Electron 45.8.2.
+
 ## 1.4.4 (12)
 
 Long Base64 data in text and code files (a JSON with a logo and a whole PDF as Base64, data:…;base64,… addresses, Base64 blocks in e-mails and PEM files) is shown as one line ⟦Base64 data, size – kept unchanged when saved⟧ and written back byte for byte when saved. Such files now open many times faster; highlighting and search skip the data. The line cannot be edited; a file whose data is missing for a line (an old recovery copy) is not saved. Markdown documents are unchanged (their data addresses are pictures).

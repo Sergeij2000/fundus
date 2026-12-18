@@ -564,6 +564,9 @@
         blocks(el, n, out, st); return;
       }
       if (tg === 'pre' && (el.dataset.fm != null || el.dataset.refdefs != null)) return;   // Kopfbereich, Link-Verweise: unsichtbar
+      if (tg === 'div' && el.classList.contains('mmdv') && el.classList.contains('mmderr')) return;   // a faulty diagram's error note: the code stays
+      // Mermaid diagram drawn (MiniMark 30): the picture after it goes into the document, its code does not (1.4.4.13)
+      if (tg === 'pre' && /^mermaid$/i.test(el.dataset.lang || '') && el.nextElementSibling && el.nextElementSibling.classList.contains('mmdv') && el.nextElementSibling.querySelector('img')) return;
       if (tg === 'pre' && el.dataset.html != null) {   // roher HTML-Block: Kommentare unsichtbar, sonst wie ein Browser ihn zeigt
         const src = el.textContent.replace(/<!--[\s\S]*?-->/g, '').trim(); if (!src) return;
         const tmp = new DOMParser().parseFromString('<div>' + src + '</div>', 'text/html').body.firstChild;

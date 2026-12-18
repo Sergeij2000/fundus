@@ -36,7 +36,7 @@ grep -q '^__FUNDUS_PAYLOAD__$' "$ROOT/tools/install_fundus.sh" || die "install_f
 
 # --- MiniMark complete? (1.2.6.18: a package without minimark/vendor – code colours, formulas, spelling –
 # went out as 1.2.6.14–1.2.6.17 unnoticed) --------------------------------------------------------------
-for f in minimark/index.html minimark/sw.js minimark/vendor/highlight.min.js minimark/vendor/katex/katex.min.js minimark/vendor/hunspell.wasm minimark/vendor/pdfjs; do
+for f in minimark/index.html minimark/sw.js minimark/vendor/highlight.min.js minimark/vendor/katex/katex.min.js minimark/vendor/hunspell.wasm minimark/vendor/pdfjs minimark/vendor/mermaid/mermaid.min.js minimark/vendor/LICENSE-mermaid.txt; do
     [ -e "$ROOT/$f" ] || die "MiniMark incomplete: $f missing – copy web/ of the MiniMark package to minimark/ again"
 done
 

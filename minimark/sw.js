@@ -1,6 +1,6 @@
 // MiniMark – Service Worker
 // Die Versionsnummer steht in genau dieser Zeile; update_web.sh liest sie für die Gegenprobe.
-const VERSION = '1.4.4.12';
+const VERSION = '1.4.4.13';
 const CACHE = 'minimark-' + VERSION;
 const ASSETS = [
   './',
@@ -14,7 +14,7 @@ const ASSETS = [
   './vendor/gemoji.js'
 ];
 // Nicht zwingend: fehlt die Datei auf dem Server, bleibt Code einfarbig – das Update scheitert nicht daran.
-const OPTIONAL = ['./vendor/highlight.min.js', './manual.de.md', './manual.en.md', './vendor/mmspell.js', './vendor/hunspell.wasm', './seiten.html', './docx-import.js', './docx-export.js', './code-farben.js', './html-export.js', './vendor/paged.js', './vendor/pdfjs/pdf.mjs', './vendor/pdfjs/pdf.worker.mjs',   // PDF import and KI attachments (1.3.5.132)
+const OPTIONAL = ['./vendor/highlight.min.js', './manual.de.md', './manual.en.md', './vendor/mmspell.js', './vendor/hunspell.wasm', './seiten.html', './docx-import.js', './docx-export.js', './code-farben.js', './html-export.js', './vendor/paged.js', './vendor/pdfjs/pdf.mjs', './vendor/pdfjs/pdf.worker.mjs', './vendor/mermaid/mermaid.min.js',   // PDF import and KI attachments (1.3.5.132)
   './vendor/katex/katex.min.css', './vendor/katex/katex.min.js', './vendor/katex/mhchem.min.js',   // Formeln (1.3.1.7)
   './vendor/katex/fonts/KaTeX_AMS-Regular.woff2', './vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2', './vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2', './vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2', './vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2', './vendor/katex/fonts/KaTeX_Main-Bold.woff2', './vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2', './vendor/katex/fonts/KaTeX_Main-Italic.woff2', './vendor/katex/fonts/KaTeX_Main-Regular.woff2', './vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2', './vendor/katex/fonts/KaTeX_Math-Italic.woff2', './vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2', './vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2', './vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2', './vendor/katex/fonts/KaTeX_Script-Regular.woff2', './vendor/katex/fonts/KaTeX_Size1-Regular.woff2', './vendor/katex/fonts/KaTeX_Size2-Regular.woff2', './vendor/katex/fonts/KaTeX_Size3-Regular.woff2', './vendor/katex/fonts/KaTeX_Size4-Regular.woff2', './vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2'];
 
