@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.39 — 2026-12-18
+
+- The 1.2.6.38 update stopped at "app:enable" (Jo): Nextcloud refuses a column added to an existing table that is NOT NULL with an empty default ("Column oc_fundus_class.area is NotNull, but has empty string or null as default"). The column area may now be empty (NULL); the code treats it as "no area". Server check migrations_nc_rules.php (new): every migration that changes a table is checked for this rule.
+
 ## 1.2.6.38 — 2026-12-18
 
 - Areas besides document types (Jo: "Hausverwaltung" and "Handwerker" were missing – they say what a document belongs to, not what it is): each entry gets type, area and sender, the label reads "Invoice · Craftsmen · Elektro Schulz". Built-in areas: property management, craftsmen, health, aviation, car, taxes, bank – recognised by a folder of the area (surest), one of its senders, or two of its words in the head (one in the name or title). No words of every invoice's foot (tax number, bank, IBAN).

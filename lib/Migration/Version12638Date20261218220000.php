@@ -22,7 +22,9 @@ class Version12638Date20261218220000 extends SimpleMigrationStep {
 		if ($t->hasColumn('area')) {
 			return null;
 		}
-		$t->addColumn('area', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => '']);
+		// may be empty (1.2.6.39): Nextcloud refuses a column added to a table that is NOT NULL with '' as default
+		// (Oracle keeps '' as NULL) – the 1.2.6.38 update stopped here
+		$t->addColumn('area', Types::STRING, ['notnull' => false, 'length' => 16, 'default' => null]);
 		$t->addIndex(['area'], 'fundus_class_area');
 		return $schema;
 	}
