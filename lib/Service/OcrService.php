@@ -47,6 +47,9 @@ class OcrService {
 	 */
 	public const NOTE_SIGNED = 'signed – cannot be changed';
 	public const NOTE_HIDDEN = 'set aside: ';
+	/** Waiting to be recognised once more: its earlier recognition gave nonsense (1.2.6.53). */
+	public const NOTE_REDO = 'redo';
+	public const NOTE_NOGAIN = 'recognised again – no better text';
 	/** PDFs handed to the service at a time: it works on one, the next waits there. */
 	// PDFs handed to the service at a time (1.1.1.92, Jo: no progress to be seen): with only 2 the
 	// service idled most of the 5 minutes between two runs – about 24 PDFs an hour at most. The
@@ -327,6 +330,7 @@ class OcrService {
 			'selftest' => $info['selftest'] ?? null,
 			'version' => $info['ocrmypdf'] ?? '',
 			'jobs' => $info['jobs'] ?? 0,
+			'osd' => $info['osd'] ?? null,   // page orientation model there (1.2.6.53); null: an older service
 			'available' => $info['langs'] ?? [],
 			'langs' => $this->langs(),
 			'halt' => $this->halted(),
@@ -797,6 +801,51 @@ class OcrService {
 		return $out;
 	}
 
+	/**
+	 * Once (1.2.6.53, Jo: a prescription scanned sideways carried nonsense text): PDFs recognised before whose text
+	 * is nonsense – few real words – are recognised once more, turned upright where needed; the earlier text layer is
+	 * replaced. In steps, as far as the time goes. @return how many were put on the list
+	 */
+	public function findGarbled(float $deadline): int {
+		if ($this->config->getAppValue('fundus', 'ocr_redo_done', '') === '1') {
+			return 0;
+		}
+		$n = 0;
+		while (microtime(true) < $deadline) {
+			$last = (int)$this->config->getAppValue('fundus', 'ocr_redo_last', '0');
+			try {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select('o.file_id', 'o.tries', 'o.mtime', 'd.content')->from('fundus_ocr', 'o')
+					->innerJoin('o', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'o.file_id'))
+					->where($qb->expr()->eq('o.state', $qb->createNamedParameter(self::ST_DONE, IQueryBuilder::PARAM_INT)))
+					->andWhere($qb->expr()->gt('o.file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+					->orderBy('o.file_id')->setMaxResults(100);
+				$r = $qb->executeQuery();
+				$rows = $r->fetchAll();
+				$r->closeCursor();
+			} catch (\Throwable $e) {
+				return $n;
+			}
+			if ($rows === []) {
+				$this->config->setAppValue('fundus', 'ocr_redo_done', '1');
+				if ($n > 0) {
+					$this->logger->info('Fundus OCR: ' . $n . ' PDFs with nonsense text put on the list again', ['app' => 'fundus']);
+				}
+				return $n;
+			}
+			foreach ($rows as $row) {
+				$text = is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content'];
+				if (OcrQuality::garbled($text)) {
+					$this->setState((int)$row['file_id'], self::ST_QUEUED, self::NOTE_REDO, 0, (int)$row['mtime']);
+					$n++;
+				}
+				$last = (int)$row['file_id'];
+			}
+			$this->config->setAppValue('fundus', 'ocr_redo_last', (string)$last);
+		}
+		return $n;
+	}
+
 	/** "Try the failed ones again" on the admin page. @return how many */
 	public function retryFailed(): int {
 		// OCR stopped after an error: switched on again in the same go (1.1.2.88, Jo: "the button can do
@@ -878,6 +927,7 @@ class OcrService {
 		$this->stopped = false;
 		$this->forgetGone();
 		$this->settleSigned();
+		$this->findGarbled($deadline);
 		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {
 			$added = $this->backfill();
 			$this->config->setAppValue('fundus', 'ocr_backfill', '1');
@@ -1286,9 +1336,13 @@ class OcrService {
 			}
 			$this->config->setAppValue('fundus', 'ocr_reading', (string)$fileId);
 			try {
-				$why = $this->implausible($orig, $pdf);
+				$why = $this->implausible($orig, $pdf, ($row['note'] ?? '') === self::NOTE_REDO);
 			} finally {
 				$this->config->deleteAppValue('fundus', 'ocr_reading');
+			}
+			if ($why === 'nogain' || ($why === 'notext' && ($row['note'] ?? '') === self::NOTE_REDO)) {
+				$this->setState($fileId, self::ST_DONE, self::NOTE_NOGAIN, $tries + 1, $mtime);   // stays as it is, not tried again
+				return;
 			}
 			if ($why === 'notext') {
 				$this->setState($fileId, self::ST_SKIPPED, 'no text recognised', $tries + 1, $mtime);
@@ -1774,7 +1828,7 @@ class OcrService {
 	}
 
 	/** null = plausible, 'notext' = nothing recognised, else the reason it is not. */
-	private function implausible(string $orig, string $new): ?string {
+	private function implausible(string $orig, string $new, bool $redo = false): ?string {
 		$a = filesize($orig);
 		$b = filesize($new);
 		// smaller is normal: ocrmypdf stores the pictures more compactly – Jo checked results of 19 to
@@ -1800,6 +1854,9 @@ class OcrService {
 			if (mb_strlen((string)preg_replace('/\s+/u', '', $side)) < 10) {
 				return 'notext';
 			}
+			if ($redo && (($q = OcrQuality::score($side)) === null || $q < OcrQuality::GARBLED)) {
+				return 'nogain';
+			}
 			$this->sideNeeded = true;
 			return null;
 		}
@@ -1818,6 +1875,12 @@ class OcrService {
 			return sprintf('the result has %d pages instead of %d', $pagesB, $pagesA);
 		}
 		$letters = fn (string $t) => mb_strlen((string)preg_replace('/\s+/u', '', $t));
+		if ($redo) {
+			// recognised once more (1.2.6.53): only real words, clearly more than before, replace the nonsense
+			$qa = OcrQuality::score($textA);
+			$qb = OcrQuality::score((string)($exB['text'] ?? ''));
+			return $qb === null || $qb < OcrQuality::GARBLED || ($qa !== null && $qb < $qa + 0.15) ? 'nogain' : null;
+		}
 		if ($letters((string)($exB['text'] ?? '')) < $letters($textA) + 10) {
 			return 'notext';   // (almost) nothing gained
 		}
@@ -1869,20 +1932,24 @@ class OcrService {
 			stream_copy_to_stream($src, $dst);
 			fclose($src);
 			fclose($dst);
+			$redo = ($row['note'] ?? '') === self::NOTE_REDO;   // its text is there, but nonsense (1.2.6.53)
 			// looked at again: enough text after all (a PDF read before, or changed since)?
-			try {
-				$ex = $this->extractor->pdf($in);
-				if (!self::sparse((string)($ex['text'] ?? ''), (int)($ex['pages'] ?? 0))) {
-					$this->setState($fileId, self::ST_HASTEXT, null, $tries, $mtime);
-					return 'settled';
+			if (!$redo) {
+				try {
+					$ex = $this->extractor->pdf($in);
+					if (!self::sparse((string)($ex['text'] ?? ''), (int)($ex['pages'] ?? 0))) {
+						$this->setState($fileId, self::ST_HASTEXT, null, $tries, $mtime);
+						return 'settled';
+					}
+				} catch (\Throwable $e) {
+					// not readable for Fundus' PDF library – ocrmypdf may still manage
 				}
-			} catch (\Throwable $e) {
-				// not readable for Fundus' PDF library – ocrmypdf may still manage
 			}
 			$body = fopen($in, 'rb');
 			try {
 				[$code, $text] = $this->ask('POST', '/jobs?lang=' . rawurlencode(implode('+', $this->langs()))
 					. ($this->oversample($owner) ? '&oversample=' . self::OVERSAMPLE : '')
+					. ($redo ? '&redo=1' : '')
 					. '&who=' . substr(hash('sha256', $owner), 0, 16), [   // the users take turns there (1.1.1.123)
 					'body' => $body,
 					'headers' => ['Content-Type' => 'application/pdf', 'Content-Length' => (string)filesize($in)],

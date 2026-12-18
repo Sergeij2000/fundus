@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.53 — 2026-12-18
+
+- Text recognition of scans lying sideways or upside down (Jo: a prescription scanned at 90° became "ELL easuehny] 29622 ‘Bevan …"):
+  - A. The OCR service (service 11) turns such pages upright first (ocrmypdf --rotate-pages, certainty from 5 instead of 14 – the prescription's was 10). The page then also shows upright. Pages with text of their own are not touched. The installer adds the orientation model (tesseract-ocr-osd) where it is missing; the admin page warns without it.
+  - B. A check against nonsense: the share of real words (MiniMark's German and English dictionaries, copied next to the service). Below 30 % the PDF (all pages recognised, up to 10 pages) is recognised again turned by 90°, 180°, 270°; the result with the most real words is kept.
+  - C. Once in the background: PDFs recognised before whose text is nonsense are recognised once more (ocrmypdf --redo-ocr – the earlier text layer is replaced); the result replaces the file only with clearly more real words. The former file stays in Nextcloud's versions.
+- Server check ocr_redo.php (new); service check tests/ocr_turn.py (with ocrmypdf and tesseract: Jo's prescription turned upright, its nonsense replaced, rescued by the turned tries).
+
 ## 1.2.6.52 — 2026-12-18
 
 - Card heading without a subject: the number by which the matter is found again, by type (Jo) – invoice, reminder, delivery note: order no. → job no. → invoice no. → receipt no.; offer: offer no. → job no.; contract: contract no.; insurance: policy no.; official notice: file reference → tax no. Form "Rechnung · Bestellnr. W1801871147", one number only. Of two numbers of one kind, a plain label goes before one with a word before it ("Bestellnummer:" before "Apple Bestellnummer:"). Mails use the same list. All entries recognised once more in the background.

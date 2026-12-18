@@ -15,7 +15,8 @@ unit "fundus-ocr"); it listens on 127.0.0.1 unless told otherwise and answers on
 carry the shared key (header X-Fundus-Key).
 
   GET    /info                  -> {"service", "ocrmypdf", "langs": [...]}
-  POST   /jobs?lang=deu+eng[&oversample=400][&who=<hex>]   body: the PDF -> 202 {"id"}
+  POST   /jobs?lang=deu+eng[&oversample=400][&who=<hex>][&redo=1]   body: the PDF -> 202 {"id"}
+         (redo: the PDF's own earlier recognition is replaced – it gave nonsense, Fundus 1.2.6.53)
          (who: the user, hashed – users take turns)
                                 (oversample: small scans recognised at this resolution, 1.1.1.83)
   GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail"}
@@ -45,7 +46,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '10'
+SERVICE = '11'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -190,6 +191,134 @@ def second_tries(cmd, src, dst, d, broken=False):
     yield from gs_rewrite(cmd, src, dst, d)
 
 
+# ---------------------------------------------------------------- pages lying sideways (Fundus 1.2.6.53)
+# Jo: a prescription scanned at 90° was recognised as it lay – nonsense text ("easuehny] 29622 ‘Bevan").
+# ocrmypdf turns such pages with --rotate-pages, but its default certainty (14) is too high for a small
+# form on a mostly white page (10 there); 5 turns it. A result that is still nonsense – few real words – is
+# tried again turned by 90°, 180° and 270°, the best kept.
+
+ROTATE_THRESHOLD = '5'
+GARBLED = 0.3                 # below this share of real words a text is nonsense
+RETRY_MAX_PAGES = 10          # documents up to this length are tried turned
+
+
+def has_osd():
+    if 'osd' not in _help:
+        try:
+            out = run(['tesseract', '--list-langs'])
+            _help['osd'] = 'osd' in (out.stdout or out.stderr).split()
+        except Exception:  # noqa: BLE001
+            _help['osd'] = False
+    return _help['osd']
+
+
+_words = {}
+
+
+def words():
+    """The words of MiniMark's German and English dictionaries (copied next to the service by the setup)."""
+    if 'set' not in _words:
+        w = set()
+        d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'words')
+        for name in ('de.dic', 'en.dic'):
+            try:
+                with open(os.path.join(d, name), encoding='utf-8', errors='ignore') as f:
+                    next(f, None)
+                    for line in f:
+                        x = line.split('/', 1)[0].strip().lower()
+                        if len(x) >= 3 and x.isalpha():
+                            w.add(x)
+            except OSError:
+                pass
+        _words['set'] = w
+    return _words['set']
+
+
+TOKEN_RE = re.compile(r'\S+')
+LETTER_RE = re.compile(r'[^\W\d_]')
+WORD_RE = re.compile(r'[^\W\d_]+[.,:;!?)]?')
+
+
+def quality(text):
+    """Share of real words among the text's words of three letters or more; None: too little to judge or no
+    word list. Nonsense from a page read sideways gives about 0.07, a real text 0.6–0.85."""
+    r = judge(text)
+    return None if r is None else r[0]
+
+
+def judge(text):
+    """(share of real words, number of real words) – or None (see quality)."""
+    w = words()
+    if not w:
+        return None
+    toks = [t for t in TOKEN_RE.findall(text[:20000]) if LETTER_RE.search(t) and len(re.sub(r'[\W\d_]', '', t)) >= 3]
+    if len(toks) < 12:
+        return None
+    known = 0
+    for t in toks:
+        t = t.strip('"\'„“‚‘(')
+        if not WORD_RE.fullmatch(t):
+            continue
+        x = re.sub(r'[^\w]', '', t).lower()
+        if x in w or any(x[:n] in w for n in range(len(x) - 1, 3, -1)):
+            known += 1
+    return known / len(toks), known
+
+
+def read_text(path):
+    try:
+        with open(path, encoding='utf-8', errors='ignore') as f:
+            return f.read()
+    except OSError:
+        return ''
+
+
+def page_count(path):
+    try:
+        r = run(['qpdf', '--show-npages', path], timeout=60)
+        return int((r.stdout or '0').strip() or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def turned_tries(cmd, src, dst, side, d):
+    """The text was nonsense: the PDF turned by 90°, 180°, 270° and recognised again; the best result replaces
+    dst and side when it is clearly better. Only when every page was recognised (no page kept its own text –
+    those would be turned too) and the document is short. @return the angle used, or None."""
+    text = read_text(side)
+    j0 = judge(text)
+    if j0 is None or j0[0] >= GARBLED or 'OCR skipped on page' in text or not shutil.which('qpdf'):
+        return None
+    q0 = j0[0]
+    if page_count(src) > RETRY_MAX_PAGES:
+        return None
+    base = [x for x in cmd[:-2] if x not in ('--rotate-pages', '--rotate-pages-threshold', ROTATE_THRESHOLD)]
+    i = base.index('--sidecar') if '--sidecar' in base else -1
+    # the most real words wins, not the highest share: a page turned the wrong way can still be read in part
+    # (tesseract reads some vertical lines) – fewer words then, and the page would show sideways
+    best = (q0, None, j0[1])
+    for angle in (90, 180, 270):
+        rsrc, rdst, rside = (os.path.join(d, 'turned_%d.%s' % (angle, x)) for x in ('in.pdf', 'out.pdf', 'txt'))
+        try:
+            if run(['qpdf', src, '--rotate=+%d' % angle, rsrc], timeout=TIMEOUT).returncode not in (0, 3):
+                continue
+            c = list(base)
+            if i >= 0:
+                c[i + 1] = rside
+            res = run(c + [rsrc, rdst], timeout=TIMEOUT)
+            j = judge(read_text(rside)) if res.returncode == 0 and os.path.isfile(rdst) else None
+            if j is not None and j[0] >= GARBLED and (best[1] is None or j[1] > best[2]):
+                best = (j[0], angle, j[1])
+        except Exception:  # noqa: BLE001 - this angle not then
+            pass
+    if best[1] is not None and best[0] >= GARBLED and best[0] > q0 + 0.15:
+        a = best[1]
+        os.replace(os.path.join(d, 'turned_%d.out.pdf' % a), dst)
+        os.replace(os.path.join(d, 'turned_%d.txt' % a), side)
+        return a
+    return None
+
+
 def info():
     # asked by the admin page; the answer is kept for a minute (the self-test always as it is now)
     if _cache['info'] is not None and time.time() - _cache['t'] < 60:
@@ -204,7 +333,7 @@ def info():
         langs = sorted(x.strip() for x in lines[1:] if x.strip() and x.strip() not in ('osd', 'equ'))
     except Exception:  # noqa: BLE001
         langs = []
-    _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS)}
+    _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS), 'osd': has_osd(), 'words': bool(words())}
     _cache['t'] = time.time()
     return dict(_cache['info'], selftest=SELFTEST)
 
@@ -322,9 +451,14 @@ def worker():
             side = os.path.join(d, 'out.txt')
             # the recognised text also as plain text (1.1.2.92): Fundus checks and indexes big results by it
             # without opening a PDF its reader cannot hold
-            cmd = [OCR_BIN, '--skip-text', '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet', '--sidecar', side]
+            # redo (1.2.6.53): an earlier recognition gave nonsense – its text layer is replaced, other text stays
+            mode = ('--redo-ocr' if has_option('--redo-ocr') else '--force-ocr') if st.get('redo') else '--skip-text'
+            cmd = [OCR_BIN, mode, '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet', '--sidecar', side]
             if st.get('oversample'):
                 cmd += ['--oversample', str(st['oversample'])]   # recognised larger; the pictures in the PDF stay
+            if has_option('--rotate-pages') and has_osd():
+                # pages lying sideways or upside down turned upright first (1.2.6.53)
+                cmd += ['--rotate-pages', '--rotate-pages-threshold', ROTATE_THRESHOLD]
             cmd += [src, dst]
             try:
                 res = run(cmd, timeout=TIMEOUT)
@@ -342,6 +476,12 @@ def worker():
                             st['how'] = how   # which way worked, for the log
                             break
                 if res.returncode == 0 and os.path.isfile(dst):
+                    try:
+                        turned = turned_tries(cmd, src, dst, side, d)
+                        if turned is not None:
+                            st['how'] = ((st.get('how') + '; ') if st.get('how') else '') + 'turned by %d°' % turned
+                    except Exception:  # noqa: BLE001 - the first result stays
+                        pass
                     st.update(state='done')
                 else:
                     detail = ' '.join((res.stderr or '').strip().splitlines()[-3:])[:400]
@@ -353,7 +493,8 @@ def worker():
             st['t_done'] = time.time()
             clean_tmp()   # whatever the programs left, also after a timeout
             with lock:
-                for f in (src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf')):
+                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf'))
+                          + tuple(os.path.join(d, 'turned_%d.%s' % (a, x)) for a in (90, 180, 270) for x in ('in.pdf', 'out.pdf', 'txt'))):
                     try:
                         os.remove(f)
                     except OSError:
@@ -528,7 +669,8 @@ class Handler(BaseHTTPRequestHandler):
         who = (parse_qs(url.query).get('who') or [''])[0]
         who = who if re.fullmatch(r'[0-9a-f]{1,32}', who) else ''
         with lock:
-            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 'who': who, 't': time.time()})
+            redo = (parse_qs(url.query).get('redo') or [''])[0] == '1'   # 1.2.6.53
+            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 'who': who, 'redo': redo, 't': time.time()})
         wake.set()
         self.send_json(202, {'id': jid})
 

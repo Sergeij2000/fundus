@@ -83,6 +83,11 @@ command -v systemctl >/dev/null 2>&1 || { echo "systemd is needed" >&2; exit 1; 
 
 install -d -m 0755 "$LIB"
 install -m 0644 "$HERE/fundus_ocr.py" "$LIB/fundus_ocr.py"
+# word lists for the check against nonsense text (1.2.6.53): MiniMark's spelling dictionaries, German and English
+install -d -m 0755 "$LIB/words"
+for w in de en; do
+	[ -f "$HERE/../../minimark/dict/$w.dic" ] && install -m 0644 "$HERE/../../minimark/dict/$w.dic" "$LIB/words/$w.dic"
+done
 install -d -m 0700 "$ETC"
 if [ ! -s "$ETC/key" ]; then
 	(umask 077; head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-40 > "$ETC/key")

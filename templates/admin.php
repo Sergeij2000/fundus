@@ -69,6 +69,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<?php if (($o['selftest']['state'] ?? '') === 'failed') { ?>
 			<p class="fundus-admin-halt" id="fundus-ocr-selftest"><?php p($l->t('The OCR service failed its self-test at its start, so no PDFs are sent to it: %s. Repair the cause, then on the server: sudo systemctl restart fundus-ocr', [$o['selftest']['detail'] ?: '?'])); ?></p>
 		<?php } ?>
+		<?php if (($o['osd'] ?? null) === false) { ?>
+			<p class="fundus-admin-warn"><?php p($l->t('Scans lying sideways cannot be turned upright: the page orientation model is missing. On the server: sudo apt install tesseract-ocr-osd')); ?></p>
+		<?php } ?>
 		<?php if (!$o['reachable']) { ?>
 			<p class="fundus-admin-warn"><?php p($l->t('The OCR service at %s does not answer. On the server: sudo systemctl status fundus-ocr', [$o['url']])); ?></p>
 		<?php } ?>

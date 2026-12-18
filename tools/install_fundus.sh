@@ -360,6 +360,12 @@ if [ "$OCR_MODE" != "off" ] && [ -f "$OCR_SETUP" ]; then
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tesseract-ocr-deu >/dev/null \
                 && ok "installed" || echo "  ✗ failed – by hand: sudo apt install tesseract-ocr-deu"
         fi
+        # the page orientation model (1.2.6.53, Jo: a prescription scanned sideways became nonsense): tesseract-ocr-osd
+        if ! tesseract --list-langs 2>/dev/null | grep -qx osd && command -v apt-get >/dev/null 2>&1; then
+            step "OCR: install page orientation detection (tesseract-ocr-osd) …"
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tesseract-ocr-osd >/dev/null \
+                && ok "installed" || echo "  ✗ failed – by hand: sudo apt install tesseract-ocr-osd (scans lying sideways are then not turned)"
+        fi
         step "OCR: set up or update the OCR service …"
         OCR_ARGS=()
         if [ "$OCC_MODE" = snap ]; then OCR_OCC="nextcloud.occ"
