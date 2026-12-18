@@ -129,6 +129,19 @@ class CollectService {
 		$tIndex = 0.0;
 		$tWrite = 0.0;
 		$tz = $this->timezone($uid);
+		// back after the question "file already there" (1.2.6.44): written as it was made, not made again
+		if (($tok = (string)($in['stash'] ?? '')) !== '') {
+			$d = $this->unstash($uid, $tok);
+			if ($d === null) {
+				throw new \InvalidArgumentException($this->l->t('The clip waited too long – please save it again.'));
+			}
+			$folder = $this->folder($uid, (string)$d['folder']);
+			$folderPath = $this->userPath($uid, $folder);
+			if ($d['kind'] === 'pdf') {
+				return $this->writePdf($uid, $in, $folder, $folderPath, (string)$d['name'], (string)$d['bin'], (string)$d['url'], $t0);
+			}
+			return $this->writeMd($uid, $in, $folder, $folderPath, (string)$d['name'], (string)$d['md'], (array)$d['tags'], (int)$d['images'], (bool)$d['teaser'], $t0, 0.0);
+		}
 		$folder = $this->folder($uid, (string)($in['folder'] ?? ''));
 		$folderPath = $this->userPath($uid, $folder);
 		$title = trim((string)($in['title'] ?? ''));
@@ -257,7 +270,7 @@ class CollectService {
 				// for the search, the viewer shows it with zoom and search – a conversion into Markdown
 				// would only make a poor copy of its pages.
 				if (self::looksPdf($url, $html)) {
-					$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title);
+					$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title, null, $in);
 					if ($pdf !== null) {
 						return $pdf;
 					}
@@ -281,7 +294,7 @@ class CollectService {
 					[$html, $mime] = $this->fetchBinary($url, self::PDF_MAX, 60);   // a PDF may be large
 					if ($mime === 'application/pdf' || strncmp($html, '%PDF', 4) === 0) {
 						// a PDF behind an address without ".pdf": kept as a document too
-						$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title, $html);
+						$pdf = $this->savePdf($uid, $folder, $folderPath, $url, $title, $html, $in);
 						if ($pdf !== null) {
 							return $pdf;
 						}
@@ -340,11 +353,31 @@ class CollectService {
 		// clipped from a web page (the whole page, an article, marked text): its address under the heading
 		$meta['sourceLink'] = $url !== '' && in_array($kind, ['clip', 'page', 'full'], true);
 		$md = ClipMarkdown::document($meta, $note, $quote, $body, $this->l->t('Note'));
-		$name = ClipMarkdown::freeName(ClipMarkdown::pageFileName($title), fn ($x) => $folder->nodeExists($x));
+		return $this->writeMd($uid, $in, $folder, $folderPath, ClipMarkdown::pageFileName($title), $md, $tags, $images, $teaser, $t0, $tConvert);
+	}
+
+	/**
+	 * Writes a clip or note (1.2.6.44: its own method – also when it comes back after the question below).
+	 * A file of that name there already (Jo): $in['onExists'] '' answers exists – the Markdown waits on the server
+	 * (stash) until the dialog asks cancel / replace / keep both; 'overwrite' replaces it, 'keep' takes "Name (1).md".
+	 */
+	private function writeMd(string $uid, array $in, Folder $folder, string $folderPath, string $name, string $md, array $tags, int $images, bool $teaser,
+		float $t0, float $tConvert): array {
+		[$name, $over, $ask] = $this->placeName($uid, $in, $folder, $folderPath, $name,
+			['kind' => 'md', 'md' => $md, 'tags' => $tags, 'images' => $images, 'teaser' => $teaser], null);
+		if ($ask !== null) {
+			return $ask;
+		}
+		$tIndex = 0.0;
 		$tw = microtime(true);
 		\OCA\Fundus\Listener\FileEventListener::$indexLater = true;   // indexed below, timed as "index"
 		try {
-			$file = $folder->newFile($name, $md);
+			if ($over) {
+				$file = $folder->get($name);
+				$file->putContent($md);   // the former state stays in Nextcloud's versions
+			} else {
+				$file = $folder->newFile($name, $md);
+			}
 		} finally {
 			\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
 		}
@@ -375,6 +408,63 @@ class CollectService {
 				'other' => round(max(0, $total - $this->imgSecs - $tConvert - $tIndex - $tWrite), 1)]];
 	}
 
+	/**
+	 * The name a clip, note or PDF is written under (1.2.6.44, Jo: a clip or note made twice was told apart only
+	 * by the small "(2)" in its name): free – as it is; taken – with $in['onExists'] '' the answer "exists" (the
+	 * content waits, see stash()), 'overwrite' that name to be replaced, 'keep' "Name (1).md".
+	 * @return array{0:string,1:bool,2:?array} [name, replace it, the answer to give instead]
+	 */
+	private function placeName(string $uid, array $in, Folder $folder, string $folderPath, string $name, array $data, ?string $bin): array {
+		if (!$folder->nodeExists($name)) {
+			return [$name, false, null];
+		}
+		$mode = (string)($in['onExists'] ?? '');
+		if ($mode === 'overwrite' && $folder->get($name) instanceof \OCP\Files\File) {
+			return [$name, true, null];
+		}
+		$keep = ClipMarkdown::freeName($name, fn ($x) => $folder->nodeExists($x));
+		if ($mode === 'keep') {
+			return [$keep, false, null];
+		}
+		return [$name, false, ['exists' => true, 'name' => $name, 'keep' => $keep, 'folder' => $folderPath,
+			'stash' => $this->stash($uid, $data + ['name' => $name, 'folder' => $folderPath], $bin)]];
+	}
+
+	/**
+	 * Keeps a finished clip (or PDF) on the server while the dialog asks what to do with a name that is taken
+	 * (1.2.6.44) – the page is not loaded and converted a second time. In the server's temp folder, for an hour.
+	 */
+	private function stash(string $uid, array $data, ?string $bin): string {
+		$dir = rtrim(sys_get_temp_dir(), '/');
+		foreach (glob($dir . '/fundus-stash-*') ?: [] as $old) {
+			if (@filemtime($old) < time() - 3600) {
+				@unlink($old);
+			}
+		}
+		$tok = bin2hex(random_bytes(12));
+		file_put_contents($dir . '/fundus-stash-' . $tok, (string)json_encode(['uid' => $uid] + $data, JSON_UNESCAPED_UNICODE));
+		if ($bin !== null) {
+			file_put_contents($dir . '/fundus-stash-' . $tok . '.bin', $bin);
+		}
+		return $tok;
+	}
+
+	/** What stash() kept for this user – once; null when gone (an hour passed) or someone else's. */
+	private function unstash(string $uid, string $tok): ?array {
+		if (!preg_match('/^[a-f0-9]{24}$/', $tok)) {
+			return null;
+		}
+		$f = rtrim(sys_get_temp_dir(), '/') . '/fundus-stash-' . $tok;
+		$d = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+		if (!is_array($d) || ($d['uid'] ?? '') !== $uid) {
+			return null;
+		}
+		$d['bin'] = is_file($f . '.bin') ? (string)file_get_contents($f . '.bin') : null;
+		@unlink($f);
+		@unlink($f . '.bin');
+		return $d;
+	}
+
 	// ------------------------------------------------------------------- PDF
 
 	private const PDF_MAX = 120 * 1024 * 1024;
@@ -394,7 +484,7 @@ class CollectService {
 	 * Loads the PDF and keeps it in the folder under its own name (or the title given). Null when
 	 * the address gives no PDF after all (then it goes on as a web page).
 	 */
-	private function savePdf(string $uid, Folder $folder, string $folderPath, string $url, string $title, ?string $have = null): ?array {
+	private function savePdf(string $uid, Folder $folder, string $folderPath, string $url, string $title, ?string $have = null, array $in = []): ?array {
 		$t0 = microtime(true);
 		[$bytes, $mime] = $have !== null ? [$have, 'application/pdf'] : $this->fetchBinary($url, self::PDF_MAX, 90, 'application/pdf,*/*;q=0.5');
 		if ($mime !== 'application/pdf' && strncmp($bytes, '%PDF', 4) !== 0) {
@@ -407,10 +497,23 @@ class CollectService {
 			$base = ClipMarkdown::host($url);
 		}
 		$base = mb_substr($base, 0, 120);
-		$name = ClipMarkdown::freeName($base . '.pdf', fn ($x) => $folder->nodeExists($x));
+		return $this->writePdf($uid, $in, $folder, $folderPath, $base . '.pdf', $bytes, $url, $t0);
+	}
+
+	/** Writes a PDF from the web – asking first when a file of that name is there (1.2.6.44, as writeMd). */
+	private function writePdf(string $uid, array $in, Folder $folder, string $folderPath, string $name, string $bytes, string $url, float $t0): array {
+		[$name, $over, $ask] = $this->placeName($uid, $in, $folder, $folderPath, $name, ['kind' => 'pdf', 'url' => $url], $bytes);
+		if ($ask !== null) {
+			return $ask;
+		}
 		\OCA\Fundus\Listener\FileEventListener::$indexLater = true;   // indexed right below
 		try {
-			$file = $folder->newFile($name, $bytes);
+			if ($over) {
+				$file = $folder->get($name);
+				$file->putContent($bytes);   // the former state stays in Nextcloud's versions
+			} else {
+				$file = $folder->newFile($name, $bytes);
+			}
 		} finally {
 			\OCA\Fundus\Listener\FileEventListener::$indexLater = false;
 		}

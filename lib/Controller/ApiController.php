@@ -528,6 +528,11 @@ class ApiController extends Controller {
 		$pages = $this->request->getParam('pages', []);
 		$in['pages'] = is_array($pages) ? array_slice($pages, 0, 10) : [];
 		$in['pasted'] = (bool)$this->request->getParam('pasted', false);   // content from the clipboard
+		// the name is taken (1.2.6.44): the content kept on the server, and what to do – overwrite / keep
+		$stash = $this->request->getParam('stash', '');
+		$in['stash'] = is_string($stash) ? $stash : '';
+		$mode = $this->request->getParam('onExists', '');
+		$in['onExists'] = in_array($mode, ['overwrite', 'keep'], true) ? $mode : '';
 		return $this->collectCall(fn ($uid) => $this->collector->collect($uid, $in));
 	}
 

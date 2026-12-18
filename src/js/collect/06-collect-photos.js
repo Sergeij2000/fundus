@@ -651,6 +651,18 @@
 					st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 					r = await o.request('POST', '/api/collect', data);
 					st.sentAt = 0;
+					if (r && r.exists) {
+						// a clip or note of that name is there already (1.2.6.44, Jo: a second one was told apart only
+						// by the small "(1)" in its name) – the same question as for documents; the clip waits on the server
+						busy(false);
+						const mode = (await askExists(r, false)).replace('!', '');
+						if (mode === 'cancel') {
+							setMsg(tr('Saving was cancelled – nothing was saved.'), true);
+							return;
+						}
+						busy(true, tr('Saving the clip …'));
+						r = await o.request('POST', '/api/collect', { stash: r.stash, onExists: mode });
+					}
 					const left = r.webImages ? r.webImages.length : 0;
 					const got = left && o.imageUrl ? await convertWeb(r) : 0;
 					r.images = (r.images || 0) + got;

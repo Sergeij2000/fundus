@@ -546,6 +546,8 @@ OC.L10N.register(
         "Starting the office app …": "Office-Anwendung wird gestartet …",
         "Making word lists": "Wortlisten erstellen",
         "Tidying word lists": "Wortlisten aufräumen",
+        "Saving was cancelled – nothing was saved.": "Speichern abgebrochen – es wurde nichts gespeichert.",
+        "The clip waited too long – please save it again.": "Der Ausschnitt hat zu lange gewartet – bitte noch einmal speichern.",
         "Apply to all": "Auf alle anwenden",
         "Replace": "Ersetzen",
         "Keep both": "Beide behalten",
