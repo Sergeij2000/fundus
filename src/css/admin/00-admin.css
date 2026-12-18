@@ -141,3 +141,9 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fundus-dr-name span { flex: none; }
 .fundus-dr-del { margin-left: auto; }
 @media (max-width: 640px) { .fundus-dr-row { grid-template-columns: 1fr; } }
+/* the folder field with the picker button at its right (1.2.6.40) – as in the "Collect" dialog */
+.fundus-dr-pickbox { position: relative; display: block; }
+.fundus-dr-pickbox input { padding-right: 44px !important; }
+.fundus-dr-pick { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 40px; height: 34px; min-height: 0; margin: 0; padding: 0;
+	border: 0; background: transparent; color: var(--color-text-maxcontrast, #767676); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.fundus-dr-pick:hover { color: var(--color-main-text, #222); }

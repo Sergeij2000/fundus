@@ -386,13 +386,52 @@
 					if (!r.ok) {
 						throw new Error(String(r.status));
 					}
-					rules = await r.json();
-					draw();
+					const kept = await r.json();
+					// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
+					// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
+					let same = true;
+					['types', 'areas'].forEach((k) => {
+						if ((kept[k] || []).length !== rules[k].length) {
+							same = false;
+							return;
+						}
+						rules[k].forEach((e, i) => {
+							if (!e.id) {
+								e.id = kept[k][i].id;
+							}
+						});
+					});
+					if (!same) {
+						rules = kept;
+						draw();
+					}
 					msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
 				} catch (e) {
 					msg.textContent = t('Could not be saved.');
 				}
 			}, 400);
+		};
+		/*
+		 * Nextcloud's folder picker (1.2.6.40, Jo: as in the "Collect" dialog) – the folder is added to those
+		 * in the field; it starts at the last one there
+		 */
+		const pickFolder = (inp, onChange) => {
+			const d = window.OC && window.OC.dialogs;
+			if (!d || typeof d.filepicker !== 'function') {
+				return;
+			}
+			const have = split(inp.value);
+			d.filepicker(t('Choose folder …'), (path) => {
+				const p = Array.isArray(path) ? path[0] : path;
+				if (typeof p !== 'string' || p === '' || p === '/') {
+					return;
+				}
+				const f = '/' + p.replace(/^\/+|\/+$/g, '');
+				if (!have.includes(f)) {
+					inp.value = have.concat(f).join(', ');
+					onChange(inp.value);
+				}
+			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, have.length ? have[have.length - 1] : '/', { allowDirectoryChooser: true });
 		};
 		const field = (cls, label, value, onChange, wide, hint) => {
 			const w = document.createElement('label');
@@ -411,6 +450,24 @@
 			}
 			i.spellcheck = false;
 			i.addEventListener('change', () => onChange(i.value));
+			if (cls === 'fundus-dr-folders') {
+				// the picker button at the right of the field – the look of the "Collect" dialog's
+				const box = document.createElement('span');
+				box.className = 'fundus-dr-pickbox';
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = 'fundus-dr-pick';
+				b.title = t('Choose folder …');
+				b.setAttribute('aria-label', t('Choose folder …'));
+				b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
+				b.addEventListener('click', (ev) => {
+					ev.preventDefault();   // inside the label: no click on the field
+					pickFolder(i, onChange);
+				});
+				box.append(i, b);
+				w.append(s, box);
+				return w;
+			}
 			w.append(s, i);
 			return w;
 		};

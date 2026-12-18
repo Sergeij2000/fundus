@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.40 — 2026-12-18
+
+- Administration settings → Fundus → "Document types and areas" (Jo): after each input the page jumped elsewhere – everything was drawn anew when saved. Now the page stays as it is (new entries only take their ids), the cursor stays where the user went on.
+- The folder fields of the areas get the folder-picker button at their right, as in the "Collect" dialog: Nextcloud's folder picker, the folder is added to those in the field, it starts at the last one.
+- Browser check admin_docrules.js: no jump, cursor kept, picker adds folders.
+
 ## 1.2.6.39 — 2026-12-18
 
 - The 1.2.6.38 update stopped at "app:enable" (Jo): Nextcloud refuses a column added to an existing table that is NOT NULL with an empty default ("Column oc_fundus_class.area is NotNull, but has empty string or null as default"). The column area may now be empty (NULL); the code treats it as "no area". Server check migrations_nc_rules.php (new): every migration that changes a table is checked for this rule.
