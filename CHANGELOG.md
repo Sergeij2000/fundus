@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.49 — 2026-12-18
+
+- Card heading (Jo: one-page Apple invoices showed "Rechnung oder zur Auslieferung der Ware"): the cause was not the second VAT number but the length – on a one-page invoice the closing line "Bei Fragen zu dieser Rechnung oder zur Auslieferung der Ware" lies within the first 3,000 characters Fundus looks at, on the two-page one it does not. A type's word inside a sentence is no heading any more (a sentence before it, or "oder/und/zu/an …" after it); such invoices get their number: "Rechnung UA37909531". All documents recognised once more in the background.
+
 ## 1.2.6.48 — 2026-12-18
 
 - MiniMark 1.4.4.13 taken into minimark/ (Fundus' own .htaccess kept, deepl.php/dlcount.php left out as before): Mermaid diagrams – code blocks with the language mermaid are drawn as diagrams (light/dark), a click on the diagram opens its text for editing; the file keeps the plain code block. New: minimark/vendor/mermaid/mermaid.min.js and minimark/vendor/LICENSE-mermaid.txt (MIT), checked by the installer build; Mermaid named in the app's credits.

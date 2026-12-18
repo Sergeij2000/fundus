@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '5';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47)
+	public const RULE = '6';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -227,6 +227,12 @@ class DocTypes {
 					continue;
 				}
 				$before = trim(substr($l, 0, $at));
+				// before the word: nothing, one or two capitalised words (kept: "Ihre Rechnung"), or one glued token of signs
+				// and digits ("1SeiteSammler"). A sentence before it is no heading (1.2.6.49, Jo: "Bei Fragen zu dieser Rechnung
+				// oder zur Auslieferung der Ware" became "Rechnung oder zur Auslieferung der Ware")
+				if ($before !== '' && !preg_match('/^(\p{Lu}\p{Ll}+\s?){1,2}$/u', $before) && !preg_match('/^\S*\d\S*$/u', $before)) {
+					continue;
+				}
 				$l = $before !== '' && preg_match('/^(\p{Lu}\p{Ll}+\s?){1,2}$/u', $before) ? $before . ' ' . substr($l, $at) : substr($l, $at);
 				$s = self::tidySubject($l);
 				// the letterhead ("Rechnung Apple Distribution International Ltd. …", 1.2.6.47): the sender or a legal form in it
@@ -269,6 +275,10 @@ class DocTypes {
 		$rest = preg_replace('/^\S+\s*/u', '', $s) ?? '';
 		if (preg_match('/\d/u', $rest)) {
 			return true;
+		}
+		// a sentence goes on after the type's word ("Rechnung oder zur Auslieferung der Ware", "Rechnung an Sie"): no heading
+		if (preg_match('/^(oder|und|zu|zur|zum|an|bei|mit|ist|wird|wurde|werden|sind|war|haben|hat|kann|können|bitte|or|and|to|is|was|will|for|of|at)\b/iu', $rest)) {
+			return false;
 		}
 		foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($rest, 'UTF-8')) ?: [] as $w) {
 			if (mb_strlen($w, 'UTF-8') >= 4 && !in_array($w, ['zwischen', 'über', 'ueber', 'gegen', 'durch', 'nach', 'unter', 'ihre', 'ihren', 'ihrer', 'unsere',
