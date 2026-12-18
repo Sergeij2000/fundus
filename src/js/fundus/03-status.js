@@ -111,13 +111,20 @@
 		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
 		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.tidy ? 't' : 'w') : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
 		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind]);
+		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
+		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind])
+			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
 		liveContent.set(cDone, p.contentTotal);
+		// opened view: only the jobs that are running – finished ones (✓) are left out (1.2.6.32, Jo)
+		$('fundus-prow-files').hidden = !namesOpen;
+		$('fundus-prow-content').hidden = !contentOpen;
 		el.rowWords.hidden = !w;
 		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
 		$('fundus-prow-words-label').textContent = tr(w && w.tidy ? 'Tidying word lists' : 'Making word lists');
+		reorgNote(w);
 		if (w) {
 			liveWords.set(w.done, w.total);
 		} else {
@@ -148,6 +155,30 @@
 			}
 		}
 		setFoldable(true);
+	}
+
+	/*
+	 * Reorganized after an update (1.2.6.32, Jo: the users do not know what Fundus does): below the bar
+	 * instead of the usual line while it runs, and once as a message – per reorganization and device.
+	 */
+	function reorgNote(w) {
+		const mark = w && w.reorg ? String(w.reorg) : '';
+		$('fundus-progress-scope').textContent = tr(mark ? 'After the update, the database is reorganized in the background. No data is lost, and search keeps working.'
+			: 'Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.');
+		if (!mark) {
+			return;
+		}
+		try {
+			if (localStorage.getItem('fundus.reorgSeen') === mark) {
+				return;
+			}
+			localStorage.setItem('fundus.reorgSeen', mark);
+		} catch (e) {
+			return;
+		}
+		if (window.OC && window.OC.Notification && window.OC.Notification.showTemporary) {
+			window.OC.Notification.showTemporary(tr('After the update, the database is reorganized in the background. No data is lost, and search keeps working.'), { timeout: 8 });
+		}
 	}
 
 	// ------------------------------------------------- fold / unfold progress
@@ -210,7 +241,7 @@
 	// word lists for "best match" made from the stored texts (1.1.0.50): the third row
 	const liveWords = makeLive((d, t) => {
 		setRow(el.barWords, el.numWords, d, t);
-		shortRow('w', d, t);
+		shortRow(progShort.kind === 't' ? 't' : 'w', d, t);   // making or tidying the word lists
 	});
 	// album covers from the internet being looked up (1.1.1.14): the fourth row
 	// real numbers only (1.1.1.16): the covers come in bursts, a forecast ran ahead and fell back

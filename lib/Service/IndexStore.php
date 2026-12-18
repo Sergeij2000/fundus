@@ -1020,7 +1020,13 @@ class IndexStore {
 	public function fillCompounds(float $deadline, callable $weigh, ?callable $report = null): ?int {
 		// 1.2.6.16: the narrower rule for running text – the sequence terms made so far are removed and
 		// every entry gets them anew (from the text the index holds, no file read again)
-		if ($this->config->getAppValue('fundus', 'compounds_rule', '') !== self::COMPOUND_RULE) {
+		$rule = $this->config->getAppValue('fundus', 'compounds_rule', '');
+		if ($rule !== self::COMPOUND_RULE) {
+			// an update with a new rule on an index made before (not a fresh install): the users are told the
+			// database is reorganized in the background (1.2.6.32, Jo)
+			if ($rule !== '') {
+				$this->config->setAppValue('fundus', 'reorg', self::COMPOUND_RULE);
+			}
 			foreach (['compounds_filled', 'compounds_since', 'compounds_last', 'compounds_purge_last'] as $k) {
 				$this->config->deleteAppValue('fundus', $k);
 			}
@@ -1530,6 +1536,22 @@ class IndexStore {
 			return ['done' => min($g('blobs_prune_last'), $top), 'total' => max($top, 1)];
 		}
 		return null;
+	}
+
+	/**
+	 * The reorganization after an update (1.2.6.32): its mark (the rule number, so each one is told once)
+	 * while the old sequence terms are removed and made anew; null once done or after a fresh install.
+	 */
+	public function reorganizing(): ?string {
+		$mark = $this->config->getAppValue('fundus', 'reorg', '');
+		if ($mark === '') {
+			return null;
+		}
+		if ($this->compoundsDone() && !$this->compoundsPurging()) {
+			$this->config->deleteAppValue('fundus', 'reorg');
+			return null;
+		}
+		return $mark;
 	}
 
 	/** Whether the old sequence terms are still being removed (1.2.6.16). */

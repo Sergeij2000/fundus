@@ -99,9 +99,15 @@ class StatusService {
 		// a clean-up of the word lists (1.2.6.29): its own progress and label in the same row, so the bar
 		// moves while it runs instead of standing at 0 %
 		$tidy = $this->store->tidyProgress();
+		$words = $tidy !== null ? $tidy + ['tidy' => true]
+			: ($left > 0 ? self::wordsProgress($this->store->countEntries($uid), $left) : null);
+		// reorganized after an update (1.2.6.32): the users are told, once and below the bar
+		$reorg = $this->store->reorganizing();
+		if ($words !== null && $reorg !== null) {
+			$words['reorg'] = $reorg;
+		}
 		return [
-			'words' => $tidy !== null ? $tidy + ['tidy' => true]
-				: ($left > 0 ? self::wordsProgress($this->store->countEntries($uid), $left) : null),
+			'words' => $words,
 			'docs' => $docs,
 			'docsComplete' => $this->store->countDocs($uid, IndexStore::STATUS_OK),
 			'failed' => $this->store->countDocs($uid, IndexStore::STATUS_FAILED),

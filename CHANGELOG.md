@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.32 — 2026-12-18
+
+- Progress (Jo: one bar is enough, activity always visible): folded, one line as before for the job that is on, now naming the further jobs running at the same time ("Making word lists · 1 more"); opened, only the jobs that are running – finished rows with ✓ ("Recording files ✓ 347,750") are left out. App and Nextcloud page. The folded value also moves while the word lists are tidied (it stayed still in 1.2.6.29–31).
+- Reorganization after an update (Jo: the users do not know what Fundus does): while an update rebuilds the word lists of an existing index, the line below the bar reads "After the update, the database is reorganized in the background. No data is lost, and search keeps working." instead of the usual one, and the same is shown once as a message (app: toast, Nextcloud page: notification) – once per reorganization and device. Not on a fresh install. IndexStore::reorganizing (mark = the rule number, set on a rule change over an existing index, gone once done).
+- Server check compound_rule.php (19); browser check progrows (new).
+
 ## 1.2.6.31 — 2026-12-18
 
 - Progress "Making word lists" stood at "0 of 347,750 · 0 %" while the word lists were being made (Jo: activity must always be visible): the entries still to do counted files and indexed mails, the total files only – the mails filled the difference, so the bar stayed at 0 % until they were done. Now measured over all entries (IndexStore::countEntries), files and mails.

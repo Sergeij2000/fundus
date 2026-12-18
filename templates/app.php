@@ -150,11 +150,11 @@ html { background: #242424; }
 				<span class="fa-bar"><span id="fa-progress-bar"></span></span>
 			</span>
 			<span id="fa-progress-more" class="fa-progress-more" hidden>
-				<span class="fa-prow">
+				<span id="fa-pf-row" class="fa-prow">
 					<span class="fa-progress-line"><span><?php p($tx('Recording files')); ?></span><span id="fa-pf-num"></span></span>
 					<span class="fa-bar"><span id="fa-pf-bar"></span></span>
 				</span>
-				<span class="fa-prow">
+				<span id="fa-pc-row" class="fa-prow">
 					<span class="fa-progress-line"><span><?php p($tx('Indexing contents')); ?></span><span id="fa-pc-num"></span></span>
 					<span class="fa-bar"><span id="fa-pc-bar"></span></span>
 				</span>
@@ -175,7 +175,7 @@ html { background: #242424; }
 					<span class="fa-bar"><span id="fa-pm-bar"></span></span>
 				</span>
 				<span id="fa-p-eta" class="fa-progress-note"></span>
-				<span class="fa-progress-note"><?php p($tx('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></span>
+				<span id="fa-p-scope" class="fa-progress-note"><?php p($tx('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></span>
 			</span>
 		</button>
 		<ul id="fa-results" class="fa-results"></ul>

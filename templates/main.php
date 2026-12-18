@@ -164,12 +164,12 @@ $l = $_['l10n'] ?? $l;
 				<div class="fundus-bar"><span id="fundus-short-bar"></span></div>
 			</div>
 			<div id="fundus-progress-rows" class="fundus-progress-rows" hidden>
-				<div class="fundus-prow">
+				<div id="fundus-prow-files" class="fundus-prow">
 					<span class="fundus-prow-label"><?php p($l->t('Recording files')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-files"></span></span>
 					<span id="fundus-num-files" class="fundus-prow-num"></span>
 				</div>
-				<div class="fundus-prow">
+				<div id="fundus-prow-content" class="fundus-prow">
 					<span class="fundus-prow-label"><?php p($l->t('Indexing contents')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-content"></span></span>
 					<span id="fundus-num-content" class="fundus-prow-num"></span>
@@ -197,7 +197,7 @@ $l = $_['l10n'] ?? $l;
 			</div>
 			<div id="fundus-progress-sub" class="fundus-progress-sub"></div>
 			<div id="fundus-progress-eta" class="fundus-progress-sub"></div>
-			<div class="fundus-progress-scope"><?php p($l->t('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></div>
+			<div id="fundus-progress-scope" class="fundus-progress-scope"><?php p($l->t('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></div>
 		</div>
 		<div id="fundus-albumbar" class="fundus-albumbar" hidden>
 			<button id="fundus-album-back" type="button" class="fundus-btn"><?php p($l->t('Albums')); ?></button>
