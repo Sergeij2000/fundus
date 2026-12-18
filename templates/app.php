@@ -171,7 +171,7 @@ html { background: #242424; }
 					<span class="fa-bar"><span id="fa-po-bar"></span></span>
 				</span>
 				<span id="fa-pm-row" class="fa-prow" hidden>
-					<span class="fa-progress-line"><span><?php p($tx('E-mail')); ?></span><span id="fa-pm-num"></span></span>
+					<span class="fa-progress-line"><span id="fa-pm-label"><?php p($tx('E-mail')); ?></span><span id="fa-pm-num"></span></span>
 					<span class="fa-bar"><span id="fa-pm-bar"></span></span>
 				</span>
 				<span id="fa-p-eta" class="fa-progress-note"></span>

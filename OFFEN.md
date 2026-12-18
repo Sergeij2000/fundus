@@ -1,4 +1,4 @@
-# Fundus 1.2.6.45 – bekannte offene Fehler
+# Fundus 1.2.6.46 – bekannte offene Fehler
 
 Eine Zeile je Fehler, mit Jos Beschreibung. Ein Fehler verlässt diese Liste, wenn er repariert ist; dann steht er im Testplan der Version.
 

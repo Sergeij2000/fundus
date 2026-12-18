@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.45';
+	const VERSION = '1.2.6.46';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2286,7 +2286,7 @@
 		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
 		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind])
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[progShort.kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
@@ -2311,6 +2311,7 @@
 		}
 		$('fundus-prow-mail').hidden = !ml;
 		if (ml) {
+			$('fundus-prow-mail-label').textContent = tr(ml.att ? 'Reading mail attachments' : 'E-mail');   // 1.2.6.46
 			setRow($('fundus-bar-mail'), $('fundus-num-mail'), ml.done, ml.total);
 			shortRow('m', ml.done, ml.total);
 		}

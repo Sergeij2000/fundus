@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.46 — 2026-12-18
+
+- Mails with PDF attachments (Jo: invoices come as attachments): the start of up to two attached PDFs (10 MB each) is read with the mail – type, sender and area take it into account, its words can be searched for (an invoice number). Mails indexed before: once in the background, the e-mail progress row reads "Reading mail attachments".
+- Areas: a sender may be a mail address ("info@galant-verwaltung.de") or a domain ("@galant-verwaltung.de", "galant-verwaltung.de") – mails from there, and documents naming it in their letterhead, belong to the area.
+- Card heading (Jo: "Crystal Reports ActiveX Designer - 00029985.RPT" above a Wirtschaftsplan): any program's name before a file name is left out; the subject is also found a little into a line ("1SeiteSammler Wirtschaftsplan vom …"), a year torn apart by the text layer ("31.12.20 24") mended, the heading ends after a period "vom … bis …" or before "Firma", "Herrn", "Tel." of the next block; the sender skips numbers and "Firma" before the name ("24 Firma 1 GALANT …" → "GALANT Immobilienverwaltung"). All documents are recognised once more in the background.
+- Server checks mail_attachments.php (new), doc_types.php; browser check mail_attachments_progress.js.
+
 ## 1.2.6.45 — 2026-12-18
 
 - Cards of documents show what the document is (Jo: a Wirtschaftsplan showed as "Microsoft Word - 00029972.docx", its subject only small in the text):

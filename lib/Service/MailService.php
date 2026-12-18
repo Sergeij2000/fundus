@@ -37,6 +37,15 @@ class MailService {
 	/** Largest attachment to download (bytes as stored on the mail server, before decoding). */
 	private const PART_FILE = 60 * 1024 * 1024;
 	private const BATCH = 40;
+	/**
+	 * PDF attachments read for the mail's text (1.2.6.46, Jo: invoices come as attachments – the mail's own text
+	 * says little): at most this many per mail, this size each, the first characters of each.
+	 */
+	private const ATT_PDFS = 2;
+	private const ATT_PDF_MAX = 10 * 1024 * 1024;
+	private const ATT_HEAD = 4000;
+	/** Where the attachment's text starts in the stored text (DocTypes reads it as the head of the mail). */
+	public const ATT_MARK = "\n\nAttachment text: ";
 
 	public function __construct(
 		private IDBConnection $db,
@@ -283,6 +292,8 @@ class MailService {
 	public ?SpaceGuard $space = null;
 	/** @var (\Closure(array): ImapClient)|null */
 	public ?\Closure $clientFactory = null;
+	/** For the checks: reads a PDF's bytes instead of TextExtractor (1.2.6.46). */
+	public ?\Closure $pdfReader = null;
 
 	private function connect(array $a): ImapClient {
 		if ($this->clientFactory !== null) {
@@ -365,6 +376,8 @@ class MailService {
 				}
 				$n += $this->syncAccount($a, $deadline);
 			}
+			// the PDFs attached to mails indexed before (1.2.6.46): with the time left
+			$n += $this->attachmentBackfill($deadline);
 		} finally {
 			$this->config->setAppValue('fundus', 'mail_lock', '0');
 		}
@@ -773,6 +786,7 @@ class MailService {
 				$meta .= "\nAttachments: " . implode(', ', $names);   // their names can be searched for
 			}
 			$subject = $env['subject'] !== '' ? $env['subject'] : '–';
+			$attText = $this->attachmentText($c, (int)$u, $parts['attachments']);
 			$qb = $this->db->getQueryBuilder();
 			$qb->insert('fundus_mail')->values([
 				'box_id' => $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT),
@@ -790,17 +804,202 @@ class MailService {
 			// (the lists mark "opened last" by path)
 			$docPath = $path . '/' . $u;
 			$text = TextExtractor::stripBlobs($text);   // encoded data: no words in it (1.2.6.18, as for files)
-			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text, 'meta' => $meta]);
+			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text . $attText, 'meta' => $meta]);
 			$this->store->saveDoc([
 				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
 				'size' => $m['size'], 'mtime' => $m['internal'] ?: ($env['date'] ?: time()), 'title' => $subject, 'tags' => '',   // arrival first (1.1.2.83)
-				'content' => trim($text . "\n\n" . $meta), 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
+				'content' => trim($text . "\n\n" . $meta) . $attText, 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
 				// thumb 'att': the mail has attachments – the list shows a paper clip (1.1.1.127)
 				'kind' => self::KIND, 'thumb' => $names !== [] ? self::ATT : null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
 			], $weights);
 			$n++;
 		}
 		return $n;
+	}
+
+	/**
+	 * The text of a mail's PDF attachments, its start only (1.2.6.46): "\n\nAttachment text: <name>\n<text>" for each,
+	 * '' when there is none. Fetched from the mail server; a PDF that cannot be read is left out.
+	 */
+	private function attachmentText(ImapClient $c, int $u, array $atts): string {
+		$pdfs = array_slice(array_values(array_filter($atts, fn ($x) => ((string)$x['type'] === 'application/pdf' || preg_match('/\.pdf$/i', (string)$x['name']))
+			&& (int)$x['size'] > 0 && (int)$x['size'] <= self::ATT_PDF_MAX * 4 / 3 + 4096)), 0, self::ATT_PDFS);
+		if ($pdfs === []) {
+			return '';
+		}
+		$out = '';
+		try {
+			$got = $c->fetchSections($u, array_map(fn ($x) => (string)$x['part'], $pdfs), (int)(self::ATT_PDF_MAX * 4 / 3) + 4096);
+		} catch (ImapException $e) {
+			if ($e->kind === 'connect') {
+				throw $e;
+			}
+			return '';
+		}
+		foreach ($pdfs as $x) {
+			$raw = (string)($got[(string)$x['part']] ?? '');
+			$bin = self::decodeBinary($raw, (string)($x['encoding'] ?? $this->leafEncoding($raw)));
+			if (!str_starts_with(ltrim(substr($bin, 0, 1024)), '%PDF') && !str_contains(substr($bin, 0, 1024), '%PDF')) {
+				continue;
+			}
+			$t = $this->pdfText($bin);
+			if ($t !== '') {
+				$out .= self::ATT_MARK . ImapClient::mimeWords((string)$x['name']) . "\n" . $t;
+			}
+		}
+		return $out;
+	}
+
+	/** base64 is the rule for attachments; a part that is plain PDF already stays as it is. */
+	private function leafEncoding(string $raw): string {
+		return str_contains(substr($raw, 0, 64), '%PDF') ? '' : 'base64';
+	}
+
+	/** Undoes the transfer encoding only – the bytes of a file, no charset turned (decodePart is for text). */
+	public static function decodeBinary(string $data, string $encoding): string {
+		if ($encoding === 'base64') {
+			return (string)base64_decode((string)preg_replace('/[^A-Za-z0-9+\/=]/', '', $data), false);
+		}
+		if ($encoding === 'quoted-printable') {
+			return quoted_printable_decode($data);
+		}
+		return $data;
+	}
+
+	/** The first characters of a PDF's text, or ''. */
+	private function pdfText(string $bin): string {
+		if ($this->pdfReader !== null) {
+			return mb_substr((string)($this->pdfReader)($bin), 0, self::ATT_HEAD, 'UTF-8');
+		}
+		$tmp = tempnam(sys_get_temp_dir(), 'fundus-att-');
+		if ($tmp === false) {
+			return '';
+		}
+		try {
+			file_put_contents($tmp, $bin);
+			$ex = \OCP\Server::get(TextExtractor::class);
+			if (!$ex->pdfAvailable()) {
+				return '';
+			}
+			$r = $ex->pdf($tmp);
+			$t = trim((string)preg_replace('/[ \t]+/u', ' ', (string)($r['text'] ?? '')));
+			return mb_substr(TextExtractor::stripBlobs($t), 0, self::ATT_HEAD, 'UTF-8');
+		} catch (\Throwable $e) {
+			return '';
+		} finally {
+			@unlink($tmp);
+		}
+	}
+
+	/**
+	 * Mails indexed before 1.2.6.46 with attachments: their PDFs read once, in the background (newest index rows
+	 * last, by row), as far as the time goes; the mail is saved anew with the text and recognised again.
+	 * @return how many mails got a text
+	 */
+	private function attachmentBackfill(float $deadline): int {
+		if ($this->config->getAppValue('fundus', 'mail_att_done', '') === '1' || microtime(true) > $deadline) {
+			return 0;
+		}
+		$last = (int)$this->config->getAppValue('fundus', 'mail_att_last', '0');
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from('fundus_docs')
+			->where($qb->expr()->eq('kind', $qb->createNamedParameter(self::KIND)))
+			->andWhere($qb->expr()->eq('thumb', $qb->createNamedParameter(self::ATT)))
+			->andWhere($qb->expr()->gt('file_id', $qb->createNamedParameter(max($last, self::BASE), IQueryBuilder::PARAM_INT)))
+			->orderBy('file_id')->setMaxResults(self::BATCH);
+		$r = $qb->executeQuery();
+		$docs = $r->fetchAll();
+		$r->closeCursor();
+		if ($docs === []) {
+			$this->config->setAppValue('fundus', 'mail_att_done', '1');
+			return 0;
+		}
+		// where each mail lies: account, folder, number
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('m.id', 'm.uid', 'b.folder', 'b.acct_id')->from('fundus_mail', 'm')
+			->innerJoin('m', 'fundus_mail_box', 'b', $qb->expr()->eq('b.id', 'm.box_id'))
+			->where($qb->expr()->in('m.id', $qb->createNamedParameter(array_map(fn ($d) => (int)$d['file_id'] - self::BASE, $docs), IQueryBuilder::PARAM_INT_ARRAY)));
+		$r = $qb->executeQuery();
+		$where = [];
+		while ($row = $r->fetch()) {
+			$where[self::BASE + (int)$row['id']] = $row;
+		}
+		$r->closeCursor();
+		$groups = [];
+		foreach ($docs as $i => $d) {
+			if (is_resource($d['content'])) {
+				$docs[$i]['content'] = $d['content'] = (string)stream_get_contents($d['content']);
+			}
+			if (str_contains((string)$d['content'], self::ATT_MARK)) {
+				continue;   // read with the mail already (indexed by 1.2.6.46 or later)
+			}
+			$w = $where[(int)$d['file_id']] ?? null;
+			if ($w !== null) {
+				$groups[(int)$w['acct_id']][(string)$w['folder']][(int)$w['uid']] = $d;
+			}
+		}
+		$n = 0;
+		foreach ($groups as $acctId => $folders) {
+			$a = $this->rows(null, $acctId)[0] ?? null;
+			if ($a === null || (int)$a['enabled'] !== 1) {
+				continue;   // switched off: its mails are left as they are
+			}
+			try {
+				$c = $this->connect($a);
+			} catch (ImapException $e) {
+				return $n;   // not to be reached now: again at the next run, from the same place
+			}
+			try {
+				foreach ($folders as $folder => $mails) {
+					try {
+						$c->examine($folder);
+						$metas = $c->fetchMeta(array_keys($mails));
+					} catch (ImapException $e) {
+						if ($e->kind === 'connect') {
+							throw $e;
+						}
+						$metas = [];   // a folder gone on the server: its mails are passed (they leave at the next sync)
+					}
+					foreach ($mails as $u => $d) {
+						if (microtime(true) > $deadline) {
+							return $n;
+						}
+						$m = $metas[$u] ?? null;
+						$att = $m === null ? '' : $this->attachmentText($c, $u, ImapClient::textParts(ImapClient::leaves($m['structure']))['attachments']);
+						if ($att !== '') {
+							$this->resave($d, $att);
+							$n++;
+						}
+						$this->config->setAppValue('fundus', 'mail_att_last', (string)max((int)$this->config->getAppValue('fundus', 'mail_att_last', '0'), (int)$d['file_id']));
+					}
+				}
+			} catch (ImapException $e) {
+				$this->logger->info('Fundus mail: attachments of ' . $a['host'] . ': ' . $e->getMessage(), ['app' => 'fundus']);
+				return $n;
+			} finally {
+				$c->close();
+			}
+		}
+		// rows without a place (their folder dropped meanwhile) and those read already: past them
+		$this->config->setAppValue('fundus', 'mail_att_last', (string)max((int)$this->config->getAppValue('fundus', 'mail_att_last', '0'), (int)end($docs)['file_id']));
+		if (count($docs) < self::BATCH) {
+			$this->config->setAppValue('fundus', 'mail_att_done', '1');   // the last ones
+		}
+		return $n;
+	}
+
+	/** A mail of the index saved anew with its attachments' text (words, type, sender, area). */
+	private function resave(array $d, string $att): void {
+		$content = is_resource($d['content']) ? (string)stream_get_contents($d['content']) : (string)$d['content'];
+		if (str_contains($content, self::ATT_MARK)) {
+			return;
+		}
+		$cut = strrpos($content, "\n\nFrom: ");
+		$text = $cut === false ? $content : substr($content, 0, $cut);
+		$meta = $cut === false ? '' : substr($content, $cut + 2);
+		$weights = $this->indexer->buildWeights((string)$d['name'] . '.', (string)$d['path'], ['title' => (string)$d['title'], 'tags' => [], 'text' => $text . $att, 'meta' => $meta]);
+		$d['content'] = $content . $att;
+		$this->store->saveDoc($d, $weights);
 	}
 
 	/**
@@ -1346,7 +1545,39 @@ class MailService {
 			$done += $d;
 			$total += $t;
 		}
-		return $total > 0 && $done < $total ? ['done' => $done, 'total' => $total] : null;
+		if ($total > 0 && $done < $total) {
+			return ['done' => $done, 'total' => $total];
+		}
+		return $this->attachmentProgress($uid);
+	}
+
+	/** Reading the attachments of mails indexed before (1.2.6.46): the same row, "Reading mail attachments". */
+	private function attachmentProgress(string $uid): ?array {
+		if ($this->config->getAppValue('fundus', 'mail_att_done', '') === '1') {
+			return null;
+		}
+		try {
+			$last = (int)$this->config->getAppValue('fundus', 'mail_att_last', '0');
+			$count = function (bool $done) use ($uid, $last): int {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+					->where($qb->expr()->eq('kind', $qb->createNamedParameter(self::KIND)))
+					->andWhere($qb->expr()->eq('thumb', $qb->createNamedParameter(self::ATT)))
+					->andWhere($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+				if ($done) {
+					$qb->andWhere($qb->expr()->lte('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)));
+				}
+				$r = $qb->executeQuery();
+				$n = (int)$r->fetchOne();
+				$r->closeCursor();
+				return $n;
+			};
+			$total = $count(false);
+			$done = $count(true);
+			return $total > 0 && $done < $total ? ['done' => $done, 'total' => $total, 'att' => true] : null;
+		} catch (\Throwable $e) {
+			return null;
+		}
 	}
 
 	/** All accounts (occ fundus:mail), with their user. */

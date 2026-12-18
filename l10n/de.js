@@ -547,6 +547,8 @@ OC.L10N.register(
         "Making word lists": "Wortlisten erstellen",
         "Tidying word lists": "Wortlisten aufräumen",
         "Saving was cancelled – nothing was saved.": "Speichern abgebrochen – es wurde nichts gespeichert.",
+        "Reading mail attachments": "Mail-Anhänge lesen",
+        "Company names or mail addresses (@domain.de), separated by commas": "Firmennamen oder Mailadressen (@domain.de), durch Kommas getrennt",
         "Set aside for good:": "Dauerhaft ausgeblendet:",
         "1 signed PDF (it cannot be changed without breaking its signature)": "1 signiertes PDF (lässt sich nicht verändern, ohne die Signatur zu zerstören)",
         "{n} signed PDFs (they cannot be changed without breaking their signature)": "{n} signierte PDFs (lassen sich nicht verändern, ohne die Signatur zu zerstören)",

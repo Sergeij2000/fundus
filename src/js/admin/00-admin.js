@@ -584,7 +584,7 @@
 				r.append(field('fundus-dr-senders', t('Senders'), list(e.senders), (v) => {
 					e.senders = split(v);
 					save();
-				}, false, t('Company names, separated by commas')), field('fundus-dr-folders', t('Folders'), list(e.folders), (v) => {
+				}, false, t('Company names or mail addresses (@domain.de), separated by commas')), field('fundus-dr-folders', t('Folders'), list(e.folders), (v) => {
 					e.folders = split(v);
 					save();
 				}, false, t('e.g. /House/Craftsmen')));

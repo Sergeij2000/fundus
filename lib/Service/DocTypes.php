@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '3';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45)
+	public const RULE = '4';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -62,7 +62,8 @@ class DocTypes {
 
 	/** Words that are no part of a company's short name ("Apple Distribution International Ltd." → "Apple"). */
 	private const FILLER = ['distribution', 'international', 'deutschland', 'germany', 'europe', 'european', 'holding', 'services', 'service',
-		'vertriebs', 'vertrieb', 'handels', 'operations', 'sales', 'online', 'direct', 'group', 'gruppe', 'und', 'and', '&', 'co', 'co.', 'the', 'die', 'der'];
+		'vertriebs', 'vertrieb', 'handels', 'operations', 'sales', 'online', 'direct', 'group', 'gruppe', 'und', 'and', '&', 'co', 'co.', 'the', 'die', 'der',
+		'firma', 'fa.', 'company'];
 	/** Mail and web domains that name no company */
 	private const NO_SENDER = ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo',
 		'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton', 'example', 'w3', 'schema', 'adobe', 'microsoft'];
@@ -156,10 +157,17 @@ class DocTypes {
 		$name = (string)($d['name'] ?? '');
 		$top = mb_strtolower(preg_replace('/[_\-.]+/u', ' ', pathinfo($name, PATHINFO_FILENAME)) . ' ' . (string)($d['title'] ?? ''), 'UTF-8');
 		$head = mb_substr($text, 0, 2500, 'UTF-8');
+		// a mail's PDF attachments (1.2.6.46): the invoice is often there, the mail itself says "your invoice is ready"
+		$mark = mb_strpos($text, MailService::ATT_MARK, 0, 'UTF-8');
+		if ($isMail && $mark !== false) {
+			$head = mb_substr($text, 0, min($mark, 1200), 'UTF-8') . "\n" . mb_substr($text, $mark, 3000, 'UTF-8');
+		}
 		$headL = mb_strtolower($head, 'UTF-8');
 		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
-		$area = self::areaFrom((string)($d['path'] ?? ''), $sender, $top, $headL, $rules);
+		// the address a mail came from (1.2.6.46): an area's sender may be "@galant-verwaltung.de"
+		$from = $isMail && preg_match('/(?:^|\n)From: [^\n]*?([^\s<>"]+@[^\s<>"]+)/u', $text, $fm) ? mb_strtolower($fm[1], 'UTF-8') : '';
+		$area = self::areaFrom((string)($d['path'] ?? ''), $sender, $top, $headL, $rules, $from);
 		// the subject (1.2.6.45): only where the document has no title of its own that says something
 		$subject = '';
 		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
@@ -206,12 +214,20 @@ class DocTypes {
 				continue;
 			}
 			usort($words, fn ($a, $b) => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
-			$re = '/^(' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), $words)) . ')(?=[\s:,.\-–]|$)/iu';
+			// the type's word at the start of a line – or close to it, after a few signs or words ("1SeiteSammler
+			// Wirtschaftsplan vom …", 1.2.6.46): from the word on, clean words before it kept ("Ihre Rechnung …")
+			$re = '/(?:^|\s)(' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), $words)) . ')(?=[\s:,.\-–]|$)/iu';
 			foreach ($lines as $l) {
 				$l = trim(preg_replace('/\s+/u', ' ', $l) ?? '');
-				if (!preg_match($re, $l) || preg_match('/@|www\.|https?:|\b(tel|fax|telefon|iban|bic|ust-?id|steuer-?nr)\b/iu', $l)) {
+				if (!preg_match($re, $l, $wm, PREG_OFFSET_CAPTURE) || preg_match('/@|www\.|https?:|\b(tel|fax|telefon|iban|bic|ust-?id|steuer-?nr)\b/iu', $l)) {
 					continue;
 				}
+				$at = (int)$wm[1][1];
+				if ($at > 30) {
+					continue;
+				}
+				$before = trim(substr($l, 0, $at));
+				$l = $before !== '' && preg_match('/^(\p{Lu}\p{Ll}+\s?){1,2}$/u', $before) ? $before . ' ' . substr($l, $at) : substr($l, $at);
 				$s = self::tidySubject($l);
 				if ($s !== '' && preg_match('/\s/u', $s)) {
 					return $s;
@@ -224,6 +240,16 @@ class DocTypes {
 	/** A subject cut to a heading: up to 90 characters, at a comma after a long start, no ending signs. */
 	private static function tidySubject(string $s): string {
 		$s = trim(preg_replace('/\s+/u', ' ', $s) ?? '');
+		// a year torn apart by the text layer: "31.12.20 24" (1.2.6.46)
+		$s = (string)preg_replace('/(\b\d{1,2}\.\d{1,2}\.)(19|20) (\d{2})\b/u', '$1$2$3', $s);
+		// a period "vom … bis …": the heading ends with it
+		if (preg_match('/^(.{3,}?\bbis\s+\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}\b))/u', $s, $pm)) {
+			$s = $pm[1];
+		}
+		// what follows on the same line in a letterhead: the next block
+		if (preg_match('/^(.{15,}?)\s+(?:Firma|Herrn|Seite\s+\d|Tel\.|Telefon|Kundennummer|Kunden-Nr\.?)\b/u', $s, $cm)) {
+			$s = $cm[1];
+		}
 		if (mb_strlen($s, 'UTF-8') > 60 && ($c = mb_strpos($s, ', ', 25, 'UTF-8')) !== false) {
 			$s = mb_substr($s, 0, $c, 'UTF-8');
 		}
@@ -251,7 +277,7 @@ class DocTypes {
 	 * The area (1.2.6.38): a folder of it (sure), one of its senders, else its words – in the name or title 3,
 	 * each different one in the head 1; at least 2 (two different words of it in the head).
 	 */
-	private static function areaFrom(string $path, string $sender, string $top, string $headL, array $rules): string {
+	private static function areaFrom(string $path, string $sender, string $top, string $headL, array $rules, string $from = ''): string {
 		$best = '';
 		$bestScore = 1;
 		$pathL = mb_strtolower($path, 'UTF-8');
@@ -268,7 +294,19 @@ class DocTypes {
 				}
 			}
 			foreach ($e['senders'] ?? [] as $x) {
-				if ($senderL !== '' && str_contains($senderL, mb_strtolower($x, 'UTF-8'))) {
+				$xl = mb_strtolower(trim($x), 'UTF-8');
+				if ($xl === '') {
+					continue;
+				}
+				if (self::isAddress($xl)) {
+					// a mail address or domain (1.2.6.46): a mail from it; a document that names it in its letterhead
+					$dom = ltrim($xl, '@');
+					$hit = $from !== '' ? (str_contains($xl, '@') && !str_starts_with($xl, '@') ? $from === $xl : str_ends_with($from, '@' . $dom) || str_ends_with($from, '.' . $dom))
+						: (bool)preg_match('/(?<![\p{L}\p{N}-])' . preg_quote($dom, '/') . '(?![\p{L}\p{N}-])/u', $headL);
+					if ($hit) {
+						$s += 10;
+					}
+				} elseif ($senderL !== '' && str_contains($senderL, $xl)) {
 					$s += 10;
 				}
 			}
@@ -287,6 +325,11 @@ class DocTypes {
 			}
 		}
 		return $best;
+	}
+
+	/** "info@galant.de", "@galant.de", "galant.de": a mail address or domain, no company name. */
+	public static function isAddress(string $x): bool {
+		return (bool)preg_match('/^(?:[^\s@]+@|@)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i', trim($x));
 	}
 
 	private static function typeFrom(string $top, string $headL, string $text, bool $isMail, array $rules): string {
@@ -432,6 +475,10 @@ class DocTypes {
 		$keep = [];
 		foreach (explode(' ', $n) as $w) {
 			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
+			// numbers before the name ("24 Firma 1 GALANT …" – a date's end and a list number, 1.2.6.46): left out
+			if ($keep === [] && !preg_match('/\p{L}/u', $w)) {
+				continue;
+			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
 			if ($w === '' || in_array($lw, self::FILLER, true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
 				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)

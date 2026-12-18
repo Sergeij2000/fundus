@@ -180,7 +180,7 @@ $l = $_['l10n'] ?? $l;
 					<span id="fundus-num-words" class="fundus-prow-num"></span>
 				</div>
 				<div id="fundus-prow-mail" class="fundus-prow" hidden>
-					<span class="fundus-prow-label"><?php p($l->t('E-mail')); ?></span>
+					<span class="fundus-prow-label" id="fundus-prow-mail-label"><?php p($l->t('E-mail')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-mail"></span></span>
 					<span id="fundus-num-mail" class="fundus-prow-num"></span>
 				</div>

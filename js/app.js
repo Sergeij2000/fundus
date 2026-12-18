@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.45';
+	const VERSION = '1.2.6.46';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -7020,7 +7020,7 @@
 			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' || kind === 'z' || kind === 'k' ? eta('w', w.total - w.done) : '';
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
 		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
-		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[kind])
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		progShort.kind = kind;
 		progShort.left = left;
@@ -7061,6 +7061,8 @@
 		}
 		$('fa-pm-row').hidden = !ml;
 		if (ml) {
+			// the PDFs attached to mails read afterwards (1.2.6.46): the same row, its own name
+			$('fa-pm-label').textContent = tr(ml.att ? 'Reading mail attachments' : 'E-mail');
 			mailRow(ml.done, ml.total);
 		}
 		$('fa-p-eta').textContent = left;

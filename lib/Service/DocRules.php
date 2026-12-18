@@ -161,7 +161,7 @@ class DocRules {
 			if ($w === '') {
 				continue;
 			}
-			$w = mb_substr($lower ? mb_strtolower($w, 'UTF-8') : $w, 0, 40, 'UTF-8');
+			$w = mb_substr($lower ? mb_strtolower($w, 'UTF-8') : $w, 0, 80, 'UTF-8');   // 80: a mail address fits (1.2.6.46)
 			$out[$w] = true;
 			if (count($out) >= 80) {
 				break;

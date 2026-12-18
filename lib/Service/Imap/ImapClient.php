@@ -353,7 +353,7 @@ class ImapClient {
 				}
 			} elseif ($l['filename'] !== '' || $l['disposition'] === 'attachment' || !in_array($l['type'], ['text', 'multipart'], true)) {
 				$att[] = ['name' => $l['filename'] !== '' ? $l['filename'] : $l['type'] . '/' . $l['subtype'], 'size' => $l['size'], 'type' => $l['type'] . '/' . $l['subtype'],
-					'part' => $l['section']];   // to download it (1.1.1.124)
+					'part' => $l['section'], 'encoding' => $l['encoding']];   // to download it (1.1.1.124); its encoding (1.2.6.46)
 			}
 		}
 		return ['plain' => $plain, 'html' => $html, 'attachments' => $att, 'inline' => $inline];
