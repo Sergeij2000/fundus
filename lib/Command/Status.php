@@ -158,6 +158,24 @@ class Status extends Command {
 		$size = fn (string $t): int => isset($sizes[$t]) ? $sizes[$t][0] + $sizes[$t][1] : 0;
 		$rows = $this->store->countTerms();
 		$output->writeln('Fundus index space – measuring (several minutes) …');
+		// memory first (1.2.6.26, Jo)
+		$m = $this->store->memoryInfo();
+		$gb = fn (?int $b): string => $b === null ? '?' : number_format($b / 1073741824, 1) . ' GB';
+		$output->writeln(sprintf('Memory: server %s usable (installed a little more – the system keeps some), available %s, swap used %s', $gb($m['ram']), $gb($m['available']),
+			$m['swap'] !== null && $m['swapFree'] !== null ? $gb($m['swap'] - $m['swapFree']) : '?'));
+		if ($m['pool'] !== null) {
+			$output->writeln(sprintf('  MySQL memory for tables (buffer pool): %s%s – holding data %s, free %s', $gb($m['pool']),
+				$m['ram'] ? sprintf(' (%d %% of the server)', (int)round(100 * $m['pool'] / $m['ram'])) : '', $gb($m['poolData']), $gb($m['poolFree'])));
+			if ($m['requests']) {
+				$output->writeln(sprintf('  reads from memory: %.2f %% of %s since MySQL started %s ago (the rest from disk)',
+					100 * (1 - ($m['reads'] ?? 0) / $m['requests']), $num($m['requests']),
+					$m['uptime'] !== null ? ($m['uptime'] >= 86400 ? round($m['uptime'] / 86400, 1) . ' days' : round($m['uptime'] / 3600, 1) . ' hours') : '?'));
+			}
+			$fundus = $size('fundus_post') + $size('fundus_terms') + $size('fundus_docs');
+			$output->writeln(sprintf('  Fundus tables %s – the buffer pool is shared with all of Nextcloud', $gb($fundus)));
+		} else {
+			$output->writeln('  MySQL memory for tables: not readable (no MySQL/MariaDB, or no right to read its status)');
+		}
 		foreach (['fundus_post', 'fundus_docs', 'fundus_terms'] as $t) {
 			$output->writeln(sprintf('  %-13s %s', $t, $mb($size($t))));
 		}

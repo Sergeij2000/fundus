@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.26 — 2026-12-18
+
+- occ fundus:status --space starts with the memory (Jo): the server's usable memory, how much is available and how much swap is used (from /proc/meminfo); MySQL's memory for tables (buffer pool) – its size and share of the server, how much of it holds data and how much is free, and how many reads it served from memory since MySQL started (the rest went to the disk); the size of Fundus' tables next to it (the buffer pool is shared with all of Nextcloud). Figures that cannot be read show "?".
+- Server check space_report.php (7).
+
 ## 1.2.6.25 — 2026-12-18
 
 - occ fundus:status --space: the samples (stored texts, kinds of sequences) were far too small – 122 and 200 files instead of ~2 000 and ~5 000 (Jo's run): the starting points were spread over the range of file ids, and the mails' ids lie far above the files'. Now spread by position in the index (all ids read once, the runs start at every n-th). Kinds of sequences: e-mail addresses and web addresses (URL) are kinds of their own (they had counted as "codes" and "with _"); examples without repeats, long ones shortened.

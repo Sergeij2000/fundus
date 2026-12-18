@@ -1324,6 +1324,49 @@ class IndexStore {
 	}
 
 	/**
+	 * Memory (1.2.6.26, Jo: "show the memory built in and how much of it is set aside for the database"):
+	 * the server's from /proc/meminfo, MySQL's buffer pool – its size, how much holds data, and how often a
+	 * read had to go to the disk since MySQL started. Values that cannot be read are left out (null).
+	 * @return array{ram:?int, available:?int, swap:?int, swapFree:?int, pool:?int, poolData:?int, poolFree:?int, reads:?int, requests:?int, uptime:?int}
+	 */
+	public function memoryInfo(): array {
+		$out = ['ram' => null, 'available' => null, 'swap' => null, 'swapFree' => null, 'pool' => null, 'poolData' => null,
+			'poolFree' => null, 'reads' => null, 'requests' => null, 'uptime' => null];
+		$mem = @file_get_contents('/proc/meminfo');
+		if (is_string($mem)) {
+			foreach (['MemTotal' => 'ram', 'MemAvailable' => 'available', 'SwapTotal' => 'swap', 'SwapFree' => 'swapFree'] as $k => $o) {
+				if (preg_match('/^' . $k . ':\s+(\d+)\s*kB/m', $mem, $m)) {
+					$out[$o] = (int)$m[1] * 1024;
+				}
+			}
+		}
+		$provider = method_exists($this->db, 'getDatabaseProvider') ? $this->db->getDatabaseProvider() : '';
+		if ($provider !== 'mysql') {
+			return $out;
+		}
+		try {
+			$out['pool'] = (int)$this->db->executeQuery('SELECT @@innodb_buffer_pool_size')->fetchOne();
+			$st = [];
+			$r = $this->db->executeQuery("SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_pages_data', "
+				. "'Innodb_buffer_pool_pages_free', 'Innodb_page_size', 'Innodb_buffer_pool_reads', 'Innodb_buffer_pool_read_requests', 'Uptime')");
+			while ($row = $r->fetch()) {
+				$row = array_values($row);
+				$st[strtolower((string)$row[0])] = (int)$row[1];
+			}
+			$r->closeCursor();
+			$page = $st['innodb_page_size'] ?? 16384;
+			$out['poolData'] = isset($st['innodb_buffer_pool_pages_data']) ? $st['innodb_buffer_pool_pages_data'] * $page : null;
+			$out['poolFree'] = isset($st['innodb_buffer_pool_pages_free']) ? $st['innodb_buffer_pool_pages_free'] * $page : null;
+			$out['reads'] = $st['innodb_buffer_pool_reads'] ?? null;
+			$out['requests'] = $st['innodb_buffer_pool_read_requests'] ?? null;
+			$out['uptime'] = $st['uptime'] ?? null;
+		} catch (\Throwable $e) {
+			// not allowed to read the status: the figures stay empty
+		}
+		return $out;
+	}
+
+	/**
 	 * Where the index space goes (1.2.6.22, Jo: "mainly to make the database smaller"), for occ fundus:status
 	 * --space. Reads every term and posting once – takes minutes on a large index. Each part is reported
 	 * through $part(name, array, seconds) as soon as it is known.
