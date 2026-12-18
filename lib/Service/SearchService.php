@@ -812,7 +812,16 @@ class SearchService {
 		// (Tokenizer::compounds) – the word index alone would give every file with "v1", a look through
 		// all texts took long
 		if (self::compoundTerm($ph) === $ph) {
-			return $this->sequenceCandidates($ph);
+			$out = $this->sequenceCandidates($ph);
+			// not on the allow-list for running text (1.2.6.28: "52.123456", "a320-214", "12,5"), or not among a
+			// document's terms: the files holding all its words – the exact check further below takes it
+			if ($words === [] || ($out !== [] && Tokenizer::indexSequence(mb_strtolower($ph, 'UTF-8')))) {
+				return $out;
+			}
+			foreach ($this->wordCandidates($words) as $f => $sc) {
+				$out[$f] ??= $sc;
+			}
+			return $out;
 		}
 		if ($words === []) {
 			$out = [];
@@ -821,6 +830,14 @@ class SearchService {
 			}
 			return $out;
 		}
+		return $this->wordCandidates($words);
+	}
+
+	/**
+	 * Files holding every one of the words (ANDed), doubled: a phrase is a strong signal.
+	 * @return array<int,int> file id → score
+	 */
+	private function wordCandidates(array $words): array {
 		$scores = null;
 		foreach ($words as $w) {
 			$m = $this->matchWord($w);

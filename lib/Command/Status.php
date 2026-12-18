@@ -221,12 +221,6 @@ class Status extends Command {
 				$mb($st * $seqTerms * $termsPerRow), implode('  ', $s['examples'][$k] ?? [])));
 		}
 		$output->writeln(sprintf('  from name/path/title/tags: %.1f %%, from the text: %.1f %%', 100 * $s['origin']['name'] / $s['posts'], 100 * $s['origin']['text'] / $s['posts']));
-		$all = $seqPosts * $perPost + $seqTerms * $termsPerRow;
-		foreach (['jo' => 'only "1.1.1" and "1_x" (your rule)', 'jo+' => 'the same plus "img_1234" and "2026-12-17"',
-			'new' => 'the proposed rule (paths apart, no word-number joins, URL pieces, garble, coordinates; amounts 12,50 back)'] as $k => $label) {
-			$f = $s['keep'][$k] / $s['posts'];
-			$output->writeln(sprintf('  keeping %s: %.0f %% stay – saves ≈ %s', $label, 100 * $f, $mb($all * (1 - $f))));
-		}
 		return 0;
 	}
 }

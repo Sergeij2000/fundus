@@ -1260,7 +1260,7 @@ class IndexStore {
 	}
 
 	/** Raised when the rule for sequence terms changes: they are removed and made anew. */
-	private const COMPOUND_RULE = '2';
+	private const COMPOUND_RULE = '3';   // 1.2.6.28: allow-list for running text
 
 	/**
 	 * Removes every sequence term (a term with "_" – word stems never hold one) and its postings, through

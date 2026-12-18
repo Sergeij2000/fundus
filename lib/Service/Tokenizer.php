@@ -290,23 +290,28 @@ class Tokenizer {
 	public const MAX_TEXT_COMPOUNDS = 200;
 
 	/**
-	 * The sequence terms of running text (body, metadata) – fewer than compounds() (1.2.6.16, Jo: the word
-	 * lists took days, 500 entries brought up to 98 000 new terms, nearly all from figures nobody searches):
-	 * two numbers alone ("12_50", "10_30", "3_4", also the end of "v1_2_6_6") are left out – names,
-	 * paths, titles and tags still give them; and a document gives at most MAX_TEXT_COMPOUNDS, its most
-	 * frequent ones (a table of figures no longer floods the index).
+	 * The sequence terms of running text (body, metadata), by an allow-list since 1.2.6.28 (Jo, 18.12.2026:
+	 * the word lists held 3.7 million sequence terms, ~1.2 GB of the database's memory, most of them figures
+	 * nobody searches): only sequences indexSequence() accepts give terms; of those, two numbers alone are
+	 * kept only as the whole sequence ("12_50" from "12,50", not "234_56" from "1.234,56"); and a document
+	 * gives at most MAX_TEXT_COMPOUNDS, its most frequent ones. Everything else is still found – the search
+	 * falls back to the single words and checks the exact spelling (SearchService::phraseCandidates).
 	 *
 	 * @return array<string,int> term => occurrences
 	 */
 	public function textCompounds(string $text): array {
-		// encoded data first out (1.2.6.20: texts stored before 1.2.6.18 still hold it – each block gave up to
-		// the 2 000 terms below, ~100 such entries per 500 on Jo's server, 150 s per step)
+		// encoded data first out (1.2.6.20: texts stored before 1.2.6.18 still hold it)
 		$text = TextExtractor::stripBlobs($text);
 		$out = [];
-		foreach ($this->compounds($text) as $k => $n) {
-			$k = (string)$k;
-			if (!preg_match('/^\p{N}+_\p{N}+$/u', $k)) {
-				$out[$k] = $n;
+		foreach ($this->rawSequences($text) as $c) {
+			if (!self::indexSequence($c)) {
+				continue;
+			}
+			$key = self::compoundKey($c);
+			foreach (self::sequenceTerms($c) as $t) {
+				if ($t === $key || !preg_match('/^\p{N}+_\p{N}+$/u', $t)) {
+					$out[$t] = ($out[$t] ?? 0) + 1;
+				}
 			}
 		}
 		if (count($out) > self::MAX_TEXT_COMPOUNDS) {
@@ -318,49 +323,77 @@ class Tokenizer {
 	}
 
 	/**
-	 * Proposed rule for sequences (1.2.6.27 – measured in occ fundus:status --space, not yet used for the
-	 * index; Jo, 18.12.2026): which sequences as written are worth a term. Left out: web-address pieces
-	 * ("innovation.html#faq_…"), a word joined to a number by "-" or "%" ("2-fußabdruck", "100%ige",
-	 * "co2-bilanz" – the words are found anyway), garble from binary files (a long piece switching between
-	 * letters and digits again and again, or odd characters), coordinates (decimals with 4+ places), and two
-	 * numbers alone with ".", "," or ":" unless an amount with two decimals ("12,50" stays, "3.4" and "10:30" go;
-	 * "250912-55" stays). Kept: dates,
-	 * versions, IP addresses, times with seconds, amounts, e-mail addresses, codes ("a320-214",
-	 * "lh_6lv464"), tax and invoice numbers.
+	 * The sequence terms of names, folders, titles, tags and headings (1.2.6.28): as compounds(), without
+	 * web-address pieces and garble – "Rechnung-FSHG-250912-55" keeps all its ends.
+	 *
+	 * @return array<string,int> term => occurrences
 	 */
-	public static function keepSequence(string $c): bool {
-		if (preg_match('~://|^www\.|\.(html?|php|aspx?|jsp)\b|[?&#=]~', $c)) {
-			return false;
-		}
-		$parts = preg_split('/[^\p{L}\p{N}]+/u', $c, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-		$seps = preg_replace('/[\p{L}\p{N}]+/u', '', $c) ?? '';
-		// a word joined to a number: only "-" and "%" between, and one part is a word of 3+ letters
-		if ($seps !== '' && preg_match('/^[-%]+$/', $seps)) {
-			foreach ($parts as $p) {
-				if (preg_match('/^\p{L}{3,}$/u', $p)) {
-					return false;
-				}
+	public function nameCompounds(string $text): array {
+		$out = [];
+		foreach ($this->rawSequences($text) as $c) {
+			if (self::isUrlPiece($c) || self::isGarble($c)) {
+				continue;
+			}
+			foreach (self::sequenceTerms($c) as $t) {
+				$out[$t] = ($out[$t] ?? 0) + 1;
 			}
 		}
-		// garble: odd characters, or a long piece that switches between letters and digits 4+ times
+		return $out;
+	}
+
+	/**
+	 * The allow-list for sequences of running text (1.2.6.28, Jo, 18.12.2026). A sequence as written,
+	 * lower case, gives terms only if it is one of:
+	 * e-mail address; version or IP address ("v1.2.6.6", "server.example.com"); date ("17.12.2026", "2026-12-17",
+	 * "12/17/2026"); time with seconds or timestamp ("10:30:15", "2026-12-17t10:30"); amount with two
+	 * decimals ("19,90", "1.234,56", "19.90", "1,234.56"); hex number ("0x4000_5400"); a sequence joined by "_"
+	 * ("img_1234", "lh_6lv464"); digits joined by "-", "/" or brackets (invoice, tax and phone numbers:
+	 * "250912-55", "9116/802/00132", "49(0)89").
+	 * Not on it: web-address pieces, garble, coordinates, a word joined to a number ("co2-bilanz"), codes of
+	 * letters and digits with other separators ("a320-214"), other pairs ("3.4", "10:30", "12,5").
+	 */
+	public static function indexSequence(string $c): bool {
+		if (self::isUrlPiece($c) || self::isGarble($c)) {
+			return false;
+		}
+		$patterns = [
+			'/^[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.\p{L}{2,}$/u',          // e-mail address
+			'/^v?\d+(\.\d+){2,}$/',                                          // version, IP, date with dots
+			'/^\d{4}-\d{1,2}-\d{1,2}$/',                                       // ISO date
+			'~^\d{1,2}/\d{1,2}/(\d{2}|\d{4})$~',                                // date with slashes
+			'/^\d{1,2}:\d{2}:\d{2}([.,]\d+)?$/',                                // time with seconds
+			'/^\d{4}-\d{2}-\d{2}t\d{2}:\d{2}(:\d{2}([.,]\d+)?)?(z|[+-]\d{2}:?\d{2})?$/', // timestamp
+			'/^\d{1,3}(\.\d{3})+,\d{2}$/',                                     // 1.234,56
+			'/^\d+[.,]\d{2}$/',                                                // 19,90 / 19.90
+			'/^\d{1,3}(,\d{3})+\.\d{2}$/',                                     // 1,234.56
+			'/^0x[0-9a-f_]+$/',                                                 // hex number
+			'/^[\p{L}\p{N}]+(_[\p{L}\p{N}]+)+$/u',                               // joined by "_"
+			'~^\d+([-/()]+\d+)+\)?$~',                                           // invoice, tax, phone numbers
+		];
+		foreach ($patterns as $re) {
+			if (preg_match($re, $c)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A piece of a web address ("innovation.html#faq_2", "www.x24.de"). */
+	private static function isUrlPiece(string $c): bool {
+		return (bool)preg_match('~://|^www\.|\.(html?|php|aspx?|jsp)\b|[?&#=]~', $c);
+	}
+
+	/** Garble from binary files: odd characters, or a long piece switching between letters and digits 4+ times. */
+	private static function isGarble(string $c): bool {
 		if (preg_match('/[^\p{L}\p{N}._\-\/:,@%+()]/u', $c)) {
-			return false;
+			return true;
 		}
-		foreach ($parts as $p) {
+		foreach (preg_split('/[^\p{L}\p{N}]+/u', $c, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $p) {
 			if (mb_strlen($p, 'UTF-8') >= 10 && preg_match_all('/\p{L}+|\p{N}+/u', $p) >= 5) {
-				return false;
+				return true;
 			}
 		}
-		// coordinates: a decimal with 4 or more places
-		if (preg_match('/(^|[^\d.])-?\d{1,3}\.\d{4,}($|[^\d.])/', $c)) {
-			return false;
-		}
-		// two numbers alone: only an amount with two decimals
-		// ("250912-55", "030/123456" with "-" or "/" stay: invoice and phone numbers)
-		if (count($parts) === 2 && preg_match('/^\d+[.,:]\d+$/', $c)) {
-			return (bool)preg_match('/^\d+[.,]\d{2}$/', $c);
-		}
-		return true;
+		return false;
 	}
 
 	/** "V1.2.6.6" → "v1_2_6_6": lower case, every run of other characters one "_". */

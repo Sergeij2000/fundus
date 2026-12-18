@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.28 — 2026-12-18
+
+- Sequence terms of running text by an allow-list (Jo: "the database's memory matters, not the disk"; measured: 3.7 million sequence terms, ~1.2 GB). Only these give terms: e-mail addresses, versions and IP addresses ("v1.2.6.6", "server.example.com"), dates ("17.12.2026", "2026-12-17", "12/17/2026"), times with seconds and timestamps, amounts with two decimals ("19,90", "1.234,56", "19.90", "1,234.56"), hex numbers, sequences joined by "_" and digits joined by "-", "/" or brackets (invoice, tax, phone numbers); of two numbers alone only the whole ("12_50", not "234_56" from "1.234,56"); at most 200 per document as before. Left out: web-address pieces, garble from binary files, coordinates, word-number joins ("co2-bilanz"), codes with other separators ("a320-214"), other pairs ("12,5", "10:30").
+- Names, folders, titles, tags: all sequences as before, without web-address pieces and garble.
+- Search: a sequence not on the allow-list (or not among a document's terms) is found through its words – the files holding all of them, checked for the exact spelling (before: not found in the text at all). Too short ones ("3.4" – single digits are no index words) only in names, paths, titles, tags.
+- The rule number for sequence terms goes up: after the update the old sequence terms are removed in the background and made anew (occ fundus:index shows the progress). occ fundus:status --space: the kinds table shows the rule in use; the lines for the proposed rules are gone. Help (de/en) updated.
+- Server checks compound_rule.php (15), space_report.php (9), sequence_fallback.php (6, new).
+
 ## 1.2.6.27 — 2026-12-18
 
 - occ fundus:status --space measures a proposed rule for sequence terms before it is used (Jo: "the more we know before building, the better"; amounts and IP addresses are worth finding, GPS coordinates are not, nor garble from binary files). The rule (Tokenizer::keepSequence, not yet used for the index): paths apart at every "/" (a path without spaces is no longer one long sequence); left out: a word joined to a number by "-" or "%" ("2-fußabdruck", "100%ige", "co2-bilanz"), web-address pieces ("…html#faq_…"), garble (odd characters, or a long piece switching between letters and digits again and again), coordinates (decimals with 4+ places), and two numbers with ".", "," or ":" unless an amount with two decimals – "12,50" comes back, "3.4" and "10:30" stay out, "250912-55" and "030/123456" stay. Kept: dates, versions, IP addresses, times with seconds, amounts, e-mail addresses, codes ("a320-214", "lh_6lv464"), tax and invoice numbers. The kinds table has a line "garble (odd characters)"; the last line shows what the rule keeps and saves.

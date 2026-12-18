@@ -1274,7 +1274,7 @@ class Indexer {
 	public function compoundWeights(string $name, string $path, string $title, string $tags, string $text, bool $isFolder): array {
 		$w = [];
 		$add = function (string $t, int $factor, int $cap, bool $body = false) use (&$w): void {
-			foreach (($body ? $this->tokenizer->textCompounds($t) : $this->tokenizer->compounds($t)) as $k => $n) {
+			foreach (($body ? $this->tokenizer->textCompounds($t) : $this->tokenizer->nameCompounds($t)) as $k => $n) {
 				$w[$k] = min(1000, ($w[$k] ?? 0) + min($n, $cap) * $factor);
 			}
 		};
@@ -1392,17 +1392,16 @@ class Indexer {
 	 * building, the better"), on a sample of entries spread over the index – the terms themselves no longer
 	 * show the punctuation ("12,50", "12:50" and "12.50" are all "12_50"), so the entries' names and stored
 	 * texts are read again here, through the same rules as indexing (sequenceTerms, textCompounds).
-	 * Counts each entry's terms (= its postings) by kind, by origin (name/path/title/tags or text), and
-	 * which would stay under Jo's proposed rule. Changes nothing.
+	 * Counts each entry's terms (= its postings) by kind, by origin (name/path/title/tags or text), under the
+	 * rule in use (1.2.6.28). Changes nothing.
 	 *
-	 * @return array{entries:int, posts:int, kinds:array<string,array{0:int,1:int}>, origin:array<string,int>, keep:array<string,int>, examples:array<string,string[]>}
+	 * @return array{entries:int, posts:int, kinds:array<string,array{0:int,1:int}>, origin:array<string,int>, examples:array<string,string[]>}
 	 */
 	public function sequenceSample(int $runs = 50, int $per = 100): array {
 		$kinds = [];
 		$examples = [];
 		$seen = [];
 		$origin = ['name' => 0, 'text' => 0];
-		$keep = ['jo' => 0, 'jo+' => 0, 'new' => 0];
 		$posts = 0;
 		$entries = 0;
 		// spread by position in the index, not by file id (1.2.6.25: mails sit far above the files' ids, so
@@ -1419,47 +1418,19 @@ class Indexer {
 				$done[$id] = true;
 				$entries++;
 				$raw = [];   // term => the sequence as written that gave it first
-				$names = [];
-				foreach ($this->tokenizer->rawSequences(implode(' ', [(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? '')])) as $c) {
-					foreach (Tokenizer::sequenceTerms($c) as $t) {
-						$raw[$t] ??= $c;
-						$names[$t] = true;
-					}
-				}
+				// the rule in use (1.2.6.28): name, folders, title, tags through nameCompounds(), the text
+				// through the allow-list (textCompounds)
+				$nameText = implode(' ', [(string)$d['name'], str_replace('/', ' ', (string)$d['path']), (string)($d['title'] ?? ''), (string)($d['tags'] ?? '')]);
+				$names = array_fill_keys(array_map('strval', array_keys($this->tokenizer->nameCompounds($nameText))), true);
 				$text = TextExtractor::stripBlobs((string)($d['content'] ?? ''));
 				$textTerms = $this->tokenizer->textCompounds($text);
-				if ($textTerms !== []) {
-					foreach ($this->tokenizer->rawSequences($text) as $c) {
+				foreach ([$nameText, $textTerms !== [] ? $text : ''] as $src) {
+					foreach ($this->tokenizer->rawSequences($src) as $c) {
 						foreach (Tokenizer::sequenceTerms($c) as $t) {
 							$raw[$t] ??= $c;
 						}
 					}
 				}
-				// the proposed rule (1.2.6.27): paths apart at "/", each sequence through keepSequence(), the
-				// text's 200 most frequent as now
-				$newTerms = [];
-				foreach (preg_split('~[/\s]+~u', mb_strtolower(implode(' ', [(string)$d['name'], (string)$d['path'], (string)($d['title'] ?? ''), (string)($d['tags'] ?? '')]), 'UTF-8')) ?: [] as $seg) {
-					foreach ($this->tokenizer->rawSequences($seg) as $c) {
-						if (Tokenizer::keepSequence($c)) {
-							foreach (Tokenizer::sequenceTerms($c) as $t) {
-								$newTerms[$t] = true;
-							}
-						}
-					}
-				}
-				$cnt = [];
-				foreach ($this->tokenizer->rawSequences($text) as $c) {
-					if (Tokenizer::keepSequence($c)) {
-						foreach (Tokenizer::sequenceTerms($c) as $t) {
-							$cnt[$t] = ($cnt[$t] ?? 0) + 1;
-						}
-					}
-				}
-				if (count($cnt) > Tokenizer::MAX_TEXT_COMPOUNDS) {
-					uksort($cnt, fn ($a, $b) => ($cnt[$b] <=> $cnt[$a]) ?: strcmp((string)$a, (string)$b));
-					$cnt = array_slice($cnt, 0, Tokenizer::MAX_TEXT_COMPOUNDS, true);
-				}
-				$keep['new'] += count($newTerms + $cnt);
 				foreach (array_keys($names + $textTerms) as $t) {
 					$t = (string)$t;
 					$c = $raw[$t] ?? $t;
@@ -1474,15 +1445,12 @@ class Indexer {
 						}
 					}
 					$origin[isset($names[$t]) ? 'name' : 'text']++;
-					[$jo, $joPlus] = self::joRule($c);
-					$keep['jo'] += $jo ? 1 : 0;
-					$keep['jo+'] += $joPlus ? 1 : 0;
 					$posts++;
 				}
 			}
 		}
 		arsort($kinds);
-		return ['entries' => $entries, 'posts' => $posts, 'kinds' => $kinds, 'origin' => $origin, 'keep' => $keep, 'examples' => $examples];
+		return ['entries' => $entries, 'posts' => $posts, 'kinds' => $kinds, 'origin' => $origin, 'examples' => $examples];
 	}
 
 	/** The kind of a number sequence as written (1.2.6.24, measurement only). */
@@ -1503,16 +1471,6 @@ class Indexer {
 			(bool)preg_match('/^\d+([.,]\d+)$/', $c) => 'two numbers (12,50 / 3.4)',
 			default => 'other figures (250912-55 …)',
 		};
-	}
-
-	/**
-	 * Jo's proposed rule (18.12.2026): a sequence counts when it holds a number with at least two dots
-	 * ("1.1.1") or a number followed by "_" and a number or letter ("1_1", "20190512_x"). "jo+" also keeps
-	 * letter_number ("img_1234") and ISO dates ("2026-12-17"). @return array{0:bool,1:bool}
-	 */
-	public static function joRule(string $c): array {
-		$jo = (bool)preg_match('/\d\.\d+\.\d/', $c) || (bool)preg_match('/\d_[\p{L}\p{N}]/u', $c);
-		return [$jo, $jo || (bool)preg_match('/\p{L}_\d/u', $c) || (bool)preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $c)];
 	}
 
 	/** Sequence terms for entries read before (1.2.6.9): see IndexStore::fillCompounds(). */
@@ -1563,7 +1521,7 @@ class Indexer {
 		$w = [];
 		// $body: running text and metadata take the narrower sequence rule (Tokenizer::textCompounds, 1.2.6.16)
 		$add = function (string $text, int $factor, int $cap, bool $body = false) use (&$w): void {
-			$seq = $body ? $this->tokenizer->textCompounds($text) : $this->tokenizer->compounds($text);
+			$seq = $body ? $this->tokenizer->textCompounds($text) : $this->tokenizer->nameCompounds($text);
 			foreach ($this->tokenizer->stemCounts($text) + $seq as $stem => $n) {
 				$w[$stem] = ($w[$stem] ?? 0) + min($n, $cap) * $factor;
 			}
