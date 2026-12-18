@@ -159,7 +159,7 @@ html { background: #242424; }
 					<span class="fa-bar"><span id="fa-pc-bar"></span></span>
 				</span>
 				<span id="fa-pw-row" class="fa-prow" hidden>
-					<span class="fa-progress-line"><span><?php p($tx('Making word lists')); ?></span><span id="fa-pw-num"></span></span>
+					<span class="fa-progress-line"><span id="fa-pw-label"><?php p($tx('Making word lists')); ?></span><span id="fa-pw-num"></span></span>
 					<span class="fa-bar"><span id="fa-pw-bar"></span></span>
 				</span>
 				<span id="fa-pv-row" class="fa-prow" hidden>

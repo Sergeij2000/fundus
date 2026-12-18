@@ -175,7 +175,7 @@ $l = $_['l10n'] ?? $l;
 					<span id="fundus-num-content" class="fundus-prow-num"></span>
 				</div>
 				<div id="fundus-prow-words" class="fundus-prow" hidden>
-					<span class="fundus-prow-label"><?php p($l->t('Making word lists')); ?></span>
+					<span id="fundus-prow-words-label" class="fundus-prow-label"><?php p($l->t('Making word lists')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-words"></span></span>
 					<span id="fundus-num-words" class="fundus-prow-num"></span>
 				</div>

@@ -96,6 +96,11 @@
 		const filesDone = settled || (s.queueNames || 0) === 0 ? p.filesTotal : Math.min(p.filesKnown, p.filesTotal);
 		const cDone = settled ? p.contentTotal : p.contentDone;
 		const w = s.words || null;
+		// clean-up and making of the word lists count differently: a fresh pace when one follows the other (1.2.6.29)
+		if (work.tidy !== Boolean(w && w.tidy)) {
+			work.tidy = Boolean(w && w.tidy);
+			work.samples = [];
+		}
 		const left = eta(filesDone, p.filesTotal, cDone, p.contentTotal, w ? w.done : 0, w ? w.total : 0);
 		el.progEta.textContent = left;
 		// Folded view: the job that is still open, with percent and time left (like the app).
@@ -104,13 +109,15 @@
 		const cv = s.covers || null;
 		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
 		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
-		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? 'w' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.tidy ? 't' : 'w') : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
 		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind]);
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', v: 'Album cover search', o: 'Text recognition', m: 'E-mail' }[progShort.kind]);
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
 		liveContent.set(cDone, p.contentTotal);
 		el.rowWords.hidden = !w;
+		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
+		$('fundus-prow-words-label').textContent = tr(w && w.tidy ? 'Tidying word lists' : 'Making word lists');
 		if (w) {
 			liveWords.set(w.done, w.total);
 		} else {

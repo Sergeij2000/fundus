@@ -96,8 +96,12 @@ class StatusService {
 		// word lists still being made from the stored texts (1.1.0.50/51): a progress of its own
 		// … and the sequence terms added from the stored texts (1.2.6.9)
 		$left = max($this->store->wordsLeft($uid), $this->store->compoundsLeft($uid));
+		// a clean-up of the word lists (1.2.6.29): its own progress and label in the same row, so the bar
+		// moves while it runs instead of standing at 0 %
+		$tidy = $this->store->tidyProgress();
 		return [
-			'words' => $left > 0 ? ['done' => max(0, $docs - $left), 'total' => $docs] : null,
+			'words' => $tidy !== null ? $tidy + ['tidy' => true]
+				: ($left > 0 ? ['done' => max(0, $docs - $left), 'total' => $docs] : null),
 			'docs' => $docs,
 			'docsComplete' => $this->store->countDocs($uid, IndexStore::STATUS_OK),
 			'failed' => $this->store->countDocs($uid, IndexStore::STATUS_FAILED),

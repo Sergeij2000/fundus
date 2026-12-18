@@ -1499,6 +1499,39 @@ class IndexStore {
 		return $n;
 	}
 
+	/**
+	 * How far a clean-up of the index has come (1.2.6.29, Jo: the bar "Making word lists" stood at 0 % for
+	 * hours while the old sequence terms were removed – it looked frozen): the removal of old sequence terms
+	 * (term ids gone through), the look for encoded data (entries gone through) and the deletion of unused
+	 * terms (term ids gone through). null when none runs. The whole index, not one owner's: the clean-up is.
+	 *
+	 * @return array{done:int,total:int}|null
+	 */
+	public function tidyProgress(): ?array {
+		$g = fn (string $k) => (int)$this->config->getAppValue('fundus', $k, '0');
+		if ($this->compoundsPurging()) {
+			$done = $this->config->getAppValue('fundus', 'compounds_purge', '') === '1' ? $g('compounds_purge_last') : 0;
+			return ['done' => $done, 'total' => max($done, $this->maxTermId(), 1)];
+		}
+		$step = $this->config->getAppValue('fundus', 'blobs_step', '');
+		if ($step === 'scan') {
+			$total = $this->countDocs();
+			$qb = $this->db->getQueryBuilder();
+			$qb->select($qb->func()->count('*', 'cnt'))->from('fundus_docs')
+				->where($qb->expr()->lte('file_id', $qb->createNamedParameter(min($g('blobs_last'), MailService::BASE - 1), IQueryBuilder::PARAM_INT)));
+			$r = $qb->executeQuery();
+			$done = (int)$r->fetchOne();
+			$r->closeCursor();
+			return ['done' => min($done, $total), 'total' => max($total, 1)];
+		}
+		// unused terms: only deleted once every entry has its sequence terms (Indexer::tidyBlobs)
+		if ($step === 'prune' && $this->compoundsDone()) {
+			$top = $g('blobs_prune_top');
+			return ['done' => min($g('blobs_prune_last'), $top), 'total' => max($top, 1)];
+		}
+		return null;
+	}
+
 	/** Whether the old sequence terms are still being removed (1.2.6.16). */
 	public function compoundsPurging(): bool {
 		return $this->config->getAppValue('fundus', 'compounds_purge', '') === '1'

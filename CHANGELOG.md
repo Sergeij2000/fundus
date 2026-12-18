@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.29 — 2026-12-18
+
+- Progress bar: while the word lists are cleaned up – old sequence terms removed after a rule change, the look for encoded data, unused terms deleted – the row says "Tidying word lists" and its bar moves with the clean-up (Jo: it stood at 0 % for hours and looked frozen). App and Nextcloud page, folded and opened view; the time left starts afresh when the making of the word lists follows. IndexStore::tidyProgress (whole index).
+- Server check compound_rule.php (17).
+
 ## 1.2.6.28 — 2026-12-18
 
 - Sequence terms of running text by an allow-list (Jo: "the database's memory matters, not the disk"; measured: 3.7 million sequence terms, ~1.2 GB). Only these give terms: e-mail addresses, versions and IP addresses ("v1.2.6.6", "server.example.com"), dates ("17.12.2026", "2026-12-17", "12/17/2026"), times with seconds and timestamps, amounts with two decimals ("19,90", "1.234,56", "19.90", "1,234.56"), hex numbers, sequences joined by "_" and digits joined by "-", "/" or brackets (invoice, tax, phone numbers); of two numbers alone only the whole ("12_50", not "234_56" from "1.234,56"); at most 200 per document as before. Left out: web-address pieces, garble from binary files, coordinates, word-number joins ("co2-bilanz"), codes with other separators ("a320-214"), other pairs ("12,5", "10:30").
