@@ -4287,8 +4287,10 @@
 		 */
 		async function askExists(t, more) {
 			for (;;) {
-				const a = await askChoice(tr('"{name}" already exists', { name: t.name }),
-					tr('A file with this name is already in "{folder}". Do you want to replace it, or keep both files?', { folder: t.folder || '/' }),
+				// t.same: a clip of the same web page under another name (1.2.6.56)
+				const a = await askChoice(t.same ? tr('This page is collected here already') : tr('"{name}" already exists', { name: t.name }),
+					t.same ? tr('"{name}" in "{folder}" comes from the same web address. Do you want to replace it, or keep both?', { name: t.name, folder: t.folder || '/' })
+						: tr('A file with this name is already in "{folder}". Do you want to replace it, or keep both files?', { folder: t.folder || '/' }),
 					[{ id: 'cancel', label: tr('Cancel') }, { id: 'overwrite', label: tr('Replace'), danger: true }, { id: 'keep', label: tr('Keep both') }], more);
 				if (a.id !== 'overwrite') {
 					return a.id + (a.all && a.id !== 'cancel' ? '!' : '');

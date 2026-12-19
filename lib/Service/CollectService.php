@@ -140,6 +140,7 @@ class CollectService {
 			if ($d['kind'] === 'pdf') {
 				return $this->writePdf($uid, $in, $folder, $folderPath, (string)$d['name'], (string)$d['bin'], (string)$d['url'], $t0);
 			}
+			$in['dup'] = (string)($d['dup'] ?? '');   // the clip of the same page it may replace (1.2.6.56)
 			return $this->writeMd($uid, $in, $folder, $folderPath, (string)$d['name'], (string)$d['md'], (array)$d['tags'], (int)$d['images'], (bool)$d['teaser'], $t0, 0.0);
 		}
 		$folder = $this->folder($uid, (string)($in['folder'] ?? ''));
@@ -415,10 +416,27 @@ class CollectService {
 	 * @return array{0:string,1:bool,2:?array} [name, replace it, the answer to give instead]
 	 */
 	private function placeName(string $uid, array $in, Folder $folder, string $folderPath, string $name, array $data, ?string $bin): array {
+		$mode = (string)($in['onExists'] ?? '');
+		// a clip of the same web page in the folder under another name (1.2.6.56, Jo: the page's title had changed):
+		// asked as well – "replace" replaces that one, "keep both" writes the new one under its own name
+		$dup = (string)($in['dup'] ?? '');
+		if ($mode === '' && ($data['kind'] ?? '') === 'md' && ($src = self::sourceOf((string)($data['md'] ?? ''))) !== '') {
+			$dup = (string)($this->store->clipWithSource($uid, $folderPath, $src) ?? '');
+			if ($dup !== '' && $dup !== $name && $folder->nodeExists($dup)) {
+				$keep = $folder->nodeExists($name) ? ClipMarkdown::freeName($name, fn ($x) => $folder->nodeExists($x)) : $name;
+				return [$name, false, ['exists' => true, 'same' => true, 'name' => $dup, 'keep' => $keep, 'folder' => $folderPath,
+					'stash' => $this->stash($uid, $data + ['name' => $name, 'folder' => $folderPath, 'dup' => $dup], $bin)]];
+			}
+		}
+		if ($dup !== '' && $dup !== $name && $mode !== '') {
+			if ($mode === 'overwrite' && $folder->nodeExists($dup) && $folder->get($dup) instanceof \OCP\Files\File) {
+				return [$dup, true, null];
+			}
+			return [$folder->nodeExists($name) ? ClipMarkdown::freeName($name, fn ($x) => $folder->nodeExists($x)) : $name, false, null];
+		}
 		if (!$folder->nodeExists($name)) {
 			return [$name, false, null];
 		}
-		$mode = (string)($in['onExists'] ?? '');
 		if ($mode === 'overwrite' && $folder->get($name) instanceof \OCP\Files\File) {
 			return [$name, true, null];
 		}
@@ -428,6 +446,14 @@ class CollectService {
 		}
 		return [$name, false, ['exists' => true, 'name' => $name, 'keep' => $keep, 'folder' => $folderPath,
 			'stash' => $this->stash($uid, $data + ['name' => $name, 'folder' => $folderPath], $bin)]];
+	}
+
+	/** The web address in a clip's header ("source: …"), '' without. */
+	private static function sourceOf(string $md): string {
+		if (preg_match('/^---\R(?:.*\R)*?source: *"?([^\s"]+)"?\R/u', substr($md, 0, 4000), $m) && preg_match('#^https?://#i', $m[1])) {
+			return $m[1];
+		}
+		return '';
 	}
 
 	/**

@@ -1631,6 +1631,71 @@ class IndexStore {
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
 	}
 
+	/**
+	 * A web address as compared for "the same page" (1.2.6.56): no fragment, no tracking parameters, no "www.", no
+	 * slash at the end, host and scheme in small letters, http = https.
+	 */
+	public static function sameUrl(string $u): string {
+		$u = trim($u);
+		$p = parse_url($u);
+		if (!is_array($p) || empty($p['host'])) {
+			return mb_strtolower(rtrim(preg_replace('/#.*$/', '', $u) ?? $u, '/'), 'UTF-8');
+		}
+		$q = [];
+		if (!empty($p['query'])) {
+			foreach (explode('&', $p['query']) as $kv) {
+				$k = strtolower(explode('=', $kv, 2)[0]);
+				if ($kv !== '' && !preg_match('/^(utm_|fbclid$|gclid$|mc_|wt_|wt\.|at_|ref$|ref_src$|igshid$|cmp$|from$|share$)/', $k)) {
+					$q[] = $kv;
+				}
+			}
+		}
+		$host = preg_replace('/^www\./', '', strtolower($p['host'])) ?? '';
+		return $host . (isset($p['port']) ? ':' . $p['port'] : '') . rtrim($p['path'] ?? '', '/') . ($q ? '?' . implode('&', $q) : '');
+	}
+
+	/**
+	 * A clip in the folder $dir that came from the same web page (1.2.6.56, Jo: a clip of the same page under a new
+	 * title was not noticed): its file name, or null. From the index – the clip's header line "source: …".
+	 */
+	public function clipWithSource(string $uid, string $dir, string $url): ?string {
+		$want = self::sameUrl($url);
+		if ($want === '') {
+			return null;
+		}
+		$dir = rtrim($dir, '/');
+		$host = (string)(parse_url($url, PHP_URL_HOST) ?? '');
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('path', 'name', 'content')->from('fundus_docs')
+				->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))
+				->andWhere($qb->expr()->like('path', $qb->createNamedParameter($this->db->escapeLikeParameter($dir . '/') . '%')))
+				->andWhere($qb->expr()->like('name', $qb->createNamedParameter('%.md')))
+				->andWhere($qb->expr()->like('content', $qb->createNamedParameter('%source: %' . $this->db->escapeLikeParameter(preg_replace('/^www\./', '', $host) ?? $host) . '%')))
+				->setMaxResults(200);
+			$r = $qb->executeQuery();
+			$found = null;
+			while ($row = $r->fetch()) {
+				if (dirname((string)$row['path']) !== ($dir === '' ? '/' : $dir)) {
+					continue;   // in a folder below
+				}
+				$c = is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content'];
+				if (preg_match_all('/(?:^|\n)source: *"?([^\s"]+)"?/', $c, $m)) {
+					foreach ($m[1] as $src) {
+						if (self::sameUrl($src) === $want) {
+							$found = (string)$row['name'];
+							break 2;
+						}
+					}
+				}
+			}
+			$r->closeCursor();
+			return $found;
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
 	/** Two comma lists as one, no word twice (any case), the first one's first. */
 	public static function mergeTags(string $a, string $b): string {
 		$out = [];

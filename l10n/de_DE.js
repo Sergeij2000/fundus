@@ -547,6 +547,8 @@ OC.L10N.register(
         "Making word lists": "Wortlisten erstellen",
         "Tidying word lists": "Wortlisten aufräumen",
         "Saving was cancelled – nothing was saved.": "Speichern abgebrochen – es wurde nichts gespeichert.",
+        "This page is collected here already": "Diese Seite ist hier schon erfasst",
+        "\"{name}\" in \"{folder}\" comes from the same web address. Do you want to replace it, or keep both?": "„{name}“ in „{folder}“ stammt von derselben Webadresse. Möchtest du es ersetzen oder beide behalten?",
         "Classify …": "Einordnen …",
         "1 tag": "1 Tag",
         "{n} tags": "{n} Tags",
