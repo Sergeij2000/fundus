@@ -6,7 +6,7 @@
  *  - a line under the viewer's head with what it is: "Rechnung · Hausverwaltung · GALANT · 2 Tags" (o.panel);
  *    a tap on it or on the head's tag button (o.button) opens
  *  - the dialog (the look of "Collect"): type and area to choose, sender and subject to write, the tags as chips
- *    with suggestions; for a Markdown file also its source, author and date. Every change is written at once. A
+ *    with suggestions (kept in Fundus for every document, 1.2.7.1); for a Markdown file also its source, author and date. Every change is written at once. A
  *    field set by hand stays when Fundus recognises the document again ("✎ by you"); "↺" hands it back. After a
  *    type or an area: "Also the 12 other documents of Telekom?".
  *  - the same dialog from the label on a card in the list (FundusDocType.mark → window.FundusPropsOpen).
@@ -15,8 +15,6 @@
  *   o.panel    the (empty) element below the head for the line (optional)
  *   o.request(method, path, data)   Promise of the server's answer (errors: Error with the message)
  *   o.tr(text, vars)
- *   o.dirty()  true while MiniMark holds unsaved changes (then a Markdown file's tags wait)
- *   o.reload() shows the Markdown file anew after its tags changed
  *   o.host()   where the dialog goes (default: document.body)
  *   o.changed(h)  after each change (the viewer's title)
  *   o.doneClass, o.yesClass  the look of the buttons ("fa-primary" in the app, "primary" on the page)
@@ -28,7 +26,7 @@
 	window.FundusProps = function (o) {
 		const tr = o.tr;
 		// h: the entry; props: its tags (and a Markdown file's front matter); info: type, area, sender, subject from
-		// the server; want/saving/timer/mtime: writing a Markdown file's tags (see flush)
+		// the server; mtime: the Markdown file's state as read (its front matter)
 		const st = { h: null, props: null, info: null, open: false, all: null, recent: [], sug: [], active: -1, want: null, saving: false, timer: 0, mtime: {}, done: null };
 
 		if (window.FundusTags) {
@@ -144,7 +142,8 @@
 				if (st.h !== h) {
 					return;
 				}
-				st.props = p;
+				// source, author, date from the front matter; the tags as Fundus keeps them (1.2.7.1)
+				st.props = Object.assign({}, p, st.info && st.info.tags ? { tags: st.info.tags.slice() } : {});
 				st.mtime[h.fileId] = p.mtime;
 				render();
 			} catch (e) {
@@ -170,60 +169,13 @@
 			if (!st.props) {
 				return;
 			}
-			if (!isMd(st.h)) {
-				// a PDF, an Office file, a mail: its tags are kept in Fundus (1.2.6.55)
-				const before = new Set((st.props.tags || []).map((t) => t.toLowerCase()));
-				window.FundusTags.used(tags.filter((t) => !before.has(t.toLowerCase())));
-				st.props = Object.assign({}, st.props, { tags });
-				renderChips();
-				saveField('tags', tags);
-				return;
-			}
-			if (o.dirty()) {
-				setStatus(tr('Save your changes in MiniMark first.'), true);
-				return;
-			}
+			// every document's tags are kept in Fundus (1.2.6.55 PDFs, Office files, mails; 1.2.7.1 Markdown files too –
+			// the file is not written, so MiniMark's unsaved changes do not matter)
 			const before = new Set((st.props.tags || []).map((t) => t.toLowerCase()));
 			window.FundusTags.used(tags.filter((t) => !before.has(t.toLowerCase())));   // newly added: recently used
 			st.props = Object.assign({}, st.props, { tags });
 			renderChips();
-			setStatus(tr('Saving …'));
-			st.want = { id: st.h.fileId, tags };
-			clearTimeout(st.timer);
-			st.timer = setTimeout(flush, 300);
-		}
-
-		async function flush() {
-			clearTimeout(st.timer);
-			if (st.saving || !st.want) {
-				return;   // the write under way calls again when it is done
-			}
-			const w = st.want;
-			st.want = null;
-			st.saving = true;
-			try {
-				const p = await o.request('POST', '/api/props/tags', { id: w.id, tags: w.tags, mtime: st.mtime[w.id] || 0 });
-				st.mtime[w.id] = p.mtime;
-				if (st.h && st.h.fileId === w.id && !st.want) {
-					st.props = p;   // as the server wrote them (tidied)
-					renderChips();
-					setStatus('✓ ' + tr('Saved'));
-					st.h.tags = (p.tags || []).slice();
-					touched();
-					o.reload();
-				}
-			} catch (e) {
-				if (st.h && st.h.fileId === w.id) {
-					st.want = null;
-					setStatus(e.message, true);
-					load();   // e.g. changed meanwhile: shows what is there now
-				}
-			} finally {
-				st.saving = false;
-				if (st.want) {
-					flush();
-				}
-			}
+			saveField('tags', tags);
 		}
 
 		function addTyped(text) {
@@ -716,10 +668,8 @@
 				st.info = i;
 				adopt(i);
 				drawInfo();
-				if (!isMd(h)) {
-					st.props = { tags: i.tags || [] };
-					renderChips();
-				}
+				st.props = Object.assign({}, st.props || {}, { tags: i.tags || [] });
+				renderChips();
 				setStatus('✓ ' + tr('Saved'));
 				touched();
 				if (i.same && i.same.n > 0) {
@@ -828,9 +778,6 @@
 			if (document.activeElement && (document.activeElement === inp.sender || document.activeElement === inp.subject)) {
 				document.activeElement.blur();   // a typed value still goes out (change)
 			}
-			if (st.want) {
-				flush();
-			}
 			st.open = false;
 			dlg.hidden = true;
 			hideSug();
@@ -850,9 +797,6 @@
 		}
 
 		function show(h) {
-			if (st.want) {
-				flush();   // the previous file's last change still goes out
-			}
 			close();
 			st.h = h;
 			st.props = null;

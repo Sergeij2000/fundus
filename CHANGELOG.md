@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.2 — 2026-12-19
+
+- Filing binders: senders may be mail addresses or domains, several of them (Jo: invoices FROM the flight school come from info@flugschule-grade.de, those TO it from his own addresses) – a mail by its "From:" line, a document by its head (letterhead); names as before.
+- Tags of every document are kept in Fundus (Jo: "all tags into the database", variant B): Markdown files and clips too. The file is no longer written – its own tags (front matter, a PDF's keywords) still count unless taken away in Fundus, and that stays when the file is read again; tags added in MiniMark join. The properties dialog shows and changes the tags the same way for every document (a PDF's own keywords included).
+
 ## 1.2.7.1 — 2026-12-19
 
 - Filing binders (Jo: "like the old lever arch file with its index tabs" – every user defines his own, instead of the administrator's areas): in the personal settings a tree of binders, tabs and tabs below (five levels). Each node: name, number of documents (a tap shows them in Fundus), rules folded away – words or numbers, senders, folders (one is enough), only these document types, not what already lies in another binder. Nothing is moved; a document may stand in several binders.

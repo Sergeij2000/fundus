@@ -314,6 +314,33 @@ class BinderService {
 	}
 
 	/**
+	 * The entries of $u sent from this address or domain: a mail whose "From:" line has it, a document whose head
+	 * names it (its letterhead). Found through the index first, then read in the stored text. @return array<int,true>
+	 */
+	private function addressSet(string $a, array $u): array {
+		$a = ltrim($a, '@');
+		$full = str_contains($a, '@');
+		$cands = $this->wordSet(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $a) ?? $a, $u);
+		$out = [];
+		if ($cands === []) {
+			return $out;
+		}
+		$re = $full ? '/(?<![\p{L}\p{N}._%+-])' . preg_quote($a, '/') . '(?![\p{L}\p{N}-])/u'
+			: '/[@.]' . preg_quote($a, '/') . '(?![\p{L}\p{N}-])/u';
+		foreach ($this->store->heads(array_keys($cands)) as $f => $head) {
+			if (($u[$f]['kind'] ?? '') === MailService::KIND) {
+				// a mail: only its sender's line
+				if (preg_match('/(?:^|\n)from: ([^\n]*)/u', $head, $m) && preg_match($re, $m[1])) {
+					$out[$f] = true;
+				}
+			} elseif (preg_match($re, $head)) {
+				$out[$f] = true;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * What one level's rules hold among $u: one of its words, senders or folders – and of its types, if it names
 	 * any. null: the level has no rules. @return array<int,true>|null
 	 */
@@ -327,7 +354,14 @@ class BinderService {
 			$set = array_map(fn () => true, $u);
 		} else {
 			$folders = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $rules['folders']);
-			$senders = array_filter(array_map(fn ($x) => mb_strtolower(ltrim($x, '@'), 'UTF-8'), $rules['senders']));
+			// mail addresses and domains ("info@flugschule-grade.de", "@flugschule-grade.de"; 1.2.7.1, Jo: invoices FROM the
+			// flight school come from its address, those TO it from his own) apart from names
+			$addresses = array_values(array_filter(array_map(fn ($x) => mb_strtolower(trim($x), 'UTF-8'), $rules['senders']), fn ($x) => DocTypes::isAddress($x)));
+			$senders = array_filter(array_map(fn ($x) => mb_strtolower(ltrim($x, '@'), 'UTF-8'),
+				array_filter($rules['senders'], fn ($x) => !DocTypes::isAddress(mb_strtolower(trim($x), 'UTF-8')))));
+			foreach ($addresses as $a) {
+				$set += $this->addressSet($a, $u);
+			}
 			if ($folders !== [] || $senders !== []) {
 				foreach ($u as $f => $d) {
 					$p = mb_strtolower($d['path'], 'UTF-8');

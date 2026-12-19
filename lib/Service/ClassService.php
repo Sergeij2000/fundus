@@ -12,9 +12,9 @@ use OCP\IL10N;
 /**
  * An entry's type, area, sender, subject and tags as the user sees and sets them (1.2.6.55, Jo: "change type, area,
  * sender and subject of a document", the properties dialog). What the user sets stays: Fundus' recognition no
- * longer touches that field (IndexStore::HAND_*); "↺" hands it back. Tags: a Markdown file keeps them in its front
- * matter (PropsService); every other entry – PDF, Office file, mail – in Fundus (fundus_class.tags), and they join
- * the entry's tags in the index.
+ * longer touches that field (IndexStore::HAND_*); "↺" hands it back. Tags (1.2.7.1, Jo: all in the database): for
+ * every entry, Markdown files included, kept in Fundus (fundus_class.tags added, .untags taken away) – the file is
+ * never written; its own tags (front matter, PDF keywords) still count unless taken away.
  */
 class ClassService {
 	private const FIELDS = ['doctype' => IndexStore::HAND_TYPE, 'sender' => IndexStore::HAND_SENDER, 'area' => IndexStore::HAND_AREA, 'subject' => IndexStore::HAND_SUBJECT];
@@ -75,7 +75,8 @@ class ClassService {
 		$auto = self::auto($d);
 		$out = ['fileId' => $id, 'md' => self::isMd($d), 'mail' => (string)$d['kind'] === MailService::KIND, 'auto' => $auto,
 			'types' => $list('types'), 'areas' => $list('areas'), 'senders' => $this->senders($uid),
-			'tags' => self::isMd($d) ? null : array_values(array_filter(array_map('trim', explode(',', (string)$row['tags'])))), 'hand' => []];
+			// the entry's tags as they are in the index – the file's own and those set in Fundus (1.2.7.1: for every document)
+			'tags' => array_values(array_filter(array_map('trim', explode(',', (string)$d['tags'])))), 'hand' => []];
 		foreach (self::FIELDS as $k => $bit) {
 			$out[$k] = (string)$row[$k];
 			$out['hand'][$k] = (bool)($hand & $bit);
@@ -118,20 +119,23 @@ class ClassService {
 		$d = $this->doc($uid, $id);
 		$auto = self::auto($d);
 		if ($field === 'tags') {
-			if (self::isMd($d)) {
-				throw new \InvalidArgumentException('tags of a Markdown file: /api/props/tags');
-			}
-			$row = $this->store->classRow($id);
-			$old = (string)($row['tags'] ?? '');
+			// Fundus leads for the tags of every document (1.2.7.1, Jo): the file is not written – a Markdown file's front
+			// matter and a PDF's keywords stay as they are. Kept: the tags added in Fundus (tags) and the file's own ones
+			// taken away (untags); the index holds the file's own without those, with these.
+			$row = $this->store->classRow($id) ?? ['tags' => '', 'untags' => ''];
+			$low = fn (array $l) => array_map(fn ($t) => mb_strtolower(trim($t), 'UTF-8'), $l);
+			$list = fn (string $csv) => array_values(array_filter(array_map('trim', explode(',', $csv))));
+			$oldHand = $list((string)$row['tags']);
+			$fileOwn = array_values(array_merge(
+				array_filter($list((string)$d['tags']), fn ($t) => !in_array(mb_strtolower($t, 'UTF-8'), $low($oldHand), true)),
+				$list((string)($row['untags'] ?? ''))));
 			$tags = ClipMarkdown::tags(array_map(fn ($t) => str_replace(',', ' ', (string)$t), is_array($value) ? array_slice($value, 0, 100) : []));
-			$new = implode(',', $tags);
-			$this->store->setClass($id, ['tags' => $new], [], $auto);
-			// the entry's tags: its file's own (those it had without the old ones set here) and the new ones
-			$oldL = array_map(fn ($t) => mb_strtolower(trim($t), 'UTF-8'), explode(',', $old));
-			$fileOwn = implode(',', array_filter(explode(',', (string)$d['tags']), fn ($t) => !in_array(mb_strtolower(trim($t), 'UTF-8'), $oldL, true)));
-			$this->store->setDocTags($id, IndexStore::mergeTags($fileOwn, $new));
-			PropsService::touchTags($this->config, $uid,
-				array_values(array_filter($tags, fn ($t) => !in_array(mb_strtolower($t, 'UTF-8'), $oldL, true))));
+			$hand = array_values(array_filter($tags, fn ($t) => !in_array(mb_strtolower($t, 'UTF-8'), $low($fileOwn), true)));
+			$untags = array_values(array_filter($fileOwn, fn ($t) => !in_array(mb_strtolower($t, 'UTF-8'), $low($tags), true)));
+			$this->store->setClass($id, ['tags' => implode(',', $hand), 'untags' => implode(',', array_unique($untags))], [], $auto);
+			$this->store->setDocTags($id, implode(',', $tags));
+			$before = $low($list((string)$d['tags']));
+			PropsService::touchTags($this->config, $uid, array_values(array_filter($tags, fn ($t) => !in_array(mb_strtolower($t, 'UTF-8'), $before, true))));
 			$this->store->markChanged();
 			return $this->info($uid, $id);
 		}

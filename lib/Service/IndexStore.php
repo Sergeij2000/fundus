@@ -67,6 +67,9 @@ class IndexStore {
 	 * @param array<string,int> $weights stem => weight
 	 */
 	/** Seconds per step of saving (looked up by occ fundus:index to show where the time goes). */
+	/** Tags taken away in Fundus, read by saveClass() for saveDoc() (1.2.7.1). */
+	private string $lastUntags = '';
+
 	public array $timing = ['terms' => 0.0, 'delete' => 0.0, 'doc' => 0.0, 'postings' => 0.0, 'commit' => 0.0];
 
 	public function saveDoc(array $doc, array $weights): void {
@@ -107,9 +110,12 @@ class IndexStore {
 			])->executeStatement();
 			$this->timing['doc'] += microtime(true) - $t;
 			// what it is and who sent it (1.2.6.37) – what was set by hand stays; tags set in Fundus join the file's own (1.2.6.55)
+			$this->lastUntags = '';
 			$handTags = $this->saveClass($fileId, DocTypes::classify($doc, (string)$doc['content']));
-			if ($handTags !== '') {
-				$this->setDocTags($fileId, self::mergeTags((string)$doc['tags'], $handTags));
+			// the file's own tags without those taken away in Fundus, with those set there (1.2.7.1: Fundus leads for all
+			// documents – a Markdown file's front matter is no longer written)
+			if ($handTags !== '' || $this->lastUntags !== '') {
+				$this->setDocTags($fileId, self::mergeTags(self::withoutTags((string)$doc['tags'], $this->lastUntags), $handTags));
 			}
 
 			$t = microtime(true);
@@ -202,6 +208,27 @@ class IndexStore {
 				}
 				$r->closeCursor();
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The start of these entries' stored texts, lower case (filing binders, 1.2.7.1: a sender's mail address in a
+	 * letter's head or a mail's "From:" line). @return array<int,string>
+	 */
+	public function heads(array $fileIds, int $len = 3000): array {
+		$out = [];
+		foreach (array_chunk(array_values(array_unique(array_map('intval', $fileIds))), self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->selectAlias($qb->createFunction('SUBSTR(' . $qb->getColumnName('content') . ', 1, ' . max(1, $len) . ')'), 'head')
+				->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$h = $row['head'];
+				$out[(int)$row['file_id']] = mb_strtolower(is_resource($h) ? (string)stream_get_contents($h) : (string)$h, 'UTF-8');
+			}
+			$r->closeCursor();
 		}
 		return $out;
 	}
@@ -1580,7 +1607,8 @@ class IndexStore {
 				'area' => $hand & self::HAND_AREA ? (string)$row['area'] : $cls[2],
 			];
 			$subject = $hand & self::HAND_SUBJECT ? (string)$row['subject'] : $cls[3];
-			if ($hand === 0 && (string)$row['tags'] === '' && $new['doctype'] === '' && $new['sender'] === '' && $new['area'] === '' && $subject === '') {
+			$this->lastUntags = (string)($row['untags'] ?? '');
+			if ($hand === 0 && (string)$row['tags'] === '' && $this->lastUntags === '' && $new['doctype'] === '' && $new['sender'] === '' && $new['area'] === '' && $subject === '') {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
 				return '';
@@ -1605,7 +1633,8 @@ class IndexStore {
 	 * Before the updates ran there may be no subject or tags column: those come back ''.
 	 */
 	public function classRow(int $fileId): ?array {
-		foreach ([['doctype', 'sender', 'area', 'manual', 'subject', 'tags'], ['doctype', 'sender', 'area', 'manual']] as $cols) {
+		foreach ([['doctype', 'sender', 'area', 'manual', 'subject', 'tags', 'untags'], ['doctype', 'sender', 'area', 'manual', 'subject', 'tags'],
+			['doctype', 'sender', 'area', 'manual']] as $cols) {
 			try {
 				$qb = $this->db->getQueryBuilder();
 				$qb->select(...$cols)->from('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
@@ -1616,7 +1645,8 @@ class IndexStore {
 					return null;
 				}
 				return ['doctype' => (string)$row['doctype'], 'sender' => (string)$row['sender'], 'area' => (string)($row['area'] ?? ''),
-					'manual' => (int)$row['manual'], 'subject' => (string)($row['subject'] ?? ''), 'tags' => (string)($row['tags'] ?? '')];
+					'manual' => (int)$row['manual'], 'subject' => (string)($row['subject'] ?? ''), 'tags' => (string)($row['tags'] ?? ''),
+					'untags' => (string)($row['untags'] ?? '')];
 			} catch (\Throwable $e) {
 				continue;
 			}
@@ -1645,8 +1675,8 @@ class IndexStore {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_class');
 		foreach ($set as $k => $v) {
-			if ($k === 'tags') {
-				$qb->set('tags', $qb->createNamedParameter(mb_substr((string)$v, 0, 2000)));
+			if ($k === 'tags' || $k === 'untags') {
+				$qb->set($k, $qb->createNamedParameter(mb_substr((string)$v, 0, 2000)));
 				continue;
 			}
 			$qb->set($k, $qb->createNamedParameter(mb_substr((string)$v, 0, $k === 'subject' ? 200 : 255)));
@@ -1733,6 +1763,17 @@ class IndexStore {
 	}
 
 	/** Two comma lists as one, no word twice (any case), the first one's first. */
+	/** Tags of $a without those in $b (case not minded). */
+	public static function withoutTags(string $a, string $b): string {
+		$drop = [];
+		foreach (explode(',', $b) as $t) {
+			if (trim($t) !== '') {
+				$drop[mb_strtolower(trim($t), 'UTF-8')] = true;
+			}
+		}
+		return implode(',', array_filter(array_map('trim', explode(',', $a)), fn ($t) => $t !== '' && !isset($drop[mb_strtolower($t, 'UTF-8')])));
+	}
+
 	public static function mergeTags(string $a, string $b): string {
 		$out = [];
 		foreach (array_merge(explode(',', $a), explode(',', $b)) as $t) {
