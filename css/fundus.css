@@ -1555,6 +1555,40 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-col-askall { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; cursor: pointer; }
 #fundus .fx-col-askall input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary-element, #a08a3c); }
 #fundus .fx-col-choice .fx-col-askbtn { order: 1; }
+
+/* An entry's properties (1.2.6.55): the line under MiniMark's head and the dialog (as the app's, in Nextcloud's look) */
+#fundus #fundus-mm-props-panel.fx-props { padding: 4px 14px 5px; }
+#fundus .fx-props-sum { display: block; width: 100%; min-height: 0; margin: 0; border: 0; background: none; padding: 2px 0; text-align: left; font-size: 13px; font-weight: 600;
+	color: var(--fa-gold, #b8952e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+#fundus .fx-props-sum-empty { color: var(--color-text-maxcontrast, #767676); font-weight: 500; }
+#fundus .fx-doctype-tap { cursor: pointer; }
+#fundus .fx-doctype-tap:hover { text-decoration: underline; }
+#fundus .fx-pd { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); }
+#fundus .fx-pd[hidden] { display: none; }
+#fundus .fx-pd-panel { width: min(560px, calc(100vw - 24px)); max-height: 88vh; overflow-y: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+	padding: 16px 18px 18px; background: var(--color-main-background, #fff); color: var(--color-main-text, #222); border-radius: var(--border-radius-large, 10px);
+	box-shadow: 0 8px 32px rgba(0, 0, 0, .3); }
+#fundus .fx-pd-head { display: flex; align-items: center; gap: 8px; }
+#fundus .fx-pd-title { flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
+#fundus .fx-pd-x { border: 0; background: none; min-height: 0; margin: 0; padding: 0; color: var(--color-text-maxcontrast, #767676); font-size: 24px; line-height: 1; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; }
+#fundus .fx-pd-x:hover { background: var(--color-background-hover, #f2f2f2); }
+#fundus .fx-pd-name { color: var(--color-text-maxcontrast, #767676); font-size: 13px; overflow-wrap: anywhere; margin-top: -4px; }
+#fundus .fx-pd-fields { display: flex; flex-direction: column; gap: 2px; }
+#fundus .fx-pd-fields[hidden], #fundus .fx-pd-row[hidden] { display: none; }
+#fundus .fx-pd .fx-props-row { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+#fundus .fx-pd-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#fundus .fx-pd-select, #fundus .fx-pd-input { flex: 1; min-width: 0; height: 34px; min-height: 0; margin: 0; box-sizing: border-box; }
+#fundus .fx-pd-mark { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; white-space: nowrap; min-width: 76px; }
+#fundus .fx-pd-auto { color: var(--color-text-maxcontrast, #767676); }
+#fundus .fx-pd-hand { color: var(--fa-gold-dark, #8a6d1c); font-weight: 600; }
+#fundus .fx-pd-back { border: 0; background: none; min-height: 0; margin: 0; padding: 0; color: inherit; font-size: 16px; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
+#fundus .fx-pd-back:hover { background: var(--color-background-hover, #f2f2f2); }
+#fundus .fx-pd-same { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--color-primary-element-light, #fbf3dc); }
+#fundus .fx-pd-same[hidden] { display: none; }
+#fundus .fx-pd-q { flex: 1 1 100%; }
+#fundus .fx-pd-yes, #fundus .fx-pd-no { margin: 0; }
+#fundus .fx-pd .fx-props-status { margin: 0 0 0 92px; }
+#fundus .fx-pd-done { align-self: flex-end; margin-top: 4px; }
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }

@@ -503,6 +503,9 @@
 						throw new Error(String(e.message).replace(/^HTTP \d+ – /, ''));
 					}),
 				tr,
+				host: () => $('fundus') || document.body,   // the page's styles hold inside #fundus
+				doneClass: 'primary',
+				yesClass: 'primary',
 				dirty: mmDirty,
 				reload: () => {
 					const f = mmFrame();
@@ -515,6 +518,8 @@
 					}
 				},
 			});
+			// the label on a card opens the same dialog (1.2.6.55)
+			window.FundusPropsOpen = (h) => props.open(h);
 		}
 		// Collect dialog (js/collect.js), same as in the app.
 		const cDlg = $('fundus-collect');

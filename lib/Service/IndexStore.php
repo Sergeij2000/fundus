@@ -106,8 +106,11 @@ class IndexStore {
 				'note' => $qb->createNamedParameter(isset($doc['note']) && $doc['note'] !== null ? mb_substr((string)$doc['note'], 0, 255) : null),
 			])->executeStatement();
 			$this->timing['doc'] += microtime(true) - $t;
-			// what it is and who sent it (1.2.6.37) – a type set by hand stays
-			$this->saveClass($fileId, DocTypes::classify($doc, (string)$doc['content']));
+			// what it is and who sent it (1.2.6.37) – what was set by hand stays; tags set in Fundus join the file's own (1.2.6.55)
+			$handTags = $this->saveClass($fileId, DocTypes::classify($doc, (string)$doc['content']));
+			if ($handTags !== '') {
+				$this->setDocTags($fileId, self::mergeTags((string)$doc['tags'], $handTags));
+			}
 
 			$t = microtime(true);
 			$rows = [];
@@ -1503,41 +1506,141 @@ class IndexStore {
 	 * nothing found is not written (no row = nothing known).
 	 * @param array{0:string,1:string,2?:string} $cls type, sender, area (1.2.6.38)
 	 */
-	public function saveClass(int $fileId, array $cls): void {
-		$cls[2] ??= '';
-		$cls[3] ??= '';   // the subject (1.2.6.45)
+	/** Which fields of an entry's class the user set by hand (fundus_class.manual, 1.2.6.55). */
+	public const HAND_TYPE = 1;
+	public const HAND_SENDER = 2;
+	public const HAND_AREA = 4;
+	public const HAND_SUBJECT = 8;
+
+	/**
+	 * What Fundus recognised for an entry (1.2.6.37; area 1.2.6.38, subject 1.2.6.45): [type, sender, area, subject].
+	 * What the user set by hand stays (1.2.6.55: per field), and so do the tags set in Fundus; the rest follows the
+	 * document. @return string the tags set in Fundus ('' none) – they go into the entry's tags
+	 */
+	public function saveClass(int $fileId, array $cls): string {
+		$cls = [(string)($cls[0] ?? ''), (string)($cls[1] ?? ''), (string)($cls[2] ?? ''), (string)($cls[3] ?? '')];
 		try {
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
-				->andWhere($qb->expr()->eq('manual', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT)));
-			$qb->executeStatement();
-			if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '' && $cls[3] === '') {
-				return;
+			$row = $this->classRow($fileId);
+			if ($row === null) {
+				if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '' && $cls[3] === '') {
+					return '';
+				}
+				$qb = $this->db->getQueryBuilder();
+				$qb->insert('fundus_class')->values([
+					'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
+					'doctype' => $qb->createNamedParameter($cls[0]),
+					'sender' => $qb->createNamedParameter($cls[1]),
+					'area' => $qb->createNamedParameter($cls[2]),
+				])->executeStatement();
+				if ($cls[3] !== '') {
+					$this->saveSubject($fileId, $cls[3]);   // apart: before the update ran there is no column for it
+				}
+				return '';
 			}
-			// a row left: set by hand – it stays (no failing insert: PostgreSQL would end the transaction); only
-			// its subject follows the document
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id')->from('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-			$r = $qb->executeQuery();
-			$kept = $r->fetchOne() !== false;
-			$r->closeCursor();
-			if ($kept) {
-				$this->saveSubject($fileId, $cls[3]);
-				return;
+			$hand = (int)$row['manual'];
+			$new = [
+				'doctype' => $hand & self::HAND_TYPE ? (string)$row['doctype'] : $cls[0],
+				'sender' => $hand & self::HAND_SENDER ? (string)$row['sender'] : $cls[1],
+				'area' => $hand & self::HAND_AREA ? (string)$row['area'] : $cls[2],
+			];
+			$subject = $hand & self::HAND_SUBJECT ? (string)$row['subject'] : $cls[3];
+			if ($hand === 0 && (string)$row['tags'] === '' && $new['doctype'] === '' && $new['sender'] === '' && $new['area'] === '' && $subject === '') {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+				return '';
 			}
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_class')
+				->set('doctype', $qb->createNamedParameter($new['doctype']))
+				->set('sender', $qb->createNamedParameter($new['sender']))
+				->set('area', $qb->createNamedParameter($new['area']))
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+			if (!($hand & self::HAND_SUBJECT)) {
+				$this->saveSubject($fileId, $subject);
+			}
+			return (string)$row['tags'];
+		} catch (\Throwable $e) {
+			return '';   // the table not there yet (before the update ran)
+		}
+	}
+
+	/**
+	 * An entry's class row: doctype, sender, area, subject, manual, tags (strings; manual as given) – null: none.
+	 * Before the updates ran there may be no subject or tags column: those come back ''.
+	 */
+	public function classRow(int $fileId): ?array {
+		foreach ([['doctype', 'sender', 'area', 'manual', 'subject', 'tags'], ['doctype', 'sender', 'area', 'manual']] as $cols) {
+			try {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select(...$cols)->from('fundus_class')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+				$r = $qb->executeQuery();
+				$row = $r->fetch();
+				$r->closeCursor();
+				if ($row === false) {
+					return null;
+				}
+				return ['doctype' => (string)$row['doctype'], 'sender' => (string)$row['sender'], 'area' => (string)($row['area'] ?? ''),
+					'manual' => (int)$row['manual'], 'subject' => (string)($row['subject'] ?? ''), 'tags' => (string)($row['tags'] ?? '')];
+			} catch (\Throwable $e) {
+				continue;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The user's own setting of an entry's class (1.2.6.55): $set field => value ('doctype', 'sender', 'area', 'subject'
+	 * – marked as set by hand – and 'tags'); $reset: fields handed back to recognition ($auto: what it gives now).
+	 */
+	public function setClass(int $fileId, array $set, array $reset = [], array $auto = []): void {
+		$bit = ['doctype' => self::HAND_TYPE, 'sender' => self::HAND_SENDER, 'area' => self::HAND_AREA, 'subject' => self::HAND_SUBJECT];
+		$row = $this->classRow($fileId);
+		if ($row === null) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->insert('fundus_class')->values([
 				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
-				'doctype' => $qb->createNamedParameter($cls[0]),
-				'sender' => $qb->createNamedParameter($cls[1]),
-				'area' => $qb->createNamedParameter($cls[2]),
+				'doctype' => $qb->createNamedParameter((string)($auto['doctype'] ?? '')),
+				'sender' => $qb->createNamedParameter((string)($auto['sender'] ?? '')),
+				'area' => $qb->createNamedParameter((string)($auto['area'] ?? '')),
 			])->executeStatement();
-			if ($cls[3] !== '') {
-				$this->saveSubject($fileId, $cls[3]);   // apart: before the update ran there is no column for it
-			}
-		} catch (\Throwable $e) {
-			// set by hand (manual) – it stays; or the table is not there yet (before the update ran)
+			$row = ['manual' => 0];
 		}
+		$hand = (int)$row['manual'];
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_class');
+		foreach ($set as $k => $v) {
+			if ($k === 'tags') {
+				$qb->set('tags', $qb->createNamedParameter(mb_substr((string)$v, 0, 2000)));
+				continue;
+			}
+			$qb->set($k, $qb->createNamedParameter(mb_substr((string)$v, 0, $k === 'subject' ? 200 : 255)));
+			$hand |= $bit[$k];
+		}
+		foreach ($reset as $k) {
+			$qb->set($k, $qb->createNamedParameter((string)($auto[$k] ?? '')));
+			$hand &= ~$bit[$k];
+		}
+		$qb->set('manual', $qb->createNamedParameter($hand, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	/** The tags of an entry in the index (its file's own and those set in Fundus), as stored. */
+	public function setDocTags(int $fileId, string $tags): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_docs')->set('tags', $qb->createNamedParameter(mb_substr($tags, 0, 2000)))
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	/** Two comma lists as one, no word twice (any case), the first one's first. */
+	public static function mergeTags(string $a, string $b): string {
+		$out = [];
+		foreach (array_merge(explode(',', $a), explode(',', $b)) as $t) {
+			$t = trim($t);
+			if ($t !== '' && !isset($out[mb_strtolower($t, 'UTF-8')])) {
+				$out[mb_strtolower($t, 'UTF-8')] = $t;
+			}
+		}
+		return implode(',', $out);
 	}
 
 	private function saveSubject(int $fileId, string $subject): void {
@@ -1562,7 +1665,7 @@ class IndexStore {
 			$r = null;
 			foreach ($withSubject ? [true, false] : [false] as $sub) {
 				$qb = $this->db->getQueryBuilder();
-				$qb->select(...($sub ? ['file_id', 'doctype', 'sender', 'area', 'subject'] : ['file_id', 'doctype', 'sender', 'area']))->from('fundus_class')
+				$qb->select(...($sub ? ['file_id', 'doctype', 'sender', 'area', 'manual', 'subject'] : ['file_id', 'doctype', 'sender', 'area', 'manual']))->from('fundus_class')
 					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 				try {
 					$r = $qb->executeQuery();
@@ -1576,7 +1679,8 @@ class IndexStore {
 				return $out;
 			}
 			while (($row = $r->fetch()) !== false) {
-				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender'], (string)($row['area'] ?? ''), (string)($row['subject'] ?? '')];
+				// [4]: what was set by hand (1.2.6.55)
+				$out[(int)$row['file_id']] = [(string)$row['doctype'], (string)$row['sender'], (string)($row['area'] ?? ''), (string)($row['subject'] ?? ''), (int)($row['manual'] ?? 0)];
 			}
 			$r->closeCursor();
 		}

@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.55 — 2026-12-19
+
+- Properties of every document (Jo: change type, area, sender and subject; chosen: line + dialog, the card's label as a way in, tags in Fundus, the question about the sender's other documents):
+  - In the viewer, under the head, a line with what the document is ("Rechnung · Hausverwaltung · GALANT · 2 Tags", or "Einordnen …"); it and the tag button (now for PDFs, Office files, texts, Markdown files and mails) open the dialog.
+  - The dialog (the look of "Collect": a sheet on the phone, a panel on wider screens): type and area to choose (the admin's list), sender (with suggestions) and subject to write, tags as chips. Each field shows "automatisch" or "✎ von dir"; set by hand it stays when Fundus recognises the document again, "↺" hands it back. A subject set by hand becomes the card's heading.
+  - After a type or an area: "Auch die 12 anderen Dokumente von Telekom auf „Rechnung“ setzen?" – yes sets them (as by hand) and redraws their cards.
+  - The label on a card opens the same dialog without opening the document; changes redraw the card at once.
+  - Tags of PDFs, Office files and mails are kept in Fundus (the files stay untouched) and join the tags of the index – searchable, in the filter, kept when the file is indexed anew. Markdown files keep theirs in the file as before.
+- Server: ClassService, routes /api/class (GET/POST), /api/class/same; fundus_class.manual per field, new column tags (migration 12655). Server check class_edit.php; browser checks class_dialog.js (app and page), class_viewer.js, class_markdown.js.
+
 ## 1.2.6.54 — 2026-12-18
 
 - German wording (Jo): "Dokumentenart(en)" instead of "Dokumentart(en)" – admin page, progress row, search help.

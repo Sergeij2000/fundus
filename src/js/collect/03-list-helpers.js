@@ -169,6 +169,7 @@
 		// areas (1.2.6.38): what an entry belongs to
 		const AREAS = { property: 'Property management', craft: 'Craftsmen', health: 'Health', aviation: 'Aviation', car: 'Car', tax: 'Taxes', bank: 'Bank' };
 		const DOCS = ['pdf', 'office', 'text'];
+		const cards = new Map();   // file id → the cards showing it (1.2.6.55)
 		const base = (n) => String(n || '').replace(/\.[a-z0-9]{1,5}$/i, '');
 		const norm = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 		// a file name that says nothing about the document ("Scan_0012.pdf", "IMG_4711", "20250301-1234.pdf")
@@ -223,20 +224,87 @@
 			},
 			/**
 			 * Puts the label at the start of the hit's line (meta): type · area · sender – the admin's names where
-			 * given (doctypeName, areaName); nothing for an entry without type and area.
+			 * given (doctypeName, areaName); nothing for an entry without type and area. A tap on it opens the
+			 * properties dialog (1.2.6.55, window.FundusPropsOpen); a change there redraws it and the card's heading.
 			 */
 			mark(meta, h, tr) {
-				const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
-				const area = h && h.area ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '';
-				if (!type && !area) {
+				const draw = () => {
+					const old = meta.querySelector(':scope > .fx-doctype');
+					if (old) {
+						if (old.nextSibling && old.nextSibling.nodeType === 3) {
+							old.nextSibling.remove();
+						}
+						old.remove();
+					}
+					const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
+					const area = h && h.area ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '';
+					if (!type && !area) {
+						return;
+					}
+					const b = document.createElement('span');
+					b.className = 'fx-ocr-badge fx-doctype';
+					b.textContent = [type, area, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
+					if (window.FundusPropsOpen) {
+						b.classList.add('fx-doctype-tap');
+						b.setAttribute('role', 'button');
+						b.tabIndex = 0;
+						b.title = tr('Type, area, sender, subject and tags');
+						const go = (e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							window.FundusPropsOpen(h);
+						};
+						b.addEventListener('click', go);
+						b.addEventListener('keydown', (e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								go(e);
+							}
+						});
+					}
+					meta.insertBefore(document.createTextNode(' '), meta.firstChild);
+					meta.insertBefore(b, meta.firstChild);
+				};
+				draw();
+				if (h && h.fileId) {
+					const list = cards.get(h.fileId) || [];
+					list.push({ meta, h, redraw: () => {
+						draw();
+						const t = meta.parentElement && meta.parentElement.querySelector('.fa-hit-title, .fundus-hit-title');
+						if (t) {
+							t.textContent = this.heading(h, tr);
+						}
+					} });
+					cards.set(h.fileId, list.filter((c) => c.meta.isConnected || c.meta === meta));
+				}
+			},
+			/** An entry's type, area, sender, subject or tags changed (the dialog): every card showing it anew. */
+			changed(h) {
+				if (!h) {
 					return;
 				}
-				const b = document.createElement('span');
-				b.className = 'fx-ocr-badge fx-doctype';
-				b.textContent = [type, area, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
-				meta.insertBefore(document.createTextNode(' '), meta.firstChild);
-				meta.insertBefore(b, meta.firstChild);
+				const list = (cards.get(h.fileId) || []).filter((c) => c.meta.isConnected);
+				cards.set(h.fileId, list);
+				list.forEach((c) => {
+					if (c.h !== h) {
+						['doctype', 'doctypeName', 'area', 'areaName', 'sender', 'title', 'titleFrom', 'tags'].forEach((k) => {
+							c.h[k] = h[k];
+						});
+					}
+					c.redraw();
+				});
 			},
+			/** Other entries changed too ("also the other documents of this sender"): their cards anew. */
+			changedIds(ids, field, value, name) {
+				(ids || []).forEach((id) => {
+					const list = (cards.get(id) || []).filter((c) => c.meta.isConnected);
+					list.forEach((c) => {
+						c.h[field] = value;
+						c.h[field === 'doctype' ? 'doctypeName' : 'areaName'] = name;
+						c.redraw();
+					});
+				});
+			},
+			areaLabel: (id, tr) => (AREAS[id] ? tr(AREAS[id]) : ''),
 		};
 	}());
 

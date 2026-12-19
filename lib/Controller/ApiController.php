@@ -623,6 +623,29 @@ class ApiController extends Controller {
 		return $this->collectCall(fn ($uid) => $this->props->setTags($uid, $id, is_array($tags) ? array_slice($tags, 0, 100) : [], $mtime));
 	}
 
+	/** An entry's type, area, sender, subject and tags for the properties dialog (1.2.6.55). */
+	#[NoAdminRequired]
+	public function getClass(int $id = 0): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->info($uid, $id));
+	}
+
+	/** One field of it set (value) or handed back to recognition (reset). */
+	#[NoAdminRequired]
+	public function setClass(int $id = 0, string $field = ''): JSONResponse {
+		$reset = (bool)$this->request->getParam('reset', false);
+		$value = $this->request->getParam('value', '');
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->set($uid, $id, $field, $reset ? null : $value));
+	}
+
+	/** "Also the other entries of this sender" (type or area). */
+	#[NoAdminRequired]
+	public function setClassSame(int $id = 0, string $field = ''): JSONResponse {
+		return $this->collectCall(function ($uid) use ($id, $field) {
+			$ids = \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->applySame($uid, $id, $field);
+			return ['n' => count($ids), 'ids' => $ids];
+		});
+	}
+
 	/** Whether an entry is pinned (the viewer's pin, when it was not opened from the list). */
 	#[NoAdminRequired]
 	public function getPin(int $id = 0): JSONResponse {

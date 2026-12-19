@@ -1656,6 +1656,52 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fx-col-askall { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 4px; cursor: pointer; }
 .fx-col-askall input { width: 18px; height: 18px; margin: 0; accent-color: var(--fa-gold, #a08a3c); }
 .fx-col-choice .fx-col-askbtn { order: 1; }
+
+/* An entry's properties (1.2.6.55): the line under the viewer's head – what it is, a tap opens the dialog */
+#fa-viewer-props-panel.fx-props { padding: 5px 16px 6px; padding-left: calc(env(safe-area-inset-left, 0px) + 16px); max-height: none; overflow: visible; }
+.fx-props-sum { display: block; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; font: inherit; font-size: 13px; font-weight: 600;
+	color: var(--fa-gold, #b8952e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fx-props-sum-empty { color: var(--fa-sub-2, #8a877f); font-weight: 500; }
+.fx-doctype-tap { cursor: pointer; }
+.fx-doctype-tap:hover { text-decoration: underline; }
+/* the dialog: a sheet from below as "Collect" on a phone, a panel in the middle on a wider screen */
+.fx-pd { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .4); }
+.fx-pd[hidden] { display: none; }
+.fx-pd-panel { width: 100%; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+	padding: 16px 16px calc(var(--fa-bottom, 0px) + 16px); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); border-radius: 22px 22px 0 0; font-size: 15px; }
+@media (min-width: 700px) {
+	.fx-pd { align-items: center; }
+	.fx-pd-panel { width: 560px; border-radius: 18px; padding-bottom: 18px; }
+}
+.fx-pd-head { display: flex; align-items: center; gap: 8px; }
+.fx-pd-title { flex: 1; margin: 0; font-size: 18px; font-weight: 700; }
+.fx-pd-x { border: 0; background: none; color: var(--fa-sub-2, #8a877f); font-size: 26px; line-height: 1; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.fx-pd-x:hover { background: var(--fa-hover, #efe9d6); }
+.fx-pd-name { color: var(--fa-sub-2, #8a877f); font-size: 13px; overflow-wrap: anywhere; margin-top: -4px; }
+.fx-pd-fields { display: flex; flex-direction: column; gap: 2px; }
+.fx-pd-fields[hidden], .fx-pd-row[hidden] { display: none; }
+.fx-pd .fx-props-row { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+.fx-pd .fx-props-row.fx-pd-row:last-of-type { align-items: start; }
+.fx-pd-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fx-pd-select, .fx-pd-input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px;
+	background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); font-size: 16px; padding: 0 10px; }
+.fx-pd-select { appearance: none; -webkit-appearance: none; padding-right: 30px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a08a3c' stroke-width='2'/%3E%3C/svg%3E");
+	background-repeat: no-repeat; background-position: right 12px center; }
+.fx-pd-select:focus-visible, .fx-pd-input:focus-visible { outline: none; border-color: var(--fa-focus, #2f6fdb); box-shadow: 0 0 0 1px var(--fa-focus, #2f6fdb); }
+.fx-pd-mark { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; white-space: nowrap; min-width: 76px; }
+.fx-pd-auto { color: var(--fa-sub-2, #8a877f); }
+.fx-pd-hand { color: var(--fa-gold-dark, #8a6d1c); font-weight: 600; }
+.fx-pd-back { border: 0; background: none; color: inherit; font-size: 17px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+.fx-pd-back:hover { background: var(--fa-hover, #efe9d6); }
+.fx-pd-same { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--fa-chip, #efe9d6); color: var(--fa-chip-ink, #5c4d1f); }
+.fx-pd-same[hidden] { display: none; }
+.fx-pd-q { flex: 1 1 100%; font-size: 14px; }
+.fx-pd-yes, .fx-pd-no { border: 0; border-radius: 10px; padding: 7px 16px; font-size: 15px; cursor: pointer; }
+.fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: #fff; }
+.fx-pd-no { background: var(--fa-surface, #fff); color: var(--fa-ink, #222); }
+.fx-pd .fx-props-status { margin: 0 0 0 92px; }
+.fx-pd-done { margin-top: 4px; }
 /* ---------------------------------------------------------- dark */
 /* Follows the system (iPhone, Mac, Windows): dark when it is set to dark. The light values above stay as
    the fallbacks of these variables; MiniMark in its frame follows the system by itself (#embed=1). */

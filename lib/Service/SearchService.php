@@ -833,7 +833,7 @@ class SearchService {
 				$h['title'] = TitleFilter::useful((string)$h['title']);
 			}
 			if (isset($cls[$h['fileId']])) {
-				[$t, $s, $a, $sub] = $cls[$h['fileId']] + [3 => ''];
+				[$t, $s, $a, $sub, $hand] = $cls[$h['fileId']] + [3 => '', 4 => 0];
 				$h['doctype'] = $t !== '' ? $t : null;
 				$h['sender'] = $s !== '' ? $s : null;
 				$h['area'] = $a !== '' ? $a : null;
@@ -843,7 +843,10 @@ class SearchService {
 				if ($a !== '' && ($l = DocRules::label($rules, 'areas', $a))[1]) {
 					$h['areaName'] = $l[0];
 				}
-				if ($sub !== '' && ($h['title'] ?? null) === null && empty($h['mail'])) {
+				if ($sub !== '' && ($hand & IndexStore::HAND_SUBJECT)) {
+					$h['title'] = $sub;   // a subject the user set comes first (1.2.6.55)
+					$h['titleFrom'] = 'hand';
+				} elseif ($sub !== '' && ($h['title'] ?? null) === null && empty($h['mail'])) {
 					$h['title'] = $sub;
 					$h['titleFrom'] = 'subject';
 				} elseif ($sub !== '' && ($h['type'] ?? '') === 'mail') {

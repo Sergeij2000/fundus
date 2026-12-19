@@ -1023,7 +1023,7 @@
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 
-		// Properties of a Markdown file (js/props.js): button in the viewer's head
+		// Properties of a document (js/props.js, 1.2.6.55 all documents): button in the viewer's head, line below it
 		if (window.FundusProps) {
 			props = window.FundusProps({
 				uid: D.uid || '',
@@ -1032,6 +1032,13 @@
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
 				tr,
 				dirty: viewerDirty,
+				doneClass: 'fa-primary',
+				// the viewer's title follows a subject set in the dialog (1.2.6.55)
+				changed: (h) => {
+					if (viewer.hit === h) {
+						$('fa-viewer-title').textContent = window.FundusDocType ? window.FundusDocType.heading(h, tr) : (h.title || h.name);
+					}
+				},
 				reload: () => {
 					const fr = mmFrame();
 					if (fr && viewer.mode === 'md') {
@@ -1044,6 +1051,10 @@
 					}
 				},
 			});
+		}
+		// the label on a card opens the same dialog (1.2.6.55)
+		if (props) {
+			window.FundusPropsOpen = (h) => props.open(h);
 		}
 		// The black veil while collecting (boot.js, 1.2.0.3) never outlasts a collect dialog that did not
 		// come (1.2.2.4, Jo: on the iPad Fundus+ showed only a black page): after 8 s without the dialog the

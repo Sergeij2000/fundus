@@ -1,23 +1,33 @@
 /**
- * Fundus – the "Properties" panel of a Markdown file in the viewer (used by the app and by the
- * web page alike): source, author and date of its front matter shown, the tags editable as chips,
- * with suggestions from the tags already in use. Every change is written at once.
+ * Fundus – an entry's properties (used by the app and by the web page alike). Since 1.2.6.55 (Jo: change type,
+ * area, sender and subject of a document) for every document – PDF, Office file, text, Markdown file, mail:
  *
- *   o.button   the head's button that opens and closes the panel
- *   o.panel    the (empty) element the panel goes into, below the head
+ *  - a line under the viewer's head with what it is: "Rechnung · Hausverwaltung · GALANT · 2 Tags" (o.panel);
+ *    a tap on it or on the head's tag button (o.button) opens
+ *  - the dialog (the look of "Collect"): type and area to choose, sender and subject to write, the tags as chips
+ *    with suggestions; for a Markdown file also its source, author and date. Every change is written at once. A
+ *    field set by hand stays when Fundus recognises the document again ("✎ by you"); "↺" hands it back. After a
+ *    type or an area: "Also the 12 other documents of Telekom?".
+ *  - the same dialog from the label on a card in the list (FundusDocType.mark → window.FundusPropsOpen).
+ *
+ *   o.button   the head's button (optional)
+ *   o.panel    the (empty) element below the head for the line (optional)
  *   o.request(method, path, data)   Promise of the server's answer (errors: Error with the message)
  *   o.tr(text, vars)
- *   o.dirty()  true while MiniMark holds unsaved changes (then the tags wait)
- *   o.reload() shows the file anew after a change
+ *   o.dirty()  true while MiniMark holds unsaved changes (then a Markdown file's tags wait)
+ *   o.reload() shows the Markdown file anew after its tags changed
+ *   o.host()   where the dialog goes (default: document.body)
+ *   o.changed(h)  after each change (the viewer's title)
+ *   o.doneClass, o.yesClass  the look of the buttons ("fa-primary" in the app, "primary" on the page)
  */
 (function () {
 	'use strict';
 
 	window.FundusProps = function (o) {
 		const tr = o.tr;
-		// want: changes not yet written ({id, tags}); saving: a write under way; mtime: per file, the
-		// change time of the server's last answer (a write is refused if the file changed elsewhere)
-		const st = { h: null, props: null, open: false, all: null, recent: [], sug: [], active: -1, want: null, saving: false, timer: 0, mtime: {} };
+		// h: the entry; props: its tags (and a Markdown file's front matter); info: type, area, sender, subject from
+		// the server; want/saving/timer/mtime: writing a Markdown file's tags (see flush)
+		const st = { h: null, props: null, info: null, open: false, all: null, recent: [], sug: [], active: -1, want: null, saving: false, timer: 0, mtime: {}, done: null };
 
 		if (window.FundusTags) {
 			window.FundusTags.use(o.request, o.uid);
@@ -50,8 +60,6 @@
 		tagBox.append(input, sug, chips);
 		const tagRow = el('div', 'fx-props-row');
 		tagRow.append(el('span', 'fx-props-k', tr('Tags')), tagBox);
-		o.panel.textContent = '';
-		o.panel.append(rows, tagRow, status);
 
 		function setStatus(text, error) {
 			status.textContent = text || '';
@@ -123,12 +131,12 @@
 			chips.hidden = !(p.tags || []).length;
 		}
 
+		/** A Markdown file's front matter (source, author, date, tags) – for the dialog. */
 		async function load() {
 			const h = st.h;
 			if (!st.open || !isMd(h)) {
 				return;
 			}
-			setStatus(tr('Loading …'));
 			try {
 				const p = await o.request('GET', '/api/props?id=' + h.fileId);
 				if (st.h !== h) {
@@ -137,7 +145,6 @@
 				st.props = p;
 				st.mtime[h.fileId] = p.mtime;
 				render();
-				setStatus('');
 			} catch (e) {
 				if (st.h === h) {
 					setStatus(e.message, true);
@@ -159,6 +166,15 @@
 		 */
 		function change(tags) {
 			if (!st.props) {
+				return;
+			}
+			if (!isMd(st.h)) {
+				// a PDF, an Office file, a mail: its tags are kept in Fundus (1.2.6.55)
+				const before = new Set((st.props.tags || []).map((t) => t.toLowerCase()));
+				window.FundusTags.used(tags.filter((t) => !before.has(t.toLowerCase())));
+				st.props = Object.assign({}, st.props, { tags });
+				renderChips();
+				saveField('tags', tags);
 				return;
 			}
 			if (o.dirty()) {
@@ -190,6 +206,8 @@
 					st.props = p;   // as the server wrote them (tidied)
 					renderChips();
 					setStatus('✓ ' + tr('Saved'));
+					st.h.tags = (p.tags || []).slice();
+					touched();
 					o.reload();
 				}
 			} catch (e) {
@@ -332,45 +350,412 @@
 			}
 		}, 150));
 
-		// ---------------------------------------------------------------- open / close
 
-		function setOpen(on) {
-			st.open = on;
-			o.panel.hidden = !on;
-			o.button.classList.toggle('fx-props-open', on);
-			o.button.setAttribute('aria-expanded', on ? 'true' : 'false');
-			if (on) {
-				load();
-			} else {
-				hideSug();
+		// ---------------------------------------------------------------- which entries
+
+		/** Documents and mails have the dialog; pictures, music, videos and folders not. */
+		const documentish = (h) => !!h && !!h.fileId && h.type !== 'folder' && h.type !== 'album'
+			&& (isMd(h) || ['pdf', 'office', 'text', 'mail'].includes(h.type));
+		const DT = () => window.FundusDocType;
+		const typeName = (id) => {
+			const e = st.info && (st.info.types || []).find((x) => x.id === id);
+			return (e && e.name) || (DT() ? DT().label(id, tr) : id);
+		};
+		const areaName = (id) => {
+			const e = st.info && (st.info.areas || []).find((x) => x.id === id);
+			return (e && e.name) || (DT() ? DT().areaLabel(id, tr) : id);
+		};
+
+		// ---------------------------------------------------------------- the line under the head
+
+		function summary() {
+			if (!o.panel) {
+				return;
+			}
+			const h = st.h;
+			o.panel.textContent = '';
+			if (!documentish(h)) {
+				o.panel.hidden = true;
+				return;
+			}
+			const parts = [];
+			if (h.doctype) {
+				parts.push(h.doctypeName || (DT() ? DT().label(h.doctype, tr) : h.doctype));
+			}
+			if (h.area) {
+				parts.push(h.areaName || (DT() ? DT().areaLabel(h.area, tr) : h.area));
+			}
+			if (h.sender && !h.mail) {
+				parts.push(h.sender);
+			}
+			const n = (h.tags || []).length;
+			if (n) {
+				parts.push(n === 1 ? tr('1 tag') : tr('{n} tags', { n }));
+			}
+			const b = el('button', 'fx-props-sum' + (parts.length ? '' : ' fx-props-sum-empty'), parts.length ? parts.join(' · ') : tr('Classify …'));
+			b.type = 'button';
+			b.title = tr('Type, area, sender, subject and tags');
+			b.addEventListener('click', () => openFor(h));
+			o.panel.appendChild(b);
+			o.panel.hidden = false;
+		}
+
+		/** A change reached the entry: the line, the cards showing it and the caller learn of it. */
+		function touched() {
+			summary();
+			if (DT() && DT().changed) {
+				DT().changed(st.h);
+			}
+			if (st.done) {
+				st.done(st.h);
+			}
+			if (o.changed) {
+				o.changed(st.h);
 			}
 		}
 
-		o.button.addEventListener('click', () => setOpen(!st.open));
-		o.button.setAttribute('aria-expanded', 'false');
-		o.panel.hidden = true;
+		// ---------------------------------------------------------------- the dialog
 
-		return {
-			/** A file is shown in the viewer (null: none). Only Markdown files have the panel. */
-			show(h) {
-				if (st.want) {
-					flush();   // the previous file's last change still goes out
+		const dlg = el('div', 'fx-pd');
+		dlg.hidden = true;
+		const panel = el('div', 'fx-pd-panel');
+		panel.setAttribute('role', 'dialog');
+		panel.setAttribute('aria-modal', 'true');
+		const headRow = el('div', 'fx-pd-head');
+		const title = el('h3', 'fx-pd-title', tr('Properties'));
+		const x = el('button', 'fx-pd-x', '×');
+		x.type = 'button';
+		x.setAttribute('aria-label', tr('Close'));
+		headRow.append(title, x);
+		const nameLine = el('div', 'fx-pd-name');
+		const fields = el('div', 'fx-pd-fields');
+		const same = el('div', 'fx-pd-same');
+		same.hidden = true;
+		const done = el('button', 'fx-pd-done ' + (o.doneClass || ''), tr('Done'));
+		done.type = 'button';
+		tagRow.classList.add('fx-pd-row');
+		panel.append(headRow, nameLine, rows, fields, tagRow, same, status, done);
+		dlg.appendChild(panel);
+		dlg.addEventListener('click', (e) => {
+			if (e.target === dlg) {
+				close();
+			}
+		});
+		x.addEventListener('click', close);
+		done.addEventListener('click', close);
+		const onKey = (e) => {
+			if (e.key === 'Escape' && !dlg.hidden && sug.hidden) {
+				e.preventDefault();
+				e.stopPropagation();
+				close();
+			}
+		};
+
+		const sel = {};
+		const inp = {};
+		const mark = {};
+		function fieldRow(key, label, control) {
+			const r = el('div', 'fx-props-row fx-pd-row');
+			const box = el('div', 'fx-pd-ctl');
+			const m = el('span', 'fx-pd-mark');
+			box.append(control, m);
+			r.append(el('span', 'fx-props-k', label), box);
+			fields.appendChild(r);
+			mark[key] = m;
+			return r;
+		}
+		['doctype', 'area'].forEach((k) => {
+			const s = el('select', 'fx-pd-select');
+			s.setAttribute('aria-label', k === 'doctype' ? tr('Type') : tr('Area'));
+			s.addEventListener('change', () => saveField(k, s.value));
+			sel[k] = s;
+			fieldRow(k, k === 'doctype' ? tr('Type') : tr('Area'), s);
+		});
+		const senderList = el('datalist');
+		senderList.id = 'fx-pd-senders-' + Math.random().toString(36).slice(2, 8);
+		['sender', 'subject'].forEach((k) => {
+			const i = el('input', 'fx-props-input fx-pd-input');
+			i.type = 'text';
+			i.autocomplete = 'off';
+			i.enterKeyHint = 'done';
+			i.setAttribute('aria-label', k === 'sender' ? tr('Sender') : tr('Subject'));
+			if (k === 'sender') {
+				i.setAttribute('list', senderList.id);
+			}
+			const commit = () => {
+				const v = i.value.trim();
+				if (st.info && v !== String(st.info[k] || '')) {
+					saveField(k, v);
 				}
-				st.h = h;
-				st.props = null;
-				input.value = '';
-				hideSug();
+			};
+			i.addEventListener('change', commit);
+			i.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					i.blur();
+				}
+			});
+			inp[k] = i;
+			fieldRow(k, k === 'sender' ? tr('Sender') : tr('Subject'), i);
+		});
+		fields.appendChild(senderList);
+
+		function fillSelect(s, list, value, name) {
+			s.textContent = '';
+			const none = el('option', '', tr('– none –'));
+			none.value = '';
+			s.appendChild(none);
+			list.map((e) => ({ id: e.id, label: e.name || name(e.id) }))
+				.sort((a, b) => a.label.localeCompare(b.label))
+				.forEach((e) => {
+					const op = el('option', '', e.label);
+					op.value = e.id;
+					s.appendChild(op);
+				});
+			s.value = value || '';
+		}
+
+		/** The marks beside the fields: "✎ by you" with "↺" to hand it back, or "automatic". */
+		function drawMarks() {
+			const i = st.info;
+			Object.keys(mark).forEach((k) => {
+				const m = mark[k];
+				m.textContent = '';
+				if (i.hand && i.hand[k]) {
+					m.className = 'fx-pd-mark fx-pd-hand';
+					const back = el('button', 'fx-pd-back', '↺');
+					back.type = 'button';
+					const a = i.auto ? i.auto[k] : '';
+					const shown = k === 'doctype' ? (a ? typeName(a) : tr('– none –')) : k === 'area' ? (a ? areaName(a) : tr('– none –')) : (a || tr('– none –'));
+					back.title = tr('Back to what Fundus recognises: {v}', { v: shown });
+					back.setAttribute('aria-label', back.title);
+					back.addEventListener('click', () => saveField(k, null));
+					m.append(el('span', '', '✎ ' + tr('by you')), back);
+				} else {
+					m.className = 'fx-pd-mark fx-pd-auto';
+					m.textContent = tr('automatic');
+					m.title = tr('Recognised by Fundus – changed by you, it stays');
+				}
+			});
+		}
+
+		function drawInfo() {
+			const i = st.info;
+			fillSelect(sel.doctype, i.types || [], i.doctype, (id) => (DT() ? DT().label(id, tr) : id) || id);
+			fillSelect(sel.area, i.areas || [], i.area, (id) => (DT() ? DT().areaLabel(id, tr) : id) || id);
+			inp.sender.value = i.sender || '';
+			inp.subject.value = (i.hand && i.hand.subject) ? (i.subject || '') : '';
+			inp.subject.placeholder = i.subject || i.title || tr('Recognised from the document');
+			senderList.textContent = '';
+			(i.senders || []).slice(0, 300).forEach((s) => {
+				const op = el('option');
+				op.value = s;
+				senderList.appendChild(op);
+			});
+			// mails: their sender is their address – not to be changed here
+			fields.children[2].hidden = !!i.mail;
+			drawMarks();
+		}
+
+		/** The entry as shown in lists and the viewer, after a change on the server. */
+		function adopt(i) {
+			const h = st.h;
+			h.doctype = i.doctype || null;
+			h.doctypeName = i.doctype ? (((i.types || []).find((e) => e.id === i.doctype) || {}).name || undefined) : undefined;
+			h.area = i.area || null;
+			h.areaName = i.area ? (((i.areas || []).find((e) => e.id === i.area) || {}).name || undefined) : undefined;
+			if (!i.mail) {
+				h.sender = i.sender || null;
+			}
+			if (i.hand && i.hand.subject && i.subject) {
+				h.title = i.subject;
+			} else if (h.titleFrom === 'hand' || h.titleFrom === 'subject') {
+				h.title = i.title || i.subject || null;
+				h.titleFrom = i.title ? undefined : 'subject';
+			}
+			if (i.tags) {
+				h.tags = i.tags.slice();
+			}
+		}
+
+		async function saveField(field, value) {
+			const h = st.h;
+			setStatus(tr('Saving …'));
+			same.hidden = true;
+			try {
+				const body = { id: h.fileId, field };
+				if (value === null) {
+					body.reset = 1;
+				} else {
+					body.value = value;
+				}
+				const i = await o.request('POST', '/api/class', body);
+				if (st.h !== h) {
+					return;
+				}
+				st.info = i;
+				adopt(i);
+				drawInfo();
+				if (!isMd(h)) {
+					st.props = { tags: i.tags || [] };
+					renderChips();
+				}
+				setStatus('✓ ' + tr('Saved'));
+				touched();
+				if (i.same && i.same.n > 0) {
+					askSame(i.same);
+				}
+			} catch (e) {
+				if (st.h === h) {
+					setStatus(e.message, true);
+					if (st.info) {
+						drawInfo();   // back to what is stored
+					}
+				}
+			}
+		}
+
+		/** "Also the 12 other documents of Telekom?" after a type or an area (1.2.6.55). */
+		function askSame(s) {
+			same.textContent = '';
+			const v = s.field === 'doctype' ? typeName(s.value) : areaName(s.value);
+			const q = s.field === 'doctype'
+				? (s.n === 1 ? tr('Set the other document of {sender} to “{v}” too?', { sender: s.sender, v })
+					: tr('Set the {n} other documents of {sender} to “{v}” too?', { n: s.n, sender: s.sender, v }))
+				: (s.n === 1 ? tr('Put the other document of {sender} into “{v}” too?', { sender: s.sender, v })
+					: tr('Put the {n} other documents of {sender} into “{v}” too?', { n: s.n, sender: s.sender, v }));
+			const yes = el('button', 'fx-pd-yes ' + (o.yesClass || ''), tr('Yes'));
+			yes.type = 'button';
+			const no = el('button', 'fx-pd-no', tr('No'));
+			no.type = 'button';
+			no.addEventListener('click', () => {
+				same.hidden = true;
+			});
+			yes.addEventListener('click', async () => {
+				yes.disabled = no.disabled = true;
+				try {
+					const r = await o.request('POST', '/api/class/same', { id: st.h.fileId, field: s.field });
+					same.hidden = true;
+					setStatus('✓ ' + (r.n === 1 ? tr('1 more document changed') : tr('{n} more documents changed', { n: r.n })));
+					if (DT() && DT().changedIds) {
+						DT().changedIds(r.ids || [], s.field, s.value, s.field === 'doctype' ? typeName(s.value) : areaName(s.value));
+					}
+				} catch (e) {
+					yes.disabled = no.disabled = false;
+					setStatus(e.message, true);
+				}
+			});
+			same.append(el('span', 'fx-pd-q', q), yes, no);
+			same.hidden = false;
+		}
+
+		async function openFor(h, onDone) {
+			if (!documentish(h)) {
+				return;
+			}
+			if (st.h !== h) {
+				show(h);
+			}
+			st.done = onDone || null;
+			st.open = true;
+			(o.host ? o.host() : document.body).appendChild(dlg);
+			dlg.hidden = false;
+			document.addEventListener('keydown', onKey, true);
+			if (o.button) {
+				o.button.classList.add('fx-props-open');
+				o.button.setAttribute('aria-expanded', 'true');
+			}
+			nameLine.textContent = h.name || '';
+			fields.hidden = true;
+			tagRow.hidden = true;
+			same.hidden = true;
+			rows.textContent = '';
+			setStatus(tr('Loading …'));
+			try {
+				const i = await o.request('GET', '/api/class?id=' + h.fileId);
+				if (st.h !== h || !st.open) {
+					return;
+				}
+				st.info = i;
+				drawInfo();
+				fields.hidden = false;
+				if (isMd(h)) {
+					await load();   // the front matter: source, author, date, tags
+				} else {
+					st.props = { tags: i.tags || [] };
+					render();
+				}
+				tagRow.hidden = false;
 				setStatus('');
-				const md = isMd(h);
-				o.button.hidden = !md;
-				// every document starts with the panel closed
-				st.open = false;
-				o.panel.hidden = true;
+			} catch (e) {
+				if (st.h === h) {
+					setStatus(e.message, true);
+				}
+			}
+		}
+
+		function close() {
+			if (dlg.hidden) {
+				return;
+			}
+			if (document.activeElement && (document.activeElement === inp.sender || document.activeElement === inp.subject)) {
+				document.activeElement.blur();   // a typed value still goes out (change)
+			}
+			if (st.want) {
+				flush();
+			}
+			st.open = false;
+			dlg.hidden = true;
+			hideSug();
+			document.removeEventListener('keydown', onKey, true);
+			if (o.button) {
 				o.button.classList.remove('fx-props-open');
 				o.button.setAttribute('aria-expanded', 'false');
-				rows.textContent = '';
-				chips.textContent = '';
-			},
+			}
+		}
+
+		if (o.button) {
+			o.button.addEventListener('click', () => (st.open ? close() : openFor(st.h)));
+			o.button.setAttribute('aria-expanded', 'false');
+		}
+		if (o.panel) {
+			o.panel.hidden = true;
+		}
+
+		function show(h) {
+			if (st.want) {
+				flush();   // the previous file's last change still goes out
+			}
+			close();
+			st.h = h;
+			st.props = null;
+			st.info = null;
+			input.value = '';
+			hideSug();
+			setStatus('');
+			if (o.button) {
+				o.button.hidden = !documentish(h);
+			}
+			rows.textContent = '';
+			chips.textContent = '';
+			summary();
+			// the page's MiniMark window knows only the file: its class from the server for the line
+			if (h && documentish(h) && h.doctype === undefined && o.panel) {
+				o.request('GET', '/api/class?id=' + h.fileId).then((i) => {
+					if (st.h === h && !st.open) {
+						st.info = i;
+						adopt(i);
+						summary();
+					}
+				}).catch(() => {});
+			}
+		}
+
+		return {
+			/** A file is shown in the viewer (null: none). */
+			show,
+			/** The dialog for an entry (a card's label); onDone(h) after each change. */
+			open: openFor,
 		};
 	};
 })();
