@@ -792,6 +792,7 @@
 			treeBox,
 			msg,
 			op: (what) => call('POST', '', what),
+			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
 			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
 			onDraw: (i) => {
@@ -807,9 +808,17 @@
 			},
 		});
 		const change = editor.change;
+		const editor2 = editor;   // the tree below, set anew after the proposal is taken over
 
 		// ------------------------------------------------ the proposal
 
+		/*
+		 * The proposal as a draft (1.2.7.6, Jo: "make binders and tabs and put what is filed wrongly at the right place
+		 * right away"): the same tree as below – names, rules, "+ Tab", "×", "+ New filing binder" – with a tick for
+		 * what is taken over and the number of documents, counted anew after each change. A tap on the number shows
+		 * the documents (“n in no tab” those only in the binder itself), with what each rule catches; ticked ones
+		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
+		 */
 		async function propose() {
 			propBox.hidden = false;
 			propBox.textContent = '';
@@ -821,66 +830,427 @@
 				propBox.textContent = e.message;
 				return;
 			}
+			const d = { nodes: [], moves: [], counts: {}, loose: {}, docs: null, terms: [], learn: null, open: null, q: '', more: 0 };
+			let num = 0;
+			let newKey = 0;
+			const numOf = {};
+			const keyOf = {};
+			const nid = (k) => {
+				if (!numOf[k]) {
+					numOf[k] = ++num;
+					keyOf[num] = k;
+				}
+				return numOf[k];
+			};
+			items.forEach((it) => d.nodes.push({ key: it.key, parent: it.parent, name: it.name, rules: Object.assign({}, it.rules, { except: it.except || [] }),
+				star: !!it.star, exists: !!it.exists, on: !!it.count && !it.exists }));
+			items.forEach((it) => {
+				d.counts[it.key] = it.count || 0;
+			});
+			const byKey = () => {
+				const m = {};
+				d.nodes.forEach((n) => {
+					m[n.key] = n;
+				});
+				return m;
+			};
+			const under = (k) => {   // the key and all below it
+				const out = [k];
+				for (let i = 0; i < out.length; i++) {
+					d.nodes.forEach((n) => {
+						if (n.parent === out[i]) {
+							out.push(n.key);
+						}
+					});
+				}
+				return out;
+			};
+			const tickUp = (k) => {
+				const m = byKey();
+				for (let n = m[k]; n; n = m[n.parent]) {
+					if (!n.exists) {
+						n.on = true;
+					}
+				}
+			};
+			const pathOf = (k) => {
+				const m = byKey();
+				const parts = [];
+				for (let n = m[k], g = 0; n && g < 8; n = m[n.parent], g++) {
+					parts.unshift(n.name);
+				}
+				return parts;
+			};
+			/** The tree in its order: a node after its parent, tabs in the draft's order. */
+			const ordered = () => {
+				const out = [];
+				const walk = (p, depth) => d.nodes.filter((n) => (n.parent || null) === p).forEach((n) => {
+					out.push([n, depth]);
+					walk(n.key, depth + 1);
+				});
+				walk(null, 1);
+				return out;
+			};
+			const view = () => ({
+				nodes: ordered().map(([n, depth]) => ({ id: nid(n.key), key: n.key, parent: n.parent ? nid(n.parent) : 0, name: n.name, depth,
+					path: pathOf(n.key).join(' › '), rules: Object.assign({}, n.rules, { except: (n.rules.except || []).map(nid) }),
+					count: d.counts[n.key] || 0, star: n.star, fixed: n.exists })),
+				types: info.types, max: info.max || 5,
+			});
+			const send = () => d.nodes.map((n) => ({ key: n.key, parent: n.parent, name: n.name, rules: n.rules }));
+			async function evaluate(learn) {
+				const o = d.open;
+				const r = await call('POST', '/draft', { op: 'eval', draft: send(), moves: d.moves, want: o ? o.key : '', loose: !!(o && o.loose), q: d.q,
+					offset: 0, learn: learn || '' });
+				d.counts = r.counts || {};
+				d.loose = r.loose || {};
+				d.docs = r.docs || null;
+				d.terms = r.terms || [];
+				if (learn) {
+					d.learn = r.learn || null;
+				}
+				return view();
+			}
+			const op = async (what) => {
+				const m = byKey();
+				let extra = {};
+				if (what.op === 'add') {
+					const key = 'n' + (++newKey);
+					const parent = what.parent ? keyOf[what.parent] : null;
+					d.nodes.push({ key, parent, name: what.name || (parent ? t('New tab') : t('New filing binder')), rules: { words: [], senders: [], folders: [], types: [], except: [] },
+						star: false, exists: false, on: true });
+					tickUp(key);
+					extra = { id: nid(key) };
+				} else if (what.op === 'set') {
+					const n = m[keyOf[what.id]];
+					if (what.name) {
+						n.name = what.name;
+					}
+					if (what.rules) {
+						n.rules = Object.assign({}, what.rules, { except: (what.rules.except || []).map((x) => keyOf[x]).filter(Boolean) });
+					}
+				} else if (what.op === 'del') {
+					const gone = new Set(under(keyOf[what.id]));
+					d.nodes = d.nodes.filter((n) => !gone.has(n.key));
+					d.nodes.forEach((n) => {
+						n.rules.except = (n.rules.except || []).filter((x) => !gone.has(x));
+					});
+					d.moves = d.moves.filter((mv) => !gone.has(mv.to) && !gone.has(mv.from));
+					if (d.open && gone.has(d.open.key)) {
+						d.open = null;
+					}
+				}
+				return Object.assign(await evaluate(), extra);
+			};
+
 			propBox.textContent = '';
 			propBox.appendChild(el('h4', '', t('Proposal for your filing')));
-			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now. Ticked are those with documents; ✱ made from your documents (number plates, craftsmen, shops). You can rename, change and remove everything afterwards.')));
-			const list = el('div', 'fundus-bd-plist');
-			const boxes = {};
-			const byKey = {};
-			items.forEach((it) => {
-				byKey[it.key] = it;
-			});
-			items.forEach((it) => {
-				const row = el('div', 'fundus-bd-prow fundus-bd-d' + it.depth + (it.count ? '' : ' fundus-bd-empty'));
-				const id = 'fundus-bd-p-' + items.indexOf(it);
-				const c = el('input', 'checkbox');
+			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now – a tap on it shows them. Ticked is what is taken over; ✱ made from your documents. Rename, add tabs and binders, change rules, move documents that are in the wrong place – nothing is kept before “Take over”.')));
+			const dBox = el('div', 'fundus-bd-tree fundus-bd-draft');
+			const dMsg = el('p', 'fundus-admin-msg');
+			dMsg.setAttribute('aria-live', 'polite');
+			propBox.append(dBox);
+
+			/** The tick in front of each row, “✱”, “already there” and “n in no tab”. */
+			const decorate = (n, head) => {
+				const dn = byKey()[n.key];
+				const c = el('input', 'checkbox fundus-bd-on');
 				c.type = 'checkbox';
-				c.id = id;
-				c.checked = !!it.count && !it.exists;
-				c.disabled = !!it.exists;
-				boxes[it.key] = c;
+				c.id = 'fundus-bdx-on-' + n.id;
+				c.checked = !!dn.on;
+				c.disabled = !!dn.exists;
+				c.setAttribute('aria-label', t('Take over “{name}”', { name: n.name }));
 				c.addEventListener('change', () => {
 					// a tab brings its binder; a binder taken away takes its tabs
 					if (c.checked) {
-						for (let p = byKey[it.parent]; p; p = byKey[p.parent]) {
-							if (boxes[p.key] && !boxes[p.key].disabled) {
-								boxes[p.key].checked = true;
-							}
-						}
+						tickUp(n.key);
 					} else {
-						items.filter((x) => x.key.startsWith(it.key + '.')).forEach((x) => {
-							if (!boxes[x.key].disabled) {
-								boxes[x.key].checked = false;
+						under(n.key).forEach((k) => {
+							const x = byKey()[k];
+							if (!x.exists) {
+								x.on = false;
 							}
 						});
 					}
+					editor.set(view());
 				});
-				const lab = el('label', '', (it.star ? '✱ ' : '') + it.name);
-				lab.htmlFor = id;
-				row.append(c, lab, el('span', 'fundus-bd-pcount', it.exists ? t('already there') : String(it.count)));
-				list.appendChild(row);
+				const lab = el('label', 'fundus-bd-onlab');
+				lab.htmlFor = c.id;
+				lab.appendChild(c);
+				head.insertBefore(lab, head.firstChild);
+				if (n.star) {
+					head.querySelector('.fundus-bd-name').before(el('span', 'fundus-bd-starmark', '✱'));
+				}
+				if (dn.exists) {
+					head.appendChild(el('span', 'fundus-bd-norules', t('already there')));
+				}
+				const cnt = head.querySelector('.fundus-bd-count');
+				cnt.setAttribute('aria-pressed', d.open && d.open.key === n.key && !d.open.loose ? 'true' : 'false');
+				cnt.textContent = Number(cnt.textContent).toLocaleString();
+				const ln = d.loose[n.key];
+				if (ln) {
+					const lb = el('button', 'fundus-bd-loose' + (d.open && d.open.key === n.key && d.open.loose ? ' fundus-bd-on2' : ''), t('{n} in no tab', { n: ln.toLocaleString() }));
+					lb.type = 'button';
+					lb.title = t('Documents only in “{name}” itself, in none of its tabs', { name: n.name });
+					lb.addEventListener('click', () => showDocs2(n, true));
+					cnt.after(lb);
+				}
+			};
+
+			/** Opens or closes a row's documents (all, or those in no tab). */
+			async function showDocs2(n, loose) {
+				const o = d.open;
+				d.open = o && o.key === n.key && !!o.loose === !!loose ? null : { key: n.key, loose: !!loose };
+				d.q = '';
+				d.learn = null;
+				editor.change({ op: 'none' });
+			}
+
+			/** Below the open row: what its rules catch, its documents, moving and taking out. */
+			const after = (n, item) => {
+				if (!d.open || d.open.key !== n.key || !d.docs) {
+					return;
+				}
+				const box = el('div', 'fundus-bd-docs');
+				if (d.terms.length && !d.open.loose) {
+					box.appendChild(el('p', 'fundus-admin-hint fundus-bd-terms', t('What each rule catches among all your documents: {list}',
+						{ list: d.terms.slice(0, 12).map((x) => x.value + ' ' + x.n.toLocaleString()).join(' · ') })));
+				}
+				const qi = el('input', 'fundus-bd-q');
+				qi.type = 'search';
+				qi.placeholder = t('Search in these documents');
+				qi.value = d.q;
+				qi.addEventListener('change', () => {
+					d.q = qi.value.trim();
+					editor.change({ op: 'none' });
+				});
+				box.appendChild(qi);
+				const list = el('div', 'fundus-bd-dlist');
+				const picked = new Set();
+				const head = el('p', 'fundus-bd-dhead');
+				const all = el('input', 'checkbox');
+				all.type = 'checkbox';
+				all.id = 'fundus-bdx-all-' + n.id;
+				const allLab = el('label', '', d.docs.total > d.docs.items.length ? t('{shown} of {n} documents (the newest)', { shown: d.docs.items.length, n: d.docs.total })
+					: t('{n} documents', { n: d.docs.total }));
+				allLab.htmlFor = all.id;
+				head.append(all, allLab);
+				box.appendChild(head);
+				const boxes = [];
+				d.docs.items.forEach((doc) => {
+					const row = el('label', 'fundus-bd-doc');
+					const c = el('input', 'checkbox');
+					c.type = 'checkbox';
+					c.addEventListener('change', () => {
+						if (c.checked) {
+							picked.add(doc.id);
+						} else {
+							picked.delete(doc.id);
+						}
+						bar.hidden = !picked.size;
+					});
+					boxes.push([c, doc.id]);
+					const nm = el('span', 'fundus-bd-dname', doc.name);
+					nm.title = doc.path;
+					const meta = el('span', 'fundus-bd-dmeta', [doc.type, doc.sender, doc.mtime ? new Date(doc.mtime * 1000).toLocaleDateString() : ''].filter(Boolean).join(' · '));
+					row.append(c, nm, meta);
+					list.appendChild(row);
+				});
+				all.addEventListener('change', () => {
+					boxes.forEach(([c, id]) => {
+						c.checked = all.checked;
+						if (all.checked) {
+							picked.add(id);
+						} else {
+							picked.delete(id);
+						}
+					});
+					bar.hidden = !picked.size;
+				});
+				box.appendChild(list);
+				// moving: binder and tab of the draft, or new ones
+				const bar = el('div', 'fundus-bd-mbar');
+				bar.hidden = true;
+				const tops = ordered().filter(([x, depth]) => depth === 1).map(([x]) => x);
+				const selB = el('select', 'fundus-bd-msel');
+				selB.setAttribute('aria-label', t('Filing binder'));
+				const selT = el('select', 'fundus-bd-msel');
+				selT.setAttribute('aria-label', t('Tab'));
+				const newB = el('input', 'fundus-bd-mnew');
+				newB.type = 'text';
+				newB.placeholder = t('Name of the new filing binder');
+				newB.hidden = true;
+				const newT = el('input', 'fundus-bd-mnew');
+				newT.type = 'text';
+				newT.placeholder = t('Name of the new tab');
+				newT.hidden = true;
+				const opt = (sel, v, l) => {
+					const x = el('option', '', l);
+					x.value = v;
+					sel.appendChild(x);
+				};
+				opt(selB, '', t('Choose …'));
+				tops.forEach((x) => opt(selB, x.key, x.name));
+				opt(selB, '+', t('New filing binder …'));
+				const fillTabs = () => {
+					selT.textContent = '';
+					opt(selT, '', t('– no tab –'));
+					if (selB.value && selB.value !== '+') {
+						const below = under(selB.value);
+						ordered().filter(([x]) => x.key !== selB.value && below.includes(x.key))
+							.forEach(([x]) => opt(selT, x.key, pathOf(x.key).slice(1).join(' › ')));
+					}
+					opt(selT, '+', t('New tab …'));
+					newT.hidden = selT.value !== '+';
+				};
+				selB.addEventListener('change', () => {
+					newB.hidden = selB.value !== '+';
+					fillTabs();
+					if (!newB.hidden) {
+						newB.focus();
+					}
+				});
+				selT.addEventListener('change', () => {
+					newT.hidden = selT.value !== '+';
+					if (!newT.hidden) {
+						newT.focus();
+					}
+				});
+				fillTabs();
+				const go = el('button', 'primary', t('Move here'));
+				go.type = 'button';
+				const out = el('button', '', t('Take out'));
+				out.type = 'button';
+				out.title = t('Out of “{name}” – into the inbox', { name: n.name });
+				const lab1 = el('span', 'fundus-bd-mlab', t('Move to'));
+				bar.append(lab1, selB, newB, selT, newT, go, out);
+				box.appendChild(bar);
+				const add = (name, parent) => {
+					const key = 'n' + (++newKey);
+					d.nodes.push({ key, parent, name, rules: { words: [], senders: [], folders: [], types: [], except: [] }, star: false, exists: false, on: true });
+					return key;
+				};
+				go.addEventListener('click', async () => {
+					let target = selB.value;
+					if (!target) {
+						selB.focus();
+						return;
+					}
+					if (target === '+') {
+						if (!newB.value.trim()) {
+							newB.focus();
+							return;
+						}
+						target = add(newB.value.trim(), null);
+					}
+					if (selT.value === '+') {
+						if (!newT.value.trim()) {
+							newT.focus();
+							return;
+						}
+						// "A › B" makes the tabs missing
+						newT.value.split(/\s*›\s*/).filter(Boolean).forEach((part) => {
+							const have = d.nodes.find((x) => x.parent === target && x.name.toLowerCase() === part.toLowerCase());
+							target = have ? have.key : add(part, target);
+						});
+					} else if (selT.value) {
+						target = selT.value;
+					}
+					tickUp(target);
+					picked.forEach((id) => d.moves.push({ id, from: n.key, to: target }));
+					const moved = picked.size;
+					await editor.change({ op: 'none', learn: target });
+					dMsg.textContent = t('{n} moved to “{path}”', { n: moved, path: pathOf(target).join(' › ') });
+				});
+				out.addEventListener('click', async () => {
+					picked.forEach((id) => d.moves.push({ id, from: n.key, to: '' }));
+					const moved = picked.size;
+					await editor.change({ op: 'none' });
+					dMsg.textContent = t('{n} taken out – in the inbox', { n: moved });
+				});
+				// what the documents moved somewhere have in common: as a rule of the draft?
+				if (d.learn) {
+					const L = d.learn;
+					const lb = el('div', 'fundus-bd-learn');
+					const q = L.kind === 'folders' ? t('From now on file everything from the folder {v} in “{path}”?', { v: L.value, path: L.path })
+						: L.kind === 'words' ? t('From now on file everything with “{v}” in “{path}”?', { v: L.value, path: L.path })
+							: t('From now on file everything from {v} in “{path}”?', { v: L.value, path: L.path });
+					const yes = el('button', 'primary', t('Yes'));
+					yes.type = 'button';
+					const no = el('button', '', t('No'));
+					no.type = 'button';
+					yes.addEventListener('click', () => {
+						const tn = byKey()[L.key];
+						if (tn) {
+							tn.rules[L.kind] = (tn.rules[L.kind] || []).concat([L.value]);
+							if ((L.types || []).length && !(tn.rules.types || []).length) {
+								tn.rules.types = L.types;
+							}
+						}
+						d.learn = null;
+						editor.change({ op: 'none' });
+					});
+					no.addEventListener('click', () => {
+						d.learn = null;
+						lb.remove();
+					});
+					lb.append(el('span', '', q), yes, no);
+					box.appendChild(lb);
+				}
+				item.appendChild(box);
+			};
+
+			const editor = window.FundusBinderEditor({
+				t,
+				treeBox: dBox,
+				msg: dMsg,
+				idPrefix: 'fundus-bdx-',
+				busyText: t('Counting …'),
+				doneText: '',
+				noConfirm: true,
+				countTitle: t('Show these documents'),
+				op: (what) => (what.op === 'none' ? evaluate(what.learn) : op(what)),
+				show: (n) => showDocs2(n, false),
+				decorate,
+				after,
 			});
-			propBox.appendChild(list);
+			const addB = el('button', '', t('New filing binder'));
+			addB.type = 'button';
+			addB.addEventListener('click', () => editor.change({ op: 'add', parent: 0, name: '' }, (r) => {
+				editor.focusNew(r.id);
+			}));
 			const go = el('button', 'primary', t('Take over'));
 			go.type = 'button';
 			const no = el('button', '', t('Cancel'));
 			no.type = 'button';
 			no.addEventListener('click', () => {
+				if (d.moves.length && !window.confirm(t('Discard the proposal with your changes?'))) {
+					return;
+				}
 				propBox.hidden = true;
 				propBox.textContent = '';
 			});
-			go.addEventListener('click', () => {
-				const keys = items.filter((it) => boxes[it.key].checked && !it.exists).map((it) => it.key);
+			go.addEventListener('click', async () => {
+				const keys = [...new Set(d.nodes.filter((n) => n.on && !n.exists).map((n) => n.key)
+					.concat(d.moves.map((m) => m.to).filter(Boolean)))];   // where documents were moved to (there already: kept)
 				go.disabled = true;
-				change({ op: 'adopt', keys }, (r) => {
+				msg.textContent = t('Saving …');
+				try {
+					const r = await call('POST', '/draft', { op: 'adopt', draft: send(), moves: d.moves, keys });
 					propBox.hidden = true;
 					propBox.textContent = '';
+					editor2.set(r);
 					msg.textContent = t('{n} filing binders and tabs made', { n: r.n || 0 });
-				});
+				} catch (e) {
+					go.disabled = false;
+					msg.textContent = e.message;
+				}
 			});
-			const row = el('p', 'fundus-admin-row');
-			row.append(go, no);
-			propBox.appendChild(row);
+			const row = el('p', 'fundus-admin-row fundus-bd-dactions');
+			row.append(addB, go, no);
+			propBox.append(row, dMsg);
+			editor.set(view());
+			editor.change({ op: 'none' });
 			propBox.scrollIntoView({ block: 'nearest' });
 		}
 

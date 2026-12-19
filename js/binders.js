@@ -5,7 +5,9 @@
  *   FundusBinderEditor(o)  o.treeBox, o.msg, o.t, o.op(what) → Promise(info): add {parent, name}, set {id, name |
  *                          rules | star}, del {id}; o.show(node) (the count, personal page), o.stars (the template:
  *                          the ✱ choice), o.template (the questions), o.empty (text without binders), o.onDraw(info),
- *                          o.editTypes() (a link beside the document types: the admin page's list, 1.2.7.5)
+ *                          o.editTypes() (a link beside the document types: the admin page's list, 1.2.7.5);
+ *                          the proposal as a draft (1.2.7.6): o.idPrefix, o.busyText / o.doneText, o.noConfirm,
+ *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -15,6 +17,7 @@
 		const t = o.t;
 		const treeBox = o.treeBox;
 		const msg = o.msg;
+		const idp = o.idPrefix || 'fundus-bd-';
 		const el = (tag, cls, text) => {
 			const n = document.createElement(tag);
 			if (cls) {
@@ -32,7 +35,7 @@
 		let focusAfter = 0;       // a new node: its name field gets the cursor
 
 		async function change(what, done) {
-			msg.textContent = t('Saving …');
+			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
 			try {
 				const r = await o.op(what);
 				if (what.op === 'reset') {
@@ -43,7 +46,7 @@
 					done(r);
 				}
 				draw();
-				msg.textContent = t('Saved');
+				msg.textContent = o.doneText !== undefined ? o.doneText : t('Saved');
 			} catch (e) {
 				msg.textContent = e.message;
 				draw();
@@ -116,7 +119,7 @@
 			types.appendChild(el('span', '', t('Only these document types (none ticked: all)')));
 			const tl = el('div', 'fundus-bd-checks');
 			info.types.forEach((ty) => {
-				const id = 'fundus-bd-t-' + n.id + '-' + ty.id;
+				const id = idp + 't-' + n.id + '-' + ty.id;
 				const c = el('input', 'checkbox');
 				c.type = 'checkbox';
 				c.id = id;
@@ -160,7 +163,7 @@
 				ex.appendChild(el('span', '', t('Not what already lies in')));
 				const el2 = el('div', 'fundus-bd-checks');
 				tops.forEach((x) => {
-					const id = 'fundus-bd-x-' + n.id + '-' + x.id;
+					const id = idp + 'x-' + n.id + '-' + x.id;
 					const c = el('input', 'checkbox');
 					c.type = 'checkbox';
 					c.id = id;
@@ -198,6 +201,7 @@
 			name.type = 'text';
 			name.value = n.name;
 			name.setAttribute('aria-label', n.depth === 1 ? t('Name of the filing binder') : t('Name of the tab'));
+			name.readOnly = !!n.fixed;
 			name.addEventListener('change', () => {
 				const v = name.value.trim();
 				if (v && v !== n.name) {
@@ -214,12 +218,13 @@
 			});
 			const rules = n.rules || {};
 			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length);
+			fold.style.visibility = n.fixed ? 'hidden' : '';   // keeps its place: the names stay in line
 			head.append(fold, name);
 			if (o.show) {
 				// how many documents it holds; a tap shows them in Fundus
 				const count = el('button', 'fundus-bd-count', String(n.count || 0));
 				count.type = 'button';
-				count.title = t('Show its documents in Fundus');
+				count.title = o.countTitle || t('Show its documents in Fundus');
 				count.addEventListener('click', () => o.show(n));
 				head.appendChild(count);
 			}
@@ -248,15 +253,22 @@
 				const q = o.template ? (below ? t('Remove “{name}” with its {n} tabs from the template?', { name: n.name, n: below }) : t('Remove “{name}” from the template?', { name: n.name }))
 					: below ? t('Remove “{name}” with its {n} tabs? Your documents stay where they are.', { name: n.name, n: below })
 						: t('Remove “{name}”? Your documents stay where they are.', { name: n.name });
-				if (window.confirm(q)) {
+				if (o.noConfirm || window.confirm(q)) {
 					open.delete(n.id);
 					change({ op: 'del', id: n.id });
 				}
 			});
+			del.hidden = !!n.fixed;
 			head.appendChild(del);
+			if (o.decorate) {
+				o.decorate(n, head);
+			}
 			item.appendChild(head);
-			if (open.has(n.id)) {
+			if (open.has(n.id) && !n.fixed) {
 				item.appendChild(rulesOf(n));
+			}
+			if (o.after) {
+				o.after(n, item);
 			}
 			return item;
 		}

@@ -683,6 +683,27 @@ class ApiController extends Controller {
 		});
 	}
 
+	/**
+	 * The proposal as a draft (1.2.7.6): op eval – counts, a row's documents (want, loose, q, offset), a learned rule
+	 * (learn); op adopt – the draft taken over (keys: the rows ticked). draft and moves as BinderService::draftNodes().
+	 */
+	#[NoAdminRequired]
+	public function binderDraft(string $op = 'eval', string $want = '', bool $loose = false, string $q = '', int $offset = 0, string $learn = ''): JSONResponse {
+		$draft = $this->request->getParam('draft', []);
+		$moves = $this->request->getParam('moves', []);
+		$keys = $this->request->getParam('keys', []);
+		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $learn, $draft, $moves, $keys) {
+			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			$draft = is_array($draft) ? $draft : [];
+			$moves = is_array($moves) ? $moves : [];
+			if ($op === 'adopt') {
+				$n = $b->adoptDraft($uid, $draft, $moves, is_array($keys) ? array_slice($keys, 0, 2000) : []);
+				return $b->info($uid) + ['n' => $n];
+			}
+			return $b->draftEval($uid, $draft, $moves, $want, $loose, $q, $offset, $learn);
+		});
+	}
+
 	/** Fundus' proposal for the user's filing, measured on his documents (1.2.7.1). */
 	#[NoAdminRequired]
 	public function getBinderProposal(): JSONResponse {

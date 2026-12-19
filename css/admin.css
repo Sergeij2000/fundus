@@ -225,3 +225,28 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-fold-arrow { display: inline-block; width: 1em; }
 .fundus-fold-count { font-weight: normal; color: var(--color-text-maxcontrast); }
 .fundus-bd-typelink { margin-top: 6px; align-self: flex-start; }
+/* the proposal as a draft (1.2.7.6): ticks, documents of a row, moving */
+.fundus-bd-draft { margin: 6px 0; }
+.fundus-bd-onlab { display: inline-flex; align-items: center; min-width: 28px; min-height: 34px; cursor: pointer; }
+.fundus-bd-onlab input { margin: 0 !important; }
+.fundus-bd-starmark { color: var(--color-text-maxcontrast); }
+.fundus-bd-loose { font-size: .9em; }
+.fundus-bd-loose.fundus-bd-on2, .fundus-bd-count[aria-pressed="true"] { outline: 2px solid var(--color-primary-element, #0082c9); }
+.fundus-bd-docs { margin: 6px 0 10px 36px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px);
+	background: var(--color-background-hover, rgba(0, 0, 0, .03)); display: flex; flex-direction: column; gap: 6px; }
+.fundus-bd-terms { margin: 0 !important; }
+.fundus-bd-q { width: min(420px, 100%); margin: 0 !important; }
+.fundus-bd-dhead { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.fundus-bd-dlist { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
+.fundus-bd-doc { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 32px; cursor: pointer;
+	border-bottom: 1px solid var(--color-border, #eee); }
+.fundus-bd-doc input { margin: 0 !important; }
+.fundus-bd-dname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fundus-bd-dmeta { font-size: .85em; color: var(--color-text-maxcontrast); white-space: nowrap; }
+.fundus-bd-mbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
+.fundus-bd-mbar[hidden] { display: none; }
+.fundus-bd-msel { min-width: 180px; margin: 0 !important; }
+.fundus-bd-mnew { min-width: 180px; margin: 0 !important; }
+.fundus-bd-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--color-primary-element-light, rgba(0, 130, 201, .1)); }
+.fundus-bd-dactions { margin-top: 8px; }
+.fundus-bd-dactions { display: flex; flex-wrap: wrap; gap: 8px; }

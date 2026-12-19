@@ -893,6 +893,260 @@ class BinderService {
 
 	// ------------------------------------------------------------------ one document, by hand
 
+
+	// ------------------------------------------------------------------ the proposal as a draft (1.2.7.6)
+
+	/**
+	 * The draft the user edits before taking it over (Jo: "make binders and tabs, put what is filed wrongly at the
+	 * right place right away"): binders and tabs with their rules, keyed by text (the proposal's keys, "n1" … for new
+	 * ones); documents moved or taken out by hand.
+	 *   draft: list of {key, parent (key|null), name, rules {words, senders, folders, types, except (keys)}}
+	 *   moves: list of {id (file), from (key), to (key | '' = taken out)} – in this order
+	 * @return array{0:array<int,array>,1:array<string,int>,2:array<int,array<int,int>>} nodes as nodes() (negative ids),
+	 *         key => id, the marks as handOf()
+	 */
+	private function draftNodes(array $draft, array $moves): array {
+		$idOf = [];
+		$next = -1;
+		foreach (array_slice($draft, 0, 2000) as $d) {
+			$k = (string)($d['key'] ?? '');
+			if ($k !== '' && !isset($idOf[$k])) {
+				$idOf[$k] = $next--;
+			}
+		}
+		$nodes = [];
+		foreach ($draft as $d) {
+			$k = (string)($d['key'] ?? '');
+			if (!isset($idOf[$k]) || isset($nodes[$idOf[$k]])) {
+				continue;
+			}
+			$r = is_array($d['rules'] ?? null) ? $d['rules'] : [];
+			$ex = array_values(array_filter(array_map(fn ($x) => $idOf[(string)$x] ?? 0, is_array($r['except'] ?? null) ? $r['except'] : [])));
+			unset($r['except']);
+			$rules = self::cleanRules($r);
+			$rules['except'] = $ex;
+			$id = $idOf[$k];
+			$nodes[$id] = ['id' => $id, 'parent' => $idOf[(string)($d['parent'] ?? '')] ?? 0, 'name' => trim((string)($d['name'] ?? '')) ?: '…', 'rules' => $rules];
+		}
+		foreach (array_keys($nodes) as $id) {
+			$path = [];
+			for ($m = $nodes[$id], $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
+				array_unshift($path, $m['name']);
+			}
+			$nodes[$id]['path'] = $path;
+			$nodes[$id]['depth'] = count($path);
+		}
+		$top = function (int $id) use ($nodes): int {
+			for ($g = 0; ($nodes[$id]['parent'] ?? 0) !== 0 && $g <= self::MAX_DEPTH + 2; $g++) {
+				$id = $nodes[$id]['parent'];
+			}
+			return $id;
+		};
+		$hand = [];
+		foreach (array_slice($moves, 0, 5000) as $mv) {
+			$f = (int)($mv['id'] ?? 0);
+			$from = $idOf[(string)($mv['from'] ?? '')] ?? 0;
+			$to = $idOf[(string)($mv['to'] ?? '')] ?? 0;
+			if ($f <= 0 || ($from === 0 && $to === 0)) {
+				continue;
+			}
+			if ($from !== 0) {
+				// moved into another binder: out of the whole old one; within the same binder: out of the old tab
+				$out = $to !== 0 && isset($nodes[$from]) && isset($nodes[$to]) && $top($from) !== $top($to) ? $top($from) : $from;
+				$hand[$f][$out] = -1;
+			}
+			if ($to !== 0) {
+				$hand[$f][$to] = 1;
+			}
+		}
+		return [$nodes, $idOf, $hand];
+	}
+
+	/**
+	 * The draft measured on the user's documents, nothing kept: per key how many it holds and, for a node with tabs,
+	 * how many of them lie in none of its tabs (loose). $want: a key whose documents are wanted (loose: only those in
+	 * no tab; q: in name, folder or sender; at most 100, newest first) with what each of its own rules catches.
+	 * $learn: a key – what the documents moved there by hand have in common (the question "From now on …?").
+	 */
+	public function draftEval(string $uid, array $draft, array $moves, string $want = '', bool $loose = false, string $q = '', int $offset = 0,
+		string $learn = ''): array {
+		[$nodes, $idOf, $hand] = $this->draftNodes($draft, $moves);
+		$u = $this->universe($uid);
+		$hand = array_intersect_key($hand, $u);
+		$sets = $this->evaluate($nodes, $u, $hand);
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n['id'];
+		}
+		$looseOf = function (int $id) use ($sets, $kids): array {
+			$s = $sets[$id] ?? [];
+			foreach ($kids[$id] ?? [] as $c) {
+				$s = array_diff_key($s, $sets[$c] ?? []);
+			}
+			return $s;
+		};
+		$counts = [];
+		$looseN = [];
+		foreach ($idOf as $k => $id) {
+			$counts[$k] = count($sets[$id] ?? []);
+			if (isset($kids[$id])) {
+				$looseN[$k] = count($looseOf($id));
+			}
+		}
+		$out = ['counts' => $counts, 'loose' => $looseN];
+		if ($want !== '' && isset($idOf[$want])) {
+			$id = $idOf[$want];
+			$set = $loose ? $looseOf($id) : ($sets[$id] ?? []);
+			$out['docs'] = $this->docRows($u, array_keys($set), $q, $offset);
+			// what each of its own rules catches among all documents (the rule that brings too much shows)
+			$terms = [];
+			$r = $nodes[$id]['rules'];
+			foreach (['words', 'senders', 'folders'] as $k) {
+				foreach ($r[$k] as $v) {
+					$one = self::cleanRules([$k => [$v], 'types' => $r['types']]);
+					$terms[] = ['kind' => $k, 'value' => $v, 'n' => count($this->levelSet($one, $u) ?? [])];
+				}
+			}
+			usort($terms, fn ($a, $b) => $b['n'] <=> $a['n']);
+			$out['terms'] = $terms;
+		}
+		if ($learn !== '' && isset($idOf[$learn])) {
+			$id = $idOf[$learn];
+			$put = array_keys(array_filter($hand, fn ($m) => ($m[$id] ?? 0) === 1));
+			$best = $this->learnFrom($uid, $put, $nodes[$id]['rules'], null);
+			$out['learn'] = $best === null ? null : ['key' => $learn, 'path' => implode(' › ', $nodes[$id]['path'])] + $best;
+		}
+		return $out;
+	}
+
+	/** The documents of a list as rows for the draft: newest first, filtered by q. @return array{total:int,items:list<array>} */
+	private function docRows(array $u, array $ids, string $q, int $offset): array {
+		$q = mb_strtolower(trim($q), 'UTF-8');
+		if ($q !== '') {
+			$ids = array_values(array_filter($ids, fn ($f) => str_contains(mb_strtolower($u[$f]['path'] . "\n" . $u[$f]['sender'] . "\n" . $u[$f]['note'], 'UTF-8'), $q)));
+		}
+		$mt = [];
+		foreach (array_chunk($ids, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'mtime', 'title')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$mt[(int)$row['file_id']] = [(int)$row['mtime'], (string)($row['title'] ?? '')];
+			}
+			$r->closeCursor();
+		}
+		usort($ids, fn ($a, $b) => ($mt[$b][0] ?? 0) <=> ($mt[$a][0] ?? 0) ?: $b <=> $a);
+		$rules = DocRules::current();
+		$items = [];
+		foreach (array_slice($ids, max(0, $offset), 100) as $f) {
+			$d = $u[$f];
+			$type = '';
+			if ($d['doctype'] !== '') {
+				$l = DocRules::label($rules, 'types', $d['doctype']);
+				$type = $l[1] ? $l[0] : $this->l->t($l[0]);
+			}
+			$name = basename($d['path']);
+			$items[] = ['id' => $f, 'name' => $d['kind'] === MailService::KIND ? (($mt[$f][1] ?? '') ?: $name) : $name, 'path' => $d['path'],
+				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0];
+		}
+		return ['total' => count($ids), 'items' => $items];
+	}
+
+	/**
+	 * The draft taken over: the chosen binders and tabs (a tab brings the binders above it; those there already –
+	 * same way of names – are kept and filled below), their rules and "not what lies in …", then the documents moved
+	 * or taken out by hand as marks. @return how many binders and tabs were made
+	 */
+	public function adoptDraft(string $uid, array $draft, array $moves, array $keys): int {
+		$byKey = [];
+		foreach ($draft as $d) {
+			$byKey[(string)($d['key'] ?? '')] = $d;
+		}
+		$want = [];
+		foreach (array_map('strval', $keys) as $k) {
+			for ($p = $byKey[$k] ?? null, $g = 0; $p !== null && $g <= self::MAX_DEPTH + 2; $p = $byKey[(string)($p['parent'] ?? '')] ?? null, $g++) {
+				$want[(string)$p['key']] = true;
+			}
+		}
+		$existing = [];
+		foreach ($this->nodes($uid) as $n) {
+			$existing[mb_strtolower(implode('/', $n['path']), 'UTF-8')] = $n['id'];
+		}
+		$pathOf = [];
+		$realOf = [];
+		$made = 0;
+		$todo = [];
+		// parents before their tabs: in the draft's order, a node waits until its parent is there
+		$left = array_values(array_filter($draft, fn ($d) => isset($want[(string)($d['key'] ?? '')])));
+		for ($round = 0; $left !== [] && $round <= self::MAX_DEPTH + 2; $round++) {
+			$later = [];
+			foreach ($left as $d) {
+				$k = (string)$d['key'];
+				$pk = (string)($d['parent'] ?? '');
+				if ($pk !== '' && !isset($realOf[$pk])) {
+					$later[] = $d;
+					continue;
+				}
+				$name = trim(preg_replace('/\s+/u', ' ', (string)($d['name'] ?? '')) ?? '');
+				if ($name === '') {
+					continue;
+				}
+				$pathOf[$k] = ($pk !== '' ? $pathOf[$pk] . '/' : '') . $name;
+				$have = $existing[mb_strtolower($pathOf[$k], 'UTF-8')] ?? null;
+				if ($have !== null) {
+					$realOf[$k] = $have;
+					continue;
+				}
+				$id = $this->add($uid, $pk === '' ? 0 : $realOf[$pk], $name);
+				$realOf[$k] = $id;
+				$made++;
+				$r = is_array($d['rules'] ?? null) ? $d['rules'] : [];
+				$ex = is_array($r['except'] ?? null) ? $r['except'] : [];
+				unset($r['except']);
+				$this->set($uid, $id, null, $r);
+				if ($ex !== []) {
+					$todo[$id] = $ex;
+				}
+			}
+			$left = $later;
+		}
+		// "not what lies in" a binder not taken over now but there already (same way of names)
+		$fullPath = function (string $k) use ($byKey): string {
+			$parts = [];
+			for ($p = $byKey[$k] ?? null, $g = 0; $p !== null && $g <= self::MAX_DEPTH + 2; $p = $byKey[(string)($p['parent'] ?? '')] ?? null, $g++) {
+				array_unshift($parts, trim(preg_replace('/\s+/u', ' ', (string)($p['name'] ?? '')) ?? ''));
+			}
+			return mb_strtolower(implode('/', $parts), 'UTF-8');
+		};
+		foreach ($todo as $id => $exKeys) {
+			$ids = array_values(array_filter(array_map(fn ($k) => $realOf[(string)$k] ?? $existing[$fullPath((string)$k)] ?? 0, $exKeys)));
+			if ($ids !== []) {
+				$r = $this->nodes($uid)[$id]['rules'];
+				$r['except'] = $ids;
+				$this->set($uid, $id, null, $r);
+			}
+		}
+		// the documents moved by hand: the draft's marks on the binders made (or there already)
+		[, $idOf, $hand] = $this->draftNodes($draft, $moves);
+		$keyOf = array_flip($idOf);
+		$mine = $hand === [] ? [] : $this->universe($uid);   // the user's own documents only
+		foreach ($hand as $f => $marks) {
+			if (!isset($mine[$f])) {
+				continue;   // not the user's own
+			}
+			foreach ($marks as $nid => $mode) {
+				$real = $realOf[$keyOf[$nid] ?? ''] ?? 0;
+				if ($real > 0) {
+					$this->unmark($uid, $f, $real);
+					$this->mark($uid, $f, $real, $mode);
+				}
+			}
+		}
+		unset($this->nodesOf[$uid]);
+		return $made;
+	}
+
 	/** The entry's path as the user sees it, or an error when the user may not see it. */
 	private function seen(string $uid, int $id): string {
 		$d = $this->store->docs([$id])[$id] ?? null;
@@ -1107,6 +1361,16 @@ class BinderService {
 				$hand[] = $f;
 			}
 		}
+		$best = $this->learnFrom($uid, $hand, $nodes[$node]['rules'], $node);
+		return $best === null ? null : ['node' => $node, 'path' => implode(' › ', $nodes[$node]['path'])] + $best;
+	}
+
+	/**
+	 * What these documents put somewhere by hand have in common that would make a rule (1.2.7.3; for the draft too,
+	 * 1.2.7.6): a sender's address or domain, a sender, a number, a folder – shared by 80 % of them and catching the
+	 * fewest others. $node: the binder whose "no" answers count (null: none). @return [kind, value, types, key, more]|null
+	 */
+	private function learnFrom(string $uid, array $hand, array $rules, ?int $node): ?array {
 		if (count($hand) < BinderTemplate::MIN_STAR) {
 			return null;
 		}
@@ -1153,7 +1417,6 @@ class BinderService {
 				$add('folders', $dir, $f);
 			}
 		}
-		$rules = $nodes[$node]['rules'];
 		$have = [];
 		foreach (['senders', 'words', 'folders'] as $k) {
 			foreach ($rules[$k] as $v) {
@@ -1163,7 +1426,7 @@ class BinderService {
 		$all = null;
 		$best = null;
 		foreach ($cand as $key => [$kind, $value, $docs]) {
-			if (count($docs) < $need || isset($have[$key]) || $this->declined($uid, $node, $key)) {
+			if (count($docs) < $need || isset($have[$key]) || ($node !== null && $this->declined($uid, $node, $key))) {
 				continue;
 			}
 			$all ??= $this->universe($uid);
@@ -1179,7 +1442,7 @@ class BinderService {
 			return null;
 		}
 		$types = array_values(array_unique(array_filter(array_map(fn ($f) => $u[$f]['doctype'] ?? '', $hand))));
-		return ['node' => $node, 'path' => implode(' › ', $nodes[$node]['path']), 'kind' => $best['kind'], 'value' => $best['value'],
+		return ['kind' => $best['kind'], 'value' => $best['value'],
 			'types' => count($types) === 1 && count(array_filter($hand, fn ($f) => ($u[$f]['doctype'] ?? '') === $types[0])) === count($hand) ? $types : [],
 			'key' => $best['key'], 'more' => $best['more']];
 	}

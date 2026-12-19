@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.6 — 2026-12-19
+
+- The proposal is a draft (Jo: "make binders and tabs and put what is filed wrongly at the right place right away"): the same tree as below – rename, "+ Tab", "New filing binder", rules, "×" – with a tick for what is taken over; the numbers are counted anew after each change. Nothing is kept before "Take over".
+- A tap on a number shows its documents (newest first, with a search); "n in no tab" shows those only in the binder itself. Ticked ones are moved to another binder or tab – a new one too ("A › B" makes the tabs) – or taken out into the inbox; on taking over they become filed by hand. Moved to a binder from another one, they leave the old binder entirely.
+- Three documents or more moved to the same place: "From now on file everything from … there?" – yes adds the rule to the draft.
+- The open row shows what each of its rules catches among all documents, so a word that brings too much shows (Jo: 7,680 documents in "Health").
+- Private template: "Health" without "Praxis", "Diagnose", "Therapie", "Rezept"; "Prescriptions" by "Kassenrezept", "E-Rezept", "Verordnung" … instead of "Rezept" (cooking recipes). A template stored before keeps its words until "Reset to" chooses the set anew.
+
 ## 1.2.7.5 — 2026-12-19
 
 - Admin page: the document types sit right below the template of the filing binders, in one section "Filing: template and document types", folded away ("▸ Document types (20)") as they are rarely changed. "Edit document types …" in a binder's rules opens the list and goes there; a change to the types shows at once in the rules above.

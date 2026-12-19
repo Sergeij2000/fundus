@@ -29,11 +29,13 @@ final class BinderTemplate {
 		$t = fn (string $key, string $name, array $rules = [], array $tabs = [], string $star = '', array $except = []) =>
 			['key' => $key, 'name' => $name, 'rules' => $rules, 'tabs' => $tabs, 'star' => $star, 'except' => $except];
 		return [
-			$t('health', 'Health', ['words' => ['Arzt', 'Ärztin', 'Praxis', 'Klinik', 'Krankenhaus', 'Patient', 'Patientin', 'Diagnose', 'Befund',
-				'Apotheke', 'Therapie', 'Rezept', 'Zahnarzt']], [
+			// 1.2.7.6: no words of everyday or technical texts ("Praxis", "Diagnose", "Therapie", "Rezept" – Jo: 7,680
+			// documents in "Health", cooking recipes in "Prescriptions")
+			$t('health', 'Health', ['words' => ['Arzt', 'Ärztin', 'Arztpraxis', 'Zahnarztpraxis', 'Klinik', 'Krankenhaus', 'Patient', 'Patientin',
+				'Befund', 'Apotheke', 'Zahnarzt', 'Physiotherapie', 'Heilpraktiker']], [
 				$t('health.letters', "Doctor's letters", ['types' => ['medical']]),
 				$t('health.lab', 'Lab reports', ['types' => ['lab']]),
-				$t('health.rx', 'Prescriptions', ['words' => ['Rezept', 'Verordnung', 'Arzneimittel']]),
+				$t('health.rx', 'Prescriptions', ['words' => ['Kassenrezept', 'Privatrezept', 'E-Rezept', 'Verordnung', 'Arzneimittel', 'Pharmazentralnummer']]),
 				$t('health.invoices', "Doctor's invoices", ['types' => ['invoice']]),
 			]),
 			$t('insurance', 'Insurances', ['words' => ['Versicherungsschein', 'Versicherungsnummer', 'Versicherungsnehmer', 'Police', 'Policennummer',
