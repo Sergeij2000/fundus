@@ -103,6 +103,8 @@ final class BinderTemplate {
 				$t('offices.notices', 'Notices', ['types' => ['notice']], [], '', ['tax']),
 			]),
 			$t('hobby', 'Hobby and clubs', ['words' => ['Verein', 'Mitgliedsbeitrag', 'Mitgliedschaft', 'Vereinsbeitrag', 'Mitgliedsnummer', 'Jahresbeitrag']]),
+			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; tabs by folder, made by hand
+			$t('photos', 'Photos', ['media' => 'images']),
 		];
 	}
 
@@ -307,6 +309,11 @@ final class BinderTemplate {
 		foreach ($nodes as $n) {
 			$kids[$n['parent']][] = $n;
 		}
+		// alphabetical on the admin page (1.2.7.9, Jo), binders and tabs, as in the users' trees
+		foreach ($kids as &$list) {
+			usort($list, fn ($a, $b) => BinderService::nameCmp($a['name'], $b['name']));
+		}
+		unset($list);
 		$order = [];
 		$walk = function (string $parent, array $path) use (&$walk, &$order, $kids): void {
 			foreach ($kids[$parent] ?? [] as $n) {
@@ -500,13 +507,14 @@ final class BinderTemplate {
 		$b = $nodes[$byKey[$to]];
 		$ra = $a['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
 		$rb = $b['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
-		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [];
+		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [] && ($r['media'] ?? '') === '';
 		$r = $empty($rb) ? $ra : ($empty($ra) ? $rb : $rb);
 		if (!$empty($ra) && !$empty($rb)) {
 			foreach (['words', 'senders', 'folders'] as $k) {
 				$r[$k] = array_values(array_unique(array_merge($rb[$k], $ra[$k])));
 			}
 			$r['types'] = $ra['types'] !== [] && $rb['types'] !== [] ? array_values(array_unique(array_merge($rb['types'], $ra['types']))) : [];
+			$r['media'] = ($ra['media'] ?? '') !== '' ? $ra['media'] : ($rb['media'] ?? '');
 		}
 		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$key, $to]));
 		$nodes[$byKey[$to]]['rules'] = $r;

@@ -916,7 +916,7 @@
 				const m = byKey();
 				const A = m[from];
 				const B = m[into];
-				const empty = (r) => !['words', 'senders', 'folders', 'types'].some((k) => (r[k] || []).length);
+				const empty = (r) => !['words', 'senders', 'folders', 'types'].some((k) => (r[k] || []).length) && r.media !== 'images';
 				if (empty(B.rules)) {
 					B.rules = Object.assign({}, A.rules);
 				} else if (!empty(A.rules)) {
@@ -924,6 +924,7 @@
 						B.rules[k] = [...new Set((B.rules[k] || []).concat(A.rules[k] || []))];
 					});
 					B.rules.types = (A.rules.types || []).length && (B.rules.types || []).length ? [...new Set(B.rules.types.concat(A.rules.types))] : [];
+					B.rules.media = A.rules.media || B.rules.media || '';
 				}
 				B.rules.except = [...new Set((B.rules.except || []).concat(A.rules.except || []))].filter((k) => k !== from && k !== into);
 				B.star = B.star || A.star;

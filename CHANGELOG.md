@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.9 — 2026-12-19
+
+- Private template: a binder "Photos" with the image files themselves (Jo). A rule mark "Image files (photos) belong here" (in a binder's rules): only such a binder and its tabs take pictures – no other binder does, whatever words are in a picture; the inbox does not count them. Tabs below "Photos" by folder (e.g. /Photos/2024).
+- Admin page: the template's binders and tabs in alphabetical order, as in a German index (Ä with A, Ö with O, Ü with U); the users' trees sort the same way.
+
 ## 1.2.7.8 — 2026-12-19
 
 - "Reset filing …" on the personal page (Jo: to make the sorting better he starts again and again): asks with the numbers (binders, tabs, documents filed or taken out by hand), then removes the whole filing – binders, tabs, marks by hand, declined questions, the ones used lately – and opens the proposal. The files are not touched; other users' filing neither.

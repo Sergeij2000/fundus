@@ -140,6 +140,19 @@
 			box.appendChild(field(t('Senders'), (r.senders || []).join('; '), o.template ? t('Company names or mail addresses (@domain.de), separated by ; – {own}: the company’s own addresses')
 				: t('Company names or mail addresses (@domain.de), separated by ;'), (v) => save({ senders: split(v) })));
 			box.appendChild(field(t('Folders'), (r.folders || []).join('; '), t('e.g. /House/Craftsmen'), (v) => save({ folders: split(v) }), false, true));
+			// pictures (1.2.7.9): this binder (and its tabs) takes image files – no other one does
+			const mw = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-media');
+			const mc = el('input', 'checkbox');
+			mc.type = 'checkbox';
+			mc.id = idp + 'm-' + n.id;
+			mc.checked = r.media === 'images';
+			mc.addEventListener('change', () => save({ media: mc.checked ? 'images' : '' }));
+			const ml = el('label', '', t('Image files (photos) belong here – with the folders above only those from these folders'));
+			ml.htmlFor = mc.id;
+			const mspan = el('span', 'fundus-bd-check');
+			mspan.append(mc, ml);
+			mw.appendChild(mspan);
+			box.appendChild(mw);
 			// only these document types
 			const types = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-types');
 			types.appendChild(el('span', '', t('Only these document types (none ticked: all)')));
@@ -358,7 +371,7 @@
 				}
 			});
 			const rules = n.rules || {};
-			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length);
+			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length) || rules.media === 'images';
 			fold.style.visibility = n.fixed ? 'hidden' : '';   // keeps its place: the names stay in line
 			head.append(fold, name);
 			if (o.show) {

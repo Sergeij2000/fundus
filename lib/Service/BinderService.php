@@ -67,7 +67,7 @@ class BinderService {
 		} catch (\Throwable $e) {
 			// the table not there yet (before the update ran)
 		}
-		uasort($rows, fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
+		uasort($rows, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
 		// depth and way down; a node whose parent is gone hangs at the top
 		$path = function (int $id, int $guard = 0) use (&$path, &$rows): array {
 			$n = $rows[$id];
@@ -138,6 +138,12 @@ class BinderService {
 		return $this->l->t($s);
 	}
 
+	/** Names in alphabetical order as in a German index: Ä with A, Ö with O, Ü with U, ß as ss, digits by value (1.2.7.9). */
+	public static function nameCmp(string $a, string $b): int {
+		$k = fn (string $x) => strtr(mb_strtolower($x, 'UTF-8'), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'à' => 'a']);
+		return strnatcasecmp($k($a), $k($b)) ?: strcmp($a, $b);
+	}
+
 	/** Lists of short texts, as the editor sends them; types only known ones, folders as "/a/b". */
 	public static function cleanRules(array $r): array {
 		$out = [];
@@ -162,6 +168,9 @@ class BinderService {
 			}
 			$out[$k] = array_slice(array_values($vals), 0, 100);
 		}
+		// pictures (1.2.7.9, Jo: a binder "Photos" with the image files themselves): only a node marked so – or one
+		// below it – takes images; everywhere else they stay out
+		$out['media'] = ($r['media'] ?? '') === 'images' ? 'images' : '';
 		// not what lies in these binders (ids; 1.2.7.1: the vehicles hold no insurance papers – those are in "Insurance")
 		$out['except'] = array_values(array_unique(array_filter(array_map('intval', is_array($r['except'] ?? null) ? $r['except'] : []))));
 		return $out;
@@ -294,7 +303,7 @@ class BinderService {
 		}
 		$ra = $a['rules'];
 		$rb = $b['rules'];
-		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [];
+		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [] && ($r['media'] ?? '') === '';
 		if ($empty($rb)) {
 			$r = $ra;
 		} elseif ($empty($ra)) {
@@ -306,6 +315,7 @@ class BinderService {
 			}
 			// both only some types: both sets; one of them all types: all
 			$r['types'] = $ra['types'] !== [] && $rb['types'] !== [] ? array_values(array_unique(array_merge($rb['types'], $ra['types']))) : [];
+			$r['media'] = ($ra['media'] ?? '') !== '' ? $ra['media'] : ($rb['media'] ?? '');
 		}
 		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$id, $into]));
 		$this->set($uid, $into, null, $r);
@@ -454,7 +464,8 @@ class BinderService {
 				->andWhere($qb->expr()->orX(
 					$qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)),
 					$qb->expr()->like('mimetype', $qb->createNamedParameter('application/%')),
-					$qb->expr()->like('mimetype', $qb->createNamedParameter('text/%'))));
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('text/%')),
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('image/%'))));   // pictures since 1.2.7.9: only for "Photos"
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
 				$docs[(int)$row['file_id']] = $row;
@@ -468,7 +479,8 @@ class BinderService {
 			}
 			$c = $cls[$f] ?? ['', ''];
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
-				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? '')];
+				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
+				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/')];
 		}
 		return $out;
 	}
@@ -524,8 +536,12 @@ class BinderService {
 	 */
 	private function levelSet(array $rules, array $u): ?array {
 		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [];
-		if (!$ident && $rules['types'] === []) {
+		$images = ($rules['media'] ?? '') === 'images';
+		if (!$ident && $rules['types'] === [] && !$images) {
 			return null;
+		}
+		if ($images && !$ident && $rules['types'] === []) {
+			return array_map(fn () => true, array_filter($u, fn ($d) => $d['image']));   // all pictures
 		}
 		$set = [];
 		if (!$ident) {
@@ -565,6 +581,9 @@ class BinderService {
 		if ($rules['types'] !== []) {
 			$set = array_filter($set, fn ($f) => in_array($u[$f]['doctype'] ?? '', $rules['types'], true), ARRAY_FILTER_USE_KEY);
 		}
+		if ($images) {
+			$set = array_filter($set, fn ($f) => $u[$f]['image'], ARRAY_FILTER_USE_KEY);
+		}
 		return $set;
 	}
 
@@ -594,7 +613,13 @@ class BinderService {
 					$set = $set === null ? $l : array_intersect_key($set, $l);
 				}
 			}
-			$auto[$id] = $set ?? [];
+			$set ??= [];
+			// pictures only where a node on the way down takes them (1.2.7.9)
+			$pics = false;
+			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				$pics = $pics || ($m['rules']['media'] ?? '') === 'images';
+			}
+			$auto[$id] = $pics ? $set : array_filter($set, fn ($f) => !$u[$f]['image'], ARRAY_FILTER_USE_KEY);
 		}
 		// "not what lies in …": the other binder's own entries by its rules, without its exceptions (no chains)
 		$kids = [];
