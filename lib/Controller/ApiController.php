@@ -678,6 +678,10 @@ class ApiController extends Controller {
 				$b->move($uid, $id, $parent);
 			} elseif ($op === 'merge') {
 				$b->merge($uid, $id, (int)$this->request->getParam('into', 0));
+			} elseif ($op === 'resetinfo') {
+				return $b->resetInfo($uid);
+			} elseif ($op === 'reset') {
+				$extra['gone'] = $b->resetAll($uid);
 			} elseif ($op === 'terms') {
 				return ['terms' => $b->terms($uid, $id)];
 			} elseif ($op === 'adopt') {

@@ -1325,7 +1325,12 @@
         "“{a}” onto “{b}”:": "„{a}“ auf „{b}“:",
         "Drop here: a filing binder of its own": "Hier ablegen: ein eigener Ablageordner",
         "Not into itself or one of its own tabs.": "Nicht in sich selbst oder eines seiner Register.",
-        "“{name}” is there already – merge them instead.": "„{name}“ gibt es dort schon – stattdessen zusammenlegen."
+        "“{name}” is there already – merge them instead.": "„{name}“ gibt es dort schon – stattdessen zusammenlegen.",
+        "Reset filing …": "Ablage zurücksetzen …",
+        "Removes all your filing binders and tabs and what you filed by hand – your files stay untouched. Then the proposal opens.": "Entfernt alle deine Ablageordner und Register und alles von Hand Eingeordnete – deine Dateien bleiben unberührt. Danach öffnet sich der Vorschlag.",
+        "No filing binders yet – nothing to reset.": "Noch keine Ablageordner – nichts zurückzusetzen.",
+        "Reset your whole filing? {b} filing binders, {r} tabs and {h} documents filed or taken out by hand are removed. Your files stay untouched.": "Deine ganze Ablage zurücksetzen? {b} Ablageordner, {r} Register und {h} von Hand eingeordnete oder herausgenommene Dokumente werden entfernt. Deine Dateien bleiben unberührt.",
+        "Filing reset.": "Ablage zurückgesetzt."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

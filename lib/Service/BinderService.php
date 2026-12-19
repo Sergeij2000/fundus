@@ -370,6 +370,37 @@ class BinderService {
 		return $out;
 	}
 
+	/** What "Reset filing" would take away (1.2.7.8): binders, tabs, documents filed or taken out by hand. */
+	public function resetInfo(string $uid): array {
+		$nodes = $this->nodes($uid);
+		$hand = 0;
+		foreach ($this->handOf($uid) as $marks) {
+			$hand += count($marks);
+		}
+		return ['binders' => count(array_filter($nodes, fn ($n) => $n['parent'] === 0)), 'tabs' => count(array_filter($nodes, fn ($n) => $n['parent'] !== 0)),
+			'hand' => $hand];
+	}
+
+	/**
+	 * The user's whole filing gone (1.2.7.8, Jo: "back to the start, again and again, to make the sorting better"):
+	 * binders, tabs, what was filed or taken out by hand, the declined questions, the ones used lately. The files
+	 * themselves are not touched. @return what went (as resetInfo)
+	 */
+	public function resetAll(string $uid): array {
+		$info = $this->resetInfo($uid);
+		foreach (['fundus_binder_doc', 'fundus_binder'] as $table) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($table)->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
+		}
+		$c = $this->config();
+		if ($c) {
+			$c->deleteUserValue($uid, 'fundus', 'binder_recent');
+			$c->deleteUserValue($uid, 'fundus', 'binder_declined');
+		}
+		unset($this->recentMem[$uid], $this->recentMem['declined:' . $uid], $this->nodesOf[$uid]);
+		return $info;
+	}
+
 	// ------------------------------------------------------------------ which documents
 
 	/** Term ids per token of a binder's word ("B-VF533" → its one token; "Kfz Steuer" → two, both needed). */

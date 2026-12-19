@@ -1312,6 +1312,36 @@
 			editor.focusNew(r.id);
 		}));
 		document.getElementById('fundus-bd-propose').addEventListener('click', propose);
+		// back to the start (1.2.7.8, Jo: to make the sorting better he starts again and again): asked first, then the proposal
+		const resetBtn = document.getElementById('fundus-bd-reset');
+		if (resetBtn) {
+			resetBtn.addEventListener('click', async () => {
+				let n;
+				try {
+					n = await call('POST', '', { op: 'resetinfo' });
+				} catch (e) {
+					msg.textContent = e.message;
+					return;
+				}
+				if (!n.binders && !n.tabs) {
+					msg.textContent = t('No filing binders yet – nothing to reset.');
+					return;
+				}
+				if (!window.confirm(t('Reset your whole filing? {b} filing binders, {r} tabs and {h} documents filed or taken out by hand are removed. Your files stay untouched.',
+					{ b: n.binders, r: n.tabs, h: n.hand }))) {
+					return;
+				}
+				await change({ op: 'reset' }, () => {
+					propBox.hidden = true;
+					propBox.textContent = '';
+				});
+				msg.textContent = t('Filing reset.');
+				const pb = document.getElementById('fundus-bd-propose');
+				if (pb && !pb.disabled) {
+					propose();
+				}
+			});
+		}
 		(async () => {
 			msg.textContent = t('Loading …');
 			try {

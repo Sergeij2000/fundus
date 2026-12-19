@@ -24,6 +24,7 @@ $o = $_['ocr'];
 		<p class="fundus-admin-row fundus-bd-actions">
 			<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
 			<button type="button" id="fundus-bd-propose"<?php if (empty($_['template'])) { ?> disabled<?php } ?>><?php p($l->t('Proposals …')); ?></button>
+			<button type="button" id="fundus-bd-reset" title="<?php p($l->t('Removes all your filing binders and tabs and what you filed by hand – your files stay untouched. Then the proposal opens.')); ?>"><?php p($l->t('Reset filing …')); ?></button>
 			<span id="fundus-bd-inbox" class="fundus-bd-inbox"></span>
 		</p>
 		<p id="fundus-bd-msg" class="fundus-admin-msg" aria-live="polite"></p>

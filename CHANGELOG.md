@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.8 — 2026-12-19
+
+- "Reset filing …" on the personal page (Jo: to make the sorting better he starts again and again): asks with the numbers (binders, tabs, documents filed or taken out by hand), then removes the whole filing – binders, tabs, marks by hand, declined questions, the ones used lately – and opens the proposal. The files are not touched; other users' filing neither.
+
 ## 1.2.7.7 — 2026-12-19
 
 - Moving binders and tabs (Jo: "2019nCoV-Lage-AG" from "Craftsmen" into "COVID19"): "⇄ Move to …" in every row lists the other binders and tabs (with a search) – "Into it" makes it a tab there, "Merge" lets it go up in the other one (rules, tabs, documents filed by hand), or "To the top". With all below it; at most five levels, not into itself. On a Mac also by dragging the grip ⠿ onto another row (then: into it or merge) or below the tree (a binder of its own). The same in the tree, in the proposal's draft and in the admin's template.
