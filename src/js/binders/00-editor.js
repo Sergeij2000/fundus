@@ -8,7 +8,9 @@
  *                          the ✱ choice), o.template (the questions), o.empty (text without binders), o.onDraw(info),
  *                          o.editTypes() (a link beside the document types: the admin page's list, 1.2.7.5);
  *                          the proposal as a draft (1.2.7.6): o.idPrefix, o.busyText / o.doneText, o.noConfirm,
- *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown
+ *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
+ *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
+ *                          on a Mac; o.terms(node) → Promise(list): what each rule catches, shown with the rules
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -34,12 +36,18 @@
 		let info = { nodes: [], types: [], max: 5 };
 		const open = new Set();   // nodes whose rules are unfolded
 		let focusAfter = 0;       // a new node: its name field gets the cursor
+		let moving = 0;           // the node whose "Move to …" list is open (1.2.7.7)
+		let dropped = null;       // dragged onto another: {id, target} – the question "into / merge"
+		let dragId = 0;
+		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
+		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
 
 		async function change(what, done) {
+			treeBox.classList.remove('fundus-bd-dragging');
 			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
 			try {
 				const r = await o.op(what);
-				if (what.op === 'reset') {
+				if (what.op === 'reset' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
 					open.clear();   // the numbers belong to the old tree
 				}
 				info = r;
@@ -110,6 +118,24 @@
 			const r = n.rules || {};
 			const save = (patch) => change({ op: 'set', id: n.id, rules: Object.assign({}, r, patch) });
 			const box = el('div', 'fundus-dr-row fundus-bd-rules');
+			// what each rule catches among all documents (1.2.7.7): the word that brings too much shows
+			if (o.terms && ['words', 'senders', 'folders'].some((k) => (r[k] || []).length)) {
+				const tp = el('p', 'fundus-admin-hint fundus-dr-wide fundus-bd-terms');
+				const key = n.id + ':' + JSON.stringify(r);
+				if (termsOf[n.id] && termsOf[n.id].key === key) {
+					tp.textContent = termsOf[n.id].list.length ? t('What each rule catches among all your documents: {list}',
+						{ list: termsOf[n.id].list.slice(0, 12).map((x) => x.value + ' ' + Number(x.n).toLocaleString()).join(' · ') }) : '';
+				} else {
+					tp.textContent = t('Counting …');
+					o.terms(n).then((list) => {
+						termsOf[n.id] = { key, list: list || [] };
+						draw();
+					}).catch(() => {
+						tp.textContent = '';
+					});
+				}
+				box.appendChild(tp);
+			}
 			box.appendChild(el('p', 'fundus-admin-hint fundus-dr-wide', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.')));
 			box.appendChild(field(t('Words or numbers'), (r.words || []).join('; '), t('e.g. B-VF533; Kfz-Steuer – separated by ;'), (v) => save({ words: split(v) }), true));
 			box.appendChild(field(t('Senders'), (r.senders || []).join('; '), o.template ? t('Company names or mail addresses (@domain.de), separated by ; – {own}: the company’s own addresses')
@@ -182,6 +208,121 @@
 			return box;
 		}
 
+		const byId = (id) => info.nodes.find((x) => x.id === id);
+		/** A node and all below it (ids). */
+		const below = (id) => {
+			const out = [id];
+			for (let i = 0; i < out.length; i++) {
+				info.nodes.forEach((x) => {
+					if (x.parent === out[i]) {
+						out.push(x.id);
+					}
+				});
+			}
+			return out;
+		};
+		/** How many levels a node with its tabs takes. */
+		const height = (id) => 1 + Math.max(0, ...info.nodes.filter((x) => x.parent === id).map((x) => height(x.id)));
+		const fitsInto = (n, target) => (target ? target.depth : 0) + height(n.id) <= info.max;
+		const fitsMerge = (n, target) => target.depth + height(n.id) - 1 <= info.max;
+
+		/** The list "Move to …": the top, every other binder and tab – into it or merged with it. */
+		function moveBox(n) {
+			const box = el('div', 'fundus-bd-movebox');
+			box.appendChild(el('p', 'fundus-bd-movehead', t('Move “{name}” with all below it to:', { name: n.name })));
+			const q = el('input', 'fundus-bd-q');
+			q.type = 'search';
+			q.placeholder = t('Search binders and tabs');
+			box.appendChild(q);
+			const list = el('div', 'fundus-bd-mlist');
+			const not = below(n.id);
+			const rows = [];   // [row, what the search looks in]
+			if (n.depth > 1) {
+				const r = el('div', 'fundus-bd-mrow');
+				const b = el('button', '', t('To the top – a filing binder of its own'));
+				b.type = 'button';
+				b.addEventListener('click', () => {
+					moving = 0;
+					change({ op: 'move', id: n.id, parent: 0 });
+				});
+				r.appendChild(b);
+				list.appendChild(r);
+				rows.push([r, b.textContent.toLowerCase()]);
+			}
+			info.nodes.filter((x) => !not.includes(x.id)).forEach((x) => {
+				const r = el('div', 'fundus-bd-mrow fundus-bd-d' + x.depth);
+				r.appendChild(el('span', 'fundus-bd-mpath', x.path));
+				const into = el('button', '', t('Into it'));
+				into.type = 'button';
+				into.disabled = x.id === n.parent || !fitsInto(n, x);
+				into.title = x.id === n.parent ? t('It is there already') : !fitsInto(n, x) ? t('At most {n} levels.', { n: info.max }) : t('“{a}” becomes a tab of “{b}”', { a: n.name, b: x.name });
+				into.addEventListener('click', () => {
+					moving = 0;
+					change({ op: 'move', id: n.id, parent: x.id });
+				});
+				const merge = el('button', '', t('Merge'));
+				merge.type = 'button';
+				merge.disabled = !fitsMerge(n, x) || !!x.fixed;
+				merge.title = x.fixed ? t('There already – only into it') : t('“{a}” goes up in “{b}”: its rules, tabs and documents', { a: n.name, b: x.name });
+				merge.addEventListener('click', () => {
+					moving = 0;
+					change({ op: 'merge', id: n.id, into: x.id });
+				});
+				r.append(into, merge);
+				rows.push([r, x.path.toLowerCase()]);
+				list.appendChild(r);
+			});
+			q.addEventListener('input', () => {
+				const v = q.value.trim().toLowerCase();
+				rows.forEach(([r, p]) => {
+					r.hidden = !!v && !p.includes(v);
+				});
+			});
+			box.appendChild(list);
+			const cancel = el('button', '', t('Cancel'));
+			cancel.type = 'button';
+			cancel.addEventListener('click', () => {
+				moving = 0;
+				draw();
+			});
+			box.appendChild(cancel);
+			setTimeout(() => q.focus({ preventScroll: true }), 0);
+			return box;
+		}
+
+		/** Dragged onto another row: into it, or merged with it. */
+		function dropBox(d) {
+			const a = byId(d.id);
+			const b = byId(d.target);
+			const box = el('div', 'fundus-bd-movebox fundus-bd-dropq');
+			if (!a || !b) {
+				return box;
+			}
+			box.appendChild(el('span', '', t('“{a}” onto “{b}”:', { a: a.name, b: b.name })));
+			const into = el('button', 'primary', t('Into it'));
+			into.type = 'button';
+			into.disabled = a.parent === b.id || !fitsInto(a, b);
+			into.addEventListener('click', () => {
+				dropped = null;
+				change({ op: 'move', id: a.id, parent: b.id });
+			});
+			const merge = el('button', '', t('Merge'));
+			merge.type = 'button';
+			merge.disabled = !fitsMerge(a, b) || !!b.fixed;
+			merge.addEventListener('click', () => {
+				dropped = null;
+				change({ op: 'merge', id: a.id, into: b.id });
+			});
+			const no = el('button', '', t('Cancel'));
+			no.type = 'button';
+			no.addEventListener('click', () => {
+				dropped = null;
+				draw();
+			});
+			box.append(into, merge, no);
+			return box;
+		}
+
 		function nodeEl(n) {
 			const item = el('div', 'fundus-bd-node fundus-bd-d' + n.depth);
 			const head = el('div', 'fundus-bd-head');
@@ -245,6 +386,20 @@
 				}));
 				head.appendChild(add);
 			}
+			// "Move to …" (1.2.7.7, Jo): with all below it into another binder or tab, to the top, or merged
+			if (!n.fixed) {
+				const mv = el('button', 'fundus-bd-move' + (moving === n.id ? ' fundus-bd-on2' : ''), '⇄');
+				mv.type = 'button';
+				mv.title = t('Move to …');
+				mv.setAttribute('aria-label', t('Move “{name}” to …', { name: n.name }));
+				mv.setAttribute('aria-expanded', moving === n.id ? 'true' : 'false');
+				mv.addEventListener('click', () => {
+					moving = moving === n.id ? 0 : n.id;
+					dropped = null;
+					draw();
+				});
+				head.appendChild(mv);
+			}
 			const del = el('button', 'fundus-bd-del', '×');
 			del.type = 'button';
 			del.title = t('Remove “{name}”', { name: n.name });
@@ -264,9 +419,50 @@
 			if (o.decorate) {
 				o.decorate(n, head);
 			}
+			if (fine && !n.fixed) {
+				// dragging on a Mac (1.2.7.7): the grip at the start of the row; dropped on another row: into or merged
+				const grip = el('span', 'fundus-bd-grip', '⠿');
+				grip.draggable = true;
+				grip.title = t('Drag onto another binder or tab');
+				grip.addEventListener('dragstart', (e) => {
+					dragId = n.id;
+					e.dataTransfer.effectAllowed = 'move';
+					e.dataTransfer.setData('text/plain', String(n.id));
+					treeBox.classList.add('fundus-bd-dragging');
+				});
+				grip.addEventListener('dragend', () => {
+					dragId = 0;
+					treeBox.classList.remove('fundus-bd-dragging');
+					treeBox.querySelectorAll('.fundus-bd-drop').forEach((x) => x.classList.remove('fundus-bd-drop'));
+				});
+				head.insertBefore(grip, head.firstChild);
+			}
+			head.addEventListener('dragover', (e) => {
+				if (dragId && dragId !== n.id && !below(dragId).includes(n.id)) {
+					e.preventDefault();
+					head.classList.add('fundus-bd-drop');
+				}
+			});
+			head.addEventListener('dragleave', () => head.classList.remove('fundus-bd-drop'));
+			head.addEventListener('drop', (e) => {
+				e.preventDefault();
+				head.classList.remove('fundus-bd-drop');
+				if (dragId && dragId !== n.id && !below(dragId).includes(n.id)) {
+					dropped = { id: dragId, target: n.id };
+					moving = 0;
+					dragId = 0;
+					draw();
+				}
+			});
 			item.appendChild(head);
 			if (open.has(n.id) && !n.fixed) {
 				item.appendChild(rulesOf(n));
+			}
+			if (moving === n.id) {
+				item.appendChild(moveBox(n));
+			}
+			if (dropped && dropped.target === n.id) {
+				item.appendChild(dropBox(dropped));
 			}
 			if (o.after) {
 				o.after(n, item);
@@ -291,7 +487,28 @@
 					}
 				});
 			};
+			// dragged: to the top as a binder of its own
+			const top = el('div', 'fundus-bd-topdrop', t('Drop here: a filing binder of its own'));
+			top.addEventListener('dragover', (e) => {
+				const n = dragId && byId(dragId);
+				if (n && n.depth > 1) {
+					e.preventDefault();
+					top.classList.add('fundus-bd-drop');
+				}
+			});
+			top.addEventListener('dragleave', () => top.classList.remove('fundus-bd-drop'));
+			top.addEventListener('drop', (e) => {
+				e.preventDefault();
+				const n = dragId && byId(dragId);
+				dragId = 0;
+				if (n && n.depth > 1) {
+					change({ op: 'move', id: n.id, parent: 0 });
+				}
+			});
 			walk(0, treeBox);
+			if (fine) {
+				treeBox.appendChild(top);   // below the tree: showing it while dragging moves nothing
+			}
 			if (!info.nodes.length) {
 				treeBox.appendChild(el('p', 'fundus-admin-hint', o.empty || t('No filing binders yet.')));
 			}

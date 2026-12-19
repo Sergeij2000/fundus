@@ -792,6 +792,7 @@
 			treeBox,
 			msg,
 			op: (what) => call('POST', '', what),
+			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
 			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
@@ -911,6 +912,47 @@
 				}
 				return view();
 			}
+			/** Two draft nodes made one (1.2.7.7): rules joined, tabs below (same name: merged too), moves follow. */
+			const mergeDraft = (from, into) => {
+				const m = byKey();
+				const A = m[from];
+				const B = m[into];
+				const empty = (r) => !['words', 'senders', 'folders', 'types'].some((k) => (r[k] || []).length);
+				if (empty(B.rules)) {
+					B.rules = Object.assign({}, A.rules);
+				} else if (!empty(A.rules)) {
+					['words', 'senders', 'folders'].forEach((k) => {
+						B.rules[k] = [...new Set((B.rules[k] || []).concat(A.rules[k] || []))];
+					});
+					B.rules.types = (A.rules.types || []).length && (B.rules.types || []).length ? [...new Set(B.rules.types.concat(A.rules.types))] : [];
+				}
+				B.rules.except = [...new Set((B.rules.except || []).concat(A.rules.except || []))].filter((k) => k !== from && k !== into);
+				B.star = B.star || A.star;
+				B.on = B.on || A.on;
+				d.nodes.filter((x) => x.parent === from).forEach((kid) => {
+					const same = d.nodes.find((x) => x.parent === into && x.name.toLowerCase() === kid.name.toLowerCase());
+					if (same) {
+						mergeDraft(kid.key, same.key);
+					} else {
+						kid.parent = into;
+					}
+				});
+				d.nodes = d.nodes.filter((x) => x.key !== from);
+				d.nodes.forEach((x) => {
+					x.rules.except = [...new Set((x.rules.except || []).map((k) => (k === from ? into : k)))].filter((k) => k !== x.key);
+				});
+				d.moves.forEach((mv) => {
+					if (mv.to === from) {
+						mv.to = into;
+					}
+					if (mv.from === from) {
+						mv.from = into;
+					}
+				});
+				if (d.open && d.open.key === from) {
+					d.open = null;
+				}
+			};
 			const op = async (what) => {
 				const m = byKey();
 				let extra = {};
@@ -929,6 +971,19 @@
 					if (what.rules) {
 						n.rules = Object.assign({}, what.rules, { except: (what.rules.except || []).map((x) => keyOf[x]).filter(Boolean) });
 					}
+				} else if (what.op === 'move') {
+					// 1.2.7.7: with all below it (the editor checked depth and itself)
+					const n = m[keyOf[what.id]];
+					const to = what.parent ? keyOf[what.parent] : null;
+					if (d.nodes.some((x) => (x.parent || null) === to && x !== n && x.name.toLowerCase() === n.name.toLowerCase())) {
+						throw new Error(t('“{name}” is there already – merge them instead.', { name: n.name }));
+					}
+					n.parent = to;
+					if (n.on) {
+						tickUp(n.key);
+					}
+				} else if (what.op === 'merge') {
+					mergeDraft(keyOf[what.id], keyOf[what.into]);
 				} else if (what.op === 'del') {
 					const gone = new Set(under(keyOf[what.id]));
 					d.nodes = d.nodes.filter((n) => !gone.has(n.key));

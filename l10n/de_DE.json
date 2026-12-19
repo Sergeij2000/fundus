@@ -1310,7 +1310,22 @@
         "From now on file everything with “{v}” in “{path}”?": "Künftig alles mit „{v}“ in „{path}“ ablegen?",
         "From now on file everything from {v} in “{path}”?": "Künftig alles von {v} in „{path}“ ablegen?",
         "Show these documents": "Diese Dokumente zeigen",
-        "Discard the proposal with your changes?": "Den Vorschlag mit deinen Änderungen verwerfen?"
+        "Discard the proposal with your changes?": "Den Vorschlag mit deinen Änderungen verwerfen?",
+        "Move “{name}” to …": "„{name}“ verschieben nach …",
+        "Drag onto another binder or tab": "Auf einen anderen Ordner oder ein Register ziehen",
+        "Move “{name}” with all below it to:": "„{name}“ samt allem darunter verschieben nach:",
+        "Search binders and tabs": "Ordner und Register suchen",
+        "To the top – a filing binder of its own": "Ganz nach oben – ein eigener Ablageordner",
+        "Into it": "Hinein",
+        "Merge": "Zusammenlegen",
+        "It is there already": "Liegt schon dort",
+        "“{a}” becomes a tab of “{b}”": "„{a}“ wird ein Register von „{b}“",
+        "“{a}” goes up in “{b}”: its rules, tabs and documents": "„{a}“ geht in „{b}“ auf: Regeln, Register und Dokumente",
+        "There already – only into it": "Schon vorhanden – nur hinein",
+        "“{a}” onto “{b}”:": "„{a}“ auf „{b}“:",
+        "Drop here: a filing binder of its own": "Hier ablegen: ein eigener Ablageordner",
+        "Not into itself or one of its own tabs.": "Nicht in sich selbst oder eines seiner Register.",
+        "“{name}” is there already – merge them instead.": "„{name}“ gibt es dort schon – stattdessen zusammenlegen."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

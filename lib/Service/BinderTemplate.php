@@ -64,8 +64,11 @@ final class BinderTemplate {
 				]),
 				$t('home.utilities', 'Electricity, gas, water', ['words' => ['Stromrechnung', 'Strom', 'Erdgas', 'Fernwärme', 'Zählerstand', 'Abschlag', 'Stadtwerke', 'Wasserversorgung']]),
 			]),
-			$t('craft', 'Craftsmen', ['words' => ['Handwerker', 'Meisterbetrieb', 'Handwerkskammer', 'Arbeitsstunden', 'Montage', 'Monteur', 'Sanitär',
-				'Heizungsbau', 'Elektroinstallation', 'Malerbetrieb', 'Dachdecker', 'Tischlerei', 'Schreinerei', 'Fliesenleger', 'Installateur', 'Anfahrtspauschale']], [], 'senders'),
+			// 1.2.7.7 (Jo: 2,910 documents, a tab for a COVID working group): only invoices, offers and reminders, no
+			// words of other texts ("Arbeitsstunden", "Montage")
+			$t('craft', 'Craftsmen', ['words' => ['Handwerker', 'Handwerksbetrieb', 'Meisterbetrieb', 'Handwerkskammer', 'Sanitär', 'Heizungsbau',
+				'Elektroinstallation', 'Malerbetrieb', 'Dachdecker', 'Tischlerei', 'Schreinerei', 'Fliesenleger', 'Installateur', 'Anfahrtspauschale'],
+				'types' => ['invoice', 'offer', 'reminder']], [], 'senders'),
 			$t('devices', 'Devices and purchases', [], [
 				$t('devices.warranty', 'Warranty and manuals', ['words' => ['Garantie', 'Seriennummer', 'Bedienungsanleitung', 'Gebrauchsanweisung', 'Benutzerhandbuch']]),
 			], 'shops'),
@@ -416,6 +419,9 @@ final class BinderTemplate {
 			if (array_key_exists('star', $p)) {
 				$nodes[$i]['star'] = (string)$p['star'];
 			}
+		} elseif ($op === 'move' || $op === 'merge') {
+			// 1.2.7.7: moved with all below it, or made one with another (the same as for the users' binders)
+			$nodes = self::moveOrMerge($nodes, $nodes[$i]['key'], $keyOf[(int)($p[$op === 'move' ? 'parent' : 'into'] ?? 0)] ?? '', $op === 'merge', $tr);
 		} elseif ($op === 'del') {
 			$gone = [$nodes[$i]['key'] => true];
 			do {
@@ -437,5 +443,103 @@ final class BinderTemplate {
 			return $n;
 		}, $nodes));
 		return [self::view($config, $types), $extra];
+	}
+
+	/** A template node moved below another ('' = to the top) or merged into it, with the same checks as BinderService. */
+	private static function moveOrMerge(array $nodes, string $key, string $to, bool $merge, callable $tr): array {
+		$byKey = [];
+		foreach ($nodes as $i => $n) {
+			$byKey[$n['key']] = $i;
+		}
+		$below = function (string $k) use ($nodes): array {
+			$out = [$k];
+			for ($j = 0; $j < count($out); $j++) {
+				foreach ($nodes as $n) {
+					if ($n['parent'] === $out[$j]) {
+						$out[] = $n['key'];
+					}
+				}
+			}
+			return $out;
+		};
+		$depth = function (string $k) use ($nodes, $byKey): int {
+			$d = 0;
+			for ($g = 0; $k !== '' && isset($byKey[$k]) && $g < 8; $g++, $d++) {
+				$k = $nodes[$byKey[$k]]['parent'];
+			}
+			return $d;
+		};
+		$height = function (string $k) use (&$height, $nodes): int {
+			$h = 1;
+			foreach ($nodes as $n) {
+				if ($n['parent'] === $k) {
+					$h = max($h, 1 + $height($n['key']));
+				}
+			}
+			return $h;
+		};
+		if (!isset($byKey[$key]) || ($to !== '' && !isset($byKey[$to])) || ($merge && $to === '')) {
+			throw new \InvalidArgumentException('id');
+		}
+		if ($to !== '' && in_array($to, $below($key), true)) {
+			throw new \InvalidArgumentException($tr('Not into itself or one of its own tabs.'));
+		}
+		if ($depth($to) + $height($key) - ($merge ? 1 : 0) > BinderService::MAX_DEPTH) {
+			throw new \InvalidArgumentException(str_replace('{n}', (string)BinderService::MAX_DEPTH, $tr('At most {n} levels.')));
+		}
+		$a = $nodes[$byKey[$key]];
+		if (!$merge) {
+			foreach ($nodes as $n) {
+				if ($n['parent'] === $to && $n['key'] !== $key && mb_strtolower($n['name'], 'UTF-8') === mb_strtolower($a['name'], 'UTF-8')) {
+					throw new \InvalidArgumentException(str_replace('{name}', $a['name'], $tr('“{name}” is there already – merge them instead.')));
+				}
+			}
+			$nodes[$byKey[$key]]['parent'] = $to;
+			return $nodes;
+		}
+		$b = $nodes[$byKey[$to]];
+		$ra = $a['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
+		$rb = $b['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
+		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [];
+		$r = $empty($rb) ? $ra : ($empty($ra) ? $rb : $rb);
+		if (!$empty($ra) && !$empty($rb)) {
+			foreach (['words', 'senders', 'folders'] as $k) {
+				$r[$k] = array_values(array_unique(array_merge($rb[$k], $ra[$k])));
+			}
+			$r['types'] = $ra['types'] !== [] && $rb['types'] !== [] ? array_values(array_unique(array_merge($rb['types'], $ra['types']))) : [];
+		}
+		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$key, $to]));
+		$nodes[$byKey[$to]]['rules'] = $r;
+		if ($b['star'] === '' && $a['star'] !== '') {
+			$nodes[$byKey[$to]]['star'] = $a['star'];
+		}
+		foreach ($nodes as $n) {
+			if ($n['parent'] !== $key) {
+				continue;
+			}
+			$same = null;
+			foreach ($nodes as $o) {
+				if ($o['parent'] === $to && mb_strtolower($o['name'], 'UTF-8') === mb_strtolower($n['name'], 'UTF-8')) {
+					$same = $o['key'];
+				}
+			}
+			if ($same !== null) {
+				$nodes = self::moveOrMerge($nodes, $n['key'], $same, true, $tr);
+			} else {
+				foreach ($nodes as $j => $o) {
+					if ($o['key'] === $n['key']) {
+						$nodes[$j]['parent'] = $to;
+					}
+				}
+			}
+		}
+		$nodes = array_values(array_filter($nodes, fn ($n) => $n['key'] !== $key));
+		foreach ($nodes as $j => $n) {
+			$ex = $n['rules']['except'] ?? [];
+			if (in_array($key, $ex, true)) {
+				$nodes[$j]['rules']['except'] = array_values(array_diff(array_unique(array_map(fn ($x) => $x === $key ? $to : $x, $ex)), [$n['key']]));
+			}
+		}
+		return $nodes;
 	}
 }

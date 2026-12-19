@@ -657,7 +657,8 @@ class ApiController extends Controller {
 	}
 
 	/**
-	 * A change to them: op add (parent, name), set (id, name and/or rules), del (id), adopt (keys: the chosen part
+	 * A change to them: op add (parent, name), set (id, name and/or rules), del (id), move (id, parent), merge (id,
+	 * into), terms (id: what each rule catches, 1.2.7.7), adopt (keys: the chosen part
 	 * of the proposal). The answer: the tree anew, and the new node's id after add.
 	 */
 	#[NoAdminRequired]
@@ -673,6 +674,12 @@ class ApiController extends Controller {
 				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null);
 			} elseif ($op === 'del') {
 				$extra['n'] = $b->delete($uid, $id);
+			} elseif ($op === 'move') {
+				$b->move($uid, $id, $parent);
+			} elseif ($op === 'merge') {
+				$b->merge($uid, $id, (int)$this->request->getParam('into', 0));
+			} elseif ($op === 'terms') {
+				return ['terms' => $b->terms($uid, $id)];
 			} elseif ($op === 'adopt') {
 				$keys = $this->request->getParam('keys', []);
 				$extra['n'] = $b->adopt($uid, is_array($keys) ? array_slice($keys, 0, 500) : []);

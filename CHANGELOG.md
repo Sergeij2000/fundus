@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.7 — 2026-12-19
+
+- Moving binders and tabs (Jo: "2019nCoV-Lage-AG" from "Craftsmen" into "COVID19"): "⇄ Move to …" in every row lists the other binders and tabs (with a search) – "Into it" makes it a tab there, "Merge" lets it go up in the other one (rules, tabs, documents filed by hand), or "To the top". With all below it; at most five levels, not into itself. On a Mac also by dragging the grip ⠿ onto another row (then: into it or merge) or below the tree (a binder of its own). The same in the tree, in the proposal's draft and in the admin's template.
+- The rules of a binder in the tree show what each of them catches among all documents.
+- Private template: "Craftsmen" only invoices, offers and reminders, without "Arbeitsstunden", "Montage", "Monteur" (Jo: 2,910 documents). A template stored before keeps its words until "Reset to".
+
 ## 1.2.7.6 — 2026-12-19
 
 - The proposal is a draft (Jo: "make binders and tabs and put what is filed wrongly at the right place right away"): the same tree as below – rename, "+ Tab", "New filing binder", rules, "×" – with a tick for what is taken over; the numbers are counted anew after each change. Nothing is kept before "Take over".

@@ -234,6 +234,142 @@ class BinderService {
 		return count($gone);
 	}
 
+	/** How many levels a node and its tabs take (1: no tabs). */
+	private static function height(array $nodes, int $id, int $g = 0): int {
+		$h = 1;
+		foreach ($nodes as $n) {
+			if ($n['parent'] === $id && $g <= self::MAX_DEPTH + 2) {
+				$h = max($h, 1 + self::height($nodes, $n['id'], $g + 1));
+			}
+		}
+		return $h;
+	}
+
+	/**
+	 * A binder or tab moved with all below it (1.2.7.7, Jo: "Verschieben nach …"): into another node, or to the top
+	 * ($parent 0). Rules, tabs and what was put in by hand go with it. Not into itself or below it, not deeper than
+	 * five levels, not beside one of the same name (merge it with that one instead).
+	 */
+	public function move(string $uid, int $id, int $parent): void {
+		$nodes = $this->nodes($uid);
+		$n = $this->own($uid, $id);
+		$depth = 0;
+		if ($parent !== 0) {
+			$p = $this->own($uid, $parent);
+			if (in_array($parent, $this->subtree($nodes, $id), true)) {
+				throw new \InvalidArgumentException($this->l->t('Not into itself or one of its own tabs.'));
+			}
+			$depth = $p['depth'];
+		}
+		if ($depth + self::height($nodes, $id) > self::MAX_DEPTH) {
+			throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+		}
+		foreach ($nodes as $o) {
+			if ($o['parent'] === $parent && $o['id'] !== $id && mb_strtolower($o['name'], 'UTF-8') === mb_strtolower($n['name'], 'UTF-8')) {
+				throw new \InvalidArgumentException($this->l->t('“{name}” is there already – merge them instead.', ['name' => $n['name']]));
+			}
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_binder')->set('parent', $qb->createNamedParameter($parent, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
+		unset($this->nodesOf[$uid]);
+	}
+
+	/**
+	 * Two binders or tabs made one (1.2.7.7): $id goes up in $into – its words, senders and folders join those of
+	 * $into (the document types too; a node without rules takes them all), its tabs go below $into (one of the same
+	 * name there: merged as well), what was put into it or taken out by hand follows ($into's own marks win), "not
+	 * what lies in" it means $into from now on. Then $id is gone.
+	 */
+	public function merge(string $uid, int $id, int $into): void {
+		$nodes = $this->nodes($uid);
+		$a = $this->own($uid, $id);
+		$b = $this->own($uid, $into);
+		if ($id === $into || in_array($into, $this->subtree($nodes, $id), true)) {
+			throw new \InvalidArgumentException($this->l->t('Not into itself or one of its own tabs.'));
+		}
+		if ($b['depth'] + self::height($nodes, $id) - 1 > self::MAX_DEPTH) {
+			throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+		}
+		$ra = $a['rules'];
+		$rb = $b['rules'];
+		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [];
+		if ($empty($rb)) {
+			$r = $ra;
+		} elseif ($empty($ra)) {
+			$r = $rb;
+		} else {
+			$r = $rb;
+			foreach (['words', 'senders', 'folders'] as $k) {
+				$r[$k] = array_merge($rb[$k], $ra[$k]);
+			}
+			// both only some types: both sets; one of them all types: all
+			$r['types'] = $ra['types'] !== [] && $rb['types'] !== [] ? array_values(array_unique(array_merge($rb['types'], $ra['types']))) : [];
+		}
+		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$id, $into]));
+		$this->set($uid, $into, null, $r);
+		// its tabs below $into
+		foreach ($this->nodes($uid) as $kid) {
+			if ($kid['parent'] !== $id) {
+				continue;
+			}
+			$same = null;
+			foreach ($this->nodes($uid) as $o) {
+				if ($o['parent'] === $into && mb_strtolower($o['name'], 'UTF-8') === mb_strtolower($kid['name'], 'UTF-8')) {
+					$same = $o['id'];
+				}
+			}
+			if ($same !== null) {
+				$this->merge($uid, $kid['id'], $same);
+			} else {
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('fundus_binder')->set('parent', $qb->createNamedParameter($into, IQueryBuilder::PARAM_INT))
+					->where($qb->expr()->eq('id', $qb->createNamedParameter($kid['id'], IQueryBuilder::PARAM_INT)))->executeStatement();
+				unset($this->nodesOf[$uid]);
+			}
+		}
+		// what was put in or taken out by hand
+		$have = [];
+		foreach ($this->handOf($uid) as $f => $marks) {
+			if (isset($marks[$into])) {
+				$have[$f] = true;
+			}
+			if (isset($marks[$id]) && !isset($marks[$into])) {
+				$this->mark($uid, $f, $into, $marks[$id]);
+			}
+		}
+		// "not what lies in" the one that went: the one it went up in
+		foreach ($this->nodes($uid) as $o) {
+			if (in_array($id, $o['rules']['except'], true)) {
+				$ex = array_values(array_unique(array_map(fn ($x) => $x === $id ? $into : $x, $o['rules']['except'])));
+				$ex = array_values(array_diff($ex, [$o['id']]));
+				$rr = $o['rules'];
+				$rr['except'] = $ex;
+				$this->set($uid, $o['id'], null, $rr);
+			}
+		}
+		$this->delete($uid, $id);
+	}
+
+	/**
+	 * What each of a node's own rules catches among all the user's documents (1.2.7.7, in the tree as in the
+	 * proposal): the one that brings too much shows. @return list<array{kind:string,value:string,n:int}>
+	 */
+	public function terms(string $uid, int $id): array {
+		$r = $this->own($uid, $id)['rules'];
+		$u = $this->universe($uid);
+		$out = [];
+		foreach (['words', 'senders', 'folders'] as $k) {
+			foreach ($r[$k] as $v) {
+				$one = self::cleanRules([$k => [$v], 'types' => $r['types']]);
+				$out[] = ['kind' => $k, 'value' => $v, 'n' => count($this->levelSet($one, $u) ?? [])];
+			}
+		}
+		usort($out, fn ($a, $b) => $b['n'] <=> $a['n']);
+		return $out;
+	}
+
 	// ------------------------------------------------------------------ which documents
 
 	/** Term ids per token of a binder's word ("B-VF533" → its one token; "Kfz Steuer" → two, both needed). */
