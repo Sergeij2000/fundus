@@ -1575,7 +1575,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-pd-name { color: var(--color-text-maxcontrast, #767676); font-size: 13px; overflow-wrap: anywhere; margin-top: -4px; }
 #fundus .fx-pd-fields { display: flex; flex-direction: column; gap: 2px; }
 #fundus .fx-pd-fields[hidden], #fundus .fx-pd-row[hidden] { display: none; }
-#fundus .fx-pd .fx-props-row { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+#fundus .fx-pd .fx-props-row { grid-template-columns: 108px minmax(0, 1fr); align-items: center; }
 #fundus .fx-pd-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #fundus .fx-pd-select, #fundus .fx-pd-input { flex: 1; min-width: 0; height: 34px; min-height: 0; margin: 0; box-sizing: border-box; }
 #fundus .fx-pd-mark { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; white-space: nowrap; min-width: 76px; }
@@ -1587,7 +1587,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-pd-same[hidden] { display: none; }
 #fundus .fx-pd-q { flex: 1 1 100%; }
 #fundus .fx-pd-yes, #fundus .fx-pd-no { margin: 0; }
-#fundus .fx-pd .fx-props-status { margin: 0 0 0 92px; }
+#fundus .fx-pd .fx-props-status { margin: 0 0 0 116px; }
 #fundus .fx-pd-done { align-self: flex-end; margin-top: 4px; }
 /* the filing binders in the properties (1.2.7.1) – as in the app */
 #fundus .fx-pd-bctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
@@ -1599,6 +1599,28 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-pd-linkrow[hidden] { display: none; }
 #fundus .fx-pd-link { border: 0; background: none; min-height: 0; margin: 0; color: var(--color-primary-element, #7f6a24); font-size: 14px; padding: 4px 0; cursor: pointer; }
 #fundus .fx-pd-link[hidden] { display: none; }
+
+/* binder and tab fields (1.2.7.3): the collect dialog's folder field; the list's headings; filing a folder */
+#fundus .fx-bp-head { padding: 6px 12px 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--color-text-maxcontrast, #767676); pointer-events: none; }
+#fundus .fx-bp-head:hover { background: none; }
+#fundus .fx-pd-bpick { display: flex; flex-direction: column; gap: 2px; }
+#fundus .fx-pd-bpick[hidden] { display: none; }
+#fundus .fx-pd-bgo { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 14px; margin-left: 116px; }
+#fundus .fx-file-mode { display: flex; flex-wrap: wrap; gap: 4px 14px; flex: 1; font-size: 14px; }
+#fundus .fx-file-mode[hidden] { display: none; }
+#fundus .fx-file-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 14px; }
+#fundus .fx-file-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: 116px; }
+#fundus .fx-file-preview { color: var(--color-text-maxcontrast, #767676); font-size: 13px; }
+#fundus .fx-file-future { margin-left: 116px; }
+#fundus .fx-file .fx-file-mode { margin-left: 116px; }
+#fundus .fx-file-btns { display: flex; justify-content: flex-end; gap: 8px; }
+#fundus .fx-file-btns [hidden] { display: none; }
+#fundus .fx-col-binders[hidden] { display: none; }
+@media (max-width: 520px) { #fundus .fx-pd .fx-props-status, #fundus .fx-pd-bgo, #fundus .fx-file-sub, #fundus .fx-file-future, #fundus .fx-file .fx-file-mode { margin-left: 0; } }
+
+/* the binder and tab fields in the properties: as its other fields */
+#fundus .fx-pd .fx-props-row.fx-pd-row.fx-bp-row { align-items: center; }
+#fundus .fx-pd .fx-col-mfield .fx-col-input { height: 34px; min-height: 0; margin: 0; box-sizing: border-box; padding-right: 40px; }
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }

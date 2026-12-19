@@ -79,6 +79,8 @@ return ['routes' => [
 	['name' => 'api#getBinders', 'url' => '/api/binders', 'verb' => 'GET'],
 	['name' => 'api#setBinders', 'url' => '/api/binders', 'verb' => 'POST'],
 	['name' => 'api#getBinderProposal', 'url' => '/api/binders/proposal', 'verb' => 'GET'],
+	['name' => 'api#fileBinders', 'url' => '/api/binders/file', 'verb' => 'POST'],
+	['name' => 'api#learnBinder', 'url' => '/api/binders/learn', 'verb' => 'POST'],
 	['name' => 'api#getBinderDoc', 'url' => '/api/binders/doc', 'verb' => 'GET'],
 	['name' => 'api#setBinderDoc', 'url' => '/api/binders/doc', 'verb' => 'POST'],
 	['name' => 'api#folders', 'url' => '/api/folders', 'verb' => 'GET'],

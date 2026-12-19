@@ -512,7 +512,7 @@
 .fx-pd-name { color: var(--fa-sub-2, #8a877f); font-size: 13px; overflow-wrap: anywhere; margin-top: -4px; }
 .fx-pd-fields { display: flex; flex-direction: column; gap: 2px; }
 .fx-pd-fields[hidden], .fx-pd-row[hidden] { display: none; }
-.fx-pd .fx-props-row { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+.fx-pd .fx-props-row { grid-template-columns: 108px minmax(0, 1fr); align-items: center; }
 .fx-pd .fx-props-row.fx-pd-row:last-of-type { align-items: start; }
 .fx-pd-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fx-pd-select, .fx-pd-input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px;
@@ -532,7 +532,7 @@
 .fx-pd-yes, .fx-pd-no { border: 0; border-radius: 10px; padding: 7px 16px; font-size: 15px; cursor: pointer; }
 .fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: #fff; }
 .fx-pd-no { background: var(--fa-surface, #fff); color: var(--fa-ink, #222); }
-.fx-pd .fx-props-status { margin: 0 0 0 92px; }
+.fx-pd .fx-props-status { margin: 0 0 0 116px; }
 .fx-pd-done { margin-top: 4px; }
 /* the filing binders in the properties (1.2.7.1): the places as chips with ⇄ move and × take out, a list to put it into another */
 .fx-pd-bctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
@@ -544,3 +544,28 @@
 .fx-pd-linkrow[hidden] { display: none; }
 .fx-pd-link { border: 0; background: none; color: var(--fa-gold-dark, #8a6d1c); font-size: 14px; padding: 4px 0; cursor: pointer; }
 .fx-pd-link[hidden] { display: none; }
+
+/* binder and tab fields (1.2.7.3): the collect dialog's folder field; the list's headings; filing a folder */
+.fx-bp-head { padding: 6px 12px 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--fa-sub-2, #8a877f); pointer-events: none; }
+.fx-bp-head:hover { background: none; }
+.fx-pd-bpick { display: flex; flex-direction: column; gap: 2px; }
+.fx-pd-bpick[hidden] { display: none; }
+.fx-pd-bgo { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 14px; margin-left: 116px; }
+.fx-file-mode { display: flex; flex-wrap: wrap; gap: 4px 14px; flex: 1; font-size: 14px; }
+.fx-file-mode[hidden] { display: none; }
+.fx-file-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 14px; }
+.fx-file-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: 116px; }
+.fx-file-preview { color: var(--fa-sub-2, #8a877f); font-size: 13px; }
+.fx-file-future { margin-left: 116px; }
+.fx-file .fx-file-mode { margin-left: 116px; }
+.fx-file-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.fx-file-btns [hidden] { display: none; }
+.fx-col-binders[hidden] { display: none; }
+@media (max-width: 520px) { .fx-pd .fx-props-status, .fx-pd-bgo, .fx-file-sub, .fx-file-future, .fx-file .fx-file-mode { margin-left: 0; } }
+
+/* the binder and tab fields in the properties: as its other fields (height, frame), their label beside them */
+.fx-pd .fx-props-row.fx-pd-row.fx-bp-row { align-items: center; }
+.fx-pd .fx-col-mfield .fx-col-input { height: 36px; box-sizing: border-box; padding: 0 40px 0 10px; font-size: 16px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 10px;
+	background: var(--fa-surface, #fff); box-shadow: none; }
+.fx-pd .fx-col-mfield .fx-col-input:focus-visible { outline: none; border-color: var(--fa-focus, #2f6fdb); box-shadow: 0 0 0 1px var(--fa-focus, #2f6fdb); }
+.fx-pd .fx-col-mfield .fx-col-mpick { height: 30px; width: 34px; border-left: 0; }

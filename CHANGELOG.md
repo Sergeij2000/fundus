@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.3 — 2026-12-19
+
+- Filing by hand, the same everywhere (Jo: "as with Collect"): a field "Filing binder" (used lately first, then all; a new name makes a new binder) and below it "Tab" (the tabs of that binder, used lately first; "B-VF533 › Werkstatt" makes the missing ones); a button at the right shows the whole tree. In the properties dialog (to the new place – out of the old ones, the default as Jo wished – or in addition; ⇄ moves one place), in "Collect" for documents from the computer (filed right after the upload), and in the new "File documents …" (app: settings sheet; page: menu).
+- "File documents …": the documents of a Nextcloud folder (with its subfolders or not) into a binder and tab; shows how many and where they stand already; to the new place (default) or in addition; "documents to come in this folder too" makes the folder a rule of the tab.
+- Learning from filing by hand (A): once three documents were filed into a tab by hand, Fundus looks for what they have in common (a sender's mail address or domain, a sender, a number such as "B-VF533", a folder) and asks "From now on file everything … here?" – yes makes it a rule (visible in the settings), no is not asked again, "never for this tab".
+- The word is "Register" (tab) throughout.
+
 ## 1.2.7.2 — 2026-12-19
 
 - Filing binders: senders may be mail addresses or domains, several of them (Jo: invoices FROM the flight school come from info@flugschule-grade.de, those TO it from his own addresses) – a mail by its "From:" line, a document by its head (letterhead); names as before.

@@ -648,8 +648,12 @@ class ApiController extends Controller {
 
 	/** The user's filing binders for the editor (1.2.7.1). */
 	#[NoAdminRequired]
-	public function getBinders(): JSONResponse {
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->info($uid));
+	public function getBinders(bool $light = false): JSONResponse {
+		// light (the pickers, 1.2.7.3): the tree and the ones used lately, without counting documents
+		return $this->collectCall(function ($uid) use ($light) {
+			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			return $light ? ['nodes' => $b->tree($uid), 'recent' => $b->recent($uid)] : $b->info($uid);
+		});
 	}
 
 	/**
@@ -689,6 +693,49 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function getBinderDoc(int $id = 0): JSONResponse {
 		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->forDoc($uid, $id));
+	}
+
+	/**
+	 * Filing by hand (1.2.7.3): documents (ids) or a folder's documents (folder, sub: with its subfolders) into a
+	 * binder (binder id, or binderName – made when new) and a tab below it (tab: "B-VF533 › Werkstatt", the missing
+	 * ones made). move: out of the places they had; future: the folder becomes a rule (documents to come follow);
+	 * from: one document moved out of that place. preview: only how many and where they stand.
+	 */
+	#[NoAdminRequired]
+	public function fileBinders(int $binder = 0, string $binderName = '', string $tab = '', string $folder = '', bool $sub = true,
+		bool $move = false, bool $future = false, int $from = 0, bool $preview = false): JSONResponse {
+		$ids = $this->request->getParam('ids', []);
+		return $this->collectCall(function ($uid) use ($binder, $binderName, $tab, $folder, $sub, $move, $future, $from, $preview, $ids) {
+			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			$fd = null;
+			if ($folder !== '') {
+				$fd = $b->folderDocs($uid, $folder, $sub);
+				if ($preview) {
+					unset($fd['ids']);
+					return $fd;
+				}
+				$ids = $fd['ids'];
+			}
+			$ids = is_array($ids) ? array_slice(array_map('intval', $ids), 0, 20000) : [];
+			$node = $b->target($uid, $binder, $binderName, $tab);
+			if ($from !== 0 && count($ids) === 1) {
+				$r = $b->place($uid, $ids[0], $node, true, $from);
+				return $r + ['n' => 1, 'node' => $node];
+			}
+			$r = $b->placeMany($uid, $ids, $node, $move, $future && $fd !== null ? $fd['folder'] : '');
+			if (count($ids) === 1) {
+				$r += $b->forDoc($uid, $ids[0]);
+			}
+			return $r;
+		});
+	}
+
+	/** The answer to a learned rule: yes, no (this one), never (for this binder). */
+	#[NoAdminRequired]
+	public function learnBinder(int $node = 0, string $answer = 'no', string $kind = '', string $value = '', string $key = ''): JSONResponse {
+		$types = $this->request->getParam('types', []);
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)
+			->answerLearn($uid, $node, $answer, $kind, $value, is_array($types) ? array_map('strval', $types) : [], $key));
 	}
 
 	/** Put into a binder (on) or taken out of it, by hand. */

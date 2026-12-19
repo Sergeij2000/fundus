@@ -1,4 +1,4 @@
-//@@ props.js – whole of js/props.js
+//@@ props.js – the properties dialog
 /**
  * Fundus – an entry's properties (used by the app and by the web page alike). Since 1.2.6.55 (Jo: change type,
  * area, sender and subject of a document) for every document – PDF, Office file, text, Markdown file, mail:
@@ -400,7 +400,8 @@
 		x.addEventListener('click', close);
 		done.addEventListener('click', close);
 		const onKey = (e) => {
-			if (e.key === 'Escape' && !dlg.hidden && sug.hidden) {
+			// Esc with a list open (tags, binder, tab): only the list shuts
+			if (e.key === 'Escape' && !dlg.hidden && sug.hidden && !panel.querySelector('.fx-col-list:not([hidden])')) {
 				e.preventDefault();
 				e.stopPropagation();
 				close();
@@ -433,14 +434,37 @@
 		// personal settings. Shown in place of the area once the user has binders.
 		const bRow = el('div', 'fx-props-row fx-pd-row fx-pd-binders');
 		const bBox = el('div', 'fx-pd-places');
-		const bSel = el('select', 'fx-pd-select');
-		bSel.setAttribute('aria-label', tr('Put into a filing binder'));
 		const bEdit = el('button', 'fx-pd-link', tr('Set up filing binders …'));
 		bEdit.type = 'button';
-		const bCtl = el('div', 'fx-pd-bctl');
-		bCtl.append(bBox, bSel);
-		bRow.append(el('span', 'fx-props-k', tr('Filing')), bCtl);
+		bRow.append(el('span', 'fx-props-k', tr('Filing')), bBox);
 		fields.appendChild(bRow);
+		// filing by hand (1.2.7.3): binder and tab as in "File …" – used lately first, new ones made, the whole tree
+		const bPick = window.FundusBinderPick ? window.FundusBinderPick({ tr }) : null;
+		const bPickBox = el('div', 'fx-pd-bpick');
+		const bGo = el('button', 'fx-pd-yes ' + (o.yesClass || ''), tr('File it'));
+		bGo.type = 'button';
+		const bMode = el('div', 'fx-file-mode');
+		const bAdd = el('input');
+		bAdd.type = 'radio';
+		bAdd.name = 'fx-pd-mode-' + Math.random().toString(36).slice(2, 8);
+		const bMove = el('input');
+		bMove.type = 'radio';
+		bMove.name = bAdd.name;
+		bMove.checked = true;   // the default (Jo): to the new place
+		const lab = (r, t) => {
+			const l = el('label', 'fx-file-check');
+			l.append(r, document.createTextNode(' ' + t));
+			return l;
+		};
+		bMode.append(lab(bMove, tr('Into the new place')), lab(bAdd, tr('In addition')));
+		const bGoRow = el('div', 'fx-pd-bgo');
+		bGoRow.append(bMode, bGo);
+		const bLearn = el('div', 'fx-pd-same');
+		bLearn.hidden = true;
+		if (bPick) {
+			bPickBox.append(bPick.node, bGoRow, bLearn);
+			fields.appendChild(bPickBox);
+		}
 		const bLinkRow = el('div', 'fx-pd-linkrow');
 		bLinkRow.appendChild(bEdit);
 		fields.appendChild(bLinkRow);
@@ -451,17 +475,20 @@
 			}
 		});
 		bEdit.hidden = !o.openBinders;
-		bSel.addEventListener('change', () => {
-			const to = Number(bSel.value);
-			const from = st.moveFrom || 0;
-			if (to) {
-				placeIt(to, true, from);
+		bGo.addEventListener('click', () => {
+			const v = bPick.value();
+			if (!v.ok) {
+				setStatus(tr('Please choose a filing binder.'), true);
+				bPick.focus();
+				return;
 			}
+			fileIt(v);
 		});
 		function drawPlaces() {
 			const b = st.binders;
 			const has = !!(b && b.nodes && b.nodes.length);
 			bRow.hidden = !has;
+			bPickBox.hidden = !has;
 			rowOf.area.hidden = has;
 			bEdit.textContent = has ? tr('Edit filing binders …') : tr('Set up filing binders …');
 			if (!has) {
@@ -479,8 +506,8 @@
 				mv.addEventListener('click', () => {
 					st.moveFrom = st.moveFrom === pl.id ? 0 : pl.id;
 					drawPlaces();
-					if (st.moveFrom) {
-						bSel.focus();
+					if (st.moveFrom && bPick) {
+						bPick.focus();
 					}
 				});
 				const x = el('button', 'fx-props-x', '×');
@@ -494,30 +521,65 @@
 			if (!(b.places || []).length) {
 				bBox.appendChild(el('span', 'fx-pd-none', tr('Not filed yet – in the inbox')));
 			}
-			bSel.textContent = '';
-			const first = el('option', '', st.moveFrom ? tr('Move to …') : tr('Put into …'));
-			first.value = '';
-			bSel.appendChild(first);
-			const here = new Set((b.places || []).map((pl) => pl.id));
-			b.nodes.forEach((n) => {
-				const op = el('option', '', '\u2003'.repeat(Math.max(0, n.depth - 1)) + n.name);
-				op.value = String(n.id);
-				op.disabled = here.has(n.id);
-				bSel.appendChild(op);
-			});
-			bSel.value = '';
+			if (bPick) {
+				bPick.setData(b);
+			}
+			// moving one place (⇄): to where the fields say; else in addition or moved from all of them
+			const moving = (b.places || []).find((pl) => pl.id === st.moveFrom);
+			bMode.hidden = !!moving || !(b.places || []).length;
+			bGo.textContent = moving ? tr('Move here') : tr('File it');
 		}
 		async function loadPlaces(h) {
 			st.binders = null;
 			st.moveFrom = 0;
+			bLearn.hidden = true;
+			if (bPick) {
+				bPick.clear();
+			}
+			bMove.checked = true;
 			try {
 				const b = await o.request('GET', '/api/binders/doc?id=' + h.fileId);
 				if (st.h === h) {
 					st.binders = b;
 					drawPlaces();
+					if (bPick) {
+						bPick.preset();
+					}
 				}
 			} catch (e) {
 				bRow.hidden = true;   // not for this entry (e.g. not seen by the server yet): the area stays
+				bPickBox.hidden = true;
+			}
+		}
+		/** After filing: the places anew, the card follows, the learned rule asked. */
+		function placed(h, b) {
+			st.binders = b;
+			st.moveFrom = 0;
+			h.places = (b.places || []).map((pl) => ({ id: pl.id, path: pl.path }));
+			h.binders = b.nodes && b.nodes.length ? 1 : 0;
+			drawPlaces();
+			setStatus('✓ ' + tr('Saved'));
+			touched();
+			if (b.learn && window.FundusLearn) {
+				window.FundusLearn({ tr, request: o.request, learn: b.learn, box: bLearn, yesClass: o.yesClass });
+			}
+		}
+		async function fileIt(v) {
+			const h = st.h;
+			setStatus(tr('Saving …'));
+			bLearn.hidden = true;
+			try {
+				const b = await o.request('POST', '/api/binders/file', { ids: [h.fileId], binder: v.binder, binderName: v.binderName, tab: v.tab,
+					move: bMove.checked && !st.moveFrom, from: st.moveFrom || 0 });
+				if (st.h === h) {
+					placed(h, b);
+					bPick.clear();
+					bPick.preset();
+				}
+			} catch (e) {
+				if (st.h === h) {
+					setStatus(e.message, true);
+				}
 			}
 		}
 		async function placeIt(binder, on, from) {
@@ -525,16 +587,9 @@
 			setStatus(tr('Saving …'));
 			try {
 				const b = await o.request('POST', '/api/binders/doc', { id: h.fileId, binder, on, from });
-				if (st.h !== h) {
-					return;
+				if (st.h === h) {
+					placed(h, b);
 				}
-				st.binders = b;
-				st.moveFrom = 0;
-				h.places = (b.places || []).map((pl) => ({ id: pl.id, path: pl.path }));
-				h.binders = b.nodes && b.nodes.length ? 1 : 0;
-				drawPlaces();
-				setStatus('✓ ' + tr('Saved'));
-				touched();
 			} catch (e) {
 				if (st.h === h) {
 					setStatus(e.message, true);

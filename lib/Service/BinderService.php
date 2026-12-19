@@ -892,12 +892,10 @@ class BinderService {
 	/** The entry's path as the user sees it, or an error when the user may not see it. */
 	private function seen(string $uid, int $id): string {
 		$d = $this->store->docs([$id])[$id] ?? null;
-		if ($d === null) {
-			throw new \InvalidArgumentException($this->l->t('The file was not found.'));
-		}
-		if ((string)$d['owner'] === $uid) {
+		if ($d !== null && (string)$d['owner'] === $uid) {
 			return (string)$d['path'];
 		}
+		// shared with the user, or not in the index yet (just collected): Nextcloud decides
 		try {
 			$nodes = $this->root->getUserFolder($uid)->getById($id);
 		} catch (\Throwable $e) {
@@ -914,7 +912,309 @@ class BinderService {
 	/** For the properties dialog: where the entry stands and the tree to choose from. */
 	public function forDoc(string $uid, int $id): array {
 		$path = $this->seen($uid, $id);
-		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->tree($uid)];
+		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->tree($uid), 'recent' => $this->recent($uid)];
+	}
+
+	// ------------------------------------------------------------------ filing several at once (1.2.7.3)
+
+	/** @var array<string,list<int>> without Nextcloud's settings (tests): the recently used nodes */
+	private array $recentMem = [];
+
+	private function config(): ?\OCP\IConfig {
+		try {
+			return \OCP\Server::get(\OCP\IConfig::class);
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** The nodes filed into lately, newest first (binders and tabs; the pickers show them first). @return list<int> */
+	public function recent(string $uid): array {
+		$c = $this->config();
+		$list = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'binder_recent', '[]'), true) : ($this->recentMem[$uid] ?? []);
+		$nodes = $this->nodes($uid);
+		return array_values(array_filter(array_map('intval', is_array($list) ? $list : []), fn ($id) => isset($nodes[$id])));
+	}
+
+	private function touchRecent(string $uid, int $id): void {
+		$nodes = $this->nodes($uid);
+		$ids = [];
+		for ($n = $nodes[$id] ?? null, $g = 0; $n !== null && $g <= self::MAX_DEPTH; $n = $nodes[$n['parent']] ?? null, $g++) {
+			$ids[] = $n['id'];   // the tab and the binders above it
+		}
+		$list = array_slice(array_values(array_unique(array_merge($ids, $this->recent($uid)))), 0, 40);
+		$c = $this->config();
+		if ($c) {
+			$c->setUserValue($uid, 'fundus', 'binder_recent', json_encode($list));
+		} else {
+			$this->recentMem[$uid] = $list;
+		}
+	}
+
+	/**
+	 * The node to file into: a binder (by id, or by name – made when new) and below it a tab by its way of names
+	 * ("B-VF533 › Werkstatt" – the missing ones are made). @return int its id
+	 */
+	public function target(string $uid, int $binder, string $binderName, string $tabPath): int {
+		$nodes = $this->nodes($uid);
+		$low = fn (string $x) => mb_strtolower(trim($x), 'UTF-8');
+		if ($binder === 0) {
+			$name = trim(preg_replace('/\s+/u', ' ', $binderName) ?? '');
+			if ($name === '') {
+				throw new \InvalidArgumentException($this->l->t('Please choose a filing binder.'));
+			}
+			foreach ($nodes as $n) {
+				if ($n['parent'] === 0 && $low($n['name']) === $low($name)) {
+					$binder = $n['id'];
+					break;
+				}
+			}
+			if ($binder === 0) {
+				$binder = $this->add($uid, 0, $name);
+			}
+		} else {
+			$this->own($uid, $binder);
+		}
+		$at = $binder;
+		foreach (array_filter(array_map('trim', preg_split('/\s*(?:›|>|\/)\s*/u', $tabPath) ?: []), fn ($x) => $x !== '') as $part) {
+			$found = 0;
+			foreach ($this->nodes($uid) as $n) {
+				if ($n['parent'] === $at && $low($n['name']) === $low($part)) {
+					$found = $n['id'];
+					break;
+				}
+			}
+			$at = $found !== 0 ? $found : $this->add($uid, $at, $part);
+		}
+		return $at;
+	}
+
+	/**
+	 * The documents in a folder of the user's (with its subfolders or not) – what "File …" takes – and where they
+	 * stand already: [ids, count, placed (how many have a place), by (binder name => how many)].
+	 */
+	public function folderDocs(string $uid, string $folder, bool $sub): array {
+		$folder = '/' . trim(str_replace('\\', '/', $folder), '/');
+		$low = mb_strtolower(rtrim($folder, '/'), 'UTF-8');
+		$ids = [];
+		foreach ($this->universe($uid) as $f => $d) {
+			if (!self::inboxish($d) && $d['kind'] !== '') {
+				continue;   // documents: no clips of the web, no code
+			}
+			$p = mb_strtolower($d['path'], 'UTF-8');
+			$dir = mb_substr($p, 0, max(0, (int)mb_strrpos($p, '/')), 'UTF-8');
+			if ($low === '' ? ($sub || $dir === '') : ($dir === $low || ($sub && str_starts_with($dir, $low . '/')))) {
+				$ids[] = $f;
+			}
+		}
+		$by = [];
+		$placed = 0;
+		foreach (array_chunk($ids, 500) as $chunk) {
+			foreach ($this->placesOf($uid, $chunk) as $list) {
+				$placed++;
+				$tops = [];
+				foreach ($list as $pl) {
+					$tops[explode(' › ', $pl['path'])[0]] = true;
+				}
+				foreach (array_keys($tops) as $t) {
+					$by[$t] = ($by[$t] ?? 0) + 1;
+				}
+			}
+		}
+		arsort($by);
+		return ['ids' => $ids, 'count' => count($ids), 'placed' => $placed, 'by' => $by, 'folder' => $folder];
+	}
+
+	/**
+	 * Several documents into one node, by hand. move: out of the places they had (not those on the way to the new
+	 * one). folderRule: the folder becomes a rule of the node (documents to come follow) – then no marks by hand.
+	 * @return array{n:int, node:int, path:string, learn:?array}
+	 */
+	public function placeMany(string $uid, array $ids, int $node, bool $move, string $folderRule = ''): array {
+		$this->own($uid, $node);
+		$ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+		$paths = [];
+		foreach ($ids as $id) {
+			$paths[$id] = $this->seen($uid, $id);
+		}
+		$nodes = $this->nodes($uid);
+		$way = [];
+		for ($n = $nodes[$node] ?? null, $g = 0; $n !== null && $g <= self::MAX_DEPTH; $n = $nodes[$n['parent']] ?? null, $g++) {
+			$way[$n['id']] = true;
+		}
+		if ($move && $ids !== []) {
+			$u = $this->universe($uid, $ids, $paths);
+			$sets = $this->evaluate($nodes, $u, []);   // by the rules alone
+			foreach ($this->placesOf($uid, $ids, $paths) as $f => $list) {
+				foreach ($list as $pl) {
+					if (isset($way[$pl['id']]) || in_array($node, $this->subtree($nodes, $pl['id']), true)) {
+						continue;
+					}
+					// out of the place and the binders above it that are not on the way to the new one
+					for ($m = $nodes[$pl['id']] ?? null, $g = 0; $m !== null && !isset($way[$m['id']]) && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+						foreach ($this->subtree($nodes, $m['id']) as $sub) {
+							if ($sub !== $m['id']) {
+								$this->unmarkIf($uid, $f, $sub, 1);
+							}
+						}
+						$this->unmark($uid, $f, $m['id']);
+						if (isset($sets[$m['id']][$f])) {
+							$this->mark($uid, $f, $m['id'], -1);
+						}
+					}
+				}
+			}
+		}
+		if ($folderRule !== '') {
+			$r = $nodes[$node]['rules'];
+			$r['folders'][] = $folderRule;
+			$this->set($uid, $node, null, $r);
+			foreach ($ids as $f) {
+				$this->unmarkIf($uid, $f, $node, -1);   // taken out before: in again
+			}
+		} else {
+			foreach ($ids as $f) {
+				$this->unmark($uid, $f, $node);
+				$this->mark($uid, $f, $node, 1);
+			}
+		}
+		$this->touchRecent($uid, $node);
+		return ['n' => count($ids), 'node' => $node, 'path' => implode(' › ', $this->nodes($uid)[$node]['path']),
+			'learn' => $folderRule === '' ? $this->learn($uid, $node) : null];
+	}
+
+	// ------------------------------------------------------------------ learning from filing by hand (1.2.7.3, A)
+
+	/**
+	 * What the documents put into a node by hand have in common, as a rule to propose: the same sender (mail
+	 * address or domain, or name), the same number ("B-VF533", a customer number), the same folder – found in three
+	 * of them at least and in most of them, not yet a rule of the node, not declined. The one that would bring the
+	 * fewest others wins (the most telling); all of the same document type: that type too.
+	 * @return array{node:int, path:string, kind:string, value:string, types:list<string>, key:string, more:int}|null
+	 */
+	public function learn(string $uid, int $node): ?array {
+		$nodes = $this->nodes($uid);
+		if (!isset($nodes[$node]) || $this->declined($uid, $node, '*')) {
+			return null;
+		}
+		$hand = [];
+		foreach ($this->handOf($uid) as $f => $marks) {
+			if (($marks[$node] ?? 0) === 1) {
+				$hand[] = $f;
+			}
+		}
+		if (count($hand) < BinderTemplate::MIN_STAR) {
+			return null;
+		}
+		$need = max(BinderTemplate::MIN_STAR, (int)ceil(count($hand) * 0.8));
+		$u = $this->universe($uid, $hand);
+		$heads = $this->store->heads($hand, 3000, false);
+		$cand = [];   // key => [kind, value, docs]
+		$add = function (string $kind, string $value, int $f) use (&$cand): void {
+			$k = $kind . ':' . mb_strtolower($value, 'UTF-8');
+			$cand[$k] ??= [$kind, $value, []];
+			$cand[$k][2][$f] = true;
+		};
+		foreach ($hand as $f) {
+			$d = $u[$f] ?? null;
+			if ($d === null) {
+				continue;
+			}
+			$head = (string)($heads[$f] ?? '');
+			// the sender's mail address (a mail's "From:", the letterhead's first address) and its domain
+			$from = '';
+			if ($d['kind'] === MailService::KIND && preg_match('/(?:^|\n)From: [^\n]*?([\w.%+-]+@[\w.-]+\.[a-z]{2,})/iu', $head, $m)) {
+				$from = $m[1];
+			} elseif (preg_match('/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/iu', mb_substr($head, 0, 1500, 'UTF-8'), $m)) {
+				$from = $m[0];
+			}
+			if ($from !== '') {
+				$add('senders', mb_strtolower($from, 'UTF-8'), $f);
+				$add('senders', '@' . mb_strtolower(substr($from, strpos($from, '@') + 1), 'UTF-8'), $f);
+			}
+			if (trim($d['sender']) !== '') {
+				$add('senders', trim($d['sender']), $f);
+			}
+			// numbers with letters and digits ("B-VF533", "KD-4711-22"), once per document
+			if (preg_match_all('/(?<![\p{L}\p{N}])(?=[\p{L}\p{N}-]*\d)(?=[\p{L}\p{N}-]*\p{L})[\p{L}\p{N}][\p{L}\p{N}-]{3,18}[\p{N}\p{L}](?![\p{L}\p{N}])/u', $head, $mm)) {
+				foreach (array_unique($mm[0]) as $num) {
+					if (preg_match('/^\d{1,2}[a-z]{1,2}$|^\d{4}-\d{2}(-\d{2})?$/i', $num)) {
+						continue;   // "12ab", a date
+					}
+					$add('words', $num, $f);
+				}
+			}
+			$dir = mb_substr($d['path'], 0, max(0, (int)mb_strrpos($d['path'], '/')), 'UTF-8');
+			if ($dir !== '') {
+				$add('folders', $dir, $f);
+			}
+		}
+		$rules = $nodes[$node]['rules'];
+		$have = [];
+		foreach (['senders', 'words', 'folders'] as $k) {
+			foreach ($rules[$k] as $v) {
+				$have[$k . ':' . mb_strtolower($v, 'UTF-8')] = true;
+			}
+		}
+		$all = null;
+		$best = null;
+		foreach ($cand as $key => [$kind, $value, $docs]) {
+			if (count($docs) < $need || isset($have[$key]) || $this->declined($uid, $node, $key)) {
+				continue;
+			}
+			$all ??= $this->universe($uid);
+			$test = self::cleanRules([$kind => [$value]]);
+			$hits = $this->levelSet($test, $all) ?? [];
+			$more = count(array_diff_key($hits, array_flip($hand)));
+			$score = [$more, $kind === 'folders' ? 1 : 0, -count($docs)];
+			if ($best === null || $score < $best['score']) {
+				$best = ['score' => $score, 'kind' => $kind, 'value' => $value, 'key' => $key, 'more' => $more];
+			}
+		}
+		if ($best === null) {
+			return null;
+		}
+		$types = array_values(array_unique(array_filter(array_map(fn ($f) => $u[$f]['doctype'] ?? '', $hand))));
+		return ['node' => $node, 'path' => implode(' › ', $nodes[$node]['path']), 'kind' => $best['kind'], 'value' => $best['value'],
+			'types' => count($types) === 1 && count(array_filter($hand, fn ($f) => ($u[$f]['doctype'] ?? '') === $types[0])) === count($hand) ? $types : [],
+			'key' => $best['key'], 'more' => $best['more']];
+	}
+
+	private function declinedList(string $uid): array {
+		$c = $this->config();
+		$v = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'binder_declined', '{}'), true) : ($this->recentMem['declined:' . $uid] ?? []);
+		return is_array($v) ? $v : [];
+	}
+
+	private function declined(string $uid, int $node, string $key): bool {
+		$d = $this->declinedList($uid)[(string)$node] ?? [];
+		return in_array('*', $d, true) || in_array($key, $d, true);
+	}
+
+	/** The answer to a proposal: yes – the rule joins the node's; no – not asked again; never – nothing for this node. */
+	public function answerLearn(string $uid, int $node, string $answer, string $kind, string $value, array $types, string $key): array {
+		$this->own($uid, $node);
+		if ($answer === 'yes') {
+			if (!in_array($kind, ['senders', 'words', 'folders'], true) || trim($value) === '') {
+				throw new \InvalidArgumentException('kind');
+			}
+			$r = $this->nodes($uid)[$node]['rules'];
+			$r[$kind][] = $value;
+			if ($types !== [] && $r['types'] === []) {
+				$r['types'] = $types;
+			}
+			$this->set($uid, $node, null, $r);
+		} else {
+			$list = $this->declinedList($uid);
+			$list[(string)$node] = array_values(array_unique(array_merge($list[(string)$node] ?? [], [$answer === 'never' ? '*' : $key])));
+			$c = $this->config();
+			if ($c) {
+				$c->setUserValue($uid, 'fundus', 'binder_declined', json_encode($list));
+			} else {
+				$this->recentMem['declined:' . $uid] = $list;
+			}
+		}
+		return ['ok' => true, 'nodes' => $this->tree($uid)];
 	}
 
 	/**
@@ -928,13 +1228,16 @@ class BinderService {
 			$this->own($uid, $from);
 			$this->takeOut($uid, $id, $from, $path);   // moved: out of the one, into the other
 		}
+		$learn = null;
 		if ($on) {
 			$this->unmark($uid, $id, $binder);
 			$this->mark($uid, $id, $binder, 1);
+			$this->touchRecent($uid, $binder);
+			$learn = $this->learn($uid, $binder);
 		} else {
 			$this->takeOut($uid, $id, $binder, $path);
 		}
-		return $this->forDoc($uid, $id);
+		return $this->forDoc($uid, $id) + ['learn' => $learn];
 	}
 
 	/**

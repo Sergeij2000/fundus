@@ -263,6 +263,7 @@ html { background: #242424; }
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
 			<a id="fa-desktop" class="fa-row" data-external href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open Fundus in Nextcloud')); ?></a>
+			<button id="fa-file-open" type="button" class="fa-row fa-row2" hidden><span class="fa-row-main"><?php p($tx('File documents …')); ?></span><span class="fa-row-sub"><?php p($tx('The documents of a folder into a filing binder')); ?></span></button>
 			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Filing binders, place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
 			<!-- icon buttons (1.1.2.35, Jo): Fundus+, help, sign out side by side; the name shows as tooltip -->
 			<div class="fa-acct-icons">

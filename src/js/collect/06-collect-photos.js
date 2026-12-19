@@ -582,6 +582,7 @@
 				let r = null;
 				if (k === 'doc' && !docClip) {
 					const files = st.uploads.slice();
+					const filedIds = [];   // into a filing binder afterwards (1.2.7.3)
 					let forAll = '';   // "Apply to all": the answer for the next files of the same name too
 					for (let i = 0; i < files.length; i++) {
 						const f = files[i];
@@ -606,8 +607,21 @@
 						await upload(t.path, f, (p) => setMsg(label + ' · ' + tr('Loading … {p}', { p: Math.round(p * 100) + ' %' })));
 						st.sentAt = Date.now();   // when it was sent: a refusal within a second is an ad blocker's
 						r = await o.request('POST', '/api/collect', { folder, kind: 'doc', name: t.name });
+						if (r && r.fileId) {
+							filedIds.push(r.fileId);
+						}
 						st.uploads.shift();
 						renderChosen();
+					}
+					try {
+						const way = await bpFile(filedIds);
+						if (way && r) {
+							r.filed = way;
+						}
+					} catch (e) {
+						if (r) {
+							r.fileErr = e.message;
+						}
 					}
 				} else {
 					busy(true, tr('Saving the clip …'));
@@ -928,6 +942,8 @@
 			form.hidden = true;
 			doneBox.hidden = false;
 			doneText.textContent = tr('Saved in “{folder}”.', { folder: r.folder })
+				+ (r.filed ? ' ' + tr('Filed in “{path}”.', { path: r.filed }) : '')
+				+ (r.fileErr ? ' ' + tr('Not filed: {error}', { error: r.fileErr }) : '')
 				+ (r.pdf ? ' ' + tr('The address is a PDF: it was kept as a document, its text is found by the search.') : '')
 				+ (r.images ? ' ' + (r.images === 1 ? tr('1 image kept.') : tr('{n} images kept.', { n: r.images })) : '')
 				+ (r.webLeft > 0 ? ' ' + (r.webLeft === 1 ? tr('1 image could not be loaded and stays a web address.') : tr('{n} images could not be loaded and stay web addresses.', { n: r.webLeft })) : '')
@@ -1096,6 +1112,7 @@
 			o.show(true);
 			shown = true;
 			loadFolders(false);
+			bpLoad();   // the filing binders for documents (1.2.7.3)
 			focusFirst();
 			if ((p.file && st.kind !== 'photo') || st.noteFile) {
 				mmImportNow();   // at once if MiniMark is ready, else when it reports ready

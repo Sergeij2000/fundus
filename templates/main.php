@@ -60,6 +60,8 @@ $l = $_['l10n'] ?? $l;
 						<button type="button" class="fundus-menuitem fundus-langitem" role="menuitemradio" data-lang="en" lang="en"
 							title="<?php p($l->t('Fundus always in English')); ?>">English</button>
 						<div class="fundus-menusep" role="separator"></div>
+						<button type="button" id="fundus-file-open" class="fundus-menuitem" role="menuitem" hidden
+							title="<?php p($l->t('The documents of a folder into a filing binder')); ?>"><?php p($l->t('File documents …')); ?></button>
 						<a class="fundus-menuitem" role="menuitem" href="<?php p($_['settings'] ?? ''); ?>"
 							title="<?php p($l->t('Filing binders, place names, album covers, e-mail accounts, text recognition')); ?>"><?php p($l->t('Settings')); ?></a>
 					</div>

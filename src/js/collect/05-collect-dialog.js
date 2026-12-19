@@ -201,7 +201,11 @@
 		topSum.append(topSumText, el('span', 'fx-col-topsumarrow'));
 		topSum.addEventListener('click', () => fold(false));
 		const topBody = el('div', 'fx-col-topbody');
-		topBody.append(kindRow, mRow, tagsWrap);
+		// documents from the computer straight into a filing binder (1.2.7.3, Jo): binder and tab as everywhere
+		// (js/props.js FundusBinderPick) – only for documents kept as they are, and once the user has binders
+		const bp = { pick: null, wrap: el('div', 'fx-col-binders'), has: false, loaded: 0 };
+		bp.wrap.hidden = true;
+		topBody.append(kindRow, mRow, bp.wrap, tagsWrap);
 		top.append(topSum, topBody);
 
 		const hint = el('p', 'fx-col-hint');
@@ -634,6 +638,7 @@
 			frameOf().classList.toggle('fx-col-tall', id === 'note' || docClip || id === 'photo');
 			use.forEach((k) => fields.appendChild(fields.querySelector('[data-f="' + k + '"]')));
 			tagsWrap.hidden = id === 'doc' && !docClip;   // an original document gets no tags, a clip does
+			bpShow();
 			fields.querySelectorAll('[data-f]').forEach((w) => {
 				const k = w.dataset.f;
 				w.hidden = !use.includes(k);
@@ -811,6 +816,42 @@
 				kindOpt.page.disabled = true;
 				kindOpt.full.disabled = true;
 			}
+		}
+
+		// Filing binders (1.2.7.3) ---------------------------------------------
+
+		function bpShow() {
+			bp.wrap.hidden = !(bp.has && st.kind === 'doc' && st.docMode !== 'clip');
+		}
+		async function bpLoad() {
+			if (!window.FundusBinderPick || Date.now() - bp.loaded < 30000) {
+				return;
+			}
+			try {
+				const d = await o.request('GET', '/api/binders?light=1');
+				bp.loaded = Date.now();
+				bp.has = !!(d.nodes && d.nodes.length);
+				if (bp.has && !bp.pick) {
+					bp.pick = window.FundusBinderPick({ tr, inCollect: true });
+					bp.wrap.appendChild(bp.pick.node);
+				}
+				if (bp.pick) {
+					bp.pick.setData(d);
+				}
+			} catch (e) {
+				bp.has = false;
+			}
+			bpShow();
+		}
+		/** After the files are in: into the binder chosen (if one is). @return its way ('' none) */
+		async function bpFile(ids) {
+			const v = bp.pick && !bp.wrap.hidden ? bp.pick.value() : null;
+			if (!v || !v.ok || !ids.length) {
+				return '';
+			}
+			const r = await o.request('POST', '/api/binders/file', { ids, binder: v.binder, binderName: v.binderName, tab: v.tab });
+			bp.loaded = 0;   // a new binder or tab: the lists anew next time
+			return r.path || '';
 		}
 
 		// Folder list ------------------------------------------------------

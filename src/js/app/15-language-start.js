@@ -1058,6 +1058,22 @@
 		if (props) {
 			window.FundusPropsOpen = (h) => props.open(h);
 		}
+		// "File documents …" (1.2.7.3): a folder's documents into a filing binder – from the settings sheet
+		if (window.FundusFile && $('fa-file-open')) {
+			const filing = window.FundusFile({
+				tr,
+				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
+				pickFolder: foldersPick,
+				doneClass: 'fa-primary',
+				yesClass: 'fa-primary',
+				show: (q) => window.FundusAppSearch(q),
+			});
+			$('fa-file-open').hidden = false;
+			$('fa-file-open').addEventListener('click', () => {
+				closeSheet('fa-acct');
+				filing.open(f.folder || '');
+			});
+		}
 		// the personal settings shown inside the app show a binder's documents here ("Show", 1.2.7.1)
 		window.FundusAppSearch = (q) => {
 			if (!$('fa-viewer').hidden) {

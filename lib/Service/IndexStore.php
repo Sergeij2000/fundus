@@ -216,7 +216,7 @@ class IndexStore {
 	 * The start of these entries' stored texts, lower case (filing binders, 1.2.7.1: a sender's mail address in a
 	 * letter's head or a mail's "From:" line). @return array<int,string>
 	 */
-	public function heads(array $fileIds, int $len = 3000): array {
+	public function heads(array $fileIds, int $len = 3000, bool $lower = true): array {
 		$out = [];
 		foreach (array_chunk(array_values(array_unique(array_map('intval', $fileIds))), self::CHUNK) as $chunk) {
 			$qb = $this->db->getQueryBuilder();
@@ -226,7 +226,8 @@ class IndexStore {
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
 				$h = $row['head'];
-				$out[(int)$row['file_id']] = mb_strtolower(is_resource($h) ? (string)stream_get_contents($h) : (string)$h, 'UTF-8');
+				$h = is_resource($h) ? (string)stream_get_contents($h) : (string)$h;
+				$out[(int)$row['file_id']] = $lower ? mb_strtolower($h, 'UTF-8') : $h;
 			}
 			$r->closeCursor();
 		}

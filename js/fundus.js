@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.2';
+	const VERSION = '1.2.7.3';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3264,6 +3264,36 @@
 					}
 				},
 			});
+			// "File documents …" (1.2.7.3): a folder's documents into a filing binder – from the menu
+			if (window.FundusFile && $('fundus-file-open')) {
+				const filing = window.FundusFile({
+					tr,
+					request: (method, path, data) => (method === 'GET' ? api(path) : postJson(path, data))
+						.catch((e) => {
+							throw new Error(String(e.message).replace(/^HTTP \d+ – /, ''));
+						}),
+					host: () => $('fundus') || document.body,
+					pickFolder: (start) => new Promise((resolve) => {
+						const d = window.OC && window.OC.dialogs;
+						if (!d || typeof d.filepicker !== 'function') {
+							resolve(null);
+							return;
+						}
+						d.filepicker(tr('Choose folder …'), (path) => {
+							const p = Array.isArray(path) ? path[0] : path;
+							resolve(typeof p === 'string' && p !== '' ? (p === '/' ? '/' : '/' + p.replace(/^\/+|\/+$/g, '')) : null);
+						}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start || '/', { allowDirectoryChooser: true });
+					}),
+					doneClass: 'primary',
+					yesClass: 'primary',
+					show: (q) => {
+						el.q.value = q;
+						search(false);
+					},
+				});
+				$('fundus-file-open').hidden = false;
+				$('fundus-file-open').addEventListener('click', () => filing.open(($('fundus-folder') && $('fundus-folder').value) || ''));
+			}
 			// the label on a card opens the same dialog (1.2.6.55)
 			window.FundusPropsOpen = (h) => props.open(h);
 		}
