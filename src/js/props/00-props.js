@@ -1,14 +1,14 @@
 //@@ props.js – the properties dialog
 /**
  * Fundus – an entry's properties (used by the app and by the web page alike). Since 1.2.6.55 (Jo: change type,
- * area, sender and subject of a document) for every document – PDF, Office file, text, Markdown file, mail:
+ * filing, sender and subject of a document) for every document – PDF, Office file, text, Markdown file, mail:
  *
  *  - a line under the viewer's head with what it is: "Rechnung · Hausverwaltung · GALANT · 2 Tags" (o.panel);
  *    a tap on it or on the head's tag button (o.button) opens
- *  - the dialog (the look of "Collect"): type and area to choose, sender and subject to write, the tags as chips
+ *  - the dialog (the look of "Collect"): type to choose, filing binder and register (1.2.7.4: always), sender and subject to write, the tags as chips
  *    with suggestions (kept in Fundus for every document, 1.2.7.1); for a Markdown file also its source, author and date. Every change is written at once. A
  *    field set by hand stays when Fundus recognises the document again ("✎ by you"); "↺" hands it back. After a
- *    type or an area: "Also the 12 other documents of Telekom?".
+ *    type: "Also the 12 other documents of Telekom?".
  *  - the same dialog from the label on a card in the list (FundusDocType.mark → window.FundusPropsOpen).
  *
  *   o.button   the head's button (optional)
@@ -25,7 +25,7 @@
 
 	window.FundusProps = function (o) {
 		const tr = o.tr;
-		// h: the entry; props: its tags (and a Markdown file's front matter); info: type, area, sender, subject from
+		// h: the entry; props: its tags (and a Markdown file's front matter); info: type, sender, subject from
 		// the server; mtime: the Markdown file's state as read (its front matter)
 		const st = { h: null, props: null, info: null, open: false, all: null, recent: [], sug: [], active: -1, want: null, saving: false, timer: 0, mtime: {}, done: null };
 
@@ -315,10 +315,6 @@
 			const e = st.info && (st.info.types || []).find((x) => x.id === id);
 			return (e && e.name) || (DT() ? DT().label(id, tr) : id);
 		};
-		const areaName = (id) => {
-			const e = st.info && (st.info.areas || []).find((x) => x.id === id);
-			return (e && e.name) || (DT() ? DT().areaLabel(id, tr) : id);
-		};
 
 		// ---------------------------------------------------------------- the line under the head
 
@@ -338,8 +334,6 @@
 			}
 			if (h.places && h.places.length) {
 				parts.push(h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : ''));
-			} else if (h.area && !h.binders) {
-				parts.push(h.areaName || (DT() ? DT().areaLabel(h.area, tr) : h.area));
 			}
 			if (h.sender && !h.mail) {
 				parts.push(h.sender);
@@ -350,7 +344,7 @@
 			}
 			const b = el('button', 'fx-props-sum' + (parts.length ? '' : ' fx-props-sum-empty'), parts.length ? parts.join(' · ') : tr('Classify …'));
 			b.type = 'button';
-			b.title = tr('Type, area, sender, subject and tags');
+			b.title = tr('Type, filing, sender, subject and tags');
 			b.addEventListener('click', () => openFor(h));
 			o.panel.appendChild(b);
 			o.panel.hidden = false;
@@ -423,15 +417,15 @@
 			mark[key] = m;
 			return r;
 		}
-		['doctype', 'area'].forEach((k) => {
+		['doctype'].forEach((k) => {
 			const s = el('select', 'fx-pd-select');
-			s.setAttribute('aria-label', k === 'doctype' ? tr('Type') : tr('Area'));
+			s.setAttribute('aria-label', tr('Type'));
 			s.addEventListener('change', () => saveField(k, s.value));
 			sel[k] = s;
-			fieldRow(k, k === 'doctype' ? tr('Type') : tr('Area'), s);
+			fieldRow(k, tr('Type'), s);
 		});
 		// the filing binders (1.2.7.1): where the entry stands, taken out, moved, put into another; set up in the
-		// personal settings. Shown in place of the area once the user has binders.
+		// personal settings. Always there (1.2.7.4, Jo: the fields were missing without binders): a new name makes one.
 		const bRow = el('div', 'fx-props-row fx-pd-row fx-pd-binders');
 		const bBox = el('div', 'fx-pd-places');
 		const bEdit = el('button', 'fx-pd-link', tr('Set up filing binders …'));
@@ -487,11 +481,10 @@
 		function drawPlaces() {
 			const b = st.binders;
 			const has = !!(b && b.nodes && b.nodes.length);
-			bRow.hidden = !has;
-			bPickBox.hidden = !has;
-			rowOf.area.hidden = has;
+			bRow.hidden = !b;
+			bPickBox.hidden = !b || !bPick;
 			bEdit.textContent = has ? tr('Edit filing binders …') : tr('Set up filing binders …');
-			if (!has) {
+			if (!b) {
 				return;
 			}
 			bBox.textContent = '';
@@ -519,7 +512,7 @@
 				bBox.appendChild(c);
 			});
 			if (!(b.places || []).length) {
-				bBox.appendChild(el('span', 'fx-pd-none', tr('Not filed yet – in the inbox')));
+				bBox.appendChild(el('span', 'fx-pd-none', has ? tr('Not filed yet – in the inbox') : tr('No filing binders yet – type a name below to make one')));
 			}
 			if (bPick) {
 				bPick.setData(b);
@@ -547,7 +540,7 @@
 					}
 				}
 			} catch (e) {
-				bRow.hidden = true;   // not for this entry (e.g. not seen by the server yet): the area stays
+				bRow.hidden = true;   // not for this entry (e.g. not seen by the server yet)
 				bPickBox.hidden = true;
 			}
 		}
@@ -653,7 +646,7 @@
 					const back = el('button', 'fx-pd-back', '↺');
 					back.type = 'button';
 					const a = i.auto ? i.auto[k] : '';
-					const shown = k === 'doctype' ? (a ? typeName(a) : tr('– none –')) : k === 'area' ? (a ? areaName(a) : tr('– none –')) : (a || tr('– none –'));
+					const shown = k === 'doctype' ? (a ? typeName(a) : tr('– none –')) : (a || tr('– none –'));
 					back.title = tr('Back to what Fundus recognises: {v}', { v: shown });
 					back.setAttribute('aria-label', back.title);
 					back.addEventListener('click', () => saveField(k, null));
@@ -669,7 +662,6 @@
 		function drawInfo() {
 			const i = st.info;
 			fillSelect(sel.doctype, i.types || [], i.doctype, (id) => (DT() ? DT().label(id, tr) : id) || id);
-			fillSelect(sel.area, i.areas || [], i.area, (id) => (DT() ? DT().areaLabel(id, tr) : id) || id);
 			inp.sender.value = i.sender || '';
 			inp.subject.value = (i.hand && i.hand.subject) ? (i.subject || '') : '';
 			inp.subject.placeholder = i.subject || i.title || tr('Recognised from the document');
@@ -689,8 +681,6 @@
 			const h = st.h;
 			h.doctype = i.doctype || null;
 			h.doctypeName = i.doctype ? (((i.types || []).find((e) => e.id === i.doctype) || {}).name || undefined) : undefined;
-			h.area = i.area || null;
-			h.areaName = i.area ? (((i.areas || []).find((e) => e.id === i.area) || {}).name || undefined) : undefined;
 			if (!i.mail) {
 				h.sender = i.sender || null;
 			}
@@ -740,15 +730,12 @@
 			}
 		}
 
-		/** "Also the 12 other documents of Telekom?" after a type or an area (1.2.6.55). */
+		/** "Also the 12 other documents of Telekom?" after a type (1.2.6.55). */
 		function askSame(s) {
 			same.textContent = '';
-			const v = s.field === 'doctype' ? typeName(s.value) : areaName(s.value);
-			const q = s.field === 'doctype'
-				? (s.n === 1 ? tr('Set the other document of {sender} to “{v}” too?', { sender: s.sender, v })
-					: tr('Set the {n} other documents of {sender} to “{v}” too?', { n: s.n, sender: s.sender, v }))
-				: (s.n === 1 ? tr('Put the other document of {sender} into “{v}” too?', { sender: s.sender, v })
-					: tr('Put the {n} other documents of {sender} into “{v}” too?', { n: s.n, sender: s.sender, v }));
+			const v = typeName(s.value);
+			const q = s.n === 1 ? tr('Set the other document of {sender} to “{v}” too?', { sender: s.sender, v })
+				: tr('Set the {n} other documents of {sender} to “{v}” too?', { n: s.n, sender: s.sender, v });
 			const yes = el('button', 'fx-pd-yes ' + (o.yesClass || ''), tr('Yes'));
 			yes.type = 'button';
 			const no = el('button', 'fx-pd-no', tr('No'));
@@ -763,7 +750,7 @@
 					same.hidden = true;
 					setStatus('✓ ' + (r.n === 1 ? tr('1 more document changed') : tr('{n} more documents changed', { n: r.n })));
 					if (DT() && DT().changedIds) {
-						DT().changedIds(r.ids || [], s.field, s.value, s.field === 'doctype' ? typeName(s.value) : areaName(s.value));
+						DT().changedIds(r.ids || [], s.field, s.value, typeName(s.value));
 					}
 				} catch (e) {
 					yes.disabled = no.disabled = false;
@@ -806,9 +793,6 @@
 				await loadPlaces(h);
 				if (st.h !== h || !st.open) {
 					return;
-				}
-				if (!st.binders) {
-					rowOf.area.hidden = false;
 				}
 				fields.hidden = false;
 				if (isMd(h)) {

@@ -1594,7 +1594,7 @@ class IndexStore {
 					'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
 					'doctype' => $qb->createNamedParameter($cls[0]),
 					'sender' => $qb->createNamedParameter($cls[1]),
-					'area' => $qb->createNamedParameter($cls[2]),
+					'area' => $qb->createNamedParameter(''),   // areas gone (1.2.7.4)
 				])->executeStatement();
 				if ($cls[3] !== '') {
 					$this->saveSubject($fileId, $cls[3]);   // apart: before the update ran there is no column for it
@@ -1605,7 +1605,7 @@ class IndexStore {
 			$new = [
 				'doctype' => $hand & self::HAND_TYPE ? (string)$row['doctype'] : $cls[0],
 				'sender' => $hand & self::HAND_SENDER ? (string)$row['sender'] : $cls[1],
-				'area' => $hand & self::HAND_AREA ? (string)$row['area'] : $cls[2],
+				'area' => '',   // areas gone (1.2.7.4): emptied also where one was set by hand
 			];
 			$subject = $hand & self::HAND_SUBJECT ? (string)$row['subject'] : $cls[3];
 			$this->lastUntags = (string)($row['untags'] ?? '');
@@ -1834,14 +1834,11 @@ class IndexStore {
 	 * Entries of these types and/or this sender (art:, von:; 1.2.6.37), newest first.
 	 * @return array<int,int> file id → mtime
 	 */
-	public function classIds(array $types, string $sender, int $limit, array $areas = []): array {
+	public function classIds(array $types, string $sender, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('c.file_id', 'd.mtime')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id');
 		if ($types !== []) {
 			$qb->andWhere($qb->expr()->in('c.doctype', $qb->createNamedParameter(array_values($types), IQueryBuilder::PARAM_STR_ARRAY)));
-		}
-		if ($areas !== []) {
-			$qb->andWhere($qb->expr()->in('c.area', $qb->createNamedParameter(array_values($areas), IQueryBuilder::PARAM_STR_ARRAY)));
 		}
 		if ($sender !== '') {
 			$qb->andWhere($qb->expr()->iLike('c.sender', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($sender) . '%')));
@@ -1947,21 +1944,13 @@ class IndexStore {
 	public function classSummary(int $senders = 8): array {
 		$out = [];
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('doctype', 'sender', 'area')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class')->groupBy('doctype', 'sender', 'area');
+		$qb->select('doctype', 'sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class')->groupBy('doctype', 'sender');
 		$r = $qb->executeQuery();
 		while (($row = $r->fetch()) !== false) {
 			$t = (string)$row['doctype'];
 			$out[$t]['n'] = ($out[$t]['n'] ?? 0) + (int)$row['n'];
 			if ((string)$row['sender'] !== '') {
 				$out[$t]['senders'][(string)$row['sender']] = ($out[$t]['senders'][(string)$row['sender']] ?? 0) + (int)$row['n'];
-			}
-			// areas (1.2.6.38): under the key "@<area>"
-			if ((string)($row['area'] ?? '') !== '') {
-				$a = '@' . $row['area'];
-				$out[$a]['n'] = ($out[$a]['n'] ?? 0) + (int)$row['n'];
-				if ((string)$row['sender'] !== '') {
-					$out[$a]['senders'][(string)$row['sender']] = ($out[$a]['senders'][(string)$row['sender']] ?? 0) + (int)$row['n'];
-				}
 			}
 		}
 		$r->closeCursor();

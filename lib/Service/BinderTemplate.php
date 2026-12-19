@@ -5,16 +5,27 @@ declare(strict_types=1);
 namespace OCA\Fundus\Service;
 
 /**
- * The filing Fundus proposes to a private person at the start (1.2.7.1, agreed with Jo): binders by area of life,
- * every insurance in "Insurance" (moved to "Vehicles" later by whoever wants it there), "Hobby and clubs" for all.
- * Names are English sources (translated); the words are those of German documents. A tab marked star is made from
- * the user's own documents: a tab per number plate, per craftsman, per shop (three documents at least).
- *   key => [name, rules, tabs (same form), star, except (keys)]
+ * The filing Fundus proposes to its users (1.2.7.1; on the admin page since 1.2.7.4, Jo: "the admin chooses the set
+ * – a private person's or a company's – and may change it"). Two built-in sets:
+ *  - private(): binders by area of life, every insurance in "Insurances" (moved to "Vehicles" later by whoever wants
+ *    it there), "Hobby and clubs" for all;
+ *  - company(): a small business – customers, suppliers, accounting, taxes, staff …; "{own}" among the senders stands
+ *    for the company's own mail addresses and domains (set on the admin page): what comes from them is outgoing.
+ * Names are English sources (translated); the words are those of German documents. A node with a star gets its tabs
+ * from the user's own documents (three documents at least), its other tabs below each of them:
+ *    plates    a tab per number plate                      senders   a tab per sender of the binder's documents
+ *    shops     a tab per sender of invoices found in no other binder by words, senders or folders
+ *    suppliers a tab per sender of invoices, reminders and delivery notes not from the company itself
+ * What the admin keeps is stored as one JSON value (fundus/binder_template): base, nodes (key, parent, name, rules,
+ * star). Without it Fundus proposes nothing and asks the admin to choose (StatusService's "filing" hint).
+ *   [key, name, rules, tabs (same form), star, except (keys)]
  */
 final class BinderTemplate {
 	public const MIN_STAR = 3;
+	public const STARS = ['plates', 'senders', 'shops', 'suppliers'];
+	public const OWN = '{own}';
 
-	public static function tree(): array {
+	public static function private(): array {
 		$t = fn (string $key, string $name, array $rules = [], array $tabs = [], string $star = '', array $except = []) =>
 			['key' => $key, 'name' => $name, 'rules' => $rules, 'tabs' => $tabs, 'star' => $star, 'except' => $except];
 		return [
@@ -52,7 +63,7 @@ final class BinderTemplate {
 				$t('home.utilities', 'Electricity, gas, water', ['words' => ['Stromrechnung', 'Strom', 'Erdgas', 'Fernwärme', 'Zählerstand', 'Abschlag', 'Stadtwerke', 'Wasserversorgung']]),
 			]),
 			$t('craft', 'Craftsmen', ['words' => ['Handwerker', 'Meisterbetrieb', 'Handwerkskammer', 'Arbeitsstunden', 'Montage', 'Monteur', 'Sanitär',
-				'Heizungsbau', 'Elektroinstallation', 'Malerbetrieb', 'Dachdecker', 'Tischlerei', 'Schreinerei', 'Fliesenleger', 'Installateur', 'Anfahrtspauschale']], [], 'firms'),
+				'Heizungsbau', 'Elektroinstallation', 'Malerbetrieb', 'Dachdecker', 'Tischlerei', 'Schreinerei', 'Fliesenleger', 'Installateur', 'Anfahrtspauschale']], [], 'senders'),
 			$t('devices', 'Devices and purchases', [], [
 				$t('devices.warranty', 'Warranty and manuals', ['words' => ['Garantie', 'Seriennummer', 'Bedienungsanleitung', 'Gebrauchsanweisung', 'Benutzerhandbuch']]),
 			], 'shops'),
@@ -88,5 +99,341 @@ final class BinderTemplate {
 			]),
 			$t('hobby', 'Hobby and clubs', ['words' => ['Verein', 'Mitgliedsbeitrag', 'Mitgliedschaft', 'Vereinsbeitrag', 'Mitgliedsnummer', 'Jahresbeitrag']]),
 		];
+	}
+
+	public static function company(): array {
+		$t = fn (string $key, string $name, array $rules = [], array $tabs = [], string $star = '', array $except = []) =>
+			['key' => $key, 'name' => $name, 'rules' => $rules, 'tabs' => $tabs, 'star' => $star, 'except' => $except];
+		return [
+			// what the company sends out: its own addresses as sender (customers by name: their tabs are made by hand)
+			$t('customers', 'Customers', ['senders' => [self::OWN]], [
+				$t('customers.offers', 'Offers', ['types' => ['offer']]),
+				$t('customers.orders', 'Orders', ['words' => ['Auftragsbestätigung', 'Auftrag', 'Bestellung']]),
+				$t('customers.invoices', 'Invoices', ['types' => ['invoice', 'reminder']]),
+				$t('customers.letters', 'Correspondence', ['types' => ['letter']]),
+			]),
+			$t('suppliers', 'Suppliers', [], [
+				$t('suppliers.orders', 'Orders', ['words' => ['Bestellung', 'Bestellbestätigung', 'Auftragsbestätigung']]),
+				$t('suppliers.delivery', 'Delivery notes', ['types' => ['delivery']]),
+				$t('suppliers.invoices', 'Invoices', ['types' => ['invoice', 'reminder']]),
+			], 'suppliers'),
+			$t('accounting', 'Accounting', [], [
+				$t('accounting.out', 'Outgoing invoices', ['senders' => [self::OWN], 'types' => ['invoice']]),
+				$t('accounting.in', 'Incoming invoices', ['types' => ['invoice']], [], '', ['accounting.out']),
+				$t('accounting.statements', 'Bank statements', ['types' => ['statement']]),
+				$t('accounting.reminders', 'Payment reminders', ['types' => ['reminder']]),
+				$t('accounting.receipts', 'Receipts', ['words' => ['Quittung', 'Kassenbon', 'Kassenbeleg', 'Bewirtungsbeleg']]),
+			]),
+			$t('tax', 'Taxes', ['words' => ['Finanzamt', 'Steuernummer', 'Umsatzsteuer', 'Steuerbescheid', 'Elster', 'Steuerberater', 'Jahresabschluss',
+				'Voranmeldung', 'Gewerbesteuer', 'Körperschaftsteuer']], [
+				$t('tax.vat', 'VAT', ['words' => ['Umsatzsteuer-Voranmeldung', 'Voranmeldung', 'Umsatzsteuererklärung', 'Zusammenfassende Meldung']]),
+				$t('tax.notices', 'Tax assessments', ['types' => ['notice']]),
+				$t('tax.annual', 'Annual accounts', ['words' => ['Jahresabschluss', 'Bilanz', 'Gewinnermittlung', 'Einnahmenüberschussrechnung', 'EÜR']]),
+				$t('tax.adviser', 'Tax adviser', ['words' => ['Steuerberater', 'Steuerberatung', 'Steuerkanzlei']]),
+			]),
+			$t('staff', 'Staff', ['words' => ['Arbeitnehmer', 'Mitarbeiter', 'Personalnummer', 'Arbeitsvertrag', 'Lohnabrechnung', 'Sozialversicherung', 'Bewerbung']], [
+				$t('staff.contracts', 'Employment contracts', ['words' => ['Arbeitsvertrag', 'Anstellungsvertrag', 'Änderungsvertrag']]),
+				$t('staff.pay', 'Payroll', ['types' => ['payslip']]),
+				$t('staff.social', 'Social security', ['words' => ['Sozialversicherung', 'Krankenkasse', 'Beitragsnachweis', 'Meldebescheinigung', 'Berufsgenossenschaft']]),
+				$t('staff.applications', 'Applications', ['words' => ['Bewerbung', 'Lebenslauf', 'Anschreiben']]),
+			]),
+			$t('contracts', 'Contracts', [], [
+				$t('contracts.rent', 'Rent and leasing', ['words' => ['Mietvertrag', 'Leasingvertrag', 'Gewerbemietvertrag', 'Leasingrate']]),
+				$t('contracts.services', 'Service providers', ['words' => ['Dienstleistungsvertrag', 'Wartungsvertrag', 'Servicevertrag', 'Rahmenvertrag']]),
+				$t('contracts.software', 'Licences and software', ['words' => ['Lizenzvertrag', 'Lizenz', 'Softwarelizenz', 'Subscription', 'Abonnement']]),
+				$t('contracts.phone', 'Phone and internet', ['words' => ['Mobilfunk', 'Festnetz', 'Internetanschluss', 'DSL', 'Glasfaser', 'Rufnummer']]),
+			]),
+			$t('insurance', 'Insurances', ['words' => ['Versicherungsschein', 'Versicherungsnummer', 'Versicherungsnehmer', 'Police', 'Policennummer',
+				'Beitragsrechnung', 'Schadennummer', 'Versicherungsschutz']], [
+				$t('insurance.liability', 'Business liability', ['words' => ['Betriebshaftpflicht', 'Betriebshaftpflichtversicherung', 'Berufshaftpflicht']]),
+				$t('insurance.property', 'Contents and building', ['words' => ['Inhaltsversicherung', 'Gebäudeversicherung', 'Elektronikversicherung', 'Geschäftsversicherung']]),
+				$t('insurance.vehicles', 'Vehicles', ['words' => ['Kfz-Versicherung', 'Kasko', 'Flottenversicherung', 'Kfz-Haftpflicht']]),
+				$t('insurance.claims', 'Claims', ['words' => ['Schadennummer', 'Schadenmeldung', 'Schadensfall', 'Schadenfall']]),
+			]),
+			$t('fleet', 'Fleet', ['words' => ['Kennzeichen', 'Fahrzeug', 'Kfz', 'Fahrzeugschein', 'Zulassungsbescheinigung', 'Hauptuntersuchung', 'Autohaus']], [
+				$t('fleet.workshop', 'Workshop and inspection', ['words' => ['Werkstatt', 'Inspektion', 'Hauptuntersuchung', 'TÜV', 'Reparatur', 'Reifen']]),
+				$t('fleet.tax', 'Vehicle tax', ['words' => ['Kraftfahrzeugsteuer', 'Kfz-Steuer']]),
+				$t('fleet.leasing', 'Leasing', ['words' => ['Leasingvertrag', 'Leasingrate', 'Leasing']]),
+			], 'plates', ['insurance']),
+			// the suppliers have their tabs already: here the warranty papers and manuals
+			$t('it', 'IT and equipment', [], [
+				$t('it.warranty', 'Warranty and manuals', ['words' => ['Garantie', 'Seriennummer', 'Bedienungsanleitung', 'Gebrauchsanweisung', 'Benutzerhandbuch']]),
+			]),
+			$t('legal', 'Authorities and legal', [], [
+				$t('legal.register', 'Commercial register and trade', ['words' => ['Handelsregister', 'Gewerbeanmeldung', 'Gewerbeamt', 'IHK', 'Handwerkskammer']]),
+				$t('legal.permits', 'Permits', ['words' => ['Genehmigung', 'Erlaubnis', 'Zulassung', 'Konzession']]),
+				$t('legal.lawyer', 'Lawyer', ['words' => ['Rechtsanwalt', 'Rechtsanwältin', 'Kanzlei', 'Mandant', 'Klage', 'Aktenzeichen']]),
+				$t('legal.notices', 'Notices', ['types' => ['notice']], [], '', ['tax']),
+			]),
+			$t('bank', 'Bank and financing', [], [
+				$t('bank.credit', 'Credits', ['words' => ['Kreditvertrag', 'Kreditlinie', 'Kontokorrent']]),
+				$t('bank.loans', 'Loans', ['words' => ['Darlehen', 'Darlehensvertrag', 'Tilgungsplan']]),
+				$t('bank.guarantees', 'Guarantees', ['words' => ['Bürgschaft', 'Avalkredit', 'Aval']]),
+			]),
+			$t('projects', 'Projects'),
+		];
+	}
+
+	/**
+	 * A built-in set as the admin page edits it: flat, in tree order – key, parent ('' at the top), name (translated
+	 * with $tr), rules (with except as keys), star.
+	 * @param callable(string):string $tr
+	 */
+	public static function flat(string $base, callable $tr): array {
+		$out = [];
+		$walk = function (array $list, string $parent) use (&$walk, &$out, $tr): void {
+			foreach ($list as $t) {
+				$r = $t['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => []];
+				$r['except'] = $t['except'];
+				$out[] = ['key' => $t['key'], 'parent' => $parent, 'name' => $tr($t['name']), 'rules' => $r, 'star' => $t['star']];
+				$walk($t['tabs'], $t['key']);
+			}
+		};
+		$walk($base === 'company' ? self::company() : self::private(), '');
+		return $out;
+	}
+
+	/** The template the admin keeps: [base, nodes] – null when none was chosen yet. */
+	public static function stored(?\OCP\IConfig $config = null): ?array {
+		try {
+			$config ??= \OCP\Server::get(\OCP\IConfig::class);
+			$v = json_decode($config->getAppValue('fundus', 'binder_template', ''), true);
+		} catch (\Throwable $e) {
+			return null;
+		}
+		return is_array($v) && isset($v['nodes']) && is_array($v['nodes']) ? ['base' => (string)($v['base'] ?? ''), 'nodes' => $v['nodes']] : null;
+	}
+
+	/** The company's own mail addresses and domains (admin page): what comes from them is the company's. */
+	public static function own(?\OCP\IConfig $config = null): array {
+		try {
+			$config ??= \OCP\Server::get(\OCP\IConfig::class);
+			$v = json_decode($config->getAppValue('fundus', 'binder_own', '[]'), true);
+		} catch (\Throwable $e) {
+			return [];
+		}
+		return is_array($v) ? array_values(array_filter(array_map('strval', $v))) : [];
+	}
+
+	/**
+	 * Cleans and keeps what the admin sent: at most 500 nodes, five levels, names 200 characters, keys made where
+	 * missing; except only keys of the template; stars only the known ones. @return the template as kept
+	 */
+	public static function save(\OCP\IConfig $config, string $base, array $nodes, ?array $own = null): array {
+		$clean = [];
+		$keys = [];
+		foreach (array_slice($nodes, 0, 500) as $n) {
+			if (!is_array($n)) {
+				continue;
+			}
+			$key = preg_replace('/[^A-Za-z0-9._-]/', '', (string)($n['key'] ?? ''));
+			if ($key === '' || isset($keys[$key])) {
+				$key = 'u' . substr(md5(json_encode($n) . microtime() . count($clean)), 0, 10);
+			}
+			$name = trim(preg_replace('/\s+/u', ' ', (string)($n['name'] ?? '')) ?? '');
+			if ($name === '') {
+				continue;
+			}
+			$keys[$key] = true;
+			$star = in_array($n['star'] ?? '', self::STARS, true) ? (string)$n['star'] : '';
+			$r = BinderService::cleanRules(is_array($n['rules'] ?? null) ? $n['rules'] : []);
+			$r['except'] = array_values(array_filter(array_map('strval', is_array($n['rules']['except'] ?? null) ? $n['rules']['except'] : [])));
+			$clean[] = ['key' => $key, 'parent' => preg_replace('/[^A-Za-z0-9._-]/', '', (string)($n['parent'] ?? '')), 'name' => mb_substr($name, 0, 200, 'UTF-8'),
+				'rules' => $r, 'star' => $star];
+		}
+		// parents that exist, at most five levels; except only to known keys
+		$byKey = array_column($clean, null, 'key');
+		$depth = function (string $k, int $g = 0) use (&$depth, $byKey): int {
+			$p = $byKey[$k]['parent'] ?? '';
+			return $p === '' || !isset($byKey[$p]) || $g > 6 ? 1 : 1 + $depth($p, $g + 1);
+		};
+		$out = [];
+		foreach ($clean as $n) {
+			if ($n['parent'] !== '' && !isset($byKey[$n['parent']])) {
+				$n['parent'] = '';
+			}
+			if ($depth($n['key']) > BinderService::MAX_DEPTH) {
+				continue;
+			}
+			$n['rules']['except'] = array_values(array_filter($n['rules']['except'], fn ($k) => isset($byKey[$k]) && $k !== $n['key']));
+			$out[] = $n;
+		}
+		$config->setAppValue('fundus', 'binder_template', (string)json_encode(['base' => in_array($base, ['private', 'company'], true) ? $base : 'own',
+			'nodes' => $out], JSON_UNESCAPED_UNICODE));
+		if ($own !== null) {
+			$list = [];
+			foreach ($own as $a) {
+				$a = mb_strtolower(trim((string)$a), 'UTF-8');
+				if ($a !== '' && DocTypes::isAddress($a)) {
+					$list[$a] = true;
+				}
+			}
+			$config->setAppValue('fundus', 'binder_own', (string)json_encode(array_slice(array_keys($list), 0, 50)));
+		}
+		return self::stored($config) ?? ['base' => $base, 'nodes' => []];
+	}
+
+	/**
+	 * For the hint in the app and on the pages (1.2.7.4): template (one was chosen), admin (this user may choose
+	 * one), url (the admin page of Fundus).
+	 * @return array{template:bool,admin:bool,url:string}
+	 */
+	public static function filing(string $uid): array {
+		$t = self::stored();
+		$admin = false;
+		$url = '';
+		try {
+			$admin = \OCP\Server::get(\OCP\IGroupManager::class)->isAdmin($uid);
+			$url = \OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('settings.AdminSettings.index', ['section' => 'fundus']);
+		} catch (\Throwable $e) {
+			// no group manager (tests): not an admin
+		}
+		return ['template' => $t !== null && $t['nodes'] !== [], 'admin' => $admin, 'url' => $url];
+	}
+
+	/**
+	 * The admin page's editor (the same as the personal one, 1.2.7.4): the stored nodes in tree order with numbers
+	 * for this answer (id; parent; except as ids), path, depth, star – and base, own, types, max.
+	 */
+	public static function view(\OCP\IConfig $config, array $types): array {
+		$t = self::stored($config);
+		$nodes = $t['nodes'] ?? [];
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n;
+		}
+		$order = [];
+		$walk = function (string $parent, array $path) use (&$walk, &$order, $kids): void {
+			foreach ($kids[$parent] ?? [] as $n) {
+				$p = array_merge($path, [$n['name']]);
+				$order[] = $n + ['path' => $p];
+				if (count($p) < BinderService::MAX_DEPTH + 1) {
+					$walk($n['key'], $p);
+				}
+			}
+		};
+		$walk('', []);
+		$num = [];
+		foreach ($order as $i => $n) {
+			$num[$n['key']] = $i + 1;
+		}
+		$out = [];
+		foreach ($order as $n) {
+			$r = $n['rules'];
+			$r['except'] = array_values(array_filter(array_map(fn ($k) => $num[$k] ?? 0, $r['except'] ?? [])));
+			$out[] = ['id' => $num[$n['key']], 'key' => $n['key'], 'parent' => $num[$n['parent']] ?? 0, 'name' => $n['name'], 'depth' => count($n['path']),
+				'path' => implode(' › ', $n['path']), 'rules' => $r, 'star' => $n['star']];
+		}
+		return ['nodes' => $out, 'base' => $t['base'] ?? '', 'chosen' => $t !== null, 'own' => self::own($config), 'types' => $types,
+			'max' => BinderService::MAX_DEPTH];
+	}
+
+	/**
+	 * A change from the admin page: add (parent, name), set (id, name | rules | star), del (id), reset (base:
+	 * private | company – the built-in set anew), own (list). Ids are those of the last view.
+	 * @param callable(string):string $tr
+	 * @return array{0:array,1:array} the view anew and extras (id of a new node)
+	 */
+	public static function op(\OCP\IConfig $config, callable $tr, array $types, string $op, array $p): array {
+		$extra = [];
+		if ($op === 'reset') {
+			$base = (string)($p['base'] ?? '');
+			if (!in_array($base, ['private', 'company'], true)) {
+				throw new \InvalidArgumentException('base');
+			}
+			self::save($config, $base, self::flat($base, $tr));
+			return [self::view($config, $types), $extra];
+		}
+		if ($op === 'own') {
+			$t = self::stored($config) ?? ['base' => '', 'nodes' => []];
+			$own = $p['own'] ?? [];
+			$own = is_string($own) ? (preg_split('/[;,\s]+/u', $own) ?: []) : (is_array($own) ? $own : []);
+			if ($t['nodes'] === [] && self::stored($config) === null) {
+				// the addresses alone: no template chosen yet, keep it so
+				$list = [];
+				foreach ($own as $a) {
+					$a = mb_strtolower(trim((string)$a), 'UTF-8');
+					if ($a !== '' && DocTypes::isAddress($a)) {
+						$list[$a] = true;
+					}
+				}
+				$config->setAppValue('fundus', 'binder_own', (string)json_encode(array_slice(array_keys($list), 0, 50)));
+			} else {
+				self::save($config, $t['base'], $t['nodes'], $own);
+			}
+			return [self::view($config, $types), $extra];
+		}
+		$v = self::view($config, $types);
+		$t = self::stored($config) ?? ['base' => 'own', 'nodes' => []];
+		$keyOf = array_column($v['nodes'], 'key', 'id');
+		$nodes = $t['nodes'];
+		$at = function (int $id) use ($keyOf, $nodes): int {
+			$k = $keyOf[$id] ?? null;
+			foreach ($nodes as $i => $n) {
+				if ($n['key'] === $k) {
+					return $i;
+				}
+			}
+			throw new \InvalidArgumentException('id');
+		};
+		$id = (int)($p['id'] ?? 0);
+		if ($op === 'add') {
+			$parent = (int)($p['parent'] ?? 0);
+			$pk = $parent === 0 ? '' : ($keyOf[$parent] ?? null);
+			if ($pk === null) {
+				throw new \InvalidArgumentException('parent');
+			}
+			$depth = $parent === 0 ? 1 : 1 + (int)(array_column($v['nodes'], 'depth', 'id')[$parent] ?? 0);
+			if ($depth > BinderService::MAX_DEPTH) {
+				throw new \InvalidArgumentException('depth');
+			}
+			$name = trim((string)($p['name'] ?? ''));
+			$key = 'u' . substr(md5(uniqid('', true)), 0, 10);
+			$nodes[] = ['key' => $key, 'parent' => $pk, 'name' => $name !== '' ? $name : $tr($parent === 0 ? 'New filing binder' : 'New tab'),
+				'rules' => BinderService::cleanRules([]), 'star' => ''];
+			$saved = self::save($config, $t['base'], $nodes);
+			$v = self::view($config, $types);
+			foreach ($v['nodes'] as $n) {
+				if ($n['key'] === $key) {
+					$extra['id'] = $n['id'];
+				}
+			}
+			unset($saved);
+			return [$v, $extra];
+		}
+		$i = $at($id);
+		if ($op === 'set') {
+			if (is_string($p['name'] ?? null) && trim($p['name']) !== '') {
+				$nodes[$i]['name'] = trim($p['name']);
+			}
+			if (is_array($p['rules'] ?? null)) {
+				$r = $p['rules'];
+				$r['except'] = array_values(array_filter(array_map(fn ($x) => $keyOf[(int)$x] ?? '', is_array($r['except'] ?? null) ? $r['except'] : [])));
+				$nodes[$i]['rules'] = $r;
+			}
+			if (array_key_exists('star', $p)) {
+				$nodes[$i]['star'] = (string)$p['star'];
+			}
+		} elseif ($op === 'del') {
+			$gone = [$nodes[$i]['key'] => true];
+			do {
+				$more = false;
+				foreach ($nodes as $n) {
+					if (isset($gone[$n['parent']]) && !isset($gone[$n['key']])) {
+						$gone[$n['key']] = true;
+						$more = true;
+					}
+				}
+			} while ($more);
+			$nodes = array_values(array_filter($nodes, fn ($n) => !isset($gone[$n['key']])));
+		} else {
+			throw new \InvalidArgumentException('op');
+		}
+		// keep rules' except as keys for save()
+		self::save($config, $t['base'], array_map(function ($n) {
+			$n['rules']['except'] = array_values(array_map('strval', $n['rules']['except'] ?? []));
+			return $n;
+		}, $nodes));
+		return [self::view($config, $types), $extra];
 	}
 }

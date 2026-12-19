@@ -42,6 +42,33 @@
 		document.addEventListener('keydown', busy, { capture: true, passive: true });
 	}
 
+	/*
+	 * No template for the filing binders yet (1.2.7.4, Jo: after a new install or an update from a version without
+	 * binders): the server says so with every status, until the admin has chosen one – the admin gets a link there.
+	 */
+	function filingNote(box, f, tr) {
+		if (!box) {
+			return;   // a page from before 1.2.7.4 still open with this script
+		}
+		const show = !!f && !f.template;
+		box.hidden = !show;
+		box.textContent = '';
+		if (!show) {
+			return;
+		}
+		box.appendChild(document.createTextNode(f.admin
+			? tr('No template for the filing binders yet: Fundus can propose none to the users. Please choose one on the administration page of Fundus.') + ' '
+			: tr('No template for the filing binders yet: Fundus can propose none. Your administrator has to choose one on the administration page of Fundus.')));
+		if (f.admin && f.url) {
+			const a = document.createElement('a');
+			a.href = f.url;
+			a.target = '_blank';   // the app stays open
+			a.rel = 'noopener';
+			a.textContent = tr('To the template …');
+			box.appendChild(a);
+		}
+	}
+
 	async function pollStatus(given) {
 		if (!given && (document.visibilityState !== 'visible' || !D.uid)) {
 			return;
@@ -62,6 +89,7 @@
 			sp.classList.toggle('fa-space-critical', !!s.space && s.space.level === 'critical');
 			softShow(sp, !!s.space);
 		}
+		filingNote($('fa-filing'), s.filing, tr);
 		const p = s.progress;
 		const box = $('fa-progress');
 		// only a few files waiting (just saved or changed): files and contents count as done

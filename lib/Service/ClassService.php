@@ -10,14 +10,14 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * An entry's type, area, sender, subject and tags as the user sees and sets them (1.2.6.55, Jo: "change type, area,
+ * An entry's type, sender, subject and tags as the user sees and sets them (1.2.6.55, Jo: "change type, area,
  * sender and subject of a document", the properties dialog). What the user sets stays: Fundus' recognition no
  * longer touches that field (IndexStore::HAND_*); "↺" hands it back. Tags (1.2.7.1, Jo: all in the database): for
  * every entry, Markdown files included, kept in Fundus (fundus_class.tags added, .untags taken away) – the file is
  * never written; its own tags (front matter, PDF keywords) still count unless taken away.
  */
 class ClassService {
-	private const FIELDS = ['doctype' => IndexStore::HAND_TYPE, 'sender' => IndexStore::HAND_SENDER, 'area' => IndexStore::HAND_AREA, 'subject' => IndexStore::HAND_SUBJECT];
+	private const FIELDS = ['doctype' => IndexStore::HAND_TYPE, 'sender' => IndexStore::HAND_SENDER, 'subject' => IndexStore::HAND_SUBJECT];
 
 	public function __construct(
 		private IDBConnection $db,
@@ -46,15 +46,15 @@ class ClassService {
 		return (bool)preg_match('/\.(md|markdown|mdown)$/i', (string)$d['name']);
 	}
 
-	/** What recognition gives for the entry now: doctype, sender, area, subject. */
+	/** What recognition gives for the entry now: doctype, sender, subject. */
 	private static function auto(array $d): array {
-		[$t, $s, $a, $sub] = DocTypes::classify($d, (string)$d['content']) + [3 => ''];
-		return ['doctype' => $t, 'sender' => $s, 'area' => $a, 'subject' => $sub];
+		[$t, $s, , $sub] = DocTypes::classify($d, (string)$d['content']) + [3 => ''];
+		return ['doctype' => $t, 'sender' => $s, 'subject' => $sub];
 	}
 
 	/**
 	 * For the dialog: the values, which of them were set by hand, what recognition would give, the tags (non-Markdown:
-	 * those set in Fundus), the lists of types and areas (active ones; with the admin's names where given) and known
+	 * those set in Fundus), the list of types (active ones; with the admin's names where given) and known
 	 * senders.
 	 */
 	public function info(string $uid, int $id): array {
@@ -74,7 +74,7 @@ class ClassService {
 		};
 		$auto = self::auto($d);
 		$out = ['fileId' => $id, 'md' => self::isMd($d), 'mail' => (string)$d['kind'] === MailService::KIND, 'auto' => $auto,
-			'types' => $list('types'), 'areas' => $list('areas'), 'senders' => $this->senders($uid),
+			'types' => $list('types'), 'senders' => $this->senders($uid),
 			// the entry's tags as they are in the index – the file's own and those set in Fundus (1.2.7.1: for every document)
 			'tags' => array_values(array_filter(array_map('trim', explode(',', (string)$d['tags'])))), 'hand' => []];
 		foreach (self::FIELDS as $k => $bit) {
@@ -146,7 +146,7 @@ class ClassService {
 			$this->store->setClass($id, [], [$field], $auto);
 		} else {
 			$v = trim(preg_replace('/\s+/u', ' ', (string)$value) ?? '');
-			if (in_array($field, ['doctype', 'area'], true) && $v !== '' && !in_array($v, array_column(DocRules::current()[$field === 'doctype' ? 'types' : 'areas'], 'id'), true)) {
+			if ($field === 'doctype' && $v !== '' && !in_array($v, array_column(DocRules::current()['types'], 'id'), true)) {
 				throw new \InvalidArgumentException('unknown ' . $field);
 			}
 			if ($field === 'subject' && $v === '') {
@@ -157,7 +157,7 @@ class ClassService {
 		}
 		$this->store->markChanged();
 		$out = $this->info($uid, $id);
-		if (in_array($field, ['doctype', 'area'], true) && $value !== null && $out['sender'] !== '' && $out[$field] !== '') {
+		if ($field === 'doctype' && $value !== null && $out['sender'] !== '' && $out[$field] !== '') {
 			$n = count($this->sameSender($uid, $id, $field, $out['sender'], $out[$field]));
 			if ($n > 0) {
 				$out['same'] = ['field' => $field, 'n' => $n, 'sender' => $out['sender'], 'value' => $out[$field]];
@@ -188,7 +188,7 @@ class ClassService {
 
 	/** "Also the others from this sender": their field set like this entry's, as set by hand. @return their ids */
 	public function applySame(string $uid, int $id, string $field): array {
-		if (!in_array($field, ['doctype', 'area'], true)) {
+		if ($field !== 'doctype') {
 			throw new \InvalidArgumentException('field');
 		}
 		$this->doc($uid, $id);

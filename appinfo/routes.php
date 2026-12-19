@@ -40,6 +40,8 @@ return ['routes' => [
 	['name' => 'api#getOcr', 'url' => '/api/admin/ocr', 'verb' => 'GET'],
 	['name' => 'api#getDocRules', 'url' => '/api/admin/docrules', 'verb' => 'GET'],
 	['name' => 'api#setDocRules', 'url' => '/api/admin/docrules', 'verb' => 'POST'],
+	['name' => 'api#getBinderTemplate', 'url' => '/api/admin/bindertemplate', 'verb' => 'GET'],
+	['name' => 'api#setBinderTemplate', 'url' => '/api/admin/bindertemplate', 'verb' => 'POST'],
 	['name' => 'api#allProgress', 'url' => '/api/admin/progress', 'verb' => 'GET'],
 	['name' => 'api#retryOcr', 'url' => '/api/admin/ocr/retry', 'verb' => 'POST'],
 	['name' => 'api#clearOcr', 'url' => '/api/admin/ocr/clear', 'verb' => 'POST'],

@@ -158,6 +158,7 @@ $l = $_['l10n'] ?? $l;
 			</div>
 		</header>
 		<p id="fundus-space" class="fundus-space" role="alert" hidden></p>
+		<p id="fundus-filing" class="fundus-space fundus-filing" hidden></p>
 		<div id="fundus-progress" class="fundus-progress" hidden aria-live="polite">
 			<div class="fundus-progress-text"><span id="fundus-progress-spin" class="fundus-spinner" hidden></span><span id="fundus-progress-text"></span></div>
 			<div id="fundus-progress-single" class="fundus-bar"><span id="fundus-progress-bar"></span></div>

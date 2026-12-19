@@ -7,16 +7,14 @@ namespace OCA\Fundus\Service;
 use OCP\IConfig;
 
 /**
- * The list of document types and areas (1.2.6.38, Jo: "Hausverwaltung" and "Handwerker" were missing – the
- * list should be extendable): what an entry is (type: invoice, minutes …) and what it belongs to (area:
- * property management, craftsmen …). Built-in entries can be renamed, given more words or switched off;
+ * The list of document types (1.2.6.38, Jo: the list should be extendable): what an entry is (invoice, minutes …).
+ * What it belongs to is each user's filing (BinderService, 1.2.7.1) – the areas of 1.2.6.38 are gone (1.2.7.4, Jo:
+ * "the old stuff can go without replacement"). Built-in entries can be renamed, given more words or switched off;
  * own ones added and removed. Kept for the whole Nextcloud (Administration settings → Fundus), as one
  * JSON value; without it the defaults below. A change makes every entry be recognised anew
  * (IndexStore::fillClasses, by the rules' fingerprint).
  *
- * Words: for a type they name it in a query ("rechnungen") – and, beyond the built-in ones, mark it in a
- * document's head; for an area they mark it in the name, title and head (longer words also as the start of
- * a word: "hausgeld" in "Hausgeldabrechnung"). An area also by its senders and folders.
+ * Words: they name a type in a query ("rechnungen") – and, beyond the built-in ones, mark it in a document's head.
  */
 class DocRules {
 	/** id => [English label, words] – the built-in types beyond DocTypes::TYPES (1.2.6.38, property management) */
@@ -25,21 +23,6 @@ class DocRules {
 		'settlement' => ['Statement of charges', ['abrechnung', 'abrechnungen', 'nebenkostenabrechnung', 'betriebskostenabrechnung', 'hausgeldabrechnung', 'jahresabrechnung', 'heizkostenabrechnung']],
 		'minutes' => ['Minutes', ['protokoll', 'protokolle', 'niederschrift', 'beschlussprotokoll']],
 		'invitation' => ['Invitation', ['einladung', 'einladungen', 'tagesordnung']],
-	];
-
-	/** id => [English label, words] – the built-in areas */
-	public const AREAS = [
-		'property' => ['Property management', ['hausverwaltung', 'hausgeld', 'wirtschaftsplan', 'eigentümerversammlung', 'eigentuemerversammlung', 'jahresabrechnung',
-			'sonderumlage', 'weg', 'wohnungseigentümergemeinschaft', 'wohnungseigentuemergemeinschaft', 'verwalter', 'verwaltungsbeirat',
-			'instandhaltungsrücklage', 'erhaltungsrücklage', 'nebenkostenabrechnung', 'betriebskostenabrechnung', 'hausverwalter', 'mieter', 'vermieter']],
-		'craft' => ['Craftsmen', ['handwerker', 'meisterbetrieb', 'handwerkskammer', 'arbeitsstunden', 'montage', 'monteur', 'sanitär', 'sanitaer', 'heizungsbau',
-			'elektroinstallation', 'elektromeister', 'malermeister', 'malerbetrieb', 'dachdecker', 'tischlerei', 'schreinerei', 'fliesenleger', 'installateur', 'anfahrtspauschale']],
-		'health' => ['Health', ['arzt', 'ärztin', 'praxis', 'klinik', 'krankenhaus', 'patient', 'patientin', 'diagnose', 'befund', 'laborbefund', 'apotheke', 'krankenkasse', 'rezept', 'therapie']],
-		'aviation' => ['Aviation', ['flugschule', 'luftfahrt', 'luftfahrtbundesamt', 'fluglehrer', 'flugstunden', 'flugzeug', 'cockpit', 'notam', 'metar', 'flugplan', 'flugfunk', 'flugbuch', 'easa', 'flugplatz', 'flughafen', 'lizenz', 'pilot']],
-		'car' => ['Car', ['kfz', 'fahrzeug', 'kennzeichen', 'hauptuntersuchung', 'tüv', 'werkstatt', 'inspektion', 'kilometerstand', 'autohaus', 'reifenwechsel', 'zulassungsbescheinigung']],
-		// no words of every invoice's foot (tax number, bank, IBAN): they would put every invoice here
-		'tax' => ['Taxes', ['finanzamt', 'steuererklärung', 'einkommensteuer', 'einkommensteuererklärung', 'steuerbescheid', 'steuerberater', 'steuerberatung', 'elster', 'lohnsteuerbescheinigung']],
-		'bank' => ['Bank', ['kontoauszug', 'depotauszug', 'wertpapier', 'kreditkartenabrechnung', 'darlehensvertrag', 'tilgungsplan', 'kontoführung', 'kontoeröffnung']],
 	];
 
 	/** Set for the tests and once read per process: the effective list */
@@ -62,17 +45,13 @@ class DocRules {
 		return $out;
 	}
 
-	/** The defaults: all built-in types and areas, switched on, without own names. */
+	/** The defaults: all built-in types, switched on, without own names. */
 	public static function defaults(): array {
 		$types = [];
 		foreach (self::builtinTypes() as $id => [, $words]) {
 			$types[] = ['id' => $id, 'name' => '', 'words' => $words, 'off' => false, 'builtin' => true];
 		}
-		$areas = [];
-		foreach (self::AREAS as $id => [, $words]) {
-			$areas[] = ['id' => $id, 'name' => '', 'words' => $words, 'senders' => [], 'folders' => [], 'off' => false, 'builtin' => true];
-		}
-		return ['types' => $types, 'areas' => $areas];
+		return ['types' => $types];
 	}
 
 	/** The effective list, for the whole process (the admin's, completed by built-ins added later). */
@@ -95,7 +74,7 @@ class DocRules {
 	/** A saved list with the built-ins it does not know yet (a later version adds some) – at their place. */
 	private static function complete(array $saved): array {
 		$def = self::defaults();
-		foreach (['types', 'areas'] as $k) {
+		foreach (['types'] as $k) {
 			$have = array_column($saved[$k] ?? [], 'id');
 			foreach ($def[$k] as $e) {
 				if (!in_array($e['id'], $have, true)) {
@@ -108,7 +87,7 @@ class DocRules {
 			}
 			unset($e);
 		}
-		return ['types' => array_values($saved['types']), 'areas' => array_values($saved['areas'])];
+		return ['types' => array_values($saved['types'])];   // a saved list's areas (before 1.2.7.4) are dropped
 	}
 
 	/**
@@ -116,9 +95,9 @@ class DocRules {
 	 * Own entries get an id; names at most 40 characters, at most 80 words of at most 40 characters each.
 	 */
 	public function save(array $in): array {
-		$clean = ['types' => [], 'areas' => []];
-		$builtin = ['types' => array_keys(self::builtinTypes()), 'areas' => array_keys(self::AREAS)];
-		foreach (['types', 'areas'] as $k) {
+		$clean = ['types' => []];
+		$builtin = ['types' => array_keys(self::builtinTypes())];
+		foreach (['types'] as $k) {
 			$seen = [];
 			foreach ((array)($in[$k] ?? []) as $e) {
 				if (!is_array($e)) {
@@ -137,10 +116,6 @@ class DocRules {
 				}
 				$seen[$id] = true;
 				$row = ['id' => $id, 'name' => $name, 'words' => self::words($e['words'] ?? []), 'off' => !empty($e['off'])];
-				if ($k === 'areas') {
-					$row['senders'] = self::words($e['senders'] ?? [], false);
-					$row['folders'] = array_values(array_filter(array_map(fn ($f) => '/' . trim(str_replace('\\', '/', $f), '/'), self::words($e['folders'] ?? [], false)), fn ($f) => $f !== '/'));
-				}
 				if (!in_array($id, $builtin[$k], true) && $name === '') {
 					continue;   // an own entry needs a name
 				}
@@ -172,18 +147,17 @@ class DocRules {
 
 	/** A fingerprint of the list: when it changes, every entry is recognised anew. */
 	public static function fingerprint(array $rules): string {
-		return substr(md5((string)json_encode([$rules['types'], $rules['areas']])), 0, 10);
+		return substr(md5((string)json_encode([$rules['types']])), 0, 10);
 	}
 
-	/** Label of a type or area: the admin's name, else the built-in English one (translated by the app). */
+	/** Label of a type: the admin's name, else the built-in English one (translated by the app). */
 	public static function label(array $rules, string $kind, string $id): array {
-		foreach ($rules[$kind] as $e) {
+		foreach ($rules[$kind] ?? [] as $e) {
 			if ($e['id'] === $id) {
 				if ($e['name'] !== '') {
 					return [$e['name'], true];
 				}
-				$all = $kind === 'types' ? self::builtinTypes() : self::AREAS;
-				return [$all[$id][0] ?? $id, false];
+				return [self::builtinTypes()[$id][0] ?? $id, false];
 			}
 		}
 		return [$id, true];

@@ -225,7 +225,6 @@ class SearchService {
 		// document type and sender (1.2.6.37): conditions, kept apart from the filter
 		$p['doctypes'] = array_values(array_unique($o['doctypes'] ?? []));
 		$p['sender'] = (string)($o['sender'] ?? '');
-		$p['areas'] = array_values(array_unique($o['areas'] ?? []));   // 1.2.6.38
 		$p['binder'] = (string)($o['binder'] ?? '');   // 1.2.7.1
 		return [$p, $note];
 	}
@@ -306,10 +305,8 @@ class SearchService {
 		// document type and sender (1.2.6.37): art:rechnung, von:apple – and a type named among the words
 		$askTypes = (array)($p['doctypes'] ?? []);
 		$askSender = trim((string)($p['sender'] ?? ''));
-		$askAreas = (array)($p['areas'] ?? []);
 		$typeWords = $this->adv === null ? DocTypes::typeWords($plain) : [];
-		$areaWords = $this->adv === null ? DocTypes::areaWords($plain) : [];   // 1.2.6.38: "handwerker", "hausverwaltung"
-		$asked = $askTypes !== [] || $askSender !== '' || $askAreas !== [];
+		$asked = $askTypes !== [] || $askSender !== '';
 		// a filing binder or the inbox (1.2.7.1): its entries
 		$inBinder = null;
 		if (trim((string)($p['binder'] ?? '')) !== '') {
@@ -334,7 +331,7 @@ class SearchService {
 			}
 		} elseif ($asked && $this->adv === null && $words === [] && $patterns === [] && $phrases === []) {
 			// only the condition: its entries, newest first
-			$scores = $this->store->classIds($askTypes, $askSender, self::MAX_RECENT + 1, $askAreas);
+			$scores = $this->store->classIds($askTypes, $askSender, self::MAX_RECENT + 1);
 			if (count($scores) > self::MAX_RECENT) {
 				$capped = true;
 				$scores = array_slice($scores, 0, self::MAX_RECENT, true);
@@ -411,8 +408,8 @@ class SearchService {
 
 		// a type named among the words (1.2.6.37, Jo: "Rechnung Apple"): the entries of that type holding the
 		// other words count too, even without the type's word in them ("Invoice" for "Rechnung")
-		if (($typeWords !== [] || $areaWords !== []) && $sort === 'score' && $patterns === [] && $phrases === []) {
-			$named = array_merge(array_merge(...array_values($typeWords ?: [[]])), array_merge(...array_values($areaWords ?: [[]])));
+		if ($typeWords !== [] && $sort === 'score' && $patterns === [] && $phrases === []) {
+			$named = array_merge(...array_values($typeWords));
 			$restWords = $this->tokenizer->words(implode(' ', array_diff(array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), $plain), $named)));
 			if ($restWords !== []) {
 				$more = $this->candidates([], [], $restWords);
@@ -420,15 +417,15 @@ class SearchService {
 				$more = array_slice($more, 0, self::MAX_CANDIDATES, true);   // the best of them – enough to find the type's entries
 				$cls = $this->store->classesOf(array_keys($more));
 				foreach ($more as $id => $sc) {
-					// of a type named, in an area named – both, when both are named
-					if (isset($cls[$id]) && ($typeWords === [] || isset($typeWords[$cls[$id][0]])) && ($areaWords === [] || isset($areaWords[$cls[$id][2]]))) {
+					// of a type named
+					if (isset($cls[$id]) && isset($typeWords[$cls[$id][0]])) {
 						$scores[$id] = max($scores[$id] ?? 0, $sc);
 					}
 				}
 			} else {
-				// only a type or an area named ("rechnungen", "hausverwaltung"): all its entries, also those
-				// without the word – after the ones with it (the word counts)
-				foreach ($this->store->classIds(array_keys($typeWords), '', self::MAX_CANDIDATES, array_keys($areaWords)) as $id => $mt) {
+				// only a type named ("rechnungen"): all its entries, also those without the word – after the ones
+				// with it (the word counts)
+				foreach ($this->store->classIds(array_keys($typeWords), '', self::MAX_CANDIDATES) as $id => $mt) {
 					$scores[$id] ??= 1;
 				}
 			}
@@ -439,7 +436,6 @@ class SearchService {
 			$sl = mb_strtolower($askSender, 'UTF-8');
 			$scores = array_filter($scores, fn ($id) => isset($cls[$id])
 				&& ($askTypes === [] || in_array($cls[$id][0], $askTypes, true))
-				&& ($askAreas === [] || in_array($cls[$id][2], $askAreas, true))
 				&& ($sl === '' || str_contains(mb_strtolower($cls[$id][1], 'UTF-8'), $sl)), ARRAY_FILTER_USE_KEY);
 		}
 		if ($inBinder !== null) {
@@ -470,8 +466,8 @@ class SearchService {
 			$this->lap('tags');
 			// a type named among the words (1.2.6.37): entries of that type first, from a sender named besides it
 			// before them – "Rechnung Apple": Apple's invoices, then other invoices with "Apple", then the rest
-			if ($typeWords !== [] || $areaWords !== []) {
-				$scores = self::typesFirst($scores, $this->store->classesOf(array_keys($scores)), $typeWords, $plain, $areaWords);
+			if ($typeWords !== []) {
+				$scores = self::typesFirst($scores, $this->store->classesOf(array_keys($scores)), $typeWords, $plain);
 				$this->lap('types');
 			}
 			// all words in a document's subject (1.2.6.45): it counts like its title – "wirtschaftsplan 2024" brings up the
@@ -847,7 +843,7 @@ class SearchService {
 	}
 
 	/**
-	 * Document type, sender and area for the list (1.2.6.37/38): ids, and the admin's names where given. And the
+	 * Document type and sender for the list (1.2.6.37), the places in the user's filing binders (1.2.7.1): ids, and the admin's names where given. And the
 	 * card's heading (1.2.6.45, Jo: a Wirtschaftsplan showed as "Microsoft Word - 00029972.docx"): a stored title
 	 * that says nothing is left out, the subject from the first page takes its place (titleFrom 'subject').
 	 */
@@ -856,7 +852,6 @@ class SearchService {
 		$cls = $this->store->classesOf($docIds);
 		// the places in the user's filing binders (1.2.7.1): "Car › B-VF533 › Insurance"
 		$places = [];
-		$filing = false;
 		if ($uid !== '' && $docIds !== []) {
 			try {
 				$paths = [];
@@ -865,9 +860,7 @@ class SearchService {
 						$paths[(int)$h['fileId']] = (string)$h['path'];
 					}
 				}
-				$bs = \OCP\Server::get(BinderService::class);
-				$filing = $bs->nodes($uid) !== [];
-				$places = $bs->placesOf($uid, $docIds, $paths);
+				$places = \OCP\Server::get(BinderService::class)->placesOf($uid, $docIds, $paths);
 			} catch (\Throwable $e) {
 				$places = [];   // without them – the list still comes
 			}
@@ -877,9 +870,6 @@ class SearchService {
 			if (($h['title'] ?? null) !== null && in_array($h['type'] ?? '', ['pdf', 'office'], true)) {
 				$h['title'] = TitleFilter::useful((string)$h['title']);
 			}
-			if ($filing && !in_array($h['type'] ?? '', ['folder', 'album'], true)) {
-				$h['binders'] = 1;   // the user files in binders: the card shows the place, not the area
-			}
 			if (isset($places[$h['fileId']])) {
 				$h['places'] = array_map(fn ($p) => ['id' => $p['id'], 'path' => $p['path']], $places[$h['fileId']]);
 			}
@@ -887,12 +877,8 @@ class SearchService {
 				[$t, $s, $a, $sub, $hand] = $cls[$h['fileId']] + [3 => '', 4 => 0];
 				$h['doctype'] = $t !== '' ? $t : null;
 				$h['sender'] = $s !== '' ? $s : null;
-				$h['area'] = $a !== '' ? $a : null;
 				if ($t !== '' && ($l = DocRules::label($rules, 'types', $t))[1]) {
 					$h['doctypeName'] = $l[0];
-				}
-				if ($a !== '' && ($l = DocRules::label($rules, 'areas', $a))[1]) {
-					$h['areaName'] = $l[0];
 				}
 				if ($sub !== '' && ($hand & IndexStore::HAND_SUBJECT)) {
 					$h['title'] = $sub;   // a subject the user set comes first (1.2.6.55)
@@ -2036,8 +2022,8 @@ class SearchService {
 	 * @param array<int,array{0:string,1:string}> $cls
 	 * @param array<string,list<string>> $typeWords type => the words naming it
 	 */
-	public static function typesFirst(array $scores, array $cls, array $typeWords, array $plain, array $areaWords = []): array {
-		$tw = array_merge(array_merge(...array_values($typeWords ?: [[]])), array_merge(...array_values($areaWords ?: [[]])));
+	public static function typesFirst(array $scores, array $cls, array $typeWords, array $plain): array {
+		$tw = array_merge(...array_values($typeWords ?: [[]]));
 		$others = array_values(array_filter(array_map(fn ($w) => mb_strtolower(trim($w, "\"'"), 'UTF-8'), $plain),
 			fn ($w) => mb_strlen($w, 'UTF-8') >= 3 && !in_array($w, $tw, true)));
 		foreach ($scores as $id => $s) {
@@ -2046,9 +2032,6 @@ class SearchService {
 			}
 			[$type, $sender] = $cls[$id];
 			$f = isset($typeWords[$type]) ? 5 : 1;
-			if (isset($areaWords[$cls[$id][2] ?? ''])) {
-				$f *= 4;   // in an area named (1.2.6.38)
-			}
 			$sl = mb_strtolower($sender, 'UTF-8');
 			if ($sl !== '') {
 				foreach ($others as $w) {

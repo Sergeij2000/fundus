@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '8';   // 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '9';   // 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	/** type => [English label (translated in the app), words that mean it in a query] – also their order on a tie */
 	public const TYPES = [
@@ -68,10 +68,6 @@ class DocTypes {
 	private const NO_SENDER = ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo',
 		'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton', 'example', 'w3', 'schema', 'adobe', 'microsoft'];
 
-	/** German names of the built-in areas – words that name them in a query (1.2.6.38) */
-	private const AREA_NAMES_DE = ['property' => 'hausverwaltung', 'craft' => 'handwerker', 'health' => 'gesundheit', 'aviation' => 'fliegerei',
-		'car' => 'auto', 'tax' => 'steuer', 'bank' => 'bank'];
-
 	/** The words of a query that name a type: type => the words (the admin's list: its words and names). */
 	public static function typeWords(array $words, ?array $rules = null): array {
 		$rules ??= DocRules::current();
@@ -85,33 +81,6 @@ class DocTypes {
 			}
 		}
 		return $out;
-	}
-
-	/** The words of a query that name an area: area => the words (its name, German or English, or the admin's). */
-	public static function areaWords(array $words, ?array $rules = null): array {
-		$rules ??= DocRules::current();
-		$out = [];
-		foreach ($words as $w) {
-			$w = mb_strtolower((string)$w, 'UTF-8');
-			foreach ($rules['areas'] as $e) {
-				if (!$e['off'] && in_array($w, self::areaNames($e), true)) {
-					$out[$e['id']][] = $w;
-				}
-			}
-		}
-		return $out;
-	}
-
-	private static function areaNames(array $e): array {
-		$n = [];
-		if ($e['name'] !== '') {
-			$n[] = mb_strtolower($e['name'], 'UTF-8');
-		}
-		if (isset(DocRules::AREAS[$e['id']])) {
-			$n[] = mb_strtolower(DocRules::AREAS[$e['id']][0], 'UTF-8');
-			$n[] = self::AREA_NAMES_DE[$e['id']] ?? '';
-		}
-		return array_filter($n);
 	}
 
 	/** The type named by a word of art:… (also the English key and the label). */
@@ -128,22 +97,10 @@ class DocTypes {
 		return null;
 	}
 
-	/** The area named after bereich:… */
-	public static function areaOf(string $w, ?array $rules = null): ?string {
-		$w = mb_strtolower(trim($w), 'UTF-8');
-		$rules ??= DocRules::current();
-		foreach ($rules['areas'] as $e) {
-			if (!$e['off'] && ($w === $e['id'] || in_array($w, self::areaNames($e), true))) {
-				return $e['id'];
-			}
-		}
-		return null;
-	}
-
 	/**
 	 * What a document is and who sent it.
 	 * $d: name, title, mimetype, kind, note (a mail's sender); $text: its stored text.
-	 * @return array{0:string,1:string,2:string,3:string} [type or '', sender or '', area or '', subject or '']
+	 * @return array{0:string,1:string,2:string,3:string} [type or '', sender or '', '' (the area, gone 1.2.7.4), subject or '']
 	 */
 	public static function classify(array $d, string $text, ?array $rules = null): array {
 		$rules ??= DocRules::current();
@@ -165,9 +122,6 @@ class DocTypes {
 		$headL = mb_strtolower($head, 'UTF-8');
 		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
-		// the address a mail came from (1.2.6.46): an area's sender may be "@galant-verwaltung.de"
-		$from = $isMail && preg_match('/(?:^|\n)From: [^\n]*?([^\s<>"]+@[^\s<>"]+)/u', $text, $fm) ? mb_strtolower($fm[1], 'UTF-8') : '';
-		$area = self::areaFrom((string)($d['path'] ?? ''), $sender, $top, $headL, $rules, $from);
 		// the subject (1.2.6.45): only where the document has no title of its own that says something
 		$subject = '';
 		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
@@ -182,7 +136,7 @@ class DocTypes {
 				$subject = mb_substr($t . ' · ' . $no[0] . ' ' . $no[1], 0, 200, 'UTF-8');
 			}
 		}
-		return [$type, $sender, $area, $subject];
+		return [$type, $sender, '', $subject];   // [2]: the area – gone (1.2.7.4), kept empty for the callers
 	}
 
 	/** Kinds of numbers: label shown, the words that name it in a document. */
@@ -389,60 +343,6 @@ class DocTypes {
 			}
 		}
 		return $parts === [] ? null : '/\b(' . implode('|', $parts) . ')/u';
-	}
-
-	/**
-	 * The area (1.2.6.38): a folder of it (sure), one of its senders, else its words – in the name or title 3,
-	 * each different one in the head 1; at least 2 (two different words of it in the head).
-	 */
-	private static function areaFrom(string $path, string $sender, string $top, string $headL, array $rules, string $from = ''): string {
-		$best = '';
-		$bestScore = 1;
-		$pathL = mb_strtolower($path, 'UTF-8');
-		$senderL = mb_strtolower($sender, 'UTF-8');
-		foreach ($rules['areas'] as $e) {
-			if ($e['off']) {
-				continue;
-			}
-			$s = 0;
-			foreach ($e['folders'] ?? [] as $f) {
-				$f = mb_strtolower(rtrim($f, '/'), 'UTF-8');
-				if ($f !== '' && ($pathL === $f || str_starts_with($pathL, $f . '/'))) {
-					$s += 20;
-				}
-			}
-			foreach ($e['senders'] ?? [] as $x) {
-				$xl = mb_strtolower(trim($x), 'UTF-8');
-				if ($xl === '') {
-					continue;
-				}
-				if (self::isAddress($xl)) {
-					// a mail address or domain (1.2.6.46): a mail from it; a document that names it in its letterhead
-					$dom = ltrim($xl, '@');
-					$hit = $from !== '' ? (str_contains($xl, '@') && !str_starts_with($xl, '@') ? $from === $xl : str_ends_with($from, '@' . $dom) || str_ends_with($from, '.' . $dom))
-						: (bool)preg_match('/(?<![\p{L}\p{N}-])' . preg_quote($dom, '/') . '(?![\p{L}\p{N}-])/u', $headL);
-					if ($hit) {
-						$s += 10;
-					}
-				} elseif ($senderL !== '' && str_contains($senderL, $xl)) {
-					$s += 10;
-				}
-			}
-			$re = self::wordsRegex($e['words']);
-			if ($re !== null) {
-				if (preg_match($re, $top)) {
-					$s += 3;
-				}
-				if (preg_match_all($re, $headL, $m)) {
-					$s += min(4, count(array_unique($m[1])));
-				}
-			}
-			if ($s > $bestScore) {
-				$best = $e['id'];
-				$bestScore = $s;
-			}
-		}
-		return $best;
 	}
 
 	/** Words that head a document before the sender's name ("Rechnung Apple Distribution …") – no part of the name. */

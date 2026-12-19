@@ -109,6 +109,18 @@ class BinderService {
 
 	/** What the editor needs: the tree, the document types to choose from, the deepest level. */
 	public function info(string $uid): array {
+		$types = $this->types();
+		$c = $this->counts($uid);
+		$nodes = $this->tree($uid);
+		foreach ($nodes as &$n) {
+			$n['count'] = $c['counts'][$n['id']] ?? 0;
+		}
+		unset($n);
+		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox']];
+	}
+
+	/** The document types to choose from in the rules, by name. @return list<array{id:string,name:string}> */
+	public function types(): array {
 		$rules = DocRules::current();
 		$types = [];
 		foreach ($rules['types'] as $e) {
@@ -118,13 +130,12 @@ class BinderService {
 			}
 		}
 		usort($types, fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
-		$c = $this->counts($uid);
-		$nodes = $this->tree($uid);
-		foreach ($nodes as &$n) {
-			$n['count'] = $c['counts'][$n['id']] ?? 0;
-		}
-		unset($n);
-		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox']];
+		return $types;
+	}
+
+	/** The admin's template made in the user's language: the names of a built-in set (1.2.7.4). */
+	public function tr(string $s): string {
+		return $this->l->t($s);
 	}
 
 	/** Lists of short texts, as the editor sends them; types only known ones, folders as "/a/b". */
@@ -625,82 +636,138 @@ class BinderService {
 		return $this->universe($uid, $ids, $paths);
 	}
 
-	// ------------------------------------------------------------------ the proposal at the start
+	// ------------------------------------------------------------------ the proposal from the admin's template
 
 	/**
-	 * Fundus' proposal (BinderTemplate) measured on the user's documents: every binder and tab with how many
-	 * entries it would hold; tabs per number plate, craftsman and shop from the documents themselves. In tree
-	 * order: key, parent (key), name, depth, count, star, exists (a binder of that name is there already).
+	 * The admin's template (BinderTemplate, admin page) measured on the user's documents: every binder and tab with
+	 * how many entries it would hold; a node with a star gets its tabs from the documents (a tab per number plate,
+	 * sender, shop or supplier – three documents at least), the node's other tabs below each of them. In tree order:
+	 * key, parent (key), name, depth, count, star, exists (there already: same way of names), rules, except (keys).
+	 * Empty when the admin has not chosen a template yet.
 	 * @return list<array>
 	 */
 	public function proposal(string $uid): array {
-		[$nodes, $meta] = $this->templateNodes();
+		$t = BinderTemplate::stored();
+		if ($t === null || $t['nodes'] === []) {
+			return [];
+		}
+		$own = BinderTemplate::own();
+		// the template as nodes (negative ids); "{own}" among the senders: the company's addresses
+		$nodes = [];
+		$meta = [];
+		$idOf = [];
+		$next = -1;
+		foreach ($t['nodes'] as $n) {
+			$idOf[$n['key']] = $next--;
+		}
+		foreach ($t['nodes'] as $n) {
+			$r = $n['rules'];
+			$r['senders'] = array_values(array_merge(...array_map(fn ($x) => $x === BinderTemplate::OWN ? $own : [$x], $r['senders'] ?? [])));
+			$rules = self::cleanRules($r);
+			$rules['except'] = array_values(array_filter(array_map(fn ($k) => $idOf[$k] ?? 0, $n['rules']['except'] ?? [])));
+			$id = $idOf[$n['key']];
+			$nodes[$id] = ['id' => $id, 'parent' => $idOf[$n['parent']] ?? 0, 'name' => $n['name'], 'rules' => $rules];
+			$meta[$id] = ['key' => $n['key'], 'star' => (string)($n['star'] ?? ''), 'made' => false, 'except' => $n['rules']['except'] ?? []];
+		}
+		$fix = function () use (&$nodes): void {
+			foreach (array_keys($nodes) as $id) {
+				$path = [];
+				for ($m = $nodes[$id], $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
+					array_unshift($path, $m['name']);
+				}
+				$nodes[$id]['path'] = $path;
+				$nodes[$id]['depth'] = count($path);
+			}
+		};
+		$fix();
 		$u = $this->universe($uid);
 		$sets = $this->evaluate($nodes, $u, []);
-		$byKey = array_flip(array_map(fn ($m) => $m['key'], $meta));
 		// tabs from the user's documents
-		$extra = [];
-		$plates = $this->plates($uid, $sets[$byKey['vehicles']] ?? []);
-		$firms = $this->bySender($u, $sets[$byKey['craft']] ?? []);
-		$others = [];
-		foreach ($meta as $id => $m) {
-			if ($m['parentKey'] === null && $m['key'] !== 'devices') {
-				$others += $sets[$id] ?? [];
-			}
-		}
-		$invoices = array_filter($u, fn ($d) => $d['doctype'] === 'invoice');
-		$shops = $this->bySender($u, array_diff_key(array_map(fn () => true, $invoices), $others));
-		$next = -10000;
-		$add = function (string $parentKey, string $key, string $name, array $rules) use (&$nodes, &$meta, &$next, &$byKey) {
-			$pid = $byKey[$parentKey];
+		$add = function (int $pid, string $key, string $name, array $rules, array $exceptKeys = [], bool $made = false) use (&$nodes, &$meta, &$next) {
 			$id = $next--;
-			$nodes[$id] = ['id' => $id, 'parent' => $pid, 'name' => $name, 'rules' => self::cleanRules($rules),
-				'path' => array_merge($nodes[$pid]['path'], [$name]), 'depth' => $nodes[$pid]['depth'] + 1];
-			$meta[$id] = ['key' => $key, 'parentKey' => $parentKey, 'star' => true];
+			$nodes[$id] = ['id' => $id, 'parent' => $pid, 'name' => $name, 'rules' => self::cleanRules($rules)];
+			$meta[$id] = ['key' => $key, 'star' => '', 'made' => $made, 'except' => $exceptKeys];
 			return $id;
 		};
-		foreach ($plates as $plate) {
-			$byKey['vehicles.plate.' . $plate] = $add('vehicles', 'vehicles.plate.' . $plate, $plate, ['words' => [$plate]]);
-			// the vehicle's tabs below each number plate
-			foreach ($meta as $id => $m) {
-				if ($m['parentKey'] === 'vehicles' && !$m['star']) {
-					$add('vehicles.plate.' . $plate, 'vehicles.plate.' . $plate . '.' . substr($m['key'], 9), $nodes[$id]['name'], $nodes[$id]['rules']);
+		$ownSet = $own === [] ? [] : ($this->levelSet(self::cleanRules(['senders' => $own]), $u) ?? []);
+		foreach (array_keys($nodes) as $id) {
+			$star = $meta[$id]['star'] ?? '';
+			if ($star === '' || ($nodes[$id]['depth'] ?? 9) >= self::MAX_DEPTH) {
+				continue;
+			}
+			$found = [];   // [name, rules]
+			if ($star === 'plates') {
+				foreach ($this->plates($uid, $sets[$id] ?? []) as $plate) {
+					$found[] = [$plate, ['words' => [$plate]]];
+				}
+			} elseif ($star === 'senders') {
+				foreach ($this->bySender($u, $sets[$id] ?? []) as $who) {
+					$found[] = [$who, ['senders' => [$who]]];
+				}
+			} elseif ($star === 'shops' || $star === 'suppliers') {
+				$types = $star === 'shops' ? ['invoice'] : ['invoice', 'reminder', 'delivery'];
+				$pick = array_filter($u, fn ($d) => in_array($d['doctype'], $types, true));
+				$pick = array_diff_key($pick, $ownSet);
+				if ($star === 'shops') {
+					// not what another binder holds by its words, senders or folders
+					$mine = $this->subtree($nodes, $id);
+					foreach ($nodes as $oid => $o) {
+						$own2 = $o['rules'];
+						if (!in_array($oid, $mine, true) && ($own2['words'] !== [] || $own2['senders'] !== [] || $own2['folders'] !== [])) {
+							$pick = array_diff_key($pick, $sets[$oid] ?? []);
+						}
+					}
+				}
+				foreach ($this->bySender($u, array_map(fn () => true, $pick)) as $who) {
+					$found[] = [$who, $star === 'shops' ? ['senders' => [$who], 'types' => ['invoice']] : ['senders' => [$who]]];
+				}
+			}
+			if ($found === []) {
+				continue;
+			}
+			// the node's own tabs go below each tab found (vehicle: workshop, tax … below each plate)
+			$kids = array_values(array_filter(array_keys($nodes), fn ($k) => $nodes[$k]['parent'] === $id && !$meta[$k]['made']));
+			rsort($kids);   // template order (ids count down)
+			foreach ($found as [$name, $rules]) {
+				$slug = preg_replace('/[^A-Za-z0-9-]+/', '_', $name);
+				$sid = $add($id, $meta[$id]['key'] . '.star.' . $slug, $name, $rules, [], true);
+				foreach ($kids as $k) {
+					$this->copyBelow($nodes, $meta, $add, $k, $sid, $meta[$sid]['key']);
+				}
+			}
+			foreach ($kids as $k) {
+				foreach ($this->subtree($nodes, $k) as $gone) {
+					unset($nodes[$gone], $meta[$gone]);
 				}
 			}
 		}
-		if ($plates !== []) {
-			// the general vehicle tabs went below the plates
-			foreach ($meta as $id => $m) {
-				if ($m['parentKey'] === 'vehicles' && !$m['star']) {
-					unset($nodes[$id], $meta[$id]);
-				}
-			}
-		}
-		foreach ($firms as $who) {
-			$add('craft', 'craft.firm.' . $who, $who, ['senders' => [$who]]);
-		}
-		foreach ($shops as $who) {
-			$add('devices', 'devices.shop.' . $who, $who, ['senders' => [$who], 'types' => ['invoice']]);
-		}
+		$fix();
 		$sets = $this->evaluate($nodes, $u, []);
 		$have = [];
 		foreach ($this->nodes($uid) as $n) {
 			$have[mb_strtolower(implode('/', $n['path']), 'UTF-8')] = true;
 		}
-		$kids = [];
+		$kidsOf = [];
 		foreach ($nodes as $n) {
-			$kids[$n['parent']][] = $n['id'];
+			$kidsOf[$n['parent']][] = $n['id'];
+		}
+		$keyOf = [];
+		foreach ($meta as $id => $m) {
+			$keyOf[$id] = $m['key'];
 		}
 		$out = [];
-		$walk = function (int $parent) use (&$walk, &$out, $kids, $nodes, $meta, $sets, $have): void {
-			$list = $kids[$parent] ?? [];
-			// stars after the fixed tabs, each group A–Z
-			usort($list, fn ($a, $b) => [$meta[$a]['star'] ? 0 : 1, $nodes[$a]['name']] <=> [$meta[$b]['star'] ? 0 : 1, $nodes[$b]['name']]);
+		$walk = function (int $parent) use (&$walk, &$out, $kidsOf, $nodes, $meta, $sets, $have, $keyOf): void {
+			$list = $kidsOf[$parent] ?? [];
+			// tabs made from the documents after the template's own ones, each group A–Z (the template's in its order)
+			usort($list, fn ($a, $b) => $meta[$a]['made'] === $meta[$b]['made'] ? ($meta[$a]['made'] ? strnatcasecmp($nodes[$a]['name'], $nodes[$b]['name']) : $b <=> $a)
+				: ($meta[$a]['made'] ? 1 : -1));
 			foreach ($list as $id) {
 				$n = $nodes[$id];
-				$out[] = ['key' => $meta[$id]['key'], 'parent' => $meta[$id]['parentKey'], 'name' => $n['name'], 'depth' => $n['depth'],
-					'count' => count($sets[$id] ?? []), 'star' => $meta[$id]['star'],
-					'exists' => isset($have[mb_strtolower(implode('/', $n['path']), 'UTF-8')])];
+				$r = $n['rules'];
+				unset($r['except']);
+				$out[] = ['key' => $meta[$id]['key'], 'parent' => $parent === 0 ? null : $keyOf[$parent], 'name' => $n['name'], 'depth' => $n['depth'],
+					'count' => count($sets[$id] ?? []), 'star' => $meta[$id]['made'],
+					'exists' => isset($have[mb_strtolower(implode('/', $n['path']), 'UTF-8')]), 'rules' => $r, 'except' => $meta[$id]['except']];
 				$walk($id);
 			}
 		};
@@ -708,31 +775,16 @@ class BinderService {
 		return $out;
 	}
 
-	/** The template as nodes (negative ids, names translated) and per node its key, parent key, star. */
-	private function templateNodes(): array {
-		$nodes = [];
-		$meta = [];
-		$next = -1;
-		$keys = [];
-		$put = function (array $t, int $parent, ?string $parentKey) use (&$put, &$nodes, &$meta, &$next, &$keys): void {
-			$id = $next--;
-			$keys[$t['key']] = $id;
-			$name = $this->l->t($t['name']);
-			$nodes[$id] = ['id' => $id, 'parent' => $parent, 'name' => $name, 'rules' => self::cleanRules($t['rules']) + ['exceptKeys' => $t['except']],
-				'path' => $parent === 0 ? [$name] : array_merge($nodes[$parent]['path'], [$name]), 'depth' => $parent === 0 ? 1 : $nodes[$parent]['depth'] + 1];
-			$meta[$id] = ['key' => $t['key'], 'parentKey' => $parentKey, 'star' => false];
-			foreach ($t['tabs'] as $c) {
-				$put($c, $id, $t['key']);
-			}
-		};
-		foreach (BinderTemplate::tree() as $t) {
-			$put($t, 0, null);
+	/** A template tab and those below it copied below a tab made from the documents. */
+	private function copyBelow(array &$nodes, array &$meta, callable $add, int $from, int $to, string $toKey): void {
+		$tail = $meta[$from]['key'];
+		$tail = str_contains($tail, '.') ? substr($tail, (int)strrpos($tail, '.') + 1) : $tail;
+		$id = $add($to, $toKey . '.' . $tail, $nodes[$from]['name'], $nodes[$from]['rules'], $meta[$from]['except']);
+		$below = array_values(array_filter(array_keys($nodes), fn ($k) => $nodes[$k]['parent'] === $from && !$meta[$k]['made']));
+		rsort($below);
+		foreach ($below as $k) {
+			$this->copyBelow($nodes, $meta, $add, $k, $id, $meta[$id]['key']);
 		}
-		foreach ($nodes as $id => $n) {
-			$nodes[$id]['rules']['except'] = array_values(array_filter(array_map(fn ($k) => $keys[$k] ?? 0, $n['rules']['exceptKeys'])));
-			unset($nodes[$id]['rules']['exceptKeys']);
-		}
-		return [$nodes, $meta];
 	}
 
 	/** Number plates named in these entries ("Kennzeichen: B-VF 533"), each in three at least. @return list<string> */
@@ -791,42 +843,30 @@ class BinderService {
 	public function adopt(string $uid, array $keys): int {
 		$want = array_flip(array_map('strval', $keys));
 		$list = $this->proposal($uid);
-		$byKey = [];
-		foreach ($list as $p) {
-			$byKey[$p['key']] = $p;
-		}
-		// a tab chosen brings the nodes above it
+		$byKey = array_column($list, null, 'key');
 		foreach (array_keys($want) as $k) {
 			for ($p = $byKey[$k] ?? null; $p !== null && $p['parent'] !== null; $p = $byKey[$p['parent']] ?? null) {
 				$want[$p['parent']] = true;
 			}
 		}
-		[$tNodes] = $this->templateNodes();
-		$rulesOf = [];
-		foreach ($tNodes as $n) {
-			$rulesOf[implode('/', $n['path'])] = $n['rules'];
-		}
-		$made = 0;
-		$idOf = [];
 		$existing = [];
 		foreach ($this->nodes($uid) as $n) {
 			$existing[mb_strtolower(implode('/', $n['path']), 'UTF-8')] = $n['id'];
 		}
 		$pathOf = [];
+		$idOf = [];
+		$made = 0;
+		$todo = [];
 		foreach ($list as $p) {
-			$pathOf[$p['key']] = ($p['parent'] !== null ? $pathOf[$p['parent']] . '/' : '') . $p['name'];
-		}
-		$except = [];
-		foreach ($list as $p) {
+			$pathOf[$p['key']] = ($p['parent'] !== null ? ($pathOf[$p['parent']] ?? '') . '/' : '') . $p['name'];
 			if (!isset($want[$p['key']])) {
 				continue;
 			}
-			$path = $pathOf[$p['key']];
 			$parentId = $p['parent'] === null ? 0 : ($idOf[$p['parent']] ?? null);
 			if ($parentId === null) {
 				continue;
 			}
-			$have = $existing[mb_strtolower($path, 'UTF-8')] ?? null;
+			$have = $existing[mb_strtolower($pathOf[$p['key']], 'UTF-8')] ?? null;
 			if ($have !== null) {
 				$idOf[$p['key']] = $have;
 				continue;
@@ -834,57 +874,21 @@ class BinderService {
 			$id = $this->add($uid, $parentId, $p['name']);
 			$idOf[$p['key']] = $id;
 			$made++;
-			$r = $this->starRules($p) ?? $this->templateRules($tNodes, $p);
-			$except[$id] = $r['except'] ?? [];
-			$this->set($uid, $id, null, $r);
+			$this->set($uid, $id, null, $p['rules']);
+			if ($p['except'] !== []) {
+				$todo[$id] = $p['except'];
+			}
 		}
-		// "not what lies in …" by template key → the new ids
-		$keyOfTemplateId = [];
-		foreach ($this->templateKeys() as $k => $tid) {
-			$keyOfTemplateId[$tid] = $k;
-		}
-		foreach ($except as $id => $tids) {
-			$ids = array_values(array_filter(array_map(fn ($t) => $idOf[$keyOfTemplateId[$t] ?? ''] ?? 0, $tids)));
-			if ($ids !== [] || $tids !== []) {
+		// "not what lies in …": the template's keys → the binders made (or there already)
+		foreach ($todo as $id => $keysEx) {
+			$ids = array_values(array_filter(array_map(fn ($k) => $idOf[$k] ?? 0, $keysEx)));
+			if ($ids !== []) {
 				$r = $this->nodes($uid)[$id]['rules'];
 				$r['except'] = $ids;
 				$this->set($uid, $id, null, $r);
 			}
 		}
 		return $made;
-	}
-
-	private function templateKeys(): array {
-		[$nodes, $meta] = $this->templateNodes();
-		$out = [];
-		foreach ($meta as $id => $m) {
-			$out[$m['key']] = $id;
-		}
-		return $out;
-	}
-
-	/** A template node's rules by its key (the tabs below a number plate: those of the vehicle tabs). */
-	private function templateRules(array $tNodes, array $p): array {
-		$keys = $this->templateKeys();
-		$k = $p['key'];
-		if (preg_match('/^vehicles\.plate\.[^.]+\.(.+)$/', $k, $m)) {
-			$k = 'vehicles.' . $m[1];
-		}
-		return isset($keys[$k]) ? $tNodes[$keys[$k]]['rules'] : self::cleanRules([]);
-	}
-
-	/** The rules of a tab made from the documents. */
-	private function starRules(array $p): ?array {
-		if (preg_match('/^vehicles\.plate\.([^.]+)$/', $p['key'], $m)) {
-			return self::cleanRules(['words' => [$m[1]]]);
-		}
-		if (str_starts_with($p['key'], 'craft.firm.')) {
-			return self::cleanRules(['senders' => [$p['name']]]);
-		}
-		if (str_starts_with($p['key'], 'devices.shop.')) {
-			return self::cleanRules(['senders' => [$p['name']], 'types' => ['invoice']]);
-		}
-		return null;
 	}
 
 	// ------------------------------------------------------------------ one document, by hand

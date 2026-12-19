@@ -418,10 +418,84 @@
 		}
 		draw();
 		docRules(post, msg, t);
+		binderTemplate(post, t);
 	}
 
 	/*
-	 * Document types and areas (1.2.6.38, Jo): the list, editable – built-in entries renamed, given words or
+	 * The template of the filing binders (1.2.7.4, Jo: "the admin may make a company's default set instead of the
+	 * private person's"): start from a built-in set, change it in the same editor as the personal page (js/binders.js),
+	 * the company's own addresses. Each change is saved at once.
+	 */
+	function binderTemplate(post, t) {
+		const box = document.getElementById('fundus-bt');
+		if (!box || typeof window.FundusBinderEditor !== 'function') {
+			return;
+		}
+		const msg = document.getElementById('fundus-bt-msg');
+		const none = document.getElementById('fundus-bt-none');
+		const reset = document.getElementById('fundus-bt-reset');
+		const baseInfo = document.getElementById('fundus-bt-baseinfo');
+		const own = document.getElementById('fundus-bt-own');
+		const call = async (body) => {
+			const r = await post('bindertemplate', body);
+			const back = await r.json().catch(() => ({}));
+			if (!r.ok) {
+				throw new Error(back.error || t('Could not be saved.'));
+			}
+			return back;
+		};
+		let info = null;
+		const head = (i) => {
+			info = i;
+			none.hidden = !!(i.nodes && i.nodes.length);
+			baseInfo.textContent = !i.chosen ? '' : i.base === 'private' ? t('Now: the set for a private person, changed as you like')
+				: i.base === 'company' ? t('Now: the set for a company, changed as you like') : t('Now: your own set');
+			// the company's own addresses: not for the private person's set
+			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private' && !(i.own || []).length;
+			if (document.activeElement !== own) {
+				own.value = (i.own || []).join('; ');
+			}
+		};
+		const editor = window.FundusBinderEditor({
+			t,
+			treeBox: document.getElementById('fundus-bt-tree'),
+			msg,
+			op: (what) => call(what),
+			stars: true,
+			template: true,
+			empty: t('No template yet.'),
+			onDraw: head,
+		});
+		reset.addEventListener('change', async () => {
+			const base = reset.value;
+			reset.value = '';
+			if (!base) {
+				return;
+			}
+			const name = base === 'company' ? t('Company') : t('Private person');
+			if (info && info.nodes.length && !window.confirm(t('Replace the template with the set for “{name}”? Your changes to the template are lost; the users’ own binders stay as they are.', { name }))) {
+				return;
+			}
+			editor.change({ op: 'reset', base }, () => {
+				msg.textContent = t('Template: “{name}”', { name });
+			});
+		});
+		own.addEventListener('change', () => editor.change({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }));
+		document.getElementById('fundus-bt-add').addEventListener('click', () => editor.change({ op: 'add', parent: 0, name: '' }, (r) => {
+			editor.focusNew(r.id);
+		}));
+		(async () => {
+			try {
+				const r = await post('bindertemplate', null);
+				editor.set(await r.json());
+			} catch (e) {
+				msg.textContent = t('Could not be loaded.');
+			}
+		})();
+	}
+
+	/*
+	 * Document types (1.2.6.38, Jo; the areas gone 1.2.7.4): the list, editable – built-in entries renamed, given words or
 	 * switched off; own ones added and removed. Each change is saved at once, like the rest of this page.
 	 */
 	function docRules(post, msg, t) {
@@ -453,7 +527,7 @@
 					// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
 					// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
 					let same = true;
-					['types', 'areas'].forEach((k) => {
+					['types'].forEach((k) => {
 						if ((kept[k] || []).length !== rules[k].length) {
 							same = false;
 							return;
@@ -580,15 +654,6 @@
 				e.words = split(v).map((x) => x.toLowerCase());
 				save();
 			}, true));
-			if (kind === 'areas') {
-				r.append(field('fundus-dr-senders', t('Senders'), list(e.senders), (v) => {
-					e.senders = split(v);
-					save();
-				}, false, t('Company names or mail addresses (@domain.de), separated by commas')), field('fundus-dr-folders', t('Folders'), list(e.folders), (v) => {
-					e.folders = split(v);
-					save();
-				}, false, t('e.g. /House/Craftsmen')));
-			}
 			r.fdEntry = e;
 			r.dataset.name = e.name || def;
 			return r;
@@ -628,10 +693,6 @@
 		box.querySelectorAll('.fundus-dr-add').forEach((b) => b.addEventListener('click', () => {
 			const kind = b.dataset.kind;
 			const e = { id: '', name: '', words: [], off: false, builtin: false };
-			if (kind === 'areas') {
-				e.senders = [];
-				e.folders = [];
-			}
 			rules[kind].push(e);
 			draw();
 			// the new row at the top of its list: type the name – saved when it is left (an entry without a name is not kept)

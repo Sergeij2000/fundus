@@ -118,6 +118,9 @@ class StatusService {
 			'docsComplete' => $this->store->countDocs($uid, IndexStore::STATUS_OK),
 			'failed' => $this->store->countDocs($uid, IndexStore::STATUS_FAILED),
 			'progress' => $uid !== null ? $this->progress($uid) : null,
+			// no template for the filing binders yet (1.2.7.4): asked on every call, so a new install and an
+			// update from a version without binders show the hint until the admin chooses one
+			'filing' => $uid !== null ? BinderTemplate::filing($uid) : null,
 		];
 	}
 

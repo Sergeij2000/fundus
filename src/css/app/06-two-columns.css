@@ -325,3 +325,6 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop { visibility: hidden; }
 /* the tab of the list put aside: pulled by the finger, not scrolled (1.2.3.8) */
 body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
+
+/* no template for the filing binders yet (1.2.7.4): the hint with its link */
+.fa-filing a { color: inherit; text-decoration: underline; }

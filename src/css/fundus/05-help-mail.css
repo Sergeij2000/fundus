@@ -320,3 +320,6 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 
 /* document type and sender in the list (1.2.6.37): the framed look of "OCR", in the accent colour, one piece */
 #fundus .fx-doctype { font-size: .82em; color: var(--fa-gold, #b8952e); font-weight: 600; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: -.1em; }
+
+/* no template for the filing binders yet (1.2.7.4): the hint with its link */
+.fundus-filing a { color: inherit; text-decoration: underline; }

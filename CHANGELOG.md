@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.4 — 2026-12-19
+
+- The areas are gone entirely (Jo: "out without replacement"): no area in the admin's list, in the properties dialog, on the cards or in the search (`bereich:`/`area:`). The admin page keeps the document types.
+- Template for the filing binders on the admin page: start from "Private person" or "Company", then change it in the same editor as the personal page (binders, tabs, tabs below, their rules); ✱ makes tabs from each user's documents (per number plate, sender, shop or supplier); "The company's own mail addresses and domains" – {own} among the senders of a rule stands for them (e.g. "Customers", "Outgoing invoices").
+- Company set: Customers, Suppliers ✱ (orders, delivery notes, invoices), Accounting, Taxes, Staff, Contracts, Insurances, Fleet ✱ (number plates), IT and equipment, Authorities and legal, Bank and financing, Projects.
+- Personal page: binders at the top; proposals only on "Proposals …" (nothing opens by itself), taken from the admin's template.
+- No template yet (a new install, an update from a version without binders): a hint in the app, on the Fundus page and on the personal page – the admin gets a link to the template. The server says so with every status, until a template is chosen.
+- Properties dialog: "Filing binder" and "Tab" are always there, also without any binder – a new name makes one. Cards show type · place · sender.
+
 ## 1.2.7.3 — 2026-12-19
 
 - Filing by hand, the same everywhere (Jo: "as with Collect"): a field "Filing binder" (used lately first, then all; a new name makes a new binder) and below it "Tab" (the tabs of that binder, used lately first; "B-VF533 › Werkstatt" makes the missing ones); a button at the right shows the whole tree. In the properties dialog (to the new place – out of the old ones, the default as Jo wished – or in addition; ⇄ moves one place), in "Collect" for documents from the computer (filed right after the upload), and in the new "File documents …" (app: settings sheet; page: menu).

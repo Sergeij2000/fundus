@@ -182,22 +182,15 @@ class Status extends Command {
 		}
 		$rules = \OCA\Fundus\Service\DocRules::current();
 		$sum = $this->store->classSummary(10);
-		foreach ([false, true] as $areas) {
-			$output->writeln($areas ? 'Areas:' : 'Document types:');
-			foreach ($sum as $key => $o) {
-				$isArea = str_starts_with((string)$key, '@');
-				if ($isArea !== $areas) {
-					continue;
-				}
-				$id = $isArea ? substr((string)$key, 1) : (string)$key;
-				$name = $id === '' ? '(sender only)' : \OCA\Fundus\Service\DocRules::label($rules, $isArea ? 'areas' : 'types', $id)[0];
-				$this->typeLine($output, $name, $o);
-			}
+		$output->writeln('Document types:');
+		foreach ($sum as $key => $o) {
+			$name = (string)$key === '' ? '(sender only)' : \OCA\Fundus\Service\DocRules::label($rules, 'types', (string)$key)[0];
+			$this->typeLine($output, $name, $o);
 		}
 		return 0;
 	}
 
-	/** One type or area with its count and its most frequent senders. */
+	/** One type with its count and its most frequent senders. */
 	private function typeLine(OutputInterface $output, string $name, array $o): void {
 		$output->writeln(sprintf('  %-22s %9s', $name, number_format($o['n'])));
 		$parts = [];

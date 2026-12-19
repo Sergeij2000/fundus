@@ -24,7 +24,6 @@
 			["after:2025  before:2025-06", "Period (date of change), instead of the filter – also nach:, vor:"],
 			["invoice apple", "A document type among the words: its entries first, from that sender before them"],
 			["type:invoice  from:apple", "Only this document type, only this sender – also art:, von:"],
-			["area:craftsmen invoice", "Only this area (property management, craftsmen …) – also bereich:"],
 			["binder:Vehicles invoice", "Only what lies in this filing binder (or tab: binder:Vehicles/B-VF533) – binder:inbox what has no place yet; also ablage:"],
 		];
 		return {
@@ -167,8 +166,6 @@
 			boarding: 'Boarding pass', flight: 'Flight documents', travel: 'Travel documents', lab: 'Lab report', medical: "Doctor's letter",
 			insurance: 'Insurance', contract: 'Contract', notice: 'Official notice', delivery: 'Delivery note', manual: 'Manual', letter: 'Letter',
 			budget: 'Budget plan', settlement: 'Statement of charges', minutes: 'Minutes', invitation: 'Invitation' };
-		// areas (1.2.6.38): what an entry belongs to
-		const AREAS = { property: 'Property management', craft: 'Craftsmen', health: 'Health', aviation: 'Aviation', car: 'Car', tax: 'Taxes', bank: 'Bank' };
 		const DOCS = ['pdf', 'office', 'text'];
 		const cards = new Map();   // file id → the cards showing it (1.2.6.55)
 		const base = (n) => String(n || '').replace(/\.[a-z0-9]{1,5}$/i, '');
@@ -224,8 +221,8 @@
 				return '…/' + (two.length <= 40 ? two : parts[parts.length - 1]);   // long names: the last folder only
 			},
 			/**
-			 * Puts the label at the start of the hit's line (meta): type · area · sender – the admin's names where
-			 * given (doctypeName, areaName); nothing for an entry without type and area. A tap on it opens the
+			 * Puts the label at the start of the hit's line (meta): type · place · sender – the admin's names where
+			 * given (doctypeName); nothing for an entry without type and place. A tap on it opens the
 			 * properties dialog (1.2.6.55, window.FundusPropsOpen); a change there redraws it and the card's heading.
 			 */
 			mark(meta, h, tr) {
@@ -238,20 +235,19 @@
 						old.remove();
 					}
 					const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
-					// the place in the user's filing binders in place of the area (1.2.7.1): "Fahrzeuge › B-VF533 +1"
-					const pl = h && h.places && h.places.length ? h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : '') : '';
-					const area = pl || (h && h.area && !h.binders ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '');
-					if (!type && !area) {
+					// the place in the user's filing binders (1.2.7.1; the areas gone 1.2.7.4): "Fahrzeuge › B-VF533 +1"
+					const place = h && h.places && h.places.length ? h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : '') : '';
+					if (!type && !place) {
 						return;
 					}
 					const b = document.createElement('span');
 					b.className = 'fx-ocr-badge fx-doctype';
-					b.textContent = [type, area, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
+					b.textContent = [type, place, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
 					if (window.FundusPropsOpen) {
 						b.classList.add('fx-doctype-tap');
 						b.setAttribute('role', 'button');
 						b.tabIndex = 0;
-						b.title = tr('Type, area, sender, subject and tags');
+						b.title = tr('Type, filing, sender, subject and tags');
 						const go = (e) => {
 							e.preventDefault();
 							e.stopPropagation();
@@ -280,7 +276,7 @@
 					cards.set(h.fileId, list.filter((c) => c.meta.isConnected || c.meta === meta));
 				}
 			},
-			/** An entry's type, area, sender, subject or tags changed (the dialog): every card showing it anew. */
+			/** An entry's type, place, sender, subject or tags changed (the dialog): every card showing it anew. */
 			changed(h) {
 				if (!h) {
 					return;
@@ -289,7 +285,7 @@
 				cards.set(h.fileId, list);
 				list.forEach((c) => {
 					if (c.h !== h) {
-						['doctype', 'doctypeName', 'area', 'areaName', 'sender', 'title', 'titleFrom', 'tags', 'places', 'binders'].forEach((k) => {
+						['doctype', 'doctypeName', 'sender', 'title', 'titleFrom', 'tags', 'places'].forEach((k) => {
 							c.h[k] = h[k];
 						});
 					}
@@ -302,12 +298,13 @@
 					const list = (cards.get(id) || []).filter((c) => c.meta.isConnected);
 					list.forEach((c) => {
 						c.h[field] = value;
-						c.h[field === 'doctype' ? 'doctypeName' : 'areaName'] = name;
+						if (field === 'doctype') {
+							c.h.doctypeName = name;
+						}
 						c.redraw();
 					});
 				});
 			},
-			areaLabel: (id, tr) => (AREAS[id] ? tr(AREAS[id]) : ''),
 		};
 	}());
 

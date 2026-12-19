@@ -38,9 +38,9 @@ class Admin implements ISettings {
 		return new TemplateResponse('fundus', 'admin', ['net' => $this->net->all(), 'geocoderDefault' => NetPolicy::GEOCODER_DEFAULT,
 			// text recognition: null without a service set up – then the page does not offer it (1.1.1.71)
 			'ocr' => $this->ocr->settings(), 'all' => $this->allProgress(), 'installed' => $this->installed(),
-			// document types and areas (1.2.6.38)
+			// document types (1.2.6.38; the areas gone 1.2.7.4)
 			'docRules' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load(),
-			'docLabels' => ['types' => array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocRules::builtinTypes()), 'areas' => array_map(fn ($a) => $a[0], \OCA\Fundus\Service\DocRules::AREAS)]], '');
+			'docLabels' => ['types' => array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocRules::builtinTypes())]], '');
 	}
 
 	public function getSection(): string {

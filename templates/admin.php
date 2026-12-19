@@ -1,6 +1,7 @@
 <?php
 /** @var array $_ */
 /** @var \OCP\IL10N $l */
+\OCP\Util::addScript('fundus', 'binders');
 \OCP\Util::addScript('fundus', 'admin');
 \OCP\Util::addStyle('fundus', 'admin');
 \OCP\Util::addTranslations('fundus');
@@ -16,6 +17,31 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	<?php $in = $_['installed'] ?? []; if (($in['version'] ?? '') !== '') { ?>
 	<p class="settings-hint" id="fundus-installed"><?php p($in['at'] !== '' ? $l->t('Installed: version %1$s on %2$s', [$in['version'], $in['at']]) : $l->t('Installed: version %s', [$in['version']])); ?></p>
 	<?php } ?>
+	<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js -->
+	<div id="fundus-bt" data-labels="<?php p((string)json_encode($_['docLabels'] ?? [])); ?>">
+		<h3><?php p($l->t('Template for the filing binders')); ?></h3>
+		<p class="settings-hint"><?php p($l->t('The filing binders Fundus proposes to the users of this cloud: binders, tabs and tabs below, each with its rules. A user takes over what suits him on his personal Fundus page (“Proposals …”) and changes it there as he likes. ✱ marks binders whose tabs Fundus makes from each user’s documents – a tab per number plate, sender, shop or supplier.')); ?></p>
+		<p id="fundus-bt-none" class="fundus-bt-none" hidden><?php p($l->t('No template yet: until you choose one, Fundus proposes no filing binders to the users. Choose “Private person” or “Company” to start from, change it if you like – it is saved at once.')); ?></p>
+		<p class="fundus-admin-row fundus-bt-base">
+			<label for="fundus-bt-reset"><?php p($l->t('Start from')); ?></label>
+			<select id="fundus-bt-reset">
+				<option value=""><?php p($l->t('Choose …')); ?></option>
+				<option value="private"><?php p($l->t('Private person')); ?></option>
+				<option value="company"><?php p($l->t('Company')); ?></option>
+			</select>
+			<span id="fundus-bt-baseinfo" class="fundus-admin-hint"></span>
+		</p>
+		<p class="fundus-admin-row fundus-bt-ownrow">
+			<label for="fundus-bt-own"><?php p($l->t('The company’s own mail addresses and domains')); ?></label>
+			<input type="text" id="fundus-bt-own" spellcheck="false" autocapitalize="off" placeholder="<?php p($l->t('e.g. info@firma.de; @firma.de – separated by ;')); ?>">
+			<br><em class="fundus-admin-hint"><?php p($l->t('What comes from these addresses is the company’s own (outgoing invoices, offers …): {own} among the senders of a rule stands for them.')); ?></em>
+		</p>
+		<div id="fundus-bt-tree" class="fundus-bd-tree fundus-scrollbox"></div>
+		<p class="fundus-admin-row fundus-bd-actions">
+			<button type="button" id="fundus-bt-add"><?php p($l->t('New filing binder')); ?></button>
+		</p>
+		<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
+	</div>
 	<?php if (!empty($_['all'])) { ?>
 	<div id="fundus-all" data-all="<?php p((string)json_encode($_['all'])); ?>">
 		<h3><?php p($l->t('All users')); ?></h3>
@@ -102,14 +128,10 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	<?php } ?>
 	<?php if (isset($_['docRules'])) { ?>
 	<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>">
-		<h3><?php p($l->t('Document types and areas')); ?></h3>
-		<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (type) and what it belongs to (area) and shows it in the list, e.g. "Invoice · Craftsmen · Elektro Schulz". Words: they name the entry in a search and mark it in the name, title and first page of a document. An area also by its senders and folders – a folder is the surest rule. After a change Fundus recognises all documents anew in the background.')); ?></p>
-		<h4><?php p($l->t('Document types')); ?></h4>
+		<h3><?php p($l->t('Document types')); ?></h3>
+		<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (invoice, contract, notice …) and shows it in the list. Words: they name the type in a search and mark it in the name, title and first page of a document. The types serve the rules of the filing binders too. After a change Fundus recognises all documents anew in the background.')); ?></p>
 		<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>
 		<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="types"><?php p($l->t('Add a type')); ?></button></p>
-		<h4><?php p($l->t('Areas')); ?></h4>
-		<div class="fundus-dr-list fundus-scrollbox" data-kind="areas"></div>
-		<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="areas"><?php p($l->t('Add an area')); ?></button></p>
 	</div>
 	<?php } ?>
 	<p id="fundus-admin-msg" class="fundus-admin-msg" aria-live="polite"></p>

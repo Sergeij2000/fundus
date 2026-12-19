@@ -623,7 +623,7 @@ class ApiController extends Controller {
 		return $this->collectCall(fn ($uid) => $this->props->setTags($uid, $id, is_array($tags) ? array_slice($tags, 0, 100) : [], $mtime));
 	}
 
-	/** An entry's type, area, sender, subject and tags for the properties dialog (1.2.6.55). */
+	/** An entry's type, sender, subject and tags for the properties dialog (1.2.6.55). */
 	#[NoAdminRequired]
 	public function getClass(int $id = 0): JSONResponse {
 		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->info($uid, $id));
@@ -637,7 +637,7 @@ class ApiController extends Controller {
 		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->set($uid, $id, $field, $reset ? null : $value));
 	}
 
-	/** "Also the other entries of this sender" (type or area). */
+	/** "Also the other entries of this sender" (the type). */
 	#[NoAdminRequired]
 	public function setClassSame(int $id = 0, string $field = ''): JSONResponse {
 		return $this->collectCall(function ($uid) use ($id, $field) {
@@ -778,7 +778,7 @@ class ApiController extends Controller {
 		}
 	}
 
-	/** Document types and areas (Administration settings → Fundus, 1.2.6.38): the list. Admins only. */
+	/** Document types (Administration settings → Fundus, 1.2.6.38): the list. Admins only. */
 	public function getDocRules(): JSONResponse {
 		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load());
 	}
@@ -786,7 +786,25 @@ class ApiController extends Controller {
 	/** Saves the list; every entry is then recognised anew in the background (IndexStore::fillClasses). Admins only. */
 	public function setDocRules(): JSONResponse {
 		$p = $this->request->getParams();
-		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->save(['types' => $p['types'] ?? [], 'areas' => $p['areas'] ?? []]));
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->save(['types' => $p['types'] ?? []]));
+	}
+
+	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
+	public function getBinderTemplate(): JSONResponse {
+		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()));
+	}
+
+	/** A change to it: op add, set, del, reset (base), own (list) – the answer the template anew. Admins only. */
+	public function setBinderTemplate(string $op = ''): JSONResponse {
+		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+		try {
+			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
+				$this->request->getParams());
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], 422);
+		}
+		return new JSONResponse($view + $extra);
 	}
 
 	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */

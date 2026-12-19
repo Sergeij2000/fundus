@@ -205,3 +205,15 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-bd-prow.fundus-bd-empty label { color: var(--color-text-maxcontrast, #767676); }
 .fundus-bd-pcount { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--color-text-maxcontrast, #767676); font-weight: 400; }
 @media (max-width: 640px) { .fundus-bd-rules { margin-left: 0; } .fundus-bd-kids { margin-left: 4px; padding-left: 8px; } }
+
+/* the template of the filing binders (admin page) and its hint on both pages (1.2.7.4) */
+.fundus-bt-none { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid var(--color-warning, #c28900);
+	background: var(--color-warning-hover, rgba(194, 137, 0, .08)); max-width: 900px; }
+.fundus-bt-none::before { content: '⚠ '; }
+.fundus-bt-none a { text-decoration: underline; }
+.fundus-bt-base label, .fundus-bt-ownrow label { display: inline-block; min-width: 200px; margin-right: 8px; }
+.fundus-bt-base select { min-width: 220px; }
+.fundus-bt-base .fundus-admin-hint { margin-left: 10px; }
+#fundus-bt-own { width: min(520px, 100%); }
+.fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
+#fundus-bt-tree { max-height: 60vh; overflow: auto; position: relative; padding-right: 4px; }
