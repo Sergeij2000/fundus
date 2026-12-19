@@ -1089,34 +1089,71 @@
 				const all = el('input', 'checkbox');
 				all.type = 'checkbox';
 				all.id = 'fundus-bdx-all-' + n.id;
-				const allLab = el('label', '', d.docs.total > d.docs.items.length ? t('{shown} of {n} documents (the newest)', { shown: d.docs.items.length, n: d.docs.total })
-					: t('{n} documents', { n: d.docs.total }));
+				const allLab = el('label', '', d.docs.total > d.docs.items.length ? t('{shown} of {n} documents (the newest)', { shown: d.docs.items.length, n: d.docs.total.toLocaleString() })
+					: t('{n} documents', { n: d.docs.total.toLocaleString() }));
 				allLab.htmlFor = all.id;
 				head.append(all, allLab);
 				box.appendChild(head);
 				const boxes = [];
-				d.docs.items.forEach((doc) => {
-					const row = el('label', 'fundus-bd-doc');
-					const c = el('input', 'checkbox');
+				/*
+				 * The rows (1.2.7.11, Jo: "not much to see" with the photos): the name in full width with its folder below,
+				 * type · sender · date on the right; pictures as tiles with their preview (Nextcloud's), name and date.
+				 * The box is drawn by Fundus itself on its label (Nextcloud hides boxes of class "checkbox", which pushed
+				 * the names into a narrow column); a tap on the name opens the file in Files.
+				 */
+				const pics = d.docs.items.length > 0 && d.docs.items.filter((x) => x.image).length * 2 >= d.docs.items.length;
+				list.classList.toggle('fundus-bd-tiles', pics);
+				const gen = (u) => (window.OC && window.OC.generateUrl ? window.OC.generateUrl(u) : '/index.php' + u);
+				d.docs.items.forEach((doc, i) => {
+					const row = el('div', pics ? 'fundus-bd-tile' : 'fundus-bd-doc');
+					const c = el('input', 'fundus-bd-cb');
 					c.type = 'checkbox';
+					c.id = 'fundus-bdx-doc-' + n.id + '-' + i;
 					c.addEventListener('change', () => {
 						if (c.checked) {
 							picked.add(doc.id);
 						} else {
 							picked.delete(doc.id);
 						}
+						row.classList.toggle('fundus-bd-picked', c.checked);
 						bar.hidden = !picked.size;
 					});
-					boxes.push([c, doc.id]);
-					const nm = el('span', 'fundus-bd-dname', doc.name);
-					nm.title = doc.path;
-					const meta = el('span', 'fundus-bd-dmeta', [doc.type, doc.sender, doc.mtime ? new Date(doc.mtime * 1000).toLocaleDateString() : ''].filter(Boolean).join(' · '));
-					row.append(c, nm, meta);
+					boxes.push([c, doc.id, row]);
+					const lab = el('label', 'fundus-bd-dlab');
+					lab.htmlFor = c.id;
+					lab.title = t('Select');
+					const folder = (doc.path || '').replace(/\/[^/]*$/, '') || '/';
+					const open = el('a', 'fundus-bd-dname', doc.name);
+					open.href = gen('/apps/files/') + '?dir=' + encodeURIComponent(folder) + '&openfile=' + doc.id;
+					open.target = '_blank';
+					open.rel = 'noopener';
+					open.title = doc.path + ' – ' + t('Open in Files');
+					const date = doc.mtime ? new Date(doc.mtime * 1000).toLocaleDateString() : '';
+					if (pics) {
+						const img = el('img', 'fundus-bd-thumb');
+						img.loading = 'lazy';
+						img.alt = '';
+						img.dataset.preview = gen('/core/preview') + '?fileId=' + doc.id + '&x=160&y=160&a=0&mode=cover&forceIcon=0';
+						img.src = img.dataset.preview;
+						// no preview (Nextcloud makes none for this one): an empty grey square, still tappable
+						img.addEventListener('error', () => {
+							img.classList.add('fundus-bd-nothumb');
+							img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+						}, { once: true });
+						img.addEventListener('click', () => c.click());
+						row.append(img, c, lab, open, el('span', 'fundus-bd-dmeta', date));
+						row.title = doc.path;
+					} else {
+						const txt = el('div', 'fundus-bd-dtxt');
+						txt.append(open, el('span', 'fundus-bd-dfolder', folder));
+						row.append(c, lab, txt, el('span', 'fundus-bd-dmeta', [doc.type, doc.sender, date].filter(Boolean).join(' · ')));
+					}
 					list.appendChild(row);
 				});
 				all.addEventListener('change', () => {
-					boxes.forEach(([c, id]) => {
+					boxes.forEach(([c, id, row]) => {
 						c.checked = all.checked;
+						row.classList.toggle('fundus-bd-picked', all.checked);
 						if (all.checked) {
 							picked.add(id);
 						} else {

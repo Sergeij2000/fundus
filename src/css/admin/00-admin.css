@@ -239,7 +239,7 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-bd-q { width: min(420px, 100%); margin: 0 !important; }
 .fundus-bd-dhead { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
 .fundus-bd-dlist { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
-.fundus-bd-doc { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 32px; cursor: pointer;
+.fundus-bd-doc { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 40px;
 	border-bottom: 1px solid var(--color-border, #eee); }
 .fundus-bd-doc input { margin: 0 !important; }
 .fundus-bd-dname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -272,3 +272,24 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-bd-mrow.fundus-bd-d1 .fundus-bd-mpath { font-weight: 600; }
 .fundus-bd-mpath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fundus-bd-movebox > button, .fundus-bd-mrow > button:only-child { align-self: flex-start; }
+
+/* the documents of a row (1.2.7.11): name in full width, its folder below; pictures as tiles with their preview */
+.fundus-bd-cb { position: absolute !important; opacity: 0; width: 1px; height: 1px; margin: 0 !important; pointer-events: none; }
+.fundus-bd-dlab { display: inline-block; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--color-border-maxcontrast, #8a8a8a);
+	border-radius: 4px; background: var(--color-main-background, #fff); cursor: pointer; position: relative; padding: 0 !important; }
+.fundus-bd-cb:checked + .fundus-bd-dlab { background: var(--color-primary-element, #a08a3c); border-color: var(--color-primary-element, #a08a3c); }
+.fundus-bd-cb:checked + .fundus-bd-dlab::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	color: var(--color-primary-element-text, #fff); font-size: 14px; font-weight: 700; }
+.fundus-bd-cb:focus-visible + .fundus-bd-dlab { outline: 2px solid var(--color-primary-element, #0082c9); outline-offset: 2px; }
+.fundus-bd-dtxt { min-width: 0; display: flex; flex-direction: column; }
+a.fundus-bd-dname { color: var(--color-main-text, inherit); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.fundus-bd-dname:hover { text-decoration: underline; }
+.fundus-bd-dfolder { font-size: .85em; color: var(--color-text-maxcontrast, #777); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fundus-bd-picked { background: var(--color-primary-element-light, rgba(160, 138, 60, .12)); }
+.fundus-bd-dlist.fundus-bd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 480px; }
+.fundus-bd-tile { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; min-width: 0; }
+.fundus-bd-tile .fundus-bd-thumb { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--color-background-dark, #eee); cursor: pointer; }
+.fundus-bd-tile .fundus-bd-nothumb { opacity: .6; }
+.fundus-bd-tile .fundus-bd-dlab { position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, .85); }
+.fundus-bd-tile .fundus-bd-dname { font-size: .85em; }
+.fundus-bd-tile .fundus-bd-dmeta { font-size: .8em; }

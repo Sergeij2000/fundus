@@ -1239,7 +1239,7 @@ class BinderService {
 			}
 			$name = basename($d['path']);
 			$items[] = ['id' => $f, 'name' => $d['kind'] === MailService::KIND ? (($mt[$f][1] ?? '') ?: $name) : $name, 'path' => $d['path'],
-				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0];
+				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0, 'image' => $d['image']];
 		}
 		return ['total' => count($ids), 'items' => $items];
 	}

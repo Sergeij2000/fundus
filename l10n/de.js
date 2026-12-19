@@ -1355,6 +1355,8 @@ OC.L10N.register(
         "{n} tabs": "{n} Register",
         "{n} filed by hand": "{n} von Hand eingeordnet",
         "Your files stay untouched. Then the proposal opens.": "Deine Dateien bleiben unberührt. Danach öffnet sich der Vorschlag.",
-        "Reset filing": "Ablage zurücksetzen"
+        "Reset filing": "Ablage zurücksetzen",
+        "Select": "Auswählen",
+        "Open in Files": "In Dateien öffnen"
     },
 "nplurals=2; plural=(n != 1);");

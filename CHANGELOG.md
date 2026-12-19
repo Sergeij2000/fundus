@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.11 — 2026-12-19
+
+- The documents of a row in the proposal (Jo: "not much to see" with the photos): the names were squeezed into a narrow column (Nextcloud hides boxes of the class "checkbox") – now the name in full width with its folder below and type · sender · date on the right; pictures as tiles with Nextcloud's preview, name and date; a tap on a picture or on the box ticks it; a tap on the name opens the file in Files (new tab). The total with thousands separators.
+
 ## 1.2.7.10 — 2026-12-19
 
 - Fundus' own question dialog in place of the browser's, everywhere (Jo): reset filing, discard the proposal, remove a binder or tab, replace the template, switch e-mail off, save a filter (name and "with the search" in one dialog), delete a filter. A question as the title, what follows from it, "Cancel" and the action named as what it does; red where something is lost (the focus then on "Cancel"); Esc or a tap beside it cancels. The same on the Fundus page and in the settings (js/ask.js).
