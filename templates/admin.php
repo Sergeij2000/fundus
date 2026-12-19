@@ -1,6 +1,7 @@
 <?php
 /** @var array $_ */
 /** @var \OCP\IL10N $l */
+\OCP\Util::addScript('fundus', 'ask');   // the question dialog (1.2.7.10)
 \OCP\Util::addScript('fundus', 'binders');
 \OCP\Util::addScript('fundus', 'admin');
 \OCP\Util::addStyle('fundus', 'admin');

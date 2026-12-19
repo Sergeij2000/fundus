@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.10 — 2026-12-19
+
+- Fundus' own question dialog in place of the browser's, everywhere (Jo): reset filing, discard the proposal, remove a binder or tab, replace the template, switch e-mail off, save a filter (name and "with the search" in one dialog), delete a filter. A question as the title, what follows from it, "Cancel" and the action named as what it does; red where something is lost (the focus then on "Cancel"); Esc or a tap beside it cancels. The same on the Fundus page and in the settings (js/ask.js).
+- Alphabetical: the template is kept in alphabetical order, and the proposal on the personal page shows binders and tabs A–Z as well (umlauts with their base letter), the tabs made from the documents (✱) too.
+
 ## 1.2.7.9 — 2026-12-19
 
 - Private template: a binder "Photos" with the image files themselves (Jo). A rule mark "Image files (photos) belong here" (in a binder's rules): only such a binder and its tabs take pictures – no other binder does, whatever words are in a picture; the inbox does not count them. Tabs below "Photos" by folder (e.g. /Photos/2024).

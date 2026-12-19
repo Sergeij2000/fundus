@@ -297,10 +297,15 @@
 				}
 			});
 		};
-		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', () => {
-			// e-mail off takes every mail out of the index (1.1.5.1): asked first
-			if (el.dataset.name === 'mail' && !el.checked
-				&& !window.confirm(t('Switch e-mail off? All mails leave the Fundus index. The mailboxes stay as they are; switched on again, the mails are fetched anew.'))) {
+		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', async () => {
+			// e-mail off takes every mail out of the index (1.1.5.1): asked first (a Fundus dialog since 1.2.7.10)
+			if (el.dataset.name === 'mail' && !el.checked && !(await window.FundusAsk({
+				title: t('Switch e-mail off?'),
+				text: t('All mails leave the Fundus index. The mailboxes stay as they are; switched on again, the mails are fetched anew.'),
+				ok: t('Switch e-mail off'),
+				cancel: t('Cancel'),
+				danger: true,
+			})).ok) {
 				el.checked = true;
 				return;
 			}
@@ -483,7 +488,13 @@
 				return;
 			}
 			const name = base === 'company' ? t('Company') : t('Private person');
-			if (info && info.nodes.length && !window.confirm(t('Replace the template with the set for “{name}”? Your changes to the template are lost; the users’ own binders stay as they are.', { name }))) {
+			if (info && info.nodes.length && !(await window.FundusAsk({
+				title: t('Use the template “{name}”?', { name }),
+				text: t('Your changes to the present template are lost. The users’ own filing binders stay as they are.'),
+				ok: t('Replace template'),
+				cancel: t('Cancel'),
+				danger: true,
+			})).ok) {
 				return;
 			}
 			editor.change({ op: 'reset', base }, () => {

@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.9';
+	const VERSION = '1.2.7.10';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -167,15 +167,23 @@
 			clearUi();
 			search(false);
 		});
-		$('fundus-preset-save').addEventListener('click', () => {
+		// name and "with the search" in one Fundus dialog (1.2.7.10, in place of two browser questions)
+		$('fundus-preset-save').addEventListener('click', async () => {
 			const on = presets.find(presetOn);
-			const raw = window.prompt(tr('Kinds, folder, period and order are kept under this name. The same name again replaces it.'), on ? on.name : '');
-			const name = (raw || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+			const q = el.q.value.trim();
+			const a = await window.FundusAsk({
+				title: tr('Save filter'),
+				text: tr('Kinds, folder, period and order are kept under this name. The same name again replaces it.'),
+				input: { value: on ? on.name : '', label: tr('Name of the filter'), required: tr('Please give it a name.') },
+				check: q !== '' ? { label: tr('With the search “{q}”', { q }), checked: true } : null,
+				ok: tr('Save'),
+				cancel: tr('Cancel'),
+			});
+			const name = a.ok ? (a.value || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
 			if (!name) {
 				return;
 			}
-			const q = el.q.value.trim();
-			const withQ = q !== '' && window.confirm(tr('With the search “{q}”', { q }) + '?');
+			const withQ = q !== '' && !!a.checked;
 			const p = presetNow(name, withQ);
 			const list = presets.slice();
 			const i = list.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
@@ -186,9 +194,15 @@
 			}
 			presetStore(list, tr('Saved as “{name}”', { name }));
 		});
-		$('fundus-preset-del').addEventListener('click', () => {
+		$('fundus-preset-del').addEventListener('click', async () => {
 			const p = presets[Number(sel.value)];
-			if (!p || sel.value === '' || !window.confirm(tr('Delete saved filter?') + '\n„' + p.name + '“')) {
+			if (!p || sel.value === '' || !(await window.FundusAsk({
+				title: tr('Delete filter “{name}”?', { name: p.name }),
+				text: tr('Only the saved filter is deleted, no documents.'),
+				ok: tr('Delete'),
+				cancel: tr('Cancel'),
+				danger: true,
+			})).ok) {
 				return;
 			}
 			presetStore(presets.filter((x) => x.name !== p.name), tr('“{name}” deleted', { name: p.name }));

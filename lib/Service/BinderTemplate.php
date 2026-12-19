@@ -265,6 +265,24 @@ final class BinderTemplate {
 			$n['rules']['except'] = array_values(array_filter($n['rules']['except'], fn ($k) => isset($byKey[$k]) && $k !== $n['key']));
 			$out[] = $n;
 		}
+		// kept in alphabetical order, a node after its parent (1.2.7.10, Jo: the template shown and arranged A–Z)
+		$kids = [];
+		foreach ($out as $n) {
+			$kids[$n['parent']][] = $n;
+		}
+		$sorted = [];
+		$walk = function (string $p, int $g) use (&$walk, &$sorted, &$kids): void {
+			$list = $kids[$p] ?? [];
+			usort($list, fn ($a, $b) => BinderService::nameCmp($a['name'], $b['name']));
+			foreach ($list as $n) {
+				$sorted[] = $n;
+				if ($g < BinderService::MAX_DEPTH + 1) {
+					$walk($n['key'], $g + 1);
+				}
+			}
+		};
+		$walk('', 0);
+		$out = $sorted;
 		$config->setAppValue('fundus', 'binder_template', (string)json_encode(['base' => in_array($base, ['private', 'company'], true) ? $base : 'own',
 			'nodes' => $out], JSON_UNESCAPED_UNICODE));
 		if ($own !== null) {

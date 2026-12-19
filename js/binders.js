@@ -416,12 +416,18 @@
 			del.type = 'button';
 			del.title = t('Remove “{name}”', { name: n.name });
 			del.setAttribute('aria-label', del.title);
-			del.addEventListener('click', () => {
+			del.addEventListener('click', async () => {
 				const below = info.nodes.filter((x) => x.path.startsWith(n.path + ' › ')).length;
-				const q = o.template ? (below ? t('Remove “{name}” with its {n} tabs from the template?', { name: n.name, n: below }) : t('Remove “{name}” from the template?', { name: n.name }))
-					: below ? t('Remove “{name}” with its {n} tabs? Your documents stay where they are.', { name: n.name, n: below })
-						: t('Remove “{name}”? Your documents stay where they are.', { name: n.name });
-				if (o.noConfirm || window.confirm(q)) {
+				// a Fundus dialog (1.2.7.10) – in the draft nothing is kept, so no question there
+				const ok = o.noConfirm || (await window.FundusAsk({
+					title: o.template ? t('Remove “{name}” from the template?', { name: n.name }) : t('Remove “{name}”?', { name: n.name }),
+					text: (below ? t('With its {n} tabs.', { n: below }) + ' ' : '') + (o.template ? t('The users’ own filing binders stay as they are.')
+						: t('The documents stay where they are; what you filed here by hand loses this place.')),
+					ok: t('Remove'),
+					cancel: t('Cancel'),
+					danger: true,
+				})).ok;
+				if (ok) {
 					open.delete(n.id);
 					change({ op: 'del', id: n.id });
 				}

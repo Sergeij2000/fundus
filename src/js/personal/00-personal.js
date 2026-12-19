@@ -885,7 +885,9 @@
 			/** The tree in its order: a node after its parent, tabs in the draft's order. */
 			const ordered = () => {
 				const out = [];
-				const walk = (p, depth) => d.nodes.filter((n) => (n.parent || null) === p).forEach((n) => {
+				// alphabetical as the tree below and the admin page (1.2.7.10, Jo): umlauts with their base letter
+				const byName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true });
+				const walk = (p, depth) => d.nodes.filter((n) => (n.parent || null) === p).sort(byName).forEach((n) => {
 					out.push([n, depth]);
 					walk(n.key, depth + 1);
 				});
@@ -1279,8 +1281,14 @@
 			go.type = 'button';
 			const no = el('button', '', t('Cancel'));
 			no.type = 'button';
-			no.addEventListener('click', () => {
-				if (d.moves.length && !window.confirm(t('Discard the proposal with your changes?'))) {
+			no.addEventListener('click', async () => {
+				if (d.moves.length && !(await window.FundusAsk({
+					title: t('Discard the proposal?'),
+					text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
+					ok: t('Discard'),
+					cancel: t('Cancel'),
+					danger: true,
+				})).ok) {
 					return;
 				}
 				propBox.hidden = true;
@@ -1329,8 +1337,15 @@
 					msg.textContent = t('No filing binders yet – nothing to reset.');
 					return;
 				}
-				if (!window.confirm(t('Reset your whole filing? {b} filing binders, {r} tabs and {h} documents filed or taken out by hand are removed. Your files stay untouched.',
-					{ b: n.binders, r: n.tabs, h: n.hand }))) {
+				if (!(await window.FundusAsk({
+					title: t('Reset your whole filing?'),
+					text: t('These are removed:'),
+					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
+					after: t('Your files stay untouched. Then the proposal opens.'),
+					ok: t('Reset filing'),
+					cancel: t('Cancel'),
+					danger: true,
+				})).ok) {
 					return;
 				}
 				await change({ op: 'reset' }, () => {

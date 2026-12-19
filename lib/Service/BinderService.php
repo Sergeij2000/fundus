@@ -950,9 +950,8 @@ class BinderService {
 		$out = [];
 		$walk = function (int $parent) use (&$walk, &$out, $kidsOf, $nodes, $meta, $sets, $have, $keyOf): void {
 			$list = $kidsOf[$parent] ?? [];
-			// tabs made from the documents after the template's own ones, each group A–Z (the template's in its order)
-			usort($list, fn ($a, $b) => $meta[$a]['made'] === $meta[$b]['made'] ? ($meta[$a]['made'] ? strnatcasecmp($nodes[$a]['name'], $nodes[$b]['name']) : $b <=> $a)
-				: ($meta[$a]['made'] ? 1 : -1));
+			// alphabetical (1.2.7.10, Jo: the proposal as the template and the tree), the tabs made from the documents too
+			usort($list, fn ($a, $b) => self::nameCmp($nodes[$a]['name'], $nodes[$b]['name']));
 			foreach ($list as $id) {
 				$n = $nodes[$id];
 				$r = $n['rules'];

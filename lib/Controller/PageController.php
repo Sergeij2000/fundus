@@ -56,6 +56,7 @@ class PageController extends Controller {
 		Util::addScript(Application::APP_ID, 'swipe');   // drag a clip row to the left to delete it
 		Util::addScript(Application::APP_ID, 'tooltip');   // own tooltips in MiniMark's style
 		Util::addScript(Application::APP_ID, 'scrolllock');   // the list behind an open dialog stays still
+		Util::addScript(Application::APP_ID, 'ask');   // the question dialog in place of the browser's (1.2.7.10)
 		Util::addScript(Application::APP_ID, 'fundus');
 		Util::addStyle(Application::APP_ID, 'fundus');
 		$this->addAppHeaders();
