@@ -1589,6 +1589,16 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-pd-yes, #fundus .fx-pd-no { margin: 0; }
 #fundus .fx-pd .fx-props-status { margin: 0 0 0 92px; }
 #fundus .fx-pd-done { align-self: flex-end; margin-top: 4px; }
+/* the filing binders in the properties (1.2.7.1) – as in the app */
+#fundus .fx-pd-bctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+#fundus .fx-pd-bctl .fx-pd-select { flex: none; width: 100%; }   /* a column: not squeezed to a line */
+#fundus .fx-pd-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#fundus .fx-pd-place.fx-pd-moving { outline: 2px solid var(--color-primary-element, #7f6a24); }
+#fundus .fx-pd-none { color: var(--color-text-maxcontrast, #767676); font-size: 13px; }
+#fundus .fx-pd-linkrow { display: flex; justify-content: flex-end; }
+#fundus .fx-pd-linkrow[hidden] { display: none; }
+#fundus .fx-pd-link { border: 0; background: none; min-height: 0; margin: 0; color: var(--color-primary-element, #7f6a24); font-size: 14px; padding: 4px 0; cursor: pointer; }
+#fundus .fx-pd-link[hidden] { display: none; }
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }

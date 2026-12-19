@@ -167,7 +167,43 @@ class IndexStore {
 			} catch (\Throwable $e) {
 				// the table not there yet (before the update ran)
 			}
+			try {   // put into or taken out of a filing binder by hand (1.2.7.1)
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('fundus_binder_doc')
+					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			} catch (\Throwable $e) {
+				// the table not there yet
+			}
 		}
+	}
+
+	/**
+	 * The index terms of these words that occur in these entries (filing binders, 1.2.7.1): file id => the matching
+	 * term ids. $termIds: term id => any key; only entries among $fileIds.
+	 * @param int[] $termIds
+	 * @param int[] $fileIds
+	 * @return array<int,array<int,true>>
+	 */
+	public function termsIn(array $termIds, array $fileIds): array {
+		$out = [];
+		if ($termIds === [] || $fileIds === []) {
+			return $out;
+		}
+		foreach (array_chunk(array_values(array_unique($fileIds)), self::CHUNK) as $files) {
+			foreach (array_chunk(array_values(array_unique($termIds)), self::CHUNK) as $terms) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select('file_id', 'term_id')->from('fundus_post')
+					->where($qb->expr()->in('file_id', $qb->createNamedParameter($files, IQueryBuilder::PARAM_INT_ARRAY)))
+					->andWhere($qb->expr()->in('term_id', $qb->createNamedParameter($terms, IQueryBuilder::PARAM_INT_ARRAY)));
+				$r = $qb->executeQuery();
+				while ($row = $r->fetch()) {
+					$out[(int)$row['file_id']][(int)$row['term_id']] = true;
+				}
+				$r->closeCursor();
+			}
+		}
+		return $out;
 	}
 
 	public function removeDoc(int $fileId): void {

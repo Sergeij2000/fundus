@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.1 — 2026-12-19
+
+- Filing binders (Jo: "like the old lever arch file with its index tabs" – every user defines his own, instead of the administrator's areas): in the personal settings a tree of binders, tabs and tabs below (five levels). Each node: name, number of documents (a tap shows them in Fundus), rules folded away – words or numbers, senders, folders (one is enough), only these document types, not what already lies in another binder. Nothing is moved; a document may stand in several binders.
+- Fundus' proposal at the start, measured on the user's documents: Health, Insurances (all insurances – moved elsewhere by whoever wants), Vehicles (a tab per number plate found in three papers, not what lies in Insurances), Home, Craftsmen (a tab per firm), Devices and purchases (a tab per shop), Taxes, Bank and finance, Contracts and subscriptions, Work, Travel, Authorities and certificates, Hobby and clubs. Ticked where documents are; taken over with one tap; everything can be renamed, changed and removed afterwards.
+- Cards and the viewer's line show the place ("Fahrzeuge › B-VF533 +1") in place of the area once the user has binders. The properties dialog: the places as chips – ⇄ move to another binder, × take out, "Put into …"; by hand stays when the rules change. "Edit filing binders …" opens the settings (inside the app in the app).
+- Search: ablage:Fahrzeuge, ablage:"Fahrzeuge/B-VF533", ablage:eingang (the inbox: PDFs and office files, and mails of a known type, without a place) – also binder:.
+- Typing in Nextcloud pages inside the app on the iPad (1.2.6.57) stays as it is.
+
 ## 1.2.6.57 — 2026-12-19
 
 - Typing in a Nextcloud page shown inside the app (Jo, iPad: in the admin settings a new document type could not be entered – with every letter the whole app slid up until the screen was empty): the viewer no longer follows the visible part of the screen while a field inside the page has the focus. It stays at the top and reaches down to the keyboard; the field is brought into view inside the page once, and the app itself is kept from scrolling away.

@@ -61,7 +61,7 @@ $l = $_['l10n'] ?? $l;
 							title="<?php p($l->t('Fundus always in English')); ?>">English</button>
 						<div class="fundus-menusep" role="separator"></div>
 						<a class="fundus-menuitem" role="menuitem" href="<?php p($_['settings'] ?? ''); ?>"
-							title="<?php p($l->t('Place names, album covers, e-mail accounts, text recognition')); ?>"><?php p($l->t('Settings')); ?></a>
+							title="<?php p($l->t('Filing binders, place names, album covers, e-mail accounts, text recognition')); ?>"><?php p($l->t('Settings')); ?></a>
 					</div>
 				</span>
 			</div>

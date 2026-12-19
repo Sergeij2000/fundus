@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.6.57';
+	const VERSION = '1.2.7.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -12553,6 +12553,8 @@
 				tr,
 				dirty: viewerDirty,
 				doneClass: 'fa-primary',
+				// the filing binders: the personal settings, inside the app (1.2.7.1)
+				openBinders: () => openLinkInApp($('fa-settings').href.split('#')[0] + '#fundus-binders'),
 				// the viewer's title follows a subject set in the dialog (1.2.6.55)
 				changed: (h) => {
 					if (viewer.hit === h) {
@@ -12576,6 +12578,17 @@
 		if (props) {
 			window.FundusPropsOpen = (h) => props.open(h);
 		}
+		// the personal settings shown inside the app show a binder's documents here ("Show", 1.2.7.1)
+		window.FundusAppSearch = (q) => {
+			if (!$('fa-viewer').hidden) {
+				closeViewer();
+			}
+			$('fa-q').value = q;
+			f.q = q;
+			save();
+			qClearUi();
+			search(false);
+		};
 		// The black veil while collecting (boot.js, 1.2.0.3) never outlasts a collect dialog that did not
 		// come (1.2.2.4, Jo: on the iPad Fundus+ showed only a black page): after 8 s without the dialog the
 		// page shows again – with whatever it has to say (signing in, an error)

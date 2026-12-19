@@ -1296,6 +1296,7 @@
 			["invoice apple", "A document type among the words: its entries first, from that sender before them"],
 			["type:invoice  from:apple", "Only this document type, only this sender – also art:, von:"],
 			["area:craftsmen invoice", "Only this area (property management, craftsmen …) – also bereich:"],
+			["binder:Vehicles invoice", "Only what lies in this filing binder (or tab: binder:Vehicles/B-VF533) – binder:inbox what has no place yet; also ablage:"],
 		];
 		return {
 			attach(input, row, tr, cls) {
@@ -1508,7 +1509,9 @@
 						old.remove();
 					}
 					const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
-					const area = h && h.area ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '';
+					// the place in the user's filing binders in place of the area (1.2.7.1): "Fahrzeuge › B-VF533 +1"
+					const pl = h && h.places && h.places.length ? h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : '') : '';
+					const area = pl || (h && h.area && !h.binders ? (h.areaName || (AREAS[h.area] ? tr(AREAS[h.area]) : '')) : '');
 					if (!type && !area) {
 						return;
 					}
@@ -1557,7 +1560,7 @@
 				cards.set(h.fileId, list);
 				list.forEach((c) => {
 					if (c.h !== h) {
-						['doctype', 'doctypeName', 'area', 'areaName', 'sender', 'title', 'titleFrom', 'tags'].forEach((k) => {
+						['doctype', 'doctypeName', 'area', 'areaName', 'sender', 'title', 'titleFrom', 'tags', 'places', 'binders'].forEach((k) => {
 							c.h[k] = h[k];
 						});
 					}

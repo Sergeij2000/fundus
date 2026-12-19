@@ -1,0 +1,965 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\Files\IRootFolder;
+use OCP\IDBConnection;
+use OCP\IL10N;
+
+/**
+ * Filing binders (1.2.7.1, Jo: "people file things in lever arch files with index tabs – a binder for the doctor,
+ * one for the cars with a tab per car …"). Every user has his own: binders, their tabs and tabs below those, five
+ * levels at most. Nothing is moved – a binder is an order on top of the files.
+ *
+ * What a binder or tab holds follows from its rules, read from the index when it is needed (no list to keep up):
+ *  - recognised by (one is enough): words or numbers in the document ("B-VF533"), senders ("HUK", "@huk.de"),
+ *    folders ("/Dokumente/Auto");
+ *  - only these document types (optional): "Invoice", "Doctor's letter" …
+ *  A tab holds a document when every level of its way down that has rules agrees – "Car › B-VF533 › Insurance":
+ *  the number from the tab "B-VF533", the sender HUK from "Insurance". A level without rules does not count, but
+ *  a way without any rules holds nothing by itself.
+ *  - by hand: put into a binder (mode 1) or taken out of it (mode -1, also out of the tabs below it).
+ * A document may stand in several binders, as an invoice may in real life. Shown is its deepest place on each way.
+ */
+class BinderService {
+	public const MAX_DEPTH = 5;
+	private const KINDS = ['words', 'senders', 'folders', 'types'];
+
+	/** @var array<string,array> uid => the user's nodes (one request) */
+	private array $nodesOf = [];
+	/** @var array<string,array> word => term ids per token */
+	private array $wordTerms = [];
+
+	public function __construct(
+		private IDBConnection $db,
+		private IndexStore $store,
+		private Tokenizer $tokenizer,
+		private IRootFolder $root,
+		private IL10N $l,
+	) {
+	}
+
+	// ------------------------------------------------------------------ the tree
+
+	/**
+	 * The user's binders: id => [id, parent, name, rules, depth (1 = binder), path (names)], ordered by name.
+	 * @return array<int,array>
+	 */
+	public function nodes(string $uid): array {
+		if (isset($this->nodesOf[$uid])) {
+			return $this->nodesOf[$uid];
+		}
+		$rows = [];
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('id', 'parent', 'name', 'rules')->from('fundus_binder')
+				->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$rules = is_resource($row['rules']) ? (string)stream_get_contents($row['rules']) : (string)($row['rules'] ?? '');
+				$rows[(int)$row['id']] = ['id' => (int)$row['id'], 'parent' => (int)$row['parent'], 'name' => (string)$row['name'],
+					'rules' => self::cleanRules(json_decode($rules, true) ?: [])];
+			}
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+			// the table not there yet (before the update ran)
+		}
+		uasort($rows, fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
+		// depth and way down; a node whose parent is gone hangs at the top
+		$path = function (int $id, int $guard = 0) use (&$path, &$rows): array {
+			$n = $rows[$id];
+			if ($n['parent'] === 0 || !isset($rows[$n['parent']]) || $guard > self::MAX_DEPTH) {
+				return [$n['name']];
+			}
+			return array_merge($path($n['parent'], $guard + 1), [$n['name']]);
+		};
+		foreach (array_keys($rows) as $id) {
+			$p = $path($id);
+			$rows[$id]['path'] = $p;
+			$rows[$id]['depth'] = count($p);
+			if ($rows[$id]['parent'] !== 0 && !isset($rows[$rows[$id]['parent']])) {
+				$rows[$id]['parent'] = 0;
+			}
+		}
+		return $this->nodesOf[$uid] = $rows;
+	}
+
+	/** The tree for the editor and the chooser: in order, each with its depth and the way down as text. */
+	public function tree(string $uid): array {
+		$nodes = $this->nodes($uid);
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n['id'];
+		}
+		$out = [];
+		$walk = function (int $parent) use (&$walk, &$out, $kids, $nodes): void {
+			foreach ($kids[$parent] ?? [] as $id) {
+				$n = $nodes[$id];
+				$out[] = ['id' => $id, 'parent' => $n['parent'], 'name' => $n['name'], 'depth' => $n['depth'],
+					'path' => implode(' › ', $n['path']), 'rules' => $n['rules']];
+				$walk($id);
+			}
+		};
+		$walk(0);
+		return $out;
+	}
+
+	/** What the editor needs: the tree, the document types to choose from, the deepest level. */
+	public function info(string $uid): array {
+		$rules = DocRules::current();
+		$types = [];
+		foreach ($rules['types'] as $e) {
+			if (!$e['off']) {
+				$l = DocRules::label($rules, 'types', $e['id']);
+				$types[] = ['id' => $e['id'], 'name' => $l[1] ? $l[0] : $this->l->t($l[0])];
+			}
+		}
+		usort($types, fn ($a, $b) => strnatcasecmp($a['name'], $b['name']));
+		$c = $this->counts($uid);
+		$nodes = $this->tree($uid);
+		foreach ($nodes as &$n) {
+			$n['count'] = $c['counts'][$n['id']] ?? 0;
+		}
+		unset($n);
+		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox']];
+	}
+
+	/** Lists of short texts, as the editor sends them; types only known ones, folders as "/a/b". */
+	public static function cleanRules(array $r): array {
+		$out = [];
+		foreach (self::KINDS as $k) {
+			$list = $r[$k] ?? [];
+			if (is_string($list)) {
+				$list = preg_split('/[;\n]+/u', $list) ?: [];
+			}
+			$vals = [];
+			foreach (is_array($list) ? $list : [] as $v) {
+				$v = trim(preg_replace('/\s+/u', ' ', (string)$v) ?? '');
+				if ($v === '') {
+					continue;
+				}
+				if ($k === 'folders') {
+					$v = '/' . trim(str_replace('\\', '/', $v), '/');
+					if ($v === '/') {
+						continue;
+					}
+				}
+				$vals[mb_strtolower($v, 'UTF-8')] = mb_substr($v, 0, 200, 'UTF-8');
+			}
+			$out[$k] = array_slice(array_values($vals), 0, 100);
+		}
+		// not what lies in these binders (ids; 1.2.7.1: the vehicles hold no insurance papers – those are in "Insurance")
+		$out['except'] = array_values(array_unique(array_filter(array_map('intval', is_array($r['except'] ?? null) ? $r['except'] : []))));
+		return $out;
+	}
+
+	private function own(string $uid, int $id): array {
+		$n = $this->nodes($uid)[$id] ?? null;
+		if ($n === null) {
+			throw new \InvalidArgumentException($this->l->t('This filing binder no longer exists.'));
+		}
+		return $n;
+	}
+
+	/** A new binder (parent 0) or tab below one. @return the new node's id */
+	public function add(string $uid, int $parent, string $name): int {
+		$depth = 1;
+		if ($parent !== 0) {
+			$depth = $this->own($uid, $parent)['depth'] + 1;
+			if ($depth > self::MAX_DEPTH) {
+				throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+			}
+		}
+		$name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+		if ($name === '') {
+			$name = $parent === 0 ? $this->l->t('New filing binder') : $this->l->t('New tab');
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->insert('fundus_binder')->values([
+			'uid' => $qb->createNamedParameter($uid),
+			'parent' => $qb->createNamedParameter($parent, IQueryBuilder::PARAM_INT),
+			'name' => $qb->createNamedParameter(mb_substr($name, 0, 200, 'UTF-8')),
+			'rules' => $qb->createNamedParameter(json_encode(self::cleanRules([]))),
+		])->executeStatement();
+		$id = (int)$qb->getLastInsertId();
+		unset($this->nodesOf[$uid]);
+		return $id;
+	}
+
+	/** Name and/or rules of a node. */
+	public function set(string $uid, int $id, ?string $name, ?array $rules): void {
+		$this->own($uid, $id);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_binder')->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		if ($name !== null) {
+			$name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+			if ($name === '') {
+				throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
+			}
+			$qb->set('name', $qb->createNamedParameter(mb_substr($name, 0, 200, 'UTF-8')));
+		}
+		if ($rules !== null) {
+			$qb->set('rules', $qb->createNamedParameter(json_encode(self::cleanRules($rules))));
+		}
+		if ($name !== null || $rules !== null) {
+			$qb->executeStatement();
+		}
+		unset($this->nodesOf[$uid]);
+	}
+
+	/** A node, the tabs below it and what was put into them by hand. @return how many nodes went */
+	public function delete(string $uid, int $id): int {
+		$this->own($uid, $id);
+		$gone = $this->subtree($this->nodes($uid), $id);
+		foreach (['fundus_binder_doc' => 'binder_id', 'fundus_binder' => 'id'] as $table => $col) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($table)->where($qb->expr()->in($col, $qb->createNamedParameter($gone, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
+		}
+		unset($this->nodesOf[$uid]);
+		return count($gone);
+	}
+
+	// ------------------------------------------------------------------ which documents
+
+	/** Term ids per token of a binder's word ("B-VF533" → its one token; "Kfz Steuer" → two, both needed). */
+	private function termsOfWord(string $w): array {
+		$key = mb_strtolower($w, 'UTF-8');
+		if (isset($this->wordTerms[$key])) {
+			return $this->wordTerms[$key];
+		}
+		// kept a while across requests: every list page asks for all binder words (new words in the index join later)
+		$cache = null;
+		try {
+			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-words');
+			$hit = $cache->get(md5($key));
+			if (is_array($hit)) {
+				return $this->wordTerms[$key] = $hit;
+			}
+		} catch (\Throwable $e) {
+			$cache = null;
+		}
+		$tokens = [];
+		foreach (array_values(array_unique($this->tokenizer->words($key))) as $tok) {
+			$ids = [];
+			foreach ($this->tokenizer->searchStems($tok) as $stem) {
+				$m = $this->store->matchTerms($stem, $tok);
+				// short words exactly ("WEG" is no "wegen"), longer ones also as the start of a word
+				array_push($ids, ...$m['exact'], ...(mb_strlen($tok, 'UTF-8') >= 5 ? $m['prefix'] : []));
+			}
+			$tokens[] = array_values(array_unique($ids));   // none: the word is in no document
+		}
+		try {
+			$cache?->set(md5($key), $tokens, 600);
+		} catch (\Throwable $e) {
+			// without the cache
+		}
+		return $this->wordTerms[$key] = $tokens;
+	}
+
+	/**
+	 * The entries looked at: file id => [path, sender, note (a mail's sender), doctype, kind, mime].
+	 * For a list page: those entries; for counts, the inbox and "ablage:": all the user's documents and mails.
+	 */
+	private function universe(string $uid, ?array $ids = null, array $paths = []): array {
+		$out = [];
+		if ($ids !== null) {
+			$docs = $this->store->docs($ids);
+		} else {
+			$docs = [];
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'note')->from('fundus_docs')
+				->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)),
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('application/%')),
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('text/%'))));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$docs[(int)$row['file_id']] = $row;
+			}
+			$r->closeCursor();
+		}
+		$cls = $this->store->classesOf(array_keys($docs));
+		foreach ($docs as $f => $d) {
+			if ((string)($d['kind'] ?? '') === 'code') {
+				continue;
+			}
+			$c = $cls[$f] ?? ['', ''];
+			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
+				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? '')];
+		}
+		return $out;
+	}
+
+	/** The entries of $u holding the word (all its tokens). @return array<int,true> */
+	private function wordSet(string $w, array $u): array {
+		$set = null;
+		foreach ($this->termsOfWord($w) as $ids) {
+			if ($ids === []) {
+				return [];
+			}
+			$have = count($u) <= 400
+				? array_map(fn () => true, $this->store->termsIn($ids, array_keys($u)))
+				: array_map(fn () => true, array_intersect_key($this->store->postings($ids), $u));
+			$set = $set === null ? $have : array_intersect_key($set, $have);
+			if ($set === []) {
+				return [];
+			}
+		}
+		return $set ?? [];
+	}
+
+	/**
+	 * What one level's rules hold among $u: one of its words, senders or folders – and of its types, if it names
+	 * any. null: the level has no rules. @return array<int,true>|null
+	 */
+	private function levelSet(array $rules, array $u): ?array {
+		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [];
+		if (!$ident && $rules['types'] === []) {
+			return null;
+		}
+		$set = [];
+		if (!$ident) {
+			$set = array_map(fn () => true, $u);
+		} else {
+			$folders = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $rules['folders']);
+			$senders = array_filter(array_map(fn ($x) => mb_strtolower(ltrim($x, '@'), 'UTF-8'), $rules['senders']));
+			if ($folders !== [] || $senders !== []) {
+				foreach ($u as $f => $d) {
+					$p = mb_strtolower($d['path'], 'UTF-8');
+					foreach ($folders as $fo) {
+						if ($p === $fo || str_starts_with($p, $fo . '/')) {
+							$set[$f] = true;
+							continue 2;
+						}
+					}
+					$who = mb_strtolower($d['sender'] . "\n" . $d['note'], 'UTF-8');
+					foreach ($senders as $x) {
+						if (str_contains($who, $x)) {
+							$set[$f] = true;
+							continue 2;
+						}
+					}
+				}
+			}
+			foreach ($rules['words'] as $w) {
+				$set += $this->wordSet($w, $u);
+			}
+		}
+		if ($rules['types'] !== []) {
+			$set = array_filter($set, fn ($f) => in_array($u[$f]['doctype'] ?? '', $rules['types'], true), ARRAY_FILTER_USE_KEY);
+		}
+		return $set;
+	}
+
+	/**
+	 * Every node's entries among $u: by its rules (every level with rules on its way agrees, at least one has
+	 * rules; not what lies in the binders named under "except"), without those taken out of it or a node above,
+	 * with those put into it by hand. A binder also holds what its tabs hold.
+	 * @param array<int,array> $nodes as nodes()
+	 * @param array<int,array<int,int>> $hand file id => node id => 1 / -1
+	 * @return array<int,array<int,true>> node id => its entries
+	 */
+	private function evaluate(array $nodes, array $u, array $hand): array {
+		$level = [];
+		foreach ($nodes as $id => $n) {
+			$level[$id] = $this->levelSet($n['rules'], $u);
+		}
+		$auto = [];
+		foreach ($nodes as $id => $n) {
+			if ($level[$id] === null) {
+				$auto[$id] = [];   // a node without rules of its own: only what is put there by hand (and its tabs)
+				continue;
+			}
+			$set = null;
+			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				$l = $level[$m['id']];
+				if ($l !== null) {
+					$set = $set === null ? $l : array_intersect_key($set, $l);
+				}
+			}
+			$auto[$id] = $set ?? [];
+		}
+		// "not what lies in …": the other binder's own entries by its rules, without its exceptions (no chains)
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n['id'];
+		}
+		$all = function (int $id) use (&$all, $kids, &$auto): array {
+			$s = $auto[$id] ?? [];
+			foreach ($kids[$id] ?? [] as $c) {
+				$s += $all($c);
+			}
+			return $s;
+		};
+		$base = [];
+		foreach ($nodes as $id => $n) {
+			$base[$id] = $all($id);
+		}
+		foreach ($nodes as $id => $n) {
+			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				foreach ($m['rules']['except'] ?? [] as $x) {
+					if (isset($base[$x]) && $x !== $id) {
+						$auto[$id] = array_diff_key($auto[$id], $base[$x]);
+					}
+				}
+			}
+		}
+		// by hand: out of a node takes it out of those below; in counts for the node
+		foreach ($hand as $f => $marks) {
+			if (!isset($u[$f])) {
+				continue;
+			}
+			foreach ($marks as $id => $mode) {
+				if (!isset($nodes[$id])) {
+					continue;
+				}
+				if ($mode < 0) {
+					foreach ($this->subtree($nodes, $id) as $s) {
+						unset($auto[$s][$f]);
+					}
+				}
+			}
+			foreach ($marks as $id => $mode) {
+				if ($mode > 0 && isset($nodes[$id])) {
+					$auto[$id][$f] = true;
+				}
+			}
+		}
+		// a binder holds what its tabs hold
+		$out = [];
+		$fill = function (int $id) use (&$fill, &$out, $kids, $auto): array {
+			$s = $auto[$id] ?? [];
+			foreach ($kids[$id] ?? [] as $c) {
+				$s += $fill($c);
+			}
+			return $out[$id] = $s;
+		};
+		foreach ($kids[0] ?? [] as $top) {
+			$fill($top);
+		}
+		return $out;
+	}
+
+	/** What was done by hand: file id => binder id => 1 / -1 (all the user's, or for these entries). */
+	private function handOf(string $uid, ?array $ids = null): array {
+		$out = [];
+		try {
+			foreach ($ids === null ? [null] : array_chunk($ids, 500) as $chunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select('binder_id', 'file_id', 'mode')->from('fundus_binder_doc')
+					->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)));
+				if ($chunk !== null) {
+					$qb->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+				}
+				$r = $qb->executeQuery();
+				while ($row = $r->fetch()) {
+					$out[(int)$row['file_id']][(int)$row['binder_id']] = (int)$row['mode'] < 0 ? -1 : 1;
+				}
+				$r->closeCursor();
+			}
+		} catch (\Throwable $e) {
+			// the table not there yet
+		}
+		return $out;
+	}
+
+	/**
+	 * Where these entries stand: file id => list of [id, path (text), hand (put there by hand)] – the deepest
+	 * place on each way. $paths: file id => its path as the user sees it (shares); else the stored one.
+	 * Empty when the user has no binders.
+	 * @return array<int,list<array{id:int,path:string,hand:bool}>>
+	 */
+	public function placesOf(string $uid, array $ids, array $paths = []): array {
+		$nodes = $this->nodes($uid);
+		$ids = array_values(array_unique(array_map('intval', $ids)));
+		if ($nodes === [] || $ids === []) {
+			return [];
+		}
+		$u = $this->universe($uid, $ids, $paths);
+		$hand = $this->handOf($uid, $ids);
+		$sets = $this->evaluate($nodes, $u, $hand);
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n['id'];
+		}
+		$out = [];
+		foreach (array_keys($u) as $f) {
+			$list = [];
+			foreach ($nodes as $id => $n) {
+				if (!isset($sets[$id][$f])) {
+					continue;
+				}
+				foreach ($kids[$id] ?? [] as $c) {
+					if (isset($sets[$c][$f])) {
+						continue 2;   // a tab below holds it: shown there
+					}
+				}
+				$list[] = ['id' => $id, 'path' => implode(' › ', $n['path']), 'hand' => ($hand[$f][$id] ?? 0) === 1];
+			}
+			if ($list !== []) {
+				usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+				$out[$f] = $list;
+			}
+		}
+		return $out;
+	}
+
+	/** Entries that count for the inbox: PDFs and office files, and mails Fundus knows the type of; no clips. */
+	private static function inboxish(array $d): bool {
+		if ($d['kind'] === MailService::KIND) {
+			return $d['doctype'] !== '';
+		}
+		return !in_array($d['kind'], ['clip', 'code'], true) && ($d['mime'] === 'application/pdf' || str_starts_with($d['mime'], 'application/vnd.')
+			|| $d['mime'] === 'application/msword');
+	}
+
+	/** How many entries each node holds, and the inbox. @return array{counts: array<int,int>, inbox: int} */
+	public function counts(string $uid): array {
+		$nodes = $this->nodes($uid);
+		$u = $this->universe($uid);
+		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid));
+		$placed = [];
+		foreach ($sets as $s) {
+			$placed += $s;
+		}
+		$inbox = 0;
+		foreach ($u as $f => $d) {
+			if (!isset($placed[$f]) && self::inboxish($d)) {
+				$inbox++;
+			}
+		}
+		return ['counts' => array_map('count', $sets), 'inbox' => $inbox];
+	}
+
+	/**
+	 * "ablage:…" in the search: the entries of a binder ("Fahrzeuge", "Fahrzeuge/B-VF533", "Fahrzeuge › B-VF533";
+	 * a tab's name alone when it is the only one of that name) or of the inbox ("eingang", "inbox").
+	 * null: no such binder. @return array<int,true>|null
+	 */
+	public function docsIn(string $uid, string $ref): ?array {
+		$ref = trim($ref);
+		$nodes = $this->nodes($uid);
+		$u = $this->universe($uid);
+		$key = mb_strtolower($ref, 'UTF-8');
+		if (in_array($key, ['eingang', 'inbox'], true)) {
+			$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid));
+			$placed = [];
+			foreach ($sets as $s) {
+				$placed += $s;
+			}
+			$out = [];
+			foreach ($u as $f => $d) {
+				if (!isset($placed[$f]) && self::inboxish($d)) {
+					$out[$f] = true;
+				}
+			}
+			return $out;
+		}
+		$id = $this->findNode($nodes, $ref);
+		if ($id === null) {
+			return null;
+		}
+		return $this->evaluate($nodes, $u, $this->handOf($uid))[$id] ?? [];
+	}
+
+	/** A node by its way ("A/B", "A › B") or, when unique, by its own name. */
+	private function findNode(array $nodes, string $ref): ?int {
+		$want = array_values(array_filter(array_map(fn ($p) => mb_strtolower(trim($p), 'UTF-8'), preg_split('/\s*(?:\/|›|>)\s*/u', $ref) ?: [])));
+		if ($want === []) {
+			return null;
+		}
+		$byName = [];
+		foreach ($nodes as $id => $n) {
+			$p = array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $n['path']);
+			if ($p === $want) {
+				return $id;
+			}
+			if (count($want) === 1 && end($p) === $want[0]) {
+				$byName[] = $id;
+			}
+		}
+		return count($byName) === 1 ? $byName[0] : null;
+	}
+
+	/** Path, sender, type … of these entries, for one document's checks. */
+	private function facts(string $uid, array $ids, array $paths): array {
+		return $this->universe($uid, $ids, $paths);
+	}
+
+	// ------------------------------------------------------------------ the proposal at the start
+
+	/**
+	 * Fundus' proposal (BinderTemplate) measured on the user's documents: every binder and tab with how many
+	 * entries it would hold; tabs per number plate, craftsman and shop from the documents themselves. In tree
+	 * order: key, parent (key), name, depth, count, star, exists (a binder of that name is there already).
+	 * @return list<array>
+	 */
+	public function proposal(string $uid): array {
+		[$nodes, $meta] = $this->templateNodes();
+		$u = $this->universe($uid);
+		$sets = $this->evaluate($nodes, $u, []);
+		$byKey = array_flip(array_map(fn ($m) => $m['key'], $meta));
+		// tabs from the user's documents
+		$extra = [];
+		$plates = $this->plates($uid, $sets[$byKey['vehicles']] ?? []);
+		$firms = $this->bySender($u, $sets[$byKey['craft']] ?? []);
+		$others = [];
+		foreach ($meta as $id => $m) {
+			if ($m['parentKey'] === null && $m['key'] !== 'devices') {
+				$others += $sets[$id] ?? [];
+			}
+		}
+		$invoices = array_filter($u, fn ($d) => $d['doctype'] === 'invoice');
+		$shops = $this->bySender($u, array_diff_key(array_map(fn () => true, $invoices), $others));
+		$next = -10000;
+		$add = function (string $parentKey, string $key, string $name, array $rules) use (&$nodes, &$meta, &$next, &$byKey) {
+			$pid = $byKey[$parentKey];
+			$id = $next--;
+			$nodes[$id] = ['id' => $id, 'parent' => $pid, 'name' => $name, 'rules' => self::cleanRules($rules),
+				'path' => array_merge($nodes[$pid]['path'], [$name]), 'depth' => $nodes[$pid]['depth'] + 1];
+			$meta[$id] = ['key' => $key, 'parentKey' => $parentKey, 'star' => true];
+			return $id;
+		};
+		foreach ($plates as $plate) {
+			$byKey['vehicles.plate.' . $plate] = $add('vehicles', 'vehicles.plate.' . $plate, $plate, ['words' => [$plate]]);
+			// the vehicle's tabs below each number plate
+			foreach ($meta as $id => $m) {
+				if ($m['parentKey'] === 'vehicles' && !$m['star']) {
+					$add('vehicles.plate.' . $plate, 'vehicles.plate.' . $plate . '.' . substr($m['key'], 9), $nodes[$id]['name'], $nodes[$id]['rules']);
+				}
+			}
+		}
+		if ($plates !== []) {
+			// the general vehicle tabs went below the plates
+			foreach ($meta as $id => $m) {
+				if ($m['parentKey'] === 'vehicles' && !$m['star']) {
+					unset($nodes[$id], $meta[$id]);
+				}
+			}
+		}
+		foreach ($firms as $who) {
+			$add('craft', 'craft.firm.' . $who, $who, ['senders' => [$who]]);
+		}
+		foreach ($shops as $who) {
+			$add('devices', 'devices.shop.' . $who, $who, ['senders' => [$who], 'types' => ['invoice']]);
+		}
+		$sets = $this->evaluate($nodes, $u, []);
+		$have = [];
+		foreach ($this->nodes($uid) as $n) {
+			$have[mb_strtolower(implode('/', $n['path']), 'UTF-8')] = true;
+		}
+		$kids = [];
+		foreach ($nodes as $n) {
+			$kids[$n['parent']][] = $n['id'];
+		}
+		$out = [];
+		$walk = function (int $parent) use (&$walk, &$out, $kids, $nodes, $meta, $sets, $have): void {
+			$list = $kids[$parent] ?? [];
+			// stars after the fixed tabs, each group A–Z
+			usort($list, fn ($a, $b) => [$meta[$a]['star'] ? 0 : 1, $nodes[$a]['name']] <=> [$meta[$b]['star'] ? 0 : 1, $nodes[$b]['name']]);
+			foreach ($list as $id) {
+				$n = $nodes[$id];
+				$out[] = ['key' => $meta[$id]['key'], 'parent' => $meta[$id]['parentKey'], 'name' => $n['name'], 'depth' => $n['depth'],
+					'count' => count($sets[$id] ?? []), 'star' => $meta[$id]['star'],
+					'exists' => isset($have[mb_strtolower(implode('/', $n['path']), 'UTF-8')])];
+				$walk($id);
+			}
+		};
+		$walk(0);
+		return $out;
+	}
+
+	/** The template as nodes (negative ids, names translated) and per node its key, parent key, star. */
+	private function templateNodes(): array {
+		$nodes = [];
+		$meta = [];
+		$next = -1;
+		$keys = [];
+		$put = function (array $t, int $parent, ?string $parentKey) use (&$put, &$nodes, &$meta, &$next, &$keys): void {
+			$id = $next--;
+			$keys[$t['key']] = $id;
+			$name = $this->l->t($t['name']);
+			$nodes[$id] = ['id' => $id, 'parent' => $parent, 'name' => $name, 'rules' => self::cleanRules($t['rules']) + ['exceptKeys' => $t['except']],
+				'path' => $parent === 0 ? [$name] : array_merge($nodes[$parent]['path'], [$name]), 'depth' => $parent === 0 ? 1 : $nodes[$parent]['depth'] + 1];
+			$meta[$id] = ['key' => $t['key'], 'parentKey' => $parentKey, 'star' => false];
+			foreach ($t['tabs'] as $c) {
+				$put($c, $id, $t['key']);
+			}
+		};
+		foreach (BinderTemplate::tree() as $t) {
+			$put($t, 0, null);
+		}
+		foreach ($nodes as $id => $n) {
+			$nodes[$id]['rules']['except'] = array_values(array_filter(array_map(fn ($k) => $keys[$k] ?? 0, $n['rules']['exceptKeys'])));
+			unset($nodes[$id]['rules']['exceptKeys']);
+		}
+		return [$nodes, $meta];
+	}
+
+	/** Number plates named in these entries ("Kennzeichen: B-VF 533"), each in three at least. @return list<string> */
+	private function plates(string $uid, array $ids): array {
+		$count = [];
+		foreach (array_chunk(array_keys($ids), 200) as $chunk) {
+			foreach ($this->store->contents($chunk) as $f => $text) {
+				$head = mb_substr((string)$text, 0, 6000, 'UTF-8');
+				if (!preg_match_all('/(?:kennzeichen|kfz-kennz\w*|amtl\.?\s*kennz\w*)\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/u', $head, $m, PREG_SET_ORDER)) {
+					if (!preg_match_all('/(?:kennzeichen|kfz-kennz\w*|amtl\.?\s*kennz\w*)\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/iu', $head, $m, PREG_SET_ORDER)) {
+						continue;
+					}
+				}
+				$seen = [];
+				foreach ($m as $x) {
+					$plate = mb_strtoupper($x[1] . '-' . $x[2] . $x[3], 'UTF-8');
+					if (!isset($seen[$plate])) {
+						$seen[$plate] = true;
+						$count[$plate] = ($count[$plate] ?? 0) + 1;
+					}
+				}
+			}
+		}
+		$out = array_keys(array_filter($count, fn ($n) => $n >= BinderTemplate::MIN_STAR));
+		sort($out);
+		return array_slice($out, 0, 20);
+	}
+
+	/** Senders with three entries at least among these. @return list<string> */
+	private function bySender(array $u, array $ids): array {
+		$count = [];
+		$name = [];
+		foreach (array_keys($ids) as $f) {
+			$s = trim((string)($u[$f]['sender'] ?? ''));
+			if ($s === '' || mb_strlen($s, 'UTF-8') < 2) {
+				continue;
+			}
+			$k = mb_strtolower($s, 'UTF-8');
+			$count[$k] = ($count[$k] ?? 0) + 1;
+			$name[$k] ??= $s;
+		}
+		arsort($count);
+		$out = [];
+		foreach ($count as $k => $n) {
+			if ($n >= BinderTemplate::MIN_STAR) {
+				$out[] = $name[$k];
+			}
+		}
+		return array_slice($out, 0, 30);
+	}
+
+	/**
+	 * The chosen part of the proposal made into the user's binders (a tab chosen brings its binder). Those already
+	 * there (same way of names) are kept and filled below. @return how many were made
+	 */
+	public function adopt(string $uid, array $keys): int {
+		$want = array_flip(array_map('strval', $keys));
+		$list = $this->proposal($uid);
+		$byKey = [];
+		foreach ($list as $p) {
+			$byKey[$p['key']] = $p;
+		}
+		// a tab chosen brings the nodes above it
+		foreach (array_keys($want) as $k) {
+			for ($p = $byKey[$k] ?? null; $p !== null && $p['parent'] !== null; $p = $byKey[$p['parent']] ?? null) {
+				$want[$p['parent']] = true;
+			}
+		}
+		[$tNodes] = $this->templateNodes();
+		$rulesOf = [];
+		foreach ($tNodes as $n) {
+			$rulesOf[implode('/', $n['path'])] = $n['rules'];
+		}
+		$made = 0;
+		$idOf = [];
+		$existing = [];
+		foreach ($this->nodes($uid) as $n) {
+			$existing[mb_strtolower(implode('/', $n['path']), 'UTF-8')] = $n['id'];
+		}
+		$pathOf = [];
+		foreach ($list as $p) {
+			$pathOf[$p['key']] = ($p['parent'] !== null ? $pathOf[$p['parent']] . '/' : '') . $p['name'];
+		}
+		$except = [];
+		foreach ($list as $p) {
+			if (!isset($want[$p['key']])) {
+				continue;
+			}
+			$path = $pathOf[$p['key']];
+			$parentId = $p['parent'] === null ? 0 : ($idOf[$p['parent']] ?? null);
+			if ($parentId === null) {
+				continue;
+			}
+			$have = $existing[mb_strtolower($path, 'UTF-8')] ?? null;
+			if ($have !== null) {
+				$idOf[$p['key']] = $have;
+				continue;
+			}
+			$id = $this->add($uid, $parentId, $p['name']);
+			$idOf[$p['key']] = $id;
+			$made++;
+			$r = $this->starRules($p) ?? $this->templateRules($tNodes, $p);
+			$except[$id] = $r['except'] ?? [];
+			$this->set($uid, $id, null, $r);
+		}
+		// "not what lies in …" by template key → the new ids
+		$keyOfTemplateId = [];
+		foreach ($this->templateKeys() as $k => $tid) {
+			$keyOfTemplateId[$tid] = $k;
+		}
+		foreach ($except as $id => $tids) {
+			$ids = array_values(array_filter(array_map(fn ($t) => $idOf[$keyOfTemplateId[$t] ?? ''] ?? 0, $tids)));
+			if ($ids !== [] || $tids !== []) {
+				$r = $this->nodes($uid)[$id]['rules'];
+				$r['except'] = $ids;
+				$this->set($uid, $id, null, $r);
+			}
+		}
+		return $made;
+	}
+
+	private function templateKeys(): array {
+		[$nodes, $meta] = $this->templateNodes();
+		$out = [];
+		foreach ($meta as $id => $m) {
+			$out[$m['key']] = $id;
+		}
+		return $out;
+	}
+
+	/** A template node's rules by its key (the tabs below a number plate: those of the vehicle tabs). */
+	private function templateRules(array $tNodes, array $p): array {
+		$keys = $this->templateKeys();
+		$k = $p['key'];
+		if (preg_match('/^vehicles\.plate\.[^.]+\.(.+)$/', $k, $m)) {
+			$k = 'vehicles.' . $m[1];
+		}
+		return isset($keys[$k]) ? $tNodes[$keys[$k]]['rules'] : self::cleanRules([]);
+	}
+
+	/** The rules of a tab made from the documents. */
+	private function starRules(array $p): ?array {
+		if (preg_match('/^vehicles\.plate\.([^.]+)$/', $p['key'], $m)) {
+			return self::cleanRules(['words' => [$m[1]]]);
+		}
+		if (str_starts_with($p['key'], 'craft.firm.')) {
+			return self::cleanRules(['senders' => [$p['name']]]);
+		}
+		if (str_starts_with($p['key'], 'devices.shop.')) {
+			return self::cleanRules(['senders' => [$p['name']], 'types' => ['invoice']]);
+		}
+		return null;
+	}
+
+	// ------------------------------------------------------------------ one document, by hand
+
+	/** The entry's path as the user sees it, or an error when the user may not see it. */
+	private function seen(string $uid, int $id): string {
+		$d = $this->store->docs([$id])[$id] ?? null;
+		if ($d === null) {
+			throw new \InvalidArgumentException($this->l->t('The file was not found.'));
+		}
+		if ((string)$d['owner'] === $uid) {
+			return (string)$d['path'];
+		}
+		try {
+			$nodes = $this->root->getUserFolder($uid)->getById($id);
+		} catch (\Throwable $e) {
+			$nodes = [];
+		}
+		if ($nodes === []) {
+			throw new \InvalidArgumentException($this->l->t('The file was not found.'));
+		}
+		$p = $nodes[0]->getPath();
+		$pre = '/' . $uid . '/files';
+		return str_starts_with($p, $pre) ? substr($p, strlen($pre)) : $p;
+	}
+
+	/** For the properties dialog: where the entry stands and the tree to choose from. */
+	public function forDoc(string $uid, int $id): array {
+		$path = $this->seen($uid, $id);
+		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->tree($uid)];
+	}
+
+	/**
+	 * Put into a binder (on true) or taken out of it (false): by hand, so it stays when the rules change. Taken out
+	 * of a place it stood in by its rules: marked as out; put there by hand only: the mark goes.
+	 */
+	public function place(string $uid, int $id, int $binder, bool $on, int $from = 0): array {
+		$path = $this->seen($uid, $id);
+		$this->own($uid, $binder);
+		if ($from !== 0 && $from !== $binder) {
+			$this->own($uid, $from);
+			$this->takeOut($uid, $id, $from, $path);   // moved: out of the one, into the other
+		}
+		if ($on) {
+			$this->unmark($uid, $id, $binder);
+			$this->mark($uid, $id, $binder, 1);
+		} else {
+			$this->takeOut($uid, $id, $binder, $path);
+		}
+		return $this->forDoc($uid, $id);
+	}
+
+	/**
+	 * Out of a binder and its tabs: what was put there by hand goes; if its rules would still hold it there or in a
+	 * tab below, it is marked as taken out.
+	 */
+	private function takeOut(string $uid, int $id, int $binder, string $path): void {
+		$nodes = $this->nodes($uid);
+		$sub = $this->subtree($nodes, $binder);
+		$sets = $this->evaluate($nodes, $this->facts($uid, [$id], [$id => $path]), []);
+		$auto = isset($sets[$binder][$id]);
+		foreach ($sub as $n) {
+			if ($n !== $binder) {
+				$this->unmarkIf($uid, $id, $n, 1);
+			}
+		}
+		$this->unmark($uid, $id, $binder);
+		if ($auto) {
+			$this->mark($uid, $id, $binder, -1);
+		}
+	}
+
+	/** A node and all below it. @return list<int> */
+	private function subtree(array $nodes, int $id): array {
+		$out = [$id];
+		for ($i = 0; $i < count($out); $i++) {
+			foreach ($nodes as $n) {
+				if ($n['parent'] === $out[$i]) {
+					$out[] = $n['id'];
+				}
+			}
+		}
+		return $out;
+	}
+
+	private function unmarkIf(string $uid, int $id, int $binder, int $mode): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_binder_doc')
+			->where($qb->expr()->eq('binder_id', $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->eq('mode', $qb->createNamedParameter($mode, IQueryBuilder::PARAM_INT)))->executeStatement();
+	}
+
+	private function unmark(string $uid, int $id, int $binder): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_binder_doc')
+			->where($qb->expr()->eq('binder_id', $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
+	}
+
+	private function mark(string $uid, int $id, int $binder, int $mode): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->insert('fundus_binder_doc')->values([
+			'binder_id' => $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT),
+			'file_id' => $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT),
+			'uid' => $qb->createNamedParameter($uid),
+			'mode' => $qb->createNamedParameter($mode, IQueryBuilder::PARAM_INT),
+		])->executeStatement();
+	}
+}

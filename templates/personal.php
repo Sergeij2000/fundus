@@ -8,6 +8,19 @@ $o = $_['ocr'];
 ?>
 <div id="fundus-admin" class="section fundus-personal">
 	<h2>Fundus</h2>
+	<!-- the user's filing binders (1.2.7.1): binders, tabs and tabs below, drawn by js/personal.js -->
+	<div id="fundus-binders">
+		<h3><?php p($l->t('Filing binders')); ?></h3>
+		<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Like lever arch files with index tabs: a binder per area of your life, tabs inside, and tabs below those (up to five levels). Fundus files your documents by the rules of each binder – nothing is moved, your files stay where they are. A document may stand in several binders. In the properties of a document you put it into another binder or take it out.')); ?></p>
+		<div id="fundus-bd-proposal" class="fundus-bd-proposal" hidden></div>
+		<div id="fundus-bd-tree" class="fundus-bd-tree"></div>
+		<p class="fundus-admin-row fundus-bd-actions">
+			<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
+			<button type="button" id="fundus-bd-propose"><?php p($l->t('Proposals …')); ?></button>
+			<span id="fundus-bd-inbox" class="fundus-bd-inbox"></span>
+		</p>
+		<p id="fundus-bd-msg" class="fundus-admin-msg" aria-live="polite"></p>
+	</div>
 	<div id="fundus-net" data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>" data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>">
 		<h3><?php p($l->t('Photos and music')); ?></h3>
 		<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-my-geo" data-url="geocode"<?php if (!empty($_['geocode'])) { ?> checked<?php } ?><?php if (empty($_['netGeocode'])) { ?> disabled<?php } ?>><label for="fundus-my-geo"><?php p($l->t('Place names')); ?></label><br>

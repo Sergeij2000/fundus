@@ -646,6 +646,57 @@ class ApiController extends Controller {
 		});
 	}
 
+	/** The user's filing binders for the editor (1.2.7.1). */
+	#[NoAdminRequired]
+	public function getBinders(): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->info($uid));
+	}
+
+	/**
+	 * A change to them: op add (parent, name), set (id, name and/or rules), del (id), adopt (keys: the chosen part
+	 * of the proposal). The answer: the tree anew, and the new node's id after add.
+	 */
+	#[NoAdminRequired]
+	public function setBinders(string $op = '', int $id = 0, int $parent = 0): JSONResponse {
+		$name = $this->request->getParam('name', null);
+		$rules = $this->request->getParam('rules', null);
+		return $this->collectCall(function ($uid) use ($op, $id, $parent, $name, $rules) {
+			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			$extra = [];
+			if ($op === 'add') {
+				$extra['id'] = $b->add($uid, $parent, is_string($name) ? $name : '');
+			} elseif ($op === 'set') {
+				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null);
+			} elseif ($op === 'del') {
+				$extra['n'] = $b->delete($uid, $id);
+			} elseif ($op === 'adopt') {
+				$keys = $this->request->getParam('keys', []);
+				$extra['n'] = $b->adopt($uid, is_array($keys) ? array_slice($keys, 0, 500) : []);
+			} else {
+				throw new \InvalidArgumentException('op');
+			}
+			return $b->info($uid) + $extra;
+		});
+	}
+
+	/** Fundus' proposal for the user's filing, measured on his documents (1.2.7.1). */
+	#[NoAdminRequired]
+	public function getBinderProposal(): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['items' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->proposal($uid)]);
+	}
+
+	/** Where a document stands in the user's filing binders, and the tree to choose from. */
+	#[NoAdminRequired]
+	public function getBinderDoc(int $id = 0): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->forDoc($uid, $id));
+	}
+
+	/** Put into a binder (on) or taken out of it, by hand. */
+	#[NoAdminRequired]
+	public function setBinderDoc(int $id = 0, int $binder = 0, bool $on = true, int $from = 0): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->place($uid, $id, $binder, $on, $from));
+	}
+
 	/** Whether an entry is pinned (the viewer's pin, when it was not opened from the list). */
 	#[NoAdminRequired]
 	public function getPin(int $id = 0): JSONResponse {

@@ -23,6 +23,7 @@ namespace OCA\Fundus\Service;
  *   art:rechnung, typ:invoice     a document type (1.2.6.37, DocTypes) – other words after art:/typ: stay file kinds
  *   von:/from:/absender:         the sender (1.2.6.37)
  *   bereich:/area:               an area: hausverwaltung, handwerker … (1.2.6.38, DocRules)
+ *   ablage:/binder:              a filing binder or tab of the user ("Fahrzeuge/B-VF533"), ablage:eingang the inbox (1.2.7.1)
  *
  * The expression is turned into alternatives (OR of ANDs), each a list of conditions with a
  * "not" mark. Plain input (words, phrases, wildcards only) stays as before: 'advanced' false.
@@ -43,6 +44,7 @@ class QueryParser {
 		'before' => 'before', 'vor' => 'before', 'bis' => 'before',
 		'von' => 'sender', 'from' => 'sender', 'absender' => 'sender', 'sender' => 'sender',
 		'bereich' => 'area', 'area' => 'area',
+		'ablage' => 'binder', 'binder' => 'binder',
 	];
 	/** Words for the kinds of Fundus (filter "Art"); anything else after ext: is a file ending */
 	private const KINDS = [
@@ -256,6 +258,10 @@ class QueryParser {
 		}
 		if ($f === 'sender') {
 			$this->over['sender'] = $v;   // 1.2.6.37
+			return;
+		}
+		if ($f === 'binder') {
+			$this->over['binder'] = $v;   // 1.2.7.1
 			return;
 		}
 		if ($f === 'folder') {

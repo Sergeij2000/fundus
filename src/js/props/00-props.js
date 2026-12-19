@@ -20,6 +20,7 @@
  *   o.host()   where the dialog goes (default: document.body)
  *   o.changed(h)  after each change (the viewer's title)
  *   o.doneClass, o.yesClass  the look of the buttons ("fa-primary" in the app, "primary" on the page)
+ *   o.openBinders()  opens the filing binders in the personal settings (1.2.7.1)
  */
 (function () {
 	'use strict';
@@ -383,7 +384,9 @@
 			if (h.doctype) {
 				parts.push(h.doctypeName || (DT() ? DT().label(h.doctype, tr) : h.doctype));
 			}
-			if (h.area) {
+			if (h.places && h.places.length) {
+				parts.push(h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : ''));
+			} else if (h.area && !h.binders) {
 				parts.push(h.areaName || (DT() ? DT().areaLabel(h.area, tr) : h.area));
 			}
 			if (h.sender && !h.mail) {
@@ -455,8 +458,10 @@
 		const sel = {};
 		const inp = {};
 		const mark = {};
+		const rowOf = {};
 		function fieldRow(key, label, control) {
 			const r = el('div', 'fx-props-row fx-pd-row');
+			rowOf[key] = r;
 			const box = el('div', 'fx-pd-ctl');
 			const m = el('span', 'fx-pd-mark');
 			box.append(control, m);
@@ -472,6 +477,119 @@
 			sel[k] = s;
 			fieldRow(k, k === 'doctype' ? tr('Type') : tr('Area'), s);
 		});
+		// the filing binders (1.2.7.1): where the entry stands, taken out, moved, put into another; set up in the
+		// personal settings. Shown in place of the area once the user has binders.
+		const bRow = el('div', 'fx-props-row fx-pd-row fx-pd-binders');
+		const bBox = el('div', 'fx-pd-places');
+		const bSel = el('select', 'fx-pd-select');
+		bSel.setAttribute('aria-label', tr('Put into a filing binder'));
+		const bEdit = el('button', 'fx-pd-link', tr('Set up filing binders …'));
+		bEdit.type = 'button';
+		const bCtl = el('div', 'fx-pd-bctl');
+		bCtl.append(bBox, bSel);
+		bRow.append(el('span', 'fx-props-k', tr('Filing')), bCtl);
+		fields.appendChild(bRow);
+		const bLinkRow = el('div', 'fx-pd-linkrow');
+		bLinkRow.appendChild(bEdit);
+		fields.appendChild(bLinkRow);
+		bEdit.addEventListener('click', () => {
+			if (o.openBinders) {
+				close();
+				o.openBinders();
+			}
+		});
+		bEdit.hidden = !o.openBinders;
+		bSel.addEventListener('change', () => {
+			const to = Number(bSel.value);
+			const from = st.moveFrom || 0;
+			if (to) {
+				placeIt(to, true, from);
+			}
+		});
+		function drawPlaces() {
+			const b = st.binders;
+			const has = !!(b && b.nodes && b.nodes.length);
+			bRow.hidden = !has;
+			rowOf.area.hidden = has;
+			bEdit.textContent = has ? tr('Edit filing binders …') : tr('Set up filing binders …');
+			if (!has) {
+				return;
+			}
+			bBox.textContent = '';
+			(b.places || []).forEach((pl) => {
+				const c = el('span', 'fx-props-chip fx-pd-place' + (st.moveFrom === pl.id ? ' fx-pd-moving' : ''));
+				c.appendChild(el('span', '', pl.path + (pl.hand ? ' ✎' : '')));
+				c.title = pl.hand ? tr('Put here by you') : tr('Filed here by Fundus by the binder\'s rules');
+				const mv = el('button', 'fx-props-x', '⇄');
+				mv.type = 'button';
+				mv.title = tr('Move to another binder');
+				mv.setAttribute('aria-label', mv.title);
+				mv.addEventListener('click', () => {
+					st.moveFrom = st.moveFrom === pl.id ? 0 : pl.id;
+					drawPlaces();
+					if (st.moveFrom) {
+						bSel.focus();
+					}
+				});
+				const x = el('button', 'fx-props-x', '×');
+				x.type = 'button';
+				x.title = tr('Take out of “{name}”', { name: pl.path });
+				x.setAttribute('aria-label', x.title);
+				x.addEventListener('click', () => placeIt(pl.id, false, 0));
+				c.append(mv, x);
+				bBox.appendChild(c);
+			});
+			if (!(b.places || []).length) {
+				bBox.appendChild(el('span', 'fx-pd-none', tr('Not filed yet – in the inbox')));
+			}
+			bSel.textContent = '';
+			const first = el('option', '', st.moveFrom ? tr('Move to …') : tr('Put into …'));
+			first.value = '';
+			bSel.appendChild(first);
+			const here = new Set((b.places || []).map((pl) => pl.id));
+			b.nodes.forEach((n) => {
+				const op = el('option', '', '\u2003'.repeat(Math.max(0, n.depth - 1)) + n.name);
+				op.value = String(n.id);
+				op.disabled = here.has(n.id);
+				bSel.appendChild(op);
+			});
+			bSel.value = '';
+		}
+		async function loadPlaces(h) {
+			st.binders = null;
+			st.moveFrom = 0;
+			try {
+				const b = await o.request('GET', '/api/binders/doc?id=' + h.fileId);
+				if (st.h === h) {
+					st.binders = b;
+					drawPlaces();
+				}
+			} catch (e) {
+				bRow.hidden = true;   // not for this entry (e.g. not seen by the server yet): the area stays
+			}
+		}
+		async function placeIt(binder, on, from) {
+			const h = st.h;
+			setStatus(tr('Saving …'));
+			try {
+				const b = await o.request('POST', '/api/binders/doc', { id: h.fileId, binder, on, from });
+				if (st.h !== h) {
+					return;
+				}
+				st.binders = b;
+				st.moveFrom = 0;
+				h.places = (b.places || []).map((pl) => ({ id: pl.id, path: pl.path }));
+				h.binders = b.nodes && b.nodes.length ? 1 : 0;
+				drawPlaces();
+				setStatus('✓ ' + tr('Saved'));
+				touched();
+			} catch (e) {
+				if (st.h === h) {
+					setStatus(e.message, true);
+					drawPlaces();
+				}
+			}
+		}
 		const senderList = el('datalist');
 		senderList.id = 'fx-pd-senders-' + Math.random().toString(36).slice(2, 8);
 		['sender', 'subject'].forEach((k) => {
@@ -500,6 +618,7 @@
 			fieldRow(k, k === 'sender' ? tr('Sender') : tr('Subject'), i);
 		});
 		fields.appendChild(senderList);
+		fields.appendChild(bLinkRow);   // the link to the settings below the fields
 
 		function fillSelect(s, list, value, name) {
 			s.textContent = '';
@@ -554,7 +673,7 @@
 				senderList.appendChild(op);
 			});
 			// mails: their sender is their address – not to be changed here
-			fields.children[2].hidden = !!i.mail;
+			rowOf.sender.hidden = !!i.mail;
 			drawMarks();
 		}
 
@@ -679,6 +798,13 @@
 				}
 				st.info = i;
 				drawInfo();
+				await loadPlaces(h);
+				if (st.h !== h || !st.open) {
+					return;
+				}
+				if (!st.binders) {
+					rowOf.area.hidden = false;
+				}
 				fields.hidden = false;
 				if (isMd(h)) {
 					await load();   // the front matter: source, author, date, tags

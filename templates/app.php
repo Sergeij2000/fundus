@@ -263,7 +263,7 @@ html { background: #242424; }
 		</div>
 		<div class="fa-sheet-body fa-acct-list">
 			<a id="fa-desktop" class="fa-row" data-external href="<?php p($_['desktop']); ?>" target="_blank" rel="noopener"><?php p($tx('Open Fundus in Nextcloud')); ?></a>
-			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
+			<a id="fa-settings" class="fa-row fa-row2" href="<?php p($_['settings']); ?>" target="_blank" rel="noopener"><span class="fa-row-main"><?php p($tx('Settings in Nextcloud')); ?></span><span class="fa-row-sub"><?php p($tx('Filing binders, place names, album covers (also those without a match), e-mail accounts, text recognition')); ?></span></a>
 			<!-- icon buttons (1.1.2.35, Jo): Fundus+, help, sign out side by side; the name shows as tooltip -->
 			<div class="fa-acct-icons">
 				<button id="fa-bm-open" type="button" class="fa-row fa-iconrow" title="<?php p($tx('Manage “Fundus+”')); ?>" aria-label="<?php p($tx('Manage “Fundus+”')); ?>"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></button>

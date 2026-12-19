@@ -506,6 +506,10 @@
 				host: () => $('fundus') || document.body,   // the page's styles hold inside #fundus
 				doneClass: 'primary',
 				yesClass: 'primary',
+				// the filing binders: the personal settings (1.2.7.1)
+				openBinders: () => {
+					location.href = OC.generateUrl('/settings/user/fundus') + '#fundus-binders';
+				},
 				dirty: mmDirty,
 				reload: () => {
 					const f = mmFrame();

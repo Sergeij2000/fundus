@@ -226,6 +226,7 @@ class SearchService {
 		$p['doctypes'] = array_values(array_unique($o['doctypes'] ?? []));
 		$p['sender'] = (string)($o['sender'] ?? '');
 		$p['areas'] = array_values(array_unique($o['areas'] ?? []));   // 1.2.6.38
+		$p['binder'] = (string)($o['binder'] ?? '');   // 1.2.7.1
 		return [$p, $note];
 	}
 
@@ -309,7 +310,29 @@ class SearchService {
 		$typeWords = $this->adv === null ? DocTypes::typeWords($plain) : [];
 		$areaWords = $this->adv === null ? DocTypes::areaWords($plain) : [];   // 1.2.6.38: "handwerker", "hausverwaltung"
 		$asked = $askTypes !== [] || $askSender !== '' || $askAreas !== [];
-		if ($asked && $this->adv === null && $words === [] && $patterns === [] && $phrases === []) {
+		// a filing binder or the inbox (1.2.7.1): its entries
+		$inBinder = null;
+		if (trim((string)($p['binder'] ?? '')) !== '') {
+			try {
+				$inBinder = \OCP\Server::get(BinderService::class)->docsIn($uid, (string)$p['binder']) ?? [];
+			} catch (\Throwable $e) {
+				$inBinder = [];
+			}
+		}
+		if ($inBinder !== null && $this->adv === null && $words === [] && $patterns === [] && $phrases === [] && !$asked) {
+			// only the binder: its entries, newest first
+			foreach ($this->store->docs(array_keys($inBinder)) as $id => $row) {
+				$scores[(int)$id] = (int)$row['mtime'];
+			}
+			arsort($scores);
+			if (count($scores) > self::MAX_RECENT) {
+				$capped = true;
+				$scores = array_slice($scores, 0, self::MAX_RECENT, true);
+			}
+			if ($sort === 'score') {
+				$sort = 'date';
+			}
+		} elseif ($asked && $this->adv === null && $words === [] && $patterns === [] && $phrases === []) {
 			// only the condition: its entries, newest first
 			$scores = $this->store->classIds($askTypes, $askSender, self::MAX_RECENT + 1, $askAreas);
 			if (count($scores) > self::MAX_RECENT) {
@@ -418,6 +441,9 @@ class SearchService {
 				&& ($askTypes === [] || in_array($cls[$id][0], $askTypes, true))
 				&& ($askAreas === [] || in_array($cls[$id][2], $askAreas, true))
 				&& ($sl === '' || str_contains(mb_strtolower($cls[$id][1], 'UTF-8'), $sl)), ARRAY_FILTER_USE_KEY);
+		}
+		if ($inBinder !== null) {
+			$scores = array_intersect_key($scores, $inBinder);   // with words or other conditions: only the binder's
 		}
 		$this->lap('words');
 		$this->timing['n_cand'] = count($scores);
@@ -701,7 +727,7 @@ class SearchService {
 			$page[] = $h;
 		}
 		$this->lap('page');
-		$page = $this->dressDocs($page);
+		$page = $this->dressDocs($page, $uid);
 		$contents = $this->store->contents(array_column($page, 'fileId'));
 		$this->lap('texts');
 		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);
@@ -825,12 +851,37 @@ class SearchService {
 	 * card's heading (1.2.6.45, Jo: a Wirtschaftsplan showed as "Microsoft Word - 00029972.docx"): a stored title
 	 * that says nothing is left out, the subject from the first page takes its place (titleFrom 'subject').
 	 */
-	private function dressDocs(array $page): array {
-		$cls = $this->store->classesOf(array_column(array_filter($page, fn ($h) => !in_array($h['type'] ?? '', ['folder', 'album'], true)), 'fileId'));
+	private function dressDocs(array $page, string $uid = ''): array {
+		$docIds = array_column(array_filter($page, fn ($h) => !in_array($h['type'] ?? '', ['folder', 'album'], true)), 'fileId');
+		$cls = $this->store->classesOf($docIds);
+		// the places in the user's filing binders (1.2.7.1): "Car › B-VF533 › Insurance"
+		$places = [];
+		$filing = false;
+		if ($uid !== '' && $docIds !== []) {
+			try {
+				$paths = [];
+				foreach ($page as $h) {
+					if (isset($h['path']) && empty($h['mail'])) {
+						$paths[(int)$h['fileId']] = (string)$h['path'];
+					}
+				}
+				$bs = \OCP\Server::get(BinderService::class);
+				$filing = $bs->nodes($uid) !== [];
+				$places = $bs->placesOf($uid, $docIds, $paths);
+			} catch (\Throwable $e) {
+				$places = [];   // without them – the list still comes
+			}
+		}
 		$rules = DocRules::current();
 		foreach ($page as &$h) {
 			if (($h['title'] ?? null) !== null && in_array($h['type'] ?? '', ['pdf', 'office'], true)) {
 				$h['title'] = TitleFilter::useful((string)$h['title']);
+			}
+			if ($filing && !in_array($h['type'] ?? '', ['folder', 'album'], true)) {
+				$h['binders'] = 1;   // the user files in binders: the card shows the place, not the area
+			}
+			if (isset($places[$h['fileId']])) {
+				$h['places'] = array_map(fn ($p) => ['id' => $p['id'], 'path' => $p['path']], $places[$h['fileId']]);
 			}
 			if (isset($cls[$h['fileId']])) {
 				[$t, $s, $a, $sub, $hand] = $cls[$h['fileId']] + [3 => '', 4 => 0];
@@ -1443,7 +1494,7 @@ class SearchService {
 		usort($hits, fn ($a, $b) => ($pf ? ($b['pinned'] <=> $a['pinned']) : 0) ?: (($b['type'] === 'folder') <=> ($a['type'] === 'folder')) ?: $cmp($a, $b));
 		$page = array_slice($hits, $offset, $limit);
 		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
-			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page))];
+			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page, $uid))];
 	}
 
 	/**

@@ -1702,6 +1702,16 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fx-pd-no { background: var(--fa-surface, #fff); color: var(--fa-ink, #222); }
 .fx-pd .fx-props-status { margin: 0 0 0 92px; }
 .fx-pd-done { margin-top: 4px; }
+/* the filing binders in the properties (1.2.7.1): the places as chips with ⇄ move and × take out, a list to put it into another */
+.fx-pd-bctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.fx-pd-bctl .fx-pd-select { flex: none; width: 100%; }   /* a column: not squeezed to a line */
+.fx-pd-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fx-pd-place.fx-pd-moving { outline: 2px solid var(--fa-gold-dark, #8a6d1c); }
+.fx-pd-none { color: var(--fa-sub-2, #8a877f); font-size: 13px; }
+.fx-pd-linkrow { display: flex; justify-content: flex-end; }
+.fx-pd-linkrow[hidden] { display: none; }
+.fx-pd-link { border: 0; background: none; color: var(--fa-gold-dark, #8a6d1c); font-size: 14px; padding: 4px 0; cursor: pointer; }
+.fx-pd-link[hidden] { display: none; }
 /* ---------------------------------------------------------- dark */
 /* Follows the system (iPhone, Mac, Windows): dark when it is set to dark. The light values above stay as
    the fallbacks of these variables; MiniMark in its frame follows the system by itself (#embed=1). */
