@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.6.57 — 2026-12-19
+
+- Typing in a Nextcloud page shown inside the app (Jo, iPad: in the admin settings a new document type could not be entered – with every letter the whole app slid up until the screen was empty): the viewer no longer follows the visible part of the screen while a field inside the page has the focus. It stays at the top and reaches down to the keyboard; the field is brought into view inside the page once, and the app itself is kept from scrolling away.
+
 ## 1.2.6.56 — 2026-12-19
 
 - Collecting a web page that is in the target folder already under another name (Jo: via the iOS shortcut a second clip of the same page was not noticed – the page's title had changed, so the file name was new): Fundus looks for a clip in that folder with the same web address (no "www.", fragment or tracking parameters, http = https) and asks "Diese Seite ist hier schon erfasst – „Alter Titel.md“ …": Cancel, Replace (that clip, asked once more), Keep both (the new one under its own name). Same name as before: the question of 1.2.6.44.

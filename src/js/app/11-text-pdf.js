@@ -1174,6 +1174,43 @@
 			}
 		}
 		const typing = editable(a);
+		// Typing in a Nextcloud page or another web page shown inside (1.2.6.57, Jo: in the admin settings on the iPad
+		// the whole app slid up with every letter until the screen was empty): iPadOS scrolls the app to show the
+		// cursor in the frame, the viewer followed the visible part down, the frame moved with it, iPadOS scrolled
+		// again – on and on. Here the app stays where it is: the viewer from the top down to the keyboard, and the
+		// page in the frame brings its field into view itself.
+		if (typing && viewer.mode === 'web') {
+			if (window.scrollY !== 0 || window.scrollX !== 0) {
+				window.scrollTo(0, 0);
+			}
+			const hh = v.height > 100 ? Math.min(v.height + v.offsetTop, window.innerHeight) : window.innerHeight;
+			el.style.top = '0px';
+			el.style.height = hh + 'px';
+			el.style.bottom = 'auto';
+			if (a !== viewerPin.field) {
+				viewerPin.field = a;
+				const f = a;
+				setTimeout(() => {
+					if (viewerPin.field === f && f.isConnected) {
+						try {
+							f.scrollIntoView({ block: 'center', inline: 'nearest' });
+						} catch (e) {
+							// an old browser: as it is
+						}
+						if (window.scrollY !== 0) {
+							window.scrollTo(0, 0);   // only the page in the frame scrolls
+						}
+					}
+				}, 350);
+			}
+			const note = 'pin WEB focus ' + (a ? a.tagName.toLowerCase() : '-') + ' vv ' + Math.round(v.height) + '@' + Math.round(v.offsetTop);
+			if (note !== viewerPin.last) {
+				viewerPin.last = note;
+				sizeLog(note);
+			}
+			return;
+		}
+		viewerPin.field = null;
 		// The visible part moved down the page without a keyboard (1.2.4.23, Jo, iPad: the viewer's head was
 		// gone, its lower part at the top and the list below it – the size log: "vv 0@661"): the viewer
 		// follows it there too, with the window's height – iPadOS then reported the visible height as 0.

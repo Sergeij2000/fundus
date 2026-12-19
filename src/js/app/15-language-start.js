@@ -1221,6 +1221,12 @@
 			window.visualViewport.addEventListener('resize', viewerPin);
 			window.visualViewport.addEventListener('scroll', viewerPin);
 		}
+		// typing in a page shown inside: the app itself does not scroll away (1.2.6.57, viewerPin)
+		window.addEventListener('scroll', () => {
+			if (viewer.mode === 'web' && !$('fa-viewer').hidden && window.scrollY !== 0) {
+				viewerPin();
+			}
+		}, { passive: true });
 		// Back in the app, turned, or a field left: measured again, also a moment later when iOS has
 		// settled its size (1.2.2.8)
 		const pinSoon = () => {
