@@ -17,9 +17,10 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	<?php $in = $_['installed'] ?? []; if (($in['version'] ?? '') !== '') { ?>
 	<p class="settings-hint" id="fundus-installed"><?php p($in['at'] !== '' ? $l->t('Installed: version %1$s on %2$s', [$in['version'], $in['at']]) : $l->t('Installed: version %s', [$in['version']])); ?></p>
 	<?php } ?>
-	<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js -->
+	<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js; the document types below it (1.2.7.5) -->
 	<div id="fundus-bt" data-labels="<?php p((string)json_encode($_['docLabels'] ?? [])); ?>">
-		<h3><?php p($l->t('Template for the filing binders')); ?></h3>
+		<h3><?php p($l->t('Filing: template and document types')); ?></h3>
+		<h4><?php p($l->t('Template for the filing binders')); ?></h4>
 		<p class="settings-hint"><?php p($l->t('The filing binders Fundus proposes to the users of this cloud: binders, tabs and tabs below, each with its rules. A user takes over what suits him on his personal Fundus page (“Proposals …”) and changes it there as he likes. ✱ marks binders whose tabs Fundus makes from each user’s documents – a tab per number plate, sender, shop or supplier.')); ?></p>
 		<p id="fundus-bt-none" class="fundus-bt-none" hidden><?php p($l->t('No template yet: until you choose one, Fundus proposes no filing binders to the users. Choose “Private person” or “Company” to start from, change it if you like – it is saved at once.')); ?></p>
 		<p class="fundus-admin-row fundus-bt-base">
@@ -41,6 +42,17 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 			<button type="button" id="fundus-bt-add"><?php p($l->t('New filing binder')); ?></button>
 		</p>
 		<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
+		<?php if (isset($_['docRules'])) { ?>
+		<!-- the document types (1.2.6.38), below the template since 1.2.7.5 and folded away: rarely changed -->
+		<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>">
+			<h4 class="fundus-fold-h"><button type="button" id="fundus-dr-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-dr-body"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('Document types')); ?> <span id="fundus-dr-count" class="fundus-fold-count"></span></button></h4>
+			<div id="fundus-dr-body" hidden>
+				<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (invoice, contract, notice …) and shows it in the list. Words: they name the type in a search and mark it in the name, title and first page of a document. The types serve the rules of the filing binders too. After a change Fundus recognises all documents anew in the background.')); ?></p>
+				<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>
+				<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="types"><?php p($l->t('Add a type')); ?></button></p>
+			</div>
+		</div>
+		<?php } ?>
 	</div>
 	<?php if (!empty($_['all'])) { ?>
 	<div id="fundus-all" data-all="<?php p((string)json_encode($_['all'])); ?>">
@@ -124,14 +136,6 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				<button type="button" id="fundus-ocr-zip" title="<?php p($l->t('Only the PDFs you may open yourself – your own and those shared with you – with a list of the reasons')); ?>"<?php if ($c['failed'] === 0) { ?> hidden<?php } ?>><?php p($l->t('Download the failed ones (zip)')); ?></button>
 				<button type="button" id="fundus-ocr-clear" data-label="<?php p($l->t('Empty the queue')); ?>" data-ask="<?php p($l->t('Really empty the queue?')); ?>"<?php if ($c['queued'] === 0) { ?> hidden<?php } ?>><?php p($l->t('Empty the queue')); ?></button></p>
 		</div>
-	</div>
-	<?php } ?>
-	<?php if (isset($_['docRules'])) { ?>
-	<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>">
-		<h3><?php p($l->t('Document types')); ?></h3>
-		<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (invoice, contract, notice …) and shows it in the list. Words: they name the type in a search and mark it in the name, title and first page of a document. The types serve the rules of the filing binders too. After a change Fundus recognises all documents anew in the background.')); ?></p>
-		<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>
-		<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="types"><?php p($l->t('Add a type')); ?></button></p>
 	</div>
 	<?php } ?>
 	<p id="fundus-admin-msg" class="fundus-admin-msg" aria-live="polite"></p>

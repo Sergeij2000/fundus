@@ -465,6 +465,16 @@
 			template: true,
 			empty: t('No template yet.'),
 			onDraw: head,
+			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
+		});
+		// the document types changed below: their names and new ones in the rules (1.2.7.5)
+		window.addEventListener('fundus-types-changed', async () => {
+			try {
+				const r = await post('bindertemplate', null);
+				editor.set(await r.json());
+			} catch (e) {
+				// the next change brings them
+			}
 		});
 		reset.addEventListener('change', async () => {
 			const base = reset.value;
@@ -543,6 +553,8 @@
 						draw();
 					}
 					msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
+					countTypes();
+					window.dispatchEvent(new CustomEvent('fundus-types-changed'));
 				} catch (e) {
 					msg.textContent = t('Could not be saved.');
 				}
@@ -690,6 +702,34 @@
 				f.focus({ preventScroll: true });
 			}
 		}
+		/*
+		 * Folded away below the template (1.2.7.5, Jo: rarely changed): "▸ Dokumentenarten (20)"; opened by its
+		 * heading or by "Edit document types …" in a binder's rules
+		 */
+		const foldBtn = document.getElementById('fundus-dr-fold');
+		const body = document.getElementById('fundus-dr-body');
+		const countEl = document.getElementById('fundus-dr-count');
+		function countTypes() {
+			if (countEl) {
+				countEl.textContent = '(' + (rules.types || []).length + ')';
+			}
+		}
+		const fold = (open) => {
+			if (!foldBtn || !body) {
+				return;
+			}
+			body.hidden = !open;
+			foldBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+			foldBtn.querySelector('.fundus-fold-arrow').textContent = open ? '▾' : '▸';
+		};
+		if (foldBtn) {
+			foldBtn.addEventListener('click', () => fold(body.hidden));
+		}
+		window.addEventListener('fundus-types-open', () => {
+			fold(true);
+			box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		});
+		countTypes();
 		box.querySelectorAll('.fundus-dr-add').forEach((b) => b.addEventListener('click', () => {
 			const kind = b.dataset.kind;
 			const e = { id: '', name: '', words: [], off: false, builtin: false };

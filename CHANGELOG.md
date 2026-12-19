@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.5 — 2026-12-19
+
+- Admin page: the document types sit right below the template of the filing binders, in one section "Filing: template and document types", folded away ("▸ Document types (20)") as they are rarely changed. "Edit document types …" in a binder's rules opens the list and goes there; a change to the types shows at once in the rules above.
+
 ## 1.2.7.4 — 2026-12-19
 
 - The areas are gone entirely (Jo: "out without replacement"): no area in the admin's list, in the properties dialog, on the cards or in the search (`bereich:`/`area:`). The admin page keeps the document types.

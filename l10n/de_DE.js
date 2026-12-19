@@ -1287,6 +1287,8 @@ OC.L10N.register(
         "one per shop": "je Händler",
         "one per shop (invoices filed nowhere else)": "je Händler (Rechnungen, die sonst nirgends abgelegt sind)",
         "one per supplier": "je Lieferant",
-        "one per supplier (invoices and delivery notes not from the company)": "je Lieferant (Rechnungen und Lieferscheine, die nicht von der Firma selbst sind)"
+        "one per supplier (invoices and delivery notes not from the company)": "je Lieferant (Rechnungen und Lieferscheine, die nicht von der Firma selbst sind)",
+        "Filing: template and document types": "Ablage: Vorlage und Dokumentenarten",
+        "Edit document types …": "Dokumentenarten bearbeiten …"
     },
 "nplurals=2; plural=(n != 1);");

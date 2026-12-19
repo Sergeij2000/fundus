@@ -217,3 +217,11 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 #fundus-bt-own { width: min(520px, 100%); }
 .fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
 #fundus-bt-tree { max-height: 60vh; overflow: auto; position: relative; padding-right: 4px; }
+
+/* the document types folded away below the template (1.2.7.5) */
+.fundus-fold-h { margin: 18px 0 6px; }
+.fundus-fold-btn { all: unset; cursor: pointer; font: inherit; font-weight: bold; display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 2px; border-radius: 6px; }
+.fundus-fold-btn:focus-visible { outline: 2px solid var(--color-primary-element, #0082c9); }
+.fundus-fold-arrow { display: inline-block; width: 1em; }
+.fundus-fold-count { font-weight: normal; color: var(--color-text-maxcontrast); }
+.fundus-bd-typelink { margin-top: 6px; align-self: flex-start; }

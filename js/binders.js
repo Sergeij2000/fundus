@@ -4,7 +4,8 @@
  * senders, folders – one is enough; only these document types; not what lies in another binder), "+ Tab", "×".
  *   FundusBinderEditor(o)  o.treeBox, o.msg, o.t, o.op(what) → Promise(info): add {parent, name}, set {id, name |
  *                          rules | star}, del {id}; o.show(node) (the count, personal page), o.stars (the template:
- *                          the ✱ choice), o.template (the questions), o.empty (text without binders), o.onDraw(info)
+ *                          the ✱ choice), o.template (the questions), o.empty (text without binders), o.onDraw(info),
+ *                          o.editTypes() (a link beside the document types: the admin page's list, 1.2.7.5)
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -128,6 +129,13 @@
 				tl.appendChild(w);
 			});
 			types.appendChild(tl);
+			// the admin page (1.2.7.5): the list of document types is below, folded away – a way there
+			if (o.editTypes) {
+				const go = el('button', 'fundus-bd-typelink', t('Edit document types …'));
+				go.type = 'button';
+				go.addEventListener('click', o.editTypes);
+				types.appendChild(go);
+			}
 			box.appendChild(types);
 			// the template: tabs made from each user's documents (1.2.7.4)
 			if (o.stars) {
