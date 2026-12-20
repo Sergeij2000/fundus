@@ -432,6 +432,12 @@
 						// another site's page: as it should be (not readable from here)
 					}
 				});
+				if (h.webKind === 'nc' && swipeBack) {
+					// a page of this Nextcloud (settings …) as MiniMark (1.2.7.17, Jo: scrolling sideways there went back
+					// through the browser's history and the page was gone): Fundus' own swipe back inside it, the
+					// browser's switched off; what scrolls sideways in it scrolls first
+					swipeBack.frame(fr);
+				}
 				box.appendChild(fr);
 				if (h.webKind === 'site' && !h.webMap) {
 					// many sites do not let themselves be shown inside other pages: then the frame stays empty

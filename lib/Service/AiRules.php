@@ -57,7 +57,8 @@ class AiRules {
 		$steps = $r['steps'];
 		return ['started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
-			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? []];
+			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
+			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null];
 	}
 
 	private function template(): array {
@@ -354,7 +355,7 @@ class AiRules {
 		$r['inboxBefore'] = count($old['inbox']);
 		$r['inboxAfter'] = count($new['inbox']);
 		$this->keep($r);
-		return $this->summary($r) + ['inboxBefore' => $r['inboxBefore'], 'inboxAfter' => $r['inboxAfter']];
+		return $this->summary($r);
 	}
 
 	/** The template's nodes with the proposed rules for these keys (media, except and star kept). */

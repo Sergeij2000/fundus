@@ -280,6 +280,11 @@
 				add(t('Continue'), () => go(), 'primary');
 				add(t('Discard'), discard);
 			} else if (run && run.rows) {
+				// kept on the server: the outcome is there again whenever this page is opened (1.2.7.17)
+				wrap.appendChild(el('p', 'fundus-admin-row', t('Outcome of the run of {date} – {model}', { date: new Date(run.started * 1000).toLocaleString(), model: run.model })));
+				if (run.inboxBefore !== null && run.inboxBefore !== undefined) {
+					wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) })));
+				}
 				wrap.appendChild(results());
 				add(t('Adopt the chosen ones'), adopt, 'primary');
 				add(t('Discard'), discard);
@@ -330,7 +335,7 @@
 				if (run.done) {
 					say(t('Trying the rules out …'));
 					run = await call('ai/run', { op: 'finish' }, 900000);
-					say(run.inboxAfter !== undefined ? t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) }) : '');
+					say('');
 				}
 			} catch (e) {
 				say(e.message, true);
@@ -359,8 +364,12 @@
 
 		const chosen = new Set();
 		let chosenFor = 0;   // the run the choice was preset for: the better ones ticked
+		/*
+		 * The outcome as cards, one per binder or tab with proposed rules (1.2.7.17, Jo: the table ran out of the window
+		 * on the phone and the iPad, and scrolling sideways lost the page): nothing wider than the page, on any screen.
+		 */
 		function results() {
-			const wrap = el('div', 'fundus-ai-results fundus-scrollbox');
+			const wrap = el('div', 'fundus-ai-results');
 			const rows = (run.rows || []).filter((r) => r.new);
 			if (!rows.length) {
 				wrap.appendChild(el('p', 'fundus-admin-hint', t('The AI proposed no changes.')));
@@ -383,41 +392,40 @@
 				(a || []).filter((x) => !now.has(x.toLowerCase())).forEach((x) => out.appendChild(el('span', 'fundus-ai-minus', '− ' + x)));
 				return out;
 			};
-			const tab = el('table', 'fundus-ai-table');
-			const hr = el('tr');
-			['', t('Binder or tab'), t('Documents'), t('Sample ✓ / ✗'), t('Changes'), t('Why')].forEach((h) => hr.appendChild(el('th', '', h)));
-			tab.appendChild(hr);
 			rows.forEach((r) => {
-				const tr = el('tr', r.better ? 'fundus-ai-better' : '');
+				const done = (run.adopted || []).includes(r.key);
+				const card = el('div', 'fundus-ai-card' + (r.better ? ' fundus-ai-better' : '') + (done ? ' fundus-ai-done' : ''));
+				const head = el('label', 'fundus-ai-head');
 				const c = el('input', 'fundus-ai-cb');
 				c.type = 'checkbox';
-				const done = (run.adopted || []).includes(r.key);
 				c.checked = chosen.has(r.key);
 				c.disabled = done;
-				c.setAttribute('aria-label', r.path.join(' › '));
 				c.addEventListener('change', () => (c.checked ? chosen.add(r.key) : chosen.delete(r.key)));
-				const td0 = el('td');
-				td0.appendChild(c);
-				const name = el('td', 'fundus-ai-path', r.path.join(' › ') + (done ? ' ✓' : ''));
-				const n = el('td', 'fundus-ai-num', fmt(r.old.count) + ' → ' + fmt(r.new.count));
-				const s = el('td', 'fundus-ai-num', r.old.ok + ' / ' + r.old.bad + ' → ' + r.new.ok + ' / ' + r.new.bad);
-				s.title = t('Of the sampled documents the AI placed: caught rightly / wrongly, before → after');
-				const ch = el('td');
+				head.append(c, el('span', 'fundus-ai-path', r.path.join(' › ') + (done ? ' ✓' : '')));
+				card.appendChild(head);
+				const nums = el('p', 'fundus-ai-nums');
+				nums.append(el('span', '', t('Documents: {a} → {b}', { a: fmt(r.old.count), b: fmt(r.new.count) })),
+					el('span', '', t('Sample: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}', { a: r.old.ok, b: r.old.bad, c: r.new.ok, d: r.new.bad })));
+				nums.title = t('Of the sampled documents the AI placed: caught rightly / wrongly, before → after');
+				card.appendChild(nums);
+				let any = false;
 				[['words', t('Words')], ['senders', t('Senders')], ['types', t('Types')], ['folders', t('Folders')]].forEach(([k, l]) => {
 					const d = diff(r.old.rules[k], r.new.rules[k]);
 					if (d.childNodes.length) {
+						any = true;
 						const line = el('div', 'fundus-ai-line');
 						line.append(el('span', 'fundus-ai-k', l + ': '), d);
-						ch.appendChild(line);
+						card.appendChild(line);
 					}
 				});
-				if (!ch.childNodes.length) {
-					ch.textContent = t('unchanged');
+				if (!any) {
+					card.appendChild(el('div', 'fundus-ai-line fundus-ai-k', t('unchanged')));
 				}
-				tr.append(td0, name, n, s, ch, el('td', 'fundus-ai-why', r.reason || ''));
-				tab.appendChild(tr);
+				if (r.reason) {
+					card.appendChild(el('p', 'fundus-ai-why', r.reason));
+				}
+				wrap.appendChild(card);
 			});
-			wrap.appendChild(tab);
 			return wrap;
 		}
 

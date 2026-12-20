@@ -1439,7 +1439,10 @@
         "{n} models offered at the last check.": "{n} Modelle bei der letzten Prüfung angeboten.",
         "“Check the connection” fills in the models to choose from.": "„Verbindung prüfen“ trägt die Modelle zur Auswahl ein.",
         "{host} answers and offers {n} models – choose one under “Model”.": "{host} antwortet und bietet {n} Modelle an – wähle eines unter „Modell“.",
-        "The AI named no models that can answer.": "Die KI hat keine Modelle genannt, die antworten können."
+        "The AI named no models that can answer.": "Die KI hat keine Modelle genannt, die antworten können.",
+        "Outcome of the run of {date} – {model}": "Ergebnis des Laufs vom {date} – {model}",
+        "Documents: {a} → {b}": "Dokumente: {a} → {b}",
+        "Sample: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}": "Stichprobe: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

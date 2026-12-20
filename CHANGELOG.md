@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.17 — 2026-12-20
+
+- AI for the filing, its outcome (Jo: in the app it ran out of the window to the right, and scrolling sideways lost the page): one card per binder or tab instead of a wide table – documents before → after, the sample ✓/✗ before → after, the changes as + and −, the reason – nothing wider than the page on any screen. The outcome is kept on the server and shown again (with the inbox before and after and when the run was) whenever the page is opened.
+- Pages of this Nextcloud inside the app (settings …): Fundus' own swipe back as in MiniMark; the browser's back swipe through its history is switched off there – scrolling sideways in such a page no longer closes it.
+
 ## 1.2.7.16 — 2026-12-20
 
 - AI for the filing: the model chosen from a list (Jo). "Check the connection" asks the provider for its models (Anthropic, OpenAI-compatible – LM Studio, Ollama as well; no embedding models) and keeps them: "Model" then offers them to choose from, the provider's default chosen when it is among them; then the check asks the chosen model. A wrong key is said at once. Another provider or address forgets the list until the next check.
