@@ -1150,6 +1150,57 @@ class BinderService {
 		return $out;
 	}
 
+	/**
+	 * The admin's template evaluated over one user's documents, as the template's rules say (no tabs made from the
+	 * documents, nothing by hand) – for the rules an AI proposes (1.2.7.15): what each rule catches, before and after.
+	 * @param ?array $tnodes the template's nodes as stored (key, parent, name, rules with except as keys); null: the stored one
+	 * @param ?array $u the user's entries (universe()) when already read
+	 * @return array{nodes: array<string,array{key:string,parent:string,name:string,path:list<string>,rules:array}>,
+	 *   sets: array<string,array<int,true>>, inbox: array<int,true>, u: array<int,array>}
+	 */
+	public function templateEval(string $uid, ?array $tnodes = null, ?array $u = null): array {
+		$tnodes ??= (BinderTemplate::stored()['nodes'] ?? []);
+		$own = BinderTemplate::own();
+		$idOf = [];
+		$next = -1;
+		foreach ($tnodes as $n) {
+			$idOf[$n['key']] = $next--;
+		}
+		$nodes = [];
+		$info = [];
+		foreach ($tnodes as $n) {
+			$r = (array)($n['rules'] ?? []);
+			$r['senders'] = array_values(array_merge(...array_map(fn ($x) => $x === BinderTemplate::OWN ? $own : [$x], (array)($r['senders'] ?? []))));
+			$rules = self::cleanRules($r);
+			$rules['except'] = array_values(array_filter(array_map(fn ($k) => $idOf[$k] ?? 0, (array)($n['rules']['except'] ?? []))));
+			$id = $idOf[$n['key']];
+			$nodes[$id] = ['id' => $id, 'parent' => $idOf[$n['parent'] ?? ''] ?? 0, 'name' => (string)$n['name'], 'rules' => $rules];
+		}
+		$byKey = array_column($tnodes, null, 'key');
+		foreach ($tnodes as $n) {
+			$path = [];
+			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $byKey[$m['parent'] ?? ''] ?? null, $g++) {
+				array_unshift($path, (string)$m['name']);
+			}
+			$info[$n['key']] = ['key' => $n['key'], 'parent' => (string)($n['parent'] ?? ''), 'name' => (string)$n['name'], 'path' => $path, 'rules' => (array)$n['rules']];
+		}
+		$u ??= $this->universe($uid);
+		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, []);
+		$out = [];
+		$all = [];
+		foreach ($idOf as $key => $id) {
+			$out[$key] = $sets[$id] ?? [];
+			$all += $out[$key];
+		}
+		$inbox = [];
+		foreach ($u as $f => $d) {
+			if (!isset($all[$f]) && self::inboxish($d)) {
+				$inbox[$f] = true;
+			}
+		}
+		return ['nodes' => $info, 'sets' => $out, 'inbox' => $inbox, 'u' => $u];
+	}
+
 	/** A template tab and those below it copied below a tab made from the documents. */
 	private function copyBelow(array &$nodes, array &$meta, callable $add, int $from, int $to, string $toKey): void {
 		$tail = $meta[$from]['key'];

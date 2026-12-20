@@ -847,6 +847,79 @@ class ApiController extends Controller {
 		return new JSONResponse($view + $extra);
 	}
 
+	/**
+	 * AI for the filing's rules (Administration settings → Fundus, 1.2.7.15). Admins only. An AI's refusal or a
+	 * network error comes back as a message for the admin (502), not as a failure of Fundus.
+	 */
+	private function aiCall(callable $fn): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			return new JSONResponse($fn($uid));
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (\RuntimeException $e) {
+			$l = \OCP\Server::get(\OCP\L10N\IFactory::class)->get('fundus');
+			$m = $e->getMessage();
+			$m = match ($m) {
+				'internet off' => $l->t('Internet services are switched off below – an AI on the internet cannot be asked. A model in your own network can.'),
+				'key' => $l->t('No key saved for the AI.'),
+				'model' => $l->t('No model named for the AI.'),
+				default => $m,
+			};
+			return new JSONResponse(['error' => $m], 502);
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'ai failed');
+		}
+	}
+
+	public function getAi(): JSONResponse {
+		return $this->aiCall(fn () => ['settings' => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->settings(),
+			'run' => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->summary()]);
+	}
+
+	public function setAi(): JSONResponse {
+		$p = array_intersect_key($this->request->getParams(), array_flip(['on', 'provider', 'url', 'model', 'key', 'chars', 'sample', 'mask', 'skip', 'folders']));
+		return $this->aiCall(fn () => ['settings' => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->save($p)]);
+	}
+
+	public function testAi(): JSONResponse {
+		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->test());
+	}
+
+	/** A rule run: op start, step, finish, adopt (keys), discard. */
+	public function runAi(string $op = ''): JSONResponse {
+		$keys = (array)($this->request->getParams()['keys'] ?? []);
+		return $this->aiCall(function ($uid) use ($op, $keys) {
+			$r = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class);
+			return match ($op) {
+				'start' => $r->start($uid),
+				'step' => $r->step(),
+				'finish' => $r->finish(),
+				'adopt' => $r->adopt($keys),
+				'discard' => (function () use ($r) {
+					$r->discard();
+					return ['run' => null];
+				})(),
+				default => throw new \InvalidArgumentException('op'),
+			};
+		});
+	}
+
+	/** The template with what the AI found, as a JSON file. */
+	public function exportAi(): \OCP\AppFramework\Http\Response {
+		$data = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'));
+		return new \OCP\AppFramework\Http\DataDownloadResponse((string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+			'fundus-ablage-vorlage-' . date('Y-m-d') . '.json', 'application/json');
+	}
+
+	/** Such a file back in: it replaces the template. */
+	public function importAi(string $data = ''): JSONResponse {
+		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->import($data));
+	}
+
 	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */
 	public function setOcr(): JSONResponse {
 		try {

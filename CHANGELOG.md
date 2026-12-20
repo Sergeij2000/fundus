@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.15 — 2026-12-20
+
+- AI for the filing (Jo: most documents landed in the wrong binders). Administration settings → Fundus → "AI for the filing": Anthropic's API or any OpenAI-compatible one – which takes local models as well (Ollama, LM Studio …); address, model, key (kept encrypted, never shown), characters per document, documents per binder, mail addresses / IBANs / phone numbers replaced before sending, binders and folders never sent, a check of the connection, what was used this month. An address on the internet obeys "Allow internet services"; one in the own network does not.
+- "Propose rules …": the AI reads samples of the admin's own documents – the inbox first, then binder by binder (over its tabs, with the doubtful ones caught by other binders too) – says where each belongs and proposes the rules of each binder and tab (words, senders, types, folders) with a reason. Fundus tries the proposals out on all documents: how many each catches before and after, how many of the sampled ones rightly and wrongly, the inbox before and after; the better ones are ticked, "Adopt the chosen ones" puts them into the template. Asked first (how many documents go where); one question per step with progress; stopped or failed runs continue. The AI files nothing itself: Fundus' own rules stay what files the documents.
+- Template as a file: export the template with what the last AI run found as JSON (for another cloud, or for the Fundus project, whose built-in templates take it over), import one.
+
 ## 1.2.7.14 — 2026-12-20
 
 - In the filing the line with "←" and the way stays right below the search bar while the list scrolls (app and Fundus page); the ordinary list as before (Jo).

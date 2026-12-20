@@ -472,6 +472,15 @@
 			onDraw: head,
 			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
 		});
+		// the template replaced or changed by the AI's rules or an import (1.2.7.15): drawn anew
+		window.addEventListener('fundus-template-changed', async () => {
+			try {
+				const r = await post('bindertemplate', null);
+				editor.set(await r.json());
+			} catch (e) {
+				// the next change brings it
+			}
+		});
 		// the document types changed below: their names and new ones in the rules (1.2.7.5)
 		window.addEventListener('fundus-types-changed', async () => {
 			try {

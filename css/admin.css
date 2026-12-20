@@ -296,3 +296,29 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 .fundus-bd-media { align-items: flex-start; gap: 6px; }
 .fundus-bd-media .fundus-bd-check { gap: 8px; text-align: left; color: var(--color-main-text, #222); }
 .fundus-bd-media input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+/* AI for the filing (1.2.7.15) */
+#fundus-admin .fundus-ai-row label { display: block; margin-bottom: 2px; }
+#fundus-admin .fundus-ai-row input[type="url"], #fundus-admin .fundus-ai-row input[type="text"], #fundus-admin .fundus-ai-row input[type="password"] { width: min(460px, 100%); }
+#fundus-admin .fundus-ai-row input[type="number"] { width: 110px; }
+#fundus-admin .fundus-ai-keydel { margin-left: 8px; }
+#fundus-admin .fundus-ai-never .fundus-admin-label { display: block; margin-bottom: 4px; }
+#fundus-admin .fundus-ai-bad { color: var(--color-error, #c9302c); }
+#fundus-admin .fundus-ai-progress { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 8px 0; }
+#fundus-admin .fundus-ai-progress .fundus-all-bar { display: block; height: 6px; border-radius: 3px; background: var(--color-background-darker, #e5e5e5); overflow: hidden; }
+#fundus-admin .fundus-ai-progress .fundus-all-bar > span { display: block; height: 100%; background: var(--color-primary-element, #a08a3c); transition: width .3s; }
+#fundus-admin .fundus-ai-results { max-height: 520px; overflow: auto; margin: 8px 0; border: 1px solid var(--color-border, #ddd); border-radius: 8px; }
+#fundus-admin .fundus-ai-table { border-collapse: collapse; width: 100%; font-size: .92em; }
+#fundus-admin .fundus-ai-table th { position: sticky; top: 0; background: var(--color-main-background, #fff); text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--color-border, #ddd); }
+#fundus-admin .fundus-ai-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--color-border-dark, #eee); }
+#fundus-admin .fundus-ai-table tr.fundus-ai-better td:first-child { box-shadow: inset 3px 0 0 var(--color-success, #46ba61); }
+#fundus-admin .fundus-ai-path { font-weight: 600; min-width: 160px; }
+#fundus-admin .fundus-ai-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#fundus-admin .fundus-ai-why { color: var(--color-text-maxcontrast, #767676); min-width: 200px; }
+#fundus-admin .fundus-ai-line { margin-bottom: 3px; }
+#fundus-admin .fundus-ai-k { color: var(--color-text-maxcontrast, #767676); }
+#fundus-admin .fundus-ai-diff { display: inline; }
+#fundus-admin .fundus-ai-plus, #fundus-admin .fundus-ai-minus { display: inline-block; margin: 0 6px 2px 0; padding: 0 6px; border-radius: 10px; white-space: nowrap; }
+#fundus-admin .fundus-ai-plus { background: rgba(70, 186, 97, .15); color: #2d7a3f; }
+#fundus-admin .fundus-ai-minus { background: rgba(201, 48, 44, .12); color: #a3261b; text-decoration: line-through; }
+#fundus-admin .fundus-ai-io { margin-top: 14px; }
+#fundus-admin .fundus-ai-cb { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-primary-element, #a08a3c); }
