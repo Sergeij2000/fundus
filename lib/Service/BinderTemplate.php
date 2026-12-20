@@ -17,13 +17,15 @@ namespace OCA\Fundus\Service;
  *    shops     a tab per sender of invoices found in no other binder by words, senders or folders
  *    suppliers a tab per sender of invoices, reminders and delivery notes not from the company itself
  *    clipfolders a tab per folder the binder's clips lie in (any number of clips; 1.2.7.12)
+ *    photofolders a tab per folder the binder's photos lie in (three at least); photoyears a tab per year they were
+ *    taken; photoyearfolders a tab per year, its folders below it (1.2.7.30)
  * What the admin keeps is stored as one JSON value (fundus/binder_template): base, nodes (key, parent, name, rules,
  * star). Without it Fundus proposes nothing and asks the admin to choose (StatusService's "filing" hint).
  *   [key, name, rules, tabs (same form), star, except (keys)]
  */
 final class BinderTemplate {
 	public const MIN_STAR = 3;
-	public const STARS = ['plates', 'senders', 'shops', 'suppliers', 'clipfolders'];
+	public const STARS = ['plates', 'senders', 'shops', 'suppliers', 'clipfolders', 'photofolders', 'photoyears', 'photoyearfolders'];
 	public const OWN = '{own}';
 
 	public static function private(): array {

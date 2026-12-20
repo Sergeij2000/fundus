@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.30 — 2026-12-20
+
+- Photos: tabs from each user's photos (Jo), chosen for a binder under "Tabs from the user's documents (✱)": "one per photo folder" (three photos at least; photos right in the binder's own folder have none), "one per year the photos were taken" (the date in the photo, else the file's), or "one per year, their folders below each" (2023 › Kroatien). Made per user from their own photos – who has none gets none.
+- A new rule "Years taken (photos)" for binders and tabs (shown where photos belong or years are set): the year tabs use it.
+
 ## 1.2.7.29 — 2026-12-20
 
 - The template of the filing binders and the document types say when they were changed last and how (Jo): "made on 07.12.2026 · changed last on 20.12.2026 at 13:45 (AI proposals adopted)" beside the template's set, "changed last on … (by hand)" below "Document types". How: by hand, reset, AI proposals adopted, imported. Kept from now on – a set from before shows it after its next change; "made on" after the next reset or import.

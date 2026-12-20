@@ -1501,7 +1501,14 @@
         "AI proposals adopted": "KI-Vorschläge übernommen",
         "imported": "importiert",
         "made on {date}": "erstellt am {date}",
-        "changed last on {date} at {time} ({how})": "zuletzt geändert am {date} um {time} ({how})"
+        "changed last on {date} at {time} ({how})": "zuletzt geändert am {date} um {time} ({how})",
+        "one per photo folder": "je Fotoordner",
+        "one per year (photos)": "je Jahr (Fotos)",
+        "one per year, photo folders below": "je Jahr, darunter je Fotoordner",
+        "one per year the photos were taken": "je Jahr der Aufnahme",
+        "one per year the photos were taken, their folders below each": "je Jahr der Aufnahme, darunter je Fotoordner",
+        "Years taken (photos)": "Aufnahmejahre (Fotos)",
+        "e.g. 2023; 2024 – the date in the photo, else the file’s": "z. B. 2023; 2024 – das Datum im Foto, sonst das der Datei"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

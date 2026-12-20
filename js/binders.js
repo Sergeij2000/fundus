@@ -31,7 +31,8 @@
 			return n;
 		};
 		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
-		const starName = (s) => ({ plates: t('one per number plate'), senders: t('one per sender'), shops: t('one per shop'), suppliers: t('one per supplier'), clipfolders: t('one per clip folder') })[s] || s;
+		const starName = (s) => ({ plates: t('one per number plate'), senders: t('one per sender'), shops: t('one per shop'), suppliers: t('one per supplier'), clipfolders: t('one per clip folder'),
+			photofolders: t('one per photo folder'), photoyears: t('one per year (photos)'), photoyearfolders: t('one per year, photo folders below') })[s] || s;
 		let info = { nodes: [], types: [], max: 5 };
 		const open = new Set();   // nodes whose rules are unfolded
 		let focusAfter = 0;       // a new node: its name field gets the cursor
@@ -140,6 +141,10 @@
 			box.appendChild(field(t('Senders'), (r.senders || []).join('; '), o.template ? t('Company names or mail addresses (@domain.de), separated by ; – {own}: the company’s own addresses')
 				: t('Company names or mail addresses (@domain.de), separated by ;'), (v) => save({ senders: split(v) })));
 			box.appendChild(field(t('Folders'), (r.folders || []).join('; '), t('e.g. /House/Craftsmen'), (v) => save({ folders: split(v) }), false, true));
+			// the years photos were taken (1.2.7.30): where photos belong, or a tab made per year
+			if ((r.years || []).length || r.media === 'images') {
+				box.appendChild(field(t('Years taken (photos)'), (r.years || []).join('; '), t('e.g. 2023; 2024 – the date in the photo, else the file’s'), (v) => save({ years: split(v) })));
+			}
 			// pictures (1.2.7.9): this binder (and its tabs) takes image files – no other one does
 			const mw = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-media');
 			const mc = el('input', 'checkbox');
@@ -202,7 +207,10 @@
 				sw.appendChild(el('span', '', t('Tabs from the user’s documents (✱)')));
 				const sel = el('select');
 				[['', t('– none –')], ['plates', t('one per number plate')], ['senders', t('one per sender')], ['shops', t('one per shop (invoices filed nowhere else)')],
-					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')]].forEach(([v, l]) => {
+					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')],
+					// photos (1.2.7.30, Jo): by the folders they lie in, by the year they were taken, or both – the year above
+					['photofolders', t('one per photo folder')], ['photoyears', t('one per year the photos were taken')],
+					['photoyearfolders', t('one per year the photos were taken, their folders below each')]].forEach(([v, l]) => {
 					const op = el('option', '', l);
 					op.value = v;
 					sel.appendChild(op);
@@ -388,7 +396,7 @@
 				}
 			});
 			const rules = n.rules || {};
-			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
+			const ruled = ['words', 'senders', 'folders', 'types', 'years'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
 			fold.style.visibility = n.fixed ? 'hidden' : '';   // keeps its place: the names stay in line
 			head.append(fold, name);
 			if (o.show) {

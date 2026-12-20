@@ -26,8 +26,10 @@ use OCP\IL10N;
  */
 class BinderService {
 	public const MAX_DEPTH = 5;
-	private const KINDS = ['words', 'senders', 'folders', 'types'];
+	private const KINDS = ['words', 'senders', 'folders', 'types', 'years'];
 
+	/** @var array<int,int> file id => the year a photo was taken (EXIF), else of the file (1.2.7.30; one request) */
+	private array $yearOf = [];
 	/** @var array<string,array> uid => the user's nodes (one request) */
 	private array $nodesOf = [];
 	/** @var array<string,array> word => term ids per token */
@@ -165,6 +167,9 @@ class BinderService {
 					if ($v === '/') {
 						continue;
 					}
+				}
+				if ($k === 'years' && !preg_match('/^(19|20)\d\d$/', $v)) {
+					continue;   // the year a photo was taken (1.2.7.30)
 				}
 				$vals[mb_strtolower($v, 'UTF-8')] = mb_substr($v, 0, 200, 'UTF-8');
 			}
@@ -538,7 +543,8 @@ class BinderService {
 	 * any. null: the level has no rules. @return array<int,true>|null
 	 */
 	private function levelSet(array $rules, array $u): ?array {
-		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [];
+		$rules['years'] ??= [];
+		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [] || $rules['years'] !== [];
 		$images = ($rules['media'] ?? '') === 'images';
 		$clips = ($rules['media'] ?? '') === 'clips';
 		if (!$ident && $rules['types'] === [] && !$images && !$clips) {
@@ -583,6 +589,15 @@ class BinderService {
 			}
 			foreach ($rules['words'] as $w) {
 				$set += $this->wordSet($w, $u);
+			}
+			// photos of these years (1.2.7.30): when taken, else the file's date
+			if ($rules['years'] !== []) {
+				$want = array_flip(array_map('intval', $rules['years']));
+				foreach ($this->photoYears($u, array_keys(array_filter($u, fn ($d) => $d['image']))) as $f => $y) {
+					if (isset($want[$y])) {
+						$set[$f] = true;
+					}
+				}
 			}
 		}
 		if ($rules['types'] !== []) {
@@ -1080,6 +1095,31 @@ class BinderService {
 				foreach ($this->clipFolders($u, $sets[$id] ?? []) as [$name, $dir]) {
 					$found[] = [$name, ['folders' => [$dir]]];
 				}
+			} elseif ($star === 'photofolders' || $star === 'photoyears' || $star === 'photoyearfolders') {
+				// photos (1.2.7.30, Jo): a tab per folder they lie in, per year they were taken, or per year with its folders
+				// below – the binder's own folders (the photo folder itself) have none
+				$pics = array_filter($sets[$id] ?? [], fn ($x, $f) => !empty($u[$f]['image']), ARRAY_FILTER_USE_BOTH);
+				$top = $nodes[$id]['rules']['folders'] ?? [];
+				if ($star === 'photofolders') {
+					foreach ($this->photoFolders($u, $pics, $top) as [$name, $dir]) {
+						$found[] = [$name, ['folders' => [$dir]]];
+					}
+				} else {
+					$byYear = [];
+					foreach ($this->photoYears($u, array_keys($pics)) as $f => $y) {
+						$byYear[$y][$f] = true;
+					}
+					ksort($byYear);
+					foreach ($byYear as $y => $ids) {
+						$sub = [];
+						if ($star === 'photoyearfolders' && ($nodes[$id]['depth'] ?? 9) + 1 < self::MAX_DEPTH) {
+							foreach ($this->photoFolders($u, $ids, $top) as [$name, $dir]) {
+								$sub[] = [$name, ['folders' => [$dir]]];
+							}
+						}
+						$found[] = [(string)$y, ['years' => [(string)$y]], $sub];
+					}
+				}
 			} elseif ($star === 'shops' || $star === 'suppliers') {
 				$types = $star === 'shops' ? ['invoice'] : ['invoice', 'reminder', 'delivery'];
 				$pick = array_filter($u, fn ($d) => in_array($d['doctype'], $types, true));
@@ -1104,9 +1144,14 @@ class BinderService {
 			// the node's own tabs go below each tab found (vehicle: workshop, tax … below each plate)
 			$kids = array_values(array_filter(array_keys($nodes), fn ($k) => $nodes[$k]['parent'] === $id && !$meta[$k]['made']));
 			rsort($kids);   // template order (ids count down)
-			foreach ($found as [$name, $rules]) {
+			foreach ($found as $fd) {
+				[$name, $rules] = $fd;
 				$slug = preg_replace('/[^A-Za-z0-9-]+/', '_', $name);
 				$sid = $add($id, $meta[$id]['key'] . '.star.' . $slug, $name, $rules, [], true);
+				// a year's folders below it (1.2.7.30)
+				foreach ($fd[2] ?? [] as [$subName, $subRules]) {
+					$add($sid, $meta[$sid]['key'] . '.f.' . preg_replace('/[^A-Za-z0-9-]+/', '_', $subName), $subName, $subRules, [], true);
+				}
 				foreach ($kids as $k) {
 					$this->copyBelow($nodes, $meta, $add, $k, $sid, $meta[$sid]['key']);
 				}
@@ -1211,6 +1256,79 @@ class BinderService {
 		foreach ($below as $k) {
 			$this->copyBelow($nodes, $meta, $add, $k, $id, $meta[$id]['key']);
 		}
+	}
+
+	/**
+	 * The years the photos among $ids were taken (the EXIF date Fundus keeps as "Aufnahme YYYY-MM-DD" in their text),
+	 * else the year of the file (1.2.7.30). @return array<int,int> file id => year
+	 */
+	private function photoYears(array $u, array $ids): array {
+		$miss = array_values(array_filter($ids, fn ($f) => !isset($this->yearOf[$f])));
+		foreach (array_chunk($miss, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'mtime', 'content')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$c = $row['content'];
+				if (is_resource($c)) {
+					$c = stream_get_contents($c, 4000);
+				}
+				$y = preg_match('/Aufnahme ((?:19|20)\d\d)-/', mb_substr((string)$c, 0, 4000, 'UTF-8'), $m) ? (int)$m[1] : (int)date('Y', max(0, (int)$row['mtime']));
+				$this->yearOf[(int)$row['file_id']] = $y;
+			}
+			$r->closeCursor();
+		}
+		$out = [];
+		foreach ($ids as $f) {
+			if (isset($this->yearOf[$f])) {
+				$out[$f] = $this->yearOf[$f];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The folders the photos among $ids lie in (three photos at least), each with a name: its own, or – the same name
+	 * twice – its path below the binder's folder. Photos right in the binder's own folders have none (1.2.7.30).
+	 * @return list<array{0:string,1:string}>
+	 */
+	private function photoFolders(array $u, array $ids, array $top): array {
+		$tops = array_map(fn ($x) => mb_strtolower(rtrim($x, '/'), 'UTF-8'), $top);
+		$count = [];
+		$dirs = [];
+		foreach (array_keys($ids) as $f) {
+			$dir = rtrim(str_replace('\\', '/', dirname('/' . ltrim($u[$f]['path'] ?? '', '/'))), '/');
+			$lc = mb_strtolower($dir, 'UTF-8');
+			if ($dir === '' || in_array($lc, $tops, true)) {
+				continue;
+			}
+			$count[$lc] = ($count[$lc] ?? 0) + 1;
+			$dirs[$lc] = $dir;
+		}
+		$names = [];
+		foreach ($dirs as $lc => $dir) {
+			if ($count[$lc] >= 3) {
+				$names[mb_strtolower(basename($dir), 'UTF-8')][] = $dir;
+			}
+		}
+		$out = [];
+		foreach ($names as $same) {
+			foreach ($same as $dir) {
+				$name = basename($dir);
+				if (count($same) > 1) {
+					$name = ltrim($dir, '/');
+					foreach ($top as $tp) {
+						$tp = rtrim($tp, '/') . '/';
+						if (str_starts_with(mb_strtolower($dir, 'UTF-8'), mb_strtolower($tp, 'UTF-8'))) {
+							$name = substr($dir, strlen($tp));
+						}
+					}
+				}
+				$out[] = [mb_substr($name, 0, 200, 'UTF-8'), $dir];
+			}
+		}
+		return $out;
 	}
 
 	/**
