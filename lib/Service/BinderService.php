@@ -1099,7 +1099,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto1']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto2']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1268,9 +1268,10 @@ class BinderService {
 					[$k, $name, $sort] = [substr($ym, 0, 4), substr($ym, 0, 4), -(int)substr($ym, 0, 4)];
 				} elseif ($li > 0 && $levels[$li - 1] === 'year') {
 					$mm = (int)substr($ym, 5, 2);
-					[$k, $name, $sort] = [sprintf('%02d', $mm), sprintf('%02d', $mm) . ' ' . $this->monthName($mm), -$mm];
+					// the month's name alone (1.2.7.47, Jo: "06 Juni" looked bad) – sorted by its number all the same
+					[$k, $name, $sort] = [sprintf('%02d', $mm), $this->monthName($mm), -$mm];
 				} else {
-					[$k, $name, $sort] = [$ym, $ym, -(int)str_replace('-', '', $ym)];
+					[$k, $name, $sort] = [$ym, $this->monthName((int)substr($ym, 5, 2)) . ' ' . substr($ym, 0, 4), -(int)str_replace('-', '', $ym)];
 				}
 			} elseif ($kind === 'folder') {
 				$p = (string)$d['path'];

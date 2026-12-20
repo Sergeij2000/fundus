@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.47 — 2026-12-20
+
+- Automatic month tabs named by the month alone (Jo: "06 Juni" looked bad): "Juni" below a year tab, "Juni 2026" when months are the first level – still in order of the months, newest first.
+
 ## 1.2.7.46 — 2026-12-20
 
 - Automatic tabs for every binder and tab (Jo: by years, months or folders below, or combined – on the personal page and in the template, not only for photos): in the rules "Automatische Register" with two levels – per year, per month, per folder below, per sender. Fundus makes the tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. In the tree they are marked ✱ and italic, first, newest years and months first; they are not renamed, moved or removed there – the rule is changed instead. Own tabs beside them as before. Date: when a photo was taken, else the file's date. Folders below: those below the folder in the rules (or the nearest above), else the folder a document lies in; documents right in the folder stay in the binder itself. A sender needs three documents. The app's filing, the cards' labels, "ablage:" and the counts show them like other tabs; filing by hand into one files into its binder.
