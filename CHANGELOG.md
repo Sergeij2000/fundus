@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.41 — 2026-12-20
+
+- "Never file" (Jo: "folders on the server left out of the filing"): on the administration page under "How Fundus files" folders for every user (e.g. /Downloads; /Temp), on the personal page under the filing binders each user's own (e.g. /Arbeit/Development/node_modules), both with the folder picker. What lies in them or below is in no binder, not in the inbox, not in the proposals, the template's evaluation or the AI's samples; a folder of the same beginning (/Tmpx beside /Tmp) is not affected. The personal page shows the administrator's folders too. Changing either list works the filing out anew.
+
 ## 1.2.7.40 — 2026-12-20
 
 - AI traffic light easier to read (Jo: "many more documents, still red?"): many times as many documents is yellow ("check first") when the hits got clearly better and are good (80 % and more), red only when they stay poor or get worse. Below each row's name one line says why: "146 times as many documents – most of them by the folder “/Arbeit” (9.050)", "fewer hits (95 % → 89 %)", "more wrong ones, no more right ones". The details name what each new condition brings by itself; for a big jump ten example papers instead of three. The legend says "check first" for yellow.

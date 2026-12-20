@@ -786,7 +786,19 @@
 		};
 		const refOf = (n) => n.path.split(' › ').join('/');
 
-		const editor = window.FundusBinderEditor({
+		// folders never filed (1.2.7.41): the user's own, the administrator's shown below
+		const neverBox = document.getElementById('fundus-bd-never');
+		const neverAll = el('em', 'fundus-admin-hint fundus-bd-neverall');
+		const never = neverBox && window.FundusFolderField ? window.FundusFolderField({
+			t,
+			label: t('Never file'),
+			placeholder: t('e.g. /Arbeit/Development/node_modules – separated by ;'),
+			hint: t('What lies in these folders (and below) is in no binder and not in the inbox.'),
+			onChange: (folders) => editor.change({ op: 'never', folders }),
+		}) : null;
+		if (never) {
+			neverBox.append(never.el, neverAll);
+		} 		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
 			msg,
@@ -797,6 +809,11 @@
 			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
 			onDraw: (i) => {
 				info = i;
+				if (never) {
+					never.set(i.never || []);
+					neverAll.textContent = (i.neverAll || []).length ? t('Never filed for everyone (set by the administrator): {list}', { list: i.neverAll.join('; ') }) : '';
+					neverAll.hidden = !(i.neverAll || []).length;
+				}
 				inboxEl.textContent = '';
 				if (i.nodes.length) {
 					const b = el('button', 'fundus-bd-inboxbtn', t('Inbox: {n} documents without a place', { n: i.inbox || 0 }));
@@ -808,7 +825,8 @@
 			},
 		});
 		const change = editor.change;
-		const editor2 = editor;   // the tree below, set anew after the proposal is taken over
+		const editor2 = editor;
+  // the tree below, set anew after the proposal is taken over
 
 		// ------------------------------------------------ the proposal
 

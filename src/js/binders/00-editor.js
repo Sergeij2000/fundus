@@ -38,6 +38,65 @@
 		});
 	};
 
+	/*
+	 * A field for folders with Nextcloud's folder picker beside it, as in the rules (1.2.7.41: "never filed" on the
+	 * administration and the personal page – one door). o: t, label, value (list), placeholder, hint, onChange(list).
+	 */
+	window.FundusFolderField = function (o) {
+		const t = o.t;
+		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
+		const w = document.createElement('label');
+		w.className = 'fundus-dr-field fundus-dr-wide fundus-dr-folders';
+		const cap = document.createElement('span');
+		cap.textContent = o.label;
+		const i = document.createElement('input');
+		i.type = 'text';
+		i.spellcheck = false;
+		i.value = (o.value || []).join('; ');
+		i.placeholder = o.placeholder || '';
+		i.addEventListener('change', () => o.onChange(split(i.value)));
+		const box = document.createElement('span');
+		box.className = 'fundus-dr-pickbox';
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.className = 'fundus-dr-pick';
+		b.title = t('Choose folder …');
+		b.setAttribute('aria-label', t('Choose folder …'));
+		b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
+		b.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			const d = window.OC && window.OC.dialogs;
+			if (!d || typeof d.filepicker !== 'function') {
+				return;
+			}
+			const have = split(i.value);
+			d.filepicker(t('Choose folder …'), (path) => {
+				const p = Array.isArray(path) ? path[0] : path;
+				if (typeof p !== 'string' || p === '' || p === '/') {
+					return;
+				}
+				const f = '/' + p.replace(/^\/+|\/+$/g, '');
+				if (!have.includes(f)) {
+					i.value = have.concat(f).join('; ');
+					o.onChange(split(i.value));
+				}
+			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, have.length ? have[have.length - 1] : '/', { allowDirectoryChooser: true });
+		});
+		box.append(i, b);
+		w.append(cap, box);
+		if (o.hint) {
+			const h = document.createElement('em');
+			h.className = 'fundus-admin-hint';
+			h.textContent = o.hint;
+			w.appendChild(h);
+		}
+		return { el: w, input: i, set: (list) => {
+			if (document.activeElement !== i) {
+				i.value = (list || []).join('; ');
+			}
+		} };
+	};
+
 	window.FundusBinderEditor = function (o) {
 		const t = o.t;
 		const treeBox = o.treeBox;

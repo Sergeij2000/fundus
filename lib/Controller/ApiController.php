@@ -686,6 +686,8 @@ class ApiController extends Controller {
 				$extra['gone'] = $b->resetAll($uid);
 			} elseif ($op === 'terms') {
 				return ['terms' => $b->terms($uid, $id)];
+			} elseif ($op === 'never') {
+				$b->setNever($uid, $this->request->getParam('folders', []));   // 1.2.7.41: folders never filed, the user's own
 			} elseif ($op === 'adopt') {
 				$keys = $this->request->getParam('keys', []);
 				$extra['n'] = $b->adopt($uid, is_array($keys) ? array_slice($keys, 0, 500) : []);
@@ -834,17 +836,22 @@ class ApiController extends Controller {
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
 	public function getBinderTemplate(): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow()]);
+		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
 	}
 
 	/** A change to it: op add, set, del, reset (base), own (list) – the answer the template anew. Admins only. */
 	public function setBinderTemplate(string $op = ''): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+		if ($op === 'never') {
+			// folders never filed, for every user (1.2.7.41)
+			$b->setNever(null, $this->request->getParam('folders', []));
+			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
+		}
 		if ($op === 'how') {
 			// how the words are looked for (1.2.7.32): for every user's filing
 			$p = $this->request->getParams();
 			$how = $b->setFilingHow(['where' => $p['where'] ?? null, 'doubt' => isset($p['doubt']) ? (bool)$p['doubt'] : null]);
-			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $how]);
+			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $how, 'never' => $b->neverAll()]);
 		}
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
@@ -855,7 +862,7 @@ class ApiController extends Controller {
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
-		return new JSONResponse($view + $extra + ['how' => $b->filingHow()]);
+		return new JSONResponse($view + $extra + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
 	}
 
 	/**

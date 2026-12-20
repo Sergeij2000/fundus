@@ -493,6 +493,27 @@
 			}));
 			doubt.addEventListener('change', () => howSave({ doubt: doubt.checked }));
 		}
+		// folders never filed, for every user (1.2.7.41) – the same field as in the personal settings
+		const neverBox = document.getElementById('fundus-bt-never');
+		const never = neverBox && window.FundusFolderField ? window.FundusFolderField({
+			t,
+			label: t('Never file'),
+			placeholder: t('e.g. /Downloads; /Temp – separated by ;'),
+			hint: t('For every user: what lies in these folders (and below) is in no binder and not in the inbox. Each user can add folders of their own in the personal settings.'),
+			onChange: async (folders) => {
+				msg.textContent = t('Saving …');
+				try {
+					head(Object.assign({}, info, { never: (await call({ op: 'never', folders })).never }));
+					msg.textContent = t('Saved – every user’s filing is worked out anew.');
+				} catch (e) {
+					head(info);
+					msg.textContent = e.message;
+				}
+			},
+		}) : null;
+		if (never) {
+			neverBox.appendChild(never.el);
+		}
 		const head = (i) => {
 			info = i;
 			none.hidden = !!(i.nodes && i.nodes.length);
@@ -505,6 +526,9 @@
 				document.getElementById('fundus-bt-where-' + (i.how.where === 'all' ? 'all' : 'head')).checked = true;
 				doubt.checked = !!i.how.doubt;
 				doubt.disabled = i.how.where === 'all';   // only for words in the head
+			}
+			if (never) {
+				never.set(i.never || []);
 			}
 			// the company's own addresses: not for the private person's set
 			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private' && !(i.own || []).length;

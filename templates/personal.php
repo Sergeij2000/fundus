@@ -32,6 +32,8 @@ $o = $_['ocr'];
 				<span id="fundus-bd-inbox" class="fundus-bd-inbox"></span>
 			</p>
 			<p id="fundus-bd-msg" class="fundus-admin-msg" aria-live="polite"></p>
+			<!-- folders never filed (1.2.7.41): drawn by js/personal.js -->
+			<div id="fundus-bd-never" class="fundus-bd-never"></div>
 		</div>
 	</section>
 	<?php if ($o !== null || $_['mail'] !== null) { ?>

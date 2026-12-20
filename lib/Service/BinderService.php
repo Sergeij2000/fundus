@@ -202,7 +202,66 @@ class BinderService {
 			$n['count'] = $c['counts'][$n['id']] ?? 0;
 		}
 		unset($n);
-		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox']];
+		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox'],
+			'never' => $this->neverOwn($uid), 'neverAll' => $this->neverAll()];
+	}
+
+	// ------------------------------------------------------------------ never filed (1.2.7.41)
+
+	/** @var ?array{all:list<string>,own:array<string,list<string>>} without Nextcloud's settings (tests) */
+	private ?array $neverMem = null;
+
+	/** Folders "/a/b; /c" or a list → clean paths, at most 50. @return list<string> */
+	private static function folderList(mixed $v): array {
+		$list = is_array($v) ? $v : (preg_split('/[;\n]+/u', (string)$v) ?: []);
+		$out = [];
+		foreach ($list as $f) {
+			$f = '/' . trim(str_replace('\\', '/', trim((string)$f)), '/');
+			if ($f !== '/') {
+				$out[mb_strtolower($f, 'UTF-8')] = mb_substr($f, 0, 300, 'UTF-8');
+			}
+		}
+		return array_slice(array_values($out), 0, 50);
+	}
+
+	/**
+	 * Folders never filed for anyone (1.2.7.41, Jo: "folders on the server left out of the filing"): what lies in them
+	 * is in no binder and not in the inbox. The administrator's, each user's path below their own files.
+	 * @return list<string>
+	 */
+	public function neverAll(): array {
+		if ($this->neverMem !== null) {
+			return $this->neverMem['all'];
+		}
+		$c = $this->config();
+		return $c ? self::folderList(json_decode($c->getAppValue('fundus', 'filing_never', '[]'), true) ?: []) : [];
+	}
+
+	/** The user's own folders never filed. @return list<string> */
+	public function neverOwn(string $uid): array {
+		if ($this->neverMem !== null) {
+			return $this->neverMem['own'][$uid] ?? [];
+		}
+		$c = $this->config();
+		return $c ? self::folderList(json_decode($c->getUserValue($uid, 'fundus', 'binder_never', '[]'), true) ?: []) : [];
+	}
+
+	public function setNever(?string $uid, mixed $folders): array {
+		$list = self::folderList($folders);
+		$c = $this->config();
+		if ($this->neverMem !== null) {
+			$uid === null ? $this->neverMem['all'] = $list : $this->neverMem['own'][$uid] = $list;
+		} elseif ($c !== null) {
+			$uid === null ? $c->setAppValue('fundus', 'filing_never', (string)json_encode($list, JSON_UNESCAPED_UNICODE))
+				: $c->setUserValue($uid, 'fundus', 'binder_never', (string)json_encode($list, JSON_UNESCAPED_UNICODE));
+		}
+		$this->setsOf = [];
+		return $list;
+	}
+
+	/** Both lists, lower case, for comparing paths. @return list<string> */
+	private function neverOf(string $uid): array {
+		return array_values(array_unique(array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), array_merge($this->neverAll(), $this->neverOwn($uid)))));
 	}
 
 	/** The document types to choose from in the rules, by name. @return list<array{id:string,name:string}> */
@@ -572,6 +631,19 @@ class BinderService {
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
 				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/'), 'clip' => (string)($d['kind'] ?? '') === 'clip'];
 		}
+		// never filed (1.2.7.41): what lies in these folders is left out – in no binder, not in the inbox
+		$never = $this->neverOf($uid);
+		if ($never !== []) {
+			$out = array_filter($out, function ($d) use ($never) {
+				$p = mb_strtolower($d['path'], 'UTF-8');
+				foreach ($never as $fo) {
+					if ($p === $fo || str_starts_with($p, $fo . '/')) {
+						return false;
+					}
+				}
+				return true;
+			});
+		}
 		return $out;
 	}
 
@@ -908,7 +980,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow()]) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid)]) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);

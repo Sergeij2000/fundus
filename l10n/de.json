@@ -1543,7 +1543,13 @@
         "Brings by itself:": "Bringt allein:",
         "folder “{v}”": "Ordner „{v}“",
         "sender “{v}”": "Absender „{v}“",
-        "word “{v}”": "Wort „{v}“"
+        "word “{v}”": "Wort „{v}“",
+        "Never file": "Nie ablegen",
+        "e.g. /Downloads; /Temp – separated by ;": "z. B. /Downloads; /Temp – mit ; getrennt",
+        "For every user: what lies in these folders (and below) is in no binder and not in the inbox. Each user can add folders of their own in the personal settings.": "Für alle Nutzer: Was in diesen Ordnern (und darunter) liegt, kommt in keinen Ordner und nicht in den Eingang. Jeder Nutzer kann in seinen persönlichen Einstellungen eigene Ordner ergänzen.",
+        "e.g. /Arbeit/Development/node_modules – separated by ;": "z. B. /Arbeit/Development/node_modules – mit ; getrennt",
+        "What lies in these folders (and below) is in no binder and not in the inbox.": "Was in diesen Ordnern (und darunter) liegt, kommt in keinen Ordner und nicht in den Eingang.",
+        "Never filed for everyone (set by the administrator): {list}": "Für alle nie abgelegt (vom Administrator festgelegt): {list}"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
