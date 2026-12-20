@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.34';
+	const VERSION = '1.2.7.35';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -384,6 +384,7 @@
 	function ablLine(total) {
 		ablTotal = total;
 		if (!abl() || albumOpen()) {
+			el.count.classList.remove('fx-count-stick');
 			return;
 		}
 		const old = el.count.querySelector(':scope > .fx-abl-line');
@@ -395,8 +396,8 @@
 		}
 		el.count.textContent = '';
 		el.count.appendChild(abl().line(txt, total));
-		// in the filing the line stays below the search bar while the list scrolls (1.2.7.14, Jo)
-		const stick = abl().active();
+		// the line stays below the search bar while the list scrolls, in the filing and outside it (1.2.7.35, Jo)
+		const stick = true;
 		el.count.classList.toggle('fx-count-stick', stick);
 		if (stick) {
 			const head = document.querySelector('#fundus .fundus-head');

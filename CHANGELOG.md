@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.35 — 2026-12-20
+
+- The line with "Filing ›" (or "←" and the way) stays below the search bar while the list scrolls – now in the ordinary list too, not only inside the filing; app in one and two columns and the Nextcloud page (Jo: it scrolled away in two columns – 1.2.7.14 had made it stick only inside the filing).
+- The list's paging arrows stood far below the top when a progress card was at the top of the list (they were put below it and stayed there when it scrolled away): they now go up with the card and then stay right below the search bar.
+
 ## 1.2.7.34 — 2026-12-20
 
 - The AI's model choice leaves out embedding models (Jo: "BAAI/bge-m3" was offered): they turn text into numbers for similarity search and cannot answer. Besides "embed" in the name, the known families (BGE, E5, GTE, Nomic, Jina, MiniLM, mpnet …) and rerankers; a list kept from before is cleaned at once.

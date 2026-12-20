@@ -676,12 +676,26 @@
 			// the iPad and iPhone it moved while the list glided and bounced, and the arrows with it (1.2.4.9)
 			// below the progress card while it shows, folded or open (1.2.4.19, Jo: the arrows covered it) –
 			// its place in the page, not on screen, so the arrows still do not move while the list scrolls
-			let top = head.offsetHeight;
+			// 1.2.7.35 (Jo: the arrows stood far below the top): below the progress card only while it can be seen –
+			// they go up with it as it scrolls away and then stay below the head; worked out from the list's own
+			// scroll position, not from places on screen (which jump while the list bounces)
+			lspot.x = Math.round(right - (lbtn.offsetWidth || 44));
+			lspot.head = head.offsetHeight;
+			lspot.prog = 0;
 			const prog = $('fa-progress');
 			if (prog && !prog.hidden && prog.offsetParent !== null) {
-				top = Math.max(top, prog.getBoundingClientRect().bottom + listY());
+				lspot.prog = prog.getBoundingClientRect().bottom - listBox().getBoundingClientRect().top + listY();
 			}
-			lpager.place(Math.round(right - (lbtn.offsetWidth || 44)) + 'px', Math.round(top + 12));
+			lspot.top = -1;   // placed anew (the left edge may have changed)
+			lmove();
+		};
+		const lspot = { x: 0, head: 0, prog: 0, top: -1 };
+		const lmove = () => {
+			const top = Math.round(Math.max(lspot.head, lspot.prog - Math.max(0, listY())) + 12);
+			if (top !== lspot.top) {
+				lspot.top = top;
+				lpager.place(lspot.x + 'px', top);
+			}
 		};
 		// Placed only when the layout changes, never while scrolling (1.2.4.9, Jo): the window, the columns
 		// and the A–Z bar coming or going (body classes), the viewer, the list or the head changing size.
@@ -689,7 +703,12 @@
 			lplace();
 			lpager.update();
 		};
-		listBox().addEventListener('scroll', lpager.update, { passive: true });
+		listBox().addEventListener('scroll', () => {
+			if (lspot.prog > lspot.head) {
+				lmove();   // only while there is a progress card to go up with
+			}
+			lpager.update();
+		}, { passive: true });
 		window.addEventListener('resize', relayout);
 		if (window.ResizeObserver) {
 			const ro = new ResizeObserver(relayout);

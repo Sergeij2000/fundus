@@ -317,8 +317,9 @@
 		});
 		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
 		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
-		// in the filing the line stays below the search bar while the list scrolls (1.2.7.14, Jo)
-		const stick = !!(abl() && !album() && abl().active());
+		// the line stays below the search bar while the list scrolls – in the filing and in the ordinary list, one and
+		// two columns (1.2.7.14; 1.2.7.35, Jo: "always" – it scrolled away outside the filing)
+		const stick = !!(abl() && !album());
 		box.classList.toggle('fa-chips-stick', stick);
 		if (stick) {
 			const head = document.querySelector('.fa-head');
