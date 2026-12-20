@@ -106,8 +106,9 @@ final class BinderTemplate {
 				$t('offices.notices', 'Notices', ['types' => ['notice']], [], '', ['tax']),
 			]),
 			$t('hobby', 'Hobby and clubs', ['words' => ['Verein', 'Mitgliedsbeitrag', 'Mitgliedschaft', 'Vereinsbeitrag', 'Mitgliedsnummer', 'Jahresbeitrag']]),
-			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; tabs by folder, made by hand
-			$t('photos', 'Photos', ['media' => 'images']),
+			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; automatic tabs per year taken, the
+			// photo folders below (1.2.7.46)
+			$t('photos', 'Photos', ['media' => 'images', 'auto' => ['year', 'folder']]),
 			// every Fundus clip (1.2.7.12, Jo): no other binder takes them; a tab per clip folder (named from the address)
 			$t('clips', 'Clips', ['media' => 'clips'], [], 'clipfolders'),
 		];
@@ -213,7 +214,19 @@ final class BinderTemplate {
 		} catch (\Throwable $e) {
 			return null;
 		}
-		return is_array($v) && isset($v['nodes']) && is_array($v['nodes']) ? ['base' => (string)($v['base'] ?? ''), 'nodes' => $v['nodes']] : null;
+		if (!is_array($v) || !isset($v['nodes']) || !is_array($v['nodes'])) {
+			return null;
+		}
+		// a template kept before 1.2.7.46: its photo ✱ read as automatic tabs
+		foreach ($v['nodes'] as &$n) {
+			$photoAuto = ['photofolders' => ['folder'], 'photoyears' => ['year'], 'photoyearfolders' => ['year', 'folder']][$n['star'] ?? ''] ?? null;
+			if ($photoAuto !== null) {
+				$n['star'] = '';
+				$n['rules'] = (is_array($n['rules'] ?? null) ? $n['rules'] : []) + ['auto' => $photoAuto];
+			}
+		}
+		unset($n);
+		return ['base' => (string)($v['base'] ?? ''), 'nodes' => $v['nodes']];
 	}
 
 	/** The company's own mail addresses and domains (admin page): what comes from them is the company's. */
@@ -262,7 +275,14 @@ final class BinderTemplate {
 			}
 			$keys[$key] = true;
 			$star = in_array($n['star'] ?? '', self::STARS, true) ? (string)$n['star'] : '';
-			$r = BinderService::cleanRules(is_array($n['rules'] ?? null) ? $n['rules'] : []);
+			$raw = is_array($n['rules'] ?? null) ? $n['rules'] : [];
+			// the photo ✱ of 1.2.7.30 are automatic tabs now (1.2.7.46): they grow with the photos
+			$photoAuto = ['photofolders' => ['folder'], 'photoyears' => ['year'], 'photoyearfolders' => ['year', 'folder']][$star] ?? null;
+			if ($photoAuto !== null) {
+				$star = '';
+				$raw['auto'] = ($raw['auto'] ?? []) ?: $photoAuto;
+			}
+			$r = BinderService::cleanRules($raw);
 			$r['except'] = array_values(array_filter(array_map('strval', is_array($n['rules']['except'] ?? null) ? $n['rules']['except'] : [])));
 			$clean[] = ['key' => $key, 'parent' => preg_replace('/[^A-Za-z0-9._-]/', '', (string)($n['parent'] ?? '')), 'name' => mb_substr($name, 0, 200, 'UTF-8'),
 				'rules' => $r, 'star' => $star];

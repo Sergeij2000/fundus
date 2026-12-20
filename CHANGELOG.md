@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.46 — 2026-12-20
+
+- Automatic tabs for every binder and tab (Jo: by years, months or folders below, or combined – on the personal page and in the template, not only for photos): in the rules "Automatische Register" with two levels – per year, per month, per folder below, per sender. Fundus makes the tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. In the tree they are marked ✱ and italic, first, newest years and months first; they are not renamed, moved or removed there – the rule is changed instead. Own tabs beside them as before. Date: when a photo was taken, else the file's date. Folders below: those below the folder in the rules (or the nearest above), else the folder a document lies in; documents right in the folder stay in the binder itself. A sender needs three documents. The app's filing, the cards' labels, "ablage:" and the counts show them like other tabs; filing by hand into one files into its binder.
+- Template: "Fotos" now with automatic tabs per year, the photo folders below; the photo ✱ choices of 1.2.7.30 are automatic tabs now (kept templates are read so). Fixed: binders of the template that may not be changed showed "Regeln" (1.2.7.44).
+
 ## 1.2.7.45 — 2026-12-20
 
 - A bar while the filing is worked out (Jo): in the progress card, where the other jobs of the server are shown, a row "Ablage wird berechnet" with binders and tabs done of all (reading the documents counts as the first step), in the app and on the page, folded and unfolded, with the line below saying what happens. The page also looks now and then whether a run has started (the filing is worked out when it is first needed, e.g. after a change in the settings). A run that stops without finishing (no sign of life for three minutes) no longer holds back a new one.

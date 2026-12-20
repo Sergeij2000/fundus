@@ -422,3 +422,9 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 /* folders never filed (1.2.7.41): admin (for everyone) and personal page (the user's own) */
 .fundus-bt-never, .fundus-bd-never { margin-top: 14px; max-width: 720px; }
 .fundus-bd-neverall { display: block; margin-top: 4px; }
+/* automatic tabs (1.2.7.46): made by Fundus – italic, marked ✱, not to be edited */
+.fundus-bd-autonode > .fundus-bd-line .fundus-bd-name { font-style: italic; background: transparent !important; border-color: transparent !important; }
+.fundus-bd-automark { color: #8a7a4a; flex: none; }
+.fundus-bd-auto-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fundus-bd-auto-row select:disabled { opacity: .45; }
+.fundus-bd-fold[hidden] { display: none !important; }

@@ -256,6 +256,39 @@
 			box.appendChild(field(t('Senders'), (r.senders || []).join('; '), o.template ? t('Company names or mail addresses (@domain.de), separated by ; – {own}: the company’s own addresses')
 				: t('Company names or mail addresses (@domain.de), separated by ;'), (v) => save({ senders: split(v) })));
 			box.appendChild(field(t('Folders'), (r.folders || []).join('; '), t('e.g. /House/Craftsmen'), (v) => save({ folders: split(v) }), false, true));
+			// automatic tabs (1.2.7.46, Jo: by years, months or folders below – for every binder): two levels, made and kept
+			// up to date by Fundus from the documents
+			if (n.depth < info.max) {
+				const aw = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-auto-field');
+				aw.appendChild(el('span', '', t('Automatic tabs')));
+				const row = el('div', 'fundus-bd-auto-row');
+				const kinds = [['year', t('per year')], ['month', t('per month')], ['folder', t('per folder below')], ['sender', t('per sender')]];
+				const cur = r.auto || [];
+				const pick = (val, none, skip, label) => {
+					const sel = el('select');
+					sel.setAttribute('aria-label', label);
+					[['', none]].concat(kinds.filter(([v]) => v !== skip)).forEach(([v, l]) => {
+						const op = el('option', '', l);
+						op.value = v;
+						sel.appendChild(op);
+					});
+					sel.value = val || '';
+					return sel;
+				};
+				const s1 = pick(cur[0], t('– none –'), '', t('Automatic tabs'));
+				const s2 = pick(cur[1], t('– nothing –'), cur[0] || '', t('Automatic tabs') + ' – ' + t('below'));
+				s2.disabled = !cur[0] || n.depth + 1 >= info.max;   // greyed: nothing above it, or no room below
+				const send = () => {
+					const a = s1.value ? [s1.value].concat(s2.value && s2.value !== s1.value && !s2.disabled ? [s2.value] : []) : [];
+					save({ auto: a });
+				};
+				s1.addEventListener('change', send);
+				s2.addEventListener('change', send);
+				row.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2);
+				aw.appendChild(row);
+				aw.appendChild(el('em', 'fundus-admin-hint', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')));
+				box.appendChild(aw);
+			}
 			// the years photos were taken (1.2.7.30): where photos belong, or a tab made per year
 			if ((r.years || []).length || r.media === 'images') {
 				box.appendChild(field(t('Years taken (photos)'), (r.years || []).join('; '), t('e.g. 2023; 2024 – the date in the photo, else the file’s'), (v) => save({ years: split(v) })));
@@ -320,12 +353,10 @@
 			if (o.stars) {
 				const sw = el('label', 'fundus-dr-field fundus-dr-wide');
 				sw.appendChild(el('span', '', t('Tabs from the user’s documents (✱)')));
-				const sel = el('select');
+				const sel = el('select', 'fundus-bd-starsel');
 				[['', t('– none –')], ['plates', t('one per number plate')], ['senders', t('one per sender')], ['shops', t('one per shop (invoices filed nowhere else)')],
-					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')],
-					// photos (1.2.7.30, Jo): by the folders they lie in, by the year they were taken, or both – the year above
-					['photofolders', t('one per photo folder')], ['photoyears', t('one per year the photos were taken')],
-					['photoyearfolders', t('one per year the photos were taken, their folders below each')]].forEach(([v, l]) => {
+					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')]].forEach(([v, l]) => {
+					// the photo ✱ of 1.2.7.30 are "Automatic tabs" since 1.2.7.46
 					const op = el('option', '', l);
 					op.value = v;
 					sel.appendChild(op);
@@ -374,7 +405,7 @@
 			return out;
 		};
 		/** How many levels a node with its tabs takes. */
-		const height = (id) => 1 + Math.max(0, ...info.nodes.filter((x) => x.parent === id).map((x) => height(x.id)));
+		const height = (id) => 1 + Math.max(0, ...info.nodes.filter((x) => x.parent === id && !x.auto).map((x) => height(x.id)));
 		const fitsInto = (n, target) => (target ? target.depth : 0) + height(n.id) <= info.max;
 		const fitsMerge = (n, target) => target.depth + height(n.id) - 1 <= info.max;
 
@@ -401,7 +432,7 @@
 				list.appendChild(r);
 				rows.push([r, b.textContent.toLowerCase()]);
 			}
-			info.nodes.filter((x) => !not.includes(x.id)).forEach((x) => {
+			info.nodes.filter((x) => !not.includes(x.id) && !x.auto).forEach((x) => {
 				const r = el('div', 'fundus-bd-mrow fundus-bd-d' + x.depth);
 				r.appendChild(el('span', 'fundus-bd-mpath', x.path));
 				const into = el('button', '', t('Into it'));
@@ -529,7 +560,17 @@
 			name.type = 'text';
 			name.value = n.name;
 			name.setAttribute('aria-label', n.depth === 1 ? t('Name of the filing binder') : t('Name of the tab'));
-			name.readOnly = !!n.fixed;
+			name.readOnly = !!n.fixed || !!n.auto;
+			if (n.auto) {
+				// an automatic tab (1.2.7.46): made by Fundus, changed in the rules of the binder above
+				item.classList.add('fundus-bd-autonode');
+				const up = info.nodes.find((x) => x.id === n.parent && !x.auto) || info.nodes.find((x) => x.id === n.parent);
+				let top = up;
+				while (top && top.auto) {
+					top = info.nodes.find((x) => x.id === top.parent);
+				}
+				name.title = t('Made by Fundus from the documents – changed in the rules of “{name}”', { name: top ? top.name : '' });
+			}
 			name.addEventListener('change', () => {
 				const v = name.value.trim();
 				if (v && v !== n.name) {
@@ -546,8 +587,11 @@
 			});
 			const rules = n.rules || {};
 			const ruled = ['words', 'senders', 'folders', 'types', 'years'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
-			fold.hidden = !!n.fixed;
+			fold.hidden = !!n.fixed || !!n.auto;
 			head.append(twist, name);
+			if (n.auto) {
+				name.before(el('span', 'fundus-bd-automark', '✱'));
+			}
 			if (o.show) {
 				// how many documents it holds; a tap shows them in Fundus
 				const count = el('button', 'fundus-bd-count', String(n.count || 0));
@@ -561,10 +605,10 @@
 				acts.appendChild(el('span', 'fundus-bd-star', '✱ ' + starName(n.star)));
 			}
 			// a binder without rules of its own holds what its tabs hold: "only by hand" only without tabs (1.2.7.4)
-			if (!ruled && !n.star && !nKids) {
+			if (!ruled && !n.star && !nKids && !n.auto) {
 				acts.appendChild(el('span', 'fundus-bd-norules', t('only by hand')));
 			}
-			if (n.depth < info.max) {
+			if (n.depth < info.max && !n.auto) {
 				const add = el('button', 'fundus-bd-addtab', t('+ Tab'));
 				add.type = 'button';
 				add.title = t('A new tab in “{name}”', { name: n.name });
@@ -578,7 +622,7 @@
 				acts.appendChild(add);
 			}
 			// "Move to …" (1.2.7.7, Jo): with all below it into another binder or tab, to the top, or merged
-			if (!n.fixed) {
+			if (!n.fixed && !n.auto) {
 				const mv = el('button', 'fundus-bd-move' + (moving === n.id ? ' fundus-bd-on2' : ''), '⇄');
 				mv.type = 'button';
 				mv.title = t('Move to …');
@@ -611,12 +655,12 @@
 					change({ op: 'del', id: n.id });
 				}
 			});
-			del.hidden = !!n.fixed;
+			del.hidden = !!n.fixed || !!n.auto;
 			acts.appendChild(del);
 			if (o.decorate) {
 				o.decorate(n, head);
 			}
-			if (fine && !n.fixed) {
+			if (fine && !n.fixed && !n.auto) {
 				// dragging on a Mac (1.2.7.7): the grip at the start of the row; dropped on another row: into or merged
 				const grip = el('span', 'fundus-bd-grip', '⠿');
 				grip.draggable = true;

@@ -27,9 +27,13 @@ use OCP\IL10N;
 class BinderService {
 	public const MAX_DEPTH = 5;
 	private const KINDS = ['words', 'senders', 'folders', 'types', 'years'];
+	/** Automatic tabs (1.2.7.46): a tab per year, month, folder below or sender – made from the documents as they come. */
+	public const AUTO = ['year', 'month', 'folder', 'sender'];
 
 	/** @var array<int,int> file id => the year a photo was taken (EXIF), else of the file (1.2.7.30; one request) */
 	private array $yearOf = [];
+	/** @var array<int,string> file id => "YYYY-MM" a photo was taken (1.2.7.46) */
+	private array $monthOf = [];
 	/** @var array<string,array> uid => the user's nodes (one request) */
 	private array $nodesOf = [];
 	/** @var array<string,array> word => term ids per token */
@@ -198,6 +202,15 @@ class BinderService {
 		$types = $this->types();
 		$c = $this->counts($uid);
 		$nodes = $this->tree($uid);
+		// the automatic tabs (1.2.7.46): shown in the tree, made by Fundus – not renamed, moved or removed there
+		$virt = [];
+		foreach ($this->allNodes($uid) as $v) {
+			if (!empty($v['auto'])) {
+				$virt[] = ['id' => $v['id'], 'parent' => $v['parent'], 'name' => $v['name'], 'depth' => $v['depth'],
+					'path' => implode(' › ', $v['path']), 'rules' => $v['rules'], 'auto' => $v['auto']];
+			}
+		}
+		$nodes = array_merge($virt, $nodes);
 		foreach ($nodes as &$n) {
 			$n['count'] = $c['counts'][$n['id']] ?? 0;
 		}
@@ -322,6 +335,14 @@ class BinderService {
 		$out['media'] = in_array($r['media'] ?? '', ['images', 'clips'], true) ? (string)$r['media'] : '';
 		// not what lies in these binders (ids; 1.2.7.1: the vehicles hold no insurance papers – those are in "Insurance")
 		$out['except'] = array_values(array_unique(array_filter(array_map('intval', is_array($r['except'] ?? null) ? $r['except'] : []))));
+		// automatic tabs (1.2.7.46, Jo: by years, months or folders below – for every binder, not only photos): two levels
+		$auto = [];
+		foreach (is_array($r['auto'] ?? null) ? $r['auto'] : [] as $a) {
+			if (in_array($a, self::AUTO, true) && !in_array($a, $auto, true) && count($auto) < 2) {
+				$auto[] = $a;
+			}
+		}
+		$out['auto'] = $auto;
 		return $out;
 	}
 
@@ -608,7 +629,7 @@ class BinderService {
 		} else {
 			$docs = [];
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'note')->from('fundus_docs')
+			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'note', 'mtime')->from('fundus_docs')
 				->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))
 				->andWhere($qb->expr()->orX(
 					$qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)),
@@ -629,7 +650,8 @@ class BinderService {
 			$c = $cls[$f] ?? ['', ''];
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
-				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/'), 'clip' => (string)($d['kind'] ?? '') === 'clip'];
+				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/'), 'clip' => (string)($d['kind'] ?? '') === 'clip',
+				'mtime' => (int)($d['mtime'] ?? 0)];
 		}
 		// never filed (1.2.7.41): what lies in these folders is left out – in no binder, not in the inbox
 		$never = $this->neverOf($uid);
@@ -993,6 +1015,7 @@ class BinderService {
 			}
 			$u = array_fill_keys($ids, true);
 			$sets = array_map(fn ($set) => array_intersect_key($set, $u), $kept['sets']);
+			$nodes = $this->allNodes($uid, true);   // the automatic tabs too (1.2.7.46): the card names the deepest
 		} else {
 			$u = $this->universe($uid, $ids, $paths);
 			$sets = $this->evaluate($nodes, $u, $hand);
@@ -1076,7 +1099,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid)]) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto1']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1091,8 +1114,9 @@ class BinderService {
 			if (is_array($hit) && ($hit['key'] ?? '') === $key && (int)($hit['made'] ?? 0) > time() - 6 * 3600) {
 				$sets = array_map($keys, $hit['sets']);
 				$inbox = $keys($hit['inbox']);
+				$virt = is_array($hit['virt'] ?? null) ? $hit['virt'] : [];
 				if ((int)$hit['at'] === $at && (int)$hit['n'] === $n) {
-					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
 				}
 				$new = $this->idsSince($uid, (int)$hit['at'], $kept ? 300 : 3000);
 				if ($new !== null) {
@@ -1104,7 +1128,12 @@ class BinderService {
 					$inbox = array_diff_key($inbox, $gone);
 					$u = array_filter($new === [] ? [] : $this->universe($uid, $new), fn ($d) => self::filable($d));
 					if ($u !== [] && $nodes !== []) {
-						foreach ($this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u))) as $id => $set) {
+						$fresh = $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)));
+						foreach ($fresh as $id => $set) {
+							$sets[$id] = ($sets[$id] ?? []) + $set;
+						}
+						// the new ones into their automatic tabs, new tabs where needed (a new year, folder …)
+						foreach ($this->autoTabs($nodes, $fresh, $u, $virt) as $id => $set) {
 							$sets[$id] = ($sets[$id] ?? []) + $set;
 						}
 					}
@@ -1129,8 +1158,8 @@ class BinderService {
 						}
 						$inbox = array_intersect_key($inbox, $there);
 					}
-					$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox);
-					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+					$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt);
+					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
 				}
 			}
 		} catch (\Throwable $e) {
@@ -1144,7 +1173,7 @@ class BinderService {
 		$bk = 'build-' . md5($uid);
 		try {
 			if ($stale !== null && $cache !== null && self::markOf($cache->get($bk)) !== null) {
-				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox'])];
+				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox']), 'virt' => is_array($stale['virt'] ?? null) ? $stale['virt'] : []];
 			}
 			$cache?->set($bk, ['t' => time(), 'done' => 0, 'total' => count($nodes) + 1], 600);
 		} catch (\Throwable $e) {
@@ -1167,6 +1196,10 @@ class BinderService {
 		};
 		$tick(0);
 		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand, $tick);
+		$virt = [];
+		foreach ($this->autoTabs($nodes, $sets, $u, $virt) as $id => $set) {
+			$sets[$id] = $set;
+		}
 		$all = [];
 		foreach ($sets as $set) {
 			$all += $set;
@@ -1177,19 +1210,177 @@ class BinderService {
 				$inbox[$f] = true;
 			}
 		}
-		$this->keepSets($cache, $ck, $key, $n, $at, time(), $sets, $inbox);
+		$this->keepSets($cache, $ck, $key, $n, $at, time(), $sets, $inbox, $virt);
 		try {
 			$cache?->set($bk, 0, 1);
 		} catch (\Throwable $e) {
 			// it runs out by itself
 		}
-		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
 	}
 
-	private function keepSets($cache, string $ck, string $key, int $n, int $at, int $made, array $sets, array $inbox): void {
+	// ------------------------------------------------------------------ automatic tabs (1.2.7.46)
+
+	/**
+	 * The automatic tabs of every node asking for them, among $u: their entries by new id, the tabs themselves added to
+	 * $virt (id => node: parent, name, depth, path, sort, auto). Ids are negative and stable – the same parent and value
+	 * give the same id, so the app keeps its place and new documents find their tab.
+	 * @param array<int,array<int,true>> $sets the real nodes' entries
+	 * @return array<int,array<int,true>>
+	 */
+	private function autoTabs(array $nodes, array $sets, array $u, array &$virt): array {
+		$out = [];
+		foreach ($nodes as $id => $n) {
+			$levels = $n['rules']['auto'] ?? [];
+			if ($levels === [] || $n['depth'] >= self::MAX_DEPTH) {
+				continue;
+			}
+			$mine = array_intersect_key($sets[$id] ?? [], $u);
+			if ($mine === []) {
+				continue;
+			}
+			// "folder below": below the folder in its rules or the nearest one above it; none: the folder a document lies in
+			$folders = [];
+			for ($m = $n, $g = 0; $m !== null && $folders === [] && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				$folders = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $m['rules']['folders'] ?? []);
+			}
+			$this->autoSplit($id, $n['path'], $n['depth'], $levels, 0, $mine, $u, $folders, $out, $virt);
+		}
+		return $out;
+	}
+
+	private function autoSplit(int $parent, array $path, int $depth, array $levels, int $li, array $set, array $u, array $folders, array &$out, array &$virt): void {
+		if ($li >= count($levels) || $depth >= self::MAX_DEPTH) {
+			return;
+		}
+		$kind = $levels[$li];
+		$dates = $kind === 'year' || $kind === 'month' ? $this->docDates($u, array_keys($set)) : [];
+		$groups = [];
+		foreach ($set as $f => $_) {
+			$d = $u[$f];
+			$k = null;
+			if ($kind === 'year' || $kind === 'month') {
+				$ym = $dates[$f] ?? '';
+				if ($ym === '') {
+					continue;
+				}
+				if ($kind === 'year') {
+					[$k, $name, $sort] = [substr($ym, 0, 4), substr($ym, 0, 4), -(int)substr($ym, 0, 4)];
+				} elseif ($li > 0 && $levels[$li - 1] === 'year') {
+					$mm = (int)substr($ym, 5, 2);
+					[$k, $name, $sort] = [sprintf('%02d', $mm), sprintf('%02d', $mm) . ' ' . $this->monthName($mm), -$mm];
+				} else {
+					[$k, $name, $sort] = [$ym, $ym, -(int)str_replace('-', '', $ym)];
+				}
+			} elseif ($kind === 'folder') {
+				$p = (string)$d['path'];
+				$low = mb_strtolower($p, 'UTF-8');
+				$seg = null;
+				foreach ($folders as $fo) {
+					if (str_starts_with($low, $fo . '/')) {
+						$rest = mb_substr($p, mb_strlen($fo, 'UTF-8') + 1, null, 'UTF-8');
+						$i = mb_strpos($rest, '/', 0, 'UTF-8');
+						$seg = $i === false ? null : mb_substr($rest, 0, $i, 'UTF-8');   // right in the folder: no tab
+						break;
+					}
+				}
+				if ($folders === []) {
+					$dir = dirname($p);
+					$seg = $dir === '/' || $dir === '.' ? null : basename($dir);
+				}
+				if ($seg === null || trim($seg) === '') {
+					continue;
+				}
+				[$k, $name, $sort] = [mb_strtolower($seg, 'UTF-8'), $seg, 0];
+			} else {
+				$who = trim((string)$d['sender']);
+				if ($who === '') {
+					continue;
+				}
+				[$k, $name, $sort] = [mb_strtolower($who, 'UTF-8'), $who, 0];
+			}
+			$groups[$k] ??= ['name' => $name, 'sort' => $sort, 'set' => []];
+			$groups[$k]['set'][$f] = true;
+		}
+		foreach ($groups as $k => $g) {
+			if ($kind === 'sender' && count($g['set']) < 3 && !isset($virt[self::autoId($parent, $kind, (string)$k)])) {
+				continue;   // a sender with one or two papers gets no tab of its own
+			}
+			$vid = self::autoId($parent, $kind, (string)$k);
+			$virt[$vid] ??= ['id' => $vid, 'parent' => $parent, 'name' => $g['name'], 'depth' => $depth + 1, 'path' => array_merge($path, [$g['name']]),
+				'sort' => $g['sort'], 'auto' => $kind, 'rules' => self::cleanRules([])];
+			$out[$vid] = ($out[$vid] ?? []) + $g['set'];
+			$this->autoSplit($vid, $virt[$vid]['path'], $depth + 1, $levels, $li + 1, $g['set'], $u, $folders, $out, $virt);
+		}
+	}
+
+	private function realOf(string $uid, int $id): int {
+		if ($id >= 0) {
+			return $id;
+		}
+		$virt = $this->placed($uid, true)['virt'] ?? [];
+		for ($g = 0; $id < 0 && isset($virt[$id]) && $g < 8; $g++) {
+			$id = (int)$virt[$id]['parent'];
+		}
+		return $id;
+	}
+
+	private static function autoId(int $parent, string $kind, string $key): int {
+		return -(1 + (crc32($parent . '|' . $kind . '|' . $key) & 0x3fffffff));
+	}
+
+	private function monthName(int $m): string {
+		$names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+		return $this->l->t($names[max(1, min(12, $m)) - 1]);
+	}
+
+	/** "YYYY-MM" of each entry: when a photo was taken, else the file's date. @return array<int,string> */
+	private function docDates(array $u, array $ids): array {
+		$out = [];
+		$photos = [];
+		foreach ($ids as $f) {
+			if (!empty($u[$f]['image'])) {
+				$photos[] = $f;
+			} elseif (($u[$f]['mtime'] ?? 0) > 0) {
+				$out[$f] = date('Y-m', (int)$u[$f]['mtime']);
+			}
+		}
+		if ($photos !== []) {
+			$this->photoYears($u, $photos);
+			foreach ($photos as $f) {
+				if (isset($this->monthOf[$f])) {
+					$out[$f] = $this->monthOf[$f];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The real nodes and the automatic tabs that hold something (from what is worked out; $kept: only when it is there
+	 * already), the automatic ones first, newest years and months first.
+	 * @return array<int,array>
+	 */
+	private function allNodes(string $uid, bool $kept = false): array {
+		$nodes = $this->nodes($uid);
+		$p = $nodes === [] ? null : $this->placed($uid, $kept);
+		$virt = $p['virt'] ?? [];
+		if ($virt === []) {
+			return $nodes;
+		}
+		$virt = array_filter($virt, fn ($v) => ($p['sets'][$v['id']] ?? []) !== []);
+		uasort($virt, fn ($a, $b) => [$a['sort'], self::nameKey($a['name'])] <=> [$b['sort'], self::nameKey($b['name'])]);
+		return $virt + $nodes;
+	}
+
+	private static function nameKey(string $s): string {
+		return mb_strtolower($s, 'UTF-8');
+	}
+
+	private function keepSets($cache, string $ck, string $key, int $n, int $at, int $made, array $sets, array $inbox, array $virt = []): void {
 		try {
 			$cache?->set($ck, ['key' => $key, 'n' => $n, 'at' => $at, 'made' => $made, 'sets' => array_map(fn ($x) => implode(',', array_keys($x)), $sets),
-				'inbox' => implode(',', array_keys($inbox)), 'known' => $n], 6 * 3600);
+				'inbox' => implode(',', array_keys($inbox)), 'known' => $n, 'virt' => $virt], 6 * 3600);
 		} catch (\Throwable $e) {
 			// without the cache
 		}
@@ -1246,12 +1437,12 @@ class BinderService {
 	 */
 	public function docsIn(string $uid, string $ref, bool $loose = false): ?array {
 		$ref = trim($ref);
-		$nodes = $this->nodes($uid);
 		$key = mb_strtolower($ref, 'UTF-8');
 		if (in_array($key, ['eingang', 'inbox'], true)) {
 			return $this->placed($uid)['inbox'];
 		}
-		$id = preg_match('/^#(\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
+		$nodes = $this->allNodes($uid);   // with the automatic tabs (1.2.7.46: negative ids)
+		$id = preg_match('/^#(-?\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
 		if ($id === null) {
 			return null;
 		}
@@ -1273,13 +1464,18 @@ class BinderService {
 	 * @return array{path:list<array{id:int,name:string}>,kids:list<array{id:int,name:string,count:int,tabs:bool}>,count:int,loose:int,inbox:int|null}
 	 */
 	public function browse(string $uid, int $id, bool $quick = false): array {
-		$nodes = $this->nodes($uid);
+		if ($quick) {
+			// the names alone, without counting (1.2.7.13): shown at once, the numbers follow; the automatic tabs when
+			// they are worked out already (1.2.7.46)
+			$nodes = $this->allNodes($uid, true);
+			if ($id !== 0 && !isset($nodes[$id])) {
+				throw new \InvalidArgumentException('id');
+			}
+			return $this->browseQuick($nodes, $id);
+		}
+		$nodes = $this->allNodes($uid);
 		if ($id !== 0 && !isset($nodes[$id])) {
 			throw new \InvalidArgumentException('id');
-		}
-		if ($quick) {
-			// the names alone, without counting (1.2.7.13): shown at once, the numbers follow
-			return $this->browseQuick($nodes, $id);
 		}
 		$c = $this->counts($uid);
 		$path = [];
@@ -1587,8 +1783,10 @@ class BinderService {
 				if (is_resource($c)) {
 					$c = stream_get_contents($c, 4000);
 				}
-				$y = preg_match('/Aufnahme ((?:19|20)\d\d)-/', mb_substr((string)$c, 0, 4000, 'UTF-8'), $m) ? (int)$m[1] : (int)date('Y', max(0, (int)$row['mtime']));
+				$taken = preg_match('/Aufnahme ((?:19|20)\d\d)-(\d\d)/', mb_substr((string)$c, 0, 4000, 'UTF-8'), $m);
+				$y = $taken ? (int)$m[1] : (int)date('Y', max(0, (int)$row['mtime']));
 				$this->yearOf[(int)$row['file_id']] = $y;
+				$this->monthOf[(int)$row['file_id']] = $taken ? $m[1] . '-' . $m[2] : date('Y-m', max(0, (int)$row['mtime']));
 			}
 			$r->closeCursor();
 		}
@@ -2408,6 +2606,9 @@ class BinderService {
 	 * of a place it stood in by its rules: marked as out; put there by hand only: the mark goes.
 	 */
 	public function place(string $uid, int $id, int $binder, bool $on, int $from = 0): array {
+		// an automatic tab (1.2.7.46) is filled by Fundus: by hand it stands for the binder it belongs to
+		$binder = $this->realOf($uid, $binder);
+		$from = $this->realOf($uid, $from);
 		$path = $this->seen($uid, $id);
 		$this->own($uid, $binder);
 		if ($from !== 0 && $from !== $binder) {
