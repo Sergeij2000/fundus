@@ -1581,7 +1581,8 @@
         "per sender": "je Absender",
         "Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.": "Fundus macht diese Register aus den Dokumenten und hält sie aktuell: Ein neues Jahr, ein neuer Monat oder Ordner bekommt sein Register von selbst. Datum: bei Fotos das Aufnahmedatum, sonst das Datum der Datei. Unterordner: die unter dem Ordner in den Regeln (oder darüber), sonst der Ordner, in dem ein Dokument liegt. Ein Absender braucht drei Dokumente.",
         "Made by Fundus from the documents – changed in the rules of “{name}”": "Von Fundus aus den Dokumenten gemacht – zu ändern in den Regeln von „{name}“",
-        "An automatic tab: Fundus fills it itself.": "Ein automatisches Register: Fundus füllt es selbst."
+        "An automatic tab: Fundus fills it itself.": "Ein automatisches Register: Fundus füllt es selbst.",
+        "Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.": "Fundus macht diese Register aus den Dokumenten und hält sie aktuell: Ein neues Jahr, ein neuer Monat oder Ordner bekommt sein Register von selbst. Datum: bei Fotos das Aufnahmedatum, sonst ein Datum im Dateinamen (20220109, 9.1.2022, 9. Januar 2022 …), sonst das Datum der Datei. Unterordner: die unter dem Ordner in den Regeln (oder darüber), sonst der Ordner, in dem ein Dokument liegt. Ein Absender braucht drei Dokumente."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

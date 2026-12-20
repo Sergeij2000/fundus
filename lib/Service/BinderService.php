@@ -340,7 +340,7 @@ class BinderService {
 		// automatic tabs (1.2.7.46, Jo: by years, months or folders below – for every binder, not only photos): two levels
 		$auto = [];
 		foreach (is_array($r['auto'] ?? null) ? $r['auto'] : [] as $a) {
-			if (in_array($a, self::AUTO, true) && !in_array($a, $auto, true) && count($auto) < 2) {
+			if (in_array($a, self::AUTO, true) && !in_array($a, $auto, true) && count($auto) < 3) {   // three levels (1.2.7.49)
 				$auto[] = $a;
 			}
 		}
@@ -1101,7 +1101,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto3']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto4']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1371,28 +1371,65 @@ class BinderService {
 		return $out;
 	}
 
+	/** Month names, German and English, full and short ("Januar", "Jan", "January", "März", "Mrz", "Mar" …). */
+	private const MONTHS = ['jan' => 1, 'januar' => 1, 'january' => 1, 'jänner' => 1, 'feb' => 2, 'februar' => 2, 'february' => 2, 'mär' => 3, 'mrz' => 3, 'mar' => 3,
+		'märz' => 3, 'maerz' => 3, 'march' => 3, 'apr' => 4, 'april' => 4, 'mai' => 5, 'may' => 5, 'jun' => 6, 'juni' => 6, 'june' => 6, 'jul' => 7, 'juli' => 7,
+		'july' => 7, 'aug' => 8, 'august' => 8, 'sep' => 9, 'sept' => 9, 'september' => 9, 'okt' => 10, 'oct' => 10, 'oktober' => 10, 'october' => 10,
+		'nov' => 11, 'november' => 11, 'dez' => 12, 'dec' => 12, 'dezember' => 12, 'december' => 12];
+
 	/**
-	 * A date in a file's name: "20220109", "2022-01-09", "2022_01_09", "202201060300" (with the time), "2022-01" – the
-	 * first one that is a real day, not in the future. @return ?string "YYYY-MM"
+	 * A date in a file's name (1.2.7.48, 1.2.7.49): year first "20220109", "2022-01-09", "2022_01_09", "202201060300"
+	 * (with the time), "2022-01"; day first "9.1.2022", "09.01.2022", "09-01-2022", "09_01_2022", "09 01 2022",
+	 * "09.01.22"; with the month's name "9. Januar 2022", "09 Jan 2022", "Januar 2022", "Jan-2022". Only real days, not
+	 * in the future; the first one in the name counts. @return ?string "YYYY-MM"
 	 */
 	public static function nameDate(string $path): ?string {
 		$name = basename($path);
 		$max = (int)date('Y') + 1;
-		$found = null;
-		// with the day: separated or not; a run of digits may go on (the time)
-		if (preg_match_all('/(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])/', $name, $m, PREG_SET_ORDER)) {
+		$found = [];   // offset => "YYYY-MM"
+		$ok = function (int $y, int $mo, int $d = 1) use ($max): bool {
+			return $y >= 1900 && $y <= $max && checkdate($mo, $d, $y);
+		};
+		$year2 = fn (string $y): int => strlen($y) === 2 ? ((int)$y + 2000 <= $max ? 2000 + (int)$y : 1900 + (int)$y) : (int)$y;
+		// year first, with the day: separated or not; a run of digits may go on (the time)
+		if (preg_match_all('/(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])/', $name, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 			foreach ($m as $x) {
-				if ((int)$x[1] <= $max && checkdate((int)$x[3], (int)$x[4], (int)$x[1])) {
-					$found = $x[1] . '-' . $x[3];
-					break;
+				if ($ok((int)$x[1][0], (int)$x[3][0], (int)$x[4][0])) {
+					$found[$x[0][1]] = $x[1][0] . '-' . $x[3][0];
+				}
+			}
+		}
+		// day first: one or two digits each, the same mark between them, the year with four or two digits
+		if (preg_match_all('/(?<!\d)(?<!\d[._ -])(0?[1-9]|[12]\d|3[01])([._ -])(0?[1-9]|1[0-2])\2((?:19|20)\d\d|\d\d)(?!\d)(?![._-]\d)/u', strtr($name, ['_' => '-']), $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+			foreach ($m as $x) {
+				$y = $year2($x[4][0]);
+				if ($ok($y, (int)$x[3][0], (int)$x[1][0])) {
+					$found[$x[0][1]] ??= sprintf('%04d-%02d', $y, (int)$x[3][0]);
+				}
+			}
+		}
+		// the month's name, a day before it or not, the year after it
+		if (preg_match_all('/(?<![\p{L}\d])(?:(0?[1-9]|[12]\d|3[01])\.?[\s._-]*)?(\p{L}{3,9})\.?[\s._-]*((?:19|20)\d\d)(?!\d)/u', $name, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+			foreach ($m as $x) {
+				$mo = self::MONTHS[mb_strtolower($x[2][0], 'UTF-8')] ?? 0;
+				if ($mo > 0 && $ok((int)$x[3][0], $mo, $x[1][0] !== '' ? (int)$x[1][0] : 1)) {
+					$found[$x[0][1]] ??= sprintf('%04d-%02d', (int)$x[3][0], $mo);
 				}
 			}
 		}
 		// year and month only, separated ("2022-01"), not followed by more digits
-		if ($found === null && preg_match('/(?<!\d)((?:19|20)\d\d)[-_.](0[1-9]|1[0-2])(?![\d])/', $name, $x) && (int)$x[1] <= $max) {
-			$found = $x[1] . '-' . $x[2];
+		if (preg_match_all('/(?<!\d)((?:19|20)\d\d)[-_.](0[1-9]|1[0-2])(?!\d)/', $name, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+			foreach ($m as $x) {
+				if ($ok((int)$x[1][0], (int)$x[2][0])) {
+					$found[$x[0][1]] ??= $x[1][0] . '-' . $x[2][0];
+				}
+			}
 		}
-		return $found;
+		if ($found === []) {
+			return null;
+		}
+		ksort($found);
+		return reset($found);
 	}
 
 	/**

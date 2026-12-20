@@ -266,7 +266,7 @@
 				const pick = (val, none, skip, label) => {
 					const sel = el('select');
 					sel.setAttribute('aria-label', label);
-					[['', none]].concat(kinds.filter(([v]) => v !== skip)).forEach(([v, l]) => {
+					[['', none]].concat(kinds.filter(([v]) => !skip.includes(v))).forEach(([v, l]) => {
 						const op = el('option', '', l);
 						op.value = v;
 						sel.appendChild(op);
@@ -274,18 +274,25 @@
 					sel.value = val || '';
 					return sel;
 				};
-				const s1 = pick(cur[0], t('– none –'), '', t('Automatic tabs'));
-				const s2 = pick(cur[1], t('– nothing –'), cur[0] || '', t('Automatic tabs') + ' – ' + t('below'));
+				// three levels at most (1.2.7.49) – as deep as a binder may go (five levels)
+				const s1 = pick(cur[0], t('– none –'), [], t('Automatic tabs'));
+				const s2 = pick(cur[1], t('– nothing –'), [cur[0]], t('Automatic tabs') + ' – ' + t('below'));
+				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]], t('Automatic tabs') + ' – ' + t('below') + ' 2');
 				s2.disabled = !cur[0] || n.depth + 1 >= info.max;   // greyed: nothing above it, or no room below
+				s3.disabled = !cur[1] || s2.disabled || n.depth + 2 >= info.max;
 				const send = () => {
-					const a = s1.value ? [s1.value].concat(s2.value && s2.value !== s1.value && !s2.disabled ? [s2.value] : []) : [];
+					const a = [];
+					[s1, s2, s3].forEach((x) => {
+						if (x.value && !x.disabled && !a.includes(x.value) && a.length === [s1, s2, s3].indexOf(x)) {
+							a.push(x.value);
+						}
+					});
 					save({ auto: a });
 				};
-				s1.addEventListener('change', send);
-				s2.addEventListener('change', send);
-				row.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2);
+				[s1, s2, s3].forEach((x) => x.addEventListener('change', send));
+				row.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2, el('span', 'fundus-bd-auto-below', t('below')), s3);
 				aw.appendChild(row);
-				aw.appendChild(el('em', 'fundus-admin-hint', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')));
+				aw.appendChild(el('em', 'fundus-admin-hint', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')));
 				box.appendChild(aw);
 			}
 			// the years photos were taken (1.2.7.30): where photos belong, or a tab made per year
