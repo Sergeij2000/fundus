@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.36 — 2026-12-20
+
+- "Start from …" (Private person / Company) on a changed template (Jo): the question says that the rules and binders adopted from the AI and the AI's outcome for the filing go too, while the document types stay; "Save the present template as a file first" is offered, ticked – the copy is fetched in full before anything is reset. After the reset the AI section shows no outcome and no "last on" for the filing any more; the document types' part stays.
+- The template's file (export and the copy) has the time in its name: fundus-ablage-vorlage-2026-12-20_15-48.json (Jo).
+
 ## 1.2.7.35 — 2026-12-20
 
 - The line with "Filing ›" (or "←" and the way) stays below the search bar while the list scrolls – now in the ordinary list too, not only inside the filing; app in one and two columns and the Nextcloud page (Jo: it scrolled away in two columns – 1.2.7.14 had made it stick only inside the filing).

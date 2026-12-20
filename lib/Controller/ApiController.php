@@ -849,6 +849,9 @@ class ApiController extends Controller {
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
 				$this->request->getParams());
+			if ($op === 'reset') {
+				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateReset();   // 1.2.7.36: its AI outcome is gone with it
+			}
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
@@ -925,7 +928,7 @@ class ApiController extends Controller {
 	public function exportAi(): \OCP\AppFramework\Http\Response {
 		$data = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'));
 		return new \OCP\AppFramework\Http\DataDownloadResponse((string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-			'fundus-ablage-vorlage-' . date('Y-m-d') . '.json', 'application/json');
+			'fundus-ablage-vorlage-' . date('Y-m-d_H-i') . '.json', 'application/json');
 	}
 
 	/** Such a file back in: it replaces the template. */

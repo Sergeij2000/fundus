@@ -1023,6 +1023,27 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		return $r;
 	}
 
+	/**
+	 * The template was reset to a built-in one (1.2.7.36, Jo): the AI's outcome for the filing belongs to the template
+	 * that is gone – rows, proposals, new places and when it was evaluated are dropped; the document types' part stays
+	 * (their list is not touched by the reset).
+	 */
+	public function templateReset(): void {
+		$r = $this->run();
+		if ($r === null) {
+			return;
+		}
+		foreach (['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces', 'bindersAt'] as $k) {
+			unset($r[$k]);
+		}
+		$r['rows'] = null;
+		$r['labels'] = [];
+		$r['proposals'] = [];
+		$r['steps'] = array_values(array_filter($r['steps'], fn ($s) => in_array($s['kind'] ?? '', ['types', 'typesynth'], true)));
+		$r['at'] = min((int)$r['at'], count($r['steps']));
+		$this->keep(($r['typeRows'] ?? null) === null ? null : $r);
+	}
+
 	public function discard(): void {
 		$this->keep(null);
 		$this->config->deleteAppValue('fundus', self::BEFORE);

@@ -967,7 +967,7 @@
 			const p = el('p', 'fundus-admin-row fundus-admin-btns');
 			const ex = el('a', 'button', t('Export the template'));
 			ex.href = url('ai/export');
-			ex.setAttribute('download', 'fundus-ablage-vorlage-' + new Date().toISOString().slice(0, 10) + '.json');
+			ex.setAttribute('download', window.FundusTemplateFileName());
 			const file = el('input');
 			file.type = 'file';
 			file.accept = 'application/json,.json';
@@ -1017,6 +1017,11 @@
 		};
 		window.addEventListener('fundus-template-changed', async () => {
 			await loadTops();
+			try {
+				run = (await call('ai', null)).run;   // a reset drops the filing part of the AI's outcome (1.2.7.36)
+			} catch (e) {
+				// as it was
+			}
 			draw();
 		});
 		// the section folded like the document types (1.2.7.19); open by itself while a run is there to look at

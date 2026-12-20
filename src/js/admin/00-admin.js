@@ -5,6 +5,12 @@
  */
 (function () {
 	'use strict';
+	/** The template's file name, with the day and the time (1.2.7.36, Jo): fundus-ablage-vorlage-2026-12-20_15-48.json */
+	window.FundusTemplateFileName = () => {
+		const d = new Date();
+		const z = (n) => String(n).padStart(2, '0');
+		return 'fundus-ablage-vorlage-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
+	};
 	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
@@ -542,17 +548,44 @@
 				return;
 			}
 			const name = base === 'company' ? t('Company') : t('Private person');
-			if (info && info.nodes.length && !(await window.FundusAsk({
-				title: t('Use the template “{name}”?', { name }),
-				text: t('Your changes to the present template are lost. The users’ own filing binders stay as they are.'),
-				ok: t('Replace template'),
-				cancel: t('Cancel'),
-				danger: true,
-			})).ok) {
-				return;
+			if (info && info.nodes.length) {
+				// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
+				const a = await window.FundusAsk({
+					title: t('Use the template “{name}”?', { name }),
+					text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
+					check: { label: t('Save the present template as a file first'), checked: true },
+					ok: t('Replace template'),
+					cancel: t('Cancel'),
+					danger: true,
+				});
+				if (!a.ok) {
+					return;
+				}
+				if (a.checked) {
+					msg.textContent = t('Saving a copy …');
+					try {
+						// fetched in full before the reset: a plain link would be read only after it
+						const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
+						if (!r.ok) {
+							throw new Error(String(r.status));
+						}
+						const blob = await r.blob();
+						const link = document.createElement('a');
+						link.href = URL.createObjectURL(blob);
+						link.download = window.FundusTemplateFileName();
+						document.body.appendChild(link);
+						link.click();
+						link.remove();
+						setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+					} catch (e) {
+						msg.textContent = t('The copy could not be saved – nothing was reset.');
+						return;
+					}
+				}
 			}
 			editor.change({ op: 'reset', base }, () => {
 				msg.textContent = t('Template: “{name}”', { name });
+				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
 			});
 		});
 		own.addEventListener('change', () => editor.change({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }));
