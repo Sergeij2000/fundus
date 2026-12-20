@@ -357,3 +357,6 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-new { color: #3b7d2f; }
 #fundus-admin .fundus-ai-gone { color: #a8382f; }
 #fundus-admin .fundus-ai-chev svg { width: 16px; height: 16px; vertical-align: -3px; }
+/* the two parts of the outcome (1.2.7.22): document types, then the filing */
+#fundus-admin .fundus-ai-parth { margin: 16px 0 2px; font-size: 1.05em; font-weight: bold; }
+#fundus-admin .fundus-ai-newtag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 9px; font-size: .85em; background: rgba(224, 161, 0, .18); color: #7a5600; }

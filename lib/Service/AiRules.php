@@ -65,7 +65,8 @@ class AiRules {
 		return ['started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
-			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null];
+			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
+			'scope' => $r['scope'] ?? 'binders', 'typeRows' => $r['typeRows'] ?? null, 'typeAdopted' => $r['typeAdopted'] ?? []];
 	}
 
 	private function template(): array {
@@ -115,7 +116,12 @@ class AiRules {
 	}
 
 	/** A new run: the samples chosen, nothing asked yet. */
-	public function start(string $uid): array {
+	/**
+	 * A new run. $scope (1.2.7.22, Jo): 'both' – document types and filing rules; 'types' or 'binders' – that part
+	 * evaluated anew, the other part's outcome of the run before kept.
+	 */
+	public function start(string $uid, string $scope = 'both'): array {
+		$scope = in_array($scope, ['both', 'types', 'binders'], true) ? $scope : 'both';
 		$s = $this->ai->settings();
 		if (!$s['on']) {
 			throw new \InvalidArgumentException('off');
@@ -131,13 +137,21 @@ class AiRules {
 			return array_slice($ids, 0, max(0, $k));
 		};
 		$steps = [];
-		$inbox = $pick($ev['inbox'], max(10, (int)round($n * 1.2)));
+		$docs = 0;
+		if ($scope !== 'binders') {
+			// the document types first (1.2.7.22): the filing's rules ask for them
+			foreach ($this->typeSteps($ev['u'], $skipDocs, $n) as $tst) {
+				$steps[] = $tst;
+				$docs += count($tst['docs'] ?? []);
+			}
+		}
+		$inbox = $scope === 'types' ? [] : $pick($ev['inbox'], max(10, (int)round($n * 1.2)));
 		if ($inbox !== []) {
 			$steps[] = ['kind' => 'inbox', 'key' => '', 'name' => 'Inbox', 'docs' => $inbox];
 		}
-		$tops = array_values(array_filter($ev['nodes'], fn ($x) => $x['parent'] === '' && !isset($skipKeys[$x['key']])));
+		$tops = $scope === 'types' ? [] : array_values(array_filter($ev['nodes'], fn ($x) => $x['parent'] === '' && !isset($skipKeys[$x['key']])));
 		usort($tops, fn ($a, $b) => BinderService::nameCmp($a['name'], $b['name']));
-		$docs = count($inbox);
+		$docs += count($inbox);
 		foreach ($tops as $top) {
 			$k = $top['key'];
 			$tabs = array_values(array_filter(array_keys($ev['nodes']), fn ($x) => $this->below($ev['nodes'], $x, $k)));
@@ -169,7 +183,19 @@ class AiRules {
 		}
 		$r = ['started' => time(), 'uid' => $uid, 'model' => ($s['model'] !== '' ? $s['model'] : $s['modelDefault']), 'host' => $this->ai->host(),
 			'steps' => $steps, 'at' => 0, 'docs' => $docs, 'chars' => $docs * $s['chars'], 'labels' => [], 'proposals' => [],
-			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => []];
+			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => [], 'scope' => $scope,
+			'typeLabels' => [], 'typeCues' => [], 'typeProposals' => [], 'newTypes' => [], 'typeRows' => null];
+		// the other part's outcome of the run before stays (one part evaluated anew)
+		$prev = $this->run();
+		if ($prev !== null && $scope !== 'both') {
+			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how']
+				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues'];
+			foreach ($keepKeys as $k) {
+				if (array_key_exists($k, $prev)) {
+					$r[$k] = $prev[$k];
+				}
+			}
+		}
 		$this->keep($r);
 		return $this->summary($r);
 	}
@@ -197,6 +223,9 @@ class AiRules {
 					}
 				}
 			}
+		}
+		if ($st['kind'] === 'types' || $st['kind'] === 'typesynth') {
+			return $this->typeStep($r, $st);
 		}
 		[$system, $user] = $this->prompt($t['nodes'], $st, $ids, (array)($r['how'] ?? []));
 		try {
@@ -345,6 +374,14 @@ class AiRules {
 			throw new \InvalidArgumentException('no run');
 		}
 		@set_time_limit(900);
+		$scope = $r['scope'] ?? 'binders';
+		if ($scope !== 'binders') {
+			$r = $this->finishTypes($r);
+		}
+		if ($scope === 'types') {
+			$this->keep($r);
+			return $this->summary($r);
+		}
 		$t = $this->template();
 		$old = $this->binders->templateEval($r['uid'], $t['nodes']);
 		$new = $this->binders->templateEval($r['uid'], $this->applied($t['nodes'], $r['proposals'], array_keys($r['proposals'])), $old['u']);
@@ -444,17 +481,282 @@ class AiRules {
 	}
 
 	/** The chosen rows into the template. */
-	public function adopt(array $keys): array {
+	public function adopt(array $keys, array $typeKeys = []): array {
 		$r = $this->run();
 		if ($r === null) {
 			throw new \InvalidArgumentException('no run');
 		}
-		$t = $this->template();
 		$keys = array_values(array_filter(array_map('strval', $keys), fn ($k) => isset($r['proposals'][$k])));
-		BinderTemplate::save($this->config, $t['base'], $this->applied($t['nodes'], $r['proposals'], $keys));
-		$r['adopted'] = array_values(array_unique(array_merge($r['adopted'] ?? [], $keys)));
+		if ($keys !== []) {
+			$t = $this->template();
+			BinderTemplate::save($this->config, $t['base'], $this->applied($t['nodes'], $r['proposals'], $keys));
+			$r['adopted'] = array_values(array_unique(array_merge($r['adopted'] ?? [], $keys)));
+		}
+		// the document types (1.2.7.22): into the list of types – every document is then recognised anew in the background
+		$typeKeys = array_values(array_filter(array_map('strval', $typeKeys), fn ($k) => isset($r['typeProposals'][$k]) || isset($r['newTypes'][$k])));
+		if ($typeKeys !== []) {
+			$list = $this->typesApplied(DocRules::current()['types'], $r, $typeKeys, true);
+			\OCP\Server::get(DocRules::class)->save(['types' => $list]);
+			$r['typeAdopted'] = array_values(array_unique(array_merge($r['typeAdopted'] ?? [], $typeKeys)));
+		}
 		$this->keep($r);
-		return ($this->summary($r) ?? []) + ['count' => count($keys)];
+		return ($this->summary($r) ?? []) + ['count' => count($keys) + count($typeKeys), 'typesChanged' => $typeKeys !== []];
+	}
+
+	// ------------------------------------------------------------------ document types (1.2.7.22)
+
+	/**
+	 * The questions about the document types: samples of what each type holds today and of what has none, in parts of
+	 * 30 papers, then one question that writes the types' words from what the AI saw.
+	 * @return list<array>
+	 */
+	private function typeSteps(array $u, array $skipDocs, int $n): array {
+		$ids = array_keys(array_filter($u, fn ($d) => empty($d['image']) && empty($d['clip']) && ($d['kind'] ?? '') !== 'code'));
+		$ids = array_values(array_diff($ids, array_keys($skipDocs)));
+		$byType = [];
+		foreach ($u as $f => $d) {
+			if (in_array($f, $ids, true)) {
+				$byType[(string)$d['doctype']][] = $f;
+			}
+		}
+		$chosen = [];
+		$per = max(3, intdiv($n, 3));
+		foreach (DocRules::current()['types'] as $e) {
+			if (!empty($e['off'])) {
+				continue;
+			}
+			$list = $byType[$e['id']] ?? [];
+			shuffle($list);
+			array_push($chosen, ...array_slice($list, 0, $per));
+		}
+		$none = $byType[''] ?? [];
+		shuffle($none);
+		array_push($chosen, ...array_slice($none, 0, max(10, $n)));
+		$chosen = array_values(array_unique($chosen));
+		$steps = [];
+		foreach (array_chunk($chosen, 30) as $i => $part) {
+			$steps[] = ['kind' => 'types', 'key' => '', 'name' => 'Types', 'part' => $i + 1, 'docs' => $part];
+		}
+		if ($steps !== []) {
+			$steps[] = ['kind' => 'typesynth', 'key' => '', 'name' => 'Types', 'docs' => []];
+		}
+		return $steps;
+	}
+
+	/** The types as the AI is told them: id, name, the words added to it, built in or own. */
+	private function typeList(): array {
+		$out = [];
+		$builtin = DocRules::builtinTypes();
+		$rules = DocRules::current();
+		foreach ($rules['types'] as $e) {
+			if (!empty($e['off'])) {
+				continue;
+			}
+			$label = DocRules::label($rules, 'types', $e['id']);
+			$out[] = ['id' => $e['id'], 'name' => $label[1] ? $label[0] : $this->binders->tr($label[0]), 'builtIn' => isset($builtin[$e['id']]),
+				'words' => array_values(array_diff($e['words'], $builtin[$e['id']][1] ?? []))];
+		}
+		return $out;
+	}
+
+	private function typeStep(array $r, array $st): array {
+		$types = $this->typeList();
+		$ids = array_column($types, 'id');
+		$system = "You act as a careful person who sorts incoming paper documents by what kind of paper they are – invoice, contract, insurance policy, bank statement, payslip, notice from an authority, letter … (\"Fundus\", a Nextcloud app; the documents are mostly German). You glance at the head of the first page – the letterhead, the subject line (\"Betreff\"), the title – and say what kind of paper it is, as a person would at once. Then you name the cue that told you: the word or words of the head that made it clear (\"Beitragsrechnung\", \"Kontoauszug\", \"Bescheid über\").\n"
+			. "How the recognition works: each kind has words; they are looked for in the file name, the title and the beginning of the first page, case-insensitive; words of 5 letters or more also as the start of a longer word. Built-in kinds also have fixed patterns of their own that cannot be removed – only words can be added to them. A kind is chosen when its words stand in the file name or title, or at least twice in the head (one word twice or two of its words) – so give a kind several words that such papers share. A word that also stands in other kinds of papers' heads makes wrong decisions.\n"
+			. "Answer with JSON only, no other text.";
+		if ($st['kind'] === 'types') {
+			$user = "The kinds of paper (id, name, added words):\n" . json_encode($types, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+				. "\n\nFor each paper: which kind it is (one id of the list, or \"none\" when no kind fits), what you would call it in two or three words when it is \"none\", and the cue from its head.\n"
+				. "Answer: {\"labels\":[{\"id\":123,\"type\":\"invoice\",\"name\":\"Rechnung\",\"cue\":\"Beitragsrechnung\"}]}\n\nPapers:\n"
+				. json_encode($this->docPayload($st['docs']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		} else {
+			// what the AI said, against what Fundus recognises today: per kind the papers it agreed and disagreed on
+			$cls = $this->store->classesOf(array_map('intval', array_keys($r['typeLabels'])));
+			$names = array_column($this->store->docs(array_map('intval', array_keys($r['typeLabels']))), 'name', 'file_id');
+			$seen = [];
+			foreach ($r['typeLabels'] as $f => $ai) {
+				$fundus = (string)(($cls[(int)$f] ?? [''])[0]);
+				$row = ['paper' => (string)($names[(int)$f] ?? $f), 'fundusSays' => $fundus === '' ? 'none' : $fundus, 'youSaid' => $ai === '' ? 'none' : $ai,
+					'cue' => (string)($r['typeCues'][$f] ?? '')];
+				$key = $ai !== '' ? $ai : ($fundus !== '' ? $fundus : 'none');
+				if (count($seen[$key] ?? []) < 40) {
+					$seen[$key][] = $row;
+				}
+				if ($fundus !== '' && $fundus !== $ai && count($seen[$fundus] ?? []) < 40) {
+					$seen[$fundus][] = $row;
+				}
+			}
+			$user = "The kinds of paper (id, name, added words):\n" . json_encode($types, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+				. "\n\nWhat you said of sampled papers against what the recognition says today, by kind:\n" . json_encode($seen, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+				. "\n\n1. For each kind whose recognition should change: words to add (from the cues – words only this kind of paper has in its head) and added words to remove (only from its added words; they catch wrong papers). Leave out kinds that need no change."
+				. "\n2. New kinds only where several papers you called \"none\" share a kind no listed one fits (at most 5), each with a German name and its words."
+				. "\n3. A short reason each, in German, in plain words."
+				. "\nAnswer: {\"types\":{\"invoice\":{\"add\":[],\"remove\":[],\"reason\":\"…\"}},\"newTypes\":[{\"name\":\"Depotauszug\",\"words\":[],\"reason\":\"…\"}]}";
+		}
+		try {
+			$a = $this->ai->ask($system, $user, 12000);
+			$r['usage']['in'] += $a['in'];
+			$r['usage']['out'] += $a['out'];
+			$j = AiService::json($a['text']);
+			if ($j === null) {
+				throw new \RuntimeException('no JSON in the answer');
+			}
+			if ($st['kind'] === 'types') {
+				foreach ((array)($j['labels'] ?? []) as $l) {
+					$f = (int)($l['id'] ?? 0);
+					if ($f > 0 && in_array($f, $st['docs'], true)) {
+						$ty = (string)($l['type'] ?? '');
+						$r['typeLabels'][(string)$f] = in_array($ty, $ids, true) ? $ty : '';
+						$r['typeCues'][(string)$f] = mb_substr(trim((string)($l['cue'] ?? '') . (($l['type'] ?? '') === 'none' && ($l['name'] ?? '') !== '' ? ' (' . $l['name'] . ')' : '')), 0, 120, 'UTF-8');
+					}
+				}
+			} else {
+				$clean = fn ($list) => array_values(array_unique(array_filter(array_map(fn ($w) => mb_substr(mb_strtolower(trim((string)$w), 'UTF-8'), 0, 80, 'UTF-8'), (array)$list))));
+				foreach ((array)($j['types'] ?? []) as $id => $p) {
+					if (in_array((string)$id, $ids, true) && is_array($p)) {
+						$r['typeProposals'][(string)$id] = ['add' => $clean($p['add'] ?? []), 'remove' => $clean($p['remove'] ?? []),
+							'reason' => mb_substr(trim((string)($p['reason'] ?? '')), 0, 600, 'UTF-8')];
+					}
+				}
+				$i = 0;
+				foreach (array_slice((array)($j['newTypes'] ?? []), 0, 5) as $nt) {
+					$name = mb_substr(trim((string)($nt['name'] ?? '')), 0, 40, 'UTF-8');
+					if ($name !== '' && $clean($nt['words'] ?? []) !== []) {
+						$r['newTypes']['cnew' . $i++] = ['name' => $name, 'words' => $clean($nt['words']), 'reason' => mb_substr(trim((string)($nt['reason'] ?? '')), 0, 600, 'UTF-8')];
+					}
+				}
+			}
+		} catch (\Throwable $e) {
+			$r['errors'][] = ['step' => $st['name'], 'error' => mb_substr($e->getMessage(), 0, 400, 'UTF-8')];
+			if (count(array_filter($r['errors'], fn ($x) => $x['step'] === $st['name'])) >= 2) {
+				$r['at']++;
+			}
+			$this->keep($r);
+			throw new \RuntimeException($e->getMessage());
+		}
+		$r['at']++;
+		$this->keep($r);
+		return $this->summary($r);
+	}
+
+	/** The list of types with the proposals for these keys: words added and removed (built-in words stay), new kinds. */
+	private function typesApplied(array $list, array $r, array $keys, bool $forSaving = false): array {
+		$builtin = DocRules::builtinTypes();
+		foreach ($list as &$e) {
+			$p = $r['typeProposals'][$e['id']] ?? null;
+			if ($p === null || !in_array($e['id'], $keys, true)) {
+				continue;
+			}
+			$base = $builtin[$e['id']][1] ?? [];
+			$words = array_values(array_unique(array_merge($e['words'], $p['add'])));
+			$e['words'] = array_values(array_filter($words, fn ($w) => in_array($w, $base, true) || !in_array($w, $p['remove'], true)));
+		}
+		unset($e);
+		foreach ($r['newTypes'] ?? [] as $key => $nt) {
+			if (in_array($key, $keys, true)) {
+				// saved: a new own kind gets its id from DocRules::save(); tried out: this key
+				$list[] = ['id' => $forSaving ? '' : $key, 'name' => $nt['name'], 'words' => $nt['words'], 'off' => false, 'builtin' => false];
+			}
+		}
+		return $list;
+	}
+
+	/** The papers this run's types were asked about, as the AI is given them. */
+	private function docPayload(array $ids): array {
+		$s = $this->ai->settings();
+		$rows = $this->store->docs($ids);
+		$heads = $this->store->heads($ids, $s['chars'] * 2, false);
+		$out = [];
+		foreach ($ids as $f) {
+			if (!isset($rows[$f])) {
+				continue;
+			}
+			$d = $rows[$f];
+			$text = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($heads[$f] ?? '')) ?? ''), 0, $s['chars'], 'UTF-8');
+			$title = (string)($d['title'] ?? '');
+			if ($s['mask']) {
+				$text = AiService::mask($text);
+				$title = AiService::mask($title);
+			}
+			$out[] = ['id' => $f, 'name' => (string)$d['name'], 'title' => $title, 'headOfFirstPage' => $text];
+		}
+		return $out;
+	}
+
+	/**
+	 * The proposed words tried out: every document recognised with today's list and with the proposals (types set by
+	 * hand stay), counted per kind; of the sampled papers, how many each kind catches rightly and wrongly.
+	 */
+	private function finishTypes(array $r): array {
+		$keys = array_merge(array_keys($r['typeProposals'] ?? []), array_keys($r['newTypes'] ?? []));
+		if ($keys === []) {
+			$r['typeRows'] = [];
+			return $r;
+		}
+		$oldRules = DocRules::current();
+		$newRules = ['types' => $this->typesApplied($oldRules['types'], $r, $keys)];
+		$u = $this->binders->templateEval($r['uid'], (BinderTemplate::stored()['nodes'] ?? []))['u'];
+		$ids = array_keys(array_filter($u, fn ($d) => empty($d['image'])));
+		$old = [];
+		$new = [];
+		foreach (array_chunk($ids, 400) as $chunk) {
+			$rows = $this->store->docs($chunk);
+			$heads = $this->store->heads($chunk, 3000, false);
+			$cls = $this->store->classesOf($chunk);
+			foreach ($chunk as $f) {
+				if (!isset($rows[$f])) {
+					continue;
+				}
+				$c = $cls[$f] ?? ['', '', '', '', 0];
+				if (((int)($c[4] ?? 0)) & IndexStore::HAND_TYPE) {
+					$old[$f] = $new[$f] = (string)$c[0];   // set by hand: stays
+					continue;
+				}
+				$text = (string)($heads[$f] ?? '');
+				$old[$f] = DocTypes::classify($rows[$f], $text, $oldRules)[0];
+				$new[$f] = DocTypes::classify($rows[$f], $text, $newRules)[0];
+			}
+		}
+		$labels = $r['typeLabels'] ?? [];
+		$score = function (array $pred, string $k) use ($labels): array {
+			$ok = 0;
+			$bad = 0;
+			$missed = 0;
+			foreach ($labels as $f => $ai) {
+				$p = $pred[(int)$f] ?? '';
+				if ($p === $k) {
+					$ai === $k ? $ok++ : $bad++;
+				} elseif ($ai === $k) {
+					$missed++;
+				}
+			}
+			return ['count' => count(array_filter($pred, fn ($x) => $x === $k)), 'ok' => $ok, 'bad' => $bad, 'missed' => $missed];
+		};
+		$names = [];
+		foreach ($this->typeList() as $tl) {
+			$names[$tl['id']] = $tl['name'];
+		}
+		$wordsOf = array_column($newRules['types'], 'words', 'id');
+		$oldWords = array_column($oldRules['types'], 'words', 'id');
+		$rows = [];
+		foreach ($keys as $k) {
+			$isNew = isset($r['newTypes'][$k]);
+			$o = $isNew ? ['count' => 0, 'ok' => 0, 'bad' => 0, 'missed' => 0] : $score($old, $k);
+			$n = $score($new, $k);
+			// the AI's "none" papers it named like this new kind: counted as right for it
+			$in = array_keys(array_filter($new, fn ($x, $f) => $x === $k && ($old[$f] ?? '') !== $k, ARRAY_FILTER_USE_BOTH));
+			$out = array_keys(array_filter($old, fn ($x, $f) => $x === $k && ($new[$f] ?? '') !== $k, ARRAY_FILTER_USE_BOTH));
+			$verdict = self::verdict($o, $n);
+			$p = $isNew ? $r['newTypes'][$k] : $r['typeProposals'][$k];
+			$rows[] = ['key' => $k, 'name' => $isNew ? $p['name'] : ($names[$k] ?? $k), 'isNew' => $isNew,
+				'old' => $o + ['words' => $isNew ? [] : array_values($oldWords[$k] ?? [])], 'new' => $n + ['words' => array_values($wordsOf[$k] ?? [])],
+				'reason' => $p['reason'] ?? '', 'verdict' => $verdict,
+				'examples' => ['in' => $this->examples(array_fill_keys($in, true)), 'out' => $this->examples(array_fill_keys($out, true))]];
+		}
+		usort($rows, fn ($a, $b) => [$a['isNew'] ? 1 : 0, mb_strtolower($a['name'], 'UTF-8')] <=> [$b['isNew'] ? 1 : 0, mb_strtolower($b['name'], 'UTF-8')]);
+		$r['typeRows'] = $rows;
+		return $r;
 	}
 
 	public function discard(): void {
@@ -466,7 +768,11 @@ class AiRules {
 		$t = BinderTemplate::stored() ?? ['base' => '', 'nodes' => []];
 		$r = $this->run();
 		$out = ['kind' => 'fundus-binder-template', 'fundus' => $version, 'exported' => date('c'), 'base' => $t['base'], 'own' => BinderTemplate::own(),
-			'types' => $this->binders->types(), 'nodes' => $t['nodes']];
+			'types' => $this->binders->types(), 'nodes' => $t['nodes'], 'docTypes' => DocRules::current()['types']];
+		if ($r !== null && ($r['typeRows'] ?? null) !== null) {
+			$out['aiTypes'] = ['adopted' => $r['typeAdopted'] ?? [], 'rows' => array_map(fn ($x) => ['key' => $x['key'], 'name' => $x['name'], 'new' => $x['isNew'],
+				'old' => $x['old'], 'proposed' => $x['new'], 'reason' => $x['reason']], $r['typeRows'])];
+		}
 		if ($r !== null && ($r['rows'] ?? null) !== null) {
 			$out['ai'] = ['started' => date('c', (int)$r['started']), 'model' => $r['model'], 'documents' => $r['docs'], 'usage' => $r['usage'],
 				'adopted' => $r['adopted'] ?? [], 'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
@@ -483,6 +789,10 @@ class AiRules {
 		}
 		$base = in_array($j['base'] ?? '', ['private', 'company', 'own'], true) ? (string)$j['base'] : 'own';
 		$kept = BinderTemplate::save($this->config, $base, $j['nodes'], is_array($j['own'] ?? null) ? $j['own'] : null);
-		return ['nodes' => count($kept['nodes'] ?? $kept)];
+		// the document types with it (1.2.7.22): when the file holds them
+		if (is_array($j['docTypes'] ?? null) && $j['docTypes'] !== []) {
+			\OCP\Server::get(DocRules::class)->save(['types' => $j['docTypes']]);
+		}
+		return ['nodes' => count($kept['nodes'] ?? $kept), 'types' => is_array($j['docTypes'] ?? null) ? count($j['docTypes']) : 0];
 	}
 }

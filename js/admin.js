@@ -744,6 +744,20 @@
 		if (foldBtn) {
 			foldBtn.addEventListener('click', () => fold(body.hidden));
 		}
+		// the AI's words or new types adopted (1.2.7.22): the list here drawn anew from the server
+		window.addEventListener('fundus-types-reload', async () => {
+			try {
+				const r = await post('docrules', null);
+				if (r.ok) {
+					rules = await r.json();
+					draw();
+					countTypes();
+					window.dispatchEvent(new CustomEvent('fundus-types-changed'));
+				}
+			} catch (e) {
+				// shown anew when the page is opened again
+			}
+		});
 		window.addEventListener('fundus-types-open', () => {
 			fold(true);
 			box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1093,18 +1107,37 @@
 				wrap.appendChild(el('p', 'fundus-admin-row', t('A run was stopped after {n} of {all} questions.', { n: run.at, all: run.steps })));
 				add(t('Continue'), () => go(), 'primary');
 				add(t('Discard'), discard);
-			} else if (run && run.rows) {
+			} else if (run && (run.rows || run.typeRows)) {
 				// kept on the server: the outcome is there again whenever this page is opened (1.2.7.17)
 				wrap.appendChild(el('p', 'fundus-admin-row', t('Outcome of the run of {date} – {model}', { date: new Date(run.started * 1000).toLocaleString(), model: run.model })));
-				if (run.inboxBefore !== null && run.inboxBefore !== undefined) {
-					wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) })));
-				}
-				wrap.appendChild(results());
+				wrap.appendChild(legend());
+				// each part with its own button to evaluate it anew (1.2.7.22, Jo); the document types first – the filing asks for them
+				const part = (title, has, table, again, label) => {
+					wrap.appendChild(el('h5', 'fundus-ai-parth', title));
+					if (has) {
+						wrap.appendChild(table());
+					}
+					const pb = el('p', 'fundus-admin-row');
+					const b = el('button', '', label);
+					b.type = 'button';
+					b.addEventListener('click', again);
+					pb.appendChild(b);
+					wrap.appendChild(pb);
+				};
+				part(t('Document types'), !!run.typeRows, typeResults, () => begin('types'), run.typeRows ? t('Evaluate the types anew …') : t('Evaluate the types …'));
+				part(t('Filing'), !!run.rows, () => {
+					const box = el('div');
+					if (run.inboxBefore !== null && run.inboxBefore !== undefined) {
+						box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) })));
+					}
+					box.appendChild(results());
+					return box;
+				}, () => begin('binders'), run.rows ? t('Evaluate the filing anew …') : t('Evaluate the filing …'));
 				add(t('Adopt the chosen ones'), adopt, 'primary');
 				add(t('Discard'), discard);
-				add(t('New run'), begin);
+				add(t('New run'), () => begin('both'));
 			} else {
-				add(t('Propose rules …'), begin, 'primary');
+				add(t('Propose rules …'), () => begin('both'), 'primary');
 			}
 			(run && !run.done && run.errors || []).slice(-3).forEach((e) => wrap.appendChild(el('p', 'fundus-admin-warn', t('“{name}”: {error}', { name: stepName(e.step), error: e.error }))));
 			if (run && run.usage && (run.usage.in || run.usage.out)) {
@@ -1113,11 +1146,11 @@
 			wrap.appendChild(btns);
 			return wrap;
 		}
-		const stepName = (n) => (n === 'Inbox' ? t('Filing inbox') : n);
+		const stepName = (n) => (n === 'Inbox' ? t('Filing inbox') : n === 'Types' ? t('Document types') : n);
 
-		async function begin() {
+		async function begin(scope) {
 			try {
-				const r = await call('ai/run', { op: 'start' }, 120000);
+				const r = await call('ai/run', { op: 'start', scope: scope || 'both' }, 120000);
 				run = r;
 				const ok = (await window.FundusAsk({
 					title: t('Have the AI propose rules?'),
@@ -1187,8 +1220,166 @@
 		const openTabs = new Set();
 		const openInfo = new Set();
 		const LIGHT = { green: ['better', 'fundus-ai-g'], yellow: ['not sure', 'fundus-ai-y'], red: ['worse', 'fundus-ai-r'] };
+		const pct = (x) => (x.ok + x.bad > 0 ? Math.round((100 * x.ok) / (x.ok + x.bad)) + ' %' : '–');
+		/** The legend of the traffic light and what adopting does, once above both tables. */
+		function legend() {
+			const box = el('div');
+			const lg = el('p', 'fundus-ai-legend');
+			Object.keys(LIGHT).forEach((k) => {
+				const it = el('span', 'fundus-ai-lgitem');
+				it.append(el('span', 'fundus-ai-dot ' + LIGHT[k][1]), document.createTextNode(' ' + t(LIGHT[k][0]) + (k === 'green' ? ' – ' + t('chosen') : '')));
+				lg.appendChild(it);
+			});
+			box.appendChild(lg);
+			box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Adopting changes only the template and the document types – the users’ filing after “Reset filing” on their personal page.')));
+			return box;
+		}
+		/** One line of what changes: "New: + … · Goes: − …" in green and red text (1.2.7.20). */
+		function changeLine(a, b) {
+			const was = new Set((a || []).map((x) => x.toLowerCase()));
+			const now = new Set((b || []).map((x) => x.toLowerCase()));
+			const added = (b || []).filter((x) => !was.has(x.toLowerCase()));
+			const gone = (a || []).filter((x) => !now.has(x.toLowerCase()));
+			const line = el('div', 'fundus-ai-line');
+			if (added.length) {
+				line.append(el('span', 'fundus-ai-k', t('New:') + ' '), el('span', 'fundus-ai-new', added.map((x) => '+ ' + x).join(' ')));
+			}
+			if (gone.length) {
+				if (added.length) {
+					line.appendChild(el('span', 'fundus-ai-k', ' · '));
+				}
+				line.append(el('span', 'fundus-ai-k', t('Goes:') + ' '), el('span', 'fundus-ai-gone', gone.map((x) => '− ' + x).join(' ')));
+			}
+			if (!added.length && !gone.length) {
+				line.append(el('span', 'fundus-ai-k', t('Rules unchanged')));
+			}
+			return line;
+		}
+		/** Papers coming in and going out, to open (1.2.7.19). */
+		function exampleLine(ex) {
+			const exLine = el('div', 'fundus-ai-line');
+			[['in', t('Comes in, e.g.:')], ['out', t('Goes out, e.g.:')]].forEach(([k, l]) => {
+				if (((ex || {})[k] || []).length) {
+					if (exLine.childNodes.length) {
+						exLine.appendChild(el('span', 'fundus-ai-k', ' · '));
+					}
+					exLine.appendChild(el('span', 'fundus-ai-k', l + ' '));
+					ex[k].forEach((d, i) => {
+						const a = el('a', 'fundus-ai-ex', d.name);
+						a.href = window.OC.generateUrl('/f/' + d.id);
+						a.target = '_blank';
+						a.rel = 'noopener';
+						a.title = d.folder;
+						a.addEventListener('click', (e) => e.stopPropagation());
+						exLine.appendChild(a);
+						if (i < ex[k].length - 1) {
+							exLine.appendChild(document.createTextNode(', '));
+						}
+					});
+				}
+			});
+			return exLine;
+		}
+		/** A table's head row and columns, the same for both tables. */
+		function tableHead(first) {
+			const tab = el('table', 'fundus-ai-table');
+			const cg = el('colgroup');
+			['fundus-ai-c0', 'fundus-ai-c1', 'fundus-ai-c2', 'fundus-ai-c3', 'fundus-ai-c4'].forEach((c) => cg.appendChild(el('col', c)));
+			tab.appendChild(cg);
+			const hr = el('tr');
+			['', first, t('Hits'), t('Documents'), ''].forEach((h) => hr.appendChild(el('th', '', h)));
+			tab.appendChild(hr);
+			return tab;
+		}
+
+		/*
+		 * The document types (1.2.7.22): one row per kind with proposed words, and the new kinds the AI proposes (never
+		 * chosen beforehand); hits = of the sampled papers recognised as this kind, the share the AI called so.
+		 */
+		const chosenTypes = new Set();
+		let chosenTypesFor = 0;
+		const openTypeInfo = new Set();
+		function typeResults() {
+			const wrap = el('div', 'fundus-ai-results fundus-ai-types');
+			const rows = run.typeRows || [];
+			if (!rows.length) {
+				wrap.appendChild(el('p', 'fundus-admin-hint', t('The AI proposed no changes.')));
+				return wrap;
+			}
+			if (chosenTypesFor !== run.started) {
+				chosenTypesFor = run.started;
+				chosenTypes.clear();
+				rows.forEach((r) => {
+					if (r.verdict === 'green' && !r.isNew && !(run.typeAdopted || []).includes(r.key)) {
+						chosenTypes.add(r.key);
+					}
+				});
+			}
+			const tab = tableHead(t('Document type'));
+			tab.querySelector('th:nth-child(3)').title = t('Of the sampled papers recognised as this type, the share the AI called so – today → with the proposal');
+			rows.forEach((r) => {
+				const done = (run.typeAdopted || []).includes(r.key);
+				const tr = el('tr', 'fundus-ai-tr');
+				const td0 = el('td');
+				const c = el('input', 'fundus-ai-cb');
+				c.type = 'checkbox';
+				c.checked = done || chosenTypes.has(r.key);
+				c.disabled = done;
+				c.setAttribute('aria-label', t('Adopt “{name}”', { name: r.name }));
+				c.addEventListener('click', (e) => e.stopPropagation());
+				c.addEventListener('change', () => (c.checked ? chosenTypes.add(r.key) : chosenTypes.delete(r.key)));
+				td0.appendChild(c);
+				const td1 = el('td', 'fundus-ai-name');
+				td1.appendChild(el('span', '', r.name + (done ? ' ✓' : '')));
+				if (r.isNew) {
+					td1.appendChild(el('span', 'fundus-ai-newtag', t('new')));
+				}
+				td1.appendChild(el('div', 'fundus-ai-sub', t('Hits') + ' ' + pct(r.old) + ' → ' + pct(r.new) + ' · ' + t('Documents') + ' ' + fmt(r.old.count) + ' → ' + fmt(r.new.count)));
+				const td4 = el('td');
+				if (LIGHT[r.verdict]) {
+					const d = el('span', 'fundus-ai-dot ' + LIGHT[r.verdict][1]);
+					d.title = t(LIGHT[r.verdict][0]);
+					d.setAttribute('role', 'img');
+					d.setAttribute('aria-label', t(LIGHT[r.verdict][0]));
+					td4.appendChild(d);
+				}
+				tr.append(td0, td1, el('td', 'fundus-ai-num', pct(r.old) + ' → ' + pct(r.new)), el('td', 'fundus-ai-num', fmt(r.old.count) + ' → ' + fmt(r.new.count)), td4);
+				tr.tabIndex = 0;
+				tr.setAttribute('aria-expanded', openTypeInfo.has(r.key) ? 'true' : 'false');
+				const toggle = () => {
+					openTypeInfo.has(r.key) ? openTypeInfo.delete(r.key) : openTypeInfo.add(r.key);
+					draw();
+				};
+				tr.addEventListener('click', toggle);
+				tr.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						toggle();
+					}
+				});
+				tab.appendChild(tr);
+				if (openTypeInfo.has(r.key)) {
+					const dr = el('tr', 'fundus-ai-info');
+					const td = el('td');
+					td.colSpan = 5;
+					td.appendChild(changeLine(r.old.words, r.new.words));
+					const exl = exampleLine(r.examples);
+					if (exl.childNodes.length) {
+						td.appendChild(exl);
+					}
+					if (r.reason) {
+						td.appendChild(el('p', 'fundus-ai-why', r.reason));
+					}
+					dr.appendChild(td);
+					tab.appendChild(dr);
+				}
+			});
+			wrap.appendChild(tab);
+			return wrap;
+		}
+
 		function results() {
-			const wrap = el('div', 'fundus-ai-results');
+			const wrap = el('div', 'fundus-ai-results fundus-ai-binders');
 			const all = run.rows || [];
 			const rows = all.filter((r) => r.new);
 			if (!rows.length) {
@@ -1204,24 +1395,8 @@
 					}
 				});
 			}
-			// the legend and what adopting does, in one line
-			const lg = el('p', 'fundus-ai-legend');
-			Object.keys(LIGHT).forEach((k) => {
-				const it = el('span', 'fundus-ai-lgitem');
-				it.append(el('span', 'fundus-ai-dot ' + LIGHT[k][1]), document.createTextNode(' ' + t(LIGHT[k][0]) + (k === 'green' ? ' – ' + t('chosen') : '')));
-				lg.appendChild(it);
-			});
-			wrap.appendChild(lg);
-			wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Adopting changes only the template – the users’ filing after “Reset filing” on their personal page.')));
-			const pct = (x) => (x.ok + x.bad > 0 ? Math.round((100 * x.ok) / (x.ok + x.bad)) + ' %' : '–');
 
-			const tab = el('table', 'fundus-ai-table');
-			const cg = el('colgroup');
-			['fundus-ai-c0', 'fundus-ai-c1', 'fundus-ai-c2', 'fundus-ai-c3', 'fundus-ai-c4'].forEach((c) => cg.appendChild(el('col', c)));
-			tab.appendChild(cg);
-			const hr = el('tr');
-			['', t('Filing binder'), t('Hits'), t('Documents'), ''].forEach((h) => hr.appendChild(el('th', '', h)));
-			tab.appendChild(hr);
+			const tab = tableHead(t('Filing binder'));
 			tab.querySelector('th:nth-child(3)').title = t('Of the sampled papers a rule catches, the share the AI filed there – today → with the proposal');
 			const rowOf = (r, name, kids, tabRow) => {
 				const tr = el('tr', 'fundus-ai-tr' + (tabRow ? ' fundus-ai-tabrow' : ''));
@@ -1381,15 +1556,20 @@
 		}
 
 		async function adopt() {
-			if (!chosen.size) {
+			if (!chosen.size && !chosenTypes.size) {
 				say(t('Nothing chosen.'), true);
 				return;
 			}
 			try {
-				run = await call('ai/run', { op: 'adopt', keys: [...chosen] });
+				run = await call('ai/run', { op: 'adopt', keys: [...chosen], typeKeys: [...chosenTypes] });
 				chosen.clear();
-				say(t('{n} rules adopted into the template.', { n: run.count }));
+				chosenTypes.clear();
+				// the types changed: every document is recognised anew in the background – the filing is best evaluated after it
+				say(t('{n} rules adopted into the template.', { n: run.count }) + (run.typesChanged ? ' ' + t('Fundus now recognises the document types anew in the background; then “Evaluate the filing anew …”.') : ''));
 				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
+				if (run.typesChanged) {
+					window.dispatchEvent(new CustomEvent('fundus-types-reload'));
+				}
 			} catch (e) {
 				say(e.message, true);
 			}
@@ -1399,7 +1579,7 @@
 		function ioBox() {
 			const wrap = el('div', 'fundus-ai-io');
 			wrap.appendChild(el('h4', '', t('Template as a file')));
-			wrap.appendChild(el('p', 'settings-hint', t('The template with its rules – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.')));
+			wrap.appendChild(el('p', 'settings-hint', t('The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.')));
 			const p = el('p', 'fundus-admin-row fundus-admin-btns');
 			const ex = el('a', 'button', t('Export the template'));
 			ex.href = url('ai/export');
@@ -1420,7 +1600,7 @@
 				const text = await f.text();
 				if (!(await window.FundusAsk({
 					title: t('Replace the template?'),
-					text: t('The template is replaced by the one in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
+					text: t('The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1429,7 +1609,10 @@
 				}
 				try {
 					const r = await call('ai/import', { data: text });
-					say(t('Template imported: {n} binders and tabs.', { n: r.nodes }));
+					say(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
+					if (r.types) {
+						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
+					}
 					window.dispatchEvent(new CustomEvent('fundus-template-changed'));
 				} catch (e) {
 					say(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);

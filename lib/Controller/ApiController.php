@@ -890,16 +890,19 @@ class ApiController extends Controller {
 		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->test());
 	}
 
-	/** A rule run: op start, step, finish, adopt (keys), discard. */
+	/** A rule run: op start (scope both, types, binders), step, finish, adopt (keys, typeKeys), discard. */
 	public function runAi(string $op = ''): JSONResponse {
-		$keys = (array)($this->request->getParams()['keys'] ?? []);
-		return $this->aiCall(function ($uid) use ($op, $keys) {
+		$pp = $this->request->getParams();
+		$keys = (array)($pp['keys'] ?? []);
+		$typeKeys = (array)($pp['typeKeys'] ?? []);
+		$scope = (string)($pp['scope'] ?? 'both');
+		return $this->aiCall(function ($uid) use ($op, $keys, $typeKeys, $scope) {
 			$r = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class);
 			return match ($op) {
-				'start' => $r->start($uid),
+				'start' => $r->start($uid, $scope),
 				'step' => $r->step(),
 				'finish' => $r->finish(),
-				'adopt' => $r->adopt($keys),
+				'adopt' => $r->adopt($keys, $typeKeys),
 				'discard' => (function () use ($r) {
 					$r->discard();
 					return ['run' => null];

@@ -1456,7 +1456,19 @@
         "Goes out, e.g.:": "Fällt weg z. B.:",
         "Advanced": "Erweitert",
         "New:": "Neu:",
-        "Goes:": "Fällt weg:"
+        "Goes:": "Fällt weg:",
+        "Adopting changes only the template and the document types – the users’ filing after “Reset filing” on their personal page.": "Übernehmen ändert nur die Vorlage und die Dokumentenarten – die Ablage der Nutzer erst nach „Ablage zurücksetzen“ auf ihrer persönlichen Seite.",
+        "Document type": "Dokumentenart",
+        "Of the sampled papers recognised as this type, the share the AI called so – today → with the proposal": "Von den Stichproben-Papieren, die als diese Art erkannt werden, der Anteil, den die KI ebenso einordnet – heute → mit dem Vorschlag",
+        "new": "neu",
+        "Evaluate the types anew …": "Arten neu auswerten …",
+        "Evaluate the types …": "Arten auswerten …",
+        "Evaluate the filing anew …": "Ablage neu auswerten …",
+        "Evaluate the filing …": "Ablage auswerten …",
+        "Fundus now recognises the document types anew in the background; then “Evaluate the filing anew …”.": "Fundus erkennt die Dokumentenarten jetzt im Hintergrund neu; danach „Ablage neu auswerten …“.",
+        "The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.": "Die Vorlage – und die Dokumentenarten, wenn die Datei sie enthält – werden durch die aus „{name}“ ersetzt. Die eigenen Ablageordner der Nutzer bleiben, wie sie sind.",
+        "{n} document types.": "{n} Dokumentenarten.",
+        "The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.": "Die Vorlage mit ihren Regeln und die Dokumentenarten – und was der letzte KI-Lauf gefunden hat – als JSON-Datei: für eine andere Cloud oder für das Fundus-Projekt, dessen eingebaute Vorlagen sie übernehmen."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

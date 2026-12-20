@@ -745,6 +745,20 @@
 		if (foldBtn) {
 			foldBtn.addEventListener('click', () => fold(body.hidden));
 		}
+		// the AI's words or new types adopted (1.2.7.22): the list here drawn anew from the server
+		window.addEventListener('fundus-types-reload', async () => {
+			try {
+				const r = await post('docrules', null);
+				if (r.ok) {
+					rules = await r.json();
+					draw();
+					countTypes();
+					window.dispatchEvent(new CustomEvent('fundus-types-changed'));
+				}
+			} catch (e) {
+				// shown anew when the page is opened again
+			}
+		});
 		window.addEventListener('fundus-types-open', () => {
 			fold(true);
 			box.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.22 — 2026-12-20
+
+- AI for the filing: the document types too (Jo). In the same run the AI first sorts sampled papers by kind as a person would (head of the first page, what kind of paper, the cue that told it), then – from what it said against what Fundus recognises today – proposes words to add to a kind (and added words to remove; built-in patterns stay) and new kinds where several papers fit none (never chosen beforehand). Fundus tries the proposals out on all documents (types set by hand stay) and shows a second traffic-light table "Document types" above "Filing": hits today → with the proposal, documents today → with the proposal, details on a tap. Adopting writes into the list of document types; every document is then recognised anew in the background.
+- One button per part to evaluate it anew (Jo): "Evaluate the types anew …" and "Evaluate the filing anew …" – the other part's outcome stays. After adopting types Fundus says to evaluate the filing anew once the recognition is through.
+- Export and import of the template include the document types.
+
 ## 1.2.7.21 — 2026-12-20
 
 - One column: "Settings in Nextcloud" (and anything else opened from the settings, filter or folder sheet) closes the sheet, as in two columns (Jo). Since 1.1.7.2 this was done in two columns only – not a new fault, but one never noticed before.
