@@ -489,7 +489,36 @@
 		 */
 		const openTabs = new Set();
 		const openInfo = new Set();
-		const LIGHT = { green: ['better', 'fundus-ai-g'], yellow: ['not sure', 'fundus-ai-y'], red: ['worse', 'fundus-ai-r'] };
+		const LIGHT = { green: ['better', 'fundus-ai-g'], yellow: ['check first', 'fundus-ai-y'], red: ['worse', 'fundus-ai-r'] };
+		/*
+		 * Why the light is what it is, in one line below the name (1.2.7.40, Jo: "the number grows a lot, still red?"):
+		 * many times as many – and which new condition brings the most; fewer hits; more wrong ones.
+		 */
+		const KIND = { folders: 'folder', senders: 'sender', words: 'word' };
+		function whyText(r) {
+			if (!r.new || !r.old) {
+				return '';
+			}
+			const rate = (x) => (x.ok + x.bad > 0 ? x.ok / (x.ok + x.bad) : null);
+			const ro = rate(r.old);
+			const rn = rate(r.new);
+			const parts = [];
+			if (r.new.count > 3 * r.old.count + 20) {
+				const f = r.old.count > 0 ? Math.round(r.new.count / r.old.count) : 0;
+				let s = f >= 2 ? t('{n} times as many documents', { n: fmt(f) }) : t('{n} documents instead of {m}', { n: fmt(r.new.count), m: fmt(r.old.count) });
+				const top = r.growth && r.growth.top && r.growth.top[0];
+				if (top && top.n > 0) {
+					s += ' – ' + t('most of them by the ' + KIND[top.kind] + ' “{v}” ({n})', { v: top.value, n: fmt(top.n) });
+				}
+				parts.push(s);
+			}
+			if (ro !== null && rn !== null && rn < ro - 0.1) {
+				parts.push(t('fewer hits ({a} → {b})', { a: pct(r.old), b: pct(r.new) }));
+			} else if (r.new.bad > r.old.bad && r.new.ok <= r.old.ok) {
+				parts.push(t('more wrong ones, no more right ones'));
+			}
+			return parts.join(' · ');
+		}
 		const pct = (x) => (x.ok + x.bad > 0 ? Math.round((100 * x.ok) / (x.ok + x.bad)) + ' %' : '–');
 		/** The legend of the traffic light and what adopting does, once above both tables. */
 		function legend() {
@@ -608,6 +637,10 @@
 					td1.appendChild(el('span', 'fundus-ai-newtag', t('new')));
 				}
 				td1.appendChild(el('div', 'fundus-ai-sub', t('Hits') + ' ' + pct(r.old) + ' → ' + pct(r.new) + ' · ' + t('Documents') + ' ' + fmt(r.old.count) + ' → ' + fmt(r.new.count)));
+				const whyT = whyText(r);
+				if (whyT) {
+					td1.appendChild(el('div', 'fundus-ai-why-line', whyT));
+				}
 				const td4 = el('td');
 				if (LIGHT[r.verdict]) {
 					const d = el('span', 'fundus-ai-dot ' + LIGHT[r.verdict][1]);
@@ -803,6 +836,10 @@
 				if (has) {
 					// a narrow page (phone): the two numbers below the name instead of in their own columns
 					td1.appendChild(el('div', 'fundus-ai-sub', t('Hits') + ' ' + pct(r.old) + ' → ' + pct(r.new) + ' · ' + t('Documents') + ' ' + fmt(r.old.count) + ' → ' + fmt(r.new.count)));
+					const why = whyText(r);
+					if (why) {
+						td1.appendChild(el('div', 'fundus-ai-why-line', why));
+					}
 				}
 				const td2 = el('td', 'fundus-ai-num', has ? pct(r.old) + ' → ' + pct(r.new) : '');
 				const td3 = el('td', 'fundus-ai-num', has ? fmt(r.old.count) + ' → ' + fmt(r.new.count) : '');
@@ -879,6 +916,13 @@
 							el('span', 'fundus-ai-new', [...(a.words || []), ...(a.senders || []), ...(a.folders || [])].map((x) => '+ ' + x).join(' ')));
 						td.appendChild(l2);
 					});
+					// how many each new condition brings by itself (1.2.7.40): where the big jump comes from
+					if (r.growth && (r.growth.top || []).length) {
+						const gl = el('div', 'fundus-ai-line');
+						gl.appendChild(el('span', 'fundus-ai-k', t('Brings by itself:') + ' '));
+						gl.appendChild(document.createTextNode(r.growth.top.map((g) => t(KIND[g.kind] === 'folder' ? 'folder “{v}”' : KIND[g.kind] === 'sender' ? 'sender “{v}”' : 'word “{v}”', { v: g.value }) + ' ' + fmt(g.n)).join(' · ')));
+						td.appendChild(gl);
+					}
 					const ex = r.examples || {};
 					const exLine = el('div', 'fundus-ai-line');
 					[['in', t('Comes in, e.g.:')], ['out', t('Goes out, e.g.:')]].forEach(([k, l]) => {

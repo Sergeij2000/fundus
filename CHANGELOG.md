@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.40 — 2026-12-20
+
+- AI traffic light easier to read (Jo: "many more documents, still red?"): many times as many documents is yellow ("check first") when the hits got clearly better and are good (80 % and more), red only when they stay poor or get worse. Below each row's name one line says why: "146 times as many documents – most of them by the folder “/Arbeit” (9.050)", "fewer hits (95 % → 89 %)", "more wrong ones, no more right ones". The details name what each new condition brings by itself; for a big jump ten example papers instead of three. The legend says "check first" for yellow.
+
 ## 1.2.7.39 — 2026-12-20
 
 - The Fundus settings pages in groups on a toned ground, as in Chrome (Jo, variant C: one tone, the Fundus gold; dark: a dark warm tone): administration – "Filing" (template, how Fundus files, document types), "AI", "Collecting" (e-mail accounts, text recognition), "Service and storage" (all users, internet services); personal – "Filing", "Collecting", "Photos and music". Each group with an icon and its heading; nothing else moved.

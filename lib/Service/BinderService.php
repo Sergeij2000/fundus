@@ -73,6 +73,11 @@ class BinderService {
 		return $this->filingHow();
 	}
 
+	/** How many of $u one set of rules catches by itself (no binder above, nothing by hand) – 1.2.7.40. */
+	public function catches(array $rules, array $u): int {
+		return count($this->levelSet(self::cleanRules($rules), $u) ?? []);
+	}
+
 	/** The characters of a document's head: the letterhead, the subject, the first lines of the first page. */
 	private const HEAD = 1500;
 

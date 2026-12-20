@@ -648,16 +648,22 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 			$nw = $p !== null ? $score($new['sets'][$k] ?? []) : null;
 			$verdict = $nw === null ? '' : self::verdict($o, $nw);
 			$ex = ['in' => [], 'out' => []];
+			$growth = null;
 			if ($nw !== null) {
-				// a few papers that come in or go out with the proposal, the newest first – to see at a glance
-				$ex['in'] = $this->examples(array_diff_key($new['sets'][$k] ?? [], $old['sets'][$k] ?? []));
+				// a few papers that come in or go out with the proposal, the newest first – to see at a glance; ten for a
+				// big jump, and which new condition brings the most (1.2.7.40)
+				$big = self::blown($o, $nw);
+				$ex['in'] = $this->examples(array_diff_key($new['sets'][$k] ?? [], $old['sets'][$k] ?? []), $big ? 10 : 3);
 				$ex['out'] = $this->examples(array_diff_key($old['sets'][$k] ?? [], $new['sets'][$k] ?? []));
+				if ($big) {
+					$growth = ['top' => $this->growth($n['rules'], $p, $old['u'], ($n['rules']['media'] ?? '') === 'images')];
+				}
 			}
 			$rows[] = ['key' => $k, 'path' => $n['path'], 'depth' => count($n['path']), 'parent' => $n['parent'],
 				'old' => $o + ['rules' => array_intersect_key($n['rules'], array_flip(['words', 'senders', 'folders', 'types', 'except', 'media']))],
 				'new' => $nw === null ? null : $nw + ['rules' => array_intersect_key($p, array_flip(['words', 'senders', 'folders', 'types']))
 					+ array_intersect_key($n['rules'], array_flip(['except', 'media']))],
-				'reason' => $p['reason'] ?? '', 'verdict' => $verdict, 'better' => $verdict === 'green', 'examples' => $ex];
+				'reason' => $p['reason'] ?? '', 'verdict' => $verdict, 'better' => $verdict === 'green', 'examples' => $ex, 'growth' => $growth];
 		}
 		$byName = [];
 		foreach ($new['nodes'] as $k => $n) {
@@ -696,9 +702,14 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$rate = fn (array $x): ?float => $x['ok'] + $x['bad'] > 0 ? $x['ok'] / ($x['ok'] + $x['bad']) : null;
 		$ro = $rate($o);
 		$rn = $rate($n);
-		$blown = $n['count'] > 3 * $o['count'] + 20;
-		if ($blown || ($n['bad'] > $o['bad'] && $n['ok'] <= $o['ok']) || ($ro !== null && $rn !== null && $rn < $ro - 0.1)) {
+		$blown = self::blown($o, $n);
+		if (($n['bad'] > $o['bad'] && $n['ok'] <= $o['ok']) || ($ro !== null && $rn !== null && $rn < $ro - 0.1)) {
 			return 'red';
+		}
+		if ($blown) {
+			// many times as many (1.2.7.40, Jo: "the number grows, still red?"): only to be checked when the hits got
+			// clearly better and are good now – the sample is small against the thousands it adds; else red
+			return $rn !== null && $rn >= 0.8 && ($ro === null || $rn >= $ro + 0.1) ? 'yellow' : 'red';
 		}
 		$seen = $o['ok'] + $n['ok'] + $o['missed'] + $n['missed'];
 		if ($seen === 0 || $n['ok'] < $o['ok'] || ($n['count'] === 0 && $o['ok'] > 0)) {
@@ -710,8 +721,33 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		return 'yellow';
 	}
 
-	/** Up to three papers of a set, the newest first: name and folder. @return list<array{id:int,name:string,folder:string}> */
-	private function examples(array $set): array {
+	/** Many times as many documents as before. */
+	public static function blown(array $o, array $n): bool {
+		return $n['count'] > 3 * $o['count'] + 20;
+	}
+
+	/**
+	 * Why a proposal catches so many more (1.2.7.40): each condition it adds, and how many documents it catches by
+	 * itself (with the types it asks for), the most first. @return list<array{kind:string,value:string,n:int}>
+	 */
+	private function growth(array $oldRules, array $newRules, array $u, bool $images): array {
+		$u = $images ? $u : array_filter($u, fn ($d) => empty($d['image']));
+		$out = [];
+		foreach (['folders', 'senders', 'words'] as $kind) {
+			$had = array_map(fn ($x) => mb_strtolower((string)$x, 'UTF-8'), $oldRules[$kind] ?? []);
+			foreach ($newRules[$kind] ?? [] as $v) {
+				if (in_array(mb_strtolower((string)$v, 'UTF-8'), $had, true)) {
+					continue;
+				}
+				$out[] = ['kind' => $kind, 'value' => (string)$v, 'n' => $this->binders->catches([$kind => [$v], 'types' => $newRules['types'] ?? []], $u)];
+			}
+		}
+		usort($out, fn ($a, $b) => $b['n'] <=> $a['n']);
+		return array_slice($out, 0, 5);
+	}
+
+	/** Up to three papers of a set (ten for a big jump), the newest first: name and folder. @return list<array{id:int,name:string,folder:string}> */
+	private function examples(array $set, int $max = 3): array {
 		if ($set === []) {
 			return [];
 		}
@@ -719,7 +755,7 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$rows = $this->store->docs(count($ids) > 300 ? array_slice($ids, -300) : $ids);
 		uasort($rows, fn ($a, $b) => (int)$b['mtime'] <=> (int)$a['mtime']);
 		$out = [];
-		foreach (array_slice($rows, 0, 3, true) as $f => $d) {
+		foreach (array_slice($rows, 0, $max, true) as $f => $d) {
 			$out[] = ['id' => (int)$f, 'name' => (string)$d['name'], 'folder' => dirname((string)$d['path'])];
 		}
 		return $out;

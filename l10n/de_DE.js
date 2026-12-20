@@ -1532,6 +1532,18 @@ OC.L10N.register(
         "Tick at least one binder or tab": "Mindestens einen Ablageordner oder ein Register anhaken",
         "AI": "KI",
         "Collecting": "Erfassen",
-        "Service and storage": "Dienst und Speicher"
+        "Service and storage": "Dienst und Speicher",
+        "check first": "erst prüfen",
+        "{n} times as many documents": "{n}-mal so viele Dokumente",
+        "{n} documents instead of {m}": "{n} Dokumente statt {m}",
+        "most of them by the folder “{v}” ({n})": "vor allem durch den Ordner „{v}“ ({n})",
+        "most of them by the sender “{v}” ({n})": "vor allem durch den Absender „{v}“ ({n})",
+        "most of them by the word “{v}” ({n})": "vor allem durch das Wort „{v}“ ({n})",
+        "fewer hits ({a} → {b})": "weniger Treffer ({a} → {b})",
+        "more wrong ones, no more right ones": "mehr falsche, nicht mehr richtige",
+        "Brings by itself:": "Bringt allein:",
+        "folder “{v}”": "Ordner „{v}“",
+        "sender “{v}”": "Absender „{v}“",
+        "word “{v}”": "Wort „{v}“"
     },
 "nplurals=2; plural=(n != 1);");

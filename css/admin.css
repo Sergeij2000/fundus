@@ -408,3 +408,4 @@ body[data-themes*="dark"] #fundus-admin .fundus-group-h { color: #e8d9a8; }
 body[data-themes*="light"] #fundus-admin .fundus-group { background: #f6f2e6; }
 body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 @media (max-width: 700px) { #fundus-admin .fundus-group { padding: 2px 12px 12px; border-radius: 12px; } }
+#fundus-ai .fundus-ai-why-line { font-size: .9em; color: var(--color-text-maxcontrast); margin-top: 2px; }
