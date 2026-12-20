@@ -1372,12 +1372,96 @@
 					if (r.reason) {
 						td.appendChild(el('p', 'fundus-ai-why', r.reason));
 					}
+					td.appendChild(typeCriteria(r));
 					dr.appendChild(td);
 					tab.appendChild(dr);
 				}
 			});
 			wrap.appendChild(tab);
 			return wrap;
+		}
+
+		/*
+		 * The criteria that decide, folded under a row's details (1.2.7.24, Jo): every word, sender, folder and limit as
+		 * it will be with the proposal – what comes new in green, what goes struck out in red, the rest as it is.
+		 */
+		const openCrit = new Set();
+		function critFold(id, lines, hint) {
+			const box = el('div', 'fundus-ai-crit');
+			const open = openCrit.has(id);
+			const b = el('button', 'fundus-ai-critbtn');
+			b.type = 'button';
+			b.setAttribute('aria-expanded', open ? 'true' : 'false');
+			b.innerHTML = open ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+				: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+			b.appendChild(document.createTextNode(t('Criteria that decide')));
+			b.addEventListener('click', (e) => {
+				e.stopPropagation();
+				open ? openCrit.delete(id) : openCrit.add(id);
+				draw();
+			});
+			box.appendChild(b);
+			if (open) {
+				const dl = el('dl', 'fundus-ai-critlist');
+				lines.forEach(([label, a, b2]) => {
+					dl.appendChild(el('dt', '', label));
+					const dd = el('dd');
+					const was = new Set((a || []).map((x) => String(x).toLowerCase()));
+					const now = new Set((b2 || []).map((x) => String(x).toLowerCase()));
+					const items = [];
+					(b2 || []).forEach((x) => items.push(was.has(String(x).toLowerCase()) ? ['', x] : ['fundus-ai-new', '+ ' + x]));
+					(a || []).filter((x) => !now.has(String(x).toLowerCase())).forEach((x) => items.push(['fundus-ai-gone fundus-ai-struck', '− ' + x]));
+					if (!items.length) {
+						dd.appendChild(el('span', 'fundus-ai-k', t('none')));
+					}
+					items.forEach(([cls, x], i) => {
+						dd.appendChild(el('span', cls, x));
+						if (i < items.length - 1) {
+							dd.appendChild(document.createTextNode(', '));
+						}
+					});
+					dl.appendChild(dd);
+				});
+				box.appendChild(dl);
+				hint.forEach((h) => box.appendChild(el('p', 'fundus-ai-k fundus-ai-crithint', h)));
+			}
+			return box;
+		}
+		function typeCriteria(r) {
+			const named = new Set((r.named || []).map((x) => x.toLowerCase()));
+			const own = (w) => (w || []).filter((x) => !named.has(x.toLowerCase()));
+			const lines = [];
+			if ((r.pattern || []).length) {
+				lines.push([t('Built-in patterns (fixed)'), r.pattern, r.pattern]);
+			}
+			lines.push([t('Words'), own(r.old.words), own(r.new.words)]);
+			return critFold('t:' + r.key, lines, [t('Fundus looks for them in the file name, the title and the head of the first page (case does not matter; words of 5 letters or more also as the start of a longer word). The kind is chosen when one stands in the file name or title, or at least twice in the head; where several kinds fit, the one with the most wins.')]);
+		}
+		function binderCriteria(r, byKey) {
+			const a = r.old.rules || {};
+			const b = (r.new || r.old).rules || {};
+			const names = (ids) => (ids || []).map((id) => (run.typeNames || {})[id] || id);
+			const paths = (keys) => (keys || []).map((k) => (byKey[k] ? byKey[k].path.join(' › ') : k));
+			const lines = [[t('Words and numbers'), a.words, b.words], [t('Senders'), a.senders, b.senders], [t('Folders'), a.folders, b.folders]];
+			if ((a.types || []).length || (b.types || []).length) {
+				lines.push([t('Only these document types'), names(a.types), names(b.types)]);
+			}
+			if ((b.except || []).length) {
+				lines.push([t('Not what already lies in'), paths(a.except), paths(b.except)]);
+			}
+			const hint = [];
+			if (b.media === 'images') {
+				hint.push(t('Image files (photos) belong here – and only to binders that say so.'));
+			} else if (b.media === 'clips') {
+				hint.push(t('Clips belong here – and only to binders that say so.'));
+			}
+			const any = ['words', 'senders', 'folders'].some((k) => (b[k] || []).length);
+			hint.push(any ? t('One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.')
+				: (b.media ? '' : t('Without rules only what was filed here by hand.')));
+			if (r.depth > 1 && byKey[r.parent]) {
+				hint.push(t('A tab only gets what also fits “{name}” above it.', { name: byKey[r.parent].path.join(' › ') }));
+			}
+			return critFold('b:' + r.key, lines, hint.filter((h) => h));
 		}
 
 		function results() {
@@ -1449,7 +1533,7 @@
 					td4.appendChild(d);
 				}
 				tr.append(td0, td1, td2, td3, td4);
-				if (has) {
+				if (r) {
 					tr.tabIndex = 0;
 					tr.setAttribute('aria-expanded', openInfo.has(r.key) ? 'true' : 'false');
 					const toggle = () => {
@@ -1465,6 +1549,16 @@
 					});
 				}
 				tab.appendChild(tr);
+				if (r && openInfo.has(r.key) && !has) {
+					// no proposal: the rules stay – but what decides can still be looked at (1.2.7.24)
+					const dr = el('tr', 'fundus-ai-info');
+					const td = el('td');
+					td.colSpan = 5;
+					td.appendChild(el('div', 'fundus-ai-line fundus-ai-k', t('Rules unchanged')));
+					td.appendChild(binderCriteria(r, byKey));
+					dr.appendChild(td);
+					tab.appendChild(dr);
+				}
 				if (has && openInfo.has(r.key)) {
 					const dr = el('tr', 'fundus-ai-info');
 					const td = el('td');
@@ -1472,9 +1566,10 @@
 					// as in the design (1.2.7.20): what comes new and what goes, each in one line of green or red text
 					const added = [];
 					const gone = [];
+					const tn = (k, l) => (k === 'types' ? (l || []).map((id) => (run.typeNames || {})[id] || id) : l || []);
 					['words', 'senders', 'types', 'folders'].forEach((k) => {
-						const a = r.old.rules[k] || [];
-						const b = r.new.rules[k] || [];
+						const a = tn(k, r.old.rules[k]);
+						const b = tn(k, r.new.rules[k]);
 						const was = new Set(a.map((x) => x.toLowerCase()));
 						const now = new Set(b.map((x) => x.toLowerCase()));
 						b.filter((x) => !was.has(x.toLowerCase())).forEach((x) => added.push(x));
@@ -1523,6 +1618,7 @@
 					if (r.reason) {
 						td.appendChild(el('p', 'fundus-ai-why', r.reason));
 					}
+					td.appendChild(binderCriteria(r, byKey));
 					dr.appendChild(td);
 					tab.appendChild(dr);
 				}

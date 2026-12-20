@@ -60,6 +60,21 @@ class DocTypes {
 		'manual' => ['/\b(bedienungsanleitung|benutzerhandbuch|handbuch|gebrauchsanweisung|betriebsanleitung|installationsanleitung|montageanleitung|user manual|user guide|owner.s manual|operating instructions|quick start guide|manual)\b/u', 5, 3, 0],
 	];
 
+	/**
+	 * A built-in kind's fixed patterns as plain words, to be shown (1.2.7.24): "rechnung, invoice, …".
+	 * @return string[]
+	 */
+	public static function patternWords(string $id): array {
+		$re = self::RULES[$id][0] ?? '';
+		$a = strpos($re, '(');
+		$z = strrpos($re, ')');
+		if ($a === false || $z === false || $z <= $a) {
+			return [];
+		}
+		$alts = explode('|', substr($re, $a + 1, $z - $a - 1));
+		return array_values(array_unique(array_map(fn ($w) => strtr($w, ['s?' => '(s)', 'n?' => '(n)', 'e?' => '(e)', '\\/' => '/', '.' => '’']), $alts)));
+	}
+
 	/** Words that are no part of a company's short name ("Apple Distribution International Ltd." → "Apple"). */
 	private const FILLER = ['distribution', 'international', 'deutschland', 'germany', 'europe', 'european', 'holding', 'services', 'service',
 		'vertriebs', 'vertrieb', 'handels', 'operations', 'sales', 'online', 'direct', 'group', 'gruppe', 'und', 'and', '&', 'co', 'co.', 'the', 'die', 'der',

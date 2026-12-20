@@ -360,3 +360,17 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 /* the two parts of the outcome (1.2.7.22): document types, then the filing */
 #fundus-admin .fundus-ai-parth { margin: 16px 0 2px; font-size: 1.05em; font-weight: bold; }
 #fundus-admin .fundus-ai-newtag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 9px; font-size: .85em; background: rgba(224, 161, 0, .18); color: #7a5600; }
+
+/* the criteria that decide, folded under an AI row's details (1.2.7.24) */
+#fundus-ai .fundus-ai-crit { margin-top: 6px; }
+#fundus-ai .fundus-ai-critbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 0; padding: 2px 6px 2px 0; margin: 0; border: 0; background: none; font-weight: 600; color: var(--color-main-text); cursor: pointer; }
+#fundus-ai .fundus-ai-critbtn svg { width: 16px; height: 16px; flex: none; }
+#fundus-ai .fundus-ai-critlist { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 4px 0 4px 20px; }
+#fundus-ai .fundus-ai-critlist dt { color: var(--color-text-maxcontrast); }
+#fundus-ai .fundus-ai-critlist dd { margin: 0; overflow-wrap: anywhere; }
+#fundus-ai .fundus-ai-struck { text-decoration: line-through; }
+#fundus-ai .fundus-ai-crithint { margin: 2px 0 0 20px; }
+@media (max-width: 700px) {
+	#fundus-ai .fundus-ai-critlist { grid-template-columns: 1fr; gap: 0; }
+	#fundus-ai .fundus-ai-critlist dd { margin-bottom: 4px; }
+}

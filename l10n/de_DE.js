@@ -403,7 +403,7 @@ OC.L10N.register(
         "Markdown, Word or PDF – MiniMark converts it, images included; you can still edit it below.": "Markdown, Word oder PDF – MiniMark wandelt sie samt Bildern um; darunter kannst du sie noch bearbeiten.",
         "waiting": "wartend",
         "installing": "wird geladen",
-        "none": "keiner",
+        "none": "keine",
         "MiniMark {mm} · helper {sw} · progress reports {n} (size {size})": "MiniMark {mm} · Helfer {sw} · Fortschrittsmeldungen {n} (Größe {size})",
         "Send as a web page": "Als Webseite senden",
         "Readable on any device, with all pictures": "Auf jedem Gerät lesbar, mit allen Bildern",
@@ -1473,6 +1473,16 @@ OC.L10N.register(
         "Working out “{name}” ({n} of {all}) …": "Ermittle „{name}“ ({n} von {all}) …",
         "Use an AI for the document types and the filing": "KI für Dokumentenarten und Ablage verwenden",
         "AI for the document types and the filing": "KI für die Dokumentenarten und Ablage",
-        "An AI reads samples of your documents and proposes better words for the document types and better rules for the template above. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten und bessere Regeln für die Vorlage oben vor. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments."
+        "An AI reads samples of your documents and proposes better words for the document types and better rules for the template above. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten und bessere Regeln für die Vorlage oben vor. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments.",
+        "Criteria that decide": "Kriterien, die entscheiden",
+        "Built-in patterns (fixed)": "Eingebaute Muster (fest)",
+        "Fundus looks for them in the file name, the title and the head of the first page (case does not matter; words of 5 letters or more also as the start of a longer word). The kind is chosen when one stands in the file name or title, or at least twice in the head; where several kinds fit, the one with the most wins.": "Fundus sucht sie im Dateinamen, im Titel und im Kopf der ersten Seite (Groß/klein egal; Wörter ab 5 Buchstaben auch als Anfang eines längeren Worts). Die Art wird gewählt, wenn eines im Dateinamen oder Titel steht oder mindestens zweimal im Kopf; passen mehrere Arten, gewinnt die mit den meisten Treffern.",
+        "Words and numbers": "Wörter und Nummern",
+        "Only these document types": "Nur diese Dokumentenarten",
+        "Image files (photos) belong here – and only to binders that say so.": "Bilddateien (Fotos) gehören hierher – und nur in Ablageordner, die das sagen.",
+        "Clips belong here – and only to binders that say so.": "Clips gehören hierher – und nur in Ablageordner, die das sagen.",
+        "One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.": "Eines genügt: ein Wort, ein Absender oder ein Ordner; „Nur diese Dokumentenarten“ und „Nicht, was schon liegt in“ schränken ein.",
+        "Without rules only what was filed here by hand.": "Ohne Regeln nur, was hier von Hand eingeordnet wurde.",
+        "A tab only gets what also fits “{name}” above it.": "Ein Register bekommt nur, was auch zu „{name}“ darüber passt."
     },
 "nplurals=2; plural=(n != 1);");

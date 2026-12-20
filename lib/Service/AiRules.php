@@ -62,7 +62,26 @@ class AiRules {
 				$r['rows'][$i]['parent'] ??= '';
 			}
 		}
-		return ['started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
+		// the criteria that decide, to be shown folded under each row (1.2.7.24): a built-in kind's fixed patterns and
+		// the words that only name it in a query (not part of its recognition), and the names of all kinds
+		$builtin = DocRules::builtinTypes();
+		foreach ($r['typeRows'] ?? [] as $i => $row) {
+			$r['typeRows'][$i]['pattern'] = $row['isNew'] ? [] : DocTypes::patternWords($row['key']);
+			$r['typeRows'][$i]['named'] = $row['isNew'] ? [] : array_values($builtin[$row['key']][1] ?? []);
+		}
+		$typeNames = [];
+		if (($r['rows'] ?? null) !== null) {
+			try {
+				$rules = DocRules::current();
+				foreach ($rules['types'] as $e) {
+					$label = DocRules::label($rules, 'types', $e['id']);
+					$typeNames[$e['id']] = $label[1] ? $label[0] : $this->binders->tr($label[0]);
+				}
+			} catch (\Throwable $e) {
+				// names stay ids
+			}
+		}
+		return ['typeNames' => $typeNames, 'started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
 			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
@@ -415,8 +434,9 @@ class AiRules {
 				$ex['out'] = $this->examples(array_diff_key($old['sets'][$k] ?? [], $new['sets'][$k] ?? []));
 			}
 			$rows[] = ['key' => $k, 'path' => $n['path'], 'depth' => count($n['path']), 'parent' => $n['parent'],
-				'old' => $o + ['rules' => array_intersect_key($n['rules'], array_flip(['words', 'senders', 'folders', 'types']))],
-				'new' => $nw === null ? null : $nw + ['rules' => array_intersect_key($p, array_flip(['words', 'senders', 'folders', 'types']))],
+				'old' => $o + ['rules' => array_intersect_key($n['rules'], array_flip(['words', 'senders', 'folders', 'types', 'except', 'media']))],
+				'new' => $nw === null ? null : $nw + ['rules' => array_intersect_key($p, array_flip(['words', 'senders', 'folders', 'types']))
+					+ array_intersect_key($n['rules'], array_flip(['except', 'media']))],
 				'reason' => $p['reason'] ?? '', 'verdict' => $verdict, 'better' => $verdict === 'green', 'examples' => $ex];
 		}
 		usort($rows, fn ($a, $b) => strcmp(implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $a['path'])), implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $b['path']))));
