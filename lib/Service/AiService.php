@@ -181,6 +181,14 @@ class AiService {
 		}
 		$t0 = microtime(true);
 		[$code, $raw] = $this->post($url, $headers, (string)json_encode($body, JSON_UNESCAPED_UNICODE), $timeout);
+		if ($code === 400 && $maxOut > 8192 && preg_match('/max_(?:completion_)?tokens|maximum.*tokens|too (?:many|large)/i', $raw) && !str_contains($raw, 'max_completion_tokens')) {
+			// a provider with a lower ceiling for the answer: once more with a common one (1.2.7.33)
+			$maxOut = 8192;
+			if (isset($body['max_tokens'])) {
+				$body['max_tokens'] = $maxOut;
+			}
+			[$code, $raw] = $this->post($url, $headers, (string)json_encode($body, JSON_UNESCAPED_UNICODE), $timeout);
+		}
 		if ($code === 400 && $s['provider'] === 'openai' && str_contains($raw, 'max_completion_tokens')) {
 			// newer OpenAI models take the limit under another name
 			unset($body['max_tokens']);
@@ -201,13 +209,18 @@ class AiService {
 			}
 			$in = (int)($j['usage']['input_tokens'] ?? 0);
 			$out = (int)($j['usage']['output_tokens'] ?? 0);
+			$cut = ($j['stop_reason'] ?? '') === 'max_tokens';
 		} else {
 			$text = (string)($j['choices'][0]['message']['content'] ?? '');
 			$in = (int)($j['usage']['prompt_tokens'] ?? 0);
 			$out = (int)($j['usage']['completion_tokens'] ?? 0);
+			$cut = ($j['choices'][0]['finish_reason'] ?? '') === 'length';
 		}
+		// thinking models (GLM, Qwen, DeepSeek …; 1.2.7.33, Jo: "no JSON in the answer" with GLM-5.3): their thoughts
+		// may come in the answer itself, between <think> tags – braces in them are no answer
+		$text = self::withoutThoughts($text);
 		$this->count($in, $out);
-		return ['text' => $text, 'in' => $in, 'out' => $out, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
+		return ['text' => $text, 'in' => $in, 'out' => $out, 'cut' => $cut, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
 	}
 
 	private function count(int $in, int $out): void {
@@ -329,17 +342,69 @@ class AiService {
 	}
 
 	/** The JSON in an answer: also inside ```json … ``` or with words around it. */
+	/** An answer without the thoughts a thinking model wrote before it (<think>…</think>; unclosed: all thought). */
+	public static function withoutThoughts(string $text): string {
+		$t = preg_replace('/<(think|thinking|reasoning)>.*?<\/\1>/su', '', $text) ?? $text;
+		if (preg_match('/<(think|thinking|reasoning)>/u', $t, $m, PREG_OFFSET_CAPTURE)) {
+			$t = substr($t, 0, $m[0][1]);   // thinking that never ended: no answer after it
+		}
+		$t = preg_replace('/^.*?<\/(think|thinking|reasoning)>/su', '', $t) ?? $t;   // only the end tag sent
+		return trim($t);
+	}
+
+	/**
+	 * The JSON object in an answer (1.2.7.33: more robust): a code block first; otherwise every complete object in
+	 * the text, the last one that is valid (an answer may name an example before it) – strings and nesting respected.
+	 */
 	public static function json(string $text): ?array {
-		$t = trim($text);
-		if (preg_match('/```(?:json)?\s*(.*?)```/su', $t, $m)) {
-			$t = trim($m[1]);
+		$t = trim(self::withoutThoughts($text));
+		if (preg_match_all('/```(?:json)?\s*(.*?)```/su', $t, $mm)) {
+			foreach (array_reverse($mm[1]) as $block) {
+				$j = json_decode(trim($block), true);
+				if (is_array($j)) {
+					return $j;
+				}
+			}
 		}
 		$a = strpos($t, '{');
 		$b = strrpos($t, '}');
-		if ($a === false || $b === false || $b < $a) {
-			return null;
+		if ($a !== false && $b !== false && $b > $a) {
+			$j = json_decode(substr($t, $a, $b - $a + 1), true);
+			if (is_array($j)) {
+				return $j;
+			}
 		}
-		$j = json_decode(substr($t, $a, $b - $a + 1), true);
-		return is_array($j) ? $j : null;
+		// the top-level objects one by one
+		$found = null;
+		$len = strlen($t);
+		for ($i = 0; $i < $len; $i++) {
+			if ($t[$i] !== '{') {
+				continue;
+			}
+			$depth = 0;
+			$inStr = false;
+			for ($k = $i; $k < $len; $k++) {
+				$c = $t[$k];
+				if ($inStr) {
+					if ($c === '\\') {
+						$k++;
+					} elseif ($c === '"') {
+						$inStr = false;
+					}
+				} elseif ($c === '"') {
+					$inStr = true;
+				} elseif ($c === '{') {
+					$depth++;
+				} elseif ($c === '}' && --$depth === 0) {
+					$j = json_decode(substr($t, $i, $k - $i + 1), true);
+					if (is_array($j)) {
+						$found = $j;
+						$i = $k;
+					}
+					break;
+				}
+			}
+		}
+		return $found;
 	}
 }

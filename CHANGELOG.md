@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.33 — 2026-12-20
+
+- AI with thinking models (Jo: "no JSON in the answer" after switching to GLM-5.3): their thoughts (<think>…</think>, sent in the answer by GLM, Qwen, DeepSeek …) are left out before the answer is read; the answer is found more robustly (the last valid JSON object; braces inside strings and an example before it no longer confuse it). More room for the answer (32,000 tokens, 15 minutes per question; a provider with a lower ceiling is asked again with 8,192).
+- An unusable answer says why, in plain words: cut off (the model thought too long – try again or choose one that thinks less), only thoughts, or the beginning of what came.
+
 ## 1.2.7.32 — 2026-12-20
 
 - Filing looks for a binder's words only in the head of a paper (Jo: "Bank und Finanzen" full of engine manuals – one word anywhere in the whole text was enough): file name, title, the recognised subject line and the beginning of the first page; whole words with the usual endings ("Rechnung", "Rechnungen"), never as the start of a longer word ("Depot" no longer catches "Depotwartung").

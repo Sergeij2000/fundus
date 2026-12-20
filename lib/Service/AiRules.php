@@ -265,12 +265,12 @@ class AiRules {
 		}
 		[$system, $user] = $this->prompt($t['nodes'], $st, $ids, (array)($r['how'] ?? []));
 		try {
-			$a = $this->ai->ask($system, $user, 12000);
+			$a = $this->ai->ask($system, $user, 32000, 900);
 			$r['usage']['in'] += $a['in'];
 			$r['usage']['out'] += $a['out'];
 			$j = AiService::json($a['text']);
 			if ($j === null) {
-				throw new \RuntimeException('no JSON in the answer');
+				throw new \RuntimeException($this->noJson($a));
 			}
 			foreach ((array)($j['labels'] ?? []) as $l) {
 				$f = (int)($l['id'] ?? 0);
@@ -379,12 +379,12 @@ Papers that wished a new place (what was wished, below which key, what was said 
 
 Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\"senders\":[],\"folders\":[],\"types\":[],\"reason\":\"…\",\"papers\":[123]}]}";
 		try {
-			$a = $this->ai->ask($system, $user, 6000);
+			$a = $this->ai->ask($system, $user, 16000, 900);
 			$r['usage']['in'] += $a['in'];
 			$r['usage']['out'] += $a['out'];
 			$j = AiService::json($a['text']);
 			if ($j === null) {
-				throw new \RuntimeException('no JSON in the answer');
+				throw new \RuntimeException($this->noJson($a));
 			}
 			$valid = array_column($this->binders->types(), 'id');
 			$taken = [];
@@ -484,6 +484,21 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		return "- A word matches only in the document's head – its file name, title, subject line and the first lines of its first page – as a whole word, case-insensitive (with the usual endings: 'Rechnung' also 'Rechnungen', but never as the start of a longer word: 'Depot' does not catch 'Depotauszug'). Several words in one entry must all occur. "
 			. ($how['doubt'] ? "A word in the file name, title or subject line is enough; a word only further down in the head needs a second sign – another word of the same rule, or a document type the rule asks for; a word with digits (a number plate, a policy number) is always enough. " : '')
 			. "So the words of a rule are those a person files by – of the subject line and the letterhead, which only this kind of paper has ('Beitragsrechnung', 'Lohnsteuerbescheinigung', a contract number) – never words that may stand in other papers' heads too ('Versicherung', 'Konto', 'Vertrag').\n";
+	}
+
+	/**
+	 * Why an answer was of no use, said so that the admin can do something (1.2.7.33, Jo: "no JSON in the answer"
+	 * after switching to a thinking model): cut off – the model thought too long; empty; or the beginning of it.
+	 */
+	private function noJson(array $a): string {
+		if (!empty($a['cut'])) {
+			return $this->binders->tr('The answer was cut off – the model wrote (or thought) more than it may. Try again, or choose a model that thinks less (e.g. a “flash” or “instruct” one).');
+		}
+		$t = trim((string)($a['text'] ?? ''));
+		if ($t === '') {
+			return $this->binders->tr('The model answered nothing but its thoughts. Try again, or choose another model.');
+		}
+		return str_replace('{start}', mb_substr(preg_replace('/\s+/u', ' ', $t) ?? $t, 0, 120, 'UTF-8'), $this->binders->tr('The answer held no usable result: “{start} …”'));
 	}
 
 	/** key => [parent] (for below()) */
@@ -844,12 +859,12 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 				. "\nAnswer: {\"types\":{\"invoice\":{\"add\":[],\"remove\":[],\"reason\":\"…\"}},\"newTypes\":[{\"name\":\"Depotauszug\",\"words\":[],\"reason\":\"…\"}]}";
 		}
 		try {
-			$a = $this->ai->ask($system, $user, 12000);
+			$a = $this->ai->ask($system, $user, 32000, 900);
 			$r['usage']['in'] += $a['in'];
 			$r['usage']['out'] += $a['out'];
 			$j = AiService::json($a['text']);
 			if ($j === null) {
-				throw new \RuntimeException('no JSON in the answer');
+				throw new \RuntimeException($this->noJson($a));
 			}
 			if ($st['kind'] === 'types') {
 				foreach ((array)($j['labels'] ?? []) as $l) {
