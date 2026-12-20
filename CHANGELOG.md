@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.34 — 2026-12-20
+
+- The AI's model choice leaves out embedding models (Jo: "BAAI/bge-m3" was offered): they turn text into numbers for similarity search and cannot answer. Besides "embed" in the name, the known families (BGE, E5, GTE, Nomic, Jina, MiniLM, mpnet …) and rerankers; a list kept from before is cleaned at once.
+
 ## 1.2.7.33 — 2026-12-20
 
 - AI with thinking models (Jo: "no JSON in the answer" after switching to GLM-5.3): their thoughts (<think>…</think>, sent in the answer by GLM, Qwen, DeepSeek …) are left out before the answer is read; the answer is found more robustly (the last valid JSON object; braces inside strings and an example before it no longer confuse it). More room for the answer (32,000 tokens, 15 minutes per question; a provider with a lower ceiling is asked again with 8,192).

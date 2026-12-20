@@ -47,7 +47,7 @@ class AiService {
 			'modelDefault' => $provider === 'openai' ? '' : self::ANTHROPIC_MODEL,
 			'hasKey' => $this->get('key') !== '',
 			// the models the provider named at the last "Check the connection" (1.2.7.16): the choice under "Model"
-			'models' => array_values(array_filter((array)(json_decode($this->get('models', '[]'), true) ?: []), 'is_array')),
+			'models' => array_values(array_filter((array)(json_decode($this->get('models', '[]'), true) ?: []), fn ($m) => is_array($m) && !self::isEmbedding((string)($m['id'] ?? '')))),
 			'chars' => max(300, min(6000, (int)$this->get('chars', '1500'))),
 			'sample' => max(5, min(60, (int)$this->get('sample', '25'))),
 			'mask' => $this->get('mask', '1') === '1',
@@ -322,7 +322,7 @@ class AiService {
 				continue;
 			}
 			// embedding models cannot answer questions
-			if (preg_match('/embed/i', $id) || ($m['type'] ?? '') === 'embeddings') {
+			if (self::isEmbedding($id) || ($m['type'] ?? '') === 'embeddings') {
 				continue;
 			}
 			$out[$id] = ['id' => $id, 'name' => (string)($m['display_name'] ?? $id)];
@@ -342,6 +342,17 @@ class AiService {
 	}
 
 	/** The JSON in an answer: also inside ```json … ``` or with words around it. */
+	/**
+	 * A model that turns text into numbers for similarity search and cannot answer (1.2.7.34, Jo: "BAAI/bge-m3" in the
+	 * choice): "embed" in the name, or one of the known embedding families (BGE, E5, GTE, Nomic, Jina, MiniLM, mpnet …).
+	 */
+	public static function isEmbedding(string $id): bool {
+		$base = strtolower(basename(str_replace(':', '/', $id)));
+		return (bool)preg_match('/embed/i', $id)
+			|| (bool)preg_match('/^(bge|e5|multilingual-e5|gte|nomic|jina|mxbai|snowflake-arctic|minilm|all-minilm|mpnet|all-mpnet|paraphrase|sentence|stella|instructor|granite-embedding|qwen\d*(?:\.\d+)?-embedding|bce|m3e|colbert|rerank)/', $base)
+			|| (bool)preg_match('/(^|[\/_-])(rerank|reranker)([\/_-]|$)/i', $id);
+	}
+
 	/** An answer without the thoughts a thinking model wrote before it (<think>…</think>; unclosed: all thought). */
 	public static function withoutThoughts(string $text): string {
 		$t = preg_replace('/<(think|thinking|reasoning)>.*?<\/\1>/su', '', $text) ?? $text;
