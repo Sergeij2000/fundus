@@ -2006,3 +2006,6 @@ body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-li
 @media (prefers-color-scheme: dark) { #fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical) { color: #ff9a9a; } }
 body[data-themes*="dark"] :is(#fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical)) { color: #ff9a9a; }
 body[data-themes*="light"] :is(#fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical)) { color: #a30d0d; }
+
+/* the binder or tab opened last: the gold frame of the document opened last in the list (1.2.7.52 – one door) */
+#fundus .fx-abl-node.fx-abl-last, #fundus .fx-abl-node.fx-abl-last:hover { border-color: var(--fa-gold, #a08a3c); box-shadow: inset 0 0 0 1.5px var(--fa-gold, #a08a3c); }

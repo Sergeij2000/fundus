@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.52 — 2026-12-20
+
+- Filing: the binder or tab opened last framed in gold, as the document opened last in the list (Jo – one door): the one gone into, or back up the one come from; kept for the next visit. App and page.
+
 ## 1.2.7.51 — 2026-12-20
 
 - Filing: back up from a binder or tab, the list stands where it stood (Jo: like back from a document) – one step back with "←", a step of the way, the top of the filing and the ordinary list; into a place it starts at the top. App (one and two columns) and page; the page now also starts a new place at the top, as the app does.

@@ -5870,6 +5870,25 @@
 		const ys = new Map();
 		let restoreY = null;
 		const placeKey = (w) => (w === null ? 'list' : w.length ? String(w[w.length - 1].id) : 'top');
+		/*
+		 * The binder or tab opened last (1.2.7.52, Jo: marked with the gold frame like the document opened last in the
+		 * list – one door): the one gone into, or back up the one come from; kept for the next visit.
+		 */
+		const LAST_KEY = 'fundus-ablage-last';
+		let lastNode = '';
+		try {
+			lastNode = localStorage.getItem(LAST_KEY) || '';
+		} catch (e) {
+			lastNode = '';
+		}
+		const markLast = (id) => {
+			lastNode = String(id);
+			try {
+				localStorage.setItem(LAST_KEY, lastNode);
+			} catch (e) {
+				// only for this visit
+			}
+		};
 		/** Where we are changed: its tabs from the server, then the host searches anew. */
 		async function go(next) {
 			if (o.scrollY) {
@@ -5877,6 +5896,11 @@
 				// back up (to a place on the way there, the top or the ordinary list): to where it stood
 				const up = next === null || (way !== null && next.length < way.length && next.every((x, i) => way[i] && String(way[i].id) === String(x.id)));
 				restoreY = up && ys.has(placeKey(next)) ? ys.get(placeKey(next)) : null;
+			}
+			if (next !== null && next.length && (way === null || next.length > way.length)) {
+				markLast(next[next.length - 1].id);   // gone into
+			} else if (way !== null && next !== null && way.length > next.length) {
+				markLast(way[next.length].id);   // back up: the one come from, on the place shown now
 			}
 			way = next;
 			const mine = ++seq;
@@ -5938,9 +5962,9 @@
 				return;
 			}
 			const list = el('ul', 'fx-abl-nodes');
-			const card = (icon, name, n, onTap, cls) => {
+			const card = (icon, name, n, onTap, cls, id) => {
 				const li = el('li');
-				const b = el('button', 'fx-abl-node' + (cls ? ' ' + cls : ''));
+				const b = el('button', 'fx-abl-node' + (cls ? ' ' + cls : '') + (id !== undefined && String(id) === lastNode ? ' fx-abl-last' : ''));
 				b.type = 'button';
 				const ic = el('span', 'fx-abl-ic');
 				ic.innerHTML = ICON[icon];
@@ -5952,9 +5976,9 @@
 				list.appendChild(li);
 			};
 			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
-				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox');
+				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
 			}
-			(view.kids || []).forEach((k) => card(way.length ? 'tab' : 'folder', k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }]))));
+			(view.kids || []).forEach((k) => card(way.length ? 'tab' : 'folder', k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }])), '', k.id));
 			if (list.children.length) {
 				box.appendChild(list);
 			} else if (!way.length) {
