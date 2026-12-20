@@ -5812,8 +5812,18 @@
 		} catch (e) {
 			// no storage: the first look waits for the server
 		}
+		// whether the user has filing binders at all (1.2.7.38, Jo): without any, "Filing ›" is not shown – it would only
+		// lead to the inbox; null: not known yet (first visit), shown until the server says
+		const hasBinders = () => {
+			const top = memo.get(0);
+			return top ? (top.kids || []).length > 0 : null;
+		};
 		const keep = (id, r) => {
+			const before = id === 0 ? hasBinders() : null;
 			memo.set(id, r);
+			if (id === 0 && hasBinders() !== before && o.redrawLine) {
+				setTimeout(() => o.redrawLine(), 0);
+			}
 			if (id === 0) {
 				try {
 					localStorage.setItem(MEMO_KEY, JSON.stringify(r));
@@ -5968,6 +5978,12 @@
 			/** The line above the list: "Filing ›" in front of the count, or "←" and the way. */
 			line(countEl, total) {
 				const wrap = el('span', 'fx-abl-line');
+				if (way === null && hasBinders() === false) {
+					countEl.classList.add('fx-abl-counttext');
+					wrap.classList.add('fx-abl-none');
+					wrap.append(countEl);
+					return wrap;
+				}
 				if (way === null) {
 					const tag = el('button', 'fx-abl-tag');
 					tag.type = 'button';
@@ -6112,10 +6128,11 @@
 			prefetch() {
 				if (!prefetched) {
 					prefetched = true;
+					// soon when it is not known yet whether there are binders at all (the line waits for it)
 					setTimeout(() => o.get('/api/binders/browse?id=0').then((r) => {
 						keep(0, r);
 						warm((r.kids || []).map((k) => k.id));
-					}).catch(() => {}), 1500);
+					}).catch(() => {}), hasBinders() === null ? 50 : 1500);
 				}
 			},
 		};

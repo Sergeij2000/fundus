@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.38 — 2026-12-20
+
+- Without filing binders the "Filing ›" button is not shown (Jo: it only led to "Inbox – no place"); the count line stands alone. It comes once binders exist (known from the last visit, checked again right after the list is there). App in one and two columns and the Nextcloud page.
+
 ## 1.2.7.37 — 2026-12-20
 
 - "Adopt the chosen ones" in the AI section waits greyed while nothing is ticked (Jo: buttons that can do nothing look so); the same for "Take over" in the proposal on the personal page.
