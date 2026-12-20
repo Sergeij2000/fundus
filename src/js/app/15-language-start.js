@@ -743,23 +743,9 @@
 				root: $('fa-viewer'),
 				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
 				// only back to the file it was opened from (as its back arrow)
-				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
-				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
-				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
-				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
-				noDim: () => isSplit(),
-				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
-				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
-				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
-			});
-		}
-		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
-		if (window.FundusSwipeBack) {
-			swipeBack = window.FundusSwipeBack({
-				root: $('fa-viewer'),
-				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
-				// only back to the file it was opened from (as its back arrow)
-				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
+				// a page of this Nextcloud (settings …) is left by "‹" only (1.2.7.20, Jo: a swipe lost it)
+				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0)
+					&& !(viewer.mode === 'web' && viewer.hit && viewer.hit.webKind === 'nc'),
 				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
 				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),

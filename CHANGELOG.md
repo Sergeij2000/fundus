@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.20 — 2026-12-20
+
+- AI outcome as in the design shown to Jo: strong colours for the traffic light (fixed – Nextcloud's own role colours are pale tints in newer versions), larger dots, wider columns (no number running into the dot) and a wider table; chevrons as arrows; the details of a row in two lines – "New: + … · Goes: − …" in green and red text, "Comes in e.g.: … · Goes out e.g.: …" – and the reason.
+- A page of this Nextcloud inside the app (settings, Files …) is left by "‹" only (Jo: a swipe to the right still went back to the document before and the settings were gone): no swipe back inside it – Fundus' own, the edge strip or the browser's. Documents, MiniMark and pictures keep their swipe back.
+- The viewer's swipe back was set up twice (since an earlier version) – once now.
+
 ## 1.2.7.19 — 2026-12-20
 
 - AI for the filing, simpler (Jo: the administration should be as simple as the app – he left Paperless-ngx for being too complicated): the outcome as a compact table, one row per filing binder with its tabs folded beneath it – the hit rate today → with the proposal, the documents today → with the proposal, and a traffic light: green (better, chosen beforehand), yellow (not sure: too little seen, or right ones lost), red (worse: more wrong ones, a lower hit rate, or many times as many documents). A tap on a row shows what changes, a few papers coming in and going out (to open) and why. One line says what adopting does. On a phone the two numbers stand below the name.

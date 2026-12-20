@@ -307,18 +307,18 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-progress { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 8px 0; }
 #fundus-admin .fundus-ai-progress .fundus-all-bar { display: block; height: 6px; border-radius: 3px; background: var(--color-background-darker, #e5e5e5); overflow: hidden; }
 #fundus-admin .fundus-ai-progress .fundus-all-bar > span { display: block; height: 100%; background: var(--color-primary-element, #a08a3c); transition: width .3s; }
-#fundus-admin .fundus-ai-results { margin: 8px 0; max-width: 760px; }
+#fundus-admin .fundus-ai-results { margin: 8px 0; max-width: 1100px; }
 #fundus-admin .fundus-ai-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
 #fundus-admin .fundus-ai-lgitem { display: inline-flex; align-items: center; gap: 6px; }
-#fundus-admin .fundus-ai-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
-#fundus-admin .fundus-ai-g { background: var(--color-success, #46ba61); }
-#fundus-admin .fundus-ai-y { background: var(--color-warning, #e9a23b); }
-#fundus-admin .fundus-ai-r { background: var(--color-error, #e9322d); }
+#fundus-admin .fundus-ai-dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; vertical-align: middle; }
+#fundus-admin .fundus-ai-g { background: #4a9b3f; }   /* fixed: Nextcloud's own role colours are pale tints in newer versions */
+#fundus-admin .fundus-ai-y { background: #ebb33b; }
+#fundus-admin .fundus-ai-r { background: #c4473f; }
 #fundus-admin .fundus-ai-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 6px; }
 #fundus-admin .fundus-ai-c0 { width: 32px; }
-#fundus-admin .fundus-ai-c2 { width: 124px; }
-#fundus-admin .fundus-ai-c3 { width: 136px; }
-#fundus-admin .fundus-ai-c4 { width: 26px; }
+#fundus-admin .fundus-ai-c2 { width: 150px; }
+#fundus-admin .fundus-ai-c3 { width: 210px; }
+#fundus-admin .fundus-ai-c4 { width: 34px; }
 #fundus-admin .fundus-ai-table th { text-align: left; font-weight: normal; color: var(--color-text-maxcontrast, #767676); padding: 4px 4px; border-bottom: 1px solid var(--color-border, #ddd); }
 #fundus-admin .fundus-ai-table td { padding: 7px 4px; vertical-align: top; border-bottom: 1px solid var(--color-border-dark, #eee); overflow-wrap: anywhere; }
 #fundus-admin .fundus-ai-tr { cursor: pointer; }
@@ -346,10 +346,14 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai input, #fundus-admin .fundus-ai select { max-width: 100%; box-sizing: border-box; }
 #fundus-admin .fundus-ai-sub { display: none; color: var(--color-text-maxcontrast, #767676); font-variant-numeric: tabular-nums; margin-top: 2px; }
 #fundus-admin .fundus-ai-table td.fundus-ai-num { padding-right: 10px; }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
 	#fundus-admin .fundus-ai-c2, #fundus-admin .fundus-ai-c3 { width: 0; }
 	#fundus-admin .fundus-ai-table th:nth-child(3), #fundus-admin .fundus-ai-table th:nth-child(4),
 	#fundus-admin .fundus-ai-table td.fundus-ai-num { display: none; }
 	#fundus-admin .fundus-ai-sub { display: block; }
 	#fundus-admin .fundus-ai-info td { padding-left: 12px; }
 }
+/* the details as in the design shown to Jo (1.2.7.20): one line "New: + … · Goes: − …" in green and red text */
+#fundus-admin .fundus-ai-new { color: #3b7d2f; }
+#fundus-admin .fundus-ai-gone { color: #a8382f; }
+#fundus-admin .fundus-ai-chev svg { width: 16px; height: 16px; vertical-align: -3px; }

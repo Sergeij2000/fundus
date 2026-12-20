@@ -1214,14 +1214,7 @@
 			wrap.appendChild(lg);
 			wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Adopting changes only the template – the users’ filing after “Reset filing” on their personal page.')));
 			const pct = (x) => (x.ok + x.bad > 0 ? Math.round((100 * x.ok) / (x.ok + x.bad)) + ' %' : '–');
-			const diff = (a, b) => {
-				const out = el('span', 'fundus-ai-diff');
-				const was = new Set((a || []).map((x) => x.toLowerCase()));
-				const now = new Set((b || []).map((x) => x.toLowerCase()));
-				(b || []).filter((x) => !was.has(x.toLowerCase())).forEach((x) => out.appendChild(el('span', 'fundus-ai-plus', '+ ' + x)));
-				(a || []).filter((x) => !now.has(x.toLowerCase())).forEach((x) => out.appendChild(el('span', 'fundus-ai-minus', '− ' + x)));
-				return out;
-			};
+
 			const tab = el('table', 'fundus-ai-table');
 			const cg = el('colgroup');
 			['fundus-ai-c0', 'fundus-ai-c1', 'fundus-ai-c2', 'fundus-ai-c3', 'fundus-ai-c4'].forEach((c) => cg.appendChild(el('col', c)));
@@ -1246,7 +1239,9 @@
 				}
 				const td1 = el('td', 'fundus-ai-name');
 				if (kids) {
-					const fb = el('button', 'fundus-ai-chev', openTabs.has(r.key) ? '▾' : '▸');
+					const fb = el('button', 'fundus-ai-chev');
+					fb.innerHTML = openTabs.has(r.key) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+						: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 					fb.type = 'button';
 					fb.setAttribute('aria-expanded', openTabs.has(r.key) ? 'true' : 'false');
 					fb.setAttribute('aria-label', t('{n} tabs', { n: kids }));
@@ -1297,24 +1292,40 @@
 					const dr = el('tr', 'fundus-ai-info');
 					const td = el('td');
 					td.colSpan = 5;
-					let any = false;
-					[['words', t('Words')], ['senders', t('Senders')], ['types', t('Types')], ['folders', t('Folders')]].forEach(([k, l]) => {
-						const d = diff(r.old.rules[k], r.new.rules[k]);
-						if (d.childNodes.length) {
-							any = true;
-							const line = el('div', 'fundus-ai-line');
-							line.append(el('span', 'fundus-ai-k', l + ': '), d);
-							td.appendChild(line);
-						}
+					// as in the design (1.2.7.20): what comes new and what goes, each in one line of green or red text
+					const added = [];
+					const gone = [];
+					['words', 'senders', 'types', 'folders'].forEach((k) => {
+						const a = r.old.rules[k] || [];
+						const b = r.new.rules[k] || [];
+						const was = new Set(a.map((x) => x.toLowerCase()));
+						const now = new Set(b.map((x) => x.toLowerCase()));
+						b.filter((x) => !was.has(x.toLowerCase())).forEach((x) => added.push(x));
+						a.filter((x) => !now.has(x.toLowerCase())).forEach((x) => gone.push(x));
 					});
-					if (!any) {
-						td.appendChild(el('div', 'fundus-ai-line fundus-ai-k', t('Rules unchanged')));
+					const line = el('div', 'fundus-ai-line');
+					if (added.length || gone.length) {
+						if (added.length) {
+							line.append(el('span', 'fundus-ai-k', t('New:') + ' '), el('span', 'fundus-ai-new', added.map((x) => '+ ' + x).join(' ')));
+						}
+						if (gone.length) {
+							if (added.length) {
+								line.appendChild(el('span', 'fundus-ai-k', ' · '));
+							}
+							line.append(el('span', 'fundus-ai-k', t('Goes:') + ' '), el('span', 'fundus-ai-gone', gone.map((x) => '− ' + x).join(' ')));
+						}
+					} else {
+						line.append(el('span', 'fundus-ai-k', t('Rules unchanged')));
 					}
+					td.appendChild(line);
 					const ex = r.examples || {};
+					const exLine = el('div', 'fundus-ai-line');
 					[['in', t('Comes in, e.g.:')], ['out', t('Goes out, e.g.:')]].forEach(([k, l]) => {
 						if ((ex[k] || []).length) {
-							const line = el('div', 'fundus-ai-line');
-							line.appendChild(el('span', 'fundus-ai-k', l + ' '));
+							if (exLine.childNodes.length) {
+								exLine.appendChild(el('span', 'fundus-ai-k', ' · '));
+							}
+							exLine.appendChild(el('span', 'fundus-ai-k', l + ' '));
 							ex[k].forEach((d, i) => {
 								const a = el('a', 'fundus-ai-ex', d.name);
 								a.href = window.OC.generateUrl('/f/' + d.id);
@@ -1322,14 +1333,16 @@
 								a.rel = 'noopener';
 								a.title = d.folder;
 								a.addEventListener('click', (e) => e.stopPropagation());
-								line.appendChild(a);
+								exLine.appendChild(a);
 								if (i < ex[k].length - 1) {
-									line.appendChild(document.createTextNode(' · '));
+									exLine.appendChild(document.createTextNode(', '));
 								}
 							});
-							td.appendChild(line);
 						}
 					});
+					if (exLine.childNodes.length) {
+						td.appendChild(exLine);
+					}
 					if (r.reason) {
 						td.appendChild(el('p', 'fundus-ai-why', r.reason));
 					}

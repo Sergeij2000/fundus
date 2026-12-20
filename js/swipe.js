@@ -939,6 +939,22 @@
 					// nothing to switch
 				}
 			},
+			/**
+			 * An iframe of the same server that is not swiped back from (1.2.7.20, Jo: a swipe in the settings went back to
+			 * the document before and the page was lost): no swipe back inside it, ours or the browser's – only "‹".
+			 */
+			still(fr) {
+				fr.addEventListener('load', () => {
+					try {
+						const d = fr.contentWindow && fr.contentWindow.document;
+						if (d) {
+							nativeOff(d);
+						}
+					} catch (e) {
+						// another server: nothing to switch off
+					}
+				});
+			},
 			/** An iframe (MiniMark) of the same server: swiping inside it counts too. */
 			frame(fr) {
 				fr.addEventListener('load', () => {

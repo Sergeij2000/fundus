@@ -1453,8 +1453,10 @@ OC.L10N.register(
         "Of the sampled papers a rule catches, the share the AI filed there – today → with the proposal": "Von den Stichproben-Papieren, die eine Regel fängt, der Anteil, den die KI dort abgelegt hat – heute → mit dem Vorschlag",
         "Adopt “{name}”": "„{name}“ übernehmen",
         "Rules unchanged": "Regeln unverändert",
-        "Comes in, e.g.:": "Kommt dazu, z. B.:",
-        "Goes out, e.g.:": "Fällt weg, z. B.:",
-        "Advanced": "Erweitert"
+        "Comes in, e.g.:": "Kommt dazu z. B.:",
+        "Goes out, e.g.:": "Fällt weg z. B.:",
+        "Advanced": "Erweitert",
+        "New:": "Neu:",
+        "Goes:": "Fällt weg:"
     },
 "nplurals=2; plural=(n != 1);");

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.19';
+	const VERSION = '1.2.7.20';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9500,10 +9500,11 @@
 					}
 				});
 				if (h.webKind === 'nc' && swipeBack) {
-					// a page of this Nextcloud (settings …) as MiniMark (1.2.7.17, Jo: scrolling sideways there went back
-					// through the browser's history and the page was gone): Fundus' own swipe back inside it, the
-					// browser's switched off; what scrolls sideways in it scrolls first
-					swipeBack.frame(fr);
+					// a page of this Nextcloud (settings, Files …): no swipe back inside it at all – ours nor the browser's
+					// (1.2.7.17 / 1.2.7.20, Jo: a swipe there went back to the document before and the page was lost);
+					// it is left by "‹" only, as a page one works in
+					swipeBack.still(fr);
+					fr.dataset.still = '1';   // no edge strip over it either (.fa-edge)
 				}
 				box.appendChild(fr);
 				if (h.webKind === 'site' && !h.webMap) {
@@ -12362,23 +12363,9 @@
 				root: $('fa-viewer'),
 				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
 				// only back to the file it was opened from (as its back arrow)
-				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
-				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
-				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
-				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
-				noDim: () => isSplit(),
-				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
-				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
-				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
-			});
-		}
-		// Swipe back out of a document or clip: from the left edge (touch), two fingers (trackpad)
-		if (window.FundusSwipeBack) {
-			swipeBack = window.FundusSwipeBack({
-				root: $('fa-viewer'),
-				// two columns (1.1.2.45, Jo): the viewer is not pushed out – it is not a page over the list there;
-				// only back to the file it was opened from (as its back arrow)
-				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0),
+				// a page of this Nextcloud (settings …) is left by "‹" only (1.2.7.20, Jo: a swipe lost it)
+				isOpen: () => !$('fa-viewer').hidden && !viewer.leaving && !imgZoomed() && !pdfZoomed() && (!isSplit() || viewer.prev.length > 0)
+					&& !(viewer.mode === 'web' && viewer.hit && viewer.hit.webKind === 'nc'),
 				// two columns (1.1.2.32): only over the viewer, from its own edge, nothing beside it darkened
 				within: (t) => !isSplit() || !(t instanceof Node) || t.ownerDocument !== document || $('fa-viewer').contains(t),
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),

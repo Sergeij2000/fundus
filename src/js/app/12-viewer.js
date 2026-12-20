@@ -433,10 +433,11 @@
 					}
 				});
 				if (h.webKind === 'nc' && swipeBack) {
-					// a page of this Nextcloud (settings …) as MiniMark (1.2.7.17, Jo: scrolling sideways there went back
-					// through the browser's history and the page was gone): Fundus' own swipe back inside it, the
-					// browser's switched off; what scrolls sideways in it scrolls first
-					swipeBack.frame(fr);
+					// a page of this Nextcloud (settings, Files …): no swipe back inside it at all – ours nor the browser's
+					// (1.2.7.17 / 1.2.7.20, Jo: a swipe there went back to the document before and the page was lost);
+					// it is left by "‹" only, as a page one works in
+					swipeBack.still(fr);
+					fr.dataset.still = '1';   // no edge strip over it either (.fa-edge)
 				}
 				box.appendChild(fr);
 				if (h.webKind === 'site' && !h.webMap) {
