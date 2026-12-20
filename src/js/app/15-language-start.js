@@ -979,13 +979,13 @@
 		// for itself: the window then loses the focus to it.
 		document.addEventListener('pointerdown', (e) => {
 			if (e.target instanceof Element && e.target.closest('#fa-viewer, #fa-split-empty, #fa-split-bar')) {
-				closeListSheets();
+				closeListSheets(true);
 			}
 		}, true);
 		window.addEventListener('blur', () => setTimeout(() => {
 			const a = document.activeElement;
 			if (a && a.tagName === 'IFRAME' && a.closest('#fa-viewer')) {
-				closeListSheets();
+				closeListSheets(true);
 			}
 		}, 0));
 		$('fa-logout').addEventListener('click', logout);

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.20';
+	const VERSION = '1.2.7.21';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9041,14 +9041,16 @@
 	}
 
 	/**
-	 * Two columns: the sheets over the list (settings, filter, folders) close as soon as the viewer side
-	 * is used – touched (1.1.7.1) or given something to show (1.1.7.2, Jo: "Settings in Nextcloud"
-	 * opened on the right, the settings stayed open and the mail gone back to no longer scrolled).
+	 * The sheets over the list (settings, filter, folders) close as soon as the viewer side is used – touched
+	 * (1.1.7.1) or given something to show (1.1.7.2, Jo: "Settings in Nextcloud" opened on the right, the
+	 * settings stayed open). One column the same (1.2.7.21, Jo: there the settings sheet stayed over the page
+	 * opened from it – it had been so for two columns only).
 	 */
-	function closeListSheets() {
-		if (isSplit()) {
-			['fa-acct', 'fa-filter', 'fa-folders'].filter((id) => $(id) && !$(id).hidden).forEach((id) => closeSheet(id));
+	function closeListSheets(touched) {
+		if (touched && !isSplit()) {
+			return;   // a touch on the viewer side: only two columns have one beside the list
 		}
+		['fa-acct', 'fa-filter', 'fa-folders'].filter((id) => $(id) && !$(id).hidden).forEach((id) => closeSheet(id));
 	}
 
 	/**
@@ -12599,13 +12601,13 @@
 		// for itself: the window then loses the focus to it.
 		document.addEventListener('pointerdown', (e) => {
 			if (e.target instanceof Element && e.target.closest('#fa-viewer, #fa-split-empty, #fa-split-bar')) {
-				closeListSheets();
+				closeListSheets(true);
 			}
 		}, true);
 		window.addEventListener('blur', () => setTimeout(() => {
 			const a = document.activeElement;
 			if (a && a.tagName === 'IFRAME' && a.closest('#fa-viewer')) {
-				closeListSheets();
+				closeListSheets(true);
 			}
 		}, 0));
 		$('fa-logout').addEventListener('click', logout);

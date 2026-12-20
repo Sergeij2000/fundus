@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.21 — 2026-12-20
+
+- One column: "Settings in Nextcloud" (and anything else opened from the settings, filter or folder sheet) closes the sheet, as in two columns (Jo). Since 1.1.7.2 this was done in two columns only – not a new fault, but one never noticed before.
+
 ## 1.2.7.20 — 2026-12-20
 
 - AI outcome as in the design shown to Jo: strong colours for the traffic light (fixed – Nextcloud's own role colours are pale tints in newer versions), larger dots, wider columns (no number running into the dot) and a wider table; chevrons as arrows; the details of a row in two lines – "New: + … · Goes: − …" in green and red text, "Comes in e.g.: … · Goes out e.g.: …" – and the reason.
