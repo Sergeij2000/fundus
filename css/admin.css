@@ -375,3 +375,9 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 }
 #fundus-ai .fundus-ai-spin { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
 #fundus-admin .fundus-ai-progress.fundus-ai-prep { flex-direction: row; align-items: center; gap: 0; }
+#fundus-admin .fundus-ai-busy { display: flex; align-items: center; }
+#fundus-ai .fundus-ai-when { margin-left: 12px; color: var(--color-text-maxcontrast); }
+/* trying the rules out: no steps to count – the full bar moves (1.2.7.28) */
+#fundus-admin .fundus-ai-progress .fundus-all-bar.fundus-ai-bar-busy > span { background: repeating-linear-gradient(-45deg, var(--color-primary-element, #a08a3c) 0 10px, color-mix(in srgb, var(--color-primary-element, #a08a3c) 65%, white) 10px 20px); background-size: 28.28px 28.28px; animation: fundus-ai-stripes 1s linear infinite; }
+@keyframes fundus-ai-stripes { from { background-position: 0 0; } to { background-position: 28.28px 0; } }
+@media (prefers-reduced-motion: reduce) { #fundus-admin .fundus-ai-progress .fundus-all-bar.fundus-ai-bar-busy > span { animation: none; } }

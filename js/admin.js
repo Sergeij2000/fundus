@@ -1105,8 +1105,16 @@
 				fill.style.width = Math.round((100 * run.at) / Math.max(1, run.steps)) + '%';
 				bar.appendChild(fill);
 				// all questions asked: the last part – trying the proposals out on all documents – in the same line (1.2.7.23)
-				p.append(el('span', '', run.done ? t('Trying the rules out …')
-					: t('Working out “{name}” ({n} of {all}) …', { name: stepName(run.next), n: run.at + 1, all: run.steps })), bar);
+				// busy (1.2.7.28, Jo): a spinner beside the line while the AI is asked and while the rules are tried out
+				const line = el('span', 'fundus-ai-busy');
+				const sp = el('span', 'icon-loading-small fundus-ai-spin');
+				sp.setAttribute('aria-hidden', 'true');
+				line.append(sp, el('span', '', run.done ? t('Trying the rules out …')
+					: t('Working out “{name}” ({n} of {all}) …', { name: stepName(run.next), n: run.at + 1, all: run.steps })));
+				p.append(line, bar);
+				if (run.done) {
+					bar.classList.add('fundus-ai-bar-busy');
+				}
 				wrap.appendChild(p);
 				if (!run.done) {
 					add(stopAsked ? t('Stopping after this question …') : t('Stop'), () => {
@@ -1123,7 +1131,7 @@
 				wrap.appendChild(el('p', 'fundus-admin-row', t('Outcome of the run of {date} – {model}', { date: new Date(run.started * 1000).toLocaleString(), model: run.model })));
 				wrap.appendChild(legend());
 				// each part with its own button to evaluate it anew (1.2.7.22, Jo); the document types first – the filing asks for them
-				const part = (title, has, table, again, label) => {
+				const part = (title, has, table, again, label, at) => {
 					wrap.appendChild(el('h5', 'fundus-ai-parth', title));
 					if (has) {
 						wrap.appendChild(table());
@@ -1133,9 +1141,15 @@
 					b.type = 'button';
 					b.addEventListener('click', again);
 					pb.appendChild(b);
+					if (at) {
+						const d = new Date(at * 1000);
+						pb.appendChild(el('span', 'fundus-ai-when', t('last on {date} at {time}', {
+							date: d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+							time: d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })));
+					}
 					wrap.appendChild(pb);
 				};
-				part(t('Document types'), !!run.typeRows, typeResults, () => begin('types'), run.typeRows ? t('Evaluate the types anew …') : t('Evaluate the types …'));
+				part(t('Document types'), !!run.typeRows, typeResults, () => begin('types'), run.typeRows ? t('Evaluate the types anew …') : t('Evaluate the types …'), run.typesAt);
 				part(t('Filing'), !!run.rows, () => {
 					const box = el('div');
 					if (run.inboxBefore !== null && run.inboxBefore !== undefined) {
@@ -1143,7 +1157,7 @@
 					}
 					box.appendChild(results());
 					return box;
-				}, () => begin('binders'), run.rows ? t('Evaluate the filing anew …') : t('Evaluate the filing …'));
+				}, () => begin('binders'), run.rows ? t('Evaluate the filing anew …') : t('Evaluate the filing …'), run.bindersAt);
 				add(t('Adopt the chosen ones'), adopt, 'primary');
 				add(t('Discard'), discard);
 				add(t('New run'), () => begin('both'));

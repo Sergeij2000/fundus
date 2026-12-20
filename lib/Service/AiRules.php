@@ -87,6 +87,8 @@ class AiRules {
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
 			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
+			'typesAt' => ($r['typeRows'] ?? null) !== null ? (int)($r['typesAt'] ?? $r['started']) : null,
+			'bindersAt' => ($r['rows'] ?? null) !== null ? (int)($r['bindersAt'] ?? $r['started']) : null,
 			'scope' => $r['scope'] ?? 'binders', 'typeRows' => $r['typeRows'] ?? null, 'typeAdopted' => $r['typeAdopted'] ?? []];
 	}
 
@@ -219,8 +221,8 @@ class AiRules {
 			$this->config->deleteAppValue('fundus', self::BEFORE);
 		}
 		if ($prev !== null && $scope !== 'both') {
-			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces']
-				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues'];
+			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces', 'bindersAt']
+				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues', 'typesAt'];
 			foreach ($keepKeys as $k) {
 				if (array_key_exists($k, $prev)) {
 					$r[$k] = $prev[$k];
@@ -579,6 +581,7 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$scope = $r['scope'] ?? 'binders';
 		if ($scope !== 'binders') {
 			$r = $this->finishTypes($r);
+			$r['typesAt'] = time();   // when each part was evaluated, shown beside its button (1.2.7.28)
 		}
 		if ($scope === 'types') {
 			$this->keep($r);
@@ -652,6 +655,7 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$r['rows'] = $rows;
 		$r['inboxBefore'] = count($old['inbox']);
 		$r['inboxAfter'] = count($new['inbox']);
+		$r['bindersAt'] = time();
 		$this->keep($r);
 		return $this->summary($r);
 	}

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.28 — 2026-12-20
+
+- AI run: a spinner beside the progress line while the AI is asked and while the rules are tried out; during "Trying the rules out …" the full bar moves (Jo: no sign of being busy).
+- Beside "Evaluate the types anew …" and "Evaluate the filing anew …": "last on 20.12.2026 at 13:31" – when that part was evaluated (Jo).
+
 ## 1.2.7.27 — 2026-12-20
 
 - "Evaluate the types anew …" / "… the filing anew …" / "New run" (Jo: a minute without a sign, then a question out of context): at once a line "Choosing the documents for the AI …" with a spinner, brought into view; the question then says what is evaluated and that the other part's outcome stays ("Evaluate the document types anew?"). Cancelling it throws nothing away any more – the outcome from before is there again (before: the whole outcome was discarded).
