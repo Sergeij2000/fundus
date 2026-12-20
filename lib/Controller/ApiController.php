@@ -820,13 +820,15 @@ class ApiController extends Controller {
 
 	/** Document types (Administration settings → Fundus, 1.2.6.38): the list. Admins only. */
 	public function getDocRules(): JSONResponse {
-		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load());
+		$dr = \OCP\Server::get(\OCA\Fundus\Service\DocRules::class);
+		return new JSONResponse($dr->load() + ['meta' => $dr->meta()]);
 	}
 
 	/** Saves the list; every entry is then recognised anew in the background (IndexStore::fillClasses). Admins only. */
 	public function setDocRules(): JSONResponse {
 		$p = $this->request->getParams();
-		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->save(['types' => $p['types'] ?? []]));
+		$dr = \OCP\Server::get(\OCA\Fundus\Service\DocRules::class);
+		return new JSONResponse($dr->save(['types' => $p['types'] ?? []]) + ['meta' => $dr->meta()]);
 	}
 
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */

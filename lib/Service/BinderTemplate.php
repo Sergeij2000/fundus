@@ -229,7 +229,21 @@ final class BinderTemplate {
 	 * Cleans and keeps what the admin sent: at most 500 nodes, five levels, names 200 characters, keys made where
 	 * missing; except only keys of the template; stars only the known ones. @return the template as kept
 	 */
-	public static function save(\OCP\IConfig $config, string $base, array $nodes, ?array $own = null): array {
+	/**
+	 * When the template was made and changed last, and how (1.2.7.29, Jo): {created, changed, how} – how: hand, reset,
+	 * ai, import. Templates from before have none until their next change.
+	 */
+	public static function meta(?\OCP\IConfig $config = null): array {
+		$config ??= \OCP\Server::get(\OCP\IConfig::class);
+		$m = json_decode($config->getAppValue('fundus', 'binder_template_meta', ''), true);
+		return is_array($m) ? $m : [];
+	}
+
+	public static function save(\OCP\IConfig $config, string $base, array $nodes, ?array $own = null, string $how = 'hand'): array {
+		$m = self::meta($config);
+		$new = $how === 'reset' || $how === 'import' || self::stored($config) === null;
+		$config->setAppValue('fundus', 'binder_template_meta', (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
+			'how' => in_array($how, ['hand', 'reset', 'ai', 'import'], true) ? $how : 'hand']));
 		$clean = [];
 		$keys = [];
 		foreach (array_slice($nodes, 0, 500) as $n) {
@@ -357,7 +371,7 @@ final class BinderTemplate {
 			$out[] = ['id' => $num[$n['key']], 'key' => $n['key'], 'parent' => $num[$n['parent']] ?? 0, 'name' => $n['name'], 'depth' => count($n['path']),
 				'path' => implode(' › ', $n['path']), 'rules' => $r, 'star' => $n['star']];
 		}
-		return ['nodes' => $out, 'base' => $t['base'] ?? '', 'chosen' => $t !== null, 'own' => self::own($config), 'types' => $types,
+		return ['meta' => self::meta($config), 'nodes' => $out, 'base' => $t['base'] ?? '', 'chosen' => $t !== null, 'own' => self::own($config), 'types' => $types,
 			'max' => BinderService::MAX_DEPTH];
 	}
 
@@ -374,7 +388,7 @@ final class BinderTemplate {
 			if (!in_array($base, ['private', 'company'], true)) {
 				throw new \InvalidArgumentException('base');
 			}
-			self::save($config, $base, self::flat($base, $tr));
+			self::save($config, $base, self::flat($base, $tr), null, 'reset');
 			return [self::view($config, $types), $extra];
 		}
 		if ($op === 'own') {

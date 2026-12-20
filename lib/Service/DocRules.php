@@ -94,7 +94,17 @@ class DocRules {
 	 * Saves the list the admin edited (Administration settings → Fundus); returns it as kept.
 	 * Own entries get an id; names at most 40 characters, at most 80 words of at most 40 characters each.
 	 */
-	public function save(array $in): array {
+	/** When the list was made and changed last, and how (1.2.7.29): {created, changed, how} – how: hand, ai, import. */
+	public function meta(): array {
+		$m = json_decode($this->config->getAppValue('fundus', 'doc_rules_meta', ''), true);
+		return is_array($m) ? $m : [];
+	}
+
+	public function save(array $in, string $how = 'hand'): array {
+		$m = $this->meta();
+		$new = $this->config->getAppValue('fundus', 'doc_rules', '') === '';
+		$this->config->setAppValue('fundus', 'doc_rules_meta', (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
+			'how' => in_array($how, ['hand', 'ai', 'import'], true) ? $how : 'hand']));
 		$clean = ['types' => []];
 		$builtin = ['types' => array_keys(self::builtinTypes())];
 		foreach (['types'] as $k) {

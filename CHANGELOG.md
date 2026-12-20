@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.29 — 2026-12-20
+
+- The template of the filing binders and the document types say when they were changed last and how (Jo): "made on 07.12.2026 · changed last on 20.12.2026 at 13:45 (AI proposals adopted)" beside the template's set, "changed last on … (by hand)" below "Document types". How: by hand, reset, AI proposals adopted, imported. Kept from now on – a set from before shows it after its next change; "made on" after the next reset or import.
+
 ## 1.2.7.28 — 2026-12-20
 
 - AI run: a spinner beside the progress line while the AI is asked and while the rules are tried out; during "Trying the rules out …" the full bar moves (Jo: no sign of being busy).

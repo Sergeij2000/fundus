@@ -40,6 +40,7 @@ class Admin implements ISettings {
 			'ocr' => $this->ocr->settings(), 'all' => $this->allProgress(), 'installed' => $this->installed(),
 			// document types (1.2.6.38; the areas gone 1.2.7.4)
 			'docRules' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load(),
+			'docRulesMeta' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->meta() ?: (object)[],
 			'docLabels' => ['types' => array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocRules::builtinTypes())]], '');
 	}
 

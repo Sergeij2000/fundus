@@ -1496,6 +1496,12 @@ OC.L10N.register(
         "Start the AI evaluation?": "KI-Auswertung starten?",
         "The AI looks at about {docs} documents and proposes better words for the document types, better rules for the binders and tabs, and new ones of both.": "Die KI sieht sich etwa {docs} Dokumente an und schlägt bessere Wörter für die Dokumentenarten, bessere Regeln für die Ablageordner und Register und jeweils neue vor.",
         "Sent: the beginning of each ({chars} characters), in {steps} questions to {host}. It takes some minutes; this page has to stay open.": "Gesendet wird der Anfang jedes Dokuments ({chars} Zeichen), in {steps} Anfragen an {host}. Das dauert einige Minuten; diese Seite muss offen bleiben.",
-        "last on {date} at {time}": "zuletzt am {date} um {time}"
+        "last on {date} at {time}": "zuletzt am {date} um {time}",
+        "by hand": "von Hand",
+        "reset": "zurückgesetzt",
+        "AI proposals adopted": "KI-Vorschläge übernommen",
+        "imported": "importiert",
+        "made on {date}": "erstellt am {date}",
+        "changed last on {date} at {time} ({how})": "zuletzt geändert am {date} um {time} ({how})"
     },
 "nplurals=2; plural=(n != 1);");

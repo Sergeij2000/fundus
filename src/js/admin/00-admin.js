@@ -5,6 +5,24 @@
  */
 (function () {
 	'use strict';
+	/**
+	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
+	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
+	 */
+	function metaLine(m, t, withMade) {
+		if (!m || !m.changed) {
+			return '';
+		}
+		const day = (s) => new Date(s * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+		const time = (s) => new Date(s * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+		const how = { hand: t('by hand'), reset: t('reset'), ai: t('AI proposals adopted'), import: t('imported') }[m.how] || t('by hand');
+		const parts = [];
+		if (withMade && m.created) {
+			parts.push(t('made on {date}', { date: day(m.created) }));
+		}
+		parts.push(t('changed last on {date} at {time} ({how})', { date: day(m.changed), time: time(m.changed), how: how }));
+		return parts.join(' · ');
+	}
 	function start() {
 		const root = document.getElementById('fundus-admin');
 		if (!root) {
@@ -453,8 +471,9 @@
 		const head = (i) => {
 			info = i;
 			none.hidden = !!(i.nodes && i.nodes.length);
-			baseInfo.textContent = !i.chosen ? '' : i.base === 'private' ? t('Now: the set for a private person, changed as you like')
-				: i.base === 'company' ? t('Now: the set for a company, changed as you like') : t('Now: your own set');
+			baseInfo.textContent = !i.chosen ? '' : (i.base === 'private' ? t('Now: the set for a private person, changed as you like')
+				: i.base === 'company' ? t('Now: the set for a company, changed as you like') : t('Now: your own set'))
+				+ (metaLine(i.meta, t, true) ? ' · ' + metaLine(i.meta, t, true) : '');
 			// the company's own addresses: not for the private person's set
 			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private' && !(i.own || []).length;
 			if (document.activeElement !== own) {
@@ -541,6 +560,21 @@
 		} catch (e) {
 			return;
 		}
+		const metaEl = document.getElementById('fundus-dr-meta');
+		let meta = {};
+		try {
+			meta = JSON.parse(box.dataset.meta || '{}');
+		} catch (e) {
+			meta = {};
+		}
+		// when the list was changed last (1.2.7.29): below the heading, folded or not
+		const showMeta = () => {
+			if (metaEl) {
+				metaEl.textContent = metaLine(meta, t, false);
+				metaEl.hidden = metaEl.textContent === '';
+			}
+		};
+		showMeta();
 		const list = (v) => (v || []).join(', ');
 		const split = (v) => String(v || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
 		let timer = 0;
@@ -554,6 +588,8 @@
 						throw new Error(String(r.status));
 					}
 					const kept = await r.json();
+					meta = kept.meta || meta;
+					showMeta();
 					// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
 					// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
 					let same = true;
@@ -751,6 +787,8 @@
 				const r = await post('docrules', null);
 				if (r.ok) {
 					rules = await r.json();
+					meta = rules.meta || meta;
+					showMeta();
 					draw();
 					countTypes();
 					window.dispatchEvent(new CustomEvent('fundus-types-changed'));

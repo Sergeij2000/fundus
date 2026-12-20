@@ -45,8 +45,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
 		<?php if (isset($_['docRules'])) { ?>
 		<!-- the document types (1.2.6.38), below the template since 1.2.7.5 and folded away: rarely changed -->
-		<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>">
+		<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>" data-meta="<?php p((string)json_encode($_['docRulesMeta'] ?? (object)[])); ?>">
 			<h4 class="fundus-fold-h"><button type="button" id="fundus-dr-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-dr-body"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('Document types')); ?> <span id="fundus-dr-count" class="fundus-fold-count"></span></button></h4>
+			<p id="fundus-dr-meta" class="settings-hint fundus-meta" hidden></p>
 			<div id="fundus-dr-body" hidden>
 				<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (invoice, contract, notice …) and shows it in the list. Words: they name the type in a search and mark it in the name, title and first page of a document. The types serve the rules of the filing binders too. After a change Fundus recognises all documents anew in the background.')); ?></p>
 				<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>

@@ -727,14 +727,14 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 			// a new place once: not again when it is in the template already (adopted before)
 			$pks = array_values(array_filter($keys, fn ($k) => isset($places[$k]) && !in_array($places[$k]['tkey'], $have, true)));
 			[$nodes] = $this->withPlaces($this->applied($t['nodes'], $r['proposals'], $keys), $places, $pks);
-			BinderTemplate::save($this->config, $t['base'], $nodes);
+			BinderTemplate::save($this->config, $t['base'], $nodes, null, 'ai');
 			$r['adopted'] = array_values(array_unique(array_merge($r['adopted'] ?? [], $keys)));
 		}
 		// the document types (1.2.7.22): into the list of types – every document is then recognised anew in the background
 		$typeKeys = array_values(array_filter(array_map('strval', $typeKeys), fn ($k) => isset($r['typeProposals'][$k]) || isset($r['newTypes'][$k])));
 		if ($typeKeys !== []) {
 			$list = $this->typesApplied(DocRules::current()['types'], $r, $typeKeys, true);
-			\OCP\Server::get(DocRules::class)->save(['types' => $list]);
+			\OCP\Server::get(DocRules::class)->save(['types' => $list], 'ai');
 			$r['typeAdopted'] = array_values(array_unique(array_merge($r['typeAdopted'] ?? [], $typeKeys)));
 		}
 		$this->keep($r);
@@ -1039,10 +1039,10 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 			throw new \InvalidArgumentException('not a Fundus template');
 		}
 		$base = in_array($j['base'] ?? '', ['private', 'company', 'own'], true) ? (string)$j['base'] : 'own';
-		$kept = BinderTemplate::save($this->config, $base, $j['nodes'], is_array($j['own'] ?? null) ? $j['own'] : null);
+		$kept = BinderTemplate::save($this->config, $base, $j['nodes'], is_array($j['own'] ?? null) ? $j['own'] : null, 'import');
 		// the document types with it (1.2.7.22): when the file holds them
 		if (is_array($j['docTypes'] ?? null) && $j['docTypes'] !== []) {
-			\OCP\Server::get(DocRules::class)->save(['types' => $j['docTypes']]);
+			\OCP\Server::get(DocRules::class)->save(['types' => $j['docTypes']], 'import');
 		}
 		return ['nodes' => count($kept['nodes'] ?? $kept), 'types' => is_array($j['docTypes'] ?? null) ? count($j['docTypes']) : 0];
 	}
