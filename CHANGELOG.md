@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.18 — 2026-12-20
+
+- AI for the filing: the AI files the way a person does at the desk (Jo). For each paper it looks at the head of the first page (letterhead, sender, subject line, reference numbers – not the small print), says what kind of paper it is and what it is about, asks where it would be looked for later and puts it into that binder and tab – or leaves it in the inbox – and names the cue that decided it (a sender, a head word, a number, a folder). The binder's rules are then made from those cues: the senders and head words a person files by, not words that may stand anywhere; folders only when they hold nothing but that binder's papers. What was said of a paper in the inbox goes along when its binder is asked.
+
 ## 1.2.7.17 — 2026-12-20
 
 - AI for the filing, its outcome (Jo: in the app it ran out of the window to the right, and scrolling sideways lost the page): one card per binder or tab instead of a wide table – documents before → after, the sample ✓/✗ before → after, the changes as + and −, the reason – nothing wider than the page on any screen. The outcome is kept on the server and shown again (with the inbox before and after and when the run was) whenever the page is opened.

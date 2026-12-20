@@ -162,7 +162,7 @@ class AiRules {
 		}
 		$r = ['started' => time(), 'uid' => $uid, 'model' => ($s['model'] !== '' ? $s['model'] : $s['modelDefault']), 'host' => $this->ai->host(),
 			'steps' => $steps, 'at' => 0, 'docs' => $docs, 'chars' => $docs * $s['chars'], 'labels' => [], 'proposals' => [],
-			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null];
+			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => []];
 		$this->keep($r);
 		return $this->summary($r);
 	}
@@ -191,7 +191,7 @@ class AiRules {
 				}
 			}
 		}
-		[$system, $user] = $this->prompt($t['nodes'], $st, $ids);
+		[$system, $user] = $this->prompt($t['nodes'], $st, $ids, (array)($r['how'] ?? []));
 		try {
 			$a = $this->ai->ask($system, $user, 12000);
 			$r['usage']['in'] += $a['in'];
@@ -204,6 +204,10 @@ class AiRules {
 				$f = (int)($l['id'] ?? 0);
 				if ($f > 0 && in_array($f, $ids, true)) {
 					$r['labels'][(string)$f] = array_values(array_filter(array_map('strval', (array)($l['keys'] ?? [])), fn ($k) => isset($byKey[$k])));
+					// how it was filed, as a person would say it (1.2.7.18): kept for the binder's own question
+					$cue = is_array($l['cue'] ?? null) ? $l['cue'] : [];
+					$r['how'][(string)$f] = ['kind' => mb_substr((string)($l['kind'] ?? ''), 0, 80, 'UTF-8'), 'about' => mb_substr((string)($l['about'] ?? ''), 0, 120, 'UTF-8'),
+						'cue' => mb_substr(trim((string)($cue['by'] ?? '') . ': ' . (string)($cue['value'] ?? ''), ': '), 0, 120, 'UTF-8')];
 				}
 			}
 			if ($st['kind'] === 'binder') {
@@ -241,7 +245,7 @@ class AiRules {
 	}
 
 	/** The question for one step: the whole tree, this binder's rules, the documents. @return array{0:string,1:string} */
-	private function prompt(array $tnodes, array $st, array $ids): array {
+	private function prompt(array $tnodes, array $st, array $ids, array $how = []): array {
 		$s = $this->ai->settings();
 		$types = $this->binders->types();
 		$byKey = array_column($tnodes, null, 'key');
@@ -285,29 +289,44 @@ class AiRules {
 				$title = AiService::mask($title);
 			}
 			$c = $cls[$f] ?? ['', ''];
-			$docs[] = ['id' => $f, 'name' => (string)$d['name'], 'folder' => dirname((string)$d['path']), 'type' => $tname[$c[0]] ?? $c[0], 'sender' => $s['mask'] ? AiService::mask((string)$c[1]) : (string)$c[1],
-				'date' => date('Y-m-d', (int)$d['mtime']), 'title' => $title, 'text' => $text];
+			$entry = ['id' => $f, 'name' => (string)$d['name'], 'folder' => dirname((string)$d['path']), 'type' => $tname[$c[0]] ?? $c[0], 'sender' => $s['mask'] ? AiService::mask((string)$c[1]) : (string)$c[1],
+				'date' => date('Y-m-d', (int)$d['mtime']), 'title' => $title, 'headOfFirstPage' => $text];
+			if (isset($how[(string)$f]) && $st['kind'] === 'binder') {
+				$entry['filedEarlier'] = $how[(string)$f];   // what was said of it in the inbox
+			}
+			$docs[] = $entry;
 		}
-		$system = "You help to improve the rules of a document filing system (\"Fundus\", a Nextcloud app). The documents are mostly German.\n"
-			. "How the rules work – keep to it exactly:\n"
+		// 1.2.7.18 (Jo): the AI files the way a person does at the desk – reads the head of the first page, sees who
+		// writes and what kind of paper it is, asks what it is about and where it will be looked for later, puts it there
+		// – and names what made it decide. Those cues become the rules: what a person files by, not words found anywhere.
+		$system = "You act as a careful person who files paper documents into lever-arch binders with index tabs at home or in a small office (\"Fundus\", a Nextcloud app; the documents are mostly German). You file each document exactly as such a person would:\n"
+			. "1. Glance at the head of the first page: the letterhead or sender, the recipient block, the date, the subject line (\"Betreff\"), a reference or customer number. Do not read the small print or later pages.\n"
+			. "2. Say what kind of paper it is (invoice, contract, policy, statement, notice, payslip, letter …).\n"
+			. "3. Say what it is about – the thing or matter it belongs to: which car (number plate), which flat or house, which insurance, which employer, which bank account, which trip.\n"
+			. "4. Ask: where would I look for this paper later? Put it into that binder and the most fitting tab – the deepest one that fits. A paper may belong in two places only if a person would really keep a copy in both.\n"
+			. "5. If no binder fits, it stays in the inbox ([]). Do not force it somewhere.\n"
+			. "6. Name the cue that decided it – what a person's eye caught: the sender (\"HUK-COBURG\"), a word of the subject line or the head (\"Beitragsrechnung\"), a number (\"B-VF533\"), or the folder the file lies in.\n\n"
+			. "From these decisions the binder's rules are made. How the rules work – keep to it exactly:\n"
 			. "- A binder or tab catches a document when ONE of its own conditions matches: a word, a sender, or a folder. 'types' (document types) only narrows what the others catch; types alone catch all documents of those types.\n"
-			. "- A word matches ANYWHERE in the document's whole text (not only in its head), case-insensitive; words of 5 letters or more also match as the start of a longer word ('Versicherung' also catches 'Versicherungsschein'). Several words in one entry must all occur. So a common word catches far too much: prefer words that only this kind of document has (a contract or policy number, a number plate like 'B-VF533', 'Beitragsrechnung', 'Lohnsteuerbescheinigung').\n"
-			. "- A sender is a company or person name (found in the recognised sender or the head of the text) or a mail address or domain ('@huk.de').\n"
-			. "- A folder is a Nextcloud path ('/Finanzen/Bank'); everything below it is caught.\n"
+			. "- A word matches ANYWHERE in the document's whole text, case-insensitive; words of 5 letters or more also match as the start of a longer word ('Versicherung' also catches 'Versicherungsschein'). Several words in one entry must all occur. So only words a person files by belong in a rule – those of the head and subject line that only this kind of paper has (a number plate, a policy or contract number, 'Beitragsrechnung', 'Lohnsteuerbescheinigung') – never words that may stand anywhere ('Versicherung', 'Konto', 'Vertrag').\n"
+			. "- A sender is a company or person name (found in the recognised sender or the head of the text) or a mail address or domain ('@huk.de'). Senders are usually the best cue.\n"
+			. "- A folder is a Nextcloud path ('/Finanzen/Bank'); everything below it is caught. Only for a folder that holds nothing but this binder's papers – never a person's general work or project folder.\n"
 			. "- A tab only gets what the binder above it catches as well. A document may stand in several binders.\n"
 			. "Answer with JSON only, no other text.";
 		$tlist = implode(', ', array_map(fn ($x) => $x['id'] . ' (' . $x['name'] . ')', $types));
+		$labelForm = '{"id":123,"kind":"Rechnung","about":"Kfz-Versicherung B-VF533","keys":["key"],"cue":{"by":"sender|word|number|folder","value":"…"}}';
 		if ($st['kind'] === 'inbox') {
-			$user = "The filing tree (key | path):\n" . implode("\n", $tree) . "\n\nThese documents are in no binder yet. For each, give the keys of the binders or tabs it belongs to (the deepest fitting ones), or [] when none fits.\n"
-				. "Answer: {\"labels\":[{\"id\":123,\"keys\":[\"key\"]}]}\n\nDocuments:\n" . json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+			$user = "The binders and tabs (key | path):\n" . implode("\n", $tree)
+				. "\n\nThese papers lie in the inbox – no binder took them. File each one as described: what kind of paper, what it is about, where you would look for it later (the keys, or [] for the inbox), and the cue that decided it.\n"
+				. "Answer: {\"labels\":[" . $labelForm . "]}\n\nPapers:\n" . json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		} else {
-			$user = "The filing tree (key | path):\n" . implode("\n", $tree) . "\n\nDocument types (id (name)): " . $tlist
-				. "\n\nThe binder to work on and its tabs, with their present rules:\n" . json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-				. "\n\nDocuments the present rules put into this binder, and documents from nowhere that belong here:\n" . json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-				. "\n\n1. For each document: the keys of the binders or tabs it really belongs to (any in the tree, the deepest fitting ones), or [] when none fits."
-				. "\n2. New rules for this binder and each of its tabs (the keys above only) that catch what belongs there and as little else as possible. Keep good present conditions, drop those that catch wrong documents, add precise ones. Words in the language of the documents. Use only the type ids listed. Keep a binder whose tabs are made from the documents (tabsFromDocuments) broad enough for them."
-				. "\n3. A short reason per key, in German."
-				. "\nAnswer: {\"labels\":[{\"id\":123,\"keys\":[\"key\"]}],\"rules\":{\"key\":{\"words\":[],\"senders\":[],\"folders\":[],\"types\":[],\"reason\":\"…\"}}}";
+			$user = "The binders and tabs (key | path):\n" . implode("\n", $tree) . "\n\nDocument types (id (name)): " . $tlist
+				. "\n\nThe binder on the desk and its tabs, with the rules that fill them today:\n" . json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+				. "\n\nPapers that today's rules put into this binder (some wrongly), and papers from the inbox that may belong here:\n" . json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+				. "\n\n1. File each paper as described: what kind, what about, where you would look for it later (keys of any binder or tab, the deepest fitting ones, or [] for the inbox), and the cue that decided it."
+				. "\n2. Then write the rules of this binder and each of its tabs (only the keys above) so that they catch what you filed there and as little else as possible: build them from your cues – the senders and head words you filed by. Keep today's conditions that caught the right papers, drop those that caught wrong ones. Words in the language of the papers. Use only the type ids listed. A binder whose tabs are made from the documents (tabsFromDocuments) stays broad enough for them."
+				. "\n3. A short reason per key, in German, in plain words – what a person would file there and by what."
+				. "\nAnswer: {\"labels\":[" . $labelForm . "],\"rules\":{\"key\":{\"words\":[],\"senders\":[],\"folders\":[],\"types\":[],\"reason\":\"…\"}}}";
 		}
 		return [$system, $user];
 	}
