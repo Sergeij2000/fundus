@@ -834,19 +834,25 @@ class ApiController extends Controller {
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
 	public function getBinderTemplate(): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()));
+		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow()]);
 	}
 
 	/** A change to it: op add, set, del, reset (base), own (list) – the answer the template anew. Admins only. */
 	public function setBinderTemplate(string $op = ''): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+		if ($op === 'how') {
+			// how the words are looked for (1.2.7.32): for every user's filing
+			$p = $this->request->getParams();
+			$how = $b->setFilingHow(['where' => $p['where'] ?? null, 'doubt' => isset($p['doubt']) ? (bool)$p['doubt'] : null]);
+			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $how]);
+		}
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
 				$this->request->getParams());
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
-		return new JSONResponse($view + $extra);
+		return new JSONResponse($view + $extra + ['how' => $b->filingHow()]);
 	}
 
 	/**

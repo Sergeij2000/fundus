@@ -723,7 +723,11 @@
 				hint.push(t('Clips belong here – and only to binders that say so.'));
 			}
 			const any = ['words', 'senders', 'folders'].some((k) => (b[k] || []).length);
-			hint.push(any ? t('One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.')
+			const how = run.how || { where: 'all', doubt: false };
+			hint.push(any ? (how.where === 'head'
+				? (how.doubt ? t('Words count only in the head of a paper, as whole words: in the file name, title or subject line one is enough, further down in the head two (or a document type asked for). A sender or a folder is always enough; the document types and “not what already lies in” narrow it down.')
+					: t('Words count only in the head of a paper, as whole words; one word, a sender or a folder is enough; the document types and “not what already lies in” narrow it down.'))
+				: t('One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.'))
 				: (b.media ? '' : t('Without rules only what was filed here by hand.')));
 			if (r.depth > 1 && byKey[r.parent]) {
 				hint.push(t('A tab only gets what also fits “{name}” above it.', { name: byKey[r.parent].path.join(' › ') }));

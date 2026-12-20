@@ -36,6 +36,83 @@ class BinderService {
 	private array $wordTerms = [];
 	/** @var array<string,array> uid => ['sets' => node id => entries, 'inbox' => entries] (one request) */
 	private array $setsOf = [];
+	/** @var array<int,array{0:string,1:string}> file id => [name and title, head of the text], lower case (one request) */
+	private array $headOf = [];
+	/** @var ?array{where:string,doubt:bool} how words are looked for (tests set it) */
+	private ?array $howMem = null;
+
+	/**
+	 * How the binders' words are looked for (1.2.7.32, Jo: "Bank und Finanzen" full of engine manuals – a word anywhere
+	 * in the whole text was enough): where – 'head' (file name, title, the beginning of the first page; whole words) or
+	 * 'all' (the whole text, as before); doubt – a word only in the head's text needs a second sign, else it stays
+	 * in the inbox. Administration settings → Fundus; both on by default.
+	 * @return array{where:string,doubt:bool}
+	 */
+	public function filingHow(): array {
+		if ($this->howMem !== null) {
+			return $this->howMem;
+		}
+		$c = $this->config();
+		$where = $c ? $c->getAppValue('fundus', 'filing_where', 'head') : 'head';
+		$doubt = $c ? $c->getAppValue('fundus', 'filing_doubt', '1') !== '0' : true;
+		return $this->howMem = ['where' => $where === 'all' ? 'all' : 'head', 'doubt' => $doubt];
+	}
+
+	public function setFilingHow(array $p): array {
+		$c = $this->config();
+		if ($c !== null) {
+			if (isset($p['where'])) {
+				$c->setAppValue('fundus', 'filing_where', $p['where'] === 'all' ? 'all' : 'head');
+			}
+			if (isset($p['doubt'])) {
+				$c->setAppValue('fundus', 'filing_doubt', $p['doubt'] ? '1' : '0');
+			}
+		}
+		$this->howMem = null;
+		$this->setsOf = [];
+		return $this->filingHow();
+	}
+
+	/** The characters of a document's head: the letterhead, the subject, the first lines of the first page. */
+	private const HEAD = 1500;
+
+	/**
+	 * Where each of these entries has the word (1.2.7.32): 'top' – in its name or title; 'head' – in the beginning of
+	 * its text; whole words only (with the usual German endings: Rechnung, Rechnungen), not as the start of a longer
+	 * one. @return array<int,string> file id => 'top' | 'head'
+	 */
+	private function headHits(string $w, array $cands): array {
+		$miss = array_values(array_filter(array_keys($cands), fn ($f) => !isset($this->headOf[$f])));
+		if ($miss !== []) {
+			$rows = $this->store->docs($miss);
+			$heads = $this->store->heads($miss, self::HEAD);
+			$cls = $this->store->classesOf($miss);
+			foreach ($miss as $f) {
+				$name = (string)($rows[$f]['name'] ?? '');
+				$name = preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', $name) ?? $name;
+				// the top: file name, title and the subject line Fundus recognised ("Betreff: …")
+				$top = mb_strtolower(strtr($name, ['_' => ' ', '-' => ' ', '.' => ' ']) . "\n" . (string)($rows[$f]['title'] ?? '') . "\n" . (string)($cls[$f][3] ?? ''), 'UTF-8');
+				$this->headOf[$f] = [$top, (string)($heads[$f] ?? '')];
+			}
+		}
+		$toks = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(trim($w), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		if ($toks === []) {
+			return [];
+		}
+		$last = end($toks);
+		$re = '/(?<![\p{L}\p{N}])' . implode('[^\p{L}\p{N}\n]{0,3}', array_map(fn ($t) => preg_quote($t, '/'), $toks))
+			. (preg_match('/^\p{L}+$/u', $last) ? '(?:e|en|n|s|es|er|ern)?' : '') . '(?![\p{L}\p{N}])/u';
+		$out = [];
+		foreach (array_keys($cands) as $f) {
+			[$top, $head] = $this->headOf[$f] ?? ['', ''];
+			if (preg_match($re, $top)) {
+				$out[$f] = 'top';
+			} elseif (preg_match($re, $head)) {
+				$out[$f] = 'head';
+			}
+		}
+		return $out;
+	}
 
 	public function __construct(
 		private IDBConnection $db,
@@ -587,8 +664,33 @@ class BinderService {
 					}
 				}
 			}
-			foreach ($rules['words'] as $w) {
-				$set += $this->wordSet($w, $u);
+			$how = $this->filingHow();
+			if ($how['where'] === 'all') {
+				foreach ($rules['words'] as $w) {
+					$set += $this->wordSet($w, $u);
+				}
+			} else {
+				// only in the head, whole words (1.2.7.32); in doubt a word only in the head's text needs a second sign:
+				// another of the node's words, or a document type the rule asks for – else the paper stays in the inbox
+				$strong = [];
+				$weak = [];
+				foreach ($rules['words'] as $w) {
+					// a number (a number plate, a policy or customer number) is a sure sign wherever it stands in the head
+					$isNumber = (bool)preg_match('/\d/', $w);
+					foreach ($this->headHits($w, $this->wordSet($w, $u)) as $f => $where) {
+						if ($where === 'top' || $isNumber) {
+							$strong[$f] = true;
+						} else {
+							$weak[$f][mb_strtolower($w, 'UTF-8')] = true;
+						}
+					}
+				}
+				$set += $strong;
+				foreach ($weak as $f => $ws) {
+					if (!$how['doubt'] || count($ws) >= 2 || $rules['types'] !== []) {
+						$set[$f] = true;
+					}
+				}
 			}
 			// photos of these years (1.2.7.30): when taken, else the file's date
 			if ($rules['years'] !== []) {
@@ -801,7 +903,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp()]) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow()]) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1087,7 +1189,7 @@ class BinderService {
 					$found[] = [$plate, ['words' => [$plate]]];
 				}
 			} elseif ($star === 'senders') {
-				foreach ($this->bySender($u, $sets[$id] ?? []) as $who) {
+				foreach ($this->bySender($u, $sets[$id] ?? [], $uid) as $who) {
 					$found[] = [$who, ['senders' => [$who]]];
 				}
 			} elseif ($star === 'clipfolders') {
@@ -1134,7 +1236,7 @@ class BinderService {
 						}
 					}
 				}
-				foreach ($this->bySender($u, array_map(fn () => true, $pick)) as $who) {
+				foreach ($this->bySender($u, array_map(fn () => true, $pick), $uid) as $who) {
 					$found[] = [$who, $star === 'shops' ? ['senders' => [$who], 'types' => ['invoice']] : ['senders' => [$who]]];
 				}
 			}
@@ -1389,12 +1491,25 @@ class BinderService {
 	}
 
 	/** Senders with three entries at least among these. @return list<string> */
-	private function bySender(array $u, array $ids): array {
+	private function bySender(array $u, array $ids, string $uid = ''): array {
+		// 1.2.7.32 (Jo: tabs "Db", "Fabry", "00INFINEONTECHNOLOGIES" under "Depot"): only papers of a known kind that is
+		// written by someone (no manuals, no flight papers), only names that look like names, never the user's own
+		$mine = [];
+		try {
+			$user = $uid === '' ? null : \OCP\Server::get(\OCP\IUserManager::class)->get($uid);
+			foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($user ? $user->getDisplayName() . ' ' . $uid : $uid, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+				if (mb_strlen($part, 'UTF-8') >= 3) {
+					$mine[$part] = true;
+				}
+			}
+		} catch (\Throwable $e) {
+			// without the user's name
+		}
 		$count = [];
 		$name = [];
 		foreach (array_keys($ids) as $f) {
 			$s = trim((string)($u[$f]['sender'] ?? ''));
-			if ($s === '' || mb_strlen($s, 'UTF-8') < 2) {
+			if (!self::senderLike($s, $mine) || in_array((string)($u[$f]['doctype'] ?? ''), ['', 'manual', 'flight'], true)) {
 				continue;
 			}
 			$k = mb_strtolower($s, 'UTF-8');
@@ -1409,6 +1524,24 @@ class BinderService {
 			}
 		}
 		return array_slice($out, 0, 30);
+	}
+
+	/**
+	 * Whether a recognised sender looks like a name to make a tab of (1.2.7.32): three letters at least, mostly letters,
+	 * no runs of digits (securities numbers), no long word run together ("00INFINEONTECHNOLOGIES"), not the user's own.
+	 */
+	public static function senderLike(string $s, array $mine = []): bool {
+		$letters = preg_match_all('/\p{L}/u', $s);
+		$len = mb_strlen($s, 'UTF-8');
+		if ($letters < 3 || $letters < 0.6 * $len || preg_match('/\d{3,}/', $s) || preg_match('/[\p{L}\p{N}]{19,}/u', $s)) {
+			return false;
+		}
+		foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($s, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+			if (isset($mine[$part])) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

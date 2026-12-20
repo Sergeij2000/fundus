@@ -83,7 +83,7 @@ class AiRules {
 				// names stay ids
 			}
 		}
-		return ['typeNames' => $typeNames, 'started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
+		return ['how' => $this->binders->filingHow(), 'typeNames' => $typeNames, 'started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
 			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
@@ -475,6 +475,17 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		return [$tnodes, $add];
 	}
 
+	/** How a rule's words are found – as Fundus is set now (1.2.7.32: in the head by default). */
+	private function wordRule(): string {
+		$how = $this->binders->filingHow();
+		if ($how['where'] === 'all') {
+			return "- A word matches ANYWHERE in the document's whole text, case-insensitive; words of 5 letters or more also match as the start of a longer word ('Versicherung' also catches 'Versicherungsschein'). Several words in one entry must all occur. So only words a person files by belong in a rule – those of the head and subject line that only this kind of paper has (a number plate, a policy or contract number, 'Beitragsrechnung', 'Lohnsteuerbescheinigung') – never words that may stand anywhere ('Versicherung', 'Konto', 'Vertrag').\n";
+		}
+		return "- A word matches only in the document's head – its file name, title, subject line and the first lines of its first page – as a whole word, case-insensitive (with the usual endings: 'Rechnung' also 'Rechnungen', but never as the start of a longer word: 'Depot' does not catch 'Depotauszug'). Several words in one entry must all occur. "
+			. ($how['doubt'] ? "A word in the file name, title or subject line is enough; a word only further down in the head needs a second sign – another word of the same rule, or a document type the rule asks for; a word with digits (a number plate, a policy number) is always enough. " : '')
+			. "So the words of a rule are those a person files by – of the subject line and the letterhead, which only this kind of paper has ('Beitragsrechnung', 'Lohnsteuerbescheinigung', a contract number) – never words that may stand in other papers' heads too ('Versicherung', 'Konto', 'Vertrag').\n";
+	}
+
 	/** key => [parent] (for below()) */
 	private function paths(array $tnodes): array {
 		$out = [];
@@ -548,7 +559,7 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 			. "6. Name the cue that decided it – what a person's eye caught: the sender (\"HUK-COBURG\"), a word of the subject line or the head (\"Beitragsrechnung\"), a number (\"B-VF533\"), or the folder the file lies in.\n\n"
 			. "From these decisions the binder's rules are made. How the rules work – keep to it exactly:\n"
 			. "- A binder or tab catches a document when ONE of its own conditions matches: a word, a sender, or a folder. 'types' (document types) only narrows what the others catch; types alone catch all documents of those types.\n"
-			. "- A word matches ANYWHERE in the document's whole text, case-insensitive; words of 5 letters or more also match as the start of a longer word ('Versicherung' also catches 'Versicherungsschein'). Several words in one entry must all occur. So only words a person files by belong in a rule – those of the head and subject line that only this kind of paper has (a number plate, a policy or contract number, 'Beitragsrechnung', 'Lohnsteuerbescheinigung') – never words that may stand anywhere ('Versicherung', 'Konto', 'Vertrag').\n"
+			. $this->wordRule()
 			. "- A sender is a company or person name (found in the recognised sender or the head of the text) or a mail address or domain ('@huk.de'). Senders are usually the best cue.\n"
 			. "- A folder is a Nextcloud path ('/Arbeit/Development'); everything below it is caught. Each paper shows the folder it lies in. A folder whose name tells its subject ('/Arbeit/Development', '/Finanzen/Bank', '/Auto/B-VF533') and whose papers you filed here is a sure cue – prefer it to words, and take the deepest folder that holds only this subject. Never a general collecting folder that holds all sorts of papers ('/', '/Documents', '/Dokumente', '/Scans', '/Downloads', '/Arbeit' as a whole, a mail inbox).\n"
 			. "- A tab only gets what the binder above it catches as well. A document may stand in several binders.\n"

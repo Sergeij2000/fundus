@@ -314,7 +314,7 @@
 				}
 			});
 		};
-		root.querySelectorAll('input[type=checkbox]').forEach((el) => el.addEventListener('change', async () => {
+		root.querySelectorAll('input[type=checkbox][data-name]').forEach((el) => el.addEventListener('change', async () => {
 			// e-mail off takes every mail out of the index (1.1.5.1): asked first (a Fundus dialog since 1.2.7.10)
 			if (el.dataset.name === 'mail' && !el.checked && !(await window.FundusAsk({
 				title: t('Switch e-mail off?'),
@@ -467,12 +467,38 @@
 			return back;
 		};
 		let info = null;
+		const howBox = document.getElementById('fundus-bt-how');
+		const doubt = document.getElementById('fundus-bt-doubt');
+		const howSave = async (body) => {
+			msg.textContent = t('Saving …');
+			try {
+				head(Object.assign({}, info, { how: (await call(Object.assign({ op: 'how' }, body))).how }));
+				msg.textContent = t('Saved – every user’s filing is worked out anew.');
+			} catch (e) {
+				head(info);   // back as it was
+				msg.textContent = e.message;
+			}
+		};
+		if (howBox) {
+			howBox.querySelectorAll('input[name="fundus-bt-where"]').forEach((r) => r.addEventListener('change', () => {
+				doubt.disabled = r.value === 'all';
+				howSave({ where: r.value });
+			}));
+			doubt.addEventListener('change', () => howSave({ doubt: doubt.checked }));
+		}
 		const head = (i) => {
 			info = i;
 			none.hidden = !!(i.nodes && i.nodes.length);
 			baseInfo.textContent = !i.chosen ? '' : (i.base === 'private' ? t('Now: the set for a private person, changed as you like')
 				: i.base === 'company' ? t('Now: the set for a company, changed as you like') : t('Now: your own set'))
 				+ (metaLine(i.meta, t, true) ? ' · ' + metaLine(i.meta, t, true) : '');
+			// how the words are looked for (1.2.7.32)
+			if (i.how && howBox) {
+				howBox.hidden = false;
+				document.getElementById('fundus-bt-where-' + (i.how.where === 'all' ? 'all' : 'head')).checked = true;
+				doubt.checked = !!i.how.doubt;
+				doubt.disabled = i.how.where === 'all';   // only for words in the head
+			}
 			// the company's own addresses: not for the private person's set
 			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private' && !(i.own || []).length;
 			if (document.activeElement !== own) {
@@ -1574,7 +1600,11 @@
 				hint.push(t('Clips belong here – and only to binders that say so.'));
 			}
 			const any = ['words', 'senders', 'folders'].some((k) => (b[k] || []).length);
-			hint.push(any ? t('One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.')
+			const how = run.how || { where: 'all', doubt: false };
+			hint.push(any ? (how.where === 'head'
+				? (how.doubt ? t('Words count only in the head of a paper, as whole words: in the file name, title or subject line one is enough, further down in the head two (or a document type asked for). A sender or a folder is always enough; the document types and “not what already lies in” narrow it down.')
+					: t('Words count only in the head of a paper, as whole words; one word, a sender or a folder is enough; the document types and “not what already lies in” narrow it down.'))
+				: t('One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.'))
 				: (b.media ? '' : t('Without rules only what was filed here by hand.')));
 			if (r.depth > 1 && byKey[r.parent]) {
 				hint.push(t('A tab only gets what also fits “{name}” above it.', { name: byKey[r.parent].path.join(' › ') }));

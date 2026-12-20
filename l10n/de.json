@@ -1509,7 +1509,16 @@
         "one per year the photos were taken, their folders below each": "je Jahr der Aufnahme, darunter je Fotoordner",
         "Years taken (photos)": "Aufnahmejahre (Fotos)",
         "e.g. 2023; 2024 – the date in the photo, else the file’s": "z. B. 2023; 2024 – das Datum im Foto, sonst das der Datei",
-        "Your filing is being reset …": "Deine Ablage wird zurückgesetzt …"
+        "Your filing is being reset …": "Deine Ablage wird zurückgesetzt …",
+        "How Fundus files": "So legt Fundus ab",
+        "Look for words only in the head: file name, title, beginning of the first page": "Wörter nur im Kopf suchen: Dateiname, Titel, Anfang der ersten Seite",
+        "in the whole text (as before)": "im ganzen Text (wie bisher)",
+        "In doubt leave it in the inbox": "Im Zweifel im Eingang lassen",
+        "A word alone is enough only in the file name or title. Otherwise a second sign is needed: another word of the binder or a document type it asks for. Senders and folders are always enough.": "Ein Wort allein genügt nur im Dateinamen, Titel oder Betreff. Sonst braucht es ein zweites Merkmal: ein weiteres Wort des Ablageordners oder eine Dokumentenart, die er verlangt. Absender und Ordner genügen immer.",
+        "Saved – every user’s filing is worked out anew.": "Gespeichert – die Ablage aller Nutzer wird neu berechnet.",
+        "Tabs per sender only from papers of a known kind, three at least, never the user’s own name.": "Register je Absender nur aus Papieren bekannter Art, mindestens drei, nie mit dem eigenen Namen des Nutzers.",
+        "Words count only in the head of a paper, as whole words: in the file name, title or subject line one is enough, further down in the head two (or a document type asked for). A sender or a folder is always enough; the document types and “not what already lies in” narrow it down.": "Wörter zählen nur im Kopf eines Papiers, als ganze Wörter: im Dateinamen, Titel oder Betreff genügt eines, weiter unten im Kopf braucht es zwei (oder eine verlangte Dokumentenart). Ein Absender oder ein Ordner genügt immer; „Nur diese Dokumentenarten“ und „Nicht, was schon liegt in“ schränken ein.",
+        "Words count only in the head of a paper, as whole words; one word, a sender or a folder is enough; the document types and “not what already lies in” narrow it down.": "Wörter zählen nur im Kopf eines Papiers, als ganze Wörter; ein Wort, ein Absender oder ein Ordner genügt; „Nur diese Dokumentenarten“ und „Nicht, was schon liegt in“ schränken ein."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

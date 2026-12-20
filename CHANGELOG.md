@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.32 — 2026-12-20
+
+- Filing looks for a binder's words only in the head of a paper (Jo: "Bank und Finanzen" full of engine manuals – one word anywhere in the whole text was enough): file name, title, the recognised subject line and the beginning of the first page; whole words with the usual endings ("Rechnung", "Rechnungen"), never as the start of a longer word ("Depot" no longer catches "Depotwartung").
+- In doubt in the inbox: a word in the file name, title or subject line is enough; a word only further down in the head needs a second sign – another word of the binder, or a document type it asks for. Numbers (number plates, policy numbers), senders and folders are always enough.
+- Administration settings → Fundus → "How Fundus files": the head (default) or the whole text as before; "In doubt leave it in the inbox" (default on). Every user's filing is worked out anew after a change. The AI is told the rule that is set.
+- Tabs per sender (✱) only from papers of a known kind (no manuals, no flight papers), three at least, and only from names: three letters at least, no runs of digits, nothing run together, never the user's own name ("Db", "00INFINEONTECHNOLOGIES", "Fabry" no more).
+
 ## 1.2.7.31 — 2026-12-20
 
 - Unfolding or folding a binder in the template (and in the personal tree and the proposal) keeps the list and the page where they are (Jo: it jumped to the top – Safari resets an emptied box). The AI section the same.
