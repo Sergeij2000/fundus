@@ -894,7 +894,15 @@
 				walk(null, 1);
 				return out;
 			};
-			const view = () => ({
+			// "Take over" waits greyed while there is nothing to take over (1.2.7.37, Jo: buttons that can do nothing look so)
+			let goBtn = null;
+			const goState = () => {
+				if (goBtn) {
+					goBtn.disabled = !d.nodes.some((n) => n.on && !n.exists) && !d.moves.length;
+					goBtn.title = goBtn.disabled ? t('Tick at least one binder or tab') : '';
+				}
+			};
+			const view = () => (setTimeout(goState, 0), {
 				nodes: ordered().map(([n, depth]) => ({ id: nid(n.key), key: n.key, parent: n.parent ? nid(n.parent) : 0, name: n.name, depth,
 					path: pathOf(n.key).join(' › '), rules: Object.assign({}, n.rules, { except: (n.rules.except || []).map(nid) }),
 					count: d.counts[n.key] || 0, star: n.star, fixed: n.exists })),
@@ -1316,6 +1324,7 @@
 			}));
 			const go = el('button', 'primary', t('Take over'));
 			go.type = 'button';
+			goBtn = go;
 			const no = el('button', '', t('Cancel'));
 			no.type = 'button';
 			no.addEventListener('click', async () => {
@@ -1354,6 +1363,7 @@
 			const row = el('p', 'fundus-admin-row fundus-bd-dactions');
 			row.append(addB, go, no);
 			propBox.append(row, dMsg);
+			goState();
 			editor.set(view());
 			editor.change({ op: 'none' });
 			propBox.scrollIntoView({ block: 'nearest' });

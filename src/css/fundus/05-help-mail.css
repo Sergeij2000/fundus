@@ -82,7 +82,7 @@
 #fundus .fx-favbox.fx-tap:hover .fx-favstar svg, #fundus .fx-favbox.fx-tap:focus-visible .fx-favstar svg { transform: scale(1.18); }
 
 /* a PDF's OCR result in the list (1.1.1.79): failed in red */
-.fx-ocr-failed { color: var(--color-error, #c9302c); }
+.fx-ocr-failed { color: #a30d0d; }
 /* a mail with attachments: the paper clip in the same frame (1.1.1.128) */
 #fundus .fx-ocr-badge.fx-att-badge { display: inline-flex; align-items: center; padding: 2px 4px 1px; vertical-align: -.25em; }
 #fundus .fx-att-badge svg { display: block; width: 1.1em; height: 1.1em; stroke-width: 2.1; }
@@ -267,10 +267,10 @@ span.fx-mail-pill { cursor: default; }
 }
 
 /* the server running short of storage (1.2.0.2) – the same line on the admin page (admin.css) */
-.fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid var(--color-error, #c0392b);
-	color: var(--color-error-text, var(--color-error, #c0392b)); font-weight: 600; }
+.fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid #b3261e;
+	color: #a30d0d; font-weight: 600; }
 .fundus-space::before { content: '⚠ '; }
-.fundus-space.fundus-space-critical { background: var(--color-error, #c0392b); color: #fff; }
+.fundus-space.fundus-space-critical { background: #b3261e; color: #fff; }
 .fundus-space[hidden] { display: none; }
 
 /* pictures in the help (1.2.1.1): side by side where there is room, below each other on a phone */
@@ -380,3 +380,7 @@ body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-li
 #fundus .fx-abl-wait::before { content: ""; position: absolute; z-index: 3; top: 48px; left: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
 	border: 3px solid var(--color-border, #ddd); border-top-color: var(--color-primary-element, #a08a3c); border-radius: 50%; animation: fx-abl-spin .8s linear infinite; }
 @keyframes fx-abl-spin { to { transform: rotate(360deg); } }
+/* the readable reds (1.2.7.37) in the dark: lighter */
+@media (prefers-color-scheme: dark) { #fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical) { color: #ff9a9a; } }
+body[data-themes*="dark"] :is(#fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical)) { color: #ff9a9a; }
+body[data-themes*="light"] :is(#fundus .fx-props-status.fx-props-err, .fx-ocr-failed, #fundus .fx-hist-clear.fx-hist-sure, .fundus-space:not(.fundus-space-critical)) { color: #a30d0d; }

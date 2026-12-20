@@ -137,7 +137,7 @@
 }
 
 .fundus-progress-error {
-	background: var(--color-error, #c0392b);
+	background: #b3261e;
 	color: #fff;
 }
 

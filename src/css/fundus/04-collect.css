@@ -262,7 +262,7 @@
 #fundus .fx-props-n { color: var(--color-text-maxcontrast, #767676); font-size: 12px; }
 #fundus .fx-props-status { margin: 4px 0 0 88px; font-size: 13px; color: var(--color-success, #2d7b41); }
 #fundus .fx-props-status:empty { display: none; }
-#fundus .fx-props-status.fx-props-err { color: var(--color-error, #b3261e); }
+#fundus .fx-props-status.fx-props-err { color: #a30d0d; }
 
 /* Collect, note: a tall dialog; MiniMark (or the text field) fills the room below the tags */
 #fundus .fundus-collect.fx-col-tall[open] { height: 88vh; display: flex !important; flex-direction: column; }

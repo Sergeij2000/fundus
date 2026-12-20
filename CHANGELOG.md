@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.37 — 2026-12-20
+
+- "Adopt the chosen ones" in the AI section waits greyed while nothing is ticked (Jo: buttons that can do nothing look so); the same for "Take over" in the proposal on the personal page.
+- Messages in trouble readable everywhere: Nextcloud's --color-error is a pale pink – replaced by the readable red of the other warnings (dark #ff9a9a) in the AI section, mail accounts, the properties dialog, the text recognition list, the search history and the storage notice; the storage notice's red background likewise.
+
 ## 1.2.7.36 — 2026-12-20
 
 - "Start from …" (Private person / Company) on a changed template (Jo): the question says that the rules and binders adopted from the AI and the AI's outcome for the filing go too, while the document types stay; "Save the present template as a file first" is offered, ticked – the copy is fetched in full before anything is reset. After the reset the AI section shows no outcome and no "last on" for the filing any more; the document types' part stays.

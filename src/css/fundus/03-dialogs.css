@@ -290,7 +290,7 @@
 	cursor: pointer;
 }
 
-#fundus .fx-hist-clear.fx-hist-sure { color: var(--color-error, #b3261e); font-weight: 600; }
+#fundus .fx-hist-clear.fx-hist-sure { color: #a30d0d; font-weight: 600; }
 
 /* A clip: twice as high as a file, with a square preview of its first image */
 /* Exactly twice as high as a normal row: one line title, one line place, two lines text */

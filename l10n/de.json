@@ -1526,7 +1526,9 @@
         "Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.": "Deine Änderungen an der jetzigen Vorlage gehen verloren – auch die von der KI übernommenen Regeln und Ablageordner sowie das KI-Ergebnis zur Ablage. Die Dokumentenarten bleiben, wie sie sind, ebenso die eigenen Ablageordner der Nutzer.",
         "Save the present template as a file first": "Vorher die jetzige Vorlage als Datei sichern",
         "Saving a copy …": "Sicherung wird gespeichert …",
-        "The copy could not be saved – nothing was reset.": "Die Sicherung konnte nicht gespeichert werden – es wurde nichts zurückgesetzt."
+        "The copy could not be saved – nothing was reset.": "Die Sicherung konnte nicht gespeichert werden – es wurde nichts zurückgesetzt.",
+        "Tick at least one row": "Mindestens eine Zeile anhaken",
+        "Tick at least one binder or tab": "Mindestens einen Ablageordner oder ein Register anhaken"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

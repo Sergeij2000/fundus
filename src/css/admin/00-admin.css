@@ -31,7 +31,7 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-warn { color: #a30d0d; }
 body[data-themes*="dark"] #fundus-admin .fundus-admin-halt { color: #ffe1e1; background: #4a1414; border-color: #a04040; border-left-color: #ff6b6b; }
 body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; background: #fde2e2; border-color: #e08080; border-left-color: #c62828; }
 #fundus-admin .fundus-admin-btns button { margin-right: 8px; }
-#fundus-admin .fundus-admin-ask { color: var(--color-error); border-color: var(--color-error); }
+#fundus-admin .fundus-admin-ask { color: #a30d0d; border-color: #a30d0d; }
 
 /* the failed PDFs (1.1.1.94) */
 #fundus-admin .fundus-ocr-failed-head { margin-top: 10px; font-weight: 600; }
@@ -63,9 +63,9 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 #fundus-mail .fundus-mail-acct-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 #fundus-mail .fundus-mail-acct-who { color: var(--color-text-maxcontrast); }
 #fundus-mail .fundus-admin-hint { margin-left: 0; }
-#fundus-mail .fundus-mail-err { color: var(--color-error); }
+#fundus-mail .fundus-mail-err { color: #a30d0d; }
 #fundus-mail .fundus-mail-btns { margin-top: 6px; display: flex; gap: 8px; }
-#fundus-mail .fundus-mail-danger { color: var(--color-error); border-color: var(--color-error); }
+#fundus-mail .fundus-mail-danger { color: #a30d0d; border-color: #a30d0d; }
 #fundus-mail .fundus-mail-form { max-width: 640px; border: 1px solid var(--color-border); border-radius: var(--border-radius-large, 10px); padding: 6px 14px 10px; margin: 8px 0; }
 #fundus-mail .fundus-mail-form input[type=text], #fundus-mail .fundus-mail-form input[type=password] { width: 320px; max-width: 100%; }
 #fundus-mail .fundus-mail-port { width: 90px; }
@@ -125,10 +125,10 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 #fundus-mail #fundus-mail-view { max-width: 100%; box-sizing: border-box; }
 
 /* the server running short of storage (1.2.0.2) – as on the Fundus page (fundus.css) */
-.fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid var(--color-error, #c0392b);
-	color: var(--color-error-text, var(--color-error, #c0392b)); font-weight: 600; }
+.fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid #b3261e;
+	color: #a30d0d; font-weight: 600; }
 .fundus-space::before { content: '⚠ '; }
-.fundus-space.fundus-space-critical { background: var(--color-error, #c0392b); color: #fff; }
+.fundus-space.fundus-space-critical { background: #b3261e; color: #fff; }
 .fundus-space[hidden] { display: none; }
 
 /* document types and areas (1.2.6.38): one card per entry – name and switch, words, for areas senders and folders */
@@ -303,7 +303,11 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-row input[type="number"] { width: 110px; }
 #fundus-admin .fundus-ai-keydel { margin-left: 8px; }
 #fundus-admin .fundus-ai-never .fundus-admin-label { display: block; margin-bottom: 4px; }
-#fundus-admin .fundus-ai-bad { color: var(--color-error, #c9302c); }
+/* readable red as .fundus-admin-warn – Nextcloud's --color-error is a pale pink (1.2.7.37, Jo) */
+#fundus-admin .fundus-ai-bad { color: #a30d0d; font-weight: 500; }
+@media (prefers-color-scheme: dark) { #fundus-admin .fundus-ai-bad { color: #ff9a9a; } }
+body[data-themes*="dark"] #fundus-admin .fundus-ai-bad { color: #ff9a9a; }
+body[data-themes*="light"] #fundus-admin .fundus-ai-bad { color: #a30d0d; }
 #fundus-admin .fundus-ai-progress { display: flex; flex-direction: column; gap: 6px; max-width: 520px; margin: 8px 0; }
 #fundus-admin .fundus-ai-progress .fundus-all-bar { display: block; height: 6px; border-radius: 3px; background: var(--color-background-darker, #e5e5e5); overflow: hidden; }
 #fundus-admin .fundus-ai-progress .fundus-all-bar > span { display: block; height: 100%; background: var(--color-primary-element, #a08a3c); transition: width .3s; }
@@ -387,3 +391,6 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 /* Nextcloud's disabled buttons look nearly as usable ones: here clearly greyed, on both settings pages (1.2.7.31, Jo) */
 #fundus-admin button:disabled, #fundus-admin input[type="button"]:disabled, #fundus-admin input[type="submit"]:disabled,
 #fundus-admin select:disabled { opacity: .45 !important; filter: grayscale(1); cursor: not-allowed !important; }
+@media (prefers-color-scheme: dark) { #fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical) { color: #ff9a9a; } }
+body[data-themes*="dark"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #ff9a9a; }
+body[data-themes*="light"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #a30d0d; }

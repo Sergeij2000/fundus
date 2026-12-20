@@ -373,7 +373,8 @@
 					box.appendChild(results());
 					return box;
 				}, () => begin('binders'), run.rows ? t('Evaluate the filing anew …') : t('Evaluate the filing …'), run.bindersAt);
-				add(t('Adopt the chosen ones'), adopt, 'primary');
+				adoptBtn = add(t('Adopt the chosen ones'), adopt, 'primary');
+				adoptState();
 				add(t('Discard'), discard);
 				add(t('New run'), () => begin('both'));
 			} else {
@@ -596,7 +597,10 @@
 				c.disabled = done;
 				c.setAttribute('aria-label', t('Adopt “{name}”', { name: r.name }));
 				c.addEventListener('click', (e) => e.stopPropagation());
-				c.addEventListener('change', () => (c.checked ? chosenTypes.add(r.key) : chosenTypes.delete(r.key)));
+				c.addEventListener('change', () => {
+					c.checked ? chosenTypes.add(r.key) : chosenTypes.delete(r.key);
+					adoptState();
+				});
 				td0.appendChild(c);
 				const td1 = el('td', 'fundus-ai-name');
 				td1.appendChild(el('span', '', r.name + (done ? ' ✓' : '')));
@@ -767,7 +771,10 @@
 					c.disabled = done;
 					c.setAttribute('aria-label', t('Adopt “{name}”', { name: name }));
 					c.addEventListener('click', (e) => e.stopPropagation());
-					c.addEventListener('change', () => (c.checked ? chosen.add(r.key) : chosen.delete(r.key)));
+					c.addEventListener('change', () => {
+						c.checked ? chosen.add(r.key) : chosen.delete(r.key);
+						adoptState();
+					});
 					td0.appendChild(c);
 				}
 				const td1 = el('td', 'fundus-ai-name');
@@ -933,6 +940,15 @@
 			});
 			wrap.appendChild(tab);
 			return wrap;
+		}
+
+		// "Adopt the chosen ones" waits greyed while nothing is ticked (1.2.7.37, Jo) – no message needed then
+		let adoptBtn = null;
+		function adoptState() {
+			if (adoptBtn) {
+				adoptBtn.disabled = !chosen.size && !chosenTypes.size;
+				adoptBtn.title = adoptBtn.disabled ? t('Tick at least one row') : '';
+			}
 		}
 
 		async function adopt() {
