@@ -855,6 +855,7 @@
 		let run = null;        // the run's summary
 		let stopAsked = false;
 		let going = false;
+		let advOpen = false;   // "Advanced" unfolded
 		let lastTest = '';     // what "Check the connection" found, kept when the form is drawn anew
 		let tops = [];         // the template's binders, for "never to the AI"
 		const msg = el('p', 'fundus-admin-msg');
@@ -989,7 +990,21 @@
 			});
 			tp.append(tb, tr);
 			sub.appendChild(tp);
-			// how much, what never
+			// the rarer settings folded away (1.2.7.19): their defaults suit
+			const ah = el('p', 'fundus-admin-row');
+			const ab = el('button', 'fundus-fold-btn');
+			ab.type = 'button';
+			ab.setAttribute('aria-expanded', advOpen ? 'true' : 'false');
+			ab.append(el('span', 'fundus-fold-arrow', advOpen ? '▾' : '▸'), document.createTextNode(' ' + t('Advanced')));
+			ab.addEventListener('click', () => {
+				advOpen = !advOpen;
+				draw();
+			});
+			ah.appendChild(ab);
+			sub.appendChild(ah);
+			const adv = el('div', 'fundus-ai-adv');
+			adv.hidden = !advOpen;
+			sub.appendChild(adv);
 			const chars = el('input');
 			chars.id = 'fundus-ai-chars';
 			chars.type = 'number';
@@ -998,7 +1013,7 @@
 			chars.step = '100';
 			chars.value = S.chars;
 			chars.addEventListener('change', () => save({ chars: chars.value }));
-			sub.appendChild(row(t('Characters per document'), chars, t('From the beginning of each sampled document (300–6000).')));
+			adv.appendChild(row(t('Characters per document'), chars, t('From the beginning of each sampled document (300–6000).')));
 			const sample = el('input');
 			sample.id = 'fundus-ai-sample';
 			sample.type = 'number';
@@ -1006,8 +1021,8 @@
 			sample.max = '60';
 			sample.value = S.sample;
 			sample.addEventListener('change', () => save({ sample: sample.value }));
-			sub.appendChild(row(t('Documents per filing binder'), sample));
-			sub.appendChild(check('fundus-ai-mask', S.mask, t('Replace mail addresses, IBANs and phone numbers before sending'), (v) => save({ mask: v })));
+			adv.appendChild(row(t('Documents per filing binder'), sample));
+			adv.appendChild(check('fundus-ai-mask', S.mask, t('Replace mail addresses, IBANs and phone numbers before sending'), (v) => save({ mask: v })));
 			const nv = el('div', 'fundus-admin-row fundus-ai-never');
 			nv.appendChild(el('span', 'fundus-admin-label', t('Never sent to the AI')));
 			const nb = el('span', 'fundus-bd-checks');
@@ -1032,7 +1047,7 @@
 				nb.appendChild(sp);
 			});
 			nv.appendChild(nb);
-			sub.appendChild(nv);
+			adv.appendChild(nv);
 			const folders = el('input');
 			folders.id = 'fundus-ai-folders';
 			folders.type = 'text';
@@ -1040,7 +1055,7 @@
 			folders.value = S.folders.join('; ');
 			folders.placeholder = t('e.g. /Health; /Private – separated by ;');
 			folders.addEventListener('change', () => save({ folders: folders.value }));
-			sub.appendChild(row(t('Folders never sent'), folders, t('Documents from these folders are never sent – the sure way. A binder ticked above keeps back only what its rules catch.')));
+			adv.appendChild(row(t('Folders never sent'), folders, t('Documents from these folders are never sent – the sure way. A binder ticked above keeps back only what its rules catch.')));
 			const u = S.used || {};
 			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('This month: {calls} questions · {in} tokens read · {out} tokens written', { calls: fmt(u.calls), in: fmt(u.in), out: fmt(u.out) })));
 			// the run
@@ -1164,12 +1179,18 @@
 		const chosen = new Set();
 		let chosenFor = 0;   // the run the choice was preset for: the better ones ticked
 		/*
-		 * The outcome as cards, one per binder or tab with proposed rules (1.2.7.17, Jo: the table ran out of the window
-		 * on the phone and the iPad, and scrolling sideways lost the page): nothing wider than the page, on any screen.
+		 * The outcome (1.2.7.19, Jo: a simple aid to decide, as a table): one row per binder, its tabs folded beneath it;
+		 * the hit rate before → after, the documents before → after and a traffic light – green (better, chosen
+		 * beforehand), yellow (not sure), red (worse). A tap on a row shows what changes, a few papers coming in or going
+		 * out, and why. Nothing wider than the page.
 		 */
+		const openTabs = new Set();
+		const openInfo = new Set();
+		const LIGHT = { green: ['better', 'fundus-ai-g'], yellow: ['not sure', 'fundus-ai-y'], red: ['worse', 'fundus-ai-r'] };
 		function results() {
 			const wrap = el('div', 'fundus-ai-results');
-			const rows = (run.rows || []).filter((r) => r.new);
+			const all = run.rows || [];
+			const rows = all.filter((r) => r.new);
 			if (!rows.length) {
 				wrap.appendChild(el('p', 'fundus-admin-hint', t('The AI proposed no changes.')));
 				return wrap;
@@ -1178,11 +1199,21 @@
 				chosenFor = run.started;
 				chosen.clear();
 				rows.forEach((r) => {
-					if (r.better && !(run.adopted || []).includes(r.key)) {
+					if (r.verdict === 'green' && !(run.adopted || []).includes(r.key)) {
 						chosen.add(r.key);
 					}
 				});
 			}
+			// the legend and what adopting does, in one line
+			const lg = el('p', 'fundus-ai-legend');
+			Object.keys(LIGHT).forEach((k) => {
+				const it = el('span', 'fundus-ai-lgitem');
+				it.append(el('span', 'fundus-ai-dot ' + LIGHT[k][1]), document.createTextNode(' ' + t(LIGHT[k][0]) + (k === 'green' ? ' – ' + t('chosen') : '')));
+				lg.appendChild(it);
+			});
+			wrap.appendChild(lg);
+			wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Adopting changes only the template – the users’ filing after “Reset filing” on their personal page.')));
+			const pct = (x) => (x.ok + x.bad > 0 ? Math.round((100 * x.ok) / (x.ok + x.bad)) + ' %' : '–');
 			const diff = (a, b) => {
 				const out = el('span', 'fundus-ai-diff');
 				const was = new Set((a || []).map((x) => x.toLowerCase()));
@@ -1191,40 +1222,148 @@
 				(a || []).filter((x) => !now.has(x.toLowerCase())).forEach((x) => out.appendChild(el('span', 'fundus-ai-minus', '− ' + x)));
 				return out;
 			};
-			rows.forEach((r) => {
-				const done = (run.adopted || []).includes(r.key);
-				const card = el('div', 'fundus-ai-card' + (r.better ? ' fundus-ai-better' : '') + (done ? ' fundus-ai-done' : ''));
-				const head = el('label', 'fundus-ai-head');
-				const c = el('input', 'fundus-ai-cb');
-				c.type = 'checkbox';
-				c.checked = chosen.has(r.key);
-				c.disabled = done;
-				c.addEventListener('change', () => (c.checked ? chosen.add(r.key) : chosen.delete(r.key)));
-				head.append(c, el('span', 'fundus-ai-path', r.path.join(' › ') + (done ? ' ✓' : '')));
-				card.appendChild(head);
-				const nums = el('p', 'fundus-ai-nums');
-				nums.append(el('span', '', t('Documents: {a} → {b}', { a: fmt(r.old.count), b: fmt(r.new.count) })),
-					el('span', '', t('Sample: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}', { a: r.old.ok, b: r.old.bad, c: r.new.ok, d: r.new.bad })));
-				nums.title = t('Of the sampled documents the AI placed: caught rightly / wrongly, before → after');
-				card.appendChild(nums);
-				let any = false;
-				[['words', t('Words')], ['senders', t('Senders')], ['types', t('Types')], ['folders', t('Folders')]].forEach(([k, l]) => {
-					const d = diff(r.old.rules[k], r.new.rules[k]);
-					if (d.childNodes.length) {
-						any = true;
-						const line = el('div', 'fundus-ai-line');
-						line.append(el('span', 'fundus-ai-k', l + ': '), d);
-						card.appendChild(line);
+			const tab = el('table', 'fundus-ai-table');
+			const cg = el('colgroup');
+			['fundus-ai-c0', 'fundus-ai-c1', 'fundus-ai-c2', 'fundus-ai-c3', 'fundus-ai-c4'].forEach((c) => cg.appendChild(el('col', c)));
+			tab.appendChild(cg);
+			const hr = el('tr');
+			['', t('Filing binder'), t('Hits'), t('Documents'), ''].forEach((h) => hr.appendChild(el('th', '', h)));
+			tab.appendChild(hr);
+			tab.querySelector('th:nth-child(3)').title = t('Of the sampled papers a rule catches, the share the AI filed there – today → with the proposal');
+			const rowOf = (r, name, kids, tabRow) => {
+				const tr = el('tr', 'fundus-ai-tr' + (tabRow ? ' fundus-ai-tabrow' : ''));
+				const td0 = el('td');
+				if (r && r.new) {
+					const done = (run.adopted || []).includes(r.key);
+					const c = el('input', 'fundus-ai-cb');
+					c.type = 'checkbox';
+					c.checked = done || chosen.has(r.key);
+					c.disabled = done;
+					c.setAttribute('aria-label', t('Adopt “{name}”', { name: name }));
+					c.addEventListener('click', (e) => e.stopPropagation());
+					c.addEventListener('change', () => (c.checked ? chosen.add(r.key) : chosen.delete(r.key)));
+					td0.appendChild(c);
+				}
+				const td1 = el('td', 'fundus-ai-name');
+				if (kids) {
+					const fb = el('button', 'fundus-ai-chev', openTabs.has(r.key) ? '▾' : '▸');
+					fb.type = 'button';
+					fb.setAttribute('aria-expanded', openTabs.has(r.key) ? 'true' : 'false');
+					fb.setAttribute('aria-label', t('{n} tabs', { n: kids }));
+					fb.addEventListener('click', (e) => {
+						e.stopPropagation();
+						openTabs.has(r.key) ? openTabs.delete(r.key) : openTabs.add(r.key);
+						draw();
+					});
+					td1.appendChild(fb);
+				}
+				td1.appendChild(el('span', '', name + (r && (run.adopted || []).includes(r.key) ? ' ✓' : '')));
+				if (kids && !openTabs.has(r.key)) {
+					td1.appendChild(el('span', 'fundus-ai-more', ' · ' + t('{n} tabs', { n: kids })));
+				}
+				const has = r && r.new;
+				if (has) {
+					// a narrow page (phone): the two numbers below the name instead of in their own columns
+					td1.appendChild(el('div', 'fundus-ai-sub', t('Hits') + ' ' + pct(r.old) + ' → ' + pct(r.new) + ' · ' + t('Documents') + ' ' + fmt(r.old.count) + ' → ' + fmt(r.new.count)));
+				}
+				const td2 = el('td', 'fundus-ai-num', has ? pct(r.old) + ' → ' + pct(r.new) : '');
+				const td3 = el('td', 'fundus-ai-num', has ? fmt(r.old.count) + ' → ' + fmt(r.new.count) : '');
+				const td4 = el('td');
+				if (has && LIGHT[r.verdict]) {
+					const d = el('span', 'fundus-ai-dot ' + LIGHT[r.verdict][1]);
+					d.title = t(LIGHT[r.verdict][0]);
+					d.setAttribute('role', 'img');
+					d.setAttribute('aria-label', t(LIGHT[r.verdict][0]));
+					td4.appendChild(d);
+				}
+				tr.append(td0, td1, td2, td3, td4);
+				if (has) {
+					tr.tabIndex = 0;
+					tr.setAttribute('aria-expanded', openInfo.has(r.key) ? 'true' : 'false');
+					const toggle = () => {
+						openInfo.has(r.key) ? openInfo.delete(r.key) : openInfo.add(r.key);
+						draw();
+					};
+					tr.addEventListener('click', toggle);
+					tr.addEventListener('keydown', (e) => {
+						if (e.key === 'Enter' || e.key === ' ') {
+							e.preventDefault();
+							toggle();
+						}
+					});
+				}
+				tab.appendChild(tr);
+				if (has && openInfo.has(r.key)) {
+					const dr = el('tr', 'fundus-ai-info');
+					const td = el('td');
+					td.colSpan = 5;
+					let any = false;
+					[['words', t('Words')], ['senders', t('Senders')], ['types', t('Types')], ['folders', t('Folders')]].forEach(([k, l]) => {
+						const d = diff(r.old.rules[k], r.new.rules[k]);
+						if (d.childNodes.length) {
+							any = true;
+							const line = el('div', 'fundus-ai-line');
+							line.append(el('span', 'fundus-ai-k', l + ': '), d);
+							td.appendChild(line);
+						}
+					});
+					if (!any) {
+						td.appendChild(el('div', 'fundus-ai-line fundus-ai-k', t('Rules unchanged')));
 					}
-				});
-				if (!any) {
-					card.appendChild(el('div', 'fundus-ai-line fundus-ai-k', t('unchanged')));
+					const ex = r.examples || {};
+					[['in', t('Comes in, e.g.:')], ['out', t('Goes out, e.g.:')]].forEach(([k, l]) => {
+						if ((ex[k] || []).length) {
+							const line = el('div', 'fundus-ai-line');
+							line.appendChild(el('span', 'fundus-ai-k', l + ' '));
+							ex[k].forEach((d, i) => {
+								const a = el('a', 'fundus-ai-ex', d.name);
+								a.href = window.OC.generateUrl('/f/' + d.id);
+								a.target = '_blank';
+								a.rel = 'noopener';
+								a.title = d.folder;
+								a.addEventListener('click', (e) => e.stopPropagation());
+								line.appendChild(a);
+								if (i < ex[k].length - 1) {
+									line.appendChild(document.createTextNode(' · '));
+								}
+							});
+							td.appendChild(line);
+						}
+					});
+					if (r.reason) {
+						td.appendChild(el('p', 'fundus-ai-why', r.reason));
+					}
+					dr.appendChild(td);
+					tab.appendChild(dr);
 				}
-				if (r.reason) {
-					card.appendChild(el('p', 'fundus-ai-why', r.reason));
-				}
-				wrap.appendChild(card);
+			};
+			// binders in order, each with its tabs (those with a proposal) beneath it
+			const byKey = {};
+			all.forEach((r) => {
+				byKey[r.key] = r;
 			});
+			const kidsOf = {};
+			rows.forEach((r) => {
+				if (r.depth > 1) {
+					let top = r;
+					for (let g = 0; top && top.depth > 1 && g < 8; g++) {
+						top = byKey[top.parent];
+					}
+					// a run from before 1.2.7.19 has no parent keys: its binder by the first name of the path
+					top = top || all.find((x) => x.depth === 1 && x.path[0] === r.path[0]);
+					if (top) {
+						(kidsOf[top.key] = kidsOf[top.key] || []).push(r);
+					}
+				}
+			});
+			all.filter((r) => r.depth === 1 && (r.new || kidsOf[r.key])).forEach((b) => {
+				const kids = kidsOf[b.key] || [];
+				rowOf(b, b.path[0], kids.length, false);
+				if (openTabs.has(b.key)) {
+					kids.forEach((k) => rowOf(k, k.path.slice(1).join(' › '), 0, true));
+				}
+			});
+			wrap.appendChild(tab);
 			return wrap;
 		}
 
@@ -1300,12 +1439,27 @@
 			await loadTops();
 			draw();
 		});
+		// the section folded like the document types (1.2.7.19); open by itself while a run is there to look at
+		const foldBtn = document.getElementById('fundus-ai-fold');
+		const fbody = document.getElementById('fundus-ai-fbody');
+		const fold = (open) => {
+			if (!foldBtn || !fbody) {
+				return;
+			}
+			fbody.hidden = !open;
+			foldBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+			foldBtn.querySelector('.fundus-fold-arrow').textContent = open ? '▾' : '▸';
+		};
+		if (foldBtn) {
+			foldBtn.addEventListener('click', () => fold(fbody.hidden));
+		}
 		(async () => {
 			try {
 				await loadTops();
 				const r = await call('ai', null);
 				S = r.settings;
 				run = r.run;
+				fold(!!run);
 				draw();
 			} catch (e) {
 				box.textContent = t('Could not be loaded.');

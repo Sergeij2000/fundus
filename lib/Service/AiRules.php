@@ -55,6 +55,13 @@ class AiRules {
 			return null;
 		}
 		$steps = $r['steps'];
+		// a run from before 1.2.7.19: its rows get their traffic light now
+		foreach ($r['rows'] ?? [] as $i => $row) {
+			if (!isset($row['verdict'])) {
+				$r['rows'][$i]['verdict'] = $row['new'] === null ? '' : self::verdict($row['old'], $row['new']);
+				$r['rows'][$i]['parent'] ??= '';
+			}
+		}
 		return ['started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
@@ -363,11 +370,17 @@ class AiRules {
 			$o = $score($old['sets'][$k] ?? []);
 			$p = $r['proposals'][$k] ?? null;
 			$nw = $p !== null ? $score($new['sets'][$k] ?? []) : null;
-			$rows[] = ['key' => $k, 'path' => $n['path'], 'depth' => count($n['path']), 'old' => $o + ['rules' => array_intersect_key($n['rules'], array_flip(['words', 'senders', 'folders', 'types']))],
+			$verdict = $nw === null ? '' : self::verdict($o, $nw);
+			$ex = ['in' => [], 'out' => []];
+			if ($nw !== null) {
+				// a few papers that come in or go out with the proposal, the newest first – to see at a glance
+				$ex['in'] = $this->examples(array_diff_key($new['sets'][$k] ?? [], $old['sets'][$k] ?? []));
+				$ex['out'] = $this->examples(array_diff_key($old['sets'][$k] ?? [], $new['sets'][$k] ?? []));
+			}
+			$rows[] = ['key' => $k, 'path' => $n['path'], 'depth' => count($n['path']), 'parent' => $n['parent'],
+				'old' => $o + ['rules' => array_intersect_key($n['rules'], array_flip(['words', 'senders', 'folders', 'types']))],
 				'new' => $nw === null ? null : $nw + ['rules' => array_intersect_key($p, array_flip(['words', 'senders', 'folders', 'types']))],
-				'reason' => $p['reason'] ?? '',
-				// better: fewer wrong ones, not fewer right ones (or clearly more right ones for a few wrong)
-				'better' => $nw !== null && ($nw['bad'] < $o['bad'] && $nw['ok'] >= $o['ok'] || $nw['ok'] - $o['ok'] > 2 * max(0, $nw['bad'] - $o['bad']))];
+				'reason' => $p['reason'] ?? '', 'verdict' => $verdict, 'better' => $verdict === 'green', 'examples' => $ex];
 		}
 		usort($rows, fn ($a, $b) => strcmp(implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $a['path'])), implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $b['path']))));
 		$r['rows'] = $rows;
@@ -375,6 +388,45 @@ class AiRules {
 		$r['inboxAfter'] = count($new['inbox']);
 		$this->keep($r);
 		return $this->summary($r);
+	}
+
+	/**
+	 * The traffic light of a proposal (1.2.7.19, Jo: a simple aid to decide): green – clearly better and not blown up
+	 * (chosen beforehand); red – worse: more wrong ones without more right ones, a lower hit rate, or many times as
+	 * many documents; yellow – everything else: too little seen to judge, or right ones lost on the way.
+	 * The hit rate: of the sampled papers a rule catches, the share the AI filed there.
+	 */
+	public static function verdict(array $o, array $n): string {
+		$rate = fn (array $x): ?float => $x['ok'] + $x['bad'] > 0 ? $x['ok'] / ($x['ok'] + $x['bad']) : null;
+		$ro = $rate($o);
+		$rn = $rate($n);
+		$blown = $n['count'] > 3 * $o['count'] + 20;
+		if ($blown || ($n['bad'] > $o['bad'] && $n['ok'] <= $o['ok']) || ($ro !== null && $rn !== null && $rn < $ro - 0.1)) {
+			return 'red';
+		}
+		$seen = $o['ok'] + $n['ok'] + $o['missed'] + $n['missed'];
+		if ($seen === 0 || $n['ok'] < $o['ok'] || ($n['count'] === 0 && $o['ok'] > 0)) {
+			return 'yellow';
+		}
+		if ($n['bad'] < $o['bad'] || $n['ok'] > $o['ok']) {
+			return 'green';
+		}
+		return 'yellow';
+	}
+
+	/** Up to three papers of a set, the newest first: name and folder. @return list<array{id:int,name:string,folder:string}> */
+	private function examples(array $set): array {
+		if ($set === []) {
+			return [];
+		}
+		$ids = array_keys($set);
+		$rows = $this->store->docs(count($ids) > 300 ? array_slice($ids, -300) : $ids);
+		uasort($rows, fn ($a, $b) => (int)$b['mtime'] <=> (int)$a['mtime']);
+		$out = [];
+		foreach (array_slice($rows, 0, 3, true) as $f => $d) {
+			$out[] = ['id' => (int)$f, 'name' => (string)$d['name'], 'folder' => dirname((string)$d['path'])];
+		}
+		return $out;
 	}
 
 	/** The template's nodes with the proposed rules for these keys (media, except and star kept). */

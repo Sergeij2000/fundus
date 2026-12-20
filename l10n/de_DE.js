@@ -1443,6 +1443,18 @@ OC.L10N.register(
         "The AI named no models that can answer.": "Die KI hat keine Modelle genannt, die antworten können.",
         "Outcome of the run of {date} – {model}": "Ergebnis des Laufs vom {date} – {model}",
         "Documents: {a} → {b}": "Dokumente: {a} → {b}",
-        "Sample: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}": "Stichprobe: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}"
+        "Sample: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}": "Stichprobe: ✓ {a} ✗ {b} → ✓ {c} ✗ {d}",
+        "better": "besser",
+        "not sure": "unsicher",
+        "worse": "schlechter",
+        "chosen": "vorgewählt",
+        "Adopting changes only the template – the users’ filing after “Reset filing” on their personal page.": "Übernehmen ändert nur die Vorlage – die Ablage der Nutzer erst nach „Ablage zurücksetzen“ auf ihrer persönlichen Seite.",
+        "Hits": "Treffer",
+        "Of the sampled papers a rule catches, the share the AI filed there – today → with the proposal": "Von den Stichproben-Papieren, die eine Regel fängt, der Anteil, den die KI dort abgelegt hat – heute → mit dem Vorschlag",
+        "Adopt “{name}”": "„{name}“ übernehmen",
+        "Rules unchanged": "Regeln unverändert",
+        "Comes in, e.g.:": "Kommt dazu, z. B.:",
+        "Goes out, e.g.:": "Fällt weg, z. B.:",
+        "Advanced": "Erweitert"
     },
 "nplurals=2; plural=(n != 1);");

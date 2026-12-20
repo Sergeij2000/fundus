@@ -57,9 +57,12 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	</div>
 	<!-- AI for the filing's rules (1.2.7.15): drawn by js/admin.js from /api/admin/ai -->
 	<div id="fundus-ai" class="fundus-ai">
-		<h3><?php p($l->t('AI for the filing')); ?></h3>
-		<p class="settings-hint"><?php p($l->t('An AI reads samples of your documents and proposes better rules for the template above. Filing stays Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.')); ?></p>
-		<div id="fundus-ai-body"></div>
+		<!-- folded like the document types (1.2.7.19, Jo: the administration as simple as the app) -->
+		<h3 class="fundus-fold-h"><button type="button" id="fundus-ai-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-ai-fbody"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('AI for the filing')); ?></button></h3>
+		<div id="fundus-ai-fbody" hidden>
+			<p class="settings-hint"><?php p($l->t('An AI reads samples of your documents and proposes better rules for the template above. Filing stays Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.')); ?></p>
+			<div id="fundus-ai-body"></div>
+		</div>
 	</div>
 	<?php if (!empty($_['all'])) { ?>
 	<div id="fundus-all" data-all="<?php p((string)json_encode($_['all'])); ?>">

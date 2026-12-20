@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.19 — 2026-12-20
+
+- AI for the filing, simpler (Jo: the administration should be as simple as the app – he left Paperless-ngx for being too complicated): the outcome as a compact table, one row per filing binder with its tabs folded beneath it – the hit rate today → with the proposal, the documents today → with the proposal, and a traffic light: green (better, chosen beforehand), yellow (not sure: too little seen, or right ones lost), red (worse: more wrong ones, a lower hit rate, or many times as many documents). A tap on a row shows what changes, a few papers coming in and going out (to open) and why. One line says what adopting does. On a phone the two numbers stand below the name.
+- The section "AI for the filing" is folded like the document types (open by itself while a run is there to look at); the rarer settings – characters per document, documents per binder, replacing personal data, what is never sent – are under "Advanced".
+
 ## 1.2.7.18 — 2026-12-20
 
 - AI for the filing: the AI files the way a person does at the desk (Jo). For each paper it looks at the head of the first page (letterhead, sender, subject line, reference numbers – not the small print), says what kind of paper it is and what it is about, asks where it would be looked for later and puts it into that binder and tab – or leaves it in the inbox – and names the cue that decided it (a sender, a head word, a number, a folder). The binder's rules are then made from those cues: the senders and head words a person files by, not words that may stand anywhere; folders only when they hold nothing but that binder's papers. What was said of a paper in the inbox goes along when its binder is asked.
