@@ -394,3 +394,18 @@ body[data-themes*="light"] #fundus-admin .fundus-ai-bad { color: #a30d0d; }
 @media (prefers-color-scheme: dark) { #fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical) { color: #ff9a9a; } }
 body[data-themes*="dark"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #ff9a9a; }
 body[data-themes*="light"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #a30d0d; }
+/* settings in groups on a toned ground, as in Chrome (1.2.7.39, Jo: variant C – one tone, the Fundus gold) */
+#fundus-admin .fundus-group { background: #f6f2e6; border-radius: 16px; padding: 4px 20px 16px; margin: 18px 0; }
+#fundus-admin .fundus-group-h { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; font-size: 1.25em; font-weight: 700; color: #5a4a12; }
+#fundus-admin .fundus-group-ic { flex: none; }
+#fundus-admin .fundus-group h3:not(.fundus-group-h) { font-size: 1.05em; margin-top: 18px; }
+#fundus-admin .fundus-group > :last-child { margin-bottom: 0; }
+@media (prefers-color-scheme: dark) {
+	#fundus-admin .fundus-group { background: #2b281f; }
+	#fundus-admin .fundus-group-h { color: #e8d9a8; }
+}
+body[data-themes*="dark"] #fundus-admin .fundus-group { background: #2b281f; }
+body[data-themes*="dark"] #fundus-admin .fundus-group-h { color: #e8d9a8; }
+body[data-themes*="light"] #fundus-admin .fundus-group { background: #f6f2e6; }
+body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
+@media (max-width: 700px) { #fundus-admin .fundus-group { padding: 2px 12px 12px; border-radius: 12px; } }

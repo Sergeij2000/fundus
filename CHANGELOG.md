@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.39 — 2026-12-20
+
+- The Fundus settings pages in groups on a toned ground, as in Chrome (Jo, variant C: one tone, the Fundus gold; dark: a dark warm tone): administration – "Filing" (template, how Fundus files, document types), "AI", "Collecting" (e-mail accounts, text recognition), "Service and storage" (all users, internet services); personal – "Filing", "Collecting", "Photos and music". Each group with an icon and its heading; nothing else moved.
+
 ## 1.2.7.38 — 2026-12-20
 
 - Without filing binders the "Filing ›" button is not shown (Jo: it only led to "Inbox – no place"); the count line stands alone. It comes once binders exist (known from the last visit, checked again right after the list is there). App in one and two columns and the Nextcloud page.

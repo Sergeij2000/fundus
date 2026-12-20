@@ -1529,6 +1529,9 @@ OC.L10N.register(
         "Saving a copy …": "Sicherung wird gespeichert …",
         "The copy could not be saved – nothing was reset.": "Die Sicherung konnte nicht gespeichert werden – es wurde nichts zurückgesetzt.",
         "Tick at least one row": "Mindestens eine Zeile anhaken",
-        "Tick at least one binder or tab": "Mindestens einen Ablageordner oder ein Register anhaken"
+        "Tick at least one binder or tab": "Mindestens einen Ablageordner oder ein Register anhaken",
+        "AI": "KI",
+        "Collecting": "Erfassen",
+        "Service and storage": "Dienst und Speicher"
     },
 "nplurals=2; plural=(n != 1);");

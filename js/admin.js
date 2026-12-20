@@ -34,7 +34,7 @@
 			return;
 		}
 		const msg = document.getElementById('fundus-admin-msg');
-		const sub = root.querySelector('.fundus-admin-sub');
+		const sub = document.getElementById('fundus-net-sub') || root.querySelector('.fundus-admin-sub');
 		const net = document.getElementById('fundus-net');
 		const ocrOn = document.getElementById('fundus-ocr-on');
 		const t = (s, v) => (window.t ? window.t('fundus', s, v) : s);
