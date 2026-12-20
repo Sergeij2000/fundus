@@ -17,7 +17,7 @@ class AiService {
 	public const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
 	public const ANTHROPIC_MODEL = 'claude-sonnet-5-5';
 
-	/** @var ?callable(string $url, array $headers, string $body, int $timeout): array{0:int,1:string} for the tests */
+	/** @var ?callable(string $url, array $headers, string $body, int $timeout, string $method): array{0:int,1:string} for the tests */
 	private $transport = null;
 
 	public function __construct(private IConfig $config) {
@@ -46,6 +46,8 @@ class AiService {
 			'model' => $this->get('model'),
 			'modelDefault' => $provider === 'openai' ? '' : self::ANTHROPIC_MODEL,
 			'hasKey' => $this->get('key') !== '',
+			// the models the provider named at the last "Check the connection" (1.2.7.16): the choice under "Model"
+			'models' => array_values(array_filter((array)(json_decode($this->get('models', '[]'), true) ?: []), 'is_array')),
 			'chars' => max(300, min(6000, (int)$this->get('chars', '1500'))),
 			'sample' => max(5, min(60, (int)$this->get('sample', '25'))),
 			'mask' => $this->get('mask', '1') === '1',
@@ -61,12 +63,21 @@ class AiService {
 			$this->config->setAppValue('fundus', 'ai_on', !empty($p['on']) && $p['on'] !== 'false' ? '1' : '0');
 		}
 		if (array_key_exists('provider', $p)) {
-			$this->config->setAppValue('fundus', 'ai_provider', $p['provider'] === 'openai' ? 'openai' : 'anthropic');
+			$prov = $p['provider'] === 'openai' ? 'openai' : 'anthropic';
+			if ($prov !== $this->get('provider', 'anthropic')) {
+				// another provider: its models are others
+				$this->config->setAppValue('fundus', 'ai_models', '[]');
+				$this->config->setAppValue('fundus', 'ai_model', '');
+			}
+			$this->config->setAppValue('fundus', 'ai_provider', $prov);
 		}
 		if (array_key_exists('url', $p)) {
 			$url = trim((string)$p['url']);
 			if ($url !== '' && !preg_match('#^https?://[^\s]+$#i', $url)) {
 				throw new \InvalidArgumentException('url');
+			}
+			if ($url !== $this->get('url')) {
+				$this->config->setAppValue('fundus', 'ai_models', '[]');   // another server: asked anew
 			}
 			$this->config->setAppValue('fundus', 'ai_url', $url);
 		}
@@ -209,11 +220,17 @@ class AiService {
 
 	/** @return array{0:int,1:string} status and body */
 	private function post(string $url, array $headers, string $body, int $timeout): array {
+		return $this->send('POST', $url, $headers, $body, $timeout);
+	}
+
+	/** @return array{0:int,1:string} status and body */
+	private function send(string $method, string $url, array $headers, string $body, int $timeout): array {
 		if ($this->transport !== null) {
-			return ($this->transport)($url, $headers, $body, $timeout);
+			return ($this->transport)($url, $headers, $body, $timeout, $method);
 		}
 		try {
-			$resp = \OCP\Server::get(\OCP\Http\Client\IClientService::class)->newClient()->post($url, [
+			$client = \OCP\Server::get(\OCP\Http\Client\IClientService::class)->newClient();
+			$opts = [
 				'headers' => $headers,
 				'body' => $body,
 				'timeout' => $timeout,
@@ -221,18 +238,86 @@ class AiService {
 				'http_errors' => false,
 				// a model in the own network (Ollama, LM Studio): Nextcloud refuses local addresses otherwise
 				'nextcloud' => ['allow_local_address' => self::isLocal($url)],
-			]);
+			];
+			if ($method === 'GET') {
+				unset($opts['body']);
+			}
+			$resp = $method === 'GET' ? $client->get($url, $opts) : $client->post($url, $opts);
 			return [(int)$resp->getStatusCode(), (string)$resp->getBody()];
 		} catch (\Throwable $e) {
 			throw new \RuntimeException($e->getMessage());
 		}
 	}
 
-	/** "Check the connection": a tiny question. @return array{ok: bool, text: string, ms: int, model: string, host: string} */
+	/**
+	 * "Check the connection" (1.2.7.16, Jo: the model to be chosen from a list): the provider's models asked for and
+	 * kept; then – with a model chosen, or the default one among them – a tiny question.
+	 * @return array{ok: bool, text: string, ms: int, model: string, host: string, models: list<array{id:string,name:string}>}
+	 */
 	public function test(): array {
+		$models = $this->models();
+		$this->config->setAppValue('fundus', 'ai_models', (string)json_encode($models, JSON_UNESCAPED_UNICODE));
 		$s = $this->settings();
+		$ids = array_column($models, 'id');
+		if ($s['model'] === '' && $s['modelDefault'] !== '' && in_array($s['modelDefault'], $ids, true)) {
+			$this->config->setAppValue('fundus', 'ai_model', $s['modelDefault']);   // the provider's own default: chosen
+			$s = $this->settings();
+		}
+		$model = $s['model'] !== '' ? $s['model'] : '';
+		if ($model === '') {
+			// nothing to ask with yet: the list is the answer
+			return ['ok' => true, 'text' => '', 'ms' => 0, 'model' => '', 'host' => $this->host(), 'models' => $models];
+		}
 		$r = $this->ask('Answer with one word.', 'Reply with OK.', 20, 60);
-		return ['ok' => true, 'text' => trim($r['text']), 'ms' => $r['ms'], 'model' => $s['model'] !== '' ? $s['model'] : $s['modelDefault'], 'host' => $this->host()];
+		return ['ok' => true, 'text' => trim($r['text']), 'ms' => $r['ms'], 'model' => $model, 'host' => $this->host(), 'models' => $models];
+	}
+
+	/** The address listing the models: …/v1/models for both kinds of API. */
+	public function modelsEndpoint(): string {
+		$e = $this->endpoint();
+		return (string)preg_replace('#/(messages|chat/completions)$#', '/models', $e);
+	}
+
+	/** The provider's models, newest first as it names them. @return list<array{id:string,name:string}> */
+	public function models(): array {
+		$s = $this->settings();
+		$url = $this->modelsEndpoint();
+		if (!self::isLocal($url) && !\OCP\Server::get(NetPolicy::class)->allowed()) {
+			throw new \RuntimeException('internet off');
+		}
+		$key = $this->key();
+		if ($s['provider'] === 'anthropic') {
+			if ($key === '' && !self::isLocal($url)) {
+				throw new \RuntimeException('key');
+			}
+			$headers = ['anthropic-version' => '2023-06-01', 'x-api-key' => $key];
+			$url .= '?limit=1000';
+		} else {
+			$headers = $key !== '' ? ['Authorization' => 'Bearer ' . $key] : [];
+		}
+		[$code, $raw] = $this->send('GET', $url, $headers, '', 30);
+		$j = json_decode($raw, true);
+		if ($code < 200 || $code >= 300 || !is_array($j)) {
+			$why = is_array($j) ? (string)($j['error']['message'] ?? $j['error'] ?? $j['message'] ?? '') : '';
+			throw new \RuntimeException(trim('HTTP ' . $code . ' ' . ($why !== '' ? $why : mb_substr(trim(strip_tags($raw)), 0, 200, 'UTF-8'))));
+		}
+		$out = [];
+		// Anthropic and OpenAI-style: {data: [{id, display_name?}]}; Ollama's own list: {models: [{name}]}
+		foreach ((array)($j['data'] ?? $j['models'] ?? []) as $m) {
+			$id = (string)($m['id'] ?? $m['name'] ?? $m['model'] ?? '');
+			if ($id === '' || isset($out[$id])) {
+				continue;
+			}
+			// embedding models cannot answer questions
+			if (preg_match('/embed/i', $id) || ($m['type'] ?? '') === 'embeddings') {
+				continue;
+			}
+			$out[$id] = ['id' => $id, 'name' => (string)($m['display_name'] ?? $id)];
+		}
+		if ($out === []) {
+			throw new \RuntimeException('no models');
+		}
+		return array_values($out);
 	}
 
 	/** Mail addresses, IBANs and phone numbers replaced before a text leaves the server (when the admin wants it). */

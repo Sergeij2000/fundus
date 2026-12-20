@@ -322,3 +322,4 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-minus { background: rgba(201, 48, 44, .12); color: #a3261b; text-decoration: line-through; }
 #fundus-admin .fundus-ai-io { margin-top: 14px; }
 #fundus-admin .fundus-ai-cb { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-primary-element, #a08a3c); }
+#fundus-admin .fundus-ai-row select { min-width: min(460px, 100%); }

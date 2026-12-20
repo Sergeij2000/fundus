@@ -867,6 +867,7 @@ class ApiController extends Controller {
 				'internet off' => $l->t('Internet services are switched off below – an AI on the internet cannot be asked. A model in your own network can.'),
 				'key' => $l->t('No key saved for the AI.'),
 				'model' => $l->t('No model named for the AI.'),
+				'no models' => $l->t('The AI named no models that can answer.'),
 				default => $m,
 			};
 			return new JSONResponse(['error' => $m], 502);

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.16 — 2026-12-20
+
+- AI for the filing: the model chosen from a list (Jo). "Check the connection" asks the provider for its models (Anthropic, OpenAI-compatible – LM Studio, Ollama as well; no embedding models) and keeps them: "Model" then offers them to choose from, the provider's default chosen when it is among them; then the check asks the chosen model. A wrong key is said at once. Another provider or address forgets the list until the next check.
+
 ## 1.2.7.15 — 2026-12-20
 
 - AI for the filing (Jo: most documents landed in the wrong binders). Administration settings → Fundus → "AI for the filing": Anthropic's API or any OpenAI-compatible one – which takes local models as well (Ollama, LM Studio …); address, model, key (kept encrypted, never shown), characters per document, documents per binder, mail addresses / IBANs / phone numbers replaced before sending, binders and folders never sent, a check of the connection, what was used this month. An address on the internet obeys "Allow internet services"; one in the own network does not.

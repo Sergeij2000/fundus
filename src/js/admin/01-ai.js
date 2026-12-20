@@ -56,6 +56,7 @@
 		let run = null;        // the run's summary
 		let stopAsked = false;
 		let going = false;
+		let lastTest = '';     // what "Check the connection" found, kept when the form is drawn anew
 		let tops = [];         // the template's binders, for "never to the AI"
 		const msg = el('p', 'fundus-admin-msg');
 		msg.setAttribute('aria-live', 'polite');
@@ -122,14 +123,35 @@
 			addr.placeholder = S.urlDefault;
 			addr.addEventListener('change', () => save({ url: addr.value.trim() }));
 			sub.appendChild(row(t('Address'), addr, t('Empty: the provider’s own. A model in your own network, e.g. http://10.0.0.20:1234/v1 (LM Studio) or http://localhost:11434 (Ollama) – asked even with internet services switched off.')));
-			const model = el('input');
+			// the model: a choice from what the provider named at "Check the connection" (1.2.7.16, Jo); before that typed
+			const models = S.models || [];
+			let model;
+			if (models.length) {
+				model = el('select');
+				const opt = (v, l) => {
+					const o = el('option', '', l);
+					o.value = v;
+					model.appendChild(o);
+				};
+				if (!S.model) {
+					opt('', t('Choose …'));
+				}
+				models.forEach((m) => opt(m.id, m.name && m.name !== m.id ? m.name + ' (' + m.id + ')' : m.id));
+				if (S.model && !models.some((m) => m.id === S.model)) {
+					opt(S.model, S.model + ' – ' + t('not offered any more'));
+				}
+				model.value = S.model || '';
+				model.addEventListener('change', () => save({ model: model.value }));
+			} else {
+				model = el('input');
+				model.type = 'text';
+				model.spellcheck = false;
+				model.value = S.model;
+				model.placeholder = S.modelDefault || t('e.g. gpt-… or qwen3-8b');
+				model.addEventListener('change', () => save({ model: model.value.trim() }));
+			}
 			model.id = 'fundus-ai-model';
-			model.type = 'text';
-			model.spellcheck = false;
-			model.value = S.model;
-			model.placeholder = S.modelDefault || t('e.g. gpt-… or qwen3-8b');
-			model.addEventListener('change', () => save({ model: model.value.trim() }));
-			sub.appendChild(row(t('Model'), model));
+			sub.appendChild(row(t('Model'), model, models.length ? t('{n} models offered at the last check.', { n: models.length }) : t('“Check the connection” fills in the models to choose from.')));
 			const key = el('input');
 			key.id = 'fundus-ai-key';
 			key.type = 'password';
@@ -152,17 +174,19 @@
 			const tp = el('p', 'fundus-admin-row fundus-admin-btns');
 			const tb = el('button', '', t('Check the connection'));
 			tb.type = 'button';
-			const tr = el('span', 'fundus-admin-hint');
+			const tr = el('span', 'fundus-admin-hint', lastTest);
 			tb.addEventListener('click', async () => {
 				tb.disabled = true;
 				tr.textContent = t('Asking …');
 				try {
 					const r = await call('ai/test', {}, 90000);
-					tr.textContent = t('Answer from {model} at {host} in {s} s: “{text}”', { model: r.model, host: r.host, s: (r.ms / 1000).toFixed(1), text: r.text });
+					lastTest = r.model ? t('Answer from {model} at {host} in {s} s: “{text}”', { model: r.model, host: r.host, s: (r.ms / 1000).toFixed(1), text: r.text })
+						: t('{host} answers and offers {n} models – choose one under “Model”.', { host: r.host, n: r.models.length });
+					S = (await call('ai', null)).settings;   // the models to choose from, and the one chosen
 				} catch (e) {
-					tr.textContent = e.message;
+					lastTest = e.message;
 				}
-				tb.disabled = false;
+				draw();
 			});
 			tp.append(tb, tr);
 			sub.appendChild(tp);

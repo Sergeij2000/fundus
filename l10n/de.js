@@ -1435,6 +1435,11 @@ OC.L10N.register(
         "An AI reads samples of your documents and proposes better rules for the template above. Filing stays Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Regeln für die Vorlage oben vor. Das Einordnen bleibt Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments.",
         "Internet services are switched off below – an AI on the internet cannot be asked. A model in your own network can.": "Die Internetdienste sind unten ausgeschaltet – eine KI im Internet kann nicht gefragt werden. Ein Modell im eigenen Netz schon.",
         "No key saved for the AI.": "Für die KI ist kein Schlüssel gespeichert.",
-        "No model named for the AI.": "Für die KI ist kein Modell angegeben."
+        "No model named for the AI.": "Für die KI ist kein Modell angegeben.",
+        "not offered any more": "nicht mehr angeboten",
+        "{n} models offered at the last check.": "{n} Modelle bei der letzten Prüfung angeboten.",
+        "“Check the connection” fills in the models to choose from.": "„Verbindung prüfen“ trägt die Modelle zur Auswahl ein.",
+        "{host} answers and offers {n} models – choose one under “Model”.": "{host} antwortet und bietet {n} Modelle an – wähle eines unter „Modell“.",
+        "The AI named no models that can answer.": "Die KI hat keine Modelle genannt, die antworten können."
     },
 "nplurals=2; plural=(n != 1);");
