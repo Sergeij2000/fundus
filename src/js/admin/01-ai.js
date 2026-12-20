@@ -102,7 +102,7 @@
 			if (!S) {
 				return;
 			}
-			box.appendChild(check('fundus-ai-on', S.on, t('Use an AI for the filing'), (v) => save({ on: v })));
+			box.appendChild(check('fundus-ai-on', S.on, t('Use an AI for the document types and the filing'), (v) => save({ on: v })));
 			const sub = el('div', 'fundus-admin-sub' + (S.on ? '' : ' fundus-off'));
 			box.appendChild(sub);
 			// provider
@@ -284,12 +284,16 @@
 				const fill = el('span');
 				fill.style.width = Math.round((100 * run.at) / Math.max(1, run.steps)) + '%';
 				bar.appendChild(fill);
-				p.append(el('span', '', t('Asking about “{name}” ({n} of {all}) …', { name: stepName(run.next), n: run.at + 1, all: run.steps })), bar);
+				// all questions asked: the last part – trying the proposals out on all documents – in the same line (1.2.7.23)
+				p.append(el('span', '', run.done ? t('Trying the rules out …')
+					: t('Working out “{name}” ({n} of {all}) …', { name: stepName(run.next), n: run.at + 1, all: run.steps })), bar);
 				wrap.appendChild(p);
-				add(stopAsked ? t('Stopping after this question …') : t('Stop'), () => {
-					stopAsked = true;
-					draw();
-				}).disabled = stopAsked;
+				if (!run.done) {
+					add(stopAsked ? t('Stopping after this question …') : t('Stop'), () => {
+						stopAsked = true;
+						draw();
+					}).disabled = stopAsked;
+				}
 			} else if (run && !run.done) {
 				wrap.appendChild(el('p', 'fundus-admin-row', t('A run was stopped after {n} of {all} questions.', { n: run.at, all: run.steps })));
 				add(t('Continue'), () => go(), 'primary');
@@ -367,9 +371,7 @@
 					draw();
 				}
 				if (run.done) {
-					say(t('Trying the rules out …'));
 					run = await call('ai/run', { op: 'finish' }, 900000);
-					say('');
 				}
 			} catch (e) {
 				say(e.message, true);

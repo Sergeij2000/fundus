@@ -1468,7 +1468,11 @@
         "Fundus now recognises the document types anew in the background; then “Evaluate the filing anew …”.": "Fundus erkennt die Dokumentenarten jetzt im Hintergrund neu; danach „Ablage neu auswerten …“.",
         "The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.": "Die Vorlage – und die Dokumentenarten, wenn die Datei sie enthält – werden durch die aus „{name}“ ersetzt. Die eigenen Ablageordner der Nutzer bleiben, wie sie sind.",
         "{n} document types.": "{n} Dokumentenarten.",
-        "The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.": "Die Vorlage mit ihren Regeln und die Dokumentenarten – und was der letzte KI-Lauf gefunden hat – als JSON-Datei: für eine andere Cloud oder für das Fundus-Projekt, dessen eingebaute Vorlagen sie übernehmen."
+        "The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.": "Die Vorlage mit ihren Regeln und die Dokumentenarten – und was der letzte KI-Lauf gefunden hat – als JSON-Datei: für eine andere Cloud oder für das Fundus-Projekt, dessen eingebaute Vorlagen sie übernehmen.",
+        "Working out “{name}” ({n} of {all}) …": "Ermittle „{name}“ ({n} von {all}) …",
+        "Use an AI for the document types and the filing": "KI für Dokumentenarten und Ablage verwenden",
+        "AI for the document types and the filing": "KI für die Dokumentenarten und Ablage",
+        "An AI reads samples of your documents and proposes better words for the document types and better rules for the template above. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten und bessere Regeln für die Vorlage oben vor. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

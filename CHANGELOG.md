@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.23 — 2026-12-20
+
+- The AI section is called "AI for the document types and the filing" (Jo), its switch and hint likewise.
+- Progress reads "Working out “Document types” (3 of 8) …" (Jo). After the last question the line said "Asking about “” (9 of 8) …" while Fundus tried the proposals out on all documents – it now says "Trying the rules out …" in the same line, bar full, no Stop.
+
 ## 1.2.7.22 — 2026-12-20
 
 - AI for the filing: the document types too (Jo). In the same run the AI first sorts sampled papers by kind as a person would (head of the first page, what kind of paper, the cue that told it), then – from what it said against what Fundus recognises today – proposes words to add to a kind (and added words to remove; built-in patterns stay) and new kinds where several papers fit none (never chosen beforehand). Fundus tries the proposals out on all documents (types set by hand stay) and shows a second traffic-light table "Document types" above "Filing": hits today → with the proposal, documents today → with the proposal, details on a tap. Adopting writes into the list of document types; every document is then recognised anew in the background.
