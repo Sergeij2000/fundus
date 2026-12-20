@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.42 — 2026-12-20
+
+- The list never waits for the filing (Jo: with the filing closed only the spinner turned, "0 entries"): the places on the cards come only from what is worked out already – the rules are no longer run over each page of results. Not worked out yet: the cards come without their places this time. While one request works the filing out over all documents (after changing a binder, "Never file", a hand filing), the others get the last result at once instead of starting the same long run again – several at once kept the server busy and the list waited behind them.
+
 ## 1.2.7.41 — 2026-12-20
 
 - "Never file" (Jo: "folders on the server left out of the filing"): on the administration page under "How Fundus files" folders for every user (e.g. /Downloads; /Temp), on the personal page under the filing binders each user's own (e.g. /Arbeit/Development/node_modules), both with the folder picker. What lies in them or below is in no binder, not in the inbox, not in the proposals, the template's evaluation or the AI's samples; a folder of the same beginning (/Tmpx beside /Tmp) is not affected. The personal page shows the administrator's folders too. Changing either list works the filing out anew.

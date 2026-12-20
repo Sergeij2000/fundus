@@ -864,7 +864,7 @@ class SearchService {
 						$paths[(int)$h['fileId']] = (string)$h['path'];
 					}
 				}
-				$places = \OCP\Server::get(BinderService::class)->placesOf($uid, $docIds, $paths);
+				$places = \OCP\Server::get(BinderService::class)->placesOf($uid, $docIds, $paths, true);
 			} catch (\Throwable $e) {
 				$places = [];   // without them – the list still comes
 			}

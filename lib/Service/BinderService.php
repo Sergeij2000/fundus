@@ -917,15 +917,26 @@ class BinderService {
 	 * Empty when the user has no binders.
 	 * @return array<int,list<array{id:int,path:string,hand:bool}>>
 	 */
-	public function placesOf(string $uid, array $ids, array $paths = []): array {
+	public function placesOf(string $uid, array $ids, array $paths = [], bool $quick = false): array {
 		$nodes = $this->nodes($uid);
 		$ids = array_values(array_unique(array_map('intval', $ids)));
 		if ($nodes === [] || $ids === []) {
 			return [];
 		}
-		$u = $this->universe($uid, $ids, $paths);
 		$hand = $this->handOf($uid, $ids);
-		$sets = $this->evaluate($nodes, $u, $hand);
+		if ($quick) {
+			// for the list (1.2.7.42): only from what is worked out already – never the rules over the page, the list
+			// must not wait; not worked out yet: the cards come without their places this time
+			$kept = $this->placed($uid, true);
+			if ($kept === null) {
+				return [];
+			}
+			$u = array_fill_keys($ids, true);
+			$sets = array_map(fn ($set) => array_intersect_key($set, $u), $kept['sets']);
+		} else {
+			$u = $this->universe($uid, $ids, $paths);
+			$sets = $this->evaluate($nodes, $u, $hand);
+		}
 		$kids = [];
 		foreach ($nodes as $n) {
 			$kids[$n['parent']][] = $n['id'];
@@ -974,7 +985,11 @@ class BinderService {
 	 * rest is kept; all anew when the tree, something filed by hand or a type set by hand changed, or after 6 hours.
 	 * @return array{sets: array<int,array<int,true>>, inbox: array<int,true>}
 	 */
-	private function placed(string $uid): array {
+	/**
+	 * @param bool $kept only what is kept already (1.2.7.42, Jo: the list must never wait for the filing): null when it
+	 *                   would have to be worked out over all documents anew
+	 */
+	private function placed(string $uid, bool $kept = false): ?array {
 		if (isset($this->setsOf[$uid])) {
 			return $this->setsOf[$uid];
 		}
@@ -985,16 +1000,20 @@ class BinderService {
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
 		$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
+		$stale = null;
 		try {
 			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
 			$hit = $cache->get($ck);
+			if (is_array($hit) && isset($hit['sets'])) {
+				$stale = $hit;
+			}
 			if (is_array($hit) && ($hit['key'] ?? '') === $key && (int)($hit['made'] ?? 0) > time() - 6 * 3600) {
 				$sets = array_map($keys, $hit['sets']);
 				$inbox = $keys($hit['inbox']);
 				if ((int)$hit['at'] === $at && (int)$hit['n'] === $n) {
 					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
 				}
-				$new = $this->idsSince($uid, (int)$hit['at'], 3000);
+				$new = $this->idsSince($uid, (int)$hit['at'], $kept ? 300 : 3000);
 				if ($new !== null) {
 					// what was read since: taken out everywhere, worked out alone, put back
 					$gone = array_fill_keys($new, true);
@@ -1036,6 +1055,20 @@ class BinderService {
 		} catch (\Throwable $e) {
 			$cache = null;
 		}
+		if ($kept) {
+			return null;
+		}
+		// one request works it out, the others meanwhile get the last result (1.2.7.42): several at once (the app's
+		// quiet fetching, the settings page) kept the server busy for minutes and the list waited behind them
+		$bk = 'build-' . md5($uid);
+		try {
+			if ($stale !== null && $cache !== null && (int)$cache->get($bk) > time() - 600) {
+				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox'])];
+			}
+			$cache?->set($bk, time(), 600);
+		} catch (\Throwable $e) {
+			// without the guard
+		}
 		$u = $this->universe($uid);
 		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand);
 		$all = [];
@@ -1049,6 +1082,11 @@ class BinderService {
 			}
 		}
 		$this->keepSets($cache, $ck, $key, $n, $at, time(), $sets, $inbox);
+		try {
+			$cache?->set($bk, 0, 1);
+		} catch (\Throwable $e) {
+			// it runs out by itself
+		}
 		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
 	}
 
