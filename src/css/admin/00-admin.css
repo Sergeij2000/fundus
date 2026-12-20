@@ -181,10 +181,20 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-bd-tree { display: flex; flex-direction: column; gap: 4px; max-width: 900px; }
 .fundus-bd-node { display: flex; flex-direction: column; gap: 4px; }
 .fundus-bd-kids { display: flex; flex-direction: column; gap: 4px; margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--color-border, #ddd); }
-.fundus-bd-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* a row: name line and its buttons; side by side when there is room, else the buttons in a second line (1.2.7.44) */
+.fundus-bd-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
+.fundus-bd-head { display: flex; align-items: center; gap: 6px; flex: 1 1 340px; min-width: 0; }
+.fundus-bd-acts { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.fundus-bd-twist { min-width: 32px !important; width: 32px; min-height: 32px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
+	background: transparent !important; border: none !important; color: #5a4a12; flex: none; }
+body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { color: #e8d9a8; }
+.fundus-bd-twist.fundus-bd-twist-none { visibility: hidden; }
+.fundus-bd-fold { display: inline-flex !important; align-items: center; gap: 4px; }
+.fundus-bd-folded { margin: 0 0 0 40px !important; font-size: 13px; color: var(--color-text-maxcontrast, #777); }
+.fundus-bd-foldbar { display: flex; gap: 8px; margin-bottom: 6px; }
+@media (max-width: 640px) { .fundus-bd-head { flex-basis: 100%; } .fundus-bd-acts { margin-left: 38px; } .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; } .fundus-bd-name { min-width: 0 !important; } }
 .fundus-bd-d1 > .fundus-bd-head .fundus-bd-name { font-weight: 600; }
-.fundus-bd-name { flex: 1; min-width: 160px; margin: 0 !important; }
-.fundus-bd-fold { min-width: 36px; padding: 0 !important; font-size: 15px; }
+.fundus-bd-name { flex: 1; min-width: 120px; margin: 0 !important; }
 .fundus-bd-count { min-width: 44px; font-variant-numeric: tabular-nums; }
 .fundus-bd-norules { font-size: .85em; color: var(--color-text-maxcontrast, #767676); font-style: italic; }
 .fundus-bd-del { min-width: 36px; padding: 0 !important; font-size: 18px; }

@@ -41,6 +41,10 @@
 	 * A field for folders with Nextcloud's folder picker beside it, as in the rules (1.2.7.41: "never filed" on the
 	 * administration and the personal page – one door). o: t, label, value (list), placeholder, hint, onChange(list).
 	 */
+	const CHEV_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+	const CHEV_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+	const RULES_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+
 	window.FundusFolderField = function (o) {
 		const t = o.t;
 		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
@@ -116,6 +120,33 @@
 			photofolders: t('one per photo folder'), photoyears: t('one per year (photos)'), photoyearfolders: t('one per year, photo folders below') })[s] || s;
 		let info = { nodes: [], types: [], max: 5 };
 		const open = new Set();   // nodes whose rules are unfolded
+		// nodes whose tabs are shown (1.2.7.44, Jo: "Fotos" with hundreds of tabs – endless scrolling): folded by
+		// default, kept per page in the browser
+		const unfoldKey = 'fundus-bd-unfold:' + idp + (o.template ? 'template' : '');
+		const unfold = new Set((() => {
+			try {
+				return JSON.parse(localStorage.getItem(unfoldKey) || '[]');
+			} catch (e) {
+				return [];
+			}
+		})());
+		const keepUnfold = () => {
+			try {
+				localStorage.setItem(unfoldKey, JSON.stringify([...unfold]));
+			} catch (e) {
+				// only for this visit
+			}
+		};
+		/** Shows a node: every binder and tab above it unfolded. */
+		const reveal = (id) => {
+			for (let n = byIdOf(id), g = 0; n && g < 8; n = byIdOf(n.parent), g++) {
+				if (n.parent) {
+					unfold.add(n.parent);
+				}
+			}
+			keepUnfold();
+		};
+		const byIdOf = (id) => info.nodes.find((x) => x.id === id);
 		let focusAfter = 0;       // a new node: its name field gets the cursor
 		let moving = 0;           // the node whose "Move to …" list is open (1.2.7.7)
 		let dropped = null;       // dragged onto another: {id, target} – the question "into / merge"
@@ -445,11 +476,44 @@
 
 		function nodeEl(n) {
 			const item = el('div', 'fundus-bd-node fundus-bd-d' + n.depth);
+			const line = el('div', 'fundus-bd-line');
 			const head = el('div', 'fundus-bd-head');
-			const fold = el('button', 'fundus-bd-fold', open.has(n.id) ? '▾' : '▸');
+			const acts = el('div', 'fundus-bd-acts');
+			line.append(head, acts);
+			// the tabs below folded or shown (1.2.7.44): the arrow before the name only folds
+			const nKids = info.nodes.filter((x) => x.parent === n.id).length;
+			const twist = el('button', 'fundus-bd-twist');
+			twist.type = 'button';
+			twist.dataset.id = n.id;
+			if (nKids) {
+				const shown = unfold.has(n.id);
+				twist.innerHTML = shown ? CHEV_DOWN : CHEV_RIGHT;
+				twist.title = shown ? t('Fold its tabs') : t('Show its tabs');
+				twist.setAttribute('aria-label', shown ? t('Fold the tabs of “{name}”', { name: n.name }) : t('Show the tabs of “{name}”', { name: n.name }));
+				twist.setAttribute('aria-expanded', shown ? 'true' : 'false');
+				twist.addEventListener('click', () => {
+					if (unfold.has(n.id)) {
+						unfold.delete(n.id);
+					} else {
+						unfold.add(n.id);
+					}
+					keepUnfold();
+					refocusTwist = n.id;
+					draw();
+				});
+			} else {
+				twist.disabled = true;
+				twist.classList.add('fundus-bd-twist-none');
+				twist.setAttribute('aria-hidden', 'true');
+				twist.tabIndex = -1;
+			}
+			// the rules: a button of their own (before 1.2.7.44 the arrow before the name)
+			const fold = el('button', 'fundus-bd-fold' + (open.has(n.id) ? ' fundus-bd-on2' : ''));
 			fold.type = 'button';
+			fold.dataset.id = n.id;
+			fold.innerHTML = RULES_ICON + '<span>' + t('Rules') + '</span>';
 			fold.title = t('Rules');
-			fold.setAttribute('aria-label', t('Rules'));
+			fold.setAttribute('aria-label', t('Rules of “{name}”', { name: n.name }));
 			fold.setAttribute('aria-expanded', open.has(n.id) ? 'true' : 'false');
 			fold.addEventListener('click', () => {
 				if (open.has(n.id)) {
@@ -481,8 +545,8 @@
 			});
 			const rules = n.rules || {};
 			const ruled = ['words', 'senders', 'folders', 'types', 'years'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
-			fold.style.visibility = n.fixed ? 'hidden' : '';   // keeps its place: the names stay in line
-			head.append(fold, name);
+			fold.hidden = !!n.fixed;
+			head.append(twist, name);
 			if (o.show) {
 				// how many documents it holds; a tap shows them in Fundus
 				const count = el('button', 'fundus-bd-count', String(n.count || 0));
@@ -491,21 +555,26 @@
 				count.addEventListener('click', () => o.show(n));
 				head.appendChild(count);
 			}
+			acts.appendChild(fold);
 			if (o.stars && n.star) {
-				head.appendChild(el('span', 'fundus-bd-star', '✱ ' + starName(n.star)));
+				acts.appendChild(el('span', 'fundus-bd-star', '✱ ' + starName(n.star)));
 			}
 			// a binder without rules of its own holds what its tabs hold: "only by hand" only without tabs (1.2.7.4)
-			if (!ruled && !n.star && !info.nodes.some((x) => x.parent === n.id)) {
-				head.appendChild(el('span', 'fundus-bd-norules', t('only by hand')));
+			if (!ruled && !n.star && !nKids) {
+				acts.appendChild(el('span', 'fundus-bd-norules', t('only by hand')));
 			}
 			if (n.depth < info.max) {
 				const add = el('button', 'fundus-bd-addtab', t('+ Tab'));
 				add.type = 'button';
 				add.title = t('A new tab in “{name}”', { name: n.name });
-				add.addEventListener('click', () => change({ op: 'add', parent: n.id, name: '' }, (r) => {
-					focusAfter = r.id;
-				}));
-				head.appendChild(add);
+				add.addEventListener('click', () => {
+					unfold.add(n.id);   // the new tab is to be seen
+					keepUnfold();
+					change({ op: 'add', parent: n.id, name: '' }, (r) => {
+						focusAfter = r.id;
+					});
+				});
+				acts.appendChild(add);
 			}
 			// "Move to …" (1.2.7.7, Jo): with all below it into another binder or tab, to the top, or merged
 			if (!n.fixed) {
@@ -519,7 +588,7 @@
 					dropped = null;
 					draw();
 				});
-				head.appendChild(mv);
+				acts.appendChild(mv);
 			}
 			const del = el('button', 'fundus-bd-del', '×');
 			del.type = 'button';
@@ -542,7 +611,7 @@
 				}
 			});
 			del.hidden = !!n.fixed;
-			head.appendChild(del);
+			acts.appendChild(del);
 			if (o.decorate) {
 				o.decorate(n, head);
 			}
@@ -581,7 +650,12 @@
 					draw();
 				}
 			});
-			item.appendChild(head);
+			item.appendChild(line);
+			if (nKids && !unfold.has(n.id)) {
+				// folded: how many tabs lie below
+				const all = info.nodes.filter((x) => x.path.startsWith(n.path + ' › ')).length;
+				item.appendChild(el('p', 'fundus-bd-folded', all === 1 ? t('1 tab folded') : t('{n} tabs folded', { n: all.toLocaleString() })));
+			}
 			if (open.has(n.id) && !n.fixed) {
 				item.appendChild(rulesOf(n));
 			}
@@ -598,7 +672,11 @@
 		}
 
 		let refocus = 0;
+		let refocusTwist = 0;
 		function draw() {
+			if (focusAfter) {
+				reveal(focusAfter);   // a new or moved node: shown
+			}
 			const back = keepScroll(treeBox);
 			treeBox.textContent = '';
 			const kids = {};
@@ -609,7 +687,7 @@
 				(kids[parent] || []).forEach((n) => {
 					const item = nodeEl(n);
 					into.appendChild(item);
-					if (kids[n.id]) {
+					if (kids[n.id] && unfold.has(n.id)) {
 						const sub = el('div', 'fundus-bd-kids');
 						item.appendChild(sub);
 						walk(n.id, sub);
@@ -634,6 +712,29 @@
 					change({ op: 'move', id: n.id, parent: 0 });
 				}
 			});
+			// fold or show all at once (1.2.7.44)
+			const withKids = info.nodes.filter((n) => kids[n.id]);
+			if (withKids.length) {
+				const bar = el('div', 'fundus-bd-foldbar');
+				const shut = el('button', 'fundus-bd-foldall', t('Fold all'));
+				shut.type = 'button';
+				shut.disabled = !withKids.some((n) => unfold.has(n.id));
+				shut.addEventListener('click', () => {
+					unfold.clear();
+					keepUnfold();
+					draw();
+				});
+				const show = el('button', 'fundus-bd-showall', t('Show all'));
+				show.type = 'button';
+				show.disabled = withKids.every((n) => unfold.has(n.id));
+				show.addEventListener('click', () => {
+					withKids.forEach((n) => unfold.add(n.id));
+					keepUnfold();
+					draw();
+				});
+				bar.append(shut, show);
+				treeBox.appendChild(bar);
+			}
 			walk(0, treeBox);
 			if (fine) {
 				treeBox.appendChild(top);   // below the tree: showing it while dragging moves nothing
@@ -647,17 +748,23 @@
 			back();
 			// the button pressed is drawn anew: the focus back on it, without scrolling (Safari scrolled to the focus)
 			if (refocus) {
-				const i = info.nodes.findIndex((x) => x.id === refocus);
+				const fb = treeBox.querySelector('.fundus-bd-fold[data-id="' + refocus + '"]');
 				refocus = 0;
-				const fb = treeBox.querySelectorAll('.fundus-bd-fold')[i];
 				if (fb) {
 					fb.focus({ preventScroll: true });
+				}
+			}
+			if (refocusTwist) {
+				const tb = treeBox.querySelector('.fundus-bd-twist[data-id="' + refocusTwist + '"]');
+				refocusTwist = 0;
+				if (tb) {
+					tb.focus({ preventScroll: true });
 				}
 			}
 			if (focusAfter) {
 				const i = info.nodes.findIndex((x) => x.id === focusAfter);
 				focusAfter = 0;
-				const inp = treeBox.querySelectorAll('.fundus-bd-name')[i];
+				const inp = i < 0 ? null : treeBox.querySelector('.fundus-bd-twist[data-id="' + info.nodes[i].id + '"]')?.parentNode.querySelector('.fundus-bd-name');
 				if (inp) {
 					inp.focus({ preventScroll: true });
 					inp.select();

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.44 — 2026-12-20
+
+- The filing tree folds (Jo: "Fotos" with hundreds of tabs – endless scrolling, on the iPhone no names): binders and tabs with tabs below get an arrow before the name that folds and shows them; folded, a line says how many tabs lie below ("14 Register zugeklappt"). At first only the binders are shown; what is folded or shown is kept per page. "Alle zuklappen" / "Alle aufklappen" above the tree (greyed when there is nothing to do). The rules open with a button of their own, "Regeln" (before, the arrow before the name). On the iPhone the name has the first line, the buttons go to a second. A new tab unfolds its binder. Everywhere the same: personal filing, the proposal, the administrator's template.
+
 ## 1.2.7.43 — 2026-12-20
 
 - New tabs linked to server folders stayed empty (Jo): with many tabs (a photo tab per folder) every binder and tab went through all of the ~200,000 documents again to compare folders and senders – working the filing out took so long it never finished, and the last result was shown. Now the documents are sorted by folder once and each rule looks up only the folders: the same result, about 25 times faster (400 tabs over 100,000 documents: 11 s → 0.6 s here). "What each rule catches" uses the same lookup.
