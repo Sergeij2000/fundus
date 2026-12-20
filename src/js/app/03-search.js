@@ -347,6 +347,9 @@
 		if (c) {
 			c.classList.toggle('fa-count-busy', on);
 		}
+		if (!on && !append && st.abl) {
+			st.abl.landed();   // also when it failed: the list not left dimmed
+		}
 	}
 
 	// Last first page of results, shown at once when the app opens with the same search.
@@ -366,6 +369,7 @@
 				tr,
 				get: (u) => api(u),
 				box: $('fa-ablage'),
+				list: $('fa-results'),
 				searching: () => f.q !== '',
 				redrawLine: () => renderChips(),
 				relabel: () => {

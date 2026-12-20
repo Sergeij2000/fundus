@@ -6,7 +6,7 @@
  * "←" in front: a tap one step up, a long press to the top of the filing, at the top back to the ordinary list.
  * The list shows what lies in the node itself (in none of its tabs); something searched is searched in the node
  * with all its tabs. The filter chips stay the filter's own (Jo: no mixing).
- *   FundusAblage({ tr, get(url) → Promise(json), box, onChange(), relabel(), redrawLine(), searching() }) → controller:
+ *   FundusAblage({ tr, get(url) → Promise(json), box, list, onChange(), relabel(), redrawLine(), searching() }) → controller:
  *     active(), atTop(), params(q) → { binder, loose } for /api/search, line(countEl, totalText) → the line,
  *     openId(id), go(places, anchorEl), placeholder(text), refresh()
  */
@@ -91,6 +91,9 @@
 			const id = h ? h.id : 0;
 			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
 			stale = way !== null;
+			if (o.list) {
+				o.list.classList.add('fx-abl-wait');   // the list of the place before: dimmed, a spinner, until the new one is there
+			}
 			draw();
 			if (o.redrawLine) {
 				o.redrawLine();   // "←" and the way at once – the count follows with the list
@@ -331,6 +334,9 @@
 			/** The list's answer for where we are is there: its count may show again. */
 			landed() {
 				stale = false;
+				if (o.list) {
+					o.list.classList.remove('fx-abl-wait');
+				}
 			},
 			/** Fetched quietly once the list is there: a tap on "Filing ›" shows at once. */
 			prefetch() {

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.13';
+	const VERSION = '1.2.7.14';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -364,6 +364,7 @@
 				tr,
 				get: (u) => api(u),
 				box: document.getElementById('fundus-ablage'),
+				list: el.results,
 				searching: () => el.q.value.trim() !== '',
 				redrawLine: () => ablLine(ablTotal),
 				relabel: () => {
@@ -393,6 +394,13 @@
 		}
 		el.count.textContent = '';
 		el.count.appendChild(abl().line(txt, total));
+		// in the filing the line stays below the search bar while the list scrolls (1.2.7.14, Jo)
+		const stick = abl().active();
+		el.count.classList.toggle('fx-count-stick', stick);
+		if (stick) {
+			const head = document.querySelector('#fundus .fundus-head');
+			document.documentElement.style.setProperty('--fx-stick', (head ? head.offsetHeight : 0) + 'px');
+		}
 	}
 	// a card's place label: into the filing there (1.2.7.12)
 	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
@@ -433,6 +441,9 @@
 			if (seq === state.seq) {
 				state.failed = true;
 				el.count.textContent = tr('Search failed. Please try again.');
+				if (ablCtl) {
+					ablCtl.landed();   // not left dimmed
+				}
 			}
 			return;
 		}

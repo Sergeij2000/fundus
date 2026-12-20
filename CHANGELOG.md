@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.14 — 2026-12-20
+
+- In the filing the line with "←" and the way stays right below the search bar while the list scrolls (app and Fundus page); the ordinary list as before (Jo).
+- Moving to another place in the filing: the list shown so far is dimmed with a spinner over it until the new one is there – no more old documents under a new name (Jo: "extremely confusing").
+- The list of a place faster, also the second time (Jo): new documents arrive all day (mail, scans) and made the kept numbers of 1.2.7.13 be worked out anew for everything. Now only what was read since is worked out and added; all anew only when the tree, something filed by hand or a type set by hand changed, or after 6 hours.
+
 ## 1.2.7.13 — 2026-12-20
 
 - The filing at once (Jo: it took seconds, "←" did not react): every step worked out all rules over all documents anew – up to three times (the cards' numbers, "only in", the list). Now the numbers are worked out once and kept on the server until the tree, something filed by hand, a document's type or sender or the documents themselves change. In the app and on the page: "←" and the way change at once; a place seen before shows at once from memory (the top even after a restart); the top and the binders below are fetched quietly beforehand; a place not seen yet shows its names first and its numbers right after ("…" until then). The count of the place before is not shown while the list loads.

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.13';
+	const VERSION = '1.2.7.14';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1366,6 +1366,9 @@
 		if (c) {
 			c.classList.toggle('fa-count-busy', on);
 		}
+		if (!on && !append && st.abl) {
+			st.abl.landed();   // also when it failed: the list not left dimmed
+		}
 	}
 
 	// Last first page of results, shown at once when the app opens with the same search.
@@ -1385,6 +1388,7 @@
 				tr,
 				get: (u) => api(u),
 				box: $('fa-ablage'),
+				list: $('fa-results'),
 				searching: () => f.q !== '',
 				redrawLine: () => renderChips(),
 				relabel: () => {
@@ -6177,6 +6181,13 @@
 		});
 		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
 		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
+		// in the filing the line stays below the search bar while the list scrolls (1.2.7.14, Jo)
+		const stick = !!(abl() && !album() && abl().active());
+		box.classList.toggle('fa-chips-stick', stick);
+		if (stick) {
+			const head = document.querySelector('.fa-head');
+			document.documentElement.style.setProperty('--fa-stick', (head ? head.offsetHeight : 0) + 'px');
+		}
 		if (album() && st.albumFavs) {
 			// the opened album's star (1.1.1.36): all its songs favourites, or none – as on the page
 			box.appendChild(window.FundusFav.albumButton(f.album, st.albumFavs.ids, st.albumFavs, tr, 'fa-albumpin'));

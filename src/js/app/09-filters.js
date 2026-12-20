@@ -317,6 +317,13 @@
 		});
 		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
 		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
+		// in the filing the line stays below the search bar while the list scrolls (1.2.7.14, Jo)
+		const stick = !!(abl() && !album() && abl().active());
+		box.classList.toggle('fa-chips-stick', stick);
+		if (stick) {
+			const head = document.querySelector('.fa-head');
+			document.documentElement.style.setProperty('--fa-stick', (head ? head.offsetHeight : 0) + 'px');
+		}
 		if (album() && st.albumFavs) {
 			// the opened album's star (1.1.1.36): all its songs favourites, or none – as on the page
 			box.appendChild(window.FundusFav.albumButton(f.album, st.albumFavs.ids, st.albumFavs, tr, 'fa-albumpin'));

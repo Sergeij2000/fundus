@@ -774,9 +774,10 @@ class BinderService {
 	}
 
 	/**
-	 * Every node's entries and the inbox, worked out once and kept a while across requests (1.2.7.13, Jo: opening
-	 * the filing took seconds – every step evaluated all rules over all documents again, twice). Kept as long as
-	 * the tree, what was done by hand and the user's documents are unchanged (at most 15 minutes).
+	 * Every node's entries and the inbox, worked out once and kept across requests (1.2.7.13, Jo: opening the filing
+	 * took seconds – every step evaluated all rules over all documents again). 1.2.7.14 (Jo: the list still slow,
+	 * also the second time): new documents arrive all day (mail, scans) – only those are worked out and added, the
+	 * rest is kept; all anew when the tree, something filed by hand or a type set by hand changed, or after 6 hours.
 	 * @return array{sets: array<int,array<int,true>>, inbox: array<int,true>}
 	 */
 	private function placed(string $uid): array {
@@ -785,15 +786,58 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$stamp = md5(json_encode([$nodes, $hand, $this->docStamp($uid)]) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp()]) ?: '');
+		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
+		$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
 		try {
 			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
 			$hit = $cache->get($ck);
-			if (is_array($hit) && ($hit['stamp'] ?? '') === $stamp) {
-				$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
-				return $this->setsOf[$uid] = ['sets' => array_map($keys, $hit['sets']), 'inbox' => $keys($hit['inbox'])];
+			if (is_array($hit) && ($hit['key'] ?? '') === $key && (int)($hit['made'] ?? 0) > time() - 6 * 3600) {
+				$sets = array_map($keys, $hit['sets']);
+				$inbox = $keys($hit['inbox']);
+				if ((int)$hit['at'] === $at && (int)$hit['n'] === $n) {
+					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+				}
+				$new = $this->idsSince($uid, (int)$hit['at'], 3000);
+				if ($new !== null) {
+					// what was read since: taken out everywhere, worked out alone, put back
+					$gone = array_fill_keys($new, true);
+					foreach ($sets as $id => $set) {
+						$sets[$id] = array_diff_key($set, $gone);
+					}
+					$inbox = array_diff_key($inbox, $gone);
+					$u = array_filter($new === [] ? [] : $this->universe($uid, $new), fn ($d) => self::filable($d));
+					if ($u !== [] && $nodes !== []) {
+						foreach ($this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u))) as $id => $set) {
+							$sets[$id] = ($sets[$id] ?? []) + $set;
+						}
+					}
+					foreach ($u as $f => $d) {
+						$in = false;
+						foreach ($sets as $set) {
+							if (isset($set[$f])) {
+								$in = true;
+								break;
+							}
+						}
+						if (!$in && self::inboxish($d)) {
+							$inbox[$f] = true;
+						}
+					}
+					if ($n !== (int)$hit['n'] + count($new)) {
+						// some were removed (or read again): only those still there
+						$there = $this->idsSince($uid, -1, PHP_INT_MAX) ?? [];
+						$there = array_fill_keys($there, true);
+						foreach ($sets as $id => $set) {
+							$sets[$id] = array_intersect_key($set, $there);
+						}
+						$inbox = array_intersect_key($inbox, $there);
+					}
+					$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox);
+					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+				}
 			}
 		} catch (\Throwable $e) {
 			$cache = null;
@@ -810,28 +854,60 @@ class BinderService {
 				$inbox[$f] = true;
 			}
 		}
-		try {
-			$cache?->set($ck, ['stamp' => $stamp, 'sets' => array_map(fn ($x) => implode(',', array_keys($x)), $sets),
-				'inbox' => implode(',', array_keys($inbox))], 900);
-		} catch (\Throwable $e) {
-			// without the cache
-		}
+		$this->keepSets($cache, $ck, $key, $n, $at, time(), $sets, $inbox);
 		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
 	}
 
-	/** Changes with the user's documents: how many, the newest read, the newest class set. */
-	private function docStamp(string $uid): string {
+	private function keepSets($cache, string $ck, string $key, int $n, int $at, int $made, array $sets, array $inbox): void {
+		try {
+			$cache?->set($ck, ['key' => $key, 'n' => $n, 'at' => $at, 'made' => $made, 'sets' => array_map(fn ($x) => implode(',', array_keys($x)), $sets),
+				'inbox' => implode(',', array_keys($inbox)), 'known' => $n], 6 * 3600);
+		} catch (\Throwable $e) {
+			// without the cache
+		}
+	}
+
+	/** The entries the filing looks at (as universe() without ids): mails, documents, texts, pictures; no code. */
+	private static function filable(array $d): bool {
+		if (($d['kind'] ?? '') === 'code') {
+			return false;
+		}
+		$m = (string)($d['mime'] ?? '');
+		return ($d['kind'] ?? '') === MailService::KIND || str_starts_with($m, 'application/') || str_starts_with($m, 'text/') || str_starts_with($m, 'image/');
+	}
+
+	/** How many entries the user has and when the newest was read. @return array{0:int,1:int} */
+	private function docCount(string $uid): array {
 		try {
 			$qb = $this->db->getQueryBuilder();
-			$qb->select($qb->func()->count('*', 'n'))->selectAlias($qb->func()->max('indexed_at'), 'm')->selectAlias($qb->func()->max('mtime'), 't')
+			$qb->select($qb->func()->count('*', 'n'))->selectAlias($qb->func()->max('indexed_at'), 'm')
 				->from('fundus_docs')->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
 			$r = $qb->executeQuery();
 			$row = $r->fetch() ?: [];
 			$r->closeCursor();
-			return implode('/', array_map('strval', array_values($row))) . '/' . $this->store->classStamp();
+			return [(int)($row['n'] ?? 0), (int)($row['m'] ?? 0)];
 		} catch (\Throwable $e) {
-			return (string)microtime(true);   // unknown: no cache
+			return [-1, (int)(microtime(true) * 1000)];   // unknown: worked out anew
 		}
+	}
+
+	/** The user's entries read at or after $at (-1: all); null when more than $max. @return list<int>|null */
+	private function idsSince(string $uid, int $at, int $max): ?array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id')->from('fundus_docs')->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+		if ($at >= 0) {
+			$qb->andWhere($qb->expr()->gte('indexed_at', $qb->createNamedParameter($at, IQueryBuilder::PARAM_INT)));   // the same second again: none missed
+		}
+		if ($max !== PHP_INT_MAX) {
+			$qb->setMaxResults($max + 1);
+		}
+		$r = $qb->executeQuery();
+		$out = [];
+		while (($row = $r->fetch()) !== false) {
+			$out[] = (int)$row['file_id'];
+		}
+		$r->closeCursor();
+		return count($out) > $max ? null : $out;
 	}
 
 	/**

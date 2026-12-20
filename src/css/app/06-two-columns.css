@@ -377,3 +377,10 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-act svg { width: 18px; height: 18px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
+/* the filing (1.2.7.14, Jo): its line stays below the search bar while the list scrolls */
+.fa-chips.fa-chips-stick { position: sticky; top: var(--fa-stick, 0px); z-index: 4; background: var(--fa-ground); margin: -10px -16px 0; padding: 10px 16px 8px; }
+/* moving to another place: the old list dimmed with a spinner over it until the new one is there */
+.fx-abl-wait { position: relative; min-height: 140px; pointer-events: none; }
+.fx-abl-wait::after { content: ""; position: absolute; inset: 0; z-index: 2; background: color-mix(in srgb, var(--fa-ground, #fff) 65%, transparent); }
+.fx-abl-wait::before { content: ""; position: absolute; z-index: 3; top: 48px; left: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
+	border: 3px solid var(--fa-line, #ddd); border-top-color: var(--fa-gold, #a08a3c); border-radius: 50%; animation: fa-spin .8s linear infinite; }

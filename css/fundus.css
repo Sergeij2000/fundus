@@ -1994,3 +1994,11 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 #fundus .fx-act svg { width: 18px; height: 18px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
+/* the filing (1.2.7.14, Jo): its line stays below the search bar while the list scrolls */
+#fundus .fundus-count.fx-count-stick { position: sticky; top: var(--fx-stick, 0px); z-index: 5; background: var(--color-main-background); margin: 0; padding: 6px 0 6px; }
+/* moving to another place: the old list dimmed with a spinner over it until the new one is there */
+#fundus .fx-abl-wait { position: relative; min-height: 140px; pointer-events: none; }
+#fundus .fx-abl-wait::after { content: ""; position: absolute; inset: 0; z-index: 2; background: color-mix(in srgb, var(--color-main-background, #fff) 65%, transparent); }
+#fundus .fx-abl-wait::before { content: ""; position: absolute; z-index: 3; top: 48px; left: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
+	border: 3px solid var(--color-border, #ddd); border-top-color: var(--color-primary-element, #a08a3c); border-radius: 50%; animation: fx-abl-spin .8s linear infinite; }
+@keyframes fx-abl-spin { to { transform: rotate(360deg); } }
