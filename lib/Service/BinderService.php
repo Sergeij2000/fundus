@@ -696,6 +696,33 @@ class BinderService {
 	 * What one level's rules hold among $u: one of its words, senders or folders – and of its types, if it names
 	 * any. null: the level has no rules. @return array<int,true>|null
 	 */
+	/** @var ?array{dirs: array<string,list<int>>, who: array<int,string>} while evaluate() runs over a large $u */
+	private ?array $uIdx = null;
+
+	/** The entries by folder (lower case) and their sender lines (lower case). */
+	private static function indexOf(array $u): array {
+		$dirs = [];
+		$who = [];
+		foreach ($u as $f => $d) {
+			$p = mb_strtolower((string)$d['path'], 'UTF-8');
+			$i = strrpos($p, '/');
+			$dirs[$i === false || $i === 0 ? '/' : substr($p, 0, $i)][] = $f;
+			$who[$f] = mb_strtolower($d['sender'] . "\n" . $d['note'], 'UTF-8');
+		}
+		return ['dirs' => $dirs, 'who' => $who];
+	}
+
+	/** @var array{0:string,1:array}|null the index of the last large $u (what each rule catches, the template's trial) */
+	private ?array $idxMemo = null;
+
+	private function idxFor(array $u): array {
+		$sig = count($u) . ':' . array_key_first($u) . ':' . array_key_last($u);
+		if ($this->idxMemo === null || $this->idxMemo[0] !== $sig) {
+			$this->idxMemo = [$sig, self::indexOf($u)];
+		}
+		return $this->idxMemo[1];
+	}
+
 	private function levelSet(array $rules, array $u): ?array {
 		$rules['years'] ??= [];
 		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [] || $rules['years'] !== [];
@@ -723,7 +750,29 @@ class BinderService {
 			foreach ($addresses as $a) {
 				$set += $this->addressSet($a, $u);
 			}
-			if ($folders !== [] || $senders !== []) {
+			$idx = $this->uIdx ?? (count($u) > 2000 ? $this->idxFor($u) : null);
+			if (($folders !== [] || $senders !== []) && $idx !== null) {
+				foreach ($idx['dirs'] as $dir => $fs) {
+					foreach ($folders as $fo) {
+						if ($dir === $fo || str_starts_with($dir, $fo . '/') || $fo === '') {
+							foreach ($fs as $f) {
+								$set[$f] = true;
+							}
+							break;
+						}
+					}
+				}
+				if ($senders !== []) {
+					foreach ($idx['who'] as $f => $who) {
+						foreach ($senders as $x) {
+							if (str_contains($who, $x)) {
+								$set[$f] = true;
+								break;
+							}
+						}
+					}
+				}
+			} elseif ($folders !== [] || $senders !== []) {
 				foreach ($u as $f => $d) {
 					$p = mb_strtolower($d['path'], 'UTF-8');
 					foreach ($folders as $fo) {
@@ -801,8 +850,15 @@ class BinderService {
 	 */
 	private function evaluate(array $nodes, array $u, array $hand): array {
 		$level = [];
-		foreach ($nodes as $id => $n) {
-			$level[$id] = $this->levelSet($n['rules'], $u);
+		// folders and senders looked up once for all nodes (1.2.7.43): before, every node went through every document
+		// again – with many tabs (a photo tab per folder) over ~200,000 documents the filing was never worked out
+		$this->uIdx = count($u) > 2000 ? self::indexOf($u) : null;
+		try {
+			foreach ($nodes as $id => $n) {
+				$level[$id] = $this->levelSet($n['rules'], $u);
+			}
+		} finally {
+			$this->uIdx = null;
 		}
 		$auto = [];
 		foreach ($nodes as $id => $n) {

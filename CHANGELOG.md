@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.43 — 2026-12-20
+
+- New tabs linked to server folders stayed empty (Jo): with many tabs (a photo tab per folder) every binder and tab went through all of the ~200,000 documents again to compare folders and senders – working the filing out took so long it never finished, and the last result was shown. Now the documents are sorted by folder once and each rule looks up only the folders: the same result, about 25 times faster (400 tabs over 100,000 documents: 11 s → 0.6 s here). "What each rule catches" uses the same lookup.
+
 ## 1.2.7.42 — 2026-12-20
 
 - The list never waits for the filing (Jo: with the filing closed only the spinner turned, "0 entries"): the places on the cards come only from what is worked out already – the rules are no longer run over each page of results. Not worked out yet: the cards come without their places this time. While one request works the filing out over all documents (after changing a binder, "Never file", a hand filing), the others get the last result at once instead of starting the same long run again – several at once kept the server busy and the list waited behind them.
