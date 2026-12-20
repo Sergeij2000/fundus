@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.31 — 2026-12-20
+
+- Unfolding or folding a binder in the template (and in the personal tree and the proposal) keeps the list and the page where they are (Jo: it jumped to the top – Safari resets an emptied box). The AI section the same.
+- "Reset filing …" and "Proposals …" on the personal page: at once a line with a spinner ("Your filing is being reset …", then "Fundus looks through your documents …") where the proposal appears, brought into view; the buttons wait meanwhile.
+- Buttons that cannot be used now look so (Jo): greyed on both settings pages (Nextcloud's own look barely showed it) and, as a default, in the app; while saving, the AI section's and the proposal's buttons wait greyed.
+
 ## 1.2.7.30 — 2026-12-20
 
 - Photos: tabs from each user's photos (Jo), chosen for a binder under "Tabs from the user's documents (✱)": "one per photo folder" (three photos at least; photos right in the binder's own folder have none), "one per year the photos were taken" (the date in the photo, else the file's), or "one per year, their folders below each" (2023 › Kroatien). Made per user from their own photos – who has none gets none.

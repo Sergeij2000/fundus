@@ -1,5 +1,9 @@
 /* Fundus as its own app (PWA) – mobile first, also usable in a wide window. */
 
+/* a button that cannot be used now – not allowed, or something behind it is still running – looks so (1.2.7.31, Jo:
+   always visibly greyed); rules for single buttons below take precedence */
+button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { opacity: .45; cursor: default; }
+
 :root {
 	--fa-ink: #1d1d1b;
 	--fa-muted: #5f5f5a;

@@ -821,16 +821,16 @@
 		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
 		 */
 		async function propose() {
-			propBox.hidden = false;
-			propBox.textContent = '';
-			propBox.appendChild(el('p', 'fundus-admin-hint', t('Fundus looks through your documents …')));
+			busy(t('Fundus looks through your documents …'));
 			let items;
 			try {
 				items = (await call('GET', '/proposal')).items || [];
 			} catch (e) {
+				idle();
 				propBox.textContent = e.message;
 				return;
 			}
+			idle();
 			const d = { nodes: [], moves: [], counts: {}, loose: {}, docs: null, terms: [], learn: null, open: null, q: '', more: 0 };
 			let num = 0;
 			let newKey = 0;
@@ -1334,7 +1334,9 @@
 			go.addEventListener('click', async () => {
 				const keys = [...new Set(d.nodes.filter((n) => n.on && !n.exists).map((n) => n.key)
 					.concat(d.moves.map((m) => m.to).filter(Boolean)))];   // where documents were moved to (there already: kept)
-				go.disabled = true;
+				[go, no, addB].forEach((b) => {
+					b.disabled = true;   // waiting while it is saved – and so they look (1.2.7.31)
+				});
 				msg.textContent = t('Saving …');
 				try {
 					const r = await call('POST', '/draft', { op: 'adopt', draft: send(), moves: d.moves, keys });
@@ -1343,7 +1345,9 @@
 					editor2.set(r);
 					msg.textContent = t('{n} filing binders and tabs made', { n: r.n || 0 });
 				} catch (e) {
-					go.disabled = false;
+					[go, no, addB].forEach((b) => {
+						b.disabled = false;
+					});
 					msg.textContent = e.message;
 				}
 			});
@@ -1355,6 +1359,39 @@
 			propBox.scrollIntoView({ block: 'nearest' });
 		}
 
+		/*
+		 * Something that takes a while (1.2.7.31, Jo: "Reset filing" showed nothing and the page jumped): a line with a
+		 * spinner where the proposal will appear, brought into view; the buttons wait meanwhile.
+		 */
+		const btnIds = ['fundus-bd-add', 'fundus-bd-propose', 'fundus-bd-reset'];
+		function busy(text) {
+			propBox.hidden = false;
+			propBox.textContent = '';
+			const p = el('p', 'fundus-admin-hint fundus-busy');
+			const sp = el('span', 'icon-loading-small fundus-busy-spin');
+			sp.setAttribute('aria-hidden', 'true');
+			p.append(sp, el('span', '', text));
+			propBox.appendChild(p);
+			btnIds.forEach((id) => {
+				const b = document.getElementById(id);
+				if (b && !b.disabled) {
+					b.disabled = true;
+					b.dataset.busy = '1';
+				}
+			});
+			if (propBox.scrollIntoView) {
+				propBox.scrollIntoView({ block: 'nearest' });
+			}
+		}
+		function idle() {
+			btnIds.forEach((id) => {
+				const b = document.getElementById(id);
+				if (b && b.dataset.busy) {
+					b.disabled = false;
+					delete b.dataset.busy;
+				}
+			});
+		}
 		document.getElementById('fundus-bd-add').addEventListener('click', () => change({ op: 'add', parent: 0, name: '' }, (r) => {
 			editor.focusNew(r.id);
 		}));
@@ -1385,14 +1422,25 @@
 				})).ok) {
 					return;
 				}
-				await change({ op: 'reset' }, () => {
-					propBox.hidden = true;
+				busy(t('Your filing is being reset …'));
+				let ok = false;
+				try {
+					ok = await change({ op: 'reset' }, () => {});
+				} finally {
+					idle();
+				}
+				if (!ok) {
+					propBox.hidden = true;   // the reason stays in the message line
 					propBox.textContent = '';
-				});
+					return;
+				}
 				msg.textContent = t('Filing reset.');
 				const pb = document.getElementById('fundus-bd-propose');
 				if (pb && !pb.disabled) {
 					propose();
+				} else {
+					propBox.hidden = true;
+					propBox.textContent = '';
 				}
 			});
 		}

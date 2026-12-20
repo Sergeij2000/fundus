@@ -1509,6 +1509,7 @@ OC.L10N.register(
         "one per year the photos were taken": "je Jahr der Aufnahme",
         "one per year the photos were taken, their folders below each": "je Jahr der Aufnahme, darunter je Fotoordner",
         "Years taken (photos)": "Aufnahmejahre (Fotos)",
-        "e.g. 2023; 2024 – the date in the photo, else the file’s": "z. B. 2023; 2024 – das Datum im Foto, sonst das der Datei"
+        "e.g. 2023; 2024 – the date in the photo, else the file’s": "z. B. 2023; 2024 – das Datum im Foto, sonst das der Datei",
+        "Your filing is being reset …": "Deine Ablage wird zurückgesetzt …"
     },
 "nplurals=2; plural=(n != 1);");

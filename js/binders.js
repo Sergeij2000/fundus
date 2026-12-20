@@ -14,6 +14,28 @@
  */
 (function () {
 	'use strict';
+	/*
+	 * A redraw keeps every scroll position (1.2.7.31, Jo: unfolding a binder made the list jump to its top): the box
+	 * itself, each scrolling box around it and the page – emptied and filled anew, a box falls back to its top.
+	 */
+	const keepScroll = (elx) => {
+		const kept = [];
+		for (let e = elx; e && e !== document.documentElement; e = e.parentElement) {
+			if (e.scrollTop || e.scrollLeft) {
+				kept.push([e, e.scrollTop, e.scrollLeft]);
+			}
+		}
+		const se = document.scrollingElement || document.documentElement;
+		kept.push([se, se.scrollTop, se.scrollLeft]);
+		return () => kept.forEach(([e, top, left]) => {
+			if (e.scrollTop !== top) {
+				e.scrollTop = top;
+			}
+			if (e.scrollLeft !== left) {
+				e.scrollLeft = left;
+			}
+		});
+	};
 
 	window.FundusBinderEditor = function (o) {
 		const t = o.t;
@@ -56,9 +78,11 @@
 				}
 				draw();
 				msg.textContent = o.doneText !== undefined ? o.doneText : t('Saved');
+				return true;
 			} catch (e) {
 				msg.textContent = e.message;
 				draw();
+				return false;
 			}
 		}
 
@@ -374,6 +398,7 @@
 				} else {
 					open.add(n.id);
 				}
+				refocus = n.id;
 				draw();
 			});
 			const name = el('input', 'fundus-bd-name');
@@ -513,7 +538,9 @@
 			return item;
 		}
 
+		let refocus = 0;
 		function draw() {
+			const back = keepScroll(treeBox);
 			treeBox.textContent = '';
 			const kids = {};
 			info.nodes.forEach((n) => {
@@ -557,6 +584,16 @@
 			}
 			if (o.onDraw) {
 				o.onDraw(info);
+			}
+			back();
+			// the button pressed is drawn anew: the focus back on it, without scrolling (Safari scrolled to the focus)
+			if (refocus) {
+				const i = info.nodes.findIndex((x) => x.id === refocus);
+				refocus = 0;
+				const fb = treeBox.querySelectorAll('.fundus-bd-fold')[i];
+				if (fb) {
+					fb.focus({ preventScroll: true });
+				}
 			}
 			if (focusAfter) {
 				const i = info.nodes.findIndex((x) => x.id === focusAfter);
