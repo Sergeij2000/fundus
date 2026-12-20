@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.27 — 2026-12-20
+
+- "Evaluate the types anew …" / "… the filing anew …" / "New run" (Jo: a minute without a sign, then a question out of context): at once a line "Choosing the documents for the AI …" with a spinner, brought into view; the question then says what is evaluated and that the other part's outcome stays ("Evaluate the document types anew?"). Cancelling it throws nothing away any more – the outcome from before is there again (before: the whole outcome was discarded).
+- Only the types evaluated anew: the samples are chosen without trying the whole template on all documents first – much quicker.
+
 ## 1.2.7.26 — 2026-12-20
 
 - AI for the filing proposes new binders and tabs (Jo: it could only file into places the template already had). While filing, the AI may wish a place for a paper that fits none well (name and the binder above). A last question gathers these wishes: places at least two papers ask for, at most five, the same subject once, none duplicating an existing name; with rules – a telling folder first. They are tried out on all documents and shown in the filing table at their place in the tree, marked "new", never chosen beforehand; details name what the binder above gets as well (a binder with conditions of its own would hold the new tab's papers back). Adopting adds them to the template; users see them in their proposal, ticked only where they catch documents of theirs.

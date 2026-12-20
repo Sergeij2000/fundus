@@ -374,3 +374,5 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 	#fundus-ai .fundus-ai-critlist { grid-template-columns: 1fr; gap: 0; }
 	#fundus-ai .fundus-ai-critlist dd { margin-bottom: 4px; }
 }
+#fundus-ai .fundus-ai-spin { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
+#fundus-admin .fundus-ai-progress.fundus-ai-prep { flex-direction: row; align-items: center; gap: 0; }

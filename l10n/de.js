@@ -1487,6 +1487,14 @@ OC.L10N.register(
         "New binders and tabs": "Neue Ablageordner und Register",
         "{n} new": "{n} neu",
         "Added to “{name}” as well:": "Dazu auch in „{name}“:",
-        "An AI reads samples of your documents and proposes better words for the document types, better rules for the template above and new binders and tabs where papers have no place. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten, bessere Regeln für die Vorlage oben und neue Ablageordner und Register vor, wo Papiere keinen Platz haben. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments."
+        "An AI reads samples of your documents and proposes better words for the document types, better rules for the template above and new binders and tabs where papers have no place. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten, bessere Regeln für die Vorlage oben und neue Ablageordner und Register vor, wo Papiere keinen Platz haben. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments.",
+        "Choosing the documents for the AI …": "Dokumente für die KI werden ausgewählt …",
+        "Evaluate the document types anew?": "Dokumentenarten neu auswerten?",
+        "The AI looks at about {docs} documents and proposes better words for the document types and new ones. The outcome for the filing stays as it is.": "Die KI sieht sich etwa {docs} Dokumente an und schlägt bessere Wörter für die Dokumentenarten und neue Arten vor. Das Ergebnis der Ablage bleibt, wie es ist.",
+        "Evaluate the filing anew?": "Ablage neu auswerten?",
+        "The AI looks at about {docs} documents and proposes better rules for the binders and tabs and new ones. The outcome for the document types stays as it is.": "Die KI sieht sich etwa {docs} Dokumente an und schlägt bessere Regeln für die Ablageordner und Register und neue vor. Das Ergebnis der Dokumentenarten bleibt, wie es ist.",
+        "Start the AI evaluation?": "KI-Auswertung starten?",
+        "The AI looks at about {docs} documents and proposes better words for the document types, better rules for the binders and tabs, and new ones of both.": "Die KI sieht sich etwa {docs} Dokumente an und schlägt bessere Wörter für die Dokumentenarten, bessere Regeln für die Ablageordner und Register und jeweils neue vor.",
+        "Sent: the beginning of each ({chars} characters), in {steps} questions to {host}. It takes some minutes; this page has to stay open.": "Gesendet wird der Anfang jedes Dokuments ({chars} Zeichen), in {steps} Anfragen an {host}. Das dauert einige Minuten; diese Seite muss offen bleiben."
     },
 "nplurals=2; plural=(n != 1);");

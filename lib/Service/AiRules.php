@@ -26,6 +26,8 @@ use OCP\IConfig;
  */
 class AiRules {
 	private const RUN = 'ai_run';
+	/** The outcome before a run was started – back if the admin cancels at the question (1.2.7.27) */
+	private const BEFORE = 'ai_run_before';
 
 	public function __construct(
 		private IConfig $config,
@@ -146,7 +148,8 @@ class AiRules {
 			throw new \InvalidArgumentException('off');
 		}
 		$t = $this->template();
-		$ev = $this->binders->templateEval($uid, $t['nodes']);
+		// only the types, no binder kept from the AI: the documents alone, without trying the whole template (1.2.7.27 – quick)
+		$ev = $this->binders->templateEval($uid, $scope === 'types' && $s['skip'] === [] ? [] : $t['nodes']);
 		[$skipKeys, $skipDocs] = $this->kept($s, $ev);
 		$n = $s['sample'];
 		mt_srand(crc32($uid . date('Y-m-d')));
@@ -210,6 +213,11 @@ class AiRules {
 			'typeLabels' => [], 'typeCues' => [], 'typeProposals' => [], 'newTypes' => [], 'typeRows' => null, 'placeWish' => [], 'newPlaces' => []];
 		// the other part's outcome of the run before stays (one part evaluated anew)
 		$prev = $this->run();
+		if ($prev !== null) {
+			$this->config->setAppValue('fundus', self::BEFORE, (string)json_encode($prev, JSON_UNESCAPED_UNICODE));
+		} else {
+			$this->config->deleteAppValue('fundus', self::BEFORE);
+		}
 		if ($prev !== null && $scope !== 'both') {
 			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces']
 				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues'];
@@ -987,6 +995,19 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 
 	public function discard(): void {
 		$this->keep(null);
+		$this->config->deleteAppValue('fundus', self::BEFORE);
+	}
+
+	/** Cancelled at the question before anything was sent (1.2.7.27, Jo): the outcome of before is there again. */
+	public function cancelStart(): ?array {
+		$before = json_decode($this->config->getAppValue('fundus', self::BEFORE, ''), true);
+		$this->config->deleteAppValue('fundus', self::BEFORE);
+		$r = $this->run();
+		if ($r !== null && (int)$r['at'] > 0) {
+			return $this->summary($r);   // already asked: nothing to undo
+		}
+		$this->keep(is_array($before) ? $before : null);
+		return is_array($before) ? $this->summary($before) : null;
 	}
 
 	/** The template as JSON, with what the last AI run found (for another cloud, or for the Fundus project). */

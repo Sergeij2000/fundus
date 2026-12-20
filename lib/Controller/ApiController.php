@@ -903,6 +903,7 @@ class ApiController extends Controller {
 				'step' => $r->step(),
 				'finish' => $r->finish(),
 				'adopt' => $r->adopt($keys, $typeKeys),
+				'cancel' => ['run' => $r->cancelStart()],
 				'discard' => (function () use ($r) {
 					$r->discard();
 					return ['run' => null];

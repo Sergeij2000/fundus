@@ -869,6 +869,7 @@
 		let run = null;        // the run's summary
 		let stopAsked = false;
 		let going = false;
+		let preparing = '';   // a run being started: the samples chosen on the server (can take a while) – shown at once (1.2.7.27)
 		let advOpen = false;   // "Advanced" unfolded
 		let lastTest = '';     // what "Check the connection" found, kept when the form is drawn anew
 		let tops = [];         // the template's binders, for "never to the AI"
@@ -1091,7 +1092,13 @@
 				btns.appendChild(b);
 				return b;
 			};
-			if (going) {
+			if (preparing) {
+				const p = el('div', 'fundus-ai-progress fundus-ai-prep');
+				const sp = el('span', 'icon-loading-small fundus-ai-spin');
+				sp.setAttribute('aria-hidden', 'true');
+				p.append(sp, el('span', '', t('Choosing the documents for the AI …')));
+				wrap.appendChild(p);
+			} else if (going) {
 				const p = el('div', 'fundus-ai-progress');
 				const bar = el('span', 'fundus-all-bar');
 				const fill = el('span');
@@ -1153,24 +1160,52 @@
 		const stepName = (n) => (n === 'Inbox' ? t('Filing inbox') : n === 'Types' ? t('Document types') : n === 'Places' ? t('New binders and tabs') : n);
 
 		async function begin(scope) {
-			try {
-				const r = await call('ai/run', { op: 'start', scope: scope || 'both' }, 120000);
-				run = r;
-				const ok = (await window.FundusAsk({
-					title: t('Have the AI propose rules?'),
-					text: t('Fundus sends the beginnings of about {docs} documents ({chars} characters each) in {steps} questions to {host}. It takes some minutes; this page has to stay open.', {
-						docs: fmt(r.docs), chars: fmt(S.chars), steps: r.steps, host: r.host }),
-					ok: t('Send'),
-					cancel: t('Cancel'),
-				})).ok;
-				if (!ok) {
-					await discard(true);
-					return;
-				}
-				go();
-			} catch (e) {
-				say(e.message, true);
+			scope = scope || 'both';
+			// at once: the button pressed shows that something happens (1.2.7.27, Jo: a minute without a sign)
+			preparing = scope;
+			say('');
+			draw();
+			// the outcome gives way to the progress line: brought into view, wherever the button was
+			const pl = box.querySelector('.fundus-ai-progress');
+			if (pl && pl.scrollIntoView) {
+				pl.scrollIntoView({ block: 'center' });
 			}
+			let r;
+			try {
+				r = await call('ai/run', { op: 'start', scope: scope }, 300000);
+			} catch (e) {
+				preparing = '';
+				draw();
+				say(e.message, true);
+				return;
+			}
+			preparing = '';
+			run = r;
+			draw();
+			// the question says what is evaluated, and that the other part's outcome stays
+			const what = {
+				types: [t('Evaluate the document types anew?'), t('The AI looks at about {docs} documents and proposes better words for the document types and new ones. The outcome for the filing stays as it is.', { docs: fmt(r.docs) })],
+				binders: [t('Evaluate the filing anew?'), t('The AI looks at about {docs} documents and proposes better rules for the binders and tabs and new ones. The outcome for the document types stays as it is.', { docs: fmt(r.docs) })],
+				both: [t('Start the AI evaluation?'), t('The AI looks at about {docs} documents and proposes better words for the document types, better rules for the binders and tabs, and new ones of both.', { docs: fmt(r.docs) })],
+			}[scope];
+			const ok = (await window.FundusAsk({
+				title: what[0],
+				text: what[1] + ' ' + t('Sent: the beginning of each ({chars} characters), in {steps} questions to {host}. It takes some minutes; this page has to stay open.', {
+					chars: fmt(S.chars), steps: r.steps, host: r.host }),
+				ok: t('Send'),
+				cancel: t('Cancel'),
+			})).ok;
+			if (!ok) {
+				// nothing sent: the outcome from before is there again
+				try {
+					run = (await call('ai/run', { op: 'cancel' })).run;
+				} catch (e) {
+					say(e.message, true);
+				}
+				draw();
+				return;
+			}
+			go();
 		}
 
 		async function go() {
