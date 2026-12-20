@@ -1472,11 +1472,18 @@
 			});
 		}
 		(async () => {
-			msg.textContent = t('Loading …');
+			// a small spinner while the filing is fetched (1.2.7.50, Jo) – it may be worked out first, which takes a while
+			msg.textContent = '';
+			const ld = el('span', 'icon-loading-small fundus-busy-spin');
+			ld.setAttribute('aria-hidden', 'true');
+			msg.append(ld, el('span', '', t('Loading …')));
+			msg.classList.add('fundus-busy');
 			try {
 				editor.set(await call('GET', ''));
+				msg.classList.remove('fundus-busy');
 				msg.textContent = '';   // the proposal only on "Proposals …" (1.2.7.4: nothing jumps when the page opens)
 			} catch (e) {
+				msg.classList.remove('fundus-busy');
 				msg.textContent = e.message;
 			}
 		})();

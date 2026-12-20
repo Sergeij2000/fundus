@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.50 — 2026-12-20
+
+- "Lade …" on the personal page with a small spinner until the filing is there (Jo) – it may be worked out first, which takes a while; "Zähle …" in the rules the same.
+- "Per folder below" may come again in the lower levels of automatic tabs (Jo): each time the next folder level, e.g. Strom › 2022 › Q1; a document stays in the deepest folder tab it lies in. Without a folder in the rules (the folder a document lies in) there is nothing deeper.
+
 ## 1.2.7.49 — 2026-12-20
 
 - Dates in file names also day first and with the month's name (Jo: "9.1.2022, 09.01.2022, 09-01-2022, 09_01_2022 and all variations"): one or two digits for day and month, the same mark between them (. - _ or a space), the year with four or two digits; "9. Januar 2022", "09 Jan 2022", "Januar 2022", "Jan-2022" (German and English names, full and short). The first date in the name counts; only real days, not in the future; version numbers like "1.2.7.49" are no date.

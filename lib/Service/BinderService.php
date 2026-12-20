@@ -340,7 +340,8 @@ class BinderService {
 		// automatic tabs (1.2.7.46, Jo: by years, months or folders below – for every binder, not only photos): two levels
 		$auto = [];
 		foreach (is_array($r['auto'] ?? null) ? $r['auto'] : [] as $a) {
-			if (in_array($a, self::AUTO, true) && !in_array($a, $auto, true) && count($auto) < 3) {   // three levels (1.2.7.49)
+			// three levels (1.2.7.49); "folder" again means the next folder level (1.2.7.50)
+			if (in_array($a, self::AUTO, true) && ($a === 'folder' || !in_array($a, $auto, true)) && count($auto) < 3) {
 				$auto[] = $a;
 			}
 		}
@@ -1101,7 +1102,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto4']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto5']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1279,17 +1280,20 @@ class BinderService {
 				$p = (string)$d['path'];
 				$low = mb_strtolower($p, 'UTF-8');
 				$seg = null;
+				// the how-manieth folder level (1.2.7.50: "per folder below" again below it goes one level deeper)
+				$nth = count(array_filter(array_slice($levels, 0, $li), fn ($x) => $x === 'folder'));
 				foreach ($folders as $fo) {
 					if (str_starts_with($low, $fo . '/')) {
-						$rest = mb_substr($p, mb_strlen($fo, 'UTF-8') + 1, null, 'UTF-8');
-						$i = mb_strpos($rest, '/', 0, 'UTF-8');
-						$seg = $i === false ? null : mb_substr($rest, 0, $i, 'UTF-8');   // right in the folder: no tab
+						$parts = explode('/', mb_substr($p, mb_strlen($fo, 'UTF-8') + 1, null, 'UTF-8'));
+						array_pop($parts);   // the file's own name
+						$seg = $parts[$nth] ?? null;   // none: it lies higher up – it stays in the tab above
 						break;
 					}
 				}
 				if ($folders === []) {
+					// without a folder in the rules: the folder a document lies in – nothing deeper below it
 					$dir = dirname($p);
-					$seg = $dir === '/' || $dir === '.' ? null : basename($dir);
+					$seg = $nth > 0 || $dir === '/' || $dir === '.' ? null : basename($dir);
 				}
 				if ($seg === null || trim($seg) === '') {
 					continue;

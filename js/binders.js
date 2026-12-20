@@ -240,7 +240,11 @@
 					tp.textContent = termsOf[n.id].list.length ? t('What each rule catches among all your documents: {list}',
 						{ list: termsOf[n.id].list.slice(0, 12).map((x) => x.value + ' ' + Number(x.n).toLocaleString()).join(' · ') }) : '';
 				} else {
-					tp.textContent = t('Counting …');
+					// the same small spinner as "Loading …" (1.2.7.50)
+					const sp = el('span', 'icon-loading-small fundus-busy-spin');
+					sp.setAttribute('aria-hidden', 'true');
+					tp.classList.add('fundus-busy');
+					tp.append(sp, el('span', '', t('Counting …')));
 					o.terms(n).then((list) => {
 						termsOf[n.id] = { key, list: list || [] };
 						draw();
@@ -275,15 +279,16 @@
 					return sel;
 				};
 				// three levels at most (1.2.7.49) – as deep as a binder may go (five levels)
+				// "per folder below" may come again below (1.2.7.50, Jo): the next folder level each time
 				const s1 = pick(cur[0], t('– none –'), [], t('Automatic tabs'));
-				const s2 = pick(cur[1], t('– nothing –'), [cur[0]], t('Automatic tabs') + ' – ' + t('below'));
-				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]], t('Automatic tabs') + ' – ' + t('below') + ' 2');
+				const s2 = pick(cur[1], t('– nothing –'), [cur[0]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below'));
+				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below') + ' 2');
 				s2.disabled = !cur[0] || n.depth + 1 >= info.max;   // greyed: nothing above it, or no room below
 				s3.disabled = !cur[1] || s2.disabled || n.depth + 2 >= info.max;
 				const send = () => {
 					const a = [];
 					[s1, s2, s3].forEach((x) => {
-						if (x.value && !x.disabled && !a.includes(x.value) && a.length === [s1, s2, s3].indexOf(x)) {
+						if (x.value && !x.disabled && (x.value === 'folder' || !a.includes(x.value)) && a.length === [s1, s2, s3].indexOf(x)) {
 							a.push(x.value);
 						}
 					});
