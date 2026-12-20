@@ -848,14 +848,18 @@ class BinderService {
 	 * @param array<int,array<int,int>> $hand file id => node id => 1 / -1
 	 * @return array<int,array<int,true>> node id => its entries
 	 */
-	private function evaluate(array $nodes, array $u, array $hand): array {
+	private function evaluate(array $nodes, array $u, array $hand, ?callable $tick = null): array {
 		$level = [];
 		// folders and senders looked up once for all nodes (1.2.7.43): before, every node went through every document
 		// again – with many tabs (a photo tab per folder) over ~200,000 documents the filing was never worked out
 		$this->uIdx = count($u) > 2000 ? self::indexOf($u) : null;
 		try {
+			$i = 0;
 			foreach ($nodes as $id => $n) {
 				$level[$id] = $this->levelSet($n['rules'], $u);
+				if ($tick !== null) {
+					$tick(++$i);
+				}
 			}
 		} finally {
 			$this->uIdx = null;
@@ -1041,6 +1045,27 @@ class BinderService {
 	 * rest is kept; all anew when the tree, something filed by hand or a type set by hand changed, or after 6 hours.
 	 * @return array{sets: array<int,array<int,true>>, inbox: array<int,true>}
 	 */
+	/** A build marker still alive: {done, total}; a run that died (no sign of life for 3 minutes) counts no more. */
+	private static function markOf(mixed $m): ?array {
+		if (is_int($m)) {
+			$m = ['t' => $m, 'done' => 0, 'total' => 0];   // as written up to 1.2.7.44
+		}
+		if (!is_array($m) || (int)($m['t'] ?? 0) <= time() - 180) {
+			return null;
+		}
+		return ['done' => (int)($m['done'] ?? 0), 'total' => (int)($m['total'] ?? 0)];
+	}
+
+	/** For the progress display: {done, total} while the user's filing is being worked out, else null (1.2.7.45). */
+	public function building(string $uid): ?array {
+		try {
+			$m = self::markOf(\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('build-' . md5($uid)));
+		} catch (\Throwable $e) {
+			return null;
+		}
+		return $m !== null && $m['total'] > 0 && $m['done'] < $m['total'] ? $m : null;
+	}
+
 	/**
 	 * @param bool $kept only what is kept already (1.2.7.42, Jo: the list must never wait for the filing): null when it
 	 *                   would have to be worked out over all documents anew
@@ -1118,15 +1143,30 @@ class BinderService {
 		// quiet fetching, the settings page) kept the server busy for minutes and the list waited behind them
 		$bk = 'build-' . md5($uid);
 		try {
-			if ($stale !== null && $cache !== null && (int)$cache->get($bk) > time() - 600) {
+			if ($stale !== null && $cache !== null && self::markOf($cache->get($bk)) !== null) {
 				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox'])];
 			}
-			$cache?->set($bk, time(), 600);
+			$cache?->set($bk, ['t' => time(), 'done' => 0, 'total' => count($nodes) + 1], 600);
 		} catch (\Throwable $e) {
 			// without the guard
 		}
 		$u = $this->universe($uid);
-		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand);
+		// how far it got, for the progress bar (1.2.7.45, Jo: a bar while the filing is worked out): reading the
+		// documents is the first step, then each binder and tab; written at most once a second – also the sign of life
+		$last = 0;
+		$tick = function (int $done) use ($cache, $bk, $nodes, &$last) {
+			if ($cache === null || time() === $last) {
+				return;
+			}
+			$last = time();
+			try {
+				$cache->set($bk, ['t' => $last, 'done' => $done + 1, 'total' => count($nodes) + 1], 600);
+			} catch (\Throwable $e) {
+				// no bar
+			}
+		};
+		$tick(0);
+		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand, $tick);
 		$all = [];
 		foreach ($sets as $set) {
 			$all += $set;

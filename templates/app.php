@@ -163,6 +163,10 @@ html { background: #242424; }
 					<span class="fa-progress-line"><span id="fa-pw-label"><?php p($tx('Making word lists')); ?></span><span id="fa-pw-num"></span></span>
 					<span class="fa-bar"><span id="fa-pw-bar"></span></span>
 				</span>
+				<span id="fa-pb-row" class="fa-prow" hidden>
+					<span class="fa-progress-line"><span><?php p($tx('Working out the filing')); ?></span><span id="fa-pb-num"></span></span>
+					<span class="fa-bar"><span id="fa-pb-bar"></span></span>
+				</span>
 				<span id="fa-pv-row" class="fa-prow" hidden>
 					<span class="fa-progress-line"><span><?php p($tx('Album cover search')); ?></span><span id="fa-pv-num"></span></span>
 					<span class="fa-bar"><span id="fa-pv-bar"></span></span>

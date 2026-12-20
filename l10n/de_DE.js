@@ -1558,6 +1558,8 @@ OC.L10N.register(
         "Rules of “{name}”": "Regeln von „{name}“",
         "1 tab folded": "1 Register zugeklappt",
         "{n} tabs folded": "{n} Register zugeklappt",
-        "Fold all": "Alle zuklappen"
+        "Fold all": "Alle zuklappen",
+        "Working out the filing": "Ablage wird berechnet",
+        "Fundus works out which documents go into your filing binders and tabs – list and search keep working.": "Fundus ordnet deine Dokumente den Ablageordnern und Registern zu – Liste und Suche gehen weiter."
     },
 "nplurals=2; plural=(n != 1);");

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.44';
+	const VERSION = '1.2.7.45';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2393,11 +2393,12 @@
 		const cv = s.covers || null;
 		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
 		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
-		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c')))));
-		progShort.left = progShort.kind === 'v' || progShort.kind === 'o' || progShort.kind === 'm' ? '' : left;
+		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c'))))));
+		progShort.left = ['v', 'o', 'm', 'b'].includes(progShort.kind) ? '' : left;
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
-		const others = [namesOpen, contentOpen, w, cv, oc, ml].filter(Boolean).length - 1;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[progShort.kind])
+		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml].filter(Boolean).length - 1;
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[progShort.kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
@@ -2413,6 +2414,11 @@
 			liveWords.set(w.done, w.total);
 		} else {
 			liveWords.stop();
+		}
+		$('fundus-prow-filing').hidden = !fb;
+		if (fb) {
+			setRow($('fundus-bar-filing'), $('fundus-num-filing'), fb.done, fb.total);
+			shortRow('b', fb.done, fb.total);
 		}
 		$('fundus-prow-covers').hidden = !cv;
 		if (cv) {
@@ -2454,6 +2460,7 @@
 		w: 'Fundus makes word lists from the stored texts, so that “Best match” finds the most fitting hits.',
 		t: 'Fundus tidies its word lists – they get smaller, and search keeps working.',
 		k: 'Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.',
+		b: 'Fundus works out which documents go into your filing binders and tabs – list and search keep working.',
 		v: 'Fundus looks up album covers for your music online.',
 		o: 'Scanned PDFs get a text layer, so that their contents can be found.',
 		m: 'Fundus reads your mails in the background, newest first.',
@@ -2661,7 +2668,7 @@
 			for (;;) {
 				s = await loadStatus();
 				// none or only a few files waiting (just saved or changed), no word lists being made: done
-				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail) {
+				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail && !s.filingCalc) {
 					break;
 				}
 				if (s) {
@@ -3846,7 +3853,7 @@
 			const s0 = JSON.parse($('fundus').dataset.status || 'null');
 			if (s0) {
 				showStatus(s0);
-				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail) && s0.progress) {
+				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc) && s0.progress) {
 					showPhase(s0);
 				}
 			}
@@ -3855,12 +3862,23 @@
 		}
 		loadStatus().then((s) => {
 			// Files waiting, or nothing indexed yet (first start): show how the background gets on.
-			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail)) {
+			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc)) {
 				watch();
 			} else if (s && !work.running) {
 				el.prog.hidden = true;   // the stored counts showed progress, but only a few files wait
 			}
 		});
+		// the filing is worked out when it is first needed (1.2.7.45): a look now and then, the bar comes when it runs
+		setInterval(() => {
+			if (work.running || document.visibilityState !== 'visible') {
+				return;
+			}
+			loadStatus().then((s) => {
+				if (s && s.filingCalc && !work.running) {
+					watch();
+				}
+			}).catch(() => {});
+		}, 20000);
 	}
 
 	if (document.readyState === 'loading') {

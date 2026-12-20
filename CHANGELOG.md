@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.45 — 2026-12-20
+
+- A bar while the filing is worked out (Jo): in the progress card, where the other jobs of the server are shown, a row "Ablage wird berechnet" with binders and tabs done of all (reading the documents counts as the first step), in the app and on the page, folded and unfolded, with the line below saying what happens. The page also looks now and then whether a run has started (the filing is worked out when it is first needed, e.g. after a change in the settings). A run that stops without finishing (no sign of life for three minutes) no longer holds back a new one.
+
 ## 1.2.7.44 — 2026-12-20
 
 - The filing tree folds (Jo: "Fotos" with hundreds of tabs – endless scrolling, on the iPhone no names): binders and tabs with tabs below get an arrow before the name that folds and shows them; folded, a line says how many tabs lie below ("14 Register zugeklappt"). At first only the binders are shown; what is folded or shown is kept per page. "Alle zuklappen" / "Alle aufklappen" above the tree (greyed when there is nothing to do). The rules open with a button of their own, "Regeln" (before, the arrow before the name). On the iPhone the name has the first line, the buttons go to a second. A new tab unfolds its binder. Everywhere the same: personal filing, the proposal, the administrator's template.

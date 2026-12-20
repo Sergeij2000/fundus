@@ -1085,6 +1085,7 @@
 	const liveCovers = { set: (d, t) => coversRow(d, t), stop: () => {} };
 	// scanned PDFs waiting for text recognition (1.1.1.73): real numbers, like the covers
 	const ocrRow = rowRender('fa-po', 'o');
+	const filingRow = rowRender('fa-pb', 'b');   // the filing being worked out (1.2.7.45)
 	// mails of the mail accounts being indexed (1.1.1.120): real numbers, like the covers
 	const mailRow = rowRender('fa-pm', 'm');
 

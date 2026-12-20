@@ -200,6 +200,8 @@ class StatusService {
 			'ocr' => $uid !== null ? \OCP\Server::get(OcrService::class)->progress($uid) : null,
 			// mails being indexed (1.1.1.120): a progress row of its own
 			'mail' => $uid !== null ? \OCP\Server::get(MailService::class)->progress($uid) : null,
+			// the filing being worked out (1.2.7.45, Jo): a progress row of its own – binders and tabs done of all
+			'filingCalc' => $uid !== null ? \OCP\Server::get(BinderService::class)->building($uid) : null,
 			// the server running short of storage (1.2.0.2): a line of its own, also when nothing is in progress
 			'space' => $this->space(),
 		];
