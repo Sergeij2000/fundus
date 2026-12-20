@@ -200,14 +200,18 @@ class AiRules {
 			$docs += count($chosen);
 			$steps[] = ['kind' => 'binder', 'key' => $k, 'name' => $top['name'], 'docs' => $chosen];
 		}
+		if ($scope !== 'types' && ($inbox !== [] || $tops !== [])) {
+			// last (1.2.7.26): new binders and tabs, from the papers that fitted no place well – asked only if there are such
+			$steps[] = ['kind' => 'places', 'key' => '', 'name' => 'Places', 'docs' => []];
+		}
 		$r = ['started' => time(), 'uid' => $uid, 'model' => ($s['model'] !== '' ? $s['model'] : $s['modelDefault']), 'host' => $this->ai->host(),
 			'steps' => $steps, 'at' => 0, 'docs' => $docs, 'chars' => $docs * $s['chars'], 'labels' => [], 'proposals' => [],
 			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => [], 'scope' => $scope,
-			'typeLabels' => [], 'typeCues' => [], 'typeProposals' => [], 'newTypes' => [], 'typeRows' => null];
+			'typeLabels' => [], 'typeCues' => [], 'typeProposals' => [], 'newTypes' => [], 'typeRows' => null, 'placeWish' => [], 'newPlaces' => []];
 		// the other part's outcome of the run before stays (one part evaluated anew)
 		$prev = $this->run();
 		if ($prev !== null && $scope !== 'both') {
-			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how']
+			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces']
 				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues'];
 			foreach ($keepKeys as $k) {
 				if (array_key_exists($k, $prev)) {
@@ -246,6 +250,9 @@ class AiRules {
 		if ($st['kind'] === 'types' || $st['kind'] === 'typesynth') {
 			return $this->typeStep($r, $st);
 		}
+		if ($st['kind'] === 'places') {
+			return $this->placeStep($r, $t['nodes']);
+		}
 		[$system, $user] = $this->prompt($t['nodes'], $st, $ids, (array)($r['how'] ?? []));
 		try {
 			$a = $this->ai->ask($system, $user, 12000);
@@ -263,6 +270,15 @@ class AiRules {
 					$cue = is_array($l['cue'] ?? null) ? $l['cue'] : [];
 					$r['how'][(string)$f] = ['kind' => mb_substr((string)($l['kind'] ?? ''), 0, 80, 'UTF-8'), 'about' => mb_substr((string)($l['about'] ?? ''), 0, 120, 'UTF-8'),
 						'cue' => mb_substr(trim((string)($cue['by'] ?? '') . ': ' . (string)($cue['value'] ?? ''), ': '), 0, 120, 'UTF-8')];
+					// a place a person would make for it (1.2.7.26): gathered, decided on in the last question
+					$np = is_array($l['newPlace'] ?? null) ? $l['newPlace'] : null;
+					$npName = $np === null ? '' : trim(mb_substr((string)($np['name'] ?? ''), 0, 80, 'UTF-8'));
+					if ($npName !== '') {
+						$npParent = (string)($np['parent'] ?? '');
+						$r['placeWish'][(string)$f] = ['parent' => isset($byKey[$npParent]) ? $npParent : '', 'name' => $npName];
+					} else {
+						unset($r['placeWish'][(string)$f]);
+					}
 				}
 			}
 			if ($st['kind'] === 'binder') {
@@ -288,6 +304,165 @@ class AiRules {
 		$r['at']++;
 		$this->keep($r);
 		return $this->summary($r);
+	}
+
+	/**
+	 * New binders and tabs (1.2.7.26, Jo: "the AI cannot file into a binder the template does not have"): the papers
+	 * the AI wished a place for, with what it said of them, in one question; it keeps places at least two papers ask
+	 * for (at most five), merges the same ones and writes their rules. Without wishes nothing is asked.
+	 */
+	private function placeStep(array $r, array $tnodes): array {
+		$wish = (array)($r['placeWish'] ?? []);
+		$r['newPlaces'] = [];
+		if (count($wish) < 2) {
+			$r['at']++;
+			$this->keep($r);
+			return $this->summary($r);
+		}
+		$byKey = array_column($tnodes, null, 'key');
+		$paths = $this->paths($tnodes);
+		$pathOf = function (string $k) use ($byKey): string {
+			$p = [];
+			for ($m = $byKey[$k] ?? null, $g = 0; $m !== null && $g < 8; $m = $byKey[$m['parent'] ?? ''] ?? null, $g++) {
+				array_unshift($p, $m['name']);
+			}
+			return implode(' › ', $p);
+		};
+		$tree = [];
+		foreach ($tnodes as $n) {
+			$rl = $n['rules'];
+			$tree[] = $n['key'] . ' | ' . $pathOf($n['key']) . ' | ' . json_encode(['words' => $rl['words'] ?? [], 'senders' => $rl['senders'] ?? [], 'folders' => $rl['folders'] ?? []], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		}
+		sort($tree);
+		$ids = array_map('intval', array_keys($wish));
+		$rows = $this->store->docs($ids);
+		$papers = [];
+		foreach ($ids as $f) {
+			if (!isset($rows[$f])) {
+				continue;
+			}
+			$w = $wish[(string)$f];
+			$papers[] = ['id' => $f, 'name' => (string)$rows[$f]['name'], 'folder' => dirname((string)$rows[$f]['path']), 'wished' => ($w['parent'] !== '' ? $pathOf($w['parent']) . ' › ' : '') . $w['name'],
+				'below' => $w['parent'], 'said' => $r['how'][(string)$f] ?? null];
+		}
+		$system = "You act as a careful person who keeps the binders of a home or small office (\"Fundus\", a Nextcloud app; the papers are mostly German). While filing, some papers had no fitting place, and a new binder or tab was wished for them. Decide which new places a person would really make.
+"
+			. "- Make a place only for a subject several papers share (at least two of the papers below), and at most five places. The same subject wished under different names is one place – take the plainest German name.
+"
+			. "- Never a place that duplicates an existing binder or tab (see the tree) – then none.
+"
+			. "- A place goes below an existing binder or tab (its key) where a person would look for it, or '' for a binder of its own.
+"
+			. "- Write its rules so that they catch these papers and as little else as possible. A rule catches a paper when ONE of its conditions matches: a word, a sender or a folder; 'types' only narrows. A folder (a Nextcloud path, everything below it caught) whose name tells the subject ('/Arbeit/Development') is the surest cue – take the deepest folder holding only this subject; never a general collecting folder ('/', '/Documents', '/Scans', '/Downloads', a mail inbox). Senders next; words only those of the head that only such papers have.
+"
+			. "- A short reason in German, in plain words.
+"
+			. "Answer with JSON only, no other text.";
+		$user = "The binders and tabs (key | path | rules today):
+" . implode("
+", $tree)
+			. "
+
+Papers that wished a new place (what was wished, below which key, what was said of the paper):
+" . json_encode($papers, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+			. "
+
+Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\"senders\":[],\"folders\":[],\"types\":[],\"reason\":\"…\",\"papers\":[123]}]}";
+		try {
+			$a = $this->ai->ask($system, $user, 6000);
+			$r['usage']['in'] += $a['in'];
+			$r['usage']['out'] += $a['out'];
+			$j = AiService::json($a['text']);
+			if ($j === null) {
+				throw new \RuntimeException('no JSON in the answer');
+			}
+			$valid = array_column($this->binders->types(), 'id');
+			$taken = [];
+			foreach ($tnodes as $n) {
+				$taken[(string)($n['parent'] ?? '') . "\x01" . mb_strtolower(trim((string)$n['name']), 'UTF-8')] = true;
+			}
+			$i = 0;
+			foreach ((array)($j['places'] ?? []) as $pl) {
+				if (!is_array($pl) || $i >= 5) {
+					continue;
+				}
+				$name = trim(preg_replace('/\s+/u', ' ', mb_substr((string)($pl['name'] ?? ''), 0, 80, 'UTF-8')) ?? '');
+				$below = (string)($pl['below'] ?? '');
+				$below = isset($byKey[$below]) ? $below : '';
+				$depth = 1;
+				for ($m = $below, $g = 0; $m !== '' && $g < 8; $m = $paths[$m]['parent'] ?? '', $g++) {
+					$depth++;
+				}
+				$docs = array_values(array_intersect(array_map('intval', (array)($pl['papers'] ?? [])), $ids));
+				$tk = $below . "\x01" . mb_strtolower($name, 'UTF-8');
+				if ($name === '' || isset($taken[$tk]) || $depth > BinderService::MAX_DEPTH || count($docs) < 2) {
+					continue;
+				}
+				$clean = BinderService::cleanRules(['words' => $pl['words'] ?? [], 'senders' => $pl['senders'] ?? [], 'folders' => $pl['folders'] ?? [], 'types' => $pl['types'] ?? []]);
+				$clean['types'] = array_values(array_filter($clean['types'], fn ($x) => in_array($x, $valid, true)));
+				if ($clean['words'] === [] && $clean['senders'] === [] && $clean['folders'] === []) {
+					continue;   // a place without a condition of its own would only take papers by hand
+				}
+				$taken[$tk] = true;
+				$r['newPlaces']['pnew' . $i] = ['parent' => $below, 'name' => $name, 'tkey' => 'ai' . substr(md5($below . $name . $r['started']), 0, 8),
+					'rules' => ['words' => $clean['words'], 'senders' => $clean['senders'], 'folders' => $clean['folders'], 'types' => $clean['types']],
+					'reason' => mb_substr(trim((string)($pl['reason'] ?? '')), 0, 600, 'UTF-8'), 'papers' => $docs];
+				$i++;
+			}
+		} catch (\Throwable $e) {
+			$r['errors'][] = ['step' => 'Places', 'error' => mb_substr($e->getMessage(), 0, 400, 'UTF-8')];
+			if (count(array_filter($r['errors'], fn ($x) => $x['step'] === 'Places')) >= 2) {
+				$r['at']++;
+			}
+			$this->keep($r);
+			throw new \RuntimeException($e->getMessage());
+		}
+		$r['at']++;
+		$this->keep($r);
+		return $this->summary($r);
+	}
+
+	/**
+	 * The template with the new places added (1.2.7.26): each as a node below its binder; a binder above it with
+	 * conditions of its own (which would hold the new tab's papers back) gets the place's conditions as well – what lies
+	 * in a tab lies in its binder. @return array{0:array,1:array<string,list<array>>} nodes, what each place adds above
+	 */
+	private function withPlaces(array $tnodes, array $places, array $keys): array {
+		$add = [];
+		foreach ($keys as $pk) {
+			$pl = $places[$pk] ?? null;
+			if ($pl === null) {
+				continue;
+			}
+			$byKey = array_column($tnodes, null, 'key');
+			$add[$pk] = [];
+			for ($a = $pl['parent'], $g = 0; $a !== '' && isset($byKey[$a]) && $g < 8; $a = (string)($byKey[$a]['parent'] ?? ''), $g++) {
+				$ar = $byKey[$a]['rules'];
+				if (($ar['words'] ?? []) === [] && ($ar['senders'] ?? []) === [] && ($ar['folders'] ?? []) === []) {
+					continue;   // no conditions of its own: holds nothing back
+				}
+				$more = [];
+				foreach (['words', 'senders', 'folders'] as $f) {
+					$have = array_map(fn ($x) => mb_strtolower((string)$x, 'UTF-8'), $ar[$f] ?? []);
+					$more[$f] = array_values(array_filter($pl['rules'][$f], fn ($x) => !in_array(mb_strtolower((string)$x, 'UTF-8'), $have, true)));
+				}
+				if ($more['words'] === [] && $more['senders'] === [] && $more['folders'] === []) {
+					continue;
+				}
+				foreach ($tnodes as &$n) {
+					if ($n['key'] === $a) {
+						foreach ($more as $f => $l) {
+							$n['rules'][$f] = array_values(array_merge($n['rules'][$f] ?? [], $l));
+						}
+					}
+				}
+				unset($n);
+				$add[$pk][] = ['key' => $a, 'words' => $more['words'], 'senders' => $more['senders'], 'folders' => $more['folders']];
+			}
+			$tnodes[] = ['key' => $pl['tkey'], 'parent' => $pl['parent'], 'name' => $pl['name'],
+				'rules' => $pl['rules'] + ['except' => [], 'media' => ''], 'star' => ''];
+		}
+		return [$tnodes, $add];
 	}
 
 	/** key => [parent] (for below()) */
@@ -359,7 +534,7 @@ class AiRules {
 			. "2. Say what kind of paper it is (invoice, contract, policy, statement, notice, payslip, letter …).\n"
 			. "3. Say what it is about – the thing or matter it belongs to: which car (number plate), which flat or house, which insurance, which employer, which bank account, which trip.\n"
 			. "4. Ask: where would I look for this paper later? The folder the file lies in often tells it at once ('/Arbeit/Development/…' is software development). Put it into that binder and the most fitting tab – the deepest one that fits. A paper may belong in two places only if a person would really keep a copy in both.\n"
-			. "5. If no binder fits, it stays in the inbox ([]). Do not force it somewhere.\n"
+			. "5. If no binder fits, it stays in the inbox ([]). Do not force it somewhere. If no binder or tab fits well but a person would clearly make one for this paper and its like (papers of a subject that has no place yet – e.g. a tab 'Softwareentwicklung' in 'Arbeit' for the papers of '/Arbeit/Development'), add newPlace: the binder it would go below (its key, or '' for a binder of its own) and the name; keys then hold the binder above, if it fits, or [].\n"
 			. "6. Name the cue that decided it – what a person's eye caught: the sender (\"HUK-COBURG\"), a word of the subject line or the head (\"Beitragsrechnung\"), a number (\"B-VF533\"), or the folder the file lies in.\n\n"
 			. "From these decisions the binder's rules are made. How the rules work – keep to it exactly:\n"
 			. "- A binder or tab catches a document when ONE of its own conditions matches: a word, a sender, or a folder. 'types' (document types) only narrows what the others catch; types alone catch all documents of those types.\n"
@@ -369,7 +544,7 @@ class AiRules {
 			. "- A tab only gets what the binder above it catches as well. A document may stand in several binders.\n"
 			. "Answer with JSON only, no other text.";
 		$tlist = implode(', ', array_map(fn ($x) => $x['id'] . ' (' . $x['name'] . ')', $types));
-		$labelForm = '{"id":123,"kind":"Rechnung","about":"Kfz-Versicherung B-VF533","keys":["key"],"cue":{"by":"sender|word|number|folder","value":"…"}}';
+		$labelForm = '{"id":123,"kind":"Rechnung","about":"Kfz-Versicherung B-VF533","keys":["key"],"cue":{"by":"sender|word|number|folder","value":"…"},"newPlace":null}';
 		if ($st['kind'] === 'inbox') {
 			$user = "The binders and tabs (key | path):\n" . implode("\n", $tree)
 				. "\n\nThese papers lie in the inbox – no binder took them. File each one as described: what kind of paper, what it is about, where you would look for it later (the keys, or [] for the inbox), and the cue that decided it.\n"
@@ -403,15 +578,23 @@ class AiRules {
 		}
 		$t = $this->template();
 		$old = $this->binders->templateEval($r['uid'], $t['nodes']);
-		$new = $this->binders->templateEval($r['uid'], $this->applied($t['nodes'], $r['proposals'], array_keys($r['proposals'])), $old['u']);
+		$places = (array)($r['newPlaces'] ?? []);
+		[$withNew, $placeAdd] = $this->withPlaces($this->applied($t['nodes'], $r['proposals'], array_keys($r['proposals'])), $places, array_keys($places));
+		$new = $this->binders->templateEval($r['uid'], $withNew, $old['u']);
 		$labels = $r['labels'];
+		// the papers a new place was made for belong there (and in the binders above it)
+		foreach ($places as $pk => $pl) {
+			foreach ($pl['papers'] as $f) {
+				$labels[(string)$f] = array_values(array_unique(array_merge($labels[(string)$f] ?? [], [$pl['tkey']])));
+			}
+		}
 		$seen = array_fill_keys(array_map('intval', array_keys($labels)), true);
 		$truth = [];
 		foreach ($labels as $f => $keys) {
 			foreach ($keys as $k) {
 				$truth[$k][(int)$f] = true;
 				// what belongs into a tab belongs into the binders above it as well
-				for ($p = $old['nodes'][$k]['parent'] ?? '', $g = 0; $p !== '' && $g < 8; $p = $old['nodes'][$p]['parent'] ?? '', $g++) {
+				for ($p = $new['nodes'][$k]['parent'] ?? '', $g = 0; $p !== '' && $g < 8; $p = $new['nodes'][$p]['parent'] ?? '', $g++) {
 					$truth[$p][(int)$f] = true;
 				}
 			}
@@ -438,6 +621,24 @@ class AiRules {
 				'new' => $nw === null ? null : $nw + ['rules' => array_intersect_key($p, array_flip(['words', 'senders', 'folders', 'types']))
 					+ array_intersect_key($n['rules'], array_flip(['except', 'media']))],
 				'reason' => $p['reason'] ?? '', 'verdict' => $verdict, 'better' => $verdict === 'green', 'examples' => $ex];
+		}
+		$byName = [];
+		foreach ($new['nodes'] as $k => $n) {
+			$byName[$k] = implode(' › ', $n['path']);
+		}
+		foreach ($places as $pk => $pl) {
+			$k = $pl['tkey'];
+			$set = $new['sets'][$k] ?? [];
+			$inSample = array_intersect_key($set, $seen);
+			$ok = count(array_intersect_key($inSample, $truth[$k] ?? []));
+			$nw = ['count' => count($set), 'ok' => $ok, 'bad' => count($inSample) - $ok, 'missed' => count($truth[$k] ?? []) - $ok];
+			$o = ['count' => 0, 'ok' => 0, 'bad' => 0, 'missed' => 0];
+			$path = $new['nodes'][$k]['path'] ?? [$pl['name']];
+			$rows[] = ['key' => $pk, 'isNew' => true, 'path' => $path, 'depth' => count($path), 'parent' => $pl['parent'],
+				'old' => $o + ['rules' => ['words' => [], 'senders' => [], 'folders' => [], 'types' => []]],
+				'new' => $nw + ['rules' => $pl['rules']],
+				'above' => array_map(fn ($x) => $x + ['path' => $byName[$x['key']] ?? $x['key']], $placeAdd[$pk] ?? []),
+				'reason' => $pl['reason'], 'verdict' => self::verdict($o, $nw), 'better' => false, 'examples' => ['in' => $this->examples($set), 'out' => []]];
 		}
 		usort($rows, fn ($a, $b) => strcmp(implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $a['path'])), implode("\x01", array_map(fn ($x) => mb_strtolower($x, 'UTF-8'), $b['path']))));
 		$r['rows'] = $rows;
@@ -506,10 +707,15 @@ class AiRules {
 		if ($r === null) {
 			throw new \InvalidArgumentException('no run');
 		}
-		$keys = array_values(array_filter(array_map('strval', $keys), fn ($k) => isset($r['proposals'][$k])));
+		$places = (array)($r['newPlaces'] ?? []);
+		$keys = array_values(array_filter(array_map('strval', $keys), fn ($k) => isset($r['proposals'][$k]) || isset($places[$k])));
 		if ($keys !== []) {
 			$t = $this->template();
-			BinderTemplate::save($this->config, $t['base'], $this->applied($t['nodes'], $r['proposals'], $keys));
+			$have = array_column($t['nodes'], 'key');
+			// a new place once: not again when it is in the template already (adopted before)
+			$pks = array_values(array_filter($keys, fn ($k) => isset($places[$k]) && !in_array($places[$k]['tkey'], $have, true)));
+			[$nodes] = $this->withPlaces($this->applied($t['nodes'], $r['proposals'], $keys), $places, $pks);
+			BinderTemplate::save($this->config, $t['base'], $nodes);
 			$r['adopted'] = array_values(array_unique(array_merge($r['adopted'] ?? [], $keys)));
 		}
 		// the document types (1.2.7.22): into the list of types – every document is then recognised anew in the background

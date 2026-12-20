@@ -337,7 +337,7 @@
 			wrap.appendChild(btns);
 			return wrap;
 		}
-		const stepName = (n) => (n === 'Inbox' ? t('Filing inbox') : n === 'Types' ? t('Document types') : n);
+		const stepName = (n) => (n === 'Inbox' ? t('Filing inbox') : n === 'Types' ? t('Document types') : n === 'Places' ? t('New binders and tabs') : n);
 
 		async function begin(scope) {
 			try {
@@ -663,7 +663,8 @@
 				chosenFor = run.started;
 				chosen.clear();
 				rows.forEach((r) => {
-					if (r.verdict === 'green' && !(run.adopted || []).includes(r.key)) {
+					// a new binder or tab (1.2.7.26) is never chosen beforehand: the admin decides it
+					if (r.verdict === 'green' && !r.isNew && !(run.adopted || []).includes(r.key)) {
 						chosen.add(r.key);
 					}
 				});
@@ -671,7 +672,7 @@
 
 			const tab = tableHead(t('Filing binder'));
 			tab.querySelector('th:nth-child(3)').title = t('Of the sampled papers a rule catches, the share the AI filed there – today → with the proposal');
-			const rowOf = (r, name, kids, tabRow) => {
+			const rowOf = (r, name, kids, tabRow, kidsNew) => {
 				const tr = el('tr', 'fundus-ai-tr' + (tabRow ? ' fundus-ai-tabrow' : ''));
 				const td0 = el('td');
 				if (r && r.new) {
@@ -701,8 +702,11 @@
 					td1.appendChild(fb);
 				}
 				td1.appendChild(el('span', '', name + (r && (run.adopted || []).includes(r.key) ? ' ✓' : '')));
+				if (r && r.isNew) {
+					td1.appendChild(el('span', 'fundus-ai-newtag', t('new')));
+				}
 				if (kids && !openTabs.has(r.key)) {
-					td1.appendChild(el('span', 'fundus-ai-more', ' · ' + t('{n} tabs', { n: kids })));
+					td1.appendChild(el('span', 'fundus-ai-more', ' · ' + t('{n} tabs', { n: kids }) + (kidsNew ? ' (' + t('{n} new', { n: kidsNew }) + ')' : '')));
 				}
 				const has = r && r.new;
 				if (has) {
@@ -777,6 +781,13 @@
 						line.append(el('span', 'fundus-ai-k', t('Rules unchanged')));
 					}
 					td.appendChild(line);
+					// a new tab whose binder has conditions of its own: they are widened with it, or it would stay empty
+					(r.above || []).forEach((a) => {
+						const l2 = el('div', 'fundus-ai-line');
+						l2.append(el('span', 'fundus-ai-k', t('Added to “{name}” as well:', { name: a.path }) + ' '),
+							el('span', 'fundus-ai-new', [...(a.words || []), ...(a.senders || []), ...(a.folders || [])].map((x) => '+ ' + x).join(' ')));
+						td.appendChild(l2);
+					});
 					const ex = r.examples || {};
 					const exLine = el('div', 'fundus-ai-line');
 					[['in', t('Comes in, e.g.:')], ['out', t('Goes out, e.g.:')]].forEach(([k, l]) => {
@@ -831,7 +842,7 @@
 			});
 			all.filter((r) => r.depth === 1 && (r.new || kidsOf[r.key])).forEach((b) => {
 				const kids = kidsOf[b.key] || [];
-				rowOf(b, b.path[0], kids.length, false);
+				rowOf(b, b.path[0], kids.length, false, kids.filter((k) => k.isNew).length);
 				if (openTabs.has(b.key)) {
 					kids.forEach((k) => rowOf(k, k.path.slice(1).join(' › '), 0, true));
 				}

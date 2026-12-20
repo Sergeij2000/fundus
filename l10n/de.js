@@ -1483,6 +1483,10 @@ OC.L10N.register(
         "Clips belong here – and only to binders that say so.": "Clips gehören hierher – und nur in Ablageordner, die das sagen.",
         "One of words, senders or folders is enough; the document types and “not what already lies in” narrow it down.": "Eines genügt: ein Wort, ein Absender oder ein Ordner; „Nur diese Dokumentenarten“ und „Nicht, was schon liegt in“ schränken ein.",
         "Without rules only what was filed here by hand.": "Ohne Regeln nur, was hier von Hand eingeordnet wurde.",
-        "A tab only gets what also fits “{name}” above it.": "Ein Register bekommt nur, was auch zu „{name}“ darüber passt."
+        "A tab only gets what also fits “{name}” above it.": "Ein Register bekommt nur, was auch zu „{name}“ darüber passt.",
+        "New binders and tabs": "Neue Ablageordner und Register",
+        "{n} new": "{n} neu",
+        "Added to “{name}” as well:": "Dazu auch in „{name}“:",
+        "An AI reads samples of your documents and proposes better words for the document types, better rules for the template above and new binders and tabs where papers have no place. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.": "Eine KI liest Stichproben deiner Dokumente und schlägt bessere Wörter für die Dokumentenarten, bessere Regeln für die Vorlage oben und neue Ablageordner und Register vor, wo Papiere keinen Platz haben. Erkennen und Ablegen bleiben Fundus’ eigene Arbeit, schnell und nachvollziehbar; gesendet wird nur der Anfang jedes Stichproben-Dokuments."
     },
 "nplurals=2; plural=(n != 1);");

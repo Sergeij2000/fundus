@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.26 — 2026-12-20
+
+- AI for the filing proposes new binders and tabs (Jo: it could only file into places the template already had). While filing, the AI may wish a place for a paper that fits none well (name and the binder above). A last question gathers these wishes: places at least two papers ask for, at most five, the same subject once, none duplicating an existing name; with rules – a telling folder first. They are tried out on all documents and shown in the filing table at their place in the tree, marked "new", never chosen beforehand; details name what the binder above gets as well (a binder with conditions of its own would hold the new tab's papers back). Adopting adds them to the template; users see them in their proposal, ticked only where they catch documents of theirs.
+
 ## 1.2.7.25 — 2026-12-20
 
 - AI for the filing: the folder a file lies in as a sure cue (Jo: "what comes from /Arbeit/Development surely belongs to software development"). Each sampled paper already went with its folder; the AI was told to avoid work and project folders, though. Now it is told to prefer a folder whose name tells its subject – the deepest one that holds only this subject – to words; only general collecting folders ('/', '/Documents', '/Scans', '/Downloads', '/Arbeit' as a whole, a mail inbox) stay out. Folders the admin keeps from the AI are never sent, as before. Folder proposals are tried out on all documents like any other rule.
