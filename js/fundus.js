@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.50';
+	const VERSION = '1.2.7.51';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -365,6 +365,9 @@
 				get: (u) => api(u),
 				box: document.getElementById('fundus-ablage'),
 				list: el.results,
+				// where the page stood (1.2.7.51): back from a binder or tab to where it was
+				scrollY: () => window.scrollY,
+				scrollTo: (y) => window.scrollTo(0, y),
 				searching: () => el.q.value.trim() !== '',
 				redrawLine: () => ablLine(ablTotal),
 				relabel: () => {
@@ -372,6 +375,7 @@
 				},
 				onChange: () => {
 					el.q.placeholder = ablCtl.placeholder(el.q.dataset.ph || (el.q.dataset.ph = el.q.placeholder));
+					window.scrollTo(0, 0);   // another place: from the top, as in the app (back up: to where it stood, 1.2.7.51)
 					search(false);
 				},
 			});

@@ -5863,8 +5863,21 @@
 		};
 		const here = () => (way && way.length ? way[way.length - 1] : null);
 
+		/*
+		 * Where the list stood, per place (1.2.7.51, Jo: back from a binder or tab the list as it was – like back from a
+		 * document): kept when leaving a place, set again when coming back up to it, once the list is there.
+		 */
+		const ys = new Map();
+		let restoreY = null;
+		const placeKey = (w) => (w === null ? 'list' : w.length ? String(w[w.length - 1].id) : 'top');
 		/** Where we are changed: its tabs from the server, then the host searches anew. */
 		async function go(next) {
+			if (o.scrollY) {
+				ys.set(placeKey(way), o.scrollY());
+				// back up (to a place on the way there, the top or the ordinary list): to where it stood
+				const up = next === null || (way !== null && next.length < way.length && next.every((x, i) => way[i] && String(way[i].id) === String(x.id)));
+				restoreY = up && ys.has(placeKey(next)) ? ys.get(placeKey(next)) : null;
+			}
 			way = next;
 			const mine = ++seq;
 			const h = here();
@@ -6122,6 +6135,23 @@
 				stale = false;
 				if (o.list) {
 					o.list.classList.remove('fx-abl-wait');
+				}
+				if (restoreY !== null && o.scrollTo) {
+					const y = restoreY;
+					restoreY = null;
+					// the list and the cards drawn first; the rows may still come in – tried again a few times until it fits
+					let tries = 0;
+					const at = seq;   // given up when the user goes elsewhere meanwhile
+					const put = () => {
+						if (at !== seq) {
+							return;
+						}
+						o.scrollTo(y);
+						if (Math.abs(o.scrollY() - y) > 4 && ++tries < 15) {
+							setTimeout(put, 100);
+						}
+					};
+					requestAnimationFrame(put);
 				}
 			},
 			/** Fetched quietly once the list is there: a tap on "Filing ›" shows at once. */

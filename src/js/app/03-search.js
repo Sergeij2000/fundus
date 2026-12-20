@@ -370,6 +370,16 @@
 				get: (u) => api(u),
 				box: $('fa-ablage'),
 				list: $('fa-results'),
+				// where the list stood (1.2.7.51): back from a binder or tab to where it was
+				scrollY: () => (listBox() && listBox().scrollHeight > listBox().clientHeight ? listBox().scrollTop : window.scrollY),
+				scrollTo: (y) => {
+					const lb = listBox();
+					if (lb && lb.scrollHeight > lb.clientHeight) {
+						lb.scrollTop = y;
+					} else {
+						window.scrollTo(0, y);
+					}
+				},
 				searching: () => f.q !== '',
 				redrawLine: () => renderChips(),
 				relabel: () => {

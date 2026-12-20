@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.51 — 2026-12-20
+
+- Filing: back up from a binder or tab, the list stands where it stood (Jo: like back from a document) – one step back with "←", a step of the way, the top of the filing and the ordinary list; into a place it starts at the top. App (one and two columns) and page; the page now also starts a new place at the top, as the app does.
+
 ## 1.2.7.50 — 2026-12-20
 
 - "Lade …" on the personal page with a small spinner until the filing is there (Jo) – it may be worked out first, which takes a while; "Zähle …" in the rules the same.
