@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.48 — 2026-12-20
+
+- Automatic year and month tabs by the date in the file's name (Jo: the files' dates on the server were changed by the first text recognition – "20220109 EUR06_set.pdf" landed in December 2026): "20220109", "2022-01-09", "2022_01_09", "202201060300" (with the time), "2022-01" – only real days, not in the future. Photos still by the date they were taken, then by the name; the file's date only when neither is there.
+
 ## 1.2.7.47 — 2026-12-20
 
 - Automatic month tabs named by the month alone (Jo: "06 Juni" looked bad): "Juni" below a year tab, "Juni 2026" when months are the first level – still in order of the months, newest first.

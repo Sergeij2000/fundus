@@ -34,6 +34,8 @@ class BinderService {
 	private array $yearOf = [];
 	/** @var array<int,string> file id => "YYYY-MM" a photo was taken (1.2.7.46) */
 	private array $monthOf = [];
+	/** @var array<int,string> file id => "YYYY-MM" from the photo itself (EXIF), not from the file (1.2.7.48) */
+	private array $takenOf = [];
 	/** @var array<string,array> uid => the user's nodes (one request) */
 	private array $nodesOf = [];
 	/** @var array<string,array> word => term ids per token */
@@ -1099,7 +1101,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto2']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto3']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1335,13 +1337,23 @@ class BinderService {
 		return $this->l->t($names[max(1, min(12, $m)) - 1]);
 	}
 
-	/** "YYYY-MM" of each entry: when a photo was taken, else the file's date. @return array<int,string> */
+	/**
+	 * "YYYY-MM" of each entry: when a photo was taken; else a date in the file's name (1.2.7.48, Jo: the files' dates on
+	 * the server were all changed by the first text recognition – "20220109 EUR06_set.pdf" is of January 2022); else the
+	 * file's date. @return array<int,string>
+	 */
 	private function docDates(array $u, array $ids): array {
 		$out = [];
 		$photos = [];
 		foreach ($ids as $f) {
+			$named = self::nameDate((string)($u[$f]['path'] ?? ''));
 			if (!empty($u[$f]['image'])) {
 				$photos[] = $f;
+				if ($named !== null) {
+					$out[$f] = $named;   // when no date is in the photo itself
+				}
+			} elseif ($named !== null) {
+				$out[$f] = $named;
 			} elseif (($u[$f]['mtime'] ?? 0) > 0) {
 				$out[$f] = date('Y-m', (int)$u[$f]['mtime']);
 			}
@@ -1349,12 +1361,38 @@ class BinderService {
 		if ($photos !== []) {
 			$this->photoYears($u, $photos);
 			foreach ($photos as $f) {
-				if (isset($this->monthOf[$f])) {
+				if (isset($this->takenOf[$f])) {
+					$out[$f] = $this->takenOf[$f];
+				} elseif (!isset($out[$f]) && isset($this->monthOf[$f])) {
 					$out[$f] = $this->monthOf[$f];
 				}
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * A date in a file's name: "20220109", "2022-01-09", "2022_01_09", "202201060300" (with the time), "2022-01" – the
+	 * first one that is a real day, not in the future. @return ?string "YYYY-MM"
+	 */
+	public static function nameDate(string $path): ?string {
+		$name = basename($path);
+		$max = (int)date('Y') + 1;
+		$found = null;
+		// with the day: separated or not; a run of digits may go on (the time)
+		if (preg_match_all('/(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])/', $name, $m, PREG_SET_ORDER)) {
+			foreach ($m as $x) {
+				if ((int)$x[1] <= $max && checkdate((int)$x[3], (int)$x[4], (int)$x[1])) {
+					$found = $x[1] . '-' . $x[3];
+					break;
+				}
+			}
+		}
+		// year and month only, separated ("2022-01"), not followed by more digits
+		if ($found === null && preg_match('/(?<!\d)((?:19|20)\d\d)[-_.](0[1-9]|1[0-2])(?![\d])/', $name, $x) && (int)$x[1] <= $max) {
+			$found = $x[1] . '-' . $x[2];
+		}
+		return $found;
 	}
 
 	/**
@@ -1788,6 +1826,9 @@ class BinderService {
 				$y = $taken ? (int)$m[1] : (int)date('Y', max(0, (int)$row['mtime']));
 				$this->yearOf[(int)$row['file_id']] = $y;
 				$this->monthOf[(int)$row['file_id']] = $taken ? $m[1] . '-' . $m[2] : date('Y-m', max(0, (int)$row['mtime']));
+				if ($taken) {
+					$this->takenOf[(int)$row['file_id']] = $m[1] . '-' . $m[2];
+				}
 			}
 			$r->closeCursor();
 		}
