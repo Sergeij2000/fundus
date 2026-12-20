@@ -541,9 +541,15 @@
 				renderEmpty(tr('No matches.'));
 			}
 		}
+		if (st.abl) {
+			st.abl.landed();   // the count is the one of where we are now
+		}
 		renderChips();
 		renderSheet();
 		azDraw();
+		if (abl()) {
+			abl().prefetch();   // the filing's top fetched quietly: "Filing ›" shows at once (1.2.7.13)
+		}
 		splitLastTie();
 	}
 

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.12';
+	const VERSION = '1.2.7.13';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -512,6 +512,10 @@
 			ov.className = 'fundus-override';
 			ov.textContent = ' · ' + ovText;
 			el.count.appendChild(ov);
+		}
+		if (abl()) {
+			abl().landed();   // the count is the one of where we are now
+			abl().prefetch();   // the filing's top fetched quietly: "Filing ›" shows at once (1.2.7.13)
 		}
 		ablLine(fmtN(data.total) + (data.more ? '+' : ''));
 		if (!append) {

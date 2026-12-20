@@ -5799,6 +5799,48 @@
 		let view = null;     // the answer of /api/binders/browse for where we are
 		let seq = 0;
 		let longAt = 0;      // when "←" was held last
+		let stale = false;
+		let prefetched = false;   // the list's count is of the place before (its answer not there yet)
+		// what each node looked like last (1.2.7.13, Jo: it has to appear at once): shown at once, then brought up to date
+		const memo = new Map();
+		const MEMO_KEY = 'fundus-ablage-top';
+		try {
+			const top = JSON.parse(localStorage.getItem(MEMO_KEY) || 'null');
+			if (top && Array.isArray(top.kids)) {
+				memo.set(0, top);
+			}
+		} catch (e) {
+			// no storage: the first look waits for the server
+		}
+		const keep = (id, r) => {
+			memo.set(id, r);
+			if (id === 0) {
+				try {
+					localStorage.setItem(MEMO_KEY, JSON.stringify(r));
+				} catch (e) {
+					// full or not allowed: only for this visit
+				}
+			}
+		};
+		/** The nodes below, fetched quietly so a tap on them shows at once (the server keeps its counts). */
+		let warmQ = [];
+		let warming = false;
+		const warm = (ids) => {
+			warmQ = ids.filter((id) => !memo.has(id)).slice(0, 40);
+			if (warming) {
+				return;
+			}
+			warming = true;
+			const next = () => {
+				const id = warmQ.shift();
+				if (id === undefined) {
+					warming = false;
+					return;
+				}
+				o.get('/api/binders/browse?id=' + id).then((r) => keep(id, r)).catch(() => {}).then(() => setTimeout(next, 30));
+			};
+			setTimeout(next, 300);
+		};
 		const el = (tag, cls, text) => {
 			const n = document.createElement(tag);
 			if (cls) {
@@ -5814,21 +5856,31 @@
 		/** Where we are changed: its tabs from the server, then the host searches anew. */
 		async function go(next) {
 			way = next;
-			view = null;
-			draw();
-			o.onChange();
-			if (way === null) {
-				return;
-			}
 			const mine = ++seq;
 			const h = here();
-			if (h && h.id === INBOX) {
-				view = { path: [], kids: [], count: 0, loose: 0, inbox: null };
-				draw();
+			const id = h ? h.id : 0;
+			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
+			stale = way !== null;
+			draw();
+			if (o.redrawLine) {
+				o.redrawLine();   // "←" and the way at once – the count follows with the list
+			}
+			o.onChange();
+			if (way === null || (h && h.id === INBOX)) {
 				return;
 			}
 			try {
-				const r = await o.get('/api/binders/browse?id=' + (h ? h.id : 0));
+				if (!view) {
+					// nothing seen here yet: the names first (no counting), the numbers right after
+					o.get('/api/binders/browse?quick=1&id=' + id).then((q) => {
+						if (mine === seq && !view) {
+							view = q;
+							draw();
+						}
+					}).catch(() => {});
+				}
+				const r = await o.get('/api/binders/browse?id=' + id);
+				keep(id, r);
 				if (mine !== seq) {
 					return;
 				}
@@ -5840,12 +5892,15 @@
 				if (o.redrawLine) {
 					o.redrawLine();
 				}
+				warm((r.kids || []).map((k) => k.id));
 				if (o.relabel) {
 					o.relabel();   // the search field's hint with the real name
 				}
 			} catch (e) {
-				view = { path: [], kids: [], count: 0, loose: 0, inbox: null, error: true };
-				draw();
+				if (mine === seq && !view) {
+					view = { path: [], kids: [], count: 0, loose: 0, inbox: null, error: true };
+					draw();
+				}
 			}
 		}
 
@@ -5864,7 +5919,7 @@
 				const ic = el('span', 'fx-abl-ic');
 				ic.innerHTML = ICON[icon];
 				const nm = el('span', 'fx-abl-name', name);
-				const cnt = el('span', 'fx-abl-count', Number(n || 0).toLocaleString());
+				const cnt = el('span', 'fx-abl-count', n === null || n === undefined || n < 0 ? '…' : Number(n).toLocaleString());
 				b.append(ic, nm, cnt);
 				b.addEventListener('click', onTap);
 				li.appendChild(b);
@@ -5881,7 +5936,8 @@
 			}
 			if (way.length && here().id !== INBOX && (view.kids || []).length) {
 				// what follows: the documents of the node itself
-				box.appendChild(el('p', 'fx-abl-sec', tr('Only in “{name}” · {n}', { name: here().name, n: Number(view.loose || 0).toLocaleString() })));
+				box.appendChild(el('p', 'fx-abl-sec', view.loose === null || view.loose === undefined ? tr('Only in “{name}”', { name: here().name })
+					: tr('Only in “{name}” · {n}', { name: here().name, n: Number(view.loose).toLocaleString() })));
 			}
 		}
 
@@ -5961,7 +6017,7 @@
 					}
 					crumb.appendChild(pt.node);
 				});
-				if (way.length && total) {
+				if (way.length && total && !stale) {
 					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
 				}
 				wrap.append(back, crumb);
@@ -6042,6 +6098,20 @@
 				}
 			},
 			redraw: draw,
+			/** The list's answer for where we are is there: its count may show again. */
+			landed() {
+				stale = false;
+			},
+			/** Fetched quietly once the list is there: a tap on "Filing ›" shows at once. */
+			prefetch() {
+				if (!prefetched) {
+					prefetched = true;
+					setTimeout(() => o.get('/api/binders/browse?id=0').then((r) => {
+						keep(0, r);
+						warm((r.kids || []).map((k) => k.id));
+					}).catch(() => {}), 1500);
+				}
+			},
 		};
 		return ctl;
 	};

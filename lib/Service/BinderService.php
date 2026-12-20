@@ -32,6 +32,8 @@ class BinderService {
 	private array $nodesOf = [];
 	/** @var array<string,array> word => term ids per token */
 	private array $wordTerms = [];
+	/** @var array<string,array> uid => ['sets' => node id => entries, 'inbox' => entries] (one request) */
+	private array $setsOf = [];
 
 	public function __construct(
 		private IDBConnection $db,
@@ -206,7 +208,7 @@ class BinderService {
 			'rules' => $qb->createNamedParameter(json_encode(self::cleanRules([]))),
 		])->executeStatement();
 		$id = (int)$qb->getLastInsertId();
-		unset($this->nodesOf[$uid]);
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 		return $id;
 	}
 
@@ -228,7 +230,7 @@ class BinderService {
 		if ($name !== null || $rules !== null) {
 			$qb->executeStatement();
 		}
-		unset($this->nodesOf[$uid]);
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 	}
 
 	/** A node, the tabs below it and what was put into them by hand. @return how many nodes went */
@@ -240,7 +242,7 @@ class BinderService {
 			$qb->delete($table)->where($qb->expr()->in($col, $qb->createNamedParameter($gone, IQueryBuilder::PARAM_INT_ARRAY)))
 				->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
 		}
-		unset($this->nodesOf[$uid]);
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 		return count($gone);
 	}
 
@@ -283,7 +285,7 @@ class BinderService {
 		$qb->update('fundus_binder')->set('parent', $qb->createNamedParameter($parent, IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();
-		unset($this->nodesOf[$uid]);
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 	}
 
 	/**
@@ -337,7 +339,7 @@ class BinderService {
 				$qb = $this->db->getQueryBuilder();
 				$qb->update('fundus_binder')->set('parent', $qb->createNamedParameter($into, IQueryBuilder::PARAM_INT))
 					->where($qb->expr()->eq('id', $qb->createNamedParameter($kid['id'], IQueryBuilder::PARAM_INT)))->executeStatement();
-				unset($this->nodesOf[$uid]);
+				unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 			}
 		}
 		// what was put in or taken out by hand
@@ -408,7 +410,7 @@ class BinderService {
 			$c->deleteUserValue($uid, 'fundus', 'binder_recent');
 			$c->deleteUserValue($uid, 'fundus', 'binder_declined');
 		}
-		unset($this->recentMem[$uid], $this->recentMem['declined:' . $uid], $this->nodesOf[$uid]);
+		unset($this->recentMem[$uid], $this->recentMem['declined:' . $uid], $this->nodesOf[$uid], $this->setsOf[$uid]);
 		return $info;
 	}
 
@@ -767,20 +769,69 @@ class BinderService {
 
 	/** How many entries each node holds, and the inbox. @return array{counts: array<int,int>, inbox: int} */
 	public function counts(string $uid): array {
-		$nodes = $this->nodes($uid);
-		$u = $this->universe($uid);
-		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid));
-		$placed = [];
-		foreach ($sets as $s) {
-			$placed += $s;
+		$p = $this->placed($uid);
+		return ['counts' => array_map('count', $p['sets']), 'inbox' => count($p['inbox'])];
+	}
+
+	/**
+	 * Every node's entries and the inbox, worked out once and kept a while across requests (1.2.7.13, Jo: opening
+	 * the filing took seconds – every step evaluated all rules over all documents again, twice). Kept as long as
+	 * the tree, what was done by hand and the user's documents are unchanged (at most 15 minutes).
+	 * @return array{sets: array<int,array<int,true>>, inbox: array<int,true>}
+	 */
+	private function placed(string $uid): array {
+		if (isset($this->setsOf[$uid])) {
+			return $this->setsOf[$uid];
 		}
-		$inbox = 0;
+		$nodes = $this->nodes($uid);
+		$hand = $nodes === [] ? [] : $this->handOf($uid);
+		$stamp = md5(json_encode([$nodes, $hand, $this->docStamp($uid)]) ?: '');
+		$cache = null;
+		$ck = 'sets-' . md5($uid);
+		try {
+			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$hit = $cache->get($ck);
+			if (is_array($hit) && ($hit['stamp'] ?? '') === $stamp) {
+				$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
+				return $this->setsOf[$uid] = ['sets' => array_map($keys, $hit['sets']), 'inbox' => $keys($hit['inbox'])];
+			}
+		} catch (\Throwable $e) {
+			$cache = null;
+		}
+		$u = $this->universe($uid);
+		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand);
+		$all = [];
+		foreach ($sets as $set) {
+			$all += $set;
+		}
+		$inbox = [];
 		foreach ($u as $f => $d) {
-			if (!isset($placed[$f]) && self::inboxish($d)) {
-				$inbox++;
+			if (!isset($all[$f]) && self::inboxish($d)) {
+				$inbox[$f] = true;
 			}
 		}
-		return ['counts' => array_map('count', $sets), 'inbox' => $inbox];
+		try {
+			$cache?->set($ck, ['stamp' => $stamp, 'sets' => array_map(fn ($x) => implode(',', array_keys($x)), $sets),
+				'inbox' => implode(',', array_keys($inbox))], 900);
+		} catch (\Throwable $e) {
+			// without the cache
+		}
+		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox];
+	}
+
+	/** Changes with the user's documents: how many, the newest read, the newest class set. */
+	private function docStamp(string $uid): string {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select($qb->func()->count('*', 'n'))->selectAlias($qb->func()->max('indexed_at'), 'm')->selectAlias($qb->func()->max('mtime'), 't')
+				->from('fundus_docs')->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			$row = $r->fetch() ?: [];
+			$r->closeCursor();
+			return implode('/', array_map('strval', array_values($row))) . '/' . $this->store->classStamp();
+		} catch (\Throwable $e) {
+			return (string)microtime(true);   // unknown: no cache
+		}
 	}
 
 	/**
@@ -792,27 +843,15 @@ class BinderService {
 	public function docsIn(string $uid, string $ref, bool $loose = false): ?array {
 		$ref = trim($ref);
 		$nodes = $this->nodes($uid);
-		$u = $this->universe($uid);
 		$key = mb_strtolower($ref, 'UTF-8');
 		if (in_array($key, ['eingang', 'inbox'], true)) {
-			$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid));
-			$placed = [];
-			foreach ($sets as $s) {
-				$placed += $s;
-			}
-			$out = [];
-			foreach ($u as $f => $d) {
-				if (!isset($placed[$f]) && self::inboxish($d)) {
-					$out[$f] = true;
-				}
-			}
-			return $out;
+			return $this->placed($uid)['inbox'];
 		}
 		$id = preg_match('/^#(\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
 		if ($id === null) {
 			return null;
 		}
-		$sets = $this->evaluate($nodes, $u, $this->handOf($uid));
+		$sets = $this->placed($uid)['sets'];
 		$set = $sets[$id] ?? [];
 		if ($loose) {
 			foreach ($nodes as $n) {
@@ -829,10 +868,14 @@ class BinderService {
 	 * at the top ($id 0) the binders and the inbox. loose: what lies in the node itself, in none of its tabs.
 	 * @return array{path:list<array{id:int,name:string}>,kids:list<array{id:int,name:string,count:int,tabs:bool}>,count:int,loose:int,inbox:int|null}
 	 */
-	public function browse(string $uid, int $id): array {
+	public function browse(string $uid, int $id, bool $quick = false): array {
 		$nodes = $this->nodes($uid);
 		if ($id !== 0 && !isset($nodes[$id])) {
 			throw new \InvalidArgumentException('id');
+		}
+		if ($quick) {
+			// the names alone, without counting (1.2.7.13): shown at once, the numbers follow
+			return $this->browseQuick($nodes, $id);
 		}
 		$c = $this->counts($uid);
 		$path = [];
@@ -851,6 +894,20 @@ class BinderService {
 	}
 
 	/** A node by its way ("A/B", "A › B") or, when unique, by its own name. */
+	private function browseQuick(array $nodes, int $id): array {
+		$path = [];
+		for ($m = $nodes[$id] ?? null, $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
+			array_unshift($path, ['id' => $m['id'], 'name' => $m['name']]);
+		}
+		$kids = [];
+		foreach ($nodes as $n) {
+			if ($n['parent'] === $id) {
+				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => null, 'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])];
+			}
+		}
+		return ['path' => $path, 'kids' => $kids, 'count' => null, 'loose' => null, 'inbox' => $id === 0 ? -1 : null, 'quick' => true   /* -1: the inbox is there, not yet counted */];
+	}
+
 	private function findNode(array $nodes, string $ref): ?int {
 		$want = array_values(array_filter(array_map(fn ($p) => mb_strtolower(trim($p), 'UTF-8'), preg_split('/\s*(?:\/|›|>)\s*/u', $ref) ?: [])));
 		if ($want === []) {
@@ -1416,7 +1473,7 @@ class BinderService {
 				}
 			}
 		}
-		unset($this->nodesOf[$uid]);
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 		return $made;
 	}
 
@@ -1814,6 +1871,7 @@ class BinderService {
 	}
 
 	private function unmarkIf(string $uid, int $id, int $binder, int $mode): void {
+		unset($this->setsOf[$uid]);   // by hand: worked out anew
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete('fundus_binder_doc')
 			->where($qb->expr()->eq('binder_id', $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT)))
@@ -1823,6 +1881,7 @@ class BinderService {
 	}
 
 	private function unmark(string $uid, int $id, int $binder): void {
+		unset($this->setsOf[$uid]);   // by hand: worked out anew
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete('fundus_binder_doc')
 			->where($qb->expr()->eq('binder_id', $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT)))
@@ -1831,6 +1890,7 @@ class BinderService {
 	}
 
 	private function mark(string $uid, int $id, int $binder, int $mode): void {
+		unset($this->setsOf[$uid]);   // by hand: worked out anew
 		$qb = $this->db->getQueryBuilder();
 		$qb->insert('fundus_binder_doc')->values([
 			'binder_id' => $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT),

@@ -698,8 +698,8 @@ class ApiController extends Controller {
 
 	/** The browsing view of the filing (1.2.7.12): a node's way and its tabs with their numbers; id 0: the top. */
 	#[NoAdminRequired]
-	public function browseBinders(int $id = 0): JSONResponse {
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->browse($uid, $id));
+	public function browseBinders(int $id = 0, string $quick = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->browse($uid, $id, $quick === '1'));
 	}
 
 	/**

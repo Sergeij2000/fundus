@@ -1369,6 +1369,7 @@ OC.L10N.register(
         "Filing inbox": "Eingang",
         "Clips": "Clips",
         "one per clip folder": "je Clip-Ordner",
-        "Clips saved with Fundus belong here – no other binder takes them": "Mit Fundus gespeicherte Clips gehören hierher – kein anderer Ablageordner nimmt sie"
+        "Clips saved with Fundus belong here – no other binder takes them": "Mit Fundus gespeicherte Clips gehören hierher – kein anderer Ablageordner nimmt sie",
+        "Only in “{name}”": "Nur in „{name}“"
     },
 "nplurals=2; plural=(n != 1);");

@@ -1581,6 +1581,26 @@ class IndexStore {
 	 * What the user set by hand stays (1.2.6.55: per field), and so do the tags set in Fundus; the rest follows the
 	 * document. @return string the tags set in Fundus ('' none) – they go into the entry's tags
 	 */
+	/**
+	 * Changes whenever a document's type or sender is set (1.2.7.13): the filing's kept counts are worked out anew
+	 * (BinderService::placed). One mark for all users, kept in the local cache.
+	 */
+	public function classStamp(): string {
+		try {
+			return (string)(\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('class-gen') ?? '0');
+		} catch (\Throwable $e) {
+			return (string)microtime(true);
+		}
+	}
+
+	private function classChanged(): void {
+		try {
+			\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->set('class-gen', uniqid('', true), 86400);
+		} catch (\Throwable $e) {
+			// no cache: nothing kept either
+		}
+	}
+
 	public function saveClass(int $fileId, array $cls): string {
 		$cls = [(string)($cls[0] ?? ''), (string)($cls[1] ?? ''), (string)($cls[2] ?? ''), (string)($cls[3] ?? '')];
 		try {
@@ -1660,6 +1680,7 @@ class IndexStore {
 	 * – marked as set by hand – and 'tags'); $reset: fields handed back to recognition ($auto: what it gives now).
 	 */
 	public function setClass(int $fileId, array $set, array $reset = [], array $auto = []): void {
+		$this->classChanged();
 		$bit = ['doctype' => self::HAND_TYPE, 'sender' => self::HAND_SENDER, 'area' => self::HAND_AREA, 'subject' => self::HAND_SUBJECT];
 		$row = $this->classRow($fileId);
 		if ($row === null) {
@@ -1897,6 +1918,7 @@ class IndexStore {
 						$qb->update('fundus_docs')->set('title', $qb->createNamedParameter($useful, $useful === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
 							->where($qb->expr()->eq('file_id', $qb->createNamedParameter((int)$row['file_id'], IQueryBuilder::PARAM_INT)))->executeStatement();
 					}
+					$this->classChanged();   // types worked out anew: the filing's kept counts too
 					$this->saveClass((int)$row['file_id'], DocTypes::classify($row, is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content']));
 					$last = (int)$row['file_id'];
 				}
