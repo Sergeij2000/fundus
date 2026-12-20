@@ -292,3 +292,7 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 .fundus-bd-tile .fundus-bd-dlab { position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, .85); }
 .fundus-bd-tile .fundus-bd-dname { font-size: .85em; }
 .fundus-bd-tile .fundus-bd-dmeta { font-size: .8em; }
+/* the marks "pictures" / "clips" (1.2.7.9, 1.2.7.12): a box with its text beside it, not a full-width field */
+.fundus-bd-media { align-items: flex-start; gap: 6px; }
+.fundus-bd-media .fundus-bd-check { gap: 8px; text-align: left; color: var(--color-main-text, #222); }
+.fundus-bd-media input[type="checkbox"] { width: auto; flex: none; margin: 0; }

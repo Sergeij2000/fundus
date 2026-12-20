@@ -315,7 +315,8 @@
 				$('fa-toast').dataset.timing = '1';
 			}
 		});
-		box.appendChild(count);
+		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
+		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
 		if (album() && st.albumFavs) {
 			// the opened album's star (1.1.1.36): all its songs favourites, or none – as on the page
 			box.appendChild(window.FundusFav.albumButton(f.album, st.albumFavs.ids, st.albumFavs, tr, 'fa-albumpin'));

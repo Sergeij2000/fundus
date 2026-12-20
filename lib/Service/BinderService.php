@@ -170,7 +170,8 @@ class BinderService {
 		}
 		// pictures (1.2.7.9, Jo: a binder "Photos" with the image files themselves): only a node marked so – or one
 		// below it – takes images; everywhere else they stay out
-		$out['media'] = ($r['media'] ?? '') === 'images' ? 'images' : '';
+		// clips (1.2.7.12, Jo: a binder "Clips" holding every Fundus clip, its tabs the clip folders): the same way
+		$out['media'] = in_array($r['media'] ?? '', ['images', 'clips'], true) ? (string)$r['media'] : '';
 		// not what lies in these binders (ids; 1.2.7.1: the vehicles hold no insurance papers – those are in "Insurance")
 		$out['except'] = array_values(array_unique(array_filter(array_map('intval', is_array($r['except'] ?? null) ? $r['except'] : []))));
 		return $out;
@@ -480,7 +481,7 @@ class BinderService {
 			$c = $cls[$f] ?? ['', ''];
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
-				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/')];
+				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/'), 'clip' => (string)($d['kind'] ?? '') === 'clip'];
 		}
 		return $out;
 	}
@@ -537,11 +538,15 @@ class BinderService {
 	private function levelSet(array $rules, array $u): ?array {
 		$ident = $rules['words'] !== [] || $rules['senders'] !== [] || $rules['folders'] !== [];
 		$images = ($rules['media'] ?? '') === 'images';
-		if (!$ident && $rules['types'] === [] && !$images) {
+		$clips = ($rules['media'] ?? '') === 'clips';
+		if (!$ident && $rules['types'] === [] && !$images && !$clips) {
 			return null;
 		}
 		if ($images && !$ident && $rules['types'] === []) {
 			return array_map(fn () => true, array_filter($u, fn ($d) => $d['image']));   // all pictures
+		}
+		if ($clips && !$ident && $rules['types'] === []) {
+			return array_map(fn () => true, array_filter($u, fn ($d) => !empty($d['clip'])));   // all clips
 		}
 		$set = [];
 		if (!$ident) {
@@ -584,6 +589,9 @@ class BinderService {
 		if ($images) {
 			$set = array_filter($set, fn ($f) => $u[$f]['image'], ARRAY_FILTER_USE_KEY);
 		}
+		if ($clips) {
+			$set = array_filter($set, fn ($f) => !empty($u[$f]['clip']), ARRAY_FILTER_USE_KEY);
+		}
 		return $set;
 	}
 
@@ -614,12 +622,14 @@ class BinderService {
 				}
 			}
 			$set ??= [];
-			// pictures only where a node on the way down takes them (1.2.7.9)
+			// pictures only where a node on the way down takes them (1.2.7.9), clips the same (1.2.7.12)
 			$pics = false;
+			$clips = false;
 			for ($m = $n, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
 				$pics = $pics || ($m['rules']['media'] ?? '') === 'images';
+				$clips = $clips || ($m['rules']['media'] ?? '') === 'clips';
 			}
-			$auto[$id] = $pics ? $set : array_filter($set, fn ($f) => !$u[$f]['image'], ARRAY_FILTER_USE_KEY);
+			$auto[$id] = array_filter($set, fn ($f) => ($pics || !$u[$f]['image']) && ($clips || empty($u[$f]['clip'])), ARRAY_FILTER_USE_KEY);
 		}
 		// "not what lies in …": the other binder's own entries by its rules, without its exceptions (no chains)
 		$kids = [];
@@ -775,10 +785,11 @@ class BinderService {
 
 	/**
 	 * "ablage:…" in the search: the entries of a binder ("Fahrzeuge", "Fahrzeuge/B-VF533", "Fahrzeuge › B-VF533";
-	 * a tab's name alone when it is the only one of that name) or of the inbox ("eingang", "inbox").
+	 * a tab's name alone when it is the only one of that name) or of the inbox ("eingang", "inbox"); "#12" the node
+	 * with that number (the browsing view, 1.2.7.12). $loose: only what lies in the node itself, in none of its tabs.
 	 * null: no such binder. @return array<int,true>|null
 	 */
-	public function docsIn(string $uid, string $ref): ?array {
+	public function docsIn(string $uid, string $ref, bool $loose = false): ?array {
 		$ref = trim($ref);
 		$nodes = $this->nodes($uid);
 		$u = $this->universe($uid);
@@ -797,11 +808,46 @@ class BinderService {
 			}
 			return $out;
 		}
-		$id = $this->findNode($nodes, $ref);
+		$id = preg_match('/^#(\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
 		if ($id === null) {
 			return null;
 		}
-		return $this->evaluate($nodes, $u, $this->handOf($uid))[$id] ?? [];
+		$sets = $this->evaluate($nodes, $u, $this->handOf($uid));
+		$set = $sets[$id] ?? [];
+		if ($loose) {
+			foreach ($nodes as $n) {
+				if ($n['parent'] === $id) {
+					$set = array_diff_key($set, $sets[$n['id']] ?? []);
+				}
+			}
+		}
+		return $set;
+	}
+
+	/**
+	 * The browsing view (1.2.7.12, Jo: "like a Leitz binder"): a node's way and its tabs with their numbers –
+	 * at the top ($id 0) the binders and the inbox. loose: what lies in the node itself, in none of its tabs.
+	 * @return array{path:list<array{id:int,name:string}>,kids:list<array{id:int,name:string,count:int,tabs:bool}>,count:int,loose:int,inbox:int|null}
+	 */
+	public function browse(string $uid, int $id): array {
+		$nodes = $this->nodes($uid);
+		if ($id !== 0 && !isset($nodes[$id])) {
+			throw new \InvalidArgumentException('id');
+		}
+		$c = $this->counts($uid);
+		$path = [];
+		for ($m = $nodes[$id] ?? null, $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
+			array_unshift($path, ['id' => $m['id'], 'name' => $m['name']]);
+		}
+		$kids = [];
+		foreach ($nodes as $n) {   // in alphabetical order (nodes())
+			if ($n['parent'] === $id) {
+				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => (int)($c['counts'][$n['id']] ?? 0),
+					'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])];
+			}
+		}
+		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? 0 : (int)($c['counts'][$id] ?? 0),
+			'loose' => $id === 0 ? 0 : count($this->docsIn($uid, '#' . $id, true) ?? []), 'inbox' => $id === 0 ? $c['inbox'] : null];
 	}
 
 	/** A node by its way ("A/B", "A › B") or, when unique, by its own name. */
@@ -896,6 +942,11 @@ class BinderService {
 				foreach ($this->bySender($u, $sets[$id] ?? []) as $who) {
 					$found[] = [$who, ['senders' => [$who]]];
 				}
+			} elseif ($star === 'clipfolders') {
+				// a tab per folder the clips lie in – the names made from the web pages' addresses (1.2.7.12)
+				foreach ($this->clipFolders($u, $sets[$id] ?? []) as [$name, $dir]) {
+					$found[] = [$name, ['folders' => [$dir]]];
+				}
 			} elseif ($star === 'shops' || $star === 'suppliers') {
 				$types = $star === 'shops' ? ['invoice'] : ['invoice', 'reminder', 'delivery'];
 				$pick = array_filter($u, fn ($d) => in_array($d['doctype'], $types, true));
@@ -976,6 +1027,37 @@ class BinderService {
 		foreach ($below as $k) {
 			$this->copyBelow($nodes, $meta, $add, $k, $id, $meta[$id]['key']);
 		}
+	}
+
+	/**
+	 * The folders the clips among $ids lie in, each with a name: its own, or – the same name twice – its path below
+	 * the clip folder. Clips right in the clip folder itself have no tab. @return list<array{0:string,1:string}>
+	 */
+	private function clipFolders(array $u, array $ids): array {
+		$dirs = [];
+		foreach (array_keys($ids) as $f) {
+			if (empty($u[$f]['clip'])) {
+				continue;
+			}
+			$dir = rtrim(str_replace('\\', '/', dirname('/' . ltrim($u[$f]['path'], '/'))), '/');
+			if ($dir === '' || mb_strtolower($dir, 'UTF-8') === mb_strtolower(CollectService::BASE, 'UTF-8')) {
+				continue;
+			}
+			$dirs[mb_strtolower($dir, 'UTF-8')] = $dir;
+		}
+		$names = [];
+		foreach ($dirs as $dir) {
+			$names[mb_strtolower(basename($dir), 'UTF-8')][] = $dir;
+		}
+		$out = [];
+		foreach ($names as $same) {
+			foreach ($same as $dir) {
+				$base = rtrim(CollectService::BASE, '/') . '/';
+				$name = count($same) > 1 ? (str_starts_with($dir, $base) ? substr($dir, strlen($base)) : ltrim($dir, '/')) : basename($dir);
+				$out[] = [mb_substr($name, 0, 200, 'UTF-8'), $dir];
+			}
+		}
+		return $out;
 	}
 
 	/** Number plates named in these entries ("Kennzeichen: B-VF 533"), each in three at least. @return list<string> */

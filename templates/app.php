@@ -179,6 +179,7 @@ html { background: #242424; }
 				<span id="fa-p-scope" class="fa-progress-note"><?php p($tx('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></span>
 			</span>
 		</button>
+		<div id="fa-ablage" class="fx-abl" hidden></div>
 		<ul id="fa-results" class="fa-results"></ul>
 		<div class="fa-more-row"><button id="fa-more" type="button" class="fa-secondary" hidden><?php p($tx('Show more')); ?></button></div>
 	</div>

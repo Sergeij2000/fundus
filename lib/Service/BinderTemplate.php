@@ -16,13 +16,14 @@ namespace OCA\Fundus\Service;
  *    plates    a tab per number plate                      senders   a tab per sender of the binder's documents
  *    shops     a tab per sender of invoices found in no other binder by words, senders or folders
  *    suppliers a tab per sender of invoices, reminders and delivery notes not from the company itself
+ *    clipfolders a tab per folder the binder's clips lie in (any number of clips; 1.2.7.12)
  * What the admin keeps is stored as one JSON value (fundus/binder_template): base, nodes (key, parent, name, rules,
  * star). Without it Fundus proposes nothing and asks the admin to choose (StatusService's "filing" hint).
  *   [key, name, rules, tabs (same form), star, except (keys)]
  */
 final class BinderTemplate {
 	public const MIN_STAR = 3;
-	public const STARS = ['plates', 'senders', 'shops', 'suppliers'];
+	public const STARS = ['plates', 'senders', 'shops', 'suppliers', 'clipfolders'];
 	public const OWN = '{own}';
 
 	public static function private(): array {
@@ -105,6 +106,8 @@ final class BinderTemplate {
 			$t('hobby', 'Hobby and clubs', ['words' => ['Verein', 'Mitgliedsbeitrag', 'Mitgliedschaft', 'Vereinsbeitrag', 'Mitgliedsnummer', 'Jahresbeitrag']]),
 			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; tabs by folder, made by hand
 			$t('photos', 'Photos', ['media' => 'images']),
+			// every Fundus clip (1.2.7.12, Jo): no other binder takes them; a tab per clip folder (named from the address)
+			$t('clips', 'Clips', ['media' => 'clips'], [], 'clipfolders'),
 		];
 	}
 

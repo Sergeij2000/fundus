@@ -32,7 +32,7 @@
 			return n;
 		};
 		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
-		const starName = (s) => ({ plates: t('one per number plate'), senders: t('one per sender'), shops: t('one per shop'), suppliers: t('one per supplier') })[s] || s;
+		const starName = (s) => ({ plates: t('one per number plate'), senders: t('one per sender'), shops: t('one per shop'), suppliers: t('one per supplier'), clipfolders: t('one per clip folder') })[s] || s;
 		let info = { nodes: [], types: [], max: 5 };
 		const open = new Set();   // nodes whose rules are unfolded
 		let focusAfter = 0;       // a new node: its name field gets the cursor
@@ -153,6 +153,23 @@
 			const mspan = el('span', 'fundus-bd-check');
 			mspan.append(mc, ml);
 			mw.appendChild(mspan);
+			// clips (1.2.7.12): the same for the clips saved with Fundus – one or the other
+			const cc = el('input', 'checkbox');
+			cc.type = 'checkbox';
+			cc.id = idp + 'c-' + n.id;
+			cc.checked = r.media === 'clips';
+			cc.addEventListener('change', () => {
+				mc.checked = false;
+				save({ media: cc.checked ? 'clips' : '' });
+			});
+			mc.addEventListener('change', () => {
+				cc.checked = false;
+			});
+			const cl = el('label', '', t('Clips saved with Fundus belong here – no other binder takes them'));
+			cl.htmlFor = cc.id;
+			const cspan = el('span', 'fundus-bd-check');
+			cspan.append(cc, cl);
+			mw.appendChild(cspan);
 			box.appendChild(mw);
 			// only these document types
 			const types = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-types');
@@ -186,7 +203,7 @@
 				sw.appendChild(el('span', '', t('Tabs from the user’s documents (✱)')));
 				const sel = el('select');
 				[['', t('– none –')], ['plates', t('one per number plate')], ['senders', t('one per sender')], ['shops', t('one per shop (invoices filed nowhere else)')],
-					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')]].forEach(([v, l]) => {
+					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')]].forEach(([v, l]) => {
 					const op = el('option', '', l);
 					op.value = v;
 					sel.appendChild(op);
@@ -372,7 +389,7 @@
 				}
 			});
 			const rules = n.rules || {};
-			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length) || rules.media === 'images';
+			const ruled = ['words', 'senders', 'folders', 'types'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
 			fold.style.visibility = n.fixed ? 'hidden' : '';   // keeps its place: the names stay in line
 			head.append(fold, name);
 			if (o.show) {

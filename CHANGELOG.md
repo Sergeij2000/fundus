@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.12 — 2026-12-20
+
+- Browsing the filing (Jo): "Filing ›" in front of the count above the list (one line, never two). A tap shows the inbox and the binders as cards above the list; a binder shows its tabs, then the documents only in it itself. The line becomes "←" and the way ("Filing › Vehicles › B-VF533"), shortened at its front when long ("… › B-VF533"); a tap on a step goes there, "←" one step up, held: to the top of the filing; "←" at the top: back to the ordinary list. The search field searches inside the binder ("Search in “B-VF533” …"); the filter chips stay filters. The same in the app and on the Fundus page.
+- Cards: type and sender as plain text; the place stays the small gold label – a tap opens the filing there (several places: a small choice first).
+- Properties of a document: a long press on the card (iPhone, iPad, also the Fundus page on iPad), with a mouse a right click or "…"; with a mouse also buttons for spam (mails) and bin in place of swiping. On the Fundus page they sit left of the page arrows.
+- Private template: a binder "Clips" with every clip saved with Fundus (Jo) – no other binder takes clips. Its tabs are the clip folders (named from the web page's address), one per folder; a name found twice gets its path. Rule mark "Clips saved with Fundus belong here", tabs "one per clip folder" in the template editor. The marks for pictures and clips now as a box with its text beside it.
+- Server: /api/binders/browse; the search takes a binder by number ("#12") and "only in it itself".
+
 ## 1.2.7.11 — 2026-12-19
 
 - The documents of a row in the proposal (Jo: "not much to see" with the photos): the names were squeezed into a narrow column (Nextcloud hides boxes of the class "checkbox") – now the name in full width with its folder below and type · sender · date on the right; pictures as tiles with Nextcloud's preview, name and date; a tap on a picture or on the box ticks it; a tap on the name opens the file in Files (new tab). The total with thousands separators.

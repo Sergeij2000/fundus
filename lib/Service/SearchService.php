@@ -225,7 +225,11 @@ class SearchService {
 		// document type and sender (1.2.6.37): conditions, kept apart from the filter
 		$p['doctypes'] = array_values(array_unique($o['doctypes'] ?? []));
 		$p['sender'] = (string)($o['sender'] ?? '');
-		$p['binder'] = (string)($o['binder'] ?? '');   // 1.2.7.1
+		// ablage: in the search (1.2.7.1), else the browsing view's node ("#12", 1.2.7.12) with "only what lies
+		// in it itself" when nothing is searched
+		$fromView = (string)($p['binder'] ?? '');
+		$p['binder'] = (string)($o['binder'] ?? '') !== '' ? (string)$o['binder'] : $fromView;
+		$p['loose'] = ($o['binder'] ?? '') === '' && $fromView !== '' && !empty($p['loose']);
 		return [$p, $note];
 	}
 
@@ -311,7 +315,7 @@ class SearchService {
 		$inBinder = null;
 		if (trim((string)($p['binder'] ?? '')) !== '') {
 			try {
-				$inBinder = \OCP\Server::get(BinderService::class)->docsIn($uid, (string)$p['binder']) ?? [];
+				$inBinder = \OCP\Server::get(BinderService::class)->docsIn($uid, (string)$p['binder'], !empty($p['loose'])) ?? [];
 			} catch (\Throwable $e) {
 				$inBinder = [];
 			}

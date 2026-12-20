@@ -1357,6 +1357,18 @@ OC.L10N.register(
         "Your files stay untouched. Then the proposal opens.": "Deine Dateien bleiben unberührt. Danach öffnet sich der Vorschlag.",
         "Reset filing": "Ablage zurücksetzen",
         "Select": "Auswählen",
-        "Open in Files": "In Dateien öffnen"
+        "Open in Files": "In Dateien öffnen",
+        "Browse the filing binders": "In der Ablage blättern",
+        "Back one step – long press: to the top of the filing": "Eine Stufe zurück – lang drücken: zur Ablage-Übersicht",
+        "Inbox – without a place": "Eingang – ohne Platz",
+        "No filing binders yet – set them up in the personal settings of Fundus.": "Noch keine Ablageordner – du legst sie in den persönlichen Einstellungen von Fundus an.",
+        "Only in “{name}” · {n}": "Nur in „{name}“ · {n}",
+        "Search in “{name}” …": "In „{name}“ suchen …",
+        "Open in the filing": "In der Ablage öffnen",
+        "Open in the filing – {n} places": "In der Ablage öffnen – {n} Plätze",
+        "Filing inbox": "Eingang",
+        "Clips": "Clips",
+        "one per clip folder": "je Clip-Ordner",
+        "Clips saved with Fundus belong here – no other binder takes them": "Mit Fundus gespeicherte Clips gehören hierher – kein anderer Ablageordner nimmt sie"
     },
 "nplurals=2; plural=(n != 1);");

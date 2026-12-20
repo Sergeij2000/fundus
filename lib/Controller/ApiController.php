@@ -81,14 +81,16 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function search(string $q = '', string $type = '', string $folder = '', string $tag = '',
 		string $from = '', string $to = '', string $sort = 'score', int $offset = 0, int $limit = 30, string $children = '', string $afield = '', string $album = '', string $at = '',
-		string $fav = ''): JSONResponse {
+		string $fav = '', string $binder = '', string $loose = ''): JSONResponse {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
 		try {
 			$t0 = microtime(true);
-			$r = new JSONResponse($this->search->search($uid, compact('q', 'type', 'folder', 'tag', 'from', 'to', 'sort', 'offset', 'limit', 'children', 'afield', 'album', 'at', 'fav')));
+			// binder, loose: the browsing view of the filing (1.2.7.12)
+			$r = new JSONResponse($this->search->search($uid, compact('q', 'type', 'folder', 'tag', 'from', 'to', 'sort', 'offset', 'limit', 'children', 'afield', 'album', 'at', 'fav',
+				'binder', 'loose')));
 			// time spent on the server (the app shows it when its hit count is tapped)
 			$st = ['search;dur=' . round((microtime(true) - $t0) * 1000)];
 			// Counts and sizes (n_…, kb_…) are taken before the access check – they would tell
@@ -692,6 +694,12 @@ class ApiController extends Controller {
 			}
 			return $b->info($uid) + $extra;
 		});
+	}
+
+	/** The browsing view of the filing (1.2.7.12): a node's way and its tabs with their numbers; id 0: the top. */
+	#[NoAdminRequired]
+	public function browseBinders(int $id = 0): JSONResponse {
+		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->browse($uid, $id));
 	}
 
 	/**

@@ -186,6 +186,12 @@
 			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
 			children: f.q === '' && f.folder !== '' ? '1' : '',
 		});
+		// the node of the browsing view (1.2.7.12): its documents, or searched in it
+		const ap = abl() ? abl().params(f.q) : {};
+		Object.keys(ap).forEach((k) => qs.set(k, ap[k]));
+		if (!append && st.abl) {
+			st.abl.redraw();   // its cards only without a search term
+		}
 		if (!append) {
 			const lq = new URLSearchParams(qs);
 			lq.delete('at');   // (only for this answer's start)
@@ -347,8 +353,39 @@
 	const LAST_KEY = 'fundus.app.last';
 
 	function lastKey() {
-		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode()]);
+		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode(), abl() ? abl().params(f.q) : {}]);
 	}
+
+	/*
+	 * The browsing view of the filing (1.2.7.12, Jo): "Filing ›" in the line above the list, the binders and
+	 * tabs as cards above it, the way back by "←" (js/collect.js: FundusAblage, the same on the Fundus page).
+	 */
+	function abl() {
+		if (!st.abl && window.FundusAblage && $('fa-ablage')) {
+			st.abl = window.FundusAblage({
+				tr,
+				get: (u) => api(u),
+				box: $('fa-ablage'),
+				searching: () => f.q !== '',
+				redrawLine: () => renderChips(),
+				relabel: () => {
+					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
+				},
+				onChange: () => {
+					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
+					const lb = listBox();
+					if (lb) {
+						lb.scrollTop = 0;
+					}
+					window.scrollTo(0, 0);
+					search(false);
+				},
+			});
+		}
+		return st.abl || null;
+	}
+	// a card's place label: into the filing there (1.2.7.12)
+	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
 
 	/** On opening: the results of last time right away (fresh ones replace them shortly). */
 	function showLast() {
@@ -498,7 +535,11 @@
 			listCtl.check();   // the next part loads by itself near the end (1.1.0.82)
 		}
 		if (data.total === 0) {
-			renderEmpty(tr('No matches.'));
+			if (st.abl && st.abl.active() && f.q === '') {
+				$('fa-results').textContent = '';   // the filing: its cards say what is there
+			} else {
+				renderEmpty(tr('No matches.'));
+			}
 		}
 		renderChips();
 		renderSheet();

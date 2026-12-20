@@ -221,47 +221,58 @@
 				return '…/' + (two.length <= 40 ? two : parts[parts.length - 1]);   // long names: the last folder only
 			},
 			/**
-			 * Puts the label at the start of the hit's line (meta): type · place · sender – the admin's names where
-			 * given (doctypeName); nothing for an entry without type and place. A tap on it opens the
-			 * properties dialog (1.2.6.55, window.FundusPropsOpen); a change there redraws it and the card's heading.
+			 * Puts type and place at the start of the hit's line (meta): "Rechnung · Apple" as plain text, the place
+			 * in the user's filing binders as the small gold label – a tap on it opens the filing there (1.2.7.12,
+			 * Jo: the label jumps into the filing; the properties now by a long press on the card, "…" or a right
+			 * click). Nothing for an entry without type and place. A change in the properties redraws it.
 			 */
 			mark(meta, h, tr) {
 				const draw = () => {
-					const old = meta.querySelector(':scope > .fx-doctype');
-					if (old) {
+					meta.querySelectorAll(':scope > .fx-doctype, :scope > .fx-doctype-text').forEach((old) => {
 						if (old.nextSibling && old.nextSibling.nodeType === 3) {
 							old.nextSibling.remove();
 						}
 						old.remove();
-					}
+					});
 					const type = h && h.doctype ? (h.doctypeName || (LABELS[h.doctype] ? tr(LABELS[h.doctype]) : '')) : '';
-					// the place in the user's filing binders (1.2.7.1; the areas gone 1.2.7.4): "Fahrzeuge › B-VF533 +1"
+					// the place in the user's filing binders (1.2.7.1): "Fahrzeuge › B-VF533 +1"
 					const place = h && h.places && h.places.length ? h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : '') : '';
+					const text = [type, h && h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
 					if (!type && !place) {
 						return;
 					}
-					const b = document.createElement('span');
-					b.className = 'fx-ocr-badge fx-doctype';
-					b.textContent = [type, place, h.sender && !h.mail ? h.sender : ''].filter(Boolean).join(' · ');
-					if (window.FundusPropsOpen) {
-						b.classList.add('fx-doctype-tap');
-						b.setAttribute('role', 'button');
-						b.tabIndex = 0;
-						b.title = tr('Type, filing, sender, subject and tags');
-						const go = (e) => {
-							e.preventDefault();
-							e.stopPropagation();
-							window.FundusPropsOpen(h);
-						};
-						b.addEventListener('click', go);
-						b.addEventListener('keydown', (e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								go(e);
-							}
-						});
+					if (place) {
+						const b = document.createElement('span');
+						b.className = 'fx-ocr-badge fx-doctype';
+						b.textContent = place;
+						if (window.FundusAblageGo) {
+							b.classList.add('fx-doctype-tap');
+							b.setAttribute('role', 'button');
+							b.tabIndex = 0;
+							b.title = h.places.length > 1 ? tr('Open in the filing – {n} places', { n: h.places.length }) : tr('Open in the filing');
+							const go = (e) => {
+								e.preventDefault();
+								e.stopPropagation();
+								window.FundusAblageGo(h.places, b);
+							};
+							b.addEventListener('click', go);
+							b.addEventListener('pointerdown', (e) => e.stopPropagation());   // no long press of the card, no swipe
+							b.addEventListener('keydown', (e) => {
+								if (e.key === 'Enter' || e.key === ' ') {
+									go(e);
+								}
+							});
+						}
+						meta.insertBefore(document.createTextNode(' '), meta.firstChild);
+						meta.insertBefore(b, meta.firstChild);
 					}
-					meta.insertBefore(document.createTextNode(' '), meta.firstChild);
-					meta.insertBefore(b, meta.firstChild);
+					if (text) {
+						const t = document.createElement('span');
+						t.className = 'fx-doctype-text';
+						t.textContent = text + (place ? '' : ' ·');
+						meta.insertBefore(document.createTextNode(' '), meta.firstChild);
+						meta.insertBefore(t, meta.firstChild);
+					}
 				};
 				draw();
 				if (h && h.fileId) {

@@ -323,3 +323,52 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 
 /* no template for the filing binders yet (1.2.7.4): the hint with its link */
 .fundus-filing a { color: inherit; text-decoration: underline; }
+
+/* the browsing view of the filing (1.2.7.12): the line above the list, the cards of binders and tabs */
+#fundus .fx-abl-line { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: nowrap; }
+#fundus .fx-abl-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 8px; min-height: 0; font: inherit; font-size: 13px;
+	line-height: 1.3; border: 1px solid var(--fa-gold, #a08a3c); border-radius: 8px; background: transparent; color: var(--fa-gold, #a08a3c); cursor: pointer; }
+#fundus .fx-abl-tag:hover { background: rgba(160, 138, 60, .12); }
+#fundus .fx-abl-counttext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fundus .fx-abl-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin: 0; padding: 0; min-height: 0;
+	border: 0; border-radius: 9px; background: rgba(160, 138, 60, .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
+#fundus .fx-abl-crumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; white-space: nowrap; }
+#fundus .fx-abl-crumb > * { flex: none; }
+#fundus .fx-abl-crumb > .fx-abl-here { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fa-gold, #a08a3c); }   /* the place itself: cut at its end when needed */
+#fundus .fx-abl-sep { opacity: .6; }
+#fundus .fx-abl-step { display: inline; margin: 0; padding: 0; min-height: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+#fundus .fx-abl-step:hover { text-decoration: underline; }
+#fundus .fx-abl-here { font-weight: 600; cursor: default; }
+#fundus .fx-abl-here:hover { text-decoration: none; }
+#fundus .fx-abl-total { color: var(--fa-muted, #777); }
+#fundus .fx-abl-nodes { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+#fundus .fx-abl-node { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; min-height: 52px; border: 1px solid var(--fa-line, var(--color-border, #e4e2dc));
+	border-radius: 14px; background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); font: inherit; font-size: 16px;
+	text-align: left; cursor: pointer; }
+#fundus .fx-abl-node:hover { border-color: var(--fa-gold, #a08a3c); }
+#fundus .fx-abl-ic { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(160, 138, 60, .16);
+	color: var(--fa-gold, #a08a3c); }
+#fundus .fx-abl-inbox .fx-abl-ic { background: rgba(194, 137, 0, .2); }
+#fundus .fx-abl-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fundus .fx-abl-count { flex: none; color: var(--fa-muted, #777); font-size: 14px; }
+#fundus .fx-abl-sec { margin: 4px 2px 8px; color: var(--fa-muted, #777); font-size: 13px; }
+#fundus .fx-abl-note { margin: 8px 2px; color: var(--fa-muted, #777); }
+.fx-abl-pick { position: fixed; z-index: 10001; display: flex; flex-direction: column; min-width: 200px; max-width: min(90vw, 420px); padding: 6px; border-radius: 12px;
+	background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
+.fx-abl-pick button { margin: 0; padding: 10px 12px; min-height: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fx-abl-pick button:hover { background: rgba(160, 138, 60, .14); }
+/* type and sender before the place label: plain text (1.2.7.12) */
+#fundus .fx-doctype-text { font-weight: 600; }
+/* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */
+#fundus .fx-acts-on { position: relative; }
+#fundus .fx-acts { position: absolute; top: 8px; right: 58px;   /* left of the fixed page buttons beside the list */ z-index: 3; display: none; gap: 4px; }
+#fundus .fx-acts-on:hover > .fx-acts, #fundus .fx-acts-on:focus-within > .fx-acts { display: flex; }
+#fundus .fx-swipe-open > .fx-acts, #fundus .fx-swiping > .fx-acts { display: none !important; }
+#fundus .fx-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; min-height: 0; border-radius: 8px;
+	border: 1px solid var(--fa-line, var(--color-border, #ddd)); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-muted, #666); cursor: pointer; }
+#fundus .fx-act:hover { color: var(--fa-ink, var(--color-main-text, #222)); border-color: var(--fa-gold, #a08a3c); }
+#fundus .fx-act-trash:hover { color: #a3261b; border-color: #a3261b; }
+#fundus .fx-act-spam:hover { color: #b45309; border-color: #b45309; }
+#fundus .fx-act svg { width: 18px; height: 18px; }
+/* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
+body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-line { padding-right: 54px; box-sizing: border-box; }

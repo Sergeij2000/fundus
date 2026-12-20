@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.11';
+	const VERSION = '1.2.7.12';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1205,6 +1205,12 @@
 			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
 			children: f.q === '' && f.folder !== '' ? '1' : '',
 		});
+		// the node of the browsing view (1.2.7.12): its documents, or searched in it
+		const ap = abl() ? abl().params(f.q) : {};
+		Object.keys(ap).forEach((k) => qs.set(k, ap[k]));
+		if (!append && st.abl) {
+			st.abl.redraw();   // its cards only without a search term
+		}
 		if (!append) {
 			const lq = new URLSearchParams(qs);
 			lq.delete('at');   // (only for this answer's start)
@@ -1366,8 +1372,39 @@
 	const LAST_KEY = 'fundus.app.last';
 
 	function lastKey() {
-		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode()]);
+		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode(), abl() ? abl().params(f.q) : {}]);
 	}
+
+	/*
+	 * The browsing view of the filing (1.2.7.12, Jo): "Filing ›" in the line above the list, the binders and
+	 * tabs as cards above it, the way back by "←" (js/collect.js: FundusAblage, the same on the Fundus page).
+	 */
+	function abl() {
+		if (!st.abl && window.FundusAblage && $('fa-ablage')) {
+			st.abl = window.FundusAblage({
+				tr,
+				get: (u) => api(u),
+				box: $('fa-ablage'),
+				searching: () => f.q !== '',
+				redrawLine: () => renderChips(),
+				relabel: () => {
+					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
+				},
+				onChange: () => {
+					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
+					const lb = listBox();
+					if (lb) {
+						lb.scrollTop = 0;
+					}
+					window.scrollTo(0, 0);
+					search(false);
+				},
+			});
+		}
+		return st.abl || null;
+	}
+	// a card's place label: into the filing there (1.2.7.12)
+	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
 
 	/** On opening: the results of last time right away (fresh ones replace them shortly). */
 	function showLast() {
@@ -1517,7 +1554,11 @@
 			listCtl.check();   // the next part loads by itself near the end (1.1.0.82)
 		}
 		if (data.total === 0) {
-			renderEmpty(tr('No matches.'));
+			if (st.abl && st.abl.active() && f.q === '') {
+				$('fa-results').textContent = '';   // the filing: its cards say what is there
+			} else {
+				renderEmpty(tr('No matches.'));
+			}
 		}
 		renderChips();
 		renderSheet();
@@ -1998,8 +2039,14 @@
 		li.appendChild(b);
 		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		let swipe = null;
 		if (window.FundusSwipe && D.uid && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+			swipe = window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+		}
+		// the properties by a long press, "…" or a right click; with a mouse also bin and spam as buttons (1.2.7.12)
+		if (window.FundusCardActs) {
+			const props = h.fileId > 0 && h.type !== 'folder' && h.type !== 'album' ? () => window.FundusPropsOpen && window.FundusPropsOpen(h) : null;
+			window.FundusCardActs(li, b, { props, swipe, tr });
 		}
 		// "Not read": a mail read or being read keeps its grey and its lock when the list is drawn anew (1.2.4.47)
 		if (h.mail && unreadMails() && (readOut.has(Number(h.fileId)) || (viewer.hit && Number(viewer.hit.fileId) === Number(h.fileId) && !$('fa-viewer').hidden))) {
@@ -6122,7 +6169,8 @@
 				$('fa-toast').dataset.timing = '1';
 			}
 		});
-		box.appendChild(count);
+		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
+		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
 		if (album() && st.albumFavs) {
 			// the opened album's star (1.1.1.36): all its songs favourites, or none – as on the page
 			box.appendChild(window.FundusFav.albumButton(f.album, st.albumFavs.ids, st.albumFavs, tr, 'fa-albumpin'));

@@ -306,8 +306,14 @@
 		li.appendChild(b);
 		// A clip: drag the row to the left (finger or mouse) to delete it, after asking
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		let swipe = null;
 		if (window.FundusSwipe && D.uid && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+			swipe = window.FundusSwipe(li, b, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+		}
+		// the properties by a long press, "…" or a right click; with a mouse also bin and spam as buttons (1.2.7.12)
+		if (window.FundusCardActs) {
+			const props = h.fileId > 0 && h.type !== 'folder' && h.type !== 'album' ? () => window.FundusPropsOpen && window.FundusPropsOpen(h) : null;
+			window.FundusCardActs(li, b, { props, swipe, tr });
 		}
 		// "Not read": a mail read or being read keeps its grey and its lock when the list is drawn anew (1.2.4.47)
 		if (h.mail && unreadMails() && (readOut.has(Number(h.fileId)) || (viewer.hit && Number(viewer.hit.fileId) === Number(h.fileId) && !$('fa-viewer').hidden))) {

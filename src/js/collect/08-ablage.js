@@ -1,0 +1,278 @@
+//@@ collect.js – the browsing view of the filing, shared by the app and the Fundus page (1.2.7.12)
+/*
+ * Browsing the filing like a Leitz binder (1.2.7.12, Jo): the line above the list ("2.000+ entries · newest
+ * first") gets a small "Filing ›" in front; a tap shows the binders and the inbox as cards above the list.
+ * Inside a binder the line becomes the way there ("Filing › Vehicles › B-VF533", each part a step back) with a
+ * "←" in front: a tap one step up, a long press to the top of the filing, at the top back to the ordinary list.
+ * The list shows what lies in the node itself (in none of its tabs); something searched is searched in the node
+ * with all its tabs. The filter chips stay the filter's own (Jo: no mixing).
+ *   FundusAblage({ tr, get(url) → Promise(json), box, onChange(), relabel(), redrawLine(), searching() }) → controller:
+ *     active(), atTop(), params(q) → { binder, loose } for /api/search, line(countEl, totalText) → the line,
+ *     openId(id), go(places, anchorEl), placeholder(text), refresh()
+ */
+(function () {
+	'use strict';
+
+	const ICON = {
+		folders: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 21h12a2 2 0 0 0 2-2v-8"/></svg>',
+		folder: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+		tab: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
+		inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>',
+		back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+	};
+	const INBOX = 'inbox';   // the inbox as a step of the way
+
+	window.FundusAblage = function (o) {
+		const tr = o.tr;
+		const box = o.box;
+		let way = null;      // null: the ordinary list; []: the top of the filing; else [{id, name}] down to the node
+		let view = null;     // the answer of /api/binders/browse for where we are
+		let seq = 0;
+		let longAt = 0;      // when "←" was held last
+		const el = (tag, cls, text) => {
+			const n = document.createElement(tag);
+			if (cls) {
+				n.className = cls;
+			}
+			if (text !== undefined) {
+				n.textContent = text;
+			}
+			return n;
+		};
+		const here = () => (way && way.length ? way[way.length - 1] : null);
+
+		/** Where we are changed: its tabs from the server, then the host searches anew. */
+		async function go(next) {
+			way = next;
+			view = null;
+			draw();
+			o.onChange();
+			if (way === null) {
+				return;
+			}
+			const mine = ++seq;
+			const h = here();
+			if (h && h.id === INBOX) {
+				view = { path: [], kids: [], count: 0, loose: 0, inbox: null };
+				draw();
+				return;
+			}
+			try {
+				const r = await o.get('/api/binders/browse?id=' + (h ? h.id : 0));
+				if (mine !== seq) {
+					return;
+				}
+				view = r;
+				if (h && Array.isArray(r.path) && r.path.length) {
+					way = r.path.map((p) => ({ id: p.id, name: p.name }));   // the names as they are now
+				}
+				draw();
+				if (o.redrawLine) {
+					o.redrawLine();
+				}
+				if (o.relabel) {
+					o.relabel();   // the search field's hint with the real name
+				}
+			} catch (e) {
+				view = { path: [], kids: [], count: 0, loose: 0, inbox: null, error: true };
+				draw();
+			}
+		}
+
+		/** The cards above the list: the inbox and the binders at the top, a node's tabs inside it. */
+		function draw() {
+			box.textContent = '';
+			box.hidden = way === null || (o.searching && o.searching());
+			if (way === null || !view) {
+				return;
+			}
+			const list = el('ul', 'fx-abl-nodes');
+			const card = (icon, name, n, onTap, cls) => {
+				const li = el('li');
+				const b = el('button', 'fx-abl-node' + (cls ? ' ' + cls : ''));
+				b.type = 'button';
+				const ic = el('span', 'fx-abl-ic');
+				ic.innerHTML = ICON[icon];
+				const nm = el('span', 'fx-abl-name', name);
+				const cnt = el('span', 'fx-abl-count', Number(n || 0).toLocaleString());
+				b.append(ic, nm, cnt);
+				b.addEventListener('click', onTap);
+				li.appendChild(b);
+				list.appendChild(li);
+			};
+			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
+				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox');
+			}
+			(view.kids || []).forEach((k) => card(way.length ? 'tab' : 'folder', k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }]))));
+			if (list.children.length) {
+				box.appendChild(list);
+			} else if (!way.length) {
+				box.appendChild(el('p', 'fx-abl-note', tr('No filing binders yet – set them up in the personal settings of Fundus.')));
+			}
+			if (way.length && here().id !== INBOX && (view.kids || []).length) {
+				// what follows: the documents of the node itself
+				box.appendChild(el('p', 'fx-abl-sec', tr('Only in “{name}” · {n}', { name: here().name, n: Number(view.loose || 0).toLocaleString() })));
+			}
+		}
+
+		const ctl = {
+			active: () => way !== null,
+			atTop: () => way !== null && way.length === 0,
+			/** The search's extra parameters: the node, and "only what lies in it itself" when nothing is searched. */
+			params(q) {
+				if (way === null) {
+					return {};
+				}
+				const h = here();
+				if (!h) {
+					return q ? {} : { binder: '#0' };   // the top: no documents of its own; searched: everywhere
+				}
+				if (h.id === INBOX) {
+					return { binder: 'eingang' };
+				}
+				return q ? { binder: '#' + h.id } : { binder: '#' + h.id, loose: '1' };
+			},
+			placeholder(text) {
+				const h = here();
+				return h ? tr('Search in “{name}” …', { name: h.name }) : text;
+			},
+			/** The line above the list: "Filing ›" in front of the count, or "←" and the way. */
+			line(countEl, total) {
+				const wrap = el('span', 'fx-abl-line');
+				if (way === null) {
+					const tag = el('button', 'fx-abl-tag');
+					tag.type = 'button';
+					tag.innerHTML = ICON.folders;
+					tag.appendChild(el('span', '', tr('Filing') + ' ›'));
+					tag.title = tr('Browse the filing binders');
+					tag.addEventListener('click', (e) => {
+						e.stopPropagation();
+						go([]);
+					});
+					countEl.classList.add('fx-abl-counttext');
+					wrap.append(tag, countEl);
+					return wrap;
+				}
+				const back = el('button', 'fx-abl-back');
+				back.type = 'button';
+				back.innerHTML = ICON.back;
+				back.title = tr('Back one step – long press: to the top of the filing');
+				back.setAttribute('aria-label', back.title);
+				if (window.FundusLongPress) {
+					window.FundusLongPress(back, () => {
+						longAt = Date.now();
+						go(way.length ? [] : null);
+					});   // before the tap (its click guard first)
+				}
+				back.addEventListener('click', () => {
+					// the line is drawn anew after a long press: the finger let go over the new "←" – not a tap
+					if (Date.now() - longAt < 900) {
+						return;
+					}
+					go(way.length ? way.slice(0, -1) : null);
+				});
+				const crumb = el('span', 'fx-abl-crumb');
+				const step = (label, next, last) => {
+					const b = el('button', 'fx-abl-step' + (last ? ' fx-abl-here' : ''), label);
+					b.type = 'button';
+					b.addEventListener('click', () => {
+						if (!last) {
+							go(next);
+						}
+					});
+					return b;
+				};
+				// every step with the separator in front of it, so the front ones can be dropped as a whole
+				const parts = [{ way: [], node: step(tr('Filing'), [], !way.length) }];
+				way.forEach((w, i) => parts.push({ way: way.slice(0, i + 1), node: step(w.name, way.slice(0, i + 1), i === way.length - 1) }));
+				parts.forEach((pt, i) => {
+					if (i) {
+						crumb.appendChild(el('span', 'fx-abl-sep', '›'));
+					}
+					crumb.appendChild(pt.node);
+				});
+				if (way.length && total) {
+					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
+				}
+				wrap.append(back, crumb);
+				// too long: the front steps give way to one "…" (a tap goes there), the last one is cut at its end
+				const fit = () => {
+					if (!crumb.isConnected) {
+						window.removeEventListener('resize', fit);
+						return;
+					}
+					let dots = crumb.querySelector('.fx-abl-dots');
+					while (crumb.scrollWidth > crumb.clientWidth + 1 && parts.length > 1) {
+						const gone = parts.shift();
+						const sep = gone.node.nextSibling;
+						gone.node.remove();
+						if (sep && sep.classList.contains('fx-abl-sep')) {
+							sep.remove();
+						}
+						if (dots) {
+							dots.nextSibling.remove();   // its separator
+							dots.remove();
+						}
+						dots = step('…', gone.way, false);
+						dots.classList.add('fx-abl-dots');
+						dots.title = [tr('Filing')].concat(gone.way.map((w) => w.name)).join(' › ');
+						crumb.insertBefore(el('span', 'fx-abl-sep', '›'), crumb.firstChild);
+						crumb.insertBefore(dots, crumb.firstChild);
+					}
+				};
+				requestAnimationFrame(fit);
+				window.addEventListener('resize', fit);
+				return wrap;
+			},
+			/** A card's place: open that node; several: a small choice first. */
+			go(places, anchor) {
+				if (!places || !places.length) {
+					return;
+				}
+				if (places.length === 1) {
+					ctl.openId(places[0].id, places[0].path);
+					return;
+				}
+				const old = document.querySelector('.fx-abl-pick');
+				if (old) {
+					old.remove();
+				}
+				const menu = el('div', 'fx-abl-pick');
+				menu.setAttribute('role', 'menu');
+				places.forEach((p) => {
+					const b = el('button', '', p.path);
+					b.type = 'button';
+					b.setAttribute('role', 'menuitem');
+					b.addEventListener('click', (e) => {
+						e.stopPropagation();
+						menu.remove();
+						ctl.openId(p.id, p.path);
+					});
+					menu.appendChild(b);
+				});
+				document.body.appendChild(menu);
+				const r = anchor.getBoundingClientRect();
+				menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+				menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+				const away = (e) => {
+					if (!menu.contains(e.target)) {
+						menu.remove();
+						document.removeEventListener('pointerdown', away, true);
+					}
+				};
+				setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+			},
+			/** Open a node by its number: its way comes from the server. */
+			openId(id, path) {
+				go([{ id, name: path ? String(path).split(' › ').pop() : '…' }]);
+			},
+			refresh() {
+				if (way !== null) {
+					go(way);
+				}
+			},
+			redraw: draw,
+		};
+		return ctl;
+	};
+}());

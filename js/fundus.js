@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.11';
+	const VERSION = '1.2.7.12';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -353,6 +353,50 @@
 		step(0);
 	}
 
+	/*
+	 * The browsing view of the filing (1.2.7.12, Jo): "Filing ›" in front of the count, the binders and tabs as
+	 * cards above the list, "←" and the way back – the same as in the app (js/collect.js: FundusAblage).
+	 */
+	let ablCtl = null;
+	function abl() {
+		if (!ablCtl && window.FundusAblage && document.getElementById('fundus-ablage')) {
+			ablCtl = window.FundusAblage({
+				tr,
+				get: (u) => api(u),
+				box: document.getElementById('fundus-ablage'),
+				searching: () => el.q.value.trim() !== '',
+				redrawLine: () => ablLine(ablTotal),
+				relabel: () => {
+					el.q.placeholder = ablCtl.placeholder(el.q.dataset.ph || (el.q.dataset.ph = el.q.placeholder));
+				},
+				onChange: () => {
+					el.q.placeholder = ablCtl.placeholder(el.q.dataset.ph || (el.q.dataset.ph = el.q.placeholder));
+					search(false);
+				},
+			});
+		}
+		return ablCtl;
+	}
+	let ablTotal = '';
+	/** The count line with "Filing ›" in front, or "←" and the way (its text kept inside). */
+	function ablLine(total) {
+		ablTotal = total;
+		if (!abl() || albumOpen()) {
+			return;
+		}
+		const old = el.count.querySelector(':scope > .fx-abl-line');
+		const txt = old ? old.querySelector('.fx-abl-counttext') || document.createElement('span') : document.createElement('span');
+		if (!old) {
+			while (el.count.firstChild) {
+				txt.appendChild(el.count.firstChild);
+			}
+		}
+		el.count.textContent = '';
+		el.count.appendChild(abl().line(txt, total));
+	}
+	// a card's place label: into the filing there (1.2.7.12)
+	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
+
 	async function search(append, quiet) {
 		const p = params();
 		saveToUrl(p);
@@ -365,7 +409,11 @@
 			state.offset = 0;
 		}
 		const seq = ++state.seq;
-		const ask = (offset, limit) => api('/api/search?' + new URLSearchParams(Object.assign({}, p, { offset, limit })).toString());
+		const ap = abl() ? abl().params(p.q) : {};   // the node of the browsing view (1.2.7.12)
+		if (!append && ablCtl) {
+			ablCtl.redraw();
+		}
+		const ask = (offset, limit) => api('/api/search?' + new URLSearchParams(Object.assign({}, p, ap, { offset, limit })).toString());
 		let data;
 		try {
 			data = await ask(state.offset, Math.min(100, want));
@@ -465,6 +513,7 @@
 			ov.textContent = ' · ' + ovText;
 			el.count.appendChild(ov);
 		}
+		ablLine(fmtN(data.total) + (data.more ? '+' : ''));
 		if (!append) {
 			showTypeCounts(data.typeCounts);
 		}
@@ -1593,8 +1642,14 @@
 		li.appendChild(a);
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		let swipe = null;
 		if (window.FundusSwipe && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+			swipe = window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+		}
+		// the properties by a long press, "…" or a right click; with a mouse also bin and spam as buttons (1.2.7.12)
+		if (window.FundusCardActs) {
+			const props = h.fileId > 0 && h.type !== 'folder' && h.type !== 'album' ? () => window.FundusPropsOpen && window.FundusPropsOpen(h) : null;
+			window.FundusCardActs(li, a, { props, swipe, tr });
 		}
 		return li;
 	}

@@ -207,6 +207,7 @@ $l = $_['l10n'] ?? $l;
 			<span id="fundus-album-name" class="fundus-album-name"></span>
 		</div>
 		<div id="fundus-count" class="fundus-count" aria-live="polite"></div>
+		<div id="fundus-ablage" class="fx-abl" hidden></div>
 		<ul id="fundus-results" class="fundus-results"></ul>
 		<div class="fundus-more-row"><button id="fundus-more" type="button" class="fundus-btn" hidden><?php p($l->t('Show more')); ?></button></div>
 		<footer class="fundus-foot">

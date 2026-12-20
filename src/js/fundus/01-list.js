@@ -671,8 +671,14 @@
 		li.appendChild(a);
 		// A clip: drag the row to the left (mouse or finger) to delete it, after asking (as in the app)
 		// a mail too, when the user allows it in the personal settings (1.1.2.23): into the mail server's trash
+		let swipe = null;
 		if (window.FundusSwipe && window.FundusMail.deletable(h)) {
-			window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+			swipe = window.FundusSwipe(li, a, window.FundusMail.swipeOpts(h, tr, () => deleteClip(h), () => deleteClip(Object.assign({}, h, { toSpam: true })), folderEmpty));
+		}
+		// the properties by a long press, "…" or a right click; with a mouse also bin and spam as buttons (1.2.7.12)
+		if (window.FundusCardActs) {
+			const props = h.fileId > 0 && h.type !== 'folder' && h.type !== 'album' ? () => window.FundusPropsOpen && window.FundusPropsOpen(h) : null;
+			window.FundusCardActs(li, a, { props, swipe, tr });
 		}
 		return li;
 	}

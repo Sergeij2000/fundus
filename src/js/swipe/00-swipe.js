@@ -468,6 +468,87 @@
 			});
 			yes.focus();
 		}
+		// the same questions from the small buttons of a card on the Mac (1.2.7.12): next to the button pressed
+		return {
+			trash: L ? (btnEl) => ask(btnEl, opts.ask, opts.label, opts.onDelete, false) : null,
+			spam: R ? (btnEl) => ask(btnEl, R.ask, R.label, R.onAction, true) : null,
+			labels: { trash: opts.label, spam: R ? R.label : '' },
+		};
+	};
+
+	/*
+	 * A card's actions without swiping (1.2.7.12, Jo): with a mouse, small buttons at the card's right edge while
+	 * the pointer is over it – the spam shield (mails), the bin (what may be swiped away) and "…" for the
+	 * properties; a right click opens the properties too. With a finger, a long press on the card opens them (the
+	 * one long-press rule: FundusLongPress). The swipe stays as it is.
+	 *   FundusCardActs(li, row, { props: fn | null, swipe: FundusSwipe's answer | null, tr })
+	 */
+	const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+	const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+	window.FundusCardActs = function (li, row, o) {
+		const tr = o.tr || ((x) => x);
+		let lastProps = 0;
+		const props = () => {
+			if (!o.props || Date.now() - lastProps < 1000) {
+				return;   // a long press and the browser's own menu event of the same press: once
+			}
+			lastProps = Date.now();
+			o.props();
+		};
+		if (o.props) {
+			if (window.FundusLongPress) {
+				window.FundusLongPress(row, props, { skip: (e) => {
+					if (e.pointerType === 'mouse' || e.target.closest('.fx-doctype-tap, .fx-acts, input, select, textarea')) {
+						return true;
+					}
+					const l = e.target.closest('a[href]');
+					return !!l && l !== row;   // a link inside the card, not the card itself
+				} });
+			}
+			row.addEventListener('contextmenu', (e) => {
+				// links inside the card keep the browser's menu; the card itself may be a link (the Fundus page)
+				const own = e.target.closest('a[href], input, textarea');
+				if (own && own !== row) {
+					return;
+				}
+				e.preventDefault();
+				props();
+			});
+		}
+		if (!fine) {
+			return;
+		}
+		const box = document.createElement('span');
+		box.className = 'fx-acts';
+		const btn = (cls, title, svg, run) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fx-act ' + cls;
+			b.title = title;
+			b.setAttribute('aria-label', title);
+			b.innerHTML = svg;
+			b.addEventListener('pointerdown', (e) => e.stopPropagation());   // no swipe, no long press
+			b.addEventListener('click', (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				run(b);
+			});
+			box.appendChild(b);
+		};
+		const sw = o.swipe;
+		if (sw && sw.spam) {
+			btn('fx-act-spam', sw.labels.spam || tr('Spam'), SHIELD, sw.spam);
+		}
+		if (sw && sw.trash) {
+			btn('fx-act-trash', sw.labels.trash || tr('Delete'), BIN, sw.trash);
+		}
+		if (o.props) {
+			btn('fx-act-more', tr('Properties'), DOTS, () => props());
+		}
+		if (box.children.length) {
+			li.classList.add('fx-acts-on');
+			li.appendChild(box);
+		}
 	};
 })();
 
