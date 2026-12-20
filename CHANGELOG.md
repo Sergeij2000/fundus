@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.25 — 2026-12-20
+
+- AI for the filing: the folder a file lies in as a sure cue (Jo: "what comes from /Arbeit/Development surely belongs to software development"). Each sampled paper already went with its folder; the AI was told to avoid work and project folders, though. Now it is told to prefer a folder whose name tells its subject – the deepest one that holds only this subject – to words; only general collecting folders ('/', '/Documents', '/Scans', '/Downloads', '/Arbeit' as a whole, a mail inbox) stay out. Folders the admin keeps from the AI are never sent, as before. Folder proposals are tried out on all documents like any other rule.
+
 ## 1.2.7.24 — 2026-12-20
 
 - AI results: "Criteria that decide", folded, in each row's details (Jo) – for a document type its fixed built-in patterns and its words, for a binder or tab its words and numbers, senders, folders, "only these document types" and "not what already lies in" – each as it will be with the proposal: new ones green, gone ones struck out red. A short line says how they decide (where Fundus looks, when a type is chosen; one of words/senders/folders is enough; a tab also has to fit its binder).
