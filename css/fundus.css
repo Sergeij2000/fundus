@@ -1785,6 +1785,8 @@ span.fx-mail-pill { cursor: default; }
 
 /* The mail head folds (1.1.5.2, Jo): subject with an arrow; folded only a short line (sender · date) */
 .fx-mail-top { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+/* the paging arrows over the mail's top right: its head's fold arrow keeps clear of them (1.2.7.56, Jo) */
+#fundus-mail:has(.fx-totop:not([hidden])) .fx-mail-top { padding-right: 52px; }
 .fx-mail-top .fx-mail-subject { flex: 1; min-width: 0; }
 .fx-mail-fold { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; margin: -3px -6px 0 0; padding: 0;
 	border: 0; border-radius: 8px; background: transparent; color: inherit; opacity: .6; cursor: pointer; box-shadow: none; }

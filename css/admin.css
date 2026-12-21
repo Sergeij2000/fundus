@@ -441,16 +441,19 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 .fundus-bd-auto-row select:disabled { opacity: .45; }
 .fundus-bd-fold[hidden] { display: none !important; }
 
-/* buttons that look like buttons on the toned ground, also without the mouse over them (1.2.7.55, Jo) – both pages */
-#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) {
+/* buttons that look like buttons on the toned ground, also without the mouse over them (1.2.7.55, Jo) – both pages.
+   One rule for everything that is a button: <button>, links styled as one (a.button, e.g. "Vorlage exportieren"),
+   input buttons (1.2.7.56, Jo: "Vorlage exportieren" had been left out – one door). Not: the main action (.primary),
+   the small arrow and picker buttons inside a field or a row, the fold heading. */
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) {
 	background: #fffdf6; border: 1px solid #cdbf94 !important; }
-#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(:disabled):hover {
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(:disabled):hover {
 	background: #fff8e4; border-color: #a08a3c !important; }
 @media (prefers-color-scheme: dark) {
 	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-	#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
 }
 body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-body[data-themes*="dark"] #fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
 body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
-body[data-themes*="light"] #fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #fffdf6; border-color: #cdbf94 !important; }
+body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #fffdf6; border-color: #cdbf94 !important; }
