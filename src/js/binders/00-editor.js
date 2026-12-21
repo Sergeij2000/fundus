@@ -726,6 +726,11 @@
 				twist.addEventListener('click', () => {
 					if (unfold.has(n.id)) {
 						unfold.delete(n.id);
+						// folded: its rules and those of everything below it shut too (1.2.7.72, Jo)
+						below(n.id).forEach((x) => open.delete(x));
+						if (multiOpen && below(n.id).includes(Number(multiOpen.split(':')[0]))) {
+							multiOpen = '';
+						}
 					} else {
 						unfold.add(n.id);
 					}
@@ -972,6 +977,8 @@
 				shut.disabled = !withKids.some((n) => unfold.has(n.id));
 				shut.addEventListener('click', () => {
 					unfold.clear();
+					open.clear();   // every rules box shut with it (1.2.7.72)
+					multiOpen = '';
 					keepUnfold();
 					draw();
 				});

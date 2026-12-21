@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.72 — 2026-12-21
+- Filing tree: folding a binder or tab shuts its open rules box and those below it; "Fold all" shuts every rules box (Jo).
+
 ## 1.2.7.71 — 2026-12-21
 - Filing: importing a filing (and taking over the proposal) is answered at once – the tree right away, "…" for the numbers and "Counting the documents …" below it; the numbers come with a second question (Jo: the import hung). While another request is still working the filing out, the page no longer shows 0 everywhere: it says it is counting, how far the server got (n of m binders and tabs), and asks again until the numbers are there.
 
