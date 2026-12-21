@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.79 — 2026-12-21
+- Insta360 video the 360° viewer cannot open: no more player that only turns – the reason, "Open in Nextcloud" and "Try again" (Jo). A photo is still shown as it is.
+
 ## 1.2.7.78 — 2026-12-21
 - Insta360: when the 360° viewer cannot open a file (Jo: a .insv showed Nextcloud's "Internal server error" page in the window), Fundus asks first and says so in its own words – the app shows the file as an ordinary picture or video, the page offers it in Nextcloud.
 

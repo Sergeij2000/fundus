@@ -479,13 +479,14 @@
 					return;
 				}
 				spinOff();
-				no360.add(h.fileId);
-				toast(tr('The 360° viewer could not open this file (error {n}) – shown as an ordinary file.', { n: e.message || '?' }), 6000);
-				const m = showMode(h);
-				if (m) {
-					openViewer(h, m, true);
+				// a photo can be shown as it is; an Insta360 video cannot be played by the browser (1.2.7.79, Jo: a
+				// player that only turned) – said, with the way into Nextcloud and "Try again"
+				if (showMode(h) === 'image') {
+					no360.add(h.fileId);
+					toast(tr('The 360° viewer could not open this file (error {n}) – shown as an ordinary file.', { n: e.message || '?' }), 6000);
+					openViewer(h, 'image', true);
 				} else {
-					fail(tr('The 360° viewer could not open this file (error {n}).', { n: e.message || '?' }));
+					fail(tr('The 360° viewer could not open this file (error {n}).', { n: e.message || '?' }), () => openViewer(h, '360', true));
 				}
 			});
 		} else if (mode === 'office') {
