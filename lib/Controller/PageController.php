@@ -452,13 +452,25 @@ class PageController extends Controller {
 		Util::addHeader('meta', ['name' => 'apple-mobile-web-app-title', 'content' => 'Fundus']);
 	}
 
-	/** Whether the 360° viewer app (insta360viewer) is on for the user signed in: then .insp/.insv open in it. */
+	/**
+	 * Whether a 360° viewer app is on for the user signed in: then .insp/.insv open in it. Found by its id
+	 * (1.2.7.73, Jo: the .insp still opened in Fundus' viewer – the id need not be "insta360viewer" exactly):
+	 * any enabled app whose id names 360 or insta.
+	 */
 	private function has360(): bool {
 		try {
 			$user = $this->userSession->getUser();
-			return $user !== null && $this->appManager->isEnabledForUser('insta360viewer', $user);
+			if ($user === null) {
+				return false;
+			}
+			foreach ($this->appManager->getEnabledAppsForUser($user) as $app) {
+				if (preg_match('/360|insta/i', (string)$app) && (string)$app !== Application::APP_ID) {
+					return true;
+				}
+			}
 		} catch (\Throwable $e) {
-			return false;
+			// none
 		}
+		return false;
 	}
 }

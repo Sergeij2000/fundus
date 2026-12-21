@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.73 — 2026-12-21
+- Insta360 files: the 360° viewer is found by its app id naming 360 or insta (Jo: the .insp still opened in Fundus' viewer); stepping through pictures in the viewer hands an Insta360 file to it too.
+
 ## 1.2.7.72 — 2026-12-21
 - Filing tree: folding a binder or tab shuts its open rules box and those below it; "Fold all" shuts every rules box (Jo).
 

@@ -112,7 +112,11 @@
 			if (viewer.hit === h) {
 				viewer.slideIn = dir;
 				viewer.autoPlay = play && showMode(t) === 'audio';
-				openViewer(t, showMode(t), true);
+				if (is360(t)) {
+					openInNextcloud(t);   // an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73)
+				} else {
+					openViewer(t, showMode(t), true);
+				}
 			}
 		} else {
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // the end of the list: back into place
