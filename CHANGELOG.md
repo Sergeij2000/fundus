@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.67 — 2026-12-21
+- Rules: the three lists of the automatic tabs in the gold look of "Only types"; every row keeps the room of an ⓘ, so all fields end in one line.
+
 ## 1.2.7.66 — 2026-12-21
 - Filing binders (personal, proposal, admin template): while the server works on a change – a rule, automatic tabs, a new tab, moving, deleting – the tree is greyed with a spinner and "Saving …" until the answer is there (Jo: the effect came a while later with nothing to tell; no input meanwhile).
 

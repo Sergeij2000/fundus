@@ -290,9 +290,8 @@
 				const lab = el('span', 'fundus-bd-rk', label);
 				const ctl = el('div', 'fundus-bd-rv');
 				ctl.append(control);
-				if (infoBtn) {
-					ctl.appendChild(infoBtn[0]);
-				}
+				// every row keeps the room of an ⓘ at its right, so the fields end in one line (1.2.7.67, Jo)
+				ctl.appendChild(infoBtn ? infoBtn[0] : el('span', 'fundus-bd-info-gap'));
 				r2.append(lab, ctl);
 				box.appendChild(r2);
 				if (infoBtn) {

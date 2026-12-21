@@ -519,3 +519,14 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-b
 	background: color-mix(in srgb, var(--color-main-background, #fff) 55%, transparent); }
 .fundus-bd-veilbox { position: sticky; top: 40vh; display: flex; width: max-content; margin: 24px auto; align-items: center; gap: 8px; padding: 8px 14px;
 	border-radius: 999px; background: var(--color-main-background, #fff); box-shadow: 0 1px 6px rgba(0, 0, 0, .18); color: var(--color-main-text, #222); }
+
+/* the rules' lists all in one look – the gold one of "Only types" (1.2.7.67, Jo); the room of an ⓘ in every row */
+.fundus-bd-info-gap { flex: none; width: 26px; height: 1px; }
+.fundus-bd-rv > :is(.fundus-bd-auto-row, .fundus-bd-media2) { flex: 1 1 auto; min-width: 0; }
+#fundus-admin .fundus-bd-rules2 select { background-color: #fffdf6; border: 1px solid #cdbf94 !important; border-radius: var(--border-radius-large, 10px); color: var(--color-main-text, #222); min-height: 36px; }
+#fundus-admin .fundus-bd-rules2 select:not(:disabled):hover { background-color: #fff8e4; border-color: #a08a3c !important; }
+#fundus-admin .fundus-bd-rules2 select:disabled { opacity: .45; }
+@media (prefers-color-scheme: dark) {
+	body:not([data-themes*="light"]) #fundus-admin .fundus-bd-rules2 select { background-color: #3a3527; border-color: #6b5f3e !important; }
+}
+body[data-themes*="dark"] #fundus-admin .fundus-bd-rules2 select { background-color: #3a3527; border-color: #6b5f3e !important; }
