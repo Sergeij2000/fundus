@@ -1984,7 +1984,8 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */
 #fundus .fx-acts-on { position: relative; }
 #fundus .fx-acts { position: absolute; top: 8px; right: 58px;   /* left of the fixed page buttons beside the list */ z-index: 3; display: none; gap: 4px; }
-#fundus .fx-acts-on:hover > .fx-acts, #fundus .fx-acts-on:focus-within > .fx-acts { display: flex; }
+#fundus .fx-acts-on:hover > .fx-acts, #fundus .fx-acts-on:focus-within > .fx-acts { display: flex; opacity: 0; transition: opacity .12s; }
+#fundus .fx-acts-on > .fx-acts:hover, #fundus .fx-acts-on > .fx-acts:focus-within { opacity: 1; }   /* 1.2.7.54: only over them */
 #fundus .fx-swipe-open > .fx-acts, #fundus .fx-swiping > .fx-acts { display: none !important; }
 #fundus .fx-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; min-height: 0; border-radius: 8px;
 	border: 1px solid var(--fa-line, var(--color-border, #ddd)); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-muted, #666); cursor: pointer; }

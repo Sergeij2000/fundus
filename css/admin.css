@@ -206,7 +206,7 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 }
 .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; }
 /* a thin line between the entries – binders and tabs (1.2.7.53) */
-.fundus-bd-node { border-top: 1px solid var(--color-border, #e3dcc6); padding-top: 4px; }
+.fundus-bd-node { border-top: 1px solid #d8cfb5; padding-top: 4px; }   /* Nextcloud's border colour is lost on the toned ground (1.2.7.55) */
 .fundus-bd-count { min-width: 44px; font-variant-numeric: tabular-nums; }
 .fundus-bd-norules { font-size: .85em; color: var(--color-text-maxcontrast, #767676); font-style: italic; }
 .fundus-bd-del { min-width: 36px; padding: 0 !important; font-size: 18px; }
@@ -440,3 +440,17 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 .fundus-bd-auto-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fundus-bd-auto-row select:disabled { opacity: .45; }
 .fundus-bd-fold[hidden] { display: none !important; }
+
+/* buttons that look like buttons on the toned ground, also without the mouse over them (1.2.7.55, Jo) – both pages */
+#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) {
+	background: #fffdf6; border: 1px solid #cdbf94 !important; }
+#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(:disabled):hover {
+	background: #fff8e4; border-color: #a08a3c !important; }
+@media (prefers-color-scheme: dark) {
+	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
+	#fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+}
+body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
+body[data-themes*="dark"] #fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
+body[data-themes*="light"] #fundus-admin .fundus-group button:not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #fffdf6; border-color: #cdbf94 !important; }

@@ -367,7 +367,10 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */
 .fx-acts-on { position: relative; }
 .fx-acts { position: absolute; top: 8px; right: 8px; z-index: 3; display: none; gap: 4px; }
-.fx-acts-on:hover > .fx-acts, .fx-acts-on:focus-within > .fx-acts { display: flex; }
+/* shown only while the pointer is over them (1.2.7.54, Jo: over the card they hid part of it) – there, unseen, while
+   the pointer is over the card; a click in the first moment after they appear does nothing (swipe/00-swipe.js) */
+.fx-acts-on:hover > .fx-acts, .fx-acts-on:focus-within > .fx-acts { display: flex; opacity: 0; transition: opacity .12s; }
+.fx-acts-on > .fx-acts:hover, .fx-acts-on > .fx-acts:focus-within { opacity: 1; }
 .fx-swipe-open > .fx-acts, .fx-swiping > .fx-acts { display: none !important; }
 .fx-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; min-height: 0; border-radius: 8px;
 	border: 1px solid var(--fa-line, var(--color-border, #ddd)); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-muted, #666); cursor: pointer; }

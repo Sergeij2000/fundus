@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.54 — 2026-12-21
+
+- Cards with a mouse: the buttons at the right edge (bin, spam, "…") are seen only while the pointer is over them (Jo: over the card they hid part of it); a click in the moment they appear does nothing. App and page.
+- Settings pages (Jo): the lines between the binders and tabs to be seen on the toned ground (Nextcloud's border colour was lost on it); the buttons framed as buttons also without the mouse over them – on both pages, light and dark.
+
 ## 1.2.7.53 — 2026-12-21
 
 - Filing tree (Jo): on the administration page no longer in a box of its own to scroll in – in the page like on the personal page; the names shorter and of one width, the buttons right after them in one column at every depth (each level's name shorter by its indent, the count of one width, "✱ …" and "only by hand" after the buttons); a thin line between the entries, binders and tabs. A drop when dragging (Mac) is taken anywhere on the row. Both pages.

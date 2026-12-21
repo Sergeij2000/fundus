@@ -520,6 +520,11 @@
 		}
 		const box = document.createElement('span');
 		box.className = 'fx-acts';
+		// unseen until the pointer is over them (1.2.7.54): a click right as they appear was meant for the card's corner
+		let shownAt = 0;
+		box.addEventListener('pointerenter', () => {
+			shownAt = Date.now();
+		});
 		const btn = (cls, title, svg, run) => {
 			const b = document.createElement('button');
 			b.type = 'button';
@@ -531,6 +536,9 @@
 			b.addEventListener('click', (e) => {
 				e.preventDefault();
 				e.stopPropagation();
+				if (e.detail > 0 && Date.now() - shownAt < 300) {
+					return;   // a mouse click in the moment they appeared: not on purpose
+				}
 				run(b);
 			});
 			box.appendChild(b);
