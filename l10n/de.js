@@ -1603,6 +1603,20 @@ OC.L10N.register(
         "File a folder": "Ordner einordnen",
         "Folder in Nextcloud": "Ordner in Nextcloud",
         "No documents in this folder.": "In diesem Ordner sind keine Dokumente.",
-        "Long press: to the top of the filing": "Lange drücken: ganz nach oben in die Ablage"
+        "Long press: to the top of the filing": "Lange drücken: ganz nach oben in die Ablage",
+        "Fundus files here what has one of these:": "Fundus legt hier ab, was eines davon hat:",
+        "Only types": "Nur Arten",
+        "Not from": "Nicht aus",
+        "Tabs by itself": "Register von selbst",
+        "✱ Tabs": "✱ Register",
+        "Years taken": "Aufnahmejahre",
+        "Takes also": "Nimmt auch",
+        "Explanation": "Erklärung",
+        "e.g. B-VF533": "z. B. B-VF533",
+        "Company or @domain.de": "Firma oder @domain.de",
+        "Company or @domain.de – {own}: own": "Firma oder @domain.de – {own}: eigene",
+        "e.g. 2023": "z. B. 2023",
+        "What already lies in the binders ticked here does not come here as well.": "Was schon in den hier angehakten Ablageordnern liegt, kommt nicht zusätzlich hierher.",
+        "Photos: image files belong here – with folders above only those from these folders; no other binder takes them. Clips: the clips saved with Fundus belong here – no other binder takes them. One or the other.": "Fotos: Bilddateien gehören hierher – mit Ordnern oben nur die aus diesen Ordnern; kein anderer Ablageordner nimmt sie. Clips: die mit Fundus gespeicherten Clips gehören hierher – kein anderer Ablageordner nimmt sie. Entweder das eine oder das andere."
     },
 "nplurals=2; plural=(n != 1);");

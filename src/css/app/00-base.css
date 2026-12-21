@@ -132,3 +132,6 @@ mark {
 .fa-iconbtn.fa-dark { color: var(--fa-muted); }
 #fa-viewer-back[hidden] { display: none; }   /* two columns without a file to go back to (1.1.2.48) */
 
+
+/* examples in empty fields faint (1.2.7.65, Jo: they looked like text typed in) – everywhere in the app */
+:is(input, textarea)::placeholder { color: var(--fa-muted, #767676); opacity: .55; font-style: italic; }

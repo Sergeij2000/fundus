@@ -449,15 +449,66 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
    One rule for everything that is a button: <button>, links styled as one (a.button, e.g. "Vorlage exportieren"),
    input buttons (1.2.7.56, Jo: "Vorlage exportieren" had been left out – one door). Not: the main action (.primary),
    the small arrow and picker buttons inside a field or a row, the fold heading. */
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) {
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info) {
 	background: #fffdf6; border: 1px solid #cdbf94 !important; }
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(:disabled):hover {
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info):not(:disabled):hover {
 	background: #fff8e4; border-color: #a08a3c !important; }
 @media (prefers-color-scheme: dark) {
 	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info) { background: #3a3527; border-color: #6b5f3e !important; }
 }
 body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #3a3527; border-color: #6b5f3e !important; }
+body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info) { background: #3a3527; border-color: #6b5f3e !important; }
 body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
-body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x) { background: #fffdf6; border-color: #cdbf94 !important; }
+body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info) { background: #fffdf6; border-color: #cdbf94 !important; }
+
+/* the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, chips, lists to open,
+   explanations behind ⓘ, the count below */
+.fundus-bd-rules2 { display: flex; flex-direction: column; gap: 6px; }
+.fundus-bd-rhead { display: flex; align-items: center; gap: 6px; color: var(--color-main-text, #222); font-weight: 600; }
+.fundus-bd-rgroup { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #e3dbc3; border-radius: 8px; }
+.fundus-bd-r { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; }
+.fundus-bd-rk { color: var(--color-text-maxcontrast, #767676); font-size: .92em; }
+.fundus-bd-rv { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.fundus-bd-rv > .fundus-bd-chipbox, .fundus-bd-rv > .fundus-bd-multi { flex: 1 1 auto; min-width: 0; }
+.fundus-bd-chipbox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 36px; box-sizing: border-box; padding: 3px 6px;
+	border: 2px solid var(--color-border-maxcontrast, #949494); border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); cursor: text; }
+.fundus-bd-chipbox:focus-within { border-color: var(--color-main-text, #222); }
+#fundus-admin .fundus-bd-chipbox input.fundus-bd-chipin { flex: 1 1 120px; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
+.fundus-bd-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px; border-radius: 999px; background: #efe6c8; color: #5a4a12; font-size: .92em; line-height: 1.6; }
+.fundus-bd-chip-senders { background: #e3ecf5; color: #1f4a72; }
+.fundus-bd-chip-folders { background: #e6efe0; color: #2f5a1e; }
+.fundus-bd-multibtn .fundus-bd-chip { padding-right: 9px; }
+#fundus-admin button.fundus-bd-chipx { min-height: 0; min-width: 0; height: 20px; width: 20px; padding: 0; margin: 0; border: 0 !important; background: transparent; color: inherit; font-size: 15px; line-height: 1; opacity: .7; cursor: pointer; }
+#fundus-admin button.fundus-bd-chipx:hover { opacity: 1; }
+#fundus-admin button.fundus-bd-info { min-height: 0; min-width: 0; height: 26px; width: 26px; padding: 0; margin: 0; border: 0 !important; background: transparent; color: #8a7424; font-size: 17px; cursor: pointer; flex: none; }
+#fundus-admin button.fundus-bd-info.fundus-on { color: #5a4a12; }
+.fundus-bd-infotext { margin: 0 0 4px 118px !important; }
+#fundus-admin button.fundus-bd-multibtn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; min-height: 36px; padding: 3px 8px; margin: 0; text-align: left; font-weight: normal; }
+.fundus-bd-multichev { margin-left: auto; display: inline-flex; color: #8a7424; }
+.fundus-bd-none { color: var(--color-text-maxcontrast, #767676); }
+.fundus-bd-multilist { margin-top: 6px; padding: 8px 10px; border: 1px solid #e3dbc3; border-radius: 8px; background: var(--color-main-background, #fff); }
+.fundus-bd-multilist .fundus-bd-typelink { margin-left: auto; }
+.fundus-bd-media2 { display: flex; gap: 16px; flex-wrap: wrap; color: var(--color-main-text, #222); }
+.fundus-bd-media2 .fundus-bd-check { gap: 6px; }
+.fundus-bd-media2 input[type="checkbox"] { width: auto; margin: 0; }
+.fundus-bd-countrow { border-top: 1px solid #e3dbc3; padding-top: 6px; }
+@media (max-width: 640px) { .fundus-bd-r { grid-template-columns: 1fr; gap: 2px; } .fundus-bd-infotext { margin-left: 0 !important; } }
+@media (prefers-color-scheme: dark) {
+	.fundus-bd-chip { background: #4a4126; color: #f0e2b0; } .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; } .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
+	.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-bd-countrow { border-color: #4a4433; }
+	#fundus-admin button.fundus-bd-info { color: #c9ad55; }
+}
+body[data-themes*="dark"] .fundus-bd-chip { background: #4a4126; color: #f0e2b0; }
+body[data-themes*="dark"] .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; }
+body[data-themes*="dark"] .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
+body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-bd-countrow) { border-color: #4a4433; }
+
+/* examples in empty fields faint (1.2.7.65, Jo: they looked like text typed in) */
+#fundus-admin :is(input, textarea)::placeholder { color: var(--color-text-maxcontrast, #767676); opacity: .55; font-style: italic; }
+.fundus-bd-infotext[hidden] { display: none !important; }
+.fundus-bd-rules2 > .fundus-bd-r { padding: 0 9px; }
+.fundus-bd-rules2 > .fundus-bd-infotext { margin-left: 127px !important; }
+.fundus-bd-rules2 > .fundus-bd-rhead + .fundus-bd-infotext { margin-left: 0 !important; }
+.fundus-bd-chipbox { position: relative; }
+.fundus-bd-chipbox:has(.fundus-dr-pick) { padding-right: 50px; }   /* the picker inside the field at its right, as elsewhere */

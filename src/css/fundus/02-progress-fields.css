@@ -234,3 +234,6 @@
 	right: 4px;
 }
 
+
+/* examples in empty fields faint (1.2.7.65, Jo: they looked like text typed in) */
+:is(#fundus, .fundus-modal) :is(input, textarea)::placeholder { color: var(--color-text-maxcontrast, #767676); opacity: .55; font-style: italic; }

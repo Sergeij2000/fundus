@@ -153,6 +153,9 @@
 		let dropped = null;       // dragged onto another: {id, target} – the question "into / merge"
 		let dragId = 0;
 		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
+		const infoOpen = new Set();   // the ⓘ explanations shown (1.2.7.65)
+		let multiOpen = '';           // the list of types or exceptions open ("id:types")
+		let focusChip = '';           // a chip field that keeps the cursor after an entry was taken
 		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
 
 		async function change(what, done) {
@@ -232,7 +235,241 @@
 		function rulesOf(n) {
 			const r = n.rules || {};
 			const save = (patch) => change({ op: 'set', id: n.id, rules: Object.assign({}, r, patch) });
-			const box = el('div', 'fundus-dr-row fundus-bd-rules');
+			const box = el('div', 'fundus-dr-row fundus-bd-rules fundus-bd-rules2');
+			// the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, the entries as
+			// chips; types and exceptions a list to open; the explanations behind ⓘ; what it catches below
+			const key = (k) => n.id + ':' + k;
+			const info1 = (k, text) => {
+				const b = el('button', 'fundus-bd-info' + (infoOpen.has(key(k)) ? ' fundus-on' : ''), 'ⓘ');
+				b.type = 'button';
+				b.title = t('Explanation');
+				b.setAttribute('aria-label', t('Explanation'));
+				b.setAttribute('aria-expanded', String(infoOpen.has(key(k))));
+				const hint = el('p', 'fundus-admin-hint fundus-bd-infotext', text);
+				hint.hidden = !infoOpen.has(key(k));
+				b.addEventListener('click', () => {
+					infoOpen.has(key(k)) ? infoOpen.delete(key(k)) : infoOpen.add(key(k));
+					hint.hidden = !infoOpen.has(key(k));
+					b.classList.toggle('fundus-on', !hint.hidden);
+					b.setAttribute('aria-expanded', String(!hint.hidden));
+				});
+				return [b, hint];
+			};
+			const row = (label, control, infoBtn, cls) => {
+				const r2 = el('div', 'fundus-bd-r' + (cls ? ' ' + cls : ''));
+				const lab = el('span', 'fundus-bd-rk', label);
+				const ctl = el('div', 'fundus-bd-rv');
+				ctl.append(control);
+				if (infoBtn) {
+					ctl.appendChild(infoBtn[0]);
+				}
+				r2.append(lab, ctl);
+				box.appendChild(r2);
+				if (infoBtn) {
+					box.appendChild(infoBtn[1]);
+				}
+				return r2;
+			};
+			/** Entries as chips with × and a field to type more (Enter, ";" or leaving the field takes it). */
+			const chips = (k, list, hint, folders) => {
+				const wrap = el('div', 'fundus-bd-chipbox');
+				(list || []).forEach((v) => {
+					const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + k, v);
+					const x = el('button', 'fundus-bd-chipx', '×');
+					x.type = 'button';
+					x.setAttribute('aria-label', t('Remove “{name}”', { name: v }));
+					x.addEventListener('click', () => save({ [k]: (list || []).filter((y) => y !== v) }));
+					c.appendChild(x);
+					wrap.appendChild(c);
+				});
+				const i = el('input', 'fundus-bd-chipin');
+				i.type = 'text';
+				i.spellcheck = false;
+				i.autocapitalize = 'off';
+				i.placeholder = (list || []).length ? '' : hint;
+				i.setAttribute('aria-label', hint);
+				const take = () => {
+					const add = split(i.value);
+					if (!add.length) {
+						return;
+					}
+					const have = (list || []).map((x) => x.toLowerCase());
+					const more = add.filter((x) => !have.includes(x.toLowerCase()));
+					i.value = '';
+					if (more.length) {
+						focusChip = key(k);
+						save({ [k]: (list || []).concat(more) });
+					}
+				};
+				i.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' || e.key === ';') {
+						e.preventDefault();
+						take();
+					}
+				});
+				i.addEventListener('change', take);
+				wrap.appendChild(i);
+				if (focusChip === key(k)) {
+					focusChip = '';
+					setTimeout(() => i.focus(), 0);
+				}
+				wrap.addEventListener('click', (e) => {
+					if (e.target === wrap) {
+						i.focus();
+					}
+				});
+				if (folders) {
+					const b = el('button', 'fundus-dr-pick');
+					b.type = 'button';
+					b.title = t('Choose folder …');
+					b.setAttribute('aria-label', t('Choose folder …'));
+					b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
+					const fake = { value: (list || []).join('; ') };
+					b.addEventListener('click', (ev) => {
+						ev.preventDefault();
+						pickFolder(fake, (v) => save({ [k]: split(v) }));
+					});
+					wrap.appendChild(b);
+				}
+				return wrap;
+			};
+			/** A choice of several: the chosen ones as chips on a button; the ticks in a list below it. */
+			const multi = (k, all, chosen, none, onSave, extra) => {
+				const wrap = el('div', 'fundus-bd-multi');
+				const b = el('button', 'fundus-bd-multibtn');
+				b.type = 'button';
+				const isOpen = multiOpen === key(k);
+				b.setAttribute('aria-expanded', String(isOpen));
+				const names = all.filter((x) => chosen.includes(x.id));
+				if (names.length) {
+					names.forEach((x) => b.appendChild(el('span', 'fundus-bd-chip', x.name)));
+				} else {
+					b.appendChild(el('span', 'fundus-bd-none', none));
+				}
+				const chev = el('span', 'fundus-bd-multichev');
+				chev.innerHTML = CHEV_DOWN;
+				b.appendChild(chev);
+				b.addEventListener('click', () => {
+					multiOpen = isOpen ? '' : key(k);
+					draw();
+				});
+				wrap.appendChild(b);
+				if (isOpen) {
+					const l = el('div', 'fundus-bd-multilist fundus-bd-checks');
+					all.forEach((x) => {
+						const id = idp + k + '-' + n.id + '-' + x.id;
+						const c = el('input', 'checkbox');
+						c.type = 'checkbox';
+						c.id = id;
+						c.checked = chosen.includes(x.id);
+						c.addEventListener('change', () => onSave(all.filter((y) => y.id === x.id ? c.checked : chosen.includes(y.id)).map((y) => y.id)));
+						const lab = el('label', '', x.name);
+						lab.htmlFor = id;
+						const w2 = el('span', 'fundus-bd-check');
+						w2.append(c, lab);
+						l.appendChild(w2);
+					});
+					if (extra) {
+						l.appendChild(extra);
+					}
+					wrap.appendChild(l);
+				}
+				return wrap;
+			};
+			// the explanation of the whole, once, at the top
+			const top = el('div', 'fundus-bd-rhead');
+			const all1 = info1('all', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.'));
+			top.append(el('span', 'fundus-bd-rtitle', t('Fundus files here what has one of these:')), all1[0]);
+			box.append(top, all1[1]);
+			const shell = el('div', 'fundus-bd-rgroup');
+			box.appendChild(shell);
+			const toShell = (r2) => shell.appendChild(r2);
+			toShell(row(t('Words'), chips('words', r.words, t('e.g. B-VF533'))));
+			toShell(row(t('Senders'), chips('senders', r.senders, o.template ? t('Company or @domain.de – {own}: own') : t('Company or @domain.de'))));
+			toShell(row(t('Folders'), chips('folders', r.folders, t('e.g. /House/Craftsmen'), true)));
+			// only these document types
+			let typesExtra = null;
+			if (o.editTypes) {
+				typesExtra = el('button', 'fundus-bd-typelink', t('Edit document types …'));
+				typesExtra.type = 'button';
+				typesExtra.addEventListener('click', o.editTypes);
+			}
+			row(t('Only types'), multi('types', info.types, r.types || [], t('all'), (v) => save({ types: v }), typesExtra));
+			// not what lies in another binder (only binders at the top, not its own)
+			const tops = info.nodes.filter((x) => x.depth === 1 && !n.path.startsWith(x.path + ' › ') && x.id !== n.id && !x.auto);
+			if (tops.length) {
+				row(t('Not from'), multi('except', tops, r.except || [], t('– none –'), (v) => save({ except: v })), info1('except', t('What already lies in the binders ticked here does not come here as well.')));
+			}
+			// automatic tabs (1.2.7.46): three levels at most, "per folder below" may come again
+			if (n.depth < info.max) {
+				const arow = el('div', 'fundus-bd-auto-row');
+				const kinds = [['year', t('per year')], ['month', t('per month')], ['folder', t('per folder below')], ['sender', t('per sender')]];
+				const cur = r.auto || [];
+				const pick = (val, none, skip, label) => {
+					const sel = el('select');
+					sel.setAttribute('aria-label', label);
+					[['', none]].concat(kinds.filter(([v]) => !skip.includes(v))).forEach(([v, l]) => {
+						const op = el('option', '', l);
+						op.value = v;
+						sel.appendChild(op);
+					});
+					sel.value = val || '';
+					return sel;
+				};
+				const s1 = pick(cur[0], t('– none –'), [], t('Automatic tabs'));
+				const s2 = pick(cur[1], t('– nothing –'), [cur[0]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below'));
+				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below') + ' 2');
+				s2.disabled = !cur[0] || n.depth + 1 >= info.max;
+				s3.disabled = !cur[1] || s2.disabled || n.depth + 2 >= info.max;
+				const send = () => {
+					const a = [];
+					[s1, s2, s3].forEach((x) => {
+						if (x.value && !x.disabled && (x.value === 'folder' || !a.includes(x.value)) && a.length === [s1, s2, s3].indexOf(x)) {
+							a.push(x.value);
+						}
+					});
+					save({ auto: a });
+				};
+				[s1, s2, s3].forEach((x) => x.addEventListener('change', send));
+				arow.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2, el('span', 'fundus-bd-auto-below', t('below')), s3);
+				row(t('Tabs by itself'), arow, info1('auto', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')), 'fundus-bd-auto-field');
+			}
+			// the template: tabs made from each user's documents (1.2.7.4)
+			if (o.stars) {
+				const sel = el('select', 'fundus-bd-starsel');
+				[['', t('– none –')], ['plates', t('one per number plate')], ['senders', t('one per sender')], ['shops', t('one per shop (invoices filed nowhere else)')],
+					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')]].forEach(([v, l]) => {
+					const op = el('option', '', l);
+					op.value = v;
+					sel.appendChild(op);
+				});
+				sel.value = n.star || '';
+				sel.addEventListener('change', () => change({ op: 'set', id: n.id, star: sel.value }));
+				sel.setAttribute('aria-label', t('Tabs from the user’s documents (✱)'));
+				row(t('✱ Tabs'), sel, info1('star', t('Tabs from the user’s documents (✱)')));
+			}
+			// the years photos were taken (1.2.7.30): where photos belong
+			if ((r.years || []).length || r.media === 'images') {
+				row(t('Years taken'), chips('years', r.years, t('e.g. 2023')));
+			}
+			// pictures (1.2.7.9) and clips (1.2.7.12): this binder takes them – no other one does; one or the other
+			const mrow = el('div', 'fundus-bd-media2');
+			const box2 = (val, label) => {
+				const c = el('input', 'checkbox');
+				c.type = 'checkbox';
+				c.id = idp + 'm' + val + '-' + n.id;
+				c.checked = r.media === val;
+				c.addEventListener('change', () => save({ media: c.checked ? val : '' }));
+				const l = el('label', '', label);
+				l.htmlFor = c.id;
+				const w2 = el('span', 'fundus-bd-check');
+				w2.append(c, l);
+				return w2;
+			};
+			mrow.append(box2('images', t('Photos')), box2('clips', t('Clips')));
+			row(t('Takes also'), mrow, info1('media', t('Photos: image files belong here – with folders above only those from these folders; no other binder takes them. Clips: the clips saved with Fundus belong here – no other binder takes them. One or the other.')), 'fundus-bd-media');
+			// what each rule catches (1.2.7.7) – below, as the count of it all (1.2.7.65)
+			const countRow = el('div', 'fundus-bd-countrow');
 			// what each rule catches among all documents (1.2.7.7): the word that brings too much shows
 			if (o.terms && ['words', 'senders', 'folders'].some((k) => (r[k] || []).length)) {
 				const tp = el('p', 'fundus-admin-hint fundus-dr-wide fundus-bd-terms');
@@ -253,152 +490,10 @@
 						tp.textContent = '';
 					});
 				}
-				box.appendChild(tp);
+				countRow.appendChild(tp);
 			}
-			box.appendChild(el('p', 'fundus-admin-hint fundus-dr-wide', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.')));
-			box.appendChild(field(t('Words or numbers'), (r.words || []).join('; '), t('e.g. B-VF533; Kfz-Steuer – separated by ;'), (v) => save({ words: split(v) }), true));
-			box.appendChild(field(t('Senders'), (r.senders || []).join('; '), o.template ? t('Company names or mail addresses (@domain.de), separated by ; – {own}: the company’s own addresses')
-				: t('Company names or mail addresses (@domain.de), separated by ;'), (v) => save({ senders: split(v) })));
-			box.appendChild(field(t('Folders'), (r.folders || []).join('; '), t('e.g. /House/Craftsmen'), (v) => save({ folders: split(v) }), false, true));
-			// automatic tabs (1.2.7.46, Jo: by years, months or folders below – for every binder): two levels, made and kept
-			// up to date by Fundus from the documents
-			if (n.depth < info.max) {
-				const aw = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-auto-field');
-				aw.appendChild(el('span', '', t('Automatic tabs')));
-				const row = el('div', 'fundus-bd-auto-row');
-				const kinds = [['year', t('per year')], ['month', t('per month')], ['folder', t('per folder below')], ['sender', t('per sender')]];
-				const cur = r.auto || [];
-				const pick = (val, none, skip, label) => {
-					const sel = el('select');
-					sel.setAttribute('aria-label', label);
-					[['', none]].concat(kinds.filter(([v]) => !skip.includes(v))).forEach(([v, l]) => {
-						const op = el('option', '', l);
-						op.value = v;
-						sel.appendChild(op);
-					});
-					sel.value = val || '';
-					return sel;
-				};
-				// three levels at most (1.2.7.49) – as deep as a binder may go (five levels)
-				// "per folder below" may come again below (1.2.7.50, Jo): the next folder level each time
-				const s1 = pick(cur[0], t('– none –'), [], t('Automatic tabs'));
-				const s2 = pick(cur[1], t('– nothing –'), [cur[0]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below'));
-				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below') + ' 2');
-				s2.disabled = !cur[0] || n.depth + 1 >= info.max;   // greyed: nothing above it, or no room below
-				s3.disabled = !cur[1] || s2.disabled || n.depth + 2 >= info.max;
-				const send = () => {
-					const a = [];
-					[s1, s2, s3].forEach((x) => {
-						if (x.value && !x.disabled && (x.value === 'folder' || !a.includes(x.value)) && a.length === [s1, s2, s3].indexOf(x)) {
-							a.push(x.value);
-						}
-					});
-					save({ auto: a });
-				};
-				[s1, s2, s3].forEach((x) => x.addEventListener('change', send));
-				row.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2, el('span', 'fundus-bd-auto-below', t('below')), s3);
-				aw.appendChild(row);
-				aw.appendChild(el('em', 'fundus-admin-hint', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')));
-				box.appendChild(aw);
-			}
-			// the years photos were taken (1.2.7.30): where photos belong, or a tab made per year
-			if ((r.years || []).length || r.media === 'images') {
-				box.appendChild(field(t('Years taken (photos)'), (r.years || []).join('; '), t('e.g. 2023; 2024 – the date in the photo, else the file’s'), (v) => save({ years: split(v) })));
-			}
-			// pictures (1.2.7.9): this binder (and its tabs) takes image files – no other one does
-			const mw = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-media');
-			const mc = el('input', 'checkbox');
-			mc.type = 'checkbox';
-			mc.id = idp + 'm-' + n.id;
-			mc.checked = r.media === 'images';
-			mc.addEventListener('change', () => save({ media: mc.checked ? 'images' : '' }));
-			const ml = el('label', '', t('Image files (photos) belong here – with the folders above only those from these folders'));
-			ml.htmlFor = mc.id;
-			const mspan = el('span', 'fundus-bd-check');
-			mspan.append(mc, ml);
-			mw.appendChild(mspan);
-			// clips (1.2.7.12): the same for the clips saved with Fundus – one or the other
-			const cc = el('input', 'checkbox');
-			cc.type = 'checkbox';
-			cc.id = idp + 'c-' + n.id;
-			cc.checked = r.media === 'clips';
-			cc.addEventListener('change', () => {
-				mc.checked = false;
-				save({ media: cc.checked ? 'clips' : '' });
-			});
-			mc.addEventListener('change', () => {
-				cc.checked = false;
-			});
-			const cl = el('label', '', t('Clips saved with Fundus belong here – no other binder takes them'));
-			cl.htmlFor = cc.id;
-			const cspan = el('span', 'fundus-bd-check');
-			cspan.append(cc, cl);
-			mw.appendChild(cspan);
-			box.appendChild(mw);
-			// only these document types
-			const types = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-types');
-			types.appendChild(el('span', '', t('Only these document types (none ticked: all)')));
-			const tl = el('div', 'fundus-bd-checks');
-			info.types.forEach((ty) => {
-				const id = idp + 't-' + n.id + '-' + ty.id;
-				const c = el('input', 'checkbox');
-				c.type = 'checkbox';
-				c.id = id;
-				c.checked = (r.types || []).includes(ty.id);
-				c.addEventListener('change', () => save({ types: info.types.filter((x) => x.id === ty.id ? c.checked : (r.types || []).includes(x.id)).map((x) => x.id) }));
-				const lab = el('label', '', ty.name);
-				lab.htmlFor = id;
-				const w = el('span', 'fundus-bd-check');
-				w.append(c, lab);
-				tl.appendChild(w);
-			});
-			types.appendChild(tl);
-			// the admin page (1.2.7.5): the list of document types is below, folded away – a way there
-			if (o.editTypes) {
-				const go = el('button', 'fundus-bd-typelink', t('Edit document types …'));
-				go.type = 'button';
-				go.addEventListener('click', o.editTypes);
-				types.appendChild(go);
-			}
-			box.appendChild(types);
-			// the template: tabs made from each user's documents (1.2.7.4)
-			if (o.stars) {
-				const sw = el('label', 'fundus-dr-field fundus-dr-wide');
-				sw.appendChild(el('span', '', t('Tabs from the user’s documents (✱)')));
-				const sel = el('select', 'fundus-bd-starsel');
-				[['', t('– none –')], ['plates', t('one per number plate')], ['senders', t('one per sender')], ['shops', t('one per shop (invoices filed nowhere else)')],
-					['suppliers', t('one per supplier (invoices and delivery notes not from the company)')], ['clipfolders', t('one per clip folder')]].forEach(([v, l]) => {
-					// the photo ✱ of 1.2.7.30 are "Automatic tabs" since 1.2.7.46
-					const op = el('option', '', l);
-					op.value = v;
-					sel.appendChild(op);
-				});
-				sel.value = n.star || '';
-				sel.addEventListener('change', () => change({ op: 'set', id: n.id, star: sel.value }));
-				sw.appendChild(sel);
-				box.appendChild(sw);
-			}
-			// not what lies in another binder (only binders at the top, not its own)
-			const tops = info.nodes.filter((x) => x.depth === 1 && !n.path.startsWith(x.path + ' › ') && x.id !== n.id);
-			if (tops.length) {
-				const ex = el('div', 'fundus-dr-field fundus-dr-wide fundus-bd-types');
-				ex.appendChild(el('span', '', t('Not what already lies in')));
-				const el2 = el('div', 'fundus-bd-checks');
-				tops.forEach((x) => {
-					const id = idp + 'x-' + n.id + '-' + x.id;
-					const c = el('input', 'checkbox');
-					c.type = 'checkbox';
-					c.id = id;
-					c.checked = (r.except || []).includes(x.id);
-					c.addEventListener('change', () => save({ except: tops.filter((y) => y.id === x.id ? c.checked : (r.except || []).includes(y.id)).map((y) => y.id) }));
-					const lab = el('label', '', x.name);
-					lab.htmlFor = id;
-					const w = el('span', 'fundus-bd-check');
-					w.append(c, lab);
-					el2.appendChild(w);
-				});
-				ex.appendChild(el2);
-				box.appendChild(ex);
+			if (countRow.childNodes.length) {
+				box.appendChild(countRow);
 			}
 			return box;
 		}
