@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.82 — 2026-12-21
+- Videos (mp4, mov, .insv …) show a still from Nextcloud's preview in the list, like photos and .insp files (Jo); when Nextcloud has none, the type badge as before.
+
 ## 1.2.7.81 — 2026-12-21
 - Pictures and videos in the app's viewer zoom with the Mac trackpad in Safari (Jo: neither pinch nor two-finger zoom worked): Safari gives the pinch as gesture events, which Fundus only stopped without zooming; now they zoom around the point between the fingers. Videos zoom too (they did not before); while zoomed their controls step aside and come back at normal size. Two fingers move a zoomed picture or video.
 

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.81';
+	const VERSION = '1.2.7.82';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1964,9 +1964,9 @@
 			img.src = coverUrl(h, 240);
 			listPic(img, () => badge);
 			b.appendChild(favBox(h, img));
-		} else if (h.type === 'image' && h.fileId > 0) {
+		} else if ((h.type === 'image' || h.type === 'video') && h.fileId > 0) {
 			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
-			// when none comes, the badge
+			// a video its still too (1.2.7.82, Jo); when none comes, the badge
 			b.classList.add('fa-hit-clip');
 			const img = document.createElement('img');
 			img.className = 'fa-thumb';

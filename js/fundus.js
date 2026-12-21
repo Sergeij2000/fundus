@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.81';
+	const VERSION = '1.2.7.82';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1593,9 +1593,9 @@
 			img.src = window.OC.generateUrl('/apps/fundus/api/thumb') + '?id=' + (h.coverId || h.fileId) + '&s=240&v=' + h.mtime + 'a' + (h.cover || '');
 			listPic(img, () => badge);
 			a.appendChild(favBox(h, img));
-		} else if (h.type === 'image' && h.fileId > 0) {
+		} else if ((h.type === 'image' || h.type === 'video') && h.fileId > 0) {
 			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
-			// when none comes, the badge
+			// a video its still too (1.2.7.82, Jo); when none comes, the badge
 			li.classList.add('fundus-hit-clip');
 			const img = document.createElement('img');
 			img.className = 'fundus-thumb';
