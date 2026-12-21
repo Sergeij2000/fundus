@@ -1122,7 +1122,22 @@
 				},
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
 				dav: D.dav,
-				token: () => csrf(),
+				token: (fresh) => csrf(fresh),
+				// an upload refused because the sign-in ran out (1.2.7.84): signed in again like every other request
+				reauth: async () => {
+					authLog('upload refused (HTTP 401)');
+					let res = { ok: false, status: 401 };
+					const probe = async () => {
+						try {
+							res = await fetch(D.api + '/api/status', { credentials: 'same-origin', cache: 'no-store',
+								headers: { requesttoken: await csrf(true), 'OCS-APIREQUEST': 'true', Accept: 'application/json' } });
+						} catch (e) {
+							// stays refused
+						}
+					};
+					await signInAgain(probe, () => res);
+					return !!res.ok;
+				},
 				imageUrl: (u) => D.api + '/api/collect/image?url=' + encodeURIComponent(u),
 				tr,
 				openFile: showFile,

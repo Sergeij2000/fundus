@@ -92,7 +92,8 @@
 	 *   show(on)   opens / closes the page's frame
 	 *   request    (method, path, data) => Promise<json>; errors carry the server's message
 	 *   dav        WebDAV address of the user's files (…/remote.php/dav/files/<user>)
-	 *   token      () => Promise<string> security token for uploads
+	 *   token      (fresh) => Promise<string> security token for uploads (fresh: asked anew, after signing in again)
+	 *   reauth     () => Promise<bool> signs in again after an upload was refused (401); true: try once more
 	 *   tr         (text, vars) => translated text
 	 *   openFile   (hit) => void  shows a file (the new clip) – the dialog is closed before
 	 *   saved      (result) => void  after a clip was collected (e.g. refresh the list)

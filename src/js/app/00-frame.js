@@ -23,7 +23,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.83';
+	const VERSION = '1.2.7.84';
 
 	const body = document.body;
 	const D = body.dataset;

@@ -495,8 +495,10 @@
 
 		// Save --------------------------------------------------------------
 
-		function upload(path, file, onPart) {
-			return o.token().then((token) => new Promise((resolve, reject) => {
+		// again: 0 the first try; 1 once more with a fresh security token; 2 after signing in again
+		function upload(path, file, onPart, again) {
+			const n = again || 0;
+			return o.token(n > 0).then((token) => new Promise((resolve, reject) => {
 				const x = new XMLHttpRequest();
 				x.open('PUT', o.dav + '/' + path.split('/').filter(Boolean).map(encodeURIComponent).join('/'));
 				x.setRequestHeader('requesttoken', token);
@@ -506,7 +508,25 @@
 						onPart(e.loaded / e.total);
 					}
 				});
-				x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('HTTP ' + x.status)));
+				x.onload = () => {
+					// refused (1.2.7.84, Jo: "HTTP 401" when collecting a document, clips went through): Nextcloud's file
+					// storage answers 401 where Fundus' own requests answer 412 – to a security token kept from an earlier
+					// sign-in (Nextcloud signs in anew by itself when its session ran out). Those requests ask for a fresh
+					// token and try again; the upload did not. Now: once with a fresh token, then after signing in again.
+					if (x.status === 401 && n === 0) {
+						upload(path, file, onPart, 1).then(resolve, reject);
+						return;
+					}
+					if (x.status === 401 && n === 1 && o.reauth) {
+						o.reauth().then((ok) => (ok ? upload(path, file, onPart, 2) : Promise.reject(new Error('HTTP 401')))).then(resolve, reject);
+						return;
+					}
+					if (x.status >= 200 && x.status < 300) {
+						resolve();
+					} else {
+						reject(new Error('HTTP ' + x.status));
+					}
+				};
 				x.onerror = () => reject(new Error(tr('No connection to the server.')));
 				x.send(file);
 			}));
