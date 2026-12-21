@@ -457,6 +457,32 @@
 			bPickBox.append(bPick.node, bGoRow, bLearn);
 			fields.appendChild(bPickBox);
 		}
+		// the private area (1.2.7.86, Jo: single files besides the private folders): only once a PIN is set
+		const privBox = el('label', 'fx-file-check fx-pd-priv');
+		const privCb = el('input');
+		privCb.type = 'checkbox';
+		const privText = el('span', '', tr('Only while the private area is unlocked'));
+		privBox.append(privCb, privText);
+		fieldRow('private', tr('Private'), privBox);
+		rowOf.private.hidden = true;
+		privCb.addEventListener('change', async () => {
+			const h = st.h;
+			const on = privCb.checked;
+			privCb.disabled = true;
+			try {
+				await o.request('POST', '/api/private/mark', { id: h.fileId, on });
+				h.priv = on;
+				setStatus(on ? tr('Private – not shown while the private area is locked.') : tr('No longer private.'));
+				if (o.changed) {
+					o.changed(h);
+				}
+			} catch (e) {
+				privCb.checked = !on;
+				setStatus(e.message, true);
+			} finally {
+				privCb.disabled = false;
+			}
+		});
 		const bLinkRow = el('div', 'fx-pd-linkrow');
 		bLinkRow.appendChild(bEdit);
 		fields.appendChild(bLinkRow);
@@ -641,6 +667,9 @@
 			Object.keys(mark).forEach((k) => {
 				const m = mark[k];
 				m.textContent = '';
+				if (k === 'private') {
+					return;   // a switch, nothing recognised
+				}
 				if (i.hand && i.hand[k]) {
 					m.className = 'fx-pd-mark fx-pd-hand';
 					const back = el('button', 'fx-pd-back', '↺');
@@ -673,6 +702,14 @@
 			});
 			// mails: their sender is their address – not to be changed here
 			rowOf.sender.hidden = !!i.mail;
+			// private: by a mark, or by its folder (then not to be changed here – the folder is in the settings)
+			const pv = i.private || null;
+			rowOf.private.hidden = !pv || !pv.on || !!i.mail;
+			if (pv) {
+				privCb.checked = !!(pv.marked || pv.folder);
+				privCb.disabled = !!pv.folder && !pv.marked;
+				privText.textContent = pv.folder && !pv.marked ? tr('Private – it lies in a private folder') : tr('Only while the private area is unlocked');
+			}
 			drawMarks();
 		}
 
@@ -773,6 +810,7 @@
 			inp.subject.placeholder = '';
 			Object.values(mark).forEach((m) => { m.textContent = ''; });
 			rowOf.sender.hidden = h.type === 'mail' || !!h.mail;
+			rowOf.private.hidden = true;
 			bBox.textContent = '';
 			bRow.hidden = false;
 			bPickBox.hidden = !bPick;

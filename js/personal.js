@@ -5,7 +5,187 @@
  */
 (function () {
 	'use strict';
+	/*
+	 * The private area (1.2.7.86, Jo): the PIN, the private folders and the time until it locks again. Folders and
+	 * time can be changed only while it is unlocked (or before a PIN is set) – else anybody at an unlocked
+	 * computer could take a folder out of it.
+	 */
+	function privateStart() {
+		const root = document.getElementById('fundus-private');
+		if (!root) {
+			return;
+		}
+		const t = (s, v) => (window.t ? window.t('fundus', s, v) : s);
+		const $ = (id) => document.getElementById(id);
+		const msg = $('fundus-pv-msg');
+		const url = (path) => window.OC.generateUrl('/apps/fundus' + path);
+		const call = async (method, path, body) => {
+			const r = await fetch(url(path), {
+				method, credentials: 'same-origin',
+				headers: Object.assign({ requesttoken: window.OC.requestToken, Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
+				body: body ? JSON.stringify(body) : undefined,
+			});
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok) {
+				throw new Error((j && j.error) || ('HTTP ' + r.status));
+			}
+			return j;
+		};
+		const why = (m) => {
+			const [w, n] = String(m || '').split(':');
+			const secs = parseInt(n, 10) || 0;
+			const wait = secs > 90 ? t('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : t('{n} seconds', { n: String(secs) });
+			if (w === 'wait') {
+				return t('Too many wrong PINs – please wait {time}.', { time: wait });
+			}
+			if (w === 'pin') {
+				return secs > 0 ? t('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : t('Wrong PIN.');
+			}
+			if (w === 'password') {
+				return t('Wrong password.');
+			}
+			if (w === 'locked') {
+				return t('Unlock the private area first.');
+			}
+			return t('That did not work ({error}).', { error: String(m || '') });
+		};
+		let s = null;
+		const folders = window.FundusFolderField ? window.FundusFolderField({
+			t, label: t('Private folders'), placeholder: '/Privat',
+			hint: t('Everything in these folders and below them is private – files added later too.'),
+			onChange: async (list) => {
+				try {
+					draw(await call('POST', '/api/private', { folders: list }));
+					msg.textContent = t('Saved.');
+				} catch (e) {
+					msg.textContent = why(e.message);
+					draw(s);
+				}
+			},
+		}) : null;
+		if (folders) {
+			$('fundus-pv-folders').appendChild(folders.el);
+		}
+		const minutes = $('fundus-pv-minutes');
+		function draw(v) {
+			s = v;
+			if (!s) {
+				return;
+			}
+			const free = !s.pin || s.open;   // changes allowed
+			$('fundus-pv-state').textContent = !s.pin ? t('Off – no PIN set yet. Set a PIN to switch the private area on.')
+				: (s.open ? t('On – unlocked on this device.') : t('On – locked.'))
+				+ (s.marked ? ' ' + (s.marked === 1 ? t('1 file marked private.') : t('{n} files marked private.', { n: String(s.marked) })) : '');
+			$('fundus-pv-pin').textContent = s.pin ? t('Change PIN …') : t('Set PIN …');
+			$('fundus-pv-unlock').hidden = !s.pin || s.open;
+			$('fundus-pv-forget').hidden = !s.pin;
+			if (folders) {
+				folders.set(s.folders || []);
+				folders.input.disabled = !free;
+				folders.el.querySelector('button').disabled = !free;
+			}
+			minutes.value = String(s.minutes || 10);
+			minutes.disabled = !free;
+		}
+		const ask = (o) => window.FundusAsk(Object.assign({ cancel: t('Cancel') }, o));
+		const pinInput = (label) => ({ value: '', placeholder: label, label });
+		$('fundus-pv-unlock').addEventListener('click', () => ask({
+			title: t('Unlock the private area'),
+			text: t('Enter the PIN of your private area.'),
+			input: pinInput(t('PIN')), secret: true, ok: t('Unlock'),
+			verify: async (pin) => {
+				if (!pin) {
+					return t('Please enter your PIN.');
+				}
+				try {
+					await call('POST', '/api/private/unlock', { pin });
+					draw(await call('GET', '/api/private'));
+					return '';
+				} catch (e) {
+					return why(e.message);
+				}
+			},
+		}));
+		$('fundus-pv-pin').addEventListener('click', async () => {
+			let old = '';
+			if (s && s.pin) {
+				const a = await ask({
+					title: t('Change PIN'), text: t('Enter your current PIN first.'), input: pinInput(t('Current PIN')), secret: true, ok: t('Next'),
+					verify: async (v) => (v ? '' : t('Please enter your PIN.')),
+				});
+				if (!a.ok) {
+					return;
+				}
+				old = a.value;
+			}
+			let first = '';
+			const b = await ask({
+				title: s && s.pin ? t('Change PIN') : t('Set PIN'),
+				text: t('4 to 8 digits. Fundus asks for it to unlock the private area.'),
+				input: pinInput(t('New PIN')), secret: true, ok: t('Next'),
+				verify: async (v) => (/^\d{4,8}$/.test(v) ? '' : t('Please enter 4 to 8 digits.')),
+			});
+			if (!b.ok) {
+				return;
+			}
+			first = b.value;
+			const c = await ask({
+				title: s && s.pin ? t('Change PIN') : t('Set PIN'),
+				text: t('Enter the new PIN once more.'),
+				input: pinInput(t('New PIN')), secret: true, ok: t('Save PIN'),
+				verify: async (v) => {
+					if (v !== first) {
+						return t('The two PINs are not the same.');
+					}
+					try {
+						draw(await call('POST', '/api/private/pin', { old, pin: v }));
+						return '';
+					} catch (e) {
+						return why(e.message);
+					}
+				},
+			});
+			if (c.ok) {
+				msg.textContent = t('PIN saved. The private area is on – and unlocked on this device for now.');
+			}
+		});
+		$('fundus-pv-forget').addEventListener('click', async () => {
+			const a = await ask({
+				title: t('PIN forgotten?'),
+				text: t('With your Nextcloud password the PIN is removed. Your private folders and marks stay, but the private area is off until you set a new PIN.'),
+				input: { value: '', placeholder: t('Nextcloud password'), label: t('Nextcloud password') }, password: true, ok: t('Remove PIN'), danger: true,
+				verify: async (v) => {
+					if (!v) {
+						return t('Please enter your password.');
+					}
+					try {
+						draw(await call('POST', '/api/private/forget', { password: v }));
+						return '';
+					} catch (e) {
+						return why(e.message);
+					}
+				},
+			});
+			if (a.ok) {
+				msg.textContent = t('PIN removed. Set a new PIN to switch the private area on again.');
+			}
+		});
+		minutes.addEventListener('change', async () => {
+			try {
+				draw(await call('POST', '/api/private', { minutes: parseInt(minutes.value, 10) }));
+				msg.textContent = t('Saved.');
+			} catch (e) {
+				msg.textContent = why(e.message);
+				draw(s);
+			}
+		});
+		call('GET', '/api/private').then(draw).catch((e) => {
+			msg.textContent = why(e.message);
+		});
+	}
+
 	function start() {
+		privateStart();
 		netStart();
 		mailStart();
 		binderStart();

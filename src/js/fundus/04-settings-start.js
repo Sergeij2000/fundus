@@ -903,6 +903,9 @@
 		}
 		setFiltersOpen(open);
 		el.filterToggle.addEventListener('click', () => setFiltersOpen(!el.filters.classList.contains('open')));
+		// the private area (1.2.7.86): the filter with the lock – a tap unlocks (PIN) or locks, its × locks
+		$('fundus-priv-btn').addEventListener('click', () => (privacy.open ? privacyLock() : privacyUnlock()));
+		$('fundus-priv-x').addEventListener('click', privacyLock);
 		setupMenu();
 		el.filters.addEventListener('change', filterBadge);
 		el.filters.addEventListener('input', filterBadge);

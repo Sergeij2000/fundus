@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.85';
+	const VERSION = '1.2.7.86';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1644,6 +1644,7 @@
 		const DT = window.FundusDocType;
 		const head = DT ? DT.heading(h, tr) : (h.title || h.name);   // the subject rather than the file name (1.2.6.45)
 		highlightInto(title, head, h.marks);
+		privacyMark(title, h);   // a private file, the area unlocked (1.2.7.86)
 		body.appendChild(title);
 
 		const meta = document.createElement('div');
@@ -2371,6 +2372,7 @@
 			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
 		}
 		filingNote($('fundus-filing'), s.filing, tr);
+		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		showVersions();
 	}
 
@@ -2848,7 +2850,7 @@
 
 	/** Every × (folder, tag, from, to) shows only when its field has content. */
 	function clearUi() {
-		document.querySelectorAll('#fundus .fundus-clearbtn').forEach((b) => {
+		document.querySelectorAll('#fundus .fundus-clearbtn[data-for]').forEach((b) => {   // the private area's × goes its own way
 			const f = document.getElementById(b.dataset.for);
 			b.hidden = !f || f.value.trim() === '';
 		});
@@ -2862,7 +2864,7 @@
 	/** Number of active filters (type, folder, tag, from, to) on the "Filter" button. */
 	function filterBadge() {
 		const n = typeValues().length + hiddenKinds().length + (afield() ? 1 : 0) + (favMode() ? 1 : 0) + ['folder', 'tag', 'from', 'to'].filter((k) => el[k] && el[k].value.trim() !== '').length
-			+ (el.span && el.span.value ? 1 : 0);
+			+ (el.span && el.span.value ? 1 : 0) + (privacy.open ? 1 : 0);   // the private area unlocked (1.2.7.86)
 		el.filterCount.textContent = String(n);
 		el.filterCount.hidden = n === 0;
 	}
@@ -2966,6 +2968,94 @@
 		el.exclDefaults.disabled = on;
 	}
 
+
+	/*
+	 * The private area (1.2.7.86, Jo), as in the app: a filter with a lock once a PIN is set – shut: private files are
+	 * left out (the server does not send them); a tap asks for the PIN, then it is gold with the lock open and its ×
+	 * locks again. Locked by the server after some minutes without use: the status tells, the list follows.
+	 */
+	const privacy = { on: false, open: false };
+
+	function privacyShow(p) {
+		const field = $('fundus-priv-field');
+		if (!field) {
+			return;
+		}
+		const was = privacy.open;
+		privacy.on = !!(p && p.on);
+		privacy.open = privacy.on && !!(p && p.open);
+		field.hidden = !privacy.on;
+		const b = $('fundus-priv-btn');
+		b.classList.toggle('fx-open', privacy.open);
+		$('fundus-priv-label').textContent = tr(privacy.open ? 'unlocked' : 'locked');
+		b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your PIN');
+		$('fundus-priv-x').hidden = !privacy.open;
+		filterBadge();
+		if (was && !privacy.open) {
+			search(false, true);
+		}
+	}
+
+	function privacyWhy(msg) {
+		const m = String(msg || '');
+		const [why, n] = (m.includes(' – ') ? m.split(' – ').pop() : m).split(':');
+		const secs = parseInt(n, 10) || 0;
+		const wait = secs > 90 ? tr('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : tr('{n} seconds', { n: String(secs) });
+		if (why === 'wait') {
+			return tr('Too many wrong PINs – please wait {time}.', { time: wait });
+		}
+		if (why === 'pin') {
+			return secs > 0 ? tr('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong PIN.');
+		}
+		return tr('That did not work ({error}).', { error: m });
+	}
+
+	const privacyPost = (path, data) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
+
+	async function privacyLock() {
+		try {
+			privacyShow(await privacyPost('/api/private/lock'));
+		} catch (e) {
+			// stays as it is; the next status tells
+		}
+	}
+
+	async function privacyUnlock() {
+		const a = await window.FundusAsk({
+			title: tr('Unlock the private area'),
+			text: tr('Enter the PIN of your private area. It stays open on this device until you lock it or leave Fundus unused for a while.'),
+			input: { value: '', placeholder: tr('PIN'), label: tr('PIN') },
+			secret: true,
+			ok: tr('Unlock'),
+			cancel: tr('Cancel'),
+			verify: async (pin) => {
+				if (!pin) {
+					return tr('Please enter your PIN.');
+				}
+				try {
+					privacyShow(await privacyPost('/api/private/unlock', { pin }));
+					return '';
+				} catch (e) {
+					return privacyWhy(e.message);
+				}
+			},
+		});
+		if (a.ok) {
+			search(false, true);
+		}
+	}
+
+	/** A private file's card (unlocked): a small lock before its title. */
+	function privacyMark(title, h) {
+		if (!h.priv) {
+			return;
+		}
+		const m = document.createElement('span');
+		m.className = 'fundus-privmark';
+		m.title = tr('Private');
+		m.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+		title.prepend(m);
+	}
 	async function openExclusions() {
 		el.exclText.value = '';
 		el.excl.showModal();
@@ -3870,6 +3960,9 @@
 		}
 		setFiltersOpen(open);
 		el.filterToggle.addEventListener('click', () => setFiltersOpen(!el.filters.classList.contains('open')));
+		// the private area (1.2.7.86): the filter with the lock – a tap unlocks (PIN) or locks, its × locks
+		$('fundus-priv-btn').addEventListener('click', () => (privacy.open ? privacyLock() : privacyUnlock()));
+		$('fundus-priv-x').addEventListener('click', privacyLock);
 		setupMenu();
 		el.filters.addEventListener('change', filterBadge);
 		el.filters.addEventListener('input', filterBadge);

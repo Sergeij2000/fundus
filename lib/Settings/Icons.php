@@ -33,6 +33,11 @@ class Icons {
 		return self::svg('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>');
 	}
 
+	/** The private area (1.2.7.86): a lock */
+	public static function privacy(): string {
+		return self::svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+	}
+
 	/** Photos and music */
 	public static function media(): string {
 		return self::svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>');

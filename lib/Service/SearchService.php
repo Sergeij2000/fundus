@@ -238,8 +238,27 @@ class SearchService {
 	/** Kinds left out of the list (hiddenList), still counted in the filter. */
 	private array $hidden = [];
 
+	/** @var \Closure|null the private area (1.2.7.86): fn(path, fileId) – true leaves the file out (locked) */
+	private ?\Closure $privHide = null;
+	/** @var \Closure|null … or marks it on its card (unlocked) */
+	private ?\Closure $privMark = null;
+
+	/** The private area's checks for this user, once per search. */
+	private function privacyFor(string $uid): void {
+		$this->privHide = null;
+		$this->privMark = null;
+		try {
+			$pv = \OCP\Server::get(PrivacyService::class);
+			$this->privHide = $pv->hider($uid);
+			$this->privMark = $pv->marker($uid);
+		} catch (\Throwable $e) {
+			// no private area then
+		}
+	}
+
 	private function run(string $uid, array $p): array {
 		$this->mailDel = null;
+		$this->privacyFor($uid);
 		$this->timing = [];
 		$favRev = PinService::rev();   // before the favourites are read (PinService::rev)
 		$this->pinned = $this->pins->of($uid);
@@ -537,6 +556,10 @@ class SearchService {
 				$path = $rel;
 				$shared = true;
 			}
+			// the private area locked (1.2.7.86): not in the list, not counted
+			if ($this->privHide !== null && !MailService::isMail((int)$fileId) && ($this->privHide)($path, (int)$fileId)) {
+				continue;
+			}
 			[$type, $thumb] = $this->kindOf($d, $path);
 			$terms = $this->adv !== null ? [] : array_merge($words, $patterns);
 			$phrasesCheck = $this->adv !== null ? [] : $phrases;
@@ -589,6 +612,9 @@ class SearchService {
 				'why' => IndexStore::reason((int)$d['status'], $d['note'] ?? null),
 				'pinned' => isset($this->pinned[(int)$fileId]),
 			];
+			if ($this->privMark !== null && !MailService::isMail((int)$fileId) && ($this->privMark)($path, (int)$fileId)) {
+				$hits[count($hits) - 1]['priv'] = true;   // unlocked: a lock on its card
+			}
 			if (($d['kind'] ?? '') === MailService::KIND) {
 				// a mail (1.1.1.120): its sender for the list; the path is "/<account>/<folder>/<uid>"
 				// del: the user lets mails be deleted from the list (1.1.2.23, personal settings)
@@ -1424,6 +1450,11 @@ class SearchService {
 	private function browse(string $uid, array $p, string $sort, int $offset, int $limit): array {
 		$empty = ['total' => 0, 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [], 'typeCounts' => null, 'hits' => []];
 		$folder = '/' . trim((string)$p['folder'], '/');
+		$this->privacyFor($uid);
+		// a private folder while locked (1.2.7.86): as if it were empty
+		if ($this->privHide !== null && $folder !== '/' && ($this->privHide)($folder, 0)) {
+			return $empty;
+		}
 		try {
 			$node = $this->root->getUserFolder($uid)->get(ltrim($folder, '/'));
 		} catch (\Throwable $e) {
@@ -1442,6 +1473,9 @@ class SearchService {
 				continue;
 			}
 			$id = (int)$n->getId();
+			if ($this->privHide !== null && ($this->privHide)($path, $id)) {
+				continue;   // the private area locked (1.2.7.86)
+			}
 			$isDir = $n instanceof Folder;
 			$mime = $isDir ? 'httpd/unix-directory' : (string)$n->getMimetype();
 			$doc = $docs[$id] ?? null;
@@ -1470,7 +1504,7 @@ class SearchService {
 				'thumb' => $thumb,
 				'why' => $doc !== null ? IndexStore::reason((int)$doc['status'], $doc['note'] ?? null) : null,
 				'pinned' => isset($this->pinned[$id]),
-			];
+			] + ($this->privMark !== null && ($this->privMark)($path, $id) ? ['priv' => true] : []);
 		}
 		$cmp = match ($sort) {
 			'date_asc' => fn ($a, $b) => $a['mtime'] <=> $b['mtime'],

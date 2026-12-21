@@ -261,6 +261,7 @@
 		const DT = window.FundusDocType;
 		const head = DT ? DT.heading(h, tr) : (h.title || h.name);   // the subject rather than the file name (1.2.6.45)
 		highlightInto(title, head, hm);
+		privacyMark(title, h, 'fa-privmark');   // a private file, the area unlocked (1.2.7.86)
 		bd.appendChild(title);
 		const meta = document.createElement('span');
 		meta.className = 'fa-hit-meta';

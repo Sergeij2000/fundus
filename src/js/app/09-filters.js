@@ -161,6 +161,7 @@
 
 	function activeCount() {
 		return kinds().length + hiddenKinds().length + (afield() ? 1 : 0) + (album() ? 1 : 0) + (favMode() ? 1 : 0) + (f.folder !== '' ? 1 : 0)
+			+ (privacy.open ? 1 : 0)   // the private area unlocked (1.2.7.86)
 			+ (spanKind() === 'range' ? ['from', 'to'].filter((k) => f[k] !== '').length : (f.span ? 1 : 0));
 	}
 
@@ -187,7 +188,7 @@
 		}
 		const box = $('fa-chips');
 		box.textContent = '';
-		const add = (label, clear, icon) => {
+		const add = (label, clear, icon, own) => {
 			const c = document.createElement('button');
 			c.type = 'button';
 			c.className = 'fa-chip';
@@ -198,12 +199,21 @@
 			c.appendChild(document.createTextNode(label));
 			c.insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>');
 			c.addEventListener('click', () => {
+				if (own) {
+					own();   // does its own work (the private area: locked on the server first)
+					return;
+				}
 				clear();
 				save();
 				search(false);
 			});
 			box.appendChild(c);
 		};
+		// the private area unlocked (1.2.7.86, Jo): a chip with the open lock – its × locks it again
+		if (privacy.open) {
+			add(tr('Private'), null, PRIV_OPEN.replace('fa-kind-ico', 'fa-chip-ico'), privacyLock);
+			box.lastChild.classList.add('fa-chip-priv');
+		}
 		kinds().forEach((id) => {
 			if (id === 'unread') {
 				return;   // after "E-mail" (below)
@@ -494,6 +504,13 @@
 				kindBox.appendChild(a);
 				kindBtns.span[sid] = a;
 			});
+			// the private area (1.2.7.86, Jo): a pill with a lock – a tap asks for the PIN; open, a tap locks again
+			const pv = document.createElement('button');
+			pv.type = 'button';
+			pv.className = 'fa-kind fa-privkind';
+			pv.addEventListener('click', () => (privacy.open ? privacyLock() : privacyUnlock()));
+			kindBox.appendChild(pv);
+			kindBtns.priv = pv;
 			kindBox.appendChild(resetBtn);   // the last one, pushed to the right edge (1.1.2.39)
 			kindBtns.built = true;
 			Object.values(kindBtns.span).forEach((a) => a.classList.toggle('fa-afield-shut', !f.span));
@@ -552,6 +569,14 @@
 			a.tabIndex = favs ? 0 : -1;
 			a.setAttribute('aria-hidden', favs ? 'false' : 'true');
 		});
+		if (kindBtns.priv) {
+			const b = kindBtns.priv;
+			b.hidden = !privacy.on;
+			b.setAttribute('aria-pressed', privacy.open ? 'true' : 'false');
+			b.textContent = tr('Private');
+			b.insertAdjacentHTML('afterbegin', privacy.open ? PRIV_OPEN : PRIV_SHUT);
+			b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your PIN');
+		}
 		const perOn = !!f.span;
 		kindBtns.period.textContent = tr('Period');
 		kindBtns.period.insertAdjacentHTML('afterbegin', '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>');

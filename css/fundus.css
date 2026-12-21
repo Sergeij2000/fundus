@@ -233,6 +233,14 @@
 	width: 140px;
 }
 
+
+/* the private area (1.2.7.86, Jo): a filter with a lock – open: gold with the lock open and its × */
+#fundus .fundus-privfield[hidden] { display: none; }
+#fundus .fundus-typebtn.fundus-privbtn { display: inline-flex; align-items: center; gap: 6px; background-image: none; }   /* no list arrow: a tap, not a list */
+#fundus .fundus-typebtn.fundus-privbtn .fx-lock-open, #fundus .fundus-typebtn.fundus-privbtn.fx-open .fx-lock-shut { display: none; }
+#fundus .fundus-typebtn.fundus-privbtn.fx-open .fx-lock-open { display: inline; }
+#fundus .fundus-typebtn.fundus-privbtn.fx-open { color: #806b22; border-color: #a08a3c; background: rgba(160, 138, 60, .14); font-weight: 600; }
+#fundus .fundus-privmark { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: #a08a3c; }
 /* Type: a button that looks like the other fields and opens a list with checkboxes,
    so several kinds can be combined (e.g. Images + Videos). */
 .fundus-field {

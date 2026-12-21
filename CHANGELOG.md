@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.86 — 2026-12-21
+- Private area (Jo): files in private folders (personal settings) and files marked private (switch "Private" in the properties) are left out of Fundus while it is locked – list, search, filing and its numbers, favourites, pictures and properties asked for by their id; the server does not send them. Unlocked with a PIN (4–8 digits) by the filter pill "Private" with a lock (app: filter sheet; page: filter "Private"): then gold with the lock open, a chip "Private ×" above the list (app) – its × locks again; private files carry a small lock on their cards. Locks by itself after 5/10/30/60 minutes without use (setting), per device (sign-in). After 5 wrong PINs a wait (1 minute, doubling, at most an hour). Folders and time can be changed only while unlocked; PIN forgotten: removed with the Nextcloud password. Only in Fundus – Nextcloud's own apps still show the files. New table fundus_private.
+
 ## 1.2.7.85 — 2026-12-21
 - Collecting: the line with the progress ("1/2 · Rechnung.pdf", "Loading … 40 %") comes into sight when collecting starts (Jo: since the dialog grew with binder and tab fields it stayed below the visible part). App and page.
 

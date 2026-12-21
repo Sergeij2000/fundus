@@ -504,6 +504,7 @@ html { background: #242424; }
 		<div class="fa-sheet-head"><h2 id="fa-ask-title"><?php p($tx('Unsaved changes')); ?></h2></div>
 		<div class="fa-sheet-body"><p id="fa-ask-text"><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p>
 			<label id="fa-ask-field" class="fa-field" hidden><input id="fa-ask-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
+			<p id="fa-ask-err" class="fa-ask-err" hidden></p>
 			<label id="fa-ask-checkrow" class="fa-ask-check" hidden><input id="fa-ask-check" type="checkbox"><span id="fa-ask-checktext"></span></label>
 		</div>
 		<div class="fa-sheet-foot fa-two">

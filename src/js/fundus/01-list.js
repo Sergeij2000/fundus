@@ -652,6 +652,7 @@
 		const DT = window.FundusDocType;
 		const head = DT ? DT.heading(h, tr) : (h.title || h.name);   // the subject rather than the file name (1.2.6.45)
 		highlightInto(title, head, h.marks);
+		privacyMark(title, h);   // a private file, the area unlocked (1.2.7.86)
 		body.appendChild(title);
 
 		const meta = document.createElement('div');

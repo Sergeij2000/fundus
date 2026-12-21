@@ -1143,6 +1143,16 @@ class BinderService {
 	/** How many entries each node holds, and the inbox. @return array{counts: array<int,int>, inbox: int} */
 	public function counts(string $uid): array {
 		$p = $this->placed($uid);
+		// the private area locked (1.2.7.86): its files are not counted either
+		$hide = [];
+		try {
+			$hide = \OCP\Server::get(PrivacyService::class)->hiddenIds($uid);
+		} catch (\Throwable $e) {
+		}
+		if ($hide !== []) {
+			return ['counts' => array_map(fn ($set) => count(array_diff_key($set, $hide)), $p['sets']),
+				'inbox' => count(array_diff_key($p['inbox'], $hide))];
+		}
 		return ['counts' => array_map('count', $p['sets']), 'inbox' => count($p['inbox'])];
 	}
 
@@ -1653,7 +1663,16 @@ class BinderService {
 			}
 		}
 		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? 0 : (int)($c['counts'][$id] ?? 0),
-			'loose' => $id === 0 ? 0 : count($this->docsIn($uid, '#' . $id, true) ?? []), 'inbox' => $id === 0 ? $c['inbox'] : null];
+			'loose' => $id === 0 ? 0 : count(array_diff_key($this->docsIn($uid, '#' . $id, true) ?? [], $this->privateIds($uid))), 'inbox' => $id === 0 ? $c['inbox'] : null];
+	}
+
+	/** The private area's files while it is locked (1.2.7.86), else none. */
+	private function privateIds(string $uid): array {
+		try {
+			return \OCP\Server::get(PrivacyService::class)->hiddenIds($uid);
+		} catch (\Throwable $e) {
+			return [];
+		}
 	}
 
 	/** A node by its way ("A/B", "A › B") or, when unique, by its own name. */

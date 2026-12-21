@@ -90,6 +90,7 @@
 			softShow(sp, !!s.space);
 		}
 		filingNote($('fa-filing'), s.filing, tr);
+		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		const p = s.progress;
 		const box = $('fa-progress');
 		// only a few files waiting (just saved or changed): files and contents count as done

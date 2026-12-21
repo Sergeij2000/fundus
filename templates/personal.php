@@ -120,6 +120,27 @@ $o = $_['ocr'];
 		<?php } ?>
 	</section>
 	<?php } ?>
+	<!-- the private area (1.2.7.86): drawn by js/personal.js -->
+	<section class="fundus-group" id="fundus-g-private">
+		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::privacy()); ?><span><?php p($l->t('Private area')); ?></span></h3>
+		<div id="fundus-private">
+			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Files in your private folders and files you marked private (in their properties) are left out of Fundus – list, search, filing and its numbers – while the private area is locked. You unlock it with your PIN in the filter – the pill “Private” with the lock; it locks again by itself with the pill’s ×, or after the chosen time without use. Only in Fundus: Nextcloud’s own apps (Files, Photos) still show these files.')); ?></p>
+			<p class="fundus-admin-row"><span id="fundus-pv-state" class="fundus-pv-state"></span></p>
+			<p class="fundus-admin-row fundus-pv-actions">
+				<button type="button" id="fundus-pv-pin"><?php p($l->t('Set PIN …')); ?></button>
+				<button type="button" id="fundus-pv-unlock" hidden><?php p($l->t('Unlock …')); ?></button>
+				<button type="button" id="fundus-pv-forget" hidden><?php p($l->t('PIN forgotten …')); ?></button>
+			</p>
+			<div id="fundus-pv-folders"></div>
+			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-pv-minutes"><?php p($l->t('Locks again after')); ?></label><br>
+				<select id="fundus-pv-minutes">
+					<?php foreach ([5, 10, 30, 60] as $m) { ?>
+					<option value="<?php p((string)$m); ?>"><?php p($l->t('{n} minutes without use', ['n' => (string)$m])); ?></option>
+					<?php } ?>
+				</select></p>
+			<p id="fundus-pv-msg" class="fundus-admin-msg" aria-live="polite"></p>
+		</div>
+	</section>
 	<section class="fundus-group" id="fundus-g-media">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::media()); ?><span><?php p($l->t('Photos and music')); ?></span></h3>
 		<div id="fundus-net" data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>" data-covers="<?php p(!empty($_['covers']) ? '1' : '0'); ?>">

@@ -4,7 +4,9 @@
  * right: "Cancel" and the action named as what it does ("Reset filing", not "OK"); red where something is lost.
  * There the focus is on "Cancel", else on the action. Esc or a tap beside it cancels.
  *   FundusAsk({ title, text, chips: [..], input: {value, label, placeholder}, check: {label, checked},
- *               ok, danger, cancel }) → Promise({ ok, value, checked })
+ *               ok, danger, cancel, secret, verify }) → Promise({ ok, value, checked })
+ * secret (1.2.7.86): the input is a PIN – digits, hidden. verify(value) → a Promise of an error text: shown below
+ * the field, the dialog stays open; '' closes it.
  * The look is its own (injected once), with Nextcloud's colours where there are some, so it is the same on the
  * Fundus page and in the settings.
  */
@@ -77,7 +79,12 @@
 			let err = null;
 			if (o.input) {
 				inp = el('input', 'fundus-ask-input');
-				inp.type = 'text';
+				inp.type = o.secret || o.password ? 'password' : 'text';   // password: hidden, any characters
+				if (o.secret) {
+					inp.inputMode = 'numeric';
+					inp.autocomplete = 'off';
+					inp.maxLength = 8;
+				}
 				inp.value = o.input.value || '';
 				inp.placeholder = o.input.placeholder || '';
 				inp.setAttribute('aria-label', o.input.label || o.title || '');
@@ -103,12 +110,32 @@
 			btns.append(no, go);
 			panel.appendChild(btns);
 			box.appendChild(panel);
-			const end = (ok) => {
+			const end = async (ok) => {
 				if (ok && inp && o.input.required && !inp.value.trim()) {
 					err.textContent = o.input.required;
 					err.hidden = false;
 					inp.focus();
 					return;
+				}
+				if (ok && o.verify) {
+					go.disabled = true;
+					let why = '';
+					try {
+						why = (await o.verify(inp ? inp.value.trim() : '')) || '';
+					} finally {
+						go.disabled = false;
+					}
+					if (why) {
+						if (err) {
+							err.textContent = why;
+							err.hidden = false;
+						}
+						if (inp) {
+							inp.value = '';
+							inp.focus();
+						}
+						return;
+					}
 				}
 				document.removeEventListener('keydown', key, true);
 				box.remove();

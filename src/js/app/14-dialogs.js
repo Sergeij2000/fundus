@@ -81,7 +81,7 @@
 	 * restart for another language. o: { title, text, go, keep, onGo } – without o: MiniMark's question,
 	 * its "close without saving" closes the viewer.
 	 */
-	const ask = { onGo: null };
+	const ask = { onGo: null, verify: null };
 	function askOpen(o) {
 		const q = o || {};
 		$('fa-ask-title').textContent = q.title || tr('Unsaved changes');
@@ -89,6 +89,15 @@
 		$('fa-ask-discard').textContent = q.go || tr('Close without saving');
 		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
 		ask.onGo = q.onGo || null;
+		// a secret to type (1.2.7.86: the private area's PIN): digits, hidden; verify(value) → an error text keeps the sheet open
+		ask.verify = q.verify || null;
+		const inp = $('fa-ask-input');
+		inp.type = q.secret ? 'password' : 'text';
+		inp.inputMode = q.secret ? 'numeric' : 'text';
+		inp.maxLength = q.secret ? 8 : 40;
+		inp.autocomplete = q.secret ? 'off' : 'off';
+		$('fa-ask-err').hidden = true;
+		$('fa-ask-err').textContent = '';
 		$('fa-ask').classList.toggle('fa-ask-log', !!q.log);   // the size log: lines kept, small, scrolling
 		// a name to type and a choice to tick (1.1.2.82: "Save as …"); the main button then is the action
 		$('fa-ask-field').hidden = !q.input;
@@ -552,3 +561,98 @@
 		};
 	}
 
+	/*
+	 * The private area (1.2.7.86, Jo): files in the user's private folders and files marked private are left out of
+	 * everything while it is locked – the server does not send them. Unlocked by a filter pill with a lock (once a PIN
+	 * is set): a tap asks for the PIN, then the pill is gold with the lock open and a chip "Private ×" stands above the
+	 * list – its × locks again. The server locks by itself after some minutes without use; the status (every few
+	 * seconds) tells, and pill, chip and list follow at once.
+	 */
+	const privacy = { on: false, open: false };
+	const PRIV_SHUT = '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+	const PRIV_OPEN = '<svg class="fa-kind-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg>';
+
+	function privacyShow(p) {
+		const was = privacy.open;
+		const wasOn = privacy.on;
+		privacy.on = !!(p && p.on);
+		privacy.open = privacy.on && !!(p && p.open);
+		if (was !== privacy.open || wasOn !== privacy.on) {
+			renderChips();
+			if (!$('fa-filter').hidden) {
+				renderSheet();
+			}
+		}
+		if (was && !privacy.open) {
+			privacyGone();
+		}
+	}
+
+	/** Locked now: a private file in the viewer closes, the list comes again without the private ones. */
+	function privacyGone() {
+		if (viewer.hit && viewer.hit.priv && !$('fa-viewer').hidden) {
+			nav.viewer = false;
+			closeViewerNow();
+		}
+		search(false, true);
+	}
+
+	/** "pin:0", "wait:120" … from the server, in words. */
+	function privacyWhy(msg) {
+		const [why, n] = String(msg || '').split(':');
+		const secs = parseInt(n, 10) || 0;
+		const wait = secs > 90 ? tr('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : tr('{n} seconds', { n: String(secs) });
+		if (why === 'wait') {
+			return tr('Too many wrong PINs – please wait {time}.', { time: wait });
+		}
+		if (why === 'pin') {
+			return secs > 0 ? tr('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong PIN.');
+		}
+		return tr('That did not work ({error}).', { error: String(msg || '') });
+	}
+
+	async function privacyLock() {
+		try {
+			privacyShow(await apiPost('/api/private/lock', {}));
+		} catch (e) {
+			toast(privacyWhy(e.message), 5000);
+		}
+	}
+
+	function privacyUnlock() {
+		askOpen({
+			title: tr('Unlock the private area'),
+			text: tr('Enter the PIN of your private area. It stays open on this device until you lock it or leave Fundus unused for a while.'),
+			input: { value: '', placeholder: tr('PIN') },
+			secret: true,
+			go: tr('Unlock'),
+			keep: tr('Cancel'),
+			primaryGo: true,
+			verify: async (pin) => {
+				if (!pin) {
+					return tr('Please enter your PIN.');
+				}
+				try {
+					const r = await apiPost('/api/private/unlock', { pin });
+					privacyShow(r);
+					return '';
+				} catch (e) {
+					return privacyWhy(e.message);
+				}
+			},
+			// in the filter sheet: the list follows when it closes, as with every choice there; else at once
+			onGo: () => ($('fa-filter').hidden ? search(false, true) : sheetChanged()),
+		});
+	}
+
+	/** A private file's card (unlocked): a small lock before its title. */
+	function privacyMark(title, h, cls) {
+		if (!h.priv) {
+			return;
+		}
+		const m = document.createElement('span');
+		m.className = cls;
+		m.title = tr('Private');
+		m.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+		title.prepend(m);
+	}

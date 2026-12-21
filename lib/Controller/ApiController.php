@@ -42,6 +42,7 @@ class ApiController extends Controller {
 		private \OCA\Fundus\Service\PinService $pins,
 		private \OCA\Fundus\Service\LangService $lang,
 		private \OCA\Fundus\Service\StillService $stills,
+		private \OCA\Fundus\Service\PrivacyService $privacy,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -105,6 +106,7 @@ class ApiController extends Controller {
 				$st[] = $isCount ? $k . ';desc="' . $v . '"' : $k . ';dur=' . $v;
 			}
 			$r->addHeader('Server-Timing', implode(', ', $st));
+			$this->privacy->touch($uid);   // used: the private area stays open (1.2.7.86)
 			return $this->versioned($r);
 		} catch (\Throwable $e) {
 			$this->logger->error('Fundus: search failed', ['exception' => $e]);
@@ -616,7 +618,7 @@ class ApiController extends Controller {
 	/** Properties of a Markdown file (front matter): source, author, created, tags. */
 	#[NoAdminRequired]
 	public function getProps(int $id = 0): JSONResponse {
-		return $this->collectCall(fn ($uid) => $this->props->read($uid, $id));
+		return $this->collectCall(fn ($uid) => $this->hiddenFile($uid, $id) ? throw new \InvalidArgumentException('not found') : $this->props->read($uid, $id));
 	}
 
 	/** New tags for a Markdown file; mtime: the state the panel showed (changed meanwhile: refused). */
@@ -629,7 +631,19 @@ class ApiController extends Controller {
 	/** An entry's type, sender, subject and tags for the properties dialog (1.2.6.55). */
 	#[NoAdminRequired]
 	public function getClass(int $id = 0): JSONResponse {
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->info($uid, $id));
+		return $this->collectCall(function ($uid) use ($id) {
+			if ($this->hiddenFile($uid, $id)) {
+				throw new \InvalidArgumentException('not found');
+			}
+			$r = \OCP\Server::get(\OCA\Fundus\Service\ClassService::class)->info($uid, $id);
+			// the private area (1.2.7.86): the switch in the properties – private by a mark or by its folder
+			if (is_array($r)) {
+				$path = $this->pathOf($uid, $id);
+				$r['private'] = ['on' => $this->privacy->on($uid), 'marked' => isset($this->privacy->marked($uid)[$id]),
+					'folder' => $path !== null && $this->privacy->inFolders($uid, $path)];
+			}
+			return $r;
+		});
 	}
 
 	/** One field of it set (value) or handed back to recognition (reset). */
@@ -1125,7 +1139,7 @@ class ApiController extends Controller {
 		$jpg = null;
 		try {
 			// s: the side in pixels (music covers: 240 in the list, larger in the player; 1.1.0.66)
-			$jpg = $user === null ? null : $this->collector->thumb($user->getUID(), $id, $s);
+			$jpg = $user === null || $this->hiddenFile($user->getUID(), $id) ? null : $this->collector->thumb($user->getUID(), $id, $s);
 		} catch (\Throwable $e) {
 			$jpg = null;
 		}
@@ -1143,7 +1157,7 @@ class ApiController extends Controller {
 	public function still(int $fileId = 0): Http\Response {
 		$uid = $this->uid();
 		try {
-			$jpg = $uid === null ? null : $this->stills->picture($uid, $fileId);
+			$jpg = $uid === null || $this->hiddenFile($uid, $fileId) ? null : $this->stills->picture($uid, $fileId);
 		} catch (\Throwable $e) {
 			$jpg = null;
 		}
@@ -1155,6 +1169,96 @@ class ApiController extends Controller {
 		$r = new Http\DataDisplayResponse($jpg, Http::STATUS_OK, ['Content-Type' => 'image/jpeg']);
 		$r->cacheFor(31536000, false, true);   // the address carries the video's change time
 		return $r;
+	}
+
+	// ------------------------------------------------------------------ the private area (1.2.7.86)
+
+	/** The path of a file in the user's view, null when he cannot reach it. */
+	private function pathOf(string $uid, int $id): ?string {
+		try {
+			$home = $this->root->getUserFolder($uid);
+			$node = $id > 0 ? ($home->getById($id)[0] ?? null) : null;
+			return $node === null ? null : '/' . ltrim((string)$home->getRelativePath($node->getPath()), '/');
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** A private file while the private area is locked: asked for by its id, it is not there. */
+	private function hiddenFile(string $uid, int $id): bool {
+		try {
+			if ($id <= 0 || !$this->privacy->hides($uid)) {
+				return false;
+			}
+			if (isset($this->privacy->marked($uid)[$id])) {
+				return true;
+			}
+			$path = $this->pathOf($uid, $id);
+			return $path !== null && $this->privacy->inFolders($uid, $path);
+		} catch (\Throwable $e) {
+			return false;
+		}
+	}
+
+	/** Its answers: wrong PIN/password and the wait after too many, or locked. */
+	private function privateCall(callable $fn): JSONResponse {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		try {
+			return new JSONResponse($fn($uid));
+		} catch (\OCA\Fundus\Service\PrivacyDenied $e) {
+			// not 403: the app takes that for a lost sign-in; "pin:0", "wait:120" – the reason and the seconds to wait
+			return new JSONResponse(['error' => $e->why . ':' . $e->wait, 'wait' => $e->wait], Http::STATUS_CONFLICT);
+		} catch (\InvalidArgumentException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_UNPROCESSABLE_ENTITY);
+		} catch (\Throwable $e) {
+			return $this->internalError($e, 'private area');
+		}
+	}
+
+	#[NoAdminRequired]
+	public function privateGet(): JSONResponse {
+		return $this->privateCall(fn ($uid) => $this->privacy->settings($uid) + ['wait' => $this->privacy->waitLeft($uid)]);
+	}
+
+	#[NoAdminRequired]
+	public function privateUnlock(string $pin = ''): JSONResponse {
+		return $this->privateCall(fn ($uid) => $this->privacy->unlock($uid, $pin));
+	}
+
+	#[NoAdminRequired]
+	public function privateLock(): JSONResponse {
+		return $this->privateCall(fn ($uid) => $this->privacy->lock($uid));
+	}
+
+	#[NoAdminRequired]
+	public function privateMark(int $id = 0, bool $on = true): JSONResponse {
+		return $this->privateCall(function ($uid) use ($id, $on) {
+			if ($id <= 0 || $this->pathOf($uid, $id) === null) {
+				throw new \InvalidArgumentException('not found');
+			}
+			return ['marked' => $this->privacy->mark($uid, $id, $on)] + $this->privacy->state($uid);
+		});
+	}
+
+	#[NoAdminRequired]
+	public function privateSave(): JSONResponse {
+		$f = $this->request->getParam('folders', null);
+		$m = $this->request->getParam('minutes', null);
+		return $this->privateCall(fn ($uid) => $this->privacy->save($uid, is_array($f) ? array_slice(array_map('strval', $f), 0, 100) : null,
+			$m === null || $m === '' ? null : (int)$m));
+	}
+
+	#[NoAdminRequired]
+	public function privatePin(string $old = '', string $pin = ''): JSONResponse {
+		return $this->privateCall(fn ($uid) => $this->privacy->setPin($uid, $old, $pin));
+	}
+
+	#[NoAdminRequired]
+	public function privateForget(string $password = ''): JSONResponse {
+		return $this->privateCall(fn ($uid) => $this->privacy->forgetPin($uid, $password));
 	}
 
 	/** The help (help/help.de.html or help.en.html) in Fundus' language, as HTML for the help sheet. */
@@ -1195,7 +1299,7 @@ class ApiController extends Controller {
 	public function exif(int $fileId = 0): JSONResponse {
 		return $this->collectCall(function ($uid) use ($fileId) {
 			$home = $this->root->getUserFolder($uid);
-			$node = $fileId > 0 ? ($home->getById($fileId)[0] ?? null) : null;
+			$node = $fileId > 0 && !$this->hiddenFile($uid, $fileId) ? ($home->getById($fileId)[0] ?? null) : null;
 			if (!$node instanceof \OCP\Files\File) {
 				throw new \InvalidArgumentException('not found');
 			}

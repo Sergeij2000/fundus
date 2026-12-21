@@ -135,6 +135,15 @@ $l = $_['l10n'] ?? $l;
 							title="<?php p($l->t('No end date')); ?>" aria-label="<?php p($l->t('No end date')); ?>">×</button>
 					</span>
 				</label>
+				<!-- the private area (1.2.7.86, Jo): a filter with a lock, once a PIN is set – a tap asks for the PIN, × locks -->
+				<div id="fundus-priv-field" class="fundus-field fundus-privfield" hidden>
+					<span><?php p($l->t('Private')); ?></span>
+					<span class="fundus-clearbox">
+						<button id="fundus-priv-btn" type="button" class="fundus-typebtn fundus-privbtn"><svg class="fx-lock-shut" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><svg class="fx-lock-open" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.8"/></svg><span id="fundus-priv-label"><?php p($l->t('locked')); ?></span></button>
+						<button id="fundus-priv-x" type="button" class="fundus-iconbtn fundus-clearbtn" hidden
+							title="<?php p($l->t('Lock the private area')); ?>" aria-label="<?php p($l->t('Lock the private area')); ?>">×</button>
+					</span>
+				</div>
 				<label><span><?php p($l->t('Sort')); ?></span>
 					<select id="fundus-sort">
 						<option value="score"><?php p($l->t('Best match')); ?></option>

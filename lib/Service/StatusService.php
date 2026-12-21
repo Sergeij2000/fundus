@@ -198,6 +198,8 @@ class StatusService {
 			'coversAll' => $uid !== null ? \OCP\Server::get(OnlineCovers::class)->counts($uid) : null,
 			// scanned PDFs waiting for text recognition (1.1.1.73): a progress row of its own
 			'ocr' => $uid !== null ? \OCP\Server::get(OcrService::class)->progress($uid) : null,
+			// the private area (1.2.7.86): {on, open, until} – the lock in the search bar, and the list follows a lock by time
+			'privacy' => $uid !== null ? \OCP\Server::get(PrivacyService::class)->state($uid) : null,
 			// stills of videos being made (1.2.7.83, Jo): a progress row of its own
 			'stills' => $uid !== null ? \OCP\Server::get(StillService::class)->progress($uid) : null,
 			// mails being indexed (1.1.1.120): a progress row of its own
