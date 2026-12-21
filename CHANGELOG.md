@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.70 — 2026-12-21
+- Insta360 files (.insp photos, .insv videos) open in the 360° viewer (app insta360viewer) when it is on the server for the user: Fundus hands them to Nextcloud, which opens them with it – in the app inside the viewer, on the page in Nextcloud. Without the 360° viewer they open as before.
+
 ## 1.2.7.69 — 2026-12-21
 - Settings pages (admin and personal): every explanation folded behind an ⓘ beside its heading or label – a click shows it in place (Jo: the pages shorter). Warnings and state lines ("Off: …", installed version, created/changed, this month's usage) stay shown.
 

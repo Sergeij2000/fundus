@@ -49,6 +49,9 @@
 	 * PDFs and text in Fundus' viewer, Office files in Nextcloud Office; '' – in Nextcloud.
 	 */
 	function openMode(h) {
+		if (is360(h)) {
+			return '';   // Insta360 files: in the 360° viewer on the server (1.2.7.70) – Nextcloud opens them with it
+		}
 		if (h.mail) {
 			return 'mail';   // a mail of a mail account (1.1.1.120): fetched from the mail server
 		}
@@ -66,7 +69,13 @@
 		// its folder with the file marked (1.1.2.18): "/f/<id>" asks Nextcloud to open the file, and a file
 		// Nextcloud cannot show opens with its details panel – in the narrow app window that is the page
 		const dir = h.path ? (dirOf(h.path) || '/') : '';
-		openWeb(D.root + (dir ? '/index.php/apps/files/files/' + h.fileId + '?dir=' + encodeURIComponent(dir) : '/index.php/f/' + h.fileId), h);
+		// a file with a viewer of its own on the server (an Insta360 file in the 360° viewer, 1.2.7.70): opened with it
+		const open = is360(h) ? '&openfile=true' : '';
+		openWeb(D.root + (dir ? '/index.php/apps/files/files/' + h.fileId + '?dir=' + encodeURIComponent(dir) + open : '/index.php/f/' + h.fileId), h);
+	}
+	/** An Insta360 file (.insp photo, .insv video) while the 360° viewer app is on the server (1.2.7.70, Jo). */
+	function is360(h) {
+		return D.insta360 === '1' && !!h && h.type !== 'folder' && /\.(insp|insv)$/i.test(String(h.name || h.path || ''));
 	}
 	/**
 	 * The one rule for steps inside the viewer (1.1.2.59, Jo): whatever is opened from an open viewer

@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.69';
+	const VERSION = '1.2.7.70';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1505,6 +1505,10 @@
 				e.preventDefault();
 				openMail(h);
 			});
+		} else if ($('fundus').dataset.insta360 === '1' && /\.(insp|insv)$/i.test(String(h.name || ''))) {
+			// an Insta360 file (1.2.7.70, Jo): in the 360° viewer on the server – Nextcloud opens it with it
+			const dir = String(h.path || '').replace(/\/[^/]*$/, '') || '/';
+			a.href = window.OC.generateUrl('/apps/files/files/' + h.fileId) + '?dir=' + encodeURIComponent(dir) + '&openfile=true';
 		} else {
 			a.href = window.OC.generateUrl('/f/' + h.fileId);
 		}

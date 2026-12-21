@@ -8,6 +8,7 @@ $l = $_['l10n'] ?? $l;
 	<div id="fundus" data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>" class="fundus" lang="<?php p($_['lang'] ?? 'de'); ?>" data-filter-default="<?php p($_['filterDefault'] ?? 'null'); ?>" data-filter-presets="<?php p($_['filterPresets'] ?? '[]'); ?>"
 		data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 		data-mmversion="<?php p($_['mmVersion'] ?? ''); ?>"
+		data-insta360="<?php p(!empty($_['insta360']) ? '1' : '0'); ?>"
 		data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
 		data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
 		data-l10n="<?php p(json_encode($_['l10nMap'] ?? new \stdClass(), JSON_UNESCAPED_UNICODE)); ?>"

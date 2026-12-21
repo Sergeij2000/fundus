@@ -63,6 +63,7 @@ class PageController extends Controller {
 		$response = new TemplateResponse(Application::APP_ID, 'main', [
 			// MiniMark is served as static files from the app folder (see minimark/.htaccess).
 			'minimarkUrl' => $this->appManager->getAppWebPath(Application::APP_ID) . '/minimark/index.html',
+			'insta360' => $this->has360(),
 			'davRoot' => $this->url->getWebroot() . '/remote.php/dav/files/' . rawurlencode($uid),
 			'appUrl' => $this->url->linkToRoute(Application::APP_ID . '.page.browser'),
 			// Stored counts (no counting now): the progress shows at once, fresh values follow.
@@ -76,6 +77,8 @@ class PageController extends Controller {
 			'l10n' => $this->l,
 			'l10nMap' => $this->jsTranslations(),
 			'mmVersion' => $this->minimarkVersion(),
+			// Insta360 files (.insp/.insv) open in Jo's 360° viewer when it is on this server (1.2.7.70)
+			'insta360' => $this->has360(),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 			'lang' => $this->lang->current(),
@@ -447,5 +450,15 @@ class PageController extends Controller {
 		Util::addHeader('meta', ['name' => 'apple-mobile-web-app-capable', 'content' => 'yes']);
 		Util::addHeader('meta', ['name' => 'mobile-web-app-capable', 'content' => 'yes']);
 		Util::addHeader('meta', ['name' => 'apple-mobile-web-app-title', 'content' => 'Fundus']);
+	}
+
+	/** Whether the 360° viewer app (insta360viewer) is on for the user signed in: then .insp/.insv open in it. */
+	private function has360(): bool {
+		try {
+			$user = $this->userSession->getUser();
+			return $user !== null && $this->appManager->isEnabledForUser('insta360viewer', $user);
+		} catch (\Throwable $e) {
+			return false;
+		}
 	}
 }

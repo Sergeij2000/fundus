@@ -55,6 +55,7 @@ html { background: #242424; }
 </head>
 <body<?php if ($_['uid'] === '') { ?> class="fa-signin"<?php } ?>
 	data-uid="<?php p($_['uid']); ?>"
+	data-insta360="<?php p(!empty($_['insta360']) ? '1' : '0'); ?>"
 	data-photo-rule="<?php p(\OCA\Fundus\Service\CollectService::EMBED_W . ',' . \OCA\Fundus\Service\CollectService::EMBED_H . ',' . \OCA\Fundus\Service\CollectService::EMBED_Q); ?>"
 	data-login-name="<?php p($_['loginName'] ?? ''); ?>"
 	data-name="<?php p($_['displayName']); ?>"
