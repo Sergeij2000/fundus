@@ -452,18 +452,42 @@
 		} else if (mode === '360') {
 			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
 			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
-			const fr = document.createElement('iframe');
-			fr.title = h.name;
-			fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
-			fr.className = 'fa-360';
-			fr.src = D.insta360Embed + h.fileId;   // set before it goes in (Safari's Back)
-			fr.classList.add('fa-office-wait');
-			fr.addEventListener('load', () => {
-				fr.classList.remove('fa-office-wait');
-				spinOff();
-			}, { once: true });
-			box.appendChild(fr);
+			const url = D.insta360Embed + h.fileId;
 			imgNav(h, box);   // paged among the pictures like any picture: arrows, ← →
+			// asked first (1.2.7.78, Jo: a .insv gave Nextcloud's "Internal server error" page in the window): when the
+			// 360° viewer cannot show the file, it is said in Fundus' words and opens as an ordinary picture or video
+			fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				if (!r.ok) {
+					throw new Error(String(r.status));
+				}
+				const fr = document.createElement('iframe');
+				fr.title = h.name;
+				fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
+				fr.className = 'fa-360';
+				fr.src = url;   // set before it goes in (Safari's Back)
+				fr.classList.add('fa-office-wait');
+				fr.addEventListener('load', () => {
+					fr.classList.remove('fa-office-wait');
+					spinOff();
+				}, { once: true });
+				box.appendChild(fr);
+			}).catch((e) => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				spinOff();
+				no360.add(h.fileId);
+				toast(tr('The 360° viewer could not open this file (error {n}) – shown as an ordinary file.', { n: e.message || '?' }), 6000);
+				const m = showMode(h);
+				if (m) {
+					openViewer(h, m, true);
+				} else {
+					fail(tr('The 360° viewer could not open this file (error {n}).', { n: e.message || '?' }));
+				}
+			});
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
 			officeUrl(h).then((url) => {

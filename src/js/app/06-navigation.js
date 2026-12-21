@@ -80,9 +80,10 @@
 	 * and video/x-insta360 – they exist only while it is installed, and hold also for a renamed file (1.2.7.74);
 	 * else, for files read before it came, the ending (.insp, .insv) while the app is on.
 	 */
+	const no360 = new Set();   // files the 360° viewer could not open (1.2.7.78): ordinary files for this visit
 	function is360(h) {
 		// only while the viewer app is on: switched off, the file is an ordinary picture or video again
-		if (!h || h.type === 'folder' || D.insta360 !== '1') {
+		if (!h || h.type === 'folder' || D.insta360 !== '1' || no360.has(h.fileId)) {
 			return false;
 		}
 		return /^(image|video)\/x-insta360$/i.test(String(h.mime || '')) || /\.(insp|insv)$/i.test(String(h.name || h.path || ''));

@@ -1621,6 +1621,8 @@ OC.L10N.register(
         "Takes the binders and tabs from a file – an exported template or a user’s exported filing – in place of the template.": "Übernimmt Ablageordner und Register aus einer Datei – einer exportierten Vorlage oder der exportierten Ablage eines Nutzers – anstelle der Vorlage.",
         "Counting the documents – this may take a while …": "Zähle die Dokumente – das kann eine Weile dauern …",
         "({done} of {total} binders and tabs)": "({done} von {total} Ablageordnern und Registern)",
-        "Opening the 360° viewer …": "Öffne den 360°-Viewer …"
+        "Opening the 360° viewer …": "Öffne den 360°-Viewer …",
+        "The 360° viewer could not open this file (error {n}) – shown as an ordinary file.": "Der 360°-Viewer konnte diese Datei nicht öffnen (Fehler {n}) – sie wird als normale Datei gezeigt.",
+        "The 360° viewer could not open this file (error {n}).": "Der 360°-Viewer konnte diese Datei nicht öffnen (Fehler {n})."
     },
 "nplurals=2; plural=(n != 1);");

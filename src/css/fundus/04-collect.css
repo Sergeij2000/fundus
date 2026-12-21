@@ -564,3 +564,5 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 
 /* the 360° viewer's window (1.2.7.77): black behind it, also while it loads */
 #fundus-360 .fm-frame, #fundus-360 .fm-frame iframe { background: #000; }
+#fundus-360 .fundus-360-fail { color: #e8e4dc; padding: 24px; margin: 0; }
+#fundus-360 .fundus-360-fail a { color: #c9ad55; text-decoration: underline; }

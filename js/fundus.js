@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.77';
+	const VERSION = '1.2.7.78';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1241,11 +1241,28 @@
 		$('fundus-360-title').textContent = h.title || h.name;
 		const box = d.querySelector('.fm-frame');
 		box.textContent = '';
-		const fr = document.createElement('iframe');
-		fr.title = h.name;
-		fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
-		fr.src = embed + h.fileId;
-		box.appendChild(fr);
+		const url = embed + h.fileId;
+		// asked first (1.2.7.78, Jo: a .insv gave Nextcloud's "Internal server error" page): said in Fundus' words,
+		// with the way to the file in Nextcloud
+		fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
+			if (!r.ok) {
+				throw new Error(String(r.status));
+			}
+			const fr = document.createElement('iframe');
+			fr.title = h.name;
+			fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
+			fr.src = url;
+			box.appendChild(fr);
+		}).catch((e) => {
+			const p = document.createElement('p');
+			p.className = 'fundus-360-fail';
+			p.textContent = tr('The 360° viewer could not open this file (error {n}).', { n: e.message || '?' }) + ' ';
+			const a2 = document.createElement('a');
+			a2.href = window.OC.generateUrl('/f/' + h.fileId);
+			a2.textContent = tr('Open in Nextcloud');
+			p.appendChild(a2);
+			box.appendChild(p);
+		});
 		if (!d.dataset.wired) {
 			d.dataset.wired = '1';
 			const shut = () => {
