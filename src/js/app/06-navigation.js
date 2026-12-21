@@ -73,9 +73,17 @@
 		const open = is360(h) ? '&openfile=true' : '';
 		openWeb(D.root + (dir ? '/index.php/apps/files/files/' + h.fileId + '?dir=' + encodeURIComponent(dir) + open : '/index.php/f/' + h.fileId), h);
 	}
-	/** An Insta360 file (.insp photo, .insv video) while the 360° viewer app is on the server (1.2.7.70, Jo). */
+	/**
+	 * An Insta360 file for the 360° viewer (1.2.7.70, Jo). First its type: the viewer app registers image/x-insta360
+	 * and video/x-insta360 – they exist only while it is installed, and hold also for a renamed file (1.2.7.74);
+	 * else, for files read before it came, the ending (.insp, .insv) while the app is on.
+	 */
 	function is360(h) {
-		return D.insta360 === '1' && !!h && h.type !== 'folder' && /\.(insp|insv)$/i.test(String(h.name || h.path || ''));
+		// only while the viewer app is on: switched off, the file is an ordinary picture or video again
+		if (!h || h.type === 'folder' || D.insta360 !== '1') {
+			return false;
+		}
+		return /^(image|video)\/x-insta360$/i.test(String(h.mime || '')) || /\.(insp|insv)$/i.test(String(h.name || h.path || ''));
 	}
 	/**
 	 * The one rule for steps inside the viewer (1.1.2.59, Jo): whatever is opened from an open viewer

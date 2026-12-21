@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.74 — 2026-12-21
+- Insta360 files known first by the types the 360° viewer app registers (image/x-insta360, video/x-insta360) – also when renamed – and by the ending as before for files read earlier; only while the app is on, else they are ordinary pictures and videos.
+
 ## 1.2.7.73 — 2026-12-21
 - Insta360 files: the 360° viewer is found by its app id naming 360 or insta (Jo: the .insp still opened in Fundus' viewer); stepping through pictures in the viewer hands an Insta360 file to it too.
 
