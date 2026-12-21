@@ -1025,9 +1025,19 @@
 			wrap.appendChild(el('h4', '', t('Template as a file')));
 			wrap.appendChild(el('p', 'settings-hint', t('The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.')));
 			const p = el('p', 'fundus-admin-row fundus-admin-btns');
-			const ex = el('a', 'button', t('Export the template'));
-			ex.href = url('ai/export');
-			ex.setAttribute('download', window.FundusTemplateFileName());
+			// a button like every other (1.2.7.57, Jo: one door – it was a link looking like a button)
+			const ex = el('button', '', t('Export the template'));
+			ex.type = 'button';
+			ex.addEventListener('click', async () => {
+				ex.disabled = true;
+				try {
+					if (!(await window.FundusSaveTemplate())) {
+						say(t('The template could not be saved as a file.'), true);
+					}
+				} finally {
+					ex.disabled = false;
+				}
+			});
 			const file = el('input');
 			file.type = 'file';
 			file.accept = 'application/json,.json';

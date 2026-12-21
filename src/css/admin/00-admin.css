@@ -207,7 +207,10 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 }
 .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; }
 /* a thin line between the entries – binders and tabs (1.2.7.53) */
-.fundus-bd-node { border-top: 1px solid #d8cfb5; padding-top: 4px; }   /* Nextcloud's border colour is lost on the toned ground (1.2.7.55) */
+.fundus-bd-node { border-top: 1px solid #d8cfb5; padding-top: 4px; }
+/* the row under the pointer lightly tinted, as the rows of the AI tables (1.2.7.57, Jo: a help to keep one's place) */
+#fundus-admin .fundus-bd-line { border-radius: 6px; }
+@media (hover: hover) { #fundus-admin .fundus-bd-line:hover { background: var(--color-background-hover, #f5f5f5); } }   /* Nextcloud's border colour is lost on the toned ground (1.2.7.55) */
 .fundus-bd-count { min-width: 44px; font-variant-numeric: tabular-nums; }
 .fundus-bd-norules { font-size: .85em; color: var(--color-text-maxcontrast, #767676); font-style: italic; }
 .fundus-bd-del { min-width: 36px; padding: 0 !important; font-size: 18px; }

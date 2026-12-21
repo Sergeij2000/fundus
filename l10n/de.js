@@ -1598,6 +1598,7 @@ OC.L10N.register(
         "The copy could not be saved – nothing was replaced.": "Die Kopie konnte nicht gesichert werden – nichts wurde ersetzt.",
         "Your filing is being replaced …": "Deine Ablage wird ersetzt …",
         "Filing imported: {n} binders and tabs.": "Ablage importiert: {n} Ablageordner und Register.",
-        "{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.": "{n} mit ✱ markierte Einträge der Vorlage wurden ausgelassen – „Vorschläge …“ macht sie aus deinen Dokumenten."
+        "{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.": "{n} mit ✱ markierte Einträge der Vorlage wurden ausgelassen – „Vorschläge …“ macht sie aus deinen Dokumenten.",
+        "The template could not be saved as a file.": "Die Vorlage konnte nicht als Datei gesichert werden."
     },
 "nplurals=2; plural=(n != 1);");

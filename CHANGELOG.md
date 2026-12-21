@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.57 — 2026-12-21
+
+- "Vorlage exportieren" is a button like every other (Jo: one door – it was a link looking like one): it saves the template the same way as the copy before a reset. A test makes sure no link styled as a button comes back on the settings pages.
+- Filing tree on both settings pages: the row under the pointer lightly tinted, as the rows in the AI tables (Jo: a help to keep one's place).
+
 ## 1.2.7.56 — 2026-12-21
 
 - Mail viewer: the upper paging arrow covered the fold arrow of the mail head (Jo) – while the arrows show, the head keeps clear of them. App and page.

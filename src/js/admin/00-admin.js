@@ -12,6 +12,29 @@
 		return 'fundus-ablage-vorlage-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
 	};
 	/**
+	 * The template saved as a file (1.2.7.57, Jo: one door – a button, not a link; the same for "Vorlage exportieren"
+	 * and the copy before a reset): fetched in full, then saved. @return whether it was saved
+	 */
+	window.FundusSaveTemplate = async () => {
+		try {
+			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
+			if (!r.ok) {
+				throw new Error(String(r.status));
+			}
+			const blob = await r.blob();
+			const link = document.createElement('a');
+			link.href = URL.createObjectURL(blob);
+			link.download = window.FundusTemplateFileName();
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+			return true;
+		} catch (e) {
+			return false;
+		}
+	};
+	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
 	 */
@@ -587,21 +610,8 @@
 				}
 				if (a.checked) {
 					msg.textContent = t('Saving a copy …');
-					try {
-						// fetched in full before the reset: a plain link would be read only after it
-						const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
-						if (!r.ok) {
-							throw new Error(String(r.status));
-						}
-						const blob = await r.blob();
-						const link = document.createElement('a');
-						link.href = URL.createObjectURL(blob);
-						link.download = window.FundusTemplateFileName();
-						document.body.appendChild(link);
-						link.click();
-						link.remove();
-						setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-					} catch (e) {
+					// fetched in full before the reset: a plain link would be read only after it
+					if (!(await window.FundusSaveTemplate())) {
 						msg.textContent = t('The copy could not be saved – nothing was reset.');
 						return;
 					}

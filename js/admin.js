@@ -11,6 +11,29 @@
 		return 'fundus-ablage-vorlage-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
 	};
 	/**
+	 * The template saved as a file (1.2.7.57, Jo: one door – a button, not a link; the same for "Vorlage exportieren"
+	 * and the copy before a reset): fetched in full, then saved. @return whether it was saved
+	 */
+	window.FundusSaveTemplate = async () => {
+		try {
+			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
+			if (!r.ok) {
+				throw new Error(String(r.status));
+			}
+			const blob = await r.blob();
+			const link = document.createElement('a');
+			link.href = URL.createObjectURL(blob);
+			link.download = window.FundusTemplateFileName();
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+			return true;
+		} catch (e) {
+			return false;
+		}
+	};
+	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
 	 */
@@ -586,21 +609,8 @@
 				}
 				if (a.checked) {
 					msg.textContent = t('Saving a copy …');
-					try {
-						// fetched in full before the reset: a plain link would be read only after it
-						const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
-						if (!r.ok) {
-							throw new Error(String(r.status));
-						}
-						const blob = await r.blob();
-						const link = document.createElement('a');
-						link.href = URL.createObjectURL(blob);
-						link.download = window.FundusTemplateFileName();
-						document.body.appendChild(link);
-						link.click();
-						link.remove();
-						setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-					} catch (e) {
+					// fetched in full before the reset: a plain link would be read only after it
+					if (!(await window.FundusSaveTemplate())) {
 						msg.textContent = t('The copy could not be saved – nothing was reset.');
 						return;
 					}
@@ -1959,9 +1969,19 @@
 			wrap.appendChild(el('h4', '', t('Template as a file')));
 			wrap.appendChild(el('p', 'settings-hint', t('The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.')));
 			const p = el('p', 'fundus-admin-row fundus-admin-btns');
-			const ex = el('a', 'button', t('Export the template'));
-			ex.href = url('ai/export');
-			ex.setAttribute('download', window.FundusTemplateFileName());
+			// a button like every other (1.2.7.57, Jo: one door – it was a link looking like a button)
+			const ex = el('button', '', t('Export the template'));
+			ex.type = 'button';
+			ex.addEventListener('click', async () => {
+				ex.disabled = true;
+				try {
+					if (!(await window.FundusSaveTemplate())) {
+						say(t('The template could not be saved as a file.'), true);
+					}
+				} finally {
+					ex.disabled = false;
+				}
+			});
 			const file = el('input');
 			file.type = 'file';
 			file.accept = 'application/json,.json';
