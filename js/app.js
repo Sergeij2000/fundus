@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.75';
+	const VERSION = '1.2.7.76';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3327,7 +3327,9 @@
 	 */
 	function openMode(h) {
 		if (is360(h)) {
-			return '';   // Insta360 files: in the 360° viewer on the server (1.2.7.70) – Nextcloud opens them with it
+			// Insta360 files in the 360° viewer (1.2.7.70): its own lean page right in the viewer (1.2.7.76, Jo: the
+			// Files page on the way was ugly) – with an older viewer app through Files ('')
+			return D.insta360Embed ? '360' : '';
 		}
 		if (h.mail) {
 			return 'mail';   // a mail of a mail account (1.1.1.120): fetched from the mail server
@@ -9573,6 +9575,21 @@
 					setTimeout(() => tip.classList.add('fa-web-tip-off'), 6000);
 				}
 			}
+		} else if (mode === '360') {
+			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
+			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
+			const fr = document.createElement('iframe');
+			fr.title = h.name;
+			fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
+			fr.className = 'fa-360';
+			fr.src = D.insta360Embed + h.fileId;   // set before it goes in (Safari's Back)
+			fr.classList.add('fa-office-wait');
+			fr.addEventListener('load', () => {
+				fr.classList.remove('fa-office-wait');
+				spinOff();
+			}, { once: true });
+			box.appendChild(fr);
+			imgNav(h, box);   // paged among the pictures like any picture: arrows, ← →
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
 			officeUrl(h).then((url) => {
@@ -9761,7 +9778,7 @@
 	 * the next page of results is loaded when there is one.
 	 */
 	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
-	const PAGED = ['image', 'video', 'audio'];   // paged alike: arrows, ← →, media keys, swipe (music: 1.1.0.67)
+	const PAGED = ['image', 'video', 'audio', '360'];   // paged alike (the 360° viewer too, 1.2.7.76): arrows, ← →, media keys, swipe (music: 1.1.0.67)
 	function imgList() {
 		return (st.hitList || []).filter((x) => PAGED.includes(showMode(x)) && !justDeleted.has(x.path));
 	}
@@ -10124,7 +10141,12 @@
 				viewer.slideIn = dir;
 				viewer.autoPlay = play && showMode(t) === 'audio';
 				if (is360(t)) {
-					openInNextcloud(t);   // an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73)
+					// an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73), right here when it can (1.2.7.76)
+					if (D.insta360Embed) {
+						openViewer(t, '360', true);
+					} else {
+						openInNextcloud(t);
+					}
 				} else {
 					openViewer(t, showMode(t), true);
 				}
@@ -11315,6 +11337,12 @@
 			out();
 		}
 	}
+	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Fundus' ×
+	window.addEventListener('message', (e) => {
+		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360' && !$('fa-viewer').hidden) {
+			closeViewer();
+		}
+	});
 	function closeViewer() {
 		viewer.byUser = true;   // closed on purpose: not opened again in two columns (splitRestore)
 		if (isSplit() && !nav.viewer) {

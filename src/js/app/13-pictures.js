@@ -113,7 +113,12 @@
 				viewer.slideIn = dir;
 				viewer.autoPlay = play && showMode(t) === 'audio';
 				if (is360(t)) {
-					openInNextcloud(t);   // an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73)
+					// an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73), right here when it can (1.2.7.76)
+					if (D.insta360Embed) {
+						openViewer(t, '360', true);
+					} else {
+						openInNextcloud(t);
+					}
 				} else {
 					openViewer(t, showMode(t), true);
 				}

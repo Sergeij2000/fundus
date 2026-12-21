@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.76 — 2026-12-21
+- Insta360 files in the app open in the 360° viewer's own lean page (insta360viewer 3.1.7, /apps/insta360viewer/embed/<id>) right in Fundus' viewer – black with "Opening the 360° viewer …" until it is there, Fundus' head, paging among the pictures; Esc in it closes the viewer. No more Files page on the way (Jo). With an older viewer app: through Files as before.
+
 ## 1.2.7.75 — 2026-12-21
 - Insta360 files in the app: the app page now learns whether the 360° viewer is on the server (Jo: an .insp in the app still opened in Fundus' picture viewer – only the browser page had been told since 1.2.7.70).
 

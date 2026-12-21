@@ -181,6 +181,12 @@
 			out();
 		}
 	}
+	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Fundus' ×
+	window.addEventListener('message', (e) => {
+		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360' && !$('fa-viewer').hidden) {
+			closeViewer();
+		}
+	});
 	function closeViewer() {
 		viewer.byUser = true;   // closed on purpose: not opened again in two columns (splitRestore)
 		if (isSplit() && !nav.viewer) {

@@ -449,6 +449,21 @@
 					setTimeout(() => tip.classList.add('fa-web-tip-off'), 6000);
 				}
 			}
+		} else if (mode === '360') {
+			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
+			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
+			const fr = document.createElement('iframe');
+			fr.title = h.name;
+			fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
+			fr.className = 'fa-360';
+			fr.src = D.insta360Embed + h.fileId;   // set before it goes in (Safari's Back)
+			fr.classList.add('fa-office-wait');
+			fr.addEventListener('load', () => {
+				fr.classList.remove('fa-office-wait');
+				spinOff();
+			}, { once: true });
+			box.appendChild(fr);
+			imgNav(h, box);   // paged among the pictures like any picture: arrows, ← →
 		} else if (mode === 'office') {
 			const spinOff = loadCard(box, tr('Starting the office app …'));
 			officeUrl(h).then((url) => {
@@ -637,7 +652,7 @@
 	 * the next page of results is loaded when there is one.
 	 */
 	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
-	const PAGED = ['image', 'video', 'audio'];   // paged alike: arrows, ← →, media keys, swipe (music: 1.1.0.67)
+	const PAGED = ['image', 'video', 'audio', '360'];   // paged alike (the 360° viewer too, 1.2.7.76): arrows, ← →, media keys, swipe (music: 1.1.0.67)
 	function imgList() {
 		return (st.hitList || []).filter((x) => PAGED.includes(showMode(x)) && !justDeleted.has(x.path));
 	}

@@ -169,6 +169,8 @@ class PageController extends Controller {
 			// Insta360 files (.insp/.insv) open in Jo's 360° viewer when it is on this server (1.2.7.70; in the app since
 			// 1.2.7.75 – it had reached only the page)
 			'insta360' => $uid !== '' && $this->has360(),
+			// its own lean page (insta360viewer 3.1.7, 1.2.7.76): shown in the app's viewer without the Files page around it
+			'insta360embed' => $uid !== '' ? $this->embed360() : '',
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 		], TemplateResponse::RENDER_AS_BLANK);
@@ -459,19 +461,41 @@ class PageController extends Controller {
 	 * any enabled app whose id names 360 or insta.
 	 */
 	private function has360(): bool {
+		return $this->app360() !== '';
+	}
+
+	/** The 360° viewer's page for a file, without Nextcloud around it – from insta360viewer 3.1.7 on; '' before. */
+	private function embed360(): string {
+		$app = $this->app360();
+		try {
+			if ($app === 'insta360viewer' && version_compare((string)$this->appManager->getAppVersion($app), '3.1.7', '>=')) {
+				return $this->url->getWebroot() . '/index.php/apps/insta360viewer/embed/';
+			}
+		} catch (\Throwable $e) {
+			// the way through Files
+		}
+		return '';
+	}
+
+	/** The id of the 360° viewer app on for the user signed in, '' without one. */
+	private function app360(): string {
 		try {
 			$user = $this->userSession->getUser();
 			if ($user === null) {
-				return false;
+				return '';
 			}
-			foreach ($this->appManager->getEnabledAppsForUser($user) as $app) {
-				if (preg_match('/360|insta/i', (string)$app) && (string)$app !== Application::APP_ID) {
-					return true;
+			$apps = array_map('strval', $this->appManager->getEnabledAppsForUser($user));
+			if (in_array('insta360viewer', $apps, true)) {
+				return 'insta360viewer';
+			}
+			foreach ($apps as $app) {
+				if (preg_match('/360|insta/i', $app) && $app !== Application::APP_ID) {
+					return $app;
 				}
 			}
 		} catch (\Throwable $e) {
 			// none
 		}
-		return false;
+		return '';
 	}
 }

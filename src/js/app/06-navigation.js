@@ -50,7 +50,9 @@
 	 */
 	function openMode(h) {
 		if (is360(h)) {
-			return '';   // Insta360 files: in the 360° viewer on the server (1.2.7.70) – Nextcloud opens them with it
+			// Insta360 files in the 360° viewer (1.2.7.70): its own lean page right in the viewer (1.2.7.76, Jo: the
+			// Files page on the way was ugly) – with an older viewer app through Files ('')
+			return D.insta360Embed ? '360' : '';
 		}
 		if (h.mail) {
 			return 'mail';   // a mail of a mail account (1.1.1.120): fetched from the mail server

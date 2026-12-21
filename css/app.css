@@ -1174,6 +1174,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 
 /* document type and sender in the list (1.2.6.37): the framed look of "OCR", in the accent colour, one piece */
 .fx-doctype { color: var(--fa-gold, #b8952e); font-weight: 600; letter-spacing: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: -.1em; }
+/* the 360° viewer's own page (1.2.7.76): black behind it, also while it loads – no white flash */
+#fa-viewer-frame iframe.fa-360 { background: #000; }
+#fa-viewer-frame:has(iframe.fa-360) { background: #000; }
 /* ------------------------------------------------------------------ toast */
 
 .fa-toast {
