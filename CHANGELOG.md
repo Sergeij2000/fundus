@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.58 — 2026-12-21
+
+- "Dokumente einordnen" moved behind the "+" (Jo: everything that brings something into Fundus behind one door): a kind of the collect dialog, "Ordner einordnen", beside Note, Link, Document, Photos. Its fields: the folder in Nextcloud (with the folder picker), subfolders too, filing binder and tab (new names typed in, also "A › B"), "documents to come too", in addition or moved; the preview of how many documents; the main button "Einordnen"; the result, "Show them" and the learned rule in the dialog. Standing in the filing in a binder or tab, "+" opens this kind with that place preset (an automatic tab stands for its binder); elsewhere "+" opens the kind used last, as before. The entry in the app's settings sheet and in the page's menu ☰ is gone.
+
 ## 1.2.7.57 — 2026-12-21
 
 - "Vorlage exportieren" is a button like every other (Jo: one door – it was a link looking like one): it saves the template the same way as the copy before a reset. A test makes sure no link styled as a button comes back on the settings pages.

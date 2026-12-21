@@ -533,3 +533,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 /* the binder and tab fields in the properties: as its other fields */
 #fundus .fx-pd .fx-props-row.fx-pd-row.fx-bp-row { align-items: center; }
 #fundus .fx-pd .fx-col-mfield .fx-col-input { height: 34px; min-height: 0; margin: 0; box-sizing: border-box; padding-right: 40px; }
+/* "Ordner einordnen" inside the collect dialog (1.2.7.58): its rows as the dialog's own, no indent – as in the app */
+#fundus .fx-col .fx-file .fx-file-sub, #fundus .fx-col .fx-file .fx-file-future, #fundus .fx-col .fx-file .fx-file-mode { margin-left: 0; }
+#fundus .fx-col .fx-file { display: flex; flex-direction: column; gap: 8px; }
+#fundus .fx-col .fx-file [hidden] { display: none !important; }

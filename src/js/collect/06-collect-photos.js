@@ -520,6 +520,10 @@
 			if (st.busy || st.waiting) {
 				return;
 			}
+			if (st.kind === 'file' && filing) {
+				await filing.run();   // the dialog stays: the result, "Show them" and the learned rule are shown in it
+				return;
+			}
 			hideList();
 			// The folder the address suggests may still be looked up on the server (1.2.3.14, Jo: on the
 			// iPhone "Collect" was tapped before the answer – the clip went to "/Fundus/spiegel" instead of
@@ -1004,7 +1008,7 @@
 			renderChosen();
 			form.hidden = false;
 			doneBox.hidden = true;
-			o.save.textContent = tr('Collect');
+			saveLabel();
 			o.cancel.hidden = false;
 			busy(false);
 			setMsg('');
@@ -1045,7 +1049,11 @@
 			}
 			st.pageTitle = p.pageTitle || '';   // the shared page's title, for pasted content
 			if (p.kind) {
-				setKind(p.kind);
+				setKind(p.kind, p.keepKind);
+			}
+			// "Ordner einordnen": the binders anew; standing in the filing, its place preset (1.2.7.58)
+			if (st.kind === 'file' && filing) {
+				filing.open(p.folder || '', p.target || 0);
 			}
 			['url', 'text', 'title', 'note'].forEach((k) => {
 				if (p[k]) {

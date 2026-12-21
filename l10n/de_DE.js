@@ -1599,6 +1599,9 @@ OC.L10N.register(
         "Your filing is being replaced …": "Deine Ablage wird ersetzt …",
         "Filing imported: {n} binders and tabs.": "Ablage importiert: {n} Ablageordner und Register.",
         "{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.": "{n} mit ✱ markierte Einträge der Vorlage wurden ausgelassen – „Vorschläge …“ macht sie aus deinen Dokumenten.",
-        "The template could not be saved as a file.": "Die Vorlage konnte nicht als Datei gesichert werden."
+        "The template could not be saved as a file.": "Die Vorlage konnte nicht als Datei gesichert werden.",
+        "File a folder": "Ordner einordnen",
+        "Folder in Nextcloud": "Ordner in Nextcloud",
+        "No documents in this folder.": "In diesem Ordner sind keine Dokumente."
     },
 "nplurals=2; plural=(n != 1);");

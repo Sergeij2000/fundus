@@ -522,36 +522,6 @@
 					}
 				},
 			});
-			// "File documents …" (1.2.7.3): a folder's documents into a filing binder – from the menu
-			if (window.FundusFile && $('fundus-file-open')) {
-				const filing = window.FundusFile({
-					tr,
-					request: (method, path, data) => (method === 'GET' ? api(path) : postJson(path, data))
-						.catch((e) => {
-							throw new Error(String(e.message).replace(/^HTTP \d+ – /, ''));
-						}),
-					host: () => $('fundus') || document.body,
-					pickFolder: (start) => new Promise((resolve) => {
-						const d = window.OC && window.OC.dialogs;
-						if (!d || typeof d.filepicker !== 'function') {
-							resolve(null);
-							return;
-						}
-						d.filepicker(tr('Choose folder …'), (path) => {
-							const p = Array.isArray(path) ? path[0] : path;
-							resolve(typeof p === 'string' && p !== '' ? (p === '/' ? '/' : '/' + p.replace(/^\/+|\/+$/g, '')) : null);
-						}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start || '/', { allowDirectoryChooser: true });
-					}),
-					doneClass: 'primary',
-					yesClass: 'primary',
-					show: (q) => {
-						el.q.value = q;
-						search(false);
-					},
-				});
-				$('fundus-file-open').hidden = false;
-				$('fundus-file-open').addEventListener('click', () => filing.open(($('fundus-folder') && $('fundus-folder').value) || ''));
-			}
 			// the label on a card opens the same dialog (1.2.6.55)
 			window.FundusPropsOpen = (h) => props.open(h);
 		}
@@ -579,6 +549,10 @@
 				uid: (window.OC && OC.getCurrentUser && OC.getCurrentUser() && OC.getCurrentUser().uid) || '',
 				minimark: root.dataset.minimark || '',   // notes are written in MiniMark
 				body: $('fundus-collect-body'),
+				searchFor: (q) => {   // "Ordner einordnen" → "Show them" (1.2.7.58)
+					el.q.value = q;
+					search(false);
+				},
 				// the button in the folder field (1.1.2.41): Nextcloud's folder picker, starting in its folder
 				pickFolder: (start) => new Promise((resolve) => {
 					const d = window.OC && window.OC.dialogs;
@@ -682,7 +656,11 @@
 			}
 			// the tag list ready (and kept in the browser) before a tag field is reached
 			setTimeout(() => window.FundusTags && window.FundusTags.get(), 1500);
-			$('fundus-collect-btn').addEventListener('click', () => openCollect());
+			// "+" in the filing: "Ordner einordnen" with the place one stands at (1.2.7.58, Jo); elsewhere the kind used last
+			$('fundus-collect-btn').addEventListener('click', () => {
+				const at = abl() && abl().filingTarget();
+				openCollect(at ? { kind: 'file', keepKind: false, target: at.id } : undefined);
+			});
 			$('fundus-collect-x').addEventListener('click', () => collect.close());
 			// Swipe the dialog down to close it, as in the app (js/swipe.js)
 			if (window.FundusSheetSwipe) {

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.57';
+	const VERSION = '1.2.7.58';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -12703,22 +12703,6 @@
 		if (props) {
 			window.FundusPropsOpen = (h) => props.open(h);
 		}
-		// "File documents …" (1.2.7.3): a folder's documents into a filing binder – from the settings sheet
-		if (window.FundusFile && $('fa-file-open')) {
-			const filing = window.FundusFile({
-				tr,
-				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
-				pickFolder: foldersPick,
-				doneClass: 'fa-primary',
-				yesClass: 'fa-primary',
-				show: (q) => window.FundusAppSearch(q),
-			});
-			$('fa-file-open').hidden = false;
-			$('fa-file-open').addEventListener('click', () => {
-				closeSheet('fa-acct');
-				filing.open(f.folder || '');
-			});
-		}
 		// the personal settings shown inside the app show a binder's documents here ("Show", 1.2.7.1)
 		window.FundusAppSearch = (q) => {
 			if (!$('fa-viewer').hidden) {
@@ -12745,6 +12729,7 @@
 				minimark: D.minimark || '',   // notes are written in MiniMark
 				body: $('fa-collect-body'),
 				pickFolder: foldersPick,   // the button in the folder field (1.1.2.41)
+				searchFor: (q) => window.FundusAppSearch(q),   // "Ordner einordnen" → "Show them" (1.2.7.58)
 				save: $('fa-collect-save'),
 				cancel: $('fa-collect-cancel'),
 				show: (on) => {
@@ -12814,7 +12799,14 @@
 			setTimeout(() => window.FundusTags && window.FundusTags.get(), 1500);
 			watchChanges();
 		}
-		$('fa-add').addEventListener('click', () => collect && collect.open());
+		// "+" in the filing: "Ordner einordnen" with the place one stands at (1.2.7.58, Jo); elsewhere the kind used last
+		$('fa-add').addEventListener('click', () => {
+			if (!collect) {
+				return;
+			}
+			const at = abl() && abl().filingTarget();
+			collect.open(at ? { kind: 'file', keepKind: false, target: at.id } : undefined);
+		});
 		// Bookmarklet: set-up sheet (account menu); the link itself only works on other pages
 		$('fa-bm-open').addEventListener('click', () => {
 			closeSheet('fa-acct');

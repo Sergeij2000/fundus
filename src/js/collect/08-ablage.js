@@ -374,6 +374,17 @@
 				};
 				setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
 			},
+			/**
+			 * Where one stands, for "+" (1.2.7.58): null outside the filing; else { id } – the binder or tab to file into
+			 * (an automatic tab stands for the one above it that is one's own), 0 at the top or in the inbox.
+			 */
+			filingTarget() {
+				if (way === null) {
+					return null;
+				}
+				const own = way.filter((x) => typeof x.id === 'number' && x.id > 0);
+				return { id: own.length ? own[own.length - 1].id : 0 };
+			},
 			/** Open a node by its number: its way comes from the server. */
 			openId(id, path) {
 				go([{ id, name: path ? String(path).split(' › ').pop() : '…' }]);

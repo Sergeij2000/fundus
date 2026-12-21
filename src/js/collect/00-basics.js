@@ -16,6 +16,8 @@
 
 	const KINDS = [
 		['note', 'Note'], ['link', 'Link'], ['clip', 'Selection'], ['page', 'Simplified page'], ['full', 'Complete page'], ['doc', 'Document'], ['photo', 'Photos'],
+		// a folder's documents into a filing binder (1.2.7.58, Jo: behind the "+" too – before in the settings sheet)
+		['file', 'File a folder'],
 	];
 	const KIND_KEY = 'fundus.collect.kind';
 

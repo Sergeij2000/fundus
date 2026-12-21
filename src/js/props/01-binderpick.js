@@ -8,8 +8,9 @@
  *                            .node, .setData({nodes, recent}), .value() → {binder, binderName, tab, ok}, .focus()
  *   FundusLearn(o)           the question after filing by hand: "From now on file everything from … here?" –
  *                            yes / no / never for this tab (POST /api/binders/learn)
- *   FundusFile(o)            "File …" in the + menu: the documents of a folder (with its subfolders or not) into a
- *                            binder and tab; in addition or moved; the folder as a rule for the documents to come.
+ *   FundusFile(o)            the kind "Ordner einordnen" of the collect dialog (1.2.7.58): the documents of a folder
+ *                            (with its subfolders or not) into a binder and tab; in addition or moved; the folder
+ *                            as a rule for the documents to come.
  *
  * The look is that of the collect dialog's folder field (.fx-col-mfield, .fx-col-list, .fx-hist-row) and of the
  * properties dialog (.fx-pd) – one door.
@@ -346,35 +347,28 @@
 	};
 
 	/**
-	 * "File …": the documents of a folder into a binder and tab (1.2.7.3). o: tr, request, host(), pickFolder(start),
-	 * yesClass, doneClass, show(query) – shows the binder's documents in the list.
+	 * "File …": the documents of a folder into a binder and tab (1.2.7.3) – since 1.2.7.58 a kind of the collect dialog
+	 * ("Ordner einordnen", Jo: everything that brings something into Fundus behind the "+"), no dialog of its own.
+	 * o: tr, request, pickFolder(start), yesClass, show(query) – shows the binder's documents in the list.
+	 * → { node, open(folder, target) – target: a binder or tab id to preset, run() – files; false when something is
+	 *     missing (said in the status) }
 	 */
 	window.FundusFile = function (o) {
 		const tr = o.tr;
-		const dlg = el('div', 'fx-pd fx-file');
-		dlg.hidden = true;
-		const panel = el('div', 'fx-pd-panel');
-		panel.setAttribute('role', 'dialog');
-		panel.setAttribute('aria-modal', 'true');
-		const head = el('div', 'fx-pd-head');
-		const title = el('h3', 'fx-pd-title', tr('File documents'));
-		const x = el('button', 'fx-pd-x', '×');
-		x.type = 'button';
-		x.setAttribute('aria-label', tr('Close'));
-		head.append(title, x);
-		const intro = el('div', 'fx-pd-name', tr('The documents of a folder into a filing binder – nothing is moved, the files stay where they are.'));
+		const node = el('div', 'fx-file');
+		const intro = el('p', 'fx-col-hint', tr('The documents of a folder into a filing binder – nothing is moved, the files stay where they are.'));
 
-		// the folder
-		const fRow = el('div', 'fx-props-row fx-pd-row');
+		// the folder in Nextcloud: the same field as the collect dialog's folder
+		const fRow = el('div', 'fx-col-mrow');
 		const fBox = el('div', 'fx-col-mbox');
 		const fField = el('div', 'fx-col-mfield' + (o.pickFolder ? ' fx-col-haspick' : ''));
-		const fInp = el('input', 'fx-col-input');
+		const fInp = el('input', 'fx-col-input fx-col-minput');
 		fInp.type = 'text';
 		fInp.autocomplete = 'off';
 		fInp.spellcheck = false;
 		fInp.setAttribute('autocapitalize', 'off');
 		fInp.placeholder = tr('e.g. /Documents/Car');
-		fInp.setAttribute('aria-label', tr('Folder'));
+		fInp.setAttribute('aria-label', tr('Folder in Nextcloud'));
 		fField.appendChild(fInp);
 		if (o.pickFolder) {
 			const pb = el('button', 'fx-col-mpick');
@@ -383,14 +377,12 @@
 			pb.setAttribute('aria-label', tr('Choose folder …'));
 			pb.innerHTML = FOLDER_SVG;
 			pb.addEventListener('click', async () => {
-				dlg.hidden = true;   // the picker lies above everything else: this dialog waits below
 				let p = null;
 				try {
 					p = await o.pickFolder(fInp.value.trim());
 				} catch (e) {
 					p = null;
 				}
-				dlg.hidden = false;
 				if (typeof p === 'string') {
 					fInp.value = p === '' ? '/' : p;
 					preview();
@@ -399,7 +391,7 @@
 			fField.appendChild(pb);
 		}
 		fBox.appendChild(fField);
-		fRow.append(el('span', 'fx-props-k', tr('Folder')), fBox);
+		fRow.append(el('span', 'fx-col-label', tr('Folder in Nextcloud')), fBox);
 		const check = (label, on) => {
 			const l = el('label', 'fx-file-check');
 			const c = el('input');
@@ -413,7 +405,7 @@
 		const sub = el('div', 'fx-file-sub');
 		sub.append(subL, pre);
 
-		const pick = window.FundusBinderPick({ tr, onChange: () => {} });
+		const pick = window.FundusBinderPick({ tr, inCollect: true, onChange: () => {} });
 		// documents filed already: in addition (they stay where they are, too) or moved
 		const modeRow = el('div', 'fx-file-mode');
 		const radio = (val, label, on) => {
@@ -437,33 +429,10 @@
 		status.setAttribute('aria-live', 'polite');
 		const learnBox = el('div', 'fx-pd-same');
 		learnBox.hidden = true;
-		const btns = el('div', 'fx-file-btns');
-		const go = el('button', 'fx-pd-done ' + (o.doneClass || ''), tr('File it'));
-		go.type = 'button';
-		const show = el('button', 'fx-pd-no', tr('Show them'));
+		const show = el('button', 'fx-col-pickbtn', tr('Show them'));
 		show.type = 'button';
 		show.hidden = true;
-		btns.append(show, go);
-		panel.append(head, intro, fRow, sub, pick.node, modeRow, futL, learnBox, status, btns);
-		dlg.appendChild(panel);
-		const close = () => {
-			dlg.hidden = true;
-			pick.close();
-			document.removeEventListener('keydown', onKey, true);
-		};
-		const onKey = (e) => {
-			if (e.key === 'Escape' && !dlg.hidden && !panel.querySelector('.fx-col-list:not([hidden])')) {
-				e.preventDefault();
-				e.stopPropagation();
-				close();
-			}
-		};
-		x.addEventListener('click', close);
-		dlg.addEventListener('click', (e) => {
-			if (e.target === dlg) {
-				close();
-			}
-		});
+		node.append(intro, fRow, sub, pick.node, modeRow, futL, learnBox, status, show);
 		const setStatus = (t, err) => {
 			status.textContent = t || '';
 			status.classList.toggle('fx-props-err', !!err);
@@ -471,6 +440,7 @@
 
 		let seq = 0;
 		let asked = '';
+		let count = 0;
 		async function preview(again) {
 			const folder = fInp.value.trim();
 			if (!folder) {
@@ -498,7 +468,7 @@
 				pre.textContent = (r.count === 1 ? tr('1 document') : tr('{n} documents', { n: r.count }))
 					+ (r.placed ? ', ' + tr('{n} filed already ({where})', { n: r.placed, where: by }) : '');
 				modeRow.hidden = !r.placed;
-				go.disabled = !r.count;
+				count = r.count;
 			} catch (e) {
 				if (my === seq) {
 					pre.textContent = e.message;
@@ -515,20 +485,28 @@
 		subC.addEventListener('change', () => preview());
 
 		let lastPath = '';
-		go.addEventListener('click', async () => {
+		let busy = false;
+		async function run() {
+			if (busy) {
+				return false;
+			}
 			const v = pick.value();
 			const folder = fInp.value.trim();
 			if (!folder) {
 				setStatus(tr('Please choose a folder.'), true);
 				fInp.focus();
-				return;
+				return false;
 			}
 			if (!v.ok) {
 				setStatus(tr('Please choose a filing binder.'), true);
 				pick.focus();
-				return;
+				return false;
 			}
-			go.disabled = true;
+			if (asked && !count) {
+				setStatus(tr('No documents in this folder.'), true);
+				return false;
+			}
+			busy = true;
 			setStatus(tr('Filing …'));
 			learnBox.hidden = true;
 			try {
@@ -537,26 +515,34 @@
 				lastPath = r.path;
 				setStatus('✓ ' + (r.n === 1 ? tr('1 document filed in “{path}”.', { path: r.path }) : tr('{n} documents filed in “{path}”.', { n: r.n, path: r.path })));
 				show.hidden = !o.show;
-				load();
+				load(0);
 				if (r.learn) {
 					window.FundusLearn({ tr, request: o.request, learn: r.learn, box: learnBox, yesClass: o.yesClass });
 				}
 				preview(true);
+				return true;
 			} catch (e) {
 				setStatus(e.message, true);
+				return false;
 			} finally {
-				go.disabled = false;
+				busy = false;
 			}
-		});
+		}
 		show.addEventListener('click', () => {
-			close();
+			if (o.close) {
+				o.close();
+			}
 			o.show('ablage:"' + lastPath.split(SEP).join('/') + '"');
 		});
 
-		async function load() {
+		/** The binders anew; target: the node to preset (a binder or tab), else the one used last. */
+		async function load(target) {
 			try {
 				const d = await o.request('GET', '/api/binders?light=1');
 				pick.setData(d);
+				if (target) {
+					pick.set(target);
+				}
 				pick.preset();
 			} catch (e) {
 				setStatus(e.message, true);
@@ -564,21 +550,27 @@
 		}
 
 		return {
-			open(folder) {
-				(o.host ? o.host() : document.body).appendChild(dlg);
-				dlg.hidden = false;
-				document.addEventListener('keydown', onKey, true);
+			node,
+			run,
+			open(folder, target) {
 				setStatus('');
 				learnBox.hidden = true;
 				show.hidden = true;
+				if (target) {
+					pick.clear();   // where one stands in the filing: the target, not the one used last
+				}
 				if (folder) {
 					fInp.value = folder;
 				}
-				load();
+				load(target || 0);
 				preview(true);
-				(fInp.value ? go : fInp).focus({ preventScroll: true });
 			},
-			close,
+			focus() {
+				(fInp.value ? pick : fInp).focus({ preventScroll: true });
+			},
+			close() {
+				pick.close();
+			},
 		};
 	};
 })();

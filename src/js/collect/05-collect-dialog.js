@@ -44,12 +44,17 @@
 		kindBox.setAttribute('role', 'group');
 		kindBox.setAttribute('aria-label', tr('Type'));
 		const kindOpt = {};
-		KINDS.forEach(([id, label]) => {
+		KINDS.filter(([id]) => id !== 'file' || window.FundusFile).forEach(([id, label]) => {
 			const b = el('button', 'fx-col-mode', tr(label));
 			b.type = 'button';
 			b.dataset.kind = id;
 			b.setAttribute('aria-pressed', 'false');
-			b.addEventListener('click', () => setKind(id));
+			b.addEventListener('click', () => {
+				setKind(id);
+				if (id === 'file' && filing) {
+					filing.open('', 0);   // the binders as they are now
+				}
+			});
 			kindOpt[id] = b;
 			kindBox.appendChild(b);
 		});
@@ -211,7 +216,16 @@
 		const hint = el('p', 'fx-col-hint');
 		const msg = el('p', 'fx-col-msg');
 		msg.setAttribute('aria-live', 'polite');
+		// "Ordner einordnen" (1.2.7.58): the documents of a Nextcloud folder into a filing binder – its own fields
+		const filing = window.FundusFile ? window.FundusFile({ tr, request: o.request, pickFolder: o.pickFolder, show: o.searchFor,
+			close: () => close(true), yesClass: o.save.className }) : null;
+		if (filing) {
+			filing.node.hidden = true;
+		}
 		form.append(top, fields, hint, msg);
+		if (filing) {
+			form.insertBefore(filing.node, hint);
+		}
 
 		// Shown after collecting
 		const doneText = el('p', 'fx-col-donetext');
@@ -239,6 +253,7 @@
 			full: ['url', 'title', 'note'],
 			doc: ['doc'],
 			photo: ['photos', 'title'],
+			file: [],   // its fields are the filing's own (FundusFile)
 		};
 		const LABEL = {
 			text: { note: 'Text', clip: 'Marked text', page: 'Marked text', full: 'Marked text' },
@@ -596,16 +611,28 @@
 			});
 		}
 
-		function setKind(id) {
+		function setKind(id, keep) {
 			if ((id === 'page' || id === 'full') && !st.pageOk) {
 				return;
 			}
+			if (id === 'file' && !filing) {
+				id = 'doc';
+			}
 			st.kind = id;
 			try {
-				localStorage.setItem(KIND_KEY, id);
+				if (keep !== false) {
+					localStorage.setItem(KIND_KEY, id);   // not when the filing chose it for where one stands (1.2.7.58)
+				}
 			} catch (e) {
 				// not remembered
 			}
+			// "Ordner einordnen": the filing's fields instead of the collect fields, its button "Einordnen" (1.2.7.58)
+			const isFile = id === 'file';
+			mRow.hidden = isFile;
+			if (filing) {
+				filing.node.hidden = !isFile;
+			}
+			saveLabel();
 			Object.keys(kindOpt).forEach((k) => kindOpt[k].setAttribute('aria-pressed', k === id ? 'true' : 'false'));
 			// From the browser with marked text: a web page keeps the marked text as a quote, too
 			const use = USE[id].slice();
@@ -637,7 +664,7 @@
 			// a note (and a converted document) gets (nearly) the whole screen
 			frameOf().classList.toggle('fx-col-tall', id === 'note' || docClip || id === 'photo');
 			use.forEach((k) => fields.appendChild(fields.querySelector('[data-f="' + k + '"]')));
-			tagsWrap.hidden = id === 'doc' && !docClip;   // an original document gets no tags, a clip does
+			tagsWrap.hidden = (id === 'doc' && !docClip) || isFile;   // an original document gets no tags, a clip does
 			bpShow();
 			fields.querySelectorAll('[data-f]').forEach((w) => {
 				const k = w.dataset.f;
@@ -822,6 +849,12 @@
 
 		function bpShow() {
 			bp.wrap.hidden = !(bp.has && st.kind === 'doc' && st.docMode !== 'clip');
+		}
+		/** The main button's word: "Collect", or "File it" for "Ordner einordnen" (1.2.7.58). */
+		function saveLabel() {
+			if (!st.busy && !st.done) {
+				o.save.textContent = tr(st.kind === 'file' ? 'File it' : 'Collect');
+			}
 		}
 		async function bpLoad() {
 			if (!window.FundusBinderPick || Date.now() - bp.loaded < 30000) {
