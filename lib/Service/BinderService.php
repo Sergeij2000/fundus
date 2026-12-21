@@ -569,6 +569,72 @@ class BinderService {
 	 * binders, tabs, what was filed or taken out by hand, the declined questions, the ones used lately. The files
 	 * themselves are not touched. @return what went (as resetInfo)
 	 */
+	/**
+	 * The user's filing structure as JSON (1.2.7.55, Jo): in the template's form – keys, parent keys, names, rules
+	 * ("not what lies in" as keys) – so the file may also become the template, and a template's file a user's structure.
+	 * What was filed by hand is not in it (it belongs to the documents).
+	 */
+	public function exportNodes(string $uid, string $version): array {
+		$nodes = [];
+		foreach ($this->nodes($uid) as $n) {
+			$r = $n['rules'];
+			$r['except'] = array_map(fn ($x) => 'n' . $x, $r['except'] ?? []);
+			$nodes[] = ['key' => 'n' . $n['id'], 'parent' => $n['parent'] ? 'n' . $n['parent'] : '', 'name' => $n['name'], 'rules' => $r, 'star' => ''];
+		}
+		return ['kind' => 'fundus-binder-template', 'scope' => 'personal', 'user' => $uid, 'fundus' => $version, 'exported' => date('c'),
+			'base' => 'own', 'types' => $this->types(), 'nodes' => $nodes, 'never' => $this->neverOwn($uid)];
+	}
+
+	/**
+	 * Such a file – the user's own or the administrator's template – becomes the user's structure: the binders and tabs
+	 * before and what was filed by hand go (as with "Reset filing"); ✱ of a template are left out (they are made from
+	 * the documents by "Proposals …"). @return {nodes, stars}
+	 */
+	public function importNodes(string $uid, string $json): array {
+		$j = json_decode($json, true);
+		if (!is_array($j) || ($j['kind'] ?? '') !== 'fundus-binder-template' || !is_array($j['nodes'] ?? null) || $j['nodes'] === []) {
+			throw new \InvalidArgumentException($this->l->t('This is no file of a Fundus filing structure.'));
+		}
+		$list = [];
+		foreach (array_slice($j['nodes'], 0, 2000) as $n) {
+			if (is_array($n) && trim((string)($n['name'] ?? '')) !== '' && (string)($n['key'] ?? '') !== '') {
+				$list[(string)$n['key']] = $n;
+			}
+		}
+		if ($list === []) {
+			throw new \InvalidArgumentException($this->l->t('This is no file of a Fundus filing structure.'));
+		}
+		$this->resetAll($uid);
+		$ids = [];
+		$stars = 0;
+		// parents first: as long as some node's parent is not made yet
+		for ($round = 0, $left = $list; $left !== [] && $round < 7; $round++) {
+			foreach ($left as $k => $n) {
+				$p = (string)($n['parent'] ?? '');
+				if ($p !== '' && isset($list[$p]) && !isset($ids[$p])) {
+					continue;   // its parent comes first
+				}
+				try {
+					$ids[$k] = $this->add($uid, $p !== '' && isset($ids[$p]) ? $ids[$p] : 0, mb_substr(trim((string)$n['name']), 0, 200, 'UTF-8'));
+				} catch (\Throwable $e) {
+					// deeper than five levels: left out
+				}
+				$stars += ($n['star'] ?? '') !== '' ? 1 : 0;
+				unset($left[$k]);
+			}
+		}
+		foreach ($ids as $k => $id) {
+			$r = is_array($list[$k]['rules'] ?? null) ? $list[$k]['rules'] : [];
+			$r['except'] = array_values(array_filter(array_map(fn ($x) => $ids[(string)$x] ?? 0, is_array($r['except'] ?? null) ? $r['except'] : [])));
+			$this->set($uid, $id, null, $r);
+		}
+		if (($j['scope'] ?? '') === 'personal' && is_array($j['never'] ?? null)) {
+			$this->setNever($uid, $j['never']);   // the user's own "never file" with it
+		}
+		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
+		return ['nodes' => count($ids), 'stars' => $stars];
+	}
+
 	public function resetAll(string $uid): array {
 		$info = $this->resetInfo($uid);
 		foreach (['fundus_binder_doc', 'fundus_binder'] as $table) {

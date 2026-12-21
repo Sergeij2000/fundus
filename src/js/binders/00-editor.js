@@ -160,7 +160,7 @@
 			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
 			try {
 				const r = await o.op(what);
-				if (what.op === 'reset' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
+				if (what.op === 'reset' || what.op === 'import' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
 					open.clear();   // the numbers belong to the old tree
 				}
 				info = r;

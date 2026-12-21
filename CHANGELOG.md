@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.55 — 2026-12-21
+
+- The personal filing as a JSON file (Jo): "Ablage exportieren" saves the binders and tabs with their rules (and the own "never file" folders) as "fundus-ablage-<user>-2026-12-20_16-44.json"; "Ablage importieren …" takes such a file in place of the present filing – asked first with what the file holds and what goes (binders, tabs, filed by hand), a copy of the present filing saved first (ticked). The file has the template's form: the administrator can import it as the template, and the template's file can be imported as a personal filing (its ✱ entries are left to "Vorschläge …"). "Ablage zurücksetzen …" offers the copy first too, as the template's reset does.
+
 ## 1.2.7.54 — 2026-12-21
 
 - Cards with a mouse: the buttons at the right edge (bin, spam, "…") are seen only while the pointer is over them (Jo: over the card they hid part of it); a click in the moment they appear does nothing. App and page.

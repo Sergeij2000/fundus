@@ -1391,7 +1391,7 @@
 		 * Something that takes a while (1.2.7.31, Jo: "Reset filing" showed nothing and the page jumped): a line with a
 		 * spinner where the proposal will appear, brought into view; the buttons wait meanwhile.
 		 */
-		const btnIds = ['fundus-bd-add', 'fundus-bd-propose', 'fundus-bd-reset'];
+		const btnIds = ['fundus-bd-add', 'fundus-bd-propose', 'fundus-bd-reset', 'fundus-bd-export', 'fundus-bd-import'];
 		function busy(text) {
 			propBox.hidden = false;
 			propBox.textContent = '';
@@ -1424,6 +1424,109 @@
 			editor.focusNew(r.id);
 		}));
 		document.getElementById('fundus-bd-propose').addEventListener('click', propose);
+		/*
+		 * The structure as a file (1.2.7.55, Jo): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form –
+		 * the administrator can take it as the template, and a template's file can become the user's structure.
+		 */
+		const fileName = () => {
+			const d = new Date();
+			const z = (x) => String(x).padStart(2, '0');
+			const cur = window.OC && typeof window.OC.getCurrentUser === 'function' ? window.OC.getCurrentUser() : null;
+			const who = ((cur && cur.uid) || document.head.dataset.user || 'ich').replace(/[^A-Za-z0-9._-]+/g, '_');
+			return 'fundus-ablage-' + who + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
+		};
+		/** Fetched in full, then saved: before a replacement the copy must be there first. @return whether it was saved */
+		async function saveFile() {
+			try {
+				const data = await call('POST', '', { op: 'export' });
+				const link = document.createElement('a');
+				link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+				link.download = fileName();
+				document.body.appendChild(link);
+				link.click();
+				link.remove();
+				setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+				return true;
+			} catch (e) {
+				msg.textContent = e.message;
+				return false;
+			}
+		}
+		const exportBtn = document.getElementById('fundus-bd-export');
+		if (exportBtn) {
+			exportBtn.addEventListener('click', async () => {
+				exportBtn.disabled = true;
+				try {
+					if (await saveFile()) {
+						msg.textContent = t('Filing saved as a file.');
+					}
+				} finally {
+					exportBtn.disabled = false;
+				}
+			});
+		}
+		const importBtn = document.getElementById('fundus-bd-import');
+		const importFile = document.getElementById('fundus-bd-importfile');
+		if (importBtn && importFile) {
+			importBtn.addEventListener('click', () => importFile.click());
+			importFile.addEventListener('change', async () => {
+				const f = importFile.files && importFile.files[0];
+				importFile.value = '';
+				if (!f) {
+					return;
+				}
+				const text = await f.text();
+				let j = null;
+				try {
+					j = JSON.parse(text);
+				} catch (e) {
+					j = null;
+				}
+				if (!j || j.kind !== 'fundus-binder-template' || !Array.isArray(j.nodes) || !j.nodes.length) {
+					msg.textContent = t('This is no file of a Fundus filing structure.');
+					return;
+				}
+				let n = { binders: 0, tabs: 0, hand: 0 };
+				try {
+					n = await call('POST', '', { op: 'resetinfo' });
+				} catch (e) {
+					// asked without the numbers
+				}
+				const tops = j.nodes.filter((x) => !x.parent).length;
+				const a = await window.FundusAsk({
+					title: t('Replace your filing with “{name}”?', { name: f.name }),
+					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ' + t('These are removed:'),
+					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
+					after: t('Your files stay untouched.'),
+					check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
+					ok: t('Replace filing'),
+					cancel: t('Cancel'),
+					danger: true,
+				});
+				if (!a.ok) {
+					return;
+				}
+				if (a.checked && !(await saveFile())) {
+					msg.textContent = t('The copy could not be saved – nothing was replaced.');
+					return;
+				}
+				busy(t('Your filing is being replaced …'));
+				let ok = false;
+				let got = null;
+				try {
+					ok = await change({ op: 'import', json: text }, (r) => {
+						got = r.imported;
+					});
+				} finally {
+					idle();
+					propBox.hidden = true;
+					propBox.textContent = '';
+				}
+				if (ok && got) {
+					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
+				}
+			});
+		}
 		// back to the start (1.2.7.8, Jo: to make the sorting better he starts again and again): asked first, then the proposal
 		const resetBtn = document.getElementById('fundus-bd-reset');
 		if (resetBtn) {
@@ -1439,15 +1542,22 @@
 					msg.textContent = t('No filing binders yet – nothing to reset.');
 					return;
 				}
-				if (!(await window.FundusAsk({
+				const a = await window.FundusAsk({
 					title: t('Reset your whole filing?'),
 					text: t('These are removed:'),
 					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
 					after: t('Your files stay untouched. Then the proposal opens.'),
+					// a copy first, as for the template (1.2.7.55 – one door)
+					check: { label: t('Save your present filing as a file first'), checked: true },
 					ok: t('Reset filing'),
 					cancel: t('Cancel'),
 					danger: true,
-				})).ok) {
+				});
+				if (!a.ok) {
+					return;
+				}
+				if (a.checked && !(await saveFile())) {
+					msg.textContent = t('The copy could not be saved – nothing was reset.');
 					return;
 				}
 				busy(t('Your filing is being reset …'));

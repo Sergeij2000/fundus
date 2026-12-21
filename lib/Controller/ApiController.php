@@ -688,6 +688,11 @@ class ApiController extends Controller {
 				return ['terms' => $b->terms($uid, $id)];
 			} elseif ($op === 'never') {
 				$b->setNever($uid, $this->request->getParam('folders', []));   // 1.2.7.41: folders never filed, the user's own
+			} elseif ($op === 'export') {
+				// the structure as a file (1.2.7.55)
+				return $b->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus'));
+			} elseif ($op === 'import') {
+				$extra['imported'] = $b->importNodes($uid, (string)$this->request->getParam('json', ''));
 			} elseif ($op === 'adopt') {
 				$keys = $this->request->getParam('keys', []);
 				$extra['n'] = $b->adopt($uid, is_array($keys) ? array_slice($keys, 0, 500) : []);
