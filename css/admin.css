@@ -511,3 +511,10 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-b
 .fundus-bd-rules2 > .fundus-bd-rhead + .fundus-bd-infotext { margin-left: 0 !important; }
 .fundus-bd-chipbox { position: relative; }
 .fundus-bd-chipbox:has(.fundus-dr-pick) { padding-right: 50px; }   /* the picker inside the field at its right, as elsewhere */
+
+/* a change on its way to the server: the tree greyed, a spinner where one looks (1.2.7.66, Jo) */
+.fundus-bd-busy { position: relative; }
+.fundus-bd-veil { position: absolute; inset: 0; z-index: 20; cursor: progress; border-radius: 8px;
+	background: color-mix(in srgb, var(--color-main-background, #fff) 55%, transparent); }
+.fundus-bd-veilbox { position: sticky; top: 40vh; display: flex; width: max-content; margin: 24px auto; align-items: center; gap: 8px; padding: 8px 14px;
+	border-radius: 999px; background: var(--color-main-background, #fff); box-shadow: 0 1px 6px rgba(0, 0, 0, .18); color: var(--color-main-text, #222); }

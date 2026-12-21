@@ -158,11 +158,41 @@
 		let focusChip = '';           // a chip field that keeps the cursor after an entry was taken
 		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
 
+		/*
+		 * While the server works on a change, the tree greyed with a spinner (1.2.7.66, Jo: a changed setting – e.g.
+		 * automatic tabs – showed its effect only when the answer came, a while later, with nothing to tell). Shown
+		 * after a moment only, so quick answers do not flicker; no input meanwhile.
+		 */
+		let veilT = 0;
+		const veil = (on) => {
+			clearTimeout(veilT);
+			if (!on) {
+				treeBox.classList.remove('fundus-bd-busy');
+				treeBox.querySelectorAll(':scope > .fundus-bd-veil').forEach((v) => v.remove());
+				return;
+			}
+			veilT = setTimeout(() => {
+				if (treeBox.querySelector(':scope > .fundus-bd-veil')) {
+					return;
+				}
+				const v = el('div', 'fundus-bd-veil');
+				v.setAttribute('aria-busy', 'true');
+				const sp = el('span', 'fundus-bd-veilbox');
+				sp.append(el('span', 'icon-loading-small fundus-busy-spin'), el('span', '', o.busyText || t('Saving …')));
+				v.appendChild(sp);
+				treeBox.classList.add('fundus-bd-busy');
+				treeBox.appendChild(v);
+			}, 150);
+		};
 		async function change(what, done) {
 			treeBox.classList.remove('fundus-bd-dragging');
 			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
+			if (what.op !== 'terms') {
+				veil(true);
+			}
 			try {
 				const r = await o.op(what);
+				veil(false);
 				if (what.op === 'reset' || what.op === 'import' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
 					open.clear();   // the numbers belong to the old tree
 				}
@@ -174,6 +204,7 @@
 				msg.textContent = o.doneText !== undefined ? o.doneText : t('Saved');
 				return true;
 			} catch (e) {
+				veil(false);
 				msg.textContent = e.message;
 				draw();
 				return false;

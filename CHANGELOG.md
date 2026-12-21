@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.66 — 2026-12-21
+- Filing binders (personal, proposal, admin template): while the server works on a change – a rule, automatic tabs, a new tab, moving, deleting – the tree is greyed with a spinner and "Saving …" until the answer is there (Jo: the effect came a while later with nothing to tell; no input meanwhile).
+
 ## 1.2.7.65 — 2026-12-21
 - Filing rules in plain rows (Jo: "over-complex, not understandable"): words, senders and folders as chips (Enter or ; adds, × removes); "Only types" and "Not from" a list to open, the chosen ones shown as chips; automatic tabs, ✱ and "Takes also: photos / clips" one row each; the long explanations behind ⓘ; what each rule catches below. Personal filing, proposal and admin template alike.
 - Examples in empty fields faint and italic everywhere (app, page, settings) – no longer mistaken for typed text.
