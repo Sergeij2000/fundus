@@ -381,6 +381,12 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-act:hover svg, .fx-act:focus-visible svg { transform: scale(1.18); }
 .fx-act:hover { color: var(--fa-ink, var(--color-main-text, #222)); }
 .fx-act:active { filter: brightness(1.45); }
+/* over text and pictures the buttons stand on a pill – the one under the PDF zoom (1.2.7.62, Jo: unseen without);
+   white icons as on the viewer's title bar; bin and spam coloured under the mouse */
+.fx-acts { gap: 2px; padding: 2px 8px; border-radius: 24px; background: rgba(36, 36, 36, .92); }
+.fx-acts .fx-act, .fx-acts .fx-act:hover { color: #ffffff; }
+.fx-acts .fx-act-trash:hover { color: #ff9a9a; }
+.fx-acts .fx-act-spam:hover { color: #ffb74d; }
 .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54px; box-sizing: border-box; }

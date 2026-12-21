@@ -376,6 +376,12 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 #fundus .fx-act:hover svg, #fundus .fx-act:focus-visible svg { transform: scale(1.18); }
 #fundus .fx-act:hover { background: transparent; color: var(--fa-ink, var(--color-main-text, #222)); }
 #fundus .fx-act:active { filter: brightness(1.45); }
+/* over text and pictures the buttons stand on a pill – the one under the PDF zoom (1.2.7.62, Jo: unseen without);
+   white icons as on the viewer's title bar; bin and spam coloured under the mouse */
+#fundus .fx-acts { gap: 2px; padding: 2px 8px; border-radius: 24px; background: rgba(36, 36, 36, .92); }
+#fundus .fx-acts .fx-act, #fundus .fx-acts .fx-act:hover { color: #ffffff; }
+#fundus .fx-acts .fx-act-trash:hover { color: #ff9a9a; }
+#fundus .fx-acts .fx-act-spam:hover { color: #ffb74d; }
 #fundus .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-line { padding-right: 54px; box-sizing: border-box; }

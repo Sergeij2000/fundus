@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.62 — 2026-12-21
+- The buttons shown over a card (spam, delete, properties) stand on a dark pill – the one under the PDF zoom – with white icons; under the mouse the bin turns red and spam orange (Jo: without a background they were unseen over text and pictures).
+
 ## 1.2.7.61 — 2026-12-21
 - Properties for every file (JSON, archives, pictures, music, videos …), not only documents and mails: "…" on such a card did nothing. A file of any kind put into a binder by hand now stands there (code files and music/videos were left out of the filing before).
 
