@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.80 — 2026-12-21
+- 360° viewer in the app: Fundus no longer puts its page-zoom stop over it – its own trackpad zoom (pinch, two fingers) works in Fundus as in a tab of its own (Jo).
+
 ## 1.2.7.79 — 2026-12-21
 - Insta360 video the 360° viewer cannot open: no more player that only turns – the reason, "Open in Nextcloud" and "Try again" (Jo). A photo is still shown as it is.
 

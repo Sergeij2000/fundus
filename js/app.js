@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.79';
+	const VERSION = '1.2.7.80';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -12445,7 +12445,11 @@
 			}
 			try {
 				const w = fr.contentWindow;
-				noPageZoom(w);
+				// not over the 360° viewer (1.2.7.80, Jo: its trackpad zoom worked in a tab of its own, not in Fundus):
+				// it handles the gestures itself – Fundus' stop of the page zoom took them from it
+				if (!fr.classList.contains('fa-360')) {
+					noPageZoom(w);
+				}
 				if (w && w.document && !w.fxKeysHooked) {
 					w.fxKeysHooked = true;
 					w.document.addEventListener('pointermove', (ev) => pointAt(ev, fr), true);
