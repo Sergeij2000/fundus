@@ -690,14 +690,19 @@
 				});
 				head.insertBefore(grip, head.firstChild);
 			}
-			head.addEventListener('dragover', (e) => {
+			// the whole row takes a drop, its buttons too (1.2.7.53: the names are shorter now)
+			line.addEventListener('dragover', (e) => {
 				if (dragId && dragId !== n.id && !below(dragId).includes(n.id)) {
 					e.preventDefault();
 					head.classList.add('fundus-bd-drop');
 				}
 			});
-			head.addEventListener('dragleave', () => head.classList.remove('fundus-bd-drop'));
-			head.addEventListener('drop', (e) => {
+			line.addEventListener('dragleave', (e) => {
+				if (!line.contains(e.relatedTarget)) {
+					head.classList.remove('fundus-bd-drop');
+				}
+			});
+			line.addEventListener('drop', (e) => {
 				e.preventDefault();
 				head.classList.remove('fundus-bd-drop');
 				if (dragId && dragId !== n.id && !below(dragId).includes(n.id)) {

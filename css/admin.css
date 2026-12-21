@@ -182,7 +182,7 @@ body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background
 .fundus-bd-kids { display: flex; flex-direction: column; gap: 4px; margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--color-border, #ddd); }
 /* a row: name line and its buttons; side by side when there is room, else the buttons in a second line (1.2.7.44) */
 .fundus-bd-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
-.fundus-bd-head { display: flex; align-items: center; gap: 6px; flex: 1 1 340px; min-width: 0; }
+.fundus-bd-head { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .fundus-bd-acts { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .fundus-bd-twist { min-width: 32px !important; width: 32px; min-height: 32px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
 	background: transparent !important; border: none !important; color: #5a4a12; flex: none; }
@@ -191,9 +191,22 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 .fundus-bd-fold { display: inline-flex !important; align-items: center; gap: 4px; }
 .fundus-bd-folded { margin: 0 0 0 40px !important; font-size: 13px; color: var(--color-text-maxcontrast, #777); }
 .fundus-bd-foldbar { display: flex; gap: 8px; margin-bottom: 6px; }
-@media (max-width: 640px) { .fundus-bd-head { flex-basis: 100%; } .fundus-bd-acts { margin-left: 38px; } .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; } .fundus-bd-name { min-width: 0 !important; } }
-.fundus-bd-d1 > .fundus-bd-head .fundus-bd-name { font-weight: 600; }
-.fundus-bd-name { flex: 1; min-width: 120px; margin: 0 !important; }
+@media (max-width: 640px) { .fundus-bd-head { flex: 1 1 100%; } .fundus-bd-head .fundus-bd-name { flex: 1 1 auto; width: auto; } .fundus-bd-acts { margin-left: 38px; } .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; } .fundus-bd-name { min-width: 0 !important; } }
+.fundus-bd-d1 > .fundus-bd-line .fundus-bd-name { font-weight: 600; }
+/* names of one width, shorter (1.2.7.53, Jo): more of a row in one line, the buttons right after */
+.fundus-bd-name { flex: 0 1 280px; width: 280px; min-width: 120px; margin: 0 !important; }
+/* the buttons in one column at every depth: each level shorter by its indent (28 px), the count of one width, the ✱
+   and "only by hand" notes after the buttons (1.2.7.53) */
+@media (min-width: 641px) {
+	.fundus-bd-d2 > .fundus-bd-line .fundus-bd-name { flex-basis: 252px; width: 252px; }
+	.fundus-bd-d3 > .fundus-bd-line .fundus-bd-name { flex-basis: 224px; width: 224px; }
+	.fundus-bd-d4 > .fundus-bd-line .fundus-bd-name { flex-basis: 196px; width: 196px; }
+	.fundus-bd-d5 > .fundus-bd-line .fundus-bd-name { flex-basis: 168px; width: 168px; }
+	.fundus-bd-head .fundus-bd-count { min-width: 64px; text-align: right; justify-content: flex-end; }
+}
+.fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; }
+/* a thin line between the entries – binders and tabs (1.2.7.53) */
+.fundus-bd-node { border-top: 1px solid var(--color-border, #e3dcc6); padding-top: 4px; }
 .fundus-bd-count { min-width: 44px; font-variant-numeric: tabular-nums; }
 .fundus-bd-norules { font-size: .85em; color: var(--color-text-maxcontrast, #767676); font-style: italic; }
 .fundus-bd-del { min-width: 36px; padding: 0 !important; font-size: 18px; }
@@ -226,7 +239,6 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 .fundus-bt-base .fundus-admin-hint { margin-left: 10px; }
 #fundus-bt-own { width: min(520px, 100%); }
 .fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
-#fundus-bt-tree { max-height: 60vh; overflow: auto; position: relative; padding-right: 4px; }
 
 /* the document types folded away below the template (1.2.7.5) */
 .fundus-fold-h { margin: 18px 0 6px; }

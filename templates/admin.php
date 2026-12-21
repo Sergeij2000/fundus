@@ -40,7 +40,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				<input type="text" id="fundus-bt-own" spellcheck="false" autocapitalize="off" placeholder="<?php p($l->t('e.g. info@firma.de; @firma.de – separated by ;')); ?>">
 				<br><em class="fundus-admin-hint"><?php p($l->t('What comes from these addresses is the company’s own (outgoing invoices, offers …): {own} among the senders of a rule stands for them.')); ?></em>
 			</p>
-			<div id="fundus-bt-tree" class="fundus-bd-tree fundus-scrollbox"></div>
+			<div id="fundus-bt-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bt-add"><?php p($l->t('New filing binder')); ?></button>
 			</p>
