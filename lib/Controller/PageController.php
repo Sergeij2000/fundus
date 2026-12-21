@@ -77,8 +77,6 @@ class PageController extends Controller {
 			'l10n' => $this->l,
 			'l10nMap' => $this->jsTranslations(),
 			'mmVersion' => $this->minimarkVersion(),
-			// Insta360 files (.insp/.insv) open in Jo's 360° viewer when it is on this server (1.2.7.70)
-			'insta360' => $this->has360(),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 			'lang' => $this->lang->current(),
@@ -168,6 +166,9 @@ class PageController extends Controller {
 			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),
 			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
 			'mmVersion' => $this->minimarkVersion(),
+			// Insta360 files (.insp/.insv) open in Jo's 360° viewer when it is on this server (1.2.7.70; in the app since
+			// 1.2.7.75 – it had reached only the page)
+			'insta360' => $uid !== '' && $this->has360(),
 			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
 			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
 		], TemplateResponse::RENDER_AS_BLANK);
