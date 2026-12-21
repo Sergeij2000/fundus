@@ -210,6 +210,22 @@
 			img.src = coverUrl(h, 240);
 			listPic(img, () => badge);
 			b.appendChild(favBox(h, img));
+		} else if (h.type === 'image' && h.fileId > 0) {
+			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
+			// when none comes, the badge
+			b.classList.add('fa-hit-clip');
+			const img = document.createElement('img');
+			img.className = 'fa-thumb';
+			img.alt = '';
+			img.loading = 'lazy';
+			img.src = D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			// no preview for this one (e.g. HEIC without Imagick): the badge at once, not asked again
+			img.addEventListener('error', () => {
+				if (img.isConnected) {
+					img.replaceWith(badge);
+				}
+			}, { once: true });
+			b.appendChild(favBox(h, img));
 		} else if (h.type === 'album') {
 			b.appendChild(favBox(h, badge));
 		} else if (h.type === 'clip') {

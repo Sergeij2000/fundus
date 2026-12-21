@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.77 — 2026-12-21
+- Pictures show themselves in the lists (app and page): Nextcloud's preview – for an Insta360 photo the 360° viewer's own; the badge when there is none (e.g. HEIC without Imagick). Videos, also .insv, keep their badge.
+- The page opens Insta360 files in the 360° viewer's own page in a window of Fundus (as the app does since 1.2.7.76) – × or Esc closes it; a middle click opens it in a tab of its own.
+
 ## 1.2.7.76 — 2026-12-21
 - Insta360 files in the app open in the 360° viewer's own lean page (insta360viewer 3.1.7, /apps/insta360viewer/embed/<id>) right in Fundus' viewer – black with "Opening the 360° viewer …" until it is there, Fundus' head, paging among the pictures; Esc in it closes the viewer. No more Files page on the way (Jo). With an older viewer app: through Files as before.
 

@@ -64,6 +64,7 @@ class PageController extends Controller {
 			// MiniMark is served as static files from the app folder (see minimark/.htaccess).
 			'minimarkUrl' => $this->appManager->getAppWebPath(Application::APP_ID) . '/minimark/index.html',
 			'insta360' => $this->has360(),
+			'insta360embed' => $this->embed360(),   // the viewer's own page, in a window of the page too (1.2.7.77)
 			'davRoot' => $this->url->getWebroot() . '/remote.php/dav/files/' . rawurlencode($uid),
 			'appUrl' => $this->url->linkToRoute(Application::APP_ID . '.page.browser'),
 			// Stored counts (no counting now): the progress shows at once, fresh values follow.

@@ -9,6 +9,7 @@ $l = $_['l10n'] ?? $l;
 		data-lang="<?php p($_['lang'] ?? 'de'); ?>"
 		data-mmversion="<?php p($_['mmVersion'] ?? ''); ?>"
 		data-insta360="<?php p(!empty($_['insta360']) ? '1' : '0'); ?>"
+		data-insta360-embed="<?php p($_['insta360embed'] ?? ''); ?>"
 		data-lang-choice="<?php p($_['langChoice'] ?? 'auto'); ?>"
 		data-geocode="<?php p(!empty($_['geocode']) ? '1' : '0'); ?>"
 		data-l10n="<?php p(json_encode($_['l10nMap'] ?? new \stdClass(), JSON_UNESCAPED_UNICODE)); ?>"
@@ -244,6 +245,16 @@ $l = $_['l10n'] ?? $l;
 				<button type="button" class="fundus-btn" data-close><?php p($l->t('Cancel')); ?></button>
 				<button type="button" id="fundus-excl-save" class="fundus-btn fm-primary"><?php p($l->t('Save')); ?></button>
 			</div>
+		</dialog>
+		<!-- an Insta360 file in the 360° viewer's own page (1.2.7.77): a window like MiniMark's, its head with × -->
+		<dialog id="fundus-360" class="fundus-modal fundus-mm fundus-360dlg" aria-labelledby="fundus-360-title">
+			<div class="fm-head">
+				<span class="fm-titles"><span id="fundus-360-title" class="fm-title"></span></span>
+				<span class="fm-headbtns">
+					<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>" title="<?php p($l->t('Close')); ?>">×</button>
+				</span>
+			</div>
+			<div class="fm-frame"></div>
 		</dialog>
 		<dialog id="fundus-mm" class="fundus-modal fundus-mm" aria-labelledby="fundus-mm-title">
 			<div class="fm-head">

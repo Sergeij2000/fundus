@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.76';
+	const VERSION = '1.2.7.77';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1231,6 +1231,42 @@
 	 * its own Esc handling (collecting, MiniMark: a question first) gets it as before, the others
 	 * close through their ×. An open menu (share, type, the page menu) closes first, by itself.
 	 */
+	/** An Insta360 file in the 360° viewer's own page, in a window of Fundus (1.2.7.77): black until it is there. */
+	function open360(h, embed) {
+		const d = $('fundus-360');
+		if (!d) {
+			window.location.href = embed + h.fileId;
+			return;
+		}
+		$('fundus-360-title').textContent = h.title || h.name;
+		const box = d.querySelector('.fm-frame');
+		box.textContent = '';
+		const fr = document.createElement('iframe');
+		fr.title = h.name;
+		fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
+		fr.src = embed + h.fileId;
+		box.appendChild(fr);
+		if (!d.dataset.wired) {
+			d.dataset.wired = '1';
+			const shut = () => {
+				d.close();
+				box.textContent = '';   // the video stops with it
+			};
+			d.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', shut));
+			d.addEventListener('close', () => {
+				box.textContent = '';
+			});
+			// Esc inside the viewer's page: it asks to be closed
+			window.addEventListener('message', (e) => {
+				if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && d.open) {
+					shut();
+				}
+			});
+		}
+		if (!d.open) {
+			d.showModal();
+		}
+	}
 	window.addEventListener('keydown', (e) => {   // window, capturing: before Nextcloud's own handlers
 		if (e.key !== 'Escape' || e.isComposing) {
 			return;
@@ -1506,9 +1542,20 @@
 				openMail(h);
 			});
 		} else if ($('fundus').dataset.insta360 === '1' && (/^(image|video)\/x-insta360$/i.test(String(h.mime || '')) || /\.(insp|insv)$/i.test(String(h.name || '')))) {
-			// an Insta360 file (1.2.7.70, Jo): in the 360° viewer on the server – Nextcloud opens it with it
+			// an Insta360 file (1.2.7.70, Jo): in the 360° viewer on the server – Nextcloud opens it with it; with the
+			// viewer's own page (3.1.7) in a window of Fundus, as in the app (1.2.7.77); a middle click: its own tab
 			const dir = String(h.path || '').replace(/\/[^/]*$/, '') || '/';
-			a.href = window.OC.generateUrl('/apps/files/files/' + h.fileId) + '?dir=' + encodeURIComponent(dir) + '&openfile=true';
+			const embed = $('fundus').dataset.insta360Embed || '';
+			a.href = embed ? embed + h.fileId : window.OC.generateUrl('/apps/files/files/' + h.fileId) + '?dir=' + encodeURIComponent(dir) + '&openfile=true';
+			if (embed) {
+				a.addEventListener('click', (e) => {
+					if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+						return;
+					}
+					e.preventDefault();
+					open360(h, embed);
+				});
+			}
 		} else {
 			a.href = window.OC.generateUrl('/f/' + h.fileId);
 		}
@@ -1528,6 +1575,22 @@
 			img.loading = 'lazy';
 			img.src = window.OC.generateUrl('/apps/fundus/api/thumb') + '?id=' + (h.coverId || h.fileId) + '&s=240&v=' + h.mtime + 'a' + (h.cover || '');
 			listPic(img, () => badge);
+			a.appendChild(favBox(h, img));
+		} else if (h.type === 'image' && h.fileId > 0) {
+			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
+			// when none comes, the badge
+			li.classList.add('fundus-hit-clip');
+			const img = document.createElement('img');
+			img.className = 'fundus-thumb';
+			img.alt = '';
+			img.loading = 'lazy';
+			img.src = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			// no preview for this one (e.g. HEIC without Imagick): the badge at once, not asked again
+			img.addEventListener('error', () => {
+				if (img.isConnected) {
+					img.replaceWith(badge);
+				}
+			}, { once: true });
 			a.appendChild(favBox(h, img));
 		} else if (h.type === 'clip') {
 			li.classList.add('fundus-hit-clip');
