@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.88 — 2026-12-21
+- Collecting: when signing in again fails as well, the message says in words what to do instead of "HTTP 401": "Not signed in any more – please sign in again and tap ‘Collect’ once more. The files not saved yet stay chosen." (Jo)
+- App list: with the paging arrows shown, the cards' button pill stands left of them (Jo: the arrows covered the first card's pill) – as on the page.
+
 ## 1.2.7.87 — 2026-12-21
 - Private area, "Locks again after": the choices showed "{n} minutes without use" four times (Jo). Nextcloud fills server-side texts by %s, not by {name} – that form is the app's own (JavaScript). Fixed there and in the other server-side texts of this kind, which showed the same placeholders: "Page {n}" (clips of several pages), "This page could not be loaded: {url}", "The page could not be loaded: {err}", "The folder could not be created: {err}", "… is a file, not a folder.", "At most {n} levels." (filing), "… is there already – merge them instead.", "An error occurred on the server ({hint}) …". A check keeps it so; the test pages fill texts as Nextcloud does.
 

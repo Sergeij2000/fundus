@@ -4226,14 +4226,16 @@
 						upload(path, file, onPart, 1).then(resolve, reject);
 						return;
 					}
+					// in words, not "HTTP 401" (1.2.7.88, Jo): what to do, and that nothing is lost
+					const signedOut = () => new Error(tr('Not signed in any more – please sign in again and tap “Collect” once more. The files not saved yet stay chosen.'));
 					if (x.status === 401 && n === 1 && o.reauth) {
-						o.reauth().then((ok) => (ok ? upload(path, file, onPart, 2) : Promise.reject(new Error('HTTP 401')))).then(resolve, reject);
+						o.reauth().then((ok) => (ok ? upload(path, file, onPart, 2) : Promise.reject(signedOut()))).then(resolve, reject);
 						return;
 					}
 					if (x.status >= 200 && x.status < 300) {
 						resolve();
 					} else {
-						reject(new Error('HTTP ' + x.status));
+						reject(x.status === 401 ? signedOut() : new Error('HTTP ' + x.status));
 					}
 				};
 				x.onerror = () => reject(new Error(tr('No connection to the server.')));
