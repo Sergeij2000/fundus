@@ -1327,7 +1327,6 @@
 .fundus-mm .fm-sub[hidden] { display: none; }
 
 /* Properties of a Markdown file (js/props.js): panel below MiniMark's head */
-#fundus .fundus-modal .fm-tab.fx-props-open { background: #2a2a2a; color: #e8e4dc; }
 #fundus .fundus-modal .fm-tab[hidden] { display: none; }
 #fundus .fx-props { padding: 8px 14px 10px; background: var(--color-background-hover, #f7f7f7); border-bottom: 1px solid var(--color-border, #ddd);
 	font-size: 14px; max-height: 40vh; overflow-y: auto; }
@@ -1417,7 +1416,23 @@
 #fundus .fundus-pinbtn { flex: none; align-self: center; margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
 	width: 34px; height: 34px; border-radius: 50%; color: var(--color-text-maxcontrast, #767676); cursor: pointer; visibility: hidden; }
 #fundus .fundus-hit:hover .fundus-pinbtn, #fundus .fundus-pinbtn:focus-visible { visibility: visible; }   /* pinned: the star at the picture (1.1.1.35) */
-#fundus .fundus-pinbtn:hover { background: var(--color-background-hover, #f5f5f5); color: var(--color-main-text, #222); }
+#fundus .fundus-pinbtn:hover { background: transparent; color: var(--color-main-text, #222); }   /* title-bar style (1.2.7.60) */
+#fundus .fundus-pinbtn svg { transition: transform .12s ease; }
+#fundus .fundus-pinbtn:hover svg, #fundus .fundus-pinbtn:focus-visible svg { transform: scale(1.18); }
+#fundus .fundus-pinbtn:active { filter: brightness(1.45); }
+/* the viewer windows (MiniMark, mail): their title bar buttons as the app's viewer title bar – no surface under the
+   mouse, the icon grows (1.2.7.60); the dialogs keep theirs */
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share),
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover,
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share).fx-open,
+#fundus .fundus-modal .fm-tab.fx-props-open { background: transparent !important; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover { color: #e8e4dc; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share) svg { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail) .fm-head .fm-close { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share):is(:hover, :focus-visible) svg,
+:is(#fundus-mm, #fundus-mail) .fm-head .fm-close:not(.fm-tab):is(:hover, :focus-visible) { transform: scale(1.18); }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):active { filter: brightness(1.45); }
+#fundus .fundus-modal .fm-tab.fx-props-open { color: #e8e4dc; }
 #fundus .fundus-pinbtn .fa-pin-f { display: none; }
 #fundus .fundus-pinbtn.fx-pinned .fa-pin-o { display: none; }
 #fundus .fundus-pinbtn.fx-pinned .fa-pin-f { display: block; color: #a08a3c; }
@@ -1779,7 +1794,7 @@ span.fx-mail-pill { cursor: default; }
 #fundus-mail #fundus-mail-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fundus-mail .fm-share { min-height: 0; height: 30px; width: 30px; margin: 0; padding: 0; border: 0; border-radius: 6px; box-shadow: none;
 	background: transparent; color: #b9b4ac; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-#fundus-mail .fm-share:hover, #fundus-mail .fm-share.fx-open { background: #2a2a2a; color: #e8e4dc; }
+#fundus-mail .fm-share:hover, #fundus-mail .fm-share.fx-open { background: transparent; color: #e8e4dc; }   /* title-bar style (1.2.7.60) */
 #fundus-mail .fm-close { flex: none; }
 .fundus-mail-dlg .fm-body { max-height: calc(88vh - 56px); overflow-y: auto; overscroll-behavior: contain; padding: 0; }
 .fundus-mail-dlg .fm-attbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); position: sticky; top: 0; background: var(--color-main-background); }
@@ -1993,12 +2008,16 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 #fundus .fx-acts-on:hover > .fx-acts, #fundus .fx-acts-on:focus-within > .fx-acts { display: flex; opacity: 0; transition: opacity .12s; }
 #fundus .fx-acts-on > .fx-acts:hover, #fundus .fx-acts-on > .fx-acts:focus-within { opacity: 1; }   /* 1.2.7.54: only over them */
 #fundus .fx-swipe-open > .fx-acts, #fundus .fx-swiping > .fx-acts { display: none !important; }
-#fundus .fx-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; min-height: 0; border-radius: 8px;
-	border: 1px solid var(--fa-line, var(--color-border, #ddd)); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-muted, #666); cursor: pointer; }
-#fundus .fx-act:hover { color: var(--fa-ink, var(--color-main-text, #222)); border-color: var(--fa-gold, #a08a3c); }
-#fundus .fx-act-trash:hover { color: #a3261b; border-color: #a3261b; }
-#fundus .fx-act-spam:hover { color: #b45309; border-color: #b45309; }
-#fundus .fx-act svg { width: 18px; height: 18px; }
+/* ONE button style in the cards and the viewer (1.2.7.60, Jo's rule): the style of the viewer's title bar – the icon
+   alone, no frame, no surface; over it the icon grows, pressed it lightens. Not: paging arrows, filter, settings, +,
+   the dialogs' buttons, labels, OCR, find bar, mail fold/attachments/HTML-Text, reload, player. */
+#fundus .fx-act { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; min-height: 0;
+	border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--fa-muted, #666); cursor: pointer; }
+#fundus .fx-act svg { transition: transform .12s ease; }
+#fundus .fx-act:hover svg, #fundus .fx-act:focus-visible svg { transform: scale(1.18); }
+#fundus .fx-act:hover { background: transparent; color: var(--fa-ink, var(--color-main-text, #222)); }
+#fundus .fx-act:active { filter: brightness(1.45); }
+#fundus .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
 /* the filing (1.2.7.14, Jo): its line stays below the search bar while the list scrolls */

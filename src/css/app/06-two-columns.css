@@ -372,12 +372,16 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-acts-on:hover > .fx-acts, .fx-acts-on:focus-within > .fx-acts { display: flex; opacity: 0; transition: opacity .12s; }
 .fx-acts-on > .fx-acts:hover, .fx-acts-on > .fx-acts:focus-within { opacity: 1; }
 .fx-swipe-open > .fx-acts, .fx-swiping > .fx-acts { display: none !important; }
-.fx-act { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 0; padding: 0; min-height: 0; border-radius: 8px;
-	border: 1px solid var(--fa-line, var(--color-border, #ddd)); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-muted, #666); cursor: pointer; }
-.fx-act:hover { color: var(--fa-ink, var(--color-main-text, #222)); border-color: var(--fa-gold, #a08a3c); }
-.fx-act-trash:hover { color: #a3261b; border-color: #a3261b; }
-.fx-act-spam:hover { color: #b45309; border-color: #b45309; }
-.fx-act svg { width: 18px; height: 18px; }
+/* ONE button style in the cards and the viewer (1.2.7.60, Jo's rule): the style of the viewer's title bar – the icon
+   alone, no frame, no surface; over it the icon grows, pressed it lightens. Not: paging arrows, filter, settings, +,
+   the dialogs' buttons, labels, OCR, find bar, mail fold/attachments/HTML-Text, reload, player. */
+.fx-act { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; min-height: 0;
+	border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--fa-muted, #666); cursor: pointer; }
+.fx-act svg { transition: transform .12s ease; }
+.fx-act:hover svg, .fx-act:focus-visible svg { transform: scale(1.18); }
+.fx-act:hover { color: var(--fa-ink, var(--color-main-text, #222)); }
+.fx-act:active { filter: brightness(1.45); }
+.fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
 /* the filing (1.2.7.14, Jo): its line stays below the search bar while the list scrolls */

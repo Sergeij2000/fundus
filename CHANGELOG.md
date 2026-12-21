@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.60 — 2026-12-21
+- One button style in the cards and the viewer, the viewer title bar's: the icon alone, no frame and no surface; under the mouse the icon grows, pressed it lightens. Card buttons (spam, delete, properties, share) in app and page, and the title bars of the page's MiniMark and mail windows. Paging arrows, filter, settings, +, dialogs, labels, OCR, find bar, mail fold/attachments, reload and player unchanged.
+
 ## 1.2.7.59 — 2026-12-21
 - Filing: inside the filing, a tap on a card's gold place label of the place one stands at opens the document like any tap on the card (it used to swallow the tap). A label of another place still leads there.
 - Filing: a long press on the way above the list ("Ablage › Clips › Heise") leads to the top of the filing, as a long press on "←" does.

@@ -239,7 +239,6 @@
 .fundus-mm .fm-sub[hidden] { display: none; }
 
 /* Properties of a Markdown file (js/props.js): panel below MiniMark's head */
-#fundus .fundus-modal .fm-tab.fx-props-open { background: #2a2a2a; color: #e8e4dc; }
 #fundus .fundus-modal .fm-tab[hidden] { display: none; }
 #fundus .fx-props { padding: 8px 14px 10px; background: var(--color-background-hover, #f7f7f7); border-bottom: 1px solid var(--color-border, #ddd);
 	font-size: 14px; max-height: 40vh; overflow-y: auto; }
@@ -329,7 +328,23 @@
 #fundus .fundus-pinbtn { flex: none; align-self: center; margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
 	width: 34px; height: 34px; border-radius: 50%; color: var(--color-text-maxcontrast, #767676); cursor: pointer; visibility: hidden; }
 #fundus .fundus-hit:hover .fundus-pinbtn, #fundus .fundus-pinbtn:focus-visible { visibility: visible; }   /* pinned: the star at the picture (1.1.1.35) */
-#fundus .fundus-pinbtn:hover { background: var(--color-background-hover, #f5f5f5); color: var(--color-main-text, #222); }
+#fundus .fundus-pinbtn:hover { background: transparent; color: var(--color-main-text, #222); }   /* title-bar style (1.2.7.60) */
+#fundus .fundus-pinbtn svg { transition: transform .12s ease; }
+#fundus .fundus-pinbtn:hover svg, #fundus .fundus-pinbtn:focus-visible svg { transform: scale(1.18); }
+#fundus .fundus-pinbtn:active { filter: brightness(1.45); }
+/* the viewer windows (MiniMark, mail): their title bar buttons as the app's viewer title bar – no surface under the
+   mouse, the icon grows (1.2.7.60); the dialogs keep theirs */
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share),
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover,
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share).fx-open,
+#fundus .fundus-modal .fm-tab.fx-props-open { background: transparent !important; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover { color: #e8e4dc; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share) svg { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail) .fm-head .fm-close { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-tab, .fm-share):is(:hover, :focus-visible) svg,
+:is(#fundus-mm, #fundus-mail) .fm-head .fm-close:not(.fm-tab):is(:hover, :focus-visible) { transform: scale(1.18); }
+:is(#fundus-mm, #fundus-mail) .fm-head :is(.fm-close, .fm-tab, .fm-share):active { filter: brightness(1.45); }
+#fundus .fundus-modal .fm-tab.fx-props-open { color: #e8e4dc; }
 #fundus .fundus-pinbtn .fa-pin-f { display: none; }
 #fundus .fundus-pinbtn.fx-pinned .fa-pin-o { display: none; }
 #fundus .fundus-pinbtn.fx-pinned .fa-pin-f { display: block; color: #a08a3c; }
