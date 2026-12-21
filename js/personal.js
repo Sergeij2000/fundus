@@ -804,6 +804,7 @@
 			msg,
 			op: (what) => call('POST', '', what),
 			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
+			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
 			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),

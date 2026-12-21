@@ -699,7 +699,9 @@ class ApiController extends Controller {
 			} else {
 				throw new \InvalidArgumentException('op');
 			}
-			return $b->info($uid) + $extra;
+			// the whole filing replaced (import, proposal taken over): answered at once, the numbers asked for afterwards
+			// (1.2.7.71, Jo: importing hung – working out every binder anew took longer than the request may)
+			return $b->info($uid, in_array($op, ['import', 'adopt'], true)) + $extra;
 		});
 	}
 
@@ -724,7 +726,7 @@ class ApiController extends Controller {
 			$moves = is_array($moves) ? $moves : [];
 			if ($op === 'adopt') {
 				$n = $b->adoptDraft($uid, $draft, $moves, is_array($keys) ? array_slice($keys, 0, 2000) : []);
-				return $b->info($uid) + ['n' => $n];
+				return $b->info($uid, true) + ['n' => $n];   // answered at once, the numbers afterwards (1.2.7.71)
 			}
 			return $b->draftEval($uid, $draft, $moves, $want, $loose, $q, $offset, $learn);
 		});

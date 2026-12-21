@@ -793,7 +793,8 @@
 			}
 			if (o.show) {
 				// how many documents it holds; a tap shows them in Fundus
-				const count = el('button', 'fundus-bd-count', String(n.count || 0));
+				// not counted yet (1.2.7.71): "…" until the numbers come
+				const count = el('button', 'fundus-bd-count', n.count === null || n.count === undefined && info.pending ? '…' : String(n.count || 0));
 				count.type = 'button';
 				count.title = o.countTitle || t('Show its documents in Fundus');
 				count.addEventListener('click', () => o.show(n));
@@ -1022,12 +1023,63 @@
 			}
 		}
 
+		/*
+		 * The numbers asked for afterwards (1.2.7.71, Jo: importing hung): a change that replaces the whole filing is
+		 * answered at once, without numbers ("pending"); they come with a second question – the tree usable meanwhile,
+		 * "Counting …" with a spinner below it.
+		 */
+		let pendingRun = 0;
+		const afterPending = () => {
+			if (!info.pending || !o.reload) {
+				return;
+			}
+			const run = ++pendingRun;
+			// a line of its own below the message: what the change said stays
+			let pl = treeBox.parentElement && treeBox.parentElement.querySelector(':scope > .fundus-bd-pending');
+			if (!pl) {
+				pl = el('p', 'fundus-admin-msg fundus-busy fundus-bd-pending');
+				treeBox.before(pl);
+			}
+			const say = (i) => {
+				pl.textContent = '';
+				pl.classList.add('fundus-busy');
+				const b = i && i.building;
+				// how far the server got, while another request works it out (1.2.7.71, Jo: nothing said it was at work)
+				const how = b && b.total > 1 ? ' ' + t('({done} of {total} binders and tabs)', { done: Math.min(b.done, b.total), total: b.total }) : '';
+				pl.append(el('span', 'icon-loading-small fundus-busy-spin'), el('span', '', t('Counting the documents – this may take a while …') + how));
+			};
+			say(info);
+			// asked again and again: the answer may be the last result while another request still works it out
+			const ask = () => o.reload().then((i) => {
+				if (run !== pendingRun) {
+					return;
+				}
+				if (i && i.pending) {
+					say(i);
+					setTimeout(ask, 3000);
+					return;
+				}
+				pl.remove();
+				info = i;
+				draw();
+			}).catch((e) => {
+				if (run === pendingRun) {
+					pl.classList.remove('fundus-busy');
+					pl.textContent = e.message;
+				}
+			});
+			ask();
+		};
 		return {
 			set(i) {
 				info = i;
 				draw();
+				afterPending();
 			},
-			change,
+			change: (what, done) => change(what, done).then((ok) => {
+				afterPending();
+				return ok;
+			}),
 			focusNew(id) {
 				focusAfter = id;
 			},

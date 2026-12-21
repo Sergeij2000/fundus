@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.71 — 2026-12-21
+- Filing: importing a filing (and taking over the proposal) is answered at once – the tree right away, "…" for the numbers and "Counting the documents …" below it; the numbers come with a second question (Jo: the import hung). While another request is still working the filing out, the page no longer shows 0 everywhere: it says it is counting, how far the server got (n of m binders and tabs), and asks again until the numbers are there.
+
 ## 1.2.7.70 — 2026-12-21
 - Insta360 files (.insp photos, .insv videos) open in the 360° viewer (app insta360viewer) when it is on the server for the user: Fundus hands them to Nextcloud, which opens them with it – in the app inside the viewer, on the page in Nextcloud. Without the 360° viewer they open as before.
 

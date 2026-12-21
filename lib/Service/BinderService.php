@@ -200,13 +200,18 @@ class BinderService {
 	}
 
 	/** What the editor needs: the tree, the document types to choose from, the deepest level. */
-	public function info(string $uid): array {
+	public function info(string $uid, bool $quick = false): array {
 		$types = $this->types();
-		$c = $this->counts($uid);
+		// quick (1.2.7.71, Jo: importing a filing hung – the whole filing worked out anew within the request): only
+		// what is kept already; without it no numbers (pending) – the page asks for them afterwards
+		// the full answer while another request works it out gets the last result – for the old tree: no numbers then
+		// either (1.2.7.71, Jo: after reloading every binder showed 0 and nothing said the server was at work)
+		$p = $this->placed($uid, $quick);
+		$c = $p === null || !empty($p['stale']) ? null : ['counts' => array_map('count', $p['sets']), 'inbox' => count($p['inbox'])];
 		$nodes = $this->tree($uid);
 		// the automatic tabs (1.2.7.46): shown in the tree, made by Fundus – not renamed, moved or removed there
 		$virt = [];
-		foreach ($this->allNodes($uid) as $v) {
+		foreach ($this->allNodes($uid, $quick) as $v) {
 			if (!empty($v['auto'])) {
 				$virt[] = ['id' => $v['id'], 'parent' => $v['parent'], 'name' => $v['name'], 'depth' => $v['depth'],
 					'path' => implode(' › ', $v['path']), 'rules' => $v['rules'], 'auto' => $v['auto']];
@@ -214,11 +219,11 @@ class BinderService {
 		}
 		$nodes = array_merge($virt, $nodes);
 		foreach ($nodes as &$n) {
-			$n['count'] = $c['counts'][$n['id']] ?? 0;
+			$n['count'] = $c === null ? null : ($c['counts'][$n['id']] ?? 0);
 		}
 		unset($n);
-		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c['inbox'],
-			'never' => $this->neverOwn($uid), 'neverAll' => $this->neverAll()];
+		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c === null ? null : $c['inbox'],
+			'never' => $this->neverOwn($uid), 'neverAll' => $this->neverAll()] + ($c === null ? ['pending' => true, 'building' => $this->building($uid)] : []);
 	}
 
 	// ------------------------------------------------------------------ never filed (1.2.7.41)
@@ -1253,7 +1258,8 @@ class BinderService {
 		$bk = 'build-' . md5($uid);
 		try {
 			if ($stale !== null && $cache !== null && self::markOf($cache->get($bk)) !== null) {
-				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox']), 'virt' => is_array($stale['virt'] ?? null) ? $stale['virt'] : []];
+				// marked as the last result (1.2.7.71): the settings page says it is being counted instead of showing 0
+				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox']), 'virt' => is_array($stale['virt'] ?? null) ? $stale['virt'] : [], 'stale' => true];
 			}
 			$cache?->set($bk, ['t' => time(), 'done' => 0, 'total' => count($nodes) + 1], 600);
 		} catch (\Throwable $e) {
