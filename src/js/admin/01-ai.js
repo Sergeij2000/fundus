@@ -287,7 +287,7 @@
 			folders.addEventListener('change', () => save({ folders: folders.value }));
 			adv.appendChild(row(t('Folders never sent'), folders, t('Documents from these folders are never sent – the sure way. A binder ticked above keeps back only what its rules catch.')));
 			const u = S.used || {};
-			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('This month: {calls} questions · {in} tokens read · {out} tokens written', { calls: fmt(u.calls), in: fmt(u.in), out: fmt(u.out) })));
+			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('This month: {calls} questions · {in} tokens read · {out} tokens written', { calls: fmt(u.calls), in: fmt(u.in), out: fmt(u.out) })));
 			// the run
 			sub.appendChild(el('h4', '', t('Propose rules')));
 			sub.appendChild(el('p', 'settings-hint', t('Your own documents are read (the admin signed in). The AI says where its sampled documents belong and proposes the rules of each binder and tab; Fundus tries them out on all documents and shows what changes – you choose what goes into the template.')));
@@ -366,7 +366,7 @@
 				part(t('Filing'), !!run.rows, () => {
 					const box = el('div');
 					if (run.inboxBefore !== null && run.inboxBefore !== undefined) {
-						box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) })));
+						box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('Inbox: {a} before, {b} with all proposals', { a: fmt(run.inboxBefore), b: fmt(run.inboxAfter) })));
 					}
 					box.appendChild(results());
 					return box;
@@ -380,7 +380,7 @@
 			}
 			(run && !run.done && run.errors || []).slice(-3).forEach((e) => wrap.appendChild(el('p', 'fundus-admin-warn', t('“{name}”: {error}', { name: stepName(e.step), error: e.error }))));
 			if (run && run.usage && (run.usage.in || run.usage.out)) {
-				wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('This run: {in} tokens read · {out} tokens written · {model}', { in: fmt(run.usage.in), out: fmt(run.usage.out), model: run.model })));
+				wrap.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('This run: {in} tokens read · {out} tokens written · {model}', { in: fmt(run.usage.in), out: fmt(run.usage.out), model: run.model })));
 			}
 			wrap.appendChild(btns);
 			return wrap;

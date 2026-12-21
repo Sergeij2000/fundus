@@ -7,10 +7,11 @@
 \OCP\Util::addStyle('fundus', 'admin');
 \OCP\Util::addTranslations('fundus');
 $n = $_['net'];
-$box = function (string $id, string $name, bool $on, string $label, string $hint = '') {
+// $keep: a hint that tells a state ("Off: …"), shown, not behind ⓘ (1.2.7.69)
+$box = function (string $id, string $name, bool $on, string $label, string $hint = '', bool $keep = false) {
 	echo '<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="' . $id . '" data-name="' . $name . '"'
 		. ($on ? ' checked' : '') . '><label for="' . $id . '">' . htmlspecialchars($label) . '</label>'
-		. ($hint !== '' ? '<br><em class="fundus-admin-hint">' . htmlspecialchars($hint) . '</em>' : '') . '</p>';
+		. ($hint !== '' ? '<br><em class="fundus-admin-hint' . ($keep ? ' fundus-keep' : '') . '">' . htmlspecialchars($hint) . '</em>' : '') . '</p>';
 };
 ?>
 <div id="fundus-admin" class="section">
@@ -156,7 +157,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		</div>
 		<?php } ?>
 		<p class="settings-hint"><?php p($l->t('Fundus works without the internet. Here you decide what it may ask online services – each user then switches it on for themselves in the Fundus app (account menu).')); ?></p>
-		<?php $box('fundus-net', 'net', $n['net'], $l->t('Allow internet services'), $l->t('Off: Fundus connects to no service on the internet.')); ?>
+		<?php $box('fundus-net', 'net', $n['net'], $l->t('Allow internet services'), $l->t('Off: Fundus connects to no service on the internet.'), true); ?>
 		<div class="fundus-admin-sub" id="fundus-net-sub">
 			<h3><?php p($l->t('Place names for photos')); ?></h3>
 			<?php $box('fundus-geo', 'geocode', $n['geocode'], $l->t('Look up place names (OpenStreetMap Nominatim)'), $l->t('Only the coordinates are sent. The public server allows at most one request per second for all users – for many users, enter your own server.')); ?>

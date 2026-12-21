@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.69 — 2026-12-21
+- Settings pages (admin and personal): every explanation folded behind an ⓘ beside its heading or label – a click shows it in place (Jo: the pages shorter). Warnings and state lines ("Off: …", installed version, created/changed, this month's usage) stay shown.
+
 ## 1.2.7.68 — 2026-12-21
 - Admin page: "Export the template" and "Import a template …" moved from the AI part to the filing, beside "New filing binder" – as on the personal page (Jo). Their explanation is the buttons' title; the answers show in the filing's message line.
 

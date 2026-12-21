@@ -45,6 +45,69 @@
 	const CHEV_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 	const RULES_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
 
+	/*
+	 * The explanations of the settings pages behind ⓘ (1.2.7.69, Jo: the pages shorter): every hint text of some
+	 * length is folded away, an ⓘ beside its heading or label shows it where it is. Not: warnings, state lines
+	 * (installed version, "created / changed"), the usage line, live messages, short hints, the rules (own ⓘ).
+	 * Hints drawn later (the AI part, the proposal …) are folded as they come.
+	 */
+	window.FundusFoldHints = function (root, t) {
+		if (!root || root.dataset.hintsFolded) {
+			return;
+		}
+		root.dataset.hintsFolded = '1';
+		const SEL = 'p.settings-hint, em.fundus-admin-hint, p.fundus-admin-hint';
+		const skip = (h) => !!h.dataset.hintDone || !!h.closest('.fundus-bd-rules2, .fundus-bt-none, .fundus-ask, .fundus-bd-terms')
+			|| h.classList.contains('fundus-meta') || h.classList.contains('fundus-keep')
+			|| h.classList.contains('fundus-bd-terms') || h.id === 'fundus-installed' || h.id === 'fundus-all-users' || h.hasAttribute('aria-live') || h.textContent.trim().length < 40;
+		const fold = (h) => {
+			h.dataset.hintDone = '1';
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'fundus-hint-i';
+			b.textContent = 'ⓘ';
+			b.title = t('Explanation');
+			b.setAttribute('aria-label', t('Explanation'));
+			b.setAttribute('aria-expanded', 'false');
+			h.classList.add('fundus-hint-off');
+			b.addEventListener('click', (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				const off = h.classList.toggle('fundus-hint-off');
+				b.setAttribute('aria-expanded', String(!off));
+				b.classList.toggle('fundus-on', !off);
+			});
+			// where it goes: into the heading above, after the label it explains, else in the hint's place
+			let prev = h.previousElementSibling;
+			while (prev && prev.tagName === 'BR') {
+				prev = prev.previousElementSibling;
+			}
+			const fld = h.parentElement && h.parentElement.matches('.fundus-dr-field') ? h.parentElement : null;
+			if (fld && fld.firstElementChild && fld.firstElementChild.tagName === 'SPAN') {
+				fld.firstElementChild.appendChild(b);   // a field's own caption ("Never file")
+			} else if (prev && /^H[1-6]$/.test(prev.tagName)) {
+				(prev.querySelector('button.fundus-fold-btn') || prev).appendChild(b);
+			} else if (prev && prev.tagName === 'LABEL') {
+				prev.after(b);
+			} else if (prev && prev.matches('.fundus-admin-row, .fundus-dr-field') && prev.querySelector('label')) {
+				prev.querySelector('label').after(b);
+			} else {
+				h.before(b);
+			}
+		};
+		const run = () => root.querySelectorAll(SEL).forEach((h) => {
+			if (!skip(h)) {
+				fold(h);
+			}
+		});
+		run();
+		let tm = 0;
+		new MutationObserver(() => {
+			clearTimeout(tm);
+			tm = setTimeout(run, 30);
+		}).observe(root, { childList: true, subtree: true });
+	};
+
 	window.FundusFolderField = function (o) {
 		const t = o.t;
 		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
@@ -970,4 +1033,16 @@
 			},
 		};
 	};
+	// both settings pages: their explanations behind ⓘ (1.2.7.69)
+	const foldHints = () => {
+		const r = document.getElementById('fundus-admin');
+		if (r) {
+			window.FundusFoldHints(r, (x, v) => (window.t ? window.t('fundus', x, v) : x));
+		}
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', foldHints);
+	} else {
+		foldHints();
+	}
 })();
