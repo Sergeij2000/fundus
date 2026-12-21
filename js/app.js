@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.80';
+	const VERSION = '1.2.7.81';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9366,10 +9366,11 @@
 				}, 2500);
 				setTimeout(done, 8000);   // never a loading card forever
 			}
-			zoom.img = m;   // the element that slides (no zooming for videos)
+			zoom.img = m;   // the element that slides – and zooms (1.2.7.81)
 			zoom.s = 1;
 			zoom.x = 0;
 			zoom.y = 0;
+			m.controls = true;
 			imgNav(h, box);
 			imgSlideIn(m);
 		} else if (mode === 'audio') {
@@ -10214,6 +10215,10 @@
 			return;
 		}
 		sc = Math.min(5, Math.max(1, sc));
+		if (img.tagName === 'VIDEO') {
+			// a zoomed video: its own controls would grow out of the picture – back with the picture at its size
+			img.controls = sc <= 1.01;
+		}
 		const box = $('fa-viewer-frame');
 		const mx = Math.max(0, (img.offsetWidth * sc - box.clientWidth) / 2);
 		const my = Math.max(0, (img.offsetHeight * sc - box.clientHeight) / 2);
@@ -10440,6 +10445,33 @@
 				e.preventDefault();
 			}
 		}));
+		/*
+		 * The trackpad pinch on a Mac in Safari (1.2.7.81, Jo: pictures and videos did not zoom at all): Safari
+		 * gives it as gesture events with a scale – the wheel with Ctrl (Chrome's way) does not come then. Pictures
+		 * and videos zoom around the point between the fingers; as on the wheel below.
+		 */
+		const zoomable = () => isPage() && (viewer.mode === 'image' || viewer.mode === 'video');
+		let gz = null;
+		box.addEventListener('gesturestart', (e) => {
+			if (!zoomable()) {
+				return;
+			}
+			e.preventDefault();
+			gz = { s0: zoom.s, x: e.clientX, y: e.clientY };
+		});
+		box.addEventListener('gesturechange', (e) => {
+			if (!gz || !zoomable()) {
+				return;
+			}
+			e.preventDefault();
+			zoomAt(gz.s0 * (e.scale || 1), gz.x, gz.y, false);
+		});
+		box.addEventListener('gestureend', (e) => {
+			if (gz) {
+				e.preventDefault();
+				gz = null;
+			}
+		});
 		box.addEventListener('touchstart', (e) => {
 			g.touchAt = Date.now();
 			if (!isPage() || e.target.closest('.fa-imgnav')) {
@@ -10560,12 +10592,15 @@
 			if (!isPage()) {
 				return;
 			}
-			if (e.ctrlKey && !isImg()) {
-				return;   // a video does not zoom
+			if (e.ctrlKey && !zoomable()) {
+				return;
 			}
 			if (e.ctrlKey) {
+				// a picture or a video (1.2.7.81, Jo: videos zoom too); not twice while a gesture is on
 				e.preventDefault();
-				zoomAt(zoom.s * Math.exp(-e.deltaY / 100), e.clientX, e.clientY, false);
+				if (!gz) {
+					zoomAt(zoom.s * Math.exp(-e.deltaY / 100), e.clientX, e.clientY, false);
+				}
 				return;
 			}
 			if (zoom.s > 1.01) {

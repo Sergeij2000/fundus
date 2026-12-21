@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.81 — 2026-12-21
+- Pictures and videos in the app's viewer zoom with the Mac trackpad in Safari (Jo: neither pinch nor two-finger zoom worked): Safari gives the pinch as gesture events, which Fundus only stopped without zooming; now they zoom around the point between the fingers. Videos zoom too (they did not before); while zoomed their controls step aside and come back at normal size. Two fingers move a zoomed picture or video.
+
 ## 1.2.7.80 — 2026-12-21
 - 360° viewer in the app: Fundus no longer puts its page-zoom stop over it – its own trackpad zoom (pinch, two fingers) works in Fundus as in a tab of its own (Jo).
 

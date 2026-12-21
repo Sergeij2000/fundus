@@ -223,10 +223,11 @@
 				}, 2500);
 				setTimeout(done, 8000);   // never a loading card forever
 			}
-			zoom.img = m;   // the element that slides (no zooming for videos)
+			zoom.img = m;   // the element that slides – and zooms (1.2.7.81)
 			zoom.s = 1;
 			zoom.x = 0;
 			zoom.y = 0;
+			m.controls = true;
 			imgNav(h, box);
 			imgSlideIn(m);
 		} else if (mode === 'audio') {
