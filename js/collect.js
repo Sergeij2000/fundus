@@ -3335,6 +3335,12 @@
 			o.save.classList.toggle('fx-col-saving', on);
 			if (on) {
 				setMsg(text || tr('Saving …'));
+				// the line with the progress in sight (1.2.7.85, Jo: since the dialog grew – binder and tab – it stayed
+				// below the visible part when collecting started); only when it is not seen already
+				if (msg.scrollIntoView && !st.busySeen) {
+					st.busySeen = true;
+					msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+				}
 				if (!st.saveLabel) {
 					st.saveLabel = o.save.textContent;
 				}
@@ -3349,6 +3355,9 @@
 			} else if (st.saveLabel) {
 				o.save.textContent = st.saveLabel;
 				st.saveLabel = '';
+			}
+			if (!on) {
+				st.busySeen = false;   // the next collecting brings it into sight again
 			}
 			if (!on && !st.pageOk) {
 				kindOpt.page.disabled = true;

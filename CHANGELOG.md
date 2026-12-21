@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.85 — 2026-12-21
+- Collecting: the line with the progress ("1/2 · Rechnung.pdf", "Loading … 40 %") comes into sight when collecting starts (Jo: since the dialog grew with binder and tab fields it stayed below the visible part). App and page.
+
 ## 1.2.7.84 — 2026-12-21
 - Collecting documents in the app: "HTTP 401" no more (Jo; clips went through). Nextcloud's file storage answers 401 to a security token kept from an earlier sign-in – Nextcloud signs in anew by itself when its session ran out – where Fundus' own requests answer 412, and the app asks for a fresh token there; the upload did not. Now it tries once more with a fresh token, then after signing in again (as every other request of the app), and only then shows the error. Photos too (same upload).
 
