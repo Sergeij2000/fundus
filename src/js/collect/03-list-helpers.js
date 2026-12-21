@@ -251,6 +251,18 @@
 							b.tabIndex = 0;
 							b.title = h.places.length > 1 ? tr('Open in the filing – {n} places', { n: h.places.length }) : tr('Open in the filing');
 							const go = (e) => {
+								// standing in the filing at this very place: the label is no way anywhere – the tap is the
+								// card's, it opens the document (1.2.7.59, Jo: the gold label swallowed it)
+								if (window.FundusAblageHere && window.FundusAblageHere(h.places)) {
+									if (e.type === 'keydown') {
+										e.preventDefault();
+										const card = b.parentElement && b.parentElement.closest('.fa-hit, .fundus-hit-link');
+										if (card) {
+											card.click();
+										}
+									}
+									return;   // a click goes on to the card
+								}
 								e.preventDefault();
 								e.stopPropagation();
 								window.FundusAblageGo(h.places, b);

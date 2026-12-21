@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.58';
+	const VERSION = '1.2.7.59';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1419,6 +1419,7 @@
 	}
 	// a card's place label: into the filing there (1.2.7.12)
 	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
+	window.FundusAblageHere = (places) => !!(abl() && abl().isHere(places));   // 1.2.7.59
 
 	/** On opening: the results of last time right away (fresh ones replace them shortly). */
 	function showLast() {

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.59 — 2026-12-21
+- Filing: inside the filing, a tap on a card's gold place label of the place one stands at opens the document like any tap on the card (it used to swallow the tap). A label of another place still leads there.
+- Filing: a long press on the way above the list ("Ablage › Clips › Heise") leads to the top of the filing, as a long press on "←" does.
+
 ## 1.2.7.58 — 2026-12-21
 
 - "Dokumente einordnen" moved behind the "+" (Jo: everything that brings something into Fundus behind one door): a kind of the collect dialog, "Ordner einordnen", beside Note, Link, Document, Photos. Its fields: the folder in Nextcloud (with the folder picker), subfolders too, filing binder and tab (new names typed in, also "A › B"), "documents to come too", in addition or moved; the preview of how many documents; the main button "Einordnen"; the result, "Show them" and the learned rule in the dialog. Standing in the filing in a binder or tab, "+" opens this kind with that place preset (an automatic tab stands for its binder); elsewhere "+" opens the kind used last, as before. The entry in the app's settings sheet and in the page's menu ☰ is gone.

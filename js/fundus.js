@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.58';
+	const VERSION = '1.2.7.59';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -409,6 +409,7 @@
 	}
 	// a card's place label: into the filing there (1.2.7.12)
 	window.FundusAblageGo = (places, anchor) => abl() && abl().go(places, anchor);
+	window.FundusAblageHere = (places) => !!(abl() && abl().isHere(places));   // 1.2.7.59
 
 	async function search(append, quiet) {
 		const p = params();

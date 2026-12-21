@@ -1602,6 +1602,7 @@ OC.L10N.register(
         "The template could not be saved as a file.": "Die Vorlage konnte nicht als Datei gesichert werden.",
         "File a folder": "Ordner einordnen",
         "Folder in Nextcloud": "Ordner in Nextcloud",
-        "No documents in this folder.": "In diesem Ordner sind keine Dokumente."
+        "No documents in this folder.": "In diesem Ordner sind keine Dokumente.",
+        "Long press: to the top of the filing": "Lange drücken: ganz nach oben in die Ablage"
     },
 "nplurals=2; plural=(n != 1);");

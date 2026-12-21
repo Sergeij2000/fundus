@@ -2866,7 +2866,7 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-counttext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-abl-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin: 0; padding: 0; min-height: 0;
 	border: 0; border-radius: 9px; background: rgba(160, 138, 60, .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
-.fx-abl-crumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; white-space: nowrap; }
+.fx-abl-crumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* long press: to the top */
 .fx-abl-crumb > * { flex: none; }
 .fx-abl-crumb > .fx-abl-here { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fa-gold, #a08a3c); }   /* the place itself: cut at its end when needed */
 .fx-abl-sep { opacity: .6; }

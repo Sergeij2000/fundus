@@ -1524,6 +1524,18 @@
 							b.tabIndex = 0;
 							b.title = h.places.length > 1 ? tr('Open in the filing – {n} places', { n: h.places.length }) : tr('Open in the filing');
 							const go = (e) => {
+								// standing in the filing at this very place: the label is no way anywhere – the tap is the
+								// card's, it opens the document (1.2.7.59, Jo: the gold label swallowed it)
+								if (window.FundusAblageHere && window.FundusAblageHere(h.places)) {
+									if (e.type === 'keydown') {
+										e.preventDefault();
+										const card = b.parentElement && b.parentElement.closest('.fa-hit, .fundus-hit-link');
+										if (card) {
+											card.click();
+										}
+									}
+									return;   // a click goes on to the card
+								}
 								e.preventDefault();
 								e.stopPropagation();
 								window.FundusAblageGo(h.places, b);
@@ -6119,6 +6131,21 @@
 				if (way.length && total && !stale) {
 					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
 				}
+				// a long press anywhere on the way leads to the top of the filing, as on "←" (1.2.7.59, Jo)
+				crumb.title = tr('Long press: to the top of the filing');
+				if (window.FundusLongPress) {
+					window.FundusLongPress(crumb, () => {
+						longAt = Date.now();
+						go([]);
+					});
+				}
+				// the finger let go after a long press: no tap on a step or the "…"
+				crumb.addEventListener('click', (e) => {
+					if (Date.now() - longAt < 900) {
+						e.stopPropagation();
+						e.preventDefault();
+					}
+				}, true);
 				wrap.append(back, crumb);
 				// too long: the front steps give way to one "…" (a tap goes there), the last one is cut at its end
 				const fit = () => {
@@ -6150,6 +6177,14 @@
 				return wrap;
 			},
 			/** A card's place: open that node; several: a small choice first. */
+			/**
+			 * Whether one of these places is where one stands in the filing (1.2.7.59, Jo: there a tap on the card's
+			 * gold label opened the place again instead of the document).
+			 */
+			isHere(places) {
+				const h = here();
+				return !!(h && h.id !== INBOX && (places || []).some((p) => String(p.id) === String(h.id)));
+			},
 			go(places, anchor) {
 				if (!places || !places.length) {
 					return;
