@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.83 — 2026-12-21
+- Videos show a still in the lists (Jo: only a "VID" badge – Nextcloud makes video previews with ffmpeg inside Nextcloud, which a snap does not have). Fundus' OCR service, which runs on the server itself, now makes them with the server's ffmpeg (CPU only, the GPU stays with the 360° viewer's transcoder): in the background every 5 minutes, newest first; only the start and end of a video are sent (where an MP4/MOV keeps its index), the whole video only when that is not enough. Every kind of video except the Insta360 files (.insv/.insp), which get their preview from the 360° viewer app. In the list: Fundus' still, else Nextcloud's preview, else the badge. A progress row "Video previews" (done of all videos, per hour) in the app and on the page; occ fundus:status shows the counts. The OCR setup (installer) installs ffmpeg with apt when /usr/bin/ffmpeg is missing (never the snap). OCR service 12.
+
 ## 1.2.7.82 — 2026-12-21
 - Videos (mp4, mov, .insv …) show a still from Nextcloud's preview in the list, like photos and .insp files (Jo); when Nextcloud has none, the type badge as before.
 

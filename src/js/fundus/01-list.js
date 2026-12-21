@@ -603,19 +603,27 @@
 			a.appendChild(favBox(h, img));
 		} else if ((h.type === 'image' || h.type === 'video') && h.fileId > 0) {
 			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
-			// a video its still too (1.2.7.82, Jo); when none comes, the badge
+			// a video its still too (1.2.7.82/83, Jo); when none comes, the badge
 			li.classList.add('fundus-hit-clip');
 			const img = document.createElement('img');
 			img.className = 'fundus-thumb';
 			img.alt = '';
 			img.loading = 'lazy';
-			img.src = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
-			// no preview for this one (e.g. HEIC without Imagick): the badge at once, not asked again
-			img.addEventListener('error', () => {
-				if (img.isConnected) {
+			const preview = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
+			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
+			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
+			img.src = own ? window.OC.generateUrl('/apps/fundus/api/still/') + h.fileId + '?v=' + (h.mtime || 0) : preview;
+			// no picture for this one (e.g. HEIC without Imagick): the badge at once, not asked again
+			const noPic = () => {
+				if (own && img.src.indexOf('/api/still/') >= 0) {
+					img.addEventListener('error', noPic, { once: true });
+					img.src = preview;
+				} else if (img.isConnected) {
 					img.replaceWith(badge);
 				}
-			}, { once: true });
+			};
+			img.addEventListener('error', noPic, { once: true });
 			a.appendChild(favBox(h, img));
 		} else if (h.type === 'clip') {
 			li.classList.add('fundus-hit-clip');

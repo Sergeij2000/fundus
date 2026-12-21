@@ -77,6 +77,24 @@ if ! command -v ocrmypdf >/dev/null 2>&1; then
 	echo "ocrmypdf is missing: sudo apt install ocrmypdf tesseract-ocr-deu" >&2
 	exit 1
 fi
+# ffmpeg makes the stills of videos for Fundus' lists (1.2.7.83, Jo: with the OCR installation) – a Nextcloud
+# snap has none of its own; without it the videos keep their badge, OCR works all the same
+# the distribution's package, never the snap (insta360viewer: the snap lacks the Intel media driver; and a systemd
+# service does not see /snap/bin): /usr/bin/ffmpeg
+if [ ! -x /usr/bin/ffmpeg ]; then
+	if command -v apt-get >/dev/null 2>&1; then
+		echo "Installing ffmpeg (pictures of videos in Fundus' lists) …"
+		DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null \
+			|| echo "! ffmpeg could not be installed – by hand: sudo apt install ffmpeg (videos keep their badge until then)" >&2
+	elif ! command -v ffmpeg >/dev/null 2>&1; then
+		echo "! ffmpeg is missing – install it with the server's package manager for pictures of videos" >&2
+	fi
+fi
+FF=/usr/bin/ffmpeg
+if [ ! -x "$FF" ]; then
+	FF="$(command -v ffmpeg 2>/dev/null || true)"
+	case "$FF" in /snap/*) FF='' ;; esac   # not the snap (see above)
+fi
 command -v python3 >/dev/null 2>&1 || { echo "python3 is missing" >&2; exit 1; }
 command -v systemctl >/dev/null 2>&1 || { echo "systemd is needed" >&2; exit 1; }
 [ -f "$HERE/fundus_ocr.py" ] || { echo "fundus_ocr.py not found next to this script" >&2; exit 1; }
@@ -96,7 +114,7 @@ KEY="$(cat "$ETC/key")"
 
 cat > "$UNIT" <<EOF
 [Unit]
-Description=Fundus OCR service (ocrmypdf for the Fundus Nextcloud app)
+Description=Fundus OCR service (ocrmypdf and video stills for the Fundus Nextcloud app)
 After=network.target docker.service
 # a Docker bridge address appears only with Docker: tried again until it is there (1.1.2.74)
 StartLimitIntervalSec=0
@@ -108,6 +126,7 @@ Environment=FUNDUS_OCR_BIND=$BIND
 Environment=FUNDUS_OCR_PORT=$PORT
 $( [ -n "$JOBS" ] && echo "Environment=FUNDUS_OCR_JOBS=$JOBS" )
 Environment=HOME=/tmp
+$( [ -n "$FF" ] && echo "Environment=FUNDUS_OCR_FFMPEG=$FF" )
 # the waiting PDFs on the disk, not in /tmp (1.2.0.2): /tmp can be a small RAM disk shared with the
 # database – it filled up on Jo's server. The programs' own temporary files stay in the private /tmp:
 # Ghostscript may write only there (with TMPDIR on the disk every PDF failed, 1.2.2.3); the service

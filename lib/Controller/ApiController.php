@@ -41,6 +41,7 @@ class ApiController extends Controller {
 		private \OCA\Fundus\Service\PropsService $props,
 		private \OCA\Fundus\Service\PinService $pins,
 		private \OCA\Fundus\Service\LangService $lang,
+		private \OCA\Fundus\Service\StillService $stills,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -1133,6 +1134,26 @@ class ApiController extends Controller {
 		}
 		$r = new Http\DataDisplayResponse($jpg, Http::STATUS_OK, ['Content-Type' => 'image/jpeg']);
 		$r->cacheFor(31536000, false, true);   // the address carries the file's change time
+		return $r;
+	}
+
+	/** The still of a video for the lists (1.2.7.83): /api/still/<fileId>?v=<mtime>; 404 while there is none. */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function still(int $fileId = 0): Http\Response {
+		$uid = $this->uid();
+		try {
+			$jpg = $uid === null ? null : $this->stills->picture($uid, $fileId);
+		} catch (\Throwable $e) {
+			$jpg = null;
+		}
+		if ($jpg === null) {
+			$r = new Http\Response(Http::STATUS_NOT_FOUND);
+			$r->cacheFor(0);   // asked again once it is made
+			return $r;
+		}
+		$r = new Http\DataDisplayResponse($jpg, Http::STATUS_OK, ['Content-Type' => 'image/jpeg']);
+		$r->cacheFor(31536000, false, true);   // the address carries the video's change time
 		return $r;
 	}
 

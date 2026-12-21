@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.82';
+	const VERSION = '1.2.7.83';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -1595,19 +1595,27 @@
 			a.appendChild(favBox(h, img));
 		} else if ((h.type === 'image' || h.type === 'video') && h.fileId > 0) {
 			// a picture shows itself (1.2.7.77, Jo): Nextcloud's preview – for an Insta360 photo the 360° viewer's own;
-			// a video its still too (1.2.7.82, Jo); when none comes, the badge
+			// a video its still too (1.2.7.82/83, Jo); when none comes, the badge
 			li.classList.add('fundus-hit-clip');
 			const img = document.createElement('img');
 			img.className = 'fundus-thumb';
 			img.alt = '';
 			img.loading = 'lazy';
-			img.src = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
-			// no preview for this one (e.g. HEIC without Imagick): the badge at once, not asked again
-			img.addEventListener('error', () => {
-				if (img.isConnected) {
+			const preview = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
+			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
+			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
+			img.src = own ? window.OC.generateUrl('/apps/fundus/api/still/') + h.fileId + '?v=' + (h.mtime || 0) : preview;
+			// no picture for this one (e.g. HEIC without Imagick): the badge at once, not asked again
+			const noPic = () => {
+				if (own && img.src.indexOf('/api/still/') >= 0) {
+					img.addEventListener('error', noPic, { once: true });
+					img.src = preview;
+				} else if (img.isConnected) {
 					img.replaceWith(badge);
 				}
-			}, { once: true });
+			};
+			img.addEventListener('error', noPic, { once: true });
 			a.appendChild(favBox(h, img));
 		} else if (h.type === 'clip') {
 			li.classList.add('fundus-hit-clip');
@@ -2483,11 +2491,12 @@
 		const oc = s.ocr || null;   // PDFs waiting for text recognition (1.1.1.73)
 		const ml = s.mail || null;  // mails being indexed (1.1.1.120)
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
-		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 'c'))))));
-		progShort.left = ['v', 'o', 'm', 'b'].includes(progShort.kind) ? '' : left;
+		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
+		progShort.kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : (sv ? 's' : 'c')))))));
+		progShort.left = ['v', 'o', 'm', 'b', 's'].includes(progShort.kind) ? '' : left;
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
-		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml].filter(Boolean).length - 1;
-		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[progShort.kind])
+		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml, sv].filter(Boolean).length - 1;
+		$('fundus-short-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail', s: 'Video previews' }[progShort.kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		el.progSub.textContent = s.current ? tr('File: {file}', { file: s.current }) : '';
 		liveFiles.set(filesDone, p.filesTotal);
@@ -2534,6 +2543,14 @@
 				$('fundus-num-ocr').textContent = tr('stopped – see the administration settings');
 			}
 		}
+		$('fundus-prow-stills').hidden = !sv;
+		if (sv) {
+			setRow($('fundus-bar-stills'), $('fundus-num-stills'), sv.done, sv.total);
+			shortRow('s', sv.done, sv.total);
+			if (sv.hour > 0) {
+				$('fundus-num-stills').textContent = tr('{n} per hour', { n: fmtN(sv.hour) }) + ' · ' + $('fundus-num-stills').textContent;
+			}
+		}
 		setFoldable(true);
 	}
 
@@ -2550,6 +2567,7 @@
 		t: 'Fundus tidies its word lists – they get smaller, and search keeps working.',
 		k: 'Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.',
 		b: 'Fundus works out which documents go into your filing binders and tabs – list and search keep working.',
+		s: 'Fundus makes a picture of each video for the lists, newest first.',
 		v: 'Fundus looks up album covers for your music online.',
 		o: 'Scanned PDFs get a text layer, so that their contents can be found.',
 		m: 'Fundus reads your mails in the background, newest first.',
@@ -2757,7 +2775,7 @@
 			for (;;) {
 				s = await loadStatus();
 				// none or only a few files waiting (just saved or changed), no word lists being made: done
-				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail && !s.filingCalc) {
+				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail && !s.filingCalc && !s.stills) {
 					break;
 				}
 				if (s) {
@@ -3920,7 +3938,7 @@
 			const s0 = JSON.parse($('fundus').dataset.status || 'null');
 			if (s0) {
 				showStatus(s0);
-				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc) && s0.progress) {
+				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc || s0.stills) && s0.progress) {
 					showPhase(s0);
 				}
 			}
@@ -3929,7 +3947,7 @@
 		}
 		loadStatus().then((s) => {
 			// Files waiting, or nothing indexed yet (first start): show how the background gets on.
-			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc)) {
+			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc || s.stills)) {
 				watch();
 			} else if (s && !work.running) {
 				el.prog.hidden = true;   // the stored counts showed progress, but only a few files wait

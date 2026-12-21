@@ -294,6 +294,7 @@ class OcrService {
 			// the service's self-test at its start (service 10, Fundus 1.2.2.5): pending, ok or failed + detail
 			$st = is_array($d['selftest'] ?? null) ? $d['selftest'] : null;
 			return $this->infoCache = ['service' => (string)($d['service'] ?? ''), 'ocrmypdf' => (string)($d['ocrmypdf'] ?? ''), 'jobs' => (int)($d['jobs'] ?? 0),
+				'ffmpeg' => (string)($d['ffmpeg'] ?? ''),   // service 12 (1.2.7.83): stills of videos
 				'langs' => array_values(array_map('strval', $d['langs'])),
 				'selftest' => $st === null ? null : ['state' => (string)($st['state'] ?? ''), 'detail' => (string)($st['detail'] ?? ''), 't' => (int)($st['t'] ?? 0)]];
 		} catch (\Throwable $e) {
@@ -1141,6 +1142,18 @@ class OcrService {
 			}
 			return [(int)$r->getStatusCode(), (string)$r->getBody()];
 		}
+	}
+
+	/**
+	 * A still of a video from the service (1.2.7.83): $body holds the first $head bytes of the video, then its last
+	 * ones ($size in all), or the whole video. @return [status code, the JPEG or the error answer] – 0: no answer
+	 */
+	public function still(int $size, int $head, $body, int $length): array {
+		return $this->ask('POST', '/still?size=' . $size . '&head=' . $head, [
+			'body' => $body,
+			'headers' => ['Content-Type' => 'application/octet-stream', 'Content-Length' => (string)$length],
+			'timeout' => $length < $size ? 120 : 900,
+		]);
 	}
 
 	/** The error text of a service answer. */

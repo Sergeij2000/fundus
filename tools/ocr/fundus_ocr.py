@@ -22,6 +22,9 @@ carry the shared key (header X-Fundus-Key).
   GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail"}
   GET    /jobs/<id>/pdf         -> the new PDF (state done)
   DELETE /jobs/<id>             -> forgets the job and its files
+  POST   /still?size=N&head=H   body: the first H bytes of a video, then its last bytes (size N in all)
+                                -> 200 a JPEG of its first picture, 422 no picture (Fundus 1.2.7.83: Nextcloud's
+                                own video previews need ffmpeg in Nextcloud – a snap has none; the server has)
 
 Settings (environment): FUNDUS_OCR_BIND, FUNDUS_OCR_PORT, FUNDUS_OCR_KEYFILE, FUNDUS_OCR_JOBS,
 FUNDUS_OCR_TIMEOUT (seconds per PDF), FUNDUS_OCR_MAX_MB, FUNDUS_OCR_BIN (the ocrmypdf program),
@@ -46,7 +49,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '11'
+SERVICE = '12'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -55,6 +58,9 @@ JOBS = os.environ.get('FUNDUS_OCR_JOBS', '').strip() or str(os.cpu_count() or 2)
 TIMEOUT = int(os.environ.get('FUNDUS_OCR_TIMEOUT', '1800'))
 MAX_BYTES = int(os.environ.get('FUNDUS_OCR_MAX_MB', '300')) * 1024 * 1024
 OCR_BIN = os.environ.get('FUNDUS_OCR_BIN', 'ocrmypdf')
+FFMPEG = os.environ.get('FUNDUS_OCR_FFMPEG', 'ffmpeg')
+STILL_MAX = 3 * 1024 * 1024 * 1024    # a video sent whole is at most this big
+STILL_SIDE = 480                     # the still's longer side
 WORK = os.environ.get('FUNDUS_OCR_DIR', os.path.join(tempfile.gettempdir(), 'fundus-ocr-jobs'))
 MAX_WAITING = 20                 # jobs accepted but not yet done
 FORGET_AFTER = 24 * 3600         # results nobody fetched are removed after a day
@@ -333,7 +339,11 @@ def info():
         langs = sorted(x.strip() for x in lines[1:] if x.strip() and x.strip() not in ('osd', 'equ'))
     except Exception:  # noqa: BLE001
         langs = []
-    _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS), 'osd': has_osd(), 'words': bool(words())}
+    try:
+        ff = run([FFMPEG, '-hide_banner', '-version']).stdout.strip().splitlines()[0]
+    except Exception:  # noqa: BLE001 - reported as "no ffmpeg"
+        ff = ''
+    _cache['info'] = {'service': SERVICE, 'ocrmypdf': version, 'langs': langs, 'jobs': int(JOBS), 'osd': has_osd(), 'words': bool(words()), 'ffmpeg': ff}
     _cache['t'] = time.time()
     return dict(_cache['info'], selftest=SELFTEST)
 
@@ -521,11 +531,41 @@ def recover():
     os.makedirs(WORK, mode=0o700, exist_ok=True)
     clean_tmp()   # ocrmypdf's own temp folders of a run that was killed
     with lock:
+        for name in os.listdir(WORK):
+            if name.startswith('still-'):
+                shutil.rmtree(os.path.join(WORK, name), ignore_errors=True)   # a still cut off by a restart
         for jid, st in all_jobs():
             shutil.rmtree(os.path.join(job_dir(jid), 'tmp'), ignore_errors=True)   # 1.2.0.2 .. 1.2.2.2 only
             if st.get('state') == 'running':
                 st['state'] = 'queued'
                 write_state(jid, st)
+
+
+# ---------------------------------------------------------------- video stills (Fundus 1.2.7.83)
+# Jo: videos showed only a "VID" badge in Fundus' lists – Nextcloud makes video previews with ffmpeg, which a
+# Nextcloud snap does not have. The server has it, so this service makes them. Fundus sends only the start
+# and the end of a video (where an MP4/MOV keeps its index): they are put at their places in a file of the
+# video's full size with nothing in between, and ffmpeg takes the first picture from the start. If that is
+# not enough, Fundus sends the whole video.
+
+stills = threading.Semaphore(2)   # two at a time; each takes a second or so
+
+
+def make_still(src, dst):
+    """The first picture of a video as a JPEG (its longer side STILL_SIDE, turned as the camera meant it).
+    @return '' or why not"""
+    vf = "scale='if(gt(iw,ih),%d,-2)':'if(gt(iw,ih),-2,%d)'" % (STILL_SIDE, STILL_SIDE)
+    try:
+        # CPU only, no -hwaccel (insta360viewer: its transcoder keeps the GPU; VAAPI ignores nice)
+        r = run([FFMPEG, '-v', 'error', '-nostdin', '-threads', '2', '-i', src, '-map', '0:v:0', '-frames:v', '1', '-vf', vf,
+                 '-q:v', '4', '-f', 'image2', '-y', dst], timeout=120)
+    except subprocess.TimeoutExpired:
+        return 'timeout'
+    except FileNotFoundError:
+        return 'no ffmpeg'
+    if r.returncode != 0 or not os.path.isfile(dst) or os.path.getsize(dst) < 100:
+        return ' '.join((r.stderr or '').strip().splitlines()[-2:])[:300] or 'no picture'
+    return ''
 
 
 # ---------------------------------------------------------------- web side
@@ -616,8 +656,62 @@ class Handler(BaseHTTPRequestHandler):
                 shutil.rmtree(job_dir(jid), ignore_errors=True)
         self.send_json(200, {'ok': True})
 
+    def still(self, url):
+        q = parse_qs(url.query)
+        try:
+            total = int((q.get('size') or ['0'])[0])
+            head = int((q.get('head') or ['0'])[0])
+            size = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            total = head = size = 0
+        if size <= 0 or total <= 0 or not 0 < head <= size <= total or (size < total and size > 128 * 1024 * 1024):
+            self.send_json(400, {'error': 'size'})
+            return
+        if total > STILL_MAX:
+            self.send_json(413, {'error': 'too_large'})
+            return
+        os.makedirs(WORK, mode=0o700, exist_ok=True)
+        d = tempfile.mkdtemp(prefix='still-', dir=WORK)   # on the disk: a whole video does not fit a RAM disk
+        try:
+            src, dst = os.path.join(d, 'in.video'), os.path.join(d, 'out.jpg')
+            left = size
+            with open(src, 'wb') as f:
+                f.truncate(total)                          # the parts not sent stay empty (no room taken)
+                for part, at in ((head, 0), (size - head, total - (size - head))):
+                    f.seek(at)                             # the start, then the end of the video
+                    while part > 0:
+                        chunk = self.rfile.read(min(part, 1 << 20))
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        part -= len(chunk)
+                        left -= len(chunk)
+                    if part > 0:
+                        break
+            if left > 0:
+                self.send_json(400, {'error': 'incomplete'})
+                return
+            with stills:
+                why = make_still(src, dst)
+            if why:
+                self.send_json(422, {'error': 'no_picture', 'detail': why})
+                return
+            with open(dst, 'rb') as f:
+                jpg = f.read()
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/jpeg')
+            self.send_header('Content-Length', str(len(jpg)))
+            self.end_headers()
+            self.wfile.write(jpg)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def do_POST(self):  # noqa: N802
         url = urlparse(self.path)
+        if url.path == '/still':
+            if self.authorised():
+                self.still(url)
+            return
         if url.path != '/jobs':
             self.send_json(404, {'error': 'not_found'})
             return

@@ -177,6 +177,10 @@ html { background: #242424; }
 					<span class="fa-progress-line"><span><?php p($tx('Text recognition')); ?></span><span id="fa-po-num"></span></span>
 					<span class="fa-bar"><span id="fa-po-bar"></span></span>
 				</span>
+				<span id="fa-ps-row" class="fa-prow" hidden>
+					<span class="fa-progress-line"><span><?php p($tx('Video previews')); ?></span><span id="fa-ps-num"></span></span>
+					<span class="fa-bar"><span id="fa-ps-bar"></span></span>
+				</span>
 				<span id="fa-pm-row" class="fa-prow" hidden>
 					<span class="fa-progress-line"><span id="fa-pm-label"><?php p($tx('E-mail')); ?></span><span id="fa-pm-num"></span></span>
 					<span class="fa-bar"><span id="fa-pm-bar"></span></span>

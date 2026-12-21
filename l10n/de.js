@@ -1623,6 +1623,8 @@ OC.L10N.register(
         "({done} of {total} binders and tabs)": "({done} von {total} Ablageordnern und Registern)",
         "Opening the 360° viewer …": "Öffne den 360°-Viewer …",
         "The 360° viewer could not open this file (error {n}) – shown as an ordinary file.": "Der 360°-Viewer konnte diese Datei nicht öffnen (Fehler {n}) – sie wird als normale Datei gezeigt.",
-        "The 360° viewer could not open this file (error {n}).": "Der 360°-Viewer konnte diese Datei nicht öffnen (Fehler {n})."
+        "The 360° viewer could not open this file (error {n}).": "Der 360°-Viewer konnte diese Datei nicht öffnen (Fehler {n}).",
+        "Video previews": "Video-Vorschaubilder",
+        "Fundus makes a picture of each video for the lists, newest first.": "Fundus macht von jedem Video ein Vorschaubild für die Listen, die neuesten zuerst."
     },
 "nplurals=2; plural=(n != 1);");

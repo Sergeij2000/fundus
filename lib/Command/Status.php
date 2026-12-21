@@ -120,6 +120,16 @@ class Status extends Command {
 		$output->writeln('  Pictures GD:        ' . ($gd === [] ? 'NO' : 'yes (WebP: ' . $yes(!empty($gd['WebP Support'])) . ', AVIF: ' . $yes(!empty($gd['AVIF Support'])) . ')'));
 		$im = class_exists(\Imagick::class) ? \Imagick::queryFormats() : null;
 		$output->writeln('  Pictures ImageMagick: ' . ($im === null ? 'NO' : 'yes (WebP: ' . $yes(in_array('WEBP', $im, true)) . ', AVIF: ' . $yes(in_array('AVIF', $im, true)) . ', HEIC: ' . $yes(in_array('HEIC', $im, true)) . ')'));
+		// video stills (1.2.7.83): made by Fundus' OCR service with the server's ffmpeg
+		try {
+			$st = \OCP\Server::get(\OCA\Fundus\Service\StillService::class);
+			$c = $st->counts();
+			$output->writeln('  Video stills:       ' . ($st->available()
+				? $c['made'] . ' of ' . $c['videos'] . ' made, ' . $c['none'] . ' without a picture, ' . $c['waiting'] . ' waiting'
+				: 'off (needs the Fundus OCR service with ffmpeg – run the installer with ffmpeg on the server)'));
+		} catch (\Throwable $e) {
+			$output->writeln('  Video stills:       ? (' . $e->getMessage() . ')');
+		}
 		return 0;
 	}
 

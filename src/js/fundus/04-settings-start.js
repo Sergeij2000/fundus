@@ -971,7 +971,7 @@
 			const s0 = JSON.parse($('fundus').dataset.status || 'null');
 			if (s0) {
 				showStatus(s0);
-				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc) && s0.progress) {
+				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc || s0.stills) && s0.progress) {
 					showPhase(s0);
 				}
 			}
@@ -980,7 +980,7 @@
 		}
 		loadStatus().then((s) => {
 			// Files waiting, or nothing indexed yet (first start): show how the background gets on.
-			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc)) {
+			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc || s.stills)) {
 				watch();
 			} else if (s && !work.running) {
 				el.prog.hidden = true;   // the stored counts showed progress, but only a few files wait

@@ -62,6 +62,7 @@ return ['routes' => [
 	['name' => 'api#excludeCover', 'url' => '/api/covers/exclude', 'verb' => 'POST'],
 	['name' => 'api#includeCover', 'url' => '/api/covers/include', 'verb' => 'POST'],
 	['name' => 'api#thumb', 'url' => '/api/thumb', 'verb' => 'GET'],
+	['name' => 'api#still', 'url' => '/api/still/{fileId}', 'verb' => 'GET'],
 	['name' => 'api#collectImage', 'url' => '/api/collect/image', 'verb' => 'GET'],
 	['name' => 'api#collectEmbed', 'url' => '/api/collect/embed', 'verb' => 'POST'],
 	['name' => 'api#exists', 'url' => '/api/exists', 'verb' => 'GET'],

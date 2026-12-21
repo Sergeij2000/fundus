@@ -192,6 +192,11 @@ $l = $_['l10n'] ?? $l;
 					<span class="fundus-bar"><span id="fundus-bar-ocr"></span></span>
 					<span id="fundus-num-ocr" class="fundus-prow-num"></span>
 				</div>
+				<div id="fundus-prow-stills" class="fundus-prow" hidden>
+					<span class="fundus-prow-label"><?php p($l->t('Video previews')); ?></span>
+					<span class="fundus-bar"><span id="fundus-bar-stills"></span></span>
+					<span id="fundus-num-stills" class="fundus-prow-num"></span>
+				</div>
 				<div id="fundus-prow-filing" class="fundus-prow" hidden>
 					<span class="fundus-prow-label"><?php p($l->t('Working out the filing')); ?></span>
 					<span class="fundus-bar"><span id="fundus-bar-filing"></span></span>

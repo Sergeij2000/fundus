@@ -102,7 +102,8 @@
 		const oc = s.ocr || null;      // PDFs waiting for text recognition (1.1.1.73): the fifth row
 		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
-		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml && !fb) {
+		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
+		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml && !fb && !sv) {
 			softShow(box, false);   // folds away softly (1.1.2.52)
 			liveFiles.stop();
 			liveContent.stop();
@@ -121,12 +122,12 @@
 		}
 		prog.samples = prog.samples.filter((x) => now - x.t < 600000);
 		prog.samples.push({ t: now, f: fK, c: cD, w: w ? w.done : 0 });
-		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : 'm')))));
+		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : 's'))))));
 		const left = kind === 'f' ? eta('f', p.filesTotal - p.filesKnown)
 			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' || kind === 'z' || kind === 'k' ? eta('w', w.total - w.done) : '';
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
-		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml].filter(Boolean).length - 1;
-		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail' }[kind])
+		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml, sv].filter(Boolean).length - 1;
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail', s: 'Video previews' }[kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		progShort.kind = kind;
 		progShort.left = left;
@@ -175,6 +176,13 @@
 			$('fa-pm-label').textContent = tr(ml.att ? 'Reading mail attachments' : 'E-mail');
 			mailRow(ml.done, ml.total);
 		}
+		$('fa-ps-row').hidden = !sv;
+		if (sv) {
+			stillRow(sv.done, sv.total);
+			if (sv.hour > 0) {
+				$('fa-ps-num').textContent = tr('{n} per hour', { n: fmtN(sv.hour) }) + ' · ' + $('fa-ps-num').textContent;   // the pace, as for OCR
+			}
+		}
 		$('fa-p-eta').textContent = left;
 		$('fa-p-eta').hidden = left === '';
 		softShow(box, true);
@@ -195,6 +203,7 @@
 		b: 'Fundus works out which documents go into your filing binders and tabs – list and search keep working.',
 		v: 'Fundus looks up album covers for your music online.',
 		o: 'Scanned PDFs get a text layer, so that their contents can be found.',
+		s: 'Fundus makes a picture of each video for the lists, newest first.',
 		m: 'Fundus reads your mails in the background, newest first.',
 		a: 'Fundus fetches the PDF attachments of older mails once from the mail server and reads their beginning – so that an invoice sent by mail is recognized as an invoice.',
 	};
