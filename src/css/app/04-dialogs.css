@@ -573,3 +573,12 @@
 .fx-col .fx-file .fx-file-sub, .fx-col .fx-file .fx-file-future, .fx-col .fx-file .fx-file-mode { margin-left: 0; }
 .fx-col .fx-file { display: flex; flex-direction: column; gap: 8px; }
 .fx-col .fx-file [hidden] { display: none !important; }
+
+/* properties while the answers come (1.2.7.63): the whole dialog, its fields greyed, "Loading …" beside the title */
+.fx-pd-wait :is(.fx-props-rows, .fx-pd-fields, .fx-pd-row) { opacity: .45; pointer-events: none; transition: opacity .15s ease; }
+.fx-pd :is(.fx-props-rows, .fx-pd-fields, .fx-pd-row) { transition: opacity .15s ease; }
+.fx-pd-loading { display: none; margin-left: 10px; font-size: 13px; font-weight: normal; opacity: .7; }
+.fx-pd-wait .fx-pd-loading { display: inline-flex; align-items: center; gap: 6px; }
+.fx-pd-spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fx-col-spin .8s linear infinite; box-sizing: border-box; }
+.fx-pd-wait .fx-pd-places { min-height: 28px; }   /* room for the place chip: the rest stays where it is */
+.fx-pd-wait .fx-pd-linkrow { visibility: hidden; }

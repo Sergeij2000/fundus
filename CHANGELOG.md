@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.63 — 2026-12-21
+- Properties: the whole dialog shows at once, its fields empty and greyed with "Loading …" beside the title, until the answers are there – nothing moves when they come (Jo: first only the head and "Done", then the rest). The three questions to the server go side by side, so it is ready sooner.
+
 ## 1.2.7.62 — 2026-12-21
 - The buttons shown over a card (spam, delete, properties) stand on a dark pill – the one under the PDF zoom – with white icons; under the mouse the bin turns red and spam orange (Jo: without a background they were unseen over text and pictures).
 

@@ -1640,6 +1640,15 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus .fx-col .fx-file .fx-file-sub, #fundus .fx-col .fx-file .fx-file-future, #fundus .fx-col .fx-file .fx-file-mode { margin-left: 0; }
 #fundus .fx-col .fx-file { display: flex; flex-direction: column; gap: 8px; }
 #fundus .fx-col .fx-file [hidden] { display: none !important; }
+
+/* properties while the answers come (1.2.7.63): the whole dialog, its fields greyed, "Loading …" beside the title */
+#fundus .fx-pd-wait :is(.fx-props-rows, .fx-pd-fields, .fx-pd-row) { opacity: .45; pointer-events: none; transition: opacity .15s ease; }
+#fundus .fx-pd :is(.fx-props-rows, .fx-pd-fields, .fx-pd-row) { transition: opacity .15s ease; }
+#fundus .fx-pd-loading { display: none; margin-left: 10px; font-size: 13px; font-weight: normal; opacity: .7; }
+#fundus .fx-pd-wait .fx-pd-loading { display: inline-flex; align-items: center; gap: 6px; }
+#fundus .fx-pd-spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: fx-col-spin .8s linear infinite; box-sizing: border-box; }
+#fundus .fx-pd-wait .fx-pd-places { min-height: 28px; }   /* room for the place chip: the rest stays where it is */
+#fundus .fx-pd-wait .fx-pd-linkrow { visibility: hidden; }
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.05em; font-weight: 600; margin: 1.2em 0 .35em; }

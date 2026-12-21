@@ -521,7 +521,7 @@
 			bMode.hidden = !!moving || !(b.places || []).length;
 			bGo.textContent = moving ? tr('Move here') : tr('File it');
 		}
-		async function loadPlaces(h) {
+		async function loadPlaces(h, quiet) {
 			st.binders = null;
 			st.moveFrom = 0;
 			bLearn.hidden = true;
@@ -533,9 +533,11 @@
 				const b = await o.request('GET', '/api/binders/doc?id=' + h.fileId);
 				if (st.h === h) {
 					st.binders = b;
-					drawPlaces();
-					if (bPick) {
-						bPick.preset();
+					if (!quiet) {
+						drawPlaces();
+						if (bPick) {
+							bPick.preset();
+						}
 					}
 				}
 			} catch (e) {
@@ -760,6 +762,44 @@
 			same.hidden = false;
 		}
 
+		/** The dialog as it will be, empty and greyed: nothing moves when the answers come. */
+		function skeleton(h) {
+			dlg.classList.add('fx-pd-wait');
+			fields.hidden = false;
+			tagRow.hidden = false;
+			sel.doctype.textContent = '';
+			sel.doctype.appendChild(el('option', '', ''));
+			inp.sender.value = '';
+			inp.subject.value = '';
+			inp.subject.placeholder = '';
+			Object.values(mark).forEach((m) => { m.textContent = ''; });
+			rowOf.sender.hidden = h.type === 'mail' || !!h.mail;
+			bBox.textContent = '';
+			bRow.hidden = false;
+			bPickBox.hidden = !bPick;
+			if (bPick) {
+				bPick.clear();
+			}
+			st.props = { tags: [] };
+			rows.textContent = '';
+			if (isMd(h)) {
+				// a note's front matter: the rows a clip has, still without their values
+				[tr('Source'), tr('Author'), tr('Collected')].forEach((k) => {
+					const r = el('div', 'fx-props-row');
+					r.append(el('span', 'fx-props-k', k), el('span', 'fx-pd-ghost', '\u00a0'));
+					rows.appendChild(r);
+				});
+			}
+			renderChips();
+			setStatus('');
+			// "Loading …" beside the title – a line of its own would go again and move the rest
+			if (!title.querySelector('.fx-pd-loading')) {
+				const w = el('span', 'fx-pd-loading');
+				w.append(el('span', 'fx-pd-spin'), document.createTextNode(tr('Loading …')));
+				title.appendChild(w);
+			}
+		}
+
 		async function openFor(h, onDone) {
 			if (!documentish(h)) {
 				return;
@@ -777,33 +817,37 @@
 				o.button.setAttribute('aria-expanded', 'true');
 			}
 			nameLine.textContent = h.name || '';
-			fields.hidden = true;
-			tagRow.hidden = true;
+			// the whole dialog at once, its fields empty and greyed until the answers are there (1.2.7.63, Jo: first
+			// only the head and "Done", then the rest – unrest); the three questions asked side by side
 			same.hidden = true;
-			rows.textContent = '';
-			setStatus(tr('Loading …'));
+			skeleton(h);
 			try {
-				const i = await o.request('GET', '/api/class?id=' + h.fileId);
+				const [i] = await Promise.all([
+					o.request('GET', '/api/class?id=' + h.fileId),
+					loadPlaces(h, true),
+					isMd(h) ? o.request('GET', '/api/props?id=' + h.fileId).then((p) => { st.pending = p; }, () => { st.pending = null; }) : null,
+				]);
 				if (st.h !== h || !st.open) {
 					return;
 				}
 				st.info = i;
 				drawInfo();
-				await loadPlaces(h);
-				if (st.h !== h || !st.open) {
-					return;
+				drawPlaces();
+				if (bPick && st.binders) {
+					bPick.preset();
 				}
-				fields.hidden = false;
-				if (isMd(h)) {
-					await load();   // the front matter: source, author, date, tags
+				if (isMd(h) && st.pending) {
+					st.props = Object.assign({}, st.pending, { tags: (i.tags || []).slice() });
+					st.mtime[h.fileId] = st.pending.mtime;
 				} else {
 					st.props = { tags: i.tags || [] };
-					render();
 				}
-				tagRow.hidden = false;
-				setStatus('');
+				st.pending = null;
+				render();
+				dlg.classList.remove('fx-pd-wait');
 			} catch (e) {
 				if (st.h === h) {
+					dlg.classList.remove('fx-pd-wait');
 					setStatus(e.message, true);
 				}
 			}
