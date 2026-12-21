@@ -1237,8 +1237,6 @@
 			sub.appendChild(el('p', 'settings-hint', t('Your own documents are read (the admin signed in). The AI says where its sampled documents belong and proposes the rules of each binder and tab; Fundus tries them out on all documents and shows what changes – you choose what goes into the template.')));
 			sub.appendChild(runBox());
 			box.appendChild(msg);
-			// export, import: also without an AI
-			box.appendChild(ioBox());
 		}
 
 		function runBox() {
@@ -1964,19 +1962,29 @@
 			draw();
 		}
 
-		function ioBox() {
-			const wrap = el('div', 'fundus-ai-io');
-			wrap.appendChild(el('h4', '', t('Template as a file')));
-			wrap.appendChild(el('p', 'settings-hint', t('The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.')));
-			const p = el('p', 'fundus-admin-row fundus-admin-btns');
+		/*
+		 * Export and import of the template (1.2.7.68, Jo: they belong to the filing, as on the personal page – not to the
+		 * AI): two buttons beside "New filing binder", their explanation as the buttons' titles, answers in the
+		 * filing's message line.
+		 */
+		function ioButtons() {
+			const bmsg = document.getElementById('fundus-bt-msg');
+			const say2 = (text, bad) => {
+				if (bmsg) {
+					bmsg.textContent = text;
+					bmsg.classList.toggle('fundus-ai-bad', !!bad);
+				}
+			};
 			// a button like every other (1.2.7.57, Jo: one door – it was a link looking like a button)
 			const ex = el('button', '', t('Export the template'));
+			ex.id = 'fundus-bt-export';
+			ex.title = t('The template with its rules and the document types – and what the last AI run found – as a JSON file: for another cloud, or for the Fundus project, whose built-in templates take it over.');
 			ex.type = 'button';
 			ex.addEventListener('click', async () => {
 				ex.disabled = true;
 				try {
 					if (!(await window.FundusSaveTemplate())) {
-						say(t('The template could not be saved as a file.'), true);
+						say2(t('The template could not be saved as a file.'), true);
 					}
 				} finally {
 					ex.disabled = false;
@@ -1987,6 +1995,8 @@
 			file.accept = 'application/json,.json';
 			file.hidden = true;
 			const im = el('button', '', t('Import a template …'));
+			im.id = 'fundus-bt-import';
+			im.title = t('Takes the binders and tabs from a file – an exported template or a user’s exported filing – in place of the template.');
 			im.type = 'button';
 			im.addEventListener('click', () => file.click());
 			file.addEventListener('change', async () => {
@@ -2007,18 +2017,22 @@
 				}
 				try {
 					const r = await call('ai/import', { data: text });
-					say(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
+					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
 					if (r.types) {
 						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 					}
 					window.dispatchEvent(new CustomEvent('fundus-template-changed'));
 				} catch (e) {
-					say(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);
+					say2(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);
 				}
 			});
-			p.append(ex, im, file);
-			wrap.appendChild(p);
-			return wrap;
+			return [ex, im, file];
+		}
+		{
+			const actions = document.querySelector('#fundus-bt .fundus-bd-actions');
+			if (actions && !document.getElementById('fundus-bt-export')) {
+				actions.append(...ioButtons());
+			}
 		}
 
 		const loadTops = async () => {

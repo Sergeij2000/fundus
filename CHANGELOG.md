@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.68 — 2026-12-21
+- Admin page: "Export the template" and "Import a template …" moved from the AI part to the filing, beside "New filing binder" – as on the personal page (Jo). Their explanation is the buttons' title; the answers show in the filing's message line.
+
 ## 1.2.7.67 — 2026-12-21
 - Rules: the three lists of the automatic tabs in the gold look of "Only types"; every row keeps the room of an ⓘ, so all fields end in one line.
 
