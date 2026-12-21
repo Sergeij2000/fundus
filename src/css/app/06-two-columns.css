@@ -387,6 +387,13 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-acts .fx-act, .fx-acts .fx-act:hover { color: #ffffff; }
 .fx-acts .fx-act-trash:hover { color: #ff9a9a; }
 .fx-acts .fx-act-spam:hover { color: #ffb74d; }
+/* dark look: the pill light, its icons dark (1.2.7.64, Jo: the dark pill was hard to see on dark cards) */
+@media (prefers-color-scheme: dark) {
+	.fx-acts { background: rgba(236, 233, 226, .94); }
+	.fx-acts .fx-act, .fx-acts .fx-act:hover { color: #2a2a2a; }
+	.fx-acts .fx-act-trash:hover { color: #b3261e; }
+	.fx-acts .fx-act-spam:hover { color: #b45309; }
+}
 .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54px; box-sizing: border-box; }

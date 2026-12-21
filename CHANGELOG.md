@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.64 — 2026-12-21
+- Dark look: the pill behind a card's buttons is light with dark icons (bin dark red, spam dark orange under the mouse); the light look keeps the dark pill. On the page it follows Nextcloud's theme, else the system.
+
 ## 1.2.7.63 — 2026-12-21
 - Properties: the whole dialog shows at once, its fields empty and greyed with "Loading …" beside the title, until the answers are there – nothing moves when they come (Jo: first only the head and "Done", then the rest). The three questions to the server go side by side, so it is ready sooner.
 

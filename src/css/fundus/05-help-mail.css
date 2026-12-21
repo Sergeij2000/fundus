@@ -382,6 +382,18 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 #fundus .fx-acts .fx-act, #fundus .fx-acts .fx-act:hover { color: #ffffff; }
 #fundus .fx-acts .fx-act-trash:hover { color: #ff9a9a; }
 #fundus .fx-acts .fx-act-spam:hover { color: #ffb74d; }
+/* dark look: the pill light, its icons dark (1.2.7.64, Jo: the dark pill was hard to see on dark cards) –
+   Nextcloud's own choice first, the system's when it follows the system */
+@media (prefers-color-scheme: dark) {
+	body:not([data-themes*="light"]) #fundus .fx-acts { background: rgba(236, 233, 226, .94); }
+	body:not([data-themes*="light"]) #fundus .fx-acts .fx-act, body:not([data-themes*="light"]) #fundus .fx-acts .fx-act:hover { color: #2a2a2a; }
+	body:not([data-themes*="light"]) #fundus .fx-acts .fx-act-trash:hover { color: #b3261e; }
+	body:not([data-themes*="light"]) #fundus .fx-acts .fx-act-spam:hover { color: #b45309; }
+}
+body[data-themes*="dark"] #fundus .fx-acts { background: rgba(236, 233, 226, .94); }
+body[data-themes*="dark"] #fundus .fx-acts .fx-act, body[data-themes*="dark"] #fundus .fx-acts .fx-act:hover { color: #2a2a2a; }
+body[data-themes*="dark"] #fundus .fx-acts .fx-act-trash:hover { color: #b3261e; }
+body[data-themes*="dark"] #fundus .fx-acts .fx-act-spam:hover { color: #b45309; }
 #fundus .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fundus .fundus-listpager.fx-totop-on:not([hidden])) #fundus .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
