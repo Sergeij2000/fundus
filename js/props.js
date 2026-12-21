@@ -306,9 +306,8 @@
 
 		// ---------------------------------------------------------------- which entries
 
-		/** Documents and mails have the dialog; pictures, music, videos and folders not. */
-		const documentish = (h) => !!h && !!h.fileId && h.type !== 'folder' && h.type !== 'album'
-			&& (isMd(h) || ['pdf', 'office', 'text', 'mail'].includes(h.type));
+		/** Every file and mail has the dialog – to give it a kind, tags and a place (1.2.7.61, Jo: also JSON, archives …); not folders and albums. */
+		const documentish = (h) => !!h && !!h.fileId && h.type !== 'folder' && h.type !== 'album';
 		const DT = () => window.FundusDocType;
 		const typeName = (id) => {
 			const e = st.info && (st.info.types || []).find((x) => x.id === id);

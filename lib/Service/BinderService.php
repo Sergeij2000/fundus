@@ -711,9 +711,20 @@ class BinderService {
 			}
 			$r->closeCursor();
 		}
+		// put somewhere by hand: every kind of file, also those no rule takes (code, archives, music, videos;
+		// 1.2.7.61, Jo: the properties of every file, to file it)
+		$byHand = array_filter($this->handOf($uid, $ids), fn ($m) => max($m) > 0);
+		$more = array_values(array_diff(array_keys($byHand), array_keys($docs)));
+		if ($more !== []) {
+			foreach ($this->store->docs($more) as $f => $d) {
+				if ((string)($d['owner'] ?? $uid) === $uid) {
+					$docs[(int)$f] = $d;
+				}
+			}
+		}
 		$cls = $this->store->classesOf(array_keys($docs));
 		foreach ($docs as $f => $d) {
-			if ((string)($d['kind'] ?? '') === 'code') {
+			if ((string)($d['kind'] ?? '') === 'code' && !isset($byHand[(int)$f])) {
 				continue;
 			}
 			$c = $cls[$f] ?? ['', ''];
