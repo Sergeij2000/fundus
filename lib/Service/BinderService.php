@@ -368,7 +368,7 @@ class BinderService {
 		if ($parent !== 0) {
 			$depth = $this->own($uid, $parent)['depth'] + 1;
 			if ($depth > self::MAX_DEPTH) {
-				throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+				throw new \InvalidArgumentException($this->l->t('At most %s levels.', [self::MAX_DEPTH]));
 			}
 		}
 		$name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
@@ -449,11 +449,11 @@ class BinderService {
 			$depth = $p['depth'];
 		}
 		if ($depth + self::height($nodes, $id) > self::MAX_DEPTH) {
-			throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+			throw new \InvalidArgumentException($this->l->t('At most %s levels.', [self::MAX_DEPTH]));
 		}
 		foreach ($nodes as $o) {
 			if ($o['parent'] === $parent && $o['id'] !== $id && mb_strtolower($o['name'], 'UTF-8') === mb_strtolower($n['name'], 'UTF-8')) {
-				throw new \InvalidArgumentException($this->l->t('“{name}” is there already – merge them instead.', ['name' => $n['name']]));
+				throw new \InvalidArgumentException($this->l->t('“%s” is there already – merge them instead.', [$n['name']]));
 			}
 		}
 		$qb = $this->db->getQueryBuilder();
@@ -477,7 +477,7 @@ class BinderService {
 			throw new \InvalidArgumentException($this->l->t('Not into itself or one of its own tabs.'));
 		}
 		if ($b['depth'] + self::height($nodes, $id) - 1 > self::MAX_DEPTH) {
-			throw new \InvalidArgumentException($this->l->t('At most {n} levels.', ['n' => self::MAX_DEPTH]));
+			throw new \InvalidArgumentException($this->l->t('At most %s levels.', [self::MAX_DEPTH]));
 		}
 		$ra = $a['rules'];
 		$rb = $b['rules'];

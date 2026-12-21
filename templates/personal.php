@@ -135,7 +135,7 @@ $o = $_['ocr'];
 			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-pv-minutes"><?php p($l->t('Locks again after')); ?></label><br>
 				<select id="fundus-pv-minutes">
 					<?php foreach ([5, 10, 30, 60] as $m) { ?>
-					<option value="<?php p((string)$m); ?>"><?php p($l->t('{n} minutes without use', ['n' => (string)$m])); ?></option>
+					<option value="<?php p((string)$m); ?>"><?php p($l->t('%s minutes without use', [(string)$m]))   /* Nextcloud's t(): %s, not {n} (1.2.7.87) */; ?></option>
 					<?php } ?>
 				</select></p>
 			<p id="fundus-pv-msg" class="fundus-admin-msg" aria-live="polite"></p>

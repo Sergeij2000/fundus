@@ -62,7 +62,7 @@ class ApiController extends Controller {
 	private function internalError(\Throwable $e, string $what): JSONResponse {
 		$this->logger->error('Fundus: ' . $what, ['exception' => $e]);
 		$hint = mb_substr($e->getMessage(), 0, 160);
-		return new JSONResponse(['error' => $this->l->t('An error occurred on the server ({hint}). The details are in the Nextcloud log.', ['hint' => $hint !== '' ? $hint : get_class($e)])],
+		return new JSONResponse(['error' => $this->l->t('An error occurred on the server (%s). The details are in the Nextcloud log.', [$hint !== '' ? $hint : get_class($e)])],
 			Http::STATUS_INTERNAL_SERVER_ERROR);
 	}
 

@@ -586,21 +586,21 @@ class CollectService {
 			}
 			$seen[$u] = true;
 			$n++;
-			$head = '## ' . ClipMarkdown::inline($label !== '' ? $label : $this->l->t('Page {n}', ['n' => $n]));
+			$head = '## ' . ClipMarkdown::inline($label !== '' ? $label : $this->l->t('Page %s', [$n]));
 			$ph = $have[$u] ?? null;
 			$loadedHere = $ph === null;
 			if ($ph === null) {
 				try {
 					$ph = $this->fetch($u, self::PAGE_MAX, 25, 'text/html');
 				} catch (\Throwable $e) {
-					$parts[] = $head . "\n\n" . $this->l->t('This page could not be loaded: {url}', ['url' => '<' . $u . '>']);
+					$parts[] = $head . "\n\n" . $this->l->t('This page could not be loaded: %s', ['<' . $u . '>']);
 					continue;
 				}
 			}
 			// Loaded here (the browser did not send it) and only for subscribers: the page holds
 			// the subscription offer, not the article – say so instead of taking it
 			if ($loadedHere && PageConverter::locked($ph) && PageConverter::convert($ph, $u, null, false, null, false)['chars'] < self::TEASER_CHARS) {
-				$parts[] = $head . "\n\n*" . $this->l->t('This page is for subscribers only and could not be loaded: {url}', ['url' => '<' . $u . '>']) . '*';
+				$parts[] = $head . "\n\n*" . $this->l->t('This page is for subscribers only and could not be loaded: %s', ['<' . $u . '>']) . '*';
 				continue;
 			}
 			$t0img = microtime(true);
@@ -1295,7 +1295,7 @@ class CollectService {
 			]);
 		} catch (\Throwable $e) {
 			$this->logger->info('Fundus: fetching ' . $url . ' failed: ' . $e->getMessage());
-			throw new \InvalidArgumentException($this->l->t('The page could not be loaded: {err}', ['err' => self::shortErr($e)]));
+			throw new \InvalidArgumentException($this->l->t('The page could not be loaded: %s', [self::shortErr($e)]));
 		}
 		$len = (int)($resp->getHeader('Content-Length') ?: 0);
 		if ($len > $max) {
@@ -1389,11 +1389,11 @@ class CollectService {
 				try {
 					$next = $f->newFolder($seg);
 				} catch (\Throwable $e) {
-					throw new \InvalidArgumentException($this->l->t('The folder could not be created: {err}', ['err' => $e->getMessage()]));
+					throw new \InvalidArgumentException($this->l->t('The folder could not be created: %s', [$e->getMessage()]));
 				}
 			}
 			if (!$next instanceof Folder) {
-				throw new \InvalidArgumentException($this->l->t('“{name}” is a file, not a folder.', ['name' => $seg]));
+				throw new \InvalidArgumentException($this->l->t('“%s” is a file, not a folder.', [$seg]));
 			}
 			$f = $next;
 		}

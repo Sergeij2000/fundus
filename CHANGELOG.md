@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.87 — 2026-12-21
+- Private area, "Locks again after": the choices showed "{n} minutes without use" four times (Jo). Nextcloud fills server-side texts by %s, not by {name} – that form is the app's own (JavaScript). Fixed there and in the other server-side texts of this kind, which showed the same placeholders: "Page {n}" (clips of several pages), "This page could not be loaded: {url}", "The page could not be loaded: {err}", "The folder could not be created: {err}", "… is a file, not a folder.", "At most {n} levels." (filing), "… is there already – merge them instead.", "An error occurred on the server ({hint}) …". A check keeps it so; the test pages fill texts as Nextcloud does.
+
 ## 1.2.7.86 — 2026-12-21
 - Private area (Jo): files in private folders (personal settings) and files marked private (switch "Private" in the properties) are left out of Fundus while it is locked – list, search, filing and its numbers, favourites, pictures and properties asked for by their id; the server does not send them. Unlocked with a PIN (4–8 digits) by the filter pill "Private" with a lock (app: filter sheet; page: filter "Private"): then gold with the lock open, a chip "Private ×" above the list (app) – its × locks again; private files carry a small lock on their cards. Locks by itself after 5/10/30/60 minutes without use (setting), per device (sign-in). After 5 wrong PINs a wait (1 minute, doubling, at most an hour). Folders and time can be changed only while unlocked; PIN forgotten: removed with the Nextcloud password. Only in Fundus – Nextcloud's own apps still show the files. New table fundus_private.
 

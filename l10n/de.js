@@ -1686,6 +1686,16 @@ OC.L10N.register(
         "Lock the private area": "Privatbereich sperren",
         "Private area unlocked – tap to lock": "Privatbereich offen – antippen zum Sperren",
         "Private area locked – tap to unlock with your PIN": "Privatbereich gesperrt – antippen und mit der PIN öffnen",
-        "Files in your private folders and files you marked private (in their properties) are left out of Fundus – list, search, filing and its numbers – while the private area is locked. You unlock it with your PIN in the filter – the pill “Private” with the lock; it locks again by itself with the pill’s ×, or after the chosen time without use. Only in Fundus: Nextcloud’s own apps (Files, Photos) still show these files.": "Dateien in deinen privaten Ordnern und Dateien, die du (in ihren Eigenschaften) als privat markiert hast, lässt Fundus weg – in Liste, Suche, Ablage und deren Zahlen –, solange der Privatbereich gesperrt ist. Du entsperrst ihn mit deiner PIN im Filter – mit der Pille „Privat“ mit dem Schloss; gesperrt wird er mit dem × der Pille oder von selbst nach der gewählten Zeit ohne Benutzung. Nur in Fundus: Nextclouds eigene Apps (Dateien, Fotos) zeigen diese Dateien weiterhin."
+        "Files in your private folders and files you marked private (in their properties) are left out of Fundus – list, search, filing and its numbers – while the private area is locked. You unlock it with your PIN in the filter – the pill “Private” with the lock; it locks again by itself with the pill’s ×, or after the chosen time without use. Only in Fundus: Nextcloud’s own apps (Files, Photos) still show these files.": "Dateien in deinen privaten Ordnern und Dateien, die du (in ihren Eigenschaften) als privat markiert hast, lässt Fundus weg – in Liste, Suche, Ablage und deren Zahlen –, solange der Privatbereich gesperrt ist. Du entsperrst ihn mit deiner PIN im Filter – mit der Pille „Privat“ mit dem Schloss; gesperrt wird er mit dem × der Pille oder von selbst nach der gewählten Zeit ohne Benutzung. Nur in Fundus: Nextclouds eigene Apps (Dateien, Fotos) zeigen diese Dateien weiterhin.",
+        "%s minutes without use": "%s Minuten ohne Benutzung",
+        "Page %s": "Seite %s",
+        "This page could not be loaded: %s": "Diese Seite konnte nicht geladen werden: %s",
+        "This page is for subscribers only and could not be loaded: %s": "Diese Seite ist nur für Abonnenten und ließ sich nicht laden: %s",
+        "The page could not be loaded: %s": "Die Seite konnte nicht geladen werden: %s",
+        "The folder could not be created: %s": "Der Ordner konnte nicht angelegt werden: %s",
+        "“%s” is a file, not a folder.": "„%s“ ist eine Datei, kein Ordner.",
+        "At most %s levels.": "Höchstens %s Stufen.",
+        "“%s” is there already – merge them instead.": "„%s“ gibt es dort schon – stattdessen zusammenlegen.",
+        "An error occurred on the server (%s). The details are in the Nextcloud log.": "Auf dem Server ist ein Fehler aufgetreten (%s). Die Einzelheiten stehen im Nextcloud-Protokoll."
     },
 "nplurals=2; plural=(n != 1);");
