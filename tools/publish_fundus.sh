@@ -153,8 +153,7 @@ if [ -n "$PUB" ]; then
     else
         say "  note: tests/OFFEN_$V_APP.md is missing – no list of open faults in the repository"
     fi
-    python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.de.html" "Fundus – Hilfe" > "$OUT/docs/HILFE.md"
-    python3 "$ROOT/tools/repo/html2md.py" "$ROOT/help/help.en.html" "Fundus – Help" > "$OUT/docs/HELP.md"
+    python3 "$ROOT/tools/help/build.py" --docs "$OUT/docs"   # HILFE.md, HELP.md, icons/ (1.2.7.112)
     {
         echo "# Fundus – Server settings"
         echo

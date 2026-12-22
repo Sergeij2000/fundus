@@ -1,0 +1,603 @@
+# Fundus – Hilfe
+
+Fundus findet alles in deiner Nextcloud: Dokumente, Fotos, Musik, Notizen und auf Wunsch auch deine E-Mails. Gesucht wird nicht nur im Namen, sondern auch im Inhalt. Deine Dateien bleiben dabei, wo sie sind.
+
+## Fundus einrichten {#fh-setup}
+
+Vom App-Store bis zur ersten Suche. Die Schritte 1 bis 5 macht der **Administrator** einmal. Ab Schritt 6 richtet **jeder Benutzer** seinen Fundus selbst ein. Ist bei dir schon alles eingerichtet, lies bei [Der erste Blick](#fh-what) weiter.
+
+### Schritt 1: Fundus installieren
+
+In Nextcloud oben rechts auf das Profilbild → **Apps**, nach „Fundus“ suchen und **Herunterladen und aktivieren** wählen. Danach steht das Fundus-Symbol oben in der Leiste.
+
+Fundus läuft sofort und braucht keine weiteren Programme.
+
+### Schritt 2: Der erste Start
+
+Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.
+
+![Fundus direkt nach der Installation](setup-start)
+
+> **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
+
+### Schritt 3: Vorlage für die Ablageordner wählen {#fh-setup-template}
+
+Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Welche Ablageordner es seinen Benutzern vorschlägt, bestimmt eine Vorlage.
+
+Der Link **Zur Vorlage …** im Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
+
+![Noch keine Vorlage](setup-template)
+
+Bei **Zurücksetzen auf** entweder **Privatperson** oder **Firma** auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:
+
+![Die Vorlage für eine Privatperson](setup-template-done)
+
+Namen, Register und Regeln lassen sich jetzt anpassen, müssen es aber nicht.
+
+### Schritt 4: Texterkennung und Video-Vorschaubilder einrichten {#fh-setup-ocr}
+
+Fundus arbeitet auch ohne diesen Schritt. Er bringt zwei Dinge dazu:
+
+| Dateien | Ohne | Mit |
+|---|---|---|
+| Gescannte PDFs | nur über den Namen zu finden | auch über den Inhalt zu finden |
+| Videos | ein Symbol in der Liste | ein Vorschaubild in der Liste |
+
+Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter **Erfassen** einen fertigen Befehl:
+
+![Der Befehl für deinen Server](setup-ocr)
+
+1. Auf **Kopieren** klicken.
+2. Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken.
+3. Warten, bis „Nextcloud knows the service now“ erscheint. Das dauert ein paar Minuten.
+4. Die Verwaltungsseite neu laden und **OCR-Erkennung für alle Nutzer** einschalten.
+5. Die **Sprachen** ankreuzen, die in deinen Dokumenten vorkommen.
+
+![Die Texterkennung ist eingeschaltet](setup-ocr-on)
+
+> **Gemietete Nextcloud?** Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.
+
+### Schritt 5: E-Mail und Internetdienste erlauben {#fh-setup-allow}
+
+Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf, bis du es erlaubst.
+
+- **E-Mail-Konten erlauben (IMAP)**, unter **Erfassen**: Benutzer dürfen ihre Postfächer in die Suche aufnehmen.
+- **Internetdienste erlauben**, unter **Dienst und Speicher**: Ortsnamen für Fotos und Albumcover für Musik.
+
+![Internetdienste](setup-services)
+
+Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er nicht nötig.
+
+### Schritt 6: Die eigenen Ablageordner anlegen {#fh-setup-filing}
+
+Ab hier richtet jeder Benutzer für sich ein: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad :icon-gear: → **Einstellungen in Nextcloud** dorthin.
+
+![Noch keine Ablageordner](setup-filing-empty)
+
+**Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
+
+![Vorschlag für die Ablage](setup-proposal)
+
+Ganz unten auf **Übernehmen**:
+
+![Übernehmen](setup-proposal-take)
+
+Angelegt werden nur Ordner, für die es Dokumente gibt:
+
+![Die fertige Ablage](setup-filing-done)
+
+Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender.
+
+> **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge …** lassen sie sich jederzeit ergänzen.
+
+### Schritt 7: Ordner für die Texterkennung wählen {#fh-setup-myocr}
+
+Diesen Abschnitt gibt es nur, wenn der Administrator die Texterkennung eingerichtet hat (Schritt 4). Sie ist dann für alle deine Ordner eingeschaltet. Möchtest du nur bestimmte Ordner, trage sie bei **In diesen Ordnern erkennen** ein:
+
+![Texterkennung für bestimmte Ordner](setup-my-ocr)
+
+### Schritt 8: Ein E-Mail-Postfach hinzufügen {#fh-setup-mail}
+
+Diesen Abschnitt gibt es nur, wenn der Administrator E-Mail-Konten erlaubt hat (Schritt 5).
+
+1. Unter **E-Mail-Konten** auf **Konto hinzufügen**.
+2. IMAP-Server, Benutzername und Passwort eintragen. Den Namen des Servers nennt dir dein Mailanbieter.
+3. Auf **Ordnerliste abrufen**. Wird sie grün bestätigt, stimmt alles.
+4. Auf **Speichern**.
+
+![E-Mail-Konto hinzufügen](setup-mail)
+
+Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die Suche braucht.
+
+### Schritt 9: Den Privatbereich einschalten (wenn gewünscht) {#fh-setup-private}
+
+Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
+
+![Passwort für den Privatbereich](setup-private)
+
+Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbereich](#fh-private).
+
+### Schritt 10: Fundus als App auf dein Gerät holen {#fh-install}
+
+Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
+
+![Das Menü der Fundus-Seite](setup-menu)
+
+Dann die Seite als App ablegen:
+
+- **iPhone und iPad:** Teilen → Zum Home-Bildschirm
+- **Android:** Menü von Chrome → App installieren
+- **Chrome und Edge am Computer:** das Installations-Symbol in der Adressleiste
+- **Safari auf dem Mac:** Ablage → Zum Dock hinzufügen
+
+Fertig. Ein Wort oben eingeben genügt, Fundus sucht in Namen und Inhalten.
+
+## Der erste Blick {#fh-what}
+
+Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts das geöffnete Dokument.
+
+![Die Fundus-App mit Nummern](overview)
+
+| Nr. | Was es ist | Wozu |
+|---|---|---|
+| 1 | Suchfeld | Wörter eingeben, Fundus sucht in Namen und Inhalten |
+| 2 | Filter :icon-filter: | nur Mails, nur PDFs, nur diese Woche … |
+| 3 | Zahnrad :icon-gear: | Einstellungen, Hilfe, Abmelden |
+| 4 | Ablage | deine Dokumente nach Themen geordnet |
+| 5 | Liste | ohne Suchwort: das Neueste zuerst |
+| 6 | Blätterpfeile | eine Seite weiter; halten: ganz an den Anfang oder ans Ende |
+| 7 | Plus :icon-plus: | Notiz, Webseite, Dokument oder Fotos erfassen |
+| 8 | Knöpfe | :icon-find: im Text suchen, :icon-star: Favorit, :icon-tag: Eigenschaften, :icon-edit: Bearbeiten, :icon-full: Liste ausblenden, :icon-share: Teilen |
+| 9 | Dokument | hier liest, siehst und hörst du |
+
+Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt er den Bildschirm. Zurück geht es mit dem Pfeil oben links oder mit einem Wisch vom linken Rand nach rechts.
+
+> **Tipp:** Die Linie zwischen Liste und Dokument lässt sich verschieben. Ein Doppelklick darauf stellt die normale Aufteilung wieder her.
+
+## Suchen {#fh-search}
+
+Einfach ein oder mehrere Wörter eingeben. Gefunden wird, was **alle** Wörter enthält. Die Fundstellen sind gelb markiert, in der Liste und im geöffneten Dokument.
+
+![Suche nach „rechnung“](search)
+
+Fundus ist dabei nicht pingelig:
+
+- **rechnung** findet auch „Rechnungen“ und „Rechnungsnummer“.
+- **mueller** findet auch „Müller“, **strasse** auch „Straße“.
+- **todo** findet auch „to do“.
+- Groß- und Kleinschreibung ist egal.
+
+### Genauer suchen
+
+Diese vier Eingaben reichen für fast alles:
+
+| Eingabe | Findet |
+|---|---|
+| `"rechnung strom"` | genau diese Wörter in dieser Reihenfolge |
+| `rechnung -strom` | Rechnungen, in denen „Strom“ **nicht** vorkommt |
+| `rechnung ODER mahnung` | eines von beiden |
+| `rechnung neumann` | die Rechnungen von Neumann zuerst, danach alles andere mit beiden Wörtern |
+
+> **Tipp:** Gib nur ein **?** ein. Fundus zeigt dann alle Sucheingaben, die es gibt.
+
+![Alle Sucheingaben](search-table)
+
+### Alle Sucheingaben
+
+| Eingabe | Wirkung |
+|---|---|
+| `"rechnung"` | nur das ganze Wort, nicht „Rechnungen“ |
+| `rech*` | beliebige Zeichen an dieser Stelle |
+| `m?ller` | genau ein beliebiges Zeichen |
+| `(rechnung ODER mahnung) strom` | Klammern fassen zusammen |
+| `"rechnung * strom"` | ein oder mehrere Wörter dazwischen |
+| `rechnung NAHE(5) strom` | höchstens fünf Wörter dazwischen |
+| `100..500` | eine Zahl von 100 bis 500 |
+| `titel:rechnung` | im Namen oder Titel |
+| `text:rechnung` | nur im Inhalt |
+| `pfad:scans` | im Namen der Datei oder ihres Ordners |
+| `ordner:/Scans` | nur in diesem Ordner |
+| `typ:pdf` | nur diese Art, auch `typ:docx` oder `typ:ocr` |
+| `nach:2025` und `vor:2025-06` | geändert nach oder vor diesem Zeitpunkt |
+| `art:rechnung` | nur diese Dokumentenart |
+| `von:neumann` | nur von diesem Absender |
+| `ablage:Fahrzeuge` | nur aus diesem Ablageordner |
+
+Die englischen Formen gehen auch, zum Beispiel `OR`, `after:` und `filetype:`.
+
+### Nummern, Beträge und Mailadressen
+
+Rechnungsnummern, Beträge, Datumsangaben und Versionen gibst du so ein, wie sie dastehen: `2026-1187`, `549,00` oder `04.11.2026`. Eine Mailadresse findet genau diese Adresse.
+
+### Was oben steht
+
+Die Reihenfolge wählst du im Filter. Bei **Beste Treffer** lernt Fundus mit: Was du oft öffnest, rückt nach oben. Dieses Wissen bleibt auf deinem Server. Tippst du ins leere Suchfeld, erscheinen deine letzten Suchen. **Verlauf löschen** darunter löscht auch das Gelernte.
+
+## Filtern {#fh-filter}
+
+Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
+
+![Der Filter](filter)
+
+Jeder Knopf kennt drei Stellungen:
+
+1. **Einmal tippen:** nur diese Art zeigen.
+2. **Noch einmal tippen:** diese Art ausblenden, der Knopf ist dann durchgestrichen.
+3. **Ein drittes Mal:** wieder aus.
+
+![PDFs sind ausgeblendet](filter-off)
+
+Manche Knöpfe klappen weitere Möglichkeiten auf. **E-Mail** bietet zusätzlich „Nicht gelesen“, **Musik & Audio** bietet Interpret, Album und Titel, **Zeitraum** bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.
+
+![Mails der letzten 24 Stunden](filter-time)
+
+Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:
+
+![Aktive Filter über der Liste](filter-pills)
+
+### Filter speichern
+
+Ganz unten im Filter stehen zwei Knöpfe:
+
+- **Speichern unter …** legt die Einstellung unter einem Namen ab. Sie steht danach oben im Filter und auf allen deinen Geräten bereit.
+- **Als Standard speichern** bestimmt, was der Knopf **Zurücksetzen** einstellt.
+
+![Filter speichern](filter-save)
+
+Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.
+
+> **Wichtig:** Zurücksetzen blendet anfangs E-Mails und erkannte Scans aus. Über der Liste steht dann „ohne E-Mail“ und „ohne OCR“. Möchtest du das nicht, tippe im Filter auf **Alle** und dann auf **Als Standard speichern**. „Alle“ gilt für die Arten; einen Zeitraum schaltest du mit seinem × ab.
+
+> **Schneller:** Ein langer Druck auf den Filter-Knopf setzt den Filter sofort zurück. Dein Suchwort bleibt.
+
+## Mit der Liste arbeiten {#fh-list}
+
+![Ein Eintrag mit Nummern](card)
+
+| Nr. | Was es ist |
+|---|---|
+| 1 | die Art der Datei, bei Fotos, Videos, Musik und Clips ein kleines Bild |
+| 2 | der Stern :icon-star: für Favoriten, ein Tipp schaltet ihn um |
+| 3 | der Titel; bei Rechnungen und Ähnlichem mit der Nummer |
+| 4 | Art und Absender, Dateiname, Ordner und Datum |
+| 5 | ein Stück aus dem Text, dein Suchwort ist markiert |
+
+Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punkt bedeutet: Diese Mail ist noch ungelesen.
+
+### Löschen
+
+**Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
+
+![Knöpfe unter der Maus](card-buttons)
+
+Nach dem Papierkorb :icon-trash: fragt Fundus noch einmal nach:
+
+![Rückfrage vor dem Löschen](delete)
+
+**Auf Handy und Tablet** ziehst du den Eintrag nach links und tippst auf den roten Papierkorb :icon-trash::
+
+![Nach links ziehen zum Löschen](phone-delete)
+
+Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
+
+### Noch mehr Handgriffe
+
+- **Neu laden:** die Liste am Anfang nach unten ziehen.
+- **Eigenschaften öffnen:** lange auf den Eintrag drücken, am Computer mit der rechten Maustaste klicken.
+- **Favoriten sammeln:** im Filter auf **Favoriten** tippen. Sie stehen dann oben, oder die Liste zeigt nur sie.
+
+## Ansehen und bearbeiten {#fh-view}
+
+### Fotos und Videos
+
+Mit den Pfeilen oder durch Wischen geht es zum nächsten Bild. Das :icon-info: zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.
+
+![Ein Foto mit seinen Aufnahmedaten](photo)
+
+Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus direkt ab.
+
+### PDFs
+
+Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mit den Pfeilen neben dem Suchfeld springst du zur nächsten.
+
+![PDF an der Fundstelle](pdf)
+
+- **Größer und kleiner:** zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad.
+- **Text kopieren:** mit der Maus markieren, auf Handy und Tablet lange drücken.
+- **Ohne Netz:** Zuletzt geöffnete PDFs behält die App auf dem Gerät.
+
+### Notizen und Clips
+
+Ein Tipp auf den Stift :icon-edit: öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken :icon-check:, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.
+
+![Eine Notiz bearbeiten](note-edit)
+
+Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.
+
+### Programmcode
+
+Programmdateien zeigt Fundus farbig, in rund 190 Sprachen. Im Filter findest du sie unter **Code**.
+
+![Programmcode](code)
+
+### Word, Excel und PowerPoint
+
+Diese Dateien öffnen sich in Nextcloud Office, wenn es auf deinem Server eingerichtet ist. Änderungen werden dort automatisch gesichert.
+
+### Im Dokument suchen
+
+Die Lupe :icon-find: oben sucht nur im geöffneten Dokument. Am Computer geht das auch mit ⌘F bzw. Strg+F.
+
+## Die Ablage {#fh-filing}
+
+Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
+
+> **Noch keine Ablage?** Ablageordner legst du einmal in den Einstellungen an, am schnellsten mit den Vorschlägen von Fundus. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
+
+**Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
+
+![Die Ablage](filing)
+
+Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin:
+
+![Im Ablageordner „Handwerker“](filing-in)
+
+- **Zurück:** der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.
+- **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
+- **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.
+- **Eingang:** Hier liegt, was Fundus nicht sicher zuordnen konnte.
+
+### Ein Dokument selbst einordnen
+
+1. Das Dokument öffnen.
+2. In der hellen Zeile unter dem Titel auf **Einordnen …** tippen, oder auf das Etikett, das dort steht.
+3. Bei **Ablageordner** einen Namen wählen oder einen neuen eintippen.
+4. Auf **Einordnen** tippen.
+
+Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir eine Regel vor. Sagst du Ja, kommen künftige Dokumente von selbst dorthin.
+
+### Einen ganzen Ordner einordnen
+
+Auf :icon-plus: und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
+
+![Ordner einordnen](collect-folder)
+
+## Eigenschaften und Tags {#fh-props}
+
+Der Knopf mit dem Etikett :icon-tag: zeigt, was Fundus über ein Dokument weiß:
+
+![Eigenschaften einer Rechnung](properties)
+
+„Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.
+
+- **Tags** sind eigene Stichwörter. Die Suche findet sie und stellt solche Treffer nach vorn.
+- **Art** und **Absender** erkennt Fundus an der ersten Seite.
+- **Ablage** zeigt, wo das Dokument einsortiert ist. ⇄ ordnet es um, × nimmt es heraus.
+- **Am neuen Ablageort** verschiebt innerhalb der Ablage, **Zusätzlich** legt es an beiden Stellen ab.
+
+Die Datei selbst ändert Fundus dabei nicht.
+
+## Erfassen {#fh-collect}
+
+Der runde Knopf :icon-plus: nimmt Neues auf. Wähle oben die Art, dann den Ordner und auf Wunsch ein paar Tags:
+
+| Art | Was daraus wird |
+|---|---|
+| Notiz | ein eigener Text, mit Überschriften, Listen und Bildern |
+| Link | eine Webadresse, der Text der Seite wird mitgesucht |
+| Auswahl | ein Stück Text, das du von irgendwo kopiert hast |
+| Vereinfachte Seite | eine Webseite mit Text und Bildern, ohne Menüs und Werbung |
+| Ganze Seite | die Webseite mit allem |
+| Dokument | Dateien von deinem Gerät, als Original oder umgewandelt |
+| Fotos | ein Clip mit deinen Bildern, mit Datum und Ort |
+| Ordner einordnen | ein vorhandener Ordner kommt in die Ablage |
+
+### Eine Notiz schreiben
+
+**Notiz** wählen, schreiben, **Erfassen**. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.
+
+![Eine neue Notiz](collect-note)
+
+### Eine Webseite sichern
+
+**Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
+
+![Eine Webseite erfassen](collect-page)
+
+Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder kopiere den Artikel und füge ihn bei **Inhalt einfügen** ein.
+
+### Dokumente hochladen
+
+**Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
+
+![Dokumente hochladen](collect-document)
+
+> **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
+
+Neues findest du nach wenigen Sekunden in der Suche.
+
+## Webseiten mit Fundus+ erfassen {#fh-plus}
+
+Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad :icon-gear: → Puzzleteil :icon-puzzle::
+
+![Fundus+ verwalten](plus)
+
+**Am Computer**
+
+1. Den Knopf **Fundus+** in die Lesezeichenleiste ziehen.
+2. Eine Webseite öffnen und auf das Lesezeichen klicken.
+3. Ordner und Tags prüfen, **Erfassen**.
+
+**Auf iPhone und iPad**
+
+1. Unter „Fundus+“ verwalten den Kurzbefehl laden und hinzufügen. Nach der Adresse deiner Nextcloud fragt er einmal.
+2. In den iPhone-Einstellungen unter Apps → Kurzbefehle → Erweitert **Ausführen von Skripten erlauben** und **Teilen großer Datenmengen erlauben** einschalten.
+3. In Safari auf **Teilen** und dann auf **Fundus+** tippen.
+
+**Auf Android** ist nichts einzurichten. Sobald Fundus als App installiert ist, steht es im Teilen-Menü jeder App.
+
+## Musik {#fh-music}
+
+Wähle im Filter **Musik & Audio**. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:
+
+![Alben nach Interpreten](music-artist)
+
+Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
+
+![Ein Album und der Player](music-player)
+
+Die Knöpfe unter dem Cover:
+
+- **⏮ und ⏭** gehen zum vorigen und nächsten Stück.
+- **Die beiden 15** springen 15 Sekunden zurück oder vor.
+- **Der Lautsprecher** regelt die Lautstärke. Auf iPhone und iPad schaltet er nur stumm.
+- **Der Stern** in der unteren Reihe spielt nur deine Favoriten. Der Stern am Cover macht das Stück zum Favoriten.
+- **Die Pfeile rechts** wechseln zwischen normal, Liste wiederholen, Stück wiederholen und zufällig.
+
+Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik.
+
+![Musik läuft weiter](music-bar)
+
+> **Cover fehlen?** Unter Einstellungen in Nextcloud → **Albumcover aus dem Internet** kann Fundus sie suchen, wenn der Administrator es erlaubt. Deine Dateien bleiben unverändert.
+
+## Gescannte PDFs {#fh-ocr}
+
+Ein Scan ist zunächst nur ein Bild. Die Texterkennung (OCR) liest ihn im Hintergrund, danach findest du ihn auch über seinen Inhalt. In der Liste trägt er das Schild **OCR**.
+
+> **Voraussetzung:** Die Texterkennung muss auf dem Server eingerichtet sein. Das macht der Administrator einmal, siehe [Texterkennung und Video-Vorschaubilder einrichten](#fh-setup-ocr). Ohne sie findest du einen Scan nur über seinen Namen.
+
+Der Knopf **OCR** oben im Dokument legt den erkannten Text rot über den Scan. So siehst du, wie gut er gelesen wurde:
+
+![Der erkannte Text über dem Scan](ocr)
+
+- **Welche Ordner?** Das bestimmst du selbst, siehe [Ordner für die Texterkennung wählen](#fh-setup-myocr).
+- **Dein Original** ist nicht weg. Es liegt in Nextcloud unter den Versionen der Datei.
+- **Ein rotes OCR** in der Liste bedeutet: Es hat nicht geklappt, die Datei ist unverändert. Der Grund erscheint, wenn du mit der Maus darauf zeigst.
+- **Die neuesten Scans** findest du im Filter mit **OCR** und der Sortierung **Zuletzt erkannt**.
+
+## E-Mails {#fh-mail}
+
+Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateien. Im Filter zeigt **E-Mail** nur sie.
+
+> **Noch kein Postfach?** So fügst du es hinzu: [Ein E-Mail-Postfach hinzufügen](#fh-setup-mail). Fehlt der Abschnitt in deinen Einstellungen, muss der Administrator E-Mail-Konten erst [erlauben](#fh-setup-allow).
+
+![Eine Mail lesen](mail)
+
+- **HTML und Text** schalten zwischen gestalteter und einfacher Ansicht um.
+- **Bilder aus dem Internet** lädt Fundus erst, wenn du es willst. So erfährt der Absender nicht, dass du die Mail geöffnet hast.
+- **Anhänge** öffnen sich mit einem Tipp. Mails mit Anhang tragen in der Liste eine Büroklammer.
+- **Der kleine Pfeil** neben dem Betreff klappt Absender, Empfänger und Datum ein.
+
+Öffnest du eine Mail in Fundus, gilt sie auch in deinem Mailprogramm als gelesen. Neue Mails holt Fundus alle fünf Minuten.
+
+### Löschen und Spam
+
+Nach **links** ziehen und den roten Papierkorb :icon-trash: antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild :icon-spam: antippen schiebt sie in den Spam-Ordner:
+
+![Nach rechts ziehen für Spam](phone-spam)
+
+Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:
+
+- **Mails in der Fundus-Liste löschen erlauben**
+- beim Konto unter **Ändern** einen **Spam-Ordner** wählen
+
+Gelöschte Mails liegen im Papierkorb deines Postfachs. Endgültig löscht Fundus nie.
+
+## Privatbereich {#fh-private}
+
+Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Privatbereich zeigt Fundus erst nach einem Passwort. Welche Ordner privat sind, legst du unter Einstellungen in Nextcloud → **Privatbereich** fest:
+
+![Private Ordner festlegen](private-settings)
+
+Eine einzelne Datei machst du in ihren **Eigenschaften** privat.
+
+**So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss :icon-lock::
+
+![„Privat“ im Filter](private-filter)
+
+Gib dein Passwort ein und tippe auf **Entsperren**:
+
+![Den Privatbereich entsperren](private-ask)
+
+Über der Liste steht jetzt „Privat“. Das × sperrt sofort wieder. Sonst sperrt sich der Bereich von selbst, wenn du Fundus eine Weile nicht benutzt.
+
+![Der Privatbereich ist offen](private-open)
+
+> **Wichtig:** Der Privatbereich gilt nur in Fundus. In der Dateien-App von Nextcloud sind die Dateien weiter zu sehen.
+
+> **Passwort vergessen?** In denselben Einstellungen auf **Passwort vergessen …** Mit deinem Nextcloud-Passwort legst du ein neues fest.
+
+## Teilen und Drucken {#fh-share}
+
+Der Knopf :icon-share: zeigt, was mit einem Dokument möglich ist:
+
+![Teilen](share)
+
+- **Die Datei** senden oder auf dem Gerät speichern.
+- **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
+- **In Nextcloud öffnen** zeigt die Datei in der Dateien-App.
+- **Link senden:** „Öffentlich“ kann jeder ohne Anmeldung öffnen, „Intern“ nur, wer sich an deiner Nextcloud anmeldet.
+
+Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 oder 30 Tage oder unbegrenzt (∞). Ist die Zeit um, lässt er sich nicht mehr öffnen.
+
+## Einstellungen {#fh-settings}
+
+Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
+
+![Einstellungen der App](settings)
+
+| Eintrag | Wozu |
+|---|---|
+| Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud |
+| Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover |
+| :icon-puzzle: | Fundus+ einrichten |
+| :icon-help: | diese Hilfe |
+| :icon-logout: | abmelden |
+| Sprache | automatisch, Deutsch oder Englisch |
+| Thema | wie das Gerät, immer hell oder immer dunkel |
+| Zoom (nur iPhone und iPad) | alles größer oder kleiner |
+| Position der Liste | links oder rechts vom Dokument |
+
+Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**. Dort gibt es zusätzlich:
+
+- **Dateien neu einlesen** bringt die Suche auf den neuesten Stand.
+- **Ausnahmen …** legt fest, was Fundus nicht lesen soll.
+
+## Tasten am Computer {#fh-keys}
+
+| Taste | Wirkung |
+|---|---|
+| ↑ ↓ | in der Liste von Eintrag zu Eintrag, im Dokument scrollen. Es gilt, wo der Mauszeiger steht |
+| Enter | den markierten Eintrag öffnen |
+| Esc | zurück zur Liste |
+| ← → | voriges und nächstes Foto, Video oder Musikstück |
+| Leertaste | Musik oder Video starten und anhalten |
+| ⌘F oder Strg+F | in der Liste ins Suchfeld, im Dokument darin suchen |
+| ⌘S oder Strg+S | die Notiz sichern |
+| ⌘P oder Strg+P | drucken |
+
+## Wenn etwas nicht klappt {#fh-good}
+
+**Eine Datei wird nicht gefunden.**
+Sieh zuerst über die Liste: Steht dort „ohne E-Mail“, „ohne OCR“ oder ein anderer Filter? Ein × nimmt ihn weg. Neue Dateien brauchen außerdem ein paar Minuten, bis Fundus sie gelesen hat.
+
+**Ein Scan wird nur über den Namen gefunden.**
+Die Texterkennung hat ihn noch nicht gelesen, sein Ordner ist ausgenommen, oder sie ist auf dem Server [nicht eingerichtet](#fh-setup-ocr). Ob noch Scans warten, zeigt der Fortschritt über der Liste.
+
+**Ein privates Dokument fehlt.**
+Der Privatbereich ist gesperrt. Im Filter auf **Privat** tippen.
+
+**Es fehlt ein Dokument in der Ablage.**
+Sieh im **Eingang** nach und ordne es von dort ein.
+
+**„Erfassen fehlgeschlagen – ist ein Werbeblocker aktiv?“**
+Schalte den Werbeblocker für die Adresse deiner Nextcloud aus und versuche es noch einmal.
+
+**Eine Webseite bleibt in Fundus leer.**
+Manche Seiten lassen sich nicht in andere einbetten. Wähle im Teilen-Menü **Im Browser öffnen**.
+
+**Oben steht „Der Zwischenspeicher des Servers ist fast voll“.**
+Bitte sag deinem Administrator Bescheid. Mails und Texterkennung machen von selbst weiter, sobald wieder Platz ist.
+
+**Ein Schalter ist grau.**
+„Vom Administrator abgeschaltet“ heißt: Nur er kann ihn freigeben.

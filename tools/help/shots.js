@@ -12,7 +12,7 @@ const tr = JSON.parse(fs.readFileSync(path.join(__dirname, '../../l10n/de.json')
 for (const [k, v] of Object.entries(tr)) { if (typeof v === 'string' && !(v in inv)) { inv[v] = k; } }
 const T = (s) => { if (lang === 'de') { return s; } if (!(s in inv)) { console.log('  no English for', s); return s; } return inv[s]; };
 const occ = (a) => cp.execSync('cd ' + NC + ' && php occ ' + a, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-const cron = (n) => { for (let i = 0; i < n; i++) { cp.execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${DB}',timeout=20);c.execute('update oc_jobs set last_run=0,reserved_at=0 where class like \\'%Fundus%\\'');c.commit()"; cd ${NC}; php -d memory_limit=512M cron.php`, { stdio: 'ignore' }); } };
+const cron = (n) => { for (let i = 0; i < n; i++) { cp.execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${DB}',timeout=20);c.execute('update oc_jobs set last_run=0,last_checked=0,reserved_at=0 where class like \\'%Fundus%\\'');c.commit()"; cd ${NC}; php -d memory_limit=512M cron.php`, { stdio: 'ignore' }); } };
 const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LIST = [0, 0, 512, 860];
 
@@ -54,7 +54,7 @@ const LIST = [0, 0, 512, 860];
 	const esc = async () => { await p.keyboard.press('Escape'); await wait(700); };
 	const pill = (t) => p.locator('button', { hasText: new RegExp('^\\s*' + rx(T(t)) + '\\s*$') }).locator('visible=true').last();
 	const btn = (t) => p.locator('button', { hasText: T(t) }).locator('visible=true').first();
-	const kind = async (...ts) => { for (let i = 0; i < 8; i++) { const c = p.locator('.fa-body .fa-chip[aria-label*="' + T('Filter entfernen: {name}').split(':')[0].replace('{name}', '').trim() + '"]').locator('visible=true').first(); if (!(await c.count())) { break; } await c.click(); await wait(900); }
+	const kind = async (...ts) => { for (let i = 0; i < 8; i++) { const c = p.locator('.fa-body .fa-chip[aria-label*="' + T('Filter entfernen') + '"]').locator('visible=true').first(); if (!(await c.count())) { break; } await c.click(); await wait(900); }
 		await p.click('#fa-filter-btn'); await wait(800); await pill('Alle').click(); await wait(300); for (const t of ts) { await pill(t).click(); await wait(400); } await p.click('#fa-filter-done'); await wait(2300); };
 	const collect = async (k) => { await p.click('#fa-add'); await wait(1500); await p.locator('#fa-collect button', { hasText: new RegExp('^\\s*' + rx(T(k)) + '\\s*$') }).first().click(); await wait(1200); };
 	const ablage = async () => { await p.locator('button', { hasText: T('Ablage') + ' ›' }).first().click(); await away(); await wait(2500); };
@@ -130,7 +130,7 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 		await badge([[1, ...(await c('#fa-q', .75))], [2, f[0] - 20, f[1] - 14], [3, g[0] + 15, g[1] - 13], [4, a[0], a[1] + 8], [5, ...(await c(p.locator('#fa-results li').nth(2), .62, .8))], [6, ar.x - 10, ar.y + ar.height / 2 + 44], [7, plus.x, plus.y + 6], [8, v[0] - 12, v[1]], [9, 860, 640]]); await shot('overview'); await badge([]);
 	});
 	await step('search', async () => { await q('rechnung'); await tap('77120', 4000); await listTop(); await shot('search'); await q('?'); await shot('search-table', [0, 0, 512, 613]); });
-	await step('card', async () => { await q('neumann'); const r = await li('2026-0318').boundingBox(); await badge([[1, r.x + 14, r.y + 12], [2, r.x + 48, r.y + 74], [3, r.x + (lang === 'de' ? 392 : 340), r.y + 21], [4, r.x + 446, r.y + 48], [5, r.x + 446, r.y + 100]]); await shot('card', [r.x - 10, r.y - 10, r.width + 20, r.height + 20]); await badge([]);
+	await step('card', async () => { await q('neumann'); const r = await li('2026-0318').boundingBox(); await badge([[1, r.x + 14, r.y + 12], [2, r.x + 48, r.y + 74], [3, r.x + 392, r.y + 21], [4, r.x + 446, r.y + 48], [5, r.x + 446, r.y + 100]]); await shot('card', [r.x - 10, r.y - 10, r.width + 20, r.height + 20]); await badge([]);
 		await p.mouse.move(r.x + r.width - 40, r.y + r.height / 2, { steps: 5 }); await wait(600); const a = await li('2026-0318').locator('.fx-acts').boundingBox(); await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2, { steps: 4 }); await wait(900); await shot('card-buttons', [0, 0, 512, 373]); await away(); });
 	await step('delete', async () => { await q('einkauf'); const r = await li('Einkauf').boundingBox(); await p.mouse.move(r.x + r.width - 40, r.y + r.height / 2, { steps: 5 }); await wait(600); await li('Einkauf').locator('.fx-act-trash').click(); await wait(700); await shot('delete', [0, 0, 512, 260]); await esc(); await away(); });
 	await step('filter', async () => {
@@ -156,7 +156,10 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 		const pl = p.locator(`[aria-label="${T('Abspielen')}"], [title="${T('Abspielen')}"]`).locator('visible=true').first(); if (await pl.count()) { await pl.click(); } await wait(2500); await away(); await shot('music-player');
 		await p.locator('.fa-head button').first().click(); await wait(2000); await kind('Neueste zuerst'); await tap('Wanderung im Herbst', 4000); await listTop(); await shot('music-bar');
 	});
-	await step('private2', async () => { await app(); await kind(); await q('tagebuch'); await p.click('#fa-filter-btn'); await wait(900); await shot('private-filter', [0, 0, 512, 507]); await p.locator('.fa-privkind').first().click(); await wait(1200); await shot('private-ask', [480, 293, 307, 253]); await p.keyboard.type('birke7'); await p.keyboard.press('Enter'); await wait(3000); if (await p.locator('#fa-filter-done').isVisible()) { await p.click('#fa-filter-done'); } await wait(2300); await shot('private-open', [0, 0, 512, 240]);
+	await step('private2', async () => { await app(); await kind(); await q('tagebuch'); await p.click('#fa-filter-btn'); await wait(900); await shot('private-filter', [0, 0, 512, 507]); await p.locator('.fa-privkind').first().click(); await wait(1200); await shot('private-ask', [480, 293, 307, 253]);
+		// the window takes its colours when it opens – open it once more in the dark look
+		await esc(); await p.emulateMedia({ colorScheme: 'dark' }); if (!(await p.locator('.fa-privkind').first().isVisible())) { await p.click('#fa-filter-btn'); await wait(900); } await p.locator('.fa-privkind').first().click(); await wait(1200); await p.screenshot({ path: OUT + 'private-ask-dark.png', clip: { x: 480, y: 293, width: 307, height: 253 } }); await p.emulateMedia({ colorScheme: 'light' });
+		await p.keyboard.type('birke7'); await p.keyboard.press('Enter'); await wait(3000); if (await p.locator('#fa-filter-done').isVisible()) { await p.click('#fa-filter-done'); } await wait(2300); await shot('private-open', [0, 0, 512, 240]);
 		await p.locator('.fa-chip-priv button, .fa-chip-priv').first().click(); await wait(1200); await q(''); });
 	await step('phone', async () => {
 		await open(Object.assign({}, devices['iPhone 13'], { defaultBrowserType: undefined })); await app(); const cdp = await ctx.newCDPSession(p); const T0 = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });

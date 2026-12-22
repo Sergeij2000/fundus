@@ -1,339 +1,426 @@
-<!-- Fundus help (English). Shown in the app (settings menu → Help) and on the Nextcloud page (menu → Help).
-     Keep it short and plain; update it with every build that changes what users see or do.
-     Structure: table of contents (links to the h2 ids "fh-…"), then one h2 per topic, h3 for sub-topics,
-     short paragraphs and lists. Keep help.de.html in the same structure with the same ids. -->
+<!-- Built by tools/help/build.py from src/help/help.en.md – edit only there. -->
 <h2 id="fh-top">Contents</h2>
 <ol class="fx-toc">
-<li><a href="#fh-what">What is Fundus?</a></li>
+<li><a href="#fh-setup">Setting up Fundus</a></li>
+<li><a href="#fh-what">First look</a></li>
 <li><a href="#fh-search">Searching</a></li>
-<li><a href="#fh-list">The list</a></li>
+<li><a href="#fh-filter">Filtering</a></li>
+<li><a href="#fh-list">Working with the list</a></li>
 <li><a href="#fh-view">Viewing and editing</a></li>
-<li><a href="#fh-music">Music</a></li>
+<li><a href="#fh-filing">The filing</a></li>
+<li><a href="#fh-props">Properties and tags</a></li>
 <li><a href="#fh-collect">Collecting</a></li>
-<li><a href="#fh-plus">Fundus+: collecting web pages directly</a></li>
-<li><a href="#fh-ocr">Scanned PDFs (OCR)</a></li>
-<li><a href="#fh-mail">E-mail accounts</a></li>
+<li><a href="#fh-plus">Collecting web pages with Fundus+</a></li>
+<li><a href="#fh-music">Music</a></li>
+<li><a href="#fh-ocr">Scanned PDFs</a></li>
+<li><a href="#fh-mail">E-mails</a></li>
+<li><a href="#fh-private">Private area</a></li>
+<li><a href="#fh-share">Sharing and printing</a></li>
 <li><a href="#fh-settings">Settings</a></li>
 <li><a href="#fh-keys">Keys on a computer</a></li>
-<li><a href="#fh-install">Installing</a></li>
-<li><a href="#fh-good">Good to know</a></li>
+<li><a href="#fh-good">If something doesn’t work</a></li>
 </ol>
-
-<h2 id="fh-what">What is Fundus?</h2>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-what-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-what-dark.webp" alt="" loading="lazy"></figure>
-<p>Fundus is an app on your Nextcloud server. In the background it reads all files of your account – names, contents and details such as title, artist or place – and builds a search index from them. With it you find any file in a fraction of a second and can view it right away.</p>
-<p>All the work happens on the server: indexing, text recognition and searching. The app on your device only shows the results and loads a file only when you read, edit or play it.</p>
-<p>You can also use Fundus to collect notes, links, web pages and photos. Everything you collect is stored as a normal file in your Nextcloud.</p>
-
-<h2 id="fh-search">Searching</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-search-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-search-dark.webp" alt="" loading="lazy"></figure>
-<p>You search in Fundus on your Nextcloud page or in the standalone Fundus app. The app runs in the browser on all common devices – computer, tablet, phone – with the same interface, and can be installed (see <a href="#fh-install">Installing</a>).</p>
-
-<h3>Basics</h3>
+<p>Fundus finds everything in your Nextcloud: documents, photos, music, notes and, if you like, your e-mails too. It searches not only the names but also the contents. Your files stay where they are.</p>
+<h2 id="fh-setup">Setting up Fundus</h2>
+<p>From the app store to the first search. The <b>administrator</b> does steps 1 to 5 once. From step 6 on, <b>every user</b> sets up their own Fundus. If everything is set up already, go on with <a href="#fh-what">First look</a>.</p>
+<h3>Step 1: Install Fundus</h3>
+<p>In Nextcloud, click your profile picture at the top right → <b>Apps</b>, search for “Fundus” and choose <b>Download and enable</b>. The Fundus icon then appears in the bar at the top.</p>
+<p>Fundus works at once and needs no other programs.</p>
+<h3>Step 2: The first start</h3>
+<p>When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-start-light.webp" alt="Fundus right after the installation" width="760" height="265" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-start-dark.webp" alt="Fundus right after the installation" width="760" height="265" loading="lazy"></figure>
+<p class="fx-tip"><b>Nothing happens?</b> Nextcloud’s background jobs should be set to <b>Cron</b> (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.</p>
+<h3 id="fh-setup-template">Step 3: Choose a template for the filing binders</h3>
+<p>Fundus files documents into binders, for example “Insurances” or “Taxes”. A template decides which binders it proposes to its users.</p>
+<p>The link <b>To the template …</b> in the note opens the administration page. Later you find it under Administration → <b>Fundus</b>.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-light.webp" alt="No template yet" width="760" height="620" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-dark.webp" alt="No template yet" width="760" height="620" loading="lazy"></figure>
+<p>At <b>Start from</b>, choose <b>Private person</b> or <b>Company</b>. The template appears at once and is already saved:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-done-light.webp" alt="The template for a private person" width="760" height="527" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-done-dark.webp" alt="The template for a private person" width="760" height="527" loading="lazy"></figure>
+<p>You can now adapt names, tabs and rules, but you don’t have to.</p>
+<h3 id="fh-setup-ocr">Step 4: Set up text recognition and video stills</h3>
+<p>Fundus works without this step too. It adds two things:</p>
+<table>
+<tr><th>Files</th><th>Without</th><th>With</th></tr>
+<tr><td>Scanned PDFs</td><td>found by their name only</td><td>found by their content too</td></tr>
+<tr><td>Videos</td><td>an icon in the list</td><td>a still picture in the list</td></tr>
+</table>
+<p>The app store must not install programs on your server. So Fundus shows you a ready-made command on the same administration page, under <b>Collecting</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-light.webp" alt="The command for your server" width="760" height="337" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-dark.webp" alt="The command for your server" width="760" height="337" loading="lazy"></figure>
+<ol>
+<li>Click <b>Copy</b>.</li>
+<li>Open a terminal on the server, paste the command and press Enter.</li>
+<li>Wait until “Nextcloud knows the service now” appears. This takes a few minutes.</li>
+<li>Reload the administration page and switch on <b>Text recognition for all users</b>.</li>
+<li>Tick the <b>languages</b> that occur in your documents.</li>
+</ol>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-on-light.webp" alt="Text recognition is switched on" width="760" height="324" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-on-dark.webp" alt="Text recognition is switched on" width="760" height="324" loading="lazy"></figure>
+<p class="fx-tip"><b>A rented Nextcloud?</b> Without access to the server this step is not possible. Everything else in Fundus works all the same.</p>
+<h3 id="fh-setup-allow">Step 5: Allow e-mail and internet services</h3>
+<p>Everything is switched off at first. Fundus makes no connection to the outside until you allow it.</p>
 <ul>
-<li>Type one or more words. Fundus finds what contains <b>all</b> of them. “invoice” also finds “invoices”. German umlauts do not matter: <i>Mueller</i> also finds “Müller” and “Muller”, <i>Strasse</i> also “Straße”. Written together or apart does not matter: <i>to do</i> also finds “todo”, <i>todo</i> also “to do” – what is written just as typed comes first. With two or more words, files where they stand close together (at most three words between) come first – at the very top those where this is so in the file name or heading, then those with the words close in the text, the others below; this applies in every order; within each group the chosen order applies, e.g. “newest first”.</li>
-<li>Numbers with punctuation between them are searched in exactly this sequence, whatever separates them: <i>1_2_6_6</i> finds “fundus_v1_2_6_6.zip” and “1.2.6.6”, but not “1_2_6_66”. The same for <i>v1.2.6.6</i>, <i>IMG_1234</i> or <i>17.12.2026</i>. From the text Fundus takes only certain sequences into its index: amounts (<i>19,90</i>, <i>1.234,56</i>), dates and times with seconds, versions and IP addresses, e-mail addresses, invoice, tax and phone numbers (<i>250912-55</i>, <i>030/123456</i>) and sequences with “_” – from texts full of figures the 200 most frequent. All others (<i>A320-214</i>, <i>12,5</i>, <i>52.123456</i>) are found anyway: Fundus looks for the entries holding all parts as words and checks the exact spelling there – this takes a little longer. Only very short ones such as <i>3.4</i> are not found in the text, but in file names, paths, titles and tags. After an update Fundus adds the sequences to its index anew in the background (progress: “Making word lists”); until then it finds them in older entries by file name only.</li>
-<li>Fundus searches your files and what others share with you (shares, group folders, external storages) – in the list without a search word too. Such files show with their path in your files.</li>
-<li><b>"In quotes"</b> finds exactly these words in this order. A single word in quotes finds only the whole word: <i>"invoice"</i> does not find “invoices”. A mail address always counts this way, even without quotes: <i>hans@example.com</i> finds exactly this address, not “ohans@example.com”. Wildcards still work in it: <i>hans*@example.com</i>, <i>*@example.com</i>, <i>h?ns@example.*</i>.</li>
-<li><b>*</b> stands for any characters, <b>?</b> for one character, e.g. <i>inv*</i> or <i>m?ller</i>.</li>
-<li>A single <b>?</b> in the search field shows all search inputs as a table; any other input hides it again.</li>
-<li>Without a search word the list shows the most recently changed entries.</li>
+<li><b>Allow e-mail accounts (IMAP)</b>, under <b>Collecting</b>: users may add their mailboxes to the search.</li>
+<li><b>Allow internet services</b>, under <b>Service and storage</b>: place names for photos and album covers for music.</li>
 </ul>
-
-<h3>Searching like Google</h3>
-<p>In English or German:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-services-light.webp" alt="Internet services" width="760" height="545" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-services-dark.webp" alt="Internet services" width="760" height="545" loading="lazy"></figure>
+<p>The section <b>AI</b> helps to refine the template. Fundus does not need it to run.</p>
+<h3 id="fh-setup-filing">Step 6: Create your own filing binders</h3>
+<p>From here on every user sets up their own: profile picture → <b>Settings</b> → <b>Fundus</b> (under “Personal”). In the Fundus app, the gear <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> → <b>Settings in Nextcloud</b> takes you there.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-filing-empty-light.webp" alt="No filing binders yet" width="760" height="235" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-filing-empty-dark.webp" alt="No filing binders yet" width="760" height="235" loading="lazy"></figure>
+<p><b>Proposals …</b> shows the binders of the template. The number behind each name tells how many of your documents would go there:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-proposal-light.webp" alt="Proposal for the filing" width="760" height="485" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-proposal-dark.webp" alt="Proposal for the filing" width="760" height="485" loading="lazy"></figure>
+<p>At the very bottom, click <b>Take over</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-proposal-take-light.webp" alt="Take over" width="760" height="207" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-proposal-take-dark.webp" alt="Take over" width="760" height="207" loading="lazy"></figure>
+<p>Fundus only creates binders it has documents for:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-filing-done-light.webp" alt="The finished filing" width="760" height="576" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-filing-done-dark.webp" alt="The finished filing" width="760" height="576" loading="lazy"></figure>
+<p>Create a binder of your own with <b>New filing binder</b>. Under <b>Rules</b> you decide what goes into it, for example a word or a sender.</p>
+<p class="fx-tip"><b>Tip:</b> Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with <b>Proposals …</b>.</p>
+<h3 id="fh-setup-myocr">Step 7: Choose folders for text recognition</h3>
+<p>This section is only there if the administrator has set up text recognition (step 4). It is then switched on for all your folders. If you only want certain folders, enter them at <b>Recognise in these folders</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-my-ocr-light.webp" alt="Text recognition for certain folders" width="760" height="271" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-my-ocr-dark.webp" alt="Text recognition for certain folders" width="760" height="271" loading="lazy"></figure>
+<h3 id="fh-setup-mail">Step 8: Add a mailbox</h3>
+<p>This section is only there if the administrator has allowed e-mail accounts (step 5).</p>
+<ol>
+<li>Under <b>E-mail accounts</b>, click <b>Add account</b>.</li>
+<li>Enter the IMAP server, user name and password. Your mail provider tells you the name of the server.</li>
+<li>Click <b>Fetch folder list</b>. If it is confirmed in green, everything is right.</li>
+<li>Click <b>Save</b>.</li>
+</ol>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-mail-light.webp" alt="Adding an e-mail account" width="760" height="773" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-mail-dark.webp" alt="Adding an e-mail account" width="760" height="773" loading="lazy"></figure>
+<p>The mails stay on your mail server. Fundus only keeps what it needs for the search.</p>
+<h3 id="fh-setup-private">Step 9: Switch on the private area (if you like)</h3>
+<p>Files from private folders only appear after a password of their own. Under <b>Private area</b>, click <b>Set password …</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-private-light.webp" alt="Password for the private area" width="760" height="535" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-private-dark.webp" alt="Password for the private area" width="760" height="535" loading="lazy"></figure>
+<p>Then choose the folders at <b>Private folders</b>. More about this under <a href="#fh-private">Private area</a>.</p>
+<h3 id="fh-install">Step 10: Put Fundus on your device as an app</h3>
+<p>On the Fundus page, click <b>☰</b> at the top right → <b>Open or install Fundus in the browser</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-menu-light.webp" alt="The menu of the Fundus page" width="587" height="493" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-menu-dark.webp" alt="The menu of the Fundus page" width="587" height="493" loading="lazy"></figure>
+<p>Then add the page as an app:</p>
+<ul>
+<li><b>iPhone and iPad:</b> Share → Add to Home Screen</li>
+<li><b>Android:</b> Chrome’s menu → Install app</li>
+<li><b>Chrome and Edge on a computer:</b> the install icon in the address bar</li>
+<li><b>Safari on the Mac:</b> File → Add to Dock</li>
+</ul>
+<p>Done. Just type a word at the top; Fundus searches names and contents.</p>
+<h2 id="fh-what">First look</h2>
+<p>On a computer, and on an iPad held sideways, the list is on the left and the open document on the right.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-overview-light.webp" alt="The Fundus app with numbers" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-overview-dark.webp" alt="The Fundus app with numbers" width="760" height="511" loading="lazy"></figure>
+<table>
+<tr><th>No.</th><th>What it is</th><th>What for</th></tr>
+<tr><td>1</td><td>Search field</td><td>type words, Fundus searches names and contents</td></tr>
+<tr><td>2</td><td>Filter <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span></td><td>only mails, only PDFs, only this week …</td></tr>
+<tr><td>3</td><td>Gear <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span></td><td>settings, help, sign out</td></tr>
+<tr><td>4</td><td>Filing</td><td>your documents sorted by topic</td></tr>
+<tr><td>5</td><td>List</td><td>without a search word: the newest first</td></tr>
+<tr><td>6</td><td>Page arrows</td><td>one page on; hold: to the very start or end</td></tr>
+<tr><td>7</td><td>Plus <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></td><td>collect a note, web page, document or photos</td></tr>
+<tr><td>8</td><td>Buttons</td><td><span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span> find in the text, <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.75 6.1 6.65.6-5.05 4.4 1.5 6.5L12 17l-5.85 3.4 1.5-6.5L2.6 9.5l6.65-.6z"/></svg></span> favorite, <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg></span> properties, <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span> edit, <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span> hide the list, <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> share</td></tr>
+<tr><td>9</td><td>Document</td><td>here you read, look and listen</td></tr>
+</table>
+<p>On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.</p>
+<p class="fx-tip"><b>Tip:</b> You can move the line between list and document. A double click on it brings back the normal layout.</p>
+<h2 id="fh-search">Searching</h2>
+<p>Just type one or more words. Fundus finds what contains <b>all</b> of them. The places are marked yellow, in the list and in the open document.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-search-light.webp" alt="Search for “rechnung”" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-search-dark.webp" alt="Search for “rechnung”" width="760" height="511" loading="lazy"></figure>
+<p>Fundus is not fussy:</p>
+<ul>
+<li><b>bill</b> also finds “bills” and “billing”.</li>
+<li><b>mueller</b> also finds “Müller”, <b>strasse</b> also “Straße”.</li>
+<li><b>todo</b> also finds “to do”.</li>
+<li>Upper and lower case make no difference.</li>
+</ul>
+<h3>Searching more precisely</h3>
+<p>These four are enough for almost everything:</p>
+<table>
+<tr><th>Input</th><th>Finds</th></tr>
+<tr><td><code>"electricity bill"</code></td><td>exactly these words in this order</td></tr>
+<tr><td><code>bill -electricity</code></td><td>bills in which “electricity” does <b>not</b> occur</td></tr>
+<tr><td><code>bill OR reminder</code></td><td>either of the two</td></tr>
+<tr><td><code>invoice neumann</code></td><td>Neumann’s invoices first, then everything else with both words</td></tr>
+</table>
+<p class="fx-tip"><b>Tip:</b> Type just a <b>?</b>. Fundus then shows every search input there is.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-search-table-light.webp" alt="All search inputs" width="512" height="613" loading="lazy"><img class="fx-shot-dark" src="help-img/en-search-table-dark.webp" alt="All search inputs" width="512" height="613" loading="lazy"></figure>
+<h3>All search inputs</h3>
 <table>
 <tr><th>Input</th><th>Effect</th></tr>
-<tr><td><i>invoice -telekom</i></td><td>without Telekom; also <i>-"telekom ag"</i> or <i>-(a b)</i></td></tr>
-<tr><td><i>invoice OR reminder</i></td><td>one of them (also <i>ODER</i> or <i>|</i>); brackets group: <i>(invoice OR reminder) telekom</i></td></tr>
-<tr><td><i>"invoice * telekom"</i></td><td>here the * stands for one or more whole words</td></tr>
-<tr><td><i>invoice AROUND(5) telekom</i></td><td>at most 5 words between (also <i>NAHE(5)</i>)</td></tr>
-<tr><td><i>100..500</i></td><td>a number from 100 to 500</td></tr>
-<tr><td><i>intitle:invoice</i></td><td>in the name or document title (also <i>titel:</i>)</td></tr>
-<tr><td><i>inurl:scans</i></td><td>in folder or file names (also <i>pfad:</i>)</td></tr>
-<tr><td><i>intext:invoice</i></td><td>in the contents only (also <i>text:</i>)</td></tr>
-<tr><td><i>ext:pdf</i></td><td>this kind only (also <i>filetype:</i>, <i>typ:</i>; e.g. <i>ext:docx</i>, <i>ext:images</i>; <i>ext:ocr</i> works as the filter “OCR”)</td></tr>
-<tr><td><i>site:/Scans</i></td><td>in this folder only (also <i>ordner:</i>)</td></tr>
-<tr><td><i>after:2025</i>, <i>before:2025-06</i></td><td>changed after or before a year, month or day (also <i>nach:</i>, <i>vor:</i>)</td></tr>
+<tr><td><code>"bill"</code></td><td>only the whole word, not “bills”</td></tr>
+<tr><td><code>bil*</code></td><td>any characters at this place</td></tr>
+<tr><td><code>m?ller</code></td><td>exactly one character of any kind</td></tr>
+<tr><td><code>(bill OR reminder) electricity</code></td><td>brackets hold together</td></tr>
+<tr><td><code>"bill * electricity"</code></td><td>one or more words in between</td></tr>
+<tr><td><code>bill AROUND(5) electricity</code></td><td>at most five words in between</td></tr>
+<tr><td><code>100..500</code></td><td>a number from 100 to 500</td></tr>
+<tr><td><code>intitle:invoice</code></td><td>in the name or title</td></tr>
+<tr><td><code>intext:invoice</code></td><td>only in the content</td></tr>
+<tr><td><code>inurl:scans</code></td><td>in the name of the file or its folder</td></tr>
+<tr><td><code>folder:/Scans</code></td><td>only in this folder</td></tr>
+<tr><td><code>filetype:pdf</code></td><td>only this type, also <code>filetype:docx</code> or <code>filetype:ocr</code></td></tr>
+<tr><td><code>after:2025</code> and <code>before:2025-06</code></td><td>changed after or before this time</td></tr>
+<tr><td><code>type:invoice</code></td><td>only this type of document</td></tr>
+<tr><td><code>from:neumann</code></td><td>only from this sender</td></tr>
+<tr><td><code>binder:Vehicles</code></td><td>only from this filing binder</td></tr>
 </table>
-<p><i>ext:</i>, <i>site:</i>, <i>after:</i> and <i>before:</i> take the place of kind, folder and period in the filter; above the list it then says “From the search field: …”.</p>
-<h3>Document types and senders</h3>
-<p>While reading, Fundus recognises what a document is and who sent it, and shows it in the list as a label, e.g. “Invoice · Apple”. Types: invoice, payment reminder, offer, contract, insurance, bank statement, payslip, official notice, delivery note, flight documents, boarding pass, travel documents, doctor's letter, lab report, manual, statement of charges, budget plan, minutes, invitation, letter. Areas: property management, craftsmen, health, aviation, car, taxes, bank. The administrator keeps the list in the administration settings → Fundus: rename, add words, switch off, add own types and areas; an area can be given senders and folders (what lies in /WEG belongs to the property management). It judges by the head of the document (name, title, first page), the sender by the letterhead (a company with GmbH, Ltd., Inc. …, a web address) or the mail.</p>
+<p>The German forms work too, for example <code>ODER</code>, <code>nach:</code> and <code>typ:</code>.</p>
+<h3>Numbers, amounts and mail addresses</h3>
+<p>Type invoice numbers, amounts, dates and versions just as they are written: <code>2026-1187</code>, <code>549.00</code> or <code>04/11/2026</code>. A mail address finds exactly this address.</p>
+<h3>What comes first</h3>
+<p>You choose the order in the filter. With <b>Best match</b>, Fundus learns: what you open often moves up. This knowledge stays on your server. Tap into the empty search field and your last searches appear. <b>Clear history</b> below them also deletes what was learned.</p>
+<h2 id="fh-filter">Filtering</h2>
+<p>The filter narrows the list down. You can choose several kinds at once, plus a folder and the sorting.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filter-light.webp" alt="The filter" width="512" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-dark.webp" alt="The filter" width="512" height="860" loading="lazy"></figure>
+<p>Every button has three positions:</p>
+<ol>
+<li><b>Tap once:</b> show only this kind.</li>
+<li><b>Tap again:</b> hide this kind; the button is then crossed out.</li>
+<li><b>A third time:</b> off again.</li>
+</ol>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filter-off-light.webp" alt="PDFs are hidden" width="512" height="230" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-off-dark.webp" alt="PDFs are hidden" width="512" height="230" loading="lazy"></figure>
+<p>Some buttons open more choices. <b>E-mail</b> also offers “Not read”, <b>Music &amp; audio</b> offers artist, album and title, <b>Period</b> offers today, this week and more. At “Last 24 h” you can tap the number and the unit to change them.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filter-time-light.webp" alt="Mails of the last 24 hours" width="512" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-time-dark.webp" alt="Mails of the last 24 hours" width="512" height="860" loading="lazy"></figure>
+<p>What applies right now is shown as small labels above the list. A × removes the filter:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filter-pills-light.webp" alt="Active filters above the list" width="512" height="413" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-pills-dark.webp" alt="Active filters above the list" width="512" height="413" loading="lazy"></figure>
+<h3>Saving a filter</h3>
+<p>At the very bottom of the filter there are two buttons:</p>
+<ul>
+<li><b>Save as …</b> stores the setting under a name. It then stands at the top of the filter, on all your devices.</li>
+<li><b>Save as default</b> decides what the button <b>Reset</b> brings back.</li>
+</ul>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filter-save-light.webp" alt="Saving a filter" width="760" height="312" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-save-dark.webp" alt="Saving a filter" width="760" height="312" loading="lazy"></figure>
+<p>Three examples are already there: “Good Morning” shows the mails of the last 24 hours, “Mucke” only music, and “Favorite Clips” your favorite clips.</p>
+<p class="fx-tip"><b>Important:</b> At first, Reset hides e-mails and recognised scans. Above the list it then says “without E-mail” and “without OCR”. If you don’t want that, tap <b>All</b> in the filter and then <b>Save as default</b>. “All” is about the kinds; switch a period off with its ×.</p>
+<p class="fx-tip"><b>Faster:</b> A long press on the filter button resets the filter at once. Your search word stays.</p>
+<h2 id="fh-list">Working with the list</h2>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-card-light.webp" alt="An entry with numbers" width="500" height="162" loading="lazy"><img class="fx-shot-dark" src="help-img/en-card-dark.webp" alt="An entry with numbers" width="500" height="162" loading="lazy"></figure>
 <table>
-<tr><td><i>invoice apple</i></td><td>A document type among the search words: its documents first, those from the named sender at the very top – then everything else with the words</td></tr>
-<tr><td><i>invoice craftsmen</i></td><td>Type and area among the search words: craftsmen's invoices first</td></tr>
-<tr><td><i>area:craftsmen</i></td><td>only this area (also <i>bereich:</i>)</td></tr>
-<tr><td><i>type:invoice</i>, <i>from:apple</i></td><td>only this document type or only this sender (also <i>art:</i>, <i>von:</i>); without other words: all of them, newest first</td></tr>
+<tr><th>No.</th><th>What it is</th></tr>
+<tr><td>1</td><td>the type of file; a small picture for photos, videos, music and clips</td></tr>
+<tr><td>2</td><td>the star <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2.75 6.1 6.65.6-5.05 4.4 1.5 6.5L12 17l-5.85 3.4 1.5-6.5L2.6 9.5l6.65-.6z"/></svg></span> for favorites, a tap switches it</td></tr>
+<tr><td>3</td><td>the title; with the number for invoices and the like</td></tr>
+<tr><td>4</td><td>type and sender, file name, folder and date</td></tr>
+<tr><td>5</td><td>a piece of the text, your search word is marked</td></tr>
 </table>
-<p>For documents read before, Fundus catches up in the background (“Recognizing document types” in the progress display). Overview for the administrator: <i>occ fundus:status --types</i>.</p>
-
-<h3>Filter</h3>
+<p>The gold frame shows what you opened last. An orange dot means: this mail has not been read yet.</p>
+<h3>Deleting</h3>
+<p><b>On a computer</b>, move the mouse to the top right of the entry. The buttons for deleting and for the properties appear there:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-card-buttons-light.webp" alt="Buttons under the mouse" width="512" height="373" loading="lazy"><img class="fx-shot-dark" src="help-img/en-card-buttons-dark.webp" alt="Buttons under the mouse" width="512" height="373" loading="lazy"></figure>
+<p>After the bin <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span> Fundus asks once more:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-delete-light.webp" alt="Question before deleting" width="512" height="260" loading="lazy"><img class="fx-shot-dark" src="help-img/en-delete-dark.webp" alt="Question before deleting" width="512" height="260" loading="lazy"></figure>
+<p><b>On a phone or tablet</b>, drag the entry to the left and tap the red bin <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-phone-delete-light.webp" alt="Drag to the left to delete" width="760" height="838" loading="lazy"><img class="fx-shot-dark" src="help-img/en-phone-delete-dark.webp" alt="Drag to the left to delete" width="760" height="838" loading="lazy"></figure>
+<p>Deleted files are in Nextcloud’s bin and can be restored there. You can only delete folders when they are empty. What others share with you cannot be deleted here.</p>
+<h3>More ways to do things</h3>
 <ul>
-<li>The <b>filter</b> narrows the list by kind, folder, tag and time span and sets the order. <b>Period</b> sits among the kind buttons, as “Music &amp; audio” does: tapped, its choices follow it – “Last 24 h” (chosen at once; tap the number to type another, tap the unit to change between hours, days and weeks), “Today”, “Yesterday”, “This week” (from Monday), “This month”, “This year”, or “From – to …”, which shows the two date fields. One at a time; a second tap on “Period” turns it off. After typing a number, “Show matches” takes it with the same tap. With <b>E-mail</b> chosen, <b>Not read</b> follows it: only the mails not yet read – with “Today” the unread mails of today. A mail read there turns grey and leaves the list as soon as you open another entry or close it. On the Nextcloud page “Not read” follows “E-mail” in the kind list the same way. In a saved filter a period like “Last 24 h” stays relative – it means the last 24 hours whenever you choose it (on the Nextcloud page it shows as a note above “From”, with × to remove it). A <b>long press on the filter button</b> <span data-btn="fa-filter-btn fundus-filter-toggle"></span> sets the filter back to its default at once (the search word stays). Every long press shows when it is reached: the button pulses once with a gold ring. The red <b>Reset</b> button <span data-btn="fa-filter-reset fundus-reset"></span> sits at the end of the kind buttons, × closes the filter – so does a second tap on the filter button; the gear <span data-btn="fa-account"></span> closes the settings the same way. While one of them is open, its button shows in gold and the search field rests. The filter chips above the list fold away: tap the small chip with the number on the left – folded, only it is shown; a tap unfolds them again (remembered on the device). After “Reset”: newest first, without e-mail and without OCR – or what you set with <b>“Save as default”</b> (at the bottom of the filter): kinds, folder and order; it applies on all devices and on the Nextcloud page. <b>Saved filters</b>: “Save as …” (at the bottom of the filter) keeps the current combination – kinds, folder, period, order, and the search if you like – under a name of your own. The names stand at the top of the filter; a tap sets it all and puts the saved search into the search field – without one the field is emptied; the matching name is gold. The same name again replaces it; the × on the pill deletes one (after asking). On the Nextcloud page they are in the “Saved filters” list with “Save as …” and “Delete”; the list is the same everywhere.</li>
-<li><b>Three examples</b> are there to start with – to try, to change (set it up and save it under the same name) or to delete; deleted ones do not come back:
-<div class="fx-help-shots">
-<figure><img class="fx-shot-light" src="help-img/en-filter-1-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-1-dark.webp" alt="" loading="lazy"><figcaption><b>Good Morning</b> – the mails of the last 24 hours, newest first</figcaption></figure>
-<figure><img class="fx-shot-light" src="help-img/en-filter-2-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-2-dark.webp" alt="" loading="lazy"><figcaption><b>Mucke</b> – music only, as a list of artists</figcaption></figure>
-<figure><img class="fx-shot-light" src="help-img/en-filter-3-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filter-3-dark.webp" alt="" loading="lazy"><figcaption><b>Favorite Clips</b> – only the clips you marked as favourites</figcaption></figure>
-</div></li>
-<li><b>Two columns</b> (iPad across, a wide window on a computer; the iPhone stays in one column): the list on one side, the open document with its title bar on the other. Both heads are equally high: on the list side account, search and filter in one row. While you type in the search field it widens over filter and account; they come back once you search, the keyboard closes or – with a mouse – you move it on to the list or the document (typing on widens the field again). A long search term that no longer fits is then shown shortened in the middle (“Elk Grove … sightseeing”). Drag the line between them; a double tap or double click sets the widths as at first. The list keeps its width when you make the window wider or narrower – it only gets narrower when too little room is left for the document. Dragged to the edge – or with the four-corner button in the title bar – the list goes aside; the tab at the edge brings it back. In the settings menu you choose whether the list is on the <b>left or right</b>. The document side has no × and cannot be swiped away – the document stays until you open another; the back arrow <span data-btn="fa-viewer-back"></span> shows only where it leads back to a file (attachment → mail, map → document), right to where you were reading; after deleting the open entry, the next one opens. On a computer ↑/↓ work where the mouse pointer is: over the list they open the entry before/after (also after a click into the document), over the document they scroll it – also while the cursor is in the document’s find field (its list of words opens with a click into the field or typing); while you write in a note with the pointer over it, they move the cursor as usual. The document’s title can be dragged onto the desktop or into another app (Chrome and Edge drop the file, Safari a link to it). At the next start what was open last opens again. Turn the iPad across again and the entry framed in gold in the list opens on the right. On iPad and iPhone the way the device lies decides, not the keyboard. Should the iPad across still show one column: in the settings menu press long on the version line – the <b>size log</b> shows what the device reported; “Share” passes it on. Settings, filter and folder choice open over the list only; a tap or click into the document closes them – so does anything opened on the right (e.g. “Settings in Nextcloud”) – and the document keeps scrolling meanwhile. Changing between one and two columns (turning the iPad, making the window wider or narrower) glides.</li>
-<li><b>Swiping:</b> a finger from the left edge to the right (two fingers on a Mac) closes the document and goes one step back in the list – also in notes and clips.</li>
-<li><b>Paging:</b> when a list is longer than the screen, two arrows stand one under the other at its top right; they glide one page up or down, also while more is loaded below. Only at the list's real start or end does the arrow concerned turn pale – both stay where they are. <b>Holding</b> the upper arrow takes you right back to the beginning, holding the lower one to the end – of the whole list on the server.</li>
-<li><b>Pull the list down</b> at its top to load it anew – with the finger on a phone, with two fingers on the trackpad (or the wheel) on a computer. A spinner turns until the fresh list is there.</li>
-<li><b>Private area</b>: files not meant for everyone who looks at your screen. In the personal settings you set a password and the private folders (<b>Never file</b> is there too: folders left out of the filing); single files are marked private in their properties. Fundus shows them only after you tap <b>Private</b> with the lock in the filter and enter the password. The × above the list locks again, or Fundus does by itself after some time without use. Nextcloud’s own apps still show the files.</li>
-<li>A tap on the <b>Fundus</b> sign at the top left (app) turns all filters off and empties the search field.</li>
+<li><b>Reload:</b> pull the list down at its start.</li>
+<li><b>Open the properties:</b> press long on the entry; on a computer, right-click it.</li>
+<li><b>Gather favorites:</b> tap <b>Favorites</b> in the filter. They then stand at the top, or the list shows only them.</li>
 </ul>
-
-<h2 id="fh-list">The list</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-list-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-list-dark.webp" alt="" loading="lazy"></figure>
-<ul>
-<li>Tap an entry to open it. The one you opened last has a strong <b>gold frame</b>.</li>
-<li>Covers, clip pictures and file badges carry a <b>star</b> <span data-btn="fa-viewer-pin fundus-mm-pin"></span> at the lower right: gold for favorites, empty otherwise. A tap on the star (or just beside it) switches the favorite; a tap on the rest of the picture or on the text opens the entry.</li>
-<li>Choose <b>Favorites</b> in the filter and two choices open (both in the order you chose in the filter):
-<ul>
-<li><b>At the top of the list</b> (preset) – your favorites come first, all others below them.</li>
-<li><b>Favorites only</b> – the list shows your favorites only.</li>
-</ul></li>
-<li>To <b>delete a clip, a document or a folder</b>, drag its row to the left, tap the red bin and confirm with “Delete”. Everything goes to the Nextcloud trash bin and can be restored there. A folder can only be deleted when it is empty – otherwise Fundus says so and it stays. Files and folders someone else shared with you, and albums, cannot be dragged away.</li>
-</ul>
-
 <h2 id="fh-view">Viewing and editing</h2>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-view-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-view-dark.webp" alt="" loading="lazy"></figure>
-
-<h3>Notes, clips and program code</h3>
-<ul>
-<li>Notes and clips open in <b>MiniMark</b>. The <b>pencil</b> <span data-btn="fa-viewer-edit fundus-mm-edit"></span> lets you edit, the <b>tick</b> saves. Editing starts with the find bar closed, and the toolbar as you left it last (folded in at first). On the iPhone the spot you type at moves up above the keyboard. On a computer <b>⌘S</b> or <b>Ctrl+S</b> saves too – also while the list or the search field has the focus. If the note has unsaved changes, Fundus asks every time before anything else takes its place – another entry picked in the list (also with ↑/↓), a link followed, or closing it.</li>
-<li><b>Program files</b> (e.g. .py, .c, .js, .swift, .asm, .bas – about 190 languages) open in MiniMark too, with the code in colour. The filter lists them under <b>Code</b>.</li>
-<li><b>Properties</b> shows and changes the tags and other details of a note or clip.</li>
-</ul>
-
-<h3>Searching in the text</h3>
-<ul>
-<li>The <b>magnifier</b> (on a computer also <b>⌘F</b> or <b>Ctrl+F</b>) searches the open text, PDFs and text files too. In the list, ⌘F goes to the search field.</li>
-<li>If you searched in Fundus before, your search word is already in the field, otherwise the word you looked for last. On a computer the cursor is in it: ↩ and ⇧↩ go to the next or previous place at once.</li>
-<li>Tap the field and the words you looked for lately show below it: tap one to take it, × removes it. It is the same list as when you search in MiniMark.</li>
-<li>The magnifier follows the same rules as Fundus' search, so it finds the same places.</li>
-</ul>
-
 <h3>Photos and videos</h3>
+<p>The arrows or a swipe take you to the next picture. The <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span> shows when and where the photo was taken and with which camera. “Map” opens the place.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-photo-light.webp" alt="A photo with its details" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-photo-dark.webp" alt="A photo with its details" width="760" height="511" loading="lazy"></figure>
+<p>To enlarge, spread two fingers, also on a trackpad. Fundus plays videos directly.</p>
+<h3>PDFs</h3>
+<p>If you searched before, the PDF opens right at the first match. The arrows next to the search field jump to the next one.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-pdf-light.webp" alt="PDF at the match" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-pdf-dark.webp" alt="PDF at the match" width="760" height="511" loading="lazy"></figure>
 <ul>
-<li>Swipe or use the arrows to go to the next picture.</li>
-<li>If a video does not load – over a weak connection, say –, “Try again” is offered; opened again later, Fundus loads it afresh too.</li>
-<li>The <b>(i)</b> at the top shows when and where a photo was taken, with which camera and settings; for videos their length and size. It stays open while you page through. To close it, tap the (i) or the handle, or pull the panel down by its handle. On the Nextcloud page the (i) sits in the photo's row.</li>
+<li><b>Larger and smaller:</b> spread two fingers, double-tap, or ⌘ or Ctrl with the mouse wheel.</li>
+<li><b>Copy text:</b> mark it with the mouse; on a phone or tablet, press long.</li>
+<li><b>Offline:</b> the app keeps recently opened PDFs on the device.</li>
 </ul>
-
-<h3>PDFs and Office files</h3>
+<h3>Notes and clips</h3>
+<p>A tap on the pen <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span> opens the note for writing. The pen turns into a tick <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>, which saves and ends the editing. On a computer, ⌘S or Ctrl+S saves too.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-note-edit-light.webp" alt="Editing a note" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-note-edit-dark.webp" alt="Editing a note" width="760" height="511" loading="lazy"></figure>
+<p>If you forget to save, Fundus asks before anything gets lost.</p>
+<h3>Program code</h3>
+<p>Fundus shows program files in color, in about 190 languages. In the filter you find them under <b>Code</b>.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-code-light.webp" alt="Program code" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-code-dark.webp" alt="Program code" width="760" height="511" loading="lazy"></figure>
+<h3>Word, Excel and PowerPoint</h3>
+<p>These files open in Nextcloud Office if it is set up on your server. Changes are saved there automatically.</p>
+<h3>Searching in the document</h3>
+<p>The magnifier <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span> at the top searches only the open document. On a computer, ⌘F or Ctrl+F does the same.</p>
+<h2 id="fh-filing">The filing</h2>
+<p>The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.</p>
+<p class="fx-tip"><b>No filing yet?</b> You create the binders once in the settings, quickest with Fundus’ proposals. How to do this is described under <a href="#fh-setup-filing">Create your own filing binders</a>. As long as there are none, the button <b>Filing ›</b> is missing.</p>
+<p><b>Filing ›</b> above the list opens it. The number tells how many documents are in a binder:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filing-light.webp" alt="The filing" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filing-dark.webp" alt="The filing" width="760" height="511" loading="lazy"></figure>
+<p>Tap a binder to go into it. The search field now searches only in there:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-filing-in-light.webp" alt="In a filing binder" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-filing-in-dark.webp" alt="In a filing binder" width="760" height="511" loading="lazy"></figure>
 <ul>
-<li>Zoom <b>PDFs</b> with two fingers or a double tap (the next double tap goes back to page width); on a computer with Ctrl/⌘ + mouse wheel, the trackpad or a double click beside the text. Text in a PDF can be marked and copied: drag with the mouse on a computer (a double click on a word marks it), press and hold on iPhone and iPad. The page you are looking at is shown at the bottom.</li>
-<li>The app keeps the <b>PDFs</b> opened last on the device (up to 300 MB together, 150 MB each): opened again they are there at once, also without network. Fundus first asks the server briefly whether the file has changed, and loads it anew if so. Signing out deletes them.</li>
-<li>When loading takes longer than two seconds, <b>Pause download</b> and <b>Cancel</b> appear below the ring. What has come stays while paused; <b>Resume download</b> fetches only the rest of a PDF. If the connection breaks, Fundus pauses by itself (“Connection lost”) – Resume download goes on. Cancel closes the file like Back. Pausing is for PDFs; other files only have Cancel.</li>
-<li>A long document (PDF, text, mail, Markdown) has the same two arrows at its top right as the list <span data-btn="fa-totop"></span>: a tap pages one screen up or down, <b>holding</b> takes you right to the start or the end. This help, the licence and, on the Nextcloud page, the mail, the list and the MiniMark window have the same arrows. Dialogs to fill in (filter, settings, collect …) have none; while one is open, the arrows of the list and the document go away too. When the music list shows its A–Z bar, the arrows stand left of it.</li>
-<li><b>Word, Excel and PowerPoint files</b> (LibreOffice too) open in <b>Nextcloud Office</b>. You read and edit them there; changes are saved automatically.</li>
-<li><b>Every link opens inside the app</b> – in clips, mails, a photo’s details (its place on the map) – and so do files Fundus cannot show itself and folders (as Nextcloud’s page). Back or × returns to where you were. Only two ways leave the app: <b>Open in the browser</b> in the share menu and <b>Open Fundus in Nextcloud</b> in the settings menu. Other sites run sealed off: they cannot reach Fundus, replace it or open windows; only web addresses open (no scripts hidden in a link). A site that does not let itself be shown inside other pages stays empty – then use “Open in the browser”. Pages without encryption (http) are not shown inside the app.</li>
+<li><b>Back:</b> the arrow ← goes one level up. Hold it to go to the very top.</li>
+<li><b>Gold label on an entry:</b> it shows where the document is filed. A tap takes you there.</li>
+<li><b>Tabs:</b> larger binders are divided, for example “Vehicles” into tabs of its own.</li>
+<li><b>Inbox:</b> here is what Fundus could not place with certainty.</li>
 </ul>
-
-<h3>“Best match” learns</h3>
-<p>With the order <b>Best match</b> Fundus learns from what you open: a file you open often moves up in every search it matches, and files you opened after certain search words come up together when you search for them again. Only what stayed open for a few seconds counts; old habits fade (after a quarter of a year an open counts half). It only adds to the usual ranking – hits with your words as a <b>tag</b> come first, then those with them in the name or title – and it works quietly on all your devices. “Clear history” also clears what was learnt. Other orders (newest, name …) are not affected.</p>
-
-<h3>Sharing</h3>
-<p><b>Share</b> <span data-btn="fa-viewer-share fundus-mm-share"></span> sends, saves or prints the file, or sends a link. “Open in Nextcloud” shows the file – a note or a clip too – in Nextcloud’s Files app, in the document’s window; “Back” returns to the file. The file is ready when the menu opens – every entry works on the first tap. On iPhone and iPad this is one entry, “Share, save, print …”: it opens Apple’s share window with mail, AirDrop and “Save to Files”. “Print” is an entry of its own next to it: Fundus makes a clip a PDF and opens Apple’s share window with it – choose “Print” there. PDFs and pictures go to the share window as they are. (A home-screen app cannot print by itself on iOS, and Apple offers no printing for clips otherwise.) Elsewhere the entry <b>The file</b> holds the choices “Send” (the device’s share window, where the browser offers it), “As web page” (mails and clips) and “Save”. On a computer “Print” opens the print dialog at once. Under “Send a link” choose “Public” (no sign-in, read only) or “Internal” (with a Nextcloud sign-in). “Public” then asks how long the link shall be valid – 1, 2, 7 or 30 days or ∞ (for ever; not offered when the Nextcloud admin set a limit), your last choice in gold. With the link goes a note such as “Valid for 2 days, until 13.12.2026” where the share window passes text on (mail, messages); none for ∞. The date is fixed on the link: a later link with another time does not change links already sent.</p>
-
-<h2 id="fh-music">Music</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-music-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-music-dark.webp" alt="" loading="lazy"></figure>
-<p>Music (MP3, M4A, FLAC, OGG/Opus) shows its album cover and its title, artist, album and year in the list and while playing. You can search for them too.</p>
-
-<h3>By artist, album or title</h3>
+<h3>Filing a document yourself</h3>
+<ol>
+<li>Open the document.</li>
+<li>In the light line below the title, tap <b>Classify …</b>, or the label that stands there.</li>
+<li>At <b>Filing binder</b>, choose a name or type a new one.</li>
+<li>Tap <b>File it</b>.</li>
+</ol>
+<p>Once you have filed a few similar documents by hand, Fundus proposes a rule. If you say yes, future documents go there by themselves.</p>
+<h3>Filing a whole folder</h3>
+<p>Tap <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> and then <b>File a folder</b>. Choose the Nextcloud folder and the binder. With the tick at the bottom this also applies to everything added later.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-collect-folder-light.webp" alt="Filing a folder" width="759" height="727" loading="lazy"><img class="fx-shot-dark" src="help-img/en-collect-folder-dark.webp" alt="Filing a folder" width="759" height="727" loading="lazy"></figure>
+<h2 id="fh-props">Properties and tags</h2>
+<p>The button with the label <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg></span> shows what Fundus knows about a document:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-properties-light.webp" alt="Properties of an invoice" width="587" height="640" loading="lazy"><img class="fx-shot-dark" src="help-img/en-properties-dark.webp" alt="Properties of an invoice" width="587" height="640" loading="lazy"></figure>
+<p>“Automatic” means: Fundus found this out by itself. If something is wrong, just change it. Your entry then counts, even when Fundus reads the file again.</p>
 <ul>
-<li>With <b>Music &amp; audio</b> chosen in the filter, <b>Artist</b> (chosen at once), <b>Album</b> and <b>Title</b> appear after it. Your words are then looked for there only, and the list shows music only.</li>
-<li>Only one of the three is on at a time; a second tap turns it off. Turning “Music &amp; audio” off turns all three off.</li>
-<li>Choosing “Music &amp; audio” sets the order to “Name A–Z”; you can change it afterwards as always.</li>
-<li>With <b>Artist</b> and <b>Album</b> the list shows albums as “Artist · Album” with the year below; songs without an album are listed one by one below them.</li>
-<li>An album opens like a folder: its songs stand in their order on the album. Back returns to the albums – also with a swipe (finger from the left edge to the right, on a Mac two fingers to the right).</li>
-<li>The songs of an album always stand together and in their order, your favorites too; the albums themselves follow the chosen sort order.</li>
+<li><b>Tags</b> are keywords of your own. The search finds them and puts such matches first.</li>
+<li><b>Type</b> and <b>sender</b> are recognised from the first page.</li>
+<li><b>Filing</b> shows where the document is filed. ⇄ moves it, × takes it out.</li>
+<li><b>Into the new place</b> moves it within the filing, <b>In addition</b> puts it in both places.</li>
 </ul>
-
-<h3>Alphabetical list and letter bar</h3>
-<ul>
-<li>Without words the list is alphabetical: with Artist by artist (each artist's albums by year), with Album by album name, with Title by title – with a small heading at the first entry of each letter. Umlauts and accents count as their base letter (Ä as A).</li>
-<li>A bar A–Z (and # for digits and signs) stands on the right: gold letters occur in the list, dots do not. Tap a letter or slide along the bar – the list jumps to the first matching entry. While you scroll, the current letter is marked gold.</li>
-<li>Here too the two arrows at the top right of the list page through it (see above).</li>
-<li>In two columns the big player stays open while you browse other lists on the left. A tap on the player (not on a button) brings back the list it plays from – like the cover in the music bar in one column.</li>
-<li>When you close the player or go back out of an album, the song playing now (or its album) is marked and shown. If you empty the search field after a search, the list stays at the entry you see at the top.</li>
-</ul>
-
-<h3>Favorites</h3>
-<ul>
-<li>The star at the cover is gold for favorites; for an album full when all its songs are favorites, half when only some are.</li>
-<li>A whole album becomes a favorite with the star after “… songs” (opened album) or the star on the album cover in the list. When all songs already are favorites, the same star takes them all out again.</li>
-<li>In the big player the star at the cover switches the favorite. In the music bar at the bottom the star only shows.</li>
-</ul>
-
-<h3>The player</h3>
-<ul>
-<li>Above the cover you see which title of the list is playing, e.g. “4 of 12”. Below album and year, format and bitrate are shown (e.g. “AAC · 256 kbit/s”, the average from file size and length).</li>
-<li>The buttons with “15” jump 15 seconds back or on. The small gold bars move while music plays.</li>
-<li>When a title ends, the next music title in the list starts by itself (photos and videos in between are skipped).</li>
-<li>The button on the right switches <b>Repeat</b>: off (grey), the whole list (gold with a dot), this title (gold with a “1”) or <b>Shuffle</b> (gold with crossed arrows) – each song once in a random order, then a new round; ⏮ goes back the way it came. Swiping and the arrow keys follow the button.</li>
-<li>The star beside it plays only the list's favorites (gold = on; faint when the list has none).</li>
-<li>The volume button opens a slider: the very bottom is mute, the × at its foot mutes at once. It closes after 5 seconds; the volume holds for every title. On iPhone and iPad the button only mutes – there the device's buttons set the volume.</li>
-<li>Held sideways, the cover is on the left and the player on the right. The title bar fades out after 10 seconds; a tap in the player (not on a button or the cover) or the mouse brings it back.</li>
-<li>With a trackpad or Magic Mouse one swipe turns exactly one title. On the lock screen and in Control Centre, ⏮ and ⏭ go to the previous and next title.</li>
-</ul>
-
-<h3>Listening while you search</h3>
-<ul>
-<li>Music plays on when you close the player and search for something else. A bar at the bottom shows ⏮, play/pause and ⏭; the grey × stops the music and hides the bar.</li>
-<li>Tap the bar's cover to get back to the player; close it and you see the album. Choose another song there and it plays at once.</li>
-<li>Fundus always plays music on the device itself; it does not hand it on to AirPlay speakers.</li>
-</ul>
-
-<h3>Album covers from the internet</h3>
-<ul>
-<li>When only one song of an album has a cover, the other songs in the same folder show it too.</li>
-<li>When no song has a cover, Fundus can fetch one: turn on <b>Album covers from the internet</b> in Nextcloud's personal settings under “Fundus” (in the app: settings menu → <b>Settings in Nextcloud</b>). Fundus then looks up album name and artist in the background – at Deezer first, then Apple (iTunes), last MusicBrainz (nothing else is sent) – and takes clear matches only. Your files stay as they are.</li>
-<li>Compilations (“Various”, “VA”, “Diverse” and the like, or albums by many different artists) are looked up by their title alone; additions such as “CD 1” or “(Remastered)” are left out first. If that finds nothing, it searches a second time more loosely (artist and album name as a free search term, a clear match only). Garbled names (“Ã¼” for “ü”) are repaired for the search.</li>
-<li>Under the switch you see how many covers are loaded, how many albums had <b>no match</b> and how many are still waiting. While covers are looked up, the progress bar at the top shows a row “Album cover search”.</li>
-<li>A tap on “without a match” lists those albums, each with the closest answer of the services (e.g. “Apple: Artist · Title”). If it fits, <b>Take over</b> takes the picture (about a second per album). <b>Search again</b> asks once more right away (e.g. after you corrected the tags), <b>Exclude</b> (tap twice) leaves an album out of the search; under “excluded” you bring it back. <b>Search all again</b> takes all albums without a match back at once; they then count as waiting and are asked for again in the next minutes.</li>
-<li>When no service answers for an album three times, it counts as “without a match”. When the search is improved, such albums are looked up once more by themselves.</li>
-</ul>
-
+<p>Fundus does not change the file itself.</p>
 <h2 id="fh-collect">Collecting</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-collect-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-collect-dark.webp" alt="" loading="lazy"></figure>
-<p>The <b>+</b> button <span data-btn="fa-add fundus-collect-btn"></span> opens “Collect”. Choose what you want to keep:</p>
+<p>The round button <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> takes in new things. Choose the kind at the top, then the folder and, if you like, a few tags:</p>
+<table>
+<tr><th>Kind</th><th>What it becomes</th></tr>
+<tr><td>Note</td><td>a text of your own, with headings, lists and pictures</td></tr>
+<tr><td>Link</td><td>a web address; the text of the page is searched too</td></tr>
+<tr><td>Selection</td><td>a piece of text you copied from somewhere</td></tr>
+<tr><td>Simplified page</td><td>a web page with text and pictures, without menus and ads</td></tr>
+<tr><td>Complete page</td><td>the web page with everything</td></tr>
+<tr><td>Document</td><td>files from your device, as they are or converted</td></tr>
+<tr><td>Photos</td><td>a clip with your pictures, with date and place</td></tr>
+<tr><td>File a folder</td><td>an existing folder goes into the filing</td></tr>
+</table>
+<h3>Writing a note</h3>
+<p>Choose <b>Note</b>, write, <b>Collect</b>. Without a title of your own, Fundus takes the beginning of the note.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-collect-note-light.webp" alt="A new note" width="759" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-collect-note-dark.webp" alt="A new note" width="759" height="860" loading="lazy"></figure>
+<h3>Saving a web page</h3>
+<p>Choose <b>Simplified page</b> and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. If it disappears from the internet later, you still have it.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-collect-page-light.webp" alt="Collecting a web page" width="759" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-collect-page-dark.webp" alt="Collecting a web page" width="759" height="860" loading="lazy"></figure>
+<p>If you have to be signed in to the page, better use <a href="#fh-plus">Fundus+</a>. Or copy the article and paste it at <b>Paste content</b>.</p>
+<h3>Uploading documents</h3>
+<p>Choose <b>Document</b>, then <b>Choose files …</b> You can name the right filing binder straight away.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-collect-document-light.webp" alt="Uploading documents" width="759" height="793" loading="lazy"><img class="fx-shot-dark" src="help-img/en-collect-document-dark.webp" alt="Uploading documents" width="759" height="793" loading="lazy"></figure>
+<p class="fx-tip"><b>Quicker on a computer:</b> drag files, pictures, a link or marked text onto the Fundus window. The right kind is then already chosen.</p>
+<p>New things can be found after a few seconds.</p>
+<h2 id="fh-plus">Collecting web pages with Fundus+</h2>
+<p>With Fundus+ you save the page you are reading with one click. This also works with articles you have to sign in for. Set it up under gear <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> → puzzle piece <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></span>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-plus-light.webp" alt="Manage Fundus+" width="760" height="727" loading="lazy"><img class="fx-shot-dark" src="help-img/en-plus-dark.webp" alt="Manage Fundus+" width="760" height="727" loading="lazy"></figure>
+<p><b>On a computer</b></p>
+<ol>
+<li>Drag the button <b>Fundus+</b> into the bookmarks bar.</li>
+<li>Open a web page and click the bookmark.</li>
+<li>Check folder and tags, <b>Collect</b>.</li>
+</ol>
+<p><b>On iPhone and iPad</b></p>
+<ol>
+<li>Under Manage “Fundus+”, load the shortcut and add it. It asks once for the address of your Nextcloud.</li>
+<li>In the iPhone settings under Apps → Shortcuts → Advanced, switch on <b>Allow Running Scripts</b> and <b>Allow Sharing Large Amounts of Data</b>.</li>
+<li>In Safari, tap <b>Share</b> and then <b>Fundus+</b>.</li>
+</ol>
+<p><b>On Android</b> there is nothing to set up. Once Fundus is installed as an app, it is in the share menu of every app.</p>
+<h2 id="fh-music">Music</h2>
+<p>Choose <b>Music &amp; audio</b> in the filter. The list shows your albums by artist; the letters on the right jump ahead:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-music-artist-light.webp" alt="Albums by artist" width="512" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-music-artist-dark.webp" alt="Albums by artist" width="512" height="860" loading="lazy"></figure>
+<p>With <b>Artist</b>, <b>Album</b> and <b>Title</b> in the filter you decide what the list is sorted and searched by. A tap on an album shows its tracks. The arrow at the top left leads back.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-music-player-light.webp" alt="An album and the player" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-music-player-dark.webp" alt="An album and the player" width="760" height="511" loading="lazy"></figure>
+<p>The buttons below the cover:</p>
 <ul>
-<li><b>Note</b>: free text.</li>
-<li><b>Link</b>: a web address. Fundus keeps the page's text with it.</li>
-<li><b>Clip</b>: a web page with text and pictures, or just a marked part of it. The link to the page stands under the heading. If the address is a PDF, Fundus keeps the PDF itself as a document; the search finds its text. Highlighted quotes come into the clip in bold – collected with Fundus+ also in their colour on the page. Embedded content that loads only after consent (a YouTube video or an Instagram post, say) appears as a short note with a link to the original.</li>
-<li><b>Document</b>: Markdown, Word, PDF or HTML, as the original or turned into a clip.</li>
-<li>On a computer you can also <b>drag</b> files, a link or text onto the Fundus window: pictures go to “Photos”, other files to “Document”, a link to “Link”, text to “Note” (into the note itself, with its formatting). Is the dialog already open on that kind, they are added.</li>
-<li><b>Photos</b>: with the date and, if known, the place they were taken.</li>
+<li><b>⏮ and ⏭</b> go to the previous and next track.</li>
+<li><b>The two 15s</b> jump 15 seconds back or ahead.</li>
+<li><b>The speaker</b> sets the volume. On iPhone and iPad it only mutes.</li>
+<li><b>The star</b> in the bottom row plays only your favorites. The star on the cover makes the track a favorite.</li>
+<li><b>The arrows on the right</b> switch between normal, repeat the list, repeat the track and shuffle.</li>
 </ul>
-<p>You choose a folder – from the list below the field (as with the search field: a new folder at the top, below it all folders used lately; as you type only the matching ones, plus existing folders of that name – without ×, as they are not in the history yet; × removes one, “Clear history” all), or with the folder button <span data-btn="fa-folder-pick fundus-folder-pick"></span> at the right of the field, which starts in the folder already in the field – and can add a title and tags. New notes and clips can be found within seconds.</p>
-
-<h2 id="fh-plus">Fundus+: collecting web pages directly</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-plus-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-plus-dark.webp" alt="" loading="lazy"></figure>
-<p>With Fundus+ the page you are reading goes into Fundus with one click – including articles you are signed in to. You set it up under <b>Manage “Fundus+”</b> (app: settings menu, puzzle icon <span data-btn="fa-bm-open fundus-bm-open"></span>; Nextcloud page: menu). Set up only what you need:</p>
+<p>The music goes on while you search or read something else. A small bar then appears at the bottom. A tap on its cover opens the player again, the × ends the music.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-music-bar-light.webp" alt="Music goes on" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-music-bar-dark.webp" alt="Music goes on" width="760" height="511" loading="lazy"></figure>
+<p class="fx-tip"><b>Covers missing?</b> Under Settings in Nextcloud → <b>Album covers from the internet</b>, Fundus can look for them if the administrator allows it. Your files stay unchanged.</p>
+<h2 id="fh-ocr">Scanned PDFs</h2>
+<p>At first a scan is only a picture. Text recognition (OCR) reads it in the background; after that you also find it by its content. In the list it carries the label <b>OCR</b>.</p>
+<p class="fx-tip"><b>Needed for this:</b> Text recognition must be set up on the server. The administrator does this once, see <a href="#fh-setup-ocr">Set up text recognition and video stills</a>. Without it you find a scan only by its name.</p>
+<p>The button <b>OCR</b> at the top of the document lays the recognised text over the scan in red. So you see how well it was read:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-ocr-light.webp" alt="The recognised text over the scan" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-ocr-dark.webp" alt="The recognised text over the scan" width="760" height="511" loading="lazy"></figure>
 <ul>
-<li>At the top of the collect dialog it says which account the clip goes into: “Signed in to … as …”. Fundus signs in again silently only as the account last signed in in this browser – never as anybody else.</li>
-<li>If collecting says “Collecting failed – is an ad blocker on?”: an ad blocker (uBlock Origin Lite, say) stopped the saving. Turn it off for your Nextcloud page – in Safari through the symbol on the left of the address bar, set the blocker’s filtering to “No filtering”.</li>
-<li><b>Bookmark on a computer</b> (Safari and other browsers): drag the “Fundus+” button onto the bookmarks bar. On a page you want to keep, just click it. Chrome shows no icon of its own for such a bookmark (it keeps icons only for ordinary web addresses). Behind the collect dialog the Fundus page is dimmed (the share menu too).</li>
-<li><b>iOS shortcut on iPhone and iPad</b>:
-<ul>
-<li>In Manage “Fundus+”, copy the server address, then download and add the shortcut. It asks for your Nextcloud's address: paste it there.</li>
-<li>Switch on once: Settings → Apps → Shortcuts → Advanced → “Allow Running Scripts” and “Allow Sharing Large Amounts of Data”.</li>
-<li>“Fundus+” then appears in Safari's share menu.</li>
-<li>When a Fundus update brings a new shortcut, you may have to delete the old “Fundus+” in the Shortcuts app first, then add the new one as above.</li>
-</ul></li>
-<li><b>Android</b>: no extra helper needed. Once the Fundus app is installed, “Fundus” appears in the share menu of every app.</li>
+<li><b>Which folders?</b> You decide, see <a href="#fh-setup-myocr">Choose folders for text recognition</a>.</li>
+<li><b>Your original</b> is not lost. It is in Nextcloud among the versions of the file.</li>
+<li><b>A red OCR</b> in the list means: it did not work, the file is unchanged. The reason appears when you point at it with the mouse.</li>
+<li><b>The latest scans</b> are found in the filter with <b>OCR</b> and the sorting <b>Recently recognised</b>.</li>
 </ul>
-
-<h2 id="fh-ocr">Scanned PDFs (OCR)</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-ocr-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-ocr-dark.webp" alt="" loading="lazy"></figure>
-<p>Scanned PDFs (pictures without text) are at first found only by their name and folders. With <b>text recognition</b> they get an invisible text layer in the background and can then be found by their contents.</p>
-
-<h3>Switching it on</h3>
+<h2 id="fh-mail">E-mails</h2>
+<p>Once your mailbox is set up, mails are in the list among your files. <b>E-mail</b> in the filter shows only them.</p>
+<p class="fx-tip"><b>No mailbox yet?</b> This is how you add it: <a href="#fh-setup-mail">Add a mailbox</a>. If the section is missing in your settings, the administrator first has to <a href="#fh-setup-allow">allow</a> e-mail accounts.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-mail-light.webp" alt="Reading a mail" width="760" height="511" loading="lazy"><img class="fx-shot-dark" src="help-img/en-mail-dark.webp" alt="Reading a mail" width="760" height="511" loading="lazy"></figure>
 <ul>
-<li>An administrator switches text recognition on in the Nextcloud administration settings under “Fundus”.</li>
-<li>Which of your PDFs are recognised you choose yourself in Nextcloud's personal settings under “Fundus”: a switch, the folders to recognise in (all by default) and folders to leave out (e.g. /Music). Separate several folders with ; or ,.</li>
-<li>There you also switch on <b>Enlarge small scans</b> (more accurate for phone photos, but slower; off at first).</li>
+<li><b>HTML and Text</b> switch between the designed and the plain view.</li>
+<li><b>Pictures from the internet</b> are only loaded when you want it. So the sender does not learn that you opened the mail.</li>
+<li><b>Attachments</b> open with a tap. Mails with attachments carry a paper clip in the list.</li>
+<li><b>The small arrow</b> next to the subject folds sender, recipients and date away.</li>
 </ul>
-
-<h3>What happens</h3>
+<p>If you open a mail in Fundus, your mail program counts it as read too. Fundus fetches new mails every five minutes.</p>
+<h3>Deleting and spam</h3>
+<p>Drag to the <b>left</b> and tap the red bin <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span> to delete a mail. Drag to the <b>right</b> and tap the orange shield <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5.2-3.4 9.6-8 11-4.6-1.4-8-5.8-8-11V5l8-3zM9.17 7.76L12 10.59l2.83-2.83 1.41 1.41L13.41 12l2.83 2.83-1.41 1.41L12 13.41l-2.83 2.83-1.41-1.41L10.59 12 7.76 9.17z"/></svg></span> to move it to the spam folder:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-phone-spam-light.webp" alt="Drag to the right for spam" width="760" height="838" loading="lazy"><img class="fx-shot-dark" src="help-img/en-phone-spam-dark.webp" alt="Drag to the right for spam" width="760" height="838" loading="lazy"></figure>
+<p>On a computer, buttons for this appear under the mouse. You switch both on once, under Settings in Nextcloud:</p>
 <ul>
-<li>The file is replaced; the original stays in the file's version history in Nextcloud. The recognised file gets the original's date plus one minute – so the PDF does not turn up among the newest files.</li>
-<li>It takes a few seconds per page. While PDFs wait, the progress display at the top shows a row “Text recognition” with your PDFs and the pace (“… per hour”).</li>
-<li>When several users have PDFs waiting, they take <b>turns</b>, each with their newest PDFs first. A new PDF does not wait until another user’s thousands are recognised.</li>
-<li>Recognised PDFs show <b>OCR</b> in the list. In the filter, “OCR” shows only these PDFs. With “OCR” on, the sort order offers <b>Recently recognised</b> as well: the PDFs converted last come first.</li>
-<li>In the app's PDF viewer the <b>OCR</b> button left of the magnifier <span data-btn="fa-viewer-find fundus-mm-find"></span> lays the recognised text visibly over the scan, so you can judge the recognition. Pointing at it tells the date.</li>
+<li><b>Mails can be deleted in the Fundus list</b></li>
+<li>choose a <b>spam folder</b> for the account under <b>Change</b></li>
 </ul>
-
-<h3>When it does not work</h3>
+<p>Deleted mails are in the trash of your mailbox. Fundus never deletes them for good.</p>
+<h2 id="fh-private">Private area</h2>
+<p>Not everyone who looks at your screen should see everything. Fundus shows files in the private area only after a password. Which folders are private is set under Settings in Nextcloud → <b>Private area</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-private-settings-light.webp" alt="Choosing private folders" width="760" height="352" loading="lazy"><img class="fx-shot-dark" src="help-img/en-private-settings-dark.webp" alt="Choosing private folders" width="760" height="352" loading="lazy"></figure>
+<p>You make a single file private in its <b>Properties</b>.</p>
+<p><b>This is how you see them again:</b> tap <b>Private</b> with the lock <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span> in the filter:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-private-filter-light.webp" alt="“Private” in the filter" width="512" height="507" loading="lazy"><img class="fx-shot-dark" src="help-img/en-private-filter-dark.webp" alt="“Private” in the filter" width="512" height="507" loading="lazy"></figure>
+<p>Enter your password and tap <b>Unlock</b>:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-private-ask-light.webp" alt="Unlocking the private area" width="307" height="253" loading="lazy"><img class="fx-shot-dark" src="help-img/en-private-ask-dark.webp" alt="Unlocking the private area" width="307" height="253" loading="lazy"></figure>
+<p>Above the list it now says “Private”. The × locks it again at once. Otherwise the area locks itself when you have not used Fundus for a while.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-private-open-light.webp" alt="The private area is open" width="512" height="240" loading="lazy"><img class="fx-shot-dark" src="help-img/en-private-open-dark.webp" alt="The private area is open" width="512" height="240" loading="lazy"></figure>
+<p class="fx-tip"><b>Important:</b> The private area only applies in Fundus. In Nextcloud’s Files app the files can still be seen.</p>
+<p class="fx-tip"><b>Forgotten the password?</b> In the same settings, tap <b>Password forgotten …</b> With your Nextcloud password you set a new one.</p>
+<h2 id="fh-share">Sharing and printing</h2>
+<p>The button <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> shows what you can do with a document:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-share-light.webp" alt="Sharing" width="760" height="481" loading="lazy"><img class="fx-shot-dark" src="help-img/en-share-dark.webp" alt="Sharing" width="760" height="481" loading="lazy"></figure>
 <ul>
-<li>If recognition failed, the list shows a red <b>OCR</b> with “failed”; point at it for the reason. The file stays unchanged and the other PDFs go on.</li>
-<li>If the result did not look right (almost empty, other page count, unreadable – smaller than the original is normal), it lies beside the file for you to look at: “Scan.pdf” becomes “Scan.ocrmypdf_error.pdf”. It goes once the PDF is recognised later.</li>
-<li>Very large PDFs (whole magazine scans, say) that Fundus' PDF reader cannot open are checked and searched by the recognised text the OCR service sends along. PDFs with broken pictures or an unusual make-up are repaired by the service first and tried again. The “…ocrmypdf_error.pdf” files do not show in the list or the search – they lie in the folder only for a look.</li>
-<li>If Fundus cannot find the original in the version history after replacing, it puts the original back, marks only this PDF as failed and goes on. Recognition stops for all only when that happens three times in a row, when putting back fails or when saving fails, with a notice in the administration settings. There all failed PDFs are listed too, with date, reason and a link to their folder. “Try the failed ones again” queues them again and switches a stopped recognition back on in the same go.</li>
+<li><b>The file:</b> send it or save it on the device.</li>
+<li><b>Print:</b> on a computer the print dialog opens at once. On iPhone and iPad the share sheet opens; choose “Print” there.</li>
+<li><b>Open in Nextcloud</b> shows the file in the Files app.</li>
+<li><b>Send a link:</b> “Public” can be opened by anyone without signing in, “Internal” only by those who sign in to your Nextcloud.</li>
 </ul>
-
-<h2 id="fh-mail">E-mail accounts</h2>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-mail-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-mail-dark.webp" alt="" loading="lazy"></figure>
-<p>If you like, Fundus searches your mails too – mailboxes at Gmail, iCloud, GMX, web.de or your own mail server (IMAP). The mails stay on the mail server; Fundus only builds a search index.</p>
-
-<h3>Setting up</h3>
-<ul>
-<li>An administrator allows e-mail accounts in Nextcloud's administration settings under “Fundus”. Switching e-mail off removes all mails from the index – the mailboxes are not touched, the accounts stay set up.</li>
-<li>You add your account in Nextcloud's personal settings under “Fundus”: <b>Add account</b>, enter IMAP server, user name and password, then <b>Fetch folder list</b>. Fundus shows your folders; inbox and sent mails are chosen. <b>Save</b>.</li>
-<li>Gmail and iCloud need an app password (create it at the provider). Microsoft accounts (Outlook.com, Office 365) do not work yet.</li>
-<li>The password is stored encrypted and never shown again.</li>
-</ul>
-
-<h3>Indexing</h3>
-<ul>
-<li>In the background Fundus reads sender, recipients, subject, date and text of each mail – without attachments; only their names can be searched. The newest mails come first. Their date is – as in a mail program – when they arrived on the mail server, not the date the sender wrote into the mail; the order and the period filter follow it.</li>
-<li>For large mailboxes the first run takes a while; the progress display shows a row “E-mail”, the settings show how far each account is. After that Fundus fetches new mails every 5 minutes, always the newest first.</li>
-<li>When the server runs short of storage, a red line above the progress says “The server's temporary storage is almost full …”. When it is full, e-mail and text recognition pause and go on by themselves once there is room again. Admins get a Nextcloud notification.</li>
-<li>Delete a mail in your mail program and it leaves Fundus too. Open a mail in Fundus and it counts as read on the mail server too – as in a mail program. Mails not read yet carry a small orange dot at the top right of their card; it goes once you open the mail. Read it in another mail program and it goes at the next sync. Otherwise Fundus changes something on the mail server only when you delete a mail or move it to the spam folder. In the “Not read” filter, a mail you are reading cannot be swiped away (neither delete nor spam) until it has left the list – then delete it under “E-mail” without “Not read”.</li>
-<li>Removing an account takes all its mails out of the index.</li>
-<li><b>Only mails of the last … days</b> (per account, in the account’s form; × goes back to “all”): e.g. 365 – Fundus does not fetch older mails, and those already in the index leave it at the next mail run. Empty: all mails.</li>
-</ul>
-
-<h3>Searching and reading</h3>
-<ul>
-<li>Mails show up in the search results among your files, with sender, account and folder. All search rules apply, e.g. <i>invoice after:2025</i>.</li>
-<li>With “All” the list shows mails and files together, newest first. Choose <b>E-mail</b> in the filter to see only mails.</li>
-<li>In the list a framed paper clip at the end of the line (like “OCR” at PDFs) shows that a mail has attachments. Choosing “E-mail” in the filter sets the list to “Newest first”. Every filter button (but “All” and “File names”) has three states: one tap shows only this kind, the next <b>hides it</b> (button crossed out with a closed eye, e.g. “without E-mail” above the list; on the Nextcloud page a dash in the box), a third tap switches the filter off. Several kinds can be hidden at once. Delete a mail in your mail program and it leaves Fundus at the next check (every 5 minutes) – also when the program only marks it as deleted. If it goes to the trash and that folder is chosen, it shows there. A tap fetches the mail fresh from the mail server: header, text and attachments. A tap on an attachment opens PDFs and pictures in Fundus' viewer (in the app with search and zoom; Back returns to the mail; on the Nextcloud page in the mail window with “Back to the mail”); anything else the browser downloads (it is fetched fresh from the mail server). HTML mails are shown sealed off – without programs and without pictures loaded from outside, so the sender does not learn that you opened them. A mail wider than the window is made smaller to fit. Pictures inside the mail show at once. Pictures from the internet load with the button <b>Load pictures from the internet</b> – or right away if you switch that on in the personal settings under “Fundus”. Fundus fetches them through your server: the sender then learns that you opened the mail, but not your device or place. Links open in Fundus – in the HTML and in the text view; only “Open in the browser” in the share menu takes them to the browser. The share button (app: at the top of the viewer; Nextcloud page: in the mail window and in the list) offers for a mail <b>Print</b>, <b>Save on this device</b> and – where the device can – <b>Send as a web page</b>: the mail as it is shown right now (HTML or text), with its header. For an opened attachment: send, save, print. <b>HTML | Text</b> switches; after a search the text with the search words marked comes first. The search words are marked in both views and in the header (subject, sender, recipients), and the find bar at the top jumps from place to place – starting in the header. Which view a mail shows first is set in the personal settings under “Fundus”: as just described, always HTML or always text. A mail sent only as HTML has a text view too (Fundus makes the text from it, links with their address).</li>
-<li>To <b>delete a mail</b>, switch on <b>Mails can be deleted in the Fundus list</b> in the personal settings under “Fundus”. Then drag a mail in the list to the left and tap the red bin – as for a clip. It goes to the trash folder of the mail server (restorable there in your mail program) and leaves Fundus at once. Fundus never deletes for good: if the mail is already in the trash folder or the server has none, it stays, and Fundus tells you. <b>Into the spam folder</b>: choose a <b>spam folder</b> for the account in the personal settings under “Fundus” (“Fetch folder list” shows all folders; Fundus suggests the mail server's own spam folder). Then drag a mail in the list to the right and tap the orange button with the shield – on the mail server the mail moves into that folder and leaves the list. Push an opened action back and the card stops in the middle – the other action needs a new swipe. This works without the permission to delete too.</li>
-<li>Mails can be favorites too (the star).</li>
-<li>The <b>head of a mail</b> (sender, recipients, copy, account) folds with the arrow next to the subject – or a tap on the subject. Folded, a short line with sender and date stays. Fundus keeps your choice for all mails. If a search word is in the folded head, it opens by itself.</li>
-</ul>
-
+<p>For a public link, Fundus asks how long it should be valid: 1, 2, 7 or 30 days, or without limit (∞). When the time is up, it no longer opens.</p>
 <h2 id="fh-settings">Settings</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-settings-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-settings-dark.webp" alt="" loading="lazy"></figure>
+<p>The gear <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> at the top left opens the settings of the app:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-settings-light.webp" alt="Settings of the app" width="512" height="860" loading="lazy"><img class="fx-shot-dark" src="help-img/en-settings-dark.webp" alt="Settings of the app" width="512" height="860" loading="lazy"></figure>
+<table>
+<tr><th>Entry</th><th>What for</th></tr>
+<tr><td>Open Fundus in Nextcloud</td><td>to the Fundus page in Nextcloud</td></tr>
+<tr><td>Settings in Nextcloud</td><td>filing binders, text recognition, e-mail accounts, private area, place names, album covers</td></tr>
+<tr><td><span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></span></td><td>set up Fundus+</td></tr>
+<tr><td><span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 17v.01"/><path d="M12 13.5a1.5 1.5 0 0 1 1-1.5a2.6 2.6 0 1 0-3-4"/></svg></span></td><td>this help</td></tr>
+<tr><td><span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-2"/><path d="M9 12h12l-3-3"/><path d="M18 15l3-3"/></svg></span></td><td>sign out</td></tr>
+<tr><td>Language</td><td>automatic, German or English</td></tr>
+<tr><td>Theme</td><td>like the device, always light or always dark</td></tr>
+<tr><td>Zoom (iPhone and iPad only)</td><td>everything larger or smaller</td></tr>
+<tr><td>List position</td><td>left or right of the document</td></tr>
+</table>
+<p>On the Fundus page in Nextcloud the menu is at the top right under <b>☰</b>. It has two more entries:</p>
 <ul>
-<li><b>Language</b>: German, English or automatic (settings menu of the app, menu of the Nextcloud page). In the app these are icons: an “A” in a circular arrow for automatic, the German and the British flag. Fundus asks before switching, as it restarts for it.</li>
-<li><b>Theme</b> (settings menu of the app): automatic like the device (half-filled circle), always light (sun) or always dark (moon). Applies at once and only on this device. MiniMark keeps following the device.</li>
-<li><b>Settings menu of the app (gear at the top left)</b>: three icons at the top – puzzle for Manage “Fundus+”, question mark for help, door with arrow (red) to sign out. Hovering or a long press shows the name.</li>
-<li><b>Zoom</b> (iPhone and iPad only, settings menu): − and + make Fundus smaller or larger (75 to 150 %), a tap on the percentage goes back to 100 %. The device keeps it. On a computer the browser zooms with ⌘+ and ⌘− (Ctrl+ / Ctrl−), ⌘0 resets. Mouse and trackpad (pinch, Ctrl/⌘ + wheel) no longer zoom the app – only PDFs, pictures and notes in the viewer zoom their content. Over another site’s page in the viewer Fundus cannot prevent it; pinching out brings the view back. Safari’s “Smart zoom” (one-finger double tap on the Magic Mouse) cannot be stopped by a page: a second double tap undoes it; switch it off in System Settings → Mouse → “Smart zoom”.</li>
-<li>The other settings are in Nextcloud's personal settings under “Fundus”: place names, album covers, e-mail accounts and text recognition. In the app the settings menu leads there with <b>Settings in Nextcloud</b>, on the Nextcloud page the menu with <b>Settings</b>.</li>
-<li><b>Place names</b>: for photos that only have coordinates, Fundus looks up the place. Only the coordinates are sent. Off by default.</li>
-<li><b>Album covers from the internet</b>: see <a href="#fh-music">Music</a>.</li>
-<li>Place names and album covers are only there when an administrator allows them in Nextcloud's administration settings under “Fundus”; otherwise the switches are greyed (“Switched off by the administrator”).</li>
-<li>On the Nextcloud page: <b>Exclusions</b> set which files and folders Fundus does not read. <b>Re-read files</b> brings the search up to date.</li>
-<li>Nextcloud's personal settings → “Fundus”: your text recognition (see <a href="#fh-ocr">Scanned PDFs</a>) and your <a href="#fh-mail">e-mail accounts</a>.</li>
+<li><b>Re-read files</b> brings the search up to date.</li>
+<li><b>Exclusions …</b> sets what Fundus should not read.</li>
 </ul>
-
 <h2 id="fh-keys">Keys on a computer</h2>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-keys-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-keys-dark.webp" alt="" loading="lazy"></figure>
 <table>
 <tr><th>Key</th><th>Effect</th></tr>
-<tr><td><b>↑ ↓</b></td><td>move the gold frame in the list; with two columns where the mouse pointer is: list or document</td></tr>
-<tr><td><b>Enter</b></td><td>open the marked entry</td></tr>
-<tr><td><b>↑ ↓, Page ↑ ↓</b></td><td>scroll an open note or clip</td></tr>
-<tr><td><b>Esc</b></td><td>back to the list</td></tr>
-<tr><td><b>← →</b></td><td>browse photos, videos and music</td></tr>
-<tr><td><b>Space</b></td><td>play or pause a video or music</td></tr>
-<tr><td><b>Media keys</b></td><td>with a video or sound file: play/pause; ⏮ to the start, again: the previous one; ⏭ the next one (no effect with photos)</td></tr>
-<tr><td><b>⌘F / Ctrl+F</b></td><td>in the list: to the search field; in a file: search the text</td></tr>
-<tr><td><b>⌘P / Ctrl+P</b></td><td>print the open file – the print dialog comes at once (PDF, picture, mail; a clip is laid out first)</td></tr>
+<tr><td>↑ ↓</td><td>from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is</td></tr>
+<tr><td>Enter</td><td>open the marked entry</td></tr>
+<tr><td>Esc</td><td>back to the list</td></tr>
+<tr><td>← →</td><td>previous and next photo, video or track</td></tr>
+<tr><td>Space</td><td>play and pause music or video</td></tr>
+<tr><td>⌘F or Ctrl+F</td><td>in the list: to the search field, in a document: search in it</td></tr>
+<tr><td>⌘S or Ctrl+S</td><td>save the note</td></tr>
+<tr><td>⌘P or Ctrl+P</td><td>print</td></tr>
 </table>
-
-<h2 id="fh-install">Installing</h2>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-install-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-install-dark.webp" alt="" loading="lazy"></figure>
-<h3>The Fundus app</h3>
-<p>Open Fundus on your Nextcloud page and choose <b>“Open or install Fundus in the browser”</b> in the menu (☰) <span data-btn="fundus-menu-btn"></span>. The first time, you sign in once with your password and confirmation code; after that Fundus stays signed in. Then install the page as an app:</p>
-<ul>
-<li><b>iPhone and iPad</b> (Safari): share button → “Add to Home Screen”.</li>
-<li><b>Android</b> (Chrome): Chrome menu (⋮) → “Install app” or “Add to Home screen”.</li>
-<li><b>Mac</b> (Safari): “File” menu → “Add to Dock”.</li>
-<li><b>Computer with Chrome or Edge</b> (Linux, macOS, Windows): install icon on the right of the address bar, or menu → “Cast, save and share” → “Install page as app”.</li>
-</ul>
-<p>The helpers for collecting are under <a href="#fh-plus">Fundus+</a>.</p>
-
-<h2 id="fh-good">Good to know</h2>
-<figure class="fx-help-shot fx-phone"><img class="fx-shot-light" src="help-img/en-good-light.webp" alt="" loading="lazy"><img class="fx-shot-dark" src="help-img/en-good-dark.webp" alt="" loading="lazy"></figure>
-<ul>
-<li>Fundus reads new files in the background; this can take a few minutes. New notes and clips can be found within seconds.</li>
-<li>For very long texts, Fundus puts only the beginning (about one million characters) into the search.</li>
-<li>Fundus only shows files you have access to. Your files and the search stay on your Nextcloud server.</li>
-<li>Every switch – stars, language, place names, album covers, Edit – shows the change at once. If the server refuses it, the display springs back.</li>
-</ul>
+<h2 id="fh-good">If something doesn’t work</h2>
+<p><b>A file is not found.</b><br>First look above the list: does it say “without E-mail”, “without OCR” or another filter? A × removes it. New files also need a few minutes until Fundus has read them.</p>
+<p><b>A scan is found only by its name.</b><br>Text recognition has not read it yet, its folder is left out, or it is <a href="#fh-setup-ocr">not set up</a> on the server. The progress above the list shows whether scans are still waiting.</p>
+<p><b>A private document is missing.</b><br>The private area is locked. Tap <b>Private</b> in the filter.</p>
+<p><b>A document is missing in the filing.</b><br>Look in the <b>inbox</b> and file it from there.</p>
+<p><b>“Collecting failed – is an ad blocker on?”</b><br>Switch the ad blocker off for the address of your Nextcloud and try again.</p>
+<p><b>A web page stays empty in Fundus.</b><br>Some pages cannot be shown inside others. Choose <b>Open in the browser</b> in the share menu.</p>
+<p><b>At the top it says “The server’s temporary storage is almost full”.</b><br>Please tell your administrator. Mails and text recognition go on by themselves as soon as there is room again.</p>
+<p><b>A switch is grey.</b><br>“Switched off by the administrator” means: only they can release it.</p>

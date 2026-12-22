@@ -276,20 +276,15 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fa-space.fa-space-critical { background: #b3261e; color: #fff; box-shadow: none; }
 .fa-space[hidden] { display: none; }
 
-/* pictures in the help (1.2.1.1): side by side where there is room, below each other on a phone */
-.fx-help-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: .6em 0 .4em; max-width: 900px; }
-.fx-help-shots figure { margin: 0; }
-.fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
-.fx-help-shots figcaption { margin-top: .35em; font-size: .9em; line-height: 1.35; opacity: .85; }
 
-/* buttons named in the help (1.2.1.3): the real button's icon in a small key cap (js/collect.js) */
+
+/* buttons named in the help (1.2.1.3): the real button's icon in a small key cap (put in by tools/help/build.py) */
 .fx-hbtn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; margin: 0 2px;
-	vertical-align: -5px; border-radius: 7px; background: rgba(128, 128, 128, .18); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); color: inherit; }
+	vertical-align: -5px; border-radius: 7px; background: rgba(128, 128, 128, .18); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); color: var(--fa-gold, #a08a3c); }
 .fx-hbtn svg { display: block; }
 /* one picture per help topic (1.2.1.3), in the look the page has: light or dark */
-.fx-help-shot { margin: .5em 0 .8em; max-width: 640px; }
-.fx-help-shot img, .fx-help-shots img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
-.fx-help-shot.fx-phone { max-width: 300px; }
+.fx-help-shot { margin: .7em 0 1em; max-width: 760px; }
+.fx-help-shot img { display: block; max-width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(128, 128, 128, .35), 0 1px 4px rgba(0, 0, 0, .25); }
 .fx-shot-dark { display: none !important; }
 @media (prefers-color-scheme: dark) {
 	.fx-shot-light { display: none !important; }

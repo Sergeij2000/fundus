@@ -399,33 +399,6 @@
 				}
 				box.innerHTML = d.html;   // our own file from the app folder
 				box.dataset.loaded = '1';
-				// the buttons the text names, as small pictures (1.2.1.3, Jo): the icon of the real button
-				// on this page – <span data-btn="app-id page-id"> – so the help never shows a stale one;
-				// a button this page does not have leaves nothing behind
-				box.querySelectorAll('[data-btn]').forEach((m) => {
-					let src = null;
-					for (const id of m.dataset.btn.split(/\s+/)) {
-						const b = id ? document.getElementById(id) : null;
-						if (b && b.querySelector('svg')) {
-							src = b;
-							break;
-						}
-					}
-					if (!src) {
-						m.remove();
-						return;
-					}
-					const svg = src.querySelector('svg').cloneNode(true);
-					svg.removeAttribute('id');
-					svg.setAttribute('aria-hidden', 'true');
-					svg.setAttribute('width', '15');
-					svg.setAttribute('height', '15');
-					m.textContent = '';
-					m.appendChild(svg);
-					m.classList.add('fx-hbtn');
-					m.setAttribute('role', 'img');
-					m.setAttribute('aria-label', src.getAttribute('aria-label') || '');
-				});
 				// table of contents and cross references: scroll within the help, never touch the
 				// address (the Nextcloud page keeps its state in location.hash)
 				box.addEventListener('click', (e) => {
