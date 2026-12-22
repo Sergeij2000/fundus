@@ -100,6 +100,8 @@ sudo nextcloud.occ fundus:status
 | `fundus:scan --all` | reads all files of all users again |
 | `fundus:mail` | shows the state of the e-mail accounts |
 | `fundus:optimize` | gives free space in the database back |
+| `fundus:previews` | counts previews Nextcloud has on record but whose picture is gone (changes nothing) |
+| `fundus:previews --repair` | removes only these records, so Nextcloud makes the pictures anew |
 
 With a regular installation, use `sudo -u www-data php /var/www/nextcloud/occ` in most cases instead of `sudo nextcloud.occ`.
 

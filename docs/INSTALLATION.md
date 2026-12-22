@@ -100,6 +100,8 @@ sudo nextcloud.occ fundus:status
 | `fundus:scan --all` | liest alle Dateien aller Benutzer neu ein |
 | `fundus:mail` | zeigt den Stand der E-Mail-Konten |
 | `fundus:optimize` | gibt freien Platz in der Datenbank zurück |
+| `fundus:previews` | zählt Vorschaubilder, die Nextcloud verzeichnet hat, deren Bilddatei aber fehlt (ändert nichts) |
+| `fundus:previews --repair` | entfernt nur diese Einträge, damit Nextcloud die Bilder neu erzeugt |
 
 Bei einer normalen Installation steht statt `sudo nextcloud.occ` meist `sudo -u www-data php /var/www/nextcloud/occ`.
 
