@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.113 — 2026-12-22
+- Help, setting up: step 2 explains the red note about the missing template; step 4 shows the command for text recognition and video stills for a regular installation, the snap and Docker (All-in-One included).
+
 ## 1.2.7.112 — 2026-12-22
 - New help, German and English: in plain words, step by step, with new pictures in the light and the dark look. “Setting up Fundus” is its first chapter – from the app store to the first search, text recognition and video stills included.
 - The help shows the real icons of the buttons, and says where something has to be set up first (filing, scanned PDFs, e-mails).

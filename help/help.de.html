@@ -28,11 +28,12 @@
 <p>Fundus läuft sofort und braucht keine weiteren Programme.</p>
 <h3>Schritt 2: Der erste Start</h3>
 <p>Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.</p>
+<p>Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in <a href="#fh-setup-template">Schritt 3</a>, danach verschwindet er. Das Einlesen läuft auch ohne sie.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="760" height="265" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-start-dark.webp" alt="Fundus direkt nach der Installation" width="760" height="265" loading="lazy"></figure>
 <p class="fx-tip"><b>Es passiert nichts?</b> Die Hintergrundaufgaben von Nextcloud sollten auf <b>Cron</b> stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.</p>
 <h3 id="fh-setup-template">Schritt 3: Vorlage für die Ablageordner wählen</h3>
 <p>Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Welche Ablageordner es seinen Benutzern vorschlägt, bestimmt eine Vorlage.</p>
-<p>Der Link <b>Zur Vorlage …</b> im Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → <b>Fundus</b>.</p>
+<p>Der Link <b>Zur Vorlage …</b> im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → <b>Fundus</b>.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-template-light.webp" alt="Noch keine Vorlage" width="760" height="600" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-template-dark.webp" alt="Noch keine Vorlage" width="760" height="600" loading="lazy"></figure>
 <p>Bei <b>Zurücksetzen auf</b> entweder <b>Privatperson</b> oder <b>Firma</b> auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-template-done-light.webp" alt="Die Vorlage für eine Privatperson" width="760" height="527" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-template-done-dark.webp" alt="Die Vorlage für eine Privatperson" width="760" height="527" loading="lazy"></figure>
@@ -45,15 +46,23 @@
 <tr><td>Videos</td><td>ein Symbol in der Liste</td><td>ein Vorschaubild in der Liste</td></tr>
 </table>
 <p>Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter <b>Erfassen</b> einen fertigen Befehl:</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-light.webp" alt="Der Befehl für deinen Server" width="760" height="337" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-dark.webp" alt="Der Befehl für deinen Server" width="760" height="337" loading="lazy"></figure>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="760" height="337" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-dark.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="760" height="337" loading="lazy"></figure>
+<p>Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.</p>
+<p><b>Nextcloud als Snap:</b></p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="732" height="116" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-snap-dark.webp" alt="Der Befehl für Nextcloud als Snap" width="732" height="116" loading="lazy"></figure>
+<p><b>Nextcloud in Docker, auch All-in-One (AiO):</b></p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="732" height="158" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-docker-dark.webp" alt="Der Befehl für Nextcloud in Docker" width="732" height="158" loading="lazy"></figure>
+<p class="fx-tip"><b>Wichtig:</b> Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.</p>
+<p>So gehst du vor:</p>
 <ol>
 <li>Auf <b>Kopieren</b> klicken.</li>
-<li>Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken.</li>
+<li>Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AiO auf dem Server selbst, nicht im Container.</li>
 <li>Warten, bis „Nextcloud knows the service now“ erscheint. Das dauert ein paar Minuten.</li>
 <li>Die Verwaltungsseite neu laden und <b>OCR-Erkennung für alle Nutzer</b> einschalten.</li>
 <li>Die <b>Sprachen</b> ankreuzen, die in deinen Dokumenten vorkommen.</li>
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="760" height="324" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-on-dark.webp" alt="Die Texterkennung ist eingeschaltet" width="760" height="324" loading="lazy"></figure>
+<p class="fx-tip"><b>Kein Debian oder Ubuntu?</b> Der erste Teil des Befehls (<code>apt …</code>) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten <code>&amp;&amp;</code> aus.</p>
 <p class="fx-tip"><b>Gemietete Nextcloud?</b> Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.</p>
 <h3 id="fh-setup-allow">Schritt 5: E-Mail und Internetdienste erlauben</h3>
 <p>Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf, bis du es erlaubst.</p>

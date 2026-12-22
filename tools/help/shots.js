@@ -71,6 +71,14 @@ const LIST = [0, 0, 512, 860];
 		await step('start', async () => { await go('/apps/fundus/', 5000); await shot('setup-start', [27, 52, 1227, 427]); await p.click('#fundus-menu-btn'); await wait(700); await shot('setup-menu', [640, 52, 587, 493]); });
 		await p.setViewportSize({ width: 1280, height: 1150 });
 		await step('template', async () => { await go('/settings/admin/fundus'); await shot('setup-template', '#fundus-g-filing', 10); await p.selectOption('#fundus-admin select >> nth=0', { label: T('Privatperson') }); await wait(2500); await shot('setup-template-done', '#fundus-g-filing', 10, 640); });
+		// the command as each kind of installation gets it – made by the app itself (ServerSetup), with the usual places
+		await step('ocrtypes', async () => {
+			const php = `require '${path.join(__dirname, '../../lib/Service/ServerSetup.php')}'; foreach ([
+				'snap' => ['app' => '/var/snap/nextcloud/current/nextcloud/extra-apps/fundus', 'nc' => '/snap/nextcloud/current/htdocs', 'user' => 'root', 'docker' => '', 'gateway' => ''],
+				'docker' => ['app' => '/var/www/html/custom_apps/fundus', 'nc' => '/var/www/html', 'user' => 'www-data', 'docker' => 'nextcloud-aio-nextcloud', 'gateway' => '172.19.0.1']] as $k => $e) { $r[$k] = OCA\\Fundus\\Service\\ServerSetup::command($e); } echo json_encode($r);`;
+			const cmds = JSON.parse(cp.execFileSync('php', ['-r', php]).toString()); await go('/settings/admin/fundus');
+			for (const [k, c] of Object.entries(cmds)) { await p.evaluate((c) => { document.querySelector('#fundus-setup-cmd').textContent = c; document.querySelector('.fundus-setup-cmd').scrollIntoView({ block: 'center' }); }, c); await away(); await shot('setup-ocr-' + k, '.fundus-setup-cmd', 6); }
+		});
 		await step('ocr', async () => {
 			await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' }));
 			await p.evaluate((nc) => { const c = document.querySelector('#fundus-setup-cmd'); c.textContent = c.textContent.split(nc).join('/var/www/nextcloud'); }, NC);

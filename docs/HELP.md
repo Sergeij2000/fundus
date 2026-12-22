@@ -37,6 +37,8 @@ Fundus works at once and needs no other programs.
 
 When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.
 
+The red note at the top belongs here: there is no template for the filing binders yet. You choose it in a moment in [step 3](#fh-setup-template), then the note disappears. Reading the files works without it too.
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-start-dark.webp"><img src="../img/help/en-setup-start-light.webp" alt="Fundus right after the installation" width="760"></picture>
 
 > **Nothing happens?** Nextcloud’s background jobs should be set to **Cron** (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.
@@ -47,7 +49,7 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 Fundus files documents into binders, for example “Insurances” or “Taxes”. A template decides which binders it proposes to its users.
 
-The link **To the template …** in the note opens the administration page. Later you find it under Administration → **Fundus**.
+The link **To the template …** in the red note opens the administration page. Later you find it under Administration → **Fundus**.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-template-dark.webp"><img src="../img/help/en-setup-template-light.webp" alt="No template yet" width="760"></picture>
 
@@ -70,15 +72,31 @@ Fundus works without this step too. It adds two things:
 
 The app store must not install programs on your server. So Fundus shows you a ready-made command on the same administration page, under **Collecting**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-dark.webp"><img src="../img/help/en-setup-ocr-light.webp" alt="The command for your server" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-dark.webp"><img src="../img/help/en-setup-ocr-light.webp" alt="The command on the administration page, here for a regular installation" width="760"></picture>
+
+Fundus recognises how your Nextcloud is installed and puts in the right paths by itself. So your command probably looks different from the one in the picture.
+
+**Nextcloud as a snap:**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-snap-dark.webp"><img src="../img/help/en-setup-ocr-snap-light.webp" alt="The command for Nextcloud as a snap" width="732"></picture>
+
+**Nextcloud in Docker, All-in-One (AIO) included:**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-docker-dark.webp"><img src="../img/help/en-setup-ocr-docker-light.webp" alt="The command for Nextcloud in Docker" width="732"></picture>
+
+> **Important:** Always copy the command from your own administration page, not from this help. Only there the paths are right.
+
+This is how you do it:
 
 1. Click **Copy**.
-2. Open a terminal on the server, paste the command and press Enter.
+2. Open a terminal on the server, paste the command and press Enter. With Docker and AIO on the server itself, not in the container.
 3. Wait until “Nextcloud knows the service now” appears. This takes a few minutes.
 4. Reload the administration page and switch on **Text recognition for all users**.
 5. Tick the **languages** that occur in your documents.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-on-dark.webp"><img src="../img/help/en-setup-ocr-on-light.webp" alt="Text recognition is switched on" width="760"></picture>
+
+> **Not Debian or Ubuntu?** The first part of the command (`apt …`) is made for these systems. On others, install the programs it names with the package manager of your system and then run everything after the first `&&`.
 
 > **A rented Nextcloud?** Without access to the server this step is not possible. Everything else in Fundus works all the same.
 

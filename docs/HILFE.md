@@ -37,6 +37,8 @@ Fundus läuft sofort und braucht keine weiteren Programme.
 
 Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.
 
+Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in [Schritt 3](#fh-setup-template), danach verschwindet er. Das Einlesen läuft auch ohne sie.
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-start-dark.webp"><img src="../img/help/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="760"></picture>
 
 > **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
@@ -47,7 +49,7 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Welche Ablageordner es seinen Benutzern vorschlägt, bestimmt eine Vorlage.
 
-Der Link **Zur Vorlage …** im Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
+Der Link **Zur Vorlage …** im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-dark.webp"><img src="../img/help/de-setup-template-light.webp" alt="Noch keine Vorlage" width="760"></picture>
 
@@ -70,15 +72,31 @@ Fundus arbeitet auch ohne diesen Schritt. Er bringt zwei Dinge dazu:
 
 Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter **Erfassen** einen fertigen Befehl:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-dark.webp"><img src="../img/help/de-setup-ocr-light.webp" alt="Der Befehl für deinen Server" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-dark.webp"><img src="../img/help/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="760"></picture>
+
+Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.
+
+**Nextcloud als Snap:**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-snap-dark.webp"><img src="../img/help/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="732"></picture>
+
+**Nextcloud in Docker, auch All-in-One (AiO):**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-docker-dark.webp"><img src="../img/help/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="732"></picture>
+
+> **Wichtig:** Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.
+
+So gehst du vor:
 
 1. Auf **Kopieren** klicken.
-2. Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken.
+2. Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AiO auf dem Server selbst, nicht im Container.
 3. Warten, bis „Nextcloud knows the service now“ erscheint. Das dauert ein paar Minuten.
 4. Die Verwaltungsseite neu laden und **OCR-Erkennung für alle Nutzer** einschalten.
 5. Die **Sprachen** ankreuzen, die in deinen Dokumenten vorkommen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-on-dark.webp"><img src="../img/help/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="760"></picture>
+
+> **Kein Debian oder Ubuntu?** Der erste Teil des Befehls (`apt …`) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten `&&` aus.
 
 > **Gemietete Nextcloud?** Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.
 

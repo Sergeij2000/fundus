@@ -28,11 +28,12 @@
 <p>Fundus works at once and needs no other programs.</p>
 <h3>Step 2: The first start</h3>
 <p>When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.</p>
+<p>The red note at the top belongs here: there is no template for the filing binders yet. You choose it in a moment in <a href="#fh-setup-template">step 3</a>, then the note disappears. Reading the files works without it too.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-start-light.webp" alt="Fundus right after the installation" width="760" height="265" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-start-dark.webp" alt="Fundus right after the installation" width="760" height="265" loading="lazy"></figure>
 <p class="fx-tip"><b>Nothing happens?</b> Nextcloud’s background jobs should be set to <b>Cron</b> (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.</p>
 <h3 id="fh-setup-template">Step 3: Choose a template for the filing binders</h3>
 <p>Fundus files documents into binders, for example “Insurances” or “Taxes”. A template decides which binders it proposes to its users.</p>
-<p>The link <b>To the template …</b> in the note opens the administration page. Later you find it under Administration → <b>Fundus</b>.</p>
+<p>The link <b>To the template …</b> in the red note opens the administration page. Later you find it under Administration → <b>Fundus</b>.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-light.webp" alt="No template yet" width="760" height="620" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-dark.webp" alt="No template yet" width="760" height="620" loading="lazy"></figure>
 <p>At <b>Start from</b>, choose <b>Private person</b> or <b>Company</b>. The template appears at once and is already saved:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-done-light.webp" alt="The template for a private person" width="760" height="527" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-done-dark.webp" alt="The template for a private person" width="760" height="527" loading="lazy"></figure>
@@ -45,15 +46,23 @@
 <tr><td>Videos</td><td>an icon in the list</td><td>a still picture in the list</td></tr>
 </table>
 <p>The app store must not install programs on your server. So Fundus shows you a ready-made command on the same administration page, under <b>Collecting</b>:</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-light.webp" alt="The command for your server" width="760" height="337" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-dark.webp" alt="The command for your server" width="760" height="337" loading="lazy"></figure>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-light.webp" alt="The command on the administration page, here for a regular installation" width="760" height="337" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-dark.webp" alt="The command on the administration page, here for a regular installation" width="760" height="337" loading="lazy"></figure>
+<p>Fundus recognises how your Nextcloud is installed and puts in the right paths by itself. So your command probably looks different from the one in the picture.</p>
+<p><b>Nextcloud as a snap:</b></p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-snap-light.webp" alt="The command for Nextcloud as a snap" width="732" height="116" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-snap-dark.webp" alt="The command for Nextcloud as a snap" width="732" height="116" loading="lazy"></figure>
+<p><b>Nextcloud in Docker, All-in-One (AIO) included:</b></p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-docker-light.webp" alt="The command for Nextcloud in Docker" width="732" height="158" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-docker-dark.webp" alt="The command for Nextcloud in Docker" width="732" height="158" loading="lazy"></figure>
+<p class="fx-tip"><b>Important:</b> Always copy the command from your own administration page, not from this help. Only there the paths are right.</p>
+<p>This is how you do it:</p>
 <ol>
 <li>Click <b>Copy</b>.</li>
-<li>Open a terminal on the server, paste the command and press Enter.</li>
+<li>Open a terminal on the server, paste the command and press Enter. With Docker and AIO on the server itself, not in the container.</li>
 <li>Wait until “Nextcloud knows the service now” appears. This takes a few minutes.</li>
 <li>Reload the administration page and switch on <b>Text recognition for all users</b>.</li>
 <li>Tick the <b>languages</b> that occur in your documents.</li>
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-ocr-on-light.webp" alt="Text recognition is switched on" width="760" height="324" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-ocr-on-dark.webp" alt="Text recognition is switched on" width="760" height="324" loading="lazy"></figure>
+<p class="fx-tip"><b>Not Debian or Ubuntu?</b> The first part of the command (<code>apt …</code>) is made for these systems. On others, install the programs it names with the package manager of your system and then run everything after the first <code>&amp;&amp;</code>.</p>
 <p class="fx-tip"><b>A rented Nextcloud?</b> Without access to the server this step is not possible. Everything else in Fundus works all the same.</p>
 <h3 id="fh-setup-allow">Step 5: Allow e-mail and internet services</h3>
 <p>Everything is switched off at first. Fundus makes no connection to the outside until you allow it.</p>
