@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.99 — 2026-12-21
+- occ fundus:stills broke off with "Duplicate entry … fundus_still.PRIMARY" (Jo): a background run that had begun before the command worked through the same videos. Now only one at a time makes stills: the command tells a background run to stop after its video, waits for that and goes on alone; a second command in another window is refused with a reason.
+- A video noted twice in the same moment, or a picture that cannot be stored just now, no longer ends the run.
+
 ## 1.2.7.98 — 2026-12-21
 - Properties: the tags stand at the very top of the dialog, right below the file's name (Jo) – in the app and on the Fundus page.
 

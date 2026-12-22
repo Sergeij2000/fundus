@@ -15,9 +15,11 @@ use Symfony\Component\Console\Output\OutputInterface;
  * occ fundus:stills (1.2.7.89, Jo: 218 stills an hour was slow) — makes the stills of videos without a pause, as
  * long as it runs (the background job works only 2 minutes in every 5), and shows for each video how long reading
  * it and making the picture took: where the time goes. Ctrl+C stops it; what is made stays. Meanwhile the
- * background job leaves the stills alone.
+ * background job leaves the stills alone; one already running stops after its video first (1.2.7.99).
  */
 class Stills extends Command {
+	private const WAIT = 180;   // seconds for a background run to finish its video
+
 	public function __construct(private StillService $stills, private IConfig $config) {
 		parent::__construct();
 	}
@@ -45,6 +47,29 @@ class Stills extends Command {
 			$output->writeln('Nothing to do.');
 			return 0;
 		}
+		// tells a background run to stop after its current video, and waits for that (1.2.7.99): never two at once
+		$this->config->setAppValue('fundus', 'still_cmd', (string)time());
+		$until = time() + self::WAIT;
+		for ($said = false; !$this->stills->claim(); sleep(1)) {
+			if (time() >= $until) {
+				$output->writeln('<error>Another run is making stills already (occ fundus:stills in another window?) – let it finish, or stop it first.</error>');
+				return 1;
+			}
+			if (!$said) {
+				$output->writeln('A run in the background is finishing its video – one moment …');
+				$said = true;
+			}
+		}
+		try {
+			return $this->work($output, $end, $limit, $lines);
+		} finally {
+			// also when something broke: the background job may go on
+			$this->config->deleteAppValue('fundus', 'still_cmd');
+			$this->stills->release();
+		}
+	}
+
+	private function work(OutputInterface $output, float $end, int $limit, bool $lines): int {
 		$output->writeln('Making stills – Ctrl+C stops (what is made stays). Per video: size, read, service (ffmpeg), result.');
 		$t0 = microtime(true);
 		$n = $made = 0;
@@ -87,7 +112,6 @@ class Stills extends Command {
 				}
 			}
 		}
-		$this->config->deleteAppValue('fundus', 'still_cmd');
 		$this->summary($output, $n, $made, $sum, microtime(true) - $t0);
 		$c = $this->stills->counts();
 		$output->writeln(sprintf('Now: made %d · without a picture %d · waiting %d', $c['made'], $c['none'], $c['waiting']));

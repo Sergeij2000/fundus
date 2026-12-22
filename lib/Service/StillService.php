@@ -83,14 +83,50 @@ class StillService {
 		return $out;
 	}
 
+	/*
+	 * One at a time (1.2.7.99, Jo: occ fundus:stills broke off with "Duplicate entry"): a background run that had begun
+	 * before the command worked through the same list and noted the same video in the same moment.
+	 */
+	private ?WorkerLock $lock = null;
+
+	/** True when this process is the one that makes stills now. */
+	public function claim(): bool {
+		$this->lock ??= (new WorkerLock($this->db, \OCP\Server::get(\OCP\IConfig::class)))->named('stills');
+		return $this->lock->claim();
+	}
+
+	public function release(): void {
+		$this->lock?->release();
+	}
+
+	/** occ fundus:stills is at it or waits to begin – straight from the table: a long-running cron has old values cached. */
+	private function commandWants(): bool {
+		try {
+			$r = $this->db->executeQuery('SELECT configvalue FROM *PREFIX*appconfig WHERE appid = ? AND configkey = ?', ['fundus', 'still_cmd']);
+			$v = $r->fetchOne();
+			$r->closeCursor();
+		} catch (\Throwable $e) {
+			$v = \OCP\Server::get(\OCP\IConfig::class)->getAppValue('fundus', 'still_cmd', '0');
+		}
+		return time() - (int)$v < 300;
+	}
+
 	/** Works through videos until the deadline. @return how many stills were made */
 	public function run(float $deadline): int {
-		if (time() - (int)\OCP\Server::get(\OCP\IConfig::class)->getAppValue('fundus', 'still_cmd', '0') < 300) {
+		if ($this->commandWants()) {
 			return 0;   // occ fundus:stills is at it (1.2.7.89): not the same videos twice
 		}
-		if (!$this->available()) {
-			return 0;
+		if (!$this->available() || !$this->claim()) {
+			return 0;   // no service, or another run is at it
 		}
+		try {
+			return $this->runNow($deadline);
+		} finally {
+			$this->release();
+		}
+	}
+
+	private function runNow(float $deadline): int {
 		// the progress row shows only while the service answers (asked here, not on every status call)
 		\OCP\Server::get(\OCP\IConfig::class)->setAppValue('fundus', 'still_service', (string)time());
 		$made = 0;
@@ -100,8 +136,8 @@ class StillService {
 				break;
 			}
 			foreach ($rows as $row) {
-				if (microtime(true) >= $deadline) {
-					break 2;
+				if (microtime(true) >= $deadline || $this->commandWants()) {
+					break 2;   // the command was started meanwhile: it goes on alone
 				}
 				$r = $this->make($row);
 				if ($r === 'down') {
@@ -116,6 +152,7 @@ class StillService {
 	/** One video. @return 'ok' | 'none' | 'retry' | 'gone' | 'down' */
 	public function make(array $row): string {
 		$this->timing = ['read' => 0.0, 'service' => 0.0, 'bytes' => 0, 'size' => 0, 'whole' => false];
+		$this->lock?->renew();
 		$fileId = (int)$row['file_id'];
 		try {
 			$node = $this->root->getUserFolder((string)$row['owner'])->getById($fileId)[0] ?? null;
@@ -146,9 +183,15 @@ class StillService {
 		}
 		if ($code === 200 && str_starts_with($body, "\xFF\xD8")) {
 			try {
-				$this->folder()->getFile($fileId . '.jpg')->putContent($body);
-			} catch (NotFoundException $e) {
-				$this->folder()->newFile($fileId . '.jpg', $body);
+				try {
+					$this->folder()->getFile($fileId . '.jpg')->putContent($body);
+				} catch (NotFoundException $e) {
+					$this->folder()->newFile($fileId . '.jpg', $body);
+				}
+			} catch (\Throwable $e) {
+				// not to be stored right now: this one later, the others go on
+				$this->logger->warning('Fundus stills: ' . $node->getName() . ' not stored: ' . $e->getMessage(), ['app' => 'fundus']);
+				return $this->failed($row, $mtime);
 			}
 			$this->note($fileId, $mtime, self::ST_OK, 0);
 			return 'ok';
@@ -236,9 +279,24 @@ class StillService {
 	}
 
 	private function note(int $fileId, int $mtime, int $state, int $tries): void {
-		$this->db->executeStatement('DELETE FROM *PREFIX*fundus_still WHERE file_id = ?', [$fileId]);
-		$this->db->executeStatement('INSERT INTO *PREFIX*fundus_still (file_id, mtime, state, tries, updated) VALUES (?, ?, ?, ?, ?)',
-			[$fileId, $mtime, $state, $tries, time()]);
+		// changed where it is there, else added; added by someone else in between: changed after all (1.2.7.99)
+		$now = time();
+		$set = fn () => $this->db->executeStatement('UPDATE *PREFIX*fundus_still SET mtime = ?, state = ?, tries = ?, updated = ? WHERE file_id = ?',
+			[$mtime, $state, $tries, $now, $fileId]);
+		if ($set() === 0) {
+			try {
+				$this->db->executeStatement('INSERT INTO *PREFIX*fundus_still (file_id, mtime, state, tries, updated) VALUES (?, ?, ?, ?, ?)',
+					[$fileId, $mtime, $state, $tries, $now]);
+			} catch (\Throwable $e) {
+				$r = $this->db->executeQuery('SELECT 1 FROM *PREFIX*fundus_still WHERE file_id = ?', [$fileId]);
+				$there = $r->fetchOne() !== false;
+				$r->closeCursor();
+				if (!$there) {
+					throw $e;   // another trouble than an entry that is there already
+				}
+				$set();
+			}
+		}
 		if ($state !== self::ST_OK) {
 			$this->dropPicture($fileId);
 		}
