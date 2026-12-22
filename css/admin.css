@@ -244,7 +244,9 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 .fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
 
 /* the document types folded away below the template (1.2.7.5) */
-.fundus-fold-h { margin: 18px 0 6px; }
+.fundus-fold-h { margin: 18px 0 6px; display: flex; align-items: center; }
+.fundus-fold-h > .fundus-fold-btn { flex: 0 1 auto; min-width: 0; white-space: normal; text-align: left; height: auto; }
+.fundus-fold-h > .fundus-hint-i { flex: none; }
 .fundus-fold-btn { all: unset; cursor: pointer; font: inherit; font-weight: bold; display: inline-flex; align-items: baseline; gap: 4px; padding: 4px 2px; border-radius: 6px; }
 .fundus-fold-btn:focus-visible { outline: 2px solid var(--color-primary-element, #0082c9); }
 .fundus-fold-arrow { display: inline-block; width: 1em; }
@@ -563,3 +565,5 @@ body[data-themes*="dark"] #fundus-admin button.fundus-hint-i { color: #c9ad55; }
 #fundus-admin .fundus-setup-cmd button { flex: none; margin: 0; }
 #fundus-admin #fundus-setup { margin-bottom: 12px; }
 @media (max-width: 600px) { #fundus-admin .fundus-setup-cmd { flex-direction: column; align-items: stretch; } }
+/* the ⓘ and the last word of its caption stay on one line (1.2.7.110) */
+#fundus-admin .fundus-hint-hold { white-space: nowrap; }

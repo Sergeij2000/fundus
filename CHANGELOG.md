@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.110 — 2026-12-22
+- Settings pages: every info sign now stands beside the caption it belongs to – none alone on a line or in front of a field any more, also on phones.
+
 ## 1.2.7.109 — 2026-12-22
 - Filing: a recognised doctor's letter or lab report goes to the health binder instead of the inbox, also in binders that exist already, when one word of the binder stands at the top of the page. The private template also knows "Arztbrief", "Entlassungsbericht", "Laborbefund" and the like.
 

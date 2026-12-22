@@ -113,24 +113,44 @@
 			while (prev && prev.tagName === 'BR') {
 				prev = prev.previousElementSibling;
 			}
+			// beside a caption: into it where it fills a line of its own (after it the ⓘ would start the next line,
+			// alone or before the field), else after it – one rule for every caption (1.2.7.110)
+			const beside = (c) => {
+				// a caption that ends in plain text: held together with its last word, so that a caption breaking on a
+				// phone never leaves the ⓘ alone on the last line
+				const last = c.lastChild;
+				const m = last && last.nodeType === 3 ? /^([\s\S]*?)(\S+)\s*$/.exec(last.data) : null;
+				if (m) {
+					last.data = m[1];
+					const hold = document.createElement('span');
+					hold.className = 'fundus-hint-hold';
+					hold.append(m[2], b);
+					c.appendChild(hold);
+					return;
+				}
+				if (/^(H[1-6]|P|DIV)$/.test(c.tagName) || getComputedStyle(c).display === 'block') {
+					c.appendChild(b);
+				} else {
+					c.after(b);
+				}
+			};
 			const fld = h.parentElement && h.parentElement.matches('.fundus-dr-field') ? h.parentElement : null;
+			const next = h.nextElementSibling;
+			const group = h.closest('.fundus-group');
 			if (fld && fld.firstElementChild && fld.firstElementChild.tagName === 'SPAN') {
 				fld.firstElementChild.appendChild(b);   // a field's own caption ("Never file")
-			} else if (prev && /^H[1-6]$/.test(prev.tagName)) {
-				prev.appendChild(b);
-			} else if (prev && prev.tagName === 'LABEL') {
-				prev.after(b);
+			} else if (prev && /^(H[1-6]|LABEL)$/.test(prev.tagName)) {
+				beside(prev);
 			} else if (prev && prev.matches('.fundus-admin-row, .fundus-dr-field') && prev.querySelector('label')) {
-				prev.querySelector('label').after(b);
+				beside(prev.querySelector('label'));
 			} else if (rowLabel(h)) {
-				const lb = rowLabel(h);
-				if (lb.tagName === 'P') {
-					lb.appendChild(b);   // a caption that is a paragraph: into it, after it would be a line of its own (1.2.7.108)
-				} else {
-					lb.after(b);
-				}
+				beside(rowLabel(h));
 			} else if (headOf(h)) {
-				headOf(h).appendChild(b);
+				beside(headOf(h));
+			} else if (next && next.matches('.fundus-admin-row') && next.querySelector('label') && !next.querySelector('.fundus-hint-i')) {
+				beside(next.querySelector('label'));   // nothing above: the text introduces the switch below ("Allow internet services")
+			} else if (group && group.querySelector('.fundus-group-h')) {
+				beside(group.querySelector('.fundus-group-h'));   // else the group's heading, never a line of its own
 			} else {
 				h.before(b);
 			}
