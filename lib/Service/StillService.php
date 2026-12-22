@@ -127,7 +127,9 @@ class StillService {
 			$this->note($fileId, (int)$row['mtime'], self::ST_NONE, 0);
 			return 'gone';
 		}
-		$mtime = (int)$node->getMTime();
+		// noted with the change time of the index, which todo() and progress() compare with – not the file's own
+		// (1.2.7.90, Jo): where the two differ, a video was never done and made over and over
+		$mtime = (int)$row['mtime'];
 		$size = (int)$node->getSize();
 		if ($size <= 0) {
 			$this->note($fileId, $mtime, self::ST_NONE, 0);
@@ -268,10 +270,12 @@ class StillService {
 		if (!$node instanceof File) {
 			return null;
 		}
-		$r = $this->db->executeQuery('SELECT mtime, state FROM *PREFIX*fundus_still WHERE file_id = ?', [$fileId]);
+		// for the video's state in the index, as everywhere here (1.2.7.90)
+		$r = $this->db->executeQuery('SELECT s.state FROM *PREFIX*fundus_still s INNER JOIN *PREFIX*fundus_docs d'
+			. ' ON d.file_id = s.file_id AND d.mtime = s.mtime WHERE s.file_id = ?', [$fileId]);
 		$row = $r->fetch();
 		$r->closeCursor();
-		if (!is_array($row) || (int)$row['state'] !== self::ST_OK || (int)$row['mtime'] !== (int)$node->getMTime()) {
+		if (!is_array($row) || (int)$row['state'] !== self::ST_OK) {
 			return null;
 		}
 		try {
@@ -317,7 +321,9 @@ class StillService {
 		$videos = (int)$r->fetchOne();
 		$r->closeCursor();
 		$c = [self::ST_OK => 0, self::ST_NONE => 0];
-		$r = $this->db->executeQuery('SELECT state, COUNT(*) AS n FROM *PREFIX*fundus_still GROUP BY state');
+		// only stills for the video's current state, as todo() sees it (1.2.7.90)
+		$r = $this->db->executeQuery('SELECT s.state, COUNT(*) AS n FROM *PREFIX*fundus_still s INNER JOIN *PREFIX*fundus_docs d'
+			. ' ON d.file_id = s.file_id AND d.mtime = s.mtime GROUP BY s.state');
 		while (($row = $r->fetch()) !== false) {
 			$c[(int)$row['state']] = (int)$row['n'];
 		}
