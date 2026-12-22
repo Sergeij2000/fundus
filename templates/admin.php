@@ -85,6 +85,22 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::collect()); ?><span><?php p($l->t('Collecting')); ?></span></h3>
 		<h3><?php p($l->t('E-mail accounts')); ?></h3>
 		<?php $box('fundus-mail', 'mail', !empty($n['mail']), $l->t('Allow e-mail accounts (IMAP)'), $l->t('Users can connect their mailboxes in the personal settings. Fundus then connects to their mail servers and keeps an index of the mails (sender, recipients, subject, text – no attachments) in the database; the mail itself is fetched when it is opened. Passwords are stored encrypted.')); ?>
+		<?php // text recognition and video stills: what is missing, with the command for this server (1.2.7.108)
+		$su = $_['setup'] ?? ['state' => '', 'command' => ''];
+		$setup = function () use ($su, $l) { ?>
+			<div class="fundus-setup">
+				<p class="fundus-setup-do"><?php p($l->t('Run this command once in a terminal on the server, then reload this page:')); ?></p>
+				<div class="fundus-setup-cmd"><code id="fundus-setup-cmd"><?php p($su['command']); ?></code><button type="button" id="fundus-setup-copy"><?php p($l->t('Copy')); ?></button></div>
+			</div>
+		<?php };
+		if ($su['state'] === 'none') { ?>
+		<div id="fundus-setup" data-state="none">
+			<h3><?php p($l->t('Text recognition (OCR) and video stills')); ?></h3>
+			<p class="settings-hint"><?php p($l->t('The command installs free programs (ocrmypdf, tesseract, ffmpeg) and a small service on your server that only this Nextcloud can reach. Nothing goes to the internet. It is made for Debian and Ubuntu; on other systems install the programs with the package manager there and run the second part. The App Store cannot do this, because it may not install programs. On a rented Nextcloud without access to the server it is not possible.')); ?></p>
+			<p class="fundus-setup-state"><?php p($l->t('Not set up yet. Fundus works without it: scans without text are then found by their name only, and videos show a symbol instead of a picture.')); ?></p>
+			<?php $setup(); ?>
+		</div>
+		<?php } ?>
 		<?php $o = $_['ocr'] ?? null; if (is_array($o)) {
 			// text recognition (1.1.1.71): only where a server-side OCR service was set up
 			$names = ['deu' => $l->t('German'), 'eng' => $l->t('English'), 'fra' => $l->t('French'), 'spa' => $l->t('Spanish'),
@@ -118,11 +134,17 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 			<?php if (!$o['reachable']) { ?>
 				<p class="fundus-admin-warn"><?php p($l->t('The OCR service at %s does not answer. On the server: sudo systemctl status fundus-ocr', [$o['url']])); ?></p>
 			<?php } ?>
+			<?php if ($su['state'] === 'old' || $su['state'] === 'ffmpeg') { ?>
+			<div id="fundus-setup" data-state="<?php p($su['state']); ?>">
+				<p class="fundus-setup-state"><?php p($su['state'] === 'old' ? $l->t('The OCR service on the server is older than this Fundus. Please update it.')
+					: $l->t('Videos show a symbol instead of a picture, because ffmpeg is missing on the server.')); ?></p>
+				<?php $setup(); ?>
+			</div>
+			<?php } ?>
 			<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-ocr-on" data-api="ocr" data-name="on"<?php if ($o['on']) { ?> checked<?php } ?>><label for="fundus-ocr-on"><?php p($l->t('Text recognition for all users')); ?></label><br>
-				<em class="fundus-admin-hint"><?php p($l->t('Scanned PDFs without text get an invisible text layer when they are indexed and can then be searched. The file is replaced; the original stays in the Nextcloud version history. Pages with text stay as they are.')); ?>
+				<em class="fundus-admin-hint"><?php p($l->t('Scanned PDFs without text get an invisible text layer when they are indexed and can then be searched. The file is replaced; the original stays in the Nextcloud version history. Pages with text stay as they are.')); ?> <?php p($l->t('Which folders are recognised and whether small scans are enlarged each user chooses in the personal settings → Fundus.')); ?>
 				<?php if ($o['version'] !== '') { ?> <?php p($l->t('ocrmypdf %1$s at %2$s', [$o['version'], $o['url']])); ?><?php if (($o['jobs'] ?? 0) > 0) { ?> · <?php p($l->n('%n CPU core', '%n CPU cores', (int)$o['jobs'])); ?><?php } ?><?php } ?></em></p>
 			<div class="fundus-admin-sub" id="fundus-ocr-sub">
-				<p class="fundus-admin-row"><em class="fundus-admin-hint fundus-admin-hint-block fundus-admin-hint-flat"><?php p($l->t('Which folders are recognised and whether small scans are enlarged each user chooses in the personal settings → Fundus.')); ?></em></p>
 				<p class="fundus-admin-label"><?php p($l->t('Languages of the documents')); ?></p>
 				<p class="fundus-admin-langs">
 				<?php foreach ($codes as $code) { $id = 'fundus-ocr-l-' . preg_replace('/[^a-z_]/', '', $code); ?>

@@ -124,7 +124,12 @@
 			} else if (prev && prev.matches('.fundus-admin-row, .fundus-dr-field') && prev.querySelector('label')) {
 				prev.querySelector('label').after(b);
 			} else if (rowLabel(h)) {
-				rowLabel(h).after(b);
+				const lb = rowLabel(h);
+				if (lb.tagName === 'P') {
+					lb.appendChild(b);   // a caption that is a paragraph: into it, after it would be a line of its own (1.2.7.108)
+				} else {
+					lb.after(b);
+				}
 			} else if (headOf(h)) {
 				headOf(h).appendChild(b);
 			} else {

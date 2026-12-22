@@ -36,6 +36,9 @@ class OcrService {
 	/** Handed to the service, the result not fetched yet (1.1.1.78). */
 	public const ST_SENT = 5;
 
+	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
+	public const SERVICE = 12;
+
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
 	public const MAX_BYTES = 300 * 1024 * 1024;
@@ -296,6 +299,7 @@ class OcrService {
 			return $this->infoCache = ['service' => (string)($d['service'] ?? ''), 'ocrmypdf' => (string)($d['ocrmypdf'] ?? ''), 'jobs' => (int)($d['jobs'] ?? 0),
 				'ffmpeg' => (string)($d['ffmpeg'] ?? ''),   // service 12 (1.2.7.83): stills of videos
 				'langs' => array_values(array_map('strval', $d['langs'])),
+				'osd' => isset($d['osd']) ? (bool)$d['osd'] : null,   // page orientation model (1.2.6.53; dropped here until 1.2.7.108)
 				'selftest' => $st === null ? null : ['state' => (string)($st['state'] ?? ''), 'detail' => (string)($st['detail'] ?? ''), 't' => (int)($st['t'] ?? 0)]];
 		} catch (\Throwable $e) {
 			return null;

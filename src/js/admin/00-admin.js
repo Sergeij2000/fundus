@@ -78,6 +78,33 @@
 				signal: ac ? ac.signal : undefined,
 			}).finally(() => clearTimeout(timer));
 		};
+		// the command that sets up text recognition and video stills (1.2.7.108): copied with one click
+		const cp = document.getElementById('fundus-setup-copy');
+		if (cp) {
+			const label = cp.textContent;
+			let back = 0;
+			cp.addEventListener('click', async () => {
+				const code = document.getElementById('fundus-setup-cmd');
+				let ok = false;
+				try {
+					await navigator.clipboard.writeText(code.textContent);
+					ok = true;
+				} catch (e) {
+					// no clipboard without https: select the text and copy it the old way
+					const r = document.createRange();
+					r.selectNodeContents(code);
+					const s = window.getSelection();
+					s.removeAllRanges();
+					s.addRange(r);
+					ok = document.execCommand('copy');
+				}
+				cp.textContent = ok ? t('Copied') : t('Please copy the marked text');
+				clearTimeout(back);
+				back = setTimeout(() => {
+					cp.textContent = label;
+				}, 2500);
+			});
+		}
 		// text recognition: how many PDFs wait, are done, …
 		const fmt = (n) => Number(n || 0).toLocaleString();
 		// all users' progress (1.1.1.104, Jo: only an admin sees the totals): the rows of the progress

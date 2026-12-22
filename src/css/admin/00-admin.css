@@ -553,3 +553,14 @@ body[data-themes*="dark"] #fundus-admin .fundus-bd-rules2 select { background-co
 #fundus-admin button.fundus-hint-i.fundus-on { color: #5a4a12; }
 @media (prefers-color-scheme: dark) { #fundus-admin button.fundus-hint-i { color: #c9ad55; } #fundus-admin button.fundus-hint-i.fundus-on { color: #f0e2b0; } }
 body[data-themes*="dark"] #fundus-admin button.fundus-hint-i { color: #c9ad55; }
+
+/* text recognition and video stills not set up: the command for the server, ready to copy (1.2.7.108) */
+#fundus-admin .fundus-setup-state { margin: 4px 0 8px; max-width: 720px; line-height: 1.5; }
+#fundus-admin .fundus-setup-do { margin: 0 0 6px; max-width: 720px; }
+#fundus-admin .fundus-setup-cmd { display: flex; align-items: center; gap: 10px; max-width: 720px; box-sizing: border-box; padding: 10px 12px;
+	border: 1px solid var(--color-border-dark, #ccc); border-radius: var(--border-radius-large, 8px); background: var(--color-main-background); }
+#fundus-admin .fundus-setup-cmd code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; line-height: 1.5;
+	white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; background: none; }
+#fundus-admin .fundus-setup-cmd button { flex: none; margin: 0; }
+#fundus-admin #fundus-setup { margin-bottom: 12px; }
+@media (max-width: 600px) { #fundus-admin .fundus-setup-cmd { flex-direction: column; align-items: stretch; } }

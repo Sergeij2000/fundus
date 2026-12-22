@@ -185,8 +185,12 @@ bash ~/Downloads/fundus_installer_vX_Y_Z_B.sh --ocr
 
 ## 3a. Text recognition (OCR) for scanned PDFs – optional
 
-Only on your own server (hosted Nextclouds have no ocrmypdf – there the Fundus admin page does not
-offer text recognition at all). The installer does everything:
+Only on your own server (hosted Nextclouds cannot install programs). Where it is not set up, the Fundus admin
+page says so and shows the command for this server ready to copy – snap, regular installation or Docker. It
+installs the programs and runs `tools/ocr/fundus_ocr_setup.sh`, which lies in the app, also in the App Store
+version. The same command updates an older service or adds ffmpeg for pictures of videos.
+
+With the installer nothing more is needed:
 
 - If ocrmypdf is on the server, every installation sets up or updates the small service `fundus-ocr`
   (systemd, only 127.0.0.1:8783, with a key, uses all CPU cores), installs the German language if
@@ -655,4 +659,4 @@ installer. The files are copied as for a first installation, the existing tables
 
 ---
 
-Stand: 1.2.7.107
+Stand: 1.2.7.108

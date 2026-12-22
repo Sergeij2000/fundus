@@ -1730,6 +1730,14 @@ OC.L10N.register(
         "“Never file” is not in it: the private area is locked.": "„Nie ablegen“ ist nicht darin: Der Privatbereich ist gesperrt.",
         "Checking …": "Prüfen …",
         "Please enter the mail server.": "Bitte gib den Mail-Server ein.",
-        "Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.": "Frisch installiert: Fundus liest deine Dateien beim nächsten Hintergrundlauf zum ersten Mal ein, meist innerhalb weniger Minuten."
+        "Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.": "Frisch installiert: Fundus liest deine Dateien beim nächsten Hintergrundlauf zum ersten Mal ein, meist innerhalb weniger Minuten.",
+        "Run this command once in a terminal on the server, then reload this page:": "Führe diesen Befehl einmal im Terminal auf dem Server aus und lade danach diese Seite neu:",
+        "Copied": "Kopiert",
+        "Please copy the marked text": "Bitte den markierten Text kopieren",
+        "Text recognition (OCR) and video stills": "Texterkennung (OCR) und Video-Vorschaubilder",
+        "The command installs free programs (ocrmypdf, tesseract, ffmpeg) and a small service on your server that only this Nextcloud can reach. Nothing goes to the internet. It is made for Debian and Ubuntu; on other systems install the programs with the package manager there and run the second part. The App Store cannot do this, because it may not install programs. On a rented Nextcloud without access to the server it is not possible.": "Der Befehl installiert kostenlose Programme (ocrmypdf, tesseract, ffmpeg) und einen kleinen Dienst auf deinem Server, den nur diese Nextcloud nutzen kann. Nichts davon geht ins Internet. Er ist für Debian und Ubuntu gemacht; auf anderen Systemen installierst du die Programme mit der dortigen Paketverwaltung und führst nur den zweiten Teil aus. Der App-Store kann das nicht übernehmen, weil er keine Programme installieren darf. Auf einer gemieteten Nextcloud ohne Zugang zum Server geht es nicht.",
+        "Not set up yet. Fundus works without it: scans without text are then found by their name only, and videos show a symbol instead of a picture.": "Noch nicht eingerichtet. Fundus läuft auch so: Scans ohne Text findest du dann nur über ihren Namen, und Videos zeigen ein Symbol statt eines Bildes.",
+        "The OCR service on the server is older than this Fundus. Please update it.": "Der OCR-Dienst auf dem Server ist älter als dieses Fundus. Bitte aktualisiere ihn.",
+        "Videos show a symbol instead of a picture, because ffmpeg is missing on the server.": "Videos zeigen ein Symbol statt eines Bildes, weil ffmpeg auf dem Server fehlt."
     },
 "nplurals=2; plural=(n != 1);");

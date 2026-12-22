@@ -6,6 +6,7 @@ namespace OCA\Fundus\Settings;
 
 use OCA\Fundus\Service\NetPolicy;
 use OCA\Fundus\Service\OcrService;
+use OCA\Fundus\Service\ServerSetup;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\Settings\ISettings;
 
@@ -25,6 +26,17 @@ class Admin implements ISettings {
 		return ['version' => $v, 'at' => $t > 0 ? $this->fmt->formatDateTime($t, 'short', 'short') : ''];
 	}
 
+	/** Text recognition and video stills: what is missing and the command for it (1.2.7.108). */
+	private function setup(): array {
+		try {
+			$app = \OCP\Server::get(\OCP\App\IAppManager::class)->getAppPath('fundus');
+			$state = ServerSetup::state($this->ocr->configured(), $this->ocr->info());
+			return ['state' => $state, 'command' => $state === '' ? '' : ServerSetup::command(ServerSetup::here($app))];
+		} catch (\Throwable $e) {
+			return ['state' => '', 'command' => ''];
+		}
+	}
+
 	/** All users' progress (1.1.1.104); never in the way of the page */
 	private function allProgress(): ?array {
 		try {
@@ -37,7 +49,7 @@ class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		return new TemplateResponse('fundus', 'admin', ['net' => $this->net->all(), 'geocoderDefault' => NetPolicy::GEOCODER_DEFAULT,
 			// text recognition: null without a service set up – then the page does not offer it (1.1.1.71)
-			'ocr' => $this->ocr->settings(), 'all' => $this->allProgress(), 'installed' => $this->installed(),
+			'ocr' => $this->ocr->settings(), 'setup' => $this->setup(), 'all' => $this->allProgress(), 'installed' => $this->installed(),
 			// document types (1.2.6.38; the areas gone 1.2.7.4)
 			'docRules' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load(),
 			'docRulesMeta' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->meta() ?: (object)[],

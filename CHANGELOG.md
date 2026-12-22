@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.108 — 2026-12-22
+- Administration page: where text recognition and video pictures are not set up on the server, it now says so and shows the command for this server ready to copy (snap, regular installation, Docker). The setup script is now part of the App Store package.
+
 ## 1.2.7.107 — 2026-12-22
 - First installation: an empty Fundus no longer shows "Tidying word lists 0 %" but says that the files are read with the next background run; the clean-up steps for older indexes are left out on a new one. The hint for an empty filing is readable again.
 
