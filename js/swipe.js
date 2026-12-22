@@ -538,6 +538,57 @@
 			stillDone = done;
 		},
 	};
+	/*
+	 * The preview of a photo or video that did not come (1.3.0.2, Jo: after a restart .insv showed "VID", two of them
+	 * came with the next one). As the app starts its sign-in is renewed; a picture asked for in that moment is refused –
+	 * clips and covers ask again since 1.2.3.20, these did not. Now the badge stands in and the picture takes its
+	 * place when a later try brings it. A plain "there is none" (404) ends it at once, except for Insta360 files
+	 * (patient): their picture is made by the 360° viewer's service on demand and may only come a little later.
+	 * For the app and the page. urls: asked in this order, the first picture counts.
+	 */
+	const AGAIN = [300, 1500, 4000, 10000];
+	const AGAIN_PATIENT = AGAIN.concat([30000, 60000]);
+	window.FundusPreviewAgain = function (badge, urls, cls, patient) {
+		const waits = patient ? AGAIN_PATIENT : AGAIN;
+		let n = 0;
+		const next = () => {
+			if (n < waits.length) {
+				setTimeout(go, waits[n++]);
+			}
+		};
+		const go = async () => {
+			if (!badge.isConnected) {
+				return;   // its card is gone, or a picture is there already
+			}
+			let none = 0;
+			for (const url of urls) {
+				let r = null;
+				try {
+					r = await fetch(url, { credentials: 'same-origin', cache: 'reload' });
+				} catch (e) {
+					continue;   // no connection just now
+				}
+				if (r.ok && /^image\//.test(r.headers.get('Content-Type') || '')) {
+					const img = new Image();
+					img.className = cls;
+					img.alt = '';
+					img.addEventListener('load', () => {
+						if (badge.isConnected) {
+							badge.replaceWith(img);
+						}
+					}, { once: true });
+					img.addEventListener('error', next, { once: true });
+					img.src = url;
+					return;
+				}
+				none += r.status === 404 ? 1 : 0;
+			}
+			if (none < urls.length || patient) {
+				next();
+			}
+		};
+		next();
+	};
 	// those out of sight meanwhile: when they are scrolled into view
 	document.addEventListener('scroll', () => {
 		if (stillWait.size && !stillSoon) {

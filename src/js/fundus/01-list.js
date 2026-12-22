@@ -615,7 +615,8 @@
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
 			const still = window.OC.generateUrl('/apps/fundus/api/still/') + h.fileId + '?v=' + (h.mtime || 0);
 			img.src = own ? still : preview;
-			// no picture for this one (e.g. HEIC without Imagick): the badge at once, not asked again
+			// no picture for this one (e.g. HEIC without Imagick): the badge at once; asked again only when it may still
+			// come – refused while the sign-in is renewed, or being made by the 360° viewer (1.3.0.2)
 			const noPic = () => {
 				if (own && img.src.indexOf('/api/still/') >= 0) {
 					img.addEventListener('error', noPic, { once: true });
@@ -625,6 +626,7 @@
 					if (own) {
 						window.FundusStills.wait(badge, still, 'fundus-thumb');   // its still may be made any moment
 					}
+					window.FundusPreviewAgain(badge, own ? [still, preview] : [preview], 'fundus-thumb', !own && h.type === 'video' || /insta360/i.test(String(h.mime || '')) || /\.insp$/i.test(String(h.name || '')));
 				}
 			};
 			img.addEventListener('error', noPic, { once: true });
