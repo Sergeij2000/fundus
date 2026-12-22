@@ -3,6 +3,30 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.0.0 — 2026-12-22
+<!-- sums up -->
+**New**
+- **Filing:** Fundus sorts your documents into binders and tabs, like on a shelf. You decide which there are, by rules or by hand, and browse them above the list. Nothing is moved. Administrators provide a template for private persons or companies.
+- **Document types:** invoices, contracts, insurance policies and many more are recognised, with sender and reference number. Everything can be corrected in the properties.
+- **Properties** for every file: tags, document type, sender and place in the filing.
+- **Private area:** files in folders you choose show only after a password of its own.
+- **AI, if you want it:** helps the administrator set up document types and filing. Off by default; local AIs work too.
+- **Videos** show a picture in the list, photos too.
+- **PDF attachments of mails** are searched as well.
+- **New help**, step by step and with pictures; you can search in it, print it and send it.
+
+**Better**
+- Setting up text recognition: the administration page shows the ready-made command for your server (snap, Docker, All-in-One, regular installation).
+- Scanned pages that lie on their side are turned before they are read.
+- Collecting: when a clip or file is there already, Fundus asks whether to replace it or keep both.
+- The search index needs much less space and is built faster.
+- Clearer settings pages; Fundus asks in its own windows instead of the browser's.
+
+**Fixed**
+- Collecting documents no longer ends with “HTTP 401” after a pause.
+- “Replace” and “Keep both” save the clip instead of “Unknown kind”.
+- Many smaller faults on iPhone, iPad and in Safari.
+
 ## 1.2.7.117 — 2026-12-22
 - Collecting a page or note again: “Replace” and “Keep both” save the clip. They ended with “Unknown kind”: the server looked for the kind of the clip, which the answer to that question does not name, before it took up the waiting clip. The same for PDFs collected by their web address.
 - GitHub pages and the text in the app store rewritten in plain words; start page and installation also in German; screenshots with example data.
