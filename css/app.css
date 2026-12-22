@@ -1904,7 +1904,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.35em; font-weight: 700; margin: 1.6em 0 .4em; color: inherit; }
-.fx-help h2:first-child { margin-top: .2em; }
+.fx-help > h2:first-child { margin-top: .2em; }
 .fx-help h3 { font-size: 1.1em; font-weight: 600; margin: 1.3em 0 .3em; color: inherit; }
 /* where the contents lead to, the text keeps clear of the two page arrows at the top right */
 .fx-help h2[id]::before, .fx-help h3[id]::before { content: ''; float: right; width: 58px; height: 92px; }
@@ -1940,7 +1940,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 }
 .fa-viewer-help { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--fa-bottom); container-type: inline-size; }
 .fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
-.fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.fx-help > h2:not(:first-child), .fx-help .fx-keep > h2 { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 
 /* Viewer find bar (magnifier, 1.1.0.9/1.1.0.11): under the head, like MiniMark's find bar – with
    MiniMark's colours, light and dark (1.1.0.91, Jo: it stayed white in the dark) */

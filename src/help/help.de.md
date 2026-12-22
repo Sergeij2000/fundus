@@ -131,7 +131,7 @@ Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die 
 
 Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
 
-![Passwort für den Privatbereich](setup-private 45% right)
+![Passwort für den Privatbereich](setup-private 45%)
 
 Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbereich](#fh-private).
 
@@ -139,7 +139,7 @@ Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbere
 
 Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
 
-![Das Menü der Fundus-Seite](setup-menu 38% right)
+![Das Menü der Fundus-Seite](setup-menu 38%)
 
 Dann die Seite als App ablegen:
 
@@ -198,7 +198,7 @@ Diese vier Eingaben reichen für fast alles:
 
 > **Tipp:** Gib nur ein **?** ein. Fundus zeigt dann alle Sucheingaben, die es gibt.
 
-![Alle Sucheingaben](search-table 38% right:3)
+![Alle Sucheingaben](search-table 42%)
 
 ### Alle Sucheingaben
 
@@ -235,7 +235,7 @@ Die Reihenfolge wählst du im Filter. Bei **Beste Treffer** lernt Fundus mit: Wa
 
 Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
 
-![Der Filter](filter 33% right)
+![Der Filter](filter 34%)
 
 Jeder Knopf kennt drei Stellungen:
 
@@ -247,7 +247,7 @@ Jeder Knopf kennt drei Stellungen:
 
 Manche Knöpfe klappen weitere Möglichkeiten auf. **E-Mail** bietet zusätzlich „Nicht gelesen“, **Musik & Audio** bietet Interpret, Album und Titel, **Zeitraum** bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.
 
-![Mails der letzten 24 Stunden](filter-time 33% right)
+![Mails der letzten 24 Stunden](filter-time 45%)
 
 Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:
 
@@ -286,15 +286,15 @@ Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punk
 
 **Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
 
-![Knöpfe unter der Maus](card-buttons 42% right)
+![Knöpfe unter der Maus](card-buttons 45%)
 
 Nach dem Papierkorb :icon-trash: fragt Fundus noch einmal nach:
 
-![Rückfrage vor dem Löschen](delete 42%)
+![Rückfrage vor dem Löschen](delete 45%)
 
 **Auf Handy und Tablet** ziehst du den Eintrag nach links und tippst auf den roten Papierkorb :icon-trash::
 
-![Nach links ziehen zum Löschen](phone-delete 30% right)
+![Nach links ziehen zum Löschen](phone-delete 32%)
 
 Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
 
@@ -378,11 +378,11 @@ Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir ein
 
 Auf :icon-plus: und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
 
-![Ordner einordnen](collect-folder 40% right)
+![Ordner einordnen](collect-folder 40%)
 
 ## Eigenschaften und Tags {#fh-props}
 
-Der Knopf mit dem Etikett :icon-tag: zeigt, was Fundus über ein Dokument weiß:
+Der Knopf mit dem Etikett :icon-tag: zeigt, was Fundus über ein Dokument weiß.
 
 ![Eigenschaften einer Rechnung](properties 42% right)
 
@@ -414,13 +414,13 @@ Der runde Knopf :icon-plus: nimmt Neues auf. Wähle oben die Art, dann den Ordne
 
 **Notiz** wählen, schreiben, **Erfassen**. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.
 
-![Eine neue Notiz](collect-note 30% right)
+![Eine neue Notiz](collect-note 38%)
 
 ### Eine Webseite sichern
 
 **Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
 
-![Eine Webseite erfassen](collect-page 36% right)
+![Eine Webseite erfassen](collect-page 38%)
 
 Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder kopiere den Artikel und füge ihn bei **Inhalt einfügen** ein.
 
@@ -428,7 +428,7 @@ Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder ko
 
 **Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
 
-![Dokumente hochladen](collect-document 36% right)
+![Dokumente hochladen](collect-document 38%)
 
 > **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
 
@@ -438,7 +438,7 @@ Neues findest du nach wenigen Sekunden in der Suche.
 
 Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad :icon-gear: → Puzzleteil :icon-puzzle::
 
-![Fundus+ verwalten](plus 44% right)
+![Fundus+ verwalten](plus 48%)
 
 **Am Computer**
 
@@ -458,7 +458,7 @@ Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das kla
 
 Wähle im Filter **Musik & Audio**. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:
 
-![Alben nach Interpreten](music-artist 33% right)
+![Alben nach Interpreten](music-artist 34%)
 
 Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
 
@@ -512,7 +512,7 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 Nach **links** ziehen und den roten Papierkorb :icon-trash: antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild :icon-spam: antippen schiebt sie in den Spam-Ordner:
 
-![Nach rechts ziehen für Spam](phone-spam 30% right)
+![Nach rechts ziehen für Spam](phone-spam 32%)
 
 Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:
 
@@ -531,7 +531,7 @@ Eine einzelne Datei machst du in ihren **Eigenschaften** privat.
 
 **So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss :icon-lock::
 
-![„Privat“ im Filter](private-filter 38% right)
+![„Privat“ im Filter](private-filter 38%)
 
 Gib dein Passwort ein und tippe auf **Entsperren**:
 
@@ -547,7 +547,7 @@ Gib dein Passwort ein und tippe auf **Entsperren**:
 
 ## Teilen und Drucken {#fh-share}
 
-Der Knopf :icon-share: zeigt, was mit einem Dokument möglich ist:
+Der Knopf :icon-share: zeigt, was mit einem Dokument möglich ist.
 
 ![Teilen](share 46% right)
 
@@ -562,7 +562,7 @@ Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 ode
 
 Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 
-![Einstellungen der App](settings 34% right)
+![Einstellungen der App](settings 34%)
 
 | Eintrag | Wozu |
 |---|---|

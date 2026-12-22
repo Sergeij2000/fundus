@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.116 — 2026-12-22
+- Help: every picture stands right below the sentence that speaks of it. Text runs beside a picture only where the whole section is about this one picture (adding a mailbox, properties, sharing). In print a heading, its text and its picture stay together on one page.
+
 ## 1.2.7.115 — 2026-12-22
 - Help: smaller pictures; narrow ones stand at the right with the text beside them – on the screen, on paper and on GitHub (below the text on a phone). Printed it takes about 28 pages instead of 50.
 

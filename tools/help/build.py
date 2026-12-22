@@ -11,7 +11,8 @@
 What the Markdown may use: #, ##, ### with {#id}, paragraphs, lists, tables, > notes, **b**, *i*, `code`,
 [text](#id), ![what it shows](picture-name 40%) – 40 % of the text's width, on the screen and on paper;
 (picture-name 40% right): at the right, the text beside it – the block before the picture (right:3 = the three before)
-and all that follows up to the next heading or picture at the right – and :icon-name: – the picture of the real button, taken
+and all that follows up to the next heading; only where the whole section is about this one picture (1.2.7.116, Jo).
+Every other picture stands right below the sentence that speaks of it – and :icon-name: – the picture of the real button, taken
 from the file that draws it, so the help never shows a stale one. Standard library only (but --pictures)."""
 import html
 import os
@@ -168,20 +169,47 @@ def block_html(lang, block):
     return '\n'.join(out)
 
 
+def item_html(lang, item):
+    if item[0] == 'one':
+        return block_html(lang, item[1])
+    # on a narrow screen the picture goes below its text (CSS: fx-after)
+    _, pic, lead, rest = item
+    out = ['<div class="fx-flow">', block_html(lang, pic)] + [block_html(lang, x) for x in lead]
+    if rest:
+        out += ['<div class="fx-after">'] + [block_html(lang, x) for x in rest] + ['</div>']
+    return '\n'.join(out + ['</div>'])
+
+
 def to_html(lang):
     src = read('src/help/help.' + lang + '.md')
     heads = re.findall(r'^## (.+?) \{#([a-z0-9-]+)\}$', src, re.M)
     out = ['<!-- Built by tools/help/build.py from src/help/help.' + lang + '.md – edit only there. -->',
            '<h2 id="fh-top">' + LANGS[lang][1] + '</h2>', '<ol class="fx-toc">']
     out += ['<li><a href="#' + i + '">' + inline(t) + '</a></li>' for t, i in heads] + ['</ol>']
-    for kind, *part in flows(re.split(r'\n{2,}', src.strip())):
-        if kind == 'one':
-            out.append(block_html(lang, part[0]))
-            continue
-        # on a narrow screen the picture goes below its text (CSS: fx-after)
-        pic, lead, rest = part
-        out += ['<div class="fx-flow">', block_html(lang, pic)] + [block_html(lang, x) for x in lead]
-        out += ['<div class="fx-after">'] + [block_html(lang, x) for x in rest] + ['</div>', '</div>'] if rest else ['</div>']
+    items = flows(re.split(r'\n{2,}', src.strip()))
+    i = 0
+    while i < len(items):
+        # what belongs together stays on one printed page: headings, their first block, and a picture with its sentence
+        group = []
+        while i < len(items) and items[i][0] == 'one' and items[i][1].startswith('#'):
+            group.append(items[i])
+            i += 1
+        if i < len(items) and not (items[i][0] == 'one' and items[i][1].startswith('|')):
+            group.append(items[i])
+            i += 1
+            # "There are three:" – with what it announces
+            while i < len(items) and group[-1][0] == items[i][0] == 'one' and group[-1][1].endswith(':') and items[i][1][0] not in '|#!':
+                group.append(items[i])
+                i += 1
+            if i < len(items) and items[i][0] == 'one' and items[i][1].startswith('!['):
+                group.append(items[i])
+                i += 1
+        elif not group:
+            group.append(items[i])
+            i += 1
+        out += ['<div class="fx-keep">'] if len(group) > 1 else []
+        out += [item_html(lang, x) for x in group]
+        out += ['</div>'] if len(group) > 1 else []
     text = '\n'.join(out) + '\n'
     ids = set(re.findall(r' id="([^"]+)"', text))
     for a in re.findall(r'href="#([^"]+)"', text):
@@ -213,7 +241,7 @@ def to_docs(lang, folder):
     parts = []
     for kind, *part in flows(re.split(r'\n{2,}', src.strip())):
         # GitHub shows align and width of a picture; the line after ends the text beside it
-        parts += [part[0]] if kind == 'one' else [part[0]] + part[1] + part[2] + ['<br clear="right">']
+        parts += [part[0]] if kind == 'one' else [part[0]] + part[1] + part[2] + ['<br clear="all">']
     src = '\n\n'.join(parts) + '\n'
     src = re.sub(PIC, pic, src, flags=re.M)
     src = re.sub(r':icon-([a-z]+):', ico, src)

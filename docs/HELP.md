@@ -162,25 +162,23 @@ The mails stay on your mail server. Fundus only keeps what it needs for the sear
 
 <a id="fh-setup-private"></a>
 
-<br clear="right">
+<br clear="all">
 
 ### Step 9: Switch on the private area (if you like)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-private-dark.webp"><img src="../img/help/en-setup-private-light.webp" alt="Password for the private area" width="45%" align="right"></picture>
-
 Files from private folders only appear after a password of their own. Under **Private area**, click **Set password …**:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-private-dark.webp"><img src="../img/help/en-setup-private-light.webp" alt="Password for the private area" width="45%"></picture>
 
 Then choose the folders at **Private folders**. More about this under [Private area](#fh-private).
 
 <a id="fh-install"></a>
 
-<br clear="right">
-
 ### Step 10: Put Fundus on your device as an app
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-menu-dark.webp"><img src="../img/help/en-setup-menu-light.webp" alt="The menu of the Fundus page" width="38%" align="right"></picture>
-
 On the Fundus page, click **☰** at the top right → **Open or install Fundus in the browser**:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-menu-dark.webp"><img src="../img/help/en-setup-menu-light.webp" alt="The menu of the Fundus page" width="38%"></picture>
 
 Then add the page as an app:
 
@@ -192,8 +190,6 @@ Then add the page as an app:
 Done. Just type a word at the top; Fundus searches names and contents.
 
 <a id="fh-what"></a>
-
-<br clear="right">
 
 ## First look
 
@@ -234,8 +230,6 @@ Fundus is not fussy:
 
 ### Searching more precisely
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-search-table-dark.webp"><img src="../img/help/en-search-table-light.webp" alt="All search inputs" width="38%" align="right"></picture>
-
 These four are enough for almost everything:
 
 | Input | Finds |
@@ -247,7 +241,7 @@ These four are enough for almost everything:
 
 > **Tip:** Type just a **?**. Fundus then shows every search input there is.
 
-<br clear="right">
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-search-table-dark.webp"><img src="../img/help/en-search-table-light.webp" alt="All search inputs" width="42%"></picture>
 
 ### All search inputs
 
@@ -284,9 +278,9 @@ You choose the order in the filter. With **Best match**, Fundus learns: what you
 
 ## Filtering
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-dark.webp"><img src="../img/help/en-filter-light.webp" alt="The filter" width="33%" align="right"></picture>
-
 The filter narrows the list down. You can choose several kinds at once, plus a folder and the sorting.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-dark.webp"><img src="../img/help/en-filter-light.webp" alt="The filter" width="34%"></picture>
 
 Every button has three positions:
 
@@ -296,17 +290,13 @@ Every button has three positions:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-off-dark.webp"><img src="../img/help/en-filter-off-light.webp" alt="PDFs are hidden" width="45%"></picture>
 
-<br clear="right">
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-time-dark.webp"><img src="../img/help/en-filter-time-light.webp" alt="Mails of the last 24 hours" width="33%" align="right"></picture>
-
 Some buttons open more choices. **E-mail** also offers “Not read”, **Music & audio** offers artist, album and title, **Period** offers today, this week and more. At “Last 24 h” you can tap the number and the unit to change them.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-time-dark.webp"><img src="../img/help/en-filter-time-light.webp" alt="Mails of the last 24 hours" width="45%"></picture>
 
 What applies right now is shown as small labels above the list. A × removes the filter:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filter-pills-dark.webp"><img src="../img/help/en-filter-pills-light.webp" alt="Active filters above the list" width="42%"></picture>
-
-<br clear="right">
 
 ### Saving a filter
 
@@ -341,23 +331,19 @@ The gold frame shows what you opened last. An orange dot means: this mail has no
 
 ### Deleting
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-card-buttons-dark.webp"><img src="../img/help/en-card-buttons-light.webp" alt="Buttons under the mouse" width="42%" align="right"></picture>
-
 **On a computer**, move the mouse to the top right of the entry. The buttons for deleting and for the properties appear there:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-card-buttons-dark.webp"><img src="../img/help/en-card-buttons-light.webp" alt="Buttons under the mouse" width="45%"></picture>
 
 After the bin <img src="icons/trash.svg" alt="trash" width="18" align="center"> Fundus asks once more:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-delete-dark.webp"><img src="../img/help/en-delete-light.webp" alt="Question before deleting" width="42%"></picture>
-
-<br clear="right">
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-phone-delete-dark.webp"><img src="../img/help/en-phone-delete-light.webp" alt="Drag to the left to delete" width="30%" align="right"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-delete-dark.webp"><img src="../img/help/en-delete-light.webp" alt="Question before deleting" width="45%"></picture>
 
 **On a phone or tablet**, drag the entry to the left and tap the red bin <img src="icons/trash.svg" alt="trash" width="18" align="center">:
 
-Deleted files are in Nextcloud’s bin and can be restored there. You can only delete folders when they are empty. What others share with you cannot be deleted here.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-phone-delete-dark.webp"><img src="../img/help/en-phone-delete-light.webp" alt="Drag to the left to delete" width="32%"></picture>
 
-<br clear="right">
+Deleted files are in Nextcloud’s bin and can be restored there. You can only delete folders when they are empty. What others share with you cannot be deleted here.
 
 ### More ways to do things
 
@@ -441,19 +427,17 @@ Once you have filed a few similar documents by hand, Fundus proposes a rule. If 
 
 ### Filing a whole folder
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-folder-dark.webp"><img src="../img/help/en-collect-folder-light.webp" alt="Filing a folder" width="40%" align="right"></picture>
-
 Tap <img src="icons/plus.svg" alt="plus" width="18" align="center"> and then **File a folder**. Choose the Nextcloud folder and the binder. With the tick at the bottom this also applies to everything added later.
 
-<a id="fh-props"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-folder-dark.webp"><img src="../img/help/en-collect-folder-light.webp" alt="Filing a folder" width="40%"></picture>
 
-<br clear="right">
+<a id="fh-props"></a>
 
 ## Properties and tags
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-properties-dark.webp"><img src="../img/help/en-properties-light.webp" alt="Properties of an invoice" width="42%" align="right"></picture>
 
-The button with the label <img src="icons/tag.svg" alt="tag" width="18" align="center"> shows what Fundus knows about a document:
+The button with the label <img src="icons/tag.svg" alt="tag" width="18" align="center"> shows what Fundus knows about a document.
 
 “Automatic” means: Fundus found this out by itself. If something is wrong, just change it. Your entry then counts, even when Fundus reads the file again.
 
@@ -466,7 +450,7 @@ Fundus does not change the file itself.
 
 <a id="fh-collect"></a>
 
-<br clear="right">
+<br clear="all">
 
 ## Collecting
 
@@ -485,27 +469,23 @@ The round button <img src="icons/plus.svg" alt="plus" width="18" align="center">
 
 ### Writing a note
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-note-dark.webp"><img src="../img/help/en-collect-note-light.webp" alt="A new note" width="30%" align="right"></picture>
-
 Choose **Note**, write, **Collect**. Without a title of your own, Fundus takes the beginning of the note.
 
-<br clear="right">
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-note-dark.webp"><img src="../img/help/en-collect-note-light.webp" alt="A new note" width="38%"></picture>
 
 ### Saving a web page
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-page-dark.webp"><img src="../img/help/en-collect-page-light.webp" alt="Collecting a web page" width="36%" align="right"></picture>
-
 Choose **Simplified page** and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. If it disappears from the internet later, you still have it.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-page-dark.webp"><img src="../img/help/en-collect-page-light.webp" alt="Collecting a web page" width="38%"></picture>
 
 If you have to be signed in to the page, better use [Fundus+](#fh-plus). Or copy the article and paste it at **Paste content**.
 
-<br clear="right">
-
 ### Uploading documents
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-document-dark.webp"><img src="../img/help/en-collect-document-light.webp" alt="Uploading documents" width="36%" align="right"></picture>
-
 Choose **Document**, then **Choose files …** You can name the right filing binder straight away.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-document-dark.webp"><img src="../img/help/en-collect-document-light.webp" alt="Uploading documents" width="38%"></picture>
 
 > **Quicker on a computer:** drag files, pictures, a link or marked text onto the Fundus window. The right kind is then already chosen.
 
@@ -513,13 +493,11 @@ New things can be found after a few seconds.
 
 <a id="fh-plus"></a>
 
-<br clear="right">
-
 ## Collecting web pages with Fundus+
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-plus-dark.webp"><img src="../img/help/en-plus-light.webp" alt="Manage Fundus+" width="44%" align="right"></picture>
-
 With Fundus+ you save the page you are reading with one click. This also works with articles you have to sign in for. Set it up under gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> → puzzle piece <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center">:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-plus-dark.webp"><img src="../img/help/en-plus-light.webp" alt="Manage Fundus+" width="48%"></picture>
 
 **On a computer**
 
@@ -537,17 +515,13 @@ With Fundus+ you save the page you are reading with one click. This also works w
 
 <a id="fh-music"></a>
 
-<br clear="right">
-
 ## Music
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-music-artist-dark.webp"><img src="../img/help/en-music-artist-light.webp" alt="Albums by artist" width="33%" align="right"></picture>
 
 Choose **Music & audio** in the filter. The list shows your albums by artist; the letters on the right jump ahead:
 
-With **Artist**, **Album** and **Title** in the filter you decide what the list is sorted and searched by. A tap on an album shows its tracks. The arrow at the top left leads back.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-music-artist-dark.webp"><img src="../img/help/en-music-artist-light.webp" alt="Albums by artist" width="34%"></picture>
 
-<br clear="right">
+With **Artist**, **Album** and **Title** in the filter you decide what the list is sorted and searched by. A tap on an album shows its tracks. The arrow at the top left leads back.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-music-player-dark.webp"><img src="../img/help/en-music-player-light.webp" alt="An album and the player" width="65%"></picture>
 
@@ -601,9 +575,9 @@ If you open a mail in Fundus, your mail program counts it as read too. Fundus fe
 
 ### Deleting and spam
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-phone-spam-dark.webp"><img src="../img/help/en-phone-spam-light.webp" alt="Drag to the right for spam" width="30%" align="right"></picture>
-
 Drag to the **left** and tap the red bin <img src="icons/trash.svg" alt="trash" width="18" align="center"> to delete a mail. Drag to the **right** and tap the orange shield <img src="icons/spam.svg" alt="spam" width="18" align="center"> to move it to the spam folder:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-phone-spam-dark.webp"><img src="../img/help/en-phone-spam-light.webp" alt="Drag to the right for spam" width="32%"></picture>
 
 On a computer, buttons for this appear under the mouse. You switch both on once, under Settings in Nextcloud:
 
@@ -614,8 +588,6 @@ Deleted mails are in the trash of your mailbox. Fundus never deletes them for go
 
 <a id="fh-private"></a>
 
-<br clear="right">
-
 ## Private area
 
 Not everyone who looks at your screen should see everything. Fundus shows files in the private area only after a password. Which folders are private is set under Settings in Nextcloud → **Private area**:
@@ -624,9 +596,9 @@ Not everyone who looks at your screen should see everything. Fundus shows files 
 
 You make a single file private in its **Properties**.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-private-filter-dark.webp"><img src="../img/help/en-private-filter-light.webp" alt="“Private” in the filter" width="38%" align="right"></picture>
-
 **This is how you see them again:** tap **Private** with the lock <img src="icons/lock.svg" alt="lock" width="18" align="center"> in the filter:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-private-filter-dark.webp"><img src="../img/help/en-private-filter-light.webp" alt="“Private” in the filter" width="38%"></picture>
 
 Enter your password and tap **Unlock**:
 
@@ -642,13 +614,11 @@ Above the list it now says “Private”. The × locks it again at once. Otherwi
 
 <a id="fh-share"></a>
 
-<br clear="right">
-
 ## Sharing and printing
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-share-dark.webp"><img src="../img/help/en-share-light.webp" alt="Sharing" width="46%" align="right"></picture>
 
-The button <img src="icons/share.svg" alt="share" width="18" align="center"> shows what you can do with a document:
+The button <img src="icons/share.svg" alt="share" width="18" align="center"> shows what you can do with a document.
 
 - **The file:** send it or save it on the device.
 - **Print:** on a computer the print dialog opens at once. On iPhone and iPad the share sheet opens; choose “Print” there.
@@ -659,13 +629,13 @@ For a public link, Fundus asks how long it should be valid: 1, 2, 7 or 30 days, 
 
 <a id="fh-settings"></a>
 
-<br clear="right">
+<br clear="all">
 
 ## Settings
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-settings-dark.webp"><img src="../img/help/en-settings-light.webp" alt="Settings of the app" width="34%" align="right"></picture>
-
 The gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> at the top left opens the settings of the app:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-settings-dark.webp"><img src="../img/help/en-settings-light.webp" alt="Settings of the app" width="34%"></picture>
 
 | Entry | What for |
 |---|---|
@@ -685,8 +655,6 @@ On the Fundus page in Nextcloud the menu is at the top right under **☰**. It h
 - **Exclusions …** sets what Fundus should not read.
 
 <a id="fh-keys"></a>
-
-<br clear="right">
 
 ## Keys on a computer
 

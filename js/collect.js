@@ -2098,7 +2098,7 @@
 		const CSS = 'body{margin:20px auto;padding:0 16px;max-width:760px;background:#fff;color:#1d1d1f;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
 			+ 'h1{font-size:24px}h2{font-size:20px;margin:28px 0 6px;padding-top:10px;border-top:1px solid #ddd}h3{font-size:16px;margin:20px 0 4px}h2,h3{break-after:avoid;page-break-after:avoid}p{margin:6px 0}'
 			+ 'figure{margin:10px 0 14px;break-inside:avoid;page-break-inside:avoid}p:has(+figure){break-after:avoid;page-break-after:avoid}figure img{display:block;max-width:100%;height:auto;border:1px solid #ccc;border-radius:8px}'
-			+ '.fx-flow{display:flow-root;break-inside:avoid;page-break-inside:avoid}.fx-right{float:right;margin:6px 0 10px 20px}.fx-flow table{width:auto}'
+			+ '.fx-keep,.fx-flow{display:flow-root;break-inside:avoid;page-break-inside:avoid}.fx-right{float:right;margin:6px 0 10px 20px}.fx-flow table{width:auto}'
 			+ 'table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;vertical-align:top;padding:4px 12px 4px 0;border-bottom:1px solid #e3e3e3}tr{break-inside:avoid;page-break-inside:avoid}'
 			+ '.fx-tip{background:#f1efe8;border-radius:8px;padding:8px 12px;break-inside:avoid;page-break-inside:avoid}.fx-toc{columns:2}a{color:inherit}code{font:13px ui-monospace,Menlo,monospace}'
 			+ '.fx-hbtn{display:inline-block;color:#806b22;vertical-align:-3px;margin:0 2px}.fx-hbtn i{display:none}';

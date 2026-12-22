@@ -20,40 +20,65 @@
 <li><a href="#fh-keys">Tasten am Computer</a></li>
 <li><a href="#fh-good">Wenn etwas nicht klappt</a></li>
 </ol>
+<div class="fx-keep">
 
 <p>Fundus findet alles in deiner Nextcloud: Dokumente, Fotos, Musik, Notizen und auf Wunsch auch deine E-Mails. Gesucht wird nicht nur im Namen, sondern auch im Inhalt. Deine Dateien bleiben dabei, wo sie sind.</p>
+</div>
+<div class="fx-keep">
 <h2 id="fh-setup">Fundus einrichten</h2>
 <p>Vom App-Store bis zur ersten Suche. Die Schritte 1 bis 5 macht der <b>Administrator</b> einmal. Ab Schritt 6 richtet <b>jeder Benutzer</b> seinen Fundus selbst ein. Ist bei dir schon alles eingerichtet, lies bei <a href="#fh-what">Der erste Blick</a> weiter.</p>
+</div>
+<div class="fx-keep">
 <h3>Schritt 1: Fundus installieren</h3>
 <p>In Nextcloud oben rechts auf das Profilbild → <b>Apps</b>, nach „Fundus“ suchen und <b>Herunterladen und aktivieren</b> wählen. Danach steht das Fundus-Symbol oben in der Leiste.</p>
+</div>
 <p>Fundus läuft sofort und braucht keine weiteren Programme.</p>
+<div class="fx-keep">
 <h3>Schritt 2: Der erste Start</h3>
 <p>Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.</p>
+</div>
+<div class="fx-keep">
 <p>Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in <a href="#fh-setup-template">Schritt 3</a>, danach verschwindet er. Das Einlesen läuft auch ohne sie.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="570" height="199" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-start-dark.webp" alt="Fundus direkt nach der Installation" width="570" height="199" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Es passiert nichts?</b> Die Hintergrundaufgaben von Nextcloud sollten auf <b>Cron</b> stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.</p>
+<div class="fx-keep">
 <h3 id="fh-setup-template">Schritt 3: Vorlage für die Ablageordner wählen</h3>
 <p>Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Welche Ablageordner es seinen Benutzern vorschlägt, bestimmt eine Vorlage.</p>
+</div>
+<div class="fx-keep">
 <p>Der Link <b>Zur Vorlage …</b> im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → <b>Fundus</b>.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-template-light.webp" alt="Noch keine Vorlage" width="494" height="390" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-template-dark.webp" alt="Noch keine Vorlage" width="494" height="390" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Bei <b>Zurücksetzen auf</b> entweder <b>Privatperson</b> oder <b>Firma</b> auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-template-done-light.webp" alt="Die Vorlage für eine Privatperson" width="456" height="316" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-template-done-dark.webp" alt="Die Vorlage für eine Privatperson" width="456" height="316" loading="lazy"></figure>
+</div>
 <p>Namen, Register und Regeln lassen sich jetzt anpassen, müssen es aber nicht.</p>
+<div class="fx-keep">
 <h3 id="fh-setup-ocr">Schritt 4: Texterkennung und Video-Vorschaubilder einrichten</h3>
 <p>Fundus arbeitet auch ohne diesen Schritt. Er bringt zwei Dinge dazu:</p>
+</div>
 <table>
 <tr><th>Dateien</th><th>Ohne</th><th>Mit</th></tr>
 <tr><td>Gescannte PDFs</td><td>nur über den Namen zu finden</td><td>auch über den Inhalt zu finden</td></tr>
 <tr><td>Videos</td><td>ein Symbol in der Liste</td><td>ein Vorschaubild in der Liste</td></tr>
 </table>
+<div class="fx-keep">
 <p>Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter <b>Erfassen</b> einen fertigen Befehl:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="219" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-dark.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="219" loading="lazy"></figure>
+</div>
 <p>Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.</p>
+<div class="fx-keep">
 <p><b>Nextcloud als Snap:</b></p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="494" height="78" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-snap-dark.webp" alt="Der Befehl für Nextcloud als Snap" width="494" height="78" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p><b>Nextcloud in Docker, auch All-in-One (AiO):</b></p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="494" height="107" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-docker-dark.webp" alt="Der Befehl für Nextcloud in Docker" width="494" height="107" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Wichtig:</b> Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.</p>
+<div class="fx-keep">
 <p>So gehst du vor:</p>
 <ol>
 <li>Auf <b>Kopieren</b> klicken.</li>
@@ -63,30 +88,46 @@
 <li>Die <b>Sprachen</b> ankreuzen, die in deinen Dokumenten vorkommen.</li>
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="494" height="211" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-on-dark.webp" alt="Die Texterkennung ist eingeschaltet" width="494" height="211" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Kein Debian oder Ubuntu?</b> Der erste Teil des Befehls (<code>apt …</code>) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten <code>&amp;&amp;</code> aus.</p>
 <p class="fx-tip"><b>Gemietete Nextcloud?</b> Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.</p>
+<div class="fx-keep">
 <h3 id="fh-setup-allow">Schritt 5: E-Mail und Internetdienste erlauben</h3>
 <p>Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf, bis du es erlaubst.</p>
+</div>
+<div class="fx-keep">
 <ul>
 <li><b>E-Mail-Konten erlauben (IMAP)</b>, unter <b>Erfassen</b>: Benutzer dürfen ihre Postfächer in die Suche aufnehmen.</li>
 <li><b>Internetdienste erlauben</b>, unter <b>Dienst und Speicher</b>: Ortsnamen für Fotos und Albumcover für Musik.</li>
 </ul>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-services-light.webp" alt="Internetdienste" width="418" height="283" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-services-dark.webp" alt="Internetdienste" width="418" height="283" loading="lazy"></figure>
+</div>
 <p>Der Abschnitt <b>KI</b> hilft beim Verfeinern der Vorlage. Für den Betrieb ist er nicht nötig.</p>
+<div class="fx-keep">
 <h3 id="fh-setup-filing">Schritt 6: Die eigenen Ablageordner anlegen</h3>
 <p>Ab hier richtet jeder Benutzer für sich ein: Profilbild → <b>Einstellungen</b> → <b>Fundus</b> (unter „Persönlich“). In der Fundus-App führt das Zahnrad <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> → <b>Einstellungen in Nextcloud</b> dorthin.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-filing-empty-light.webp" alt="Noch keine Ablageordner" width="456" height="166" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-filing-empty-dark.webp" alt="Noch keine Ablageordner" width="456" height="166" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p><b>Vorschläge …</b> zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-proposal-light.webp" alt="Vorschlag für die Ablage" width="456" height="291" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-proposal-dark.webp" alt="Vorschlag für die Ablage" width="456" height="291" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Ganz unten auf <b>Übernehmen</b>:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-proposal-take-light.webp" alt="Übernehmen" width="456" height="124" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-proposal-take-dark.webp" alt="Übernehmen" width="456" height="124" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Angelegt werden nur Ordner, für die es Dokumente gibt:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="418" height="317" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-filing-done-dark.webp" alt="Die fertige Ablage" width="418" height="317" loading="lazy"></figure>
+</div>
 <p>Einen eigenen Ordner legst du mit <b>Neuer Ablageordner</b> an. Unter <b>Regeln</b> bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender.</p>
 <p class="fx-tip"><b>Tipp:</b> Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit <b>Vorschläge …</b> lassen sie sich jederzeit ergänzen.</p>
+<div class="fx-keep">
 <h3 id="fh-setup-myocr">Schritt 7: Ordner für die Texterkennung wählen</h3>
 <p>Diesen Abschnitt gibt es nur, wenn der Administrator die Texterkennung eingerichtet hat (Schritt 4). Sie ist dann für alle deine Ordner eingeschaltet. Möchtest du nur bestimmte Ordner, trage sie bei <b>In diesen Ordnern erkennen</b> ein:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-my-ocr-light.webp" alt="Texterkennung für bestimmte Ordner" width="418" height="149" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-my-ocr-dark.webp" alt="Texterkennung für bestimmte Ordner" width="418" height="149" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <h3 id="fh-setup-mail">Schritt 8: Ein E-Mail-Postfach hinzufügen</h3>
 <div class="fx-flow">
 <figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-setup-mail-light.webp" alt="E-Mail-Konto hinzufügen" width="342" height="348" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-mail-dark.webp" alt="E-Mail-Konto hinzufügen" width="342" height="348" loading="lazy"></figure>
@@ -101,19 +142,19 @@
 <p>Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die Suche braucht.</p>
 </div>
 </div>
+</div>
+<div class="fx-keep">
 <h3 id="fh-setup-private">Schritt 9: Den Privatbereich einschalten (wenn gewünscht)</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="342" height="241" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-private-dark.webp" alt="Passwort für den Privatbereich" width="342" height="241" loading="lazy"></figure>
 <p>Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter <b>Privatbereich</b> auf <b>Passwort festlegen …</b>:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="342" height="241" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-private-dark.webp" alt="Passwort für den Privatbereich" width="342" height="241" loading="lazy"></figure>
+</div>
 <p>Danach bei <b>Private Ordner</b> die Ordner auswählen. Mehr dazu unter <a href="#fh-private">Privatbereich</a>.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h3 id="fh-install">Schritt 10: Fundus als App auf dein Gerät holen</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="289" height="243" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-menu-dark.webp" alt="Das Menü der Fundus-Seite" width="289" height="243" loading="lazy"></figure>
 <p>Auf der Fundus-Seite rechts oben <b>☰</b> → <b>Fundus im Browser öffnen/installieren</b>:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="289" height="243" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-menu-dark.webp" alt="Das Menü der Fundus-Seite" width="289" height="243" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Dann die Seite als App ablegen:</p>
 <ul>
 <li><b>iPhone und iPad:</b> Teilen → Zum Home-Bildschirm</li>
@@ -121,12 +162,13 @@
 <li><b>Chrome und Edge am Computer:</b> das Installations-Symbol in der Adressleiste</li>
 <li><b>Safari auf dem Mac:</b> Ablage → Zum Dock hinzufügen</li>
 </ul>
+</div>
 <p>Fertig. Ein Wort oben eingeben genügt, Fundus sucht in Namen und Inhalten.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h2 id="fh-what">Der erste Blick</h2>
 <p>Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts das geöffnete Dokument.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-overview-light.webp" alt="Die Fundus-App mit Nummern" width="646" height="434" loading="lazy"><img class="fx-shot-dark" src="help-img/de-overview-dark.webp" alt="Die Fundus-App mit Nummern" width="646" height="434" loading="lazy"></figure>
+</div>
 <table>
 <tr><th>Nr.</th><th>Was es ist</th><th>Wozu</th></tr>
 <tr><td>1</td><td>Suchfeld</td><td>Wörter eingeben, Fundus sucht in Namen und Inhalten</td></tr>
@@ -141,9 +183,12 @@
 </table>
 <p>Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt er den Bildschirm. Zurück geht es mit dem Pfeil oben links oder mit einem Wisch vom linken Rand nach rechts.</p>
 <p class="fx-tip"><b>Tipp:</b> Die Linie zwischen Liste und Dokument lässt sich verschieben. Ein Doppelklick darauf stellt die normale Aufteilung wieder her.</p>
+<div class="fx-keep">
 <h2 id="fh-search">Suchen</h2>
 <p>Einfach ein oder mehrere Wörter eingeben. Gefunden wird, was <b>alle</b> Wörter enthält. Die Fundstellen sind gelb markiert, in der Liste und im geöffneten Dokument.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-search-light.webp" alt="Suche nach „rechnung“" width="570" height="383" loading="lazy"><img class="fx-shot-dark" src="help-img/de-search-dark.webp" alt="Suche nach „rechnung“" width="570" height="383" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Fundus ist dabei nicht pingelig:</p>
 <ul>
 <li><b>rechnung</b> findet auch „Rechnungen“ und „Rechnungsnummer“.</li>
@@ -151,10 +196,11 @@
 <li><b>todo</b> findet auch „to do“.</li>
 <li>Groß- und Kleinschreibung ist egal.</li>
 </ul>
+</div>
+<div class="fx-keep">
 <h3>Genauer suchen</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-search-table-light.webp" alt="Alle Sucheingaben" width="289" height="346" loading="lazy"><img class="fx-shot-dark" src="help-img/de-search-table-dark.webp" alt="Alle Sucheingaben" width="289" height="346" loading="lazy"></figure>
 <p>Diese vier Eingaben reichen für fast alles:</p>
+</div>
 <table>
 <tr><th>Eingabe</th><th>Findet</th></tr>
 <tr><td><code>"rechnung strom"</code></td><td>genau diese Wörter in dieser Reihenfolge</td></tr>
@@ -162,7 +208,9 @@
 <tr><td><code>rechnung ODER mahnung</code></td><td>eines von beiden</td></tr>
 <tr><td><code>rechnung neumann</code></td><td>die Rechnungen von Neumann zuerst, danach alles andere mit beiden Wörtern</td></tr>
 </table>
+<div class="fx-keep">
 <p class="fx-tip"><b>Tipp:</b> Gib nur ein <b>?</b> ein. Fundus zeigt dann alle Sucheingaben, die es gibt.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-search-table-light.webp" alt="Alle Sucheingaben" width="319" height="382" loading="lazy"><img class="fx-shot-dark" src="help-img/de-search-table-dark.webp" alt="Alle Sucheingaben" width="319" height="382" loading="lazy"></figure>
 </div>
 <h3>Alle Sucheingaben</h3>
 <table>
@@ -185,15 +233,20 @@
 <tr><td><code>ablage:Fahrzeuge</code></td><td>nur aus diesem Ablageordner</td></tr>
 </table>
 <p>Die englischen Formen gehen auch, zum Beispiel <code>OR</code>, <code>after:</code> und <code>filetype:</code>.</p>
+<div class="fx-keep">
 <h3>Nummern, Beträge und Mailadressen</h3>
 <p>Rechnungsnummern, Beträge, Datumsangaben und Versionen gibst du so ein, wie sie dastehen: <code>2026-1187</code>, <code>549,00</code> oder <code>04.11.2026</code>. Eine Mailadresse findet genau diese Adresse.</p>
+</div>
+<div class="fx-keep">
 <h3>Was oben steht</h3>
 <p>Die Reihenfolge wählst du im Filter. Bei <b>Beste Treffer</b> lernt Fundus mit: Was du oft öffnest, rückt nach oben. Dieses Wissen bleibt auf deinem Server. Tippst du ins leere Suchfeld, erscheinen deine letzten Suchen. <b>Verlauf löschen</b> darunter löscht auch das Gelernte.</p>
+</div>
+<div class="fx-keep">
 <h2 id="fh-filter">Filtern</h2>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-filter-light.webp" alt="Der Filter" width="251" height="421" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-dark.webp" alt="Der Filter" width="251" height="421" loading="lazy"></figure>
 <p>Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-light.webp" alt="Der Filter" width="258" height="434" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-dark.webp" alt="Der Filter" width="258" height="434" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Jeder Knopf kennt drei Stellungen:</p>
 <ol>
 <li><b>Einmal tippen:</b> nur diese Art zeigen.</li>
@@ -202,15 +255,15 @@
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-off-light.webp" alt="PDFs sind ausgeblendet" width="342" height="154" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-off-dark.webp" alt="PDFs sind ausgeblendet" width="342" height="154" loading="lazy"></figure>
 </div>
-</div>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="251" height="421" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-time-dark.webp" alt="Mails der letzten 24 Stunden" width="251" height="421" loading="lazy"></figure>
+<div class="fx-keep">
 <p>Manche Knöpfe klappen weitere Möglichkeiten auf. <b>E-Mail</b> bietet zusätzlich „Nicht gelesen“, <b>Musik &amp; Audio</b> bietet Interpret, Album und Titel, <b>Zeitraum</b> bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="342" height="247" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-time-dark.webp" alt="Mails der letzten 24 Stunden" width="342" height="247" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-pills-light.webp" alt="Aktive Filter über der Liste" width="319" height="257" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-pills-dark.webp" alt="Aktive Filter über der Liste" width="319" height="257" loading="lazy"></figure>
 </div>
-</div>
+<div class="fx-keep">
 <h3>Filter speichern</h3>
 <p>Ganz unten im Filter stehen zwei Knöpfe:</p>
 <ul>
@@ -218,11 +271,14 @@
 <li><b>Als Standard speichern</b> bestimmt, was der Knopf <b>Zurücksetzen</b> einstellt.</li>
 </ul>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-save-light.webp" alt="Filter speichern" width="342" height="140" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-save-dark.webp" alt="Filter speichern" width="342" height="140" loading="lazy"></figure>
+</div>
 <p>Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.</p>
 <p class="fx-tip"><b>Wichtig:</b> Zurücksetzen blendet anfangs E-Mails und erkannte Scans aus. Über der Liste steht dann „ohne E-Mail“ und „ohne OCR“. Möchtest du das nicht, tippe im Filter auf <b>Alle</b> und dann auf <b>Als Standard speichern</b>. „Alle“ gilt für die Arten; einen Zeitraum schaltest du mit seinem × ab.</p>
 <p class="fx-tip"><b>Schneller:</b> Ein langer Druck auf den Filter-Knopf setzt den Filter sofort zurück. Dein Suchwort bleibt.</p>
+<div class="fx-keep">
 <h2 id="fh-list">Mit der Liste arbeiten</h2>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-card-light.webp" alt="Ein Eintrag mit Nummern" width="418" height="135" loading="lazy"><img class="fx-shot-dark" src="help-img/de-card-dark.webp" alt="Ein Eintrag mit Nummern" width="418" height="135" loading="lazy"></figure>
+</div>
 <table>
 <tr><th>Nr.</th><th>Was es ist</th></tr>
 <tr><td>1</td><td>die Art der Datei, bei Fotos, Videos, Musik und Clips ein kleines Bild</td></tr>
@@ -232,65 +288,84 @@
 <tr><td>5</td><td>ein Stück aus dem Text, dein Suchwort ist markiert</td></tr>
 </table>
 <p>Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punkt bedeutet: Diese Mail ist noch ungelesen.</p>
+<div class="fx-keep">
 <h3>Löschen</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="319" height="233" loading="lazy"><img class="fx-shot-dark" src="help-img/de-card-buttons-dark.webp" alt="Knöpfe unter der Maus" width="319" height="233" loading="lazy"></figure>
 <p><b>Am Computer</b> bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="342" height="249" loading="lazy"><img class="fx-shot-dark" src="help-img/de-card-buttons-dark.webp" alt="Knöpfe unter der Maus" width="342" height="249" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Nach dem Papierkorb <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span> fragt Fundus noch einmal nach:</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="319" height="162" loading="lazy"><img class="fx-shot-dark" src="help-img/de-delete-dark.webp" alt="Rückfrage vor dem Löschen" width="319" height="162" loading="lazy"></figure>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="342" height="174" loading="lazy"><img class="fx-shot-dark" src="help-img/de-delete-dark.webp" alt="Rückfrage vor dem Löschen" width="342" height="174" loading="lazy"></figure>
 </div>
-</div>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="228" height="251" loading="lazy"><img class="fx-shot-dark" src="help-img/de-phone-delete-dark.webp" alt="Nach links ziehen zum Löschen" width="228" height="251" loading="lazy"></figure>
+<div class="fx-keep">
 <p><b>Auf Handy und Tablet</b> ziehst du den Eintrag nach links und tippst auf den roten Papierkorb <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span>:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="243" height="268" loading="lazy"><img class="fx-shot-dark" src="help-img/de-phone-delete-dark.webp" alt="Nach links ziehen zum Löschen" width="243" height="268" loading="lazy"></figure>
+</div>
 <p>Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h3>Noch mehr Handgriffe</h3>
 <ul>
 <li><b>Neu laden:</b> die Liste am Anfang nach unten ziehen.</li>
 <li><b>Eigenschaften öffnen:</b> lange auf den Eintrag drücken, am Computer mit der rechten Maustaste klicken.</li>
 <li><b>Favoriten sammeln:</b> im Filter auf <b>Favoriten</b> tippen. Sie stehen dann oben, oder die Liste zeigt nur sie.</li>
 </ul>
+</div>
+<div class="fx-keep">
 <h2 id="fh-view">Ansehen und bearbeiten</h2>
 <h3>Fotos und Videos</h3>
 <p>Mit den Pfeilen oder durch Wischen geht es zum nächsten Bild. Das <span class="fx-hbtn" data-alt="(i)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg></span> zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-photo-light.webp" alt="Ein Foto mit seinen Aufnahmedaten" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-photo-dark.webp" alt="Ein Foto mit seinen Aufnahmedaten" width="494" height="332" loading="lazy"></figure>
+</div>
 <p>Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus direkt ab.</p>
+<div class="fx-keep">
 <h3>PDFs</h3>
 <p>Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mit den Pfeilen neben dem Suchfeld springst du zur nächsten.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-pdf-light.webp" alt="PDF an der Fundstelle" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-pdf-dark.webp" alt="PDF an der Fundstelle" width="494" height="332" loading="lazy"></figure>
+</div>
 <ul>
 <li><b>Größer und kleiner:</b> zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad.</li>
 <li><b>Text kopieren:</b> mit der Maus markieren, auf Handy und Tablet lange drücken.</li>
 <li><b>Ohne Netz:</b> Zuletzt geöffnete PDFs behält die App auf dem Gerät.</li>
 </ul>
+<div class="fx-keep">
 <h3>Notizen und Clips</h3>
 <p>Ein Tipp auf den Stift <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-note-edit-light.webp" alt="Eine Notiz bearbeiten" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-note-edit-dark.webp" alt="Eine Notiz bearbeiten" width="494" height="332" loading="lazy"></figure>
+</div>
 <p>Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.</p>
+<div class="fx-keep">
 <h3>Programmcode</h3>
 <p>Programmdateien zeigt Fundus farbig, in rund 190 Sprachen. Im Filter findest du sie unter <b>Code</b>.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-code-light.webp" alt="Programmcode" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-code-dark.webp" alt="Programmcode" width="494" height="332" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <h3>Word, Excel und PowerPoint</h3>
 <p>Diese Dateien öffnen sich in Nextcloud Office, wenn es auf deinem Server eingerichtet ist. Änderungen werden dort automatisch gesichert.</p>
+</div>
+<div class="fx-keep">
 <h3>Im Dokument suchen</h3>
 <p>Die Lupe <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span> oben sucht nur im geöffneten Dokument. Am Computer geht das auch mit ⌘F bzw. Strg+F.</p>
+</div>
+<div class="fx-keep">
 <h2 id="fh-filing">Die Ablage</h2>
 <p>Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.</p>
+</div>
 <p class="fx-tip"><b>Noch keine Ablage?</b> Ablageordner legst du einmal in den Einstellungen an, am schnellsten mit den Vorschlägen von Fundus. Wie das geht, steht unter <a href="#fh-setup-filing">Die eigenen Ablageordner anlegen</a>. Solange es keine gibt, fehlt der Knopf <b>Ablage ›</b>.</p>
+<div class="fx-keep">
 <p><b>Ablage ›</b> über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filing-light.webp" alt="Die Ablage" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filing-dark.webp" alt="Die Ablage" width="494" height="332" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filing-in-light.webp" alt="Im Ablageordner „Handwerker“" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filing-in-dark.webp" alt="Im Ablageordner „Handwerker“" width="494" height="332" loading="lazy"></figure>
+</div>
 <ul>
 <li><b>Zurück:</b> der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.</li>
 <li><b>Goldenes Schild am Eintrag:</b> Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.</li>
 <li><b>Register:</b> Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.</li>
 <li><b>Eingang:</b> Hier liegt, was Fundus nicht sicher zuordnen konnte.</li>
 </ul>
+<div class="fx-keep">
 <h3>Ein Dokument selbst einordnen</h3>
 <ol>
 <li>Das Dokument öffnen.</li>
@@ -298,16 +373,18 @@
 <li>Bei <b>Ablageordner</b> einen Namen wählen oder einen neuen eintippen.</li>
 <li>Auf <b>Einordnen</b> tippen.</li>
 </ol>
-<p>Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir eine Regel vor. Sagst du Ja, kommen künftige Dokumente von selbst dorthin.</p>
-<h3>Einen ganzen Ordner einordnen</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-collect-folder-light.webp" alt="Ordner einordnen" width="304" height="291" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-folder-dark.webp" alt="Ordner einordnen" width="304" height="291" loading="lazy"></figure>
-<p>Auf <span class="fx-hbtn" data-alt="+"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> und dann auf <b>Ordner einordnen</b>. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.</p>
 </div>
+<p>Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir eine Regel vor. Sagst du Ja, kommen künftige Dokumente von selbst dorthin.</p>
+<div class="fx-keep">
+<h3>Einen ganzen Ordner einordnen</h3>
+<p>Auf <span class="fx-hbtn" data-alt="+"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> und dann auf <b>Ordner einordnen</b>. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-collect-folder-light.webp" alt="Ordner einordnen" width="304" height="291" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-folder-dark.webp" alt="Ordner einordnen" width="304" height="291" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <h2 id="fh-props">Eigenschaften und Tags</h2>
 <div class="fx-flow">
 <figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-properties-light.webp" alt="Eigenschaften einer Rechnung" width="319" height="348" loading="lazy"><img class="fx-shot-dark" src="help-img/de-properties-dark.webp" alt="Eigenschaften einer Rechnung" width="319" height="348" loading="lazy"></figure>
-<p>Der Knopf mit dem Etikett <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg></span> zeigt, was Fundus über ein Dokument weiß:</p>
+<p>Der Knopf mit dem Etikett <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg></span> zeigt, was Fundus über ein Dokument weiß.</p>
 <div class="fx-after">
 <p>„Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.</p>
 <ul>
@@ -319,8 +396,11 @@
 <p>Die Datei selbst ändert Fundus dabei nicht.</p>
 </div>
 </div>
+</div>
+<div class="fx-keep">
 <h2 id="fh-collect">Erfassen</h2>
 <p>Der runde Knopf <span class="fx-hbtn" data-alt="+"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span> nimmt Neues auf. Wähle oben die Art, dann den Ordner und auf Wunsch ein paar Tags:</p>
+</div>
 <table>
 <tr><th>Art</th><th>Was daraus wird</th></tr>
 <tr><td>Notiz</td><td>ein eigener Text, mit Überschriften, Listen und Bildern</td></tr>
@@ -332,33 +412,29 @@
 <tr><td>Fotos</td><td>ein Clip mit deinen Bildern, mit Datum und Ort</td></tr>
 <tr><td>Ordner einordnen</td><td>ein vorhandener Ordner kommt in die Ablage</td></tr>
 </table>
+<div class="fx-keep">
 <h3>Eine Notiz schreiben</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-collect-note-light.webp" alt="Eine neue Notiz" width="228" height="258" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-note-dark.webp" alt="Eine neue Notiz" width="228" height="258" loading="lazy"></figure>
 <p><b>Notiz</b> wählen, schreiben, <b>Erfassen</b>. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-collect-note-light.webp" alt="Eine neue Notiz" width="289" height="327" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-note-dark.webp" alt="Eine neue Notiz" width="289" height="327" loading="lazy"></figure>
 </div>
+<div class="fx-keep">
 <h3>Eine Webseite sichern</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="274" height="310" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-page-dark.webp" alt="Eine Webseite erfassen" width="274" height="310" loading="lazy"></figure>
 <p><b>Vereinfachte Seite</b> wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="289" height="327" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-page-dark.webp" alt="Eine Webseite erfassen" width="289" height="327" loading="lazy"></figure>
+</div>
 <p>Musst du auf der Seite angemeldet sein, nimm lieber <a href="#fh-plus">Fundus+</a>. Oder kopiere den Artikel und füge ihn bei <b>Inhalt einfügen</b> ein.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h3>Dokumente hochladen</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-collect-document-light.webp" alt="Dokumente hochladen" width="274" height="286" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-document-dark.webp" alt="Dokumente hochladen" width="274" height="286" loading="lazy"></figure>
 <p><b>Dokument</b> wählen, dann <b>Dateien wählen …</b> Du kannst gleich den passenden Ablageordner mit angeben.</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-collect-document-light.webp" alt="Dokumente hochladen" width="289" height="302" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-document-dark.webp" alt="Dokumente hochladen" width="289" height="302" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Am Computer geht es schneller:</b> Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.</p>
 <p>Neues findest du nach wenigen Sekunden in der Suche.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h2 id="fh-plus">Webseiten mit Fundus+ erfassen</h2>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-plus-light.webp" alt="Fundus+ verwalten" width="334" height="320" loading="lazy"><img class="fx-shot-dark" src="help-img/de-plus-dark.webp" alt="Fundus+ verwalten" width="334" height="320" loading="lazy"></figure>
 <p>Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> → Puzzleteil <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></span>:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-plus-light.webp" alt="Fundus+ verwalten" width="365" height="349" loading="lazy"><img class="fx-shot-dark" src="help-img/de-plus-dark.webp" alt="Fundus+ verwalten" width="365" height="349" loading="lazy"></figure>
+</div>
 <p><b>Am Computer</b></p>
 <ol>
 <li>Den Knopf <b>Fundus+</b> in die Lesezeichenleiste ziehen.</li>
@@ -372,17 +448,16 @@
 <li>In Safari auf <b>Teilen</b> und dann auf <b>Fundus+</b> tippen.</li>
 </ol>
 <p><b>Auf Android</b> ist nichts einzurichten. Sobald Fundus als App installiert ist, steht es im Teilen-Menü jeder App.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h2 id="fh-music">Musik</h2>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-music-artist-light.webp" alt="Alben nach Interpreten" width="251" height="421" loading="lazy"><img class="fx-shot-dark" src="help-img/de-music-artist-dark.webp" alt="Alben nach Interpreten" width="251" height="421" loading="lazy"></figure>
 <p>Wähle im Filter <b>Musik &amp; Audio</b>. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-music-artist-light.webp" alt="Alben nach Interpreten" width="258" height="434" loading="lazy"><img class="fx-shot-dark" src="help-img/de-music-artist-dark.webp" alt="Alben nach Interpreten" width="258" height="434" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Mit <b>Interpret</b>, <b>Album</b> und <b>Titel</b> im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.</p>
-</div>
-</div>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-music-player-light.webp" alt="Ein Album und der Player" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-music-player-dark.webp" alt="Ein Album und der Player" width="494" height="332" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Die Knöpfe unter dem Cover:</p>
 <ul>
 <li><b>⏮ und ⏭</b> gehen zum vorigen und nächsten Stück.</li>
@@ -391,24 +466,35 @@
 <li><b>Der Stern</b> in der unteren Reihe spielt nur deine Favoriten. Der Stern am Cover macht das Stück zum Favoriten.</li>
 <li><b>Die Pfeile rechts</b> wechseln zwischen normal, Liste wiederholen, Stück wiederholen und zufällig.</li>
 </ul>
+</div>
+<div class="fx-keep">
 <p>Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-music-bar-light.webp" alt="Musik läuft weiter" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-music-bar-dark.webp" alt="Musik läuft weiter" width="494" height="332" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Cover fehlen?</b> Unter Einstellungen in Nextcloud → <b>Albumcover aus dem Internet</b> kann Fundus sie suchen, wenn der Administrator es erlaubt. Deine Dateien bleiben unverändert.</p>
+<div class="fx-keep">
 <h2 id="fh-ocr">Gescannte PDFs</h2>
 <p>Ein Scan ist zunächst nur ein Bild. Die Texterkennung (OCR) liest ihn im Hintergrund, danach findest du ihn auch über seinen Inhalt. In der Liste trägt er das Schild <b>OCR</b>.</p>
+</div>
 <p class="fx-tip"><b>Voraussetzung:</b> Die Texterkennung muss auf dem Server eingerichtet sein. Das macht der Administrator einmal, siehe <a href="#fh-setup-ocr">Texterkennung und Video-Vorschaubilder einrichten</a>. Ohne sie findest du einen Scan nur über seinen Namen.</p>
+<div class="fx-keep">
 <p>Der Knopf <b>OCR</b> oben im Dokument legt den erkannten Text rot über den Scan. So siehst du, wie gut er gelesen wurde:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-ocr-light.webp" alt="Der erkannte Text über dem Scan" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-ocr-dark.webp" alt="Der erkannte Text über dem Scan" width="494" height="332" loading="lazy"></figure>
+</div>
 <ul>
 <li><b>Welche Ordner?</b> Das bestimmst du selbst, siehe <a href="#fh-setup-myocr">Ordner für die Texterkennung wählen</a>.</li>
 <li><b>Dein Original</b> ist nicht weg. Es liegt in Nextcloud unter den Versionen der Datei.</li>
 <li><b>Ein rotes OCR</b> in der Liste bedeutet: Es hat nicht geklappt, die Datei ist unverändert. Der Grund erscheint, wenn du mit der Maus darauf zeigst.</li>
 <li><b>Die neuesten Scans</b> findest du im Filter mit <b>OCR</b> und der Sortierung <b>Zuletzt erkannt</b>.</li>
 </ul>
+<div class="fx-keep">
 <h2 id="fh-mail">E-Mails</h2>
 <p>Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateien. Im Filter zeigt <b>E-Mail</b> nur sie.</p>
+</div>
+<div class="fx-keep">
 <p class="fx-tip"><b>Noch kein Postfach?</b> So fügst du es hinzu: <a href="#fh-setup-mail">Ein E-Mail-Postfach hinzufügen</a>. Fehlt der Abschnitt in deinen Einstellungen, muss der Administrator E-Mail-Konten erst <a href="#fh-setup-allow">erlauben</a>.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-mail-light.webp" alt="Eine Mail lesen" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-mail-dark.webp" alt="Eine Mail lesen" width="494" height="332" loading="lazy"></figure>
+</div>
 <ul>
 <li><b>HTML und Text</b> schalten zwischen gestalteter und einfacher Ansicht um.</li>
 <li><b>Bilder aus dem Internet</b> lädt Fundus erst, wenn du es willst. So erfährt der Absender nicht, dass du die Mail geöffnet hast.</li>
@@ -416,39 +502,44 @@
 <li><b>Der kleine Pfeil</b> neben dem Betreff klappt Absender, Empfänger und Datum ein.</li>
 </ul>
 <p>Öffnest du eine Mail in Fundus, gilt sie auch in deinem Mailprogramm als gelesen. Neue Mails holt Fundus alle fünf Minuten.</p>
+<div class="fx-keep">
 <h3>Löschen und Spam</h3>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="228" height="251" loading="lazy"><img class="fx-shot-dark" src="help-img/de-phone-spam-dark.webp" alt="Nach rechts ziehen für Spam" width="228" height="251" loading="lazy"></figure>
 <p>Nach <b>links</b> ziehen und den roten Papierkorb <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h2v-8h-2z"/></svg></span> antippen löscht eine Mail. Nach <b>rechts</b> ziehen und das orange Schild <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2l8 3v6c0 5.2-3.4 9.6-8 11-4.6-1.4-8-5.8-8-11V5l8-3zM9.17 7.76L12 10.59l2.83-2.83 1.41 1.41L13.41 12l2.83 2.83-1.41 1.41L12 13.41l-2.83 2.83-1.41-1.41L10.59 12 7.76 9.17z"/></svg></span> antippen schiebt sie in den Spam-Ordner:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="243" height="268" loading="lazy"><img class="fx-shot-dark" src="help-img/de-phone-spam-dark.webp" alt="Nach rechts ziehen für Spam" width="243" height="268" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:</p>
 <ul>
 <li><b>Mails in der Fundus-Liste löschen erlauben</b></li>
 <li>beim Konto unter <b>Ändern</b> einen <b>Spam-Ordner</b> wählen</li>
 </ul>
+</div>
 <p>Gelöschte Mails liegen im Papierkorb deines Postfachs. Endgültig löscht Fundus nie.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h2 id="fh-private">Privatbereich</h2>
 <p>Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Privatbereich zeigt Fundus erst nach einem Passwort. Welche Ordner privat sind, legst du unter Einstellungen in Nextcloud → <b>Privatbereich</b> fest:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-private-settings-light.webp" alt="Private Ordner festlegen" width="456" height="211" loading="lazy"><img class="fx-shot-dark" src="help-img/de-private-settings-dark.webp" alt="Private Ordner festlegen" width="456" height="211" loading="lazy"></figure>
+</div>
 <p>Eine einzelne Datei machst du in ihren <b>Eigenschaften</b> privat.</p>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-private-filter-light.webp" alt="„Privat“ im Filter" width="289" height="286" loading="lazy"><img class="fx-shot-dark" src="help-img/de-private-filter-dark.webp" alt="„Privat“ im Filter" width="289" height="286" loading="lazy"></figure>
+<div class="fx-keep">
 <p><b>So siehst du sie wieder:</b> Tippe im Filter auf <b>Privat</b> mit dem Schloss <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-private-filter-light.webp" alt="„Privat“ im Filter" width="289" height="286" loading="lazy"><img class="fx-shot-dark" src="help-img/de-private-filter-dark.webp" alt="„Privat“ im Filter" width="289" height="286" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Gib dein Passwort ein und tippe auf <b>Entsperren</b>:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-private-ask-light.webp" alt="Den Privatbereich entsperren" width="213" height="175" loading="lazy"><img class="fx-shot-dark" src="help-img/de-private-ask-dark.webp" alt="Den Privatbereich entsperren" width="213" height="175" loading="lazy"></figure>
+</div>
+<div class="fx-keep">
 <p>Über der Liste steht jetzt „Privat“. Das × sperrt sofort wieder. Sonst sperrt sich der Bereich von selbst, wenn du Fundus eine Weile nicht benutzt.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-private-open-light.webp" alt="Der Privatbereich ist offen" width="319" height="150" loading="lazy"><img class="fx-shot-dark" src="help-img/de-private-open-dark.webp" alt="Der Privatbereich ist offen" width="319" height="150" loading="lazy"></figure>
+</div>
 <p class="fx-tip"><b>Wichtig:</b> Der Privatbereich gilt nur in Fundus. In der Dateien-App von Nextcloud sind die Dateien weiter zu sehen.</p>
 <p class="fx-tip"><b>Passwort vergessen?</b> In denselben Einstellungen auf <b>Passwort vergessen …</b> Mit deinem Nextcloud-Passwort legst du ein neues fest.</p>
-</div>
-</div>
+<div class="fx-keep">
 <h2 id="fh-share">Teilen und Drucken</h2>
 <div class="fx-flow">
 <figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-share-light.webp" alt="Teilen" width="350" height="221" loading="lazy"><img class="fx-shot-dark" src="help-img/de-share-dark.webp" alt="Teilen" width="350" height="221" loading="lazy"></figure>
-<p>Der Knopf <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> zeigt, was mit einem Dokument möglich ist:</p>
+<p>Der Knopf <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> zeigt, was mit einem Dokument möglich ist.</p>
 <div class="fx-after">
 <ul>
 <li><b>Die Datei</b> senden oder auf dem Gerät speichern.</li>
@@ -459,11 +550,12 @@
 <p>Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 oder 30 Tage oder unbegrenzt (∞). Ist die Zeit um, lässt er sich nicht mehr öffnen.</p>
 </div>
 </div>
+</div>
+<div class="fx-keep">
 <h2 id="fh-settings">Einstellungen</h2>
-<div class="fx-flow">
-<figure class="fx-help-shot fx-right"><img class="fx-shot-light" src="help-img/de-settings-light.webp" alt="Einstellungen der App" width="258" height="434" loading="lazy"><img class="fx-shot-dark" src="help-img/de-settings-dark.webp" alt="Einstellungen der App" width="258" height="434" loading="lazy"></figure>
 <p>Das Zahnrad <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> oben links öffnet die Einstellungen der App:</p>
-<div class="fx-after">
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-settings-light.webp" alt="Einstellungen der App" width="258" height="434" loading="lazy"><img class="fx-shot-dark" src="help-img/de-settings-dark.webp" alt="Einstellungen der App" width="258" height="434" loading="lazy"></figure>
+</div>
 <table>
 <tr><th>Eintrag</th><th>Wozu</th></tr>
 <tr><td>Fundus in Nextcloud öffnen</td><td>zur Fundus-Seite in Nextcloud</td></tr>
@@ -476,12 +568,12 @@
 <tr><td>Zoom (nur iPhone und iPad)</td><td>alles größer oder kleiner</td></tr>
 <tr><td>Position der Liste</td><td>links oder rechts vom Dokument</td></tr>
 </table>
+<div class="fx-keep">
 <p>Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter <b>☰</b>. Dort gibt es zusätzlich:</p>
 <ul>
 <li><b>Dateien neu einlesen</b> bringt die Suche auf den neuesten Stand.</li>
 <li><b>Ausnahmen …</b> legt fest, was Fundus nicht lesen soll.</li>
 </ul>
-</div>
 </div>
 <h2 id="fh-keys">Tasten am Computer</h2>
 <table>
@@ -495,8 +587,10 @@
 <tr><td>⌘S oder Strg+S</td><td>die Notiz sichern</td></tr>
 <tr><td>⌘P oder Strg+P</td><td>drucken</td></tr>
 </table>
+<div class="fx-keep">
 <h2 id="fh-good">Wenn etwas nicht klappt</h2>
 <p><b>Eine Datei wird nicht gefunden.</b><br>Sieh zuerst über die Liste: Steht dort „ohne E-Mail“, „ohne OCR“ oder ein anderer Filter? Ein × nimmt ihn weg. Neue Dateien brauchen außerdem ein paar Minuten, bis Fundus sie gelesen hat.</p>
+</div>
 <p><b>Ein Scan wird nur über den Namen gefunden.</b><br>Die Texterkennung hat ihn noch nicht gelesen, sein Ordner ist ausgenommen, oder sie ist auf dem Server <a href="#fh-setup-ocr">nicht eingerichtet</a>. Ob noch Scans warten, zeigt der Fortschritt über der Liste.</p>
 <p><b>Ein privates Dokument fehlt.</b><br>Der Privatbereich ist gesperrt. Im Filter auf <b>Privat</b> tippen.</p>
 <p><b>Es fehlt ein Dokument in der Ablage.</b><br>Sieh im <b>Eingang</b> nach und ordne es von dort ein.</p>

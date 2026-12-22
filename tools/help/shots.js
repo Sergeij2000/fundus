@@ -143,7 +143,7 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 	await step('delete', async () => { await q('einkauf'); const r = await li('Einkauf').boundingBox(); await p.mouse.move(r.x + r.width - 40, r.y + r.height / 2, { steps: 5 }); await wait(600); await li('Einkauf').locator('.fx-act-trash').click(); await wait(700); await shot('delete', [0, 0, 512, 260]); await esc(); await away(); });
 	await step('filter', async () => {
 		await q(''); await p.click('#fa-filter-btn'); await wait(1000); await shot('filter', LIST); await pill('PDF').click(); await wait(400); await pill('PDF').click(); await away(); await wait(600); await shot('filter-off', [0, 250, 512, 230]); await pill('Alle').click(); await wait(400);
-		await pill('E-Mail').click(); await wait(500); await p.locator('button', { hasText: T('Zeitraum') }).locator('visible=true').first().click(); await wait(700); await shot('filter-time', LIST);
+		await pill('E-Mail').click(); await wait(500); await p.locator('button', { hasText: T('Zeitraum') }).locator('visible=true').first().click(); await wait(700); await shot('filter-time', [0, 248, 512, lang === 'de' ? 370 : 334]);
 		await p.click('#fa-filter-done'); await wait(2300); await shot('filter-pills', [0, 0, 512, 413]); await tap('Ihre Bestellung', 4500); await shot('mail');
 		await p.click('#fa-filter-btn'); await wait(800); await pill('Alle').click(); await p.click('#fa-filter-saveas'); await wait(900); await shot('filter-save', [253, 540, 780, 320]); await esc(); await esc(); await app(); await kind();
 	});

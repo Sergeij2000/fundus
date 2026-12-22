@@ -1669,7 +1669,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 /* Help (help/help.*.html, app sheet and page dialog, 1.0.4.82) */
 .fx-help { line-height: 1.5; }
 .fx-help h2 { font-size: 1.35em; font-weight: 700; margin: 1.6em 0 .4em; color: inherit; }
-.fx-help h2:first-child { margin-top: .2em; }
+.fx-help > h2:first-child { margin-top: .2em; }
 .fx-help h3 { font-size: 1.1em; font-weight: 600; margin: 1.3em 0 .3em; color: inherit; }
 /* where the contents lead to, the text keeps clear of the two page arrows at the top right */
 .fx-help h2[id]::before, .fx-help h3[id]::before { content: ''; float: right; width: 58px; height: 92px; }
@@ -1691,7 +1691,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-help .fx-toc li { margin: .15em 0; break-inside: avoid; }
 .fx-help a[href^="#"] { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
 .fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
-.fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.fx-help > h2:not(:first-child), .fx-help .fx-keep > h2 { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 /* a narrow picture at the right, the text beside it (1.2.7.115, Jo) – on a narrow screen below its text */
 .fx-help .fx-flow { display: flow-root; }
 .fx-help .fx-flow > .fx-right { float: right; margin: .5em 0 .8em 22px; }

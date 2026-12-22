@@ -162,25 +162,23 @@ Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die 
 
 <a id="fh-setup-private"></a>
 
-<br clear="right">
+<br clear="all">
 
 ### Schritt 9: Den Privatbereich einschalten (wenn gewünscht)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-private-dark.webp"><img src="../img/help/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="45%" align="right"></picture>
-
 Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-private-dark.webp"><img src="../img/help/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="45%"></picture>
 
 Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbereich](#fh-private).
 
 <a id="fh-install"></a>
 
-<br clear="right">
-
 ### Schritt 10: Fundus als App auf dein Gerät holen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="38%" align="right"></picture>
-
 Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="38%"></picture>
 
 Dann die Seite als App ablegen:
 
@@ -192,8 +190,6 @@ Dann die Seite als App ablegen:
 Fertig. Ein Wort oben eingeben genügt, Fundus sucht in Namen und Inhalten.
 
 <a id="fh-what"></a>
-
-<br clear="right">
 
 ## Der erste Blick
 
@@ -234,8 +230,6 @@ Fundus ist dabei nicht pingelig:
 
 ### Genauer suchen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-table-dark.webp"><img src="../img/help/de-search-table-light.webp" alt="Alle Sucheingaben" width="38%" align="right"></picture>
-
 Diese vier Eingaben reichen für fast alles:
 
 | Eingabe | Findet |
@@ -247,7 +241,7 @@ Diese vier Eingaben reichen für fast alles:
 
 > **Tipp:** Gib nur ein **?** ein. Fundus zeigt dann alle Sucheingaben, die es gibt.
 
-<br clear="right">
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-table-dark.webp"><img src="../img/help/de-search-table-light.webp" alt="Alle Sucheingaben" width="42%"></picture>
 
 ### Alle Sucheingaben
 
@@ -284,9 +278,9 @@ Die Reihenfolge wählst du im Filter. Bei **Beste Treffer** lernt Fundus mit: Wa
 
 ## Filtern
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-dark.webp"><img src="../img/help/de-filter-light.webp" alt="Der Filter" width="33%" align="right"></picture>
-
 Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-dark.webp"><img src="../img/help/de-filter-light.webp" alt="Der Filter" width="34%"></picture>
 
 Jeder Knopf kennt drei Stellungen:
 
@@ -296,17 +290,13 @@ Jeder Knopf kennt drei Stellungen:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-off-dark.webp"><img src="../img/help/de-filter-off-light.webp" alt="PDFs sind ausgeblendet" width="45%"></picture>
 
-<br clear="right">
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-time-dark.webp"><img src="../img/help/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="33%" align="right"></picture>
-
 Manche Knöpfe klappen weitere Möglichkeiten auf. **E-Mail** bietet zusätzlich „Nicht gelesen“, **Musik & Audio** bietet Interpret, Album und Titel, **Zeitraum** bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-time-dark.webp"><img src="../img/help/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="45%"></picture>
 
 Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-pills-dark.webp"><img src="../img/help/de-filter-pills-light.webp" alt="Aktive Filter über der Liste" width="42%"></picture>
-
-<br clear="right">
 
 ### Filter speichern
 
@@ -341,23 +331,19 @@ Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punk
 
 ### Löschen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-buttons-dark.webp"><img src="../img/help/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="42%" align="right"></picture>
-
 **Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-buttons-dark.webp"><img src="../img/help/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="45%"></picture>
 
 Nach dem Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center"> fragt Fundus noch einmal nach:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-delete-dark.webp"><img src="../img/help/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="42%"></picture>
-
-<br clear="right">
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-delete-dark.webp"><img src="../img/help/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="30%" align="right"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-delete-dark.webp"><img src="../img/help/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="45%"></picture>
 
 **Auf Handy und Tablet** ziehst du den Eintrag nach links und tippst auf den roten Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center">:
 
-Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-delete-dark.webp"><img src="../img/help/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="32%"></picture>
 
-<br clear="right">
+Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
 
 ### Noch mehr Handgriffe
 
@@ -441,19 +427,17 @@ Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir ein
 
 ### Einen ganzen Ordner einordnen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-folder-dark.webp"><img src="../img/help/de-collect-folder-light.webp" alt="Ordner einordnen" width="40%" align="right"></picture>
-
 Auf <img src="icons/plus.svg" alt="plus" width="18" align="center"> und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
 
-<a id="fh-props"></a>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-folder-dark.webp"><img src="../img/help/de-collect-folder-light.webp" alt="Ordner einordnen" width="40%"></picture>
 
-<br clear="right">
+<a id="fh-props"></a>
 
 ## Eigenschaften und Tags
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-properties-dark.webp"><img src="../img/help/de-properties-light.webp" alt="Eigenschaften einer Rechnung" width="42%" align="right"></picture>
 
-Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="center"> zeigt, was Fundus über ein Dokument weiß:
+Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="center"> zeigt, was Fundus über ein Dokument weiß.
 
 „Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.
 
@@ -466,7 +450,7 @@ Die Datei selbst ändert Fundus dabei nicht.
 
 <a id="fh-collect"></a>
 
-<br clear="right">
+<br clear="all">
 
 ## Erfassen
 
@@ -485,27 +469,23 @@ Der runde Knopf <img src="icons/plus.svg" alt="plus" width="18" align="center"> 
 
 ### Eine Notiz schreiben
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-note-dark.webp"><img src="../img/help/de-collect-note-light.webp" alt="Eine neue Notiz" width="30%" align="right"></picture>
-
 **Notiz** wählen, schreiben, **Erfassen**. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.
 
-<br clear="right">
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-note-dark.webp"><img src="../img/help/de-collect-note-light.webp" alt="Eine neue Notiz" width="38%"></picture>
 
 ### Eine Webseite sichern
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-page-dark.webp"><img src="../img/help/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="36%" align="right"></picture>
-
 **Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-page-dark.webp"><img src="../img/help/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="38%"></picture>
 
 Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder kopiere den Artikel und füge ihn bei **Inhalt einfügen** ein.
 
-<br clear="right">
-
 ### Dokumente hochladen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-document-dark.webp"><img src="../img/help/de-collect-document-light.webp" alt="Dokumente hochladen" width="36%" align="right"></picture>
-
 **Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-document-dark.webp"><img src="../img/help/de-collect-document-light.webp" alt="Dokumente hochladen" width="38%"></picture>
 
 > **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
 
@@ -513,13 +493,11 @@ Neues findest du nach wenigen Sekunden in der Suche.
 
 <a id="fh-plus"></a>
 
-<br clear="right">
-
 ## Webseiten mit Fundus+ erfassen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-plus-dark.webp"><img src="../img/help/de-plus-light.webp" alt="Fundus+ verwalten" width="44%" align="right"></picture>
-
 Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → Puzzleteil <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center">:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-plus-dark.webp"><img src="../img/help/de-plus-light.webp" alt="Fundus+ verwalten" width="48%"></picture>
 
 **Am Computer**
 
@@ -537,17 +515,13 @@ Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das kla
 
 <a id="fh-music"></a>
 
-<br clear="right">
-
 ## Musik
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-artist-dark.webp"><img src="../img/help/de-music-artist-light.webp" alt="Alben nach Interpreten" width="33%" align="right"></picture>
 
 Wähle im Filter **Musik & Audio**. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:
 
-Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-artist-dark.webp"><img src="../img/help/de-music-artist-light.webp" alt="Alben nach Interpreten" width="34%"></picture>
 
-<br clear="right">
+Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-player-dark.webp"><img src="../img/help/de-music-player-light.webp" alt="Ein Album und der Player" width="65%"></picture>
 
@@ -601,9 +575,9 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 ### Löschen und Spam
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-spam-dark.webp"><img src="../img/help/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="30%" align="right"></picture>
-
 Nach **links** ziehen und den roten Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center"> antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild <img src="icons/spam.svg" alt="spam" width="18" align="center"> antippen schiebt sie in den Spam-Ordner:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-spam-dark.webp"><img src="../img/help/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="32%"></picture>
 
 Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:
 
@@ -614,8 +588,6 @@ Gelöschte Mails liegen im Papierkorb deines Postfachs. Endgültig löscht Fundu
 
 <a id="fh-private"></a>
 
-<br clear="right">
-
 ## Privatbereich
 
 Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Privatbereich zeigt Fundus erst nach einem Passwort. Welche Ordner privat sind, legst du unter Einstellungen in Nextcloud → **Privatbereich** fest:
@@ -624,9 +596,9 @@ Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Pri
 
 Eine einzelne Datei machst du in ihren **Eigenschaften** privat.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-filter-dark.webp"><img src="../img/help/de-private-filter-light.webp" alt="„Privat“ im Filter" width="38%" align="right"></picture>
-
 **So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss <img src="icons/lock.svg" alt="lock" width="18" align="center">:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-filter-dark.webp"><img src="../img/help/de-private-filter-light.webp" alt="„Privat“ im Filter" width="38%"></picture>
 
 Gib dein Passwort ein und tippe auf **Entsperren**:
 
@@ -642,13 +614,11 @@ Gib dein Passwort ein und tippe auf **Entsperren**:
 
 <a id="fh-share"></a>
 
-<br clear="right">
-
 ## Teilen und Drucken
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-share-dark.webp"><img src="../img/help/de-share-light.webp" alt="Teilen" width="46%" align="right"></picture>
 
-Der Knopf <img src="icons/share.svg" alt="share" width="18" align="center"> zeigt, was mit einem Dokument möglich ist:
+Der Knopf <img src="icons/share.svg" alt="share" width="18" align="center"> zeigt, was mit einem Dokument möglich ist.
 
 - **Die Datei** senden oder auf dem Gerät speichern.
 - **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
@@ -659,13 +629,13 @@ Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 ode
 
 <a id="fh-settings"></a>
 
-<br clear="right">
+<br clear="all">
 
 ## Einstellungen
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-settings-dark.webp"><img src="../img/help/de-settings-light.webp" alt="Einstellungen der App" width="34%" align="right"></picture>
-
 Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben links öffnet die Einstellungen der App:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-settings-dark.webp"><img src="../img/help/de-settings-light.webp" alt="Einstellungen der App" width="34%"></picture>
 
 | Eintrag | Wozu |
 |---|---|
@@ -685,8 +655,6 @@ Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**
 - **Ausnahmen …** legt fest, was Fundus nicht lesen soll.
 
 <a id="fh-keys"></a>
-
-<br clear="right">
 
 ## Tasten am Computer
 

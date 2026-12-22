@@ -131,7 +131,7 @@ The mails stay on your mail server. Fundus only keeps what it needs for the sear
 
 Files from private folders only appear after a password of their own. Under **Private area**, click **Set password …**:
 
-![Password for the private area](setup-private 45% right)
+![Password for the private area](setup-private 45%)
 
 Then choose the folders at **Private folders**. More about this under [Private area](#fh-private).
 
@@ -139,7 +139,7 @@ Then choose the folders at **Private folders**. More about this under [Private a
 
 On the Fundus page, click **☰** at the top right → **Open or install Fundus in the browser**:
 
-![The menu of the Fundus page](setup-menu 38% right)
+![The menu of the Fundus page](setup-menu 38%)
 
 Then add the page as an app:
 
@@ -198,7 +198,7 @@ These four are enough for almost everything:
 
 > **Tip:** Type just a **?**. Fundus then shows every search input there is.
 
-![All search inputs](search-table 38% right:3)
+![All search inputs](search-table 42%)
 
 ### All search inputs
 
@@ -235,7 +235,7 @@ You choose the order in the filter. With **Best match**, Fundus learns: what you
 
 The filter narrows the list down. You can choose several kinds at once, plus a folder and the sorting.
 
-![The filter](filter 33% right)
+![The filter](filter 34%)
 
 Every button has three positions:
 
@@ -247,7 +247,7 @@ Every button has three positions:
 
 Some buttons open more choices. **E-mail** also offers “Not read”, **Music & audio** offers artist, album and title, **Period** offers today, this week and more. At “Last 24 h” you can tap the number and the unit to change them.
 
-![Mails of the last 24 hours](filter-time 33% right)
+![Mails of the last 24 hours](filter-time 45%)
 
 What applies right now is shown as small labels above the list. A × removes the filter:
 
@@ -286,15 +286,15 @@ The gold frame shows what you opened last. An orange dot means: this mail has no
 
 **On a computer**, move the mouse to the top right of the entry. The buttons for deleting and for the properties appear there:
 
-![Buttons under the mouse](card-buttons 42% right)
+![Buttons under the mouse](card-buttons 45%)
 
 After the bin :icon-trash: Fundus asks once more:
 
-![Question before deleting](delete 42%)
+![Question before deleting](delete 45%)
 
 **On a phone or tablet**, drag the entry to the left and tap the red bin :icon-trash::
 
-![Drag to the left to delete](phone-delete 30% right)
+![Drag to the left to delete](phone-delete 32%)
 
 Deleted files are in Nextcloud’s bin and can be restored there. You can only delete folders when they are empty. What others share with you cannot be deleted here.
 
@@ -378,11 +378,11 @@ Once you have filed a few similar documents by hand, Fundus proposes a rule. If 
 
 Tap :icon-plus: and then **File a folder**. Choose the Nextcloud folder and the binder. With the tick at the bottom this also applies to everything added later.
 
-![Filing a folder](collect-folder 40% right)
+![Filing a folder](collect-folder 40%)
 
 ## Properties and tags {#fh-props}
 
-The button with the label :icon-tag: shows what Fundus knows about a document:
+The button with the label :icon-tag: shows what Fundus knows about a document.
 
 ![Properties of an invoice](properties 42% right)
 
@@ -414,13 +414,13 @@ The round button :icon-plus: takes in new things. Choose the kind at the top, th
 
 Choose **Note**, write, **Collect**. Without a title of your own, Fundus takes the beginning of the note.
 
-![A new note](collect-note 30% right)
+![A new note](collect-note 38%)
 
 ### Saving a web page
 
 Choose **Simplified page** and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. If it disappears from the internet later, you still have it.
 
-![Collecting a web page](collect-page 36% right)
+![Collecting a web page](collect-page 38%)
 
 If you have to be signed in to the page, better use [Fundus+](#fh-plus). Or copy the article and paste it at **Paste content**.
 
@@ -428,7 +428,7 @@ If you have to be signed in to the page, better use [Fundus+](#fh-plus). Or copy
 
 Choose **Document**, then **Choose files …** You can name the right filing binder straight away.
 
-![Uploading documents](collect-document 36% right)
+![Uploading documents](collect-document 38%)
 
 > **Quicker on a computer:** drag files, pictures, a link or marked text onto the Fundus window. The right kind is then already chosen.
 
@@ -438,7 +438,7 @@ New things can be found after a few seconds.
 
 With Fundus+ you save the page you are reading with one click. This also works with articles you have to sign in for. Set it up under gear :icon-gear: → puzzle piece :icon-puzzle::
 
-![Manage Fundus+](plus 44% right)
+![Manage Fundus+](plus 48%)
 
 **On a computer**
 
@@ -458,7 +458,7 @@ With Fundus+ you save the page you are reading with one click. This also works w
 
 Choose **Music & audio** in the filter. The list shows your albums by artist; the letters on the right jump ahead:
 
-![Albums by artist](music-artist 33% right)
+![Albums by artist](music-artist 34%)
 
 With **Artist**, **Album** and **Title** in the filter you decide what the list is sorted and searched by. A tap on an album shows its tracks. The arrow at the top left leads back.
 
@@ -512,7 +512,7 @@ If you open a mail in Fundus, your mail program counts it as read too. Fundus fe
 
 Drag to the **left** and tap the red bin :icon-trash: to delete a mail. Drag to the **right** and tap the orange shield :icon-spam: to move it to the spam folder:
 
-![Drag to the right for spam](phone-spam 30% right)
+![Drag to the right for spam](phone-spam 32%)
 
 On a computer, buttons for this appear under the mouse. You switch both on once, under Settings in Nextcloud:
 
@@ -531,7 +531,7 @@ You make a single file private in its **Properties**.
 
 **This is how you see them again:** tap **Private** with the lock :icon-lock: in the filter:
 
-![“Private” in the filter](private-filter 38% right)
+![“Private” in the filter](private-filter 38%)
 
 Enter your password and tap **Unlock**:
 
@@ -547,7 +547,7 @@ Above the list it now says “Private”. The × locks it again at once. Otherwi
 
 ## Sharing and printing {#fh-share}
 
-The button :icon-share: shows what you can do with a document:
+The button :icon-share: shows what you can do with a document.
 
 ![Sharing](share 46% right)
 
@@ -562,7 +562,7 @@ For a public link, Fundus asks how long it should be valid: 1, 2, 7 or 30 days, 
 
 The gear :icon-gear: at the top left opens the settings of the app:
 
-![Settings of the app](settings 34% right)
+![Settings of the app](settings 34%)
 
 | Entry | What for |
 |---|---|
