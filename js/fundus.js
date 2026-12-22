@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.106';
+	const VERSION = '1.2.7.107';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2785,10 +2785,12 @@
 			for (;;) {
 				s = await loadStatus();
 				// none or only a few files waiting (just saved or changed), no word lists being made: done
-				if (s && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail && !s.filingCalc && !s.stills) {
+				if (s && !s.fresh && (s.queue === 0 || s.settled) && !s.words && !s.covers && !s.ocr && !s.mail && !s.filingCalc && !s.stills) {
 					break;
 				}
-				if (s) {
+				if (s && s.fresh) {   // nothing read yet, nothing to measure (1.2.7.107)
+					progress(tr('Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.'), 0, '', false);
+				} else if (s) {
 					showPhase(s);
 					// New results while the index grows (only when nothing is being searched).
 					if (Date.now() - lastRefresh > 60000 && (state.total === 0 || el.q.value.trim() === '')) {

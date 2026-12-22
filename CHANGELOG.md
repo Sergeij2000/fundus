@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.107 — 2026-12-22
+- First installation: an empty Fundus no longer shows "Tidying word lists 0 %" but says that the files are read with the next background run; the clean-up steps for older indexes are left out on a new one. The hint for an empty filing is readable again.
+
 ## 1.2.7.106 — 2026-12-21
 - MiniMark 1.4.4.15: when a note was changed elsewhere meanwhile, MiniMark asks in a dialog of its own instead of the browser's (Jo), with both times and "Overwrite" / "Cancel". A save that comes while another is still being written is done right after it with the text as it is then, never two at once; a note counts as saved only if its text is still the one written (before, what was typed during a slow save could count as saved without a second save).
 

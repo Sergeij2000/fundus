@@ -91,6 +91,18 @@
 			softShow(sp, !!s.space);
 		}
 		filingNote($('fa-filing'), s.filing, tr);
+		// just installed, before the first background run (1.2.7.107): an empty list says why it is empty
+		const wasFresh = prog.fresh;
+		prog.fresh = !!s.fresh;
+		const none = document.querySelector('#fa-results > .fa-empty');
+		if (prog.fresh && !wasFresh && none && $('fa-q').value.trim() === '') {
+			none.textContent = tr('Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.');
+		} else if (wasFresh && !prog.fresh) {
+			if (none) {
+				none.textContent = tr('No matches.');   // an unchanged (still empty) answer draws nothing anew
+			}
+			search(false, true);
+		}
 		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		const p = s.progress;
 		const box = $('fa-progress');
@@ -106,7 +118,7 @@
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
 		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
 		window.FundusStills.look(sv);   // … and those just made into the list
-		prog.on = !!(namesOpen || contentOpen || w || cv || oc || ml || fb || sv);
+		prog.on = !!(namesOpen || contentOpen || w || cv || oc || ml || fb || sv || prog.fresh);
 		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml && !fb && !sv) {
 			softShow(box, false);   // folds away softly (1.1.2.52)
 			liveFiles.stop();

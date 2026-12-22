@@ -2090,6 +2090,9 @@ class IndexStore {
 	 * @return array{done:int,total:int}|null
 	 */
 	public function tidyProgress(): ?array {
+		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === '') {
+			return null;   // a first install before its first background run (1.2.7.107): nothing to clean up
+		}
 		$g = fn (string $k) => (int)$this->config->getAppValue('fundus', $k, '0');
 		if ($this->compoundsPurging()) {
 			$done = $this->config->getAppValue('fundus', 'compounds_purge', '') === '1' ? $g('compounds_purge_last') : 0;
@@ -2112,6 +2115,13 @@ class IndexStore {
 			return ['done' => min($g('blobs_prune_last'), $top), 'total' => max($top, 1)];
 		}
 		return null;
+	}
+
+	/** Marks the one-off steps for older indexes as done: the index is new and empty (1.2.7.107). */
+	public function markFresh(): void {
+		foreach (['words_filled' => '1', 'compounds_rule' => self::COMPOUND_RULE, 'compounds_filled' => '1', 'blobs_step' => 'done'] as $k => $v) {
+			$this->config->setAppValue('fundus', $k, $v);
+		}
 	}
 
 	/**

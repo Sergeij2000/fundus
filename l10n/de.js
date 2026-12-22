@@ -1729,6 +1729,7 @@ OC.L10N.register(
         "“Never file” was not taken over: the private area is locked.": "„Nie ablegen“ wurde nicht übernommen: Der Privatbereich ist gesperrt.",
         "“Never file” is not in it: the private area is locked.": "„Nie ablegen“ ist nicht darin: Der Privatbereich ist gesperrt.",
         "Checking …": "Prüfen …",
-        "Please enter the mail server.": "Bitte gib den Mail-Server ein."
+        "Please enter the mail server.": "Bitte gib den Mail-Server ein.",
+        "Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.": "Frisch installiert: Fundus liest deine Dateien beim nächsten Hintergrundlauf zum ersten Mal ein, meist innerhalb weniger Minuten."
     },
 "nplurals=2; plural=(n != 1);");

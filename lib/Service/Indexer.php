@@ -71,6 +71,10 @@ class Indexer {
 		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === $want) {
 			return false;
 		}
+		// a first install (1.2.7.107): nothing was read before, so there is nothing to clean up or to fill in
+		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === '' && $this->store->countDocs() === 0) {
+			$this->store->markFresh();
+		}
 		$this->config->setAppValue('fundus', 'scanned_schema', $want);
 		$this->queue->origin = 'full';
 		$n = $this->queue->enqueueAllUsers();

@@ -186,6 +186,8 @@ class StatusService {
 			'queueNames' => $this->queue->count($uid, QueueService::STAGE_NAME),
 			'queueContent' => $this->queue->count($uid, QueueService::STAGE_CONTENT),
 			'lastRun' => $lastRun > 0 ? $lastRun : null,
+			// just installed, before the first background run (1.2.7.107): the pages say so instead of "done: 0 files"
+			'fresh' => $this->config->getAppValue('fundus', 'scanned_schema', '') === '',
 			'busy' => $this->lock->active(),   // an indexer (cron or occ) is working right now
 			'pdf' => $this->extractor->pdfAvailable(),
 			'stemmer' => $this->tokenizer->getKind(),

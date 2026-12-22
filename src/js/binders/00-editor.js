@@ -1033,7 +1033,7 @@
 				treeBox.appendChild(top);   // below the tree: showing it while dragging moves nothing
 			}
 			if (!info.nodes.length) {
-				treeBox.appendChild(el('p', 'fundus-admin-hint', o.empty || t('No filing binders yet.')));
+				treeBox.appendChild(el('p', 'fundus-admin-hint fundus-keep', o.empty || t('No filing binders yet.')));
 			}
 			if (o.onDraw) {
 				o.onDraw(info);

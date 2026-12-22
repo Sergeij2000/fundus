@@ -553,7 +553,7 @@
 			if (st.abl && st.abl.active() && f.q === '') {
 				$('fa-results').textContent = '';   // the filing: its cards say what is there
 			} else {
-				renderEmpty(tr('No matches.'));
+				renderEmpty(prog.fresh && f.q === '' ? tr('Just installed: Fundus reads your files for the first time with the next background run, usually within a few minutes.') : tr('No matches.'));
 			}
 		}
 		if (st.abl) {
