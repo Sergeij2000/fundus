@@ -184,8 +184,7 @@
 			sub.appendChild(row(t('Model'), model, models.length ? t('{n} models offered at the last check.', { n: models.length }) : t('“Check the connection” fills in the models to choose from.')));
 			const key = el('input');
 			key.id = 'fundus-ai-key';
-			key.type = 'password';
-			key.autocomplete = 'new-password';
+			window.FundusSecret(key);   // hidden, but not a password field: no offer of Nextcloud's password (1.2.7.95)
 			key.placeholder = S.hasKey ? t('saved – type a new one to change it') : t('API key');
 			key.addEventListener('change', () => {
 				if (key.value.trim()) {

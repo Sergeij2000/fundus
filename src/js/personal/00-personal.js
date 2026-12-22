@@ -853,8 +853,8 @@
 			form.host.value = a ? a.host : '';
 			sec.value = a ? a.security : 'ssl';
 			port.value = a ? a.port : 993;
-			form.username.value = a ? a.username : '';
-			form.password.placeholder = a && a.hasPassword ? t('unchanged') : '';
+			form.mailuser.value = a ? a.username : '';
+			form.mailsecret.placeholder = a && a.hasPassword ? t('unchanged') : '';
 			// the folders chosen so far (names as stored); "Fetch folder list" brings the whole list
 			folderBoxes(a ? a.folders.map((raw) => ({ raw, name: raw, special: raw.toUpperCase() === 'INBOX' ? 'inbox' : '' })) : [], a ? a.folders : []);
 			spamOptions([], a ? a.spam || '' : '');
@@ -888,7 +888,7 @@
 		});
 		const values = () => ({
 			id: editing ? editing.id : 0, label: form.label.value.trim(), host: form.host.value.trim(), security: sec.value,
-			port: Number(port.value) || 993, username: form.username.value.trim(), password: form.password.value,
+			port: Number(port.value) || 993, username: form.mailuser.value.trim(), password: form.mailsecret.value,
 			days: days.value.trim(),
 		});
 		// pictures from the internet at once or by a button in the mail (1.1.1.125)

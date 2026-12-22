@@ -82,9 +82,9 @@ $o = $_['ocr'];
 					</select>
 					<input type="number" id="fundus-mail-port" name="port" min="1" max="65535" value="993" class="fundus-mail-port"></p>
 				<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-user"><?php p($l->t('User name')); ?></label><br>
-					<input type="text" id="fundus-mail-user" name="username" spellcheck="false" autocapitalize="off" autocomplete="off" required></p>
+					<input type="text" id="fundus-mail-user" name="mailuser" spellcheck="false" autocapitalize="off" autocomplete="off" required></p>
 				<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-pass"><?php p($l->t('Password')); ?></label><br>
-					<input type="password" id="fundus-mail-pass" name="password" autocomplete="new-password"></p>
+					<input type="text" id="fundus-mail-pass" class="fundus-secret" data-fundus-secret="1" name="mailsecret" autocomplete="off"></p>
 				<p class="fundus-admin-row"><button type="button" id="fundus-mail-test"><?php p($l->t('Fetch folder list')); ?></button></p>
 				<div id="fundus-mail-ptr" class="fundus-mail-ptr" aria-hidden="true"><span></span></div>
 				<div id="fundus-mail-folders" class="fundus-mail-folders" hidden>

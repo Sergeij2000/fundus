@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.95 — 2026-12-21
+- No field of Fundus is offered the website's password any more (Jo: Safari offered Nextcloud's password in the private area and in several other fields). Fundus' own secrets – the private area's password, the mail account's password, the AI key – are hidden as before but are no password fields to the browser; it no longer offers to save them over Nextcloud's either. All other fields are closed to such offers too, on every page and in dialogs. Only "Password forgotten …", which does ask for Nextcloud's password, still lets the browser fill it in.
+
 ## 1.2.7.94 — 2026-12-21
 - Personal settings: "Never file" moved into the private area (Jo). While the private area is locked, only the way to unlock is shown there (Unlock, Password forgotten); private folders, "Never file", the time and the password button come with unlocking and go again when it locks – also by itself while the page stands open.
 - The server neither sends the private folders and the "Never file" folders nor lets them be changed while it is locked. Exporting or importing the filing then leaves "Never file" out and says so.

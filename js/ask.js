@@ -38,6 +38,10 @@
 .fundus-ask-panel { animation: fundus-ask-up .16s ease-out; }
 .fundus-ask-bye { opacity: 0; transition: opacity .14s ease-in; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .fundus-ask, .fundus-ask-panel { animation: none; } .fundus-ask-bye { transition: none; } }
+.fundus-secret { -webkit-text-security: disc; }
+.fundus-secret.fundus-secret-shown, .fundus-secret::placeholder { -webkit-text-security: none; }
+.fundus-own-field::-webkit-credentials-auto-fill-button, .fundus-own-field::-webkit-contacts-auto-fill-button, .fundus-own-field::-webkit-strong-password-auto-fill-button {
+	display: none !important; visibility: hidden; pointer-events: none; width: 0; margin: 0; }
 .fundus-ask-err { margin: 0; color: #b3261e; font-size: .9em; }
 .fundus-ask-dark .fundus-ask-err { color: #ff9a9a; }
 .fundus-ask-pw { width: min(260px, 100%); box-sizing: border-box; gap: 0; padding: 18px; border: 1px solid #ddd9cd; border-radius: 12px; text-align: center; font-size: 14px; }
@@ -83,7 +87,7 @@
 		return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 128;
 	};
 
-	window.FundusAsk = function (o) {
+	const style = () => {
 		if (!styled) {
 			const st = document.createElement('style');
 			st.textContent = CSS;
@@ -94,6 +98,88 @@
 			document.head.appendChild(st);
 			styled = true;
 		}
+	};
+
+	/** Not for the browser's or a password manager's offers: no field of Fundus asks for the website's sign-in. */
+	const ownField = (inp) => {
+		inp.classList.add('fundus-own-field');   // Safari's key button away
+		inp.autocomplete = 'off';
+		// 1Password, LastPass, Bitwarden, Dashlane
+		inp.setAttribute('data-1p-ignore', '');
+		inp.setAttribute('data-lpignore', 'true');
+		inp.setAttribute('data-bwignore', 'true');
+		inp.setAttribute('data-form-type', 'other');
+	};
+
+	/**
+	 * A field for a secret that is not the website's password – the private area's, an API key (1.2.7.95, Jo: Safari
+	 * offered Nextcloud's password there; it ignores autocomplete="off" on password fields and could offer to save the
+	 * other one over it). To the browser and to password managers an ordinary text field; the dots come from the style.
+	 * A browser without that style gets a password field: hidden comes first.
+	 * → show(on): readable or hidden
+	 */
+	window.FundusSecret = function (inp) {
+		style();
+		const dots = !!(window.CSS && window.CSS.supports && window.CSS.supports('-webkit-text-security', 'disc'));
+		inp.dataset.fundusSecret = '1';
+		ownField(inp);
+		inp.autocomplete = dots ? 'off' : 'new-password';
+		inp.spellcheck = false;
+		inp.setAttribute('autocapitalize', 'off');
+		inp.setAttribute('autocorrect', 'off');
+		const show = (on) => {
+			if (dots) {
+				inp.type = 'text';
+				inp.classList.add('fundus-secret');
+				inp.classList.toggle('fundus-secret-shown', on);
+			} else {
+				inp.type = on ? 'text' : 'password';
+			}
+		};
+		show(false);
+		return show;
+	};
+
+	/*
+	 * Every field of Fundus, on all its pages, also those that come later in a dialog (1.2.7.95, Jo: "correct that in all
+	 * other fields as well"): one place, so a new field needs nothing of its own. Nextcloud's own fields around ours stay
+	 * as they are, and so does the one field that does ask for Nextcloud's password (autocomplete="current-password").
+	 */
+	const TYPED = ['text', 'search', 'url', 'email', 'tel', 'number', 'password', 'textarea'];
+	const OURS = '#fundus, #fundus-admin, .app-fundus, [class^="fundus-"], [class*=" fundus-"], [class^="fx-"], [class*=" fx-"]';
+	const isApp = () => !!document.getElementById('fa-results');
+	const tend = (inp) => {
+		if (!TYPED.includes(inp.type) || inp.classList.contains('fundus-own-field') || inp.autocomplete === 'current-password'
+			|| !(isApp() || inp.closest(OURS))) {
+			return;
+		}
+		if (inp.type === 'password' || inp.dataset.fundusSecret) {
+			window.FundusSecret(inp);
+		} else {
+			ownField(inp);
+		}
+	};
+	const tendAll = (root) => root.querySelectorAll('input, textarea').forEach(tend);
+	const watch = () => {
+		style();
+		tendAll(document);
+		new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => {
+			if (n.nodeType === 1) {
+				if (n.matches('input, textarea')) {
+					tend(n);
+				}
+				tendAll(n);
+			}
+		}))).observe(document.body, { childList: true, subtree: true });
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', watch);
+	} else {
+		watch();
+	}
+
+	window.FundusAsk = function (o) {
+		style();
 		const el = (tag, cls, text) => {
 			const n = document.createElement(tag);
 			if (cls) {
@@ -140,21 +226,25 @@
 			const val = () => (pw ? inp.value.normalize('NFC') : inp.value.trim());   // a password: as typed
 			if (o.input) {
 				inp = el('input', 'fundus-ask-input');
-				inp.type = pw ? 'password' : 'text';
+				inp.type = o.password === 'nextcloud' ? 'password' : 'text';
 				inp.value = o.input.value || '';
-				inp.placeholder = o.input.placeholder || '';
+				// (none for the private area's: Safari also takes a field that says "Password" for the website's)
+				inp.placeholder = pw && o.password !== 'nextcloud' ? '' : o.input.placeholder || '';
 				inp.setAttribute('aria-label', o.input.label || o.title || '');
 				if (pw) {
 					row = el('div', 'fundus-ask-pwrow');
-					inp.autocomplete = o.password === 'nextcloud' ? 'current-password' : 'off';
-					inp.spellcheck = false;
-					inp.setAttribute('autocapitalize', 'off');
-					inp.setAttribute('autocorrect', 'off');
+					// Nextcloud's own password: a password field the browser may fill in – there its offer is the right one
+					const turn = o.password === 'nextcloud' ? (on) => { inp.type = on ? 'text' : 'password'; } : window.FundusSecret(inp);
+					if (o.password === 'nextcloud') {
+						inp.autocomplete = 'current-password';
+					}
+					let shown = false;
 					const eye = el('button', 'fundus-ask-eye');
 					eye.type = 'button';
 					const show = (on) => {
 						const at = [inp.selectionStart, inp.selectionEnd];
-						inp.type = on ? 'text' : 'password';
+						shown = on;
+						turn(on);
 						eye.innerHTML = on ? EYE_OFF : EYE;
 						eye.title = word(on ? 'Hide password' : 'Show password');
 						eye.setAttribute('aria-label', eye.title);
@@ -165,7 +255,7 @@
 					};
 					eye.addEventListener('pointerdown', (e) => e.preventDefault());   // the field keeps the focus (and the keyboard)
 					eye.addEventListener('mousedown', (e) => e.preventDefault());
-					eye.addEventListener('click', () => show(inp.type === 'password'));
+					eye.addEventListener('click', () => show(!shown));
 					show(false);
 					inp.addEventListener('input', () => {
 						row.classList.remove('fundus-ask-bad');   // being corrected
