@@ -939,6 +939,13 @@
 		// "Fetch folder list" (1.1.2.12): a spinner above the folders while it runs
 		const ptr = document.getElementById('fundus-mail-ptr');
 		let fetching = false;
+		// what the connection said, green or red (1.2.7.96) – a line of its own, so the next message is plain again
+		const said = (text, ok) => {
+			const x = document.createElement('span');
+			x.className = ok ? 'fundus-said-ok' : 'fundus-said-bad';
+			x.textContent = text;
+			msg.replaceChildren(x);
+		};
 		const fetchFolders = async () => {
 			if (fetching) {
 				return;
@@ -952,9 +959,9 @@
 				const before = Array.from(flist.querySelectorAll('input:checked')).map((c) => c.value);
 				folderBoxes(r.folders, before.length ? before : r.suggest);
 				spamOptions(r.folders, spamSel.value || r.junk || '');
-				msg.textContent = t('Connection works – {n} folders. Choose the folders to index, then save.', { n: r.folders.length });
+				said(t('Connection works – {n} folders. Choose the folders to index, then save.', { n: r.folders.length }), true);
 			} catch (e) {
-				msg.textContent = words(e);
+				said(words(e), false);
 			} finally {
 				fetching = false;
 				ptr.classList.remove('busy');

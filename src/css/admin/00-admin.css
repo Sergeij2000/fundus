@@ -328,6 +328,14 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-row input[type="number"] { width: 110px; }
 #fundus-admin .fundus-ai-keydel { margin-left: 8px; }
 #fundus-admin .fundus-ai-never .fundus-admin-label { display: block; margin-bottom: 4px; }
+/* what a check of a connection found (1.2.7.96, Jo): green when it works, red when not – the AI, the mail server */
+#fundus-admin .fundus-said-ok { color: #2f6b24; font-weight: 500; }
+#fundus-admin .fundus-said-bad { color: #a30d0d; font-weight: 500; }
+@media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
+body[data-themes*="dark"] #fundus-admin .fundus-said-ok { color: #8fd07f; }
+body[data-themes*="dark"] #fundus-admin .fundus-said-bad { color: #ff9a9a; }
+body[data-themes*="light"] #fundus-admin .fundus-said-ok { color: #2f6b24; }
+body[data-themes*="light"] #fundus-admin .fundus-said-bad { color: #a30d0d; }
 /* readable red as .fundus-admin-warn – Nextcloud's --color-error is a pale pink (1.2.7.37, Jo) */
 #fundus-admin .fundus-ai-bad { color: #a30d0d; font-weight: 500; }
 @media (prefers-color-scheme: dark) { #fundus-admin .fundus-ai-bad { color: #ff9a9a; } }

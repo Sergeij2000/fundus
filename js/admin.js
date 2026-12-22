@@ -1025,6 +1025,7 @@
 		let preparing = '';   // a run being started: the samples chosen on the server (can take a while) – shown at once (1.2.7.27)
 		let advOpen = false;   // "Advanced" unfolded
 		let lastTest = '';     // what "Check the connection" found, kept when the form is drawn anew
+		let lastTestOk = true;   // green when it answered, red when not (1.2.7.96, Jo)
 		let tops = [];         // the template's binders, for "never to the AI"
 		const msg = el('p', 'fundus-admin-msg');
 		msg.setAttribute('aria-live', 'polite');
@@ -1035,6 +1036,9 @@
 		const save = async (what) => {
 			try {
 				S = (await call('ai', what)).settings;
+				if ('provider' in what || 'url' in what || 'key' in what) {
+					lastTest = '';   // another connection: what was found for the last one says nothing about it
+				}
 				say(t('Saved.'));
 				draw();
 			} catch (e) {
@@ -1147,17 +1151,21 @@
 			const tp = el('p', 'fundus-admin-row fundus-admin-btns');
 			const tb = el('button', '', t('Check the connection'));
 			tb.type = 'button';
-			const tr = el('span', 'fundus-admin-hint', lastTest);
+			const tr = el('span', 'fundus-admin-hint' + (lastTest ? (lastTestOk ? ' fundus-said-ok' : ' fundus-said-bad') : ''), lastTest);
+			tr.setAttribute('role', 'status');
 			tb.addEventListener('click', async () => {
 				tb.disabled = true;
+				tr.classList.remove('fundus-said-ok', 'fundus-said-bad');
 				tr.textContent = t('Asking …');
 				try {
 					const r = await call('ai/test', {}, 90000);
 					lastTest = r.model ? t('Answer from {model} at {host} in {s} s: “{text}”', { model: r.model, host: r.host, s: (r.ms / 1000).toFixed(1), text: r.text })
 						: t('{host} answers and offers {n} models – choose one under “Model”.', { host: r.host, n: r.models.length });
+					lastTestOk = true;
 					S = (await call('ai', null)).settings;   // the models to choose from, and the one chosen
 				} catch (e) {
 					lastTest = e.message;
+					lastTestOk = false;
 				}
 				draw();
 			});

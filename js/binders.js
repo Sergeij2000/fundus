@@ -63,7 +63,7 @@
 		// the label in the same row above the text (label, field, line break, text)
 		const rowLabel = (h) => {
 			let n = h.previousElementSibling;
-			while (n && n.tagName !== 'LABEL') {
+			while (n && n.tagName !== 'LABEL' && !n.classList.contains('fundus-admin-label')) {   // a label may be a span (the mails' period)
 				n = n.previousElementSibling;
 			}
 			return n;

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.96 — 2026-12-21
+- Administration, AI: what "Check the connection" found is green when the AI answered and red when it did not (Jo); plain while asking, and gone once provider, address or key change. The same for "Fetch folder list" of a mail account.
+- Mail account form: the ⓘ of the period no longer stands alone on a line.
+
 ## 1.2.7.95 — 2026-12-21
 - No field of Fundus is offered the website's password any more (Jo: Safari offered Nextcloud's password in the private area and in several other fields). Fundus' own secrets – the private area's password, the mail account's password, the AI key – are hidden as before but are no password fields to the browser; it no longer offers to save them over Nextcloud's either. All other fields are closed to such offers too, on every page and in dialogs. Only "Password forgotten …", which does ask for Nextcloud's password, still lets the browser fill it in.
 
