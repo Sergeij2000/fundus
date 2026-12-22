@@ -135,7 +135,8 @@
 		} catch (e) {
 			return;
 		}
-		toast(on ? 'Diag: on (MiniMark, Office)' : 'Diag: off');
+		toast(on ? 'Diag: on (MiniMark, Office, search times)' : 'Diag: off');
+		renderChips();   // the count line's tooltip follows at once
 		authLogShow();
 	}
 

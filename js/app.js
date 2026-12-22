@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.101';
+	const VERSION = '1.2.7.102';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6253,7 +6253,9 @@
 			count.appendChild(ov);
 		}
 		// tap: where the time of the last search went
-		count.title = timingText();
+		if (mmDiag()) {
+			count.title = timingText();   // under the mouse only with the diagnosis switched on (1.2.7.102, Jo)
+		}
 		count.addEventListener('click', () => {
 			// a toggle: tapping again hides it
 			if (timingShown()) {
@@ -12067,7 +12069,8 @@
 		} catch (e) {
 			return;
 		}
-		toast(on ? 'Diag: on (MiniMark, Office)' : 'Diag: off');
+		toast(on ? 'Diag: on (MiniMark, Office, search times)' : 'Diag: off');
+		renderChips();   // the count line's tooltip follows at once
 		authLogShow();
 	}
 

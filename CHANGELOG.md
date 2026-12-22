@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.102 — 2026-12-21
+- App: the count line above the list ("1,966 entries · newest first") shows where the time of the last search went as a tooltip only while the diagnosis is on (Jo; five taps on the version in the account sheet). A tap on the line still tells it, as before.
+
 ## 1.2.7.101 — 2026-12-21
 - No browser dialogs left in Fundus (Jo). Closing or leaving Fundus while something just deleted was still waiting made the browser ask "Leave site?": now it asks nothing, and what was deleted is still sent to the server. (Only a browser that cannot do that keeps asking, so no deletion is lost.)
 - Mail account form: a missing server or user name and an impossible port are told by Fundus in red, the field marked, instead of in the browser's bubble.
