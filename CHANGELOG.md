@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.89 — 2026-12-21
+- occ fundus:stills (Jo: 218 video stills an hour was slow): makes the stills without a pause as long as it runs – the background job works only 2 minutes in every 5 – and shows for each video its size and how long reading it and the service (ffmpeg) took, every 50 videos the pace an hour and the averages. --minutes N / --limit N to stop earlier, --quiet-lines for the summary only. Meanwhile the background job leaves the stills alone.
+
 ## 1.2.7.88 — 2026-12-21
 - Collecting: when signing in again fails as well, the message says in words what to do instead of "HTTP 401": "Not signed in any more – please sign in again and tap ‘Collect’ once more. The files not saved yet stay chosen." (Jo)
 - App list: with the paging arrows shown, the cards' button pill stands left of them (Jo: the arrows covered the first card's pill) – as on the page.

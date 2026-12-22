@@ -33,6 +33,8 @@ class StillService {
 	private const FOLDER = 'stills';
 
 	private ?ISimpleFolder $folder = null;
+	/** @var array{read:float, service:float, bytes:int, size:int, whole:bool} what the last make() took (occ fundus:stills) */
+	public array $timing = ['read' => 0.0, 'service' => 0.0, 'bytes' => 0, 'size' => 0, 'whole' => false];
 
 	public function __construct(
 		private IDBConnection $db,
@@ -83,6 +85,9 @@ class StillService {
 
 	/** Works through videos until the deadline. @return how many stills were made */
 	public function run(float $deadline): int {
+		if (time() - (int)\OCP\Server::get(\OCP\IConfig::class)->getAppValue('fundus', 'still_cmd', '0') < 300) {
+			return 0;   // occ fundus:stills is at it (1.2.7.89): not the same videos twice
+		}
 		if (!$this->available()) {
 			return 0;
 		}
@@ -110,6 +115,7 @@ class StillService {
 
 	/** One video. @return 'ok' | 'none' | 'retry' | 'gone' | 'down' */
 	public function make(array $row): string {
+		$this->timing = ['read' => 0.0, 'service' => 0.0, 'bytes' => 0, 'size' => 0, 'whole' => false];
 		$fileId = (int)$row['file_id'];
 		try {
 			$node = $this->root->getUserFolder((string)$row['owner'])->getById($fileId)[0] ?? null;
@@ -160,7 +166,9 @@ class StillService {
 
 	/** Sends the start and end of a video ($parts) or all of it. @return [code, body] */
 	private function send(File $node, int $size, bool $parts): array {
+		$this->timing['size'] = $size;
 		if ($parts && $size > self::HEAD + self::TAIL) {
+			$t0 = microtime(true);
 			$h = $node->fopen('r');
 			if ($h === false) {
 				throw new \RuntimeException('cannot read the file');
@@ -181,15 +189,26 @@ class StillService {
 			if (strlen($head) !== self::HEAD || strlen($tail) !== self::TAIL) {
 				throw new \RuntimeException('the file is shorter than it says');
 			}
-			return $this->ocr->still($size, self::HEAD, $head . $tail, self::HEAD + self::TAIL);
+			$this->timing['read'] += microtime(true) - $t0;
+			$this->timing['bytes'] += self::HEAD + self::TAIL;
+			$t0 = microtime(true);
+			try {
+				return $this->ocr->still($size, self::HEAD, $head . $tail, self::HEAD + self::TAIL);
+			} finally {
+				$this->timing['service'] += microtime(true) - $t0;
+			}
 		}
 		$h = $node->fopen('r');
 		if ($h === false) {
 			throw new \RuntimeException('cannot read the file');
 		}
+		$t0 = microtime(true);
+		$this->timing['bytes'] += $size;
+		$this->timing['whole'] = true;
 		try {
-			return $this->ocr->still($size, $size, $h, $size);
+			return $this->ocr->still($size, $size, $h, $size);   // reading and sending go together here
 		} finally {
+			$this->timing['service'] += microtime(true) - $t0;
 			if (is_resource($h)) {
 				fclose($h);
 			}

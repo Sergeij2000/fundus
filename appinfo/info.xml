@@ -55,7 +55,7 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
 
 *Fundus wurde mit Hilfe von Anthropic Claude Opus 5.5 erstellt.*
     ]]></description>
-    <version>1.2.7.88</version>
+    <version>1.2.7.89</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
@@ -93,6 +93,7 @@ Fundus liest deine Dateien im Hintergrund und baut für jeden Benutzer einen pri
         <command>OCA\Fundus\Command\TidyPictures</command>
         <command>OCA\Fundus\Command\Mail</command>
         <command>OCA\Fundus\Command\Optimize</command>
+        <command>OCA\Fundus\Command\Stills</command>
     </commands>
     <settings>
         <admin>OCA\Fundus\Settings\Admin</admin>
