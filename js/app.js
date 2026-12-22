@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.103';
+	const VERSION = '1.2.7.104';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1976,7 +1976,8 @@
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
-			img.src = own ? D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?v=' + (h.mtime || 0) : preview;
+			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?v=' + (h.mtime || 0);
+			img.src = own ? still : preview;
 			// no picture for this one (e.g. HEIC without Imagick): the badge at once, not asked again
 			const noPic = () => {
 				if (own && img.src.indexOf('/api/still/') >= 0) {
@@ -1984,6 +1985,9 @@
 					img.src = preview;
 				} else if (img.isConnected) {
 					img.replaceWith(badge);
+					if (own) {
+						window.FundusStills.wait(badge, still, 'fa-thumb');   // its still may be made any moment
+					}
 				}
 			};
 			img.addEventListener('error', noPic, { once: true });
@@ -7025,7 +7029,7 @@
 
 	// ------------------------------------------------------------ progress
 
-	const prog = { samples: [], timer: null };
+	const prog = { samples: [], timer: null, on: false, last: 0 };
 
 
 	const pctOf = (d, t) => (t > 0 ? Math.floor((d * 100) / t) : 100);
@@ -7171,6 +7175,7 @@
 		}
 		let s = given;
 		if (!s) {
+			prog.last = Date.now();
 			try {
 				s = await api('/api/status');
 			} catch (e) {
@@ -7200,6 +7205,8 @@
 		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
 		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
+		window.FundusStills.look(sv);   // … and those just made into the list
+		prog.on = !!(namesOpen || contentOpen || w || cv || oc || ml || fb || sv);
 		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml && !fb && !sv) {
 			softShow(box, false);   // folds away softly (1.1.2.52)
 			liveFiles.stop();
@@ -13382,7 +13389,13 @@
 			// nothing stored yet
 		}
 		pollStatus();
-		prog.timer = setInterval(pollStatus, POLL_STATUS);
+		// once a minute; while something is under way, every 10 seconds: the bars and numbers move while one looks at
+		// them (1.2.7.104, Jo: they did so only after leaving the window and coming back)
+		prog.timer = setInterval(() => {
+			if (prog.on || Date.now() - prog.last > POLL_STATUS - 5000) {
+				pollStatus();
+			}
+		}, 10000);
 		// A new package may bring a new MiniMark: once per Fundus version taken at once (js/collect.js)
 		if (window.FundusMiniMark && D.minimark) {
 			window.FundusMiniMark.sync(D.minimark, VERSION);

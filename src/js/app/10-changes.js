@@ -75,6 +75,7 @@
 		}
 		let s = given;
 		if (!s) {
+			prog.last = Date.now();
 			try {
 				s = await api('/api/status');
 			} catch (e) {
@@ -104,6 +105,8 @@
 		const ml = s.mail || null;     // mails being indexed (1.1.1.120): the sixth row
 		const fb = s.filingCalc || null;   // the filing being worked out (1.2.7.45)
 		const sv = s.stills || null;   // stills of videos being made (1.2.7.83, Jo)
+		window.FundusStills.look(sv);   // … and those just made into the list
+		prog.on = !!(namesOpen || contentOpen || w || cv || oc || ml || fb || sv);
 		if (!namesOpen && !contentOpen && !w && !cv && !oc && !ml && !fb && !sv) {
 			softShow(box, false);   // folds away softly (1.1.2.52)
 			liveFiles.stop();

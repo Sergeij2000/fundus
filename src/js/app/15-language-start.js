@@ -1447,7 +1447,13 @@
 			// nothing stored yet
 		}
 		pollStatus();
-		prog.timer = setInterval(pollStatus, POLL_STATUS);
+		// once a minute; while something is under way, every 10 seconds: the bars and numbers move while one looks at
+		// them (1.2.7.104, Jo: they did so only after leaving the window and coming back)
+		prog.timer = setInterval(() => {
+			if (prog.on || Date.now() - prog.last > POLL_STATUS - 5000) {
+				pollStatus();
+			}
+		}, 10000);
 		// A new package may bring a new MiniMark: once per Fundus version taken at once (js/collect.js)
 		if (window.FundusMiniMark && D.minimark) {
 			window.FundusMiniMark.sync(D.minimark, VERSION);

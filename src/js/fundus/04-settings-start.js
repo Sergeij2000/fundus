@@ -995,7 +995,7 @@
 				return;
 			}
 			loadStatus().then((s) => {
-				if (s && s.filingCalc && !work.running) {
+				if (s && (s.filingCalc || s.stills) && !work.running) {
 					watch();
 				}
 			}).catch(() => {});

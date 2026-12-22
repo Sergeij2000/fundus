@@ -1084,7 +1084,7 @@
 
 	// ------------------------------------------------------------ progress
 
-	const prog = { samples: [], timer: null };
+	const prog = { samples: [], timer: null, on: false, last: 0 };
 
 
 	const pctOf = (d, t) => (t > 0 ? Math.floor((d * 100) / t) : 100);

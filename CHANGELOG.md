@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.104 — 2026-12-21
+- Video previews: the progress moves while one looks at it (Jo: only after leaving the window and coming back) – while something is under way the app asks every 10 seconds instead of once a minute.
+- A video whose picture was not made yet gets it in the list as soon as it is there: those in sight at once, the others when scrolled to. Before, the badge stayed until the list was built anew. App and Fundus page.
+
 ## 1.2.7.103 — 2026-12-21
 - App: a tap on the count line above the list tells the times of the last search only while the diagnosis is on (Jo), like its tooltip since 1.2.7.102 – also on the iPhone.
 

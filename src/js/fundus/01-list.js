@@ -613,7 +613,8 @@
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
-			img.src = own ? window.OC.generateUrl('/apps/fundus/api/still/') + h.fileId + '?v=' + (h.mtime || 0) : preview;
+			const still = window.OC.generateUrl('/apps/fundus/api/still/') + h.fileId + '?v=' + (h.mtime || 0);
+			img.src = own ? still : preview;
 			// no picture for this one (e.g. HEIC without Imagick): the badge at once, not asked again
 			const noPic = () => {
 				if (own && img.src.indexOf('/api/still/') >= 0) {
@@ -621,6 +622,9 @@
 					img.src = preview;
 				} else if (img.isConnected) {
 					img.replaceWith(badge);
+					if (own) {
+						window.FundusStills.wait(badge, still, 'fundus-thumb');   // its still may be made any moment
+					}
 				}
 			};
 			img.addEventListener('error', noPic, { once: true });

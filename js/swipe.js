@@ -484,6 +484,67 @@
 	 */
 	const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 	const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+	/*
+	 * Videos in the list that have no still yet (1.2.7.104, Jo: the previews showed up only after leaving the window and
+	 * coming back): their badge is noted, and whenever the status tells that more stills are done, those in sight are
+	 * asked for again – the picture then takes the badge's place. For the app and the page.
+	 */
+	const STILL_MAX = 24;   // asked for at once, at most
+	const stillWait = new Map();   // badge → { url, cls, gen, busy }
+	let stillDone;       // the count the status told last
+	let stillGen = 0;    // goes up whenever more are done: each waiting one in sight is then asked for once
+	let stillSoon = 0;
+	const stillLook = () => {
+		stillSoon = 0;
+		let n = 0;
+		stillWait.forEach((w, badge) => {
+			if (!badge.isConnected) {
+				stillWait.delete(badge);   // its card is gone
+				return;
+			}
+			const q = badge.getBoundingClientRect();
+			if (n >= STILL_MAX || w.busy || w.gen === stillGen || !q.width || q.bottom < -200 || q.top > window.innerHeight + 200) {
+				return;
+			}
+			n++;
+			w.busy = true;
+			w.gen = stillGen;
+			const img = new Image();
+			img.className = w.cls;
+			img.alt = '';
+			img.addEventListener('load', () => {
+				stillWait.delete(badge);
+				if (badge.isConnected) {
+					badge.replaceWith(img);
+				}
+			}, { once: true });
+			img.addEventListener('error', () => {
+				w.busy = false;   // not made yet: again when more are done
+			}, { once: true });
+			img.src = w.url;
+		});
+	};
+	window.FundusStills = {
+		wait(badge, url, cls) {
+			stillWait.set(badge, { url, cls, gen: stillGen, busy: false });
+		},
+		/** s: the status' stills {done, …}, null when none are being made (any more) */
+		look(s) {
+			const done = s ? s.done : null;
+			if (stillDone !== undefined && done !== stillDone) {
+				stillGen++;
+				stillLook();
+			}
+			stillDone = done;
+		},
+	};
+	// those out of sight meanwhile: when they are scrolled into view
+	document.addEventListener('scroll', () => {
+		if (stillWait.size && !stillSoon) {
+			stillSoon = setTimeout(stillLook, 200);
+		}
+	}, { capture: true, passive: true });
+
 	/**
 	 * The page is left while entries just deleted still wait for the server (1.2.7.101, Jo: no browser dialogs): until
 	 * then the browser asked "Leave site?". Now what is left is handed to the browser, which sends it on although the

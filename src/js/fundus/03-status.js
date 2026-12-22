@@ -49,6 +49,7 @@
 	async function loadStatus() {
 		try {
 			const s = await api('/api/status');
+			window.FundusStills.look(s.stills || null);   // stills just made into the list (1.2.7.104)
 			showStatus(s);
 			return s;
 		} catch (e) {
