@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.94 — 2026-12-21
+- Personal settings: "Never file" moved into the private area (Jo). While the private area is locked, only the way to unlock is shown there (Unlock, Password forgotten); private folders, "Never file", the time and the password button come with unlocking and go again when it locks – also by itself while the page stands open.
+- The server neither sends the private folders and the "Never file" folders nor lets them be changed while it is locked. Exporting or importing the filing then leaves "Never file" out and says so.
+- "Never file" shows the administrator's folders as text, without an ⓘ of its own.
+
 ## 1.2.7.93 — 2026-12-21
 - Private area: a normal password instead of a PIN (Jo) – at least 4 characters, letters, digits and anything else; a PIN set before keeps working. Asked for in a small dialog in the middle of the screen with an eye button that shows what was typed, the same in the app, on the Fundus page and in the settings. A wrong one is told below the field ("Wrong password.", red border) and what was typed stays to be corrected.
 - Changing the password: the old one is checked right in the first step.

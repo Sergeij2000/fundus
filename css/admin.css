@@ -436,7 +436,12 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 #fundus-ai .fundus-ai-why-line { font-size: .9em; color: var(--color-text-maxcontrast); margin-top: 2px; }
 /* folders never filed (1.2.7.41): admin (for everyone) and personal page (the user's own) */
 .fundus-bt-never, .fundus-bd-never { margin-top: 14px; max-width: 720px; }
-.fundus-bd-neverall { display: block; margin-top: 4px; }
+#fundus-pv-folders { max-width: 720px; }   /* as wide as "Never file" below it (1.2.7.94) */
+.fundus-bd-neverall { display: block; margin-top: 4px; color: var(--color-text-maxcontrast, #6b6b6b); font-size: .9em; }
+/* the private area's settings, shown once it is unlocked (1.2.7.94) */
+@keyframes fundus-pv-in { from { opacity: 0; transform: translateY(-4px); } }
+.fundus-pv-open:not([hidden]) { animation: fundus-pv-in .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fundus-pv-open:not([hidden]) { animation: none; } }
 /* automatic tabs (1.2.7.46): made by Fundus – italic, marked ✱, not to be edited */
 .fundus-bd-autonode > .fundus-bd-line .fundus-bd-name { font-style: italic; background: transparent !important; border-color: transparent !important; }
 .fundus-bd-automark { color: #8a7a4a; flex: none; }

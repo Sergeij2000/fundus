@@ -36,8 +36,6 @@ $o = $_['ocr'];
 				<span id="fundus-bd-inbox" class="fundus-bd-inbox"></span>
 			</p>
 			<p id="fundus-bd-msg" class="fundus-admin-msg" aria-live="polite"></p>
-			<!-- folders never filed (1.2.7.41): drawn by js/personal.js -->
-			<div id="fundus-bd-never" class="fundus-bd-never"></div>
 		</div>
 	</section>
 	<?php if ($o !== null || $_['mail'] !== null) { ?>
@@ -127,18 +125,23 @@ $o = $_['ocr'];
 			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Files in your private folders and files you marked private (in their properties) are left out of Fundus – list, search, filing and its numbers – while the private area is locked. You unlock it with your password in the filter – the pill “Private” with the lock; it locks again by itself with the pill’s ×, or after the chosen time without use. Only in Fundus: Nextcloud’s own apps (Files, Photos) still show these files.')); ?></p>
 			<p class="fundus-admin-row"><span id="fundus-pv-state" class="fundus-pv-state"></span></p>
 			<p class="fundus-admin-row fundus-pv-actions">
-				<button type="button" id="fundus-pv-pin"><?php p($l->t('Set password …')); ?></button>
+				<button type="button" id="fundus-pv-pin" hidden><?php p($l->t('Set password …')); ?></button>
 				<button type="button" id="fundus-pv-unlock" hidden><?php p($l->t('Unlock …')); ?></button>
 				<button type="button" id="fundus-pv-lock" hidden><?php p($l->t('Lock now')); ?></button>
 				<button type="button" id="fundus-pv-forget" hidden><?php p($l->t('Password forgotten …')); ?></button>
 			</p>
-			<div id="fundus-pv-folders"></div>
-			<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-pv-minutes"><?php p($l->t('Locks again after')); ?></label><br>
-				<select id="fundus-pv-minutes">
-					<?php foreach ([5, 10, 30, 60] as $m) { ?>
-					<option value="<?php p((string)$m); ?>"><?php p($l->t('%s minutes without use', [(string)$m]))   /* Nextcloud's t(): %s, not {n} (1.2.7.87) */; ?></option>
-					<?php } ?>
-				</select></p>
+			<!-- only while unlocked, or without a password (1.2.7.94, Jo: locked, nothing but the way to unlock) -->
+			<div id="fundus-pv-open" class="fundus-pv-open" hidden>
+				<div id="fundus-pv-folders"></div>
+				<!-- folders never filed (1.2.7.41; here since 1.2.7.94, Jo) -->
+				<div id="fundus-bd-never" class="fundus-bd-never"></div>
+				<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-pv-minutes"><?php p($l->t('Locks again after')); ?></label><br>
+					<select id="fundus-pv-minutes">
+						<?php foreach ([5, 10, 30, 60] as $m) { ?>
+						<option value="<?php p((string)$m); ?>"><?php p($l->t('%s minutes without use', [(string)$m]))   /* Nextcloud's t(): %s, not {n} (1.2.7.87) */; ?></option>
+						<?php } ?>
+					</select></p>
+			</div>
 			<p id="fundus-pv-msg" class="fundus-admin-msg" aria-live="polite"></p>
 		</div>
 	</section>

@@ -6,7 +6,13 @@
 (function () {
 	'use strict';
 	/*
-	 * The private area (1.2.7.86, Jo): the PIN, the private folders and the time until it locks again. Folders and
+	 * "Never file" stands in the private area (1.2.7.94, Jo) but is a change to the filing: the filing's editor below
+	 * saves it (numbers and tree anew), and tells what it was given. save(folders) → Promise(ok); show(list, all).
+	 */
+	const neverDoor = { save: null, show: null };
+
+	/*
+	 * The private area (1.2.7.86, Jo): the password, the private folders and the time until it locks again. Folders and
 	 * time can be changed only while it is unlocked (or before a PIN is set) – else anybody at an unlocked
 	 * computer could take a folder out of it.
 	 */
@@ -58,14 +64,62 @@
 					draw(await call('POST', '/api/private', { folders: list }));
 					msg.textContent = t('Saved.');
 				} catch (e) {
+					await load();   // e.g. locked meanwhile: hidden here too
 					msg.textContent = why(e.message);
-					draw(s);
 				}
 			},
 		}) : null;
 		if (folders) {
 			$('fundus-pv-folders').appendChild(folders.el);
 		}
+		// folders never filed (1.2.7.41): the user's own, the administrator's shown below
+		const neverBox = $('fundus-bd-never');
+		const neverAll = document.createElement('em');
+		neverAll.className = 'fundus-bd-neverall';   // said, not an explanation: no ⓘ of its own
+		const never = neverBox && window.FundusFolderField ? window.FundusFolderField({
+			t,
+			label: t('Never file'),
+			placeholder: t('e.g. /Arbeit/Development/node_modules – separated by ;'),
+			hint: t('What lies in these folders (and below) is in no binder and not in the inbox.'),
+			onChange: async (list) => {
+				msg.textContent = t('Saving …');
+				const ok = neverDoor.save ? await neverDoor.save(list) : false;
+				msg.textContent = ok ? t('Saved.') : t('That was not saved.');
+				if (!ok) {
+					await load();
+				}
+			},
+		}) : null;
+		if (never) {
+			neverBox.append(never.el, neverAll);
+		}
+		neverDoor.show = (list, all) => {
+			if (never) {
+				never.set(list || []);
+				neverAll.textContent = (all || []).length ? t('Never filed for everyone (set by the administrator): {list}', { list: all.join('; ') }) : '';
+				neverAll.hidden = !(all || []).length;
+			}
+		};
+		const load = () => call('GET', '/api/private').then(draw).catch((e) => {
+			msg.textContent = why(e.message);
+		});
+		// is it still open? Drawn anew only when it locked meanwhile – never over what is being typed
+		let lockTimer = 0;
+		const follow = () => call('GET', '/api/private').then((v) => {
+			if (!s || v.open !== s.open || v.pin !== s.pin) {
+				draw(v);
+				msg.textContent = v.pin && !v.open ? t('Locked on this device.') : '';
+			} else {
+				s.until = v.until;
+				lockSoon();
+			}
+		}).catch(() => {});
+		const lockSoon = () => {
+			clearTimeout(lockTimer);
+			if (s.pin && s.open && s.until) {
+				lockTimer = setTimeout(follow, Math.min(3600, Math.max(1, s.until - Date.now() / 1000 + 1)) * 1000);
+			}
+		};
 		const minutes = $('fundus-pv-minutes');
 		function draw(v) {
 			s = v;
@@ -76,18 +130,20 @@
 			$('fundus-pv-state').textContent = !s.pin ? t('Off – no password set yet. Set one to switch the private area on.')
 				: (s.open ? t('On – unlocked on this device.') : t('On – locked.'))
 				+ (s.marked ? ' ' + (s.marked === 1 ? t('1 file marked private.') : t('{n} files marked private.', { n: String(s.marked) })) : '');
+			// locked: only the way to unlock – nothing of what is private, nothing to change (1.2.7.94, Jo)
+			$('fundus-pv-open').hidden = !free;
+			$('fundus-pv-pin').hidden = !free;
 			$('fundus-pv-pin').textContent = s.pin ? t('Change password …') : t('Set password …');
 			$('fundus-pv-unlock').hidden = !s.pin || s.open;
 			$('fundus-pv-lock').hidden = !s.pin || !s.open;
 			$('fundus-pv-forget').hidden = !s.pin;
 			if (folders) {
 				folders.set(s.folders || []);
-				folders.input.disabled = !free;
-				// the folder chooser – not the ⓘ, which stays usable while locked (1.2.7.91)
-				folders.el.querySelectorAll('button:not(.fundus-hint-i)').forEach((b) => { b.disabled = !free; });
 			}
+			neverDoor.show(s.never, s.neverAll);
 			minutes.value = String(s.minutes || 10);
-			minutes.disabled = !free;
+			// it locks by itself while this page stands open: then hidden here too
+			lockSoon();
 		}
 		const ask = (o) => window.FundusAsk(Object.assign({ cancel: t('Cancel') }, o));
 		const pwInput = (label) => ({ value: '', placeholder: label, label });
@@ -202,13 +258,17 @@
 				draw(await call('POST', '/api/private', { minutes: parseInt(minutes.value, 10) }));
 				msg.textContent = t('Saved.');
 			} catch (e) {
+				await load();
 				msg.textContent = why(e.message);
-				draw(s);
 			}
 		});
-		call('GET', '/api/private').then(draw).catch((e) => {
-			msg.textContent = why(e.message);
+		// back from another tab or a sleeping computer: the timer above may not have run
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden && s && s.pin && s.open) {
+				follow();
+			}
 		});
+		load();
 	}
 
 	function start() {
@@ -993,19 +1053,7 @@
 		};
 		const refOf = (n) => n.path.split(' › ').join('/');
 
-		// folders never filed (1.2.7.41): the user's own, the administrator's shown below
-		const neverBox = document.getElementById('fundus-bd-never');
-		const neverAll = el('em', 'fundus-admin-hint fundus-bd-neverall');
-		const never = neverBox && window.FundusFolderField ? window.FundusFolderField({
-			t,
-			label: t('Never file'),
-			placeholder: t('e.g. /Arbeit/Development/node_modules – separated by ;'),
-			hint: t('What lies in these folders (and below) is in no binder and not in the inbox.'),
-			onChange: (folders) => editor.change({ op: 'never', folders }),
-		}) : null;
-		if (never) {
-			neverBox.append(never.el, neverAll);
-		} 		const editor = window.FundusBinderEditor({
+		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
 			msg,
@@ -1017,10 +1065,8 @@
 			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
 			onDraw: (i) => {
 				info = i;
-				if (never) {
-					never.set(i.never || []);
-					neverAll.textContent = (i.neverAll || []).length ? t('Never filed for everyone (set by the administrator): {list}', { list: i.neverAll.join('; ') }) : '';
-					neverAll.hidden = !(i.neverAll || []).length;
+				if (i.never && neverDoor.show) {
+					neverDoor.show(i.never, i.neverAll);   // null: the private area is locked
 				}
 				inboxEl.textContent = '';
 				if (i.nodes.length) {
@@ -1033,6 +1079,7 @@
 			},
 		});
 		const change = editor.change;
+		neverDoor.save = (folders) => editor.change({ op: 'never', folders });
 		const editor2 = editor;
   // the tree below, set anew after the proposal is taken over
 
@@ -1643,9 +1690,11 @@
 			return 'fundus-ablage-' + who + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
 		};
 		/** Fetched in full, then saved: before a replacement the copy must be there first. @return whether it was saved */
+		let neverLeft = false;   // the private area locked: the file has no "never file" (1.2.7.94)
 		async function saveFile() {
 			try {
 				const data = await call('POST', '', { op: 'export' });
+				neverLeft = !!data.neverLocked;
 				const link = document.createElement('a');
 				link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
 				link.download = fileName();
@@ -1665,7 +1714,7 @@
 				exportBtn.disabled = true;
 				try {
 					if (await saveFile()) {
-						msg.textContent = t('Filing saved as a file.');
+						msg.textContent = t('Filing saved as a file.') + (neverLeft ? ' ' + t('“Never file” is not in it: the private area is locked.') : '');
 					}
 				} finally {
 					exportBtn.disabled = false;
@@ -1730,7 +1779,7 @@
 					propBox.textContent = '';
 				}
 				if (ok && got) {
-					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
+					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
 				}
 			});
 		}

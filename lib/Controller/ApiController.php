@@ -702,6 +702,9 @@ class ApiController extends Controller {
 			} elseif ($op === 'terms') {
 				return ['terms' => $b->terms($uid, $id)];
 			} elseif ($op === 'never') {
+				if ($this->privacy->hides($uid)) {
+					throw new \InvalidArgumentException($this->l->t('Unlock the private area first.'));   // 1.2.7.94
+				}
 				$b->setNever($uid, $this->request->getParam('folders', []));   // 1.2.7.41: folders never filed, the user's own
 			} elseif ($op === 'export') {
 				// the structure as a file (1.2.7.55)
@@ -1218,9 +1221,18 @@ class ApiController extends Controller {
 		}
 	}
 
+	/** The settings with "Never file" (1.2.7.94, Jo: it belongs to the private area) – only while they may be seen. */
+	private function withNever(string $uid, array $s): array {
+		if (!$this->privacy->hides($uid)) {
+			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			$s += ['never' => $b->neverOwn($uid), 'neverAll' => $b->neverAll()];
+		}
+		return $s;
+	}
+
 	#[NoAdminRequired]
 	public function privateGet(): JSONResponse {
-		return $this->privateCall(fn ($uid) => $this->privacy->settings($uid) + ['wait' => $this->privacy->waitLeft($uid)]);
+		return $this->privateCall(fn ($uid) => $this->withNever($uid, $this->privacy->settings($uid)) + ['wait' => $this->privacy->waitLeft($uid)]);
 	}
 
 	#[NoAdminRequired]
@@ -1247,18 +1259,18 @@ class ApiController extends Controller {
 	public function privateSave(): JSONResponse {
 		$f = $this->request->getParam('folders', null);
 		$m = $this->request->getParam('minutes', null);
-		return $this->privateCall(fn ($uid) => $this->privacy->save($uid, is_array($f) ? array_slice(array_map('strval', $f), 0, 100) : null,
-			$m === null || $m === '' ? null : (int)$m));
+		return $this->privateCall(fn ($uid) => $this->withNever($uid, $this->privacy->save($uid, is_array($f) ? array_slice(array_map('strval', $f), 0, 100) : null,
+			$m === null || $m === '' ? null : (int)$m)));
 	}
 
 	#[NoAdminRequired]
 	public function privatePin(string $old = '', string $pin = ''): JSONResponse {
-		return $this->privateCall(fn ($uid) => $this->privacy->setPin($uid, $old, $pin));
+		return $this->privateCall(fn ($uid) => $this->withNever($uid, $this->privacy->setPin($uid, $old, $pin)));
 	}
 
 	#[NoAdminRequired]
 	public function privateForget(string $password = ''): JSONResponse {
-		return $this->privateCall(fn ($uid) => $this->privacy->forgetPin($uid, $password));
+		return $this->privateCall(fn ($uid) => $this->withNever($uid, $this->privacy->forgetPin($uid, $password)));
 	}
 
 	/** The help (help/help.de.html or help.en.html) in Fundus' language, as HTML for the help sheet. */

@@ -223,7 +223,7 @@ class BinderService {
 		}
 		unset($n);
 		return ['nodes' => $nodes, 'types' => $types, 'max' => self::MAX_DEPTH, 'inbox' => $c === null ? null : $c['inbox'],
-			'never' => $this->neverOwn($uid), 'neverAll' => $this->neverAll()] + ($c === null ? ['pending' => true, 'building' => $this->building($uid)] : []);
+			'never' => $this->neverHidden($uid) ? null : $this->neverOwn($uid), 'neverAll' => $this->neverAll()] + ($c === null ? ['pending' => true, 'building' => $this->building($uid)] : []);
 	}
 
 	// ------------------------------------------------------------------ never filed (1.2.7.41)
@@ -255,6 +255,15 @@ class BinderService {
 		}
 		$c = $this->config();
 		return $c ? self::folderList(json_decode($c->getAppValue('fundus', 'filing_never', '[]'), true) ?: []) : [];
+	}
+
+	/** "Never file" belongs to the private area (1.2.7.94, Jo): neither told nor changed while that is locked. */
+	public function neverHidden(string $uid): bool {
+		try {
+			return \OCP\Server::get(PrivacyService::class)->hides($uid);
+		} catch (\Throwable $e) {
+			return false;
+		}
 	}
 
 	/** The user's own folders never filed. @return list<string> */
@@ -587,7 +596,8 @@ class BinderService {
 			$nodes[] = ['key' => 'n' . $n['id'], 'parent' => $n['parent'] ? 'n' . $n['parent'] : '', 'name' => $n['name'], 'rules' => $r, 'star' => ''];
 		}
 		return ['kind' => 'fundus-binder-template', 'scope' => 'personal', 'user' => $uid, 'fundus' => $version, 'exported' => date('c'),
-			'base' => 'own', 'types' => $this->types(), 'nodes' => $nodes, 'never' => $this->neverOwn($uid)];
+			'base' => 'own', 'types' => $this->types(), 'nodes' => $nodes]
+			+ ($this->neverHidden($uid) ? ['neverLocked' => true] : ['never' => $this->neverOwn($uid)]);
 	}
 
 	/**
@@ -634,10 +644,13 @@ class BinderService {
 			$this->set($uid, $id, null, $r);
 		}
 		if (($j['scope'] ?? '') === 'personal' && is_array($j['never'] ?? null)) {
-			$this->setNever($uid, $j['never']);   // the user's own "never file" with it
+			$locked = $this->neverHidden($uid);
+			if (!$locked) {
+				$this->setNever($uid, $j['never']);   // the user's own "never file" with it
+			}
 		}
 		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
-		return ['nodes' => count($ids), 'stars' => $stars];
+		return ['nodes' => count($ids), 'stars' => $stars, 'neverLocked' => $locked ?? false];
 	}
 
 	public function resetAll(string $uid): array {

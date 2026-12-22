@@ -65,9 +65,15 @@ class PrivacyService {
 		return (string)preg_replace('#/+#', '/', $f);
 	}
 
-	/** For the personal settings. */
+	/**
+	 * For the personal settings. Locked (1.2.7.94, Jo: only the way to unlock is shown then): not sent either what is
+	 * private – the folders' names and how many files are marked. until: open that long, for the page to follow.
+	 */
 	public function settings(string $uid): array {
-		return ['pin' => $this->hasPin($uid), 'open' => $this->open($uid), 'folders' => $this->folders($uid),
+		if ($this->hides($uid)) {
+			return ['pin' => true, 'open' => false, 'folders' => [], 'minutes' => $this->minutes($uid), 'marked' => 0, 'until' => 0];
+		}
+		return ['until' => $this->state($uid)['until'], 'pin' => $this->hasPin($uid), 'open' => $this->open($uid), 'folders' => $this->folders($uid),
 			'minutes' => $this->minutes($uid), 'marked' => count($this->marked($uid))];
 	}
 
