@@ -118,10 +118,6 @@ class CollectService {
 	 * Returns folder, path and fileId of the new file.
 	 */
 	public function collect(string $uid, array $in): array {
-		$kind = (string)($in['kind'] ?? '');
-		if (!in_array($kind, ClipMarkdown::KINDS, true)) {
-			throw new \InvalidArgumentException('Unknown kind');
-		}
 		// How long each part took – shown after saving (where does a slow clip lose its time?)
 		$t0 = microtime(true);
 		$this->imgSecs = 0.0;
@@ -142,6 +138,11 @@ class CollectService {
 			}
 			$in['dup'] = (string)($d['dup'] ?? '');   // the clip of the same page it may replace (1.2.6.56)
 			return $this->writeMd($uid, $in, $folder, $folderPath, (string)$d['name'], (string)$d['md'], (array)$d['tags'], (int)$d['images'], (bool)$d['teaser'], $t0, 0.0);
+		}
+		// only now: the answer to that question names no kind, just the waiting clip (Jo: "Unknown kind" on Replace)
+		$kind = (string)($in['kind'] ?? '');
+		if (!in_array($kind, ClipMarkdown::KINDS, true)) {
+			throw new \InvalidArgumentException('Unknown kind');
 		}
 		$folder = $this->folder($uid, (string)($in['folder'] ?? ''));
 		$folderPath = $this->userPath($uid, $folder);

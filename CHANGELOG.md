@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.117 — 2026-12-22
+- Collecting a page or note again: “Replace” and “Keep both” save the clip. They ended with “Unknown kind”: the server looked for the kind of the clip, which the answer to that question does not name, before it took up the waiting clip. The same for PDFs collected by their web address.
+- GitHub pages and the text in the app store rewritten in plain words; start page and installation also in German; screenshots with example data.
+
 ## 1.2.7.116 — 2026-12-22
 - Help: every picture stands right below the sentence that speaks of it. Text runs beside a picture only where the whole section is about this one picture (adding a mailbox, properties, sharing). In print a heading, its text and its picture stay together on one page.
 

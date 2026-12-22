@@ -7,6 +7,8 @@
   tools/help/build.py --pictures D  → img/help/<lang>-<name>-light|dark.webp from the screenshots in
                                       D/<lang>/<name>-light|dark.png (tools/help/shots.js); needs Pillow
   tools/help/build.py --docs D      → D/HILFE.md, D/HELP.md for GitHub, pictures from ../img/help
+  tools/help/build.py --page L S D B → the GitHub page S (language L) as D, help pictures from B (1.3.0.0)
+  tools/help/build.py --links D     every link and picture in the Markdown pages of D leads somewhere (exit code 1 if not)
 
 What the Markdown may use: #, ##, ### with {#id}, paragraphs, lists, tables, > notes, **b**, *i*, `code`,
 [text](#id), ![what it shows](picture-name 40%) – 40 % of the text's width, on the screen and on paper;
@@ -220,6 +222,48 @@ def to_html(lang):
     return text
 
 
+def github_picture(lang, base, m):
+    """A picture for GitHub, light or dark as the reader has it."""
+    size('img/help/' + lang + '-' + m[2] + '-light.webp')   # there at all?
+    src = base + '/' + lang + '-' + m[2]
+    return ('<picture><source media="(prefers-color-scheme: dark)" srcset="' + src + '-dark.webp"><img src="' + src
+            + '-light.webp" alt="' + html.escape(m[1]) + '" width="' + m[3] + '%"' + (' align="right"' if m[4] else '') + '></picture>')
+
+
+def page(lang, source, dest, base):
+    with open(source, encoding='utf-8') as f:
+        text = re.sub(PIC, lambda m: github_picture(lang, base, m), f.read(), flags=re.M)
+    if re.search(r'^!\[', text, re.M) or '{{' in text:
+        raise SystemExit(source + ': a mark was left over')
+    with open(dest, 'w', encoding='utf-8') as f:
+        f.write(text)
+
+
+def links(folder):
+    """Links and pictures of the pages at the top and in docs/: the file is there, the jump mark too."""
+    bad = 0
+    pages = [os.path.join(d, f) for d in (folder, os.path.join(folder, 'docs')) for f in sorted(os.listdir(d)) if f.endswith('.md')]
+    for p in pages:
+        if os.path.basename(p) in ('CHANGELOG.md', 'OFFEN.md'):
+            continue
+        with open(p, encoding='utf-8') as f:
+            text = re.sub(r'```.*?```|`[^`\n]*`', '', f.read(), flags=re.S)
+        for to in re.findall(r'\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"', text):
+            to = to[0] or to[1]
+            if re.match(r'[a-z]+:', to):
+                continue
+            rel, _, mark = to.partition('#')
+            target = os.path.normpath(os.path.join(os.path.dirname(p), rel)) if rel else p
+            ok = os.path.exists(target)
+            if ok and mark:
+                with open(target, encoding='utf-8') as f:
+                    ok = 'id="' + mark + '"' in f.read()
+            if not ok:
+                bad += 1
+                print(os.path.relpath(p, folder) + ': ' + to + ' leads nowhere')
+    return 1 if bad else 0
+
+
 def to_docs(lang, folder):
     """For GitHub: the same text, pictures by the reader's look, icons as files."""
     src = read('src/help/help.' + lang + '.md')
@@ -228,11 +272,6 @@ def to_docs(lang, folder):
     toc = '\n'.join(str(n) + '. [' + t + '](#' + i + ')' for n, (t, i) in enumerate(heads, 1))
     src = src.replace('\n## ', '\n' + toc + '\n\n## ', 1)
     src = re.sub(r'^(#{2,3}) (.+?) \{#([a-z0-9-]+)\}$', r'<a id="\3"></a>' + '\n\n' + r'\1 \2', src, flags=re.M)
-
-    def pic(m):
-        base = '../img/help/' + lang + '-' + m[2]
-        return ('<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + '-dark.webp"><img src="' + base
-                + '-light.webp" alt="' + html.escape(m[1]) + '" width="' + m[3] + '%"' + (' align="right"' if m[4] else '') + '></picture>')
 
     def ico(m):
         with open(os.path.join(folder, 'icons', m[1] + '.svg'), 'w', encoding='utf-8') as f:
@@ -243,7 +282,7 @@ def to_docs(lang, folder):
         # GitHub shows align and width of a picture; the line after ends the text beside it
         parts += [part[0]] if kind == 'one' else [part[0]] + part[1] + part[2] + ['<br clear="all">']
     src = '\n\n'.join(parts) + '\n'
-    src = re.sub(PIC, pic, src, flags=re.M)
+    src = re.sub(PIC, lambda m: github_picture(lang, '../img/help', m), src, flags=re.M)
     src = re.sub(r':icon-([a-z]+):', ico, src)
     src = re.sub(r'^(\*\*.+\*\*)\n(?=\S)', r'\1<br>\n', src, flags=re.M)
     with open(os.path.join(folder, LANGS[lang][0]), 'w', encoding='utf-8') as f:
@@ -282,6 +321,11 @@ def main(a):
         for lg in LANGS:
             to_docs(lg, a[1])
         return 0
+    elif a[:1] == ['--page']:
+        page(*a[1:5])
+        return 0
+    elif a[:1] == ['--links']:
+        return links(a[1])
     bad = 0
     for lg in LANGS:
         rel, text = 'help/help.' + lg + '.html', to_html(lg)

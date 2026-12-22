@@ -327,12 +327,12 @@ if command -v nextcloud.mysql-client >/dev/null 2>&1; then
     elif [ -n "$MEM_KB" ] && [ "$MEM_KB" -ge 3700000 ]; then BP_WANT=1073741824    # >= 4 GB RAM: 1 GB
     fi
     if [ -z "$BP_NOW" ]; then
-        echo "  ! value not readable – skipped (see docs/SERVER.md, \"MySQL memory\")"
+        echo "  ! value not readable – skipped (see docs/INSTALL.md, \"Fundus is slow?\")"
     elif [ "$BP_WANT" -gt 0 ] && [ "$BP_NOW" -lt "$BP_WANT" ]; then
         if nextcloud.mysql-client -e "SET PERSIST innodb_buffer_pool_size = $BP_WANT" >/dev/null 2>&1; then
             ok "raised from $((BP_NOW / 1048576)) MB to $((BP_WANT / 1048576)) MB (permanently)"
         else
-            echo "  ✗ raising not possible – by hand: see docs/SERVER.md, \"MySQL memory\""
+            echo "  ✗ raising not possible – by hand: see docs/INSTALL.md, \"Fundus is slow?\""
         fi
     else
         ok "$((BP_NOW / 1048576)) MB – fine"

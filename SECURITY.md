@@ -1,23 +1,19 @@
 # Security
 
-## Reporting a vulnerability
+## You found a vulnerability?
 
-Please do not open a public issue; send an e-mail to **info@jofabry.de** – with the version,
-a description and, if possible, steps to reproduce. You will get an answer once the report has
-been checked.
+Please don’t open a public issue. Write an e-mail to **info@jofabry.de** instead and tell us:
 
-## Principles of Fundus
+- which version of Fundus you use,
+- what happens,
+- and, if you can, the steps that lead there.
 
-- Fundus gives out no data without a Nextcloud login.
-- All data stays on your own server. Internet services (place names, album covers) are off out of
-  the box and need the administrator's permission and the user's consent.
-- Text recognition replaces a file only when the original is in Nextcloud's version history and
-  the result passes the checks (same page count, readable, not almost empty).
-- The installer checks the package checksum before it changes anything.
+You get an answer once the report has been checked. German is fine too.
 
-## Delivery (deploy service)
+## What you can rely on
 
-The optional deploy service on the server only opens outgoing connections. It reads the deploy
-repository with a deploy key without write access and installs a new version only after a
-confirmation on the phone (notify), once it has compared the checksum from `manifest.json`.
-No passwords are kept in the repository or in the build.
+- **Only with a sign-in:** Fundus gives out nothing without a Nextcloud login. The exception is a public link that a user makes on purpose.
+- **Your data stays on your server:** place names and album covers are off at first. Fundus only asks the internet once the administrator allows it and the user wants it.
+- **Your scans are safe:** text recognition only replaces a file when the original is in Nextcloud’s version history and the result has been checked.
+- **Mails stay on the mail server:** Fundus keeps what it needs for the search. Passwords are stored encrypted.
+- **The installer checks itself:** if the file is incomplete, it stops before it changes anything.

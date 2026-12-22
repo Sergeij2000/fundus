@@ -1,77 +1,86 @@
 # Fundus
 
-**Find your files instead of searching for them – on your own Nextcloud server.**
+**Find everything in your Nextcloud.** · [Deutsch](README.de.md)
 
-Current version: **v1.2.7.116** (22.12.2026) · [Changes](CHANGELOG.md) · License: [AGPL-3.0-or-later](LICENSE)
+You know you have that document. But where? Fundus searches all your files, not only by name but by what is in them: documents, photos, music, notes and, if you like, your e-mails. One word is enough.
 
-Fundus is a content management system (CMS) for your own [Nextcloud](https://nextcloud.com) instance or server: it
-collects, indexes and organises what you keep – files, e-mails, web pages, clips and notes – and
-makes all of it findable in one place. In the background it reads all files of an account – names,
-contents and details such as title, artist or place – and builds a search index from them. With it you find any file in a fraction of a second, on the Nextcloud page or in
-the standalone Fundus app (PWA) on iPhone, iPad, Android and the computer.
-Everything stays on your server.
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/help/en-search-dark.webp"><img src="img/help/en-search-light.webp" alt="Search for “rechnung”: the matches on the left, the document at the right place on the right" width="85%"></picture>
 
-**All the work happens on the server.** Indexing, text recognition and every search run on your
-Nextcloud server. The app on your device is only the interface to this search service: it shows the
-results and loads a file's data only when you ask for it – to read, edit or play it. Nothing is
-copied to your devices in advance.
+Fundus is an app for your [Nextcloud](https://nextcloud.com). Everything runs on your own server. Your files stay where they are, and nobody else gets to see them.
 
-**One app, every platform.** The Fundus app runs in the browser with the same interface on Linux,
-macOS, Windows, iOS, Android and more – install it on the home screen or dock, or just open it in
-a browser tab.
+Current version: **1.2.7.117** · [What’s new?](CHANGELOG.md) · Free and open source ([AGPL-3.0](LICENSE))
 
-<p>
-  <img src="docs/images/list.png" width="24%" alt="Search list with indexing progress">
-  <img src="docs/images/filter.png" width="24%" alt="Filters by kind, folder, period and sort order">
-  <img src="docs/images/viewer.png" width="24%" alt="Viewer with search inside the document">
-  <img src="docs/images/player.png" width="24%" alt="Music player">
-</p>
+## What you do with Fundus
 
-## What Fundus does
+### Search
 
-- **Search on the server** in names and contents: PDF, Office, text and Markdown, e-mails, program code
-  (about 190 languages), photos (place, camera), music (title, artist, album), videos
-- **Search like Google**: `-word`, `OR`, brackets, `"exact phrase"`, `AROUND(5)`, `100..500`,
-  `intitle:`, `filetype:pdf`, `site:/Scans`, `after:2025` – a single `?` in the search field shows them all
-- **Text recognition (OCR)** for scanned PDFs via ocrmypdf – the original stays in the version history
-- **Music player** with album covers, favorites, shuffle and lock-screen controls
-- **View** PDFs, images, videos, notes and code right in the app;
-  edit notes in the built-in editor MiniMark
-- **Capture** notes, links, web pages and photos – from the iPhone with the "Fundus+" shortcut,
-  on the computer with a bookmarklet; everything ends up as a normal file in Nextcloud
-- **E-mail**: connect IMAP mailboxes – Fundus indexes sender, recipients, subject and text (no
-  attachments) and fetches a mail from the mail server only when you open it; read-only
-- **Favorites, tags, filters** by kind, folder, time span
-- **Privacy**: works without internet; place names and album covers only when the administrator
-  allows it and the user switches it on
-- **Languages**: English and German
+Type a word. Fundus shows every PDF, letter, note, photo and mail it occurs in, and opens the document right at the place. “Bill” also finds “bills”, “mueller” also “Müller”.
 
-## Documentation
+If you want to search more precisely, you can: with quotation marks, `OR`, a minus before the word or a period. A **?** in the search field shows everything there is.
+
+### Let it file your papers
+
+Fundus recognises invoices, contracts, insurance policies and much more, and sorts them into binders, like on a shelf. You decide which binders there are. Nothing is moved.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/help/en-filing-dark.webp"><img src="img/help/en-filing-light.webp" alt="The filing with its binders" width="75%"></picture>
+
+### See everything in one place
+
+PDFs, photos, videos, notes, program code and mails open right in Fundus. You write notes there too. For music there is a player that goes on while you search.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="img/help/en-music-player-dark.webp"><img src="img/help/en-music-player-light.webp" alt="An album and the player" width="75%"></picture>
+
+### Collect
+
+A web page you want to keep, a quick note, a few photos: Fundus takes it all in and puts it into your Nextcloud as an ordinary file. On a computer one click on a bookmark is enough, on a phone the share menu.
+
+### Search your mails too
+
+Add your mailbox, and your mails stand among your files. They stay on your mail server.
+
+### Read scanned pages
+
+At first a scan is only a picture. With text recognition Fundus reads it, and you find even the letter you scanned in 2014.
+
+## Getting started
+
+1. In Nextcloud, click your profile picture → **Apps**, search for “Fundus” and choose **Download and enable**.
+2. Open **Fundus** in the bar at the top. It now reads your files. There is nothing else you have to do.
+3. Type a word. Done.
+
+The [help](docs/HELP.md#fh-setup) shows step by step, with pictures, how to set up filing binders, text recognition and your mailbox.
+
+> **As an app too:** Fundus can be installed like an app on iPhone, iPad, Android and computers. On the Fundus page, click **☰** at the top right → **Open or install Fundus in the browser**.
+
+## What you need
 
 | | |
 |---|---|
-| User help | [docs/HELP.md](docs/HELP.md) · German: [docs/HILFE.md](docs/HILFE.md) |
-| Installation and operation | [docs/INSTALL.md](docs/INSTALL.md) |
-| Server settings | [docs/SERVER.md](docs/SERVER.md) |
-| Changes | [CHANGELOG.md](CHANGELOG.md) |
-| Security | [SECURITY.md](SECURITY.md) |
+| Nextcloud | version 33 to 35, whether snap, Docker, All-in-One or a regular installation |
+| PHP | 8.1 or newer, Nextcloud usually has it already |
+| For text recognition | access to the server. Fundus shows you the right command |
 
-## Requirements
+## Your data stays with you
 
-- Nextcloud 33 to 35 (snap, Docker or regular installation), PHP 8.1 or newer
-- for text recognition: `ocrmypdf` with Tesseract (`apt install ocrmypdf tesseract-ocr-deu`)
+- Fundus works on your server only. There is no outside service behind it.
+- Fundus only goes to the internet when you allow it, for example for place names of photos, for album covers or for an AI that helps the administrator set up the filing.
+- Every user finds only their own files and what others share with them.
+- Fundus shows files from private folders only after a password of their own.
 
-## Installation in short
+## Read more
 
-One installer – one file – sets up Fundus on any server with Nextcloud:
+| | |
+|---|---|
+| [Help](docs/HELP.md) | everything Fundus can do, with pictures |
+| [Installation](docs/INSTALL.md) | app store, installer, text recognition, updating, removing |
+| [Changes](CHANGELOG.md) | what is new in each version |
+| [Security](SECURITY.md) | how to report a vulnerability |
+| [For developers](docs/DEVELOPMENT.md) | build and check it yourself |
 
-```
-bash fundus_installer_vX_Y_Z_B.sh
-```
+## Something doesn’t work?
 
-It finds Nextcloud by itself, checks its own checksum before changing anything, and sets up text
-recognition if needed. Details: [docs/INSTALL.md](docs/INSTALL.md).
+First look in the help under [If something doesn’t work](docs/HELP.md#fh-good). If that doesn’t help, [report it here](https://github.com/Sergeij2000/fundus/issues). German is fine too.
 
 ---
 
-Author: Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · [Report a bug](https://github.com/Sergeij2000/fundus/issues)
+Fundus is by Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · made with the help of Anthropic Claude

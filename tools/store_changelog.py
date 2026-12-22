@@ -4,7 +4,8 @@
 Fundus counts X.Y.Z.B; the store knows only X.Y.Z and reads headings "## X.Y.Z" (its rule:
 ^## (\\d+\\.\\d+\\.\\d+)). Every store version X.Y.Z (= Fundus X.Y.Z.0) gets ONE section with all the
 changes since the store version before it: the builds in between and X.Y.Z.0 itself. Builds after
-the newest X.Y.Z.0 are not in the store yet and stay out.
+the newest X.Y.Z.0 are not in the store yet and stay out. When X.Y.Z.0 starts with "<!-- sums up -->",
+its own text already sums the builds up and stands alone (1.3.0.0: 170 builds since the version before).
 
     store_changelog.py CHANGELOG.md > CHANGELOG.store.md
 """
@@ -12,6 +13,8 @@ import re
 import sys
 
 HEAD = re.compile(r'^## v?(\d+)\.(\d+)\.(\d+)\.(\d+)\s*[—–-]?\s*(.*)$')
+
+SUMS_UP = '<!-- sums up -->'
 
 
 def main(path):
@@ -32,6 +35,8 @@ def main(path):
         if text:
             pending.append(text)
         if ver[3] == 0:
+            if text.startswith(SUMS_UP):
+                pending = [text[len(SUMS_UP):].strip('\n')]
             out.append('## %d.%d.%d – %s\n\n%s\n' % (ver[0], ver[1], ver[2], date, '\n\n'.join(pending)))
             pending = []
     sys.stdout.write('# Changelog\n\nAll notable changes to Fundus in the Nextcloud App Store '

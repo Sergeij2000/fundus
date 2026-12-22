@@ -8,7 +8,7 @@
 #   3. builds ONE installer, fundus_installer.sh (same form as on the Mac; checksum inside)
 #   4. writes manifest.json (version, SHA-256, size, the changes of this version)
 #   5. public repository (optional, 1.1.1.110): the source code under AGPL with readable documents –
-#      README, installation, help (German and English), server settings, changes, licence, security,
+#      README, installation, help (each in German and English), notes for developers, changes, licence, security,
 #      issue forms and the GitHub action that builds, signs and hands versions X.Y.Z.0 to the
 #      Nextcloud App Store – cleaned of the details of the developer's own server (the build stops if
 #      one is left); one commit and a tag vX per version
@@ -106,7 +106,7 @@ if [ -n "$SC_OLD" ] && [ "$SC_OLD" != "$SC_FP" ]; then
 fi
 
 # --- 4. manifest: the changes of this version from CHANGELOG.md -----------------------------------
-NOTES="$(awk -v v="## $V_APP " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' "$ROOT/CHANGELOG.md" | sed '/^[[:space:]]*$/d' | head -c 1500)"
+NOTES="$(awk -v v="## $V_APP " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' "$ROOT/CHANGELOG.md" | sed -e '/^[[:space:]]*$/d' -e '/^<!--/d' | head -c 1500)"
 python3 - "$STAGE/manifest.json" "$V_APP" "$I_SHA" "$I_SIZE" "$SC_FP" "$NOTES" "$SC_NOTE" <<'PY'
 import json, sys, time
 path, ver, sha, size, fp, notes, scnote = sys.argv[1:8]
@@ -142,11 +142,19 @@ if [ -n "$PUB" ]; then
     NC_MIN="$(sed -n 's:.*<nextcloud min-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml")"
     NC_MAX="$(sed -n 's:.*max-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
     PHP_MIN="$(sed -n 's:.*<php min-version="\([0-9.]*\)".*:\1:p' "$ROOT/appinfo/info.xml")"
-    sed -e "s/{{VERSION}}/$V_APP/g" -e "s/{{DATE}}/$(date +%d.%m.%Y)/g" -e "s/{{NC_MIN}}/$NC_MIN/g" -e "s/{{NC_MAX}}/$NC_MAX/g" -e "s/{{PHP_MIN}}/$PHP_MIN/g" \
-        "$ROOT/tools/repo/README.md.in" > "$OUT/README.md"
+    # the start page and the installation, English and German, in the words of the help (1.3.0.0, Jo)
+    mkdir -p "$STAGE/pages"
+    for f in README.md README.de.md; do
+        sed -e "s/{{VERSION}}/${V_APP%.0}/g" -e "s/{{NC_MIN}}/$NC_MIN/g" -e "s/{{NC_MAX}}/$NC_MAX/g" -e "s/{{PHP_MIN}}/$PHP_MIN/g" \
+            "$ROOT/tools/repo/$f.in" > "$STAGE/pages/$f"
+    done
+    HB="$ROOT/tools/help/build.py"
+    python3 "$HB" --page en "$STAGE/pages/README.md" "$OUT/README.md" img/help
+    python3 "$HB" --page de "$STAGE/pages/README.de.md" "$OUT/README.de.md" img/help
+    python3 "$HB" --page en "$ROOT/tools/repo/INSTALL.md" "$OUT/docs/INSTALL.md" ../img/help
+    python3 "$HB" --page de "$ROOT/tools/repo/INSTALLATION.md" "$OUT/docs/INSTALLATION.md" ../img/help
     cp "$ROOT/COPYING" "$OUT/LICENSE"
     cp "$ROOT/tools/repo/SECURITY.md" "$OUT/SECURITY.md"
-    sed -f "$SAN" "$ROOT/INSTALL.md" > "$OUT/docs/INSTALL.md"
     # the known open faults of this version next to CHANGELOG.md (1.2.3.35, Jo), always named OFFEN.md (1.2.4.0, Jo)
     if [ -f "$ROOT/tests/OFFEN_$V_APP.md" ]; then
         sed -f "$SAN" "$ROOT/tests/OFFEN_$V_APP.md" > "$OUT/OFFEN.md"
@@ -154,16 +162,19 @@ if [ -n "$PUB" ]; then
         say "  note: tests/OFFEN_$V_APP.md is missing – no list of open faults in the repository"
     fi
     python3 "$ROOT/tools/help/build.py" --docs "$OUT/docs"   # HILFE.md, HELP.md, icons/ (1.2.7.112)
+    # for developers: build, checks, delivery, and the server settings in detail
     {
-        echo "# Fundus – Server settings"
+        sed -e '1s/.*/# Fundus for developers/' -e '/^Stand: /d' "$ROOT/INSTALL.md"
+        echo "## Server settings in detail"
         echo
         awk '/^## Server settings/ { on = 1 } /^## License/ { on = 0 } /^## Internet services/ { on = 1 } /^## Package for the App Store/ { on = 0 } on' "$ROOT/README.md" \
-            | sed -e '/^## Server settings$/d' -e 's/^### /## /'
-    } | sed -f "$SAN" > "$OUT/docs/SERVER.md"
+            | sed -e '/^## Server settings$/d' -e 's/^## /### /'
+    } | sed -f "$SAN" > "$OUT/docs/DEVELOPMENT.md"
     # workflow files cannot be pushed with the Claude GitHub app token – they are added once on github.com
     cp -r "$ROOT/tools/repo/github/." "$OUT/.github/"; rm -rf "$OUT/.github/workflows"
-    # screenshots for the README
+    # screenshots for the App Store (appinfo/info.xml), made-up example data only
     [ -d "$ROOT/tools/repo/images" ] && mkdir -p "$OUT/docs/images" && cp "$ROOT/tools/repo/images/"*.png "$OUT/docs/images/"
+    python3 "$HB" --links "$OUT" || die "a link in the GitHub pages leads nowhere"
     # nothing private may leave
     if grep -rlIE "$PRIV" "$OUT" >/dev/null 2>&1; then
         grep -rnIE "$PRIV" "$OUT" | head -5 >&2
