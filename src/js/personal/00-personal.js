@@ -37,10 +37,10 @@
 			const secs = parseInt(n, 10) || 0;
 			const wait = secs > 90 ? t('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : t('{n} seconds', { n: String(secs) });
 			if (w === 'wait') {
-				return t('Too many wrong PINs – please wait {time}.', { time: wait });
+				return t('Too many wrong passwords – please wait {time}.', { time: wait });
 			}
 			if (w === 'pin') {
-				return secs > 0 ? t('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : t('Wrong PIN.');
+				return secs > 0 ? t('Wrong password. Too many wrong ones – please wait {time}.', { time: wait }) : t('Wrong password.');
 			}
 			if (w === 'password') {
 				return t('Wrong password.');
@@ -74,10 +74,10 @@
 				return;
 			}
 			const free = !s.pin || s.open;   // changes allowed
-			$('fundus-pv-state').textContent = !s.pin ? t('Off – no PIN set yet. Set a PIN to switch the private area on.')
+			$('fundus-pv-state').textContent = !s.pin ? t('Off – no password set yet. Set one to switch the private area on.')
 				: (s.open ? t('On – unlocked on this device.') : t('On – locked.'))
 				+ (s.marked ? ' ' + (s.marked === 1 ? t('1 file marked private.') : t('{n} files marked private.', { n: String(s.marked) })) : '');
-			$('fundus-pv-pin').textContent = s.pin ? t('Change PIN …') : t('Set PIN …');
+			$('fundus-pv-pin').textContent = s.pin ? t('Change password …') : t('Set password …');
 			$('fundus-pv-unlock').hidden = !s.pin || s.open;
 			$('fundus-pv-lock').hidden = !s.pin || !s.open;
 			$('fundus-pv-forget').hidden = !s.pin;
@@ -91,14 +91,12 @@
 			minutes.disabled = !free;
 		}
 		const ask = (o) => window.FundusAsk(Object.assign({ cancel: t('Cancel') }, o));
-		const pinInput = (label) => ({ value: '', placeholder: label, label });
+		const pwInput = (label) => ({ value: '', placeholder: label, label });
 		$('fundus-pv-unlock').addEventListener('click', () => ask({
-			title: t('Unlock the private area'),
-			text: t('Enter the PIN of your private area.'),
-			input: pinInput(t('PIN')), secret: true, ok: t('Unlock'),
+			title: t('Private area'), input: pwInput(t('Password')), password: true, ok: t('Unlock'),
 			verify: async (pin) => {
 				if (!pin) {
-					return t('Please enter your PIN.');
+					return t('Please enter your password.');
 				}
 				try {
 					await call('POST', '/api/private/unlock', { pin });
@@ -123,8 +121,20 @@
 			let old = '';
 			if (s && s.pin) {
 				const a = await ask({
-					title: t('Change PIN'), text: t('Enter your current PIN first.'), input: pinInput(t('Current PIN')), secret: true, ok: t('Next'),
-					verify: async (v) => (v ? '' : t('Please enter your PIN.')),
+					title: t('Change password'), text: t('Enter your current password first.'), input: pwInput(t('Current password')), password: true, ok: t('Next'),
+					verify: async (v) => {
+						if (!v) {
+							return t('Please enter your password.');
+						}
+						try {
+							// checked right here (1.2.7.93) – before, a wrong one was only told after the new one, below the wrong field
+							await call('POST', '/api/private/unlock', { pin: v });
+							draw(await call('GET', '/api/private'));
+							return '';
+						} catch (e) {
+							return why(e.message);
+						}
+					},
 				});
 				if (!a.ok) {
 					return;
@@ -133,22 +143,27 @@
 			}
 			let first = '';
 			const b = await ask({
-				title: s && s.pin ? t('Change PIN') : t('Set PIN'),
-				text: t('4 to 8 digits. Fundus asks for it to unlock the private area.'),
-				input: pinInput(t('New PIN')), secret: true, ok: t('Next'),
-				verify: async (v) => (/^\d{4,8}$/.test(v) ? '' : t('Please enter 4 to 8 digits.')),
+				title: s && s.pin ? t('Change password') : t('Set password'),
+				text: t('At least 4 characters – letters, digits, anything. Fundus asks for it to unlock the private area.'),
+				input: pwInput(t('New password')), password: true, ok: t('Next'),
+				verify: async (v) => {
+					if ([...v].length < 4) {
+						return t('At least 4 characters, please.');
+					}
+					return new TextEncoder().encode(v).length > 72 ? t('That password is too long.') : '';   // as on the server
+				},
 			});
 			if (!b.ok) {
 				return;
 			}
 			first = b.value;
 			const c = await ask({
-				title: s && s.pin ? t('Change PIN') : t('Set PIN'),
-				text: t('Enter the new PIN once more.'),
-				input: pinInput(t('New PIN')), secret: true, ok: t('Save PIN'),
+				title: s && s.pin ? t('Change password') : t('Set password'),
+				text: t('Enter the new password once more.'),
+				input: pwInput(t('New password')), password: true, ok: t('Save'),
 				verify: async (v) => {
 					if (v !== first) {
-						return t('The two PINs are not the same.');
+						return t('The two passwords are not the same.');
 					}
 					try {
 						draw(await call('POST', '/api/private/pin', { old, pin: v }));
@@ -159,14 +174,14 @@
 				},
 			});
 			if (c.ok) {
-				msg.textContent = t('PIN saved. The private area is on – and unlocked on this device for now.');
+				msg.textContent = t('Password saved. The private area is on – and unlocked on this device for now.');
 			}
 		});
 		$('fundus-pv-forget').addEventListener('click', async () => {
 			const a = await ask({
-				title: t('PIN forgotten?'),
-				text: t('With your Nextcloud password the PIN is removed. Your private folders and marks stay, but the private area is off until you set a new PIN.'),
-				input: { value: '', placeholder: t('Nextcloud password'), label: t('Nextcloud password') }, password: true, ok: t('Remove PIN'), danger: true,
+				title: t('Password forgotten?'),
+				text: t('With your Nextcloud password, the private area’s password is removed. Your private folders and marks stay, but the private area is off until you set a new one.'),
+				input: { value: '', placeholder: t('Nextcloud password'), label: t('Nextcloud password') }, password: 'nextcloud', ok: t('Remove password'), danger: true,
 				verify: async (v) => {
 					if (!v) {
 						return t('Please enter your password.');
@@ -180,7 +195,7 @@
 				},
 			});
 			if (a.ok) {
-				msg.textContent = t('PIN removed. Set a new PIN to switch the private area on again.');
+				msg.textContent = t('Password removed. Set a new one to switch the private area on again.');
 			}
 		});
 		minutes.addEventListener('change', async () => {

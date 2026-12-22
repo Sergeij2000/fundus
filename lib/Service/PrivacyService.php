@@ -94,9 +94,13 @@ class PrivacyService {
 		return $this->settings($uid);
 	}
 
-	/** A new PIN (4–8 digits); an existing one needs the old PIN. */
+	/**
+	 * A new password for the private area (1.2.7.93, Jo: letters and other characters too; before, 4–8 digits – those
+	 * keep working). At least 4 characters; at most 72 bytes, as bcrypt ignores what follows. An existing one needs the
+	 * old one. In the code and the stored values it is still called "pin".
+	 */
 	public function setPin(string $uid, string $old, string $new): array {
-		if (!preg_match('/^\d{4,8}$/', $new)) {
+		if (!mb_check_encoding($new, 'UTF-8') || mb_strlen($new) < 4 || strlen($new) > 72) {
 			throw new \InvalidArgumentException('pin');
 		}
 		if ($this->hasPin($uid)) {

@@ -81,7 +81,7 @@
 	 * restart for another language. o: { title, text, go, keep, onGo } – without o: MiniMark's question,
 	 * its "close without saving" closes the viewer.
 	 */
-	const ask = { onGo: null, verify: null };
+	const ask = { onGo: null };
 	function askOpen(o) {
 		const q = o || {};
 		$('fa-ask-title').textContent = q.title || tr('Unsaved changes');
@@ -89,15 +89,6 @@
 		$('fa-ask-discard').textContent = q.go || tr('Close without saving');
 		$('fa-ask-keep').textContent = q.keep || tr('Keep editing');
 		ask.onGo = q.onGo || null;
-		// a secret to type (1.2.7.86: the private area's PIN): digits, hidden; verify(value) → an error text keeps the sheet open
-		ask.verify = q.verify || null;
-		const inp = $('fa-ask-input');
-		inp.type = q.secret ? 'password' : 'text';
-		inp.inputMode = q.secret ? 'numeric' : 'text';
-		inp.maxLength = q.secret ? 8 : 40;
-		inp.autocomplete = q.secret ? 'off' : 'off';
-		$('fa-ask-err').hidden = true;
-		$('fa-ask-err').textContent = '';
 		$('fa-ask').classList.toggle('fa-ask-log', !!q.log);   // the size log: lines kept, small, scrolling
 		// a name to type and a choice to tick (1.1.2.82: "Save as …"); the main button then is the action
 		$('fa-ask-field').hidden = !q.input;
@@ -603,10 +594,10 @@
 		const secs = parseInt(n, 10) || 0;
 		const wait = secs > 90 ? tr('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : tr('{n} seconds', { n: String(secs) });
 		if (why === 'wait') {
-			return tr('Too many wrong PINs – please wait {time}.', { time: wait });
+			return tr('Too many wrong passwords – please wait {time}.', { time: wait });
 		}
 		if (why === 'pin') {
-			return secs > 0 ? tr('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong PIN.');
+			return secs > 0 ? tr('Wrong password. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong password.');
 		}
 		return tr('That did not work ({error}).', { error: String(msg || '') });
 	}
@@ -619,30 +610,34 @@
 		}
 	}
 
-	function privacyUnlock() {
-		askOpen({
-			title: tr('Unlock the private area'),
-			text: tr('Enter the PIN of your private area. It stays open on this device until you lock it or leave Fundus unused for a while.'),
-			input: { value: '', placeholder: tr('PIN') },
-			secret: true,
-			go: tr('Unlock'),
-			keep: tr('Cancel'),
-			primaryGo: true,
+	async function privacyUnlock() {
+		const a = await window.FundusAsk({
+			tr,
+			title: tr('Private area'),
+			input: { value: '', placeholder: tr('Password'), label: tr('Password') },
+			password: true,
+			ok: tr('Unlock'),
+			cancel: tr('Cancel'),
 			verify: async (pin) => {
 				if (!pin) {
-					return tr('Please enter your PIN.');
+					return tr('Please enter your password.');
 				}
 				try {
-					const r = await apiPost('/api/private/unlock', { pin });
-					privacyShow(r);
+					privacyShow(await apiPost('/api/private/unlock', { pin }));
 					return '';
 				} catch (e) {
 					return privacyWhy(e.message);
 				}
 			},
-			// in the filter sheet: the list follows when it closes, as with every choice there; else at once
-			onGo: () => ($('fa-filter').hidden ? search(false, true) : sheetChanged()),
 		});
+		if (a.ok) {
+			// in the filter sheet: the list follows when it closes, as with every choice there; else at once
+			if ($('fa-filter').hidden) {
+				search(false, true);
+			} else {
+				sheetChanged();
+			}
+		}
 	}
 
 	/** A private file's card (unlocked): a small lock before its title. */

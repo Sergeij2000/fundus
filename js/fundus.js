@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.92';
+	const VERSION = '1.2.7.93';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2988,7 +2988,7 @@
 		const b = $('fundus-priv-btn');
 		b.classList.toggle('fx-open', privacy.open);
 		$('fundus-priv-label').textContent = tr(privacy.open ? 'unlocked' : 'locked');
-		b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your PIN');
+		b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your password');
 		$('fundus-priv-x').hidden = !privacy.open;
 		filterBadge();
 		if (was && !privacy.open) {
@@ -3002,10 +3002,10 @@
 		const secs = parseInt(n, 10) || 0;
 		const wait = secs > 90 ? tr('{n} minutes', { n: String(Math.ceil(secs / 60)) }) : tr('{n} seconds', { n: String(secs) });
 		if (why === 'wait') {
-			return tr('Too many wrong PINs – please wait {time}.', { time: wait });
+			return tr('Too many wrong passwords – please wait {time}.', { time: wait });
 		}
 		if (why === 'pin') {
-			return secs > 0 ? tr('Wrong PIN. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong PIN.');
+			return secs > 0 ? tr('Wrong password. Too many wrong ones – please wait {time}.', { time: wait }) : tr('Wrong password.');
 		}
 		return tr('That did not work ({error}).', { error: m });
 	}
@@ -3022,15 +3022,14 @@
 
 	async function privacyUnlock() {
 		const a = await window.FundusAsk({
-			title: tr('Unlock the private area'),
-			text: tr('Enter the PIN of your private area. It stays open on this device until you lock it or leave Fundus unused for a while.'),
-			input: { value: '', placeholder: tr('PIN'), label: tr('PIN') },
-			secret: true,
+			title: tr('Private area'),
+			input: { value: '', placeholder: tr('Password'), label: tr('Password') },
+			password: true,
 			ok: tr('Unlock'),
 			cancel: tr('Cancel'),
 			verify: async (pin) => {
 				if (!pin) {
-					return tr('Please enter your PIN.');
+					return tr('Please enter your password.');
 				}
 				try {
 					privacyShow(await privacyPost('/api/private/unlock', { pin }));

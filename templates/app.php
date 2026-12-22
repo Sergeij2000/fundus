@@ -48,6 +48,7 @@ html { background: #242424; }
 <script defer src="<?php p($_['web'] . '/js/collect.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/share.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/props.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/ask.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/swipe.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/tooltip.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/scrolllock.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
@@ -504,7 +505,6 @@ html { background: #242424; }
 		<div class="fa-sheet-head"><h2 id="fa-ask-title"><?php p($tx('Unsaved changes')); ?></h2></div>
 		<div class="fa-sheet-body"><p id="fa-ask-text"><?php p($tx('MiniMark has changes that are not saved yet. If you close it now, they are lost.')); ?></p>
 			<label id="fa-ask-field" class="fa-field" hidden><input id="fa-ask-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"></label>
-			<p id="fa-ask-err" class="fa-ask-err" hidden></p>
 			<label id="fa-ask-checkrow" class="fa-ask-check" hidden><input id="fa-ask-check" type="checkbox"><span id="fa-ask-checktext"></span></label>
 		</div>
 		<div class="fa-sheet-foot fa-two">

@@ -427,4 +427,3 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 /* the private area (1.2.7.86, Jo): a pill with a lock in the filter, open – gold with the lock open; the same in the chips */
 .fa-privkind[hidden] { display: none; }
 .fa-privmark { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--fa-gold); }
-.fa-ask-err { margin: 6px 0 0; color: var(--fa-err-ink, #b3261e); font-size: 14px; }

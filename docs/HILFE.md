@@ -84,6 +84,7 @@ Für schon gelesene Dokumente holt Fundus das im Hintergrund nach („Dokumenten
 - **Wischen:** Ein Finger vom linken Rand nach rechts (am Mac zwei Finger) schließt das Dokument und geht in der Liste einen Schritt zurück – auch in Notizen und Clips.
 - **Blättern:** Ist eine Liste länger als der Bildschirm, stehen rechts oben zwei Pfeile untereinander; sie blättern sanft eine Seite nach oben oder unten, auch während unten nachgeladen wird. Erst am wirklichen Anfang oder Ende der Liste wird der jeweilige Pfeil blass – beide bleiben an ihrem Platz. Den oberen Pfeil **halten** bringt dich ganz an den Anfang, den unteren halten ans Ende – jeweils der ganzen Liste auf dem Server.
 - **Herunterziehen der Liste** an ihrem Anfang lädt sie neu – am Handy mit dem Finger, am Computer mit zwei Fingern auf dem Trackpad (oder dem Mausrad). Ein Kreis dreht sich, bis die frische Liste da ist.
+- **Privatbereich**: Dateien, die nicht jeder sehen soll, der auf deinen Bildschirm schaut. In den persönlichen Einstellungen legst du ein Passwort und die privaten Ordner fest; einzelne Dateien markierst du in ihren Eigenschaften als privat. Fundus zeigt sie erst, wenn du im Filter auf **Privat** mit dem Schloss tippst und das Passwort eingibst. Gesperrt wird mit dem × über der Liste oder von selbst nach einiger Zeit ohne Benutzung. In Nextclouds eigenen Apps bleiben die Dateien sichtbar.
 - Ein Tipp auf das **Fundus**-Zeichen oben links (App) schaltet alle Filter aus und leert das Suchfeld.
 
 <a id="fh-list"></a>

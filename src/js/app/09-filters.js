@@ -575,7 +575,7 @@
 			b.setAttribute('aria-pressed', privacy.open ? 'true' : 'false');
 			b.textContent = tr('Private');
 			b.insertAdjacentHTML('afterbegin', privacy.open ? PRIV_OPEN : PRIV_SHUT);
-			b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your PIN');
+			b.title = tr(privacy.open ? 'Private area unlocked – tap to lock' : 'Private area locked – tap to unlock with your password');
 		}
 		const perOn = !!f.span;
 		kindBtns.period.textContent = tr('Period');

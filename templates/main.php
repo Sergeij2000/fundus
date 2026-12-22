@@ -135,7 +135,7 @@ $l = $_['l10n'] ?? $l;
 							title="<?php p($l->t('No end date')); ?>" aria-label="<?php p($l->t('No end date')); ?>">×</button>
 					</span>
 				</label>
-				<!-- the private area (1.2.7.86, Jo): a filter with a lock, once a PIN is set – a tap asks for the PIN, × locks -->
+				<!-- the private area (1.2.7.86, Jo): a filter with a lock, once a password is set – a tap asks for it, × locks -->
 				<div id="fundus-priv-field" class="fundus-field fundus-privfield" hidden>
 					<span><?php p($l->t('Private')); ?></span>
 					<span class="fundus-clearbox">

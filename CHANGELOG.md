@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.93 — 2026-12-21
+- Private area: a normal password instead of a PIN (Jo) – at least 4 characters, letters, digits and anything else; a PIN set before keeps working. Asked for in a small dialog in the middle of the screen with an eye button that shows what was typed, the same in the app, on the Fundus page and in the settings. A wrong one is told below the field ("Wrong password.", red border) and what was typed stays to be corrected.
+- Changing the password: the old one is checked right in the first step.
+- All of Fundus' question dialogs fade in and out softly; their error text is readable on dark.
+- Help: the private area.
+
 ## 1.2.7.92 — 2026-12-21
 - List: the cards' button pill is back in the card's right corner (Jo: since 1.2.7.88 it stood far towards the middle on every card). It moves left only on a card where a floating button really is in its way (paging arrows, "+"), and is placed anew while the list scrolls below the pointer. App and Fundus page alike.
 

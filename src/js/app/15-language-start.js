@@ -1378,26 +1378,7 @@
 		$('fa-viewer-gone').addEventListener('click', () => {
 			$('fa-viewer-gone').hidden = true;   // tap: away
 		});
-		$('fa-ask-discard').addEventListener('click', async () => {
-			if (ask.verify) {
-				// asked first (1.2.7.86: the PIN): a wrong one keeps the sheet open with the reason below the field
-				const b = $('fa-ask-discard');
-				b.disabled = true;
-				let why = '';
-				try {
-					why = (await ask.verify($('fa-ask-input').value.trim())) || '';
-				} finally {
-					b.disabled = false;
-				}
-				if (why) {
-					$('fa-ask-err').textContent = why;
-					$('fa-ask-err').hidden = false;
-					$('fa-ask-input').value = '';
-					$('fa-ask-input').focus();
-					return;
-				}
-				ask.verify = null;
-			}
+		$('fa-ask-discard').addEventListener('click', () => {
 			closeSheet('fa-ask');
 			if (ask.onGo) {
 				const fn = ask.onGo;

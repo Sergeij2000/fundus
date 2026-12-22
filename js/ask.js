@@ -4,9 +4,12 @@
  * right: "Cancel" and the action named as what it does ("Reset filing", not "OK"); red where something is lost.
  * There the focus is on "Cancel", else on the action. Esc or a tap beside it cancels.
  *   FundusAsk({ title, text, chips: [..], input: {value, label, placeholder}, check: {label, checked},
- *               ok, danger, cancel, secret, verify }) → Promise({ ok, value, checked })
- * secret (1.2.7.86): the input is a PIN – digits, hidden. verify(value) → a Promise of an error text: shown below
- * the field, the dialog stays open; '' closes it.
+ *               ok, danger, cancel, password, verify }) → Promise({ ok, value, checked })
+ * verify(value) → a Promise of an error text: shown below the field, the dialog stays open; '' closes it.
+ * password (1.2.7.93, Jo: "a normal small modal dialog" with an eye button): a small centred dialog with a lock, the
+ * field hidden with an eye to show it, two equally wide buttons; a wrong one turns the field's border red and stays
+ * there, selected, to be corrected. The value is handed on exactly as typed (spaces included). 'nextcloud': the
+ * account's own password, which the browser may fill in. Also used by the app since then.
  * The look is its own (injected once), with Nextcloud's colours where there are some, so it is the same on the
  * Fundus page and in the settings.
  */
@@ -14,13 +17,13 @@
 	'use strict';
 
 	const CSS = `
-.fundus-ask { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px;
+.fundus-ask, .fundus-ask-gone { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px;
 	background: rgba(0, 0, 0, .45); }
 .fundus-ask-panel { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px;
 	padding: 18px 18px 16px; border-radius: var(--border-radius-large, 12px); background: var(--color-main-background, var(--fa-surface, #fff));
-	color: var(--color-main-text, var(--fa-text, #222)); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); font: inherit; }
+	color: var(--color-main-text, var(--fa-ink, #222)); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); font: inherit; }
 .fundus-ask-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
-.fundus-ask-text { margin: 0; color: var(--color-text-maxcontrast, var(--fa-text-2, #55544f)); line-height: 1.5; white-space: pre-line; }
+.fundus-ask-text { margin: 0; color: var(--color-text-maxcontrast, var(--fa-muted, #55544f)); line-height: 1.5; white-space: pre-line; }
 .fundus-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fundus-ask-chips span { padding: 3px 10px; border-radius: 8px; background: var(--color-background-dark, rgba(0, 0, 0, .06)); font-size: .95em; }
 .fundus-ask-input { width: 100%; box-sizing: border-box; margin: 0 !important; min-height: 36px; }
@@ -29,9 +32,56 @@
 .fundus-ask-btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .fundus-ask-btns button { margin: 0 !important; min-height: 36px; padding: 0 16px; cursor: pointer; }
 .fundus-ask-btns .fundus-ask-danger { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
+@keyframes fundus-ask-in { from { opacity: 0; } }
+@keyframes fundus-ask-up { from { transform: translateY(8px) scale(.98); } }
+.fundus-ask { animation: fundus-ask-in .16s ease-out; }
+.fundus-ask-panel { animation: fundus-ask-up .16s ease-out; }
+.fundus-ask-bye { opacity: 0; transition: opacity .14s ease-in; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fundus-ask, .fundus-ask-panel { animation: none; } .fundus-ask-bye { transition: none; } }
 .fundus-ask-err { margin: 0; color: #b3261e; font-size: .9em; }
+.fundus-ask-dark .fundus-ask-err { color: #ff9a9a; }
+.fundus-ask-pw { width: min(260px, 100%); box-sizing: border-box; gap: 0; padding: 18px; border: 1px solid #ddd9cd; border-radius: 12px; text-align: center; font-size: 14px; }
+.fundus-ask-pw.fundus-ask-wide { width: min(320px, 100%); }
+.fundus-ask-pw.fundus-ask-dark { border-color: #45433b; color-scheme: dark; }
+.fundus-ask-pw .fundus-ask-input::selection { background: #d9c98c; color: #222; }
+.fundus-ask-dark .fundus-ask-pwrow .fundus-ask-input::selection { background: #6b5d2a; color: #fff; }
+.fundus-ask-lock { width: 40px; height: 40px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #f1ecd9; color: #7d6b2c; }
+.fundus-ask-dark .fundus-ask-lock { background: #37321f; color: #c9ad55; }
+.fundus-ask-pw .fundus-ask-title { font-size: 16px; }
+.fundus-ask-pw .fundus-ask-text { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+.fundus-ask-pwrow { position: relative; margin-top: 14px; }
+.fundus-ask-pwrow .fundus-ask-input { display: block; height: 42px !important; min-height: 42px; padding: 0 44px 0 12px !important; border: 1px solid #b9b4a4 !important;
+	border-radius: 8px !important; background: #fff !important; color: #222 !important; font: inherit; font-size: 16px !important; box-shadow: none !important; -webkit-appearance: none; appearance: none; outline: none; }
+.fundus-ask-dark .fundus-ask-pwrow .fundus-ask-input { border-color: #57543f !important; background: #1a1a18 !important; color: #eceae4 !important; }
+.fundus-ask-pwrow .fundus-ask-input:focus { border-color: #a08a3c !important; }
+.fundus-ask-pwrow .fundus-ask-input::-ms-reveal { display: none; }
+.fundus-ask-pwrow.fundus-ask-bad .fundus-ask-input { border-color: #b3261e !important; }
+.fundus-ask-dark .fundus-ask-pwrow.fundus-ask-bad .fundus-ask-input { border-color: #ff9a9a !important; }
+.fundus-ask-eye { position: absolute; top: 1px; right: 1px; width: 42px; height: 40px; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
+	display: flex; align-items: center; justify-content: center; background: none !important; box-shadow: none !important; color: #7d6b2c !important; cursor: pointer; }
+.fundus-ask-dark .fundus-ask-eye { color: #c9ad55 !important; }
+.fundus-ask-eye:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.fundus-ask-pw .fundus-ask-err { margin-top: 6px; text-align: left; font-size: 13px; line-height: 1.35; }
+.fundus-ask-pw .fundus-ask-btns { flex-wrap: nowrap; margin-top: 16px; }
+.fundus-ask-pw .fundus-ask-btns button { flex: 1 1 0; width: auto; min-width: 0; min-height: 40px !important; height: auto; padding: 4px 6px !important; border-radius: 8px !important;
+	border: 1px solid #c9c4b4 !important; background: none !important; color: inherit !important; font: inherit; font-weight: 600; line-height: 1.2; white-space: normal; box-shadow: none !important; }
+.fundus-ask-pw.fundus-ask-dark .fundus-ask-btns .fundus-ask-cancel { border-color: #57543f !important; }
+.fundus-ask-pw .fundus-ask-btns .primary { background: #8f7d3a !important; border-color: #8f7d3a !important; color: #fff !important; }
+.fundus-ask-pw .fundus-ask-btns .fundus-ask-danger { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
+.fundus-ask-pw .fundus-ask-btns button:focus-visible { outline: 2px solid #c9ad55; outline-offset: 2px; }
+.fundus-ask-pw .fundus-ask-btns button:disabled { opacity: .6; }
 `;
 	let styled = false;
+	const svg = (d, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+	const LOCK = svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 20);
+	const EYE = svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 20);
+	const EYE_OFF = svg('<path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>', 20);
+
+	/** Is the dialog dark? By its own background, so one answer for the app, the page and the settings. */
+	const isDark = (panel) => {
+		const c = (getComputedStyle(panel).backgroundColor.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+		return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 128;
+	};
 
 	window.FundusAsk = function (o) {
 		if (!styled) {
@@ -58,6 +108,15 @@
 		return new Promise((resolve) => {
 			const box = el('div', 'fundus-ask');
 			const panel = el('div', 'fundus-ask-panel');
+			const pw = !!o.password;
+			const word = (s) => (o.tr ? o.tr(s) : (window.t ? window.t('fundus', s) : s));
+			if (pw) {
+				panel.classList.add('fundus-ask-pw');
+				panel.classList.toggle('fundus-ask-wide', !!o.text);   // with an explanation: a little wider
+				const ic = el('div', 'fundus-ask-lock');
+				ic.innerHTML = LOCK;
+				panel.appendChild(ic);
+			}
 			panel.setAttribute('role', 'alertdialog');
 			panel.setAttribute('aria-modal', 'true');
 			const title = el('h3', 'fundus-ask-title', o.title || '');
@@ -77,19 +136,49 @@
 			}
 			let inp = null;
 			let err = null;
+			let row = null;
+			const val = () => (pw ? inp.value.normalize('NFC') : inp.value.trim());   // a password: as typed
 			if (o.input) {
 				inp = el('input', 'fundus-ask-input');
-				inp.type = o.secret || o.password ? 'password' : 'text';   // password: hidden, any characters
-				if (o.secret) {
-					inp.inputMode = 'numeric';
-					inp.autocomplete = 'off';
-					inp.maxLength = 8;
-				}
+				inp.type = pw ? 'password' : 'text';
 				inp.value = o.input.value || '';
 				inp.placeholder = o.input.placeholder || '';
 				inp.setAttribute('aria-label', o.input.label || o.title || '');
-				panel.appendChild(inp);
+				if (pw) {
+					row = el('div', 'fundus-ask-pwrow');
+					inp.autocomplete = o.password === 'nextcloud' ? 'current-password' : 'off';
+					inp.spellcheck = false;
+					inp.setAttribute('autocapitalize', 'off');
+					inp.setAttribute('autocorrect', 'off');
+					const eye = el('button', 'fundus-ask-eye');
+					eye.type = 'button';
+					const show = (on) => {
+						const at = [inp.selectionStart, inp.selectionEnd];
+						inp.type = on ? 'text' : 'password';
+						eye.innerHTML = on ? EYE_OFF : EYE;
+						eye.title = word(on ? 'Hide password' : 'Show password');
+						eye.setAttribute('aria-label', eye.title);
+						eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+						if (document.activeElement === inp && at[0] !== null) {
+							inp.setSelectionRange(at[0], at[1]);
+						}
+					};
+					eye.addEventListener('pointerdown', (e) => e.preventDefault());   // the field keeps the focus (and the keyboard)
+					eye.addEventListener('mousedown', (e) => e.preventDefault());
+					eye.addEventListener('click', () => show(inp.type === 'password'));
+					show(false);
+					inp.addEventListener('input', () => {
+						row.classList.remove('fundus-ask-bad');   // being corrected
+						inp.removeAttribute('aria-invalid');
+						err.hidden = true;
+					});
+					row.append(inp, eye);
+					panel.appendChild(row);
+				} else {
+					panel.appendChild(inp);
+				}
 				err = el('p', 'fundus-ask-err');
+				err.setAttribute('role', 'alert');
 				err.hidden = true;
 				panel.appendChild(err);
 			}
@@ -110,7 +199,17 @@
 			btns.append(no, go);
 			panel.appendChild(btns);
 			box.appendChild(panel);
+			// centred in what the on-screen keyboard leaves free (iPhone: the buttons were below it else)
+			const vv = window.visualViewport;
+			const fit = () => {
+				box.style.paddingTop = Math.round(16 + Math.max(0, vv.offsetTop)) + 'px';
+				box.style.paddingBottom = Math.round(16 + Math.max(0, window.innerHeight - vv.height - vv.offsetTop)) + 'px';
+			};
+			let busy = false;
 			const end = async (ok) => {
+				if (busy) {
+					return;   // the answer to the last one is still on its way
+				}
 				if (ok && inp && o.input.required && !inp.value.trim()) {
 					err.textContent = o.input.required;
 					err.hidden = false;
@@ -119,18 +218,25 @@
 				}
 				if (ok && o.verify) {
 					go.disabled = true;
+					busy = true;
 					let why = '';
 					try {
-						why = (await o.verify(inp ? inp.value.trim() : '')) || '';
+						why = (await o.verify(inp ? val() : '')) || '';
 					} finally {
 						go.disabled = false;
+						busy = false;
 					}
 					if (why) {
 						if (err) {
 							err.textContent = why;
 							err.hidden = false;
 						}
-						if (inp) {
+						if (pw) {
+							row.classList.add('fundus-ask-bad');
+							inp.setAttribute('aria-invalid', 'true');
+							inp.focus();
+							inp.select();
+						} else if (inp) {
 							inp.value = '';
 							inp.focus();
 						}
@@ -138,11 +244,17 @@
 					}
 				}
 				document.removeEventListener('keydown', key, true);
-				box.remove();
+				if (vv) {
+					vv.removeEventListener('resize', fit);
+					vv.removeEventListener('scroll', fit);
+				}
+				box.className = 'fundus-ask-gone';   // fades out; no longer "the" dialog, the next one may come at once
+				box.classList.add('fundus-ask-bye');
+				setTimeout(() => box.remove(), 160);
 				if (back && typeof back.focus === 'function' && document.contains(back)) {
 					back.focus({ preventScroll: true });
 				}
-				resolve({ ok, value: inp ? inp.value.trim() : undefined, checked: cb ? cb.checked : undefined });
+				resolve({ ok, value: inp ? val() : undefined, checked: cb ? cb.checked : undefined });
 			};
 			const key = (e) => {
 				if (e.key === 'Escape') {
@@ -174,6 +286,12 @@
 			});
 			document.addEventListener('keydown', key, true);
 			document.body.appendChild(box);
+			panel.classList.toggle('fundus-ask-dark', isDark(panel));
+			if (vv) {
+				vv.addEventListener('resize', fit);
+				vv.addEventListener('scroll', fit);
+				fit();
+			}
 			if (inp) {
 				inp.focus();
 				inp.select();
