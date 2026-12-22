@@ -25,6 +25,8 @@ use OCP\IL10N;
  * A document may stand in several binders, as an invoice may in real life. Shown is its deepest place on each way.
  */
 class BinderService {
+	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
+	private const SPEAKING_TYPES = ['medical', 'lab'];
 	public const MAX_DEPTH = 5;
 	private const KINDS = ['words', 'senders', 'folders', 'types', 'years'];
 	/** Automatic tabs (1.2.7.46): a tab per year, month, folder below or sender – made from the documents as they come. */
@@ -933,7 +935,7 @@ class BinderService {
 				}
 				$set += $strong;
 				foreach ($weak as $f => $ws) {
-					if (!$how['doubt'] || count($ws) >= 2 || $rules['types'] !== []) {
+					if (!$how['doubt'] || count($ws) >= 2 || $rules['types'] !== [] || in_array($u[$f]['doctype'] ?? '', $rules['speaking'] ?? [], true)) {
 						$set[$f] = true;
 					}
 				}
@@ -970,13 +972,22 @@ class BinderService {
 	 */
 	private function evaluate(array $nodes, array $u, array $hand, ?callable $tick = null): array {
 		$level = [];
+		// document types that say where a paper belongs (1.2.7.109, Jo: a recognised doctor's letter stayed in the inbox):
+		// asked for by a tab, they count as the second sign for the binders above it
+		$speaking = [];
+		foreach ($nodes as $n) {
+			$ty = array_values(array_intersect($n['rules']['types'] ?? [], self::SPEAKING_TYPES));
+			for ($m = $nodes[$n['parent']] ?? null, $g = 0; $ty !== [] && $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				$speaking[$m['id']] = array_values(array_unique(array_merge($speaking[$m['id']] ?? [], $ty)));
+			}
+		}
 		// folders and senders looked up once for all nodes (1.2.7.43): before, every node went through every document
 		// again – with many tabs (a photo tab per folder) over ~200,000 documents the filing was never worked out
 		$this->uIdx = count($u) > 2000 ? self::indexOf($u) : null;
 		try {
 			$i = 0;
 			foreach ($nodes as $id => $n) {
-				$level[$id] = $this->levelSet($n['rules'], $u);
+				$level[$id] = $this->levelSet($n['rules'] + ['speaking' => $speaking[$id] ?? []], $u);
 				if ($tick !== null) {
 					$tick(++$i);
 				}
@@ -1207,7 +1218,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto5']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto6']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);

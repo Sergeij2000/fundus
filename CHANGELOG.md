@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.109 — 2026-12-22
+- Filing: a recognised doctor's letter or lab report goes to the health binder instead of the inbox, also in binders that exist already, when one word of the binder stands at the top of the page. The private template also knows "Arztbrief", "Entlassungsbericht", "Laborbefund" and the like.
+
 ## 1.2.7.108 — 2026-12-22
 - Administration page: where text recognition and video pictures are not set up on the server, it now says so and shows the command for this server ready to copy (snap, regular installation, Docker). The setup script is now part of the App Store package.
 

@@ -35,7 +35,8 @@ final class BinderTemplate {
 			// 1.2.7.6: no words of everyday or technical texts ("Praxis", "Diagnose", "Therapie", "Rezept" – Jo: 7,680
 			// documents in "Health", cooking recipes in "Prescriptions")
 			$t('health', 'Health', ['words' => ['Arzt', 'Ärztin', 'Arztpraxis', 'Zahnarztpraxis', 'Klinik', 'Krankenhaus', 'Patient', 'Patientin',
-				'Befund', 'Apotheke', 'Zahnarzt', 'Physiotherapie', 'Heilpraktiker']], [
+				'Befund', 'Apotheke', 'Zahnarzt', 'Physiotherapie', 'Heilpraktiker',
+				'Arztbrief', 'Befundbericht', 'Entlassungsbericht', 'Entlassbrief', 'Laborbefund', 'Laborbericht']], [
 				$t('health.letters', "Doctor's letters", ['types' => ['medical']]),
 				$t('health.lab', 'Lab reports', ['types' => ['lab']]),
 				$t('health.rx', 'Prescriptions', ['words' => ['Kassenrezept', 'Privatrezept', 'E-Rezept', 'Verordnung', 'Arzneimittel', 'Pharmazentralnummer']]),
