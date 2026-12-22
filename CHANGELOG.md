@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.103 — 2026-12-21
+- App: a tap on the count line above the list tells the times of the last search only while the diagnosis is on (Jo), like its tooltip since 1.2.7.102 – also on the iPhone.
+
 ## 1.2.7.102 — 2026-12-21
 - App: the count line above the list ("1,966 entries · newest first") shows where the time of the last search went as a tooltip only while the diagnosis is on (Jo; five taps on the version in the account sheet). A tap on the line still tells it, as before.
 

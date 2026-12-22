@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.102';
+	const VERSION = '1.2.7.103';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6252,22 +6252,23 @@
 			ov.textContent = ' · ' + ovText;
 			count.appendChild(ov);
 		}
-		// tap: where the time of the last search went
+		// where the time of the last search went: a measuring aid, only with the diagnosis switched on – under the mouse
+		// (1.2.7.102, Jo) and by a tap (1.2.7.103, Jo)
 		if (mmDiag()) {
-			count.title = timingText();   // under the mouse only with the diagnosis switched on (1.2.7.102, Jo)
+			count.title = timingText();
+			count.addEventListener('click', () => {
+				// a toggle: tapping again hides it
+				if (timingShown()) {
+					hideToast();
+					return;
+				}
+				const t = timingText();
+				if (t) {
+					toast(t, 15000);
+					$('fa-toast').dataset.timing = '1';
+				}
+			});
 		}
-		count.addEventListener('click', () => {
-			// a toggle: tapping again hides it
-			if (timingShown()) {
-				hideToast();
-				return;
-			}
-			const t = timingText();
-			if (t) {
-				toast(t, 15000);
-				$('fa-toast').dataset.timing = '1';
-			}
-		});
 		// "Filing ›" in front of it, or "←" and the way in the filing (1.2.7.12)
 		box.appendChild(abl() && !album() ? abl().line(count, totalText()) : count);
 		// the line stays below the search bar while the list scrolls – in the filing and in the ordinary list, one and
