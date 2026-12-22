@@ -1355,7 +1355,8 @@
 				if (!p) {
 					return;
 				}
-				let w = Math.min(width, p.w * 0.75);
+				// a page can say how wide a picture is meant to be (the help: small windows stay small, 1.2.7.114)
+				let w = Math.min(width, p.w * 0.75, Number(img.dataset.pt) || width);
 				let h = w * p.h / p.w;
 				const maxH = H - 2 * M - 30;
 				if (h > maxH) {

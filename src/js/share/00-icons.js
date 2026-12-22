@@ -35,7 +35,7 @@
  *  o.convert(file, folder)             opens the collect dialog with the file (null: no such entry)
  *  o.openTab(h) / o.canTab(h)         MiniMark with the file in a tab of its own (null: no such entry)
  *  o.openNc(h)                         the file in Nextcloud (null: no such entry)
- *  o.mailPage(h) → Promise<{html, name}>  a mail as one web page (send, save, print); null: mails not shareable
+ *  o.mailPage(h) → Promise<{html, name}>  a mail or the help as one web page (send, save, print); null: not shareable
  *  o.dirty()   unsaved changes in the shown document; o.close() closes the sheet / menu
  *  o.lang      language for numbers and dates
  */
@@ -55,7 +55,8 @@
 	const VER = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([^&#]+)/) || [])[1] || '';
 	// a mail of a mail account and an attachment of one (1.1.1.133): no file in Nextcloud – no links,
 	// no Nextcloud, no clip; a mail is sent, saved and printed as a web page (o.mailPage)
-	const isMail = (h) => !!h && !!h.mail && !h.attachment;
+	// – and so is the help (1.2.7.114): sent, saved and printed as one web page, no file in Nextcloud
+	const isMail = (h) => !!h && (!!h.mail || !!h.help) && !h.attachment;
 	const isAtt = (h) => !!h && !!h.attachment;
 	// a web page shown in the app (1.1.2.19): a page of its own, or Nextcloud's page of a file (then a file)
 	const isWeb = (h) => !!h && !!h.webUrl;

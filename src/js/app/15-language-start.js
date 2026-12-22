@@ -1177,15 +1177,13 @@
 		// over the account sheet, which stays open beneath it and is closed on its own (Jo)
 		$('fa-lic-open').addEventListener('click', () => openSheet('fa-lic'));
 		$('fa-lic').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-lic')));
-		// Help: account sheet → its own sheet; the text comes from the server on first opening
+		// Help: opens in the viewer like a document (1.2.7.114, Jo) – over the open file, Back returns to that
 		$('fa-help-open').addEventListener('click', () => {
-			closeSheet('fa-acct');
-			openSheet('fa-help');
-			if (window.FundusMiniMark && window.FundusMiniMark.help) {
-				window.FundusMiniMark.help($('fa-help-body'), (path) => api(path), tr('The help could not be loaded.'));
+			closeListSheets();
+			if (viewer.mode !== 'help' || $('fa-viewer').hidden) {
+				viewerStepIn(() => openViewer(window.FundusHelp.hit(tr), 'help'));
 			}
 		});
-		$('fa-help').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-help')));
 		srvAddrSetup($('fa-srvaddr'), document.querySelector('#fa-bm a[download="Fundus+.shortcut"]'));
 		$('fa-bm').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-bm')));
 		document.querySelectorAll('.fa-bmlink:not(.fa-shortcutlink)').forEach((a) => a.addEventListener('click', (e) => {
@@ -1234,7 +1232,6 @@
 				['fa-folders', () => closeSheet('fa-folders')],
 				['fa-acct', () => closeSheet('fa-acct')],
 				['fa-bm', () => closeSheet('fa-bm')],
-				['fa-help', () => closeSheet('fa-help')],
 				['fa-lic', () => closeSheet('fa-lic')],
 				['fa-share', () => shareClose()],
 			].forEach(([id, fn]) => window.FundusSheetSwipe($(id).querySelector('.fa-sheet'), fn,

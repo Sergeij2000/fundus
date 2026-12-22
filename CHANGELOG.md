@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.114 — 2026-12-22
+- The help opens in the viewer (app) and in a large window (Nextcloud page) like a document: search in it, print, save and send it. It cannot be edited.
+- The find field in the viewer says “Find in the text” for texts, mails and the help (it said PDF).
+
 ## 1.2.7.113 — 2026-12-22
 - Help, setting up: step 2 explains the red note about the missing template; step 4 shows the command for text recognition and video stills for a regular installation, the snap and Docker (All-in-One included).
 

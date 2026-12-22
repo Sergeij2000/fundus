@@ -116,7 +116,7 @@
 	}
 
 	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
-	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-lic', 'fa-share'];
+	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-lic', 'fa-share'];
 	const shown = (id) => !!$(id) && !$(id).hidden;
 	function onKey(e) {
 		if (keyFind(e) || keyEsc(e) || keyPage(e) || keyPlay(e) || keyList(e)) {
@@ -173,7 +173,7 @@
 		} else if (shown('fa-viewer') && !(isSplit() && !viewer.prev.length)) {
 			closeViewer();   // two columns: only back to the file it came from – nothing to close to the list (1.1.2.48)
 		} else {
-			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-share'].find(shown);   // the top one first
+			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
 			}

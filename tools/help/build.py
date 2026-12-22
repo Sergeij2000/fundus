@@ -32,6 +32,8 @@ ICONS = {
     'trash': ('src/js/swipe/00-swipe.js', 'BIN', 0), 'spam': ('src/js/swipe/00-swipe.js', 'SHIELD', 0),
     'lock': ('src/js/ask/00-ask.js', 'LOCK', 0),
 }
+# written where no icon can be drawn (the PDF for printing on the iPhone); other icons have their name beside them
+ALT = {'info': ' data-alt="(i)"', 'plus': ' data-alt="+"'}
 LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
 
 
@@ -85,7 +87,7 @@ def inline(t):
         return '\0' + str(len(codes) - 1) + '\0'
     t = re.sub(r'`([^`]+)`', lambda m: keep('<code>' + html.escape(m[1], False) + '</code>'), t)
     t = html.escape(t, False)
-    t = re.sub(r':icon-([a-z]+):', lambda m: keep('<span class="fx-hbtn">' + icon(m[1]) + '</span>'), t)
+    t = re.sub(r':icon-([a-z]+):', lambda m: keep('<span class="fx-hbtn"' + ALT.get(m[1], '') + '>' + icon(m[1]) + '</span>'), t)
     t = re.sub(r'\[([^\]]+)\]\((#[a-z0-9-]+)\)', r'<a href="\2">\1</a>', t)
     t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
     return re.sub('\0(\\d+)\0', lambda m: codes[int(m[1])], t)

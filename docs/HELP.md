@@ -636,7 +636,7 @@ The gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> at the 
 | Open Fundus in Nextcloud | to the Fundus page in Nextcloud |
 | Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers |
 | <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center"> | set up Fundus+ |
-| <img src="icons/help.svg" alt="help" width="18" align="center"> | this help |
+| <img src="icons/help.svg" alt="help" width="18" align="center"> | this help; search it with the magnifier <img src="icons/find.svg" alt="find" width="18" align="center">, print it with <img src="icons/share.svg" alt="share" width="18" align="center"> |
 | <img src="icons/logout.svg" alt="logout" width="18" align="center"> | sign out |
 | Language | automatic, German or English |
 | Theme | like the device, always light or always dark |

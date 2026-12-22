@@ -334,16 +334,16 @@
 #fundus .fundus-pinbtn:active { filter: brightness(1.45); }
 /* the viewer windows (MiniMark, mail): their title bar buttons as the app's viewer title bar – no surface under the
    mouse, the icon grows (1.2.7.60); the dialogs keep theirs */
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-close, .fm-tab, .fm-share),
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover,
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-tab, .fm-share).fx-open,
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-close, .fm-tab, .fm-share),
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover,
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-tab, .fm-share).fx-open,
 #fundus .fundus-modal .fm-tab.fx-props-open { background: transparent !important; }
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover { color: #e8e4dc; }
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-tab, .fm-share) svg { transition: transform .12s ease; }
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head .fm-close { transition: transform .12s ease; }
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-tab, .fm-share):is(:hover, :focus-visible) svg,
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head .fm-close:not(.fm-tab):is(:hover, :focus-visible) { transform: scale(1.18); }
-:is(#fundus-mm, #fundus-mail, #fundus-360) .fm-head :is(.fm-close, .fm-tab, .fm-share):active { filter: brightness(1.45); }
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-close, .fm-tab, .fm-share):hover { color: #e8e4dc; }
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-tab, .fm-share) svg { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head .fm-close { transition: transform .12s ease; }
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-tab, .fm-share):is(:hover, :focus-visible) svg,
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head .fm-close:not(.fm-tab):is(:hover, :focus-visible) { transform: scale(1.18); }
+:is(#fundus-mm, #fundus-mail, #fundus-360, #fundus-help) .fm-head :is(.fm-close, .fm-tab, .fm-share):active { filter: brightness(1.45); }
 #fundus .fundus-modal .fm-tab.fx-props-open { color: #e8e4dc; }
 #fundus .fundus-pinbtn .fa-pin-f { display: none; }
 #fundus .fundus-pinbtn.fx-pinned .fa-pin-o { display: none; }

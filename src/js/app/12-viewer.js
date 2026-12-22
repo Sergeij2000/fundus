@@ -37,7 +37,7 @@
 		viewerPin();
 		// The words of the search that found this file: marked and jumped to inside it.
 		// Plus the words of this file that matched in another form ("heißt" for "heise", "Häuser" for "haus").
-		viewer.marks = f.q !== '' ? [...new Set(st.marks.concat(h.marks || []))] : [];
+		viewer.marks = f.q !== '' && mode !== 'help' ? [...new Set(st.marks.concat(h.marks || []))] : [];
 		const seq = ++viewer.seq;
 		// Above the title (a clip's own title, else the file name), below where the file lies: its
 		// whole path with the file name
@@ -577,6 +577,22 @@
 					showFail(h, window.FundusMail.error(e, tr));
 				}
 			});
+		} else if (mode === 'help') {
+			// the help as a document (1.2.7.114, Jo): find, print, send as for any other – there is nothing to edit
+			loadCard(box);
+			const doc = document.createElement('div');
+			doc.className = 'fx-help fx-help-doc';
+			window.FundusHelp.show(doc, (path) => api(path)).then(() => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				box.textContent = '';
+				box.appendChild(doc);
+				box.scrollTop = 0;
+				viewer.text = { doc: { body: doc } };   // for the find bar
+				mmFindUi(false);
+				viewerKeys();
+			}).catch(() => fail(tr('The help could not be loaded.'), () => openViewer(h, mode, true)));
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
 			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {

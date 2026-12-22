@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.113';
+	const VERSION = '1.2.7.114';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -892,6 +892,9 @@
 			convert: root.dataset.minimark ? (file, folder) => openCollect({ file, folder }) : null,
 			// a mail as one web page (1.1.2.14): the one shown in the mail window, else fetched
 			mailPage: async (h) => {
+				if (h.help) {
+					return window.FundusHelp.page((path) => api(path), h.title);
+				}
 				let m = mailView.data && mailView.data.id === h.fileId ? mailView.data : null;
 				if (!m) {
 					const r = await fetch(window.OC.generateUrl('/apps/fundus/api/mail/message') + '?id=' + h.fileId, {

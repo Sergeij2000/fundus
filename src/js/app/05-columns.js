@@ -600,10 +600,10 @@
 			}
 			vupdate();
 		}, 700);
-		// sheets to read that scroll a long way – help and licence – have the same arrows (1.2.4.16); dialogs
+		// sheets to read that scroll a long way (licence) have the same arrows (1.2.4.16); dialogs
 		// to fill in (filter, settings, collect …) none (1.2.4.45, Jo: they lay over the saved filters)
 		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
-		document.querySelectorAll('#fa-help .fa-sheet-body, #fa-lic .fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
+		document.querySelectorAll('#fa-lic .fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 
 		// ---- the list: over its top right corner, below the head – left of the A–Z bar when that shows
 		const lbtn = $('fa-listtop');

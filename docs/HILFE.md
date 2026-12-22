@@ -636,7 +636,7 @@ Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben
 | Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud |
 | Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover |
 | <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center"> | Fundus+ einrichten |
-| <img src="icons/help.svg" alt="help" width="18" align="center"> | diese Hilfe |
+| <img src="icons/help.svg" alt="help" width="18" align="center"> | diese Hilfe; du kannst sie mit der Lupe <img src="icons/find.svg" alt="find" width="18" align="center"> durchsuchen und über <img src="icons/share.svg" alt="share" width="18" align="center"> drucken |
 | <img src="icons/logout.svg" alt="logout" width="18" align="center"> | abmelden |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Thema | wie das Gerät, immer hell oder immer dunkel |

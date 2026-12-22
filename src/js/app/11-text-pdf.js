@@ -620,18 +620,21 @@
 			|| (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#fa-viewer'))) {
 			return;
 		}
-		if (viewer.mode === 'pdf' || viewer.mode === 'text' || viewer.mode === 'mail') {
+		if (viewer.mode === 'pdf' || findText()) {
 			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
 		}
 	}
+	/** What is searched as text: a text file, a mail, the help (1.2.7.114). */
+	const findText = () => ['text', 'mail', 'help'].includes(viewer.mode);
 	function findCan() {
-		return (viewer.mode === 'pdf' && !!viewer.pdf) || ((viewer.mode === 'text' || viewer.mode === 'mail') && !!viewer.text);
+		return (viewer.mode === 'pdf' && !!viewer.pdf) || (findText() && !!viewer.text);
 	}
 	function pdfFindToggle(open, focus = true) {
 		const q = $('fa-find-q');
 		pdfQ.open = open;
 		clearTimeout(pdfQ.t);
 		$('fa-pfind').hidden = !open;
+		q.placeholder = tr(findText() ? 'Find in the text' : 'Find in the PDF …');
 		mmFindUi(findCan() ? open : null);
 		if (open) {
 			// searched with Fundus: its words are in the field already, their places stay marked
@@ -639,7 +642,8 @@
 			if (!q.value) {
 				// as searched, quotes included (same rules); without a Fundus search: the last word
 				// looked for here (1.1.0.35)
-				q.value = String(f.q || '').trim() || findRecent()[0] || '';
+				// (the help was not found by that search: its field starts empty, 1.2.7.114)
+				q.value = viewer.mode === 'help' ? '' : String(f.q || '').trim() || findRecent()[0] || '';
 			}
 			if (!find.list.length && !find.scanning && findTerms(q.value).length) {
 				pdfFindTyped();   // the word is there but not searched (any more): search it
@@ -657,7 +661,7 @@
 				viewerKeys();   // the keys to the PDF / text again
 			}
 			pdfFindClear();
-			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
+			if (findText() && viewer.text) {
 				textFind([]);
 			}
 		}
@@ -723,7 +727,7 @@
 		pdfQ.t = setTimeout(() => {
 			const P = viewer.pdf;
 			const terms = findTerms($('fa-find-q').value);
-			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
+			if (findText() && viewer.text) {
 				textFind(terms);
 				return;
 			}

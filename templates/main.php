@@ -317,12 +317,33 @@ $l = $_['l10n'] ?? $l;
 			</div>
 			<div id="fundus-mail-body" class="fm-body"></div>
 		</dialog>
-		<dialog id="fundus-help" class="fundus-modal" aria-labelledby="fundus-help-title">
+		<!-- the help as a document in a window like MiniMark's (1.2.7.114): find and share, nothing to edit -->
+		<dialog id="fundus-help" class="fundus-modal fundus-mm fundus-helpdlg" aria-labelledby="fundus-help-title">
 			<div class="fm-head">
-				<span id="fundus-help-title"><?php p($l->t('Help')); ?></span>
-				<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>">×</button>
+				<span class="fm-titles"><span id="fundus-help-title" class="fm-title">Fundus – <?php p($l->t('Help')); ?></span></span>
+				<span class="fm-headbtns">
+					<button type="button" id="fundus-help-find" class="fm-close fm-tab" aria-pressed="false"
+						title="<?php p($l->t('Find in the text')); ?>" aria-label="<?php p($l->t('Find in the text')); ?>">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+					</button>
+					<button type="button" id="fundus-help-share" class="fm-close fm-tab" aria-haspopup="menu" aria-expanded="false"
+						title="<?php p($l->t('Share')); ?>" aria-label="<?php p($l->t('Share')); ?>">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+					</button>
+					<button type="button" class="fm-close" data-close aria-label="<?php p($l->t('Close')); ?>" title="<?php p($l->t('Close')); ?>">×</button>
+				</span>
 			</div>
-			<div id="fundus-help-body" class="fm-body fx-help"></div>
+			<div id="fundus-helpfind" class="fundus-findbar" hidden>
+				<div class="fundus-findfield">
+					<input id="fundus-helpfind-q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+						placeholder="<?php p($l->t('Find in the text')); ?>" aria-label="<?php p($l->t('Find in the text')); ?>">
+					<span id="fundus-helpfind-n" aria-live="polite"></span>
+				</div>
+				<button type="button" id="fundus-helpfind-prev" class="fundus-findbtn" aria-label="<?php p($l->t('Previous match')); ?>" title="<?php p($l->t('Previous match')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+				<button type="button" id="fundus-helpfind-next" class="fundus-findbtn" aria-label="<?php p($l->t('Next match')); ?>" title="<?php p($l->t('Next match')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+				<button type="button" id="fundus-helpfind-x" class="fundus-findbtn" aria-label="<?php p($l->t('Close')); ?>" title="<?php p($l->t('Close')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+			</div>
+			<div class="fm-frame fundus-helpframe"><div id="fundus-help-body" class="fm-body" tabindex="-1"></div></div>
 		</dialog>
 		<dialog id="fundus-bm" class="fundus-modal" aria-labelledby="fundus-bm-title">
 			<div class="fm-head">

@@ -569,7 +569,7 @@ The gear :icon-gear: at the top left opens the settings of the app:
 | Open Fundus in Nextcloud | to the Fundus page in Nextcloud |
 | Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers |
 | :icon-puzzle: | set up Fundus+ |
-| :icon-help: | this help |
+| :icon-help: | this help; search it with the magnifier :icon-find:, print it with :icon-share: |
 | :icon-logout: | sign out |
 | Language | automatic, German or English |
 | Theme | like the device, always light or always dark |

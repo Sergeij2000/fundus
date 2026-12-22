@@ -297,6 +297,103 @@
 		update();
 	}
 
+	/**
+	 * The help in a window like MiniMark's (1.2.7.114, Jo): a document to read – with find and share (print,
+	 * save, send), without editing. The same text and the same find rules as in the app's viewer.
+	 */
+	function helpSetup() {
+		const dlg = $('fundus-help');
+		const open = $('fundus-help-open');
+		if (!dlg || !open) {
+			return;
+		}
+		const body = $('fundus-help-body');
+		const bar = $('fundus-helpfind');
+		const q = $('fundus-helpfind-q');
+		const found = { list: [], at: -1, t: 0 };
+		const go = (i, smooth) => {
+			const n = found.list.length;
+			found.at = n ? ((i % n) + n) % n : -1;
+			found.list.forEach((m, j) => m.classList.toggle('fa-mark-cur', j === found.at));
+			$('fundus-helpfind-n').textContent = q.value.trim().length < 2 ? '' : n ? (found.at + 1) + '/' + n : '0/0';
+			['prev', 'next'].forEach((k) => { $('fundus-helpfind-' + k).disabled = n < 2; });
+			if (n) {
+				const r = found.list[found.at].getBoundingClientRect();
+				const b = body.getBoundingClientRect();
+				if (r.top < b.top + 40 || r.bottom > b.bottom - 40) {
+					window.FundusScroll.to(body, body.scrollTop + r.top - b.top - body.clientHeight / 3, !!smooth);
+				}
+			}
+		};
+		const look = () => {
+			clearTimeout(found.t);
+			// every word on its own, "in quotes" in this order – as in the app's find bar
+			const words = (q.value.match(/["„“”«»][^"„“”«»]*["„“”«»]?|\S+/gu) || []).map((w) => w.replace(/["„“”«»]/g, '').trim()).filter((w) => w.replace(/[*?]/g, '').length >= 2);
+			found.list = window.FundusMarks.dom(body, words);
+			go(0);
+		};
+		const find = (on) => {
+			bar.hidden = !on;
+			$('fundus-help-find').classList.toggle('fx-active', on);
+			$('fundus-help-find').setAttribute('aria-pressed', on ? 'true' : 'false');
+			if (on) {
+				q.focus();
+				q.select();
+			} else {
+				q.value = '';
+				look();
+				body.focus({ preventScroll: true });
+			}
+		};
+		open.addEventListener('click', async () => {
+			bar.hidden = true;
+			q.value = '';
+			found.list = [];
+			$('fundus-help-find').classList.remove('fx-active');
+			body.textContent = tr('Loading …');
+			dlg.showModal();
+			const doc = document.createElement('div');
+			doc.className = 'fx-help fx-help-doc';
+			try {
+				await window.FundusHelp.show(doc, (path) => api(path));
+				body.replaceChildren(doc);
+				body.scrollTop = 0;
+				body.focus({ preventScroll: true });   // the arrow and page keys scroll it at once
+			} catch (e) {
+				body.textContent = tr('The help could not be loaded.');
+			}
+		});
+		$('fundus-help-find').addEventListener('click', () => find(bar.hidden));
+		$('fundus-helpfind-x').addEventListener('click', () => find(false));
+		$('fundus-helpfind-prev').addEventListener('click', () => go(found.at - 1, true));
+		$('fundus-helpfind-next').addEventListener('click', () => go(found.at + 1, true));
+		q.addEventListener('input', () => {
+			clearTimeout(found.t);
+			found.t = setTimeout(look, 300);
+		});
+		q.addEventListener('keydown', (e) => {
+			if (e.key === 'Enter' && !e.isComposing) {
+				e.preventDefault();
+				go(found.at + (e.shiftKey ? -1 : 1), true);
+			}
+		});
+		dlg.addEventListener('keydown', (e) => {
+			if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'f') {
+				e.preventDefault();
+				find(true);
+			}
+		});
+		// Esc: the find bar first, the window with the next one – as in the app
+		dlg.addEventListener('cancel', (e) => {
+			if (!bar.hidden) {
+				e.preventDefault();
+				find(false);
+			}
+		});
+		$('fundus-help-share').addEventListener('click', (e) => shareMenuOpen(window.FundusHelp.hit(tr), e.currentTarget));
+		dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+	}
+
 	function init() {
 		showVersions();   // at once, not only with the first status
 		softClose();
@@ -307,7 +404,7 @@
 		mmLang();
 		// Cmd/Ctrl+P while MiniMark shows a file prints the file, not the page (js/share.js)
 		if (shareMenu()) {
-			shareMenu().printKeys(window, () => (el.mm.open ? mmState.hit : null));
+			shareMenu().printKeys(window, () => (el.mm.open ? mmState.hit : $('fundus-help') && $('fundus-help').open ? window.FundusHelp.hit(tr) : null));
 		}
 		// Swipe back out of MiniMark: from the left edge (touch), two fingers (trackpad) – as in the app
 		if (window.FundusSwipeBack) {
@@ -805,17 +902,7 @@
 			}
 		});
 		el.exclOpen.addEventListener('click', openExclusions);
-		// Help: menu → dialog; the text comes from the server on first opening (as in the app)
-		const helpDlg = $('fundus-help');
-		if (helpDlg) {
-			$('fundus-help-open').addEventListener('click', () => {
-				helpDlg.showModal();
-				if (window.FundusMiniMark && window.FundusMiniMark.help) {
-					window.FundusMiniMark.help($('fundus-help-body'), (path) => api(path), tr('The help could not be loaded.'));
-				}
-			});
-			helpDlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => helpDlg.close()));
-		}
+		helpSetup();
 		const mailDlg = $('fundus-mail');
 		if (mailDlg && $('fundus-mail-share')) {
 			// share: the mail – or the attachment shown – to send, save or print (1.1.2.14)

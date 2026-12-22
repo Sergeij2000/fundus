@@ -157,6 +157,12 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fx-help .fx-toc { margin: .3em 0 .8em; padding-left: 1.6em; list-style: decimal; columns: 2 16em; column-gap: 1.5em; }
 .fx-help .fx-toc li { margin: .15em 0; break-inside: avoid; }
 .fx-help a[href^="#"] { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
+/* the help as a document (1.2.7.114): in the middle of its window, not wider than reads well */
+.fx-help-doc { max-width: 800px; margin: 0 auto; padding: 18px 20px 40px; box-sizing: border-box; }
+@container (min-width: 960px) {
+	.fx-help h2[id]::before, .fx-help h3[id]::before { content: none; }   /* the page arrows stand beside the text */
+}
+.fa-viewer-help { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--fa-bottom); container-type: inline-size; }
 .fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
 .fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 

@@ -263,8 +263,8 @@
 				canTab: () => !!mmFrame(),
 				openNc: openInNextcloud,   // was a button in the viewer head
 				// a mail as one web page (1.1.2.14): the one shown, else fetched
-				mailPage: (h) => (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId))
-					.then((m) => window.FundusMail.page(m, tr)),
+				mailPage: (h) => (h.help ? window.FundusHelp.page((path) => api(path), h.title)
+					: (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId)).then((m) => window.FundusMail.page(m, tr))),
 				dirty: viewerDirty,
 				close: () => closeSheet('fa-share'),
 			});
@@ -488,7 +488,7 @@
 	 * menu and popup goes, so the collect dialog is not hidden behind it.
 	 */
 	function closeOverlays() {
-		['fa-ask', 'fa-bm', 'fa-help', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
+		['fa-ask', 'fa-bm', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
 			if ($(id) && !$(id).hidden) {
 				closeSheet(id);
 			}

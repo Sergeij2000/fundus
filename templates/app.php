@@ -342,19 +342,6 @@ html { background: #242424; }
 	</section>
 </div>
 
-<!-- Help (help/help.de.html, help.en.html, loaded on first opening) -->
-<div id="fa-help" class="fa-sheet-wrap" hidden>
-	<div class="fa-backdrop" data-close></div>
-	<section class="fa-sheet fa-sheet-small" role="dialog" aria-modal="true" aria-labelledby="fa-help-title">
-		<div class="fa-grip" aria-hidden="true"></div>
-		<div class="fa-sheet-head">
-			<h2 id="fa-help-title"><?php p($tx('Help')); ?></h2>
-			<button type="button" class="fa-iconbtn fa-dark" data-close aria-label="<?php p($tx('Close')); ?>">×</button>
-		</div>
-		<div id="fa-help-body" class="fa-sheet-body fa-mappen-body fx-help"></div>
-	</section>
-</div>
-
 <!-- Share: the file itself, a public link (read only, 2 days) or the internal link -->
 <div id="fa-share" class="fa-sheet-wrap" hidden>
 	<div class="fa-backdrop" data-close></div>

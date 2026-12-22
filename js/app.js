@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.2.7.113';
+	const VERSION = '1.2.7.114';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2844,10 +2844,10 @@
 			}
 			vupdate();
 		}, 700);
-		// sheets to read that scroll a long way – help and licence – have the same arrows (1.2.4.16); dialogs
+		// sheets to read that scroll a long way (licence) have the same arrows (1.2.4.16); dialogs
 		// to fill in (filter, settings, collect …) none (1.2.4.45, Jo: they lay over the saved filters)
 		const pageLabels = { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') };
-		document.querySelectorAll('#fa-help .fa-sheet-body, #fa-lic .fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
+		document.querySelectorAll('#fa-lic .fa-sheet-body').forEach((b) => window.FundusBoxPager(b, pageLabels));
 
 		// ---- the list: over its top right corner, below the head – left of the A–Z bar when that shows
 		const lbtn = $('fa-listtop');
@@ -4369,7 +4369,7 @@
 	}
 
 	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
-	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-lic', 'fa-share'];
+	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-lic', 'fa-share'];
 	const shown = (id) => !!$(id) && !$(id).hidden;
 	function onKey(e) {
 		if (keyFind(e) || keyEsc(e) || keyPage(e) || keyPlay(e) || keyList(e)) {
@@ -4426,7 +4426,7 @@
 		} else if (shown('fa-viewer') && !(isSplit() && !viewer.prev.length)) {
 			closeViewer();   // two columns: only back to the file it came from – nothing to close to the list (1.1.2.48)
 		} else {
-			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-help', 'fa-share'].find(shown);   // the top one first
+			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
 			}
@@ -8571,18 +8571,21 @@
 			|| (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#fa-viewer'))) {
 			return;
 		}
-		if (viewer.mode === 'pdf' || viewer.mode === 'text' || viewer.mode === 'mail') {
+		if (viewer.mode === 'pdf' || findText()) {
 			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
 		}
 	}
+	/** What is searched as text: a text file, a mail, the help (1.2.7.114). */
+	const findText = () => ['text', 'mail', 'help'].includes(viewer.mode);
 	function findCan() {
-		return (viewer.mode === 'pdf' && !!viewer.pdf) || ((viewer.mode === 'text' || viewer.mode === 'mail') && !!viewer.text);
+		return (viewer.mode === 'pdf' && !!viewer.pdf) || (findText() && !!viewer.text);
 	}
 	function pdfFindToggle(open, focus = true) {
 		const q = $('fa-find-q');
 		pdfQ.open = open;
 		clearTimeout(pdfQ.t);
 		$('fa-pfind').hidden = !open;
+		q.placeholder = tr(findText() ? 'Find in the text' : 'Find in the PDF …');
 		mmFindUi(findCan() ? open : null);
 		if (open) {
 			// searched with Fundus: its words are in the field already, their places stay marked
@@ -8590,7 +8593,8 @@
 			if (!q.value) {
 				// as searched, quotes included (same rules); without a Fundus search: the last word
 				// looked for here (1.1.0.35)
-				q.value = String(f.q || '').trim() || findRecent()[0] || '';
+				// (the help was not found by that search: its field starts empty, 1.2.7.114)
+				q.value = viewer.mode === 'help' ? '' : String(f.q || '').trim() || findRecent()[0] || '';
 			}
 			if (!find.list.length && !find.scanning && findTerms(q.value).length) {
 				pdfFindTyped();   // the word is there but not searched (any more): search it
@@ -8608,7 +8612,7 @@
 				viewerKeys();   // the keys to the PDF / text again
 			}
 			pdfFindClear();
-			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
+			if (findText() && viewer.text) {
 				textFind([]);
 			}
 		}
@@ -8674,7 +8678,7 @@
 		pdfQ.t = setTimeout(() => {
 			const P = viewer.pdf;
 			const terms = findTerms($('fa-find-q').value);
-			if ((viewer.mode === 'text' || viewer.mode === 'mail') && viewer.text) {
+			if (findText() && viewer.text) {
 				textFind(terms);
 				return;
 			}
@@ -9249,7 +9253,7 @@
 		viewerPin();
 		// The words of the search that found this file: marked and jumped to inside it.
 		// Plus the words of this file that matched in another form ("heißt" for "heise", "Häuser" for "haus").
-		viewer.marks = f.q !== '' ? [...new Set(st.marks.concat(h.marks || []))] : [];
+		viewer.marks = f.q !== '' && mode !== 'help' ? [...new Set(st.marks.concat(h.marks || []))] : [];
 		const seq = ++viewer.seq;
 		// Above the title (a clip's own title, else the file name), below where the file lies: its
 		// whole path with the file name
@@ -9789,6 +9793,22 @@
 					showFail(h, window.FundusMail.error(e, tr));
 				}
 			});
+		} else if (mode === 'help') {
+			// the help as a document (1.2.7.114, Jo): find, print, send as for any other – there is nothing to edit
+			loadCard(box);
+			const doc = document.createElement('div');
+			doc.className = 'fx-help fx-help-doc';
+			window.FundusHelp.show(doc, (path) => api(path)).then(() => {
+				if (seq !== viewer.seq) {
+					return;
+				}
+				box.textContent = '';
+				box.appendChild(doc);
+				box.scrollTop = 0;
+				viewer.text = { doc: { body: doc } };   // for the find bar
+				mmFindUi(false);
+				viewerKeys();
+			}).catch(() => fail(tr('The help could not be loaded.'), () => openViewer(h, mode, true)));
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
 			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
@@ -11565,8 +11585,8 @@
 				canTab: () => !!mmFrame(),
 				openNc: openInNextcloud,   // was a button in the viewer head
 				// a mail as one web page (1.1.2.14): the one shown, else fetched
-				mailPage: (h) => (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId))
-					.then((m) => window.FundusMail.page(m, tr)),
+				mailPage: (h) => (h.help ? window.FundusHelp.page((path) => api(path), h.title)
+					: (viewer.mailData && viewer.mailData.id === h.fileId ? Promise.resolve(viewer.mailData) : mailFetch(h.fileId)).then((m) => window.FundusMail.page(m, tr))),
 				dirty: viewerDirty,
 				close: () => closeSheet('fa-share'),
 			});
@@ -11790,7 +11810,7 @@
 	 * menu and popup goes, so the collect dialog is not hidden behind it.
 	 */
 	function closeOverlays() {
-		['fa-ask', 'fa-bm', 'fa-help', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
+		['fa-ask', 'fa-bm', 'fa-lic', 'fa-acct', 'fa-share', 'fa-filter'].forEach((id) => {
 			if ($(id) && !$(id).hidden) {
 				closeSheet(id);
 			}
@@ -13131,15 +13151,13 @@
 		// over the account sheet, which stays open beneath it and is closed on its own (Jo)
 		$('fa-lic-open').addEventListener('click', () => openSheet('fa-lic'));
 		$('fa-lic').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-lic')));
-		// Help: account sheet → its own sheet; the text comes from the server on first opening
+		// Help: opens in the viewer like a document (1.2.7.114, Jo) – over the open file, Back returns to that
 		$('fa-help-open').addEventListener('click', () => {
-			closeSheet('fa-acct');
-			openSheet('fa-help');
-			if (window.FundusMiniMark && window.FundusMiniMark.help) {
-				window.FundusMiniMark.help($('fa-help-body'), (path) => api(path), tr('The help could not be loaded.'));
+			closeListSheets();
+			if (viewer.mode !== 'help' || $('fa-viewer').hidden) {
+				viewerStepIn(() => openViewer(window.FundusHelp.hit(tr), 'help'));
 			}
 		});
-		$('fa-help').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-help')));
 		srvAddrSetup($('fa-srvaddr'), document.querySelector('#fa-bm a[download="Fundus+.shortcut"]'));
 		$('fa-bm').querySelectorAll('[data-close]').forEach((n) => n.addEventListener('click', () => closeSheet('fa-bm')));
 		document.querySelectorAll('.fa-bmlink:not(.fa-shortcutlink)').forEach((a) => a.addEventListener('click', (e) => {
@@ -13188,7 +13206,6 @@
 				['fa-folders', () => closeSheet('fa-folders')],
 				['fa-acct', () => closeSheet('fa-acct')],
 				['fa-bm', () => closeSheet('fa-bm')],
-				['fa-help', () => closeSheet('fa-help')],
 				['fa-lic', () => closeSheet('fa-lic')],
 				['fa-share', () => shareClose()],
 			].forEach(([id, fn]) => window.FundusSheetSwipe($(id).querySelector('.fa-sheet'), fn,

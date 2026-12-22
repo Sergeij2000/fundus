@@ -569,7 +569,7 @@ Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 | Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud |
 | Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover |
 | :icon-puzzle: | Fundus+ einrichten |
-| :icon-help: | diese Hilfe |
+| :icon-help: | diese Hilfe; du kannst sie mit der Lupe :icon-find: durchsuchen und über :icon-share: drucken |
 | :icon-logout: | abmelden |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Thema | wie das Gerät, immer hell oder immer dunkel |

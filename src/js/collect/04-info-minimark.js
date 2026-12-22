@@ -88,6 +88,79 @@
 		return { render };
 	}());
 
+	/*
+	 * The help (help/help.<lang>.html via /api/help, in Fundus' language) as a document, for the app's viewer and
+	 * the window of the Nextcloud page (1.2.7.114). get(path): the page's or the app's own request function.
+	 */
+	window.FundusHelp = (function () {
+		async function load(get) {
+			const d = await get('/api/help');
+			if (!d || !d.html) {
+				throw new Error('empty');
+			}
+			return d;
+		}
+		/** The entry the viewer and the share list know it by. */
+		const hit = (tr) => ({ help: true, fileId: 0, type: 'help', path: '', name: 'Fundus – ' + tr('Help'), title: 'Fundus – ' + tr('Help') });
+		/** Its text into box. */
+		async function show(box, get) {
+			box.innerHTML = (await load(get)).html;   // our own file from the app folder
+			// contents and cross references: scroll within the help, never touch the address (the Nextcloud
+			// page keeps its state in location.hash)
+			box.addEventListener('click', (e) => {
+				const a = e.target.closest('a[href^="#"]');
+				if (!a) {
+					return;
+				}
+				e.preventDefault();
+				const t = box.querySelector(a.getAttribute('href'));
+				if (t) {
+					t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+				}
+			});
+		}
+		const CSS = 'body{margin:20px auto;padding:0 16px;max-width:760px;background:#fff;color:#1d1d1f;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+			+ 'h1{font-size:24px}h2{font-size:20px;margin:28px 0 6px;padding-top:10px;border-top:1px solid #ddd}h3{font-size:16px;margin:20px 0 4px}h2,h3{break-after:avoid;page-break-after:avoid}p{margin:6px 0}'
+			+ 'figure{margin:10px 0 14px;break-inside:avoid;page-break-inside:avoid}figure img{display:block;width:auto;max-width:100%;height:auto;max-height:150mm;border:1px solid #ccc;border-radius:8px}'
+			+ 'table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;vertical-align:top;padding:4px 12px 4px 0;border-bottom:1px solid #e3e3e3}tr{break-inside:avoid;page-break-inside:avoid}'
+			+ '.fx-tip{background:#f1efe8;border-radius:8px;padding:8px 12px;break-inside:avoid;page-break-inside:avoid}.fx-toc{columns:2}a{color:inherit}code{font:13px ui-monospace,Menlo,monospace}'
+			+ '.fx-hbtn{display:inline-block;color:#806b22;vertical-align:-3px;margin:0 2px}.fx-hbtn i{display:none}';
+		/** One web page with everything in it – to send, save and print. → { name, html } */
+		async function page(get, title) {
+			const d = await load(get);
+			const doc = new DOMParser().parseFromString(d.html, 'text/html');
+			doc.querySelectorAll('.fx-shot-dark').forEach((n) => n.remove());   // paper is light
+			await Promise.all([...doc.querySelectorAll('img')].map(async (img) => {
+				img.removeAttribute('loading');
+				img.dataset.pt = String(Math.round(Number(img.getAttribute('width')) * 0.55));   // width in the iPhone's PDF
+				try {
+					const r = await fetch(img.getAttribute('src'), { credentials: 'same-origin' });
+					if (!r.ok) {
+						throw new Error('HTTP ' + r.status);
+					}
+					const b = await r.blob();
+					img.setAttribute('src', await new Promise((res, rej) => {
+						const fr = new FileReader();
+						fr.onload = () => res(fr.result);
+						fr.onerror = rej;
+						fr.readAsDataURL(b);
+					}));
+				} catch (e) {
+					img.closest('figure').remove();   // the text without this picture
+				}
+			}));
+			// a sign the PDF for the iPhone's printing can write (it draws no icons)
+			doc.querySelectorAll('.fx-hbtn[data-alt]').forEach((n) => {
+				const i = doc.createElement('i');
+				i.textContent = n.dataset.alt;
+				n.appendChild(i);
+			});
+			return { name: title, html: '<!DOCTYPE html><html lang="' + d.lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + title
+				+ '</title><style>' + CSS + '</style></head><body><h1>' + title + '</h1>' + doc.body.innerHTML + '</body></html>' };
+		}
+		return { hit, show, page };
+	}());
+
 	window.FundusMiniMark = (function () {
 		const KEY = 'fundus.minimark.synced';   // the Fundus version MiniMark was refreshed for
 		let running = null;   // the check going on just now
@@ -385,38 +458,6 @@
 			});
 		}
 		/*
-		 * The help (help/help.<lang>.html via /api/help, in Fundus' language) into box – once; get(path)
-		 * is the page's or the app's own request function (it returns the parsed JSON).
-		 */
-		async function help(box, get, failText) {
-			if (box.dataset.loaded === '1') {
-				return;
-			}
-			try {
-				const d = await get('/api/help');
-				if (!d || !d.html) {
-					throw new Error('empty');
-				}
-				box.innerHTML = d.html;   // our own file from the app folder
-				box.dataset.loaded = '1';
-				// table of contents and cross references: scroll within the help, never touch the
-				// address (the Nextcloud page keeps its state in location.hash)
-				box.addEventListener('click', (e) => {
-					const a = e.target.closest('a[href^="#"]');
-					if (!a) {
-						return;
-					}
-					e.preventDefault();
-					const t = box.querySelector(a.getAttribute('href'));
-					if (t) {
-						t.scrollIntoView({ behavior: 'smooth', block: 'start' });
-					}
-				});
-			} catch (e) {
-				box.textContent = failText;
-			}
-		}
-		/*
 		 * The keys go to the document at once: once MiniMark shows the file, the keys (arrows, page keys,
 		 * space, Home/End) scroll the text without a click into it first. MiniMark itself knows where that
 		 * is in each of its views (reading, source, pages; reading and editing): it is asked with
@@ -504,6 +545,6 @@
 				}, 0);
 			}
 		}
-		return { check, sync, ready, bar, painted, escBack, help, focusDoc, focusBox, autoFind, findReported, keyboardFirst };
+		return { check, sync, ready, bar, painted, escBack, focusDoc, focusBox, autoFind, findReported, keyboardFirst };
 	}());
 
