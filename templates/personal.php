@@ -70,7 +70,7 @@ $o = $_['ocr'];
 			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Fundus indexes the mails of these accounts (sender, recipients, subject, text – no attachments), so you find them with the Fundus search. The mail itself is fetched from the mail server when you open it, and then counts as read there. For Gmail and iCloud use an app password.')); ?></p>
 			<div id="fundus-mail-list"></div>
 			<p class="fundus-admin-row"><button type="button" id="fundus-mail-add"><?php p($l->t('Add account')); ?></button></p>
-			<form id="fundus-mail-form" class="fundus-mail-form" hidden autocomplete="off">
+			<form id="fundus-mail-form" class="fundus-mail-form" hidden autocomplete="off" novalidate>
 				<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-label"><?php p($l->t('Name')); ?></label><br>
 					<input type="text" id="fundus-mail-label" name="label" placeholder="<?php p($l->t('e.g. Private')); ?>" maxlength="100"></p>
 				<p class="fundus-admin-row"><label class="fundus-admin-label" for="fundus-mail-host"><?php p($l->t('IMAP server')); ?></label><br>

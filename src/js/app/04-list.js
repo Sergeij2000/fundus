@@ -393,7 +393,7 @@
 	 * none is lost while an earlier one is still being moved into the trash bin – also several
 	 * in quick succession. One message at the end.
 	 */
-	const delQ = { list: [], busy: false, done: [], last: 0 };
+	const delQ = { list: [], busy: false, now: null, done: [], last: 0 };
 	async function runDeletes() {
 		if (delQ.busy) {
 			return;   // the running one takes it next
@@ -401,6 +401,7 @@
 		delQ.busy = true;
 		while (delQ.list.length) {
 			const h = delQ.list.shift();
+			delQ.now = h;
 			try {
 				// into the spam folder (swipe to the right, 1.1.2.26), into the trash, or a clip into Nextcloud's bin
 				await (h.toSpam ? apiPost('/api/mail/spam', { id: h.fileId }) : h.mail ? apiPost('/api/mail/delete', { id: h.fileId })
@@ -414,6 +415,7 @@
 			}
 		}
 		delQ.busy = false;
+		delQ.now = null;
 		delQ.last = Date.now();
 		setTimeout(refreshIfPending, 3100);   // a change held back meanwhile: now
 		const n = delQ.done.length;
@@ -422,12 +424,12 @@
 			delQ.done = [];
 		}
 	}
-	// leaving while clips are still waiting: the browser asks first
-	window.addEventListener('beforeunload', (e) => {
-		if (delQ.busy || delQ.list.length) {
-			e.preventDefault();
-			e.returnValue = '';
-		}
+	// leaving while some are still waiting: they are deleted all the same (js/swipe.js, 1.2.7.101)
+	window.FundusLeave(delQ, (h) => {
+		const head = { requesttoken: st.token || '', 'OCS-APIREQUEST': 'true', 'X-Requested-With': 'XMLHttpRequest' };
+		const post = (path, data) => [D.api + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, head), body: JSON.stringify(data) }];
+		return h.toSpam ? post('/api/mail/spam', { id: h.fileId }) : h.mail ? post('/api/mail/delete', { id: h.fileId })
+			: h.type === 'folder' ? post('/api/folder/delete', { path: h.path }) : [davUrl(h), { method: 'DELETE', headers: head }];
 	});
 
 

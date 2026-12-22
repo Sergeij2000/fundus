@@ -335,6 +335,8 @@ body[data-themes*="dark"] #fundus-admin .fundus-said-ok { color: #8fd07f; }
 body[data-themes*="dark"] #fundus-admin .fundus-said-bad { color: #ff9a9a; }
 body[data-themes*="light"] #fundus-admin .fundus-said-ok { color: #2f6b24; }
 body[data-themes*="light"] #fundus-admin .fundus-said-bad { color: #a30d0d; }
+/* a field that has to be corrected (1.2.7.101) */
+#fundus-admin input.fundus-field-bad { border-color: #b3261e !important; box-shadow: 0 0 0 1px #b3261e; }
 /* readable red as .fundus-admin-warn – Nextcloud's --color-error is a pale pink (1.2.7.37, Jo) */
 #fundus-admin .fundus-ai-bad { color: #a30d0d; font-weight: 500; }
 @media (prefers-color-scheme: dark) { #fundus-admin .fundus-ai-bad { color: #ff9a9a; } }

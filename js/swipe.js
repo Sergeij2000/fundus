@@ -484,6 +484,35 @@
 	 */
 	const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 	const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+	/**
+	 * The page is left while entries just deleted still wait for the server (1.2.7.101, Jo: no browser dialogs): until
+	 * then the browser asked "Leave site?". Now what is left is handed to the browser, which sends it on although the
+	 * page is gone (fetch, keepalive) – the one just under way once more, its answer may never come. Deleting twice does
+	 * no harm. Only a browser that cannot do that still asks, else the deletion would be lost.
+	 * q: { list, now, busy }; request(h) → [url, options]
+	 */
+	window.FundusLeave = function (q, request) {
+		if (!window.Request || !('keepalive' in window.Request.prototype)) {
+			window.addEventListener('beforeunload', (e) => {
+				if (q.busy || q.list.length) {
+					e.preventDefault();
+					e.returnValue = '';
+				}
+			});
+			return;
+		}
+		window.addEventListener('pagehide', () => {
+			(q.now ? [q.now] : []).concat(q.list.splice(0)).forEach((h) => {
+				try {
+					const [url, o] = request(h);
+					fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store', keepalive: true }, o)).catch(() => {});
+				} catch (e) {
+					// the others still go
+				}
+			});
+		});
+	};
+
 	/*
 	 * The button pill sits in the card's right corner and makes room only where a button floating over the list
 	 * really is in its way (1.2.7.92, Jo: since 1.2.7.88 it stood far from the edge on every card): the paging

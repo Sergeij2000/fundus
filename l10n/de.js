@@ -1728,6 +1728,7 @@ OC.L10N.register(
         "That was not saved.": "Das wurde nicht gespeichert.",
         "“Never file” was not taken over: the private area is locked.": "„Nie ablegen“ wurde nicht übernommen: Der Privatbereich ist gesperrt.",
         "“Never file” is not in it: the private area is locked.": "„Nie ablegen“ ist nicht darin: Der Privatbereich ist gesperrt.",
-        "Checking …": "Prüfen …"
+        "Checking …": "Prüfen …",
+        "Please enter the mail server.": "Bitte gib den Mail-Server ein."
     },
 "nplurals=2; plural=(n != 1);");

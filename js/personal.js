@@ -971,6 +971,17 @@
 		form.addEventListener('submit', async (e) => {
 			e.preventDefault();
 			const v = values();
+			// said by Fundus, not in a bubble of the browser (1.2.7.101, Jo) – the field marked and with the cursor in it
+			const wrong = !v.host ? [form.host, t('Please enter the mail server.')]
+				: !/^\d+$/.test(port.value.trim() || '993') || v.port < 1 || v.port > 65535 ? [port, t('This port is not possible.')]
+					: !v.username ? [form.mailuser, t('Please enter the user name.')] : null;
+			form.querySelectorAll('.fundus-field-bad').forEach((x) => x.classList.remove('fundus-field-bad'));
+			if (wrong) {
+				wrong[0].classList.add('fundus-field-bad');
+				wrong[0].focus();
+				said(wrong[1], false);
+				return;
+			}
 			const boxes = flist.querySelectorAll('input[type=checkbox]');
 			if (boxes.length) {
 				v.folders = Array.from(boxes).filter((c) => c.checked).map((c) => c.value);
