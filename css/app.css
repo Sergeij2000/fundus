@@ -1675,6 +1675,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 #fa-viewer-props-panel.fx-props { padding: 5px 16px 6px; padding-left: calc(env(safe-area-inset-left, 0px) + 16px); max-height: none; overflow: visible; }
 .fx-props-sum { display: block; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; font: inherit; font-size: 13px; font-weight: 600;
 	color: var(--fa-gold, #b8952e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.fx-props-sumtags svg { vertical-align: -2px; margin-right: 4px; }
 .fx-props-sum-empty { color: var(--fa-sub-2, #8a877f); font-weight: 500; }
 .fx-doctype-tap { cursor: pointer; }
 .fx-doctype-tap:hover { text-decoration: underline; }

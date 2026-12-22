@@ -487,6 +487,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 #fundus #fundus-mm-props-panel.fx-props { padding: 4px 14px 5px; }
 #fundus .fx-props-sum { display: block; width: 100%; min-height: 0; margin: 0; border: 0; background: none; padding: 2px 0; text-align: left; font-size: 13px; font-weight: 600;
 	color: var(--fa-gold, #b8952e); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+#fundus .fx-props-sumtags svg { vertical-align: -2px; margin-right: 4px; }
 #fundus .fx-props-sum-empty { color: var(--color-text-maxcontrast, #767676); font-weight: 500; }
 #fundus .fx-doctype-tap { cursor: pointer; }
 #fundus .fx-doctype-tap:hover { text-decoration: underline; }
