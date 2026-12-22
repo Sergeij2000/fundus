@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.0.1 — 2026-12-22
+- 360° photos and videos (.insp, .insv): the ⓘ button with the photo details is back. It was missing since they open in the 360° viewer (1.2.7.76).
+
 ## 1.3.0.0 — 2026-12-22
 <!-- sums up -->
 **New**

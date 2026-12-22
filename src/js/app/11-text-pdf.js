@@ -930,7 +930,8 @@
 	 */
 	const exif = { open: false, seq: 0 };
 	function exifShow(h, mode, seq) {
-		const can = (mode === 'image' || mode === 'video') && h.fileId > 0;
+		// also over the 360° viewer (1.3.0.1, Jo: gone for .insp and .insv since 1.2.7.76)
+		const can = (mode === 'image' || mode === 'video' || mode === '360') && h.fileId > 0;
 		$('fa-viewer-info').hidden = !can;
 		if (!can) {
 			exifToggle(false, true);
