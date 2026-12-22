@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.100 — 2026-12-21
+- Two things at the same moment never end a run any more (Jo, after occ fundus:stills had met the background job). Checked with real processes against MariaDB: file indexer, a second indexer, mail run, notes being saved, scan and the user filing, all at once. Where the database refuses a step because of a collision (deadlock, "Duplicate entry"), exactly that step is done again; before, occ fundus:index, occ fundus:mail and saving a filing could break off.
+- occ fundus:mail and the background job never read mails at the same time any more (the mark for that ran out after 15 minutes); the command waits for the background job and says so.
+- Mails that such a collision had left marked as read by Fundus but not findable are fetched again once.
+- occ fundus:index waits with the word lists too while the background job is at work.
+
 ## 1.2.7.99 — 2026-12-21
 - occ fundus:stills broke off with "Duplicate entry … fundus_still.PRIMARY" (Jo): a background run that had begun before the command worked through the same videos. Now only one at a time makes stills: the command tells a background run to stop after its video, waits for that and goes on alone; a second command in another window is refused with a reason.
 - A video noted twice in the same moment, or a picture that cannot be stored just now, no longer ends the run.

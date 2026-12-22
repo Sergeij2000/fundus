@@ -91,7 +91,11 @@ class TidyPictures extends Command {
 				$bytes += (int)$f->getSize();
 				$output->writeln(($delete ? 'deleted: ' : 'unused:  ') . '/' . $rel . '/' . $f->getName());
 				if ($delete) {
-					$f->delete();
+					try {
+						$f->delete();
+					} catch (\OCP\Files\NotFoundException $e) {
+						// deleted by someone else meanwhile
+					}
 				}
 			}
 			if ($delete && $left === 0) {

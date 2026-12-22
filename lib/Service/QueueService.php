@@ -62,13 +62,13 @@ class QueueService {
 		if ($there) {
 			return;
 		}
-		$this->db->insertIgnoreConflict('fundus_queue', [
+		DbBusy::retry($this->db, fn () => $this->db->insertIgnoreConflict('fundus_queue', [
 			'user_id' => $uid,
 			'file_id' => $fileId,
 			'attempts' => 0,
 			'created' => time(),
 			'origin' => substr($this->origin, 0, 32),
-		]);
+		]));
 	}
 
 	/**
@@ -150,11 +150,13 @@ class QueueService {
 
 	/** Marks an attempt before work starts, so a crash cannot loop forever. */
 	public function markAttempt(int $id): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->update('fundus_queue')
-			->set('attempts', $qb->createFunction('attempts + 1'))
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		DbBusy::retry($this->db, function () use ($id) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_queue')
+				->set('attempts', $qb->createFunction('attempts + 1'))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+		});
 	}
 
 	/**
@@ -167,21 +169,25 @@ class QueueService {
 		if ($ids === []) {
 			return;
 		}
-		$qb = $this->db->getQueryBuilder();
-		$qb->update('fundus_queue')
-			->set('attempts', $qb->createFunction('attempts ' . ($delta >= 0 ? '+ ' : '- ') . abs($delta)))
-			->where($qb->expr()->in('id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))
-			->executeStatement();
+		DbBusy::retry($this->db, function () use ($ids, $delta) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_queue')
+				->set('attempts', $qb->createFunction('attempts ' . ($delta >= 0 ? '+ ' : '- ') . abs($delta)))
+				->where($qb->expr()->in('id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))
+				->executeStatement();
+		});
 	}
 
 	/** Name recorded: the entry waits for its content to be read. */
 	public function toContentStage(int $id): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->update('fundus_queue')
-			->set('stage', $qb->createNamedParameter(self::STAGE_CONTENT, IQueryBuilder::PARAM_INT))
-			->set('attempts', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		DbBusy::retry($this->db, function () use ($id) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_queue')
+				->set('stage', $qb->createNamedParameter(self::STAGE_CONTENT, IQueryBuilder::PARAM_INT))
+				->set('attempts', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+		});
 	}
 
 	/** @param int[] $fileIds */
@@ -197,30 +203,36 @@ class QueueService {
 	/** @param int[] $ids */
 	public function removeMany(array $ids): void {
 		foreach (array_chunk($ids, 500) as $chunk) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete('fundus_queue')
-				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
-				->executeStatement();
+			DbBusy::retry($this->db, function () use ($chunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->delete('fundus_queue')
+					->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			});
 		}
 	}
 
 	/** @param int[] $ids */
 	public function toContentStageMany(array $ids): void {
 		foreach (array_chunk($ids, 500) as $chunk) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->update('fundus_queue')
-				->set('stage', $qb->createNamedParameter(self::STAGE_CONTENT, IQueryBuilder::PARAM_INT))
-				->set('attempts', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
-				->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
-				->executeStatement();
+			DbBusy::retry($this->db, function () use ($chunk) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->update('fundus_queue')
+					->set('stage', $qb->createNamedParameter(self::STAGE_CONTENT, IQueryBuilder::PARAM_INT))
+					->set('attempts', $qb->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+					->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+					->executeStatement();
+			});
 		}
 	}
 
 	public function remove(int $id): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete('fundus_queue')
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		DbBusy::retry($this->db, function () use ($id) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete('fundus_queue')
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+		});
 	}
 
 	/**
@@ -415,7 +427,7 @@ class QueueService {
 			$params[] = time() + self::FUTURE_SLACK;
 		}
 		try {
-			return (int)$this->db->executeStatement($sql, $params);
+			return (int)DbBusy::retry($this->db, fn () => $this->db->executeStatement($sql, $params));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: bulk queueing failed, queueing row by row', ['exception' => $e]);
 		}

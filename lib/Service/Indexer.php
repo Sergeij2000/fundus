@@ -80,7 +80,22 @@ class Indexer {
 
 	/** Word lists for "best match" (1.1.0.50) for entries read before: see IndexStore::fillWordLists(). */
 	public function fillWordLists(float $deadline): ?int {
-		return $this->store->fillWordLists($deadline);
+		// one worker writes to the index at a time, as with the steps below (1.2.7.100): -1 while another one works
+		$this->workerBusy = false;
+		if ($this->config->getAppValue('fundus', 'words_filled', '') === '1') {
+			return null;
+		}
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			return $this->store->fillWordLists($deadline);
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
 	}
 
 	/** Lock key: only one worker (cron, occ or browser) reads files at a time. */
@@ -121,6 +136,9 @@ class Indexer {
 
 	/** Seconds spent waiting for commits (shown by occ fundus:index). */
 	public float $commitSeconds = 0.0;
+	/** Collisions with other processes in a row, see DbBusy; more than this many are taken for a real error. */
+	private const MAX_COLLISIONS = 8;
+	private int $collisions = 0;
 	public int $doneNames = 0;
 	public int $doneContent = 0;
 
@@ -227,9 +245,21 @@ class Indexer {
 				$tc = microtime(true);
 				$this->db->commit();
 				$this->commitSeconds += microtime(true) - $tc;
+				$this->collisions = 0;
 			} catch (\Throwable $e) {
-				$this->db->rollBack();
-				throw $e;
+				try {
+					$this->db->rollBack();
+				} catch (\Throwable $e2) {
+					// after a deadlock the database has done so itself
+				}
+				if (!DbBusy::is($e) || ++$this->collisions > self::MAX_COLLISIONS) {
+					throw $e;
+				}
+				// another process was in the way (a mail run, a note being saved): the same files once more, their
+				// attempt not counted (1.2.7.100) – before, the whole run ended there
+				$this->queue->markAttempts($ids, -1);
+				$done -= count($handled);
+				DbBusy::pause($this->collisions);
 			}
 		}
 		$this->config->setAppValue('fundus', 'last_run', (string)time());
@@ -529,6 +559,9 @@ class Indexer {
 			$this->queue->remove($item['id']);
 			return $result;
 		} catch (\Throwable $e) {
+			if ($attemptCounted && $this->collisions < self::MAX_COLLISIONS && $this->db->inTransaction() && DbBusy::is($e)) {
+				throw $e;   // the database gave up the batch's transaction: work() does the batch again
+			}
 			$this->logger->warning('Fundus: indexing file ' . $fileId . ' failed', ['exception' => $e]);
 			return 'error';
 		}
@@ -1607,7 +1640,7 @@ class Indexer {
 		if ($this->db->inTransaction()) {
 			$this->db->rollBack();
 		}
-		if (stripos($e->getMessage(), 'deadlock') === false && stripos($e->getMessage(), 'lock wait timeout') === false) {
+		if (!DbBusy::is($e)) {
 			throw $e;
 		}
 		$this->logger->info('Fundus: index step stopped by a deadlock, done again next time');

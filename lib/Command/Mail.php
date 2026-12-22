@@ -36,7 +36,20 @@ class Mail extends Command {
 		$min = (float)$input->getOption('minutes');
 		if ($min > 0) {
 			$t = microtime(true);
-			$n = $this->mail->run($t + $min * 60, $uid !== null ? (string)$uid : null);
+			// the background job may be reading mails right now: wait for it, then go on (1.2.7.100)
+			for ($until = time() + 600, $said = false; ($n = $this->mail->run(microtime(true) + $min * 60, $uid !== null ? (string)$uid : null)) < 0; sleep(5)) {
+				if (time() >= $until) {
+					$output->writeln('<error>Another run is reading mails already (occ fundus:mail in another window?) – let it finish, or stop it first.</error>');
+					return 1;
+				}
+				if (!$said) {
+					$output->writeln('The background job is reading mails right now – waiting until it is done …');
+					$said = true;
+				}
+			}
+			if ($this->mail->lostFound > 0) {
+				$output->writeln(sprintf('%d mails counted as indexed but were not in the index – they are read again.', $this->mail->lostFound));
+			}
 			$output->writeln(sprintf('Indexed %d mails in %d s.', $n, (int)(microtime(true) - $t)));
 		}
 		foreach ($this->mail->allAccounts($uid !== null ? (string)$uid : null) as $a) {

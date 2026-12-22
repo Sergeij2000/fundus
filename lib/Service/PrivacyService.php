@@ -291,7 +291,7 @@ class PrivacyService {
 		}
 		$this->db->executeStatement('DELETE FROM *PREFIX*fundus_private WHERE owner = ? AND file_id = ?', [$uid, $fileId]);
 		if ($on) {
-			$this->db->executeStatement('INSERT INTO *PREFIX*fundus_private (owner, file_id) VALUES (?, ?)', [$uid, $fileId]);
+			$this->db->insertIgnoreConflict('fundus_private', ['owner' => $uid, 'file_id' => $fileId]);   // twice in the same moment: once is enough
 		}
 		unset($this->marks[$uid]);
 		return $on;

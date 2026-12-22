@@ -2879,12 +2879,7 @@ class BinderService {
 
 	private function mark(string $uid, int $id, int $binder, int $mode): void {
 		unset($this->setsOf[$uid]);   // by hand: worked out anew
-		$qb = $this->db->getQueryBuilder();
-		$qb->insert('fundus_binder_doc')->values([
-			'binder_id' => $qb->createNamedParameter($binder, IQueryBuilder::PARAM_INT),
-			'file_id' => $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT),
-			'uid' => $qb->createNamedParameter($uid),
-			'mode' => $qb->createNamedParameter($mode, IQueryBuilder::PARAM_INT),
-		])->executeStatement();
+		// there already: filed in two windows in the same moment (1.2.7.100)
+		$this->db->insertIgnoreConflict('fundus_binder_doc', ['binder_id' => $binder, 'file_id' => $id, 'uid' => $uid, 'mode' => $mode]);
 	}
 }

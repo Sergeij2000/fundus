@@ -41,7 +41,15 @@ class Index extends Command {
 		// word lists for "best match" (1.1.0.50) for what was read before: made here at once
 		$wl = 0;
 		$wlStart = microtime(true);
-		while (($n = $this->indexer->fillWordLists(microtime(true) + 30)) !== null && $n > 0) {
+		while (($n = $this->indexer->fillWordLists(microtime(true) + 30)) !== null && ($n > 0 || $this->indexer->workerBusy)) {
+			if ($this->indexer->workerBusy) {   // the background job is at it: wait, do not collide (1.2.7.100)
+				$output->writeln('    waiting – the background job is busy; going on when it pauses …');
+				sleep(15);
+				if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+					break;
+				}
+				continue;
+			}
 			$wl += $n;
 			$output->writeln(sprintf('  word lists made: %d', $wl));
 			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {

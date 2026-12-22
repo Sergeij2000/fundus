@@ -347,8 +347,64 @@ class MailService {
 		}
 	}
 
+	/*
+	 * One run at a time, the background job or occ fundus:mail (1.2.7.100). Before, a mark with a time in the settings:
+	 * it ran out after 15 minutes – occ fundus:mail with more minutes was then joined by the background job, both
+	 * reading the same mails –, a cron process could have the old value in its memory, and after Ctrl+C no mail was
+	 * read for up to 15 minutes. The database's own lock goes with the process that holds it.
+	 */
+	private ?WorkerLock $lock = null;
+
+	/**
+	 * Mails that count as indexed but have no entry in the index (1.2.7.100): until then a collision with the file
+	 * indexer could leave such ones – they were never read again and not to be found. Forgotten once here: this run and
+	 * the next ones fetch them anew, as far as they are still on the mail server.
+	 */
+	private function lostMailsOnce(): void {
+		if ($this->config->getAppValue('fundus', 'mail_lost_fix', '') === '1') {
+			return;
+		}
+		try {
+			$r = $this->db->executeQuery('SELECT m.id FROM *PREFIX*fundus_mail m LEFT JOIN *PREFIX*fundus_docs d ON d.file_id = m.id + ' . self::BASE
+				. ' WHERE d.file_id IS NULL');
+			$lost = [];
+			while (($id = $r->fetchOne()) !== false) {
+				$lost[] = (int)$id;
+			}
+			$r->closeCursor();
+			foreach (array_chunk($lost, 500) as $chunk) {
+				DbBusy::retry($this->db, function () use ($chunk) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete('fundus_mail')->where($qb->expr()->in('id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+				});
+			}
+			$this->config->setAppValue('fundus', 'mail_lost_fix', '1');
+			$this->logger->info('Fundus mail: ' . count($lost) . ' mails without an index entry are read again', ['app' => 'fundus']);
+			$this->lostFound = count($lost);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus mail: looking for lost mails: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+	}
+
+	/** How many such mails this run found (occ fundus:mail tells it). */
+	public int $lostFound = 0;
+
+	/** @return int how many mails were indexed; -1 when another run is at it */
 	public function run(float $deadline, ?string $onlyUid = null): int {
+		$this->lock ??= (new WorkerLock($this->db, $this->config))->named('mail');
+		if (!$this->lock->claim()) {
+			return -1;
+		}
+		try {
+			return $this->runNow($deadline, $onlyUid);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	private function runNow(float $deadline, ?string $onlyUid): int {
 		$this->markAttachments();
+		$this->lostMailsOnce();
 		$this->titleRepair();
 		if (!$this->allowed()) {
 			$this->purgeIndex();   // switched off: no mails left in the index (1.1.5.1), cheap when there are none
@@ -361,30 +417,20 @@ class MailService {
 		if ($guard->critical()) {
 			return 0;
 		}
-		// one run at a time (cron and occ could meet)
-		$lock = (int)$this->config->getAppValue('fundus', 'mail_lock', '0');
-		if ($lock > time() - 900) {
-			return 0;
-		}
-		$this->config->setAppValue('fundus', 'mail_lock', (string)time());
 		$n = 0;
+		foreach ($this->rows($onlyUid) as $a) {
+			// every account at least for its deletions (1.1.1.139) – a little past the time, they are quick
+			if ((int)$a['enabled'] !== 1 || microtime(true) > $deadline + 60) {
+				continue;
+			}
+			$n += $this->syncAccount($a, $deadline);
+		}
+		// the PDFs attached to mails indexed before (1.2.6.46): with the time left
 		try {
-			foreach ($this->rows($onlyUid) as $a) {
-				// every account at least for its deletions (1.1.1.139) – a little past the time, they are quick
-				if ((int)$a['enabled'] !== 1 || microtime(true) > $deadline + 60) {
-					continue;
-				}
-				$n += $this->syncAccount($a, $deadline);
-			}
-			// the PDFs attached to mails indexed before (1.2.6.46): with the time left
-			try {
-				$n += $this->attachmentBackfill($deadline);
-			} catch (\Throwable $e) {
-				$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . get_class($e) . ': ' . $e->getMessage());
-				$this->logger->warning('Fundus mail: attachments: ' . $e->getMessage(), ['app' => 'fundus', 'exception' => $e]);
-			}
-		} finally {
-			$this->config->setAppValue('fundus', 'mail_lock', '0');
+			$n += $this->attachmentBackfill($deadline);
+		} catch (\Throwable $e) {
+			$this->config->setAppValue('fundus', 'mail_att_error', date('c') . ' ' . get_class($e) . ': ' . $e->getMessage());
+			$this->logger->warning('Fundus mail: attachments: ' . $e->getMessage(), ['app' => 'fundus', 'exception' => $e]);
 		}
 		return $n;
 	}
@@ -762,7 +808,11 @@ class MailService {
 	private function indexBatch(ImapClient $c, string $uid, int $boxId, string $path, array $uids, array $unseen = []): int {
 		$metas = $c->fetchMeta($uids);
 		$n = 0;
+		if (!$this->boxThere($boxId)) {
+			return 0;   // the account was removed while this run reads it: none of its mails back into the index
+		}
 		foreach ($uids as $u) {
+			$this->lock?->renew();
 			$m = $metas[$u] ?? null;
 			if ($m === null) {
 				continue;   // deleted meanwhile
@@ -792,34 +842,62 @@ class MailService {
 			}
 			$subject = $env['subject'] !== '' ? $env['subject'] : '–';
 			$attText = $this->attachmentText($c, (int)$u, $parts['attachments']);
-			$qb = $this->db->getQueryBuilder();
-			$qb->insert('fundus_mail')->values([
-				'box_id' => $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT),
-				'uid' => $qb->createNamedParameter($u, IQueryBuilder::PARAM_INT),
-				'seen' => $qb->createNamedParameter(isset($unseen[$u]) ? 0 : 1, IQueryBuilder::PARAM_INT),
-			]);
-			try {
-				$qb->executeStatement();
-			} catch (\OCP\DB\Exception $e) {
-				continue;   // already there (a second run at the same time)
-			}
-			$rowId = (int)$qb->getLastInsertId();
-			$fileId = self::BASE + $rowId;
 			// "/<account>/<folder>/<uid>": the folder is its "directory", the uid keeps each mail apart
 			// (the lists mark "opened last" by path)
 			$docPath = $path . '/' . $u;
 			$text = TextExtractor::stripBlobs($text);   // encoded data: no words in it (1.2.6.18, as for files)
 			$weights = $this->indexer->buildWeights($subject . '.', $docPath, ['title' => $subject, 'tags' => [], 'text' => $text . $attText, 'meta' => $meta]);
-			$this->store->saveDoc([
-				'file_id' => $fileId, 'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
+			$doc = [
+				'owner' => $uid, 'path' => $docPath, 'name' => $subject, 'mimetype' => self::MIME,
 				'size' => $m['size'], 'mtime' => $m['internal'] ?: ($env['date'] ?: time()), 'title' => $subject, 'tags' => '',   // arrival first (1.1.2.83)
 				'content' => trim($text . "\n\n" . $meta) . $attText, 'status' => IndexStore::STATUS_OK, 'schema_ver' => 0,
 				// thumb 'att': the mail has attachments – the list shows a paper clip (1.1.1.127)
 				'kind' => self::KIND, 'thumb' => $names !== [] ? self::ATT : null, 'note' => mb_substr($env['from'][0]['name'] ?? '' ?: ($env['from'][0]['mail'] ?? ''), 0, 255, 'UTF-8'),
-			], $weights);
-			$n++;
+			];
+			$n += $this->saveMail($boxId, (int)$u, isset($unseen[$u]) ? 0 : 1, $doc, $weights) ? 1 : 0;
 		}
 		return $n;
+	}
+
+	private function boxThere(int $boxId): bool {
+		$r = $this->db->executeQuery('SELECT 1 FROM *PREFIX*fundus_mail_box WHERE id = ?', [$boxId]);
+		$there = $r->fetchOne() !== false;
+		$r->closeCursor();
+		return $there;
+	}
+
+	/**
+	 * A mail and its index entry together (1.2.7.100): before, a collision with the file indexer between the two left a
+	 * mail that counted as indexed but was not to be found. Again when another process was in the way.
+	 * @return bool false when it is there already
+	 */
+	private function saveMail(int $boxId, int $uid, int $seen, array $doc, array $weights): bool {
+		return DbBusy::retry($this->db, function () use ($boxId, $uid, $seen, $doc, $weights) {
+			$this->db->beginTransaction();
+			try {
+				$r = $this->db->executeQuery('SELECT 1 FROM *PREFIX*fundus_mail WHERE box_id = ? AND uid = ?', [$boxId, $uid]);
+				$there = $r->fetchOne() !== false;
+				$r->closeCursor();
+				if (!$there) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->insert('fundus_mail')->values([
+						'box_id' => $qb->createNamedParameter($boxId, IQueryBuilder::PARAM_INT),
+						'uid' => $qb->createNamedParameter($uid, IQueryBuilder::PARAM_INT),
+						'seen' => $qb->createNamedParameter($seen, IQueryBuilder::PARAM_INT),
+					])->executeStatement();
+					$this->store->saveDoc(['file_id' => self::BASE + (int)$qb->getLastInsertId()] + $doc, $weights);
+				}
+				$this->db->commit();
+				return !$there;
+			} catch (\Throwable $e) {
+				try {
+					$this->db->rollBack();
+				} catch (\Throwable $e2) {
+					// after a deadlock the database has done so itself
+				}
+				throw $e;
+			}
+		});
 	}
 
 	/**
@@ -989,6 +1067,7 @@ class MailService {
 							$this->attStop = true;
 							return $n;
 						}
+						$this->lock?->renew();
 						$m = $metas[$u] ?? null;
 						$att = $m === null ? '' : $this->attachmentText($c, $u, ImapClient::textParts(ImapClient::leaves($m['structure']))['attachments']);
 						if ($att !== '') {

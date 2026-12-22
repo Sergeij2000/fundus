@@ -73,6 +73,20 @@ class IndexStore {
 	public array $timing = ['terms' => 0.0, 'delete' => 0.0, 'doc' => 0.0, 'postings' => 0.0, 'commit' => 0.0];
 
 	public function saveDoc(array $doc, array $weights): void {
+		// a note is also read right after it was saved, beside the worker: both may write the same entry (1.2.7.100)
+		DbBusy::retry($this->db, fn () => $this->saveDocOnce($doc, $weights));
+	}
+
+	/** Takes a transaction back; after a deadlock the database has done so already – the first error is the one to tell. */
+	private function undo(): void {
+		try {
+			$this->db->rollBack();
+		} catch (\Throwable $e) {
+			// gone already
+		}
+	}
+
+	private function saveDocOnce(array $doc, array $weights): void {
 		$fileId = (int)$doc['file_id'];
 		$t = microtime(true);
 		$termIds = $this->termIds(array_keys($weights));
@@ -143,7 +157,7 @@ class IndexStore {
 			$this->markChanged();
 		} catch (\Throwable $e) {
 			if ($own) {
-				$this->db->rollBack();
+				$this->undo();
 			}
 			throw $e;
 		}
@@ -160,10 +174,12 @@ class IndexStore {
 		}
 		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
 			foreach (['fundus_post', 'fundus_docs'] as $table) {
-				$qb = $this->db->getQueryBuilder();
-				$qb->delete($table)
-					->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
-					->executeStatement();
+				DbBusy::retry($this->db, function () use ($table, $chunk) {
+					$qb = $this->db->getQueryBuilder();
+					$qb->delete($table)
+						->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+						->executeStatement();
+				});
 			}
 			try {   // type and sender (1.2.6.37) – a leftover row would do no harm
 				$qb = $this->db->getQueryBuilder();
@@ -241,10 +257,12 @@ class IndexStore {
 	}
 
 	private function deleteRows(string $table, int $fileId): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($table)
-			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		DbBusy::retry($this->db, function () use ($table, $fileId) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->delete($table)
+				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
+				->executeStatement();
+		});
 	}
 
 	/**
@@ -348,9 +366,12 @@ class IndexStore {
 	 * @param array<int,array<string,int>> $weights file_id => stem => weight
 	 */
 	public function saveNameDocs(array $docs, array $weights): void {
-		if ($docs === []) {
-			return;
+		if ($docs !== []) {
+			DbBusy::retry($this->db, fn () => $this->saveNameDocsOnce($docs, $weights));
 		}
+	}
+
+	private function saveNameDocsOnce(array $docs, array $weights): void {
 		$allStems = [];
 		foreach ($weights as $w) {
 			foreach ($w as $stem => $x) {
@@ -404,7 +425,7 @@ class IndexStore {
 			}
 		} catch (\Throwable $e) {
 			if ($own) {
-				$this->db->rollBack();
+				$this->undo();
 			}
 			throw $e;
 		}
@@ -1601,7 +1622,7 @@ class IndexStore {
 		}
 	}
 
-	public function saveClass(int $fileId, array $cls): string {
+	public function saveClass(int $fileId, array $cls, bool $again = false): string {
 		$cls = [(string)($cls[0] ?? ''), (string)($cls[1] ?? ''), (string)($cls[2] ?? ''), (string)($cls[3] ?? '')];
 		try {
 			$row = $this->classRow($fileId);
@@ -1609,13 +1630,10 @@ class IndexStore {
 				if ($cls[0] === '' && $cls[1] === '' && $cls[2] === '' && $cls[3] === '') {
 					return '';
 				}
-				$qb = $this->db->getQueryBuilder();
-				$qb->insert('fundus_class')->values([
-					'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
-					'doctype' => $qb->createNamedParameter($cls[0]),
-					'sender' => $qb->createNamedParameter($cls[1]),
-					'area' => $qb->createNamedParameter(''),   // areas gone (1.2.7.4)
-				])->executeStatement();
+				// area: areas gone (1.2.7.4)
+				if ($this->db->insertIgnoreConflict('fundus_class', ['file_id' => $fileId, 'doctype' => $cls[0], 'sender' => $cls[1], 'area' => '']) === 0 && !$again) {
+					return $this->saveClass($fileId, $cls, true);   // set by the user in this very moment: that stays (1.2.7.100)
+				}
 				if ($cls[3] !== '') {
 					$this->saveSubject($fileId, $cls[3]);   // apart: before the update ran there is no column for it
 				}
@@ -1645,6 +1663,9 @@ class IndexStore {
 			}
 			return (string)$row['tags'];
 		} catch (\Throwable $e) {
+			if (DbBusy::is($e)) {
+				throw $e;   // a collision: the entry is saved again as a whole
+			}
 			return '';   // the table not there yet (before the update ran)
 		}
 	}
@@ -1684,13 +1705,9 @@ class IndexStore {
 		$bit = ['doctype' => self::HAND_TYPE, 'sender' => self::HAND_SENDER, 'area' => self::HAND_AREA, 'subject' => self::HAND_SUBJECT];
 		$row = $this->classRow($fileId);
 		if ($row === null) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->insert('fundus_class')->values([
-				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
-				'doctype' => $qb->createNamedParameter((string)($auto['doctype'] ?? '')),
-				'sender' => $qb->createNamedParameter((string)($auto['sender'] ?? '')),
-				'area' => $qb->createNamedParameter((string)($auto['area'] ?? '')),
-			])->executeStatement();
+			// there already when the worker recognised it in this very moment: the update below sets the user's value
+			$this->db->insertIgnoreConflict('fundus_class', ['file_id' => $fileId, 'doctype' => (string)($auto['doctype'] ?? ''),
+				'sender' => (string)($auto['sender'] ?? ''), 'area' => (string)($auto['area'] ?? '')]);
 			$row = ['manual' => 0];
 		}
 		$hand = (int)$row['manual'];

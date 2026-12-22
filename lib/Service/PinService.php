@@ -74,12 +74,8 @@ class PinService {
 			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		if ($on) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->insert('fundus_pins')->values([
-				'uid' => $qb->createNamedParameter($uid),
-				'file_id' => $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT),
-				'pinned_at' => $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT),
-			])->executeStatement();
+			// there already: another window or a second tap in the same moment (1.2.7.100)
+			$this->db->insertIgnoreConflict('fundus_pins', ['uid' => $uid, 'file_id' => $fileId, 'pinned_at' => time()]);
 		}
 		unset($this->cache[$uid]);
 		$this->store->markChanged();   // open lists (other windows, devices) show the pin
