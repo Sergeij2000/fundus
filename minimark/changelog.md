@@ -2,6 +2,14 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (15)
+
+Fixed (1.4.4.14): a save while another was still writing was dropped, and the first then marked the later text as saved. Now a save that comes during writing is done right after, with the text as it is then – never two writes of one file at once. A file is marked saved only if its text is still the one written; a failed write keeps the save waiting behind it. Only while the question „changed outside“ is open does a further save do nothing.
+
+## 1.4.4 (14)
+
+The last two browser dialogs are MiniMark's own now: the question when a file was changed outside (also embedded in Fundus) and the question when closing a tab with unsaved changes. While the first is open a second save does nothing; „Cancel“ writes nothing and the text stays changed. The tab closes only after the answer. The browser's own warning when leaving the page with unsaved text stays (browsers allow no other there).
+
 ## 1.4.4 (13)
 
 Mermaid diagrams: a code block with the language mermaid is drawn as its diagram (light and dark design); a click opens its text for editing, a faulty diagram shows its error. The file keeps the plain code block. Print, PDF, HTML and Word get the diagram as a picture. Mermaid (MIT) is bundled and loaded only for documents that contain a diagram. Desktop app: Electron 45.8.2.

@@ -1322,7 +1322,7 @@ body.lbbusy #toolbar{pointer-events:none}
 #tplDlg #tplRows .empty{color:#888;font-size:13.5px;padding:6px 0}
 #askDlg label,#colDlg label{display:block;margin:0 0 6px;font-size:13px;font-weight:600;color:#555}
 #askDlg input,#colDlg input{box-sizing:border-box;width:100%;font:inherit;font-size:14px;padding:7px 10px;border:1px solid #d6d3ce;border-radius:7px;background:#fff;color:#1d1d1f}
-#askDlg #askMsg,#colDlg #askMsg{margin:0;font-size:14px;line-height:1.45;color:#1d1d1f;overflow-wrap:break-word}
+#askDlg #askMsg,#colDlg #askMsg{margin:0;font-size:14px;line-height:1.45;color:#1d1d1f;overflow-wrap:break-word;white-space:pre-line}
 #askDlg #askMsg b,#colDlg #askMsg b{display:block;margin-top:6px;word-break:break-all;font-weight:600;color:#2d6be0}
 #askDlg .asktbl,#colDlg .asktbl{display:grid;grid-template-columns:max-content 90px;justify-content:start;gap:10px 14px;align-items:center;margin-bottom:4px}   /* Tabelle einfügen (1.3.5.15) */
 #askDlg .asktbl[hidden],#colDlg .asktbl[hidden]{display:none} #askDlg .asktbl label,#colDlg .asktbl label{margin:0}
@@ -2230,7 +2230,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.13";
+const VERSION = "1.4.4.15";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -2650,7 +2650,7 @@ de:{
   tpSize:'{0} Zeilen × {1} Spalten', codeNoExport:'Code-Dateien lassen sich drucken und als PDF sichern – Word, HTML und E-Book gibt es nur für Markdown-Dokumente.', codeOnlyText:'Code-Dateien bleiben in der Textansicht.', tblDlgTitle:'Tabelle einfügen', tblCols:'Spalten', tblRows:'Zeilen', tblDlgHint:'Die erste Zeile ist die Kopfzeile.', tblDlgOk:'Einfügen', tpHint:'Größe wählen – 1. Zeile ist Kopfzeile', embedded:'Eingebettet: {0} MB',
   replaced1:'1 Treffer ersetzt', replacedN:'{0} Treffer ersetzt',
   openFail:'Öffnen fehlgeschlagen: {0}', suNew:'Willkommen bei MiniMark {0}', suUpd:'MiniMark {0} – Arbeitsweise wählen', suIntro:'MiniMark kann auf zwei Arten arbeiten. Wähle, was zu dir passt – du kannst es jederzeit in den Einstellungen ändern.', suStdT:'Standard-Markdown', suStdD:'Nur was jedes Markdown-Programm versteht: Überschriften, fett und kursiv, Listen, Tabellen, Bilder, Links, Formeln, Fußnoten. Deine Dateien sehen in GitHub, Obsidian oder VS Code genauso aus wie hier.', suExtT:'Erweitertes MD', suExtD:'Zusätzlich Schrift, Größe und Farben, Ausrichtung und Einzüge, Tabellenrahmen und -farben, zweispaltige Abschnitte, frei platzierte Bilder sowie Seitenformat, Kopf- und Fußzeile für Druck und PDF. Andere Programme zeigen diese Gestaltung nur teilweise.', suAsk:'Hinweis zeigen, wenn ein Dokument dadurch kein Standard-Markdown mehr ist', suOk:'Übernehmen', pdfImp:'PDF-Dokument …', pdfWait:'PDF-Dokument wird umgewandelt …', pdfDone:'„{0}“ importiert – noch nicht gesichert.', impDoneNote:'„{0}“ importiert.', pdfScans:'{0} Seite(n) ohne Text (gescannt) als Bild übernommen.', pdfOcr:'{0} gescannte Seite(n) mit Texterkennung: Seitenbild und erkannter Text übernommen.', pdfTooBig:'PDF zu groß zum Umwandeln: {0} Seiten (höchstens {1}).', pdfImgLeft:'{0} Bild(er) weggelassen – das Dokument wäre sonst zu groß geworden.', pdfOcrText:'Erkannter Text (Seite {0})', pdfImgs:'{0} Bild(er) übernommen.', pdfTbls:'{0} Tabelle(n) erkannt.', pdfFail:'PDF-Import fehlgeschlagen: {0}', pdfPage:'Seite {0}', aiAtt:'Datei anhängen (Word, PDF, Markdown, Text, Bild) – oder hierher ziehen', aiAttDrop:'Dateien hier ablegen – sie gehen mit dem nächsten Auftrag an die KI', aiAttBad:'„{0}“: keine Text-, Word-, PDF- oder Bilddatei – wird nicht unterstützt.', aiAttFail:'„{0}“ ließ sich nicht lesen: {1}', aiAttWait:'„{0}“ wird gelesen …', aiAttRm:'Anhang entfernen', aiAttCut:'„{0}“ ist sehr lang – nur der Anfang ging mit.', aiAttPdfTxt:'„{0}“: als Text gelesen (PDF zu groß für die KI).', apRefAtt:'Anhänge', aiKeysHd:'Tasten ({0})', aiKeysFoldTip:'Tasten ein-/ausklappen', cmpGoTip:'Doppelklick: im Editor zu dieser Zeile', aiAttPages:'{0} S.', docxImp:'Word-Dokument importieren …', htmlImp:'HTML-Datei …', texImp:'LaTeX-Datei …', texFail:'LaTeX-Import fehlgeschlagen: {0}', texFiles:'Nicht mitgelesen (eigene Dateien): {0}.', texImgs:'{0} Bild(er) konnten nicht eingebettet werden – sie stehen als Verweis auf die Bilddatei im Text.', texLost:'Ohne Formatierung übernommen: {0}.', htmlFail:'HTML-Import fehlgeschlagen: {0}', htmlImgLost:'{0} Bild(er) neben der HTML-Datei konnten hier nicht gelesen werden und fehlen.', docxWait:'Word-Dokument wird umgewandelt …', docxDone:'„{0}“ importiert – noch nicht gesichert.', docxShapes:'Zeichnungen (Linien, Pfeile, Formen) wurden nicht übernommen, nur ihre Textfelder.', docxHfImg:'Kopf-/Fußzeile: ein Bild wurde als Logo übernommen, {0} weitere(s) nicht (MiniMark hat nur ein Logo).', docxImgFmt:'Bilder im Format {0} werden nicht unterstützt.', docxSize:'Das Seitenformat ist kein Standardformat – A4 eingestellt.', docxFail:'Word-Import fehlgeschlagen: {0}', docxExp:'Als Word-Dokument exportieren …', htmlExp:'Als HTML-Datei exportieren …', epubExp:'Als E-Book (EPUB) exportieren …', xExpWait:'Wird erstellt …', xExpDone:'Exportiert: {0}', xExpFail:'Export fehlgeschlagen: {0}', xExpSrc:'Der Export geht nur in der Markup-Ansicht (M↓).', docxExpWait:'Word-Dokument wird erstellt …', docxExpDone:'Als Word-Dokument gesichert: {0}', docxExpFail:'Word-Export fehlgeschlagen: {0}', aiStall:'Keine Antwort von {0} seit {1} s – abgebrochen. Mit ↑ im Eingabefeld den Auftrag noch einmal holen und senden.', aiNoImg:'Mit Bildern kam keine Antwort – ohne Bilder noch einmal geschickt', aiEmptyCut:'Die Verbindung endete, bevor Text kam (empfangen: {0}).', aiNoImgLong:'Mit den Bildern lieferte die KI keinen Text (Längengrenze) – deshalb ohne Bilder geschickt', docxExpImg:'Einige Bilder ließen sich nicht laden – an ihrer Stelle steht die Bildbeschreibung.', docxExpSrc:'Word-Export geht nur in der Markup-Ansicht (M↓).', fmImport:'Importieren', fmExport:'Exportieren', saveFail:'Speichern fehlgeschlagen: {0}', loadFail:'Laden fehlgeschlagen: {0}', noWrite:'keine Schreibberechtigung',
-  overwriteQ:'„{0}“ wurde außerhalb des Editors geändert. Trotzdem überschreiben?', overwriteWhen:'Datei geändert: {0} – hier geladen bzw. zuletzt gesichert: {1}', savedToast:'Gespeichert: {0}', downloaded:'Heruntergeladen: {0}',
+  overwriteT:'Außerhalb geändert', overwriteGo:'Überschreiben', closeGo:'Schließen', overwriteQ:'„{0}“ wurde außerhalb des Editors geändert. Trotzdem überschreiben?', overwriteWhen:'Datei geändert: {0} – hier geladen bzw. zuletzt gesichert: {1}', savedToast:'Gespeichert: {0}', downloaded:'Heruntergeladen: {0}',
   notLoaded:'Diese Datei ist noch nicht geladen – erst „{0}“.', unsavedMsg:'Es gibt ungespeicherte Änderungen.',
   gateMissing:'„{0}“ wurde nicht gefunden – verschoben, umbenannt oder gelöscht.',
   gatePending:'„{0}“ wird frisch von der Festplatte geladen, damit keine veraltete Fassung erscheint. Chrome braucht dafür deine Freigabe.',
@@ -2777,7 +2777,7 @@ en:{
   tpSize:'{0} rows × {1} columns', codeNoExport:'Code files can be printed and saved as PDF – Word, HTML and e-book are only available for Markdown documents.', codeOnlyText:'Code files stay in the text view.', tblDlgTitle:'Insert Table', tblCols:'Columns', tblRows:'Rows', tblDlgHint:'The first row is the header row.', tblDlgOk:'Insert', tpHint:'Choose size – first row is the header', embedded:'Embedded: {0} MB',
   replaced1:'1 match replaced', replacedN:'{0} matches replaced',
   openFail:'Open failed: {0}', suNew:'Welcome to MiniMark {0}', suUpd:'MiniMark {0} – choose how to work', suIntro:'MiniMark can work in two ways. Choose what suits you – you can change it any time in the settings.', suStdT:'Standard Markdown', suStdD:'Only what every Markdown app understands: headings, bold and italic, lists, tables, images, links, formulas, footnotes. Your files look the same in GitHub, Obsidian or VS Code as they do here.', suExtT:'Extended MD', suExtD:'In addition font, size and colours, alignment and indents, table borders and colours, two-column sections, freely placed images as well as page size, header and footer for print and PDF. Other apps show this formatting only in part.', suAsk:'Show a notice when a document is no longer standard Markdown because of it', suOk:'Apply', pdfImp:'PDF Document …', pdfWait:'Converting PDF document …', pdfDone:'“{0}” imported – not saved yet.', impDoneNote:'“{0}” imported.', pdfScans:'{0} page(s) without text (scanned) taken over as images.', pdfOcr:'{0} scanned page(s) with text recognition: page picture and recognised text taken over.', pdfTooBig:'PDF too large to convert: {0} pages (at most {1}).', pdfImgLeft:'{0} picture(s) left out – the document would have become too large.', pdfOcrText:'Recognised text (page {0})', pdfImgs:'{0} image(s) taken over.', pdfTbls:'{0} table(s) found.', pdfFail:'PDF import failed: {0}', pdfPage:'Page {0}', aiAtt:'Attach a file (Word, PDF, Markdown, text, image) – or drag it here', aiAttDrop:'Drop files here – they go to the AI with the next request', aiAttBad:'“{0}”: not a text, Word, PDF or image file – not supported.', aiAttFail:'Could not read “{0}”: {1}', aiAttWait:'Reading “{0}” …', aiAttRm:'Remove attachment', aiAttCut:'“{0}” is very long – only the beginning was sent.', aiAttPdfTxt:'“{0}”: read as text (PDF too large for the AI).', apRefAtt:'Attachments', aiKeysHd:'Keys ({0})', aiKeysFoldTip:'Show/hide the keys', cmpGoTip:'Double-click: go to this line in the editor', aiAttPages:'{0} p.', docxImp:'Import Word document …', htmlImp:'HTML File …', texImp:'LaTeX File …', texFail:'LaTeX import failed: {0}', texFiles:'Not read (separate files): {0}.', texImgs:'{0} picture(s) could not be embedded – they stand in the text as a link to the picture file.', texLost:'Taken over without formatting: {0}.', htmlFail:'HTML import failed: {0}', htmlImgLost:'{0} picture(s) beside the HTML file could not be read here and are missing.', docxWait:'Converting Word document …', docxDone:'“{0}” imported – not saved yet.', docxShapes:'Drawings (lines, arrows, shapes) were not imported, only their text boxes.', docxHfImg:'Header/footer: one image was used as the logo, {0} more could not be imported (MiniMark has only one logo).', docxImgFmt:'Images in {0} format are not supported.', docxSize:'The page size is not a standard size – set to A4.', docxFail:'Word import failed: {0}', docxExp:'Export as Word document …', htmlExp:'Export as HTML file …', epubExp:'Export as e-book (EPUB) …', xExpWait:'Creating …', xExpDone:'Exported: {0}', xExpFail:'Export failed: {0}', xExpSrc:'Export only works in markup view (M↓).', docxExpWait:'Creating Word document …', docxExpDone:'Saved as Word document: {0}', docxExpFail:'Word export failed: {0}', aiStall:'No answer from {0} for {1} s – stopped. Press ↑ in the input field to get the request back and send it again.', aiNoImg:'No answer with the images – sent again without them', aiEmptyCut:'The connection ended before any text came (received: {0}).', aiNoImgLong:'With the images the AI wrote no text (length limit) – so they were left out', docxExpImg:'Some images could not be loaded – their description is shown instead.', docxExpSrc:'Word export only works in markup view (M↓).', fmImport:'Import', fmExport:'Export', saveFail:'Save failed: {0}', loadFail:'Loading failed: {0}', noWrite:'no write permission',
-  overwriteQ:'“{0}” was changed outside the editor. Overwrite anyway?', overwriteWhen:'File changed: {0} – loaded or last saved here: {1}', savedToast:'Saved: {0}', downloaded:'Downloaded: {0}',
+  overwriteT:'Changed outside', overwriteGo:'Overwrite', closeGo:'Close', overwriteQ:'“{0}” was changed outside the editor. Overwrite anyway?', overwriteWhen:'File changed: {0} – loaded or last saved here: {1}', savedToast:'Saved: {0}', downloaded:'Downloaded: {0}',
   notLoaded:'This file is not loaded yet – click “{0}” first.', unsavedMsg:'There are unsaved changes.',
   gateMissing:'“{0}” was not found – moved, renamed or deleted.',
   gatePending:'“{0}” is reloaded from disk so that no outdated version appears. Chrome needs your permission for this.',
@@ -7076,8 +7076,24 @@ $('#fileInput').addEventListener('change',async e=>{
   e.target.value='';
 });
 $('#docxInput').addEventListener('change',async e=>{ for(const f of [...e.target.files]) await docxImport(await f.arrayBuffer(),f.name); e.target.value=''; });
-async function writeTo(h){
-  const t=act;
+// Saving one file (1.4.4.15, Jo/Fundus: in 1.4.4.14 a save while another was still writing was dropped, and the first marked
+// the later text as saved). Per tab one write at a time: a save that comes while one is writing is kept and done once right
+// after, with the text as it is then – never two writes of one file at once, so the older text never lands last; the promise
+// of the first save also waits for the one done after it (Fundus' „Done“ waits for both). Only while the question „changed
+// outside“ is open does a further save do nothing. Marked as saved only if the text is still the one written – else it stays
+// changed, also in a tab no longer in front. A failed write keeps the save waiting behind it.
+let writeAsk=false;
+function writeTo(h){
+  const t=act; if(writeAsk||!t) return Promise.resolve();
+  if(t.writing){ t.wAgain=h; return t.writing; }
+  t.wAgain=h;
+  return t.writing=(async()=>{
+    try{ while(t.wAgain){ const hh=t.wAgain; t.wAgain=null; await writeOnce(t,hh); } }
+    finally{ t.writing=null; t.wAgain=null; }
+  })();
+}
+const tabText=t=>t===act?getMd():t.md;
+async function writeOnce(t,h){
   try{
     if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'&&(await h.requestPermission({mode:'readwrite'}))!=='granted') throw new Error(T('noWrite'));
     // changed outside? Only a newer time AND other content asks (1.4.4.10, Jo in Fundus: the question came though the file had not
@@ -7085,16 +7101,21 @@ async function writeTo(h){
     try{ const f=await h.getFile(); if(t.mtime&&f.lastModified>t.mtime){
       let same=false; try{ same=b64Fold(t.name,fileIn(await fileText(f)).md).text===t.saved; }catch{}
       const tm=v=>new Date(v).toLocaleString(LANG==='de'?'de-DE':'en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-      if(!same&&!confirm(T('overwriteQ',h.name)+'\n\n'+T('overwriteWhen',tm(f.lastModified),tm(t.mtime)))) return; } }catch{}
-    if(t.binRo||t.binMark&&!t.bin){ toast(T('binRoSave',t.name),7000); return; }
-    if(b64Lost(t,getMd())){ toast(T('b64Lost',t.name),8000); return; }   // a ⟦Base64 data⟧ mark without its data (04)   // a binary part that would not come back unchanged (04)
-    const text=getMd(), w=await h.createWritable(); await w.write(fileBytes(t,text)); await w.close();   // the file's own mark and line ends, a binary part behind (04)
+      // MiniMark's own dialog (1.4.4.14, also embedded in Fundus), not the browser's: „Cancel“ writes nothing, the text stays
+      // changed; while it is open a further save does nothing (writeAsk)
+      if(!same){ let ok; writeAsk=true; try{ ok=await askConfirm(T('overwriteT'),T('overwriteQ',h.name)+'\n\n'+T('overwriteWhen',tm(f.lastModified),tm(t.mtime)),'',T('overwriteGo')); } finally{ writeAsk=false; }
+        if(!ok){ t.wAgain=null; return; } } } }catch{}
+    if(t.binRo||t.binMark&&!t.bin){ toast(T('binRoSave',t.name),7000); return; }   // a binary part that would not come back unchanged (04)
+    const text=tabText(t);
+    if(b64Lost(t,text)){ toast(T('b64Lost',t.name),8000); return; }   // a ⟦Base64 data⟧ mark without its data (04)
+    const w=await h.createWritable(); await w.write(fileBytes(t,text)); await w.close();   // the file's own mark and line ends, a binary part behind (04)
     let mt=Date.now(); try{ mt=(await h.getFile()).lastModified; }catch{}
     // dl: downloaded (04 DownloadHandle) – no file to keep
     Object.assign(t,{handle:h.dl?null:h,name:h.name,saved:text,mtime:mt,base:text,ext:null}); extChgUpd();
     if(NATIVE&&h.path) NATIVE.addRecent(h.path);
-    if(t===act) setDirty(false); else t.dirty=false;
-    uClearSaved(t); renderTabs(); persist(); toast(T('savedToast',h.name));
+    if(tabText(t)===text){ if(t===act) setDirty(false); else t.dirty=false; uClearSaved(t); }
+    else { if(t===act) setDirty(true); else t.dirty=true; }   // typed on while it was written: still changed
+    renderTabs(); persist(); toast(T('savedToast',h.name));
   }catch(e){ toast(T('saveFail',errText(e)),6000); }
 }
 // „Als Standard-Markdown sichern …“ (Jo, 1.3.0.31): Kopie ohne MiniMark-Erweiterungen – Schrift, Farben, Abschnitte,
@@ -9950,7 +9971,11 @@ const closedTabs=[];
 function closeTab(id){
   const t=tabs.find(x=>x.id===id); if(!t) return;
   if(EMBED&&tabs.length<2) return;   // embedded: the one file stays (closing would leave an empty tab)
-  if(t.dirty&&!confirm(T('closeDirtyQ',t.name))) return;
+  // unsaved: MiniMark's own dialog (1.4.4.14); the tab goes only after the answer – without changes it goes at once, as before
+  if(t.dirty){ askConfirm(T('replDirtyT'),T('closeDirtyQ',t.name),'',T('closeGo')).then(ok=>{ if(ok&&tabs.includes(t)) closeTabNow(t); }); return; }
+  closeTabNow(t);
+}
+function closeTabNow(t){
   if(t===act){ pvLeave(); captureState(); }
   const i=tabs.indexOf(t); tabs.splice(i,1); if(t.pvFr){ t.pvFr.remove(); t.pvFr=null; }
   aiTabGone(t.id);
