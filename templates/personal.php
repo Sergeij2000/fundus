@@ -129,6 +129,7 @@ $o = $_['ocr'];
 			<p class="fundus-admin-row fundus-pv-actions">
 				<button type="button" id="fundus-pv-pin"><?php p($l->t('Set PIN …')); ?></button>
 				<button type="button" id="fundus-pv-unlock" hidden><?php p($l->t('Unlock …')); ?></button>
+				<button type="button" id="fundus-pv-lock" hidden><?php p($l->t('Lock now')); ?></button>
 				<button type="button" id="fundus-pv-forget" hidden><?php p($l->t('PIN forgotten …')); ?></button>
 			</p>
 			<div id="fundus-pv-folders"></div>

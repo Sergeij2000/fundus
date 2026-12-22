@@ -1697,6 +1697,8 @@ OC.L10N.register(
         "At most %s levels.": "Höchstens %s Stufen.",
         "“%s” is there already – merge them instead.": "„%s“ gibt es dort schon – stattdessen zusammenlegen.",
         "An error occurred on the server (%s). The details are in the Nextcloud log.": "Auf dem Server ist ein Fehler aufgetreten (%s). Die Einzelheiten stehen im Nextcloud-Protokoll.",
-        "Not signed in any more – please sign in again and tap “Collect” once more. The files not saved yet stay chosen.": "Nicht mehr angemeldet – bitte neu anmelden und dann noch einmal auf „Erfassen“ tippen. Die noch nicht gesicherten Dateien bleiben ausgewählt."
+        "Not signed in any more – please sign in again and tap “Collect” once more. The files not saved yet stay chosen.": "Nicht mehr angemeldet – bitte neu anmelden und dann noch einmal auf „Erfassen“ tippen. Die noch nicht gesicherten Dateien bleiben ausgewählt.",
+        "Lock now": "Jetzt sperren",
+        "Locked on this device.": "Auf diesem Gerät gesperrt."
     },
 "nplurals=2; plural=(n != 1);");

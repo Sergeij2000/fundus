@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.91 — 2026-12-21
+- Settings pages: no explanation button (ⓘ) stands alone on a line any more (Jo): it goes beside the section's heading (private area, document types, AI) or the label of the field it explains (the company's own addresses). Beside a folded section it unfolds it and shows the text.
+- Private area in the personal settings: "Lock now" beside the other buttons while it is unlocked, e.g. after changing the PIN (Jo). While locked, the folder chooser is off as well; before, the ⓘ was switched off in its place.
+
 ## 1.2.7.90 — 2026-12-21
 - Video stills: videos whose change time in Fundus' index differs from Nextcloud's were made over and over (seen in Jo's output of occ fundus:stills: the same names again after 11 videos), the command never came to an end and the progress row stayed. The still was noted with Nextcloud's time but compared with the index's; now both use the index's. The counts of occ fundus:stills and fundus:status count the same way.
 

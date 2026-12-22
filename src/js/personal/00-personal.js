@@ -79,11 +79,13 @@
 				+ (s.marked ? ' ' + (s.marked === 1 ? t('1 file marked private.') : t('{n} files marked private.', { n: String(s.marked) })) : '');
 			$('fundus-pv-pin').textContent = s.pin ? t('Change PIN …') : t('Set PIN …');
 			$('fundus-pv-unlock').hidden = !s.pin || s.open;
+			$('fundus-pv-lock').hidden = !s.pin || !s.open;
 			$('fundus-pv-forget').hidden = !s.pin;
 			if (folders) {
 				folders.set(s.folders || []);
 				folders.input.disabled = !free;
-				folders.el.querySelector('button').disabled = !free;
+				// the folder chooser – not the ⓘ, which stays usable while locked (1.2.7.91)
+				folders.el.querySelectorAll('button:not(.fundus-hint-i)').forEach((b) => { b.disabled = !free; });
 			}
 			minutes.value = String(s.minutes || 10);
 			minutes.disabled = !free;
@@ -107,6 +109,16 @@
 				}
 			},
 		}));
+		// locked again right here, e.g. after changing the PIN (1.2.7.91, Jo)
+		$('fundus-pv-lock').addEventListener('click', async () => {
+			try {
+				await call('POST', '/api/private/lock');
+				draw(await call('GET', '/api/private'));
+				msg.textContent = t('Locked on this device.');
+			} catch (e) {
+				msg.textContent = why(e.message);
+			}
+		});
 		$('fundus-pv-pin').addEventListener('click', async () => {
 			let old = '';
 			if (s && s.pin) {

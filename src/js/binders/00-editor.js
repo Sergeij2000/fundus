@@ -61,6 +61,27 @@
 		const skip = (h) => !!h.dataset.hintDone || !!h.closest('.fundus-bd-rules2, .fundus-bt-none, .fundus-ask, .fundus-bd-terms')
 			|| h.classList.contains('fundus-meta') || h.classList.contains('fundus-keep')
 			|| h.classList.contains('fundus-bd-terms') || h.id === 'fundus-installed' || h.id === 'fundus-all-users' || h.hasAttribute('aria-live') || h.textContent.trim().length < 40;
+		// the label in the same row above the text (label, field, line break, text)
+		const rowLabel = (h) => {
+			let n = h.previousElementSibling;
+			while (n && n.tagName !== 'LABEL') {
+				n = n.previousElementSibling;
+			}
+			return n;
+		};
+		// the heading of the section the text begins: nothing between them but status lines
+		const headOf = (h) => {
+			for (let box = h; box && box !== root; box = box.parentElement) {
+				let n = box.previousElementSibling;
+				while (n && (n.tagName === 'BR' || n.classList.contains('fundus-meta'))) {
+					n = n.previousElementSibling;
+				}
+				if (n) {
+					return /^H[1-6]$/.test(n.tagName) ? n : null;
+				}
+			}
+			return null;
+		};
 		const fold = (h) => {
 			h.dataset.hintDone = '1';
 			const b = document.createElement('button');
@@ -74,11 +95,21 @@
 			b.addEventListener('click', (e) => {
 				e.preventDefault();
 				e.stopPropagation();
+				// beside the heading of a folded section: unfold it, else the text would open unseen (1.2.7.91)
+				const fb = b.parentElement && b.parentElement.querySelector(':scope > button.fundus-fold-btn[aria-expanded="false"]');
+				if (fb) {
+					fb.click();
+					if (!h.classList.contains('fundus-hint-off')) {
+						return;   // was open already before folding
+					}
+				}
 				const off = h.classList.toggle('fundus-hint-off');
 				b.setAttribute('aria-expanded', String(!off));
 				b.classList.toggle('fundus-on', !off);
 			});
-			// where it goes: into the heading above, after the label it explains, else in the hint's place
+			// where it goes: into the heading above, after the label it explains, else in the hint's place.
+			// Never alone on a line of its own (1.2.7.91, Jo): the first text of a section belongs to the section's
+			// heading, the text below a field to the field's label
 			let prev = h.previousElementSibling;
 			while (prev && prev.tagName === 'BR') {
 				prev = prev.previousElementSibling;
@@ -87,11 +118,15 @@
 			if (fld && fld.firstElementChild && fld.firstElementChild.tagName === 'SPAN') {
 				fld.firstElementChild.appendChild(b);   // a field's own caption ("Never file")
 			} else if (prev && /^H[1-6]$/.test(prev.tagName)) {
-				(prev.querySelector('button.fundus-fold-btn') || prev).appendChild(b);
+				prev.appendChild(b);
 			} else if (prev && prev.tagName === 'LABEL') {
 				prev.after(b);
 			} else if (prev && prev.matches('.fundus-admin-row, .fundus-dr-field') && prev.querySelector('label')) {
 				prev.querySelector('label').after(b);
+			} else if (rowLabel(h)) {
+				rowLabel(h).after(b);
+			} else if (headOf(h)) {
+				headOf(h).appendChild(b);
 			} else {
 				h.before(b);
 			}
