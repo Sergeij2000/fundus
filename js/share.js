@@ -1330,7 +1330,14 @@
 			};
 			const SIZES = { h1: 20, h2: 16, h3: 14, h4: 12.5, h5: 11.5, h6: 11 };
 			const block = async (el, x, width, depth) => {
-				for (const n of [...el.childNodes]) {
+				// a picture with the text beside it (the help): here below that text
+				const kids = [...el.childNodes];
+				if (el.classList && el.classList.contains('fx-flow')) {
+					const at = kids.findIndex((n) => n.nodeType === 1 && n.classList.contains('fx-after'));
+					const pic = kids.splice(kids.findIndex((n) => n.nodeType === 1 && n.classList.contains('fx-right')), 1);
+					kids.splice(at < 0 ? kids.length : at - 1, 0, ...pic);
+				}
+				for (const n of kids) {
 					if (n.nodeType === 3) {
 						if (n.nodeValue.trim()) {
 							flow([{ t: n.nodeValue }], x, width, 11);

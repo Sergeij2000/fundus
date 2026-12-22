@@ -39,7 +39,7 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in [Schritt 3](#fh-setup-template), danach verschwindet er. Das Einlesen läuft auch ohne sie.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-start-dark.webp"><img src="../img/help/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-start-dark.webp"><img src="../img/help/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="75%"></picture>
 
 > **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
 
@@ -51,11 +51,11 @@ Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ o
 
 Der Link **Zur Vorlage …** im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-dark.webp"><img src="../img/help/de-setup-template-light.webp" alt="Noch keine Vorlage" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-dark.webp"><img src="../img/help/de-setup-template-light.webp" alt="Noch keine Vorlage" width="65%"></picture>
 
 Bei **Zurücksetzen auf** entweder **Privatperson** oder **Firma** auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-done-dark.webp"><img src="../img/help/de-setup-template-done-light.webp" alt="Die Vorlage für eine Privatperson" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-done-dark.webp"><img src="../img/help/de-setup-template-done-light.webp" alt="Die Vorlage für eine Privatperson" width="60%"></picture>
 
 Namen, Register und Regeln lassen sich jetzt anpassen, müssen es aber nicht.
 
@@ -72,17 +72,17 @@ Fundus arbeitet auch ohne diesen Schritt. Er bringt zwei Dinge dazu:
 
 Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter **Erfassen** einen fertigen Befehl:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-dark.webp"><img src="../img/help/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-dark.webp"><img src="../img/help/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="65%"></picture>
 
 Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.
 
 **Nextcloud als Snap:**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-snap-dark.webp"><img src="../img/help/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="732"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-snap-dark.webp"><img src="../img/help/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="65%"></picture>
 
 **Nextcloud in Docker, auch All-in-One (AiO):**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-docker-dark.webp"><img src="../img/help/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="732"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-docker-dark.webp"><img src="../img/help/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="65%"></picture>
 
 > **Wichtig:** Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.
 
@@ -94,7 +94,7 @@ So gehst du vor:
 4. Die Verwaltungsseite neu laden und **OCR-Erkennung für alle Nutzer** einschalten.
 5. Die **Sprachen** ankreuzen, die in deinen Dokumenten vorkommen.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-on-dark.webp"><img src="../img/help/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-on-dark.webp"><img src="../img/help/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="65%"></picture>
 
 > **Kein Debian oder Ubuntu?** Der erste Teil des Befehls (`apt …`) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten `&&` aus.
 
@@ -109,7 +109,7 @@ Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf
 - **E-Mail-Konten erlauben (IMAP)**, unter **Erfassen**: Benutzer dürfen ihre Postfächer in die Suche aufnehmen.
 - **Internetdienste erlauben**, unter **Dienst und Speicher**: Ortsnamen für Fotos und Albumcover für Musik.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-services-dark.webp"><img src="../img/help/de-setup-services-light.webp" alt="Internetdienste" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-services-dark.webp"><img src="../img/help/de-setup-services-light.webp" alt="Internetdienste" width="55%"></picture>
 
 Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er nicht nötig.
 
@@ -119,19 +119,19 @@ Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er 
 
 Ab hier richtet jeder Benutzer für sich ein: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → **Einstellungen in Nextcloud** dorthin.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-empty-dark.webp"><img src="../img/help/de-setup-filing-empty-light.webp" alt="Noch keine Ablageordner" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-empty-dark.webp"><img src="../img/help/de-setup-filing-empty-light.webp" alt="Noch keine Ablageordner" width="60%"></picture>
 
 **Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-dark.webp"><img src="../img/help/de-setup-proposal-light.webp" alt="Vorschlag für die Ablage" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-dark.webp"><img src="../img/help/de-setup-proposal-light.webp" alt="Vorschlag für die Ablage" width="60%"></picture>
 
 Ganz unten auf **Übernehmen**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-take-dark.webp"><img src="../img/help/de-setup-proposal-take-light.webp" alt="Übernehmen" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-take-dark.webp"><img src="../img/help/de-setup-proposal-take-light.webp" alt="Übernehmen" width="60%"></picture>
 
 Angelegt werden nur Ordner, für die es Dokumente gibt:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-done-dark.webp"><img src="../img/help/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-done-dark.webp"><img src="../img/help/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="55%"></picture>
 
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender.
 
@@ -143,11 +143,13 @@ Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** be
 
 Diesen Abschnitt gibt es nur, wenn der Administrator die Texterkennung eingerichtet hat (Schritt 4). Sie ist dann für alle deine Ordner eingeschaltet. Möchtest du nur bestimmte Ordner, trage sie bei **In diesen Ordnern erkennen** ein:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-my-ocr-dark.webp"><img src="../img/help/de-setup-my-ocr-light.webp" alt="Texterkennung für bestimmte Ordner" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-my-ocr-dark.webp"><img src="../img/help/de-setup-my-ocr-light.webp" alt="Texterkennung für bestimmte Ordner" width="55%"></picture>
 
 <a id="fh-setup-mail"></a>
 
 ### Schritt 8: Ein E-Mail-Postfach hinzufügen
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-mail-dark.webp"><img src="../img/help/de-setup-mail-light.webp" alt="E-Mail-Konto hinzufügen" width="45%" align="right"></picture>
 
 Diesen Abschnitt gibt es nur, wenn der Administrator E-Mail-Konten erlaubt hat (Schritt 5).
 
@@ -156,27 +158,29 @@ Diesen Abschnitt gibt es nur, wenn der Administrator E-Mail-Konten erlaubt hat (
 3. Auf **Ordnerliste abrufen**. Wird sie grün bestätigt, stimmt alles.
 4. Auf **Speichern**.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-mail-dark.webp"><img src="../img/help/de-setup-mail-light.webp" alt="E-Mail-Konto hinzufügen" width="760"></picture>
-
 Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die Suche braucht.
 
 <a id="fh-setup-private"></a>
 
+<br clear="right">
+
 ### Schritt 9: Den Privatbereich einschalten (wenn gewünscht)
 
-Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-private-dark.webp"><img src="../img/help/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="45%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-private-dark.webp"><img src="../img/help/de-setup-private-light.webp" alt="Passwort für den Privatbereich" width="760"></picture>
+Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
 
 Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbereich](#fh-private).
 
 <a id="fh-install"></a>
 
+<br clear="right">
+
 ### Schritt 10: Fundus als App auf dein Gerät holen
 
-Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="38%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="587"></picture>
+Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
 
 Dann die Seite als App ablegen:
 
@@ -189,11 +193,13 @@ Fertig. Ein Wort oben eingeben genügt, Fundus sucht in Namen und Inhalten.
 
 <a id="fh-what"></a>
 
+<br clear="right">
+
 ## Der erste Blick
 
 Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts das geöffnete Dokument.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-overview-dark.webp"><img src="../img/help/de-overview-light.webp" alt="Die Fundus-App mit Nummern" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-overview-dark.webp"><img src="../img/help/de-overview-light.webp" alt="Die Fundus-App mit Nummern" width="85%"></picture>
 
 | Nr. | Was es ist | Wozu |
 |---|---|---|
@@ -217,7 +223,7 @@ Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt
 
 Einfach ein oder mehrere Wörter eingeben. Gefunden wird, was **alle** Wörter enthält. Die Fundstellen sind gelb markiert, in der Liste und im geöffneten Dokument.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-dark.webp"><img src="../img/help/de-search-light.webp" alt="Suche nach „rechnung“" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-dark.webp"><img src="../img/help/de-search-light.webp" alt="Suche nach „rechnung“" width="75%"></picture>
 
 Fundus ist dabei nicht pingelig:
 
@@ -227,6 +233,8 @@ Fundus ist dabei nicht pingelig:
 - Groß- und Kleinschreibung ist egal.
 
 ### Genauer suchen
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-table-dark.webp"><img src="../img/help/de-search-table-light.webp" alt="Alle Sucheingaben" width="38%" align="right"></picture>
 
 Diese vier Eingaben reichen für fast alles:
 
@@ -239,7 +247,7 @@ Diese vier Eingaben reichen für fast alles:
 
 > **Tipp:** Gib nur ein **?** ein. Fundus zeigt dann alle Sucheingaben, die es gibt.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-search-table-dark.webp"><img src="../img/help/de-search-table-light.webp" alt="Alle Sucheingaben" width="512"></picture>
+<br clear="right">
 
 ### Alle Sucheingaben
 
@@ -276,9 +284,9 @@ Die Reihenfolge wählst du im Filter. Bei **Beste Treffer** lernt Fundus mit: Wa
 
 ## Filtern
 
-Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-dark.webp"><img src="../img/help/de-filter-light.webp" alt="Der Filter" width="33%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-dark.webp"><img src="../img/help/de-filter-light.webp" alt="Der Filter" width="512"></picture>
+Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
 
 Jeder Knopf kennt drei Stellungen:
 
@@ -286,15 +294,19 @@ Jeder Knopf kennt drei Stellungen:
 2. **Noch einmal tippen:** diese Art ausblenden, der Knopf ist dann durchgestrichen.
 3. **Ein drittes Mal:** wieder aus.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-off-dark.webp"><img src="../img/help/de-filter-off-light.webp" alt="PDFs sind ausgeblendet" width="512"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-off-dark.webp"><img src="../img/help/de-filter-off-light.webp" alt="PDFs sind ausgeblendet" width="45%"></picture>
+
+<br clear="right">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-time-dark.webp"><img src="../img/help/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="33%" align="right"></picture>
 
 Manche Knöpfe klappen weitere Möglichkeiten auf. **E-Mail** bietet zusätzlich „Nicht gelesen“, **Musik & Audio** bietet Interpret, Album und Titel, **Zeitraum** bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-time-dark.webp"><img src="../img/help/de-filter-time-light.webp" alt="Mails der letzten 24 Stunden" width="512"></picture>
-
 Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-pills-dark.webp"><img src="../img/help/de-filter-pills-light.webp" alt="Aktive Filter über der Liste" width="512"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-pills-dark.webp"><img src="../img/help/de-filter-pills-light.webp" alt="Aktive Filter über der Liste" width="42%"></picture>
+
+<br clear="right">
 
 ### Filter speichern
 
@@ -303,7 +315,7 @@ Ganz unten im Filter stehen zwei Knöpfe:
 - **Speichern unter …** legt die Einstellung unter einem Namen ab. Sie steht danach oben im Filter und auf allen deinen Geräten bereit.
 - **Als Standard speichern** bestimmt, was der Knopf **Zurücksetzen** einstellt.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-save-dark.webp"><img src="../img/help/de-filter-save-light.webp" alt="Filter speichern" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filter-save-dark.webp"><img src="../img/help/de-filter-save-light.webp" alt="Filter speichern" width="45%"></picture>
 
 Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.
 
@@ -315,7 +327,7 @@ Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 
 
 ## Mit der Liste arbeiten
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-dark.webp"><img src="../img/help/de-card-light.webp" alt="Ein Eintrag mit Nummern" width="500"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-dark.webp"><img src="../img/help/de-card-light.webp" alt="Ein Eintrag mit Nummern" width="55%"></picture>
 
 | Nr. | Was es ist |
 |---|---|
@@ -329,19 +341,23 @@ Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punk
 
 ### Löschen
 
-**Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-buttons-dark.webp"><img src="../img/help/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="42%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-card-buttons-dark.webp"><img src="../img/help/de-card-buttons-light.webp" alt="Knöpfe unter der Maus" width="512"></picture>
+**Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
 
 Nach dem Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center"> fragt Fundus noch einmal nach:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-delete-dark.webp"><img src="../img/help/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="512"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-delete-dark.webp"><img src="../img/help/de-delete-light.webp" alt="Rückfrage vor dem Löschen" width="42%"></picture>
+
+<br clear="right">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-delete-dark.webp"><img src="../img/help/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="30%" align="right"></picture>
 
 **Auf Handy und Tablet** ziehst du den Eintrag nach links und tippst auf den roten Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center">:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-delete-dark.webp"><img src="../img/help/de-phone-delete-light.webp" alt="Nach links ziehen zum Löschen" width="760"></picture>
-
 Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
+
+<br clear="right">
 
 ### Noch mehr Handgriffe
 
@@ -357,7 +373,7 @@ Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstel
 
 Mit den Pfeilen oder durch Wischen geht es zum nächsten Bild. Das <img src="icons/info.svg" alt="info" width="18" align="center"> zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-photo-dark.webp"><img src="../img/help/de-photo-light.webp" alt="Ein Foto mit seinen Aufnahmedaten" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-photo-dark.webp"><img src="../img/help/de-photo-light.webp" alt="Ein Foto mit seinen Aufnahmedaten" width="65%"></picture>
 
 Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus direkt ab.
 
@@ -365,7 +381,7 @@ Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus 
 
 Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mit den Pfeilen neben dem Suchfeld springst du zur nächsten.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-pdf-dark.webp"><img src="../img/help/de-pdf-light.webp" alt="PDF an der Fundstelle" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-pdf-dark.webp"><img src="../img/help/de-pdf-light.webp" alt="PDF an der Fundstelle" width="65%"></picture>
 
 - **Größer und kleiner:** zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad.
 - **Text kopieren:** mit der Maus markieren, auf Handy und Tablet lange drücken.
@@ -375,7 +391,7 @@ Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mi
 
 Ein Tipp auf den Stift <img src="icons/edit.svg" alt="edit" width="18" align="center"> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <img src="icons/check.svg" alt="check" width="18" align="center">, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-note-edit-dark.webp"><img src="../img/help/de-note-edit-light.webp" alt="Eine Notiz bearbeiten" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-note-edit-dark.webp"><img src="../img/help/de-note-edit-light.webp" alt="Eine Notiz bearbeiten" width="65%"></picture>
 
 Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.
 
@@ -383,7 +399,7 @@ Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.
 
 Programmdateien zeigt Fundus farbig, in rund 190 Sprachen. Im Filter findest du sie unter **Code**.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-code-dark.webp"><img src="../img/help/de-code-light.webp" alt="Programmcode" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-code-dark.webp"><img src="../img/help/de-code-light.webp" alt="Programmcode" width="65%"></picture>
 
 ### Word, Excel und PowerPoint
 
@@ -403,11 +419,11 @@ Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verscho
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filing-dark.webp"><img src="../img/help/de-filing-light.webp" alt="Die Ablage" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filing-dark.webp"><img src="../img/help/de-filing-light.webp" alt="Die Ablage" width="65%"></picture>
 
 Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filing-in-dark.webp"><img src="../img/help/de-filing-in-light.webp" alt="Im Ablageordner „Handwerker“" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filing-in-dark.webp"><img src="../img/help/de-filing-in-light.webp" alt="Im Ablageordner „Handwerker“" width="65%"></picture>
 
 - **Zurück:** der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
@@ -425,17 +441,19 @@ Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir ein
 
 ### Einen ganzen Ordner einordnen
 
-Auf <img src="icons/plus.svg" alt="plus" width="18" align="center"> und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-folder-dark.webp"><img src="../img/help/de-collect-folder-light.webp" alt="Ordner einordnen" width="40%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-folder-dark.webp"><img src="../img/help/de-collect-folder-light.webp" alt="Ordner einordnen" width="759"></picture>
+Auf <img src="icons/plus.svg" alt="plus" width="18" align="center"> und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
 
 <a id="fh-props"></a>
 
+<br clear="right">
+
 ## Eigenschaften und Tags
 
-Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="center"> zeigt, was Fundus über ein Dokument weiß:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-properties-dark.webp"><img src="../img/help/de-properties-light.webp" alt="Eigenschaften einer Rechnung" width="42%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-properties-dark.webp"><img src="../img/help/de-properties-light.webp" alt="Eigenschaften einer Rechnung" width="587"></picture>
+Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="center"> zeigt, was Fundus über ein Dokument weiß:
 
 „Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.
 
@@ -447,6 +465,8 @@ Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="c
 Die Datei selbst ändert Fundus dabei nicht.
 
 <a id="fh-collect"></a>
+
+<br clear="right">
 
 ## Erfassen
 
@@ -465,23 +485,27 @@ Der runde Knopf <img src="icons/plus.svg" alt="plus" width="18" align="center"> 
 
 ### Eine Notiz schreiben
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-note-dark.webp"><img src="../img/help/de-collect-note-light.webp" alt="Eine neue Notiz" width="30%" align="right"></picture>
+
 **Notiz** wählen, schreiben, **Erfassen**. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-note-dark.webp"><img src="../img/help/de-collect-note-light.webp" alt="Eine neue Notiz" width="759"></picture>
+<br clear="right">
 
 ### Eine Webseite sichern
 
-**Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-page-dark.webp"><img src="../img/help/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="36%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-page-dark.webp"><img src="../img/help/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="759"></picture>
+**Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
 
 Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder kopiere den Artikel und füge ihn bei **Inhalt einfügen** ein.
 
+<br clear="right">
+
 ### Dokumente hochladen
 
-**Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-document-dark.webp"><img src="../img/help/de-collect-document-light.webp" alt="Dokumente hochladen" width="36%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-collect-document-dark.webp"><img src="../img/help/de-collect-document-light.webp" alt="Dokumente hochladen" width="759"></picture>
+**Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
 
 > **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
 
@@ -489,11 +513,13 @@ Neues findest du nach wenigen Sekunden in der Suche.
 
 <a id="fh-plus"></a>
 
+<br clear="right">
+
 ## Webseiten mit Fundus+ erfassen
 
-Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → Puzzleteil <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center">:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-plus-dark.webp"><img src="../img/help/de-plus-light.webp" alt="Fundus+ verwalten" width="44%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-plus-dark.webp"><img src="../img/help/de-plus-light.webp" alt="Fundus+ verwalten" width="760"></picture>
+Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → Puzzleteil <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center">:
 
 **Am Computer**
 
@@ -511,15 +537,19 @@ Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das kla
 
 <a id="fh-music"></a>
 
+<br clear="right">
+
 ## Musik
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-artist-dark.webp"><img src="../img/help/de-music-artist-light.webp" alt="Alben nach Interpreten" width="33%" align="right"></picture>
 
 Wähle im Filter **Musik & Audio**. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-artist-dark.webp"><img src="../img/help/de-music-artist-light.webp" alt="Alben nach Interpreten" width="512"></picture>
-
 Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-player-dark.webp"><img src="../img/help/de-music-player-light.webp" alt="Ein Album und der Player" width="760"></picture>
+<br clear="right">
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-player-dark.webp"><img src="../img/help/de-music-player-light.webp" alt="Ein Album und der Player" width="65%"></picture>
 
 Die Knöpfe unter dem Cover:
 
@@ -531,7 +561,7 @@ Die Knöpfe unter dem Cover:
 
 Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-bar-dark.webp"><img src="../img/help/de-music-bar-light.webp" alt="Musik läuft weiter" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-music-bar-dark.webp"><img src="../img/help/de-music-bar-light.webp" alt="Musik läuft weiter" width="65%"></picture>
 
 > **Cover fehlen?** Unter Einstellungen in Nextcloud → **Albumcover aus dem Internet** kann Fundus sie suchen, wenn der Administrator es erlaubt. Deine Dateien bleiben unverändert.
 
@@ -545,7 +575,7 @@ Ein Scan ist zunächst nur ein Bild. Die Texterkennung (OCR) liest ihn im Hinter
 
 Der Knopf **OCR** oben im Dokument legt den erkannten Text rot über den Scan. So siehst du, wie gut er gelesen wurde:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-ocr-dark.webp"><img src="../img/help/de-ocr-light.webp" alt="Der erkannte Text über dem Scan" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-ocr-dark.webp"><img src="../img/help/de-ocr-light.webp" alt="Der erkannte Text über dem Scan" width="65%"></picture>
 
 - **Welche Ordner?** Das bestimmst du selbst, siehe [Ordner für die Texterkennung wählen](#fh-setup-myocr).
 - **Dein Original** ist nicht weg. Es liegt in Nextcloud unter den Versionen der Datei.
@@ -560,7 +590,7 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 > **Noch kein Postfach?** So fügst du es hinzu: [Ein E-Mail-Postfach hinzufügen](#fh-setup-mail). Fehlt der Abschnitt in deinen Einstellungen, muss der Administrator E-Mail-Konten erst [erlauben](#fh-setup-allow).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-mail-dark.webp"><img src="../img/help/de-mail-light.webp" alt="Eine Mail lesen" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-mail-dark.webp"><img src="../img/help/de-mail-light.webp" alt="Eine Mail lesen" width="65%"></picture>
 
 - **HTML und Text** schalten zwischen gestalteter und einfacher Ansicht um.
 - **Bilder aus dem Internet** lädt Fundus erst, wenn du es willst. So erfährt der Absender nicht, dass du die Mail geöffnet hast.
@@ -571,9 +601,9 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 ### Löschen und Spam
 
-Nach **links** ziehen und den roten Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center"> antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild <img src="icons/spam.svg" alt="spam" width="18" align="center"> antippen schiebt sie in den Spam-Ordner:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-spam-dark.webp"><img src="../img/help/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="30%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-phone-spam-dark.webp"><img src="../img/help/de-phone-spam-light.webp" alt="Nach rechts ziehen für Spam" width="760"></picture>
+Nach **links** ziehen und den roten Papierkorb <img src="icons/trash.svg" alt="trash" width="18" align="center"> antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild <img src="icons/spam.svg" alt="spam" width="18" align="center"> antippen schiebt sie in den Spam-Ordner:
 
 Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:
 
@@ -584,25 +614,27 @@ Gelöschte Mails liegen im Papierkorb deines Postfachs. Endgültig löscht Fundu
 
 <a id="fh-private"></a>
 
+<br clear="right">
+
 ## Privatbereich
 
 Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Privatbereich zeigt Fundus erst nach einem Passwort. Welche Ordner privat sind, legst du unter Einstellungen in Nextcloud → **Privatbereich** fest:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-settings-dark.webp"><img src="../img/help/de-private-settings-light.webp" alt="Private Ordner festlegen" width="760"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-settings-dark.webp"><img src="../img/help/de-private-settings-light.webp" alt="Private Ordner festlegen" width="60%"></picture>
 
 Eine einzelne Datei machst du in ihren **Eigenschaften** privat.
 
-**So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss <img src="icons/lock.svg" alt="lock" width="18" align="center">:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-filter-dark.webp"><img src="../img/help/de-private-filter-light.webp" alt="„Privat“ im Filter" width="38%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-filter-dark.webp"><img src="../img/help/de-private-filter-light.webp" alt="„Privat“ im Filter" width="512"></picture>
+**So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss <img src="icons/lock.svg" alt="lock" width="18" align="center">:
 
 Gib dein Passwort ein und tippe auf **Entsperren**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-ask-dark.webp"><img src="../img/help/de-private-ask-light.webp" alt="Den Privatbereich entsperren" width="307"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-ask-dark.webp"><img src="../img/help/de-private-ask-light.webp" alt="Den Privatbereich entsperren" width="28%"></picture>
 
 Über der Liste steht jetzt „Privat“. Das × sperrt sofort wieder. Sonst sperrt sich der Bereich von selbst, wenn du Fundus eine Weile nicht benutzt.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-open-dark.webp"><img src="../img/help/de-private-open-light.webp" alt="Der Privatbereich ist offen" width="512"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-private-open-dark.webp"><img src="../img/help/de-private-open-light.webp" alt="Der Privatbereich ist offen" width="42%"></picture>
 
 > **Wichtig:** Der Privatbereich gilt nur in Fundus. In der Dateien-App von Nextcloud sind die Dateien weiter zu sehen.
 
@@ -610,11 +642,13 @@ Gib dein Passwort ein und tippe auf **Entsperren**:
 
 <a id="fh-share"></a>
 
+<br clear="right">
+
 ## Teilen und Drucken
 
-Der Knopf <img src="icons/share.svg" alt="share" width="18" align="center"> zeigt, was mit einem Dokument möglich ist:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-share-dark.webp"><img src="../img/help/de-share-light.webp" alt="Teilen" width="46%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-share-dark.webp"><img src="../img/help/de-share-light.webp" alt="Teilen" width="760"></picture>
+Der Knopf <img src="icons/share.svg" alt="share" width="18" align="center"> zeigt, was mit einem Dokument möglich ist:
 
 - **Die Datei** senden oder auf dem Gerät speichern.
 - **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
@@ -625,11 +659,13 @@ Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 ode
 
 <a id="fh-settings"></a>
 
+<br clear="right">
+
 ## Einstellungen
 
-Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben links öffnet die Einstellungen der App:
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-settings-dark.webp"><img src="../img/help/de-settings-light.webp" alt="Einstellungen der App" width="34%" align="right"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-settings-dark.webp"><img src="../img/help/de-settings-light.webp" alt="Einstellungen der App" width="512"></picture>
+Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben links öffnet die Einstellungen der App:
 
 | Eintrag | Wozu |
 |---|---|
@@ -649,6 +685,8 @@ Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**
 - **Ausnahmen …** legt fest, was Fundus nicht lesen soll.
 
 <a id="fh-keys"></a>
+
+<br clear="right">
 
 ## Tasten am Computer
 

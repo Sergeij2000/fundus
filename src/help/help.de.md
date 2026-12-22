@@ -18,7 +18,7 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in [Schritt 3](#fh-setup-template), danach verschwindet er. Das Einlesen läuft auch ohne sie.
 
-![Fundus direkt nach der Installation](setup-start)
+![Fundus direkt nach der Installation](setup-start 75%)
 
 > **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
 
@@ -28,11 +28,11 @@ Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ o
 
 Der Link **Zur Vorlage …** im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
 
-![Noch keine Vorlage](setup-template)
+![Noch keine Vorlage](setup-template 65%)
 
 Bei **Zurücksetzen auf** entweder **Privatperson** oder **Firma** auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:
 
-![Die Vorlage für eine Privatperson](setup-template-done)
+![Die Vorlage für eine Privatperson](setup-template-done 60%)
 
 Namen, Register und Regeln lassen sich jetzt anpassen, müssen es aber nicht.
 
@@ -47,17 +47,17 @@ Fundus arbeitet auch ohne diesen Schritt. Er bringt zwei Dinge dazu:
 
 Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter **Erfassen** einen fertigen Befehl:
 
-![Der Befehl auf der Verwaltungsseite, hier für eine normale Installation](setup-ocr)
+![Der Befehl auf der Verwaltungsseite, hier für eine normale Installation](setup-ocr 65%)
 
 Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.
 
 **Nextcloud als Snap:**
 
-![Der Befehl für Nextcloud als Snap](setup-ocr-snap)
+![Der Befehl für Nextcloud als Snap](setup-ocr-snap 65%)
 
 **Nextcloud in Docker, auch All-in-One (AiO):**
 
-![Der Befehl für Nextcloud in Docker](setup-ocr-docker)
+![Der Befehl für Nextcloud in Docker](setup-ocr-docker 65%)
 
 > **Wichtig:** Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.
 
@@ -69,7 +69,7 @@ So gehst du vor:
 4. Die Verwaltungsseite neu laden und **OCR-Erkennung für alle Nutzer** einschalten.
 5. Die **Sprachen** ankreuzen, die in deinen Dokumenten vorkommen.
 
-![Die Texterkennung ist eingeschaltet](setup-ocr-on)
+![Die Texterkennung ist eingeschaltet](setup-ocr-on 65%)
 
 > **Kein Debian oder Ubuntu?** Der erste Teil des Befehls (`apt …`) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten `&&` aus.
 
@@ -82,7 +82,7 @@ Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf
 - **E-Mail-Konten erlauben (IMAP)**, unter **Erfassen**: Benutzer dürfen ihre Postfächer in die Suche aufnehmen.
 - **Internetdienste erlauben**, unter **Dienst und Speicher**: Ortsnamen für Fotos und Albumcover für Musik.
 
-![Internetdienste](setup-services)
+![Internetdienste](setup-services 55%)
 
 Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er nicht nötig.
 
@@ -90,19 +90,19 @@ Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er 
 
 Ab hier richtet jeder Benutzer für sich ein: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad :icon-gear: → **Einstellungen in Nextcloud** dorthin.
 
-![Noch keine Ablageordner](setup-filing-empty)
+![Noch keine Ablageordner](setup-filing-empty 60%)
 
 **Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
 
-![Vorschlag für die Ablage](setup-proposal)
+![Vorschlag für die Ablage](setup-proposal 60%)
 
 Ganz unten auf **Übernehmen**:
 
-![Übernehmen](setup-proposal-take)
+![Übernehmen](setup-proposal-take 60%)
 
 Angelegt werden nur Ordner, für die es Dokumente gibt:
 
-![Die fertige Ablage](setup-filing-done)
+![Die fertige Ablage](setup-filing-done 55%)
 
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender.
 
@@ -112,7 +112,7 @@ Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** be
 
 Diesen Abschnitt gibt es nur, wenn der Administrator die Texterkennung eingerichtet hat (Schritt 4). Sie ist dann für alle deine Ordner eingeschaltet. Möchtest du nur bestimmte Ordner, trage sie bei **In diesen Ordnern erkennen** ein:
 
-![Texterkennung für bestimmte Ordner](setup-my-ocr)
+![Texterkennung für bestimmte Ordner](setup-my-ocr 55%)
 
 ### Schritt 8: Ein E-Mail-Postfach hinzufügen {#fh-setup-mail}
 
@@ -123,7 +123,7 @@ Diesen Abschnitt gibt es nur, wenn der Administrator E-Mail-Konten erlaubt hat (
 3. Auf **Ordnerliste abrufen**. Wird sie grün bestätigt, stimmt alles.
 4. Auf **Speichern**.
 
-![E-Mail-Konto hinzufügen](setup-mail)
+![E-Mail-Konto hinzufügen](setup-mail 45% right:2)
 
 Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die Suche braucht.
 
@@ -131,7 +131,7 @@ Die Mails bleiben auf deinem Mailserver. Fundus merkt sich nur, was es für die 
 
 Dateien aus privaten Ordnern erscheinen erst nach einem eigenen Passwort. Unter **Privatbereich** auf **Passwort festlegen …**:
 
-![Passwort für den Privatbereich](setup-private)
+![Passwort für den Privatbereich](setup-private 45% right)
 
 Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbereich](#fh-private).
 
@@ -139,7 +139,7 @@ Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbere
 
 Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
 
-![Das Menü der Fundus-Seite](setup-menu)
+![Das Menü der Fundus-Seite](setup-menu 38% right)
 
 Dann die Seite als App ablegen:
 
@@ -154,7 +154,7 @@ Fertig. Ein Wort oben eingeben genügt, Fundus sucht in Namen und Inhalten.
 
 Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts das geöffnete Dokument.
 
-![Die Fundus-App mit Nummern](overview)
+![Die Fundus-App mit Nummern](overview 85%)
 
 | Nr. | Was es ist | Wozu |
 |---|---|---|
@@ -176,7 +176,7 @@ Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt
 
 Einfach ein oder mehrere Wörter eingeben. Gefunden wird, was **alle** Wörter enthält. Die Fundstellen sind gelb markiert, in der Liste und im geöffneten Dokument.
 
-![Suche nach „rechnung“](search)
+![Suche nach „rechnung“](search 75%)
 
 Fundus ist dabei nicht pingelig:
 
@@ -198,7 +198,7 @@ Diese vier Eingaben reichen für fast alles:
 
 > **Tipp:** Gib nur ein **?** ein. Fundus zeigt dann alle Sucheingaben, die es gibt.
 
-![Alle Sucheingaben](search-table)
+![Alle Sucheingaben](search-table 38% right:3)
 
 ### Alle Sucheingaben
 
@@ -235,7 +235,7 @@ Die Reihenfolge wählst du im Filter. Bei **Beste Treffer** lernt Fundus mit: Wa
 
 Mit dem Filter grenzt du die Liste ein. Du kannst mehrere Arten zugleich wählen, dazu einen Ordner und die Sortierung.
 
-![Der Filter](filter)
+![Der Filter](filter 33% right)
 
 Jeder Knopf kennt drei Stellungen:
 
@@ -243,15 +243,15 @@ Jeder Knopf kennt drei Stellungen:
 2. **Noch einmal tippen:** diese Art ausblenden, der Knopf ist dann durchgestrichen.
 3. **Ein drittes Mal:** wieder aus.
 
-![PDFs sind ausgeblendet](filter-off)
+![PDFs sind ausgeblendet](filter-off 45%)
 
 Manche Knöpfe klappen weitere Möglichkeiten auf. **E-Mail** bietet zusätzlich „Nicht gelesen“, **Musik & Audio** bietet Interpret, Album und Titel, **Zeitraum** bietet heute, diese Woche und mehr. Bei „Letzte 24 h“ lassen sich Zahl und Einheit antippen und ändern.
 
-![Mails der letzten 24 Stunden](filter-time)
+![Mails der letzten 24 Stunden](filter-time 33% right)
 
 Was gerade gilt, steht als kleine Schilder über der Liste. Ein × nimmt den Filter weg:
 
-![Aktive Filter über der Liste](filter-pills)
+![Aktive Filter über der Liste](filter-pills 42%)
 
 ### Filter speichern
 
@@ -260,7 +260,7 @@ Ganz unten im Filter stehen zwei Knöpfe:
 - **Speichern unter …** legt die Einstellung unter einem Namen ab. Sie steht danach oben im Filter und auf allen deinen Geräten bereit.
 - **Als Standard speichern** bestimmt, was der Knopf **Zurücksetzen** einstellt.
 
-![Filter speichern](filter-save)
+![Filter speichern](filter-save 45%)
 
 Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.
 
@@ -270,7 +270,7 @@ Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 
 
 ## Mit der Liste arbeiten {#fh-list}
 
-![Ein Eintrag mit Nummern](card)
+![Ein Eintrag mit Nummern](card 55%)
 
 | Nr. | Was es ist |
 |---|---|
@@ -286,15 +286,15 @@ Der goldene Rahmen zeigt, was du zuletzt geöffnet hast. Ein orangefarbener Punk
 
 **Am Computer** bewegst du die Maus rechts oben auf den Eintrag. Dort erscheinen die Knöpfe zum Löschen und für die Eigenschaften:
 
-![Knöpfe unter der Maus](card-buttons)
+![Knöpfe unter der Maus](card-buttons 42% right)
 
 Nach dem Papierkorb :icon-trash: fragt Fundus noch einmal nach:
 
-![Rückfrage vor dem Löschen](delete)
+![Rückfrage vor dem Löschen](delete 42%)
 
 **Auf Handy und Tablet** ziehst du den Eintrag nach links und tippst auf den roten Papierkorb :icon-trash::
 
-![Nach links ziehen zum Löschen](phone-delete)
+![Nach links ziehen zum Löschen](phone-delete 30% right)
 
 Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstellen. Ordner kannst du nur löschen, wenn sie leer sind. Was andere mit dir teilen, kannst du hier nicht löschen.
 
@@ -310,7 +310,7 @@ Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstel
 
 Mit den Pfeilen oder durch Wischen geht es zum nächsten Bild. Das :icon-info: zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.
 
-![Ein Foto mit seinen Aufnahmedaten](photo)
+![Ein Foto mit seinen Aufnahmedaten](photo 65%)
 
 Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus direkt ab.
 
@@ -318,7 +318,7 @@ Zum Vergrößern zwei Finger spreizen, am Trackpad ebenso. Videos spielt Fundus 
 
 Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mit den Pfeilen neben dem Suchfeld springst du zur nächsten.
 
-![PDF an der Fundstelle](pdf)
+![PDF an der Fundstelle](pdf 65%)
 
 - **Größer und kleiner:** zwei Finger spreizen, doppelt tippen oder ⌘ bzw. Strg und das Mausrad.
 - **Text kopieren:** mit der Maus markieren, auf Handy und Tablet lange drücken.
@@ -328,7 +328,7 @@ Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mi
 
 Ein Tipp auf den Stift :icon-edit: öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken :icon-check:, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.
 
-![Eine Notiz bearbeiten](note-edit)
+![Eine Notiz bearbeiten](note-edit 65%)
 
 Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.
 
@@ -336,7 +336,7 @@ Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.
 
 Programmdateien zeigt Fundus farbig, in rund 190 Sprachen. Im Filter findest du sie unter **Code**.
 
-![Programmcode](code)
+![Programmcode](code 65%)
 
 ### Word, Excel und PowerPoint
 
@@ -354,11 +354,11 @@ Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verscho
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 
-![Die Ablage](filing)
+![Die Ablage](filing 65%)
 
 Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin:
 
-![Im Ablageordner „Handwerker“](filing-in)
+![Im Ablageordner „Handwerker“](filing-in 65%)
 
 - **Zurück:** der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
@@ -378,13 +378,13 @@ Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir ein
 
 Auf :icon-plus: und dann auf **Ordner einordnen**. Wähle den Nextcloud-Ordner und den Ablageordner. Mit dem Haken unten gilt das auch für alles, was später dazukommt.
 
-![Ordner einordnen](collect-folder)
+![Ordner einordnen](collect-folder 40% right)
 
 ## Eigenschaften und Tags {#fh-props}
 
 Der Knopf mit dem Etikett :icon-tag: zeigt, was Fundus über ein Dokument weiß:
 
-![Eigenschaften einer Rechnung](properties)
+![Eigenschaften einer Rechnung](properties 42% right)
 
 „Automatisch“ heißt: Das hat Fundus selbst erkannt. Stimmt etwas nicht, ändere es einfach. Deine Angabe gilt dann, auch wenn Fundus die Datei neu liest.
 
@@ -414,13 +414,13 @@ Der runde Knopf :icon-plus: nimmt Neues auf. Wähle oben die Art, dann den Ordne
 
 **Notiz** wählen, schreiben, **Erfassen**. Ohne eigenen Titel nimmt Fundus den Anfang der Notiz.
 
-![Eine neue Notiz](collect-note)
+![Eine neue Notiz](collect-note 30% right)
 
 ### Eine Webseite sichern
 
 **Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch.
 
-![Eine Webseite erfassen](collect-page)
+![Eine Webseite erfassen](collect-page 36% right)
 
 Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder kopiere den Artikel und füge ihn bei **Inhalt einfügen** ein.
 
@@ -428,7 +428,7 @@ Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder ko
 
 **Dokument** wählen, dann **Dateien wählen …** Du kannst gleich den passenden Ablageordner mit angeben.
 
-![Dokumente hochladen](collect-document)
+![Dokumente hochladen](collect-document 36% right)
 
 > **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
 
@@ -438,7 +438,7 @@ Neues findest du nach wenigen Sekunden in der Suche.
 
 Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad :icon-gear: → Puzzleteil :icon-puzzle::
 
-![Fundus+ verwalten](plus)
+![Fundus+ verwalten](plus 44% right)
 
 **Am Computer**
 
@@ -458,11 +458,11 @@ Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das kla
 
 Wähle im Filter **Musik & Audio**. Die Liste zeigt deine Alben nach Interpreten, rechts springt die Buchstabenleiste weiter:
 
-![Alben nach Interpreten](music-artist)
+![Alben nach Interpreten](music-artist 33% right)
 
 Mit **Interpret**, **Album** und **Titel** im Filter bestimmst du, wonach geordnet und gesucht wird. Ein Tipp auf ein Album zeigt seine Stücke. Der Pfeil oben links führt zurück.
 
-![Ein Album und der Player](music-player)
+![Ein Album und der Player](music-player 65%)
 
 Die Knöpfe unter dem Cover:
 
@@ -474,7 +474,7 @@ Die Knöpfe unter dem Cover:
 
 Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik.
 
-![Musik läuft weiter](music-bar)
+![Musik läuft weiter](music-bar 65%)
 
 > **Cover fehlen?** Unter Einstellungen in Nextcloud → **Albumcover aus dem Internet** kann Fundus sie suchen, wenn der Administrator es erlaubt. Deine Dateien bleiben unverändert.
 
@@ -486,7 +486,7 @@ Ein Scan ist zunächst nur ein Bild. Die Texterkennung (OCR) liest ihn im Hinter
 
 Der Knopf **OCR** oben im Dokument legt den erkannten Text rot über den Scan. So siehst du, wie gut er gelesen wurde:
 
-![Der erkannte Text über dem Scan](ocr)
+![Der erkannte Text über dem Scan](ocr 65%)
 
 - **Welche Ordner?** Das bestimmst du selbst, siehe [Ordner für die Texterkennung wählen](#fh-setup-myocr).
 - **Dein Original** ist nicht weg. Es liegt in Nextcloud unter den Versionen der Datei.
@@ -499,7 +499,7 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 > **Noch kein Postfach?** So fügst du es hinzu: [Ein E-Mail-Postfach hinzufügen](#fh-setup-mail). Fehlt der Abschnitt in deinen Einstellungen, muss der Administrator E-Mail-Konten erst [erlauben](#fh-setup-allow).
 
-![Eine Mail lesen](mail)
+![Eine Mail lesen](mail 65%)
 
 - **HTML und Text** schalten zwischen gestalteter und einfacher Ansicht um.
 - **Bilder aus dem Internet** lädt Fundus erst, wenn du es willst. So erfährt der Absender nicht, dass du die Mail geöffnet hast.
@@ -512,7 +512,7 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 Nach **links** ziehen und den roten Papierkorb :icon-trash: antippen löscht eine Mail. Nach **rechts** ziehen und das orange Schild :icon-spam: antippen schiebt sie in den Spam-Ordner:
 
-![Nach rechts ziehen für Spam](phone-spam)
+![Nach rechts ziehen für Spam](phone-spam 30% right)
 
 Am Computer erscheinen dafür Knöpfe unter der Maus. Beides schaltest du einmal ein, unter Einstellungen in Nextcloud:
 
@@ -525,21 +525,21 @@ Gelöschte Mails liegen im Papierkorb deines Postfachs. Endgültig löscht Fundu
 
 Manches soll nicht jeder sehen, der auf deinen Bildschirm schaut. Dateien im Privatbereich zeigt Fundus erst nach einem Passwort. Welche Ordner privat sind, legst du unter Einstellungen in Nextcloud → **Privatbereich** fest:
 
-![Private Ordner festlegen](private-settings)
+![Private Ordner festlegen](private-settings 60%)
 
 Eine einzelne Datei machst du in ihren **Eigenschaften** privat.
 
 **So siehst du sie wieder:** Tippe im Filter auf **Privat** mit dem Schloss :icon-lock::
 
-![„Privat“ im Filter](private-filter)
+![„Privat“ im Filter](private-filter 38% right)
 
 Gib dein Passwort ein und tippe auf **Entsperren**:
 
-![Den Privatbereich entsperren](private-ask)
+![Den Privatbereich entsperren](private-ask 28%)
 
 Über der Liste steht jetzt „Privat“. Das × sperrt sofort wieder. Sonst sperrt sich der Bereich von selbst, wenn du Fundus eine Weile nicht benutzt.
 
-![Der Privatbereich ist offen](private-open)
+![Der Privatbereich ist offen](private-open 42%)
 
 > **Wichtig:** Der Privatbereich gilt nur in Fundus. In der Dateien-App von Nextcloud sind die Dateien weiter zu sehen.
 
@@ -549,7 +549,7 @@ Gib dein Passwort ein und tippe auf **Entsperren**:
 
 Der Knopf :icon-share: zeigt, was mit einem Dokument möglich ist:
 
-![Teilen](share)
+![Teilen](share 46% right)
 
 - **Die Datei** senden oder auf dem Gerät speichern.
 - **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
@@ -562,7 +562,7 @@ Bei einem öffentlichen Link fragt Fundus, wie lange er gelten soll: 1, 2, 7 ode
 
 Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 
-![Einstellungen der App](settings)
+![Einstellungen der App](settings 34% right)
 
 | Eintrag | Wozu |
 |---|---|

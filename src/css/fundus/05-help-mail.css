@@ -11,6 +11,7 @@
 .fx-help li { margin: .25em 0; }
 .fx-help table { border-collapse: collapse; margin: .3em 0 .5em; }
 .fx-help td { padding: .35em .9em .35em 0; vertical-align: top; }
+.fx-help .fx-flow table { width: auto; }
 .fx-help table { width: 100%; max-width: 760px; box-sizing: border-box; white-space: normal; }
 .fx-help tr + tr td { border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .fx-help td, .fx-help th { overflow-wrap: break-word; }
@@ -24,6 +25,14 @@
 .fx-help a[href^="#"] { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
 .fx-help h2, .fx-help h3 { scroll-margin-top: .6em; }
 .fx-help h2:not(:first-child) { padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+/* a narrow picture at the right, the text beside it (1.2.7.115, Jo) – on a narrow screen below its text */
+.fx-help .fx-flow { display: flow-root; }
+.fx-help .fx-flow > .fx-right { float: right; margin: .5em 0 .8em 22px; }
+@container (max-width: 599px) {
+	.fx-help .fx-flow { display: flex; flex-direction: column; }
+	.fx-help .fx-flow > .fx-right { order: 1; float: none; margin: .7em 0 1em; }
+	.fx-help .fx-flow > .fx-after { order: 2; }
+}
 /* the help as a document (1.2.7.114): in the middle of its window, not wider than reads well */
 .fx-help-doc { max-width: 800px; margin: 0 auto; padding: 18px 20px 40px; box-sizing: border-box; }
 @container (min-width: 960px) {

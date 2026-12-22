@@ -9,7 +9,9 @@
   tools/help/build.py --docs D      → D/HILFE.md, D/HELP.md for GitHub, pictures from ../img/help
 
 What the Markdown may use: #, ##, ### with {#id}, paragraphs, lists, tables, > notes, **b**, *i*, `code`,
-[text](#id), ![what it shows](picture-name) and :icon-name: – the picture of the real button, taken
+[text](#id), ![what it shows](picture-name 40%) – 40 % of the text's width, on the screen and on paper;
+(picture-name 40% right): at the right, the text beside it – the block before the picture (right:3 = the three before)
+and all that follows up to the next heading or picture at the right – and :icon-name: – the picture of the real button, taken
 from the file that draws it, so the help never shows a stale one. Standard library only (but --pictures)."""
 import html
 import os
@@ -32,9 +34,13 @@ ICONS = {
     'trash': ('src/js/swipe/00-swipe.js', 'BIN', 0), 'spam': ('src/js/swipe/00-swipe.js', 'SHIELD', 0),
     'lock': ('src/js/ask/00-ask.js', 'LOCK', 0),
 }
+TEXT = 760   # the text's width in CSS pixels (.fx-help-doc without its margins; paper is about as wide)
 # written where no icon can be drawn (the PDF for printing on the iPhone); other icons have their name beside them
 ALT = {'info': ' data-alt="(i)"', 'plus': ' data-alt="+"'}
 LINE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
+
+
+PIC = r'^!\[(.*)\]\(([a-z0-9-]+) (\d+)%(?: (right)(?::(\d))?)?\)$'
 
 
 def read(rel):
@@ -93,18 +99,73 @@ def inline(t):
     return re.sub('\0(\\d+)\0', lambda m: codes[int(m[1])], t)
 
 
-def picture(lang, alt, name):
+def picture(lang, alt, name, share, right=False):
     imgs = ''
     for look in ('light', 'dark'):
         rel = 'img/help/' + lang + '-' + name + '-' + look + '.webp'
         w, h = size(rel)
+        w, h = round(TEXT * share / 100), round(TEXT * share / 100 * h / w)
         imgs += ('<img class="fx-shot-' + look + '" src="help-img/' + os.path.basename(rel) + '" alt="' + html.escape(alt)
                  + '" width="' + str(w) + '" height="' + str(h) + '" loading="lazy">')
-    return '<figure class="fx-help-shot">' + imgs + '</figure>'
+    return '<figure class="fx-help-shot' + (' fx-right' if right else '') + '">' + imgs + '</figure>'
+
+
+def flows(blocks):
+    """Groups the blocks: a list of ('one', block) and ('flow', picture, blocks before it, blocks after it)."""
+    out = []
+    i = 0
+    while i < len(blocks):
+        m = re.match(PIC, blocks[i])
+        if not m or not m[4]:
+            out.append(('one', blocks[i]))
+            i += 1
+            continue
+        lead = [out.pop()[1] for _ in range(int(m[5] or 1))][::-1]
+        rest = []
+        i += 1
+        while i < len(blocks):
+            b, p = blocks[i], re.match(PIC, blocks[i])
+            # the blocks a following picture at the right takes along
+            ahead = next((k for k in range(1, 4) if i + k < len(blocks) and (n := re.match(PIC, blocks[i + k])) and n[4] and k <= int(n[5] or 1)), 0)
+            if b.startswith('#') or ahead or (p and (p[4] or int(p[3]) + int(m[3]) > 96)):
+                break
+            rest.append(b)
+            i += 1
+        out.append(('flow', blocks[i - len(rest) - 1], lead, rest))
+    return out
 
 
 def cells(row):
     return [c.strip() for c in row.strip().strip('|').split('|')]
+
+
+def block_html(lang, block):
+    out = []
+    lines = block.split('\n')
+    first = lines[0]
+    m = re.match(r'^(#{1,3}) (.+?)(?: \{#([a-z0-9-]+)\})?$', first)
+    if m:
+        if len(m[1]) > 1:
+            out.append('<h' + str(len(m[1])) + (' id="' + m[3] + '"' if m[3] else '') + '>' + inline(m[2]) + '</h' + str(len(m[1])) + '>')
+    elif first.startswith('!['):
+        p = re.match(PIC, first)
+        if not p:
+            raise SystemExit('a picture needs its width: ' + first)
+        out.append(picture(lang, p[1], p[2], int(p[3]), bool(p[4])))
+    elif first.startswith('|'):
+        out.append('<table>\n<tr>' + ''.join('<th>' + inline(c) + '</th>' for c in cells(first)) + '</tr>')
+        out += ['<tr>' + ''.join('<td>' + inline(c) + '</td>' for c in cells(r)) + '</tr>' for r in lines[2:]]
+        out.append('</table>')
+    elif first.startswith('> '):
+        out.append('<p class="fx-tip">' + inline(' '.join(x[2:] for x in lines)) + '</p>')
+    elif re.match(r'^(- |\d+\. )', first):
+        tag = 'ul' if first[0] == '-' else 'ol'
+        out.append('<' + tag + '>')
+        out += ['<li>' + inline(re.sub(r'^(- |\d+\. )', '', x)) + '</li>' for x in lines]
+        out.append('</' + tag + '>')
+    else:
+        out.append('<p>' + '<br>'.join(inline(x) for x in lines) + '</p>')
+    return '\n'.join(out)
 
 
 def to_html(lang):
@@ -113,29 +174,14 @@ def to_html(lang):
     out = ['<!-- Built by tools/help/build.py from src/help/help.' + lang + '.md – edit only there. -->',
            '<h2 id="fh-top">' + LANGS[lang][1] + '</h2>', '<ol class="fx-toc">']
     out += ['<li><a href="#' + i + '">' + inline(t) + '</a></li>' for t, i in heads] + ['</ol>']
-    for block in re.split(r'\n{2,}', src.strip()):
-        lines = block.split('\n')
-        first = lines[0]
-        m = re.match(r'^(#{1,3}) (.+?)(?: \{#([a-z0-9-]+)\})?$', first)
-        if m:
-            if len(m[1]) > 1:
-                out.append('<h' + str(len(m[1])) + (' id="' + m[3] + '"' if m[3] else '') + '>' + inline(m[2]) + '</h' + str(len(m[1])) + '>')
-        elif first.startswith('!['):
-            p = re.match(r'^!\[(.*)\]\(([a-z0-9-]+)\)$', first)
-            out.append(picture(lang, p[1], p[2]))
-        elif first.startswith('|'):
-            out.append('<table>\n<tr>' + ''.join('<th>' + inline(c) + '</th>' for c in cells(first)) + '</tr>')
-            out += ['<tr>' + ''.join('<td>' + inline(c) + '</td>' for c in cells(r)) + '</tr>' for r in lines[2:]]
-            out.append('</table>')
-        elif first.startswith('> '):
-            out.append('<p class="fx-tip">' + inline(' '.join(x[2:] for x in lines)) + '</p>')
-        elif re.match(r'^(- |\d+\. )', first):
-            tag = 'ul' if first[0] == '-' else 'ol'
-            out.append('<' + tag + '>')
-            out += ['<li>' + inline(re.sub(r'^(- |\d+\. )', '', x)) + '</li>' for x in lines]
-            out.append('</' + tag + '>')
-        else:
-            out.append('<p>' + '<br>'.join(inline(x) for x in lines) + '</p>')
+    for kind, *part in flows(re.split(r'\n{2,}', src.strip())):
+        if kind == 'one':
+            out.append(block_html(lang, part[0]))
+            continue
+        # on a narrow screen the picture goes below its text (CSS: fx-after)
+        pic, lead, rest = part
+        out += ['<div class="fx-flow">', block_html(lang, pic)] + [block_html(lang, x) for x in lead]
+        out += ['<div class="fx-after">'] + [block_html(lang, x) for x in rest] + ['</div>', '</div>'] if rest else ['</div>']
     text = '\n'.join(out) + '\n'
     ids = set(re.findall(r' id="([^"]+)"', text))
     for a in re.findall(r'href="#([^"]+)"', text):
@@ -157,15 +203,19 @@ def to_docs(lang, folder):
 
     def pic(m):
         base = '../img/help/' + lang + '-' + m[2]
-        w = size('img/help/' + lang + '-' + m[2] + '-light.webp')[0]
         return ('<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + '-dark.webp"><img src="' + base
-                + '-light.webp" alt="' + html.escape(m[1]) + '" width="' + str(w) + '"></picture>')
+                + '-light.webp" alt="' + html.escape(m[1]) + '" width="' + m[3] + '%"' + (' align="right"' if m[4] else '') + '></picture>')
 
     def ico(m):
         with open(os.path.join(folder, 'icons', m[1] + '.svg'), 'w', encoding='utf-8') as f:
             f.write(icon(m[1]).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor', '#b8860b'))
         return '<img src="icons/' + m[1] + '.svg" alt="' + m[1] + '" width="18" align="center">'
-    src = re.sub(r'^!\[(.*)\]\(([a-z0-9-]+)\)$', pic, src, flags=re.M)
+    parts = []
+    for kind, *part in flows(re.split(r'\n{2,}', src.strip())):
+        # GitHub shows align and width of a picture; the line after ends the text beside it
+        parts += [part[0]] if kind == 'one' else [part[0]] + part[1] + part[2] + ['<br clear="right">']
+    src = '\n\n'.join(parts) + '\n'
+    src = re.sub(PIC, pic, src, flags=re.M)
     src = re.sub(r':icon-([a-z]+):', ico, src)
     src = re.sub(r'^(\*\*.+\*\*)\n(?=\S)', r'\1<br>\n', src, flags=re.M)
     with open(os.path.join(folder, LANGS[lang][0]), 'w', encoding='utf-8') as f:
@@ -175,7 +225,7 @@ def to_docs(lang, folder):
 def pictures(folder):
     import io
     from PIL import Image
-    want = {lg + '-' + n + '-' + k for lg in LANGS for n in re.findall(r'^!\[.*\]\(([a-z0-9-]+)\)$', read('src/help/help.' + lg + '.md'), re.M) for k in ('light', 'dark')}
+    want = {lg + '-' + n + '-' + k for lg in LANGS for _, n, *_ in re.findall(PIC, read('src/help/help.' + lg + '.md'), re.M) for k in ('light', 'dark')}
     dest = os.path.join(ROOT, 'img', 'help')
     total = 0
     for name in sorted(want):

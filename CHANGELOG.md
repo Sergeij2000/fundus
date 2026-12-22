@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.115 — 2026-12-22
+- Help: smaller pictures; narrow ones stand at the right with the text beside them – on the screen, on paper and on GitHub (below the text on a phone). Printed it takes about 28 pages instead of 50.
+
 ## 1.2.7.114 — 2026-12-22
 - The help opens in the viewer (app) and in a large window (Nextcloud page) like a document: search in it, print, save and send it. It cannot be edited.
 - The find field in the viewer says “Find in the text” for texts, mails and the help (it said PDF).
