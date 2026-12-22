@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.0 — 2026-12-22
+<!-- sums up -->
+**Fixed**
+- Previews of photos and videos no longer stay away after a start of the app. Until now the list could show only “IMG” or “VID” until the next start.
+- 360° photos and videos: the button with the photo details is back.
+
+**New**
+- `occ fundus:previews` finds previews Nextcloud has on record but whose picture file is missing, so that it can never show them. It only counts; with `--repair` it removes these records, and Nextcloud makes the pictures anew. Your documents and existing pictures are not touched.
+
 ## 1.3.0.3 — 2026-12-22
 New command occ fundus:previews: finds previews Nextcloud has on record but whose picture file is gone – Nextcloud then answers with an error every time and never makes the picture anew. Without an option it only counts and changes nothing; with --repair it removes exactly these records, so Nextcloud makes the pictures anew when they are shown next. Documents and existing pictures are never touched.
 
