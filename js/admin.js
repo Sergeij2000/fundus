@@ -1156,7 +1156,7 @@
 			tb.addEventListener('click', async () => {
 				tb.disabled = true;
 				tr.classList.remove('fundus-said-ok', 'fundus-said-bad');
-				tr.textContent = t('Asking …');
+				tr.textContent = t('Checking …');
 				try {
 					const r = await call('ai/test', {}, 90000);
 					lastTest = r.model ? t('Answer from {model} at {host} in {s} s: “{text}”', { model: r.model, host: r.host, s: (r.ms / 1000).toFixed(1), text: r.text })

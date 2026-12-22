@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.97 — 2026-12-21
+- Administration, AI: while "Check the connection" runs it says "Checking …" instead of "Asking …" (Jo).
+
 ## 1.2.7.96 — 2026-12-21
 - Administration, AI: what "Check the connection" found is green when the AI answered and red when it did not (Jo); plain while asking, and gone once provider, address or key change. The same for "Fetch folder list" of a mail account.
 - Mail account form: the ⓘ of the period no longer stands alone on a line.
