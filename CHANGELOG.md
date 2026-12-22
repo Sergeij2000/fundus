@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.111 — 2026-12-22
+- First installation: something collected before the first background run no longer brings back the display “Tidying word lists 0 %”.
+- Settings pages, dark look: a button under the mouse keeps its dark ground (it turned light, with light text on it).
+
 ## 1.2.7.110 — 2026-12-22
 - Settings pages: every info sign now stands beside the caption it belongs to – none alone on a line or in front of a field any more, also on phones.
 

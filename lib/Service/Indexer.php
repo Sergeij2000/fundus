@@ -71,8 +71,9 @@ class Indexer {
 		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === $want) {
 			return false;
 		}
-		// a first install (1.2.7.107): nothing was read before, so there is nothing to clean up or to fill in
-		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === '' && $this->store->countDocs() === 0) {
+		// a first install (1.2.7.107): nothing was read before, so there is nothing to clean up or to fill in. What was
+		// collected or uploaded before this first run (1.2.7.111) was written by this version and needs neither
+		if ($this->config->getAppValue('fundus', 'scanned_schema', '') === '' && !$this->store->hasDocsBefore(time() - 7 * 86400)) {
 			$this->store->markFresh();
 		}
 		$this->config->setAppValue('fundus', 'scanned_schema', $want);

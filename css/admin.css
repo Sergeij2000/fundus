@@ -467,12 +467,17 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
    the small arrow and picker buttons inside a field or a row, the fold heading. */
 #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info):not(.fundus-hint-i) {
 	background: #fffdf6; border: 1px solid #cdbf94 !important; }
+/* under the mouse (1.2.7.111): in the dark look the light ground made the light text unreadable */
+#fundus-admin { --fundus-btn-hover: #fff8e4; }
 #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info):not(.fundus-hint-i):not(:disabled):hover {
-	background: #fff8e4; border-color: #a08a3c !important; }
+	background: var(--fundus-btn-hover); border-color: #a08a3c !important; }
 @media (prefers-color-scheme: dark) {
+	#fundus-admin { --fundus-btn-hover: #4a4330; }
 	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
 	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
 }
+body[data-themes*="dark"] #fundus-admin { --fundus-btn-hover: #4a4330; }
+body[data-themes*="light"] #fundus-admin { --fundus-btn-hover: #fff8e4; }
 body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
 body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
 body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
@@ -540,7 +545,7 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-b
 .fundus-bd-info-gap { flex: none; width: 26px; height: 1px; }
 .fundus-bd-rv > :is(.fundus-bd-auto-row, .fundus-bd-media2) { flex: 1 1 auto; min-width: 0; }
 #fundus-admin .fundus-bd-rules2 select { background-color: #fffdf6; border: 1px solid #cdbf94 !important; border-radius: var(--border-radius-large, 10px); color: var(--color-main-text, #222); min-height: 36px; }
-#fundus-admin .fundus-bd-rules2 select:not(:disabled):hover { background-color: #fff8e4; border-color: #a08a3c !important; }
+#fundus-admin .fundus-bd-rules2 select:not(:disabled):hover { background-color: var(--fundus-btn-hover); border-color: #a08a3c !important; }
 #fundus-admin .fundus-bd-rules2 select:disabled { opacity: .45; }
 @media (prefers-color-scheme: dark) {
 	body:not([data-themes*="light"]) #fundus-admin .fundus-bd-rules2 select { background-color: #3a3527; border-color: #6b5f3e !important; }

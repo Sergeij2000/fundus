@@ -2117,6 +2117,16 @@ class IndexStore {
 		return null;
 	}
 
+	/** Is anything in the index that was read before this time? */
+	public function hasDocsBefore(int $time): bool {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id')->from('fundus_docs')->where($qb->expr()->lt('indexed_at', $qb->createNamedParameter($time, IQueryBuilder::PARAM_INT)))->setMaxResults(1);
+		$res = $qb->executeQuery();
+		$one = $res->fetchOne();
+		$res->closeCursor();
+		return $one !== false;
+	}
+
 	/** Marks the one-off steps for older indexes as done: the index is new and empty (1.2.7.107). */
 	public function markFresh(): void {
 		foreach (['words_filled' => '1', 'compounds_rule' => self::COMPOUND_RULE, 'compounds_filled' => '1', 'blobs_step' => 'done'] as $k => $v) {

@@ -1,0 +1,167 @@
+/*
+ * The pictures of the help (1.2.7.111): plays the whole way through in an empty test Nextcloud, from the first start
+ * to the private area, and takes every picture light and dark. Usage: node shots.js de|en
+ * Needs the test Nextcloud of tools/help/README.md at http://127.0.0.1:8090 (user anna, no Fundus data yet),
+ * the example files, Dovecot on port 1143 and Fundus' OCR service on 8783. Pictures: /tmp/help-shots/<lang>/.
+ */
+const { chromium, devices } = require('playwright'); const fs = require('fs'); const cp = require('child_process'); const path = require('path');
+const lang = process.argv[2] || 'de'; const only = (process.argv[3] || '').split(',').filter(Boolean);
+const U = 'http://127.0.0.1:8090'; const NC = '/tmp/nc/nc'; const DB = '/tmp/nc/data/owncloud.db'; const OUT = '/tmp/help-shots/' + lang + '/';
+fs.mkdirSync(OUT, { recursive: true });
+const tr = JSON.parse(fs.readFileSync(path.join(__dirname, '../../l10n/de.json'), 'utf8')).translations; const inv = {};
+for (const [k, v] of Object.entries(tr)) { if (typeof v === 'string' && !(v in inv)) { inv[v] = k; } }
+const T = (s) => { if (lang === 'de') { return s; } if (!(s in inv)) { console.log('  no English for', s); return s; } return inv[s]; };
+const occ = (a) => cp.execSync('cd ' + NC + ' && php occ ' + a, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+const cron = (n) => { for (let i = 0; i < n; i++) { cp.execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${DB}',timeout=20);c.execute('update oc_jobs set last_run=0,reserved_at=0 where class like \\'%Fundus%\\'');c.commit()"; cd ${NC}; php -d memory_limit=512M cron.php`, { stdio: 'ignore' }); } };
+const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const LIST = [0, 0, 512, 860];
+
+(async () => {
+	const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+	const opts = { viewport: { width: 1280, height: 860 }, locale: lang === 'de' ? 'de-DE' : 'en-GB', timezoneId: 'Europe/Berlin', colorScheme: 'light', deviceScaleFactor: 1.5 };
+	let state = null; let p; let ctx; const errs = [];
+	const open = async (o) => {
+		if (ctx) { state = await ctx.storageState(); await ctx.close(); }
+		ctx = await b.newContext(Object.assign({}, opts, state ? { storageState: state } : {}, o || {})); p = await ctx.newPage();
+		p.on('pageerror', (e) => errs.push('PAGE ' + e.message.slice(0, 160))); p.on('response', (r) => { if (r.status() >= 500) { errs.push(r.status() + ' ' + r.url().slice(0, 120)); } });
+	};
+	const wait = (ms) => p.waitForTimeout(ms);
+	const go = async (u, w = 3500) => { await p.goto(U + '/index.php' + u); await wait(w); await p.evaluate(() => document.activeElement && document.activeElement.blur()); };
+	/** The group's top just below Nextcloud's bar. */
+	const toTop = async (sel) => { await p.evaluate((sel) => { const e = document.querySelector(sel); e.style.scrollMarginTop = '70px'; e.scrollIntoView({ block: 'start' }); }, sel); await wait(400); };
+	const listTop = async () => { await p.evaluate(() => { let e = document.querySelector('#fa-results'); while (e) { e.scrollTop = 0; e = e.parentElement; } }); await wait(400); };
+	const app = () => go('/apps/fundus/app', 4000);
+	const shot = async (n, sel, pad = 0, maxH = 0) => {
+		await wait(350);
+		for (const m of ['light', 'dark']) {
+			await p.emulateMedia({ colorScheme: m }); await wait(450); const s = { path: OUT + n + '-' + m + '.png' };
+			if (sel) {
+				const r = Array.isArray(sel) ? { x: sel[0], y: sel[1], width: sel[2], height: sel[3] } : await p.locator(sel).first().boundingBox();
+				if (!r) { throw new Error('nothing at ' + sel); }
+				const vp = p.viewportSize(); const x = Math.max(0, r.x - pad), y = Math.max(0, r.y - pad);
+				s.clip = { x, y, width: Math.min(vp.width - x, r.width + 2 * pad), height: Math.min(vp.height - y - (sel instanceof Array ? 0 : 10), r.height + 2 * pad, maxH || 9999) };
+			}
+			await p.screenshot(s);
+		}
+		await p.emulateMedia({ colorScheme: 'light' });
+	};
+	let bad = false;
+	const step = async (n, f) => { if (bad) { bad = false; await app().catch(() => {}); await kind().catch(() => {}); await q('').catch(() => {}); } if (only.length && !only.includes(n)) { return; } try { await f(); console.log('ok', n); } catch (e) { bad = true; console.log('!!', n, e.message.split('\n')[0].slice(0, 200)); await p.screenshot({ path: OUT + 'ERR-' + n + '.png' }).catch(() => {}); } };
+	const li = (t) => p.locator('#fa-results li', { hasText: t }).first();
+	const away = () => p.mouse.move(700, 850);
+	const tap = async (t, w = 3500) => { await li(t).evaluate((x) => x.scrollIntoView({ block: 'center' }), null, { timeout: 6000 }); await wait(500); const r = await li(t).boundingBox(); await p.mouse.click(r.x + Math.min(170, r.width / 2), r.y + 18); await away(); await wait(w); };
+	const q = async (t, w = 2200) => { await p.fill('#fa-q', t); await p.keyboard.press('Enter'); await wait(w); };
+	const esc = async () => { await p.keyboard.press('Escape'); await wait(700); };
+	const pill = (t) => p.locator('button', { hasText: new RegExp('^\\s*' + rx(T(t)) + '\\s*$') }).locator('visible=true').last();
+	const btn = (t) => p.locator('button', { hasText: T(t) }).locator('visible=true').first();
+	const kind = async (...ts) => { for (let i = 0; i < 8; i++) { const c = p.locator('.fa-body .fa-chip[aria-label*="' + T('Filter entfernen: {name}').split(':')[0].replace('{name}', '').trim() + '"]').locator('visible=true').first(); if (!(await c.count())) { break; } await c.click(); await wait(900); }
+		await p.click('#fa-filter-btn'); await wait(800); await pill('Alle').click(); await wait(300); for (const t of ts) { await pill(t).click(); await wait(400); } await p.click('#fa-filter-done'); await wait(2300); };
+	const collect = async (k) => { await p.click('#fa-add'); await wait(1500); await p.locator('#fa-collect button', { hasText: new RegExp('^\\s*' + rx(T(k)) + '\\s*$') }).first().click(); await wait(1200); };
+	const ablage = async () => { await p.locator('button', { hasText: T('Ablage') + ' ›' }).first().click(); await away(); await wait(2500); };
+	const inBody = (t) => p.locator('.fa-body').getByText(T(t), { exact: true }).locator('visible=true').first();
+	const badge = (list) => p.evaluate((list) => {
+		document.querySelectorAll('.hx-b').forEach((x) => x.remove());
+		for (const [n, x, y] of list) { const d = document.createElement('div'); d.className = 'hx-b'; d.textContent = n; d.style.cssText = `position:fixed;left:${x - 14}px;top:${y - 14}px;width:28px;height:28px;border-radius:50%;background:#d6336c;color:#fff;font:700 16px/28px system-ui,sans-serif;text-align:center;z-index:2147483647;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.4);pointer-events:none`; document.body.appendChild(d); }
+	}, list);
+
+	await open(); await p.goto(U + '/index.php/login'); await p.fill('#user', 'anna'); await p.fill('#password', 'Test-Pass-9182'); await p.click('button[type=submit]'); await p.waitForURL((u) => !/login/.test(String(u)), { timeout: 60000 });
+
+	/* ---- setting up ---- */
+	if (!only.length || only.includes('setup')) {
+		await step('start', async () => { await go('/apps/fundus/', 5000); await shot('setup-start', [27, 52, 1227, 427]); await p.click('#fundus-menu-btn'); await wait(700); await shot('setup-menu', [640, 52, 587, 493]); });
+		await p.setViewportSize({ width: 1280, height: 1150 });
+		await step('template', async () => { await go('/settings/admin/fundus'); await shot('setup-template', '#fundus-g-filing', 10); await p.selectOption('#fundus-admin select >> nth=0', { label: T('Privatperson') }); await wait(2500); await shot('setup-template-done', '#fundus-g-filing', 10, 640); });
+		await step('ocr', async () => {
+			await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' }));
+			await p.evaluate((nc) => { const c = document.querySelector('#fundus-setup-cmd'); c.textContent = c.textContent.split(nc).join('/var/www/nextcloud'); }, NC);
+			await shot('setup-ocr', '#fundus-g-collect', 10);
+			occ('config:app:set fundus ocr_url --value http://127.0.0.1:8783'); occ('config:app:set fundus ocr_key --value ' + fs.readFileSync('/etc/fundus-ocr/key', 'utf8').trim());
+			await go('/settings/admin/fundus'); await p.evaluate(() => { document.querySelector('#fundus-ocr-on').click(); }); await wait(1200); await p.evaluate(() => { document.querySelector('#fundus-mail').click(); }); await wait(1200);
+			await go('/settings/admin/fundus'); await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' })); await shot('setup-ocr-on', '#fundus-g-collect', 10);
+		});
+		await p.setViewportSize({ width: 1280, height: 1000 });
+		await step('mail', async () => {
+			await go('/settings/user/fundus'); await p.fill('#fundus-my-folders', '/Scans'); await p.press('#fundus-my-folders', 'Tab'); await wait(1200);
+			await shot('setup-filing-empty', '#fundus-g-filing', 10);
+			await p.click('#fundus-mail-add'); await wait(900); await p.locator('#fundus-mail-add, #fundus-mail-label').first().scrollIntoViewIfNeeded();
+			await p.fill('#fundus-mail-label', lang === 'de' ? 'Privat' : 'Private'); await p.fill('#fundus-mail-host', 'imap.example.com'); await p.fill('#fundus-mail-user', 'anna@example.com'); await p.evaluate(() => document.activeElement.blur());
+			await p.setViewportSize({ width: 1280, height: 1400 }); await toTop('#fundus-mail'); await shot('setup-mail', '#fundus-mail', 14);
+			await p.fill('#fundus-mail-host', '127.0.0.1'); await p.selectOption('#fundus-mail-security', 'none'); await p.fill('#fundus-mail-port', '1143'); await p.fill('#fundus-mail-user', 'anna'); await p.fill('#fundus-mail-pass', 'mail-test'); await p.click('#fundus-mail-test'); await wait(3000); await p.click('#fundus-mail-save'); await wait(2500);
+			await p.evaluate(() => { const d = document.querySelector('#fundus-mail-delete'); if (d && !d.checked) { d.click(); } }); await wait(1200);
+			await toTop('#fundus-g-collect'); await shot('setup-my-ocr', '#fundus-g-collect', 10, 330); await p.setViewportSize({ width: 1280, height: 1000 });
+		});
+		await step('clips', async () => {
+			const page = (t, body) => `<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${body}</article></body></html>`;
+			await app();
+			for (const c of [
+				{ kind: 'page', title: 'Zwiebelkuchen vom Blech', url: 'https://kochbuch.example/zwiebelkuchen', folder: '/Fundus/Rezepte', tags: 'Backen, Herbst', html: page('Zwiebelkuchen vom Blech', '<p>Ein Klassiker für den Herbst, der auch am nächsten Tag noch schmeckt.</p><h2>Zutaten</h2><ul><li>500 g Hefeteig</li><li>1 kg Zwiebeln</li><li>200 g Speck</li><li>3 Eier</li><li>200 g saure Sahne</li></ul><h2>Zubereitung</h2><p>Die Zwiebeln in Ringe schneiden und in Butter glasig dünsten. Eier und saure Sahne verrühren, mit Salz, Pfeffer und Kümmel würzen.</p><p>Den Teig auf dem Blech ausrollen, Zwiebeln und Speck darauf verteilen, die Eiersahne darübergießen und 40 Minuten bei 200 Grad backen.</p>') },
+				{ kind: 'page', title: 'Zehn Wanderungen im Harz', url: 'https://reisemagazin.example/harz', folder: '/Fundus/Reisen', tags: 'Wandern, Harz', html: page('Zehn Wanderungen im Harz', '<p>Vom kurzen Spaziergang bis zur Tagestour: Diese Wege lohnen sich im Herbst besonders.</p><h2>1. Rund um den Stausee</h2><p>Die Strecke ist acht Kilometer lang und fast eben. Unterwegs gibt es zwei Aussichtspunkte.</p><h2>2. Zum Aussichtsturm</h2><p>Der Aufstieg dauert eineinhalb Stunden. Oben reicht der Blick bei klarem Wetter über das ganze Gebirge.</p>') },
+			]) {
+				const r = await p.evaluate(async (c) => { const t = document.head.dataset.requesttoken || (window.OC && window.OC.requestToken); return (await fetch('/index.php/apps/fundus/api/collect', { method: 'POST', headers: { 'Content-Type': 'application/json', requesttoken: t, 'OCS-APIRequest': 'true' }, body: JSON.stringify(c) })).status; }, c);
+				if (r !== 200) { throw new Error('clip ' + r); }
+			}
+			const left = () => Number(cp.execSync(`python3 -c "import sqlite3;c=sqlite3.connect('${DB}',timeout=20);print(c.execute('select count(*) from oc_fundus_ocr where state in (0,5)').fetchone()[0] + (0 if c.execute('select count(*) from oc_fundus_ocr').fetchone()[0] else 1))"`).toString());
+			cron(3); for (let i = 0; i < 20 && left() > 0; i++) { cp.execSync('sleep 6'); cron(1); } cron(2); console.log('  scans still waiting:', left());
+			cp.execSync(`python3 -c "
+import sqlite3,time
+c=sqlite3.connect('${DB}',timeout=20); t=int(time.time())-86400*320
+c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-directory')); c.commit()"`);
+		});
+		await step('proposal', async () => {
+			await go('/settings/user/fundus'); await p.click('#fundus-bd-propose'); await wait(4500); await p.evaluate(() => { document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await wait(400); await shot('setup-proposal', [340, 52, 920, 587]);
+			const take = p.locator('#fundus-bd-proposal button', { hasText: new RegExp('^\\s*' + rx(T('Übernehmen'))) }).first(); await take.evaluate((x) => x.scrollIntoView({ block: 'center' })); await wait(500); const r = await take.boundingBox(); await shot('setup-proposal-take', [340, r.y - 190, 920, 250]);
+			await take.click(); await wait(4000); await go('/settings/user/fundus'); await shot('setup-filing-done', '#fundus-g-filing', 10, 700);
+			await p.setViewportSize({ width: 1280, height: 1150 }); await go('/settings/admin/fundus'); await toTop('#fundus-g-service'); await shot('setup-services', '#fundus-g-service', 10);
+		});
+		await step('private', async () => {
+			await p.setViewportSize({ width: 1280, height: 860 });
+			for (const m of ['light', 'dark']) { await p.emulateMedia({ colorScheme: m }); await go('/settings/user/fundus'); await p.evaluate(() => document.querySelector('#fundus-g-private').scrollIntoView({ block: 'center' })); await p.click('#fundus-pv-pin'); await wait(900); await p.screenshot({ path: OUT + 'setup-private-' + m + '.png', clip: { x: 317, y: 133, width: 947, height: 667 } }); }
+			for (let i = 0; i < 2; i++) { await p.keyboard.type('birke7'); await p.keyboard.press('Enter'); await wait(1200); } await wait(1200);
+			await p.emulateMedia({ colorScheme: 'light' }); const f = p.locator('#fundus-g-private input[type=text]').first(); await f.fill('/Privat'); await f.press('Tab'); await wait(2000); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('#fundus-g-private').scrollIntoView({ block: 'center' }); }); await away(); await shot('private-settings', '#fundus-g-private', 10);
+			await p.click('#fundus-pv-lock'); await wait(1500);
+		});
+	}
+
+	/* ---- the app ---- */
+	await p.setViewportSize({ width: 1280, height: 860 }); await app(); await kind(); await q('');
+	await step('overview', async () => {
+		await tap('Wanderung im Herbst', 5000); await listTop(); const ar = await p.locator('#fa-totop').boundingBox(); const c = async (s, dx = .5, dy = .5) => { const r = await (typeof s === 'string' ? p.locator(s).locator('visible=true').first() : s).boundingBox(); return [r.x + r.width * dx, r.y + r.height * dy]; };
+		const f = await c('#fa-filter-btn'), g = await c('#fa-account'), a = await c(p.locator('button', { hasText: T('Ablage') + ' ›' }), .5, 1), plus = await p.locator('#fa-add').boundingBox(), v = await c('#fa-viewer-find', 0, .5);
+		await badge([[1, ...(await c('#fa-q', .75))], [2, f[0] - 20, f[1] - 14], [3, g[0] + 15, g[1] - 13], [4, a[0], a[1] + 8], [5, ...(await c(p.locator('#fa-results li').nth(2), .62, .8))], [6, ar.x - 10, ar.y + ar.height / 2 + 44], [7, plus.x, plus.y + 6], [8, v[0] - 12, v[1]], [9, 860, 640]]); await shot('overview'); await badge([]);
+	});
+	await step('search', async () => { await q('rechnung'); await tap('77120', 4000); await listTop(); await shot('search'); await q('?'); await shot('search-table', [0, 0, 512, 613]); });
+	await step('card', async () => { await q('neumann'); const r = await li('2026-0318').boundingBox(); await badge([[1, r.x + 14, r.y + 12], [2, r.x + 48, r.y + 74], [3, r.x + (lang === 'de' ? 392 : 340), r.y + 21], [4, r.x + 446, r.y + 48], [5, r.x + 446, r.y + 100]]); await shot('card', [r.x - 10, r.y - 10, r.width + 20, r.height + 20]); await badge([]);
+		await p.mouse.move(r.x + r.width - 40, r.y + r.height / 2, { steps: 5 }); await wait(600); const a = await li('2026-0318').locator('.fx-acts').boundingBox(); await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2, { steps: 4 }); await wait(900); await shot('card-buttons', [0, 0, 512, 373]); await away(); });
+	await step('delete', async () => { await q('einkauf'); const r = await li('Einkauf').boundingBox(); await p.mouse.move(r.x + r.width - 40, r.y + r.height / 2, { steps: 5 }); await wait(600); await li('Einkauf').locator('.fx-act-trash').click(); await wait(700); await shot('delete', [0, 0, 512, 260]); await esc(); await away(); });
+	await step('filter', async () => {
+		await q(''); await p.click('#fa-filter-btn'); await wait(1000); await shot('filter', LIST); await pill('PDF').click(); await wait(400); await pill('PDF').click(); await away(); await wait(600); await shot('filter-off', [0, 250, 512, 230]); await pill('Alle').click(); await wait(400);
+		await pill('E-Mail').click(); await wait(500); await p.locator('button', { hasText: T('Zeitraum') }).locator('visible=true').first().click(); await wait(700); await shot('filter-time', LIST);
+		await p.click('#fa-filter-done'); await wait(2300); await shot('filter-pills', [0, 0, 512, 413]); await tap('Ihre Bestellung', 4500); await shot('mail');
+		await p.click('#fa-filter-btn'); await wait(800); await pill('Alle').click(); await p.click('#fa-filter-saveas'); await wait(900); await shot('filter-save', [253, 540, 780, 320]); await esc(); await esc(); await app(); await kind();
+	});
+	await step('photo', async () => { await tap('Bergsee.jpg', 3500); await listTop(); await p.click('#fa-viewer-info'); await wait(1500); await shot('photo'); await p.click('#fa-viewer-info'); });
+	await step('pdf', async () => { await q('flusensieb'); await tap('WM 700', 4500); await shot('pdf'); });
+	await step('code', async () => { await q('celsius'); await tap('temperatur', 5000); await shot('code'); });
+	await step('edit', async () => { await q(''); await tap('Wanderung im Herbst', 4500); await p.click('#fa-viewer-edit'); await wait(3500); await listTop(); await shot('note-edit'); await p.click('#fa-viewer-edit').catch(() => {}); await wait(1500); await app(); });
+	await step('ocr2', async () => { await q('heizung kluge'); await tap('Scan_0001', 4000); await p.click('#fa-viewer-ocrbtn'); await wait(1800); await shot('ocr'); await q(''); });
+	await step('props', async () => { await tap('2026-0318', 3500); await listTop(); await p.click('#fa-viewer-props'); await wait(2500); await shot('properties', [347, 110, 587, 640]); await esc(); await p.click('#fa-viewer-share'); await wait(1500); await shot('share', [252, 370, 773, 490]); await esc(); });
+	await step('ablage', async () => { await ablage(); await shot('filing'); await inBody('Handwerker').click(); await away(); await wait(2800); await shot('filing-in'); await app(); });
+	await step('collect', async () => {
+		await collect('Notiz'); await wait(1500); await p.frameLocator('#fa-collect iframe').locator('[contenteditable=true]:visible').first().click(); await p.keyboard.type(lang === 'de' ? 'Geschenkideen für Jonas' : 'Gift ideas for Jonas'); await p.keyboard.press('Enter'); await p.keyboard.type(lang === 'de' ? 'Wanderkarte vom Harz, Thermoskanne, Fernglas' : 'Hiking map, thermos flask, binoculars'); await wait(500); await shot('collect-note', [261, 0, 759, 860]);
+		await app(); await collect('Vereinfachte Seite'); await shot('collect-page', [261, 0, 759, 860]); await app(); await collect('Dokument'); await shot('collect-document', [261, 67, 759, 793]); await app(); await collect('Ordner einordnen'); await shot('collect-folder', [261, 133, 759, 727]); await app();
+	});
+	await step('settings', async () => { await p.click('#fa-account'); await wait(1200); await shot('settings', LIST); await p.click('#fa-bm-open'); await wait(1500); await shot('plus', [247, 107, 787, 753]); await app(); });
+	await step('music', async () => {
+		await kind('Musik & Audio'); await away(); await shot('music-artist', LIST); await p.locator('#fa-results').getByText('Die Nachtlichter · Stadt am Fluss').first().click(); await wait(3000); await p.locator('#fa-results').getByText('Leuchtreklame').first().click(); await wait(3500);
+		const pl = p.locator(`[aria-label="${T('Abspielen')}"], [title="${T('Abspielen')}"]`).locator('visible=true').first(); if (await pl.count()) { await pl.click(); } await wait(2500); await away(); await shot('music-player');
+		await p.locator('.fa-head button').first().click(); await wait(2000); await kind('Neueste zuerst'); await tap('Wanderung im Herbst', 4000); await listTop(); await shot('music-bar');
+	});
+	await step('private2', async () => { await app(); await kind(); await q('tagebuch'); await p.click('#fa-filter-btn'); await wait(900); await shot('private-filter', [0, 0, 512, 507]); await p.locator('.fa-privkind').first().click(); await wait(1200); await shot('private-ask', [480, 293, 307, 253]); await p.keyboard.type('birke7'); await p.keyboard.press('Enter'); await wait(3000); if (await p.locator('#fa-filter-done').isVisible()) { await p.click('#fa-filter-done'); } await wait(2300); await shot('private-open', [0, 0, 512, 240]);
+		await p.locator('.fa-chip-priv button, .fa-chip-priv').first().click(); await wait(1200); await q(''); });
+	await step('phone', async () => {
+		await open(Object.assign({}, devices['iPhone 13'], { defaultBrowserType: undefined })); await app(); const cdp = await ctx.newCDPSession(p); const T0 = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+		const swipe = async (t, dx, n) => { await li(t).scrollIntoViewIfNeeded(); await wait(400); const r = await li(t).boundingBox(); const y = r.y + r.height / 2; const x0 = dx < 0 ? 330 : 90; await T0('touchStart', [{ x: x0, y }]); for (let i = 1; i <= 12; i++) { await T0('touchMove', [{ x: x0 + dx * i / 12, y }]); await wait(25); } await T0('touchEnd', []); await wait(700); const s = await li(t).boundingBox(); await shot(n, [0, Math.max(0, Math.min(230, s.y - 160)), 390, 430]); };
+		await swipe('2026-0318', -130, 'phone-delete'); await app(); await swipe('SIE HABEN', 130, 'phone-spam');
+	});
+	console.log([...new Set(errs)].join('\n')); await b.close();
+})();
