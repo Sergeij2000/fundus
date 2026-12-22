@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.98 — 2026-12-21
+- Properties: the tags stand at the very top of the dialog, right below the file's name (Jo) – in the app and on the Fundus page.
+
 ## 1.2.7.97 — 2026-12-21
 - Administration, AI: while "Check the connection" runs it says "Checking …" instead of "Asking …" (Jo).
 

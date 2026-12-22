@@ -383,7 +383,7 @@
 		const done = el('button', 'fx-pd-done ' + (o.doneClass || ''), tr('Done'));
 		done.type = 'button';
 		tagRow.classList.add('fx-pd-row');
-		panel.append(headRow, nameLine, rows, fields, tagRow, same, status, done);
+		panel.append(headRow, nameLine, tagRow, rows, fields, same, status, done);   // the tags at the very top (1.2.7.98, Jo)
 		dlg.appendChild(panel);
 		dlg.addEventListener('click', (e) => {
 			if (e.target === dlg) {
