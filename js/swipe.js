@@ -484,6 +484,42 @@
 	 */
 	const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 	const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+	/*
+	 * The button pill sits in the card's right corner and makes room only where a button floating over the list
+	 * really is in its way (1.2.7.92, Jo: since 1.2.7.88 it stood far from the edge on every card): the paging
+	 * arrows and the "+". Worked out for the card under the pointer, again while the list scrolls below it.
+	 */
+	const ACTS_GAP = 8;   // from the card's edge, and between the pill and a button
+	let actsLi = null;
+	let actsRaf = 0;
+	const actsPlace = () => {
+		actsRaf = 0;
+		const box = actsLi && actsLi.isConnected ? actsLi.querySelector(':scope > .fx-acts') : null;
+		const b = box ? box.getBoundingClientRect() : null;
+		if (!b || !b.width) {
+			return;
+		}
+		const right = actsLi.getBoundingClientRect().right;
+		let edge = right - ACTS_GAP;
+		document.querySelectorAll('#fa-listtop, #fa-listdown, .fa-fab, .fundus-listpager').forEach((x) => {
+			const q = x.getBoundingClientRect();
+			if (q.width && getComputedStyle(x).visibility !== 'hidden' && q.top < b.bottom + 2 && q.bottom > b.top - 2
+				&& q.left < right - ACTS_GAP && q.right > right - ACTS_GAP - b.width) {
+				edge = Math.min(edge, q.left - ACTS_GAP);
+			}
+		});
+		box.style.right = Math.round(right - edge) + 'px';
+	};
+	const actsFor = (li) => {
+		actsLi = li;
+		actsPlace();
+	};
+	document.addEventListener('scroll', () => {
+		if (actsLi && !actsRaf) {
+			actsRaf = requestAnimationFrame(actsPlace);
+		}
+	}, { capture: true, passive: true });
+
 	window.FundusCardActs = function (li, row, o) {
 		const tr = o.tr || ((x) => x);
 		let lastProps = 0;
@@ -555,6 +591,11 @@
 		if (box.children.length) {
 			li.classList.add('fx-acts-on');
 			li.appendChild(box);
+			li.addEventListener('pointerenter', () => actsFor(li));
+			li.addEventListener('focusin', () => actsFor(li));
+			li.addEventListener('pointerleave', () => {
+				actsLi = actsLi === li ? null : actsLi;
+			});
 		}
 	};
 })();

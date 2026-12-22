@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.2.7.92 — 2026-12-21
+- List: the cards' button pill is back in the card's right corner (Jo: since 1.2.7.88 it stood far towards the middle on every card). It moves left only on a card where a floating button really is in its way (paging arrows, "+"), and is placed anew while the list scrolls below the pointer. App and Fundus page alike.
+
 ## 1.2.7.91 — 2026-12-21
 - Settings pages: no explanation button (ⓘ) stands alone on a line any more (Jo): it goes beside the section's heading (private area, document types, AI) or the label of the field it explains (the company's own addresses). Beside a folded section it unfolds it and shows the text.
 - Private area in the personal settings: "Lock now" beside the other buttons while it is unlocked, e.g. after changing the PIN (Jo). While locked, the folder chooser is off as well; before, the ⓘ was switched off in its place.

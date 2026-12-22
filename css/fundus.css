@@ -2029,7 +2029,7 @@ html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidde
 #fundus .fx-doctype-text { font-weight: 600; }
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */
 #fundus .fx-acts-on { position: relative; }
-#fundus .fx-acts { position: absolute; top: 8px; right: 58px;   /* left of the fixed page buttons beside the list */ z-index: 3; display: none; gap: 4px; }
+#fundus .fx-acts { position: absolute; top: 8px; right: 8px;   /* aside only where a floating button is in the way (js/swipe.js, 1.2.7.92) */ z-index: 3; display: none; gap: 4px; }
 #fundus .fx-acts-on:hover > .fx-acts, #fundus .fx-acts-on:focus-within > .fx-acts { display: flex; opacity: 0; transition: opacity .12s; }
 #fundus .fx-acts-on > .fx-acts:hover, #fundus .fx-acts-on > .fx-acts:focus-within { opacity: 1; }   /* 1.2.7.54: only over them */
 #fundus .fx-swipe-open > .fx-acts, #fundus .fx-swiping > .fx-acts { display: none !important; }

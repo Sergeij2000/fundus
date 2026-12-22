@@ -397,8 +397,6 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-act svg { width: 20px; height: 20px; }
 /* the paging arrows sit over the list's top right corner: the line above the list keeps clear of them (1.2.7.12) */
 body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54px; box-sizing: border-box; }
-/* … and the cards' button pill left of them (1.2.7.88, Jo: the arrows covered the first card's pill) – as on the page */
-body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-acts { right: 58px; }
 /* the filing (1.2.7.14, Jo): its line stays below the search bar while the list scrolls */
 .fa-chips.fa-chips-stick { position: sticky; top: var(--fa-stick, 0px); z-index: 4; background: var(--fa-ground); margin: -10px -16px 0; padding: 10px 16px 8px; }
 /* moving to another place: the old list dimmed with a spinner over it until the new one is there */
