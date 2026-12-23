@@ -1061,7 +1061,7 @@
 			const s0 = JSON.parse($('fundus').dataset.status || 'null');
 			if (s0) {
 				showStatus(s0);
-				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc || s0.stills) && s0.progress) {
+				if (((s0.queue > 0 && !s0.settled) || s0.words || s0.covers || s0.ocr || s0.mail || s0.filingCalc || s0.stills || s0.previews) && s0.progress) {
 					showPhase(s0);
 				}
 			}
@@ -1070,7 +1070,7 @@
 		}
 		loadStatus().then((s) => {
 			// Files waiting, or nothing indexed yet (first start): show how the background gets on.
-			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc || s.stills)) {
+			if (s && ((s.queue > 0 && !s.settled) || s.docs === 0 || s.words || s.covers || s.ocr || s.mail || s.filingCalc || s.stills || s.previews)) {
 				watch();
 			} else if (s && !work.running) {
 				el.prog.hidden = true;   // the stored counts showed progress, but only a few files wait
@@ -1082,7 +1082,7 @@
 				return;
 			}
 			loadStatus().then((s) => {
-				if (s && (s.filingCalc || s.stills) && !work.running) {
+				if (s && (s.filingCalc || s.stills || s.previews) && !work.running) {
 					watch();
 				}
 			}).catch(() => {});

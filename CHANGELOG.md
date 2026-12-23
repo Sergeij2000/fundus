@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.5 — 2026-12-23
+While occ fundus:previews runs, the progress card in Fundus shows it: “Checking previews” or “Repairing previews” with a bar and the numbers, in the app and on the Nextcloud page, for administrators.
+
 ## 1.3.1.4 — 2026-12-23
 “Export template” and “Export filing” work inside the Fundus app, too: the settings opened there stand in a frame, and the app window dropped the download without a word; now the window itself saves the file. The copy before a template or filing is replaced comes to your computer in the same way, and Fundus asks whether it has arrived before anything is replaced. Fundus no longer puts such a copy into your Nextcloud files (1.3.1.2).
 

@@ -204,6 +204,8 @@ class StatusService {
 			'privacy' => $uid !== null ? \OCP\Server::get(PrivacyService::class)->state($uid) : null,
 			// stills of videos being made (1.2.7.83, Jo): a progress row of its own
 			'stills' => $uid !== null ? \OCP\Server::get(StillService::class)->progress($uid) : null,
+			// occ fundus:previews at work (1.3.1.5, Jo): a progress row of its own, for administrators
+			'previews' => $uid !== null && \OCP\Server::get(\OCP\IGroupManager::class)->isAdmin($uid) ? \OCP\Server::get(PreviewCheck::class)->progress() : null,
 			// mails being indexed (1.1.1.120): a progress row of its own
 			'mail' => $uid !== null ? \OCP\Server::get(MailService::class)->progress($uid) : null,
 			// the filing being worked out (1.2.7.45, Jo): a progress row of its own – binders and tabs done of all

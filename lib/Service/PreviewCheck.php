@@ -73,6 +73,24 @@ class PreviewCheck {
 		return $n;
 	}
 
+	/** How far the command is (1.3.1.5), noted every few seconds; null: at its end. */
+	public function note(?int $done, int $total = 0, bool $repair = false): void {
+		if ($done === null) {
+			$this->config->deleteAppValue('fundus', 'previews_run');
+		} else {
+			$this->config->setAppValue('fundus', 'previews_run', (string)json_encode(['t' => time(), 'done' => min($done, $total), 'total' => $total, 'repair' => $repair]));
+		}
+	}
+
+	/** For the progress card: {done, total, repair}; null when it does not run – also when it was broken off (silent for 3 minutes). */
+	public function progress(): ?array {
+		$r = json_decode($this->config->getAppValue('fundus', 'previews_run', ''), true);
+		if (!is_array($r) || time() - (int)($r['t'] ?? 0) > 180 || (int)($r['total'] ?? 0) <= 0) {
+			return null;
+		}
+		return ['done' => (int)$r['done'], 'total' => (int)$r['total'], 'repair' => !empty($r['repair'])];
+	}
+
 	/** Where a repair that was broken off goes on; '0' = from the start. */
 	public function mark(): string {
 		$m = $this->config->getAppValue('fundus', 'previews_at', '0');

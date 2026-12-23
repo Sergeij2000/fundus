@@ -50,6 +50,8 @@ class Previews extends Command {
 		$files = $paths = $named = 0;
 		$seen = [];
 		$wait = [];
+		$whole = $this->check->total();
+		$this->check->note($whole - $total, $whole, $repair);   // for the progress card in Fundus
 		$t0 = $said = microtime(true);
 		for ($last = $start; ; $last = $r['last']) {
 			$r = $this->check->next($last);
@@ -87,6 +89,7 @@ class Previews extends Command {
 			}
 			if (microtime(true) - $said >= self::EVERY) {
 				$said = microtime(true);
+				$this->check->note($whole - $total + $sum['n'], $whole, $repair);
 				if ($repair && $wait === []) {
 					$this->check->setMark($r['last']);
 				}
@@ -98,6 +101,7 @@ class Previews extends Command {
 				break;
 			}
 		}
+		$this->check->note(null);
 		if ($repair && $wait !== []) {
 			$output->writeln('<error>Not one picture of all previews was found – the data folder may not be mounted. Nothing was changed.</error>');
 			return 1;

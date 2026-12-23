@@ -1116,6 +1116,7 @@
 	const filingRow = rowRender('fa-pb', 'b');   // the filing being worked out (1.2.7.45)
 	// mails of the mail accounts being indexed (1.1.1.120): real numbers, like the covers
 	const mailRow = rowRender('fa-pm', 'm');
+	const previewRow = rowRender('fa-pr', 'r');   // occ fundus:previews at work (1.3.1.5)
 	const stillRow = rowRender('fa-ps', 's');   // stills of videos being made (1.2.7.83): real numbers, like the covers
 
 	/*
