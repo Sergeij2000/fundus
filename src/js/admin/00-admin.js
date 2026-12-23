@@ -6,7 +6,7 @@
 (function () {
 	'use strict';
 	/** Where the template comes as a file: a plain download address (1.3.1.4) */
-	window.FundusTemplateUrl = () => window.OC.generateUrl('/apps/fundus/api/admin/ai/export');
+	window.FundusTemplateUrl = (base) => window.OC.generateUrl('/apps/fundus/api/admin/ai/export') + '?base=' + (base || window.FundusTemplateBase || '');
 	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
@@ -484,12 +484,13 @@
 			return;
 		}
 		const msg = document.getElementById('fundus-bt-msg');
-		const none = document.getElementById('fundus-bt-none');
-		const reset = document.getElementById('fundus-bt-reset');
+		const radios = [...box.querySelectorAll('input[name="fundus-bt-base"]')];
+		const preset = document.getElementById('fundus-bt-preset');
+		const original = document.getElementById('fundus-bt-original');
 		const baseInfo = document.getElementById('fundus-bt-baseinfo');
 		const own = document.getElementById('fundus-bt-own');
 		const call = async (body) => {
-			const r = await post('bindertemplate', body);
+			const r = await post('bindertemplate', Object.assign({ base: info ? info.base : '' }, body));
 			const back = await r.json().catch(() => ({}));
 			if (!r.ok) {
 				throw new Error(back.error || t('Could not be saved.'));
@@ -502,7 +503,7 @@
 		const howSave = async (body) => {
 			msg.textContent = t('Saving …');
 			try {
-				head(Object.assign({}, info, { how: (await call(Object.assign({ op: 'how' }, body))).how }));
+				head(Object.assign(info, { how: (await call(Object.assign({ op: 'how' }, body))).how }));
 				msg.textContent = t('Saved – every user’s filing is worked out anew.');
 			} catch (e) {
 				head(info);   // back as it was
@@ -526,7 +527,7 @@
 			onChange: async (folders) => {
 				msg.textContent = t('Saving …');
 				try {
-					head(Object.assign({}, info, { never: (await call({ op: 'never', folders })).never }));
+					head(Object.assign(info, { never: (await call({ op: 'never', folders })).never }));
 					msg.textContent = t('Saved – every user’s filing is worked out anew.');
 				} catch (e) {
 					head(info);
@@ -537,12 +538,18 @@
 		if (never) {
 			neverBox.appendChild(never.el);
 		}
+		// info is the tree's own object: a change put into it (how, never, preset) also holds when the tree draws itself anew
 		const head = (i) => {
 			info = i;
-			none.hidden = !!(i.nodes && i.nodes.length);
-			baseInfo.textContent = !i.chosen ? '' : (i.base === 'private' ? t('Now: the set for a private person, changed as you like')
-				: i.base === 'company' ? t('Now: the set for a company, changed as you like') : t('Now: your own set'))
-				+ (metaLine(i.meta, t, true) ? ' · ' + metaLine(i.meta, t, true) : '');
+			window.FundusTemplateBase = i.base;   // for the export and the AI's part of the page
+			radios.forEach((r) => {
+				r.checked = r.value === i.base;
+			});
+			preset.checked = i.preset === i.base;
+			preset.disabled = preset.checked;   // one of the two always is: chosen with the other template on the page
+			original.disabled = !i.custom;
+			original.title = i.custom ? '' : t('This is the original.');
+			baseInfo.textContent = i.custom ? t('Changed by you') + (metaLine(i.meta, t, false) ? ' · ' + metaLine(i.meta, t, false) : '') : t('Original of Fundus');
 			// how the words are looked for (1.2.7.32)
 			if (i.how && howBox) {
 				howBox.hidden = false;
@@ -554,7 +561,7 @@
 				never.set(i.never || []);
 			}
 			// the company's own addresses: not for the private person's set
-			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private' && !(i.own || []).length;
+			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private';
 			if (document.activeElement !== own) {
 				own.value = (i.own || []).join('; ');
 			}
@@ -566,61 +573,90 @@
 			op: (what) => call(what),
 			stars: true,
 			template: true,
-			empty: t('No template yet.'),
+			empty: t('No binders in this template.'),
 			onDraw: head,
 			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
 		});
+		/** The template fetched and drawn: the one on the page, or the one named (1.3.1.8: there are two). */
+		const load = async (base) => {
+			const b = base || (info ? info.base : '');
+			const r = await post('bindertemplate' + (b ? '?base=' + b : ''), null);
+			if (!r.ok) {
+				throw new Error(String(r.status));
+			}
+			editor.set(await r.json());
+		};
 		// the template replaced or changed by the AI's rules or an import (1.2.7.15): drawn anew
-		window.addEventListener('fundus-template-changed', async () => {
+		window.addEventListener('fundus-template-changed', async (e) => {
+			if (e.detail && e.detail.shown) {
+				return;   // from here
+			}
 			try {
-				const r = await post('bindertemplate', null);
-				editor.set(await r.json());
-			} catch (e) {
+				await load(e.detail && e.detail.base);
+			} catch (x) {
 				// the next change brings it
 			}
 		});
 		// the document types changed below: their names and new ones in the rules (1.2.7.5)
 		window.addEventListener('fundus-types-changed', async () => {
 			try {
-				const r = await post('bindertemplate', null);
-				editor.set(await r.json());
+				await load();
 			} catch (e) {
 				// the next change brings them
 			}
 		});
-		reset.addEventListener('change', async () => {
-			const base = reset.value;
-			reset.value = '';
-			if (!base) {
+		const baseName = (b) => (b === 'company' ? t('Company') : t('Private person'));
+		const shown = () => window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { shown: true } }));
+		radios.forEach((r) => r.addEventListener('change', async () => {
+			if (!r.checked) {
 				return;
 			}
-			const name = base === 'company' ? t('Company') : t('Private person');
-			if (info && info.nodes.length) {
-				// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
-				const a = await window.FundusAsk({
-					title: t('Use the template “{name}”?', { name }),
-					text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
-					check: { label: t('Save the present template as a file first'), checked: true },
-					ok: t('Replace template'),
-					cancel: t('Cancel'),
-					danger: true,
-				});
-				if (!a.ok) {
+			msg.textContent = '';
+			try {
+				await load(r.value);
+				shown();
+			} catch (e) {
+				head(info);   // back to the one that is drawn
+				msg.textContent = t('Could not be loaded.');
+			}
+		}));
+		preset.addEventListener('change', async () => {
+			preset.disabled = true;
+			msg.textContent = t('Saving …');
+			try {
+				head(Object.assign(info, { preset: (await call({ op: 'preset' })).preset }));
+				msg.textContent = t('Saved');
+			} catch (e) {
+				head(info);
+				msg.textContent = e.message;
+			}
+		});
+		original.addEventListener('click', async () => {
+			const name = baseName(info.base);
+			// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
+			const a = await window.FundusAsk({
+				title: t('Back to the original of “{name}”?', { name }),
+				text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
+				check: { label: t('Save the present template as a file first'), checked: true },
+				ok: t('Replace template'),
+				cancel: t('Cancel'),
+				danger: true,
+			});
+			if (!a.ok) {
+				return;
+			}
+			if (a.checked) {
+				msg.textContent = t('Saving a copy …');
+				const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
+				if (!go) {
+					msg.textContent = go === null ? t('The copy could not be saved – nothing was reset.') : t('Nothing was replaced.');
 					return;
-				}
-				if (a.checked) {
-					msg.textContent = t('Saving a copy …');
-					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
-					if (!go) {
-						msg.textContent = go === null ? t('The copy could not be saved – nothing was reset.') : t('Nothing was replaced.');
-						return;
-					}
 				}
 			}
 			// said after it: change() ends with its own "Saved"
-			if (await editor.change({ op: 'reset', base })) {
-				msg.textContent = t('Template: “{name}”', { name });
-				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
+			if (await editor.change({ op: 'reset' })) {
+				msg.textContent = t('“{name}” is the original again.', { name });
+				shown();
 			}
 		});
 		own.addEventListener('change', () => editor.change({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }));
@@ -629,8 +665,7 @@
 		}));
 		(async () => {
 			try {
-				const r = await post('bindertemplate', null);
-				editor.set(await r.json());
+				await load();
 			} catch (e) {
 				msg.textContent = t('Could not be loaded.');
 			}

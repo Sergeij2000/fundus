@@ -322,7 +322,6 @@ body.fa-split.fa-split-max .fa-listdown, body.fa-split.fa-split-max .fa-listtop 
 body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 
 /* no template for the filing binders yet (1.2.7.4): the hint with its link */
-.fa-filing a { color: inherit; text-decoration: underline; }
 
 /* the hint that Fundus can propose filing binders (1.3.1.6, Jo): quiet gold, nothing is wrong; the actions like the link of the template's hint */
 .fundus-offer { display: block; width: calc(100% - var(--fa-az-room, 0px)); box-sizing: border-box; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--fa-gold, #a08a3c); background: rgba(160, 138, 60, .1);

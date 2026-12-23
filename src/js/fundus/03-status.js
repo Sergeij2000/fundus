@@ -16,7 +16,6 @@
 			sp.textContent = s.space ? s.space.text : '';
 			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
 		}
-		filingNote($('fundus-filing'), s.filing, tr);
 		window.FundusFilingOffer($('fundus-offer'), s, {
 			tr,
 			open: () => {
@@ -27,31 +26,6 @@
 		});
 		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		showVersions();
-	}
-
-	/*
-	 * No template for the filing binders yet (1.2.7.4, Jo: after a new install or an update from a version without
-	 * binders): the server says so with every status, until the admin has chosen one – the admin gets a link there.
-	 */
-	function filingNote(box, f, tr) {
-		if (!box) {
-			return;   // a page from before 1.2.7.4 still open with this script
-		}
-		const show = !!f && !f.template;
-		box.hidden = !show;
-		box.textContent = '';
-		if (!show) {
-			return;
-		}
-		box.appendChild(document.createTextNode(f.admin
-			? tr('No template for the filing binders yet: Fundus can propose none to the users. Please choose one on the administration page of Fundus.') + ' '
-			: tr('No template for the filing binders yet: Fundus can propose none. Your administrator has to choose one on the administration page of Fundus.')));
-		if (f.admin && f.url) {
-			const a = document.createElement('a');
-			a.href = f.url;
-			a.textContent = tr('To the template …');
-			box.appendChild(a);
-		}
 	}
 
 	async function loadStatus() {

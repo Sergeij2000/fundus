@@ -1043,7 +1043,7 @@
 				throw new Error(back.error || t('Could not be saved.'));
 			}
 			// the lists show it at once (1.3.1.3)
-			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms'].includes(data.op) : data.op === 'adopt')) {
+			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms', 'base'].includes(data.op) : data.op === 'adopt')) {
 				window.FundusFiling.changed();
 			}
 			return back;
@@ -1118,8 +1118,10 @@
 		async function propose() {
 			busy(t('Fundus looks through your documents …'));
 			let items;
+			let choice;
 			try {
-				items = (await call('GET', '/proposal')).items || [];
+				choice = await call('GET', '/proposal');
+				items = choice.items || [];
 			} catch (e) {
 				idle();
 				propBox.textContent = e.message;
@@ -1307,6 +1309,7 @@
 			propBox.textContent = '';
 			propBox.appendChild(el('h4', '', t('Proposal for your filing')));
 			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now – a tap on it shows them. Ticked is what is taken over; ✱ made from your documents. Rename, add tabs and binders, change rules, move documents that are in the wrong place – nothing is kept before “Take over”.')));
+			propBox.appendChild(chooser(choice, () => JSON.stringify([send(), d.moves, d.nodes.map((n) => n.on)])));
 			const dBox = el('div', 'fundus-bd-tree fundus-bd-draft');
 			const dMsg = el('p', 'fundus-admin-msg');
 			dMsg.setAttribute('aria-live', 'polite');
@@ -1662,6 +1665,81 @@
 			editor.set(view());
 			editor.change({ op: 'none' });
 			propBox.scrollIntoView({ block: 'nearest' });
+		}
+
+		/*
+		 * Which template the proposals come from (1.3.1.8, Jo: not up to the administrator – somebody with a private and a
+		 * company account takes another one in each). Kept for the account at once; binders already made stay as they
+		 * are. With "Company" its own mail addresses: what comes from them is outgoing.
+		 */
+		function chooser(choice, state) {
+			const wrap = el('div', 'fundus-base-choice');
+			const row = el('p', 'fundus-admin-row fundus-base-row');
+			row.setAttribute('role', 'radiogroup');
+			row.setAttribute('aria-label', t('Template'));
+			row.appendChild(el('span', '', t('Template')));
+			let start = '';
+			setTimeout(() => {
+				start = state();
+			}, 0);
+			const again = async (body) => {
+				if (start !== '' && state() !== start && !(await window.FundusAsk({
+					title: t('Discard the proposal?'),
+					text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
+					ok: t('Discard'),
+					cancel: t('Cancel'),
+					danger: true,
+				})).ok) {
+					return false;
+				}
+				try {
+					await call('POST', '', Object.assign({ op: 'base' }, body));
+				} catch (e) {
+					msg.textContent = e.message;
+					return false;
+				}
+				propose();
+				return true;
+			};
+			[['private', t('Private person')], ['company', t('Company')]].forEach(([v, label]) => {
+				const r = el('input', 'radio');
+				r.type = 'radio';
+				r.name = 'fundus-bd-base';
+				r.id = 'fundus-bd-base-' + v;
+				r.value = v;
+				r.checked = choice.base === v;
+				r.addEventListener('change', async () => {
+					if (!(await again({ base: v }))) {
+						row.querySelector('#fundus-bd-base-' + choice.base).checked = true;
+					}
+				});
+				const l = el('label', '', label);
+				l.htmlFor = r.id;
+				row.append(r, l);
+			});
+			wrap.appendChild(row);
+			if (choice.base === 'company') {
+				const p = el('p', 'fundus-admin-row fundus-base-own');
+				const l = el('label', '', t('The company’s own mail addresses and domains'));
+				l.htmlFor = 'fundus-bd-own';
+				const i = el('input');
+				i.type = 'text';
+				i.id = 'fundus-bd-own';
+				i.spellcheck = false;
+				i.autocapitalize = 'off';
+				i.placeholder = t('e.g. info@firma.de; @firma.de – separated by ;');
+				i.value = (choice.own || []).join('; ');
+				i.addEventListener('change', async () => {
+					if (!(await again({ own: i.value }))) {
+						i.value = (choice.own || []).join('; ');
+					}
+				});
+				p.append(l, i);
+				p.append(el('br'), el('em', 'fundus-admin-hint', t('What comes from these addresses is outgoing: your invoices and offers to customers.')
+					+ ((choice.ownAll || []).length ? ' ' + t('Set by the administrator for all: {list}', { list: choice.ownAll.join('; ') }) : '')));
+				wrap.appendChild(p);
+			}
+			return wrap;
 		}
 
 		/*

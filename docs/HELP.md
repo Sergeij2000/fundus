@@ -37,27 +37,25 @@ Fundus works at once and needs no other programs.
 
 When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.
 
-The red note at the top belongs here: there is no template for the filing binders yet. You choose it in a moment in [step 3](#fh-setup-template), then the note disappears. Reading the files works without it too.
-
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-start-dark.webp"><img src="../img/help/en-setup-start-light.webp" alt="Fundus right after the installation" width="75%"></picture>
 
 > **Nothing happens?** Nextcloud’s background jobs should be set to **Cron** (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.
 
 <a id="fh-setup-template"></a>
 
-### Step 3: Choose a template for the filing binders
+### Step 3: Adapt the templates for the filing binders (optional)
 
-Fundus files documents into binders, for example “Insurances” or “Taxes”. A template decides which binders it proposes to its users.
+Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with two templates for this: **Private person** and **Company**. Both work at once. Every user chooses one of them in [step 6](#fh-setup-filing).
 
-The link **To the template …** in the red note opens the administration page. Later you find it under Administration → **Fundus**.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-template-dark.webp"><img src="../img/help/en-setup-template-light.webp" alt="No template yet" width="65%"></picture>
-
-At **Start from**, choose **Private person** or **Company**. The template appears at once and is already saved:
+So there is nothing you have to do here. To change a template for all users, open Administration → **Fundus**. At the top you choose which of the two you see and edit:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-template-done-dark.webp"><img src="../img/help/en-setup-template-done-light.webp" alt="The template for a private person" width="60%"></picture>
 
-You can now adapt names, tabs and rules, but you don’t have to.
+- You can change names, tabs and rules. Every change is saved at once.
+- **Chosen beforehand for new accounts** decides which template is ticked for users who have not chosen one yet.
+- **Back to the original …** below the list undoes your changes to this template.
+
+Binders that users have already created stay as they are.
 
 <a id="fh-setup-ocr"></a>
 
@@ -131,6 +129,12 @@ Without the hint: profile picture → **Settings** → **Fundus** (under “Pers
 **Proposals …** shows the binders of the template. The number behind each name tells how many of your documents would go there:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-proposal-dark.webp"><img src="../img/help/en-setup-proposal-light.webp" alt="Proposal for the filing" width="60%"></picture>
+
+At **Template**, choose **Private person** or **Company**. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
+
+With **Company**, you also enter the company’s own mail addresses. They tell Fundus which invoices and offers come from you:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-proposal-company-dark.webp"><img src="../img/help/en-setup-proposal-company-light.webp" alt="The template Company with its own mail addresses" width="60%"></picture>
 
 At the very bottom, click **Take over**:
 

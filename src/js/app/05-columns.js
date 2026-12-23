@@ -657,7 +657,7 @@
 				window.FundusGlideBy(listBox(), listMax() - listY(), { steps: true });
 			},
 		});
-		const above = ['fa-space', 'fa-filing', 'fa-offer', 'fa-progress'].map($).filter(Boolean);
+		const above = ['fa-space', 'fa-offer', 'fa-progress'].map($).filter(Boolean);
 		const lplace = () => {
 			const ul = $('fa-results');
 			const head = document.querySelector('.fa-head');

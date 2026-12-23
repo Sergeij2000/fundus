@@ -83,7 +83,7 @@ class AiRules {
 				// names stay ids
 			}
 		}
-		return ['how' => $this->binders->filingHow(), 'typeNames' => $typeNames, 'started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
+		return ['base' => $r['base'] ?? BinderTemplate::defaultBase($this->config), 'how' => $this->binders->filingHow(), 'typeNames' => $typeNames, 'started' => $r['started'], 'model' => $r['model'], 'host' => $r['host'], 'at' => $r['at'], 'steps' => count($steps),
 			'next' => $steps[$r['at']]['name'] ?? '', 'done' => $r['at'] >= count($steps), 'docs' => $r['docs'], 'usage' => $r['usage'],
 			'errors' => $r['errors'], 'rows' => $r['rows'] ?? null, 'adopted' => $r['adopted'] ?? [],
 			'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
@@ -92,9 +92,10 @@ class AiRules {
 			'scope' => $r['scope'] ?? 'binders', 'typeRows' => $r['typeRows'] ?? null, 'typeAdopted' => $r['typeAdopted'] ?? []];
 	}
 
-	private function template(): array {
-		$t = BinderTemplate::stored();
-		if ($t === null || $t['nodes'] === []) {
+	/** The template the run is about (1.3.1.8: there are two); before a run the one named. */
+	private function template(?string $base = null): array {
+		$t = BinderTemplate::stored($this->config, $base ?? ($this->run()['base'] ?? null));
+		if ($t['nodes'] === []) {
 			throw new \InvalidArgumentException('no template');
 		}
 		return $t;
@@ -143,13 +144,13 @@ class AiRules {
 	 * A new run. $scope (1.2.7.22, Jo): 'both' – document types and filing rules; 'types' or 'binders' – that part
 	 * evaluated anew, the other part's outcome of the run before kept.
 	 */
-	public function start(string $uid, string $scope = 'both'): array {
+	public function start(string $uid, string $scope = 'both', ?string $base = null): array {
 		$scope = in_array($scope, ['both', 'types', 'binders'], true) ? $scope : 'both';
 		$s = $this->ai->settings();
 		if (!$s['on']) {
 			throw new \InvalidArgumentException('off');
 		}
-		$t = $this->template();
+		$t = $this->template(in_array($base, BinderTemplate::BASES, true) ? $base : BinderTemplate::defaultBase($this->config));
 		// only the types, no binder kept from the AI: the documents alone, without trying the whole template (1.2.7.27 – quick)
 		$ev = $this->binders->templateEval($uid, $scope === 'types' && $s['skip'] === [] ? [] : $t['nodes']);
 		[$skipKeys, $skipDocs] = $this->kept($s, $ev);
@@ -211,7 +212,7 @@ class AiRules {
 		}
 		$r = ['started' => time(), 'uid' => $uid, 'model' => ($s['model'] !== '' ? $s['model'] : $s['modelDefault']), 'host' => $this->ai->host(),
 			'steps' => $steps, 'at' => 0, 'docs' => $docs, 'chars' => $docs * $s['chars'], 'labels' => [], 'proposals' => [],
-			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => [], 'scope' => $scope,
+			'errors' => [], 'usage' => ['in' => 0, 'out' => 0], 'rows' => null, 'how' => [], 'scope' => $scope, 'base' => $t['base'],
 			'typeLabels' => [], 'typeCues' => [], 'typeProposals' => [], 'newTypes' => [], 'typeRows' => null, 'placeWish' => [], 'newPlaces' => []];
 		// the other part's outcome of the run before stays (one part evaluated anew)
 		$prev = $this->run();
@@ -221,7 +222,7 @@ class AiRules {
 			$this->config->deleteAppValue('fundus', self::BEFORE);
 		}
 		if ($prev !== null && $scope !== 'both') {
-			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces', 'bindersAt']
+			$keepKeys = $scope === 'types' ? ['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces', 'bindersAt', 'base']
 				: ['typeRows', 'typeProposals', 'newTypes', 'typeAdopted', 'typeLabels', 'typeCues', 'typesAt'];
 			foreach ($keepKeys as $k) {
 				if (array_key_exists($k, $prev)) {
@@ -996,7 +997,7 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		}
 		$oldRules = DocRules::current();
 		$newRules = ['types' => $this->typesApplied($oldRules['types'], $r, $keys)];
-		$u = $this->binders->templateEval($r['uid'], (BinderTemplate::stored()['nodes'] ?? []))['u'];
+		$u = $this->binders->templateEval($r['uid'], BinderTemplate::stored($this->config, $r['base'] ?? null)['nodes'])['u'];
 		$ids = array_keys(array_filter($u, fn ($d) => empty($d['image'])));
 		$old = [];
 		$new = [];
@@ -1064,9 +1065,9 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 	 * that is gone – rows, proposals, new places and when it was evaluated are dropped; the document types' part stays
 	 * (their list is not touched by the reset).
 	 */
-	public function templateReset(): void {
+	public function templateReset(string $base = ''): void {
 		$r = $this->run();
-		if ($r === null) {
+		if ($r === null || ($base !== '' && ($r['base'] ?? BinderTemplate::defaultBase($this->config)) !== $base)) {
 			return;
 		}
 		foreach (['rows', 'proposals', 'adopted', 'inboxBefore', 'inboxAfter', 'labels', 'how', 'placeWish', 'newPlaces', 'bindersAt'] as $k) {
@@ -1098,16 +1099,17 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 	}
 
 	/** The template as JSON, with what the last AI run found (for another cloud, or for the Fundus project). */
-	public function export(string $version): array {
-		$t = BinderTemplate::stored() ?? ['base' => '', 'nodes' => []];
+	public function export(string $version, ?string $base = null): array {
+		$t = BinderTemplate::stored($this->config, $base);
 		$r = $this->run();
+		$mine = $r !== null && ($r['base'] ?? BinderTemplate::defaultBase($this->config)) === $t['base'];   // the AI's outcome of this template only
 		$out = ['kind' => 'fundus-binder-template', 'fundus' => $version, 'exported' => date('c'), 'base' => $t['base'], 'own' => BinderTemplate::own(),
 			'types' => $this->binders->types(), 'nodes' => $t['nodes'], 'docTypes' => DocRules::current()['types']];
 		if ($r !== null && ($r['typeRows'] ?? null) !== null) {
 			$out['aiTypes'] = ['adopted' => $r['typeAdopted'] ?? [], 'rows' => array_map(fn ($x) => ['key' => $x['key'], 'name' => $x['name'], 'new' => $x['isNew'],
 				'old' => $x['old'], 'proposed' => $x['new'], 'reason' => $x['reason']], $r['typeRows'])];
 		}
-		if ($r !== null && ($r['rows'] ?? null) !== null) {
+		if ($mine && ($r['rows'] ?? null) !== null) {
 			$out['ai'] = ['started' => date('c', (int)$r['started']), 'model' => $r['model'], 'documents' => $r['docs'], 'usage' => $r['usage'],
 				'adopted' => $r['adopted'] ?? [], 'inboxBefore' => $r['inboxBefore'] ?? null, 'inboxAfter' => $r['inboxAfter'] ?? null,
 				'rows' => array_map(fn ($x) => ['key' => $x['key'], 'path' => implode(' › ', $x['path']), 'old' => $x['old'], 'new' => $x['new'], 'reason' => $x['reason']], $r['rows'])];
@@ -1116,17 +1118,18 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 	}
 
 	/** A template from such a JSON replaces the present one. */
-	public function import(string $json): array {
+	public function import(string $json, ?string $on = null): array {
 		$j = json_decode($json, true);
 		if (!is_array($j) || ($j['kind'] ?? '') !== 'fundus-binder-template' || !is_array($j['nodes'] ?? null) || $j['nodes'] === []) {
 			throw new \InvalidArgumentException('not a Fundus template');
 		}
-		$base = in_array($j['base'] ?? '', ['private', 'company', 'own'], true) ? (string)$j['base'] : 'own';
+		// into the template it was made from; a file that names none (a user's filing): the one on the page
+		$base = in_array($j['base'] ?? '', BinderTemplate::BASES, true) ? (string)$j['base'] : (string)$on;
 		$kept = BinderTemplate::save($this->config, $base, $j['nodes'], is_array($j['own'] ?? null) ? $j['own'] : null, 'import');
 		// the document types with it (1.2.7.22): when the file holds them
 		if (is_array($j['docTypes'] ?? null) && $j['docTypes'] !== []) {
 			\OCP\Server::get(DocRules::class)->save(['types' => $j['docTypes']], 'import');
 		}
-		return ['nodes' => count($kept['nodes'] ?? $kept), 'types' => is_array($j['docTypes'] ?? null) ? count($j['docTypes']) : 0];
+		return ['base' => $kept['base'], 'nodes' => count($kept['nodes']), 'types' => is_array($j['docTypes'] ?? null) ? count($j['docTypes']) : 0];
 	}
 }

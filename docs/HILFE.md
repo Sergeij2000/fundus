@@ -37,27 +37,25 @@ Fundus läuft sofort und braucht keine weiteren Programme.
 
 Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.
 
-Der rote Hinweis oben gehört dazu: Es gibt noch keine Vorlage für die Ablageordner. Die wählst du gleich in [Schritt 3](#fh-setup-template), danach verschwindet er. Das Einlesen läuft auch ohne sie.
-
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-start-dark.webp"><img src="../img/help/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="75%"></picture>
 
 > **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
 
 <a id="fh-setup-template"></a>
 
-### Schritt 3: Vorlage für die Ablageordner wählen
+### Schritt 3: Vorlagen für die Ablageordner anpassen (freiwillig)
 
-Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Welche Ablageordner es seinen Benutzern vorschlägt, bestimmt eine Vorlage.
+Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es zwei Vorlagen mit: **Privatperson** und **Firma**. Beide funktionieren sofort. Welche er nimmt, wählt jeder Benutzer in [Schritt 6](#fh-setup-filing) selbst.
 
-Der Link **Zur Vorlage …** im roten Hinweis öffnet die Verwaltungsseite. Später findest du sie unter Verwaltung → **Fundus**.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-dark.webp"><img src="../img/help/de-setup-template-light.webp" alt="Noch keine Vorlage" width="65%"></picture>
-
-Bei **Zurücksetzen auf** entweder **Privatperson** oder **Firma** auswählen. Die Vorlage erscheint sofort und ist schon gespeichert:
+Du musst hier also nichts tun. Möchtest du eine Vorlage für alle Benutzer ändern, öffne Verwaltung → **Fundus**. Oben wählst du, welche der beiden du siehst und bearbeitest:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-template-done-dark.webp"><img src="../img/help/de-setup-template-done-light.webp" alt="Die Vorlage für eine Privatperson" width="60%"></picture>
 
-Namen, Register und Regeln lassen sich jetzt anpassen, müssen es aber nicht.
+- Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.
+- **Bei neuen Konten vorausgewählt** legt fest, welche Vorlage Benutzer angekreuzt finden, die noch keine gewählt haben.
+- **Zurück zum Original …** unter der Liste macht deine Änderungen an dieser Vorlage rückgängig.
+
+Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.
 
 <a id="fh-setup-ocr"></a>
 
@@ -131,6 +129,12 @@ Ohne den Hinweis geht es so: Profilbild → **Einstellungen** → **Fundus** (un
 **Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-dark.webp"><img src="../img/help/de-setup-proposal-light.webp" alt="Vorschlag für die Ablage" width="60%"></picture>
+
+Bei **Vorlage** wählst du **Privatperson** oder **Firma**. Die passenden Ordner erscheinen sofort. Fundus merkt sich die Wahl für dieses Konto, so kann ein privates Konto eine andere Vorlage haben als das der Firma. Du kannst sie jederzeit ändern, angelegte Ablageordner bleiben dabei, wie sie sind.
+
+Bei **Firma** trägst du auch die eigenen Mailadressen der Firma ein. Daran erkennt Fundus, welche Rechnungen und Angebote von dir stammen:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-company-dark.webp"><img src="../img/help/de-setup-proposal-company-light.webp" alt="Die Vorlage Firma mit eigenen Mailadressen" width="60%"></picture>
 
 Ganz unten auf **Übernehmen**:
 

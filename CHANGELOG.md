@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.8 — 2026-12-23
+- Both templates for the filing binders, “Private person” and “Company”, are there for everyone without an administrator setting anything up. Each account chooses its own above the proposals; with “Company” it also enters the company’s own mail addresses. Binders already created stay as they are.
+- The red note about a missing template is gone.
+- Administration: both templates can be adapted for all accounts, one can be chosen beforehand, and each can go back to the original. A template adapted before is kept.
+- Settings of the template no longer show their old state after folding the list.
+
 ## 1.3.1.7 — 2026-12-23
 Standard template for private persons: photos get a tab per year, no longer one per photo folder below it. A template chosen before stays as it is. The rules of a filing binder: the choice “✱ Tabs” no longer sticks out of its frame in narrow windows, every ⓘ stands beside its field instead of on a line of its own, and “below” stays with the choice it belongs to.
 

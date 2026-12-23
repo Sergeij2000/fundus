@@ -22,11 +22,7 @@ class Personal implements ISettings {
 
 	public function getForm(): TemplateResponse {
 		$uid = (string)($this->session->getUser()?->getUID() ?? '');
-		$filing = \OCA\Fundus\Service\BinderTemplate::filing($uid);
 		return new TemplateResponse('fundus', 'personal', [
-			'template' => $filing['template'],
-			'isAdmin' => $filing['admin'],
-			'adminUrl' => $filing['url'],
 			'ocr' => $uid !== '' && $this->ocr->configured() ? $this->ocr->userSettings($uid) : null,
 			'mail' => $uid !== '' && $this->mail->allowed() ? $this->mail->accounts($uid) : null,
 			'mailImages' => $uid !== '' && $this->mail->imagesAuto($uid),

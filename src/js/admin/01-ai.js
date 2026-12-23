@@ -298,10 +298,12 @@
 			// the run
 			sub.appendChild(el('h4', '', t('Propose rules')));
 			sub.appendChild(el('p', 'settings-hint', t('Your own documents are read (the admin signed in). The AI says where its sampled documents belong and proposes the rules of each binder and tab; Fundus tries them out on all documents and shows what changes – you choose what goes into the template.')));
+			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('The run looks at the template chosen above: “{name}”.', { name: baseName(window.FundusTemplateBase) })));
 			sub.appendChild(runBox());
 			box.appendChild(msg);
 		}
 
+		const baseName = (b) => (b === 'company' ? t('Company') : t('Private person'));
 		function runBox() {
 			const wrap = el('div', 'fundus-ai-run');
 			const btns = el('p', 'fundus-admin-row fundus-admin-btns');
@@ -407,7 +409,7 @@
 			}
 			let r;
 			try {
-				r = await call('ai/run', { op: 'start', scope: scope }, 300000);
+				r = await call('ai/run', { op: 'start', scope: scope, base: window.FundusTemplateBase || '' }, 300000);
 			} catch (e) {
 				preparing = '';
 				draw();
@@ -536,6 +538,9 @@
 			});
 			box.appendChild(lg);
 			box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block', t('Adopting changes only the template and the document types – the users’ filing after “Reset filing” on their personal page.')));
+			if (run && run.rows) {
+				box.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('The filing below is about the template “{name}”.', { name: baseName(run.base) })));   // 1.3.1.8: there are two
+			}
 			return box;
 		}
 		/** One line of what changes: "New: + … · Goes: − …" in green and red text (1.2.7.20). */
@@ -1015,7 +1020,7 @@
 				chosenTypes.clear();
 				// the types changed: every document is recognised anew in the background – the filing is best evaluated after it
 				say(t('{n} rules adopted into the template.', { n: run.count }) + (run.typesChanged ? ' ' + t('Fundus now recognises the document types anew in the background; then “Evaluate the filing anew …”.') : ''));
-				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
+				window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { base: run.base } }));
 				if (run.typesChanged) {
 					window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 				}
@@ -1068,8 +1073,16 @@
 					return;
 				}
 				const text = await f.text();
+				// a template goes where it was made from (1.3.1.8); a user's filing: into the one on the page
+				let base = window.FundusTemplateBase || 'private';
+				try {
+					const b = JSON.parse(text).base;
+					base = b === 'private' || b === 'company' ? b : base;
+				} catch (e) {
+					// not a template: the server says so
+				}
 				const a = await window.FundusAsk({
-					title: t('Replace the template?'),
+					title: t('Replace the template “{name}”?', { name: baseName(base) }),
 					text: t('The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
 					check: { label: t('Save the present template as a file first'), checked: true },   // 1.3.1.2: as before a reset
 					ok: t('Replace template'),
@@ -1081,19 +1094,19 @@
 				}
 				if (a.checked) {
 					say2(t('Saving a copy …'));
-					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
+					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(base), t, t('Replace template'));
 					if (!go) {
 						say2(go === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.'), go === null);
 						return;
 					}
 				}
 				try {
-					const r = await call('ai/import', { data: text });
+					const r = await call('ai/import', { data: text, base });
 					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
 					if (r.types) {
 						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 					}
-					window.dispatchEvent(new CustomEvent('fundus-template-changed'));
+					window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { base: r.base || base } }));
 				} catch (e) {
 					say2(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);
 				}
@@ -1109,7 +1122,7 @@
 
 		const loadTops = async () => {
 			try {
-				const r = await call('bindertemplate', null);
+				const r = await call('bindertemplate' + (window.FundusTemplateBase ? '?base=' + window.FundusTemplateBase : ''), null);
 				tops = (r.nodes || []).filter((n) => n.depth === 1).map((n) => ({ key: n.key, name: n.name }));
 			} catch (e) {
 				tops = [];

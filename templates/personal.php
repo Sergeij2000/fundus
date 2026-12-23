@@ -17,17 +17,11 @@ $o = $_['ocr'];
 		<div id="fundus-binders">
 			<h3><?php p($l->t('Filing binders')); ?></h3>
 			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Like lever arch files with index tabs: a binder per area of your life, tabs inside, and tabs below those (up to five levels). Fundus files your documents by the rules of each binder – nothing is moved, your files stay where they are. A document may stand in several binders. In the properties of a document you put it into another binder or take it out.')); ?></p>
-			<?php if (empty($_['template'])) { ?>
-			<p id="fundus-bd-notemplate" class="fundus-bt-none"><?php p(!empty($_['isAdmin'])
-				? $l->t('No template for the filing binders yet: Fundus can propose none. Choose one on the administration page of Fundus (Private person or Company).')
-				: $l->t('No template for the filing binders yet: Fundus can propose none. Your administrator has to choose one on the administration page of Fundus. You can make your own binders already.')); ?>
-				<?php if (!empty($_['isAdmin'])) { ?><a href="<?php p($_['adminUrl'] ?? ''); ?>"><?php p($l->t('To the template …')); ?></a><?php } ?></p>
-			<?php } ?>
 			<div id="fundus-bd-proposal" class="fundus-bd-proposal" hidden></div>
 			<div id="fundus-bd-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
-				<button type="button" id="fundus-bd-propose"<?php if (empty($_['template'])) { ?> disabled<?php } ?>><?php p($l->t('Proposals …')); ?></button>
+				<button type="button" id="fundus-bd-propose"><?php p($l->t('Proposals …')); ?></button>
 				<button type="button" id="fundus-bd-reset" title="<?php p($l->t('Removes all your filing binders and tabs and what you filed by hand – your files stay untouched. Then the proposal opens.')); ?>"><?php p($l->t('Reset filing …')); ?></button>
 				<!-- the structure as a file (1.2.7.55): the same form as the administrator's template, either way -->
 				<button type="button" id="fundus-bd-export" title="<?php p($l->t('Your filing binders and tabs with their rules as a JSON file – the administrator can also take it as the template.')); ?>"><?php p($l->t('Export filing')); ?></button>

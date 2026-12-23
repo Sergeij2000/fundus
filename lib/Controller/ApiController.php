@@ -699,6 +699,10 @@ class ApiController extends Controller {
 				return $b->resetInfo($uid);
 			} elseif ($op === 'reset') {
 				$extra['gone'] = $b->resetAll($uid);
+			} elseif ($op === 'base') {
+				// the template this account takes its proposals from, and a company's own addresses (1.3.1.8)
+				$base = $this->request->getParam('base', null);
+				return \OCA\Fundus\Service\BinderTemplate::choose($uid, is_string($base) ? $base : null, $this->request->getParam('own', null));
 			} elseif ($op === 'terms') {
 				return ['terms' => $b->terms($uid, $id)];
 			} elseif ($op === 'never') {
@@ -762,7 +766,8 @@ class ApiController extends Controller {
 	/** Fundus' proposal for the user's filing, measured on his documents (1.2.7.1). */
 	#[NoAdminRequired]
 	public function getBinderProposal(): JSONResponse {
-		return $this->collectCall(fn ($uid) => ['items' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->proposal($uid)]);
+		return $this->collectCall(fn ($uid) => ['items' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->proposal($uid)]
+			+ \OCA\Fundus\Service\BinderTemplate::chosen($uid));
 	}
 
 	/** Where a document stands in the user's filing binders, and the tree to choose from. */
@@ -870,7 +875,7 @@ class ApiController extends Controller {
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
 	public function getBinderTemplate(): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
+		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
 	}
 
 	/** A change to it: op add, set, del, reset (base), own (list) – the answer the template anew. Admins only. */
@@ -879,19 +884,19 @@ class ApiController extends Controller {
 		if ($op === 'never') {
 			// folders never filed, for every user (1.2.7.41)
 			$b->setNever(null, $this->request->getParam('folders', []));
-			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
+			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
 		}
 		if ($op === 'how') {
 			// how the words are looked for (1.2.7.32): for every user's filing
 			$p = $this->request->getParams();
 			$how = $b->setFilingHow(['where' => $p['where'] ?? null, 'doubt' => isset($p['doubt']) ? (bool)$p['doubt'] : null]);
-			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types()) + ['how' => $how, 'never' => $b->neverAll()]);
+			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $how, 'never' => $b->neverAll()]);
 		}
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
 				$this->request->getParams());
 			if ($op === 'reset') {
-				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateReset();   // 1.2.7.36: its AI outcome is gone with it
+				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateReset($view['base']);   // 1.2.7.36: its AI outcome is gone with it
 			}
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
@@ -948,10 +953,11 @@ class ApiController extends Controller {
 		$keys = (array)($pp['keys'] ?? []);
 		$typeKeys = (array)($pp['typeKeys'] ?? []);
 		$scope = (string)($pp['scope'] ?? 'both');
-		return $this->aiCall(function ($uid) use ($op, $keys, $typeKeys, $scope) {
+		$base = (string)($pp['base'] ?? '');
+		return $this->aiCall(function ($uid) use ($op, $keys, $typeKeys, $scope, $base) {
 			$r = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class);
 			return match ($op) {
-				'start' => $r->start($uid, $scope),
+				'start' => $r->start($uid, $scope, $base),
 				'step' => $r->step(),
 				'finish' => $r->finish(),
 				'adopt' => $r->adopt($keys, $typeKeys),
@@ -979,8 +985,8 @@ class ApiController extends Controller {
 
 	/** The template with what the AI found, as a JSON file. Admins only; reads only, so a plain download address will do. */
 	#[NoCSRFRequired]
-	public function exportAi(): \OCP\AppFramework\Http\Response {
-		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus')), 'fundus-ablage-vorlage');
+	public function exportAi(string $base = ''): \OCP\AppFramework\Http\Response {
+		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'), $base), 'fundus-ablage-vorlage' . (['private' => '-privat', 'company' => '-firma'][$base] ?? ''));
 	}
 
 	/** Such a file, its name with the day and time where the person is. */
@@ -993,8 +999,8 @@ class ApiController extends Controller {
 	}
 
 	/** Such a file back in: it replaces the template. */
-	public function importAi(string $data = ''): JSONResponse {
-		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->import($data));
+	public function importAi(string $data = '', string $base = ''): JSONResponse {
+		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->import($data, $base));
 	}
 
 	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */

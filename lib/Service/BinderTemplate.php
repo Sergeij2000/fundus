@@ -207,16 +207,76 @@ final class BinderTemplate {
 		return $out;
 	}
 
-	/** The template the admin keeps: [base, nodes] – null when none was chosen yet. */
-	public static function stored(?\OCP\IConfig $config = null): ?array {
+	/*
+	 * Both templates are there for everyone from the start (1.3.1.8, Jo: a user without admin rights was told that a
+	 * template is missing and could do nothing about it). Each account chooses its own – somebody with a private and a
+	 * company account takes another one in each. The admin may change either for all; what he did not touch is the
+	 * built-in set, named in the language of whoever looks.
+	 */
+	public const BASES = ['private', 'company'];
+
+	/** The one template kept before 1.3.1.8 becomes the changed one of its kind, and what users find chosen. */
+	private static function migrate(\OCP\IConfig $config): void {
+		$raw = (string)$config->getAppValue('fundus', 'binder_template', '');
+		if ($raw === '') {
+			return;
+		}
+		$v = json_decode($raw, true);
+		$base = is_array($v) && ($v['base'] ?? '') === 'company' ? 'company' : 'private';
+		// not over a newer one: another process may have done this a moment ago
+		if (is_array($v) && is_array($v['nodes'] ?? null) && $v['nodes'] !== [] && (string)$config->getAppValue('fundus', 'binder_template_' . $base, '') === '') {
+			$config->setAppValue('fundus', 'binder_template_' . $base, $raw);
+			$config->setAppValue('fundus', 'binder_template_meta_' . $base, (string)$config->getAppValue('fundus', 'binder_template_meta', ''));
+			$config->setAppValue('fundus', 'binder_base', $base);
+		}
+		$config->deleteAppValue('fundus', 'binder_template');
+		$config->deleteAppValue('fundus', 'binder_template_meta');
+	}
+
+	/** The template chosen beforehand for accounts that have not chosen themselves. */
+	public static function defaultBase(?\OCP\IConfig $config = null): string {
 		try {
 			$config ??= \OCP\Server::get(\OCP\IConfig::class);
-			$v = json_decode($config->getAppValue('fundus', 'binder_template', ''), true);
+			self::migrate($config);
+			return $config->getAppValue('fundus', 'binder_base', 'private') === 'company' ? 'company' : 'private';
 		} catch (\Throwable $e) {
-			return null;
+			return 'private';
 		}
-		if (!is_array($v) || !isset($v['nodes']) || !is_array($v['nodes'])) {
-			return null;
+	}
+
+	/** The account's own choice. */
+	public static function userBase(string $uid): string {
+		try {
+			$b = (string)\OCP\Server::get(\OCP\IConfig::class)->getUserValue($uid, 'fundus', 'filing_base', '');
+		} catch (\Throwable $e) {
+			$b = '';
+		}
+		return in_array($b, self::BASES, true) ? $b : self::defaultBase();
+	}
+
+	/**
+	 * The template of this kind (none named: the one chosen beforehand): base, nodes, custom – changed by the admin.
+	 * @param ?callable(string):string $tr names of the built-in set; none: the language of the request
+	 * @return array{base:string,nodes:array,custom:bool}
+	 */
+	public static function stored(?\OCP\IConfig $config = null, ?string $base = null, ?callable $tr = null): array {
+		$v = null;
+		try {
+			$config ??= \OCP\Server::get(\OCP\IConfig::class);
+			$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+			self::migrate($config);
+			$v = json_decode((string)$config->getAppValue('fundus', 'binder_template_' . $base, ''), true);
+		} catch (\Throwable $e) {
+			$base = in_array($base, self::BASES, true) ? $base : 'private';
+		}
+		if (!is_array($v) || !is_array($v['nodes'] ?? null)) {
+			try {
+				$tr ??= fn (string $x): string => \OCP\Server::get(BinderService::class)->tr($x);
+				$nodes = self::flat($base, $tr);
+			} catch (\Throwable $e) {
+				$nodes = self::flat($base, fn (string $x): string => $x);
+			}
+			return ['base' => $base, 'nodes' => $nodes, 'custom' => false];
 		}
 		// a template kept before 1.2.7.46: its photo ✱ read as automatic tabs
 		foreach ($v['nodes'] as &$n) {
@@ -227,18 +287,61 @@ final class BinderTemplate {
 			}
 		}
 		unset($n);
-		return ['base' => (string)($v['base'] ?? ''), 'nodes' => $v['nodes']];
+		return ['base' => $base, 'nodes' => $v['nodes'], 'custom' => true];
 	}
 
-	/** The company's own mail addresses and domains (admin page): what comes from them is the company's. */
+	/** The company's own mail addresses and domains, set by the admin for all (admin page): what comes from them is the company's. */
 	public static function own(?\OCP\IConfig $config = null): array {
 		try {
 			$config ??= \OCP\Server::get(\OCP\IConfig::class);
-			$v = json_decode($config->getAppValue('fundus', 'binder_own', '[]'), true);
+			return self::cleanOwn(json_decode($config->getAppValue('fundus', 'binder_own', '[]'), true));
 		} catch (\Throwable $e) {
 			return [];
 		}
-		return is_array($v) ? array_values(array_filter(array_map('strval', $v))) : [];
+	}
+
+	/** Those the account named itself with the template "Company" (1.3.1.8). */
+	public static function userOwn(string $uid): array {
+		try {
+			return self::cleanOwn(json_decode((string)\OCP\Server::get(\OCP\IConfig::class)->getUserValue($uid, 'fundus', 'filing_own', '[]'), true));
+		} catch (\Throwable $e) {
+			return [];
+		}
+	}
+
+	/** All that count for this account. */
+	public static function ownFor(string $uid): array {
+		return array_values(array_unique(array_merge(self::own(), self::userOwn($uid))));
+	}
+
+	/** Addresses and domains from a list or a text: lower case, each once, 50 at most. */
+	private static function cleanOwn(mixed $own): array {
+		$own = is_string($own) ? (preg_split('/[;,\s]+/u', $own) ?: []) : (is_array($own) ? $own : []);
+		$list = [];
+		foreach ($own as $a) {
+			$a = is_scalar($a) ? mb_strtolower(trim((string)$a), 'UTF-8') : '';
+			if ($a !== '' && DocTypes::isAddress($a)) {
+				$list[$a] = true;
+			}
+		}
+		return array_slice(array_map('strval', array_keys($list)), 0, 50);
+	}
+
+	/** What the account chose on its personal page: the template and, for a company, its own addresses. null: as it was. */
+	public static function choose(string $uid, ?string $base, mixed $own = null): array {
+		$c = \OCP\Server::get(\OCP\IConfig::class);
+		if (in_array($base, self::BASES, true)) {
+			$c->setUserValue($uid, 'fundus', 'filing_base', $base);
+		}
+		if ($own !== null) {
+			$c->setUserValue($uid, 'fundus', 'filing_own', (string)json_encode(self::cleanOwn($own)));
+		}
+		return self::chosen($uid);
+	}
+
+	/** For the choice above the proposals. */
+	public static function chosen(string $uid): array {
+		return ['base' => self::userBase($uid), 'own' => self::userOwn($uid), 'ownAll' => self::own()];
 	}
 
 	/**
@@ -249,17 +352,19 @@ final class BinderTemplate {
 	 * When the template was made and changed last, and how (1.2.7.29, Jo): {created, changed, how} – how: hand, reset,
 	 * ai, import. Templates from before have none until their next change.
 	 */
-	public static function meta(?\OCP\IConfig $config = null): array {
+	public static function meta(?\OCP\IConfig $config = null, ?string $base = null): array {
 		$config ??= \OCP\Server::get(\OCP\IConfig::class);
-		$m = json_decode($config->getAppValue('fundus', 'binder_template_meta', ''), true);
+		$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+		$m = json_decode((string)$config->getAppValue('fundus', 'binder_template_meta_' . $base, ''), true);
 		return is_array($m) ? $m : [];
 	}
 
 	public static function save(\OCP\IConfig $config, string $base, array $nodes, ?array $own = null, string $how = 'hand'): array {
-		$m = self::meta($config);
-		$new = $how === 'reset' || $how === 'import' || self::stored($config) === null;
-		$config->setAppValue('fundus', 'binder_template_meta', (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
-			'how' => in_array($how, ['hand', 'reset', 'ai', 'import'], true) ? $how : 'hand']));
+		$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+		$m = self::meta($config, $base);
+		$new = $how === 'import' || !self::stored($config, $base)['custom'];
+		$config->setAppValue('fundus', 'binder_template_meta_' . $base, (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
+			'how' => in_array($how, ['hand', 'ai', 'import'], true) ? $how : 'hand']));
 		$clean = [];
 		$keys = [];
 		foreach (array_slice($nodes, 0, 500) as $n) {
@@ -323,38 +428,27 @@ final class BinderTemplate {
 		};
 		$walk('', 0);
 		$out = $sorted;
-		$config->setAppValue('fundus', 'binder_template', (string)json_encode(['base' => in_array($base, ['private', 'company'], true) ? $base : 'own',
-			'nodes' => $out], JSON_UNESCAPED_UNICODE));
+		$config->setAppValue('fundus', 'binder_template_' . $base, (string)json_encode(['base' => $base, 'nodes' => $out], JSON_UNESCAPED_UNICODE));
 		if ($own !== null) {
-			$list = [];
-			foreach ($own as $a) {
-				$a = mb_strtolower(trim((string)$a), 'UTF-8');
-				if ($a !== '' && DocTypes::isAddress($a)) {
-					$list[$a] = true;
-				}
-			}
-			$config->setAppValue('fundus', 'binder_own', (string)json_encode(array_slice(array_keys($list), 0, 50)));
+			$config->setAppValue('fundus', 'binder_own', (string)json_encode(self::cleanOwn($own)));
 		}
-		return self::stored($config) ?? ['base' => $base, 'nodes' => []];
+		return self::stored($config, $base);
+	}
+
+	/** Back to the built-in set. */
+	private static function original(\OCP\IConfig $config, string $base): void {
+		self::migrate($config);
+		$config->deleteAppValue('fundus', 'binder_template_' . $base);
+		$config->deleteAppValue('fundus', 'binder_template_meta_' . $base);
 	}
 
 	/**
-	 * For the hint in the app and on the pages (1.2.7.4): template (one was chosen), admin (this user may choose
-	 * one), url (the admin page of Fundus).
-	 * @return array{template:bool,admin:bool,url:string}
+	 * For the pages and the app: offer – the hint at the proposals. template is always true since 1.3.1.8 (both are built
+	 * in); it stays in the answer for a page still open from before, whose red hint asks for it.
+	 * @return array{template:bool,admin:bool,url:string,offer:bool}
 	 */
 	public static function filing(string $uid): array {
-		$t = self::stored();
-		$admin = false;
-		$url = '';
-		try {
-			$admin = \OCP\Server::get(\OCP\IGroupManager::class)->isAdmin($uid);
-			$url = \OCP\Server::get(\OCP\IURLGenerator::class)->linkToRoute('settings.AdminSettings.index', ['section' => 'fundus']);
-		} catch (\Throwable $e) {
-			// no group manager (tests): not an admin
-		}
-		$template = $t !== null && $t['nodes'] !== [];
-		return ['template' => $template, 'admin' => $admin, 'url' => $url, 'offer' => $template && self::offer($uid)];
+		return ['template' => true, 'admin' => false, 'url' => '', 'offer' => self::offer($uid)];
 	}
 
 	/**
@@ -386,8 +480,8 @@ final class BinderTemplate {
 	 * The admin page's editor (the same as the personal one, 1.2.7.4): the stored nodes in tree order with numbers
 	 * for this answer (id; parent; except as ids), path, depth, star – and base, own, types, max.
 	 */
-	public static function view(\OCP\IConfig $config, array $types): array {
-		$t = self::stored($config);
+	public static function view(\OCP\IConfig $config, array $types, ?string $base = null, ?callable $tr = null): array {
+		$t = self::stored($config, $base, $tr);
 		$nodes = $t['nodes'] ?? [];
 		$kids = [];
 		foreach ($nodes as $n) {
@@ -420,47 +514,40 @@ final class BinderTemplate {
 			$out[] = ['id' => $num[$n['key']], 'key' => $n['key'], 'parent' => $num[$n['parent']] ?? 0, 'name' => $n['name'], 'depth' => count($n['path']),
 				'path' => implode(' › ', $n['path']), 'rules' => $r, 'star' => $n['star']];
 		}
-		return ['meta' => self::meta($config), 'nodes' => $out, 'base' => $t['base'] ?? '', 'chosen' => $t !== null, 'own' => self::own($config), 'types' => $types,
-			'max' => BinderService::MAX_DEPTH];
+		return ['meta' => $t['custom'] ? self::meta($config, $t['base']) : [], 'nodes' => $out, 'base' => $t['base'], 'custom' => $t['custom'],
+			'preset' => self::defaultBase($config), 'own' => self::own($config), 'types' => $types, 'max' => BinderService::MAX_DEPTH];
 	}
 
 	/**
-	 * A change from the admin page: add (parent, name), set (id, name | rules | star), del (id), reset (base:
-	 * private | company – the built-in set anew), own (list). Ids are those of the last view.
+	 * A change from the admin page: add (parent, name), set (id, name | rules | star), del (id), reset (back to
+	 * the built-in set), preset (what accounts find chosen), own (list) – all for the template named by base. Ids are those of the last view.
 	 * @param callable(string):string $tr
 	 * @return array{0:array,1:array} the view anew and extras (id of a new node)
 	 */
 	public static function op(\OCP\IConfig $config, callable $tr, array $types, string $op, array $p): array {
 		$extra = [];
+		// which of the two is on the page (1.3.1.8); none named: the one chosen beforehand
+		$base = (string)($p['base'] ?? '');
+		if ($base === '') {
+			$base = self::defaultBase($config);
+		} elseif (!in_array($base, self::BASES, true)) {
+			throw new \InvalidArgumentException('unknown template');
+		}
 		if ($op === 'reset') {
-			$base = (string)($p['base'] ?? '');
-			if (!in_array($base, ['private', 'company'], true)) {
-				throw new \InvalidArgumentException('base');
-			}
-			self::save($config, $base, self::flat($base, $tr), null, 'reset');
-			return [self::view($config, $types), $extra];
+			self::original($config, $base);
+			return [self::view($config, $types, $base, $tr), $extra];
+		}
+		if ($op === 'preset') {
+			self::migrate($config);
+			$config->setAppValue('fundus', 'binder_base', $base);
+			return [self::view($config, $types, $base, $tr), $extra];
 		}
 		if ($op === 'own') {
-			$t = self::stored($config) ?? ['base' => '', 'nodes' => []];
-			$own = $p['own'] ?? [];
-			$own = is_string($own) ? (preg_split('/[;,\s]+/u', $own) ?: []) : (is_array($own) ? $own : []);
-			if ($t['nodes'] === [] && self::stored($config) === null) {
-				// the addresses alone: no template chosen yet, keep it so
-				$list = [];
-				foreach ($own as $a) {
-					$a = mb_strtolower(trim((string)$a), 'UTF-8');
-					if ($a !== '' && DocTypes::isAddress($a)) {
-						$list[$a] = true;
-					}
-				}
-				$config->setAppValue('fundus', 'binder_own', (string)json_encode(array_slice(array_keys($list), 0, 50)));
-			} else {
-				self::save($config, $t['base'], $t['nodes'], $own);
-			}
-			return [self::view($config, $types), $extra];
+			$config->setAppValue('fundus', 'binder_own', (string)json_encode(self::cleanOwn($p['own'] ?? [])));
+			return [self::view($config, $types, $base, $tr), $extra];
 		}
-		$v = self::view($config, $types);
-		$t = self::stored($config) ?? ['base' => 'own', 'nodes' => []];
+		$v = self::view($config, $types, $base, $tr);
+		$t = self::stored($config, $base, $tr);
 		$keyOf = array_column($v['nodes'], 'key', 'id');
 		$nodes = $t['nodes'];
 		$at = function (int $id) use ($keyOf, $nodes): int {
@@ -488,7 +575,7 @@ final class BinderTemplate {
 			$nodes[] = ['key' => $key, 'parent' => $pk, 'name' => $name !== '' ? $name : $tr($parent === 0 ? 'New filing binder' : 'New tab'),
 				'rules' => BinderService::cleanRules([]), 'star' => ''];
 			$saved = self::save($config, $t['base'], $nodes);
-			$v = self::view($config, $types);
+			$v = self::view($config, $types, $base, $tr);
 			foreach ($v['nodes'] as $n) {
 				if ($n['key'] === $key) {
 					$extra['id'] = $n['id'];
@@ -533,7 +620,7 @@ final class BinderTemplate {
 			$n['rules']['except'] = array_values(array_map('strval', $n['rules']['except'] ?? []));
 			return $n;
 		}, $nodes));
-		return [self::view($config, $types), $extra];
+		return [self::view($config, $types, $base, $tr), $extra];
 	}
 
 	/** A template node moved below another ('' = to the top) or merged into it, with the same checks as BinderService. */

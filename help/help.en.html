@@ -36,25 +36,23 @@
 <div class="fx-keep">
 <h3>Step 2: The first start</h3>
 <p>When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.</p>
-</div>
-<div class="fx-keep">
-<p>The red note at the top belongs here: there is no template for the filing binders yet. You choose it in a moment in <a href="#fh-setup-template">step 3</a>, then the note disappears. Reading the files works without it too.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-start-light.webp" alt="Fundus right after the installation" width="570" height="199" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-start-dark.webp" alt="Fundus right after the installation" width="570" height="199" loading="lazy"></figure>
 </div>
 <p class="fx-tip"><b>Nothing happens?</b> Nextcloud’s background jobs should be set to <b>Cron</b> (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.</p>
 <div class="fx-keep">
-<h3 id="fh-setup-template">Step 3: Choose a template for the filing binders</h3>
-<p>Fundus files documents into binders, for example “Insurances” or “Taxes”. A template decides which binders it proposes to its users.</p>
+<h3 id="fh-setup-template">Step 3: Adapt the templates for the filing binders (optional)</h3>
+<p>Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with two templates for this: <b>Private person</b> and <b>Company</b>. Both work at once. Every user chooses one of them in <a href="#fh-setup-filing">step 6</a>.</p>
 </div>
 <div class="fx-keep">
-<p>The link <b>To the template …</b> in the red note opens the administration page. Later you find it under Administration → <b>Fundus</b>.</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-light.webp" alt="No template yet" width="494" height="403" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-dark.webp" alt="No template yet" width="494" height="403" loading="lazy"></figure>
-</div>
-<div class="fx-keep">
-<p>At <b>Start from</b>, choose <b>Private person</b> or <b>Company</b>. The template appears at once and is already saved:</p>
+<p>So there is nothing you have to do here. To change a template for all users, open Administration → <b>Fundus</b>. At the top you choose which of the two you see and edit:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-template-done-light.webp" alt="The template for a private person" width="456" height="316" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-template-done-dark.webp" alt="The template for a private person" width="456" height="316" loading="lazy"></figure>
 </div>
-<p>You can now adapt names, tabs and rules, but you don’t have to.</p>
+<ul>
+<li>You can change names, tabs and rules. Every change is saved at once.</li>
+<li><b>Chosen beforehand for new accounts</b> decides which template is ticked for users who have not chosen one yet.</li>
+<li><b>Back to the original …</b> below the list undoes your changes to this template.</li>
+</ul>
+<p>Binders that users have already created stay as they are.</p>
 <div class="fx-keep">
 <h3 id="fh-setup-ocr">Step 4: Set up text recognition and video stills</h3>
 <p>Fundus works without this step too. It adds two things:</p>
@@ -119,6 +117,11 @@
 <div class="fx-keep">
 <p><b>Proposals …</b> shows the binders of the template. The number behind each name tells how many of your documents would go there:</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-proposal-light.webp" alt="Proposal for the filing" width="456" height="291" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-proposal-dark.webp" alt="Proposal for the filing" width="456" height="291" loading="lazy"></figure>
+</div>
+<p>At <b>Template</b>, choose <b>Private person</b> or <b>Company</b>. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.</p>
+<div class="fx-keep">
+<p>With <b>Company</b>, you also enter the company’s own mail addresses. They tell Fundus which invoices and offers come from you:</p>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-setup-proposal-company-light.webp" alt="The template Company with its own mail addresses" width="456" height="208" loading="lazy"><img class="fx-shot-dark" src="help-img/en-setup-proposal-company-dark.webp" alt="The template Company with its own mail addresses" width="456" height="208" loading="lazy"></figure>
 </div>
 <div class="fx-keep">
 <p>At the very bottom, click <b>Take over</b>:</p>

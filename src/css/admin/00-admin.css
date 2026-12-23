@@ -238,9 +238,13 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 	background: var(--color-warning-hover, rgba(194, 137, 0, .08)); max-width: 900px; }
 .fundus-bt-none::before { content: '⚠ '; }
 .fundus-bt-none a { text-decoration: underline; }
-.fundus-bt-base label, .fundus-bt-ownrow label { display: inline-block; min-width: 200px; margin-right: 8px; }
-.fundus-bt-base select { min-width: 220px; }
-.fundus-bt-base .fundus-admin-hint { margin-left: 10px; }
+.fundus-bt-ownrow label, .fundus-base-own label { display: inline-block; min-width: 200px; margin-right: 8px; }
+/* which template: "Private person | Company" (1.3.1.8), the same on both settings pages */
+.fundus-base-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.fundus-base-row > span:first-child { font-weight: 600; margin-right: 6px; }
+.fundus-base-row label { margin-right: 10px; }
+#fundus-admin .fundus-base-row .fundus-admin-hint { margin-left: 6px; }
+.fundus-base-own input { width: min(420px, 100%); box-sizing: border-box; }
 #fundus-bt-own { width: min(520px, 100%); }
 .fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
 

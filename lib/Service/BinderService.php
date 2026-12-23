@@ -1747,15 +1747,15 @@ class BinderService {
 	 * how many entries it would hold; a node with a star gets its tabs from the documents (a tab per number plate,
 	 * sender, shop or supplier – three documents at least), the node's other tabs below each of them. In tree order:
 	 * key, parent (key), name, depth, count, star, exists (there already: same way of names), rules, except (keys).
-	 * Empty when the admin has not chosen a template yet.
+	 * From the template the account chose (1.3.1.8).
 	 * @return list<array>
 	 */
 	public function proposal(string $uid): array {
-		$t = BinderTemplate::stored();
-		if ($t === null || $t['nodes'] === []) {
+		$t = BinderTemplate::stored(null, BinderTemplate::userBase($uid), fn (string $x): string => $this->tr($x));   // the account's choice (1.3.1.8)
+		if ($t['nodes'] === []) {
 			return [];
 		}
-		$own = BinderTemplate::own();
+		$own = BinderTemplate::ownFor($uid);
 		// the template as nodes (negative ids); "{own}" among the senders: the company's addresses
 		$nodes = [];
 		$meta = [];
@@ -1922,8 +1922,8 @@ class BinderService {
 	 *   sets: array<string,array<int,true>>, inbox: array<int,true>, u: array<int,array>}
 	 */
 	public function templateEval(string $uid, ?array $tnodes = null, ?array $u = null): array {
-		$tnodes ??= (BinderTemplate::stored()['nodes'] ?? []);
-		$own = BinderTemplate::own();
+		$tnodes ??= BinderTemplate::stored()['nodes'];
+		$own = BinderTemplate::ownFor($uid);
 		$idOf = [];
 		$next = -1;
 		foreach ($tnodes as $n) {
