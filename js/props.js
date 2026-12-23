@@ -596,6 +596,9 @@
 			try {
 				const b = await o.request('POST', '/api/binders/file', { ids: [h.fileId], binder: v.binder, binderName: v.binderName, tab: v.tab,
 					move: bMove.checked && !st.moveFrom, from: st.moveFrom || 0 });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				if (st.h === h) {
 					placed(h, b);
 					bPick.clear();
@@ -612,6 +615,9 @@
 			setStatus(tr('Saving …'));
 			try {
 				const b = await o.request('POST', '/api/binders/doc', { id: h.fileId, binder, on, from });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				if (st.h === h) {
 					placed(h, b);
 				}
@@ -1281,6 +1287,9 @@
 			});
 			try {
 				await o.request('POST', '/api/binders/learn', { node: L.node, answer, kind: L.kind, value: L.value, types: L.types || [], key: L.key });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				box.textContent = '';
 				box.appendChild(el('span', 'fx-pd-q', answer === 'yes' ? '✓ ' + tr('Rule added – you find it in the filing binders’ settings.') : '✓ ' + tr('Not asked again.')));
 				setTimeout(() => {
@@ -1468,6 +1477,9 @@
 			try {
 				const r = await o.request('POST', '/api/binders/file', { folder, sub: subC.checked, binder: v.binder, binderName: v.binderName, tab: v.tab,
 					move: !addR.checked && !modeRow.hidden, future: futC.checked });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				lastPath = r.path;
 				setStatus('✓ ' + (r.n === 1 ? tr('1 document filed in “{path}”.', { path: r.path }) : tr('{n} documents filed in “{path}”.', { n: r.n, path: r.path })));
 				show.hidden = !o.show;

@@ -447,13 +447,60 @@
 				if (!prefetched) {
 					prefetched = true;
 					// soon when it is not known yet whether there are binders at all (the line waits for it)
-					setTimeout(() => o.get('/api/binders/browse?id=0').then((r) => {
-						keep(0, r);
-						warm((r.kids || []).map((k) => k.id));
-					}).catch(() => {}), hasBinders() === null ? 50 : 1500);
+					setTimeout(look, hasBinders() === null ? 50 : 1500);
 				}
 			},
 		};
+		/*
+		 * The filing changed elsewhere (1.3.1.3): what was kept of it is out of date. Whether there are binders at all
+		 * is asked first without counting – right after the first ones were made the numbers can take a while.
+		 */
+		let asked = 0;
+		const look = async (names) => {
+			const mine = ++asked;
+			try {
+				if (names === true) {
+					const q = await o.get('/api/binders/browse?quick=1&id=0');
+					if (mine !== asked) {
+						return;
+					}
+					if (((q.kids || []).length > 0) !== hasBinders()) {
+						keep(0, q);
+					}
+				}
+				const r = await o.get('/api/binders/browse?id=0');
+				if (mine !== asked) {
+					return;
+				}
+				keep(0, r);
+				if (way !== null && hasBinders() === false) {
+					go(null);   // standing in a filing that is gone: back to the ordinary list
+				}
+				warm((r.kids || []).map((k) => k.id));
+			} catch (e) {
+				// no connection: as it was
+			}
+		};
+		let soon = 0;
+		const anew = () => {
+			clearTimeout(soon);
+			soon = setTimeout(() => {
+				[...memo.keys()].forEach((id) => id !== 0 && memo.delete(id));
+				look(true);
+			}, 300);
+		};
+		if (window.FundusFiling) {
+			window.FundusFiling.onChange(anew);
+		}
+		// back after a while: it may have been changed on another device
+		let left = 0;
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) {
+				left = Date.now();
+			} else if (left && Date.now() - left > 60000) {
+				anew();
+			}
+		});
 		return ctl;
 	};
 }());

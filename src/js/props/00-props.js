@@ -597,6 +597,9 @@
 			try {
 				const b = await o.request('POST', '/api/binders/file', { ids: [h.fileId], binder: v.binder, binderName: v.binderName, tab: v.tab,
 					move: bMove.checked && !st.moveFrom, from: st.moveFrom || 0 });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				if (st.h === h) {
 					placed(h, b);
 					bPick.clear();
@@ -613,6 +616,9 @@
 			setStatus(tr('Saving …'));
 			try {
 				const b = await o.request('POST', '/api/binders/doc', { id: h.fileId, binder, on, from });
+				if (window.FundusFiling) {
+					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+				}
 				if (st.h === h) {
 					placed(h, b);
 				}

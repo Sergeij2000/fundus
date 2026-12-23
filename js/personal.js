@@ -1041,6 +1041,10 @@
 			if (!r.ok) {
 				throw new Error(back.error || t('Could not be saved.'));
 			}
+			// the lists show it at once (1.3.1.3)
+			if (data && window.FundusFiling && (path === '' ? !['export', 'backup', 'resetinfo', 'terms'].includes(data.op) : data.op === 'adopt')) {
+				window.FundusFiling.changed();
+			}
 			return back;
 		};
 		const el = (tag, cls, text) => {

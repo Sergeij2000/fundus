@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.3 — 2026-12-23
+“Filing ›” above the list appears as soon as the first filing binders are made in the personal settings, and goes when the last one is removed. Until now the app asked for this only once per start. Every change to the filing now reaches open lists at once, also from another tab; changes made on another device when you come back to the app.
+
 ## 1.3.1.2 — 2026-12-23
 The copy made before a template or your own filing is replaced: Fundus now puts it into your Nextcloud files itself (Fundus/Backups), reads it back and only then replaces anything; the message says where it is. Until now it was handed to the browser as a download, and some browsers dropped it without a word – the template was replaced all the same. Importing a template offers this copy, too.
 

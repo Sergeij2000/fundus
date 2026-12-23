@@ -392,3 +392,33 @@
 		});
 	};
 })();
+
+/**
+ * The filing changed – binders made, renamed, removed, documents filed by hand (1.3.1.3, Jo: binders made for the first
+ * time in the personal settings, and "Filing ›" above the list stayed away until the next start). Whoever changes it
+ * says so with changed(); the lists listen, also in another window or in the settings opened inside the app.
+ */
+(function () {
+	'use strict';
+	const NAME = 'fundus-filing';
+	const heard = [];
+	const tell = () => heard.forEach((fn) => fn());
+	let ch = null;
+	try {
+		ch = new BroadcastChannel(NAME);
+		ch.onmessage = tell;
+	} catch (e) {
+		ch = null;   // an old browser: only this window hears it
+	}
+	window.FundusFiling = {
+		changed() {
+			tell();
+			if (ch) {
+				ch.postMessage(1);
+			}
+		},
+		onChange(fn) {
+			heard.push(fn);
+		},
+	};
+}());

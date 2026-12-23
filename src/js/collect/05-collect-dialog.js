@@ -892,6 +892,9 @@
 				return '';
 			}
 			const r = await o.request('POST', '/api/binders/file', { ids, binder: v.binder, binderName: v.binderName, tab: v.tab });
+			if (window.FundusFiling) {
+				window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
+			}
 			bp.loaded = 0;   // a new binder or tab: the lists anew next time
 			return r.path || '';
 		}
