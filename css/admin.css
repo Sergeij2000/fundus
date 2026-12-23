@@ -277,7 +277,6 @@ body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part, #fundus-docrules
 .fundus-bd-onlab input { margin: 0 !important; }
 .fundus-bd-starmark { color: var(--color-text-maxcontrast); }
 .fundus-bd-loose { font-size: .9em; }
-.fundus-bd-loose.fundus-bd-on2, .fundus-bd-count[aria-pressed="true"] { outline: 2px solid var(--color-primary-element, #0082c9); }
 .fundus-bd-docs { margin: 6px 0 10px 36px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px);
 	background: var(--color-background-hover, rgba(0, 0, 0, .03)); display: flex; flex-direction: column; gap: 6px; }
 .fundus-bd-terms { margin: 0 !important; }
@@ -298,7 +297,6 @@ body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part, #fundus-docrules
 .fundus-bd-dactions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* moving binders and tabs (1.2.7.7): "⇄", the list of targets, dragging on a Mac */
 .fundus-bd-move { min-width: 36px; }
-.fundus-bd-move.fundus-bd-on2 { outline: 2px solid var(--color-primary-element, #0082c9); }
 .fundus-bd-grip { cursor: grab; user-select: none; padding: 0 4px; color: var(--color-text-maxcontrast); font-size: 1.1em; }
 .fundus-bd-grip:active { cursor: grabbing; }
 .fundus-bd-head.fundus-bd-drop { outline: 2px dashed var(--color-primary-element, #0082c9); outline-offset: 2px; border-radius: 6px;
@@ -597,3 +595,15 @@ body[data-themes*="dark"] #fundus-admin button.fundus-hint-i { color: #c9ad55; }
 @media (max-width: 600px) { #fundus-admin .fundus-setup-cmd { flex-direction: column; align-items: stretch; } }
 /* the ⓘ and the last word of its caption stay on one line (1.2.7.110) */
 #fundus-admin .fundus-hint-hold { white-space: nowrap; }
+
+/* A button that has opened something below it shows that (1.3.2.7, Jo: "Regeln", when its rules are open): filled gold,
+   the same for all of them – rules, move, the documents behind a number, lists. The fold headings and the arrows before
+   a name turn their arrow instead; a choice with chips in it gets the gold frame, its chips stay readable. */
+#fundus-admin { --fundus-open-bg: #7e6a21; --fundus-open-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { #fundus-admin { --fundus-open-bg: #d9bf68; --fundus-open-ink: #241d08; } }
+body[data-themes*="dark"] #fundus-admin { --fundus-open-bg: #d9bf68; --fundus-open-ink: #241d08; }
+body[data-themes*="light"] #fundus-admin { --fundus-open-bg: #7e6a21; --fundus-open-ink: #ffffff; }
+#fundus-admin#fundus-admin button[aria-expanded="true"]:not(.fundus-fold-btn):not(.fundus-bd-twist):not(.fundus-bd-multibtn) {
+	background: var(--fundus-open-bg) !important; border-color: var(--fundus-open-bg) !important; color: var(--fundus-open-ink) !important; }
+#fundus-admin#fundus-admin button[aria-expanded="true"]:is(.fundus-hint-i, .fundus-bd-info) { border-radius: 50% !important; }
+#fundus-admin#fundus-admin button.fundus-bd-multibtn[aria-expanded="true"] { border-color: var(--fundus-open-bg) !important; box-shadow: 0 0 0 1px var(--fundus-open-bg) !important; }

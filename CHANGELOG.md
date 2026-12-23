@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.7 — 2026-12-23
+- Settings: a button that has opened something below it is marked in gold – "Rules", "⇄", the number with its documents, "in no tab", the ⓘ signs; an open choice gets a gold frame. The same everywhere on both settings pages, light and dark.
+
 ## 1.3.2.6 — 2026-12-23
 - Filing: the tick "Photos" in the rules is now "Photos and videos" – binders that take photos take videos too (MOV, MP4 …, also Insta360), in the same tabs. No other binder takes them, and they do not count for the inbox. Filing a folder by hand takes its videos along.
 - Tabs per year or month, and "Years taken": without a date taken in the file, a date in its name goes before the date of the file.

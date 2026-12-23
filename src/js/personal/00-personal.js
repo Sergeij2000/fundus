@@ -1375,11 +1375,13 @@
 				}
 				const cnt = head.querySelector('.fundus-bd-count');
 				cnt.setAttribute('aria-pressed', d.open && d.open.key === n.key && !d.open.loose ? 'true' : 'false');
+				cnt.setAttribute('aria-expanded', cnt.getAttribute('aria-pressed'));   // its documents are open below
 				cnt.textContent = Number(cnt.textContent).toLocaleString();
 				const ln = d.loose[n.key];
 				if (ln) {
 					const lb = el('button', 'fundus-bd-loose' + (d.open && d.open.key === n.key && d.open.loose ? ' fundus-bd-on2' : ''), t('{n} in no tab', { n: ln.toLocaleString() }));
 					lb.type = 'button';
+					lb.setAttribute('aria-expanded', d.open && d.open.key === n.key && d.open.loose ? 'true' : 'false');
 					lb.title = t('Documents only in “{name}” itself, in none of its tabs', { name: n.name });
 					lb.addEventListener('click', () => showDocs2(n, true));
 					cnt.after(lb);
