@@ -99,6 +99,30 @@
 		 */
 		const ys = new Map();
 		let restoreY = null;
+		/*
+		 * The list itself is kept as well (1.3.2.1, Jo: back in the binder its tabs stood at the top for a moment, then
+		 * jumped to where they were – the place was only set once the list had come from the server). Back up it is there
+		 * at once, at its place, as when going back from an album; what changed meanwhile is brought up to date quietly.
+		 */
+		const lists = new Map();
+		let holdY = null;    // to stay there while the cards are drawn anew; the reader's own scrolling ends it
+		let holdT = 0;
+		const hold = (y) => {
+			holdY = y;
+			clearTimeout(holdT);
+			holdT = setTimeout(() => {
+				holdY = null;
+			}, 3000);
+			settle();
+		};
+		const settle = () => {
+			if (holdY !== null && Math.abs(o.scrollY() - holdY) > 1) {
+				o.scrollTo(holdY);
+			}
+		};
+		['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => {
+			holdY = null;
+		}, { capture: true, passive: true }));
 		const placeKey = (w) => (w === null ? 'list' : w.length ? String(w[w.length - 1].id) : 'top');
 		/*
 		 * The binder or tab opened last (1.2.7.52, Jo: marked with the gold frame like the document opened last in the
@@ -122,7 +146,18 @@
 		/** Where we are changed: its tabs from the server, then the host searches anew. */
 		async function go(next) {
 			if (o.scrollY) {
-				ys.set(placeKey(way), o.scrollY());
+				holdY = null;
+				if (!o.list || !o.list.classList.contains('fx-abl-wait')) {   // (left before its own list was there: what was kept of it before stays)
+					ys.set(placeKey(way), o.scrollY());
+					lists.delete(placeKey(way));
+					const sn = o.keepList ? o.keepList() : null;
+					if (sn) {
+						lists.set(placeKey(way), sn);
+						if (lists.size > 8) {
+							lists.delete(lists.keys().next().value);
+						}
+					}
+				}
 				// back up (to a place on the way there, the top or the ordinary list): to where it stood
 				const up = next === null || (way !== null && next.length < way.length && next.every((x, i) => way[i] && String(way[i].id) === String(x.id)));
 				restoreY = up && ys.has(placeKey(next)) ? ys.get(placeKey(next)) : null;
@@ -138,17 +173,46 @@
 			const id = h ? h.id : 0;
 			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
 			stale = way !== null;
-			if (o.list) {
-				o.list.classList.add('fx-abl-wait');   // the list of the place before: dimmed, a spinner, until the new one is there
-			}
+			const kept = restoreY !== null ? lists.get(placeKey(next)) : null;
 			draw();
-			if (o.redrawLine) {
-				o.redrawLine();   // "←" and the way at once – the count follows with the list
+			if (kept && o.putList && o.putList(kept)) {
+				const y = restoreY;
+				restoreY = null;
+				stale = false;
+				if (o.list) {
+					o.list.classList.remove('fx-abl-wait');
+				}
+				if (o.redrawLine) {
+					o.redrawLine();
+				}
+				if (o.relabel) {
+					o.relabel();
+				}
+				hold(y);
+				o.onChange(true);
+			} else {
+				leave();
 			}
-			o.onChange();
 			if (way === null || (h && h.id === INBOX)) {
 				return;
 			}
+			await names(id, h, mine);
+		}
+		/** Another place whose list must first come from the server. */
+		function leave() {
+			if (o.list) {
+				o.list.classList.add('fx-abl-wait');   // the list of the place before: dimmed, a spinner, until the new one is there
+			}
+			if (o.redrawLine) {
+				o.redrawLine();   // "←" and the way at once – the count follows with the list
+			}
+			o.onChange(false);
+			if (restoreY !== null) {
+				o.scrollTo(restoreY);   // as far as the cards reach, before anything is seen at the top; the rest with the list
+			}
+		}
+		/** The tabs of the place from the server: names and numbers as they are now. */
+		async function names(id, h, mine) {
 			try {
 				if (!view) {
 					// nothing seen here yet: the names first (no counting), the numbers right after
@@ -156,6 +220,7 @@
 						if (mine === seq && !view) {
 							view = q;
 							draw();
+							settle();
 						}
 					}).catch(() => {});
 				}
@@ -172,6 +237,7 @@
 				if (o.redrawLine) {
 					o.redrawLine();
 				}
+				settle();
 				warm((r.kids || []).map((k) => k.id));
 				if (o.relabel) {
 					o.relabel();   // the search field's hint with the real name

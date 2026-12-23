@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.1 — 2026-12-23
+- Going back in the filing (“←”) shows the binder or the ordinary list at once where you left it. Before, it stood at the top for a moment and then jumped.
+- Fundus page: the count above the list is also brought up to date when only the number of entries changed.
+
 ## 1.3.2.0 — 2026-12-23
 <!-- sums up -->
 **New: templates for the filing binders**

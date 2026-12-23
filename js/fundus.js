@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.0';
+	const VERSION = '1.3.2.1';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -373,8 +373,44 @@
 				relabel: () => {
 					el.q.placeholder = ablCtl.placeholder(el.q.dataset.ph || (el.q.dataset.ph = el.q.placeholder));
 				},
-				onChange: () => {
+				// the list kept when leaving a place, put in again when coming back up to it (1.3.2.1), as in the app
+				keepList: () => {
+					const key = listKey();
+					if (state.shownKey !== key) {
+						return null;
+					}
+					state.rowsKept = true;
+					return { key, rows: [...el.results.children], offset: state.offset, total: state.total, words: state.words, sig: state.sig,
+						counts: state.typeCounts, line: ablTotal, text: ablText ? [...ablText.childNodes] : [] };
+				},
+				putList: (sn) => {
+					if (sn.key !== listKey() || sn.rows.some((li) => justDeleted.has(li.dataset.path))) {
+						return false;
+					}
+					state.seq++;   // an answer still on its way is not wanted any more
+					Object.assign(state, { offset: sn.offset, total: sn.total, words: sn.words, sig: sn.sig, shownKey: sn.key, failed: false, rowsKept: false, typeCounts: sn.counts });
+					el.results.replaceChildren(...sn.rows);
+					window.FundusFav.paint(el.results);
+					sn.rows.forEach((li) => {
+						const a = li.querySelector('.fundus-hit-link');
+						if (a) {
+							a.classList.toggle('fundus-last', li.dataset.path === lastOpened);
+						}
+					});
+					el.count.replaceChildren(...sn.text);
+					ablTotal = sn.line;
+					showTypeCounts(sn.counts);
+					if (listCtl) {
+						listCtl.check();
+					}
+					return true;
+				},
+				onChange: (back) => {
 					el.q.placeholder = ablCtl.placeholder(el.q.dataset.ph || (el.q.dataset.ph = el.q.placeholder));
+					if (back) {
+						search(false, true);   // it stands there already: only a look whether something changed
+						return;
+					}
 					window.scrollTo(0, 0);   // another place: from the top, as in the app (back up: to where it stood, 1.2.7.51)
 					search(false);
 				},
@@ -383,6 +419,12 @@
 		return ablCtl;
 	}
 	let ablTotal = '';
+	let ablText = null;   // the ordinary list's count text, kept while it is not shown
+	/** Which list is asked for: the search and the place in the filing. */
+	function listKey() {
+		const p = params();
+		return JSON.stringify([p, abl() ? abl().params(p.q) : {}]);
+	}
 	/** The count line with "Filing ›" in front, or "←" and the way (its text kept inside). */
 	function ablLine(total) {
 		ablTotal = total;
@@ -397,6 +439,7 @@
 				txt.appendChild(el.count.firstChild);
 			}
 		}
+		ablText = txt;
 		el.count.textContent = '';
 		el.count.appendChild(abl().line(txt, total));
 		// the line stays below the search bar while the list scrolls, in the filing and outside it (1.2.7.35, Jo)
@@ -468,7 +511,7 @@
 			}
 			// the same rows as shown (only favourites differ – their stars follow the store): nothing anew
 			const rows = [...el.results.children];
-			if (quiet && rows.length === data.hits.length && data.hits.every((h, i) => rows[i].fxKey === window.FundusFav.rowKey(h, data.marks || data.words || []))) {
+			if (quiet && data.total === state.total && rows.length === data.hits.length && data.hits.every((h, i) => rows[i].fxKey === window.FundusFav.rowKey(h, data.marks || data.words || []))) {
 				state.sig = sig;
 				state.offset = shownTo;
 				return;
@@ -481,13 +524,18 @@
 		// the previews shown so far, by file: a new row of the same clip takes the old preview element
 		// over as it is – a new picture blinked on every letter typed (1.1.0.7, as in the app)
 		const thumbs = new Map();
-		if (!append) {
+		if (!append && !state.rowsKept) {   // (rows kept for the way back keep their previews)
 			el.results.querySelectorAll(':scope > li').forEach((li) => {
 				const t = li.querySelector('.fundus-thumb');
 				if (t && li.dataset.thumbKey && !li.classList.contains('fx-swipe-gone')) {
 					thumbs.set(li.dataset.thumbKey, t);
 				}
 			});
+		}
+		if (!append) {
+			state.rowsKept = false;
+			state.shownKey = listKey();
+			state.typeCounts = data.typeCounts;
 			el.results.textContent = '';
 		}
 		data.hits.forEach((h) => {

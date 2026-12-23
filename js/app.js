@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.0';
+	const VERSION = '1.3.2.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1404,8 +1404,19 @@
 				relabel: () => {
 					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
 				},
-				onChange: () => {
+				// the list kept when leaving a place, put in again when coming back up to it (1.3.2.1): as Back from an album
+				keepList: () => {
+					const sn = listSnap(true);
+					st.rowsKept = !!sn;
+					return sn;
+				},
+				putList: (sn) => !sn.hitList.some((h) => justDeleted.has(h.path)) && listUnsnap(sn),
+				onChange: (back) => {
 					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
+					if (back) {
+						search(false, true);   // it stands there already: only a look whether something changed
+						return;
+					}
 					const lb = listBox();
 					if (lb) {
 						lb.scrollTop = 0;
@@ -1496,7 +1507,7 @@
 		 * The new row takes over the old row's preview element as it is.
 		 */
 		const thumbs = new Map();
-		if (!append) {
+		if (!append && !st.rowsKept) {   // (rows kept for the way back keep their previews)
 			ul.querySelectorAll(':scope > li').forEach((li) => {
 				const t = li.querySelector('.fa-thumb');
 				if (t && li.dataset.thumbKey && !li.classList.contains('fx-swipe-gone')) {
@@ -1515,6 +1526,7 @@
 				listMove.want = '';
 				listLeaveEnd();   // the same list again: it stays as it was
 			}
+			st.rowsKept = false;
 			st.shownKey = lastKey();
 			st.sig = listSig(data);
 			st.hitList = [];
@@ -4024,11 +4036,11 @@
 	 * their covers, already loaded) and what is known of it. Back puts them in again at once –
 	 * nothing is asked of the server.
 	 */
-	function listSnap() {
+	function listSnap(empty) {   // empty: also a list without entries (a binder with tabs only, 1.3.2.1)
 		// the rows shown are this search's – also while more of it is still loading (1.2.3.26, Jo: Back
 		// showed a black list for seconds – a long list was loading its next rows, nothing was kept, and
 		// Back had to wait for the server); the answer on its way is dropped by the next search
-		if (st.shownKey !== lastKey() || !$('fa-results').children.length) {
+		if (st.shownKey !== lastKey() || (!empty && !$('fa-results').children.length)) {
 			return null;
 		}
 		return {
@@ -4040,6 +4052,7 @@
 		if (!sn || sn.key !== lastKey()) {
 			return false;
 		}
+		st.rowsKept = false;
 		st.seq++;   // an answer still on its way (the album's) is not wanted any more
 		if (st.ctrl) {
 			st.ctrl.abort();
