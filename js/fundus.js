@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.3';
+	const VERSION = '1.3.2.4';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -63,6 +63,11 @@
 		}
 		return L10N;
 	};
+	setTimeout(() => {
+		if (window.FundusSaid) {
+			window.FundusSaid.tr = tr;   // "Saved" in green (1.3.2.4)
+		}
+	}, 0);
 	const tr = (s, vars) => String(l10n()[s] || s).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m));
 	const url = (p) => window.OC.generateUrl('/apps/' + APP + p);
 	const token = () => (window.OC && window.OC.requestToken) || document.head.dataset.requesttoken || '';
@@ -118,7 +123,7 @@
 		presetSync();
 	}
 	async function presetStore(list, done) {
-		const say = (m) => (window.OC && window.OC.Notification && window.OC.Notification.showTemporary ? window.OC.Notification.showTemporary(m) : null);
+		const say = (m) => notice(m);   // Fundus' own message, as everywhere (1.3.2.4)
 		try {
 			const j = await api('/api/filter/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ presets: list }) });
 			if (!j || !Array.isArray(j.presets)) {
@@ -4137,7 +4142,7 @@
 		if (saveDef) {
 			saveDef.addEventListener('click', async () => {
 				const v = { type: el.type.value, folder: el.folder.value, sort: el.sort.value, afield: el.afield.value, fav: el.fav.value === 'only' ? 'only' : '' };
-				const say = (m) => (window.OC && window.OC.Notification && window.OC.Notification.showTemporary ? window.OC.Notification.showTemporary(m) : null);
+				const say = (m) => notice(m);
 				try {
 					const j = await api('/api/filter/default', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
 					filterDef = j && j.default ? j.default : filterDef;

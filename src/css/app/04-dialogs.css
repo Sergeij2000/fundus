@@ -19,6 +19,10 @@
 	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
 }
 
+/* "Saved" is green, everywhere (1.3.2.4) */
+.fa-toast.fundus-saved { color: #a5e39a; }
+.fx-col-donetext.fundus-saved { color: var(--fa-ok-ink, #3b7a3b); }
+
 /* MiniMark: read / edit switch in the viewer head (pencil = edit, tick = done) */
 #fa-viewer-edit .fa-ed-done { display: none; }
 #fa-viewer-edit.fa-editing .fa-ed-pen { display: none; }

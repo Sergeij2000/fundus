@@ -23,7 +23,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.3';
+	const VERSION = '1.3.2.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -34,6 +34,12 @@
 			return {};
 		}
 	})();
+
+	document.addEventListener('DOMContentLoaded', () => {
+		if (window.FundusSaid) {
+			window.FundusSaid.tr = tr;   // "Saved" in green (1.3.2.4)
+		}
+	});
 
 	/** Translated text with {placeholders}. */
 	function tr(key, vars) {

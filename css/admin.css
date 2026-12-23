@@ -349,12 +349,12 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-keydel { margin-left: 8px; }
 #fundus-admin .fundus-ai-never .fundus-admin-label { display: block; margin-bottom: 4px; }
 /* what a check of a connection found (1.2.7.96, Jo): green when it works, red when not – the AI, the mail server */
-#fundus-admin .fundus-said-ok { color: #2f6b24; font-weight: 500; }
+#fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; font-weight: 500; }
 #fundus-admin .fundus-said-bad { color: #a30d0d; font-weight: 500; }
-@media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
-body[data-themes*="dark"] #fundus-admin .fundus-said-ok { color: #8fd07f; }
+@media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
+body[data-themes*="dark"] #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; }
 body[data-themes*="dark"] #fundus-admin .fundus-said-bad { color: #ff9a9a; }
-body[data-themes*="light"] #fundus-admin .fundus-said-ok { color: #2f6b24; }
+body[data-themes*="light"] #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; }
 body[data-themes*="light"] #fundus-admin .fundus-said-bad { color: #a30d0d; }
 /* a field that has to be corrected (1.2.7.101) */
 #fundus-admin input.fundus-field-bad { border-color: #b3261e !important; box-shadow: 0 0 0 1px #b3261e; }

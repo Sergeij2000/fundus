@@ -1024,7 +1024,7 @@
 		if (saveDef) {
 			saveDef.addEventListener('click', async () => {
 				const v = { type: el.type.value, folder: el.folder.value, sort: el.sort.value, afield: el.afield.value, fav: el.fav.value === 'only' ? 'only' : '' };
-				const say = (m) => (window.OC && window.OC.Notification && window.OC.Notification.showTemporary ? window.OC.Notification.showTemporary(m) : null);
+				const say = (m) => notice(m);
 				try {
 					const j = await api('/api/filter/default', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
 					filterDef = j && j.default ? j.default : filterDef;

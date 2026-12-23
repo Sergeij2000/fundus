@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.4 — 2026-12-23
+- Every message that something was saved is green: both settings pages, the properties, collecting, and the short messages at the bottom of the app and the page.
+
 ## 1.3.2.3 — 2026-12-23
 - What is being read stays at its place, also in browsers that do not hold it by themselves (Safari): when the progress card, a hint or the storage warning appears above the list, and when the filing or a template arrives while a lower part of the settings is being read.
 - Filing: the tabs and the documents of a binder not opened before appear together instead of one pushing the other down.

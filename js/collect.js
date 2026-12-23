@@ -4702,6 +4702,7 @@
 				+ (r.webLeft > 0 ? ' ' + (r.webLeft === 1 ? tr('1 image could not be loaded and stays a web address.') : tr('{n} images could not be loaded and stay web addresses.', { n: r.webLeft })) : '')
 				+ (r.later > 0 ? ' ' + (r.later === 1 ? tr('1 large picture is still being loaded and appears in the clip shortly.') : tr('{n} large pictures are still being loaded and appear in the clip shortly.', { n: r.later })) : '')
 				+ (r.teaser ? ' ' + tr('Only the teaser: the article is for subscribers. For the whole text: select all in the browser, copy, and use “Paste content” here.') : '');
+			doneText.classList.toggle('fundus-saved', !r.fileErr);   // green, as every "Saved" (1.3.2.4)
 			// Where the time went (from 3 s on): sending the page, the pictures, converting, the index
 			const tm = r.timing;
 			doneTime.hidden = !(tm && r.seconds >= 3);
