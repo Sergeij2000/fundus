@@ -24,23 +24,27 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
 
-So there is nothing you have to do here. There are five more templates for schools and universities, and you can make your own. The list is under Administration → **Fundus**:
+So there is nothing you have to do here. There are five more templates for schools and universities, and you can make your own. All of it is under Administration → **Fundus**.
 
-![The list of the templates](setup-templates 60%)
+**Offer templates** decides which templates the users can choose from:
 
-- The box at **Offered** decides whether users see the template.
+![Offer templates](setup-templates 60%)
+
+- A tick at **Offered** makes the template visible to users.
 - **For whom** limits it to groups of Nextcloud’s user management. Without a group it is there for all users. Someone in several groups sees the templates of all of them.
-- **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it.
+- The choice below decides which template users find who have not chosen one yet.
 
-A click on the name shows the template below:
+**Change a template** shows the template you choose there:
 
-![Changing a template](setup-template-done 60%)
+![Change a template](setup-template-done 60%)
 
 - You can change names, tabs and rules. Every change is saved at once.
-- **Chosen beforehand for new accounts** decides which template users find who have not chosen one yet.
+- **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it above.
 - **Back to the original …** below the list undoes your changes to a built-in template. You can rename and delete your own templates there.
 
 Binders that users have already created stay as they are.
+
+**How Fundus files** holds for all users and all templates: where Fundus looks for words, which folders it never files and which mail addresses are your own.
 
 ### Step 4: Set up text recognition and video stills {#fh-setup-ocr}
 

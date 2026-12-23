@@ -578,6 +578,11 @@ final class BinderTemplate {
 				throw new \InvalidArgumentException('unknown template');
 			}
 			TemplateList::offer($config, (string)($p['id'] ?? ''), isset($p['on']) ? (bool)$p['on'] : null, is_array($p['groups'] ?? null) ? $p['groups'] : null);
+			// the one chosen beforehand no longer offered: the first that is takes its place (1.3.1.11)
+			$on = TemplateList::offered($config);
+			if ($on !== [] && !in_array(self::defaultBase($config), $on, true)) {
+				$config->setAppValue('fundus', 'binder_base', $on[0]);
+			}
 			return [self::view($config, $types, $base, $tr), $extra];
 		}
 		if ($op === 'new') {

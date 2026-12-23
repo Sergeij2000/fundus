@@ -73,8 +73,8 @@ const LIST = [0, 0, 512, 860];
 		await step('template', async () => {
 			// an example: the teachers' template for a group (Lehrkräfte must exist: occ group:add)
 			await go('/settings/admin/fundus'); await p.click('label[for="fundus-tl-teacher"]'); await wait(900); await p.click('#fundus-tl-w-teacher'); await wait(1200); await p.locator('.fundus-tl-groups label', { hasText: 'Lehrkräfte' }).click(); await wait(1000);
-			await shot('setup-templates', [340, 52, 920, 700]); await p.click('#fundus-tl-w-teacher'); await p.click('#fundus-tl-n-teacher'); await wait(2000);
-			await p.evaluate(() => { const e = document.querySelector('#fundus-bt-name'); e.style.scrollMarginTop = '34px'; e.scrollIntoView(); }); await shot('setup-template-done', [340, 52, 920, 560]);
+			await shot('setup-templates', [340, 52, 920, 700]); await p.click('#fundus-tl-w-teacher'); await p.selectOption('#fundus-bt-base', 'teacher'); await wait(2000);
+			await p.evaluate(() => { const e = document.querySelector('#fundus-bt-edit'); e.style.scrollMarginTop = '34px'; e.scrollIntoView(); }); await shot('setup-template-done', [340, 52, 920, 560]);
 			await p.click('#fundus-tl-w-teacher'); await wait(1200); await p.locator('.fundus-tl-groups label', { hasText: 'Lehrkräfte' }).click(); await wait(900); await p.click('label[for="fundus-tl-teacher"]'); await wait(900);
 		});
 		// the command as each kind of installation gets it – made by the app itself (ServerSetup), with the usual places

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.11 — 2026-12-23
+- Administration, “Filing” put in order: offer templates (ticks, groups, the one chosen beforehand), change a template (chosen from a list, with “New template …” beside it), how Fundus files (for all users and templates, now with the own mail addresses), document types.
+- When the template chosen beforehand is no longer offered, the next offered one takes its place.
+
 ## 1.3.1.10 — 2026-12-23
 - One more template for the filing binders: “School – pupils”. Off until the administrator ticks it, like the others for schools and universities.
 

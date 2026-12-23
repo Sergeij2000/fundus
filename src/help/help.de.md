@@ -24,23 +24,27 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es Vorlagen mit. **Privatperson** und **Firma** stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in [Schritt 6](#fh-setup-filing) selbst.
 
-Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf weitere Vorlagen, und du kannst eigene anlegen. Die Liste findest du unter Verwaltung → **Fundus**:
+Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf weitere Vorlagen, und du kannst eigene anlegen. Alles dazu steht unter Verwaltung → **Fundus**.
 
-![Die Liste der Vorlagen](setup-templates 60%)
+**Vorlagen anbieten** legt fest, welche Vorlagen die Benutzer zur Auswahl haben:
 
-- Das Kästchen bei **Anbieten** legt fest, ob Benutzer die Vorlage sehen.
+![Vorlagen anbieten](setup-templates 60%)
+
+- Ein Haken bei **Anbieten** macht die Vorlage für Benutzer sichtbar.
 - **Für wen** beschränkt sie auf Gruppen aus der Benutzerverwaltung von Nextcloud. Ohne Gruppe gilt sie für alle Benutzer. Wer in mehreren Gruppen ist, sieht alle Vorlagen dieser Gruppen.
-- **Neue Vorlage …** legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie anhakst.
+- Das Auswahlfeld darunter bestimmt, welche Vorlage Benutzer vorfinden, die noch keine gewählt haben.
 
-Ein Klick auf den Namen zeigt die Vorlage darunter:
+**Vorlage bearbeiten** zeigt die Vorlage, die du im Auswahlfeld wählst:
 
-![Eine Vorlage bearbeiten](setup-template-done 60%)
+![Vorlage bearbeiten](setup-template-done 60%)
 
 - Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.
-- **Bei neuen Konten vorausgewählt** legt fest, welche Vorlage Benutzer vorfinden, die noch keine gewählt haben.
+- **Neue Vorlage …** legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie oben anhakst.
 - **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig. Eigene Vorlagen kannst du dort umbenennen und löschen.
 
 Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.
+
+**So legt Fundus ab** gilt für alle Benutzer und alle Vorlagen: wo Fundus nach Wörtern sucht, welche Ordner es nie ablegt und welche Mailadressen eure eigenen sind.
 
 ### Schritt 4: Texterkennung und Video-Vorschaubilder einrichten {#fh-setup-ocr}
 

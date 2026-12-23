@@ -106,6 +106,12 @@ final class TemplateList {
 		return ['groups' => array_slice($out, 0, 100), 'more' => count($out) > 100];
 	}
 
+	/** Those offered, whoever to. @return list<string> */
+	public static function offered(IConfig $c): array {
+		$all = self::raw($c);
+		return array_values(array_filter(self::ids($all), fn ($id) => $all[$id]['on']));
+	}
+
 	/** The templates this account may take: offered, and to all or to one of its groups. @return list<string> */
 	public static function allowed(IConfig $c, string $uid): array {
 		$all = self::raw($c);

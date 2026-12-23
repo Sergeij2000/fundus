@@ -487,7 +487,10 @@
 		}
 		const msg = document.getElementById('fundus-bt-msg');
 		const listBox = document.getElementById('fundus-bt-list');
-		const nameEl = document.getElementById('fundus-bt-name');
+		const baseSel = document.getElementById('fundus-bt-base');
+		// each part says what became of its changes in a line of its own (1.3.1.11)
+		const msgOffer = document.getElementById('fundus-bt-msg-offer');
+		const msgHow = document.getElementById('fundus-bt-msg-how');
 		const renameBtn = document.getElementById('fundus-bt-rename');
 		const removeBtn = document.getElementById('fundus-bt-remove');
 		const preset = document.getElementById('fundus-bt-preset');
@@ -506,13 +509,13 @@
 		const howBox = document.getElementById('fundus-bt-how');
 		const doubt = document.getElementById('fundus-bt-doubt');
 		const howSave = async (body) => {
-			msg.textContent = t('Saving …');
+			msgHow.textContent = t('Saving …');
 			try {
 				head(Object.assign(info, { how: (await call(Object.assign({ op: 'how' }, body))).how }));
-				msg.textContent = t('Saved – every user’s filing is worked out anew.');
+				msgHow.textContent = t('Saved – every user’s filing is worked out anew.');
 			} catch (e) {
 				head(info);   // back as it was
-				msg.textContent = e.message;
+				msgHow.textContent = e.message;
 			}
 		};
 		if (howBox) {
@@ -530,13 +533,13 @@
 			placeholder: t('e.g. /Downloads; /Temp – separated by ;'),
 			hint: t('For every user: what lies in these folders (and below) is in no binder and not in the inbox. Each user can add folders of their own in the personal settings.'),
 			onChange: async (folders) => {
-				msg.textContent = t('Saving …');
+				msgHow.textContent = t('Saving …');
 				try {
 					head(Object.assign(info, { never: (await call({ op: 'never', folders })).never }));
-					msg.textContent = t('Saved – every user’s filing is worked out anew.');
+					msgHow.textContent = t('Saved – every user’s filing is worked out anew.');
 				} catch (e) {
 					head(info);
-					msg.textContent = e.message;
+					msgHow.textContent = e.message;
 				}
 			},
 		}) : null;
@@ -549,12 +552,8 @@
 			window.FundusTemplateBase = i.base;   // for the export and the AI's part of the page
 			window.FundusTemplates = i.templates || [];
 			const me = window.FundusTemplates.find((x) => x.id === i.base) || { own: false, on: true, name: '' };
-			nameEl.textContent = t('Template “{name}”', { name: me.name });
+			fillBases(i.base);
 			drawList();
-			preset.checked = i.preset === i.base;
-			// one always is: chosen with the other template on the page; one not offered cannot be
-			preset.disabled = preset.checked || !me.on;
-			preset.title = me.on ? '' : t('Offer the template first.');
 			original.hidden = me.own;
 			renameBtn.hidden = !me.own;
 			removeBtn.hidden = !me.own;
@@ -572,8 +571,6 @@
 			if (never) {
 				never.set(i.never || []);
 			}
-			// the own addresses: not for the sets of a single person
-			document.querySelector('.fundus-bt-ownrow').hidden = ['private', 'teacher', 'pupil', 'student'].includes(i.base);
 			if (document.activeElement !== own) {
 				own.value = (i.own || []).join('; ');
 			}
@@ -618,18 +615,19 @@
 			}
 		});
 		const shown = () => window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { shown: true } }));
-		const open = async (id) => {
+		baseSel.addEventListener('change', async () => {
 			msg.textContent = '';
 			try {
-				await load(id);
+				await load(baseSel.value);
 				shown();
 			} catch (e) {
+				head(info);   // back to the one that is drawn
 				msg.textContent = t('Could not be loaded.');
 			}
-		};
+		});
 		/*
 		 * The list (1.3.1.9, Jo): a tick – offered to the users; for whom – everyone, or groups of the Nextcloud user
-		 * management; a tap on the name shows the template below, to be changed.
+		 * management. Changed is a template only below, in its own part (1.3.1.11).
 		 */
 		const el = (tag, cls, text) => {
 			const n = document.createElement(tag);
@@ -645,13 +643,13 @@
 		const offer = async (x, body) => {
 			Object.assign(x, body.on === undefined ? { groups: body.groups } : { on: body.on });
 			drawList();   // at once; put right by the answer
-			msg.textContent = t('Saving …');
+			msgOffer.textContent = t('Saving …');
 			try {
 				const r = await call({ op: 'offer', id: x.id, on: body.on, groups: body.groups && body.groups.map((g) => g.id) });
 				head(Object.assign(info, { templates: r.templates, preset: r.preset }));
-				msg.textContent = t('Saved');
+				msgOffer.textContent = t('Saved');
 			} catch (e) {
-				msg.textContent = e.message;
+				msgOffer.textContent = e.message;
 				load().catch(() => {});
 			}
 		};
@@ -707,7 +705,35 @@
 				l.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('There are more groups – type to find them.')));
 			}
 		};
-		// (called by head() with the first answer: a function declared, not a constant)
+		// (called by head() with the first answer: functions declared, not constants)
+		/** The two choices: which template is changed – all of them –, and which is chosen beforehand – the offered ones. */
+		function fillBases(base) {
+			const fill = (sel, list, value) => {
+				sel.textContent = '';
+				const own = list.filter((x) => x.own);
+				const put = (to, l) => l.forEach((x) => {
+					const o = el('option', '', x.name);
+					o.value = x.id;
+					to.appendChild(o);
+				});
+				if (own.length && own.length < list.length) {
+					[[t('From Fundus'), list.filter((x) => !x.own)], [t('Own templates'), own]].forEach(([label, l]) => {
+						const g = el('optgroup');
+						g.label = label;
+						put(g, l);
+						sel.appendChild(g);
+					});
+				} else {
+					put(sel, list);
+				}
+				sel.value = value;
+			};
+			fill(baseSel, window.FundusTemplates, base);
+			const on = window.FundusTemplates.filter((x) => x.on);
+			fill(preset, on, info.preset);
+			preset.disabled = !on.length;
+			preset.title = on.length ? '' : t('Offer the template first.');
+		}
 		function drawList() {
 			const had = document.activeElement && listBox.contains(document.activeElement) ? document.activeElement.id : '';
 			const caret = had === 'fundus-tl-q' ? document.activeElement.selectionStart : 0;
@@ -717,7 +743,7 @@
 			hd.setAttribute('aria-hidden', 'true');
 			listBox.appendChild(hd);
 			window.FundusTemplates.forEach((x) => {
-				const row = el('div', 'fundus-tl-row' + (info && x.id === info.base ? ' fundus-tl-on' : '') + (x.on ? '' : ' fundus-tl-off'));
+				const row = el('div', 'fundus-tl-row' + (x.on ? '' : ' fundus-tl-off'));
 				row.dataset.id = x.id;
 				const tick = el('span', 'fundus-tl-tick');
 				const c = el('input', 'checkbox');
@@ -730,12 +756,8 @@
 				lab.setAttribute('aria-label', t('Offer “{name}” to the users', { name: x.name }));
 				lab.title = t('Offer “{name}” to the users', { name: x.name });
 				tick.append(c, lab);
-				const nm = el('button', 'fundus-tl-name', x.name);
-				nm.type = 'button';
-				nm.id = 'fundus-tl-n-' + x.id;
-				nm.title = t('Show and change it below');
-				nm.setAttribute('aria-pressed', String(!!info && x.id === info.base));
-				nm.addEventListener('click', () => open(x.id));
+				const nm = el('label', 'fundus-tl-name', x.name);
+				nm.htmlFor = c.id;
 				const who = el('div', 'fundus-bd-multi');
 				const b = el('button', 'fundus-bd-multibtn');
 				b.type = 'button';
@@ -812,7 +834,7 @@
 			});
 			if (a.ok && r) {
 				take(r, t('Created. Tick it in the list as soon as the users may take it.'));
-				nameEl.scrollIntoView({ block: 'nearest' });
+				baseSel.scrollIntoView({ block: 'nearest' });
 			}
 		});
 		renameBtn.addEventListener('click', async () => {
@@ -863,14 +885,13 @@
 			}
 		});
 		preset.addEventListener('change', async () => {
-			preset.disabled = true;
-			msg.textContent = t('Saving …');
+			msgOffer.textContent = t('Saving …');
 			try {
-				head(Object.assign(info, { preset: (await call({ op: 'preset' })).preset }));
-				msg.textContent = t('Saved');
+				head(Object.assign(info, { preset: (await call({ op: 'preset', base: preset.value })).preset }));
+				msgOffer.textContent = t('Saved');
 			} catch (e) {
 				head(info);
-				msg.textContent = e.message;
+				msgOffer.textContent = e.message;
 			}
 		});
 		original.addEventListener('click', async () => {
@@ -901,7 +922,16 @@
 				shown();
 			}
 		});
-		own.addEventListener('change', () => editor.change({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }));
+		own.addEventListener('change', async () => {
+			msgHow.textContent = t('Saving …');
+			try {
+				head(Object.assign(info, { own: (await call({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) })).own }));
+				own.value = (info.own || []).join('; ');
+				msgHow.textContent = t('Saved');
+			} catch (e) {
+				msgHow.textContent = e.message;
+			}
+		});
 		document.getElementById('fundus-bt-add').addEventListener('click', () => editor.change({ op: 'add', parent: 0, name: '' }, (r) => {
 			editor.focusNew(r.id);
 		}));

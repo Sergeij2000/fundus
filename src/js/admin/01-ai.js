@@ -298,7 +298,7 @@
 			// the run
 			sub.appendChild(el('h4', '', t('Propose rules')));
 			sub.appendChild(el('p', 'settings-hint', t('Your own documents are read (the admin signed in). The AI says where its sampled documents belong and proposes the rules of each binder and tab; Fundus tries them out on all documents and shows what changes – you choose what goes into the template.')));
-			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('The run looks at the template chosen above: “{name}”.', { name: baseName(window.FundusTemplateBase) })));
+			sub.appendChild(el('p', 'fundus-admin-hint fundus-admin-hint-block fundus-keep', t('The run looks at the template chosen under “Change a template”: “{name}”.', { name: baseName(window.FundusTemplateBase) })));
 			sub.appendChild(runBox());
 			box.appendChild(msg);
 		}
