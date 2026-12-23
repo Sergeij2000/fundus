@@ -1127,6 +1127,11 @@
 				return;
 			}
 			idle();
+			if (choice.templates && !choice.templates.length) {
+				propBox.textContent = '';
+				propBox.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')));   // withdrawn while the page was open
+				return;
+			}
 			const d = { nodes: [], moves: [], counts: {}, loose: {}, docs: null, terms: [], learn: null, open: null, q: '', more: 0 };
 			let num = 0;
 			let newKey = 0;
@@ -1674,8 +1679,6 @@
 		function chooser(choice, state) {
 			const wrap = el('div', 'fundus-base-choice');
 			const row = el('p', 'fundus-admin-row fundus-base-row');
-			row.setAttribute('role', 'radiogroup');
-			row.setAttribute('aria-label', t('Template'));
 			row.appendChild(el('span', '', t('Template')));
 			let start = '';
 			setTimeout(() => {
@@ -1700,26 +1703,30 @@
 				propose();
 				return true;
 			};
-			[['private', t('Private person')], ['company', t('Company')]].forEach(([v, label]) => {
-				const r = el('input', 'radio');
-				r.type = 'radio';
-				r.name = 'fundus-bd-base';
-				r.id = 'fundus-bd-base-' + v;
-				r.value = v;
-				r.checked = choice.base === v;
-				r.addEventListener('change', async () => {
-					if (!(await again({ base: v }))) {
-						row.querySelector('#fundus-bd-base-' + choice.base).checked = true;
+			const list = choice.templates || [];
+			if (list.length === 1) {
+				row.appendChild(el('span', 'fundus-base-only', list[0].name));   // nothing to choose
+			} else {
+				const s = el('select');
+				s.id = 'fundus-bd-base';
+				s.setAttribute('aria-label', t('Template'));
+				list.forEach((x) => {
+					const o = el('option', '', x.name);
+					o.value = x.id;
+					s.appendChild(o);
+				});
+				s.value = choice.base;
+				s.addEventListener('change', async () => {
+					if (!(await again({ base: s.value }))) {
+						s.value = choice.base;
 					}
 				});
-				const l = el('label', '', label);
-				l.htmlFor = r.id;
-				row.append(r, l);
-			});
+				row.appendChild(s);
+			}
 			wrap.appendChild(row);
-			if (choice.base === 'company') {
+			if (choice.ownUsed) {
 				const p = el('p', 'fundus-admin-row fundus-base-own');
-				const l = el('label', '', t('The company’s own mail addresses and domains'));
+				const l = el('label', '', t('Own mail addresses and domains'));
 				l.htmlFor = 'fundus-bd-own';
 				const i = el('input');
 				i.type = 'text';
@@ -1734,7 +1741,7 @@
 					}
 				});
 				p.append(l, i);
-				p.append(el('br'), el('em', 'fundus-admin-hint', t('What comes from these addresses is outgoing: your invoices and offers to customers.')
+				p.append(el('br'), el('em', 'fundus-admin-hint', t('What comes from these addresses is outgoing: your own invoices, offers and letters.')
 					+ ((choice.ownAll || []).length ? ' ' + t('Set by the administrator for all: {list}', { list: choice.ownAll.join('; ') }) : '')));
 				wrap.appendChild(p);
 			}

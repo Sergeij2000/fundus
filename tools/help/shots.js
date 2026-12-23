@@ -70,7 +70,13 @@ const LIST = [0, 0, 512, 860];
 	if (!only.length || only.includes('setup')) {
 		await step('start', async () => { await go('/apps/fundus/', 5000); await shot('setup-start', [27, 52, 1227, 427]); await p.click('#fundus-menu-btn'); await wait(700); await shot('setup-menu', [640, 52, 587, 493]); });
 		await p.setViewportSize({ width: 1280, height: 1150 });
-		await step('template', async () => { await go('/settings/admin/fundus'); await shot('setup-template-done', '#fundus-g-filing', 10, 640); });
+		await step('template', async () => {
+			// an example: the teachers' template for a group (Lehrkräfte must exist: occ group:add)
+			await go('/settings/admin/fundus'); await p.click('label[for="fundus-tl-teacher"]'); await wait(900); await p.click('#fundus-tl-w-teacher'); await wait(1200); await p.locator('.fundus-tl-groups label', { hasText: 'Lehrkräfte' }).click(); await wait(1000);
+			await shot('setup-templates', [340, 52, 920, 700]); await p.click('#fundus-tl-w-teacher'); await p.click('#fundus-tl-n-teacher'); await wait(2000);
+			await p.evaluate(() => { const e = document.querySelector('#fundus-bt-name'); e.style.scrollMarginTop = '34px'; e.scrollIntoView(); }); await shot('setup-template-done', [340, 52, 920, 560]);
+			await p.click('#fundus-tl-w-teacher'); await wait(1200); await p.locator('.fundus-tl-groups label', { hasText: 'Lehrkräfte' }).click(); await wait(900); await p.click('label[for="fundus-tl-teacher"]'); await wait(900);
+		});
 		// the command as each kind of installation gets it – made by the app itself (ServerSetup), with the usual places
 		await step('ocrtypes', async () => {
 			const php = `require '${path.join(__dirname, '../../lib/Service/ServerSetup.php')}'; foreach ([
@@ -120,8 +126,8 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 		await step('proposal', async () => {
 			await go('/settings/user/fundus'); await p.click('#fundus-bd-propose'); await wait(4500); await p.evaluate(() => { document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await wait(400); await shot('setup-proposal', [340, 52, 920, 587]);
 			// the other template, with an address of its own; then back
-			await p.click('label[for="fundus-bd-base-company"]'); await p.waitForSelector('#fundus-bd-own'); await wait(2500); await p.fill('#fundus-bd-own', 'info@beispiel-firma.de'); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await shot('setup-proposal-company', [340, 52, 920, 420]);
-			await p.fill('#fundus-bd-own', ''); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.click('label[for="fundus-bd-base-private"]'); await wait(4000);
+			await p.selectOption('#fundus-bd-base', 'company'); await p.waitForSelector('#fundus-bd-own'); await wait(2500); await p.fill('#fundus-bd-own', 'info@beispiel-firma.de'); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await shot('setup-proposal-company', [340, 52, 920, 420]);
+			await p.fill('#fundus-bd-own', ''); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.selectOption('#fundus-bd-base', 'private'); await wait(4000);
 			const take = p.locator('#fundus-bd-proposal button', { hasText: new RegExp('^\\s*' + rx(T('Übernehmen'))) }).first(); await take.evaluate((x) => x.scrollIntoView({ block: 'center' })); await wait(500); const r = await take.boundingBox(); await shot('setup-proposal-take', [340, r.y - 190, 920, 250]);
 			await take.click(); await wait(4000); await go('/settings/user/fundus'); await shot('setup-filing-done', '#fundus-g-filing', 10, 700);
 			await p.setViewportSize({ width: 1280, height: 1150 }); await go('/settings/admin/fundus'); await toTop('#fundus-g-service'); await shot('setup-services', '#fundus-g-service', 10);

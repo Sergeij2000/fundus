@@ -19,8 +19,9 @@ namespace OCA\Fundus\Service;
  *    clipfolders a tab per folder the binder's clips lie in (any number of clips; 1.2.7.12)
  *    photofolders a tab per folder the binder's photos lie in (three at least); photoyears a tab per year they were
  *    taken; photoyearfolders a tab per year, its folders below it (1.2.7.30)
- * What the admin keeps is stored as one JSON value (fundus/binder_template): base, nodes (key, parent, name, rules,
- * star). Without it Fundus proposes nothing and asks the admin to choose (StatusService's "filing" hint).
+ * Those for schools and universities are in BinderSets; which there are and who may take them: TemplateList. What the
+ * admin changed is stored as one JSON value per template (fundus/binder_template_<id>): base, nodes (key, parent, name,
+ * rules, star).
  *   [key, name, rules, tabs (same form), star, except (keys)]
  */
 final class BinderTemplate {
@@ -203,18 +204,24 @@ final class BinderTemplate {
 				$walk($t['tabs'], $t['key']);
 			}
 		};
-		$walk($base === 'company' ? self::company() : self::private(), '');
+		$walk(match ($base) {
+			'private' => self::private(),
+			'company' => self::company(),
+			'teacher' => BinderSets::teacher(),
+			'schooladmin' => BinderSets::schoolAdmin(),
+			'research' => BinderSets::research(),
+			'student' => BinderSets::student(),
+			default => [],   // one the admin makes starts empty
+		}, '');
 		return $out;
 	}
 
 	/*
-	 * Both templates are there for everyone from the start (1.3.1.8, Jo: a user without admin rights was told that a
+	 * The templates are there for everyone from the start (1.3.1.8, Jo: a user without admin rights was told that a
 	 * template is missing and could do nothing about it). Each account chooses its own – somebody with a private and a
 	 * company account takes another one in each. The admin may change either for all; what he did not touch is the
 	 * built-in set, named in the language of whoever looks.
 	 */
-	public const BASES = ['private', 'company'];
-
 	/** The one template kept before 1.3.1.8 becomes the changed one of its kind, and what users find chosen. */
 	private static function migrate(\OCP\IConfig $config): void {
 		$raw = (string)$config->getAppValue('fundus', 'binder_template', '');
@@ -233,25 +240,45 @@ final class BinderTemplate {
 		$config->deleteAppValue('fundus', 'binder_template_meta');
 	}
 
+	/** Names of the built-in templates in the language of the request. */
+	private static function tr(string $x): string {
+		try {
+			return \OCP\Server::get(BinderService::class)->tr($x);
+		} catch (\Throwable $e) {
+			return $x;
+		}
+	}
+
 	/** The template chosen beforehand for accounts that have not chosen themselves. */
 	public static function defaultBase(?\OCP\IConfig $config = null): string {
 		try {
 			$config ??= \OCP\Server::get(\OCP\IConfig::class);
 			self::migrate($config);
-			return $config->getAppValue('fundus', 'binder_base', 'private') === 'company' ? 'company' : 'private';
+			$b = (string)$config->getAppValue('fundus', 'binder_base', 'private');
+			return TemplateList::exists($config, $b) ? $b : 'private';
 		} catch (\Throwable $e) {
 			return 'private';
 		}
 	}
 
-	/** The account's own choice. */
+	/**
+	 * The account's own choice, else the one chosen beforehand – if it may take them (1.3.1.9); else the first it may.
+	 * '': none is offered to it.
+	 */
 	public static function userBase(string $uid): string {
 		try {
-			$b = (string)\OCP\Server::get(\OCP\IConfig::class)->getUserValue($uid, 'fundus', 'filing_base', '');
+			$c = \OCP\Server::get(\OCP\IConfig::class);
+			$b = (string)$c->getUserValue($uid, 'fundus', 'filing_base', '');
+			$may = TemplateList::allowed($c, $uid);
 		} catch (\Throwable $e) {
-			$b = '';
+			return self::defaultBase();
 		}
-		return in_array($b, self::BASES, true) ? $b : self::defaultBase();
+		foreach ([$b, self::defaultBase($c)] as $x) {
+			if (in_array($x, $may, true)) {
+				return $x;
+			}
+		}
+		return $may[0] ?? '';
 	}
 
 	/**
@@ -263,19 +290,14 @@ final class BinderTemplate {
 		$v = null;
 		try {
 			$config ??= \OCP\Server::get(\OCP\IConfig::class);
-			$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+			$base = TemplateList::exists($config, $base) ? $base : self::defaultBase($config);
 			self::migrate($config);
 			$v = json_decode((string)$config->getAppValue('fundus', 'binder_template_' . $base, ''), true);
 		} catch (\Throwable $e) {
-			$base = in_array($base, self::BASES, true) ? $base : 'private';
+			$base = isset(TemplateList::BUILTIN[(string)$base]) ? $base : 'private';
 		}
 		if (!is_array($v) || !is_array($v['nodes'] ?? null)) {
-			try {
-				$tr ??= fn (string $x): string => \OCP\Server::get(BinderService::class)->tr($x);
-				$nodes = self::flat($base, $tr);
-			} catch (\Throwable $e) {
-				$nodes = self::flat($base, fn (string $x): string => $x);
-			}
+			$nodes = self::flat($base, $tr ?? self::tr(...));
 			return ['base' => $base, 'nodes' => $nodes, 'custom' => false];
 		}
 		// a template kept before 1.2.7.46: its photo ✱ read as automatic tabs
@@ -330,7 +352,7 @@ final class BinderTemplate {
 	/** What the account chose on its personal page: the template and, for a company, its own addresses. null: as it was. */
 	public static function choose(string $uid, ?string $base, mixed $own = null): array {
 		$c = \OCP\Server::get(\OCP\IConfig::class);
-		if (in_array($base, self::BASES, true)) {
+		if ($base !== null && in_array($base, TemplateList::allowed($c, $uid), true)) {
 			$c->setUserValue($uid, 'fundus', 'filing_base', $base);
 		}
 		if ($own !== null) {
@@ -339,9 +361,24 @@ final class BinderTemplate {
 		return self::chosen($uid);
 	}
 
-	/** For the choice above the proposals. */
-	public static function chosen(string $uid): array {
-		return ['base' => self::userBase($uid), 'own' => self::userOwn($uid), 'ownAll' => self::own()];
+	/** For the choice above the proposals: the templates the account may take, and whether the chosen one asks for own addresses. */
+	public static function chosen(string $uid, ?callable $tr = null): array {
+		$c = \OCP\Server::get(\OCP\IConfig::class);
+		$tr ??= self::tr(...);
+		$base = self::userBase($uid);
+		return ['base' => $base, 'own' => self::userOwn($uid), 'ownAll' => self::own(),
+			'templates' => array_map(fn ($id) => ['id' => $id, 'name' => TemplateList::name($c, $id, $tr)], TemplateList::allowed($c, $uid)),
+			'ownUsed' => $base !== '' && self::usesOwn(self::stored($c, $base, $tr)['nodes'])];
+	}
+
+	/** Whether a rule of the template asks for the own addresses ("{own}" among its senders). */
+	private static function usesOwn(array $nodes): bool {
+		foreach ($nodes as $n) {
+			if (in_array(self::OWN, (array)($n['rules']['senders'] ?? []), true)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -354,13 +391,13 @@ final class BinderTemplate {
 	 */
 	public static function meta(?\OCP\IConfig $config = null, ?string $base = null): array {
 		$config ??= \OCP\Server::get(\OCP\IConfig::class);
-		$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+		$base = TemplateList::exists($config, $base) ? $base : self::defaultBase($config);
 		$m = json_decode((string)$config->getAppValue('fundus', 'binder_template_meta_' . $base, ''), true);
 		return is_array($m) ? $m : [];
 	}
 
 	public static function save(\OCP\IConfig $config, string $base, array $nodes, ?array $own = null, string $how = 'hand'): array {
-		$base = in_array($base, self::BASES, true) ? $base : self::defaultBase($config);
+		$base = TemplateList::exists($config, $base) ? $base : self::defaultBase($config);
 		$m = self::meta($config, $base);
 		$new = $how === 'import' || !self::stored($config, $base)['custom'];
 		$config->setAppValue('fundus', 'binder_template_meta_' . $base, (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
@@ -459,8 +496,8 @@ final class BinderTemplate {
 	private static function offer(string $uid): bool {
 		try {
 			$c = \OCP\Server::get(\OCP\IConfig::class);
-			if ($c->getUserValue($uid, 'fundus', 'filing_offer', '') === 'off') {
-				return false;
+			if ($c->getUserValue($uid, 'fundus', 'filing_offer', '') === 'off' || self::userBase($uid) === '') {
+				return false;   // (no template offered to this account: nothing to propose)
 			}
 			if (\OCP\Server::get(BinderService::class)->nodes($uid) !== []) {
 				self::offerOff($uid);
@@ -515,25 +552,56 @@ final class BinderTemplate {
 				'path' => implode(' › ', $n['path']), 'rules' => $r, 'star' => $n['star']];
 		}
 		return ['meta' => $t['custom'] ? self::meta($config, $t['base']) : [], 'nodes' => $out, 'base' => $t['base'], 'custom' => $t['custom'],
-			'preset' => self::defaultBase($config), 'own' => self::own($config), 'types' => $types, 'max' => BinderService::MAX_DEPTH];
+			'preset' => self::defaultBase($config), 'templates' => TemplateList::view($config, $tr ?? self::tr(...)), 'own' => self::own($config), 'types' => $types, 'max' => BinderService::MAX_DEPTH];
 	}
 
 	/**
 	 * A change from the admin page: add (parent, name), set (id, name | rules | star), del (id), reset (back to
-	 * the built-in set), preset (what accounts find chosen), own (list) – all for the template named by base. Ids are those of the last view.
+	 * the built-in set), preset (what accounts find chosen), own (list), offer (id, on, groups), new (name, from),
+	 * rename (name), remove – all for the template named by base. Ids are those of the last view.
 	 * @param callable(string):string $tr
 	 * @return array{0:array,1:array} the view anew and extras (id of a new node)
 	 */
 	public static function op(\OCP\IConfig $config, callable $tr, array $types, string $op, array $p): array {
 		$extra = [];
-		// which of the two is on the page (1.3.1.8); none named: the one chosen beforehand
+		// which is on the page (1.3.1.8); none named: the one chosen beforehand
 		$base = (string)($p['base'] ?? '');
 		if ($base === '') {
 			$base = self::defaultBase($config);
-		} elseif (!in_array($base, self::BASES, true)) {
+		} elseif (!TemplateList::exists($config, $base)) {
 			throw new \InvalidArgumentException('unknown template');
 		}
+		// the list of the templates (1.3.1.9): offered to whom; own ones made, renamed, removed
+		if ($op === 'offer') {
+			if (!TemplateList::exists($config, (string)($p['id'] ?? ''))) {
+				throw new \InvalidArgumentException('unknown template');
+			}
+			TemplateList::offer($config, (string)($p['id'] ?? ''), isset($p['on']) ? (bool)$p['on'] : null, is_array($p['groups'] ?? null) ? $p['groups'] : null);
+			return [self::view($config, $types, $base, $tr), $extra];
+		}
+		if ($op === 'new') {
+			$from = (string)($p['from'] ?? '');
+			$nodes = $from !== '' && TemplateList::exists($config, $from) ? self::stored($config, $from, $tr)['nodes'] : [];
+			$id = TemplateList::create($config, (string)($p['name'] ?? ''), $tr);
+			self::save($config, $id, $nodes);
+			return [self::view($config, $types, $id, $tr), $extra];
+		}
+		if ($op === 'rename') {
+			TemplateList::rename($config, $base, (string)($p['name'] ?? ''), $tr);
+			return [self::view($config, $types, $base, $tr), $extra];
+		}
+		if ($op === 'remove') {
+			TemplateList::remove($config, $base);
+			self::original($config, $base);
+			if ($config->getAppValue('fundus', 'binder_base', '') === $base) {
+				$config->deleteAppValue('fundus', 'binder_base');
+			}
+			return [self::view($config, $types, self::defaultBase($config), $tr), $extra + ['removed' => $base]];
+		}
 		if ($op === 'reset') {
+			if (TemplateList::isOwn($base)) {
+				throw new \InvalidArgumentException('no original');
+			}
 			self::original($config, $base);
 			return [self::view($config, $types, $base, $tr), $extra];
 		}

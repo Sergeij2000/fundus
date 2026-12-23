@@ -6,6 +6,8 @@
 (function () {
 	'use strict';
 	/** Where the template comes as a file: a plain download address (1.3.1.4) */
+	/** The name of a template, for the texts of this page. */
+	const baseName = window.FundusTemplateName = (id) => ((window.FundusTemplates || []).find((x) => x.id === id) || { name: id || '' }).name;
 	window.FundusTemplateUrl = (base) => window.OC.generateUrl('/apps/fundus/api/admin/ai/export') + '?base=' + (base || window.FundusTemplateBase || '');
 	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
@@ -475,7 +477,7 @@
 
 	/*
 	 * The template of the filing binders (1.2.7.4, Jo: "the admin may make a company's default set instead of the
-	 * private person's"): start from a built-in set, change it in the same editor as the personal page (js/binders.js),
+	 * private person's"): the built-in sets and the admin's own, changed in the same editor as the personal page (js/binders.js),
 	 * the company's own addresses. Each change is saved at once.
 	 */
 	function binderTemplate(post, t) {
@@ -484,7 +486,10 @@
 			return;
 		}
 		const msg = document.getElementById('fundus-bt-msg');
-		const radios = [...box.querySelectorAll('input[name="fundus-bt-base"]')];
+		const listBox = document.getElementById('fundus-bt-list');
+		const nameEl = document.getElementById('fundus-bt-name');
+		const renameBtn = document.getElementById('fundus-bt-rename');
+		const removeBtn = document.getElementById('fundus-bt-remove');
 		const preset = document.getElementById('fundus-bt-preset');
 		const original = document.getElementById('fundus-bt-original');
 		const baseInfo = document.getElementById('fundus-bt-baseinfo');
@@ -542,14 +547,21 @@
 		const head = (i) => {
 			info = i;
 			window.FundusTemplateBase = i.base;   // for the export and the AI's part of the page
-			radios.forEach((r) => {
-				r.checked = r.value === i.base;
-			});
+			window.FundusTemplates = i.templates || [];
+			const me = window.FundusTemplates.find((x) => x.id === i.base) || { own: false, on: true, name: '' };
+			nameEl.textContent = t('Template “{name}”', { name: me.name });
+			drawList();
 			preset.checked = i.preset === i.base;
-			preset.disabled = preset.checked;   // one of the two always is: chosen with the other template on the page
+			// one always is: chosen with the other template on the page; one not offered cannot be
+			preset.disabled = preset.checked || !me.on;
+			preset.title = me.on ? '' : t('Offer the template first.');
+			original.hidden = me.own;
+			renameBtn.hidden = !me.own;
+			removeBtn.hidden = !me.own;
 			original.disabled = !i.custom;
 			original.title = i.custom ? '' : t('This is the original.');
-			baseInfo.textContent = i.custom ? t('Changed by you') + (metaLine(i.meta, t, false) ? ' · ' + metaLine(i.meta, t, false) : '') : t('Original of Fundus');
+			const when = metaLine(i.meta, t, false);
+			baseInfo.textContent = me.own ? t('Own template') + (when ? ' · ' + when : '') : i.custom ? t('Changed by you') + (when ? ' · ' + when : '') : t('Original of Fundus');
 			// how the words are looked for (1.2.7.32)
 			if (i.how && howBox) {
 				howBox.hidden = false;
@@ -560,8 +572,8 @@
 			if (never) {
 				never.set(i.never || []);
 			}
-			// the company's own addresses: not for the private person's set
-			document.querySelector('.fundus-bt-ownrow').hidden = i.base === 'private';
+			// the own addresses: not for the sets of a single person
+			document.querySelector('.fundus-bt-ownrow').hidden = ['private', 'teacher', 'student'].includes(i.base);
 			if (document.activeElement !== own) {
 				own.value = (i.own || []).join('; ');
 			}
@@ -577,7 +589,7 @@
 			onDraw: head,
 			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
 		});
-		/** The template fetched and drawn: the one on the page, or the one named (1.3.1.8: there are two). */
+		/** The template fetched and drawn: the one on the page, or the one named. */
 		const load = async (base) => {
 			const b = base || (info ? info.base : '');
 			const r = await post('bindertemplate' + (b ? '?base=' + b : ''), null);
@@ -605,21 +617,251 @@
 				// the next change brings them
 			}
 		});
-		const baseName = (b) => (b === 'company' ? t('Company') : t('Private person'));
 		const shown = () => window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { shown: true } }));
-		radios.forEach((r) => r.addEventListener('change', async () => {
-			if (!r.checked) {
-				return;
-			}
+		const open = async (id) => {
 			msg.textContent = '';
 			try {
-				await load(r.value);
+				await load(id);
 				shown();
 			} catch (e) {
-				head(info);   // back to the one that is drawn
 				msg.textContent = t('Could not be loaded.');
 			}
-		}));
+		};
+		/*
+		 * The list (1.3.1.9, Jo): a tick – offered to the users; for whom – everyone, or groups of the Nextcloud user
+		 * management; a tap on the name shows the template below, to be changed.
+		 */
+		const el = (tag, cls, text) => {
+			const n = document.createElement(tag);
+			if (cls) {
+				n.className = cls;
+			}
+			if (text !== undefined) {
+				n.textContent = text;
+			}
+			return n;
+		};
+		const pick = { id: '', q: '', found: null, more: false, seq: 0 };   // the group list that is open
+		const offer = async (x, body) => {
+			Object.assign(x, body.on === undefined ? { groups: body.groups } : { on: body.on });
+			drawList();   // at once; put right by the answer
+			msg.textContent = t('Saving …');
+			try {
+				const r = await call({ op: 'offer', id: x.id, on: body.on, groups: body.groups && body.groups.map((g) => g.id) });
+				head(Object.assign(info, { templates: r.templates, preset: r.preset }));
+				msg.textContent = t('Saved');
+			} catch (e) {
+				msg.textContent = e.message;
+				load().catch(() => {});
+			}
+		};
+		const findGroups = async () => {
+			const seq = ++pick.seq;
+			try {
+				const r = await post('groups?q=' + encodeURIComponent(pick.q), null);
+				const j = await r.json();
+				if (seq === pick.seq) {
+					pick.found = j.groups || [];
+					pick.more = !!j.more;
+					fillGroups();
+				}
+			} catch (e) {
+				if (seq === pick.seq) {
+					pick.found = [];
+					fillGroups();
+				}
+			}
+		};
+		/** The ticks of the open group list. */
+		const fillGroups = () => {
+			const l = listBox.querySelector('.fundus-tl-groups');
+			const x = window.FundusTemplates.find((y) => y.id === pick.id);
+			if (!l || !x) {
+				return;
+			}
+			l.textContent = '';
+			if (pick.found === null) {
+				const p = el('p', 'fundus-admin-hint fundus-keep fundus-busy');
+				p.append(el('span', 'icon-loading-small fundus-busy-spin'), el('span', '', t('Loading …')));
+				l.appendChild(p);
+				return;
+			}
+			const have = x.groups || [];
+			// in the order found, a tick moves nothing; before them the chosen ones not among these
+			const all = have.filter((h) => !pick.found.some((g) => g.id === h.id)).concat(pick.found);
+			all.forEach((g, n) => {
+				const w = el('span', 'fundus-bd-check');
+				const c = el('input', 'checkbox');
+				c.type = 'checkbox';
+				c.id = 'fundus-tl-g-' + n;
+				c.checked = have.some((h) => h.id === g.id);
+				c.addEventListener('change', () => offer(x, { groups: c.checked ? have.concat([g]) : have.filter((h) => h.id !== g.id) }));
+				const lab = el('label', '', g.name + (g.gone ? ' ' + t('(no longer exists)') : ''));
+				lab.htmlFor = c.id;
+				w.append(c, lab);
+				l.appendChild(w);
+			});
+			if (!all.length) {
+				l.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('No groups found.')));
+			} else if (pick.more) {
+				l.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('There are more groups – type to find them.')));
+			}
+		};
+		// (called by head() with the first answer: a function declared, not a constant)
+		function drawList() {
+			const had = document.activeElement && listBox.contains(document.activeElement) ? document.activeElement.id : '';
+			const caret = had === 'fundus-tl-q' ? document.activeElement.selectionStart : 0;
+			listBox.textContent = '';
+			const hd = el('div', 'fundus-tl-row fundus-tl-head');
+			hd.append(el('span', '', t('Offered')), el('span', '', t('Template')), el('span', '', t('For whom')));
+			hd.setAttribute('aria-hidden', 'true');
+			listBox.appendChild(hd);
+			window.FundusTemplates.forEach((x) => {
+				const row = el('div', 'fundus-tl-row' + (info && x.id === info.base ? ' fundus-tl-on' : '') + (x.on ? '' : ' fundus-tl-off'));
+				row.dataset.id = x.id;
+				const tick = el('span', 'fundus-tl-tick');
+				const c = el('input', 'checkbox');
+				c.type = 'checkbox';
+				c.id = 'fundus-tl-' + x.id;
+				c.checked = !!x.on;
+				c.addEventListener('change', () => offer(x, { on: c.checked }));
+				const lab = el('label', '');
+				lab.htmlFor = c.id;
+				lab.setAttribute('aria-label', t('Offer “{name}” to the users', { name: x.name }));
+				lab.title = t('Offer “{name}” to the users', { name: x.name });
+				tick.append(c, lab);
+				const nm = el('button', 'fundus-tl-name', x.name);
+				nm.type = 'button';
+				nm.id = 'fundus-tl-n-' + x.id;
+				nm.title = t('Show and change it below');
+				nm.setAttribute('aria-pressed', String(!!info && x.id === info.base));
+				nm.addEventListener('click', () => open(x.id));
+				const who = el('div', 'fundus-bd-multi');
+				const b = el('button', 'fundus-bd-multibtn');
+				b.type = 'button';
+				b.id = 'fundus-tl-w-' + x.id;
+				const isOpen = pick.id === x.id;
+				b.setAttribute('aria-expanded', String(isOpen));
+				if ((x.groups || []).length) {
+					x.groups.forEach((g) => b.appendChild(el('span', 'fundus-bd-chip', g.name + (g.gone ? ' ' + t('(no longer exists)') : ''))));
+				} else {
+					b.appendChild(el('span', 'fundus-bd-none', t('All users')));
+				}
+				const chev = el('span', 'fundus-bd-multichev');
+				chev.innerHTML = window.FundusChevron;
+				b.appendChild(chev);
+				b.addEventListener('click', () => {
+					Object.assign(pick, { id: isOpen ? '' : x.id, q: '', found: null, more: false });
+					drawList();
+					if (!isOpen) {
+						findGroups();
+					}
+				});
+				who.appendChild(b);
+				if (isOpen) {
+					const box2 = el('div', 'fundus-bd-multilist');
+					const q = el('input');
+					q.type = 'text';
+					q.id = 'fundus-tl-q';
+					q.value = pick.q;
+					q.placeholder = t('Find a group …');
+					q.setAttribute('aria-label', t('Find a group …'));
+					q.spellcheck = false;
+					q.addEventListener('input', () => {
+						pick.q = q.value;
+						clearTimeout(pick.timer);
+						pick.timer = setTimeout(findGroups, 250);
+					});
+					box2.append(q, el('p', 'fundus-admin-hint fundus-keep', t('Without a tick the template is there for all users.')), el('div', 'fundus-tl-groups fundus-bd-checks'));
+					who.appendChild(box2);
+				}
+				row.append(tick, nm, who);
+				listBox.appendChild(row);
+			});
+			fillGroups();
+			const back = had && document.getElementById(had);
+			if (back) {
+				back.focus({ preventScroll: true });
+				if (had === 'fundus-tl-q') {
+					back.setSelectionRange(caret, caret);
+				}
+			}
+		}
+		/** After a new, renamed or removed template: what the server says is on the page now. */
+		const take = (r, text) => {
+			editor.set(r);
+			msg.textContent = text;
+			shown();
+		};
+		document.getElementById('fundus-bt-new').addEventListener('click', async () => {
+			let r = null;
+			const a = await window.FundusAsk({
+				title: t('New template'),
+				input: { label: t('Name'), placeholder: t('Name of the template'), required: t('Please enter a name.') },
+				select: { label: t('Start with'), value: '', options: [['', t('An empty template')]].concat(window.FundusTemplates.map((x) => [x.id, t('A copy of “{name}”', { name: x.name })])) },
+				ok: t('Create'),
+				cancel: t('Cancel'),
+				verify: async (name) => {
+					try {
+						r = await call({ op: 'new', name, from: document.querySelector('.fundus-ask-pick select').value });
+						return '';
+					} catch (e) {
+						return e.message;
+					}
+				},
+			});
+			if (a.ok && r) {
+				take(r, t('Created. Tick it in the list as soon as the users may take it.'));
+				nameEl.scrollIntoView({ block: 'nearest' });
+			}
+		});
+		renameBtn.addEventListener('click', async () => {
+			let r = null;
+			const a = await window.FundusAsk({
+				title: t('Rename template'),
+				input: { label: t('Name'), value: baseName(info.base), required: t('Please enter a name.') },
+				ok: t('Rename'),
+				cancel: t('Cancel'),
+				verify: async (name) => {
+					try {
+						r = await call({ op: 'rename', name });
+						return '';
+					} catch (e) {
+						return e.message;
+					}
+				},
+			});
+			if (a.ok && r) {
+				take(r, t('Saved'));
+			}
+		});
+		removeBtn.addEventListener('click', async () => {
+			const name = baseName(info.base);
+			const a = await window.FundusAsk({
+				title: t('Delete the template “{name}”?', { name }),
+				text: t('It is no longer offered to anyone. The filing binders users have already created from it stay as they are.'),
+				check: { label: t('Save the present template as a file first'), checked: true },
+				ok: t('Delete template'),
+				cancel: t('Cancel'),
+				danger: true,
+			});
+			if (!a.ok) {
+				return;
+			}
+			if (a.checked) {
+				msg.textContent = t('Saving a copy …');
+				const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Delete template'));
+				if (!go) {
+					msg.textContent = go === null ? t('The copy could not be saved – nothing was deleted.') : t('Nothing was deleted.');
+					return;
+				}
+			}
+			try {
+				take(await call({ op: 'remove' }), t('“{name}” is deleted.', { name }));
+			} catch (e) {
+				msg.textContent = e.message;
+			}
+		});
 		preset.addEventListener('change', async () => {
 			preset.disabled = true;
 			msg.textContent = t('Saving …');

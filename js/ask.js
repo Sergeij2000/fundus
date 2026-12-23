@@ -27,6 +27,8 @@
 .fundus-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fundus-ask-chips span { padding: 3px 10px; border-radius: 8px; background: var(--color-background-dark, rgba(0, 0, 0, .06)); font-size: .95em; }
 .fundus-ask-input { width: 100%; box-sizing: border-box; margin: 0 !important; min-height: 36px; }
+.fundus-ask-pick { display: block; margin-top: 10px; }
+.fundus-ask-pick select { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0 0 !important; min-height: 36px; }
 .fundus-ask-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .fundus-ask-check input { width: 18px; height: 18px; margin: 0 !important; accent-color: var(--color-primary-element, #a08a3c); }
 .fundus-ask-btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
@@ -272,6 +274,20 @@
 				err.hidden = true;
 				panel.appendChild(err);
 			}
+			// a choice below the name (1.3.1.9): { label, value, options: [[value, text]] }
+			let sel = null;
+			if (o.select) {
+				const lab = el('label', 'fundus-ask-pick', o.select.label);
+				sel = el('select');
+				o.select.options.forEach(([v, text]) => {
+					const x = el('option', '', text);
+					x.value = v;
+					sel.appendChild(x);
+				});
+				sel.value = o.select.value || '';
+				lab.appendChild(sel);
+				panel.appendChild(lab);
+			}
 			let cb = null;
 			if (o.check) {
 				const lab = el('label', 'fundus-ask-check');
@@ -344,7 +360,7 @@
 				if (back && typeof back.focus === 'function' && document.contains(back)) {
 					back.focus({ preventScroll: true });
 				}
-				resolve({ ok, value: inp ? val() : undefined, checked: cb ? cb.checked : undefined });
+				resolve({ ok, value: inp ? val() : undefined, checked: cb ? cb.checked : undefined, selected: sel ? sel.value : undefined });
 			};
 			const key = (e) => {
 				if (e.key === 'Escape') {
@@ -356,7 +372,7 @@
 					end(true);
 				} else if (e.key === 'Tab') {
 					// the focus stays in the dialog
-					const f = [...panel.querySelectorAll('input, button')];
+					const f = [...panel.querySelectorAll('input, select, button')];
 					const i = f.indexOf(document.activeElement);
 					if (e.shiftKey && i <= 0) {
 						e.preventDefault();

@@ -47,6 +47,7 @@ return ['routes' => [
 	['name' => 'api#runAi', 'url' => '/api/admin/ai/run', 'verb' => 'POST'],
 	['name' => 'api#exportAi', 'url' => '/api/admin/ai/export', 'verb' => 'GET'],
 	['name' => 'api#importAi', 'url' => '/api/admin/ai/import', 'verb' => 'POST'],
+	['name' => 'api#getTemplateGroups', 'url' => '/api/admin/groups', 'verb' => 'GET'],
 	['name' => 'api#setBinderTemplate', 'url' => '/api/admin/bindertemplate', 'verb' => 'POST'],
 	['name' => 'api#allProgress', 'url' => '/api/admin/progress', 'verb' => 'GET'],
 	['name' => 'api#retryOcr', 'url' => '/api/admin/ocr/retry', 'verb' => 'POST'],

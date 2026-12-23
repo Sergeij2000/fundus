@@ -150,7 +150,7 @@ class AiRules {
 		if (!$s['on']) {
 			throw new \InvalidArgumentException('off');
 		}
-		$t = $this->template(in_array($base, BinderTemplate::BASES, true) ? $base : BinderTemplate::defaultBase($this->config));
+		$t = $this->template(TemplateList::exists($this->config, $base) ? $base : BinderTemplate::defaultBase($this->config));
 		// only the types, no binder kept from the AI: the documents alone, without trying the whole template (1.2.7.27 – quick)
 		$ev = $this->binders->templateEval($uid, $scope === 'types' && $s['skip'] === [] ? [] : $t['nodes']);
 		[$skipKeys, $skipDocs] = $this->kept($s, $ev);
@@ -1081,6 +1081,17 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$this->keep(($r['typeRows'] ?? null) === null ? null : $r);
 	}
 
+	/** A template of the admin's own is gone (1.3.1.9): a run about it would land in another one. */
+	public function templateGone(string $base): void {
+		if (($this->run()['base'] ?? '') === $base) {
+			$this->discard();
+		}
+		$b = json_decode((string)$this->config->getAppValue('fundus', self::BEFORE, ''), true);
+		if (is_array($b) && ($b['base'] ?? '') === $base) {
+			$this->config->deleteAppValue('fundus', self::BEFORE);
+		}
+	}
+
 	public function discard(): void {
 		$this->keep(null);
 		$this->config->deleteAppValue('fundus', self::BEFORE);
@@ -1103,7 +1114,8 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 		$t = BinderTemplate::stored($this->config, $base);
 		$r = $this->run();
 		$mine = $r !== null && ($r['base'] ?? BinderTemplate::defaultBase($this->config)) === $t['base'];   // the AI's outcome of this template only
-		$out = ['kind' => 'fundus-binder-template', 'fundus' => $version, 'exported' => date('c'), 'base' => $t['base'], 'own' => BinderTemplate::own(),
+		$out = ['kind' => 'fundus-binder-template', 'fundus' => $version, 'exported' => date('c'), 'base' => $t['base'],
+			'name' => TemplateList::name($this->config, $t['base'], fn ($x) => $this->binders->tr($x)), 'own' => BinderTemplate::own(),
 			'types' => $this->binders->types(), 'nodes' => $t['nodes'], 'docTypes' => DocRules::current()['types']];
 		if ($r !== null && ($r['typeRows'] ?? null) !== null) {
 			$out['aiTypes'] = ['adopted' => $r['typeAdopted'] ?? [], 'rows' => array_map(fn ($x) => ['key' => $x['key'], 'name' => $x['name'], 'new' => $x['isNew'],
@@ -1124,7 +1136,9 @@ Answer: {\"places\":[{\"below\":\"key or empty\",\"name\":\"…\",\"words\":[],\
 			throw new \InvalidArgumentException('not a Fundus template');
 		}
 		// into the template it was made from; a file that names none (a user's filing): the one on the page
-		$base = in_array($j['base'] ?? '', BinderTemplate::BASES, true) ? (string)$j['base'] : (string)$on;
+		// (into one the admin made: always the one on the page – that is how it is filled, 1.3.1.9)
+		$base = $on !== null && $on !== '' && TemplateList::isOwn($on) && TemplateList::exists($this->config, $on) ? $on
+			: (is_string($j['base'] ?? null) && TemplateList::exists($this->config, $j['base']) ? $j['base'] : (string)$on);
 		$kept = BinderTemplate::save($this->config, $base, $j['nodes'], is_array($j['own'] ?? null) ? $j['own'] : null, 'import');
 		// the document types with it (1.2.7.22): when the file holds them
 		if (is_array($j['docTypes'] ?? null) && $j['docTypes'] !== []) {

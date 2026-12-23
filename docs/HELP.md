@@ -43,17 +43,25 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 <a id="fh-setup-template"></a>
 
-### Step 3: Adapt the templates for the filing binders (optional)
+### Step 3: Choose and adapt the templates for the filing binders (optional)
 
-Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with two templates for this: **Private person** and **Company**. Both work at once. Every user chooses one of them in [step 6](#fh-setup-filing).
+Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
 
-So there is nothing you have to do here. To change a template for all users, open Administration → **Fundus**. At the top you choose which of the two you see and edit:
+So there is nothing you have to do here. There are four more templates for schools and universities, and you can make your own. The list is under Administration → **Fundus**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-template-done-dark.webp"><img src="../img/help/en-setup-template-done-light.webp" alt="The template for a private person" width="60%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-templates-dark.webp"><img src="../img/help/en-setup-templates-light.webp" alt="The list of the templates" width="60%"></picture>
+
+- The box at **Offered** decides whether users see the template.
+- **For whom** limits it to groups of Nextcloud’s user management. Without a group it is there for all users. Someone in several groups sees the templates of all of them.
+- **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it.
+
+A click on the name shows the template below:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-template-done-dark.webp"><img src="../img/help/en-setup-template-done-light.webp" alt="Changing a template" width="60%"></picture>
 
 - You can change names, tabs and rules. Every change is saved at once.
-- **Chosen beforehand for new accounts** decides which template is ticked for users who have not chosen one yet.
-- **Back to the original …** below the list undoes your changes to this template.
+- **Chosen beforehand for new accounts** decides which template users find who have not chosen one yet.
+- **Back to the original …** below the list undoes your changes to a built-in template. You can rename and delete your own templates there.
 
 Binders that users have already created stay as they are.
 
@@ -130,9 +138,9 @@ Without the hint: profile picture → **Settings** → **Fundus** (under “Pers
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-proposal-dark.webp"><img src="../img/help/en-setup-proposal-light.webp" alt="Proposal for the filing" width="60%"></picture>
 
-At **Template**, choose **Private person** or **Company**. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
+At **Template**, choose where the proposals come from, for example **Private person** or **Company**. You see those the administrator offers to you. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
 
-With **Company**, you also enter the company’s own mail addresses. They tell Fundus which invoices and offers come from you:
+With templates like **Company**, you also enter your own mail addresses. They tell Fundus which invoices and offers come from you:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-proposal-company-dark.webp"><img src="../img/help/en-setup-proposal-company-light.webp" alt="The template Company with its own mail addresses" width="60%"></picture>
 

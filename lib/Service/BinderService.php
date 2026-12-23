@@ -1751,7 +1751,11 @@ class BinderService {
 	 * @return list<array>
 	 */
 	public function proposal(string $uid): array {
-		$t = BinderTemplate::stored(null, BinderTemplate::userBase($uid), fn (string $x): string => $this->tr($x));   // the account's choice (1.3.1.8)
+		$base = BinderTemplate::userBase($uid);   // the account's choice (1.3.1.8)
+		if ($base === '') {
+			return [];   // no template offered to it (1.3.1.9)
+		}
+		$t = BinderTemplate::stored(null, $base, fn (string $x): string => $this->tr($x));
 		if ($t['nodes'] === []) {
 			return [];
 		}

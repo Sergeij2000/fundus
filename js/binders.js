@@ -42,7 +42,7 @@
 	 * administration and the personal page – one door). o: t, label, value (list), placeholder, hint, onChange(list).
 	 */
 	const CHEV_RIGHT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-	const CHEV_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+	const CHEV_DOWN = window.FundusChevron = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 	const RULES_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
 
 	/*
@@ -57,7 +57,7 @@
 		}
 		root.dataset.hintsFolded = '1';
 		const SEL = 'p.settings-hint, em.fundus-admin-hint, p.fundus-admin-hint';
-		const skip = (h) => !!h.dataset.hintDone || !!h.closest('.fundus-bd-rules2, .fundus-bt-none, .fundus-ask, .fundus-bd-terms')
+		const skip = (h) => !!h.dataset.hintDone || !!h.closest('.fundus-bd-rules2, .fundus-ask, .fundus-bd-terms')
 			|| h.classList.contains('fundus-meta') || h.classList.contains('fundus-keep')
 			|| h.classList.contains('fundus-bd-terms') || h.id === 'fundus-installed' || h.id === 'fundus-all-users' || h.hasAttribute('aria-live') || h.textContent.trim().length < 40;
 		// the label in the same row above the text (label, field, line break, text)

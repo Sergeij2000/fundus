@@ -878,6 +878,11 @@ class ApiController extends Controller {
 		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
 	}
 
+	/** The groups of the Nextcloud user management, for whom a template is offered (1.3.1.9). Admins only. */
+	public function getTemplateGroups(string $q = ''): JSONResponse {
+		return new JSONResponse(\OCA\Fundus\Service\TemplateList::groups($q));
+	}
+
 	/** A change to it: op add, set, del, reset (base), own (list) – the answer the template anew. Admins only. */
 	public function setBinderTemplate(string $op = ''): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
@@ -897,6 +902,8 @@ class ApiController extends Controller {
 				$this->request->getParams());
 			if ($op === 'reset') {
 				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateReset($view['base']);   // 1.2.7.36: its AI outcome is gone with it
+			} elseif ($op === 'remove') {
+				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateGone((string)$extra['removed']);
 			}
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
@@ -986,7 +993,7 @@ class ApiController extends Controller {
 	/** The template with what the AI found, as a JSON file. Admins only; reads only, so a plain download address will do. */
 	#[NoCSRFRequired]
 	public function exportAi(string $base = ''): \OCP\AppFramework\Http\Response {
-		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'), $base), 'fundus-ablage-vorlage' . (['private' => '-privat', 'company' => '-firma'][$base] ?? ''));
+		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'), $base), 'fundus-ablage-vorlage' . $this->templateSlug($base));
 	}
 
 	/** Such a file, its name with the day and time where the person is. */
@@ -996,6 +1003,19 @@ class ApiController extends Controller {
 			$name . '-' . $now->format('Y-m-d_H-i') . '.json', 'application/json');
 		$r->addHeader('Cache-Control', 'no-store');
 		return $r;
+	}
+
+	/** Which template, for the file's name: "-privat", "-firma", an own one by its name. */
+	private function templateSlug(string $base): string {
+		$c = \OCP\Server::get(\OCP\IConfig::class);
+		if ($base === '' || !\OCA\Fundus\Service\TemplateList::exists($c, $base)) {
+			return '';
+		}
+		$known = ['private' => 'privat', 'company' => 'firma', 'teacher' => 'schule-lehrkraefte', 'schooladmin' => 'schule-verwaltung',
+			'research' => 'universitaet-lehre', 'student' => 'universitaet-studierende'];
+		$n = $known[$base] ?? strtr(mb_strtolower(\OCA\Fundus\Service\TemplateList::name($c, $base, fn ($x) => $x), 'UTF-8'), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
+		$n = trim(preg_replace('/[^a-z0-9]+/', '-', $n) ?? '', '-');
+		return $n === '' ? '' : '-' . substr($n, 0, 40);
 	}
 
 	/** Such a file back in: it replaces the template. */

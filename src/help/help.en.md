@@ -20,17 +20,25 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 > **Nothing happens?** Nextcloud’s background jobs should be set to **Cron** (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.
 
-### Step 3: Adapt the templates for the filing binders (optional) {#fh-setup-template}
+### Step 3: Choose and adapt the templates for the filing binders (optional) {#fh-setup-template}
 
-Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with two templates for this: **Private person** and **Company**. Both work at once. Every user chooses one of them in [step 6](#fh-setup-filing).
+Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
 
-So there is nothing you have to do here. To change a template for all users, open Administration → **Fundus**. At the top you choose which of the two you see and edit:
+So there is nothing you have to do here. There are four more templates for schools and universities, and you can make your own. The list is under Administration → **Fundus**:
 
-![The template for a private person](setup-template-done 60%)
+![The list of the templates](setup-templates 60%)
+
+- The box at **Offered** decides whether users see the template.
+- **For whom** limits it to groups of Nextcloud’s user management. Without a group it is there for all users. Someone in several groups sees the templates of all of them.
+- **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it.
+
+A click on the name shows the template below:
+
+![Changing a template](setup-template-done 60%)
 
 - You can change names, tabs and rules. Every change is saved at once.
-- **Chosen beforehand for new accounts** decides which template is ticked for users who have not chosen one yet.
-- **Back to the original …** below the list undoes your changes to this template.
+- **Chosen beforehand for new accounts** decides which template users find who have not chosen one yet.
+- **Back to the original …** below the list undoes your changes to a built-in template. You can rename and delete your own templates there.
 
 Binders that users have already created stay as they are.
 
@@ -101,9 +109,9 @@ Without the hint: profile picture → **Settings** → **Fundus** (under “Pers
 
 ![Proposal for the filing](setup-proposal 60%)
 
-At **Template**, choose **Private person** or **Company**. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
+At **Template**, choose where the proposals come from, for example **Private person** or **Company**. You see those the administrator offers to you. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
 
-With **Company**, you also enter the company’s own mail addresses. They tell Fundus which invoices and offers come from you:
+With templates like **Company**, you also enter your own mail addresses. They tell Fundus which invoices and offers come from you:
 
 ![The template Company with its own mail addresses](setup-proposal-company 60%)
 

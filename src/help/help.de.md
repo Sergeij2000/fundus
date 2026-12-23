@@ -20,17 +20,25 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 > **Es passiert nichts?** Die Hintergrundaufgaben von Nextcloud sollten auf **Cron** stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.
 
-### Schritt 3: Vorlagen für die Ablageordner anpassen (freiwillig) {#fh-setup-template}
+### Schritt 3: Vorlagen für die Ablageordner auswählen und anpassen (freiwillig) {#fh-setup-template}
 
-Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es zwei Vorlagen mit: **Privatperson** und **Firma**. Beide funktionieren sofort. Welche er nimmt, wählt jeder Benutzer in [Schritt 6](#fh-setup-filing) selbst.
+Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es Vorlagen mit. **Privatperson** und **Firma** stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in [Schritt 6](#fh-setup-filing) selbst.
 
-Du musst hier also nichts tun. Möchtest du eine Vorlage für alle Benutzer ändern, öffne Verwaltung → **Fundus**. Oben wählst du, welche der beiden du siehst und bearbeitest:
+Du musst hier also nichts tun. Für Schulen und Universitäten gibt es vier weitere Vorlagen, und du kannst eigene anlegen. Die Liste findest du unter Verwaltung → **Fundus**:
 
-![Die Vorlage für eine Privatperson](setup-template-done 60%)
+![Die Liste der Vorlagen](setup-templates 60%)
+
+- Das Kästchen bei **Anbieten** legt fest, ob Benutzer die Vorlage sehen.
+- **Für wen** beschränkt sie auf Gruppen aus der Benutzerverwaltung von Nextcloud. Ohne Gruppe gilt sie für alle Benutzer. Wer in mehreren Gruppen ist, sieht alle Vorlagen dieser Gruppen.
+- **Neue Vorlage …** legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie anhakst.
+
+Ein Klick auf den Namen zeigt die Vorlage darunter:
+
+![Eine Vorlage bearbeiten](setup-template-done 60%)
 
 - Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.
-- **Bei neuen Konten vorausgewählt** legt fest, welche Vorlage Benutzer angekreuzt finden, die noch keine gewählt haben.
-- **Zurück zum Original …** unter der Liste macht deine Änderungen an dieser Vorlage rückgängig.
+- **Bei neuen Konten vorausgewählt** legt fest, welche Vorlage Benutzer vorfinden, die noch keine gewählt haben.
+- **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig. Eigene Vorlagen kannst du dort umbenennen und löschen.
 
 Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.
 
@@ -101,9 +109,9 @@ Ohne den Hinweis geht es so: Profilbild → **Einstellungen** → **Fundus** (un
 
 ![Vorschlag für die Ablage](setup-proposal 60%)
 
-Bei **Vorlage** wählst du **Privatperson** oder **Firma**. Die passenden Ordner erscheinen sofort. Fundus merkt sich die Wahl für dieses Konto, so kann ein privates Konto eine andere Vorlage haben als das der Firma. Du kannst sie jederzeit ändern, angelegte Ablageordner bleiben dabei, wie sie sind.
+Bei **Vorlage** wählst du, woraus die Vorschläge kommen, zum Beispiel **Privatperson** oder **Firma**. Zur Auswahl steht, was der Administrator für dich freigegeben hat. Die passenden Ordner erscheinen sofort. Fundus merkt sich die Wahl für dieses Konto, so kann ein privates Konto eine andere Vorlage haben als das der Firma. Du kannst sie jederzeit ändern, angelegte Ablageordner bleiben dabei, wie sie sind.
 
-Bei **Firma** trägst du auch die eigenen Mailadressen der Firma ein. Daran erkennt Fundus, welche Rechnungen und Angebote von dir stammen:
+Bei Vorlagen wie **Firma** trägst du auch die eigenen Mailadressen ein. Daran erkennt Fundus, welche Rechnungen und Angebote von dir stammen:
 
 ![Die Vorlage Firma mit eigenen Mailadressen](setup-proposal-company 60%)
 

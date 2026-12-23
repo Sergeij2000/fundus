@@ -21,7 +21,7 @@ $o = $_['ocr'];
 			<div id="fundus-bd-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
-				<button type="button" id="fundus-bd-propose"><?php p($l->t('Proposals …')); ?></button>
+				<button type="button" id="fundus-bd-propose"<?php if (!($_['template'] ?? true)) { ?> disabled title="<?php p($l->t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')); ?>"<?php } ?>><?php p($l->t('Proposals …')); ?></button>
 				<button type="button" id="fundus-bd-reset" title="<?php p($l->t('Removes all your filing binders and tabs and what you filed by hand – your files stay untouched. Then the proposal opens.')); ?>"><?php p($l->t('Reset filing …')); ?></button>
 				<!-- the structure as a file (1.2.7.55): the same form as the administrator's template, either way -->
 				<button type="button" id="fundus-bd-export" title="<?php p($l->t('Your filing binders and tabs with their rules as a JSON file – the administrator can also take it as the template.')); ?>"><?php p($l->t('Export filing')); ?></button>

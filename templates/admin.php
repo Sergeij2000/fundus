@@ -24,25 +24,25 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::filing()); ?><span><?php p($l->t('Filing')); ?></span></h3>
 		<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js; the document types below it (1.2.7.5) -->
 		<div id="fundus-bt" data-labels="<?php p((string)json_encode($_['docLabels'] ?? [])); ?>">
-			<h4><?php p($l->t('Template for the filing binders')); ?></h4>
-			<p class="settings-hint"><?php p($l->t('Both templates work as they are – changing them here is optional. Each account chooses on its personal Fundus page which one it takes its proposals from.')); ?> <?php p($l->t('The filing binders Fundus proposes to the users of this cloud: binders, tabs and tabs below, each with its rules. A user takes over what suits him on his personal Fundus page (“Proposals …”) and changes it there as he likes. ✱ marks binders whose tabs Fundus makes from each user’s documents – a tab per number plate, sender, shop or supplier.')); ?> <?php p($l->t('Tabs per sender only from papers of a known kind, three at least, never the user’s own name.')); ?></p>
-			<!-- which of the two is shown and changed here (1.3.1.8); each account chooses its own on the personal page -->
-			<p class="fundus-admin-row fundus-base-row" role="radiogroup" aria-labelledby="fundus-bt-base-l">
-				<span id="fundus-bt-base-l"><?php p($l->t('Template')); ?></span>
-				<input type="radio" class="radio" name="fundus-bt-base" id="fundus-bt-base-private" value="private"><label for="fundus-bt-base-private"><?php p($l->t('Private person')); ?></label>
-				<input type="radio" class="radio" name="fundus-bt-base" id="fundus-bt-base-company" value="company"><label for="fundus-bt-base-company"><?php p($l->t('Company')); ?></label>
-				<span id="fundus-bt-baseinfo" class="fundus-admin-hint"></span>
-			</p>
+			<h4><?php p($l->t('Templates for the filing binders')); ?></h4>
+			<p class="settings-hint"><?php p($l->t('The templates work as they are – changing them here is optional. Ticked ones are offered to the users, to all or only to certain groups. Each account chooses on its personal Fundus page which one it takes its proposals from.')); ?> <?php p($l->t('The filing binders Fundus proposes to the users of this cloud: binders, tabs and tabs below, each with its rules. A user takes over what suits him on his personal Fundus page (“Proposals …”) and changes it there as he likes. ✱ marks binders whose tabs Fundus makes from each user’s documents – a tab per number plate, sender, shop or supplier.')); ?> <?php p($l->t('Tabs per sender only from papers of a known kind, three at least, never the user’s own name.')); ?></p>
+			<!-- the list (1.3.1.9): offered or not, to whom; a tap on the name shows it below; drawn by js/admin.js -->
+			<div id="fundus-bt-list" class="fundus-tl"></div>
+			<p class="fundus-admin-row"><button type="button" id="fundus-bt-new"><?php p($l->t('New template …')); ?></button></p>
+			<h4 id="fundus-bt-name" class="fundus-bt-name"></h4>
+			<p id="fundus-bt-baseinfo" class="settings-hint fundus-meta"></p>
 			<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-bt-preset"><label for="fundus-bt-preset"><?php p($l->t('Chosen beforehand for new accounts')); ?></label></p>
 			<p class="fundus-admin-row fundus-bt-ownrow">
-				<label for="fundus-bt-own"><?php p($l->t('The company’s own mail addresses and domains')); ?></label>
+				<label for="fundus-bt-own"><?php p($l->t('Own mail addresses and domains')); ?></label>
 				<input type="text" id="fundus-bt-own" spellcheck="false" autocapitalize="off" placeholder="<?php p($l->t('e.g. info@firma.de; @firma.de – separated by ;')); ?>">
-				<br><em class="fundus-admin-hint"><?php p($l->t('What comes from these addresses is the company’s own (outgoing invoices, offers …): {own} among the senders of a rule stands for them.')); ?></em>
+				<br><em class="fundus-admin-hint"><?php p($l->t('What comes from these addresses is outgoing (own invoices, offers, letters …): {own} among the senders of a rule stands for them.')); ?></em>
 			</p>
 			<div id="fundus-bt-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bt-add"><?php p($l->t('New filing binder')); ?></button>
 				<button type="button" id="fundus-bt-original" disabled><?php p($l->t('Back to the original …')); ?></button>
+				<button type="button" id="fundus-bt-rename" hidden><?php p($l->t('Rename …')); ?></button>
+				<button type="button" id="fundus-bt-remove" hidden><?php p($l->t('Delete template …')); ?></button>
 			</p>
 			<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
 			<!-- how the words of the binders are looked for (1.2.7.32): drawn into place by js/admin.js -->

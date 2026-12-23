@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.9 — 2026-12-23
+- Four more templates for the filing binders: “School – teachers”, “School – administration”, “University – teaching and research” and “University – students”. They are off until the administrator ticks them.
+- The administrator can make templates of their own, empty or as a copy, and rename or delete them.
+- A list on the administration page: each template is offered or not, to all users or only to certain Nextcloud groups. Users choose among those offered to them; binders already created stay as they are.
+
 ## 1.3.1.8 — 2026-12-23
 - Both templates for the filing binders, “Private person” and “Company”, are there for everyone without an administrator setting anything up. Each account chooses its own above the proposals; with “Company” it also enters the company’s own mail addresses. Binders already created stay as they are.
 - The red note about a missing template is gone.

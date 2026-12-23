@@ -303,7 +303,7 @@
 			box.appendChild(msg);
 		}
 
-		const baseName = (b) => (b === 'company' ? t('Company') : t('Private person'));
+		const baseName = (b) => window.FundusTemplateName(b);
 		function runBox() {
 			const wrap = el('div', 'fundus-ai-run');
 			const btns = el('p', 'fundus-admin-row fundus-admin-btns');
@@ -1077,7 +1077,9 @@
 				let base = window.FundusTemplateBase || 'private';
 				try {
 					const b = JSON.parse(text).base;
-					base = b === 'private' || b === 'company' ? b : base;
+					const known = (window.FundusTemplates || []);
+					const here = known.find((x) => x.id === base);
+					base = !(here && here.own) && known.some((x) => x.id === b) ? b : base;   // one of the admin's own is filled from any file
 				} catch (e) {
 					// not a template: the server says so
 				}
