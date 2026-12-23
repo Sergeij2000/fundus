@@ -118,9 +118,6 @@ class StatusService {
 			'docsComplete' => $this->store->countDocs($uid, IndexStore::STATUS_OK),
 			'failed' => $this->store->countDocs($uid, IndexStore::STATUS_FAILED),
 			'progress' => $uid !== null ? $this->progress($uid) : null,
-			// no template for the filing binders yet (1.2.7.4): asked on every call, so a new install and an
-			// update from a version without binders show the hint until the admin chooses one
-			'filing' => $uid !== null ? BinderTemplate::filing($uid) : null,
 		];
 	}
 
@@ -174,7 +171,9 @@ class StatusService {
 		}
 		$lastRun = (int)$this->config->getAppValue('fundus', 'last_run', '0');
 		$queue = $uid !== null ? $this->queue->count($uid) : $this->queue->count();
-		return $heavy + [
+		// no template for the filing binders yet (1.2.7.4), or proposals on offer (1.3.1.6): asked on every call, never from
+		// the kept counts – chosen, made or "Do not show again", and an old answer would bring the hint back
+		return ['filing' => $uid !== null ? BinderTemplate::filing($uid) : null] + $heavy + [
 			'version' => $this->appManager->getAppVersion('fundus'),
 			'queue' => $queue,
 			// A few files waiting is everyday business (just saved or changed, read in the next

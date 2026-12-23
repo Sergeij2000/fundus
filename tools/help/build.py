@@ -297,7 +297,11 @@ def pictures(folder):
     total = 0
     for name in sorted(want):
         lg, rest = name.split('-', 1)
-        im = Image.open(os.path.join(folder, lg, rest + '.png')).convert('RGB')
+        src, there = os.path.join(folder, lg, rest + '.png'), os.path.join(dest, name + '.webp')
+        if not os.path.exists(src) and os.path.exists(there):
+            total += os.path.getsize(there)   # taken before, not repeated: stays as it is
+            continue
+        im = Image.open(src).convert('RGB')
         if im.width > 1140:
             im = im.resize((1140, round(im.height * 1140 / im.width)), Image.LANCZOS)
         best = None

@@ -88,7 +88,14 @@ Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er 
 
 ### Schritt 6: Die eigenen Ablageordner anlegen {#fh-setup-filing}
 
-Ab hier richtet jeder Benutzer für sich ein: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad :icon-gear: → **Einstellungen in Nextcloud** dorthin.
+Ab hier richtet jeder Benutzer für sich ein. Sobald Fundus alle Dateien eingelesen hat und es noch keine Ablageordner gibt, erinnert ein Hinweis über der Trefferliste daran:
+
+![Der Hinweis auf die Vorschläge](setup-offer 50%)
+
+- **Vorschläge ansehen …** öffnet die persönlichen Einstellungen gleich mit den Vorschlägen. Angelegt wird erst etwas, wenn du sie übernimmst.
+- **Nicht mehr anzeigen** blendet den Hinweis auf allen Geräten aus. Die Ablage kannst du trotzdem jederzeit einrichten.
+
+Ohne den Hinweis geht es so: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad :icon-gear: → **Einstellungen in Nextcloud** dorthin.
 
 ![Noch keine Ablageordner](setup-filing-empty 60%)
 
@@ -350,7 +357,7 @@ Die Lupe :icon-find: oben sucht nur im geöffneten Dokument. Am Computer geht da
 
 Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
 
-> **Noch keine Ablage?** Ablageordner legst du einmal in den Einstellungen an, am schnellsten mit den Vorschlägen von Fundus. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
+> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge …**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 

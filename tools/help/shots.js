@@ -88,6 +88,8 @@ const LIST = [0, 0, 512, 860];
 			await go('/settings/admin/fundus'); await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' })); await shot('setup-ocr-on', '#fundus-g-collect', 10);
 		});
 		await p.setViewportSize({ width: 1280, height: 1000 });
+		// the hint above the list (1.3.1.6) – only while there never were binders and everything is read
+		await step('offer', async () => { await app(); await listTop(); await away(); await shot('setup-offer', [0, 0, 512, 226]); });
 		await step('mail', async () => {
 			await go('/settings/user/fundus'); await p.fill('#fundus-my-folders', '/Scans'); await p.press('#fundus-my-folders', 'Tab'); await wait(1200);
 			await shot('setup-filing-empty', '#fundus-g-filing', 10);

@@ -723,6 +723,15 @@ class ApiController extends Controller {
 		});
 	}
 
+	/** "Do not show again" at the hint that Fundus can propose filing binders (1.3.1.6). */
+	#[NoAdminRequired]
+	public function filingOfferOff(): JSONResponse {
+		return $this->collectCall(function ($uid) {
+			\OCA\Fundus\Service\BinderTemplate::offerOff($uid);
+			return ['ok' => true];
+		});
+	}
+
 	/** The browsing view of the filing (1.2.7.12): a node's way and its tabs with their numbers; id 0: the top. */
 	#[NoAdminRequired]
 	public function browseBinders(int $id = 0, string $quick = ''): JSONResponse {

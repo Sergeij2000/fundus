@@ -94,6 +94,7 @@ return ['routes' => [
 	['name' => 'api#setClassSame', 'url' => '/api/class/same', 'verb' => 'POST'],
 	['name' => 'api#getBinders', 'url' => '/api/binders', 'verb' => 'GET'],
 	['name' => 'api#setBinders', 'url' => '/api/binders', 'verb' => 'POST'],
+	['name' => 'api#filingOfferOff', 'url' => '/api/binders/offer', 'verb' => 'POST'],
 	['name' => 'api#exportBinders', 'url' => '/api/binders/export', 'verb' => 'GET'],
 	['name' => 'api#getBinderProposal', 'url' => '/api/binders/proposal', 'verb' => 'GET'],
 	['name' => 'api#binderDraft', 'url' => '/api/binders/draft', 'verb' => 'POST'],

@@ -88,7 +88,14 @@ The section **AI** helps to refine the template. Fundus does not need it to run.
 
 ### Step 6: Create your own filing binders {#fh-setup-filing}
 
-From here on every user sets up their own: profile picture → **Settings** → **Fundus** (under “Personal”). In the Fundus app, the gear :icon-gear: → **Settings in Nextcloud** takes you there.
+From here on every user sets up their own. Once Fundus has read all files and there are no filing binders yet, a hint above the list of results reminds you:
+
+![The hint at the proposals](setup-offer 50%)
+
+- **Look at the proposals …** opens the personal settings with the proposals right away. Nothing is created until you take them over.
+- **Do not show again** hides the hint on all devices. You can still set up the filing at any time.
+
+Without the hint: profile picture → **Settings** → **Fundus** (under “Personal”). In the Fundus app, the gear :icon-gear: → **Settings in Nextcloud** takes you there.
 
 ![No filing binders yet](setup-filing-empty 60%)
 
@@ -350,7 +357,7 @@ The magnifier :icon-find: at the top searches only the open document. On a compu
 
 The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.
 
-> **No filing yet?** You create the binders once in the settings, quickest with Fundus’ proposals. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing.
+> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals …**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing.
 
 **Filing ›** above the list opens it. The number tells how many documents are in a binder:
 

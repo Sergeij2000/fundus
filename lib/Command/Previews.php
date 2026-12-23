@@ -42,16 +42,19 @@ class Previews extends Command {
 		$all = (bool)$input->getOption('list');
 		$start = $repair && !$input->getOption('from-start') ? $this->check->mark() : '0';
 		$total = $this->check->total($start);
-		$output->writeln(sprintf('%s previews %s. %s', number_format($total), $start === '0' ? 'on record' : 'left – going on where the last run was broken off (--from-start: begin again)', $repair
+		// gone on with: the numbers of the whole, as before the break (1.3.1.6, Jo: "a great discrepancy" – it was only the rest)
+		$whole = $start === '0' ? $total : $this->check->total();
+		$before = $whole - $total;
+		$output->writeln(sprintf('%s previews on record. %s%s', number_format($whole), $repair
 			? 'Removing the records whose picture is gone – pictures and documents stay as they are.'
-			: 'Only counting – nothing is changed.'));
+			: 'Only counting – nothing is changed.', $start === '0' ? ''
+			: sprintf(' Going on where the last run was broken off: %s done, %s left (--from-start: begin again).', number_format($before), number_format($total))));
 		$sum = ['n' => 0, 'there' => 0, 'unsure' => 0, 'gone' => 0, 'kept' => 0, 'removed' => 0];
 		$kinds = [];
 		$files = $paths = $named = 0;
 		$seen = [];
 		$wait = [];
-		$whole = $this->check->total();
-		$this->check->note($whole - $total, $whole, $repair);   // for the progress card in Fundus
+		$this->check->note($before, $whole, $repair);   // for the progress card in Fundus
 		$t0 = $said = microtime(true);
 		for ($last = $start; ; $last = $r['last']) {
 			$r = $this->check->next($last);
@@ -89,13 +92,13 @@ class Previews extends Command {
 			}
 			if (microtime(true) - $said >= self::EVERY) {
 				$said = microtime(true);
-				$this->check->note($whole - $total + $sum['n'], $whole, $repair);
+				$this->check->note($before + $sum['n'], $whole, $repair);
 				if ($repair && $wait === []) {
 					$this->check->setMark($r['last']);
 				}
 				$left = $sum['n'] > 0 ? ($said - $t0) / $sum['n'] * max(0, $total - $sum['n']) : 0;
-				$output->writeln(sprintf('  … %s of %s (%d %%), files with a missing picture so far: %s, about %s left', number_format($sum['n']), number_format($total),
-					min(100, (int)($sum['n'] / max(1, $total) * 100)), number_format($files), $left >= 90 ? round($left / 60) . ' min' : round($left) . ' s'));
+				$output->writeln(sprintf('  … %s of %s (%d %%), files with a missing picture so far: %s, about %s left', number_format($before + $sum['n']), number_format($whole),
+					min(100, (int)(($before + $sum['n']) / max(1, $whole) * 100)), number_format($files), $left >= 90 ? round($left / 60) . ' min' : round($left) . ' s'));
 			}
 			if ($r['n'] < PreviewCheck::CHUNK) {
 				break;

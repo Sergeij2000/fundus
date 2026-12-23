@@ -17,6 +17,14 @@
 			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
 		}
 		filingNote($('fundus-filing'), s.filing, tr);
+		window.FundusFilingOffer($('fundus-offer'), s, {
+			tr,
+			open: () => {
+				location.href = OC.generateUrl('/settings/user/fundus') + '#fundus-propose';
+			},
+			off: () => postJson('/api/binders/offer', {}),
+			again: () => loadStatus(),
+		});
 		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		showVersions();
 	}

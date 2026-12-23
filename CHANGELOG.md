@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.6 — 2026-12-23
+New hint above the list: “Fundus can sort your documents into filing binders.” It comes once all files are read, there is a template and you have no filing binders yet. “Look at the proposals …” opens your personal settings right with the proposals; “Do not show again” holds on every device. It goes by itself with the first binder and does not come back after a reset. The help describes it, with a picture. Also: the arrows at the list no longer cover the hints above it; the hint about a missing template goes at once when one is chosen; a repair of previews gone on with (occ fundus:previews --repair) shows the numbers of the whole, not only of the rest.
+
 ## 1.3.1.5 — 2026-12-23
 While occ fundus:previews runs, the progress card in Fundus shows it: “Checking previews” or “Repairing previews” with a bar and the numbers, in the app and on the Nextcloud page, for administrators.
 

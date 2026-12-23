@@ -91,6 +91,12 @@
 			softShow(sp, !!s.space);
 		}
 		filingNote($('fa-filing'), s.filing, tr);
+		window.FundusFilingOffer($('fa-offer'), s, {
+			tr,
+			open: () => openLinkInApp($('fa-settings').href.split('#')[0] + '#fundus-propose'),
+			off: () => apiPost('/api/binders/offer', {}),
+			again: () => pollStatus(),
+		});
 		// just installed, before the first background run (1.2.7.107): an empty list says why it is empty
 		const wasFresh = prog.fresh;
 		prog.fresh = !!s.fresh;

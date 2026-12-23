@@ -484,3 +484,59 @@
 		return a.ok;
 	};
 }());
+
+/**
+ * The hint that Fundus can propose filing binders (1.3.1.6, Jo): above the list, in quiet gold – unlike the missing
+ * template nothing is wrong. Only once the files are read: before, proposals would have gaps. The same in the app and on
+ * the page. o: { tr, open() – the proposals in the personal settings, off() → Promise – not shown again,
+ * again() – the status asked anew }
+ */
+(function () {
+	'use strict';
+	let gone = false;   // said here just now: a status still on its way does not bring it back
+	window.FundusFilingOffer = (box, s, o) => {
+		if (!box) {
+			return;
+		}
+		const read = !s.fresh && (s.queue === 0 || !!s.settled) && s.docs !== 0;
+		const show = !gone && !!(s.filing && s.filing.offer) && read;
+		box.hidden = !show;
+		if (!show || box.firstChild) {
+			return;   // drawn once: a status every minute must not take the focus away
+		}
+		const tr = o.tr;
+		const text = document.createElement('span');
+		const b = document.createElement('strong');
+		b.textContent = tr('Fundus can sort your documents into filing binders.');
+		text.append(b, ' ' + tr('You have not created any yet. Fundus proposes fitting ones; your files stay where they are.'));
+		const acts = document.createElement('span');
+		acts.className = 'fundus-offer-acts';
+		const btn = (label, fn) => {
+			const x = document.createElement('button');
+			x.type = 'button';
+			x.textContent = label;
+			x.addEventListener('click', fn);
+			return x;
+		};
+		const off = btn(tr('Do not show again'), async () => {
+			off.disabled = true;
+			try {
+				await o.off();
+				gone = true;
+				box.hidden = true;
+			} catch (e) {
+				off.disabled = false;   // no connection: it stays, to try again
+			}
+		});
+		if (window.FundusFiling && o.again) {
+			// the first binders just made, in the settings or another tab: gone at once, not with the next status
+			window.FundusFiling.onChange(() => {
+				if (!box.hidden) {
+					o.again();
+				}
+			});
+		}
+		acts.append(btn(tr('Look at the proposals …'), () => o.open()), off);
+		box.append(text, acts);
+	};
+}());

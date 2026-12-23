@@ -353,7 +353,33 @@ final class BinderTemplate {
 		} catch (\Throwable $e) {
 			// no group manager (tests): not an admin
 		}
-		return ['template' => $t !== null && $t['nodes'] !== [], 'admin' => $admin, 'url' => $url];
+		$template = $t !== null && $t['nodes'] !== [];
+		return ['template' => $template, 'admin' => $admin, 'url' => $url, 'offer' => $template && self::offer($uid)];
+	}
+
+	/**
+	 * Whether to tell a person that Fundus can propose filing binders (1.3.1.6, Jo): as long as there never were any
+	 * and the person did not say "Do not show again" – kept on the server, so it holds on every device. Whoever has
+	 * had binders knows them: after a reset it does not come back.
+	 */
+	private static function offer(string $uid): bool {
+		try {
+			$c = \OCP\Server::get(\OCP\IConfig::class);
+			if ($c->getUserValue($uid, 'fundus', 'filing_offer', '') === 'off') {
+				return false;
+			}
+			if (\OCP\Server::get(BinderService::class)->nodes($uid) !== []) {
+				self::offerOff($uid);
+				return false;
+			}
+			return true;
+		} catch (\Throwable $e) {
+			return false;
+		}
+	}
+
+	public static function offerOff(string $uid): void {
+		\OCP\Server::get(\OCP\IConfig::class)->setUserValue($uid, 'fundus', 'filing_offer', 'off');
 	}
 
 	/**

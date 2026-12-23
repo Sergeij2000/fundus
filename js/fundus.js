@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.3.1.5';
+	const VERSION = '1.3.1.6';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -2384,6 +2384,14 @@
 			sp.classList.toggle('fundus-space-critical', !!s.space && s.space.level === 'critical');
 		}
 		filingNote($('fundus-filing'), s.filing, tr);
+		window.FundusFilingOffer($('fundus-offer'), s, {
+			tr,
+			open: () => {
+				location.href = OC.generateUrl('/settings/user/fundus') + '#fundus-propose';
+			},
+			off: () => postJson('/api/binders/offer', {}),
+			again: () => loadStatus(),
+		});
 		privacyShow(s.privacy);   // the lock beside the filter (1.2.7.86)
 		showVersions();
 	}

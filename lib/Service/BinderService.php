@@ -657,6 +657,9 @@ class BinderService {
 
 	public function resetAll(string $uid): array {
 		$info = $this->resetInfo($uid);
+		if ($info['binders'] > 0 && $this->config()) {
+			BinderTemplate::offerOff($uid);   // whoever resets knows the filing: no hint about it (1.3.1.6)
+		}
 		foreach (['fundus_binder_doc', 'fundus_binder'] as $table) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete($table)->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))->executeStatement();

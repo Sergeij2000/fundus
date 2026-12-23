@@ -657,6 +657,7 @@
 				window.FundusGlideBy(listBox(), listMax() - listY(), { steps: true });
 			},
 		});
+		const above = ['fa-space', 'fa-filing', 'fa-offer', 'fa-progress'].map($).filter(Boolean);
 		const lplace = () => {
 			const ul = $('fa-results');
 			const head = document.querySelector('.fa-head');
@@ -682,10 +683,12 @@
 			lspot.x = Math.round(right - (lbtn.offsetWidth || 44));
 			lspot.head = head.offsetHeight;
 			lspot.prog = 0;
-			const prog = $('fa-progress');
-			if (prog && !prog.hidden && prog.offsetParent !== null) {
-				lspot.prog = prog.getBoundingClientRect().bottom - listBox().getBoundingClientRect().top + listY();
-			}
+			// 1.3.1.6: the same for every notice above the list – storage, the template missing, proposals on offer
+			above.forEach((c) => {
+				if (!c.hidden && c.offsetParent !== null) {
+					lspot.prog = Math.max(lspot.prog, c.getBoundingClientRect().bottom - listBox().getBoundingClientRect().top + listY());
+				}
+			});
 			lspot.top = -1;   // placed anew (the left edge may have changed)
 			lmove();
 		};
@@ -714,9 +717,9 @@
 			const ro = new ResizeObserver(relayout);
 			ro.observe($('fa-results'));
 			ro.observe(document.querySelector('.fa-head'));
-			ro.observe($('fa-progress'));   // folded open and shut
+			above.forEach((c) => ro.observe(c));   // folded open and shut, other text
 		}
-		new MutationObserver(relayout).observe($('fa-progress'), { attributes: true, attributeFilter: ['hidden'] });
+		above.forEach((c) => new MutationObserver(relayout).observe(c, { attributes: true, attributeFilter: ['hidden'] }));
 		new MutationObserver(relayout).observe($('fa-viewer'), { attributes: true, attributeFilter: ['hidden'] });
 		new MutationObserver(() => setTimeout(relayout, 450)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 		new MutationObserver(lpager.update).observe($('fa-results'), { childList: true });

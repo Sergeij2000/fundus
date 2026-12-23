@@ -1848,6 +1848,15 @@
 				editor.set(await call('GET', ''));
 				msg.classList.remove('fundus-busy');
 				msg.textContent = '';   // the proposal only on "Proposals …" (1.2.7.4: nothing jumps when the page opens)
+				if (location.hash === '#fundus-propose') {
+					// … or when asked for by the hint above the list (1.3.1.6); once – a reload is the ordinary page
+					history.replaceState(history.state, '', location.pathname + location.search + '#fundus-binders');
+					const h = document.getElementById('fundus-binders');
+					if (h) {
+						h.scrollIntoView({ block: 'start' });
+					}
+					document.getElementById('fundus-bd-propose').click();
+				}
 			} catch (e) {
 				msg.classList.remove('fundus-busy');
 				msg.textContent = e.message;
