@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.4 — 2026-12-23
+“Export template” and “Export filing” work inside the Fundus app, too: the settings opened there stand in a frame, and the app window dropped the download without a word; now the window itself saves the file. The copy before a template or filing is replaced comes to your computer in the same way, and Fundus asks whether it has arrived before anything is replaced. Fundus no longer puts such a copy into your Nextcloud files (1.3.1.2).
+
 ## 1.3.1.3 — 2026-12-23
 “Filing ›” above the list appears as soon as the first filing binders are made in the personal settings, and goes when the last one is removed. Until now the app asked for this only once per start. Every change to the filing now reaches open lists at once, also from another tab; changes made on another device when you come back to the app.
 

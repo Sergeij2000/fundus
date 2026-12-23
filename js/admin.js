@@ -4,48 +4,8 @@
  */
 (function () {
 	'use strict';
-	/** The template's file name, with the day and the time (1.2.7.36, Jo): fundus-ablage-vorlage-2026-12-20_15-48.json */
-	window.FundusTemplateFileName = () => {
-		const d = new Date();
-		const z = (n) => String(n).padStart(2, '0');
-		return 'fundus-ablage-vorlage-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
-	};
-	/**
-	 * The template saved as a file (1.2.7.57, Jo: one door – a button, not a link; the same for "Vorlage exportieren"
-	 * and the copy before a reset): fetched in full, then saved. @return whether it was saved
-	 */
-	window.FundusSaveTemplate = async () => {
-		try {
-			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/export'), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken } });
-			if (!r.ok) {
-				throw new Error(String(r.status));
-			}
-			const blob = await r.blob();
-			const link = document.createElement('a');
-			link.href = URL.createObjectURL(blob);
-			link.download = window.FundusTemplateFileName();
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-			setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-			return true;
-		} catch (e) {
-			return false;
-		}
-	};
-	/**
-	 * The copy before the template is replaced (1.3.1.2, Jo: ticked, but no file came): the server puts it into the
-	 * admin's own files and reads it back – a download may be dropped by the browser without a word.
-	 * @return its path, or '' when it could not be saved
-	 */
-	window.FundusBackupTemplate = async () => {
-		try {
-			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/backup'), { method: 'POST', credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken || '' } });
-			return r.ok ? String((await r.json()).saved || '') : '';
-		} catch (e) {
-			return '';
-		}
-	};
+	/** Where the template comes as a file: a plain download address (1.3.1.4) */
+	window.FundusTemplateUrl = () => window.OC.generateUrl('/apps/fundus/api/admin/ai/export');
 	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
@@ -634,13 +594,12 @@
 				return;
 			}
 			const name = base === 'company' ? t('Company') : t('Private person');
-			let saved = '';
 			if (info && info.nodes.length) {
 				// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
 				const a = await window.FundusAsk({
 					title: t('Use the template “{name}”?', { name }),
 					text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
-					check: { label: t('Save the present template in your Nextcloud files first'), checked: true },
+					check: { label: t('Save the present template as a file first'), checked: true },
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -650,16 +609,16 @@
 				}
 				if (a.checked) {
 					msg.textContent = t('Saving a copy …');
-					saved = await window.FundusBackupTemplate();
-					if (!saved) {
-						msg.textContent = t('The copy could not be saved – nothing was reset.');
+					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
+					if (!go) {
+						msg.textContent = go === null ? t('The copy could not be saved – nothing was reset.') : t('Nothing was replaced.');
 						return;
 					}
 				}
 			}
 			// said after it: change() ends with its own "Saved"
 			if (await editor.change({ op: 'reset', base })) {
-				msg.textContent = t('Template: “{name}”', { name }) + (saved ? ' · ' + t('Copy of the former one: {path}', { path: saved }) : '');
+				msg.textContent = t('Template: “{name}”', { name });
 				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
 			}
 		});
@@ -2032,9 +1991,8 @@
 			ex.addEventListener('click', async () => {
 				ex.disabled = true;
 				try {
-					if (!(await window.FundusSaveTemplate())) {
-						say2(t('The template could not be saved as a file.'), true);
-					}
+					const f = await window.FundusSaveFile(window.FundusTemplateUrl());
+					say2(f ? t('“{name}” goes to your downloads.', { name: f.name }) : t('The template could not be saved as a file.'), !f);
 				} finally {
 					ex.disabled = false;
 				}
@@ -2058,7 +2016,7 @@
 				const a = await window.FundusAsk({
 					title: t('Replace the template?'),
 					text: t('The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
-					check: { label: t('Save the present template in your Nextcloud files first'), checked: true },   // 1.3.1.2: as before a reset
+					check: { label: t('Save the present template as a file first'), checked: true },   // 1.3.1.2: as before a reset
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -2066,18 +2024,17 @@
 				if (!a.ok) {
 					return;
 				}
-				let saved = '';
 				if (a.checked) {
 					say2(t('Saving a copy …'));
-					saved = await window.FundusBackupTemplate();
-					if (!saved) {
-						say2(t('The copy could not be saved – nothing was replaced.'), true);
+					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
+					if (!go) {
+						say2(go === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.'), go === null);
 						return;
 					}
 				}
 				try {
 					const r = await call('ai/import', { data: text });
-					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : '') + (saved ? ' · ' + t('Copy of the former one: {path}', { path: saved }) : ''));
+					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
 					if (r.types) {
 						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 					}

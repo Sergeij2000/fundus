@@ -422,3 +422,66 @@
 		},
 	};
 }());
+
+/**
+ * A file of Fundus' own (template, filing) saved on the person's computer (1.3.1.4, Jo: from the settings opened inside
+ * the Fundus app nothing arrived). There the settings stand in a frame, and the app window drops a frame's downloads
+ * without a word – so the window around it does it, with a plain download address: the way a document is saved.
+ */
+(function () {
+	'use strict';
+	window.FundusSaveUrl = (url, name) => {
+		let top = null;
+		try {
+			top = window.top !== window && typeof window.top.FundusSaveUrl === 'function' ? window.top : null;
+		} catch (e) {
+			top = null;   // a page of another site around it
+		}
+		if (top) {
+			top.FundusSaveUrl(url, name);
+			return;
+		}
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = name;
+		a.rel = 'noopener';
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+	};
+	/** Looked at first whether the server gives the file, then saved. @return {name, data} or null when it does not */
+	window.FundusSaveFile = async (url) => {
+		try {
+			const abs = new URL(url, location.href).href;
+			const r = await fetch(abs, { credentials: 'same-origin', cache: 'no-store' });
+			const m = /filename="?([^";]+)/.exec(r.headers.get('Content-Disposition') || '');
+			const data = await r.json();
+			if (!r.ok || !m || data.kind !== 'fundus-binder-template') {
+				return null;
+			}
+			window.FundusSaveUrl(abs, m[1]);
+			return { name: m[1], data };
+		} catch (e) {
+			return null;
+		}
+	};
+	/**
+	 * The copy before something is replaced. No web page can see whether a download arrived – so the person is asked
+	 * before anything is lost. @return true: go on; false: do not; null: the file could not be made
+	 */
+	window.FundusCopyFirst = async (url, t, ok) => {
+		const f = await window.FundusSaveFile(url);
+		if (!f) {
+			return null;
+		}
+		const a = await window.FundusAsk({
+			title: t('Has the copy arrived?'),
+			text: t('“{name}” should now be in the downloads of your device. Please have a look before the present state is replaced.', { name: f.name })
+				+ (f.data.neverLocked ? ' ' + t('“Never file” is not in it: the private area is locked.') : ''),
+			ok,
+			cancel: t('Cancel'),
+			danger: true,
+		});
+		return a.ok;
+	};
+}());

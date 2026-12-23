@@ -1043,7 +1043,7 @@
 				throw new Error(back.error || t('Could not be saved.'));
 			}
 			// the lists show it at once (1.3.1.3)
-			if (data && window.FundusFiling && (path === '' ? !['export', 'backup', 'resetinfo', 'terms'].includes(data.op) : data.op === 'adopt')) {
+			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms'].includes(data.op) : data.op === 'adopt')) {
 				window.FundusFiling.changed();
 			}
 			return back;
@@ -1705,51 +1705,15 @@
 		 * The structure as a file (1.2.7.55, Jo): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form –
 		 * the administrator can take it as the template, and a template's file can become the user's structure.
 		 */
-		const fileName = () => {
-			const d = new Date();
-			const z = (x) => String(x).padStart(2, '0');
-			const cur = window.OC && typeof window.OC.getCurrentUser === 'function' ? window.OC.getCurrentUser() : null;
-			const who = ((cur && cur.uid) || document.head.dataset.user || 'ich').replace(/[^A-Za-z0-9._-]+/g, '_');
-			return 'fundus-ablage-' + who + '-' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + '-' + z(d.getMinutes()) + '.json';
-		};
-		/** Fetched in full, then saved: before a replacement the copy must be there first. @return whether it was saved */
-		let neverLeft = false;   // the private area locked: the file has no "never file" (1.2.7.94)
-		async function saveFile() {
-			try {
-				const data = await call('POST', '', { op: 'export' });
-				neverLeft = !!data.neverLocked;
-				const link = document.createElement('a');
-				link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-				link.download = fileName();
-				document.body.appendChild(link);
-				link.click();
-				link.remove();
-				setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-				return true;
-			} catch (e) {
-				msg.textContent = e.message;
-				return false;
-			}
-		}
-		/** The copy before the filing is replaced: into the person's own files, by the server (1.3.1.2). @return its path or '' */
-		async function backup() {
-			try {
-				const r = await call('POST', '', { op: 'backup' });
-				neverLeft = !!r.neverLocked;
-				return String(r.saved || '');
-			} catch (e) {
-				return '';
-			}
-		}
-		const copyAt = (saved) => (saved ? ' ' + t('Copy of the former one: {path}', { path: saved }) + (neverLeft ? ' ' + t('“Never file” is not in it: the private area is locked.') : '') : '');
+		const fileUrl = () => url('/export');   // a plain download address (1.3.1.4)
 		const exportBtn = document.getElementById('fundus-bd-export');
 		if (exportBtn) {
 			exportBtn.addEventListener('click', async () => {
 				exportBtn.disabled = true;
 				try {
-					if (await saveFile()) {
-						msg.textContent = t('Filing saved as a file.') + (neverLeft ? ' ' + t('“Never file” is not in it: the private area is locked.') : '');
-					}
+					const f = await window.FundusSaveFile(fileUrl());
+					msg.textContent = f ? t('“{name}” goes to your downloads.', { name: f.name }) + (f.data.neverLocked ? ' ' + t('“Never file” is not in it: the private area is locked.') : '')
+						: t('The filing could not be saved as a file.');
 				} finally {
 					exportBtn.disabled = false;
 				}
@@ -1788,7 +1752,7 @@
 					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ' + t('These are removed:'),
 					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
 					after: t('Your files stay untouched.'),
-					check: n.binders || n.tabs ? { label: t('Save your present filing in your Nextcloud files first'), checked: true } : null,
+					check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
 					ok: t('Replace filing'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1796,9 +1760,9 @@
 				if (!a.ok) {
 					return;
 				}
-				const saved = a.checked ? await backup() : '';
-				if (a.checked && !saved) {
-					msg.textContent = t('The copy could not be saved – nothing was replaced.');
+				const go = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Replace filing')) : true;
+				if (!go) {
+					msg.textContent = go === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
 					return;
 				}
 				busy(t('Your filing is being replaced …'));
@@ -1814,7 +1778,7 @@
 					propBox.textContent = '';
 				}
 				if (ok && got) {
-					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '') + copyAt(saved);
+					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
 				}
 			});
 		}
@@ -1839,7 +1803,7 @@
 					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
 					after: t('Your files stay untouched. Then the proposal opens.'),
 					// a copy first, as for the template (1.2.7.55 – one door)
-					check: { label: t('Save your present filing in your Nextcloud files first'), checked: true },
+					check: { label: t('Save your present filing as a file first'), checked: true },
 					ok: t('Reset filing'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1847,9 +1811,9 @@
 				if (!a.ok) {
 					return;
 				}
-				const saved = a.checked ? await backup() : '';
-				if (a.checked && !saved) {
-					msg.textContent = t('The copy could not be saved – nothing was reset.');
+				const go = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Reset filing')) : true;
+				if (!go) {
+					msg.textContent = go === null ? t('The copy could not be saved – nothing was reset.') : t('Nothing was replaced.');
 					return;
 				}
 				busy(t('Your filing is being reset …'));
@@ -1864,7 +1828,7 @@
 					propBox.textContent = '';
 					return;
 				}
-				msg.textContent = t('Filing reset.') + copyAt(saved);
+				msg.textContent = t('Filing reset.');
 				const pb = document.getElementById('fundus-bd-propose');
 				if (pb && !pb.disabled) {
 					propose();

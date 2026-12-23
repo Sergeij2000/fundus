@@ -1046,9 +1046,8 @@
 			ex.addEventListener('click', async () => {
 				ex.disabled = true;
 				try {
-					if (!(await window.FundusSaveTemplate())) {
-						say2(t('The template could not be saved as a file.'), true);
-					}
+					const f = await window.FundusSaveFile(window.FundusTemplateUrl());
+					say2(f ? t('“{name}” goes to your downloads.', { name: f.name }) : t('The template could not be saved as a file.'), !f);
 				} finally {
 					ex.disabled = false;
 				}
@@ -1072,7 +1071,7 @@
 				const a = await window.FundusAsk({
 					title: t('Replace the template?'),
 					text: t('The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
-					check: { label: t('Save the present template in your Nextcloud files first'), checked: true },   // 1.3.1.2: as before a reset
+					check: { label: t('Save the present template as a file first'), checked: true },   // 1.3.1.2: as before a reset
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1080,18 +1079,17 @@
 				if (!a.ok) {
 					return;
 				}
-				let saved = '';
 				if (a.checked) {
 					say2(t('Saving a copy …'));
-					saved = await window.FundusBackupTemplate();
-					if (!saved) {
-						say2(t('The copy could not be saved – nothing was replaced.'), true);
+					const go = await window.FundusCopyFirst(window.FundusTemplateUrl(), t, t('Replace template'));
+					if (!go) {
+						say2(go === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.'), go === null);
 						return;
 					}
 				}
 				try {
 					const r = await call('ai/import', { data: text });
-					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : '') + (saved ? ' · ' + t('Copy of the former one: {path}', { path: saved }) : ''));
+					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
 					if (r.types) {
 						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 					}

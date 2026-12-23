@@ -709,11 +709,6 @@ class ApiController extends Controller {
 			} elseif ($op === 'export') {
 				// the structure as a file (1.2.7.55)
 				return $b->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus'));
-			} elseif ($op === 'backup') {
-				// the same into the person's own files, before it is replaced (1.3.1.2)
-				$who = trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '_', $uid), '_') ?: 'user';
-				$data = $b->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus'));
-				return ['saved' => \OCP\Server::get(\OCA\Fundus\Service\BackupService::class)->save($uid, 'fundus-ablage-' . $who, $data), 'neverLocked' => !empty($data['neverLocked'])];
 			} elseif ($op === 'import') {
 				$extra['imported'] = $b->importNodes($uid, (string)$this->request->getParam('json', ''));
 			} elseif ($op === 'adopt') {
@@ -961,17 +956,31 @@ class ApiController extends Controller {
 		});
 	}
 
-	/** The template with what the AI found, as a JSON file. */
-	public function exportAi(): \OCP\AppFramework\Http\Response {
-		$data = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'));
-		return new \OCP\AppFramework\Http\DataDownloadResponse((string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-			'fundus-ablage-vorlage-' . date('Y-m-d_H-i') . '.json', 'application/json');
+	/** One's own filing as a file: a plain download address, like a document's (1.3.1.4). */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function exportBinders(): \OCP\AppFramework\Http\Response {
+		$uid = $this->uid();
+		if ($uid === null) {
+			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
+		}
+		$who = trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '_', $uid), '_') ?: 'user';
+		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus')), 'fundus-ablage-' . $who);
 	}
 
-	/** The same file into the admin's own files, before the template is replaced (1.3.1.2). → saved: its path */
-	public function backupAi(): JSONResponse {
-		return $this->aiCall(fn ($uid) => ['saved' => \OCP\Server::get(\OCA\Fundus\Service\BackupService::class)->save($uid, 'fundus-ablage-vorlage',
-			\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus')))]);
+	/** The template with what the AI found, as a JSON file. Admins only; reads only, so a plain download address will do. */
+	#[NoCSRFRequired]
+	public function exportAi(): \OCP\AppFramework\Http\Response {
+		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus')), 'fundus-ablage-vorlage');
+	}
+
+	/** Such a file, its name with the day and time where the person is. */
+	private function jsonFile(array $data, string $name): \OCP\AppFramework\Http\DataDownloadResponse {
+		$now = new \DateTime('now', \OCP\Server::get(\OCP\IDateTimeZone::class)->getTimeZone());
+		$r = new \OCP\AppFramework\Http\DataDownloadResponse((string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+			$name . '-' . $now->format('Y-m-d_H-i') . '.json', 'application/json');
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
 	}
 
 	/** Such a file back in: it replaces the template. */
