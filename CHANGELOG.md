@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.10 — 2026-12-23
+- One more template for the filing binders: “School – pupils”. Off until the administrator ticks it, like the others for schools and universities.
+
 ## 1.3.1.9 — 2026-12-23
 - Four more templates for the filing binders: “School – teachers”, “School – administration”, “University – teaching and research” and “University – students”. They are off until the administrator ticks them.
 - The administrator can make templates of their own, empty or as a copy, and rename or delete them.

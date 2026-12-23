@@ -573,7 +573,7 @@
 				never.set(i.never || []);
 			}
 			// the own addresses: not for the sets of a single person
-			document.querySelector('.fundus-bt-ownrow').hidden = ['private', 'teacher', 'student'].includes(i.base);
+			document.querySelector('.fundus-bt-ownrow').hidden = ['private', 'teacher', 'pupil', 'student'].includes(i.base);
 			if (document.activeElement !== own) {
 				own.value = (i.own || []).join('; ');
 			}

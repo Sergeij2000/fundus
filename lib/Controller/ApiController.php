@@ -1011,7 +1011,7 @@ class ApiController extends Controller {
 		if ($base === '' || !\OCA\Fundus\Service\TemplateList::exists($c, $base)) {
 			return '';
 		}
-		$known = ['private' => 'privat', 'company' => 'firma', 'teacher' => 'schule-lehrkraefte', 'schooladmin' => 'schule-verwaltung',
+		$known = ['private' => 'privat', 'company' => 'firma', 'teacher' => 'schule-lehrkraefte', 'schooladmin' => 'schule-verwaltung', 'pupil' => 'schule-schueler',
 			'research' => 'universitaet-lehre', 'student' => 'universitaet-studierende'];
 		$n = $known[$base] ?? strtr(mb_strtolower(\OCA\Fundus\Service\TemplateList::name($c, $base, fn ($x) => $x), 'UTF-8'), ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss']);
 		$n = trim(preg_replace('/[^a-z0-9]+/', '-', $n) ?? '', '-');

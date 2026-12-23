@@ -19,6 +19,7 @@ final class TemplateList {
 		'company' => 'Company',
 		'teacher' => 'School – teachers',
 		'schooladmin' => 'School – administration',
+		'pupil' => 'School – pupils',
 		'research' => 'University – teaching and research',
 		'student' => 'University – students',
 	];

@@ -24,7 +24,7 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es Vorlagen mit. **Privatperson** und **Firma** stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in [Schritt 6](#fh-setup-filing) selbst.
 
-Du musst hier also nichts tun. Für Schulen und Universitäten gibt es vier weitere Vorlagen, und du kannst eigene anlegen. Die Liste findest du unter Verwaltung → **Fundus**:
+Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf weitere Vorlagen, und du kannst eigene anlegen. Die Liste findest du unter Verwaltung → **Fundus**:
 
 ![Die Liste der Vorlagen](setup-templates 60%)
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace OCA\Fundus\Service;
 
 /**
- * The built-in templates for schools and universities (1.3.1.9, Jo), in the form of BinderTemplate::private(). Two for
- * each, because the papers differ: a teacher files lessons and class tests, the office pupils and purchases, a student
+ * The built-in templates for schools and universities (1.3.1.9, Jo), in the form of BinderTemplate::private(). Several
+ * for each, because the papers differ: a teacher files lessons and class tests, the office pupils and purchases, a student
  * scripts and BAföG letters. Names are English sources, the words those of German documents.
  */
 final class BinderSets {
@@ -38,21 +38,28 @@ final class BinderSets {
 		return [self::n('photos', 'Photos', ['media' => 'images', 'auto' => ['year']]), $clips];
 	}
 
+	/** The subjects, for teachers and pupils. */
+	private static function subjects(): array {
+		return [
+			self::w('lessons.german', 'German', 'Deutsch', 'Deutschunterricht', 'Grammatik', 'Rechtschreibung', 'Lektüre'),
+			self::w('lessons.maths', 'Mathematics', 'Mathematik', 'Mathe', 'Geometrie', 'Algebra', 'Bruchrechnung', 'Stochastik'),
+			self::w('lessons.english', 'English', 'Englisch', 'English', 'Englischunterricht'),
+			self::w('lessons.languages', 'Other languages', 'Französisch', 'Spanisch', 'Latein', 'Italienisch', 'Russisch'),
+			self::w('lessons.science', 'Science', 'Physik', 'Chemie', 'Biologie', 'Naturwissenschaften', 'Sachunterricht', 'Astronomie'),
+			self::w('lessons.society', 'History, politics, geography', 'Geschichte', 'Politik', 'Sozialkunde', 'Geografie', 'Erdkunde', 'Gesellschaftslehre', 'Wirtschaft'),
+			self::w('lessons.arts', 'Art and music', 'Kunst', 'Musik', 'Kunstunterricht', 'Musikunterricht', 'Theater'),
+			self::w('lessons.sport', 'Sports', 'Sport', 'Sportunterricht', 'Schwimmunterricht', 'Bundesjugendspiele'),
+			self::w('lessons.ethics', 'Religion and ethics', 'Religion', 'Religionsunterricht', 'Ethik', 'Philosophie'),
+			self::w('lessons.computing', 'Computer science', 'Informatik', 'Programmieren', 'Medienbildung'),
+		];
+	}
+
 	public static function teacher(): array {
 		return [
 			// the subjects only among what is a lesson's paper: "Deutsch" alone says nothing
 			self::n('lessons', 'Lessons', ['words' => ['Unterricht', 'Unterrichtsentwurf', 'Unterrichtsplanung', 'Unterrichtsmaterial', 'Unterrichtsreihe',
 				'Arbeitsblatt', 'Arbeitsblätter', 'Stoffverteilungsplan', 'Lehrplan', 'Kerncurriculum', 'Hausaufgabe', 'Hausaufgaben', 'Tafelbild']], [
-				self::w('lessons.german', 'German', 'Deutsch', 'Deutschunterricht', 'Grammatik', 'Rechtschreibung', 'Lektüre'),
-				self::w('lessons.maths', 'Mathematics', 'Mathematik', 'Mathe', 'Geometrie', 'Algebra', 'Bruchrechnung', 'Stochastik'),
-				self::w('lessons.english', 'English', 'Englisch', 'English', 'Englischunterricht'),
-				self::w('lessons.languages', 'Other languages', 'Französisch', 'Spanisch', 'Latein', 'Italienisch', 'Russisch'),
-				self::w('lessons.science', 'Science', 'Physik', 'Chemie', 'Biologie', 'Naturwissenschaften', 'Sachunterricht', 'Astronomie'),
-				self::w('lessons.society', 'History, politics, geography', 'Geschichte', 'Politik', 'Sozialkunde', 'Geografie', 'Erdkunde', 'Gesellschaftslehre', 'Wirtschaft'),
-				self::w('lessons.arts', 'Art and music', 'Kunst', 'Musik', 'Kunstunterricht', 'Musikunterricht', 'Theater'),
-				self::w('lessons.sport', 'Sports', 'Sport', 'Sportunterricht', 'Schwimmunterricht', 'Bundesjugendspiele'),
-				self::w('lessons.ethics', 'Religion and ethics', 'Religion', 'Religionsunterricht', 'Ethik', 'Philosophie'),
-				self::w('lessons.computing', 'Computer science', 'Informatik', 'Programmieren', 'Medienbildung'),
+				...self::subjects(),
 			], ['exams']),
 			self::u('classes', 'Classes', ['Klassenbuch', 'Klassenleitung'], [
 				self::w('classes.lists', 'Class lists', 'Klassenliste', 'Schülerliste', 'Kursliste', 'Sitzplan'),
@@ -77,6 +84,36 @@ final class BinderSets {
 				self::w('employment.contract', 'Contract and civil service', 'Arbeitsvertrag', 'Verbeamtung', 'Ernennungsurkunde', 'Besoldung', 'Abordnung', 'Versetzungsantrag', 'Dienstherr'),
 				self::w('employment.trips', 'Travel expenses', 'Reisekostenabrechnung', 'Reisekosten', 'Dienstreiseantrag', 'Dienstreise'),
 			]),
+			...self::media(),
+		];
+	}
+
+	public static function pupil(): array {
+		return [
+			self::n('lessons', 'Subjects', ['words' => ['Arbeitsblatt', 'Arbeitsblätter', 'Unterricht', 'Hausaufgabe', 'Hausaufgaben', 'Aufgabenblatt', 'Übungsblatt',
+				'Hefteintrag', 'Merkblatt', 'Wochenplan']], self::subjects(), ['exams']),
+			self::u('learning', 'Learning', [], [
+				self::w('learning.summaries', 'Summaries', 'Zusammenfassung', 'Lernzettel', 'Karteikarten', 'Spickzettel'),
+				self::w('learning.vocabulary', 'Vocabulary', 'Vokabeln', 'Vokabelliste', 'Vokabeltest', 'Vocabulary'),
+				self::w('learning.tutoring', 'Extra lessons', 'Nachhilfe', 'Förderunterricht', 'Lernplan'),
+			]),
+			self::u('exams', 'Tests and grades', [], [
+				self::w('exams.papers', 'Class tests', 'Klassenarbeit', 'Klausur', 'Leistungskontrolle', 'Lernerfolgskontrolle', 'Probearbeit', 'Schulaufgabe'),
+				self::w('exams.reports', 'School reports', 'Zeugnis', 'Zeugnisse', 'Halbjahreszeugnis', 'Abschlusszeugnis', 'Lernentwicklungsbericht'),
+				self::w('exams.final', 'Final exams', 'Abitur', 'Abiturprüfung', 'Abschlussprüfung', 'Mittlerer Schulabschluss'),
+			]),
+			self::w('papers', 'Presentations and projects', 'Referat', 'Präsentation', 'Handout', 'Facharbeit', 'Projektarbeit', 'Buchvorstellung', 'Seminararbeit'),
+			self::u('school', 'School', [], [
+				self::w('school.timetable', 'Timetables', 'Stundenplan', 'Vertretungsplan', 'Klausurplan', 'Ferienplan'),
+				self::w('school.letters', 'Letters from the school', 'Elternbrief', 'Elternabend', 'Elternsprechtag', 'Einverständniserklärung', 'Schulordnung'),
+				self::w('school.trips', 'Trips', 'Klassenfahrt', 'Wandertag', 'Schulausflug', 'Exkursion', 'Schüleraustausch'),
+				self::w('school.certificates', 'Certificates', 'Schulbescheinigung', 'Schülerausweis', 'Entschuldigung', 'Beurlaubung', 'Schulanmeldung'),
+			]),
+			self::u('career', 'Internships and career', ['Berufsorientierung', 'Berufsberatung', 'Ausbildungsplatz'], [
+				self::w('career.internships', 'Internships', 'Praktikum', 'Schülerpraktikum', 'Betriebspraktikum', 'Praktikumsbericht', 'Praktikumsvertrag'),
+				self::w('career.applications', 'Applications', 'Bewerbung', 'Lebenslauf', 'Anschreiben'),
+			]),
+			self::w('activities', 'Clubs and activities', 'Arbeitsgemeinschaft', 'Schülervertretung', 'Schülerzeitung', 'Musikschule', 'Verein', 'Wettbewerb', 'Teilnahmeurkunde'),
 			...self::media(),
 		];
 	}

@@ -24,7 +24,7 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
 
-So there is nothing you have to do here. There are four more templates for schools and universities, and you can make your own. The list is under Administration → **Fundus**:
+So there is nothing you have to do here. There are five more templates for schools and universities, and you can make your own. The list is under Administration → **Fundus**:
 
 ![The list of the templates](setup-templates 60%)
 

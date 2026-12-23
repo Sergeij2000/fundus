@@ -209,6 +209,7 @@ final class BinderTemplate {
 			'company' => self::company(),
 			'teacher' => BinderSets::teacher(),
 			'schooladmin' => BinderSets::schoolAdmin(),
+			'pupil' => BinderSets::pupil(),
 			'research' => BinderSets::research(),
 			'student' => BinderSets::student(),
 			default => [],   // one the admin makes starts empty
