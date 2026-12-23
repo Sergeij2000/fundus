@@ -3,6 +3,24 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.0 — 2026-12-23
+<!-- sums up -->
+**New: templates for the filing binders**
+- Every user can start at once: the administrator no longer has to choose a template first. Each account picks its own above the proposals.
+- Besides “Private person” and “Company” there are five new templates: teachers, administration and pupils of a school, teaching and research, and students of a university.
+- Administrators can make templates of their own and offer each one to all users or only to certain Nextcloud groups. The page “Filing” is in a new order for this.
+- A template adapted before is kept, and so are all filing binders users have already created.
+- A hint above the list tells you when Fundus can propose filing binders for your documents. You can switch it off.
+- Private person: photos get one tab per year, no longer one per folder below it.
+
+**Better**
+- `occ fundus:previews --repair` is much faster, goes on where it was stopped, and administrators see its progress in Fundus.
+- “Filing ›” above the list appears as soon as you create your first filing binders.
+
+**Fixed**
+- “Export template” and “Export filing” now also work inside the installed app. Before a template or your filing is replaced, Fundus asks whether the copy has arrived on your computer.
+- Fields on the settings pages no longer stick out of their frame in narrow windows.
+
 ## 1.3.1.11 — 2026-12-23
 - Administration, “Filing” put in order: offer templates (ticks, groups, the one chosen beforehand), change a template (chosen from a list, with “New template …” beside it), how Fundus files (for all users and templates, now with the own mail addresses), document types.
 - When the template chosen beforehand is no longer offered, the next offered one takes its place.
