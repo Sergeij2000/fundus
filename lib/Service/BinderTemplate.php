@@ -107,9 +107,9 @@ final class BinderTemplate {
 				$t('offices.notices', 'Notices', ['types' => ['notice']], [], '', ['tax']),
 			]),
 			$t('hobby', 'Hobby and clubs', ['words' => ['Verein', 'Mitgliedsbeitrag', 'Mitgliedschaft', 'Vereinsbeitrag', 'Mitgliedsnummer', 'Jahresbeitrag']]),
-			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; automatic tabs per year taken, the
-			// photo folders below (1.2.7.46)
-			$t('photos', 'Photos', ['media' => 'images', 'auto' => ['year', 'folder']]),
+			// the image files themselves (1.2.7.9, Jo): no other binder takes pictures; automatic tabs per year taken
+			// (1.2.7.46; without the photo folders below since 1.3.1.7, Jo)
+			$t('photos', 'Photos', ['media' => 'images', 'auto' => ['year']]),
 			// every Fundus clip (1.2.7.12, Jo): no other binder takes them; a tab per clip folder (named from the address)
 			$t('clips', 'Clips', ['media' => 'clips'], [], 'clipfolders'),
 		];

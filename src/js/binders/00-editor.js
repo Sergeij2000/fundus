@@ -584,7 +584,12 @@
 					save({ auto: a });
 				};
 				[s1, s2, s3].forEach((x) => x.addEventListener('change', send));
-				arow.append(s1, el('span', 'fundus-bd-auto-below', t('below')), s2, el('span', 'fundus-bd-auto-below', t('below')), s3);
+				arow.append(s1);
+				[s2, s3].forEach((x) => {
+					const next = el('span', 'fundus-bd-auto-next');
+					next.append(el('span', 'fundus-bd-auto-below', t('below')), x);
+					arow.append(next);
+				});
 				row(t('Tabs by itself'), arow, info1('auto', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')), 'fundus-bd-auto-field');
 			}
 			// the template: tabs made from each user's documents (1.2.7.4)

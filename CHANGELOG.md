@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.7 — 2026-12-23
+Standard template for private persons: photos get a tab per year, no longer one per photo folder below it. A template chosen before stays as it is. The rules of a filing binder: the choice “✱ Tabs” no longer sticks out of its frame in narrow windows, every ⓘ stands beside its field instead of on a line of its own, and “below” stays with the choice it belongs to.
+
 ## 1.3.1.6 — 2026-12-23
 New hint above the list: “Fundus can sort your documents into filing binders.” It comes once all files are read, there is a template and you have no filing binders yet. “Look at the proposals …” opens your personal settings right with the proposals; “Do not show again” holds on every device. It goes by itself with the first binder and does not come back after a reset. The help describes it, with a picture. Also: the arrows at the list no longer cover the hints above it; the hint about a missing template goes at once when one is chosen; a repair of previews gone on with (occ fundus:previews --repair) shows the numbers of the whole, not only of the rest.
 
