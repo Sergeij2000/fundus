@@ -1480,9 +1480,17 @@
 						img.dataset.preview = gen('/core/preview') + '?fileId=' + doc.id + '&x=160&y=160&a=0&mode=cover&forceIcon=0';
 						img.src = img.dataset.preview;
 						// no preview (Nextcloud makes none for this one): an empty grey square, still tappable
-						img.addEventListener('error', () => {
+						const none = () => {
 							img.classList.add('fundus-bd-nothumb');
 							img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+						};
+						img.addEventListener('error', () => {
+							if (doc.video) {
+								img.addEventListener('error', none, { once: true });
+								img.src = gen('/apps/fundus/api/still/') + doc.id;   // Fundus' own picture of a video (1.3.2.6)
+							} else {
+								none();
+							}
 						}, { once: true });
 						img.addEventListener('click', () => c.click());
 						row.append(img, c, lab, open, el('span', 'fundus-bd-dmeta', date));

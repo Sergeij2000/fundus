@@ -784,7 +784,7 @@
 			}
 			const hint = [];
 			if (b.media === 'images') {
-				hint.push(t('Image files (photos) belong here – and only to binders that say so.'));
+				hint.push(t('Photos and videos belong here – and only to binders that say so.'));
 			} else if (b.media === 'clips') {
 				hint.push(t('Clips belong here – and only to binders that say so.'));
 			}

@@ -127,7 +127,7 @@ Fundus only creates binders it has documents for:
 
 ![The finished filing](setup-filing-done 55%)
 
-Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender.
+Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
 
 > **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals …**.
 

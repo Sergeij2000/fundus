@@ -727,7 +727,8 @@ class BinderService {
 					$qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND)),
 					$qb->expr()->like('mimetype', $qb->createNamedParameter('application/%')),
 					$qb->expr()->like('mimetype', $qb->createNamedParameter('text/%')),
-					$qb->expr()->like('mimetype', $qb->createNamedParameter('image/%'))));   // pictures since 1.2.7.9: only for "Photos"
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('image/%')),   // pictures since 1.2.7.9: only for "Photos"
+					$qb->expr()->like('mimetype', $qb->createNamedParameter('video/%'))));   // videos beside them (1.3.2.6)
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
 				$docs[(int)$row['file_id']] = $row;
@@ -753,7 +754,7 @@ class BinderService {
 			$c = $cls[$f] ?? ['', ''];
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
-				'image' => str_starts_with((string)($d['mimetype'] ?? ''), 'image/'), 'clip' => (string)($d['kind'] ?? '') === 'clip',
+				'image' => self::isPicture((string)($d['mimetype'] ?? ''), (string)($d['path'] ?? '')), 'clip' => (string)($d['kind'] ?? '') === 'clip',
 				'mtime' => (int)($d['mtime'] ?? 0)];
 		}
 		// never filed (1.2.7.41): what lies in these folders is left out – in no binder, not in the inbox
@@ -770,6 +771,14 @@ class BinderService {
 			});
 		}
 		return $out;
+	}
+
+	/**
+	 * A photo or a video: both belong to the binder that takes photos and to no other (1.3.2.6, Jo: the rules took the
+	 * photos of a trip, not its videos). Insta360 files also before Nextcloud knows their type.
+	 */
+	private static function isPicture(string $mime, string $path): bool {
+		return str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/') || (bool)preg_match('/\.ins[pv]$/i', $path);
 	}
 
 	/** The entries of $u holding the word (all its tokens). @return array<int,true> */
@@ -1221,7 +1230,7 @@ class BinderService {
 		}
 		$nodes = $this->nodes($uid);
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto6']) ?: '');
+		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto7']) ?: '');
 		[$n, $at] = $this->docCount($uid);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
@@ -1586,13 +1595,14 @@ class BinderService {
 		}
 	}
 
-	/** The entries the filing looks at (as universe() without ids): mails, documents, texts, pictures; no code. */
+	/** The entries the filing looks at (as universe() without ids): mails, documents, texts, pictures, videos; no code. */
 	private static function filable(array $d): bool {
 		if (($d['kind'] ?? '') === 'code') {
 			return false;
 		}
 		$m = (string)($d['mime'] ?? '');
-		return ($d['kind'] ?? '') === MailService::KIND || str_starts_with($m, 'application/') || str_starts_with($m, 'text/') || str_starts_with($m, 'image/');
+		return ($d['kind'] ?? '') === MailService::KIND || str_starts_with($m, 'application/') || str_starts_with($m, 'text/') || str_starts_with($m, 'image/')
+			|| str_starts_with($m, 'video/');
 	}
 
 	/** How many entries the user has and when the newest was read. @return array{0:int,1:int} */
@@ -1988,7 +1998,7 @@ class BinderService {
 		$miss = array_values(array_filter($ids, fn ($f) => !isset($this->yearOf[$f])));
 		foreach (array_chunk($miss, 500) as $chunk) {
 			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'mtime', 'content')->from('fundus_docs')
+			$qb->select('file_id', 'mtime', 'content', 'path')->from('fundus_docs')
 				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
@@ -1997,9 +2007,11 @@ class BinderService {
 					$c = stream_get_contents($c, 4000);
 				}
 				$taken = preg_match('/Aufnahme ((?:19|20)\d\d)-(\d\d)/', mb_substr((string)$c, 0, 4000, 'UTF-8'), $m);
-				$y = $taken ? (int)$m[1] : (int)date('Y', max(0, (int)$row['mtime']));
+				// none in the file itself (a video, a picture sent on): a date in its name, then the file's (as in docDates())
+				$ym = $taken ? $m[1] . '-' . $m[2] : (self::nameDate((string)$row['path']) ?? date('Y-m', max(0, (int)$row['mtime'])));
+				$y = (int)substr($ym, 0, 4);
 				$this->yearOf[(int)$row['file_id']] = $y;
-				$this->monthOf[(int)$row['file_id']] = $taken ? $m[1] . '-' . $m[2] : date('Y-m', max(0, (int)$row['mtime']));
+				$this->monthOf[(int)$row['file_id']] = $ym;
 				if ($taken) {
 					$this->takenOf[(int)$row['file_id']] = $m[1] . '-' . $m[2];
 				}
@@ -2381,7 +2393,8 @@ class BinderService {
 			}
 			$name = basename($d['path']);
 			$items[] = ['id' => $f, 'name' => $d['kind'] === MailService::KIND ? (($mt[$f][1] ?? '') ?: $name) : $name, 'path' => $d['path'],
-				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0, 'image' => $d['image']];
+				'type' => $type, 'sender' => $d['sender'] !== '' ? $d['sender'] : $d['note'], 'mtime' => $mt[$f][0] ?? 0, 'image' => $d['image'],
+				'video' => str_starts_with($d['mime'], 'video/')];
 		}
 		return ['total' => count($ids), 'items' => $items];
 	}

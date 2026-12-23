@@ -787,8 +787,8 @@
 				w2.append(c, l);
 				return w2;
 			};
-			mrow.append(box2('images', t('Photos')), box2('clips', t('Clips')));
-			row(t('Takes also'), mrow, info1('media', t('Photos: image files belong here – with folders above only those from these folders; no other binder takes them. Clips: the clips saved with Fundus belong here – no other binder takes them. One or the other.')), 'fundus-bd-media');
+			mrow.append(box2('images', t('Photos and videos')), box2('clips', t('Clips')));
+			row(t('Takes also'), mrow, info1('media', t('Photos and videos: image and video files belong here – with folders above only those from these folders; no other binder takes them. Clips: the clips saved with Fundus belong here – no other binder takes them. One or the other.')), 'fundus-bd-media');
 			// what each rule catches (1.2.7.7) – below, as the count of it all (1.2.7.65)
 			const countRow = el('div', 'fundus-bd-countrow');
 			// what each rule catches among all documents (1.2.7.7): the word that brings too much shows

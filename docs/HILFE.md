@@ -156,7 +156,7 @@ Angelegt werden nur Ordner, für die es Dokumente gibt:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-done-dark.webp"><img src="../img/help/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="55%"></picture>
 
-Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender.
+Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken **Fotos und Videos** nimmt ein Ordner auch deine Aufnahmen auf.
 
 > **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge …** lassen sie sich jederzeit ergänzen.
 

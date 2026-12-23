@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.6 — 2026-12-23
+- Filing: the tick "Photos" in the rules is now "Photos and videos" – binders that take photos take videos too (MOV, MP4 …, also Insta360), in the same tabs. No other binder takes them, and they do not count for the inbox. Filing a folder by hand takes its videos along.
+- Tabs per year or month, and "Years taken": without a date taken in the file, a date in its name goes before the date of the file.
+
 ## 1.3.2.5 — 2026-12-23
 - MiniMark 1.4.4.16 taken into minimark/: a note in which the words of MiniMark’s own mark for shortened data stand as text could not be saved. It can be saved again; if data is really lost, a dialog says so in plain words and offers a copy.
 
