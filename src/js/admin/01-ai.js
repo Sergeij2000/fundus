@@ -89,16 +89,28 @@
 			msg.textContent = text || '';
 			msg.classList.toggle('fundus-ai-bad', !!bad);
 		};
-		const save = async (what) => {
+		let turn = Promise.resolve();   // one setting after the other (1.3.2.2)
+		let left = 0;
+		let late = false;
+		const save = (what) => {
+			left++;
+			turn = turn.then(() => saveNow(what));
+			return turn;
+		};
+		const saveNow = async (what) => {
 			try {
 				S = (await call('ai', what)).settings;
 				if ('provider' in what || 'url' in what || 'key' in what) {
 					lastTest = '';   // another connection: what was found for the last one says nothing about it
 				}
+				late = true;
 				say(t('Saved.'));
-				draw();
 			} catch (e) {
 				say(e.message, true);
+			}
+			if (!--left && late) {
+				late = false;
+				draw();   // when the last one is answered
 			}
 		};
 		const row = (label, input, hint) => {
@@ -124,9 +136,16 @@
 			return p;
 		};
 
+		/** Not while a word is being typed or a button held down – then right after it; the cursor stays in its field. */
+		const typing = window.FundusTyping(box, () => draw());
 		function draw() {
+			if (!typing.ask()) {
+				return;
+			}
+			const cursor = typing.keep();
 			const back = keepScroll(box);
 			drawNow();
+			cursor();
 			back();
 		}
 

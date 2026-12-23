@@ -515,6 +515,14 @@ final class BinderTemplate {
 	}
 
 	/**
+	 * A node's number for the page: made from its key, so it stays the same whatever is renamed or moved (1.3.2.2 –
+	 * before, its place in the alphabetical list: a second change made before the first was answered hit another binder).
+	 */
+	public static function idOf(string $key): int {
+		return 1 + (int)hexdec(substr(md5($key), 0, 12));   // 48 bits: exact in JavaScript too
+	}
+
+	/**
 	 * The admin page's editor (the same as the personal one, 1.2.7.4): the stored nodes in tree order with numbers
 	 * for this answer (id; parent; except as ids), path, depth, star – and base, own, types, max.
 	 */
@@ -542,8 +550,8 @@ final class BinderTemplate {
 		};
 		$walk('', []);
 		$num = [];
-		foreach ($order as $i => $n) {
-			$num[$n['key']] = $i + 1;
+		foreach ($order as $n) {
+			$num[$n['key']] = self::idOf($n['key']);
 		}
 		$out = [];
 		foreach ($order as $n) {

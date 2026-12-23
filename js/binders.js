@@ -223,6 +223,100 @@
 		} };
 	};
 
+	/*
+	 * A box that is drawn anew while somebody works in it (1.3.2.2): an answer that comes while a word is being
+	 * typed or a button is held down waits until that is done; the cursor stays in its field otherwise.
+	 *   ask()   may it be drawn now? If not, redraw() is called as soon as it may
+	 *   keep()  before drawing: → a function that puts the cursor back after it
+	 */
+	window.FundusTyping = function (box, redraw) {
+		const TEXT = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])';
+		let late = false;
+		let down = false;
+		let composing = false;
+		const cur = () => {
+			const a = document.activeElement;
+			return a && a !== box && box.contains(a) ? a : null;
+		};
+		const dirty = () => {
+			const a = cur();
+			return !!a && a.matches(TEXT) && (composing || (a.fdWas !== undefined && a.value !== a.fdWas));
+		};
+		const later = () => setTimeout(() => {
+			if (late && !down && !dirty()) {
+				late = false;
+				redraw();
+			}
+		}, 0);
+		const seen = (e) => {
+			if (e.target.matches && e.target.matches(TEXT)) {
+				e.target.fdWas = e.target.value;
+			}
+		};
+		box.addEventListener('focusin', seen);
+		box.addEventListener('change', (e) => {
+			seen(e);
+			later();
+		});
+		box.addEventListener('focusout', later);
+		box.addEventListener('compositionstart', () => {
+			composing = true;
+		});
+		box.addEventListener('compositionend', () => {
+			composing = false;
+			later();
+		});
+		box.addEventListener('pointerdown', () => {
+			down = true;
+		}, true);
+		['pointerup', 'pointercancel', 'dragend'].forEach((k) => document.addEventListener(k, () => {
+			if (down) {
+				// a touch's click comes a moment after the finger is lifted: the button has to be there still
+				setTimeout(() => {
+					down = false;
+					later();
+				}, 80);
+			}
+		}, true));
+		return {
+			ask() {
+				late = down || dirty();
+				return !late;
+			},
+			keep() {
+				late = false;
+				if (dirty()) {
+					cur().blur();   // a phone keeps the cursor in the field when a button is tapped: the word is saved first
+				}
+				const a = cur();
+				if (!a || !a.matches('input, select, textarea')) {
+					return () => {};
+				}
+				const home = (x) => (x.closest('[data-node]') || { dataset: {} }).dataset.node;
+				const node = home(a);
+				const like = (x) => (a.id ? x.id === a.id : x.tagName === a.tagName && x.classList[0] === a.classList[0]
+					&& x.getAttribute('aria-label') === a.getAttribute('aria-label') && home(x) === node);
+				const at = [...box.querySelectorAll(a.tagName)].filter(like).indexOf(a);
+				const from = a.matches(TEXT) ? a.selectionStart : null;
+				const to = a.matches(TEXT) ? a.selectionEnd : null;
+				return () => {
+					const b = [...box.querySelectorAll(a.tagName)].filter(like)[at];
+					if (!b || cur()) {
+						return;
+					}
+					b.focus({ preventScroll: true });
+					if (from !== null) {
+						try {
+							b.setSelectionRange(from, to);
+						} catch (e) {
+							// a field without a selection
+						}
+					}
+				};
+			},
+		};
+	};
+
 	window.FundusBinderEditor = function (o) {
 		const t = o.t;
 		const treeBox = o.treeBox;
@@ -277,7 +371,6 @@
 		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
 		const infoOpen = new Set();   // the ⓘ explanations shown (1.2.7.65)
 		let multiOpen = '';           // the list of types or exceptions open ("id:types")
-		let focusChip = '';           // a chip field that keeps the cursor after an entry was taken
 		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
 
 		/*
@@ -286,7 +379,7 @@
 		 * after a moment only, so quick answers do not flicker; no input meanwhile.
 		 */
 		let veilT = 0;
-		const veil = (on) => {
+		const veil = (on, text) => {
 			clearTimeout(veilT);
 			if (!on) {
 				treeBox.classList.remove('fundus-bd-busy');
@@ -300,13 +393,48 @@
 				const v = el('div', 'fundus-bd-veil');
 				v.setAttribute('aria-busy', 'true');
 				const sp = el('span', 'fundus-bd-veilbox');
-				sp.append(el('span', 'icon-loading-small fundus-busy-spin'), el('span', '', o.busyText || t('Saving …')));
+				sp.append(el('span', 'icon-loading-small fundus-busy-spin'), el('span', '', text || o.busyText || t('Saving …')));
 				v.appendChild(sp);
 				treeBox.classList.add('fundus-bd-busy');
 				treeBox.appendChild(v);
-			}, 150);
+			}, text ? 0 : 150);
 		};
-		async function change(what, done) {
+		/*
+		 * Changes one after the other, never two at once (1.3.2.2): with a slow server a second one was made from the
+		 * state before the first – and undid it –, and the older answer could be the last one shown. The tree is drawn
+		 * anew when the last of them is answered.
+		 */
+		let tail = Promise.resolve();
+		const inTurn = o.inTurn || ((fn) => {
+			const p = tail.then(fn);
+			tail = p.catch(() => {});
+			return p;
+		});
+		let waiting = 0;   // changes not answered yet
+		let edits = 0;     // how many there were: an older answer is known by it
+		let failed = '';
+		let good = '[]';   // the nodes as the server last gave them
+		const setInfo = (i) => {
+			info = i;
+			good = JSON.stringify(i.nodes || []);
+		};
+		const typing = window.FundusTyping(treeBox, () => draw());
+		/** Drawn anew by an answer: not while a word is being typed or a button held down. */
+		const redraw = () => {
+			if (typing.ask()) {
+				draw();
+			} else if (o.onDraw) {
+				o.onDraw(info);
+			}
+		};
+		function change(what, done) {
+			waiting++;
+			edits++;
+			// the template it belongs to: the one shown now, not the one shown when its turn comes
+			const send = o.template && what.base === undefined ? Object.assign({ base: info.base }, what) : what;
+			return o.local ? run(send, done) : inTurn(() => run(send, done));
+		}
+		async function run(what, done) {
 			treeBox.classList.remove('fundus-bd-dragging');
 			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
 			if (what.op !== 'terms') {
@@ -314,24 +442,39 @@
 			}
 			try {
 				const r = await o.op(what);
-				veil(false);
 				if (what.op === 'reset' || what.op === 'import' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
 					open.clear();   // the numbers belong to the old tree
 				}
-				info = r;
+				if (--waiting && !o.local) {
+					// more to come: what was changed since stays on the page
+					info = Object.assign({}, r, { nodes: info.nodes });
+					good = JSON.stringify(r.nodes || []);
+				} else {
+					setInfo(r);
+				}
 				if (done) {
 					done(r);
 				}
-				draw();
-				msg.textContent = o.doneText !== undefined ? o.doneText : t('Saved');
+				settled();
 				return true;
 			} catch (e) {
-				veil(false);
-				msg.textContent = e.message;
-				draw();
+				failed = e.message;
+				if (!--waiting) {
+					info.nodes = JSON.parse(good);   // as the server has it
+				}
+				settled();
 				return false;
 			}
 		}
+		const settled = () => {
+			if (waiting) {
+				return;
+			}
+			veil(false);
+			redraw();
+			msg.textContent = failed || (o.doneText !== undefined ? o.doneText : t('Saved'));
+			failed = '';
+		};
 
 		/** Nextcloud's folder picker. */
 		const pickFolder = (inp, onPick) => {
@@ -387,7 +530,12 @@
 
 		function rulesOf(n) {
 			const r = n.rules || {};
-			const save = (patch) => change({ op: 'set', id: n.id, rules: Object.assign({}, r, patch) });
+			// kept in the node at once: the next change – before the answer – builds on it (1.3.2.2)
+			n.rules = r;
+			const save = (patch) => {
+				Object.assign(r, patch);
+				return change({ op: 'set', id: n.id, rules: Object.assign({}, r) });
+			};
 			const box = el('div', 'fundus-dr-row fundus-bd-rules fundus-bd-rules2');
 			// the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, the entries as
 			// chips; types and exceptions a list to open; the explanations behind ⓘ; what it catches below
@@ -430,7 +578,7 @@
 					const x = el('button', 'fundus-bd-chipx', '×');
 					x.type = 'button';
 					x.setAttribute('aria-label', t('Remove “{name}”', { name: v }));
-					x.addEventListener('click', () => save({ [k]: (list || []).filter((y) => y !== v) }));
+					x.addEventListener('click', () => save({ [k]: (r[k] || []).filter((y) => y !== v) }));
 					c.appendChild(x);
 					wrap.appendChild(c);
 				});
@@ -445,12 +593,12 @@
 					if (!add.length) {
 						return;
 					}
-					const have = (list || []).map((x) => x.toLowerCase());
+					const now = r[k] || [];   // with what was added since this was drawn
+					const have = now.map((x) => x.toLowerCase());
 					const more = add.filter((x) => !have.includes(x.toLowerCase()));
 					i.value = '';
 					if (more.length) {
-						focusChip = key(k);
-						save({ [k]: (list || []).concat(more) });
+						save({ [k]: now.concat(more) });
 					}
 				};
 				i.addEventListener('keydown', (e) => {
@@ -461,10 +609,6 @@
 				});
 				i.addEventListener('change', take);
 				wrap.appendChild(i);
-				if (focusChip === key(k)) {
-					focusChip = '';
-					setTimeout(() => i.focus(), 0);
-				}
 				wrap.addEventListener('click', (e) => {
 					if (e.target === wrap) {
 						i.focus();
@@ -476,9 +620,10 @@
 					b.title = t('Choose folder …');
 					b.setAttribute('aria-label', t('Choose folder …'));
 					b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
-					const fake = { value: (list || []).join('; ') };
+					const fake = { value: '' };
 					b.addEventListener('click', (ev) => {
 						ev.preventDefault();
+						fake.value = (r[k] || []).join('; ');
 						pickFolder(fake, (v) => save({ [k]: split(v) }));
 					});
 					wrap.appendChild(b);
@@ -514,7 +659,10 @@
 						c.type = 'checkbox';
 						c.id = id;
 						c.checked = chosen.includes(x.id);
-						c.addEventListener('change', () => onSave(all.filter((y) => y.id === x.id ? c.checked : chosen.includes(y.id)).map((y) => y.id)));
+						c.addEventListener('change', () => {
+							const on = new Set([...l.querySelectorAll('input:checked')].map((y) => y.id));
+							onSave(all.filter((y) => on.has(idp + k + '-' + n.id + '-' + y.id)).map((y) => y.id));
+						});
 						const lab = el('label', '', x.name);
 						lab.htmlFor = id;
 						const w2 = el('span', 'fundus-bd-check');
@@ -601,7 +749,10 @@
 					sel.appendChild(op);
 				});
 				sel.value = n.star || '';
-				sel.addEventListener('change', () => change({ op: 'set', id: n.id, star: sel.value }));
+				sel.addEventListener('change', () => {
+					n.star = sel.value;
+					change({ op: 'set', id: n.id, star: sel.value });
+				});
 				sel.setAttribute('aria-label', t('Tabs from the user’s documents (✱)'));
 				row(t('✱ Tabs'), sel, info1('star', t('Tabs from the user’s documents (✱)')));
 			}
@@ -642,7 +793,7 @@
 					tp.append(sp, el('span', '', t('Counting …')));
 					o.terms(n).then((list) => {
 						termsOf[n.id] = { key, list: list || [] };
-						draw();
+						redraw();
 					}).catch(() => {
 						tp.textContent = '';
 					});
@@ -772,6 +923,7 @@
 
 		function nodeEl(n) {
 			const item = el('div', 'fundus-bd-node fundus-bd-d' + n.depth);
+			item.dataset.node = n.id;
 			const line = el('div', 'fundus-bd-line');
 			const head = el('div', 'fundus-bd-head');
 			const acts = el('div', 'fundus-bd-acts');
@@ -843,6 +995,7 @@
 			name.addEventListener('change', () => {
 				const v = name.value.trim();
 				if (v && v !== n.name) {
+					n.name = v;
 					change({ op: 'set', id: n.id, name: v });
 				} else {
 					name.value = n.name;
@@ -997,6 +1150,7 @@
 			if (focusAfter) {
 				reveal(focusAfter);   // a new or moved node: shown
 			}
+			const cursor = typing.keep();
 			const back = keepScroll(treeBox);
 			treeBox.textContent = '';
 			const kids = {};
@@ -1067,6 +1221,7 @@
 			if (o.onDraw) {
 				o.onDraw(info);
 			}
+			cursor();
 			back();
 			// the button pressed is drawn anew: the focus back on it, without scrolling (Safari scrolled to the focus)
 			if (refocus) {
@@ -1105,7 +1260,7 @@
 			if (!info.pending || !o.reload) {
 				return;
 			}
-			const run = ++pendingRun;
+			const mine = ++pendingRun;
 			// a line of its own below the message: what the change said stays
 			let pl = treeBox.parentElement && treeBox.parentElement.querySelector(':scope > .fundus-bd-pending');
 			if (!pl) {
@@ -1122,31 +1277,46 @@
 			};
 			say(info);
 			// asked again and again: the answer may be the last result while another request still works it out
-			const ask = () => o.reload().then((i) => {
-				if (run !== pendingRun) {
+			const ask = (at) => o.reload().then((i) => {
+				if (mine !== pendingRun) {
+					return;
+				}
+				if (at !== edits || waiting) {
+					setTimeout(() => ask(edits), waiting ? 500 : 0);   // changed meanwhile: this answer is older than the tree
 					return;
 				}
 				if (i && i.pending) {
 					say(i);
-					setTimeout(ask, 3000);
+					setTimeout(() => ask(edits), 3000);
 					return;
 				}
 				pl.remove();
-				info = i;
-				draw();
+				setInfo(i);
+				redraw();
 			}).catch((e) => {
-				if (run === pendingRun) {
+				if (mine === pendingRun) {
 					pl.classList.remove('fundus-busy');
 					pl.textContent = e.message;
 				}
 			});
-			ask();
+			ask(edits);
 		};
 		return {
 			set(i) {
-				info = i;
-				draw();
+				const other = i.base !== info.base;
+				setInfo(i);
+				if (other) {
+					open.clear();
+					draw();
+				} else {
+					redraw();
+				}
 				afterPending();
+			},
+			/** Another tree is on its way: this one greyed and not to be worked in. */
+			loading(on) {
+				treeBox.inert = !!on;
+				veil(!!on, t('Loading …'));
 			},
 			change: (what, done) => change(what, done).then((ok) => {
 				afterPending();

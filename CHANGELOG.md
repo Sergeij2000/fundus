@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.2 — 2026-12-23
+- Changes made one right after the other are saved one after the other: with a slow server a change could go into another template (administration, after switching the template), into another binder (template tree) or be lost (tags in the properties, words of a rule).
+- A word being typed is no longer cut off, and the cursor stays, when the answer to the change before arrives (filing, templates, properties, AI settings); a button pressed at that moment works.
+- Of several templates chosen quickly the last one is shown; while a template loads, its tree is greyed.
+
 ## 1.3.2.1 — 2026-12-23
 - Going back in the filing (“←”) shows the binder or the ordinary list at once where you left it. Before, it stood at the top for a moment and then jumped.
 - Fundus page: the count above the list is also brought up to date when only the number of entries changed.

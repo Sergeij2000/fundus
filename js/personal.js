@@ -1210,10 +1210,17 @@
 				types: info.types, max: info.max || 5,
 			});
 			const send = () => d.nodes.map((n) => ({ key: n.key, parent: n.parent, name: n.name, rules: n.rules }));
+			let evalNo = 0;
+			let evalGot = 0;
 			async function evaluate(learn) {
 				const o = d.open;
+				const no = ++evalNo;
 				const r = await call('POST', '/draft', { op: 'eval', draft: send(), moves: d.moves, want: o ? o.key : '', loose: !!(o && o.loose), q: d.q,
 					offset: 0, learn: learn || '' });
+				if (no < evalGot) {
+					return view();   // a newer count is here already
+				}
+				evalGot = no;
 				d.counts = r.counts || {};
 				d.loose = r.loose || {};
 				d.docs = r.docs || null;
@@ -1610,6 +1617,7 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
+				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),
 				doneText: '',
 				noConfirm: true,

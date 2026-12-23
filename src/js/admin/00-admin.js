@@ -498,7 +498,7 @@
 		const baseInfo = document.getElementById('fundus-bt-baseinfo');
 		const own = document.getElementById('fundus-bt-own');
 		const call = async (body) => {
-			const r = await post('bindertemplate', Object.assign({ base: info ? info.base : '' }, body));
+			const r = await post('bindertemplate', Object.assign({ base: aim() }, body));
 			const back = await r.json().catch(() => ({}));
 			if (!r.ok) {
 				throw new Error(back.error || t('Could not be saved.'));
@@ -506,15 +506,44 @@
 			return back;
 		};
 		let info = null;
+		/*
+		 * Everything of this section one after the other (1.3.2.2): changes and templates being fetched. Side by side,
+		 * a late answer brought back the template left meanwhile – its name above, the other one's binders below –, and
+		 * the next change went into the wrong one.
+		 */
+		let want = '';      // the template chosen and still on its way
+		let going = 0;      // how many wait or are under way
+		let offers = 0;     // of them: changes of the list of templates
+		let tail = Promise.resolve();
+		const aim = () => want || (info ? info.base : '');
+		const inTurn = (fn) => {
+			going++;
+			const p = tail.then(fn).finally(() => {
+				if (!--going && info) {
+					head(info);   // the switches as the server has them, now that nothing more is under way
+				}
+			});
+			tail = p.catch(() => {});
+			return p;
+		};
+		/** A change of one value outside the tree: kept in what is on the page when the answer comes. */
+		const put = (body, keys) => {
+			const b = Object.assign({ base: aim() }, body);
+			return inTurn(async () => {
+				const r = await call(b);
+				keys.forEach((k) => {
+					info[k] = r[k];
+				});
+			});
+		};
 		const howBox = document.getElementById('fundus-bt-how');
 		const doubt = document.getElementById('fundus-bt-doubt');
 		const howSave = async (body) => {
 			msgHow.textContent = t('Saving …');
 			try {
-				head(Object.assign(info, { how: (await call(Object.assign({ op: 'how' }, body))).how }));
+				await put(Object.assign({ op: 'how' }, body), ['how']);
 				msgHow.textContent = t('Saved – every user’s filing is worked out anew.');
 			} catch (e) {
-				head(info);   // back as it was
 				msgHow.textContent = e.message;
 			}
 		};
@@ -535,10 +564,9 @@
 			onChange: async (folders) => {
 				msgHow.textContent = t('Saving …');
 				try {
-					head(Object.assign(info, { never: (await call({ op: 'never', folders })).never }));
+					await put({ op: 'never', folders }, ['never']);
 					msgHow.textContent = t('Saved – every user’s filing is worked out anew.');
 				} catch (e) {
-					head(info);
 					msgHow.textContent = e.message;
 				}
 			},
@@ -548,30 +576,34 @@
 		}
 		// info is the tree's own object: a change put into it (how, never, preset) also holds when the tree draws itself anew
 		const head = (i) => {
+			if (offers && info) {
+				i.templates = info.templates;   // ticks still on their way stay
+				i.preset = info.preset;
+			}
 			info = i;
-			window.FundusTemplateBase = i.base;   // for the export and the AI's part of the page
+			window.FundusTemplateBase = aim();   // for the export and the AI's part of the page
 			window.FundusTemplates = i.templates || [];
 			const me = window.FundusTemplates.find((x) => x.id === i.base) || { own: false, on: true, name: '' };
-			fillBases(i.base);
+			fillBases(aim());
 			drawList();
 			original.hidden = me.own;
 			renameBtn.hidden = !me.own;
 			removeBtn.hidden = !me.own;
-			original.disabled = !i.custom;
+			original.disabled = !i.custom || !!want;
 			original.title = i.custom ? '' : t('This is the original.');
 			const when = metaLine(i.meta, t, false);
 			baseInfo.textContent = me.own ? t('Own template') + (when ? ' · ' + when : '') : i.custom ? t('Changed by you') + (when ? ' · ' + when : '') : t('Original of Fundus');
 			// how the words are looked for (1.2.7.32)
-			if (i.how && howBox) {
+			if (i.how && howBox && (!going || howBox.hidden)) {
 				howBox.hidden = false;
 				document.getElementById('fundus-bt-where-' + (i.how.where === 'all' ? 'all' : 'head')).checked = true;
 				doubt.checked = !!i.how.doubt;
 				doubt.disabled = i.how.where === 'all';   // only for words in the head
 			}
-			if (never) {
+			if (never && !going) {
 				never.set(i.never || []);
 			}
-			if (document.activeElement !== own) {
+			if (document.activeElement !== own && !going) {
 				own.value = (i.own || []).join('; ');
 			}
 		};
@@ -580,20 +612,60 @@
 			treeBox: document.getElementById('fundus-bt-tree'),
 			msg,
 			op: (what) => call(what),
+			inTurn,
 			stars: true,
 			template: true,
 			empty: t('No binders in this template.'),
 			onDraw: head,
 			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
 		});
-		/** The template fetched and drawn: the one on the page, or the one named. */
-		const load = async (base) => {
-			const b = base || (info ? info.base : '');
+		const fetchOne = async (b) => {
 			const r = await post('bindertemplate' + (b ? '?base=' + b : ''), null);
 			if (!r.ok) {
 				throw new Error(String(r.status));
 			}
-			editor.set(await r.json());
+			return r.json();
+		};
+		/** The template on the page fetched anew. */
+		const load = () => inTurn(async () => {
+			if (!want) {   // else another one is on its way anyway
+				editor.set(await fetchOne(aim()));
+			}
+		});
+		const doing = [baseSel.parentElement.nextElementSibling, document.getElementById('fundus-bt-add').parentElement];
+		const wait = (on) => {
+			editor.loading(on);
+			doing.forEach((x) => {
+				x.inert = on;
+			});
+		};
+		/** Another template: greyed until it is there; of several chosen in a row only the last one counts. */
+		const go = async (base) => {
+			want = base;
+			window.FundusTemplateBase = base;
+			wait(true);
+			try {
+				return await inTurn(async () => {
+					if (want !== base) {
+						return false;
+					}
+					const i = await fetchOne(base);
+					if (want !== base) {
+						return false;
+					}
+					want = '';
+					wait(false);
+					editor.set(i);
+					return true;
+				});
+			} catch (e) {
+				if (want === base) {
+					want = '';
+					wait(false);
+					head(info);   // back to the one that is drawn
+				}
+				throw e;
+			}
 		};
 		// the template replaced or changed by the AI's rules or an import (1.2.7.15): drawn anew
 		window.addEventListener('fundus-template-changed', async (e) => {
@@ -601,7 +673,7 @@
 				return;   // from here
 			}
 			try {
-				await load(e.detail && e.detail.base);
+				await (e.detail && e.detail.base ? go(e.detail.base) : load());
 			} catch (x) {
 				// the next change brings it
 			}
@@ -618,10 +690,10 @@
 		baseSel.addEventListener('change', async () => {
 			msg.textContent = '';
 			try {
-				await load(baseSel.value);
-				shown();
+				if (await go(baseSel.value)) {
+					shown();
+				}
 			} catch (e) {
-				head(info);   // back to the one that is drawn
 				msg.textContent = t('Could not be loaded.');
 			}
 		});
@@ -642,12 +714,24 @@
 		const pick = { id: '', q: '', found: null, more: false, seq: 0 };   // the group list that is open
 		const offer = async (x, body) => {
 			Object.assign(x, body.on === undefined ? { groups: body.groups } : { on: body.on });
-			drawList();   // at once; put right by the answer
+			offers++;
+			drawList();   // at once; put right by the last answer
 			msgOffer.textContent = t('Saving …');
+			const ask = { base: aim(), op: 'offer', id: x.id, on: body.on, groups: body.groups && body.groups.map((g) => g.id) };
 			try {
-				const r = await call({ op: 'offer', id: x.id, on: body.on, groups: body.groups && body.groups.map((g) => g.id) });
-				head(Object.assign(info, { templates: r.templates, preset: r.preset }));
-				msgOffer.textContent = t('Saved');
+				await inTurn(async () => {
+					let r;
+					try {
+						r = await call(ask);
+					} finally {
+						offers--;
+					}
+					if (!offers) {
+						info.templates = r.templates;
+						info.preset = r.preset;
+					}
+				});
+				msgOffer.textContent = offers ? t('Saving …') : t('Saved');
 			} catch (e) {
 				msgOffer.textContent = e.message;
 				load().catch(() => {});
@@ -709,6 +793,13 @@
 		/** The two choices: which template is changed – all of them –, and which is chosen beforehand – the offered ones. */
 		function fillBases(base) {
 			const fill = (sel, list, value) => {
+				// the same choices: left alone, a list just opened would shut
+				const same = JSON.stringify(list.map((x) => [x.id, x.name]));
+				if (sel.fdList === same) {
+					sel.value = value;
+					return;
+				}
+				sel.fdList = same;
 				sel.textContent = '';
 				const own = list.filter((x) => x.own);
 				const put = (to, l) => l.forEach((x) => {
@@ -825,7 +916,8 @@
 				cancel: t('Cancel'),
 				verify: async (name) => {
 					try {
-						r = await call({ op: 'new', name, from: document.querySelector('.fundus-ask-pick select').value });
+						const from = document.querySelector('.fundus-ask-pick select').value;
+						r = await inTurn(() => call({ op: 'new', name, from }));
 						return '';
 					} catch (e) {
 						return e.message;
@@ -846,7 +938,7 @@
 				cancel: t('Cancel'),
 				verify: async (name) => {
 					try {
-						r = await call({ op: 'rename', name });
+						r = await inTurn(() => call({ op: 'rename', name }));
 						return '';
 					} catch (e) {
 						return e.message;
@@ -879,17 +971,21 @@
 				}
 			}
 			try {
-				take(await call({ op: 'remove' }), t('“{name}” is deleted.', { name }));
+				take(await inTurn(() => call({ op: 'remove' })), t('“{name}” is deleted.', { name }));
 			} catch (e) {
 				msg.textContent = e.message;
 			}
 		});
 		preset.addEventListener('change', async () => {
 			msgOffer.textContent = t('Saving …');
+			const was = info.preset;
+			const now = preset.value;
+			info.preset = now;
 			try {
-				head(Object.assign(info, { preset: (await call({ op: 'preset', base: preset.value })).preset }));
+				await put({ op: 'preset', base: now }, ['preset']);
 				msgOffer.textContent = t('Saved');
 			} catch (e) {
+				info.preset = was;
 				head(info);
 				msgOffer.textContent = e.message;
 			}
@@ -925,8 +1021,7 @@
 		own.addEventListener('change', async () => {
 			msgHow.textContent = t('Saving …');
 			try {
-				head(Object.assign(info, { own: (await call({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) })).own }));
-				own.value = (info.own || []).join('; ');
+				await put({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }, ['own']);
 				msgHow.textContent = t('Saved');
 			} catch (e) {
 				msgHow.textContent = e.message;
@@ -969,6 +1064,7 @@
 			meta = {};
 		}
 		// when the list was changed last (1.2.7.29): below the heading, folded or not
+		const typing = window.FundusTyping(box, () => {});
 		const showMeta = () => {
 			if (metaEl) {
 				metaEl.textContent = metaLine(meta, t, false);
@@ -979,43 +1075,52 @@
 		const list = (v) => (v || []).join(', ');
 		const split = (v) => String(v || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
 		let timer = 0;
+		let turn = Promise.resolve();   // one after the other (1.3.2.2): a new type without its id yet was sent twice
 		const save = () => {
 			clearTimeout(timer);
-			timer = setTimeout(async () => {
-				msg.textContent = t('Saving …');
-				try {
-					const r = await post('docrules', rules);
-					if (!r.ok) {
-						throw new Error(String(r.status));
-					}
-					const kept = await r.json();
-					meta = kept.meta || meta;
-					showMeta();
-					// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
-					// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
-					let same = true;
-					['types'].forEach((k) => {
-						if ((kept[k] || []).length !== rules[k].length) {
-							same = false;
-							return;
-						}
-						rules[k].forEach((e, i) => {
-							if (!e.id) {
-								e.id = kept[k][i].id;
-							}
-						});
-					});
-					if (!same) {
-						rules = kept;
-						draw();
-					}
-					msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
-					countTypes();
-					window.dispatchEvent(new CustomEvent('fundus-types-changed'));
-				} catch (e) {
-					msg.textContent = t('Could not be saved.');
-				}
+			timer = setTimeout(() => {
+				timer = 0;
+				turn = turn.then(saveNow);
 			}, 400);
+		};
+		const saveNow = async () => {
+			msg.textContent = t('Saving …');
+			try {
+				// the entries themselves: they take their ids; a new row still without a name is not kept – and stays
+				const sent = { types: rules.types.filter((e) => e.id || e.name) };
+				const r = await post('docrules', rules);
+				if (!r.ok) {
+					throw new Error(String(r.status));
+				}
+				const kept = await r.json();
+				meta = kept.meta || meta;
+				showMeta();
+				// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
+				// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
+				let same = true;
+				['types'].forEach((k) => {
+					const named = sent[k];
+					if ((kept[k] || []).length !== named.length) {
+						same = false;
+						return;
+					}
+					named.forEach((e, i) => {
+						if (!e.id) {
+							e.id = kept[k][i].id;
+						}
+					});
+				});
+				// changed again meanwhile, or being typed in: the next answer
+				if (!same && !timer && typing.ask()) {
+					rules = kept;
+					draw();
+				}
+				msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
+				countTypes();
+				window.dispatchEvent(new CustomEvent('fundus-types-changed'));
+			} catch (e) {
+				msg.textContent = t('Could not be saved.');
+			}
 		};
 		/*
 		 * Nextcloud's folder picker (1.2.6.40, Jo: as in the "Collect" dialog) – the folder is added to those

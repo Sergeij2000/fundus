@@ -700,11 +700,26 @@
 			});
 		}
 
+		/** A field as the server has it – unless its own change is still on the way or somebody types in it (1.3.2.2). */
+		const wait = {};
+		function setInput(k, v) {
+			const n = inp[k];
+			const typed = document.activeElement === n && n.value !== n.fdSet;
+			if (!wait[k] && !typed && n.value !== v) {
+				n.value = v;
+			}
+			if (!typed) {
+				n.fdSet = n.value;
+			}
+		}
+
 		function drawInfo() {
 			const i = st.info;
-			fillSelect(sel.doctype, i.types || [], i.doctype, (id) => (DT() ? DT().label(id, tr) : id) || id);
-			inp.sender.value = i.sender || '';
-			inp.subject.value = (i.hand && i.hand.subject) ? (i.subject || '') : '';
+			if (!wait.doctype) {
+				fillSelect(sel.doctype, i.types || [], i.doctype, (id) => (DT() ? DT().label(id, tr) : id) || id);
+			}
+			setInput('sender', i.sender || '');
+			setInput('subject', (i.hand && i.hand.subject) ? (i.subject || '') : '');
 			inp.subject.placeholder = i.subject || i.title || tr('Recognised from the document');
 			senderList.textContent = '';
 			(i.senders || []).slice(0, 300).forEach((s) => {
@@ -744,38 +759,59 @@
 			}
 		}
 
-		async function saveField(field, value) {
+		/*
+		 * One change after the other (1.3.2.2): side by side their answers crossed – an older one put a tag just added
+		 * back out, and the next tag was then saved without it.
+		 */
+		let turn = Promise.resolve();
+		function saveField(field, value) {
 			const h = st.h;
+			wait[field] = (wait[field] || 0) + 1;
 			setStatus(tr('Saving …'));
 			same.hidden = true;
+			turn = turn.then(() => sendField(h, field, value));
+			return turn;
+		}
+
+		async function sendField(h, field, value) {
+			const body = { id: h.fileId, field };
+			if (value === null) {
+				body.reset = 1;
+			} else {
+				body.value = value;
+			}
+			let i = null;
+			let bad = null;
 			try {
-				const body = { id: h.fileId, field };
-				if (value === null) {
-					body.reset = 1;
-				} else {
-					body.value = value;
-				}
-				const i = await o.request('POST', '/api/class', body);
-				if (st.h !== h) {
-					return;
-				}
+				i = await o.request('POST', '/api/class', body);
+			} catch (e) {
+				bad = e;
+			}
+			wait[field]--;
+			if (st.h !== h) {
+				return;
+			}
+			if (i) {
 				st.info = i;
 				adopt(i);
-				drawInfo();
-				st.props = Object.assign({}, st.props || {}, { tags: i.tags || [] });
-				renderChips();
+			}
+			if (st.info) {
+				drawInfo();   // after an error: back to what is stored
+				if (!wait.tags) {
+					st.props = Object.assign({}, st.props || {}, { tags: (st.info.tags || []).slice() });
+					renderChips();
+				}
+			}
+			if (bad) {
+				setStatus(bad.message, true);
+				return;
+			}
+			if (!Object.values(wait).some((n) => n > 0)) {
 				setStatus('✓ ' + tr('Saved'));
-				touched();
-				if (i.same && i.same.n > 0) {
-					askSame(i.same);
-				}
-			} catch (e) {
-				if (st.h === h) {
-					setStatus(e.message, true);
-					if (st.info) {
-						drawInfo();   // back to what is stored
-					}
-				}
+			}
+			touched();
+			if (i.same && i.same.n > 0) {
+				askSame(i.same);
 			}
 		}
 
@@ -819,6 +855,7 @@
 			sel.doctype.appendChild(el('option', '', ''));
 			inp.sender.value = '';
 			inp.subject.value = '';
+			inp.sender.fdSet = inp.subject.fdSet = '';
 			inp.subject.placeholder = '';
 			Object.values(mark).forEach((m) => { m.textContent = ''; });
 			rowOf.sender.hidden = h.type === 'mail' || !!h.mail;
