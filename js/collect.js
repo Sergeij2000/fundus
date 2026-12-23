@@ -5905,6 +5905,12 @@
 		let seq = 0;
 		let longAt = 0;      // when "←" was held last
 		let stale = false;
+		/*
+		 * A place not seen before (1.3.2.3): its documents wait until its tabs are known – else they were pushed down by
+		 * the whole height of the tabs a moment later; at most 2.5 s.
+		 */
+		let ready = Promise.resolve();
+		let isReady = () => {};
 		let prefetched = false;   // the list's count is of the place before (its answer not there yet)
 		// what each node looked like last (1.2.7.13, Jo: it has to appear at once): shown at once, then brought up to date
 		const memo = new Map();
@@ -6048,6 +6054,13 @@
 			const id = h ? h.id : 0;
 			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
 			stale = way !== null;
+			isReady();
+			if (way !== null && !view) {
+				ready = new Promise((res) => {
+					isReady = res;
+					setTimeout(res, 2500);
+				});
+			}
 			const kept = restoreY !== null ? lists.get(placeKey(next)) : null;
 			draw();
 			if (kept && o.putList && o.putList(kept)) {
@@ -6132,6 +6145,7 @@
 			if (way === null || !view) {
 				return;
 			}
+			isReady();
 			const list = el('ul', 'fx-abl-nodes');
 			const card = (icon, name, n, onTap, cls, id) => {
 				const li = el('li');
@@ -6163,6 +6177,8 @@
 		}
 
 		const ctl = {
+			/** Resolves when the cards of this place are there: the host draws its list then. */
+			ready: () => ready,
 			active: () => way !== null,
 			atTop: () => way !== null && way.length === 0,
 			/** The search's extra parameters: the node, and "only what lies in it itself" when nothing is searched. */

@@ -20,7 +20,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.2';
+	const VERSION = '1.3.2.3';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -498,6 +498,9 @@
 			return;
 		}
 		state.failed = false;
+		if (!append && ablCtl) {
+			await ablCtl.ready();   // a binder's tabs and its documents together (1.3.2.3)
+		}
 		if (seq !== state.seq) {
 			return; // a newer search is already under way
 		}

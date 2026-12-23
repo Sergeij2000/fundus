@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.2';
+	const VERSION = '1.3.2.3';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1256,6 +1256,9 @@
 				renderEmpty(tr('Search failed. Please try again.'));
 			}
 			return;
+		}
+		if (!append && st.abl) {
+			await st.abl.ready();   // a binder's tabs and its documents together (1.3.2.3)
 		}
 		if (seq !== st.seq) {
 			return;   // a newer search is under way

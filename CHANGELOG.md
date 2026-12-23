@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.3 — 2026-12-23
+- What is being read stays at its place, also in browsers that do not hold it by themselves (Safari): when the progress card, a hint or the storage warning appears above the list, and when the filing or a template arrives while a lower part of the settings is being read.
+- Filing: the tabs and the documents of a binder not opened before appear together instead of one pushing the other down.
+- Proposals for the filing: choosing another template no longer folds the proposal up and makes the page jump; ticked documents, the chosen target and the list's position stay when something else in the proposal is changed.
+- Administration: the list of groups and the list of failed PDFs stay where they were scrolled. Personal settings: the list of mail accounts is only drawn anew when something changed.
+
 ## 1.3.2.2 — 2026-12-23
 - Changes made one right after the other are saved one after the other: with a slow server a change could go into another template (administration, after switching the template), into another binder (template tree) or be lost (tags in the properties, words of a rule).
 - A word being typed is no longer cut off, and the cursor stays, when the answer to the change before arrives (filing, templates, properties, AI settings); a button pressed at that moment works.

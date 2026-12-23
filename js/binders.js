@@ -229,6 +229,19 @@
 	 *   ask()   may it be drawn now? If not, redraw() is called as soon as it may
 	 *   keep()  before drawing: → a function that puts the cursor back after it
 	 */
+	/** Scrolls what the element lies in – its scrolling box, or the page. */
+	const scrollBy2 = (elx, by) => {
+		if (Math.abs(by) < 1) {
+			return;
+		}
+		for (let e = elx; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+			if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) {
+				e.scrollTop += by;
+				return;
+			}
+		}
+		(document.scrollingElement || document.documentElement).scrollTop += by;
+	};
 	window.FundusTyping = function (box, redraw) {
 		const TEXT = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])';
 		let late = false;
@@ -1152,6 +1165,13 @@
 			}
 			const cursor = typing.keep();
 			const back = keepScroll(treeBox);
+			// lists that scroll by themselves inside the tree (types, documents of the draft) stay where they are (1.3.2.3)
+			const who = (e) => (e.closest('[data-node]') || { dataset: {} }).dataset.node + '/' + e.classList[0];
+			const inner = [...treeBox.querySelectorAll('.fundus-bd-multilist, .fundus-bd-dlist, .fundus-bd-mlist')].filter((e) => e.scrollTop)
+				.map((e) => [who(e), e.scrollTop]);
+			// the row being worked in keeps its place on the screen, also when the order changes above it
+			const at = document.activeElement && treeBox.contains(document.activeElement) ? document.activeElement.closest('[data-node]') : null;
+			const rowTop = at ? at.getBoundingClientRect().top : 0;
 			treeBox.textContent = '';
 			const kids = {};
 			info.nodes.forEach((n) => {
@@ -1223,6 +1243,16 @@
 			}
 			cursor();
 			back();
+			inner.forEach(([k, y]) => {
+				const e = [...treeBox.querySelectorAll('.' + k.split('/')[1])].find((x) => who(x) === k);
+				if (e) {
+					e.scrollTop = y;
+				}
+			});
+			const row = at && !focusAfter ? treeBox.querySelector('[data-node="' + at.dataset.node + '"]') : null;
+			if (row) {
+				scrollBy2(treeBox, row.getBoundingClientRect().top - rowTop);
+			}
 			// the button pressed is drawn anew: the focus back on it, without scrolling (Safari scrolled to the focus)
 			if (refocus) {
 				const fb = treeBox.querySelector('.fundus-bd-fold[data-id="' + refocus + '"]');

@@ -197,6 +197,15 @@
 			if (aside !== undefined) {
 				asideNow = aside;
 			}
+			// asked for every 30 s: the same again – nothing is touched; else the list stays where it was scrolled (1.3.2.3)
+			const now = JSON.stringify([list, asideNow]);
+			if (box.fdShown === now && list.length === failedShown) {
+				failedHead();
+				return;
+			}
+			box.fdShown = now;
+			const oldL = box.querySelector('.fundus-ocr-failed-list');
+			const top = oldL ? oldL.scrollTop : 0;
 			box.textContent = '';
 			failedShown = list.length;
 			if (!list.length) {
@@ -238,6 +247,7 @@
 				ul.append(li);
 			});
 			box.append(h, ul);
+			ul.scrollTop = top;
 			asideRow(box, asideNow);
 			failedHead();
 		};
@@ -827,6 +837,8 @@
 		function drawList() {
 			const had = document.activeElement && listBox.contains(document.activeElement) ? document.activeElement.id : '';
 			const caret = had === 'fundus-tl-q' ? document.activeElement.selectionStart : 0;
+			const oldL = listBox.querySelector('.fundus-tl-groups');
+			const top = oldL ? oldL.scrollTop : 0;   // a tick does not send the groups back to their top (1.3.2.3)
 			listBox.textContent = '';
 			const hd = el('div', 'fundus-tl-row fundus-tl-head');
 			hd.append(el('span', '', t('Offered')), el('span', '', t('Template')), el('span', '', t('For whom')));
@@ -891,6 +903,12 @@
 				listBox.appendChild(row);
 			});
 			fillGroups();
+			if (top) {
+				const newL = listBox.querySelector('.fundus-tl-groups');
+				if (newL) {
+					newL.scrollTop = top;
+				}
+			}
 			const back = had && document.getElementById(had);
 			if (back) {
 				back.focus({ preventScroll: true });

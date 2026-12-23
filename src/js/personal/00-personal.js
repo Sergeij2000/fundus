@@ -743,6 +743,7 @@
 				'user missing': t('Please enter the user name.'), 'password missing': t('Please enter the password.') };
 			return known[s] || t('Could not be saved.') + ' (' + s + ')';
 		};
+		let removed = 0;   // an answer asked for before it does not bring an account back
 		const draw = () => {
 			list.textContent = '';
 			accounts.forEach((a) => {
@@ -792,9 +793,11 @@
 						return;
 					}
 					msg.textContent = t('Removing …');
+					removed++;
 					try {
 						accounts = (await call('accounts/delete', { id: a.id })).accounts;
 						draw();
+						removed++;
 						msg.textContent = t('Removed – its mails are no longer in the index.');
 					} catch (e) {
 						msg.textContent = words(e);
@@ -1005,7 +1008,13 @@
 				return;
 			}
 			try {
-				accounts = (await call('accounts')).accounts;
+				const no = removed;
+				const got = (await call('accounts')).accounts;
+				// nothing new, one just removed meanwhile, or "Really remove?" open: left alone (1.3.2.3)
+				if (no !== removed || JSON.stringify(got) === JSON.stringify(accounts) || list.querySelector('[data-sure]')) {
+					return;
+				}
+				accounts = got;
 				draw();
 			} catch (e) {
 				// next time
@@ -1116,9 +1125,11 @@
 		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
 		 */
 		async function propose() {
+			const another = !!propBox.querySelector('.fundus-bd-draft') && !propBox.hidden;   // another template: the one shown stays, greyed
 			busy(t('Fundus looks through your documents …'));
 			let items;
 			let choice;
+			const from = propBox.getBoundingClientRect().top;
 			try {
 				choice = await call('GET', '/proposal');
 				items = choice.items || [];
@@ -1318,6 +1329,8 @@
 				return Object.assign(await evaluate(), extra);
 			};
 
+			const scrolled = Math.abs(propBox.getBoundingClientRect().top - from) > 2;
+			propBox.style.minHeight = propBox.offsetHeight + 'px';   // no moment in which the page is shorter and jumps (1.3.2.3)
 			propBox.textContent = '';
 			propBox.appendChild(el('h4', '', t('Proposal for your filing')));
 			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now – a tap on it shows them. Ticked is what is taken over; ✱ made from your documents. Rename, add tabs and binders, change rules, move documents that are in the wrong place – nothing is kept before “Take over”.')));
@@ -1402,7 +1415,18 @@
 				});
 				box.appendChild(qi);
 				const list = el('div', 'fundus-bd-dlist');
-				const picked = new Set();
+				// what is ticked and chosen below stays when the tree is drawn anew (1.3.2.3)
+				const mine = n.key + (d.open.loose ? '/loose' : '');
+				if (!d.pick || d.pick.of !== mine) {
+					d.pick = { of: mine, ids: new Set(), to: {} };
+				}
+				const to = d.pick.to;
+				const picked = d.pick.ids;
+				picked.forEach((id) => {
+					if (!d.docs.items.some((x) => x.id === id)) {
+						picked.delete(id);
+					}
+				});
 				const head = el('p', 'fundus-bd-dhead');
 				const all = el('input', 'checkbox');
 				all.type = 'checkbox';
@@ -1436,6 +1460,8 @@
 						row.classList.toggle('fundus-bd-picked', c.checked);
 						bar.hidden = !picked.size;
 					});
+					c.checked = picked.has(doc.id);
+					row.classList.toggle('fundus-bd-picked', c.checked);
 					boxes.push([c, doc.id, row]);
 					const lab = el('label', 'fundus-bd-dlab');
 					lab.htmlFor = c.id;
@@ -1483,7 +1509,7 @@
 				box.appendChild(list);
 				// moving: binder and tab of the draft, or new ones
 				const bar = el('div', 'fundus-bd-mbar');
-				bar.hidden = true;
+				bar.hidden = !picked.size;
 				const tops = ordered().filter(([x, depth]) => depth === 1).map(([x]) => x);
 				const selB = el('select', 'fundus-bd-msel');
 				selB.setAttribute('aria-label', t('Filing binder'));
@@ -1529,7 +1555,21 @@
 						newT.focus();
 					}
 				});
+				// (a binder or tab gone meanwhile: "Choose …" again)
+				const again = (f, v) => {
+					if (v && (f.tagName !== 'SELECT' || [...f.options].some((x) => x.value === v))) {
+						f.value = v;
+					}
+				};
+				again(selB, to.b);
 				fillTabs();
+				again(selT, to.t);
+				again(newB, to.nb);
+				again(newT, to.nt);
+				newB.hidden = selB.value !== '+';
+				newT.hidden = selT.value !== '+';
+				bar.addEventListener('input', () => Object.assign(to, { b: selB.value, t: selT.value, nb: newB.value, nt: newT.value }));
+				bar.addEventListener('change', () => Object.assign(to, { b: selB.value, t: selT.value, nb: newB.value, nt: newT.value }));
 				const go = el('button', 'primary', t('Move here'));
 				go.type = 'button';
 				const out = el('button', '', t('Take out'));
@@ -1572,12 +1612,14 @@
 					tickUp(target);
 					picked.forEach((id) => d.moves.push({ id, from: n.key, to: target }));
 					const moved = picked.size;
+					d.pick = null;
 					await editor.change({ op: 'none', learn: target });
 					dMsg.textContent = t('{n} moved to “{path}”', { n: moved, path: pathOf(target).join(' › ') });
 				});
 				out.addEventListener('click', async () => {
 					picked.forEach((id) => d.moves.push({ id, from: n.key, to: '' }));
 					const moved = picked.size;
+					d.pick = null;
 					await editor.change({ op: 'none' });
 					dMsg.textContent = t('{n} taken out – in the inbox', { n: moved });
 				});
@@ -1677,7 +1719,10 @@
 			goState();
 			editor.set(view());
 			editor.change({ op: 'none' });
-			propBox.scrollIntoView({ block: 'nearest' });
+			propBox.style.minHeight = '';
+			if (!another && !scrolled) {
+				propBox.scrollIntoView({ block: 'nearest' });   // not when somebody has read on elsewhere meanwhile
+			}
 		}
 
 		/*
@@ -1763,13 +1808,26 @@
 		 */
 		const btnIds = ['fundus-bd-add', 'fundus-bd-propose', 'fundus-bd-reset', 'fundus-bd-export', 'fundus-bd-import'];
 		function busy(text) {
+			const shown = !propBox.hidden && !!propBox.querySelector('.fundus-bd-draft');
 			propBox.hidden = false;
-			propBox.textContent = '';
+			if (!shown) {
+				propBox.textContent = '';
+			}
 			const p = el('p', 'fundus-admin-hint fundus-busy');
 			const sp = el('span', 'icon-loading-small fundus-busy-spin');
 			sp.setAttribute('aria-hidden', 'true');
 			p.append(sp, el('span', '', text));
-			propBox.appendChild(p);
+			if (shown) {
+				// a proposal is there: greyed until the next one takes its place – emptied, the page fell together and jumped (1.3.2.3)
+				const v = el('div', 'fundus-bd-veil');
+				p.className = 'fundus-bd-veilbox';
+				v.appendChild(p);
+				propBox.classList.add('fundus-bd-busy');
+				propBox.inert = true;
+				propBox.appendChild(v);
+			} else {
+				propBox.appendChild(p);
+			}
 			btnIds.forEach((id) => {
 				const b = document.getElementById(id);
 				if (b && !b.disabled) {
@@ -1777,11 +1835,14 @@
 					b.dataset.busy = '1';
 				}
 			});
-			if (propBox.scrollIntoView) {
+			if (!shown && propBox.scrollIntoView) {
 				propBox.scrollIntoView({ block: 'nearest' });
 			}
 		}
 		function idle() {
+			propBox.inert = false;
+			propBox.classList.remove('fundus-bd-busy');
+			propBox.querySelectorAll(':scope > .fundus-bd-veil').forEach((v) => v.remove());
 			btnIds.forEach((id) => {
 				const b = document.getElementById(id);
 				if (b && b.dataset.busy) {
