@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.1 — 2026-12-23
+occ fundus:previews --repair: much faster where many pictures are missing – the records go up to 500 at once instead of one by one, for each of which the database waited for the disk. A run that was broken off goes on where it stopped; --from-start begins again.
+
 ## 1.3.1.0 — 2026-12-22
 <!-- sums up -->
 **Fixed**

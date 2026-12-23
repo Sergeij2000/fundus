@@ -22,6 +22,7 @@ use Psr\Container\ContainerInterface;
  */
 class PreviewCheck {
 	public const CHUNK = 1000;
+	public const BATCH = 500;   // records removed at once
 
 	/** The answers of state(): the picture is there, it is gone for sure, or its folder cannot be looked into. */
 	public const THERE = 'there';
@@ -59,13 +60,31 @@ class PreviewCheck {
 		return '';
 	}
 
-	/** How many previews Nextcloud has on record. */
-	public function total(): int {
+	/** How many previews Nextcloud has on record (after this one). */
+	public function total(string $after = '0'): int {
 		$qb = $this->db->getQueryBuilder();
-		$r = $qb->select($qb->func()->count('*', 'n'))->from('previews')->executeQuery();
+		$qb->select($qb->func()->count('*', 'n'))->from('previews');
+		if ($after !== '0') {
+			$qb->where($qb->expr()->gt('id', $qb->createNamedParameter((int)$after, IQueryBuilder::PARAM_INT)));
+		}
+		$r = $qb->executeQuery();
 		$n = (int)$r->fetchOne();
 		$r->closeCursor();
 		return $n;
+	}
+
+	/** Where a repair that was broken off goes on; '0' = from the start. */
+	public function mark(): string {
+		$m = $this->config->getAppValue('fundus', 'previews_at', '0');
+		return ctype_digit($m) ? $m : '0';
+	}
+
+	public function setMark(string $id): void {
+		if ($id === '0') {
+			$this->config->deleteAppValue('fundus', 'previews_at');
+		} else {
+			$this->config->setAppValue('fundus', 'previews_at', $id);
+		}
 	}
 
 	/**
@@ -124,13 +143,43 @@ class PreviewCheck {
 		return $out;
 	}
 
-	/** Removes one record – looked at once more right before: the picture may be there again meanwhile. */
-	public function remove(object $p): bool {
-		if ($this->state($p) !== self::GONE) {
-			return false;
+	/**
+	 * Removes these records – each looked at once more right before: the picture may be there again meanwhile. All in
+	 * one statement (1.3.1.1): one by one the database waited for the disk every time, seconds for each on Jo's server.
+	 * The ids go as numbers: as text a database may compare them as floating point, which cannot tell such long
+	 * numbers apart. → how many went
+	 */
+	public function remove(array $list): int {
+		$ids = $versions = [];
+		foreach ($list as $p) {
+			if ($this->state($p) !== self::GONE) {
+				continue;
+			}
+			$ids[] = (int)$p->getId();
+			$v = (string)$p->getVersionId();
+			if ($v !== '' && $v !== '-1' && $v !== '0') {
+				$versions[] = (int)$v;
+			}
 		}
-		$this->mapper->delete($p);
-		return true;
+		if ($ids === []) {
+			return 0;
+		}
+		$n = 0;
+		$this->db->beginTransaction();
+		try {
+			foreach ([['preview_versions', $versions], ['previews', $ids]] as [$table, $some]) {
+				foreach (array_chunk($some, self::BATCH) as $c) {
+					$qb = $this->db->getQueryBuilder();
+					$gone = $qb->delete($table)->where($qb->expr()->in('id', $qb->createNamedParameter($c, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+					$n += $table === 'previews' ? $gone : 0;
+				}
+			}
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+		return $n;
 	}
 
 	/** Is this record's picture there? Gone only when the folder it belongs in can be read and it is not in it. */

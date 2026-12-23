@@ -13,7 +13,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * occ fundus:previews (1.3.0.3) — counts the previews Nextcloud has on record but whose picture is gone; with
  * --repair it removes those records, so Nextcloud makes the pictures anew when they are shown next. Without
- * --repair nothing is changed. Ctrl+C stops it at any time; what is repaired stays repaired.
+ * --repair nothing is changed. It can be stopped at any time (Ctrl+C, a closed terminal): what is repaired stays
+ * repaired, and the next --repair goes on there (1.3.1.1; --from-start: from the beginning).
  */
 class Previews extends Command {
 	private const SHOWN = 20;   // files named without --list
@@ -27,6 +28,7 @@ class Previews extends Command {
 		$this->setName('fundus:previews')
 			->setDescription('Find previews Nextcloud has on record but whose picture is gone (changes nothing without --repair)')
 			->addOption('repair', null, InputOption::VALUE_NONE, 'Remove the records of missing pictures, so Nextcloud makes them anew')
+			->addOption('from-start', null, InputOption::VALUE_NONE, 'With --repair: begin again, not where the last run was broken off')
 			->addOption('list', null, InputOption::VALUE_NONE, 'Name every file concerned, not only the first ' . self::SHOWN);
 	}
 
@@ -38,8 +40,9 @@ class Previews extends Command {
 		}
 		$repair = (bool)$input->getOption('repair');
 		$all = (bool)$input->getOption('list');
-		$total = $this->check->total();
-		$output->writeln(sprintf('%s previews on record. %s', number_format($total), $repair
+		$start = $repair && !$input->getOption('from-start') ? $this->check->mark() : '0';
+		$total = $this->check->total($start);
+		$output->writeln(sprintf('%s previews %s. %s', number_format($total), $start === '0' ? 'on record' : 'left – going on where the last run was broken off (--from-start: begin again)', $repair
 			? 'Removing the records whose picture is gone – pictures and documents stay as they are.'
 			: 'Only counting – nothing is changed.'));
 		$sum = ['n' => 0, 'there' => 0, 'unsure' => 0, 'gone' => 0, 'kept' => 0, 'removed' => 0];
@@ -48,7 +51,7 @@ class Previews extends Command {
 		$seen = [];
 		$wait = [];
 		$t0 = $said = microtime(true);
-		for ($last = '0'; ; $last = $r['last']) {
+		for ($last = $start; ; $last = $r['last']) {
 			$r = $this->check->next($last);
 			$sum['n'] += $r['n'];
 			$sum['there'] += $r['there'];
@@ -61,6 +64,7 @@ class Previews extends Command {
 			}
 			// not one picture found yet: the folder may be the wrong one or not mounted – then nothing is removed
 			if ($wait !== [] && ($sum['there'] > 0 || !$repair)) {
+				$go = [];
 				foreach ($this->check->files($wait) as $f) {
 					$files++;
 					$sum['gone'] += count($f['gone']);
@@ -75,15 +79,17 @@ class Previews extends Command {
 						}
 					}
 					if ($repair) {
-						foreach ($f['gone'] as $p) {
-							$sum['removed'] += $this->check->remove($p) ? 1 : 0;
-						}
+						array_push($go, ...$f['gone']);
 					}
 				}
+				$sum['removed'] += $this->check->remove($go);
 				$wait = [];
 			}
 			if (microtime(true) - $said >= self::EVERY) {
 				$said = microtime(true);
+				if ($repair && $wait === []) {
+					$this->check->setMark($r['last']);
+				}
 				$left = $sum['n'] > 0 ? ($said - $t0) / $sum['n'] * max(0, $total - $sum['n']) : 0;
 				$output->writeln(sprintf('  … %s of %s (%d %%), files with a missing picture so far: %s, about %s left', number_format($sum['n']), number_format($total),
 					min(100, (int)($sum['n'] / max(1, $total) * 100)), number_format($files), $left >= 90 ? round($left / 60) . ' min' : round($left) . ' s'));
@@ -95,6 +101,9 @@ class Previews extends Command {
 		if ($repair && $wait !== []) {
 			$output->writeln('<error>Not one picture of all previews was found – the data folder may not be mounted. Nothing was changed.</error>');
 			return 1;
+		}
+		if ($repair) {
+			$this->check->setMark('0');
 		}
 		$this->summary($output, $sum, $kinds, $files, $paths - $named, $repair);
 		return 0;
