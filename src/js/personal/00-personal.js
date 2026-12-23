@@ -1085,21 +1085,43 @@
 		};
 		const refOf = (n) => n.path.split(' › ').join('/');
 
+		let lit = null;        // { had: the binders there before, from: since when the others are lit up }
+		/** Again after each redraw – the numbers come a moment later and draw the tree anew. */
+		const light = () => {
+			const ms = lit ? Date.now() - lit.from : 1e9;
+			if (ms > 3500) {
+				lit = null;
+				return [];
+			}
+			const rows = [...treeBox.querySelectorAll('[data-node]')].filter((e) => !lit.had.has(e.dataset.node));
+			rows.forEach((e) => {
+				e.style.setProperty('--fundus-fresh', '-' + ms + 'ms');
+				e.classList.add('fundus-bd-fresh');
+			});
+			return rows;
+		};
+		let ownEdits = 0;      // changes of the own binders on this page
 		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
 			msg,
-			op: (what) => call('POST', '', what),
+			op: (what) => {
+				ownEdits++;
+				return call('POST', '', what);
+			},
 			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
-			empty: t('No filing binders yet. “Proposals …” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
+			empty: t('No filing binders yet. “Proposals” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
 			onDraw: (i) => {
 				info = i;
 				if (i.never && neverDoor.show) {
 					neverDoor.show(i.never, i.neverAll);   // null: the private area is locked
 				}
+				setTimeout(light, 0);
+				const tops = i.nodes.filter((n) => n.depth === 1).length;
+				document.getElementById('fundus-bd-minen').textContent = tops ? ' (' + tops + ')' : '';
 				inboxEl.textContent = '';
 				if (i.nodes.length) {
 					const b = el('button', 'fundus-bd-inboxbtn', t('Inbox: {n} documents without a place', { n: i.inbox || 0 }));
@@ -1113,6 +1135,38 @@
 		const change = editor.change;
 		neverDoor.save = (folders) => editor.change({ op: 'never', folders });
 		const editor2 = editor;
+		/*
+		 * My filing | Proposals (1.3.2.8, Jo): one at a time. A proposal begun stays as it is while looking at the own
+		 * binders – until it is taken over, cancelled or the page is left; one not touched yet is made anew when the own
+		 * binders have changed meanwhile.
+		 */
+		const ownView = document.getElementById('fundus-bd-own-view');
+		const mineBtn = document.getElementById('fundus-bd-mine');
+		const propBtn = document.getElementById('fundus-bd-propose');
+		const topRow = document.querySelector('.fundus-bd-top');
+		let madeAt = 0;        // how many there were when the proposal was made
+		let touched = () => false;   // was the proposal changed by hand?
+		const show2 = (prop, quiet) => {
+			const other = propBox.hidden === prop;
+			if (prop && ownView.offsetHeight && !propBox.querySelector('.fundus-bd-draft')) {
+				propBox.style.minHeight = Math.min(ownView.offsetHeight, window.innerHeight) + 'px';   // the page does not fall together while it is made
+			}
+			propBox.hidden = !prop;
+			ownView.hidden = prop;
+			mineBtn.setAttribute('aria-pressed', String(!prop));
+			propBtn.setAttribute('aria-pressed', String(prop));
+			// the switch in view: what was pressed may have stood far below (reset, "Take over")
+			if (other && !quiet && topRow.getBoundingClientRect().top < 60) {
+				topRow.scrollIntoView({ block: 'start' });
+			}
+		};
+		const closeProposal = () => {
+			propBox.style.minHeight = '';
+			propBox.textContent = '';
+			touched = () => false;
+			show2(false);
+		};
+		mineBtn.addEventListener('click', () => show2(false));
   // the tree below, set anew after the proposal is taken over
 
 		// ------------------------------------------------ the proposal
@@ -1124,22 +1178,26 @@
 		 * the documents (“n in no tab” those only in the binder itself), with what each rule catches; ticked ones
 		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
 		 */
-		async function propose() {
-			const another = !!propBox.querySelector('.fundus-bd-draft') && !propBox.hidden;   // another template: the one shown stays, greyed
+		async function propose(quiet) {
+			show2(true, quiet);
+			msg.textContent = '';   // what was said about the own filing
+			madeAt = ownEdits;
+			propBtn.disabled = false;   // to and fro meanwhile
 			busy(t('Fundus looks through your documents …'));
 			let items;
 			let choice;
-			const from = propBox.getBoundingClientRect().top;
 			try {
 				choice = await call('GET', '/proposal');
 				items = choice.items || [];
 			} catch (e) {
 				idle();
+				propBox.style.minHeight = '';
 				propBox.textContent = e.message;
 				return;
 			}
 			idle();
 			if (choice.templates && !choice.templates.length) {
+				propBox.style.minHeight = '';
 				propBox.textContent = '';
 				propBox.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')));   // withdrawn while the page was open
 				return;
@@ -1209,14 +1267,48 @@
 			};
 			// "Take over" waits greyed while there is nothing to take over (1.2.7.37, Jo: buttons that can do nothing look so)
 			let goBtn = null;
+			// what there is already in "My filing", with nothing new below: one line for all of it (1.3.2.8)
+			let showOld = false;
+			const oldTops = () => d.nodes.filter((n) => !n.parent && n.exists && under(n.key).every((k) => byKey()[k].exists)
+				&& !d.moves.some((m) => under(n.key).includes(m.to)));
+			const oldState = () => {
+				const olds = oldTops();
+				const names = olds.map((n) => n.name).sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
+				oldLine.textContent = '';
+				oldLine.hidden = !olds.length;
+				if (!olds.length) {
+					return;
+				}
+				const first = names.slice(0, 3).join(', ');
+				oldLine.append(el('span', '', olds.length === d.nodes.filter((n) => !n.parent).length ? t('You have all binders of this template already.')
+					: names.length > 4 ? t('You have these already: {list} and {n} more', { list: first, n: names.length - 3 }) : t('You have these already: {list}', { list: first })));
+				const b = el('button', '', showOld ? t('Hide') : t('Show'));
+				b.type = 'button';
+				b.setAttribute('aria-expanded', String(showOld));
+				b.addEventListener('click', () => {
+					showOld = !showOld;
+					editor.set(view());
+				});
+				oldLine.appendChild(b);
+			};
 			const goState = () => {
+				oldState();
 				if (goBtn) {
+					const news = d.nodes.filter((n) => n.on && !n.exists);
+					const b = news.filter((n) => !n.parent).length;
+					const tabs = news.length - b;
+					goBtn.textContent = b === 1 ? t('Take over 1 binder') : b ? t('Take over {n} binders', { n: b })
+						: tabs === 1 ? t('Take over 1 tab') : tabs ? t('Take over {n} tabs', { n: tabs }) : t('Take over');
 					goBtn.disabled = !d.nodes.some((n) => n.on && !n.exists) && !d.moves.length;
-					goBtn.title = goBtn.disabled ? t('Tick at least one binder or tab') : '';
+					goBtn.title = goBtn.disabled ? t('Tick at least one binder or tab') : b && tabs ? t('with {n} tabs', { n: tabs }) : '';
 				}
 			};
+			const shown = () => {
+				const gone = new Set(showOld ? [] : oldTops().flatMap((n) => under(n.key)));
+				return ordered().filter(([n]) => !gone.has(n.key));
+			};
 			const view = () => (setTimeout(goState, 0), {
-				nodes: ordered().map(([n, depth]) => ({ id: nid(n.key), key: n.key, parent: n.parent ? nid(n.parent) : 0, name: n.name, depth,
+				nodes: shown().map(([n, depth]) => ({ id: nid(n.key), key: n.key, parent: n.parent ? nid(n.parent) : 0, name: n.name, depth,
 					path: pathOf(n.key).join(' › '), rules: Object.assign({}, n.rules, { except: (n.rules.except || []).map(nid) }),
 					count: d.counts[n.key] || 0, star: n.star, fixed: n.exists })),
 				types: info.types, max: info.max || 5,
@@ -1329,16 +1421,23 @@
 				return Object.assign(await evaluate(), extra);
 			};
 
-			const scrolled = Math.abs(propBox.getBoundingClientRect().top - from) > 2;
+			// somebody has read on below meanwhile: what he reads stays, the proposal opens above it
+			const was = propBox.getBoundingClientRect();
+			const past = was.top < 0;
 			propBox.style.minHeight = propBox.offsetHeight + 'px';   // no moment in which the page is shorter and jumps (1.3.2.3)
 			propBox.textContent = '';
 			propBox.appendChild(el('h4', '', t('Proposal for your filing')));
 			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now – a tap on it shows them. Ticked is what is taken over; ✱ made from your documents. Rename, add tabs and binders, change rules, move documents that are in the wrong place – nothing is kept before “Take over”.')));
-			propBox.appendChild(chooser(choice, () => JSON.stringify([send(), d.moves, d.nodes.map((n) => n.on)])));
+			const state = () => JSON.stringify([send(), d.moves, d.nodes.map((n) => n.on)]);
+			const begun = state();
+			touched = () => state() !== begun;
+			propBox.appendChild(el('p', 'fundus-bd-nothing', t('Nothing is taken over yet – your filing stays as it is.')));
+			propBox.appendChild(chooser(choice, state));
 			const dBox = el('div', 'fundus-bd-tree fundus-bd-draft');
 			const dMsg = el('p', 'fundus-admin-msg');
 			dMsg.setAttribute('aria-live', 'polite');
-			propBox.append(dBox);
+			const oldLine = el('p', 'fundus-bd-oldline');
+			propBox.append(dBox, oldLine);
 
 			/** The tick in front of each row, “✱”, “already there” and “n in no tab”. */
 			const decorate = (n, head) => {
@@ -1363,15 +1462,23 @@
 					}
 					editor.set(view());
 				});
-				const lab = el('label', 'fundus-bd-onlab');
+				// the label right behind the box: Nextcloud hides the box itself and draws the tick on that label – inside
+				// the label it was not to be seen at all (1.3.2.8)
+				const lab = el('label', '');
 				lab.htmlFor = c.id;
-				lab.appendChild(c);
-				head.insertBefore(lab, head.firstChild);
+				lab.title = t('Take over “{name}”', { name: n.name });
+				const tick = el('span', 'fundus-bd-onlab');
+				tick.append(c, lab);
+				head.insertBefore(tick, head.firstChild);
 				if (n.star) {
 					head.querySelector('.fundus-bd-name').before(el('span', 'fundus-bd-starmark', '✱'));
 				}
 				if (dn.exists) {
-					head.appendChild(el('span', 'fundus-bd-norules', t('already there')));
+					const k = under(n.key).filter((x) => !byKey()[x].exists).length;   // folded they would go unseen
+					head.appendChild(k ? el('span', 'fundus-bd-new', k === 1 ? t('1 new tab') : t('{n} new tabs', { n: k }))
+						: el('span', 'fundus-bd-norules', t('already there')));
+				} else if (!dn.parent || byKey()[dn.parent].exists) {
+					head.appendChild(el('span', 'fundus-bd-new', t('new')));   // the tabs of a new binder need no mark of their own
 				}
 				const cnt = head.querySelector('.fundus-bd-count');
 				cnt.setAttribute('aria-pressed', d.open && d.open.key === n.key && !d.open.loose ? 'true' : 'false');
@@ -1700,8 +1807,7 @@
 				})).ok) {
 					return;
 				}
-				propBox.hidden = true;
-				propBox.textContent = '';
+				closeProposal();
 			});
 			go.addEventListener('click', async () => {
 				const keys = [...new Set(d.nodes.filter((n) => n.on && !n.exists).map((n) => n.key)
@@ -1712,9 +1818,10 @@
 				msg.textContent = t('Saving …');
 				try {
 					const r = await call('POST', '/draft', { op: 'adopt', draft: send(), moves: d.moves, keys });
-					propBox.hidden = true;
-					propBox.textContent = '';
+					const had = new Set(info.nodes.map((n) => String(n.id)));
+					closeProposal();
 					editor2.set(r);
+					fresh(had);
 					msg.textContent = t('{n} filing binders and tabs made', { n: r.n || 0 });
 				} catch (e) {
 					[go, no, addB].forEach((b) => {
@@ -1730,8 +1837,16 @@
 			editor.set(view());
 			editor.change({ op: 'none' });
 			propBox.style.minHeight = '';
-			if (!another && !scrolled) {
-				propBox.scrollIntoView({ block: 'nearest' });   // not when somebody has read on elsewhere meanwhile
+			if (past && !propBox.contains(document.activeElement)) {
+				window.FundusScrollBy(propBox, propBox.getBoundingClientRect().bottom - was.bottom);
+			}
+		}
+		/** The binders just taken over: lit up for a moment, the first of them in view. */
+		function fresh(had) {
+			lit = { had, from: Date.now() };
+			const rows = light();
+			if (rows.length) {
+				rows[0].scrollIntoView({ block: 'nearest' });
 			}
 		}
 
@@ -1818,8 +1933,8 @@
 		 */
 		const btnIds = ['fundus-bd-add', 'fundus-bd-propose', 'fundus-bd-reset', 'fundus-bd-export', 'fundus-bd-import'];
 		function busy(text) {
-			const shown = !propBox.hidden && !!propBox.querySelector('.fundus-bd-draft');
-			propBox.hidden = false;
+			const shown = !!propBox.querySelector('.fundus-bd-draft');
+			show2(true);
 			if (!shown) {
 				propBox.textContent = '';
 			}
@@ -1845,9 +1960,6 @@
 					b.dataset.busy = '1';
 				}
 			});
-			if (!shown && propBox.scrollIntoView) {
-				propBox.scrollIntoView({ block: 'nearest' });
-			}
 		}
 		function idle() {
 			propBox.inert = false;
@@ -1864,7 +1976,13 @@
 		document.getElementById('fundus-bd-add').addEventListener('click', () => change({ op: 'add', parent: 0, name: '' }, (r) => {
 			editor.focusNew(r.id);
 		}));
-		document.getElementById('fundus-bd-propose').addEventListener('click', propose);
+		propBtn.addEventListener('click', () => {
+			if (propBox.querySelector('.fundus-busy, .fundus-bd-veilbox') || (propBox.querySelector('.fundus-bd-draft') && (madeAt === ownEdits || touched()))) {
+				show2(true);   // on its way, or as it was left
+			} else {
+				propose();
+			}
+		});
 		/*
 		 * The structure as a file (1.2.7.55, Jo): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form –
 		 * the administrator can take it as the template, and a template's file can become the user's structure.
@@ -1938,11 +2056,10 @@
 					});
 				} finally {
 					idle();
-					propBox.hidden = true;
-					propBox.textContent = '';
+					closeProposal();
 				}
 				if (ok && got) {
-					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
+					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals” makes them from your documents.', { n: got.stars }) : '');
 				}
 			});
 		}
@@ -1988,8 +2105,7 @@
 					idle();
 				}
 				if (!ok) {
-					propBox.hidden = true;   // the reason stays in the message line
-					propBox.textContent = '';
+					closeProposal();   // the reason stays in the message line
 					return;
 				}
 				msg.textContent = t('Filing reset.');
@@ -1997,8 +2113,7 @@
 				if (pb && !pb.disabled) {
 					propose();
 				} else {
-					propBox.hidden = true;
-					propBox.textContent = '';
+					closeProposal();
 				}
 			});
 		}
@@ -2012,7 +2127,7 @@
 			try {
 				editor.set(await call('GET', ''));
 				msg.classList.remove('fundus-busy');
-				msg.textContent = '';   // the proposal only on "Proposals …" (1.2.7.4: nothing jumps when the page opens)
+				msg.textContent = '';
 				if (location.hash === '#fundus-propose') {
 					// … or when asked for by the hint above the list (1.3.1.6); once – a reload is the ordinary page
 					history.replaceState(history.state, '', location.pathname + location.search + '#fundus-binders');
@@ -2020,7 +2135,9 @@
 					if (h) {
 						h.scrollIntoView({ block: 'start' });
 					}
-					document.getElementById('fundus-bd-propose').click();
+					propBtn.click();
+				} else if (!info.nodes.length && !propBtn.disabled) {
+					propose(true);   // no binders yet: what Fundus proposes at once (1.3.2.8)
 				}
 			} catch (e) {
 				msg.classList.remove('fundus-busy');

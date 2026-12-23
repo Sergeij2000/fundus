@@ -107,9 +107,7 @@ Ab hier richtet jeder Benutzer für sich ein. Sobald Fundus alle Dateien eingele
 
 Ohne den Hinweis geht es so: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad :icon-gear: → **Einstellungen in Nextcloud** dorthin.
 
-![Noch keine Ablageordner](setup-filing-empty 60%)
-
-**Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
+Solange du keine Ablageordner hast, stehen dort gleich die **Vorschläge**, auf blauem Grund. Sie zeigen die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
 
 ![Vorschlag für die Ablage](setup-proposal 60%)
 
@@ -119,17 +117,19 @@ Bei Vorlagen wie **Firma** trägst du auch die eigenen Mailadressen ein. Daran e
 
 ![Die Vorlage Firma mit eigenen Mailadressen](setup-proposal-company 60%)
 
-Ganz unten auf **Übernehmen**:
+Übernommen wird, was einen Haken hat. Ganz unten steht, wie viele Ordner es sind, zum Beispiel **10 Ordner übernehmen**:
 
 ![Übernehmen](setup-proposal-take 60%)
 
-Angelegt werden nur Ordner, für die es Dokumente gibt:
+Haken haben zunächst nur Ordner, für die es Dokumente gibt. Nach dem Übernehmen siehst du **Meine Ablage**, die neuen Ordner leuchten kurz auf:
 
 ![Die fertige Ablage](setup-filing-done 55%)
 
+Oben wechselst du zwischen **Meine Ablage** und **Vorschläge**. Was du an den Vorschlägen geändert hast, bleibt dabei erhalten, bis du sie übernimmst, abbrichst oder die Seite verlässt. Ordner, die du schon hast, fassen die Vorschläge in einer Zeile zusammen, neue sind mit **neu** gekennzeichnet.
+
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken **Fotos und Videos** nimmt ein Ordner auch deine Aufnahmen auf.
 
-> **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge …** lassen sie sich jederzeit ergänzen.
+> **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
 
 ### Schritt 7: Ordner für die Texterkennung wählen {#fh-setup-myocr}
 
@@ -373,7 +373,7 @@ Die Lupe :icon-find: oben sucht nur im geöffneten Dokument. Am Computer geht da
 
 Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
 
-> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge …**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
+> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 

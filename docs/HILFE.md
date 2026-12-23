@@ -136,9 +136,7 @@ Ab hier richtet jeder Benutzer für sich ein. Sobald Fundus alle Dateien eingele
 
 Ohne den Hinweis geht es so: Profilbild → **Einstellungen** → **Fundus** (unter „Persönlich“). In der Fundus-App führt das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → **Einstellungen in Nextcloud** dorthin.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-empty-dark.webp"><img src="../img/help/de-setup-filing-empty-light.webp" alt="Noch keine Ablageordner" width="60%"></picture>
-
-**Vorschläge …** zeigt die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
+Solange du keine Ablageordner hast, stehen dort gleich die **Vorschläge**, auf blauem Grund. Sie zeigen die Ordner der Vorlage. Die Zahl hinter jedem Namen sagt, wie viele deiner Dokumente dort landen würden:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-dark.webp"><img src="../img/help/de-setup-proposal-light.webp" alt="Vorschlag für die Ablage" width="60%"></picture>
 
@@ -148,17 +146,19 @@ Bei Vorlagen wie **Firma** trägst du auch die eigenen Mailadressen ein. Daran e
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-company-dark.webp"><img src="../img/help/de-setup-proposal-company-light.webp" alt="Die Vorlage Firma mit eigenen Mailadressen" width="60%"></picture>
 
-Ganz unten auf **Übernehmen**:
+Übernommen wird, was einen Haken hat. Ganz unten steht, wie viele Ordner es sind, zum Beispiel **10 Ordner übernehmen**:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-proposal-take-dark.webp"><img src="../img/help/de-setup-proposal-take-light.webp" alt="Übernehmen" width="60%"></picture>
 
-Angelegt werden nur Ordner, für die es Dokumente gibt:
+Haken haben zunächst nur Ordner, für die es Dokumente gibt. Nach dem Übernehmen siehst du **Meine Ablage**, die neuen Ordner leuchten kurz auf:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-filing-done-dark.webp"><img src="../img/help/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="55%"></picture>
 
+Oben wechselst du zwischen **Meine Ablage** und **Vorschläge**. Was du an den Vorschlägen geändert hast, bleibt dabei erhalten, bis du sie übernimmst, abbrichst oder die Seite verlässt. Ordner, die du schon hast, fassen die Vorschläge in einer Zeile zusammen, neue sind mit **neu** gekennzeichnet.
+
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken **Fotos und Videos** nimmt ein Ordner auch deine Aufnahmen auf.
 
-> **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge …** lassen sie sich jederzeit ergänzen.
+> **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
 
 <a id="fh-setup-myocr"></a>
 
@@ -424,7 +424,7 @@ Die Lupe <img src="icons/find.svg" alt="find" width="18" align="center"> oben su
 
 Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verschoben wird dabei nichts: Die Dateien bleiben in ihren Nextcloud-Ordnern.
 
-> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge …**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
+> **Noch keine Ablage?** Ablageordner legst du einmal an, am schnellsten mit den Vorschlägen von Fundus. Ein Hinweis über der Trefferliste führt dorthin, sonst findest du sie in den persönlichen Einstellungen unter **Vorschläge**. Wie das geht, steht unter [Die eigenen Ablageordner anlegen](#fh-setup-filing). Solange es keine gibt, fehlt der Knopf **Ablage ›**.
 
 **Ablage ›** über der Liste öffnet sie. Die Zahl sagt, wie viele Dokumente in einem Ablageordner liegen:
 

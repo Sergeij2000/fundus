@@ -243,6 +243,7 @@
 		}
 		(document.scrollingElement || document.documentElement).scrollTop += by;
 	};
+	window.FundusScrollBy = scrollBy2;
 	window.FundusTyping = function (box, redraw) {
 		const TEXT = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])';
 		let late = false;

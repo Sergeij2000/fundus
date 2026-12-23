@@ -107,9 +107,7 @@ From here on every user sets up their own. Once Fundus has read all files and th
 
 Without the hint: profile picture → **Settings** → **Fundus** (under “Personal”). In the Fundus app, the gear :icon-gear: → **Settings in Nextcloud** takes you there.
 
-![No filing binders yet](setup-filing-empty 60%)
-
-**Proposals …** shows the binders of the template. The number behind each name tells how many of your documents would go there:
+As long as you have no filing binders, the **Proposals** are open right away, on a blue ground. They show the binders of the template. The number behind each name tells how many of your documents would go there:
 
 ![Proposal for the filing](setup-proposal 60%)
 
@@ -119,17 +117,19 @@ With templates like **Company**, you also enter your own mail addresses. They te
 
 ![The template Company with its own mail addresses](setup-proposal-company 60%)
 
-At the very bottom, click **Take over**:
+What is ticked is taken over. The button at the very bottom tells how many binders that is, for example **Take over 10 binders**:
 
 ![Take over](setup-proposal-take 60%)
 
-Fundus only creates binders it has documents for:
+At first only binders with documents are ticked. After taking over you see **My filing**, and the new binders light up for a moment:
 
 ![The finished filing](setup-filing-done 55%)
 
+At the top you switch between **My filing** and **Proposals**. What you changed in the proposals stays until you take them over, cancel or leave the page. Binders you already have are gathered in one line of the proposals; new ones are marked **new**.
+
 Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
 
-> **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals …**.
+> **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals**.
 
 ### Step 7: Choose folders for text recognition {#fh-setup-myocr}
 
@@ -373,7 +373,7 @@ The magnifier :icon-find: at the top searches only the open document. On a compu
 
 The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.
 
-> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals …**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing.
+> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing.
 
 **Filing ›** above the list opens it. The number tells how many documents are in a binder:
 

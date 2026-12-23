@@ -98,7 +98,6 @@ const LIST = [0, 0, 512, 860];
 		await step('offer', async () => { await app(); await listTop(); await away(); await shot('setup-offer', [0, 0, 512, 226]); });
 		await step('mail', async () => {
 			await go('/settings/user/fundus'); await p.fill('#fundus-my-folders', '/Scans'); await p.press('#fundus-my-folders', 'Tab'); await wait(1200);
-			await shot('setup-filing-empty', '#fundus-g-filing', 10);
 			await p.click('#fundus-mail-add'); await wait(900); await p.locator('#fundus-mail-add, #fundus-mail-label').first().scrollIntoViewIfNeeded();
 			await p.fill('#fundus-mail-label', lang === 'de' ? 'Privat' : 'Private'); await p.fill('#fundus-mail-host', 'imap.example.com'); await p.fill('#fundus-mail-user', 'anna@example.com'); await p.evaluate(() => document.activeElement.blur());
 			await p.setViewportSize({ width: 1280, height: 1400 }); await toTop('#fundus-mail'); await shot('setup-mail', '#fundus-mail', 14);
@@ -124,11 +123,11 @@ c=sqlite3.connect('${DB}',timeout=20); t=int(time.time())-86400*320
 c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-directory')); c.commit()"`);
 		});
 		await step('proposal', async () => {
-			await go('/settings/user/fundus'); await p.click('#fundus-bd-propose'); await wait(4500); await p.evaluate(() => { document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await wait(400); await shot('setup-proposal', [340, 52, 920, 587]);
+			await go('/settings/user/fundus'); await p.click('#fundus-bd-propose'); await wait(4500); await p.evaluate(() => { document.querySelector('.fundus-bd-top').scrollIntoView(); }); await wait(400); await shot('setup-proposal', [340, 52, 920, 587]);
 			// the other template, with an address of its own; then back
-			await p.selectOption('#fundus-bd-base', 'company'); await p.waitForSelector('#fundus-bd-own'); await wait(2500); await p.fill('#fundus-bd-own', 'info@beispiel-firma.de'); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('#fundus-bd-proposal').scrollIntoView(); scrollBy(0, -70); }); await shot('setup-proposal-company', [340, 52, 920, 420]);
+			await p.selectOption('#fundus-bd-base', 'company'); await p.waitForSelector('#fundus-bd-own'); await wait(2500); await p.fill('#fundus-bd-own', 'info@beispiel-firma.de'); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.evaluate(() => { document.activeElement.blur(); document.querySelector('.fundus-bd-top').scrollIntoView(); }); await shot('setup-proposal-company', [340, 52, 920, 420]);
 			await p.fill('#fundus-bd-own', ''); await p.press('#fundus-bd-own', 'Tab'); await wait(4000); await p.selectOption('#fundus-bd-base', 'private'); await wait(4000);
-			const take = p.locator('#fundus-bd-proposal button', { hasText: new RegExp('^\\s*' + rx(T('Übernehmen'))) }).first(); await take.evaluate((x) => x.scrollIntoView({ block: 'center' })); await wait(500); const r = await take.boundingBox(); await shot('setup-proposal-take', [340, r.y - 190, 920, 250]);
+			const take = p.locator('#fundus-bd-proposal button', { hasText: /übernehmen|Take over/ }).first(); await take.evaluate((x) => x.scrollIntoView({ block: 'center' })); await wait(500); const r = await take.boundingBox(); await shot('setup-proposal-take', [340, r.y - 190, 920, 250]);
 			await take.click(); await wait(4000); await go('/settings/user/fundus'); await shot('setup-filing-done', '#fundus-g-filing', 10, 700);
 			await p.setViewportSize({ width: 1280, height: 1150 }); await go('/settings/admin/fundus'); await toTop('#fundus-g-service'); await shot('setup-services', '#fundus-g-service', 10);
 		});

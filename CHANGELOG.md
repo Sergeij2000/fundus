@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.8 — 2026-12-23
+- Personal settings, filing: a switch "My filing | Proposals" at the top shows one of the two at a time; the proposals have a blue ground of their own. What is new is marked, binders you already have are gathered in one line, the button tells how many binders it takes over. A proposal you have begun stays while you look at your own filing. After taking over, the new binders light up for a moment.
+- Fixed: in Nextcloud the ticks in front of the proposed binders were not to be seen.
+- Help: section on the filing binders and its pictures renewed.
+
 ## 1.3.2.7 — 2026-12-23
 - Settings: a button that has opened something below it is marked in gold – "Rules", "⇄", the number with its documents, "in no tab", the ⓘ signs; an open choice gets a gold frame. The same everywhere on both settings pages, light and dark.
 

@@ -219,7 +219,7 @@ body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { colo
 .fundus-bd-check { display: inline-flex; align-items: center; }
 .fundus-bd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fundus-bd-inbox { margin-left: auto; }
-.fundus-bd-proposal { border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px); padding: 8px 14px; margin: 8px 0 12px; max-width: 900px; }
+.fundus-bd-proposal { background: var(--fundus-prop-bg); border: 1px solid var(--fundus-prop-line); border-radius: var(--border-radius-large, 10px); padding: 8px 14px; margin: 8px 0 12px; max-width: 900px; }
 .fundus-bd-proposal[hidden] { display: none; }
 .fundus-bd-proposal h4 { margin: 4px 0; font-weight: 600; }
 .fundus-bd-plist { display: flex; flex-direction: column; }
@@ -276,6 +276,7 @@ body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part, #fundus-docrules
 .fundus-bd-draft { margin: 6px 0; }
 .fundus-bd-onlab { display: inline-flex; align-items: center; min-width: 28px; min-height: 34px; cursor: pointer; }
 .fundus-bd-onlab input { margin: 0 !important; }
+.fundus-bd-onlab label { display: inline-flex; align-items: center; min-height: 34px; cursor: pointer; }
 .fundus-bd-starmark { color: var(--color-text-maxcontrast); }
 .fundus-bd-loose { font-size: .9em; }
 .fundus-bd-docs { margin: 6px 0 10px 36px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px);
@@ -520,7 +521,7 @@ body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="butto
 	border: 2px solid var(--color-border-maxcontrast, #949494); border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); cursor: text; }
 .fundus-bd-chipbox:focus-within { border-color: var(--color-main-text, #222); }
 #fundus-admin .fundus-bd-chipbox input.fundus-bd-chipin { flex: 1 1 120px; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
-.fundus-bd-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px; border-radius: 999px; background: #efe6c8; color: #5a4a12; font-size: .92em; line-height: 1.6; }
+.fundus-bd-chip { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px; border-radius: 999px; background: #efe6c8; color: #5a4a12; font-size: .92em; line-height: 1.6; }
 .fundus-bd-chip-senders { background: #e3ecf5; color: #1f4a72; }
 .fundus-bd-chip-folders { background: #e6efe0; color: #2f5a1e; }
 .fundus-bd-multibtn .fundus-bd-chip { padding-right: 9px; }
@@ -608,3 +609,33 @@ body[data-themes*="light"] #fundus-admin { --fundus-open-bg: #7e6a21; --fundus-o
 	background: var(--fundus-open-bg) !important; border-color: var(--fundus-open-bg) !important; color: var(--fundus-open-ink) !important; }
 #fundus-admin#fundus-admin button[aria-expanded="true"]:is(.fundus-hint-i, .fundus-bd-info) { border-radius: 50% !important; }
 #fundus-admin#fundus-admin button.fundus-bd-multibtn[aria-expanded="true"] { border-color: var(--fundus-open-bg) !important; box-shadow: 0 0 0 1px var(--fundus-open-bg) !important; }
+
+/* My filing | Proposals (1.3.2.8, Jo): a switch, one view at a time; the proposals on a blue ground of their own */
+#fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-prop-line: #9db8d2; --fundus-prop-ink: #3f566b; --fundus-prop-tag: #cfe0f0; --fundus-prop-tagink: #173a57; --fundus-prop-hover: #dde8f3; --fundus-fresh-bg: #cfe6c4; }
+@media (prefers-color-scheme: dark) { #fundus-admin { --fundus-prop-bg: #1f2d3a; --fundus-prop-line: #4a657f; --fundus-prop-ink: #b7cbdd; --fundus-prop-tag: #35516b; --fundus-prop-tagink: #e3eef8; --fundus-prop-hover: #273849; --fundus-fresh-bg: #35502b; } }
+body[data-themes*="dark"] #fundus-admin { --fundus-prop-bg: #1f2d3a; --fundus-prop-line: #4a657f; --fundus-prop-ink: #b7cbdd; --fundus-prop-tag: #35516b; --fundus-prop-tagink: #e3eef8; --fundus-prop-hover: #273849; --fundus-fresh-bg: #35502b; }
+body[data-themes*="light"] #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-prop-line: #9db8d2; --fundus-prop-ink: #3f566b; --fundus-prop-tag: #cfe0f0; --fundus-prop-tagink: #173a57; --fundus-prop-hover: #dde8f3; --fundus-fresh-bg: #cfe6c4; }
+.fundus-bd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; max-width: 900px; scroll-margin-top: 70px; }
+#fundus-admin#fundus-admin .fundus-bd-top > h3 { flex: 1 1 auto; margin: 0; }
+.fundus-bd-top > .fundus-admin-hint { order: 3; flex: 1 0 100%; }
+.fundus-seg { display: inline-flex; flex: none; }
+#fundus-admin#fundus-admin .fundus-seg > button { margin: 0; min-height: 38px; padding: 4px 16px; border-radius: 0 !important; }
+#fundus-admin#fundus-admin .fundus-seg > button:first-child { border-radius: 9px 0 0 9px !important; }
+#fundus-admin#fundus-admin .fundus-seg > button:last-child { border-radius: 0 9px 9px 0 !important; border-left-width: 0 !important; }
+#fundus-admin#fundus-admin .fundus-seg > button[aria-pressed="true"] { background: var(--fundus-open-bg) !important; border-color: var(--fundus-open-bg) !important; color: var(--fundus-open-ink) !important; }
+@media (max-width: 640px) { .fundus-seg { flex: 1 0 100%; } .fundus-seg > button { flex: 1 1 50%; } }
+#fundus-bd-own-view[hidden] { display: none; }
+.fundus-bd-proposal, #fundus-bd-own-view { animation: fundus-bd-in .22s ease-out; }
+@keyframes fundus-bd-in { from { opacity: 0; } }
+.fundus-bd-proposal .fundus-bd-nothing { margin: 2px 0 8px; color: var(--fundus-prop-ink); }
+#fundus-admin#fundus-admin .fundus-bd-proposal .fundus-bd-node { border-top-color: var(--fundus-prop-line); }
+@media (hover: hover) { #fundus-admin#fundus-admin .fundus-bd-proposal .fundus-bd-line:hover { background: var(--fundus-prop-hover); } }
+#fundus-admin .fundus-bd-proposal :is(.fundus-bd-folded, .fundus-bd-norules, .fundus-admin-hint) { color: var(--fundus-prop-ink); }
+.fundus-bd-new { flex: none; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: var(--fundus-prop-tag); color: var(--fundus-prop-tagink); }
+.fundus-bd-oldline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 8px 0; border-top: 1px solid var(--fundus-prop-line); color: var(--fundus-prop-ink); }
+.fundus-bd-oldline[hidden] { display: none; }
+#fundus-admin .fundus-bd-fresh > .fundus-bd-line { animation: fundus-bd-fresh 3.5s ease-out var(--fundus-fresh, 0ms); }
+@keyframes fundus-bd-fresh { 0%, 45% { background: var(--fundus-fresh-bg); } }
+@media (prefers-reduced-motion: reduce) { .fundus-bd-proposal, #fundus-bd-own-view { animation: none; } }
+/* a narrow window: the mark ("4 new tabs") goes below when there is no room beside the name */
+@media (max-width: 640px) { .fundus-bd-draft .fundus-bd-head { flex-wrap: wrap; } #fundus-admin .fundus-bd-draft .fundus-bd-head .fundus-bd-name { flex: 1 1 110px; width: auto; min-width: 90px; } }

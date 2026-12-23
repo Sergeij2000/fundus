@@ -15,13 +15,20 @@ $o = $_['ocr'];
 	<section class="fundus-group" id="fundus-g-filing">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::filing()); ?><span><?php p($l->t('Filing')); ?></span></h3>
 		<div id="fundus-binders">
+			<!-- one view at a time (1.3.2.8, Jo: the proposals stood above the own binders and looked the same) -->
+			<div class="fundus-bd-top">
 			<h3><?php p($l->t('Filing binders')); ?></h3>
 			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Like lever arch files with index tabs: a binder per area of your life, tabs inside, and tabs below those (up to five levels). Fundus files your documents by the rules of each binder – nothing is moved, your files stay where they are. A document may stand in several binders. In the properties of a document you put it into another binder or take it out.')); ?></p>
+			<div class="fundus-seg" id="fundus-bd-views" role="group" aria-label="<?php p($l->t('Filing binders')); ?>">
+				<button type="button" id="fundus-bd-mine" aria-pressed="true"><?php p($l->t('My filing')); ?><span id="fundus-bd-minen"></span></button>
+				<button type="button" id="fundus-bd-propose" aria-pressed="false"<?php if (!($_['template'] ?? true)) { ?> disabled title="<?php p($l->t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')); ?>"<?php } ?>><?php p($l->t('Proposals')); ?></button>
+			</div>
+			</div>
 			<div id="fundus-bd-proposal" class="fundus-bd-proposal" hidden></div>
+			<div id="fundus-bd-own-view">
 			<div id="fundus-bd-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
-				<button type="button" id="fundus-bd-propose"<?php if (!($_['template'] ?? true)) { ?> disabled title="<?php p($l->t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')); ?>"<?php } ?>><?php p($l->t('Proposals …')); ?></button>
 				<button type="button" id="fundus-bd-reset" title="<?php p($l->t('Removes all your filing binders and tabs and what you filed by hand – your files stay untouched. Then the proposal opens.')); ?>"><?php p($l->t('Reset filing …')); ?></button>
 				<!-- the structure as a file (1.2.7.55): the same form as the administrator's template, either way -->
 				<button type="button" id="fundus-bd-export" title="<?php p($l->t('Your filing binders and tabs with their rules as a JSON file – the administrator can also take it as the template.')); ?>"><?php p($l->t('Export filing')); ?></button>
@@ -29,6 +36,7 @@ $o = $_['ocr'];
 				<input type="file" id="fundus-bd-importfile" accept="application/json,.json" hidden>
 				<span id="fundus-bd-inbox" class="fundus-bd-inbox"></span>
 			</p>
+			</div>
 			<p id="fundus-bd-msg" class="fundus-admin-msg" aria-live="polite"></p>
 		</div>
 	</section>
