@@ -35,6 +35,19 @@
 		}
 	};
 	/**
+	 * The copy before the template is replaced (1.3.1.2, Jo: ticked, but no file came): the server puts it into the
+	 * admin's own files and reads it back – a download may be dropped by the browser without a word.
+	 * @return its path, or '' when it could not be saved
+	 */
+	window.FundusBackupTemplate = async () => {
+		try {
+			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/admin/ai/backup'), { method: 'POST', credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken || '' } });
+			return r.ok ? String((await r.json()).saved || '') : '';
+		} catch (e) {
+			return '';
+		}
+	};
+	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
 	 */
@@ -622,12 +635,13 @@
 				return;
 			}
 			const name = base === 'company' ? t('Company') : t('Private person');
+			let saved = '';
 			if (info && info.nodes.length) {
 				// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
 				const a = await window.FundusAsk({
 					title: t('Use the template “{name}”?', { name }),
 					text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
-					check: { label: t('Save the present template as a file first'), checked: true },
+					check: { label: t('Save the present template in your Nextcloud files first'), checked: true },
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -637,17 +651,18 @@
 				}
 				if (a.checked) {
 					msg.textContent = t('Saving a copy …');
-					// fetched in full before the reset: a plain link would be read only after it
-					if (!(await window.FundusSaveTemplate())) {
+					saved = await window.FundusBackupTemplate();
+					if (!saved) {
 						msg.textContent = t('The copy could not be saved – nothing was reset.');
 						return;
 					}
 				}
 			}
-			editor.change({ op: 'reset', base }, () => {
-				msg.textContent = t('Template: “{name}”', { name });
+			// said after it: change() ends with its own "Saved"
+			if (await editor.change({ op: 'reset', base })) {
+				msg.textContent = t('Template: “{name}”', { name }) + (saved ? ' · ' + t('Copy of the former one: {path}', { path: saved }) : '');
 				window.dispatchEvent(new CustomEvent('fundus-template-changed'));
-			});
+			}
 		});
 		own.addEventListener('change', () => editor.change({ op: 'own', own: own.value.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean) }));
 		document.getElementById('fundus-bt-add').addEventListener('click', () => editor.change({ op: 'add', parent: 0, name: '' }, (r) => {

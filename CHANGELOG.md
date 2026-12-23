@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.1.2 — 2026-12-23
+The copy made before a template or your own filing is replaced: Fundus now puts it into your Nextcloud files itself (Fundus/Backups), reads it back and only then replaces anything; the message says where it is. Until now it was handed to the browser as a download, and some browsers dropped it without a word – the template was replaced all the same. Importing a template offers this copy, too.
+
 ## 1.3.1.1 — 2026-12-23
 occ fundus:previews --repair: much faster where many pictures are missing – the records go up to 500 at once instead of one by one, for each of which the database waited for the disk. A run that was broken off goes on where it stopped; --from-start begins again.
 

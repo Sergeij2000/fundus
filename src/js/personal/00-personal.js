@@ -1727,6 +1727,17 @@
 				return false;
 			}
 		}
+		/** The copy before the filing is replaced: into the person's own files, by the server (1.3.1.2). @return its path or '' */
+		async function backup() {
+			try {
+				const r = await call('POST', '', { op: 'backup' });
+				neverLeft = !!r.neverLocked;
+				return String(r.saved || '');
+			} catch (e) {
+				return '';
+			}
+		}
+		const copyAt = (saved) => (saved ? ' ' + t('Copy of the former one: {path}', { path: saved }) + (neverLeft ? ' ' + t('“Never file” is not in it: the private area is locked.') : '') : '');
 		const exportBtn = document.getElementById('fundus-bd-export');
 		if (exportBtn) {
 			exportBtn.addEventListener('click', async () => {
@@ -1773,7 +1784,7 @@
 					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ' + t('These are removed:'),
 					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
 					after: t('Your files stay untouched.'),
-					check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
+					check: n.binders || n.tabs ? { label: t('Save your present filing in your Nextcloud files first'), checked: true } : null,
 					ok: t('Replace filing'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1781,7 +1792,8 @@
 				if (!a.ok) {
 					return;
 				}
-				if (a.checked && !(await saveFile())) {
+				const saved = a.checked ? await backup() : '';
+				if (a.checked && !saved) {
 					msg.textContent = t('The copy could not be saved – nothing was replaced.');
 					return;
 				}
@@ -1798,7 +1810,7 @@
 					propBox.textContent = '';
 				}
 				if (ok && got) {
-					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '');
+					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals …” makes them from your documents.', { n: got.stars }) : '') + copyAt(saved);
 				}
 			});
 		}
@@ -1823,7 +1835,7 @@
 					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
 					after: t('Your files stay untouched. Then the proposal opens.'),
 					// a copy first, as for the template (1.2.7.55 – one door)
-					check: { label: t('Save your present filing as a file first'), checked: true },
+					check: { label: t('Save your present filing in your Nextcloud files first'), checked: true },
 					ok: t('Reset filing'),
 					cancel: t('Cancel'),
 					danger: true,
@@ -1831,7 +1843,8 @@
 				if (!a.ok) {
 					return;
 				}
-				if (a.checked && !(await saveFile())) {
+				const saved = a.checked ? await backup() : '';
+				if (a.checked && !saved) {
 					msg.textContent = t('The copy could not be saved – nothing was reset.');
 					return;
 				}
@@ -1847,7 +1860,7 @@
 					propBox.textContent = '';
 					return;
 				}
-				msg.textContent = t('Filing reset.');
+				msg.textContent = t('Filing reset.') + copyAt(saved);
 				const pb = document.getElementById('fundus-bd-propose');
 				if (pb && !pb.disabled) {
 					propose();

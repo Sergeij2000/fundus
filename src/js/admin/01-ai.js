@@ -1069,18 +1069,29 @@
 					return;
 				}
 				const text = await f.text();
-				if (!(await window.FundusAsk({
+				const a = await window.FundusAsk({
 					title: t('Replace the template?'),
 					text: t('The template – and the document types, when the file holds them – are replaced by those in “{name}”. The users’ own filing binders stay as they are.', { name: f.name }),
+					check: { label: t('Save the present template in your Nextcloud files first'), checked: true },   // 1.3.1.2: as before a reset
 					ok: t('Replace template'),
 					cancel: t('Cancel'),
 					danger: true,
-				})).ok) {
+				});
+				if (!a.ok) {
 					return;
+				}
+				let saved = '';
+				if (a.checked) {
+					say2(t('Saving a copy …'));
+					saved = await window.FundusBackupTemplate();
+					if (!saved) {
+						say2(t('The copy could not be saved – nothing was replaced.'), true);
+						return;
+					}
 				}
 				try {
 					const r = await call('ai/import', { data: text });
-					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
+					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : '') + (saved ? ' · ' + t('Copy of the former one: {path}', { path: saved }) : ''));
 					if (r.types) {
 						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
 					}

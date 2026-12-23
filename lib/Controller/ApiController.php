@@ -709,6 +709,11 @@ class ApiController extends Controller {
 			} elseif ($op === 'export') {
 				// the structure as a file (1.2.7.55)
 				return $b->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus'));
+			} elseif ($op === 'backup') {
+				// the same into the person's own files, before it is replaced (1.3.1.2)
+				$who = trim((string)preg_replace('/[^A-Za-z0-9._-]+/', '_', $uid), '_') ?: 'user';
+				$data = $b->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus'));
+				return ['saved' => \OCP\Server::get(\OCA\Fundus\Service\BackupService::class)->save($uid, 'fundus-ablage-' . $who, $data), 'neverLocked' => !empty($data['neverLocked'])];
 			} elseif ($op === 'import') {
 				$extra['imported'] = $b->importNodes($uid, (string)$this->request->getParam('json', ''));
 			} elseif ($op === 'adopt') {
@@ -961,6 +966,12 @@ class ApiController extends Controller {
 		$data = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'));
 		return new \OCP\AppFramework\Http\DataDownloadResponse((string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
 			'fundus-ablage-vorlage-' . date('Y-m-d_H-i') . '.json', 'application/json');
+	}
+
+	/** The same file into the admin's own files, before the template is replaced (1.3.1.2). → saved: its path */
+	public function backupAi(): JSONResponse {
+		return $this->aiCall(fn ($uid) => ['saved' => \OCP\Server::get(\OCA\Fundus\Service\BackupService::class)->save($uid, 'fundus-ablage-vorlage',
+			\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus')))]);
 	}
 
 	/** Such a file back in: it replaces the template. */
