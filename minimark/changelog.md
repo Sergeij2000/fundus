@@ -2,6 +2,11 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.4 (16)
+- Fix: a Markdown note that contains the text “⟦Base64 data …⟧” (e.g. a note about MiniMark) can be saved again. The check for lost Base64 data now only applies where data is folded, only to real marks (with a size), and ignores marks that were already in the file.
+- A file whose own text holds the very same mark as a folded block is shown unfolded.
+- When folded data really is missing, a dialog offers “Save as copy …” instead of a short notice; the original file stays untouched.
+
 ## 1.4.4 (15)
 
 Fixed (1.4.4.14): a save while another was still writing was dropped, and the first then marked the later text as saved. Now a save that comes during writing is done right after, with the text as it is then – never two writes of one file at once. A file is marked saved only if its text is still the one written; a failed write keeps the save waiting behind it. Only while the question „changed outside“ is open does a further save do nothing.

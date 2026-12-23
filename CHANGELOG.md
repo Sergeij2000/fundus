@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.5 — 2026-12-23
+- MiniMark 1.4.4.16 taken into minimark/: a note in which the words of MiniMark’s own mark for shortened data stand as text could not be saved. It can be saved again; if data is really lost, a dialog says so in plain words and offers a copy.
+
 ## 1.3.2.4 — 2026-12-23
 - Every message that something was saved is green: both settings pages, the properties, collecting, and the short messages at the bottom of the app and the page.
 

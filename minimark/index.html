@@ -2230,7 +2230,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.4.15";
+const VERSION = "1.4.4.16";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -2664,7 +2664,7 @@ de:{
   extReloaded:'„{0}“ wurde außerhalb geändert und neu geladen.',
   fileNotFound:'Datei nicht gefunden', ncLocked:'Die Datei ist gerade in Nextcloud gesperrt – bitte gleich noch einmal speichern.', ncImpType:'Diese Datei kann nicht übernommen werden: {0} (möglich: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Nicht bei Nextcloud angemeldet – bitte in Nextcloud anmelden und erneut versuchen', ncFindPrev:'Vorige Fundstelle', ncFindNext:'Nächste Fundstelle', ncSaveFail:'Sichern fehlgeschlagen',
   fhDel:'Aus der Liste entfernen',
-  binTail:'Binärdaten, {0} – bleiben beim Speichern unverändert', mmdEdit:'Diagramm (Mermaid) – klicken zum Bearbeiten', mmdErr:'Diagramm (Mermaid) fehlerhaft: {0}', mmdLoad:'Die Diagrammsprache Mermaid konnte nicht geladen werden.', b64Mark:'Base64-Daten{0}, {1} – bleiben beim Speichern unverändert', b64Edit:'Die Base64-Daten ⟦…⟧ lassen sich hier nicht bearbeiten – sie bleiben beim Speichern unverändert.', b64Lost:'„{0}“ kann nicht gespeichert werden: Zu einer Marke ⟦Base64-Daten …⟧ fehlen die Daten. Bitte die Datei neu laden.', binTailOk:'„{0}“ hat hinter dem Text Binärdaten (z. B. ein Archiv) – sie sind als eine Zeile ⟦…⟧ zusammengefasst und werden beim Speichern unverändert zurückgeschrieben.', binTailRo:'„{0}“ hat hinter dem Text Binärdaten, und der Text käme beim Speichern nicht Byte für Byte zurück – nur zum Lesen, Speichern ist gesperrt.', binRoSave:'„{0}“ kann nicht gespeichert werden: die Binärdaten hinter dem Text kämen nicht unverändert zurück.', binTailEdit:'Die Zeile mit den Binärdaten lässt sich nicht bearbeiten.', ctlGone:'{0} Steuerzeichen (unsichtbar, z. B. aus einer PDF-Umwandlung) wurden entfernt – die Datei ändert sich erst beim Speichern.',
+  binTail:'Binärdaten, {0} – bleiben beim Speichern unverändert', mmdEdit:'Diagramm (Mermaid) – klicken zum Bearbeiten', mmdErr:'Diagramm (Mermaid) fehlerhaft: {0}', mmdLoad:'Die Diagrammsprache Mermaid konnte nicht geladen werden.', b64Mark:'Base64-Daten{0}, {1} – bleiben beim Speichern unverändert', b64Edit:'Die Base64-Daten ⟦…⟧ lassen sich hier nicht bearbeiten – sie bleiben beim Speichern unverändert.', b64LostT:'Nicht gespeichert', b64LostQ:'MiniMark zeigt lange eingebettete Daten in „{0}“ verkürzt an und findet die Originaldaten nicht mehr. Beim Speichern gingen sie verloren.', b64Copy:'Als Kopie sichern …', binTailOk:'„{0}“ hat hinter dem Text Binärdaten (z. B. ein Archiv) – sie sind als eine Zeile ⟦…⟧ zusammengefasst und werden beim Speichern unverändert zurückgeschrieben.', binTailRo:'„{0}“ hat hinter dem Text Binärdaten, und der Text käme beim Speichern nicht Byte für Byte zurück – nur zum Lesen, Speichern ist gesperrt.', binRoSave:'„{0}“ kann nicht gespeichert werden: die Binärdaten hinter dem Text kämen nicht unverändert zurück.', binTailEdit:'Die Zeile mit den Binärdaten lässt sich nicht bearbeiten.', ctlGone:'{0} Steuerzeichen (unsichtbar, z. B. aus einer PDF-Umwandlung) wurden entfernt – die Datei ändert sich erst beim Speichern.',
   binFile:'„{0}“ ist ab Zeile {1} kein Text (z. B. ein Programm oder Archiv) – MiniMark öffnet die Datei nicht, damit beim Speichern nichts zerstört wird.',
   lbBuild:'Dokument wird aufgebaut … {0} %', lbBusy:'Das Dokument wird noch aufgebaut – bitte einen Moment.',
   ncOpenT:'Aus Nextcloud öffnen', ncSaveT:'In Nextcloud sichern', ncAll:'Alle Dateien', ncFav:'Favoriten', ncRec:'Zuletzt', ncUpTip:'Übergeordneter Ordner', ncNewDir:'Neuer Ordner', ncDirName:'Name des neuen Ordners', ncDirFail:'Ordner konnte nicht angelegt werden: {0}', ncFilterPh:'In diesem Ordner suchen …', ncFileName:'Dateiname', ncColName:'Name', ncColSize:'Größe', ncColMod:'Geändert', ncColUsed:'Geöffnet', ncHintOpen:'Doppelklick oder ↩ öffnet · ⌘/⇧-Klick: mehrere Dateien in eigenen Tabs · PDF, Word, HTML werden wie beim Import umgewandelt; Videos, Bilder usw. sind grau', ncHintSave:'Klick auf eine Datei übernimmt ihren Namen · gibt es den Namen schon, fragt MiniMark vor dem Überschreiben', ncOpenBtn:'Öffnen', ncSaveBtn:'Sichern', ncDevOpen:'Vom Gerät öffnen …', ncDevSave:'Auf dem Gerät sichern …', ncEmpty:'Dieser Ordner ist leer', ncNoFav:'Keine Favoriten – in Nextcloud mit dem Stern markieren', ncNoRec:'Noch keine Nextcloud-Datei in MiniMark geöffnet', ncNoMatch:'Nichts gefunden', ncLoading:'Wird geladen …', ncListFail:'Ordner konnte nicht gelesen werden: {0}', ncOverT:'Datei ersetzen', ncOverQ:'„{0}“ gibt es in diesem Ordner schon. Ersetzen?', ncOverOk:'Ersetzen', ncIsDir:'„{0}“ ist ein Ordner – bitte einen anderen Namen wählen.', ncBadName:'Der Name darf kein „/“ oder „\\“ enthalten.',
@@ -2791,7 +2791,7 @@ en:{
   extReloaded:'“{0}” was changed outside and reloaded.',
   fileNotFound:'File not found', ncLocked:'The file is locked in Nextcloud right now – please save again in a moment.', ncImpType:'This file cannot be taken over: {0} (possible: .docx, .pdf, .html, .md, .markdown, .txt)', ncLogin:'Not signed in to Nextcloud – please sign in to Nextcloud and try again', ncFindPrev:'Previous match', ncFindNext:'Next match', ncSaveFail:'Saving failed',
   fhDel:'Remove from the list',
-  binTail:'binary data, {0} – kept unchanged when saved', mmdEdit:'Diagram (Mermaid) – click to edit', mmdErr:'Diagram (Mermaid) faulty: {0}', mmdLoad:'The diagram language Mermaid could not be loaded.', b64Mark:'Base64 data{0}, {1} – kept unchanged when saved', b64Edit:'The Base64 data ⟦…⟧ cannot be edited here – it is kept unchanged when saved.', b64Lost:'“{0}” cannot be saved: the data for a mark ⟦Base64 data …⟧ is missing. Please reload the file.', binTailOk:'“{0}” has binary data behind its text (e.g. an archive) – shown as one line ⟦…⟧ and written back unchanged when saved.', binTailRo:'“{0}” has binary data behind its text, and the text would not come back byte for byte – read only, saving is blocked.', binRoSave:'“{0}” cannot be saved: the binary data behind its text would not come back unchanged.', binTailEdit:'The line with the binary data cannot be edited.', ctlGone:'{0} control characters (invisible, e.g. from a PDF conversion) were taken out – the file changes only when saved.',
+  binTail:'binary data, {0} – kept unchanged when saved', mmdEdit:'Diagram (Mermaid) – click to edit', mmdErr:'Diagram (Mermaid) faulty: {0}', mmdLoad:'The diagram language Mermaid could not be loaded.', b64Mark:'Base64 data{0}, {1} – kept unchanged when saved', b64Edit:'The Base64 data ⟦…⟧ cannot be edited here – it is kept unchanged when saved.', b64LostT:'Not saved', b64LostQ:'MiniMark shows long embedded data in “{0}” shortened and can no longer find the original data. Saving would lose it.', b64Copy:'Save as copy …', binTailOk:'“{0}” has binary data behind its text (e.g. an archive) – shown as one line ⟦…⟧ and written back unchanged when saved.', binTailRo:'“{0}” has binary data behind its text, and the text would not come back byte for byte – read only, saving is blocked.', binRoSave:'“{0}” cannot be saved: the binary data behind its text would not come back unchanged.', binTailEdit:'The line with the binary data cannot be edited.', ctlGone:'{0} control characters (invisible, e.g. from a PDF conversion) were taken out – the file changes only when saved.',
   binFile:'“{0}” is no text from line {1} on (e.g. a program or archive) – MiniMark does not open it, so that saving cannot destroy it.',
   lbBuild:'Building the document … {0} %', lbBusy:'The document is still being built – one moment, please.',
   ncOpenT:'Open from Nextcloud', ncSaveT:'Save to Nextcloud', ncAll:'All files', ncFav:'Favorites', ncRec:'Recent', ncUpTip:'Parent folder', ncNewDir:'New folder', ncDirName:'Name of the new folder', ncDirFail:'Could not create the folder: {0}', ncFilterPh:'Search this folder …', ncFileName:'File name', ncColName:'Name', ncColSize:'Size', ncColMod:'Modified', ncColUsed:'Opened', ncHintOpen:'Double-click or ↩ opens · ⌘/⇧-click: several files in tabs of their own · PDF, Word, HTML are converted as on import; videos, pictures etc. are grey', ncHintSave:'Clicking a file takes its name · if the name exists, MiniMark asks before replacing it', ncOpenBtn:'Open', ncSaveBtn:'Save', ncDevOpen:'Open from device …', ncDevSave:'Save on device …', ncEmpty:'This folder is empty', ncNoFav:'No favorites – mark them with the star in Nextcloud', ncNoRec:'No Nextcloud file opened in MiniMark yet', ncNoMatch:'Nothing found', ncLoading:'Loading …', ncListFail:'Could not read the folder: {0}', ncOverT:'Replace file', ncOverQ:'“{0}” already exists in this folder. Replace it?', ncOverOk:'Replace', ncIsDir:'“{0}” is a folder – please choose another name.', ncBadName:'The name must not contain “/” or “\\”.',
@@ -4334,7 +4334,10 @@ function binSize(n){ const L=LANG||undefined, f=v=>v.toLocaleString(L,{maximumFr
 // data address is a picture that is shown. Folding is fixed by the text alone (same text, same marks), so a tab restored
 // from the session or a recovery copy finds its data again when the file is read; a mark without data is never saved.
 function b64Fold(name,text){
-  const map=new Map(); if(!textOnlyName(name)||text.length<200) return {text,map};
+  // marks that stand in the file itself – a text about MiniMark, a test plan – are plain text, never a sign of missing data
+  // (1.4.4.16, Fundus: a note with „⟦Base64 data …⟧“ as text could not be saved)
+  const map=new Map(); map.own=new Set(text.match(B64_REAL)||[]);
+  if(!textOnlyName(name)||text.length<200) return {text,map};
   const R=[], hit=(a,b,kind)=>{ if(!R.some(r=>a<r[1]&&b>r[0])) R.push([a,b,kind]); };
   const mixed=s=>(/[A-Z]/.test(s)?1:0)+(/[a-z]/.test(s)?1:0)+(/[0-9]/.test(s)?1:0)>=2;
   for(const m of text.matchAll(/data:([\w.+-]+\/[\w.+-]+)(?:;[\w.+-]+=[\w.+-]+)*;base64,([A-Za-z0-9+/]{200,}={0,2})(?![A-Za-z0-9+/=])/g))
@@ -4349,15 +4352,22 @@ function b64Fold(name,text){
   R.forEach(([a,b,kind],k)=>{ const s=text.slice(a,b), n=s.slice(s.indexOf(',')+1).replace(/[^A-Za-z0-9+/]/g,'').length;
     const mark='⟦'+T('b64Mark',(R.length>1?' '+(k+1)+'/'+R.length:'')+(kind?' ('+kind+')':''),binSize(Math.floor(n*3/4)))+'⟧';
     out+=text.slice(at,a)+mark; at=b; map.set(mark,s); });
+  // the file has the very same mark as text: unfolding could not tell them apart – shown unfolded
+  if([...map.keys()].some(m=>text.includes(m))){ map.clear(); return {text,map}; }
   return {text:out+text.slice(at),map};
 }
 const B64_MARK=/⟦[^⟦⟧\n]*⟧/g;
+// a mark as b64Fold makes it: with its size; „⟦Base64 …⟧“ written by somebody has none
+const B64_REAL=/⟦Base64[^⟦⟧\n]*, [\d.,\s\u202f]+ (?:B|KB|MB)[^⟦⟧\n]*⟧/g;
 // the text with its Base64 data back; null: a mark whose data the tab does not hold (never written so)
 function b64Unfold(t,text){
   if(!t||!t.b64||!t.b64.size||text.indexOf('⟦')<0) return text;
   return text.replace(B64_MARK,m=>t.b64.has(m)?t.b64.get(m):m);
 }
-const b64Lost=(t,text)=>!!t&&!!t.b64&&/⟦Base64[^⟦⟧\n]*⟧/.test(b64Unfold(t,text));
+// only where data is folded at all (code and .txt, or a tab that holds data): in a note a mark is only text; marks that stood in
+// the file when it was read (b64.own) are its text too
+const b64Lost=(t,text)=>!!t&&!!t.b64&&(t.b64.size>0||textOnlyName(t.name))
+  &&(b64Unfold(t,text).match(B64_REAL)||[]).some(m=>!(t.b64.own&&t.b64.own.has(m)));
 // What goes into the file: the text with the file's own mark and line ends (fileOut) – with a binary part: the text without
 // its ⟦…⟧ line, ending in a line end, then the kept bytes unchanged (a Blob – every handle's writer takes it)
 function fileBytes(t,text){
@@ -7083,6 +7093,8 @@ $('#docxInput').addEventListener('change',async e=>{ for(const f of [...e.target
 // outside“ is open does a further save do nothing. Marked as saved only if the text is still the one written – else it stays
 // changed, also in a tab no longer in front. A failed write keeps the save waiting behind it.
 let writeAsk=false;
+// „Save as copy …“ after a mark lost its data (1.4.4.16): a new file with the text as shown; the original file stays untouched
+async function b64Copy(t){ if(t!==act) return; t.b64Force=true; try{ await saveAs(); } finally{ t.b64Force=false; } }
 function writeTo(h){
   const t=act; if(writeAsk||!t) return Promise.resolve();
   if(t.writing){ t.wAgain=h; return t.writing; }
@@ -7107,7 +7119,9 @@ async function writeOnce(t,h){
         if(!ok){ t.wAgain=null; return; } } } }catch{}
     if(t.binRo||t.binMark&&!t.bin){ toast(T('binRoSave',t.name),7000); return; }   // a binary part that would not come back unchanged (04)
     const text=tabText(t);
-    if(b64Lost(t,text)){ toast(T('b64Lost',t.name),8000); return; }   // a ⟦Base64 data⟧ mark without its data (04)
+    // a ⟦Base64 data⟧ mark without its data (04): never over the file – a dialog offers a copy (written after this write's turn:
+    // the copy goes through writeTo too); t.b64Force: the copy is written as it is shown
+    if(!t.b64Force&&b64Lost(t,text)){ t.wAgain=null; if(await askConfirm(T('b64LostT'),T('b64LostQ',t.name),'',T('b64Copy'))) setTimeout(()=>b64Copy(t),0); return; }
     const w=await h.createWritable(); await w.write(fileBytes(t,text)); await w.close();   // the file's own mark and line ends, a binary part behind (04)
     let mt=Date.now(); try{ mt=(await h.getFile()).lastModified; }catch{}
     // dl: downloaded (04 DownloadHandle) – no file to keep
@@ -7284,9 +7298,9 @@ async function stdMdSave(){
   }
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast(T('stdMdDone',name),3500);
 }
-function download(){
+async function download(){
   if(act.binRo||act.binMark&&!act.bin){ toast(T('binRoSave',act.name),7000); return; }
-  if(b64Lost(act,getMd())){ toast(T('b64Lost',act.name),8000); return; }
+  if(b64Lost(act,getMd())&&!await askConfirm(T('b64LostT'),T('b64LostQ',act.name),'',T('b64Copy'))) return;   // downloaded: a copy anyway
   const text=getMd(), a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([fileBytes(act,text)],{type:'text/markdown'}));
   const nm=saveName(); if(nm!==act.name){ act.name=nm; renderTabs(); }
@@ -19963,7 +19977,8 @@ const MENU={
 // Desktop: Meldung vom Beobachter der Datei (electron/main.js); Web: Prüfung beim Zurückkehren ins Fenster und beim Tabwechsel.
 function extChgSet(t,text,mtime){
   const x=fileX(text); text=fileIn(text).md;   // compared as MiniMark holds it (no byte order mark, \n line ends)
-  const bf=b64Fold(t.name,text); text=bf.text; if(bf.map.size){ t.b64=t.b64||new Map(); for(const [k,v] of bf.map) t.b64.set(k,v); }   // its Base64 data folded too (04)
+  const bf=b64Fold(t.name,text); text=bf.text;   // its Base64 data folded too (04); the file's own marks as text go with it
+  if(bf.map.size||bf.map.own.size){ t.b64=t.b64||new Map(); for(const [k,v] of bf.map) t.b64.set(k,v); t.b64.own=new Set([...(t.b64.own||[]),...bf.map.own]); }
   if(t.ext&&t.ext.text===text){ t.ext.mtime=mtime; return; }
   if(text===t.saved){ t.mtime=mtime; return; }   // Inhalt unverändert – nur berührt (Finder-Rechtsklick, Zusatzinfos …; Jo, 1.3.5.15)
   const cur=t===act?getMd():t.md;
