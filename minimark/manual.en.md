@@ -1,6 +1,8 @@
 # MiniMark – Manual
 
-As of version 1.4.4 (16)
+As of version 1.4.5 (0)
+
+This is the complete manual for looking things up. For everyday use the short [help with pictures](help.en.md) is enough.
 
 MiniMark is a WYSIWYG editor for Markdown files (`.md`). You write as in a word
 processor and MiniMark saves clean GitHub-style Markdown. A file you open and save
@@ -37,12 +39,12 @@ MiniMark comes in two forms with the same interface:
 
 | | Web version (PWA) | Desktop app |
 |---|---|---|
-| Where | in the browser at minimark.jofabry.de, installable as an app | Mac (`.dmg`, Apple Silicon and Intel, macOS 12 or later), Windows (installer), Linux (AppImage) |
+| Where | in the browser at minimark.jofabry.de, installable as an app | Mac (`.dmg`, Apple Silicon and Intel), Windows (installer), Linux (AppImage) |
 | Menus | **File** button in the toolbar | real menu bar |
 | Files | via the browser (Chrome/Edge save directly into the file, other browsers download it) | directly, double-click in Finder/Explorer, “Open Recent” (the last 15 files, also after a restart) |
 | Linked images (relative paths) | not shown | shown |
 | Relative links to other files | do not open | `.md` opens in a new tab, other files open with their default program |
-| Requirements | a current browser (Chrome, Edge, Safari, Firefox) | Mac with macOS 13 (Ventura) or later and Apple chip; Windows 10/11 (64-bit, also ARM); Linux 64-bit (x86_64 or ARM) |
+| Requirements | a current browser (Chrome, Edge, Safari, Firefox) | Mac with macOS 13 (Ventura) or later and an Apple or Intel chip; Windows 10/11 (64-bit, also ARM); Linux 64-bit (x86_64 or ARM) |
 
 **Menu bar of the desktop app (as in Word):** File · Edit · View (Page View and Standard MD Preview
 with a tick) · **Insert** (image, table, formula, footnote, link, emoji, rule, page break, blank page, table of contents
@@ -100,8 +102,8 @@ and **Alt** instead of ⌥. The tooltips in MiniMark always show the keys of you
     fingers on the trackpad zooms smoothly; the line under the pointer stays in place, even when the text rewraps.
 - **Messages** appear briefly at the bottom centre.
 - **Manual:** The question-mark button next to the gear (desktop app also Help › MiniMark Manual)
-  opens this manual in a new tab, in the selected language. It is always loaded fresh from the
-  server; without a connection MiniMark shows the bundled copy.
+  opens the short help with pictures in a new tab, in the selected language. Links in it lead to this manual. Both are
+  also there without a connection. When MiniMark is dark, the help shows dark pictures; the light ones are printed.
 - **Using a finger** (iPad, iPhone, Android): a tap is a click. **Dragging** an object, a handle, a column border or
   the edge of the sidebar and the AI pane moves or resizes; elsewhere the finger scrolls the page. Handles and edges
   can be taken also a little beside them. A **long press** (½ s) is the right click and opens the context menu – on
@@ -153,6 +155,11 @@ and **Alt** instead of ⌥. The tooltips in MiniMark always show the keys of you
   invisible control characters in text (e.g. from a PDF conversion) are taken out when opening, with a note; the file changes
   only when saved. The PDF import and all other imports no longer write control characters. Only files that are no text from
   the first line on are not opened.
+- **Long embedded data** in code and text files (e.g. a JSON file with a logo or a whole PDF as Base64) is shown as one line
+  `⟦Base64 data, 1.4 MB – kept unchanged when saved⟧`. It cannot be edited; when saved, the data is back in the file byte for
+  byte. Such files open much faster, colours and search skip the data. If such a line stands in a document as ordinary text, it
+  simply stays text. If the data for a line is missing (e.g. from an old recovery copy), MiniMark does not overwrite the file:
+  the dialog **Not saved** offers **Save as copy …**.
 - **Import Word documents (`.docx`):** file menu › Import › “Word Document (.docx) …” (desktop app: File ›
   Import), or open a `.docx` file or drop it onto the window. MiniMark converts it into a new, unsaved tab “Name.md”.
   Imported: headings, bold/italic/underline, strikethrough, super-/subscript, colours and highlighting, links, lists,
@@ -259,7 +266,9 @@ and **Alt** instead of ⌥. The tooltips in MiniMark always show the keys of you
   overwrites the file at the next save without asking again). MiniMark never reloads on its own. If the tab has unsaved
   changes, the bar says they will be lost when loading. If another tab is affected, it shows a ⚠ and the bar appears when
   you switch to it. The desktop app notices the change immediately, the web version when you return to the window or
-  switch tabs.
+  switch tabs. If the change only shows when saving, MiniMark asks in the dialog **Changed outside** and gives both times: when the
+  file was changed and when it was loaded or last saved here. **Overwrite** saves your version, **Cancel** writes nothing. If the
+  file only has a newer date but the same content, MiniMark does not ask.
 - **Close tab:** ⌘W (desktop app) or ⌥⌘W (web version). MiniMark asks if there are
   unsaved changes.
 - **Reopen closed tab:** ⇧⌘T (desktop app, File menu) or ⌥⇧⌘T (web version, file menu).
@@ -489,19 +498,19 @@ makes itself, such as an inserted list or embedded images. The history is kept w
 
 ### The image dialog
 
-One dialog for everything around images: inserting, double-clicking an image and “All images …”.
+One dialog for everything around images: inserting, double-clicking the badge at the lower left of an image (see below) and “All images …”. A double-click on the image itself only opens the small field for the alt text.
 - **Grey box at the top:** shows what the image is **now** (web address, embedded, linked – possibly “file missing”)
   or what is being inserted.
 - **Actions:**
-  - **Embed:** The image becomes part of the `.md` file. The file is self-contained but larger.
-  - **Link:** The image file lives in the **Local target folder relative to the .md file** (prefilled `pics`) and the
+  - **Embed in Document** (“embed” for short): The image becomes part of the `.md` file. The file is self-contained but larger.
+  - **Save as Image File next to the .md** (“link” for short): The image file lives in the **Local target folder relative to the .md file** (prefilled `pics`) and the
     `.md` contains the relative path – this is how GitHub does it. MiniMark creates the file there: copied,
     downloaded or written from the embedded data. Existing files are never overwritten (then `name-2`). A dragged
     file that already lies in the folder of the `.md` (or below) is linked directly.
   - **Keep as is** (existing images only): only changes description, width or size reduction.
 - **Link** needs the desktop app and a saved `.md` file; otherwise it is greyed out and a yellow warning says why.
-- **The blue button says what happens:** “Embed”, “Link” or, for “Keep as is”, “Apply”.
-- **Preselected:** “Keep as is” on double-click, “Embed” for new images.
+- **The blue button says what happens:** the same as the chosen action or, for “Keep as is”, “Apply”.
+- **Preselected:** “Keep as is” for existing images, “Embed” for new images.
 - **Fields appear only when needed:**
   - **Local target folder** – for “Link”.
   - **Base address for loading the images** (e.g. `https://docs.github.com/`) – when a linked image is not next to
@@ -625,7 +634,7 @@ only. Like text boxes, shapes belong to their image: they move with it and are c
 
 ### Image badge
 
-When you hover over an image, a small badge at the top right shows how it is included:
+When you hover over an image, a small badge at the lower left shows how it is included:
 
 - anchor: embedded
 - chain: linked (red when the file is missing)
@@ -718,9 +727,10 @@ web version can only download images from the internet if the server allows it.
   - **Background …** – for text, cell, row, column, table or **Stripes** (colour of the alternating rows).
   - **Borders**, **Lines** and **Numbering** appear as rows of symbols in the menu – one click chooses, the current
     setting has a blue outline. Hover over a symbol to see what it means.
-  - **Borders** as in Word: every cell (default), outer border and header row, outer border only, no borders. A table
+  - **Borders** as in Word: every cell (default), outer border and header row, or outer border only. A table
     without borders is flush with the text: its text starts exactly at the left edge like the paragraph above (Word export too).
-  - **Lines:** light grey (default), black or black dashed.
+  - **Weight:** no line (first box), 0.5 to 3 pt or a value of your own. **Lines:** solid, dashed or dotted, below it the
+    colour: **Standard (grey)** or **Colour …**.
   - **Full width:** the table spans the whole text width.
   - **Alternating row shading:** every second row below the header gets a background (grey or the colour chosen
     under Background › Stripes). Colour the header row via Background › Row.
@@ -743,7 +753,7 @@ web version can only download images from the internet if the server allows it.
   - ⇥ moves to the next cell.
   - ↩ or ⇧↩ starts a new line inside the cell (`<br>`), as in Word; ↓ in the last row leaves the table.
   - ⌘↩ (Windows/Linux: Ctrl+Enter) inserts a new table row below the current one.
-- **No borders** (right-click › Borders and lines › border “No borders”): if nothing else is in the border line, MiniMark
+- **No borders** (right-click › Borders and lines › Weight, first box “No line”): if nothing else is in the border line, MiniMark
   saves the invisible line `<!-- borderless -->` above the table; the header row stays the header row. Only MiniMark shows
   the table without borders, other programs with borders.
 - **Images in cells:** can be made larger and smaller with the handles like any image – at most until the table fills the
@@ -1190,7 +1200,8 @@ at it shows them, a click (or tap) keeps them open.
 - **Extended MD:** show tools for formatting beyond standard Markdown (on/off, on by
   default) – see chapter 19. **Standard MD:** notice when leaving it, i.e. when a document is no longer standard Markdown (on/off). The details are behind the (i) buttons.
   On first installation and after each update to a new version (e.g. 1.3.2 → 1.3.3) a short dialog asks once whether
-  you want to work with standard Markdown or Extended MD; the choice is stored here.
+  you want to work with standard Markdown or Extended MD; the choice is stored here. In Nextcloud the question does not appear, Extended MD is always on there.
+- **AutoCorrect:** replace while typing (on/off) – see chapter 4.
 - **Settings:** **Export …** saves settings and AI (providers, prompt keys, system prompt, DeepL glossary, own words)
   to a `.mmsettings` file – encrypted with a password (AES-256) and then also with all API keys, without a password
   without keys. An eye in the password field shows the passwords as plain text; the repetition is reddish until it
@@ -1202,6 +1213,7 @@ at it shows them, a click (or tap) keeps them open.
 - **Desktop app** (web version): download notice at startup, downloads, changelog.
 - **Updates** (desktop app): check for new versions automatically, “Check now”,
   **Downloads …** (always: the files for all platforms, even without an update), changelog.
+- **Defaults …** (bottom left) resets all settings to how they were at the start; API keys are kept.
 
 ## 16. Updates
 
@@ -1293,6 +1305,8 @@ low”, “request declined” or “answer too long” (then select a smaller p
 | the browser did not allow access | – | web version: confirm the browser's permission prompt or allow the file in the site settings |
 | the file cannot be read | – | web version: close the file in other programs and open it again |
 | the file has changed in the meantime | – | web version: open the file again |
+| The file is locked in Nextcloud right now | HTTP 423, 503 | MiniMark has already tried several times (after 0.5, 1, 2 and 3 seconds) – wait a moment and save again |
+| dialog “Not saved” | – | the data for a shortened Base64 line is missing – choose **Save as copy …**, the original stays unchanged |
 | the browser storage is full | – | web version: close tabs you no longer need, delete site data of other sites |
 | not a supported image format / file too large | – | use PNG, JPG, GIF, WebP, SVG or BMP up to 50 MB |
 | unexpected error | any | try again; if it persists, pass on the message with the code in brackets |
@@ -1627,18 +1641,23 @@ MiniMark can live on a Nextcloud server and open and save files right there, als
 | Parameter | Effect |
 |---|---|
 | `nc=<WebDAV path>` | opens this Nextcloud file; Save writes back to it (Nextcloud sign-in needed). Relative links and images in the document are looked up in the same Nextcloud folder. |
-| `embed=1` | embedded mode: one document only (no tab bar, no “+”), no recovery copy, colour scheme always automatic, no manual and settings buttons. On touch devices the toolbar is folded; opened for a moment it folds again by itself after the tool. |
+| `embed=1` | embedded mode: one document only (no tab bar, no “+”), no recovery copy, colour scheme always automatic, no manual and settings buttons. On touch devices and in note mode (`note=1`) the toolbar is folded; opened for a moment it folds again by itself after the tool. |
 | `view=1` | (with `embed=1`) reading mode: only the document, not editable, without its header; links open with a tap. |
 | `note=1` | (with `embed=1`) note mode: an empty, nameless document to write in, no file; nothing is saved, the embedding page fetches the text. ⌘/Ctrl+↩ reports “capture”. |
 | `find=<words>` | several search words separated by a vertical bar: highlights them in the document and jumps to the first hit (↩ / ⇧↩ step through). Words in `"…"` count as a phrase. |
 | `diag=1` | measuring aid for troubleshooting: shows window and scroll values in a corner. |
 
 The embedding page (same server) controls MiniMark with messages `{mmFundus:{…}}`: `edit:true/false` (editing on/off –
-off saves first), `get:<id>` (returns the text as Markdown), `focus:true` (cursor to the end), `import:{name,data}` (note
+off saves first), `get:<id>` (returns the text as Markdown), `focus:true` (cursor to the end),
+`save:true` (saves like ⌘S; a save during a save is done right after), `getPos` (returns the reading place `pos:{i,off,y,fy}`; `fy` = the share of the top
+block that is cut off, 0 … 1), `setPos` (sets it again when loading and holds it until the reader scrolls, types or clicks), `import:{name,data}` (note
 mode: take over Word, PDF, HTML, Markdown or text). MiniMark answers with `ready`, `edit`, `error` (also when a file cannot be opened, e.g. because it is no text – before `ready`), `progress:{loaded,total}`
 (loading progress), `build:{done,total}` (building a large document after loading, in characters of the text; the last one with `done` = `total`, right after it `finish:true` for the finishing steps, then `ready`; `&build=0` in the address builds in one go as up to 1.3.9.21), `open:<path>` (link to another Nextcloud file), `get`+`md`, `submit` and `imported:{ok,title|error}`. `exportHtml:{id}` returns the document as currently shown as one self-contained web page for sharing (`exportHtml:{id,ok,html,title}` or `{id,ok:false,error}`): light, pictures embedded, formulas as MathML, nothing loaded and no JavaScript, links absolute, footnotes jump within the file, source, author and date from the header under the title. `find:true` opens the find bar (reading and editing mode, also with the toolbar folded; already open: its text selected, search anew); with `text:'…'` Fundus' search term goes into the field if it is empty – searched at once, selected for overwriting, the bar on the first hit (1/n); `find:false` closes it (closed with Esc/×, MiniMark gives the keys back to the document itself); `focusDoc:true` puts the focus where arrows, Page Up/Down, space and Home/End scroll the visible text – in every view (in the text view while reading, the keys scroll the text instead of moving a caret); at every opening and closing – whatever did it – MiniMark reports `find:true/false`. In reading mode the bar only finds (no replacing), ⌘F/Ctrl+F opens it, ↩/F3/⌘G go on; an own search replaces Fundus' marks and the other way round. Embedded, the bar searches by Fundus' rules so the count matches: case does not matter, each word on its own and also as a word start (“term” finds “terms”), quoted words as a sequence with any non-letters between them (`"long term"` finds long-term, Long Term and a hyphen at a line end; a hyphen, dashes and “/” within a term count like a space, `long-term` finds the same as `"long term"`; quotes are " „ “ ” « », also mixed; an unclosed one runs to the end), `*` and `?` as wildcards, terms under 2 characters (without `*` and `?`) do not count. With “regular expression” it searches as usual; “match case” still applies.
 Embedded, MiniMark keeps files it has read in its own store (at most 50 files / 100 MB) and only loads them again when
 they have changed; signing out empties it.
+
+Embedded, ⌘+ / ⌘− / ⌘0 (Ctrl on Windows/Linux) go to the browser, which zooms the whole page; MiniMark's own zoom stays on the buttons
+in the status bar. If a file is locked while saving (HTTP 423 or 503), MiniMark tries again four times.
 
 **Security rule (Content Security Policy) of the Fundus copy.** The MiniMark copy embedded in Fundus runs on the same origin as
 Nextcloud. As a second layer of protection Fundus sets this rule for it (only for it – not for the web or desktop version) as an
@@ -1650,12 +1669,12 @@ Header always set Content-Security-Policy "default-src 'self'; script-src 'self'
 
 What it demands: data only from and to the own server (WebDAV, progress, saving) – so AI services and DeepL cannot be reached
 when embedded; scripts, formula fonts, dictionaries, PDF and Word import, spell checking (WebAssembly), code colours (worker)
-and the service worker only from the own folder; pictures may also come from other https addresses or be embedded (data:/blob:);
+only from the own folder (there is no service worker in Nextcloud); pictures may also come from other https addresses or be embedded (data:/blob:);
 no plug-ins (object), no changed base address, forms only to the own server, embedding only by pages of the same server. Inline
 scripts are still allowed (`'unsafe-inline'`) because MiniMark is a single page with built-in script. **Whoever extends MiniMark
 must keep the rule in mind:** every new outside source (server, font, library, worker, frame) needs an entry here, otherwise it
 will not work in Fundus. Tested under the rule: reading with pictures and search, editing and saving, note, import of
-Word/PDF/Markdown, web page export, formulas, spelling, code colours, service worker – without a single violation.
+Word/PDF/Markdown, web page export, formulas, spelling, code colours – without a single violation.
 
 ## 21. Licence
 

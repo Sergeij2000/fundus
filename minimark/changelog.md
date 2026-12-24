@@ -2,6 +2,15 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.5 (0)
+- Project: the build and update script `update_electron.sh` is now called `update_minimark.sh`. MiniMark itself is unchanged.
+
+## 1.4.4 (17)
+- New help: short, with 49 pictures, in German and English. The question-mark button opens it as a Markdown tab, as the manual before. It covers setting up, the interface, each everyday task, a key table for Mac and Windows/Linux and what to do when something does not work.
+- The complete manual stays as a reference; links in the help open it in a tab of its own, at the right heading (now also in the web version). It has been corrected where the program had moved on.
+- In a dark document the help shows dark pictures; print, PDF, HTML and Word always get the light ones.
+- Help and pictures are also there without a connection (web version: loaded in advance, about 3 MB; desktop app: included).
+
 ## 1.4.4 (16)
 - Fix: a Markdown note that contains the text “⟦Base64 data …⟧” (e.g. a note about MiniMark) can be saved again. The check for lost Base64 data now only applies where data is folded, only to real marks (with a size), and ignores marks that were already in the file.
 - A file whose own text holds the very same mark as a folded block is shown unfolded.
