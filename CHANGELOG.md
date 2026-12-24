@@ -3,6 +3,22 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.0 — 2026-12-24
+<!-- sums up -->
+**Fixed**
+- MiniMark: some notes could not be saved (since 1.3.0). They can be saved again.
+- With a slow server, a change made right after switching the template could be saved in the other template, and quick changes to tags or rules could be lost. Changes are now saved one after the other.
+- Proposals for the filing: the ticks in front of the binders were not visible in Nextcloud.
+- The list stays where you are reading: when going back in the filing, when scrolling right after opening it, and when hints or the progress card appear above it.
+- Collecting with Fundus+: now and then the dialog flashed in place for an instant before it glided in.
+
+**Better**
+- Personal settings: a switch “My filing | Proposals” shows one of the two at a time. New binders are marked, those you already have are gathered in one line, and the button tells how many binders it takes over.
+- Filing: binders that take photos now take videos too, in the same tabs.
+- Rules of a filing binder: every word you add or remove shows at once.
+- Settings on a phone: narrower margins, more room for names and buttons.
+- Buttons that have opened something below them are marked. Messages are grey while saving, green when saved, and stay in view in the properties.
+
 ## 1.3.2.10 — 2026-12-24
 - Properties: the message (“Saving …”, “Saved”) and “Done” stay in view at the lower edge, also with the list of tags unfolded and above the on-screen keyboard.
 

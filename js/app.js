@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.2.10';
+	const VERSION = '1.3.3.0';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -6917,7 +6917,8 @@
 			sh.style.transform = '';
 			// the sheets' own short lift (CSS) stays off while it is open: switched on again it would play a
 			// second time (1.2.3.11, Jo: after gliding in, the dialog dropped and rose once more)
-			sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: SHEET_FULL_MS, easing: 'cubic-bezier(.22, .8, .24, 1)' });
+			sh.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: SHEET_FULL_MS, easing: 'cubic-bezier(.22, .8, .24, 1)',
+				fill: 'backwards' });   // below the edge until it really runs: now and then its first picture came a moment before (1.3.3.0)
 		}));
 	}
 	function sheetGhost(w) {
