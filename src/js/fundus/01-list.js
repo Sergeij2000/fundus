@@ -239,6 +239,10 @@
 	 * its own Esc handling (collecting, MiniMark: a question first) gets it as before, the others
 	 * close through their ×. An open menu (share, type, the page menu) closes first, by itself.
 	 */
+	/** The square preview the list shows, n pixels wide. */
+	function listPreview(h, n) {
+		return window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=' + n + '&y=' + n + '&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+	}
 	/** An Insta360 file in the 360° viewer's own page, in a window of Fundus (1.2.7.77): black until it is there. */
 	function open360(h, embed) {
 		const d = $('fundus-360');
@@ -250,6 +254,7 @@
 		const box = d.querySelector('.fm-frame');
 		box.textContent = '';
 		const url = embed + h.fileId;
+		const cover = window.FundusCover360(box, (n) => listPreview(h, n));   // no black meanwhile (1.3.3.8)
 		// asked first (1.2.7.78, Jo: a .insv gave Nextcloud's "Internal server error" page): said in Fundus' words,
 		// with the way to the file in Nextcloud
 		fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
@@ -261,7 +266,9 @@
 			fr.allow = 'fullscreen; gyroscope; accelerometer; magnetometer; xr-spatial-tracking';
 			fr.src = url;
 			box.appendChild(fr);
+			cover.frame(fr);
 		}).catch((e) => {
+			cover.off();
 			const p = document.createElement('p');
 			p.className = 'fundus-360-fail';
 			p.textContent = tr('The 360° viewer could not open this file (error {n}).', { n: e.message || '?' }) + ' ';
@@ -609,7 +616,7 @@
 			img.className = 'fundus-thumb';
 			img.alt = '';
 			img.loading = 'lazy';
-			const preview = window.OC.generateUrl('/core/preview') + '?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			const preview = listPreview(h, 240);
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));

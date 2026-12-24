@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.6';
+	const VERSION = '1.3.3.8';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2021,7 +2021,7 @@
 			img.className = 'fa-thumb';
 			img.alt = '';
 			img.loading = 'lazy';
-			const preview = D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=240&y=240&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+			const preview = listPreview(h, 240);
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
@@ -9315,6 +9315,40 @@
 		sizeLog('vv realigned by ' + by);
 	}
 	/*
+	 * Typing in a bar at the top – the search field over the list, the one in the viewer (1.3.3.8, Jo, iPad video:
+	 * a tap into the search field and it was gone). Opening its keyboard, iPadOS can move the visible part down the
+	 * page although the field is in sight anyway: the list's side with the search field slid out at the top, only
+	 * the viewer followed. The visible part goes back to where the page stands (pageTop - offsetTop: the page
+	 * itself does not scroll). A few times at most for each time the keyboard comes – never against iPadOS on and
+	 * on; should it insist, the head comes down to what is seen (--fa-headdown), so the field is there either way.
+	 */
+	function barHold(v) {
+		const a = document.activeElement;
+		const bar = a && a.tagName === 'INPUT' && a.closest ? a.closest('.fa-head, #fa-pfind') : null;
+		const off = v && bar && Math.abs((v.scale || 1) - 1) < 0.01 ? v.offsetTop : 0;
+		const root = document.documentElement.style;
+		if (!bar || off <= 0.5) {
+			if (!bar) {
+				barHold.n = 0;
+			}
+			root.removeProperty('--fa-headdown');
+			return;
+		}
+		const now = performance.now();
+		if (barHold.n >= 4) {
+			root.setProperty('--fa-headdown', off + 'px');
+			return;
+		}
+		if (barHold.n && now - barHold.t < 60) {
+			return;   // the answer to the last one is still on its way (the timers below look again)
+		}
+		barHold.n = (barHold.n || 0) + 1;
+		barHold.t = now;
+		sizeLog('bar hold ' + barHold.n + ' vv ' + Math.round(v.height) + '@' + Math.round(off));
+		window.scrollTo(window.scrollX, Math.max(0, Math.round(v.pageTop - off)));
+		[100, 400].forEach((t) => setTimeout(viewerPin, t));
+	}
+	/*
 	 * The viewer stays in the part of the screen that can be seen (1.1.1.68, Jo: on the iPhone its title
 	 * bar left the top – with the keyboard open the page is pushed up): pinned to the visual viewport.
 	 */
@@ -9322,6 +9356,7 @@
 		const el = $('fa-viewer');
 		const v = window.visualViewport;
 		vvRealign(v);
+		barHold(v);
 		if (!v || el.hidden) {
 			el.style.top = '';
 			el.style.height = '';
@@ -9884,6 +9919,8 @@
 			}
 		} else if (mode === '360') {
 			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
+			// – and with the list's preview behind it until the viewer shows its own picture (1.3.3.8)
+			const cover = window.FundusCover360(box, (n) => listPreview(h, n));
 			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
 			const url = D.insta360Embed + h.fileId;
 			imgNav(h);   // paged among the pictures like any picture: arrows, ← →
@@ -9907,10 +9944,12 @@
 					spinOff();
 				}, { once: true });
 				box.appendChild(fr);
+				cover.frame(fr);
 			}).catch((e) => {
 				if (seq !== viewer.seq) {
 					return;
 				}
+				cover.off();
 				spinOff();
 				// a photo can be shown as it is; an Insta360 video cannot be played by the browser (1.2.7.79, Jo: a
 				// player that only turned) – said, with the way into Nextcloud and "Try again"
@@ -10398,6 +10437,10 @@
 	 * Kept from 1.0.4.47: the elements loaded ahead are held (a loose new Image() could be thrown
 	 * away – Nextcloud sends files with "do not store"), so paging shows the very element.
 	 */
+	/** The square preview the list shows, n pixels wide (the same address: the browser has the small one already). */
+	function listPreview(h, n) {
+		return D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=' + n + '&y=' + n + '&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+	}
 	function imgPreview(h) {
 		return D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=2048&y=2048&a=1';
 	}

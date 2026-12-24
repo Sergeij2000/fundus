@@ -454,6 +454,8 @@
 			}
 		} else if (mode === '360') {
 			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
+			// – and with the list's preview behind it until the viewer shows its own picture (1.3.3.8)
+			const cover = window.FundusCover360(box, (n) => listPreview(h, n));
 			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
 			const url = D.insta360Embed + h.fileId;
 			imgNav(h);   // paged among the pictures like any picture: arrows, ← →
@@ -477,10 +479,12 @@
 					spinOff();
 				}, { once: true });
 				box.appendChild(fr);
+				cover.frame(fr);
 			}).catch((e) => {
 				if (seq !== viewer.seq) {
 					return;
 				}
+				cover.off();
 				spinOff();
 				// a photo can be shown as it is; an Insta360 video cannot be played by the browser (1.2.7.79, Jo: a
 				// player that only turned) – said, with the way into Nextcloud and "Try again"
@@ -968,6 +972,10 @@
 	 * Kept from 1.0.4.47: the elements loaded ahead are held (a loose new Image() could be thrown
 	 * away – Nextcloud sends files with "do not store"), so paging shows the very element.
 	 */
+	/** The square preview the list shows, n pixels wide (the same address: the browser has the small one already). */
+	function listPreview(h, n) {
+		return D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=' + n + '&y=' + n + '&a=0&mode=cover&forceIcon=0&v=' + (h.mtime || 0);
+	}
 	function imgPreview(h) {
 		return D.root + '/index.php/core/preview?fileId=' + h.fileId + '&x=2048&y=2048&a=1';
 	}

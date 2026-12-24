@@ -1163,6 +1163,40 @@
 		sizeLog('vv realigned by ' + by);
 	}
 	/*
+	 * Typing in a bar at the top – the search field over the list, the one in the viewer (1.3.3.8, Jo, iPad video:
+	 * a tap into the search field and it was gone). Opening its keyboard, iPadOS can move the visible part down the
+	 * page although the field is in sight anyway: the list's side with the search field slid out at the top, only
+	 * the viewer followed. The visible part goes back to where the page stands (pageTop - offsetTop: the page
+	 * itself does not scroll). A few times at most for each time the keyboard comes – never against iPadOS on and
+	 * on; should it insist, the head comes down to what is seen (--fa-headdown), so the field is there either way.
+	 */
+	function barHold(v) {
+		const a = document.activeElement;
+		const bar = a && a.tagName === 'INPUT' && a.closest ? a.closest('.fa-head, #fa-pfind') : null;
+		const off = v && bar && Math.abs((v.scale || 1) - 1) < 0.01 ? v.offsetTop : 0;
+		const root = document.documentElement.style;
+		if (!bar || off <= 0.5) {
+			if (!bar) {
+				barHold.n = 0;
+			}
+			root.removeProperty('--fa-headdown');
+			return;
+		}
+		const now = performance.now();
+		if (barHold.n >= 4) {
+			root.setProperty('--fa-headdown', off + 'px');
+			return;
+		}
+		if (barHold.n && now - barHold.t < 60) {
+			return;   // the answer to the last one is still on its way (the timers below look again)
+		}
+		barHold.n = (barHold.n || 0) + 1;
+		barHold.t = now;
+		sizeLog('bar hold ' + barHold.n + ' vv ' + Math.round(v.height) + '@' + Math.round(off));
+		window.scrollTo(window.scrollX, Math.max(0, Math.round(v.pageTop - off)));
+		[100, 400].forEach((t) => setTimeout(viewerPin, t));
+	}
+	/*
 	 * The viewer stays in the part of the screen that can be seen (1.1.1.68, Jo: on the iPhone its title
 	 * bar left the top – with the keyboard open the page is pushed up): pinned to the visual viewport.
 	 */
@@ -1170,6 +1204,7 @@
 		const el = $('fa-viewer');
 		const v = window.visualViewport;
 		vvRealign(v);
+		barHold(v);
 		if (!v || el.hidden) {
 			el.style.top = '';
 			el.style.height = '';

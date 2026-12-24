@@ -484,6 +484,132 @@
 	 */
 	const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 	const DOTS = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>';
+	/**
+	 * The preview of the list behind the 360° viewer until that shows its own picture (1.3.3.8, Jo, iPhone video:
+	 * the list had a picture of the .insv, the tap led to seconds of black). For the app and the page.
+	 *  - at once the small one the list has loaded already, then a sharper one;
+	 *  - the viewer's page lies over it "lightened": its black lets the picture through, its buttons and its
+	 *    wheel stay to be seen and used;
+	 *  - it goes when the viewer has drawn something (its canvas is looked at right after it drew), when its
+	 *    video runs, or after 20 s; without a preview it is black as before.
+	 * url(n): the address of the preview n pixels wide. Returns { frame(iframe), off() }.
+	 */
+	window.FundusCover360 = function (box, url) {
+		const img = document.createElement('img');
+		img.className = 'fx-cover360';
+		img.alt = '';
+		img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;user-select:none;-webkit-user-select:none';
+		let fr = null;
+		let gone = false;
+		const off = () => {
+			if (gone) {
+				return;
+			}
+			gone = true;
+			if (fr) {
+				fr.style.mixBlendMode = '';
+				fr.style.position = '';
+				fr.style.zIndex = '';
+			}
+			img.remove();
+			box.style.isolation = '';
+		};
+		let none = false;
+		img.addEventListener('error', () => {
+			if (fr) {
+				off();
+				return;
+			}
+			none = true;   // no preview: it stays unseen until the page comes, the ground is black with it (CSS)
+			img.style.visibility = 'hidden';
+		}, { once: true });
+		img.addEventListener('load', () => {
+			const big = new Image();
+			big.addEventListener('load', () => {
+				if (!gone) {
+					img.src = big.src;
+				}
+			}, { once: true });
+			big.src = url(1024);
+		}, { once: true });
+		img.src = url(240);
+		box.style.isolation = 'isolate';   // blended with the picture only, not with what lies under the box
+		box.appendChild(img);
+
+		/** Has the viewer drawn a picture? Its largest canvas, made tiny: anything but black. */
+		const mini = document.createElement('canvas');
+		mini.width = mini.height = 12;
+		const pen = mini.getContext('2d', { willReadFrequently: true });
+		const drawn = (doc) => {
+			if ([...doc.querySelectorAll('video')].some((v) => v.currentTime > 0)) {
+				return true;
+			}
+			const c = [...doc.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+			if (!c || !c.width || !c.height || !pen) {
+				return false;
+			}
+			pen.clearRect(0, 0, 12, 12);
+			pen.drawImage(c, 0, 0, 12, 12);
+			const d = pen.getImageData(0, 0, 12, 12).data;
+			let n = 0;
+			for (let i = 0; i < d.length; i += 4) {
+				n += d[i + 3] > 0 && Math.max(d[i], d[i + 1], d[i + 2]) > 16 ? 1 : 0;
+			}
+			return n > 7;
+		};
+		return {
+			off,
+			frame(f) {
+				if (none) {
+					off();
+				}
+				if (gone) {
+					return;
+				}
+				fr = f;
+				f.style.position = 'relative';
+				f.style.zIndex = '1';
+				f.style.mixBlendMode = 'lighten';
+				const end = Date.now() + 20000;
+				const look = () => {
+					if (gone) {
+						return;
+					}
+					if (!f.isConnected || Date.now() > end) {
+						off();
+						return;
+					}
+					let win = null;
+					try {
+						win = f.contentWindow;
+						if (!win.document) {
+							throw new Error('closed');
+						}
+					} catch (e) {
+						off();   // not to be looked into: rather black than two pictures over each other
+						return;
+					}
+					// asked for between two frames, so it comes after the viewer's own drawing – later the
+					// browser has taken the picture out of the canvas
+					win.requestAnimationFrame(() => {
+						try {
+							if (drawn(win.document)) {
+								off();
+							}
+						} catch (e) {
+							off();
+						}
+					});
+					setTimeout(look, 90);
+				};
+				if (f.isConnected) {
+					look();
+				} else {
+					setTimeout(look, 0);
+				}
+			},
+		};
+	};
 	/*
 	 * Videos in the list that have no still yet (1.2.7.104, Jo: the previews showed up only after leaving the window and
 	 * coming back): their badge is noted, and whenever the status tells that more stills are done, those in sight are

@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.8 — 2026-12-24
+### Changed
+- Insta360 files: the preview from the list is shown at once and stays until the 360° viewer has its own picture, instead of a black screen.
+### Fixed
+- iPad: a tap into the search field could push the search field out at the top while the keyboard opened.
+
 ## 1.3.3.6 — 2026-12-24
 ### Changed
 - The line below the viewer's title ("Classify …", or where the document is filed) is gone: the document begins right under the title bar. The tag button in the title bar and the card in the list open the properties.
