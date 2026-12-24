@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.4 — 2026-12-24
+### Fixed
+- A photo or video the browser cannot show no longer takes the page arrows away: arrows and swipe lead on from there.
+- Holding a page arrow could crash the page in WebKit (Safari's engine).
+- The page arrows give way again when pressed, as every button.
+
 ## 1.3.3.3 — 2026-12-24
 ### Added
 - With the list hidden, every viewer (PDF, text, MiniMark, mail, Office, music, pictures) has arrows to the previous and next entry of the list; ← → do the same.

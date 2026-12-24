@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.3';
+	const VERSION = '1.3.3.4';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -7511,6 +7511,11 @@
 			c.append(again);
 		}
 		box.appendChild(c);
+		if (navMedia()) {
+			// a picture or video that cannot be shown: still one among the others – arrows and swipe go on from here (1.3.3.4)
+			zoom.img = c;
+			imgNavFresh();
+		}
 	}
 
 	// ---------------------------------------------------------- find in file
@@ -10099,7 +10104,7 @@
 			: target.addEventListener(type, fn, { capture: true, passive: true }));
 		let at = '';
 		on('pointermove', (e) => {
-			const now = e.screenX + ',' + e.screenY;
+			const now = e.clientX + ',' + e.clientY;
 			if (e.pointerType === 'mouse' && now !== at) {
 				if (at) {
 					navWake();
@@ -10110,10 +10115,10 @@
 		// a tap by finger (a swipe or scrolling is none); a video swallows its click, so it is measured here
 		let down = null;
 		on('pointerdown', (e) => {
-			down = { x: e.screenX, y: e.screenY, t: Date.now() };
+			down = { x: e.clientX, y: e.clientY, t: Date.now() };
 		});
 		on('pointerup', (e) => {
-			if (down && Math.hypot(e.screenX - down.x, e.screenY - down.y) < 10 && Date.now() - down.t < 600) {
+			if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && Date.now() - down.t < 600) {
 				if ($('fa-viewer').classList.contains('fa-nav-off')) {
 					navWake.at = Date.now();
 				}

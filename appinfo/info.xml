@@ -61,7 +61,7 @@ Alles Weitere zeigt die Hilfe in Fundus, Schritt für Schritt mit Bildern: Menü
 
 *Entstanden mit Hilfe von Anthropic Claude.*
     ]]></description>
-    <version>1.3.3.3</version>
+    <version>1.3.3.4</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>

@@ -334,6 +334,11 @@
 			c.append(again);
 		}
 		box.appendChild(c);
+		if (navMedia()) {
+			// a picture or video that cannot be shown: still one among the others – arrows and swipe go on from here (1.3.3.4)
+			zoom.img = c;
+			imgNavFresh();
+		}
 	}
 
 	// ---------------------------------------------------------- find in file

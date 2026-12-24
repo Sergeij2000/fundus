@@ -8,7 +8,7 @@ You know you have that document. But where? Fundus searches all your files, not 
 
 Fundus is an app for your [Nextcloud](https://nextcloud.com). Everything runs on your own server. Your files stay where they are, and nobody else gets to see them.
 
-Current version: **1.3.3.3** · [What’s new?](CHANGELOG.md) · Free and open source ([AGPL-3.0](LICENSE))
+Current version: **1.3.3.4** · [What’s new?](CHANGELOG.md) · Free and open source ([AGPL-3.0](LICENSE))
 
 ## What you do with Fundus
 
