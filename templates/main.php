@@ -303,7 +303,6 @@ $l = $_['l10n'] ?? $l;
 					<button type="button" id="fundus-mm-close" class="fm-close" aria-label="<?php p($l->t('Close')); ?>" title="<?php p($l->t('Close')); ?>">×</button>
 				</span>
 			</div>
-			<div id="fundus-mm-props-panel" class="fx-props" hidden></div>
 			<div id="fundus-mm-gone" class="fm-gone" role="alert" hidden></div>
 			<div id="fundus-mm-frame" class="fm-frame"></div>
 		</dialog>

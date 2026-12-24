@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.6 — 2026-12-24
+### Changed
+- The line below the viewer's title ("Classify …", or where the document is filed) is gone: the document begins right under the title bar. The tag button in the title bar and the card in the list open the properties.
+- A click or tap on a free spot of the document hides the page arrows, the next one shows them again. They still fade away by themselves.
+### Fixed
+- iPhone and iPad, opened from the home screen: after signing in inside the app, a swipe from the left edge pushed the whole app out and left a white page for some seconds.
+
 ## 1.3.3.5 — 2026-12-24
 ### Changed
 - One column and two now behave alike: arrows, ← →, swipes and ↑ ↓ lead to the previous and next entry of the list, whatever it is, and load the list on. The arrows ‹ › are in every viewer.

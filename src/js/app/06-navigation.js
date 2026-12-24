@@ -126,6 +126,7 @@
 		openViewer(p.h, p.mode, true);
 		viewerPosSet(p.pos);
 		histSync();
+		histGrown();
 	}
 	/** MiniMark's reading place: {i, off, y}, or null when it does not answer in time. */
 	function mmPosAsk(fr) {

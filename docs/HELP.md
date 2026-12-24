@@ -232,7 +232,7 @@ On a computer, and on an iPad held sideways, the list is on the left and the ope
 | 8 | Buttons | <img src="icons/find.svg" alt="find" width="18" align="center"> find in the text, <img src="icons/star.svg" alt="star" width="18" align="center"> favorite, <img src="icons/tag.svg" alt="tag" width="18" align="center"> properties, <img src="icons/edit.svg" alt="edit" width="18" align="center"> edit, <img src="icons/full.svg" alt="full" width="18" align="center"> hide the list, <img src="icons/share.svg" alt="share" width="18" align="center"> share |
 | 9 | Document | here you read, look and listen |
 
-The arrows on the left and right of a document lead to the previous and next entry of the list, whatever it is. To go through photos only, set the filter to photos. All arrows fade away after a few seconds. Move the mouse or tap the document and they are back.
+The arrows on the left and right of a document lead to the previous and next entry of the list, whatever it is. To go through photos only, set the filter to photos. All arrows fade away after a few seconds. Move the mouse or tap the document and they are back. A click or tap on a free spot also hides them at once, the next one shows them again.
 
 On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
 
@@ -444,7 +444,7 @@ Tap a binder to go into it. The search field now searches only in there:
 ### Filing a document yourself
 
 1. Open the document.
-2. In the light line below the title, tap **Classify …**, or the label that stands there.
+2. At the top, tap the button with the label <img src="icons/tag.svg" alt="tag" width="18" align="center">. It also works from the list: press and hold the entry, on a computer right-click it.
 3. At **Filing binder**, choose a name or type a new one.
 4. Tap **File it**.
 

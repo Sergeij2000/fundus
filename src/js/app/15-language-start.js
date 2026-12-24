@@ -333,7 +333,9 @@
 
 	function init() {
 		mmLang();
-		rootGuard();   // first: before anything opened at the start adds a step of its own
+		if (rootGuard()) {   // first: before anything opened at the start adds a step of its own
+			return;
+		}
 		initPullRefresh();
 		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
 		document.addEventListener('click', (e) => {
@@ -991,12 +993,11 @@
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 
-		// Properties of a document (js/props.js, 1.2.6.55 all documents): button in the viewer's head, line below it
+		// Properties of a document (js/props.js, 1.2.6.55 all documents): the button in the viewer's head
 		if (window.FundusProps) {
 			props = window.FundusProps({
 				uid: D.uid || '',
 				button: $('fa-viewer-props'),
-				panel: $('fa-viewer-props-panel'),
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
 				tr,
 				dirty: viewerDirty,

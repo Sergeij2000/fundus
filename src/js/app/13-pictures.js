@@ -995,6 +995,7 @@
 		viewer.prev = [];
 		viewer.seq++;
 		histSync();   // the open file's entries go from the browser's history (1.2.4.29)
+		histGrown();
 		setTimeout(refreshIfPending, 0);   // a change while the viewer was open
 		findReset();
 		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it

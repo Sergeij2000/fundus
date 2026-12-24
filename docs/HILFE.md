@@ -232,7 +232,7 @@ Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts da
 | 8 | Knöpfe | <img src="icons/find.svg" alt="find" width="18" align="center"> im Text suchen, <img src="icons/star.svg" alt="star" width="18" align="center"> Favorit, <img src="icons/tag.svg" alt="tag" width="18" align="center"> Eigenschaften, <img src="icons/edit.svg" alt="edit" width="18" align="center"> Bearbeiten, <img src="icons/full.svg" alt="full" width="18" align="center"> Liste ausblenden, <img src="icons/share.svg" alt="share" width="18" align="center"> Teilen |
 | 9 | Dokument | hier liest, siehst und hörst du |
 
-Die Pfeile links und rechts im Dokument führen zum vorigen und nächsten Eintrag der Liste, was immer es ist. Willst du nur durch Fotos blättern, stell den Filter auf Fotos. Alle Pfeile verschwinden nach einigen Sekunden. Bewegst du die Maus oder tippst ins Dokument, sind sie wieder da.
+Die Pfeile links und rechts im Dokument führen zum vorigen und nächsten Eintrag der Liste, was immer es ist. Willst du nur durch Fotos blättern, stell den Filter auf Fotos. Alle Pfeile verschwinden nach einigen Sekunden. Bewegst du die Maus oder tippst ins Dokument, sind sie wieder da. Ein Klick oder Tipp auf eine freie Stelle blendet sie auch sofort aus, der nächste wieder ein.
 
 Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt er den Bildschirm. Zurück geht es mit dem Pfeil oben links oder mit einem Wisch vom linken Rand nach rechts.
 
@@ -444,7 +444,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 ### Ein Dokument selbst einordnen
 
 1. Das Dokument öffnen.
-2. In der hellen Zeile unter dem Titel auf **Einordnen …** tippen, oder auf das Etikett, das dort steht.
+2. Oben auf den Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="center"> tippen. Aus der Liste geht es auch: lange auf den Eintrag drücken, am Computer mit der rechten Maustaste klicken.
 3. Bei **Ablageordner** einen Namen wählen oder einen neuen eintippen.
 4. Auf **Einordnen** tippen.
 

@@ -765,6 +765,8 @@
 	 * in the list. Turning on with keys or a swipe leaves them away. A mouse resting on an arrow, or an arrow
 	 * reached with the keyboard, keeps them. Over a page of another server (Office, a web page) neither mouse nor
 	 * tap can be noticed: there they stay, else nothing would bring them back.
+	 * A click or tap in what is shown, not on a control, switches them off and on (1.3.3.6, Jo). Switched off so
+	 * they stay away: a moved mouse alone does not bring them back, the next click, tap or file from the list does.
 	 */
 	const NAV_MS = 4000;
 	const NAV_ARROWS = '.fa-imgnav, .fa-totop';
@@ -797,7 +799,11 @@
 	function navWake() {
 		clearTimeout(navWake.t);
 		const v = $('fa-viewer');
-		v.classList.remove('fa-nav-off');
+		if (v.classList.contains('fa-nav-off')) {
+			v.classList.remove('fa-nav-off');
+			navWake.on = Date.now();
+		}
+		navWake.put = false;
 		if (v.hidden) {
 			return;
 		}
@@ -813,6 +819,41 @@
 				v.classList.add('fa-nav-off');
 			}
 		}, NAV_MS);
+	}
+	/** Something to press or write in – everything else is the page itself. */
+	function navControl(e) {
+		const t = e.target;
+		if (!t || t.nodeType !== 1) {
+			return false;
+		}
+		if (t.closest('button, a[href], input, select, textarea, label, summary, audio, [role="button"], [role="slider"], [role="checkbox"], [role="menuitem"], [role="tab"]')) {
+			return true;
+		}
+		if (t.tagName === 'VIDEO') {
+			const b = t.getBoundingClientRect();
+			return t.controls && e.clientY > b.bottom - 64;   // the browser's own bar at the lower edge
+		}
+		return t.ownerDocument.defaultView.getComputedStyle(t).cursor === 'pointer';
+	}
+	/** A click or tap: brings the arrows back, or – in the page shown, not on a control – puts them away. */
+	function navTap(e) {
+		const v = $('fa-viewer');
+		if (v.classList.contains('fa-nav-off')) {
+			navWake.at = Date.now();
+			navWake();
+			return;
+		}
+		const page = e.target && (e.target.ownerDocument !== document || $('fa-viewer-frame').contains(e.target));
+		if (!page || navControl(e)
+			|| Date.now() - (navWake.on || 0) < 600   // the mouse on its way to this click has just brought them
+			|| viewer.mode === 'audio'   // the player: a tap there leads to the list (playerTapHome)
+			|| $('fa-viewer-edit').classList.contains('fa-editing')) {   // written in: a click sets the caret
+			navWake();
+			return;
+		}
+		clearTimeout(navWake.t);
+		v.classList.add('fa-nav-off');
+		navWake.put = true;
 	}
 	/** A file shown: arrows that had faded stay away while turning on, else the time starts anew. */
 	function navShown() {
@@ -832,7 +873,7 @@
 		on('pointermove', (e) => {
 			const now = e.clientX + ',' + e.clientY;
 			if (e.pointerType === 'mouse' && now !== at) {
-				if (at) {
+				if (at && !navWake.put) {
 					navWake();
 				}
 				at = now;
@@ -845,10 +886,7 @@
 		});
 		on('pointerup', (e) => {
 			if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && Date.now() - down.t < 600) {
-				if ($('fa-viewer').classList.contains('fa-nav-off')) {
-					navWake.at = Date.now();
-				}
-				navWake();
+				navTap(e);
 			}
 			down = null;
 		});
@@ -861,6 +899,8 @@
 		}
 	}, true);
 	navListen($('fa-viewer'));
+	// a page inside the viewer is listened to as soon as it is there
+	$('fa-viewer').addEventListener('load', () => navFrames($('fa-viewer-frame')), true);
 	function imgNav(h) {
 		// in a picture the arrows lie on it; a document's page scrolls and is emptied and filled by itself: on the viewer
 		const media = navMedia();

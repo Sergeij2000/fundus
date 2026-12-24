@@ -1038,6 +1038,13 @@
 			}
 		}, 20000);
 	}
+	/** Measuring aid (1.3.3.6): on iPhone/iPad as an app a page in the viewer must leave nothing in the history. */
+	function histGrown() {
+		if (!nav.mirror && nav.len && history.length > nav.len) {
+			sizeLog('history: grown by ' + (history.length - nav.len) + ' while a page was in the viewer (' + viewer.mode + ')');
+			nav.len = history.length;
+		}
+	}
 	/** History = stack: entries added at once, surplus ones taken away (after a swipe of ours: BACK_TWIN later). */
 	function histSync() {
 		if (!nav.guarded || nav.goPending) {
@@ -1071,11 +1078,47 @@
 			}, 1500);
 		}
 	}
-	/** At the start: the page's entry is the bottom of Fundus' history (not for a window opened to collect). */
+	/*
+	 * iPhone and iPad as an app, Fundus not at the bottom of the window's history (1.3.3.6, Jo, iPad video: a swipe from
+	 * the left edge pushed the whole app out, white for three seconds): signing in inside the app leaves its pages
+	 * below, and the entry kept below the top list (rootGuard) gave iOS' own swipe something to go to. The window
+	 * began with Fundus ("fundus.home"), so its lowest page is Fundus: the app goes down there and starts there –
+	 * nothing below it, nothing to swipe to. True: on its way, this start ends here.
+	 */
+	const HOME = 'fundus.home';
+	function homeDown() {
+		try {
+			if (sessionStorage.getItem(HOME) !== '1') {
+				return false;
+			}
+			const u = new URL(location.href);
+			u.searchParams.delete('fresh');
+			sessionStorage.setItem('fundus.hometo', u.pathname + u.search + u.hash);
+			sessionStorage.setItem('fundus.histbottom', '1');
+			sessionStorage.removeItem(HOME);   // tried once: no answer – the next start keeps its entry as before
+		} catch (e) {
+			return false;
+		}
+		sizeLog('history before Fundus: down to its first page (' + (history.length - 1) + ')');
+		history.go(1 - history.length);
+		setTimeout(() => {
+			sessionStorage.removeItem('fundus.histbottom');
+			location.replace(location.pathname + '?fresh=' + Date.now());
+		}, 2500);
+		return true;
+	}
+	// the lowest page taken out of the browser's memory as it was left (signed out, say): loaded anew there
+	window.addEventListener('pageshow', (e) => {
+		if (e.persisted && sessionStorage.getItem('fundus.histbottom') === '1') {
+			location.replace(location.pathname + '?fresh=' + Date.now());
+		}
+	});
+	/** At the start: the page's entry is the bottom of Fundus' history (not for a window opened to collect).
+	 *  True: the page is being left for the lowest one (homeDown). */
 	function rootGuard() {
 		const q = new URLSearchParams(location.search);
 		if (q.get('back') || q.get('collect') === '1') {
-			return;   // goes back to its article by itself
+			return false;   // goes back to its article by itself
 		}
 		try {
 			history.scrollRestoration = 'manual';   // the lists keep their places themselves
@@ -1092,13 +1135,30 @@
 		} catch (e) {
 			// none
 		}
+		const touchApp = isAppWindow() && splitTouch();
+		const was = history.state || {};
+		// loaded anew by iOS (the app was long in the background): the entry itself says that it is the lowest
+		if (touchApp && was.fa === 'step' && was.home) {
+			bottom = true;
+		}
 		const before = !bottom && history.length > 1;
+		if (touchApp && before && homeDown()) {
+			return true;
+		}
 		nav.before = before;
 		if (before) {
 			history.replaceState({ fa: 'step', d: -1 }, '');
 			history.pushState({ fa: 'step', d: 0 }, '');
 		} else {
-			history.replaceState({ fa: 'step', d: 0 }, '');
+			let to = '';
+			try {
+				sessionStorage.setItem(HOME, '1');
+				to = sessionStorage.getItem('fundus.hometo') || '';   // what the start before was asked to open
+				sessionStorage.removeItem('fundus.hometo');
+			} catch (e) {
+				// nothing kept
+			}
+			history.replaceState({ fa: 'step', d: 0, home: true }, '', to || undefined);
 		}
 		nav.hist = 0;
 		nav.guarded = true;
@@ -1107,9 +1167,11 @@
 		// gave iOS' own swipe something to show – a blank page sliding in. So nothing goes into it there;
 		// with nothing to go back to, iOS' swipe does nothing and Fundus' own swipe alone acts. A browser tab
 		// and the computer keep one entry per step (the back button, two fingers on a Mac).
-		nav.mirror = !(isAppWindow() && splitTouch());
+		nav.mirror = !touchApp;
+		nav.len = history.length;
 		sizeLog('history before Fundus: ' + (before ? 'yes (' + history.length + ', one entry below kept)' : 'no'));
 		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + (nav.mirror ? '' : ', history: none') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
+		return false;
 	}
 	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
 	function navBack(how) {

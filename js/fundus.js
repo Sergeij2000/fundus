@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.5';
+	const VERSION = '1.3.3.6';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3712,7 +3712,6 @@
 			props = window.FundusProps({
 				uid: (window.OC && OC.getCurrentUser && OC.getCurrentUser() && OC.getCurrentUser().uid) || '',
 				button: $('fundus-mm-props'),
-				panel: $('fundus-mm-props-panel'),
 				request: (method, path, data) => (method === 'GET' ? api(path) : postJson(path, data))
 					.catch((e) => {
 						throw new Error(String(e.message).replace(/^HTTP \d+ – /, ''));

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.5';
+	const VERSION = '1.3.3.6';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3514,6 +3514,7 @@
 		openViewer(p.h, p.mode, true);
 		viewerPosSet(p.pos);
 		histSync();
+		histGrown();
 	}
 	/** MiniMark's reading place: {i, off, y}, or null when it does not answer in time. */
 	function mmPosAsk(fr) {
@@ -5922,6 +5923,13 @@
 			}
 		}, 20000);
 	}
+	/** Measuring aid (1.3.3.6): on iPhone/iPad as an app a page in the viewer must leave nothing in the history. */
+	function histGrown() {
+		if (!nav.mirror && nav.len && history.length > nav.len) {
+			sizeLog('history: grown by ' + (history.length - nav.len) + ' while a page was in the viewer (' + viewer.mode + ')');
+			nav.len = history.length;
+		}
+	}
 	/** History = stack: entries added at once, surplus ones taken away (after a swipe of ours: BACK_TWIN later). */
 	function histSync() {
 		if (!nav.guarded || nav.goPending) {
@@ -5955,11 +5963,47 @@
 			}, 1500);
 		}
 	}
-	/** At the start: the page's entry is the bottom of Fundus' history (not for a window opened to collect). */
+	/*
+	 * iPhone and iPad as an app, Fundus not at the bottom of the window's history (1.3.3.6, Jo, iPad video: a swipe from
+	 * the left edge pushed the whole app out, white for three seconds): signing in inside the app leaves its pages
+	 * below, and the entry kept below the top list (rootGuard) gave iOS' own swipe something to go to. The window
+	 * began with Fundus ("fundus.home"), so its lowest page is Fundus: the app goes down there and starts there –
+	 * nothing below it, nothing to swipe to. True: on its way, this start ends here.
+	 */
+	const HOME = 'fundus.home';
+	function homeDown() {
+		try {
+			if (sessionStorage.getItem(HOME) !== '1') {
+				return false;
+			}
+			const u = new URL(location.href);
+			u.searchParams.delete('fresh');
+			sessionStorage.setItem('fundus.hometo', u.pathname + u.search + u.hash);
+			sessionStorage.setItem('fundus.histbottom', '1');
+			sessionStorage.removeItem(HOME);   // tried once: no answer – the next start keeps its entry as before
+		} catch (e) {
+			return false;
+		}
+		sizeLog('history before Fundus: down to its first page (' + (history.length - 1) + ')');
+		history.go(1 - history.length);
+		setTimeout(() => {
+			sessionStorage.removeItem('fundus.histbottom');
+			location.replace(location.pathname + '?fresh=' + Date.now());
+		}, 2500);
+		return true;
+	}
+	// the lowest page taken out of the browser's memory as it was left (signed out, say): loaded anew there
+	window.addEventListener('pageshow', (e) => {
+		if (e.persisted && sessionStorage.getItem('fundus.histbottom') === '1') {
+			location.replace(location.pathname + '?fresh=' + Date.now());
+		}
+	});
+	/** At the start: the page's entry is the bottom of Fundus' history (not for a window opened to collect).
+	 *  True: the page is being left for the lowest one (homeDown). */
 	function rootGuard() {
 		const q = new URLSearchParams(location.search);
 		if (q.get('back') || q.get('collect') === '1') {
-			return;   // goes back to its article by itself
+			return false;   // goes back to its article by itself
 		}
 		try {
 			history.scrollRestoration = 'manual';   // the lists keep their places themselves
@@ -5976,13 +6020,30 @@
 		} catch (e) {
 			// none
 		}
+		const touchApp = isAppWindow() && splitTouch();
+		const was = history.state || {};
+		// loaded anew by iOS (the app was long in the background): the entry itself says that it is the lowest
+		if (touchApp && was.fa === 'step' && was.home) {
+			bottom = true;
+		}
 		const before = !bottom && history.length > 1;
+		if (touchApp && before && homeDown()) {
+			return true;
+		}
 		nav.before = before;
 		if (before) {
 			history.replaceState({ fa: 'step', d: -1 }, '');
 			history.pushState({ fa: 'step', d: 0 }, '');
 		} else {
-			history.replaceState({ fa: 'step', d: 0 }, '');
+			let to = '';
+			try {
+				sessionStorage.setItem(HOME, '1');
+				to = sessionStorage.getItem('fundus.hometo') || '';   // what the start before was asked to open
+				sessionStorage.removeItem('fundus.hometo');
+			} catch (e) {
+				// nothing kept
+			}
+			history.replaceState({ fa: 'step', d: 0, home: true }, '', to || undefined);
 		}
 		nav.hist = 0;
 		nav.guarded = true;
@@ -5991,9 +6052,11 @@
 		// gave iOS' own swipe something to show – a blank page sliding in. So nothing goes into it there;
 		// with nothing to go back to, iOS' swipe does nothing and Fundus' own swipe alone acts. A browser tab
 		// and the computer keep one entry per step (the back button, two fingers on a Mac).
-		nav.mirror = !(isAppWindow() && splitTouch());
+		nav.mirror = !touchApp;
+		nav.len = history.length;
 		sizeLog('history before Fundus: ' + (before ? 'yes (' + history.length + ', one entry below kept)' : 'no'));
 		sizeLog('app window: ' + (isAppWindow() ? 'yes' : 'no') + (nav.mirror ? '' : ', history: none') + ' (standalone ' + (window.navigator.standalone === true ? 'yes' : String(window.navigator.standalone)) + ')');
+		return false;
 	}
 	/** One step back off the stack. how: 'arrow', 'swipe', 'key', 'browser'. False: nothing was on it. */
 	function navBack(how) {
@@ -10132,6 +10195,8 @@
 	 * in the list. Turning on with keys or a swipe leaves them away. A mouse resting on an arrow, or an arrow
 	 * reached with the keyboard, keeps them. Over a page of another server (Office, a web page) neither mouse nor
 	 * tap can be noticed: there they stay, else nothing would bring them back.
+	 * A click or tap in what is shown, not on a control, switches them off and on (1.3.3.6, Jo). Switched off so
+	 * they stay away: a moved mouse alone does not bring them back, the next click, tap or file from the list does.
 	 */
 	const NAV_MS = 4000;
 	const NAV_ARROWS = '.fa-imgnav, .fa-totop';
@@ -10164,7 +10229,11 @@
 	function navWake() {
 		clearTimeout(navWake.t);
 		const v = $('fa-viewer');
-		v.classList.remove('fa-nav-off');
+		if (v.classList.contains('fa-nav-off')) {
+			v.classList.remove('fa-nav-off');
+			navWake.on = Date.now();
+		}
+		navWake.put = false;
 		if (v.hidden) {
 			return;
 		}
@@ -10180,6 +10249,41 @@
 				v.classList.add('fa-nav-off');
 			}
 		}, NAV_MS);
+	}
+	/** Something to press or write in – everything else is the page itself. */
+	function navControl(e) {
+		const t = e.target;
+		if (!t || t.nodeType !== 1) {
+			return false;
+		}
+		if (t.closest('button, a[href], input, select, textarea, label, summary, audio, [role="button"], [role="slider"], [role="checkbox"], [role="menuitem"], [role="tab"]')) {
+			return true;
+		}
+		if (t.tagName === 'VIDEO') {
+			const b = t.getBoundingClientRect();
+			return t.controls && e.clientY > b.bottom - 64;   // the browser's own bar at the lower edge
+		}
+		return t.ownerDocument.defaultView.getComputedStyle(t).cursor === 'pointer';
+	}
+	/** A click or tap: brings the arrows back, or – in the page shown, not on a control – puts them away. */
+	function navTap(e) {
+		const v = $('fa-viewer');
+		if (v.classList.contains('fa-nav-off')) {
+			navWake.at = Date.now();
+			navWake();
+			return;
+		}
+		const page = e.target && (e.target.ownerDocument !== document || $('fa-viewer-frame').contains(e.target));
+		if (!page || navControl(e)
+			|| Date.now() - (navWake.on || 0) < 600   // the mouse on its way to this click has just brought them
+			|| viewer.mode === 'audio'   // the player: a tap there leads to the list (playerTapHome)
+			|| $('fa-viewer-edit').classList.contains('fa-editing')) {   // written in: a click sets the caret
+			navWake();
+			return;
+		}
+		clearTimeout(navWake.t);
+		v.classList.add('fa-nav-off');
+		navWake.put = true;
 	}
 	/** A file shown: arrows that had faded stay away while turning on, else the time starts anew. */
 	function navShown() {
@@ -10199,7 +10303,7 @@
 		on('pointermove', (e) => {
 			const now = e.clientX + ',' + e.clientY;
 			if (e.pointerType === 'mouse' && now !== at) {
-				if (at) {
+				if (at && !navWake.put) {
 					navWake();
 				}
 				at = now;
@@ -10212,10 +10316,7 @@
 		});
 		on('pointerup', (e) => {
 			if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && Date.now() - down.t < 600) {
-				if ($('fa-viewer').classList.contains('fa-nav-off')) {
-					navWake.at = Date.now();
-				}
-				navWake();
+				navTap(e);
 			}
 			down = null;
 		});
@@ -10228,6 +10329,8 @@
 		}
 	}, true);
 	navListen($('fa-viewer'));
+	// a page inside the viewer is listened to as soon as it is there
+	$('fa-viewer').addEventListener('load', () => navFrames($('fa-viewer-frame')), true);
 	function imgNav(h) {
 		// in a picture the arrows lie on it; a document's page scrolls and is emptied and filled by itself: on the viewer
 		const media = navMedia();
@@ -11481,6 +11584,7 @@
 		viewer.prev = [];
 		viewer.seq++;
 		histSync();   // the open file's entries go from the browser's history (1.2.4.29)
+		histGrown();
 		setTimeout(refreshIfPending, 0);   // a change while the viewer was open
 		findReset();
 		// What can wait until the view has slid out (1.0.4.43): hiding it, emptying it
@@ -12656,7 +12760,9 @@
 
 	function init() {
 		mmLang();
-		rootGuard();   // first: before anything opened at the start adds a step of its own
+		if (rootGuard()) {   // first: before anything opened at the start adds a step of its own
+			return;
+		}
 		initPullRefresh();
 		// links to a map or a Nextcloud page (the photo's place in its details, …) open inside the app (1.1.2.16)
 		document.addEventListener('click', (e) => {
@@ -13314,12 +13420,11 @@
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 
-		// Properties of a document (js/props.js, 1.2.6.55 all documents): button in the viewer's head, line below it
+		// Properties of a document (js/props.js, 1.2.6.55 all documents): the button in the viewer's head
 		if (window.FundusProps) {
 			props = window.FundusProps({
 				uid: D.uid || '',
 				button: $('fa-viewer-props'),
-				panel: $('fa-viewer-props-panel'),
 				request: (method, path, data) => (method === 'GET' ? api(path) : apiPost(path, data)),
 				tr,
 				dirty: viewerDirty,

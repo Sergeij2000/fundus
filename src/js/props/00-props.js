@@ -3,8 +3,8 @@
  * Fundus – an entry's properties (used by the app and by the web page alike). Since 1.2.6.55 (Jo: change type,
  * filing, sender and subject of a document) for every document – PDF, Office file, text, Markdown file, mail:
  *
- *  - a line under the viewer's head with what it is: "Rechnung · Hausverwaltung · GALANT · <tag sign> Haus, Auto +1" (o.panel);
- *    a tap on it or on the head's tag button (o.button) opens
+ *  - the tag button in the viewer's head (o.button) opens it (until 1.3.3.5 a line under the head too, Jo: it took height
+ *    from the document and stood out white between the dark head and a dark picture);
  *  - the dialog (the look of "Collect"): type to choose, filing binder and register (1.2.7.4: always), sender and subject to write, the tags as chips
  *    with suggestions (kept in Fundus for every document, 1.2.7.1); for a Markdown file also its source, author and date. Every change is written at once. A
  *    field set by hand stays when Fundus recognises the document again ("✎ by you"); "↺" hands it back. After a
@@ -12,7 +12,6 @@
  *  - the same dialog from the label on a card in the list (FundusDocType.mark → window.FundusPropsOpen).
  *
  *   o.button   the head's button (optional)
- *   o.panel    the (empty) element below the head for the line (optional)
  *   o.request(method, path, data)   Promise of the server's answer (errors: Error with the message)
  *   o.tr(text, vars)
  *   o.host()   where the dialog goes (default: document.body)
@@ -316,49 +315,8 @@
 			return (e && e.name) || (DT() ? DT().label(id, tr) : id);
 		};
 
-		// ---------------------------------------------------------------- the line under the head
-
-		function summary() {
-			if (!o.panel) {
-				return;
-			}
-			const h = st.h;
-			o.panel.textContent = '';
-			if (!documentish(h)) {
-				o.panel.hidden = true;
-				return;
-			}
-			const parts = [];
-			if (h.doctype) {
-				parts.push(h.doctypeName || (DT() ? DT().label(h.doctype, tr) : h.doctype));
-			}
-			if (h.places && h.places.length) {
-				parts.push(h.places[0].path + (h.places.length > 1 ? ' +' + (h.places.length - 1) : ''));
-			}
-			if (h.sender && !h.mail) {
-				parts.push(h.sender);
-			}
-			// the tags by name behind a tag sign (1.2.7.105, Jo: "1 Tag" read as "one day"): two, then "+3"
-			const tags = h.tags || [];
-			const b = el('button', 'fx-props-sum' + (parts.length || tags.length ? '' : ' fx-props-sum-empty'),
-				parts.length || tags.length ? parts.join(' · ') + (parts.length && tags.length ? ' · ' : '') : tr('Classify …'));
-			b.type = 'button';
-			if (tags.length) {
-				const g = el('span', 'fx-props-sumtags');
-				g.setAttribute('aria-label', tr('Tags') + ': ' + tags.join(', '));
-				g.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5V4.8C3 3.8 3.8 3 4.8 3h6.7l9.2 9.2a1.6 1.6 0 0 1 0 2.3l-6.2 6.2a1.6 1.6 0 0 1-2.3 0L3 11.5z"/><circle cx="7.8" cy="7.8" r="1.4"/></svg>';
-				g.appendChild(document.createTextNode(tags.slice(0, 2).join(', ') + (tags.length > 2 ? ' +' + (tags.length - 2) : '')));
-				b.appendChild(g);
-			}
-			b.title = tr('Type, filing, sender, subject and tags');
-			b.addEventListener('click', () => openFor(h));
-			o.panel.appendChild(b);
-			o.panel.hidden = false;
-		}
-
-		/** A change reached the entry: the line, the cards showing it and the caller learn of it. */
+		/** A change reached the entry: the cards showing it and the caller learn of it. */
 		function touched() {
-			summary();
 			if (DT() && DT().changed) {
 				DT().changed(st.h);
 			}
@@ -984,9 +942,6 @@
 			o.button.addEventListener('click', () => (st.open ? close() : openFor(st.h)));
 			o.button.setAttribute('aria-expanded', 'false');
 		}
-		if (o.panel) {
-			o.panel.hidden = true;
-		}
 
 		function show(h) {
 			close();
@@ -1001,17 +956,6 @@
 			}
 			rows.textContent = '';
 			chips.textContent = '';
-			summary();
-			// the page's MiniMark window knows only the file: its class from the server for the line
-			if (h && documentish(h) && h.doctype === undefined && o.panel) {
-				o.request('GET', '/api/class?id=' + h.fileId).then((i) => {
-					if (st.h === h && !st.open) {
-						st.info = i;
-						adopt(i);
-						summary();
-					}
-				}).catch(() => {});
-			}
 		}
 
 		return {

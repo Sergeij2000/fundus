@@ -34,7 +34,9 @@ const LIST = [0, 0, 512, 860];
 	const shot = async (n, sel, pad = 0, maxH = 0) => {
 		await wait(350);
 		for (const m of ['light', 'dark']) {
-			await p.emulateMedia({ colorScheme: m }); await wait(450); const s = { path: OUT + n + '-' + m + '.png' };
+			// the page arrows fade away after some seconds (1.3.3.3): in the pictures they show
+			await p.evaluate(() => { const v = document.getElementById('fa-viewer'); if (v) { v.classList.remove('fa-nav-off'); } });
+			await p.emulateMedia({ colorScheme: m }); await wait(750); const s = { path: OUT + n + '-' + m + '.png' };
 			if (sel) {
 				const r = Array.isArray(sel) ? { x: sel[0], y: sel[1], width: sel[2], height: sel[3] } : await p.locator(sel).first().boundingBox();
 				if (!r) { throw new Error('nothing at ' + sel); }
