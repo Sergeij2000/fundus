@@ -439,6 +439,9 @@
 		const setStatus = (t, err) => {
 			status.textContent = t || '';
 			status.classList.toggle('fx-props-err', !!err);
+			if (t) {
+				status.scrollIntoView({ block: 'nearest' });   // never below the edge (1.3.2.10)
+			}
 			status.classList.toggle('fx-props-busy', /…$/.test(t || ''));   // still at work: grey; green or red is the result (1.3.2.9, Jo)
 		};
 

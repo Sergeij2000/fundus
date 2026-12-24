@@ -390,8 +390,29 @@
 		const done = el('button', 'fx-pd-done ' + (o.doneClass || ''), tr('Done'));
 		done.type = 'button';
 		tagRow.classList.add('fx-pd-row');
-		panel.append(headRow, nameLine, tagRow, rows, fields, same, status, done);   // the tags at the very top (1.2.7.98, Jo)
+		// message and "Done" stay in view at the lower edge whatever unfolds above (1.3.2.10, Jo: with the list of tags open
+		// both were below the edge – "Saved" was not to be seen); its line is kept free, so nothing moves when it comes
+		const foot = el('div', 'fx-pd-foot');
+		foot.append(status, done);
+		status.setAttribute('aria-live', 'polite');
+		panel.append(headRow, nameLine, tagRow, rows, fields, same, foot);   // the tags at the very top (1.2.7.98, Jo)
 		dlg.appendChild(panel);
+		// above the on-screen keyboard, as Fundus' questions (js/ask.js)
+		const vv = window.visualViewport;
+		const fit = () => {
+			if (dlg.hidden || !vv) {
+				return;
+			}
+			const below = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+			const kb = below > 80;
+			dlg.classList.toggle('fx-pd-kb', kb);
+			dlg.style.paddingBottom = kb ? Math.round(below) + 'px' : '';
+			panel.style.maxHeight = kb ? Math.round(vv.height - 12) + 'px' : '';
+		};
+		if (vv) {
+			vv.addEventListener('resize', fit);
+			vv.addEventListener('scroll', fit);
+		}
 		dlg.addEventListener('click', (e) => {
 			if (e.target === dlg) {
 				close();
@@ -899,6 +920,7 @@
 			st.open = true;
 			(o.host ? o.host() : document.body).appendChild(dlg);
 			dlg.hidden = false;
+			fit();
 			document.addEventListener('keydown', onKey, true);
 			if (o.button) {
 				o.button.classList.add('fx-props-open');

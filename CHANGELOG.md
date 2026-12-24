@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.10 — 2026-12-24
+- Properties: the message (“Saving …”, “Saved”) and “Done” stay in view at the lower edge, also with the list of tags unfolded and above the on-screen keyboard.
+
 ## 1.3.2.9 — 2026-12-24
 - Rules of a filing binder: a word typed or taken away shows at once; the page is no longer greyed until the server has answered, only the numbers are pale until they are counted anew.
 - The filing opened and scrolled at once: the list no longer jumps back to the top a moment later, and the documents of the list before no longer stand below the binders.
