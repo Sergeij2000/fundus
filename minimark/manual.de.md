@@ -1,6 +1,6 @@
 # MiniMark – Handbuch
 
-Stand: Version 1.4.5 (0)
+Stand: Version 1.4.5 (1)
 
 Dies ist das vollständige Handbuch zum Nachschlagen. Für den Alltag genügt die kurze [Hilfe mit Bildern](help.de.md).
 

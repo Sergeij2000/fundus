@@ -2,6 +2,9 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.5 (1)
+- Fixed: printing from the page view in Safari (also as a web app and embedded in Fundus) put a blank sheet after every page. Safari counts whole points, so a page exactly as high as the paper spilled over.
+
 ## 1.4.5 (0)
 - Project: the build and update script `update_electron.sh` is now called `update_minimark.sh`. MiniMark itself is unchanged.
 

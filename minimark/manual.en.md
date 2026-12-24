@@ -1,6 +1,6 @@
 # MiniMark – Manual
 
-As of version 1.4.5 (0)
+As of version 1.4.5 (1)
 
 This is the complete manual for looking things up. For everyday use the short [help with pictures](help.en.md) is enough.
 

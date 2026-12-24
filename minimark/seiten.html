@@ -44,7 +44,11 @@ html.mmprinting [data-fndef]::after{display:none!important}   /* ↩ nicht druck
   html,body{margin:0!important;padding:0!important;background:none!important}
   #mmWait,.mmrow,#mmFlowBox{display:none!important}   /* .mmrow (Zeilenumbruch „Wie ein Buch“) erzeugte beim Drucken/PDF eine Leerseite (1.3.1.22) */
   #mmPages{display:block!important;zoom:1!important;padding:0!important;margin:0!important;max-width:none!important}
-  .mmpage{box-shadow:none!important;margin:0!important;break-after:page}
+  /* Safari counts whole points per sheet (A4: 841 instead of 841.89 pt): a page exactly as high as the paper spills over and
+     leaves a blank sheet behind it. So the printed page is 2px shorter (its height is an inline style, hence !important);
+     the shadow continues the page colour down to the edge of the paper – a shadow takes no room in the layout (1.4.5.1) */
+  .mmpage{box-shadow:0 2px 0 var(--mmbg,transparent)!important;height:calc(var(--mmph) - 2px)!important;margin:0!important;break-after:page}
+  .mmpage>.mmhf-bottom,.mmpage>.mmlogo{margin-bottom:-2px!important}   /* placed from the bottom edge: stay where they were */
   .mmpage:last-child{break-after:auto}
 }
 html.mmthin, html.mmthin * { scrollbar-width: thin; scrollbar-color: rgba(128,128,128,.45) transparent; }
@@ -541,7 +545,7 @@ function mmPaginate(flow, p, pages) {   // pages: the pages so far (areas with a
     t.insertBefore(g, t.firstChild); t.style.tableLayout = 'fixed'; t.style.width = w.all + 'px'; }
   const box = document.getElementById('mmPages');
   const newPage = (area) => { const P = document.createElement('div'); P.className = 'mmpage'; P.dataset.pageNumber = pages.length + 1; P.dataset.area = area; P.mmG = G; if (G.cls) P.classList.add(G.cls);
-    P.style.width = G.W + 'px'; P.style.height = G.Hp + 'px';
+    P.style.width = G.W + 'px'; P.style.height = G.Hp + 'px'; P.style.setProperty('--mmph', G.Hp + 'px');
     const Ar = document.createElement('div'); Ar.className = 'mmarea'; Ar.style.cssText = 'left:' + G.l + 'px;top:' + G.t + 'px;width:' + G.Wc + 'px;height:' + G.H + 'px';
     P.appendChild(Ar); box.appendChild(P); pages.push(P); return Ar; };
   const areaOf = ed => { const e = ed.querySelector(':scope>[class*="mma"]'); const m = e && e.className.match(/\bmma(\d+)\b/); return m ? +m[1] : (pages.length ? +pages[pages.length - 1].dataset.area : 0); };
@@ -581,7 +585,9 @@ const MM_POS = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-ce
 function mmHF(P, n, total) {
   const G = P.mmG || mmG, spec = G.pg, area = (spec.areas || [])[+P.dataset.area] || {}, S = {};
   for (const pos of MM_POS) { let v = spec.base[pos] || null; if (n === 1 && spec.firstNone) v = null; if (area.slots && pos in area.slots) v = area.slots[pos]; S[pos] = v; }
-  const bg = area.bg || spec.bg; if (bg) P.style.background = bg;
+  const bg = area.bg || spec.bg; if (bg) { P.style.background = bg;
+    // colour for the last 2px of the printed page (see @media print); a gradient ends with its last colour
+    const cs = getComputedStyle(P), c = cs.backgroundImage === 'none' ? cs.backgroundColor : (cs.backgroundImage.match(/rgba?\([^)]*\)/g) || []).pop(); if (c) P.style.setProperty('--mmbg', c); }
   for (const side of ['top', 'bottom']) {
     const sl = ['left', 'center', 'right'].map(x => S[side + '-' + x]); if (!sl.some(Boolean)) continue;
     const band = document.createElement('div'); band.className = 'mmhf mmhf-' + side;

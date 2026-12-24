@@ -1,6 +1,6 @@
 // MiniMark – Service Worker
 // Die Versionsnummer steht in genau dieser Zeile; update_web.sh liest sie für die Gegenprobe.
-const VERSION = '1.4.5.0';
+const VERSION = '1.4.5.1';
 const CACHE = 'minimark-' + VERSION;
 const ASSETS = [
   './',

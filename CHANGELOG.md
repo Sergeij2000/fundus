@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.2 — 2026-12-24
+### Fixed
+- MiniMark 1.4.5.1: printing from the page view in Safari no longer leaves a blank sheet after every page.
+
 ## 1.3.3.1 — 2026-12-24
 - MiniMark 1.4.5.0 taken into minimark/ (its new illustrated help comes with it; nothing else in Fundus is changed).
 
