@@ -396,6 +396,7 @@
 .fx-props-n { color: var(--fa-sub-2, #8a877f); font-size: 12px; }
 .fx-props-status { margin: 6px 0 0 92px; font-size: 13px; color: var(--fa-ok-ink, #3b7a3b); min-height: 0; }
 .fx-props-status:empty { display: none; }
+.fx-props-status.fx-props-busy { color: var(--fa-muted, #777); }
 .fx-props-status.fx-props-err { color: var(--fa-err-ink, #b3261e); }
 
 /* Collect, note: (nearly) the whole screen; MiniMark (or the text field) fills the room below the tags */

@@ -64,6 +64,7 @@
 		function setStatus(text, error) {
 			status.textContent = text || '';
 			status.classList.toggle('fx-props-err', !!error);
+			status.classList.toggle('fx-props-busy', /…$/.test(text || ''));   // still at work: grey; green or red is the result (1.3.2.9, Jo)
 			clearTimeout(setStatus.t);
 			if (text && !error) {
 				setStatus.t = setTimeout(() => {

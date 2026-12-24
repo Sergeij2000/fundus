@@ -441,17 +441,24 @@
 				o.onDraw(info);
 			}
 		};
-		function change(what, done) {
+		/**
+		 * quiet: the page shows the change itself (a word of a rule, a name): no grey veil, only the numbers are pale until
+		 * they are counted anew – the next word can be typed or taken away meanwhile (1.3.2.9, Jo).
+		 */
+		function change(what, done, quiet) {
 			waiting++;
 			edits++;
+			if (quiet) {
+				treeBox.classList.add('fundus-bd-counting');
+			}
 			// the template it belongs to: the one shown now, not the one shown when its turn comes
 			const send = o.template && what.base === undefined ? Object.assign({ base: info.base }, what) : what;
-			return o.local ? run(send, done) : inTurn(() => run(send, done));
+			return o.local ? run(send, done, quiet) : inTurn(() => run(send, done, quiet));
 		}
-		async function run(what, done) {
+		async function run(what, done, quiet) {
 			treeBox.classList.remove('fundus-bd-dragging');
 			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
-			if (what.op !== 'terms') {
+			if (what.op !== 'terms' && !quiet) {
 				veil(true);
 			}
 			try {
@@ -485,6 +492,7 @@
 				return;
 			}
 			veil(false);
+			treeBox.classList.remove('fundus-bd-counting');
 			redraw();
 			msg.textContent = failed || (o.doneText !== undefined ? o.doneText : t('Saved'));
 			failed = '';
@@ -548,7 +556,13 @@
 			n.rules = r;
 			const save = (patch) => {
 				Object.assign(r, patch);
-				return change({ op: 'set', id: n.id, rules: Object.assign({}, r) });
+				// automatic tabs are made by the server; everything else shows at once
+				const quiet = !('auto' in patch);
+				const p = change({ op: 'set', id: n.id, rules: Object.assign({}, r) }, undefined, quiet);
+				if (quiet) {
+					redraw();
+				}
+				return p;
 			};
 			const box = el('div', 'fundus-dr-row fundus-bd-rules fundus-bd-rules2');
 			// the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, the entries as
@@ -805,12 +819,15 @@
 					sp.setAttribute('aria-hidden', 'true');
 					tp.classList.add('fundus-busy');
 					tp.append(sp, el('span', '', t('Counting …')));
-					o.terms(n).then((list) => {
-						termsOf[n.id] = { key, list: list || [] };
-						redraw();
-					}).catch(() => {
-						tp.textContent = '';
-					});
+					// asked once the rules shown are kept: before, the server would answer for the old ones
+					if (!waiting) {
+						o.terms(n).then((list) => {
+							termsOf[n.id] = { key, list: list || [] };
+							redraw();
+						}).catch(() => {
+							tp.textContent = '';
+						});
+					}
 				}
 				countRow.appendChild(tp);
 			}
@@ -1010,7 +1027,7 @@
 				const v = name.value.trim();
 				if (v && v !== n.name) {
 					n.name = v;
-					change({ op: 'set', id: n.id, name: v });
+					change({ op: 'set', id: n.id, name: v }, undefined, true);
 				} else {
 					name.value = n.name;
 				}

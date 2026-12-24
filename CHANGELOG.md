@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.2.9 — 2026-12-24
+- Rules of a filing binder: a word typed or taken away shows at once; the page is no longer greyed until the server has answered, only the numbers are pale until they are counted anew.
+- The filing opened and scrolled at once: the list no longer jumps back to the top a moment later, and the documents of the list before no longer stand below the binders.
+- Settings on a phone: narrow margins, so the names and buttons have room.
+- Properties: “Saving …” is grey, only the result is green or red.
+- Proposals: “69 without a tab” instead of “69 in no tab”, explained when pointed at.
+
 ## 1.3.2.8 — 2026-12-23
 - Personal settings, filing: a switch "My filing | Proposals" at the top shows one of the two at a time; the proposals have a blue ground of their own. What is new is marked, binders you already have are gathered in one line, the button tells how many binders it takes over. A proposal you have begun stays while you look at your own filing. After taking over, the new binders light up for a moment.
 - Fixed: in Nextcloud the ticks in front of the proposed binders were not to be seen.

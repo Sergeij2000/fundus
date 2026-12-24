@@ -1579,6 +1579,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fx-props-n { color: var(--fa-sub-2, #8a877f); font-size: 12px; }
 .fx-props-status { margin: 6px 0 0 92px; font-size: 13px; color: var(--fa-ok-ink, #3b7a3b); min-height: 0; }
 .fx-props-status:empty { display: none; }
+.fx-props-status.fx-props-busy { color: var(--fa-muted, #777); }
 .fx-props-status.fx-props-err { color: var(--fa-err-ink, #b3261e); }
 
 /* Collect, note: (nearly) the whole screen; MiniMark (or the text field) fills the room below the tags */
@@ -2983,6 +2984,8 @@ body:has(#fa-listtop.fa-totop-on:not([hidden])) .fx-abl-line { padding-right: 54
 .fa-chips.fa-chips-stick { position: sticky; top: var(--fa-stick, 0px); z-index: 4; background: var(--fa-ground); margin: -10px -16px 0; padding: 10px 16px 8px; }
 /* moving to another place: the old list dimmed with a spinner over it until the new one is there */
 .fx-abl-wait { position: relative; min-height: 140px; pointer-events: none; }
+.fx-abl-wait.fx-abl-bare { min-height: 0; }
+.fx-abl-wait.fx-abl-bare > *, .fx-abl-wait.fx-abl-bare::before, .fx-abl-wait.fx-abl-bare::after { display: none; }
 .fx-abl-wait::after { content: ""; position: absolute; inset: 0; z-index: 2; background: color-mix(in srgb, var(--fa-ground, #fff) 65%, transparent); }
 .fx-abl-wait::before { content: ""; position: absolute; z-index: 3; top: 48px; left: calc(50% - 16px); width: 32px; height: 32px; box-sizing: border-box;
 	border: 3px solid var(--fa-line, #ddd); border-top-color: var(--fa-gold, #a08a3c); border-radius: 50%; animation: fa-spin .8s linear infinite; }

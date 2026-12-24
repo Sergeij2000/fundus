@@ -63,6 +63,7 @@
 		function setStatus(text, error) {
 			status.textContent = text || '';
 			status.classList.toggle('fx-props-err', !!error);
+			status.classList.toggle('fx-props-busy', /…$/.test(text || ''));   // still at work: grey; green or red is the result (1.3.2.9, Jo)
 			clearTimeout(setStatus.t);
 			if (text && !error) {
 				setStatus.t = setTimeout(() => {
@@ -1438,6 +1439,7 @@
 		const setStatus = (t, err) => {
 			status.textContent = t || '';
 			status.classList.toggle('fx-props-err', !!err);
+			status.classList.toggle('fx-props-busy', /…$/.test(t || ''));   // still at work: grey; green or red is the result (1.3.2.9, Jo)
 		};
 
 		let seq = 0;

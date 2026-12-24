@@ -504,7 +504,9 @@
 			st.counts = data.typeCounts || null;
 			if (!same) {
 				ul.textContent = '';
-				listTo(0);
+				if (!(st.abl && st.abl.read())) {
+					listTo(0);
+				}
 				listMove();   // the new rows come in softly (they are added below, before the next paint)
 			} else {
 				listMove.want = '';

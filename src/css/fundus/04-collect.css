@@ -193,10 +193,10 @@
 #fundus .fundus-toast[hidden] { display: none; }
 /* "Saved" is green, everywhere (1.3.2.4) */
 #fundus .fundus-toast.fundus-saved { color: #a5e39a; }
-#fundus .fx-col-donetext.fundus-saved, #fundus .fx-props-status:not(.fx-props-err) { color: #2f6b24; }
-@media (prefers-color-scheme: dark) { #fundus .fx-col-donetext.fundus-saved, #fundus .fx-props-status:not(.fx-props-err) { color: #8fd07f; } }
-body[data-themes*="dark"] #fundus :is(.fx-col-donetext.fundus-saved, .fx-props-status:not(.fx-props-err)) { color: #8fd07f; }
-body[data-themes*="light"] #fundus :is(.fx-col-donetext.fundus-saved, .fx-props-status:not(.fx-props-err)) { color: #2f6b24; }
+#fundus .fx-col-donetext.fundus-saved, #fundus .fx-props-status:not(.fx-props-err, .fx-props-busy) { color: #2f6b24; }
+@media (prefers-color-scheme: dark) { #fundus .fx-col-donetext.fundus-saved, #fundus .fx-props-status:not(.fx-props-err, .fx-props-busy) { color: #8fd07f; } }
+body[data-themes*="dark"] #fundus :is(.fx-col-donetext.fundus-saved, .fx-props-status:not(.fx-props-err, .fx-props-busy)) { color: #8fd07f; }
+body[data-themes*="light"] #fundus :is(.fx-col-donetext.fundus-saved, .fx-props-status:not(.fx-props-err, .fx-props-busy)) { color: #2f6b24; }
 /* MiniMark: the open file was deleted elsewhere while it has unsaved changes */
 #fundus .fm-gone { cursor: pointer; padding: 8px 14px; background: #b3261e; color: #fff; font-size: 14px; }
 #fundus .fm-gone[hidden] { display: none; }
@@ -267,6 +267,7 @@ body[data-themes*="light"] #fundus :is(.fx-col-donetext.fundus-saved, .fx-props-
 #fundus .fx-props-n { color: var(--color-text-maxcontrast, #767676); font-size: 12px; }
 #fundus .fx-props-status { margin: 4px 0 0 88px; font-size: 13px; color: var(--color-success, #2d7b41); }
 #fundus .fx-props-status:empty { display: none; }
+#fundus .fx-props-status.fx-props-busy { color: var(--color-text-maxcontrast, #767676); }
 #fundus .fx-props-status.fx-props-err { color: #a30d0d; }
 
 /* Collect, note: a tall dialog; MiniMark (or the text field) fills the room below the tags */

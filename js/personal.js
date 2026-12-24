@@ -1174,7 +1174,7 @@
 		 * The proposal as a draft (1.2.7.6, Jo: "make binders and tabs and put what is filed wrongly at the right place
 		 * right away"): the same tree as below – names, rules, "+ Tab", "×", "+ New filing binder" – with a tick for
 		 * what is taken over and the number of documents, counted anew after each change. A tap on the number shows
-		 * the documents (“n in no tab” those only in the binder itself), with what each rule catches; ticked ones
+		 * the documents (“n without a tab” those only in the binder itself), with what each rule catches; ticked ones
 		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
 		 */
 		async function propose(quiet) {
@@ -1438,7 +1438,7 @@
 			const oldLine = el('p', 'fundus-bd-oldline');
 			propBox.append(dBox, oldLine);
 
-			/** The tick in front of each row, “✱”, “already there” and “n in no tab”. */
+			/** The tick in front of each row, “✱”, “already there” and “n without a tab”. */
 			const decorate = (n, head) => {
 				const dn = byKey()[n.key];
 				const c = el('input', 'checkbox fundus-bd-on');
@@ -1485,16 +1485,16 @@
 				cnt.textContent = Number(cnt.textContent).toLocaleString();
 				const ln = d.loose[n.key];
 				if (ln) {
-					const lb = el('button', 'fundus-bd-loose' + (d.open && d.open.key === n.key && d.open.loose ? ' fundus-bd-on2' : ''), t('{n} in no tab', { n: ln.toLocaleString() }));
+					const lb = el('button', 'fundus-bd-loose' + (d.open && d.open.key === n.key && d.open.loose ? ' fundus-bd-on2' : ''), t('{n} without a tab', { n: ln.toLocaleString() }));
 					lb.type = 'button';
 					lb.setAttribute('aria-expanded', d.open && d.open.key === n.key && d.open.loose ? 'true' : 'false');
-					lb.title = t('Documents only in “{name}” itself, in none of its tabs', { name: n.name });
+					lb.title = t('They lie directly in the binder, because no rule of a tab fits. A tap shows them.');
 					lb.addEventListener('click', () => showDocs2(n, true));
 					cnt.after(lb);
 				}
 			};
 
-			/** Opens or closes a row's documents (all, or those in no tab). */
+			/** Opens or closes a row's documents (all, or those without a tab). */
 			async function showDocs2(n, loose) {
 				const o = d.open;
 				d.open = o && o.key === n.key && !!o.loose === !!loose ? null : { key: n.key, loose: !!loose };

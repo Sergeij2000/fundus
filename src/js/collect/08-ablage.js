@@ -121,6 +121,13 @@
 			}, 3000);
 			settle();
 		};
+		/*
+		 * Scrolled by hand since the place was opened (1.3.2.9, Jo: right after opening the filing the list jumped back to
+		 * its top): its list, coming a moment later, then does not start from the top.
+		 */
+		let read = false;
+		/** Nothing of its own follows the cards here (the top; a binder with tabs only): the list left behind goes at once. */
+		const bare = () => !!view && way !== null && !(o.searching && o.searching()) && (!way.length || (here().id !== INBOX && view.loose === 0));
 		const settle = () => {
 			if (holdY !== null && Math.abs(o.scrollY() - holdY) > 1) {
 				o.scrollTo(holdY);
@@ -128,6 +135,7 @@
 		};
 		['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => {
 			holdY = null;
+			read = true;
 		}, { capture: true, passive: true }));
 		const placeKey = (w) => (w === null ? 'list' : w.length ? String(w[w.length - 1].id) : 'top');
 		/*
@@ -175,6 +183,7 @@
 			}
 			way = next;
 			const mine = ++seq;
+			read = false;
 			const h = here();
 			const id = h ? h.id : 0;
 			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
@@ -193,7 +202,7 @@
 				restoreY = null;
 				stale = false;
 				if (o.list) {
-					o.list.classList.remove('fx-abl-wait');
+					o.list.classList.remove('fx-abl-wait', 'fx-abl-bare');
 				}
 				if (o.redrawLine) {
 					o.redrawLine();
@@ -214,6 +223,7 @@
 		/** Another place whose list must first come from the server. */
 		function leave() {
 			if (o.list) {
+				o.list.classList.toggle('fx-abl-bare', bare());
 				o.list.classList.add('fx-abl-wait');   // the list of the place before: dimmed, a spinner, until the new one is there
 			}
 			if (o.redrawLine) {
@@ -271,6 +281,9 @@
 				return;
 			}
 			isReady();
+			if (o.list && o.list.classList.contains('fx-abl-wait')) {
+				o.list.classList.toggle('fx-abl-bare', bare());   // known a moment later
+			}
 			const list = el('ul', 'fx-abl-nodes');
 			const card = (icon, name, n, onTap, cls, id) => {
 				const li = el('li');
@@ -304,6 +317,8 @@
 		const ctl = {
 			/** Resolves when the cards of this place are there: the host draws its list then. */
 			ready: () => ready,
+			/** The reader has scrolled in this place already: its list does not begin at the top any more. */
+			read: () => way !== null && read,
 			active: () => way !== null,
 			atTop: () => way !== null && way.length === 0,
 			/** The search's extra parameters: the node, and "only what lies in it itself" when nothing is searched. */
@@ -504,7 +519,7 @@
 			landed() {
 				stale = false;
 				if (o.list) {
-					o.list.classList.remove('fx-abl-wait');
+					o.list.classList.remove('fx-abl-wait', 'fx-abl-bare');
 				}
 				if (restoreY !== null && o.scrollTo) {
 					const y = restoreY;
