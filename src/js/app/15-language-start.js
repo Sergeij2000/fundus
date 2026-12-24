@@ -524,6 +524,8 @@
 			});
 		}
 		qShortSetup();
+		barTap($('fa-q'));
+		barTap($('fa-find-q'));
 		$('fa-q').addEventListener('input', () => {
 			if (syntax && syntax.isOpen()) {
 				qClearUi();
@@ -542,7 +544,7 @@
 			save();
 			qClearUi();
 			search(false);
-			$('fa-q').focus();
+			barFocus($('fa-q'));
 		});
 		$('fa-q').addEventListener('keydown', (e) => {
 			if (hist && hist.key(e)) {
@@ -1288,7 +1290,7 @@
 		});
 		$('fa-pfind-clr').addEventListener('click', () => {
 			$('fa-find-q').value = '';
-			$('fa-find-q').focus();
+			barFocus($('fa-find-q'));
 			pdfFindTyped();
 			findUi();
 		});

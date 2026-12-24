@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.9 — 2026-12-24
+### Fixed
+- iPad and iPhone: a tap into the search field over the list or in the viewer now asks the system not to move the page. In 1.3.3.8 the page still jumped away and back before the search field stood still.
+
 ## 1.3.3.8 — 2026-12-24
 ### Changed
 - Insta360 files: the preview from the list is shown at once and stays until the 360° viewer has its own picture, instead of a black screen.

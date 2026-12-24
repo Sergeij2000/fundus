@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.8';
+	const VERSION = '1.3.3.9';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4537,7 +4537,7 @@
 			pdfFindToggle(true);
 			return true;
 		}
-		$('fa-q').focus();
+		barFocus($('fa-q'));
 		$('fa-q').select();
 		return true;
 	}
@@ -8810,7 +8810,7 @@
 				pdfFindTyped();   // the word is there but not searched (any more): search it
 			}
 			if (focus) {
-				q.focus();
+				barFocus(q);
 				q.select();
 			}
 		} else {
@@ -9314,8 +9314,41 @@
 		window.scrollTo(window.scrollX, window.scrollY + by);
 		sizeLog('vv realigned by ' + by);
 	}
+	/** The field typed in when it stands in a bar at the top: the search field over the list, the one in the viewer. */
+	function barField() {
+		const a = document.activeElement;
+		return a && a.tagName === 'INPUT' && a.closest && a.closest('.fa-head, #fa-pfind') ? a : null;
+	}
 	/*
-	 * Typing in a bar at the top – the search field over the list, the one in the viewer (1.3.3.8, Jo, iPad video:
+	 * Such a field gets the focus from Fundus, without scrolling (1.3.3.9, Jo, iPad video: with 1.3.3.8 the page jumped
+	 * away and back twice before it stood). Tapped, iPadOS itself moves the visible part to "bring the field into
+	 * sight", even one that is in sight; focus({ preventScroll }) is the one way to tell it not to (Safari 15.5).
+	 * Only the first tap: in a field typed in already a tap sets the caret as ever.
+	 */
+	function barFocus(el) {
+		el.focus({ preventScroll: true });
+	}
+	function barTap(el) {
+		let at = null;
+		el.addEventListener('touchstart', (e) => {
+			const t = e.touches[0];
+			at = e.touches.length === 1 && document.activeElement !== el ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
+		}, { passive: true });
+		el.addEventListener('touchend', (e) => {
+			const t = e.changedTouches[0];
+			// a finger that moved or stayed (the magnifier, the menu) is iPadOS' own
+			if (!at || !e.cancelable || e.touches.length || Math.abs(t.clientX - at.x) > 10 || Math.abs(t.clientY - at.y) > 10 || Date.now() - at.t > 450) {
+				at = null;
+				return;
+			}
+			at = null;
+			e.preventDefault();   // else iPadOS gives the focus itself – and moves the page
+			barFocus(el);
+			el.setSelectionRange(el.value.length, el.value.length);
+		});
+	}
+	/*
+	 * The net below it: typing in a bar at the top – the search field over the list, the one in the viewer (1.3.3.8, Jo, iPad video:
 	 * a tap into the search field and it was gone). Opening its keyboard, iPadOS can move the visible part down the
 	 * page although the field is in sight anyway: the list's side with the search field slid out at the top, only
 	 * the viewer followed. The visible part goes back to where the page stands (pageTop - offsetTop: the page
@@ -9323,8 +9356,7 @@
 	 * on; should it insist, the head comes down to what is seen (--fa-headdown), so the field is there either way.
 	 */
 	function barHold(v) {
-		const a = document.activeElement;
-		const bar = a && a.tagName === 'INPUT' && a.closest ? a.closest('.fa-head, #fa-pfind') : null;
+		const bar = barField();
 		const off = v && bar && Math.abs((v.scale || 1) - 1) < 0.01 ? v.offsetTop : 0;
 		const root = document.documentElement.style;
 		if (!bar || off <= 0.5) {
@@ -9415,6 +9447,15 @@
 			return;
 		}
 		viewerPin.field = null;
+		// Typing in a bar at the top: the page stays (barTap) or comes back at once (barHold) – the viewer does not run
+		// after the visible part meanwhile, it only ends above the keyboard (1.3.3.9: it jumped a moment later than the list)
+		if (typing && barField()) {
+			const low = v.height > 100 && v.height < window.innerHeight - 0.5;
+			el.style.top = low ? '0px' : '';
+			el.style.height = low ? v.height + 'px' : '';
+			el.style.bottom = low ? 'auto' : '';
+			return;
+		}
 		// The visible part moved down the page without a keyboard (1.2.4.23, Jo, iPad: the viewer's head was
 		// gone, its lower part at the top and the list below it – the size log: "vv 0@661"): the viewer
 		// follows it there too, with the window's height – iPadOS then reported the visible height as 0.
@@ -12994,6 +13035,8 @@
 			});
 		}
 		qShortSetup();
+		barTap($('fa-q'));
+		barTap($('fa-find-q'));
 		$('fa-q').addEventListener('input', () => {
 			if (syntax && syntax.isOpen()) {
 				qClearUi();
@@ -13012,7 +13055,7 @@
 			save();
 			qClearUi();
 			search(false);
-			$('fa-q').focus();
+			barFocus($('fa-q'));
 		});
 		$('fa-q').addEventListener('keydown', (e) => {
 			if (hist && hist.key(e)) {
@@ -13758,7 +13801,7 @@
 		});
 		$('fa-pfind-clr').addEventListener('click', () => {
 			$('fa-find-q').value = '';
-			$('fa-find-q').focus();
+			barFocus($('fa-find-q'));
 			pdfFindTyped();
 			findUi();
 		});

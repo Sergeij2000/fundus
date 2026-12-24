@@ -202,7 +202,7 @@
 			pdfFindToggle(true);
 			return true;
 		}
-		$('fa-q').focus();
+		barFocus($('fa-q'));
 		$('fa-q').select();
 		return true;
 	}
