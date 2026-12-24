@@ -624,6 +624,15 @@
 			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
 		}
 	}
+	/** The keys to what the viewer shows, whatever it is. */
+	function viewerFocus() {
+		const fr = viewer.mode === 'md' ? mmFrame() : null;
+		if (fr && window.FundusMiniMark && window.FundusMiniMark.focusDoc) {
+			window.FundusMiniMark.focusDoc(fr);
+		} else {
+			viewerKeys();
+		}
+	}
 	/** What is searched as text: a text file, a mail, the help (1.2.7.114). */
 	const findText = () => ['text', 'mail', 'help'].includes(viewer.mode);
 	function findCan() {
@@ -1082,6 +1091,9 @@
 	function headShow() {
 		const head = document.querySelector('.fa-viewer-head');
 		clearTimeout(headFade.t);
+		if (head.classList.contains('fa-head-faded')) {
+			headShow.at = Date.now();   // it had faded: the tap that brings it back does nothing else
+		}
 		head.classList.remove('fa-head-faded');
 		if (viewer.mode === 'audio') {
 			headFade.t = setTimeout(() => {

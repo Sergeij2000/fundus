@@ -388,6 +388,12 @@
 		const b0 = r0 && bar ? bar.getBoundingClientRect().left : 0;
 		split.max = want;
 		splitLayout();
+		// the button pressed lets go: Space, Enter and the page keys are the document's (1.3.3.5: they
+		// pressed the button again and brought the list back)
+		if (r0 && document.activeElement && (document.activeElement === $('fa-viewer-full') || main.contains(document.activeElement))) {
+			document.activeElement.blur();
+			viewerFocus();
+		}
 		if (!want && r0 && viewer.hit) {
 			markLast(viewer.hit.path);   // the list is back: at what was turned to meanwhile (1.3.3.3)
 		}
@@ -413,15 +419,30 @@
 			}
 		}
 	}
+	/** Is the list in sight beside or without the viewer? */
+	function listInView() {
+		return $('fa-viewer').hidden || (isSplit() && !split.max);
+	}
+	/** Brings it into sight: two columns – back from the side; one – the file on top of it closes. */
+	function listShow() {
+		if (listInView()) {
+			return;
+		}
+		if (isSplit()) {
+			splitMax(false);
+		} else {
+			closeViewer();
+		}
+	}
 	/**
-	 * Two columns on a computer (1.1.2.32, Jo): the title of the file shown can be dragged out of
+	 * On a computer (1.1.2.32, Jo; in one column too 1.3.3.5): the title of the file shown can be dragged out of
 	 * the window – onto the desktop, into the Finder or another app. Chrome and Edge drop the file
 	 * itself (DownloadURL); Safari knows no such drag and drops a link to it. Not for mails.
 	 */
 	function viewerDragUi() {
 		const t = document.querySelector('.fa-viewer-titles');
 		const h = viewer.hit;
-		const can = isSplit() && !!h && !h.mail && !!(h.path || h.url) && !$('fa-viewer').hidden
+		const can = !!h && !h.mail && !!(h.path || h.url) && !$('fa-viewer').hidden
 			&& !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 		t.draggable = can;
 		t.classList.toggle('fa-dragout', can);
@@ -890,21 +911,6 @@
 	function hitOfRow(li) {
 		const i = [...$('fa-results').children].indexOf(li);
 		return i >= 0 ? st.hitList[i] || null : null;
-	}
-	/** The entry next to the one open now, in the list's order (folders and albums passed over). */
-	function splitNeighbour(path, step) {
-		const rows = [...$('fa-results').children].filter((li) => li.dataset.path);
-		let i = rows.findIndex((li) => li.dataset.path === path);
-		if (i < 0) {
-			return null;
-		}
-		for (i += step; i >= 0 && i < rows.length; i += step) {
-			const h = hitOfRow(rows[i]);
-			if (h && h.type !== 'folder' && h.type !== 'album' && !justDeleted.has(h.path) && openMode(h)) {
-				return h;
-			}
-		}
-		return null;
 	}
 	/** The line between the columns: drag it; double tap / double click: as at first; to the edge: the list aside. */
 	function splitBarSetup() {

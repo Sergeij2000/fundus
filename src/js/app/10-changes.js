@@ -39,7 +39,7 @@
 			}
 		};
 		document.addEventListener('pointerdown', busy, { capture: true, passive: true });
-		document.addEventListener('keydown', busy, { capture: true, passive: true });
+		document.addEventListener('keydown', busy, { capture: true, passive: true });   // keys: watches only
 	}
 
 	async function pollStatus(given) {

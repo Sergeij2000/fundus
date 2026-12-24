@@ -578,7 +578,7 @@
 			st.offset = data.offset + data.hits.length;
 		}
 		winTrim(top);
-		if (append) {
+		if (!$('fa-viewer').hidden) {
 			imgNavFresh();   // the viewer open meanwhile: its arrows and "3 of 17" know the new part
 		}
 		if (listCtl) {

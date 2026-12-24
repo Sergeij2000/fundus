@@ -378,9 +378,9 @@
 	}
 
 	function deleteClip(h) {
-		// two columns: the one open on the right goes – the next of the list takes its place (1.1.2.32)
-		if (isSplit() && viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
-			const next = splitNeighbour(h.path, 1) || splitNeighbour(h.path, -1);
+		// the one open goes – the next of the list takes its place (1.1.2.32)
+		if (viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
+			const next = entryNear(h, 1) || entryNear(h, -1);
 			if (next) {
 				openHit(next);
 			} else {

@@ -1144,7 +1144,8 @@
 			return false;
 		}
 		// a long list is refreshed where it stands too (searchRun, 1.1.1.54)
-		return ($('fa-viewer').hidden || isSplit()) && !document.querySelector('.fa-sheet-wrap:not([hidden])');
+		// also behind an open file (1.3.3.5: with one column only once it was closed)
+		return !document.querySelector('.fa-sheet-wrap:not([hidden])');
 	}
 	/** The list as the server has it, where it stands – now, or once the viewer or sheet is closed. */
 	function refreshList() {

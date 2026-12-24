@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.4';
+	const VERSION = '1.3.3.5';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1603,7 +1603,7 @@
 			st.offset = data.offset + data.hits.length;
 		}
 		winTrim(top);
-		if (append) {
+		if (!$('fa-viewer').hidden) {
 			imgNavFresh();   // the viewer open meanwhile: its arrows and "3 of 17" know the new part
 		}
 		if (listCtl) {
@@ -2181,9 +2181,9 @@
 	}
 
 	function deleteClip(h) {
-		// two columns: the one open on the right goes – the next of the list takes its place (1.1.2.32)
-		if (isSplit() && viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
-			const next = splitNeighbour(h.path, 1) || splitNeighbour(h.path, -1);
+		// the one open goes – the next of the list takes its place (1.1.2.32)
+		if (viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
+			const next = entryNear(h, 1) || entryNear(h, -1);
 			if (next) {
 				openHit(next);
 			} else {
@@ -2685,6 +2685,12 @@
 		const b0 = r0 && bar ? bar.getBoundingClientRect().left : 0;
 		split.max = want;
 		splitLayout();
+		// the button pressed lets go: Space, Enter and the page keys are the document's (1.3.3.5: they
+		// pressed the button again and brought the list back)
+		if (r0 && document.activeElement && (document.activeElement === $('fa-viewer-full') || main.contains(document.activeElement))) {
+			document.activeElement.blur();
+			viewerFocus();
+		}
 		if (!want && r0 && viewer.hit) {
 			markLast(viewer.hit.path);   // the list is back: at what was turned to meanwhile (1.3.3.3)
 		}
@@ -2710,15 +2716,30 @@
 			}
 		}
 	}
+	/** Is the list in sight beside or without the viewer? */
+	function listInView() {
+		return $('fa-viewer').hidden || (isSplit() && !split.max);
+	}
+	/** Brings it into sight: two columns – back from the side; one – the file on top of it closes. */
+	function listShow() {
+		if (listInView()) {
+			return;
+		}
+		if (isSplit()) {
+			splitMax(false);
+		} else {
+			closeViewer();
+		}
+	}
 	/**
-	 * Two columns on a computer (1.1.2.32, Jo): the title of the file shown can be dragged out of
+	 * On a computer (1.1.2.32, Jo; in one column too 1.3.3.5): the title of the file shown can be dragged out of
 	 * the window – onto the desktop, into the Finder or another app. Chrome and Edge drop the file
 	 * itself (DownloadURL); Safari knows no such drag and drops a link to it. Not for mails.
 	 */
 	function viewerDragUi() {
 		const t = document.querySelector('.fa-viewer-titles');
 		const h = viewer.hit;
-		const can = isSplit() && !!h && !h.mail && !!(h.path || h.url) && !$('fa-viewer').hidden
+		const can = !!h && !h.mail && !!(h.path || h.url) && !$('fa-viewer').hidden
 			&& !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 		t.draggable = can;
 		t.classList.toggle('fa-dragout', can);
@@ -3187,21 +3208,6 @@
 	function hitOfRow(li) {
 		const i = [...$('fa-results').children].indexOf(li);
 		return i >= 0 ? st.hitList[i] || null : null;
-	}
-	/** The entry next to the one open now, in the list's order (folders and albums passed over). */
-	function splitNeighbour(path, step) {
-		const rows = [...$('fa-results').children].filter((li) => li.dataset.path);
-		let i = rows.findIndex((li) => li.dataset.path === path);
-		if (i < 0) {
-			return null;
-		}
-		for (i += step; i >= 0 && i < rows.length; i += step) {
-			const h = hitOfRow(rows[i]);
-			if (h && h.type !== 'folder' && h.type !== 'album' && !justDeleted.has(h.path) && openMode(h)) {
-				return h;
-			}
-		}
-		return null;
 	}
 	/** The line between the columns: drag it; double tap / double click: as at first; to the edge: the list aside. */
 	function splitBarSetup() {
@@ -4329,17 +4335,87 @@
 
 	/* ---------------------------------------------------------------- ↑/↓ where the pointer is (1.2.3.28) */
 	const keyAt = { x: -1, y: -1, frame: null };   // the mouse pointer: where, and in which page of the viewer
-	/** ↑/↓: over the list (two columns) the entry before / after opens, over the viewer what lies under
-	 *  the pointer scrolls (two columns only). A field, a dialog or a video keep their keys. */
+	/*
+	 * The keys – one register (1.3.3.5, after MiniMark's): every key of the app is entered here with a name, and
+	 * one listener asks the entries in this order; the first that takes a key ends it. tools/code_check.js
+	 * reports any other keydown listener on the document or window (kind "key"). By 1.3.3.4 there were four again.
+	 *   frame: also while the keys are in a page inside the viewer (MiniMark, a mail);
+	 *   first(e): asked on the way down, before what has the focus hears the key (a video, the browser's own).
+	 */
+	const KEYS = [
+		{ name: 'save (⌘S)', run: keySave, first: () => true, only: true },
+		{ name: 'play / pause (Space, media keys)', run: keyPlay, first: (e) => !!e.target && e.target.tagName === 'VIDEO' },
+		{ name: 'before / after (← →, media keys)', run: keyPage, first: (e) => !!e.target && e.target.tagName === 'VIDEO', frame: true },
+		{ name: 'list and document (↑ ↓)', run: keyArrows, frame: true },
+		{ name: 'find (⌘F)', run: keyFind },
+		{ name: 'close, one at a time (Esc)', run: keyEsc },
+		{ name: 'open the marked entry (Enter)', run: keyList },
+	];
+	function keyRun(e, doc, down) {
+		const k = KEYS.find((x) => (doc === document || x.frame) && (down ? !!x.first && x.first(e) : !x.only) && x.run(e, doc));
+		if (k) {
+			e.preventDefault();
+			if (down || doc !== document) {
+				e.stopPropagation();
+			}
+		}
+	}
+	function keysSetup() {
+		document.addEventListener('keydown', (e) => keyRun(e, document, true), true);
+		document.addEventListener('keydown', (e) => keyRun(e, document, false));
+	}
+	/** A page inside the viewer hears its keys itself: the entries marked "frame" are asked first there. */
+	function keysFrame(w) {
+		w.addEventListener('keydown', (e) => keyRun(e, w.document, false), true);
+	}
+	/** ⌘S / Ctrl+S while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the browser's own
+	 *  "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway. */
+	function keySave(e) {
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
+			return false;
+		}
+		const fr = viewer.mode === 'md' && !$('fa-viewer').hidden ? mmFrame() : null;
+		if (!fr) {
+			return false;
+		}
+		fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
+		return true;
+	}
+	/** The hit of the row marked in the list; null: none. */
+	function entryLast() {
+		const li = lastOpened ? [...$('fa-results').children].find((x) => x.dataset.path === lastOpened) : null;
+		return li ? hitOfRow(li) : null;
+	}
+	/** ↑/↓ in the list with one column: the mark goes on, Enter opens (the file would lie over the list). */
+	async function entryMark(dir) {
+		const cur = entryLast();
+		const all = entryList(true);
+		const t = cur ? entryNear(cur, dir, { any: true }) || await entryFind(cur, dir, { any: true }) : all[dir > 0 ? 0 : all.length - 1];
+		const li = t ? $('fa-results').children[st.hitList.indexOf(t)] : null;
+		if (!li || !li.dataset.path || !$('fa-viewer').hidden) {
+			return;
+		}
+		if (listCtl) {
+			listCtl.unpark(li);
+		}
+		const a = document.activeElement;
+		markLast(li.dataset.path);
+		window.FundusRows.show(li, document.querySelector('.fa-head'), li === $('fa-results').firstElementChild && st.base === 0, false, $('fa-mini'));
+		if (a && a.closest && a.closest('#fa-results')) {
+			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
+		}
+	}
+	/** ↑/↓: over the viewer – or with nothing else in sight – what it shows scrolls; in the list the entry
+	 *  before / after (two columns: opened, one: marked). A field, a dialog or a video keep their keys. */
 	function keyArrows(e, doc) {
 		const dir = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
 		if (!dir || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) {
 			return false;
 		}
-		// two columns only (Jo): with one column the list and the viewer each keep their own keys
-		if (!isSplit() || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+		if (document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
 		}
+		const inViewer = !listInView() || (shown('fa-viewer') && split.keys === 'viewer');
 		const a = doc.activeElement;
 		// the viewer's find field gets the cursor by itself when a document opens from a search: while its
 		// list of words is closed, ↑/↓ follow the pointer as everywhere (1.2.3.33, Jo: ↓ opened that list,
@@ -4353,22 +4429,22 @@
 		const typing = !findIdle && !!(a && (/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(a.tagName) || a.isContentEditable));
 		// a field of the app itself (search, tags) keeps its keys; text in the viewer (MiniMark) only while
 		// the pointer is over it – then the caret moves as in any text
-		if (typing && (doc === document || split.keys === 'viewer')) {
+		if (typing && (doc === document || inViewer)) {
 			return false;
 		}
-		if (split.keys === 'viewer') {
-			return shown('fa-viewer') && keyScroll(dir, e.repeat);
+		if (inViewer) {
+			return keyScroll(dir, e.repeat);
 		}
-		const cur = viewer.hit && !$('fa-viewer').hidden ? viewer.hit.path : lastOpened;
-		let h = cur ? splitNeighbour(cur, dir) : null;
-		if (!h && !viewer.hit) {
-			const li = [...$('fa-results').children].find((x) => x.dataset.path);
-			h = li ? hitOfRow(li) : null;
-		}
-		if (!h) {
+		if (!entryList(true).length) {
 			return false;
 		}
-		openHit(h);
+		if (!isSplit()) {
+			entryMark(dir);
+		} else if (entryLast() || shown('fa-viewer')) {
+			entryGo(dir, { list: true });
+		} else if (entryList().length) {
+			openHit(entryList()[0]);
+		}
 		return true;
 	}
 	/** Scrolls what lies under the pointer in the viewer one step, as the arrow keys do there. */
@@ -4446,11 +4522,6 @@
 	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
 	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-lic', 'fa-share'];
 	const shown = (id) => !!$(id) && !$(id).hidden;
-	function onKey(e) {
-		if (keyFind(e) || keyEsc(e) || keyPage(e) || keyPlay(e) || keyList(e)) {
-			e.preventDefault();
-		}
-	}
 	/** ⌘F / Ctrl+F: Fundus' find bar in a PDF or text file (not the browser's, which cannot look
 	 *  into a PDF's pages, 1.1.0.34); in the list the search field. A dialog open: the browser's. */
 	function keyFind(e) {
@@ -4494,13 +4565,7 @@
 			}
 		} else if (isSplit() && ['fa-folders', 'fa-filter', 'fa-acct'].some(shown)) {
 			closeSheet(['fa-folders', 'fa-filter', 'fa-acct'].find(shown));   // two columns: the list's sheet first
-		} else if (shown('fa-viewer') && exif.open) {
-			exifToggle(false);   // the photo details first, the viewer with the next Esc
-		} else if (shown('fa-viewer') && pdfQ.open) {
-			pdfFindToggle(false);   // the find field first, the file with the next Esc
-		} else if (shown('fa-viewer') && !(isSplit() && !viewer.prev.length)) {
-			closeViewer();   // two columns: only back to the file it came from – nothing to close to the list (1.1.2.48)
-		} else {
+		} else if (!viewerEsc()) {
 			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
@@ -4508,19 +4573,47 @@
 		}
 		return false;   // as before: the browser may still do its own (leaving full screen …)
 	}
-	/** ←/→ in the viewer: the picture or video before/after – also in a video clicked into (1.1.0.61;
+	/** Esc for the viewer, wherever the key was heard (also inside MiniMark and the 360° viewer; 1.3.3.5). */
+	function viewerEsc() {
+		if (!shown('fa-viewer')) {
+			return false;
+		}
+		if (exif.open) {
+			exifToggle(false);   // the photo details first, the viewer with the next Esc
+		} else if (pdfQ.open) {
+			pdfFindToggle(false);   // the find field first, the file with the next Esc
+		} else if (viewer.prev.length || !isSplit()) {
+			closeViewer();   // two columns: only back to the file it came from (1.1.2.48)
+		} else if (!listInView()) {
+			listShow();   // the list put aside comes back; beside it nothing is closed
+		} else {
+			return false;
+		}
+		return true;
+	}
+	/** ←/→ in the viewer: the entry before/after, whatever is shown – also in a video clicked into (1.1.0.61;
 	 *  before, the arrows sought in it there). */
-	function keyPage(e) {
+	function keyPage(e, doc = document) {
 		const media = e.key === 'MediaTrackNext' || e.key === 'MediaTrackPrevious';
 		if (media) {
 			return e.key === 'MediaTrackPrevious' ? vidPrev() : mediaNext();
 		}
-		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey
-			|| !shown('fa-viewer') || !(PAGED.includes(viewer.mode) || (pageAll() && !pdfZoomed())) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
-			|| document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing
+			|| !shown('fa-viewer') || pdfZoomed() || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
 		}
-		imgGo(e.key === 'ArrowLeft' ? -1 : 1);
+		const a = doc.activeElement;
+		if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.getAttribute('role') === 'slider')) {
+			return false;
+		}
+		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
+		if (doc !== document && !(viewer.mode === 'mail' || (viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing')))) {
+			return false;
+		}
+		if (doc === document && a && a.isContentEditable) {
+			return false;
+		}
+		entryGo(e.key === 'ArrowLeft' ? -1 : 1);
 		return true;
 	}
 	/** m:ss or h:mm:ss */
@@ -4889,12 +4982,12 @@
 		} else if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
 			const t = shufflePrev();   // shuffle: back the way it came
 			if (t) {
-				imgGo(-1, { play: true, to: t });
+				entryGo(-1, { play: true, to: t });
 			} else {
 				v.currentTime = 0;
 			}
 		} else if (PAGED.includes(viewer.mode)) {
-			imgGo(-1, { play: viewer.mode === 'audio' });   // music: the title before starts at once (1.1.0.70)
+			entryGo(-1, { play: viewer.mode === 'audio', music: true });   // music: the title before starts at once (1.1.0.70)
 		}
 		return true;
 	}
@@ -4911,10 +5004,10 @@
 			return false;
 		}
 		if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
-			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
 			return true;
 		}
-		imgGo(1, { play: viewer.mode === 'audio', wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
+		entryGo(1, { play: viewer.mode === 'audio', music: true, wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
 		return true;
 	}
 	/*
@@ -5014,13 +5107,13 @@
 			return;
 		}
 		if (r === 'shuffle') {
-			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
 			return;
 		}
 		if (r === 'all' && !partLeft(1)) {
 			// "the list again" with only this title to play – favourites only and it is the only
 			// favourite (Jo 05.12.2026): it starts again, as the list over again would
-			const list = imgList();
+			const list = entryList();
 			const playable = list.filter(musicFilter(list));
 			if (playable.length === 1 && sameHit(playable[0], viewer.hit)) {
 				m.currentTime = 0;
@@ -5028,7 +5121,7 @@
 				return;
 			}
 		}
-		imgGo(1, { play: true, wrap: r === 'all' });
+		entryGo(1, { play: true, music: true, wrap: r === 'all' });
 	}
 	/*
 	 * Music in the background (1.1.0.75): the title playing goes on when the viewer closes and a new
@@ -5052,7 +5145,7 @@
 	}
 	/** The covers of the titles before and after are fetched now, so paging shows them at once. */
 	function musicPreload(h) {
-		const list = imgList();
+		const list = entryList();
 		const i = imgIndex(list, h);
 		const keep = [];
 		const ok = musicFilter(list);
@@ -5313,7 +5406,7 @@
 			shuf.back = [];
 			music.lk = lk;
 		}
-		music.list = imgList().filter((x) => showMode(x) === 'audio');
+		music.list = entryList().filter((x) => showMode(x) === 'audio');
 		music.i = imgIndex(music.list, music.h);
 		music.qs = st.lastQs || '';
 		music.total = st.total;
@@ -5436,9 +5529,7 @@
 		}
 		mediaSessionNow(h);
 		miniDraw();
-		if ($('fa-viewer').hidden || isSplit()) {
-			markPlaying(h, true);   // the list shown marks the new title (1.1.1.62, Jo)
-		}
+		markPlaying(h, true);   // the list marks the new title (1.1.1.62, Jo), in view or behind the viewer (1.3.3.5)
 		return true;
 	}
 	/**
@@ -5506,13 +5597,18 @@
 			t0 = Date.now();
 		});
 		wrap.addEventListener('click', (e) => {
-			if (!document.body.classList.contains('fa-split') || split.max || !t0
-				|| Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || Date.now() - t0 > 600
+			if (!t0 || Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || Date.now() - t0 > 600
 				|| e.target.closest('button, a, input, select, textarea, [role=button], [role=slider], .fa-player')
 				|| !music.h || !sameHit(music.h, h) || !sameHit(viewer.hit, h)) {
 				return;
 			}
-			musicHome(true);
+			if (listInView()) {
+				musicHome(true);
+			} else if (Date.now() - Math.max(navWake.at || 0, headShow.at || 0) > 400) {
+				// the list out of sight (one column, or put aside): it comes, at this title (1.3.3.5). A tap on
+				// a player whose bar or arrows have faded only brings those back
+				musicHome(true).then(listShow);
+			}
 		});
 	}
 	/**
@@ -5561,7 +5657,7 @@
 		// the list that plays (1.1.2.46, Jo: resetting the filters from the player switched the star off –
 		// the list shown changed, the music did not); before the music starts, the list shown
 		const playing = music.h && viewer.hit && sameHit(viewer.hit, music.h) && music.list && music.list.length;
-		const any = hasFav(playing ? music.list : imgList());
+		const any = hasFav(playing ? music.list : entryList());
 		if (!any && favOnly()) {
 			// a list without favourites: the star is off (1.1.1.7, Jo) – marking a title as favourite
 			// later must not turn "favourites only" on by itself; only the star itself does
@@ -5722,11 +5818,9 @@
 			// no media session here
 		}
 	}
-	/** Enter on the list (nothing else open, no field in use): the entry opened last, again;
-	 *  ↑/↓: the marker moves to the entry above/below. */
+	/** Enter on the list (nothing else open, no field in use): the marked entry opens. */
 	function keyList(e) {
-		const arrow = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
-		if ((e.key !== 'Enter' && !arrow) || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+		if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
 			return false;
 		}
 		if (e.target === $('fa-q')) {
@@ -5735,42 +5829,17 @@
 			return false;
 		}
 		const a = document.activeElement;
-		// a row of the list itself may have the focus (after a click): arrows still move along it
-		const inList = !!(a && a.closest && a.closest('#fa-results'));
-		if (a && !inList && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName) || a.isContentEditable)) {
-			return false;   // a field or a button of its own
+		if (a && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName) || a.isContentEditable)) {
+			return false;   // a field or a button of its own – a focused row opens itself
 		}
-		if ((inList && !arrow) || shown('fa-viewer') || SHEETS.some(shown)) {
-			return false;   // Enter on a focused row: the row opens itself
-		}
-		// rows emptied far from the screen (long lists) count too: filled again when reached
-		const rows = [...$('fa-results').children].filter((li) => li.dataset.path && !li.classList.contains('fx-swipe-gone') && (li.fxParked || li.querySelector('.fa-hit')));
-		const cur = rows.find((li) => li.dataset.path === lastOpened) || null;
-		if (cur && listCtl) {
-			listCtl.unpark(cur);
-		}
-		const b = cur ? cur.querySelector('.fa-hit.fa-last') : null;
-		if (!arrow) {
-			if (!b) {
-				return false;
-			}
-			b.click();
-			return true;
-		}
-		if (!rows.length) {
+		if (shown('fa-viewer') || SHEETS.some(shown)) {
 			return false;
 		}
-		const i = b ? rows.indexOf(cur) : -1;
-		const li = rows[i < 0 ? (arrow > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + arrow))];
-		if (listCtl) {
-			listCtl.unpark(li);
+		const h = entryLast();
+		if (h) {
+			openHit(h);
 		}
-		markLast(li.dataset.path);
-		window.FundusRows.show(li, document.querySelector('.fa-head'), li === rows[0] && st.base === 0, false, $('fa-mini'));
-		if (inList) {
-			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
-		}
-		return true;
+		return !!h;
 	}
 
 	/*
@@ -7164,7 +7233,8 @@
 			return false;
 		}
 		// a long list is refreshed where it stands too (searchRun, 1.1.1.54)
-		return ($('fa-viewer').hidden || isSplit()) && !document.querySelector('.fa-sheet-wrap:not([hidden])');
+		// also behind an open file (1.3.3.5: with one column only once it was closed)
+		return !document.querySelector('.fa-sheet-wrap:not([hidden])');
 	}
 	/** The list as the server has it, where it stands – now, or once the viewer or sheet is closed. */
 	function refreshList() {
@@ -7216,7 +7286,7 @@
 			}
 		};
 		document.addEventListener('pointerdown', busy, { capture: true, passive: true });
-		document.addEventListener('keydown', busy, { capture: true, passive: true });
+		document.addEventListener('keydown', busy, { capture: true, passive: true });   // keys: watches only
 	}
 
 	async function pollStatus(given) {
@@ -8643,6 +8713,15 @@
 			window.FundusMiniMark.focusBox($('fa-viewer-frame'));
 		}
 	}
+	/** The keys to what the viewer shows, whatever it is. */
+	function viewerFocus() {
+		const fr = viewer.mode === 'md' ? mmFrame() : null;
+		if (fr && window.FundusMiniMark && window.FundusMiniMark.focusDoc) {
+			window.FundusMiniMark.focusDoc(fr);
+		} else {
+			viewerKeys();
+		}
+	}
 	/** What is searched as text: a text file, a mail, the help (1.2.7.114). */
 	const findText = () => ['text', 'mail', 'help'].includes(viewer.mode);
 	function findCan() {
@@ -9101,6 +9180,9 @@
 	function headShow() {
 		const head = document.querySelector('.fa-viewer-head');
 		clearTimeout(headFade.t);
+		if (head.classList.contains('fa-head-faded')) {
+			headShow.at = Date.now();   // it had faded: the tap that brings it back does nothing else
+		}
 		head.classList.remove('fa-head-faded');
 		if (viewer.mode === 'audio') {
 			headFade.t = setTimeout(() => {
@@ -9429,9 +9511,7 @@
 							editing: () => $('fa-viewer-edit').classList.contains('fa-editing'),
 							findOpen: () => $('fa-viewer-find').classList.contains('fa-active'),
 							close: () => {
-								if (!$('fa-viewer').hidden) {
-									closeViewer();
-								}
+								viewerEsc();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
 							},
 						});
 					}
@@ -9636,7 +9716,7 @@
 			});
 			// "4 of 12" right above the cover, as the album line (1.1.1.105, Jo): the title's place among
 			// the songs of the list
-			const songs = imgList().filter((x) => showMode(x) === 'audio');
+			const songs = entryList().filter((x) => showMode(x) === 'audio');
 			const at = songs.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
 			const coverCol = document.createElement('div');
 			coverCol.className = 'fa-audio-covercol';
@@ -9914,7 +9994,7 @@
 		// (one column: the viewer slides in, swipeBack.enter; paging has its own slide)
 		if (viewer.fadeIn && wasHidden) {
 			viewerFade($('fa-viewer'), 320);
-		} else if (isSplit() && viewer.fromList) {
+		} else if (viewer.fromList && (isSplit() || !wasHidden)) {
 			viewerFade(wasHidden ? $('fa-viewer') : $('fa-viewer-frame'), 220);
 		}
 		viewer.fadeIn = false;
@@ -9984,27 +10064,54 @@
 	 * Paging replaces the shown image – Back still closes the viewer. Near the end of the loaded part
 	 * of the list the next one loads by itself (markLast), on both sides (1.3.3.3, Jo: it stopped there).
 	 */
-	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
-	const PAGED = ['image', 'video', 'audio', '360'];   // paged alike (the 360° viewer too, 1.2.7.76): arrows, ← →, media keys, swipe (music: 1.1.0.67)
+	/** What slides and zooms as a page: pictures, videos, the 360° viewer, music (swipe, media keys). */
+	const PAGED = ['image', 'video', 'audio', '360'];
 	/*
-	 * The viewer large, the list aside (1.3.3.3, Jo: "only one door"): the arrows are in every viewer – PDF,
-	 * text, MiniMark, mail, Office, music too – and go through the whole list, entry by entry, as ↑/↓ do
-	 * beside it. The music's own buttons, its swipe and the end of a title stay with the music.
+	 * The entry before / after – one door (1.3.3.5, Jo: list and viewer, one column and two, keys, clicks and
+	 * swipes alike). Arrows, ← →, swipes, ↑ ↓ and the next one after deleting all ask here: every entry of the
+	 * list that Fundus opens, in its order, the next part loaded when what is loaded ends.
+	 * opts.any: folders and albums too (↑ ↓ moving the mark, which opens nothing); opts.ok: only these.
 	 */
-	function pageAll() {
-		return isSplit() && split.max;
+	function entryList(any) {
+		return (st.hitList || []).filter((x) => !justDeleted.has(x.path)
+			&& (x.type === 'folder' || x.type === 'album' ? !!any : !!any || !!(openMode(x) || showMode(x))));
 	}
-	function imgList(all = pageAll() && viewer.mode !== 'audio') {
-		return (st.hitList || []).filter((x) => !justDeleted.has(x.path) && (all
-			? x.type !== 'folder' && x.type !== 'album' && !!openMode(x)
-			: PAGED.includes(showMode(x))));
+	/** An album has no file of its own: its key; a folder its path. */
+	function entryIs(a, b) {
+		return a.type === 'album' || b.type === 'album' ? a.type === b.type && entryKey(a) === entryKey(b) : sameHit(a, b);
+	}
+	/** Among what is loaded; null: none there (perhaps not loaded yet – entryFind). */
+	function entryNear(h, dir, opts = {}) {
+		const list = entryList(opts.any);
+		const i = list.findIndex((x) => entryIs(x, h));
+		if (i < 0) {
+			return null;
+		}
+		const rest = dir > 0 ? list.slice(i + 1) : list.slice(0, i).reverse();
+		return rest.find(opts.ok ? opts.ok(list) : () => true) || null;
+	}
+	/** The same, loading on until there is one – at most ten parts of the list at a time. */
+	async function entryFind(h, dir, opts = {}) {
+		let still = 0;
+		for (let n = 0; ; n++) {
+			const t = entryNear(h, dir, opts);
+			if (t || n >= 10 || !partLeft(dir) || !entryList(opts.any).some((x) => entryIs(x, h))) {
+				return t;
+			}
+			const was = st.base + '-' + st.offset;
+			await listPart(dir);
+			still = was === st.base + '-' + st.offset ? still + 1 : 0;
+			if (st.failed || still > 1) {
+				return null;   // the server does not answer: it stays, the next try asks again
+			}
+		}
 	}
 	function imgIndex(list, h) {
-		return list.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
+		return list.findIndex((x) => sameHit(x, h));
 	}
 	/** Is there anything to turn to, loaded or not yet? */
-	function imgMany(all) {
-		return imgList(all).length > 1 || partLeft(1) || partLeft(-1);
+	function entryMany() {
+		return entryList().length > 1 || partLeft(1) || partLeft(-1);
 	}
 	/** "3 of 17": in a list of nothing else the place in the whole list, else among those loaded ("17+": more to come). */
 	function imgCount(list, i) {
@@ -10017,23 +10124,6 @@
 	function imgNavFresh() {
 		if (viewer.hit && !$('fa-viewer').hidden && !viewer.leaving) {
 			imgNav(viewer.hit);
-		}
-	}
-	/** Loads on until there is something to turn to on that side – at most ten parts at a time. */
-	async function imgReach(h, dir, okFor, all) {
-		let still = 0;
-		for (let n = 0; n < 10 && partLeft(dir); n++) {
-			const list = imgList(all);
-			const i = imgIndex(list, h);
-			if (i < 0 || (dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
-				return;
-			}
-			const was = st.base + '-' + st.offset;
-			await listPart(dir);
-			still = was === st.base + '-' + st.offset ? still + 1 : 0;
-			if (st.failed || still > 1) {
-				return;   // the server does not answer: the picture stays, the next turn asks again
-			}
 		}
 	}
 	/*
@@ -10051,6 +10141,9 @@
 		return [...root.querySelectorAll('iframe')].every((fr) => {
 			if (!fr.getClientRects().length || fr.offsetWidth < 20 || fr.offsetHeight < 20) {
 				return true;   // out of sight
+			}
+			if (fr.hasAttribute('sandbox') && !fr.sandbox.contains('allow-scripts')) {
+				return false;   // Safari runs no listener of ours in a page without scripts
 			}
 			try {
 				const w = fr.contentWindow;
@@ -10138,17 +10231,16 @@
 	function imgNav(h) {
 		// in a picture the arrows lie on it; a document's page scrolls and is emptied and filled by itself: on the viewer
 		const media = navMedia();
-		const all = pageAll();
 		const box = media ? $('fa-viewer-frame') : $('fa-viewer');
 		const cnt = $('fa-viewer-count');
-		const list = imgList(all);
-		const i = imgIndex(list, h);
+		const list = entryList();
+		const i = list.findIndex((x) => sameHit(x, h));
 		document.querySelectorAll('#fa-viewer .fa-imgnav').forEach((x) => {
 			if (x.parentNode !== box) {
 				x.remove();   // from the file before, in the other place
 			}
 		});
-		if (i < 0 || !imgMany(all) || !(media || all)) {
+		if (i < 0 || !entryMany()) {
 			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
 			cnt.hidden = true;
 			return;
@@ -10165,7 +10257,7 @@
 			b.addEventListener('click', (e) => {
 				e.stopPropagation();
 				navWake();
-				imgGo(dir, { all: pageAll() });
+				entryGo(dir);
 			});
 			return b;
 		};
@@ -10394,25 +10486,25 @@
 	}
 
 	/**
-	 * To the photo / video / title before or after (dir). opts.play: music starts at once (⏭ ⏮, the end of
-	 * a title, or music was playing); opts.wrap: past the end the first one again (repeat the list).
-	 * From music only music is turned to (photos and videos in between are passed by, 1.1.0.70).
-	 * opts.all: through every entry of the list, whatever it is (the viewer large, 1.3.3.3).
+	 * Turns to the entry before or after (dir) – every way there comes through here: the arrows, ← →, a swipe,
+	 * ⏮ ⏭ and the end of a title, ↑ ↓ (1.3.3.5; before, three ways of their own that did not do the same).
+	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.to: this one (shuffle);
+	 * opts.music: only music, as its own buttons and the end of a title turn (1.1.0.70);
+	 * opts.list: picked in the list (↑ ↓ over it, two columns): opened as by a click, no sliding.
 	 */
-	async function imgGo(dir, opts = {}) {
-		const h = viewer.hit;
-		const all = pageAll() && (viewer.mode !== 'audio' || !!opts.all);
-		if (!h || !(all || PAGED.includes(viewer.mode)) || $('fa-viewer').hidden) {
+	async function entryGo(dir, opts = {}) {
+		const h = viewer.hit && !$('fa-viewer').hidden ? viewer.hit : (opts.list ? entryLast() : null);
+		if (!h) {
 			return;
 		}
-		const music = viewer.mode === 'audio' && !all;
-		if (music && !opts.to) {
-			// paging music – swipe, ← →, the arrows – follows the repeat button as the end of a title
+		const player = viewer.mode === 'audio' && !opts.list;
+		if (player && !opts.to) {
+			// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title
 			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
 			// over again at its end
 			const r = repeatMode();
 			if (r === 'shuffle') {
-				const to = dir > 0 ? shuffleNext(imgList(), h) : shufflePrev();
+				const to = dir > 0 ? shuffleNext(entryList(), h) : shufflePrev();
 				if (!to || sameHit(to, h)) {
 					zoomSet(zoom.s, zoom.x, zoom.y, true);
 					return;
@@ -10422,71 +10514,69 @@
 				opts = { ...opts, wrap: true };
 			}
 		}
-		const cur = music ? viewerVideo() : null;
+		// favourites only: the player passes the others by
+		const music = player && (!!opts.music || !!opts.to || (favOnly() && hasFav(entryList())));
+		const cur = player ? viewerVideo() : null;
 		const play = opts.play !== undefined ? opts.play : !!(cur && !cur.paused && !cur.ended);
-		const pick = (list, i) => {
-			if (opts.to) {
-				return list[imgIndex(list, opts.to)];   // shuffle: this title
-			}
-			const ok = musicFilter(list);   // music: the titles that may play (favourites only)
-			let j = i + dir;
-			while (music && list[j] && !ok(list[j])) {
-				j += dir;
-			}
-			if (!list[j] && music && opts.wrap) {
-				const all = list.map((x, k) => [x, k]).filter(([x]) => ok(x));
-				const w = all.length ? all[dir > 0 ? 0 : all.length - 1] : null;
-				j = w && w[0] !== h ? w[1] : -1;
-			}
-			return list[j];
-		};
-		if (imgGo.busy) {
+		if (entryGo.busy) {
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
 			return;
 		}
-		let list = imgList(all);
-		let i = imgIndex(list, h);
-		if (i < 0) {
+		const how = music ? { ok: musicFilter } : {};
+		let t = null;
+		if (opts.to) {
+			t = entryList().find((x) => sameHit(x, opts.to)) || null;   // shuffle: this title
+		} else {
+			t = entryNear(h, dir, how);
+			if (!t && partLeft(dir) && entryList().some((x) => sameHit(x, h))) {
+				// the end of what is loaded: the next part of the list first (1.3.3.3)
+				entryGo.busy = true;
+				const cnt = $('fa-viewer-count');
+				const said = cnt.textContent;
+				if (!opts.list) {
+					zoomSet(zoom.s, zoom.x, zoom.y, true);
+					cnt.textContent = tr('Loading …');
+					cnt.hidden = false;
+				}
+				try {
+					t = await entryFind(h, dir, how);
+				} catch (e) {
+					// stays at this one
+				}
+				entryGo.busy = false;
+				if (!opts.list && viewer.hit === h) {
+					cnt.textContent = said;
+					cnt.hidden = said === '';
+					imgNavFresh();
+				}
+				if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
+					return;   // another one was opened meanwhile
+				}
+			}
+			if (!t && opts.wrap) {
+				const all = entryList().filter(musicFilter(entryList()));
+				const w = all[dir > 0 ? 0 : all.length - 1];
+				t = w && !sameHit(w, h) ? w : null;
+			}
+		}
+		if (opts.list) {
+			if (t) {
+				openHit(t);
+			}
 			return;
 		}
-		const okFor = (l) => (music ? musicFilter(l) : () => true);
-		if (!opts.to && partLeft(dir) && !(dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
-			// the end of what is loaded: the next part of the list first (1.3.3.3)
-			imgGo.busy = true;
-			const cnt = $('fa-viewer-count');
-			const said = cnt.textContent;
-			if (!music) {
-				zoomSet(zoom.s, zoom.x, zoom.y, true);
-				cnt.textContent = tr('Loading …');
-				cnt.hidden = false;
-			}
-			try {
-				await imgReach(h, dir, okFor, all);
-			} catch (e) {
-				// stays at this image
-			}
-			imgGo.busy = false;
-			if (!music && viewer.hit === h) {
-				cnt.textContent = said;
-				cnt.hidden = said === '';
-				imgNavFresh();
-			}
-			list = imgList(all);
-			i = imgIndex(list, h);
-		}
-		const t = pick(list, i);
-		if (t && showMode(t) === 'video' && !imgGo.sliding) {
+		if (t && showMode(t) === 'video' && !entryGo.sliding) {
 			vidWake(vidGet(t));   // still inside the swipe or tap: Safari lets a video start fetching
 		}
 		if (t && viewer.hit === h) {
-			if (imgGo.sliding) {
+			if (entryGo.sliding) {
 				return;   // one page turn at a time
 			}
-			if (!leaveAsked(t, () => imgGo(dir, opts))) {
+			if (!leaveAsked(t, () => entryGo(dir, opts))) {
 				return;   // unsaved text: asked first, as from the list
 			}
-			imgGo.sliding = true;
-			if (music && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			entryGo.sliding = true;
+			if (player && showMode(t) === 'audio' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 				// music (Jo 04.12.2026): the next title follows the one going out right behind it, like
 				// a strip – the old page stays a moment as a picture that slides out with it
 				// both pages move as one strip, same time, same curve, from where the finger left them
@@ -10514,13 +10604,13 @@
 					await slideTo(old, -dir * w, ms);
 					old.remove();
 				}
-				imgGo.sliding = false;
+				entryGo.sliding = false;
 				return;
 			}
 			try {
 				await imgSlideOut(dir);
 			} finally {
-				imgGo.sliding = false;
+				entryGo.sliding = false;
 			}
 			if (viewer.hit === h) {
 				viewer.slideIn = dir;
@@ -10529,14 +10619,14 @@
 					// an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73), right here when it can (1.2.7.76)
 					if (D.insta360Embed) {
 						viewer.turned = true;
-					openViewer(t, '360', true);
+						openViewer(t, '360', true);
 					} else {
 						openInNextcloud(t);
 					}
 				} else {
 					// from or to a document: it fades over, as one picked in the list (a picture slides)
 					const mode = openMode(t) || showMode(t);
-					viewer.fromList = all && !(PAGED.includes(viewer.mode) && PAGED.includes(mode));
+					viewer.fromList = !(PAGED.includes(viewer.mode) && PAGED.includes(mode));
 					viewer.turned = true;
 					openViewer(t, mode, true);
 					viewer.fromList = false;
@@ -10926,7 +11016,7 @@
 			if (mode === 'swipe' && g.dx) {
 				const fast = Math.abs(g.dx) / Math.max(1, Date.now() - g.t0) > 0.5;
 				if (Math.abs(g.dx) > box.clientWidth * 0.25 || (fast && Math.abs(g.dx) > 30)) {
-					imgGo(g.dx < 0 ? 1 : -1);
+					entryGo(g.dx < 0 ? 1 : -1);
 				} else {
 					zoomSet(1, 0, 0, true);   // back into place
 				}
@@ -10956,7 +11046,7 @@
 				zoomSet(zoom.s, zoom.x - e.deltaX, zoom.y - e.deltaY, false);
 				return;
 			}
-			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !imgMany()) {
+			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !entryMany()) {
 				return;   // a single picture: two fingers to the right go back to the list (js/swipe.js)
 			}
 			e.preventDefault();
@@ -11000,7 +11090,7 @@
 				if (g) {
 					g.spent = true;
 				}
-				imgGo(x < 0 ? 1 : -1);
+				entryGo(x < 0 ? 1 : -1);
 				return;
 			}
 			zoom.img.style.transition = 'none';
@@ -11762,10 +11852,10 @@
 			out();
 		}
 	}
-	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Fundus' ×
+	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Esc in Fundus
 	window.addEventListener('message', (e) => {
-		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360' && !$('fa-viewer').hidden) {
-			closeViewer();
+		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360') {
+			viewerEsc();
 		}
 	});
 	function closeViewer() {
@@ -12802,19 +12892,6 @@
 		noPageZoom(window);
 		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
 		document.addEventListener('touchstart', () => {}, { passive: true });
-		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the
-		// browser's own "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway.
-		document.addEventListener('keydown', (e) => {
-			if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
-				return;
-			}
-			const fr = viewer.mode === 'md' && !$('fa-viewer').hidden ? mmFrame() : null;
-			if (!fr) {
-				return;
-			}
-			e.preventDefault();
-			fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
-		}, true);
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
@@ -12940,22 +13017,12 @@
 						keyAt.frame = fr;
 						split.keys = 'viewer';
 					}, true);
-					w.addEventListener('keydown', (ev) => {
-						if (keyArrows(ev, w.document)) {
-							ev.preventDefault();
-							ev.stopPropagation();
-						}
-					}, true);
+					keysFrame(w);
 				}
 			} catch (err) {
 				// another site's page: its keys stay its own (see keysOutOfFrame)
 			}
 		}, true);
-		document.addEventListener('keydown', (e) => {
-			if (keyArrows(e, document)) {
-				e.preventDefault();
-			}
-		});
 		// A finger at the left edge over a frame (MiniMark: notes and clips) belongs to Fundus (1.2.4.35, Jo:
 		// on iPhone and iPad the swipe back out of a note or clip did nothing – the touch stayed inside
 		// MiniMark's page). A thin strip over the frame's left edge, below the head, takes it; only on
@@ -12989,7 +13056,7 @@
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
 				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
-				wheelOff: () => PAGED.includes(viewer.mode) && imgMany(),   // a zoomed image is moved, not swiped away
+				wheelOff: () => PAGED.includes(viewer.mode) && entryMany(),   // a zoomed image is moved, not swiped away
 				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
@@ -13623,21 +13690,8 @@
 		$('fa-back').addEventListener('click', () => navBack('arrow'));
 		window.addEventListener('popstate', onPop);
 
-		// The keyboard – one place deciding what a key does now, in this order (1.1.0.42; before,
-		// five listeners of their own): ⌘F, Esc, ←/→ in the viewer, Enter/↑/↓ in the list.
-		document.addEventListener('keydown', onKey);
+		keysSetup();
 		mediaSessionSetup();
-		// a video with the focus keeps the keys for itself (its controls, before the document hears
-		// them): Space and ← → are taken first here, so they work the same with and without a click
-		// into the video (1.1.0.61)
-		document.addEventListener('keydown', (e) => {
-			if (e.target && e.target.tagName === 'VIDEO' && (keyPlay(e) || keyPage(e))) {
-				e.preventDefault();
-				e.stopPropagation();
-			}
-		}, true);
-
-
 		// Progress: a tap opens the detailed view, the next tap closes it (remembered).
 		const setOpen = (open, soft) => {
 			const pill = $('fa-progress');

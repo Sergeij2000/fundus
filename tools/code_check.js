@@ -15,6 +15,10 @@
  *   unused   a top-level name of a script that nothing else in that script names
  *   swallow  a comment in the middle of a line that seems to hide code ("x(); // note; y();")
  *   german   a code comment that is not in English (quotes – Jo's words – do not count)
+ *   key      a keydown listener on the document or window of the app outside its key register (src/js/app/07-keys.js;
+ *            1.3.3.5) – a watcher that takes no key says so on its line: // keys: watches only
+ *   mode     a new place in the app that tells one column from two (1.3.3.5, Jo: one door for both). The places there
+ *            are stand in tests/two_modes_known.txt; a new one is reported to Jo, then added with --modes
  *
  * Only Node's own modules – no dependencies. A finding is known by file, kind and name or text,
  * not by its line, so moving code does not make it new.
@@ -25,6 +29,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
+const MODES = path.join(ROOT, 'tests', 'two_modes_known.txt');
 const KNOWN = path.join(ROOT, 'tests', 'code_check_known.txt');
 
 /*
@@ -186,6 +191,8 @@ function* parts(kind) {
 	}
 }
 
+const modes = new Set(fs.existsSync(MODES) ? fs.readFileSync(MODES, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')) : []);
+const seenModes = new Set();
 function check() {
 	const found = [];
 	const add = (file, line, kind, key, what) => found.push({ file, line, kind, key: file.split('/').slice(0, 2).join('/') + ' | ' + kind + ' | ' + key, what });
@@ -219,6 +226,22 @@ function check() {
 				}
 			});
 		}
+		if (out === 'app') {
+			for (const { f, lines } of scanned) {
+				f.text.split('\n').forEach((raw, k) => {
+					if (/\b(document|window)\.addEventListener\('key(down|up|press)'/.test(raw) && !/07-keys\.js$/.test(f.name) && !/keys: watches only/.test(raw)) {
+						add(f.name, k + 1, 'key', raw.trim().slice(0, 80), 'a key outside the register (07-keys.js KEYS)');
+					}
+					if (/\bisSplit\(\)|\bsplit\.on\b|'fa-split'/.test(raw.replace(/\/\/.*$/, '')) && lines[k].code.trim()) {
+						const line = raw.replace(/\s*\/\/.*$/, '').trim();
+						if (!modes.has(line)) {
+							add(f.name, k + 1, 'mode', line.slice(0, 120), 'one column and two told apart: ' + line.slice(0, 110));
+						}
+						seenModes.add(line);
+					}
+				});
+			}
+		}
 		const code = all;
 		for (const [name, p] of decl) {
 			const uses = (code.match(new RegExp('(^|[^\\w$.])' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
@@ -243,6 +266,12 @@ function check() {
 }
 
 const found = check();
+if (process.argv.includes('--modes')) {
+	fs.writeFileSync(MODES, '# Where the app tells one column from two (tools/code_check.js, kind "mode"): layout, movement and the way back only.\n'
+		+ '# What a key, a click or a swipe does is the same in both. A new line here only after it was reported to Jo.\n' + [...seenModes].sort().join('\n') + '\n');
+	console.log('  ' + seenModes.size + ' places written');
+	process.exit(0);
+}
 const known = new Set(fs.existsSync(KNOWN) ? fs.readFileSync(KNOWN, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')) : []);
 if (process.argv.includes('--known')) {
 	const head = '# Findings of tools/code_check.js reported to Jo and accepted for now (one per line: script | kind | name or text).\n'

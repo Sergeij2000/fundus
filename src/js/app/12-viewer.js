@@ -144,9 +144,7 @@
 							editing: () => $('fa-viewer-edit').classList.contains('fa-editing'),
 							findOpen: () => $('fa-viewer-find').classList.contains('fa-active'),
 							close: () => {
-								if (!$('fa-viewer').hidden) {
-									closeViewer();
-								}
+								viewerEsc();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
 							},
 						});
 					}
@@ -351,7 +349,7 @@
 			});
 			// "4 of 12" right above the cover, as the album line (1.1.1.105, Jo): the title's place among
 			// the songs of the list
-			const songs = imgList().filter((x) => showMode(x) === 'audio');
+			const songs = entryList().filter((x) => showMode(x) === 'audio');
 			const at = songs.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
 			const coverCol = document.createElement('div');
 			coverCol.className = 'fa-audio-covercol';
@@ -629,7 +627,7 @@
 		// (one column: the viewer slides in, swipeBack.enter; paging has its own slide)
 		if (viewer.fadeIn && wasHidden) {
 			viewerFade($('fa-viewer'), 320);
-		} else if (isSplit() && viewer.fromList) {
+		} else if (viewer.fromList && (isSplit() || !wasHidden)) {
 			viewerFade(wasHidden ? $('fa-viewer') : $('fa-viewer-frame'), 220);
 		}
 		viewer.fadeIn = false;
@@ -699,27 +697,54 @@
 	 * Paging replaces the shown image – Back still closes the viewer. Near the end of the loaded part
 	 * of the list the next one loads by itself (markLast), on both sides (1.3.3.3, Jo: it stopped there).
 	 */
-	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
-	const PAGED = ['image', 'video', 'audio', '360'];   // paged alike (the 360° viewer too, 1.2.7.76): arrows, ← →, media keys, swipe (music: 1.1.0.67)
+	/** What slides and zooms as a page: pictures, videos, the 360° viewer, music (swipe, media keys). */
+	const PAGED = ['image', 'video', 'audio', '360'];
 	/*
-	 * The viewer large, the list aside (1.3.3.3, Jo: "only one door"): the arrows are in every viewer – PDF,
-	 * text, MiniMark, mail, Office, music too – and go through the whole list, entry by entry, as ↑/↓ do
-	 * beside it. The music's own buttons, its swipe and the end of a title stay with the music.
+	 * The entry before / after – one door (1.3.3.5, Jo: list and viewer, one column and two, keys, clicks and
+	 * swipes alike). Arrows, ← →, swipes, ↑ ↓ and the next one after deleting all ask here: every entry of the
+	 * list that Fundus opens, in its order, the next part loaded when what is loaded ends.
+	 * opts.any: folders and albums too (↑ ↓ moving the mark, which opens nothing); opts.ok: only these.
 	 */
-	function pageAll() {
-		return isSplit() && split.max;
+	function entryList(any) {
+		return (st.hitList || []).filter((x) => !justDeleted.has(x.path)
+			&& (x.type === 'folder' || x.type === 'album' ? !!any : !!any || !!(openMode(x) || showMode(x))));
 	}
-	function imgList(all = pageAll() && viewer.mode !== 'audio') {
-		return (st.hitList || []).filter((x) => !justDeleted.has(x.path) && (all
-			? x.type !== 'folder' && x.type !== 'album' && !!openMode(x)
-			: PAGED.includes(showMode(x))));
+	/** An album has no file of its own: its key; a folder its path. */
+	function entryIs(a, b) {
+		return a.type === 'album' || b.type === 'album' ? a.type === b.type && entryKey(a) === entryKey(b) : sameHit(a, b);
+	}
+	/** Among what is loaded; null: none there (perhaps not loaded yet – entryFind). */
+	function entryNear(h, dir, opts = {}) {
+		const list = entryList(opts.any);
+		const i = list.findIndex((x) => entryIs(x, h));
+		if (i < 0) {
+			return null;
+		}
+		const rest = dir > 0 ? list.slice(i + 1) : list.slice(0, i).reverse();
+		return rest.find(opts.ok ? opts.ok(list) : () => true) || null;
+	}
+	/** The same, loading on until there is one – at most ten parts of the list at a time. */
+	async function entryFind(h, dir, opts = {}) {
+		let still = 0;
+		for (let n = 0; ; n++) {
+			const t = entryNear(h, dir, opts);
+			if (t || n >= 10 || !partLeft(dir) || !entryList(opts.any).some((x) => entryIs(x, h))) {
+				return t;
+			}
+			const was = st.base + '-' + st.offset;
+			await listPart(dir);
+			still = was === st.base + '-' + st.offset ? still + 1 : 0;
+			if (st.failed || still > 1) {
+				return null;   // the server does not answer: it stays, the next try asks again
+			}
+		}
 	}
 	function imgIndex(list, h) {
-		return list.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
+		return list.findIndex((x) => sameHit(x, h));
 	}
 	/** Is there anything to turn to, loaded or not yet? */
-	function imgMany(all) {
-		return imgList(all).length > 1 || partLeft(1) || partLeft(-1);
+	function entryMany() {
+		return entryList().length > 1 || partLeft(1) || partLeft(-1);
 	}
 	/** "3 of 17": in a list of nothing else the place in the whole list, else among those loaded ("17+": more to come). */
 	function imgCount(list, i) {
@@ -732,23 +757,6 @@
 	function imgNavFresh() {
 		if (viewer.hit && !$('fa-viewer').hidden && !viewer.leaving) {
 			imgNav(viewer.hit);
-		}
-	}
-	/** Loads on until there is something to turn to on that side – at most ten parts at a time. */
-	async function imgReach(h, dir, okFor, all) {
-		let still = 0;
-		for (let n = 0; n < 10 && partLeft(dir); n++) {
-			const list = imgList(all);
-			const i = imgIndex(list, h);
-			if (i < 0 || (dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
-				return;
-			}
-			const was = st.base + '-' + st.offset;
-			await listPart(dir);
-			still = was === st.base + '-' + st.offset ? still + 1 : 0;
-			if (st.failed || still > 1) {
-				return;   // the server does not answer: the picture stays, the next turn asks again
-			}
 		}
 	}
 	/*
@@ -766,6 +774,9 @@
 		return [...root.querySelectorAll('iframe')].every((fr) => {
 			if (!fr.getClientRects().length || fr.offsetWidth < 20 || fr.offsetHeight < 20) {
 				return true;   // out of sight
+			}
+			if (fr.hasAttribute('sandbox') && !fr.sandbox.contains('allow-scripts')) {
+				return false;   // Safari runs no listener of ours in a page without scripts
 			}
 			try {
 				const w = fr.contentWindow;
@@ -853,17 +864,16 @@
 	function imgNav(h) {
 		// in a picture the arrows lie on it; a document's page scrolls and is emptied and filled by itself: on the viewer
 		const media = navMedia();
-		const all = pageAll();
 		const box = media ? $('fa-viewer-frame') : $('fa-viewer');
 		const cnt = $('fa-viewer-count');
-		const list = imgList(all);
-		const i = imgIndex(list, h);
+		const list = entryList();
+		const i = list.findIndex((x) => sameHit(x, h));
 		document.querySelectorAll('#fa-viewer .fa-imgnav').forEach((x) => {
 			if (x.parentNode !== box) {
 				x.remove();   // from the file before, in the other place
 			}
 		});
-		if (i < 0 || !imgMany(all) || !(media || all)) {
+		if (i < 0 || !entryMany()) {
 			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
 			cnt.hidden = true;
 			return;
@@ -880,7 +890,7 @@
 			b.addEventListener('click', (e) => {
 				e.stopPropagation();
 				navWake();
-				imgGo(dir, { all: pageAll() });
+				entryGo(dir);
 			});
 			return b;
 		};

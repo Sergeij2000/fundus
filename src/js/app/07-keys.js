@@ -1,17 +1,87 @@
 //@@ app.js – keyboard: arrows over list and viewer, Esc
 	/* ---------------------------------------------------------------- ↑/↓ where the pointer is (1.2.3.28) */
 	const keyAt = { x: -1, y: -1, frame: null };   // the mouse pointer: where, and in which page of the viewer
-	/** ↑/↓: over the list (two columns) the entry before / after opens, over the viewer what lies under
-	 *  the pointer scrolls (two columns only). A field, a dialog or a video keep their keys. */
+	/*
+	 * The keys – one register (1.3.3.5, after MiniMark's): every key of the app is entered here with a name, and
+	 * one listener asks the entries in this order; the first that takes a key ends it. tools/code_check.js
+	 * reports any other keydown listener on the document or window (kind "key"). By 1.3.3.4 there were four again.
+	 *   frame: also while the keys are in a page inside the viewer (MiniMark, a mail);
+	 *   first(e): asked on the way down, before what has the focus hears the key (a video, the browser's own).
+	 */
+	const KEYS = [
+		{ name: 'save (⌘S)', run: keySave, first: () => true, only: true },
+		{ name: 'play / pause (Space, media keys)', run: keyPlay, first: (e) => !!e.target && e.target.tagName === 'VIDEO' },
+		{ name: 'before / after (← →, media keys)', run: keyPage, first: (e) => !!e.target && e.target.tagName === 'VIDEO', frame: true },
+		{ name: 'list and document (↑ ↓)', run: keyArrows, frame: true },
+		{ name: 'find (⌘F)', run: keyFind },
+		{ name: 'close, one at a time (Esc)', run: keyEsc },
+		{ name: 'open the marked entry (Enter)', run: keyList },
+	];
+	function keyRun(e, doc, down) {
+		const k = KEYS.find((x) => (doc === document || x.frame) && (down ? !!x.first && x.first(e) : !x.only) && x.run(e, doc));
+		if (k) {
+			e.preventDefault();
+			if (down || doc !== document) {
+				e.stopPropagation();
+			}
+		}
+	}
+	function keysSetup() {
+		document.addEventListener('keydown', (e) => keyRun(e, document, true), true);
+		document.addEventListener('keydown', (e) => keyRun(e, document, false));
+	}
+	/** A page inside the viewer hears its keys itself: the entries marked "frame" are asked first there. */
+	function keysFrame(w) {
+		w.addEventListener('keydown', (e) => keyRun(e, w.document, false), true);
+	}
+	/** ⌘S / Ctrl+S while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the browser's own
+	 *  "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway. */
+	function keySave(e) {
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
+			return false;
+		}
+		const fr = viewer.mode === 'md' && !$('fa-viewer').hidden ? mmFrame() : null;
+		if (!fr) {
+			return false;
+		}
+		fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
+		return true;
+	}
+	/** The hit of the row marked in the list; null: none. */
+	function entryLast() {
+		const li = lastOpened ? [...$('fa-results').children].find((x) => x.dataset.path === lastOpened) : null;
+		return li ? hitOfRow(li) : null;
+	}
+	/** ↑/↓ in the list with one column: the mark goes on, Enter opens (the file would lie over the list). */
+	async function entryMark(dir) {
+		const cur = entryLast();
+		const all = entryList(true);
+		const t = cur ? entryNear(cur, dir, { any: true }) || await entryFind(cur, dir, { any: true }) : all[dir > 0 ? 0 : all.length - 1];
+		const li = t ? $('fa-results').children[st.hitList.indexOf(t)] : null;
+		if (!li || !li.dataset.path || !$('fa-viewer').hidden) {
+			return;
+		}
+		if (listCtl) {
+			listCtl.unpark(li);
+		}
+		const a = document.activeElement;
+		markLast(li.dataset.path);
+		window.FundusRows.show(li, document.querySelector('.fa-head'), li === $('fa-results').firstElementChild && st.base === 0, false, $('fa-mini'));
+		if (a && a.closest && a.closest('#fa-results')) {
+			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
+		}
+	}
+	/** ↑/↓: over the viewer – or with nothing else in sight – what it shows scrolls; in the list the entry
+	 *  before / after (two columns: opened, one: marked). A field, a dialog or a video keep their keys. */
 	function keyArrows(e, doc) {
 		const dir = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
 		if (!dir || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing) {
 			return false;
 		}
-		// two columns only (Jo): with one column the list and the viewer each keep their own keys
-		if (!isSplit() || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+		if (document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
 		}
+		const inViewer = !listInView() || (shown('fa-viewer') && split.keys === 'viewer');
 		const a = doc.activeElement;
 		// the viewer's find field gets the cursor by itself when a document opens from a search: while its
 		// list of words is closed, ↑/↓ follow the pointer as everywhere (1.2.3.33, Jo: ↓ opened that list,
@@ -25,22 +95,22 @@
 		const typing = !findIdle && !!(a && (/^(INPUT|TEXTAREA|SELECT|VIDEO)$/.test(a.tagName) || a.isContentEditable));
 		// a field of the app itself (search, tags) keeps its keys; text in the viewer (MiniMark) only while
 		// the pointer is over it – then the caret moves as in any text
-		if (typing && (doc === document || split.keys === 'viewer')) {
+		if (typing && (doc === document || inViewer)) {
 			return false;
 		}
-		if (split.keys === 'viewer') {
-			return shown('fa-viewer') && keyScroll(dir, e.repeat);
+		if (inViewer) {
+			return keyScroll(dir, e.repeat);
 		}
-		const cur = viewer.hit && !$('fa-viewer').hidden ? viewer.hit.path : lastOpened;
-		let h = cur ? splitNeighbour(cur, dir) : null;
-		if (!h && !viewer.hit) {
-			const li = [...$('fa-results').children].find((x) => x.dataset.path);
-			h = li ? hitOfRow(li) : null;
-		}
-		if (!h) {
+		if (!entryList(true).length) {
 			return false;
 		}
-		openHit(h);
+		if (!isSplit()) {
+			entryMark(dir);
+		} else if (entryLast() || shown('fa-viewer')) {
+			entryGo(dir, { list: true });
+		} else if (entryList().length) {
+			openHit(entryList()[0]);
+		}
 		return true;
 	}
 	/** Scrolls what lies under the pointer in the viewer one step, as the arrow keys do there. */
@@ -118,11 +188,6 @@
 	/* ---------------------------------------------------------------- keyboard (1.1.0.42) */
 	const SHEETS = ['fa-ask', 'fa-collect', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-lic', 'fa-share'];
 	const shown = (id) => !!$(id) && !$(id).hidden;
-	function onKey(e) {
-		if (keyFind(e) || keyEsc(e) || keyPage(e) || keyPlay(e) || keyList(e)) {
-			e.preventDefault();
-		}
-	}
 	/** ⌘F / Ctrl+F: Fundus' find bar in a PDF or text file (not the browser's, which cannot look
 	 *  into a PDF's pages, 1.1.0.34); in the list the search field. A dialog open: the browser's. */
 	function keyFind(e) {
@@ -166,13 +231,7 @@
 			}
 		} else if (isSplit() && ['fa-folders', 'fa-filter', 'fa-acct'].some(shown)) {
 			closeSheet(['fa-folders', 'fa-filter', 'fa-acct'].find(shown));   // two columns: the list's sheet first
-		} else if (shown('fa-viewer') && exif.open) {
-			exifToggle(false);   // the photo details first, the viewer with the next Esc
-		} else if (shown('fa-viewer') && pdfQ.open) {
-			pdfFindToggle(false);   // the find field first, the file with the next Esc
-		} else if (shown('fa-viewer') && !(isSplit() && !viewer.prev.length)) {
-			closeViewer();   // two columns: only back to the file it came from – nothing to close to the list (1.1.2.48)
-		} else {
+		} else if (!viewerEsc()) {
 			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
@@ -180,19 +239,47 @@
 		}
 		return false;   // as before: the browser may still do its own (leaving full screen …)
 	}
-	/** ←/→ in the viewer: the picture or video before/after – also in a video clicked into (1.1.0.61;
+	/** Esc for the viewer, wherever the key was heard (also inside MiniMark and the 360° viewer; 1.3.3.5). */
+	function viewerEsc() {
+		if (!shown('fa-viewer')) {
+			return false;
+		}
+		if (exif.open) {
+			exifToggle(false);   // the photo details first, the viewer with the next Esc
+		} else if (pdfQ.open) {
+			pdfFindToggle(false);   // the find field first, the file with the next Esc
+		} else if (viewer.prev.length || !isSplit()) {
+			closeViewer();   // two columns: only back to the file it came from (1.1.2.48)
+		} else if (!listInView()) {
+			listShow();   // the list put aside comes back; beside it nothing is closed
+		} else {
+			return false;
+		}
+		return true;
+	}
+	/** ←/→ in the viewer: the entry before/after, whatever is shown – also in a video clicked into (1.1.0.61;
 	 *  before, the arrows sought in it there). */
-	function keyPage(e) {
+	function keyPage(e, doc = document) {
 		const media = e.key === 'MediaTrackNext' || e.key === 'MediaTrackPrevious';
 		if (media) {
 			return e.key === 'MediaTrackPrevious' ? vidPrev() : mediaNext();
 		}
-		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey
-			|| !shown('fa-viewer') || !(PAGED.includes(viewer.mode) || (pageAll() && !pdfZoomed())) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
-			|| document.querySelector('.fa-sheet-wrap:not([hidden])')) {
+		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing
+			|| !shown('fa-viewer') || pdfZoomed() || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
 		}
-		imgGo(e.key === 'ArrowLeft' ? -1 : 1);
+		const a = doc.activeElement;
+		if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.getAttribute('role') === 'slider')) {
+			return false;
+		}
+		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
+		if (doc !== document && !(viewer.mode === 'mail' || (viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing')))) {
+			return false;
+		}
+		if (doc === document && a && a.isContentEditable) {
+			return false;
+		}
+		entryGo(e.key === 'ArrowLeft' ? -1 : 1);
 		return true;
 	}
 	/** m:ss or h:mm:ss */

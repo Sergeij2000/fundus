@@ -191,7 +191,7 @@ On a computer, and on an iPad held sideways, the list is on the left and the ope
 | 8 | Buttons | :icon-find: find in the text, :icon-star: favorite, :icon-tag: properties, :icon-edit: edit, :icon-full: hide the list, :icon-share: share |
 | 9 | Document | here you read, look and listen |
 
-If you hide the list with :icon-full:, arrows on the left and right lead to the previous and next entry of the list, in every document. All page arrows fade away after a few seconds. Move the mouse or tap the document and they are back.
+The arrows on the left and right of a document lead to the previous and next entry of the list, whatever it is. To go through photos only, set the filter to photos. All arrows fade away after a few seconds. Move the mouse or tap the document and they are back.
 
 On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
 
@@ -333,7 +333,7 @@ Deleted files are in Nextcloud’s bin and can be restored there. You can only d
 
 ### Photos and videos
 
-The arrows or a swipe take you to the next picture, through the whole list. The arrows fade away after a few seconds; a tap on the picture brings them back. The :icon-info: shows when and where the photo was taken and with which camera. “Map” opens the place.
+The arrows or a swipe take you to the next entry, through the whole list. The arrows fade away after a few seconds; a tap on the picture brings them back. The :icon-info: shows when and where the photo was taken and with which camera. “Map” opens the place.
 
 ![A photo with its details](photo 65%)
 
@@ -497,7 +497,7 @@ The buttons below the cover:
 - **The star** in the bottom row plays only your favorites. The star on the cover makes the track a favorite.
 - **The arrows on the right** switch between normal, repeat the list, repeat the track and shuffle.
 
-The music goes on while you search or read something else. A small bar then appears at the bottom. A tap on its cover opens the player again, the × ends the music.
+The music goes on while you search or read something else. A small bar then appears at the bottom. A tap on its cover opens the player again, the × ends the music. A tap on a free spot of the player shows the track in the list.
 
 ![Music goes on](music-bar 65%)
 
@@ -612,9 +612,9 @@ On the Fundus page in Nextcloud the menu is at the top right under **☰**. It h
 |---|---|
 | ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
 | Enter | open the marked entry |
-| Esc | back to the list |
-| ← → | previous and next photo, video or track; with the list hidden, any entry |
-| Space | play and pause music or video |
+| Esc | back to the list; a hidden list comes back |
+| ← → | previous and next entry of the list |
+| Space | play and pause music or video, in a document one page on |
 | ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |
 | ⌘S or Ctrl+S | save the note |
 | ⌘P or Ctrl+P | print |

@@ -1,24 +1,24 @@
 //@@ app.js – turning pages, picture zoom, MiniMark editing
 	/**
-	 * To the photo / video / title before or after (dir). opts.play: music starts at once (⏭ ⏮, the end of
-	 * a title, or music was playing); opts.wrap: past the end the first one again (repeat the list).
-	 * From music only music is turned to (photos and videos in between are passed by, 1.1.0.70).
-	 * opts.all: through every entry of the list, whatever it is (the viewer large, 1.3.3.3).
+	 * Turns to the entry before or after (dir) – every way there comes through here: the arrows, ← →, a swipe,
+	 * ⏮ ⏭ and the end of a title, ↑ ↓ (1.3.3.5; before, three ways of their own that did not do the same).
+	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.to: this one (shuffle);
+	 * opts.music: only music, as its own buttons and the end of a title turn (1.1.0.70);
+	 * opts.list: picked in the list (↑ ↓ over it, two columns): opened as by a click, no sliding.
 	 */
-	async function imgGo(dir, opts = {}) {
-		const h = viewer.hit;
-		const all = pageAll() && (viewer.mode !== 'audio' || !!opts.all);
-		if (!h || !(all || PAGED.includes(viewer.mode)) || $('fa-viewer').hidden) {
+	async function entryGo(dir, opts = {}) {
+		const h = viewer.hit && !$('fa-viewer').hidden ? viewer.hit : (opts.list ? entryLast() : null);
+		if (!h) {
 			return;
 		}
-		const music = viewer.mode === 'audio' && !all;
-		if (music && !opts.to) {
-			// paging music – swipe, ← →, the arrows – follows the repeat button as the end of a title
+		const player = viewer.mode === 'audio' && !opts.list;
+		if (player && !opts.to) {
+			// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title
 			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
 			// over again at its end
 			const r = repeatMode();
 			if (r === 'shuffle') {
-				const to = dir > 0 ? shuffleNext(imgList(), h) : shufflePrev();
+				const to = dir > 0 ? shuffleNext(entryList(), h) : shufflePrev();
 				if (!to || sameHit(to, h)) {
 					zoomSet(zoom.s, zoom.x, zoom.y, true);
 					return;
@@ -28,71 +28,69 @@
 				opts = { ...opts, wrap: true };
 			}
 		}
-		const cur = music ? viewerVideo() : null;
+		// favourites only: the player passes the others by
+		const music = player && (!!opts.music || !!opts.to || (favOnly() && hasFav(entryList())));
+		const cur = player ? viewerVideo() : null;
 		const play = opts.play !== undefined ? opts.play : !!(cur && !cur.paused && !cur.ended);
-		const pick = (list, i) => {
-			if (opts.to) {
-				return list[imgIndex(list, opts.to)];   // shuffle: this title
-			}
-			const ok = musicFilter(list);   // music: the titles that may play (favourites only)
-			let j = i + dir;
-			while (music && list[j] && !ok(list[j])) {
-				j += dir;
-			}
-			if (!list[j] && music && opts.wrap) {
-				const all = list.map((x, k) => [x, k]).filter(([x]) => ok(x));
-				const w = all.length ? all[dir > 0 ? 0 : all.length - 1] : null;
-				j = w && w[0] !== h ? w[1] : -1;
-			}
-			return list[j];
-		};
-		if (imgGo.busy) {
+		if (entryGo.busy) {
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
 			return;
 		}
-		let list = imgList(all);
-		let i = imgIndex(list, h);
-		if (i < 0) {
+		const how = music ? { ok: musicFilter } : {};
+		let t = null;
+		if (opts.to) {
+			t = entryList().find((x) => sameHit(x, opts.to)) || null;   // shuffle: this title
+		} else {
+			t = entryNear(h, dir, how);
+			if (!t && partLeft(dir) && entryList().some((x) => sameHit(x, h))) {
+				// the end of what is loaded: the next part of the list first (1.3.3.3)
+				entryGo.busy = true;
+				const cnt = $('fa-viewer-count');
+				const said = cnt.textContent;
+				if (!opts.list) {
+					zoomSet(zoom.s, zoom.x, zoom.y, true);
+					cnt.textContent = tr('Loading …');
+					cnt.hidden = false;
+				}
+				try {
+					t = await entryFind(h, dir, how);
+				} catch (e) {
+					// stays at this one
+				}
+				entryGo.busy = false;
+				if (!opts.list && viewer.hit === h) {
+					cnt.textContent = said;
+					cnt.hidden = said === '';
+					imgNavFresh();
+				}
+				if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
+					return;   // another one was opened meanwhile
+				}
+			}
+			if (!t && opts.wrap) {
+				const all = entryList().filter(musicFilter(entryList()));
+				const w = all[dir > 0 ? 0 : all.length - 1];
+				t = w && !sameHit(w, h) ? w : null;
+			}
+		}
+		if (opts.list) {
+			if (t) {
+				openHit(t);
+			}
 			return;
 		}
-		const okFor = (l) => (music ? musicFilter(l) : () => true);
-		if (!opts.to && partLeft(dir) && !(dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
-			// the end of what is loaded: the next part of the list first (1.3.3.3)
-			imgGo.busy = true;
-			const cnt = $('fa-viewer-count');
-			const said = cnt.textContent;
-			if (!music) {
-				zoomSet(zoom.s, zoom.x, zoom.y, true);
-				cnt.textContent = tr('Loading …');
-				cnt.hidden = false;
-			}
-			try {
-				await imgReach(h, dir, okFor, all);
-			} catch (e) {
-				// stays at this image
-			}
-			imgGo.busy = false;
-			if (!music && viewer.hit === h) {
-				cnt.textContent = said;
-				cnt.hidden = said === '';
-				imgNavFresh();
-			}
-			list = imgList(all);
-			i = imgIndex(list, h);
-		}
-		const t = pick(list, i);
-		if (t && showMode(t) === 'video' && !imgGo.sliding) {
+		if (t && showMode(t) === 'video' && !entryGo.sliding) {
 			vidWake(vidGet(t));   // still inside the swipe or tap: Safari lets a video start fetching
 		}
 		if (t && viewer.hit === h) {
-			if (imgGo.sliding) {
+			if (entryGo.sliding) {
 				return;   // one page turn at a time
 			}
-			if (!leaveAsked(t, () => imgGo(dir, opts))) {
+			if (!leaveAsked(t, () => entryGo(dir, opts))) {
 				return;   // unsaved text: asked first, as from the list
 			}
-			imgGo.sliding = true;
-			if (music && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			entryGo.sliding = true;
+			if (player && showMode(t) === 'audio' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 				// music (Jo 04.12.2026): the next title follows the one going out right behind it, like
 				// a strip – the old page stays a moment as a picture that slides out with it
 				// both pages move as one strip, same time, same curve, from where the finger left them
@@ -120,13 +118,13 @@
 					await slideTo(old, -dir * w, ms);
 					old.remove();
 				}
-				imgGo.sliding = false;
+				entryGo.sliding = false;
 				return;
 			}
 			try {
 				await imgSlideOut(dir);
 			} finally {
-				imgGo.sliding = false;
+				entryGo.sliding = false;
 			}
 			if (viewer.hit === h) {
 				viewer.slideIn = dir;
@@ -135,14 +133,14 @@
 					// an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73), right here when it can (1.2.7.76)
 					if (D.insta360Embed) {
 						viewer.turned = true;
-					openViewer(t, '360', true);
+						openViewer(t, '360', true);
 					} else {
 						openInNextcloud(t);
 					}
 				} else {
 					// from or to a document: it fades over, as one picked in the list (a picture slides)
 					const mode = openMode(t) || showMode(t);
-					viewer.fromList = all && !(PAGED.includes(viewer.mode) && PAGED.includes(mode));
+					viewer.fromList = !(PAGED.includes(viewer.mode) && PAGED.includes(mode));
 					viewer.turned = true;
 					openViewer(t, mode, true);
 					viewer.fromList = false;
@@ -532,7 +530,7 @@
 			if (mode === 'swipe' && g.dx) {
 				const fast = Math.abs(g.dx) / Math.max(1, Date.now() - g.t0) > 0.5;
 				if (Math.abs(g.dx) > box.clientWidth * 0.25 || (fast && Math.abs(g.dx) > 30)) {
-					imgGo(g.dx < 0 ? 1 : -1);
+					entryGo(g.dx < 0 ? 1 : -1);
 				} else {
 					zoomSet(1, 0, 0, true);   // back into place
 				}
@@ -562,7 +560,7 @@
 				zoomSet(zoom.s, zoom.x - e.deltaX, zoom.y - e.deltaY, false);
 				return;
 			}
-			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !imgMany()) {
+			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !entryMany()) {
 				return;   // a single picture: two fingers to the right go back to the list (js/swipe.js)
 			}
 			e.preventDefault();
@@ -606,7 +604,7 @@
 				if (g) {
 					g.spent = true;
 				}
-				imgGo(x < 0 ? 1 : -1);
+				entryGo(x < 0 ? 1 : -1);
 				return;
 			}
 			zoom.img.style.transition = 'none';

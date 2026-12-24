@@ -569,19 +569,6 @@
 		noPageZoom(window);
 		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
 		document.addEventListener('touchstart', () => {}, { passive: true });
-		// ⌘S / Ctrl+S anywhere while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the
-		// browser's own "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway.
-		document.addEventListener('keydown', (e) => {
-			if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 's') {
-				return;
-			}
-			const fr = viewer.mode === 'md' && !$('fa-viewer').hidden ? mmFrame() : null;
-			if (!fr) {
-				return;
-			}
-			e.preventDefault();
-			fr.contentWindow.postMessage({ mmFundus: { save: true } }, location.origin);
-		}, true);
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
@@ -707,22 +694,12 @@
 						keyAt.frame = fr;
 						split.keys = 'viewer';
 					}, true);
-					w.addEventListener('keydown', (ev) => {
-						if (keyArrows(ev, w.document)) {
-							ev.preventDefault();
-							ev.stopPropagation();
-						}
-					}, true);
+					keysFrame(w);
 				}
 			} catch (err) {
 				// another site's page: its keys stay its own (see keysOutOfFrame)
 			}
 		}, true);
-		document.addEventListener('keydown', (e) => {
-			if (keyArrows(e, document)) {
-				e.preventDefault();
-			}
-		});
 		// A finger at the left edge over a frame (MiniMark: notes and clips) belongs to Fundus (1.2.4.35, Jo:
 		// on iPhone and iPad the swipe back out of a note or clip did nothing – the touch stayed inside
 		// MiniMark's page). A thin strip over the frame's left edge, below the head, takes it; only on
@@ -756,7 +733,7 @@
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
 				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
-				wheelOff: () => PAGED.includes(viewer.mode) && imgMany(),   // a zoomed image is moved, not swiped away
+				wheelOff: () => PAGED.includes(viewer.mode) && entryMany(),   // a zoomed image is moved, not swiped away
 				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
@@ -1390,21 +1367,8 @@
 		$('fa-back').addEventListener('click', () => navBack('arrow'));
 		window.addEventListener('popstate', onPop);
 
-		// The keyboard – one place deciding what a key does now, in this order (1.1.0.42; before,
-		// five listeners of their own): ⌘F, Esc, ←/→ in the viewer, Enter/↑/↓ in the list.
-		document.addEventListener('keydown', onKey);
+		keysSetup();
 		mediaSessionSetup();
-		// a video with the focus keeps the keys for itself (its controls, before the document hears
-		// them): Space and ← → are taken first here, so they work the same with and without a click
-		// into the video (1.1.0.61)
-		document.addEventListener('keydown', (e) => {
-			if (e.target && e.target.tagName === 'VIDEO' && (keyPlay(e) || keyPage(e))) {
-				e.preventDefault();
-				e.stopPropagation();
-			}
-		}, true);
-
-
 		// Progress: a tap opens the detailed view, the next tap closes it (remembered).
 		const setOpen = (open, soft) => {
 			const pill = $('fa-progress');

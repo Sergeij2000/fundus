@@ -181,10 +181,10 @@
 			out();
 		}
 	}
-	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Fundus' ×
+	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Esc in Fundus
 	window.addEventListener('message', (e) => {
-		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360' && !$('fa-viewer').hidden) {
-			closeViewer();
+		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360') {
+			viewerEsc();
 		}
 	});
 	function closeViewer() {

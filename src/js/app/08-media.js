@@ -98,12 +98,12 @@
 		} else if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
 			const t = shufflePrev();   // shuffle: back the way it came
 			if (t) {
-				imgGo(-1, { play: true, to: t });
+				entryGo(-1, { play: true, to: t });
 			} else {
 				v.currentTime = 0;
 			}
 		} else if (PAGED.includes(viewer.mode)) {
-			imgGo(-1, { play: viewer.mode === 'audio' });   // music: the title before starts at once (1.1.0.70)
+			entryGo(-1, { play: viewer.mode === 'audio', music: true });   // music: the title before starts at once (1.1.0.70)
 		}
 		return true;
 	}
@@ -120,10 +120,10 @@
 			return false;
 		}
 		if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
-			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
 			return true;
 		}
-		imgGo(1, { play: viewer.mode === 'audio', wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
+		entryGo(1, { play: viewer.mode === 'audio', music: true, wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
 		return true;
 	}
 	/*
@@ -223,13 +223,13 @@
 			return;
 		}
 		if (r === 'shuffle') {
-			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
+			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
 			return;
 		}
 		if (r === 'all' && !partLeft(1)) {
 			// "the list again" with only this title to play – favourites only and it is the only
 			// favourite (Jo 05.12.2026): it starts again, as the list over again would
-			const list = imgList();
+			const list = entryList();
 			const playable = list.filter(musicFilter(list));
 			if (playable.length === 1 && sameHit(playable[0], viewer.hit)) {
 				m.currentTime = 0;
@@ -237,7 +237,7 @@
 				return;
 			}
 		}
-		imgGo(1, { play: true, wrap: r === 'all' });
+		entryGo(1, { play: true, music: true, wrap: r === 'all' });
 	}
 	/*
 	 * Music in the background (1.1.0.75): the title playing goes on when the viewer closes and a new
@@ -261,7 +261,7 @@
 	}
 	/** The covers of the titles before and after are fetched now, so paging shows them at once. */
 	function musicPreload(h) {
-		const list = imgList();
+		const list = entryList();
 		const i = imgIndex(list, h);
 		const keep = [];
 		const ok = musicFilter(list);
@@ -522,7 +522,7 @@
 			shuf.back = [];
 			music.lk = lk;
 		}
-		music.list = imgList().filter((x) => showMode(x) === 'audio');
+		music.list = entryList().filter((x) => showMode(x) === 'audio');
 		music.i = imgIndex(music.list, music.h);
 		music.qs = st.lastQs || '';
 		music.total = st.total;
@@ -645,9 +645,7 @@
 		}
 		mediaSessionNow(h);
 		miniDraw();
-		if ($('fa-viewer').hidden || isSplit()) {
-			markPlaying(h, true);   // the list shown marks the new title (1.1.1.62, Jo)
-		}
+		markPlaying(h, true);   // the list marks the new title (1.1.1.62, Jo), in view or behind the viewer (1.3.3.5)
 		return true;
 	}
 	/**
@@ -715,13 +713,18 @@
 			t0 = Date.now();
 		});
 		wrap.addEventListener('click', (e) => {
-			if (!document.body.classList.contains('fa-split') || split.max || !t0
-				|| Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || Date.now() - t0 > 600
+			if (!t0 || Math.hypot(e.clientX - x0, e.clientY - y0) > 10 || Date.now() - t0 > 600
 				|| e.target.closest('button, a, input, select, textarea, [role=button], [role=slider], .fa-player')
 				|| !music.h || !sameHit(music.h, h) || !sameHit(viewer.hit, h)) {
 				return;
 			}
-			musicHome(true);
+			if (listInView()) {
+				musicHome(true);
+			} else if (Date.now() - Math.max(navWake.at || 0, headShow.at || 0) > 400) {
+				// the list out of sight (one column, or put aside): it comes, at this title (1.3.3.5). A tap on
+				// a player whose bar or arrows have faded only brings those back
+				musicHome(true).then(listShow);
+			}
 		});
 	}
 	/**
@@ -770,7 +773,7 @@
 		// the list that plays (1.1.2.46, Jo: resetting the filters from the player switched the star off –
 		// the list shown changed, the music did not); before the music starts, the list shown
 		const playing = music.h && viewer.hit && sameHit(viewer.hit, music.h) && music.list && music.list.length;
-		const any = hasFav(playing ? music.list : imgList());
+		const any = hasFav(playing ? music.list : entryList());
 		if (!any && favOnly()) {
 			// a list without favourites: the star is off (1.1.1.7, Jo) – marking a title as favourite
 			// later must not turn "favourites only" on by itself; only the star itself does
@@ -931,11 +934,9 @@
 			// no media session here
 		}
 	}
-	/** Enter on the list (nothing else open, no field in use): the entry opened last, again;
-	 *  ↑/↓: the marker moves to the entry above/below. */
+	/** Enter on the list (nothing else open, no field in use): the marked entry opens. */
 	function keyList(e) {
-		const arrow = e.key === 'ArrowDown' ? 1 : (e.key === 'ArrowUp' ? -1 : 0);
-		if ((e.key !== 'Enter' && !arrow) || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+		if (e.key !== 'Enter' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
 			return false;
 		}
 		if (e.target === $('fa-q')) {
@@ -944,42 +945,17 @@
 			return false;
 		}
 		const a = document.activeElement;
-		// a row of the list itself may have the focus (after a click): arrows still move along it
-		const inList = !!(a && a.closest && a.closest('#fa-results'));
-		if (a && !inList && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName) || a.isContentEditable)) {
-			return false;   // a field or a button of its own
+		if (a && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName) || a.isContentEditable)) {
+			return false;   // a field or a button of its own – a focused row opens itself
 		}
-		if ((inList && !arrow) || shown('fa-viewer') || SHEETS.some(shown)) {
-			return false;   // Enter on a focused row: the row opens itself
-		}
-		// rows emptied far from the screen (long lists) count too: filled again when reached
-		const rows = [...$('fa-results').children].filter((li) => li.dataset.path && !li.classList.contains('fx-swipe-gone') && (li.fxParked || li.querySelector('.fa-hit')));
-		const cur = rows.find((li) => li.dataset.path === lastOpened) || null;
-		if (cur && listCtl) {
-			listCtl.unpark(cur);
-		}
-		const b = cur ? cur.querySelector('.fa-hit.fa-last') : null;
-		if (!arrow) {
-			if (!b) {
-				return false;
-			}
-			b.click();
-			return true;
-		}
-		if (!rows.length) {
+		if (shown('fa-viewer') || SHEETS.some(shown)) {
 			return false;
 		}
-		const i = b ? rows.indexOf(cur) : -1;
-		const li = rows[i < 0 ? (arrow > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + arrow))];
-		if (listCtl) {
-			listCtl.unpark(li);
+		const h = entryLast();
+		if (h) {
+			openHit(h);
 		}
-		markLast(li.dataset.path);
-		window.FundusRows.show(li, document.querySelector('.fa-head'), li === rows[0] && st.base === 0, false, $('fa-mini'));
-		if (inList) {
-			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
-		}
-		return true;
+		return !!h;
 	}
 
 	/*

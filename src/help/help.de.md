@@ -191,7 +191,7 @@ Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts da
 | 8 | Knöpfe | :icon-find: im Text suchen, :icon-star: Favorit, :icon-tag: Eigenschaften, :icon-edit: Bearbeiten, :icon-full: Liste ausblenden, :icon-share: Teilen |
 | 9 | Dokument | hier liest, siehst und hörst du |
 
-Blendest du die Liste mit :icon-full: aus, erscheinen links und rechts Pfeile zum vorigen und nächsten Eintrag der Liste, in jedem Dokument. Alle Blätterpfeile verschwinden nach einigen Sekunden. Bewegst du die Maus oder tippst ins Dokument, sind sie wieder da.
+Die Pfeile links und rechts im Dokument führen zum vorigen und nächsten Eintrag der Liste, was immer es ist. Willst du nur durch Fotos blättern, stell den Filter auf Fotos. Alle Pfeile verschwinden nach einigen Sekunden. Bewegst du die Maus oder tippst ins Dokument, sind sie wieder da.
 
 Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt er den Bildschirm. Zurück geht es mit dem Pfeil oben links oder mit einem Wisch vom linken Rand nach rechts.
 
@@ -333,7 +333,7 @@ Gelöschtes liegt im Papierkorb von Nextcloud und lässt sich dort wiederherstel
 
 ### Fotos und Videos
 
-Mit den Pfeilen oder durch Wischen geht es zum nächsten Bild, durch die ganze Liste. Die Pfeile verschwinden nach einigen Sekunden, ein Tipp ins Bild holt sie zurück. Das :icon-info: zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.
+Mit den Pfeilen oder durch Wischen geht es zum nächsten Eintrag, durch die ganze Liste. Die Pfeile verschwinden nach einigen Sekunden, ein Tipp ins Bild holt sie zurück. Das :icon-info: zeigt, wann und wo das Foto entstanden ist und mit welcher Kamera. „Karte“ öffnet den Ort.
 
 ![Ein Foto mit seinen Aufnahmedaten](photo 65%)
 
@@ -497,7 +497,7 @@ Die Knöpfe unter dem Cover:
 - **Der Stern** in der unteren Reihe spielt nur deine Favoriten. Der Stern am Cover macht das Stück zum Favoriten.
 - **Die Pfeile rechts** wechseln zwischen normal, Liste wiederholen, Stück wiederholen und zufällig.
 
-Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik.
+Die Musik läuft weiter, während du suchst oder etwas anderes liest. Unten erscheint dann eine kleine Leiste. Ein Tipp auf ihr Cover öffnet den Player wieder, das × beendet die Musik. Ein Tipp auf eine freie Stelle im Player zeigt das Stück in der Liste.
 
 ![Musik läuft weiter](music-bar 65%)
 
@@ -612,9 +612,9 @@ Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**
 |---|---|
 | ↑ ↓ | in der Liste von Eintrag zu Eintrag, im Dokument scrollen. Es gilt, wo der Mauszeiger steht |
 | Enter | den markierten Eintrag öffnen |
-| Esc | zurück zur Liste |
-| ← → | voriges und nächstes Foto, Video oder Musikstück; bei ausgeblendeter Liste jeder Eintrag |
-| Leertaste | Musik oder Video starten und anhalten |
+| Esc | zurück zur Liste; eine ausgeblendete Liste kommt wieder |
+| ← → | voriger und nächster Eintrag der Liste |
+| Leertaste | Musik oder Video starten und anhalten, im Dokument eine Seite weiter |
 | ⌘F oder Strg+F | in der Liste ins Suchfeld, im Dokument darin suchen |
 | ⌘S oder Strg+S | die Notiz sichern |
 | ⌘P oder Strg+P | drucken |
