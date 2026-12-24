@@ -32,6 +32,10 @@
 		markLast(h.path);   // paging through pictures: the one seen last stays marked
 		$('fa-viewer-gone').hidden = true;
 		viewer.mode = mode;
+		if (!PAGED.includes(mode)) {
+			zoom.img = null;   // nothing here slides or zooms like a picture
+			viewer.slideIn = 0;
+		}
 		viewerEtagTake(h);   // "changed on the server" is measured against this (1.1.2.45)
 		headShow();   // the title bar: shown (and in the music player faded out again after 10 s)
 		viewerPin();
@@ -168,7 +172,7 @@
 			box.appendChild(img);
 			zoom.img = img;
 			zoomSet(1, 0, 0, false);
-			imgNav(h, box);
+			imgNav(h);
 			imgSpin(img, box, seq);
 			imgSlideIn(img);
 		} else if (mode === 'video') {
@@ -228,7 +232,7 @@
 			zoom.x = 0;
 			zoom.y = 0;
 			m.controls = true;
-			imgNav(h, box);
+			imgNav(h);
 			imgSlideIn(m);
 		} else if (mode === 'audio') {
 			// music (1.1.0.66): the cover from the file, its title, artist, album and year, the player below
@@ -352,10 +356,10 @@
 			const coverCol = document.createElement('div');
 			coverCol.className = 'fa-audio-covercol';
 			coverCol.append(covBox);
-			if (at >= 0 && (songs.length > 1 || st.more)) {
+			if (at >= 0 && (songs.length > 1 || partLeft(1) || partLeft(-1))) {
 				const pos = document.createElement('div');
 				pos.className = 'fa-audio-pos';
-				pos.textContent = tr('{n} of {all}', { n: at + 1, all: songs.length + (st.more ? '+' : '') });
+				pos.textContent = imgCount(songs, at);
 				// no cover: above the title instead
 				const place = () => (ownCover && cov.parentNode ? coverCol.prepend(pos) : tags.prepend(pos));
 				place();
@@ -369,7 +373,7 @@
 			zoom.s = 1;
 			zoom.x = 0;
 			zoom.y = 0;
-			imgNav(h, box);
+			imgNav(h);
 			imgSlideIn(wrap);
 			viewer.audio = null;
 			if (h.fileId > 0) {
@@ -454,7 +458,7 @@
 			// an Insta360 file in the 360° viewer's own lean page (1.2.7.76): black with the loading card until it is there
 			const spinOff = loadCard(box, tr('Opening the 360° viewer …'));
 			const url = D.insta360Embed + h.fileId;
-			imgNav(h, box);   // paged among the pictures like any picture: arrows, ← →
+			imgNav(h);   // paged among the pictures like any picture: arrows, ← →
 			// asked first (1.2.7.78, Jo: a .insv gave Nextcloud's "Internal server error" page in the window): when the
 			// 360° viewer cannot show the file, it is said in Fundus' words and opens as an ordinary picture or video
 			fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then((r) => {
@@ -629,6 +633,8 @@
 			viewerFade(wasHidden ? $('fa-viewer') : $('fa-viewer-frame'), 220);
 		}
 		viewer.fadeIn = false;
+		imgNavFresh();   // the arrows, in every viewer
+		navShown();
 		miniDraw();   // the music bar steps aside while the viewer is open
 		viewerBackIcon();
 		viewerDragUi();
@@ -690,26 +696,180 @@
 	 * Paging through images in the viewer (1.0.4.39): the images of the list, in its order (with the
 	 * list filtered to a folder: that folder's images). Arrows at the sides, a swipe to the left or
 	 * right (touch), the arrow keys; "3 of 17" under the title; the next and previous image load ahead.
-	 * Paging replaces the shown image – Back still closes the viewer. At the end of the loaded list
-	 * the next page of results is loaded when there is one.
+	 * Paging replaces the shown image – Back still closes the viewer. Near the end of the loaded part
+	 * of the list the next one loads by itself (markLast), on both sides (1.3.3.3, Jo: it stopped there).
 	 */
 	/** What pages: pictures and videos (1.0.4.53), in the list's order. */
 	const PAGED = ['image', 'video', 'audio', '360'];   // paged alike (the 360° viewer too, 1.2.7.76): arrows, ← →, media keys, swipe (music: 1.1.0.67)
-	function imgList() {
-		return (st.hitList || []).filter((x) => PAGED.includes(showMode(x)) && !justDeleted.has(x.path));
+	/*
+	 * The viewer large, the list aside (1.3.3.3, Jo: "only one door"): the arrows are in every viewer – PDF,
+	 * text, MiniMark, mail, Office, music too – and go through the whole list, entry by entry, as ↑/↓ do
+	 * beside it. The music's own buttons, its swipe and the end of a title stay with the music.
+	 */
+	function pageAll() {
+		return isSplit() && split.max;
+	}
+	function imgList(all = pageAll() && viewer.mode !== 'audio') {
+		return (st.hitList || []).filter((x) => !justDeleted.has(x.path) && (all
+			? x.type !== 'folder' && x.type !== 'album' && !!openMode(x)
+			: PAGED.includes(showMode(x))));
 	}
 	function imgIndex(list, h) {
 		return list.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
 	}
-	function imgNav(h, box) {
-		const list = imgList();
-		const i = imgIndex(list, h);
-		if (i < 0 || (list.length < 2 && !st.more)) {
+	/** Is there anything to turn to, loaded or not yet? */
+	function imgMany(all) {
+		return imgList(all).length > 1 || partLeft(1) || partLeft(-1);
+	}
+	/** "3 of 17": in a list of nothing else the place in the whole list, else among those loaded ("17+": more to come). */
+	function imgCount(list, i) {
+		if (list.length === st.hitList.length) {
+			return tr('{n} of {all}', { n: fmtN(st.base + i + 1), all: fmtN(st.total) + (st.more ? '+' : '') });
+		}
+		return st.base > 0 ? '' : tr('{n} of {all}', { n: i + 1, all: list.length + (partLeft(1) || st.more ? '+' : '') });
+	}
+	/** Another part of the list came while a file is shown, or the viewer became large or small. */
+	function imgNavFresh() {
+		if (viewer.hit && !$('fa-viewer').hidden && !viewer.leaving) {
+			imgNav(viewer.hit);
+		}
+	}
+	/** Loads on until there is something to turn to on that side – at most ten parts at a time. */
+	async function imgReach(h, dir, okFor, all) {
+		let still = 0;
+		for (let n = 0; n < 10 && partLeft(dir); n++) {
+			const list = imgList(all);
+			const i = imgIndex(list, h);
+			if (i < 0 || (dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
+				return;
+			}
+			const was = st.base + '-' + st.offset;
+			await listPart(dir);
+			still = was === st.base + '-' + st.offset ? still + 1 : 0;
+			if (st.failed || still > 1) {
+				return;   // the server does not answer: the picture stays, the next turn asks again
+			}
+		}
+	}
+	/*
+	 * The arrows in the viewer – ‹ › to the next file, ↑ ↓ through a document – fade away after some seconds, in
+	 * every viewer (1.3.3.3, Jo), and come back as usual elsewhere: the mouse moved or clicked, a tap, a file picked
+	 * in the list. Turning on with keys or a swipe leaves them away. A mouse resting on an arrow, or an arrow
+	 * reached with the keyboard, keeps them. Over a page of another server (Office, a web page) neither mouse nor
+	 * tap can be noticed: there they stay, else nothing would bring them back.
+	 */
+	const NAV_MS = 4000;
+	const NAV_ARROWS = '.fa-imgnav, .fa-totop';
+	const navMedia = () => PAGED.includes(viewer.mode) && viewer.mode !== 'audio';
+	/** Every page shown inside this element is listened to; false: one cannot be (or is not there yet). */
+	function navFrames(root) {
+		return [...root.querySelectorAll('iframe')].every((fr) => {
+			if (!fr.getClientRects().length || fr.offsetWidth < 20 || fr.offsetHeight < 20) {
+				return true;   // out of sight
+			}
+			try {
+				const w = fr.contentWindow;
+				const d = w.document;
+				if (d.readyState !== 'complete' || (w.location.href === 'about:blank' && fr.getAttribute('src'))) {
+					return false;   // still loading: its page comes with a window of its own
+				}
+				if (!w.fxNavHeard) {
+					w.fxNavHeard = true;
+					navListen(w);
+				}
+				return navFrames(d);
+			} catch (e) {
+				return false;
+			}
+		});
+	}
+	function navWake() {
+		clearTimeout(navWake.t);
+		const v = $('fa-viewer');
+		v.classList.remove('fa-nav-off');
+		if (v.hidden) {
 			return;
 		}
+		navWake.t = setTimeout(() => {
+			if (v.hidden) {
+				return;
+			}
+			const arrows = [...v.querySelectorAll(NAV_ARROWS)];
+			const mouse = matchMedia('(hover: hover)').matches;
+			if (arrows.some((x) => x.matches(':focus-visible') || (mouse && x.matches(':hover'))) || !navFrames($('fa-viewer-frame'))) {
+				navWake();
+			} else {
+				v.classList.add('fa-nav-off');
+			}
+		}, NAV_MS);
+	}
+	/** A file shown: arrows that had faded stay away while turning on, else the time starts anew. */
+	function navShown() {
+		const turned = viewer.turned;
+		viewer.turned = false;
+		if (!turned || !$('fa-viewer').classList.contains('fa-nav-off')) {
+			navWake();
+		}
+	}
+	/** The mouse really moved (a new page under a resting one also tells of a move), a click or a tap. */
+	function navListen(target) {
+		// MiniMark keeps mouse and touch to itself while reading; its own door for "the reader does something" still tells
+		const on = (type, fn) => (typeof target.evOn === 'function'
+			? target.evOn(target, type, 'Fundus arrows', fn, { capture: true, passive: true, user: true })
+			: target.addEventListener(type, fn, { capture: true, passive: true }));
+		let at = '';
+		on('pointermove', (e) => {
+			const now = e.screenX + ',' + e.screenY;
+			if (e.pointerType === 'mouse' && now !== at) {
+				if (at) {
+					navWake();
+				}
+				at = now;
+			}
+		});
+		// a tap by finger (a swipe or scrolling is none); a video swallows its click, so it is measured here
+		let down = null;
+		on('pointerdown', (e) => {
+			down = { x: e.screenX, y: e.screenY, t: Date.now() };
+		});
+		on('pointerup', (e) => {
+			if (down && Math.hypot(e.screenX - down.x, e.screenY - down.y) < 10 && Date.now() - down.t < 600) {
+				if ($('fa-viewer').classList.contains('fa-nav-off')) {
+					navWake.at = Date.now();
+				}
+				navWake();
+			}
+			down = null;
+		});
+	}
+	// the very tap that brought the arrows back does not press the one that appears under the finger
+	$('fa-viewer').addEventListener('click', (e) => {
+		if (Date.now() - (navWake.at || 0) < 400 && e.target.closest(NAV_ARROWS)) {
+			e.stopPropagation();
+			e.preventDefault();
+		}
+	}, true);
+	navListen($('fa-viewer'));
+	function imgNav(h) {
+		// in a picture the arrows lie on it; a document's page scrolls and is emptied and filled by itself: on the viewer
+		const media = navMedia();
+		const all = pageAll();
+		const box = media ? $('fa-viewer-frame') : $('fa-viewer');
 		const cnt = $('fa-viewer-count');
-		cnt.textContent = tr('{n} of {all}', { n: i + 1, all: list.length + (st.more ? '+' : '') });
-		cnt.hidden = false;
+		const list = imgList(all);
+		const i = imgIndex(list, h);
+		document.querySelectorAll('#fa-viewer .fa-imgnav').forEach((x) => {
+			if (x.parentNode !== box) {
+				x.remove();   // from the file before, in the other place
+			}
+		});
+		if (i < 0 || !imgMany(all) || !(media || all)) {
+			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
+			cnt.hidden = true;
+			return;
+		}
+		cnt.textContent = imgCount(list, i);
+		cnt.hidden = cnt.textContent === '';
 		const arrow = (dir) => {
 			const b = document.createElement('button');
 			b.type = 'button';
@@ -719,16 +879,21 @@
 				+ (dir < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>';
 			b.addEventListener('click', (e) => {
 				e.stopPropagation();
-				imgGo(dir);
+				navWake();
+				imgGo(dir, { all: pageAll() });
 			});
 			return b;
 		};
-		if (i > 0) {
-			box.appendChild(arrow(-1));
-		}
-		if (i < list.length - 1 || st.more) {
-			box.appendChild(arrow(1));
-		}
+		[[-1, i > 0], [1, i < list.length - 1]].forEach(([dir, near]) => {
+			const has = box.querySelector(':scope > .fa-imgnav-' + (dir < 0 ? 'prev' : 'next'));
+			if (!near && !partLeft(dir)) {
+				if (has) {
+					has.remove();
+				}
+			} else if (!has) {
+				box.appendChild(arrow(dir));
+			}
+		});
 		// load ahead, so paging shows the image at once (kept: see imgGet)
 		imgKeep([list[i - 1], h, list[i + 1]]);   // as up to 1.0.4.40: the one before and the one after
 	}

@@ -191,6 +191,8 @@ On a computer, and on an iPad held sideways, the list is on the left and the ope
 | 8 | Buttons | :icon-find: find in the text, :icon-star: favorite, :icon-tag: properties, :icon-edit: edit, :icon-full: hide the list, :icon-share: share |
 | 9 | Document | here you read, look and listen |
 
+If you hide the list with :icon-full:, arrows on the left and right lead to the previous and next entry of the list, in every document. All page arrows fade away after a few seconds. Move the mouse or tap the document and they are back.
+
 On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
 
 > **Tip:** You can move the line between list and document. A double click on it brings back the normal layout.
@@ -331,7 +333,7 @@ Deleted files are in Nextcloud’s bin and can be restored there. You can only d
 
 ### Photos and videos
 
-The arrows or a swipe take you to the next picture. The :icon-info: shows when and where the photo was taken and with which camera. “Map” opens the place.
+The arrows or a swipe take you to the next picture, through the whole list. The arrows fade away after a few seconds; a tap on the picture brings them back. The :icon-info: shows when and where the photo was taken and with which camera. “Map” opens the place.
 
 ![A photo with its details](photo 65%)
 
@@ -611,7 +613,7 @@ On the Fundus page in Nextcloud the menu is at the top right under **☰**. It h
 | ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
 | Enter | open the marked entry |
 | Esc | back to the list |
-| ← → | previous and next photo, video or track |
+| ← → | previous and next photo, video or track; with the list hidden, any entry |
 | Space | play and pause music or video |
 | ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |
 | ⌘S or Ctrl+S | save the note |

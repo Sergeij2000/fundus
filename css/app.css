@@ -973,9 +973,21 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	-webkit-tap-highlight-color: transparent;
 }
 .fa-imgnav-prev { left: 10px; }
+.fa-viewer > .fa-imgnav { z-index: 5; top: calc(50% + var(--fa-nav-y, 0px)); }   /* in a document, the viewer large (1.3.3.3) */
 .fa-imgspin { top: 50%; color: #ffffff; }   /* a picture still loading */
 .fa-imgnav-next { right: 10px; }
+.fa-viewer > .fa-imgnav-next { right: 22px; }   /* beside the scroll bar, below the paging arrows */
 @media (hover: hover) { .fa-imgnav { opacity: .75; } .fa-imgnav:hover { opacity: 1; background: rgba(0, 0, 0, .65); } }
+.fa-imgnav { transition: opacity .6s ease; }
+.fa-viewer > .fa-totop { transition: opacity .6s ease; }
+.fa-viewer.fa-nav-off .fa-imgnav, .fa-viewer.fa-nav-off > .fa-totop, .fa-viewer.fa-nav-off > .fa-totop:disabled { opacity: 0; pointer-events: none; animation: none; }   /* away after some seconds, js navWake (1.3.3.3) */
+/* the viewer large: clear of the gold tab that brings the list back */
+body.fa-split-max:not(.fa-split-right) .fa-imgnav-prev { left: 24px; }
+body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
+@media (pointer: coarse) {
+	body.fa-split-max:not(.fa-split-right) .fa-imgnav-prev { left: 42px; }
+	body.fa-split-max.fa-split-right .fa-imgnav-next { right: 42px; }
+}
 
 .fa-viewer-audio audio {
 	width: calc(100% - 32px);

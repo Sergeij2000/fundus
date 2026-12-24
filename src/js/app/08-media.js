@@ -226,7 +226,7 @@
 			imgGo(1, { play: true, to: shuffleNext(imgList(), viewer.hit) });
 			return;
 		}
-		if (r === 'all' && !st.more) {
+		if (r === 'all' && !partLeft(1)) {
 			// "the list again" with only this title to play – favourites only and it is the only
 			// favourite (Jo 05.12.2026): it starts again, as the list over again would
 			const list = imgList();

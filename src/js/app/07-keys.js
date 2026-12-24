@@ -188,7 +188,7 @@
 			return e.key === 'MediaTrackPrevious' ? vidPrev() : mediaNext();
 		}
 		if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.metaKey || e.ctrlKey
-			|| !shown('fa-viewer') || !PAGED.includes(viewer.mode) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
+			|| !shown('fa-viewer') || !(PAGED.includes(viewer.mode) || (pageAll() && !pdfZoomed())) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)
 			|| document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
 		}

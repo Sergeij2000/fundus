@@ -232,6 +232,8 @@ On a computer, and on an iPad held sideways, the list is on the left and the ope
 | 8 | Buttons | <img src="icons/find.svg" alt="find" width="18" align="center"> find in the text, <img src="icons/star.svg" alt="star" width="18" align="center"> favorite, <img src="icons/tag.svg" alt="tag" width="18" align="center"> properties, <img src="icons/edit.svg" alt="edit" width="18" align="center"> edit, <img src="icons/full.svg" alt="full" width="18" align="center"> hide the list, <img src="icons/share.svg" alt="share" width="18" align="center"> share |
 | 9 | Document | here you read, look and listen |
 
+If you hide the list with <img src="icons/full.svg" alt="full" width="18" align="center">, arrows on the left and right lead to the previous and next entry of the list, in every document. All page arrows fade away after a few seconds. Move the mouse or tap the document and they are back.
+
 On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
 
 > **Tip:** You can move the line between list and document. A double click on it brings back the normal layout.
@@ -380,7 +382,7 @@ Deleted files are in Nextcloud’s bin and can be restored there. You can only d
 
 ### Photos and videos
 
-The arrows or a swipe take you to the next picture. The <img src="icons/info.svg" alt="info" width="18" align="center"> shows when and where the photo was taken and with which camera. “Map” opens the place.
+The arrows or a swipe take you to the next picture, through the whole list. The arrows fade away after a few seconds; a tap on the picture brings them back. The <img src="icons/info.svg" alt="info" width="18" align="center"> shows when and where the photo was taken and with which camera. “Map” opens the place.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-photo-dark.webp"><img src="../img/help/en-photo-light.webp" alt="A photo with its details" width="65%"></picture>
 
@@ -686,7 +688,7 @@ On the Fundus page in Nextcloud the menu is at the top right under **☰**. It h
 | ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
 | Enter | open the marked entry |
 | Esc | back to the list |
-| ← → | previous and next photo, video or track |
+| ← → | previous and next photo, video or track; with the list hidden, any entry |
 | Space | play and pause music or video |
 | ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |
 | ⌘S or Ctrl+S | save the note |

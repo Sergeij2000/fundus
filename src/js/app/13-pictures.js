@@ -3,13 +3,15 @@
 	 * To the photo / video / title before or after (dir). opts.play: music starts at once (⏭ ⏮, the end of
 	 * a title, or music was playing); opts.wrap: past the end the first one again (repeat the list).
 	 * From music only music is turned to (photos and videos in between are passed by, 1.1.0.70).
+	 * opts.all: through every entry of the list, whatever it is (the viewer large, 1.3.3.3).
 	 */
 	async function imgGo(dir, opts = {}) {
 		const h = viewer.hit;
-		if (!h || !PAGED.includes(viewer.mode) || $('fa-viewer').hidden) {
+		const all = pageAll() && (viewer.mode !== 'audio' || !!opts.all);
+		if (!h || !(all || PAGED.includes(viewer.mode)) || $('fa-viewer').hidden) {
 			return;
 		}
-		const music = viewer.mode === 'audio';
+		const music = viewer.mode === 'audio' && !all;
 		if (music && !opts.to) {
 			// paging music – swipe, ← →, the arrows – follows the repeat button as the end of a title
 			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
@@ -48,20 +50,34 @@
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
 			return;
 		}
-		let list = imgList();
+		let list = imgList(all);
 		let i = imgIndex(list, h);
 		if (i < 0) {
 			return;
 		}
-		if (!opts.to && dir > 0 && st.more && (i === list.length - 1 || (music && !list.slice(i + 1).some(musicFilter(list))))) {
+		const okFor = (l) => (music ? musicFilter(l) : () => true);
+		if (!opts.to && partLeft(dir) && !(dir > 0 ? list.slice(i + 1) : list.slice(0, i)).some(okFor(list))) {
+			// the end of what is loaded: the next part of the list first (1.3.3.3)
 			imgGo.busy = true;
+			const cnt = $('fa-viewer-count');
+			const said = cnt.textContent;
+			if (!music) {
+				zoomSet(zoom.s, zoom.x, zoom.y, true);
+				cnt.textContent = tr('Loading …');
+				cnt.hidden = false;
+			}
 			try {
-				await search(true, true);   // the next page of the list
+				await imgReach(h, dir, okFor, all);
 			} catch (e) {
 				// stays at this image
 			}
 			imgGo.busy = false;
-			list = imgList();
+			if (!music && viewer.hit === h) {
+				cnt.textContent = said;
+				cnt.hidden = said === '';
+				imgNavFresh();
+			}
+			list = imgList(all);
 			i = imgIndex(list, h);
 		}
 		const t = pick(list, i);
@@ -71,6 +87,9 @@
 		if (t && viewer.hit === h) {
 			if (imgGo.sliding) {
 				return;   // one page turn at a time
+			}
+			if (!leaveAsked(t, () => imgGo(dir, opts))) {
+				return;   // unsaved text: asked first, as from the list
 			}
 			imgGo.sliding = true;
 			if (music && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -115,12 +134,18 @@
 				if (is360(t)) {
 					// an Insta360 file among the pictures: in the 360° viewer too (1.2.7.73), right here when it can (1.2.7.76)
 					if (D.insta360Embed) {
-						openViewer(t, '360', true);
+						viewer.turned = true;
+					openViewer(t, '360', true);
 					} else {
 						openInNextcloud(t);
 					}
 				} else {
-					openViewer(t, showMode(t), true);
+					// from or to a document: it fades over, as one picked in the list (a picture slides)
+					const mode = openMode(t) || showMode(t);
+					viewer.fromList = all && !(PAGED.includes(viewer.mode) && PAGED.includes(mode));
+					viewer.turned = true;
+					openViewer(t, mode, true);
+					viewer.fromList = false;
 				}
 			}
 		} else {
@@ -537,7 +562,7 @@
 				zoomSet(zoom.s, zoom.x - e.deltaX, zoom.y - e.deltaY, false);
 				return;
 			}
-			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || imgList().length < 2) {
+			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !imgMany()) {
 				return;   // a single picture: two fingers to the right go back to the list (js/swipe.js)
 			}
 			e.preventDefault();

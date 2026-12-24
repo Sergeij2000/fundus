@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.3 — 2026-12-24
+### Added
+- With the list hidden, every viewer (PDF, text, MiniMark, mail, Office, music, pictures) has arrows to the previous and next entry of the list; ← → do the same.
+- The page arrows in the viewer fade away after a few seconds; moving the mouse, a click or a tap brings them back.
+### Fixed
+- Turning pages in the photo and video viewer stopped at the end of the loaded part of the list. The list now loads on by itself, in both directions, and follows the viewer.
+
 ## 1.3.3.2 — 2026-12-24
 ### Fixed
 - MiniMark 1.4.5.1: printing from the page view in Safari no longer leaves a blank sheet after every page.

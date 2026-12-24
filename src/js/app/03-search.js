@@ -123,6 +123,21 @@
 			}
 		}
 	}
+	/*
+	 * More of the list, below (dir > 0) or above what is loaded – the one door for the list itself, the
+	 * viewer turning pages and ↑/↓ (1.3.3.3). Whoever asks while a part is on its way waits for that one.
+	 */
+	function partLeft(dir) {
+		return st.shownKey === lastKey() && (dir > 0 ? st.offset < st.total : st.base > 0);
+	}
+	function listPart(dir) {
+		if (!listPart.run) {
+			listPart.run = search(dir > 0 ? true : 'top').finally(() => {
+				listPart.run = null;
+			});
+		}
+		return listPart.run;
+	}
 	/** An entry of the list by what it is: an album or a file (1.1.1.11). */
 	function entryKey(h) {
 		return h.type === 'album' && h.album ? 'a:' + h.album.key : 'f:' + h.fileId;
@@ -563,6 +578,9 @@
 			st.offset = data.offset + data.hits.length;
 		}
 		winTrim(top);
+		if (append) {
+			imgNavFresh();   // the viewer open meanwhile: its arrows and "3 of 17" know the new part
+		}
 		if (listCtl) {
 			listCtl.check();   // the next part loads by itself near the end (1.1.0.82)
 		}
@@ -616,6 +634,14 @@
 		let n = ul.children.length - WIN;
 		if (n <= 0 || st.hitList.length !== ul.children.length) {
 			return;
+		}
+		// what the viewer shows stays in the list, with some rows on either side: it turns on from there (1.3.3.3)
+		const at = viewer.hit && !$('fa-viewer').hidden ? imgIndex(st.hitList, viewer.hit) : -1;
+		if (at >= 0) {
+			n = Math.min(n, Math.max(0, (top ? st.hitList.length - 1 - at : at) - 10));
+			if (n <= 0) {
+				return;
+			}
 		}
 		if (top) {
 			// a part came in above: rows at the end go (far below the screen)

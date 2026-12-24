@@ -318,6 +318,7 @@
 			x.setAttribute('aria-checked', on ? 'true' : 'false');
 		});
 		viewerDragUi();
+		imgNavFresh();   // large: the arrows in every viewer
 		const full = $('fa-viewer-full');
 		if (full) {
 			full.setAttribute('aria-pressed', split.max ? 'true' : 'false');
@@ -387,6 +388,9 @@
 		const b0 = r0 && bar ? bar.getBoundingClientRect().left : 0;
 		split.max = want;
 		splitLayout();
+		if (!want && r0 && viewer.hit) {
+			markLast(viewer.hit.path);   // the list is back: at what was turned to meanwhile (1.3.3.3)
+		}
 		// gliding (1.2.3.7, Jo: "fluid, as when the list changes sides"): the viewer's edge moves to the
 		// screen's edge (or back), the list slides out at its side (or back in), the divider with it
 		if (!r0 || matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) {
@@ -575,6 +579,7 @@
 		};
 		const vupdate = () => {
 			vplace();
+			$('fa-viewer').style.setProperty('--fa-nav-y', box.offsetTop / 2 + 'px');   // the arrows on the viewer: at the middle of the document
 			vpager.update();
 		};
 		box.addEventListener('scroll', vpager.update, { passive: true });
@@ -1035,7 +1040,9 @@
 		// deleting). 1.1.2.36 (Jo: paging in the player left the list behind on the iPad): the same way
 		// the music bar brings its title into sight – below the head, gliding, after the page turn's
 		// frame; scrollIntoView did not move the list on the iPad
-		if (follow && isSplit() && !split.max) {
+		// one column: turned on in the viewer, the list behind it follows too, so closing shows that picture;
+		// the same with the list aside (1.3.3.3)
+		if (follow && (isSplit() || !$('fa-viewer').hidden)) {
 			if (listCtl) {
 				listCtl.unpark(follow);
 			}
@@ -1044,6 +1051,17 @@
 					window.FundusRows.show(follow, document.querySelector('.fa-head'), false, true, $('fa-mini'));
 				}
 			});
+		}
+		// near the end of what is loaded, the next part comes ahead of time: the list behind the viewer (one
+		// column, the viewer large) does not scroll and would not load by itself (1.3.3.3)
+		if (follow) {
+			const at = [...$('fa-results').children].indexOf(follow);
+			const dir = at >= $('fa-results').children.length - 8 ? 1 : (at < 8 ? -1 : 0);
+			if (dir && partLeft(dir)) {
+				listPart(dir);
+			} else if (at < 8 && partLeft(-1)) {
+				listPart(-1);
+			}
 		}
 	}
 

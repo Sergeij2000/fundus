@@ -756,7 +756,7 @@
 				edgeLeft: () => (isSplit() ? $('fa-viewer').getBoundingClientRect().left : 0),
 				noDim: () => isSplit(),
 				// pictures: two fingers sideways turn the pages (imgSwipeSetup), not back to the list
-				wheelOff: () => PAGED.includes(viewer.mode) && imgList().length > 1,   // a zoomed image is moved, not swiped away
+				wheelOff: () => PAGED.includes(viewer.mode) && imgMany(),   // a zoomed image is moved, not swiped away
 				back: () => (isSplit() ? closeViewer() : navBack('swipe')),   // as the back arrow: asks first with unsaved changes
 			});
 		}
@@ -807,10 +807,10 @@
 		// The list loads on by itself near its end; far rows are emptied in long lists (js/collect.js)
 		listCtl = window.FundusList($('fa-results'), $('fa-more').parentNode, $('fa-more'), {
 			scroller: listBox(),   // the list's own box (1.2.4.34)
-			more: () => st.offset < st.total && st.shownKey === lastKey(),
-			load: () => search(true),
-			less: () => st.base > 0 && st.shownKey === lastKey(),   // the window further up (1.1.1.6)
-			loadTop: () => search('top'),
+			more: () => partLeft(1),
+			load: () => listPart(1),
+			less: () => partLeft(-1),   // the window further up (1.1.1.6)
+			loadTop: () => listPart(-1),
 			failed: () => st.failed,
 			loadingText: tr('Loading …'),
 			retryText: tr('Try again'),
