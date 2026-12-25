@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Fundus\Controller;
 
 use OCA\Fundus\AppInfo\Application;
+use OCA\Fundus\Http\EmbedResponse;
 use OCA\Fundus\Service\FundusFolder;
 use OCA\Fundus\Service\Shortcut;
 use OCA\Fundus\Service\StatusService;
@@ -40,59 +41,52 @@ class PageController extends Controller {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
+	/**
+	 * The Fundus page in Nextcloud: Nextcloud's bar and below it the Fundus app itself, in a frame (1.3.3.18, Jo:
+	 * "the model is the Fundus app"). Before, the page was a second program of its own (templates/main.php,
+	 * js/fundus.js, css/fundus.css) that had to be given every new thing separately and lacked most of them: two columns,
+	 * paging in the viewer, the music player, long lists. NEVER rebuild parts of the app here – what the app can do, the
+	 * page can do. What must differ inside Nextcloud: js/embed.js and css/embed.css (inside the frame) and js/page.js
+	 * (around it). The old files stay in the package until Jo has confirmed this page (1.3.3.21).
+	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	public function index(): TemplateResponse {
-		$user = $this->userSession->getUser();
-		$uid = $user?->getUID() ?? '';
-		if ($uid !== '') {
-			$this->folder->ensure($uid);
-		}
-		Util::addTranslations(Application::APP_ID);
-		Util::addScript(Application::APP_ID, 'history');   // search history, used by fundus.js
-		Util::addScript(Application::APP_ID, 'collect');   // collect dialog, used by fundus.js
-		Util::addScript(Application::APP_ID, 'share');   // share list (same entries as the app's share sheet)
-		Util::addScript(Application::APP_ID, 'props');   // properties of a Markdown file, used by fundus.js
-		Util::addScript(Application::APP_ID, 'swipe');   // drag a clip row to the left to delete it
-		Util::addScript(Application::APP_ID, 'tooltip');   // own tooltips in MiniMark's style
-		Util::addScript(Application::APP_ID, 'scrolllock');   // the list behind an open dialog stays still
-		Util::addScript(Application::APP_ID, 'ask');   // the question dialog in place of the browser's (1.2.7.10)
-		Util::addScript(Application::APP_ID, 'fundus');
-		Util::addStyle(Application::APP_ID, 'fundus');
+		Util::addScript(Application::APP_ID, 'page');
+		Util::addStyle(Application::APP_ID, 'page');
 		$this->addAppHeaders();
-		$response = new TemplateResponse(Application::APP_ID, 'main', [
-			// MiniMark is served as static files from the app folder (see minimark/.htaccess).
-			'minimarkUrl' => $this->appManager->getAppWebPath(Application::APP_ID) . '/minimark/index.html',
-			'insta360' => $this->has360(),
-			'insta360embed' => $this->embed360(),   // the viewer's own page, in a window of the page too (1.2.7.77)
-			'davRoot' => $this->url->getWebroot() . '/remote.php/dav/files/' . rawurlencode($uid),
-			'appUrl' => $this->url->linkToRoute(Application::APP_ID . '.page.browser'),
-			// Stored counts (no counting now): the progress shows at once, fresh values follow.
-			'initialStatus' => json_encode($this->status->status($uid, true)),
-			'bookmarklet' => $this->bookmarklet(),
-			'shortcut' => $this->shortcutUrl(),
-			// to copy for the iOS shortcut: without https:// – its address field already starts with it
-			'serverUrl' => (string)preg_replace('#^https?://#i', '', rtrim($this->url->getBaseUrl(), '/')),
-			'bmVersion' => Shortcut::version($this->appManager->getAppPath(Application::APP_ID) . '/js/bookmarklet.js'),
-			// Fundus' own language (LangService): the template uses these translations, not Nextcloud's
-			'l10n' => $this->l,
-			'l10nMap' => $this->jsTranslations(),
-			'mmVersion' => $this->minimarkVersion(),
-			'filterDefault' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->get($uid)) : 'null',
-			'filterPresets' => $uid !== '' ? (string)json_encode(\OCP\Server::get(\OCA\Fundus\Service\FilterDefault::class)->presets($uid)) : '[]',
-			'lang' => $this->lang->current(),
-			'langChoice' => $this->lang->choice(),
-			'geocode' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\Geocoder::class)->enabled($uid),
-			'covers' => $uid !== '' && \OCP\Server::get(\OCA\Fundus\Service\OnlineCovers::class)->enabled($uid),
-			'netGeocode' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->geocoding(),
-			'netCovers' => \OCP\Server::get(\OCA\Fundus\Service\NetPolicy::class)->covers(),
-			'settings' => $this->url->linkToRoute('settings.PersonalSettings.index', ['section' => 'fundus']),
+		$response = new TemplateResponse(Application::APP_ID, 'page', [
+			'embed' => $this->url->linkToRoute(Application::APP_ID . '.page.embed'),
+			'login' => $this->url->linkToRoute('core.login.showLoginForm', ['redirect_url' => $this->url->linkToRoute(Application::APP_ID . '.page.index')]),
 		]);
-		// MiniMark opens in a frame on this page; it comes from this server.
 		$csp = new ContentSecurityPolicy();
-		$csp->addAllowedFrameDomain("'self'");
-		$csp->addAllowedImageDomain('blob:');   // printing: the pages of a PDF as pictures (js/share.js)
+		$csp->addAllowedFrameDomain("'self'");   // the app's frame comes from this server
 		$response->setContentSecurityPolicy($csp);
+		return $response;
+	}
+
+	/**
+	 * The app for that frame. An address of its own, for three reasons: the service worker answers only /app and /web from
+	 * its store – here the page always comes from the server, so it can never be older than Nextcloud around it; it is not
+	 * public – signed out, Nextcloud's own sign-in comes (js/page.js then puts it over the whole window); and only here
+	 * the two extra files are put in (EmbedResponse).
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function embed(): TemplateResponse {
+		$app = $this->app();
+		$p = $app->getParams();
+		$response = new EmbedResponse(Application::APP_ID, 'app', $p, TemplateResponse::RENDER_AS_BLANK);
+		$h = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
+		$v = '?v=' . rawurlencode((string)$p['version']);
+		$response->setHead('<link rel="stylesheet" href="' . $h($p['web'] . '/css/embed.css' . $v) . '">' . "\n"
+			. '<script' . ($p['nonce'] !== '' ? ' nonce="' . $h($p['nonce']) . '"' : '') . ' src="' . $h($p['web'] . '/js/embed.js' . $v) . '"'
+			. ' data-browser="' . $h($this->url->linkToRoute(Application::APP_ID . '.page.browser')) . '"'
+			. ' data-browser-text="' . $h($this->l->t('Open or install Fundus in the browser')) . '"></script>');
+		$response->addHeader('X-Fundus-Version', (string)$p['version']);
+		$response->addHeader('X-Fundus-User', (string)$p['uid']);
+		$response->addHeader('Cache-Control', 'no-store');
+		$response->setContentSecurityPolicy($app->getContentSecurityPolicy());
 		return $response;
 	}
 

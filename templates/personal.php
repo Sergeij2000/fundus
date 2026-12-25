@@ -160,4 +160,23 @@ $o = $_['ocr'];
 			<p id="fundus-net-msg" class="fundus-admin-msg" aria-live="polite"></p>
 		</div>
 	</section>
+	<!-- what Fundus reads (1.3.3.18): both came from the menu of the old Fundus page, which now shows the app itself.
+	     Drawn by src/js/personal/01-reading.js -->
+	<section class="fundus-group" id="fundus-g-reading">
+		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::reading()); ?><span><?php p($l->t('Files Fundus reads')); ?></span></h3>
+		<div id="fundus-reading">
+			<h3><?php p($l->t('Re-read files')); ?></h3>
+			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('Fundus notices new and changed files by itself. If something is missing in the search all the same, have all your files gone through once more – this runs in the background.')); ?></p>
+			<p class="fundus-admin-row"><button type="button" id="fundus-rd-rescan"><?php p($l->t('Re-read files')); ?></button></p>
+			<p id="fundus-rd-rescanmsg" class="fundus-admin-msg" aria-live="polite"></p>
+			<h3><label for="fundus-rd-text"><?php p($l->t('Do not read these files')); ?></label></h3>
+			<p class="fundus-admin-hint fundus-admin-hint-block"><?php p($l->t('One pattern per line. * stands for any characters, ? for one character, # starts a comment. A pattern applies to file names and to folder names (the whole folder is skipped); with / it means a path part, e.g. Archive/Old. Upper and lower case do not matter.')); ?></p>
+			<textarea id="fundus-rd-text" class="fundus-rd-text" rows="10" spellcheck="false" autocapitalize="off" readonly></textarea>
+			<p class="fundus-admin-row">
+				<button type="button" class="primary" id="fundus-rd-save" disabled><?php p($l->t('Save')); ?></button>
+				<button type="button" id="fundus-rd-defaults" disabled><?php p($l->t('Restore defaults')); ?></button>
+			</p>
+			<p id="fundus-rd-msg" class="fundus-admin-msg" aria-live="polite"></p>
+		</div>
+	</section>
 </div>

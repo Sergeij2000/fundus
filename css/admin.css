@@ -650,3 +650,6 @@ body[data-themes*="light"] #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-p
 	#fundus-admin#fundus-admin .fundus-bd-acts { margin-left: 0; }
 	#fundus-admin#fundus-admin .fundus-bd-folded { margin-left: 4px !important; }
 }
+
+/* what Fundus does not read (1.3.3.18): one pattern per line, so in the letters of a list of files */
+#fundus-admin .fundus-rd-text { width: 100%; max-width: 640px; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; resize: vertical; }

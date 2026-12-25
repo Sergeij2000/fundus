@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.18 — 2026-12-25
+- The Fundus page in Nextcloud now shows the Fundus app itself, below Nextcloud's bar: two columns, paging in the viewer, the music player and long lists without end are there too.
+- "Re-read files" and the exclusions moved to the personal settings, "Files Fundus reads" – reachable from the app as well.
+- The app itself is unchanged.
+
 ## 1.3.3.17 — 2026-12-25
 - One way each for gliding scrolling, tag suggestions and Nextcloud's folder picker, where there were several alike before; nothing looks or works differently
 - Fundus page: Esc with the tag suggestions open closes only these, no longer the whole collect dialog

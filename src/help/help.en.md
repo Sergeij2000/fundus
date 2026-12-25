@@ -160,9 +160,9 @@ Then choose the folders at **Private folders**. More about this under [Private a
 
 ### Step 10: Put Fundus on your device as an app {#fh-install}
 
-On the Fundus page, click **☰** at the top right → **Open or install Fundus in the browser**:
+On the Fundus page in Nextcloud, click the gear :icon-gear: at the top left → **Open or install Fundus in the browser**:
 
-![The menu of the Fundus page](setup-menu 38%)
+![The settings on the Fundus page](setup-menu 38%)
 
 Then add the page as an app:
 
@@ -593,20 +593,22 @@ The gear :icon-gear: at the top left opens the settings of the app:
 
 | Entry | What for |
 |---|---|
-| Open Fundus in Nextcloud | to the Fundus page in Nextcloud |
-| Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers |
+| Open Fundus in Nextcloud | to the Fundus page in Nextcloud. There it reads **Open or install Fundus in the browser** |
+| Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers, the files Fundus reads |
 | :icon-puzzle: | set up Fundus+ |
 | :icon-help: | this help; search it with the magnifier :icon-find:, print it with :icon-share: |
-| :icon-logout: | sign out |
+| :icon-logout: | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
 | Language | automatic, German or English |
 | Theme | like the device, always light or always dark |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 
-On the Fundus page in Nextcloud the menu is at the top right under **☰**. It has two more entries:
+The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it.
 
-- **Re-read files** brings the search up to date.
-- **Exclusions …** sets what Fundus should not read.
+**Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
+
+- **Re-read files** brings the search up to date. You only need it when something is missing.
+- **Do not read these files** sets what Fundus should leave out, one pattern per line.
 
 ## Keys on a computer {#fh-keys}
 

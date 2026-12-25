@@ -8,6 +8,7 @@ return ['routes' => [
 	['name' => 'pwa#serviceWorker', 'url' => '/sw.js', 'verb' => 'GET'],
 	['name' => 'page#app', 'url' => '/app', 'verb' => 'GET'],
 	['name' => 'page#appShared', 'url' => '/app', 'verb' => 'POST'],
+	['name' => 'page#embed', 'url' => '/embed', 'verb' => 'GET'],   // the app inside the Fundus page (1.3.3.18)
 	['name' => 'page#browser', 'url' => '/web', 'verb' => 'GET'],
 	['name' => 'page#collectIn', 'url' => '/collect/in', 'verb' => 'POST'],
 	['name' => 'page#collectPage', 'url' => '/collect/page', 'verb' => 'GET'],

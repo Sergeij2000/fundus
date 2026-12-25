@@ -199,9 +199,9 @@ Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbere
 
 ### Schritt 10: Fundus als App auf dein Gerät holen
 
-Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
+Auf der Fundus-Seite in Nextcloud links oben das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> → **Fundus im Browser öffnen/installieren**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Das Menü der Fundus-Seite" width="38%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-menu-dark.webp"><img src="../img/help/de-setup-menu-light.webp" alt="Die Einstellungen auf der Fundus-Seite" width="38%"></picture>
 
 Dann die Seite als App ablegen:
 
@@ -666,20 +666,22 @@ Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben
 
 | Eintrag | Wozu |
 |---|---|
-| Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud |
-| Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover |
+| Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud. Bist du schon dort, steht hier **Fundus im Browser öffnen/installieren** |
+| Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover, was Fundus einliest |
 | <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center"> | Fundus+ einrichten |
 | <img src="icons/help.svg" alt="help" width="18" align="center"> | diese Hilfe; du kannst sie mit der Lupe <img src="icons/find.svg" alt="find" width="18" align="center"> durchsuchen und über <img src="icons/share.svg" alt="share" width="18" align="center"> drucken |
-| <img src="icons/logout.svg" alt="logout" width="18" align="center"> | abmelden |
+| <img src="icons/logout.svg" alt="logout" width="18" align="center"> | abmelden (auf der Fundus-Seite in Nextcloud meldest du dich über dein Profilbild ab) |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Thema | wie das Gerät, immer hell oder immer dunkel |
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 
-Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**. Dort gibt es zusätzlich:
+Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber.
 
-- **Dateien neu einlesen** bringt die Suche auf den neuesten Stand.
-- **Ausnahmen …** legt fest, was Fundus nicht lesen soll.
+**Was Fundus einliest** steht ganz unten unter **Einstellungen in Nextcloud**:
+
+- **Dateien neu einlesen** bringt die Suche auf den neuesten Stand. Das ist nur nötig, wenn etwas fehlt.
+- **Diese Dateien nicht einlesen** legt fest, was Fundus auslassen soll, ein Muster pro Zeile.
 
 <a id="fh-keys"></a>
 

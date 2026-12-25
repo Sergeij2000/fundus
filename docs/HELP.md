@@ -199,9 +199,9 @@ Then choose the folders at **Private folders**. More about this under [Private a
 
 ### Step 10: Put Fundus on your device as an app
 
-On the Fundus page, click **☰** at the top right → **Open or install Fundus in the browser**:
+On the Fundus page in Nextcloud, click the gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> at the top left → **Open or install Fundus in the browser**:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-menu-dark.webp"><img src="../img/help/en-setup-menu-light.webp" alt="The menu of the Fundus page" width="38%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-menu-dark.webp"><img src="../img/help/en-setup-menu-light.webp" alt="The settings on the Fundus page" width="38%"></picture>
 
 Then add the page as an app:
 
@@ -666,20 +666,22 @@ The gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> at the 
 
 | Entry | What for |
 |---|---|
-| Open Fundus in Nextcloud | to the Fundus page in Nextcloud |
-| Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers |
+| Open Fundus in Nextcloud | to the Fundus page in Nextcloud. There it reads **Open or install Fundus in the browser** |
+| Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers, the files Fundus reads |
 | <img src="icons/puzzle.svg" alt="puzzle" width="18" align="center"> | set up Fundus+ |
 | <img src="icons/help.svg" alt="help" width="18" align="center"> | this help; search it with the magnifier <img src="icons/find.svg" alt="find" width="18" align="center">, print it with <img src="icons/share.svg" alt="share" width="18" align="center"> |
-| <img src="icons/logout.svg" alt="logout" width="18" align="center"> | sign out |
+| <img src="icons/logout.svg" alt="logout" width="18" align="center"> | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
 | Language | automatic, German or English |
 | Theme | like the device, always light or always dark |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 
-On the Fundus page in Nextcloud the menu is at the top right under **☰**. It has two more entries:
+The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it.
 
-- **Re-read files** brings the search up to date.
-- **Exclusions …** sets what Fundus should not read.
+**Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
+
+- **Re-read files** brings the search up to date. You only need it when something is missing.
+- **Do not read these files** sets what Fundus should leave out, one pattern per line.
 
 <a id="fh-keys"></a>
 

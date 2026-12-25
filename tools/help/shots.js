@@ -70,7 +70,7 @@ const LIST = [0, 0, 512, 860];
 
 	/* ---- setting up ---- */
 	if (!only.length || only.includes('setup')) {
-		await step('start', async () => { await go('/apps/fundus/', 5000); await shot('setup-start', [27, 52, 1227, 427]); await p.click('#fundus-menu-btn'); await wait(700); await shot('setup-menu', [640, 52, 587, 493]); });
+		await step('start', async () => { await go('/apps/fundus/', 5000); await shot('setup-start', [27, 52, 1227, 427]); await p.frameLocator('#fundus-frame').locator('#fa-account').click(); await wait(900); await shot('setup-menu', [8, 300, 507, 512]);   /* the app in its frame (1.3.3.18) */ });
 		await p.setViewportSize({ width: 1280, height: 1150 });
 		await step('template', async () => {
 			// an example: the teachers' template for a group (Lehrkräfte must exist: occ group:add)

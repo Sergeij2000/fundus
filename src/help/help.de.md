@@ -160,9 +160,9 @@ Danach bei **Private Ordner** die Ordner auswählen. Mehr dazu unter [Privatbere
 
 ### Schritt 10: Fundus als App auf dein Gerät holen {#fh-install}
 
-Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**:
+Auf der Fundus-Seite in Nextcloud links oben das Zahnrad :icon-gear: → **Fundus im Browser öffnen/installieren**:
 
-![Das Menü der Fundus-Seite](setup-menu 38%)
+![Die Einstellungen auf der Fundus-Seite](setup-menu 38%)
 
 Dann die Seite als App ablegen:
 
@@ -593,20 +593,22 @@ Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 
 | Eintrag | Wozu |
 |---|---|
-| Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud |
-| Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover |
+| Fundus in Nextcloud öffnen | zur Fundus-Seite in Nextcloud. Bist du schon dort, steht hier **Fundus im Browser öffnen/installieren** |
+| Einstellungen in Nextcloud | Ablageordner, Texterkennung, E-Mail-Konten, Privatbereich, Ortsnamen, Albumcover, was Fundus einliest |
 | :icon-puzzle: | Fundus+ einrichten |
 | :icon-help: | diese Hilfe; du kannst sie mit der Lupe :icon-find: durchsuchen und über :icon-share: drucken |
-| :icon-logout: | abmelden |
+| :icon-logout: | abmelden (auf der Fundus-Seite in Nextcloud meldest du dich über dein Profilbild ab) |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Thema | wie das Gerät, immer hell oder immer dunkel |
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 
-Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**. Dort gibt es zusätzlich:
+Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber.
 
-- **Dateien neu einlesen** bringt die Suche auf den neuesten Stand.
-- **Ausnahmen …** legt fest, was Fundus nicht lesen soll.
+**Was Fundus einliest** steht ganz unten unter **Einstellungen in Nextcloud**:
+
+- **Dateien neu einlesen** bringt die Suche auf den neuesten Stand. Das ist nur nötig, wenn etwas fehlt.
+- **Diese Dateien nicht einlesen** legt fest, was Fundus auslassen soll, ein Muster pro Zeile.
 
 ## Tasten am Computer {#fh-keys}
 

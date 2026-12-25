@@ -42,4 +42,9 @@ class Icons {
 	public static function media(): string {
 		return self::svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>');
 	}
+
+	/** What Fundus reads (1.3.3.18): a page under a magnifier */
+	public static function reading(): string {
+		return self::svg('<path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l4 4v3"/><path d="M14 3v4h4"/><circle cx="16" cy="16" r="3.5"/><path d="M18.6 18.6L21 21"/>');
+	}
 }

@@ -8,7 +8,7 @@ Du weißt, dass du das Dokument hast. Aber wo? Fundus sucht in all deinen Dateie
 
 Fundus ist eine App für deine [Nextcloud](https://nextcloud.com). Alles läuft auf deinem eigenen Server. Deine Dateien bleiben, wo sie sind, und niemand sonst bekommt sie zu sehen.
 
-Aktuelle Version: **1.3.3.17** · [Was ist neu?](CHANGELOG.md) · Kostenlos und quelloffen ([AGPL-3.0](LICENSE))
+Aktuelle Version: **1.3.3.18** · [Was ist neu?](CHANGELOG.md) · Kostenlos und quelloffen ([AGPL-3.0](LICENSE))
 
 ## Was du mit Fundus machst
 
@@ -50,7 +50,7 @@ Ein Scan ist zunächst nur ein Bild. Mit der Texterkennung liest Fundus ihn, und
 
 Wie du Ablageordner, Texterkennung und dein Postfach einrichtest, zeigt die [Hilfe](docs/HILFE.md#fh-setup) Schritt für Schritt mit Bildern.
 
-> **Auch als App:** Fundus lässt sich auf iPhone, iPad, Android und Computer wie eine App installieren. Auf der Fundus-Seite rechts oben **☰** → **Fundus im Browser öffnen/installieren**.
+> **Auch als App:** Fundus lässt sich auf iPhone, iPad, Android und Computer wie eine App installieren. Auf der Fundus-Seite links oben das Zahnrad → **Fundus im Browser öffnen/installieren**.
 
 ## Was du brauchst
 
