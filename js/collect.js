@@ -1648,7 +1648,7 @@
 
 	/*
 	 * The list loads on by itself (1.1.0.82, Jo; app and Nextcloud page alike): no "Show more" – a
-	 * look-out below the last row starts the next part 1½ screens before the end, so the rows are
+	 * look-out below the last row starts the next part 30 entries before the end (1.3.3.14), so the rows are
 	 * there before the eye. A part that fails: "Try again" in its place.
 	 * Long lists (over 300 rows): rows far above or below the screen (some 100 rows kept as a buffer)
 	 * are emptied – their height stays, so nothing moves; their content waits and comes back as they
@@ -1658,11 +1658,26 @@
 	 * o: { more() → more to load, load() → promise (one part more), failed() → the last part failed,
 	 *      loadingText, retryText, onBack(li) → a row filled again (bring its marks up to date),
 	 *      less() → entries above the first row (the list is a window, 1.1.1.6), loadTop() → promise,
+	 *      wait() → how long the server takes for a part, ms (none: quick),
 	 *      scroller: the box the list scrolls in (the app, 1.2.4.34; none: the page) }
 	 * → { check() after the list changed, unpark(li), unparkAll() }
 	 */
 	window.FundusList = function (ul, foot, btn, o) {
 		const PARK_FROM = 300;   // rows before far ones are emptied
+		/*
+		 * Loading ahead (Jo asked for it in 1.1.0.82 and again in 1.3.3.14): this many entries are kept ready beyond what is
+		 * in sight, in both directions, fetched in the background. The reader must never reach the end of what is loaded and
+		 * never see the list stop. It was 1½ screens before – only about 5 entries with today's tall cards, which a quick
+		 * scroll used up. Counted in entries, not in screens, so taller cards do not take it away again. Not below 20.
+		 *
+		 * 30 are enough only for a quick server. On Jo's own (his video of 25.12.2026: photos and videos, two columns, a
+		 * photo open) an answer takes 1.5 to 3.5 seconds, while the previews of the cards are being made – 30 entries are
+		 * scrolled past by then. So the stock grows with the waiting time measured (o.wait), and with the speed of the
+		 * scrolling. Do not test this with a quick server only.
+		 * Test: tests/ui/list_ahead.js (server 400 ms and 3 s slow, Chrome and WebKit).
+		 */
+		const AHEAD = 30;
+		const AHEAD_MAX = 150;
 		const KEEP = '9000px';   // about 100 rows above and below the screen stay as they are
 		let busy = false;
 		const note = document.createElement('span');
@@ -1672,12 +1687,24 @@
 		foot.insertBefore(note, btn);
 		const sc = o.scroller || null;
 		const view = () => (sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight });
+		const pace = { y: 0, t: 0, v: 0 };   // how fast the list is being scrolled, pixels a second
+		function aheadRows() {
+			const n = ul.children.length;
+			const wait = o.wait ? o.wait() / 1000 : 0;
+			const row = n ? ul.offsetHeight / n : 150;
+			const fast = performance.now() - pace.t < 400 ? pace.v / Math.max(40, row) : 0;   // rows a second
+			return Math.round(Math.min(AHEAD_MAX, Math.max(AHEAD + 30 * wait, fast * wait * 1.5)));
+		}
+		function ahead() {
+			const n = ul.children.length;
+			return Math.max(view().height * 1.5, n ? aheadRows() * (ul.offsetHeight / n) : 0);
+		}
 		function wantMore() {
 			if (busy || !o.more() || ul.offsetParent === null) {
 				return false;
 			}
 			const v = view();
-			return foot.getBoundingClientRect().top < v.bottom + v.height * 1.5;   // within 1½ screens below
+			return foot.getBoundingClientRect().top < v.bottom + ahead();
 		}
 		// the list a window further down (1.1.1.6): the part above loads as the top comes near
 		function wantLess() {
@@ -1685,7 +1712,7 @@
 				return false;
 			}
 			const v = view();
-			return ul.getBoundingClientRect().top > v.top - v.height * 1.5;
+			return ul.getBoundingClientRect().top > v.top - ahead();
 		}
 		async function next() {
 			if (wantLess()) {
@@ -1726,9 +1753,19 @@
 			if (ents.some((x) => x.isIntersecting)) {
 				next();
 			}
-		}, { root: sc, rootMargin: '0px 0px 150% 0px' }).observe(foot);
+		}, { root: sc, rootMargin: '0px 0px 5000px 0px' }).observe(foot);   // this only wakes next(), how far ahead is decided in ahead()
 		let scrollT = 0;
 		(sc || window).addEventListener('scroll', () => {
+			const now = performance.now();
+			const y = sc ? sc.scrollTop : window.scrollY;
+			if (now - pace.t > 90) {
+				// a jump (rows dropped above, a letter of the A–Z bar) is no scrolling: counted as such, it asked for 150
+				// entries again right after the list had been tidied, to and fro
+				const d = Math.abs(y - pace.y);
+				pace.v = now - pace.t < 1000 && d < view().height * 2 ? d / (now - pace.t) * 1000 : 0;
+				pace.y = y;
+				pace.t = now;
+			}
 			if (!busy && (o.more() || (o.less && o.less()))) {
 				if (!scrollT) {   // at most every 120 ms – not only after scrolling stopped (held arrow key)
 					scrollT = setTimeout(() => {
@@ -1808,6 +1845,7 @@
 		watchRows();
 		return {
 			check,
+			aheadRows,
 			unpark,
 			unparkAll() {
 				for (const li of ul.children) {

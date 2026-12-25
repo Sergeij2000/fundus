@@ -1,6 +1,6 @@
 # MiniMark – Hilfe
 
-Stand: Version 1.4.5 (1)
+Stand: Version 1.4.5 (2)
 
 MiniMark ist ein Editor für Markdown-Dateien. Du schreibst wie in einer Textverarbeitung, mit Überschriften, Tabellen und Bildern. Gespeichert wird einfacher Text, den jedes Programm lesen kann. Deine Dateien bleiben, wo sie sind: MiniMark öffnet sie von deinem Gerät und speichert sie dorthin zurück.
 
@@ -367,6 +367,12 @@ Klick auf <svg width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke=
 <img src="help-img/de-math-light.webp" alt="Eine Formel bearbeiten" width="380">
 
 Ein Doppelklick auf eine Formel öffnet sie wieder. Eine Übersicht der Schreibweisen findest du im [vollständigen Handbuch](manual.de.md#formeln).
+
+### Codeblöcke
+
+Für Befehle oder Programmtext tippst du `` ``` `` in eine leere Zeile und drückst ↩.
+
+Zeig mit der Maus auf den Block: Oben rechts erscheint ein Kopier-Symbol. Ein Klick darauf kopiert den ganzen Block. Das geht auch dort, wo du nur liest, zum Beispiel in der Seitenansicht oder beim Ansehen in Fundus. Auf iPad und iPhone ist das Symbol dann immer zu sehen.
 
 ### Diagramme
 

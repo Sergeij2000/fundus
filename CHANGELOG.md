@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.14 — 2026-12-25
+- Scrolling a long list no longer stops to load: the next entries are fetched ahead of time, at least 30, and more of them when the server is slow or the list is scrolled quickly
+- While the list moves, its place is no longer set; tidying up waits until it rests
+- MiniMark 1.4.5.2: the copy button of code blocks works while reading too, with mouse and finger
+
 ## 1.3.3.13 — 2026-12-25
 - The list goes on from the last known entry instead of from a counted place, in the list and in the viewer: after deleting entries, or when files changed on the server, no entries are missing any more
 - Two columns: after the search has changed, the page arrows and ← → stay with the open document and turn on in the new list

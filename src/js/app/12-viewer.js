@@ -888,7 +888,14 @@
 			const b = t.getBoundingClientRect();
 			return t.controls && e.clientY > b.bottom - 64;   // the browser's own bar at the lower edge
 		}
-		return t.ownerDocument.defaultView.getComputedStyle(t).cursor === 'pointer';
+		// the copy button of a code block (MiniMark 1.4.5.2, Jo: for working through an installation guide): it is painted on
+		// the block, not an element of its own – MiniMark knows where it is. Without this a tap on it also put the page
+		// arrows away. By finger there is no "pointer" cursor to tell it by.
+		const w = t.ownerDocument.defaultView;
+		if (typeof w.copyHit === 'function' && w.copyHit(e)) {
+			return true;
+		}
+		return w.getComputedStyle(t).cursor === 'pointer';
 	}
 	/** A click or tap: brings the arrows back, or – in the page shown, not on a control – puts them away. */
 	function navTap(e) {

@@ -1,6 +1,6 @@
 # MiniMark – Manual
 
-As of version 1.4.5 (1)
+As of version 1.4.5 (2)
 
 This is the complete manual for looking things up. For everyday use the short [help with pictures](help.en.md) is enough.
 
@@ -413,7 +413,7 @@ without dragging chooses only that object. ⌘Z undoes the move in one step – 
 **Horizontal rule:** ⇧⌘- or `---` followed by ↩.
 
 **Code block:** Use “+ Language” to choose the programming language (e.g. js, python, bash, php, sql). The code then gets
-syntax colours. The language is shown at the top right of the block; the copy symbol to its left (on hover) puts the whole code on the clipboard. A line in a list item turned into a code block stays in the item and starts at its indent. Several list items turned into a code block keep only their text (one line per item, no numbers); the block sits in the item above. Inside a code block the list buttons have no effect. Switching off the numbering (or bullets) of a sub-item turns it into a normal paragraph in the parent item at the same place – e.g. an explanatory line between two code blocks. An indented paragraph turned into a code block (or quote …) keeps its indent.
+syntax colours. The language is shown at the top right of the block; the copy symbol to its left (on hover) puts the whole code on the clipboard – in the views without editing too: reading mode (`view=1`, e.g. in Fundus), page view and standard Markdown view; without a mouse it always shows there. A block split over several pages is copied completely. A line in a list item turned into a code block stays in the item and starts at its indent. Several list items turned into a code block keep only their text (one line per item, no numbers); the block sits in the item above. Inside a code block the list buttons have no effect. Switching off the numbering (or bullets) of a sub-item turns it into a normal paragraph in the parent item at the same place – e.g. an explanatory line between two code blocks. An indented paragraph turned into a code block (or quote …) keeps its indent.
 
 **Multiple selections** (markup view only): Dragging or double-clicking with ⌘ held
 down adds more ranges. Formatting (including paragraph style and quote), deleting and
@@ -1642,7 +1642,7 @@ MiniMark can live on a Nextcloud server and open and save files right there, als
 |---|---|
 | `nc=<WebDAV path>` | opens this Nextcloud file; Save writes back to it (Nextcloud sign-in needed). Relative links and images in the document are looked up in the same Nextcloud folder. |
 | `embed=1` | embedded mode: one document only (no tab bar, no “+”), no recovery copy, colour scheme always automatic, no manual and settings buttons. On touch devices and in note mode (`note=1`) the toolbar is folded; opened for a moment it folds again by itself after the tool. |
-| `view=1` | (with `embed=1`) reading mode: only the document, not editable, without its header; links open with a tap. |
+| `view=1` | (with `embed=1`) reading mode: only the document, not editable, without its header; links open with a tap, code blocks can be copied with their button. |
 | `note=1` | (with `embed=1`) note mode: an empty, nameless document to write in, no file; nothing is saved, the embedding page fetches the text. ⌘/Ctrl+↩ reports “capture”. |
 | `find=<words>` | several search words separated by a vertical bar: highlights them in the document and jumps to the first hit (↩ / ⇧↩ step through). Words in `"…"` count as a phrase. |
 | `diag=1` | measuring aid for troubleshooting: shows window and scroll values in a corner. |

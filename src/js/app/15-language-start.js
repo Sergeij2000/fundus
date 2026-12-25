@@ -786,12 +786,14 @@
 			});
 		}
 		// The list loads on by itself near its end; far rows are emptied in long lists (js/collect.js)
+		winWatch();
 		listCtl = window.FundusList($('fa-results'), $('fa-more').parentNode, $('fa-more'), {
 			scroller: listBox(),   // the list's own box (1.2.4.34)
 			more: () => partLeft(1),
 			load: () => listPart(1),
 			less: () => partLeft(-1),   // the window further up (1.1.1.6)
 			loadTop: () => listPart(-1),
+			wait: () => st.partMs || 0,   // a slow server: more in hand (1.3.3.14)
 			failed: () => st.failed,
 			loadingText: tr('Loading …'),
 			retryText: tr('Try again'),

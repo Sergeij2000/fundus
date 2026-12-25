@@ -2,6 +2,10 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.5 (2)
+- The copy button of code blocks now works in the views without editing too: reading mode (Fundus), page view and standard Markdown view. Without a mouse it always shows there. A block split over several pages is copied completely.
+- Fixed: the copy button did not turn blue when pointed at and showed no tick after copying.
+
 ## 1.4.5 (1)
 - Fixed: printing from the page view in Safari (also as a web app and embedded in Fundus) put a blank sheet after every page. Safari counts whole points, so a page exactly as high as the paper spilled over.
 

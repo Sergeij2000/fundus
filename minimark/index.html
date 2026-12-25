@@ -1237,7 +1237,21 @@ html.mmview,.mmview body{height:100%;overflow:hidden;overscroll-behavior:none}  
 .mmview #ttlBox .ttlab{display:none}
 .mmview #editor :is(.objsel,.insel){outline:none!important;filter:none!important;box-shadow:none!important}
 .mmview #editor :is(table,.mathi,.mathb).insel{background:none!important}
-.mmview #editor :is(.anc,.tocupd,.htmlb[data-lk=gap]),.mmview #editor :is(h1,h2,h3,h4,h5,h6)::after,.mmview #editor pre::before,.mmview #editor pre::after{display:none!important}
+.mmview #editor :is(.anc,.tocupd,.htmlb[data-lk=gap]),.mmview #editor :is(h1,h2,h3,h4,h5,h6)::after,.mmview #editor pre::after{display:none!important}
+/* the copy button of a code block works in the read-only views too – reading mode and standard preview (Jo, 25.12.2026). Without
+   a language beside it the symbol stands alone in the corner; with the mouse it shows over the block as in the editor, without
+   a mouse always, and the code keeps clear of it. „+ language“ belongs to editing */
+body.stdpv #editor pre{pointer-events:auto;cursor:default} :is(.mmview,body.stdpv) #editor pre.cphot:not(.x){cursor:pointer}   /* the rest of the preview takes no mouse (03); 06 stdBlock holds back all but the button */
+body.stdpv #editor pre:not([data-lang])::after,body.stdpv #editor pre[data-lang=""]::after{display:none!important}
+:is(.mmview #editor pre,body.stdpv #editor pre:not([data-lang])):not([data-fm]):not([data-html]):not([data-refdefs])::before{content:""!important;padding-left:0;width:14px;height:14px;top:6px;-webkit-mask-size:14px 14px;mask-size:14px 14px}
+#editor pre:not([data-fm]):not([data-html]):not([data-refdefs]).cphot::before{background:var(--accent);opacity:1}
+#editor pre:not([data-fm]):not([data-html]):not([data-refdefs]).copied::before{-webkit-mask-image:var(--cpok);mask-image:var(--cpok);background:#2e9e5b;opacity:1}
+@media screen and (hover:none){
+  :is(.mmview,body.stdpv) #editor pre:not([data-fm]):not([data-html]):not([data-refdefs]){padding-right:40px}
+  :is(.mmview,body.stdpv) #editor pre:not([data-fm]):not([data-html]):not([data-refdefs]):not(.copied)::before{-webkit-mask-image:var(--cpi);mask-image:var(--cpi);background:var(--muted);opacity:.8}
+  body.stdpv #editor pre[data-lang]:not([data-lang=""]):not([data-fm]):not([data-html]):not([data-refdefs])::before{content:attr(data-lang);position:absolute;top:4px;right:10px;font-size:11px;color:transparent;padding-left:19px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:left center;mask-position:left center;-webkit-mask-size:13px 13px;mask-size:13px 13px;pointer-events:none}
+  :is(.mmview #editor pre,body.stdpv #editor pre:not([data-lang])):not([data-fm]):not([data-html]):not([data-refdefs])::before{position:absolute;right:12px;top:12px;width:18px;height:18px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:left center;mask-position:left center;-webkit-mask-size:18px 18px;mask-size:18px 18px;pointer-events:none}
+}
 .mmview #editor :is(img,.xd,.mathi,.mathb,table,pre,.htmlb){cursor:default}
 .mmview #editor>.fmbox,.mmview #editor>pre[data-fm]{display:none!important}   /* the header (front matter): Fundus shows it above the frame; in the file it stays (Jo 28.11.2026) */
 .mmview #ncFind{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
@@ -2230,7 +2244,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.5.1";
+const VERSION = "1.4.5.2";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -4982,7 +4996,10 @@ function langLabelHit(e){
 }
 // Treffer auf das Kopier-Symbol (1.3.4.8)
 function copyHit(e){ const pre=e.target.closest?.('pre'); if(!pre||!editor.contains(pre)||!plainPre(pre)) return null;
-  const r=pre.getBoundingClientRect(), x=r.right-10-langW(pre)-19;   // Symbol links neben der Sprachanzeige (1.3.4.16)
+  const r=pre.getBoundingClientRect();
+  // read-only views: the symbol alone in the corner where no language stands beside it (CSS 06); a finger gets a larger area
+  if(viewOn||stdPv&&!pre.dataset.lang){ const z=zoomPct/100, f=matchMedia('(hover:none)').matches; return e.clientX>=r.right-(f?46:32)*z&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.top+(f?40:25)*z?pre:null; }
+  const x=r.right-10-langW(pre)-19;   // Symbol links neben der Sprachanzeige (1.3.4.16)
   return e.clientX>=x-4&&e.clientX<=x+16&&e.clientY>=r.top&&e.clientY<=r.top+22?pre:null; }
 function codeCopy(pre){ const t=(pre.innerText||pre.textContent||'').replace(/\u200b/g,'').replace(/\n$/,'');
   const ok=()=>{ pre.classList.add('copied'); clearTimeout(pre._cpT); pre._cpT=setTimeout(()=>pre.classList.remove('copied'),1400); toast(T('codeCopied'),1500); };
@@ -4997,6 +5014,21 @@ function copyFallback(t){
   try{ ok=document.execCommand('copy'); }catch{}
   x.remove();
   return ok;
+}
+// Read-only views (reading mode 28, standard preview 06) hold back every mouse event of the document – only this button works.
+// They call this first; true = the event belongs to the button. It copies on click after a press on the same button (iPhone:
+// the clipboard needs a real tap; the end of a text selection drawn over the button copies nothing).
+let roCp=null, roHot=null;
+function roCopy(e){
+  const pre=/^(mousemove|mouseout|mousedown|mouseup|click)$/.test(e.type)&&e.target instanceof Element?copyHit(e):null;
+  if(/^mouse(move|out)$/.test(e.type)){ const h=e.type==='mousemove'?pre:null; if(roHot!==h){ if(roHot) roHot.classList.remove('cphot'); if(h) h.classList.add('cphot'); roHot=h; } return !!h; }
+  if(e.type==='mousedown') roCp=e.button?null:pre;
+  else if(e.type==='mouseup'){ if(!e.mmTouch) return !!pre; if(pre&&roCp===pre) codeCopy(pre); roCp=null; }   // finger in the standard preview (00 ==TOUCH==): its click does not come
+  else if(e.type==='click'){ const p=roCp; roCp=null; if(pre&&p===pre){ window.focus(); codeCopy(pre); } else return false; }
+  if(!pre) return false;
+  // the press in the standard preview: else the cursor moves there (iPhone: the keyboard opens). Reading mode has no cursor – and the frame should get the focus
+  if(e.type==='click'||e.type==='mousedown'&&stdPv) e.preventDefault();
+  return true;
 }
 mouseOn(editor,'mousemove','Codeblock: Kopier-Knopf/Sprache hervorheben',e=>{
   const pre=e.target.closest?.('pre');
@@ -7272,6 +7304,7 @@ stdBtn.addEventListener('click',()=>stdPv?stdPvOff():stdPvOn());
 // Nur ansehen: im Dokumentbereich keine Maus-Aktionen (+Absatz-Linie, Tabellen-/Bildgriffe, Ziehen, Kontextmenü …)
 const stdBlock=e=>{ if(!stdPv) return; const t=e.target; if(!(t instanceof Node)) return;
     if(t.closest?.('#stdBar')||(t.nodeType===3&&t.parentElement?.closest('#stdBar'))) return;
+    if(roCopy(e)){ e.stopImmediatePropagation(); return; }   // the copy button of a code block (04)
     if(scroller.contains(t)||editor.contains(t)){ e.stopImmediatePropagation(); if(e.type!=='mousemove'&&e.type!=='mouseup') e.preventDefault(); } };
 for(const ev of ['mousemove','mousedown','mouseup','click','dblclick','dragstart','dragover','drop','paste','cut','beforeinput'])
   evOn(document,ev,'Standard-Ansicht: Maus im Dokument gesperrt',stdBlock,true);
@@ -11904,7 +11937,7 @@ async function pgPayload(){
       if(P.top) logo.top=Math.max(3,(t-h)/2).toFixed(1)+'mm'; else logo.bottom=Math.max(3,(b-h)/2).toFixed(1)+'mm';
     }
   }
-  return {html:'<div id="editor"'+(cls?` class="${cls}"`:'')+'>'+cl.innerHTML+'</div>', css:pgAppCss()+tcss, pg:pgPageSpec(areas,title), wait:T('pgWait'), cont:T('pgCont'), logo, book:pvBookOn(), blank:blankTxt, native:!!NATIVE, zoom:(pvZoom||zoomPct||100)/100};
+  return {html:'<div id="editor"'+(cls?` class="${cls}"`:'')+'>'+cl.innerHTML+'</div>', css:pgAppCss()+tcss, pg:pgPageSpec(areas,title), wait:T('pgWait'), cont:T('pgCont'), copyTip:T('codeCopyAll'), logo, book:pvBookOn(), blank:blankTxt, native:!!NATIVE, zoom:(pvZoom||zoomPct||100)/100};
 }
 // --- Seitenansicht, Druck, PDF ---
 var pv=$('#pageView'); let pvF=$('#pvFrame'), pvShown=false, pvSeq=0;
@@ -16441,6 +16474,7 @@ addEventListener('message',e=>{ if(e.source!==pvF.contentWindow||!e.data) return
     document.dispatchEvent(new KeyboardEvent('keydown',{key:d.k,code:d.c,metaKey:d.m,ctrlKey:d.t,shiftKey:d.s,altKey:d.a,bubbles:true,cancelable:true}));
     return;
   }
+  if(e.data.mmPaged==='copied'){ toast(T('codeCopied'),1500); return; }
   if(e.data.mmPaged==='link'){ openLink(String(e.data.href||'')); return; }
   if(e.data.mmPaged==='edit'){ const fr=pvF.getBoundingClientRect(); pvEditAt(e.data.spot,fr.top+(+e.data.y||0)-scroller.getBoundingClientRect().top); return; }
   if(e.data.mmPaged==='find'){ const n=+e.data.n||0, c=+e.data.c; pvFC=n?c:-1; $('#count').textContent=n?`${c+1}/${n}${n>=5000?'+':''}`:(q.value?'0':''); return; }
@@ -22985,6 +23019,7 @@ keyOn(ta,'Lesemodus der Textansicht: ↑ ↓ Bild↑ Bild↓ Leertaste Pos1 Ende
 function viewGate(e){
   if(!viewOn) return false;
   if(e.type!=='selectionchange'){ const t=e.target; if(!(t instanceof Node)||!scroller.contains(t)||t.closest?.('#ncFind')) return false; }
+  if(e.type!=='selectionchange'&&roCopy(e)) return true;   // the copy button of a code block (04)
   if(e.type==='click'){ const fn=e.target.closest?.('sup[data-fn]'), a=e.target.closest?.('a[href]');
     if(fn){ e.preventDefault(); fnGoto(fn); }
     else if(a){ e.preventDefault(); const s=getSelection(); if(s.isCollapsed){ s.removeAllRanges(); openLink(a.getAttribute('href')); } } }   // no caret to bring back (it would scroll away)

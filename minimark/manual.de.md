@@ -1,6 +1,6 @@
 # MiniMark – Handbuch
 
-Stand: Version 1.4.5 (1)
+Stand: Version 1.4.5 (2)
 
 Dies ist das vollständige Handbuch zum Nachschlagen. Für den Alltag genügt die kurze [Hilfe mit Bildern](help.de.md).
 
@@ -433,7 +433,7 @@ Klick ohne Ziehen wählt nur dieses Objekt. ⌘Z nimmt das Verschieben in einem 
 **Trennlinie:** ⇧⌘- oder `---` und ↩.
 
 **Codeblock:** Über „+ Sprache“ wählst du die Programmiersprache (u. a. js, python, bash, php, sql). Der Code bekommt dann
-Syntaxfarben. Oben rechts im Block steht die Sprache; das Kopier-Symbol links daneben (beim Darüberfahren) legt den ganzen Code in die Zwischenablage. Wird eine Zeile in einem Listenpunkt zum Codeblock, bleibt er im Punkt und beginnt an dessen Einrückung. Werden mehrere Listenpunkte zum Codeblock, kommt nur ihr Text hinein (eine Zeile je Punkt, ohne Nummern); der Block steht im Punkt darüber. Im Codeblock sind die Listen-Knöpfe ohne Wirkung. Schaltest du bei einem Unterpunkt die Nummerierung (bzw. Aufzählung) ab, wird er ein normaler Absatz im Oberpunkt an derselben Stelle – z. B. eine erklärende Zeile zwischen zwei Codeblöcken. Ein eingerückter Absatz, der zum Codeblock (oder Zitat …) wird, behält seinen Einzug.
+Syntaxfarben. Oben rechts im Block steht die Sprache; das Kopier-Symbol links daneben (beim Darüberfahren) legt den ganzen Code in die Zwischenablage – auch in den Ansichten ohne Bearbeiten: Lesemodus (`view=1`, z. B. in Fundus), Seitenansicht und Standard-Markdown-Ansicht; ohne Maus ist es dort immer zu sehen. Ein über mehrere Seiten geteilter Block wird vollständig kopiert. Wird eine Zeile in einem Listenpunkt zum Codeblock, bleibt er im Punkt und beginnt an dessen Einrückung. Werden mehrere Listenpunkte zum Codeblock, kommt nur ihr Text hinein (eine Zeile je Punkt, ohne Nummern); der Block steht im Punkt darüber. Im Codeblock sind die Listen-Knöpfe ohne Wirkung. Schaltest du bei einem Unterpunkt die Nummerierung (bzw. Aufzählung) ab, wird er ein normaler Absatz im Oberpunkt an derselben Stelle – z. B. eine erklärende Zeile zwischen zwei Codeblöcken. Ein eingerückter Absatz, der zum Codeblock (oder Zitat …) wird, behält seinen Einzug.
 
 **Mehrere Markierungen** (nur Markup-Ansicht): Mit gedrückter ⌘-Taste ziehen oder
 doppelklicken fügt weitere Bereiche hinzu. Formatieren (auch Absatzformat und Zitat), Löschen
@@ -1720,7 +1720,7 @@ Angaben mit `&` verbunden, z. B. `index.html#nc=/remote.php/dav/files/jo/Notizen
 |---|---|
 | `nc=<WebDAV-Pfad>` | öffnet diese Nextcloud-Datei; Sichern schreibt dorthin zurück (Anmeldung bei Nextcloud nötig). Relative Links und Bilder im Dokument werden im selben Nextcloud-Ordner gesucht. |
 | `embed=1` | eingebetteter Betrieb: nur ein Dokument (keine Tab-Leiste, kein „+“), keine Wiederherstellungskopie, Farbschema immer automatisch, keine Knöpfe für Handbuch und Einstellungen. Auf Touch-Geräten und im Notizmodus (`note=1`) ist die Werkzeugleiste eingeklappt; kurz geöffnet klappt sie nach dem Werkzeug von selbst wieder ein. |
-| `view=1` | (mit `embed=1`) Lesemodus: nur das Dokument, nicht bearbeitbar, ohne Kopfbereich; Links öffnen mit einem Tipp. |
+| `view=1` | (mit `embed=1`) Lesemodus: nur das Dokument, nicht bearbeitbar, ohne Kopfbereich; Links öffnen mit einem Tipp, Codeblöcke lassen sich mit ihrem Knopf kopieren. |
 | `note=1` | (mit `embed=1`) Notizmodus: ein leeres, namenloses Dokument zum Schreiben, ohne Datei; nichts wird gespeichert, die einbettende Seite holt sich den Text. ⌘/Strg+↩ meldet „erfassen“. |
 | `find=<Wörter>` | mehrere Suchwörter durch einen senkrechten Strich getrennt: markiert sie im Dokument und springt zum ersten Treffer (↩ / ⇧↩ blättern). Wörter in `"…"` gelten als Wortgruppe. |
 | `diag=1` | Messhilfe für Fehlersuche: zeigt Fenster- und Bildlaufwerte in einer Ecke. |

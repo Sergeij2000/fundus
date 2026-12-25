@@ -1,6 +1,6 @@
 # MiniMark – Help
 
-As of version 1.4.5 (1)
+As of version 1.4.5 (2)
 
 MiniMark is an editor for Markdown files. You write as in a word processor, with headings, tables and pictures. What gets saved is plain text that any program can read. Your files stay where they are: MiniMark opens them from your device and saves them back there.
 
@@ -367,6 +367,12 @@ Click <svg width="18" height="18" viewBox="0 0 24 24"><g fill="none" stroke="cur
 <img src="help-img/en-math-light.webp" alt="Editing a formula" width="380">
 
 A double-click on a formula opens it again. The [complete manual](manual.en.md#formulas) lists the notation.
+
+### Code blocks
+
+For commands or program text, type `` ``` `` in an empty line and press ↩.
+
+Point at the block: a copy symbol appears at the top right. A click on it copies the whole block. This also works where you only read, for example in the page view or when looking at a document in Fundus. There the symbol always shows on iPad and iPhone.
 
 ### Diagrams
 

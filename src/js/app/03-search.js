@@ -124,6 +124,38 @@
 		}
 	}
 	/*
+	 * ===== THE RULES OF THE LIST – read before changing anything here =====
+	 * Each of them was asked for by Jo and lost at least once in a rebuild. Each has a test that fails without it.
+	 *  1. Loading goes on in the background with 20 to 30 entries in hand, more with a slow server; the reader never comes to the end of what
+	 *     is loaded and never sees it stop. (AHEAD in js/collect/03-list-helpers.js; test list_ahead.js)
+	 *  2. While the list moves, nobody sets its place and no rows are taken out above: in Safari that ends the swing.
+	 *     Tidying waits until it rests. (winTrimSoon, winCalm; test list_ahead.js)
+	 *  3. The known entry is the cursor. Never count places: after deleting, or a change on the server, a counted
+	 *     place is wrong and entries are missing. (cursorOf, listAsk; test list_cursor.js)
+	 *  4. No end after the first 2 000 entries. (parameter near, st.partOf; tests list_follow.js, nc_list_far.js)
+	 *  5. The rows in sight stay where they are on the screen, whatever is loaded, dropped or refreshed.
+	 *     (winAnchor/winKeep, hold in searchRun; tests list_ahead.js, no_jumps.js)
+	 *  6. An entry never stands behind what stays over the list. (window.FundusRows; test list_edge.js)
+	 *  7. The open document keeps its page arrows and finds its card in any list that holds it, loaded or not.
+	 *     (listHolds, listGo; tests list_cursor.js, list_follow.js)
+	 *
+	 * Tried and dropped – do not go back to it:
+	 *  - Counting places (offset + rows loaded) for the next part: wrong after every deletion, 1 of 100 entries and more
+	 *    never showed (up to 1.3.3.12).
+	 *  - Asking twice, first where the cursor stands and then for what follows (nearShift, 1.3.3.11/12): slower, and what
+	 *    changed on the server between the two answers was lost.
+	 *  - Taking rows out right after a part has come in: fine in Chrome, stops the swing in Safari (1.3.3.13).
+	 *  - Measuring the look-ahead in screens: became 5 entries when the cards grew taller.
+	 *  - A fixed stock of 30: not enough on Jo's server, which takes seconds (his video of 25.12.2026).
+	 *  - Testing with short lists only: the first "back to the card" (1.3.3.10) did nothing in Jo's list of many thousand
+	 *    entries. New things here are tried with thousands of entries and in a real Nextcloud.
+	 * How Jo uses it: two columns on the Mac in Safari, a photo or PDF open for a long time while searching, clearing the
+	 * search and scrolling on; on the iPhone quick swipes through long lists. Both must stay smooth.
+	 *
+	 * All of it holds for one column, two columns and the list put aside – and everyone who needs an entry of the list
+	 * (viewer, keys, deleting, music) comes through listPart, listGo, rowOf and listDrop, never by an index of the rows.
+	 */
+	/*
 	 * More of the list, below (dir > 0) or above what is loaded – the one door for the list itself, the
 	 * viewer turning pages and ↑/↓ (1.3.3.3). Whoever asks while a part is on its way waits for that one.
 	 *
@@ -142,6 +174,11 @@
 		}
 		return listPart.run;
 	}
+	/**
+	 * How many entries a part below brings. Finding the place costs the server far more than some entries more or less,
+	 * so a slow one is asked seldom and for many (1.3.3.14): on Jo's server 30 at a time took up to 3.5 s each.
+	 */
+	const partSize = () => ((st.partMs || 0) > 700 ? 100 : 60);
 	/** An entry as the cursor: { how: key } and its number, by which the server finds it in any depth. how: after, before, at. */
 	function cursorOf(how, h) {
 		return h ? { [how]: entryKey(h), near: h.type !== 'album' && h.fileId ? String(h.fileId) : '' } : {};
@@ -245,7 +282,7 @@
 		if (append) {
 			// the entry at the edge of what is loaded is the cursor (its place only for a server that lost it)
 			const e = live[top ? 0 : live.length - 1];
-			ask = { ...cursorOf(top ? 'before' : 'after', e), offset: top ? Math.max(0, st.base - WIN_PART) : Math.max(0, st.offset), limit: top ? (st.base > 0 ? Math.min(WIN_PART, st.base) : WIN_PART) : st.limit };
+			ask = { ...cursorOf(top ? 'before' : 'after', e), offset: top ? Math.max(0, st.base - WIN_PART) : Math.max(0, st.offset), limit: top ? (st.base > 0 ? Math.min(WIN_PART, st.base) : WIN_PART) : partSize() };
 		} else {
 			st.startAt = 0;
 			const a = winAnchor($('fa-results'));
@@ -304,6 +341,7 @@
 		}
 		let data;
 		const tm = {};
+		const t0 = performance.now();
 		try {
 			data = await listAsk(qs, ask, ctrl ? ctrl.signal : undefined, tm);
 			// the cursor is gone on the server (just deleted): the entry before it, else its place
@@ -352,6 +390,14 @@
 		}
 		if (!append && st.abl) {
 			await st.abl.ready();   // a binder's tabs and its documents together (1.3.2.3)
+		}
+		if (append) {
+			// how long a part takes here and now: rises at once, falls slowly (one quick answer proves nothing)
+			const ms = performance.now() - t0;
+			st.partMs = Math.max(ms, (st.partMs || 0) * 0.7 + ms * 0.3);
+		}
+		if (top) {
+			await winCalm();   // rows put in above move the place: not in the middle of a swing (rule 2)
 		}
 		if (seq !== st.seq) {
 			return;   // a newer search is under way
@@ -678,7 +724,7 @@
 			st.base = data.offset + data.hits.length - st.hitList.length;
 		}
 		st.offset = st.base + st.hitList.length;
-		winTrim(top);
+		winTrimSoon();
 		if (!$('fa-viewer').hidden) {
 			imgNavFresh();   // the viewer open meanwhile: its arrows and "3 of 17" know the new part
 		}
@@ -705,12 +751,12 @@
 	}
 
 	/*
-	 * The list as a sliding window (1.1.1.6, Jo): never more than WIN rows. A part loaded below drops
+	 * The list as a sliding window (1.1.1.6, Jo): about WIN rows. At rest a list grown longer drops
 	 * as many rows far above (and the other way round); the rows in sight stay where they are on the
 	 * screen. A jump (A–Z bar, Back) loads the window around its row only, not the list up to it.
 	 */
-	const WIN = 150;
-	const WIN_PART = 50;
+	const WIN = 150;       // rows kept at rest, more of them while scrolling
+	const WIN_PART = 50;   // entries asked for at once above
 	function winAnchor(ul) {
 		const line = window.FundusRows.top();
 		for (const li of ul.children) {
@@ -729,47 +775,75 @@
 			}
 		}
 	}
-	function winTrim(top) {
+	/*
+	 * The list in motion is left alone (rule 2; 1.3.3.14, Jo: it visibly stopped for loading): setting its place takes the
+	 * swing out of it in Safari (Chrome keeps the place by itself, so the fault does not show there). Rows far away go, and
+	 * a part above comes in, when it has come to rest – that part earlier only when the reader gets close to it.
+	 * Up to 1.3.3.12 the list was not tidied at all while a document was open beside it, so nobody noticed; 1.3.3.13 began
+	 * to tidy it then too, right after each part that came in. Do not call winTrim directly after loading again.
+	 */
+	const winMove = { at: 0, touch: false, t: 0 };
+	const winRest = () => !winMove.touch && performance.now() - winMove.at > 180;
+	function winWatch() {
+		listBox().addEventListener('scroll', () => {
+			winMove.at = performance.now();
+			winTrimSoon();
+		}, { passive: true });
+		['touchstart', 'touchend', 'touchcancel'].forEach((n) => document.addEventListener(n, (e) => {
+			winMove.touch = e.touches.length > 0;
+			winMove.at = performance.now();
+		}, { passive: true }));
+	}
+	function winTrimSoon() {
+		clearTimeout(winMove.t);
+		if ($('fa-results').children.length > WIN) {
+			winMove.t = setTimeout(() => (winRest() ? winTrim() : winTrimSoon()), 400);
+		}
+	}
+	/** Until the list rests, or the reader is nearly at its upper edge. */
+	async function winCalm() {
+		const ul = $('fa-results');
+		while (ul.offsetParent !== null && !winRest() && ul.getBoundingClientRect().top < window.FundusRows.top() - listView() * 1.2) {
+			await new Promise((ok) => setTimeout(ok, 60));
+		}
+	}
+	// Rows kept on either side of what is in sight. Must stay well above what is loaded ahead (listCtl.aheadRows, js/collect/
+	// 03-list-helpers.js), else what is dropped here is loaded again at once, for ever.
+	const winNear = () => Math.max(60, (listCtl ? listCtl.aheadRows() : 0) + 30);
+	function winTrim() {
 		const ul = $('fa-results');
 		let n = ul.children.length - WIN;
-		if (n <= 0 || st.hitList.length !== ul.children.length) {
+		if (n <= 0 || ul.offsetParent === null || st.hitList.length !== ul.children.length) {
 			return;
 		}
-		// what the viewer shows stays in the list, with some rows on either side: it turns on from there (1.3.3.3)
-		const at = viewer.hit && !$('fa-viewer').hidden ? imgIndex(st.hitList, viewer.hit) : -1;
-		// – unless the list was scrolled far away from it: then it is found again by itself (listGo, 1.3.3.13)
-		if (at >= 0 && ul.children.length < 2 * WIN) {
-			n = Math.min(n, Math.max(0, (top ? st.hitList.length - 1 - at : at) - 10));
-			if (n <= 0) {
-				return;
-			}
-		}
-		if (top) {
-			// a part came in above: rows at the end go (far below the screen)
-			for (let k = 0; k < n; k++) {
-				ul.lastElementChild.remove();
-			}
-			st.hitList.length -= n;
-			st.offset -= n;
-			st.end[1] = false;
-			return;
-		}
-		// a part came in below: rows at the start go – only those well above the screen
-		const keepFrom = -window.innerHeight;
-		while (n > 0 && ul.children[n - 1].getBoundingClientRect().bottom > keepFrom) {
-			n--;
-		}
-		if (n <= 0) {
+		if (listPart.run) {
+			// a part is on its way: it joins on to the entry now at the edge. Dropping that one leaves a gap in the list
+			// (found while building 1.3.3.14: "398 entries, one hole" on scrolling up)
+			winTrimSoon();
 			return;
 		}
 		const a = winAnchor(ul);
-		for (let k = 0; k < n; k++) {
+		const at = a ? [...ul.children].indexOf(a.li) : 0;
+		// what the viewer shows may go too: it is found again by itself (listGo, 1.3.3.13)
+		const below = Math.max(0, Math.min(n, ul.children.length - at - 10 - winNear()));
+		const above = Math.max(0, Math.min(n - below, at - winNear()));
+		for (let k = 0; k < below; k++) {
+			ul.lastElementChild.remove();
+		}
+		if (below) {
+			st.hitList.length -= below;
+			st.offset -= below;
+			st.end[1] = false;
+		}
+		for (let k = 0; k < above; k++) {
 			ul.firstElementChild.remove();
 		}
-		winKeep(a);
-		st.hitList.splice(0, n);
-		st.base += n;
-		st.end[-1] = false;
+		if (above) {
+			winKeep(a);
+			st.hitList.splice(0, above);
+			st.base += above;
+			st.end[-1] = false;
+		}
 	}
 	/** The window around entry idx of the whole list (a letter of the A–Z bar, its start, its end), that entry dy from the top. */
 	async function winAt(idx, dy) {
