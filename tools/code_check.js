@@ -242,6 +242,15 @@ function check() {
 				});
 			}
 		}
+		// what stays over the list is known to FundusRows only (1.3.3.12): nobody else measures the head to place a row
+		for (const { f } of scanned) {
+			f.text.split('\n').forEach((raw, k, a) => {
+				if (/(\.fa-head|\.fundus-head)['"]\)/.test(raw) && /getBoundingClientRect\(\)\.bottom/.test(a.slice(k, k + 6).join(' '))
+					&& !/edge: not a row/.test(a.slice(Math.max(0, k - 3), k + 1).join(' '))) {
+					add(f.name, k + 1, 'edge', raw.trim().slice(0, 80), 'the list\'s upper edge worked out by itself (use FundusRows.top/show)');
+				}
+			});
+		}
 		const code = all;
 		for (const [name, p] of decl) {
 			const uses = (code.match(new RegExp('(^|[^\\w$.])' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.12 — 2026-12-25
+### Fixed
+- An entry the list scrolls to no longer stands behind the line with the filters and the filing: after a click in the document, with the arrow keys, turning pages in the viewer and going back, in the app and on the Fundus page.
+
 ## 1.3.3.11 — 2026-12-25
 ### Changed
 - Long lists no longer end after the first 2,000 entries: the list, and turning pages in the viewer, go on from the last entry shown.

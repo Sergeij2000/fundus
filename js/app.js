@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.11';
+	const VERSION = '1.3.3.12';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1269,9 +1269,8 @@
 		if (over || (!append && !quiet && f.q === '' && st.shownQ && afield() && !album() && st.shownKey !== lastKey() && from === 0)) {
 			const a = winAnchor($('fa-results'));
 			const h = a ? st.hitList[[...$('fa-results').children].indexOf(a.li)] : null;
-			const head = document.querySelector('.fa-head');
 			if (h) {
-				keep = { key: entryKey(h), id: over ? h.fileId : 0, dy: a.top - (head ? head.getBoundingClientRect().bottom : 0) };
+				keep = { key: entryKey(h), id: over ? h.fileId : 0, dy: a.top - window.FundusRows.top() };
 			}
 		}
 		const seq = ++st.seq;
@@ -1706,8 +1705,7 @@
 	const WIN = 150;
 	const WIN_PART = 50;
 	function winAnchor(ul) {
-		const head = document.querySelector('.fa-head');
-		const line = head ? head.getBoundingClientRect().bottom : 0;
+		const line = window.FundusRows.top();
 		for (const li of ul.children) {
 			const r = li.getBoundingClientRect();
 			if (r.bottom > line) {
@@ -3018,8 +3016,7 @@
 			return listMax() > 8 || st.offset < st.total || st.base > 0;
 		};
 		const pageSize = () => {
-			const head = document.querySelector('.fa-head');
-			return Math.max(120, listView() - (head ? head.offsetHeight : 0) - 60);
+			return Math.max(120, window.FundusRows.bottom() - window.FundusRows.top() - 60);   // what shows of the list
 		};
 		const lpager = window.FundusPager({
 			up: lbtn,
@@ -3422,7 +3419,7 @@
 			}
 			requestAnimationFrame(() => {
 				if (follow.isConnected) {
-					window.FundusRows.show(follow, document.querySelector('.fa-head'), false, true, $('fa-mini'));
+					window.FundusRows.show(follow, false, true);
 				}
 			});
 		}
@@ -4212,10 +4209,9 @@
 		}
 		return true;
 	}
-	/** The first row in sight below the head: its place in the list and its distance from the head. */
+	/** The first row in sight: its place in the list and its distance from where rows begin to be seen. */
 	function listPos() {
-		const head = document.querySelector('.fa-head');
-		const top = head ? head.getBoundingClientRect().bottom : 0;
+		const top = window.FundusRows.top();
 		const rows = $('fa-results').children;
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i].getBoundingClientRect();
@@ -4225,7 +4221,7 @@
 		}
 		return null;
 	}
-	/** Row idx brought to dy below the head. */
+	/** Row idx brought to dy below all that stays at the top of the list. */
 	function scrollRow(idx, dy) {
 		const li = $('fa-results').children[idx];
 		if (!li) {
@@ -4234,8 +4230,7 @@
 		if (listCtl) {
 			listCtl.unpark(li);
 		}
-		const head = document.querySelector('.fa-head');
-		const top = head ? head.getBoundingClientRect().bottom : 0;
+		const top = window.FundusRows.top();
 		listTo(listY() + li.getBoundingClientRect().top - top - dy);
 	}
 
@@ -4401,7 +4396,7 @@
 		}
 		markLast(li.dataset.path);
 		if (bring) {
-			window.FundusRows.show(li, document.querySelector('.fa-head'), false, !!follow, $('fa-mini'));   // the next title: gliding; above the music bar
+			window.FundusRows.show(li, false, !!follow);   // the next title: gliding; above the music bar
 		}
 	}
 
@@ -4472,7 +4467,7 @@
 		}
 		const a = document.activeElement;
 		markLast(li.dataset.path);
-		window.FundusRows.show(li, document.querySelector('.fa-head'), li === $('fa-results').firstElementChild && st.base === 0, false, $('fa-mini'));
+		window.FundusRows.show(li, li === $('fa-results').firstElementChild && st.base === 0);
 		if (a && a.closest && a.closest('#fa-results')) {
 			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
 		}
@@ -7265,6 +7260,7 @@
 	// (1.1.8.7, Jo: choice A) – the head stays bright, the gear and the filter button show their gold
 	// on-state and work as ever (a second tap closes).
 	const LIST_SHEETS = ['fa-acct', 'fa-filter', 'fa-folders'];
+	// edge: not a row – a sheet's shade, over the line below the head too
 	function shadeTop(id) {
 		const head = document.querySelector('.fa-head');
 		if (LIST_SHEETS.includes(id) && head && !$('fa-main').hidden) {

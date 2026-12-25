@@ -217,11 +217,9 @@
 		};
 		const sc = () => scroller() || document.scrollingElement || document.documentElement;
 		const glide = (dy) => window.FundusGlideBy(scroller(), dy);
-		const head = () => root.querySelector('.fundus-head');
 		const more = () => state.offset < state.total && !state.failed;
 		const pageSize = () => {
-			const h = head();
-			return Math.max(120, window.innerHeight - (h ? h.getBoundingClientRect().bottom : 0) - 60);
+			return Math.max(120, window.FundusRows.bottom() - window.FundusRows.top() - 60);
 		};
 		const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const lpager = window.FundusPager({
@@ -272,7 +270,7 @@
 		// over the list's top right corner, below the search bar (which stays on top)
 		const place = () => {
 			const r = el.results.getBoundingClientRect();
-			const h = head();
+			const h = root.querySelector('.fundus-head');   // edge: not a row – the arrows' own place
 			const top = Math.max(h ? h.getBoundingClientRect().bottom : 0, r.top) + 12;
 			lpager.place(Math.round(r.right - 44) + 'px', Math.round(top));   // flush with the rows' right edge (1.2.4.33)
 		};

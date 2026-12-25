@@ -375,7 +375,7 @@
 			listCtl.unpark(li);
 		}
 		markLast(li.dataset.path);
-		window.FundusRows.show(li, document.querySelector('#fundus .fundus-head'), li === rows[0]);
+		window.FundusRows.show(li, li === rows[0]);
 		if (inList) {
 			// the focus goes along, so Enter opens the marked row
 			li.querySelector('.fundus-hit-link').focus({ preventScroll: true });

@@ -1042,6 +1042,7 @@
 	// (1.1.8.7, Jo: choice A) – the head stays bright, the gear and the filter button show their gold
 	// on-state and work as ever (a second tap closes).
 	const LIST_SHEETS = ['fa-acct', 'fa-filter', 'fa-folders'];
+	// edge: not a row – a sheet's shade, over the line below the head too
 	function shadeTop(id) {
 		const head = document.querySelector('.fa-head');
 		if (LIST_SHEETS.includes(id) && head && !$('fa-main').hidden) {

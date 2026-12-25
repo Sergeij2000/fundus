@@ -66,7 +66,7 @@
 		}
 		const a = document.activeElement;
 		markLast(li.dataset.path);
-		window.FundusRows.show(li, document.querySelector('.fa-head'), li === $('fa-results').firstElementChild && st.base === 0, false, $('fa-mini'));
+		window.FundusRows.show(li, li === $('fa-results').firstElementChild && st.base === 0);
 		if (a && a.closest && a.closest('#fa-results')) {
 			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
 		}

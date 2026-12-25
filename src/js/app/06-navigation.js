@@ -753,10 +753,9 @@
 		}
 		return true;
 	}
-	/** The first row in sight below the head: its place in the list and its distance from the head. */
+	/** The first row in sight: its place in the list and its distance from where rows begin to be seen. */
 	function listPos() {
-		const head = document.querySelector('.fa-head');
-		const top = head ? head.getBoundingClientRect().bottom : 0;
+		const top = window.FundusRows.top();
 		const rows = $('fa-results').children;
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i].getBoundingClientRect();
@@ -766,7 +765,7 @@
 		}
 		return null;
 	}
-	/** Row idx brought to dy below the head. */
+	/** Row idx brought to dy below all that stays at the top of the list. */
 	function scrollRow(idx, dy) {
 		const li = $('fa-results').children[idx];
 		if (!li) {
@@ -775,8 +774,7 @@
 		if (listCtl) {
 			listCtl.unpark(li);
 		}
-		const head = document.querySelector('.fa-head');
-		const top = head ? head.getBoundingClientRect().bottom : 0;
+		const top = window.FundusRows.top();
 		listTo(listY() + li.getBoundingClientRect().top - top - dy);
 	}
 
@@ -942,7 +940,7 @@
 		}
 		markLast(li.dataset.path);
 		if (bring) {
-			window.FundusRows.show(li, document.querySelector('.fa-head'), false, !!follow, $('fa-mini'));   // the next title: gliding; above the music bar
+			window.FundusRows.show(li, false, !!follow);   // the next title: gliding; above the music bar
 		}
 	}
 

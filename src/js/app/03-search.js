@@ -244,9 +244,8 @@
 		if (over || (!append && !quiet && f.q === '' && st.shownQ && afield() && !album() && st.shownKey !== lastKey() && from === 0)) {
 			const a = winAnchor($('fa-results'));
 			const h = a ? st.hitList[[...$('fa-results').children].indexOf(a.li)] : null;
-			const head = document.querySelector('.fa-head');
 			if (h) {
-				keep = { key: entryKey(h), id: over ? h.fileId : 0, dy: a.top - (head ? head.getBoundingClientRect().bottom : 0) };
+				keep = { key: entryKey(h), id: over ? h.fileId : 0, dy: a.top - window.FundusRows.top() };
 			}
 		}
 		const seq = ++st.seq;
@@ -681,8 +680,7 @@
 	const WIN = 150;
 	const WIN_PART = 50;
 	function winAnchor(ul) {
-		const head = document.querySelector('.fa-head');
-		const line = head ? head.getBoundingClientRect().bottom : 0;
+		const line = window.FundusRows.top();
 		for (const li of ul.children) {
 			const r = li.getBoundingClientRect();
 			if (r.bottom > line) {

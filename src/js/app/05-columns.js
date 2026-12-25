@@ -650,8 +650,7 @@
 			return listMax() > 8 || st.offset < st.total || st.base > 0;
 		};
 		const pageSize = () => {
-			const head = document.querySelector('.fa-head');
-			return Math.max(120, listView() - (head ? head.offsetHeight : 0) - 60);
+			return Math.max(120, window.FundusRows.bottom() - window.FundusRows.top() - 60);   // what shows of the list
 		};
 		const lpager = window.FundusPager({
 			up: lbtn,
@@ -1054,7 +1053,7 @@
 			}
 			requestAnimationFrame(() => {
 				if (follow.isConnected) {
-					window.FundusRows.show(follow, document.querySelector('.fa-head'), false, true, $('fa-mini'));
+					window.FundusRows.show(follow, false, true);
 				}
 			});
 		}

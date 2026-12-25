@@ -548,7 +548,11 @@
 	 * the arrow keys move the marker along the list. scrollIntoView knew nothing of the head that stays
 	 * at the top (search field, title bar): the row it showed sat under it. Here the visible part starts
 	 * below that head; the first row scrolls the list to its very top (count, chips and progress show).
-	 * head: the element that stays at the top of the scrolling area.
+	 *
+	 * What lies over the list is known HERE only (1.3.3.12, Jo: a card slid behind the filter and filing line – every
+	 * way to a row had worked out "the top" by itself and knew the head alone): above, the head and the line that
+	 * stays below it; below, the music bar or the page's foot. Something new that stays over the list goes in here –
+	 * never into a caller (tools/code_check.js, kind "edge", reports those).
 	 */
 	window.FundusRows = (function () {
 		function scroller(el) {
@@ -560,7 +564,21 @@
 			}
 			return document.scrollingElement || document.documentElement;
 		}
-		function show(li, head, first, smooth, foot) {
+		const seen = (q) => [...document.querySelectorAll(q)].filter((el) => !el.hidden && el.offsetHeight > 0);
+		const HEAD = '.fa-main:not([hidden]) .fa-head, #fundus .fundus-head';
+		const LINE = '.fa-main:not([hidden]) .fa-chips-stick, #fundus .fx-count-stick';
+		const FOOT = '.fa-mini, #fundus .fundus-foot';
+		/** Where rows begin to be seen, on the screen: below all that stays at the top. */
+		function top() {
+			const head = seen(HEAD).reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
+			// its height, not its place: at the list's start the line may still stand further down
+			return seen(LINE).reduce((m, el) => m + el.offsetHeight, head);
+		}
+		/** … and where they end. */
+		function bottom() {
+			return seen(FOOT).reduce((m, el) => Math.min(m, el.getBoundingClientRect().top), window.innerHeight);
+		}
+		function show(li, first, smooth) {
 			const sc = scroller(li);
 			const win = sc === document.scrollingElement || sc === document.documentElement;
 			if (first) {
@@ -568,18 +586,14 @@
 				return;
 			}
 			const gap = 8;
-			const top = Math.max(win ? 0 : sc.getBoundingClientRect().top, head ? head.getBoundingClientRect().bottom : 0) + gap;
-			let bottom = (win ? window.innerHeight : sc.getBoundingClientRect().bottom) - gap;
-			// something lying over the foot of the list (the music bar, 1.1.1.68): the row stops above it
-			if (foot && !foot.hidden && foot.offsetHeight) {
-				bottom = Math.min(bottom, foot.getBoundingClientRect().top - gap);
-			}
+			const from = Math.max(win ? 0 : sc.getBoundingClientRect().top, top()) + gap;
+			const till = Math.min(win ? window.innerHeight : sc.getBoundingClientRect().bottom, bottom()) - gap;
 			const r = li.getBoundingClientRect();
 			let to = null;
-			if (r.top < top) {
-				to = sc.scrollTop - (top - r.top);
-			} else if (r.bottom > bottom) {
-				to = sc.scrollTop + Math.min(r.bottom - bottom, r.top - top);   // a row taller than the view: its top
+			if (r.top < from) {
+				to = sc.scrollTop - (from - r.top);
+			} else if (r.bottom > till) {
+				to = sc.scrollTop + Math.min(r.bottom - till, r.top - from);   // a row taller than the view: its top
 			}
 			if (to !== null) {
 				// smooth (1.1.1.65, Jo: the music moving on to the next title in the list glides there)
@@ -590,7 +604,7 @@
 				}
 			}
 		}
-		return { show };
+		return { show, top, bottom };
 	}());
 
 	/*
