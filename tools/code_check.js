@@ -253,7 +253,7 @@ function check() {
 		}
 		const code = all;
 		for (const [name, p] of decl) {
-			const uses = (code.match(new RegExp('(^|[^\\w$.])' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
+			const uses = (code.match(new RegExp('(^|[^\\w$.]|\\.\\.\\.)' + name.replace(/\$/g, '\\$') + '(?![\\w$])', 'g')) || []).length;
 			if (uses < 2) {
 				add(p.file, p.line, 'unused', name, '"' + name + '" is never used in js/' + out + '.js');
 			}

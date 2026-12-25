@@ -57,7 +57,7 @@
 		const cur = entryLast();
 		const all = entryList(true);
 		const t = cur ? entryNear(cur, dir, { any: true }) || await entryFind(cur, dir, { any: true }) : all[dir > 0 ? 0 : all.length - 1];
-		const li = t ? $('fa-results').children[st.hitList.indexOf(t)] : null;
+		const li = rowOf(t);
 		if (!li || !li.dataset.path || !$('fa-viewer').hidden) {
 			return;
 		}
@@ -66,7 +66,7 @@
 		}
 		const a = document.activeElement;
 		markLast(li.dataset.path);
-		window.FundusRows.show(li, li === $('fa-results').firstElementChild && st.base === 0);
+		window.FundusRows.show(li, li === $('fa-results').firstElementChild && !partLeft(-1));
 		if (a && a.closest && a.closest('#fa-results')) {
 			li.querySelector('.fa-hit').focus({ preventScroll: true });   // Enter opens the marked row
 		}

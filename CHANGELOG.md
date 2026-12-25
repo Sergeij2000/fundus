@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.13 — 2026-12-25
+- The list goes on from the last known entry instead of from a counted place, in the list and in the viewer: after deleting entries, or when files changed on the server, no entries are missing any more
+- Two columns: after the search has changed, the page arrows and ← → stay with the open document and turn on in the new list
+- Deleting the last entry loaded shows the next one instead of the one before
+- Back returns to the entry it was left at, also when entries were added or removed meanwhile
+
 ## 1.3.3.12 — 2026-12-25
 ### Fixed
 - An entry the list scrolls to no longer stands behind the line with the filters and the filing: after a click in the document, with the arrow keys, turning pages in the viewer and going back, in the app and on the Fundus page.

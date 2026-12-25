@@ -25,7 +25,6 @@
 		if (!readOut.size) {
 			return;
 		}
-		let gone = 0;
 		[...readOut].forEach((id) => {
 			if (id === keepId) {
 				return;
@@ -34,21 +33,15 @@
 			if (!unreadMails()) {
 				return;
 			}
-			const i = st.hitList.findIndex((x) => Number(x.fileId) === id);
-			if (i < 0) {
-				return;
-			}
-			const li = $('fa-results').children[i];
+			const h = st.hitList.find((x) => Number(x.fileId) === id);
+			const li = rowOf(h);
 			if (li) {
 				li.remove();
 			}
-			st.hitList.splice(i, 1);
-			st.total = Math.max(0, st.total - 1);
-			gone++;
+			if (h) {
+				listDrop(h);
+			}
 		});
-		if (gone) {
-			renderChips();   // the count above the list
-		}
 	}
 
 	/** POST with a JSON body (same sign-in handling as api()). */

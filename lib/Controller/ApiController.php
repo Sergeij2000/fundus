@@ -83,7 +83,7 @@ class ApiController extends Controller {
 	#[NoAdminRequired]
 	public function search(string $q = '', string $type = '', string $folder = '', string $tag = '',
 		string $from = '', string $to = '', string $sort = 'score', int $offset = 0, int $limit = 30, string $children = '', string $afield = '', string $album = '', string $at = '',
-		string $fav = '', string $binder = '', string $loose = '', int $near = 0): JSONResponse {
+		string $fav = '', string $binder = '', string $loose = '', int $near = 0, string $after = '', string $before = '', int $lead = 20): JSONResponse {
 		$uid = $this->uid();
 		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
@@ -92,7 +92,7 @@ class ApiController extends Controller {
 			$t0 = microtime(true);
 			// binder, loose: the browsing view of the filing (1.2.7.12)
 			$r = new JSONResponse($this->search->search($uid, compact('q', 'type', 'folder', 'tag', 'from', 'to', 'sort', 'offset', 'limit', 'children', 'afield', 'album', 'at', 'fav',
-				'binder', 'loose', 'near')));
+				'binder', 'loose', 'near', 'after', 'before', 'lead')));
 			// time spent on the server (the app shows it when its hit count is tapped)
 			$st = ['search;dur=' . round((microtime(true) - $t0) * 1000)];
 			// Counts and sizes (n_…, kb_…) are taken before the access check – they would tell

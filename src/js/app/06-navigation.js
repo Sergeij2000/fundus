@@ -719,7 +719,7 @@
 		}
 		return {
 			key: lastKey(), rows: [...$('fa-results').children], hitList: st.hitList.slice(), base: st.base, offset: st.offset,
-			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs, near: st.near, partOf: st.partOf, nearEnd: st.nearEnd,
+			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs, partOf: st.partOf, end: { ...st.end },
 		};
 	}
 	function listUnsnap(sn) {
@@ -734,7 +734,7 @@
 		setSearching(false);
 		Object.assign(st, {
 			hitList: sn.hitList, base: sn.base, offset: sn.offset, total: sn.total, more: sn.more, marks: sn.marks,
-			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, near: sn.near || 0, partOf: sn.partOf || 0, nearEnd: sn.nearEnd || {}, shownKey: sn.key, failed: false, shownQ: f.q,
+			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, partOf: sn.partOf || 0, end: sn.end || {}, sig0: st.sig0 + 1, shownKey: sn.key, failed: false, shownQ: f.q,
 		});
 		$('fa-results').replaceChildren(...sn.rows);
 		listMove();
@@ -760,14 +760,14 @@
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i].getBoundingClientRect();
 			if (r.bottom > top + 1) {
-				return { idx: st.base + i, dy: r.top - top, near: st.near || 0 };
+				const h = rows[i].fxHit;   // the entry itself: after deleting or a change on the server its place is another (1.3.3.13)
+				return { idx: st.base + i, dy: r.top - top, h: h ? { type: h.type, fileId: h.fileId, path: h.path, album: h.album && { key: h.album.key } } : null };
 			}
 		}
 		return null;
 	}
-	/** Row idx brought to dy below all that stays at the top of the list. */
-	function scrollRow(idx, dy) {
-		const li = $('fa-results').children[idx];
+	/** A row brought to dy below all that stays at the top of the list. */
+	function scrollRow(li, dy) {
 		if (!li) {
 			return;
 		}
@@ -871,7 +871,7 @@
 		if (listUnsnap(sn)) {
 			// the list as it was, at once; then at its place
 			if (pos) {
-				scrollRow(pos.idx - st.base, pos.dy);
+				scrollRow(rowOf(pos.h) || rowOf(st.hitList[pos.idx - st.base]), pos.dy);
 			} else {
 				listTo(0);
 			}
@@ -882,11 +882,8 @@
 		}
 		listLeave('back');   // not kept (e.g. after a restart): the list goes out while the one before loads
 		try {
-			if (!pos || (pos.idx === 0 && !pos.near)) {
-				await search(false);
-			} else {
-				await winAt(pos.idx, pos.dy, pos.near || 0);   // back at the place it was left: the window around it
-			}
+			st.holdAt = pos && (pos.idx > 0 || pos.dy < -2) ? pos : null;   // back at the entry it was left at: the window around it
+			await search(false);
 		} finally {
 			listLeaveEnd();
 		}

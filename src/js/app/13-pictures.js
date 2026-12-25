@@ -42,7 +42,7 @@
 			t = entryList().find((x) => sameHit(x, opts.to)) || null;   // shuffle: this title
 		} else {
 			t = entryNear(h, dir, how);
-			if (!t && partLeft(dir) && entryList().some((x) => sameHit(x, h))) {
+			if (!t && (entryList().some((x) => sameHit(x, h)) ? partLeft(dir) : listHolds(h) !== false)) {
 				// the end of what is loaded: the next part of the list first (1.3.3.3)
 				entryGo.busy = true;
 				const cnt = $('fa-viewer-count');

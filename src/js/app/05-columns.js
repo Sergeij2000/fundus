@@ -647,7 +647,7 @@
 			if (!ul || !ul.firstElementChild || ul.firstElementChild.classList.contains('fa-empty')) {
 				return false;
 			}
-			return listMax() > 8 || st.offset < st.total || st.base > 0;
+			return listMax() > 8 || partLeft(1) || partLeft(-1);
 		};
 		const pageSize = () => {
 			return Math.max(120, window.FundusRows.bottom() - window.FundusRows.top() - 60);   // what shows of the list
@@ -668,14 +668,14 @@
 			end: async (dir) => {
 				const run = Math.round(listView() * 1.5);
 				if (dir < 0) {
-					if (st.base > 0 || st.near) {
-						await winAt(0, 0, 0);
+					if (partLeft(-1)) {
+						await winAt(0, 0);
 						listTo(Math.min(run, listMax()));
 					}
 					window.FundusGlideBy(listBox(), -listY(), { steps: true });   // the list: frame by frame, as paging
 					return;
 				}
-				if (st.offset < st.total) {
+				if (!st.partOf && st.offset < st.total) {
 					await winAt(Math.max(0, st.total - 1), 0);
 					listTo(Math.max(0, listMax() - run));
 				}
@@ -908,8 +908,7 @@
 	}
 	/** The hit shown in a row of the list. */
 	function hitOfRow(li) {
-		const i = [...$('fa-results').children].indexOf(li);
-		return i >= 0 ? st.hitList[i] || null : null;
+		return (li && li.fxHit) || null;
 	}
 	/** The line between the columns: drag it; double tap / double click: as at first; to the edge: the list aside. */
 	function splitBarSetup() {
@@ -1060,8 +1059,8 @@
 		// near the end of what is loaded, the next part comes ahead of time: the list behind the viewer (one
 		// column, the viewer large) does not scroll and would not load by itself (1.3.3.3)
 		if (follow) {
-			const at = [...$('fa-results').children].indexOf(follow);
-			const dir = at >= $('fa-results').children.length - 8 ? 1 : (at < 8 ? -1 : 0);
+			const at = st.hitList.findIndex((x) => follow.fxHit && entryIs(x, follow.fxHit));
+			const dir = at >= st.hitList.length - 8 ? 1 : (at < 8 ? -1 : 0);
 			if (dir && partLeft(dir)) {
 				listPart(dir);
 			} else if (at < 8 && partLeft(-1)) {

@@ -426,8 +426,7 @@
 	 * that reported success while the mail stayed in its folder.
 	 */
 	function readHold(id, on) {
-		const i = st.hitList.findIndex((x) => Number(x.fileId) === Number(id));
-		const li = i >= 0 ? $('fa-results').children[i] : null;
+		const li = rowOf(st.hitList.find((x) => Number(x.fileId) === Number(id)));
 		if (li) {
 			li.classList.toggle('fx-swipe-held', on);
 		}
@@ -474,8 +473,7 @@
 		if (unreadMails()) {
 			readOut.add(Number(id));   // leaves the list of unread mails once it is no longer shown
 			// till then its card turns grey (1.1.8.25, Jo)
-			const i = st.hitList.findIndex((x) => Number(x.fileId) === Number(id));
-			const li = i >= 0 ? $('fa-results').children[i] : null;
+			const li = rowOf(st.hitList.find((x) => Number(x.fileId) === Number(id)));
 			if (li) {
 				li.classList.add('fa-readout');
 			}

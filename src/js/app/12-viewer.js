@@ -727,9 +727,15 @@
 		const rest = dir > 0 ? list.slice(i + 1) : list.slice(0, i).reverse();
 		return rest.find(opts.ok ? opts.ok(list) : () => true) || null;
 	}
-	/** The same, loading on until there is one – at most ten parts of the list at a time. */
+	/**
+	 * The same, loading on until there is one – at most ten parts of the list at a time. The list is another one
+	 * meanwhile (search changed) and holds this entry further down than loaded: it goes there first (1.3.3.13).
+	 */
 	async function entryFind(h, dir, opts = {}) {
 		let still = 0;
+		if (!entryList(opts.any).some((x) => entryIs(x, h)) && !(await listGo(h, 8))) {
+			return null;
+		}
 		for (let n = 0; ; n++) {
 			const t = entryNear(h, dir, opts);
 			if (t || n >= 10 || !partLeft(dir) || !entryList(opts.any).some((x) => entryIs(x, h))) {
@@ -806,21 +812,13 @@
 			return;
 		}
 		const ask = st.shownKey + '|' + st.total + '|' + h.path;
-		if (!h.fileId || (!partLeft(1) && !partLeft(-1) && !st.more) || listFollow.none === ask || listFollow.run === ask) {
+		if (listHolds(h) === false || listFollow.run === ask) {
 			return;   // all loaded, or asked already: not in this list
 		}
 		listFollow.run = ask;
-		const seq = st.seq;
 		try {
-			const d = await listAround(h);
-			const i = d.hits.findIndex((x) => entryIs(x, h));
-			if (i < 0) {
-				listFollow.none = ask;
-			} else if (seq === st.seq && viewer.hit === h && listInView()) {
-				await winAt(d.offset + i, 8, d.near || 0);
-				if (viewer.hit === h && entryList(true).some((x) => entryIs(x, h))) {
-					markLast(h.path);
-				}
+			if (await listGo(h, 8) && viewer.hit === h) {
+				markLast(h.path);
 			}
 		} catch (e) {
 			// no answer: the list stays, the next click asks again
@@ -973,12 +971,12 @@
 				x.remove();   // from the file before, in the other place
 			}
 		});
-		if (i < 0 || !entryMany()) {
+		if (i < 0 ? !listHolds(h) : !entryMany()) {
 			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
 			cnt.hidden = true;
 			return;
 		}
-		cnt.textContent = imgCount(list, i);
+		cnt.textContent = i < 0 ? '' : imgCount(list, i);
 		cnt.hidden = cnt.textContent === '';
 		const arrow = (dir) => {
 			const b = document.createElement('button');
@@ -996,7 +994,7 @@
 		};
 		[[-1, i > 0], [1, i < list.length - 1]].forEach(([dir, near]) => {
 			const has = box.querySelector(':scope > .fa-imgnav-' + (dir < 0 ? 'prev' : 'next'));
-			if (!near && !partLeft(dir)) {
+			if (!near && !partLeft(dir) && i >= 0) {
 				if (has) {
 					has.remove();
 				}
@@ -1005,7 +1003,7 @@
 			}
 		});
 		// load ahead, so paging shows the image at once (kept: see imgGet)
-		imgKeep([list[i - 1], h, list[i + 1]]);   // as up to 1.0.4.40: the one before and the one after
+		imgKeep([i > 0 ? list[i - 1] : null, h, i < 0 ? null : list[i + 1]]);   // as up to 1.0.4.40: the one before and the one after
 	}
 	/*
 	 * The pictures loaded ahead are kept as elements (1.0.4.47). A loose new Image() could be

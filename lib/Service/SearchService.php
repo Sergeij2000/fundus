@@ -293,12 +293,14 @@ class SearchService {
 		// list, cut off after its first entries, does not reach it, it is the part around it instead ($around: so)
 		$near = max(0, (int)($p['near'] ?? 0));
 		$around = false;
+		$atEnd = false;   // … and that part reaches the end of the list
 		$partOf = 0;   // the list's own number when only a part of it is given (then "total" is the part's)
-		$cut = function (array $sorted, int $max) use ($near, &$around, &$partOf): array {
+		$cut = function (array $sorted, int $max) use ($near, &$around, &$partOf, &$atEnd): array {
 			$at = $near > 0 && isset($sorted[$near]) ? (int)array_search($near, array_keys($sorted), true) : 0;
 			$around = $at >= $max - self::AROUND;   // also near its end: the list goes on from there
 			if ($around) {
 				$partOf = $max;
+				$atEnd = $at + self::AROUND >= count($sorted);
 				return array_slice($sorted, $at - self::AROUND, 2 * self::AROUND, true);
 			}
 			return array_slice($sorted, 0, $max, true);
@@ -438,6 +440,7 @@ class SearchService {
 						$recent = $part;
 						$around = true;
 						$partOf = self::MAX_RECENT;
+						$atEnd = count($part) - (int)array_search($near, array_keys($part), true) < self::AROUND;
 					}
 				}
 			}
@@ -752,17 +755,8 @@ class SearchService {
 		// without Fundus being told) leaves the index here and the next one moves up.
 		$this->lap('sort');
 		$total = count($hits);
-		// the list after the search field was emptied (1.1.1.11, Jo): it starts around the entry that
-		// was at the top before – 'a:' album key or 'f:' file id – instead of at its beginning
-		$at = (string)($p['at'] ?? '');
-		if ($at !== '' && $offset === 0) {
-			foreach ($hits as $n => $h) {
-				if (($h['type'] === 'album' ? 'a:' . $h['album']['key'] : 'f:' . $h['fileId']) === $at) {
-					$offset = max(0, $n - 20);
-					break;
-				}
-			}
-		}
+		// the place in it: a number, or a known entry as the cursor
+		[$offset, $limit, $cursor] = self::place($p, $hits, $offset, $limit);
 		$page = [];
 		$i = $offset;
 		$home = null;
@@ -868,7 +862,9 @@ class SearchService {
 		// more: the list was cut off – there are more than "total" (shown as "2 000+").
 		return ['total' => $total, 'more' => $capped, 'offset' => $offset, 'limit' => $limit, 'words' => $words, 'marks' => $marks,
 			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev,
-			'near' => $around ? $near : 0, 'partOf' => $partOf];
+			'near' => $around ? $near : 0, 'partOf' => $partOf, 'cursor' => $cursor,
+			// anything after this part? A cut off list goes on past its end, but for the end of a part around an entry
+			'rest' => $i < count($hits) || ($capped && !($around && $partOf > 0 && $atEnd))];
 	}
 
 	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */
@@ -1548,14 +1544,41 @@ class SearchService {
 		// filter "Pinned": pinned entries first (1.1.0.29), then folders, each in the chosen order
 		$pf = $this->pinFirst;
 		usort($hits, fn ($a, $b) => ($pf ? ($b['pinned'] <=> $a['pinned']) : 0) ?: (($b['type'] === 'folder') <=> ($a['type'] === 'folder')) ?: $cmp($a, $b));
-		if ($offset === 0 && str_starts_with((string)($p['at'] ?? ''), 'f:')) {
-			// the part around an entry, as in search() (1.3.3.11: not answered in an opened folder before)
-			$n = array_search((int)substr((string)$p['at'], 2), array_column($hits, 'fileId'), true);
-			$offset = $n === false ? 0 : max(0, $n - 20);
-		}
+		[$offset, $limit, $cursor] = self::place($p, $hits, $offset, $limit);
 		$page = array_slice($hits, $offset, $limit);
 		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
-			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page, $uid))];
+			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page, $uid)), 'cursor' => $cursor, 'rest' => $offset + $limit < count($hits)];
+	}
+
+	/**
+	 * Where a part of the list begins (1.3.3.13, Jo: a known entry is the cursor, nobody counts places – after deleting,
+	 * the counted place was wrong and entries were missing). Entries by key: 'f:' file id, 'a:' album.
+	 * after: the part right behind it; before: the one right in front of it; at: around it, $lead entries before it.
+	 *
+	 * @return array{0:int,1:int,2:bool} offset, limit, whether the entry is in this list
+	 */
+	private static function place(array $p, array $hits, int $offset, int $limit): array {
+		foreach (['after', 'before', 'at'] as $how) {
+			$key = (string)($p[$how] ?? '');
+			if ($key === '') {
+				continue;
+			}
+			foreach ($hits as $n => $h) {
+				if (($h['type'] === 'album' && isset($h['album']['key']) ? 'a:' . $h['album']['key'] : 'f:' . $h['fileId']) !== $key) {
+					continue;
+				}
+				if ($how === 'after') {
+					return [$n + 1, $limit, true];
+				}
+				if ($how === 'before') {
+					$from = max(0, $n - $limit);
+					return [$from, $n - $from, true];
+				}
+				return [max(0, $n - max(0, min(100, (int)($p['lead'] ?? 20)))), $limit, true];
+			}
+			return [$offset, $limit, false];
+		}
+		return [$offset, $limit, false];
 	}
 
 	/**

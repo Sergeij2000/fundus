@@ -127,8 +127,7 @@
 			return;
 		}
 		const a = winAnchor($('fa-results'));
-		const i = a ? [...$('fa-results').children].indexOf(a.li) : -1;
-		const h = i >= 0 ? st.hitList[i] : null;
+		const h = a ? a.li.fxHit : null;
 		const L = h && h.letter ? h.letter : '';
 		[...azEl.children].forEach((b) => b.classList.toggle('fa-az-cur', b.dataset.l === L));
 	}
@@ -379,18 +378,32 @@
 
 	function deleteClip(h) {
 		// the one open goes – the next of the list takes its place (1.1.2.32)
-		if (viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden) {
-			const next = entryNear(h, 1) || entryNear(h, -1);
-			if (next) {
-				openHit(next);
-			} else {
-				closeViewerNow();
-			}
-		}
+		const open = viewer.hit && viewer.hit.path === h.path && !$('fa-viewer').hidden ? viewer.hit : null;
+		const next = open ? entryNear(h, 1) : null;
+		const prev = open ? entryNear(h, -1) : null;
+		const show = (t) => (t ? openHit(t) : closeViewerNow());
 		justDeleted.set(h.path, 0);   // out of the list until it is done
 		delQ.last = Date.now();
-		st.total = Math.max(0, st.total - 1);
-		renderChips();
+		listDrop(h);
+		if (open && !next && partLeft(1)) {
+			// the last one loaded: the list goes on (1.3.3.13 – the one before it came instead)
+			(async () => {
+				let t = null;
+				try {
+					if (!prev) {
+						await listPart(1);
+					}
+					t = prev ? await entryFind(prev, 1) : entryList()[0];
+				} catch (e) {
+					// no answer: the one before
+				}
+				if (viewer.hit === open) {
+					show(t || prev);
+				}
+			})();
+		} else if (open) {
+			show(next || prev);
+		}
 		delQ.list.push(h);
 		runDeletes();
 		return true;
@@ -419,7 +432,8 @@
 			} catch (err) {
 				justDeleted.delete(h.path);
 				toast(tr(h.toSpam ? 'Could not move to spam: {err}' : 'Could not delete: {err}', { err: (h.title || h.name) + ' – ' + (h.toSpam ? window.FundusMail.spamError(err, tr) : h.mail ? window.FundusMail.trashError(err, tr) : h.type === 'folder' ? window.FundusMail.folderError(err, tr) : err.message) }));
-				search(false);   // back into the list
+				st.sig = '';
+				search(false, true);   // back into the list, which stays where it is
 			}
 		}
 		delQ.busy = false;
