@@ -43,11 +43,11 @@ class PageController extends Controller {
 
 	/**
 	 * The Fundus page in Nextcloud: Nextcloud's bar and below it the Fundus app itself, in a frame (1.3.3.18, Jo:
-	 * "the model is the Fundus app"). Before, the page was a second program of its own (templates/main.php,
-	 * js/fundus.js, css/fundus.css) that had to be given every new thing separately and lacked most of them: two columns,
+	 * "the model is the Fundus app"). Before, the page was a second program of its own (4,200 lines
+	 * of script, removed in 1.3.3.23) that had to be given every new thing separately and lacked most of them: two columns,
 	 * paging in the viewer, the music player, long lists. NEVER rebuild parts of the app here – what the app can do, the
 	 * page can do. What must differ inside Nextcloud: js/embed.js and css/embed.css (inside the frame) and js/page.js
-	 * (around it). The old files stay in the package until Jo has confirmed this page (1.3.3.21).
+	 * (around it).
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -366,15 +366,6 @@ class PageController extends Controller {
 		return preg_match('/const VERSION\s*=\s*["\']([0-9.]+)["\']/', $head, $m) ? $m[1] : '';
 	}
 
-	/** The translations for fundus.js on the Fundus page (Fundus' language, see LangService); English: none. */
-	private function jsTranslations(): object {
-		if ($this->lang->current() !== 'de') {
-			return new \stdClass();
-		}
-		$j = json_decode((string)@file_get_contents($this->appManager->getAppPath(Application::APP_ID) . '/l10n/de.json'), true);
-		return (object)(is_array($j['translations'] ?? null) ? $j['translations'] : []);
-	}
-
 	private function appStrings(): array {
 		$keys = [
 			'Search', 'Search in Fundus …', 'Filter', 'Account', 'Sign in with Nextcloud',
@@ -384,7 +375,7 @@ class PageController extends Controller {
 			'oldest first', 'name A–Z', 'name Z–A', 'Show more', 'Search failed. Please try again.', 'Search {t}', 'Sign-in {t}', 'tries: {list}', 'silent sign-in {t}', 'Server {t}', 'Network {t}', 'Display {t}', 'list {t}', 'words {t}', '{n} candidates', 'data {t}', 'checking {t}', '{n} shared', 'ranking {t}', '{n} texts, {mb}', 'page {t}', 'filing {t}', 'texts {t}', 'snippets {t}', 'Server: {steps}',
 			'Reset', 'Type', 'Folder', 'All folders', 'Period', 'From', 'To', 'Sort', 'Show {n} matches',
 			'Save as default', 'Saved as default – “Reset” brings it back', 'Could not save the default', 'Size log', 'Copied to the clipboard', 'Hide filters', 'Show filters', 'Zoom', 'Larger', 'Smaller', 'Back to 100 %', 'Not read yet',
-			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Recently recognised', 'recently recognised', 'Back to the top', 'One page up', 'One page down', 'Show or hide the mail head', 'List position', 'Settings', 'Theme', 'Design', 'Colours and shapes – everything stays in its place', 'Always “Nextcloud” inside Nextcloud. You choose the design in the Fundus app.', 'Automatic: like this device', 'Always light', 'Always dark', 'Light', 'Dark',
+			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Recently recognised', 'recently recognised', 'Back to the top', 'One page up', 'One page down', 'Show or hide the mail head', 'List position', 'Settings', 'Appearance', 'Theme', 'Colours and shapes – everything stays in its place', 'Always “Nextcloud” inside Nextcloud. You choose the theme in the Fundus app.', 'Automatic: like this device', 'Always light', 'Always dark', 'Light', 'Dark',
 			'Saved filters', 'Long press to delete', 'Save as …', 'Keeps this filter under a name of your own – shown at the top of the filter.', 'Could not save the filter', 'Save filter as …', 'Kinds, folder, period and order are kept under this name. The same name again replaces it.', 'e.g. Scans 2026', 'With the search “{q}”', 'No name – nothing saved', 'Saved as “{name}”', 'Delete saved filter?', '“{name}” deleted', 'Choose …', 'Save', 'Cancel', 'Delete',
 			'All', 'Folders', 'File names', 'PDF', 'Office', 'Text & Markdown', 'Images & videos', 'Images', 'Videos',
 			'Music & audio', 'E-mail', 'Other',

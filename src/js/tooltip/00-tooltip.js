@@ -4,15 +4,14 @@
  * element (above it when there is no room), after about half a second; right after another one
  * at once. The browser's own title tooltips showed only now and then (Chrome on the Mac in
  * particular, Jo 30.11.2026). Only with a mouse or trackpad; the title text moves to data-tip,
- * so the browser does not show a second one. Fundus page: only inside #fundus (Nextcloud's own
- * parts keep their behaviour); app: the whole page.
+ * so the browser does not show a second one. It works in the whole page of the app.
  */
 (function () {
 	'use strict';
 	// hover tips only with a mouse or trackpad; a tip on request (FundusTip.toggle) everywhere
 	const hover = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
 	const start = () => {
-		const scope = document.getElementById('fundus') || document.body;
+		const scope = document.body;
 		const tip = document.createElement('div');
 		tip.id = 'fx-tip';
 		tip.hidden = true;

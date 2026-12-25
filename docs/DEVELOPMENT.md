@@ -53,7 +53,7 @@ SFTP_PASS='xxxxx' ./tools/update_fundus.sh ~/Downloads/fundus_v1_0_0_2.zip
 ```
 
 The script
-1. checks the package (version in `info.xml`, `js/fundus.js`, script and ZIP name the same; before
+1. checks the package (version in `info.xml`, `js/app.js`, script and ZIP name the same; before
    going back to an older version it asks),
 2. updates the project – copies only what differs; files no longer in the package are reported as
    "ORPHANED" (not deleted, not uploaded),

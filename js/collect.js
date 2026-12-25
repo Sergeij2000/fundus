@@ -1418,7 +1418,7 @@
 				const x = document.createElement('button');
 				x.type = 'button';
 				// the close button of the other dialogs (1.2.6.35, Jo: the small × was not to be hit on the iPhone)
-				x.className = cls + '-x' + (cls === 'fa-syntax' ? ' fa-iconbtn fa-dark' : ' fm-close');
+				x.className = cls + '-x fa-iconbtn fa-dark';
 				x.textContent = '×';
 				x.setAttribute('aria-label', tr('Close'));
 				head.append(h, x);
@@ -1634,7 +1634,7 @@
 								if (window.FundusAblageHere && window.FundusAblageHere(h.places)) {
 									if (e.type === 'keydown') {
 										e.preventDefault();
-										const card = b.parentElement && b.parentElement.closest('.fa-hit, .fundus-hit-link');
+										const card = b.parentElement && b.parentElement.closest('.fa-hit');
 										if (card) {
 											card.click();
 										}
@@ -1669,7 +1669,7 @@
 					const list = cards.get(h.fileId) || [];
 					list.push({ meta, h, redraw: () => {
 						draw();
-						const t = meta.parentElement && meta.parentElement.querySelector('.fa-hit-title, .fundus-hit-title');
+						const t = meta.parentElement && meta.parentElement.querySelector('.fa-hit-title');
 						if (t) {
 							t.textContent = this.heading(h, tr);
 						}
@@ -2238,9 +2238,9 @@
 			return document.scrollingElement || document.documentElement;
 		}
 		const seen = (q) => [...document.querySelectorAll(q)].filter((el) => !el.hidden && el.offsetHeight > 0);
-		const HEAD = '.fa-main:not([hidden]) .fa-head, #fundus .fundus-head';
-		const LINE = '.fa-main:not([hidden]) .fa-chips-stick, #fundus .fx-count-stick';
-		const FOOT = '.fa-mini, #fundus .fundus-foot';
+		const HEAD = '.fa-main:not([hidden]) .fa-head';
+		const LINE = '.fa-main:not([hidden]) .fa-chips-stick';
+		const FOOT = '.fa-mini';
 		/** Where rows begin to be seen, on the screen: below all that stays at the top. */
 		function top() {
 			const head = seen(HEAD).reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);

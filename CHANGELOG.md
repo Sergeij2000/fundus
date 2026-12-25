@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.23 — 2026-12-25
+### Changed
+- The two rows in the settings have the usual names now: "Appearance" is light, dark or automatic, "Theme" is Fundus, Nextcloud, Apple, Android or Windows. What you have chosen stays.
+### Fixed
+- iPhone and iPad: after using a Nextcloud page inside Fundus (its settings, Files …), a swipe in the list could lead back into that page.
+- Choosing "Fundus" in the Nextcloud menu of such a page opened a second Fundus inside the first. It now leads back to where you were.
+### Removed
+- The code of the old Fundus page in Nextcloud, replaced by the app itself in 1.3.3.18.
+
 ## 1.3.3.22 — 2026-12-25
 - Fixed: scrolling on in a long list could stop at "Loading …" until the list rested. What the reader scrolls to now always comes first.
 - A dead zone for sideways strokes: cards no longer move at a slight slip on a Magic Mouse or trackpad.

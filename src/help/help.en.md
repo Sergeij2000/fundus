@@ -599,12 +599,12 @@ The gear :icon-gear: at the top left opens the settings of the app:
 | :icon-help: | this help; search it with the magnifier :icon-find:, print it with :icon-share: |
 | :icon-logout: | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
 | Language | automatic, German or English |
-| Theme | like the device, always light or always dark |
-| Design | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the design of your device, on Linux “Fundus” |
+| Appearance | like the device, always light or always dark |
+| Theme | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the theme of your device, on Linux “Fundus” |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 
-The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It always wears the design “Nextcloud” in the colours of your Nextcloud. It remembers light or dark apart from the app.
+The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It always wears the theme “Nextcloud” in the colours of your Nextcloud. It remembers light or dark apart from the app.
 
 **Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
 

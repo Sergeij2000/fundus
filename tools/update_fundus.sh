@@ -41,7 +41,7 @@ set -euo pipefail
 
 # Version dieses Skripts = Version des Pakets, mit dem es kam (bei jeder Auslieferung mit hochzählen;
 # das Skript prüft, dass sie zur App-Version im Paket passt).
-SCRIPT_VERSION="1.3.3.22"
+SCRIPT_VERSION="1.3.3.23"
 vtxt() { if [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then echo "${BASH_REMATCH[1]} (${BASH_REMATCH[2]})"; else echo "$1"; fi; }
 script_ver() { sed -n 's/^SCRIPT_VERSION="\(.*\)".*/\1/p' "$1" 2>/dev/null | head -1 || true; }
 
@@ -197,15 +197,13 @@ if [ -z "${FD_AUS_PAKET:-}" ] && [ -f "$NEU_SKRIPT" ] && ! cmp -s "$NEU_SKRIPT" 
     FD_AUS_PAKET=1 FD_AUS_KOPIE=1 FD_KOPIE_PFAD="$_n" exec bash "$_n" "$@"
 fi
 
-# --- Versionen: info.xml, js/fundus.js, js/app.js, Skript und ZIP-Name müssen passen ------------
+# --- Versionen: info.xml, js/app.js, Skript und ZIP-Name müssen passen ------------
 V_APP="$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' "$PKG/appinfo/info.xml" | head -1 || true)"
-V_JS="$(sed -n "s/^[[:space:]]*const VERSION = '\(.*\)';.*/\1/p" "$PKG/js/fundus.js" | head -1 || true)"
 V_SCR="$(script_ver "$PKG/tools/update_fundus.sh")"
-V_APPJS="$V_APP"
-[ -f "$PKG/js/app.js" ] && V_APPJS="$(sed -n "s/^[[:space:]]*const VERSION = '\(.*\)';.*/\1/p" "$PKG/js/app.js" | head -1 || true)"
+V_APPJS="$(sed -n "s/^[[:space:]]*const VERSION = '\(.*\)';.*/\1/p" "$PKG/js/app.js" | head -1 || true)"
 [ -n "$V_APP" ] || die "no version in appinfo/info.xml"
-[ "$V_APP" = "$V_JS" ] && [ "$V_APP" = "$V_SCR" ] && [ "$V_APP" = "$V_APPJS" ] \
-    || die "versions do not match: info.xml v$(vtxt "$V_APP"), js/fundus.js v$(vtxt "${V_JS:-?}"), js/app.js v$(vtxt "${V_APPJS:-?}"), update_fundus.sh v$(vtxt "${V_SCR:-?}")"
+[ "$V_APP" = "$V_SCR" ] && [ "$V_APP" = "$V_APPJS" ] \
+    || die "versions do not match: info.xml v$(vtxt "$V_APP"), js/app.js v$(vtxt "${V_APPJS:-?}"), update_fundus.sh v$(vtxt "${V_SCR:-?}")"
 if [[ "$(basename "$SRC_ARG")" =~ _v([0-9]+)_([0-9]+)_([0-9]+)(_([0-9]+))? ]]; then
     V_ZIP="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}${BASH_REMATCH[5]:+.${BASH_REMATCH[5]}}"
     [ "$V_ZIP" = "$V_APP" ] || die "ZIP name says v$(vtxt "$V_ZIP"), the content is v$(vtxt "$V_APP")"

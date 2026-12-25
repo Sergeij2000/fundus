@@ -443,6 +443,9 @@
 					fr.dataset.still = '1';   // no edge strip over it either (.fa-edge)
 				}
 				box.appendChild(fr);
+				if (h.webKind === 'nc') {
+					ncFrameHold(fr);   // its links leave nothing in the history; "Fundus" leads back here (1.3.3.23)
+				}
 				if (h.webKind === 'site' && !h.webMap) {
 					// many sites do not let themselves be shown inside other pages: then the frame stays empty
 					const tip = document.createElement('div');

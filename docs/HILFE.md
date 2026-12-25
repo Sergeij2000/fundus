@@ -672,12 +672,12 @@ Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben
 | <img src="icons/help.svg" alt="help" width="18" align="center"> | diese Hilfe; du kannst sie mit der Lupe <img src="icons/find.svg" alt="find" width="18" align="center"> durchsuchen und über <img src="icons/share.svg" alt="share" width="18" align="center"> drucken |
 | <img src="icons/logout.svg" alt="logout" width="18" align="center"> | abmelden (auf der Fundus-Seite in Nextcloud meldest du dich über dein Profilbild ab) |
 | Sprache | automatisch, Deutsch oder Englisch |
-| Thema | wie das Gerät, immer hell oder immer dunkel |
-| Design | Farben und Formen: Fundus, Nextcloud, Apple, Android oder Windows. **Automatisch** nimmt das Design deines Geräts, unter Linux „Fundus“ |
+| Design | wie das Gerät, immer hell oder immer dunkel |
+| Thema | Farben und Formen: Fundus, Nextcloud, Apple, Android oder Windows. **Automatisch** nimmt das Thema deines Geräts, unter Linux „Fundus“ |
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 
-Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber. Sie zeigt sich immer im Design „Nextcloud“ in den Farben deiner Nextcloud. Hell oder dunkel merkt sie sich getrennt von der App.
+Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber. Sie zeigt sich immer im Thema „Nextcloud“ in den Farben deiner Nextcloud. Hell oder dunkel merkt sie sich getrennt von der App.
 
 **Was Fundus einliest** steht ganz unten unter **Einstellungen in Nextcloud**:
 

@@ -41,7 +41,7 @@
 			}));
 		}).observe(el, { childList: true, subtree: true, characterData: true });
 	};
-	const greet = () => ['fundus-admin', 'fa-toast', 'fundus-toast'].forEach((id) => window.FundusSaid(document.getElementById(id)));
+	const greet = () => ['fundus-admin', 'fa-toast'].forEach((id) => window.FundusSaid(document.getElementById(id)));
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', greet);
 	} else {

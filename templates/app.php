@@ -300,18 +300,21 @@ html { background: #242424; }
 					<button type="button" role="radio" data-lang="en" lang="en" title="<?php p($tx('Fundus always in English')); ?>" aria-label="English" class="fa-segico"><svg class="fa-flag" width="26" height="18" viewBox="0 0 60 36" aria-hidden="true"><rect width="60" height="36" fill="#012169"/><path d="M0 0l60 36M60 0L0 36" stroke="#fff" stroke-width="7"/><path d="M0 0l60 36M60 0L0 36" stroke="#C8102E" stroke-width="2.5"/><path d="M30 0v36M0 18h60" stroke="#fff" stroke-width="11"/><path d="M30 0v36M0 18h60" stroke="#C8102E" stroke-width="6.5"/></svg></button>
 				</span>
 			</div>
+			<!-- NAMES (1.3.3.23, Jo): "Design" (Appearance) is light, dark or automatic; "Thema" (Theme) is Fundus, Nextcloud, Apple … In the
+			     code the two still have their first names, the other way round (data-theme, data-design, fundus.app.theme,
+			     fundus.app.design): what people have chosen is kept under them, so they stay. -->
 			<!-- light or dark (1.1.3.2, Jo: choice A – symbols like the language row), kept on this device -->
-			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Theme')); ?>">
-				<span class="fa-langlabel"><?php p($tx('Theme')); ?></span>
+			<div class="fa-langrow" role="radiogroup" aria-label="<?php p($tx('Appearance')); ?>">
+				<span class="fa-langlabel"><?php p($tx('Appearance')); ?></span>
 				<span class="fa-langseg">
 					<button type="button" role="radio" data-theme="auto" title="<?php p($tx('Automatic: like this device')); ?>" aria-label="<?php p($tx('Automatic')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
 					<button type="button" role="radio" data-theme="light" title="<?php p($tx('Always light')); ?>" aria-label="<?php p($tx('Light')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
 					<button type="button" role="radio" data-theme="dark" title="<?php p($tx('Always dark')); ?>" aria-label="<?php p($tx('Dark')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 				</span>
 			</div>
-			<!-- the design (1.3.3.20, Jo): kept on this device. Automatic: by the system (js/theme.js). In the page in Nextcloud it is fixed (js/embed.js) -->
+			<!-- the theme (1.3.3.20, Jo): kept on this device. Automatic: by the system (js/theme.js). In the page in Nextcloud it is fixed (js/embed.js) -->
 			<label class="fa-langrow">
-				<span class="fa-langlabel"><?php p($tx('Design')); ?></span>
+				<span class="fa-langlabel"><?php p($tx('Theme')); ?></span>
 				<select id="fa-design" class="fx-pd-select fa-designsel" title="<?php p($tx('Colours and shapes – everything stays in its place')); ?>">
 					<option value="auto"><?php p($tx('Automatic')); ?></option>
 					<option value="fundus">Fundus</option>

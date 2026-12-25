@@ -272,6 +272,82 @@
 		}
 		return { url: orig, orig, host, kind: proto === 'http:' ? 'insecure' : 'site' };
 	}
+	/*
+	 * Moving about in a page of this Nextcloud in the viewer (1.3.3.23, Jo, iPad video: settings → Nextcloud's app menu →
+	 * Fundus; back in the list one could swipe on out of it and stood in the settings again). Two things went wrong:
+	 *
+	 * 1. Every link followed in a frame is an entry in the history of the WHOLE window, and it stays there when the frame is
+	 *    long gone. On iPhone and iPad as an app nothing may lie in there (rootGuard): iOS' own swipe goes back to it, past
+	 *    Fundus. So there the page in the frame changes in place – its links by location.replace, and what the page itself
+	 *    writes into the history (Files does, folder by folder) replaces the entry instead of adding one. Nothing is lost by
+	 *    it: such a page has no way back of its own in the app, it is left by "‹" (swipeBack.still, 1.2.7.20). In a browser tab
+	 *    and on the computer the frame keeps its steps, the browser's Back goes through them.
+	 *    Forms sent by a page (rare in Nextcloud) still leave an entry; histGrown() writes that into the size log.
+	 *    Not a way out: taking the entries off afterwards by history.go(-n) – they stay as "forward", and iOS swipes there too.
+	 * 2. "Fundus" chosen in there opened a second Fundus inside the first – since 1.3.3.18 the whole app, with its own steps in
+	 *    the history, and its js/embed.js cleared the mark "this window began with Fundus" (same tab, same storage) that the
+	 *    app around it needs. One is in Fundus already: the page is closed instead, on every device (toFundus).
+	 *
+	 * Set anew for every page the frame gets, and looked for four times a second, because "load" of a Nextcloud page comes
+	 * seconds after its bar can be tapped.
+	 */
+	function ncFrameHold(fr) {
+		const held = () => {
+			if (!fr.isConnected) {
+				clearInterval(t);
+				return;
+			}
+			let w;
+			let d;
+			try {
+				w = fr.contentWindow;
+				d = w.document;
+				if (!d || d.fxHeld || !/^https?:$/.test(w.location.protocol)) {
+					return;
+				}
+			} catch (e) {
+				return;   // not a page of this server (any more)
+			}
+			d.fxHeld = true;
+			if (isFundusPage(w.location)) {
+				clearInterval(t);
+				toFundus();   // got there without a link (a redirect, a script)
+				return;
+			}
+			if (!nav.mirror) {
+				const replace = w.history.replaceState.bind(w.history);
+				w.history.pushState = (state, title, url) => replace(state, title, url);
+			}
+			// last of all, so that the page's own handling of its links comes first
+			w.addEventListener('click', (e) => {
+				const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+				if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
+					|| (a.target && a.target !== '_self') || a.hasAttribute('download') || !/^https?:$/.test(a.protocol)) {
+					return;
+				}
+				if (isFundusPage(a)) {
+					e.preventDefault();
+					toFundus();
+				} else if (!nav.mirror) {
+					e.preventDefault();
+					w.location.replace(a.href);
+				}
+			});
+		};
+		const t = setInterval(held, 250);
+		held();
+	}
+	/** The Fundus page or the app itself (not its settings, its files or its interface). at: a link or a location. */
+	function isFundusPage(at) {
+		return at.origin === location.origin && /\/apps\/fundus\/?(app|embed|web)?\/?$/.test(at.pathname);
+	}
+	/** Out of Nextcloud's pages in the viewer, back to where one was in Fundus. */
+	function toFundus() {
+		while (viewer.prev.length && viewer.prev[viewer.prev.length - 1].h.webKind === 'nc') {
+			viewer.prev.pop();   // Nextcloud pages on the way here
+		}
+		closeViewer();
+	}
 	/**
 	 * A Nextcloud page in the app opens the file's details beside it (1.1.2.17, Jo): closed – the page
 	 * is narrow in the app. Nextcloud builds it after loading, so it is looked for for a few seconds.

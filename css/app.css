@@ -2618,8 +2618,6 @@ body:has(#fa-totop:not([hidden])) #fa-viewer .fx-mail-top { padding-right: 52px;
 .fx-mail-sum { display: none; font-size: .92em; opacity: .7; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-mail-head.fx-folded .fx-mail-sum { display: block; }
 .fx-mail-head.fx-folded .fx-mail-meta { display: none; }
-#fundus-mail .fx-mail-head.fx-folded .fx-mail-meta { display: none; }
-#fundus-mail .fx-mail-fold { min-height: 0; height: 30px; width: 30px; margin: -3px -6px 0 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
 @media (prefers-reduced-motion: reduce) { .fx-mail-fold .fx-mail-ico { transition: none; } }
 
 /* found words in a mail's head (1.1.2.14) */
@@ -2781,10 +2779,10 @@ button:not(:disabled):active, [role="button"]:active, a.fa-row:active, label.fa-
 
 /* a mail not read yet (1.1.2.80, Jo): a small dot top right in its card – the orange of MiniMark's
    "changed" dot; it goes when the mail is opened (or read elsewhere, at the next mail run) */
-.fa-hit, .fundus-hit-link { position: relative; }
+.fa-hit { position: relative; }
 .fx-unread { position: absolute; top: 10px; right: 10px; width: 10px; height: 10px; border-radius: 50%; background: #d97706; pointer-events: none; }
 @media (prefers-color-scheme: dark) { .fx-unread { background: #f0a030; } }
-.fa-hit:has(.fx-unread), .fundus-hit-link:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
+.fa-hit:has(.fx-unread) { padding-right: 28px; }   /* the title not under the dot */
 
 /* Opened for collecting (bookmark, share menu): the page behind the collect dialog is
    black from the first paint on (1.1.2.80, boot.js). 1.2.0.3 (Jo): ALL of it – before, the shade lay

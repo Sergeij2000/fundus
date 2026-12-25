@@ -149,7 +149,7 @@
 	 * as they are, and so does the one field that does ask for Nextcloud's password (autocomplete="current-password").
 	 */
 	const TYPED = ['text', 'search', 'url', 'email', 'tel', 'number', 'password', 'textarea'];
-	const OURS = '#fundus, #fundus-admin, .app-fundus, [class^="fundus-"], [class*=" fundus-"], [class^="fx-"], [class*=" fx-"]';
+	const OURS = '#fundus-admin, .app-fundus, [class^="fundus-"], [class*=" fundus-"], [class^="fx-"], [class*=" fx-"]';
 	const isApp = () => !!document.getElementById('fa-results');
 	const tend = (inp) => {
 		if (!TYPED.includes(inp.type) || inp.classList.contains('fundus-own-field') || inp.autocomplete === 'current-password'

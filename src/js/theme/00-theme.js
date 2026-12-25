@@ -2,6 +2,10 @@
 /*
  * Fundus app – light or dark, and the design, on choice.
  *
+ * NAMES (1.3.3.23, Jo): people read "Design" (Appearance) for light, dark or automatic, and "Thema" (Theme) for Fundus,
+ * Nextcloud, Apple … In the code it is the other way round, as both were first called: "theme" is light or dark, "design" is
+ * Fundus, Nextcloud, Apple … The choices are kept on the devices under these names – do not rename them.
+ *
  * LIGHT OR DARK (1.1.3.2, Jo: account sheet, "Automatic", "Light", "Dark").
  * Loaded at the end of <head>, after the style sheets and before anything of the page can show.
  *

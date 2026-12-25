@@ -124,7 +124,7 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 /* "A mail opens in" stays inside a narrow window (1.1.8.1; it ran off the iPhone's screen) */
 #fundus-mail #fundus-mail-view { max-width: 100%; box-sizing: border-box; }
 
-/* the server running short of storage (1.2.0.2) – as on the Fundus page (fundus.css) */
+/* the server running short of storage (1.2.0.2) */
 .fundus-space { margin: 8px 0; padding: 8px 12px; border-radius: var(--border-radius-large, 10px); border: 1px solid #b3261e;
 	color: #a30d0d; font-weight: 600; }
 .fundus-space::before { content: '⚠ '; }

@@ -58,7 +58,13 @@
 		return ownMedia.call(window, /display-mode/.test(String(q)) ? 'not all' : q);
 	};
 
+	// only right inside Nextcloud's page: in the app's viewer (it closes such a page at once, ncFrameHold) the two marks
+	// belong to the app around it – cleared here, the iPad could swipe out of Fundus (1.3.3.23)
+	const nested = window.parent !== window.top;
 	try {
+		if (nested) {
+			throw new Error('nested');
+		}
 		window.sessionStorage.setItem('fundus.histbottom', '1');
 		window.addEventListener('load', () => {
 			// "this window began with Fundus" is not true here, and Fundus as an app would go by it later in the same tab

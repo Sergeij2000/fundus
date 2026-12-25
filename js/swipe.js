@@ -1,6 +1,6 @@
 /**
  * Fundus – drag a list row to the left to delete it, with a finger or the mouse. Used by the app
- * (js/app.js) and the Fundus page in Nextcloud (js/fundus.js), so both behave the same.
+ * (js/app.js), which the Fundus page in Nextcloud shows too.
  *
  * Dragged far enough, the row stays pushed aside and shows a red bin. Only a tap on the bin asks
  * – in a small popup next to it – and only "Delete" there deletes (opts.onDelete(): a promise,
@@ -807,7 +807,7 @@
 		}
 		const right = actsLi.getBoundingClientRect().right;
 		let edge = right - ACTS_GAP;
-		document.querySelectorAll('#fa-listtop, #fa-listdown, .fa-fab, .fundus-listpager').forEach((x) => {
+		document.querySelectorAll('#fa-listtop, #fa-listdown, .fa-fab').forEach((x) => {
 			const q = x.getBoundingClientRect();
 			if (q.width && getComputedStyle(x).visibility !== 'hidden' && q.top < b.bottom + 2 && q.bottom > b.top - 2
 				&& q.left < right - ACTS_GAP && q.right > right - ACTS_GAP - b.width) {

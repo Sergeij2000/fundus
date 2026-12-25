@@ -4,7 +4,6 @@
  * or "Manage Fundus+" open, a trackpad swipe on the Mac or a finger on the iPhone scrolled the list
  * behind it). One rule for both front ends:
  *  - app: while a sheet (.fa-sheet-wrap) is shown;
- *  - Fundus page in Nextcloud: while one of its dialogs (#fundus dialog) is open.
  * Then (class fx-lock on html) a wheel or touch move only goes through where a
  * part of the open sheet can scroll in that direction (its list, a text field) – never on to the page.
  * Frames inside (MiniMark) handle their own scrolling.
@@ -18,7 +17,7 @@
 	'use strict';
 
 	// also the table of search inputs ("?" in the search field, 1.1.1.101)
-	const OPEN = '.fa-sheet-wrap:not([hidden]), #fundus dialog[open], .fa-syntax:not([hidden]), .fundus-syntax:not([hidden])';
+	const OPEN = '.fa-sheet-wrap:not([hidden]), .fa-syntax:not([hidden])';
 
 	/** z-index of an open sheet as stacked on the page (auto counts as 0). */
 	function layer(el) {

@@ -46,7 +46,7 @@ command -v git >/dev/null || die "git missing"
 # --- 1. versions ------------------------------------------------------------------------------
 V_APP="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
 [ -n "$V_APP" ] || die "no version in appinfo/info.xml"
-for f in js/app.js js/fundus.js; do
+for f in js/app.js; do
     grep -q "VERSION = '$V_APP'" "$ROOT/$f" || die "$f: VERSION does not match $V_APP"
 done
 grep -q "SCRIPT_VERSION=\"$V_APP\"" "$ROOT/tools/update_fundus.sh" || die "update_fundus.sh: SCRIPT_VERSION does not match $V_APP"

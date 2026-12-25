@@ -73,7 +73,7 @@ done
 # --- 2. Version dreistellig ------------------------------------------------------------------
 sed -i '' "s:<version>$V4</version>:<version>$V3</version>:" "$DST/appinfo/info.xml" 2>/dev/null \
     || sed -i "s:<version>$V4</version>:<version>$V3</version>:" "$DST/appinfo/info.xml"
-for js in js/app.js js/fundus.js; do
+for js in js/app.js; do
     sed -i '' "s/const VERSION = '$V4'/const VERSION = '$V3'/" "$DST/$js" 2>/dev/null \
         || sed -i "s/const VERSION = '$V4'/const VERSION = '$V3'/" "$DST/$js"
     grep -q "const VERSION = '$V3'" "$DST/$js" || die "version number not found in $js"
