@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.10 — 2026-12-25
+### Added
+- Two columns: after a new search the document on the right stays open. A click or tap inside it now scrolls the list to its card, if the new list of matches contains it, even far down.
+
 ## 1.3.3.9 — 2026-12-24
 ### Fixed
 - iPad and iPhone: a tap into the search field over the list or in the viewer now asks the system not to move the page. In 1.3.3.8 the page still jumped away and back before the search field stood still.

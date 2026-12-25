@@ -193,6 +193,8 @@ On a computer, and on an iPad held sideways, the list is on the left and the ope
 
 The arrows on the left and right of a document lead to the previous and next entry of the list, whatever it is. To go through photos only, set the filter to photos. All arrows fade away after a few seconds. Move the mouse or tap the document and they are back. A click or tap on a free spot also hides them at once, the next one shows them again.
 
+If you search for something new, the document on the right stays open. Click or tap inside it and the list scrolls to its card, if the new list of matches contains it.
+
 On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
 
 > **Tip:** You can move the line between list and document. A double click on it brings back the normal layout.

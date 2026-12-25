@@ -972,6 +972,15 @@
 			const a = document.activeElement;
 			if (a && a.tagName === 'IFRAME' && a.closest('#fa-viewer')) {
 				closeListSheets(true);
+				let heard = false;
+				try {
+					heard = !!a.contentWindow.fxNavHeard;
+				} catch (e) {
+					// a page of another server (Office): its clicks are not told, the focus going there is
+				}
+				if (!heard) {
+					listFollow();
+				}
 			}
 		}, 0));
 		$('fa-logout').addEventListener('click', logout);

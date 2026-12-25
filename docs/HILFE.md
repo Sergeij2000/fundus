@@ -234,6 +234,8 @@ Am Computer und auf dem quer gehaltenen iPad steht links die Liste und rechts da
 
 Die Pfeile links und rechts im Dokument führen zum vorigen und nächsten Eintrag der Liste, was immer es ist. Willst du nur durch Fotos blättern, stell den Filter auf Fotos. Alle Pfeile verschwinden nach einigen Sekunden. Bewegst du die Maus oder tippst ins Dokument, sind sie wieder da. Ein Klick oder Tipp auf eine freie Stelle blendet sie auch sofort aus, der nächste wieder ein.
 
+Suchst du etwas Neues, bleibt das Dokument rechts stehen. Klickst oder tippst du hinein, rollt die Liste zu seiner Karte, falls es in der neuen Trefferliste vorkommt.
+
 Auf dem Handy siehst du zuerst nur die Liste. Tippst du einen Eintrag an, füllt er den Bildschirm. Zurück geht es mit dem Pfeil oben links oder mit einem Wisch vom linken Rand nach rechts.
 
 > **Tipp:** Die Linie zwischen Liste und Dokument lässt sich verschieben. Ein Doppelklick darauf stellt die normale Aufteilung wieder her.

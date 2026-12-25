@@ -775,6 +775,60 @@
 	const NAV_MS = 4000;
 	const NAV_ARROWS = '.fa-imgnav, .fa-totop';
 	const navMedia = () => PAGED.includes(viewer.mode) && viewer.mode !== 'audio';
+	/*
+	 * Two columns, the search changed meanwhile (1.3.3.10, Jo): the list is a new one, the document on the right still
+	 * the one before. A click or tap on the document brings its card into sight and marks it – when the list has it.
+	 * A card further down than loaded: the server says where it is (parameter "at"), only then the list moves there.
+	 * The player has its own way (playerTapHome); while writing a click only sets the caret.
+	 */
+	async function listFollow(tries = 0) {
+		const h = viewer.hit;
+		if ($('fa-viewer').hidden || !listInView() || !h || !h.path || viewer.mode === 'audio'
+			|| $('fa-viewer-edit').classList.contains('fa-editing')) {
+			return;
+		}
+		if (st.shownKey !== lastKey() || st.fresh || listPart.run) {
+			// the list for what was just typed is still on its way
+			if (tries < 20) {
+				setTimeout(() => {
+					if (viewer.hit === h) {
+						listFollow(tries + 1);
+					}
+				}, 250);
+			}
+			return;
+		}
+		if (entryList(true).some((x) => entryIs(x, h))) {
+			markLast(h.path);
+			return;
+		}
+		const ask = st.shownKey + '|' + st.total + '|' + h.path;
+		if (!h.fileId || (!partLeft(1) && !partLeft(-1)) || listFollow.none === ask || listFollow.run === ask) {
+			return;   // all loaded, or asked already: not in this list
+		}
+		listFollow.run = ask;
+		const seq = st.seq;
+		try {
+			const qs = new URLSearchParams(st.lastQs);
+			qs.set('offset', '0');
+			qs.set('limit', '21');   // the answer starts at most 20 entries before it
+			qs.set('at', entryKey(h));
+			const d = await api('/api/search?' + qs.toString());
+			const i = (d.hits || []).findIndex((x) => entryIs(x, h));
+			if (i < 0) {
+				listFollow.none = ask;
+			} else if (seq === st.seq && viewer.hit === h && listInView()) {
+				await winAt(d.offset + i, 8);
+				if (viewer.hit === h && entryList(true).some((x) => entryIs(x, h))) {
+					markLast(h.path);
+				}
+			}
+		} catch (e) {
+			// no answer: the list stays, the next click asks again
+		} finally {
+			listFollow.run = null;
+		}
+	}
 	/** Every page shown inside this element is listened to; false: one cannot be (or is not there yet). */
 	function navFrames(root) {
 		return [...root.querySelectorAll('iframe')].every((fr) => {
@@ -842,6 +896,9 @@
 	/** A click or tap: brings the arrows back, or – in the page shown, not on a control – puts them away. */
 	function navTap(e) {
 		const v = $('fa-viewer');
+		if (e.target && (e.target.ownerDocument !== document || $('fa-viewer-frame').contains(e.target)) && !navControl(e)) {
+			listFollow();
+		}
 		if (v.classList.contains('fa-nav-off')) {
 			navWake.at = Date.now();
 			navWake();
