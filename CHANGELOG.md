@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.21 — 2026-12-25
+- Lists load on without a jerk: new entries go in a few at a time, and the cards' pictures no longer stand in the way of the list's next part. Pictures in sight come first.
+- The times behind the number of entries now show the filing apart from the texts.
+
 ## 1.3.3.20 — 2026-12-25
 - New: designs. In the settings of the app, "Design" offers Fundus (as before), Nextcloud, Apple and Android – colours and shapes, light and dark; everything stays in its place.
 - The Fundus page in Nextcloud starts with the design "Nextcloud" in the colours of your Nextcloud and follows its light or dark appearance. It remembers its choice apart from the app.

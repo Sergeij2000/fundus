@@ -821,6 +821,7 @@ class SearchService {
 		$rest = $i < count($hits) || ($ord !== null && $ord['more']) || ($capped && !($around && $partOf > 0 && $atEnd));
 		$this->lap('page');
 		$page = $this->dressDocs($page, $uid);
+		$this->lap('filing');   // the binders on the cards – apart from the texts since 1.3.3.21: Jo's server took 0.8 s for "0 MB texts"
 		$contents = $this->store->contents(array_column($page, 'fileId'));
 		$this->lap('texts');
 		$this->timing['kb_texts'] = round(array_sum(array_map('strlen', $contents)) / 1024);

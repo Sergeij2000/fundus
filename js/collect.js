@@ -1876,6 +1876,120 @@
 	}());
 
 	/*
+	 * THE PICTURES OF THE CARDS – one door for all of them (1.3.3.21). Every picture is a request of its own that the server has
+	 * to start up for; the browser's own way (loading="lazy") asked for everything within some screens at once, 80 and more
+	 * while scrolling. They filled the server's places, and the list's next part had to queue behind them: on Jo's Mac
+	 * 6.3 of 7.3 seconds ("network" in the times), with only 0.9 of real work. So here:
+	 *  - only a few at a time (MAX), so the server always has a place left for a question;
+	 *  - while the list asks for a part, only pictures in sight, and fewer of them (hold);
+	 *  - the ones nearest to what is in sight first, and none for a card already scrolled past.
+	 * NEVER set img.src of a card's picture elsewhere, and never loading="lazy" – both go around this door.
+	 * Test: tests/ui/list_smooth.js.
+	 *   load(img, url)   the picture comes when its turn is there
+	 *   turn(work)       something else for a card that asks the server (a second try): waits for its turn as well
+	 *   hold(on)         a question of the list is on its way / answered
+	 *   root(el)         the box the list scrolls in (null: the page)
+	 */
+	window.FundusPics = (function () {
+		const MAX = 4;
+		const HELD = 2;
+		const NEAR = 1200;   // pixels above and below what is in sight
+		const had = new Set();   // addresses that came once: the browser has them, no turn needed (nothing blinks)
+		const near = new Map();   // pictures close enough → address
+		const works = [];
+		let run = 0;
+		let held = 0;
+		let box = null;
+		let eye = null;
+		const url = new WeakMap();
+		const watch = () => {
+			eye = eye || new IntersectionObserver((ents) => {
+				ents.forEach((x) => {
+					if (x.isIntersecting && url.has(x.target)) {
+						near.set(x.target, url.get(x.target));
+					} else {
+						near.delete(x.target);
+					}
+				});
+				pump();
+			}, { root: box, rootMargin: NEAR + 'px 0px' });
+			return eye;
+		};
+		/** How far a picture is from what is in sight; 0: in sight. */
+		const far = (img) => {
+			const r = img.getBoundingClientRect();
+			const v = box ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+			return Math.max(0, r.top - v.bottom, v.top - r.bottom);
+		};
+		function pump() {
+			const max = held ? HELD : MAX;
+			if (run >= max) {
+				return;
+			}
+			const next = [...near.keys()].map((img) => ({ img, d: far(img) })).filter((x) => !held || !x.d).sort((a, b) => a.d - b.d);
+			while (run < max && next.length) {
+				start(next.shift().img);
+			}
+			while (run < max && !held && works.length) {
+				run++;
+				works.shift()().finally(done);
+			}
+		}
+		function done() {
+			run--;
+			pump();
+		}
+		function start(img) {
+			const u = near.get(img);
+			near.delete(img);
+			url.delete(img);
+			watch().unobserve(img);
+			run++;
+			let open = true;
+			const end = (ok) => {
+				if (open) {
+					open = false;
+					if (ok) {
+						had.add(u);
+					}
+					done();
+				}
+			};
+			img.addEventListener('load', () => end(true), { once: true });
+			img.addEventListener('error', () => end(false), { once: true });
+			setTimeout(end, 20000);   // a card taken away meanwhile may never say anything
+			img.src = u;
+		}
+		return {
+			load(img, u) {
+				if (had.has(u) || !window.IntersectionObserver) {
+					img.src = u;
+					return;
+				}
+				url.set(img, u);
+				watch().observe(img);
+			},
+			turn(work) {
+				return new Promise((ok) => {
+					works.push(() => Promise.resolve().then(work).catch(() => {}).then(ok));
+					pump();
+				});
+			},
+			hold(on) {
+				held = Math.max(0, held + (on ? 1 : -1));
+				if (!held) {
+					pump();
+				}
+			},
+			root(el) {
+				if (el !== box && !eye) {
+					box = el;
+				}
+			},
+		};
+	}());
+
+	/*
 	 * The list loads on by itself (1.1.0.82, Jo; app and Nextcloud page alike): no "Show more" – a
 	 * look-out below the last row starts the next part 30 entries before the end (1.3.3.14), so the rows are
 	 * there before the eye. A part that fails: "Try again" in its place.
@@ -1915,6 +2029,7 @@
 		note.hidden = true;
 		foot.insertBefore(note, btn);
 		const sc = o.scroller || null;
+		window.FundusPics.root(sc);
 		const view = () => (sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight });
 		const pace = { y: 0, t: 0, v: 0 };   // how fast the list is being scrolled, pixels a second
 		function aheadRows() {

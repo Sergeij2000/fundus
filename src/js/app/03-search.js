@@ -139,6 +139,9 @@
 	 *  7. The open document keeps its page arrows and finds its card in any list that holds it, loaded or not.
 	 *     (listHolds, listGo; tests list_cursor.js, list_follow.js)
 	 *
+	 *  8. Loading on never holds the list up: a part goes in a few rows at a time, and the cards' pictures leave the server room
+	 *     for the list's question. (BITE in searchRun, window.FundusPics; test list_smooth.js)
+	 *
 	 * Tried and dropped – do not go back to it:
 	 *  - Counting places (offset + rows loaded) for the next part: wrong after every deletion, 1 of 100 entries and more
 	 *    never showed (up to 1.3.3.12).
@@ -178,6 +181,15 @@
 	 * How many entries a part below brings. Finding the place costs the server far more than some entries more or less,
 	 * so a slow one is asked seldom and for many (1.3.3.14): on Jo's server 30 at a time took up to 3.5 s each.
 	 */
+	const BITE = 4;   // rows put in between two pictures of the screen
+	/** The screen's next picture – or a moment, where none is drawn (another tab in front). */
+	const nextPicture = () => new Promise((ok) => {
+		const t = setTimeout(ok, 100);
+		requestAnimationFrame(() => {
+			clearTimeout(t);
+			ok();
+		});
+	});
 	const partSize = () => ((st.partMs || 0) > 700 ? 100 : 60);
 	/** An entry as the cursor: { how: key } and its number, by which the server finds it in any depth. how: after, before, at. */
 	function cursorOf(how, h) {
@@ -189,7 +201,13 @@
 		['at', 'after', 'before', 'near', 'lead'].forEach((k) => p.delete(k));
 		p.set('offset', '0');
 		Object.keys(o).forEach((k) => p.set(k, String(o[k])));
-		const d = await api('/api/search?' + p.toString(), signal, tm);
+		let d;
+		window.FundusPics.hold(true);   // the cards' pictures step back meanwhile (1.3.3.21)
+		try {
+			d = await api('/api/search?' + p.toString(), signal, tm);
+		} finally {
+			window.FundusPics.hold(false);
+		}
 		d.hits = d.hits || [];
 		if (d.rest === undefined) {
 			d.rest = d.offset + d.hits.length < d.total;
@@ -420,7 +438,26 @@
 		if (quiet && !append && st.shownKey === lastKey() && st.sig === listSig(withoutDeleted(data))) {
 			return;   // the same as on screen: leave it be
 		}
-		showResults(data, append, quiet && mine);
+		if (append === true) {
+			/*
+			 * A part below goes in a few rows at a time, one bite per picture the screen draws (rule 8). All at once, 60 to 100
+			 * rows took 40 ms on Jo's Mac – the list stood still for some pictures, the short jerk he saw (25.12.2026). After
+			 * every bite the list is complete in itself: its last entry is the cursor, so breaking off leaves no hole.
+			 */
+			const all = data.hits;
+			for (let i = 0; i < all.length || !i; i += BITE) {
+				if (i) {
+					await nextPicture();
+					if (seq !== st.seq) {
+						return;   // a newer search is under way: what is in stays right
+					}
+				}
+				const last = i + BITE >= all.length;
+				showResults(last && !i ? data : { ...data, hits: all.slice(i, i + BITE), offset: data.offset + i, rest: last ? data.rest : true }, true, false);
+			}
+		} else {
+			showResults(data, append, quiet && mine);
+		}
 		if (!append) {
 			st.shownQ = f.q;
 			const li = hold ? rowOf(hold.h) || (hold.idx === undefined ? null : rowOf(st.hitList[hold.idx - st.base])) : null;
@@ -460,6 +497,7 @@
 			['check', tr('checking {t}', { t: sec(sp.check || 0) }) + (sp.n_shared ? ' (' + tr('{n} shared', { n: sp.n_shared }) + ')' : '')],
 			['sort', tr('ranking {t}', { t: sec(sp.sort || 0) }) + (sp.n_lit ? ' (' + tr('{n} texts, {mb}', { n: sp.n_lit, mb: mb(sp.kb_lit || 0) }) + ')' : '')],
 			['page', tr('page {t}', { t: sec(sp.page || 0) })],
+			['filing', tr('filing {t}', { t: sec(sp.filing || 0) })],
 			['texts', tr('texts {t}', { t: sec(sp.texts || 0) }) + (sp.kb_texts !== undefined ? ' (' + mb(sp.kb_texts) + ')' : '')],
 			['snippets', tr('snippets {t}', { t: sec(sp.snippets || 0) })],
 		].filter(([k]) => sp[k] !== undefined && !(k === 'words' && sp.list !== undefined)).map(([, v]) => v);
@@ -743,7 +781,9 @@
 			st.abl.landed();   // the count is the one of where we are now
 		}
 		renderChips();
-		renderSheet();
+		if (!append || !$('fa-filter').hidden) {
+			renderSheet();   // (closed, it is drawn when it opens – not with every bite of a part)
+		}
 		azDraw();
 		if (abl()) {
 			abl().prefetch();   // the filing's top fetched quietly: "Filing ›" shows at once (1.2.7.13)

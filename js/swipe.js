@@ -689,9 +689,12 @@
 			let none = 0;
 			for (const url of urls) {
 				let r = null;
-				try {
+				const ask = async () => {
 					r = await fetch(url, { credentials: 'same-origin', cache: 'reload' });
-				} catch (e) {
+				};
+				// in its turn, like the cards' pictures themselves (1.3.3.21, js/collect.js FundusPics)
+				await (window.FundusPics ? window.FundusPics.turn(ask) : ask().catch(() => {}));
+				if (!r) {
 					continue;   // no connection just now
 				}
 				if (r.ok && /^image\//.test(r.headers.get('Content-Type') || '')) {

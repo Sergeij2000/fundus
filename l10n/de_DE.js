@@ -1908,6 +1908,7 @@ OC.L10N.register(
         "Fundus notices new and changed files by itself. If something is missing in the search all the same, have all your files gone through once more – this runs in the background.": "Neue und geänderte Dateien bemerkt Fundus von selbst. Fehlt trotzdem etwas in der Suche, lass alle deine Dateien noch einmal durchgehen – das läuft im Hintergrund.",
         "Your files are queued already.": "Deine Dateien sind schon vorgemerkt.",
         "Design": "Design",
-        "Colours and shapes – everything stays in its place": "Farben und Formen – alles bleibt an seinem Platz"
+        "Colours and shapes – everything stays in its place": "Farben und Formen – alles bleibt an seinem Platz",
+        "filing {t}": "Ablage {t}"
     },
 "nplurals=2; plural=(n != 1);");

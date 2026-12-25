@@ -205,8 +205,7 @@
 			const img = document.createElement('img');
 			img.className = 'fa-thumb';
 			img.alt = '';
-			img.loading = 'lazy';
-			img.src = coverUrl(h, 240);
+			window.FundusPics.load(img, coverUrl(h, 240));
 			listPic(img, () => badge);
 			b.appendChild(favBox(h, img));
 		} else if ((h.type === 'image' || h.type === 'video') && h.fileId > 0) {
@@ -216,19 +215,18 @@
 			const img = document.createElement('img');
 			img.className = 'fa-thumb';
 			img.alt = '';
-			img.loading = 'lazy';
 			const preview = listPreview(h, 240);
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
 			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?v=' + (h.mtime || 0);
-			img.src = own ? still : preview;
+			window.FundusPics.load(img, own ? still : preview);
 			// no picture for this one (e.g. HEIC without Imagick): the badge at once; asked again only when it may still
 			// come – refused while the sign-in is renewed, or being made by the 360° viewer (1.3.0.2)
 			const noPic = () => {
 				if (own && img.src.indexOf('/api/still/') >= 0) {
 					img.addEventListener('error', noPic, { once: true });
-					img.src = preview;
+					window.FundusPics.load(img, preview);
 				} else if (img.isConnected) {
 					img.replaceWith(badge);
 					if (own) {
@@ -249,9 +247,8 @@
 				const img = document.createElement('img');
 				img.className = 'fa-thumb';
 				img.alt = '';
-				img.loading = 'lazy';
 				img.referrerPolicy = 'no-referrer';
-				img.src = clipThumbUrl(h);
+				window.FundusPics.load(img, clipThumbUrl(h));
 				listPic(img, () => miniPage(h, 'fa-thumb'));
 				b.appendChild(favBox(h, img));
 			} else {

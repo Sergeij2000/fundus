@@ -381,7 +381,7 @@ class PageController extends Controller {
 			'Search your files in Nextcloud and collect finds.',
 			'Once, with password and confirmation code. Fundus then stays signed in.',
 			'{n} matches', '1 match', 'No matches.', 'Recently changed', 'best first', 'newest first',
-			'oldest first', 'name A–Z', 'name Z–A', 'Show more', 'Search failed. Please try again.', 'Search {t}', 'Sign-in {t}', 'tries: {list}', 'silent sign-in {t}', 'Server {t}', 'Network {t}', 'Display {t}', 'list {t}', 'words {t}', '{n} candidates', 'data {t}', 'checking {t}', '{n} shared', 'ranking {t}', '{n} texts, {mb}', 'page {t}', 'texts {t}', 'snippets {t}', 'Server: {steps}',
+			'oldest first', 'name A–Z', 'name Z–A', 'Show more', 'Search failed. Please try again.', 'Search {t}', 'Sign-in {t}', 'tries: {list}', 'silent sign-in {t}', 'Server {t}', 'Network {t}', 'Display {t}', 'list {t}', 'words {t}', '{n} candidates', 'data {t}', 'checking {t}', '{n} shared', 'ranking {t}', '{n} texts, {mb}', 'page {t}', 'filing {t}', 'texts {t}', 'snippets {t}', 'Server: {steps}',
 			'Reset', 'Type', 'Folder', 'All folders', 'Period', 'From', 'To', 'Sort', 'Show {n} matches',
 			'Save as default', 'Saved as default – “Reset” brings it back', 'Could not save the default', 'Size log', 'Copied to the clipboard', 'Hide filters', 'Show filters', 'Zoom', 'Larger', 'Smaller', 'Back to 100 %', 'Not read yet',
 			'Best match', 'Newest first', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Recently recognised', 'recently recognised', 'Back to the top', 'One page up', 'One page down', 'Show or hide the mail head', 'List position', 'Settings', 'Theme', 'Design', 'Colours and shapes – everything stays in its place', 'Automatic: like this device', 'Always light', 'Always dark', 'Light', 'Dark',
