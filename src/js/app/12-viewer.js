@@ -275,6 +275,7 @@
 					cov.src = ownCover;
 				}
 			}
+			viewer.queue = queueFor(h);   // the list it was opened from goes on, whatever the list beside shows later
 			musicPreload(h);
 			{
 				// the tags from the list at once, the file's own follow
@@ -307,7 +308,7 @@
 			}
 			if (reuse) {
 				viewer.autoPlay = false;
-				musicQueueHere();   // opened from this list: it goes on with this list
+				musicQueue(viewer.queue);   // opened from another list: it goes on with that one
 			} else if (viewer.autoPlay) {
 				// ⏭ ⏮, the end of the title before, or music was playing: this one starts at once
 				viewer.autoPlay = false;
@@ -349,15 +350,13 @@
 			});
 			// "4 of 12" right above the cover, as the album line (1.1.1.105, Jo): the title's place among
 			// the songs of the list
-			const songs = entryList().filter((x) => showMode(x) === 'audio');
-			const at = songs.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
 			const coverCol = document.createElement('div');
 			coverCol.className = 'fa-audio-covercol';
 			coverCol.append(covBox);
-			if (at >= 0 && (songs.length > 1 || partLeft(1) || partLeft(-1))) {
+			if (queueText(viewer.queue, h)) {
 				const pos = document.createElement('div');
 				pos.className = 'fa-audio-pos';
-				pos.textContent = imgCount(songs, at);
+				pos.textContent = queueText(viewer.queue, h);
 				// no cover: above the title instead
 				const place = () => (ownCover && cov.parentNode ? coverCol.prepend(pos) : tags.prepend(pos));
 				place();
@@ -380,7 +379,8 @@
 						return;
 					}
 					viewer.audio = d;
-					tags.textContent = '';
+					// (without a cover "4 of 12" stands in here: it stays – it vanished as soon as the tags came, up to 1.3.3.14)
+					[...tags.children].forEach((x) => x.classList.contains('fa-audio-pos') || x.remove());
 					const line = (cls, text) => {
 						if (text) {
 							const el = document.createElement('div');
@@ -766,6 +766,11 @@
 		}
 		return st.base > 0 ? '' : tr('{n} of {all}', { n: i + 1, all: list.length + (partLeft(1) || st.more ? '+' : '') });
 	}
+	/** A song opened from a list that holds other files too, and that list is still shown: paging goes through all of them. */
+	function queueMixed(h) {
+		const q = viewer.queue;
+		return !!q && !q.pure && q.key === st.shownKey && imgIndex(entryList(), h) >= 0;
+	}
 	/** Another part of the list came while a file is shown, or the viewer became large or small. */
 	function imgNavFresh() {
 		if (viewer.hit && !$('fa-viewer').hidden && !viewer.leaving) {
@@ -978,12 +983,17 @@
 				x.remove();   // from the file before, in the other place
 			}
 		});
-		if (i < 0 ? !listHolds(h) : !entryMany()) {
+		// music: through its queue, whatever the list beside it shows (1.3.3.15, Jo)
+		const q = viewer.mode === 'audio' && !queueMixed(h) ? viewer.queue : null;
+		if (q ? !queueLeft(q, h, 1) && !queueLeft(q, h, -1) : (i < 0 ? !listHolds(h) : !entryMany())) {
 			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
 			cnt.hidden = true;
 			return;
 		}
-		cnt.textContent = i < 0 ? '' : imgCount(list, i);
+		cnt.textContent = q ? queueText(q, h) : (i < 0 ? '' : imgCount(list, i));
+		if (q && document.querySelector('.fa-audio-pos') && cnt.textContent) {
+			document.querySelector('.fa-audio-pos').textContent = cnt.textContent;
+		}
 		cnt.hidden = cnt.textContent === '';
 		const arrow = (dir) => {
 			const b = document.createElement('button');
@@ -1001,7 +1011,7 @@
 		};
 		[[-1, i > 0], [1, i < list.length - 1]].forEach(([dir, near]) => {
 			const has = box.querySelector(':scope > .fa-imgnav-' + (dir < 0 ? 'prev' : 'next'));
-			if (!near && !partLeft(dir) && i >= 0) {
+			if (q ? !queueLeft(q, h, dir) : !near && !partLeft(dir) && i >= 0) {
 				if (has) {
 					has.remove();
 				}

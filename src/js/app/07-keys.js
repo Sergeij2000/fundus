@@ -269,11 +269,13 @@
 			return false;
 		}
 		const a = doc.activeElement;
-		if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.getAttribute('role') === 'slider')) {
+		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
+		const read = doc !== document && viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing');
+		// a program file is shown in a text field – while only read it takes no keys (1.3.3.15, Jo: pages as a note does)
+		if (a && ((/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(read && a.id === 'source')) || a.getAttribute('role') === 'slider')) {
 			return false;
 		}
-		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
-		if (doc !== document && !(viewer.mode === 'mail' || (viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing')))) {
+		if (doc !== document && viewer.mode !== 'mail' && !read) {
 			return false;
 		}
 		if (doc === document && a && a.isContentEditable) {

@@ -690,7 +690,7 @@ Auf der Fundus-Seite in Nextcloud findest du das Menü rechts oben unter **☰**
 | ↑ ↓ | in der Liste von Eintrag zu Eintrag, im Dokument scrollen. Es gilt, wo der Mauszeiger steht |
 | Enter | den markierten Eintrag öffnen |
 | Esc | zurück zur Liste; eine ausgeblendete Liste kommt wieder |
-| ← → | voriger und nächster Eintrag der Liste |
+| ← → | voriger und nächster Eintrag der Liste; im Musik-Player voriger und nächster Titel |
 | Leertaste | Musik oder Video starten und anhalten, im Dokument eine Seite weiter |
 | ⌘F oder Strg+F | in der Liste ins Suchfeld, im Dokument darin suchen |
 | ⌘S oder Strg+S | die Notiz sichern |

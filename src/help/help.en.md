@@ -615,7 +615,7 @@ On the Fundus page in Nextcloud the menu is at the top right under **☰**. It h
 | ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
 | Enter | open the marked entry |
 | Esc | back to the list; a hidden list comes back |
-| ← → | previous and next entry of the list |
+| ← → | previous and next entry of the list; in the music player previous and next title |
 | Space | play and pause music or video, in a document one page on |
 | ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |
 | ⌘S or Ctrl+S | save the note |

@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.15 — 2026-12-25
+- Two columns: music goes on in the list it was started from, also when the list beside it shows something else; the arrow keys and the page arrows in the player turn through the music's list
+- Music started in the middle of a long list goes on to the end of the list, and repeat starts again with its real first title
+- Shuffle draws from the whole list instead of the part loaded so far; favourites only finds the next favourite however far away it is
+- The place in the list ("4 of 12") no longer vanishes for songs without a cover
+- Program files: the arrow keys turn to the next entry while a file is only read, as with notes
+
 ## 1.3.3.14 — 2026-12-25
 - Scrolling a long list no longer stops to load: the next entries are fetched ahead of time, at least 30, and more of them when the server is slow or the list is scrolled quickly
 - While the list moves, its place is no longer set; tidying up waits until it rests

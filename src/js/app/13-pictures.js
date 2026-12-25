@@ -2,7 +2,7 @@
 	/**
 	 * Turns to the entry before or after (dir) – every way there comes through here: the arrows, ← →, a swipe,
 	 * ⏮ ⏭ and the end of a title, ↑ ↓ (1.3.3.5; before, three ways of their own that did not do the same).
-	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.to: this one (shuffle);
+	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.again: the only one playable starts anew;
 	 * opts.music: only music, as its own buttons and the end of a title turn (1.1.0.70);
 	 * opts.list: picked in the list (↑ ↓ over it, two columns): opened as by a click, no sliding.
 	 */
@@ -12,66 +12,65 @@
 			return;
 		}
 		const player = viewer.mode === 'audio' && !opts.list;
-		if (player && !opts.to) {
-			// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title
-			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
-			// over again at its end
-			const r = repeatMode();
-			if (r === 'shuffle') {
-				const to = dir > 0 ? shuffleNext(entryList(), h) : shufflePrev();
-				if (!to || sameHit(to, h)) {
-					zoomSet(zoom.s, zoom.x, zoom.y, true);
-					return;
-				}
-				opts = { ...opts, to };
-			} else if (r === 'all' && opts.wrap === undefined) {
-				opts = { ...opts, wrap: true };
-			}
+		// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title does (Jo 04.12.2026):
+		// shuffle a random title of the list (back the way it came), the list over again at its end. Through the music's
+		// queue (1.3.3.15): two columns, another list beside it – the music goes on all the same
+		const shuffle = player && repeatMode() === 'shuffle';
+		const q = player && viewer.queue && (opts.music || shuffle || favOnly() || !queueMixed(h)) ? viewer.queue : null;
+		if (q && opts.wrap === undefined && repeatMode() === 'all') {
+			opts = { ...opts, wrap: true };
 		}
-		// favourites only: the player passes the others by
-		const music = player && (!!opts.music || !!opts.to || (favOnly() && hasFav(entryList())));
 		const cur = player ? viewerVideo() : null;
 		const play = opts.play !== undefined ? opts.play : !!(cur && !cur.paused && !cur.ended);
 		if (entryGo.busy) {
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
 			return;
 		}
-		const how = music ? { ok: musicFilter } : {};
-		let t = null;
-		if (opts.to) {
-			t = entryList().find((x) => sameHit(x, opts.to)) || null;   // shuffle: this title
-		} else {
-			t = entryNear(h, dir, how);
-			if (!t && (entryList().some((x) => sameHit(x, h)) ? partLeft(dir) : listHolds(h) !== false)) {
-				// the end of what is loaded: the next part of the list first (1.3.3.3)
-				entryGo.busy = true;
-				const cnt = $('fa-viewer-count');
-				const said = cnt.textContent;
-				if (!opts.list) {
-					zoomSet(zoom.s, zoom.x, zoom.y, true);
-					cnt.textContent = tr('Loading …');
-					cnt.hidden = false;
-				}
-				try {
-					t = await entryFind(h, dir, how);
-				} catch (e) {
-					// stays at this one
-				}
-				entryGo.busy = false;
-				if (!opts.list && viewer.hit === h) {
-					cnt.textContent = said;
-					cnt.hidden = said === '';
-					imgNavFresh();
-				}
-				if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
-					return;   // another one was opened meanwhile
-				}
+		if (q && entryGo.sliding) {
+			return;   // one page turn at a time
+		}
+		const list = entryList().some((x) => sameHit(x, h));
+		let t = q ? queueNear(q, h, dir) : entryNear(h, dir);
+		if (!t && (q ? !(shuffle && dir < 0) && (!q.end[dir] || opts.wrap || (shuffle && dir > 0) || (favOnly() && q.favs === undefined)) : (list ? partLeft(dir) : listHolds(h) !== false))) {
+			// the end of what is loaded: the next part of the list first (1.3.3.3)
+			entryGo.busy = true;
+			const cnt = $('fa-viewer-count');
+			const said = cnt.textContent;
+			if (!opts.list) {
+				zoomSet(zoom.s, zoom.x, zoom.y, true);
+				cnt.textContent = tr('Loading …');
+				cnt.hidden = false;
 			}
-			if (!t && opts.wrap) {
-				const all = entryList().filter(musicFilter(entryList()));
-				const w = all[dir > 0 ? 0 : all.length - 1];
-				t = w && !sameHit(w, h) ? w : null;
+			try {
+				t = q ? await queueNext(q, h, dir, opts.wrap) : await entryFind(h, dir);
+			} catch (e) {
+				// stays at this one
 			}
+			entryGo.busy = false;
+			if (!opts.list && viewer.hit === h) {
+				cnt.textContent = said;
+				cnt.hidden = said === '';
+				imgNavFresh();
+			}
+			if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
+				return;   // another one was opened meanwhile
+			}
+		}
+		if (q && t && sameHit(t, h)) {
+			// the only one that may play (favourites only, Jo 05.12.2026): the list over again is this one again
+			if (opts.again && viewerVideo()) {
+				viewerVideo().currentTime = 0;
+				vidPlay(true);
+				return;
+			}
+			t = null;
+		}
+		if (q && t) {
+			if (shuffle) {
+				shuffleLeave(h, dir);
+			}
+			queueAt(q, t);
+			viewer.queueKeep = q;
 		}
 		if (opts.list) {
 			if (t) {
@@ -84,6 +83,7 @@
 		}
 		if (t && viewer.hit === h) {
 			if (entryGo.sliding) {
+				viewer.queueKeep = null;
 				return;   // one page turn at a time
 			}
 			if (!leaveAsked(t, () => entryGo(dir, opts))) {

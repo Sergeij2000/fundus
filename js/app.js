@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.14';
+	const VERSION = '1.3.3.15';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4779,11 +4779,13 @@
 			return false;
 		}
 		const a = doc.activeElement;
-		if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.getAttribute('role') === 'slider')) {
+		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
+		const read = doc !== document && viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing');
+		// a program file is shown in a text field – while only read it takes no keys (1.3.3.15, Jo: pages as a note does)
+		if (a && ((/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(read && a.id === 'source')) || a.getAttribute('role') === 'slider')) {
 			return false;
 		}
-		// MiniMark: while reading; written in, the arrows move the caret. Office, web pages, the 360° viewer keep theirs
-		if (doc !== document && !(viewer.mode === 'mail' || (viewer.mode === 'md' && !$('fa-viewer-edit').classList.contains('fa-editing')))) {
+		if (doc !== document && viewer.mode !== 'mail' && !read) {
 			return false;
 		}
 		if (doc === document && a && a.isContentEditable) {
@@ -5155,13 +5157,8 @@
 		}
 		if (v.currentTime > 1) {
 			v.currentTime = 0;
-		} else if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
-			const t = shufflePrev();   // shuffle: back the way it came
-			if (t) {
-				entryGo(-1, { play: true, to: t });
-			} else {
-				v.currentTime = 0;
-			}
+		} else if (viewer.mode === 'audio' && repeatMode() === 'shuffle' && !shuf.back.length) {
+			v.currentTime = 0;   // shuffle goes back the way it came: nothing before this one
 		} else if (PAGED.includes(viewer.mode)) {
 			entryGo(-1, { play: viewer.mode === 'audio', music: true });   // music: the title before starts at once (1.1.0.70)
 		}
@@ -5178,10 +5175,6 @@
 		}
 		if (!v || !PAGED.includes(viewer.mode) || document.querySelector('.fa-sheet-wrap:not([hidden])')) {
 			return false;
-		}
-		if (viewer.mode === 'audio' && repeatMode() === 'shuffle') {
-			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
-			return true;
 		}
 		entryGo(1, { play: viewer.mode === 'audio', music: true, wrap: viewer.mode === 'audio' && repeatMode() === 'all' });
 		return true;
@@ -5207,39 +5200,255 @@
 	}
 	const isFav = (x) => x.fileId > 0 && window.FundusFav.isOn(x.fileId, x.pinned);   // from the store (1.1.1.56)
 	const hasFav = (list) => list.some((x) => showMode(x) === 'audio' && isFav(x));
-	/** Which titles of this list may play next. */
-	function musicFilter(list) {
-		const fav = favOnly() && hasFav(list);
+	/** Which titles of this queue may play next. */
+	function musicFilter(q) {
+		const fav = favOnly() && (!!q.favs || hasFav(q.list));
 		return (x) => !!x && showMode(x) === 'audio' && (!fav || isFav(x));
+	}
+	/*
+	 * The music's queue – the one door for what plays next and before (1.3.3.15, Jo): the big player, the music bar,
+	 * the media keys, ← →, a swipe, the end of a title, repeat, shuffle and "4 of 12" all ask here. It is the list the
+	 * title was opened from, whatever the list beside the player shows by now, and goes on from the title itself: the
+	 * last one known is the cursor, the server gives what follows. q.list: the titles known in a row around the one
+	 * playing; q.edge: the entries at its ends (also ones that are no music); q.end: nothing more that way; q.base:
+	 * the place of the first (null: not known).
+	 *
+	 * THE RULES OF THE MUSIC – each asked for by Jo, each with a test (tests/ui/music_queue.js):
+	 *  1. The music goes on in the list it was started from, also when the list beside or behind it shows something else.
+	 *     (Until 1.3.3.14 the big player asked the list on the screen: searched for something else, it fell silent at the
+	 *     end of the title – two columns only, one column went on.)
+	 *  2. Two columns: ← → in the player turn through the music's list, not through the list beside it (25.12.2026).
+	 *  3. Opened from another list, the title playing goes on with that one (1.1.0.88).
+	 *  4. Started in the middle of a long list it goes on to the list's end; repeat starts with the list's real first title.
+	 *  5. Shuffle draws from the whole list, each title once before a new round; back goes the way it came.
+	 *  6. Favourites only: the others are passed, however far away the next favourite is; a list without any plays all.
+	 *  7. A list with pictures too, and still shown: ← → go through all of them, the end of a title to the next title.
+	 * What comes next is fetched while a title plays (queueAhead): with the screen off, iOS lets the music go on only when
+	 * the next title is there at once – never make musicEnded wait for the server when it can be avoided.
+	 */
+	function queueHere() {
+		const all = entryList(true);
+		const list = all.filter((x) => showMode(x) === 'audio');
+		return {
+			lk: JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, f.afield, f.album, f.fav]), key: st.shownKey,
+			list, edge: { [-1]: all[0], 1: all[all.length - 1] }, end: { ...st.end }, qs: st.lastQs || '', total: st.total, more: st.more,
+			pure: list.length === all.length, base: st.partOf ? null : st.base, f: { ...f }, label: album() ? f.albumName : '',
+		};
+	}
+	/** The queue for a title that opens: kept while the player turns on, else the list it was picked from, else the music's own. */
+	function queueFor(h) {
+		const kept = viewer.queueKeep;
+		viewer.queueKeep = null;
+		if (kept) {
+			return kept;
+		}
+		if (st.shownKey === lastKey() && imgIndex(entryList(), h) >= 0) {
+			return queueHere();
+		}
+		return music.q && imgIndex(music.q.list, h) >= 0 ? music.q
+			: { lk: '', key: '', list: [h], edge: {}, end: { [-1]: true, 1: true }, qs: '', total: 1, more: false, pure: false, base: null, f: null, label: '' };
+	}
+	/** The title is the queue's place now; one from elsewhere (shuffle): its surroundings are asked for when needed. */
+	function queueAt(q, h) {
+		if (imgIndex(q.list, h) < 0) {
+			Object.assign(q, { list: [h], edge: { [-1]: h, 1: h }, end: { [-1]: !q.qs, 1: !q.qs }, base: null });
+		}
+	}
+	/** An answer of the server as the queue's titles. */
+	function queuePart(q, d) {
+		const list = d.hits.filter((x) => showMode(x) === 'audio');
+		q.pure = q.pure && list.length === d.hits.length;
+		return list;
+	}
+	function queueSet(q, d) {
+		Object.assign(q, { list: queuePart(q, d), edge: { [-1]: d.hits[0], 1: d.hits[d.hits.length - 1] },
+			end: { [-1]: !d.offset && !d.partOf, 1: !d.rest }, base: d.partOf ? null : d.offset, total: d.partOf ? q.total : d.total });
+	}
+	/** More of the queue behind (1) or in front of (-1) what is known; one after the other. */
+	async function queueMore(q, dir) {
+		while (q.run) {
+			await q.run.catch(() => {});
+		}
+		const e = q.edge[dir];
+		if (q.end[dir] || !e || !q.qs) {
+			q.end[dir] = true;
+			return;
+		}
+		q.run = listAsk(q.qs, { ...cursorOf(dir > 0 ? 'after' : 'before', e), limit: 50 });
+		try {
+			const d = await q.run;
+			if (q.edge[dir] !== e) {
+				return;   // the queue went elsewhere meanwhile
+			}
+			if (d.cursor === false || !d.hits.length) {
+				q.end[dir] = true;
+				return;
+			}
+			const add = queuePart(q, d).filter((x) => imgIndex(q.list, x) < 0);
+			q.list = dir > 0 ? q.list.concat(add) : add.concat(q.list);
+			q.edge[dir] = d.hits[dir > 0 ? d.hits.length - 1 : 0];
+			q.end[dir] = dir > 0 ? !d.rest : !d.partOf && !d.offset;
+			if (d.partOf) {
+				q.base = null;
+			} else {
+				q.base = dir > 0 ? d.offset + d.hits.length - q.list.length : d.offset;
+				q.total = d.total;
+			}
+		} finally {
+			q.run = null;
+		}
+	}
+	/** Favourites only: does the queue hold any, also where it is not known yet? */
+	async function queueFavs(q) {
+		if (hasFav(q.list)) {
+			return true;
+		}
+		if (q.end[1] && q.end[-1]) {
+			return false;
+		}
+		if (q.favs === undefined) {
+			q.favs = (await listAsk(q.qs, { ...queueFavAsk(q), limit: 1 })).total > 0;
+		}
+		return q.favs;
+	}
+	/** The queue's question for its favourites alone. */
+	function queueFavAsk(q) {
+		const type = (new URLSearchParams(q.qs).get('type') || '').split(',').filter(Boolean);
+		return { type: type.includes('pinned') ? type.join(',') : type.concat('pinned').join(','), fav: 'only' };
+	}
+	/** The next (1) or previous (-1) title among those known; null: none there. */
+	function queueNear(q, h, dir) {
+		if (repeatMode() === 'shuffle') {
+			return dir < 0 ? shuf.back[shuf.back.length - 1] || null : (q.rnd && sameHit(q.rnd.of, h) && musicFilter(q)(q.rnd.t) ? q.rnd.t : null);
+		}
+		if (favOnly() && !hasFav(q.list) && q.favs === undefined && !(q.end[1] && q.end[-1])) {
+			return null;   // not known yet whether there are favourites: asked first
+		}
+		const i = imgIndex(q.list, h);
+		const rest = dir > 0 ? q.list.slice(i + 1) : q.list.slice(0, Math.max(0, i)).reverse();
+		return rest.find(musicFilter(q)) || null;
+	}
+	/** The same, asking the server on; wrap: past the end the first (last) one of the whole list. */
+	async function queueNext(q, h, dir, wrap) {
+		if (repeatMode() === 'shuffle') {
+			return queueNear(q, h, dir) || (dir > 0 ? shufflePick(q, h) : null);
+		}
+		if (favOnly()) {
+			await queueFavs(q);
+		}
+		queueAt(q, h);
+		for (let n = 0, cur = h, over = false; n < 60; n++) {
+			const t = cur ? queueNear(q, cur, dir) : (dir > 0 ? q.list : q.list.slice().reverse()).find(musicFilter(q));
+			if (t) {
+				return t;
+			}
+			if (!q.end[dir]) {
+				await queueMore(q, dir);
+				continue;
+			}
+			if (!wrap || over) {
+				return null;
+			}
+			over = true;
+			cur = null;
+			if (!q.end[-dir]) {
+				// repeat: the list's own beginning (end), not that of the part known (1.3.3.15)
+				queueSet(q, await listAsk(q.qs, { offset: dir > 0 ? 0 : Math.max(0, q.total - 50), limit: 50 }));
+			}
+		}
+		return null;
+	}
+	/** Is there anything to turn to that way? */
+	function queueLeft(q, h, dir) {
+		if (repeatMode() === 'shuffle') {
+			return dir > 0 ? q.total > 1 : shuf.back.length > 0;
+		}
+		return !!queueNear(q, h, dir) || !q.end[dir];
+	}
+	/** "4 of 12": the title's place in the queue; '' – not known. */
+	function queueText(q, h) {
+		const i = imgIndex(q.list, h);
+		if (i < 0 || q.base === null || (q.list.length < 2 && q.end[1] && q.end[-1])) {
+			return '';
+		}
+		if (q.pure) {
+			return tr('{n} of {all}', { n: fmtN(q.base + i + 1), all: fmtN(q.total) + (q.more ? '+' : '') });
+		}
+		return q.end[-1] ? tr('{n} of {all}', { n: i + 1, all: q.list.length + (q.end[1] ? '' : '+') }) : '';
 	}
 	/*
 	 * Shuffle (1.1.0.77): the titles of the list in a random order, each once, then a new round. ⏮
 	 * goes back the way it came. The one way for the viewer and the music in the background.
+	 * A long list (1.3.3.15): out of the whole of it, not only of what is loaded – a part from a random place is asked
+	 * for. Picked ahead of time (queueAhead), so the next title is there at once, also with the screen off.
 	 */
 	const shuf = { done: new Set(), back: [] };
 	const hitKey = (h) => String(h.fileId || h.path);
-	function shuffleNext(list, cur) {
-		const audio = list.filter(musicFilter(list));
-		if (cur) {
-			shuf.done.add(hitKey(cur));
-			shuf.back.push(cur);
-		}
-		let left = audio.filter((x) => !shuf.done.has(hitKey(x)));
-		if (!left.length) {
-			shuf.done.clear();   // all played: a new round, not starting with the one just heard
-			if (cur) {
-				shuf.done.add(hitKey(cur));
+	/** The title left for another by shuffle: it was played; ⏮ comes back to it. */
+	function shuffleLeave(h, dir) {
+		if (dir > 0) {
+			shuf.done.add(hitKey(h));
+			shuf.back.push(h);
+		} else {
+			const t = shuf.back.pop();
+			if (t) {
+				shuf.done.delete(hitKey(t));
 			}
-			left = audio.filter((x) => !shuf.done.has(hitKey(x)));
 		}
-		return left.length ? left[Math.floor(Math.random() * left.length)] : cur;
 	}
-	function shufflePrev() {
-		const h = shuf.back.pop() || null;
-		if (h) {
-			shuf.done.delete(hitKey(h));
+	async function shufflePick(q, cur) {
+		const any = (l) => (l.length ? l[Math.floor(Math.random() * l.length)] : null);
+		const fav = favOnly() && await queueFavs(q);
+		const ok = musicFilter(q);
+		const left = (l) => l.filter((x) => ok(x) && !shuf.done.has(hitKey(x)) && !sameHit(x, cur));
+		const whole = q.end[1] && q.end[-1];
+		let total = q.total;
+		const part = async (offset) => {
+			const d = await listAsk(q.qs, { ...(fav ? queueFavAsk(q) : {}), offset, limit: 30 });
+			total = d.total;
+			return left(d.hits);
+		};
+		for (let round = 0; round < 2; round++) {
+			let t = whole ? any(left(q.list)) : null;
+			if (!whole) {
+				if (fav) {
+					t = any(await part(0));
+				}
+				for (let n = 0; n < 5 && !t && total > 0; n++) {
+					t = any(await part(Math.floor(Math.random() * Math.max(1, total - 15))));
+				}
+				for (let o = 0; o < total && !t; o += 30) {
+					t = any(await part(o));   // nearly all played: the ones left are looked up
+				}
+			}
+			if (t) {
+				return t;
+			}
+			shuf.done.clear();   // all played: a new round, not starting with the one just heard
 		}
-		return h;
+		return null;
+	}
+	/** What comes next is made ready while this one plays: at the edge of what is known the next part, with shuffle the pick. */
+	function queueAhead(q, h) {
+		if (repeatMode() === 'shuffle') {
+			if (!q.rnd || !sameHit(q.rnd.of, h)) {
+				q.rnd = null;
+				shufflePick(q, h).then((t) => {
+					q.rnd = t ? { of: h, t } : null;
+				}).catch(() => {});
+			}
+			return;
+		}
+		const i = imgIndex(q.list, h);
+		[1, -1].forEach((dir) => {
+			if (!q.end[dir] && (dir > 0 ? q.list.length - 1 - i : i) < 3) {
+				queueMore(q, dir).then(() => {
+					if (viewer.queue === q && viewer.mode === 'audio') {
+						imgNavFresh();
+					}
+				}).catch(() => {});
+			}
+		});
 	}
 	function repeatMode() {
 		try {
@@ -5282,22 +5491,7 @@
 			vidPlay(true);
 			return;
 		}
-		if (r === 'shuffle') {
-			entryGo(1, { play: true, to: shuffleNext(entryList(), viewer.hit) });
-			return;
-		}
-		if (r === 'all' && !partLeft(1)) {
-			// "the list again" with only this title to play – favourites only and it is the only
-			// favourite (Jo 05.12.2026): it starts again, as the list over again would
-			const list = entryList();
-			const playable = list.filter(musicFilter(list));
-			if (playable.length === 1 && sameHit(playable[0], viewer.hit)) {
-				m.currentTime = 0;
-				vidPlay(true);
-				return;
-			}
-		}
-		entryGo(1, { play: true, music: true, wrap: r === 'all' });
+		entryGo(1, { play: true, music: true, wrap: r === 'all', again: true });
 	}
 	/*
 	 * Music in the background (1.1.0.75): the title playing goes on when the viewer closes and a new
@@ -5306,7 +5500,7 @@
 	 * that list –, title and album, ⏮ play/pause ⏭, a gold line for the position. Media keys, repeat
 	 * and the end of a title work on it as in the viewer.
 	 */
-	const music = { el: null, h: null, list: [], i: -1, qs: '', total: 0, f: null, label: '' };
+	const music = { el: null, h: null, q: null };
 	function sameHit(a, b) {
 		return !!a && !!b && (a.fileId ? a.fileId === b.fileId : a.path === b.path);
 	}
@@ -5321,10 +5515,12 @@
 	}
 	/** The covers of the titles before and after are fetched now, so paging shows them at once. */
 	function musicPreload(h) {
-		const list = entryList();
+		const q = viewer.queue;
+		queueAhead(q, h);
+		const list = q.list;
 		const i = imgIndex(list, h);
 		const keep = [];
-		const ok = musicFilter(list);
+		const ok = musicFilter(q);
 		[1, -1].forEach((dir) => {
 			for (let j = i + dir, n = 0; list[j] && n < 2; j += dir) {
 				if (ok(list[j])) {
@@ -5555,10 +5751,6 @@
 	function musicAdopt(m) {
 		const h = m.fxHit;
 		if (music.el === m) {
-			const i = imgIndex(music.list, h);
-			if (i >= 0) {
-				music.i = i;
-			}
 			music.h = h;
 			miniDraw();
 			return;
@@ -5568,26 +5760,17 @@
 		}
 		music.el = m;
 		music.h = h;
-		musicQueueHere();
+		musicQueue(viewerVideo() === m && viewer.queue ? viewer.queue : music.q);
 		miniDraw();
 	}
-	/**
-	 * The list shown now is the music's queue (1.1.0.88): the title playing, opened again from another
-	 * list (the favourites), went on with the album it was started from – now with this list.
-	 */
-	function musicQueueHere() {
-		const lk = JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, f.afield, f.album, f.fav]);
-		if (music.lk !== lk) {
-			shuf.done.clear();   // another list: shuffle starts afresh
+	/** From now on the music goes on in this queue; another list: shuffle starts afresh. */
+	function musicQueue(q) {
+		if (musicQueue.lk !== q.lk) {
+			shuf.done.clear();
 			shuf.back = [];
-			music.lk = lk;
+			musicQueue.lk = q.lk;
 		}
-		music.list = entryList().filter((x) => showMode(x) === 'audio');
-		music.i = imgIndex(music.list, music.h);
-		music.qs = st.lastQs || '';
-		music.total = st.total;
-		music.f = { ...f };
-		music.label = album() ? f.albumName : '';
+		music.q = q;
 	}
 	/**
 	 * A media element let go (1.1.2.21, Jo – the app grew slower while browsing albums with music
@@ -5652,51 +5835,35 @@
 		if (!m || musicStep.busy) {
 			return false;
 		}
-		let j = music.i + dir;
-		if (repeatMode() === 'shuffle') {
-			// shuffle: a random title of the list / back the way it came
-			const t = dir > 0 ? shuffleNext(music.list, music.h) : shufflePrev();
-			j = t ? imgIndex(music.list, t) : (dir > 0 ? music.list.length : 0);
-			if (!t && dir < 0) {
-				m.currentTime = 0;
-				return true;
-			}
-		} else if (j >= music.list.length && music.list.length < music.total && music.qs) {
+		const q = music.q;
+		const was = music.h;
+		const shuffle = repeatMode() === 'shuffle';
+		if (shuffle && dir < 0 && !shuf.back.length) {
+			m.currentTime = 0;
+			return true;
+		}
+		let h = queueNear(q, was, dir);   // at once when known: with the screen off iOS lets the music go on only so
+		if (!h) {
 			musicStep.busy = true;
 			try {
-				const q = new URLSearchParams(music.qs);
-				q.set('offset', String(music.list.length));
-				q.set('limit', '100');
-				const d = await api('/api/search?' + q.toString());
-				music.list = music.list.concat((d.hits || []).filter((x) => showMode(x) === 'audio' && imgIndex(music.list, x) < 0));
+				h = await queueNext(q, was, dir, opts.wrap);
 			} catch (e) {
 				// stays with what is known
 			}
 			musicStep.busy = false;
-		}
-		const ok = musicFilter(music.list);   // favourites only: the others are passed
-		while (music.list[j] && !ok(music.list[j])) {
-			j += dir;
-		}
-		if (j >= music.list.length) {
-			if (!opts.wrap) {
-				miniDraw();   // the end of the list: it stops
-				return false;
-			}
-			j = music.list.findIndex(ok);
-		}
-		if (j < 0) {
-			if (opts.wrap) {
-				for (j = music.list.length - 1; j >= 0 && !ok(music.list[j]); j--);
-			} else {
-				j = music.list.findIndex(ok);
+			if (music.el !== m || music.h !== was) {
+				return false;   // another title was started meanwhile
 			}
 		}
-		const h = music.list[j];
 		if (!h) {
+			miniDraw();   // the end of the list: it stops
 			return false;
 		}
-		music.i = j;
+		if (shuffle) {
+			shuffleLeave(was, dir);
+		}
+		queueAt(q, h);
+		queueAhead(q, h);
 		music.h = h;
 		m.fxHit = h;
 		m.src = davUrl(h);
@@ -5720,6 +5887,7 @@
 			return;
 		}
 		if (!music.el.paused || sameHit(music.el.fxHit, music.h)) {
+			viewer.queueKeep = music.q;
 			openViewer(music.h, 'audio', true);
 		}
 	}
@@ -5793,17 +5961,17 @@
 	 * search before. The title plays on without a break (the viewer takes the same player).
 	 */
 	async function musicHome(listOnly) {
-		if (!music.f || !music.h) {
+		if (!music.q || !music.q.f || !music.h) {
 			return;
 		}
 		const key = (x) => JSON.stringify([x.q, x.type, x.folder, x.from, x.to, x.sort, x.afield, x.album, x.fav]);
 		// the list left behind marks what plays (its song, or its album) before it is kept for Back –
 		// Back then shows that entry (1.1.1.60, Jo)
 		markPlaying(music.h);
-		sizeLog('music home' + (listOnly === true ? ' (player tap)' : '') + (key(f) !== key(music.f) ? ' to ' + (music.f.albumName || music.f.q || music.f.afield || 'list') : ' (list already shown)') + ' stack ' + nav.stack.length);
-		if (key(f) !== key(music.f)) {
+		sizeLog('music home' + (listOnly === true ? ' (player tap)' : '') + (key(f) !== key(music.q.f) ? ' to ' + (music.q.f.albumName || music.q.f.q || music.q.f.afield || 'list') : ' (list already shown)') + ' stack ' + nav.stack.length);
+		if (key(f) !== key(music.q.f)) {
 			navPush();
-			Object.assign(f, music.f);
+			Object.assign(f, music.q.f);
 			$('fa-q').value = f.q || '';
 			qClearUi();
 			save();
@@ -5832,8 +6000,18 @@
 		}
 		// the list that plays (1.1.2.46, Jo: resetting the filters from the player switched the star off –
 		// the list shown changed, the music did not); before the music starts, the list shown
-		const playing = music.h && viewer.hit && sameHit(viewer.hit, music.h) && music.list && music.list.length;
-		const any = hasFav(playing ? music.list : entryList());
+		const q = viewer.queue;
+		if (!q) {
+			return;
+		}
+		const all = q.end[1] && q.end[-1];
+		if (!hasFav(q.list) && !all && q.favs === undefined) {
+			queueFavs(q).then(() => favDraw()).catch(() => {});   // a long list: the server knows (1.3.3.15)
+			if (favOnly()) {
+				return;
+			}
+		}
+		const any = hasFav(q.list) || (!all && !!q.favs);
 		if (!any && favOnly()) {
 			// a list without favourites: the star is off (1.1.1.7, Jo) – marking a title as favourite
 			// later must not turn "favourites only" on by itself; only the star itself does
@@ -5941,7 +6119,7 @@
 			bar.dataset.file = String(h.fileId || h.path);
 			const t = musicTags(h);
 			bar.querySelector('.fa-mini-t1').textContent = t.title;
-			bar.querySelector('.fa-mini-t2').textContent = music.label || [t.artist, t.album].filter(Boolean).join(' · ');
+			bar.querySelector('.fa-mini-t2').textContent = music.q.label || [t.artist, t.album].filter(Boolean).join(' · ');
 			const img = bar.querySelector('.fa-mini-cover img');
 			img.classList.remove('fa-mini-has');
 			if (t.cover) {
@@ -9957,6 +10135,7 @@
 					cov.src = ownCover;
 				}
 			}
+			viewer.queue = queueFor(h);   // the list it was opened from goes on, whatever the list beside shows later
 			musicPreload(h);
 			{
 				// the tags from the list at once, the file's own follow
@@ -9989,7 +10168,7 @@
 			}
 			if (reuse) {
 				viewer.autoPlay = false;
-				musicQueueHere();   // opened from this list: it goes on with this list
+				musicQueue(viewer.queue);   // opened from another list: it goes on with that one
 			} else if (viewer.autoPlay) {
 				// ⏭ ⏮, the end of the title before, or music was playing: this one starts at once
 				viewer.autoPlay = false;
@@ -10031,15 +10210,13 @@
 			});
 			// "4 of 12" right above the cover, as the album line (1.1.1.105, Jo): the title's place among
 			// the songs of the list
-			const songs = entryList().filter((x) => showMode(x) === 'audio');
-			const at = songs.findIndex((x) => (h.fileId ? x.fileId === h.fileId : x.path === h.path));
 			const coverCol = document.createElement('div');
 			coverCol.className = 'fa-audio-covercol';
 			coverCol.append(covBox);
-			if (at >= 0 && (songs.length > 1 || partLeft(1) || partLeft(-1))) {
+			if (queueText(viewer.queue, h)) {
 				const pos = document.createElement('div');
 				pos.className = 'fa-audio-pos';
-				pos.textContent = imgCount(songs, at);
+				pos.textContent = queueText(viewer.queue, h);
 				// no cover: above the title instead
 				const place = () => (ownCover && cov.parentNode ? coverCol.prepend(pos) : tags.prepend(pos));
 				place();
@@ -10062,7 +10239,8 @@
 						return;
 					}
 					viewer.audio = d;
-					tags.textContent = '';
+					// (without a cover "4 of 12" stands in here: it stays – it vanished as soon as the tags came, up to 1.3.3.14)
+					[...tags.children].forEach((x) => x.classList.contains('fa-audio-pos') || x.remove());
 					const line = (cls, text) => {
 						if (text) {
 							const el = document.createElement('div');
@@ -10448,6 +10626,11 @@
 		}
 		return st.base > 0 ? '' : tr('{n} of {all}', { n: i + 1, all: list.length + (partLeft(1) || st.more ? '+' : '') });
 	}
+	/** A song opened from a list that holds other files too, and that list is still shown: paging goes through all of them. */
+	function queueMixed(h) {
+		const q = viewer.queue;
+		return !!q && !q.pure && q.key === st.shownKey && imgIndex(entryList(), h) >= 0;
+	}
 	/** Another part of the list came while a file is shown, or the viewer became large or small. */
 	function imgNavFresh() {
 		if (viewer.hit && !$('fa-viewer').hidden && !viewer.leaving) {
@@ -10660,12 +10843,17 @@
 				x.remove();   // from the file before, in the other place
 			}
 		});
-		if (i < 0 ? !listHolds(h) : !entryMany()) {
+		// music: through its queue, whatever the list beside it shows (1.3.3.15, Jo)
+		const q = viewer.mode === 'audio' && !queueMixed(h) ? viewer.queue : null;
+		if (q ? !queueLeft(q, h, 1) && !queueLeft(q, h, -1) : (i < 0 ? !listHolds(h) : !entryMany())) {
 			box.querySelectorAll(':scope > .fa-imgnav').forEach((x) => x.remove());
 			cnt.hidden = true;
 			return;
 		}
-		cnt.textContent = i < 0 ? '' : imgCount(list, i);
+		cnt.textContent = q ? queueText(q, h) : (i < 0 ? '' : imgCount(list, i));
+		if (q && document.querySelector('.fa-audio-pos') && cnt.textContent) {
+			document.querySelector('.fa-audio-pos').textContent = cnt.textContent;
+		}
 		cnt.hidden = cnt.textContent === '';
 		const arrow = (dir) => {
 			const b = document.createElement('button');
@@ -10683,7 +10871,7 @@
 		};
 		[[-1, i > 0], [1, i < list.length - 1]].forEach(([dir, near]) => {
 			const has = box.querySelector(':scope > .fa-imgnav-' + (dir < 0 ? 'prev' : 'next'));
-			if (!near && !partLeft(dir) && i >= 0) {
+			if (q ? !queueLeft(q, h, dir) : !near && !partLeft(dir) && i >= 0) {
 				if (has) {
 					has.remove();
 				}
@@ -10912,7 +11100,7 @@
 	/**
 	 * Turns to the entry before or after (dir) – every way there comes through here: the arrows, ← →, a swipe,
 	 * ⏮ ⏭ and the end of a title, ↑ ↓ (1.3.3.5; before, three ways of their own that did not do the same).
-	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.to: this one (shuffle);
+	 * opts.play: music starts at once; opts.wrap: past the end the first one again; opts.again: the only one playable starts anew;
 	 * opts.music: only music, as its own buttons and the end of a title turn (1.1.0.70);
 	 * opts.list: picked in the list (↑ ↓ over it, two columns): opened as by a click, no sliding.
 	 */
@@ -10922,66 +11110,65 @@
 			return;
 		}
 		const player = viewer.mode === 'audio' && !opts.list;
-		if (player && !opts.to) {
-			// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title
-			// does (Jo 04.12.2026): shuffle a random title of the list (back the way it came), the list
-			// over again at its end
-			const r = repeatMode();
-			if (r === 'shuffle') {
-				const to = dir > 0 ? shuffleNext(entryList(), h) : shufflePrev();
-				if (!to || sameHit(to, h)) {
-					zoomSet(zoom.s, zoom.x, zoom.y, true);
-					return;
-				}
-				opts = { ...opts, to };
-			} else if (r === 'all' && opts.wrap === undefined) {
-				opts = { ...opts, wrap: true };
-			}
+		// in the player a swipe, ← → and the arrows follow the repeat button as the end of a title does (Jo 04.12.2026):
+		// shuffle a random title of the list (back the way it came), the list over again at its end. Through the music's
+		// queue (1.3.3.15): two columns, another list beside it – the music goes on all the same
+		const shuffle = player && repeatMode() === 'shuffle';
+		const q = player && viewer.queue && (opts.music || shuffle || favOnly() || !queueMixed(h)) ? viewer.queue : null;
+		if (q && opts.wrap === undefined && repeatMode() === 'all') {
+			opts = { ...opts, wrap: true };
 		}
-		// favourites only: the player passes the others by
-		const music = player && (!!opts.music || !!opts.to || (favOnly() && hasFav(entryList())));
 		const cur = player ? viewerVideo() : null;
 		const play = opts.play !== undefined ? opts.play : !!(cur && !cur.paused && !cur.ended);
 		if (entryGo.busy) {
 			zoomSet(zoom.s, zoom.x, zoom.y, true);   // a turn is under way: the picture back into place
 			return;
 		}
-		const how = music ? { ok: musicFilter } : {};
-		let t = null;
-		if (opts.to) {
-			t = entryList().find((x) => sameHit(x, opts.to)) || null;   // shuffle: this title
-		} else {
-			t = entryNear(h, dir, how);
-			if (!t && (entryList().some((x) => sameHit(x, h)) ? partLeft(dir) : listHolds(h) !== false)) {
-				// the end of what is loaded: the next part of the list first (1.3.3.3)
-				entryGo.busy = true;
-				const cnt = $('fa-viewer-count');
-				const said = cnt.textContent;
-				if (!opts.list) {
-					zoomSet(zoom.s, zoom.x, zoom.y, true);
-					cnt.textContent = tr('Loading …');
-					cnt.hidden = false;
-				}
-				try {
-					t = await entryFind(h, dir, how);
-				} catch (e) {
-					// stays at this one
-				}
-				entryGo.busy = false;
-				if (!opts.list && viewer.hit === h) {
-					cnt.textContent = said;
-					cnt.hidden = said === '';
-					imgNavFresh();
-				}
-				if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
-					return;   // another one was opened meanwhile
-				}
+		if (q && entryGo.sliding) {
+			return;   // one page turn at a time
+		}
+		const list = entryList().some((x) => sameHit(x, h));
+		let t = q ? queueNear(q, h, dir) : entryNear(h, dir);
+		if (!t && (q ? !(shuffle && dir < 0) && (!q.end[dir] || opts.wrap || (shuffle && dir > 0) || (favOnly() && q.favs === undefined)) : (list ? partLeft(dir) : listHolds(h) !== false))) {
+			// the end of what is loaded: the next part of the list first (1.3.3.3)
+			entryGo.busy = true;
+			const cnt = $('fa-viewer-count');
+			const said = cnt.textContent;
+			if (!opts.list) {
+				zoomSet(zoom.s, zoom.x, zoom.y, true);
+				cnt.textContent = tr('Loading …');
+				cnt.hidden = false;
 			}
-			if (!t && opts.wrap) {
-				const all = entryList().filter(musicFilter(entryList()));
-				const w = all[dir > 0 ? 0 : all.length - 1];
-				t = w && !sameHit(w, h) ? w : null;
+			try {
+				t = q ? await queueNext(q, h, dir, opts.wrap) : await entryFind(h, dir);
+			} catch (e) {
+				// stays at this one
 			}
+			entryGo.busy = false;
+			if (!opts.list && viewer.hit === h) {
+				cnt.textContent = said;
+				cnt.hidden = said === '';
+				imgNavFresh();
+			}
+			if (opts.list && viewer.hit && !$('fa-viewer').hidden && viewer.hit !== h) {
+				return;   // another one was opened meanwhile
+			}
+		}
+		if (q && t && sameHit(t, h)) {
+			// the only one that may play (favourites only, Jo 05.12.2026): the list over again is this one again
+			if (opts.again && viewerVideo()) {
+				viewerVideo().currentTime = 0;
+				vidPlay(true);
+				return;
+			}
+			t = null;
+		}
+		if (q && t) {
+			if (shuffle) {
+				shuffleLeave(h, dir);
+			}
+			queueAt(q, t);
+			viewer.queueKeep = q;
 		}
 		if (opts.list) {
 			if (t) {
@@ -10994,6 +11181,7 @@
 		}
 		if (t && viewer.hit === h) {
 			if (entryGo.sliding) {
+				viewer.queueKeep = null;
 				return;   // one page turn at a time
 			}
 			if (!leaveAsked(t, () => entryGo(dir, opts))) {
