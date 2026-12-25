@@ -7,7 +7,7 @@
 	flex-direction: column;
 	justify-content: space-between;
 	background: var(--fa-head);
-	color: #ffffff;
+	color: var(--fa-head-ink);
 	padding: calc(var(--fa-top) + 96px) 28px calc(var(--fa-bottom) + 40px);
 	max-width: 520px;
 	margin: 0 auto;
@@ -48,7 +48,7 @@
 	align-items: center;
 }
 
-.fa-login-bottom .fa-login-note { font-size: 14px; color: #b5b5af; }
+.fa-login-bottom .fa-login-note { font-size: 14px; color: var(--fa-head-mute); }
 .fa-login-bottom .fa-login-host { font-size: 13px; color: #9d9d97; }
 
 /* ----------------------------------------------------------------- search */
@@ -84,7 +84,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	top: var(--fa-headdown, 0px);   /* 0 but for iPadOS insisting on a moved page while typing (barHold) */
 	z-index: 5;
 	background: var(--fa-head);
-	color: #ffffff;
+	color: var(--fa-head-ink);
+	--fa-icon: var(--fa-head-icon);
+	box-shadow: var(--fa-head-edge);
 	/* one row (1.1.2.62, Jo: B1) – logo, search, filter, account – as high as the viewer's head */
 	min-height: var(--fa-headh);
 	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 12px 8px 14px;
@@ -121,9 +123,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 46px;
 	height: 46px;
 	border: 0;
-	border-radius: 12px;
-	background: var(--fa-head-2);
-	color: #ffffff;
+	border-radius: var(--fa-r-head);
+	background: var(--fa-head-btn);
+	color: var(--fa-head-btn-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -161,8 +163,8 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	gap: 8px;
 	height: 46px;
 	padding: 0 12px;
-	border-radius: 12px;
-	background: var(--fa-surface, #ffffff);
+	border-radius: var(--fa-r-head);
+	background: var(--fa-search);
 }
 
 .fa-search input {
@@ -194,9 +196,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 46px;
 	height: 46px;
 	border: 0;
-	border-radius: 12px;
-	background: var(--fa-head-2);
-	color: #ffffff;
+	border-radius: var(--fa-r-head);
+	background: var(--fa-head-btn);
+	color: var(--fa-head-btn-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -211,7 +213,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	height: 20px;
 	padding: 0 5px;
 	border-radius: 10px;
-	background: #c9a94a;
+	background: var(--fa-badge);
 	color: var(--fa-ink);
 	font-size: 12px;
 	font-weight: 700;
@@ -237,7 +239,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	height: 32px;
 	padding: 0 12px;
 	border: 0;
-	border-radius: 16px;
+	border-radius: var(--fa-r-chip);
 	background: var(--fa-chip-ground, var(--fa-gold-soft));
 	box-shadow: inset 0 0 0 1px var(--fa-chip-line, transparent);
 	color: var(--fa-gold-ink);
@@ -254,7 +256,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	margin-top: 10px;
 	padding: 10px 12px;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-card);
 	box-shadow: inset 0 0 0 1px var(--fa-card-line);   /* the same edge as the list cards (1.1.2.57) */
 	text-align: left;
@@ -323,11 +325,11 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 100%;
 	padding: 14px;
 	border: 0;
-	border-radius: 14px;
+	border-radius: var(--fa-r-card);
 	background: var(--fa-card);
 	color: var(--fa-ink);
 	text-align: left;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-card-line);
+	box-shadow: var(--fa-card-shadow), inset 0 0 0 1px var(--fa-card-line);
 }
 
 .fa-hit:active { background: var(--fa-hover, #f1efe8); }
@@ -335,19 +337,19 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 /* Row under the mouse: thin gold frame (inset: nothing moves; not on touch screens, where it would stick) */
 /* the entry opened last: a gold frame, thicker than the one under the mouse (1.1.2.51, Jo: the blue one
    was lost beside a dark list ground; before 1.0.4.73 blue, 1 px) */
-.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+.fa-hit.fa-last { box-shadow: var(--fa-card-shadow), inset 0 0 0 2.5px var(--fa-gold); }
 
 @media (hover: hover) {
-	.fa-hit:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-gold); }
+	.fa-hit:hover { box-shadow: var(--fa-card-shadow), inset 0 0 0 1px var(--fa-gold); }
 	/* the frame of the entry opened last (arrow keys) wins over the thin one under the mouse */
-	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+	.fa-hit.fa-last:hover { box-shadow: var(--fa-card-shadow), inset 0 0 0 2.5px var(--fa-gold); }
 }
 
 .fa-type {
 	flex-shrink: 0;
 	width: 44px;
 	height: 44px;
-	border-radius: 10px;
+	border-radius: var(--fa-r-tile);
 	background: #6b6b66;
 	color: #ffffff;
 	font-size: 12px;
@@ -413,9 +415,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 60px;
 	height: 60px;
 	border: 0;
-	border-radius: 30px;
-	background: var(--fa-gold-dark);
-	color: #ffffff;
+	border-radius: var(--fa-r-fab);
+	background: var(--fa-fab);
+	color: var(--fa-fab-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;

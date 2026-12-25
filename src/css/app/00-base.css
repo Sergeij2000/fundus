@@ -32,6 +32,62 @@ button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { 
 	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
 	--fa-headh: calc(var(--fa-top) + var(--fa-topgap) + 58px);   /* list head and viewer head alike (1.1.2.62) */
 	--fa-bottom: env(safe-area-inset-bottom, 0px);
+
+	/*
+	 * THE LOOK IN ONE PLACE (1.3.3.19, for the designs Fundus, Nextcloud, Apple and Android). Every colour and shape that belongs
+	 * to a design has its name here; the rules further down only use the names. RULES:
+	 *  - A new element takes these names – never a gold, a head colour or a corner of its own. Otherwise it stays gold in the
+	 *    other designs, and nobody notices in "Fundus".
+	 *  - What a design does NOT change has its colour written out, on purpose: the kinds of files (PDF red, mail grey-blue …)
+	 *    and the teal of filing are signs to recognise; deleting is red, spam orange, a favourite's star gold everywhere;
+	 *    pictures, videos, the music player and what floats over them stay dark, so nothing outshines a photo.
+	 *  - Some names have no light value here but a fallback where they are used (--fa-surface, --fa-ctl-line, --fa-sub …): they
+	 *    are older, set for dark further down (05-dark.css). A design sets them for light too.
+	 */
+	/* the two heads: search and viewer */
+	--fa-head-ink: #ffffff;
+	--fa-head-icon: #ffffff;
+	--fa-head-soft: #e8e8e4;   /* "3 of 17" */
+	--fa-head-mute: #b5b5af;   /* the path */
+	--fa-head-btn: var(--fa-head-2);
+	--fa-head-btn-ink: #ffffff;
+	--fa-head-edge: none;   /* the line below, where head and page have the same colour */
+	--fa-icon: #ffffff;   /* icon buttons elsewhere: the dark find bar */
+	--fa-search: var(--fa-surface, #ffffff);
+	/* on the accent (gold) */
+	--fa-on-accent: #ffffff;   /* text on --fa-gold-dark */
+	--fa-on-gold: #1b1b1b;     /* text on the brighter --fa-gold */
+	--fa-fab: var(--fa-gold-dark);
+	--fa-fab-ink: #ffffff;
+	--fa-badge: #c9a94a;
+	--fa-tint: 160, 138, 60;   /* the accent as a breath behind something: rgba(var(--fa-tint), .12) */
+	--fa-tint-bar: rgba(127, 106, 36, 0.15);
+	--fa-glow: 176, 147, 64;   /* the ring running out around the entry just found */
+	/* the accent on the dark music player */
+	--fa-lit: #d4b04a;
+	--fa-lit-2: #f0d27a;
+	--fa-play: #b8962e;
+	--fa-play-hover: #c9a63a;
+	--fa-play-ink: #1b1608;
+	/* the paging arrows */
+	--fa-pager: rgba(60, 64, 67, .72);
+	--fa-pager-hover: rgba(60, 64, 67, .9);
+	--fa-pager-ink: #fff;
+	/* shapes */
+	--fa-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	--fa-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	--fa-r-head: 12px;    /* search field and buttons in the head */
+	--fa-r-card: 14px;    /* cards of the list, binders */
+	--fa-r-tile: 10px;    /* picture or kind of file in a card */
+	--fa-r-btn: 14px;     /* big buttons */
+	--fa-r-box: 12px;     /* fields, rows of a sheet, lists dropping down */
+	--fa-r-pill: 20px;    /* choices: kinds in the filter */
+	--fa-r-pill-s: 18px;  /* choices beside each other in one row */
+	--fa-r-chip: 16px;    /* filters above the list */
+	--fa-r-tag: 8px;      /* "Filing ›" */
+	--fa-r-sheet: 22px;
+	--fa-r-fab: 30px;
+	--fa-r-pager: 10px;
 	color-scheme: light;
 }
 
@@ -58,7 +114,7 @@ html, body {
 	height: 100%;
 	background: var(--fa-ground);
 	color: var(--fa-ink);
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	font-family: var(--fa-font);
 	font-size: 16px;
 	-webkit-text-size-adjust: 100%;
 	-webkit-tap-highlight-color: transparent;
@@ -88,9 +144,9 @@ mark {
 	min-height: 54px;
 	padding: 0 18px;
 	border: 0;
-	border-radius: 14px;
+	border-radius: var(--fa-r-btn);
 	background: var(--fa-gold-dark);
-	color: #ffffff;
+	color: var(--fa-on-accent);
 	font-size: 17px;
 	font-weight: 600;
 }
@@ -99,7 +155,7 @@ mark {
 	min-height: 48px;
 	padding: 0 18px;
 	border: 1px solid var(--fa-line);
-	border-radius: 14px;
+	border-radius: var(--fa-r-btn);
 	background: var(--fa-surface, #ffffff);
 	font-size: 16px;
 	font-weight: 500;
@@ -123,7 +179,7 @@ mark {
 	justify-content: center;
 	border: 0;
 	background: transparent;
-	color: #ffffff;
+	color: var(--fa-icon);
 	font-size: 26px;
 	line-height: 1;
 	flex-shrink: 0;

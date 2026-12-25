@@ -3,6 +3,9 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.19 — 2026-12-25
+- Internal: all colours and shapes of the app now have one place, as the ground for the designs of the next version. Nothing looks different.
+
 ## 1.3.3.18 — 2026-12-25
 - The Fundus page in Nextcloud now shows the Fundus app itself, below Nextcloud's bar: two columns, paging in the viewer, the music player and long lists without end are there too.
 - "Re-read files" and the exclusions moved to the personal settings, "Files Fundus reads" – reachable from the app as well.

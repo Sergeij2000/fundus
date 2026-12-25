@@ -31,6 +31,62 @@ button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { 
 	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
 	--fa-headh: calc(var(--fa-top) + var(--fa-topgap) + 58px);   /* list head and viewer head alike (1.1.2.62) */
 	--fa-bottom: env(safe-area-inset-bottom, 0px);
+
+	/*
+	 * THE LOOK IN ONE PLACE (1.3.3.19, for the designs Fundus, Nextcloud, Apple and Android). Every colour and shape that belongs
+	 * to a design has its name here; the rules further down only use the names. RULES:
+	 *  - A new element takes these names – never a gold, a head colour or a corner of its own. Otherwise it stays gold in the
+	 *    other designs, and nobody notices in "Fundus".
+	 *  - What a design does NOT change has its colour written out, on purpose: the kinds of files (PDF red, mail grey-blue …)
+	 *    and the teal of filing are signs to recognise; deleting is red, spam orange, a favourite's star gold everywhere;
+	 *    pictures, videos, the music player and what floats over them stay dark, so nothing outshines a photo.
+	 *  - Some names have no light value here but a fallback where they are used (--fa-surface, --fa-ctl-line, --fa-sub …): they
+	 *    are older, set for dark further down (05-dark.css). A design sets them for light too.
+	 */
+	/* the two heads: search and viewer */
+	--fa-head-ink: #ffffff;
+	--fa-head-icon: #ffffff;
+	--fa-head-soft: #e8e8e4;   /* "3 of 17" */
+	--fa-head-mute: #b5b5af;   /* the path */
+	--fa-head-btn: var(--fa-head-2);
+	--fa-head-btn-ink: #ffffff;
+	--fa-head-edge: none;   /* the line below, where head and page have the same colour */
+	--fa-icon: #ffffff;   /* icon buttons elsewhere: the dark find bar */
+	--fa-search: var(--fa-surface, #ffffff);
+	/* on the accent (gold) */
+	--fa-on-accent: #ffffff;   /* text on --fa-gold-dark */
+	--fa-on-gold: #1b1b1b;     /* text on the brighter --fa-gold */
+	--fa-fab: var(--fa-gold-dark);
+	--fa-fab-ink: #ffffff;
+	--fa-badge: #c9a94a;
+	--fa-tint: 160, 138, 60;   /* the accent as a breath behind something: rgba(var(--fa-tint), .12) */
+	--fa-tint-bar: rgba(127, 106, 36, 0.15);
+	--fa-glow: 176, 147, 64;   /* the ring running out around the entry just found */
+	/* the accent on the dark music player */
+	--fa-lit: #d4b04a;
+	--fa-lit-2: #f0d27a;
+	--fa-play: #b8962e;
+	--fa-play-hover: #c9a63a;
+	--fa-play-ink: #1b1608;
+	/* the paging arrows */
+	--fa-pager: rgba(60, 64, 67, .72);
+	--fa-pager-hover: rgba(60, 64, 67, .9);
+	--fa-pager-ink: #fff;
+	/* shapes */
+	--fa-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	--fa-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	--fa-r-head: 12px;    /* search field and buttons in the head */
+	--fa-r-card: 14px;    /* cards of the list, binders */
+	--fa-r-tile: 10px;    /* picture or kind of file in a card */
+	--fa-r-btn: 14px;     /* big buttons */
+	--fa-r-box: 12px;     /* fields, rows of a sheet, lists dropping down */
+	--fa-r-pill: 20px;    /* choices: kinds in the filter */
+	--fa-r-pill-s: 18px;  /* choices beside each other in one row */
+	--fa-r-chip: 16px;    /* filters above the list */
+	--fa-r-tag: 8px;      /* "Filing ›" */
+	--fa-r-sheet: 22px;
+	--fa-r-fab: 30px;
+	--fa-r-pager: 10px;
 	color-scheme: light;
 }
 
@@ -57,7 +113,7 @@ html, body {
 	height: 100%;
 	background: var(--fa-ground);
 	color: var(--fa-ink);
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	font-family: var(--fa-font);
 	font-size: 16px;
 	-webkit-text-size-adjust: 100%;
 	-webkit-tap-highlight-color: transparent;
@@ -87,9 +143,9 @@ mark {
 	min-height: 54px;
 	padding: 0 18px;
 	border: 0;
-	border-radius: 14px;
+	border-radius: var(--fa-r-btn);
 	background: var(--fa-gold-dark);
-	color: #ffffff;
+	color: var(--fa-on-accent);
 	font-size: 17px;
 	font-weight: 600;
 }
@@ -98,7 +154,7 @@ mark {
 	min-height: 48px;
 	padding: 0 18px;
 	border: 1px solid var(--fa-line);
-	border-radius: 14px;
+	border-radius: var(--fa-r-btn);
 	background: var(--fa-surface, #ffffff);
 	font-size: 16px;
 	font-weight: 500;
@@ -122,7 +178,7 @@ mark {
 	justify-content: center;
 	border: 0;
 	background: transparent;
-	color: #ffffff;
+	color: var(--fa-icon);
 	font-size: 26px;
 	line-height: 1;
 	flex-shrink: 0;
@@ -142,7 +198,7 @@ mark {
 	flex-direction: column;
 	justify-content: space-between;
 	background: var(--fa-head);
-	color: #ffffff;
+	color: var(--fa-head-ink);
 	padding: calc(var(--fa-top) + 96px) 28px calc(var(--fa-bottom) + 40px);
 	max-width: 520px;
 	margin: 0 auto;
@@ -183,7 +239,7 @@ mark {
 	align-items: center;
 }
 
-.fa-login-bottom .fa-login-note { font-size: 14px; color: #b5b5af; }
+.fa-login-bottom .fa-login-note { font-size: 14px; color: var(--fa-head-mute); }
 .fa-login-bottom .fa-login-host { font-size: 13px; color: #9d9d97; }
 
 /* ----------------------------------------------------------------- search */
@@ -219,7 +275,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	top: var(--fa-headdown, 0px);   /* 0 but for iPadOS insisting on a moved page while typing (barHold) */
 	z-index: 5;
 	background: var(--fa-head);
-	color: #ffffff;
+	color: var(--fa-head-ink);
+	--fa-icon: var(--fa-head-icon);
+	box-shadow: var(--fa-head-edge);
 	/* one row (1.1.2.62, Jo: B1) – logo, search, filter, account – as high as the viewer's head */
 	min-height: var(--fa-headh);
 	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 12px 8px 14px;
@@ -256,9 +314,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 46px;
 	height: 46px;
 	border: 0;
-	border-radius: 12px;
-	background: var(--fa-head-2);
-	color: #ffffff;
+	border-radius: var(--fa-r-head);
+	background: var(--fa-head-btn);
+	color: var(--fa-head-btn-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -296,8 +354,8 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	gap: 8px;
 	height: 46px;
 	padding: 0 12px;
-	border-radius: 12px;
-	background: var(--fa-surface, #ffffff);
+	border-radius: var(--fa-r-head);
+	background: var(--fa-search);
 }
 
 .fa-search input {
@@ -329,9 +387,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 46px;
 	height: 46px;
 	border: 0;
-	border-radius: 12px;
-	background: var(--fa-head-2);
-	color: #ffffff;
+	border-radius: var(--fa-r-head);
+	background: var(--fa-head-btn);
+	color: var(--fa-head-btn-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -346,7 +404,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	height: 20px;
 	padding: 0 5px;
 	border-radius: 10px;
-	background: #c9a94a;
+	background: var(--fa-badge);
 	color: var(--fa-ink);
 	font-size: 12px;
 	font-weight: 700;
@@ -372,7 +430,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	height: 32px;
 	padding: 0 12px;
 	border: 0;
-	border-radius: 16px;
+	border-radius: var(--fa-r-chip);
 	background: var(--fa-chip-ground, var(--fa-gold-soft));
 	box-shadow: inset 0 0 0 1px var(--fa-chip-line, transparent);
 	color: var(--fa-gold-ink);
@@ -389,7 +447,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	margin-top: 10px;
 	padding: 10px 12px;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-card);
 	box-shadow: inset 0 0 0 1px var(--fa-card-line);   /* the same edge as the list cards (1.1.2.57) */
 	text-align: left;
@@ -458,11 +516,11 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 100%;
 	padding: 14px;
 	border: 0;
-	border-radius: 14px;
+	border-radius: var(--fa-r-card);
 	background: var(--fa-card);
 	color: var(--fa-ink);
 	text-align: left;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-card-line);
+	box-shadow: var(--fa-card-shadow), inset 0 0 0 1px var(--fa-card-line);
 }
 
 .fa-hit:active { background: var(--fa-hover, #f1efe8); }
@@ -470,19 +528,19 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 /* Row under the mouse: thin gold frame (inset: nothing moves; not on touch screens, where it would stick) */
 /* the entry opened last: a gold frame, thicker than the one under the mouse (1.1.2.51, Jo: the blue one
    was lost beside a dark list ground; before 1.0.4.73 blue, 1 px) */
-.fa-hit.fa-last { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+.fa-hit.fa-last { box-shadow: var(--fa-card-shadow), inset 0 0 0 2.5px var(--fa-gold); }
 
 @media (hover: hover) {
-	.fa-hit:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--fa-gold); }
+	.fa-hit:hover { box-shadow: var(--fa-card-shadow), inset 0 0 0 1px var(--fa-gold); }
 	/* the frame of the entry opened last (arrow keys) wins over the thin one under the mouse */
-	.fa-hit.fa-last:hover { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 2.5px var(--fa-gold); }
+	.fa-hit.fa-last:hover { box-shadow: var(--fa-card-shadow), inset 0 0 0 2.5px var(--fa-gold); }
 }
 
 .fa-type {
 	flex-shrink: 0;
 	width: 44px;
 	height: 44px;
-	border-radius: 10px;
+	border-radius: var(--fa-r-tile);
 	background: #6b6b66;
 	color: #ffffff;
 	font-size: 12px;
@@ -548,9 +606,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	width: 60px;
 	height: 60px;
 	border: 0;
-	border-radius: 30px;
-	background: var(--fa-gold-dark);
-	color: #ffffff;
+	border-radius: var(--fa-r-fab);
+	background: var(--fa-fab);
+	color: var(--fa-fab-ink);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -587,7 +645,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	display: flex;
 	flex-direction: column;
 	background: var(--fa-surface, #ffffff);
-	border-radius: 22px 22px 0 0;
+	border-radius: var(--fa-r-sheet) var(--fa-r-sheet) 0 0;
 	box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.18);
 	animation: fa-up 0.22s ease-out;
 }
@@ -658,7 +716,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-kind {
 	min-height: 40px;
 	padding: 0 14px;
-	border-radius: 20px;
+	border-radius: var(--fa-r-pill);
 	border: 1px solid var(--fa-ctl-line, #dcdad4);
 	background: var(--fa-surface, #ffffff);
 	font-size: 15px;
@@ -668,7 +726,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-kind[aria-pressed="true"] {
 	border-color: var(--fa-gold-dark);
 	background: var(--fa-gold-dark);
-	color: #ffffff;
+	color: var(--fa-on-accent);
 }
 /* the third state of a kind (1.1.2.28): left out of the list – crossed out, dashed, eye shut */
 .fa-kind.fa-kind-hide { border-style: dashed; border-color: #9a3b2e; color: #9a3b2e; text-decoration: line-through; }
@@ -715,7 +773,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	gap: 10px;
 	height: 48px;
 	padding: 0 4px 0 12px;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-field);
 }
 
@@ -755,7 +813,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	height: 44px;
 	width: 100%;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-field);
 	padding: 0 10px;
 	font-size: 15px;
@@ -767,7 +825,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-sorts {
 	display: flex;
 	flex-direction: column;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-field);
 	overflow: hidden;
 }
@@ -797,7 +855,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	min-height: 52px;
 	padding: 0 14px;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-field);
 	color: var(--fa-ink);
 	font-size: 16px;
@@ -845,7 +903,9 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	min-height: var(--fa-headh);
 	padding: calc(var(--fa-top) + var(--fa-topgap) + 6px) 6px 8px;
 	background: var(--fa-head);
-	color: #ffffff;
+	color: var(--fa-head-ink);
+	--fa-icon: var(--fa-head-icon);
+	box-shadow: var(--fa-head-edge);
 }
 
 .fa-viewer-titles {
@@ -865,15 +925,15 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 
 /* second line: "3 of 17" (paging through images) and the path */
 .fa-viewer-subrow { display: flex; min-width: 0; gap: 6px; }
-#fa-viewer-count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #e8e8e4; }
+#fa-viewer-count { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--fa-head-soft); }
 #fa-viewer-count[hidden] { display: none; }
-#fa-viewer-count::after { content: ' ·'; font-weight: 400; color: #b5b5af; }
+#fa-viewer-count::after { content: ' ·'; font-weight: 400; color: var(--fa-head-mute); }
 /* a PDF's OCR result (1.1.1.79): after the path in the viewer, in the list's grey line; failed in red */
 /* the OCR button left of the magnifier (1.1.1.88): a small framed "OCR"; pressed = text shown */
 /* smaller since 1.1.1.91 (Jo) */
 .fa-ocrbtn span { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .04em; line-height: 1;
 	padding: 3px 4px 2px; border: 1.2px solid currentColor; border-radius: 4px; }
-.fa-ocrbtn[aria-pressed="true"] span { background: var(--fa-gold); border-color: var(--fa-gold); color: #1b1b1b; }
+.fa-ocrbtn[aria-pressed="true"] span { background: var(--fa-gold); border-color: var(--fa-gold); color: var(--fa-on-gold); }
 .fa-ocrbtn.fx-ocr-failed { color: #ff6b6b; }
 /* the recognised text over the scan, to judge the recognition */
 .fa-ocr-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -893,7 +953,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	flex: 1;
 	min-width: 0;
 	font-size: 12px;
-	color: #b5b5af;
+	color: var(--fa-head-mute);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1205,7 +1265,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	max-width: min(560px, calc(100% - 40px));
 	box-sizing: border-box;
 	padding: 12px 16px;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-toast, #2f2f2d);
 	color: #ffffff;
 	font-size: 15px;
@@ -1249,7 +1309,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	max-height: 60vh;
 	overflow-y: auto;
 	padding: 4px 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 	color: var(--fa-ink);
@@ -1315,13 +1375,13 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fa-row-sub { font-size: 13px; color: var(--fa-muted); }
 .fa-row-sub:empty { display: none; }
 .fa-row:disabled { opacity: .5; }
-.fa-row.fa-ready { background: var(--fa-gold); color: #ffffff; }
+.fa-row.fa-ready { background: var(--fa-gold); color: var(--fa-on-accent); }
 .fa-row.fa-ready .fa-row-sub { color: rgba(255, 255, 255, .85); }
 .fa-row[hidden] { display: none; }
 /* share entries: an icon in front of the two lines */
 .fa-row2.fx-share-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; text-align: left; }
 .fx-share-ico { flex: none; display: flex; color: var(--fa-gold-dark, #7f6a24); }
-.fa-row.fa-ready .fx-share-ico { color: #ffffff; }
+.fa-row.fa-ready .fx-share-ico { color: var(--fa-on-accent); }
 .fx-share-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* Collect sheet (js/collect.js): same building blocks as the filter sheet – rounded fields, chips */
@@ -1345,7 +1405,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	min-height: 48px;
 	padding: 0 12px;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	outline: 0;
 	background: var(--fa-field);
 	color: var(--fa-ink);
@@ -1361,7 +1421,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	min-height: 48px;
 	padding: 0 16px;
 	border: 1px solid var(--fa-ctl-line, #dcdad4);
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-surface, #ffffff);
 	color: var(--fa-gold-dark);
 	font-size: 15px;
@@ -1382,7 +1442,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	max-height: 44vh;
 	overflow-y: auto;
 	padding: 4px 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 }
@@ -1480,7 +1540,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	flex-shrink: 0;
 	width: 116px;
 	height: 116px;
-	border-radius: 10px;
+	border-radius: var(--fa-r-tile);
 	object-fit: cover;
 	background: var(--fa-field);
 }
@@ -1498,7 +1558,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 	padding: 0 18px;
 	border-radius: 22px;
 	background: var(--fa-gold-dark);
-	color: #ffffff;
+	color: var(--fa-on-accent);
 	font-weight: 600;
 	text-decoration: none;
 	cursor: grab;
@@ -1521,16 +1581,16 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fa-viewer-gone.fa-viewer-changed[hidden] { display: none; }
 .fa-viewer-changed > span { flex: 1; }
 .fa-viewer-reload { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--fa-gold, #b38b2e);
-	color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+	color: var(--fa-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 
 /* Drag a clip row to the left (js/swipe.js): the row stays pushed aside over a red bin; the bin asks in a popup */
-.fx-swipe { position: relative; border-radius: 14px; }
+.fx-swipe { position: relative; border-radius: var(--fa-r-card); }
 .fx-swipe > .fa-hit { position: relative; z-index: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .fx-swipe-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 76px; display: none; align-items: center; justify-content: center;
-	border: 0; border-radius: 0 14px 14px 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
+	border: 0; border-radius: 0 var(--fa-r-card) var(--fa-r-card) 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
 .fx-swipe.fx-swiping > .fx-swipe-bin, .fx-swipe.fx-swipe-open > .fx-swipe-bin { display: flex; }
 /* swipe to the right (1.1.2.26): the spam button on the left, orange */
-.fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; border-radius: 14px 0 0 14px; background: #b45309; }
+.fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; border-radius: var(--fa-r-card) 0 0 var(--fa-r-card); background: #b45309; }
 .fx-swipe.fx-swipe-gone { overflow: hidden; opacity: 0; transition: height .25s ease, opacity .2s ease, margin .25s ease; margin: 0; }
 
 .fx-swipe-pop { position: fixed; z-index: 10000; width: 220px; padding: 12px; border-radius: 14px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222);
@@ -1558,7 +1618,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fa-hintpop-btns > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 10px;
 	font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .fa-hintpop-no { border: 1px solid var(--fa-ctl-line, #c8c8c8); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
-.fa-hintpop-yes { border: 0; background: var(--fa-gold-dark); color: #fff; }
+.fa-hintpop-yes { border: 0; background: var(--fa-gold-dark); color: var(--fa-on-accent); }
 
 /* "Manage In Fundus erfassen": the four ways, each its own section */
 .fa-sheet-body h3.fa-bmsec { margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--fa-line, #e4e1d8); font-size: 16px; color: var(--fa-ink, #1f1f1d); }
@@ -1613,7 +1673,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 /* "Discard note?" over the sheet */
 .fx-col-ask { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.4); border-radius: inherit; }
 .fx-col-ask[hidden] { display: none; }
-.fx-col-askpanel { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px calc(var(--fa-bottom) + 16px); background: var(--fa-surface, #ffffff); border-radius: 22px 22px 0 0; }
+.fx-col-askpanel { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px calc(var(--fa-bottom) + 16px); background: var(--fa-surface, #ffffff); border-radius: var(--fa-r-sheet) var(--fa-r-sheet) 0 0; }
 .fx-col-asktitle { margin: 0; font-size: 18px; font-weight: 700; }
 .fx-col-asktext { margin: 0 0 6px; color: var(--fa-text-2, #55544f); }
 .fx-col-ask .fx-col-askgo { background: #b3261e; border-color: #b3261e; color: #fff; }
@@ -1632,7 +1692,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fx-col-tall .fx-col-mm { margin-top: 10px; }
 
 /* Loading bar over MiniMark while it reads a (large) clip: runs, then fills with the progress */
-.fx-mmbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; height: 4px; overflow: hidden; background: rgba(127, 106, 36, 0.15); pointer-events: none; }
+.fx-mmbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; height: 4px; overflow: hidden; background: var(--fa-tint-bar); pointer-events: none; }
 .fx-mmbar-fill { width: 0; height: 100%; background: var(--fa-bar, #7f6a24); transition: width .15s linear; }
 .fx-mmbar-wait { visibility: hidden; }
 /* while a file is read but not yet shown (or before the bar has anything to show): a spinner */
@@ -1646,8 +1706,8 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 
 /* Document: store as original / convert into a clip (pills, as the kinds in the filter) */
 .fx-col-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.fx-col-mode { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--fa-ctl-line, #dcdad4); background: var(--fa-surface, #ffffff); color: inherit; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-.fx-col-mode[aria-pressed="true"] { border-color: var(--fa-gold-dark); background: var(--fa-gold-dark); color: #ffffff; }
+.fx-col-mode { min-height: 40px; padding: 0 14px; border-radius: var(--fa-r-pill); border: 1px solid var(--fa-ctl-line, #dcdad4); background: var(--fa-surface, #ffffff); color: inherit; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.fx-col-mode[aria-pressed="true"] { border-color: var(--fa-gold-dark); background: var(--fa-gold-dark); color: var(--fa-on-accent); }
 
 /* Folder choice in the filter: button at the right of the folder field, and its sheet */
 .fa-pickbtn {
@@ -1675,11 +1735,11 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fa-folders-note { margin: 12px 4px; color: var(--fa-sub, #6f6f6a); }
 
 /* Language in the account menu: three choices side by side, the current one gold */
-.fa-langrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px 0 14px; border-radius: 12px; background: var(--fa-field); }
+.fa-langrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px 0 14px; border-radius: var(--fa-r-box); background: var(--fa-field); }
 .fa-langlabel { flex: 1; color: var(--fa-ink); font-size: 16px; }
 .fa-langseg { display: flex; gap: 4px; padding: 4px; }
-.fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 18px; background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
-.fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: #fff; }
+.fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: var(--fa-r-pill-s); background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
+.fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: var(--fa-on-accent); }
 .fa-langseg button:disabled { opacity: .45; cursor: default; }   /* switched off by the administrator (1.1.1.37) */
 .fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
 
@@ -1696,7 +1756,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fx-pd { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .4); }
 .fx-pd[hidden] { display: none; }
 .fx-pd-panel { width: 100%; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
-	padding: 16px 16px 0; scroll-padding-bottom: 96px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); border-radius: 22px 22px 0 0; font-size: 15px; }
+	padding: 16px 16px 0; scroll-padding-bottom: 96px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); border-radius: var(--fa-r-sheet) var(--fa-r-sheet) 0 0; font-size: 15px; }
 @media (min-width: 700px) {
 	.fx-pd { align-items: center; }
 	.fx-pd-panel { width: 560px; border-radius: 18px; }
@@ -1731,7 +1791,7 @@ body.fa-split-max.fa-split-right .fa-imgnav-next { right: 24px; }
 .fx-pd-same[hidden] { display: none; }
 .fx-pd-q { flex: 1 1 100%; font-size: 14px; }
 .fx-pd-yes, .fx-pd-no { border: 0; border-radius: 10px; padding: 7px 16px; font-size: 15px; cursor: pointer; }
-.fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: #fff; }
+.fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: var(--fa-on-accent); }
 .fx-pd-no { background: var(--fa-surface, #fff); color: var(--fa-ink, #222); }
 .fx-pd .fx-props-status { margin: 0 0 0 116px; }
 .fx-pd-done { margin-top: 4px; }
@@ -2195,7 +2255,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 }
 .fa-player-track::before { right: 0; background: rgba(255, 255, 255, .15); }
 .fa-player-buf { background: rgba(255, 255, 255, .28); }
-.fa-player-done { background: #d4b04a; }
+.fa-player-done { background: var(--fa-lit); }
 .fa-player-dot {
 	position: absolute;
 	top: 50%;
@@ -2203,7 +2263,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 	height: 14px;
 	margin: -7px 0 0 -7px;
 	border-radius: 50%;
-	background: #f0d27a;
+	background: var(--fa-lit-2);
 	transition: transform .12s ease;
 }
 .fa-player-drag .fa-player-dot,
@@ -2255,7 +2315,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 /* the spectrum pill (Jo's "A"): gold bars in a dark pill, moving while playing, still when paused */
 .fa-player-eq { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 86px; height: 26px;
 	box-sizing: border-box; padding-bottom: 6px; border-radius: 13px; background: #1e1e1e; border: 1px solid rgba(255, 255, 255, .08); }
-.fa-player-eq span { display: block; width: 4px; height: 15px; border-radius: 2px; background: #d4b04a; transform-origin: 50% 100%;
+.fa-player-eq span { display: block; width: 4px; height: 15px; border-radius: 2px; background: var(--fa-lit); transform-origin: 50% 100%;
 	transform: scaleY(.25); animation: fa-eq 1s ease-in-out infinite alternate; animation-play-state: paused; }
 .fa-player-eq.fa-player-eq-on span { animation-play-state: running; }
 .fa-player-eq span:nth-child(1) { animation-duration: .9s; }
@@ -2285,21 +2345,21 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fa-player-btn.fa-player-play {
 	width: 62px;
 	height: 62px;
-	background: #b8962e;
-	color: #1b1608;
+	background: var(--fa-play);
+	color: var(--fa-play-ink);
 }
 .fa-player-btn.fa-player-play svg { width: 30px; height: 30px; }
-.fa-player-btn.fa-player-play:hover { background: #c9a63a; }
+.fa-player-btn.fa-player-play:hover { background: var(--fa-play-hover); }
 .fa-player-btn.fa-player-vol { position: absolute; left: 0; width: 36px; height: 36px; color: #a9a9a9; }
 /* repeat (1.1.0.70, Jo's "B", on the right): grey when off; gold with a dot below for the list or one title */
 .fa-player-btn.fa-player-rep { position: absolute; right: 0; width: 36px; height: 40px; color: #a9a9a9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .fa-player-repdot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
 .fa-player-btn.fa-player-rep[data-mode="all"],
 .fa-player-btn.fa-player-rep[data-mode="one"],
-.fa-player-btn.fa-player-rep[data-mode="shuffle"] { color: #d4b04a; }
+.fa-player-btn.fa-player-rep[data-mode="shuffle"] { color: var(--fa-lit); }
 .fa-player-btn.fa-player-rep[data-mode="all"] .fa-player-repdot,
 .fa-player-btn.fa-player-rep[data-mode="one"] .fa-player-repdot,
-.fa-player-btn.fa-player-rep[data-mode="shuffle"] .fa-player-repdot { background: #d4b04a; }
+.fa-player-btn.fa-player-rep[data-mode="shuffle"] .fa-player-repdot { background: var(--fa-lit); }
 
 /* music in the background (1.1.0.75, Jo's "1"): a bar below the list – cover (back to the album),
    title and album, prev / play / next, a gold line for the position */
@@ -2310,10 +2370,10 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 .fa-mini.fa-mini-in { transform: none; }
 @media (prefers-reduced-motion: reduce) { .fa-mini { transition: none; } }
 .fa-mini-line { height: 3px; background: #4a4a4a; }
-.fa-mini-line i { display: block; height: 3px; width: 0; background: #d4b04a; }
+.fa-mini-line i { display: block; height: 3px; width: 0; background: var(--fa-lit); }
 .fa-mini-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; max-width: 900px; margin: 0 auto; }
 .fa-mini-cover { position: relative; flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 7px;
-	background: #3b3b3b; color: #d4b04a; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: visible; }   /* the star may stand out (1.1.1.44) */
+	background: #3b3b3b; color: var(--fa-lit); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: visible; }   /* the star may stand out (1.1.1.44) */
 .fa-mini-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; border-radius: inherit; }
 /*
  * The favourite star centred on the picture's lower right corner, the picture cut out round it – a
@@ -2356,7 +2416,7 @@ html.fx-lock, html.fx-lock body { overscroll-behavior: none; }   /* no overflow:
 	display: flex; align-items: center; justify-content: center; border-radius: 20px; cursor: pointer; }
 .fa-mini-sep { flex: none; width: 1px; height: 26px; background: #444; margin: 0 -4px; }
 .fa-mini-btn.fa-mini-close { color: #9a9a9a; }
-.fa-mini-btn.fa-mini-play { width: 44px; height: 44px; border-radius: 22px; background: #b8962e; color: #fff; }
+.fa-mini-btn.fa-mini-play { width: 44px; height: 44px; border-radius: 22px; background: var(--fa-play); color: #fff; }
 /* room for the bar: the list ends above it, the + button moves up */
 body.fa-mini-on .fa-results { margin-bottom: 76px; }
 body.fa-mini-on .fa-fab { bottom: calc(var(--fa-bottom) + 24px + 66px); }
@@ -2368,7 +2428,7 @@ body.fa-mini-on .fa-fab { bottom: calc(var(--fa-bottom) + 24px + 66px); }
 .fa-az { position: fixed; right: calc(2px + env(safe-area-inset-right, 0px)); top: var(--fa-az-top, 160px);
 	bottom: calc(var(--fa-bottom) + 24px + 68px);   /* clear of the + button; no upper limit any more (1.2.3.9, Jo: on the
 	   upright iPad and a tall window it stopped half-way – "squeezed, as if still in two columns") */
-	z-index: 6; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: 12px;
+	z-index: 6; display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border-radius: var(--fa-r-box);
 	background: color-mix(in srgb, var(--fa-card, #fff) 82%, transparent); touch-action: none; user-select: none;
 	-webkit-user-select: none; justify-content: space-between; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .fa-az[hidden] { display: none; }
@@ -2400,10 +2460,10 @@ body.fa-az-on { --fa-az-room: 22px; }
 	background: none; color: #a9a9a9; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .fa-vol-zero-btn svg { transition: transform .12s ease; }
 @media (hover: hover) { .fa-vol-zero-btn:hover { color: #ece9e1; background: rgba(255, 255, 255, .08); } .fa-vol-zero-btn:hover svg { transform: scale(1.18); } }
-.fa-vol-pop.fa-vol-zero .fa-vol-zero-btn { color: #d4b04a; }
-.fa-vol-pop:focus-visible { box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 0 2px #d4b04a; }
+.fa-vol-pop.fa-vol-zero .fa-vol-zero-btn { color: var(--fa-lit); }
+.fa-vol-pop:focus-visible { box-shadow: 0 8px 24px rgba(0, 0, 0, .35), 0 0 0 2px var(--fa-lit); }
 .fa-vol-rail { position: relative; flex: 1; width: 6px; border-radius: 3px; background: #4a4843; }
-.fa-vol-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: #d4b04a; }
+.fa-vol-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: var(--fa-lit); }
 .fa-vol-knob { position: absolute; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #ece9e1;
 	box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .fa-vol-pop.fa-vol-zero .fa-vol-knob { background: #8a877f; }
@@ -2738,7 +2798,7 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 /* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
 /* 1.2.3.8 (Jo): the saved filters stand out a little from the rest of the sheet – the same soft field
    colour and rounding as the rows in settings; the white pills stay readable on it, light and dark */
-#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: 12px; background: var(--fa-field); }
+#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: var(--fa-r-box); background: var(--fa-field); }
 #fa-presets-box h3:first-child { margin-top: 0; }
 .fa-preset { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #fa-ask-field { margin-top: 10px; }
@@ -2771,9 +2831,9 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 
 /* back to the top of a long document (1.1.2.90): a grey square over the top right, like Chrome's PDF viewer */
 .fa-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer;
+	border: 0; border-radius: var(--fa-r-pager); background: var(--fa-pager); color: var(--fa-pager-ink); cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.fa-totop:hover { background: rgba(60, 64, 67, .9); }
+.fa-totop:hover { background: var(--fa-pager-hover); }
 .fa-totop.fa-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
 /* the movable divider lies above the veil's layer: hidden while collecting (1.1.2.93, Jo) */
@@ -2840,16 +2900,16 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fx-share-group { cursor: default; }
 .fx-share-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .fa-kind.fx-share-pill { min-height: 34px; font-size: 14px; color: var(--fa-ink, inherit); }
-.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: #ffffff; }
+.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: var(--fa-on-accent); }
 .fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }
 .fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
 .fx-share-pill[hidden] { display: none; }
 
 /* a long press reached (1.1.8.30, js/collect.js FundusLongPress – every control): it pulses once, a gold ring going out */
 @keyframes fa-lp-pulse {
-	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
-	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
-	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--fa-glow), .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(var(--fa-glow), .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(var(--fa-glow), 0); }
 }
 .fx-lp-pulse { animation: fa-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); transition: none !important; }   /* no transition beside the pulse: WebKit's engine crashed on a held arrow (1.3.3.4) */
 .fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -2884,9 +2944,9 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 /* back to the top in every sheet / dialog that scrolls (1.2.2.1, js/collect.js FundusToTop) – the look
    of the viewer's button */
 .fx-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer; padding: 0;
+	border: 0; border-radius: var(--fa-r-pager); background: var(--fa-pager); color: var(--fa-pager-ink); cursor: pointer; padding: 0;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.fx-totop:hover { background: rgba(60, 64, 67, .9); }
+.fx-totop:hover { background: var(--fa-pager-hover); }
 .fx-totop[hidden] { display: none; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
@@ -2903,7 +2963,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user
 /* the music list: one page down (1.2.3.7) */
 /* (1.2.3.28, Jo) right under the upper arrow (placed by the script); at an end switched off, not hidden */
 .fa-totop:disabled { opacity: .35; cursor: default; box-shadow: none; }
-.fa-totop:disabled:hover { background: rgba(60, 64, 67, .72); }
+.fa-totop:disabled:hover { background: var(--fa-pager); }
 /* no paging arrows while a dialog is open (1.2.4.45, Jo: they lay over the filter sheet) */
 /* (the arrows of a sheet to read, inside the dialog itself, stay) */
 html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidden], [hidden] *)) :is(.fa-totop, .fx-totop):not(:is([role="dialog"], [role="alertdialog"], dialog, .fa-sheet-wrap) *) { display: none !important; }
@@ -2914,7 +2974,7 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 /* no template for the filing binders yet (1.2.7.4): the hint with its link */
 
 /* the hint that Fundus can propose filing binders (1.3.1.6, Jo): quiet gold, nothing is wrong; the actions like the link of the template's hint */
-.fundus-offer { display: block; width: calc(100% - var(--fa-az-room, 0px)); box-sizing: border-box; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--fa-gold, #a08a3c); background: rgba(160, 138, 60, .1);
+.fundus-offer { display: block; width: calc(100% - var(--fa-az-room, 0px)); box-sizing: border-box; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--fa-gold, #a08a3c); background: rgba(var(--fa-tint), .1);
 	color: inherit; font-size: 14px; line-height: 1.4; }
 .fundus-offer[hidden] { display: none; }
 .fundus-offer-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
@@ -2927,11 +2987,11 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 /* the browsing view of the filing (1.2.7.12): the line above the list, the cards of binders and tabs */
 .fx-abl-line { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: nowrap; }
 .fx-abl-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 8px; min-height: 0; font: inherit; font-size: 13px;
-	line-height: 1.3; border: 1px solid var(--fa-gold, #a08a3c); border-radius: 8px; background: transparent; color: var(--fa-gold, #a08a3c); cursor: pointer; }
-.fx-abl-tag:hover { background: rgba(160, 138, 60, .12); }
+	line-height: 1.3; border: 1px solid var(--fa-gold, #a08a3c); border-radius: var(--fa-r-tag); background: transparent; color: var(--fa-gold, #a08a3c); cursor: pointer; }
+.fx-abl-tag:hover { background: rgba(var(--fa-tint), .12); }
 .fx-abl-counttext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-abl-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin: 0; padding: 0; min-height: 0;
-	border: 0; border-radius: 9px; background: rgba(160, 138, 60, .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
+	border: 0; border-radius: 9px; background: rgba(var(--fa-tint), .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
 .fx-abl-crumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* long press: to the top */
 .fx-abl-crumb > * { flex: none; }
 .fx-abl-crumb > .fx-abl-here { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fa-gold, #a08a3c); }   /* the place itself: cut at its end when needed */
@@ -2943,10 +3003,10 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-total { color: var(--fa-muted, #777); }
 .fx-abl-nodes { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fx-abl-node { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; min-height: 52px; border: 1px solid var(--fa-line, var(--color-border, #e4e2dc));
-	border-radius: 14px; background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); font: inherit; font-size: 16px;
+	border-radius: var(--fa-r-card); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); font: inherit; font-size: 16px;
 	text-align: left; cursor: pointer; }
 .fx-abl-node:hover { border-color: var(--fa-gold, #a08a3c); }
-.fx-abl-ic { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(160, 138, 60, .16);
+.fx-abl-ic { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(var(--fa-tint), .16);
 	color: var(--fa-gold, #a08a3c); }
 .fx-abl-inbox .fx-abl-ic { background: rgba(194, 137, 0, .2); }
 .fx-abl-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2956,7 +3016,7 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-pick { position: fixed; z-index: 10001; display: flex; flex-direction: column; min-width: 200px; max-width: min(90vw, 420px); padding: 6px; border-radius: 12px;
 	background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
 .fx-abl-pick button { margin: 0; padding: 10px 12px; min-height: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fx-abl-pick button:hover { background: rgba(160, 138, 60, .14); }
+.fx-abl-pick button:hover { background: rgba(var(--fa-tint), .14); }
 /* type and sender before the place label: plain text (1.2.7.12) */
 .fx-doctype-text { font-weight: 600; }
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */

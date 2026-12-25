@@ -10,7 +10,7 @@
 	max-width: min(560px, calc(100% - 40px));
 	box-sizing: border-box;
 	padding: 12px 16px;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-toast, #2f2f2d);
 	color: #ffffff;
 	font-size: 15px;
@@ -54,7 +54,7 @@
 	max-height: 60vh;
 	overflow-y: auto;
 	padding: 4px 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 	color: var(--fa-ink);
@@ -120,13 +120,13 @@
 .fa-row-sub { font-size: 13px; color: var(--fa-muted); }
 .fa-row-sub:empty { display: none; }
 .fa-row:disabled { opacity: .5; }
-.fa-row.fa-ready { background: var(--fa-gold); color: #ffffff; }
+.fa-row.fa-ready { background: var(--fa-gold); color: var(--fa-on-accent); }
 .fa-row.fa-ready .fa-row-sub { color: rgba(255, 255, 255, .85); }
 .fa-row[hidden] { display: none; }
 /* share entries: an icon in front of the two lines */
 .fa-row2.fx-share-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; text-align: left; }
 .fx-share-ico { flex: none; display: flex; color: var(--fa-gold-dark, #7f6a24); }
-.fa-row.fa-ready .fx-share-ico { color: #ffffff; }
+.fa-row.fa-ready .fx-share-ico { color: var(--fa-on-accent); }
 .fx-share-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* Collect sheet (js/collect.js): same building blocks as the filter sheet – rounded fields, chips */
@@ -150,7 +150,7 @@
 	min-height: 48px;
 	padding: 0 12px;
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	outline: 0;
 	background: var(--fa-field);
 	color: var(--fa-ink);
@@ -166,7 +166,7 @@
 	min-height: 48px;
 	padding: 0 16px;
 	border: 1px solid var(--fa-ctl-line, #dcdad4);
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-surface, #ffffff);
 	color: var(--fa-gold-dark);
 	font-size: 15px;
@@ -187,7 +187,7 @@
 	max-height: 44vh;
 	overflow-y: auto;
 	padding: 4px 0;
-	border-radius: 12px;
+	border-radius: var(--fa-r-box);
 	background: var(--fa-pop);
 	box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
 }
@@ -285,7 +285,7 @@
 	flex-shrink: 0;
 	width: 116px;
 	height: 116px;
-	border-radius: 10px;
+	border-radius: var(--fa-r-tile);
 	object-fit: cover;
 	background: var(--fa-field);
 }
@@ -303,7 +303,7 @@
 	padding: 0 18px;
 	border-radius: 22px;
 	background: var(--fa-gold-dark);
-	color: #ffffff;
+	color: var(--fa-on-accent);
 	font-weight: 600;
 	text-decoration: none;
 	cursor: grab;
@@ -326,16 +326,16 @@
 .fa-viewer-gone.fa-viewer-changed[hidden] { display: none; }
 .fa-viewer-changed > span { flex: 1; }
 .fa-viewer-reload { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--fa-gold, #b38b2e);
-	color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+	color: var(--fa-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
 
 /* Drag a clip row to the left (js/swipe.js): the row stays pushed aside over a red bin; the bin asks in a popup */
-.fx-swipe { position: relative; border-radius: 14px; }
+.fx-swipe { position: relative; border-radius: var(--fa-r-card); }
 .fx-swipe > .fa-hit { position: relative; z-index: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .fx-swipe-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 76px; display: none; align-items: center; justify-content: center;
-	border: 0; border-radius: 0 14px 14px 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
+	border: 0; border-radius: 0 var(--fa-r-card) var(--fa-r-card) 0; background: #a3261b; color: #fff; cursor: pointer; z-index: 0; }
 .fx-swipe.fx-swiping > .fx-swipe-bin, .fx-swipe.fx-swipe-open > .fx-swipe-bin { display: flex; }
 /* swipe to the right (1.1.2.26): the spam button on the left, orange */
-.fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; border-radius: 14px 0 0 14px; background: #b45309; }
+.fx-swipe-bin.fx-swipe-spam { right: auto; left: 0; border-radius: var(--fa-r-card) 0 0 var(--fa-r-card); background: #b45309; }
 .fx-swipe.fx-swipe-gone { overflow: hidden; opacity: 0; transition: height .25s ease, opacity .2s ease, margin .25s ease; margin: 0; }
 
 .fx-swipe-pop { position: fixed; z-index: 10000; width: 220px; padding: 12px; border-radius: 14px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222);
@@ -363,7 +363,7 @@
 .fa-hintpop-btns > * { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 10px;
 	font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .fa-hintpop-no { border: 1px solid var(--fa-ctl-line, #c8c8c8); background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); }
-.fa-hintpop-yes { border: 0; background: var(--fa-gold-dark); color: #fff; }
+.fa-hintpop-yes { border: 0; background: var(--fa-gold-dark); color: var(--fa-on-accent); }
 
 /* "Manage In Fundus erfassen": the four ways, each its own section */
 .fa-sheet-body h3.fa-bmsec { margin: 18px 0 6px; padding-top: 16px; border-top: 1px solid var(--fa-line, #e4e1d8); font-size: 16px; color: var(--fa-ink, #1f1f1d); }
@@ -418,7 +418,7 @@
 /* "Discard note?" over the sheet */
 .fx-col-ask { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.4); border-radius: inherit; }
 .fx-col-ask[hidden] { display: none; }
-.fx-col-askpanel { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px calc(var(--fa-bottom) + 16px); background: var(--fa-surface, #ffffff); border-radius: 22px 22px 0 0; }
+.fx-col-askpanel { width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 18px 16px calc(var(--fa-bottom) + 16px); background: var(--fa-surface, #ffffff); border-radius: var(--fa-r-sheet) var(--fa-r-sheet) 0 0; }
 .fx-col-asktitle { margin: 0; font-size: 18px; font-weight: 700; }
 .fx-col-asktext { margin: 0 0 6px; color: var(--fa-text-2, #55544f); }
 .fx-col-ask .fx-col-askgo { background: #b3261e; border-color: #b3261e; color: #fff; }
@@ -437,7 +437,7 @@
 .fx-col-tall .fx-col-mm { margin-top: 10px; }
 
 /* Loading bar over MiniMark while it reads a (large) clip: runs, then fills with the progress */
-.fx-mmbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; height: 4px; overflow: hidden; background: rgba(127, 106, 36, 0.15); pointer-events: none; }
+.fx-mmbar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; height: 4px; overflow: hidden; background: var(--fa-tint-bar); pointer-events: none; }
 .fx-mmbar-fill { width: 0; height: 100%; background: var(--fa-bar, #7f6a24); transition: width .15s linear; }
 .fx-mmbar-wait { visibility: hidden; }
 /* while a file is read but not yet shown (or before the bar has anything to show): a spinner */
@@ -451,8 +451,8 @@
 
 /* Document: store as original / convert into a clip (pills, as the kinds in the filter) */
 .fx-col-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.fx-col-mode { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--fa-ctl-line, #dcdad4); background: var(--fa-surface, #ffffff); color: inherit; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-.fx-col-mode[aria-pressed="true"] { border-color: var(--fa-gold-dark); background: var(--fa-gold-dark); color: #ffffff; }
+.fx-col-mode { min-height: 40px; padding: 0 14px; border-radius: var(--fa-r-pill); border: 1px solid var(--fa-ctl-line, #dcdad4); background: var(--fa-surface, #ffffff); color: inherit; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.fx-col-mode[aria-pressed="true"] { border-color: var(--fa-gold-dark); background: var(--fa-gold-dark); color: var(--fa-on-accent); }
 
 /* Folder choice in the filter: button at the right of the folder field, and its sheet */
 .fa-pickbtn {
@@ -480,11 +480,11 @@
 .fa-folders-note { margin: 12px 4px; color: var(--fa-sub, #6f6f6a); }
 
 /* Language in the account menu: three choices side by side, the current one gold */
-.fa-langrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px 0 14px; border-radius: 12px; background: var(--fa-field); }
+.fa-langrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px 0 14px; border-radius: var(--fa-r-box); background: var(--fa-field); }
 .fa-langlabel { flex: 1; color: var(--fa-ink); font-size: 16px; }
 .fa-langseg { display: flex; gap: 4px; padding: 4px; }
-.fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: 18px; background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
-.fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: #fff; }
+.fa-langseg button { min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-ctl-line, #dcdad4); border-radius: var(--fa-r-pill-s); background: var(--fa-surface, #fff); color: var(--fa-ink); font: inherit; font-size: 14px; }
+.fa-langseg button.fa-on { background: var(--fa-gold-dark); border-color: var(--fa-gold-dark); color: var(--fa-on-accent); }
 .fa-langseg button:disabled { opacity: .45; cursor: default; }   /* switched off by the administrator (1.1.1.37) */
 .fa-langhint { margin: -2px 6px 4px; font-size: 12px; color: var(--fa-sub, #6f6f6a); }
 
@@ -501,7 +501,7 @@
 .fx-pd { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .4); }
 .fx-pd[hidden] { display: none; }
 .fx-pd-panel { width: 100%; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
-	padding: 16px 16px 0; scroll-padding-bottom: 96px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); border-radius: 22px 22px 0 0; font-size: 15px; }
+	padding: 16px 16px 0; scroll-padding-bottom: 96px; background: var(--fa-surface, #ffffff); color: var(--fa-ink, #222); border-radius: var(--fa-r-sheet) var(--fa-r-sheet) 0 0; font-size: 15px; }
 @media (min-width: 700px) {
 	.fx-pd { align-items: center; }
 	.fx-pd-panel { width: 560px; border-radius: 18px; }
@@ -536,7 +536,7 @@
 .fx-pd-same[hidden] { display: none; }
 .fx-pd-q { flex: 1 1 100%; font-size: 14px; }
 .fx-pd-yes, .fx-pd-no { border: 0; border-radius: 10px; padding: 7px 16px; font-size: 15px; cursor: pointer; }
-.fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: #fff; }
+.fx-pd-yes { background: var(--fa-gold-dark, #8a6d1c); color: var(--fa-on-accent); }
 .fx-pd-no { background: var(--fa-surface, #fff); color: var(--fa-ink, #222); }
 .fx-pd .fx-props-status { margin: 0 0 0 116px; }
 .fx-pd-done { margin-top: 4px; }

@@ -148,7 +148,7 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 /* saved filters (1.1.2.82): name pills at the top of the filter; the name dialog's tick */
 /* 1.2.3.8 (Jo): the saved filters stand out a little from the rest of the sheet – the same soft field
    colour and rounding as the rows in settings; the white pills stay readable on it, light and dark */
-#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: 12px; background: var(--fa-field); }
+#fa-presets-box { margin: 0 -6px 18px; padding: 12px 14px 14px; border-radius: var(--fa-r-box); background: var(--fa-field); }
 #fa-presets-box h3:first-child { margin-top: 0; }
 .fa-preset { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 #fa-ask-field { margin-top: 10px; }
@@ -181,9 +181,9 @@ html.fa-collecting #fa-collect .fa-backdrop { background: transparent; }
 
 /* back to the top of a long document (1.1.2.90): a grey square over the top right, like Chrome's PDF viewer */
 .fa-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer;
+	border: 0; border-radius: var(--fa-r-pager); background: var(--fa-pager); color: var(--fa-pager-ink); cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.fa-totop:hover { background: rgba(60, 64, 67, .9); }
+.fa-totop:hover { background: var(--fa-pager-hover); }
 .fa-totop.fa-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fa-totop.fa-totop-on { animation: none; } }
 /* the movable divider lies above the veil's layer: hidden while collecting (1.1.2.93, Jo) */
@@ -250,16 +250,16 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 .fx-share-group { cursor: default; }
 .fx-share-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .fa-kind.fx-share-pill { min-height: 34px; font-size: 14px; color: var(--fa-ink, inherit); }
-.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: #ffffff; }
+.fa-kind.fx-share-pill.fx-ready { border-color: var(--fa-gold); background: var(--fa-gold); color: var(--fa-on-accent); }
 .fa-kind.fx-share-pill[aria-busy="true"] { opacity: .6; }
 .fa-kind.fx-share-pill:disabled { opacity: .4; cursor: default; }
 .fx-share-pill[hidden] { display: none; }
 
 /* a long press reached (1.1.8.30, js/collect.js FundusLongPress – every control): it pulses once, a gold ring going out */
 @keyframes fa-lp-pulse {
-	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(176, 147, 64, .75); }
-	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(176, 147, 64, .45); }
-	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(176, 147, 64, 0); }
+	0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(var(--fa-glow), .75); }
+	35% { transform: scale(1.22); box-shadow: 0 0 0 6px rgba(var(--fa-glow), .45); }
+	100% { transform: scale(1); box-shadow: 0 0 0 16px rgba(var(--fa-glow), 0); }
 }
 .fx-lp-pulse { animation: fa-lp-pulse .5s cubic-bezier(.3, 1.4, .5, 1); transition: none !important; }   /* no transition beside the pulse: WebKit's engine crashed on a held arrow (1.3.3.4) */
 .fx-lp { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -294,9 +294,9 @@ body.fa-listsheet .fa-head .fa-search { opacity: .4; pointer-events: none; }
 /* back to the top in every sheet / dialog that scrolls (1.2.2.1, js/collect.js FundusToTop) – the look
    of the viewer's button */
 .fx-totop { position: absolute; right: 22px; z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-	border: 0; border-radius: 10px; background: rgba(60, 64, 67, .72); color: #fff; cursor: pointer; padding: 0;
+	border: 0; border-radius: var(--fa-r-pager); background: var(--fa-pager); color: var(--fa-pager-ink); cursor: pointer; padding: 0;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.fx-totop:hover { background: rgba(60, 64, 67, .9); }
+.fx-totop:hover { background: var(--fa-pager-hover); }
 .fx-totop[hidden] { display: none; }
 .fx-totop.fx-totop-on { animation: fx-swipe-ask-in .28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fx-totop.fx-totop-on { animation: none; } }
@@ -313,7 +313,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user
 /* the music list: one page down (1.2.3.7) */
 /* (1.2.3.28, Jo) right under the upper arrow (placed by the script); at an end switched off, not hidden */
 .fa-totop:disabled { opacity: .35; cursor: default; box-shadow: none; }
-.fa-totop:disabled:hover { background: rgba(60, 64, 67, .72); }
+.fa-totop:disabled:hover { background: var(--fa-pager); }
 /* no paging arrows while a dialog is open (1.2.4.45, Jo: they lay over the filter sheet) */
 /* (the arrows of a sheet to read, inside the dialog itself, stay) */
 html:has(:is([aria-modal="true"], [role="alertdialog"], dialog[open]):not([hidden], [hidden] *)) :is(.fa-totop, .fx-totop):not(:is([role="dialog"], [role="alertdialog"], dialog, .fa-sheet-wrap) *) { display: none !important; }
@@ -324,7 +324,7 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 /* no template for the filing binders yet (1.2.7.4): the hint with its link */
 
 /* the hint that Fundus can propose filing binders (1.3.1.6, Jo): quiet gold, nothing is wrong; the actions like the link of the template's hint */
-.fundus-offer { display: block; width: calc(100% - var(--fa-az-room, 0px)); box-sizing: border-box; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--fa-gold, #a08a3c); background: rgba(160, 138, 60, .1);
+.fundus-offer { display: block; width: calc(100% - var(--fa-az-room, 0px)); box-sizing: border-box; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--fa-gold, #a08a3c); background: rgba(var(--fa-tint), .1);
 	color: inherit; font-size: 14px; line-height: 1.4; }
 .fundus-offer[hidden] { display: none; }
 .fundus-offer-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
@@ -337,11 +337,11 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 /* the browsing view of the filing (1.2.7.12): the line above the list, the cards of binders and tabs */
 .fx-abl-line { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: nowrap; }
 .fx-abl-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 3px 8px; min-height: 0; font: inherit; font-size: 13px;
-	line-height: 1.3; border: 1px solid var(--fa-gold, #a08a3c); border-radius: 8px; background: transparent; color: var(--fa-gold, #a08a3c); cursor: pointer; }
-.fx-abl-tag:hover { background: rgba(160, 138, 60, .12); }
+	line-height: 1.3; border: 1px solid var(--fa-gold, #a08a3c); border-radius: var(--fa-r-tag); background: transparent; color: var(--fa-gold, #a08a3c); cursor: pointer; }
+.fx-abl-tag:hover { background: rgba(var(--fa-tint), .12); }
 .fx-abl-counttext { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-abl-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; margin: 0; padding: 0; min-height: 0;
-	border: 0; border-radius: 9px; background: rgba(160, 138, 60, .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
+	border: 0; border-radius: 9px; background: rgba(var(--fa-tint), .16); color: var(--fa-gold, #a08a3c); cursor: pointer; }
 .fx-abl-crumb { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; white-space: nowrap; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* long press: to the top */
 .fx-abl-crumb > * { flex: none; }
 .fx-abl-crumb > .fx-abl-here { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fa-gold, #a08a3c); }   /* the place itself: cut at its end when needed */
@@ -353,10 +353,10 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-total { color: var(--fa-muted, #777); }
 .fx-abl-nodes { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fx-abl-node { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px 14px; min-height: 52px; border: 1px solid var(--fa-line, var(--color-border, #e4e2dc));
-	border-radius: 14px; background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); font: inherit; font-size: 16px;
+	border-radius: var(--fa-r-card); background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); font: inherit; font-size: 16px;
 	text-align: left; cursor: pointer; }
 .fx-abl-node:hover { border-color: var(--fa-gold, #a08a3c); }
-.fx-abl-ic { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(160, 138, 60, .16);
+.fx-abl-ic { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(var(--fa-tint), .16);
 	color: var(--fa-gold, #a08a3c); }
 .fx-abl-inbox .fx-abl-ic { background: rgba(194, 137, 0, .2); }
 .fx-abl-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -366,7 +366,7 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-pick { position: fixed; z-index: 10001; display: flex; flex-direction: column; min-width: 200px; max-width: min(90vw, 420px); padding: 6px; border-radius: 12px;
 	background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
 .fx-abl-pick button { margin: 0; padding: 10px 12px; min-height: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fx-abl-pick button:hover { background: rgba(160, 138, 60, .14); }
+.fx-abl-pick button:hover { background: rgba(var(--fa-tint), .14); }
 /* type and sender before the place label: plain text (1.2.7.12) */
 .fx-doctype-text { font-weight: 600; }
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */
