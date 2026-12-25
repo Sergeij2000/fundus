@@ -1,6 +1,6 @@
 # MiniMark – Hilfe
 
-Stand: Version 1.4.5 (2)
+Stand: Version 1.4.5 (3)
 
 MiniMark ist ein Editor für Markdown-Dateien. Du schreibst wie in einer Textverarbeitung, mit Überschriften, Tabellen und Bildern. Gespeichert wird einfacher Text, den jedes Programm lesen kann. Deine Dateien bleiben, wo sie sind: MiniMark öffnet sie von deinem Gerät und speichert sie dorthin zurück.
 

@@ -309,14 +309,16 @@ html { background: #242424; }
 					<button type="button" role="radio" data-theme="dark" title="<?php p($tx('Always dark')); ?>" aria-label="<?php p($tx('Dark')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 				</span>
 			</div>
-			<!-- the design (1.3.3.20, Jo): kept on this device; the page in Nextcloud has its own choice (js/embed.js) -->
+			<!-- the design (1.3.3.20, Jo): kept on this device. Automatic: by the system (js/theme.js). In the page in Nextcloud it is fixed (js/embed.js) -->
 			<label class="fa-langrow">
 				<span class="fa-langlabel"><?php p($tx('Design')); ?></span>
 				<select id="fa-design" class="fx-pd-select fa-designsel" title="<?php p($tx('Colours and shapes – everything stays in its place')); ?>">
+					<option value="auto"><?php p($tx('Automatic')); ?></option>
 					<option value="fundus">Fundus</option>
 					<option value="nextcloud">Nextcloud</option>
 					<option value="apple">Apple</option>
 					<option value="android">Android</option>
+					<option value="windows">Windows</option>
 				</select>
 			</label>
 			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->

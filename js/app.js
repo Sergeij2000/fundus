@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.21';
+	const VERSION = '1.3.3.22';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1157,6 +1157,8 @@
 	 *
 	 *  8. Loading on never holds the list up: a part goes in a few rows at a time, and the cards' pictures leave the server room
 	 *     for the list's question. (BITE in searchRun, window.FundusPics; test list_smooth.js)
+	 *  9. The end the reader scrolls to comes first; the other end waits until the list rests, and never keeps it back.
+	 *     (goes/onward in js/collect/03-list-helpers.js, winCalm; test list_onward.js)
 	 *
 	 * Tried and dropped – do not go back to it:
 	 *  - Counting places (offset + rows loaded) for the next part: wrong after every deletion, 1 of 100 entries and more
@@ -1431,8 +1433,12 @@
 			const ms = performance.now() - t0;
 			st.partMs = Math.max(ms, (st.partMs || 0) * 0.7 + ms * 0.3);
 		}
-		if (top) {
-			await winCalm();   // rows put in above move the place: not in the middle of a swing (rule 2)
+		if (top && !(await winCalm())) {   // rows put in above move the place: not in the middle of a swing (rule 2)
+			// not put in at all then – it would keep the part below from coming (1.3.3.22); at rest it is asked for again
+			if (seq === st.seq) {
+				setSearching(false);
+			}
+			return;
 		}
 		if (seq !== st.seq) {
 			return;   // a newer search is under way
@@ -1857,12 +1863,16 @@
 			winMove.t = setTimeout(() => (winRest() ? winTrim() : winTrimSoon()), 400);
 		}
 	}
-	/** Until the list rests, or the reader is nearly at its upper edge. */
+	/** Until the list rests, or the reader is nearly at its upper edge. False: he goes on downwards and needs the next part there. */
 	async function winCalm() {
 		const ul = $('fa-results');
 		while (ul.offsetParent !== null && !winRest() && ul.getBoundingClientRect().top < window.FundusRows.top() - listView() * 1.2) {
+			if (listCtl && listCtl.onward()) {
+				return false;
+			}
 			await new Promise((ok) => setTimeout(ok, 60));
 		}
+		return true;
 	}
 	// Rows kept on either side of what is in sight. Must stay well above what is loaded ahead (listCtl.aheadRows, js/collect/
 	// 03-list-helpers.js), else what is dropped here is loaded again at once, for ever.
@@ -11744,7 +11754,8 @@
 				return;
 			}
 			zoom.img.style.transition = 'none';
-			zoom.img.style.transform = 'translate(' + x + 'px,0)';
+			// (nothing moves in the dead zone of sideways strokes, js/swipe.js; where it turns the page stays as it was)
+			zoom.img.style.transform = 'translate(' + Math.sign(x) * Math.max(0, Math.abs(x) - (window.FundusDead || 0) * 0.8) + 'px,0)';
 			// fingers lifted short of it: back into place
 			W.timer = setTimeout(() => {
 				W.acc = 0;
@@ -13981,6 +13992,10 @@
 		const design = $('fa-design');
 		if (window.FundusTheme) {
 			design.value = window.FundusTheme.design();
+			design.disabled = window.FundusTheme.fixed();   // the page in Nextcloud: always "Nextcloud"
+			if (design.disabled) {
+				design.title = tr('Always “Nextcloud” inside Nextcloud. You choose the design in the Fundus app.');
+			}
 			design.addEventListener('change', () => window.FundusTheme.setDesign(design.value));
 		}
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);

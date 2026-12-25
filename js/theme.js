@@ -10,12 +10,16 @@
  * round. "Automatic" gives every rule its own condition back. Kept per device (localStorage), like the
  * zoom; window.FundusTheme for the account sheet.
  *
- * THE DESIGN (1.3.3.20, Jo): "Fundus" (none set), "Nextcloud", "Apple", "Android" – data-design on <html>, the colours and
+ * THE DESIGN (1.3.3.20, Jo): "Fundus" (none set), "Nextcloud", "Apple", "Android", "Windows" – data-design on <html>, the colours and
  * shapes are in src/css/app/07-designs.css.
  *
- * The page in Nextcloud keeps both apart from the app (Jo: it starts with "Nextcloud", the app with "Fundus"). js/embed.js,
- * which runs before this, says so on <html>: data-store (whose settings these are), data-design-default, and data-scheme
- * (light or dark as chosen in Nextcloud, empty: like the device) – that is what "Automatic" means there.
+ * "Automatic" (1.3.3.22, Jo) is what the app starts with: Apple on Mac, iPhone and iPad, Android on Android, Windows on
+ * Windows, Fundus on Linux and everything not recognised. Whoever has chosen a design keeps it.
+ *
+ * The page in Nextcloud always wears "Nextcloud", and it cannot be changed there (Jo, 1.3.3.22; in 1.3.3.20 it could).
+ * js/embed.js, which runs before this, says so on <html>: data-design-fixed. Light or dark it keeps apart from the app:
+ * data-store (whose setting it is) and data-scheme (as chosen in Nextcloud, empty: like the device) – that is what
+ * "Automatic" means for light and dark there.
  */
 (function () {
 	'use strict';
@@ -23,8 +27,13 @@
 	const STORE = root.dataset.store || 'fundus.app';
 	const KEY = STORE + '.theme';
 	const DESIGN = STORE + '.design';
-	const DESIGNS = ['fundus', 'nextcloud', 'apple', 'android'];
-	const FIRST = root.dataset.designDefault || 'fundus';
+	const DESIGNS = ['auto', 'fundus', 'nextcloud', 'apple', 'android', 'windows'];
+	const FIXED = root.dataset.designFixed || '';
+	/** The design of this system. Android first: its browsers say "Linux" too. An iPad may call itself a Mac – the same design. */
+	function ofSystem() {
+		const s = ((navigator.userAgentData && navigator.userAgentData.platform) || '') + ' ' + (navigator.platform || '') + ' ' + (navigator.userAgent || '');
+		return /android/i.test(s) ? 'android' : /mac|iphone|ipad|ipod|\bios\b/i.test(s) ? 'apple' : /win/i.test(s) ? 'windows' : 'fundus';
+	}
 	const AUTO = root.dataset.scheme || 'auto';
 	const YES = '(min-width: 0px)';
 	const NO = '(max-width: 1px)';
@@ -96,12 +105,13 @@
 
 	/** The browser's own bar takes the colour of the head, light and dark – the values of --fa-head in src/css/app. */
 	function bar(design) {
-		const heads = { fundus: ['#242424', '#0c0c0b'], nextcloud: ['#ffffff', '#171717'], apple: ['#f2f2f7', '#000000'], android: ['#fef7ff', '#141218'] }[design];
+		const heads = { fundus: ['#242424', '#0c0c0b'], nextcloud: ['#ffffff', '#171717'], apple: ['#f2f2f7', '#000000'], android: ['#fef7ff', '#141218'], windows: ['#f3f3f3', '#202020'] }[design];
 		document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => {
 			m.setAttribute('content', heads[i] || heads[0]);
 		});
 	}
-	function dress(design) {
+	function dress(chosen) {
+		const design = chosen === 'auto' ? ofSystem() : chosen;
 		if (design === 'fundus') {
 			delete root.dataset.design;   // the app as it always was: nothing set at all
 		} else {
@@ -109,12 +119,12 @@
 		}
 		bar(design);
 	}
-	let look = FIRST;
+	let look = FIXED || 'auto';
 	try {
-		const v = localStorage.getItem(DESIGN);
-		look = DESIGNS.includes(v) ? v : FIRST;
+		const v = FIXED ? '' : localStorage.getItem(DESIGN);
+		look = DESIGNS.includes(v) ? v : look;
 	} catch (e) {
-		// no storage: the first one
+		// no storage: automatic
 	}
 	if (look !== 'fundus') {
 		dress(look);
@@ -124,6 +134,67 @@
 	if (cur !== 'auto' || AUTO !== 'auto') {
 		apply(cur);
 	}
+
+	/*
+	 * MINIMARK WEARS THE SAME LOOK (MiniMark 1.4.5.3, 1.3.3.22). Every MiniMark in a frame of this page – the viewer, a note
+	 * being written, a hidden one that prints – says at its start {mmFundus:{look:1}}; older ones do not and get nothing.
+	 * It is answered at once and told again at every change of design or light and dark, also when "Automatic" follows
+	 * the device. One place for all frames: nobody who opens a MiniMark has to think of it.
+	 *  - Always all values: each message counts by itself, what is missing falls back to MiniMark's own.
+	 *  - Colours worked out to #rrggbb – MiniMark takes no var(), rgb() or rgba().
+	 *  - Its sheet of paper keeps MiniMark's own light or dark (Jo's decision); too weak colours it corrects itself.
+	 * Test: tests/ui/minimark_look.js.
+	 */
+	const readers = [];   // the MiniMark windows that asked
+	const pen = document.createElement('canvas').getContext('2d');
+	function lookNow() {
+		const s = getComputedStyle(root);
+		const v = (name, fall) => s.getPropertyValue(name).trim() || fall;
+		// older names have no light value at :root, only a fallback where they are used (src/css/app/00-base.css)
+		const hex = (name, fall) => {
+			pen.fillStyle = fall;
+			pen.fillStyle = v(name, fall);
+			return /^#[0-9a-f]{6}$/i.test(pen.fillStyle) ? pen.fillStyle : fall;
+		};
+		const dark = root.dataset.theme === 'dark' || (root.dataset.theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+		return {
+			scheme: dark ? 'dark' : 'light',
+			accent: hex('--fa-gold', '#a08a3c'),
+			onAccent: hex('--fa-on-gold', '#1b1b1b'),
+			paper: hex('--fa-surface', '#ffffff'),
+			ink: hex('--fa-ink', '#1d1d1b'),
+			muted: hex('--fa-muted', '#5f5f5a'),
+			line: hex('--fa-ctl-line', '#dcdad4'),
+			field: hex('--fa-field', '#f1f0ec'),
+			radius: parseFloat(v('--fa-r-box', '12')) || 12,
+			font: v('--fa-font', 'sans-serif').slice(0, 300),
+		};
+	}
+	const tell = (w) => {
+		try {
+			w.postMessage({ fundusLook: lookNow() }, location.origin);
+		} catch (e) {
+			// gone meanwhile
+		}
+	};
+	function tellAll() {
+		for (let i = readers.length - 1; i >= 0; i--) {
+			if (readers[i].closed) {
+				readers.splice(i, 1);   // its frame was taken away
+			} else {
+				tell(readers[i]);
+			}
+		}
+	}
+	window.addEventListener('message', (e) => {
+		if (e.origin === location.origin && e.source && e.data && e.data.mmFundus && e.data.mmFundus.look) {
+			if (!readers.includes(e.source)) {
+				readers.push(e.source);
+			}
+			tell(e.source);
+		}
+	});
+	window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(tellAll, 0));
 
 	window.FundusTheme = {
 		get: () => cur,
@@ -139,10 +210,15 @@
 				// kept for this visit only
 			}
 			apply(cur);
+			tellAll();
 		},
 		design: () => look,
+		fixed: () => !!FIXED,
 		setDesign(design) {
-			look = DESIGNS.includes(design) ? design : FIRST;
+			if (FIXED) {
+				return;
+			}
+			look = DESIGNS.includes(design) ? design : 'auto';
 			try {
 				localStorage.setItem(DESIGN, look);
 			} catch (e) {
@@ -151,10 +227,14 @@
 			// the change glides where the browser can do that
 			const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 			if (document.startViewTransition && !still) {
-				const t = document.startViewTransition(() => dress(look));
+				const t = document.startViewTransition(() => {
+					dress(look);
+					tellAll();
+				});
 				t.ready.catch(() => {});   // the next choice made before this one had glided in: no error, only skipped
 			} else {
 				dress(look);
+				tellAll();
 			}
 		},
 		// a style sheet added later (e.g. a module's own): switched the same way

@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.22 — 2026-12-25
+- Fixed: scrolling on in a long list could stop at "Loading …" until the list rested. What the reader scrolls to now always comes first.
+- A dead zone for sideways strokes: cards no longer move at a slight slip on a Magic Mouse or trackpad.
+- Design "Automatic" takes the design of the device and is what the app starts with. New design "Windows".
+- The Fundus page in Nextcloud always wears the design "Nextcloud".
+- MiniMark 1.4.5 (3): inside Fundus, MiniMark takes over the chosen design; the document itself stays as it is.
+
 ## 1.3.3.21 — 2026-12-25
 - Lists load on without a jerk: new entries go in a few at a time, and the cards' pictures no longer stand in the way of the list's next part. Pictures in sight come first.
 - The times behind the number of entries now show the filing apart from the texts.

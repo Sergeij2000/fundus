@@ -2,6 +2,9 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.5 (3)
+- Embedded in Fundus, MiniMark can take over its design: colors, corners and font of the controls and dialogs, light and dark. The document, print and export stay as they are; on its own MiniMark looks as before.
+
 ## 1.4.5 (2)
 - The copy button of code blocks now works in the views without editing too: reading mode (Fundus), page view and standard Markdown view. Without a mouse it always shows there. A block split over several pages is copied completely.
 - Fixed: the copy button did not turn blue when pointed at and showed no tick after copying.

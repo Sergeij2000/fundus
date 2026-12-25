@@ -14,7 +14,19 @@
 (function () {
 	'use strict';
 
-	const START = 10;     // pixels of movement before it counts as a drag
+	const START = 10;     // pixels a finger moves before it counts as a drag
+	const START_MOUSE = 20;   // … and the mouse with its button held: a click with a little slip is no drag
+	/*
+	 * THE DEAD ZONE of sideways scrolling (1.3.3.22, Jo: the cards moved at the slightest sideways touch of his Magic Mouse).
+	 * The Magic Mouse speeds sideways strokes up a lot: a slip of a few millimetres arrives as 40 and more pixels, some
+	 * of them in a single step. So distance alone is not enough – it takes both: this many pixels in one direction AND
+	 * some steps in a row. Until then nothing moves at all; after it the card starts from its place, without a jump.
+	 * A stroke that began as scrolling up or down never moves a card, whatever sideways comes in later (gesture.vertical).
+	 * One zone for everything that follows a sideways stroke: the cards, the view swiped back, pictures turned.
+	 * Test: tests/ui/swipe_deadzone.js.
+	 */
+	const DEAD = window.FundusDead = 60;
+	const DEAD_STEPS = 4;
 	const OPEN = 76;      // width of the bin area
 	const SNAP = 40;      // dragged at least this far: the row stays open
 
@@ -207,11 +219,12 @@
 			const mx = e.clientX - x0;
 			const my = e.clientY - y0;
 			if (!swiping) {
-				if (Math.abs(my) > START && Math.abs(my) >= Math.abs(mx)) {
+				const start = e.pointerType === 'mouse' ? START_MOUSE : START;
+				if (Math.abs(my) > start && Math.abs(my) >= Math.abs(mx)) {
 					id = null;   // up or down: scrolling, not a swipe
 					return;
 				}
-				if (Math.abs(mx) <= START || Math.abs(mx) <= Math.abs(my)) {
+				if (Math.abs(mx) <= start || Math.abs(mx) <= Math.abs(my)) {
 					return;
 				}
 				if ((base === 0 && mx > 0 && !R) || (base === 0 && mx < 0 && !L)) {
@@ -219,6 +232,9 @@
 					return;
 				}
 				swiping = true;
+				if (e.pointerType === 'mouse') {
+					x0 = e.clientX;   // from its place, without a jump
+				}
 				try {
 					row.setPointerCapture(id);
 				} catch (err) {
@@ -230,7 +246,7 @@
 				dragging = settle;
 			}
 			e.preventDefault();
-			dx = stretch(base + mx);
+			dx = stretch(base + e.clientX - x0);
 			paint(dx);
 		});
 
@@ -285,6 +301,7 @@
 		let absorbing = false;
 		let absorbLast = 0;
 		let absorbTimer = null;
+		const gate = { sum: 0, n: 0, t: 0 };   // the dead zone: how far and how often this stroke has gone sideways
 		const settleWheel = () => {
 			clearTimeout(wTimer);
 			if (wx === null) {
@@ -331,6 +348,9 @@
 				}, 120);
 				return;
 			}
+			if (wx === null && g && g.vertical) {
+				return;   // scrolling up or down: the list's, all of it
+			}
 			if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) {
 				return;
 			}
@@ -341,6 +361,19 @@
 				if (e.deltaX > 0 && base === 0 && !L) {
 					return;
 				}
+				const now = performance.now();
+				if (now - gate.t > 160 || gate.sum * e.deltaX < 0) {   // a new stroke, or turned round
+					gate.sum = 0;
+					gate.n = 0;
+				}
+				gate.t = now;
+				gate.sum += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+				gate.n++;
+				if (Math.abs(gate.sum) < DEAD || gate.n < DEAD_STEPS) {
+					e.preventDefault();   // held back, but the browser's own back swipe does not get it either
+					return;
+				}
+				gate.t = 0;
 				wx = base;
 				from = base;
 				peak = 0;
@@ -349,6 +382,9 @@
 				row.style.transition = '';
 				li.classList.add('fx-swiping');
 				closePop();
+				e.preventDefault();
+				wTimer = setTimeout(settleWheel, 160);
+				return;   // the step that left the dead zone does not move it yet: no jump
 			}
 			e.preventDefault();
 			const d = e.deltaX * (e.deltaMode === 1 ? 16 : 1);
@@ -1022,7 +1058,7 @@
 				return;
 			}
 			// the view follows the fingers; when they stop short of it, it slides back
-			slide(acc * 0.6, false);
+			slide(Math.max(0, acc - window.FundusDead) * 0.6, false);
 			clearTimeout(wheelT);
 			wheelT = setTimeout(() => {
 				if (!leaving) {

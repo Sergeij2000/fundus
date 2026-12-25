@@ -653,24 +653,26 @@
 		const sc = o.scroller || null;
 		window.FundusPics.root(sc);
 		const view = () => (sc ? sc.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, height: window.innerHeight });
-		const pace = { y: 0, t: 0, v: 0 };   // how fast the list is being scrolled, pixels a second
-		function aheadRows() {
+		const pace = { y: 0, t: 0, v: 0, down: true };   // how fast the list is being scrolled, pixels a second, and where to
+		const moving = () => performance.now() - pace.t < 400;
+		/** Entries to be had in hand; dir: at the end below (1) or above (-1), else as the list lies at rest. */
+		function aheadRows(dir) {
 			const n = ul.children.length;
 			const wait = o.wait ? o.wait() / 1000 : 0;
 			const row = n ? ul.offsetHeight / n : 150;
-			const fast = performance.now() - pace.t < 400 ? pace.v / Math.max(40, row) : 0;   // rows a second
+			const fast = dir && moving() && pace.down === dir > 0 ? pace.v / Math.max(40, row) : 0;   // rows a second, only where it goes
 			return Math.round(Math.min(AHEAD_MAX, Math.max(AHEAD + 30 * wait, fast * wait * 1.5)));
 		}
-		function ahead() {
+		function ahead(dir) {
 			const n = ul.children.length;
-			return Math.max(view().height * 1.5, n ? aheadRows() * (ul.offsetHeight / n) : 0);
+			return Math.max(view().height * 1.5, n ? aheadRows(dir) * (ul.offsetHeight / n) : 0);
 		}
 		function wantMore() {
 			if (busy || !o.more() || ul.offsetParent === null) {
 				return false;
 			}
 			const v = view();
-			return foot.getBoundingClientRect().top < v.bottom + ahead();
+			return foot.getBoundingClientRect().top < v.bottom + ahead(1);
 		}
 		// the list a window further down (1.1.1.6): the part above loads as the top comes near
 		function wantLess() {
@@ -678,10 +680,19 @@
 				return false;
 			}
 			const v = view();
-			return ul.getBoundingClientRect().top > v.top - ahead();
+			return ul.getBoundingClientRect().top > v.top - ahead(-1);
 		}
+		/*
+		 * WHERE THE READER GOES COMES FIRST (1.3.3.22, Jo, Mac, "Videos": the list once stood still at "Loading …"). Up to then
+		 * the end above was looked at first, whichever way the list moved. One part at a time is loaded – so while scrolling
+		 * down after a rest (the rows far above had been dropped) it fetched those again first, and that part then waited
+		 * for the list to rest before going in: as long as the reader went on, nothing came below, until the end was
+		 * reached. His times showed it: "50 candidates" is a part above. So: while the list moves, only the end it moves to;
+		 * at rest both, the one below first. Test: tests/ui/list_onward.js.
+		 */
+		const goes = (dir) => !moving() || pace.down === dir > 0;
 		async function next() {
-			if (wantLess()) {
+			if (goes(-1) && !(goes(1) && wantMore()) && wantLess()) {
 				busy = true;
 				try {
 					await o.loadTop();
@@ -691,7 +702,7 @@
 				requestAnimationFrame(next);
 				return;
 			}
-			if (!wantMore()) {
+			if (!goes(1) || !wantMore()) {
 				return;
 			}
 			busy = true;
@@ -721,6 +732,7 @@
 			}
 		}, { root: sc, rootMargin: '0px 0px 5000px 0px' }).observe(foot);   // this only wakes next(), how far ahead is decided in ahead()
 		let scrollT = 0;
+		let restT = 0;
 		(sc || window).addEventListener('scroll', () => {
 			const now = performance.now();
 			const y = sc ? sc.scrollTop : window.scrollY;
@@ -729,6 +741,7 @@
 				// entries again right after the list had been tidied, to and fro
 				const d = Math.abs(y - pace.y);
 				pace.v = now - pace.t < 1000 && d < view().height * 2 ? d / (now - pace.t) * 1000 : 0;
+				pace.down = y === pace.y ? pace.down : y > pace.y;
 				pace.y = y;
 				pace.t = now;
 			}
@@ -740,6 +753,8 @@
 					}, 120);
 				}   // moved within the margin: the observer says nothing new
 			}
+			clearTimeout(restT);
+			restT = setTimeout(next, 450);   // come to rest: now the other end too
 		}, { passive: true });
 
 		// far rows emptied
@@ -812,6 +827,8 @@
 		return {
 			check,
 			aheadRows,
+			/** The reader goes on downwards and the entries in hand there run short. */
+			onward: () => moving() && pace.down && o.more() && foot.getBoundingClientRect().top < view().bottom + ahead(1),
 			unpark,
 			unparkAll() {
 				for (const li of ul.children) {

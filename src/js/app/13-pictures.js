@@ -608,7 +608,8 @@
 				return;
 			}
 			zoom.img.style.transition = 'none';
-			zoom.img.style.transform = 'translate(' + x + 'px,0)';
+			// (nothing moves in the dead zone of sideways strokes, js/swipe.js; where it turns the page stays as it was)
+			zoom.img.style.transform = 'translate(' + Math.sign(x) * Math.max(0, Math.abs(x) - (window.FundusDead || 0) * 0.8) + 'px,0)';
 			// fingers lifted short of it: back into place
 			W.timer = setTimeout(() => {
 				W.acc = 0;

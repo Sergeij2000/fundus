@@ -26,13 +26,13 @@
 	const me = document.currentScript;
 
 	/*
-	 * 6. ITS OWN LOOK (1.3.3.20, Jo): the page starts with the design "Nextcloud", the app with "Fundus"; each keeps its own
-	 *    choice. And "Automatic" follows Nextcloud here: somebody who has set Nextcloud to dark expects no white page in it.
+	 * 6. ITS OWN LOOK (Jo): here it is always the design "Nextcloud", not to be changed (1.3.3.22; the choice in the settings
+	 *    is greyed out). Light or dark is kept apart from the app, and "Automatic" follows Nextcloud here: somebody who has set Nextcloud to dark expects no white page in it.
 	 *    js/theme.js reads these three.
 	 */
 	const html = document.documentElement;
 	html.dataset.store = 'fundus.page';
-	html.dataset.designDefault = 'nextcloud';
+	html.dataset.designFixed = 'nextcloud';
 	try {
 		const chosen = window.parent.document.body.getAttribute('data-themes') || '';
 		html.dataset.scheme = /dark/.test(chosen) ? 'dark' : /light/.test(chosen) ? 'light' : '';

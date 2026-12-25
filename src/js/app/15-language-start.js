@@ -1007,6 +1007,10 @@
 		const design = $('fa-design');
 		if (window.FundusTheme) {
 			design.value = window.FundusTheme.design();
+			design.disabled = window.FundusTheme.fixed();   // the page in Nextcloud: always "Nextcloud"
+			if (design.disabled) {
+				design.title = tr('Always “Nextcloud” inside Nextcloud. You choose the design in the Fundus app.');
+			}
 			design.addEventListener('change', () => window.FundusTheme.setDesign(design.value));
 		}
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);

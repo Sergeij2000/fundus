@@ -1909,6 +1909,7 @@ OC.L10N.register(
         "Your files are queued already.": "Deine Dateien sind schon vorgemerkt.",
         "Design": "Design",
         "Colours and shapes – everything stays in its place": "Farben und Formen – alles bleibt an seinem Platz",
-        "filing {t}": "Ablage {t}"
+        "filing {t}": "Ablage {t}",
+        "Always “Nextcloud” inside Nextcloud. You choose the design in the Fundus app.": "In Nextcloud immer „Nextcloud“. Das Design wählst du in der Fundus-App."
     },
 "nplurals=2; plural=(n != 1);");
