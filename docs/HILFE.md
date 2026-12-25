@@ -673,10 +673,11 @@ Das Zahnrad <img src="icons/gear.svg" alt="gear" width="18" align="center"> oben
 | <img src="icons/logout.svg" alt="logout" width="18" align="center"> | abmelden (auf der Fundus-Seite in Nextcloud meldest du dich über dein Profilbild ab) |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Thema | wie das Gerät, immer hell oder immer dunkel |
+| Design | Farben und Formen: Fundus, Nextcloud, Apple oder Android. Alles bleibt an seinem Platz |
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 
-Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber.
+Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber. Sie merkt sich Thema und Design getrennt von der App und beginnt mit dem Design „Nextcloud“ in den Farben deiner Nextcloud.
 
 **Was Fundus einliest** steht ganz unten unter **Einstellungen in Nextcloud**:
 

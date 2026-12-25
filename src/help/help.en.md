@@ -600,10 +600,11 @@ The gear :icon-gear: at the top left opens the settings of the app:
 | :icon-logout: | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
 | Language | automatic, German or English |
 | Theme | like the device, always light or always dark |
+| Design | colours and shapes: Fundus, Nextcloud, Apple or Android. Everything stays in its place |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 
-The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it.
+The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It remembers theme and design apart from the app and starts with the design “Nextcloud” in the colours of your Nextcloud.
 
 **Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
 

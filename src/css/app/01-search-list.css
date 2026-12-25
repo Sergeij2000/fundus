@@ -214,7 +214,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	padding: 0 5px;
 	border-radius: 10px;
 	background: var(--fa-badge);
-	color: var(--fa-ink);
+	color: var(--fa-badge-ink, var(--fa-ink));
 	font-size: 12px;
 	font-weight: 700;
 	display: flex;
@@ -368,7 +368,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-type-audio { background: #2f7a7a; }
 .fa-type-album { background: #2f7a7a; }
 .fa-type-mail { background: #4f6475; }
-.fa-type-folder { background: var(--fa-gold-dark); }
+.fa-type-folder { background: var(--fa-gold-dark); color: var(--fa-on-accent); }
 
 .fa-hit-body {
 	display: flex;

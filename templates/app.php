@@ -44,6 +44,12 @@ html { background: #242424; }
 @keyframes fa-boot-out { to { opacity: 0; visibility: hidden; } }
 </style>
 <link rel="stylesheet" href="<?php p($_['web'] . '/css/app.css?v=' . $_['version']); ?>">
+<?php if (($_['colors'] ?? '') !== '') { /* this Nextcloud's accent colour for the design "Nextcloud" (lib/Service/ServerColors.php) */ ?>
+<style><?php print_unescaped($_['colors']); ?></style>
+<?php } ?>
+<?php /* light or dark, and the design: here, before anything of the page is there – further down (until 1.3.3.19) the start
+   screen could show for a moment in the colours of "Fundus" */ ?>
+<script src="<?php p($_['web'] . '/js/theme.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/history.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/collect.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/share.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
@@ -97,7 +103,6 @@ html { background: #242424; }
    (boot.js, below) iOS could already show the page before it had run – the logo still jumped once.
    The file follows anyway: it keeps the place on turning and stands in should this be blocked. */ ?>
 <script<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>>(function(){var b=document.getElementById('fa-boot'),s=window.screen;if(!b||!s)return;var w=innerWidth,h=innerHeight,L=Math.max(s.width,s.height),S=Math.min(s.width,s.height),x=w>h,sw=x?L:S,sh=x?S:L;if(Math.abs(w-sw)<=2&&sh>=h&&sh-h<120){b.style.bottom='auto';b.style.height=sh+'px';}})();</script>
-<script src="<?php p($_['web'] . '/js/theme.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script src="<?php p($_['web'] . '/js/zoom.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script src="<?php p($_['web'] . '/js/boot.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 
@@ -304,6 +309,16 @@ html { background: #242424; }
 					<button type="button" role="radio" data-theme="dark" title="<?php p($tx('Always dark')); ?>" aria-label="<?php p($tx('Dark')); ?>" class="fa-segico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 				</span>
 			</div>
+			<!-- the design (1.3.3.20, Jo): kept on this device; the page in Nextcloud has its own choice (js/embed.js) -->
+			<label class="fa-langrow">
+				<span class="fa-langlabel"><?php p($tx('Design')); ?></span>
+				<select id="fa-design" class="fx-pd-select fa-designsel" title="<?php p($tx('Colours and shapes – everything stays in its place')); ?>">
+					<option value="fundus">Fundus</option>
+					<option value="nextcloud">Nextcloud</option>
+					<option value="apple">Apple</option>
+					<option value="android">Android</option>
+				</select>
+			</label>
 			<!-- two columns (1.1.2.32, Jo): the list on the left or on the right – the hand that scrolls it does not cover the viewer -->
 			<div class="fa-langrow fa-split-only" role="radiogroup" aria-label="<?php p($tx('List in two columns')); ?>">
 				<span class="fa-langlabel"><?php p($tx('List position')); ?></span>

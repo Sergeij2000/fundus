@@ -54,6 +54,7 @@ button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { 
 	--fa-head-edge: none;   /* the line below, where head and page have the same colour */
 	--fa-icon: #ffffff;   /* icon buttons elsewhere: the dark find bar */
 	--fa-search: var(--fa-surface, #ffffff);
+	--fa-accent-text: var(--fa-gold-dark);   /* the accent as the colour of words and symbols on a sheet */
 	/* on the accent (gold) */
 	--fa-on-accent: #ffffff;   /* text on --fa-gold-dark */
 	--fa-on-gold: #1b1b1b;     /* text on the brighter --fa-gold */
@@ -69,6 +70,8 @@ button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { 
 	--fa-play: #b8962e;
 	--fa-play-hover: #c9a63a;
 	--fa-play-ink: #1b1608;
+	/* the arrow of the drop-down fields */
+	--fa-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a08a3c' stroke-width='2'/%3E%3C/svg%3E");
 	/* the paging arrows */
 	--fa-pager: rgba(60, 64, 67, .72);
 	--fa-pager-hover: rgba(60, 64, 67, .9);

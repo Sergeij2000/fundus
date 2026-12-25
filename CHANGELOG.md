@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.20 — 2026-12-25
+- New: designs. In the settings of the app, "Design" offers Fundus (as before), Nextcloud, Apple and Android – colours and shapes, light and dark; everything stays in its place.
+- The Fundus page in Nextcloud starts with the design "Nextcloud" in the colours of your Nextcloud and follows its light or dark appearance. It remembers its choice apart from the app.
+
 ## 1.3.3.19 — 2026-12-25
 - Internal: all colours and shapes of the app now have one place, as the ground for the designs of the next version. Nothing looks different.
 

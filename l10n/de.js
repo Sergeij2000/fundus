@@ -1906,6 +1906,8 @@ OC.L10N.register(
         "Videos show a symbol instead of a picture, because ffmpeg is missing on the server.": "Videos zeigen ein Symbol statt eines Bildes, weil ffmpeg auf dem Server fehlt.",
         "Files Fundus reads": "Was Fundus einliest",
         "Fundus notices new and changed files by itself. If something is missing in the search all the same, have all your files gone through once more – this runs in the background.": "Neue und geänderte Dateien bemerkt Fundus von selbst. Fehlt trotzdem etwas in der Suche, lass alle deine Dateien noch einmal durchgehen – das läuft im Hintergrund.",
-        "Your files are queued already.": "Deine Dateien sind schon vorgemerkt."
+        "Your files are queued already.": "Deine Dateien sind schon vorgemerkt.",
+        "Design": "Design",
+        "Colours and shapes – everything stays in its place": "Farben und Formen – alles bleibt an seinem Platz"
     },
 "nplurals=2; plural=(n != 1);");

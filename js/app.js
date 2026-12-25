@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.19';
+	const VERSION = '1.3.3.20';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -13940,6 +13940,12 @@
 			themeUi();
 		}));
 		themeUi();
+		// the design (1.3.3.20): at once, too
+		const design = $('fa-design');
+		if (window.FundusTheme) {
+			design.value = window.FundusTheme.design();
+			design.addEventListener('change', () => window.FundusTheme.setDesign(design.value));
+		}
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();
 

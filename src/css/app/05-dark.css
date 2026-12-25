@@ -53,7 +53,7 @@
 #fa-viewer-pin.fa-pinned .fa-pin-o { display: none; }
 #fa-viewer-pin.fa-pinned .fa-pin-f { display: block; color: var(--fa-gold); }
 #fa-viewer-find.fa-active { color: var(--fa-gold); }   /* MiniMark's find bar is open */
-.fa-pin-mark { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--fa-gold-dark); }
+.fa-pin-mark { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--fa-accent-text); }
 
 /* Own tooltips (js/tooltip.js), in the style of MiniMark's */
 #fx-tip { position: fixed; z-index: 2147483647; max-width: 340px; padding: 3px 7px; border-radius: 5px; background: rgba(246, 246, 246, .98); color: #1d1d1f; border: .5px solid rgba(0, 0, 0, .18); box-shadow: 0 2px 6px rgba(0, 0, 0, .18); font: 11px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; }
@@ -673,7 +673,7 @@ body.fa-az-on { --fa-az-room: 22px; }
 .fa-viewer-head .fa-iconbtn:focus-visible svg,
 .fa-head .fa-iconbtn:focus-visible > span, .fa-viewer-head .fa-iconbtn:focus-visible > span { transform: scale(1.18); }
 /* the closest answer taken over by hand (1.1.1.55): gold, the step that ends the search */
-.fa-covstats-take { color: var(--fa-gold-dark); border-color: var(--fa-gold); }
+.fa-covstats-take { color: var(--fa-accent-text); border-color: var(--fa-gold); }
 .fa-covstats-take[hidden] { display: none; }
 /* narrow screens: the name on its own line, the buttons below it on the right (1.1.1.55) */
 @media (max-width: 560px) {
@@ -718,7 +718,7 @@ body.fx-hist-on .fa-listtop, body.fx-hist-on .fa-totop { visibility: hidden; }  
 .fa-syntax table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 .fa-syntax td { padding: 5px 8px 5px 0; vertical-align: top; border-top: 1px solid var(--fa-line, #e4e2dc); }
 .fa-syntax td:first-child { white-space: nowrap; padding-right: 14px; }
-.fa-syntax code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--fa-gold-dark); }
+.fa-syntax code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--fa-accent-text); }
 .fa-syntax-foot { margin: 8px 0 0; font-size: 12.5px; color: var(--fa-muted); }
 @media (max-width: 520px) { .fa-syntax td:first-child { white-space: normal; } }
 @media (prefers-reduced-motion: reduce) { .fa-syntax { transition: none; } }
@@ -740,7 +740,7 @@ body.fx-hist-on .fa-listtop, body.fx-hist-on .fa-totop { visibility: hidden; }  
 .fx-mail-pill:hover { background: color-mix(in srgb, currentColor 8%, transparent); border-color: color-mix(in srgb, currentColor 50%, transparent); }
 span.fx-mail-pill { cursor: default; }
 .fx-mail-pill .fx-mail-ico { flex: none; opacity: .8; }
-.fx-mail-link { color: var(--fa-gold-dark); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.fx-mail-link { color: var(--fa-accent-text); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .fx-mail-text { margin: 0; white-space: pre-wrap; word-break: break-word; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 .fx-mail .fx-mail-frame { position: static; display: block; width: 100%; min-width: 0; max-width: 100%; height: 200px; border: 0; border-radius: 8px; background: #fff; }
 .fa-viewer-mail { overflow: auto; -webkit-overflow-scrolling: touch; padding-bottom: var(--fa-bottom); }

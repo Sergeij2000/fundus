@@ -1,0 +1,357 @@
+/*@@ app.css – the designs: Nextcloud, Apple, Android */
+/*
+ * THE DESIGNS (1.3.3.20, Jo: "Fundus", "Nextcloud", "Apple", "Android"). "Fundus" is the app as it was and has nothing here.
+ * js/theme.js sets data-design on <html>; it is chosen in the settings, for the app and for the page in Nextcloud each on its
+ * own (the page starts with "Nextcloud").
+ *
+ * RULES
+ *  - A design only gives other values to the names of 00-base.css ("THE LOOK IN ONE PLACE") – colours, corners, letters. It never
+ *    changes places, sizes, symbols or how something works: Jo learns Fundus once.
+ *  - Light first, then dark inside "prefers-color-scheme: dark" with THE SAME selector: js/theme.js switches exactly these rules
+ *    when somebody chooses "always light" or "always dark".
+ *  - Letters stand on --fa-gold as well as on the page's ground with it as their colour: keep both readable (4.5 : 1;
+ *    tests/ui/designs.js measures it).
+ *  - A light head on an iPhone: iOS writes the clock in white over the app and cannot be told otherwise while it runs. So
+ *    behind it a dark strip stays (--fa-head-top); without a status bar inset it has no height.
+ */
+:root[data-design="nextcloud"] {
+	--fa-ink: #222222;
+	--fa-muted: #6b6b6b;
+	--fa-ground: #ffffff;
+	--fa-card: #ffffff;
+	--fa-card-line: #ededed;
+	--fa-chip-ground: var(--nc-l-soft, #e5eff5);
+	--fa-chip-line: transparent;
+	--fa-head: #ffffff;
+	--fa-head-2: #f0f0f0;
+	--fa-head-top: var(--nc-l-el, #00679e);
+	--fa-head-ink: #222222;
+	--fa-head-icon: #222222;
+	--fa-head-soft: #444444;
+	--fa-head-mute: #6b6b6b;
+	--fa-head-btn-ink: #222222;
+	--fa-head-edge: 0 1px 0 #ededed;
+	--fa-search: #f2f2f2;
+	--fa-gold: var(--nc-l-el, #00679e);
+	--fa-gold-dark: var(--nc-l-el, #00679e);
+	--fa-gold-ink: var(--nc-l-softt, #00293f);
+	--fa-gold-soft: var(--nc-l-soft, #e5eff5);
+	--fa-on-accent: var(--nc-l-elt, #ffffff);
+	--fa-on-gold: var(--nc-l-elt, #ffffff);
+	--fa-fab-ink: var(--nc-l-elt, #ffffff);
+	--fa-badge: var(--nc-l-el, #00679e);
+	--fa-badge-ink: var(--fa-on-gold);
+	--fa-tint: var(--nc-l-rgb, 0, 103, 158);
+	--fa-glow: var(--nc-l-rgb, 0, 103, 158);
+	--fa-tint-bar: rgba(var(--nc-l-rgb, 0, 103, 158), .12);
+	--fa-line: #ededed;
+	--fa-field: #f5f5f5;
+	--fa-surface: #ffffff;
+	--fa-surface-2: #f8f8f8;
+	--fa-ctl-line: #d5d5d5;
+	--fa-hover: #f5f5f5;
+	--fa-chip: var(--nc-l-soft, #e5eff5);
+	--fa-chip-ink: var(--nc-l-softt, #00293f);
+	--fa-mark: var(--nc-l-soft, #cfe5f2);
+	--fa-bar: var(--nc-l-el, #00679e);
+	--fa-focus: var(--nc-l-el, #00679e);
+	--fa-grip: #cccccc;
+	--fa-r-head: 8px;
+	--fa-r-card: 10px;
+	--fa-r-tile: 6px;
+	--fa-r-btn: 8px;
+	--fa-r-box: 8px;
+	--fa-r-pill: 16px;
+	--fa-r-pill-s: 8px;
+	--fa-r-sheet: 16px;
+	--fa-r-pager: 8px;
+	--fa-card-shadow: 0 0 0 transparent;
+	--fa-pager: rgba(238, 238, 238, .92);
+	--fa-pager-hover: rgba(222, 222, 222, .96);
+	--fa-pager-ink: #222222;
+}
+:root[data-design="apple"] {
+	--fa-ink: #000000;
+	--fa-muted: #66666b;
+	--fa-ground: #f2f2f7;
+	--fa-card: #ffffff;
+	--fa-card-line: transparent;
+	--fa-chip-ground: #dcebff;
+	--fa-chip-line: transparent;
+	--fa-head: #f2f2f7;
+	--fa-head-2: #ffffff;
+	--fa-head-top: #48484a;
+	--fa-head-ink: #000000;
+	--fa-head-icon: #0068d9;
+	--fa-head-soft: #3a3a3c;
+	--fa-head-mute: #66666b;
+	--fa-head-btn-ink: #0068d9;
+	--fa-search: #ffffff;
+	--fa-gold: #0068d9;
+	--fa-gold-dark: #0068d9;
+	--fa-gold-ink: #0054b0;
+	--fa-gold-soft: #dcebff;
+	--fa-on-gold: #ffffff;
+	--fa-fab: #007aff;
+	--fa-badge: #0068d9;
+	--fa-badge-ink: var(--fa-on-gold);
+	--fa-tint: 0, 122, 255;
+	--fa-glow: 0, 122, 255;
+	--fa-tint-bar: rgba(0, 122, 255, .1);
+	--fa-line: #dcdce1;
+	--fa-field: #f2f2f7;
+	--fa-surface: #ffffff;
+	--fa-surface-2: #f7f7fa;
+	--fa-ctl-line: #d1d1d6;
+	--fa-hover: #e9e9ee;
+	--fa-chip: #dcebff;
+	--fa-chip-ink: #0054b0;
+	--fa-mark: #ffe78a;
+	--fa-bar: #007aff;
+	--fa-focus: #0068d9;
+	--fa-grip: #c7c7cc;
+	--fa-r-head: 22px;
+	--fa-r-card: 20px;
+	--fa-r-tile: 12px;
+	--fa-r-btn: 27px;
+	--fa-r-box: 16px;
+	--fa-r-tag: 14px;
+	--fa-r-sheet: 28px;
+	--fa-r-pager: 22px;
+	--fa-card-shadow: 0 0 0 transparent;
+	--fa-pager: rgba(255, 255, 255, .9);
+	--fa-pager-hover: #ffffff;
+	--fa-pager-ink: #0068d9;
+}
+:root[data-design="android"] {
+	--fa-font: Roboto, "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--fa-ink: #1d1b20;
+	--fa-muted: #5d5868;
+	--fa-ground: #fef7ff;
+	--fa-card: #f3edf7;
+	--fa-card-line: transparent;
+	--fa-chip-ground: #e8def8;
+	--fa-chip-line: transparent;
+	--fa-head: #fef7ff;
+	--fa-head-2: #ece6f0;
+	--fa-head-top: #4f378b;
+	--fa-head-ink: #1d1b20;
+	--fa-head-icon: #49454f;
+	--fa-head-soft: #49454f;
+	--fa-head-mute: #5d5868;
+	--fa-head-btn-ink: #49454f;
+	--fa-search: #ece6f0;
+	--fa-gold: #6750a4;
+	--fa-gold-dark: #6750a4;
+	--fa-gold-ink: #21005d;
+	--fa-gold-soft: #eaddff;
+	--fa-on-gold: #ffffff;
+	--fa-fab: #eaddff;
+	--fa-fab-ink: #21005d;
+	--fa-badge: #6750a4;
+	--fa-badge-ink: var(--fa-on-gold);
+	--fa-tint: 103, 80, 164;
+	--fa-glow: 103, 80, 164;
+	--fa-tint-bar: rgba(103, 80, 164, .12);
+	--fa-line: #d8d2de;
+	--fa-field: #ece6f0;
+	--fa-surface: #fef7ff;
+	--fa-surface-2: #f7f2fa;
+	--fa-ctl-line: #cac4d0;
+	--fa-hover: #e8e0ee;
+	--fa-chip: #e8def8;
+	--fa-chip-ink: #21005d;
+	--fa-mark: #dcc8ff;
+	--fa-bar: #6750a4;
+	--fa-focus: #6750a4;
+	--fa-grip: #79747e;
+	--fa-r-head: 22px;
+	--fa-r-card: 12px;
+	--fa-r-tile: 8px;
+	--fa-r-btn: 27px;
+	--fa-r-pill: 8px;
+	--fa-r-pill-s: 18px;
+	--fa-r-chip: 8px;
+	--fa-r-sheet: 28px;
+	--fa-r-fab: 16px;
+	--fa-r-pager: 22px;
+	--fa-card-shadow: 0 0 0 transparent;
+	--fa-pager: rgba(232, 222, 248, .94);
+	--fa-pager-hover: #ddd0f2;
+	--fa-pager-ink: #21005d;
+}
+
+/* the accent on what stays dark in every design – the music player, light and dark alike */
+:root[data-design="nextcloud"] { --fa-lit: var(--nc-d-el, #5fb3df); --fa-lit-2: #ffffff; --fa-play: var(--nc-l-el, #00679e); --fa-play-hover: var(--nc-l-el, #00679e); --fa-play-ink: var(--nc-l-elt, #ffffff); }
+:root[data-design="apple"] { --fa-lit: #4da3ff; --fa-lit-2: #ffffff; --fa-play: #0a84ff; --fa-play-hover: #3d9dff; --fa-play-ink: #ffffff; }
+:root[data-design="android"] { --fa-lit: #d0bcff; --fa-lit-2: #ffffff; --fa-play: #6750a4; --fa-play-hover: #7965b5; --fa-play-ink: #ffffff; }
+
+/* the arrow of the drop-down fields and the question dialog (js/ask.js has its own names, as it is used outside the app too) */
+:root:is([data-design="nextcloud"], [data-design="apple"], [data-design="android"]) {
+	--fa-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23808086' stroke-width='2'/%3E%3C/svg%3E");
+	--fa-ask-accent: var(--fa-gold);
+	--fa-ask-btn: var(--fa-gold-dark);
+	--fa-ask-ico: var(--fa-gold);
+	--fa-ask-ico-dark: var(--fa-gold);
+	--fa-ask-soft: var(--fa-gold-soft);
+	--fa-ask-soft-dark: var(--fa-gold-soft);
+	--fa-ask-sel: var(--fa-mark);
+	--fa-ask-sel-dark: var(--fa-mark);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root[data-design="nextcloud"] {
+		--fa-ink: #ebebeb;
+		--fa-muted: #a5a5a5;
+		--fa-ground: #171717;
+		--fa-card: #1c1c1c;
+		--fa-card-line: #333333;
+		--fa-chip-ground: var(--nc-d-soft, #14313f);
+		--fa-head: #171717;
+		--fa-head-2: #292929;
+		--fa-head-top: #171717;
+		--fa-head-ink: #ebebeb;
+		--fa-head-icon: #ebebeb;
+		--fa-head-soft: #d8d8d8;
+		--fa-head-mute: #a5a5a5;
+		--fa-head-btn-ink: #ebebeb;
+		--fa-head-edge: 0 1px 0 #292929;
+		--fa-search: #292929;
+		--fa-gold: var(--nc-d-el, #5fb3df);
+		--fa-gold-dark: var(--nc-d-el, #5fb3df);
+		--fa-gold-ink: var(--nc-d-softt, #cbe7f6);
+		--fa-gold-soft: var(--nc-d-soft, #14313f);
+		--fa-on-accent: var(--nc-d-elt, #000000);
+		--fa-on-gold: var(--nc-d-elt, #000000);
+		--fa-fab-ink: var(--nc-d-elt, #000000);
+		--fa-badge: var(--nc-d-el, #5fb3df);
+		--fa-badge-ink: var(--fa-on-gold);
+		--fa-tint: var(--nc-d-rgb, 95, 179, 223);
+		--fa-glow: var(--nc-d-rgb, 95, 179, 223);
+		--fa-tint-bar: rgba(var(--nc-d-rgb, 95, 179, 223), .16);
+		--fa-line: #333333;
+		--fa-field: #292929;
+		--fa-pop: #333333;
+		--fa-pop-on: #444444;
+		--fa-surface: #1f1f1f;
+		--fa-surface-2: #1b1b1b;
+		--fa-ctl-line: #474747;
+		--fa-hover: #2a2a2a;
+		--fa-chip: var(--nc-d-soft, #14313f);
+		--fa-chip-ink: var(--nc-d-softt, #cbe7f6);
+		--fa-mark: rgba(var(--nc-d-rgb, 95, 179, 223), .38);
+		--fa-bar: var(--nc-d-el, #5fb3df);
+		--fa-focus: var(--nc-d-el, #5fb3df);
+		--fa-grip: #555555;
+		--fa-pager: rgba(64, 64, 64, .92);
+		--fa-pager-hover: rgba(84, 84, 84, .96);
+		--fa-pager-ink: #ebebeb;
+	}
+	:root[data-design="apple"] {
+		--fa-ink: #ffffff;
+		--fa-muted: #98989f;
+		--fa-ground: #000000;
+		--fa-card: #1c1c1e;
+		--fa-card-line: transparent;
+		--fa-chip-ground: #0b2a4d;
+		--fa-head: #000000;
+		--fa-head-2: #1c1c1e;
+		--fa-head-top: #000000;
+		--fa-head-ink: #ffffff;
+		--fa-head-icon: #409cff;
+		--fa-head-soft: #d1d1d6;
+		--fa-head-mute: #98989f;
+		--fa-head-btn-ink: #409cff;
+		--fa-search: #1c1c1e;
+		--fa-gold: #409cff;
+		--fa-gold-dark: #0a6fdc;
+		--fa-accent-text: #409cff;
+		--fa-gold-ink: #8cc4ff;
+		--fa-gold-soft: #0b2a4d;
+		--fa-on-gold: #000000;
+		--fa-fab: #0a84ff;
+		--fa-badge: #409cff;
+		--fa-badge-ink: var(--fa-on-gold);
+		--fa-tint: 64, 156, 255;
+		--fa-glow: 64, 156, 255;
+		--fa-tint-bar: rgba(64, 156, 255, .16);
+		--fa-line: #38383a;
+		--fa-field: #2c2c2e;
+		--fa-pop: #3a3a3c;
+		--fa-pop-on: #48484a;
+		--fa-surface: #1c1c1e;
+		--fa-surface-2: #161618;
+		--fa-ctl-line: #48484a;
+		--fa-hover: #2c2c2e;
+		--fa-chip: #0b2a4d;
+		--fa-chip-ink: #8cc4ff;
+		--fa-mark: #6a5710;
+		--fa-bar: #409cff;
+		--fa-focus: #409cff;
+		--fa-grip: #545458;
+		--fa-pager: rgba(58, 58, 60, .92);
+		--fa-pager-hover: rgba(72, 72, 74, .96);
+		--fa-pager-ink: #ffffff;
+	}
+	:root[data-design="android"] {
+		--fa-ink: #e6e0e9;
+		--fa-muted: #a8a1b1;
+		--fa-ground: #141218;
+		--fa-card: #211f26;
+		--fa-card-line: transparent;
+		--fa-chip-ground: #4a4458;
+		--fa-head: #141218;
+		--fa-head-2: #2b2930;
+		--fa-head-top: #141218;
+		--fa-head-ink: #e6e0e9;
+		--fa-head-icon: #cac4d0;
+		--fa-head-soft: #cac4d0;
+		--fa-head-mute: #a8a1b1;
+		--fa-head-btn-ink: #cac4d0;
+		--fa-search: #2b2930;
+		--fa-gold: #d0bcff;
+		--fa-gold-dark: #d0bcff;
+		--fa-gold-ink: #eaddff;
+		--fa-gold-soft: #4a4458;
+		--fa-on-accent: #381e72;
+		--fa-on-gold: #381e72;
+		--fa-fab: #4f378b;
+		--fa-fab-ink: #eaddff;
+		--fa-badge: #d0bcff;
+		--fa-badge-ink: var(--fa-on-gold);
+		--fa-tint: 208, 188, 255;
+		--fa-glow: 208, 188, 255;
+		--fa-tint-bar: rgba(208, 188, 255, .14);
+		--fa-line: #49454f;
+		--fa-field: #2b2930;
+		--fa-pop: #36343b;
+		--fa-pop-on: #49454f;
+		--fa-surface: #211f26;
+		--fa-surface-2: #1d1b20;
+		--fa-ctl-line: #605b66;
+		--fa-hover: #2b2930;
+		--fa-chip: #4a4458;
+		--fa-chip-ink: #eaddff;
+		--fa-mark: #5b4a8a;
+		--fa-bar: #d0bcff;
+		--fa-focus: #d0bcff;
+		--fa-grip: #938f99;
+		--fa-pager: rgba(74, 68, 88, .94);
+		--fa-pager-hover: #5c5570;
+		--fa-pager-ink: #e8def8;
+	}
+}
+
+/* dark cards have no edge in "Fundus"; Nextcloud's have one (:where – as weak as the plain rule, so the frames of the entry under
+   the mouse and of the one opened last still win) */
+@media (prefers-color-scheme: dark) { :where(:root[data-design="nextcloud"]) .fa-hit { box-shadow: inset 0 0 0 1px var(--fa-card-line); } }
+/* the strip behind the iPhone's clock, see above – the search's head, the viewer's and the sign-in page; not while the
+   music player's bar is faded out (then what lies below shows through) */
+:root[data-design] :is(.fa-head, .fa-login), :root[data-design] .fa-viewer-head:not(.fa-head-faded) { background-image: linear-gradient(var(--fa-head-top, transparent) var(--fa-top), transparent var(--fa-top)); }
+/* the sign-in page and the start screen stand on the head's ground: their quieter letters */
+:root[data-design] .fa-login :is(p, .fa-login-note, .fa-login-host) { color: var(--fa-head-mute); }
+:root[data-design] .fa-login .fa-login-expired { color: var(--fa-gold-ink); }
+html[data-design] #fa-boot { background: var(--fa-ground); color: var(--fa-muted); }
+html[data-design] .fa-boot-spin { border-color: rgba(128, 128, 128, .3); border-top-color: var(--fa-gold); }
+/* "Design" in the settings: a drop-down field like the others, as wide as its words */
+.fa-langrow .fa-designsel { flex: none; margin: 8px; min-width: 132px; font-family: inherit; cursor: pointer; }

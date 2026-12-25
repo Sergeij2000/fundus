@@ -223,7 +223,7 @@
 }
 
 .fa-sort:last-child { border-bottom: 0; }
-.fa-sort svg { visibility: hidden; color: var(--fa-gold-dark); }
+.fa-sort svg { visibility: hidden; color: var(--fa-accent-text); }
 .fa-sort[aria-checked="true"] svg { visibility: visible; }
 
 .fa-acct-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(var(--fa-bottom) + 20px); }
