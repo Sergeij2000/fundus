@@ -817,121 +817,28 @@
 		}
 
 		/*
-		 * Tag suggestions under the tags field (as in the properties panel): into the field – or after a
-		 * comma – the recently used tags open at once; typing narrows to the tags that begin with (then
-		 * contain) the letters. A pick replaces the word being typed and adds ", " for the next one.
+		 * Tag suggestions under the tags field (FundusTagSuggest, as in the properties): several tags with commas between
+		 * them. A pick replaces the word being typed and adds ", " for the next one.
 		 */
 		function tagSuggest(input) {
 			const box = el('div', 'fx-props-sug fx-col-tagsug');
 			box.setAttribute('role', 'listbox');
 			box.hidden = true;
 			input.parentNode.appendChild(box);
-			const ts = { list: [], active: -1, seq: 0 };
 			const parts = () => {
 				const all = input.value.split(',');
 				const word = all.pop().trim();
 				return { done: all.map((t) => t.trim()).filter((t) => t !== ''), word };
 			};
-			const hide = () => {
-				box.hidden = true;
-				ts.list = [];
-				ts.active = -1;
-			};
-			const draw = () => {
-				box.textContent = '';
-				ts.list.forEach((x, i) => {
-					const r = el('div', 'fx-props-opt' + (i === ts.active ? ' fx-props-on' : ''));
-					r.setAttribute('role', 'option');
-					r.append(el('span', '', x.tag), el('span', 'fx-props-n', x.n ? String(x.n) : ''));
-					r.addEventListener('pointerdown', (e) => {
-						e.preventDefault();   // keep the focus in the field
-						pick(x.tag);
-					});
-					box.appendChild(r);
-				});
-				const was = box.hidden;
-				box.hidden = ts.list.length === 0;
-				const on = box.children[ts.active];
-				if (on) {
-					on.scrollIntoView({ block: 'nearest' });
-				} else if (was && !box.hidden) {
-					box.scrollIntoView({ block: 'nearest' });   // not hidden under the dialog's buttons
-				}
-			};
-			const show = async () => {
-				const seq = ++ts.seq;
-				const d = await window.FundusTags.get();
-				if (seq !== ts.seq || document.activeElement !== input) {
-					return;
-				}
-				const { done, word } = parts();
-				const have = new Set(done.map((t) => t.toLowerCase()));
-				const n = new Map(d.tags.map((x) => [x.tag.toLowerCase(), x.n]));
-				const q = word.toLowerCase();
-				if (q === '') {
-					ts.list = d.recent.filter((t) => !have.has(String(t).toLowerCase())).slice(0, 8)
-						.map((t) => ({ tag: t, n: n.get(String(t).toLowerCase()) || 0 }));
-					ts.active = -1;   // nothing chosen yet: Enter still collects
-				} else {
-					const starts = [];
-					const within = [];
-					d.tags.forEach((x) => {
-						const t = x.tag.toLowerCase();
-						if (have.has(t) || t === q) {
-							return;
-						}
-						if (t.startsWith(q)) {
-							starts.push(x);
-						} else if (t.includes(q)) {
-							within.push(x);
-						}
-					});
-					ts.list = starts.concat(within).slice(0, 8);
-					ts.active = -1;
-				}
-				draw();
-			};
-			function pick(tag) {
+			const sug = st.tagSug = window.FundusTagSuggest({ input, box, tr, intoView: true, word: () => parts().word, have: () => parts().done, pick: (tag) => {
 				const { done } = parts();
 				if (!done.some((t) => t.toLowerCase() === tag.toLowerCase())) {
 					done.push(tag);
 				}
 				input.value = done.join(', ') + ', ';
 				input.setSelectionRange(input.value.length, input.value.length);
-				show();   // the recent ones again, for the next tag
-			}
-			input.addEventListener('focus', show);
-			input.addEventListener('input', show);
-			input.addEventListener('pointerdown', () => {
-				if (document.activeElement === input && box.hidden) {
-					show();
-				}
-			});
-			input.addEventListener('blur', () => setTimeout(() => {
-				if (document.activeElement !== input) {
-					hide();
-				}
-			}, 150));
-			// before the dialog's own keys (Enter collects, Esc closes)
-			input.addEventListener('keydown', (e) => {
-				if (box.hidden || !ts.list.length || e.isComposing) {
-					return;
-				}
-				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-					e.preventDefault();
-					ts.active = ts.active < 0 ? (e.key === 'ArrowDown' ? 0 : ts.list.length - 1)
-						: (ts.active + (e.key === 'ArrowDown' ? 1 : -1) + ts.list.length) % ts.list.length;
-					draw();
-				} else if (e.key === 'Enter' && ts.active >= 0) {
-					e.preventDefault();
-					e.stopImmediatePropagation();
-					pick(ts.list[ts.active].tag);
-				} else if (e.key === 'Escape') {
-					e.preventDefault();
-					e.stopImmediatePropagation();
-					hide();
-				}
-			});
+				sug.show();   // the recent ones again, for the next tag
+			} });
 		}
 
 		/*
@@ -1235,6 +1142,10 @@
 			canClose: async () => !(await hasNote()),
 			/** Esc: first the question or the folder list, then the dialog. True when handled. */
 			escape() {
+				if (st.tagSug && st.tagSug.isOpen()) {
+					st.tagSug.hide();
+					return true;
+				}
 				if (askBox && !askBox.hidden) {
 					closeAsk();
 					return true;

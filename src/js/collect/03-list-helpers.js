@@ -331,45 +331,170 @@
 		};
 	}());
 
+	/*
+	 * Soft scrolling – the one door for all of Fundus (1.3.3.17; before, four movements of their own that did not know of
+	 * each other: two could pull at the same list at once). FundusScroll:
+	 *   to(el, top, smooth)   to a place (the next match in a text, a row brought into sight); smooth false: at once
+	 *   by(el, dy, opt)       by a distance, a page (the paging arrows). opt.steps: see below; opt.whole: to an end –
+	 *                         what is left of a glide under way is not added
+	 *   top(el)               back to the very beginning (an arrow held)
+	 *   end(el)               to the very end, also when the content grows on the way (pictures loading, pages drawn)
+	 * el: the scrolling box, null: the page.
+	 *
+	 * What was learnt the hard way and must stay:
+	 *  - Only one movement per box. Paging twice quickly goes two pages: the rest of the first is added to the second.
+	 *  - Counted relative to where the box is, never to a fixed place: rows put in or taken out of the list meanwhile
+	 *    made it run past (1.2.4.10).
+	 *  - A wheel, finger, mouse button or key of the reader stops it. A wheel event made by Fundus itself does not.
+	 *  - iPad and iPhone: Safari scrolls a touched box in its own thread and takes no place from the page until that is
+	 *    settled – the first glide was thrown back, the arrow seemed to need two taps (1.2.2.7). There Safari's own
+	 *    smooth scrolling is used, the box stopped first (overflow off and on ends a coasting flick).
+	 *  - … but not for the list (opt.steps): its rows load on while it glides, Safari's own ran past them (1.2.4.34).
+	 *  - top() moves also when the device asks for less motion (1.2.2.1); to() and by() then jump.
+	 *  - In a MiniMark frame an arrow of Fundus counts as the reader's own scrolling (the wheel event in by(); 1.2.4.16).
+	 *  - Duration by distance for to(): short ways gentle, long ones brisk, as MiniMark's smoothTo (1.4.0.15).
+	 * Nobody scrolls softly past this door: tools/code_check.js, kind "door". Test: tests/ui/one_door.js.
+	 */
 	window.FundusScroll = (function () {
-		const anim = new WeakMap();
-		const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-		function stop(el) {
-			cancelAnimationFrame(anim.get(el) || 0);
-			anim.delete(el);
-		}
-		function to(el, top, smooth) {
-			top = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-			stop(el);
-			const from = el.scrollTop;
-			const d = top - from;
-			if (!smooth || reduced() || Math.abs(d) < 2) {
-				el.scrollTop = top;
-				return;
+		const running = new WeakMap();   // box (or window) → its movement
+		const STOPS = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+		const asks = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+		const box = (el) => el || document.scrollingElement || document.documentElement;
+		const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+		function halt(el) {
+			const was = running.get(el || window);
+			if (was) {
+				was.stop();
 			}
-			const dur = Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5));
+			return was ? was.left() : 0;
+		}
+		/** The movement itself: dist pixels in ms, step by step. */
+		function glide(el, dist, ms) {
+			halt(el);
+			const on = el || window;
 			const t0 = performance.now();
-			const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+			let went = 0;
+			let raf = 0;
+			const stop = (e) => {
+				if (e && e.isTrusted === false) {
+					return;   // made by Fundus, not the reader
+				}
+				cancelAnimationFrame(raf);
+				STOPS.forEach((n) => on.removeEventListener(n, stop));
+				running.delete(on);
+			};
 			const step = (now) => {
-				const t = Math.min(1, (now - t0) / dur);
-				el.scrollTop = from + d * ease(t);
-				if (t < 1) {
-					anim.set(el, requestAnimationFrame(step));
+				const k = Math.min(1, Math.max(0, (now - t0) / ms));
+				const want = Math.round(dist * ease(k));
+				on.scrollBy(0, want - went);
+				went = want;
+				if (k < 1) {
+					raf = requestAnimationFrame(step);
 				} else {
-					anim.delete(el);
+					stop();
 				}
 			};
-			anim.set(el, requestAnimationFrame(step));
-			// the reader takes over: wheel, trackpad or a finger stops the gliding
-			const off = () => {
-				stop(el);
-				el.removeEventListener('wheel', off);
-				el.removeEventListener('touchstart', off);
-			};
-			el.addEventListener('wheel', off, { passive: true, once: true });
-			el.addEventListener('touchstart', off, { passive: true, once: true });
+			running.set(on, { stop, left: () => dist - went });
+			STOPS.forEach((n) => on.addEventListener(n, stop, { passive: true }));
+			raf = requestAnimationFrame(step);
 		}
-		return { to };
+		/** Safari's own smooth scrolling on a touch device; false: not there, or not wanted. */
+		function own(el, opt) {
+			if (!el || (opt && opt.steps) || !asks('(pointer: coarse)') || !('scrollBehavior' in document.documentElement.style)) {
+				return false;
+			}
+			halt(el);
+			const ov = el.style.overflowY;
+			el.style.overflowY = 'hidden';
+			void el.offsetHeight;
+			el.style.overflowY = ov;
+			return true;
+		}
+		function to(el, top, smooth) {
+			const b = box(el);
+			top = Math.max(0, Math.min(top, b.scrollHeight - b.clientHeight));
+			halt(el);
+			const d = top - b.scrollTop;
+			if (!smooth || asks('(prefers-reduced-motion: reduce)') || Math.abs(d) < 2) {
+				b.scrollTop = top;
+				return;
+			}
+			glide(el, d, Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5)));
+		}
+		function by(el, dy, opt) {
+			if (Math.abs(dy) < 2) {
+				return;
+			}
+			if (el && el.ownerDocument !== document) {
+				try {
+					const V = el.ownerDocument.defaultView;
+					el.dispatchEvent(new V.WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
+				} catch (e) {
+					// an old browser without WheelEvent: the glide alone
+				}
+			}
+			if (own(el, opt)) {
+				el.scrollBy({ top: dy, behavior: 'smooth' });
+				return;
+			}
+			const rest = halt(el);
+			const d = opt && opt.whole ? dy : dy + rest;
+			if (asks('(prefers-reduced-motion: reduce)')) {
+				(el || window).scrollBy(0, d);
+				return;
+			}
+			glide(el, d, 420);
+		}
+		function top(el) {
+			const up = () => {
+				const y = box(el).scrollTop;
+				if (y > 0) {
+					glide(el, -y, Math.min(700, 300 + y / 40));
+				}
+			};
+			if (box(el).scrollTop <= 0) {
+				return;
+			}
+			if (!own(el)) {
+				up();
+				return;
+			}
+			el.scrollTo({ top: 0, behavior: 'smooth' });
+			// safety: still not at the top after 1.5 s and not touched meanwhile – glide there step by step
+			let touched = false;
+			const mark = () => {
+				touched = true;
+			};
+			STOPS.forEach((n) => el.addEventListener(n, mark, { passive: true, once: true }));
+			setTimeout(() => {
+				if (!touched && el.scrollTop > 2) {
+					up();
+				}
+			}, 1500);
+		}
+		function end(el) {
+			const left = () => box(el).scrollHeight - box(el).clientHeight - box(el).scrollTop;
+			const on = el ? (el.ownerDocument.defaultView || window) : window;
+			let stopped = false;
+			const stop = (e) => {
+				if (e.isTrusted) {
+					stopped = true;
+				}
+			};
+			STOPS.forEach((n) => on.addEventListener(n, stop, { passive: true, capture: true }));
+			let round = 0;
+			const go = () => {
+				if (!stopped && round++ < 8 && left() > 2) {
+					by(el, left(), { whole: true });
+					setTimeout(go, 520);
+					return;
+				}
+				STOPS.forEach((n) => on.removeEventListener(n, stop, { capture: true }));
+			};
+			by(el, left(), { whole: true });
+			setTimeout(go, 520);
+		}
+		return { to, by, top, end };
 	}());
 
 	/*
@@ -635,11 +760,7 @@
 			}
 			if (to !== null) {
 				// smooth (1.1.1.65, Jo: the music moving on to the next title in the list glides there)
-				if (smooth && window.FundusScroll) {
-					window.FundusScroll.to(sc, to, true);
-				} else {
-					sc.scrollTop = to;
-				}
+				window.FundusScroll.to(sc, to, !!smooth);
 			}
 		}
 		return { show, top, bottom };

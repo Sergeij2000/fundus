@@ -576,22 +576,14 @@
 		});
 	}
 
-	/** Nextcloud's own folder picker (the same dialog as in Files). */
-	function pickFolder() {
-		const d = window.OC && window.OC.dialogs;
-		if (!d || typeof d.filepicker !== 'function') {
-			return;
-		}
-		const start = el.folder.value.trim() || '/';
-		d.filepicker(tr('Choose folder …'), (path) => {
-			const p = Array.isArray(path) ? path[0] : path;
-			if (typeof p !== 'string' || p === '') {
-				return;
-			}
-			el.folder.value = p === '/' ? '' : '/' + p.replace(/^\/+|\/+$/g, '');
+	/** The folder of the filter, from Nextcloud's picker (FundusFolder in js/ask.js). */
+	async function pickFolder() {
+		const p = await window.FundusFolder.pick(tr('Choose folder …'), el.folder.value.trim());
+		if (p) {
+			el.folder.value = p === '/' ? '' : p;
 			clearUi();
 			search(false);
-		}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start, { allowDirectoryChooser: true });
+		}
 	}
 
 	// ------------------------------------------------------------ exclusions

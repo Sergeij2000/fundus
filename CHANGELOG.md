@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.17 — 2026-12-25
+- One way each for gliding scrolling, tag suggestions and Nextcloud's folder picker, where there were several alike before; nothing looks or works differently
+- Fundus page: Esc with the tag suggestions open closes only these, no longer the whole collect dialog
+
 ## 1.3.3.16 — 2026-12-25
 - Scrolling on in a long list asks far less of the server: the order of the list is remembered for a few minutes, and every following part reads only its own entries
 - A very common word sorted by date now lists the newest matches without gaps and goes on past 5,000 matches

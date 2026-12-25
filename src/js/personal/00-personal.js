@@ -2146,42 +2146,13 @@
 		})();
 	}
 
-	/*
-	 * The shadow at the edge of a framed list where more follows (1.2.6.42, .fundus-scrollbox in admin.css) – set
-	 * while scrolling and whenever lists change or appear. The same in admin.js and personal.js.
-	 */
-	function scrollShade() {
-		const mark = (el) => {
-			el.classList.toggle('fsb-more-up', el.scrollTop > 2);
-			el.classList.toggle('fsb-more-down', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
-		};
-		const all = () => document.querySelectorAll('.fundus-scrollbox').forEach(mark);
-		document.addEventListener('scroll', (e) => {
-			if (e.target instanceof Element && e.target.classList.contains('fundus-scrollbox')) {
-				mark(e.target);
-			}
-		}, true);
-		let queued = false;
-		const soon = () => {
-			if (!queued) {
-				queued = true;
-				requestAnimationFrame(() => {
-					queued = false;
-					all();
-				});
-			}
-		};
-		new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-		window.addEventListener('resize', soon);
-		all();
-	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', () => {
 			start();
-			scrollShade();
+			window.FundusScrollShade();
 		});
 	} else {
 		start();
-		scrollShade();
+		window.FundusScrollShade();
 	}
 }());

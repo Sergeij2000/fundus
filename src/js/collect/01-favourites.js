@@ -343,13 +343,6 @@
 		};
 	}());
 
-	/*
-	 * Gliding to a place – the same movement as MiniMark's smoothTo (1.4.0.15), so the next / previous
-	 * match feels the same in MiniMark and in the app's PDF and text viewer (1.1.0.59): own animation on
-	 * the scrolling element (not scrollIntoView – on the iPhone it moves the window too), duration by
-	 * distance (short ways gentle, long ones brisk), ease-in-out; a new step starts from where it is,
-	 * wheel / trackpad / touch stop it; "reduce motion" jumps.
-	 */
 	/**
 	 * What the search field took over from the filter (ext:, ordner:, after:, before: – 1.1.1.99),
 	 * as one line above the list: "From the search field: PDF · /Scans · from 1.1.2025". Both the

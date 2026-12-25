@@ -304,70 +304,6 @@
 	window.FundusUtil = { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore };
 
 	/*
-	 * Back to the top (1.2.2.1, Jo: "also in the help") – the one button for everything that scrolls a
-	 * long way: the viewer and the list have had it (app.js), now every sheet and dialog body too (help,
-	 * filter, settings, Fundus+, collect …; app and Nextcloud page). Over the top right of the box once it
-	 * is scrolled down more than a screen; a tap glides it back up (FundusGlideTop, also the viewer's).
-	 */
-	window.FundusGlideTop = function (el) {
-		const from = el.scrollTop;
-		if (from <= 0) {
-			return;
-		}
-		// iPad and iPhone (1.2.2.7, Jo: the first tap only made the viewer flicker, the second went up):
-		// Safari scrolls a touched box in its own thread and takes no scrollTop from the page until that
-		// scroll is settled – the first glide was thrown back. Its own smooth scrolling runs in that same
-		// thread, so there it is used; the box is first stopped (overflow off and on ends a coasting flick).
-		const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-		if (touch && 'scrollBehavior' in document.documentElement.style) {
-			const ov = el.style.overflowY;
-			el.style.overflowY = 'hidden';
-			void el.offsetHeight;
-			el.style.overflowY = ov;
-			el.scrollTo({ top: 0, behavior: 'smooth' });
-			// safety: still not at the top after 1.5 s and not touched meanwhile – glide there frame by frame
-			let touched = false;
-			const mark = () => {
-				touched = true;
-			};
-			['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, mark, { passive: true, once: true }));
-			setTimeout(() => {
-				if (!touched && el.scrollTop > 2) {
-					glideFrames(el);
-				}
-			}, 1500);
-			return;
-		}
-		glideFrames(el);
-	};
-	function glideFrames(el) {
-		const from = el.scrollTop;
-		if (from <= 0) {
-			return;
-		}
-		// frame by frame: the browser's smooth scrolling jumps when the device asks for less motion;
-		// at most 0.7 s; a wheel or touch on the way stops it
-		const ms = Math.min(700, 300 + from / 40);
-		const t0 = performance.now();
-		let stop = false;
-		const quit = () => {
-			stop = true;
-		};
-		['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, quit, { passive: true, once: true }));
-		const step = (t) => {
-			if (stop) {
-				return;
-			}
-			const k = Math.min(1, (t - t0) / ms);
-			const ease = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-			el.scrollTop = Math.round(from * (1 - ease));
-			if (k < 1) {
-				requestAnimationFrame(step);
-			}
-		};
-		requestAnimationFrame(step);
-	}
-	/*
 	 * Paging arrows – the one way for everything that scrolls a long way (1.2.4.13, Jo: the same look and
 	 * behaviour everywhere in Fundus – one door): two buttons one under the other,
 	 * ↑ one page up, ↓ one page down, both gliding; held (FundusLongPress): to the very beginning or end –
@@ -657,17 +593,17 @@
 			visible: () => shown() && el().scrollHeight > el().clientHeight + 8,
 			canUp: () => el().scrollTop > 2,
 			canDown: () => { const x = el(); return x.scrollTop + x.clientHeight < x.scrollHeight - 2; },
-			page: (dir) => { const x = el(); window.FundusGlideBy(x, dir * Math.max(120, x.clientHeight - 60)); },
+			page: (dir) => { const x = el(); window.FundusScroll.by(x, dir * Math.max(120, x.clientHeight - 60)); },
 			end: (dir) => {
 				const x = el();
 				if (dir < 0) {
 					if (opt.top) {
 						opt.top(x);
 					} else {
-						window.FundusGlideTop(x);
+						window.FundusScroll.top(x);
 					}
 				} else {
-					window.FundusGlideEnd(x);
+					window.FundusScroll.end(x);
 				}
 			},
 		});
@@ -700,98 +636,6 @@
 		}
 		new MutationObserver(soon).observe(box, { childList: true, subtree: true });
 		return { update };
-	};
-
-	/*
-	 * A glide by dy (el: a scrolling box, null: the page; opt.steps: step by step also on touch devices) – step by step relative to where it is, so that
-	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
-	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
-	 * scrolling (see FundusGlideTop).
-	 */
-	window.FundusGlideBy = function (el, dy, opt) {
-		if (Math.abs(dy) < 2) {
-			return;
-		}
-		// inside a MiniMark frame: MiniMark holds the start of a note in reading mode until the reader
-		// scrolls himself (a wheel, touch or key in its page) – an arrow of Fundus counts as that (1.2.4.16)
-		if (el && el.ownerDocument !== document) {
-			try {
-				const W = el.ownerDocument.defaultView;
-				el.dispatchEvent(new W.WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
-			} catch (e) {
-				// an old browser without WheelEvent: the glide alone
-			}
-		}
-		// opt.steps: always step by step – the list's own box (1.2.4.34), whose window of rows loads on while
-		// it glides (the browser's own smooth scrolling ran past rows put in or taken out meanwhile)
-		const touch = el && !(opt && opt.steps) && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
-		if (touch) {
-			const ov = el.style.overflowY;
-			el.style.overflowY = 'hidden';
-			void el.offsetHeight;
-			el.style.overflowY = ov;
-			el.scrollBy({ top: dy, behavior: 'smooth' });
-			return;
-		}
-		const by = (d) => (el ? el.scrollBy(0, d) : window.scrollBy(0, d));
-		if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			by(dy);
-			return;
-		}
-		const on = el || window;
-		const t0 = performance.now();
-		const T = 420;
-		let went = 0;
-		let raf = 0;
-		const stop = (e) => {
-			if (e && e.isTrusted === false) {
-				return;   // a take-over wheel of a later glide, not the reader
-			}
-			cancelAnimationFrame(raf);
-			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop));
-		};
-		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true }));
-		const step = (now) => {
-			const k = Math.min(1, (now - t0) / T);
-			const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-			const want = Math.round(dy * e);
-			by(want - went);
-			went = want;
-			if (k < 1) {
-				raf = requestAnimationFrame(step);
-			} else {
-				stop();
-			}
-		};
-		raf = requestAnimationFrame(step);
-	};
-
-	/*
-	 * A glide to the very end of el (null: the page) that follows when the content grows on the way –
-	 * pictures loading, pages drawn (1.2.4.16). A wheel, touch or key stops it.
-	 */
-	window.FundusGlideEnd = function (el) {
-		const x = () => el || document.scrollingElement || document.documentElement;
-		const left = () => x().scrollHeight - x().clientHeight - x().scrollTop;
-		const on = el ? (el.ownerDocument.defaultView || window) : window;
-		let stopped = false;
-		const stop = (e) => {
-			if (e.isTrusted) {   // not the take-over wheel of FundusGlideBy
-				stopped = true;
-			}
-		};
-		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true, capture: true }));
-		let round = 0;
-		const go = () => {
-			if (!stopped && round++ < 8 && left() > 2) {
-				window.FundusGlideBy(el, left());
-				setTimeout(go, 520);
-				return;
-			}
-			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop, { capture: true }));
-		};
-		window.FundusGlideBy(el, left());
-		setTimeout(go, 520);
 	};
 
 	/*

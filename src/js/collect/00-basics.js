@@ -181,6 +181,117 @@
 			},
 		};
 	}());
+	/*
+	 * Tag suggestions under a field – the one door for the collect dialog and the properties (1.3.3.17; before, two that
+	 * looked alike and were kept alike by hand). Into the field: the tags used lately, none chosen yet, so Enter does what
+	 * it does without a list. Typing: the tags that begin with the letters, then those that contain them, eight at most.
+	 * ↑ ↓ choose, Enter or a tap takes, Esc closes the list only (not the dialog or viewer around it).
+	 *   o: input, box (the list, given by the caller), tr,
+	 *      word()   the word being typed – the whole field, or what follows the last comma
+	 *      have()   the tags there already: not offered again
+	 *      pick(tag) one was taken; the caller puts it in, then calls show() for the next
+	 *      fresh    a tag that does not exist yet can be made: "Create …" at the end, and the first line is chosen
+	 *      intoView the opening list is scrolled into sight (a dialog whose buttons would hide it)
+	 *   → { show, hide, isOpen }. A dialog of the browser's own (the Fundus page) hears Esc before the field does:
+	 *     what closes it asks isOpen() first – else the whole dialog went, with what had been written (up to 1.3.3.16)
+	 */
+	window.FundusTagSuggest = function (o) {
+		const { input, box } = o;
+		const low = (x) => String(x).toLowerCase();
+		let list = [];
+		let on = -1;
+		let seq = 0;
+		const hide = () => {
+			seq++;   // an answer still on its way does not open it again
+			box.hidden = true;
+			list = [];
+			on = -1;
+		};
+		const draw = () => {
+			box.textContent = '';
+			list.forEach((x, i) => {
+				const line = (tag, cls, text) => {
+					const n = document.createElement(tag);
+					n.className = cls;
+					n.textContent = text;
+					return n;
+				};
+				const r = line('div', 'fx-props-opt' + (i === on ? ' fx-props-on' : ''), '');
+				r.setAttribute('role', 'option');
+				r.append(line('span', '', x.fresh ? o.tr('Create “{tag}”', { tag: x.tag }) : x.tag), line('span', 'fx-props-n', x.fresh ? '↩' : (x.n ? String(x.n) : '')));
+				r.addEventListener('pointerdown', (e) => {
+					e.preventDefault();   // the field keeps the focus (iPhone: the keyboard stays)
+					o.pick(x.tag);
+				});
+				box.appendChild(r);
+			});
+			const was = box.hidden;
+			box.hidden = list.length === 0;
+			if (box.children[on]) {
+				box.children[on].scrollIntoView({ block: 'nearest' });
+			} else if (o.intoView && was && !box.hidden) {
+				box.scrollIntoView({ block: 'nearest' });
+			}
+		};
+		const show = async () => {
+			const mine = ++seq;
+			const d = await window.FundusTags.get();
+			if (mine !== seq || document.activeElement !== input) {
+				return;   // typed on, or gone elsewhere meanwhile
+			}
+			const word = o.word();
+			const q = low(word);
+			const have = new Set(o.have().map(low));
+			on = -1;
+			if (q === '') {
+				const n = new Map(d.tags.map((x) => [low(x.tag), x.n]));
+				list = d.recent.filter((t) => !have.has(low(t))).slice(0, 8).map((t) => ({ tag: t, n: n.get(low(t)) || 0 }));
+			} else {
+				const free = d.tags.filter((x) => !have.has(low(x.tag)) && (o.fresh || low(x.tag) !== q));
+				list = free.filter((x) => low(x.tag).startsWith(q)).concat(free.filter((x) => !low(x.tag).startsWith(q) && low(x.tag).includes(q))).slice(0, 8);
+				if (o.fresh) {
+					if (!list.some((x) => low(x.tag) === q)) {
+						list.push({ tag: word, n: 0, fresh: true });
+					}
+					on = 0;
+				}
+			}
+			draw();
+		};
+		input.addEventListener('focus', show);
+		input.addEventListener('input', show);
+		input.addEventListener('pointerdown', () => {
+			if (document.activeElement === input && box.hidden) {
+				show();
+			}
+		});
+		input.addEventListener('blur', () => setTimeout(() => {
+			if (document.activeElement !== input) {
+				hide();
+			}
+		}, 150));
+		// asked before the dialog's own keys (Enter collects, Esc closes)
+		input.addEventListener('keydown', (e) => {
+			if (box.hidden || !list.length || e.isComposing) {
+				return;
+			}
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				const d = e.key === 'ArrowDown' ? 1 : -1;
+				on = on < 0 ? (d > 0 ? 0 : list.length - 1) : (on + d + list.length) % list.length;
+				draw();
+			} else if (e.key === 'Enter' && on >= 0) {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				o.pick(list[on].tag);
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				hide();
+			}
+		});
+		return { show, hide, isOpen: () => !box.hidden };
+	};
 
 	/*
 	 * MiniMark keeps itself in its own offline store (its service worker, scope …/minimark/). After an

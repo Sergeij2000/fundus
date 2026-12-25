@@ -19,7 +19,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.16';
+	const VERSION = '1.3.3.17';
 	const APP = 'fundus';
 
 	/** "1.0.0.0" → "v1.0.0 (0)" */
@@ -3006,22 +3006,14 @@
 		});
 	}
 
-	/** Nextcloud's own folder picker (the same dialog as in Files). */
-	function pickFolder() {
-		const d = window.OC && window.OC.dialogs;
-		if (!d || typeof d.filepicker !== 'function') {
-			return;
-		}
-		const start = el.folder.value.trim() || '/';
-		d.filepicker(tr('Choose folder …'), (path) => {
-			const p = Array.isArray(path) ? path[0] : path;
-			if (typeof p !== 'string' || p === '') {
-				return;
-			}
-			el.folder.value = p === '/' ? '' : '/' + p.replace(/^\/+|\/+$/g, '');
+	/** The folder of the filter, from Nextcloud's picker (FundusFolder in js/ask.js). */
+	async function pickFolder() {
+		const p = await window.FundusFolder.pick(tr('Choose folder …'), el.folder.value.trim());
+		if (p) {
+			el.folder.value = p === '/' ? '' : p;
 			clearUi();
 			search(false);
-		}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start, { allowDirectoryChooser: true });
+		}
 	}
 
 	// ------------------------------------------------------------ exclusions
@@ -3312,7 +3304,7 @@
 			el: () => window.FundusFrameScroller(mmFrame()),
 			top: (x) => {
 				const many = window.FundusFrameScrolled(mmFrame());
-				(many.length ? many : [x]).forEach((y) => window.FundusGlideTop(y));
+				(many.length ? many : [x]).forEach((y) => window.FundusScroll.top(y));
 			},
 			corner: () => window.FundusFrameDocCorner(mmFrame()),   // MiniMark's document area (1.2.4.44)
 		});
@@ -3341,7 +3333,7 @@
 			return null;
 		};
 		const sc = () => scroller() || document.scrollingElement || document.documentElement;
-		const glide = (dy) => window.FundusGlideBy(scroller(), dy);
+		const glide = (dy) => window.FundusScroll.by(scroller(), dy);
 		const more = () => state.offset < state.total && !state.failed;
 		const pageSize = () => {
 			return Math.max(120, window.FundusRows.bottom() - window.FundusRows.top() - 60);
@@ -3773,23 +3765,15 @@
 					search(false);
 				},
 				// the button in the folder field (1.1.2.41): Nextcloud's folder picker, starting in its folder
-				pickFolder: (start) => new Promise((resolve) => {
-					const d = window.OC && window.OC.dialogs;
-					if (!d || typeof d.filepicker !== 'function') {
-						resolve(null);
-						return;
-					}
+				pickFolder: (start) => {
 					// a modal dialog lies over everything, Nextcloud's picker too: the collect dialog stays
 					// open, but not modal, while the picker is up
-					if (cDlg.open && cDlg.matches(':modal')) {
+					if (window.FundusFolder.can() && cDlg.open && cDlg.matches(':modal')) {
 						cDlg.close();
 						cDlg.show();
 					}
-					d.filepicker(tr('Choose folder …'), (path) => {
-						const p = Array.isArray(path) ? path[0] : path;
-						resolve(typeof p === 'string' && p !== '' ? (p === '/' ? '/' : '/' + p.replace(/^\/+|\/+$/g, '')) : null);
-					}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start || '/', { allowDirectoryChooser: true });
-				}),
+					return window.FundusFolder.pick(tr('Choose folder …'), start);
+				},
 				save: $('fundus-collect-save'),
 				cancel: $('fundus-collect-cancel'),
 				show: (on) => {
@@ -4096,7 +4080,7 @@
 				}
 			});
 		}
-		if (window.OC && window.OC.dialogs && typeof window.OC.dialogs.filepicker === 'function') {
+		if (window.FundusFolder.can()) {
 			el.folderPick.addEventListener('click', pickFolder);
 		} else {
 			el.folderPick.hidden = true;

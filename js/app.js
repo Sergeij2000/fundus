@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.16';
+	const VERSION = '1.3.3.17';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3054,16 +3054,16 @@
 			visible: () => !$('fa-viewer').hidden && docLong(docEl()),
 			canUp: () => docEl().scrollTop > 2,
 			canDown: () => { const el = docEl(); return el.scrollTop + el.clientHeight < el.scrollHeight - 2; },
-			page: (dir) => { const el = docEl(); window.FundusGlideBy(el, dir * Math.max(120, el.clientHeight - 60)); },
+			page: (dir) => { const el = docEl(); window.FundusScroll.by(el, dir * Math.max(120, el.clientHeight - 60)); },
 			end: (dir) => {
 				const el = docEl();
 				if (dir < 0) {
 					// MiniMark: everything scrolled in its page glides together – on iPad and iPhone the page
 					// itself can be a little off its top besides MiniMark's scrolling part (1.2.2.7)
 					const many = el !== box ? mmScrolled() : [];
-					(many.length ? many : [el]).forEach((x) => window.FundusGlideTop(x));
+					(many.length ? many : [el]).forEach((x) => window.FundusScroll.top(x));
 				} else {
-					window.FundusGlideEnd(el);
+					window.FundusScroll.end(el);
 				}
 			},
 		});
@@ -3141,7 +3141,7 @@
 			// switched off only at the real start or end of the list on the server (1.2.4.10, Jo)
 			canUp: () => listY() > 2 || partLeft(-1),
 			canDown: () => listY() < listMax() - 8 || partLeft(1),
-			page: (dir) => window.FundusGlideBy(listBox(), dir * pageSize(), { steps: true }),
+			page: (dir) => window.FundusScroll.by(listBox(), dir * pageSize(), { steps: true }),
 			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
 			// When the start or end is not in the part loaded, that part is loaded first and the page put a
 			// screen and a half before it – then it glides there, as in a document (1.2.4.14, Jo: it jumped)
@@ -3152,14 +3152,14 @@
 						await winAt(0, 0);
 						listTo(Math.min(run, listMax()));
 					}
-					window.FundusGlideBy(listBox(), -listY(), { steps: true });   // the list: frame by frame, as paging
+					window.FundusScroll.by(listBox(), -listY(), { steps: true, whole: true });   // the list: frame by frame, as paging
 					return;
 				}
 				if (!st.partOf && st.offset < st.total) {
 					await winAt(Math.max(0, st.total - 1), 0);
 					listTo(Math.max(0, listMax() - run));
 				}
-				window.FundusGlideBy(listBox(), listMax() - listY(), { steps: true });
+				window.FundusScroll.by(listBox(), listMax() - listY(), { steps: true, whole: true });
 			},
 		});
 		const above = ['fa-space', 'fa-offer', 'fa-progress'].map($).filter(Boolean);

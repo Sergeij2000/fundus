@@ -180,6 +180,117 @@
 			},
 		};
 	}());
+	/*
+	 * Tag suggestions under a field – the one door for the collect dialog and the properties (1.3.3.17; before, two that
+	 * looked alike and were kept alike by hand). Into the field: the tags used lately, none chosen yet, so Enter does what
+	 * it does without a list. Typing: the tags that begin with the letters, then those that contain them, eight at most.
+	 * ↑ ↓ choose, Enter or a tap takes, Esc closes the list only (not the dialog or viewer around it).
+	 *   o: input, box (the list, given by the caller), tr,
+	 *      word()   the word being typed – the whole field, or what follows the last comma
+	 *      have()   the tags there already: not offered again
+	 *      pick(tag) one was taken; the caller puts it in, then calls show() for the next
+	 *      fresh    a tag that does not exist yet can be made: "Create …" at the end, and the first line is chosen
+	 *      intoView the opening list is scrolled into sight (a dialog whose buttons would hide it)
+	 *   → { show, hide, isOpen }. A dialog of the browser's own (the Fundus page) hears Esc before the field does:
+	 *     what closes it asks isOpen() first – else the whole dialog went, with what had been written (up to 1.3.3.16)
+	 */
+	window.FundusTagSuggest = function (o) {
+		const { input, box } = o;
+		const low = (x) => String(x).toLowerCase();
+		let list = [];
+		let on = -1;
+		let seq = 0;
+		const hide = () => {
+			seq++;   // an answer still on its way does not open it again
+			box.hidden = true;
+			list = [];
+			on = -1;
+		};
+		const draw = () => {
+			box.textContent = '';
+			list.forEach((x, i) => {
+				const line = (tag, cls, text) => {
+					const n = document.createElement(tag);
+					n.className = cls;
+					n.textContent = text;
+					return n;
+				};
+				const r = line('div', 'fx-props-opt' + (i === on ? ' fx-props-on' : ''), '');
+				r.setAttribute('role', 'option');
+				r.append(line('span', '', x.fresh ? o.tr('Create “{tag}”', { tag: x.tag }) : x.tag), line('span', 'fx-props-n', x.fresh ? '↩' : (x.n ? String(x.n) : '')));
+				r.addEventListener('pointerdown', (e) => {
+					e.preventDefault();   // the field keeps the focus (iPhone: the keyboard stays)
+					o.pick(x.tag);
+				});
+				box.appendChild(r);
+			});
+			const was = box.hidden;
+			box.hidden = list.length === 0;
+			if (box.children[on]) {
+				box.children[on].scrollIntoView({ block: 'nearest' });
+			} else if (o.intoView && was && !box.hidden) {
+				box.scrollIntoView({ block: 'nearest' });
+			}
+		};
+		const show = async () => {
+			const mine = ++seq;
+			const d = await window.FundusTags.get();
+			if (mine !== seq || document.activeElement !== input) {
+				return;   // typed on, or gone elsewhere meanwhile
+			}
+			const word = o.word();
+			const q = low(word);
+			const have = new Set(o.have().map(low));
+			on = -1;
+			if (q === '') {
+				const n = new Map(d.tags.map((x) => [low(x.tag), x.n]));
+				list = d.recent.filter((t) => !have.has(low(t))).slice(0, 8).map((t) => ({ tag: t, n: n.get(low(t)) || 0 }));
+			} else {
+				const free = d.tags.filter((x) => !have.has(low(x.tag)) && (o.fresh || low(x.tag) !== q));
+				list = free.filter((x) => low(x.tag).startsWith(q)).concat(free.filter((x) => !low(x.tag).startsWith(q) && low(x.tag).includes(q))).slice(0, 8);
+				if (o.fresh) {
+					if (!list.some((x) => low(x.tag) === q)) {
+						list.push({ tag: word, n: 0, fresh: true });
+					}
+					on = 0;
+				}
+			}
+			draw();
+		};
+		input.addEventListener('focus', show);
+		input.addEventListener('input', show);
+		input.addEventListener('pointerdown', () => {
+			if (document.activeElement === input && box.hidden) {
+				show();
+			}
+		});
+		input.addEventListener('blur', () => setTimeout(() => {
+			if (document.activeElement !== input) {
+				hide();
+			}
+		}, 150));
+		// asked before the dialog's own keys (Enter collects, Esc closes)
+		input.addEventListener('keydown', (e) => {
+			if (box.hidden || !list.length || e.isComposing) {
+				return;
+			}
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				const d = e.key === 'ArrowDown' ? 1 : -1;
+				on = on < 0 ? (d > 0 ? 0 : list.length - 1) : (on + d + list.length) % list.length;
+				draw();
+			} else if (e.key === 'Enter' && on >= 0) {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				o.pick(list[on].tag);
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				hide();
+			}
+		});
+		return { show, hide, isOpen: () => !box.hidden };
+	};
 
 	/*
 	 * MiniMark keeps itself in its own offline store (its service worker, scope …/minimark/). After an
@@ -568,13 +679,6 @@
 		};
 	}());
 
-	/*
-	 * Gliding to a place – the same movement as MiniMark's smoothTo (1.4.0.15), so the next / previous
-	 * match feels the same in MiniMark and in the app's PDF and text viewer (1.1.0.59): own animation on
-	 * the scrolling element (not scrollIntoView – on the iPhone it moves the window too), duration by
-	 * distance (short ways gentle, long ones brisk), ease-in-out; a new step starts from where it is,
-	 * wheel / trackpad / touch stop it; "reduce motion" jumps.
-	 */
 	/**
 	 * What the search field took over from the filter (ext:, ordner:, after:, before: – 1.1.1.99),
 	 * as one line above the list: "From the search field: PDF · /Scans · from 1.1.2025". Both the
@@ -1605,45 +1709,170 @@
 		};
 	}());
 
+	/*
+	 * Soft scrolling – the one door for all of Fundus (1.3.3.17; before, four movements of their own that did not know of
+	 * each other: two could pull at the same list at once). FundusScroll:
+	 *   to(el, top, smooth)   to a place (the next match in a text, a row brought into sight); smooth false: at once
+	 *   by(el, dy, opt)       by a distance, a page (the paging arrows). opt.steps: see below; opt.whole: to an end –
+	 *                         what is left of a glide under way is not added
+	 *   top(el)               back to the very beginning (an arrow held)
+	 *   end(el)               to the very end, also when the content grows on the way (pictures loading, pages drawn)
+	 * el: the scrolling box, null: the page.
+	 *
+	 * What was learnt the hard way and must stay:
+	 *  - Only one movement per box. Paging twice quickly goes two pages: the rest of the first is added to the second.
+	 *  - Counted relative to where the box is, never to a fixed place: rows put in or taken out of the list meanwhile
+	 *    made it run past (1.2.4.10).
+	 *  - A wheel, finger, mouse button or key of the reader stops it. A wheel event made by Fundus itself does not.
+	 *  - iPad and iPhone: Safari scrolls a touched box in its own thread and takes no place from the page until that is
+	 *    settled – the first glide was thrown back, the arrow seemed to need two taps (1.2.2.7). There Safari's own
+	 *    smooth scrolling is used, the box stopped first (overflow off and on ends a coasting flick).
+	 *  - … but not for the list (opt.steps): its rows load on while it glides, Safari's own ran past them (1.2.4.34).
+	 *  - top() moves also when the device asks for less motion (1.2.2.1); to() and by() then jump.
+	 *  - In a MiniMark frame an arrow of Fundus counts as the reader's own scrolling (the wheel event in by(); 1.2.4.16).
+	 *  - Duration by distance for to(): short ways gentle, long ones brisk, as MiniMark's smoothTo (1.4.0.15).
+	 * Nobody scrolls softly past this door: tools/code_check.js, kind "door". Test: tests/ui/one_door.js.
+	 */
 	window.FundusScroll = (function () {
-		const anim = new WeakMap();
-		const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-		function stop(el) {
-			cancelAnimationFrame(anim.get(el) || 0);
-			anim.delete(el);
-		}
-		function to(el, top, smooth) {
-			top = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
-			stop(el);
-			const from = el.scrollTop;
-			const d = top - from;
-			if (!smooth || reduced() || Math.abs(d) < 2) {
-				el.scrollTop = top;
-				return;
+		const running = new WeakMap();   // box (or window) → its movement
+		const STOPS = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+		const asks = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
+		const box = (el) => el || document.scrollingElement || document.documentElement;
+		const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+		function halt(el) {
+			const was = running.get(el || window);
+			if (was) {
+				was.stop();
 			}
-			const dur = Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5));
+			return was ? was.left() : 0;
+		}
+		/** The movement itself: dist pixels in ms, step by step. */
+		function glide(el, dist, ms) {
+			halt(el);
+			const on = el || window;
 			const t0 = performance.now();
-			const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+			let went = 0;
+			let raf = 0;
+			const stop = (e) => {
+				if (e && e.isTrusted === false) {
+					return;   // made by Fundus, not the reader
+				}
+				cancelAnimationFrame(raf);
+				STOPS.forEach((n) => on.removeEventListener(n, stop));
+				running.delete(on);
+			};
 			const step = (now) => {
-				const t = Math.min(1, (now - t0) / dur);
-				el.scrollTop = from + d * ease(t);
-				if (t < 1) {
-					anim.set(el, requestAnimationFrame(step));
+				const k = Math.min(1, Math.max(0, (now - t0) / ms));
+				const want = Math.round(dist * ease(k));
+				on.scrollBy(0, want - went);
+				went = want;
+				if (k < 1) {
+					raf = requestAnimationFrame(step);
 				} else {
-					anim.delete(el);
+					stop();
 				}
 			};
-			anim.set(el, requestAnimationFrame(step));
-			// the reader takes over: wheel, trackpad or a finger stops the gliding
-			const off = () => {
-				stop(el);
-				el.removeEventListener('wheel', off);
-				el.removeEventListener('touchstart', off);
-			};
-			el.addEventListener('wheel', off, { passive: true, once: true });
-			el.addEventListener('touchstart', off, { passive: true, once: true });
+			running.set(on, { stop, left: () => dist - went });
+			STOPS.forEach((n) => on.addEventListener(n, stop, { passive: true }));
+			raf = requestAnimationFrame(step);
 		}
-		return { to };
+		/** Safari's own smooth scrolling on a touch device; false: not there, or not wanted. */
+		function own(el, opt) {
+			if (!el || (opt && opt.steps) || !asks('(pointer: coarse)') || !('scrollBehavior' in document.documentElement.style)) {
+				return false;
+			}
+			halt(el);
+			const ov = el.style.overflowY;
+			el.style.overflowY = 'hidden';
+			void el.offsetHeight;
+			el.style.overflowY = ov;
+			return true;
+		}
+		function to(el, top, smooth) {
+			const b = box(el);
+			top = Math.max(0, Math.min(top, b.scrollHeight - b.clientHeight));
+			halt(el);
+			const d = top - b.scrollTop;
+			if (!smooth || asks('(prefers-reduced-motion: reduce)') || Math.abs(d) < 2) {
+				b.scrollTop = top;
+				return;
+			}
+			glide(el, d, Math.min(450, Math.max(180, 120 + Math.sqrt(Math.abs(d)) * 5)));
+		}
+		function by(el, dy, opt) {
+			if (Math.abs(dy) < 2) {
+				return;
+			}
+			if (el && el.ownerDocument !== document) {
+				try {
+					const V = el.ownerDocument.defaultView;
+					el.dispatchEvent(new V.WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
+				} catch (e) {
+					// an old browser without WheelEvent: the glide alone
+				}
+			}
+			if (own(el, opt)) {
+				el.scrollBy({ top: dy, behavior: 'smooth' });
+				return;
+			}
+			const rest = halt(el);
+			const d = opt && opt.whole ? dy : dy + rest;
+			if (asks('(prefers-reduced-motion: reduce)')) {
+				(el || window).scrollBy(0, d);
+				return;
+			}
+			glide(el, d, 420);
+		}
+		function top(el) {
+			const up = () => {
+				const y = box(el).scrollTop;
+				if (y > 0) {
+					glide(el, -y, Math.min(700, 300 + y / 40));
+				}
+			};
+			if (box(el).scrollTop <= 0) {
+				return;
+			}
+			if (!own(el)) {
+				up();
+				return;
+			}
+			el.scrollTo({ top: 0, behavior: 'smooth' });
+			// safety: still not at the top after 1.5 s and not touched meanwhile – glide there step by step
+			let touched = false;
+			const mark = () => {
+				touched = true;
+			};
+			STOPS.forEach((n) => el.addEventListener(n, mark, { passive: true, once: true }));
+			setTimeout(() => {
+				if (!touched && el.scrollTop > 2) {
+					up();
+				}
+			}, 1500);
+		}
+		function end(el) {
+			const left = () => box(el).scrollHeight - box(el).clientHeight - box(el).scrollTop;
+			const on = el ? (el.ownerDocument.defaultView || window) : window;
+			let stopped = false;
+			const stop = (e) => {
+				if (e.isTrusted) {
+					stopped = true;
+				}
+			};
+			STOPS.forEach((n) => on.addEventListener(n, stop, { passive: true, capture: true }));
+			let round = 0;
+			const go = () => {
+				if (!stopped && round++ < 8 && left() > 2) {
+					by(el, left(), { whole: true });
+					setTimeout(go, 520);
+					return;
+				}
+				STOPS.forEach((n) => on.removeEventListener(n, stop, { capture: true }));
+			};
+			by(el, left(), { whole: true });
+			setTimeout(go, 520);
+		}
+		return { to, by, top, end };
 	}());
 
 	/*
@@ -1909,11 +2138,7 @@
 			}
 			if (to !== null) {
 				// smooth (1.1.1.65, Jo: the music moving on to the next title in the list glides there)
-				if (smooth && window.FundusScroll) {
-					window.FundusScroll.to(sc, to, true);
-				} else {
-					sc.scrollTop = to;
-				}
+				window.FundusScroll.to(sc, to, !!smooth);
 			}
 		}
 		return { show, top, bottom };
@@ -4596,121 +4821,28 @@
 		}
 
 		/*
-		 * Tag suggestions under the tags field (as in the properties panel): into the field – or after a
-		 * comma – the recently used tags open at once; typing narrows to the tags that begin with (then
-		 * contain) the letters. A pick replaces the word being typed and adds ", " for the next one.
+		 * Tag suggestions under the tags field (FundusTagSuggest, as in the properties): several tags with commas between
+		 * them. A pick replaces the word being typed and adds ", " for the next one.
 		 */
 		function tagSuggest(input) {
 			const box = el('div', 'fx-props-sug fx-col-tagsug');
 			box.setAttribute('role', 'listbox');
 			box.hidden = true;
 			input.parentNode.appendChild(box);
-			const ts = { list: [], active: -1, seq: 0 };
 			const parts = () => {
 				const all = input.value.split(',');
 				const word = all.pop().trim();
 				return { done: all.map((t) => t.trim()).filter((t) => t !== ''), word };
 			};
-			const hide = () => {
-				box.hidden = true;
-				ts.list = [];
-				ts.active = -1;
-			};
-			const draw = () => {
-				box.textContent = '';
-				ts.list.forEach((x, i) => {
-					const r = el('div', 'fx-props-opt' + (i === ts.active ? ' fx-props-on' : ''));
-					r.setAttribute('role', 'option');
-					r.append(el('span', '', x.tag), el('span', 'fx-props-n', x.n ? String(x.n) : ''));
-					r.addEventListener('pointerdown', (e) => {
-						e.preventDefault();   // keep the focus in the field
-						pick(x.tag);
-					});
-					box.appendChild(r);
-				});
-				const was = box.hidden;
-				box.hidden = ts.list.length === 0;
-				const on = box.children[ts.active];
-				if (on) {
-					on.scrollIntoView({ block: 'nearest' });
-				} else if (was && !box.hidden) {
-					box.scrollIntoView({ block: 'nearest' });   // not hidden under the dialog's buttons
-				}
-			};
-			const show = async () => {
-				const seq = ++ts.seq;
-				const d = await window.FundusTags.get();
-				if (seq !== ts.seq || document.activeElement !== input) {
-					return;
-				}
-				const { done, word } = parts();
-				const have = new Set(done.map((t) => t.toLowerCase()));
-				const n = new Map(d.tags.map((x) => [x.tag.toLowerCase(), x.n]));
-				const q = word.toLowerCase();
-				if (q === '') {
-					ts.list = d.recent.filter((t) => !have.has(String(t).toLowerCase())).slice(0, 8)
-						.map((t) => ({ tag: t, n: n.get(String(t).toLowerCase()) || 0 }));
-					ts.active = -1;   // nothing chosen yet: Enter still collects
-				} else {
-					const starts = [];
-					const within = [];
-					d.tags.forEach((x) => {
-						const t = x.tag.toLowerCase();
-						if (have.has(t) || t === q) {
-							return;
-						}
-						if (t.startsWith(q)) {
-							starts.push(x);
-						} else if (t.includes(q)) {
-							within.push(x);
-						}
-					});
-					ts.list = starts.concat(within).slice(0, 8);
-					ts.active = -1;
-				}
-				draw();
-			};
-			function pick(tag) {
+			const sug = st.tagSug = window.FundusTagSuggest({ input, box, tr, intoView: true, word: () => parts().word, have: () => parts().done, pick: (tag) => {
 				const { done } = parts();
 				if (!done.some((t) => t.toLowerCase() === tag.toLowerCase())) {
 					done.push(tag);
 				}
 				input.value = done.join(', ') + ', ';
 				input.setSelectionRange(input.value.length, input.value.length);
-				show();   // the recent ones again, for the next tag
-			}
-			input.addEventListener('focus', show);
-			input.addEventListener('input', show);
-			input.addEventListener('pointerdown', () => {
-				if (document.activeElement === input && box.hidden) {
-					show();
-				}
-			});
-			input.addEventListener('blur', () => setTimeout(() => {
-				if (document.activeElement !== input) {
-					hide();
-				}
-			}, 150));
-			// before the dialog's own keys (Enter collects, Esc closes)
-			input.addEventListener('keydown', (e) => {
-				if (box.hidden || !ts.list.length || e.isComposing) {
-					return;
-				}
-				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-					e.preventDefault();
-					ts.active = ts.active < 0 ? (e.key === 'ArrowDown' ? 0 : ts.list.length - 1)
-						: (ts.active + (e.key === 'ArrowDown' ? 1 : -1) + ts.list.length) % ts.list.length;
-					draw();
-				} else if (e.key === 'Enter' && ts.active >= 0) {
-					e.preventDefault();
-					e.stopImmediatePropagation();
-					pick(ts.list[ts.active].tag);
-				} else if (e.key === 'Escape') {
-					e.preventDefault();
-					e.stopImmediatePropagation();
-					hide();
-				}
-			});
+				sug.show();   // the recent ones again, for the next tag
+			} });
 		}
 
 		/*
@@ -5014,6 +5146,10 @@
 			canClose: async () => !(await hasNote()),
 			/** Esc: first the question or the folder list, then the dialog. True when handled. */
 			escape() {
+				if (st.tagSug && st.tagSug.isOpen()) {
+					st.tagSug.hide();
+					return true;
+				}
 				if (askBox && !askBox.hidden) {
 					closeAsk();
 					return true;
@@ -5332,70 +5468,6 @@
 	window.FundusUtil = { dirOf, fitNow, fitPath, copyNow, makeLive, miniPage, scrollBoxOf, listAnchor, listRestore };
 
 	/*
-	 * Back to the top (1.2.2.1, Jo: "also in the help") – the one button for everything that scrolls a
-	 * long way: the viewer and the list have had it (app.js), now every sheet and dialog body too (help,
-	 * filter, settings, Fundus+, collect …; app and Nextcloud page). Over the top right of the box once it
-	 * is scrolled down more than a screen; a tap glides it back up (FundusGlideTop, also the viewer's).
-	 */
-	window.FundusGlideTop = function (el) {
-		const from = el.scrollTop;
-		if (from <= 0) {
-			return;
-		}
-		// iPad and iPhone (1.2.2.7, Jo: the first tap only made the viewer flicker, the second went up):
-		// Safari scrolls a touched box in its own thread and takes no scrollTop from the page until that
-		// scroll is settled – the first glide was thrown back. Its own smooth scrolling runs in that same
-		// thread, so there it is used; the box is first stopped (overflow off and on ends a coasting flick).
-		const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-		if (touch && 'scrollBehavior' in document.documentElement.style) {
-			const ov = el.style.overflowY;
-			el.style.overflowY = 'hidden';
-			void el.offsetHeight;
-			el.style.overflowY = ov;
-			el.scrollTo({ top: 0, behavior: 'smooth' });
-			// safety: still not at the top after 1.5 s and not touched meanwhile – glide there frame by frame
-			let touched = false;
-			const mark = () => {
-				touched = true;
-			};
-			['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, mark, { passive: true, once: true }));
-			setTimeout(() => {
-				if (!touched && el.scrollTop > 2) {
-					glideFrames(el);
-				}
-			}, 1500);
-			return;
-		}
-		glideFrames(el);
-	};
-	function glideFrames(el) {
-		const from = el.scrollTop;
-		if (from <= 0) {
-			return;
-		}
-		// frame by frame: the browser's smooth scrolling jumps when the device asks for less motion;
-		// at most 0.7 s; a wheel or touch on the way stops it
-		const ms = Math.min(700, 300 + from / 40);
-		const t0 = performance.now();
-		let stop = false;
-		const quit = () => {
-			stop = true;
-		};
-		['wheel', 'touchstart', 'mousedown', 'keydown'].forEach((e) => el.addEventListener(e, quit, { passive: true, once: true }));
-		const step = (t) => {
-			if (stop) {
-				return;
-			}
-			const k = Math.min(1, (t - t0) / ms);
-			const ease = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-			el.scrollTop = Math.round(from * (1 - ease));
-			if (k < 1) {
-				requestAnimationFrame(step);
-			}
-		};
-		requestAnimationFrame(step);
-	}
-	/*
 	 * Paging arrows – the one way for everything that scrolls a long way (1.2.4.13, Jo: the same look and
 	 * behaviour everywhere in Fundus – one door): two buttons one under the other,
 	 * ↑ one page up, ↓ one page down, both gliding; held (FundusLongPress): to the very beginning or end –
@@ -5685,17 +5757,17 @@
 			visible: () => shown() && el().scrollHeight > el().clientHeight + 8,
 			canUp: () => el().scrollTop > 2,
 			canDown: () => { const x = el(); return x.scrollTop + x.clientHeight < x.scrollHeight - 2; },
-			page: (dir) => { const x = el(); window.FundusGlideBy(x, dir * Math.max(120, x.clientHeight - 60)); },
+			page: (dir) => { const x = el(); window.FundusScroll.by(x, dir * Math.max(120, x.clientHeight - 60)); },
 			end: (dir) => {
 				const x = el();
 				if (dir < 0) {
 					if (opt.top) {
 						opt.top(x);
 					} else {
-						window.FundusGlideTop(x);
+						window.FundusScroll.top(x);
 					}
 				} else {
-					window.FundusGlideEnd(x);
+					window.FundusScroll.end(x);
 				}
 			},
 		});
@@ -5728,98 +5800,6 @@
 		}
 		new MutationObserver(soon).observe(box, { childList: true, subtree: true });
 		return { update };
-	};
-
-	/*
-	 * A glide by dy (el: a scrolling box, null: the page; opt.steps: step by step also on touch devices) – step by step relative to where it is, so that
-	 * rows put in or taken out meanwhile (a list window loading on) do not make it run past (1.2.4.10).
-	 * A wheel, touch or key on the way stops it. On iPad and iPhone a touched box takes its own smooth
-	 * scrolling (see FundusGlideTop).
-	 */
-	window.FundusGlideBy = function (el, dy, opt) {
-		if (Math.abs(dy) < 2) {
-			return;
-		}
-		// inside a MiniMark frame: MiniMark holds the start of a note in reading mode until the reader
-		// scrolls himself (a wheel, touch or key in its page) – an arrow of Fundus counts as that (1.2.4.16)
-		if (el && el.ownerDocument !== document) {
-			try {
-				const W = el.ownerDocument.defaultView;
-				el.dispatchEvent(new W.WheelEvent('wheel', { bubbles: true, deltaY: 0 }));
-			} catch (e) {
-				// an old browser without WheelEvent: the glide alone
-			}
-		}
-		// opt.steps: always step by step – the list's own box (1.2.4.34), whose window of rows loads on while
-		// it glides (the browser's own smooth scrolling ran past rows put in or taken out meanwhile)
-		const touch = el && !(opt && opt.steps) && window.matchMedia && matchMedia('(pointer: coarse)').matches && 'scrollBehavior' in document.documentElement.style;
-		if (touch) {
-			const ov = el.style.overflowY;
-			el.style.overflowY = 'hidden';
-			void el.offsetHeight;
-			el.style.overflowY = ov;
-			el.scrollBy({ top: dy, behavior: 'smooth' });
-			return;
-		}
-		const by = (d) => (el ? el.scrollBy(0, d) : window.scrollBy(0, d));
-		if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-			by(dy);
-			return;
-		}
-		const on = el || window;
-		const t0 = performance.now();
-		const T = 420;
-		let went = 0;
-		let raf = 0;
-		const stop = (e) => {
-			if (e && e.isTrusted === false) {
-				return;   // a take-over wheel of a later glide, not the reader
-			}
-			cancelAnimationFrame(raf);
-			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop));
-		};
-		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true }));
-		const step = (now) => {
-			const k = Math.min(1, (now - t0) / T);
-			const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-			const want = Math.round(dy * e);
-			by(want - went);
-			went = want;
-			if (k < 1) {
-				raf = requestAnimationFrame(step);
-			} else {
-				stop();
-			}
-		};
-		raf = requestAnimationFrame(step);
-	};
-
-	/*
-	 * A glide to the very end of el (null: the page) that follows when the content grows on the way –
-	 * pictures loading, pages drawn (1.2.4.16). A wheel, touch or key stops it.
-	 */
-	window.FundusGlideEnd = function (el) {
-		const x = () => el || document.scrollingElement || document.documentElement;
-		const left = () => x().scrollHeight - x().clientHeight - x().scrollTop;
-		const on = el ? (el.ownerDocument.defaultView || window) : window;
-		let stopped = false;
-		const stop = (e) => {
-			if (e.isTrusted) {   // not the take-over wheel of FundusGlideBy
-				stopped = true;
-			}
-		};
-		['wheel', 'touchstart', 'keydown'].forEach((ev) => on.addEventListener(ev, stop, { passive: true, capture: true }));
-		let round = 0;
-		const go = () => {
-			if (!stopped && round++ < 8 && left() > 2) {
-				window.FundusGlideBy(el, left());
-				setTimeout(go, 520);
-				return;
-			}
-			['wheel', 'touchstart', 'keydown'].forEach((ev) => on.removeEventListener(ev, stop, { capture: true }));
-		};
-		window.FundusGlideBy(el, left());
-		setTimeout(go, 520);
 	};
 
 	/*

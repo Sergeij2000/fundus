@@ -152,13 +152,6 @@
 			}
 		}
 
-		async function allTags() {
-			const d = await window.FundusTags.get();   // shared with the collect dialog (js/collect.js)
-			st.all = d.tags;
-			st.recent = d.recent;
-			return st.all;
-		}
-
 		/**
 		 * A change of the tags: shown at once, written right after – changes in quick succession go
 		 * out together, and a change made while a write is under way follows it (never two at once).
@@ -189,119 +182,32 @@
 				}
 			});
 			input.value = '';
-			hideSug();
+			sugs.hide();
 			if (tags.length !== (st.props.tags || []).length) {
 				change(tags);
 			}
 			if (document.activeElement === input) {
-				showSug();   // the recent tags again, for the next one
+				sugs.show();   // the recent tags again, for the next one
 			}
 		}
 
 		// ---------------------------------------------------------------- suggestions
 
-		function hideSug() {
-			sug.hidden = true;
-			st.sug = [];
-			st.active = -1;
-		}
-
-		async function showSug() {
-			const q = input.value.trim().toLowerCase();
-			const have = new Set((st.props && st.props.tags || []).map((t) => t.toLowerCase()));
-			const all = await allTags();
-			if (input.value.trim().toLowerCase() !== q) {
-				return;   // typed on meanwhile
-			}
-			if (q === '') {
-				// empty field: the recently used tags (LRU), none chosen yet – Enter adds nothing
-				if (document.activeElement !== input) {
-					return;
-				}
-				const n = new Map(all.map((x) => [x.tag.toLowerCase(), x.n]));
-				st.sug = st.recent.filter((t) => !have.has(t.toLowerCase())).slice(0, 8)
-					.map((t) => ({ tag: t, n: n.get(t.toLowerCase()) || 0 }));
-				st.active = -1;
-				drawSug();
-				return;
-			}
-			const starts = [];
-			const within = [];
-			all.forEach((x) => {
-				const t = x.tag.toLowerCase();
-				if (have.has(t)) {
-					return;
-				}
-				if (t.startsWith(q)) {
-					starts.push(x);
-				} else if (t.includes(q)) {
-					within.push(x);
-				}
-			});
-			st.sug = starts.concat(within).slice(0, 8);
-			if (!st.sug.some((x) => x.tag.toLowerCase() === q)) {
-				st.sug.push({ tag: input.value.trim(), n: 0, fresh: true });
-			}
-			st.active = 0;
-			drawSug();
-		}
-
-		function drawSug() {
-			sug.textContent = '';
-			st.sug.forEach((x, i) => {
-				const r = el('div', 'fx-props-opt' + (i === st.active ? ' fx-props-on' : ''));
-				r.setAttribute('role', 'option');
-				r.append(el('span', '', x.fresh ? tr('Create “{tag}”', { tag: x.tag }) : x.tag), el('span', 'fx-props-n', x.fresh ? '↩' : (x.n ? String(x.n) : '')));
-				// pointerdown: before the field loses focus
-				r.addEventListener('pointerdown', (e) => {
-					e.preventDefault();
-					addTyped(x.tag);
-				});
-				sug.appendChild(r);
-			});
-			sug.hidden = st.sug.length === 0;
-			const on = sug.children[st.active];
-			if (on) {
-				on.scrollIntoView({ block: 'nearest' });
-			}
-		}
-
-		input.addEventListener('input', () => {
+		// a comma ends a tag; asked before the list's own "input"
+		input.addEventListener('input', (e) => {
 			if (input.value.includes(',')) {
-				addTyped(input.value);   // a comma ends a tag
-				return;
+				e.stopImmediatePropagation();
+				addTyped(input.value);
 			}
-			showSug();
 		});
+		const sugs = window.FundusTagSuggest({ input, box: sug, tr, fresh: true, word: () => input.value.trim(),
+			have: () => (st.props && st.props.tags) || [], pick: addTyped });
 		input.addEventListener('keydown', (e) => {
-			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-				if (st.sug.length) {
-					e.preventDefault();
-					st.active = st.active < 0 ? (e.key === 'ArrowDown' ? 0 : st.sug.length - 1)
-						: (st.active + (e.key === 'ArrowDown' ? 1 : -1) + st.sug.length) % st.sug.length;
-					drawSug();
-				}
-			} else if (e.key === 'Enter') {
+			if (e.key === 'Enter') {   // nothing chosen in the list: what was typed
 				e.preventDefault();
-				addTyped(st.active >= 0 && st.sug[st.active] ? st.sug[st.active].tag : input.value);
-			} else if (e.key === 'Escape' && !sug.hidden) {
-				e.preventDefault();
-				e.stopPropagation();   // closes the list, not the viewer
-				hideSug();
+				addTyped(input.value);
 			}
 		});
-		// into the field: the recently used tags open at once
-		input.addEventListener('focus', () => showSug());
-		input.addEventListener('pointerdown', () => {
-			if (document.activeElement === input && sug.hidden) {
-				showSug();
-			}
-		});
-		input.addEventListener('blur', () => setTimeout(() => {
-			if (document.activeElement !== input) {
-				hideSug();
-			}
-		}, 150));
 
 
 		// ---------------------------------------------------------------- which entries
@@ -929,7 +835,7 @@
 			}
 			st.open = false;
 			dlg.hidden = true;
-			hideSug();
+			sugs.hide();
 			document.removeEventListener('keydown', onKey, true);
 			if (o.button) {
 				o.button.classList.remove('fx-props-open');
@@ -948,7 +854,7 @@
 			st.props = null;
 			st.info = null;
 			input.value = '';
-			hideSug();
+			sugs.hide();
 			setStatus('');
 			if (o.button) {
 				o.button.hidden = !documentish(h);

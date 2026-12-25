@@ -1139,27 +1139,11 @@
 				msg.textContent = t('Could not be saved.');
 			}
 		};
-		/*
-		 * Nextcloud's folder picker (1.2.6.40, Jo: as in the "Collect" dialog) – the folder is added to those
-		 * in the field; it starts at the last one there
-		 */
-		const pickFolder = (inp, onChange) => {
-			const d = window.OC && window.OC.dialogs;
-			if (!d || typeof d.filepicker !== 'function') {
-				return;
+		/** A folder more into the field, as in the "Collect" dialog (1.2.6.40, Jo; FundusFolder in js/ask.js). */
+		const pickFolder = async (inp, onChange) => {
+			if (await window.FundusFolder.add(t('Choose folder …'), inp, split, ', ')) {
+				onChange(inp.value);
 			}
-			const have = split(inp.value);
-			d.filepicker(t('Choose folder …'), (path) => {
-				const p = Array.isArray(path) ? path[0] : path;
-				if (typeof p !== 'string' || p === '' || p === '/') {
-					return;
-				}
-				const f = '/' + p.replace(/^\/+|\/+$/g, '');
-				if (!have.includes(f)) {
-					inp.value = have.concat(f).join(', ');
-					onChange(inp.value);
-				}
-			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, have.length ? have[have.length - 1] : '/', { allowDirectoryChooser: true });
 		};
 		const field = (cls, label, value, onChange, wide, hint) => {
 			const w = document.createElement('label');
@@ -1182,16 +1166,7 @@
 				// the picker button at the right of the field – the look of the "Collect" dialog's
 				const box = document.createElement('span');
 				box.className = 'fundus-dr-pickbox';
-				const b = document.createElement('button');
-				b.type = 'button';
-				b.className = 'fundus-dr-pick';
-				b.title = t('Choose folder …');
-				b.setAttribute('aria-label', t('Choose folder …'));
-				b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
-				b.addEventListener('click', (ev) => {
-					ev.preventDefault();   // inside the label: no click on the field
-					pickFolder(i, onChange);
-				});
+				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(i, onChange));
 				box.append(i, b);
 				w.append(s, box);
 				return w;
@@ -1335,43 +1310,14 @@
 		}));
 		draw();
 	}
-	/*
-	 * The shadow at the edge of a framed list where more follows (1.2.6.42, .fundus-scrollbox in admin.css) – set
-	 * while scrolling and whenever lists change or appear. The same in admin.js and personal.js.
-	 */
-	function scrollShade() {
-		const mark = (el) => {
-			el.classList.toggle('fsb-more-up', el.scrollTop > 2);
-			el.classList.toggle('fsb-more-down', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
-		};
-		const all = () => document.querySelectorAll('.fundus-scrollbox').forEach(mark);
-		document.addEventListener('scroll', (e) => {
-			if (e.target instanceof Element && e.target.classList.contains('fundus-scrollbox')) {
-				mark(e.target);
-			}
-		}, true);
-		let queued = false;
-		const soon = () => {
-			if (!queued) {
-				queued = true;
-				requestAnimationFrame(() => {
-					queued = false;
-					all();
-				});
-			}
-		};
-		new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-		window.addEventListener('resize', soon);
-		all();
-	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', () => {
 			start();
-			scrollShade();
+			window.FundusScrollShade();
 		});
 	} else {
 		start();
-		scrollShade();
+		window.FundusScrollShade();
 	}
 }());
 /*
@@ -1383,28 +1329,6 @@
  */
 (function () {
 	'use strict';
-	/*
-	 * A redraw keeps every scroll position (1.2.7.31, Jo: unfolding a binder made the list jump to its top): the box
-	 * itself, each scrolling box around it and the page – emptied and filled anew, a box falls back to its top.
-	 */
-	const keepScroll = (elx) => {
-		const kept = [];
-		for (let e = elx; e && e !== document.documentElement; e = e.parentElement) {
-			if (e.scrollTop || e.scrollLeft) {
-				kept.push([e, e.scrollTop, e.scrollLeft]);
-			}
-		}
-		const se = document.scrollingElement || document.documentElement;
-		kept.push([se, se.scrollTop, se.scrollLeft]);
-		return () => kept.forEach(([e, top, left]) => {
-			if (e.scrollTop !== top) {
-				e.scrollTop = top;
-			}
-			if (e.scrollLeft !== left) {
-				e.scrollLeft = left;
-			}
-		});
-	};
 	function startAi() {
 		const box = document.getElementById('fundus-ai-body');
 		if (!box) {
@@ -1518,7 +1442,7 @@
 				return;
 			}
 			const cursor = typing.keep();
-			const back = keepScroll(box);
+			const back = window.FundusKeepScroll(box);
 			drawNow();
 			cursor();
 			back();

@@ -8,28 +8,6 @@
  */
 (function () {
 	'use strict';
-	/*
-	 * A redraw keeps every scroll position (1.2.7.31, Jo: unfolding a binder made the list jump to its top): the box
-	 * itself, each scrolling box around it and the page – emptied and filled anew, a box falls back to its top.
-	 */
-	const keepScroll = (elx) => {
-		const kept = [];
-		for (let e = elx; e && e !== document.documentElement; e = e.parentElement) {
-			if (e.scrollTop || e.scrollLeft) {
-				kept.push([e, e.scrollTop, e.scrollLeft]);
-			}
-		}
-		const se = document.scrollingElement || document.documentElement;
-		kept.push([se, se.scrollTop, se.scrollLeft]);
-		return () => kept.forEach(([e, top, left]) => {
-			if (e.scrollTop !== top) {
-				e.scrollTop = top;
-			}
-			if (e.scrollLeft !== left) {
-				e.scrollLeft = left;
-			}
-		});
-	};
 	function startAi() {
 		const box = document.getElementById('fundus-ai-body');
 		if (!box) {
@@ -143,7 +121,7 @@
 				return;
 			}
 			const cursor = typing.keep();
-			const back = keepScroll(box);
+			const back = window.FundusKeepScroll(box);
 			drawNow();
 			cursor();
 			back();

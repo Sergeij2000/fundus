@@ -19,7 +19,7 @@
 	 * A redraw keeps every scroll position (1.2.7.31, Jo: unfolding a binder made the list jump to its top): the box
 	 * itself, each scrolling box around it and the page – emptied and filled anew, a box falls back to its top.
 	 */
-	const keepScroll = (elx) => {
+	const keepScroll = window.FundusKeepScroll = (elx) => {
 		const kept = [];
 		for (let e = elx; e && e !== document.documentElement; e = e.parentElement) {
 			if (e.scrollTop || e.scrollLeft) {
@@ -36,6 +36,36 @@
 				e.scrollLeft = left;
 			}
 		});
+	};
+
+	/*
+	 * The shadow at the edge of a framed list where more follows (1.2.6.42, .fundus-scrollbox in admin.css) – set
+	 * while scrolling and whenever lists change or appear. One for both settings pages (1.3.3.17).
+	 */
+	window.FundusScrollShade = function () {
+		const mark = (el) => {
+			el.classList.toggle('fsb-more-up', el.scrollTop > 2);
+			el.classList.toggle('fsb-more-down', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+		};
+		const all = () => document.querySelectorAll('.fundus-scrollbox').forEach(mark);
+		document.addEventListener('scroll', (e) => {
+			if (e.target instanceof Element && e.target.classList.contains('fundus-scrollbox')) {
+				mark(e.target);
+			}
+		}, true);
+		let queued = false;
+		const soon = () => {
+			if (!queued) {
+				queued = true;
+				requestAnimationFrame(() => {
+					queued = false;
+					all();
+				});
+			}
+		};
+		new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+		window.addEventListener('resize', soon);
+		all();
 	};
 
 	/*
@@ -184,30 +214,10 @@
 		i.addEventListener('change', () => o.onChange(split(i.value)));
 		const box = document.createElement('span');
 		box.className = 'fundus-dr-pickbox';
-		const b = document.createElement('button');
-		b.type = 'button';
-		b.className = 'fundus-dr-pick';
-		b.title = t('Choose folder …');
-		b.setAttribute('aria-label', t('Choose folder …'));
-		b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
-		b.addEventListener('click', (ev) => {
-			ev.preventDefault();
-			const d = window.OC && window.OC.dialogs;
-			if (!d || typeof d.filepicker !== 'function') {
-				return;
+		const b = window.FundusFolder.button(t('Choose folder …'), async () => {
+			if (await window.FundusFolder.add(t('Choose folder …'), i, split, '; ')) {
+				o.onChange(split(i.value));
 			}
-			const have = split(i.value);
-			d.filepicker(t('Choose folder …'), (path) => {
-				const p = Array.isArray(path) ? path[0] : path;
-				if (typeof p !== 'string' || p === '' || p === '/') {
-					return;
-				}
-				const f = '/' + p.replace(/^\/+|\/+$/g, '');
-				if (!have.includes(f)) {
-					i.value = have.concat(f).join('; ');
-					o.onChange(split(i.value));
-				}
-			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, have.length ? have[have.length - 1] : '/', { allowDirectoryChooser: true });
 		});
 		box.append(i, b);
 		w.append(cap, box);
@@ -499,24 +509,11 @@
 			failed = '';
 		};
 
-		/** Nextcloud's folder picker. */
-		const pickFolder = (inp, onPick) => {
-			const d = window.OC && window.OC.dialogs;
-			if (!d || typeof d.filepicker !== 'function') {
-				return;
+		/** A folder more into the field (Nextcloud's picker, FundusFolder in js/ask.js). */
+		const pickFolder = async (inp, onPick) => {
+			if (await window.FundusFolder.add(t('Choose folder …'), inp, split, '; ')) {
+				onPick(inp.value);
 			}
-			const have = split(inp.value);
-			d.filepicker(t('Choose folder …'), (path) => {
-				const p = Array.isArray(path) ? path[0] : path;
-				if (typeof p !== 'string' || p === '' || p === '/') {
-					return;
-				}
-				const f = '/' + p.replace(/^\/+|\/+$/g, '');
-				if (!have.includes(f)) {
-					inp.value = have.concat(f).join('; ');
-					onPick(inp.value);
-				}
-			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, have.length ? have[have.length - 1] : '/', { allowDirectoryChooser: true });
 		};
 		const field = (label, value, hint, onChange, wide, folders) => {
 			const w = el('label', 'fundus-dr-field' + (wide ? ' fundus-dr-wide' : '') + (folders ? ' fundus-dr-folders' : ''));
@@ -534,15 +531,7 @@
 			w.appendChild(el('span', '', label));
 			if (folders) {
 				const box = el('span', 'fundus-dr-pickbox');
-				const b = el('button', 'fundus-dr-pick');
-				b.type = 'button';
-				b.title = t('Choose folder …');
-				b.setAttribute('aria-label', t('Choose folder …'));
-				b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
-				b.addEventListener('click', (ev) => {
-					ev.preventDefault();
-					pickFolder(i, onChange);
-				});
+				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(i, onChange));
 				box.append(i, b);
 				w.appendChild(box);
 			} else {

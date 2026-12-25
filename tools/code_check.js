@@ -242,6 +242,21 @@ function check() {
 				});
 			}
 		}
+		// one door each (1.3.3.17): soft scrolling (FundusScroll), Nextcloud's folder picker (FundusFolder), tag suggestions
+		// (FundusTagSuggest). MiniMark's table of contents and the share sheet's frames are no exceptions – none is known
+		for (const { f } of scanned) {
+			f.text.split('\n').forEach((raw, k) => {
+				const line = raw.replace(/\/\/.*$/, '').trim();
+				const own = [['collect/03-list-helpers', /behavior: 'smooth'|Math\.pow\(-2 \*/, 'scrolls softly by itself (use FundusScroll)'],
+					['ask/03-folder', /\.filepicker\(/, 'calls Nextcloud\'s folder picker by itself (use FundusFolder)'],
+					['collect/00-basics', /'fx-props-opt/, 'tag suggestions of its own (use FundusTagSuggest)']];
+				own.forEach(([home, re, what]) => {
+					if (re.test(line) && !f.name.includes(home) && !/scrollIntoView|binderpick/.test(line + f.name) && !/^\*|^\/\*/.test(line)) {
+						add(f.name, k + 1, 'door', line.slice(0, 80), what);
+					}
+				});
+			});
+		}
 		// what stays over the list is known to FundusRows only (1.3.3.12): nobody else measures the head to place a row
 		for (const { f } of scanned) {
 			f.text.split('\n').forEach((raw, k, a) => {
