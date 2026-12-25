@@ -156,7 +156,7 @@
 
 	/** Number of hits; "2.000+" when the server cut the list off. */
 	function totalText() {
-		return fmtN(st.total) + (st.more ? '+' : '');
+		return fmtN(st.partOf || st.total) + (st.more ? '+' : '');
 	}
 
 	function activeCount() {

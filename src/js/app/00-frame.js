@@ -23,7 +23,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.10';
+	const VERSION = '1.3.3.11';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -112,7 +112,7 @@
 	let props = null;     // properties panel of a Markdown file in the viewer (js/props.js)
 	let fromBrowser = false;   // opened by the bookmarklet (?collect=1)
 	let backAfter = '';   // opened by the iPhone shortcut in the article's tab: where to go back to (&back=)
-	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
+	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, near: 0, partOf: 0, nearEnd: {}, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
 
 	// ------------------------------------------------------------ helpers
 

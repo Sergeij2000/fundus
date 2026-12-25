@@ -719,7 +719,7 @@
 		}
 		return {
 			key: lastKey(), rows: [...$('fa-results').children], hitList: st.hitList.slice(), base: st.base, offset: st.offset,
-			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs,
+			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs, near: st.near, partOf: st.partOf, nearEnd: st.nearEnd,
 		};
 	}
 	function listUnsnap(sn) {
@@ -734,7 +734,7 @@
 		setSearching(false);
 		Object.assign(st, {
 			hitList: sn.hitList, base: sn.base, offset: sn.offset, total: sn.total, more: sn.more, marks: sn.marks,
-			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, shownKey: sn.key, failed: false, shownQ: f.q,
+			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, near: sn.near || 0, partOf: sn.partOf || 0, nearEnd: sn.nearEnd || {}, shownKey: sn.key, failed: false, shownQ: f.q,
 		});
 		$('fa-results').replaceChildren(...sn.rows);
 		listMove();
@@ -761,7 +761,7 @@
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i].getBoundingClientRect();
 			if (r.bottom > top + 1) {
-				return { idx: st.base + i, dy: r.top - top };
+				return { idx: st.base + i, dy: r.top - top, near: st.near || 0 };
 			}
 		}
 		return null;
@@ -884,10 +884,10 @@
 		}
 		listLeave('back');   // not kept (e.g. after a restart): the list goes out while the one before loads
 		try {
-			if (!pos || pos.idx === 0) {
+			if (!pos || (pos.idx === 0 && !pos.near)) {
 				await search(false);
 			} else {
-				await winAt(pos.idx, pos.dy);   // back at the place it was left: the window around it
+				await winAt(pos.idx, pos.dy, pos.near || 0);   // back at the place it was left: the window around it
 			}
 		} finally {
 			listLeaveEnd();

@@ -660,8 +660,8 @@
 			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
 			visible: () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden),
 			// switched off only at the real start or end of the list on the server (1.2.4.10, Jo)
-			canUp: () => listY() > 2 || st.base > 0,
-			canDown: () => listY() < listMax() - 8 || st.offset < st.total,
+			canUp: () => listY() > 2 || partLeft(-1),
+			canDown: () => listY() < listMax() - 8 || partLeft(1),
 			page: (dir) => window.FundusGlideBy(listBox(), dir * pageSize(), { steps: true }),
 			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
 			// When the start or end is not in the part loaded, that part is loaded first and the page put a
@@ -669,8 +669,8 @@
 			end: async (dir) => {
 				const run = Math.round(listView() * 1.5);
 				if (dir < 0) {
-					if (st.base > 0) {
-						await winAt(0, 0);
+					if (st.base > 0 || st.near) {
+						await winAt(0, 0, 0);
 						listTo(Math.min(run, listMax()));
 					}
 					window.FundusGlideBy(listBox(), -listY(), { steps: true });   // the list: frame by frame, as paging

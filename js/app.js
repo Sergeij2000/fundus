@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.10';
+	const VERSION = '1.3.3.11';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -111,7 +111,7 @@
 	let props = null;     // properties panel of a Markdown file in the viewer (js/props.js)
 	let fromBrowser = false;   // opened by the bookmarklet (?collect=1)
 	let backAfter = '';   // opened by the iPhone shortcut in the article's tab: where to go back to (&back=)
-	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
+	const st = { base: 0, startAt: 0, offset: 0, limit: 30, total: 0, near: 0, partOf: 0, nearEnd: {}, marks: [], counts: null, seq: 0, token: '', retries: 0, retryTimer: null, failed: false };
 
 	// ------------------------------------------------------------ helpers
 
@@ -1153,11 +1153,68 @@
 	 * viewer turning pages and ↑/↓ (1.3.3.3). Whoever asks while a part is on its way waits for that one.
 	 */
 	function partLeft(dir) {
-		return st.shownKey === lastKey() && (dir > 0 ? st.offset < st.total : st.base > 0);
+		return st.shownKey === lastKey() && (partIn(dir) || partMore(dir));
+	}
+	const partIn = (dir) => (dir > 0 ? st.offset < st.total : st.base > 0);
+	const partMore = (dir) => (!!st.partOf || (dir > 0 && st.more)) && !st.nearEnd[dir];
+	/*
+	 * The server gives the first 2 000 entries of a long list, or the part around one of them (listFollow). Scrolled to
+	 * its end, the last (or first) row loaded is the cursor (1.3.3.11, Jo): the list goes on from there – before, it
+	 * simply ended. Above, a part meets the start of the list by itself: the server then answers with places in the
+	 * whole list.
+	 */
+	async function nearShift(dir) {
+		const e = st.hitList[dir > 0 ? st.hitList.length - 1 : 0];
+		const seq = st.seq;
+		if (!e || !e.fileId) {
+			st.nearEnd[dir] = true;
+			return;
+		}
+		let d;
+		try {
+			d = await listAround(e);
+		} catch (x) {
+			st.failed = true;   // no answer: the list offers "Try again"
+			return;
+		}
+		const i = d.hits.findIndex((x) => entryKey(x) === entryKey(e));
+		if (seq !== st.seq) {
+			return;
+		}
+		if (i < 0) {
+			st.nearEnd[dir] = true;
+			return;
+		}
+		const at = d.offset + i;
+		const n = st.hitList.length;
+		// (rows loaded before the new part's first entry: below 0 – the open photo's row and all up to it are kept)
+		st.base = dir > 0 ? at + 1 - n : at;
+		st.offset = st.base + n;
+		Object.assign(st, { near: d.near || 0, partOf: d.partOf || 0, total: d.total, more: !!d.more, failed: false });
+		st.nearEnd[dir] = !partIn(dir);
+	}
+	/** The list's question asked for the place of one entry: 21 rows with it among them, when the list has it. */
+	async function listAround(h) {
+		const qs = new URLSearchParams(st.lastQs);
+		qs.set('offset', '0');
+		qs.set('limit', '21');   // the answer starts at most 20 entries before it
+		qs.set('at', entryKey(h));
+		qs.set('near', String(h.fileId));   // beyond the end of a cut off list: the part around it
+		const d = await api('/api/search?' + qs.toString());
+		d.hits = d.hits || [];
+		return d;
+	}
+	async function partLoad(dir) {
+		if (!partIn(dir) && partMore(dir)) {
+			await nearShift(dir);
+		}
+		if (partIn(dir)) {
+			await search(dir > 0 ? true : 'top');
+		}
 	}
 	function listPart(dir) {
 		if (!listPart.run) {
-			listPart.run = search(dir > 0 ? true : 'top').finally(() => {
+			listPart.run = partLoad(dir).finally(() => {
 				listPart.run = null;
 			});
 		}
@@ -1178,7 +1235,10 @@
 		 */
 		let qLim = 0;
 		let qPos = null;
-		if (quiet && !append && st.shownKey === lastKey() && st.offset > st.base) {
+		// a list shown around an entry and scrolled on over the end of that part: asked for anew around the row in
+		// sight (as with the emptied search field below)
+		const over = quiet && !append && st.shownKey === lastKey() && st.partOf && (st.base < 0 || st.offset > st.total);
+		if (quiet && !append && !over && st.shownKey === lastKey() && st.offset > st.base) {
 			qPos = listPos();
 			const start = st.offset - st.base <= 100 ? st.base : Math.max(st.base, (qPos ? qPos.idx : st.base) - 30);
 			qLim = Math.min(100, Math.max(st.limit, st.offset - start));
@@ -1191,6 +1251,12 @@
 			st.offset = st.startAt;   // a window further down the list (A–Z bar, Back; 1.1.1.6)
 			st.startAt = 0;
 		}
+		// a long list, shown around one entry (listFollow, 1.3.3.11): more of it, a quiet refresh and a jump in it
+		// (winAt) stay there; any new search begins at the list's start again
+		const near = append || quiet ? (st.shownKey === lastKey() ? st.near : 0) : st.nearNext;
+		if (!append && !quiet) {
+			st.nearNext = 0;
+		}
 		// the part above the window (1.1.1.6): up to WIN_PART entries before its first row
 		const top = append === 'top';
 		const from = top ? Math.max(0, st.base - WIN_PART) : st.offset;
@@ -1200,12 +1266,12 @@
 		// the search field emptied in a list with the A–Z bar (1.1.1.11, Jo): the full list comes back at
 		// the entry that is at the top now, not at its beginning
 		let keep = null;
-		if (!append && !quiet && f.q === '' && st.shownQ && afield() && !album() && st.shownKey !== lastKey() && from === 0) {
+		if (over || (!append && !quiet && f.q === '' && st.shownQ && afield() && !album() && st.shownKey !== lastKey() && from === 0)) {
 			const a = winAnchor($('fa-results'));
 			const h = a ? st.hitList[[...$('fa-results').children].indexOf(a.li)] : null;
 			const head = document.querySelector('.fa-head');
 			if (h) {
-				keep = { key: entryKey(h), dy: a.top - (head ? head.getBoundingClientRect().bottom : 0) };
+				keep = { key: entryKey(h), id: over ? h.fileId : 0, dy: a.top - (head ? head.getBoundingClientRect().bottom : 0) };
 			}
 		}
 		const seq = ++st.seq;
@@ -1223,6 +1289,7 @@
 		const qs = new URLSearchParams({
 			q: f.q, type: f.type, folder: f.folder, tag: '', from: spanRange().from, to: spanRange().to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
 			offset: String(from), limit: String(top ? st.base - from : (keep ? 80 : (qLim || st.limit))), at: keep ? keep.key : '',
+			near: keep && keep.id ? String(keep.id) : (near ? String(near) : ''),
 			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
 			children: f.q === '' && f.folder !== '' ? '1' : '',
 		});
@@ -1291,7 +1358,7 @@
 		bootDone();
 		setSearching(false);
 		swAfterSignIn();
-		if (!append && from === 0 && !data.offset) {
+		if (!append && from === 0 && !data.offset && !data.near) {
 			try {
 				localStorage.setItem(LAST_KEY, JSON.stringify({ k: lastKey(), d: data }));
 			} catch (e) {
@@ -1502,7 +1569,7 @@
 	function showResults(data, append) {
 		data = withoutDeleted(data);
 		// the same search as shown, rebuilt: keep the place (else from the top)
-		const same = !append && data.offset === st.base && st.shownKey === lastKey();   // also a window further down (1.1.1.54)
+		const same = !append && data.offset === st.base && st.shownKey === lastKey() && (data.near || 0) === (st.near || 0);   // also a window further down (1.1.1.54)
 		const top = append === 'top';
 		const ul = $('fa-results');
 		const anchor = same ? listAnchor(ul) : null;
@@ -1554,6 +1621,9 @@
 			}
 			st.rowsKept = false;
 			st.shownKey = lastKey();
+			st.near = data.near || 0;
+			st.partOf = data.partOf || 0;
+			st.nearEnd = {};
 			st.sig = listSig(data);
 			st.hitList = [];
 			st.base = data.offset;
@@ -1694,14 +1764,15 @@
 		st.base += n;
 	}
 	/** The window around entry idx of the whole list, that entry dy below the head. */
-	async function winAt(idx, dy) {
+	async function winAt(idx, dy, near = st.near) {
 		const i = idx - st.base;
-		if (i >= 0 && idx < st.offset && st.shownKey === lastKey()) {
+		if (i >= 0 && idx < st.offset && st.shownKey === lastKey() && (near || 0) === (st.near || 0)) {
 			scrollRow(i, dy);   // in the window already
 			return;
 		}
 		const lim = st.limit;
 		st.startAt = Math.max(0, idx - 20);
+		st.nearNext = near || 0;
 		st.limit = 80;
 		try {
 			await search(false);
@@ -2957,8 +3028,8 @@
 			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
 			visible: () => paging() && !$('fa-main').hidden && (isSplit() || $('fa-viewer').hidden),
 			// switched off only at the real start or end of the list on the server (1.2.4.10, Jo)
-			canUp: () => listY() > 2 || st.base > 0,
-			canDown: () => listY() < listMax() - 8 || st.offset < st.total,
+			canUp: () => listY() > 2 || partLeft(-1),
+			canDown: () => listY() < listMax() - 8 || partLeft(1),
 			page: (dir) => window.FundusGlideBy(listBox(), dir * pageSize(), { steps: true }),
 			// held: the window of the list around its first or last entry on the server (1.2.4.11/13)
 			// When the start or end is not in the part loaded, that part is loaded first and the page put a
@@ -2966,8 +3037,8 @@
 			end: async (dir) => {
 				const run = Math.round(listView() * 1.5);
 				if (dir < 0) {
-					if (st.base > 0) {
-						await winAt(0, 0);
+					if (st.base > 0 || st.near) {
+						await winAt(0, 0, 0);
 						listTo(Math.min(run, listMax()));
 					}
 					window.FundusGlideBy(listBox(), -listY(), { steps: true });   // the list: frame by frame, as paging
@@ -4107,7 +4178,7 @@
 		}
 		return {
 			key: lastKey(), rows: [...$('fa-results').children], hitList: st.hitList.slice(), base: st.base, offset: st.offset,
-			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs,
+			total: st.total, more: st.more, marks: st.marks, alpha: st.alpha, counts: st.counts, sig: st.sig, lastQs: st.lastQs, near: st.near, partOf: st.partOf, nearEnd: st.nearEnd,
 		};
 	}
 	function listUnsnap(sn) {
@@ -4122,7 +4193,7 @@
 		setSearching(false);
 		Object.assign(st, {
 			hitList: sn.hitList, base: sn.base, offset: sn.offset, total: sn.total, more: sn.more, marks: sn.marks,
-			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, shownKey: sn.key, failed: false, shownQ: f.q,
+			alpha: sn.alpha, counts: sn.counts, sig: sn.sig, lastQs: sn.lastQs, near: sn.near || 0, partOf: sn.partOf || 0, nearEnd: sn.nearEnd || {}, shownKey: sn.key, failed: false, shownQ: f.q,
 		});
 		$('fa-results').replaceChildren(...sn.rows);
 		listMove();
@@ -4149,7 +4220,7 @@
 		for (let i = 0; i < rows.length; i++) {
 			const r = rows[i].getBoundingClientRect();
 			if (r.bottom > top + 1) {
-				return { idx: st.base + i, dy: r.top - top };
+				return { idx: st.base + i, dy: r.top - top, near: st.near || 0 };
 			}
 		}
 		return null;
@@ -4272,10 +4343,10 @@
 		}
 		listLeave('back');   // not kept (e.g. after a restart): the list goes out while the one before loads
 		try {
-			if (!pos || pos.idx === 0) {
+			if (!pos || (pos.idx === 0 && !pos.near)) {
 				await search(false);
 			} else {
-				await winAt(pos.idx, pos.dy);   // back at the place it was left: the window around it
+				await winAt(pos.idx, pos.dy, pos.near || 0);   // back at the place it was left: the window around it
 			}
 		} finally {
 			listLeaveEnd();
@@ -6308,7 +6379,7 @@
 
 	/** Number of hits; "2.000+" when the server cut the list off. */
 	function totalText() {
-		return fmtN(st.total) + (st.more ? '+' : '');
+		return fmtN(st.partOf || st.total) + (st.more ? '+' : '');
 	}
 
 	function activeCount() {
@@ -10258,6 +10329,9 @@
 	}
 	/** "3 of 17": in a list of nothing else the place in the whole list, else among those loaded ("17+": more to come). */
 	function imgCount(list, i) {
+		if (st.partOf) {
+			return '';   // the part around an entry of a very long list: its place in the whole is not known (1.3.3.11)
+		}
 		if (list.length === st.hitList.length) {
 			return tr('{n} of {all}', { n: fmtN(st.base + i + 1), all: fmtN(st.total) + (st.more ? '+' : '') });
 		}
@@ -10309,22 +10383,18 @@
 			return;
 		}
 		const ask = st.shownKey + '|' + st.total + '|' + h.path;
-		if (!h.fileId || (!partLeft(1) && !partLeft(-1)) || listFollow.none === ask || listFollow.run === ask) {
+		if (!h.fileId || (!partLeft(1) && !partLeft(-1) && !st.more) || listFollow.none === ask || listFollow.run === ask) {
 			return;   // all loaded, or asked already: not in this list
 		}
 		listFollow.run = ask;
 		const seq = st.seq;
 		try {
-			const qs = new URLSearchParams(st.lastQs);
-			qs.set('offset', '0');
-			qs.set('limit', '21');   // the answer starts at most 20 entries before it
-			qs.set('at', entryKey(h));
-			const d = await api('/api/search?' + qs.toString());
-			const i = (d.hits || []).findIndex((x) => entryIs(x, h));
+			const d = await listAround(h);
+			const i = d.hits.findIndex((x) => entryIs(x, h));
 			if (i < 0) {
 				listFollow.none = ask;
 			} else if (seq === st.seq && viewer.hit === h && listInView()) {
-				await winAt(d.offset + i, 8);
+				await winAt(d.offset + i, 8, d.near || 0);
 				if (viewer.hit === h && entryList(true).some((x) => entryIs(x, h))) {
 					markLast(h.path);
 				}

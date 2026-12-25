@@ -21,6 +21,7 @@ class SearchService {
 	/** Candidates considered at all. */
 	private const MAX_CANDIDATES = 5000;
 	private const MAX_RECENT = 2000;
+	private const AROUND = 300;   // entries before and after the one a list is shown around (1.3.3.11)
 	private const MAX_SONGS = 100000;   // entries looked at to list albums or the songs of one album   // entries listed without a search term
 
 	public const TYPES = ['folder', 'names', 'unread', 'ocr', 'pinned', 'clip', 'pdf', 'office', 'text', 'code', 'media', 'image', 'video', 'audio', 'mail', 'other'];
@@ -288,6 +289,20 @@ class SearchService {
 			$sort = 'date';
 		}
 		$capped = false;
+		// a known entry as the cursor (1.3.3.11, Jo): the document open in the app, or the last one loaded. When the
+		// list, cut off after its first entries, does not reach it, it is the part around it instead ($around: so)
+		$near = max(0, (int)($p['near'] ?? 0));
+		$around = false;
+		$partOf = 0;   // the list's own number when only a part of it is given (then "total" is the part's)
+		$cut = function (array $sorted, int $max) use ($near, &$around, &$partOf): array {
+			$at = $near > 0 && isset($sorted[$near]) ? (int)array_search($near, array_keys($sorted), true) : 0;
+			$around = $at >= $max - self::AROUND;   // also near its end: the list goes on from there
+			if ($around) {
+				$partOf = $max;
+				return array_slice($sorted, $at - self::AROUND, 2 * self::AROUND, true);
+			}
+			return array_slice($sorted, 0, $max, true);
+		};
 		// music (1.1.0.73): "Artist" and "Album" list albums; an album opened like a folder shows its songs
 		$music = in_array('audio', $kindsAsked, true);
 		$albumKey = $music ? trim((string)($p['album'] ?? '')) : '';
@@ -347,17 +362,17 @@ class SearchService {
 			arsort($scores);
 			if (count($scores) > self::MAX_RECENT) {
 				$capped = true;
-				$scores = array_slice($scores, 0, self::MAX_RECENT, true);
+				$scores = $cut($scores, self::MAX_RECENT);
 			}
 			if ($sort === 'score') {
 				$sort = 'date';
 			}
 		} elseif ($asked && $this->adv === null && $words === [] && $patterns === [] && $phrases === []) {
 			// only the condition: its entries, newest first
-			$scores = $this->store->classIds($askTypes, $askSender, self::MAX_RECENT + 1);
+			$scores = $this->store->classIds($askTypes, $askSender, $near > 0 ? self::MAX_SONGS : self::MAX_RECENT + 1);
 			if (count($scores) > self::MAX_RECENT) {
 				$capped = true;
-				$scores = array_slice($scores, 0, self::MAX_RECENT, true);
+				$scores = $cut($scores, self::MAX_RECENT);
 			}
 			if ($sort === 'score') {
 				$sort = 'date';
@@ -414,9 +429,20 @@ class SearchService {
 			if (!$all && count($recent) > self::MAX_RECENT) {
 				$capped = true;
 				$recent = array_slice($recent, 0, self::MAX_RECENT, true);
+				$at = $near > 0 ? array_search($near, array_keys($recent), true) : 0;
+				if ($at === false || $at >= self::MAX_RECENT - self::AROUND) {   // beyond it, or near its end: the list goes on from there
+					$part = $this->store->docsAround($near, self::AROUND, $uid, (string)($p['type'] ?? ''), $sort,
+						(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
+						array_keys($this->pinned), (array)($p['ext'] ?? []), $this->access->areas($uid, (string)($p['folder'] ?? '')));
+					if ($part !== []) {
+						$recent = $part;
+						$around = true;
+						$partOf = self::MAX_RECENT;
+					}
+				}
 			}
 			// pinned entries come first – also those older than the newest 2 000 (1.1.0.27)
-			if ($this->pinFirst) {
+			if ($this->pinFirst && !$around) {
 				$type = (string)($p['type'] ?? '');
 				$recent += $this->store->recentDocs($uid, count($this->pinned), $type === '' ? 'pinned' : $type . ',pinned', $sort,
 					(string)($p['folder'] ?? ''), $this->day((string)($p['from'] ?? ''), false), $this->day((string)($p['to'] ?? ''), true),
@@ -509,7 +535,12 @@ class SearchService {
 		}
 		if (count($scores) > self::MAX_CANDIDATES && $albumKey === '' && !($albumList && $words === [] && $patterns === [] && $phrases === [])) {
 			$capped = true;
+			$one = $near > 0 && isset($scores[$near]) ? [$near => $scores[$near]] : [];
 			$scores = array_slice($scores, 0, self::MAX_CANDIDATES, true);
+			if ($one !== [] && !isset($scores[$near])) {
+				$scores += $one;   // a very common word: the open document belongs to the matches all the same
+				$around = true;
+			}
 		}
 
 		$pAll = $p;
@@ -836,7 +867,8 @@ class SearchService {
 
 		// more: the list was cut off – there are more than "total" (shown as "2 000+").
 		return ['total' => $total, 'more' => $capped, 'offset' => $offset, 'limit' => $limit, 'words' => $words, 'marks' => $marks,
-			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev];
+			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev,
+			'near' => $around ? $near : 0, 'partOf' => $partOf];
 	}
 
 	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */
@@ -1516,6 +1548,11 @@ class SearchService {
 		// filter "Pinned": pinned entries first (1.1.0.29), then folders, each in the chosen order
 		$pf = $this->pinFirst;
 		usort($hits, fn ($a, $b) => ($pf ? ($b['pinned'] <=> $a['pinned']) : 0) ?: (($b['type'] === 'folder') <=> ($a['type'] === 'folder')) ?: $cmp($a, $b));
+		if ($offset === 0 && str_starts_with((string)($p['at'] ?? ''), 'f:')) {
+			// the part around an entry, as in search() (1.3.3.11: not answered in an opened folder before)
+			$n = array_search((int)substr((string)$p['at'], 2), array_column($hits, 'fileId'), true);
+			$offset = $n === false ? 0 : max(0, $n - 20);
+		}
 		$page = array_slice($hits, $offset, $limit);
 		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
 			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page, $uid))];

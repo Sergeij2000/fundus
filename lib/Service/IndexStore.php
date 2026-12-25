@@ -763,9 +763,17 @@ class IndexStore {
 	 */
 	public function recentDocs(string $owner, int $limit, string $type = '', string $sort = 'date',
 		string $folder = '', ?int $from = null, ?int $to = null, bool $childrenOnly = false, array $pinnedIds = [], array $exts = [],
-		array $areas = []): array {
-		$own = $this->recentQuery(function (IQueryBuilder $qb) use ($owner, $folder, $childrenOnly): void {
-			$qb->where($qb->expr()->eq('owner', $qb->createNamedParameter($owner)));
+		array $areas = [], ?array $side = null): array {
+		$own = $this->recentQuery(function (IQueryBuilder $qb) use ($owner, $folder, $childrenOnly, $side): void {
+			$me = $qb->createNamedParameter($owner);
+			if ($side === null) {
+				$qb->where($qb->expr()->eq('owner', $me));
+			} else {
+				// the same, said as a range and in the order of the index (owner, mtime): with "=" MariaDB reads the index
+				// from its end, past all newer entries, instead of starting at the cursor (0.6 s against 0.002 s of 400 000)
+				$qb->where($qb->expr()->gte('owner', $me))->andWhere($qb->expr()->lte('owner', $me))
+					->orderBy('owner', $side['up'] ? 'ASC' : 'DESC');
+			}
 			// Folder and period already in the database: otherwise only the newest 2 000 entries of
 			// everything were looked at, and an older folder showed "no matches".
 			$folder = trim($folder, '/');
@@ -776,7 +784,7 @@ class IndexStore {
 					$qb->andWhere($qb->expr()->notLike('path', $qb->createNamedParameter('/' . $this->db->escapeLikeParameter($folder) . '/%/%')));
 				}
 			}
-		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts);
+		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts, $side);
 		if ($areas === [] || $childrenOnly) {
 			return $own;
 		}
@@ -796,7 +804,7 @@ class IndexStore {
 			}
 			$qb->where($qb->expr()->neq('owner', $qb->createNamedParameter($owner)))
 				->andWhere($qb->expr()->in('file_id', $qb->createFunction('(SELECT `fileid` FROM `*PREFIX*filecache` WHERE ' . implode(' OR ', $or) . ')')));
-		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts);
+		}, $limit, $type, $sort, $from, $to, $pinnedIds, $exts, $side);
 		if ($shared === []) {
 			return $own;
 		}
@@ -808,6 +816,36 @@ class IndexStore {
 			return $asc ? $c : -$c;
 		});
 		return array_slice($all, 0, $limit, true);
+	}
+
+	/**
+	 * The entries around one of them, in the order and with the filter of recentDocs (1.3.3.11, Jo: the open document
+	 * is known – the database gives what stands before and after it, nothing is searched for): it and up to $half - 1
+	 * after it, up to $half before it. Read from its own place, however far down the list that is.
+	 *
+	 * @return array<int,array> in list order; [] = the entry is not in this list
+	 */
+	public function docsAround(int $id, int $half, string $owner, string $type, string $sort, string $folder, ?int $from, ?int $to,
+		array $pinnedIds, array $exts, array $areas): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('mtime', 'name')->from('fundus_docs')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$row = $r->fetch();
+		$r->closeCursor();
+		if (!$row) {
+			return [];
+		}
+		$byName = str_starts_with($sort, 'name');
+		$asc = in_array($sort, ['date_asc', 'name'], true);
+		$val = $byName ? (string)$row['name'] : (int)$row['mtime'];
+		$way = fn (bool $up) => $byName ? ($up ? 'name' : 'name_desc') : ($up ? 'date_asc' : 'date');
+		$get = fn (bool $up, bool $self) => $this->recentDocs($owner, $half, $type, $way($up), $folder, $from, $to, false, $pinnedIds, $exts, $areas,
+			['val' => $val, 'id' => $id, 'up' => $up, 'self' => $self]);
+		$after = $get($asc, true);
+		if (!isset($after[$id])) {
+			return [];
+		}
+		return array_reverse($get(!$asc, false), true) + $after;
 	}
 
 	/**
@@ -831,7 +869,8 @@ class IndexStore {
 	}
 
 	/** recentDocs: one query – $scope sets whose files, the rest is the same for all. @return array<int,array> */
-	private function recentQuery(\Closure $scope, int $limit, string $type, string $sort, ?int $from, ?int $to, array $pinnedIds, array $exts): array {
+	private function recentQuery(\Closure $scope, int $limit, string $type, string $sort, ?int $from, ?int $to, array $pinnedIds, array $exts,
+		?array $side = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'owner', 'path', 'name', 'mimetype', 'size', 'mtime', 'title', 'tags', 'status', 'kind', 'thumb', 'note')
 			->from('fundus_docs');
@@ -921,9 +960,23 @@ class IndexStore {
 			$qb->andWhere($qb->expr()->neq('mimetype', $qb->createNamedParameter('httpd/unix-directory')));
 		}
 		$qb
-			->orderBy(str_starts_with($sort, 'name') ? 'name' : 'mtime',
+			->addOrderBy(str_starts_with($sort, 'name') ? 'name' : 'mtime',
 				in_array($sort, ['date_asc', 'name'], true) ? 'ASC' : 'DESC')
+			// entries of the same moment or name: always in the same order, so parts of the list fit together
+			->addOrderBy('file_id', in_array($sort, ['date_asc', 'name'], true) ? 'ASC' : 'DESC')
 			->setMaxResults($limit);
+		if ($side !== null) {
+			// only one side of an entry (docsAround); entries of the same moment or name: by their number
+			$col = str_starts_with($sort, 'name') ? 'name' : 'mtime';
+			$v = $qb->createNamedParameter($side['val'], $col === 'name' ? IQueryBuilder::PARAM_STR : IQueryBuilder::PARAM_INT);
+			$n = $qb->createNamedParameter($side['id'], IQueryBuilder::PARAM_INT);
+			$x = $qb->expr();
+			$qb->andWhere($side['up'] ? $x->gte($col, $v) : $x->lte($col, $v))
+				->andWhere($x->orX(
+					$x->neq($col, $v),
+					$side['up'] ? ($side['self'] ? $x->gte('file_id', $n) : $x->gt('file_id', $n)) : ($side['self'] ? $x->lte('file_id', $n) : $x->lt('file_id', $n))
+				));
+		}
 		$r = $qb->executeQuery();
 		$out = [];
 		while ($row = $r->fetch()) {

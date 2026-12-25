@@ -752,6 +752,9 @@
 	}
 	/** "3 of 17": in a list of nothing else the place in the whole list, else among those loaded ("17+": more to come). */
 	function imgCount(list, i) {
+		if (st.partOf) {
+			return '';   // the part around an entry of a very long list: its place in the whole is not known (1.3.3.11)
+		}
 		if (list.length === st.hitList.length) {
 			return tr('{n} of {all}', { n: fmtN(st.base + i + 1), all: fmtN(st.total) + (st.more ? '+' : '') });
 		}
@@ -803,22 +806,18 @@
 			return;
 		}
 		const ask = st.shownKey + '|' + st.total + '|' + h.path;
-		if (!h.fileId || (!partLeft(1) && !partLeft(-1)) || listFollow.none === ask || listFollow.run === ask) {
+		if (!h.fileId || (!partLeft(1) && !partLeft(-1) && !st.more) || listFollow.none === ask || listFollow.run === ask) {
 			return;   // all loaded, or asked already: not in this list
 		}
 		listFollow.run = ask;
 		const seq = st.seq;
 		try {
-			const qs = new URLSearchParams(st.lastQs);
-			qs.set('offset', '0');
-			qs.set('limit', '21');   // the answer starts at most 20 entries before it
-			qs.set('at', entryKey(h));
-			const d = await api('/api/search?' + qs.toString());
-			const i = (d.hits || []).findIndex((x) => entryIs(x, h));
+			const d = await listAround(h);
+			const i = d.hits.findIndex((x) => entryIs(x, h));
 			if (i < 0) {
 				listFollow.none = ask;
 			} else if (seq === st.seq && viewer.hit === h && listInView()) {
-				await winAt(d.offset + i, 8);
+				await winAt(d.offset + i, 8, d.near || 0);
 				if (viewer.hit === h && entryList(true).some((x) => entryIs(x, h))) {
 					markLast(h.path);
 				}

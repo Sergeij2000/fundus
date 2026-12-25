@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.11 — 2026-12-25
+### Changed
+- Long lists no longer end after the first 2,000 entries: the list, and turning pages in the viewer, go on from the last entry shown.
+### Fixed
+- Two columns: a click or tap inside the document did not scroll the list to its card when the document lay beyond the first 2,000 entries, or in an opened folder.
+- The × in the search field clears it at the first click, also while earlier searches are listed.
+
 ## 1.3.3.10 — 2026-12-25
 ### Added
 - Two columns: after a new search the document on the right stays open. A click or tap inside it now scrolls the list to its card, if the new list of matches contains it, even far down.

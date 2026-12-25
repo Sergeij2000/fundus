@@ -264,7 +264,8 @@
 		// passed on (an entry of the list behind)
 		let swallow = 0;
 		document.addEventListener('pointerdown', (e) => {
-			if (open && !box.hidden && e.target !== o.input && !box.contains(e.target)) {   // shown, not merely open
+			if (open && !box.hidden && e.target !== o.input && !box.contains(e.target)   // shown, not merely open
+				&& !(o.mount.contains(e.target) && e.target.closest('button'))) {   // the field's own × works at the first click (1.3.3.11)
 				close();
 				if (document.activeElement === o.input) {
 					o.input.blur();
