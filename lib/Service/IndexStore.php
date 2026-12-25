@@ -674,6 +674,25 @@ class IndexStore {
 	}
 
 	/**
+	 * When these entries were changed – nothing else is read, so also many of them are quick (1.3.3.16).
+	 * @return array<int,int>
+	 */
+	public function mtimesOf(array $fileIds): array {
+		$out = [];
+		foreach (array_chunk($fileIds, self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'mtime')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while ($row = $r->fetch()) {
+				$out[(int)$row['file_id']] = (int)$row['mtime'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/**
 	 * All entries that are program files (CodeTypes): file id and owner – for reading them anew once.
 	 *
 	 * @return array<int,array{file_id:int,owner:string}>

@@ -257,7 +257,8 @@ class SearchService {
 		}
 	}
 
-	private function run(string $uid, array $p): array {
+	private function run(string $uid, array $p, bool $useOrder = true): array {
+		$asGiven = $p;
 		$this->mailDel = null;
 		$this->privacyFor($uid);
 		$this->timing = [];
@@ -311,6 +312,10 @@ class SearchService {
 		$afield = $music ? (string)($p['afield'] ?? '') : '';
 		$albumList = $albumKey === '' && in_array($afield, ['artist', 'album'], true);
 
+		// More of a list asked for before: its order is remembered, only the part wanted is looked at (orderTake)
+		$ordKey = !$albumList && $albumKey === '' && $afield === '' && empty($p['children']) ? $this->orderKey($uid, $p, $sort) : '';
+		$ord = $ordKey !== '' && $useOrder ? $this->orderTake($ordKey, $p, $limit) : null;
+
 		// Text in quotes is a phrase: these words, in this order, next to each other.
 		$phrases = [];
 		$rest = preg_replace_callback('/["„“”«»]([^"„“”«»]*)["„“”«»]?/u', function ($m) use (&$phrases) {
@@ -356,7 +361,9 @@ class SearchService {
 				$inBinder = [];
 			}
 		}
-		if ($inBinder !== null && $this->adv === null && $words === [] && $patterns === [] && $phrases === [] && !$asked) {
+		if ($ord !== null) {
+			$scores = $ord['scores'];
+		} elseif ($inBinder !== null && $this->adv === null && $words === [] && $patterns === [] && $phrases === [] && !$asked) {
 			// only the binder: its entries, newest first
 			foreach ($this->store->docs(array_keys($inBinder)) as $id => $row) {
 				$scores[(int)$id] = (int)$row['mtime'];
@@ -460,7 +467,7 @@ class SearchService {
 
 		// a type named among the words (1.2.6.37, Jo: "Rechnung Apple"): the entries of that type holding the
 		// other words count too, even without the type's word in them ("Invoice" for "Rechnung")
-		if ($typeWords !== [] && $sort === 'score' && $patterns === [] && $phrases === []) {
+		if ($ord === null && $typeWords !== [] && $sort === 'score' && $patterns === [] && $phrases === []) {
 			$named = array_merge(...array_values($typeWords));
 			$restWords = $this->tokenizer->words(implode(' ', array_diff(array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), $plain), $named)));
 			if ($restWords !== []) {
@@ -497,12 +504,12 @@ class SearchService {
 		$this->timing['n_cand'] = count($scores);
 		// "Best match" learns from the user's habits (1.1.9.3, Jo): what is opened often, and what was
 		// opened after these words, moves up – at most twice its score, among the hits only
-		if ($sort === 'score' && count($words) >= 2 && $scores !== [] && $this->adv === null) {
+		if ($ord === null && $sort === 'score' && count($words) >= 2 && $scores !== [] && $this->adv === null) {
 			// words close to each other in the text rank higher (1.2.6.4, Jo: "fundus todo" first)
 			$scores = $this->closeFirst($scores, $words);
 			$this->lap('near');
 		}
-		if ($sort === 'score' && $words !== [] && $scores !== []) {
+		if ($ord === null && $sort === 'score' && $words !== [] && $scores !== []) {
 			try {
 				foreach (\OCP\Server::get(LearnService::class)->factors($uid, (string)($p['q'] ?? '')) as $id => $fac) {
 					if (isset($scores[$id])) {
@@ -536,6 +543,17 @@ class SearchService {
 			// other people's files the user cannot see would push the user's own hits out (1.1.1.123)
 			$scores = $this->visibleOnly($uid, $scores);
 		}
+		if (count($scores) > self::MAX_CANDIDATES && in_array($sort, ['date', 'date_asc'], true) && count($words) + count($patterns) === 1
+			&& $phrases === [] && $this->adv === null && $afield === '' && $albumKey === '') {
+			// a very common word, by date (1.3.3.16): the newest 5 000, not the 5 000 that match best – those were spread over
+			// all the years, so the list by date had gaps nobody could see. And it goes on past them, as a list without a word
+			// does. Several words keep the old way: "words close together first" orders the whole set, not a part of it.
+			$when = $this->store->mtimesOf(array_keys($scores));
+			$dir = $sort === 'date' ? -1 : 1;
+			uksort($scores, fn ($a, $b) => $dir * ((($when[$a] ?? 0) <=> ($when[$b] ?? 0)) ?: ($a <=> $b)));
+			$capped = true;
+			$scores = $cut($scores, self::MAX_CANDIDATES);
+		}
 		if (count($scores) > self::MAX_CANDIDATES && $albumKey === '' && !($albumList && $words === [] && $patterns === [] && $phrases === [])) {
 			$capped = true;
 			$one = $near > 0 && isset($scores[$near]) ? [$near => $scores[$near]] : [];
@@ -549,7 +567,7 @@ class SearchService {
 		$pAll = $p;
 		$pAll['type'] = '';
 		// Counts per kind only for real searches (an empty search lists only the newest entries of one kind).
-		$counting = $words !== [] || $patterns !== [] || $phrases !== [] || $this->adv !== null;
+		$counting = $ord === null && ($words !== [] || $patterns !== [] || $phrases !== [] || $this->adv !== null);
 		$typeCounts = [];
 		$docs = $this->store->docs(array_keys($scores));
 		if ($this->adv !== null) {
@@ -681,7 +699,10 @@ class SearchService {
 		$this->lap('check');
 		$this->timing['n_hits'] = count($hits);
 		$this->timing['n_shared'] = $foreignChecked;
-		match ($sort) {
+		if ($ord !== null) {
+			$pos = $ord['pos'];
+			usort($hits, fn ($a, $b) => $pos[$a['fileId']] <=> $pos[$b['fileId']]);
+		} else match ($sort) {
 			'date' => usort($hits, fn ($a, $b) => $b['mtime'] <=> $a['mtime']),
 			'date_asc' => usort($hits, fn ($a, $b) => $a['mtime'] <=> $b['mtime']),
 			'name' => usort($hits, fn ($a, $b) => strnatcasecmp($a['name'], $b['name'])),
@@ -697,7 +718,7 @@ class SearchService {
 		// notes that only mention "fundus to do" in their text), then close in the text, then the rest – each
 		// part in the chosen order. "Best match": its closeness bonus orders the text, only the name/title
 		// part is split off here.
-		if (count($words) >= 2 && $this->adv === null && count($hits) > 1) {
+		if ($ord === null && count($words) >= 2 && $this->adv === null && count($hits) > 1) {
 			$near = $this->nearSet(array_map(fn ($h) => (int)$h['fileId'], $hits), $words, $sort === 'score');
 			if ($near !== []) {
 				$parts = [2 => [], 1 => [], 0 => []];
@@ -710,7 +731,7 @@ class SearchService {
 		}
 		// Filter "Pinned": pinned entries at the top of the list (1.1.0.27/29), among themselves in the
 		// chosen order too (usort and the filters keep the order: a stable split)
-		if ($this->pinFirst) {
+		if ($ord === null && $this->pinFirst) {
 			$hits = array_merge(
 				array_values(array_filter($hits, fn ($h) => $h['pinned'])),
 				array_values(array_filter($hits, fn ($h) => !$h['pinned']))
@@ -726,7 +747,7 @@ class SearchService {
 				// all its songs and which are favourites (1.1.1.56): the app and page count the star from them
 				'ids' => array_values(array_map(fn ($h) => (int)$h['fileId'], $hits)),
 				'pins' => array_values(array_map(fn ($h) => (int)$h['fileId'], array_filter($hits, fn ($h) => !empty($h['pinned']))))];
-		} else {
+		} elseif ($ord === null) {
 			// music: the words in one of its tags only ("Title", "Artist", "Album" with "Music & audio")
 			if ($afield !== '') {
 				$hits = $this->audioFieldFilter($hits, $afield, $words, $patterns, $phrases);
@@ -755,8 +776,17 @@ class SearchService {
 		// without Fundus being told) leaves the index here and the next one moves up.
 		$this->lap('sort');
 		$total = count($hits);
-		// the place in it: a number, or a known entry as the cursor
-		[$offset, $limit, $cursor] = self::place($p, $hits, $offset, $limit);
+		if ($ord !== null) {
+			$first = $ord['offset'];
+			[$offset, $limit, $cursor] = [0, $ord['limit'], true];
+		} else {
+			$first = 0;
+			if ($ordKey !== '') {
+				$this->orderKeep($ordKey, $hits, ['total' => $total, 'capped' => $capped, 'partOf' => $partOf, 'atEnd' => $atEnd, 'around' => $around]);
+			}
+			// the place in it: a number, or a known entry as the cursor
+			[$offset, $limit, $cursor] = self::place($p, $hits, $offset, $limit);
+		}
 		$page = [];
 		$i = $offset;
 		$home = null;
@@ -777,6 +807,18 @@ class SearchService {
 			}
 			$page[] = $h;
 		}
+		if ($ord !== null) {
+			if ($page === [] && $ord['more'] && $limit > 0) {
+				return $this->run($uid, $asGiven, false);   // all of that part is gone by now: worked out anew
+			}
+			$total = $ord['total'];
+			$offset = $first;
+			$capped = $ord['capped'];
+			$partOf = $ord['partOf'];
+			$atEnd = $ord['atEnd'];
+			$around = $ord['around'];
+		}
+		$rest = $i < count($hits) || ($ord !== null && $ord['more']) || ($capped && !($around && $partOf > 0 && $atEnd));
 		$this->lap('page');
 		$page = $this->dressDocs($page, $uid);
 		$contents = $this->store->contents(array_column($page, 'fileId'));
@@ -864,7 +906,7 @@ class SearchService {
 			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev,
 			'near' => $around ? $near : 0, 'partOf' => $partOf, 'cursor' => $cursor,
 			// anything after this part? A cut off list goes on past its end, but for the end of a part around an entry
-			'rest' => $i < count($hits) || ($capped && !($around && $partOf > 0 && $atEnd))];
+			'rest' => $rest];
 	}
 
 	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */
@@ -1548,6 +1590,83 @@ class SearchService {
 		$page = array_slice($hits, $offset, $limit);
 		return ['total' => count($hits), 'more' => false, 'offset' => $offset, 'limit' => $limit, 'words' => [], 'marks' => [],
 			'typeCounts' => null, 'hits' => $this->ocrMark($this->dressDocs($page, $uid)), 'cursor' => $cursor, 'rest' => $offset + $limit < count($hits)];
+	}
+
+	/*
+	 * The order of a list, remembered for its next parts (1.3.3.16). Every 30 entries more, the server looked through all
+	 * 2 000 entries again: read them, checked each (exclusions, private area, shares), sorted – on Jo's server 1.5 to 3.5 s
+	 * for each part (his video of 25.12.2026). Now the first answer keeps the entries' numbers in their order, and a
+	 * following part reads and checks only its own.
+	 *
+	 * What must stay so:
+	 *  - Only the ORDER is kept, never what an entry holds: name, favourite, read or not, the private area, shares and
+	 *    exclusions are looked up anew for every part. An entry hidden or deleted meanwhile does not come back this way.
+	 *  - A new list (no cursor in the question) is always worked out anew; the app asks so whenever something changed.
+	 *  - The cursor not in the kept order, or too near its end while the list goes on: worked out anew, as without it.
+	 *  - No cache on the server, or it is lost: everything works as before, only slower.
+	 *  - Music lists by title, artist and album are left out: their order needs the songs' tags.
+	 */
+	private const ORDER_KEEP = 300;   // seconds
+
+	private function orderCache(): ?\OCP\ICache {
+		try {
+			$f = \OCP\Server::get(\OCP\ICacheFactory::class);
+			return $f->isAvailable() ? $f->createDistributed('fundus-order') : null;
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	private function orderKey(string $uid, array $p, string $sort): string {
+		foreach (['offset', 'limit', 'at', 'after', 'before', 'near', 'lead'] as $k) {
+			unset($p[$k]);
+		}
+		ksort($p);
+		// locked or not, and which are favourites where they decide the order: another list
+		$pins = $this->pinFirst || str_contains((string)($p['type'] ?? ''), 'pinned') || ($p['fav'] ?? '') !== '' ? array_keys($this->pinned) : [];
+		return md5(json_encode([$uid, $p, $sort, $this->adv, $this->privHide === null, $pins, $this->pinFirst, 1]) ?: '');
+	}
+
+	private function orderKeep(string $key, array $hits, array $about): void {
+		if (count($hits) <= 30) {
+			return;   // all there already
+		}
+		$this->orderCache()?->set($key, json_encode($about + ['ids' => array_map(fn ($h) => (int)$h['fileId'], $hits)]), self::ORDER_KEEP);
+	}
+
+	/** The part asked for out of the order kept: its entries, and where they stand. null: to be worked out. */
+	private function orderTake(string $key, array $p, int $limit): ?array {
+		$how = null;
+		foreach (['after', 'before', 'at'] as $h) {
+			if (str_starts_with((string)($p[$h] ?? ''), 'f:')) {
+				$how = $h;
+				break;
+			}
+		}
+		$raw = $how !== null ? $this->orderCache()?->get($key) : null;
+		$o = is_string($raw) ? json_decode($raw, true) : null;
+		if (!is_array($o) || !is_array($o['ids'] ?? null)) {
+			return null;
+		}
+		$n = array_search((int)substr((string)$p[$how], 2), $o['ids'], true);
+		if ($n === false) {
+			return null;
+		}
+		$all = count($o['ids']);
+		$from = match ($how) {
+			'after' => $n + 1,
+			'before' => max(0, $n - $limit),
+			'at' => max(0, $n - max(0, min(100, (int)($p['lead'] ?? 20)))),
+		};
+		$size = $how === 'before' ? $n - $from : $limit;
+		// the list goes on past what is kept here: near that end (or start) the part around the entry is asked for
+		if (($o['capped'] && !($o['partOf'] > 0 && $o['atEnd']) && $from + $size >= $all) || ($o['partOf'] > 0 && $from === 0)) {
+			return null;
+		}
+		$ids = array_slice($o['ids'], $from, $size + ($how === 'before' ? 0 : 10));   // some more, should one be gone
+		$pos = array_flip($ids);
+		return ['scores' => array_fill_keys($ids, 1), 'pos' => $pos, 'offset' => $from, 'limit' => $size, 'more' => $from + count($ids) < $all,
+			'total' => (int)$o['total'], 'capped' => (bool)$o['capped'], 'partOf' => (int)$o['partOf'], 'atEnd' => (bool)$o['atEnd'], 'around' => (bool)$o['around']];
 	}
 
 	/**

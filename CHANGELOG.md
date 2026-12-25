@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.16 — 2026-12-25
+- Scrolling on in a long list asks far less of the server: the order of the list is remembered for a few minutes, and every following part reads only its own entries
+- A very common word sorted by date now lists the newest matches without gaps and goes on past 5,000 matches
+
 ## 1.3.3.15 — 2026-12-25
 - Two columns: music goes on in the list it was started from, also when the list beside it shows something else; the arrow keys and the page arrows in the player turn through the music's list
 - Music started in the middle of a long list goes on to the end of the list, and repeat starts again with its real first title

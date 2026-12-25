@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.15';
+	const VERSION = '1.3.3.16';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1250,6 +1250,7 @@
 			return false;
 		}
 		st.seq++;   // a part of the old window still on its way is not wanted any more
+		d.typeCounts = d.typeCounts || st.counts;   // a part of the same list: its numbers per kind are still those
 		showResults(d, false);
 		scrollRow(rowOf(h), dy);
 		return true;
