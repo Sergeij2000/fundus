@@ -1596,7 +1596,7 @@
 						img.addEventListener('error', () => {
 							if (doc.video) {
 								img.addEventListener('error', none, { once: true });
-								img.src = gen('/apps/fundus/api/still/') + doc.id;   // Fundus' own picture of a video (1.3.2.6)
+								img.src = gen('/apps/fundus/api/still/') + doc.id + '?s=2';   // Fundus' own picture of a video (1.3.2.6)
 							} else {
 								none();
 							}

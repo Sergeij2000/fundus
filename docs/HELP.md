@@ -106,9 +106,11 @@ This is how you do it:
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-ocr-on-dark.webp"><img src="../img/help/en-setup-ocr-on-light.webp" alt="Text recognition is switched on" width="65%"></picture>
 
+> **Never done anything like this?** The [quick start](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.md#ocr) on the internet explains every single step, also how to connect to the server. A test scan to try it out is included.
+
 > **Not Debian or Ubuntu?** The first part of the command (`apt …`) is made for these systems. On others, install the programs it names with the package manager of your system and then run everything after the first `&&`.
 
-> **A rented Nextcloud?** Without access to the server this step is not possible. Everything else in Fundus works all the same.
+> **A rented Nextcloud?** For this step you must be able to sign in to the computer itself that Nextcloud runs on. With a rented Nextcloud this is usually not possible. Everything else in Fundus works all the same.
 
 <a id="fh-setup-allow"></a>
 
@@ -336,7 +338,7 @@ At the very bottom of the filter there are two buttons:
 
 Three examples are already there: “Good Morning” shows the mails of the last 24 hours, “Mucke” only music, and “Favorite Clips” your favorite clips.
 
-> **Important:** At first, Reset hides e-mails and recognised scans. Above the list it then says “without E-mail” and “without OCR”. If you don’t want that, tap **All** in the filter and then **Save as default**. “All” is about the kinds; switch a period off with its ×.
+> **Good to know:** Without a default of your own, **Reset** shows everything again: all kinds, newest first. If you always want to hide e-mails, for example, switch them off in the filter and then tap **Save as default**.
 
 > **Faster:** A long press on the filter button resets the filter at once. Your search word stays.
 
@@ -402,7 +404,7 @@ If you searched before, the PDF opens right at the first match. The arrows next 
 
 ### Notes and clips
 
-A tap on the pen <img src="icons/edit.svg" alt="edit" width="18" align="center"> opens the note for writing. The pen turns into a tick <img src="icons/check.svg" alt="check" width="18" align="center">, which saves and ends the editing. On a computer, ⌘S or Ctrl+S saves too.
+A tap on the pen <img src="icons/edit.svg" alt="edit" width="18" align="center"> opens the note for writing. The pen turns into a tick <img src="icons/check.svg" alt="check" width="18" align="center">, which saves and ends the editing. You write in [MiniMark](#fh-minimark). On a computer, ⌘S or Ctrl+S saves too.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-note-edit-dark.webp"><img src="../img/help/en-note-edit-light.webp" alt="Editing a note" width="65%"></picture>
 
@@ -517,6 +519,27 @@ Choose **Document**, then **Choose files …** You can name the right filing bin
 > **Quicker on a computer:** drag files, pictures, a link or marked text onto the Fundus window. The right kind is then already chosen.
 
 New things can be found after a few seconds.
+
+<a id="fh-minimark"></a>
+
+### MiniMark, the editor in Fundus
+
+Fundus comes with **MiniMark** for writing. There is nothing to install. When collecting, it does these jobs:
+
+| Kind | What MiniMark does |
+|---|---|
+| Note | You write as in a word processor: headings, lists, checklists, tables, links and pictures. |
+| Document with **Convert into a clip** | Word, PDF and web page files become a text you can still change before you collect it. |
+| Photos | You can write something below the pictures right away. |
+
+Saved notes and clips open in MiniMark too, for reading and writing. They are ordinary Markdown files (`.md`) that many other programs can read.
+
+**MiniMark is there without Fundus too**, free and without signing in:
+
+- **In the browser:** open [minimark.jofabry.de](https://minimark.jofabry.de) and start writing. In Chrome and Edge you can install it as an app with the icon in the address bar; it then works without the internet too.
+- **As a program for Mac, Windows and Linux:** on the same page, click the gear, then **Downloads …** It opens notes with a double click.
+
+There MiniMark can do more than in Fundus, for example work with several tabs, translate and use an AI assistant.
 
 <a id="fh-plus"></a>
 

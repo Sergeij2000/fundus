@@ -75,7 +75,7 @@
 </table>
 <div class="fx-keep">
 <p>Der App-Store darf keine Programme auf dem Server installieren. Darum zeigt Fundus dir auf derselben Verwaltungsseite unter <b>Erfassen</b> einen fertigen Befehl:</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="242" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-dark.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="242" loading="lazy"></figure>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-light.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="219" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-dark.webp" alt="Der Befehl auf der Verwaltungsseite, hier für eine normale Installation" width="494" height="219" loading="lazy"></figure>
 </div>
 <p>Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfade selbst ein. Dein Befehl sieht deshalb wahrscheinlich anders aus als im Bild.</p>
 <div class="fx-keep">
@@ -83,7 +83,7 @@
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="494" height="78" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-snap-dark.webp" alt="Der Befehl für Nextcloud als Snap" width="494" height="78" loading="lazy"></figure>
 </div>
 <div class="fx-keep">
-<p><b>Nextcloud in Docker, auch All-in-One (AiO):</b></p>
+<p><b>Nextcloud in Docker, auch All-in-One (AIO):</b></p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="494" height="107" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-docker-dark.webp" alt="Der Befehl für Nextcloud in Docker" width="494" height="107" loading="lazy"></figure>
 </div>
 <p class="fx-tip"><b>Wichtig:</b> Kopiere den Befehl immer von deiner eigenen Verwaltungsseite, nicht aus dieser Hilfe. Nur dort stimmen die Pfade.</p>
@@ -91,15 +91,16 @@
 <p>So gehst du vor:</p>
 <ol>
 <li>Auf <b>Kopieren</b> klicken.</li>
-<li>Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AiO auf dem Server selbst, nicht im Container.</li>
+<li>Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AIO auf dem Server selbst, nicht im Container.</li>
 <li>Warten, bis „Nextcloud knows the service now“ erscheint. Das dauert ein paar Minuten.</li>
 <li>Die Verwaltungsseite neu laden und <b>OCR-Erkennung für alle Nutzer</b> einschalten.</li>
 <li>Die <b>Sprachen</b> ankreuzen, die in deinen Dokumenten vorkommen.</li>
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="494" height="211" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-ocr-on-dark.webp" alt="Die Texterkennung ist eingeschaltet" width="494" height="211" loading="lazy"></figure>
 </div>
+<p class="fx-tip"><b>So etwas noch nie gemacht?</b> Der <a href="https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.de.md#ocr" target="_blank" rel="noopener noreferrer">Schnellstart</a> im Internet erklärt jeden Handgriff, auch wie du dich mit dem Server verbindest. Ein Testscan zum Ausprobieren ist dabei.</p>
 <p class="fx-tip"><b>Kein Debian oder Ubuntu?</b> Der erste Teil des Befehls (<code>apt …</code>) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten <code>&amp;&amp;</code> aus.</p>
-<p class="fx-tip"><b>Gemietete Nextcloud?</b> Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.</p>
+<p class="fx-tip"><b>Gemietete Nextcloud?</b> Für diesen Schritt musst du dich an dem Rechner selbst anmelden können, auf dem Nextcloud läuft. Bei einer gemieteten Nextcloud geht das meist nicht. Alles andere in Fundus funktioniert trotzdem.</p>
 <div class="fx-keep">
 <h3 id="fh-setup-allow">Schritt 5: E-Mail und Internetdienste erlauben</h3>
 <p>Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf, bis du es erlaubst.</p>
@@ -115,7 +116,7 @@
 <div class="fx-keep">
 <h3 id="fh-setup-filing">Schritt 6: Die eigenen Ablageordner anlegen</h3>
 <p>Ab hier richtet jeder Benutzer für sich ein. Sobald Fundus alle Dateien eingelesen hat und es noch keine Ablageordner gibt, erinnert ein Hinweis über der Trefferliste daran:</p>
-<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-offer-light.webp" alt="Der Hinweis auf die Vorschläge" width="380" height="168" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-offer-dark.webp" alt="Der Hinweis auf die Vorschläge" width="380" height="168" loading="lazy"></figure>
+<figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-offer-light.webp" alt="Der Hinweis auf die Vorschläge" width="380" height="173" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-offer-dark.webp" alt="Der Hinweis auf die Vorschläge" width="380" height="173" loading="lazy"></figure>
 </div>
 <ul>
 <li><b>Vorschläge ansehen …</b> öffnet die persönlichen Einstellungen gleich mit den Vorschlägen. Angelegt wird erst etwas, wenn du sie übernimmst.</li>
@@ -295,7 +296,7 @@
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-filter-save-light.webp" alt="Filter speichern" width="342" height="140" loading="lazy"><img class="fx-shot-dark" src="help-img/de-filter-save-dark.webp" alt="Filter speichern" width="342" height="140" loading="lazy"></figure>
 </div>
 <p>Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.</p>
-<p class="fx-tip"><b>Wichtig:</b> Zurücksetzen blendet anfangs E-Mails und erkannte Scans aus. Über der Liste steht dann „ohne E-Mail“ und „ohne OCR“. Möchtest du das nicht, tippe im Filter auf <b>Alle</b> und dann auf <b>Als Standard speichern</b>. „Alle“ gilt für die Arten; einen Zeitraum schaltest du mit seinem × ab.</p>
+<p class="fx-tip"><b>Gut zu wissen:</b> Ohne eigenen Standard zeigt <b>Zurücksetzen</b> wieder alles: alle Arten, das Neueste zuerst. Möchtest du zum Beispiel E-Mails immer ausblenden, schalte sie im Filter ab und tippe dann auf <b>Als Standard speichern</b>.</p>
 <p class="fx-tip"><b>Schneller:</b> Ein langer Druck auf den Filter-Knopf setzt den Filter sofort zurück. Dein Suchwort bleibt.</p>
 <div class="fx-keep">
 <h2 id="fh-list">Mit der Liste arbeiten</h2>
@@ -351,7 +352,7 @@
 </ul>
 <div class="fx-keep">
 <h3>Notizen und Clips</h3>
-<p>Ein Tipp auf den Stift <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.</p>
+<p>Ein Tipp auf den Stift <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></span> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>, er sichert und beendet das Bearbeiten. Geschrieben wird in <a href="#fh-minimark">MiniMark</a>. Am Computer sichert auch ⌘S bzw. Strg+S.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-note-edit-light.webp" alt="Eine Notiz bearbeiten" width="494" height="332" loading="lazy"><img class="fx-shot-dark" src="help-img/de-note-edit-dark.webp" alt="Eine Notiz bearbeiten" width="494" height="332" loading="lazy"></figure>
 </div>
 <p>Vergisst du das Sichern, fragt Fundus nach, bevor etwas verloren geht.</p>
@@ -452,6 +453,25 @@
 </div>
 <p class="fx-tip"><b>Am Computer geht es schneller:</b> Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.</p>
 <p>Neues findest du nach wenigen Sekunden in der Suche.</p>
+<div class="fx-keep">
+<h3 id="fh-minimark">MiniMark, der Editor in Fundus</h3>
+<p>Zum Schreiben bringt Fundus <b>MiniMark</b> mit. Du musst nichts installieren. Beim Erfassen übernimmt es diese Aufgaben:</p>
+</div>
+<table>
+<tr><th>Art</th><th>Was MiniMark macht</th></tr>
+<tr><td>Notiz</td><td>Du schreibst wie in einer Textverarbeitung: Überschriften, Listen, Checklisten, Tabellen, Links und Bilder.</td></tr>
+<tr><td>Dokument mit <b>In Clip umwandeln</b></td><td>Aus Word-, PDF- und Webseiten-Dateien wird ein Text, den du vor dem Erfassen noch ändern kannst.</td></tr>
+<tr><td>Fotos</td><td>Unter die Bilder kannst du gleich etwas schreiben.</td></tr>
+</table>
+<p>Auch gespeicherte Notizen und Clips liest und bearbeitest du in MiniMark. Sie sind ganz normale Markdown-Dateien (<code>.md</code>), die viele andere Programme lesen können.</p>
+<div class="fx-keep">
+<p><b>MiniMark gibt es auch ohne Fundus</b>, kostenlos und ohne Anmeldung:</p>
+<ul>
+<li><b>Im Browser:</b> <a href="https://minimark.jofabry.de" target="_blank" rel="noopener noreferrer">minimark.jofabry.de</a> öffnen und losschreiben. In Chrome und Edge lässt es sich über das Symbol in der Adressleiste als App installieren und läuft dann auch ohne Internet.</li>
+<li><b>Als Programm für Mac, Windows und Linux:</b> auf derselben Seite auf das Zahnrad, dann auf <b>Downloads …</b> Es öffnet Notizen per Doppelklick.</li>
+</ul>
+</div>
+<p>Dort kann MiniMark mehr als in Fundus, zum Beispiel mit mehreren Tabs arbeiten, übersetzen und einen KI-Assistenten nutzen.</p>
 <div class="fx-keep">
 <h2 id="fh-plus">Webseiten mit Fundus+ erfassen</h2>
 <p>Mit Fundus+ sicherst du die Seite, die du gerade liest, mit einem Klick. Das klappt auch bei Artikeln, für die du angemeldet bist. Einrichten kannst du es unter Zahnrad <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3c.4-1.7 3-1.7 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.7-.4-1.7-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></span> → Puzzleteil <span class="fx-hbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3a1 1 0 0 0 1-1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1"/></svg></span>:</p>

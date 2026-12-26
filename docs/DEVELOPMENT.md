@@ -593,7 +593,7 @@ Fundus has its own app page without the Nextcloud interface: `https://cloud.exam
 
 ## 4b. Capture (clips)
 
-- In the Fundus app "+" at the bottom right, on the Fundus page in Nextcloud the button "Collect".
+- "+" at the bottom right, in the app and on the Fundus page in Nextcloud (it shows the app).
 - Each clip is its own Markdown file with a header (title, source, date, tags), in a folder of your
   choice: a name without "/" lies in `/Fundus`, "/Work/Clips" exactly there. Pictures of saved pages
   are embedded in the clip, reduced in size (no picture files next to it; up to 1.0.2.23 originals were
@@ -606,7 +606,7 @@ Fundus has its own app page without the Nextcloud interface: `https://cloud.exam
   the server fetches them.
 - Filter "Not read" (app and Fundus page): files whose content Fundus could not read, with the reason
   in the row (e.g. "too large to read", "encrypted", "error: …").
-- Bookmark button (computer, any browser): account menu of the app or button at the bottom of the Fundus page → drag
+- Bookmark button (computer, any browser): gear → puzzle piece ("Manage “Fundus+”") → drag
   "Fundus+" into the bookmarks bar. Allow pop-ups for the page being read if the browser asks.
 - Android (since 1.0.2.55): install the Fundus app in Chrome on the home screen (menu → "Install app"
   or "Add to Home screen"). Then "Fundus" is in the share menu of every app; sharing a page opens the
@@ -650,9 +650,10 @@ Keep them: `sudo nextcloud.occ app:remove fundus --keep-data`.
 pins and exclusions are back. If the note "fully indexed once" is missing, Fundus puts all files into
 the queue once and checks them – that takes a while but destroys nothing.
 
-**From scratch** (without old data): after removing, delete the tables `oc_fundus_*` by hand and
-remove Fundus' rows in `oc_migrations` (`app = 'fundus'`) – otherwise Nextcloud does not create the
-tables again on the next enable. Not recommended on the real server.
+**From scratch** (without old data, since 1.3.4.0): `bash fundus_installer_vX_Y_Z_B.sh --remove-all` removes the app, its
+tables and every other entry in Nextcloud's database, its stored data and the OCR service; the users' files stay. The
+database part is the small app `tools/remover`, called through occ (MySQL/MariaDB, PostgreSQL, SQLite; snap, Docker,
+regular). Test with real, fresh Nextclouds: `NC_CODE=/path/to/nextcloud bash tests/remove_all.sh INSTALLER.sh`.
 
 **Gentle test of the installation route:** disable and remove the app in Nextcloud, then run the
 installer. The files are copied as for a first installation, the existing tables are reused.

@@ -1237,7 +1237,11 @@ class ApiController extends Controller {
 			return $r;
 		}
 		$r = new Http\DataDisplayResponse($jpg, Http::STATUS_OK, ['Content-Type' => 'image/jpeg']);
-		$r->cacheFor(31536000, false, true);   // the address carries the video's change time
+		if (\OCA\Fundus\Service\StillService::oneColour($jpg)) {
+			$r->cacheFor(0);   // black or plain (1.3.4.0): perhaps from before service 13 and soon made anew under the same address
+		} else {
+			$r->cacheFor(31536000, false, true);   // the address carries the video's change time
+		}
 		return $r;
 	}
 

@@ -49,7 +49,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '12'
+SERVICE = '13'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -547,17 +547,61 @@ def recover():
 # and the end of a video (where an MP4/MOV keeps its index): they are put at their places in a file of the
 # video's full size with nothing in between, and ffmpeg takes the first picture from the start. If that is
 # not enough, Fundus sends the whole video.
+# NOT SIMPLY THE FIRST PICTURE (service 13, Fundus 1.3.4.0, Jo: the preview of a video "vanished" after some minutes):
+# many videos begin with a black one, or fade in – his from WhatsApp has exactly one black picture, then the scene. So
+# a picture of (nearly) one colour is passed over and the next moment of STILL_AT is tried; when all are, the clearest
+# one is taken. White is the same fault: "Nextcloud intro.mp4", which every new Nextcloud has, begins with a white one.
+# Only the first seconds are looked at: of a big video no more is here (the parts sent).
 
 stills = threading.Semaphore(2)   # two at a time; each takes a second or so
 
 
 def make_still(src, dst):
     """The first picture of a video as a JPEG (its longer side STILL_SIDE, turned as the camera meant it).
+ – the first one that shows something.
     @return '' or why not"""
+    best, most = '', -1
+    for at in STILL_AT:
+        why = still_at(src, dst, at)
+        if why and at == 0:
+            return why          # not even the beginning can be read: Fundus sends the whole video
+        if why:
+            continue            # the video is shorter, or this part was not sent
+        c = contrast(dst)
+        if c >= STILL_CLEAR:
+            return ''
+        if c > most:            # nearly plain, or still fading in: the clearest of them, when none is clear
+            best, most = dst + '.best', c
+            os.replace(dst, best)
+    os.replace(best, dst)
+    return ''
+
+
+STILL_AT = (0, 0.3, 1, 2, 4, 8)     # seconds
+STILL_CLEAR = 60                    # contrast (0 … 255) from which a picture is taken without looking further
+
+
+def contrast(jpg):
+    """How much there is on a picture: shrunk to 16 x 16, the brightest spot minus the darkest. Black, white or a plain
+    colour gives nearly 0 – noise and JPEG blocks are gone at that size. Not to be measured: as clear."""
+    try:
+        r = subprocess.run([FFMPEG, '-v', 'error', '-nostdin', '-i', jpg, '-vf', 'scale=16:16:flags=area,format=gray', '-f', 'rawvideo', '-'],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return 255
+    return max(r.stdout) - min(r.stdout) if len(r.stdout) == 256 else 255
+
+
+def still_at(src, dst, at):
+    """The picture at this second. @return '' or why not"""
+    try:
+        os.unlink(dst)
+    except OSError:
+        pass
     vf = "scale='if(gt(iw,ih),%d,-2)':'if(gt(iw,ih),-2,%d)'" % (STILL_SIDE, STILL_SIDE)
     try:
         # CPU only, no -hwaccel (insta360viewer: its transcoder keeps the GPU; VAAPI ignores nice)
-        r = run([FFMPEG, '-v', 'error', '-nostdin', '-threads', '2', '-i', src, '-map', '0:v:0', '-frames:v', '1', '-vf', vf,
+        r = run([FFMPEG, '-v', 'error', '-nostdin', '-threads', '2'] + (['-ss', str(at)] if at else []) + ['-i', src, '-map', '0:v:0', '-frames:v', '1', '-vf', vf,
                  '-q:v', '4', '-f', 'image2', '-y', dst], timeout=120)
     except subprocess.TimeoutExpired:
         return 'timeout'

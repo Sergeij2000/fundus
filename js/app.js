@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.24';
+	const VERSION = '1.3.4.0';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -59,8 +59,10 @@
 		['text', 'Text & Markdown'], ['code', 'Code'], ['media', 'Images & videos'], ['audio', 'Music & audio'],
 		['mail', 'E-mail'], ['other', 'Other'],
 	];
-	// What "Reset" and the Fundus sign set the kinds to (1.1.2.30, Jo): everything but the mails
-	const TYPE_RESET = '-mail,-ocr';   // reset: without mails (1.1.2.30) and without OCR (1.1.2.49, Jo)
+	// What "Reset" and the Fundus sign set the kinds to: "All" (1.3.4.0, Jo). Before that mails (1.1.2.30) and recognised
+	// scans (1.1.2.49) were left out – a scan just recognised was then "not found" after a reset. Whoever wants that
+	// again sets it in the filter and taps "Save as default" (filterDef below); a default saved earlier stays as it is.
+	const TYPE_RESET = '';
 	const SORTS = [
 		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
 		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],
@@ -78,7 +80,7 @@
 	/*
 	 * What "Reset" brings back (1.1.2.75, Jo): the filter saved as default with "Save as default" (kinds,
 	 * folder, order, artist/album/title list, favourites – kept for the user on the server), else the
-	 * built-in start: newest first, without mails and OCR.
+	 * built-in start: newest first, all kinds.
 	 */
 	let filterDef = null;
 	try {
@@ -2241,7 +2243,8 @@
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
-			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?v=' + (h.mtime || 0);
+			// s=2 (1.3.4.0): the browser keeps a still for a year – the black ones made before that version must not come back
+			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?s=2&v=' + (h.mtime || 0);
 			window.FundusPics.load(img, own ? still : preview);
 			// no picture for this one (e.g. HEIC without Imagick): the badge at once; asked again only when it may still
 			// come – refused while the sign-in is renewed, or being made by the 360° viewer (1.3.0.2)

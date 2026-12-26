@@ -35,6 +35,10 @@ Options:
                     language (apt) if missing, and set up the OCR service. Without this
                     option the service is set up or updated only if ocrmypdf is there.
   --no-ocr          Leave the OCR service alone.
+  --remove-all      Remove Fundus completely: the app, all its database entries (index, filing,
+                    favourites, mail accounts, settings of all users), its stored data and the
+                    OCR service. Asks first. Your files stay, the folder /Fundus included.
+  --yes             With --remove-all: do not ask.
   -h, --help        Show this help and exit.
 EOF
 }
@@ -43,11 +47,15 @@ NC_ARG=""
 DOCKER_ARG=""
 INDEX_NOW=0
 OCR_MODE=auto
+REMOVE_ALL=0
+YES=0
 for arg in "$@"; do
     case "$arg" in
         --index-now) INDEX_NOW=1 ;;
         --ocr) OCR_MODE=install ;;
         --no-ocr) OCR_MODE=off ;;
+        --remove-all) REMOVE_ALL=1 ;;
+        --yes) YES=1 ;;
         --nextcloud=*) NC_ARG="${arg#--nextcloud=}" ;;
         --docker=*) DOCKER_ARG="${arg#--docker=}" ;;
         -h|--help) usage; exit 0 ;;
@@ -58,7 +66,7 @@ done
 # Needs root (the app folder belongs to root or the web server's user).
 if [ "$(id -u)" != "0" ]; then
     if command -v sudo >/dev/null 2>&1; then
-        echo "Fundus is installed as root – sudo will ask for the password."
+        echo "Fundus is $([ "$REMOVE_ALL" = 1 ] && echo removed || echo installed) as root – sudo will ask for the password."
         exec sudo bash "$SELF" "$@"
     fi
     echo "✗ ERROR: please run as root (e.g. after \"sudo su\")." >&2
@@ -189,6 +197,83 @@ if [ "$OCC_MODE" = docker ]; then
 else
     [ -d "$APPS" ] || fail "app folder $APPS not found"
     cd "$APPS" || fail "$APPS not accessible"
+fi
+
+# --- Remove everything (1.3.4.0, Jo) --------------------------------------------------------------
+# The database part is a small app of its own (tools/remover), put in place for some seconds and called
+# through occ: the same way for every database and every kind of installation, and it works without
+# Fundus – also when only its tables are left. Every step can be repeated: after a failure just start again.
+if [ "$REMOVE_ALL" = 1 ]; then
+    # the app folders are named in full here: nothing below may ever run on an empty name
+    [ -n "$APPS" ] && [ "$APPS" != / ] || fail "app folder not found"
+    [ -f "$SRC/tools/remover/appinfo/info.xml" ] || fail "remover missing in this package"
+    app_drop()  { if [ "$OCC_MODE" = docker ]; then in_nc rm -rf "$APPS/$1"; else rm -rf "${APPS:?}/$1"; fi; }
+    echo "Remove Fundus completely"
+    echo "  Nextcloud: $(case "$OCC_MODE" in snap) echo "Snap" ;; docker) echo "Docker container $DC (occ as $WEB_USER)" ;; *) echo "$NC (occ as $WEB_USER)" ;; esac)"
+    echo
+    echo "  This removes, for ALL users and for good:"
+    echo "    - the app Fundus"
+    echo "    - all its database entries: search index, filing binders and rules, favourites, tags kept by"
+    echo "      Fundus, mail accounts, private area, all settings"
+    echo "    - its stored data: stills of videos, recognised texts, album covers"
+    echo "    - the OCR service on this server"
+    echo "  This stays: all files of the users, notes and clips in the folder /Fundus included."
+    echo
+    if [ "$YES" != 1 ]; then
+        [ -t 0 ] || fail "nobody there to ask – nothing removed. Without a question: --remove-all --yes"
+        printf '  To go on, type REMOVE and press Enter: '
+        read -r ANSWER
+        [ "$ANSWER" = REMOVE ] || { echo "  Nothing removed."; exit 0; }
+    fi
+
+    hr "1/3 Switch Fundus off"
+    # a running "occ fundus:index" would go on writing
+    pkill -f "[f]undus:index" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "[f]undus:index" >/dev/null 2>&1 || break; sleep 1; done
+    pkill -9 -f "[f]undus:index" 2>/dev/null || true
+    occ app:disable fundus || true   # not installed any more: the remover looks itself
+    # the OCR service of this server, with its settings and waiting files
+    if [ -f /etc/systemd/system/fundus-ocr.service ] || [ -d /etc/fundus-ocr ]; then
+        step "OCR service …"
+        if [ "$OCC_MODE" = snap ]; then OCR_OCC="nextcloud.occ"
+        elif [ "$OCC_MODE" = docker ]; then OCR_OCC="docker exec --user $WEB_USER $DC php $NC/occ"
+        else OCR_OCC="runuser -u $WEB_USER -- php $NC/occ"; fi
+        if bash "$SRC/tools/ocr/fundus_ocr_setup.sh" --uninstall --occ "$OCR_OCC" >/tmp/fundus-ocr-remove.log 2>&1; then
+            rm -rf /var/lib/fundus-ocr /var/lib/private/fundus-ocr /tmp/fundus-ocr-setup.log /tmp/fundus-ocr-remove.log
+            ok "removed (ocrmypdf and ffmpeg stay – other programs may use them)"
+        else
+            echo "  ✗ OCR service: $(tail -n 1 /tmp/fundus-ocr-remove.log) – by hand: sudo systemctl disable --now fundus-ocr"
+        fi
+    fi
+
+    hr "2/3 Remove the database entries"
+    app_drop fundus_remover
+    if [ "$OCC_MODE" = docker ]; then
+        in_nc mkdir -p "$APPS/fundus_remover" && tar -C "$SRC/tools/remover" -cf - . | docker exec -i "$DC" tar -xf - -C "$APPS/fundus_remover" \
+            && in_nc chown -R "$WEB_USER:$WEB_GROUP" "$APPS/fundus_remover" || fail "copying into the container failed – nothing removed yet, just start again"
+    else
+        cp -r "$SRC/tools/remover" "$APPS/fundus_remover" || fail "copying failed – nothing removed yet, just start again"
+        chmod -R a+rX "$APPS/fundus_remover"
+        [ -z "$WEB_USER" ] || chown -R "$WEB_USER:$(stat -c '%G' "$NC/config/config.php")" "$APPS/fundus_remover"
+    fi
+    if occ app:enable --force fundus_remover >/dev/null && occ fundus_remover:run; then
+        app_drop fundus_remover
+        ok "database clean"
+    else
+        occ app:disable fundus_remover >/dev/null 2>&1 || true
+        app_drop fundus_remover
+        fail "not everything could be removed (see above) – start again with --remove-all"
+    fi
+
+    hr "3/3 Remove the app"
+    app_drop fundus || fail "folder $APPS/fundus could not be deleted – by hand: rm -rf $APPS/fundus"
+    ok "$APPS/fundus deleted"
+    if [ "$(occ config:system:get defaultapp 2>/dev/null | tr ',' '\n' | grep -cx fundus)" != 0 ]; then
+        echo "  ! config.php still names Fundus as the start page (defaultapp) – change it there"
+    fi
+    echo
+    echo "Done in $((SECONDS - T0)) s – Fundus is removed completely. The users' files are untouched."
+    exit 0
 fi
 
 V_NEW="$(ver_of "$SRC")"

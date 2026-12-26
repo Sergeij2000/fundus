@@ -89,7 +89,9 @@ const LIST = [0, 0, 512, 860];
 		});
 		await step('ocr', async () => {
 			await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' }));
-			await p.evaluate((nc) => { const c = document.querySelector('#fundus-setup-cmd'); c.textContent = c.textContent.split(nc).join('/var/www/nextcloud'); }, NC);
+			// loaded anew: the step before leaves the Docker command standing (1.3.4.0: it was in the picture of the regular one)
+			await go('/settings/admin/fundus'); await p.evaluate(() => document.querySelector('#fundus-g-collect').scrollIntoView({ block: 'center' }));
+			await p.evaluate((nc) => { const c = document.querySelector('#fundus-setup-cmd'); c.textContent = c.textContent.split(nc).join('/var/www/nextcloud').replace(/sudo -u \S+/, 'sudo -u www-data'); if (/docker/.test(c.textContent)) { throw new Error('setup-ocr: not the regular command'); } }, NC);
 			await shot('setup-ocr', '#fundus-g-collect', 10);
 			occ('config:app:set fundus ocr_url --value http://127.0.0.1:8783'); occ('config:app:set fundus ocr_key --value ' + fs.readFileSync('/etc/fundus-ocr/key', 'utf8').trim());
 			await go('/settings/admin/fundus'); await p.evaluate(() => { document.querySelector('#fundus-ocr-on').click(); }); await wait(1200); await p.evaluate(() => { document.querySelector('#fundus-mail').click(); }); await wait(1200);
@@ -97,7 +99,7 @@ const LIST = [0, 0, 512, 860];
 		});
 		await p.setViewportSize({ width: 1280, height: 1000 });
 		// the hint above the list (1.3.1.6) – only while there never were binders and everything is read
-		await step('offer', async () => { await app(); await listTop(); await away(); await shot('setup-offer', [0, 0, 512, 226]); });
+		await step('offer', async () => { await app(); await listTop(); await p.waitForSelector('#fa-offer:not([hidden])', { timeout: 60000 }); /* no hint, no picture (1.3.4.0) */ await away(); await shot('setup-offer', [0, 0, 512, 233]); });
 		await step('mail', async () => {
 			await go('/settings/user/fundus'); await p.fill('#fundus-my-folders', '/Scans'); await p.press('#fundus-my-folders', 'Tab'); await wait(1200);
 			await p.click('#fundus-mail-add'); await wait(900); await p.locator('#fundus-mail-add, #fundus-mail-label').first().scrollIntoViewIfNeeded();

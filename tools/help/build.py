@@ -98,6 +98,8 @@ def inline(t):
     t = html.escape(t, False)
     t = re.sub(r':icon-([a-z]+):', lambda m: keep('<span class="fx-hbtn"' + ALT.get(m[1], '') + '>' + icon(m[1]) + '</span>'), t)
     t = re.sub(r'\[([^\]]+)\]\((#[a-z0-9-]+)\)', r'<a href="\2">\1</a>', t)
+    # a page on the internet opens beside Fundus, never in its place (1.3.4.0)
+    t = re.sub(r'\[([^\]]+)\]\((https://[^)\s]+)\)', r'<a href="\2" target="_blank" rel="noopener noreferrer">\1</a>', t)
     t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
     return re.sub('\0(\\d+)\0', lambda m: codes[int(m[1])], t)
 
@@ -232,8 +234,9 @@ def github_picture(lang, base, m):
 
 def page(lang, source, dest, base):
     with open(source, encoding='utf-8') as f:
-        text = re.sub(PIC, lambda m: github_picture(lang, base, m), f.read(), flags=re.M)
-    if re.search(r'^!\[', text, re.M) or '{{' in text:
+        # a picture inside a numbered list is indented and stays so
+        text = re.sub(r'^( *)(!\[.*)$', lambda x: x[1] + re.sub(PIC, lambda m: github_picture(lang, base, m), x[2]), f.read(), flags=re.M)
+    if re.search(r'^ *!\[', text, re.M) or '{{' in text:
         raise SystemExit(source + ': a mark was left over')
     with open(dest, 'w', encoding='utf-8') as f:
         f.write(text)

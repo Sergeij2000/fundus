@@ -219,7 +219,8 @@
 			// a video (1.2.7.83): Fundus' own still first (made on the server with ffmpeg – Nextcloud in a snap has
 			// none), then Nextcloud's preview; Insta360 files (.insv/.insp) only the 360° viewer's, through Nextcloud
 			const own = h.type === 'video' && !/insta360/i.test(String(h.mime || '')) && !/\.(insv|insp)$/i.test(String(h.name || ''));
-			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?v=' + (h.mtime || 0);
+			// s=2 (1.3.4.0): the browser keeps a still for a year – the black ones made before that version must not come back
+			const still = D.root + '/index.php/apps/fundus/api/still/' + h.fileId + '?s=2&v=' + (h.mtime || 0);
 			window.FundusPics.load(img, own ? still : preview);
 			// no picture for this one (e.g. HEIC without Imagick): the badge at once; asked again only when it may still
 			// come – refused while the sign-in is renewed, or being made by the 360° viewer (1.3.0.2)

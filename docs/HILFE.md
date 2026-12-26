@@ -90,7 +90,7 @@ Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfa
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-snap-dark.webp"><img src="../img/help/de-setup-ocr-snap-light.webp" alt="Der Befehl für Nextcloud als Snap" width="65%"></picture>
 
-**Nextcloud in Docker, auch All-in-One (AiO):**
+**Nextcloud in Docker, auch All-in-One (AIO):**
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-docker-dark.webp"><img src="../img/help/de-setup-ocr-docker-light.webp" alt="Der Befehl für Nextcloud in Docker" width="65%"></picture>
 
@@ -99,16 +99,18 @@ Fundus erkennt, wie deine Nextcloud installiert ist, und setzt die passenden Pfa
 So gehst du vor:
 
 1. Auf **Kopieren** klicken.
-2. Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AiO auf dem Server selbst, nicht im Container.
+2. Auf dem Server ein Terminal öffnen, den Befehl einfügen und Enter drücken. Bei Docker und AIO auf dem Server selbst, nicht im Container.
 3. Warten, bis „Nextcloud knows the service now“ erscheint. Das dauert ein paar Minuten.
 4. Die Verwaltungsseite neu laden und **OCR-Erkennung für alle Nutzer** einschalten.
 5. Die **Sprachen** ankreuzen, die in deinen Dokumenten vorkommen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-ocr-on-dark.webp"><img src="../img/help/de-setup-ocr-on-light.webp" alt="Die Texterkennung ist eingeschaltet" width="65%"></picture>
 
+> **So etwas noch nie gemacht?** Der [Schnellstart](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.de.md#ocr) im Internet erklärt jeden Handgriff, auch wie du dich mit dem Server verbindest. Ein Testscan zum Ausprobieren ist dabei.
+
 > **Kein Debian oder Ubuntu?** Der erste Teil des Befehls (`apt …`) ist für diese Systeme gemacht. Auf anderen installierst du die genannten Programme mit der Paketverwaltung deines Systems und führst dann alles nach dem ersten `&&` aus.
 
-> **Gemietete Nextcloud?** Ohne Zugang zum Server geht dieser Schritt leider nicht. Alles andere in Fundus funktioniert trotzdem.
+> **Gemietete Nextcloud?** Für diesen Schritt musst du dich an dem Rechner selbst anmelden können, auf dem Nextcloud läuft. Bei einer gemieteten Nextcloud geht das meist nicht. Alles andere in Fundus funktioniert trotzdem.
 
 <a id="fh-setup-allow"></a>
 
@@ -336,7 +338,7 @@ Ganz unten im Filter stehen zwei Knöpfe:
 
 Drei Beispiele sind schon da: „Good Morning“ zeigt die Mails der letzten 24 Stunden, „Mucke“ nur Musik und „Favorite Clips“ deine Lieblings-Clips.
 
-> **Wichtig:** Zurücksetzen blendet anfangs E-Mails und erkannte Scans aus. Über der Liste steht dann „ohne E-Mail“ und „ohne OCR“. Möchtest du das nicht, tippe im Filter auf **Alle** und dann auf **Als Standard speichern**. „Alle“ gilt für die Arten; einen Zeitraum schaltest du mit seinem × ab.
+> **Gut zu wissen:** Ohne eigenen Standard zeigt **Zurücksetzen** wieder alles: alle Arten, das Neueste zuerst. Möchtest du zum Beispiel E-Mails immer ausblenden, schalte sie im Filter ab und tippe dann auf **Als Standard speichern**.
 
 > **Schneller:** Ein langer Druck auf den Filter-Knopf setzt den Filter sofort zurück. Dein Suchwort bleibt.
 
@@ -402,7 +404,7 @@ Hast du vorher gesucht, öffnet sich das PDF gleich an der ersten Fundstelle. Mi
 
 ### Notizen und Clips
 
-Ein Tipp auf den Stift <img src="icons/edit.svg" alt="edit" width="18" align="center"> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <img src="icons/check.svg" alt="check" width="18" align="center">, er sichert und beendet das Bearbeiten. Am Computer sichert auch ⌘S bzw. Strg+S.
+Ein Tipp auf den Stift <img src="icons/edit.svg" alt="edit" width="18" align="center"> öffnet die Notiz zum Schreiben. Aus dem Stift wird ein Haken <img src="icons/check.svg" alt="check" width="18" align="center">, er sichert und beendet das Bearbeiten. Geschrieben wird in [MiniMark](#fh-minimark). Am Computer sichert auch ⌘S bzw. Strg+S.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-note-edit-dark.webp"><img src="../img/help/de-note-edit-light.webp" alt="Eine Notiz bearbeiten" width="65%"></picture>
 
@@ -517,6 +519,27 @@ Musst du auf der Seite angemeldet sein, nimm lieber [Fundus+](#fh-plus). Oder ko
 > **Am Computer geht es schneller:** Zieh Dateien, Bilder, einen Link oder markierten Text auf das Fundus-Fenster. Die passende Art ist dann schon gewählt.
 
 Neues findest du nach wenigen Sekunden in der Suche.
+
+<a id="fh-minimark"></a>
+
+### MiniMark, der Editor in Fundus
+
+Zum Schreiben bringt Fundus **MiniMark** mit. Du musst nichts installieren. Beim Erfassen übernimmt es diese Aufgaben:
+
+| Art | Was MiniMark macht |
+|---|---|
+| Notiz | Du schreibst wie in einer Textverarbeitung: Überschriften, Listen, Checklisten, Tabellen, Links und Bilder. |
+| Dokument mit **In Clip umwandeln** | Aus Word-, PDF- und Webseiten-Dateien wird ein Text, den du vor dem Erfassen noch ändern kannst. |
+| Fotos | Unter die Bilder kannst du gleich etwas schreiben. |
+
+Auch gespeicherte Notizen und Clips liest und bearbeitest du in MiniMark. Sie sind ganz normale Markdown-Dateien (`.md`), die viele andere Programme lesen können.
+
+**MiniMark gibt es auch ohne Fundus**, kostenlos und ohne Anmeldung:
+
+- **Im Browser:** [minimark.jofabry.de](https://minimark.jofabry.de) öffnen und losschreiben. In Chrome und Edge lässt es sich über das Symbol in der Adressleiste als App installieren und läuft dann auch ohne Internet.
+- **Als Programm für Mac, Windows und Linux:** auf derselben Seite auf das Zahnrad, dann auf **Downloads …** Es öffnet Notizen per Doppelklick.
+
+Dort kann MiniMark mehr als in Fundus, zum Beispiel mit mehreren Tabs arbeiten, übersetzen und einen KI-Assistenten nutzen.
 
 <a id="fh-plus"></a>
 

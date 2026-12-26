@@ -3,6 +3,37 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.4.0 — 2026-12-26
+<!-- sums up -->
+**New**
+- The Fundus page in Nextcloud now shows the Fundus app itself: two columns, paging, the music player and long lists without end are there too.
+- Themes: Fundus, Nextcloud, Apple, Android and Windows, each light and dark. “Automatic” takes the one of your device.
+- Long lists no longer end after 2,000 entries, and they load ahead while you scroll.
+- A click or tap in the open document scrolls the list to its card, even after a new search.
+- Arrows to the previous and next entry in every viewer, also with the list hidden. They fade away when not needed.
+- MiniMark has a new help with pictures and wears the theme you chose.
+- A quick start for beginners, step by step with pictures, and a shorter documentation.
+
+> **Text recognition set up?** After an update from the app store, look once under Administration → Fundus → Collecting: the command there brings the video fix to your server.
+
+**Better**
+- Lists answer much faster, above all with many documents and a slow server.
+- Music goes on in the list it was started from; shuffle and repeat use the whole list.
+- One column and two behave alike, with keys, clicks and swipes.
+- “Reset” in the filter shows everything again. Until now it hid e-mails and recognised scans; a default you saved yourself stays.
+- Cards no longer move at a slight slip on a Magic Mouse or trackpad.
+- Insta360 files show their preview at once instead of a black screen.
+- The Fundus+ window takes over the appearance and theme set in the app.
+- The installer can remove Fundus completely, with all its database entries: `--remove-all`. Your files stay.
+
+**Fixed**
+- iPhone and iPad: buttons answer the first tap, the search field stays in place when the keyboard opens, and a swipe from the edge no longer leads to a white page or back into the settings.
+- After deleting entries, or when files changed on the server, no entries are missing in the list any more.
+- The × in the search field clears it at the first click.
+- MiniMark: printing from the page view in Safari no longer leaves blank sheets.
+- Videos that begin with a black or white picture showed just that in the list, some minutes after they were uploaded. The still now shows the scene; the wrong ones are made anew by themselves.
+- Help: two pictures of the setup showed the wrong thing.
+
 ## 1.3.3.24 — 2026-12-26
 ### Changed
 - The list answers much faster: the filing places on the cards are looked up for the entries shown only, no longer worked out from the whole filing each time.

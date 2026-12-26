@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 12;
+	public const SERVICE = 13;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;

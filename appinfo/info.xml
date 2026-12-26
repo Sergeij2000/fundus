@@ -16,7 +16,8 @@ Fundus searches all your files, not only by name but by what is in them. Type a 
 - **Let it file your papers:** Fundus recognises invoices, contracts and much more and sorts them into binders. Nothing is moved.
 - **Look at everything:** documents, photos, videos and mails open right in Fundus. For music there is a player.
 - **Collect:** put web pages, notes and photos into your Nextcloud with one click.
-- **Take it along:** Fundus can be installed as an app on iPhone, iPad, Android and computers.
+- **Write:** notes with checklists, tables and pictures, in the built-in editor [MiniMark](https://minimark.jofabry.de). It also turns Word and PDF files into notes you can edit.
+- **Take it along:** Fundus can be installed as an app on iPhone, iPad, Android and computers, light or dark and in the look of your device.
 
 ### Getting started
 
@@ -24,12 +25,12 @@ Fundus searches all your files, not only by name but by what is in them. Type a 
 2. Open **Fundus** in the bar at the top. It reads your files in the background.
 3. Type a word. Done.
 
-The help in Fundus shows everything else, step by step with pictures: menu **☰** → **Help**.
+**New to this?** The [quick start](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.md) shows every step with a picture, no previous knowledge needed.
 
 ### Good to know
 
 - **Your data stays with you.** Everything runs on your own server. Fundus only goes to the internet when you allow it.
-- **Scanned PDFs** are read once text recognition is set up. The administration page shows you the ready-made command. You need access to the server for it.
+- **Scanned letters** are found by their content too, once you set up [text recognition](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.md#ocr).
 
 *Made with the help of Anthropic Claude.*
     ]]></description>
@@ -44,7 +45,8 @@ Fundus sucht in all deinen Dateien, nicht nur nach dem Namen, sondern auch nach 
 - **Ordnen lassen:** Fundus erkennt Rechnungen, Verträge und vieles mehr und sortiert sie in Ablageordner. Verschoben wird nichts.
 - **Ansehen:** Dokumente, Fotos, Videos und Mails öffnen sich direkt in Fundus. Für Musik gibt es einen Player.
 - **Sammeln:** Webseiten, Notizen und Fotos mit einem Klick in deine Nextcloud legen.
-- **Mitnehmen:** Fundus lässt sich auf iPhone, iPad, Android und Computer als App installieren.
+- **Schreiben:** Notizen mit Checklisten, Tabellen und Bildern, im eingebauten Editor [MiniMark](https://minimark.jofabry.de). Er macht auch aus Word- und PDF-Dateien bearbeitbare Notizen.
+- **Mitnehmen:** Fundus lässt sich auf iPhone, iPad, Android und Computer als App installieren, hell oder dunkel und im Stil deines Geräts.
 
 ### So fängst du an
 
@@ -52,16 +54,16 @@ Fundus sucht in all deinen Dateien, nicht nur nach dem Namen, sondern auch nach 
 2. **Fundus** oben in der Leiste öffnen. Es liest deine Dateien im Hintergrund ein.
 3. Ein Wort eintippen. Fertig.
 
-Alles Weitere zeigt die Hilfe in Fundus, Schritt für Schritt mit Bildern: Menü **☰** → **Hilfe**.
+**Neu hier?** Der [Schnellstart](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.de.md) zeigt jeden Schritt mit Bild, ganz ohne Vorkenntnisse.
 
 ### Gut zu wissen
 
 - **Deine Daten bleiben bei dir.** Alles läuft auf deinem eigenen Server. Ins Internet geht Fundus nur, wenn du es erlaubst.
-- **Gescannte PDFs** liest Fundus, sobald die Texterkennung eingerichtet ist. Den fertigen Befehl dafür zeigt dir die Verwaltungsseite. Du brauchst dazu Zugang zum Server.
+- **Eingescannte Briefe** findet Fundus auch über den Inhalt, sobald du die [Texterkennung](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.de.md#ocr) einrichtest.
 
 *Entstanden mit Hilfe von Anthropic Claude.*
     ]]></description>
-    <version>1.3.3.24</version>
+    <version>1.3.4.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author mail="info@jofabry.de" homepage="https://jofabry.de/index.html?project=projekt-fundus">Jo Fabry</author>
     <namespace>Fundus</namespace>
@@ -70,7 +72,7 @@ Alles Weitere zeigt die Hilfe in Fundus, Schritt für Schritt mit Bildern: Menü
     </types>
     <documentation>
         <user>https://github.com/Sergeij2000/fundus/blob/main/docs/HELP.md</user>
-        <admin>https://github.com/Sergeij2000/fundus/blob/main/docs/INSTALL.md</admin>
+        <admin>https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.md</admin>
     </documentation>
     <category>files</category>
     <category>tools</category>

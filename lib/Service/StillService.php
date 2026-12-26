@@ -129,6 +129,7 @@ class StillService {
 	private function runNow(float $deadline): int {
 		// the progress row shows only while the service answers (asked here, not on every status call)
 		\OCP\Server::get(\OCP\IConfig::class)->setAppValue('fundus', 'still_service', (string)time());
+		$this->plainAgain();
 		$made = 0;
 		while (microtime(true) < $deadline) {
 			$rows = $this->todo(self::BATCH);
@@ -147,6 +148,62 @@ class StillService {
 			}
 		}
 		return $made;
+	}
+
+	/**
+	 * A still with nothing on it: black, white, one colour. Up to service 12 the very first picture of a video was taken,
+	 * and many begin with a black one (1.3.4.0, Jo: the preview Nextcloud had shown "vanished" once Fundus' own was made).
+	 * The same measure as contrast() in tools/ocr/fundus_ocr.py. Such a JPEG is small: most stills are not even opened.
+	 */
+	public static function oneColour(string $jpg): bool {
+		if (strlen($jpg) > 20000 || !function_exists('imagecreatefromstring')) {
+			return false;
+		}
+		$im = @imagecreatefromstring($jpg);
+		if ($im === false) {
+			return false;
+		}
+		$s = imagecreatetruecolor(16, 16);
+		imagecopyresampled($s, $im, 0, 0, 0, 0, 16, 16, imagesx($im), imagesy($im));
+		$min = 255;
+		$max = 0;
+		for ($i = 0; $i < 256; $i++) {
+			$c = imagecolorat($s, $i % 16, $i >> 4);
+			$y = (int)round((($c >> 16) & 255) * 0.299 + (($c >> 8) & 255) * 0.587 + ($c & 255) * 0.114);
+			$min = min($min, $y);
+			$max = max($max, $y);
+		}
+		return $max - $min < 20;
+	}
+
+	/**
+	 * Once, as soon as service 13 answers: the plain stills made before it are forgotten, todo() then makes them anew –
+	 * the others stay. Not before: the old service would only make the same black picture again.
+	 */
+	private function plainAgain(): void {
+		$conf = \OCP\Server::get(\OCP\IConfig::class);
+		if ($conf->getAppValue('fundus', 'still_plain', '') !== '' || (int)($this->ocr->info()['service'] ?? 0) < 13) {
+			return;
+		}
+		$r = $this->db->executeQuery('SELECT file_id FROM *PREFIX*fundus_still WHERE state = ?', [self::ST_OK]);
+		$again = [];
+		while (($row = $r->fetch()) !== false) {
+			try {
+				$f = $this->folder()->getFile((int)$row['file_id'] . '.jpg');
+				if ($f->getSize() <= 20000 && self::oneColour($f->getContent())) {
+					$again[] = (int)$row['file_id'];
+				}
+			} catch (\Throwable $e) {
+				// its picture is gone: nothing to look at
+			}
+		}
+		$r->closeCursor();
+		// noted as made for another state of the video: picture() no longer gives them out, so Nextcloud's own preview
+		// (where it has one) or the badge stands in until the new still is there
+		foreach ($again as $id) {
+			$this->db->executeStatement('UPDATE *PREFIX*fundus_still SET mtime = 0 WHERE file_id = ?', [$id]);
+		}
+		$conf->setAppValue('fundus', 'still_plain', (string)count($again));
 	}
 
 	/** One video. @return 'ok' | 'none' | 'retry' | 'gone' | 'down' */

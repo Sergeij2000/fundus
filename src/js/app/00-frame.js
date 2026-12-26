@@ -23,7 +23,7 @@
 	}());
 
 
-	const VERSION = '1.3.3.24';
+	const VERSION = '1.3.4.0';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -60,8 +60,10 @@
 		['text', 'Text & Markdown'], ['code', 'Code'], ['media', 'Images & videos'], ['audio', 'Music & audio'],
 		['mail', 'E-mail'], ['other', 'Other'],
 	];
-	// What "Reset" and the Fundus sign set the kinds to (1.1.2.30, Jo): everything but the mails
-	const TYPE_RESET = '-mail,-ocr';   // reset: without mails (1.1.2.30) and without OCR (1.1.2.49, Jo)
+	// What "Reset" and the Fundus sign set the kinds to: "All" (1.3.4.0, Jo). Before that mails (1.1.2.30) and recognised
+	// scans (1.1.2.49) were left out – a scan just recognised was then "not found" after a reset. Whoever wants that
+	// again sets it in the filter and taps "Save as default" (filterDef below); a default saved earlier stays as it is.
+	const TYPE_RESET = '';
 	const SORTS = [
 		['score', 'Best match', 'best first'], ['date', 'Newest first', 'newest first'],
 		['date_asc', 'Oldest first', 'oldest first'], ['name', 'Name A–Z', 'name A–Z'],
@@ -79,7 +81,7 @@
 	/*
 	 * What "Reset" brings back (1.1.2.75, Jo): the filter saved as default with "Save as default" (kinds,
 	 * folder, order, artist/album/title list, favourites – kept for the user on the server), else the
-	 * built-in start: newest first, without mails and OCR.
+	 * built-in start: newest first, all kinds.
 	 */
 	let filterDef = null;
 	try {

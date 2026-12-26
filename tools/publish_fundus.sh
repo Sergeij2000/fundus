@@ -153,6 +153,10 @@ if [ -n "$PUB" ]; then
     python3 "$HB" --page de "$STAGE/pages/README.de.md" "$OUT/README.de.md" img/help
     python3 "$HB" --page en "$ROOT/tools/repo/INSTALL.md" "$OUT/docs/INSTALL.md" ../img/help
     python3 "$HB" --page de "$ROOT/tools/repo/INSTALLATION.md" "$OUT/docs/INSTALLATION.md" ../img/help
+    # the quick start for beginners, with the scan to try text recognition (1.3.4.0, Jo)
+    python3 "$HB" --page en "$ROOT/tools/repo/QUICKSTART.md" "$OUT/docs/QUICKSTART.md" ../img/help
+    python3 "$HB" --page de "$ROOT/tools/repo/QUICKSTART.de.md" "$OUT/docs/QUICKSTART.de.md" ../img/help
+    cp "$ROOT/tools/repo/files/Fundus_Testscan.pdf" "$OUT/docs/Fundus_Testscan.pdf"
     cp "$ROOT/COPYING" "$OUT/LICENSE"
     cp "$ROOT/tools/repo/SECURITY.md" "$OUT/SECURITY.md"
     # the known open faults of this version next to CHANGELOG.md (1.2.3.35, Jo), always named OFFEN.md (1.2.4.0, Jo)
