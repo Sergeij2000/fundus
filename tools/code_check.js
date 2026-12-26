@@ -257,6 +257,14 @@ function check() {
 				});
 			});
 		}
+		// who holds the keyboard is settled at one door (1.3.4.1, src/js/ask/04-focus.js): blur() alone leaves it with nobody
+		for (const { f } of scanned) {
+			f.text.split('\n').forEach((raw, k) => {
+				if (/\.blur\(\)/.test(raw.replace(/\/\/.*$/, '')) && !/^\s*\*/.test(raw) && !/ask\/04-focus/.test(f.name) && out !== 'bookmarklet') {
+					add(f.name, k + 1, 'focus', raw.trim().slice(0, 80), 'lets go of the keyboard by itself (use FundusFocus.letGo)');
+				}
+			});
+		}
 		// what stays over the list is known to FundusRows only (1.3.3.12): nobody else measures the head to place a row
 		for (const { f } of scanned) {
 			f.text.split('\n').forEach((raw, k, a) => {

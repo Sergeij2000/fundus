@@ -181,7 +181,7 @@
 				return;   // a page of this server: its keys are heard there
 			}
 		} catch (err) {
-			a.blur();
+			window.FundusFocus.letGo(a);   // from the iframe to the resting place (1.3.4.1), not to nobody
 		}
 	}
 

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.4.0';
+	const VERSION = '1.3.4.1';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -2921,7 +2921,7 @@
 		// the button pressed lets go: Space, Enter and the page keys are the document's (1.3.3.5: they
 		// pressed the button again and brought the list back)
 		if (r0 && document.activeElement && (document.activeElement === $('fa-viewer-full') || main.contains(document.activeElement))) {
-			document.activeElement.blur();
+			window.FundusFocus.letGo(document.activeElement);   // a picture takes no keys: then the resting place keeps them
 			viewerFocus();
 		}
 		if (!want && r0 && viewer.hit) {
@@ -3960,7 +3960,10 @@
 	function isFundusPage(at) {
 		return at.origin === location.origin && /\/apps\/fundus\/?(app|embed|web)?\/?$/.test(at.pathname);
 	}
-	/** Out of Nextcloud's pages in the viewer, back to where one was in Fundus. */
+	/**
+	 * Out of Nextcloud's pages in the viewer, back to where one was in Fundus. The page clicked in still holds the keyboard
+	 * here; it hands it on in closeViewerNow()/viewerLeave() (1.3.4.1, Jo: cmd+Q did nothing after this way).
+	 */
 	function toFundus() {
 		while (viewer.prev.length && viewer.prev[viewer.prev.length - 1].h.webKind === 'nc') {
 			viewer.prev.pop();   // Nextcloud pages on the way here
@@ -4818,7 +4821,7 @@
 				return;   // a page of this server: its keys are heard there
 			}
 		} catch (err) {
-			a.blur();
+			window.FundusFocus.letGo(a);   // from the iframe to the resting place (1.3.4.1), not to nobody
 		}
 	}
 
@@ -5928,6 +5931,9 @@
 	 * and the players of titles only looked at.
 	 */
 	function viewerLeave() {
+		// every way out of what is shown comes through here: a page in the viewer (Nextcloud's settings, MiniMark, a mail,
+		// Office) hands the keyboard on BEFORE its iframe goes – else cmd+Q is dead in the Mac app (1.3.4.1, FundusFocus)
+		window.FundusFocus.leave($('fa-viewer-frame'));
 		musicRescue();
 		viewerGone.splice(0).forEach((fn) => {
 			try {
@@ -7672,7 +7678,7 @@
 			const any = ['fa-acct', 'fa-filter', 'fa-folders'].some((x) => $(x) && !$(x).hidden);
 			document.body.classList.toggle('fa-listsheet', any);
 			if (any && document.activeElement === $('fa-q')) {
-				$('fa-q').blur();
+				window.FundusFocus.letGo($('fa-q'));   // hands the keyboard on instead of dropping it (1.3.4.1)
 			}
 		}, 0);
 		const b = SHEET_BUTTONS[id] ? $(SHEET_BUTTONS[id]) : null;
@@ -7718,6 +7724,7 @@
 	}
 
 	function closeSheet(id) {
+		window.FundusFocus.leave($(id));   // a field or button in it held the keyboard (1.3.4.1)
 		$(id).hidden = true;
 		sheetButton(id, false);
 		if (id === 'fa-filter' && sheet.dirty) {
@@ -9310,7 +9317,7 @@
 			findRemember(q.value);
 			q.value = '';
 			const had = document.activeElement === q;
-			q.blur();
+			window.FundusFocus.letGo(q);   // hands the keyboard on instead of dropping it (1.3.4.1)
 			if (had) {
 				viewerKeys();   // the keys to the PDF / text again
 			}
@@ -12310,6 +12317,9 @@
 	});
 
 	function closeViewerNow() {
+		// the whole viewer goes, its head and find field too: the keyboard first (1.3.4.1; this was the way Jo found:
+		// settings in the viewer → Nextcloud's menu → Fundus → toFundus() → here, the iframe still holding the keyboard)
+		window.FundusFocus.leave($('fa-viewer'));
 		readOutFlush(-1);   // the mail read just now leaves the list of unread mails
 		clearTimeout(learnT);   // closed within the 3 seconds: not counted
 		clearTimeout(primeT);   // nothing shown: the laid-out printout goes
@@ -13686,7 +13696,7 @@
 		document.addEventListener('pointerdown', (e) => {
 			const q = $('fa-q');
 			if (document.activeElement === q && !(e.target instanceof Node && (q.closest('.fa-search').contains(e.target) || e.target.closest('.fx-hist, .fa-syntax')))) {
-				q.blur();
+				window.FundusFocus.letGo(q);   // hands the keyboard on instead of dropping it (1.3.4.1)
 			}
 		}, true);
 		if (window.visualViewport) {
@@ -13702,7 +13712,7 @@
 					low = h;
 				} else if (h - low > 120) {
 					low = 0;
-					q.blur();   // the keyboard went away, the field still had the focus
+					window.FundusFocus.letGo(q);   // the keyboard went away, the field still had the focus
 				}
 			});
 		}
@@ -13739,12 +13749,12 @@
 					hist.remember(f.q);
 					hist.close();
 				}
-				$('fa-q').blur();   // closes the keyboard; the search already runs
+				window.FundusFocus.letGo($('fa-q'));   // closes the keyboard; the search already runs
 			} else if (e.key === 'Escape' && !e.isComposing && !(syntax && syntax.isOpen())) {
 				// Esc leaves the field as Enter does (1.1.8.23, Jo): it narrows again; the search already runs
 				e.preventDefault();
 				e.stopPropagation();   // only the field – an open file stays
-				$('fa-q').blur();
+				window.FundusFocus.letGo($('fa-q'));   // hands the keyboard on instead of dropping it (1.3.4.1)
 			}
 		});
 		// Two columns (1.1.2.32): by the window's size, now and whenever it changes
@@ -13963,7 +13973,7 @@
 					qClearUi();
 					save();
 					search(false);
-					$('fa-q').blur();   // keyboard away, the results come into view
+					window.FundusFocus.letGo($('fa-q'));   // keyboard away, the results come into view
 				},
 				hasHits: () => st.total > 0,
 				tr,
@@ -14024,7 +14034,7 @@
 			const a = document.activeElement;
 			if (a && a !== document.body && $('fa-filter').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
 				e.preventDefault();
-				a.blur();
+				window.FundusFocus.letGo(a);   // hands the keyboard on instead of dropping it (1.3.4.1)
 				closeSheet('fa-filter');
 				// the click that follows must not reach what lies under the closed sheet (a hit of the list)
 				const eat = (c) => {

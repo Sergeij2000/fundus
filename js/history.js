@@ -86,6 +86,7 @@
 		// term picked: that click is left as an ordinary click (1.2.6.14, Jo: after picking a term with the mouse
 		// in the Safari web app, cmd+Q did not quit until he clicked into the field; Enter, which takes no
 		// blocked mousedown, was fine). Fields that keep the cursor (keepFocus) stay as they were.
+		// The rule behind it, for every place: src/js/ask/04-focus.js (1.3.4.1).
 		let pressing = false;   // a term held down: the field's blur must not close the list under the mouse
 		box.addEventListener('mousedown', (e) => {
 			if (o.keepFocus || !(e.target instanceof Element && e.target.closest('.fx-hist-q'))) {
@@ -267,7 +268,7 @@
 				&& !(o.mount.contains(e.target) && e.target.closest('button'))) {   // the field's own × works at the first click (1.3.3.11)
 				close();
 				if (document.activeElement === o.input) {
-					o.input.blur();
+					window.FundusFocus.letGo(o.input);   // hands the keyboard on instead of dropping it (1.3.4.1)
 				}
 				swallow = Date.now();
 			}

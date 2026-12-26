@@ -41,6 +41,6 @@ Alles, was Fundus kann, zeigt die [Hilfe mit Bildern](docs/HILFE.md). In Fundus 
 
 ---
 
-<sub>Version 1.3.4 · für Nextcloud 33 bis 35 mit PHP 8.1 oder neuer · kostenlos und quelloffen ([AGPL-3.0](LICENSE))<br>
+<sub>Version 1.3.4.1 · für Nextcloud 33 bis 35 mit PHP 8.1 oder neuer · kostenlos und quelloffen ([AGPL-3.0](LICENSE))<br>
 [Änderungen](CHANGELOG.md) · [Installation für Fortgeschrittene](docs/INSTALLATION.md) · [Sicherheit](SECURITY.md) · [Für Entwickler](docs/DEVELOPMENT.md)<br>
 Von Jo Fabry · [jofabry.de](https://jofabry.de/index.html?project=projekt-fundus) · entstanden mit Hilfe von Anthropic Claude</sub>

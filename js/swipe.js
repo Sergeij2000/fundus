@@ -1360,7 +1360,7 @@
 		}
 		function blurInside() {
 			if (document.activeElement && card.contains(document.activeElement)) {
-				document.activeElement.blur();   // the keyboard goes away with the sheet
+				window.FundusFocus.letGo(document.activeElement);   // the keyboard goes away with the sheet
 			}
 		}
 		/** The gesture ended far enough: away (or back, when a question comes first). */

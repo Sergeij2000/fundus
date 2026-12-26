@@ -311,7 +311,7 @@
 			keep() {
 				late = false;
 				if (dirty()) {
-					cur().blur();   // a phone keeps the cursor in the field when a button is tapped: the word is saved first
+					window.FundusFocus.letGo(cur());   // a phone keeps the cursor in the field when a button is tapped: the word is saved first
 				}
 				const a = cur();
 				if (!a || !a.matches('input, select, textarea')) {
@@ -1025,7 +1025,7 @@
 			name.addEventListener('keydown', (e) => {
 				if (e.key === 'Enter') {
 					e.preventDefault();
-					name.blur();
+					window.FundusFocus.letGo(name);   // hands the keyboard on instead of dropping it (1.3.4.1)
 				}
 			});
 			const rules = n.rules || {};

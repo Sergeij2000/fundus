@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.4.1 — 2026-12-26
+**Fixed**
+- Mac app (Safari): cmd+Q works again after going from the settings back to Fundus through the menu of Nextcloud. Before, it did nothing until you clicked into the search field.
+- The same could happen after closing a sheet, a question or an open document. All these places now follow one rule.
+
 ## 1.3.4.0 — 2026-12-26
 <!-- sums up -->
 **New**

@@ -739,6 +739,9 @@
 	 * and the players of titles only looked at.
 	 */
 	function viewerLeave() {
+		// every way out of what is shown comes through here: a page in the viewer (Nextcloud's settings, MiniMark, a mail,
+		// Office) hands the keyboard on BEFORE its iframe goes – else cmd+Q is dead in the Mac app (1.3.4.1, FundusFocus)
+		window.FundusFocus.leave($('fa-viewer-frame'));
 		musicRescue();
 		viewerGone.splice(0).forEach((fn) => {
 			try {

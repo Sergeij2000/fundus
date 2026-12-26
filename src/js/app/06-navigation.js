@@ -341,7 +341,10 @@
 	function isFundusPage(at) {
 		return at.origin === location.origin && /\/apps\/fundus\/?(app|embed|web)?\/?$/.test(at.pathname);
 	}
-	/** Out of Nextcloud's pages in the viewer, back to where one was in Fundus. */
+	/**
+	 * Out of Nextcloud's pages in the viewer, back to where one was in Fundus. The page clicked in still holds the keyboard
+	 * here; it hands it on in closeViewerNow()/viewerLeave() (1.3.4.1, Jo: cmd+Q did nothing after this way).
+	 */
 	function toFundus() {
 		while (viewer.prev.length && viewer.prev[viewer.prev.length - 1].h.webKind === 'nc') {
 			viewer.prev.pop();   // Nextcloud pages on the way here
