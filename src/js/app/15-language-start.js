@@ -503,7 +503,7 @@
 		document.addEventListener('pointerdown', (e) => {
 			const q = $('fa-q');
 			if (document.activeElement === q && !(e.target instanceof Node && (q.closest('.fa-search').contains(e.target) || e.target.closest('.fx-hist, .fa-syntax')))) {
-				window.FundusFocus.letGo(q);   // hands the keyboard on instead of dropping it (1.3.4.1)
+				q.blur();
 			}
 		}, true);
 		if (window.visualViewport) {
@@ -519,7 +519,7 @@
 					low = h;
 				} else if (h - low > 120) {
 					low = 0;
-					window.FundusFocus.letGo(q);   // the keyboard went away, the field still had the focus
+					q.blur();   // the keyboard went away, the field still had the focus
 				}
 			});
 		}
@@ -556,12 +556,12 @@
 					hist.remember(f.q);
 					hist.close();
 				}
-				window.FundusFocus.letGo($('fa-q'));   // closes the keyboard; the search already runs
+				$('fa-q').blur();   // closes the keyboard; the search already runs
 			} else if (e.key === 'Escape' && !e.isComposing && !(syntax && syntax.isOpen())) {
 				// Esc leaves the field as Enter does (1.1.8.23, Jo): it narrows again; the search already runs
 				e.preventDefault();
 				e.stopPropagation();   // only the field – an open file stays
-				window.FundusFocus.letGo($('fa-q'));   // hands the keyboard on instead of dropping it (1.3.4.1)
+				$('fa-q').blur();
 			}
 		});
 		// Two columns (1.1.2.32): by the window's size, now and whenever it changes
@@ -780,7 +780,7 @@
 					qClearUi();
 					save();
 					search(false);
-					window.FundusFocus.letGo($('fa-q'));   // keyboard away, the results come into view
+					$('fa-q').blur();   // keyboard away, the results come into view
 				},
 				hasHits: () => st.total > 0,
 				tr,
@@ -841,7 +841,7 @@
 			const a = document.activeElement;
 			if (a && a !== document.body && $('fa-filter').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) {
 				e.preventDefault();
-				window.FundusFocus.letGo(a);   // hands the keyboard on instead of dropping it (1.3.4.1)
+				a.blur();
 				closeSheet('fa-filter');
 				// the click that follows must not reach what lies under the closed sheet (a hit of the list)
 				const eat = (c) => {

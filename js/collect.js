@@ -1471,7 +1471,7 @@
 				 * the cursor (no keyboard, no history list).
 				 */
 				const close = () => {
-					window.FundusFocus.letGo(input);   // hands the keyboard on instead of dropping it (1.3.4.1)
+					input.blur();
 					if (input.value !== '') {
 						input.value = '';
 						input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1489,7 +1489,7 @@
 					watching = requestAnimationFrame(() => {
 						if (open && input.value.trim() !== '?') {
 							if (input.value.trim() === '') {
-								window.FundusFocus.letGo(input);   // hands the keyboard on instead of dropping it (1.3.4.1)
+								input.blur();
 							}
 							show(false);
 						}

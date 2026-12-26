@@ -535,7 +535,7 @@
 			i.addEventListener('keydown', (e) => {
 				if (e.key === 'Enter') {
 					e.preventDefault();
-					window.FundusFocus.letGo(i);   // hands the keyboard on instead of dropping it (1.3.4.1)
+					i.blur();
 				}
 			});
 			inp[k] = i;
@@ -831,7 +831,7 @@
 				return;
 			}
 			if (document.activeElement && (document.activeElement === inp.sender || document.activeElement === inp.subject)) {
-				window.FundusFocus.letGo(document.activeElement);   // a typed value still goes out (change)
+				document.activeElement.blur();   // a typed value still goes out (change)
 			}
 			st.open = false;
 			dlg.hidden = true;

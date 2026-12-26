@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.4.2 — 2026-12-26
+**Fixed**
+- Mac app (Safari): the change to the keyboard made in 1.3.4.1 is taken back. With it cmd+Q did not work at all.
+- Known: after going from the settings back to Fundus through the menu of Nextcloud, cmd+Q still needs a click into the search field first. The measuring log now notes what happens to cmd+Q.
+
 ## 1.3.4.1 — 2026-12-26
 **Fixed**
 - Mac app (Safari): cmd+Q works again after going from the settings back to Fundus through the menu of Nextcloud. Before, it did nothing until you clicked into the search field.

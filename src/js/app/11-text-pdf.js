@@ -665,7 +665,7 @@
 			findRemember(q.value);
 			q.value = '';
 			const had = document.activeElement === q;
-			window.FundusFocus.letGo(q);   // hands the keyboard on instead of dropping it (1.3.4.1)
+			q.blur();
 			if (had) {
 				viewerKeys();   // the keys to the PDF / text again
 			}

@@ -29,10 +29,52 @@
 	function keysSetup() {
 		document.addEventListener('keydown', (e) => keyRun(e, document, true), true);
 		document.addEventListener('keydown', (e) => keyRun(e, document, false));
+		quitProbe();
+	}
+	/*
+	 * Measuring aid for cmd+Q (1.3.4.2, Jo, Safari web app on the Mac). It only watches: nothing is held back, no focus is moved.
+	 *
+	 * WHAT IS KNOWN. After gear → settings in Nextcloud → Nextcloud's menu → Fundus, cmd+Q does nothing until the search field
+	 * is clicked. Measured in Chrome and WebKit here: the iframe that had the keyboard was removed with the viewer, and
+	 * document.hasFocus() is false from then on. The same complaint in 1.2.6.14 (00-history.js), solved there by leaving the click alone.
+	 * WHAT WAS TRIED AND TAKEN BACK. 1.3.4.1 handed the keyboard to an invisible element (1 px, opacity 0, tabindex -1) in
+	 * place of every blur() and before anything closed. document.hasFocus() was true then – and on Jo's Mac cmd+Q did nothing
+	 * AT ALL. So hasFocus() does not prove that cmd+Q works, no test here can, and Fundus itself holds the key back nowhere
+	 * (measured). Do not build that again without a log from the Mac that names the cause.
+	 * WHAT TO READ in the size log ("Messzeilen"; it outlives the app, "the run before"):
+	 *   "cmd down …"   the page heard the cmd key; "cmd+Q heard …" the Q as well: the page had the keyboard, macOS did not act
+	 *   "cmd down" without Q: macOS took the key; nothing at all: the page did not have the keyboard
+	 *   each with who has the focus and the last moves of it, newest first.
+	 */
+	const focusTrail = [];
+	const focusName = (el) => (el && el.tagName ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '')) : 'nobody');
+	function quitHeard(e, where) {
+		const q = e.metaKey && String(e.key).toLowerCase() === 'q';
+		if (e.repeat || !(q || e.key === 'Meta')) {
+			return;
+		}
+		sizeLog((q ? 'cmd+Q heard' : 'cmd down') + ' in ' + where + ', focus ' + focusName(document.activeElement) + ' ' + document.hasFocus()
+			+ (e.defaultPrevented ? ', HELD BACK' : '') + '; ' + focusTrail.map((x) => x.what + ' -' + Math.round((performance.now() - x.t) / 100) / 10 + 's').join(', '));
+		sizeLogKeep(true);   // the app may be gone the next moment
+	}
+	function quitProbe() {
+		if (splitTouch()) {
+			return;
+		}
+		const move = (what) => {
+			focusTrail.unshift({ what, t: performance.now() });
+			focusTrail.length = Math.min(focusTrail.length, 6);
+		};
+		document.addEventListener('focusin', (e) => move('to ' + focusName(e.target)), true);
+		document.addEventListener('focusout', (e) => move('from ' + focusName(e.target)), true);
+		window.addEventListener('focus', () => move('window on'));
+		window.addEventListener('blur', () => move('window off'));
+		window.addEventListener('keydown', (e) => quitHeard(e, 'Fundus'));
 	}
 	/** A page inside the viewer hears its keys itself: the entries marked "frame" are asked first there. */
 	function keysFrame(w) {
 		w.addEventListener('keydown', (e) => keyRun(e, w.document, false), true);
+		w.addEventListener('keydown', (e) => quitHeard(e, 'the page inside'), true);   // measuring aid, see quitProbe
 	}
 	/** ⌘S / Ctrl+S while a MiniMark document is open (1.1.2.76, Jo): saved by MiniMark – the browser's own
 	 *  "save page" never opens. Inside MiniMark's frame the keys go to MiniMark anyway. */
@@ -181,7 +223,7 @@
 				return;   // a page of this server: its keys are heard there
 			}
 		} catch (err) {
-			window.FundusFocus.letGo(a);   // from the iframe to the resting place (1.3.4.1), not to nobody
+			a.blur();
 		}
 	}
 

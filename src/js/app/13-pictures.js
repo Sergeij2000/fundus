@@ -974,9 +974,6 @@
 	});
 
 	function closeViewerNow() {
-		// the whole viewer goes, its head and find field too: the keyboard first (1.3.4.1; this was the way Jo found:
-		// settings in the viewer → Nextcloud's menu → Fundus → toFundus() → here, the iframe still holding the keyboard)
-		window.FundusFocus.leave($('fa-viewer'));
 		readOutFlush(-1);   // the mail read just now leaves the list of unread mails
 		clearTimeout(learnT);   // closed within the 3 seconds: not counted
 		clearTimeout(primeT);   // nothing shown: the laid-out printout goes

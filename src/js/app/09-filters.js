@@ -1028,7 +1028,7 @@
 			const any = ['fa-acct', 'fa-filter', 'fa-folders'].some((x) => $(x) && !$(x).hidden);
 			document.body.classList.toggle('fa-listsheet', any);
 			if (any && document.activeElement === $('fa-q')) {
-				window.FundusFocus.letGo($('fa-q'));   // hands the keyboard on instead of dropping it (1.3.4.1)
+				$('fa-q').blur();
 			}
 		}, 0);
 		const b = SHEET_BUTTONS[id] ? $(SHEET_BUTTONS[id]) : null;
@@ -1074,7 +1074,6 @@
 	}
 
 	function closeSheet(id) {
-		window.FundusFocus.leave($(id));   // a field or button in it held the keyboard (1.3.4.1)
 		$(id).hidden = true;
 		sheetButton(id, false);
 		if (id === 'fa-filter' && sheet.dirty) {

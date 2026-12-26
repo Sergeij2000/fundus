@@ -358,7 +358,9 @@
 				box.className = 'fundus-ask-gone';   // fades out; no longer "the" dialog, the next one may come at once
 				box.classList.add('fundus-ask-bye');
 				setTimeout(() => box.remove(), 160);
-				window.FundusFocus.back(back);   // nothing had it before, or that is gone: the resting place (1.3.4.1)
+				if (back && typeof back.focus === 'function' && document.contains(back)) {
+					back.focus({ preventScroll: true });
+				}
 				resolve({ ok, value: inp ? val() : undefined, checked: cb ? cb.checked : undefined, selected: sel ? sel.value : undefined });
 			};
 			const key = (e) => {

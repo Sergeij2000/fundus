@@ -391,7 +391,7 @@
 		// the button pressed lets go: Space, Enter and the page keys are the document's (1.3.3.5: they
 		// pressed the button again and brought the list back)
 		if (r0 && document.activeElement && (document.activeElement === $('fa-viewer-full') || main.contains(document.activeElement))) {
-			window.FundusFocus.letGo(document.activeElement);   // a picture takes no keys: then the resting place keeps them
+			document.activeElement.blur();
 			viewerFocus();
 		}
 		if (!want && r0 && viewer.hit) {
