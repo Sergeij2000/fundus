@@ -485,6 +485,14 @@
 			} else if (g.mode === 'swipe' && t.length === 1) {
 				const dx = t[0].clientX - g.x0;
 				const dy = t[0].clientY - g.y0;
+				/*
+				 * A finger never lies quite still. Taken as a swipe from the first pixel on (until 1.3.3.23), a tap that slipped
+				 * a little was held back here (preventDefault), and iPadOS then gives no click at all: the cover needed a
+				 * second tap (Jo, 26.12.2026). Test: tests/ui/tap_first.js.
+				 */
+				if (!g.dx && Math.hypot(dx, dy) < 8) {
+					return;
+				}
 				if (!g.dx && Math.abs(dy) > Math.abs(dx)) {
 					g.mode = '';   // up or down: not a page turn
 					return;

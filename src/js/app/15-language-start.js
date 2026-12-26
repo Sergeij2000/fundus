@@ -573,6 +573,8 @@
 		noPageZoom(window);
 		// iOS shows a button's pressed look (:active) only with a touch listener above it (1.1.2.77)
 		document.addEventListener('touchstart', () => {}, { passive: true });
+		tapSetup();
+		focusProbe();
 		// Every size event (1.1.2.66, from FZL-12C): decided once the size has been still for 200 ms; sizes
 		// below 200 pt (iOS reports 867×34 or 0×0 in a turn) are passed over and waited out
 		let splitT = 0;
@@ -1012,6 +1014,59 @@
 				design.title = tr('Always “Nextcloud” inside Nextcloud. You choose the theme in the Fundus app.');
 			}
 			design.addEventListener('change', () => window.FundusTheme.setDesign(design.value));
+			// the window of Fundus+ follows it in whatever browser it opens (1.3.3.24); one chosen earlier is told once
+			if (D.uid) {
+				// 1: told, 0: chosen since, still to be told (no network, not signed in)
+				const TOLD = 'fundus.app.lookTold';
+				const told = (v) => {
+					try {
+						if (v !== undefined) {
+							localStorage.setItem(TOLD, v);
+						}
+						return localStorage.getItem(TOLD);
+					} catch (e) {
+						return null;
+					}
+				};
+				// One after the other, and only the last of several quick choices: two on their way at once could overtake each other
+				let next = null;
+				let busy = false;
+				const send = async () => {
+					if (busy || !next) {
+						return;
+					}
+					busy = true;
+					const [c, first, tries] = next;
+					next = null;
+					try {
+						await apiPost('/api/look', { ...c, first: first ? '1' : '' });
+						if (!next) {
+							told('1');
+						}
+					} catch (e) {
+						if (!next && tries > 0) {
+							next = [c, first, tries - 1];
+							setTimeout(send, 5000);
+							busy = false;
+							return;
+						}
+					}
+					busy = false;
+					send();
+				};
+				const tell = (c, first, wait, tries) => {
+					next = [c, first, tries];
+					setTimeout(send, wait);
+				};
+				window.FundusTheme.onChoice((c, first) => {
+					if (!first) {
+						told('0');
+						tell(c, false, 400, 3);
+					} else if (told() !== '1') {
+						tell(c, told() === null, 3000, 1);
+					}
+				});
+			}
 		}
 		document.querySelector('#fa-acct .fa-version').addEventListener('click', mmDiagTap);
 		langUi();

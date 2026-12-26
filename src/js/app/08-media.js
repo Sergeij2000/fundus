@@ -907,6 +907,18 @@
 		// Back then shows that entry (1.1.1.60, Jo)
 		markPlaying(music.h);
 		sizeLog('music home' + (listOnly === true ? ' (player tap)' : '') + (key(f) !== key(music.q.f) ? ' to ' + (music.q.f.albumName || music.q.f.q || music.q.f.afield || 'list') : ' (list already shown)') + ' stack ' + nav.stack.length);
+		/*
+		 * THE PLAYER FIRST, its list behind it (1.3.3.24, Jo, video: on the way back into the big player one saw an empty list
+		 * of titles and that it was being searched for). The player needs nothing of that list – it has the title and its queue.
+		 * Waiting for the server's answer before opening it (until 1.3.3.23) showed that emptiness for as long as the answer took.
+		 * Test: tests/ui/music_home.js.
+		 */
+		const play = () => {
+			viewer.queueKeep = music.q;   // the list beside or behind is not there yet: the queue it plays from goes on
+			viewer.fadeIn = true;
+			openHit((st.shownKey === lastKey() && (st.hitList || []).find((x) => sameHit(x, music.h))) || music.h);
+			viewer.fadeIn = false;   // only this opening (it may also not open the viewer)
+		};
 		if (key(f) !== key(music.q.f)) {
 			navPush();
 			Object.assign(f, music.q.f);
@@ -914,21 +926,21 @@
 			qClearUi();
 			save();
 			updateBack();
+			if (listOnly !== true) {
+				play();
+			}
 			listLeave('in');
 			try {
 				await search(false);
 			} finally {
 				listLeaveEnd();
 			}
+			markPlayingSoon();   // the list beside or behind the player shows the title playing
+		} else if (listOnly === true) {
+			markPlayingSoon();   // the player stays as it is
+		} else {
+			play();
 		}
-		if (listOnly === true) {
-			markPlayingSoon();   // the player stays as it is; the list beside it shows the title playing
-			return;
-		}
-		const h = (st.hitList || []).find((x) => sameHit(x, music.h)) || music.h;
-		viewer.fadeIn = true;
-		openHit(h);
-		viewer.fadeIn = false;   // only this opening (it may also not open the viewer)
 	}
 	/** The star in the player: on (gold, filled, dot), off (grey outline), no favourites in the list (faint). */
 	function favDraw(b) {

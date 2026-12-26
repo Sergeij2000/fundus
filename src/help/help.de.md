@@ -600,7 +600,7 @@ Das Zahnrad :icon-gear: oben links öffnet die Einstellungen der App:
 | :icon-logout: | abmelden (auf der Fundus-Seite in Nextcloud meldest du dich über dein Profilbild ab) |
 | Sprache | automatisch, Deutsch oder Englisch |
 | Design | wie das Gerät, immer hell oder immer dunkel |
-| Thema | Farben und Formen: Fundus, Nextcloud, Apple, Android oder Windows. **Automatisch** nimmt das Thema deines Geräts, unter Linux „Fundus“ |
+| Thema | Farben und Formen: Fundus, Nextcloud, Apple, Android oder Windows. **Automatisch** nimmt das Thema deines Geräts, unter Linux „Fundus“. Das Fenster von Fundus+ übernimmt Design und Thema, auch in einem anderen Browser |
 | Zoom (nur iPhone und iPad) | alles größer oder kleiner |
 | Position der Liste | links oder rechts vom Dokument |
 

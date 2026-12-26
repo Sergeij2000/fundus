@@ -24,6 +24,11 @@
  * js/embed.js, which runs before this, says so on <html>: data-design-fixed. Light or dark it keeps apart from the app:
  * data-store (whose setting it is) and data-scheme (as chosen in Nextcloud, empty: like the device) – that is what
  * "Automatic" means for light and dark there.
+ *
+ * THE WINDOW OF FUNDUS+ (1.3.3.24, Jo) looks as the app was last set on this kind of device: the bookmarklet often runs in another
+ * browser than the app, with a store of its own. So every choice goes to the server too (told; js/app.js sends it), and the
+ * page of Fundus+ brings them along (data-look, lib/Service/LookChoice.php). It wins there over what that browser has kept.
+ * Test: tests/ui/plus_look.js.
  */
 (function () {
 	'use strict';
@@ -39,11 +44,27 @@
 		return /android/i.test(s) ? 'android' : /mac|iphone|ipad|ipod|\bios\b/i.test(s) ? 'apple' : /win/i.test(s) ? 'windows' : 'fundus';
 	}
 	const AUTO = root.dataset.scheme || 'auto';
+	/** The kind of device, as the server keeps the choice. An iPad may call itself a Mac – one with a touch screen. */
+	function system() {
+		const s = (navigator.platform || '') + ' ' + (navigator.userAgent || '');
+		return /android/i.test(s) ? 'android' : /iphone|ipad|ipod/i.test(s) || (/mac/i.test(s) && navigator.maxTouchPoints > 1) ? 'ios'
+			: /mac/i.test(s) ? 'mac' : /win/i.test(s) ? 'windows' : 'other';
+	}
+	let given = null;   // Fundus+: as chosen in the app
+	try {
+		given = JSON.parse(root.dataset.look || 'null');
+		given = given && given[system()] || null;
+	} catch (e) {
+		given = null;
+	}
 	const YES = '(min-width: 0px)';
 	const NO = '(max-width: 1px)';
 	const orig = new WeakMap();   // media rule → its own condition
 
 	function read() {
+		if (given) {
+			return given.theme;
+		}
 		try {
 			const v = localStorage.getItem(KEY);
 			return v === 'light' || v === 'dark' ? v : 'auto';
@@ -125,7 +146,7 @@
 	}
 	let look = FIXED || 'auto';
 	try {
-		const v = FIXED ? '' : localStorage.getItem(DESIGN);
+		const v = FIXED ? '' : given ? given.design : localStorage.getItem(DESIGN);
 		look = DESIGNS.includes(v) ? v : look;
 	} catch (e) {
 		// no storage: automatic
@@ -200,7 +221,28 @@
 	});
 	window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(tellAll, 0));
 
+	/** Somebody wants to know of every choice (js/app.js, for the server); at once: one made before the server was told (first). */
+	let told = null;
+	const choice = () => ({ system: system(), theme: cur, design: look });
+	function tellChoice() {
+		if (told && !FIXED) {
+			told(choice(), false);
+		}
+	}
+
 	window.FundusTheme = {
+		onChoice(fn) {
+			told = fn;
+			let own = false;
+			try {
+				own = !!(localStorage.getItem(KEY) || localStorage.getItem(DESIGN));
+			} catch (e) {
+				// nothing kept
+			}
+			if (own && !given && !FIXED) {
+				fn(choice(), true);
+			}
+		},
 		get: () => cur,
 		set(theme) {
 			cur = theme === 'light' || theme === 'dark' ? theme : 'auto';
@@ -215,6 +257,7 @@
 			}
 			apply(cur);
 			tellAll();
+			tellChoice();
 		},
 		design: () => look,
 		fixed: () => !!FIXED,
@@ -228,6 +271,7 @@
 			} catch (e) {
 				// kept for this visit only
 			}
+			tellChoice();
 			// the change glides where the browser can do that
 			const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 			if (document.startViewTransition && !still) {

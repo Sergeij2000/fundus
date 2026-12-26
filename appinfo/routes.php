@@ -86,6 +86,7 @@ return ['routes' => [
 	['name' => 'api#mailImage', 'url' => '/api/mail/image', 'verb' => 'GET'],
 	['name' => 'api#setMailPrefs', 'url' => '/api/mail/prefs', 'verb' => 'POST'],
 	['name' => 'api#setFilterDefault', 'url' => '/api/filter/default', 'verb' => 'POST'],
+	['name' => 'api#setLook', 'url' => '/api/look', 'verb' => 'POST'],
 	['name' => 'api#setFilterPresets', 'url' => '/api/filter/presets', 'verb' => 'POST'],
 	['name' => 'api#fileInfo', 'url' => '/api/fileinfo', 'verb' => 'GET'],
 	['name' => 'api#getProps', 'url' => '/api/props', 'verb' => 'GET'],

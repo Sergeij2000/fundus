@@ -9,7 +9,7 @@ $t = $_['l10n'];
 $tx = static fn (string $k): string => $t[$k] ?? $k;
 ?>
 <!doctype html>
-<html lang="<?php p($_['lang'] ?? 'de'); ?>">
+<html lang="<?php p($_['lang'] ?? 'de'); ?>"<?php if (($_['look'] ?? '') !== '') { /* the window of Fundus+ only (LookChoice) */ ?> data-look="<?php p($_['look']); ?>"<?php } ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">

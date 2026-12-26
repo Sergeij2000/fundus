@@ -913,7 +913,18 @@
 		}
 		if (v.classList.contains('fa-nav-off')) {
 			navWake.at = Date.now();
-			navWake();
+			/*
+			 * By finger the arrows come back only after the click (1.3.3.24, Jo, iPad: "next" and the cover often needed a
+			 * second tap, only since the arrows fade and a tap brings them back – 1.3.3.3 and 1.3.3.6). iPhone and iPad send a
+			 * mouse move before the click of a tap; when something to press comes into sight just then, they take the tap for
+			 * "pointing at it" and give no click. So nothing may appear between the finger going up and the click.
+			 */
+			clearTimeout(navTap.t);
+			if (e.pointerType === 'mouse') {
+				navWake();
+			} else {
+				navTap.t = setTimeout(navWake, 400);
+			}
 			return;
 		}
 		const page = e.target && (e.target.ownerDocument !== document || $('fa-viewer-frame').contains(e.target));
@@ -927,6 +938,91 @@
 		clearTimeout(navWake.t);
 		v.classList.add('fa-nav-off');
 		navWake.put = true;
+	}
+	/*
+	 * EVERY BUTTON ANSWERS THE FIRST TAP on iPhone and iPad (1.3.3.24, Jo: the player's buttons, the cover, and after them
+	 * others like the filter button often needed a second one). There a tap becomes a click only after a pretended mouse move;
+	 * whatever comes into sight, or is still being pointed at, can swallow the click. So Fundus gives the click itself as
+	 * soon as the finger goes up, and iOS' own is called off (preventDefault). One door for all buttons of the app, and in the
+	 * music player for its whole page (the cover leads to the list, playerTapHome).
+	 *
+	 * Left to iOS as before:
+	 *  - a finger that moved or stayed (scrolling, a swipe, a long press), two fingers, a tap that stops a coasting list;
+	 *  - the rows of the list: they have swipes, long press and links of their own;
+	 *  - while something is being typed: iOS then takes the focus away as it should;
+	 *  - whoever has handled the tap already (barTap): listened to last, on the document.
+	 * Sound may start and windows may open from here: the end of a touch counts as the user's own act.
+	 * Android and computers do not need it. Test: tests/ui/tap_first.js (touch events only, without the click).
+	 */
+	function tapSetup() {
+		if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+			return;
+		}
+		let at = null;
+		let scrolled = 0;
+		document.addEventListener('scroll', () => {
+			scrolled = Date.now();
+		}, { capture: true, passive: true });
+		const target = (t) => {
+			if (!(t instanceof Element) || t.closest('#fa-results')) {
+				return null;
+			}
+			const b = t.closest('button, [role="button"], a, label, input, select, textarea, audio, [role="slider"], [contenteditable]');
+			if (b) {
+				return b.matches('button:not(:disabled), [role="button"]') ? b : null;
+			}
+			return viewer.mode === 'audio' && t.closest('#fa-viewer-frame') ? t : null;
+		};
+		document.addEventListener('touchstart', (e) => {
+			const el = e.touches.length === 1 && Date.now() - scrolled > 120 ? target(e.target) : null;
+			at = el ? { el, x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+		}, { capture: true, passive: true });
+		document.addEventListener('touchmove', (e) => {
+			if (at && (e.touches.length !== 1 || Math.hypot(e.touches[0].clientX - at.x, e.touches[0].clientY - at.y) > 12)) {
+				at = null;
+			}
+		}, { capture: true, passive: true });
+		document.addEventListener('touchcancel', () => {
+			at = null;
+		}, { capture: true, passive: true });
+		document.addEventListener('touchend', (e) => {
+			const a = at;
+			at = null;
+			const on = document.activeElement;
+			if (!a || e.defaultPrevented || !e.cancelable || e.touches.length || Date.now() - a.t > 500 || scrolled > a.t || !a.el.isConnected
+				|| (on && (/^(INPUT|TEXTAREA|SELECT)$/.test(on.tagName) || on.isContentEditable))) {
+				return;
+			}
+			e.preventDefault();
+			a.el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: a.x, clientY: a.y }));
+		});
+	}
+	/*
+	 * Measuring aid (1.3.3.24, Jo, Mac: clicked from another program into Fundus, play/pause answers only the second click).
+	 * macOS keeps the click that brings a window to the front to itself, unless the browser asks for it. What of it a page
+	 * gets to know in Safari's app window is not known here: the first events after the window came to the front go into the size log.
+	 */
+	function focusProbe() {
+		if (splitTouch()) {
+			return;
+		}
+		const KINDS = ['mousemove', 'mouseover', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'keyup'];
+		window.addEventListener('focus', () => {
+			const t0 = performance.now();
+			const got = [];
+			const hear = (e) => {
+				const el = e.target instanceof Element ? e.target.closest('button') || e.target : null;
+				if (got.length < 10 && !(e.type === 'mousemove' && got.some((x) => x.startsWith('mousemove')))) {
+					got.push(e.type + (e.buttons ? ' b' + e.buttons : '') + (e.metaKey ? ' cmd' : '') + ' +' + Math.round(performance.now() - t0)
+						+ (el && el.tagName ? ' ' + (el.id || String(el.className).split(' ')[0] || el.tagName) : ''));
+				}
+			};
+			KINDS.forEach((k) => window.addEventListener(k, hear, { capture: true, passive: true }));
+			setTimeout(() => {
+				KINDS.forEach((k) => window.removeEventListener(k, hear, { capture: true }));
+				sizeLog('window to the front: ' + (got.join(', ') || 'nothing'));
+			}, 1000);
+		});
 	}
 	/** A file shown: arrows that had faded stay away while turning on, else the time starts anew. */
 	function navShown() {

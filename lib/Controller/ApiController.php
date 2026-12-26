@@ -435,6 +435,18 @@ class ApiController extends Controller {
 		return new JSONResponse(['default' => $fd->set($uid, $v)]);
 	}
 
+	/** The look chosen in the app, for the window of Fundus+ (1.3.3.24). */
+	#[NoAdminRequired]
+	public function setLook(): JSONResponse {
+		$uid = $this->userSession->getUser()?->getUID();
+		if ($uid === null) {
+			return new JSONResponse(['error' => 'not signed in'], 401);
+		}
+		$ok = \OCP\Server::get(\OCA\Fundus\Service\LookChoice::class)->set($uid, (string)$this->request->getParam('system', ''),
+			['theme' => (string)$this->request->getParam('theme', ''), 'design' => (string)$this->request->getParam('design', '')], (bool)$this->request->getParam('first', ''));
+		return new JSONResponse(['ok' => $ok]);
+	}
+
 	/** The saved filters (1.1.2.82): the whole list, in its order (adding, replacing, deleting). */
 	#[NoAdminRequired]
 	public function setFilterPresets(): JSONResponse {

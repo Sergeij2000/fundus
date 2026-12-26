@@ -600,7 +600,7 @@ The gear :icon-gear: at the top left opens the settings of the app:
 | :icon-logout: | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
 | Language | automatic, German or English |
 | Appearance | like the device, always light or always dark |
-| Theme | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the theme of your device, on Linux “Fundus” |
+| Theme | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the theme of your device, on Linux “Fundus”. The Fundus+ window takes over appearance and theme, in another browser too |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
 

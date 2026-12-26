@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.3.24 — 2026-12-26
+### Changed
+- The list answers much faster: the filing places on the cards are looked up for the entries shown only, no longer worked out from the whole filing each time.
+- From the music bar the big player opens at once; its list loads behind it.
+- The Fundus+ window takes over the appearance and theme set in the app, in another browser too.
+### Fixed
+- iPhone and iPad: buttons of the music player, the cover and buttons used after them answer the first tap.
+
 ## 1.3.3.23 — 2026-12-25
 ### Changed
 - The two rows in the settings have the usual names now: "Appearance" is light, dark or automatic, "Theme" is Fundus, Nextcloud, Apple, Android or Windows. What you have chosen stays.

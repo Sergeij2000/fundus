@@ -208,7 +208,13 @@ class PageController extends Controller {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function collectPage(): TemplateResponse {
-		return $this->app();
+		$response = $this->app();
+		$uid = $this->userSession->getUser()?->getUID() ?? '';
+		if ($uid !== '') {
+			// it looks as the app was set on this kind of device, whatever browser this is (1.3.3.24)
+			$response->setParams($response->getParams() + ['look' => (string)json_encode((object)\OCP\Server::get(\OCA\Fundus\Service\LookChoice::class)->all($uid))]);
+		}
+		return $response;
 	}
 
 	/**

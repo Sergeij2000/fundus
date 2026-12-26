@@ -8,7 +8,7 @@ Du weißt, dass du das Dokument hast. Aber wo? Fundus sucht in all deinen Dateie
 
 Fundus ist eine App für deine [Nextcloud](https://nextcloud.com). Alles läuft auf deinem eigenen Server. Deine Dateien bleiben, wo sie sind, und niemand sonst bekommt sie zu sehen.
 
-Aktuelle Version: **1.3.3.23** · [Was ist neu?](CHANGELOG.md) · Kostenlos und quelloffen ([AGPL-3.0](LICENSE))
+Aktuelle Version: **1.3.3.24** · [Was ist neu?](CHANGELOG.md) · Kostenlos und quelloffen ([AGPL-3.0](LICENSE))
 
 ## Was du mit Fundus machst
 

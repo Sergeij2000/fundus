@@ -1126,6 +1126,9 @@ class BinderService {
 		if ($nodes === [] || $ids === []) {
 			return [];
 		}
+		if ($quick && ($cards = $this->cards($uid, $ids)) !== null) {
+			return $cards;   // the usual way of the list since 1.3.3.24
+		}
 		$hand = $this->handOf($uid, $ids);
 		if ($quick) {
 			// for the list (1.2.7.42): only from what is worked out already – never the rules over the page, the list
@@ -1136,6 +1139,7 @@ class BinderService {
 			}
 			$u = array_fill_keys($ids, true);
 			$sets = array_map(fn ($set) => array_intersect_key($set, $u), $kept['sets']);
+			$this->cardsKeep($uid, $kept);   // not kept for the cards yet (just updated): from the next part on they are
 			$nodes = $this->allNodes($uid, true);   // the automatic tabs too (1.2.7.46): the card names the deepest
 		} else {
 			$u = $this->universe($uid, $ids, $paths);
@@ -1163,6 +1167,165 @@ class BinderService {
 				usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
 				$out[$f] = $list;
 			}
+		}
+		return $out;
+	}
+
+	/*
+	 * THE PLACES ON THE CARDS (1.3.3.24, Jo's times: 0.90–0.94 of 1.0 s of every answer went into them, for 68 and 110 entries).
+	 * Until then each part of a list counted all of the user's documents (is what is kept still right?) and unpacked the whole
+	 * filing, every binder with every number in it, to look up a few. Now the filing is kept a second time the other way
+	 * round: entry → its deepest places, in small packs of neighbouring numbers (CARD_PACK), and only the packs of the entries
+	 * shown are read.
+	 *
+	 * Rules that must stay:
+	 *  - Written together with the filing itself (keepSets), with the same key: other binders, other rules, another recognised
+	 *    type → the key differs → no places this time, exactly as before (the list never waits for the filing, 1.2.7.42).
+	 *  - Nothing is counted here. What was read again since the filing was worked out is asked for the shown entries alone
+	 *    (indexed_at) and worked out for them alone; removed ones are in no list anyway.
+	 *  - Every pack names the writing it belongs to (gen) and the head lists all packs: one dropped by the cache or half
+	 *    written is noticed, and the old way answers – never a card with a wrong or a silently missing place.
+	 * Test: tests/server/binders_cards.php (the same answers as the old way, 200,000 documents).
+	 */
+	private const CARD_PACK = 512;
+
+	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
+	private function setsKey(string $uid, array $nodes): string {
+		$hand = $nodes === [] ? [] : $this->handOf($uid);
+		return md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto7']) ?: '');
+	}
+
+	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */
+	private function cardsKeep(string $uid, array $p): void {
+		if (!isset($p['key']) || !empty($p['stale'])) {
+			return;
+		}
+		try {
+			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$nodes = $this->nodes($uid) + $p['virt'];
+			$kids = [];
+			foreach ($nodes as $id => $n) {
+				if (($p['sets'][$id] ?? []) !== []) {
+					$kids[$n['parent']][] = $p['sets'][$id];
+				}
+			}
+			$packs = [];
+			foreach ($nodes as $id => $n) {
+				$below = $kids[$id] ?? [];
+				foreach ($p['sets'][$id] ?? [] as $f => $_) {
+					foreach ($below as $set) {
+						if (isset($set[$f])) {
+							continue 2;   // a tab below holds it: shown there
+						}
+					}
+					// one place: the number itself, several: a text – an array for each would take many times the memory
+					$pack = intdiv($f, self::CARD_PACK);
+					$packs[$pack][$f] = isset($packs[$pack][$f]) ? $packs[$pack][$f] . ',' . $id : $id;
+				}
+			}
+			$ck = 'cards-' . md5($uid);
+			$gen = uniqid('', true);
+			$ttl = max(60, 6 * 3600 - (time() - $p['made']));
+			foreach ($packs as $k => $list) {
+				$cache->set($ck . '-' . $k, ['gen' => $gen, 'f' => $list], $ttl);
+			}
+			$cache->set($ck . '-virt', ['gen' => $gen, 'virt' => $p['virt']], $ttl);
+			$cache->set($ck, ['key' => $p['key'], 'gen' => $gen, 'at' => $p['at'], 'packs' => array_fill_keys(array_keys($packs), true),
+				'paths' => array_map(fn ($v) => implode(' › ', $v['path']), $p['virt'])], $ttl);
+		} catch (\Throwable $e) {
+			// without the cache: the old way
+		}
+	}
+
+	/** The places of these entries from the packs. null: not kept, or not whole – the old way answers. */
+	private function cards(string $uid, array $ids): ?array {
+		if (isset($this->setsOf[$uid])) {
+			return null;   // worked out in this very request
+		}
+		try {
+			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$ck = 'cards-' . md5($uid);
+			$head = $cache->get($ck);
+			if (!is_array($head) || !isset($head['gen'], $head['packs'], $head['paths'])) {
+				return null;
+			}
+			$nodes = $this->nodes($uid);
+			if ($head['key'] !== $this->setsKey($uid, $nodes)) {
+				return [];   // to be worked out anew: the cards come without their places this time
+			}
+			$packs = [];
+			$found = [];
+			foreach ($ids as $f) {
+				$k = intdiv($f, self::CARD_PACK);
+				if (!isset($head['packs'][$k])) {
+					continue;
+				}
+				$packs[$k] ??= $cache->get($ck . '-' . $k);
+				if (!is_array($packs[$k]) || ($packs[$k]['gen'] ?? '') !== $head['gen']) {
+					return null;
+				}
+				if (isset($packs[$k]['f'][$f])) {
+					$found[$f] = array_map('intval', explode(',', (string)$packs[$k]['f'][$f]));
+				}
+			}
+			$paths = $head['paths'];
+			$new = $this->readSince($ids, (int)$head['at']);
+			if ($new !== []) {
+				$virt = $cache->get($ck . '-virt');
+				if (!is_array($virt) || ($virt['gen'] ?? '') !== $head['gen']) {
+					return null;
+				}
+				$virt = $virt['virt'];
+				$found = array_diff_key($found, array_fill_keys($new, true));
+				$u = array_filter($this->universe($uid, $new), fn ($d) => self::filable($d));
+				if ($u !== []) {
+					$sets = $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)));
+					foreach ($this->autoTabs($nodes, $sets, $u, $virt) as $id => $set) {
+						$sets[$id] = ($sets[$id] ?? []) + $set;
+					}
+					$all = $nodes + $virt;
+					foreach ($sets as $id => $set) {
+						foreach ($set as $f => $_) {
+							foreach ($sets as $c => $below) {
+								if (isset($below[$f]) && ($all[$c]['parent'] ?? 0) === $id) {
+									continue 2;
+								}
+							}
+							$found[$f][] = $id;
+							$paths[$id] ??= implode(' › ', $all[$id]['path']);
+						}
+					}
+				}
+			}
+			$hand = $this->handOf($uid, $ids);
+			$out = [];
+			foreach ($found as $f => $at) {
+				$list = [];
+				foreach ($at as $id) {
+					$list[] = ['id' => $id, 'path' => isset($nodes[$id]) ? implode(' › ', $nodes[$id]['path']) : ($paths[$id] ?? ''), 'hand' => ($hand[$f][$id] ?? 0) === 1];
+				}
+				usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+				$out[$f] = $list;
+			}
+			return $out;
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
+	/** Which of these entries were read at or after $at. @return list<int> */
+	private function readSince(array $ids, int $at): array {
+		$out = [];
+		foreach (array_chunk($ids, 500) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->gte('indexed_at', $qb->createNamedParameter($at, IQueryBuilder::PARAM_INT)));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$out[] = (int)$row['file_id'];
+			}
+			$r->closeCursor();
 		}
 		return $out;
 	}
@@ -1229,9 +1392,7 @@ class BinderService {
 			return $this->setsOf[$uid];
 		}
 		$nodes = $this->nodes($uid);
-		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		$key = md5(json_encode([$nodes, $hand, $this->store->classStamp(), $this->filingHow(), $this->neverOf($uid), 'auto7']) ?: '');
-		[$n, $at] = $this->docCount($uid);
+		$key = $this->setsKey($uid, $nodes);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
 		$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
@@ -1242,12 +1403,21 @@ class BinderService {
 			if (is_array($hit) && isset($hit['sets'])) {
 				$stale = $hit;
 			}
+			if ($kept && (!is_array($hit) || ($hit['key'] ?? '') !== $key)) {
+				return null;   // nothing to go by: not even counted (1.3.3.24)
+			}
+		} catch (\Throwable $e) {
+			$hit = null;
+			$cache = null;
+		}
+		[$n, $at] = $this->docCount($uid);
+		try {
 			if (is_array($hit) && ($hit['key'] ?? '') === $key && (int)($hit['made'] ?? 0) > time() - 6 * 3600) {
 				$sets = array_map($keys, $hit['sets']);
 				$inbox = $keys($hit['inbox']);
 				$virt = is_array($hit['virt'] ?? null) ? $hit['virt'] : [];
 				if ((int)$hit['at'] === $at && (int)$hit['n'] === $n) {
-					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
+					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt, 'key' => $key, 'at' => $at, 'made' => (int)$hit['made']];
 				}
 				$new = $this->idsSince($uid, (int)$hit['at'], $kept ? 300 : 3000);
 				if ($new !== null) {
@@ -1290,7 +1460,9 @@ class BinderService {
 						$inbox = array_intersect_key($inbox, $there);
 					}
 					$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt);
-					return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
+					$this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt, 'key' => $key, 'at' => $at, 'made' => (int)$hit['made']];
+					$this->cardsKeep($uid, $this->setsOf[$uid]);
+					return $this->setsOf[$uid];
 				}
 			}
 		} catch (\Throwable $e) {
@@ -1327,7 +1499,7 @@ class BinderService {
 			}
 		};
 		$tick(0);
-		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $hand, $tick);
+		$sets = $nodes === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid), $tick);
 		$virt = [];
 		foreach ($this->autoTabs($nodes, $sets, $u, $virt) as $id => $set) {
 			$sets[$id] = $set;
@@ -1342,13 +1514,16 @@ class BinderService {
 				$inbox[$f] = true;
 			}
 		}
-		$this->keepSets($cache, $ck, $key, $n, $at, time(), $sets, $inbox, $virt);
+		$made = time();
+		$this->keepSets($cache, $ck, $key, $n, $at, $made, $sets, $inbox, $virt);
 		try {
 			$cache?->set($bk, 0, 1);
 		} catch (\Throwable $e) {
 			// it runs out by itself
 		}
-		return $this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt];
+		$this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt, 'key' => $key, 'at' => $at, 'made' => $made];
+		$this->cardsKeep($uid, $this->setsOf[$uid]);
+		return $this->setsOf[$uid];
 	}
 
 	// ------------------------------------------------------------------ automatic tabs (1.2.7.46)
