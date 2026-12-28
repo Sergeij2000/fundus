@@ -644,6 +644,7 @@
 					}
 				},
 				searching: () => f.q !== '',
+				nodeMenu: window.FundusPlace ? (node, x, y) => filingMenu(node, x, y) : null,
 				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),
 				relabel: () => {

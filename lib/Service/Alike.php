@@ -29,6 +29,8 @@ final class Alike {
 	/** Lines whose value is another one on every paper. */
 	private const PASSING = '/rechnungs?(-|\s)?(nr|nummer)|beleg|datum|date|betrag|summe|saldo|amount|total|balance|invoice (no|number)|seite|page|kwh|verbrauch|zählerstand|stand\b|fällig|due|zeitraum|period|uhr\b|mwst|ust\b|vat\b/iu';
 
+	private const MONTH = '(?:jan|feb|mär|mrz|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)(?:uar|ruar|uary|ruary|z|ch|il|i|e|y|ust|t|tember|ober|ember)?';
+
 	/** Compared are words only: lower case, street written one way ("Straße", "Strasse", "Str."), no signs. With a space at both ends. */
 	public static function norm(string $s): string {
 		$s = mb_strtolower(str_replace("\u{ad}", '', $s), 'UTF-8');
@@ -54,7 +56,8 @@ final class Alike {
 	}
 
 	/**
-	 * Marks as they came from the browser or the database: [kind, value, place]. kind: text, sender, type – or year (1.3.6.7): nothing that has to be
+	 * Marks as they came from the browser or the database: [kind, value, place]. kind: text, sender, type, doc (this one entry only, by its
+	 * number: when nothing on it tells its fellows) – or year (1.3.6.7): nothing that has to be
 	 * there, but where the year is read by which the papers go into tabs; then [.., word before it, word after it].
 	 * place: how many words stand before it in the text of the paper it was marked on; -1: it may stand anywhere; none: not looked up yet.
 	 * @return list<array>
@@ -64,7 +67,8 @@ final class Alike {
 		foreach (is_array($list) ? $list : [] as $m) {
 			$k = is_array($m) ? (string)($m[0] ?? '') : '';
 			$v = is_array($m) && is_scalar($m[1] ?? null) ? trim(preg_replace('/\s+/u', ' ', (string)$m[1]) ?? '') : '';
-			if (!in_array($k, ['text', 'sender', 'type', 'year'], true) || $v === '' || ($k === 'text' && trim(self::norm($v)) === '') || ($k === 'year' && !preg_match('/^(?:19|20)\d\d$/', $v))) {
+			if (!in_array($k, ['text', 'sender', 'type', 'year', 'doc'], true) || $v === '' || ($k === 'text' && trim(self::norm($v)) === '')
+				|| ($k === 'year' && !preg_match('/^(?:19|20)\d\d$/', $v)) || ($k === 'doc' && !ctype_digit($v))) {
 				continue;
 			}
 			$c = [$k, mb_substr($v, 0, 160, 'UTF-8')];
@@ -198,6 +202,30 @@ final class Alike {
 		return array_values($marks);
 	}
 
+	/**
+	 * The words of the line a year stands in, without what changes ("Certificate for the year 2010" → "Certificate for the year"): on the next
+	 * paper of the kind the same words stand beside another year. '' when there is nothing but a date.
+	 */
+	public static function yearLine(string $raw, int $year, int $place): string {
+		$at = 0;
+		$best = null;
+		foreach (self::lines($raw, 400) as $l) {
+			$w = self::words(self::norm($l));
+			foreach (self::years($w) as $i => $y) {
+				if ($y === $year && ($best === null || abs($at + $i - $place) < $best[0])) {
+					$best = [abs($at + $i - $place), $l];
+				}
+			}
+			$at += count($w);
+		}
+		if ($best === null) {
+			return '';
+		}
+		$l = preg_replace('/(?<!\p{L})(?:' . self::MONTH . ')(?!\p{L})/iu', '|', $best[1]) ?? $best[1];
+		$g = self::gist($l);
+		return mb_strlen($g, 'UTF-8') >= 8 ? $g : '';
+	}
+
 	/** The years in a text: "2024", "01.02.2024", "01.02.24". @param list<string> $text @return array<int,int> place => year */
 	public static function years(array $text): array {
 		$out = [];
@@ -224,7 +252,7 @@ final class Alike {
 	private static function beside(array $text, int $i, int $dir): string {
 		for ($k = 1; $k <= 6; $k++) {
 			$t = $text[$i + $dir * $k] ?? '';
-			if (preg_match('/^\p{L}{3,}$/u', $t) && !preg_match('/^(?:jan|feb|mär|mrz|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)(?:uar|ruar|uary|ruary|z|ch|il|i|e|y|ust|t|tember|ober|ember)?$/u', $t)) {
+			if (preg_match('/^\p{L}{3,}$/u', $t) && !preg_match('/^(?:' . self::MONTH . ')$/u', $t)) {
 				return $t;
 			}
 		}

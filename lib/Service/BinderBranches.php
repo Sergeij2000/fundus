@@ -165,7 +165,7 @@ trait BinderBranches {
 			}
 		}
 		if ($old === null) {
-			$rest = array_diff_key($this->store->tree()->ofKind($uid, [DirTree::DOC]), $new);
+			$rest = array_diff_key($this->store->tree()->ofKind($uid, [DirTree::DOC]) + array_filter($hand, fn ($m) => isset($m[self::inboxId($uid)])), $new);
 		} else {
 			$inbox = array_diff_key($inbox, $new);
 			$rest = array_diff_key($left, $new);
@@ -175,7 +175,7 @@ trait BinderBranches {
 		}
 		foreach (array_chunk(array_keys($rest), 5000) as $chunk) {
 			foreach ($this->entries($uid, $chunk, false) as $f => $d) {
-				if (self::inboxish($d)) {
+				if (self::toInboxish($uid, $d, $hand[$f] ?? [])) {
 					$inbox[$f] = true;
 				}
 			}

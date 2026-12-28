@@ -784,7 +784,8 @@ class ApiController extends Controller {
 			} elseif ($op === 'set') {
 				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null);
 			} elseif ($op === 'del') {
-				$extra['n'] = $b->delete($uid, $id);
+				$extra['gone'] = $b->emptyNode($uid, $id, true);   // one door with the filing in the app (BinderBack)
+				$extra['n'] = $extra['gone']['tabs'] + 1;
 			} elseif ($op === 'move') {
 				$b->move($uid, $id, $parent);
 			} elseif ($op === 'merge') {
@@ -908,13 +909,13 @@ class ApiController extends Controller {
 	/**
 	 * Filing by example (1.3.6.7, BinderAlike). op: file – one paper into a node, its fellows follow (marks, in, out, made; token: a step corrected);
 	 * differ – what tells it from the papers of another node (a, b; whole: all belong here); undo; read – its lines for the marker; count – how
-	 * many these marks hold for; stacks – the inbox (or node) laid on stacks; same – the tabs of another node made below this one.
+	 * many these marks hold for; empty, delete – a binder or tab (whole: only what would happen), inbox – entries (ids) back into the inbox; stacks – the inbox (or node) laid on stacks; same – the tabs of another node made below this one.
 	 */
 	#[NoAdminRequired]
 	public function alikeBinders(string $op = '', int $id = 0, int $node = 0, int $other = 0, string $token = '', string $a = '', string $b = '', bool $whole = false): JSONResponse {
 		$list = function (string $k): array {
 			$v = $this->request->getParam($k, []);
-			return is_array($v) ? array_slice($v, 0, 500) : [];
+			return is_array($v) ? array_slice($v, 0, 2000) : [];
 		};
 		return $this->collectCall(function ($uid) use ($op, $id, $node, $other, $token, $a, $b, $whole, $list) {
 			$s = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
@@ -922,6 +923,8 @@ class ApiController extends Controller {
 				'file' => $s->fileAlike($uid, $id, $node, ['token' => $token, 'marks' => $list('marks'), 'plus' => $list('plus'), 'in' => $list('in'), 'out' => $list('out'), 'made' => $list('made')]),
 				'differ' => $s->differ($uid, $id, $node, $other, $a, $b, $whole, $token, array_map('intval', $list('made'))),
 				'undo' => $s->undoAlike($uid, $token),
+				'empty', 'delete' => $s->emptyNode($uid, $node, $op === 'delete', $whole),
+				'inbox' => $s->toInbox($uid, $list('ids')),
 				'read' => $s->readFor($uid, $id),
 				'count' => $s->countAlike($uid, $id, $list('marks')),
 				'stacks' => $s->stacks($uid, $node),

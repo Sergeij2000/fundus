@@ -26,6 +26,7 @@ use OCP\IL10N;
  */
 class BinderService {
 	use BinderBranches;   // what the binders hold, from the branches of the folder tree (1.3.5.7)
+	use BinderBack;       // emptied, deleted, taken out: back into the inbox (1.3.6.8)
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
@@ -671,7 +672,7 @@ class BinderService {
 		$nodes = $this->nodes($uid);
 		$hand = 0;
 		foreach ($this->handOf($uid) as $marks) {
-			$hand += count($marks);
+			$hand += count(array_intersect_key($marks, $nodes));
 		}
 		return ['binders' => count(array_filter($nodes, fn ($n) => $n['parent'] === 0)), 'tabs' => count(array_filter($nodes, fn ($n) => $n['parent'] !== 0)),
 			'hand' => $hand];
@@ -1316,8 +1317,8 @@ class BinderService {
 		return $out;
 	}
 
-	/** What was done by hand: file id => binder id => 1 / -1 (all the user's, or for these entries). */
-	private function handOf(string $uid, ?array $ids = null): array {
+	/** What was done by hand: file id => binder id => 1 / -1 (all the user's, or for these entries); $raw: -2 told from -1 (BinderBack, rule 4). */
+	private function handOf(string $uid, ?array $ids = null, bool $raw = false): array {
 		$out = [];
 		try {
 			foreach ($ids === null ? [null] : array_chunk($ids, 500) as $chunk) {
@@ -1329,7 +1330,7 @@ class BinderService {
 				}
 				$r = $qb->executeQuery();
 				while ($row = $r->fetch()) {
-					$out[(int)$row['file_id']][(int)$row['binder_id']] = (int)$row['mode'] < 0 ? -1 : 1;
+					$out[(int)$row['file_id']][(int)$row['binder_id']] = $raw ? (int)$row['mode'] : ((int)$row['mode'] < 0 ? -1 : 1);
 				}
 				$r->closeCursor();
 			}
@@ -1721,7 +1722,7 @@ class BinderService {
 								break;
 							}
 						}
-						if (!$in && self::inboxish($d)) {
+						if (!$in && self::toInboxish($uid, $d, $put[$f] ?? [])) {
 							$inbox[$f] = true;
 						}
 					}
@@ -1867,7 +1868,7 @@ class BinderService {
 					$tabs[$id] = ($tabs[$id] ?? []) + $set;
 				}
 				foreach ($u as $f => $d) {
-					if (!isset($in[$f]) && self::inboxish($d)) {
+					if (!isset($in[$f]) && self::toInboxish($uid, $d, $hand[$f] ?? [])) {
 						$inbox[$f] = true;
 					}
 				}

@@ -725,7 +725,7 @@
 				}
 				const wrap = el('div', 'fundus-bd-chipbox');
 				r[k].forEach((p) => {
-					const words = p.m.map(([kind, v]) => (kind === 'year' ? t('by year') : kind === 'type' ? ((info.types || []).find((x) => x.id === v) || { name: v }).name : v)).join(' + ');
+					const words = p.m.map(([kind, v]) => (kind === 'year' ? t('by year') : kind === 'doc' ? t('one document') : kind === 'type' ? ((info.types || []).find((x) => x.id === v) || { name: v }).name : v)).join(' + ');
 					const c = el('span', 'fundus-bd-chip', words);
 					const x = el('button', 'fundus-bd-chipx', '×');
 					x.type = 'button';
@@ -1127,7 +1127,7 @@
 				const ok = o.noConfirm || (await window.FundusAsk({
 					title: o.template ? t('Remove “{name}” from the template?', { name: n.name }) : t('Remove “{name}”?', { name: n.name }),
 					text: (below ? t('With its {n} tabs.', { n: below }) + ' ' : '') + (o.template ? t('The users’ own filing binders stay as they are.')
-						: t('The documents stay where they are; what you filed here by hand loses this place.')),
+						: t('Its documents go back into the inbox. Your files stay untouched.')),
 					ok: t('Remove'),
 					cancel: t('Cancel'),
 					danger: true,

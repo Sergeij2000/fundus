@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.7';
+	const VERSION = '1.3.6.8';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1674,6 +1674,7 @@
 					}
 				},
 				searching: () => f.q !== '',
+				nodeMenu: window.FundusPlace ? (node, x, y) => filingMenu(node, x, y) : null,
 				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),
 				relabel: () => {
@@ -13748,6 +13749,9 @@
 			bar.lastChild.lastChild.textContent = tr('Done');
 			add('fa-pick-file', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/>', () => pickProps(true));
 			bar.lastChild.lastChild.textContent = tr('File away');
+			// chosen among what is filed: back (1.3.6.8)
+			add('fa-pick-inbox', '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2.500-7h11L20 13v5a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18z"/>', pickInbox);
+			bar.lastChild.lastChild.textContent = tr('Into the inbox');
 			add('fa-pick-props', '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>', () => pickProps(false));
 			bar.lastChild.lastChild.textContent = tr('Properties');
 			// mails among the chosen: as clips (1.3.5.17, js/collect 09-mail-clip.js)
@@ -13759,7 +13763,10 @@
 		}
 		const anyMail = !!collect && [...pick.map.values()].some((h) => h.mail);
 		bar.querySelector('.fa-pick-mail').hidden = !anyMail;
-		bar.classList.toggle('fa-pick-five', anyMail);
+		const filed = [...pick.map.values()].some((h) => h.fileId > 0 && (h.places || []).some((x) => x.id > -2147483648 /* not the private binder */));
+		bar.querySelector('.fa-pick-inbox').hidden = !filed;
+		bar.classList.toggle('fa-pick-five', anyMail || filed);
+		bar.classList.toggle('fa-pick-six', filed);
 		bar.classList.toggle('fa-pick-wait', pick.wait);
 		[...bar.children].forEach((x) => { x.disabled = !pick.map.size && !x.classList.contains('fa-pickdone'); });   // rule 14
 		const fav = bar.querySelector('.fa-pick-fav');
@@ -13825,13 +13832,15 @@
 			tr, request: placeAsk, yesClass: 'fa-primary', word, at,
 			doc: { id: h.fileId, name: h.title || h.name },
 			more: list.slice(1).map((x) => x.fileId),
+			places: list.length === 1 ? (h.places || []).filter((x) => x.path) : [],
+			mouse: reading && ['pdf', 'text', 'mail'].includes(viewer.mode) && matchMedia('(hover: hover) and (pointer: fine)').matches,
 			anchor: () => (inViewer() ? $('fa-viewer') : null),
 			next: (r) => {
 				if (!reading || from < 0) {
 					return null;
 				}
 				const gone = new Set(r.docs.map((d) => d.id));
-				const nx = order.slice(from + 1).concat(order.slice(0, from)).find((x) => x.fileId > 0 && x.type !== 'folder' && x.type !== 'album' && !gone.has(x.fileId) && !isDeleted(x) && !(x.places || []).length
+				const nx = order.slice(from + 1).concat(order.slice(0, from)).find((x) => x.fileId > 0 && x.type !== 'folder' && x.type !== 'album' && !gone.has(x.fileId) && !isDeleted(x) && ((h.places || []).length > 0 || !(x.places || []).length)
 					&& !/^(image|video|audio)\//.test(x.mime || ''));
 				return nx ? (up) => {
 					window.FundusPlace.close();
@@ -13847,6 +13856,97 @@
 	}
 	function placeStacks() {
 		window.FundusPlace.stacks({ tr, request: placeAsk, yesClass: 'fa-primary', node: 0, closed: () => { st.sig = ''; search(false, true); } });
+	}
+	// ------------------------------------------------------------------ back into the inbox (1.3.6.8; the server's rules: lib/Service/BinderBack.php)
+	const filingPost = (o) => apiPost('/api/binders/alike', o);
+	function filingAnew() {
+		window.FundusFiling.changed();
+		st.sig = '';
+		search(false, true);
+	}
+	/** Said, with "Undo" for a while: it brings everything back, deleted binders too. */
+	function filingDone(text, token) {
+		filingAnew();
+		toast(text, 20000, { label: tr('Undo'), run: async () => {
+			try {
+				await filingPost({ op: 'undo', token });
+				toast(tr('Everything is back at its place.'));
+			} catch (e) {
+				toast(e.message, 6000);
+			}
+			filingAnew();
+		} });
+	}
+	/** Held or right-clicked: a binder or tab of the filing. Tabs that make themselves (a year, a sender) can only be emptied. */
+	function filingMenu(node, x, y) {
+		const items = node.id > 0 ? [[tr('Rename …'), () => filingRename(node)]] : [];
+		items.push([tr('Empty …'), () => filingEmpty(node, false)]);
+		if (node.id > 0) {
+			items.push([tr('Delete …'), () => filingEmpty(node, true)]);
+		}
+		window.FundusPlace.menu(x, y, items, document.body);
+	}
+	async function filingRename(node) {
+		const a = await window.FundusAsk({ tr, title: node.inside ? tr('Rename tab') : tr('Rename filing binder'), input: { value: node.name, label: tr('Name') }, ok: tr('Rename'), cancel: tr('Cancel') });
+		const name = a.ok ? String(a.value || '').trim() : '';
+		if (!name || name === node.name) {
+			return;
+		}
+		try {
+			await apiPost('/api/binders', { op: 'set', id: node.id, name });
+			filingAnew();
+		} catch (e) {
+			toast(e.message, 6000);
+		}
+	}
+	async function filingEmpty(node, del) {
+		const op = del ? 'delete' : 'empty';
+		let l = null;
+		try {
+			l = await filingPost({ op, node: node.id, whole: true });
+		} catch (e) {
+			toast(e.message, 6000);
+			return;
+		}
+		const docs = l.n === 1 ? tr('1 document goes back into the inbox.') : tr('{n} documents go back into the inbox.', { n: fmtN(l.n) });
+		const said = [l.n ? docs : l.stay ? '' : tr('No documents lie in it.')];
+		if (l.stay) {
+			said.push(l.stay === 1 ? tr('1 also stands elsewhere in the filing and stays there.') : tr('{n} also stand elsewhere in the filing and stay there.', { n: fmtN(l.stay) }));
+		}
+		if (l.pics) {
+			said.push(del ? tr('Photos and videos lose this place; the inbox does not show them.') : tr('Photos and videos that a rule holds here stay.'));
+		}
+		if (!del && !l.n && !l.stay) {
+			toast(said.filter(Boolean).join(' '), 5000);
+			return;
+		}
+		const a = await window.FundusAsk({
+			tr, title: del ? tr('Delete “{name}”?', { name: node.name }) : tr('Empty “{name}”?', { name: node.name }),
+			text: said.filter(Boolean).join(' ') + (del && l.tabs ? ' ' + (l.tabs === 1 ? tr('Its tab goes with it.') : tr('Its {n} tabs go with it.', { n: l.tabs })) : ''),
+			after: tr('Your files stay untouched.'), ok: del ? tr('Delete') : tr('Empty'), cancel: tr('Cancel'), danger: del,
+		});
+		if (!a.ok) {
+			return;
+		}
+		try {
+			const r = await filingPost({ op, node: node.id });
+			if (del && node.here) {
+				st.abl.up();
+			}
+			filingDone((del ? tr('“{name}” deleted', { name: node.name }) : tr('“{name}” emptied', { name: node.name })) + (r.n ? ' · ' + tr('{n} into the inbox', { n: fmtN(r.n) }) : ''), r.token);
+		} catch (e) {
+			toast(e.message, 6000);
+		}
+	}
+	/** The chosen ones out of the filing: into the inbox, whatever places they had. */
+	async function pickInbox() {
+		const ids = [...pick.map.values()].filter((h) => h.fileId > 0 && (h.places || []).length).map((h) => h.fileId);
+		try {
+			const r = await filingPost({ op: 'inbox', ids });
+			filingDone(r.n === 1 ? tr('1 entry back in the inbox') : tr('{n} entries back in the inbox', { n: fmtN(r.n) }), r.token);
+		} catch (e) {
+			toast(e.message, 6000);
+		}
 	}
 	/**
 	 * The words marked in the document. A PDF lays its text in pieces, sometimes letter by letter, and the browser puts a line break between them:
@@ -13882,6 +13982,19 @@
 	}
 	/** Right click in an open document: file it, or what is marked in it must be on the others. Pictures, videos and links keep the browser's menu. */
 	function placeMenu() {
+		// the panel is open: what is marked with the mouse in the document beside it is taken over (1.3.6.8). Fingers mark in the panel
+		$('fa-viewer-frame').addEventListener('pointerup', (e) => {
+			if (e.pointerType === 'touch' || e.button !== 0 || !window.FundusPlace || !window.FundusPlace.isOpen()) {
+				return;
+			}
+			setTimeout(() => {   // a double click selects its word a moment later
+				const word = markedWords();
+				if (word && word.length <= 160 && /[\p{L}\p{N}]/u.test(word)) {
+					window.FundusPlace.word(word);
+					window.getSelection().removeAllRanges();
+				}
+			}, 30);
+		});
 		$('fa-viewer-frame').addEventListener('contextmenu', (e) => {
 			const h = viewer.hit;
 			if (!window.FundusPlace || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {

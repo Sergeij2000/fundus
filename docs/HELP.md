@@ -390,6 +390,7 @@ Everything else works the same way on every device: select first, then tap in th
 | Button | What it does |
 |---|---|
 | **File away** | puts everything into a filing binder and a tab |
+| **Into the inbox** | only for filed documents: takes them out of the filing, see [Back into the inbox](#fh-filing-back) |
 | **Properties** | changes tags, type, sender and subject, more about this under [Properties](#fh-props) |
 | **Collect** | only with mails: makes a document of each one, more about this under [Collecting mails as documents](#fh-mail-clip) |
 | **Favorite** | adds everything to the favorites or takes it out again |
@@ -496,13 +497,15 @@ Only what was in the same place goes along. What is already filed elsewhere stay
 
 ### Marking it yourself, filing by year
 
-If Fundus went by the wrong words, tap **Mark it yourself …** and then the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.
+You can mark before filing with **Mark words or the year …** and afterwards with **Mark it yourself …**. With the mouse it also works right in the document beside it, as long as **File away** is open. Tap the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-place-mark-dark.webp"><img src="../img/help/en-place-mark-light.webp" alt="Yellow must be on it, blue is the year" width="80%"></picture>
 
 - **Yellow** must be on every document, at about the same place. A report with the same words spread over the text is not one of them.
 - **Blue** is a year. Fundus reads the year at this spot on every document and files it in the tab of that year. Missing tabs are made by themselves. If there is no year at that spot, the document stays in the tab above.
 - If it has to be exactly this year, tap it once more. The number then turns yellow.
+
+**A document is in the wrong year?** Open it and tap **File away …** in the share menu. Fundus begins where it lies. Mark the right year and tap **Apply**. You need not mark anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
 
 > Fundus compares the text of a document, about the first two pages. A scan therefore needs [text recognition](#fh-ocr). Photos and videos are filed one by one.
 
@@ -515,6 +518,16 @@ In the **inbox**, **Lay out in stacks …** puts documents that look alike on st
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-place-stacks-dark.webp"><img src="../img/help/en-place-stacks-light.webp" alt="Lay out in stacks" width="75%"></picture>
 
 What Fundus has learned is shown in the personal settings, at the binder under **Rules** in the row **Learned**. There you can take it away again.
+
+<a id="fh-filing-back"></a>
+
+### Filed wrongly? Back into the inbox
+
+- **A binder or tab:** hold it in the filing, on a computer right-click it. **Empty …** puts all documents back into the inbox, **Delete …** takes the binder with its tabs away as well. You can rename it there, too.
+- **Single documents:** choose them in the list and tap **Into the inbox** at the bottom. Fundus remembers that they do not belong there.
+- **Changed your mind?** Right afterwards **Undo** brings everything back, deleted binders too.
+
+The documents are always in the inbox afterwards, wherever they were before. A document that also stands in a second place when you empty or delete one stays there. What Fundus learned for the binder while filing is forgotten, so you can start anew. Rules you typed yourself stay when you empty it. The inbox does not show photos and videos.
 
 ### Filing a document yourself
 

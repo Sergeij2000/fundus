@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.8 — 2026-12-28
+**New**
+- Undo what was filed: hold a binder or tab in the filing (on a computer: right-click) to empty, delete or rename it. Its documents go back into the inbox. Undo brings everything back, deleted binders too.
+- Documents chosen in the list go back into the inbox with one tap.
+- File away: mark words or the year before filing, with the mouse right in the document. A document that has its place already begins there.
+- A document in the wrong year: mark the right year, nothing else. Documents of the same kind follow by themselves.
+
+**Fixed**
+- A binder renamed or deleted shows at once in the filing.
+
 ## 1.3.6.7 — 2026-12-28
 **New**
 - File away by example: put one document in its place, and Fundus takes along the others like it. Say of a document that it does not belong, or that another one does; undo takes everything back. Future documents go there by themselves. In the share menu of an open document, by right-click in it, and for documents chosen in the list.

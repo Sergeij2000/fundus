@@ -390,6 +390,7 @@ Alles andere machst du auf jedem Gerät gleich: erst auswählen, dann unten in d
 | Knopf | Was er tut |
 |---|---|
 | **Ablegen** | ordnet alles in einen Ablageordner und ein Register ein |
+| **In den Eingang** | nur bei abgelegten Dokumenten: nimmt sie aus der Ablage heraus, mehr dazu unter [Zurück in den Eingang](#fh-filing-back) |
 | **Eigenschaften** | ändert Tags, Art, Absender und Betreff, mehr dazu unter [Eigenschaften](#fh-props) |
 | **Erfassen** | nur bei Mails: macht aus jeder ein Dokument, mehr dazu unter [Mails als Dokument erfassen](#fh-mail-clip) |
 | **Favorit** | nimmt alles in die Favoriten auf oder wieder heraus |
@@ -496,13 +497,15 @@ Mitgenommen wird nur, was am selben Platz lag. Was schon woanders abgelegt ist, 
 
 ### Selbst markieren, nach Jahren ordnen
 
-Hat Fundus die falschen Stellen erkannt, tippe auf **Selbst markieren …** und dann auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.
+Markieren kannst du vor dem Ablegen mit **Wörter oder Jahr markieren …** und danach mit **Selbst markieren …**. Mit der Maus geht es auch direkt im Dokument daneben, solange **Ablegen** offen ist. Tippe auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-mark-dark.webp"><img src="../img/help/de-place-mark-light.webp" alt="Gelb muss draufstehen, Blau ist das Jahr" width="80%"></picture>
 
 - **Gelb** muss auf jedem Dokument stehen, und zwar ungefähr an derselben Stelle. Ein Bericht, in dem dieselben Wörter weit verstreut im Text vorkommen, gehört nicht dazu.
 - **Blau** ist eine Jahreszahl. Fundus liest das Jahr auf jedem Dokument an dieser Stelle und legt es in das Register dieses Jahres. Fehlende Register entstehen von selbst. Steht dort kein Jahr, bleibt das Dokument im Register darüber.
 - Soll es genau dieses eine Jahr sein, tippe noch einmal darauf. Dann wird die Zahl gelb.
+
+**Ein Dokument steht im falschen Jahr?** Öffne es und tippe im Teilen-Menü auf **Ablegen …**. Fundus beginnt dort, wo es liegt. Markiere die richtige Jahreszahl und tippe auf **Anwenden**. Mehr musst du nicht markieren: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
 
 > Fundus vergleicht den Text eines Dokuments, etwa die ersten zwei Seiten. Ein Scan braucht deshalb die [Texterkennung](#fh-ocr). Fotos und Videos werden einzeln abgelegt.
 
@@ -515,6 +518,16 @@ Im **Eingang** legt **Stapel verteilen …** gleichartige Dokumente auf Stapel. 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-stacks-dark.webp"><img src="../img/help/de-place-stacks-light.webp" alt="Stapel verteilen" width="75%"></picture>
 
 Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen beim Ablageordner unter **Regeln** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
+
+<a id="fh-filing-back"></a>
+
+### Falsch abgelegt? Zurück in den Eingang
+
+- **Einen Ablageordner oder ein Register:** in der Ablage gedrückt halten, am Computer mit der rechten Maustaste klicken. **Leeren …** legt alle Dokumente zurück in den Eingang, **Löschen …** nimmt den Ordner mit seinen Registern gleich mit. Umbenennen geht dort auch.
+- **Einzelne Dokumente:** in der Liste auswählen und unten auf **In den Eingang** tippen. Fundus merkt sich, dass sie nicht dorthin gehören.
+- **Doch nicht?** Direkt danach stellt **Rückgängig** alles wieder her, auch gelöschte Ordner.
+
+Die Dokumente liegen danach immer im Eingang, egal wo sie vorher waren. Steht ein Dokument beim Leeren oder Löschen zugleich an einem zweiten Platz, bleibt es dort. Was Fundus für den Ordner beim Ablegen gelernt hat, ist vergessen, du kannst also neu anfangen. Selbst eingetragene Regeln bleiben beim Leeren bestehen. Fotos und Videos zeigt der Eingang nicht.
 
 ### Ein Dokument selbst einordnen
 

@@ -1837,7 +1837,7 @@
  * FILING BY EXAMPLE, the page's part (the server's: lib/Service/BinderAlike.php, with the rules).
  *
  *   FundusPlace.open(o)    the panel "File away": one way for all doors (share menu and right click in the viewer, the bar of a selection, stacks)
- *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in),
+ *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in), o.places (where it stands: [{ path }]), o.mouse (words can be marked in the document),
  *       o.word (marked in the document), o.anchor() (what must stay in view), o.next() (the next document, or null), o.done(res), o.closed()
  *   FundusPlace.word(t)    a word marked in the document while the panel is open
  *   FundusPlace.stacks(o)  the inbox laid on stacks: o.tr, o.request, o.host(), o.node
@@ -1845,6 +1845,8 @@
  * RULES (Jo, 1.3.6.7)
  *  1. The reader walks to the place as in the filing itself and says "File here". Nothing is asked before that: no fields, no names for parts of
  *     a paper, no rule to confirm. The words "rule", "criterion", "pattern" do not appear.
+ *     Marking comes before as well as after (1.3.6.8, Jo: he opened the panel to show the right year on a paper and found no way to mark): a button at
+ *     the top, and with the mouse simply in the document beside it. A paper that has its place already begins there – to be corrected, not walked to.
  *  2. Then he sees which papers went along and says of a paper that it does not belong – or that another one does. "Undo" takes all of it back.
  *  3. The document stays in view: the panel lies over the list, not over the paper (wide screens), and is a low sheet on the phone. No veil.
  *  4. The marker is one pen of one colour: what is marked must be on a paper for it to go there. A tap or a stroke marks, a tap takes away.
@@ -1868,6 +1870,7 @@
 	const TAB = svg('<path d="M4 9V6.5A1.5 1.5 0 0 1 5.500 5H10l1.500 4H20v9.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>');
 	const PLUS = svg('<path d="M12 5v14M5 12h14"/>');
 	const CLOCK = svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>');
+	const PEN = svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.500 6.500l4 4"/>', 18);
 	const STACK = svg('<rect x="4" y="9" width="13" height="11" rx="1.500"/><path d="M7 6h12.500a.5.5 0 0 1 .5.5V17M10 3h12.500"/>');
 	const num = (n) => Number(n).toLocaleString();
 	/** Words as they are compared: the server's Alike::norm(), as far as the marker needs it. */
@@ -1886,6 +1889,17 @@
 				w.unshift(n);
 			}
 			return w;
+		};
+		/** The own node a place belongs to: "Taxes › 2026" with a year that made itself is "Taxes". */
+		const nodeOf = (path) => {
+			const w = String(path || '').split(' › ');
+			for (; w.length; w.pop()) {
+				const n = s.nodes.find((x) => x.path === w.join(' › '));
+				if (n) {
+					return n.id;
+				}
+			}
+			return 0;
 		};
 		const go = (id) => {
 			s.at = byId(id) ? id : 0;
@@ -2007,7 +2021,7 @@
 			s.recent = (r.recent || []).filter((id) => id > 0);
 			draw();
 		}
-		return { box, load, go, get at() { return s.at; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
+		return { box, load, go, nodeOf, get at() { return s.at; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
 	}
 
 	/** A paper in a list: its name, a tap shows how it begins; the button at the right judges it. */
@@ -2168,16 +2182,35 @@
 		// ---- the way there
 		function toNav() {
 			st.view = 'nav';
+			p.root.classList.remove('fx-place-tall');
 			p.h.textContent = tr('File away');
 			p.body.textContent = p.foot.textContent = '';
-			if (st.plus.length) {
-				const by = el('div', 'fx-place-by');
-				const must = st.plus.filter((m) => m[0] !== 'year');
-				if (must.length) {
-					by.appendChild(el('span', 'fx-place-sub', tr('Must be on the others, too')));
-				}
-				must.concat(st.plus.filter((m) => m[0] === 'year')).forEach((m) => by.appendChild(pen(tr, { k: m[0], v: m[1] })));
-				p.body.appendChild(by);
+			if ((o.places || []).length) {
+				const here = el('div', 'fx-place-now');
+				here.append(el('span', 'fx-place-sub', tr('Lies in')), el('span', 'fx-place-name', o.places.map((x) => x.path).join(', ')));
+				p.body.appendChild(here);
+			}
+			const by = el('div', 'fx-place-by');
+			if (st.plus.some((m) => m[0] !== 'year')) {
+				by.appendChild(el('span', 'fx-place-sub', tr('Must be on the others, too')));
+			}
+			st.plus.slice().sort((a, b) => (a[0] === 'year') - (b[0] === 'year')).forEach((m) => {
+				const c = pen(tr, { k: m[0], v: m[1], label: m[3] });
+				const x = btn('fx-place-markx', '×', () => {
+					st.plus.splice(st.plus.indexOf(m), 1);
+					toNav();
+				});
+				x.setAttribute('aria-label', tr('Take away “{name}”', { name: m[1] }));
+				c.appendChild(x);
+				by.appendChild(c);
+			});
+			const mk = btn('fx-place-pen', undefined, toMark);
+			mk.innerHTML = PEN;
+			mk.appendChild(el('span', '', st.plus.length ? tr('Change the marks …') : tr('Mark words or the year …')));
+			by.appendChild(mk);
+			p.body.appendChild(by);
+			if (o.mouse && !st.plus.length) {
+				p.body.appendChild(el('div', 'fx-place-note', tr('Or mark them right in the document with the mouse.')));
 			}
 			p.body.appendChild(nav.box);
 			go = btn('fx-pd-yes fx-place-main ' + (o.yesClass || ''), tr('File here'), () => file({}));
@@ -2187,12 +2220,18 @@
 		function paintGo() {
 			if (go) {
 				go.disabled = !nav.at;
+				// where it lies already there is nothing to file, only what was marked to apply
+				const same = st.plus.length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path);
+				go.textContent = same ? tr('Apply') : tr('File here');
 				go.title = nav.at ? nav.path() : '';
 			}
 		}
 		/** Files, or files anew after a judgement: the step before is taken back by the server. */
 		const file = (c) => run(async () => {
-			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.plus };
+			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.byMark ? [] : st.plus };
+			if (st.byMark && !st.res && st.plus.length) {
+				data.marks = st.plus.map((m) => m.slice(0, 3));   // chosen in the marker: these, not a guess beside them
+			}
 			if (c.marks || st.marks) {
 				data.marks = c.marks || st.marks;
 			}
@@ -2218,7 +2257,7 @@
 			st.view = 'done';
 			p.body.textContent = p.foot.textContent = '';
 			p.h.textContent = tr('Filed');
-			p.body.appendChild(el('div', 'fx-place-to', r.path));
+			p.body.appendChild(el('div', 'fx-place-to', r.path + (r.year ? ' › ' + r.year : '')));
 			if (r.years) {
 				p.body.appendChild(el('div', 'fx-place-note fx-place-years', tr('By year: {list}', { list: perYear(tr, r.years) })));
 				if (r.years.some(([y]) => !y)) {
@@ -2296,7 +2335,7 @@
 			p.root.classList.add('fx-place-tall');
 			p.h.textContent = tr('What must be on it');
 			p.body.textContent = p.foot.textContent = '';
-			const marks = (st.res.marks || []).map((m) => ({ k: m.k, v: m.v, label: m.label, at: m.at }));
+			const marks = st.res ? (st.res.marks || []).map((m) => ({ k: m.k, v: m.v, label: m.label, at: m.at })) : st.plus.map((m) => ({ k: m[0], v: m[1], at: m[2], label: m[3] }));
 			const chips = el('div', 'fx-place-by');
 			const count = el('div', 'fx-place-count');
 			count.setAttribute('aria-live', 'polite');
@@ -2368,7 +2407,7 @@
 					c.appendChild(x);
 					chips.appendChild(c);
 				});
-				ok.disabled = !marks.some((m) => m.k !== 'year');
+				ok.disabled = !!st.res && !marks.length;
 				clearTimeout(timer);
 				const mine = ++ask;
 				count.classList.add('fx-place-busy');
@@ -2461,10 +2500,20 @@
 			page.addEventListener('pointerup', end);
 			page.addEventListener('pointercancel', end);   // the finger scrolls: no mark
 			const ok = btn('fx-pd-yes ' + (o.yesClass || ''), tr('Apply'), () => {
+				if (!st.res) {
+					st.plus = marks.map((m) => [m.k, m.v, m.at, m.label].filter((x, i) => i < 2 || x !== undefined || m.label));
+					st.byMark = marks.length > 0;
+					if (nav.at && marks.length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path)) {
+						file({});   // it has its place: corrected at once
+					} else {
+						toNav();
+					}
+					return;
+				}
 				st.out = [];   // judged by other marks: they are seen anew
 				file({ marks: list() });
 			});
-			p.foot.append(btn('fx-pd-no', tr('Back'), toDone), ok);
+			p.foot.append(btn('fx-pd-no', tr('Back'), () => (st.res ? toDone() : toNav())), ok);
 			st.mark = (t) => {
 				const [k, v] = asMark(t);
 				const old = marks.find((m) => m.k === 'year');
@@ -2532,17 +2581,24 @@
 			if (st.view === 'mark') {
 				st.mark(t);
 			} else if (st.view === 'done') {
-				file({ marks: st.res.marks.filter((m) => !st.res.vague || m.k !== 'type').map(sent).concat([asMark(t)]) });
+				toMark().then(() => st.view === 'mark' && st.mark(t));   // seen first, applied then
 			} else if (st.view === 'nav') {
-				st.plus.push(asMark(t));
+				const m = asMark(t);
+				st.plus = st.plus.filter((x) => (m[0] === 'year' ? x[0] !== 'year' : x[1] !== m[1])).concat([m]);
 				toNav();
 			}
 		};
 		toNav();
 		run(async () => {
-			await nav.load();
-			if (o.at) {
-				nav.go(o.at);
+			// where it stands is asked anew: the entry of the list may be older than the filing (just read in, filed on another device)
+			const [now1] = await Promise.all([more.length ? null : o.request('GET', '/api/binders/doc?id=' + o.doc.id).catch(() => null), nav.load()]);
+			if (now1 && now1.places) {
+				o.places = now1.places.filter((x) => x.path);
+				toNav();
+			}
+			const at = o.at || ((o.places || []).length ? nav.nodeOf(o.places[0].path) : 0);
+			if (at) {
+				nav.go(at);
 			}
 		}, tr('Loading …'));
 		return p;
@@ -2754,7 +2810,7 @@
 
 	window.FundusPlace = {
 		open, stacks, menu,
-		isOpen: () => !!now,
+		isOpen: () => !!now && !!now.word,
 		word: (t) => !!(now && now.word) && (now.word(t), true),
 		close: () => now && now.close(),
 	};

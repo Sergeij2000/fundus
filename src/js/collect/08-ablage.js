@@ -337,7 +337,7 @@
 				o.list.classList.toggle('fx-abl-bare', bare());   // known a moment later
 			}
 			const list = el('ul', 'fx-abl-nodes');
-			const card = (icon, name, n, onTap, cls, id) => {
+			const card = (icon, name, n, onTap, cls, id, node) => {
 				const li = el('li');
 				const b = el('button', 'fx-abl-node' + (cls ? ' ' + cls : '') + (id !== undefined && String(id) === lastNode ? ' fx-abl-last' : ''));
 				b.type = 'button';
@@ -347,13 +347,30 @@
 				const cnt = el('span', 'fx-abl-count', n === null || n === undefined || n < 0 ? '…' : Number(n).toLocaleString());
 				b.append(ic, nm, cnt);
 				b.addEventListener('click', onTap);
+				if (node && o.nodeMenu) {
+					// rename, empty, delete (1.3.6.8): held, on a computer the right button – as with the cards of the list
+					let at = null;
+					const menu = () => at && o.nodeMenu(node, at[0], at[1]);
+					b.addEventListener('pointerdown', (e) => { at = [e.clientX, e.clientY]; });
+					b.addEventListener('contextmenu', (e) => {
+						e.preventDefault();
+						if (e.pointerType !== 'touch') {
+							at = [e.clientX, e.clientY];
+							menu();
+						}
+					});
+					if (window.FundusLongPress) {
+						window.FundusLongPress(b, menu);
+					}
+					b.title = tr('Hold or right-click: rename, empty, delete');
+				}
 				li.appendChild(b);
 				list.appendChild(li);
 			};
 			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
 				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
 			}
-			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }])), '', k.id));
+			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, inside: way.length > 0 }));
 			if (list.children.length) {
 				box.appendChild(list);
 			} else if (!way.length) {
@@ -465,6 +482,15 @@
 				if (way.length && total && !stale) {
 					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
 				}
+				// where one stands: the same menu with the right button (held, the way leads to the top)
+				if (way.length && here().id !== INBOX && !(way[0].id <= PRIVATE) && o.nodeMenu) {
+					parts[parts.length - 1].node.addEventListener('contextmenu', (e) => {
+						e.preventDefault();
+						if (e.pointerType !== 'touch') {
+							o.nodeMenu({ id: here().id, name: here().name, inside: way.length > 1, here: true }, e.clientX, e.clientY);
+						}
+					});
+				}
 				// a long press anywhere on the way leads to the top of the filing, as on "←" (1.2.7.59, Jo)
 				crumb.title = tr('Long press: to the top of the filing');
 				if (window.FundusLongPress) {
@@ -566,6 +592,12 @@
 				}
 				const own = way.filter((x) => typeof x.id === 'number' && x.id > 0);
 				return { id: own.length ? own[own.length - 1].id : 0 };
+			},
+			/** One step up: what one stood in is gone. */
+			up() {
+				if (way !== null && way.length) {
+					go(way.slice(0, -1));
+				}
 			},
 			/** Open a node by its number: its way comes from the server. */
 			openId(id, path) {
@@ -726,6 +758,11 @@
 			soon = setTimeout(() => {
 				[...memo.keys()].forEach((id) => id !== 0 && memo.delete(id));
 				look(true);
+				// also the cards one is looking at: a binder deleted or renamed here stood there until the next visit (1.3.6.8)
+				const h = here();
+				if (way !== null && !(h && (h.id === INBOX || h.id <= PRIVATE))) {
+					names(h ? h.id : 0, h, seq);
+				}
 			}, 300);
 		};
 		if (window.FundusFiling) {

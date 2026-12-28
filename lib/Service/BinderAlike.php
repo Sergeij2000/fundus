@@ -89,7 +89,9 @@ trait BinderAlike {
 		};
 		$text = [];
 		foreach (Alike::must($p['m']) as [$k, $v]) {
-			if ($k === 'type') {
+			if ($k === 'doc') {
+				$cut(array_intersect_key($u, [(int)$v => 1]));
+			} elseif ($k === 'type') {
 				$cut(array_filter($u, fn ($d) => $d['doctype'] === $v));
 			} elseif ($k === 'sender') {
 				$want = DocTypes::sameName($v);
@@ -202,7 +204,9 @@ trait BinderAlike {
 			if ($set === [] || $k === 'text') {
 				continue;
 			}
-			if ($k === 'type') {
+			if ($k === 'doc') {
+				$cut([(int)$v => true]);
+			} elseif ($k === 'type') {
 				$cut($this->store->ofTypes([$v]));
 			} elseif (($want = DocTypes::sameName($v)) !== '') {
 				$cut($this->store->sentBy(fn (string $s) => str_contains(DocTypes::sameName($s), $want), $uid));
@@ -283,10 +287,39 @@ trait BinderAlike {
 		return Alike::cleanMarks($marks);
 	}
 
+	/**
+	 * Marked was only a year, or one thing that says too little (1.3.6.8, Jo: a certificate stood in the tab of the wrong year, he wanted to show Fundus
+	 * where the right one is – nothing else): the rest is found here. With a year: the words beside it and the sender – never sender and kind alone,
+	 * which would fetch every letter of that sender. Nothing to go by: the lesson is for this one paper.
+	 */
+	private function complete(string $uid, int $id, array $d, array $marks, array $way): array {
+		if ($marks === [] || self::tells($marks)) {
+			return $marks;
+		}
+		$y = Alike::yearMark($marks);
+		if ($y === null) {
+			return Alike::cleanMarks(array_merge($marks, $this->guessMarks($uid, $id, $d, $way)));
+		}
+		[, $text] = $this->raws([$id])[$id] ?? ['', ''];
+		$line = Alike::yearLine($text, (int)$y[1], (int)($y[2] ?? 0));
+		$more = [];
+		if ($line !== '') {
+			$more[] = ['text', $line];
+			if (trim($d['sender']) !== '') {
+				$more[] = ['sender', trim($d['sender'])];
+			}
+		}
+		$all = Alike::cleanMarks(array_merge(Alike::must($marks), $more, [$y]));
+		if ($line !== '' && !self::tells($all)) {   // no sender: other words the papers share, never the kind alone
+			$all = Alike::cleanMarks(array_merge(Alike::must($all), array_filter($this->guessMarks($uid, $id, $d, $way), fn ($m) => $m[0] === 'text'), [$y]));
+		}
+		return self::tells($all) ? $all : [['doc', (string)$id], $y];
+	}
+
 	/** Is this enough to go by? One word or a bare type would sweep up half the stock. */
 	private static function tells(array $marks): bool {
 		$marks = Alike::must($marks);
-		if (count($marks) >= 2) {
+		if (count($marks) >= 2 || ($marks[0][0] ?? '') === 'doc') {
 			return true;
 		}
 		return count($marks) === 1 && $marks[0][0] === 'text' && (count(Alike::handles($marks[0][1])) >= 2 || preg_match('/\d/', $marks[0][1]) === 1);
@@ -332,6 +365,12 @@ trait BinderAlike {
 		$out = array_flip(array_map('intval', $opt['out'] ?? []));
 		$in = array_values(array_diff(array_map('intval', $opt['in'] ?? []), [$id]));
 
+		if ($d !== null && !$d['image']) {
+			$given = $this->complete($uid, $id, $d, $given, $nodes[$node]['path']);
+			if ($given === [] && $plus !== [] && Alike::must($plus) === []) {
+				$given = $this->complete($uid, $id, $d, $plus, $nodes[$node]['path']);   // a year marked in the document, nothing else
+			}
+		}
 		$marks = $d === null || $d['image'] ? [] : ($given !== [] ? $given : $this->guessMarks($uid, $id, $d, $nodes[$node]['path']));
 		$marks = $d === null || $d['image'] ? [] : Alike::setPlaces(Alike::cleanMarks(array_merge($plus, $marks)), $text);   // plus: marked in the document before it was filed
 		$pattern = ['m' => $marks, 'clip' => !empty($d['clip'])];
@@ -386,7 +425,7 @@ trait BinderAlike {
 		// what is changed, as it was
 		$files = array_values(array_unique(array_merge([$id], $in, array_keys($hits), array_keys($stay), array_keys($out))));
 		$undo['files'] = $files;
-		foreach ($this->handOf($uid, $files) as $f => $ms) {
+		foreach ($this->handOf($uid, $files, true) as $f => $ms) {
 			$undo['marks'][$f] = $ms;
 		}
 		$rules = [];
@@ -409,7 +448,11 @@ trait BinderAlike {
 				}
 			}
 			$this->leave($uid, $hits, $nodes, $way, $pattern, $rules, $ruleOf);
+			if ($hits !== []) {
+				$this->clearMarks($uid, array_keys($way), array_keys($hits), -1);   // taken out of here or of a binder above once: in again
+			}
 			// rule 4: what has its place elsewhere, and what was judged as not belonging here
+			$this->clearMarks($uid, [$node], array_keys($stay + array_intersect_key($all ?? [], $out)), -2);
 			OneCommit::rows($this->db, 'fundus_binder_doc', ['binder_id', 'file_id', 'uid', 'mode'],
 				array_map(fn ($f) => [$node, $f, $uid, -1], array_keys($stay + array_intersect_key($all ?? [], $out))));
 		}
@@ -423,7 +466,7 @@ trait BinderAlike {
 		$hits = array_diff_key($hits, $out);
 		$years = Alike::yearMark($marks) !== null && !$vague && $other === null ? $this->yearsOf($marks, array_merge([$id], array_keys($hits))) : null;
 		$res = ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'path' => implode(' › ', $nodes[$node]['path']), 'marks' => $this->said($marks), 'vague' => $vague,
-			'n' => count($hits), 'docs' => $this->rowsFor(array_slice(array_keys($hits), 0, 300), $years ?? []), 'years' => $years === null ? null : self::perYear($years), 'else' => count(array_diff_key($stay, $out)),
+			'n' => count($hits), 'docs' => $this->rowsFor(array_slice(array_keys($hits), 0, 300), $years ?? []), 'years' => $years === null ? null : self::perYear($years), 'year' => ($years[$id] ?? 0) ?: null, 'else' => count(array_diff_key($stay, $out)),
 			'near' => $other === null && !$vague ? $this->near($uid, $id, $node, $marks, $pattern['clip'], $nodes, $way, $from, $hits + $stay + $out + array_flip($in)) : []];
 		if ($other !== null) {
 			$res['differ'] = $this->differFor($uid, $id, $node, $other, $nodes);
@@ -455,7 +498,7 @@ trait BinderAlike {
 		$here = array_flip($this->subtree($nodes, $node));
 		foreach (array_chunk(array_keys($all), 1000) as $some) {
 			$places = $this->placesOf($uid, $some, array_map(fn ($d) => $d['path'], array_intersect_key($all, array_flip($some))));
-			$hand = $this->handOf($uid, $some);
+			$hand = $this->handOf($uid, $some, true);   // -2 is no judgement (BinderBack, rule 4)
 			foreach ($some as $f) {
 				$at = array_values(array_filter(array_column($places[$f] ?? [], 'id'), fn ($x) => !isset($way[$x])));
 				if (($hand[$f][$node] ?? 0) === -1) {
@@ -555,6 +598,9 @@ trait BinderAlike {
 	/** Papers from the same place that miss just one mark: shown as "perhaps these, too". */
 	private function near(string $uid, int $id, int $node, array $marks, bool $clip, array $nodes, array $way, array $from, array $known): array {
 		$marks = Alike::must($marks);
+		if (($marks[0][0] ?? '') === 'doc') {
+			return [];
+		}
 		$loose = array_map(fn ($m) => $m[0] === 'text' ? [$m[0], $m[1], -1] : $m, $marks);
 		$out = [];
 		if ($loose !== $marks) {   // all the words, but at other places (rule 10)
@@ -622,7 +668,7 @@ trait BinderAlike {
 	/** Marks with the words to show for them. */
 	private function said(array $marks): array {
 		$types = array_column($this->types(), 'name', 'id');
-		return array_map(fn ($m) => ['k' => $m[0], 'v' => $m[1], 'at' => $m[2] ?? -1, 'label' => $m[0] === 'type' ? (string)($types[$m[1]] ?? $m[1]) : $m[1]], $marks);
+		return array_map(fn ($m) => ['k' => $m[0], 'v' => $m[1], 'at' => $m[2] ?? -1, 'label' => $m[0] === 'type' ? (string)($types[$m[1]] ?? $m[1]) : $m[1]], array_values(array_filter($marks, fn ($m) => $m[0] !== 'doc')));
 	}
 
 	// ------------------------------------------------------------------ what tells the two apart (rule 6)
@@ -719,8 +765,12 @@ trait BinderAlike {
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
 		$marks = Alike::setPlaces(Alike::cleanMarks($marks), self::textOf($this->norms([$id])[$id] ?? '  '));
-		if (Alike::must($marks) === []) {
+		if ($marks === []) {
 			return ['n' => 0, 'has' => false, 'enough' => false];
+		}
+		$d = $this->universe($uid, [$id], [$id => $path])[$id] ?? null;
+		if ($d !== null && Alike::must($marks) === []) {   // a year alone: as fileAlike() will do it
+			$marks = Alike::setPlaces($this->complete($uid, $id, $d, $marks, []), self::textOf($this->norms([$id])[$id] ?? '  '));
 		}
 		$p = ['m' => $marks, 'clip' => true];
 		$own = isset($this->alikeSet($p, $this->universe($uid, [$id], [$id => $path]))[$id]);
@@ -735,7 +785,7 @@ trait BinderAlike {
 	private function keepUndo(string $uid, ?array $u): void {
 		$c = $this->config();
 		if ($c) {
-			$u === null ? $c->deleteUserValue($uid, 'fundus', 'filing_undo') : $c->setUserValue($uid, 'fundus', 'filing_undo', (string)json_encode($u));
+			$u === null ? $c->deleteUserValue($uid, 'fundus', 'filing_undo') : $c->setUserValue($uid, 'fundus', 'filing_undo', base64_encode((string)gzdeflate((string)json_encode($u))));   // packed: a binder with thousands of papers
 		} else {
 			$this->recentMem['undo:' . $uid] = $u ?? [];
 		}
@@ -743,7 +793,7 @@ trait BinderAlike {
 
 	private function undoKept(string $uid): ?array {
 		$c = $this->config();
-		$u = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'filing_undo', ''), true) : ($this->recentMem['undo:' . $uid] ?? null);
+		$u = $c ? json_decode((string)@gzinflate((string)base64_decode($c->getUserValue($uid, 'fundus', 'filing_undo', ''))), true) : ($this->recentMem['undo:' . $uid] ?? null);
 		return is_array($u) && isset($u['token']) ? $u : null;
 	}
 
@@ -754,6 +804,7 @@ trait BinderAlike {
 			throw new \InvalidArgumentException($this->l->t('This can no longer be undone – something else was filed since.'));
 		}
 		OneCommit::run($this->db, function () use ($uid, $u, $all): void {
+			$this->nodesBack($uid, $u['nodes'] ?? []);
 			$nodes = $this->nodes($uid);
 			foreach (array_chunk($u['files'], 500) as $some) {
 				$qb = $this->db->getQueryBuilder();
@@ -763,7 +814,7 @@ trait BinderAlike {
 			$rows = [];
 			foreach ($u['marks'] as $f => $ms) {
 				foreach ($ms as $n => $mode) {
-					if (isset($nodes[(int)$n])) {
+					if (isset($nodes[(int)$n]) || (int)$n === self::inboxId($uid)) {
 						$rows[] = [(int)$n, (int)$f, $uid, (int)$mode];
 					}
 				}
