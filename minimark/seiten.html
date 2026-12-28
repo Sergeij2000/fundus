@@ -155,7 +155,7 @@ function mmRepHead(th) {
   return h;
 }
 // One rule for both ways of splitting a table (over pages and over the columns of a two-column section): does a later part
-// get the repeated head? Not over rows that only span the whole width (a note below the boxes – Viper „Bei allen Notfällen“,
+// get the repeated head? Not over rows that only span the whole width (a note below the boxes – checklist B „Bei allen Notfällen“,
 // Jo, test 1.3.6.26). o: the whole table, rows: the body rows of the part.
 function mmRepWanted(o, rows) {
   if (!o.tHead) return false;
@@ -232,7 +232,7 @@ function mmMeasure(S) {
   let tail = 0; { const M2 = document.createElement('div'); M2.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:' + S.clientWidth + 'px'; const fol = [];
     for (let n = S.nextElementSibling; n && fol.length < 40; n = n.nextElementSibling) { if (n.classList.contains('mmbrk') || n.matches('[data-mms]')) break; fol.push(n.cloneNode(true)); }
     fol.forEach(c => M2.appendChild(c)); S.parentElement.appendChild(M2);
-    // margins between the parts as they collapse; none after the last one – the page ends there (Jo, test 1.3.6.28: HR20's
+    // margins between the parts as they collapse; none after the last one – the page ends there (Jo, test 1.3.6.28: checklist A's
     // emergency boxes and their closing text fit on one page in Word, the counted bottom margin pushed a box onto the next)
     let pb = parseFloat(cs.marginBottom) || 0;
     for (const c of fol) { const [a, b2] = mg(c); tail += c.getBoundingClientRect().height + Math.max(a, pb); pb = b2; if (tail > mmG.H) break; }
@@ -387,7 +387,7 @@ function mmPaginate(flow, p, pages) {   // pages: the pages so far (areas with a
     const c = CS(el); if (!/^(block|flow-root|list-item|table)$/.test(c.display)) return false;
     if (+c.columnCount > 1) return false;
     // kept whole only when it fits on one page together with its heading – else the heading stood alone on the page before
-    // („Wie ein Buch“ + „Tabellen nicht teilen“, Viper emergency checklist – Jo, test 1.3.6.26)
+    // („Wie ein Buch“ + „Tabellen nicht teilen“, emergency page of checklist B – Jo, test 1.3.6.26)
     if (/avoid/.test(c.breakInside)) { const h = el.tagName === 'TABLE' ? mmHeadOf(el) : el; if (R(el).h + (h !== el ? Math.max(0, R(el).top - R(h).top) : 0) <= G.H) return false; }
     return true;
   };

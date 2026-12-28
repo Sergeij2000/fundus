@@ -146,8 +146,6 @@ if [ -n "$PUB" ]; then
     [ -f "$ROOT/minimark/README.md" ] && cp "$ROOT/minimark/README.md" "$OUT/minimark/README.md"
     # the developer's own server out of every text file
     grep -rlIE "$PRIV" "$OUT" 2>/dev/null | while IFS= read -r f; do sed -i -f "$SAN" "$f"; done
-    # a real company's name in MiniMark's comments (1.3.6.0): MiniMark is another project, so only this copy is changed
-    [ -f "$ROOT/tools/repo/minimark.sed" ] && sed -i -f "$ROOT/tools/repo/minimark.sed" "$OUT/minimark/index.html"
     # documents
     NC_MIN="$(sed -n 's:.*<nextcloud min-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml")"
     NC_MAX="$(sed -n 's:.*max-version="\([0-9]*\)".*:\1:p' "$ROOT/appinfo/info.xml" | head -1)"
@@ -197,7 +195,6 @@ if [ -n "$PUB" ]; then
     # nor a name out of the developer's own documents, folders or mails, not even in a comment (1.3.5.14, Jo: the name of
     # a private folder had stood in comments since 1.3.5.5). The names are in tools/repo/, which is not copied
     python3 "$ROOT/tools/repo/private_names.py" --check "$OUT" >&2 || die "private names in the public repository – tools/repo/private_names.tsv says what to write instead"
-    if grep -qE "\\bH""UK" "$OUT/minimark/index.html"; then die "a real company's name in minimark/index.html – extend tools/repo/minimark.sed"; fi
     say "  public: $(find "$OUT" -type f | wc -l | tr -d ' ') files – source, README, docs/, LICENSE, SECURITY, .github/"
 fi
 

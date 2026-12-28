@@ -2246,7 +2246,7 @@ if(c)document.body.classList.add('tbcoll','tbnoanim');})();</script>
 <script src="vendor/gemoji.js"></script>
 <script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/mhchem.min.js"></script>
 <script>
-const VERSION = "1.4.5.5";
+const VERSION = "1.4.5.6";
 
 // ==EREIGNISSE==
 // Jede Stelle, die auf Tasten oder (bei window, document, editor, scroller) auf die Maus hört, meldet sich hier an –
@@ -10847,7 +10847,7 @@ function xVisUpd(){ if(typeof stdPv!=='undefined'&&stdPv) return;   /* Standard-
     let mw='', want=['',''];
     if(editor.querySelector(':scope>.fmbox[data-mm]')){
       // landscape areas: the paper as wide as the narrowest area (1.3.9.10) – before (1.3.6.25) as wide as the widest, a single landscape
-      // page shrank every portrait page with it (Jo, Prognos PDF). Text reflows; only a table wider than the paper scrolls sideways.
+      // page shrank every portrait page with it (Jo, a study as PDF). Text reflows; only a table wider than the paper scrolls sideways.
       // The page view, print and the exports keep the landscape pages as they are.
       const ar=fmVal('seite-anfang')||editor.querySelector(':scope>.htmlb.xbrk[data-raw*="data-seite"]')?pgAreas(editor):null, pw=ar?Math.min(...ar.map(a=>pgAreaDims(a)[0])):pgDims(fmVal('seite'))[0], mg=pgMarginEff().split(' ').map(pgMm), mr=mg[1]??mg[0], ml=mg[3]??mr, ec=getComputedStyle(editor);   // auch ohne eingeblendete Werkzeuge (Jo, 1.3.0.40)
       want=[(ml*96/25.4).toFixed(1)+'px',(mr*96/25.4).toFixed(1)+'px'];   // Blatt = Papier: Seitenränder links/rechts (1.3.0.86)
@@ -21358,7 +21358,7 @@ function pdfTableRows(t,F,body){
   // one colour on all cells of a row is the row's colour (a bar over all columns may be drawn cell by cell)
   const cellBg=rows.map(r=>r.span?[bgOf(x0,x1,r.top,r.bot)||(nC>1&&(q=>q.every(c=>c&&c===q[0])?q[0]:null)(bx.slice(0,-1).map((b,c)=>bgOf(b,bx[c+1],r.top,r.bot))))]:r.cells.map((_,c)=>bgOf(bx[c],bx[c+1],r.top,r.bot)));
   // a borderless table on a coloured page: the white under its rows is the table's colour
-  // a white area under the whole framed box (as large as the table: bgOf leaves it out) is its colour too (Jo, test 1.3.6.9: Robin, Viper)
+  // a white area under the whole framed box (as large as the table: bgOf leaves it out) is its colour too (Jo, test 1.3.6.9: checklist A, B)
   const under=F.find(f=>f.light&&f.x0<=x0+3&&f.x1>=x1-3&&Math.min(y1,f.y1)-Math.max(y0,f.y0)>=(y1-y0)*0.9&&(f.x1-f.x0)<=W*1.1);
   const tblBg=bgOf(x0,x1,y1,y0)||(under&&!t.noFrame?under.c:null)||(t.noFrame?(F.find(f=>f.light&&Math.abs(f.x0-x0)<3&&Math.abs(f.x1-x1)<3&&f.y1<=(t.cont?y1:t.hh[1].y)+2)||{}).c||null:null);
   const near=(a,b)=>{ const A=parseInt(a.slice(1),16), B=parseInt(b.slice(1),16); return [16,8,0].every(k=>Math.abs((A>>k&255)-(B>>k&255))<=12); };
@@ -21381,7 +21381,7 @@ function pdfTableOut(R,W,K){
       if(r.span||only0){ const h=r.head?r.cells[0].map(l=>W.inline(pdfSegs(l,0,ink(rb)),true)).join('<br>'):W.inline(pdfCellSegs(r.cells[0],ink(rb)),true);
         return {cells:[{h,span:R.nC,bg:rb,w:R.nC>1?0:px(R.W),al:''}],head:ri===0&&!!r.bg}; }
       return {cells:r.cells.map((ls,c)=>({h:W.inline(pdfCellSegs(ls,ink(r.cbg[c]||rb)),true),span:1,bg:r.cbg[c]||rb,w:px(R.bx[c+1]-R.bx[c]),al:R.rset&&c===1?'right':''})),head:false}; });
-    // a white box on a coloured page, shaded line by line: rows that missed the white get it too (Jo, test 1.3.6.8: Viper, Robin)
+    // a white box on a coloured page, shaded line by line: rows that missed the white get it too (Jo, test 1.3.6.8: checklist A, B)
     { const bgs=rows.filter(r=>!r.head).map(r=>r.cells.every(c=>c.bg===r.cells[0].bg)?r.cells[0].bg:null), w=bgs.filter(b=>b&&/^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/.test(b));
       if(w.length>=2&&w.every(b=>b===w[0])&&w.length>=bgs.length*0.3) for(const r of rows) if(!r.head&&r.cells.every(c=>!c.bg)) for(const c of r.cells) c.bg=w[0]; }
     const fancy=rows.some(r=>r.cells.some(c=>c.span>1||c.bg));
@@ -21731,7 +21731,7 @@ async function pdfToMd(buf,opt={}){
     for(const it of tc.items) if(/[\ufffd\uf0a7\uf0b7\uf0d8\uf0fc\uf076\uf0a8\uf06e]/.test(it.str)) it.str=it.str.replace(/[\ufffd\uf0b7]/g,'•').replace(/\uf0a7/g,'▪').replace(/\uf06e/g,'■').replace(/\uf0a8/g,'□').replace(/\uf0d8/g,'➢').replace(/\uf0fc/g,'✓').replace(/\uf076/g,'❖');
     // Wingdings signs in letterheads: telephone, envelope, the middle dot between address parts (Jo's own letter)
     for(const it of tc.items) if(/[\uf028\uf02a\uf09e\uf09f]/.test(it.str)) it.str=it.str.replace(/\uf028/g,'☎').replace(/\uf02a/g,'✉').replace(/\uf09e/g,'·').replace(/\uf09f/g,'•');
-    // a lone control character (a symbol font's mark without a Unicode value: Prognos' grey list marks) is a list mark too
+    // a lone control character (a symbol font's mark without a Unicode value: a study's grey list marks) is a list mark too
     for(const it of tc.items) if(/^[\u0080-\u009f]$/.test(it.str.trim())) it.str='•';
     let col=null; try{ col=pdfTextCol(L,ol,tc.items); }catch(e){ console.warn(e); }
     // a scanned page with text recognition: (nearly) all its text is invisible. It goes the same way as any page – only its
@@ -21806,7 +21806,7 @@ async function pdfToMd(buf,opt={}){
   const indentDoc=indN>=3&&indN>=blockN*2&&flush0<longN*0.4;   // only ragged text: in justified text a short line does end its paragraph
   let lastH=0;   // the last heading's level (not one made from a list mark): a lone list mark's line is one level below it
   // a number alone: a page number – or, on a page of a printed table of contents (three lines with dot leaders and a number), an
-  // entry's page („… Nuclear Power“ / „13“) unless at the page's head or foot (1.3.9.14). Elsewhere it goes as before (labels of
+  // entry's page („… Chapter title“ / „13“) unless at the page's head or foot (1.3.9.14). Elsewhere it goes as before (labels of
   // drawings: „200“, „82“)
   for(const p of pages){ const Q=p.lines; if(Q.filter(l=>/(?:[.·…_]\s?){3,}\s*(\d{1,4}|[ivxlcdm]{1,7})$/i.test((l.t||'').trim())).length<3) continue;
     for(const l of Q) l.inToc=true; for(const l of [Q[0],Q[1],Q[Q.length-1],Q[Q.length-2]]) if(l) l.inToc=false; }
@@ -21814,7 +21814,7 @@ async function pdfToMd(buf,opt={}){
   const norm=t=>t.replace(/\d+/g,'#').replace(/\s+/g,' ').trim(), rep=new Map();
   if(n>=3) for(const p of pages){ const Q=p.lines; for(const l of new Set([Q[0],Q[1],Q[2],Q[Q.length-1],Q[Q.length-2],Q[Q.length-3]].filter(Boolean))) rep.set(norm(l.t),(rep.get(norm(l.t))||0)+1); }
   // repeated: on half the pages, or – longer documents – on at least 3 pages and a fifth of them (footers of one chapter)
-  // an article's running head (a magazine: „IM TEST   Bolt on horsepower …“ over each of its pages, the parts swapped on left and
+  // an article's running head (a magazine: „IM TEST   Article title …“ over each of its pages, the parts swapped on left and
   // right pages): the same first/last line on three pages near each other (1.3.9.17)
   const key=t=>t.split(/\s{3,}/).map(norm).filter(Boolean).sort().join(' | '), near=new Map();
   // only a line in the page's margin: the first or last line, within the outer tenth of the page, set apart from the text
@@ -21880,7 +21880,7 @@ async function pdfToMd(buf,opt={}){
         // a text line reaching into a picture's box but running past its sides (or standing above or below it) is text, no label:
         // in that band the picture is taken from the page drawn without text (Jo, tests 1.3.6.13/14: „entfernen!“ in the school's
         // logo; cutting the picture at the line took off the top of its letters)
-        // a picture painted later over the edge of an earlier one (Bad Elf: the name lettering over the bottom of the logo) would show
+        // a picture painted later over the edge of an earlier one (a GPS receiver's manual: the name lettering over the bottom of the logo) would show
         // in the earlier one's cut: a thin overlap at its edge (under 30 %) is left out of the earlier picture (Jo, 1.3.6.19)
         { const P=R.filter(r=>!r.draw); P.forEach((a,i)=>{ for(const b of P.slice(i+1)){
             const ox=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0), oy=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0); if(ox<=0||oy<=0) continue;
@@ -22532,7 +22532,7 @@ $('#vlgDlg').addEventListener('cancel',e=>{ if(vlgSt.busy){ e.preventDefault(); 
 // ---------- AI: "text only" – the AI gets the document's text pieces, never its build (Jo, 1.3.7.1) ----------
 // Translating, correcting, rephrasing … sent the whole document and let the AI write it back: boxes, tables and long style
 // lines had to be copied character by character, and an AI does not copy reliably – it dropped or reordered them (Jo, test of
-// the AE checklist: a box of the Airwork drawing lost its opening line). Now MiniMark cuts the Markdown into numbered text
+// checklist F: a box of the Airwork drawing lost its opening line). Now MiniMark cuts the Markdown into numbered text
 // pieces (paragraph, heading, list item, table cell, the text of a box …); everything else – HTML lines, styles, pictures,
 // formulas, code, link targets – stays here. Inside a piece every bit of syntax becomes a marker ⟦k⟧ the AI keeps in order.
 // The answer is checked piece by piece (number there, markers the same, in order); what is missing is asked for once more,

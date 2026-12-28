@@ -2,6 +2,13 @@
 
 Version numbers read *marketing version (build)*, e.g. 1.2.5 (10) = 1.2.5.10.
 
+## 1.4.5 (6)
+
+- Update scripts: server addresses, user names and the push topic are no longer part of the package. They stand in
+  a small file on your own computer (`~/.config/minimark/zugang.conf`, see INSTALL.md, 1.5). Passwords are not read
+  from it.
+- Comments, notes and test files contain invented examples only. Nothing changes in MiniMark itself.
+
 ## 1.4.5 (5)
 - Copying a single link puts its bare address on the clipboard as plain text; addresses in longer text come without < >. Pasted into MiniMark, Mail or Word, the link keeps its name.
 - Fixed: an address in < > with an & in it was shown as text instead of a link.
@@ -244,12 +251,12 @@ Fixed – PDF import ran out of memory with large scanned documents (Jo: a 445-p
 - A PDF of more than 1500 pages is refused with a message (“PDF too large to convert: … pages”), also to Fundus as the import's error.
 
 
-PDF import – magazine pages (Jo: “Pilot und Flugzeug” 12/2026 as a clip):
+PDF import – magazine pages (a magazine page as a clip):
 - Text in two columns came out one paragraph per line in the left column: a line now ends its paragraph by the right edge of its own column, not the page's – for columns of running text (forms and address blocks as before).
 - Words broken at the line end are joined again also when the hyphen is set in another font or spaces stand around the break (“Pferdestär- ken” → “Pferdestärken”); after capitals or digits the hyphen stays (“US-amerikanisch”, “8-jährig”).
 - Columns under a picture over the full width (an article's first page) were read across both columns as a table; now column by column. Running text in columns the column search misses is no table either.
 - Hidden text smaller than a point (the magazine's licence marks “%20va1” on every page) is left out.
-- An article's running head on its pages (“IM TEST   Bolt on horsepower …”, smaller than the text, in the page's margin) is left out.
+- An article's running head on its pages (“IM TEST   Article title …”, smaller than the text, in the page's margin) is left out.
 
 
 Desktop app: when the system refuses a save, the refused step (temporary file or replacing the document) and the file are written to the app's start log (launch.log), to find the cause.
@@ -594,7 +601,7 @@ Improved (Jo, test 1.3.7.12):
 ## 1.3.7 (12)
 
 Improved (Jo, test 1.3.7.11):
-- PDF import of scanned pages with text recognition: subheadings are real headings now (level 2, in the contents), the article title is level 1. Large specks and spaced-out letters on scanned forms („L e h r e r“, „EDAZ 1 2 3“) are no longer headings.
+- PDF import of scanned pages with text recognition: subheadings are real headings now (level 2, in the contents), the article title is level 1. Large specks and spaced-out letters on scanned forms („L e h r e r“, „ABCD 1 2 3“) are no longer headings.
 
 ## 1.3.7 (11)
 
@@ -1048,27 +1055,27 @@ Changed:
 - Page view: no tooltip „Seitenansicht“ over the pages any more (it covered the checkboxes of the bar).
 
 Fixed:
-- Word import: a small picture in a drawing (GH „Queranflug“) lies above the drawing's lines and can be clicked – it was placed below them.
+- Word import: a small picture in a drawing (checklist D „Queranflug“) lies above the drawing's lines and can be clicked – it was placed below them.
 
 ## 1.3.6 (29)
 
 Fixed:
-- Word import: emergency pages laid out as one Word table with two columns of boxes (Viper, HR20, GH, gv, ho) become separate boxes in a two-column section – left boxes, then right boxes, the closing text („Bei allen Notfällen …“) below. Before, the whole page was one table: split, a box lost its continuation arrows and the closing text went onto the next page with an arrow.
-- Word import: a box that Word continues at the top of the next column is one box (GH „Notlandung mit ausgefallenem Motor“).
-- Word import: a page tint anchored before a page break in the same paragraph belongs to the page before (gv: the first Bannerschlepp page turned red).
-- Word import: WordArt labels (gv „Gegenanflug“) and small pictures in drawings (gv plane icons, GH „Queranflug“) are shown and lie above the drawing's lines, movable like the other text fields. WordArt text is not turned.
-- Page view: the text after a two-column section counts without its bottom margin – the last box no longer moves to the next page for it (HR20 emergency page).
+- Word import: emergency pages laid out as one Word table with two columns of boxes (checklist A–E) become separate boxes in a two-column section – left boxes, then right boxes, the closing text („Bei allen Notfällen …“) below. Before, the whole page was one table: split, a box lost its continuation arrows and the closing text went onto the next page with an arrow.
+- Word import: a box that Word continues at the top of the next column is one box (checklist D „Notlandung mit ausgefallenem Motor“).
+- Word import: a page tint anchored before a page break in the same paragraph belongs to the page before (checklist C: the first Bannerschlepp page turned red).
+- Word import: WordArt labels (checklist C „Gegenanflug“) and small pictures in drawings (checklist C plane icons, checklist D „Queranflug“) are shown and lie above the drawing's lines, movable like the other text fields. WordArt text is not turned.
+- Page view: the text after a two-column section counts without its bottom margin – the last box no longer moves to the next page for it (checklist A emergency page).
 - Page view: the page number under each page sits on a light label, readable on dark and light backgrounds.
 
 ## 1.3.6 (28)
 
 Fixed:
-- Word import: a page tint anchored in a chapter title far into a page area (gv „Notfall-Checkliste“) starts a new page there – the normal checklist before it turned red.
-- Word import: a picture alone in a line inside a drawing becomes part of the drawing (GH: the turned label „Queranflug“ stood below the Platzrunde and could not be moved into it).
-- Word import: text in drawings 4 % smaller – lines that just fit in Word wrapped in the browser and the box grew over the one below (HR20 Airwork at 100 %).
+- Word import: a page tint anchored in a chapter title far into a page area (checklist C „Notfall-Checkliste“) starts a new page there – the normal checklist before it turned red.
+- Word import: a picture alone in a line inside a drawing becomes part of the drawing (checklist D: the turned label „Queranflug“ stood below the Platzrunde and could not be moved into it).
+- Word import: text in drawings 4 % smaller – lines that just fit in Word wrapped in the browser and the box grew over the one below (checklist A Airwork at 100 %).
 - PDF import: the margins leave out a single line reaching to the paper's edge and pages read turned (LAPL manual: 3 mm right).
-- Page view: a split table's last part that only holds a full-width note gets no repeated head (Viper „Bei allen Notfällen“).
-- Page view: „Tabellen nicht teilen“ keeps a table whole only if it fits on one page with its heading – else the heading stood alone (Viper emergency checklist with „Wie ein Buch“).
+- Page view: a split table's last part that only holds a full-width note gets no repeated head (checklist B „Bei allen Notfällen“).
+- Page view: „Tabellen nicht teilen“ keeps a table whole only if it fits on one page with its heading – else the heading stood alone (emergency page of checklist B with „Wie ein Buch“).
 - Page view: the page number under each page is dark (white was hard to read on a light desk).
 - Contents: its own title („Inhalt“) is no entry.
 - Search: the cursor stays in the search field when switching between editor and page view.
@@ -1076,23 +1083,23 @@ Fixed:
 ## 1.3.6 (27)
 
 Fixed:
-- Word import: a table wider than the text area (Word lets it reach into the margins – the emergency checklists of HR20, Viper, gv, GH, ho) now narrows the left and right margin to what it needs, the same on both sides. Before, only narrower section margins counted, so these tables were squeezed and ran onto an extra page (HR20 emergency checklist: 2 pages as in Word instead of 4).
+- Word import: a table wider than the text area (Word lets it reach into the margins – the emergency pages of checklists A–E) now narrows the left and right margin to what it needs, the same on both sides. Before, only narrower section margins counted, so these tables were squeezed and ran onto an extra page (emergency page of checklist A: 2 pages as in Word instead of 4).
 - Word import: empty rows at the end of a table are left out (they went alone onto the next page with the repeated head).
 
 ## 1.3.6 (26)
 
 New:
-- Word import: drawings made of VML shapes (older Word files: lines, curves, text boxes, groups – HR20 and gv „Airwork“, „Platzrundenschema“) come in as drawings like DrawingML ones, not as loose text boxes.
-- Word import: half-transparent page tints as VML shapes (HR20) become the page colour.
+- Word import: drawings made of VML shapes (older Word files: lines, curves, text boxes, groups – checklist A and C „Airwork“, „Platzrundenschema“) come in as drawings like DrawingML ones, not as loose text boxes.
+- Word import: half-transparent page tints as VML shapes (checklist A) become the page colour.
 
 Fixed:
-- Word import: the page breaks added in 1.3.6.25 before chapters took the page colour of the area before (Viper „Normal-Checkliste“ yellow) or lost it (Viper second „Vorflugkontrolle“ page, „Kabelbrand im Flugzeug“) – the colour now follows the page tints page by page; a tint anchored in a table cell counts too.
+- Word import: the page breaks added in 1.3.6.25 before chapters took the page colour of the area before (checklist B „Normal-Checkliste“ yellow) or lost it (checklist B second „Vorflugkontrolle“ page, „Kabelbrand im Flugzeug“) – the colour now follows the page tints page by page; a tint anchored in a table cell counts too.
 - Word import: empty rows without side lines (spacing between the boxes of a walk-round table) split the table into separate tables, as they look in Word.
-- Word import: a chapter title repeated on its next page is no second outline entry (Viper „Vorflugkontrolle“).
-- PDF import: a table whose title bar was shaded twice (cell and paragraph) came out grey as a whole (Viper „Anflugbriefing“).
+- Word import: a chapter title repeated on its next page is no second outline entry (checklist B „Vorflugkontrolle“).
+- PDF import: a table whose title bar was shaded twice (cell and paragraph) came out grey as a whole (checklist B „Anflugbriefing“).
 - PDF import: bullets of symbol fonts without a Unicode value showed as „�“ (LAPL manual).
 - Page view: the page number under each page was hidden.
-- Page view, „Like a book“: a table moved to the next page without its heading when the heading stood in a centred block (Viper „Notfall-Checkliste“ alone on its page).
+- Page view, „Like a book“: a table moved to the next page without its heading when the heading stood in a centred block (checklist B „Notfall-Checkliste“ alone on its page).
 - Page view: a repeated table head with „(continued)“ ran over the next column's title.
 - PDF export: the white under a box's rows reached a little beyond its coloured title row.
 - Search: the current hit stays the same when switching between editor and page view.
@@ -1106,11 +1113,11 @@ New:
 - Word import: landscape sections become landscape areas.
 
 Fixed:
-- Word import: a page-sized half-transparent colour area in a theme colour (Viper, „Vorflugkontrolle“) came in as a large empty drawing; it is now the page colour.
+- Word import: a page-sized half-transparent colour area in a theme colour (checklist B, „Vorflugkontrolle“) came in as a large empty drawing; it is now the page colour.
 - Word import: empty grid columns at the right of a table (from merged cells elsewhere) are left out.
-- Word import: chapters of a typed table of contents start on a new page where Word put them at the top of one, and get one heading level (Viper: „Normal-Checkliste“ was a level lower and followed the walk-round on the same page).
+- Word import: chapters of a typed table of contents start on a new page where Word put them at the top of one, and get one heading level (checklist B: „Normal-Checkliste“ was a level lower and followed the walk-round on the same page).
 - Word import: a date line („Stand 10.08.2026“) or a line without letters (a white page number) is no heading – they showed up in the outline.
-- Word import: text boxes anchored at the end of a page stay before the chapter starting on the next page (HR20: Airwork boxes under „Platzrundenschema“).
+- Word import: text boxes anchored at the end of a page stay before the chapter starting on the next page (checklist A: Airwork boxes under „Platzrundenschema“).
 - Word import: header and footer of a landscape section keep their centred and right fields.
 
 ## 1.3.6 (24)
@@ -1124,7 +1131,7 @@ New:
 - Page view: the page number stands under each page (not printed) – also for documents without page numbers in the footer.
 
 Fixed:
-- Page view: a table split over pages whose cells span several columns could lose its column widths in the continued part – the text stood one letter per line and ran off the page (gv checklist, Word import, „Allgemeine Daten“). The widths now come from the column grid of the whole table.
+- Page view: a table split over pages whose cells span several columns could lose its column widths in the continued part – the text stood one letter per line and ran off the page (checklist C, Word import, „Allgemeine Daten“). The widths now come from the column grid of the whole table.
 - Page view, two columns: a column break from Word only counts once the column is at least half full – with „Tables not split“ one box stood alone in the left column and three in the right one.
 - PDF export: fine lines between the rows of tables with white rows on a coloured page (emergency checklists); the table now has the background of its rows underneath.
 - Page view: an open search goes on in the pages at once (before: only after typing again).
@@ -1138,7 +1145,7 @@ Fixed:
 Changed:
 - Page view, print and PDF have their own page breaking; Paged.js is no longer part of MiniMark. The document is laid out once at the width of the text area, MiniMark reads where every block, line and table row stands and breaks each page at the last allowed place that fits; each page is measured once more and broken earlier if it overflows. No further passes, no time limit, the same result every time. The 400-page training manual takes about 2 seconds instead of minutes (it now has 119 pages – Paged.js left many pages half empty), the checklists about half a second instead of 3–8 seconds; the PDF export uses the same pages.
 - Page breaks: a heading (also a short line all in bold, such as a title bar of a Word checklist) never stands alone at the bottom of a page or column; a paragraph keeps at least two lines on each side of a break; tables split over pages keep the column widths of the whole table; the CSS of the editor applies unchanged in the pages (Paged.js rewrote some of it, e.g. the gap after numbered cells).
-- Sections in two columns start on the page where they stand when their first block fits there (before: often on a new page, leaving half a page empty – Viper, HR20, C172 emergency pages); the last page of a section has at least two parts, and its columns are balanced with as few split tables as possible.
+- Sections in two columns start on the page where they stand when their first block fits there (before: often on a new page, leaving half a page empty – checklist A, B, C172 emergency pages); the last page of a section has at least two parts, and its columns are balanced with as few split tables as possible.
 
 ## 1.3.6 (21)
 
@@ -1150,7 +1157,7 @@ Fixed:
 ## 1.3.6 (20)
 
 Fixed:
-- PDF import: where a picture is painted over the edge of an earlier one (Bad Elf manual: the name lettering over the bottom of the logo), the thin overlap is left out of the earlier picture – the logo no longer carries the top of the lettering.
+- PDF import: where a picture is painted over the edge of an earlier one (a GPS receiver's manual: the name lettering over the bottom of the logo), the thin overlap is left out of the earlier picture – the logo no longer carries the top of the lettering.
 
 ## 1.3.6 (19)
 
@@ -1215,13 +1222,13 @@ New:
 ## 1.3.6 (10)
 
 - „Text → Tabelle“ also for selected list items (bulleted, numbered, task lists; nested items become rows of their own; list marks are not cell text) – in the editor, the context menu and the table menu, and in the source view.
-- PDF import: emergency boxes white in every row (Robin, Viper): fills of one colour stacked line by line count together, rows split from one band get their own height.
-- PDF import: values set flush right are found even when one longer line runs past their edge (Viper „Kabelbrand“); a one-column box under a coloured bar gets a row per line, indented lines (the step under a condition) start a new line in the cell.
+- PDF import: emergency boxes white in every row (checklist A, B): fills of one colour stacked line by line count together, rows split from one band get their own height.
+- PDF import: values set flush right are found even when one longer line runs past their edge (checklist B „Kabelbrand“); a one-column box under a coloured bar gets a row per line, indented lines (the step under a condition) start a new line in the cell.
 
 ## 1.3.6 (9)
 
 Fixed:
-- PDF import: white emergency boxes on a coloured page had some rows in the page colour (Viper, Robin) – the white Word shaded line by line now covers every row again (lost in the rebuild of 1.3.6.8).
+- PDF import: white emergency boxes on a coloured page had some rows in the page colour (checklist A, B) – the white Word shaded line by line now covers every row again (lost in the rebuild of 1.3.6.8).
 - Word and PDF import: „>“, „<“ and „&“ in simple tables showed as „&gt;“, „&lt;“, „&amp;“.
 - AI: when the answer brings its own document setup (front matter) – also without the opening „---“ or after the document's own – it goes to the top of the document instead of showing as a heading; its settings replace the document's, the others stay.
 
@@ -1239,7 +1246,7 @@ PDF import rebuilt on the Word import's writer – one implementation instead of
 ## 1.3.6 (7)
 
 PDF import:
-- Two-column pages with narrower margins than the rest of the document (Word's emergency checklists) keep their width: the two-column section reaches into the margins as far as in the PDF, so the boxes wrap as in the original and fewer rows spill into the next column (Robin: 19 instead of 23 pages, PDF 18).
+- Two-column pages with narrower margins than the rest of the document (Word's emergency checklists) keep their width: the two-column section reaches into the margins as far as in the PDF, so the boxes wrap as in the original and fewer rows spill into the next column (checklist A: 19 instead of 23 pages, PDF 18).
 
 ## 1.3.6 (6)
 
@@ -1250,8 +1257,8 @@ PDF import:
 - Title pages: lines centred on the page are centred even when a picture beside them shifts the text area; a short list of centred lines (contents on the title page) stays lines instead of becoming one long heading.
 - A grey bar drawn cell by cell is the table's grey heading row (C172: „2. Kabine“, „7. Linker Flügel“).
 - Values set flush right: the border between label and value is placed so that the fewest of them wrap; a few values starting at the same place („AUS“ under „AUS“) no longer make a narrow right column.
-- A white box on a coloured page that Word shaded line by line is white in every row (Viper: some rows were pink).
-- A note under both columns (Viper: „Bei allen Notfällen:“) is no longer put at the end of the left column.
+- A white box on a coloured page that Word shaded line by line is white in every row (checklist B: some rows were pink).
+- A note under both columns (checklist B: „Bei allen Notfällen:“) is no longer put at the end of the left column.
 
 ## 1.3.6 (5)
 
@@ -1275,7 +1282,7 @@ New:
 - PDF import: two-column pages become two-column sections like in Word (the right column after a column break); the page size (A4, A5, Letter …), margins, font size and a running header or footer with the page number are taken over, so tables have the original width; a table going on on the next page stays one table.
 
 Fixed:
-- PDF import: frames missing a side (Google Docs, Word) become complete tables (Bad Elf: „Positioning Engine“ lost its right column); a two-column table with grey bars is no longer taken for page columns; lists in two columns (Bad Elf: iPhone/iPad) read column by column, the intro above stays across; „10.Aufsetzen“ is a numbered item.
+- PDF import: frames missing a side (Google Docs, Word) become complete tables (a GPS receiver's manual: „Positioning Engine“ lost its right column); a two-column table with grey bars is no longer taken for page columns; lists in two columns (a GPS receiver's manual: iPhone/iPad) read column by column, the intro above stays across; „10.Aufsetzen“ is a numbered item.
 - AI: when the answer with the images attached came back empty (length limit) and was sent again without them, the note now says so instead of „Images not accepted“.
 
 ## 1.3.6 (2)
@@ -3383,7 +3390,7 @@ Operation aligned with Word (Mac with ⌘, Windows/Linux with Ctrl; German and U
 
 - Word import: a page break in the middle of a paragraph is kept (e.g. "Seite absichtlich freigelassen" stays on its own page, "Normal-Checkliste" starts the next).
 - Word import: coloured blocks (bars, white boxes) follow each other without gaps, as in Word.
-- Word import headings: bold lines at least 2 pt larger than the text (centred: 1 pt) become headings, also with a non-bold colon at the end (NAV handout); a line directly below a heading (e.g. "(D-ERAE)") stays a subtitle; centred headings are at most level 2.
+- Word import headings: bold lines at least 2 pt larger than the text (centred: 1 pt) become headings, also with a non-bold colon at the end (NAV handout); a line directly below a heading (e.g. "(D-EXXX)") stays a subtitle; centred headings are at most level 2.
 
 ## 1.3.2 (7)
 

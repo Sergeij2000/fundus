@@ -478,7 +478,7 @@
     // Farbflächen (Formen ohne Text, hinter dem Text): seitengroß = Seitenhintergrund, flacher Balken = Absatzhintergrund (1.3.2.7)
     function shapeFill(holder) {
       if (holder.localName !== 'anchor' || av(holder, 'behindDoc') !== '1' || deep(holder, 'txbxContent').length || deep(holder, 'blip').length) return null;
-      // a theme colour too (Jo, test 1.3.6.22: the Viper's half-transparent page tint in accent4 came in as an empty drawing)
+      // a theme colour too (Jo, test 1.3.6.22: checklist B's half-transparent page tint in accent4 came in as an empty drawing)
       const sp = deep(holder, 'spPr')[0], sf = sp && kid(sp, 'solidFill'), sc = sf && kid(sf, 'schemeClr'), c = sf && (kid(sf, 'srgbClr') || sc); if (!c) return null;
       let col = c === sc ? theme.get(SCH[sc.getAttribute('val')] || sc.getAttribute('val')) || '' : hex(c.getAttribute('val')); if (!col) return null;
       const al = kid(c, 'alpha'); if (al) { const a = +al.getAttribute('val') / 100000; col = '#' + col.slice(1).match(/../g).map((x) => Math.round(255 - (255 - parseInt(x, 16)) * a).toString(16).padStart(2, '0')).join(''); }
@@ -486,7 +486,7 @@
       if (cx >= pgW * 635 * .6 && cy >= pgH * 635 * .6) return { page: col };
       if (cy > 0 && cy <= 540000 && cx >= pgW * 635 * .35) return { bar: col };
       return null; }
-    // the same as a VML shape (older Word files, HR20: half-transparent page tints as v:rect) – 1.3.6.26
+    // the same as a VML shape (older Word files, checklist A: half-transparent page tints as v:rect) – 1.3.6.26
     function vmlFill(pict) {
       if (deep(pict, 'txbxContent').length || deep(pict, 'imagedata').length) return null;
       const sh = kids(pict).find((x) => /^(rect|shape|roundrect)$/.test(x.localName)); if (!sh) return null;
@@ -600,7 +600,7 @@
     }
     async function pictOf(p, ctx, out) {
       // a floating VML drawing (shapes, lines, groups, text boxes): part of a drawing, like DrawingML (1.3.6.26); a floating picture
-      // too while a drawing is being gathered (GH: Word's picture of a turned WordArt label stood below the drawing – Jo, test 1.3.6.26)
+      // too while a drawing is being gathered (checklist D: Word's picture of a turned WordArt label stood below the drawing – Jo, test 1.3.6.26)
       { const root = kids(p).find((x) => VML_SHAPES.test(x.localName));
         if (DRAW && ctx.draw && root && !vmlFill(p) && /position:\s*absolute/i.test(root.getAttribute('style') || '') && !(root.localName !== 'group' && kid(root, 'imagedata') && !state.drw)) { ctx.draw.push({ vml: root, holder: root, rels: ctx.rels }); return; } }
       const tb = deep(p, 'txbxContent'); if (tb.length) { for (const t of tb) ctx.boxes.push({ el: t, pos: { y: 0, x: 0, i: ctx.boxes.length }, rels: ctx.rels }); return; }
@@ -695,7 +695,7 @@
       };
       prim(root, T0, true, null);
     }
-    // ---------- VML drawings (older Word files: HR20 and gv „Airwork“, „Platzrundenschema“) → the same parts as DrawingML (1.3.6.26) ----------
+    // ---------- VML drawings (older Word files: checklist A and C „Airwork“, „Platzrundenschema“) → the same parts as DrawingML (1.3.6.26) ----------
     const VML_SHAPES = /^(group|line|shape|rect|oval|roundrect|polyline)$/;
     const vmlStyle = (el) => { const o = {}; for (const kv of (el.getAttribute('style') || '').split(';')) { const i = kv.indexOf(':'); if (i > 0) o[kv.slice(0, i).trim().toLowerCase()] = kv.slice(i + 1).trim(); } return o; };
     // absolute length → EMU (no unit: px, as in VML at the top level)
@@ -754,10 +754,10 @@
           add({ k: 'sp', G, el, prst: 'line', bx: Math.min(p1[0], p2[0]), by: Math.min(p1[1], p2[1]), bw: Math.abs(p2[0] - p1[0]), bh: Math.abs(p2[1] - p1[1]), rot: 0, fh: (p1[0] > p2[0]) !== fh, fv: (p1[1] > p2[1]) !== fv, look: vmlLook(el, null), rels }); return; }
         const ty = vmlType(el), spt = ty ? +(ty.getAttribute && ty.getAttribute('o:spt')) || ty.spt || 0 : 0;
         const im = kid(el, 'imagedata'); if (im) { const rid = im.getAttribute('r:id') || im.getAttribute('r:pict');
-          // cropped picture (gv: the small planes are parts of one photo – they showed the whole photo, too small to see)
+          // cropped picture (checklist C: the small planes are parts of one photo – they showed the whole photo, too small to see)
           const cf = (k) => { const v = String(im.getAttribute(k) || '0'); return /f$/.test(v) ? parseFloat(v) / 65536 : parseFloat(v) || 0; }, crop = ['cropleft', 'croptop', 'cropright', 'cropbottom'].map(cf);
           if (rid) add({ k: 'pic', G, rid, bx, by, bw, bh, crop: crop.some((v) => v) ? crop : null, rels }); return; }
-        // WordArt (gv: „Gegenanflug“, „Querabflug“ … along the circuit): its text as a text field the height of the shape
+        // WordArt (checklist C: „Gegenanflug“, „Querabflug“ … along the circuit): its text as a text field the height of the shape
         const tp = kid(el, 'textpath'); if (tp) { const str = tp.getAttribute('string') || ''; if (!str.trim() || !(bh > 0)) return;
           const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', pt = Math.max(5, Math.round(bh / 12700 * 0.8 * 2) / 2), col = vmlColor(el.getAttribute('fillcolor')) || '#000000';
           const tst = vmlStyle(tp), bold = /bold|[6-9]00/.test(tst['font-weight'] || '') || /bold/i.test(tst['font-family'] || '');
@@ -842,7 +842,7 @@
           const b = o.body, ins = (k, d) => px(b && b.getAttribute(k) != null ? +b.getAttribute(k) : d);
           const sz = szs.length ? szs.sort((a, b2) => szs.filter((v) => v === b2).length - szs.filter((v) => v === a).length)[0] : 20;
           if (L.bg) st.push('background:' + L.bg); if (L.lw > 0) st.push(`border:${L.lw}pt ${L.dot ? 'dotted' : L.dash ? 'dashed' : 'solid'} ${L.lc}`);
-          st.push(`width:${Math.round(px(o.bw) * K)}px`, `padding:${kz(ins('tIns', 45720))}px ${kz(ins('rIns', 91440))}px ${kz(ins('bIns', 45720))}px ${kz(ins('lIns', 91440))}px`, `font-size:${Math.round(sz / 2 * K * 0.96 * 10) / 10}pt`, 'line-height:1.15');   // 4 % smaller: the browser's letters are a little wider than Word's – lines that just fit in Word wrapped and the box grew over the one below (Jo, test 1.3.6.26: HR20 Airwork at 100 %)
+          st.push(`width:${Math.round(px(o.bw) * K)}px`, `padding:${kz(ins('tIns', 45720))}px ${kz(ins('rIns', 91440))}px ${kz(ins('bIns', 45720))}px ${kz(ins('lIns', 91440))}px`, `font-size:${Math.round(sz / 2 * K * 0.96 * 10) / 10}pt`, 'line-height:1.15');   // 4 % smaller: the browser's letters are a little wider than Word's – lines that just fit in Word wrapped and the box grew over the one below (Jo, test 1.3.6.26: checklist A Airwork at 100 %)
           { const fn = top(fonts); if (fn && !/wingdings|symbol/i.test(fn)) st.push(`font-family:${/\s/.test(fn) ? "'" + fn + "'" : fn},${/narrow|condensed/i.test(fn) ? "'Arial Narrow','Liberation Sans Narrow','Helvetica Neue Condensed','Roboto Condensed'," : ''}${/times|serif|roman|georgia|garamond|cambria/i.test(fn) ? 'serif' : 'sans-serif'}`); }   // narrow fonts: narrow stand-ins where the font is missing
           md.push(`<div data-textfeld="${id} ${pc(o.bx - x0, EW)} ${pc(o.by - y0, EH)}" style="${st.join(';')}">\n\n${lines.map((l) => l || '&nbsp;').join('  \n')}\n\n</div>`); continue; }
         if (L.bg) st.push('background:' + L.bg); if (L.lw > 0) st.push(`border:${L.lw}pt ${L.dot ? 'dotted' : L.dash ? 'dashed' : 'solid'} ${L.lc}`);
@@ -853,7 +853,7 @@
           if (form === 'path') fl = (o.fh ? 'h' : '') + (o.fv ? 'v' : '') + (L.hs ? 's' : '') + (L.he ? 'e' : ''); }
         const att = `data-textfeld="${id} ${pc(x - x0, EW)} ${pc(y - y0, EH)} ${form} ${pc(w, EW)} ${pc(h, EH)}${fl ? ' ' + fl : ''}"` + (form === 'path' ? ` data-path="${o.cust.w} ${o.cust.h} ${o.cust.d}"` : '');
         md.push(`<div ${att}${st.length ? ` style="${st.join(';')}"` : ''}>\n\n</div>`); }
-      // a small picture alone in a line of the drawing (GH: Word's picture of the turned label „Queranflug“): its own field on top –
+      // a small picture alone in a line of the drawing (checklist D: Word's picture of the turned label „Queranflug“): its own field on top –
       // in the image it lay under the lines and could not be picked (Jo, test 1.3.6.28); after the shapes, so it lies above
       // their lines and can be clicked (Jo, test 1.3.6.29: it was emitted first and lay under them)
       for (const o of parts) if (o.k === 'pic' && o.top && o.url) md.push(`<div data-textfeld="${id} ${pc(o.bx - x0, EW)} ${pc(o.by - y0, EH)}" style="width:${Math.round(px(o.bw) * K)}px;padding:0">\n\n<img src="${o.url}" alt="${String(o.alt || '').replace(/["<>]/g, '')}" width="${Math.round(px(o.bw) * K)}">\n\n</div>`);
@@ -951,13 +951,13 @@
           const cell = { h: cont ? '' : parts.join('<br>'), span, bg: bg && (bg !== '#ffffff' || KEEP_WHITE) ? bg : '', w, al, vm: !!cont };
           row.push(cell);
         }
-        // an empty row without outer side lines: Word's spacing between separate boxes kept in one table (Viper, HR20 walk-round)
+        // an empty row without outer side lines: Word's spacing between separate boxes kept in one table (checklist A, B walk-round)
         const tcs = kids(tr, 'tc'), bd = (tc, side) => av(kid(kid(kid(tc, 'tcPr'), 'tcBorders'), side), 'val') || '';
         const gap = row.length > 0 && row.every((c) => !c.bg && !c.vm && !/<img/i.test(c.h) && !c.h.replace(/<[^>]*>|&nbsp;|\s/g, '')) && /^(nil|none)$/.test(bd(tcs[0], 'left') || bd(tcs[0], 'start')) && /^(nil|none)$/.test(bd(tcs[tcs.length - 1], 'right') || bd(tcs[tcs.length - 1], 'end'));
         if (row.length) rows.push({ cells: row, head: on(kid(trPr, 'tblHeader')), gap, pg: rows.length > 0 && tcs.some((tc) => lrpbOf(deep(tc, 'p')[0])) });
       }
       // empty rows at the end (no text, no colour): invisible in Word, here they went alone onto the next page with the repeated head
-      // (Jo, test 1.3.6.26: Viper emergency checklist)
+      // (Jo, test 1.3.6.26: emergency page of checklist B)
       while (rows.length > 1 && rows[rows.length - 1].cells.every((c) => !c.bg && !/<img/i.test(c.h) && !c.h.replace(/<[^>]*>|&nbsp;|\s/g, ''))) rows.pop();
       if (!rows.length) return '';
       { const lay = await layoutCols(rows); if (lay) return lay; }
@@ -965,7 +965,7 @@
       if (rows.some((r) => r.gap) && rows.some((r) => !r.gap)) { const grp = [[]]; for (const r of rows) { if (r.gap) { if (grp[grp.length - 1].length) grp.push([]); } else grp[grp.length - 1].push(r); }
         const parts = []; for (const g of grp) if (g.length) parts.push(await tableRows(g)); return parts.join('\n\n'); }
       return tableRows(rows);
-      // Word layout table: two columns of checklist boxes side by side, separated by a narrow empty column (Viper, HR20, GH, gv, ho
+      // Word layout table: two columns of checklist boxes side by side, separated by a narrow empty column (checklist A–E
       // emergency pages). As one table it broke as a whole – a box split without arrows, the closing text in a box row with an arrow
       // (Jo, test 1.3.6.28). Now: each box its own table in a two-column section (like a two-column Word section, ae), left boxes,
       // column break, right boxes; rows Word started on a new page start a new pair; full-width rows and loose text after it
@@ -1008,19 +1008,19 @@
           const items = []; let cur = null;
           for (let ri = 0; ri < pr.length; ri++) { const sr = side(pr[ri], left).map((c) => Object.assign({}, c, { w: 0 }));
             if (sr.every((c) => empty(c) || c.vm)) { cur = null; continue; }
-            // a title: the boxes' title colour or another dark colour (GH: „Notlandung …“ in bright red right below the box before it)
+            // a title: the boxes' title colour or another dark colour (checklist D: „Notlandung …“ in bright red right below the box before it)
             const isH = !!sr[0].bg && (sr[0].bg === H || lum(sr[0].bg) < 0.5);
-            // text without colour below all coloured rows of this column: outside the boxes (Viper, HR20, gv: „Bei allen Notfällen:“)
+            // text without colour below all coloured rows of this column: outside the boxes (checklist A–C: „Bei allen Notfällen:“)
             if (!sr.some((c) => c.bg) && !(cur && cur.rows.length === 1) && items.some((x) => x.rows && x.rows.some((y) => y.some((c) => c.bg))) && !pr.slice(ri + 1).some((r) => side(r, left).some((c) => c.bg))) {
               const l = items[items.length - 1]; if (l && l.loose !== undefined && !cur) l.loose += '<br>' + plain(sr); else items.push({ loose: plain(sr) }); cur = null; continue; }
             if (!cur || (isH && cur.rows.length > 1 && !cur.rows[cur.rows.length - 1].every((c) => c.bg === sr[0].bg))) { cur = { rows: [], t: isH }; items.push(cur); }
             cur.rows.push(sr); }
           cols.push(items); }
-        // a column that begins without a title continues the last box of the column before (GH: „Notlandung mit ausgefallenem
+        // a column that begins without a title continues the last box of the column before (checklist D: „Notlandung mit ausgefallenem
         // Motor“ goes on at the top of the right column) – one box, split by the page view with its arrows (Jo, test 1.3.6.28)
         for (let k = 1; k < cols.length; k++) { const a = cols[k - 1][cols[k - 1].length - 1], b = cols[k][0];
           if (a && a.rows && b && b.rows && !b.t) { a.rows.push(...b.rows); cols[k].shift(); } }
-        // loose text at the end of the last columns belongs to the closing rows below the boxes (Viper/HR20: „Bei allen Notfällen:“)
+        // loose text at the end of the last columns belongs to the closing rows below the boxes (checklist A/B: „Bei allen Notfällen:“)
         if (f1 < rows.length) for (const it of cols.slice(-2)) { const k = it.length; let j = k; while (j > 0 && it[j - 1].loose !== undefined) j--; tail.push(...it.splice(j).map((x) => x.loose)); }
         for (const r of rows.slice(f1)) tail.push(plain(r.cells));
         const out = [];
@@ -1029,14 +1029,14 @@
         const res = parts.map((x) => x.md).filter(Boolean);
         res.push(`<div style="column-count:2;column-gap:9pt">\n\n${out.filter(Boolean).join('\n\n')}\n\n</div>`);
         // the closing text as a one-cell table without lines: its lines as close as the rows in Word (a paragraph took more height
-        // and pushed the last box of HR20's emergency page onto the next one)
+        // and pushed the last box of checklist A's emergency page onto the next one)
         if (tail.some(Boolean)) res.push(await tableRows([{ cells: [{ h: tail.filter(Boolean).join('<br>'), span: 1, bg: '', w: 0, al: '' }], head: true }], true));
         return res.join('\n\n');
       }
       async function tableRows(rows, flat) {
       let fancy = rows.some((r) => r.cells.some((cl) => cl.span > 1 || cl.bg || cl.vm));
       // grid columns at the right that no cell uses (empty in every row, no colour of their own): Word keeps them in the grid for
-      // merged cells elsewhere (Jo, test 1.3.6.22: two empty columns at the right of the Viper's walk-round table) – 1.3.6.25
+      // merged cells elsewhere (Jo, test 1.3.6.22: two empty columns at the right of checklist B's walk-round table) – 1.3.6.25
       for (let n = Math.max(...rows.map((r) => r.cells.reduce((a, c) => a + c.span, 0))), c = n - 1; c >= 1; c--) {
         let used = false;
         for (const r of rows) { let x = 0; for (const cell of r.cells) { if (x === c) { if (cell.bg || /<img/i.test(cell.h) || cell.h.replace(/<[^>]*>|&nbsp;|\s/g, '')) used = true; } x += cell.span; } }
@@ -1095,7 +1095,7 @@
     function lrpbOf(p) { if (!p) return false; for (const e of deep(p, '*')) { if (e.localName === 'lastRenderedPageBreak') return true; if (e.localName === 't' && e.textContent.trim()) return false; } return false; }
     // page colour mark at the start of the page area (after the last break), so it does not split lists or paragraphs
     // own: anchored in a text paragraph (a chapter title). If the page area has much content already and another or no colour, that
-    // paragraph begins a new page in Word (gv: the emergency tint sits in „Notfall-Checkliste“ – the normal checklist turned red,
+    // paragraph begins a new page in Word (checklist C: the emergency tint sits in „Notfall-Checkliste“ – the normal checklist turned red,
     // Jo, test 1.3.6.27); a file without Word's page marks gives no other hint
     function addPageBg(bg, own) { let at = sections.length ? sections[sections.length - 1].at : 0; for (let q = blocks.length - 1; q >= at; q--) if (blocks[q].kind === 'page' || blocks[q].kind === 'pgstart') { at = q + 1; break; }
       if (own) { const ex = blocks.slice(at).find((x) => x.kind === 'pagebg'), n = blocks.slice(at).filter((x) => x.kind !== 'pagebg').length;
@@ -1126,18 +1126,18 @@
             if (D.length && !state.drw) state.drw = { items: [], y: 0 };
             if (state.drw) { for (const it of D) state.drw.items.push(Object.assign(it, { py: state.drw.y }));
               // a picture in the same paragraph as the drawing (MiniMark's own Word export: shapes over an image) is the drawing's base
-              // also a picture alone in a line inside the drawing (GH: Word's picture of the turned label „Queranflug“ – it stood below
+              // also a picture alone in a line inside the drawing (checklist D: Word's picture of the turned label „Queranflug“ – it stood below
               // the drawing and could not be moved into it, Jo, test 1.3.6.26)
               if (D.length || lone) for (let k = P.segs.length - 1; k >= 0; k--) { const q = P.segs[k]; if (!q.img || !q.w) continue;
                 const colW = (pgW - (+av(kid(sp0, 'pgMar'), 'left') || 1417) - (+av(kid(sp0, 'pgMar'), 'right') || 1417)) * 635, w = q.w * 9525, hh = (q.hpx || q.w) * 9525;
-                state.drw.items.push({ pic: true, url: q.img, bx: P.align === 'center' ? (colW - w) / 2 : P.align === 'right' ? colW - w : 0, by: state.drw.y + (P.before || 0) * 635, bw: w, bh: hh, alt: q.alt, top: lone || w < colW * 0.3 });   // a small one lies on top, a large one is the drawing's base (GH „Queranflug“ was behind the lines)
+                state.drw.items.push({ pic: true, url: q.img, bx: P.align === 'center' ? (colW - w) / 2 : P.align === 'right' ? colW - w : 0, by: state.drw.y + (P.before || 0) * 635, bw: w, bh: hh, alt: q.alt, top: lone || w < colW * 0.3 });   // a small one lies on top, a large one is the drawing's base (checklist D „Queranflug“ was behind the lines)
                 P.segs.splice(k, 1); }
               if ((D.length || lone) && !P.segs.some((q) => (q.t && q.t.trim()) || q.img || q.math)) P.empty = true;
               state.drw.y += parH(P); } }
           if (P.ctx.barBg && !P.bg && !P.empty) P.bg = P.ctx.barBg;   // farbiger Balken hinter dem Absatz
           state.y += 190500 * (1 + (P.text.length / 90 | 0));   // geschätzte Höhe für verankerte Kästen
           if (!P.empty && !P.ctx.boxes.length || P.pageBefore || (P.lrpb && !P.empty)) await flushBoxes();   // Kästen einer Zeichnung gemeinsam ordnen; a paragraph Word put at the top of a page: the boxes anchored before it belong to the page before (1.3.6.25)
-          // a page tint before the page break inside the same paragraph belongs to the page before (gv: the last emergency page's tint
+          // a page tint before the page break inside the same paragraph belongs to the page before (checklist C: the last emergency page's tint
           // sits in „Bannerschlepp“ ahead of its break – Bannerschlepp turned red, Jo, test 1.3.6.28)
           if (P.ctx.pageBg && P.ctx.pageBgPre && !P.pbb && P.segs.some((q) => q.page)) { addPageBg(P.ctx.pageBg); P.ctx.pageBg = ''; }
           if (P.pageBefore && blocks.length) blocks.push({ kind: 'page' });
@@ -1178,7 +1178,7 @@
           }
         } else if (c.localName === 'tbl') { await flushDraw(); await flushBoxes(); state.cellBg = ''; if (blocks.length && lrpbOf(deep(c, 'p')[0])) blocks.push({ kind: 'pgstart' });
           const md = await table(c, 'word/', rels); state.y += 400000;
-          if (state.cellBg) addPageBg(state.cellBg);   // page colour shape anchored in a cell (Viper: „Kabelbrand im Flugzeug“, 1.3.6.26)
+          if (state.cellBg) addPageBg(state.cellBg);   // page colour shape anchored in a cell (checklist B: „Kabelbrand im Flugzeug“, 1.3.6.26)
           // schwebende Tabelle, deutlich unter dem folgenden Absatz verankert: erst nach diesem Absatz (Word zeigt sie dort)
           const fp = kid(kid(c, 'tblPr'), 'tblpPr'), nx = c.nextElementSibling;
           if (md && fp && (av(fp, 'vertAnchor') || 'text') === 'text' && +(av(fp, 'tblpY') || 0) >= 300 && nx && nx.localName === 'p' && nx.textContent.trim()) state.defer = { kind: 'tbl', md };
@@ -1220,7 +1220,7 @@
           if (!j0 || blocks[j0 - 1].kind === 'page' || sections.some((x) => x.at >= j0 && x.at <= k)) continue;   // a break or a section (its own break) is there
           let j = j0; while (j < k && blocks[j].kind !== 'pgstart') j++;
           blocks.splice(j, 0, { kind: 'page', cont: true }); for (const x of sections) if (x.at >= j) x.at++; } } }
-    // the same heading again right after itself (Word: the chapter title repeated on its next page – Viper „Vorflugkontrolle“): no
+    // the same heading again right after itself (Word: the chapter title repeated on its next page – checklist B „Vorflugkontrolle“): no
     // second entry in the outline, it stays as bold text (1.3.6.26)
     { let last = ''; for (const b of blocks) { if (b.kind !== 'h') continue; const t = hPlain(b.md).toLowerCase();
         if (t && t === last) { b.kind = 'p'; b.md = '**' + b.md.replace(/^#+\s*/, '').trim() + '**'; } else last = t; } }
@@ -1344,7 +1344,7 @@
       // MiniMark has one margin for the whole document: per side the smallest of all sections, so every page's text fits as in Word (Jo, 1.3.5.139)
       if (mg) { const all = sections.map((x) => kid(x.sp, 'pgMar')).filter(Boolean);
         const m = ['top', 'right', 'bottom', 'left'].map((k) => Math.max(0, Math.round(twMm(Math.min(...all.map((g) => +av(g, k)).filter((v) => !isNaN(v)), +av(mg, k))) * 2) / 2));
-        // a table reaching into the margins in Word (Viper, HR20, gv: the emergency checklists are wider than the text): left and right
+        // a table reaching into the margins in Word (checklist A–C: the emergency checklists are wider than the text): left and right
         // margin as narrow as the widest table needs (the same on both sides), so it keeps Word's width and its rows wrap as there –
         // as with the smallest margin of all sections (Jo, test 1.3.6.26: "set the margin to the smallest value")
         { const mL = Math.min(...all.map((g) => +av(g, 'left') || 1417)), mR = Math.min(...all.map((g) => +av(g, 'right') || 1417)), txt = pgW - mL - mR; let wMax = 0;
@@ -1383,7 +1383,7 @@
     // Seitenhintergrund (1.3.2.7): an den Seitenumbruch davor (data-hintergrund), für die ersten Seiten in die Dokumenteigenschaften
     let mdb = bgPass(out.join('\n\n'), fm, opt.ext !== false);
     // a page break added inside a Word section (chapter at the top of a page) keeps that section's header, footer and orientation –
-    // they belong to the break before it; the page colour comes from shapes page by page (1.3.6.26, Jo: Viper „Vorflugkontrolle“ page 2 and „Kabelbrand“ turned white)
+    // they belong to the break before it; the page colour comes from shapes page by page (1.3.6.26, Jo: checklist B „Vorflugkontrolle“ page 2 and „Kabelbrand“ turned white)
     { const fmv = (k) => { const l = fm.find((x) => x.startsWith(k + ': ')); return l ? l.slice(k.length + 2).replace(/^"(.*)"$/, '$1') : ''; };
       let prev = {}; for (const [a, k] of [['hintergrund', 'hintergrund-anfang'], ['kopfzeile', 'kopfzeile-anfang'], ['fusszeile', 'fusszeile-anfang'], ['seite', 'seite-anfang']]) { const v = fmv(k); if (v) prev[a] = v; }
       const att = (t) => { const o = {}; for (const m of t.matchAll(/ data-([a-z]+)="([^"]*)"/g)) o[m[1]] = m[2].replace(/&quot;/g, '"').replace(/&amp;/g, '&'); return o; };
