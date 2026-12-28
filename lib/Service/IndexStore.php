@@ -1832,6 +1832,21 @@ class IndexStore {
 		}
 	}
 
+	/** The beginning of these entries' text, only the user's own (1.3.6.2). @param int[] $ids @return array<int,string> */
+	public function textStart(string $uid, array $ids, int $bytes = 8000): array {
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'content')->from('fundus_docs')->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+		$r = $qb->executeQuery();
+		while ($row = $r->fetch()) {
+			$c = is_resource($row['content']) ? (string)stream_get_contents($row['content'], $bytes) : substr((string)$row['content'], 0, $bytes);
+			$out[(int)$row['file_id']] = mb_scrub($c, 'UTF-8');
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
 	/** The clip of a mail in the folder $dir (1.3.5.17), by its Message-ID (header line "mail: …"): its file name, or null. */
 	public function clipOfMail(string $uid, string $dir, string $messageId): ?string {
 		$dir = rtrim($dir, '/');

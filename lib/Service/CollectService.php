@@ -382,9 +382,11 @@ class CollectService {
 
 	/*
 	 * A MAIL AS A CLIP (1.3.5.17, Jo: "a function to collect a mail from the list as a document"; format and attachments chosen by him):
-	 *  1. A Markdown clip like any other: who, to whom, when and the attachments on top, below them the text with its pictures. HTML
-	 *     is taken before the plain text (PageConverter::mail), a mail of text only stands as it was typed (ClipMarkdown::literal).
-	 *  2. Attachments are files of their own beside the clip, linked in it by a relative address. So an invoice sent by mail is
+	 *  1. A Markdown clip built like that of a web page (1.3.6.2, Jo): title, the web address when the mail begins with one, the text with its
+	 *     pictures. No head (sender, recipients, date) and no signature: WHAT OF A MAIL'S TEXT BELONGS INTO ITS CLIP in MailText. The sender
+	 *     stands in the front matter as a page's author does, the day it was sent beside it (sent:). HTML is taken before the plain text
+	 *     (PageConverter::mail), a mail of text only stands as it was typed (ClipMarkdown::literal).
+	 *  2. Attachments are files of their own beside the clip, linked at its end by a relative address. So an invoice sent by mail is
 	 *     read, recognised and filed like any PDF. One already there with the same bytes is used again, never written twice;
 	 *     another file of that name keeps its place, the new one becomes "Name (1).pdf". Signatures (S/MIME, PGP) are left out.
 	 *  3. The mail stays where it is, also unread.
@@ -423,19 +425,17 @@ class CollectService {
 				$left = 0;
 				$body = $this->mailBody($m, $bytes, $folder, (bool)$in['pictures'], $images, $left);
 				$tz = $this->timezone($uid);
-				$who = fn (array $list) => implode(', ', array_map(fn ($a) => ClipMarkdown::literal($a['name'] !== '' && $a['name'] !== $a['mail'] ? $a['name'] . ' (' . $a['mail'] . ')' : $a['mail']), $list));
-				$head = [];
-				foreach ([['From', $who($m['from'])], ['Sent to', $who($m['to'])], ['Copy to', $who($m['cc'])],
-					['Date', $m['date'] > 0 ? (string)$this->l->l('datetime', (new \DateTime('@' . $m['date']))->setTimezone($tz), ['width' => 'long|short']) : ''],
-					['Attachments', implode(', ', array_map(fn ($f) => ClipMarkdown::link($f['name'], $f['name']), $files))]] as [$k, $v]) {
-					if ($v !== '') {
-						$head[] = '**' . $this->l->t($k) . ':** ' . $v;
-					}
+				[$url, $body] = MailText::address(MailText::clean($body));
+				// the title stands above once, as with a web page
+				$body = preg_replace('/^#{1,6}\s+' . preg_quote(ClipMarkdown::inline($title), '/') . '\s*\n+/mu', '', $body . "\n", 1) ?? $body;
+				if ($files !== []) {
+					$body = trim($body) . "\n\n**" . $this->l->t('Attachments') . ':** ' . implode(', ', array_map(fn ($f) => ClipMarkdown::link($f['name'], $f['name']), $files));
 				}
 				$tags = ClipMarkdown::tags((string)$in['tags']);
-				$meta = ['title' => $title, 'source' => '', 'author' => $m['from'][0]['name'] ?? '' ?: ($m['from'][0]['mail'] ?? ''), 'created' => $this->now($tz),
-					'tags' => $tags, 'image' => '', 'extra' => $mid !== '' ? ['mail: ' . ClipMarkdown::yaml($mid)] : []];
-				$md = ClipMarkdown::document($meta, (string)$in['note'], '', implode("  \n", $head) . "\n\n---\n\n" . $body, $this->l->t('Note'));
+				$extra = $m['date'] > 0 ? ['sent: ' . (new \DateTime('@' . $m['date']))->setTimezone($tz)->format('Y-m-d\TH:i:sP')] : [];
+				$meta = ['title' => $title, 'source' => $url, 'sourceLink' => $url !== '', 'author' => ($m['from'][0]['name'] ?? '') ?: ($m['from'][0]['mail'] ?? ''),
+					'created' => $this->now($tz), 'tags' => $tags, 'image' => '', 'extra' => $mid !== '' ? array_merge($extra, ['mail: ' . ClipMarkdown::yaml($mid)]) : $extra];
+				$md = ClipMarkdown::document($meta, (string)$in['note'], '', $body, $this->l->t('Note'));
 				$over = $there !== null && $mode === 'overwrite';
 				$r = $this->writeMd($uid, ['onExists' => $over ? 'overwrite' : 'keep'], $folder, $folderPath, $over ? $there : $free, $md, $tags, $images, false, $t0, 0.0);
 			} catch (\Throwable $e) {
@@ -455,6 +455,15 @@ class CollectService {
 			}
 			return $r + ['files' => array_map(fn ($f) => ['fileId' => (int)$f['node']->getId(), 'name' => $f['name']], $files), 'skipped' => $skipped, 'leftOut' => $left];
 		});
+	}
+
+	/** @param int[] $ids @return array<int,string> mail => the address it begins with, '' without (MailText, rule 5) */
+	public function mailUrls(string $uid, array $ids): array {
+		$out = [];
+		foreach ($this->store->textStart($uid, $ids) as $id => $text) {
+			$out[$id] = MailText::addressOf($text);
+		}
+		return $out;
 	}
 
 	/** Rule 4 for a clip saved seconds ago, not in the index yet: the files that carry the mail's own name are looked at themselves. */
@@ -1683,12 +1692,37 @@ class CollectService {
 		return str_starts_with($p, $home) ? substr($p, strlen($home)) : $p;
 	}
 
-	private function timezone(string $uid): \DateTimeZone {
-		try {
-			return new \DateTimeZone($this->config->getUserValue($uid, 'core', 'timezone', date_default_timezone_get()) ?: 'UTC');
-		} catch (\Throwable $e) {
-			return new \DateTimeZone('UTC');
+	/** The time zone the app sent with the request ("Europe/Berlin"), '' without. */
+	private string $zone = '';
+
+	/**
+	 * THE TIME A CLIP IS SAVED AT (1.3.6.2; Jo: the time of a collected mail was wrong): the clock of the device it is collected on. Nextcloud keeps a
+	 * time zone per user, but only from its own sign-in form: with app passwords, sign-in by another service or an older account there is
+	 * none, and the time was that of UTC, an hour or two early. So the app tells its zone with every collecting; it is remembered for what
+	 * comes without (the iPhone shortcut). Test: server/collect_time.php
+	 */
+	public function atZone(string $uid, string $zone): void {
+		if ($zone === '' || !in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+			return;
 		}
+		$this->zone = $zone;
+		if ($this->config->getUserValue($uid, Application::APP_ID, 'zone', '') !== $zone) {
+			$this->config->setUserValue($uid, Application::APP_ID, 'zone', $zone);
+		}
+	}
+
+	private function timezone(string $uid): \DateTimeZone {
+		foreach ([$this->zone, $this->config->getUserValue($uid, Application::APP_ID, 'zone', ''), $this->config->getUserValue($uid, 'core', 'timezone', ''),
+			date_default_timezone_get()] as $z) {
+			try {
+				if ($z !== '') {
+					return new \DateTimeZone($z);
+				}
+			} catch (\Throwable $e) {
+				// an unknown name: the next one
+			}
+		}
+		return new \DateTimeZone('UTC');
 	}
 
 	/** Date and time for the front matter, ISO style (Obsidian and others read it). */

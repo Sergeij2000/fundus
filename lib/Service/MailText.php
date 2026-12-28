@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+/**
+ * WHAT OF A MAIL'S TEXT BELONGS INTO ITS CLIP (1.3.6.2, Jo: "the mail's head and the signature must not be collected; the Markdown is to be
+ * built like that of the usual clips from a web page; a web address right at the beginning gives the folder's name as with a web page").
+ *  1. The head of a forwarded mail at the very beginning goes, as the mail's own head does. Further down it stays: there it tells whose words follow.
+ *  2. The signature goes. Sure signs first: the line "-- " (RFC 3676) and the boxes the mail programs mark (PageConverter::mail). Without them:
+ *     what stands after "Mit freundlichen Grüßen" and the name, but only when it has a phone number, an address or the like. The greeting and
+ *     the name stay, they are the writer's words. Better a signature left than a sentence lost: the first long paragraph ends the search.
+ *  3. What stands behind the signature stays: a P.S. and the mail answered to ("> …", "Am … schrieb …:").
+ *  4. An address counts only as the first thing in the text and written out. "View in browser" at the top of a newsletter is none.
+ *     It becomes the clip's source, stands under the heading as with a web page and, alone in its line, goes from the text.
+ *  5. The dialog asks for that address before the mail is fetched, from the text in the index: the same function, so both always agree.
+ * Tests: server/mail_text.php, server/mail_clip.php, ui/mail_clip.js
+ */
+final class MailText {
+	private const FORWARD = '/^\W*(-{2,}.*(forwarded|weitergeleitete|original|ursprüngliche).*-{2,}|(begin forwarded message|anfang der weitergeleiteten nachricht|weitergeleitete nachricht)\W*)$/iu';
+	private const HEAD = '/^\W*(von|from|gesendet|sent|datum|date|an|to|cc|kopie|betreff|subject|antwort an|reply-to)\W{0,4}:\W/iu';
+	private const QUOTED = '/^\s*(>|\W*(am|on)\s.{6,200}(schrieb|wrote|geschrieben)\b.{0,160}:?\W*$|-{2,}.*(original|ursprüngliche|forwarded|weitergeleitete).*-{2,}|\W*(von|from)\W{0,4}:\W.*@)/iu';
+	private const PS = '/^\W*(p\.?\s?s\.?|nachtrag|postscript)\b/iu';
+	private const DEVICE = '/^\W*(von meinem .{2,40} gesendet|gesendet (von|mit) (meinem|der|outlook|gmx|web\.de).{0,60}|sent from (my|outlook|mail|yahoo).{0,60}|get outlook for .{2,20}|outlook für .{2,20} beziehen)\W*$/iu';
+	private const BYE = '/^\W*((mit |viele |liebe |beste |schöne |herzliche |freundliche |sonnige )*(freundlichen |besten |herzlichen |lieben |vielen )*gr(ü|ue)(ß|ss)e?n?|mfg|vg|lg|hochachtungsvoll|best regards|kind regards|warm regards|regards|best wishes|sincerely|yours (sincerely|faithfully|truly)|many thanks|cheers)\b.{0,40}$/iu';
+	private const CONTACT = '~(\b(tel|telefon|fon|phone|mobil|mobile|handy|fax|telefax)\b\W{0,4}[+(\d]|\+\d{2}[\d\s()/.-]{6,}|https?://|\bwww\.|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b(HRB|HRA|USt-?Id|Handelsregister|Registergericht|Amtsgericht|Geschäftsführer|Vorstand|Sitz der Gesellschaft|registered in|company no)\b)~iu';
+	private const LEGAL = '/(vertraulich|confidential|irrtümlich|intended recipient|empfänger bestimmt|virus|ausdrucken|before printing|datenschutz)/iu';
+
+	/** The text as Markdown without forwarded head and signature (rules 1 to 3). */
+	public static function clean(string $md): string {
+		$lines = preg_split('/\R/u', trim($md)) ?: [];
+		$lines = self::withoutHead($lines);
+		$n = count($lines);
+		$said = array_map(fn ($l) => self::plain($l), $lines);
+		// what is quoted from another mail has a signature of its own, that is left alone
+		$end = $n;
+		for ($i = 0; $i < $n; $i++) {
+			if (preg_match(self::QUOTED, $said[$i])) {
+				$end = $i;
+				break;
+			}
+		}
+		$from = null;
+		for ($i = 0; $i < $end; $i++) {
+			if (preg_match('/^--$/', $said[$i])) {
+				$from = $i;
+				break;
+			}
+		}
+		$to = $end;
+		if ($from !== null) {
+			for ($i = $from + 1; $i < $end; $i++) {
+				if (preg_match(self::PS, $said[$i])) {
+					$to = $i;
+					break;
+				}
+			}
+		} else {
+			[$from, $to] = self::contact($said, $end);
+		}
+		if ($from !== null) {
+			array_splice($lines, $from, $to - $from, $to < $n ? [''] : []);
+		}
+		// "Sent from my phone": alone in its line, wherever the mail program put it
+		$lines = array_filter($lines, fn ($l) => !preg_match(self::DEVICE, self::plain($l)));
+		return trim((string)preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+	}
+
+	/** Rule 2 without a sure sign. @param list<string> $said @return array{0:?int,1:int} the lines from – to (not included) */
+	private static function contact(array $said, int $end): array {
+		for ($i = $end - 1; $i >= 0; $i--) {
+			if (!preg_match(self::BYE, $said[$i])) {
+				continue;
+			}
+			$at = $i + 1;
+			while ($at < $end && $said[$at] === '') {
+				$at++;
+			}
+			$at++;   // the name
+			$last = null;
+			for ($j = $at; $j < $end; $j++) {
+				$l = $said[$j];
+				if (preg_match(self::PS, $l) || (mb_strlen($l) > 110 && !preg_match(self::LEGAL, $l) && !preg_match(self::CONTACT, $l))) {
+					break;
+				}
+				if ($l !== '' && (preg_match(self::CONTACT, $l) || ($last !== null && preg_match(self::LEGAL, $l)))) {
+					$last = $j;
+				}
+			}
+			return $last === null ? [null, $end] : [$at, $last + 1];
+		}
+		return [null, $end];
+	}
+
+	/** Rule 1. @param list<string> $lines @return list<string> */
+	private static function withoutHead(array $lines): array {
+		$i = 0;
+		$n = count($lines);
+		$marked = false;
+		$heads = 0;
+		while ($i < $n) {
+			$l = self::plain($lines[$i]);
+			if ($l !== '' && !$marked && $heads === 0 && preg_match(self::FORWARD, $l)) {
+				$marked = true;
+			} elseif ($l !== '' && preg_match(self::HEAD, $l . ' ')) {
+				$heads++;
+			} elseif ($l !== '') {
+				break;
+			} elseif ($heads > 0) {
+				break;
+			}
+			$i++;
+		}
+		return $heads >= 2 ? array_values(array_slice($lines, $i)) : $lines;
+	}
+
+	/**
+	 * The web address the text begins with (rule 4), and the text without it when it stood alone in its line.
+	 * @return array{0:string,1:string} ['', the text as it was] without one
+	 */
+	public static function address(string $md): array {
+		$md = ltrim($md);
+		$line = (string)strtok($md, "\n");
+		$url = '';
+		$rest = '';
+		if (preg_match('/^\[([^\]]*)\]\(\s*<?([^)\s>]+)>?[^)]*\)(.*)$/u', trim($line), $m)) {
+			// a link: only when its words are an address themselves. The words, not the target: some mail services lead every link through a site
+			// of their own; the target when the words are cut short ("https://example.org/a…")
+			$words = str_replace('\\', '', trim($m[1]));
+			if (preg_match('#^(https?://|www\.)\S+$#iu', $words)) {
+				$url = preg_match('/(…|\.\.\.)$/u', $words) ? $m[2] : $words;
+			}
+			$rest = trim($m[3]);
+		} elseif (preg_match('#^<?((?:https?://|www\.)[^\s<>]+)>?(.*)$#iu', trim($line), $m)) {
+			$url = $m[1];
+			$rest = trim($m[2]);
+			if (preg_match('/^\[(https?:[^\]]+)\]$/u', $rest)) {
+				$rest = '';   // the index's way to write a link
+			}
+		}
+		$url = rtrim($url, '.,;');
+		$url = preg_match('/^www\./i', $url) ? 'https://' . $url : $url;
+		if ($url === '' || !preg_match('#^https?://[^/?\#]+\.[^/?\#]+#i', $url)) {
+			return ['', $md];
+		}
+		return [$url, $rest === '' ? ltrim(substr($md, strlen($line))) : $md];
+	}
+
+	/** Rule 5: the address from a mail's text as the index holds it, '' without. */
+	public static function addressOf(string $text): string {
+		return self::address(implode("\n", self::withoutHead(preg_split('/\R/u', trim(mb_substr($text, 0, 6000))) ?: [])))[0];
+	}
+
+	/** A line without what Markdown adds, to be compared. */
+	private static function plain(string $l): string {
+		$l = preg_replace('/!\[[^\]]*\]\([^)]*\)/u', '', $l) ?? $l;                       // pictures: a logo says nothing
+		$l = preg_replace('/\[([^\]]*)\]\(\s*<?([^)\s>]*)>?[^)]*\)/u', '$1 $2', $l) ?? $l;
+		$l = str_replace(['\\', '**', '__', "\u{a0}", '|'], ['', '', '', ' ', ' '], $l);
+		return trim($l);
+	}
+}

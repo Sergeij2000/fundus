@@ -666,8 +666,9 @@ If you open a mail in Fundus, your mail program counts it as read too. Fundus fe
 
 To keep a mail among your documents, select it in the list and tap **Collect** at the bottom. This works with several at once. With an open mail, **Collect mail** is in the share menu <img src="icons/share.svg" alt="share" width="18" align="center">. Then you choose folder, filing binder and tags as for every clip.
 
-- **The mail** becomes a clip: sender, recipients and date at the top, below them the text with its pictures.
-- **The attachments** become files of their own in the same folder. The clip links to them. Fundus recognizes an invoice sent as a PDF like any other and files it, too.
+- **The mail** becomes a clip like that of a web page: title and text with its pictures. The mail’s head and signature are left out.
+- **If the mail begins with a web address**, it stands as a link under the title, and Fundus suggests the folder by the website, as when collecting a page. With several mails it does so when all lead to the same website.
+- **The attachments** become files of their own in the same folder. The clip links to them at its end. Fundus recognizes an invoice sent as a PDF like any other and files it, too.
 - **Pictures from the internet** are left out unless you tick the box for them.
 - **Your mailbox** stays as it is: the mail remains there.
 

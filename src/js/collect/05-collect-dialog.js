@@ -1,6 +1,20 @@
 //@@ collect.js – the collect dialog: building it, kinds, folder list
 	window.FundusCollect = function (o) {
 		const tr = o.tr;
+		// Whatever is saved from here carries the time zone of this device: the server's own idea of it may be missing, then clips were
+		// saved an hour or two early (1.3.6.2, THE TIME A CLIP IS SAVED AT in CollectService). One place for all kinds, mails too.
+		const send = o.request;
+		o = Object.assign({}, o, {
+			request: (method, path, data) => {
+				let zone = '';
+				try {
+					zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+				} catch (e) {
+					// without: the server's
+				}
+				return send(method, path, method === 'POST' && /^\/api\/collect(\/mail)?$/.test(path) ? Object.assign({ zone }, data) : data);
+			},
+		});
 		const st = {
 			kind: 'page', folders: [], base: '/Fundus', pageOk: true, loaded: 0, busy: false, done: null, tick: 0, saveLabel: '',
 			uploads: [], searchSeq: 0, found: [], listOpen: false, listTyped: false, active: -1,
@@ -989,7 +1003,7 @@
 			if (!st.folderAuto) {
 				return;
 			}
-			const name = USE[st.kind].includes('url') ? siteName(fUrl.value) : '';
+			const name = USE[st.kind].includes('url') ? siteName(fUrl.value) : st.kind === 'mail' && mails ? siteName(mails.url(siteName)) : '';   // a mail: 09-mail-clip.js, rule 6
 			const seq = ++siteSeq;
 			if (!name) {
 				if (st.folders.length) {

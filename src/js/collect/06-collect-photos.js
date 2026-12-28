@@ -567,10 +567,10 @@
 			// The folder the address suggests may still be looked up on the server (1.2.3.14, Jo: on the
 			// iPhone "Collect" was tapped before the answer – the clip went to "/Fundus/spiegel" instead of
 			// the "/Dokumente/SPIEGEL" in use): waited for, at most 4 s, while the folder is the suggested one
-			if (st.folderAuto && (st.foldersBusy || st.suggesting)) {
+			if (st.folderAuto && (st.foldersBusy || st.suggesting || st.mailsAsked)) {
 				st.waiting = true;
 				const t0 = Date.now();
-				while (st.folderAuto && (st.foldersBusy || st.suggesting) && Date.now() - t0 < 4000) {
+				while (st.folderAuto && (st.foldersBusy || st.suggesting || st.mailsAsked) && Date.now() - t0 < 4000) {
 					await new Promise((r) => setTimeout(r, 50));
 				}
 				st.waiting = false;
@@ -1184,6 +1184,13 @@
 				mails.set(p.mails);
 				setKind('mail', false);
 				fTitle.value = p.mails.length === 1 ? p.mails[0].name || p.mails[0].title || '' : '';   // its subject, as with several
+				st.mailsAsked = true;   // "Collect" tapped before the answer waits for it, as for the folder below
+				mails.askUrls().then(() => {
+					st.mailsAsked = false;
+					if (st.kind === 'mail') {
+						suggestFolder();
+					}
+				});
 			}
 			if (p.docs) {
 				// files dropped on the window (1.1.2.15): kind "Document" with them

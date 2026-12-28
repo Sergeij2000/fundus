@@ -2943,6 +2943,20 @@
 
 	window.FundusCollect = function (o) {
 		const tr = o.tr;
+		// Whatever is saved from here carries the time zone of this device: the server's own idea of it may be missing, then clips were
+		// saved an hour or two early (1.3.6.2, THE TIME A CLIP IS SAVED AT in CollectService). One place for all kinds, mails too.
+		const send = o.request;
+		o = Object.assign({}, o, {
+			request: (method, path, data) => {
+				let zone = '';
+				try {
+					zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+				} catch (e) {
+					// without: the server's
+				}
+				return send(method, path, method === 'POST' && /^\/api\/collect(\/mail)?$/.test(path) ? Object.assign({ zone }, data) : data);
+			},
+		});
 		const st = {
 			kind: 'page', folders: [], base: '/Fundus', pageOk: true, loaded: 0, busy: false, done: null, tick: 0, saveLabel: '',
 			uploads: [], searchSeq: 0, found: [], listOpen: false, listTyped: false, active: -1,
@@ -3931,7 +3945,7 @@
 			if (!st.folderAuto) {
 				return;
 			}
-			const name = USE[st.kind].includes('url') ? siteName(fUrl.value) : '';
+			const name = USE[st.kind].includes('url') ? siteName(fUrl.value) : st.kind === 'mail' && mails ? siteName(mails.url(siteName)) : '';   // a mail: 09-mail-clip.js, rule 6
 			const seq = ++siteSeq;
 			if (!name) {
 				if (st.folders.length) {
@@ -4728,10 +4742,10 @@
 			// The folder the address suggests may still be looked up on the server (1.2.3.14, Jo: on the
 			// iPhone "Collect" was tapped before the answer – the clip went to "/Fundus/spiegel" instead of
 			// the "/Dokumente/SPIEGEL" in use): waited for, at most 4 s, while the folder is the suggested one
-			if (st.folderAuto && (st.foldersBusy || st.suggesting)) {
+			if (st.folderAuto && (st.foldersBusy || st.suggesting || st.mailsAsked)) {
 				st.waiting = true;
 				const t0 = Date.now();
-				while (st.folderAuto && (st.foldersBusy || st.suggesting) && Date.now() - t0 < 4000) {
+				while (st.folderAuto && (st.foldersBusy || st.suggesting || st.mailsAsked) && Date.now() - t0 < 4000) {
 					await new Promise((r) => setTimeout(r, 50));
 				}
 				st.waiting = false;
@@ -5345,6 +5359,13 @@
 				mails.set(p.mails);
 				setKind('mail', false);
 				fTitle.value = p.mails.length === 1 ? p.mails[0].name || p.mails[0].title || '' : '';   // its subject, as with several
+				st.mailsAsked = true;   // "Collect" tapped before the answer waits for it, as for the folder below
+				mails.askUrls().then(() => {
+					st.mailsAsked = false;
+					if (st.kind === 'mail') {
+						suggestFolder();
+					}
+				});
 			}
 			if (p.docs) {
 				// files dropped on the window (1.1.2.15): kind "Document" with them
@@ -6962,6 +6983,8 @@
  *  3. A mail collected in this folder before: asked once (replace, keep both, leave it out), with several "Apply to all".
  *  4. The binder chosen takes the clip and its attachments. The tags are the clip's.
  *  5. Pictures from the internet: off unless the personal settings load them always (they tell the sender).
+ *  6. The folder (1.3.6.2, Jo): a mail that begins with a web address suggests the folder of that site, as a web page does. The server tells
+ *     the address from its index (url). Several mails: only when all lead to the same site – they share one folder.
  * Tests: ui/mail_clip.js, ui/nc_mail_clip.js
  */
 (function () {
@@ -6999,6 +7022,24 @@
 				}
 				chips.appendChild(li);
 			});
+		}
+
+		let urls = {};
+		let asked = 0;
+		/** Rule 6: the address all mails still chosen agree on, '' without. site: address → name of the site. */
+		function url(site) {
+			const all = list.map((h) => urls[h.fileId] || '');
+			return all.length && all.every((u) => u && site(u) === site(all[0])) ? all[0] : '';
+		}
+		/** Asks for the addresses; resolves when known (also when the server does not answer: then without a suggestion). */
+		function askUrls() {
+			const n = ++asked;
+			urls = {};
+			return c.request('GET', '/api/collect/mail/urls?ids=' + list.map((h) => h.fileId).join(',')).then((r) => {
+				if (n === asked) {
+					urls = r.urls || {};
+				}
+			}).catch(() => {});
 		}
 
 		function set(mails) {
@@ -7080,6 +7121,6 @@
 			+ (r.leftOut ? ' ' + (r.leftOut === 1 ? tr('1 picture from the internet was left out.') : tr('{n} pictures from the internet were left out.', { n: r.leftOut })) : '')
 			+ (r.omitted ? ' ' + (r.omitted === 1 ? tr('1 mail was here already and was left out.') : tr('{n} mails were here already and were left out.', { n: r.omitted })) : '');
 
-		return { node, set, run, said, get list() { return list; } };
+		return { node, set, run, said, url, askUrls, get list() { return list; } };
 	};
 }());

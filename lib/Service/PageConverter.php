@@ -401,6 +401,13 @@ class PageConverter {
 				$e->parentNode?->removeChild($e);
 			}
 		}
+		// the signature where the mail program marks it (MailText, rule 2) – but not one inside the mail answered to
+		$sig = '//*[contains(concat(" ",normalize-space(@class)," ")," gmail_signature ") or @data-smartmail="gmail_signature" or contains(@class,"moz-signature")'
+			. ' or contains(@class,"protonmail_signature_block") or contains(@class,"tutanota_signature") or @id="Signature" or @id="signature" or @id="AppleMailSignature"'
+			. ' or @id="ms-outlook-mobile-signature" or @id="ms-outlook-mobile-body-separator-line"][not(ancestor::blockquote)]';
+		foreach (iterator_to_array($xp->query($sig) ?: []) as $e) {
+			$e->parentNode?->removeChild($e);
+		}
 		self::plainCode($doc);
 		self::dropSpacers($doc);
 		// one cell in every row: a table that only lays out

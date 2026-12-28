@@ -34,6 +34,7 @@ return ['routes' => [
 	['name' => 'api#collect', 'url' => '/api/collect', 'verb' => 'POST'],
 	['name' => 'api#collectTarget', 'url' => '/api/collect/target', 'verb' => 'POST'],
 	['name' => 'api#collectMail', 'url' => '/api/collect/mail', 'verb' => 'POST'],
+	['name' => 'api#collectMailUrls', 'url' => '/api/collect/mail/urls', 'verb' => 'GET'],
 	['name' => 'api#collectPhoto', 'url' => '/api/collect/photo', 'verb' => 'POST'],
 	['name' => 'api#geocode', 'url' => '/api/geocode', 'verb' => 'GET'],
 	['name' => 'api#help', 'url' => '/api/help', 'verb' => 'GET'],

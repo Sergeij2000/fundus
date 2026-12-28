@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.2 — 2026-12-28
+**Changed**
+- A mail collected as a document is now built like the clip of a web page: title and text with its pictures. The mail’s head (sender, recipients, date) and the signature are left out, attachments are linked at the end.
+- A mail that begins with a web address: the address stands as a link under the title, and the folder is suggested by the website, as when collecting a page.
+
+**Fixed**
+- The time a clip was collected could be saved an hour or two early, when Nextcloud knew no time zone for the account. The time of the device you collect on counts now.
+
 ## 1.3.6.1 — 2026-12-28
 **Changed**
 - MiniMark 1.4.5.6. Its comments and its list of changes hold made-up examples only; nothing changes in how it works.

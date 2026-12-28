@@ -602,7 +602,11 @@ class ApiController extends Controller {
 		$in['stash'] = is_string($stash) ? $stash : '';
 		$mode = $this->request->getParam('onExists', '');
 		$in['onExists'] = in_array($mode, ['overwrite', 'keep'], true) ? $mode : '';
-		return $this->collectCall(fn ($uid) => $this->collector->collect($uid, $in));
+		$zone = $this->request->getParam('zone', '');   // the device's time zone (atZone)
+		return $this->collectCall(function ($uid) use ($in, $zone) {
+			$this->collector->atZone($uid, is_string($zone) ? $zone : '');
+			return $this->collector->collect($uid, $in);
+		});
 	}
 
 	/** One mail as a clip, its attachments as files beside it (1.3.5.17). The rules: A MAIL AS A CLIP in CollectService. */
@@ -611,7 +615,17 @@ class ApiController extends Controller {
 		$in = compact('folder', 'title', 'tags', 'note');
 		$in['pictures'] = (bool)$this->request->getParam('pictures', false);   // those from the internet, too
 		$in['onExists'] = in_array($onExists, ['overwrite', 'keep'], true) ? $onExists : '';
-		return $this->mailCall(fn ($uid, $mail) => $this->collector->collectMail($uid, $mail, $id, $in));
+		$zone = $this->request->getParam('zone', '');
+		return $this->mailCall(function ($uid, $mail) use ($id, $in, $zone) {
+			$this->collector->atZone($uid, is_string($zone) ? $zone : '');
+			return $this->collector->collectMail($uid, $mail, $id, $in);
+		});
+	}
+
+	/** The web address each of these mails begins with (1.3.6.2): the collect dialog suggests the folder by it. Rule 5 in MailText. */
+	#[NoAdminRequired]
+	public function collectMailUrls(string $ids = ''): JSONResponse {
+		return $this->collectCall(fn ($uid) => ['urls' => $this->collector->mailUrls($uid, array_slice(array_map('intval', explode(',', $ids)), 0, 200))]);
 	}
 
 	/** A photo the browser cannot read (base64): upright, smaller, its date and place (collect: Photos). */

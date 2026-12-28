@@ -595,8 +595,9 @@ Ist dein Postfach eingerichtet, stehen Mails in der Liste zwischen deinen Dateie
 
 Soll eine Mail zu deinen Dokumenten, wähle sie in der Liste aus und tippe unten auf **Erfassen**. Das geht auch mit mehreren auf einmal. Bei einer geöffneten Mail steht **Mail erfassen** im Teilen-Menü :icon-share:. Danach bestimmst du wie bei jedem Clip Ordner, Ablageordner und Tags.
 
-- **Die Mail** wird ein Clip: oben Absender, Empfänger und Datum, darunter der Text mit seinen Bildern.
-- **Die Anhänge** werden eigene Dateien im selben Ordner. Der Clip verweist auf sie. Eine Rechnung als PDF erkennt Fundus dann wie jede andere und legt sie mit ab.
+- **Die Mail** wird ein Clip wie von einer Webseite: Titel und Text mit seinen Bildern. Mailkopf und Signatur bleiben weg.
+- **Beginnt die Mail mit einer Webadresse**, steht diese als Link unter dem Titel, und Fundus schlägt den Ordner nach der Webseite vor, wie beim Erfassen einer Seite. Bei mehreren Mails geschieht das, wenn alle zur selben Webseite führen.
+- **Die Anhänge** werden eigene Dateien im selben Ordner. Der Clip verweist am Ende auf sie. Eine Rechnung als PDF erkennt Fundus dann wie jede andere und legt sie mit ab.
 - **Bilder aus dem Internet** bleiben weg, außer du setzt den Haken dafür.
 - **Dein Postfach** bleibt unverändert: Die Mail liegt weiter dort.
 

@@ -9,6 +9,8 @@
  *  3. A mail collected in this folder before: asked once (replace, keep both, leave it out), with several "Apply to all".
  *  4. The binder chosen takes the clip and its attachments. The tags are the clip's.
  *  5. Pictures from the internet: off unless the personal settings load them always (they tell the sender).
+ *  6. The folder (1.3.6.2, Jo): a mail that begins with a web address suggests the folder of that site, as a web page does. The server tells
+ *     the address from its index (url). Several mails: only when all lead to the same site – they share one folder.
  * Tests: ui/mail_clip.js, ui/nc_mail_clip.js
  */
 (function () {
@@ -46,6 +48,24 @@
 				}
 				chips.appendChild(li);
 			});
+		}
+
+		let urls = {};
+		let asked = 0;
+		/** Rule 6: the address all mails still chosen agree on, '' without. site: address → name of the site. */
+		function url(site) {
+			const all = list.map((h) => urls[h.fileId] || '');
+			return all.length && all.every((u) => u && site(u) === site(all[0])) ? all[0] : '';
+		}
+		/** Asks for the addresses; resolves when known (also when the server does not answer: then without a suggestion). */
+		function askUrls() {
+			const n = ++asked;
+			urls = {};
+			return c.request('GET', '/api/collect/mail/urls?ids=' + list.map((h) => h.fileId).join(',')).then((r) => {
+				if (n === asked) {
+					urls = r.urls || {};
+				}
+			}).catch(() => {});
 		}
 
 		function set(mails) {
@@ -127,6 +147,6 @@
 			+ (r.leftOut ? ' ' + (r.leftOut === 1 ? tr('1 picture from the internet was left out.') : tr('{n} pictures from the internet were left out.', { n: r.leftOut })) : '')
 			+ (r.omitted ? ' ' + (r.omitted === 1 ? tr('1 mail was here already and was left out.') : tr('{n} mails were here already and were left out.', { n: r.omitted })) : '');
 
-		return { node, set, run, said, get list() { return list; } };
+		return { node, set, run, said, url, askUrls, get list() { return list; } };
 	};
 }());
