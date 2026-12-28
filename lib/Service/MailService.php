@@ -1131,6 +1131,9 @@ class MailService {
 	private static function htmlToText(string $s): string {
 		$s = preg_replace('/<(script|style|head|noscript)[^>]*>.*?<\/\1>/is', ' ', $s) ?? $s;
 		$s = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/i', "\n", $s) ?? $s;
+		// cells side by side are words apart; a box that begins behind words begins a line (1.3.6.5: "one<div>two" was found as "onetwo" only)
+		$s = preg_replace('/<\/t[dh]\s*>/i', ' ', $s) ?? $s;
+		$s = preg_replace('/(?<=[^\s>])((?:<\/?(?:a|b|i|u|em|strong|span|font)\b[^>]*>|[ \t])*)<(?:div|p|ul|ol|li|table|blockquote|h[1-6]|section|article|address|center|dl|dt|dd)\b[^>]*>/i', "$1\n", $s) ?? $s;
 		return html_entity_decode(strip_tags($s), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	}
 

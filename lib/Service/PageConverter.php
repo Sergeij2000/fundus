@@ -99,7 +99,7 @@ class PageConverter {
 			'strip_placeholder_links' => true,
 		]);
 		$conv->getEnvironment()->addConverter(new \League\HTMLToMarkdown\Converter\TableConverter());
-		$md = $conv->convert($content);
+		$md = self::lineBreaks($conv->convert(self::linesApartIn($content)));   // EVERY LINE STAYS A LINE
 		// The article's own heading at the top is the better title (the <title> of the tab often
 		// carries the site name: "… | heise online"); it then stands only once, above.
 		$md = ltrim($md);
@@ -110,7 +110,7 @@ class PageConverter {
 			$md = substr($md, strlen($hm[0]));
 		}
 		if ($top !== '') {
-			$md = trim($conv->convert(self::images($top, $url, $saveImage))) . "\n\n" . ltrim($md);
+			$md = trim(self::lineBreaks($conv->convert(self::linesApartIn(self::images($top, $url, $saveImage))))) . "\n\n" . ltrim($md);
 		}
 		$md = self::colorMarks($md);
 		$md = self::captionsApart($md);   // pictures one below the other, captions below them
@@ -142,20 +142,80 @@ class PageConverter {
 	 */
 
 	/**
-	 * Text right before a block inside the same box is a line of its own (1.3.6.4; Jo: "=====" and the first line of a signature ran together, the way
-	 * Apple Mail nests its lines: <div>one<div>two</div><div>three</div></div>). The converter ends a block with a new line but does not
-	 * begin one, so "one" and "two" became one word. The loose text gets a box of its own. Not in cells, links and list items: there a
-	 * line must stay a line. Mails only: before a web page's article is looked for, the new boxes misled that search – over 116 sample pages
-	 * adverts came into some articles and paragraphs went missing in one. Test: server/mail_text.php
+	 * EVERY LINE STAYS A LINE (1.3.6.4 for mails; everywhere 1.3.6.5, Jo: "if it is a known gap, close it").
+	 * The converter ends a <div> or <p> with a new line, but begins none, and knows no other box: two lines became one word. By place:
+	 *  1. Loose text right before a block ("one<div>two</div>", the way Apple Mail nests its lines) gets a box of its own, in list items too.
+	 *  2. Boxes the converter does not know (section, address, dl …) become <div>.
+	 *  3. In a table cell a line ends with <br>, as MiniMark writes it: a row of a Markdown table is one line. List items there begin with "•".
+	 *  4. In a heading and in a link a line break is a space: a second line would fall out of the heading, an empty line breaks the link.
+	 *     A link around a heading (a teaser) is left as it is.
+	 * All three ways to Markdown pass here right before the converter: the page's article (never earlier – the new boxes misled the search for
+	 * the article: over 116 sample pages adverts came in and paragraphs went missing), the complete page, the mail.
+	 * Test: server/lines_apart.php
 	 */
-	private static function blocksApart(\DOMDocument $doc): void {
-		$blocks = '(self::div or self::p or self::ul or self::ol or self::table or self::blockquote or self::pre or self::section or self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6)';
+	private const BLOCKS = ['div', 'p', 'ul', 'ol', 'table', 'blockquote', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+	private const BOXES = ['section', 'article', 'header', 'footer', 'main', 'aside', 'nav', 'address', 'center', 'dl', 'dt', 'dd', 'details', 'summary', 'fieldset', 'hgroup'];
+	/** Stands for the end of a line in a table cell until the page is Markdown; a character no page uses. */
+	private const LINE_MARK = "\u{E0F2}";
+
+	private static function linesApart(\DOMDocument $doc): void {
 		$xp = new \DOMXPath($doc);
-		foreach (iterator_to_array($xp->query('//body//*[' . $blocks . '][not(ancestor::td or ancestor::th or ancestor::a or ancestor::li or ancestor::pre or ancestor::button)]') ?: []) as $e) {
+		$any = fn (array $l): string => '(self::' . implode(' or self::', $l) . ')';
+		$list = fn (string $q, ?\DOMNode $in = null): array => iterator_to_array($xp->query($q, $in) ?: []);
+		foreach ($list('//*[' . $any(self::BOXES) . ']') as $e) {   // 2.
+			$box = $doc->createElement('div');
+			while ($e->firstChild !== null) {
+				$box->appendChild($e->firstChild);
+			}
+			$e->parentNode?->replaceChild($box, $e);
+		}
+		/** A block's words without the block, $mark on both sides. */
+		$open = function (\DOMElement $e, string $mark) use ($doc): void {
+			$e->parentNode?->insertBefore($doc->createTextNode($mark), $e);
+			while ($e->firstChild !== null) {
+				$e->parentNode?->insertBefore($e->firstChild, $e);
+			}
+			$e->parentNode?->replaceChild($doc->createTextNode($mark), $e);
+		};
+		// 3. cells of tables that stay tables; innermost first, so that an inner table is not opened
+		foreach ($list('//*[self::td or self::th][not(.//table)][not(.//pre)]') as $cell) {
+			foreach ($list('.//li', $cell) as $li) {
+				$li->insertBefore($doc->createTextNode('• '), $li->firstChild);
+				$open($li, self::LINE_MARK);
+			}
+			foreach (array_reverse($list('.//*[' . $any(['div', 'p', 'ul', 'ol', 'blockquote', 'br']) . ']', $cell)) as $e) {
+				$open($e, self::LINE_MARK);
+			}
+		}
+		// 4.
+		foreach ($list('//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6 or self::a[not(.//h1 or .//h2 or .//h3 or .//h4 or .//h5 or .//h6 or .//table or .//ul or .//ol)]]') as $line) {
+			if ($xp->evaluate('boolean(ancestor::td or ancestor::th)', $line)) {
+				continue;
+			}
+			$had = false;
+			foreach (array_reverse($list('.//*[self::div or self::p or self::br]', $line)) as $e) {
+				$open($e, ' ');
+				$had = true;
+			}
+			// the spaces put in at both ends go again: "[Words ](…)" is not marked as a link's words everywhere
+			while ($had && $line->firstChild instanceof \DOMText && ($line->firstChild->data = ltrim($line->firstChild->data)) === '') {
+				$line->removeChild($line->firstChild);
+			}
+			while ($had && $line->lastChild instanceof \DOMText && ($line->lastChild->data = rtrim($line->lastChild->data)) === '') {
+				$line->removeChild($line->lastChild);
+			}
+		}
+		// 1.
+		$ends = 'boolean(self::*[' . $any(self::BLOCKS) . '] or descendant::*[' . $any(self::BLOCKS) . '] or self::figure or self::img or self::br)';
+		foreach ($list('//*[' . $any(self::BLOCKS) . '][not(ancestor::td or ancestor::th or ancestor::a or ancestor::pre or ancestor::button)]') as $e) {
+			$in = $e->parentNode instanceof \DOMElement ? $e->parentNode->nodeName : '';
+			if (in_array($in, ['ul', 'ol', 'table', 'tbody', 'thead', 'tr'], true) || in_array($e->nodeName, ['ul', 'ol'], true) && $in === 'li') {
+				continue;   // between the points of a list or the rows of a table is no loose text; a list below its point: the converter does that
+			}
 			$run = [];
 			$words = false;
 			for ($n = $e->previousSibling; $n !== null; $n = $n->previousSibling) {
-				if ($n instanceof \DOMElement && ($n->tagName === 'br' && $run === [] || $xp->evaluate('boolean(self::*[' . $blocks . '] or descendant::*[' . $blocks . '] or self::figure or self::img or self::br)', $n))) {
+				if ($n instanceof \DOMElement && $xp->evaluate($ends, $n)) {
 					break;   // a line ends there already
 				}
 				$run[] = $n;
@@ -170,6 +230,34 @@ class PageConverter {
 				$box->appendChild($n);
 			}
 		}
+	}
+
+	/** The same for a piece of HTML. */
+	private static function linesApartIn(string $html): string {
+		$doc = new \DOMDocument();
+		$prev = libxml_use_internal_errors(true);
+		$ok = trim($html) !== '' && $doc->loadHTML('<?xml encoding="utf-8"?><div id="fundus-root">' . $html . '</div>', LIBXML_NOERROR | LIBXML_NOWARNING);
+		libxml_clear_errors();
+		libxml_use_internal_errors($prev);
+		$root = $ok ? $doc->getElementById('fundus-root') : null;
+		if ($root === null) {
+			return $html;
+		}
+		self::linesApart($doc);
+		$out = '';
+		foreach ($root->childNodes as $c) {
+			$out .= $doc->saveHTML($c);
+		}
+		return $out;
+	}
+
+	/** The marks of rule 3 as <br>, none at the ends of a cell. */
+	private static function lineBreaks(string $md): string {
+		$m = self::LINE_MARK;
+		$md = preg_replace('/(?:[ \t\x{a0}]*' . $m . '[ \t\x{a0}]*)+/u', $m, $md) ?? $md;
+		$md = preg_replace('/(^|\|)' . $m . '/mu', '$1 ', $md) ?? $md;
+		$md = preg_replace('/' . $m . '(?=\||$)/mu', ' ', $md) ?? $md;
+		return str_replace($m, '<br>', $md);
 	}
 
 	/** Stands between a number and its dot until the page is Markdown; a character no page uses. */
@@ -395,7 +483,7 @@ class PageConverter {
 			'strip_placeholder_links' => true,
 		]);
 		$conv->getEnvironment()->addConverter(new \League\HTMLToMarkdown\Converter\TableConverter());
-		$md = $conv->convert($body);
+		$md = self::lineBreaks($conv->convert(self::linesApartIn($body)));
 		$md = self::captionsApart($md);
 		$md = self::joinTableRows($md);
 		$md = self::plainEntities($md);
@@ -473,7 +561,7 @@ class PageConverter {
 				$a->parentNode?->removeChild($a);
 			}
 		}
-		self::blocksApart($doc);
+		self::linesApart($doc);
 		self::markNumbers($doc);
 		$body = $doc->getElementsByTagName('body')->item(0) ?? $doc->documentElement;
 		$out = '';
@@ -485,7 +573,7 @@ class PageConverter {
 			'remove_nodes' => 'script style noscript iframe object embed form button svg template canvas video audio',
 		]);
 		$conv->getEnvironment()->addConverter(new \League\HTMLToMarkdown\Converter\TableConverter());
-		$md = $conv->convert($out);
+		$md = self::lineBreaks($conv->convert($out));
 		return trim(self::numbersBack(self::tidyLines(self::plainEntities(self::joinTableRows(self::captionsApart($md))))));
 	}
 

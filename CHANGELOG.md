@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.5 — 2026-12-28
+**Fixed**
+- Collecting mails and web pages: lines no longer run together, wherever they stand. In a table cell each line keeps its place, lists in cells too; the same goes for points of lists, links, headings and lists of terms.
+- The search finds words of a mail that stand in neighbouring table cells or lines one by one. This applies to mails read in from now on.
+
 ## 1.3.6.4 — 2026-12-28
 **Fixed**
 - Collecting a mail written in Apple Mail: two lines could run together into one, for example “=====” and the first line of a signature. Every line now stays a line.
