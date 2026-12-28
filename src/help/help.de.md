@@ -418,6 +418,45 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 - **Nach einer geänderten Regel:** Fundus zählt nur den geänderten Ablageordner neu. Das dauert meist einen Moment. Solange stehen Punkte statt der Zahlen da. Register und Einträge erscheinen danach von selbst.
 - **Eingang:** Hier liegt, was Fundus nicht sicher zuordnen konnte.
 
+### Ablegen: Ähnliche kommen gleich mit {#fh-place}
+
+Du legst **ein** Dokument an seinen Platz, Fundus sucht die ähnlichen und nimmt sie mit. Künftige kommen von selbst dorthin.
+
+1. Das Dokument öffnen, dann im Teilen-Menü :icon-share: auf **Ablegen …** tippen. Am Computer geht es auch mit der rechten Maustaste im Dokument. Hast du in der Liste mehrere ausgewählt, tippe unten auf **Ablegen**.
+2. Zum passenden Ablageordner und Register gehen. Fehlt es noch, legst du es dort mit **Neues Register …** an. **Aufbau wie …** gibt ihm die gleichen Unterregister wie einem anderen.
+3. Auf **Hier ablegen** tippen.
+
+![Abgelegt, die ähnlichen sind mitgegangen](place-done 80%)
+
+Danach siehst du, was mitgegangen ist. Ein Tipp auf einen Namen zeigt, wie das Dokument beginnt.
+
+- **Gehört nicht dazu:** Das Dokument bleibt, wo es war, und Fundus achtet künftig auf den Unterschied.
+- **Gehört dazu:** nimmt eines von denen auf, bei denen Fundus unsicher war.
+- **Rückgängig:** nimmt alles zurück, solange du nichts anderes abgelegt hast.
+- **Was unterscheidet die beiden?** So fragt Fundus, wenn ein Dokument fast aussieht wie die in einem anderen Register, zum Beispiel bei zwei Wohnungen im selben Haus. Tippe an, was den Unterschied macht.
+
+Mitgenommen wird nur, was am selben Platz lag. Was schon woanders abgelegt ist, bleibt dort.
+
+### Selbst markieren, nach Jahren ordnen {#fh-place-mark}
+
+Hat Fundus die falschen Stellen erkannt, tippe auf **Selbst markieren …** und dann auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.
+
+![Gelb muss draufstehen, Blau ist das Jahr](place-mark 80%)
+
+- **Gelb** muss auf jedem Dokument stehen, und zwar ungefähr an derselben Stelle. Ein Bericht, in dem dieselben Wörter weit verstreut im Text vorkommen, gehört nicht dazu.
+- **Blau** ist eine Jahreszahl. Fundus liest das Jahr auf jedem Dokument an dieser Stelle und legt es in das Register dieses Jahres. Fehlende Register entstehen von selbst. Steht dort kein Jahr, bleibt das Dokument im Register darüber.
+- Soll es genau dieses eine Jahr sein, tippe noch einmal darauf. Dann wird die Zahl gelb.
+
+> Fundus vergleicht den Text eines Dokuments, etwa die ersten zwei Seiten. Ein Scan braucht deshalb die [Texterkennung](#fh-ocr). Fotos und Videos werden einzeln abgelegt.
+
+### Den Eingang in Stapeln leeren {#fh-place-stacks}
+
+Im **Eingang** legt **Stapel verteilen …** gleichartige Dokumente auf Stapel. Ziehe einen Stapel mit der Maus an seinen Platz, oder tippe ihn an und wähle den Platz. Damit ist der ganze Stapel abgelegt.
+
+![Stapel verteilen](place-stacks 75%)
+
+Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen beim Ablageordner unter **Regeln** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
+
 ### Ein Dokument selbst einordnen
 
 1. Das Dokument öffnen.
@@ -652,6 +691,7 @@ Der Knopf :icon-share: zeigt, was mit einem Dokument möglich ist.
 
 - **Die Datei** senden oder auf dem Gerät speichern.
 - **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
+- **Ablegen …** bringt das Dokument in die Ablage, ähnliche gehen gleich mit: [Ablegen](#fh-place).
 - **In Nextcloud öffnen** zeigt die Datei in der Dateien-App.
 - **Link senden:** „Öffentlich“ kann jeder ohne Anmeldung öffnen, „Intern“ nur, wer sich an deiner Nextcloud anmeldet.
 

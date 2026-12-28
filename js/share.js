@@ -78,6 +78,7 @@
 		file: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6h14v-6"/>',
 		save: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/>',
 		print: '<path d="M7 9V3h10v6"/><path d="M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>',
+		place: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/>',
 		clip: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 11v6M9 14h6"/>',
 		tab: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
 		nc: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -164,6 +165,9 @@
 				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
+			// filing the open document (1.3.6.7, js/props 03-place.js): here for want of room in the head, too; first by its use
+			{ id: 'place', main: 'File away …', sub: 'Into a filing binder – others like it go along',
+				when: (h) => !!o.place && !isAtt(h) && !webOnly(h) && !h.help && h.fileId > 0 && h.type !== 'folder', go: () => { const h = st.h; close(); o.place(h); } },
 			// an open mail as a clip: the collect dialog. In 1.3.5.17 a button in the viewer head; Jo (1.3.5.19): it takes too much
 			// room there, the subject beside it was cut off on the phone – so it is an entry here, do not bring the button back
 			{ id: 'mailclip', main: 'Collect mail', sub: 'As a document, with its attachments – the mail stays in your mailbox',

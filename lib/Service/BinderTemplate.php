@@ -504,7 +504,9 @@ final class BinderTemplate {
 				$star = '';
 				$raw['auto'] = ($raw['auto'] ?? []) ?: $photoAuto;
 			}
+			unset($raw['like'], $raw['unlike']);   // lessons hold what stands on somebody's papers: never in a template (1.3.6.7)
 			$r = BinderService::cleanRules($raw);
+			unset($r['like'], $r['unlike']);
 			$r['except'] = array_values(array_filter(array_map('strval', is_array($n['rules']['except'] ?? null) ? $n['rules']['except'] : [])));
 			$clean[] = ['key' => $key, 'parent' => preg_replace('/[^A-Za-z0-9._-]/', '', (string)($n['parent'] ?? '')), 'name' => mb_substr($name, 0, 200, 'UTF-8'),
 				'rules' => $r, 'star' => $star] + (($n['wl'] ?? '') === 'en' ? ['wl' => 'en'] : []);

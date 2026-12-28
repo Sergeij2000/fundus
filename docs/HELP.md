@@ -471,6 +471,51 @@ Tap a binder to go into it. The search field now searches only in there:
 - **After changing a rule:** Fundus counts only the changed binder anew. This usually takes a moment. Until then there are dots instead of the numbers. Tabs and entries then appear by themselves.
 - **Inbox:** here is what Fundus could not place with certainty.
 
+<a id="fh-place"></a>
+
+### File away: others like it come along
+
+You put **one** document in its place, Fundus looks for those like it and takes them along. Future ones go there by themselves.
+
+1. Open the document, then tap **File away …** in the share menu <img src="icons/share.svg" alt="share" width="18" align="center">. On a computer a right-click in the document works, too. With several chosen in the list, tap **File away** at the bottom.
+2. Go to the binder and tab it belongs to. If it does not exist yet, create it there with **New tab …**. **The same tabs as …** gives it the tabs of another one.
+3. Tap **File here**.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-place-done-dark.webp"><img src="../img/help/en-place-done-light.webp" alt="Filed, and others like it went along" width="80%"></picture>
+
+Then you see what went along. A tap on a name shows how the document begins.
+
+- **Does not belong:** the document stays where it was, and Fundus minds the difference from now on.
+- **Belongs here:** takes in one of those Fundus was not sure about.
+- **Undo:** takes everything back, as long as you have not filed anything else.
+- **What tells them apart?** Fundus asks this when a document looks almost like those in another tab, for example with two flats in the same house. Tap what makes the difference.
+
+Only what was in the same place goes along. What is already filed elsewhere stays there.
+
+<a id="fh-place-mark"></a>
+
+### Marking it yourself, filing by year
+
+If Fundus went by the wrong words, tap **Mark it yourself …** and then the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-place-mark-dark.webp"><img src="../img/help/en-place-mark-light.webp" alt="Yellow must be on it, blue is the year" width="80%"></picture>
+
+- **Yellow** must be on every document, at about the same place. A report with the same words spread over the text is not one of them.
+- **Blue** is a year. Fundus reads the year at this spot on every document and files it in the tab of that year. Missing tabs are made by themselves. If there is no year at that spot, the document stays in the tab above.
+- If it has to be exactly this year, tap it once more. The number then turns yellow.
+
+> Fundus compares the text of a document, about the first two pages. A scan therefore needs [text recognition](#fh-ocr). Photos and videos are filed one by one.
+
+<a id="fh-place-stacks"></a>
+
+### Emptying the inbox in stacks
+
+In the **inbox**, **Lay out in stacks …** puts documents that look alike on stacks. Drag a stack to its place with the mouse, or tap it and choose the place. That files the whole stack.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-place-stacks-dark.webp"><img src="../img/help/en-place-stacks-light.webp" alt="Lay out in stacks" width="75%"></picture>
+
+What Fundus has learned is shown in the personal settings, at the binder under **Rules** in the row **Learned**. There you can take it away again.
+
 ### Filing a document yourself
 
 1. Open the document.
@@ -727,6 +772,7 @@ The button <img src="icons/share.svg" alt="share" width="18" align="center"> sho
 
 - **The file:** send it or save it on the device.
 - **Print:** on a computer the print dialog opens at once. On iPhone and iPad the share sheet opens; choose “Print” there.
+- **File away …** puts the document into the filing, others like it go along: [File away](#fh-place).
 - **Open in Nextcloud** shows the file in the Files app.
 - **Send a link:** “Public” can be opened by anyone without signing in, “Internal” only by those who sign in to your Nextcloud.
 

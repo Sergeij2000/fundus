@@ -359,6 +359,13 @@
 			} else if (!way.length) {
 				box.appendChild(el('p', 'fx-abl-note', tr('No filing binders yet – set them up in the personal settings of Fundus.')));
 			}
+			if (way.length && here().id === INBOX && o.stacks) {
+				const b = el('button', 'fx-abl-stacks', tr('Lay out in stacks …'));   // js/props 03-place.js
+				b.type = 'button';
+				b.title = tr('Fundus lays documents that look alike on stacks – file a whole stack at once');
+				b.addEventListener('click', () => o.stacks());
+				box.appendChild(b);
+			}
 			if (view.pending) {
 				box.appendChild(el('p', 'fx-abl-note', tr('Counting the documents – this may take a while …')));
 			}

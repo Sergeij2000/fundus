@@ -644,6 +644,7 @@
 					}
 				},
 				searching: () => f.q !== '',
+				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),
 				relabel: () => {
 					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));

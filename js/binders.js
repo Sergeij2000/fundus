@@ -717,6 +717,26 @@
 			if (tops.length) {
 				row(t('Not from'), multi('except', tops, r.except || [], t('– none –'), (v) => save({ except: v })), info1('except', t('What already lies in the binders ticked here does not come here as well.')));
 			}
+			// learned when filing by example (1.3.6.7, js/props 03-place.js): to look at and take away, never to be filled in here
+			const lessons = (k, label, hint) => {
+				if (!(r[k] || []).length) {
+					return;
+				}
+				const wrap = el('div', 'fundus-bd-chipbox');
+				r[k].forEach((p) => {
+					const words = p.m.map(([kind, v]) => (kind === 'year' ? t('by year') : kind === 'type' ? ((info.types || []).find((x) => x.id === v) || { name: v }).name : v)).join(' + ');
+					const c = el('span', 'fundus-bd-chip', words);
+					const x = el('button', 'fundus-bd-chipx', '×');
+					x.type = 'button';
+					x.setAttribute('aria-label', t('Remove “{name}”', { name: words }));
+					x.addEventListener('click', () => save({ [k]: r[k].filter((y) => y !== p) }));
+					c.appendChild(x);
+					wrap.appendChild(c);
+				});
+				row(label, wrap, info1(k, hint));
+			};
+			lessons('like', t('Learned'), t('Learned when you filed documents here: what has all of this comes here, too. Take one away and its documents go back, except those you filed yourself.'));
+			lessons('unlike', t('Moved away'), t('You filed documents of this kind somewhere else: they do not come here any more. Take it away and the rules above hold for them again.'));
 			// automatic tabs (1.2.7.46): three levels at most, "per folder below" may come again
 			if (n.depth < info.max) {
 				const arow = el('div', 'fundus-bd-auto-row');

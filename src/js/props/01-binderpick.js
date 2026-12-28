@@ -583,4 +583,5 @@
 			},
 		};
 	};
+	window.FundusPropsKit = { el, low };   // for 03-place.js
 })();

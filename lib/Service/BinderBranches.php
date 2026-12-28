@@ -204,12 +204,16 @@ trait BinderBranches {
 					}
 				}
 			}
+			if (array_filter($n['rules']['like'] ?? [], fn ($p) => $p['clip']) !== []) {
+				$takes[DirTree::CLIP] = true;
+			}
 			$takes[$media === 'images' ? DirTree::PICTURE : ($media === 'clips' ? DirTree::CLIP : DirTree::DOC)] = true;
 		}
 		$light = true;
 		foreach ($ask as $n) {
 			$r = $n['rules'];
-			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && !in_array('sender', $r['auto'] ?? [], true);
+			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && !in_array('sender', $r['auto'] ?? [], true)
+				&& ($r['like'] ?? []) === [] && ($r['unlike'] ?? []) === [];
 		}
 		$sets = array_fill_keys(array_keys($mine), []);
 		$tabs = [];
@@ -233,6 +237,11 @@ trait BinderBranches {
 			foreach ($mine as $n) {
 				if (!isset($mine[$n['parent']])) {
 					$walk($n);
+				}
+			}
+			foreach ($mine as $n) {   // lessons hold whatever the binders above say: asked for each of them
+				foreach ($n['rules']['like'] ?? [] as $p) {
+					$may += $this->alikeMay($uid, $p);
 				}
 			}
 			foreach ($hand as $f => $marks) {
@@ -259,7 +268,7 @@ trait BinderBranches {
 					$tabs[$id] = ($tabs[$id] ?? []) + $set;
 				}
 				// read for this part only
-				$this->headOf = $this->yearOf = $this->monthOf = $this->takenOf = $this->ymOf = [];
+				$this->headOf = $this->yearOf = $this->monthOf = $this->takenOf = $this->ymOf = $this->normOf = [];
 				$this->idxMemo = null;
 				unset($u, $some);
 			}

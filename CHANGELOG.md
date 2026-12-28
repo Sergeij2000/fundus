@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.7 — 2026-12-28
+**New**
+- File away by example: put one document in its place, and Fundus takes along the others like it. Say of a document that it does not belong, or that another one does; undo takes everything back. Future documents go there by themselves. In the share menu of an open document, by right-click in it, and for documents chosen in the list.
+- Mark it yourself: tap the words all of them have in common. They have to stand at about the same place on the others, too.
+- File by year: tap a year on the document. Fundus reads the year at that spot on every document and files it in the tab of that year.
+- Two documents that look alike but belong to different places are shown side by side; tap what tells them apart.
+- Lay out in stacks: in the inbox, documents that look alike lie on stacks. File a whole stack at once.
+- A new tab can take over the tabs of another one.
+- What was learned is shown at the rules of a binder and can be taken away there.
+
 ## 1.3.6.5 — 2026-12-28
 **Fixed**
 - Collecting mails and web pages: lines no longer run together, wherever they stand. In a table cell each line keeps its place, lists in cells too; the same goes for points of lists, links, headings and lists of terms.

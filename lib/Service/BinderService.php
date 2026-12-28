@@ -26,6 +26,7 @@ use OCP\IL10N;
  */
 class BinderService {
 	use BinderBranches;   // what the binders hold, from the branches of the folder tree (1.3.5.7)
+	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
 	private const SPEAKING_TYPES = ['medical', 'lab'];
@@ -447,6 +448,9 @@ class BinderService {
 			}
 		}
 		$out['auto'] = $auto;
+		// learned by example (1.3.6.7, FILING BY EXAMPLE in BinderAlike)
+		$out['like'] = Alike::cleanPatterns($r['like'] ?? null);
+		$out['unlike'] = Alike::cleanPatterns($r['unlike'] ?? null);
 		return $out;
 	}
 
@@ -485,7 +489,10 @@ class BinderService {
 
 	/** Name and/or rules of a node. */
 	public function set(string $uid, int $id, ?string $name, ?array $rules): void {
-		$this->own($uid, $id);
+		$had = $this->own($uid, $id)['rules'];
+		if ($rules !== null) {
+			$rules += ['like' => $had['like'], 'unlike' => $had['unlike']];   // who does not speak of the lessons leaves them (proposals, an older app)
+		}
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_binder')->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 		if ($name !== null) {
@@ -581,7 +588,7 @@ class BinderService {
 		}
 		$ra = $a['rules'];
 		$rb = $b['rules'];
-		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [] && ($r['media'] ?? '') === '';
+		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [] && ($r['media'] ?? '') === '';   // without its lessons: they are joined below in any case
 		if ($empty($rb)) {
 			$r = $ra;
 		} elseif ($empty($ra)) {
@@ -596,6 +603,8 @@ class BinderService {
 			$r['media'] = ($ra['media'] ?? '') !== '' ? $ra['media'] : ($rb['media'] ?? '');
 		}
 		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$id, $into]));
+		$r['like'] = array_merge($rb['like'], $ra['like']);
+		$r['unlike'] = $rb['unlike'];   // what was sent away from the one that goes may well lie in the other
 		$this->set($uid, $into, null, $r);
 		// its tabs below $into
 		foreach ($this->nodes($uid) as $kid) {
@@ -766,6 +775,7 @@ class BinderService {
 			$c->deleteUserValue($uid, 'fundus', 'binder_recent');
 			$c->deleteUserValue($uid, 'fundus', 'binder_declined');
 		}
+		$this->keepUndo($uid, null);
 		unset($this->recentMem[$uid], $this->recentMem['declined:' . $uid], $this->nodesOf[$uid], $this->setsOf[$uid]);
 		return $info;
 	}
@@ -1269,6 +1279,7 @@ class BinderService {
 				}
 			}
 		}
+		$auto = $this->lessons($nodes, $u, $auto);
 		// by hand: out of a node takes it out of those below; in counts for the node
 		foreach ($hand as $f => $marks) {
 			if (!isset($u[$f])) {
@@ -1861,7 +1872,7 @@ class BinderService {
 					}
 				}
 				// read for this part only
-				$this->headOf = $this->yearOf = $this->monthOf = $this->takenOf = $this->ymOf = [];
+				$this->headOf = $this->yearOf = $this->monthOf = $this->takenOf = $this->ymOf = $this->normOf = [];
 				$this->idxMemo = null;
 				unset($u, $some, $in);
 			}
@@ -1885,10 +1896,20 @@ class BinderService {
 		$out = [];
 		foreach ($nodes as $id => $n) {
 			$levels = $n['rules']['auto'] ?? [];
-			if ($levels === [] || $n['depth'] >= self::MAX_DEPTH) {
+			// years marked on the papers (1.3.6.7, rule 11 in BinderAlike): tabs by them, also where no tabs were asked for
+			$said = array_filter($n['rules']['like'] ?? [], fn ($p) => Alike::yearMark($p['m']) !== null) !== [];
+			if (($levels === [] && !$said) || $n['depth'] >= self::MAX_DEPTH) {
 				continue;
 			}
 			$mine = array_intersect_key($sets[$id] ?? [], $u);
+			$years = $said ? $this->saidYears($n, array_intersect_key($u, $mine)) : [];
+			if ($levels === []) {
+				$levels = ['year'];
+				$mine = array_intersect_key($mine, array_filter($years));   // only papers of that lesson, and only with a year on them
+			}
+			foreach ($years === [] ? [] : $this->ownYears($nodes, $id) as $y => $_) {
+				$mine = array_diff_key($mine, array_filter($years, fn ($x) => $x === $y));   // they lie in the reader's own tab
+			}
 			// a tab below names a closed folder: what it holds is counted here, but gets no year or folder tab beside it
 			$ways = null;
 			foreach ($mine as $f => $_) {
@@ -1904,17 +1925,23 @@ class BinderService {
 			for ($m = $n, $g = 0; $m !== null && $folders === [] && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
 				$folders = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $m['rules']['folders'] ?? []);
 			}
-			$this->autoSplit($id, $n['path'], $n['depth'], $levels, 0, $mine, $u, $folders, $out, $virt);
+			$this->autoSplit($id, $n['path'], $n['depth'], $levels, 0, $mine, $u, $folders, $out, $virt, $years);
 		}
 		return $out;
 	}
 
-	private function autoSplit(int $parent, array $path, int $depth, array $levels, int $li, array $set, array $u, array $folders, array &$out, array &$virt): void {
+	private function autoSplit(int $parent, array $path, int $depth, array $levels, int $li, array $set, array $u, array $folders, array &$out, array &$virt, array $years = []): void {
 		if ($li >= count($levels) || $depth >= self::MAX_DEPTH) {
 			return;
 		}
 		$kind = $levels[$li];
 		$dates = $kind === 'year' || $kind === 'month' ? $this->docDates($u, array_keys($set)) : [];
+		foreach ($dates === [] && $years === [] ? [] : array_intersect_key($years, $set) as $f => $y) {
+			if (in_array($kind, ['year', 'month'], true)) {
+				// the year on the paper before any date of the file; the month only where both speak of the same year
+				$dates[$f] = $y === 0 ? '' : (substr($dates[$f] ?? '', 0, 4) === (string)$y ? $dates[$f] : ($kind === 'year' ? $y . '-00' : ''));
+			}
+		}
 		$groups = [];
 		foreach ($set as $f => $_) {
 			$d = $u[$f];
@@ -1974,7 +2001,7 @@ class BinderService {
 			$virt[$vid] ??= ['id' => $vid, 'parent' => $parent, 'name' => $g['name'], 'depth' => $depth + 1, 'path' => array_merge($path, [$g['name']]),
 				'sort' => $g['sort'], 'auto' => $kind, 'rules' => self::cleanRules([])];
 			$out[$vid] = ($out[$vid] ?? []) + $g['set'];
-			$this->autoSplit($vid, $virt[$vid]['path'], $depth + 1, $levels, $li + 1, $g['set'], $u, $folders, $out, $virt);
+			$this->autoSplit($vid, $virt[$vid]['path'], $depth + 1, $levels, $li + 1, $g['set'], $u, $folders, $out, $virt, $years);
 		}
 	}
 
@@ -3278,7 +3305,7 @@ class BinderService {
 		return OneCommit::run($this->db, fn () => $this->placeManyInOne($uid, $ids, $node, $move, $folderRule));
 	}
 
-	private function placeManyInOne(string $uid, array $ids, int $node, bool $move, string $folderRule = ''): array {
+	private function placeManyInOne(string $uid, array $ids, int $node, bool $move, string $folderRule = '', bool $ask = true): array {
 		$this->own($uid, $node);
 		$ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 		$paths = [];
@@ -3329,7 +3356,7 @@ class BinderService {
 		}
 		$this->touchRecent($uid, $node);
 		return ['n' => count($ids), 'node' => $node, 'path' => implode(' › ', $this->nodes($uid)[$node]['path']),
-			'learn' => $folderRule === '' ? $this->learn($uid, $node) : null];
+			'learn' => $folderRule === '' && $ask ? $this->learn($uid, $node) : null];
 	}
 
 	// ------------------------------------------------------------------ learning from filing by hand (1.2.7.3, A)

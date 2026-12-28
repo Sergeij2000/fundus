@@ -1445,6 +1445,7 @@
 			},
 		};
 	};
+	window.FundusPropsKit = { el, low };   // for 03-place.js
 })();
 /**
  * The dialogs of a selection (js/app/15-select.js), in the look of the properties dialog (.fx-pd) and with its parts – one door:
@@ -1830,5 +1831,931 @@
 			say(/too many/.test(e.message) ? tr('These are more than {n} files. Please choose fewer folders.', { n: num(20000) }) : e.message, true);
 		});
 		return { close };
+	};
+})();
+/**
+ * FILING BY EXAMPLE, the page's part (the server's: lib/Service/BinderAlike.php, with the rules).
+ *
+ *   FundusPlace.open(o)    the panel "File away": one way for all doors (share menu and right click in the viewer, the bar of a selection, stacks)
+ *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in),
+ *       o.word (marked in the document), o.anchor() (what must stay in view), o.next() (the next document, or null), o.done(res), o.closed()
+ *   FundusPlace.word(t)    a word marked in the document while the panel is open
+ *   FundusPlace.stacks(o)  the inbox laid on stacks: o.tr, o.request, o.host(), o.node
+ *
+ * RULES (Jo, 1.3.6.7)
+ *  1. The reader walks to the place as in the filing itself and says "File here". Nothing is asked before that: no fields, no names for parts of
+ *     a paper, no rule to confirm. The words "rule", "criterion", "pattern" do not appear.
+ *  2. Then he sees which papers went along and says of a paper that it does not belong – or that another one does. "Undo" takes all of it back.
+ *  3. The document stays in view: the panel lies over the list, not over the paper (wide screens), and is a low sheet on the phone. No veil.
+ *  4. The marker is one pen of one colour: what is marked must be on a paper for it to go there. A tap or a stroke marks, a tap takes away.
+ *     A year is what changes: a tap makes it blue, and the papers go into tabs by the year read there (1.3.6.7); once more: a mark like any other.
+ *     Where a mark stands counts, too: its place goes to the server with it (words before it in the text).
+ *  5. Two that look alike at two places: both side by side, one tap on what tells them apart.
+ * Tests: ui/place.js, ui/nc_place.js
+ */
+(function () {
+	'use strict';
+
+	const { el, low } = window.FundusPropsKit;   // 01-binderpick.js
+	const btn = (cls, text, run) => {
+		const b = el('button', cls, text);
+		b.type = 'button';
+		b.addEventListener('click', run);
+		return b;
+	};
+	const svg = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+	const FOLDER = svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
+	const TAB = svg('<path d="M4 9V6.5A1.5 1.5 0 0 1 5.500 5H10l1.500 4H20v9.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>');
+	const PLUS = svg('<path d="M12 5v14M5 12h14"/>');
+	const CLOCK = svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>');
+	const STACK = svg('<rect x="4" y="9" width="13" height="11" rx="1.500"/><path d="M7 6h12.500a.5.5 0 0 1 .5.5V17M10 3h12.500"/>');
+	const num = (n) => Number(n).toLocaleString();
+	/** Words as they are compared: the server's Alike::norm(), as far as the marker needs it. */
+	const plain = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+	/** The way to a place, walked as in the filing: recent ones, steps, tabs, a new one with the tabs of another. */
+	function walker(o, change) {
+		const tr = o.tr;
+		const box = el('div', 'fx-place-nav');
+		const s = { nodes: [], recent: [], at: 0, adding: false, made: [] };
+		const byId = (id) => s.nodes.find((n) => n.id === id) || null;
+		const kids = (id) => s.nodes.filter((n) => n.parent === id);
+		const wayOf = (id) => {
+			const w = [];
+			for (let n = byId(id), g = 0; n && g < 8; n = byId(n.parent), g++) {
+				w.unshift(n);
+			}
+			return w;
+		};
+		const go = (id) => {
+			s.at = byId(id) ? id : 0;
+			s.adding = false;
+			draw();
+			change();
+		};
+		const row = (icon, name, sub, run, id) => {
+			const b = btn('fx-place-row', undefined, run);
+			const i = el('span', 'fx-place-ic');
+			i.innerHTML = icon;
+			const t = el('span', 'fx-place-txt');
+			t.appendChild(el('span', 'fx-place-name', name));
+			if (sub) {
+				t.appendChild(el('span', 'fx-place-sub', sub));
+			}
+			b.append(i, t);
+			if (id) {
+				b.dataset.node = id;
+				b.appendChild(el('span', 'fx-place-go', '›'));
+			}
+			return b;
+		};
+		function draw() {
+			box.textContent = '';
+			const way = wayOf(s.at);
+			const crumb = el('div', 'fx-place-crumb');
+			const step = (label, id, here) => {
+				const b = btn('fx-place-step' + (here ? ' fx-place-here' : ''), label, () => !here && go(id));
+				return b;
+			};
+			crumb.appendChild(step(tr('Filing'), 0, !way.length));
+			way.forEach((n, i) => crumb.append(el('span', 'fx-place-sep', '›'), step(n.name, n.id, i === way.length - 1)));
+			box.appendChild(crumb);
+			const list = el('div', 'fx-place-list');
+			if (!s.at && s.recent.length) {
+				list.appendChild(el('div', 'fx-place-head', tr('Used lately')));
+				s.recent.map(byId).filter(Boolean).slice(0, 4).forEach((n) => list.appendChild(row(CLOCK, n.name, n.depth > 1 ? n.path : '', () => go(n.id), n.id)));
+				if (kids(0).length) {
+					list.appendChild(el('div', 'fx-place-head', tr('All')));
+				}
+			}
+			kids(s.at).forEach((n) => list.appendChild(row(s.at ? TAB : FOLDER, n.name, '', () => go(n.id), n.id)));
+			const depth = way.length;
+			if (depth < 5) {
+				list.appendChild(s.adding ? addForm(depth) : row(PLUS, depth ? tr('New tab …') : tr('New filing binder …'), '', () => {
+					s.adding = true;
+					draw();
+					box.querySelector('.fx-place-new input').focus();
+					box.querySelector('.fx-place-new').scrollIntoView({ block: 'nearest' });
+				}));
+			}
+			box.appendChild(list);
+		}
+		function addForm(depth) {
+			const f = el('form', 'fx-place-new');
+			const inp = el('input', 'fx-pd-input');
+			inp.type = 'text';
+			inp.autocomplete = 'off';
+			inp.placeholder = depth ? tr('Name of the tab') : tr('Name of the filing binder');
+			inp.setAttribute('aria-label', inp.placeholder);
+			f.appendChild(inp);
+			// "Built like …": those that have tabs of their own – beside it first, the most likely model
+			const model = s.nodes.filter((n) => kids(n.id).length && !wayOf(s.at).includes(n)).sort((a, b) => (b.parent === s.at) - (a.parent === s.at));
+			const sel = el('select', 'fx-pd-select');
+			if (model.length) {
+				const first = el('option', '', tr('Without tabs'));
+				first.value = '';
+				sel.appendChild(first);
+				model.forEach((n) => {
+					const x = el('option', '', tr('The same tabs as “{name}”', { name: n.path }));
+					x.value = n.id;
+					sel.appendChild(x);
+				});
+				sel.setAttribute('aria-label', tr('Tabs in it'));
+				f.appendChild(sel);
+			}
+			const err = el('div', 'fx-place-err');
+			const line = el('div', 'fx-place-btns');
+			const no = btn('fx-pd-no', tr('Cancel'), () => {
+				s.adding = false;
+				draw();
+			});
+			const yes = el('button', 'fx-pd-yes ' + (o.yesClass || ''), tr('Create'));
+			yes.type = 'submit';
+			line.append(no, yes);
+			f.append(err, line);
+			f.addEventListener('submit', async (e) => {
+				e.preventDefault();
+				const name = inp.value.trim();
+				if (!name || yes.disabled) {
+					return;
+				}
+				const same = kids(s.at).find((n) => low(n.name) === low(name));
+				if (same) {
+					go(same.id);   // there already: gone into, not made twice
+					return;
+				}
+				yes.disabled = true;
+				try {
+					const r = await o.request('POST', '/api/binders', { op: 'add', parent: s.at, name });
+					s.made.push(r.id);
+					if (sel.value) {
+						const m = await o.request('POST', '/api/binders/alike', { op: 'same', node: r.id, other: Number(sel.value) });
+						s.made.push(...m.made);
+					}
+					await load();
+					go(r.id);
+				} catch (x) {
+					yes.disabled = false;
+					err.textContent = x.message;
+				}
+			});
+			return f;
+		}
+		async function load() {
+			const r = await o.request('GET', '/api/binders?light=1');
+			s.nodes = (r.nodes || []).filter((n) => n.id > 0);
+			s.recent = (r.recent || []).filter((id) => id > 0);
+			draw();
+		}
+		return { box, load, go, get at() { return s.at; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
+	}
+
+	/** A paper in a list: its name, a tap shows how it begins; the button at the right judges it. */
+	function paper(o, d, label, cls, run) {
+		const li = el('li', 'fx-place-doc');
+		const head = el('div', 'fx-place-docrow');
+		const open = btn('fx-place-docname', undefined, async () => {
+			const was = li.querySelector('.fx-place-peek');
+			if (was) {
+				was.remove();
+				open.setAttribute('aria-expanded', 'false');
+				return;
+			}
+			const peek = el('div', 'fx-place-peek', o.tr('Loading …'));
+			li.appendChild(peek);
+			open.setAttribute('aria-expanded', 'true');
+			try {
+				const r = await o.request('POST', '/api/binders/alike', { op: 'read', id: d.id });
+				peek.textContent = r.lines.slice(0, 14).join('\n') || o.tr('Fundus cannot read any text in it.');
+			} catch (e) {
+				peek.textContent = e.message;
+			}
+		});
+		open.setAttribute('aria-expanded', 'false');
+		open.title = o.tr('Show how it begins');
+		open.append(el('span', 'fx-place-name', d.name), el('span', 'fx-place-sub', [d.sub, d.file !== d.name ? d.file : ''].filter(Boolean).join(' · ')));
+		head.appendChild(open);
+		if (run) {
+			head.appendChild(btn('fx-place-judge ' + cls, label, run));
+		}
+		li.appendChild(head);
+		return li;
+	}
+
+	const YEAR = /^(?:19|20)\d\d$/;
+	/** The year in a word: "2024", "31.12.2024", "2024/25"; '' without. */
+	const yearIn = (t) => (String(t).match(/(?<!\d)(?:19|20)\d\d(?!\d)/) || [''])[0];
+	/** Words marked in the document: a year alone is what changes. */
+	const asMark = (t) => (YEAR.test(t.trim()) ? ['year', t.trim()] : ['text', t]);
+	const sent = (m) => (m.at === undefined ? [m.k, m.v] : [m.k, m.v, m.at]);
+	const pen = (tr, m) => el('mark', 'fx-place-mark' + (m.k === 'year' ? ' fx-place-year' : ''), m.k === 'year' ? tr('Year') + ' ' + m.v : m.label || m.v);
+	/** "2022 (3), 2023 (1), without a year (1)" */
+	const perYear = (tr, list) => list.map(([y, n]) => (y || tr('without a year')) + ' (' + num(n) + ')').join(', ');
+
+	let now = null;   // the panel that is open
+
+	function shell(o, cls, title) {
+		if (now) {
+			now.close();
+		}
+		const root = el('div', 'fx-place ' + cls);
+		root.setAttribute('role', 'dialog');
+		root.setAttribute('aria-label', title);
+		const head = el('div', 'fx-pd-head');
+		const h = el('h3', 'fx-pd-title', title);
+		const x = btn('fx-pd-x', '×', () => api.close());
+		x.setAttribute('aria-label', o.tr('Close'));
+		head.append(h, x);
+		const name = el('div', 'fx-pd-name');
+		const body = el('div', 'fx-place-body');
+		const say = el('div', 'fx-place-err');
+		say.setAttribute('aria-live', 'polite');
+		const foot = el('div', 'fx-place-foot');
+		root.append(head, name, body, say, foot);
+		const onKey = (e) => {
+			if (e.key === 'Escape' && !document.querySelector('.fundus-ask-panel, .fx-place-menu')) {
+				e.preventDefault();
+				e.stopPropagation();
+				api.close();
+			} else if (root.contains(e.target)) {
+				e.stopPropagation();   // the list's and the viewer's keys do not hear what is typed here
+			}
+		};
+		// rule 3: over the list, where one is beside the document; else at the edge away from it
+		const seat = () => {
+			root.style.left = root.style.width = root.style.right = root.style.top = '';
+			root.classList.remove('fx-place-side');
+			if (cls.includes('fx-place-wide') || window.innerWidth < 700) {
+				return;
+			}
+			const r = o.anchor && o.anchor() ? o.anchor().getBoundingClientRect() : null;
+			if (r && r.width && window.innerWidth < 1000 && r.left < 300 && window.innerWidth - r.right < 300) {
+				return;   // the document over the whole width of an upright iPad: a sheet from below, as on the phone
+			}
+			root.classList.add('fx-place-side');
+			if (r && r.width && r.left >= 300) {
+				root.style.left = '0';
+				root.style.width = Math.min(r.left, 460) + 'px';
+			} else if (r && r.width && window.innerWidth - r.right >= 300) {
+				root.style.left = Math.max(r.right, window.innerWidth - 460) + 'px';
+				root.style.right = '0';
+			}
+		};
+		const api = {
+			root, body, foot, h, name,
+			say(t, busy) {
+				say.textContent = t || '';
+				say.classList.toggle('fx-place-busy', !!busy);
+			},
+			busy(on) {
+				root.classList.toggle('fx-place-wait', on);
+				root.inert = on;
+			},
+			close() {
+				if (now !== api) {
+					return;
+				}
+				now = null;
+				root.remove();
+				window.removeEventListener('resize', seat);
+				document.removeEventListener('keydown', onKey, true);
+				if (o.closed) {
+					o.closed();
+				}
+			},
+			word: null,
+		};
+		now = api;
+		(o.host ? o.host() : document.body).appendChild(root);
+		seat();
+		window.addEventListener('resize', seat);
+		document.addEventListener('keydown', onKey, true);
+		return api;
+	}
+
+	// ------------------------------------------------------------------ one paper (or several for the same place)
+
+	function open(o) {
+		const tr = o.tr;
+		const p = shell(o, 'fx-place-one', tr('File away'));
+		const more = o.more || [];
+		const st = { res: null, out: [], ins: more.slice(), plus: o.word ? [asMark(o.word)] : [], made: [], marks: null };
+		const post = (data) => o.request('POST', '/api/binders/alike', data);
+		const nav = walker(o, () => paintGo());
+		p.name.textContent = o.doc.name + (more.length ? ' ' + tr('and {n} more', { n: num(more.length) }) : '');
+		let go = null;
+
+		const run = async (f, text) => {
+			p.busy(true);
+			p.say(text || tr('Saving …'), true);
+			try {
+				await f();
+				p.say('');
+				return true;
+			} catch (e) {
+				p.say(e.message);
+				return false;
+			} finally {
+				p.busy(false);
+			}
+		};
+		const told = () => {
+			if (window.FundusFiling) {
+				window.FundusFiling.changed();
+			}
+		};
+
+		// ---- the way there
+		function toNav() {
+			st.view = 'nav';
+			p.h.textContent = tr('File away');
+			p.body.textContent = p.foot.textContent = '';
+			if (st.plus.length) {
+				const by = el('div', 'fx-place-by');
+				const must = st.plus.filter((m) => m[0] !== 'year');
+				if (must.length) {
+					by.appendChild(el('span', 'fx-place-sub', tr('Must be on the others, too')));
+				}
+				must.concat(st.plus.filter((m) => m[0] === 'year')).forEach((m) => by.appendChild(pen(tr, { k: m[0], v: m[1] })));
+				p.body.appendChild(by);
+			}
+			p.body.appendChild(nav.box);
+			go = btn('fx-pd-yes fx-place-main ' + (o.yesClass || ''), tr('File here'), () => file({}));
+			p.foot.appendChild(go);
+			paintGo();
+		}
+		function paintGo() {
+			if (go) {
+				go.disabled = !nav.at;
+				go.title = nav.at ? nav.path() : '';
+			}
+		}
+		/** Files, or files anew after a judgement: the step before is taken back by the server. */
+		const file = (c) => run(async () => {
+			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.plus };
+			if (c.marks || st.marks) {
+				data.marks = c.marks || st.marks;
+			}
+			if (st.res) {
+				data.token = st.res.token;
+			}
+			const r = await post(data);
+			if (c.marks) {
+				st.marks = c.marks;
+			}
+			st.res = r;
+			told();
+			r.differ ? toDiffer() : toDone();
+			if (o.done) {
+				o.done(r);
+			}
+		}, st.res ? '' : tr('Looking for others like it …'));
+
+		// ---- what went along (rule 2)
+		function toDone() {
+			const r = st.res;
+			p.root.classList.remove('fx-place-tall');
+			st.view = 'done';
+			p.body.textContent = p.foot.textContent = '';
+			p.h.textContent = tr('Filed');
+			p.body.appendChild(el('div', 'fx-place-to', r.path));
+			if (r.years) {
+				p.body.appendChild(el('div', 'fx-place-note fx-place-years', tr('By year: {list}', { list: perYear(tr, r.years) })));
+				if (r.years.some(([y]) => !y)) {
+					p.body.appendChild(el('div', 'fx-place-note', tr('Those without a year stay in the tab above.')));
+				}
+			}
+			const section = (text, list, label, cls, judge) => {
+				p.body.appendChild(el('div', 'fx-place-head', text));
+				const ul = el('ul', 'fx-place-docs');
+				list.forEach((d) => ul.appendChild(paper(o, d, label, cls, () => judge(d))));
+				p.body.appendChild(ul);
+			};
+			if (r.n) {
+				section(r.n === 1 ? tr('1 more like it went along') : tr('{n} more like it went along', { n: num(r.n) }), r.docs, tr('Does not belong'), 'fx-place-no', (d) => {
+					st.out.push(d.id);
+					st.ins = st.ins.filter((x) => x !== d.id);
+					file({});
+				});
+				if (r.n > r.docs.length) {
+					p.body.appendChild(el('div', 'fx-place-note', tr('… and {n} more', { n: num(r.n - r.docs.length) })));
+				}
+			} else {
+				p.body.appendChild(el('div', 'fx-place-note', r.vague ? tr('Fundus found nothing on it to recognise others by. Mark what must be on them, or leave it at this one.')
+					: tr('No others like it yet. Those to come will be filed here by themselves.')));
+			}
+			if (r.near.length) {
+				section(tr('Perhaps these, too?'), r.near, tr('Belongs here'), 'fx-place-yes', (d) => {
+					st.ins.push(d.id);
+					st.out = st.out.filter((x) => x !== d.id);
+					file({});
+				});
+			}
+			if (r.else) {
+				p.body.appendChild(el('div', 'fx-place-note', r.else === 1 ? tr('1 more like it has its place elsewhere and stays there.') : tr('{n} more like it have their place elsewhere and stay there.', { n: num(r.else) })));
+			}
+			if (r.marks.length || r.vague) {
+				const m = el('div', 'fx-place-by');
+				if (r.marks.length && !r.vague) {
+					m.appendChild(el('span', 'fx-place-sub', tr('Recognised by')));
+					r.marks.forEach((x) => m.appendChild(pen(tr, x)));
+				}
+				m.appendChild(btn('fx-pd-link', tr('Mark it yourself …'), toMark));
+				p.body.appendChild(m);
+			}
+			if (r.marks.length && !r.vague && !r.years) {
+				p.body.appendChild(btn('fx-pd-link', tr('File by year …'), toMark));
+			}
+			p.foot.append(btn('fx-pd-no', tr('Undo'), undo));
+			const nx = o.next ? o.next(st.res) : null;
+			if (nx) {
+				p.foot.append(btn('fx-pd-no', tr('Done'), () => p.close()), btn('fx-pd-yes ' + (o.yesClass || ''), tr('Next document'), () => nx(nav.up())));
+			} else {
+				p.foot.append(btn('fx-pd-yes ' + (o.yesClass || ''), tr('Done'), () => p.close()));
+			}
+		}
+		const undo = () => run(async () => {
+			await post({ op: 'undo', token: st.res.token });
+			st.res = st.marks = null;
+			st.out = [];
+			st.ins = more.slice();
+			nav.clearMade();
+			await nav.load();
+			nav.go(nav.at);
+			told();
+			toNav();
+		});
+
+		// ---- the marker (rule 4)
+		async function toMark() {
+			let r = null;
+			if (!await run(async () => { r = await post({ op: 'read', id: o.doc.id }); }, tr('Loading …'))) {
+				return;
+			}
+			st.view = 'mark';
+			p.root.classList.add('fx-place-tall');
+			p.h.textContent = tr('What must be on it');
+			p.body.textContent = p.foot.textContent = '';
+			const marks = (st.res.marks || []).map((m) => ({ k: m.k, v: m.v, label: m.label, at: m.at }));
+			const chips = el('div', 'fx-place-by');
+			const count = el('div', 'fx-place-count');
+			count.setAttribute('aria-live', 'polite');
+			const page = el('div', 'fx-place-page');
+			p.body.append(el('div', 'fx-place-note', r.lines.length ? tr('Tap or stroke over the words that all of them have in common.') + ' ' + tr('A year turns blue: the documents then go into tabs by the year that stands there.')
+				: tr('Fundus cannot read any text in it.')), chips, count, page);
+			const words = [];   // { el, line, t, at: words of the text before it }
+			let before = 0;
+			r.lines.forEach((l, i) => {
+				const d = el('div', 'fx-place-line');
+				l.split(/\s+/).filter(Boolean).forEach((t) => {
+					const w = el('span', 'fx-place-word', t);
+					w.dataset.i = words.length;
+					words.push({ el: w, line: i, t, at: before, year: yearIn(t) });
+					before += plain(t).split(' ').filter(Boolean).length;
+					w.classList.toggle('fx-year', !!yearIn(t));
+					d.append(w, ' ');
+				});
+				page.appendChild(d);
+			});
+			const spans = new Map();   // mark → [from, to] in words
+			const find = (v, at) => {
+				const all = finds(v);
+				return all.sort((x, y) => Math.abs(words[x[0]].at - at) - Math.abs(words[y[0]].at - at))[0] || null;
+			};
+			const finds = (v) => {
+				const out = [];
+				const want = plain(v);
+				for (let a = 0; want && a < words.length; a++) {
+					for (let b = a, t = ''; b < words.length && b < a + 14 && words[b].line === words[a].line; b++) {
+						t = plain(t + ' ' + words[b].t);
+						if (t === want) {
+							out.push([a, b]);
+							break;
+						}
+						if (t.length > want.length) {
+							break;
+						}
+					}
+				}
+				return out;
+			};
+			/** The word a year stands in, the nearest to its place. */
+			const findYear = (m) => words.map((w, i) => [w, i]).filter(([w]) => w.year === m.v).sort((x, y) => Math.abs(x[0].at - m.at) - Math.abs(y[0].at - m.at)).map(([, i]) => [i, i])[0] || null;
+			marks.forEach((m) => {
+				const at = m.k === 'year' ? findYear(m) : m.k === 'text' || m.k === 'sender' ? find(m.v, m.at > 0 ? m.at : 0) : null;
+				if (at) {
+					spans.set(m, at);
+				}
+			});
+			let timer = 0;
+			let ask = 0;
+			const list = () => marks.map(sent);
+			const paint = () => {
+				words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
+				spans.forEach(([a, b], m) => {
+					for (let i = a; i <= b; i++) {
+						words[i].el.classList.add('fx-on');
+						words[i].el.classList.toggle('fx-on-y', m.k === 'year');
+					}
+					words[a].el.classList.add('fx-on-a');
+					words[b].el.classList.add('fx-on-b');
+				});
+				chips.textContent = '';
+				marks.forEach((m) => {
+					const c = pen(tr, m);
+					const x = btn('fx-place-markx', '×', () => drop(m));
+					x.setAttribute('aria-label', tr('Take away “{name}”', { name: m.label || m.v }));
+					c.appendChild(x);
+					chips.appendChild(c);
+				});
+				ok.disabled = !marks.some((m) => m.k !== 'year');
+				clearTimeout(timer);
+				const mine = ++ask;
+				count.classList.add('fx-place-busy');
+				timer = setTimeout(async () => {
+					let c = null;
+					try {
+						c = marks.length ? await post({ op: 'count', id: o.doc.id, marks: list() }) : { n: 0, enough: false };
+					} catch (e) {
+						c = null;
+					}
+					if (mine === ask) {
+						count.classList.remove('fx-place-busy');
+						count.textContent = !c ? '' : !c.enough ? tr('That alone says too little – mark one more thing.') : c.n === 1 ? tr('1 other document has this') : tr('{n} other documents have this', { n: num(c.n) });
+						if (c && c.enough && c.years) {
+							count.appendChild(el('div', 'fx-place-sub', tr('By year: {list}', { list: perYear(tr, c.years) })));
+						}
+					}
+				}, 350);
+			};
+			const drop = (m) => {
+				spans.delete(m);
+				marks.splice(marks.indexOf(m), 1);
+				paint();
+			};
+			const mark = (a, b) => {
+				if (a === b && words[a].year) {   // a year alone: what changes; one of them only
+					const was = marks.find((m) => m.k === 'year');
+					if (was) {
+						spans.delete(was);
+						marks.splice(marks.indexOf(was), 1);
+					}
+					const y = { k: 'year', v: words[a].year, at: words[a].at };
+					marks.push(y);
+					spans.set(y, [a, b]);
+					paint();
+					return;
+				}
+				text(a, b);
+			};
+			const text = (a, b) => {
+				// joined with what is marked beside it in the same line; what lies inside is taken in
+				[...spans].forEach(([m, [x, y]]) => {
+					if ((m.k !== 'year' || (x >= a && x <= b)) && words[x].line === words[a].line && x <= b + 1 && y >= a - 1) {
+						a = Math.min(a, x);
+						b = Math.max(b, y);
+						spans.delete(m);
+						marks.splice(marks.indexOf(m), 1);
+					}
+				});
+				const m = { k: 'text', v: words.slice(a, b + 1).map((w) => w.t).join(' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), at: words[a].at };
+				if (plain(m.v)) {
+					marks.push(m);
+					spans.set(m, [a, b]);
+				}
+				paint();
+			};
+			const at = (e) => {
+				const t = document.elementFromPoint(e.clientX, e.clientY);
+				const w = t && t.closest('.fx-place-word');
+				return w ? Number(w.dataset.i) : -1;
+			};
+			let from = -1;
+			let last = -1;
+			const trace = () => words.forEach((w, i) => w.el.classList.toggle('fx-trace', from >= 0 && i >= Math.min(from, last) && i <= Math.max(from, last)));
+			page.addEventListener('pointerdown', (e) => {
+				from = last = e.button === 0 ? at(e) : -1;
+			});
+			page.addEventListener('pointermove', (e) => {
+				const i = from >= 0 ? at(e) : -1;
+				if (i >= 0 && i !== last && words[i].line === words[from].line) {
+					last = i;
+					trace();
+				}
+			});
+			const end = (e) => {
+				if (from >= 0 && e.type === 'pointerup') {
+					const on = [...spans].find(([, [a, b]]) => from >= a && from <= b);
+					if (from === last && on && on[0].k === 'year') {
+						drop(on[0]);
+						text(from, from);   // once more: it must be this very year
+					} else if (from === last && on) {
+						drop(on[0]);
+					} else {
+						mark(Math.min(from, last), Math.max(from, last));
+					}
+				}
+				from = -1;
+				trace();
+			};
+			page.addEventListener('pointerup', end);
+			page.addEventListener('pointercancel', end);   // the finger scrolls: no mark
+			const ok = btn('fx-pd-yes ' + (o.yesClass || ''), tr('Apply'), () => {
+				st.out = [];   // judged by other marks: they are seen anew
+				file({ marks: list() });
+			});
+			p.foot.append(btn('fx-pd-no', tr('Back'), toDone), ok);
+			st.mark = (t) => {
+				const [k, v] = asMark(t);
+				const old = marks.find((m) => m.k === 'year');
+				if (k === 'year' && old) {
+					drop(old);
+				}
+				marks.push({ k, v });
+				const f = k === 'year' ? findYear({ v, at: 0 }) : find(t, 0);
+				if (f) {
+					spans.set(marks[marks.length - 1], f);
+					marks[marks.length - 1].at = words[f[0]].at;
+				}
+				paint();
+			};
+			paint();
+		}
+
+		// ---- two that look alike (rule 5)
+		function toDiffer() {
+			const d = st.res.differ;
+			st.view = 'differ';
+			p.h.textContent = tr('What tells them apart?');
+			p.body.textContent = p.foot.textContent = '';
+			p.body.appendChild(el('div', 'fx-place-note', tr('This document looks like those in “{path}”. Tap what makes the difference.', { path: d.path })));
+			const answer = (a, b, whole) => run(async () => {
+				st.res = Object.assign({ near: [], else: 0 }, await post({ op: 'differ', id: o.doc.id, node: st.res.node, other: d.node, a, b, whole, token: st.res.token, made: nav.made }));
+				st.marks = st.res.marks.map(sent);
+				told();
+				toDone();
+			});
+			const t = el('div', 'fx-place-two');
+			const col = (head, doc) => {
+				const c = el('div', 'fx-place-col');
+				c.append(el('span', 'fx-place-sub', head), el('span', 'fx-place-name', doc ? doc.name : ''));
+				return c;
+			};
+			t.append(col(tr('This document'), d.mine || o.doc), col(d.path, d.other));
+			p.body.appendChild(t);
+			d.spots.forEach((s) => {
+				const b = btn('fx-place-spot', undefined, () => answer(s.a, s.b, false));
+				b.append(el('span', s.a ? '' : 'fx-place-none', s.a || tr('not on it')), el('span', s.b ? '' : 'fx-place-none', s.b || tr('not on it')));
+				p.body.appendChild(b);
+			});
+			if (!d.spots.length) {
+				p.body.appendChild(el('div', 'fx-place-note', tr('Fundus finds no difference in the text of the two.')));
+			}
+			const all = el('div', 'fx-place-links');
+			all.append(btn('fx-pd-link', tr('No difference – all of them belong to “{path}”', { path: st.res.path }), () => answer('', '', true)),
+				btn('fx-pd-link', tr('Only this one, the others stay where they are'), () => {
+					delete st.res.differ;
+					st.res.near = [];
+					st.only = true;
+					toOnly();
+				}));
+			p.body.appendChild(all);
+			p.foot.append(btn('fx-pd-no', tr('Undo'), undo));
+		}
+		function toOnly() {
+			toDone();
+			p.body.querySelectorAll('.fx-place-note, .fx-place-by').forEach((n) => n.remove());
+			p.body.appendChild(el('div', 'fx-place-note', tr('Only this document was filed here.')));
+		}
+
+		p.word = (t) => {
+			if (st.view === 'mark') {
+				st.mark(t);
+			} else if (st.view === 'done') {
+				file({ marks: st.res.marks.filter((m) => !st.res.vague || m.k !== 'type').map(sent).concat([asMark(t)]) });
+			} else if (st.view === 'nav') {
+				st.plus.push(asMark(t));
+				toNav();
+			}
+		};
+		toNav();
+		run(async () => {
+			await nav.load();
+			if (o.at) {
+				nav.go(o.at);
+			}
+		}, tr('Loading …'));
+		return p;
+	}
+
+	// ------------------------------------------------------------------ stacks
+
+	function stacks(o) {
+		const tr = o.tr;
+		const p = shell(o, 'fx-place-wide', tr('Lay out in stacks'));
+		const post = (data) => o.request('POST', '/api/binders/alike', data);
+		const nav = walker(o, () => paint());
+		let data = null;
+		let on = null;     // the stack taken up
+		let last = null;   // filed last: { token, text }
+		const left = el('div', 'fx-place-stacks');
+		const right = el('div', 'fx-place-target');
+		const cols = el('div', 'fx-place-cols');
+		cols.append(left, right);
+		p.body.append(cols);
+		const undoBtn = btn('fx-pd-no', tr('Undo'), () => act(async () => {
+			await post({ op: 'undo', token: last.token });
+			last = null;
+			await load();
+		}));
+		const go = btn('fx-pd-yes ' + (o.yesClass || ''), tr('File here'), () => on && nav.at && file(on, nav.at));
+		const back = btn('fx-pd-no fx-place-back', tr('Back'), () => take(null));
+		p.foot.append(back, undoBtn, go);
+
+		const act = async (f, text) => {
+			p.busy(true);
+			p.say(text || tr('Saving …'), true);
+			try {
+				await f();
+				p.say(last ? last.text : '');
+			} catch (e) {
+				p.say(e.message);
+			} finally {
+				p.busy(false);
+				paint();
+			}
+		};
+		async function load() {
+			data = await post({ op: 'stacks', node: o.node || 0 });
+			on = null;
+			await nav.load();
+			draw();
+		}
+		const file = (s, node) => act(async () => {
+			const r = await post({ op: 'file', id: s.id, node, marks: s.marks, made: nav.made });
+			nav.clearMade();
+			last = { token: r.token, text: r.n ? tr('{n} documents filed in “{path}”', { n: num(r.n + 1), path: r.path }) : tr('1 document filed in “{path}”', { path: r.path }) };
+			if (window.FundusFiling) {
+				window.FundusFiling.changed();
+			}
+			data.stacks = data.stacks.filter((x) => x !== s);
+			data.total -= s.n;
+			on = null;
+			draw();
+		});
+		const take = (s) => {
+			on = on === s ? null : s;
+			draw();
+			if (on && window.innerWidth < 700) {
+				p.body.scrollTop = 0;
+			}
+		};
+		function draw() {
+			left.textContent = '';
+			if (!data) {
+				return;
+			}
+			p.name.textContent = (data.total === 1 ? tr('1 document in the inbox') : tr('{n} documents in the inbox', { n: num(data.total) }))
+				+ (data.stacks.length ? ' · ' + (data.stacks.length === 1 ? tr('1 stack') : tr('{n} stacks', { n: num(data.stacks.length) })) : '')
+				+ (data.pending ? ' · ' + tr('still being counted') : '');
+			if (!data.stacks.length) {
+				left.appendChild(el('div', 'fx-place-note', tr('No documents that look alike lie here. File the others one by one.')));
+			}
+			data.stacks.forEach((s) => {
+				const c = el('div', 'fx-place-stack' + (s === on ? ' fx-place-on' : ''));
+				const b = btn('fx-place-row', undefined, () => !c.fxDragged && take(s));
+				b.setAttribute('aria-pressed', s === on ? 'true' : 'false');
+				const i = el('span', 'fx-place-ic');
+				i.innerHTML = STACK;
+				const t = el('span', 'fx-place-txt');
+				t.append(el('span', 'fx-place-name', s.name), el('span', 'fx-place-sub', s.sub));
+				b.append(i, t, el('span', 'fx-place-n', num(s.n)));
+				c.appendChild(b);
+				if (s === on) {
+					const ul = el('ul', 'fx-place-docs');
+					s.docs.forEach((d) => ul.appendChild(paper(o, d)));
+					if (s.n > s.docs.length) {
+						ul.appendChild(el('li', 'fx-place-note', tr('… and {n} more', { n: num(s.n - s.docs.length) })));
+					}
+					c.appendChild(ul);
+				}
+				drag(c, b, s);
+				left.appendChild(c);
+			});
+			right.textContent = '';
+			right.append(el('div', 'fx-place-head', on ? tr('Where does this stack go?') : tr('Tap a stack, or drag it to its place')), nav.box);
+			paint();
+		}
+		function paint() {
+			p.root.classList.toggle('fx-place-has', !!on);
+			go.disabled = !on || !nav.at;
+			undoBtn.hidden = !last;
+			back.hidden = !on;
+		}
+		/** With the mouse or a pen: onto a binder or tab at the right. Fingers scroll the list; they tap. */
+		function drag(card, b, s) {
+			b.addEventListener('pointerdown', (e) => {
+				if (e.button !== 0 || e.pointerType === 'touch') {
+					return;
+				}
+				const x0 = e.clientX;
+				const y0 = e.clientY;
+				let g = null;
+				let over = null;
+				let open1 = 0;
+				const hit = (ev) => {
+					const n = document.elementFromPoint(ev.clientX, ev.clientY);
+					return n && n.closest('.fx-place-target [data-node]');
+				};
+				const move = (ev) => {
+					if (!g && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) {
+						return;
+					}
+					if (!g) {
+						g = el('div', 'fx-place-ghost', s.name + ' · ' + num(s.n));
+						p.root.appendChild(g);
+					}
+					ev.preventDefault();
+					g.style.transform = 'translate(' + (ev.clientX + 12) + 'px,' + (ev.clientY + 8) + 'px)';
+					const n = hit(ev);
+					if (n !== over) {
+						over && over.classList.remove('fx-place-over');
+						n && n.classList.add('fx-place-over');
+						over = n;
+						clearTimeout(open1);
+						// held over a binder: it opens, as folders do in the Finder
+						open1 = n ? setTimeout(() => nav.go(Number(n.dataset.node)), 900) : 0;
+					}
+				};
+				const end = (ev) => {
+					document.removeEventListener('pointermove', move);
+					document.removeEventListener('pointerup', end);
+					document.removeEventListener('pointercancel', end);
+					clearTimeout(open1);
+					if (!g) {
+						return;
+					}
+					g.remove();
+					card.fxDragged = true;
+					setTimeout(() => { card.fxDragged = false; }, 0);
+					over && over.classList.remove('fx-place-over');
+					const n = ev.type === 'pointerup' ? hit(ev) : null;
+					const onto = ev.type === 'pointerup' && !n && document.elementFromPoint(ev.clientX, ev.clientY);
+					if (n) {
+						file(s, Number(n.dataset.node));
+					} else if (onto && onto.closest('.fx-place-target') && nav.at) {
+						file(s, nav.at);   // let go in the open binder itself
+					}
+				};
+				document.addEventListener('pointermove', move);
+				document.addEventListener('pointerup', end);
+				document.addEventListener('pointercancel', end);
+			});
+			b.addEventListener('dragstart', (e) => e.preventDefault());
+		}
+		paint();
+		act(load, tr('Laying the documents on stacks …'));
+		return p;
+	}
+
+	/** The menu of the right click in a document. items: [label, run]. */
+	function menu(x, y, items, host) {
+		document.querySelectorAll('.fx-place-menu').forEach((n) => n.remove());
+		const m = el('div', 'fx-place-menu');
+		m.setAttribute('role', 'menu');
+		const shut = () => {
+			m.remove();
+			document.removeEventListener('pointerdown', away, true);
+			document.removeEventListener('keydown', key, true);
+		};
+		const away = (e) => !m.contains(e.target) && shut();
+		const key = (e) => {
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				e.stopPropagation();
+				shut();
+			}
+		};
+		items.forEach(([label, run]) => {
+			const b = btn('fx-place-menurow', label, () => {
+				shut();
+				run();
+			});
+			b.setAttribute('role', 'menuitem');
+			b.addEventListener('pointerdown', (e) => e.preventDefault());   // the selection stays
+			m.appendChild(b);
+		});
+		host.appendChild(m);
+		m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 8)) + 'px';
+		m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 8)) + 'px';
+		document.addEventListener('pointerdown', away, true);
+		document.addEventListener('keydown', key, true);
+	}
+
+	window.FundusPlace = {
+		open, stacks, menu,
+		isOpen: () => !!now,
+		word: (t) => !!(now && now.word) && (now.word(t), true),
+		close: () => now && now.close(),
 	};
 })();

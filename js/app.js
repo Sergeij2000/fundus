@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.5';
+	const VERSION = '1.3.6.7';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1674,6 +1674,7 @@
 					}
 				},
 				searching: () => f.q !== '',
+				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),
 				relabel: () => {
 					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
@@ -12929,6 +12930,7 @@
 				log: (t) => sizeLog(t),   // measuring aids of the share list (1.2.3.23)
 				canPage: () => !!mmFrame(),   // only for a document MiniMark shows right now
 				convert: collect && D.minimark ? (file, folder) => collect.open({ file, folder }) : null,
+				place: window.FundusPlace ? (h) => placeOpen([h]) : null,   // js/app/15-select.js
 				mailClip: collect ? (h) => mailCollect([h], null) : null,   // the open mail as a clip (js/collect 09-mail-clip.js)
 				// MiniMark alone in a browser tab (the app: Safari); with unsaved changes first save them here
 				openTab: D.minimark ? (h) => {
@@ -13769,6 +13771,11 @@
 	/** "Properties" or "File" (rule 11). */
 	function pickProps(file) {
 		const list = [...pick.map.values()];
+		// papers one by one: filing by example. Folders, albums and pictures have nothing to compare: the dialog as before
+		if (file && window.FundusPlace && list.length <= 300 && list.every((h) => h.fileId > 0 && h.type !== 'folder' && h.type !== 'album' && !/^(image|video|audio)\//.test(h.mime || ''))) {
+			placeOpen(list);
+			return;
+		}
 		const one = list.length === 1 && list[0].fileId > 0 && list[0].type !== 'folder' && list[0].type !== 'album' ? list[0] : null;
 		if (one && !file && window.FundusPropsOpen) {
 			window.FundusPropsOpen(one);
@@ -13799,6 +13806,99 @@
 					checkViewerGone();   // its title and marks as they are now
 				}
 			},
+		});
+	}
+	// ------------------------------------------------------------------ filing by example (js/props 03-place.js)
+	const placeAsk = (m, path, data) => (m === 'GET' ? api(path) : apiPost(path, data));
+	/** The panel for these entries: from the viewer (share list, right click) and from a selection – one door. */
+	function placeOpen(list, word, at) {
+		const h = list[0];
+		if (/^(image|video)\//.test(h.mime || '') && window.FundusPropsMany && list.length === 1) {
+			window.FundusPropsMany({ tr, file: true, yesClass: 'fa-primary', n: 1, ids: [h.fileId], folders: [], request: placeAsk, done: (r) => toast(r.failed ? r.why : '✓ ' + tr('1 entry changed')) });
+			return;   // a photo has no words to compare
+		}
+		const inViewer = () => !!viewer.hit && !$('fa-viewer').hidden;
+		const reading = inViewer() && sameHit(viewer.hit, h);
+		const order = st.hitList.slice();   // the list as it was: those filed leave it
+		const from = order.findIndex((x) => entryIs(x, h));
+		window.FundusPlace.open({
+			tr, request: placeAsk, yesClass: 'fa-primary', word, at,
+			doc: { id: h.fileId, name: h.title || h.name },
+			more: list.slice(1).map((x) => x.fileId),
+			anchor: () => (inViewer() ? $('fa-viewer') : null),
+			next: (r) => {
+				if (!reading || from < 0) {
+					return null;
+				}
+				const gone = new Set(r.docs.map((d) => d.id));
+				const nx = order.slice(from + 1).concat(order.slice(0, from)).find((x) => x.fileId > 0 && x.type !== 'folder' && x.type !== 'album' && !gone.has(x.fileId) && !isDeleted(x) && !(x.places || []).length
+					&& !/^(image|video|audio)\//.test(x.mime || ''));
+				return nx ? (up) => {
+					window.FundusPlace.close();
+					openHit(nx);
+					placeOpen([nx], '', up);
+				} : null;
+			},
+			done: () => {
+				st.sig = '';
+				search(false, true);
+			},
+		});
+	}
+	function placeStacks() {
+		window.FundusPlace.stacks({ tr, request: placeAsk, yesClass: 'fa-primary', node: 0, closed: () => { st.sig = ''; search(false, true); } });
+	}
+	/**
+	 * The words marked in the document. A PDF lays its text in pieces, sometimes letter by letter, and the browser puts a line break between them:
+	 * pieces that touch each other are one word, a gap or another line is a space.
+	 */
+	function markedWords() {
+		const sel = window.getSelection();
+		if (!sel || !sel.rangeCount || sel.isCollapsed) {
+			return '';
+		}
+		const r = sel.getRangeAt(0);
+		const root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
+		const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		let out = '';
+		let last = null;
+		for (let n = w.nextNode(); n && out.length < 2000; n = w.nextNode()) {
+			if (!r.intersectsNode(n)) {
+				continue;
+			}
+			const part = document.createRange();
+			part.setStart(n, n === r.startContainer ? r.startOffset : 0);
+			part.setEnd(n, n === r.endContainer ? r.endOffset : n.data.length);
+			const t = part.toString();
+			if (!t) {
+				continue;
+			}
+			const b = part.getBoundingClientRect();
+			const near = last && Math.abs(b.top - last.top) < b.height / 2 && b.left - last.right < b.height * 0.18;
+			out += (last && !near ? ' ' : '') + t;
+			last = b;
+		}
+		return out.replace(/\s+/g, ' ').trim();
+	}
+	/** Right click in an open document: file it, or what is marked in it must be on the others. Pictures, videos and links keep the browser's menu. */
+	function placeMenu() {
+		$('fa-viewer-frame').addEventListener('contextmenu', (e) => {
+			const h = viewer.hit;
+			if (!window.FundusPlace || !h || !(h.fileId > 0) || !['pdf', 'text', 'mail', 'office'].includes(viewer.mode) || (e.target.closest && e.target.closest('a[href], img, video, input, textarea'))) {
+				return;
+			}
+			const word = markedWords();
+			const items = [];
+			if (word && word.length <= 160) {
+				const short = word.length > 40 ? word.slice(0, 38) + '…' : word;
+				items.push([/^(?:19|20)\d\d$/.test(word) ? tr('File by year …') : tr('File all with “{words}” …', { words: short }), () => window.FundusPlace.word(word) || placeOpen([h], word)]);
+			}
+			items.push([tr('File away …'), () => placeOpen([h])]);
+			if (word) {
+				items.push([tr('Copy'), () => navigator.clipboard && navigator.clipboard.writeText(String(window.getSelection()))]);
+			}
+			e.preventDefault();
+			window.FundusPlace.menu(e.clientX, e.clientY, items, document.body);
 		});
 	}
 	/** The whole list (rule 4); once more: none. */
@@ -14043,6 +14143,7 @@
 		headers: { 'Content-Type': 'application/json', requesttoken: st.token || '', 'OCS-APIREQUEST': 'true', 'X-Requested-With': 'XMLHttpRequest' } }]);
 
 	function pickSetup() {
+		placeMenu();
 		const on = (type, run) => $('fa-results').addEventListener(type, (e) => {
 			const c = e.target instanceof Element && e.target.closest('.fa-pick-c');
 			const li = c && c.closest('#fa-results > li');
