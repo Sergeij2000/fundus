@@ -11,6 +11,9 @@ namespace OCA\Fundus\Service;
  *  2. The signature goes. Sure signs first: the line "-- " (RFC 3676) and the boxes the mail programs mark (PageConverter::mail). Without them:
  *     what stands after "Mit freundlichen Grüßen" and the name, but only when it has a phone number, an address or the like. The greeting and
  *     the name stay, they are the writer's words. Better a signature left than a sentence lost: the first long paragraph ends the search.
+ *     Without a greeting either (1.3.6.3, Jo: his own signature stayed whole): a drawn line ("=====", "_____", also with the first words glued
+ *     to it) with nothing but short lines and a phone number or mail address below it down to the end; or, with no line at all, the short
+ *     lines at the end that give two kinds of contact (phone, fax, mobile, mail …) and a name or address, as far up as no sentence stands.
  *  3. What stands behind the signature stays: a P.S. and the mail answered to ("> …", "Am … schrieb …:").
  *  4. An address counts only as the first thing in the text and written out. "View in browser" at the top of a newsletter is none.
  *     It becomes the clip's source, stands under the heading as with a web page and, alone in its line, goes from the text.
@@ -25,6 +28,13 @@ final class MailText {
 	private const DEVICE = '/^\W*(von meinem .{2,40} gesendet|gesendet (von|mit) (meinem|der|outlook|gmx|web\.de).{0,60}|sent from (my|outlook|mail|yahoo).{0,60}|get outlook for .{2,20}|outlook für .{2,20} beziehen)\W*$/iu';
 	private const BYE = '/^\W*((mit |viele |liebe |beste |schöne |herzliche |freundliche |sonnige )*(freundlichen |besten |herzlichen |lieben |vielen )*gr(ü|ue)(ß|ss)e?n?|mfg|vg|lg|hochachtungsvoll|best regards|kind regards|warm regards|regards|best wishes|sincerely|yours (sincerely|faithfully|truly)|many thanks|cheers)\b.{0,40}$/iu';
 	private const CONTACT = '~(\b(tel|telefon|fon|phone|mobil|mobile|handy|fax|telefax)\b\W{0,4}[+(\d]|\+\d{2}[\d\s()/.-]{6,}|https?://|\bwww\.|[\w.+-]+@[\w-]+\.[a-z]{2,}|\b(HRB|HRA|USt-?Id|Handelsregister|Registergericht|Amtsgericht|Geschäftsführer|Vorstand|Sitz der Gesellschaft|registered in|company no)\b)~iu';
+	/** Kinds of contact that stand in signatures; a web address alone does not make one (lists of links end that way, too). */
+	private const KINDS = [
+		'~\b(tel|telefon|fon|phone)\b\W{0,6}\d~iu', '~\b(mobil|mobile|handy|cell)\b\W{0,6}\d~iu', '~\b(fax|telefax)\b\W{0,6}\d~iu', '~\+\d{2}[\d\s()/.-]{6,}~u',
+		'~[\w.+-]+@[\w-]+\.[a-z]{2,}~iu', '~\b(HRB|HRA|USt-?Id|Handelsregister|Registergericht|Geschäftsführer|registered in|company no)\b~iu',
+	];
+	private const LINE = '/^\s*(={5,}|_{5,}|-{5,}|\*{5,}|~{5,}|#{5,}|–{3,}|—{3,}|([*_=-]\s){2,}[*_=-]\s*$)/u';
+	private const LONG = 110;
 	private const LEGAL = '/(vertraulich|confidential|irrtümlich|intended recipient|empfänger bestimmt|virus|ausdrucken|before printing|datenschutz)/iu';
 
 	/** The text as Markdown without forwarded head and signature (rules 1 to 3). */
@@ -58,6 +68,7 @@ final class MailText {
 			}
 		} else {
 			[$from, $to] = self::contact($said, $end);
+			$from ??= self::belowLine($lines, $said, $end) ?? self::atEnd($said, $end);
 		}
 		if ($from !== null) {
 			array_splice($lines, $from, $to - $from, $to < $n ? [''] : []);
@@ -81,7 +92,7 @@ final class MailText {
 			$last = null;
 			for ($j = $at; $j < $end; $j++) {
 				$l = $said[$j];
-				if (preg_match(self::PS, $l) || (mb_strlen($l) > 110 && !preg_match(self::LEGAL, $l) && !preg_match(self::CONTACT, $l))) {
+				if (preg_match(self::PS, $l) || (mb_strlen($l) > self::LONG && !preg_match(self::LEGAL, $l) && !preg_match(self::CONTACT, $l))) {
 					break;
 				}
 				if ($l !== '' && (preg_match(self::CONTACT, $l) || ($last !== null && preg_match(self::LEGAL, $l)))) {
@@ -91,6 +102,68 @@ final class MailText {
 			return $last === null ? [null, $end] : [$at, $last + 1];
 		}
 		return [null, $end];
+	}
+
+	/** How many kinds of contact these lines give; -1 when an ordinary long line is among them. @param list<string> $said */
+	private static function kinds(array $said): int {
+		$has = [];
+		foreach ($said as $l) {
+			$n = count($has);
+			foreach (self::KINDS as $k => $rx) {
+				// a number counts once: "+49 …" behind "Phone:" is no second kind
+				if ($k === 3 && preg_match('~\b(tel|telefon|fon|phone|mobil|mobile|handy|cell|fax|telefax)\b~iu', $l)) {
+					continue;
+				}
+				if (preg_match($rx, $l)) {
+					$has[$k] = true;
+				}
+			}
+			if (count($has) === $n && mb_strlen($l) > self::LONG && !preg_match(self::LEGAL, $l)) {
+				return -1;
+			}
+		}
+		return count($has);
+	}
+
+	/** Rule 2: the drawn line above a signature, null without. @param list<string> $lines @param list<string> $said */
+	private static function belowLine(array $lines, array $said, int $end): ?int {
+		for ($i = 1; $i < $end; $i++) {
+			if (!preg_match(self::LINE, str_replace('\\', '', $lines[$i]))) {
+				continue;
+			}
+			$below = array_slice($said, $i + 1, $end - $i - 1);
+			$words = array_filter($below, fn ($l) => $l !== '');
+			if (count($words) <= 25 && !array_filter($below, fn ($l) => (bool)preg_match(self::PS, $l)) && self::kinds($below) >= 1) {
+				return $i;
+			}
+		}
+		return null;
+	}
+
+	/** Rule 2: a signature with no sign at all, the last lines of the mail, null without. @param list<string> $said */
+	private static function atEnd(array $said, int $end): ?int {
+		$from = null;
+		for ($i = $end - 1, $n = 0; $i >= 0 && $n < 14; $i--) {
+			$l = $said[$i];
+			if ($l === '') {
+				continue;
+			}
+			// a sentence, a heading of a list ("Ruf mich an:") or a point of one ends it – but not "Musterstr. 9" or "Dr. Max Muster"
+			if (preg_match(self::PS, $l) || (self::kinds([$l]) < 1 && (mb_strlen($l) > 70 || preg_match('/[.!?…:,;]["“”»)]?$|^[-•#>]\s/u', $l)))) {
+				if (str_ends_with($l, ':')) {
+					return null;
+				}
+				break;
+			}
+			$from = $i;
+			$n++;
+		}
+		if ($from === null || $i < 0) {
+			return null;   // the whole mail is made of such lines: then they are what it is about
+		}
+		$block = array_slice($said, $from, $end - $from);
+		$plain = array_filter($block, fn ($l) => $l !== '' && self::kinds([$l]) < 1);
+		return $plain !== [] && self::kinds($block) >= 2 ? $from : null;
 	}
 
 	/** Rule 1. @param list<string> $lines @return list<string> */

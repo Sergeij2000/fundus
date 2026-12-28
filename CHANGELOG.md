@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.3 — 2026-12-28
+**Fixed**
+- Collecting a mail: a signature without a greeting before it is left out, too, whether it stands below a drawn line (“=====”) or just as contact details at the end.
+
 ## 1.3.6.2 — 2026-12-28
 **Changed**
 - A mail collected as a document is now built like the clip of a web page: title and text with its pictures. The mail’s head (sender, recipients, date) and the signature are left out, attachments are linked at the end.
