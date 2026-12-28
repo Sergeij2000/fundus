@@ -141,6 +141,37 @@ class PageConverter {
 	 * Test: server/page_series.php (all three fail on 1.3.5.3).
 	 */
 
+	/**
+	 * Text right before a block inside the same box is a line of its own (1.3.6.4; Jo: "=====" and the first line of a signature ran together, the way
+	 * Apple Mail nests its lines: <div>one<div>two</div><div>three</div></div>). The converter ends a block with a new line but does not
+	 * begin one, so "one" and "two" became one word. The loose text gets a box of its own. Not in cells, links and list items: there a
+	 * line must stay a line. Mails only: before a web page's article is looked for, the new boxes misled that search – over 116 sample pages
+	 * adverts came into some articles and paragraphs went missing in one. Test: server/mail_text.php
+	 */
+	private static function blocksApart(\DOMDocument $doc): void {
+		$blocks = '(self::div or self::p or self::ul or self::ol or self::table or self::blockquote or self::pre or self::section or self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6)';
+		$xp = new \DOMXPath($doc);
+		foreach (iterator_to_array($xp->query('//body//*[' . $blocks . '][not(ancestor::td or ancestor::th or ancestor::a or ancestor::li or ancestor::pre or ancestor::button)]') ?: []) as $e) {
+			$run = [];
+			$words = false;
+			for ($n = $e->previousSibling; $n !== null; $n = $n->previousSibling) {
+				if ($n instanceof \DOMElement && ($n->tagName === 'br' && $run === [] || $xp->evaluate('boolean(self::*[' . $blocks . '] or descendant::*[' . $blocks . '] or self::figure or self::img or self::br)', $n))) {
+					break;   // a line ends there already
+				}
+				$run[] = $n;
+				$words = $words || trim($n->textContent, " \t\r\n\u{a0}") !== '';
+			}
+			if (!$words) {
+				continue;
+			}
+			$box = $doc->createElement('div');
+			$e->parentNode?->insertBefore($box, $e);
+			foreach (array_reverse($run) as $n) {
+				$box->appendChild($n);
+			}
+		}
+	}
+
 	/** Stands between a number and its dot until the page is Markdown; a character no page uses. */
 	private const NUM_MARK = "\u{E0F1}";
 
@@ -442,6 +473,7 @@ class PageConverter {
 				$a->parentNode?->removeChild($a);
 			}
 		}
+		self::blocksApart($doc);
 		self::markNumbers($doc);
 		$body = $doc->getElementsByTagName('body')->item(0) ?? $doc->documentElement;
 		$out = '';

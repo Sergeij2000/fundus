@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.4 — 2026-12-28
+**Fixed**
+- Collecting a mail written in Apple Mail: two lines could run together into one, for example “=====” and the first line of a signature. Every line now stays a line.
+
 ## 1.3.6.3 — 2026-12-28
 **Fixed**
 - Collecting a mail: a signature without a greeting before it is left out, too, whether it stands below a drawn line (“=====”) or just as contact details at the end.
