@@ -1,0 +1,546 @@
+//@@ ask.js – Fundus' own question dialog in place of the browser's (1.2.7.10)
+/**
+ * The browser's confirm() and prompt() are gone from Fundus (1.2.7.10, Jo: "generic Fundus dialogs everywhere"):
+ * one dialog in the look of "Discard note?" – a question as the title, what follows from it, two buttons on the
+ * right: "Cancel" and the action named as what it does ("Reset filing", not "OK"); red where something is lost.
+ * There the focus is on "Cancel", else on the action. Esc or a tap beside it cancels.
+ *   FundusAsk({ title, text, chips: [..], input: {value, label, placeholder}, check: {label, checked},
+ *               ok, danger, cancel, password, verify }) → Promise({ ok, value, checked })
+ * verify(value) → a Promise of an error text: shown below the field, the dialog stays open; '' closes it.
+ * password (1.2.7.93, Jo: "a normal small modal dialog" with an eye button): a small centred dialog with a lock, the
+ * field hidden with an eye to show it, two equally wide buttons; a wrong one turns the field's border red and stays
+ * there, selected, to be corrected. The value is handed on exactly as typed (spaces included). 'nextcloud': the
+ * account's own password, which the browser may fill in. Also used by the app since then.
+ * The look is its own (injected once), with Nextcloud's colours where there are some, so it is the same on the
+ * Fundus page and in the settings.
+ */
+(function () {
+	'use strict';
+
+	const CSS = `
+.fundus-ask, .fundus-ask-gone { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+	padding: calc(16px + var(--fx-seen-top, 0px)) 16px calc(16px + var(--fx-seen-bottom, 0px));
+	background: rgba(0, 0, 0, .45); }
+.fundus-ask-panel { width: min(460px, 100%); max-height: 100%; box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; gap: 10px;
+	padding: 18px 18px 16px; border-radius: var(--border-radius-large, 12px); background: var(--color-main-background, var(--fa-surface, #fff));
+	color: var(--color-main-text, var(--fa-ink, #222)); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); font: inherit; }
+.fundus-ask-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.fundus-ask-text { margin: 0; color: var(--color-text-maxcontrast, var(--fa-muted, #55544f)); line-height: 1.5; white-space: pre-line; }
+.fundus-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fundus-ask-chips span { padding: 3px 10px; border-radius: 8px; background: var(--color-background-dark, rgba(0, 0, 0, .06)); font-size: .95em; }
+.fundus-ask-input { width: 100%; box-sizing: border-box; margin: 0 !important; min-height: 36px; }
+.fundus-ask-pick { display: block; margin-top: 10px; }
+.fundus-ask-pick select { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 4px 0 0 !important; min-height: 36px; }
+.fundus-ask-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.fundus-ask-check input { width: 18px; height: 18px; margin: 0 !important; accent-color: var(--color-primary-element, var(--fa-ask-accent, #a08a3c)); }
+.fundus-ask-btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.fundus-ask-btns button { margin: 0 !important; min-height: 36px; padding: 0 16px; cursor: pointer; }
+.fundus-ask-btns .fundus-ask-danger { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
+@keyframes fundus-ask-in { from { opacity: 0; } }
+@keyframes fundus-ask-up { from { transform: translateY(8px) scale(.98); } }
+.fundus-ask { animation: fundus-ask-in .16s ease-out; }
+.fundus-ask-panel { animation: fundus-ask-up .16s ease-out; }
+.fundus-ask-bye { opacity: 0; transition: opacity .14s ease-in; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fundus-ask, .fundus-ask-panel { animation: none; } .fundus-ask-bye { transition: none; } }
+.fundus-secret { -webkit-text-security: disc; }
+.fundus-secret.fundus-secret-shown, .fundus-secret::placeholder { -webkit-text-security: none; }
+.fundus-own-field::-webkit-credentials-auto-fill-button, .fundus-own-field::-webkit-contacts-auto-fill-button, .fundus-own-field::-webkit-strong-password-auto-fill-button {
+	display: none !important; visibility: hidden; pointer-events: none; width: 0; margin: 0; }
+.fundus-ask-err { margin: 0; color: #b3261e; font-size: .9em; }
+.fundus-ask-dark .fundus-ask-err { color: #ff9a9a; }
+.fundus-ask-pw { width: min(260px, 100%); box-sizing: border-box; gap: 0; padding: 18px; border: 1px solid #ddd9cd; border-radius: 12px; text-align: center; font-size: 14px; }
+.fundus-ask-pw.fundus-ask-wide { width: min(320px, 100%); }
+.fundus-ask-pw.fundus-ask-dark { border-color: #45433b; color-scheme: dark; }
+.fundus-ask-pw .fundus-ask-input::selection { background: var(--fa-ask-sel, #d9c98c); color: #222; }
+.fundus-ask-dark .fundus-ask-pwrow .fundus-ask-input::selection { background: var(--fa-ask-sel-dark, #6b5d2a); color: #fff; }
+.fundus-ask-lock { width: 40px; height: 40px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fa-ask-soft, #f1ecd9); color: var(--fa-ask-ico, #7d6b2c); }
+.fundus-ask-dark .fundus-ask-lock { background: var(--fa-ask-soft-dark, #37321f); color: var(--fa-ask-ico-dark, #c9ad55); }
+.fundus-ask-pw .fundus-ask-title { font-size: 16px; }
+.fundus-ask-pw .fundus-ask-text { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+.fundus-ask-pwrow { position: relative; margin-top: 14px; }
+.fundus-ask-pwrow .fundus-ask-input { display: block; height: 42px !important; min-height: 42px; padding: 0 44px 0 12px !important; border: 1px solid #b9b4a4 !important;
+	border-radius: 8px !important; background: #fff !important; color: #222 !important; font: inherit; font-size: 16px !important; box-shadow: none !important; -webkit-appearance: none; appearance: none; outline: none; }
+.fundus-ask-dark .fundus-ask-pwrow .fundus-ask-input { border-color: #57543f !important; background: #1a1a18 !important; color: #eceae4 !important; }
+.fundus-ask-pwrow .fundus-ask-input:focus { border-color: var(--fa-ask-accent, #a08a3c) !important; }
+.fundus-ask-pwrow .fundus-ask-input::-ms-reveal { display: none; }
+.fundus-ask-pwrow.fundus-ask-bad .fundus-ask-input { border-color: #b3261e !important; }
+.fundus-ask-dark .fundus-ask-pwrow.fundus-ask-bad .fundus-ask-input { border-color: #ff9a9a !important; }
+.fundus-ask-eye { position: absolute; top: 1px; right: 1px; width: 42px; height: 40px; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important;
+	display: flex; align-items: center; justify-content: center; background: none !important; box-shadow: none !important; color: var(--fa-ask-ico, #7d6b2c) !important; cursor: pointer; }
+.fundus-ask-dark .fundus-ask-eye { color: var(--fa-ask-ico-dark, #c9ad55) !important; }
+.fundus-ask-eye:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.fundus-ask-pw .fundus-ask-err { margin-top: 6px; text-align: left; font-size: 13px; line-height: 1.35; }
+.fundus-ask-pw .fundus-ask-btns { flex-wrap: nowrap; margin-top: 16px; }
+.fundus-ask-pw .fundus-ask-btns button { flex: 1 1 0; width: auto; min-width: 0; min-height: 40px !important; height: auto; padding: 4px 6px !important; border-radius: 8px !important;
+	border: 1px solid #c9c4b4 !important; background: none !important; color: inherit !important; font: inherit; font-weight: 600; line-height: 1.2; white-space: normal; box-shadow: none !important; }
+.fundus-ask-pw.fundus-ask-dark .fundus-ask-btns .fundus-ask-cancel { border-color: #57543f !important; }
+.fundus-ask-pw .fundus-ask-btns .primary { background: var(--fa-ask-btn, #8f7d3a) !important; border-color: var(--fa-ask-btn, #8f7d3a) !important; color: #fff !important; }
+.fundus-ask-pw .fundus-ask-btns .fundus-ask-danger { background: #b3261e !important; border-color: #b3261e !important; color: #fff !important; }
+.fundus-ask-pw .fundus-ask-btns button:focus-visible { outline: 2px solid var(--fa-ask-ico-dark, #c9ad55); outline-offset: 2px; }
+.fundus-ask-pw .fundus-ask-btns button:disabled { opacity: .6; }
+`;
+	let styled = false;
+	const svg = (d, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+	const LOCK = svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 20);
+	const EYE = svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 20);
+	const EYE_OFF = svg('<path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>', 20);
+
+	/** Is the dialog dark? By its own background, so one answer for the app, the page and the settings. */
+	const isDark = (panel) => {
+		const c = (getComputedStyle(panel).backgroundColor.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+		return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 128;
+	};
+
+	const style = () => {
+		if (!styled) {
+			const st = document.createElement('style');
+			st.textContent = CSS;
+			const nonce = document.querySelector('script[nonce]');
+			if (nonce && nonce.nonce) {
+				st.nonce = nonce.nonce;
+			}
+			document.head.appendChild(st);
+			styled = true;
+		}
+	};
+
+	/** Not for the browser's or a password manager's offers: no field of Fundus asks for the website's sign-in. */
+	const ownField = (inp) => {
+		inp.classList.add('fundus-own-field');   // Safari's key button away
+		inp.autocomplete = 'off';
+		// 1Password, LastPass, Bitwarden, Dashlane
+		inp.setAttribute('data-1p-ignore', '');
+		inp.setAttribute('data-lpignore', 'true');
+		inp.setAttribute('data-bwignore', 'true');
+		inp.setAttribute('data-form-type', 'other');
+	};
+
+	/**
+	 * A field for a secret that is not the website's password – the private area's, an API key (1.2.7.95, Jo: Safari
+	 * offered Nextcloud's password there; it ignores autocomplete="off" on password fields and could offer to save the
+	 * other one over it). To the browser and to password managers an ordinary text field; the dots come from the style.
+	 * A browser without that style gets a password field: hidden comes first.
+	 * → show(on): readable or hidden
+	 */
+	window.FundusSecret = function (inp) {
+		style();
+		const dots = !!(window.CSS && window.CSS.supports && window.CSS.supports('-webkit-text-security', 'disc'));
+		inp.dataset.fundusSecret = '1';
+		ownField(inp);
+		inp.autocomplete = dots ? 'off' : 'new-password';
+		inp.spellcheck = false;
+		inp.setAttribute('autocapitalize', 'off');
+		inp.setAttribute('autocorrect', 'off');
+		const show = (on) => {
+			if (dots) {
+				inp.type = 'text';
+				inp.classList.add('fundus-secret');
+				inp.classList.toggle('fundus-secret-shown', on);
+			} else {
+				inp.type = on ? 'text' : 'password';
+			}
+		};
+		show(false);
+		return show;
+	};
+
+	/*
+	 * Every field of Fundus, on all its pages, also those that come later in a dialog (1.2.7.95, Jo: "correct that in all
+	 * other fields as well"): one place, so a new field needs nothing of its own. Nextcloud's own fields around ours stay
+	 * as they are, and so does the one field that does ask for Nextcloud's password (autocomplete="current-password").
+	 */
+	const TYPED = ['text', 'search', 'url', 'email', 'tel', 'number', 'password', 'textarea'];
+	const OURS = '#fundus-admin, .app-fundus, [class^="fundus-"], [class*=" fundus-"], [class^="fx-"], [class*=" fx-"]';
+	const isApp = () => !!document.getElementById('fa-results');
+	const tend = (inp) => {
+		if (!TYPED.includes(inp.type) || inp.classList.contains('fundus-own-field') || inp.autocomplete === 'current-password'
+			|| !(isApp() || inp.closest(OURS))) {
+			return;
+		}
+		if (inp.type === 'password' || inp.dataset.fundusSecret) {
+			window.FundusSecret(inp);
+		} else {
+			ownField(inp);
+		}
+	};
+	const tendAll = (root) => root.querySelectorAll('input, textarea').forEach(tend);
+	const watch = () => {
+		style();
+		tendAll(document);
+		new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => {
+			if (n.nodeType === 1) {
+				if (n.matches('input, textarea')) {
+					tend(n);
+				}
+				tendAll(n);
+			}
+		}))).observe(document.body, { childList: true, subtree: true });
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', watch);
+	} else {
+		watch();
+	}
+
+	window.FundusAsk = function (o) {
+		style();
+		const el = (tag, cls, text) => {
+			const n = document.createElement(tag);
+			if (cls) {
+				n.className = cls;
+			}
+			if (text !== undefined) {
+				n.textContent = text;
+			}
+			return n;
+		};
+		const back = document.activeElement;
+		return new Promise((resolve) => {
+			const box = el('div', 'fundus-ask');
+			const panel = el('div', 'fundus-ask-panel');
+			const pw = !!o.password;
+			const word = (s) => (o.tr ? o.tr(s) : (window.t ? window.t('fundus', s) : s));
+			if (pw) {
+				panel.classList.add('fundus-ask-pw');
+				panel.classList.toggle('fundus-ask-wide', !!o.text);   // with an explanation: a little wider
+				const ic = el('div', 'fundus-ask-lock');
+				ic.innerHTML = LOCK;
+				panel.appendChild(ic);
+			}
+			panel.setAttribute('role', 'alertdialog');
+			panel.setAttribute('aria-modal', 'true');
+			const title = el('h3', 'fundus-ask-title', o.title || '');
+			title.id = 'fundus-ask-t' + Date.now();
+			panel.setAttribute('aria-labelledby', title.id);
+			panel.appendChild(title);
+			if (o.text) {
+				panel.appendChild(el('p', 'fundus-ask-text', o.text));
+			}
+			if (o.chips && o.chips.length) {
+				const c = el('div', 'fundus-ask-chips');
+				o.chips.forEach((x) => c.appendChild(el('span', '', x)));
+				panel.appendChild(c);
+			}
+			if (o.after) {
+				panel.appendChild(el('p', 'fundus-ask-text', o.after));
+			}
+			let inp = null;
+			let err = null;
+			let row = null;
+			const val = () => (pw ? inp.value.normalize('NFC') : inp.value.trim());   // a password: as typed
+			if (o.input) {
+				inp = el('input', 'fundus-ask-input');
+				inp.type = o.password === 'nextcloud' ? 'password' : 'text';
+				inp.value = o.input.value || '';
+				// (none for the private area's: Safari also takes a field that says "Password" for the website's)
+				inp.placeholder = pw && o.password !== 'nextcloud' ? '' : o.input.placeholder || '';
+				inp.setAttribute('aria-label', o.input.label || o.title || '');
+				if (pw) {
+					row = el('div', 'fundus-ask-pwrow');
+					// Nextcloud's own password: a password field the browser may fill in – there its offer is the right one
+					const turn = o.password === 'nextcloud' ? (on) => { inp.type = on ? 'text' : 'password'; } : window.FundusSecret(inp);
+					if (o.password === 'nextcloud') {
+						inp.autocomplete = 'current-password';
+					}
+					let shown = false;
+					const eye = el('button', 'fundus-ask-eye');
+					eye.type = 'button';
+					const show = (on) => {
+						const at = [inp.selectionStart, inp.selectionEnd];
+						shown = on;
+						turn(on);
+						eye.innerHTML = on ? EYE_OFF : EYE;
+						eye.title = word(on ? 'Hide password' : 'Show password');
+						eye.setAttribute('aria-label', eye.title);
+						eye.setAttribute('aria-pressed', on ? 'true' : 'false');
+						if (document.activeElement === inp && at[0] !== null) {
+							inp.setSelectionRange(at[0], at[1]);
+						}
+					};
+					eye.addEventListener('pointerdown', (e) => e.preventDefault());   // the field keeps the focus (and the keyboard)
+					eye.addEventListener('mousedown', (e) => e.preventDefault());
+					eye.addEventListener('click', () => show(!shown));
+					show(false);
+					inp.addEventListener('input', () => {
+						row.classList.remove('fundus-ask-bad');   // being corrected
+						inp.removeAttribute('aria-invalid');
+						err.hidden = true;
+					});
+					row.append(inp, eye);
+					panel.appendChild(row);
+				} else {
+					panel.appendChild(inp);
+				}
+				err = el('p', 'fundus-ask-err');
+				err.setAttribute('role', 'alert');
+				err.hidden = true;
+				panel.appendChild(err);
+			}
+			// a choice below the name (1.3.1.9): { label, value, options: [[value, text]] }
+			let sel = null;
+			if (o.select) {
+				const lab = el('label', 'fundus-ask-pick', o.select.label);
+				sel = el('select');
+				o.select.options.forEach(([v, text]) => {
+					const x = el('option', '', text);
+					x.value = v;
+					sel.appendChild(x);
+				});
+				sel.value = o.select.value || '';
+				lab.appendChild(sel);
+				panel.appendChild(lab);
+			}
+			let cb = null;
+			if (o.check) {
+				const lab = el('label', 'fundus-ask-check');
+				cb = el('input');
+				cb.type = 'checkbox';
+				cb.checked = !!o.check.checked;
+				lab.append(cb, document.createTextNode(o.check.label));
+				panel.appendChild(lab);
+			}
+			const btns = el('div', 'fundus-ask-btns');
+			const no = el('button', 'fundus-ask-cancel', o.cancel || (window.t ? window.t('fundus', 'Cancel') : 'Cancel'));
+			no.type = 'button';
+			const go = el('button', o.danger ? 'fundus-ask-danger' : 'primary', o.ok || 'OK');
+			go.type = 'button';
+			btns.append(no, go);
+			panel.appendChild(btns);
+			box.appendChild(panel);
+			// centred in what the on-screen keyboard leaves free: 04-seen.js
+			let busy = false;
+			const end = async (ok) => {
+				if (busy) {
+					return;   // the answer to the last one is still on its way
+				}
+				if (ok && inp && o.input.required && !inp.value.trim()) {
+					err.textContent = o.input.required;
+					err.hidden = false;
+					inp.focus();
+					return;
+				}
+				if (ok && o.verify) {
+					go.disabled = true;
+					busy = true;
+					let why = '';
+					try {
+						why = (await o.verify(inp ? val() : '')) || '';
+					} finally {
+						go.disabled = false;
+						busy = false;
+					}
+					if (why) {
+						if (err) {
+							err.textContent = why;
+							err.hidden = false;
+						}
+						if (pw) {
+							row.classList.add('fundus-ask-bad');
+							inp.setAttribute('aria-invalid', 'true');
+							inp.focus();
+							inp.select();
+						} else if (inp) {
+							inp.value = '';
+							inp.focus();
+						}
+						return;
+					}
+				}
+				document.removeEventListener('keydown', key, true);
+				box.className = 'fundus-ask-gone';   // fades out; no longer "the" dialog, the next one may come at once
+				box.classList.add('fundus-ask-bye');
+				setTimeout(() => box.remove(), 160);
+				if (back && typeof back.focus === 'function' && document.contains(back)) {
+					back.focus({ preventScroll: true });
+				}
+				resolve({ ok, value: inp ? val() : undefined, checked: cb ? cb.checked : undefined, selected: sel ? sel.value : undefined });
+			};
+			const key = (e) => {
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					e.stopPropagation();
+					end(false);
+				} else if (e.key === 'Enter' && inp && document.activeElement === inp) {
+					e.preventDefault();
+					end(true);
+				} else if (e.key === 'Tab') {
+					// the focus stays in the dialog
+					const f = [...panel.querySelectorAll('input, select, button')];
+					const i = f.indexOf(document.activeElement);
+					if (e.shiftKey && i <= 0) {
+						e.preventDefault();
+						f[f.length - 1].focus();
+					} else if (!e.shiftKey && i === f.length - 1) {
+						e.preventDefault();
+						f[0].focus();
+					}
+				}
+			};
+			no.addEventListener('click', () => end(false));
+			go.addEventListener('click', () => end(true));
+			box.addEventListener('click', (e) => {
+				if (e.target === box) {
+					end(false);
+				}
+			});
+			document.addEventListener('keydown', key, true);
+			document.body.appendChild(box);
+			panel.classList.toggle('fundus-ask-dark', isDark(panel));
+			if (inp) {
+				inp.focus();
+				inp.select();
+			} else {
+				(o.danger ? no : go).focus();
+			}
+		});
+	};
+})();
+
+/**
+ * The filing changed – binders made, renamed, removed, documents filed by hand (1.3.1.3, Jo: binders made for the first
+ * time in the personal settings, and "Filing ›" above the list stayed away until the next start). Whoever changes it
+ * says so with changed(); the lists listen, also in another window or in the settings opened inside the app.
+ */
+(function () {
+	'use strict';
+	const NAME = 'fundus-filing';
+	const heard = [];
+	const tell = () => heard.forEach((fn) => fn());
+	let ch = null;
+	try {
+		ch = new BroadcastChannel(NAME);
+		ch.onmessage = tell;
+	} catch (e) {
+		ch = null;   // an old browser: only this window hears it
+	}
+	window.FundusFiling = {
+		changed() {
+			tell();
+			if (ch) {
+				ch.postMessage(1);
+			}
+		},
+		onChange(fn) {
+			heard.push(fn);
+		},
+	};
+}());
+
+/**
+ * A file of Fundus' own (template, filing) saved on the person's computer (1.3.1.4, Jo: from the settings opened inside
+ * the Fundus app nothing arrived). There the settings stand in a frame, and the app window drops a frame's downloads
+ * without a word – so the window around it does it, with a plain download address: the way a document is saved.
+ */
+(function () {
+	'use strict';
+	window.FundusSaveUrl = (url, name) => {
+		let top = null;
+		try {
+			top = window.top !== window && typeof window.top.FundusSaveUrl === 'function' ? window.top : null;
+		} catch (e) {
+			top = null;   // a page of another site around it
+		}
+		if (top) {
+			top.FundusSaveUrl(url, name);
+			return;
+		}
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = name;
+		a.rel = 'noopener';
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+	};
+	/** Looked at first whether the server gives the file, then saved. @return {name, data} or null when it does not */
+	window.FundusSaveFile = async (url) => {
+		try {
+			const abs = new URL(url, location.href).href;
+			const r = await fetch(abs, { credentials: 'same-origin', cache: 'no-store' });
+			const m = /filename="?([^";]+)/.exec(r.headers.get('Content-Disposition') || '');
+			const data = await r.json();
+			if (!r.ok || !m || data.kind !== 'fundus-binder-template') {
+				return null;
+			}
+			window.FundusSaveUrl(abs, m[1]);
+			return { name: m[1], data };
+		} catch (e) {
+			return null;
+		}
+	};
+	/**
+	 * The copy before something is replaced. No web page can see whether a download arrived – so the person is asked
+	 * before anything is lost. @return true: go on; false: do not; null: the file could not be made
+	 */
+	window.FundusCopyFirst = async (url, t, ok) => {
+		const f = await window.FundusSaveFile(url);
+		if (!f) {
+			return null;
+		}
+		const a = await window.FundusAsk({
+			title: t('Has the copy arrived?'),
+			text: t('“{name}” should now be in the downloads of your device. Please have a look before the present state is replaced.', { name: f.name })
+				+ (f.data.neverLocked ? ' ' + t('“Never file” is not in it: the private area is locked.') : ''),
+			ok,
+			cancel: t('Cancel'),
+			danger: true,
+		});
+		return a.ok;
+	};
+}());
+
+/**
+ * The hint that Fundus can propose filing binders (1.3.1.6, Jo): above the list, in quiet gold – unlike the missing
+ * template nothing is wrong. Only once the files are read: before, proposals would have gaps. The same in the app and on
+ * the page. o: { tr, open() – the proposals in the personal settings, off() → Promise – not shown again,
+ * again() – the status asked anew }
+ */
+(function () {
+	'use strict';
+	let gone = false;   // said here just now: a status still on its way does not bring it back
+	window.FundusFilingOffer = (box, s, o) => {
+		if (!box) {
+			return;
+		}
+		const read = !s.fresh && (s.queue === 0 || !!s.settled) && s.docs !== 0;
+		const show = !gone && !!(s.filing && s.filing.offer) && read;
+		box.hidden = !show;
+		if (!show || box.firstChild) {
+			return;   // drawn once: a status every minute must not take the focus away
+		}
+		const tr = o.tr;
+		const text = document.createElement('span');
+		const b = document.createElement('strong');
+		b.textContent = tr('Fundus can sort your documents into filing binders.');
+		text.append(b, ' ' + tr('You have not created any yet. Fundus proposes fitting ones; your files stay where they are.'));
+		const acts = document.createElement('span');
+		acts.className = 'fundus-offer-acts';
+		const btn = (label, fn) => {
+			const x = document.createElement('button');
+			x.type = 'button';
+			x.textContent = label;
+			x.addEventListener('click', fn);
+			return x;
+		};
+		const off = btn(tr('Do not show again'), async () => {
+			off.disabled = true;
+			try {
+				await o.off();
+				gone = true;
+				box.hidden = true;
+			} catch (e) {
+				off.disabled = false;   // no connection: it stays, to try again
+			}
+		});
+		if (window.FundusFiling && o.again) {
+			// the first binders just made, in the settings or another tab: gone at once, not with the next status
+			window.FundusFiling.onChange(() => {
+				if (!box.hidden) {
+					o.again();
+				}
+			});
+		}
+		acts.append(btn(tr('Look at the proposals …'), () => o.open()), off);
+		box.append(text, acts);
+	};
+}());

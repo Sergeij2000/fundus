@@ -1,0 +1,722 @@
+# Fundus – Help
+
+Fundus finds everything in your Nextcloud: documents, photos, music, notes and, if you like, your e-mails too. It searches not only the names but also the contents. Your files stay where they are.
+
+## Setting up Fundus {#fh-setup}
+
+From the app store to the first search. The **administrator** does steps 1 to 5 once. From step 6 on, **every user** sets up their own Fundus. If everything is set up already, go on with [First look](#fh-what).
+
+### Step 1: Install Fundus
+
+In Nextcloud, click your profile picture at the top right → **Apps**, search for “Fundus” and choose **Download and enable**. The Fundus icon then appears in the bar at the top.
+
+Fundus works at once and needs no other programs.
+
+### Step 2: The first start
+
+When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.
+
+![Fundus right after the installation](setup-start 75%)
+
+> **Nothing happens?** Nextcloud’s background jobs should be set to **Cron** (Administration → Basic settings). With “AJAX”, Fundus only goes on working while someone uses Nextcloud in the browser.
+
+### Step 3: Choose and adapt the templates for the filing binders (optional) {#fh-setup-template}
+
+Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
+
+So there is nothing you have to do here. There are five more templates for schools and universities, and you can make your own. All of it is under Administration → **Fundus**.
+
+**Offer templates** decides which templates the users can choose from:
+
+![Offer templates](setup-templates 60%)
+
+- A tick at **Offered** makes the template visible to users.
+- **For whom** limits it to groups of Nextcloud’s user management. Without a group it is there for all users. Someone in several groups sees the templates of all of them.
+- The choice below decides which template users find who have not chosen one yet.
+
+**Change a template** shows the template you choose there:
+
+![Change a template](setup-template-done 60%)
+
+- You can change names, tabs and rules. Every change is saved at once.
+- **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it above.
+- The built-in binder names and search words follow the user’s language, English or German. So a German account finds German documents. What you enter yourself goes to all as you write it. Binders already taken over stay as they are.
+- **Back to the original …** below the list undoes your changes to a built-in template. You can rename and delete your own templates there.
+
+Binders that users have already created stay as they are.
+
+**How Fundus files** holds for all users and all templates: where Fundus looks for words, which folders it never files and which mail addresses are your own.
+
+### Step 4: Set up text recognition and video stills {#fh-setup-ocr}
+
+Fundus works without this step too. It adds two things:
+
+| Files | Without | With |
+|---|---|---|
+| Scanned PDFs | found by their name only | found by their content too |
+| Videos | an icon in the list | a still picture in the list |
+
+The app store must not install programs on your server. So Fundus shows you a ready-made command on the same administration page, under **Collecting**:
+
+![The command on the administration page, here for a regular installation](setup-ocr 65%)
+
+Fundus recognises how your Nextcloud is installed and puts in the right paths by itself. So your command probably looks different from the one in the picture.
+
+**Nextcloud as a snap:**
+
+![The command for Nextcloud as a snap](setup-ocr-snap 65%)
+
+**Nextcloud in Docker, All-in-One (AIO) included:**
+
+![The command for Nextcloud in Docker](setup-ocr-docker 65%)
+
+> **Important:** Always copy the command from your own administration page, not from this help. Only there the paths are right.
+
+This is how you do it:
+
+1. Click **Copy**.
+2. Open a terminal on the server, paste the command and press Enter. With Docker and AIO on the server itself, not in the container.
+3. Wait until “Nextcloud knows the service now” appears. This takes a few minutes.
+4. Reload the administration page and switch on **Text recognition for all users**.
+5. Tick the **languages** that occur in your documents.
+
+![Text recognition is switched on](setup-ocr-on 65%)
+
+> **Never done anything like this?** The [quick start](https://github.com/Sergeij2000/fundus/blob/main/docs/QUICKSTART.md#ocr) on the internet explains every single step, also how to connect to the server. A test scan to try it out is included.
+
+> **Not Debian or Ubuntu?** The first part of the command (`apt …`) is made for these systems. On others, install the programs it names with the package manager of your system and then run everything after the first `&&`.
+
+> **A rented Nextcloud?** For this step you must be able to sign in to the computer itself that Nextcloud runs on. With a rented Nextcloud this is usually not possible. Everything else in Fundus works all the same.
+
+### Step 5: Allow e-mail and internet services {#fh-setup-allow}
+
+Everything is switched off at first. Fundus makes no connection to the outside until you allow it.
+
+- **Allow e-mail accounts (IMAP)**, under **Collecting**: users may add their mailboxes to the search.
+- **Allow internet services**, under **Service and storage**: place names for photos and album covers for music.
+
+![Internet services](setup-services 55%)
+
+The section **AI** helps to refine the template. Fundus does not need it to run. The AI reads the administrator’s documents for this. What the administrator adopts into a template is offered to all users: names, words and senders are seen by all, a folder only by those who have the same folder themselves.
+
+### Step 6: Create your own filing binders {#fh-setup-filing}
+
+From here on every user sets up their own. Once Fundus has read all files and there are no filing binders yet, a hint above the list of results reminds you:
+
+![The hint at the proposals](setup-offer 50%)
+
+- **Look at the proposals …** opens the personal settings with the proposals right away. Nothing is created until you take them over.
+- **Do not show again** hides the hint on all devices. You can still set up the filing at any time.
+
+Without the hint: profile picture → **Settings** → **Fundus** (under “Personal”). In the Fundus app, the gear :icon-gear: → **Settings in Nextcloud** takes you there.
+
+As long as you have no filing binders, the **Proposals** are open right away, on a blue ground. They show the binders of the template. The number behind each name tells how many of your documents would go there:
+
+![Proposal for the filing](setup-proposal 60%)
+
+At **Template**, choose where the proposals come from, for example **Private person** or **Company**. You see those the administrator offers to you. The matching binders appear at once. Fundus remembers the choice for this account, so a private account can have another template than the company’s. You can change it at any time; binders you have created stay as they are.
+
+With templates like **Company**, you also enter your own mail addresses. They tell Fundus which invoices and offers come from you:
+
+![The template Company with its own mail addresses](setup-proposal-company 60%)
+
+What is ticked is taken over. The button at the very bottom tells how many binders that is, for example **Take over 10 binders**:
+
+![Take over](setup-proposal-take 60%)
+
+At first only binders with documents are ticked. After taking over you see **My filing**, and the new binders light up for a moment:
+
+![The finished filing](setup-filing-done 55%)
+
+At the top you switch between **My filing** and **Proposals**. What you changed in the proposals stays until you take them over, cancel or leave the page. Binders you already have are gathered in one line of the proposals; new ones are marked **new**.
+
+Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
+
+> **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals**.
+
+### Step 7: Choose folders for text recognition {#fh-setup-myocr}
+
+This section is only there if the administrator has set up text recognition (step 4). It is then switched on for all your folders. If you only want certain folders, enter them at **Recognise in these folders**:
+
+![Text recognition for certain folders](setup-my-ocr 55%)
+
+### Step 8: Add a mailbox {#fh-setup-mail}
+
+This section is only there if the administrator has allowed e-mail accounts (step 5).
+
+1. Under **E-mail accounts**, click **Add account**.
+2. Enter the IMAP server, user name and password. Your mail provider tells you the name of the server.
+3. Click **Fetch folder list**. If it is confirmed in green, everything is right.
+4. Click **Save**.
+
+![Adding an e-mail account](setup-mail 45% right:2)
+
+The mails stay on your mail server. Fundus only keeps what it needs for the search.
+
+### Step 9: Switch on the private area (if you like) {#fh-setup-private}
+
+Files from private folders only appear after a password of their own. Under **Private area**, click **Set password …**:
+
+![Password for the private area](setup-private 45%)
+
+Then choose the folders at **Private folders**. More about this under [Private area](#fh-private).
+
+### Step 10: Put Fundus on your device as an app {#fh-install}
+
+On the Fundus page in Nextcloud, click the gear :icon-gear: at the top left → **Open or install Fundus in the browser**:
+
+![The settings on the Fundus page](setup-menu 38%)
+
+Then add the page as an app:
+
+- **iPhone and iPad:** Share → Add to Home Screen
+- **Android:** Chrome’s menu → Install app
+- **Chrome and Edge on a computer:** the install icon in the address bar
+- **Safari on the Mac:** File → Add to Dock
+
+Done. Just type a word at the top; Fundus searches names and contents.
+
+## First look {#fh-what}
+
+On a computer, and on an iPad held sideways, the list is on the left and the open document on the right.
+
+![The Fundus app with numbers](overview 85%)
+
+| No. | What it is | What for |
+|---|---|---|
+| 1 | Search field | type words, Fundus searches names and contents |
+| 2 | Filter :icon-filter: | only mails, only PDFs, only this week … |
+| 3 | Gear :icon-gear: | settings, help, sign out |
+| 4 | Filing | your documents sorted by topic |
+| 5 | List | without a search word: the newest first |
+| 6 | Page arrows | one page on; hold: to the very start or end |
+| 7 | Plus :icon-plus: | collect a note, web page, document or photos |
+| 8 | Buttons | :icon-find: find in the text, :icon-star: favorite, :icon-tag: properties, :icon-edit: edit, :icon-full: hide the list, :icon-share: share |
+| 9 | Document | here you read, look and listen |
+
+The arrows on the left and right of a document lead to the previous and next entry of the list, whatever it is. To go through photos only, set the filter to photos. All arrows fade away after a few seconds. Move the mouse or tap the document and they are back. A click or tap on a free spot also hides them at once, the next one shows them again.
+
+If you search for something new, the document on the right stays open. Click or tap inside it and the list scrolls to its card, if the new list of matches contains it.
+
+On a phone you first see only the list. Tap an entry and it fills the screen. To go back, use the arrow at the top left or swipe from the left edge to the right.
+
+> **Tip:** You can move the line between list and document. A double click on it brings back the normal layout.
+
+## Searching {#fh-search}
+
+Just type one or more words. Fundus finds what contains **all** of them. The places are marked yellow, in the list and in the open document.
+
+![Search for “rechnung”](search 75%)
+
+Fundus is not fussy:
+
+- **bill** also finds “bills” and “billing”.
+- **mueller** also finds “Müller”, **strasse** also “Straße”.
+- **todo** also finds “to do”.
+- Upper and lower case make no difference.
+
+### Searching more precisely
+
+These four are enough for almost everything:
+
+| Input | Finds |
+|---|---|
+| `"electricity bill"` | exactly these words in this order |
+| `bill -electricity` | bills in which “electricity” does **not** occur |
+| `bill OR reminder` | either of the two |
+| `invoice neumann` | Neumann’s invoices first, then everything else with both words |
+
+> **Tip:** Type just a **?**. Fundus then shows every search input there is.
+
+![All search inputs](search-table 42%)
+
+### All search inputs
+
+| Input | Effect |
+|---|---|
+| `"bill"` | only the whole word, not “bills” |
+| `bil*` | any characters at this place |
+| `m?ller` | exactly one character of any kind |
+| `(bill OR reminder) electricity` | brackets hold together |
+| `"bill * electricity"` | one or more words in between |
+| `bill AROUND(5) electricity` | at most five words in between |
+| `100..500` | a number from 100 to 500 |
+| `intitle:invoice` | in the name or title |
+| `intext:invoice` | only in the content |
+| `inurl:scans` | in the name of the file or its folder |
+| `folder:/Scans` | only in this folder |
+| `filetype:pdf` | only this type, also `filetype:docx` or `filetype:ocr` |
+| `after:2025` and `before:2025-06` | changed after or before this time |
+| `type:invoice` | only this type of document |
+| `from:neumann` | only from this sender |
+| `binder:Vehicles` | only from this filing binder |
+
+The German forms work too, for example `ODER`, `nach:` and `typ:`.
+
+Fundus recognizes invoices, contracts, bank statements and the other document types in English and in German documents. You can search in both languages, too: `type:invoice` and `type:rechnung` find the same.
+
+### Numbers, amounts and mail addresses
+
+Type invoice numbers, amounts, dates and versions just as they are written: `2026-1187`, `549.00` or `04/11/2026`. A mail address finds exactly this address.
+
+### What comes first
+
+You choose the order in the filter. With **Best match**, Fundus learns: what you open often moves up. This knowledge stays on your server. Tap into the empty search field and your last searches appear. **Clear history** below them also deletes what was learned.
+
+## Filtering {#fh-filter}
+
+The filter narrows the list down. You can choose several kinds at once, plus a folder and the sorting.
+
+![The filter](filter 34%)
+
+Every button has three positions:
+
+1. **Tap once:** show only this kind.
+2. **Tap again:** hide this kind; the button is then crossed out.
+3. **A third time:** off again.
+
+![PDFs are hidden](filter-off 45%)
+
+Some buttons open more choices. **E-mail** also offers “Not read”, **Music & audio** offers artist, album and title, **Period** offers today, this week and more. At “Last 24 h” you can tap the number and the unit to change them.
+
+![Mails of the last 24 hours](filter-time 45%)
+
+What applies right now is shown as small labels above the list. A × removes the filter:
+
+![Active filters above the list](filter-pills 42%)
+
+### Saving a filter
+
+At the very bottom of the filter there are two buttons:
+
+- **Save as …** stores the setting under a name. It then stands at the top of the filter, on all your devices.
+- **Save as default** decides what the button **Reset** brings back.
+
+![Saving a filter](filter-save 45%)
+
+Three examples are already there: “Good Morning” shows the mails of the last 24 hours, “Mucke” only music, and “Favorite Clips” your favorite clips.
+
+> **Good to know:** Without a default of your own, **Reset** shows everything again: all kinds, newest first. If you always want to hide e-mails, for example, switch them off in the filter and then tap **Save as default**.
+
+> **Faster:** A long press on the filter button resets the filter at once. Your search word stays.
+
+## Working with the list {#fh-list}
+
+![An entry with numbers](card 55%)
+
+| No. | What it is |
+|---|---|
+| 1 | the type of file; a small picture for photos, videos, music and clips |
+| 2 | the star :icon-star: for favorites, a tap switches it |
+| 3 | the title; with the number for invoices and the like |
+| 4 | type and sender, file name, folder and date |
+| 5 | a piece of the text, your search word is marked |
+
+The gold frame shows what you opened last. An orange dot means: this mail has not been read yet.
+
+### Deleting
+
+**On a computer**, move the mouse to the top right of the entry. The box for [selecting](#fh-select) and the bin appear there:
+
+![The bin under the mouse](card-buttons 45%)
+
+After the bin :icon-trash: Fundus asks once more:
+
+![Question before deleting](delete 45%)
+
+**On a phone or tablet**, drag the entry to the left and tap the red bin :icon-trash::
+
+![Drag to the left to delete](phone-delete 32%)
+
+Deleted files are in Nextcloud’s bin and can be restored there. For a folder that is not empty, the question tells how many files are in it. What others share with you cannot be deleted here.
+
+### Selecting cards {#fh-select}
+
+Everything else works the same way on every device: select first, then tap in the bar at the bottom what should happen. That goes for one entry just as for many.
+
+**On a phone or tablet**, press long on a card. After that a short tap is enough to select more cards or to drop them again. **On a computer**, move the mouse to the upper right corner of the card and click the box with a tick. A long press works with the mouse, too:
+
+![Three entries selected](select 34%)
+
+| Button | What it does |
+|---|---|
+| **File away** | puts everything into a filing binder and a tab |
+| **Properties** | changes tags, type, sender and subject, more about this under [Properties](#fh-props) |
+| **Collect** | only with mails: makes a document of each one, more about this under [Collecting mails as documents](#fh-mail-clip) |
+| **Favorite** | adds everything to the favorites or takes it out again |
+| **Delete** | asks once for all of them, after that you have a few seconds for **Undo** |
+
+- **Many at once:** draw your finger or the mouse over the circles. The circle at the upper left selects the whole list, up to 2,000 entries. A dash in it means that only some are selected so far. With all of them selected it clears them again, and you can start over.
+- **Only what is in the list:** a card that leaves the current list, because you filed it or searched for something else, is no longer selected.
+- **With the keyboard on a computer:** hold ⌘ or Ctrl and click to select single cards, hold Shift to select everything up to the card you click.
+- **To end it:** only with **Done** at the left end of the bar. Until then the circles stay, even with no card selected.
+
+### More ways to do things
+
+- **Reload:** pull the list down at its start.
+- **Gather favorites:** tap **Favorites** in the filter. They then stand at the top, or the list shows only them.
+
+## Viewing and editing {#fh-view}
+
+### Photos and videos
+
+Photos and videos always fill the available space, small ones too; their proportions stay. A double tap or double click shows a small photo in its original size, the next one large again. Any other photo it zooms in and out. The arrows or a swipe take you to the next entry, through the whole list. The arrows fade away after a few seconds; a tap on the picture brings them back. The :icon-info: shows when and where the photo was taken and with which camera. “Map” opens the place.
+
+![A photo with its details](photo 65%)
+
+To enlarge, spread two fingers, also on a trackpad. Fundus plays videos directly.
+
+### PDFs
+
+If you searched before, the PDF opens right at the first match. The arrows next to the search field jump to the next one.
+
+![PDF at the match](pdf 65%)
+
+- **Larger and smaller:** spread two fingers, double-tap, or ⌘ or Ctrl with the mouse wheel.
+- **Copy text:** mark it with the mouse; on a phone or tablet, press long.
+- **Offline:** the app keeps recently opened PDFs on the device.
+
+### Notes and clips
+
+A tap on the pen :icon-edit: opens the note for writing. The pen turns into a tick :icon-check:, which saves and ends the editing. You write in [MiniMark](#fh-minimark). On a computer, ⌘S or Ctrl+S saves too.
+
+![Editing a note](note-edit 65%)
+
+If you forget to save, Fundus asks before anything gets lost.
+
+### Program code
+
+Fundus shows program files in color, in about 190 languages. In the filter you find them under **Code**.
+
+![Program code](code 65%)
+
+### Word, Excel and PowerPoint
+
+These files open in Nextcloud Office if it is set up on your server. Changes are saved there automatically.
+
+### Searching in the document
+
+The magnifier :icon-find: at the top searches only the open document. On a computer, ⌘F or Ctrl+F does the same.
+
+## The filing {#fh-filing}
+
+The filing sorts your documents by topic, like binders on a shelf. Nothing is moved: the files stay in their Nextcloud folders.
+
+> **No filing yet?** You create the binders once, quickest with Fundus’ proposals. A hint above the list of results takes you there; otherwise you find them in the personal settings under **Proposals**. How to do this is described under [Create your own filing binders](#fh-setup-filing). As long as there are none, the button **Filing ›** is missing.
+
+**Filing ›** above the list opens it. The number tells how many documents are in a binder:
+
+![The filing](filing 65%)
+
+Tap a binder to go into it. The search field now searches only in there:
+
+![In a filing binder](filing-in 65%)
+
+- **Back:** the arrow ← goes one level up. Hold it to go to the very top.
+- **Gold label on an entry:** it shows where the document is filed. A tap takes you there.
+- **Tabs:** larger binders are divided, for example “Vehicles” into tabs of its own.
+- **After changing a rule:** Fundus counts only the changed binder anew. This usually takes a moment. Until then there are dots instead of the numbers. Tabs and entries then appear by themselves.
+- **Inbox:** here is what Fundus could not place with certainty.
+
+### Filing a document yourself
+
+1. Open the document.
+2. At the top, tap the button with the label :icon-tag:. It also works from the list: press and hold the entry, on a computer right-click it.
+3. At **Filing binder**, choose a name or type a new one.
+4. Tap **File it**.
+
+Once you have filed a few similar documents by hand, Fundus proposes a rule. If you say yes, future documents go there by themselves.
+
+### Filing a whole folder
+
+Tap :icon-plus: and then **File a folder**. Choose the Nextcloud folder and the binder. With the tick at the bottom this also applies to everything added later.
+
+![Filing a folder](collect-folder 40%)
+
+## Properties and tags {#fh-props}
+
+The button with the label :icon-tag: above the open document shows what Fundus knows about it. In the list, [select the card](#fh-select) and tap **Properties** at the bottom.
+
+![Properties of an invoice](properties 42% right)
+
+“Automatic” means: Fundus found this out by itself. If something is wrong, just change it. Your entry then counts, even when Fundus reads the file again.
+
+- **Tags** are keywords of your own. The search finds them and puts such matches first.
+- **Type** and **sender** are recognised from the first page. If you enter the sender or subject yourself, the search finds those words too.
+- **Filing** shows where the document is filed. ⇄ moves it, × takes it out.
+- **Into the new place** moves it within the filing, **In addition** puts it in both places.
+
+Fundus does not change the file itself.
+
+### For several at once
+
+With several cards selected, the dialog holds for all of them together:
+
+![Properties of several entries](select-props 50%)
+
+- Where the entries differ it says **Different – stays as it is**. Only what you touch is changed.
+- A dashed **tag** belongs to some of them only; the number says to how many. A tap gives it to all, another tap takes it away from all.
+- A **folder** stands for all the files in it, in subfolders too. How many they are is shown at the top.
+- Nothing is written before you tap **Apply to 3**.
+
+## Collecting {#fh-collect}
+
+The round button :icon-plus: takes in new things. Choose the kind at the top, then the folder and, if you like, a few tags:
+
+| Kind | What it becomes |
+|---|---|
+| Note | a text of your own, with headings, lists and pictures |
+| Link | a web address; the text of the page is searched too |
+| Selection | a piece of text you copied from somewhere |
+| Simplified page | a web page with text and pictures, without menus and ads |
+| Complete page | the web page with everything, only without menus, footer and share buttons |
+| Document | files from your device, as they are or converted |
+| Photos | a clip with your pictures, with date and place |
+| File a folder | an existing folder goes into the filing |
+
+### Writing a note
+
+Choose **Note**, write, **Collect**. Without a title of your own, Fundus takes the beginning of the note.
+
+![A new note](collect-note 38%)
+
+### Saving a web page
+
+Choose **Simplified page** and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. If it disappears from the internet later, you still have it. A clip takes up to 200 pictures. At the end Fundus says how many are in it; what does not fit or could not be loaded stays a web address.
+
+![Collecting a web page](collect-page 38%)
+
+If you have to be signed in to the page, better use [Fundus+](#fh-plus). Or copy the article and paste it at **Paste content**.
+
+### Uploading documents
+
+Choose **Document**, then **Choose files …** You can name the right filing binder straight away.
+
+![Uploading documents](collect-document 38%)
+
+> **Quicker on a computer:** drag files, pictures, a link or marked text onto the Fundus window. The right kind is then already chosen.
+
+New things can be found after a few seconds.
+
+### MiniMark, the editor in Fundus {#fh-minimark}
+
+Fundus comes with **MiniMark** for writing. There is nothing to install. When collecting, it does these jobs:
+
+| Kind | What MiniMark does |
+|---|---|
+| Note | You write as in a word processor: headings, lists, checklists, tables, links and pictures. |
+| Document with **Convert into a clip** | Word, PDF and web page files become a text you can still change before you collect it. |
+| Photos | You can write something below the pictures right away. |
+
+Saved notes and clips open in MiniMark too, for reading and writing. They are ordinary Markdown files (`.md`) that many other programs can read.
+
+**MiniMark is there without Fundus too**, free and without signing in:
+
+- **In the browser:** open [minimark.jofabry.de](https://minimark.jofabry.de) and start writing. In Chrome and Edge you can install it as an app with the icon in the address bar; it then works without the internet too.
+- **As a program for Mac, Windows and Linux:** on the same page, click the gear, then **Downloads …** It opens notes with a double click.
+
+There MiniMark can do more than in Fundus, for example work with several tabs, translate and use an AI assistant.
+
+## Collecting web pages with Fundus+ {#fh-plus}
+
+With Fundus+ you save the page you are reading with one click. This also works with articles you have to sign in for. Set it up under gear :icon-gear: → puzzle piece :icon-puzzle::
+
+![Manage Fundus+](plus 48%)
+
+**On a computer**
+
+1. Drag the button **Fundus+** into the bookmarks bar.
+2. Open a web page and click the bookmark.
+3. Check folder and tags, **Collect**.
+
+**On iPhone and iPad**
+
+1. Under Manage “Fundus+”, load the shortcut and add it. It asks once for the address of your Nextcloud.
+2. In the iPhone settings under Apps → Shortcuts → Advanced, switch on **Allow Running Scripts** and **Allow Sharing Large Amounts of Data**.
+3. In Safari, tap **Share** and then **Fundus+**.
+
+**On Android** there is nothing to set up. Once Fundus is installed as an app, it is in the share menu of every app.
+
+## Music {#fh-music}
+
+Choose **Music & audio** in the filter. The list shows your albums by artist; the letters on the right jump ahead:
+
+![Albums by artist](music-artist 34%)
+
+With **Artist**, **Album** and **Title** in the filter you decide what the list is sorted and searched by. A tap on an album shows its tracks. The arrow at the top left leads back.
+
+![An album and the player](music-player 65%)
+
+The buttons below the cover:
+
+- **⏮ and ⏭** go to the previous and next track.
+- **The two 15s** jump 15 seconds back or ahead.
+- **The speaker** sets the volume. On iPhone and iPad it only mutes.
+- **The star** in the bottom row plays only your favorites. The star on the cover makes the track a favorite.
+- **The arrows on the right** switch between normal, repeat the list, repeat the track and shuffle.
+
+The music goes on while you search or read something else. A small bar then appears at the bottom. A tap on its cover opens the player again, the × ends the music. A tap on a free spot of the player shows the track in the list.
+
+![Music goes on](music-bar 65%)
+
+> **Covers missing?** Under Settings in Nextcloud → **Album covers from the internet**, Fundus can look for them if the administrator allows it. Your files stay unchanged.
+
+## Scanned PDFs {#fh-ocr}
+
+At first a scan is only a picture. Text recognition (OCR) reads it in the background; after that you also find it by its content. In the list it carries the label **OCR**.
+
+> **Needed for this:** Text recognition must be set up on the server. The administrator does this once, see [Set up text recognition and video stills](#fh-setup-ocr). Without it you find a scan only by its name.
+
+The button **OCR** at the top of the document lays the recognised text over the scan in red. So you see how well it was read:
+
+![The recognised text over the scan](ocr 65%)
+
+- **Which folders?** You decide, see [Choose folders for text recognition](#fh-setup-myocr).
+- **Your original** is not lost. It is in Nextcloud among the versions of the file.
+- **A red OCR** in the list means: it did not work, the file is unchanged. The reason appears when you point at it with the mouse.
+- **The latest scans** are found in the filter with **OCR** and the sorting **Recently recognised**.
+
+## E-mails {#fh-mail}
+
+Once your mailbox is set up, mails are in the list among your files. **E-mail** in the filter shows only them.
+
+> **No mailbox yet?** This is how you add it: [Add a mailbox](#fh-setup-mail). If the section is missing in your settings, the administrator first has to [allow](#fh-setup-allow) e-mail accounts.
+
+![Reading a mail](mail 65%)
+
+- **HTML and Text** switch between the designed and the plain view.
+- **Pictures from the internet** are only loaded when you want it. So the sender does not learn that you opened the mail.
+- **Attachments** open with a tap. Mails with attachments carry a paper clip in the list.
+- **The small arrow** next to the subject folds sender, recipients and date away.
+
+If you open a mail in Fundus, your mail program counts it as read too. Fundus fetches new mails every five minutes.
+
+### Collecting mails as documents {#fh-mail-clip}
+
+To keep a mail among your documents, select it in the list and tap **Collect** at the bottom. This works with several at once. With an open mail, **Collect mail** is in the share menu :icon-share:. Then you choose folder, filing binder and tags as for every clip.
+
+- **The mail** becomes a clip: sender, recipients and date at the top, below them the text with its pictures.
+- **The attachments** become files of their own in the same folder. The clip links to them. Fundus recognizes an invoice sent as a PDF like any other and files it, too.
+- **Pictures from the internet** are left out unless you tick the box for them.
+- **Your mailbox** stays as it is: the mail remains there.
+
+If you collected a mail in this folder before, Fundus asks whether to replace it.
+
+### Deleting and spam
+
+Drag to the **left** and tap the red bin :icon-trash: to delete a mail. Drag to the **right** and tap the orange shield :icon-spam: to move it to the spam folder:
+
+![Drag to the right for spam](phone-spam 32%)
+
+On a computer, buttons for this appear under the mouse. You switch both on once, under Settings in Nextcloud:
+
+- **Mails can be deleted in the Fundus list**
+- choose a **spam folder** for the account under **Change**
+
+Deleted mails are in the trash of your mailbox. Fundus never deletes them for good.
+
+## Private area {#fh-private}
+
+Not everyone who looks at your screen should see everything. Fundus shows files in the private area only after a password. Which folders are private is set under Settings in Nextcloud → **Private area**:
+
+![Choosing private folders](private-settings 60%)
+
+Separate several folders with **;**, for example `/Health; /Private`. The button in the field adds another folder.
+
+Fundus shows what lies in a private folder only in the filing binder **Private**. It stands in the filing while the private area is unlocked. Each private folder is a tab in it, with a further tab for each subfolder. In the ordinary list, the search and other binders the files do not appear. To search them, open **Private** and type the term there.
+
+You make a single file private in its **Properties**. It stays where it is and can only be seen while the private area is unlocked.
+
+**This is how you see them again:** tap **Private** with the lock :icon-lock: in the filter:
+
+![“Private” in the filter](private-filter 38%)
+
+Enter your password and tap **Unlock**:
+
+![Unlocking the private area](private-ask 28%)
+
+Fundus now opens the filing binder **Private**. Above the list it says “Private” too, and its × locks the area again at once. Otherwise the area locks itself when you have not used Fundus for a while. Either way, everything private disappears from the list and the viewer at once.
+
+![The private area is open](private-open 42%)
+
+> **Important:** The private area only applies in Fundus. In Nextcloud’s Files app the files can still be seen.
+
+> **Forgotten the password?** In the same settings, tap **Password forgotten …** With your Nextcloud password you set a new one.
+
+## Sharing and printing {#fh-share}
+
+The button :icon-share: shows what you can do with a document.
+
+![Sharing](share 46% right)
+
+- **The file:** send it or save it on the device.
+- **Print:** on a computer the print dialog opens at once. On iPhone and iPad the share sheet opens; choose “Print” there.
+- **Open in Nextcloud** shows the file in the Files app.
+- **Send a link:** “Public” can be opened by anyone without signing in, “Internal” only by those who sign in to your Nextcloud.
+
+For a public link, Fundus asks how long it should be valid: 1, 2, 7 or 30 days, or without limit (∞). When the time is up, it no longer opens.
+
+## Settings {#fh-settings}
+
+The gear :icon-gear: at the top left opens the settings of the app:
+
+![Settings of the app](settings 34%)
+
+| Entry | What for |
+|---|---|
+| Open Fundus in Nextcloud | to the Fundus page in Nextcloud. There it reads **Open or install Fundus in the browser** |
+| Settings in Nextcloud | filing binders, text recognition, e-mail accounts, private area, place names, album covers, the files Fundus reads |
+| :icon-puzzle: | set up Fundus+ |
+| :icon-help: | this help; search it with the magnifier :icon-find:, print it with :icon-share: |
+| :icon-logout: | sign out (on the Fundus page in Nextcloud, sign out with your profile picture) |
+| Language | automatic, German or English |
+| Appearance | like the device, always light or always dark |
+| Theme | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the theme of your device, on Linux “Fundus”. The Fundus+ window takes over appearance and theme, in another browser too |
+| Zoom (iPhone and iPad only) | everything larger or smaller |
+| List position | left or right of the document |
+
+The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It always wears the theme “Nextcloud” in the colours of your Nextcloud. It remembers light or dark apart from the app.
+
+**Files Fundus reads** is at the very bottom of **Settings in Nextcloud**:
+
+- **Re-read files** brings the search up to date. You only need it when something is missing.
+- **Do not read these files** sets what Fundus should leave out, one pattern per line.
+
+## Keys on a computer {#fh-keys}
+
+| Key | Effect |
+|---|---|
+| ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
+| Enter | open the marked entry |
+| Esc | back to the list; a hidden list comes back |
+| ← → | previous and next entry of the list; in the music player previous and next title |
+| Space | play and pause music or video, in a document one page on |
+| ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |
+| ⌘S or Ctrl+S | save the note |
+| ⌘P or Ctrl+P | print |
+
+## If something doesn’t work {#fh-good}
+
+**A file is not found.**
+First look above the list: does it say “without E-mail”, “without OCR” or another filter? A × removes it. New files also need a few minutes until Fundus has read them.
+
+**A scan is found only by its name.**
+Text recognition has not read it yet, its folder is left out, or it is [not set up](#fh-setup-ocr) on the server. The progress above the list shows whether scans are still waiting.
+
+**A private document is missing.**
+The private area is locked. Tap **Private** in the filter.
+
+**A document is missing in the filing.**
+Look in the **inbox** and file it from there.
+
+**“Collecting failed – is an ad blocker on?”**
+Switch the ad blocker off for the address of your Nextcloud and try again.
+
+**A web page stays empty in Fundus.**
+Some pages cannot be shown inside others. Choose **Open in the browser** in the share menu.
+
+**At the top it says “The server’s temporary storage is almost full”.**
+Please tell your administrator. Mails and text recognition go on by themselves as soon as there is room again.
+
+**A switch is grey.**
+“Switched off by the administrator” means: only they can release it.

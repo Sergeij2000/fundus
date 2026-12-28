@@ -1,0 +1,45 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Fundus version
+      description: Account menu of the app, or Administration settings → Fundus
+      placeholder: "e.g. 1.1.1.112"
+    validations:
+      required: true
+  - type: input
+    id: nextcloud
+    attributes:
+      label: Nextcloud
+      description: Version and kind of installation (snap, Docker, regular)
+      placeholder: "e.g. 35.0.3, snap"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "e.g. iPhone, Safari – Mac, Chrome"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What did you do?
+      placeholder: "1. …\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Lines with "fundus" from nextcloud.log (please remove private data)
+      render: text

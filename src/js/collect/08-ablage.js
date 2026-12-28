@@ -1,0 +1,738 @@
+//@@ collect.js – the browsing view of the filing, shared by the app and the Fundus page (1.2.7.12)
+/*
+ * Browsing the filing like a Leitz binder (1.2.7.12, Jo): the line above the list ("2.000+ entries · newest
+ * first") gets a small "Filing ›" in front; a tap shows the binders and the inbox as cards above the list.
+ * Inside a binder the line becomes the way there ("Filing › Vehicles › B-XY123", each part a step back) with a
+ * "←" in front: a tap one step up, a long press to the top of the filing, at the top back to the ordinary list.
+ * The list shows what lies in the node itself (in none of its tabs); something searched is searched in the node
+ * with all its tabs. The filter chips stay the filter's own (Jo: no mixing).
+ *   FundusAblage({ tr, get(url) → Promise(json), box, list, onChange(), relabel(), redrawLine(), searching() }) → controller:
+ *     active(), atTop(), params(q) → { binder, loose } for /api/search, line(countEl, totalText) → the line,
+ *     openId(id), go(places, anchorEl), placeholder(text), refresh()
+ */
+(function () {
+	'use strict';
+
+	const ICON = {
+		folders: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 21h12a2 2 0 0 0 2-2v-8"/></svg>',
+		folder: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+		lock: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+		tab: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
+		inbox: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/></svg>',
+		back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+	};
+	const INBOX = 'inbox';   // the inbox as a step of the way
+	const PRIVATE = -2147483648;   // the binder "Private"; its tabs lie below (PrivateBinder.php)
+
+	window.FundusAblage = function (o) {
+		const tr = o.tr;
+		const box = o.box;
+		let way = null;      // null: the ordinary list; []: the top of the filing; else [{id, name}] down to the node
+		let view = null;     // the answer of /api/binders/browse for where we are
+		let seq = 0;
+		let longAt = 0;      // when "←" was held last
+		let stale = false;
+		/*
+		 * A place not seen before (1.3.2.3): its documents wait until its tabs are known – else they were pushed down by
+		 * the whole height of the tabs a moment later; at most 2.5 s.
+		 */
+		let ready = Promise.resolve();
+		let isReady = () => {};
+		let prefetched = false;   // the list's count is of the place before (its answer not there yet)
+		// what each node looked like last (1.2.7.13, Jo: it has to appear at once): shown at once, then brought up to date
+		const memo = new Map();
+		const MEMO_KEY = 'fundus-ablage-top';
+		try {
+			const top = JSON.parse(localStorage.getItem(MEMO_KEY) || 'null');
+			if (top && Array.isArray(top.kids)) {
+				memo.set(0, top);
+			}
+		} catch (e) {
+			// no storage: the first look waits for the server
+		}
+		// whether the user has filing binders at all (1.2.7.38, Jo): without any, "Filing ›" is not shown – it would only
+		// lead to the inbox; null: not known yet (first visit), shown until the server says
+		const hasBinders = () => {
+			const top = memo.get(0);
+			return top ? (top.kids || []).length > 0 : null;
+		};
+		const keep = (id, r) => {
+			const before = id === 0 ? hasBinders() : null;
+			memo.set(id, r);
+			if (id === 0 && hasBinders() !== before && o.redrawLine) {
+				setTimeout(() => o.redrawLine(), 0);
+			}
+			if (id === 0) {
+				try {
+					// "Private" is kept nowhere in the browser (PrivateBinder, rule 6)
+					localStorage.setItem(MEMO_KEY, JSON.stringify(Object.assign({}, r, { kids: (r.kids || []).filter((k) => !k.priv) })));
+				} catch (e) {
+					// full or not allowed: only for this visit
+				}
+			}
+		};
+		/** The nodes below, fetched quietly so a tap on them shows at once (the server keeps its counts). */
+		let warmQ = [];
+		let warming = false;
+		const warm = (ids) => {
+			warmQ = ids.filter((id) => !memo.has(id)).slice(0, 40);
+			if (warming) {
+				return;
+			}
+			warming = true;
+			const next = () => {
+				const id = warmQ.shift();
+				if (id === undefined) {
+					warming = false;
+					return;
+				}
+				o.get('/api/binders/browse?id=' + id).then((r) => r.pending || keep(id, r)).catch(() => {}).then(() => setTimeout(next, 30));
+			};
+			setTimeout(next, 300);
+		};
+		const el = (tag, cls, text) => {
+			const n = document.createElement(tag);
+			if (cls) {
+				n.className = cls;
+			}
+			if (text !== undefined) {
+				n.textContent = text;
+			}
+			return n;
+		};
+		const here = () => (way && way.length ? way[way.length - 1] : null);
+
+		/*
+		 * Where the list stood, per place (1.2.7.51, Jo: back from a binder or tab the list as it was – like back from a
+		 * document): kept when leaving a place, set again when coming back up to it, once the list is there.
+		 */
+		const ys = new Map();
+		let restoreY = null;
+		/*
+		 * The list itself is kept as well (1.3.2.1, Jo: back in the binder its tabs stood at the top for a moment, then
+		 * jumped to where they were – the place was only set once the list had come from the server). Back up it is there
+		 * at once, at its place, as when going back from an album; what changed meanwhile is brought up to date quietly.
+		 */
+		const lists = new Map();
+		let holdY = null;    // to stay there while the cards are drawn anew; the reader's own scrolling ends it
+		let holdT = 0;
+		const hold = (y) => {
+			holdY = y;
+			clearTimeout(holdT);
+			holdT = setTimeout(() => {
+				holdY = null;
+			}, 3000);
+			settle();
+		};
+		/*
+		 * Scrolled by hand since the place was opened (1.3.2.9, Jo: right after opening the filing the list jumped back to
+		 * its top): its list, coming a moment later, then does not start from the top.
+		 */
+		let read = false;
+		/** Nothing of its own follows the cards here (the top; a binder with tabs only): the list left behind goes at once. */
+		const bare = () => !!view && way !== null && !(o.searching && o.searching()) && (!way.length || (here().id !== INBOX && view.loose === 0));
+		const settle = () => {
+			if (holdY !== null && Math.abs(o.scrollY() - holdY) > 1) {
+				o.scrollTo(holdY);
+			}
+		};
+		['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => {
+			holdY = null;
+			read = true;
+		}, { capture: true, passive: true }));
+		const placeKey = (w) => (w === null ? 'list' : w.length ? String(w[w.length - 1].id) : 'top');
+		/*
+		 * The binder or tab opened last (1.2.7.52, Jo: marked with the gold frame like the document opened last in the
+		 * list – one door): the one gone into, or back up the one come from; kept for the next visit.
+		 */
+		const LAST_KEY = 'fundus-ablage-last';
+		let lastNode = '';
+		try {
+			lastNode = localStorage.getItem(LAST_KEY) || '';
+		} catch (e) {
+			lastNode = '';
+		}
+		const markLast = (id) => {
+			lastNode = String(id);
+			try {
+				localStorage.setItem(LAST_KEY, lastNode);
+			} catch (e) {
+				// only for this visit
+			}
+		};
+		/** Where we are changed: its tabs from the server, then the host searches anew. */
+		async function go(next) {
+			if (o.scrollY) {
+				holdY = null;
+				if (!o.list || !o.list.classList.contains('fx-abl-wait')) {   // (left before its own list was there: what was kept of it before stays)
+					ys.set(placeKey(way), o.scrollY());
+					lists.delete(placeKey(way));
+					const sn = o.keepList ? o.keepList() : null;
+					if (sn) {
+						lists.set(placeKey(way), sn);
+						if (lists.size > 8) {
+							lists.delete(lists.keys().next().value);
+						}
+					}
+				}
+				// back up (to a place on the way there, the top or the ordinary list): to where it stood
+				const up = next === null || (way !== null && next.length < way.length && next.every((x, i) => way[i] && String(way[i].id) === String(x.id)));
+				restoreY = up && ys.has(placeKey(next)) ? ys.get(placeKey(next)) : null;
+			}
+			if (next !== null && next.length && (way === null || next.length > way.length)) {
+				markLast(next[next.length - 1].id);   // gone into
+			} else if (way !== null && next !== null && way.length > next.length) {
+				markLast(way[next.length].id);   // back up: the one come from, on the place shown now
+			}
+			way = next;
+			const mine = ++seq;
+			clearTimeout(againT);
+			broke = 0;
+			listOld = false;
+			read = false;
+			const h = here();
+			const id = h ? h.id : 0;
+			view = way === null ? null : (h && h.id === INBOX ? { path: [], kids: [], count: 0, loose: 0, inbox: null } : memo.get(id) || null);
+			stale = way !== null;
+			isReady();
+			if (way !== null && !view) {
+				ready = new Promise((res) => {
+					isReady = res;
+					setTimeout(res, 2500);
+				});
+			}
+			const kept = restoreY !== null ? lists.get(placeKey(next)) : null;
+			draw();
+			if (kept && o.putList && o.putList(kept)) {
+				const y = restoreY;
+				restoreY = null;
+				stale = false;
+				if (o.list) {
+					o.list.classList.remove('fx-abl-wait', 'fx-abl-bare');
+				}
+				if (o.redrawLine) {
+					o.redrawLine();
+				}
+				if (o.relabel) {
+					o.relabel();
+				}
+				hold(y);
+				o.onChange(true);
+			} else {
+				leave();
+			}
+			if (way === null || (h && h.id === INBOX)) {
+				return;
+			}
+			await names(id, h, mine);
+		}
+		/** Another place whose list must first come from the server. */
+		function leave() {
+			if (o.list) {
+				o.list.classList.toggle('fx-abl-bare', bare());
+				o.list.classList.add('fx-abl-wait');   // the list of the place before: dimmed, a spinner, until the new one is there
+			}
+			if (o.redrawLine) {
+				o.redrawLine();   // "←" and the way at once – the count follows with the list
+			}
+			o.onChange(false);
+			if (restoreY !== null) {
+				o.scrollTo(restoreY);   // as far as the cards reach, before anything is seen at the top; the rest with the list
+			}
+		}
+		/*
+		 * THE FILING STILL BEING WORKED OUT (1.3.5.5, Jo: a new one stood there with 0 entries and without tabs, and
+		 * nothing ever changed that). After a change of the rules the server counts everything anew, on a large stock for a
+		 * minute or more; what it answers meanwhile is from before the change. It says so now ("pending" with the tabs,
+		 * "filingPending" with the list, js/app/03-search.js), and the place we are in is asked for again until it is there –
+		 * tabs and list both. Also when the answer broke off: the names stood there with "…" for good.
+		 * Every way to a place ends here (names(), pending()); nobody else asks again.
+		 * Test: tests/ui/ablage_pending.js.
+		 */
+		let againT = 0;
+		let listOld = false;   // the list too came from before the change: asked for anew with the tabs
+		let broke = 0;         // answers broken off in a row: asked again ever later, in the end not any more
+		function again(id, h, mine, failed) {
+			clearTimeout(againT);
+			broke = failed ? broke + 1 : 0;
+			if (broke > 7) {
+				return;
+			}
+			againT = setTimeout(() => {
+				if (mine !== seq || way === null) {
+					return;
+				}
+				if (document.hidden) {
+					again(id, h, mine);   // not while nobody looks
+					return;
+				}
+				names(id, h, mine);
+			}, failed ? Math.min(60000, 1500 * 2 ** broke) : 3000);
+		}
+		/** The tabs of the place from the server: names and numbers as they are now. */
+		async function names(id, h, mine) {
+			try {
+				if (!view) {
+					// nothing seen here yet: the names first (no counting), the numbers right after
+					o.get('/api/binders/browse?quick=1&id=' + id).then((q) => {
+						if (mine === seq && !view) {
+							view = q;
+							draw();
+							settle();
+						}
+					}).catch(() => {});
+				}
+				const r = await o.get('/api/binders/browse?id=' + id);
+				if (!r.pending) {
+					keep(id, r);   // never the unfinished one: it would be shown first at every visit
+				}
+				if (mine !== seq) {
+					return;
+				}
+				if (r.pending) {
+					listOld = true;
+					view = r;
+					draw();
+					settle();
+					again(id, h, mine);
+					return;
+				}
+				view = r;
+				if (h && Array.isArray(r.path) && r.path.length) {
+					way = r.path.map((p) => ({ id: p.id, name: p.name }));   // the names as they are now
+				}
+				draw();
+				if (o.redrawLine) {
+					o.redrawLine();
+				}
+				settle();
+				warm((r.kids || []).map((k) => k.id));
+				if (o.relabel) {
+					o.relabel();   // the search field's hint with the real name
+				}
+				if (listOld) {
+					listOld = false;
+					o.onChange(true);   // where it stands: only brought up to date
+				}
+			} catch (e) {
+				if (mine === seq && !view) {
+					view = { path: [], kids: [], count: 0, loose: 0, inbox: null, error: true };
+					draw();
+				}
+				if (mine === seq) {
+					again(id, h, mine, true);
+				}
+			}
+		}
+
+		/** The cards above the list: the inbox and the binders at the top, a node's tabs inside it. */
+		function draw() {
+			box.textContent = '';
+			box.hidden = way === null || (o.searching && o.searching());
+			if (way === null || !view) {
+				return;
+			}
+			isReady();
+			if (o.list && o.list.classList.contains('fx-abl-wait')) {
+				o.list.classList.toggle('fx-abl-bare', bare());   // known a moment later
+			}
+			const list = el('ul', 'fx-abl-nodes');
+			const card = (icon, name, n, onTap, cls, id) => {
+				const li = el('li');
+				const b = el('button', 'fx-abl-node' + (cls ? ' ' + cls : '') + (id !== undefined && String(id) === lastNode ? ' fx-abl-last' : ''));
+				b.type = 'button';
+				const ic = el('span', 'fx-abl-ic');
+				ic.innerHTML = ICON[icon];
+				const nm = el('span', 'fx-abl-name', name);
+				const cnt = el('span', 'fx-abl-count', n === null || n === undefined || n < 0 ? '…' : Number(n).toLocaleString());
+				b.append(ic, nm, cnt);
+				b.addEventListener('click', onTap);
+				li.appendChild(b);
+				list.appendChild(li);
+			};
+			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
+				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
+			}
+			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }])), '', k.id));
+			if (list.children.length) {
+				box.appendChild(list);
+			} else if (!way.length) {
+				box.appendChild(el('p', 'fx-abl-note', tr('No filing binders yet – set them up in the personal settings of Fundus.')));
+			}
+			if (view.pending) {
+				box.appendChild(el('p', 'fx-abl-note', tr('Counting the documents – this may take a while …')));
+			}
+			if (way.length && here().id !== INBOX && (view.kids || []).length) {
+				// what follows: the documents of the node itself
+				box.appendChild(el('p', 'fx-abl-sec', view.loose === null || view.loose === undefined ? tr('Only in “{name}”', { name: here().name })
+					: tr('Only in “{name}” · {n}', { name: here().name, n: Number(view.loose).toLocaleString() })));
+			}
+		}
+
+		const ctl = {
+			/** Resolves when the cards of this place are there: the host draws its list then. */
+			ready: () => ready,
+			/** The reader has scrolled in this place already: its list does not begin at the top any more. */
+			read: () => way !== null && read,
+			active: () => way !== null,
+			atTop: () => way !== null && way.length === 0,
+			/** The search's extra parameters: the node, and "only what lies in it itself" when nothing is searched. */
+			params(q) {
+				if (way === null) {
+					return {};
+				}
+				const h = here();
+				if (!h) {
+					return q ? {} : { binder: '#0' };   // the top: no documents of its own; searched: everywhere
+				}
+				if (h.id === INBOX) {
+					return { binder: 'eingang' };
+				}
+				return q ? { binder: '#' + h.id } : { binder: '#' + h.id, loose: '1' };
+			},
+			placeholder(text) {
+				const h = here();
+				return h ? tr('Search in “{name}” …', { name: h.name }) : text;
+			},
+			/** The line above the list: "Filing ›" in front of the count, or "←" and the way. */
+			line(countEl, total) {
+				const wrap = el('span', 'fx-abl-line');
+				if (way === null && hasBinders() === false) {
+					countEl.classList.add('fx-abl-counttext');
+					wrap.classList.add('fx-abl-none');
+					wrap.append(countEl);
+					return wrap;
+				}
+				if (way === null) {
+					const tag = el('button', 'fx-abl-tag');
+					tag.type = 'button';
+					tag.innerHTML = ICON.folders;
+					tag.appendChild(el('span', '', tr('Filing') + ' ›'));
+					tag.title = tr('Browse the filing binders');
+					tag.addEventListener('click', (e) => {
+						e.stopPropagation();
+						go([]);
+					});
+					countEl.classList.add('fx-abl-counttext');
+					wrap.append(tag, countEl);
+					return wrap;
+				}
+				const back = el('button', 'fx-abl-back');
+				back.type = 'button';
+				back.innerHTML = ICON.back;
+				back.title = tr('Back one step – long press: to the top of the filing');
+				back.setAttribute('aria-label', back.title);
+				if (window.FundusLongPress) {
+					window.FundusLongPress(back, () => {
+						longAt = Date.now();
+						go(way.length ? [] : null);
+					});   // before the tap (its click guard first)
+				}
+				back.addEventListener('click', () => {
+					// the line is drawn anew after a long press: the finger let go over the new "←" – not a tap
+					if (Date.now() - longAt < 900) {
+						return;
+					}
+					go(way.length ? way.slice(0, -1) : null);
+				});
+				const crumb = el('span', 'fx-abl-crumb');
+				const step = (label, next, last) => {
+					const b = el('button', 'fx-abl-step' + (last ? ' fx-abl-here' : ''), label);
+					b.type = 'button';
+					b.addEventListener('click', () => {
+						if (!last) {
+							go(next);
+						}
+					});
+					return b;
+				};
+				// every step with the separator in front of it, so the front ones can be dropped as a whole
+				const parts = [{ way: [], node: step(tr('Filing'), [], !way.length) }];
+				way.forEach((w, i) => parts.push({ way: way.slice(0, i + 1), node: step(w.name, way.slice(0, i + 1), i === way.length - 1) }));
+				parts.forEach((pt, i) => {
+					if (i) {
+						crumb.appendChild(el('span', 'fx-abl-sep', '›'));
+					}
+					crumb.appendChild(pt.node);
+				});
+				if (way.length && total && !stale) {
+					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
+				}
+				// a long press anywhere on the way leads to the top of the filing, as on "←" (1.2.7.59, Jo)
+				crumb.title = tr('Long press: to the top of the filing');
+				if (window.FundusLongPress) {
+					window.FundusLongPress(crumb, () => {
+						longAt = Date.now();
+						go([]);
+					});
+				}
+				// the finger let go after a long press: no tap on a step or the "…"
+				crumb.addEventListener('click', (e) => {
+					if (Date.now() - longAt < 900) {
+						e.stopPropagation();
+						e.preventDefault();
+					}
+				}, true);
+				wrap.append(back, crumb);
+				// too long: the front steps give way to one "…" (a tap goes there), the last one is cut at its end
+				const fit = () => {
+					if (!crumb.isConnected) {
+						window.removeEventListener('resize', fit);
+						return;
+					}
+					let dots = crumb.querySelector('.fx-abl-dots');
+					while (crumb.scrollWidth > crumb.clientWidth + 1 && parts.length > 1) {
+						const gone = parts.shift();
+						const sep = gone.node.nextSibling;
+						gone.node.remove();
+						if (sep && sep.classList.contains('fx-abl-sep')) {
+							sep.remove();
+						}
+						if (dots) {
+							dots.nextSibling.remove();   // its separator
+							dots.remove();
+						}
+						dots = step('…', gone.way, false);
+						dots.classList.add('fx-abl-dots');
+						dots.title = [tr('Filing')].concat(gone.way.map((w) => w.name)).join(' › ');
+						crumb.insertBefore(el('span', 'fx-abl-sep', '›'), crumb.firstChild);
+						crumb.insertBefore(dots, crumb.firstChild);
+					}
+				};
+				requestAnimationFrame(fit);
+				window.addEventListener('resize', fit);
+				return wrap;
+			},
+			/** A card's place: open that node; several: a small choice first. */
+			/**
+			 * Whether one of these places is where one stands in the filing (1.2.7.59, Jo: there a tap on the card's
+			 * gold label opened the place again instead of the document).
+			 */
+			isHere(places) {
+				const h = here();
+				return !!(h && h.id !== INBOX && (places || []).some((p) => String(p.id) === String(h.id)));
+			},
+			go(places, anchor) {
+				if (!places || !places.length) {
+					return;
+				}
+				if (places.length === 1) {
+					ctl.openId(places[0].id, places[0].path);
+					return;
+				}
+				const old = document.querySelector('.fx-abl-pick');
+				if (old) {
+					old.remove();
+				}
+				const menu = el('div', 'fx-abl-pick');
+				menu.setAttribute('role', 'menu');
+				places.forEach((p) => {
+					const b = el('button', '', p.path);
+					b.type = 'button';
+					b.setAttribute('role', 'menuitem');
+					b.addEventListener('click', (e) => {
+						e.stopPropagation();
+						menu.remove();
+						ctl.openId(p.id, p.path);
+					});
+					menu.appendChild(b);
+				});
+				document.body.appendChild(menu);
+				const r = anchor.getBoundingClientRect();
+				menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+				menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+				const away = (e) => {
+					if (!menu.contains(e.target)) {
+						menu.remove();
+						document.removeEventListener('pointerdown', away, true);
+					}
+				};
+				setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+			},
+			/**
+			 * Where one stands, for "+" (1.2.7.58): null outside the filing; else { id } – the binder or tab to file into
+			 * (an automatic tab stands for the one above it that is one's own), 0 at the top or in the inbox.
+			 */
+			filingTarget() {
+				if (way === null) {
+					return null;
+				}
+				const own = way.filter((x) => typeof x.id === 'number' && x.id > 0);
+				return { id: own.length ? own[own.length - 1].id : 0 };
+			},
+			/** Open a node by its number: its way comes from the server. */
+			openId(id, path) {
+				go([{ id, name: path ? String(path).split(' › ').pop() : '…' }]);
+			},
+			/**
+			 * The private area was unlocked (1.3.5.11): the binder "Private" comes.
+			 */
+			privacy() {
+				[...memo.keys()].forEach((k) => k <= PRIVATE && memo.delete(k));
+				if (way !== null && !way.length) {
+					names(0, null, seq);   // at the top: its card comes
+				} else if (way === null) {
+					look();   // whether there is a filing at all: "Filing ›" in the line
+				}
+			},
+			/**
+			 * It is being locked (1.3.5.12; NOTHING PRIVATE STAYS IN SIGHT in js/app/14-dialogs.js): the binder "Private" goes at once,
+			 * without asking the server; nothing that was kept of it may be seen again. Who stands in it is led out, to the
+			 * ordinary list. True: led out – the list has to be asked for anew, once the server has locked.
+			 */
+			shut() {
+				[...memo.keys()].forEach((k) => k <= PRIVATE && memo.delete(k));
+				const bare0 = (r) => (r && r.kids ? Object.assign({}, r, { kids: r.kids.filter((k) => !k.priv) }) : r);
+				if (memo.get(0)) {
+					memo.set(0, bare0(memo.get(0)));
+				}
+				lists.clear();
+				ys.clear();
+				if (Number(lastNode) <= PRIVATE) {
+					markLast('');
+				}
+				clearTimeout(againT);
+				seq++;   // tabs on their way are not wanted any more
+				asked++;
+				isReady();
+				if (way && way.length && way[0].id <= PRIVATE) {
+					way = null;
+					view = null;
+					stale = false;
+					restoreY = null;
+					draw();
+					if (o.list) {
+						o.list.classList.remove('fx-abl-wait', 'fx-abl-bare');
+					}
+					if (o.relabel) {
+						o.relabel();   // the search field no longer names it
+					}
+					return true;
+				}
+				if (way !== null) {
+					view = bare0(view);
+					draw();
+				}
+				return false;
+			},
+			/** Locked on the server: what the filing holds now (the card "Private" is gone, perhaps the whole filing). */
+			shutDone() {
+				const h = here();
+				if (way === null) {
+					look();
+				} else if (!h || h.id !== INBOX) {
+					names(h ? h.id : 0, h, seq);
+				}
+			},
+			refresh() {
+				if (way !== null) {
+					go(way);
+				}
+			},
+			redraw: draw,
+			/** The list's answer for where we are is there: its count may show again. */
+			/** The list just come is from before the last change of the filing: asked for again with the tabs (1.3.5.5). */
+			pending() {
+				const h = here();
+				if (way === null) {
+					return;
+				}
+				listOld = true;
+				if (h && h.id === INBOX) {   // no tabs of its own: the list alone
+					clearTimeout(againT);
+					const mine = seq;
+					againT = setTimeout(() => mine === seq && o.onChange(true), 3000);
+					return;
+				}
+				again(h ? h.id : 0, h, seq);
+			},
+			landed() {
+				stale = false;
+				if (o.list) {
+					o.list.classList.remove('fx-abl-wait', 'fx-abl-bare');
+				}
+				if (restoreY !== null && o.scrollTo) {
+					const y = restoreY;
+					restoreY = null;
+					// the list and the cards drawn first; the rows may still come in – tried again a few times until it fits
+					let tries = 0;
+					const at = seq;   // given up when the user goes elsewhere meanwhile
+					const put = () => {
+						if (at !== seq) {
+							return;
+						}
+						o.scrollTo(y);
+						if (Math.abs(o.scrollY() - y) > 4 && ++tries < 15) {
+							setTimeout(put, 100);
+						}
+					};
+					requestAnimationFrame(put);
+				}
+			},
+			/** Fetched quietly once the list is there: a tap on "Filing ›" shows at once. */
+			prefetch() {
+				if (!prefetched) {
+					prefetched = true;
+					// soon when it is not known yet whether there are binders at all (the line waits for it)
+					setTimeout(look, hasBinders() === null ? 50 : 1500);
+				}
+			},
+		};
+		/*
+		 * The filing changed elsewhere (1.3.1.3): what was kept of it is out of date. Whether there are binders at all
+		 * is asked first without counting – right after the first ones were made the numbers can take a while.
+		 */
+		let asked = 0;
+		const look = async (names) => {
+			const mine = ++asked;
+			try {
+				if (names === true) {
+					const q = await o.get('/api/binders/browse?quick=1&id=0');
+					if (mine !== asked) {
+						return;
+					}
+					if (((q.kids || []).length > 0) !== hasBinders()) {
+						keep(0, q);
+					}
+				}
+				const r = await o.get('/api/binders/browse?id=0');
+				if (mine !== asked) {
+					return;
+				}
+				if (r.pending) {   // still being worked out: the names are known, the numbers in a while (1.3.5.5)
+					clearTimeout(soon);
+					soon = setTimeout(() => look(), 5000);
+					return;
+				}
+				keep(0, r);
+				if (way !== null && hasBinders() === false) {
+					go(null);   // standing in a filing that is gone: back to the ordinary list
+				}
+				warm((r.kids || []).map((k) => k.id));
+			} catch (e) {
+				// no connection: as it was
+			}
+		};
+		let soon = 0;
+		const anew = () => {
+			clearTimeout(soon);
+			soon = setTimeout(() => {
+				[...memo.keys()].forEach((id) => id !== 0 && memo.delete(id));
+				look(true);
+			}, 300);
+		};
+		if (window.FundusFiling) {
+			window.FundusFiling.onChange(anew);
+		}
+		// back after a while: it may have been changed on another device
+		let left = 0;
+		document.addEventListener('visibilitychange', () => {
+			if (document.hidden) {
+				left = Date.now();
+			} else if (left && Date.now() - left > 60000) {
+				anew();
+			}
+		});
+		return ctl;
+	};
+}());

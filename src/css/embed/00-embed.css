@@ -1,0 +1,9 @@
+/*@@ embed.css – whole of css/embed.css */
+/*
+ * What looks different when the app stands inside Nextcloud (1.3.3.18) – put into the app's page by EmbedResponse,
+ * nowhere else. Keep it as small as it is: the app is the model and stays as it is.
+ *
+ * Signing out: Nextcloud's own menu does it, right above. The app's button would sign out only the frame's page and
+ * leave Nextcloud around it standing as if nothing had happened.
+ */
+#fa-logout { display: none !important; }

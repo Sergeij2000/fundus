@@ -1,0 +1,80 @@
+/*@@ app.css – selecting several cards (1.3.5.13; rules: js/app/15-select.js) */
+.fa-pickbar[hidden] { display: none; }
+body.fa-split.fa-split-max .fa-pickbar { visibility: hidden; }
+body.fa-signin .fa-pickbar, body.fa-picking .fa-fab { display: none; }
+
+.fa-pickbar { position: fixed; left: calc(env(safe-area-inset-left, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); bottom: calc(var(--fa-bottom) + 14px); z-index: 6;
+	display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; max-width: 520px; margin: 0 auto; padding: 6px; border: 1px solid var(--fa-line); border-radius: 16px;
+	background: var(--fa-card); box-shadow: 0 6px 24px rgba(0, 0, 0, .22); transform-origin: 50% 100%; animation: fa-pick-in .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes fa-pick-in { from { opacity: 0; transform: scale(.7); } }
+body.fa-mini-on .fa-pickbar { bottom: calc(var(--fa-bottom) + 14px + 66px); }
+body.fa-split .fa-pickbar { right: calc(100% - var(--fa-list, 40vw) + 12px); }
+body.fa-split.fa-split-right .fa-pickbar { left: calc(100% - var(--fa-list, 40vw) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); }
+.fa-pickbar button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 4px; border: 0; border-radius: 11px; background: none; color: var(--fa-ink);
+	font: inherit; font-size: 13px; }
+/* mails: five buttons, each as wide as its word */
+.fa-pickbar.fa-pick-five { grid-auto-columns: auto; justify-content: space-between; }
+.fa-pickbar.fa-pick-five button { padding: 6px 5px; font-size: 12.5px; }
+/* by the bar's own width: beside a document the list can be narrower than a phone */
+.fa-pickbar { container-type: inline-size; }
+@container (max-width: 440px) {
+	.fa-pickbar.fa-pick-five button { padding: 6px 2px; font-size: 11px; }
+	.fa-pickbar.fa-pick-five .fa-pickdone { padding: 6px 7px; }
+}
+@container (max-width: 330px) {   /* the signs alone; the words stay for screen readers */
+	.fa-pickbar button { min-width: 0; justify-content: center; }
+	.fa-pickbar .fa-pickdone { min-width: 40px; }
+	.fa-pickbar button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* "Done": filled, as every main button (rule 12) */
+.fa-pickbar .fa-pickdone { margin-right: 4px; background: var(--fa-gold-dark); color: var(--fa-on-accent); }
+.fa-pickbar .fa-pickdone svg { stroke-width: 2.6; }
+.fa-pickbar button[hidden] { display: none; }
+.fa-pickbar .fa-pick-del { color: var(--fa-err-ink, #b3261e); }
+.fa-pickbar .fa-pick-isfav svg { fill: #d4b04a; stroke: #d4b04a; }
+@media (hover: hover) and (pointer: fine) { .fa-pickbar button:not(.fa-pickdone):hover { background: rgba(var(--fa-tint), .14); } }
+
+.fa-pickhead { display: grid; grid-template-columns: auto 1fr; align-items: center; width: 100%; box-sizing: border-box; padding-right: 58px; color: var(--fa-ink); font-size: 15px; }
+.fa-pickhead > span { text-align: right; font-weight: 600; }
+.fa-pickhead > button { min-height: 30px; padding: 0 6px; border: 0; background: none; color: var(--fa-gold-dark); font: inherit; font-weight: 600; }
+.fa-pickhead > .fa-pickall { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 36px; margin: -3px 0; padding: 0 8px 0 13px; }
+/* rule 13: the cards' circle once more, for all of them */
+.fa-pickall-c { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; }
+.fa-pickall-full .fa-pickall-c { border-color: transparent; background: var(--fa-gold-dark); color: var(--fa-card); }
+.fa-pickall-full .fa-some, .fa-pickall-none .fa-some, .fa-pickall:not(.fa-pickall-full) .fa-full { display: none; }
+
+/* the circle: while selecting, on every card (rule 10) */
+.fa-pick-c { position: absolute; left: 13px; top: calc(50% - 12px); z-index: 2; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--fa-muted); border-radius: 50%; background: var(--fa-card);
+	color: transparent; display: none; align-items: center; justify-content: center; }
+.fa-hit { position: relative; }
+body.fa-picking .fa-hit { padding-left: 50px; }
+body.fa-picking .fa-hit * { pointer-events: none; }
+body.fa-picking .fa-hit > .fa-pick-c { display: flex; pointer-events: auto; touch-action: none; }
+/* a finger's width around it */
+body.fa-picking .fa-hit > .fa-pick-c::after { content: ''; position: absolute; inset: -14px -10px -14px -14px; }
+body.fa-picking .fx-acts, body.fa-picking .fx-favstar { visibility: hidden; }
+body.fa-picking .fx-notch > :first-child { -webkit-mask: none; mask: none; }   /* no star, so no corner cut out for it */
+body.fa-picking .fx-swipe-bin { visibility: hidden; }
+.fa-results > li.fa-picked .fa-hit { background: color-mix(in srgb, var(--fa-gold) 18%, var(--fa-card)); border-color: var(--fa-gold); }
+.fa-results > li.fa-picked .fa-pick-c { border-color: transparent; background: var(--fa-gold-dark); color: var(--fa-card); }
+
+.fa-toast.fa-toast-act { display: flex; align-items: center; gap: 14px; }
+.fa-toast.fa-toast-act[hidden] { display: none; }
+.fa-toast button { margin: -6px -8px -6px auto; padding: 8px 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .14); color: #ffd978; font: inherit; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .fa-pickbar { animation: none; } }
+
+/* the dialog for several: tags all have (gold), some have (dashed), taken away (struck through) */
+.fx-pm .fx-pd-foot { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; }
+.fx-pm .fx-pd-foot .fx-props-status { grid-column: 1 / -1; }
+.fx-pm .fx-pd-foot .fx-pd-no { grid-column: 2; margin-top: 4px; }
+.fx-pm .fx-pd-done { grid-column: 3; }
+.fx-pm .fx-pd-done:disabled { opacity: .45; }
+.fx-pm .fx-props-chip small { margin-left: 6px; font-size: 12px; opacity: .8; }
+.fx-pm .fx-pd-place { padding-right: 11px; }
+.fx-pm-tag { min-height: 30px; padding: 3px 11px; border: 1.5px solid transparent; font: inherit; font-size: 14px; }
+.fx-pm-tag.fx-pm-some { background: transparent; border: 1.5px dashed var(--fa-gold); color: var(--fa-ink); }
+.fx-pm-tag.fx-pm-off { background: transparent; border-color: var(--fa-line); color: var(--fa-muted); }
+.fx-pm-tag.fx-pm-off > span { text-decoration: line-through; }
+/* the server is asked which of the chosen are still in the list (rule 3 in 15-select.js) */
+/* or none is chosen (rule 14) */
+.fa-pickbar button:disabled, .fa-pickbar.fa-pick-wait button:not(.fa-pickdone) { opacity: .45; }

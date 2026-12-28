@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>fundus_remover</id>
+    <name>Fundus remover</name>
+    <summary>Helper of the Fundus installer: removes everything Fundus left in the database</summary>
+    <description>Put in place by "fundus_installer.sh --remove-all" for some seconds and taken away again.</description>
+    <version>1.0.0</version>
+    <licence>AGPL-3.0-or-later</licence>
+    <author>Jo Fabry</author>
+    <namespace>FundusRemover</namespace>
+    <category>tools</category>
+    <bugs>https://github.com/Sergeij2000/fundus/issues</bugs>
+    <dependencies>
+        <nextcloud min-version="33" max-version="99"/>
+    </dependencies>
+    <commands>
+        <command>OCA\FundusRemover\Command\RemoveAll</command>
+    </commands>
+</info>

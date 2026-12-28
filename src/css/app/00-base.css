@@ -1,0 +1,196 @@
+/*@@ app.css – colours, the page, buttons */
+/* Fundus as its own app (PWA) – mobile first, also usable in a wide window. */
+
+/* a button that cannot be used now – not allowed, or something behind it is still running – looks so (1.2.7.31, Jo:
+   always visibly greyed); rules for single buttons below take precedence */
+button:disabled, input[type="button"]:disabled, input[type="submit"]:disabled { opacity: .45; cursor: default; }
+
+:root {
+	--fa-ink: #1d1d1b;
+	--fa-muted: #5f5f5a;
+	--fa-ground: #f7f7f5;   /* back to the first ground (1.1.2.57, Jo); the cards stand out by their edge */
+	--fa-chip-ground: #efe7cf;   /* the filter chips above the list */
+	--fa-chip-line: #6f6a5a;   /* their thin dark frame (1.1.2.57, Jo) */
+	--fa-card-line: #d9d6ce;   /* light: the fine grey edge of every card – list, progress and the sheets' field cards (1.1.2.58, Jo) */
+	--fa-card: #ffffff;
+	--fa-head: #242424;
+	--fa-head-2: #3a3a38;
+	--fa-gold: #a08a3c;
+	--fa-gold-dark: #806b22;
+	--fa-gold-ink: #4d4013;
+	--fa-gold-soft: #ece6d2;
+	--fa-line: #e4e2dc;
+	--fa-field: #f1f0ec;
+	/* lists dropping down under a field – search history, folders, tags (1.2.3.30, Jo): set apart from
+	   the sheet as the saved filters are. Change the look of all of them here, and only here. */
+	--fa-pop: var(--fa-field);
+	--fa-pop-on: var(--fa-line);   /* the row chosen with the keys / under the mouse */
+	--fa-top: env(safe-area-inset-top, 0px);
+	/* the iPhone lays a blur under its status bar that reaches a little below it (iOS 26/27): the
+	   heads' title and buttons move down out of it, their colour still runs up behind the clock
+	   (1.1.0.27); 0 without a status bar inset (computer, iPad without one) */
+	--fa-topgap: min(16px, env(safe-area-inset-top, 0px));
+	--fa-headh: calc(var(--fa-top) + var(--fa-topgap) + 58px);   /* list head and viewer head alike (1.1.2.62) */
+	--fa-bottom: env(safe-area-inset-bottom, 0px);
+
+	/*
+	 * THE LOOK IN ONE PLACE (1.3.3.19, for the designs Fundus, Nextcloud, Apple and Android). Every colour and shape that belongs
+	 * to a design has its name here; the rules further down only use the names. RULES:
+	 *  - A new element takes these names – never a gold, a head colour or a corner of its own. Otherwise it stays gold in the
+	 *    other designs, and nobody notices in "Fundus".
+	 *  - What a design does NOT change has its colour written out, on purpose: the kinds of files (PDF red, mail grey-blue …)
+	 *    and the teal of filing are signs to recognise; deleting is red, spam orange, a favourite's star gold everywhere;
+	 *    pictures, videos, the music player and what floats over them stay dark, so nothing outshines a photo.
+	 *  - Some names have no light value here but a fallback where they are used (--fa-surface, --fa-ctl-line, --fa-sub …): they
+	 *    are older, set for dark further down (05-dark.css). A design sets them for light too.
+	 */
+	/* the two heads: search and viewer */
+	--fa-head-ink: #ffffff;
+	--fa-head-icon: #ffffff;
+	--fa-head-soft: #e8e8e4;   /* "3 of 17" */
+	--fa-head-mute: #b5b5af;   /* the path */
+	--fa-head-btn: var(--fa-head-2);
+	--fa-head-btn-ink: #ffffff;
+	--fa-head-edge: none;   /* the line below, where head and page have the same colour */
+	--fa-icon: #ffffff;   /* icon buttons elsewhere: the dark find bar */
+	--fa-search: var(--fa-surface, #ffffff);
+	--fa-accent-text: var(--fa-gold-dark);   /* the accent as the colour of words and symbols on a sheet */
+	/* on the accent (gold) */
+	--fa-on-accent: #ffffff;   /* text on --fa-gold-dark */
+	--fa-on-gold: #1b1b1b;     /* text on the brighter --fa-gold */
+	--fa-fab: var(--fa-gold-dark);
+	--fa-fab-ink: #ffffff;
+	--fa-badge: #c9a94a;
+	--fa-tint: 160, 138, 60;   /* the accent as a breath behind something: rgba(var(--fa-tint), .12) */
+	--fa-tint-bar: rgba(127, 106, 36, 0.15);
+	--fa-glow: 176, 147, 64;   /* the ring running out around the entry just found */
+	/* the accent on the dark music player */
+	--fa-lit: #d4b04a;
+	--fa-lit-2: #f0d27a;
+	--fa-play: #b8962e;
+	--fa-play-hover: #c9a63a;
+	--fa-play-ink: #1b1608;
+	/* the arrow of the drop-down fields */
+	--fa-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a08a3c' stroke-width='2'/%3E%3C/svg%3E");
+	/* the paging arrows */
+	--fa-pager: rgba(60, 64, 67, .72);
+	--fa-pager-hover: rgba(60, 64, 67, .9);
+	--fa-pager-ink: #fff;
+	/* shapes */
+	--fa-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	--fa-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	--fa-r-head: 12px;    /* search field and buttons in the head */
+	--fa-r-card: 14px;    /* cards of the list, binders */
+	--fa-r-tile: 10px;    /* picture or kind of file in a card */
+	--fa-r-btn: 14px;     /* big buttons */
+	--fa-r-box: 12px;     /* fields, rows of a sheet, lists dropping down */
+	--fa-r-pill: 20px;    /* choices: kinds in the filter */
+	--fa-r-pill-s: 18px;  /* choices beside each other in one row */
+	--fa-r-chip: 16px;    /* filters above the list */
+	--fa-r-tag: 8px;      /* "Filing ›" */
+	--fa-r-sheet: 22px;
+	--fa-r-fab: 30px;
+	--fa-r-pager: 10px;
+	color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+/* The page itself scrolls (the window), not a box in it: only then does iOS scroll the list to the
+   top on a tap on the status bar / Dynamic Island, and window.scrollTo works. overflow-x on both
+   html and body made body the scrolling box; on html alone it goes to the window. */
+html { overflow-x: hidden; }   /* nothing may make the app wider than the screen */
+/* scrollbars (1.1.0.81, Jo): Windows and Linux show them all the time (macOS only while scrolling).
+   The page's own one goes – the list scrolls with the wheel, the finger, the keys and the jump
+   buttons; behind the viewer it showed as a second bar. Inner areas keep a thin, quiet one. */
+html, body { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+body * { scrollbar-width: thin; scrollbar-color: rgba(128, 128, 128, .45) transparent; }
+html, body {
+	/* a sideways trackpad swipe must not page the browser back (Mac app: the whole app slid away,
+	   1.1.0.53); the app's own sideways swipes (rows, pictures, viewer) are not affected */
+	overscroll-behavior-x: none;
+	/* no bounce at the top or the end either (1.1.2.15, Jo): in Safari on the iPhone and in Chrome on a
+	   computer the whole app slid down with a pull – the list's own pull to refresh is the one way */
+	overscroll-behavior-y: none;
+	margin: 0;
+	height: 100%;
+	background: var(--fa-ground);
+	color: var(--fa-ink);
+	font-family: var(--fa-font);
+	font-size: 16px;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+
+[hidden] { display: none !important; }
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--fa-gold-ink); text-decoration: none; }
+
+mark {
+	background: var(--fa-mark, #efe3b8);
+	color: inherit;
+	border-radius: 3px;
+	padding: 0 2px;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.fa-primary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 54px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: var(--fa-r-btn);
+	background: var(--fa-gold-dark);
+	color: var(--fa-on-accent);
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.fa-secondary {
+	min-height: 48px;
+	padding: 0 18px;
+	border: 1px solid var(--fa-line);
+	border-radius: var(--fa-r-btn);
+	background: var(--fa-surface, #ffffff);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-textbtn {
+	min-height: 44px;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	color: var(--fa-gold-ink);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.fa-iconbtn {
+	width: 44px;
+	height: 44px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	background: transparent;
+	color: var(--fa-icon);
+	font-size: 26px;
+	line-height: 1;
+	flex-shrink: 0;
+}
+
+.fa-iconbtn.fa-dark { color: var(--fa-muted); }
+#fa-viewer-back[hidden] { display: none; }   /* two columns without a file to go back to (1.1.2.48) */
+
+
+/* examples in empty fields faint (1.2.7.65, Jo: they looked like text typed in) – everywhere in the app */
+:is(input, textarea)::placeholder { color: var(--fa-muted, #767676); opacity: .55; font-style: italic; }
