@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '14'
+SERVICE = '15'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -109,6 +109,12 @@ def run(cmd, timeout=30):
     """Runs a program in a process group of its own: on timeout the whole group is killed (ocrmypdf,
     tesseract, Ghostscript …), nothing of it runs on."""
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        # when memory runs out the kernel takes the program, not this service (OUT OF MEMORY below); what it starts inherits this
+        with open('/proc/%d/oom_score_adj' % p.pid, 'w', encoding='ascii') as f:
+            f.write('1000')
+    except OSError:
+        pass
     try:
         out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -198,6 +204,110 @@ def second_tries(cmd, src, dst, d, broken=False):
     yield from gs_rewrite(cmd, src, dst, d)
 
 
+# ---------------------------------------------------------------- OUT OF MEMORY (service 15, Fundus 1.3.6.26)
+# Jo: "the OCR service does not answer". A damaged PDF read from its pictures (read=1) was drawn by ocrmypdf as finely as its finest picture;
+# with a tiny, very fine picture on a page that is billions of dots. The kernel ended the whole service, which started again – with the same PDF,
+# over and over, and the server's database was in danger, too.
+#  1. read=1 wants nothing but the text: the pages are drawn here, grey, at READ_DPI and never above READ_DOTS, READ_PAGES at a time. The
+#     memory needed no longer depends on the PDF.
+#  2. The programs are what the kernel takes first (run()), the service goes on (OOMPolicy=continue and MemoryMax in fundus_ocr_setup.sh).
+#  3. A PDF that ran out of memory is tried once more gently: one core, very large pages left without text. Then it is reported as failed.
+#  4. A PDF at work when the service ended without being told to counts as the cause (recover()): gently the next time, given up after CRASHES.
+# Test: tests/ocr_memory.py
+READ_DPI = 300
+READ_DOTS = 40 * 1000 * 1000      # an A3 page at 300 dpi has 17 million
+READ_PAGES = 20
+GENTLE = ['--skip-big', '100']    # million dots
+CRASHES = 2
+
+
+def oom_kills():
+    """How many programs of this service the kernel has ended for want of memory."""
+    try:
+        with open('/proc/self/cgroup', encoding='ascii') as f:
+            path = [x.split(':', 2)[2].strip() for x in f if x.startswith('0::')][0]
+        with open('/sys/fs/cgroup' + path + '/memory.events', encoding='ascii') as f:
+            return int(dict(x.split() for x in f)['oom_kill'])
+    except Exception:  # noqa: BLE001 - an older system: told by the program's end alone
+        return 0
+
+
+def no_memory(res, before):
+    t = res.stderr or ''
+    return res.returncode != 0 and (res.returncode == -signal.SIGKILL or res.returncode == 137 or oom_kills() > before
+                                    or 'MemoryError' in t or 'SIGKILL' in t or 'Cannot allocate memory' in t)
+
+
+def gentle(cmd):
+    """The same with one core and without the very large pages."""
+    c = list(cmd)
+    c[c.index('--jobs') + 1] = '1'
+    return c[:-2] + (GENTLE if has_option('--skip-big') and '--skip-big' not in c else []) + c[-2:]
+
+
+def read_dpi(src):
+    """READ_DPI, less where a page is so large that it would have too many dots."""
+    try:
+        import pikepdf   # ocrmypdf brings it along
+        with pikepdf.open(src) as pdf:
+            area = 0.0
+            for p in pdf.pages:
+                b = [float(x) for x in p.mediabox]
+                area = max(area, abs(b[2] - b[0]) * abs(b[3] - b[1]) * float(p.obj.get('/UserUnit', 1)) ** 2 / 5184)   # square inches
+        return max(36, min(READ_DPI, int((READ_DOTS / area) ** 0.5))) if area > 0 else READ_DPI
+    except Exception:  # noqa: BLE001 - not readable: a size that suits A3, too
+        return 200
+
+
+def read_pages(cmd, src, side, d):
+    """read=1: the text of all pages from their pictures. What is recognised when the time is over is kept.
+    @return (a result as of run(), the angle a page lying sideways was turned by)"""
+    gs = shutil.which('gs')
+    flat, part, out = (os.path.join(d, x) for x in ('flat.pdf', 'part.txt', 'part.pdf'))
+    if not gs:
+        return None, None
+    dpi, total, turned, texts = read_dpi(src), page_count(src), None, []
+    end = time.time() + TIMEOUT
+    res = None
+    for first in range(1, max(1, total) + 1, READ_PAGES):
+        left = end - time.time()
+        if texts and left < 60:
+            break
+        try:
+            res = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfimage8', '-r%d' % dpi, '-dFirstPage=%d' % first]
+                      + (['-dLastPage=%d' % (first + READ_PAGES - 1)] if total else []) + ['-o', flat, src], timeout=max(60, left))
+            if res.returncode == 0 and os.path.isfile(flat) and os.path.getsize(flat) > 0:
+                c = list(cmd[:-2])
+                c[c.index('--sidecar') + 1] = part
+                c += (['--optimize', '0'] if has_option('--optimize') else []) + [flat, out]
+                if os.path.exists(part):
+                    os.remove(part)
+                before = oom_kills()
+                res = run(c, timeout=max(60, end - time.time()))
+                if no_memory(res, before):
+                    res = run(gentle(c), timeout=max(60, end - time.time()))
+                if res.returncode != 0 and read_text(part).strip():
+                    res.returncode = 0   # the text is there; what was wrong with the PDF nobody keeps does not matter
+                if res.returncode == 0 and total <= RETRY_MAX_PAGES:
+                    turned = turned_tries(c, flat, out, part, d)
+            elif res.returncode == 0:
+                res.returncode = 2
+        except subprocess.TimeoutExpired:
+            if not texts:
+                raise
+            break
+        if res.returncode != 0:
+            if not texts:
+                return res, None   # the first pages already: the ways of before may still help
+            res.returncode = 0
+            break
+        texts.append(read_text(part))
+        clean_tmp()
+    with open(side, 'w', encoding='utf-8') as f:
+        f.write('\f'.join(x.strip('\f') for x in texts))
+    return res, turned
+
+
 # ---------------------------------------------------------------- pages lying sideways (Fundus 1.2.6.53)
 # Jo: a page scanned at 90° was recognised as it lay – nonsense text ("esuahny] 12345 ‘Tnemu").
 # ocrmypdf turns such pages with --rotate-pages, but its default certainty (14) is too high for a small
@@ -284,6 +394,12 @@ def page_count(path):
     try:
         r = run(['qpdf', '--show-npages', path], timeout=60)
         return int((r.stdout or '0').strip() or 0)
+    except Exception:  # noqa: BLE001 - qpdf is not there
+        pass
+    try:
+        import pikepdf
+        with pikepdf.open(path) as pdf:
+            return len(pdf.pages)
     except Exception:  # noqa: BLE001
         return 0
 
@@ -476,8 +592,29 @@ def worker():
             if st.get('read') and has_option('--invalidate-digital-signatures'):
                 cmd += ['--invalidate-digital-signatures']   # of the copy that is thrown away
             cmd += [src, dst]
+            if st.get('gentle'):
+                cmd = gentle(cmd)
+            read = False
             try:
-                res = run(cmd, timeout=TIMEOUT)
+                before = oom_kills()
+                res = None
+                if st.get('read'):
+                    res, turned = read_pages(cmd, src, side, d)
+                    read = res is not None and res.returncode == 0
+                    if turned is not None:
+                        st['how'] = 'turned by %d°' % turned
+                if not read:
+                    if st.get('read'):
+                        cmd = gentle(cmd)   # as before 15, but never again without a limit
+                    res = run(cmd, timeout=TIMEOUT)
+                    if no_memory(res, before):
+                        clean_tmp()
+                        before = oom_kills()
+                        res = run(gentle(cmd), timeout=TIMEOUT)
+                        if no_memory(res, before):
+                            raise MemoryError
+                        if res.returncode == 0:
+                            st['how'] = 'with little memory; very large pages left without text'
                 if res.returncode != 0 and too_big(res) and has_option('--skip-big'):
                     # the other pages get their text; pages above 250 megapixels stay as they are
                     res2 = run(cmd[:-2] + ['--skip-big', '250', src, dst], timeout=TIMEOUT)
@@ -491,7 +628,9 @@ def worker():
                             res = res2
                             st['how'] = how   # which way worked, for the log
                             break
-                if res.returncode == 0 and os.path.isfile(dst):
+                if read:
+                    st.update(state='done')
+                elif res.returncode == 0 and os.path.isfile(dst):
                     try:
                         turned = turned_tries(cmd, src, dst, side, d)
                         if turned is not None:
@@ -504,12 +643,14 @@ def worker():
                     st.update(state='failed', error=EXIT_NAMES.get(res.returncode, 'failed'), code=res.returncode, detail=detail)
             except subprocess.TimeoutExpired:
                 st.update(state='failed', error='timeout')
+            except MemoryError:
+                st.update(state='failed', error='memory', detail='this PDF needs more memory than the server has')
             except Exception as e:  # noqa: BLE001 - reported to Fundus
                 st.update(state='failed', error='failed', detail=str(e)[:400])
             st['t_done'] = time.time()
             clean_tmp()   # whatever the programs left, also after a timeout
             with lock:
-                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf'))
+                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf'), os.path.join(d, 'flat.pdf'), os.path.join(d, 'part.pdf'), os.path.join(d, 'part.txt'))
                           + tuple(os.path.join(d, 'turned_%d.%s' % (a, x)) for a in (90, 180, 270) for x in ('in.pdf', 'out.pdf', 'txt'))):
                     try:
                         os.remove(f)
@@ -533,8 +674,14 @@ def tidy():
 
 
 def recover():
-    """After a restart: a job that was running starts again; what killed programs left is removed."""
+    """After a restart: a job that was running starts again; what killed programs left is removed.
+    Did the service end without being told to, that job counts as the cause (OUT OF MEMORY, rule 4)."""
     os.makedirs(WORK, mode=0o700, exist_ok=True)
+    told = os.path.exists(os.path.join(WORK, 'stopped'))
+    try:
+        os.remove(os.path.join(WORK, 'stopped'))
+    except OSError:
+        pass
     clean_tmp()   # ocrmypdf's own temp folders of a run that was killed
     with lock:
         for name in os.listdir(WORK):
@@ -544,6 +691,13 @@ def recover():
             shutil.rmtree(os.path.join(job_dir(jid), 'tmp'), ignore_errors=True)   # 1.2.0.2 .. 1.2.2.2 only
             if st.get('state') == 'running':
                 st['state'] = 'queued'
+                if not told:
+                    st['crashes'] = st.get('crashes', 0) + 1
+                    st['gentle'] = True
+                    st['t'] = time.time()   # behind the others: they get their turn first
+                    if st['crashes'] >= CRASHES:
+                        st.update(state='failed', error='memory', t_done=time.time(), detail='the OCR service ended twice while working on this PDF')
+                    log('ended while working on job %s – %s' % (jid, 'given up' if st['state'] == 'failed' else 'tried once more, gently'))
                 write_state(jid, st)
 
 
@@ -819,10 +973,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(202, {'id': jid})
 
 
+def stopping(*_):
+    """Told to end (an update, a shutdown): the PDF at work is not to blame."""
+    try:
+        with open(os.path.join(WORK, 'stopped'), 'w', encoding='ascii'):
+            pass
+    except OSError:
+        pass
+    os._exit(0)
+
+
 def main():
     if the_key() == '':
         raise SystemExit('fundus-ocr: no key (' + KEYFILE + ')')
     recover()
+    signal.signal(signal.SIGTERM, stopping)
     threading.Thread(target=start_worker, daemon=True).start()
     wake.set()
     ThreadingHTTPServer((BIND, PORT), Handler).serve_forever()

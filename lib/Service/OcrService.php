@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 14;
+	public const SERVICE = 15;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
@@ -1227,8 +1227,8 @@ class OcrService {
 			return 'down';
 		}
 		if ($code === 404) {
-			// the service lost it (restarted, or an older service without jobs): handed over again
-			$this->setState($fileId, self::ST_QUEUED, null, $tries, 0);
+			// the service lost it (restarted, or an older service without jobs): handed over again – with what is wanted of it (1.3.6.26: "only the text" was forgotten)
+			$this->setState($fileId, self::ST_QUEUED, ($row['note'] ?? '') === self::NOTE_READ ? self::NOTE_READ : null, $tries, 0);
 			return 'done';
 		}
 		$st = json_decode($body, true);

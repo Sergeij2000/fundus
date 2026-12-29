@@ -112,6 +112,9 @@ if [ ! -s "$ETC/key" ]; then
 fi
 KEY="$(cat "$ETC/key")"
 
+# At most half of the server's memory, 2 GB at least (1.3.6.26): Nextcloud and its database need the rest. See OUT OF MEMORY in fundus_ocr.py
+MEM_MB="$(awk '/^MemTotal:/ { m = int($2 / 2048); print (m < 2048 ? 2048 : m) }' /proc/meminfo 2>/dev/null || true)"
+
 cat > "$UNIT" <<EOF
 [Unit]
 Description=Fundus OCR service (ocrmypdf and video stills for the Fundus Nextcloud app)
@@ -140,6 +143,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 Nice=10
+$( [ -n "$MEM_MB" ] && echo "MemoryMax=${MEM_MB}M" )
+# out of memory: the kernel ends the program at work, the service goes on with the next PDF
+OOMPolicy=continue
 Restart=on-failure
 RestartSec=5
 
