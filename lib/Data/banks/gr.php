@@ -1,0 +1,8 @@
+<?php
+
+/* Made by tools/banks.py out of the national list of bank codes (via schwifty, MIT). Not to be changed by hand. */
+return [
+	'names' => ['Aegean Baltic Bank', 'Alpha Bank', 'Attica Bank', 'BNP Paribas Securities Services', 'Bank of America Europe Designated Activity Company - Athens Branch', 'Bank of China (luxembourg) S.A. Athens Branch', 'Bank of Greece', 'Black SEA Trade and Development Bank', 'Citibank Europe PLC (cep)', 'Cooperative Bank of Chania Cooperative of Limited Liabilities', 'Cooperative Bank of Drama', 'Cooperative Bank of Karditsa', 'ENEX Clearing House', 'Eurobank', 'HSBC Continental Europe Greece', 'National Bank of Greece', 'Optima Bank', 'Pancreta Bank', 'Piraeus Bank', 'Procredit Bank (bulgaria) EAD', 'T.C. Ziraat Bankasi', 'Unicredit Bank AG (hypovereinsbank) Athens', 'VIVA Payment Services Single Member', 'Vivabank Single Member Banking'],
+	'code' => ['010' => 6, '011' => 15, '014' => 1, '016' => 2, '017' => 18, '026' => 13, '034' => 16, '039' => 3, '056' => 0, '057' => 23, '069' => 9, '071' => 14, '072' => 21, '081' => 4, '084' => 8, '087' => 17, '088' => 10, '089' => 11, 109 => 20, 116 => 19, 121 => 5, 701 => 22],
+	'bic' => ['AEBAGRAA' => 0, 'ATTIGRAA' => 2, 'BKCHGRAA' => 5, 'BNGRGRAA' => 6, 'BOFAGR2X' => 4, 'BSTDGR2T' => 7, 'CITIGRAA' => 8, 'CRBAGRAA' => 1, 'ENCHGRAA' => 12, 'ERBKGRAA' => 13, 'ETHNGRAA' => 15, 'HYVEGRAA' => 21, 'IBOGGRAA' => 16, 'MIDLGRAA' => 14, 'PARBGRAX' => 3, 'PIRBGRAA' => 18, 'PRCBGRAA' => 19, 'PRXBGRAA' => 23, 'STEOGR21' => 10, 'STKAGRA1' => 11, 'STPGGRAA' => 17, 'STXAGRA1' => 9, 'TCZBGRAT' => 20, 'VPAYGRAA' => 22],
+];

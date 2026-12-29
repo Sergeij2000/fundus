@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.19 — 2026-12-29
+**New**
+- Banks outside Germany: the bank of a statement is recognised by its IBAN or BIC for 46 countries, from the lists of the national banks.
+- An IBAN and the account number in it are one account in every country with IBANs, no longer only in Germany and Austria.
+- A bank no list knows: tap its name in the document once when you file and choose "Bank". It then holds for all statements of that bank, also where the name is missing or was read wrongly.
+
+**Changed**
+- IBANs are read by the make-up of their country, whatever gaps they are printed with.
+
 ## 1.3.6.18 — 2026-12-29
 **Changed**
 - The bank of a statement is recognised by more than its sender: by the IBAN, the BIC or the bank code (German banks) and by its name anywhere at the beginning, a logo included. Each bank has one name, however its statements write it. The name of a large bank that a scan read wrongly by a letter or two goes to the right one.

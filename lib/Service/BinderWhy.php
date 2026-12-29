@@ -169,10 +169,10 @@ trait BinderWhy {
 		}
 		if ($k === 'bank') {
 			$d = $this->universe($uid, [$f])[$f] ?? ['sender' => ''];
-			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), (string)$d['sender']);
+			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), (string)$d['sender'], $this->slotStore($uid)['banks']);
 			if ($n === $v[1] && $from !== 'text') {
-				return $from === 'code' ? $this->l->t('from the bank code in the IBAN or the BIC') : ($from === 'near'
-					? str_replace('{name}', (string)$d['sender'], $this->l->t('read as “{name}”')) : $this->l->t('it is the sender'));
+				return $from === 'learned' ? $this->l->t('you named this bank on another document') : ($from === 'code' ? $this->l->t('from the bank code in the IBAN or the BIC') : ($from === 'near'
+					? str_replace('{name}', (string)$d['sender'], $this->l->t('read as “{name}”')) : $this->l->t('it is the sender')));
 			}
 		}
 		return Alike::has(Alike::norm($top), $v[1]) ? $this->l->t('found in the file name or title')

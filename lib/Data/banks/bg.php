@@ -1,0 +1,8 @@
+<?php
+
+/* Made by tools/banks.py out of the national list of bank codes (via schwifty, MIT). Not to be changed by hand. */
+return [
+	'names' => ['Allianz Bank Bulgaria AD', 'BNP Paribas S.A. - Sofia Branch', 'Bulgarian Development Bank AD', 'Bulgarian-american Credit Bank AD', 'Central Cooperative Bank AD', 'Central Depository AD', 'Citibank Europe Plc., Bulgaria Branch', 'Clearstream Banking S.A. (icsd)', 'D Commerce Bank AD', 'DSK Bank AD', 'Eurobank Bulgaria AD', 'First Investment Bank AD', 'ING Bank N.V. – Sofia Branch', 'Icard AD', 'International Asset Bank AD', 'Investbank AD', 'Municipal Bank AD', 'Myfin EAD', 'Raiffeisen Bank International', 'Raiffeisenbank (bulgaria) EAD', 'TBI Bank EAD', 'Texim Bank AD', 'Tokuda Bank AD', 'Unicredit Bulbank AD', 'United Bulgarian Bank AD'],
+	'code' => ['BGUS' => 3, 'BNPA' => 1, 'BPBI' => 10, 'BUIN' => 0, 'CECB' => 4, 'CEDE' => 7, 'CEDP' => 5, 'CITI' => 6, 'CREX' => 22, 'DEMI' => 8, 'FINV' => 11, 'IABG' => 14, 'INGB' => 12, 'INTF' => 13, 'IORT' => 15, 'MYFN' => 17, 'NASB' => 2, 'RZBA' => 18, 'RZBB' => 19, 'SOMB' => 16, 'STSA' => 9, 'TBIB' => 20, 'TEXI' => 21, 'UBBS' => 24, 'UNCR' => 23],
+	'bic' => ['BGUSBGSF' => 3, 'BNPABGSX' => 1, 'BPBIBGSF' => 10, 'BUINBGSF' => 0, 'CECBBGSF' => 4, 'CEDELULL' => 7, 'CEDPBGSF' => 5, 'CITIBGSF' => 6, 'CREXBGSF' => 22, 'DEMIBGSF' => 8, 'FINVBGSF' => 11, 'IABGBGSF' => 14, 'INGBBGSF' => 12, 'INTFBGSF' => 13, 'IORTBGSF' => 15, 'MYFNBGSF' => 17, 'NASBBGSF' => 2, 'RZBAATWW' => 18, 'RZBBBGSF' => 19, 'SOMBBGSF' => 16, 'STSABGSF' => 9, 'TBIBBGSF' => 20, 'TEXIBGSF' => 21, 'UBBSBGSF' => 24, 'UNCRBGSF' => 23],
+];

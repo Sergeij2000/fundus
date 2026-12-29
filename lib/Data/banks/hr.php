@@ -1,0 +1,8 @@
+<?php
+
+/* Made by tools/banks.py out of the national list of bank codes (via schwifty, MIT). Not to be changed by hand. */
+return [
+	'names' => ['ADDIKO BANK d.d. Zagreb', 'AGRAM BANKA d.d. Zagreb', 'AIRCASH d.o.o. Zagreb', 'BANKA KOVANICA d.d. Varaždin', 'BKS BANK AG, Glavna podružnica Hrvatska', 'CROATIA BANKA d.d. Zagreb', 'ERSTE & STEIERMÄRKISCHE BANK d.d. Rijeka', 'HRVATSKA BANKA ZA OBNOVU I RAZVITAK Zagreb', 'HRVATSKA POŠTANSKA BANKA d.d. Zagreb', 'Hrvatska Narodna Banka', 'IMEX BANKA d.d. Split', 'ISTARSKA KREDITNA BANKA UMAG d.d. Umag', 'J&T banka d.d. Varaždin', 'KARLOVAČKA BANKA d.d. Karlovac', 'KENTBANK d.d. Zagreb', 'NOVA HRVATSKA BANKA d.d., Zagreb', 'OTP BANKA d.d. Split', 'PARTNER BANKA d.d. Zagreb', 'PODRAVSKA BANKA d.d. Koprivnica', 'PRIVREDNA BANKA ZAGREB d.d. Zagreb', 'RAIFFEISENBANK AUSTRIA d.d. Zagreb', 'SAMOBORSKA BANKA d.d. Samobor', 'SLATINSKA BANKA d.d. Slatina', 'ZAGREBAČKA BANKA d.d. Zagreb'],
+	'code' => [1001005 => 9, 2340009 => 19, 2360000 => 23, 2380006 => 11, 2386002 => 18, 2390001 => 8, 2400008 => 13, 2402006 => 6, 2403009 => 21, 2407000 => 16, 2408002 => 17, 2412009 => 22, 2481000 => 1, 2484008 => 20, 2485003 => 5, 2488001 => 4, 2489004 => 12, 2492008 => 10, 2493003 => 7, 2500009 => 0, 2503007 => 15, 4124003 => 14, 4133006 => 3, 4501006 => 2],
+	'bic' => ['BFKKHR22' => 4, 'CROAHR2X' => 5, 'ESBCHR22' => 6, 'HAABHR22' => 0, 'HKBOHR2X' => 7, 'HPBZHR2X' => 8, 'IMXXHR22' => 10, 'ISKBHR2X' => 11, 'KALCHR2X' => 13, 'KENBHR22' => 14, 'KREZHR2X' => 1, 'NBHRHR2X' => 9, 'OTPVHR2X' => 16, 'PAZGHR2X' => 17, 'PBZGHR2X' => 19, 'PDKCHR2X' => 18, 'RZBHHR2X' => 20, 'SBSLHR2X' => 22, 'SKOVHR22' => 3, 'SMBRHR22' => 21, 'VBCRHR22' => 15, 'VBVZHR22' => 12, 'ZABAHR2X' => 23],
+];

@@ -11,8 +11,9 @@ texts are in the files named below. All are compatible with the AGPL-3.0-or-late
 | PDF.js (Mozilla) 4.10.38 – modified: `pdf.mjs` notes where each letter is drawn (marked "Fundus") | `js/pdfjs/` | Apache-2.0 | `js/pdfjs/LICENSE.txt` |
 | jsPDF 4.2.1 – makes a clip a PDF for printing on iPhone/iPad (loaded only then) | `js/jspdf/` | MIT | `js/jspdf/LICENSE.txt` |
 
-`lib/Data/banks.php` lists which bank a German bank code belongs to. It is made by `tools/banks.py` from the Deutsche Bundesbank's
-list of bank codes, as the package schwifty (MIT, Martin Domke) carries it; none of its code is included.
+`lib/Data/banks.php` and `lib/Data/banks/` list which bank a bank code belongs to, `lib/Data/iban.php` how an IBAN is made up in each country. They are
+made by `tools/banks.py` from the lists of the national banks (Germany: Deutsche Bundesbank) and the IBAN register, as the package schwifty (MIT,
+Martin Domke) carries them; none of its code is included.
 
 ## In MiniMark (the editor shipped in `minimark/`, by the same author, AGPL-3.0-or-later)
 

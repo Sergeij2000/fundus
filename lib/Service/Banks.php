@@ -7,7 +7,8 @@ namespace OCA\Fundus\Service;
 /**
  * WHICH BANK (1.3.6.18, Jo: "many accounts are given no bank although a bank's name clearly stands on the documents"). Until then only the sender
  * Fundus had recognised was asked; a bank printed as a logo, in a table ("Bank: …") or only as a bank code was not seen.
- * The names and codes: lib/Data/banks.php, made by tools/banks.py. One name for each bank, however it is written, so that its papers lie together.
+ * The names and codes: lib/Data/banks.php, other countries in lib/Data/banks/ and the make-up of their IBANs in lib/Data/iban.php (1.3.6.19, Jo: "it is
+ * not said that Fundus runs in German-speaking countries only"), all made by tools/banks.py. What no list knows is learned from a name tapped once. One name for each bank, however it is written, so that its papers lie together.
  * Tests: tests/server/slots.php
  */
 class Banks {
@@ -18,11 +19,37 @@ class Banks {
 	private const MANY = '/volksbank|raiffeisen|kasse|vr[ -]bank|sparda|psd|genossenschaft/iu';
 	/** @var ?array{names:list<string>,code:array<int,int>,bic:array<string,int>} */
 	private static ?array $list = null;
+	/** @var array<string,array> country => as $list */
+	private static array $abroad = [];
+	/** @var ?array<string,array> */
+	private static ?array $ibans = null;
 	/** @var ?array<string,string> name as Alike::norm() writes it => name */
 	private static ?array $said = null;
 
 	private static function list(): array {
 		return self::$list ??= require __DIR__ . '/../Data/banks.php';
+	}
+
+	/** The banks of another country (1.3.6.19), read when one of its IBANs or BICs is there; empty: no list. */
+	private static function abroad(string $country): array {
+		if ($country === 'DE') {
+			return self::list();
+		}
+		$f = __DIR__ . '/../Data/banks/' . strtolower($country) . '.php';
+		return self::$abroad[$country] ??= preg_match('/^[A-Z]{2}$/', $country) && is_file($f) ? require $f : ['names' => [], 'code' => [], 'bic' => []];
+	}
+
+	/** How a country's IBAN is made up: [signs, bank's code from, length, account from, length], null: it has none. */
+	public static function iban(string $country): ?array {
+		self::$ibans ??= require __DIR__ . '/../Data/iban.php';
+		return self::$ibans[$country] ?? null;
+	}
+
+	/** The bank's code in an IBAN, "GB:ABCD" – by it a bank no list knows is remembered (BinderOrder::learnBank()). '' none. */
+	public static function codeOf(string $iban): string {
+		$i = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $iban) ?? '');
+		$m = self::iban(substr($i, 0, 2));
+		return $m !== null && $m[2] > 0 && strlen($i) === 4 + strlen($m[0]) ? substr($i, 0, 2) . ':' . substr($i, 4 + $m[1], $m[2]) : '';
 	}
 
 	/** Of a German bank code, '' unknown. */
@@ -37,18 +64,25 @@ class Banks {
 	}
 
 	public static function ofIban(string $iban): string {
-		$i = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $iban) ?? '');
-		return preg_match('/^DE\d{20}$/', $i) ? self::ofCode(substr($i, 4, 8)) : '';
+		[$country, $code] = explode(':', self::codeOf($iban)) + ['', ''];
+		if ($country === 'DE') {
+			return self::ofCode($code);
+		}
+		$l = $country === '' ? null : self::abroad($country);
+		return $l !== null && isset($l['code'][$code]) ? $l['names'][$l['code'][$code]] : '';
 	}
 
-	/** The first BIC of a German bank in a text. */
+	/** The first BIC in a text that a list knows. */
 	public static function ofBic(string $raw): string {
-		preg_match_all('/(?<![\p{L}\d])[A-Z]{4}DE[A-Z\d]{2}(?:[A-Z\d]{3})?(?![\p{L}\d])/u', $raw, $m);
+		preg_match_all('/(?<![\p{L}\d])[A-Z]{6}[A-Z\d]{2}(?:[A-Z\d]{3})?(?![\p{L}\d])/u', $raw, $m);
 		foreach ($m[0] as $b) {
-			$l = self::list();
+			$l = self::abroad(substr($b, 4, 2));
 			$n = $l['bic'][substr($b, 0, 8)] ?? null;
-			if ($n !== null || preg_match('/^(?:DEUT|COBA|DRES|PBNK|INGD|HYVE|AARB)/', $b, $g)) {
-				return $n !== null ? $l['names'][$n] : ['DEUT' => 'Deutsche Bank', 'COBA' => 'Commerzbank', 'DRES' => 'Commerzbank', 'PBNK' => 'Postbank', 'INGD' => 'ING', 'HYVE' => 'HypoVereinsbank', 'AARB' => 'Aareal Bank'][$g[0]];
+			if ($n !== null) {
+				return $l['names'][$n];
+			}
+			if (preg_match('/^(DEUT|COBA|DRES|PBNK|INGD|HYVE)DE/', $b, $g)) {
+				return ['DEUT' => 'Deutsche Bank', 'COBA' => 'Commerzbank', 'DRES' => 'Commerzbank', 'PBNK' => 'Postbank', 'INGD' => 'ING', 'HYVE' => 'HypoVereinsbank'][$g[1]];
 			}
 		}
 		return '';

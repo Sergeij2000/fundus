@@ -1,0 +1,8 @@
+<?php
+
+/* Made by tools/banks.py out of the national list of bank codes (via schwifty, MIT). Not to be changed by hand. */
+return [
+	'names' => ['3 Banka A.D. NOVI SAD', 'ALTA Banka AD Beograd', 'API Bank', 'Addiko Bank AD Beograd', 'Adriatic Bank AD', 'AikBank akcionarsko društvo Beograd', 'Banca Intesa Akcionarsko Društvo Beograd', 'Bank of China Srbija Akcionarsko Društvo Beograd - NOVI Beograd', 'Banka Poštanska Štedionica Akcionarsko Društvo Beograd', 'Erste Bank', 'Findomestic Banka AD Beograd', 'Halkbank Akcionarsko Društvo Beograd', 'Jugobanka Jugbanka', 'Mirabank AD Beograd', 'NLB Banka AD Beograd', 'Narodna Banka Srbije', 'Naša AIK banka a.d. Beograd', 'OTP Banka Srbija A.D. NOVI SAD', 'Piraeus Bank Akcionarsko Društvo Beograd', 'Procredit Bank', 'Raiffeisen Banka AD Beograd', 'Srpska Banka AD Beograd', 'Unicredit Bank Srbija', 'Vojvođanska Banka', 'Yettel Bank a.d. Belgrade'],
+	'code' => [105 => 5, 115 => 24, 125 => 18, 145 => 4, 150 => 5, 155 => 11, 160 => 6, 165 => 3, 170 => 22, 180 => 5, 190 => 1, 200 => 8, 205 => 14, 220 => 19, 240 => 10, 250 => 5, 265 => 20, 285 => 16, 295 => 21, 325 => 17, 330 => 20, 340 => 9, 355 => 23, 360 => 8, 365 => 12, 370 => 0, 375 => 2, 380 => 13, 385 => 7, 908 => 15],
+	'bic' => ['AAAARSBG' => 24, 'AIKBRS22' => 5, 'APIBRSBG' => 2, 'BACXRSBG' => 22, 'BKCHRSBG' => 7, 'CABARS22' => 11, 'DBDBRSBG' => 6, 'FIDMRSBG' => 10, 'GIBARS22' => 9, 'HAABRSBG' => 3, 'JJKMRS21' => 12, 'JMBNRSBG' => 1, 'KOBBRSBG' => 14, 'LIKIRSBG' => 4, 'MRBNRSBG' => 13, 'NBSRRSBG' => 15, 'OPPBRS22' => 0, 'OTPVRS22' => 17, 'PIRBRSBG' => 18, 'PRCBRSBG' => 19, 'RZBSRSBG' => 20, 'SABRRSBG' => 16, 'SBPORSBG' => 8, 'SRBNRSBG' => 21, 'VBUBRS22' => 23],
+];

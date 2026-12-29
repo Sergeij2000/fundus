@@ -27,7 +27,7 @@ final class Slots {
 	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
 	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
 	private const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
-	private const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union/iu';
+	private const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union|building society|(?<!\p{L})(?:banc[ao]|banque|banka|caixa|caja|cr[ée]dit (?:agricole|mutuel|lyonnais|suisse))(?!\p{L})/iu';
 
 	/** Is this a level? Own ones are "p:" and six signs. */
 	public static function ok(mixed $k): bool {
@@ -102,7 +102,7 @@ final class Slots {
 			'account' => self::account($raw),
 			'sender' => trim($sender),
 			'doctor' => preg_match(self::DOCTOR, $sender) ? trim($sender) : '',
-			'bank' => self::bank($raw, $text, $sender)[0],
+			'bank' => self::bank($raw, $text, $sender, $slot['banks'] ?? [])[0],
 			'kind' => $type,
 			default => '',
 		};
@@ -198,18 +198,23 @@ final class Slots {
 			$v = self::behind($raw, $l);
 			$n = self::accountKey($v);
 			// neither a statement's number nor a reference of 20 digits
-			if (preg_match('/^' . self::IBAN . '$/', $v) || strlen(preg_replace('/\D/', '', $v) ?? '') < 5 || strlen(preg_replace('/\D/', '', $n) ?? '') > 13) {
+			if (preg_match('/^' . self::IBAN . '$/', $v) || strlen(preg_replace('/\D/', '', $v) ?? '') < 5) {
 				continue;
 			}
 			$at = (int)strpos($raw, $v);
+			$long = strlen(preg_replace('/\D/', '', $n) ?? '') > 13;
 			foreach ($ibans as $i => $p) {
 				$k = self::accountKey($i);
-				if ($k === $n || (strlen($k) >= 6 && str_ends_with($n, $k)) || $k === $n . '00') {
-					$v = $i;
+				// also with the branch before it or the bank's code behind it ("2000145399/0800")
+				if ($k === $n || (strlen($k) >= 6 && str_contains($n, $k)) || $k === $n . '00') {
+					$v = (string)$i;
+					$long = false;
 					break;
 				}
 			}
-			$first[$at] ??= $v;
+			if (!$long) {
+				$first[$at] ??= $v;
+			}
 		}
 		foreach ($ibans as $i => $p) {
 			$first[$p] ??= (string)$i;
@@ -221,14 +226,20 @@ final class Slots {
 
 	/**
 	 * The bank a paper is of: the sender when it is one, else the bank of the account, a bank code or BIC, a name anywhere at the beginning, last
-	 * the sender with a letter misread. @return array{0:string,1:string} name and where from: sender, code, text, near, ''
+	 * the sender with a letter misread. @return array{0:string,1:string} name and where from: sender, code, learned, text, near, ''
+	 * @param array<string,string> $learned Banks::codeOf() => name
 	 */
-	public static function bank(string $raw, string $text, string $sender): array {
+	public static function bank(string $raw, string $text, string $sender, array $learned = []): array {
 		$from = trim($sender);
 		if ($from !== '' && ($n = Banks::named(self::plainText(Alike::norm($from)))) !== '') {
 			return [$n, 'sender'];
 		}
-		$n = Banks::ofIban(self::account($raw)) ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $raw, $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($raw);
+		$iban = self::accountIban($raw);
+		$n = Banks::ofIban($iban);
+		if ($n === '' && $iban !== '' && isset($learned[Banks::codeOf($iban)])) {
+			return [(string)$learned[Banks::codeOf($iban)], 'learned'];   // no list knows it: the name tapped on another of its papers
+		}
+		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $raw, $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($raw);
 		if ($n !== '') {
 			return [$n, 'code'];
 		}
@@ -248,31 +259,59 @@ final class Slots {
 	}
 
 	/**
-	 * The IBANs on a paper, those whose check digits are right first. A scan's O for 0 and l for 1 are read as digits when the check says so, and
-	 * the groups may be set apart in any way. @return array<string,int> IBAN => where it stands
+	 * The IBANs on a paper, those whose check digits are right first – of every country that has them, by its own make-up (lib/Data/iban.php,
+	 * 1.3.6.19). A scan's O for 0 and l for 1 are read as digits where the country has digits, and the groups may be set apart in any way.
+	 * @return array<string,int> IBAN => where it stands
 	 */
 	private static function ibans(string $raw): array {
 		$good = $rest = [];
-		preg_match_all('/(?<![\p{L}\d])(?:DE[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){18}|AT[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){16}|(?!DE|AT)' . self::IBAN . ')(?![\p{L}\d])/u', $raw, $m, PREG_OFFSET_CAPTURE);
-		foreach ($m[0] as [$x, $p]) {
-			$x = str_replace(' ', '', $x);
-			if (preg_match('/^(?:DE|AT)/', $x)) {
-				$x = substr($x, 0, 2) . strtr(substr($x, 2), ['O' => '0', 'I' => '1', 'l' => '1']);
+		preg_match_all('/(?<![\p{L}\d])([A-Z]{2})[ ]?([\dOIl]{2})(?=[ ]{0,2}[A-Za-z\d])/u', $raw, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+		foreach ($m as $x) {
+			$signs = Banks::iban($x[1][0])[0] ?? null;
+			if ($signs === null) {
+				continue;
 			}
+			$tail = '';
+			$p = $x[0][1] + strlen($x[0][0]);
+			for ($n = strlen($signs), $i = 0; $i < $n; $i++, $p++) {
+				for ($gap = 0; $gap < 2 && ($raw[$p] ?? '') === ' '; $gap++) {
+					$p++;
+				}
+				$c = $raw[$p] ?? '';
+				$c = $signs[$i] === 'n' ? strtr($c, 'OIl', '011') : $c;
+				if (!preg_match(['n' => '/^\d$/', 'a' => '/^[A-Z]$/', 'c' => '/^[A-Za-z\d]$/'][$signs[$i]], $c)) {
+					continue 2;
+				}
+				$tail .= strtoupper($c);
+			}
+			if (preg_match('/^[\p{L}\d]/u', mb_strcut($raw, $p, 8, 'UTF-8'))) {
+				continue;   // it goes on: something else
+			}
+			$iban = $x[1][0] . strtr($x[2][0], 'OIl', '011') . $tail;
 			$rem = 0;
-			foreach (str_split(substr($x, 4) . substr($x, 0, 4)) as $c) {
+			foreach (str_split(substr($iban, 4) . substr($iban, 0, 4)) as $c) {
 				$rem = (int)(($rem . (ctype_digit($c) ? $c : (string)(ord($c) - 55))) % 97);
 			}
-			$rem === 1 ? $good[$x] ??= $p : $rest[$x] ??= $p;
+			$rem === 1 ? $good[$iban] ??= $x[0][1] : $rest[$iban] ??= $x[0][1];
 		}
 		return $good + $rest;
 	}
 
-	/** What an account is known by, however it is written: the account number, for a German or Austrian IBAN the one in it, without leading zeros. */
+	/** The IBAN of the account a paper is about, '' when it bears none. */
+	public static function accountIban(string $raw): string {
+		$a = self::account($raw);
+		return Banks::codeOf($a) !== '' ? $a : '';
+	}
+
+	/** What an account is known by, however it is written: the account number, for an IBAN the one in it (Banks::iban()), without leading zeros. */
 	public static function accountKey(string $v): string {
 		$k = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
-		$n = preg_match('/^de\d{20}$/', $k) ? substr($k, 12) : (preg_match('/^at\d{18}$/', $k) ? substr($k, 9) : $k);
-		return ctype_digit($n) ? (ltrim($n, '0') ?: $k) : $k;
+		$m = preg_match('/^[a-z]{2}\d{2}/', $k) ? Banks::iban(strtoupper(substr($k, 0, 2))) : null;
+		$n = $m !== null && $m[4] > 0 && strlen($k) === 4 + strlen($m[0]) ? ltrim(substr($k, 4 + $m[3], $m[4]), '0') : $k;
+		if ($n !== $k && strlen($n) < 4) {
+			return $k;   // hardly a number: the IBAN itself
+		}
+		return ctype_digit($n) ? (ltrim($n, '0') ?: $k) : $n;
 	}
 
 	/**

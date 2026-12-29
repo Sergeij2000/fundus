@@ -1,0 +1,8 @@
+<?php
+
+/* Made by tools/banks.py out of the national list of bank codes (via schwifty, MIT). Not to be changed by hand. */
+return [
+	'names' => ['"NLB Banka" a.d. Banja Luka', 'ASA Banka Dioničko Društvo Sarajevo', 'Addiko Bank', 'Addiko Bank a.d. Banja Luka', 'Atos bank a.d. Banja Luka', 'Banka Srpske ad Banja Luka', 'Bosna Bank International dd Sarajevo', 'Centralna banka BH', 'Intesa Sanpaolo banka dd Sarajevo', 'Komercijalno-investiciona banka d.d. Velika Kladuša', 'MF banka ad Banja Luka', 'MOJA BANKA dd Sarajevo', 'NLB Banka d.d., Sarajevo', 'Naša Banka a.d. Banja Luka', 'Privredna Banka Sarajevo', 'Procredit bank dd Sarajevo', 'Raiffeisen Bank Dioničarsko Društvo Bosna i Hercegovina', 'Razvojna banka Federacije BIH', 'Sparkasse Bank dd Bosna i Hercegovina', 'UniCredit Bank ad Banja Luka', 'UniCredit bank dd Mostar', 'Union banka dd Sarajevo', 'Vakufska banka dd Sarajevo', 'Ziraat Bank BH'],
+	'code' => ['000' => 7, 101 => 14, 102 => 21, 132 => 12, 134 => 1, 137 => 11, 140 => 1, 141 => 6, 154 => 8, 160 => 22, 161 => 16, 186 => 23, 194 => 15, 195 => 17, 198 => 9, 199 => 18, 306 => 2, 338 => 20, 551 => 19, 552 => 3, 554 => 13, 562 => 0, 567 => 4, 568 => 5, 572 => 10],
+	'bic' => ['ABSBBA22' => 18, 'BALVBA22' => 5, 'BBIBBA22' => 6, 'BLBABA22' => 19, 'CBBSBA22' => 7, 'FMBABA22' => 11, 'HAABBA22' => 2, 'HAABBA2B' => 3, 'IBBHBA22' => 17, 'IKBZBA2X' => 1, 'KINBBA22' => 9, 'MEBBBA22' => 15, 'MFBLBA22' => 10, 'PAVLBA22' => 13, 'PBSCBA22' => 14, 'RAZBBA22' => 0, 'RZBABA2S' => 16, 'SABRBA2B' => 4, 'TBTUBA22' => 12, 'TZBBBA22' => 23, 'UBKSBA22' => 21, 'UNCRBA22' => 20, 'UPBKBA22' => 8, 'VAKUBA22' => 22],
+];

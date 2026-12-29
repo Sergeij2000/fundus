@@ -38,7 +38,7 @@ trait BinderOrder {
 			$c = $this->config();
 			$s = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'binder_slots', ''), true) : ($this->recentMem['slots:' . $uid] ?? null);
 			$s = is_array($s) ? $s : [];
-			$this->slotsHeld[$uid] = ['own' => (array)($s['own'] ?? []), 'vals' => (array)($s['vals'] ?? []), 'names' => (array)($s['names'] ?? []), 'docs' => (array)($s['docs'] ?? [])];
+			$this->slotsHeld[$uid] = ['own' => (array)($s['own'] ?? []), 'vals' => (array)($s['vals'] ?? []), 'names' => (array)($s['names'] ?? []), 'docs' => (array)($s['docs'] ?? []), 'banks' => (array)($s['banks'] ?? [])];
 			// known by its number also where an IBAN was kept (Slots::accountKey(), 1.3.6.17); names given have a blank in them
 			foreach (['names', 'docs'] as $part) {
 				$new = [];
@@ -83,6 +83,20 @@ trait BinderOrder {
 		return $this->l->t((string)self::builtinName('account')) . ' ' . Slots::accountName($key);
 	}
 
+	/**
+	 * A bank no list knows (1.3.6.19, Jo: "recognised or definable"): the name given to one paper – tapped, chosen, put into its tab – is kept for the
+	 * bank's code in the IBAN, and all papers of that bank have it. Where a list knows the bank, nothing is learned: its name is the same for all.
+	 */
+	private function learnBank(array $s, int $id, string $name): array {
+		$iban = $id > 0 && trim($name) !== '' ? Slots::accountIban($this->raws([$id])[$id][1] ?? '') : '';
+		if ($iban !== '' && Banks::ofIban($iban) === '') {
+			unset($s['banks'][Banks::codeOf($iban)]);   // the latest last
+			$s['banks'][Banks::codeOf($iban)] = $name;
+			$s['banks'] = array_slice($s['banks'], -500, null, true);
+		}
+		return $s;
+	}
+
 	private function keepSlots(string $uid, array $s): void {
 		foreach (['vals' => 500, 'names' => 1000, 'docs' => 3000] as $k => $max) {
 			foreach ($s[$k] as $id => $list) {
@@ -109,7 +123,7 @@ trait BinderOrder {
 		foreach ($levels as $k) {
 			if (!in_array($k, Slots::PLAIN, true)) {
 				$s ??= $this->slotStore($uid);
-				$out[] = [$k, $s['own'][$k] ?? 0, $s['vals'][$k] ?? 0, $s['names'][$k] ?? 0, $s['docs'][$k] ?? 0];
+				$out[] = [$k, $s['own'][$k] ?? 0, $s['vals'][$k] ?? 0, $s['names'][$k] ?? 0, $s['docs'][$k] ?? 0, $k === 'bank' ? $s['banks'] : 0];
 			}
 		}
 		return $out === [] ? '' : md5((string)json_encode($out));
@@ -203,7 +217,7 @@ trait BinderOrder {
 					}
 				}
 				return ['n' => (string)$v['n'], 'c' => array_values(array_unique($c))];
-			}, $s['vals'][$k] ?? [])];
+			}, $s['vals'][$k] ?? [])] + ($k === 'bank' ? ['banks' => $s['banks']] : []);
 	}
 
 	/**
@@ -266,6 +280,9 @@ trait BinderOrder {
 			if (!in_array($v['auto'], Slots::PLAIN, true) && empty($v['none'])) {
 				foreach ($ids as $f) {
 					$s['docs'][$v['auto']][$f] = [(string)$v['key'], $v['name']];
+					if ($v['auto'] === 'bank') {
+						$s = $this->learnBank($s, (int)$f, $v['name']);
+					}
 				}
 			}
 		}
@@ -395,6 +412,9 @@ trait BinderOrder {
 				break;
 			}
 		}
+		if (!in_array('bank', $first, true) && ($iban = Slots::accountIban($this->raws([$id])[$id][1] ?? '')) !== '' && Banks::ofIban($iban) === '' && !isset($s['banks'][Banks::codeOf($iban)])) {
+			$first[] = 'bank';   // an account of a bank nobody knows yet: that may be its name
+		}
 		$home = $first === [] && Slots::addressed($this->raws([$id])[$id][1] ?? '', $v);
 		if ($home) {
 			array_unshift($first, 'person');
@@ -403,7 +423,7 @@ trait BinderOrder {
 			$first[] = 'sender';
 		}
 		$own = array_map('strval', array_keys(array_filter($s['own'], fn ($o) => ($o['how'] ?? 'words') === 'words')));
-		$all = array_values(array_unique(array_merge($first, ['doctor', 'kind', 'person', 'sender'], $own)));
+		$all = array_values(array_unique(array_merge($first, ['doctor', 'kind', 'person', 'sender', 'bank'], $own)));
 		return ['v' => $v, 'ask' => true, 'home' => $home, 'sug' => array_map(fn ($k) => ['k' => $k, 'name' => $this->levelName($uid, $k)], array_slice($all, 0, 14))];
 	}
 
@@ -472,6 +492,9 @@ trait BinderOrder {
 			$v = mb_substr(trim((string)($l['v'] ?? '')), 0, 120, 'UTF-8');
 			if ($v === '' || in_array($how, ['year', 'month', 'folder', 'label', 'plate', 'account'], true) && empty($l['pick'])) {
 				continue;
+			}
+			if ($k === 'bank') {
+				$s = $this->learnBank($s, $id, $v);
 			}
 			if (!empty($l['pick'])) {
 				if ($id > 0) {
@@ -744,7 +767,7 @@ trait BinderOrder {
 	/** For the file of one's own filing (exportNodes()): without what belongs to single papers. */
 	private function slotsOut(string $uid): array {
 		$s = $this->slotStore($uid);
-		return ['own' => (object)$s['own'], 'vals' => (object)$s['vals'], 'names' => (object)$s['names']];
+		return ['own' => (object)$s['own'], 'vals' => (object)$s['vals'], 'names' => (object)$s['names'], 'banks' => (object)$s['banks']];
 	}
 
 	/** Out of such a file, beside what is there; nothing in it is trusted. */
@@ -765,6 +788,11 @@ trait BinderOrder {
 				if ($n !== '' && $w !== [] && !in_array($n, array_column($s['vals'][$k] ?? [], 'n'), true)) {
 					$s['vals'][$k][] = ['n' => $n, 'w' => $w];
 				}
+			}
+		}
+		foreach (is_array($in['banks'] ?? null) ? array_slice($in['banks'], 0, 500, true) : [] as $code => $n) {
+			if (preg_match('/^[A-Z]{2}:[A-Z\d]{2,11}$/', (string)$code) && $cut($n, 120) !== '') {
+				$s['banks'][(string)$code] ??= $cut($n, 120);
 			}
 		}
 		foreach (is_array($in['names'] ?? null) ? $in['names'] : [] as $k => $list) {
