@@ -81,6 +81,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not fill the folder tree', ['exception' => $e]);
 		}
+		// the year of each document by the date on it (1.3.6.16), once
+		try {
+			$this->indexer->redatePlaces(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not look for the dates on the documents', ['exception' => $e]);
+		}
 		// pictures whose type Nextcloud does not know: photos in the filing (1.3.5.10), once
 		try {
 			$this->indexer->tidyPicturePlaces();

@@ -57,6 +57,9 @@ html.fx-kb .fx-place { max-height: calc(100% - var(--fx-seen-bottom, 0px) - 12px
 .fx-place-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 2px; }
 .fx-place-now { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 0 2px 4px; }
 .fx-place-now .fx-place-name { font-weight: 600; }
+/* why it lies there (1.3.6.16): in the panel and in the properties */
+.fx-why { list-style: none; flex: 1 1 100%; margin: 0; padding: 0 2px 4px; font-size: 13px; line-height: 1.4; color: var(--fa-sub-2, #8a877f); overflow-wrap: anywhere; }
+.fx-why[hidden], .fx-why:empty { display: none; }
 /* the pen: one colour, readable in both modes – a sign as the file kinds' colours, not a design's */
 .fx-place-mark { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px; background: #ffe36e; color: #1d1d1b; font-size: 14px; overflow-wrap: anywhere; }
 /* what changes: the year (1.3.6.7) */

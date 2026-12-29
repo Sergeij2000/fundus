@@ -413,6 +413,13 @@
 				c.append(mv, x);
 				bBox.appendChild(c);
 			});
+			// why it lies there, in sight and not in a tooltip: a phone has none (1.3.6.16)
+			const why = (b.places || []).filter((pl) => (pl.why || []).length);
+			if (why.length) {
+				const ul = el('ul', 'fx-why');
+				why.forEach((pl) => pl.why.forEach((t) => ul.appendChild(el('li', '', (why.length > 1 ? pl.path + ' – ' : '') + t))));
+				bBox.appendChild(ul);
+			}
 			if (!(b.places || []).length) {
 				bBox.appendChild(el('span', 'fx-pd-none', has ? tr('Not filed yet – in the inbox') : tr('No filing binders yet – type a name below to make one')));
 			}

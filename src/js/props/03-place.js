@@ -456,6 +456,7 @@
 			ord.taps.push({ k: 'year', name: tr('Year'), v: o.word.trim() });
 		}
 		const pathBox = el('div', 'fx-ord');
+		const fromBox = el('ul', 'fx-why');   // where the year and the names of the levels are from (1.3.6.16)
 		const askBox = el('div', 'fx-ord-ask');
 		askBox.setAttribute('aria-live', 'polite');
 		const treeBox = el('div', 'fx-ord-preview');
@@ -507,7 +508,9 @@
 			}
 			const mine = ++ord.ask;
 			const none = nav.inbox || (!nav.at && !ord.taps.length);
-			pathBox.hidden = none;
+			pathBox.hidden = fromBox.hidden = none;
+			fromBox.textContent = '';
+			(more.length ? [] : ord.levels).filter((l) => l.why && !l.v).forEach((l) => fromBox.appendChild(el('li', '', (l.is ? l.name + ' ' + l.is : l.name) + ': ' + l.why)));
 			window.FundusOrder.path(pathBox, {
 				tr, start: nav.at ? [nav.own()] : [], levels: nav.at ? ord.levels : ord.taps, hint: tr('tap in the text below …'),
 				change: (l) => {
@@ -751,6 +754,15 @@
 				const here = el('div', 'fx-place-now');
 				here.append(el('span', 'fx-place-sub', tr('Lies in')), el('span', 'fx-place-name', o.places.map((x) => x.path).join(', ')));
 				p.body.appendChild(here);
+				// why (1.3.6.16): from the server, by the very rules that put it there
+				const why = el('ul', 'fx-why');
+				p.body.appendChild(why);
+				if (!more.length) {
+					post({ op: 'why', id: o.doc.id }).then((r) => {
+						const list = (r.places || []).filter((x) => (x.why || []).length);
+						list.forEach((x) => x.why.forEach((t) => why.appendChild(el('li', '', (list.length > 1 ? x.path + ' – ' : '') + t))));
+					}).catch(() => {});
+				}
 			}
 			const req = st.plus.filter((m) => m[0] !== 'year');
 			if (req.length) {
@@ -772,7 +784,7 @@
 					n.textContent = c.enough ? c.n === 1 ? tr('1 other document has this') : tr('{n} other documents have this', { n: num(c.n) }) : '';
 				}).catch(() => {});
 			}
-			p.body.append(nav.box, pathBox, askBox, treeBox, textBox);
+			p.body.append(nav.box, pathBox, fromBox, askBox, treeBox, textBox);
 			go = btn('fx-pd-yes fx-place-main ' + (o.yesClass || ''), tr('File here'), () => (nav.inbox ? toInbox() : inPlace() && !own().length ? arrange() : file({})));
 			p.foot.appendChild(go);
 			toOrder();

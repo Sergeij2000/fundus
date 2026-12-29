@@ -168,7 +168,7 @@ trait BinderOrder {
 
 	/**
 	 * What the levels stand for on these papers. The texts are read 500 at a time and let go again: nothing here may grow with their number.
-	 * @return array<string,array<int,array{0:string,1:string}|string>> level => paper => [key, name]; no entry: without. 'dated' => paper => "YYYY-MM"
+	 * @return array<string,array<int,array{0:string,1:string}|string>> level => paper => [key, name]; no entry: without
 	 */
 	private function slotValues(string $uid, array $levels, array $ids, array $u): array {
 		$defs = [];
@@ -197,9 +197,6 @@ trait BinderOrder {
 				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', ''] : [
 					Slots::plainText(Alike::norm($name . ' ' . ($docs[$f]['title'] ?? '') . ' ' . ($cls[$f][3] ?? ''))), Slots::plainText(Alike::norm($raw)), $raw,
 					$d['sender'], $types[$d['doctype']] ?? '', Slots::plainText(Alike::norm($from))];
-				if ($read && in_array('year', $levels, true) && ($ym = Slots::dated($raw)) !== '') {
-					$out['dated'][$f] = $ym;
-				}
 				foreach ($defs as $k => $def) {
 					$said = $s['docs'][$k][$f] ?? null;
 					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc));
@@ -503,10 +500,7 @@ trait BinderOrder {
 		$u = $this->universe($uid, [$id], [$id => $path]);
 		$have = isset($u[$id]) ? $this->slotValues($uid, $levels, [$id], $u) : [];
 		$this->slotsHeld[$uid] = $was;
-		$ym = isset($u[$id]) ? ($this->docDates($u, [$id])[$id] ?? '') : '';
-		if (isset($have['dated'][$id]) && self::nameDate($path) === null) {
-			$ym = $have['dated'][$id];
-		}
+		[$ym, $from] = isset($u[$id]) ? $this->monthWhy($uid, $node, $id, $u) : ['', ''];
 		$s = $this->slotStore($uid);
 		$out = [];
 		foreach ($levels as $k) {
@@ -517,7 +511,8 @@ trait BinderOrder {
 			$names = array_values(array_unique($names));
 			usort($names, fn ($a, $b) => self::nameCmp($a, $b));
 			$out[] = ['k' => $k, 'name' => $this->levelName($uid, $k), 'is' => match ($k) {
-				'year' => substr($ym, 0, 4), 'month' => $ym === '' ? '' : $this->monthName((int)substr($ym, 5, 2)), 'folder' => '', default => $have[$k][$id][1] ?? '' }, 'all' => array_slice($names, 0, 60)];
+				'year' => substr($ym, 0, 4), 'month' => (int)substr($ym, 5, 2) === 0 ? '' : $this->monthName((int)substr($ym, 5, 2)), 'folder' => '', default => $have[$k][$id][1] ?? '' },
+				'why' => in_array($k, ['year', 'month'], true) ? $from : $this->levelWhy($uid, $k, $id, $have[$k][$id] ?? null), 'all' => array_slice($names, 0, 60)];
 		}
 		return ['levels' => $out];
 	}

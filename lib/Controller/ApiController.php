@@ -940,6 +940,7 @@ class ApiController extends Controller {
 				// the order inside a binder (BinderOrder)
 				'guess' => $s->guessLevel($uid, $id, $a, $b, $whole),
 				'home' => ['names' => $s->household($uid, $a)],
+				'why' => $s->why($uid, $id),
 				'order' => $s->orderFor($uid, $id, $node),
 				'sorted' => $s->sorted($uid, $node, $list('levels'), $id),
 				'arrange' => $s->arrange($uid, $id, $node, $list('levels'), $token),

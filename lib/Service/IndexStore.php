@@ -118,7 +118,7 @@ class IndexStore {
 				'thumb' => $qb->createNamedParameter($doc['thumb'] ?? null),
 				'note' => $qb->createNamedParameter(isset($doc['note']) && $doc['note'] !== null ? mb_substr((string)$doc['note'], 0, 255) : null),
 			])->executeStatement();
-			$this->tree()->put([$doc + ['taken' => DirTree::takenOf((string)$doc['content'])]]);
+			$this->tree()->put([$doc + ['taken' => DirTree::takenOf((string)$doc['content']), 'dated' => DirTree::datedOf((string)$doc['content'])]]);
 			$this->timing['doc'] += microtime(true) - $t;
 			// what it is and who sent it (1.2.6.37) – what was set by hand stays; tags set in Fundus join the file's own (1.2.6.55)
 			$this->lastUntags = '';

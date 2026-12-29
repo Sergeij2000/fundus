@@ -1676,6 +1676,26 @@ class Indexer {
 		}
 	}
 
+	/** Once after the update to 1.3.6.16: the months of the filing by the date on the documents, see DirTree::redate(). */
+	public function redatePlaces(float $deadline): ?int {
+		$this->workerBusy = false;
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			$n = $this->store->tree()->redate($deadline);
+			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === '1') {
+				$this->store->filingChanged();
+			}
+			return $n;
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
 	/** How far that is, 0 … 1. */
 	public function placesShare(): float {
 		return $this->store->tree()->share();

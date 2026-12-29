@@ -3,6 +3,18 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.16 — 2026-12-29
+**New**
+- Fundus says why a document lies where it lies: in the properties below "Filing" and in "File away …" below "Lies in". The word, sender or folder of the rule that fits, what it learned when you filed another one, or that you put it there yourself. Below the levels it says where the year and the names are from.
+
+**Changed**
+- The year of a document is taken from the date on it, in all binders sorted by year or month: first a date in the file name, then the date on the document, only then the date of the file. After the update this is done once for all documents, in the background or with "occ fundus:index".
+- The date on a document is recognised more strictly: no dates of birth, contracts, laws, periods or other letters. "Updated" and "as of" are understood, too.
+
+**Fixed**
+- Tapping a date took the time behind it along and made a level of its own out of it.
+- A year with two digits in a file name could lie in the future ("26-12-27" became 2027).
+
 ## 1.3.6.15 — 2026-12-29
 **New**
 - "A level of your own …" in the rules of a binder, at "Sorted by": a name such as "Kind of insurance" and the words that each get a tab, for example liability, household, pension. A tap on a level shows its words, to add some or take them away. A word is found inside longer ones, too ("Haftpflicht" in "Haftpflichtversicherung").

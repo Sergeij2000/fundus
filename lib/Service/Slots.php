@@ -131,19 +131,41 @@ final class Slots {
 
 	/**
 	 * The date a paper bears, "YYYY-MM", '' without: one that is named so ("Datum:", "Rechnungsdatum", "vom") or stands behind a town
-	 * ("Musterstadt, 02.05.2026"), near the top. Any other date on a paper may be a due date or a birthday: not taken.
+	 * ("Musterstadt, 02.05.2026"), near the top; last of all when it was brought up to date or printed ("Stand:", "letzte Aktualisierung:", 1.3.6.16). Any other date on a paper may be a due date or a birthday: not taken.
 	 */
 	public static function dated(string $raw): string {
 		$top = mb_substr($raw, 0, 2500, 'UTF-8');
 		$day = '(0?[1-9]|[12]\d|3[01])[. \/\-]{1,2}(0?[1-9]|1[0-2]|\p{L}{3,9})[. \/\-]{1,2}((?:19|20)\d\d)(?!\d)';
-		foreach (['(?<!\p{L})(?:\p{L}{0,14}datum|date|dated)\s*[:.]?\s*(?:\p{L}+,?\s+)?(?:den\s+)?', '(?m:^)\s*\p{Lu}[\p{L}\-\/ ]{2,30},\s*(?:den\s+|dem\s+)?', '(?<!\p{L})vom\s+'] as $i => $before) {
-			if (preg_match_all('/' . $before . $day . '/iu', $top, $m, PREG_SET_ORDER)) {
+		// Since 1.3.6.16 this decides the year in every binder, so it has to be sure rather than find something: not when somebody was born, a
+		// contract began or a law was made, not another letter's date, not the first day of a period.
+		$not = '/geburt|gebor|(?<!\p{L})geb\.?\s|fällig|gültig|ablauf|verfall|haltbar|vertrag|eintritt|beginn|zulassung|bestell|auftrag|antrag|liefer|schreiben|brief|mail|police'
+			. '|gesetz|ordnung|satzung|fassung|urteil|zeitraum|periode|seit\s|birth|born|due|expir|contract|order|since|period/iu';
+		// "Musterstadt, 02.05.2026", not "Max Muster, 01.02.1980": two words with a capital are a person unless they begin or go on like a town
+		$town = '(?:\p{Lu}[\p{L}\-]{2,30}|(?:Bad|Sankt|St\.|Neu|Alt|Groß|Klein|Burg|Markt|Hann\.|Castrop|New|Fort)[ ]\p{Lu}[\p{L}\-]+|\p{Lu}[\p{L}\-]+(?:[ ]\/?[ ]?(?:am|an|der|im|in|bei|ob|vor|a\.|d\.)){1,2}[ ]\p{Lu}?[\p{L}.\-]+)';
+		$named = 'den\s+|dem\s+';
+		foreach (['(?<!\p{L})(?:\p{L}{0,14}datum|date|dated)\s*[:.]?\s*(?:\p{L}+,?\s+)?(?:den\s+)?', '(?m:^)\s*(?:' . $town . ',\s*(?:' . $named . ')?|\p{Lu}[\p{L}\-\/ ]{2,30},\s*(?:' . $named . '))',
+			'(?<!\p{L})vom\s+',
+			'(?<!\p{L})(?:stand|aktualisierung|(?:erstellt|aktualisiert|ausgestellt|gedruckt)(?:\s+am)?|updated|issued|printed)\s*[:.]?\s*'] as $before) {
+			$best = 0;
+			if (preg_match_all('/' . $before . $day . '/u' . 'i', $top, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 				foreach ($m as $x) {
-					$mo = ctype_digit($x[2]) ? (int)$x[2] : (BinderService::monthOfName($x[2]) ?? 0);
-					if (!preg_match('/geburt|fällig|gültig|ablauf|birth|due|expir/iu', $x[0]) && $mo > 0 && checkdate($mo, (int)$x[1], (int)$x[3]) && (int)$x[3] <= (int)date('Y') + 1) {
-						return sprintf('%04d-%02d', (int)$x[3], $mo);
+					// "i" lets a small letter pass as a capital: the town's own is looked at here
+					if (preg_match('/^\s*\p{Ll}/u', $x[0][0]) && str_contains($before, $named)) {
+						continue;
+					}
+					$mo = ctype_digit($x[2][0]) ? (int)$x[2][0] : (BinderService::monthOfName($x[2][0]) ?? 0);
+					$line = (string)strrchr("\n" . substr($top, 0, (int)$x[0][1]), "\n");
+					if (preg_match($not, mb_substr($line, -45, null, 'UTF-8') . $x[0][0]) || preg_match('/^\s*(?:bis|-|–|to)\s*\d/iu', substr($top, $x[0][1] + strlen($x[0][0]), 24))) {
+						continue;
+					}
+					$t = $mo > 0 && checkdate($mo, (int)$x[1][0], (int)$x[3][0]) ? (int)mktime(0, 0, 0, $mo, (int)$x[1][0], (int)$x[3][0]) : 0;
+					if ($t > $best && $t <= time() + 31 * 86400) {   // dated ahead a little, never next year's; several of a kind: the latest
+						$best = $t;
 					}
 				}
+			}
+			if ($best > 0) {
+				return date('Y-m', $best);
 			}
 		}
 		return '';
@@ -166,6 +188,10 @@ final class Slots {
 	 */
 	public static function widen(string $line, string $v): string {
 		if (preg_match('/\d/', $v)) {
+			// a date is whole as it stands: the time or a number behind it is something else (1.3.6.16: "12.07.2026 04:50 UTC" became "12.07.2026 04")
+			if (preg_match('/^\D{0,2}(\d{1,2}[.\/\-]\d{1,2}[.\/\-](?:\d{4}|\d\d)|(?:19|20)\d\d-\d\d(?:-\d\d)?)\D{0,2}$/u', $v, $m)) {
+				return $m[1];
+			}
 			foreach ([self::IBAN, self::PLATE, '\d[\d\/.\-]*(?:[ ]\d{2,8})+'] as $re) {
 				foreach (preg_match_all('/(?<![\p{L}\d\-])' . $re . '(?![\p{L}\d\-])/u', $line, $m) ? $m[0] : [] as $x) {
 					if (str_contains($x, trim($v, " ,;:.()"))) {
@@ -203,7 +229,8 @@ final class Slots {
 	 * What a tapped value is by itself, without asking: ['k' => level] or ['how' => 'label', 'label' =>, 'name' =>], else null.
 	 */
 	public static function shape(string $line, string $v): ?array {
-		if (preg_match('/^(?:\D{0,3}\d{1,2}[.\/\- ]{1,2}\d{1,2}[.\/\- ]{1,2})?((?:19|20)\d\d)$/', $v, $m) || preg_match('/^((?:19|20)\d\d)-\d\d(?:-\d\d)?$/', $v, $m)) {
+		// a date with more behind it (a time, stroked over) is still a date and never a number with a name
+		if (preg_match('/^(?:\D{0,3}\d{1,2}[.\/\- ]{1,2}\d{1,2}[.\/\- ]{1,2})?((?:19|20)\d\d)$/', $v, $m) || preg_match('/^\d{1,2}[.\/\-]\d{1,2}[.\/\-]((?:19|20)\d\d)(?!\d)/', $v, $m) || preg_match('/^((?:19|20)\d\d)-\d\d(?:-\d\d)?$/', $v, $m)) {
 			return ['k' => 'year', 'v' => $m[1]];
 		}
 		if (preg_match('/^' . self::PLATE . '$/u', $v)) {

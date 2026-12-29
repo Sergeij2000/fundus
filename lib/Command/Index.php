@@ -158,6 +158,19 @@ class Index extends Command {
 		if ($pl > 0) {
 			$output->writeln(sprintf('Folder tree: %d entries placed.', $pl));
 		}
+		// the year of each document by the date on it (1.3.6.16), once
+		$dl = 0;
+		while (($n = $this->indexer->redatePlaces(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's
+			if ($n < 0 || $this->indexer->workerBusy) {
+				$waitLine();
+			} else {
+				$dl += $n;
+				$output->writeln(sprintf('  dates on the documents: %d entries looked at', $dl));
+			}
+			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				break;
+			}
+		}
 		// pictures whose type Nextcloud does not know: photos in the filing (1.3.5.10), once
 		if (($n = $this->indexer->tidyPicturePlaces()) > 0) {
 			$output->writeln(sprintf('Filing: %d pictures recognised by their names.', $n));

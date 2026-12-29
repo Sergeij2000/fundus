@@ -29,6 +29,7 @@ class BinderService {
 	use BinderJoined;     // words joined with AND, OR and brackets (1.3.6.9)
 	use BinderBack;       // emptied, deleted, taken out: back into the inbox (1.3.6.8)
 	use BinderOrder;      // how a binder is sorted inside: levels, placeholders and their values (1.3.6.14)
+	use BinderWhy;        // why an entry lies where it lies, in words (1.3.6.16)
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
@@ -1505,7 +1506,7 @@ class BinderService {
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, $n['rules']['auto'] ?? []), $nodes), $hand, $this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'auto10']) ?: '');
+		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, $n['rules']['auto'] ?? []), $nodes), $hand, $this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'auto11']) ?: '');
 	}
 
 	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */
@@ -2160,16 +2161,9 @@ class BinderService {
 		}
 		$kind = $levels[$li];
 		$dates = $kind === 'year' || $kind === 'month' ? $this->docDates($u, array_keys($set)) : [];
-		foreach ($dates === [] ? [] : array_intersect_key($vals['dated'] ?? [], $dates) as $f => $ym) {
-			// an order with placeholders reads the papers anyway: the date on them before that of the file, after one in its name (1.3.6.14)
-			if (empty($u[$f]['image']) && self::nameDate((string)$u[$f]['path']) === null) {
-				$dates[$f] = $ym;
-			}
-		}
 		foreach ($dates === [] && $years === [] ? [] : array_intersect_key($years, $set) as $f => $y) {
 			if (in_array($kind, ['year', 'month'], true)) {
-				// the year on the paper before any date of the file; the month only where both speak of the same year
-				$dates[$f] = $y === 0 ? '' : (substr($dates[$f] ?? '', 0, 4) === (string)$y ? $dates[$f] : ($kind === 'year' ? $y . '-00' : ''));
+				$dates[$f] = self::inYear($dates[$f] ?? '', $y, $kind);
 			}
 		}
 		$groups = [];
@@ -2235,6 +2229,11 @@ class BinderService {
 			$out[$vid] = ($out[$vid] ?? []) + $g['set'];
 			$this->autoSplit($vid, $virt[$vid]['path'], $depth + 1, $levels, $li + 1, $g['set'], $u, $folders, $out, $virt, $years, $vals, $uid);
 		}
+	}
+
+	/** The year at the spot marked before any other date (0: none there); the month only where both speak of the same year. */
+	private static function inYear(string $ym, int $y, string $kind): string {
+		return $y === 0 ? '' : (substr($ym, 0, 4) === (string)$y ? $ym : ($kind === 'year' ? $y . '-00' : ''));
 	}
 
 	private function realOf(string $uid, int $id): int {
@@ -2311,7 +2310,7 @@ class BinderService {
 	/**
 	 * A date in a file's name (1.2.7.48, 1.2.7.49): year first "20220109", "2022-01-09", "2022_01_09", "202201060300"
 	 * (with the time), "2022-01"; day first "9.1.2022", "09.01.2022", "09-01-2022", "09_01_2022", "09 01 2022",
-	 * "09.01.22"; with the month's name "9. Januar 2022", "09 Jan 2022", "Januar 2022", "Jan-2022". Only real days, not
+	 * "09.01.22" (also "22-01-09", see $year2); with the month's name "9. Januar 2022", "09 Jan 2022", "Januar 2022", "Jan-2022". Only real days, not
 	 * in the future; the first one in the name counts. @return ?string "YYYY-MM"
 	 */
 	public static function nameDate(string $path): ?string {
@@ -2321,7 +2320,18 @@ class BinderService {
 		$ok = function (int $y, int $mo, int $d = 1) use ($max): bool {
 			return $y >= 1900 && $y <= $max && checkdate($mo, $d, $y);
 		};
-		$year2 = fn (string $y): int => strlen($y) === 2 ? ((int)$y + 2000 <= $max ? 2000 + (int)$y : 1900 + (int)$y) : (int)$y;
+		// A year of two digits (1.3.6.16): never one to come – "26-12-27" is 27 December 2026, not 2027 –, and with "-" or "_" the year may
+		// stand first or last. Both possible: the reading closer to today. Neither: no date in the name.
+		$year2 = function (int $a, int $mo, int $b, string $sep): ?string {
+			$best = null;
+			foreach ($sep === '-' ? [[$b, $a], [$a, $b]] : [[$b, $a]] as [$y, $d]) {
+				$y += $y + 2000 <= (int)date('Y') ? 2000 : ($y >= 50 ? 1900 : 2000);
+				if ($d > 0 && checkdate($mo, $d, $y) && ($t = mktime(0, 0, 0, $mo, $d, $y)) <= time() + 86400 && ($best === null || $t > $best)) {
+					$best = $t;
+				}
+			}
+			return $best === null ? null : date('Y-m', $best);
+		};
 		// year first, with the day: separated or not; a run of digits may go on (the time)
 		if (preg_match_all('/(?<!\d)((?:19|20)\d\d)([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])/', $name, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 			foreach ($m as $x) {
@@ -2333,7 +2343,14 @@ class BinderService {
 		// day first: one or two digits each, the same mark between them, the year with four or two digits
 		if (preg_match_all('/(?<!\d)(?<!\d[._ -])(0?[1-9]|[12]\d|3[01])([._ -])(0?[1-9]|1[0-2])\2((?:19|20)\d\d|\d\d)(?!\d)(?![._-]\d)/u', strtr($name, ['_' => '-']), $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 			foreach ($m as $x) {
-				$y = $year2($x[4][0]);
+				if (strlen($x[4][0]) === 2) {
+					$ym = $year2((int)$x[1][0], (int)$x[3][0], (int)$x[4][0], $x[2][0]);
+					if ($ym !== null) {
+						$found[$x[0][1]] ??= $ym;
+					}
+					continue;
+				}
+				$y = (int)$x[4][0];
 				if ($ok($y, (int)$x[3][0], (int)$x[1][0])) {
 					$found[$x[0][1]] ??= sprintf('%04d-%02d', $y, (int)$x[3][0]);
 				}
@@ -3385,7 +3402,7 @@ class BinderService {
 	/** For the properties dialog: where the entry stands and the tree to choose from. */
 	public function forDoc(string $uid, int $id): array {
 		$path = $this->seen($uid, $id);
-		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->pickTree($uid), 'recent' => $this->recent($uid)];
+		return ['places' => $this->reasons($uid, $id, $path, $this->placesOf($uid, [$id], [$id => $path])[$id] ?? []), 'nodes' => $this->pickTree($uid), 'recent' => $this->recent($uid)];
 	}
 
 	// ------------------------------------------------------------------ filing several at once (1.2.7.3)

@@ -473,6 +473,19 @@ Datum, Kennzeichen, Kontonummern und Nummern wie „Kunden-Nr.“ erkennt Fundus
 
 Liegt das Dokument schon im richtigen Ordner, heißt der Knopf **Anwenden**. Fundus ändert dann nur die Sortierung.
 
+### Warum liegt es hier? {#fh-place-why}
+
+Fundus sagt es dir. In den Eigenschaften steht unter **Ablage**, in **Ablegen …** unter **Liegt in**, was das Dokument an seinen Platz gebracht hat, zum Beispiel:
+
+- „Versicherungen: „Haftpflicht“ im Dateinamen oder Titel“: Ein Wort aus den Regeln des Ablageordners passt.
+- „Wie ein Dokument, das du hier abgelegt hast“: Fundus hat es beim Ablegen gelernt. Dahinter steht, woran es das Dokument erkannt hat.
+- „Du hast es hier abgelegt“: Das war deine eigene Entscheidung.
+- „Jahr 2026: vom Datum auf dem Dokument“: daher kommt das Jahr.
+
+**Passt es nicht?** Lege das Dokument mit **Ablegen …** an den richtigen Platz. Führt ein Wort immer wieder in die Irre, nimm es in den Regeln des Ablageordners heraus.
+
+Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, dem Datum auf dem Dokument (etwa „Datum:“, „Musterstadt, den …“ oder „Stand:“), dem Datum der Datei. Bei Fotos zählt zuerst das Aufnahmedatum.
+
 ### Selbst markieren, nach Jahren ordnen {#fh-place-mark}
 
 Welche Dokumente mitgehen, findet Fundus selbst. Liegt es daneben, tippe nach dem Ablegen auf **Selbst markieren …** und dann auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.

@@ -24,7 +24,9 @@ use OCP\IDBConnection;
  *  2. Written wherever an entry's path, date or kind is written – IndexStore (saveDoc, saveNameDocs, movePaths, syncCodeKinds,
  *     removeDocs) and MailService (relabel, takeArrival) – and nowhere else. New code writing one of these to fundus_docs calls
  *     put() or refresh(). ready() compares the number of rows, so a forgotten place is noticed: the old way counts then.
- *  3. ym follows ONE rule for all entries (monthOf()): when a photo was taken, else a date in the file's name, else the file's date.
+ *  3. ym follows ONE rule for all entries (monthOf()): when a photo was taken, else a date in the file's name, else the date a document bears
+ *     (Slots::dated(), 1.3.6.16 – the file's date is often only that of the upload), else the file's date, never one to come. "taken" holds what the
+ *     entry says itself, a photo's moment or a document's date: kept through a move, where nothing is read again. Mails and clips: their own date.
  *  4. Rows of folders without entries stay; they cost nothing and are found again when the folder is.
  * Tests: tests/server/dir_tree.php, tests/server/binders_branch.php (the same filing as the old way, for every change).
  */
@@ -141,22 +143,38 @@ class DirTree {
 		return preg_match('/Aufnahme ((?:19|20)\d\d)-(\d\d)/', mb_substr($content, 0, 4000, 'UTF-8'), $m) ? (int)($m[1] . $m[2]) : 0;
 	}
 
+	/** The month a document says it is of, 0: it does not. */
+	public static function datedOf(string $content): int {
+		return (int)str_replace('-', '', Slots::dated(mb_substr($content, 0, 4000, 'UTF-8')));
+	}
+
 	/** Rule 3: YYYYMM, 0: unknown. */
 	public static function monthOf(string $path, int $mtime, int $taken, bool $picture): int {
-		if ($taken > 0) {
-			return $taken;
+		return self::monthFrom($path, $mtime, $taken, $picture)[0];
+	}
+
+	/** Rule 3 with where it comes from, so that the reader can be told: taken, name, paper, file; '' unknown. @return array{0:int,1:string} */
+	public static function monthFrom(string $path, int $mtime, int $taken, bool $picture): array {
+		if ($picture && $taken > 0) {
+			return [$taken, 'taken'];
 		}
 		$named = BinderService::nameDate($path);
 		if ($named !== null) {
-			return (int)str_replace('-', '', $named);
+			return [(int)str_replace('-', '', $named), 'name'];
 		}
-		return $mtime > 0 || $picture ? (int)date('Ym', max(0, $mtime)) : 0;
+		if ($taken > 0) {
+			return [$taken, 'paper'];
+		}
+		if ($mtime > time() + 86400) {
+			return [0, ''];   // a clock gone wrong
+		}
+		return $mtime > 0 || $picture ? [(int)date('Ym', max(0, $mtime)), 'file'] : [0, ''];
 	}
 
 	// ------------------------------------------------------------------ writing (rule 2)
 
 	/**
-	 * @param list<array> $docs file_id, owner, path, mimetype, kind, mtime, taken (YYYYMM or 0)
+	 * @param list<array> $docs file_id, owner, path, mimetype, kind, mtime, taken, dated (YYYYMM or 0: a photo's, a document's own)
 	 * @param bool $fill only those without a row (the filling in the background never overwrites a newer one)
 	 */
 	public function put(array $docs, bool $fill = false): void {
@@ -170,7 +188,7 @@ class DirTree {
 			$path = (string)$d['path'];
 			$dir = self::dirOf($path);
 			$what = self::whatOf((string)($d['kind'] ?? ''), (string)$d['mimetype'], $path);
-			$taken = $what === self::PICTURE ? (int)($d['taken'] ?? 0) : 0;
+			$taken = $what === self::PICTURE ? (int)($d['taken'] ?? 0) : ($what === self::DOC && ($d['kind'] ?? '') !== MailService::KIND ? (int)($d['dated'] ?? 0) : 0);
 			$id = self::idOf($owner, $dir);
 			$rows[(int)$d['file_id']] = [(int)$d['file_id'], $owner, $id, $what, self::monthOf($path, (int)$d['mtime'], $taken, $what === self::PICTURE), $taken];
 			for ($p = $dir; !isset($dirs[$i = self::idOf($owner, $p)]); $p = self::dirOf($p)) {
@@ -205,7 +223,8 @@ class DirTree {
 			$taken = $this->column('fundus_place', 'taken', 'file_id', $chunk);
 			$docs = [];
 			foreach ($this->docRows($chunk) as $row) {
-				$docs[] = $row + ['taken' => (int)($taken[(int)$row['file_id']] ?? 0)];
+				$t = (int)($taken[(int)$row['file_id']] ?? 0);
+				$docs[] = $row + ['taken' => $t, 'dated' => $t];
 			}
 			$this->put($docs);
 		}
@@ -220,6 +239,77 @@ class DirTree {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete('fundus_place')->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
 		}
+	}
+
+	/** The date each says itself, out of the first lines of its stored text: photos (camera, date, place) and documents, no mails, no code. */
+	private function withDates(array $docs): array {
+		$read = array_filter($docs, fn ($d) => (string)$d['kind'] !== MailService::KIND
+			&& in_array(self::whatOf((string)$d['kind'], (string)$d['mimetype'], (string)$d['path']), [self::PICTURE, self::DOC], true));
+		$text = [];
+		foreach (array_chunk(array_map(fn ($d) => (int)$d['file_id'], $read), self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id')->selectAlias($qb->createFunction('SUBSTR(' . $qb->getColumnName('content') . ', 1, 4000)'), 'head')->from('fundus_docs')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$text[(int)$row['file_id']] = is_resource($row['head']) ? (string)stream_get_contents($row['head']) : (string)$row['head'];
+			}
+			$r->closeCursor();
+		}
+		return array_map(function ($d) use ($text) {
+			$c = $text[(int)$d['file_id']] ?? '';
+			return $d + ['taken' => self::takenOf($c), 'dated' => self::datedOf($c)];
+		}, $docs);
+	}
+
+	/**
+	 * Once after the update to 1.3.6.16: the months of what has its place already, by rule 3 as it is now (the date a document bears, no year to
+	 * come out of a name). Only rows that differ are written. By file id, so it can stop at any time. @return ?int looked at; null: done
+	 */
+	public function redate(float $deadline): ?int {
+		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === '1') {
+			return null;
+		}
+		$last = (int)$this->config->getAppValue('fundus', 'places_dated_last', '0');
+		$n = 0;
+		while (microtime(true) < $deadline) {   // commits: one per step of 2500 entries, one for how far it is
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'mtime')->from('fundus_docs')
+				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))->orderBy('file_id')->setMaxResults(self::STEP);
+			$r = $qb->executeQuery();
+			$docs = $r->fetchAll();
+			$r->closeCursor();
+			if ($docs === []) {
+				$this->config->setAppValue('fundus', 'places_dated', '1');
+				$this->config->deleteAppValue('fundus', 'places_dated_last');
+				return $n > 0 ? $n : null;
+			}
+			$ids = array_map(fn ($d) => (int)$d['file_id'], $docs);
+			$ym = $this->months($ids);
+			$had = $this->column('fundus_place', 'taken', 'file_id', $ids);
+			$new = [];
+			foreach ($this->withDates($docs) as $d) {
+				$f = (int)$d['file_id'];
+				$what = self::whatOf((string)$d['kind'], (string)$d['mimetype'], (string)$d['path']);
+				if (!isset($ym[$f]) || $what === self::OTHER) {
+					continue;
+				}
+				if ($what === self::PICTURE) {
+					$d['taken'] = (int)($had[$f] ?? 0);   // read when it got its place
+				}
+				$t = $what === self::PICTURE ? $d['taken'] : ($what === self::DOC && $d['kind'] !== MailService::KIND ? $d['dated'] : 0);
+				if ($t !== (int)($had[$f] ?? 0) || self::monthOf((string)$d['path'], (int)$d['mtime'], $t, $what === self::PICTURE) !== $ym[$f]) {
+					$new[] = $d;
+				}
+			}
+			if ($new !== []) {
+				OneCommit::run($this->db, fn () => $this->put($new));
+			}
+			$n += count($docs);
+			$last = end($ids);
+			$this->config->setAppValue('fundus', 'places_dated_last', (string)$last);
+		}
+		return $n;
 	}
 
 	/** Once after the update: a place for every entry, by file id, so it can stop at any time. @return ?int filled; null: all have one */
@@ -244,13 +334,7 @@ class DirTree {
 			$ids = array_map(fn ($d) => (int)$d['file_id'], $docs);
 			$have = $this->column('fundus_place', 'file_id', 'file_id', $ids);
 			$docs = array_filter($docs, fn ($d) => !isset($have[(int)$d['file_id']]));
-			// the stored text of pictures only: a few lines (camera, date, place)
-			$pics = array_filter($docs, fn ($d) => self::whatOf((string)$d['kind'], (string)$d['mimetype'], (string)$d['path']) === self::PICTURE);
-			$text = $this->column('fundus_docs', 'content', 'file_id', array_map(fn ($d) => (int)$d['file_id'], $pics));
-			$docs = array_map(function ($d) use ($text) {
-				$c = $text[(int)$d['file_id']] ?? '';
-				return $d + ['taken' => self::takenOf(is_resource($c) ? (string)stream_get_contents($c, 4000) : (string)$c)];
-			}, array_values($docs));
+			$docs = $this->withDates(array_values($docs));
 			// a step is one commit, folders and entries together (1.3.5.8, Jo's server: a commit takes up to a second there, and each
 			// folder had one of its own – 1000 entries a minute, six hours for all)
 			if ($docs !== []) {
@@ -392,6 +476,11 @@ class DirTree {
 			$out += array_map('intval', $this->column('fundus_place', 'ym', 'file_id', $chunk));
 		}
 		return $out;
+	}
+
+	/** The month an entry says itself (rule 3: a photo's moment, a document's date), 0: none. */
+	public function saidBy(int $id): int {
+		return $this->there() ? (int)($this->column('fundus_place', 'taken', 'file_id', [$id])[$id] ?? 0) : 0;
 	}
 
 	/** The folders' paths. @param int[] $ids @return array<int,string> */

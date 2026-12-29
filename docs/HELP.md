@@ -530,6 +530,21 @@ Dates, number plates, account numbers and numbers such as “Customer no.” nee
 
 If the document is in the right binder already, the button says **Apply**. Fundus then only changes how the binder is sorted.
 
+<a id="fh-place-why"></a>
+
+### Why does it lie here?
+
+Fundus tells you. In the properties below **Filing**, and in **File away …** below **Lies in**, you read what brought the document to its place, for example:
+
+- “Insurance: “liability” in the file name or title”: a word from the rules of the binder fits.
+- “Like a document you filed here”: Fundus learned it when you filed. Behind it stands what it recognised the document by.
+- “You put it here”: that was your own decision.
+- “Year 2026: from the date on the document”: this is where the year is from.
+
+**Is it wrong?** Put the document in its right place with **File away …**. If a word misleads again and again, take it out of the rules of the binder.
+
+Fundus takes the year from the first of these it finds: the date in the file name, the date on the document (such as “Date:” or “updated:”), the date of the file. For photos, the date they were taken comes first.
+
 <a id="fh-place-mark"></a>
 
 ### Marking it yourself, filing by year
