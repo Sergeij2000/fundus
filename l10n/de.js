@@ -1270,6 +1270,7 @@ OC.L10N.register(
         "{n} documents moved along": "{n} Dokumente mitgenommen",
         "The text inside this PDF is damaged: Fundus only goes by its name, folder and sender.": "Der Text in diesem PDF ist beschädigt: Fundus richtet sich nur nach Name, Ordner und Absender.",
         "The text inside this PDF is damaged, although it looks right. Fundus does not file by it. If text recognition is set up, the pages are read anew in the background.": "Der Text in diesem PDF ist beschädigt, auch wenn es richtig aussieht. Fundus sortiert nicht danach. Ist die Texterkennung eingerichtet, werden die Seiten im Hintergrund neu gelesen.",
+        "No matches": "Ohne Treffer",
         "Used lately": "Zuletzt benutzt",
         "New tab “{name}”": "Neues Register „{name}“",
         "Filing binder": "Ablageordner",

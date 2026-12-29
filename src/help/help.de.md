@@ -422,10 +422,11 @@ Die Ablage ordnet deine Dokumente nach Themen, wie Aktenordner im Regal. Verscho
 
 ![Die Ablage](filing 65%)
 
-Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin:
+Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noch darin. In der Zeile über der Liste steht in Klammern immer, wie viele Dokumente hier liegen:
 
 ![Im Ablageordner „Handwerker“](filing-in 65%)
 
+- **Mit einem Suchbegriff:** Die Zahlen zeigen dann nur die Treffer, je Ablageordner und Register. Wo nichts gefunden wurde, steht **Ohne Treffer (0)**. Dort geht es erst weiter, wenn du den Suchbegriff löschst.
 - **Zurück:** der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
 - **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.

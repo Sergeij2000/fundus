@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.22 — 2026-12-29
+**New**
+- The line above the list always shows how many documents are in the binder or tab, in brackets.
+- With a search term, the filing shows its binders and tabs with the number of matches in each. Those without any are listed under "No matches (0)". Until now they were hidden, as if the filing did not open.
+
+**Fixed**
+- Scans whose text layer sets every word by itself came out with their words stuck together: scanner programs, older text recognition. They are read rightly now. The gaps between words are better in many other PDFs, too.
+- Such scans no longer go to the text recognition once more. Those already waiting are read again and taken off the list by themselves.
+- A PDF recognised before is recognised once more only when its text is really unreadable.
+
 ## 1.3.6.21 — 2026-12-29
 **Fixed**
 - "occ fundus:index" also finds PDFs with a damaged text and reads them again in the same run; until now only the background job did.

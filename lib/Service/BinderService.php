@@ -2528,6 +2528,51 @@ class BinderService {
 		return !empty($n['auto']) && empty($n['none']) && !in_array($n['auto'], Slots::PLAIN, true) ? ['named' => true] : [];
 	}
 
+	/** All documents of the filing, each once: those in the binders and those in the inbox (1.3.6.22). */
+	private function countAll(string $uid, array $nodes): int {
+		$p = $this->placed($uid);
+		$all = $p['inbox'];
+		foreach ($nodes as $n) {
+			if ($n['parent'] === 0) {
+				$all += $p['sets'][$n['id']] ?? [];
+			}
+		}
+		return count(array_diff_key($all, $this->privateIds($uid)));
+	}
+
+	/**
+	 * Of these documents (the matches of a search), how many lie in each binder or tab right below $ref ("" the top, "#12") – and at the top in the
+	 * inbox. None in it: not named. @param list<int> $ids @return array<int|string,int>
+	 */
+	public function hitsIn(string $uid, string $ref, array $ids): array {
+		$ids = array_fill_keys($ids, true);
+		$at = preg_match('/^#(-?\d+)$/', trim($ref), $m) ? (int)$m[1] : 0;
+		if ($ids === [] || ($at === 0 && !in_array(trim($ref), ['', '#0'], true))) {
+			return [];
+		}
+		$of = [];
+		$p = $this->privateBinder();
+		if (PrivateBinder::owns($at)) {
+			foreach ($p?->browse($uid, $at)['kids'] ?? [] as $k) {
+				$of[$k['id']] = $p->docsIn($uid, (int)$k['id'], false);
+			}
+		} else {
+			$placed = $this->placed($uid);
+			foreach ($this->allNodes($uid) as $n) {
+				if ($n['parent'] === $at) {
+					$of[$n['id']] = $placed['sets'][$n['id']] ?? [];
+				}
+			}
+			if ($at === 0) {
+				$of['inbox'] = $placed['inbox'];
+				if (($card = $p?->card($uid)) !== null) {
+					$of[$card['id']] = $p->docsIn($uid, (int)$card['id'], false);
+				}
+			}
+		}
+		return array_filter(array_map(fn ($set) => count(array_intersect_key($ids, $set)), $of));
+	}
+
 	private function browseOwn(string $uid, int $id, bool $quick): array {
 		if ($quick) {
 			// the names alone, without counting (1.2.7.13): shown at once, the numbers follow; the automatic tabs when
@@ -2563,7 +2608,7 @@ class BinderService {
 					'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])] + self::named($n);
 			}
 		}
-		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? 0 : (int)($c['counts'][$id] ?? 0),
+		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? $this->countAll($uid, $nodes) : (int)($c['counts'][$id] ?? 0),
 			'loose' => $id === 0 ? 0 : count(array_diff_key($this->docsIn($uid, '#' . $id, true) ?? [], $this->privateIds($uid))), 'inbox' => $id === 0 ? $c['inbox'] : null];
 	}
 

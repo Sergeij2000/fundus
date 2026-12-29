@@ -16,6 +16,10 @@ declare(strict_types=1);
  *    own encoding is taken. The library read two letters at a time and looked the odd last one up in the wrong table.
  *  - Words set one by one: whether there is a gap between two pieces of a line is measured by the widths of the letters, where the font tells
  *    them. The library guesses half the font's size for each letter and wants two more before it sees a space.
+ * 1.3.6.22 (scans recognised long ago came back as "DearMrsExample" and went to the OCR again): scanner programs and older OCR lay every word by
+ *    itself, without a space, and squeeze or stretch it (Tz) to fit the picture. Their fonts tell no widths in the usual place: one of the standard
+ *    fonts (its widths are given by the PDF standard) or a font with codes of two bytes (W, DW). Both are measured now, Tz too.
+ *    Test: tests/server/pdf_repair.php.
  *
  * If the library ever changes so that the patterns are not found, it is used as it is.
  */
@@ -56,6 +60,69 @@ if (!defined('FUNDUS_PDF_FONT_FIX')) {
             && \in_array((string) $this->get('Subtype'), ['TrueType', 'Type1', 'MMType1'], true);
     }
 
+    private int $fxBytes = 1;       // of a code
+    private float $fxElse = 0.0;    // the width of a letter the list does not name; 0: not told
+
+    /** The standard fonts every program has: a PDF need not tell their widths. @return array<int,float> */
+    private static function fxStandard(string $name): array
+    {
+        $sets = [
+            'helv' => '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584',
+            'time' => '250 333 408 500 500 833 778 180 333 333 500 564 250 333 250 278 500 500 500 500 500 500 500 500 500 500 278 278 564 564 564 444 921 722 667 667 722 611 556 722 722 333 389 722 611 889 722 722 556 722 667 556 611 722 722 944 722 722 611 333 278 333 469 500 333 444 500 444 500 444 333 500 500 278 278 500 278 778 500 500 500 500 333 389 278 500 500 722 500 500 444 480 200 480 541',
+        ];
+        if (1 === preg_match('/courier/i', $name)) {
+            return array_fill(32, 224, 600.0);
+        }
+        $key = 1 === preg_match('/helvetica|arial/i', $name) ? 'helv' : (1 === preg_match('/times/i', $name) ? 'time' : '');
+        if ('' === $key) {
+            return [];
+        }
+        $list = array_combine(range(32, 126), array_map('floatval', explode(' ', $sets[$key])));
+        // letters with accents are as wide as those without
+        foreach (['A' => [192, 197], 'E' => [200, 203], 'I' => [204, 207], 'O' => [210, 214], 'U' => [217, 220], 'a' => [224, 229], 'e' => [232, 235], 'i' => [236, 239], 'o' => [242, 246], 'u' => [249, 252]] as $as => [$from, $to]) {
+            $list += array_fill($from, $to - $from + 1, $list[\ord($as)]);
+        }
+
+        return $list + array_fill(127, 129, 556.0);
+    }
+
+    /** A list of numbers, lists among them – also one that is an object of its own ("/Widths 12 0 R": its entries are where a header is kept). */
+    private static function fxNumbers($list): array
+    {
+        $c = $list instanceof PDFObject ? $list->getHeader()->getElements() : (\is_object($list) && method_exists($list, 'getContent') ? $list->getContent() : $list);
+
+        return \is_array($c) ? array_map(static fn ($e) => \is_array(\is_object($e) && method_exists($e, 'getContent') ? $e->getContent() : $e) || $e instanceof PDFObject
+            ? self::fxNumbers($e) : (float) (string) $e, array_values($c)) : [];
+    }
+
+    /** The widths of a font with codes of two bytes: "W" as [first [w w w] first last w …], "DW" for the others. */
+    private function fxWide(): void
+    {
+        $font = $this->get('DescendantFonts');
+        $font = method_exists($font, 'getContent') && \is_array($font->getContent()) ? (array_values($font->getContent())[0] ?? null) : null;
+        if (!\is_object($font) || 1 !== preg_match('/^Identity-H$/', (string) $this->get('Encoding'))) {
+            return;
+        }
+        $this->fxBytes = 2;
+        $this->fxElse = $font->has('DW') ? (float) (string) $font->get('DW') : 1000.0;
+        $w = $font->has('W') ? self::fxNumbers($font->get('W')) : [];
+        for ($i = 0, $n = \count($w); $i + 1 < $n;) {
+            if (\is_array($w[$i + 1])) {
+                foreach ($w[$i + 1] as $k => $x) {
+                    $this->fxWidths[(int) $w[$i] + $k] = $x;
+                }
+                $i += 2;
+            } elseif ($i + 2 < $n && !\is_array($w[$i + 2])) {
+                for ($c = (int) $w[$i], $to = min((int) $w[$i + 1], $c + 65535); $c <= $to; ++$c) {
+                    $this->fxWidths[$c] = $w[$i + 2];
+                }
+                $i += 3;
+            } else {
+                break;
+            }
+        }
+    }
+
     /** How wide these pieces are drawn, in parts of the font's size; null: not told for every letter. */
     public function fxWidth(array $commands): ?float
     {
@@ -65,15 +132,20 @@ if (!defined('FUNDUS_PDF_FONT_FIX')) {
                 if (!$this->has('DescendantFonts') && $this->has('Widths') && $this->has('FirstChar')) {
                     $first = (int) (string) $this->get('FirstChar');
                     $list = $this->get('Widths');
-                    foreach (method_exists($list, 'getContent') && \is_array($list->getContent()) ? array_values($list->getContent()) : [] as $i => $w) {
-                        $this->fxWidths[$first + $i] = (float) (string) $w;
+                    foreach (self::fxNumbers($list) as $i => $w) {
+                        $this->fxWidths[$first + $i] = \is_array($w) ? 0.0 : $w;
                     }
+                } elseif ($this->has('DescendantFonts')) {
+                    $this->fxWide();
+                } else {
+                    $this->fxWidths = self::fxStandard((string) $this->get('BaseFont'));
                 }
             } catch (\Throwable $e) {
                 $this->fxWidths = [];
+                $this->fxElse = 0.0;
             }
         }
-        if ([] === $this->fxWidths) {
+        if ([] === $this->fxWidths && $this->fxElse <= 0.0) {
             return null;
         }
         $sum = 0.0;
@@ -83,8 +155,8 @@ if (!defined('FUNDUS_PDF_FONT_FIX')) {
                 continue;
             }
             $t = '<' === $c[PDFObject::TYPE] ? self::decodeHexadecimal('<'.$c[PDFObject::COMMAND].'>') : self::decodeOctal((string) $c[PDFObject::COMMAND]);
-            for ($i = 0, $n = \strlen($t); $i < $n; ++$i) {
-                $w = $this->fxWidths[\ord($t[$i])] ?? 0.0;
+            for ($i = 0, $n = \strlen($t); $i < $n; $i += $this->fxBytes) {
+                $w = $this->fxWidths[1 === $this->fxBytes ? \ord($t[$i]) : 256 * \ord($t[$i]) + \ord($t[$i + 1] ?? "\0")] ?? $this->fxElse;
                 if ($w <= 0.0) {
                     return null;
                 }
@@ -120,11 +192,15 @@ PHP,
                                 }
                                 if ($curX >= abs($factorX * 7)) {
 PHP,
-				"        \$current_position = ['x' => false, 'y' => false];\n" => "        \$current_position = ['x' => false, 'y' => false];\n        \$fxEnd = null;\n",
+				"        \$current_position = ['x' => false, 'y' => false];\n" => "        \$current_position = ['x' => false, 'y' => false];\n        \$fxEnd = null;\n        \$fxTz = 1.0;\n        \$fxTzs = [];\n",
+				// squeezed or stretched letters; kept and given back with the rest of the state
+				"                    case 'Tz':\n" => "                    case 'Tz':\n                        \$fxTz = max(0.01, (float) trim((string) \$command[self::COMMAND]) / 100);\n                        break;\n\n                    case 'fxNone':\n",
+				"                        \$clipped_position_cm[] = \$current_position_cm;\n" => "                        \$clipped_position_cm[] = \$current_position_cm;\n                        \$fxTzs[] = \$fxTz;\n",
+				"                        \$current_position_cm = array_pop(\$clipped_position_cm);\n" => "                        \$current_position_cm = array_pop(\$clipped_position_cm);\n                        \$fxTz = array_pop(\$fxTzs) ?? 1.0;\n",
 				"                        // If there is no ActualText pending then write\n" => <<<'PHP'
                         $fxSize = abs($current_font_size * $current_position_tm['a']);
                         $fxWide = $fxSize > 0 && null !== $current_font && !$actual_text ? $current_font->fxWidth($command[self::COMMAND]) : null;
-                        $fxEnd = $fxSize <= 0 || $actual_text ? null : [null === $fxWide ? null : $currentX + $fxWide * $fxSize, $fxSize, mb_strlen(trim($newtext)), $currentX];
+                        $fxEnd = $fxSize <= 0 || $actual_text ? null : [null === $fxWide ? null : $currentX + $fxWide * $fxSize * $fxTz, $fxSize, mb_strlen(trim($newtext)), $currentX];
 
                         // If there is no ActualText pending then write
 

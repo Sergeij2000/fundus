@@ -6328,7 +6328,9 @@
  * Inside a binder the line becomes the way there ("Filing › Vehicles › B-XY123", each part a step back) with a
  * "←" in front: a tap one step up, a long press to the top of the filing, at the top back to the ordinary list.
  * The list shows what lies in the node itself (in none of its tabs); something searched is searched in the node
- * with all its tabs. The filter chips stay the filter's own (Jo: no mixing).
+ * with all its tabs, and the cards stay and carry the matches in each instead of all documents (1.3.6.22, Jo: with a word left in the search
+ * field the filing "did not open"): those without any stand in one line, "No matches (0): …", and cannot be gone into. The number of
+ * documents is always in the line, in brackets. The filter chips stay the filter's own (Jo: no mixing).
  *   FundusAblage({ tr, get(url) → Promise(json), box, list, onChange(), relabel(), redrawLine(), searching() }) → controller:
  *     active(), atTop(), params(q) → { binder, loose } for /api/search, line(countEl, totalText) → the line,
  *     openId(id), go(places, anchorEl), placeholder(text), refresh()
@@ -6351,6 +6353,7 @@
 		const tr = o.tr;
 		const box = o.box;
 		let way = null;      // null: the ordinary list; []: the top of the filing; else [{id, name}] down to the node
+		let hits = null;     // searched: { at: place, n: matches per card } of the last answer
 		let view = null;     // the answer of /api/binders/browse for where we are
 		let seq = 0;
 		let longAt = 0;      // when "←" was held last
@@ -6663,14 +6666,31 @@
 			n.append(el('span', '', m[1]), el('span', '', m[2]));
 			return n;
 		};
+		/** The number for the line: of the list where it is searched, filtered or the inbox, else all in the node with its tabs; '' while not known. */
+		const numberHere = (total) => {
+			const h = here();
+			if ((o.searching && o.searching()) || (o.narrowed && o.narrowed()) || (h && h.id === INBOX)) {
+				return stale ? '' : String(total);
+			}
+			// (kept by a version before 1.3.6.22: the top had none)
+			if (!view || view.pending || view.quick || typeof view.count !== 'number' || (!h && !view.count && ((view.kids || []).some((k) => k.count > 0) || view.inbox > 0))) {
+				return '';
+			}
+			return Number(view.count).toLocaleString();
+		};
 		/** The cards above the list: the inbox and the binders at the top, a node's tabs inside it. */
 		function draw() {
 			box.textContent = '';
-			box.hidden = way === null || (o.searching && o.searching());
-			if (way === null || !view) {
+			const asked = !!(o.searching && o.searching());
+			const found = asked && hits && hits.at === placeKey(way) ? hits.n : null;
+			// searched: the cards come with the matches; before the first answer, and in the inbox, there are none
+			box.hidden = way === null || (asked && !found);
+			if (way !== null && view) {
+				isReady();   // the list may come – also when there are no cards to wait for
+			}
+			if (way === null || !view || box.hidden) {
 				return;
 			}
-			isReady();
 			if (o.list && o.list.classList.contains('fx-abl-wait')) {
 				o.list.classList.toggle('fx-abl-bare', bare());   // known a moment later
 			}
@@ -6705,14 +6725,28 @@
 				li.appendChild(b);
 				list.appendChild(li);
 			};
-			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
-				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
+			const nOf = (id, n) => (found ? found[id] || 0 : n);
+			const none = [];   // searched and nothing in them
+			if (!way.length && view.inbox !== null && view.inbox !== undefined && found && !nOf(INBOX)) {
+				none.push(tr('Inbox – without a place'));
+			} else if (!way.length && view.inbox !== null && view.inbox !== undefined) {
+				card('inbox', tr('Inbox – without a place'), nOf(INBOX, view.inbox), () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
 			}
-			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name, named: k.named }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, named: k.named, inside: way.length > 0 }));
+			(view.kids || []).forEach((k) => (found && !nOf(k.id) ? none.push(k.name) : card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, nOf(k.id, k.count), () => go(way.concat([{ id: k.id, name: k.name, named: k.named }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, named: k.named, inside: way.length > 0 })));
 			if (list.children.length) {
 				box.appendChild(list);
-			} else if (!way.length) {
+			}
+			if (none.length) {
+				const z = el('p', 'fx-abl-zero');
+				z.append(el('b', '', tr('No matches') + ' (0)'), ': ' + none.join(', '));
+				z.title = none.join('\n');
+				box.appendChild(z);
+			}
+			if (!list.children.length && !none.length && !way.length) {
 				box.appendChild(el('p', 'fx-abl-note', tr('No filing binders yet – set them up in the personal settings of Fundus.')));
+			}
+			if (found) {
+				return;   // below them the matches, not "only what lies in here itself"
 			}
 			if (way.length && here().id === INBOX && o.stacks) {
 				const b = el('button', 'fx-abl-stacks', tr('Lay out in stacks …'));   // js/props 03-place.js
@@ -6817,8 +6851,10 @@
 					}
 					crumb.appendChild(pt.node);
 				});
-				if (way.length && total && !stale) {
-					crumb.appendChild(el('span', 'fx-abl-total', '· ' + total));
+				// how many documents are in here – searched or filtered: of those. Always there, 0 too (1.3.6.22)
+				const n = numberHere(total);
+				if (n !== '') {
+					crumb.appendChild(el('span', 'fx-abl-total', '(' + n + ')'));
 				}
 				// where one stands: the same menu with the right button (held, the way leads to the top)
 				if (way.length && here().id !== INBOX && !(way[0].id <= PRIVATE) && o.nodeMenu) {
@@ -7011,6 +7047,14 @@
 				}
 			},
 			redraw: draw,
+			/** The answer of a search: the matches in each binder or tab right below (inPlaces); nothing found at all: none in any. */
+			found(data) {
+				const n = way !== null && o.searching && o.searching() && !(here() && here().id === INBOX) ? data.inPlaces || (data.total === 0 ? {} : null) : null;
+				if (n || !(o.searching && o.searching())) {
+					hits = n ? { at: placeKey(way), n } : null;
+				}
+				draw();
+			},
 			/** The list's answer for where we are is there: its count may show again. */
 			/** The list just come is from before the last change of the filing: asked for again with the tabs (1.3.5.5). */
 			pending() {

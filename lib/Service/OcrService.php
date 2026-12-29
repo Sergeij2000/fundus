@@ -400,7 +400,29 @@ class OcrService {
 	 * changed since its row was settled).
 	 */
 	public function noteIndexed(int $fileId, string $owner, string $path, string $text, int $pages, int $mtime, bool $broken = false): void {
-		if (!$this->active() || $pages <= 0 || !$this->inScope($owner, $path) || (!$broken && !self::sparse($text, $pages))) {
+		if ($pages <= 0) {
+			return;
+		}
+		try {
+			// waiting because its text was taken for nonsense, and now it is read rightly, or only its spaces are missing and the service has recognised
+			// it before (TextSound, rule 3; 1.3.6.22: 1 000 scans recognised long ago waited for days)
+			$row = $this->row($fileId);
+			$ours = $row !== null && ($row['ms'] ?? null) !== null && (int)$row['mtime'] === $mtime;
+			$again = $broken && !($ours && !TextSound::unreadable($text));
+			if ($row !== null && (int)$row['state'] === self::ST_QUEUED && ($row['note'] ?? '') === self::NOTE_READ && !$again) {
+				if ($broken || $ours || !self::sparse($text, $pages)) {
+					$this->setState($fileId, $ours ? self::ST_DONE : self::ST_HASTEXT, null, (int)$row['tries'], $mtime, true);
+					return;
+				}
+				$this->setState($fileId, self::ST_QUEUED, null, 0, $mtime);   // too little text: a scan like any other
+			}
+			if ($broken && !$again) {
+				return;
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus OCR: could not settle a PDF: ' . $e->getMessage(), ['app' => 'fundus']);
+		}
+		if (!$this->active() || !$this->inScope($owner, $path) || (!$broken && !self::sparse($text, $pages))) {
 			return;
 		}
 		try {
@@ -2098,15 +2120,18 @@ class OcrService {
 		return $row === false ? null : $row;
 	}
 
-	private function setState(int $fileId, int $state, ?string $note, int $tries, int $mtime): void {
+	/** @param bool $still not counted as settled now: "n per hour" is what the service did */
+	private function setState(int $fileId, int $state, ?string $note, int $tries, int $mtime, bool $still = false): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_ocr')
 			->set('state', $qb->createNamedParameter($state, IQueryBuilder::PARAM_INT))
 			->set('note', $qb->createNamedParameter($note, $note === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
 			->set('tries', $qb->createNamedParameter($tries, IQueryBuilder::PARAM_INT))
 			->set('mtime', $qb->createNamedParameter($mtime, IQueryBuilder::PARAM_INT))
-			->set('updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		if (!$still) {
+			$qb->set('updated', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT));
+		}
 		$qb->executeStatement();
 	}
 

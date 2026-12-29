@@ -844,6 +844,15 @@ class SearchService {
 		$this->lap('sort');
 		$total = count($hits);
 		$this->noteKeys($hits);
+		// searched while browsing the filing (1.3.6.22): how many of the matches lie in each binder or tab one could go into next
+		$inPlaces = null;
+		if ($ord === null && !empty($p['places']) && $counting) {
+			try {
+				$inPlaces = \OCP\Server::get(BinderService::class)->hitsIn($uid, (string)($p['binder'] ?? ''), array_column($hits, 'fileId'));
+			} catch (\Throwable $e) {
+				// no numbers then: the cards stay away, as before
+			}
+		}
 		if ($ord !== null) {
 			$first = $ord['offset'];
 			[$offset, $limit, $cursor] = [0, $ord['limit'], true];
@@ -975,7 +984,7 @@ class SearchService {
 			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev,
 			'near' => $around ? $near : 0, 'partOf' => $partOf, 'cursor' => $cursor,
 			// anything after this part? A cut off list goes on past its end, but for the end of a part around an entry
-			'rest' => $rest] + ($filingOld ? ['filingPending' => true] : []) + ($this->placesWait ? ['placesPending' => true] : []);
+			'rest' => $rest] + ($inPlaces !== null ? ['inPlaces' => (object)$inPlaces] : []) + ($filingOld ? ['filingPending' => true] : []) + ($this->placesWait ? ['placesPending' => true] : []);
 	}
 
 	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */

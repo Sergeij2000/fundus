@@ -1286,7 +1286,7 @@ class IndexStore {
 		return ['rows' => $out, 'last' => $owners === [] ? $after : max(array_keys($owners)), 'seen' => count($owners)];
 	}
 
-	/** PDFs whose stored text is nonsense, by file id (1.3.6.20, TextSound). As docsWithBlobs(). */
+	/** PDFs whose stored text is nonsense or has its words sticking together, by file id (1.3.6.20, 1.3.6.22, TextSound). As docsWithBlobs(). */
 	public function docsBroken(int $after, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'owner')->from('fundus_docs')
@@ -1302,7 +1302,7 @@ class IndexStore {
 		$r->closeCursor();
 		$out = [];
 		foreach ($this->heads(array_keys($owners), 4000, false) as $id => $text) {
-			if (!TextSound::marked($text) && TextSound::broken($text)) {
+			if (TextSound::marked($text) || TextSound::tight($text) || TextSound::broken($text)) {
 				$out[] = ['file_id' => $id, 'owner' => $owners[$id]];
 			}
 		}

@@ -666,9 +666,15 @@ class TextExtractor {
 	// -------------------------------------------------------------------- PDF
 
 	public function pdf(string $path): array {
-		$r = $this->pdfOnce($path);
+		// without the empty bytes that fonts with codes of two bytes leave between the letters – clean() drops them later anyway. Judged with
+		// them in it, half as many spaces were counted and a sound scan went to the OCR again (1.3.6.22)
+		$once = function (bool $plain) use ($path): array {
+			$r = $this->pdfOnce($path, $plain);
+			return ['text' => str_replace("\0", '', $r['text'])] + $r;
+		};
+		$r = $once(false);
 		// nonsense instead of the text on the pages: other ways are tried, at the worst it is marked (TextSound, 1.3.6.20)
-		$r['text'] = TextSound::best($r['text'], fn (): string => $this->pdfOnce($path, true)['text']);
+		$r['text'] = TextSound::best($r['text'], fn (): string => $once(true)['text']);
 		$r['broken'] = TextSound::marked($r['text']);
 		return $r;
 	}

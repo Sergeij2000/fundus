@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.21';
+	const VERSION = '1.3.6.22';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -1431,7 +1431,10 @@
 		const ap = abl() ? abl().params(f.q) : {};
 		Object.keys(ap).forEach((k) => qs.set(k, ap[k]));
 		if (!append && st.abl) {
-			st.abl.redraw();   // its cards only without a search term
+			st.abl.redraw();   // with a search term its cards carry the matches: they come with the answer
+			if (f.q !== '' && st.abl.active()) {
+				qs.set('places', '1');   // how many of them lie in each binder or tab (1.3.6.22)
+			}
 		}
 		if (!append) {
 			st.lastQs = qs.toString();   // the list's question, without a place in it: every part of it is asked with this (listAsk)
@@ -1484,6 +1487,9 @@
 				renderEmpty(tr('Search failed. Please try again.'));
 			}
 			return;
+		}
+		if (!append && st.abl) {
+			st.abl.found(data);
 		}
 		if (!append && st.abl && data.filingPending) {
 			st.abl.pending();   // the filing still being worked out: this list again in a moment (1.3.5.5)
@@ -1699,6 +1705,8 @@
 					}
 				},
 				searching: () => f.q !== '',
+				// a filter is on: the list's number, not that of the whole binder (1.3.6.22)
+				narrowed: () => !!(f.type || f.folder || f.from || f.to || f.span || favMode()),
 				nodeMenu: window.FundusPlace ? (node, x, y) => filingMenu(node, x, y) : null,
 				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),

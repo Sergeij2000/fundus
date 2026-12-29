@@ -15,6 +15,8 @@ namespace OCA\Fundus\Service;
  *  2. Then other ways are tried, the best by real words wins: without the PDF's own tables, with all letters moved back by the same step.
  *  3. Still nonsense: the pages are recognised from their picture by the OCR service, when there is one. The PDF itself is never changed for this;
  *     the text is kept beside it (OcrService, NOTE_READ).
+ *     A scan the OCR service has recognised already comes there again only when its text is nonsense, not when merely the spaces are missing: the
+ *     service would write the same once more. One waiting whose text turns out sound is taken off the list (OcrService::noteIndexed(), 1.3.6.22).
  *  4. Until then, and without the service, its text carries MARK in front. What files by the text – names, numbers, dates, learned patterns –
  *     takes such a text for none, and the panel says why. The file's name, its folder and its sender count as ever.
  * Tests: tests/server/text_sound.php
@@ -40,7 +42,7 @@ class TextSound {
 			return false;   // too little to judge
 		}
 		// signs that are no writing: control characters, "unknown", private ones
-		if (preg_match_all('/[\x{01}-\x{08}\x{0E}-\x{1F}\x{FFFD}\x{E000}-\x{F8FF}]/u', $t) > 0.03 * $n) {
+		if (self::signs($t)) {
 			return true;
 		}
 		$letters = preg_match_all('/\p{L}/u', $t);
@@ -63,10 +65,28 @@ class TextSound {
 		return $odd > 0.2 * count($words) || self::moved($t) !== null;
 	}
 
+	/** Control characters, "unknown", private ones. */
+	private static function signs(string $t): bool {
+		return preg_match_all('/[\x{01}-\x{08}\x{0E}-\x{1F}\x{FFFD}\x{E000}-\x{F8FF}]/u', $t) > 0.03 * mb_strlen($t, 'UTF-8');
+	}
+
+	/** Nonsense for more than missing spaces: recognising the pages once more can help even where it was done before. */
+	public static function unreadable(string $text): bool {
+		$t = self::marked($text) ? mb_substr($text, mb_strlen(self::MARK, 'UTF-8'), null, 'UTF-8') : $text;
+		$t = mb_substr($t, 0, self::SAMPLE, 'UTF-8');
+		return self::broken($t) && (!self::glued($t) || self::signs($t) || (($m = self::moved($t)) !== null && !self::glued($m)));
+	}
+
 	/** Every seventh sign of a text is a space, in tables every tenth; below one in twelve the words stick together. */
 	public static function glued(string $text): bool {
 		$n = mb_strlen($text, 'UTF-8');
 		return $n >= 200 && preg_match_all('/\s/u', $text) < 0.08 * $n;
+	}
+
+	/** Many words stick together, though not all: no reason to doubt the text, but to read the file again after the reader has got better (1.3.6.22). */
+	public static function tight(string $text): bool {
+		$n = mb_strlen($text, 'UTF-8');
+		return $n >= 200 && preg_match_all('/\s/u', $text) < 0.115 * $n && preg_match_all('/\p{Latin}/u', $text) > 0.4 * $n;
 	}
 
 	/** Letters all moved by the same step in the table: the whole text moved back, when that gives real words. */
