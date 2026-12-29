@@ -8,7 +8,7 @@
  * cron run – again and again on the same file – and indexing stood still. Here only this
  * small process dies; Fundus marks the PDF as "content not readable" and goes on.
  *
- * Usage (command line only): php pdf_text.php <file>  → JSON {text, title, meta} on stdout.
+ * Usage (command line only): php pdf_text.php <file> [plain]  → JSON {text, title, meta} on stdout.
  */
 
 declare(strict_types=1);
@@ -22,6 +22,7 @@ if ($path === '' || !is_readable($path)) {
 	fwrite(STDERR, "cannot read file\n");
 	exit(2);
 }
+$GLOBALS['FUNDUS_PDF_PLAIN'] = ($argv[2] ?? '') === 'plain';   // without the PDF's own tables of letters (TextSound)
 require __DIR__ . '/../../vendor/autoload.php';
 
 require_once __DIR__ . '/pdf_font_fix.php';

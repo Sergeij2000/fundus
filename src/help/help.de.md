@@ -488,6 +488,12 @@ Fundus sagt es dir. In den Eigenschaften steht unter **Ablage**, in **Ablegen �
 
 Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, dem Datum auf dem Dokument (etwa „Datum:“, „Musterstadt, den …“ oder „Stand:“), dem Datum der Datei. Bei Fotos zählt zuerst das Aufnahmedatum.
 
+### PDFs mit beschädigtem Text {#fh-place-broken}
+
+Manche PDFs sehen richtig aus, enthalten innen aber einen falschen Text. Das kommt zum Beispiel bei Kontoauszügen vor. Fundus prüft jedes PDF beim Einlesen und versucht, den Text zu retten. Gelingt das nicht, liest die Texterkennung die Seiten neu, sofern der Administrator sie eingerichtet hat. Die Datei selbst bleibt unverändert.
+
+Bis dahin sortiert Fundus so ein PDF nicht nach seinem Inhalt, sondern nur nach Name, Ordner und Absender. Darauf weisen **Ablegen …** und die Eigenschaften hin.
+
 ### Selbst markieren, nach Jahren ordnen {#fh-place-mark}
 
 Welche Dokumente mitgehen, findet Fundus selbst. Liegt es daneben, tippe nach dem Ablegen auf **Selbst markieren …** und dann auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.

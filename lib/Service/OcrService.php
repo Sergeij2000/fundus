@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 13;
+	public const SERVICE = 14;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
@@ -52,6 +52,10 @@ class OcrService {
 	public const NOTE_HIDDEN = 'set aside: ';
 	/** Waiting to be recognised once more: its earlier recognition gave nonsense (1.2.6.53). */
 	public const NOTE_REDO = 'redo';
+	/** Its own text is nonsense (1.3.6.20, TextSound, rule 3): the pages are read from their picture, the text is kept beside the file, which stays as it is. */
+	public const NOTE_READ = 'read';
+	public const NOTE_BESIDE = 'text kept beside the file';
+	private const NOTE_OLD = 'read: waits for a newer OCR service';
 	public const NOTE_NOGAIN = 'recognised again – no better text';
 	/** PDFs handed to the service at a time: it works on one, the next waits there. */
 	// PDFs handed to the service at a time (1.1.1.92, Jo: no progress to be seen): with only 2 the
@@ -395,15 +399,20 @@ class OcrService {
 	 * Indexing read a PDF: little text per page → it waits for OCR (once – unless the file has
 	 * changed since its row was settled).
 	 */
-	public function noteIndexed(int $fileId, string $owner, string $path, string $text, int $pages, int $mtime): void {
-		if (!$this->active() || $pages <= 0 || !$this->inScope($owner, $path) || !self::sparse($text, $pages)) {
+	public function noteIndexed(int $fileId, string $owner, string $path, string $text, int $pages, int $mtime, bool $broken = false): void {
+		if (!$this->active() || $pages <= 0 || !$this->inScope($owner, $path) || (!$broken && !self::sparse($text, $pages))) {
 			return;
 		}
 		try {
 			$row = $this->row($fileId);
 			if ($row === null) {
 				$this->db->insertIgnoreConflict('fundus_ocr', ['file_id' => $fileId, 'owner' => $owner, 'state' => self::ST_QUEUED,
-					'tries' => 0, 'mtime' => $mtime, 'updated' => time()]);
+					'tries' => 0, 'mtime' => $mtime, 'updated' => time()] + ($broken ? ['note' => self::NOTE_READ] : []));
+			} elseif ($broken) {
+				if (!in_array((int)$row['state'], [self::ST_QUEUED, self::ST_SENT], true)
+					&& ((int)$row['mtime'] !== $mtime || !in_array((string)($row['note'] ?? ''), [self::NOTE_NOGAIN, self::NOTE_OLD], true))) {
+					$this->setState($fileId, self::ST_QUEUED, self::NOTE_READ, 0, $mtime);
+				}
 			} elseif ((int)$row['state'] !== self::ST_QUEUED && (int)$row['mtime'] !== $mtime) {
 				$this->setState($fileId, self::ST_QUEUED, null, 0, $mtime);
 			}
@@ -944,6 +953,7 @@ class OcrService {
 		$this->stopped = false;
 		$this->forgetGone();
 		$this->settleSigned();
+		$this->readAgain();
 		$this->findGarbled($deadline);
 		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {
 			$added = $this->backfill();
@@ -1217,6 +1227,15 @@ class OcrService {
 			}
 			$this->setState($fileId, self::ST_FAILED, mb_substr($why, 0, 250), $tries + 1, (int)$row['mtime']);
 			$this->logger->warning('Fundus OCR: ' . $row['owner'] . ': file ' . $fileId . ': ' . $why, ['app' => 'fundus']);
+			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
+			return 'done';
+		}
+		if (($row['note'] ?? '') === self::NOTE_READ) {
+			[$tc, $tb] = $this->ask('GET', '/jobs/' . rawurlencode($job) . '/text', ['timeout' => 120]);
+			if ($tc === 0) {
+				return 'down';
+			}
+			$this->keepRead($row, $tc === 200 ? $this->sideClean((string)$tb) : '');
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
 			return 'done';
 		}
@@ -1734,6 +1753,44 @@ class OcrService {
 		}
 	}
 
+	/** The text recognised from the pages of a PDF whose own is nonsense: kept beside it when it is real words, the file is not touched. */
+	private function keepRead(array $row, string $text): void {
+		$fileId = (int)$row['file_id'];
+		$owner = (string)$row['owner'];
+		$tries = (int)$row['tries'] + 1;
+		try {
+			$node = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
+		} catch (\Throwable $e) {
+			$node = null;
+		}
+		if (!$node instanceof File) {
+			$this->delete($fileId);
+			return;
+		}
+		$mtime = (int)$node->getMTime();
+		if ($mtime !== (int)$row['mtime']) {
+			$this->setState($fileId, self::ST_QUEUED, self::NOTE_READ, (int)$row['tries'], $mtime);   // changed meanwhile: looked at anew
+			return;
+		}
+		if (trim($text) === '' || TextSound::broken($text)) {
+			$this->setState($fileId, self::ST_SKIPPED, self::NOTE_NOGAIN, $tries, $mtime);
+			return;
+		}
+		$this->sideKeep($fileId, $owner, $mtime, (int)$node->getSize(), $text);
+		$this->setState($fileId, self::ST_DONE, self::NOTE_BESIDE, $tries, $mtime);
+	}
+
+	/** Those that waited for a service that can do it (the installer brings it): on the list again. */
+	private function readAgain(): void {
+		if ((int)(($this->info() ?? [])['service'] ?? 0) < 14) {
+			return;
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('fundus_ocr')->set('state', $qb->createNamedParameter(self::ST_QUEUED, IQueryBuilder::PARAM_INT))->set('note', $qb->createNamedParameter(self::NOTE_READ))
+			->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_SKIPPED, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('note', $qb->createNamedParameter(self::NOTE_OLD)))->executeStatement();
+	}
+
 	/** The service's text without ocrmypdf's notes for pages it left alone. */
 	private function sideClean(string $t): string {
 		$t = (string)preg_replace('/\[OCR skipped on page\(s\)[^\]]*\]/i', '', $t);
@@ -1944,7 +2001,12 @@ class OcrService {
 			$this->delete($fileId);   // moved out of the user's folders meanwhile, or the user switched off
 			return 'settled';
 		}
-		if (!$node->isUpdateable()) {
+		$read = ($row['note'] ?? '') === self::NOTE_READ;
+		if ($read && (int)(($this->info() ?? [])['service'] ?? 0) < 14) {
+			$this->setState($fileId, self::ST_SKIPPED, self::NOTE_OLD, $tries, $mtime);   // tried when it is there (run())
+			return 'settled';
+		}
+		if (!$read && !$node->isUpdateable()) {
 			$this->setState($fileId, self::ST_SKIPPED, 'read only', $tries, $mtime);
 			return 'settled';
 		}
@@ -1963,7 +2025,7 @@ class OcrService {
 			fclose($dst);
 			$redo = ($row['note'] ?? '') === self::NOTE_REDO;   // its text is there, but nonsense (1.2.6.53)
 			// looked at again: enough text after all (a PDF read before, or changed since)?
-			if (!$redo) {
+			if (!$redo && !$read) {
 				try {
 					$ex = $this->extractor->pdf($in);
 					if (!self::sparse((string)($ex['text'] ?? ''), (int)($ex['pages'] ?? 0))) {
@@ -1978,7 +2040,7 @@ class OcrService {
 			try {
 				[$code, $text] = $this->ask('POST', '/jobs?lang=' . rawurlencode(implode('+', $this->langs()))
 					. ($this->oversample($owner) ? '&oversample=' . self::OVERSAMPLE : '')
-					. ($redo ? '&redo=1' : '')
+					. ($redo ? '&redo=1' : '') . ($read ? '&read=1' : '')
 					. '&who=' . substr(hash('sha256', $owner), 0, 16), [   // the users take turns there (1.1.1.123)
 					'body' => $body,
 					'headers' => ['Content-Type' => 'application/pdf', 'Content-Length' => (string)filesize($in)],

@@ -79,7 +79,7 @@ trait BinderAlike {
 			$cls = $this->store->classesOf($miss);
 			foreach ($miss as $f) {
 				$name = (string)preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)($docs[$f]['name'] ?? ''));
-				$this->rawOf[$f] = [strtr($name, ['_' => ' ']) . "\n" . (string)($docs[$f]['title'] ?? '') . "\n" . (string)($cls[$f][3] ?? ''), Alike::page((string)($heads[$f] ?? ''))];
+				$this->rawOf[$f] = [strtr($name, ['_' => ' ']) . "\n" . (string)($docs[$f]['title'] ?? '') . "\n" . (string)($cls[$f][3] ?? ''), Alike::page(TextSound::usable((string)($heads[$f] ?? '')))];
 			}
 		}
 		return array_intersect_key($this->rawOf, array_flip($ids));
@@ -794,7 +794,7 @@ trait BinderAlike {
 	public function readFor(string $uid, int $id): array {
 		$this->notPrivate($uid, $this->seen($uid, $id), $id);
 		[, $text] = $this->raws([$id])[$id] ?? ['', ''];
-		return ['lines' => Alike::lines($text), 'doc' => $this->rowsFor([$id])[0] ?? null];
+		return ['lines' => Alike::lines($text), 'doc' => $this->rowsFor([$id])[0] ?? null, 'broken' => TextSound::marked((string)($this->store->heads([$id], 4, false)[$id] ?? ''))];
 	}
 
 	/** A search with AND, OR or brackets, when it holds for this paper: then the whole of it is what the others must have (BinderJoined). '' else. */

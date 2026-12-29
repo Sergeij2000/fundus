@@ -666,11 +666,19 @@ class TextExtractor {
 	// -------------------------------------------------------------------- PDF
 
 	public function pdf(string $path): array {
+		$r = $this->pdfOnce($path);
+		// nonsense instead of the text on the pages: other ways are tried, at the worst it is marked (TextSound, 1.3.6.20)
+		$r['text'] = TextSound::best($r['text'], fn (): string => $this->pdfOnce($path, true)['text']);
+		$r['broken'] = TextSound::marked($r['text']);
+		return $r;
+	}
+
+	private function pdfOnce(string $path, bool $plain = false): array {
 		// From cron/occ: in a process of its own, so a PDF that needs too much memory cannot
 		// take the whole run down with it (see lib/Pdf/pdf_text.php).
 		if (PHP_SAPI === 'cli' && function_exists('proc_open') && PHP_BINARY !== '') {
 			try {
-				return $this->pdfIsolated($path);
+				return $this->pdfIsolated($path, $plain);
 			} catch (\RuntimeException $e) {
 				if ($e->getCode() === self::PDF_TOO_HEAVY) {
 					throw $e;   // too much memory or time: not readable – and not again in here
@@ -681,6 +689,7 @@ class TextExtractor {
 			}
 		}
 		require_once __DIR__ . '/../Pdf/pdf_font_fix.php';   // same repair as in the PDF process (lib/Pdf since 1.2.3.36: tools/ is not in the store package)
+		$GLOBALS['FUNDUS_PDF_PLAIN'] = $plain;
 		if (PdfDecryptor::isEncrypted($path)) {
 			$copy = $this->tempPath();
 			try {
@@ -742,7 +751,7 @@ class TextExtractor {
 	public const PDF_TOO_HEAVY = 1;
 	private const PDF_PROCESS_FAILED = 2;
 
-	private function pdfIsolated(string $path): array {
+	private function pdfIsolated(string $path, bool $plain = false): array {
 		// Same PHP settings as this process (the Nextcloud snap starts PHP with "-c <its config>";
 		// without it the helper would miss extensions the PDF library needs).
 		$cmd = [PHP_BINARY];
@@ -757,7 +766,7 @@ class TextExtractor {
 			$first = trim(explode(',', $scanned)[0]);
 			$env = getenv() + ['PHP_INI_SCAN_DIR' => dirname($first)];
 		}
-		array_push($cmd, '-d', 'memory_limit=' . self::PDF_MEMORY, __DIR__ . '/../Pdf/pdf_text.php', $path);
+		array_push($cmd, '-d', 'memory_limit=' . self::PDF_MEMORY, __DIR__ . '/../Pdf/pdf_text.php', $path, ...($plain ? ['plain'] : []));
 		$proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
 		if (!is_resource($proc)) {
 			throw new \RuntimeException('cannot start PDF reader', self::PDF_PROCESS_FAILED);

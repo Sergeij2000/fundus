@@ -24,6 +24,9 @@ trait BinderWhy {
 			$p['why'] = !empty($p['priv']) ? [$this->l->t('It lies in one of your private folders.')]
 				: (isset($nodes[$p['id']], $u[$id]) ? $this->nodeWhy($uid, $nodes, (int)$p['id'], $id, $u) : []);
 		}
+		if ($places !== [] && TextSound::marked((string)($this->store->heads([$id], 4, false)[$id] ?? ''))) {
+			$places[0]['why'][] = $this->l->t('The text inside this PDF is damaged: Fundus only goes by its name, folder and sender.');
+		}
 		return $places;
 	}
 

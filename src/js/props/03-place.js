@@ -440,11 +440,16 @@
 				p.busy(false);
 			}
 		};
-		const told = () => {
+		/** After every step the list is built anew; what was moved is said, too (MOVED in js/app 15-select.js). */
+		const told = (back) => {
+			const r = st.res;
+			const to = r ? r.way || r.path : '';
+			const same = r && !r.inbox && !r.n && (o.places || []).length === 1 && o.places[0].path === to;
+			const info = back ? { text: tr('Everything is back at its place.') } : r && !r.differ && to && !same ? { n: (r.n || 0) + 1 + (r.n ? 0 : more.length), name: o.doc.name, path: to } : null;
 			if (o.changed) {
-				o.changed();   // the list, too – after every step, undo and the question included
+				o.changed(info);
 			} else if (window.FundusFiling) {
-				window.FundusFiling.changed();
+				window.FundusFiling.changed(info);
 			}
 		};
 		const own = () => st.plus.filter((m) => !m.auto);   // marked by the reader; the others came with the search
@@ -735,7 +740,7 @@
 			}
 			textBox.textContent = '';
 			if (!r.lines.length) {
-				textBox.appendChild(el('div', 'fx-place-note', tr('Fundus cannot read any text in it.')));
+				textBox.appendChild(el('div', 'fx-place-note', r.broken ? tr('The text inside this PDF is damaged, although it looks right. Fundus does not file by it. If text recognition is set up, the pages are read anew in the background.') : tr('Fundus cannot read any text in it.')));
 				return;
 			}
 			textBox.appendChild(el('div', 'fx-place-head', tr('Sort further: tap a name, a number or a date')));
@@ -875,6 +880,20 @@
 				list.forEach((d) => ul.appendChild(paper(o, d, label, cls, () => judge(d))));
 				p.body.appendChild(ul);
 			};
+			if (r.left) {
+				// those beside it in the old tab did not follow (1.3.6.20): said, and taken along with one tap
+				const l = el('div', 'fx-place-note fx-place-left', r.left.n === 1 ? tr('1 document beside it stayed in “{path}”.', { path: r.left.path }) : tr('{n} documents beside it stayed in “{path}”.', { n: num(r.left.n), path: r.left.path }));
+				const b = btn('fx-pd-link', tr('Take them along'), () => run(async () => {
+					const w = r.left;
+					await post({ op: 'along', id: o.doc.id, ids: w.ids });
+					r.left = null;
+					l.textContent = '✓ ' + (w.n === 1 ? tr('1 document moved along') : tr('{n} documents moved along', { n: num(w.n) }));
+					const i = { n: w.n, name: tr('1 document'), path: r.way || r.path };
+					(o.changed || window.FundusFiling.changed)(i);
+				}));
+				l.append(' ', b);
+				p.body.appendChild(l);
+			}
 			if (r.n) {
 				section(r.n === 1 ? tr('1 more like it went along') : tr('{n} more like it went along', { n: num(r.n) }), r.docs, tr('Does not belong'), 'fx-place-no', (d) => {
 					st.out.push(d.id);
@@ -926,7 +945,7 @@
 			nav.clearMade();
 			await nav.load();
 			ord.at = -1;
-			told();
+			told(true);
 			toNav();
 			nav.go(nav.at);
 		});

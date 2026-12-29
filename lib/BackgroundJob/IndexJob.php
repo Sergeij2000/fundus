@@ -81,6 +81,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not fill the folder tree', ['exception' => $e]);
 		}
+		// PDFs whose stored text is nonsense (1.3.6.20), once: read again
+		try {
+			$this->indexer->rereadBroken(microtime(true) + 60);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not look for PDFs with a text of nonsense', ['exception' => $e]);
+		}
 		// the year of each document by the date on it (1.3.6.16), once
 		try {
 			$this->indexer->redatePlaces(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));

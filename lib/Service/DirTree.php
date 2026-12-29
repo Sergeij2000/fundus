@@ -145,7 +145,7 @@ class DirTree {
 
 	/** The month a document says it is of, 0: it does not. */
 	public static function datedOf(string $content): int {
-		return (int)str_replace('-', '', Slots::dated(mb_substr($content, 0, 4000, 'UTF-8')));
+		return (int)str_replace('-', '', Slots::dated(mb_substr(TextSound::usable($content), 0, 4000, 'UTF-8')));
 	}
 
 	/** Rule 3: YYYYMM, 0: unknown. */

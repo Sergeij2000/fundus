@@ -88,12 +88,17 @@ trait BinderOrder {
 	 * bank's code in the IBAN, and all papers of that bank have it. Where a list knows the bank, nothing is learned: its name is the same for all.
 	 */
 	private function learnBank(array $s, int $id, string $name): array {
-		$iban = $id > 0 && trim($name) !== '' ? Slots::accountIban($this->raws([$id])[$id][1] ?? '') : '';
+		$raw = $id > 0 && trim($name) !== '' ? (string)($this->raws([$id])[$id][1] ?? '') : '';
+		$iban = $raw === '' ? '' : Slots::accountIban($raw);
+		// no IBAN that could be read, and nothing else says which bank it is: known by the account from now on (1.3.6.20) – one account, one bank
+		if ($raw !== '' && ($iban === '' || Banks::ofIban($iban) === '') && ($a = Slots::accountOf($raw)) !== '' && Slots::bank($raw, Slots::plainText(Alike::norm($raw)), '')[0] === '') {
+			$s['banks']['#' . $a] = $name;
+		}
 		if ($iban !== '' && Banks::ofIban($iban) === '') {
 			unset($s['banks'][Banks::codeOf($iban)]);   // the latest last
 			$s['banks'][Banks::codeOf($iban)] = $name;
-			$s['banks'] = array_slice($s['banks'], -500, null, true);
 		}
+		$s['banks'] = array_slice($s['banks'], -1000, null, true);
 		return $s;
 	}
 
@@ -245,7 +250,7 @@ trait BinderOrder {
 			$cls = $read ? $this->store->classesOf($some) : [];
 			foreach ($some as $f) {
 				$d = $u[$f];
-				$raw = Alike::page((string)($heads[$f] ?? ''));
+				$raw = Alike::page(TextSound::usable((string)($heads[$f] ?? '')));
 				$name = strtr((string)preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)($docs[$f]['name'] ?? '')), ['_' => ' ']);
 				$from = trim($d['sender'] . ' ' . $d['note']);
 				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', ''] : [
@@ -531,6 +536,10 @@ trait BinderOrder {
 				if ($v === '' || !empty($l['pick'])) {
 					continue;
 				}
+				if (in_array($l['k'] ?? '', $levels, true) && in_array($s['own'][$l['k']]['how'] ?? $l['k'], ['account', 'plate', 'label'], true)) {
+					$s = $this->pinNumber($s, (string)$l['k'], $id, $v, $have[$l['k']][$id] ?? null);
+					continue;
+				}
 				foreach ($levels as $k) {
 					$told = false;
 					foreach ($s['vals'][$k] ?? [] as $y) {
@@ -549,6 +558,105 @@ trait BinderOrder {
 			$this->slotsHeld[$uid] = $was;
 		}
 		return $s;
+	}
+
+	/**
+	 * A number tapped that Fundus reads otherwise on this paper (1.3.6.20, Jo: the IBAN he had marked was passed over): it holds for the paper. An
+	 * account misread by a sign or two is misread alike on its fellows: both are one tab from now on.
+	 */
+	private function pinNumber(array $s, string $k, int $id, string $v, ?array $is): array {
+		$key = $k === 'account' ? Slots::accountKey($v) : mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
+		if ($key === '' || ($k === 'account' && strlen(preg_replace('/\D/', '', $key) ?? '') < 4)) {
+			return $s;
+		}
+		$own = [$key, $k === 'account' ? $this->accountTab($key) : $v];
+		$want = self::renamed($s['names'][$k] ?? [], $own);
+		if ($is !== null && $is[0] === $want[0]) {
+			return $s;
+		}
+		$s['docs'][$k][$id] = $own;
+		if ($k === 'account' && $is !== null && Slots::misreadAccount($is[0], $key) && !isset($s['names'][$k][$is[0]])) {
+			$s['names'][$k][$is[0]] = $s['names'][$k][$key] = $want[1];
+		}
+		return $s;
+	}
+
+	/**
+	 * What stayed behind (1.3.6.20): the papers that lay in the same automatic tab as this one and still do after it was filed elsewhere – said, and
+	 * offered to take along. @return array the answer of $do, with 'left' => {n, ids, path} when there are any
+	 */
+	public function withLeft(string $uid, int $id, callable $do): array {
+		$tab = function (array $p) use ($id): ?array {
+			$best = null;
+			foreach ($p['virt'] ?? [] as $v) {
+				if (isset($p['sets'][$v['id']][$id]) && ($best === null || $v['depth'] > $best['depth'])) {
+					$best = $v;
+				}
+			}
+			return $best;
+		};
+		$p = $this->placed($uid, true);
+		$old = $p === null ? null : $tab($p);
+		$ids = $old === null ? [] : array_slice(array_keys(array_diff_key($p['sets'][$old['id']], [$id => 1])), 0, 300);
+		$r = $do();
+		try {
+			unset($this->setsOf[$uid], $this->nodesOf[$uid]);
+			$virt = [];
+			[$sets] = $this->alone($uid, $this->nodes($uid), array_merge([$id], $ids), $virt);
+			$virt = self::settle($virt, $sets);
+			$new = $tab(['sets' => $sets, 'virt' => $virt]);
+			$r['way'] = $new === null ? '' : implode(' › ', $new['path']);
+			$stay = $old === null || $new === null || $new['id'] === $old['id'] ? [] : array_keys(array_intersect_key($sets[$old['id']] ?? [], array_flip($ids)));
+			// only where something but the date differs: another year is no other place for its fellows
+			if ($stay !== [] && $this->namesOnWay($old, $p['virt']) !== $this->namesOnWay($new, $virt)) {
+				$r['left'] = ['n' => count($stay), 'ids' => $stay, 'path' => implode(' › ', $old['path'])];
+			}
+		} catch (\Throwable $e) {
+			// said or not, the paper is filed
+		}
+		return $r;
+	}
+
+	/** Those that stayed behind go where this paper lies: into the same binder or tab, with the same names on the way; the year is each one's own. */
+	public function takeAlong(string $uid, int $id, array $ids): array {
+		$ids = array_values(array_unique(array_filter(array_map('intval', array_slice($ids, 0, 300)), fn ($f) => $f > 0 && $f !== $id)));
+		foreach (array_merge([$id], $ids) as $f) {
+			$this->notPrivate($uid, $this->seen($uid, $f), $f);   // the user's own, and nothing private
+		}
+		$nodes = $this->nodes($uid);
+		$at = array_filter(array_column($this->placesOf($uid, [$id])[$id] ?? [], 'id'), fn ($n) => isset($nodes[$n]));
+		$node = $at === [] ? 0 : (int)reset($at);
+		if ($node === 0 || $ids === []) {
+			throw new \InvalidArgumentException($this->l->t('This filing binder no longer exists.'));
+		}
+		return OneCommit::run($this->db, function () use ($uid, $id, $ids, $node, $nodes): array {
+			$there = $this->placesOf($uid, $ids);
+			$far = array_values(array_filter($ids, fn ($f) => !in_array($node, array_column($there[$f] ?? [], 'id'), true)));
+			if ($far !== []) {
+				$this->placeMany($uid, $far, $node, true, '');
+			}
+			$levels = array_values(array_diff($nodes[$node]['rules']['auto'] ?? [], Slots::PLAIN));
+			$have = $this->slotValues($uid, $levels, [$id], $this->universe($uid, [$id]));
+			$s = $this->slotStore($uid);
+			foreach ($levels as $k) {
+				foreach (isset($have[$k][$id]) ? $ids : [] as $f) {
+					$s['docs'][$k][$f] = $have[$k][$id];
+				}
+			}
+			$this->keepSlots($uid, $s);
+			return ['ok' => true, 'n' => count($ids)];
+		});
+	}
+
+	/** The names of the automatic tabs on the way, without years, months and folders. @return list<string> */
+	private function namesOnWay(array $v, array $all): array {
+		$out = [];
+		for ($g = 0; $v !== null && $g < 9; $v = $all[$v['parent']] ?? null, $g++) {
+			if (!in_array($v['auto'], Slots::PLAIN, true)) {
+				$out[] = $v['auto'] . ':' . $v['key'];
+			}
+		}
+		return $out;
 	}
 
 	/** The order at a place, with what it says for this paper, and the names to choose from – for the chips of the panel. */
@@ -791,7 +899,7 @@ trait BinderOrder {
 			}
 		}
 		foreach (is_array($in['banks'] ?? null) ? array_slice($in['banks'], 0, 500, true) : [] as $code => $n) {
-			if (preg_match('/^[A-Z]{2}:[A-Z\d]{2,11}$/', (string)$code) && $cut($n, 120) !== '') {
+			if (preg_match('/^(?:[A-Z]{2}:[A-Z\d]{2,11}|#[a-z\d]{4,34})$/', (string)$code) && $cut($n, 120) !== '') {
 				$s['banks'][(string)$code] ??= $cut($n, 120);
 			}
 		}

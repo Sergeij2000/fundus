@@ -488,6 +488,12 @@ Fundus tells you. In the properties below **Filing**, and in **File away …** b
 
 Fundus takes the year from the first of these it finds: the date in the file name, the date on the document (such as “Date:” or “updated:”), the date of the file. For photos, the date they were taken comes first.
 
+### PDFs with a damaged text {#fh-place-broken}
+
+Some PDFs look right but hold a wrong text inside. This happens with bank statements, for example. Fundus checks every PDF when it reads it and tries to save the text. If that fails, text recognition reads the pages anew, provided the administrator has set it up. The file itself stays as it is.
+
+Until then Fundus does not file such a PDF by its content, only by its name, folder and sender. **File away …** and the properties point this out.
+
 ### Marking it yourself, filing by year {#fh-place-mark}
 
 Fundus finds out by itself which documents go along. If it gets that wrong, tap **Mark it yourself …** after filing and then the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.

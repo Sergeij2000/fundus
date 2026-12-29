@@ -940,6 +940,7 @@ class ApiController extends Controller {
 				// the order inside a binder (BinderOrder)
 				'guess' => $s->guessLevel($uid, $id, $a, $b, $whole),
 				'home' => ['names' => $s->household($uid, $a)],
+				'along' => $s->takeAlong($uid, $id, $list('ids')),
 				'why' => $s->why($uid, $id),
 				'order' => $s->orderFor($uid, $id, $node),
 				'sorted' => $s->sorted($uid, $node, $list('levels'), $id),
@@ -953,8 +954,12 @@ class ApiController extends Controller {
 				'same' => ['made' => $s->sameTabs($uid, $node, $other), 'nodes' => $s->tree($uid)],
 				default => throw new \InvalidArgumentException('op'),
 			};
+			if (in_array($op, ['file', 'arrange'], true)) {
+				$run = $do;
+				$do = fn () => $s->withLeft($uid, $id, $run);
+			}
 			// what changes where papers lie is told to the lists (JUST FILED in BinderService)
-			return in_array($op, ['file', 'differ', 'undo', 'inbox', 'arrange'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do, $op === 'arrange' ? [$id] : []) : $do();
+			return in_array($op, ['file', 'differ', 'undo', 'inbox', 'arrange', 'along'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do, $op === 'arrange' ? [$id] : ($op === 'along' ? array_map('intval', $list('ids')) : [])) : $do();
 		});
 	}
 

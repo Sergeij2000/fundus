@@ -227,7 +227,7 @@ final class Slots {
 	/**
 	 * The bank a paper is of: the sender when it is one, else the bank of the account, a bank code or BIC, a name anywhere at the beginning, last
 	 * the sender with a letter misread. @return array{0:string,1:string} name and where from: sender, code, learned, text, near, ''
-	 * @param array<string,string> $learned Banks::codeOf() => name
+	 * @param array<string,string> $learned Banks::codeOf(), or "#" and the account => name
 	 */
 	public static function bank(string $raw, string $text, string $sender, array $learned = []): array {
 		$from = trim($sender);
@@ -242,6 +242,10 @@ final class Slots {
 		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $raw, $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($raw);
 		if ($n !== '') {
 			return [$n, 'code'];
+		}
+		$a = $learned === [] ? '' : self::accountOf($raw);
+		if ($a !== '' && isset($learned['#' . $a])) {
+			return [(string)$learned['#' . $a], 'learned'];   // the account's bank, said on another of its papers (1.3.6.20)
 		}
 		if (($n = Banks::named($text)) !== '') {
 			return [$n, 'text'];
@@ -301,6 +305,17 @@ final class Slots {
 	public static function accountIban(string $raw): string {
 		$a = self::account($raw);
 		return Banks::codeOf($a) !== '' ? $a : '';
+	}
+
+	/** The account a paper is about, by its key; '' none. */
+	public static function accountOf(string $raw): string {
+		$a = self::account($raw);
+		return $a === '' ? '' : self::accountKey($a);
+	}
+
+	/** Is one account the other one with a sign or two misread ("12O4567" for "1204567")? */
+	public static function misreadAccount(string $a, string $b): bool {
+		return $a !== $b && strlen($a) >= 6 && strlen($a) === strlen($b) && strlen($a) < 40 && !ctype_digit($a) && levenshtein($a, $b) <= 2;
 	}
 
 	/** What an account is known by, however it is written: the account number, for an IBAN the one in it (Banks::iban()), without leading zeros. */

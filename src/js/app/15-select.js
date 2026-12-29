@@ -379,7 +379,7 @@
 				if (r.failed) {
 					toast((r.failed === 1 ? tr('1 entry was not changed.') : tr('{n} entries were not changed.', { n: fmtN(r.failed) })) + '\n' + r.why, 8000);
 				} else {
-					toast('✓ ' + (r.n === 1 ? tr('1 entry changed') : tr('{n} entries changed', { n: fmtN(r.n) })));
+					toast('✓ ' + (r.filed && r.filed.move ? movedText({ n: r.n, name: list[0].title || list[0].name || '', path: r.filed.path }) : r.n === 1 ? tr('1 entry changed') : tr('{n} entries changed', { n: fmtN(r.n) })), 5000);
 				}
 				st.sig = '';
 				search(false, true).then(() => {
@@ -439,10 +439,30 @@
 	}
 	// ------------------------------------------------------------------ back into the inbox (1.3.6.8; the server's rules: lib/Service/BinderBack.php)
 	const filingPost = (o) => apiPost('/api/binders/alike', o);
-	function filingAnew() {
-		window.FundusFiling.changed();
-		st.sig = '';
-		search(false, true);
+	function filingAnew(info) {
+		window.FundusFiling.changed(info);
+	}
+	/** What was moved where, in a sentence. */
+	function movedText(i) {
+		return i.text || (i.n > 1 ? tr('{n} documents moved to “{path}”', { n: fmtN(i.n), path: i.path }) : tr('“{name}” moved to “{path}”', { name: i.name.length > 60 ? i.name.slice(0, 58) + '…' : i.name, path: i.path }));
+	}
+	/*
+	 * MOVED (1.3.6.20, Jo: "a toast that says it was moved, and the list built anew, so that the file leaves it"). One place for every way there is –
+	 * the panel, the properties, several at once, the menus of the filing: whoever changes where papers lie calls FundusFiling.changed(), with what was
+	 * moved. The list is asked for anew each time; an entry that lies elsewhere now is not in it any more.
+	 */
+	if (window.FundusFiling) {
+		let soon = 0;
+		window.FundusFiling.onChange((info) => {
+			clearTimeout(soon);
+			soon = setTimeout(() => {
+				st.sig = '';
+				search(false, true);
+			}, info && info.away ? 400 : 30);
+			if (info && !info.away) {
+				toast('✓ ' + movedText(info), 5000);
+			}
+		});
 	}
 	/** Said, with "Undo" for a while: it brings everything back, deleted binders too. */
 	function filingDone(text, token) {

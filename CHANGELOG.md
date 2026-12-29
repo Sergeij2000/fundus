@@ -3,6 +3,19 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.20 — 2026-12-29
+**New**
+- PDFs with a damaged text inside: Fundus checks every PDF when it reads it. If the text is nonsense, it is read another way, else recognised from the pages by the text recognition. The file itself is not changed. Until then Fundus does not file by such a text, and says so.
+- After a document has been filed elsewhere, a message says where it went, and the list is built anew at once, whichever way it was moved.
+- If documents beside it stay behind in the old tab, the "File away" panel says so and takes them along with one tap.
+
+**Changed**
+- One account belongs to one bank: named on one statement, all others of the same account follow, also when the number was read wrongly in the same way.
+
+**Fixed**
+- PDFs whose table of letters does not match the font, and PDFs that place each word by itself, are read with the right letters and spaces. Those already read are found and read again once after the update.
+- An IBAN or account number tapped when filing was passed over if Fundus had read it differently.
+
 ## 1.3.6.19 — 2026-12-29
 **New**
 - Banks outside Germany: the bank of a statement is recognised by its IBAN or BIC for 46 countries, from the lists of the national banks.

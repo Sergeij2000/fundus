@@ -16,6 +16,7 @@ carry the shared key (header X-Fundus-Key).
 
   GET    /info                  -> {"service", "ocrmypdf", "langs": [...]}
   POST   /jobs?lang=deu+eng[&oversample=400][&who=<hex>][&redo=1]   body: the PDF -> 202 {"id"}
+         (read=1: only the text is wanted, recognised from the pages' picture – the PDF's own text is nonsense, Fundus 1.3.6.20)
          (redo: the PDF's own earlier recognition is replaced – it gave nonsense, Fundus 1.2.6.53)
          (who: the user, hashed – users take turns)
                                 (oversample: small scans recognised at this resolution, 1.1.1.83)
@@ -49,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '13'
+SERVICE = '14'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -463,12 +464,17 @@ def worker():
             # without opening a PDF its reader cannot hold
             # redo (1.2.6.53): an earlier recognition gave nonsense – its text layer is replaced, other text stays
             mode = ('--redo-ocr' if has_option('--redo-ocr') else '--force-ocr') if st.get('redo') else '--skip-text'
+            if st.get('read'):
+                # only the text is wanted, the PDF stays as it is (Fundus 1.3.6.20): all pages from their picture, whatever text is inside
+                mode = '--force-ocr'
             cmd = [OCR_BIN, mode, '-l', st['lang'], '--output-type', 'pdf', '--jobs', JOBS, '--quiet', '--sidecar', side]
             if st.get('oversample'):
                 cmd += ['--oversample', str(st['oversample'])]   # recognised larger; the pictures in the PDF stay
             if has_option('--rotate-pages') and has_osd():
                 # pages lying sideways or upside down turned upright first (1.2.6.53)
                 cmd += ['--rotate-pages', '--rotate-pages-threshold', ROTATE_THRESHOLD]
+            if st.get('read') and has_option('--invalidate-digital-signatures'):
+                cmd += ['--invalidate-digital-signatures']   # of the copy that is thrown away
             cmd += [src, dst]
             try:
                 res = run(cmd, timeout=TIMEOUT)
@@ -808,7 +814,7 @@ class Handler(BaseHTTPRequestHandler):
         who = who if re.fullmatch(r'[0-9a-f]{1,32}', who) else ''
         with lock:
             redo = (parse_qs(url.query).get('redo') or [''])[0] == '1'   # 1.2.6.53
-            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 'who': who, 'redo': redo, 't': time.time()})
+            write_state(jid, {'state': 'queued', 'lang': lang, 'oversample': over, 'who': who, 'redo': redo, 'read': (parse_qs(url.query).get('read') or [''])[0] == '1', 't': time.time()})
         wake.set()
         self.send_json(202, {'id': jid})
 

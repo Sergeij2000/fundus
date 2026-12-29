@@ -1136,7 +1136,8 @@ class Indexer {
 				$ex['note'] = 'too large';
 			}
 			// a PDF too big for the reader whose text the OCR kept (1.1.2.92): that text is its content
-			if ($kind === 'pdf' && ($ex['status'] ?? '') !== 'ok') {
+			// – and one whose own text is nonsense: the text recognised from its pages (1.3.6.20, TextSound, rule 3)
+			if ($kind === 'pdf' && (($ex['status'] ?? '') !== 'ok' || TextSound::marked(ltrim((string)$ex['text'])))) {
 				$side = $this->ocr->sideText($fileId, $mtime, $size);
 				if ($side !== null && trim($side) !== '') {
 					$ex = ['kind' => 'pdf', 'status' => 'ok', 'title' => null, 'tags' => [], 'text' => $side, 'meta' => '', 'note' => null];
@@ -1147,7 +1148,7 @@ class Indexer {
 		// a PDF with little text per page: a scan – it waits for text recognition, if the admin
 		// switched it on (1.1.1.71)
 		if ($withContent && $kind === 'pdf' && in_array($ex['status'], ['ok', 'nameonly'], true) && isset($ex['pages'])) {
-			$this->ocr->noteIndexed($fileId, $owner, $path, (string)$ex['text'], (int)$ex['pages'], $mtime);
+			$this->ocr->noteIndexed($fileId, $owner, $path, (string)$ex['text'], (int)$ex['pages'], $mtime, TextSound::marked((string)$ex['text']));
 		}
 
 		$weights = $this->buildWeights($name, $path, $ex);
@@ -1687,6 +1688,43 @@ class Indexer {
 			$n = $this->store->tree()->redate($deadline);
 			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === '1') {
 				$this->store->filingChanged();
+			}
+			return $n;
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/** Once after the update to 1.3.6.20: PDFs whose text is nonsense are read again, see TextSound. @return ?int queued; null: done */
+	public function rereadBroken(float $deadline): ?int {
+		$this->workerBusy = false;
+		if ($this->config->getAppValue('fundus', 'pdf_broken', '') === '1') {
+			return null;
+		}
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			$n = 0;
+			while (microtime(true) < $deadline) {   // commits: one per step of 500 entries, one for how far it is
+				$r = $this->store->docsBroken((int)$this->config->getAppValue('fundus', 'pdf_broken_last', '0'), 500);
+				if ($r['rows'] !== []) {
+					$this->store->setStatusMany(array_column($r['rows'], 'file_id'), IndexStore::STATUS_PENDING);
+					$prev = $this->queue->origin;
+					$this->queue->origin = 'repair';
+					$this->queue->enqueueMany($r['rows']);
+					$this->queue->origin = $prev;
+					$n += count($r['rows']);
+				}
+				if ($r['seen'] < 500) {
+					$this->config->setAppValue('fundus', 'pdf_broken', '1');
+					$this->config->deleteAppValue('fundus', 'pdf_broken_last');
+					return $n;
+				}
+				$this->config->setAppValue('fundus', 'pdf_broken_last', (string)$r['last']);
 			}
 			return $n;
 		} catch (\Throwable $e) {

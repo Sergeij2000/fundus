@@ -404,17 +404,18 @@
 	'use strict';
 	const NAME = 'fundus-filing';
 	const heard = [];
-	const tell = () => heard.forEach((fn) => fn());
+	/* info: what was moved here, { n, name, path } or { text } – said by the app in a toast (1.3.6.20); null: only changed; { away: true }: in another window */
+	const tell = (info) => heard.forEach((fn) => fn(info || null));
 	let ch = null;
 	try {
 		ch = new BroadcastChannel(NAME);
-		ch.onmessage = tell;
+		ch.onmessage = () => tell({ away: true });
 	} catch (e) {
 		ch = null;   // an old browser: only this window hears it
 	}
 	window.FundusFiling = {
-		changed() {
-			tell();
+		changed(info) {
+			tell(info);
 			if (ch) {
 				ch.postMessage(1);
 			}
