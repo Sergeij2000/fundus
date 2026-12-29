@@ -313,7 +313,8 @@ class SearchService {
 		try {
 			$pv = \OCP\Server::get(PrivacyService::class);
 			$folder = '/' . trim((string)($p['folder'] ?? ''), '/');
-			$inside = $pv->on($uid) && ((trim((string)($p['binder'] ?? '')) !== '' && \OCP\Server::get(PrivateBinder::class)->find($uid, (string)$p['binder']) !== null)
+			// (the whole filing searched: "Private" is one of its binders while it is open, 1.3.6.24)
+			$inside = $pv->on($uid) && ((($p['binder'] ?? '') === BinderService::REF_ALL && !$pv->hides($uid)) || (trim((string)($p['binder'] ?? '')) !== '' && \OCP\Server::get(PrivateBinder::class)->find($uid, (string)$p['binder']) !== null)
 				|| ($folder !== '/' && $pv->inFolders($uid, $folder)));   // its own folder asked for by name
 			$this->privHide = $pv->hider($uid, $inside);
 			$this->privState = ($pv->hides($uid) ? 'locked' : 'open') . ($inside ? ' inside' : '');

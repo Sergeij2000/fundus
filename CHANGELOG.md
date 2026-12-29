@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.24 — 2026-12-29
+**Changed**
+- Searching at the top of the filing only finds what lies in it: in a binder, in the inbox, or in "Private" while that is open. Until now all files were searched there, so the number did not match the binders below. Outside the filing everything is searched, as before.
+
 ## 1.3.6.23 — 2026-12-29
 **Changed**
 - The status card and hints stand at the top, right below the search bar. The line of the filing always stands right above the list.

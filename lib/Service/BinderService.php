@@ -2485,6 +2485,9 @@ class BinderService {
 			return $this->placed($uid)['inbox'];
 		}
 		$nodes = $this->allNodes($uid);   // with the automatic tabs (1.2.7.46: negative ids)
+		if ($ref === self::REF_ALL) {
+			return $this->allIn($uid, $nodes);
+		}
 		$id = preg_match('/^#(-?\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
 		if ($id === null) {
 			return null;
@@ -2528,8 +2531,14 @@ class BinderService {
 		return !empty($n['auto']) && empty($n['none']) && !in_array($n['auto'], Slots::PLAIN, true) ? ['named' => true] : [];
 	}
 
-	/** All documents of the filing, each once: those in the binders and those in the inbox (1.3.6.22). */
-	private function countAll(string $uid, array $nodes): int {
+	/** The top of the filing searched: all that lies in it. Not "everywhere" – a text file or a song without a place was counted there and stood in no binder (1.3.6.24, Jo). */
+	public const REF_ALL = '#all';
+
+	/**
+	 * All documents of the filing, each once: those in the binders and in the inbox, and in "Private" while that is open (1.3.6.22).
+	 * @return array<int,true>
+	 */
+	private function allIn(string $uid, array $nodes): array {
 		$p = $this->placed($uid);
 		$all = $p['inbox'];
 		foreach ($nodes as $n) {
@@ -2537,7 +2546,10 @@ class BinderService {
 				$all += $p['sets'][$n['id']] ?? [];
 			}
 		}
-		return count(array_diff_key($all, $this->privateIds($uid)));
+		$all = array_diff_key($all, $this->privateIds($uid));
+		$priv = $this->privateBinder();
+		$card = $priv?->card($uid);
+		return $card === null ? $all : $all + $priv->docsIn($uid, (int)$card['id'], false);
 	}
 
 	/**
@@ -2547,7 +2559,7 @@ class BinderService {
 	public function hitsIn(string $uid, string $ref, array $ids): array {
 		$ids = array_fill_keys($ids, true);
 		$at = preg_match('/^#(-?\d+)$/', trim($ref), $m) ? (int)$m[1] : 0;
-		if ($ids === [] || ($at === 0 && !in_array(trim($ref), ['', '#0'], true))) {
+		if ($ids === [] || ($at === 0 && !in_array(trim($ref), ['', '#0', self::REF_ALL], true))) {
 			return [];
 		}
 		$of = [];
@@ -2608,7 +2620,7 @@ class BinderService {
 					'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])] + self::named($n);
 			}
 		}
-		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? $this->countAll($uid, $nodes) : (int)($c['counts'][$id] ?? 0),
+		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? count($this->allIn($uid, $nodes)) : (int)($c['counts'][$id] ?? 0),
 			'loose' => $id === 0 ? 0 : count(array_diff_key($this->docsIn($uid, '#' . $id, true) ?? [], $this->privateIds($uid))), 'inbox' => $id === 0 ? $c['inbox'] : null];
 	}
 

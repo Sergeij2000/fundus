@@ -426,7 +426,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 
 ![In a filing binder](filing-in 65%)
 
-- **With a search term:** the numbers then show only the matches, for each binder and tab. Binders and tabs without a match show again once you clear the search term.
+- **With a search term:** in the filing, the search only finds what lies in a binder or in the inbox. Everything else, such as music, you find outside the filing (arrow ←). The numbers then show only the matches, for each binder and tab. Binders and tabs without a match show again once you clear the search term.
 - **Back:** the arrow ← goes one level up. Hold it to go to the very top.
 - **Gold label on an entry:** it shows where the document is filed. A tap takes you there.
 - **Tabs:** larger binders are divided, for example “Vehicles” into tabs of its own.

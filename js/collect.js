@@ -6770,7 +6770,7 @@
 				}
 				const h = here();
 				if (!h) {
-					return q ? {} : { binder: '#0' };   // the top: no documents of its own; searched: everywhere
+					return { binder: q ? '#all' : '#0' };   // the top: no documents of its own; searched: all that lies in the filing (1.3.6.24, Jo)
 				}
 				if (h.id === INBOX) {
 					return { binder: 'eingang' };
@@ -6779,7 +6779,7 @@
 			},
 			placeholder(text) {
 				const h = here();
-				return h ? tr('Search in “{name}” …', { name: h.name }) : text;
+				return h ? tr('Search in “{name}” …', { name: h.name }) : way !== null ? tr('Search in the filing …') : text;
 			},
 			/** The line above the list: "Filing ›" in front of the count, or "←" and the way. */
 			line(countEl, total) {
