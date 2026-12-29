@@ -3035,6 +3035,11 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 	color: var(--fa-gold, #a08a3c); }
 .fx-abl-inbox .fx-abl-ic { background: rgba(194, 137, 0, .2); }
 .fx-abl-name { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a long number: its last digits stay, what stands before them is cut (nameIn() in js/collect 08-ablage.js) */
+.fx-abl-num { display: flex; }
+.fx-abl-num > span { flex: none; white-space: pre; }
+.fx-abl-num > span:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fx-abl-step.fx-abl-num { display: inline-flex; }
 .fx-abl-count { flex: none; color: var(--fa-muted, #777); font-size: 14px; }
 .fx-abl-sec { margin: 4px 2px 8px; color: var(--fa-muted, #777); font-size: 13px; }
 .fx-abl-note { margin: 8px 2px; color: var(--fa-muted, #777); }

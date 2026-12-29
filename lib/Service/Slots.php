@@ -110,7 +110,20 @@ final class Slots {
 			return null;
 		}
 		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8') : mb_strtolower($v, 'UTF-8');
-		return [$key, $slot['how'] === 'account' ? '…' . substr($key, -4) : $v];
+		if ($slot['how'] === 'account') {
+			$key = self::accountKey($v);
+			return [$key, self::accountName($key)];
+		}
+		return [$key, $v];
+	}
+
+	/**
+	 * An account as it is shown: whole (1.3.6.17, Jo: "shortened without need so that they cannot be told"), an IBAN in groups of four. Made from the
+	 * key, not from what stands on one paper: "123 45 67" and "1234567" are one tab, and its name must not depend on which paper comes first.
+	 */
+	public static function accountName(string $key): string {
+		$k = mb_strtoupper($key, 'UTF-8');
+		return preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/', $k) ? implode(' ', str_split($k, 4)) : $k;
 	}
 
 	/** What stands behind these words ("kunden nr" → "4711-08"): it has a digit in it, and is no date and no amount. */
@@ -171,15 +184,57 @@ final class Slots {
 		return '';
 	}
 
-	/** The account a paper is about: the one named so, else the first IBAN on it. */
+	private const ACCOUNT_WORDS = ['kontonummer', 'konto nr', 'kto nr', 'girokonto nr', 'sparkonto nr', 'konto depot', 'konto', 'kto', 'depotnummer', 'depot nr', 'account number', 'account no'];
+
+	/**
+	 * The account a paper is about: the one named so, else the first IBAN on it. An IBAN IS an account number (1.3.6.17, Jo): where the number
+	 * named is that of an IBAN on the same paper, only written with the branch before it or without the sub-account behind it, the IBAN counts.
+	 */
 	private static function account(string $raw): string {
-		foreach (['kontonummer', 'konto nr', 'konto', 'depotnummer', 'depot nr', 'account number', 'account no'] as $l) {
+		$ibans = self::ibans($raw);
+		foreach (self::ACCOUNT_WORDS as $l) {
 			$v = self::behind($raw, $l);
-			if (strlen(preg_replace('/\D/', '', $v) ?? '') >= 5 && !preg_match('/^' . self::IBAN . '$/', $v)) {
-				return $v;
+			if (strlen(preg_replace('/\D/', '', $v) ?? '') < 5 || preg_match('/^' . self::IBAN . '$/', $v)) {
+				continue;
 			}
+			$n = self::accountKey($v);
+			foreach ($ibans as $i) {
+				$k = self::accountKey($i);
+				if ($k === $n || (strlen($k) >= 6 && str_ends_with($n, $k)) || $k === $n . '00') {
+					return $i;
+				}
+			}
+			return $v;
 		}
-		return preg_match('/(?<![\p{L}\d])' . self::IBAN . '(?![\p{L}\d])/u', $raw, $m) ? $m[0] : '';
+		return $ibans[0] ?? '';
+	}
+
+	/**
+	 * The IBANs on a paper, those whose check digits are right first. A scan's O for 0 and l for 1 are read as digits when the check says so, and
+	 * the groups may be set apart in any way. @return list<string>
+	 */
+	private static function ibans(string $raw): array {
+		$good = $rest = [];
+		preg_match_all('/(?<![\p{L}\d])(?:DE[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){18}|AT[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){16}|(?!DE|AT)' . self::IBAN . ')(?![\p{L}\d])/u', $raw, $m);
+		foreach ($m[0] as $x) {
+			$x = str_replace(' ', '', $x);
+			if (preg_match('/^(?:DE|AT)/', $x)) {
+				$x = substr($x, 0, 2) . strtr(substr($x, 2), ['O' => '0', 'I' => '1', 'l' => '1']);
+			}
+			$rem = 0;
+			foreach (str_split(substr($x, 4) . substr($x, 0, 4)) as $c) {
+				$rem = (int)(($rem . (ctype_digit($c) ? $c : (string)(ord($c) - 55))) % 97);
+			}
+			$rem === 1 ? $good[] = $x : $rest[] = $x;
+		}
+		return array_merge($good, $rest);
+	}
+
+	/** What an account is known by, however it is written: the account number, for a German or Austrian IBAN the one in it, without leading zeros. */
+	public static function accountKey(string $v): string {
+		$k = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
+		$n = preg_match('/^de\d{20}$/', $k) ? substr($k, 12) : (preg_match('/^at\d{18}$/', $k) ? substr($k, 9) : $k);
+		return ctype_digit($n) ? (ltrim($n, '0') ?: $k) : $k;
 	}
 
 	/**
@@ -248,7 +303,7 @@ final class Slots {
 			return null;
 		}
 		$label = preg_replace('/ ?(?:nummer|nr)$/u', ' nr', trim(Alike::norm($m[1])));   // "Kundennummer" and "Kunden-Nr." are one
-		if (preg_match('/^(?:konto|kontonummer|konto nr|depot|depotnummer|depot nr|account.*|iban)$/', $label)) {
+		if (preg_match('/^(?:konto|kontonummer|konto nr|kto|kto nr|girokonto nr|depot|depotnummer|depot nr|account.*|iban)$/', $label)) {
 			return ['k' => 'account'];
 		}
 		return ['how' => 'label', 'label' => $label, 'name' => trim($m[1]) . (preg_match('/(?:Nr|No)$/i', $m[1]) ? '.' : '')];

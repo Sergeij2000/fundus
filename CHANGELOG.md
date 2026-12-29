@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.17 — 2026-12-29
+**Changed**
+- Accounts in the filing are shown with their whole number. Only where a line is too narrow is it shortened, and then its last digits stay in view.
+
+**Fixed**
+- An IBAN and the account number in it are the same account (German and Austrian accounts): their statements lie in one tab, also when only one of the two stands on a statement, or the number with the branch before it.
+- More ways of writing are recognised: "Kto.-Nr.", "Girokonto Nr.", "Konto/Depot", an IBAN with other gaps, and one in which a scan read O for 0 or l for 1.
+
 ## 1.3.6.16 — 2026-12-29
 **New**
 - Fundus says why a document lies where it lies: in the properties below "Filing" and in "File away …" below "Lies in". The word, sender or folder of the rule that fits, what it learned when you filed another one, or that you put it there yourself. Below the levels it says where the year and the names are from.

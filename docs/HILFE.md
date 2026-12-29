@@ -525,6 +525,7 @@ Datum, Kennzeichen, Kontonummern und Nummern wie „Kunden-Nr.“ erkennt Fundus
 - **Reihenfolge ändern:** auf eine Stufe tippen, dann **weiter nach vorn**, **weiter nach hinten** oder **Entfernen**.
 - **Alle anderen Dokumente** im Ablageordner sortiert Fundus nach denselben Stufen, auch künftige.
 - **„ohne Arzt“:** Hier liegt, wo Fundus keinen bekannten Namen findet. Öffne ein Dokument, tippe den Namen an und dann auf **Anwenden**. Die übrigen Briefe dieses Arztes folgen.
+- **Konten:** Bei deutschen und österreichischen Konten sind die IBAN und die Kontonummer darin für Fundus dasselbe Konto, ihre Auszüge liegen also in einem Register.
 - **Ein Scan ohne lesbaren Text:** Tippe auf die Stufe und wähle den Namen aus der Liste.
 - **Zwei Schreibweisen, zwei Register?** Halte in der Ablage ein Register gedrückt, am Computer rechte Maustaste, und wähle **Umbenennen oder zusammenlegen …**.
 

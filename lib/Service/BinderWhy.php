@@ -164,6 +164,9 @@ trait BinderWhy {
 			return $this->l->t('set by you');
 		}
 		[$top, $text] = $this->raws([$f])[$f] ?? ['', ''];
+		if ($k === 'account') {
+			return $this->l->t('found in the text');   // read there by its shape (Slots::account())
+		}
 		return Alike::has(Alike::norm($top), $v[1]) ? $this->l->t('found in the file name or title')
 			: (Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
 	}

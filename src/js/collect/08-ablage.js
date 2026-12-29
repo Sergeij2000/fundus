@@ -325,6 +325,21 @@
 			}
 		}
 
+		/**
+		 * A tab's name: whole as long as there is room. One ending in a long number (an account, a contract) is cut in front of its last digits
+		 * when the line is too narrow, for these tell it from the others (1.3.6.17). The text itself always stays whole.
+		 */
+		const nameIn = (n, name) => {
+			const m = /^(.*?)((?:\d ?){5}\d)$/.exec(name);
+			if (!m || !/\d ?\d$/.test(m[1].trimEnd())) {
+				n.textContent = name;
+				return n;
+			}
+			n.classList.add('fx-abl-num');
+			n.title = name;
+			n.append(el('span', '', m[1]), el('span', '', m[2]));
+			return n;
+		};
 		/** The cards above the list: the inbox and the binders at the top, a node's tabs inside it. */
 		function draw() {
 			box.textContent = '';
@@ -343,7 +358,7 @@
 				b.type = 'button';
 				const ic = el('span', 'fx-abl-ic');
 				ic.innerHTML = ICON[icon];
-				const nm = el('span', 'fx-abl-name', name);
+				const nm = nameIn(el('span', 'fx-abl-name'), name);
 				const cnt = el('span', 'fx-abl-count', n === null || n === undefined || n < 0 ? '…' : Number(n).toLocaleString());
 				b.append(ic, nm, cnt);
 				b.addEventListener('click', onTap);
@@ -461,7 +476,7 @@
 				});
 				const crumb = el('span', 'fx-abl-crumb');
 				const step = (label, next, last) => {
-					const b = el('button', 'fx-abl-step' + (last ? ' fx-abl-here' : ''), label);
+					const b = nameIn(el('button', 'fx-abl-step' + (last ? ' fx-abl-here' : '')), label);
 					b.type = 'button';
 					b.addEventListener('click', () => {
 						if (!last) {

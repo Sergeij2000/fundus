@@ -39,8 +39,48 @@ trait BinderOrder {
 			$s = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'binder_slots', ''), true) : ($this->recentMem['slots:' . $uid] ?? null);
 			$s = is_array($s) ? $s : [];
 			$this->slotsHeld[$uid] = ['own' => (array)($s['own'] ?? []), 'vals' => (array)($s['vals'] ?? []), 'names' => (array)($s['names'] ?? []), 'docs' => (array)($s['docs'] ?? [])];
+			// known by its number also where an IBAN was kept (Slots::accountKey(), 1.3.6.17); names given have a blank in them
+			foreach (['names', 'docs'] as $part) {
+				$new = [];
+				foreach ($this->slotsHeld[$uid][$part]['account'] ?? [] as $k => $x) {
+					if ($part === 'names') {
+						$new[str_contains((string)$k, ' ') ? $k : Slots::accountKey((string)$k)] = $x;
+					} else {
+						$new[$k] = is_array($x) && !str_contains((string)$x[0], ' ') ? [Slots::accountKey((string)$x[0]), $x[1]] : $x;
+					}
+				}
+				if ($new !== []) {
+					$this->slotsHeld[$uid][$part]['account'] = $new;
+				}
+			}
+			$this->slotsHeld[$uid] = $this->wholeAccounts($this->slotsHeld[$uid]);
 		}
 		return $this->slotsHeld[$uid];
+	}
+
+	/** Names kept by 1.3.6.14 to 1.3.6.16 as "Account …4567" (put into such a tab, or put together with it): whole, as everywhere since 1.3.6.17. */
+	private function wholeAccounts(array $s): array {
+		$short = '/^\D*…([\p{L}\p{N}]{4})$/u';
+		$full = [];   // "Account …4567" => its whole name, out of the key kept beside it
+		$pairs = array_map(fn ($k, $n) => [(string)$k, (string)$n], array_keys($s['names']['account'] ?? []), $s['names']['account'] ?? []);
+		foreach (array_merge(array_filter($s['docs']['account'] ?? [], 'is_array'), $pairs) as [$key, $name]) {
+			if (preg_match($short, (string)$name, $m) && !str_contains((string)$key, ' ') && strlen((string)$key) > 4 && str_ends_with(mb_strtolower((string)$key, 'UTF-8'), mb_strtolower($m[1], 'UTF-8'))) {
+				$full[(string)$name] = $this->accountTab((string)$key);
+			}
+		}
+		foreach ($full === [] ? [] : ($s['names']['account'] ?? []) as $k => $n) {
+			$s['names']['account'][$k] = $full[$n] ?? $n;
+		}
+		foreach ($full === [] ? [] : ($s['docs']['account'] ?? []) as $f => $d) {
+			if (is_array($d) && isset($full[$d[1]])) {
+				$s['docs']['account'][$f] = [str_contains((string)$d[0], ' ') ? trim(Alike::norm($full[$d[1]])) : $d[0], $full[$d[1]]];
+			}
+		}
+		return $s;
+	}
+
+	private function accountTab(string $key): string {
+		return $this->l->t((string)self::builtinName('account')) . ' ' . Slots::accountName($key);
 	}
 
 	private function keepSlots(string $uid, array $s): void {
@@ -201,8 +241,8 @@ trait BinderOrder {
 					$said = $s['docs'][$k][$f] ?? null;
 					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc));
 					if ($v !== null && $v[0] !== '') {
-						if ($k === 'account' && str_starts_with($v[1], '…')) {
-							$v[1] = $this->levelName($uid, $k) . ' ' . $v[1];
+						if ($k === 'account' && $said === null && $v[1] === Slots::accountName($v[0])) {
+							$v[1] = $this->accountTab($v[0]);
 						}
 						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], $v);
 					}

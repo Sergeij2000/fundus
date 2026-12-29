@@ -525,6 +525,7 @@ Dates, number plates, account numbers and numbers such as “Customer no.” nee
 - **Changing the order:** tap a level, then **further up**, **further down** or **Remove**.
 - **All other documents** in the binder are sorted by the same levels, future ones too.
 - **“without Doctor”:** here lies what bears no name Fundus knows. Open a document, tap the name, then **Apply**. The other letters of this doctor follow.
+- **Accounts:** for a German or Austrian account, Fundus takes the IBAN and the account number in it as the same account, so its statements lie in one tab.
 - **A scan without readable text:** tap the level and choose the name from the list.
 - **Two spellings, two tabs?** Hold a tab in the filing, on a computer right-click it, and choose **Rename or put together …**.
 
