@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.13 — 2026-12-29
+**Fixed**
+- While the private area is locked, files marked private no longer appear in the proposals for the filing: not counted, not listed.
+
+**Changed**
+- Resetting, replacing or importing the filing says that the private area stays untouched. It always did; a test now makes sure of it.
+
 ## 1.3.6.12 — 2026-12-29
 **Removed**
 - The proposals of an AI for the filing and the document types. Rules already adopted stay in your template. The last outcome that was kept is deleted with the update.

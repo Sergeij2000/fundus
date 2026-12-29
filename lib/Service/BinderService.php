@@ -767,6 +767,15 @@ class BinderService {
 		return OneCommit::run($this->db, fn () => $this->resetAllInOne($uid));
 	}
 
+	/*
+	 * THE PRIVATE AREA AND A NEW FILING (1.3.6.13, Jo: "the private area should stay untouched by changes in the proposals and by a reset
+	 * to a new template") – test: tests/ui/nc_private_reset.js.
+	 *  1. Reset, "Replace filing" and a file read in take the binders and what was filed by hand, nothing else: the private folders, the
+	 *     password, the files marked private and the binder "Private" (worked out from those folders, PrivateBinder) stay as they are.
+	 *  2. What lies in a private folder is in no proposal, locked or not (withoutClosed()).
+	 *  3. Locked, files marked private one by one are not in a proposal either: not counted, not listed, no tab made from them. Before,
+	 *     their names could be read there – the numbers of the filing itself left them out already.
+	 */
 	private function resetAllInOne(string $uid): array {
 		$info = $this->resetInfo($uid);
 		if ($info['binders'] > 0 && $this->config()) {
@@ -2574,7 +2583,7 @@ class BinderService {
 			}
 		};
 		$fix();
-		$u = $this->lean($uid);
+		$u = array_diff_key($this->lean($uid), $this->privateIds($uid));   // THE PRIVATE AREA AND A NEW FILING
 		$sets = $this->evaluate($nodes, $u, []);
 		// tabs from the user's documents
 		$add = function (int $pid, string $key, string $name, array $rules, array $exceptKeys = [], bool $made = false) use (&$nodes, &$meta, &$next) {
@@ -3090,7 +3099,7 @@ class BinderService {
 	public function draftEval(string $uid, array $draft, array $moves, string $want = '', bool $loose = false, string $q = '', int $offset = 0,
 		string $learn = ''): array {
 		[$nodes, $idOf, $hand] = $this->draftNodes($draft, $moves);
-		$u = $this->lean($uid);
+		$u = array_diff_key($this->lean($uid), $this->privateIds($uid));
 		$hand = array_intersect_key($hand, $u);
 		$sets = $this->evaluate($nodes, $u, $hand);
 		$kids = [];

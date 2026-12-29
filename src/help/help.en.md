@@ -134,7 +134,7 @@ At the top you switch between **My filing** and **Proposals**. What you changed 
 
 The template **Private person** has seven binders, as on a shelf: 1 Finance & banking, 2 Insurance & pensions, 3 Home & everyday life, 4 Work & taxes, 5 Personal, health & family, 6 Purchases & warranties, 7 Emergencies. The numbers keep them in this order. Photos and clips come with them. Powers of attorney and the living will are in binder 5 and in binder 7, yet there is only one file.
 
-**To build your filing completely anew:** open **Proposals** and tick **Replace my present filing with this proposal**. You see the new filing with its numbers and can still change it. Only **Replace filing …** removes the present binders and makes the new ones. Fundus asks first and offers to save the present filing as a file. That file holds binders, tabs and rules, but not what you filed by hand. Your documents stay where they are.
+**To build your filing completely anew:** open **Proposals** and tick **Replace my present filing with this proposal**. You see the new filing with its numbers and can still change it. Only **Replace filing …** removes the present binders and makes the new ones. Fundus asks first and offers to save the present filing as a file. That file holds binders, tabs and rules, but not what you filed by hand. Your documents stay where they are, and the private area stays untouched.
 
 Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
 
