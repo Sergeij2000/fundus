@@ -609,6 +609,13 @@ class ApiController extends Controller {
 		});
 	}
 
+	/** The title a clip would get, for the empty title field (1.3.6.11): THE TITLE BEFORE SAVING in CollectService. Writes nothing. */
+	#[NoAdminRequired]
+	public function collectTitle(string $kind = '', string $url = '', string $html = '', string $text = '', string $tabTitle = ''): JSONResponse {
+		$in = compact('kind', 'url', 'html', 'text', 'tabTitle') + ['pasted' => (bool)$this->request->getParam('pasted', false)];
+		return $this->collectCall(fn ($uid) => ['title' => mb_substr($this->collector->titleFor($in), 0, 250)]);
+	}
+
 	/** One mail as a clip, its attachments as files beside it (1.3.5.17). The rules: A MAIL AS A CLIP in CollectService. */
 	#[NoAdminRequired]
 	public function collectMail(int $id = 0, string $folder = '', string $title = '', string $tags = '', string $note = '', string $onExists = ''): JSONResponse {
@@ -839,19 +846,19 @@ class ApiController extends Controller {
 
 	/**
 	 * The proposal as a draft (1.2.7.6): op eval – counts, a row's documents (want, loose, q, offset), a learned rule
-	 * (learn); op adopt – the draft taken over (keys: the rows ticked). draft and moves as BinderService::draftNodes().
+	 * (learn); op adopt – the draft taken over (keys: the rows ticked; replace: in place of the present filing). draft and moves as BinderService::draftNodes().
 	 */
 	#[NoAdminRequired]
-	public function binderDraft(string $op = 'eval', string $want = '', bool $loose = false, string $q = '', int $offset = 0, string $learn = ''): JSONResponse {
+	public function binderDraft(string $op = 'eval', string $want = '', bool $loose = false, string $q = '', int $offset = 0, string $learn = '', bool $replace = false): JSONResponse {
 		$draft = $this->request->getParam('draft', []);
 		$moves = $this->request->getParam('moves', []);
 		$keys = $this->request->getParam('keys', []);
-		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $learn, $draft, $moves, $keys) {
+		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $learn, $draft, $moves, $keys, $replace) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$draft = is_array($draft) ? $draft : [];
 			$moves = is_array($moves) ? $moves : [];
 			if ($op === 'adopt') {
-				$n = $b->adoptDraft($uid, $draft, $moves, is_array($keys) ? array_slice($keys, 0, 2000) : []);
+				$n = $b->adoptDraft($uid, $draft, $moves, is_array($keys) ? array_slice($keys, 0, 2000) : [], $replace);
 				return $b->info($uid, true) + ['n' => $n];   // answered at once, the numbers afterwards (1.2.7.71)
 			}
 			return $b->draftEval($uid, $draft, $moves, $want, $loose, $q, $offset, $learn);

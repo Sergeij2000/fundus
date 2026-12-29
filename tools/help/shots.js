@@ -185,7 +185,7 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 			await but('Nach Jahren ordnen …'); await wait(900); await p.locator('.fx-place-word', { hasText: '01.01.2025' }).click(); await wait(1500); await shot('place-mark', [0, 0, 960, 520]); await but('Zurück'); await but('Rückgängig'); await wait(1200); await esc();
 		} finally { await dav('DELETE', dir); await post({ op: 'del', id: top }); occ('fundus:index'); }
 	});
-	await step('ablage', async () => { await ablage(); await shot('filing'); await inBody('Handwerker').click(); await away(); await wait(2800); await shot('filing-in'); await app(); });
+	await step('ablage', async () => { await ablage(); await shot('filing'); await inBody('3 Wohnen & Alltag').click(); await away(); await wait(2800); await shot('filing-in'); await app(); });
 	await step('collect', async () => {
 		await collect('Notiz'); await wait(1500); await p.frameLocator('#fa-collect iframe').locator('[contenteditable=true]:visible').first().click(); await p.keyboard.type(lang === 'de' ? 'Geschenkideen für Jonas' : 'Gift ideas for Jonas'); await p.keyboard.press('Enter'); await p.keyboard.type(lang === 'de' ? 'Wanderkarte vom Harz, Thermoskanne, Fernglas' : 'Hiking map, thermos flask, binoculars'); await wait(500); await shot('collect-note', [261, 0, 759, 860]);
 		await app(); await collect('Vereinfachte Seite'); await shot('collect-page', [261, 0, 759, 860]); await app(); await collect('Dokument'); await shot('collect-document', [261, 67, 759, 793]); await app(); await collect('Ordner einordnen'); await shot('collect-folder', [261, 133, 759, 727]); await app();

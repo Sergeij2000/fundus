@@ -38,6 +38,7 @@ class AiService {
 		if (($used['month'] ?? '') !== date('Y-m')) {
 			$used = ['month' => date('Y-m'), 'in' => 0, 'out' => 0, 'calls' => 0];
 		}
+		BinderTemplate::carrySkip($this->config);   // what is kept from the AI stays kept from it in the seven binders (1.3.6.11)
 		return [
 			'on' => $this->get('on', '0') === '1',
 			'provider' => $provider,

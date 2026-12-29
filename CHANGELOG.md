@@ -3,6 +3,18 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.11 — 2026-12-29
+**New**
+- The template “Private person” is made anew: seven numbered binders by area of life, with photos and clips beside them. Binders you have already stay as they are.
+- “Replace my present filing with this proposal”: see the new filing first, then replace the old one in one step.
+- A template changed in the administration says when Fundus brings a new version of it, with a button to take it.
+- The empty title field when collecting shows in grey what the clip will be called.
+
+**Changed**
+- Binders left out of the AI stay left out when the template is replaced by the new one.
+- Long binder names fit in the settings, also on a phone.
+- A purchase with a serial number is filed by shop and under warranties.
+
 ## 1.3.6.9 — 2026-12-29
 **New**
 - Join words into a rule: `"Sample Bank" AND "Anna Example" AND ("statement" OR "securities statement")`. In the rules of a binder under Words, or simply by filing a result of such a search.

@@ -41,7 +41,7 @@
 <p class="fx-tip"><b>Es passiert nichts?</b> Die Hintergrundaufgaben von Nextcloud sollten auf <b>Cron</b> stehen (Verwaltung → Grundeinstellungen). Mit „AJAX“ arbeitet Fundus nur weiter, solange jemand Nextcloud im Browser benutzt.</p>
 <div class="fx-keep">
 <h3 id="fh-setup-template">Schritt 3: Vorlagen für die Ablageordner auswählen und anpassen (freiwillig)</h3>
-<p>Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es Vorlagen mit. <b>Privatperson</b> und <b>Firma</b> stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in <a href="#fh-setup-filing">Schritt 6</a> selbst.</p>
+<p>Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „1 Finanzen &amp; Banken“ oder „4 Arbeit &amp; Steuern“. Dafür bringt es Vorlagen mit. <b>Privatperson</b> und <b>Firma</b> stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in <a href="#fh-setup-filing">Schritt 6</a> selbst.</p>
 </div>
 <p>Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf weitere Vorlagen, und du kannst eigene anlegen. Alles dazu steht unter Verwaltung → <b>Fundus</b>.</p>
 <div class="fx-keep">
@@ -61,7 +61,9 @@
 <li>Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.</li>
 <li><b>Neue Vorlage …</b> legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie oben anhakst.</li>
 <li>Mitgelieferte Ordnernamen und Suchwörter richten sich nach der Sprache des Benutzers, deutsch oder englisch. Ein englisches Konto findet also englische Dokumente. Was du selbst einträgst, bekommen alle so, wie du es schreibst. Schon übernommene Ablageordner bleiben, wie sie sind.</li>
-<li><b>Zurück zum Original …</b> unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig. Eigene Vorlagen kannst du dort umbenennen und löschen.</li>
+<li><b>Zurück zum Original …</b> unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig, auch Regeln von der KI. Vorher kannst du die Vorlage als Datei sichern.</li>
+<li>Bringt ein Update eine mitgelieferte Vorlage in neuer Fassung mit, bleibt deine geänderte bestehen. Über der Liste steht dann ein Hinweis mit dem Knopf <b>Neue Fassung übernehmen …</b>.</li>
+<li>Eigene Vorlagen kannst du unter der Liste umbenennen und löschen.</li>
 </ul>
 <p>Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.</p>
 <p><b>So legt Fundus ab</b> gilt für alle Benutzer und alle Vorlagen: wo Fundus nach Wörtern sucht, welche Ordner es nie ablegt und welche Mailadressen eure eigenen sind.</p>
@@ -142,6 +144,8 @@
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-setup-filing-done-light.webp" alt="Die fertige Ablage" width="418" height="317" loading="lazy"><img class="fx-shot-dark" src="help-img/de-setup-filing-done-dark.webp" alt="Die fertige Ablage" width="418" height="317" loading="lazy"></figure>
 </div>
 <p>Oben wechselst du zwischen <b>Meine Ablage</b> und <b>Vorschläge</b>. Was du an den Vorschlägen geändert hast, bleibt dabei erhalten, bis du sie übernimmst, abbrichst oder die Seite verlässt. Ordner, die du schon hast, fassen die Vorschläge in einer Zeile zusammen, neue sind mit <b>neu</b> gekennzeichnet.</p>
+<p>Die Vorlage <b>Privatperson</b> besteht aus sieben Ordnern wie im Regal: 1 Finanzen &amp; Banken, 2 Versicherungen &amp; Altersvorsorge, 3 Wohnen &amp; Alltag, 4 Arbeit &amp; Steuern, 5 Persönliches, Gesundheit &amp; Familie, 6 Anschaffungen &amp; Garantien, 7 Notfälle. Die Ziffern halten sie in dieser Reihenfolge. Dazu kommen Fotos und Clips. Vollmachten und Patientenverfügung stehen in Ordner 5 und in Ordner 7, die Datei gibt es trotzdem nur einmal.</p>
+<p><b>Die Ablage ganz neu aufbauen:</b> Öffne <b>Vorschläge</b> und setze den Haken bei <b>Meine bisherige Ablage durch diesen Vorschlag ersetzen</b>. Du siehst die neue Ablage mit ihren Zahlen und kannst sie noch ändern. Erst <b>Ablage ersetzen …</b> entfernt die bisherigen Ordner und legt die neuen an. Fundus fragt vorher nach und bietet an, die jetzige Ablage als Datei zu sichern. Diese Datei enthält Ordner, Register und Regeln, nicht aber, was du von Hand eingeordnet hast. Deine Dokumente bleiben, wo sie sind.</p>
 <p>Einen eigenen Ordner legst du mit <b>Neuer Ablageordner</b> an. Unter <b>Regeln</b> bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken <b>Fotos und Videos</b> nimmt ein Ordner auch deine Aufnahmen auf.</p>
 <p class="fx-tip"><b>Tipp:</b> Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit <b>Vorschläge</b> lassen sie sich jederzeit ergänzen.</p>
 <div class="fx-keep">
@@ -530,7 +534,7 @@
 </div>
 <div class="fx-keep">
 <h3>Eine Webseite sichern</h3>
-<p><b>Vereinfachte Seite</b> wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch. Ein Clip nimmt bis zu 200 Bilder auf. Am Ende steht, wie viele darin sind; was nicht hineinpasst oder nicht zu laden war, bleibt eine Webadresse.</p>
+<p><b>Vereinfachte Seite</b> wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Im leeren Feld <b>Titel</b> steht grau, wie der Clip heißen wird. Schreibst du etwas hinein, gilt dein Titel. Verschwindet sie später aus dem Internet, hast du sie noch. Ein Clip nimmt bis zu 200 Bilder auf. Am Ende steht, wie viele darin sind; was nicht hineinpasst oder nicht zu laden war, bleibt eine Webadresse.</p>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/de-collect-page-light.webp" alt="Eine Webseite erfassen" width="289" height="327" loading="lazy"><img class="fx-shot-dark" src="help-img/de-collect-page-dark.webp" alt="Eine Webseite erfassen" width="289" height="327" loading="lazy"></figure>
 </div>
 <p>Musst du auf der Seite angemeldet sein, nimm lieber <a href="#fh-plus">Fundus+</a>. Oder kopiere den Artikel und füge ihn bei <b>Inhalt einfügen</b> ein.</p>

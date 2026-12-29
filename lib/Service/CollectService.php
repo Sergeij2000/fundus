@@ -297,20 +297,8 @@ class CollectService {
 						return $pdf;
 					}
 				}
-				// Pasted content lacks the head of its page: its title picture, lead text and author
-				// come from there (free to load also for paywalled articles)
-				if (!empty($in['pasted']) && !$fromServer && PageConverter::metaTags($html) === '') {
-					try {
-						// not $meta: that is the clip's header
-						$head = PageConverter::metaTags($this->fetch($url, 2 * 1024 * 1024, 8, 'text/html'));
-						if ($head !== '') {
-							$html = preg_match('/<head\b[^>]*>/i', $html)
-								? preg_replace('/<head\b[^>]*>/i', '$0' . "\n" . str_replace(['\\', '$'], ['\\\\', '\\$'], $head), $html, 1) ?? $html
-								: $head . $html;
-						}
-					} catch (\Throwable $e) {
-						// without them
-					}
+				if (!empty($in['pasted']) && !$fromServer) {
+					$html = $this->withHead($html, $url);
 				}
 				if ($fromServer) {
 					[$html, $mime] = $this->fetchBinary($url, self::PDF_MAX, 60);   // a PDF may be large
@@ -1541,6 +1529,75 @@ class CollectService {
 			return $jpg === '' ? null : 'data:image/jpeg;base64,' . base64_encode($jpg);
 		} catch (\Throwable $e) {
 			return null;
+		}
+	}
+
+	/**
+	 * Pasted content lacks the head of its page: its title, title picture, lead text and author come from there (free to load also for
+	 * paywalled articles). Used when saving and for the title proposed before (titleFor()).
+	 */
+	private function withHead(string $html, string $url): string {
+		if (PageConverter::metaTags($html) !== '') {
+			return $html;
+		}
+		try {
+			$head = PageConverter::metaTags($this->fetch($url, 2 * 1024 * 1024, 8, 'text/html'));
+			if ($head !== '') {
+				return preg_match('/<head\b[^>]*>/i', $html)
+					? preg_replace('/<head\b[^>]*>/i', '$0' . "\n" . str_replace(['\\', '$'], ['\\\\', '\\$'], $head), $html, 1) ?? $html
+					: $head . $html;
+			}
+		} catch (\Throwable $e) {
+			// without them
+		}
+		return $html;
+	}
+
+	/**
+	 * THE TITLE BEFORE SAVING (1.3.6.11, Jo: "show the title made from the article in the title field already, in grey") – tests:
+	 * tests/server/collect_title.php, tests/ui/collect_title.js.
+	 *  1. It is the title collect() gives a clip without one of its own: the same functions on the same page (convert()/teaser(), nameOf()),
+	 *     nothing of its own – else the grey line would promise another name than the file gets.
+	 *  2. Nothing is written, no picture is loaded.
+	 *  3. A page that cannot be read gets no proposal ('') – an address made into words would look like the article's title. No error: whoever
+	 *     saves is told then. A PDF neither: it keeps its own name.
+	 *  4. The field stays empty: the grey text is no value, and saving works the title out again (the page may have changed).
+	 * $in: kind, url, html, pasted, text, tabTitle as for collect().
+	 */
+	public function titleFor(array $in): string {
+		$kind = (string)($in['kind'] ?? '');
+		$url = trim((string)($in['url'] ?? ''));
+		$html = (string)($in['html'] ?? '');
+		$tab = trim((string)($in['tabTitle'] ?? ''));
+		if ($kind === 'clip' && $url === '') {
+			return ClipMarkdown::titleFrom((string)($in['text'] ?? ''));
+		}
+		if (!in_array($kind, ['link', 'clip', 'page', 'full'], true) || strlen($html) > self::PAGE_MAX) {
+			return '';
+		}
+		try {
+			$url = $this->checkUrl($url);
+			$own = trim($html) === '';
+			if ($own) {
+				$html = $this->fetch($url, self::PAGE_MAX, 15, 'text/html');
+			}
+			if (strncmp($html, '%PDF', 4) === 0 || self::looksPdf($url, $html)) {
+				return '';
+			}
+			if ($kind === 'link' || $kind === 'clip' || !$this->pageAvailable()) {
+				return PageConverter::nameOf('', $html, $url, $tab);
+			}
+			if (!$own && !empty($in['pasted'])) {
+				$html = $this->withHead($html, $url);
+			}
+			PageConverter::$fetchText = null;   // no tables from other sites for a title
+			$conv = PageConverter::convert($html, $url, null, $kind === 'full');
+			if ($own && $kind === 'page' && PageConverter::locked($html) && $conv['chars'] < self::TEASER_CHARS) {
+				$conv = PageConverter::teaser($html, $url, null);
+			}
+			return PageConverter::nameOf($conv['title'], $html, $url, $tab);
+		} catch (\Throwable $e) {
+			return '';
 		}
 	}
 

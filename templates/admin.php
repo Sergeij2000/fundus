@@ -40,6 +40,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				<p class="fundus-admin-row fundus-base-row"><label for="fundus-bt-base"><?php p($l->t('Template')); ?></label> <select id="fundus-bt-base"></select>
 					<button type="button" id="fundus-bt-new"><?php p($l->t('New template …')); ?></button></p>
 				<p id="fundus-bt-baseinfo" class="settings-hint fundus-meta"></p>
+				<p id="fundus-bt-newer" class="fundus-bt-newer" hidden></p>
 				<div id="fundus-bt-tree" class="fundus-bd-tree"></div>
 				<p class="fundus-admin-row fundus-bd-actions">
 					<button type="button" id="fundus-bt-add"><?php p($l->t('New filing binder')); ?></button>

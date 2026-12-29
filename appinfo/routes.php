@@ -32,6 +32,7 @@ return ['routes' => [
 	['name' => 'api#bulkChange', 'url' => '/api/bulk/change', 'verb' => 'POST'],
 	['name' => 'api#deleteMany', 'url' => '/api/delete', 'verb' => 'POST'],
 	['name' => 'api#collect', 'url' => '/api/collect', 'verb' => 'POST'],
+	['name' => 'api#collectTitle', 'url' => '/api/collect/title', 'verb' => 'POST'],
 	['name' => 'api#collectTarget', 'url' => '/api/collect/target', 'verb' => 'POST'],
 	['name' => 'api#collectMail', 'url' => '/api/collect/mail', 'verb' => 'POST'],
 	['name' => 'api#collectMailUrls', 'url' => '/api/collect/mail/urls', 'verb' => 'GET'],

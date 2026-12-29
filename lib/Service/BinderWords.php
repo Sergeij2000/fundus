@@ -37,7 +37,41 @@ final class BinderWords {
 	];
 
 	private const EN = [
+		// the seven binders (1.3.6.11); tabs taken over from the old set have their words there
 		'private' => [
+			'money.accounts' => ['Account statement', 'Bank statement', 'Opening balance', 'Closing balance', 'Credit card statement', 'Current account', 'Checking account', 'Savings account', 'Fixed deposit', 'Certificate of deposit'],
+			'money.securities' => ['Securities account', 'Brokerage account', 'Contract note', 'Trade confirmation', 'Dividend', 'Portfolio statement', 'Share certificate', 'Shares', 'ETF', 'Mutual fund', 'Investment fund'],
+			'money.building' => ['Building society', 'Building savings', 'Home savings', 'Savings and loan contract'],
+			'cover' => ['Insurance policy', 'Policy number', 'Policy schedule', 'Policyholder', 'Policy holder', 'Certificate of insurance', 'Insurance premium', 'Premium notice',
+				'Claim number', 'Insurance cover', 'Insurance coverage', 'Sum insured', 'Health insurance', 'State pension', 'Pension forecast', 'Pension statement', 'Social Security statement', 'Retirement benefits',
+				'Personal pension', 'Private pension', 'Individual retirement account', 'Roth IRA', 'Annuity', 'Workplace pension', 'Company pension', 'Occupational pension', 'Pension scheme', '401k',
+				'Income protection', 'Disability insurance', 'Life insurance', 'Life assurance', 'Term life', 'Surrender value'],
+			'cover.disability' => ['Income protection', 'Disability insurance', 'Disability benefits', 'Critical illness cover'],
+			'cover.life' => ['Life insurance', 'Life assurance', 'Term life', 'Whole life', 'Surrender value'],
+			'cover.state' => ['State pension', 'Pension forecast', 'National insurance record', 'Social Security statement', 'Retirement benefits'],
+			'cover.riester' => ['Personal pension', 'Private pension', 'Individual retirement account', 'Roth IRA', 'Annuity', 'Retirement plan'],
+			'cover.company' => ['Workplace pension', 'Company pension', 'Occupational pension', 'Pension scheme', '401k'],
+			'living.deed' => ['Land register', 'Land registry', 'Title deed', 'Title register', 'Deed of sale', 'Mortgage deed', 'Conveyance', 'Property tax', 'Stamp duty'],
+			'living.broadcast' => ['TV licence', 'TV Licensing', 'Television licence', 'Broadcasting fee', 'Licence fee'],
+			'worktax.certificate' => ['P60', 'P45', 'Form W-2', 'Wage and tax statement', 'Income tax certificate'],
+			'worktax.social' => ['Social security card', 'National insurance number', 'National insurance card', 'Social security registration'],
+			'worktax.references' => ['Letter of reference', 'Reference letter', 'Employment reference', 'Certificate of employment', 'Employment verification'],
+			'worktax.notices' => ['Tax office', 'HMRC', 'HM Revenue', 'Internal Revenue Service', 'IRS', 'Taxpayer', 'Tax return', 'Income tax', 'Tax assessment', 'Tax reference', 'Tax identification number', 'Notice of assessment'],
+			'worktax.receipts' => ['Donation receipt', 'Gift aid', 'Charitable contribution', 'Tax certificate', 'Annual tax certificate', 'Form 1099', 'Childcare costs', 'Tax deductible'],
+			'personal.school' => ['School report', 'Report card', 'High school diploma', 'Leaving certificate', 'Diploma', 'Degree certificate', 'Academic transcript', 'Apprenticeship certificate', 'Certificate of completion'],
+			'personal.vaccination' => ['Vaccination', 'Vaccination record', 'Vaccination certificate', 'Immunisation', 'Immunization', 'Immunization record', 'Vaccine'],
+			'personal.findings' => ['Doctor', 'Physician', 'Medical practice', 'Surgery', 'Medical centre', 'Medical center', 'Clinic', 'Hospital', 'Patient', 'Pharmacy', 'Dentist', 'Dental practice',
+				'Physiotherapy', 'Physical therapy', 'Discharge summary', 'Referral letter', 'Medical report', 'Laboratory report', 'Lab report'],
+			'personal.prescriptions' => ['Prescription', 'Repeat prescription', 'Prescription charge', 'Refills'],
+			'personal.bills' => ['Doctor', 'Physician', 'Medical practice', 'Surgery', 'Medical centre', 'Medical center', 'Clinic', 'Hospital', 'Patient', 'Pharmacy', 'Dentist', 'Dental practice',
+				'Physiotherapy', 'Physical therapy', 'Medical bill'],
+			'personal.powers' => ['Living will', 'Advance directive', 'Advance decision', 'Power of attorney', 'Lasting power of attorney', 'Health care proxy'],
+			'emergency.powers' => ['Living will', 'Advance directive', 'Advance decision', 'Power of attorney', 'Lasting power of attorney', 'Health care proxy'],
+			'emergency.will' => ['Last will', 'Will and testament', 'Testament', 'Probate', 'Grant of probate', 'Executor', 'Funeral plan', 'Funeral insurance'],
+			'emergency.card' => ['Emergency card', 'Emergency contact', 'Emergency contacts', 'Medical ID', 'Organ donor card', 'Blood type card', 'Implant card', 'Pacemaker card'],
+			'emergency.medicines' => ['Medication plan', 'Medication list', 'Medication schedule', 'Allergy card', 'Allergies', 'Known allergies'],
+		],
+		'private_before' => [
 			'health' => ['Doctor', 'Physician', 'Medical practice', 'Surgery', 'Medical centre', 'Medical center', 'Clinic', 'Hospital', 'Patient', 'Pharmacy', 'Dentist', 'Dental practice',
 				'Physiotherapy', 'Physical therapy', 'Discharge summary', 'Referral letter', 'Medical report', 'Laboratory report', 'Lab report'],
 			'health.rx' => ['Prescription', 'Repeat prescription', 'Dosage', 'Medication', 'Dispensed', 'Refills'],
@@ -240,7 +274,7 @@ final class BinderWords {
 		$tabs = [];
 		foreach (BinderTemplate::flat($base, fn (string $x): string => $x) as $n) {
 			if ($n['rules']['words'] !== []) {
-				$out[$n['key']] = ['de' => $n['rules']['words'], 'en' => self::EN[$base][$n['key']] ?? []];
+				$out[$n['key']] = ['de' => $n['rules']['words'], 'en' => self::EN[$base][$n['key']] ?? ($base === 'private' ? self::EN['private_before'][$n['key']] ?? [] : [])];
 				$tabs[$n['parent']][] = $n['key'];
 			}
 		}
@@ -267,7 +301,11 @@ final class BinderWords {
 	 */
 	public static function forReader(array $nodes, string $base, string $lang): array {
 		$from = $lang === 'en' ? 'de' : 'en';
-		$sets = isset(TemplateList::BUILTIN[$base]) ? [$base] : array_keys(TemplateList::BUILTIN);
+		$known = isset(TemplateList::BUILTIN[$base]);
+		$sets = $known ? [$base] : array_keys(TemplateList::BUILTIN);
+		if (in_array('private', $sets, true)) {
+			$sets[] = 'private_before';   // changed before the seven binders (1.3.6.11): its words stay known
+		}
 		$low = fn (array $l): array => array_map(fn ($w) => mb_strtolower((string)$w, 'UTF-8'), $l);
 		foreach ($nodes as $i => $n) {
 			$words = array_values((array)($n['rules']['words'] ?? []));
@@ -282,7 +320,7 @@ final class BinderWords {
 					$mine = $low($l[$from]);
 					$hit = array_intersect($mine, $have);
 					// its own list, also when the admin took some words out; another's (two binders made one) only as a whole
-					if ($hit !== [] && (($k === $n['key'] && ($sets === [$b] || count($hit) * 2 > count($mine))) || count($hit) === count($mine))) {
+					if ($hit !== [] && (($k === $n['key'] && ($known || count($hit) * 2 > count($mine))) || count($hit) === count($mine))) {
 						$out += array_flip($mine);
 						array_push($in, ...$l[$lang]);
 					}

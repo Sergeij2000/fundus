@@ -22,7 +22,7 @@ Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem n
 
 ### Schritt 3: Vorlagen für die Ablageordner auswählen und anpassen (freiwillig) {#fh-setup-template}
 
-Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „Versicherungen“ oder „Steuern“. Dafür bringt es Vorlagen mit. **Privatperson** und **Firma** stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in [Schritt 6](#fh-setup-filing) selbst.
+Fundus ordnet Dokumente in Ablageordner ein, zum Beispiel „1 Finanzen & Banken“ oder „4 Arbeit & Steuern“. Dafür bringt es Vorlagen mit. **Privatperson** und **Firma** stehen allen Benutzern sofort zur Verfügung. Welche er nimmt, wählt jeder in [Schritt 6](#fh-setup-filing) selbst.
 
 Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf weitere Vorlagen, und du kannst eigene anlegen. Alles dazu steht unter Verwaltung → **Fundus**.
 
@@ -41,7 +41,9 @@ Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf wei
 - Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.
 - **Neue Vorlage …** legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie oben anhakst.
 - Mitgelieferte Ordnernamen und Suchwörter richten sich nach der Sprache des Benutzers, deutsch oder englisch. Ein englisches Konto findet also englische Dokumente. Was du selbst einträgst, bekommen alle so, wie du es schreibst. Schon übernommene Ablageordner bleiben, wie sie sind.
-- **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig. Eigene Vorlagen kannst du dort umbenennen und löschen.
+- **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig, auch Regeln von der KI. Vorher kannst du die Vorlage als Datei sichern.
+- Bringt ein Update eine mitgelieferte Vorlage in neuer Fassung mit, bleibt deine geänderte bestehen. Über der Liste steht dann ein Hinweis mit dem Knopf **Neue Fassung übernehmen …**.
+- Eigene Vorlagen kannst du unter der Liste umbenennen und löschen.
 
 Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.
 
@@ -129,6 +131,10 @@ Haken haben zunächst nur Ordner, für die es Dokumente gibt. Nach dem Übernehm
 ![Die fertige Ablage](setup-filing-done 55%)
 
 Oben wechselst du zwischen **Meine Ablage** und **Vorschläge**. Was du an den Vorschlägen geändert hast, bleibt dabei erhalten, bis du sie übernimmst, abbrichst oder die Seite verlässt. Ordner, die du schon hast, fassen die Vorschläge in einer Zeile zusammen, neue sind mit **neu** gekennzeichnet.
+
+Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen & Banken, 2 Versicherungen & Altersvorsorge, 3 Wohnen & Alltag, 4 Arbeit & Steuern, 5 Persönliches, Gesundheit & Familie, 6 Anschaffungen & Garantien, 7 Notfälle. Die Ziffern halten sie in dieser Reihenfolge. Dazu kommen Fotos und Clips. Vollmachten und Patientenverfügung stehen in Ordner 5 und in Ordner 7, die Datei gibt es trotzdem nur einmal.
+
+**Die Ablage ganz neu aufbauen:** Öffne **Vorschläge** und setze den Haken bei **Meine bisherige Ablage durch diesen Vorschlag ersetzen**. Du siehst die neue Ablage mit ihren Zahlen und kannst sie noch ändern. Erst **Ablage ersetzen …** entfernt die bisherigen Ordner und legt die neuen an. Fundus fragt vorher nach und bietet an, die jetzige Ablage als Datei zu sichern. Diese Datei enthält Ordner, Register und Regeln, nicht aber, was du von Hand eingeordnet hast. Deine Dokumente bleiben, wo sie sind.
 
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken **Fotos und Videos** nimmt ein Ordner auch deine Aufnahmen auf.
 
@@ -538,7 +544,7 @@ Der runde Knopf :icon-plus: nimmt Neues auf. Wähle oben die Art, dann den Ordne
 
 ### Eine Webseite sichern
 
-**Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Verschwindet sie später aus dem Internet, hast du sie noch. Ein Clip nimmt bis zu 200 Bilder auf. Am Ende steht, wie viele darin sind; was nicht hineinpasst oder nicht zu laden war, bleibt eine Webadresse.
+**Vereinfachte Seite** wählen und die Adresse einfügen. Fundus holt die Seite und legt sie als Clip in deine Nextcloud. Im leeren Feld **Titel** steht grau, wie der Clip heißen wird. Schreibst du etwas hinein, gilt dein Titel. Verschwindet sie später aus dem Internet, hast du sie noch. Ein Clip nimmt bis zu 200 Bilder auf. Am Ende steht, wie viele darin sind; was nicht hineinpasst oder nicht zu laden war, bleibt eine Webadresse.
 
 ![Eine Webseite erfassen](collect-page 38%)
 

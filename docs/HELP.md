@@ -45,7 +45,7 @@ When you open Fundus for the first time, the list is still empty. Fundus reads a
 
 ### Step 3: Choose and adapt the templates for the filing binders (optional)
 
-Fundus files documents into binders, for example “Insurances” or “Taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
+Fundus files documents into binders, for example “1 Finance & banking” or “4 Work & taxes”. It comes with templates for this. **Private person** and **Company** are there for all users at once. Every user chooses one in [step 6](#fh-setup-filing).
 
 So there is nothing you have to do here. There are five more templates for schools and universities, and you can make your own. All of it is under Administration → **Fundus**.
 
@@ -64,7 +64,9 @@ So there is nothing you have to do here. There are five more templates for schoo
 - You can change names, tabs and rules. Every change is saved at once.
 - **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it above.
 - The built-in binder names and search words follow the user’s language, English or German. So a German account finds German documents. What you enter yourself goes to all as you write it. Binders already taken over stay as they are.
-- **Back to the original …** below the list undoes your changes to a built-in template. You can rename and delete your own templates there.
+- **Back to the original …** below the list undoes your changes to a built-in template, rules from the AI included. You can save the template as a file first.
+- When an update brings a new version of a built-in template, your changed one stays. A note above the list then has the button **Take the new version …**.
+- You can rename and delete your own templates below the list.
 
 Binders that users have already created stay as they are.
 
@@ -158,6 +160,10 @@ At first only binders with documents are ticked. After taking over you see **My 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-filing-done-dark.webp"><img src="../img/help/en-setup-filing-done-light.webp" alt="The finished filing" width="55%"></picture>
 
 At the top you switch between **My filing** and **Proposals**. What you changed in the proposals stays until you take them over, cancel or leave the page. Binders you already have are gathered in one line of the proposals; new ones are marked **new**.
+
+The template **Private person** has seven binders, as on a shelf: 1 Finance & banking, 2 Insurance & pensions, 3 Home & everyday life, 4 Work & taxes, 5 Personal, health & family, 6 Purchases & warranties, 7 Emergencies. The numbers keep them in this order. Photos and clips come with them. Powers of attorney and the living will are in binder 5 and in binder 7, yet there is only one file.
+
+**To build your filing completely anew:** open **Proposals** and tick **Replace my present filing with this proposal**. You see the new filing with its numbers and can still change it. Only **Replace filing …** removes the present binders and makes the new ones. Fundus asks first and offers to save the present filing as a file. That file holds binders, tabs and rules, but not what you filed by hand. Your documents stay where they are.
 
 Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
 
@@ -605,7 +611,7 @@ Choose **Note**, write, **Collect**. Without a title of your own, Fundus takes t
 
 ### Saving a web page
 
-Choose **Simplified page** and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. If it disappears from the internet later, you still have it. A clip takes up to 200 pictures. At the end Fundus says how many are in it; what does not fit or could not be loaded stays a web address.
+Choose **Simplified page** and paste the address. Fundus fetches the page and puts it into your Nextcloud as a clip. The empty field **Title** shows in grey what the clip will be called. If you write something there, your title counts. If it disappears from the internet later, you still have it. A clip takes up to 200 pictures. At the end Fundus says how many are in it; what does not fit or could not be loaded stays a web address.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-collect-page-dark.webp"><img src="../img/help/en-collect-page-light.webp" alt="Collecting a web page" width="38%"></picture>
 

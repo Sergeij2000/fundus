@@ -505,6 +505,11 @@
 		const removeBtn = document.getElementById('fundus-bt-remove');
 		const preset = document.getElementById('fundus-bt-preset');
 		const original = document.getElementById('fundus-bt-original');
+		const newer = document.getElementById('fundus-bt-newer');
+		newer.append(document.createElement('span'), ' ', document.createElement('button'));
+		newer.lastChild.type = 'button';
+		newer.lastChild.textContent = t('Take the new version …');
+		newer.lastChild.addEventListener('click', () => original.click());   // one door: asked first, with a copy
 		const baseInfo = document.getElementById('fundus-bt-baseinfo');
 		const own = document.getElementById('fundus-bt-own');
 		const call = async (body) => {
@@ -601,6 +606,11 @@
 			removeBtn.hidden = !me.own;
 			original.disabled = !i.custom || !!want;
 			original.title = i.custom ? '' : t('This is the original.');
+			// a changed template hides what Fundus brings anew (1.3.6.11, Jo: his came from the AI): said here, with the way to it
+			newer.hidden = !i.newer || !!want;
+			if (!newer.hidden) {
+				newer.firstChild.textContent = t('Fundus brings a new version of “{name}”: seven numbered binders by area of life. Your changed template stays until you replace it.', { name: me.name });
+			}
 			const when = metaLine(i.meta, t, false);
 			baseInfo.textContent = me.own ? t('Own template') + (when ? ' · ' + when : '') : i.custom ? t('Changed by you') + (when ? ' · ' + when : '') : t('Original of Fundus');
 			// how the words are looked for (1.2.7.32)

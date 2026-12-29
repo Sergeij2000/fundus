@@ -348,6 +348,7 @@
 				md = '# ' + title + '\n\n' + photoBlocks(all) + '\n';
 			}
 			st.photoTitle = title;
+			suggestTitle();
 			st.photos = all;
 			st.photoMd = new File([md], 'Photos.md', { type: 'text/markdown' });
 			st.importing = null;
@@ -407,6 +408,7 @@
 			if (st.photoTitle && md.startsWith('# ' + st.photoTitle + '\n')) {
 				md = '# ' + title + md.slice(2 + st.photoTitle.length);
 				st.photoTitle = title;
+				suggestTitle();
 			}
 			st.photoMd = new File([md], 'Photos.md', { type: 'text/markdown' });
 			st.importing = null;
@@ -438,6 +440,7 @@
 				st.uploads = files.slice(0, 1);
 				st.docName = files[0] ? files[0].name : '';
 				st.docTitle = '';
+				setTimeout(suggestTitle, 0);   // the file's name, until MiniMark tells its heading
 				st.importing = null;
 				renderChosen();
 				mmImportNow();
@@ -500,6 +503,8 @@
 					st.uploads.splice(i, 1);
 					if (st.docMode === 'clip' && st.kind === 'doc') {
 						st.docName = '';
+						st.docTitle = '';
+						suggestTitle();
 						mmStop();   // its converted content goes too
 						setKind('doc');
 					}
@@ -1205,6 +1210,7 @@
 				}
 			}
 			suggestFolder();
+			suggestTitle();
 			o.show(true);
 			shown = true;
 			loadFolders(false);
@@ -1273,7 +1279,9 @@
 		fUrl.addEventListener('input', () => {
 			clearTimeout(urlTimer);
 			urlTimer = setTimeout(suggestFolder, 300);
+			suggestTitle();
 		});
+		fText.addEventListener('input', suggestTitle);
 		o.save.addEventListener('click', submit);
 		o.cancel.addEventListener('click', () => close());
 		// Enter in a one-line field collects (not in the folder field: that picks from its list)

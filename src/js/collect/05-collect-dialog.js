@@ -483,6 +483,7 @@
 				if (m.imported.ok) {
 					setMsg('');
 					st.docTitle = String(m.imported.title || '').trim();   // the document's own heading (MiniMark 1.4.4.9)
+					suggestTitle();
 				} else {
 					setMsg(tr('The file could not be converted: {error}', { error: String(m.imported.error || '') }), true);
 				}
@@ -714,6 +715,83 @@
 			hint.hidden = hint.textContent === '';
 			setMsg('');
 			suggestFolder();   // a kind with or without web address
+			suggestTitle();
+		}
+
+		/*
+		 * THE TITLE, PROPOSED (1.3.6.11, Jo): the empty title field shows in grey what the clip will be called without a title of one's own.
+		 *  1. A placeholder, no value: who types writes his own title, who leaves it empty gets this one – the server makes it again on saving
+		 *     (CollectService::titleFor() is the same rule; test: tests/ui/collect_title.js).
+		 *  2. Web page, whole page, link, marked text: the server reads the page. Until it answers the tab's title stands there, if known.
+		 *     Photos: place and date. A converted document: its heading, else the file's name. A note: its first line (the plain field;
+		 *     MiniMark's stands right below). A mail has its subject in the field already.
+		 *  3. Never in the way: after a pause in typing, only for a complete address, no message when it fails, a late answer for another
+		 *     address is dropped, an answer had already is kept while the dialog lives.
+		 */
+		const titles = new Map();   // what was asked => the title
+		let titleTimer = null;
+		let titleFor = '';
+		const firstLine = (s) => {
+			const t = (String(s || '').trim().split('\n')[0] || '').replace(/^[#>*\-\s]+/, '').trim();
+			return t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + ' …' : t;
+		};
+		function suggestTitle() {
+			clearTimeout(titleTimer);
+			const put = (t) => {
+				fTitle.placeholder = t || '';
+			};
+			const k = st.kind;
+			titleFor = '';
+			if (k === 'photo') {
+				put(st.photoTitle);
+				return;
+			}
+			if (k === 'doc') {
+				put(st.docMode === 'clip' ? st.docTitle || String(st.docName || '').replace(/\.(md|markdown|txt|docx|pdf|html?)$/i, '') : '');
+				return;
+			}
+			const url = fUrl.value.trim();
+			if (k === 'note' || (k === 'clip' && !url)) {
+				put(k === 'note' && mm.fr ? '' : firstLine(fText.value));
+				return;
+			}
+			if (!['page', 'full', 'link', 'clip'].includes(k) || !/^(https?:\/\/)?[^\s/:]+\.[^\s/.]{2,}([/:?#]|$)/i.test(url)) {
+				put('');
+				return;
+			}
+			const html = st.browser ? st.browser.html : '';
+			const key = [k, url, html.length].join(' ');
+			if (titles.has(key)) {
+				put(titles.get(key));
+				return;
+			}
+			const tab = url === st.pageUrl ? st.pageTitle : '';
+			put(tab);
+			titleFor = key;
+			titleTimer = setTimeout(async () => {
+				const data = { kind: k, url };
+				if (tab) {
+					data.tabTitle = tab;
+				}
+				if (html) {
+					data.html = html;
+					if (st.browser && st.browser.pasted) {
+						data.pasted = 1;
+					}
+				}
+				let t = '';
+				try {
+					t = String((await o.request('POST', '/api/collect/title', data)).title || '');
+				} catch (e) {
+					return;   // without a proposal
+				}
+				if (t) {
+					titles.set(key, t);
+				}
+				if (titleFor === key && t) {
+					put(t);
+				}
+			}, 500);
 		}
 
 		/* Takes copied content: HTML when the clipboard has it (headings, pictures), else plain text. */

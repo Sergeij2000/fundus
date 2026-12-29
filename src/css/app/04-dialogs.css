@@ -159,6 +159,7 @@
 }
 
 .fx-col-area { padding: 12px; line-height: 1.45; resize: vertical; }
+.fx-col-input { text-overflow: ellipsis; }   /* also the title proposed in grey (1.3.6.11) */
 .fx-col-input:focus-visible, .fx-col-area:focus-visible { box-shadow: 0 0 0 2px var(--fa-gold); }
 
 .fx-col-open,

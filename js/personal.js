@@ -1192,6 +1192,12 @@
 		 * the documents (“n without a tab” those only in the binder itself), with what each rule catches; ticked ones
 		 * are moved to another binder or tab (a new one too) or taken out. Nothing is kept before "Take over".
 		 */
+		/*
+		 * In place of the present filing (1.3.6.11, Jo: "structure the filing completely anew"): ticked, the proposal shows every binder as
+		 * a new one – also those there already – and "Take over" removes the old filing in the same step (BinderService::adoptDraft).
+		 * With "Reset filing" the old one was gone before the new one was to be seen. The tick outlives another template chosen.
+		 */
+		let instead = false;
 		async function propose(quiet) {
 			show2(true, quiet);
 			msg.textContent = '';   // what was said about the own filing
@@ -1229,7 +1235,15 @@
 				return numOf[k];
 			};
 			items.forEach((it) => d.nodes.push({ key: it.key, parent: it.parent, name: it.name, rules: Object.assign({}, it.rules, { except: it.except || [] }),
-				star: !!it.star, exists: !!it.exists, on: !!it.count && !it.exists }));
+				star: !!it.star, had: !!it.exists, some: !!it.count, exists: !!it.exists, on: !!it.count && !it.exists }));
+			const afresh = () => d.nodes.forEach((n) => {
+				if (n.had) {
+					n.exists = !instead;
+					n.on = instead && n.some;
+				}
+			});
+			instead = instead && !!info.nodes.length;
+			afresh();
 			items.forEach((it) => {
 				d.counts[it.key] = it.count || 0;
 			});
@@ -1311,7 +1325,7 @@
 					const news = d.nodes.filter((n) => n.on && !n.exists);
 					const b = news.filter((n) => !n.parent).length;
 					const tabs = news.length - b;
-					goBtn.textContent = b === 1 ? t('Take over 1 binder') : b ? t('Take over {n} binders', { n: b })
+					goBtn.textContent = instead ? t('Replace filing …') : b === 1 ? t('Take over 1 binder') : b ? t('Take over {n} binders', { n: b })
 						: tabs === 1 ? t('Take over 1 tab') : tabs ? t('Take over {n} tabs', { n: tabs }) : t('Take over');
 					goBtn.disabled = !d.nodes.some((n) => n.on && !n.exists) && !d.moves.length;
 					goBtn.title = goBtn.disabled ? t('Tick at least one binder or tab') : b && tabs ? t('with {n} tabs', { n: tabs }) : '';
@@ -1442,11 +1456,29 @@
 			propBox.textContent = '';
 			propBox.appendChild(el('h4', '', t('Proposal for your filing')));
 			propBox.appendChild(el('p', 'fundus-admin-hint', t('With the number of your documents each would hold now – a tap on it shows them. Ticked is what is taken over; ✱ made from your documents. Rename, add tabs and binders, change rules, move documents that are in the wrong place – nothing is kept before “Take over”.')));
-			const state = () => JSON.stringify([send(), d.moves, d.nodes.map((n) => n.on)]);
+			// (the tick "in place of" alone is no change to the proposal)
+			const state = () => JSON.stringify([send(), d.moves, d.nodes.map((n) => (n.had ? n.on !== (instead && n.some) : n.on))]);
 			const begun = state();
 			touched = () => state() !== begun;
 			propBox.appendChild(el('p', 'fundus-bd-nothing', t('Nothing is taken over yet – your filing stays as it is.')));
 			propBox.appendChild(chooser(choice, state));
+			if (info.nodes.length) {
+				const p = el('p', 'fundus-admin-row fundus-bd-instead');
+				const c = el('input', 'checkbox');
+				c.type = 'checkbox';
+				c.id = 'fundus-bd-instead';
+				c.checked = instead;
+				const l = el('label', '', t('Replace my present filing with this proposal'));
+				l.htmlFor = c.id;
+				const why = el('em', 'fundus-admin-hint', t('Without the tick the new binders come beside those you have.'));
+				c.addEventListener('change', () => {
+					instead = c.checked;
+					afresh();
+					editor.set(view());
+				});
+				p.append(c, l, el('br'), why);
+				propBox.appendChild(p);
+			}
 			const dBox = el('div', 'fundus-bd-tree fundus-bd-draft');
 			const dMsg = el('p', 'fundus-admin-msg');
 			dMsg.setAttribute('aria-live', 'polite');
@@ -1826,13 +1858,42 @@
 			go.addEventListener('click', async () => {
 				const keys = [...new Set(d.nodes.filter((n) => n.on && !n.exists).map((n) => n.key)
 					.concat(d.moves.map((m) => m.to).filter(Boolean)))];   // where documents were moved to (there already: kept)
+				const replace = instead;
+				if (replace) {
+					let n;
+					try {
+						n = await call('POST', '', { op: 'resetinfo' });
+					} catch (e) {
+						dMsg.textContent = e.message;
+						return;
+					}
+					const a = await window.FundusAsk({
+						title: t('Replace your filing with this proposal?'),
+						text: t('These are removed:'),
+						chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
+						after: t('Your files stay untouched. The copy holds binders, tabs and rules, not what you filed by hand.'),
+						check: { label: t('Save your present filing as a file first'), checked: true },
+						ok: t('Replace filing'),
+						cancel: t('Cancel'),
+						danger: true,
+					});
+					if (!a.ok) {
+						return;
+					}
+					const kept = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Replace filing')) : true;
+					if (!kept) {
+						dMsg.textContent = kept === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
+						return;
+					}
+				}
 				[go, no, addB].forEach((b) => {
 					b.disabled = true;   // waiting while it is saved – and so they look (1.2.7.31)
 				});
 				msg.textContent = t('Saving …');
 				try {
-					const r = await call('POST', '/draft', { op: 'adopt', draft: send(), moves: d.moves, keys });
+					const r = await call('POST', '/draft', { op: 'adopt', draft: send(), moves: d.moves, keys, replace });
 					const had = new Set(info.nodes.map((n) => String(n.id)));
+					instead = false;
 					closeProposal();
 					editor2.set(r);
 					fresh(had);

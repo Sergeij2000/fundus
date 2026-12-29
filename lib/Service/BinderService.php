@@ -2633,8 +2633,10 @@ class BinderService {
 				$pick = array_filter($u, fn ($d) => in_array($d['doctype'], $types, true));
 				$pick = array_diff_key($pick, $ownSet);
 				if ($star === 'shops') {
-					// not what another binder holds by its words, senders or folders
-					$mine = $this->subtree($nodes, $id);
+					// not what another binder holds by its words, senders or folders. Tabs of the same binder do not count (1.3.6.11): an invoice
+					// with a serial number is in "Warranty and manuals", too, and stays a purchase
+					for ($top = $id; isset($nodes[$nodes[$top]['parent']]); $top = $nodes[$top]['parent']);
+					$mine = $this->subtree($nodes, $top);
 					foreach ($nodes as $oid => $o) {
 						$own2 = $o['rules'];
 						if (!in_array($oid, $mine, true) && ($own2['words'] !== [] || $own2['senders'] !== [] || $own2['folders'] !== [])) {
@@ -3234,8 +3236,18 @@ class BinderService {
 	 * same way of names – are kept and filled below), their rules and "not what lies in …", then the documents moved
 	 * or taken out by hand as marks. @return how many binders and tabs were made
 	 */
-	public function adoptDraft(string $uid, array $draft, array $moves, array $keys): int {
-		return OneCommit::run($this->db, fn () => $this->adoptDraftInOne($uid, $draft, $moves, $keys));
+	public function adoptDraft(string $uid, array $draft, array $moves, array $keys, bool $replace = false): int {
+		return OneCommit::run($this->db, function () use ($uid, $draft, $moves, $keys, $replace) {
+			// the whole filing made anew from the proposal (1.3.6.11, Jo): the old one goes in the same step in which the new one comes – with
+			// "Reset filing" it was gone before the new one was to be seen. Nothing chosen: nothing is thrown away. test: server/binders.php, ui/binders_replace.js
+			if ($replace) {
+				if (array_intersect(array_map('strval', $keys), array_map(fn ($d) => (string)($d['key'] ?? ''), $draft)) === []) {
+					throw new \InvalidArgumentException($this->l->t('Tick at least one binder or tab'));
+				}
+				$this->resetAllInOne($uid);
+			}
+			return $this->adoptDraftInOne($uid, $draft, $moves, $keys);
+		});
 	}
 
 	private function adoptDraftInOne(string $uid, array $draft, array $moves, array $keys): int {

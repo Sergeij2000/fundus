@@ -7,8 +7,7 @@ namespace OCA\Fundus\Service;
 /**
  * The filing Fundus proposes to its users (1.2.7.1; on the admin page since 1.2.7.4, Jo: "the admin chooses the set
  * – a private person's or a company's – and may change it"). Two built-in sets:
- *  - private(): binders by area of life, every insurance in "Insurances" (moved to "Vehicles" later by whoever wants
- *    it there), "Hobby and clubs" for all;
+ *  - private(): seven numbered binders by area of life (1.3.6.11), see there; every insurance in the second;
  *  - company(): a small business – customers, suppliers, accounting, taxes, staff …; "{own}" among the senders stands
  *    for the company's own mail addresses and domains (set on the admin page): what comes from them is outgoing.
  * Names are English sources (translated); the words are those of German documents, the English ones stand in BinderWords. A node with a star gets its tabs
@@ -28,8 +27,129 @@ final class BinderTemplate {
 	public const MIN_STAR = 3;
 	public const STARS = ['plates', 'senders', 'shops', 'suppliers', 'clipfolders', 'photofolders', 'photoyears', 'photoyearfolders'];
 	public const OWN = '{own}';
+	/**
+	 * Built-in sets that were made anew (1.3.6.11): a template changed by the admin before stays as it is, whatever Fundus brings – his page
+	 * then says that there is a new one (view(): newer) and offers "Back to the original". Kept with the template: 'set', none: 1.
+	 */
+	private const SETS = ['private' => 2];
+	/** Top binders of the old private set => where their papers are now (carrySkip()). */
+	private const MOVED = ['health' => ['personal', 'emergency'], 'insurance' => ['cover'], 'vehicles' => ['living'], 'home' => ['living'], 'craft' => ['living'], 'devices' => ['things'],
+		'tax' => ['worktax'], 'bank' => ['money'], 'contracts' => ['living'], 'work' => ['worktax'], 'travel' => ['living'], 'offices' => ['personal', 'emergency'], 'hobby' => ['personal']];
 
+	/**
+	 * ===== THE SEVEN BINDERS OF A PRIVATE PERSON (1.3.6.11, Jo) – test: tests/server/template_private.php =====
+	 * His order: papers by area of life in seven thick binders, as on a shelf, in place of the twelve subjects before (privateBefore()).
+	 *  1. The number belongs to the name: every list of Fundus is alphabetical, without it "Anschaffungen" came first.
+	 *  2. The binders themselves have no rules, only their tabs – else a tab would hold only what its binder's words name, too
+	 *     (evaluate()). Therefore each tab says all by itself: tabs that lived on their binder's words before ("Doctor's letters" on
+	 *     those of "Health") carry them now. The one exception is "2": "Claims" or "Legal protection" need an insurance around them.
+	 *  3. A paper may stand in two binders: the living will in 5 and in 7, where it is looked for in an emergency.
+	 *  4. A key kept from the old set has the very same words as there; other words, another key. By key and words Fundus knows
+	 *     which of a changed template's words are its own (BinderWords rule 3).
+	 *  5. Photos and clips stay beside the seven: they are no papers.
+	 */
 	public static function private(): array {
+		$t = fn (string $key, string $name, array $rules = [], array $tabs = [], string $star = '', array $except = []) =>
+			['key' => $key, 'name' => $name, 'rules' => $rules, 'tabs' => $tabs, 'star' => $star, 'except' => $except];
+		// taken over from the old set as they are (rule 4)
+		$old = [];
+		$walk = function (array $list) use (&$walk, &$old): void {
+			foreach ($list as $n) {
+				$old[$n['key']] = $n;
+				$walk($n['tabs']);
+			}
+		};
+		$walk(self::privateBefore());
+		$health = $old['health']['rules']['words'];
+		$powers = ['Patientenverfügung', 'Vorsorgevollmacht', 'Betreuungsverfügung', 'Generalvollmacht', 'Vollmacht für den Todesfall', 'Bankvollmacht'];
+		$state = ['Deutsche Rentenversicherung', 'Renteninformation', 'Rentenauskunft', 'Rentenbescheid', 'Versicherungsverlauf', 'Altersrente'];
+		$riester = ['Riester', 'Riester-Rente', 'Riester-Vertrag', 'Rürup', 'Rürup-Rente', 'Basisrente', 'Altersvorsorgevertrag', 'Altersvorsorgezulage'];
+		$company = ['Betriebsrente', 'Betriebliche Altersversorgung', 'Betriebliche Altersvorsorge', 'Pensionskasse', 'Unterstützungskasse', 'Direktversicherung', 'Versorgungsanstalt'];
+		$disability = ['Berufsunfähigkeitsversicherung', 'Berufsunfähigkeit', 'Berufsunfähigkeitsrente', 'Erwerbsunfähigkeitsversicherung'];
+		$life = ['Lebensversicherung', 'Risikolebensversicherung', 'Kapitallebensversicherung', 'Private Rentenversicherung', 'Rückkaufswert'];
+		$cars = $old['vehicles'];
+		$cars['except'] = ['cover'];
+		return [
+			$t('money', '1 Finance & banking', [], [
+				$t('money.accounts', 'Accounts and cards', ['words' => ['Kontoauszug', 'Kontoauszüge', 'Alter Kontostand', 'Neuer Kontostand', 'Alter Saldo', 'Neuer Saldo', 'Rechnungsabschluss',
+					'Kreditkartenabrechnung', 'Kreditkartenumsätze', 'Umsatzübersicht', 'Girokonto', 'Tagesgeldkonto', 'Tagesgeld', 'Festgeldkonto', 'Festgeld', 'Sparkonto', 'Sparbuch']]),
+				$old['bank.loans'],
+				$t('money.securities', 'Securities', ['words' => ['Depotauszug', 'Jahresdepotauszug', 'Wertpapierabrechnung', 'Wertpapier', 'Wertpapierdepot', 'Dividende', 'Dividendengutschrift',
+					'Depot', 'Aktien', 'ETF', 'Investmentfonds', 'Fondsanteile', 'Sparplan']]),
+				$t('money.building', 'Building savings', ['words' => ['Bausparvertrag', 'Bausparkasse', 'Bausparen', 'Bausparsumme', 'Bausparkonto', 'Bauspardarlehen', 'Bausparguthaben']]),
+			]),
+			$t('cover', '2 Insurance & pensions', ['words' => array_merge($old['insurance']['rules']['words'], $state, $riester, $company, $disability, $life)], [
+				$old['insurance.health'], $old['insurance.liability'], $old['insurance.home'], $old['insurance.car'],
+				$t('cover.disability', 'Occupational disability', ['words' => $disability]),
+				$old['insurance.legal'],
+				$t('cover.life', 'Life insurance', ['words' => $life]),
+				$old['insurance.claims'],
+				$t('cover.state', 'State pension', ['words' => $state]),
+				$t('cover.riester', 'Private pension plans', ['words' => $riester]),
+				$t('cover.company', 'Company pension', ['words' => $company]),
+			]),
+			$t('living', '3 Home & everyday life', [], [
+				$old['home.rent'],
+				$t('living.own', 'Home ownership', [], [
+					$t('living.deed', 'Purchase and land register', ['words' => ['Grundbuch', 'Grundbuchauszug', 'Grundbuchamt', 'Auflassung', 'Auflassungsvormerkung', 'Grundschuld',
+						'Grundstückskaufvertrag', 'Wohnungskaufvertrag', 'Teilungserklärung', 'Grundsteuerbescheid', 'Grunderwerbsteuer']]),
+					$old['home.weg'],
+				]),
+				$old['home.utilities'],
+				$old['contracts.phone'],
+				$t('living.broadcast', 'Broadcasting fee', ['words' => ['Rundfunkbeitrag', 'Rundfunkbeiträge', 'Rundfunkgebühren', 'Beitragsservice', 'GEZ']]),
+				$old['craft'],
+				$cars,
+				$old['travel'],
+				$old['contracts.subs'],
+			]),
+			$t('worktax', '4 Work & taxes', [], [
+				$old['work.contract'],
+				$old['work.pay'],
+				$t('worktax.certificate', 'Income tax certificates', ['words' => ['Lohnsteuerbescheinigung', 'Elektronische Lohnsteuerbescheinigung', 'Ausdruck der elektronischen Lohnsteuerbescheinigung']]),
+				// not the number itself: it stands on every payslip
+				$t('worktax.social', 'Social security', ['words' => ['Sozialversicherungsausweis', 'Versicherungsnummernachweis', 'Meldung zur Sozialversicherung', 'Meldebescheinigung zur Sozialversicherung', 'DEÜV-Meldung']]),
+				$t('worktax.references', 'Job references', ['words' => ['Arbeitszeugnis', 'Zwischenzeugnis', 'Arbeitgeberzeugnis', 'Arbeitgeberbescheinigung', 'Arbeitsbescheinigung', 'Tätigkeitsnachweis']]),
+				$t('worktax.notices', 'Tax assessment notices', ['words' => $old['tax']['rules']['words'], 'types' => ['notice']]),
+				$t('worktax.receipts', 'Receipts for the tax return', ['words' => ['Zuwendungsbestätigung', 'Spendenbescheinigung', 'Spendenquittung', 'Steuerbescheinigung', 'Jahressteuerbescheinigung',
+					'Haushaltsnahe Dienstleistungen', 'Haushaltsnahe Dienstleistung', 'Handwerkerleistungen', 'Kinderbetreuungskosten', 'Bescheinigung für das Finanzamt', 'Vorlage beim Finanzamt']]),
+				$old['tax.returns'],
+				$old['tax.adviser'],
+			]),
+			$t('personal', '5 Personal, health & family', [], [
+				$old['offices.certs'],
+				$old['offices.ids'],
+				$t('personal.school', 'School and training certificates', ['words' => ['Zeugnis', 'Schulzeugnis', 'Abiturzeugnis', 'Abschlusszeugnis', 'Jahreszeugnis', 'Halbjahreszeugnis', 'Prüfungszeugnis',
+					'Gesellenbrief', 'Meisterbrief', 'Diplomurkunde', 'Bachelorurkunde', 'Masterurkunde', 'Promotionsurkunde']], [], '', ['worktax.references']),
+				$t('personal.vaccination', 'Vaccinations', ['words' => ['Impfpass', 'Impfausweis', 'Impfbescheinigung', 'Impfnachweis', 'Impfzertifikat', 'Schutzimpfung', 'Schutzimpfungen', 'Impfung', 'Impfstoff']]),
+				$t('personal.findings', "Doctor's letters and findings", ['words' => $health, 'types' => ['medical', 'lab']]),
+				// "Verordnung" and "Arzneimittel" were enough below "Health" only: alone the first one names any regulation
+				$t('personal.prescriptions', 'Prescriptions', ['words' => ['Kassenrezept', 'Privatrezept', 'E-Rezept', 'Pharmazentralnummer', 'Arzneimittelverordnung', 'Heilmittelverordnung', 'Hilfsmittelverordnung', 'Rezeptgebühr']]),
+				$t('personal.bills', "Doctor's invoices", ['words' => array_merge($health, ['Privatliquidation', 'Liquidation', 'GOÄ', 'GOZ']), 'types' => ['invoice']]),
+				$t('personal.powers', 'Living will and power of attorney', ['words' => $powers]),
+				$old['hobby'],
+				$t('personal.notices', 'Notices from authorities', ['types' => ['notice']], [], '', ['worktax.notices']),
+			]),
+			$t('things', '6 Purchases & warranties', [], [
+				$old['devices.warranty'],
+				$t('things.receipts', 'Purchase receipts', [], [], 'shops'),
+			]),
+			$t('emergency', '7 Emergencies', [], [
+				$t('emergency.powers', 'Powers of attorney and directives', ['words' => $powers]),
+				$t('emergency.will', 'Will and funeral provision', ['words' => ['Testament', 'Erbvertrag', 'Erbschein', 'Nachlassgericht', 'Testamentsregister', 'Letzter Wille', 'Bestattungsvorsorge', 'Bestattungsverfügung', 'Sterbegeldversicherung']]),
+				$t('emergency.card', 'Emergency card', ['words' => ['Notfallausweis', 'Notfallkarte', 'Notfallkontakte', 'Notfalldaten', 'Notfallmappe', 'Organspendeausweis', 'Blutgruppenausweis', 'Implantatpass', 'Schrittmacherausweis']]),
+				$t('emergency.medicines', 'Medication plan and allergies', ['words' => ['Medikationsplan', 'Bundeseinheitlicher Medikationsplan', 'Medikamentenplan', 'Allergiepass', 'Allergieausweis', 'Unverträglichkeiten']]),
+			]),
+			$old['photos'],
+			$old['clips'],
+		];
+	}
+
+	/**
+	 * The private person's set until 1.3.6.9, by subject. Offered to nobody any more: private() takes tabs from it, and its names and words
+	 * must stay known – templates changed before and binders taken over still have them (THE NAMES OF A CHANGED TEMPLATE, BinderWords).
+	 */
+	public static function privateBefore(): array {
 		$t = fn (string $key, string $name, array $rules = [], array $tabs = [], string $star = '', array $except = []) =>
 			['key' => $key, 'name' => $name, 'rules' => $rules, 'tabs' => $tabs, 'star' => $star, 'except' => $except];
 		return [
@@ -206,6 +326,7 @@ final class BinderTemplate {
 		};
 		$walk(match ($base) {
 			'private' => self::private(),
+			'private_before' => self::privateBefore(),   // for the names and words only
 			'company' => self::company(),
 			'teacher' => BinderSets::teacher(),
 			'schooladmin' => BinderSets::schoolAdmin(),
@@ -276,7 +397,7 @@ final class BinderTemplate {
 		$j = json_decode((string)@file_get_contents(__DIR__ . '/../../l10n/de.json'), true);
 		$de = is_array($j['translations'] ?? null) ? $j['translations'] : [];
 		$n = ['en' => [], 'de' => self::OLD_DE, 'key' => []];
-		foreach (array_keys(TemplateList::BUILTIN) as $base) {
+		foreach ([...array_keys(TemplateList::BUILTIN), 'private_before'] as $base) {
 			foreach (self::flat($base, fn (string $x): string => $x) as $x) {
 				$n['en'][$x['name']] = $x['name'];
 				$n['de'][(string)($de[$x['name']] ?? $x['name'])] = $x['name'];
@@ -385,7 +506,7 @@ final class BinderTemplate {
 		if ($tr !== null && $words) {
 			$v['nodes'] = BinderWords::forReader($v['nodes'], $base, $lang);
 		}
-		return ['base' => $base, 'nodes' => $v['nodes'], 'custom' => true, 'lang' => (string)($v['lang'] ?? '')];
+		return ['base' => $base, 'nodes' => $v['nodes'], 'custom' => true, 'lang' => (string)($v['lang'] ?? ''), 'set' => (int)($v['set'] ?? 1)];
 	}
 
 	/** The company's own mail addresses and domains, set by the admin for all (admin page): what comes from them is the company's. */
@@ -546,16 +667,38 @@ final class BinderTemplate {
 		};
 		$walk('', 0);
 		$out = $sorted;
-		$config->setAppValue('fundus', 'binder_template_' . $base, (string)json_encode(['base' => $base, 'lang' => $lang, 'nodes' => $out], JSON_UNESCAPED_UNICODE));
+		$config->setAppValue('fundus', 'binder_template_' . $base, (string)json_encode(['base' => $base, 'lang' => $lang,
+			'set' => $new ? self::SETS[$base] ?? 1 : $was['set'], 'nodes' => $out], JSON_UNESCAPED_UNICODE));
 		if ($own !== null) {
 			$config->setAppValue('fundus', 'binder_own', (string)json_encode(self::cleanOwn($own)));
 		}
 		return self::stored($config, $base);
 	}
 
+	/**
+	 * What the admin keeps from the AI is named by top binders (ai_skip). With the new private set "Health" is no binder any more: its
+	 * papers would have gone to the AI, unasked. So the binders they are in now are left out, too – once for everybody (AiService) and
+	 * whenever an old template gives way to the new set. The old keys stay: another template may have a binder of that key.
+	 */
+	public static function carrySkip(\OCP\IConfig $config, bool $again = false): void {
+		if (!$again && $config->getAppValue('fundus', 'ai_skip_set', '') === '2') {
+			return;
+		}
+		$skip = array_filter((array)(json_decode($config->getAppValue('fundus', 'ai_skip', '[]'), true) ?: []), 'is_string');
+		$all = array_values(array_unique(array_merge($skip, ...array_map(fn ($k) => self::MOVED[$k] ?? [], array_values($skip)))));
+		if (count($all) > count($skip)) {
+			$config->setAppValue('fundus', 'ai_skip', (string)json_encode($all));
+		}
+		$config->setAppValue('fundus', 'ai_skip_set', '2');
+	}
+
 	/** Back to the built-in set. */
 	private static function original(\OCP\IConfig $config, string $base): void {
 		self::migrate($config);
+		$v = self::stored($config, $base);
+		if ($base === 'private' && $v['custom'] && $v['set'] < self::SETS['private']) {
+			self::carrySkip($config, true);
+		}
 		$config->deleteAppValue('fundus', 'binder_template_' . $base);
 		$config->deleteAppValue('fundus', 'binder_template_meta_' . $base);
 	}
@@ -641,6 +784,7 @@ final class BinderTemplate {
 				'path' => implode(' › ', $n['path']), 'rules' => $r, 'star' => $n['star']];
 		}
 		return ['meta' => $t['custom'] ? self::meta($config, $t['base']) : [], 'nodes' => $out, 'base' => $t['base'], 'custom' => $t['custom'],
+			'newer' => $t['custom'] && $t['set'] < (self::SETS[$t['base']] ?? 1),   // Fundus brings a newer set than the one this was made from
 			'preset' => self::defaultBase($config), 'templates' => TemplateList::view($config, $tr ?? self::tr(...)), 'own' => self::own($config), 'types' => $types, 'max' => BinderService::MAX_DEPTH];
 	}
 
