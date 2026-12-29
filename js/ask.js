@@ -853,6 +853,7 @@ window.FundusFolder = window.FundusFolder || (function () {
  *       o.tr, o.start (names before it), o.levels [{ k, name, v, is, all, own }], o.change(levels), o.rename(level) for own ones, o.hint (nothing there yet),
  *       o.all (levels to add: [{ id, name }]) – only where no document is at hand to tap in
  *       o.own(name, words) → the new level { k, name }: "A level of your own …" at the end of that list (1.3.6.15); o.names(level, add, away): its words, at the level
+ *       o.persons() → [{ n, c }] names from the addresses, for the level "Recipient" (1.3.6.25); a level without any name says that nothing comes of it
  *       o.keep  an object that lives longer than the drawing: which level stands open – the page is drawn anew whenever a number comes in
  *   FundusOrder.tree(box, r, o)  what sorted() answered: names and numbers, "without …" faint
  * Tests: ui/order.js, ui/order_rules.js
@@ -890,6 +891,9 @@ window.FundusFolder = window.FundusFolder || (function () {
 .fx-ord-new input.fx-ord-field, #fundus-admin .fx-ord .fx-ord-new input.fx-ord-field { flex: none; width: 100%; }
 .fx-ord-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .fx-ord button.fx-ord-yes, #fundus-admin .fx-ord button.fx-ord-yes { font-weight: 600; }
+.fx-ord-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.fx-ord button.fx-ord-act[hidden], #fundus-admin .fx-ord button.fx-ord-act[hidden] { display: none; }
+.fx-ord-found { margin-top: 8px; }
 .fx-ord-err { color: #b3261e; } .fx-ord-err:empty { display: none; }
 .fx-ord-tree { list-style: none; margin: 0; padding: 0; }
 .fx-ord-tree li { display: flex; gap: 10px; justify-content: space-between; padding: 2px 4px; }
@@ -952,6 +956,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 			});
 			menu.textContent = '';
 			menu.hidden = sel < 0;
+			box.querySelectorAll('.fx-ord-empty button').forEach((x) => { x.hidden = sel >= 0 && key(levels[sel]) === x.dataset.k; });   // it stands open already
 			if (sel < 0) {
 				return;
 			}
@@ -1019,6 +1024,46 @@ window.FundusFolder = window.FundusFolder || (function () {
 			inp.addEventListener('change', take);
 			list.appendChild(inp);
 			w.appendChild(list);
+			if (l.k === 'person' && o.persons) {
+				const more = el('div', 'fx-ord-found');
+				more.setAttribute('aria-live', 'polite');
+				w.appendChild(more);
+				const show = (found) => {
+					const have = l.names.map((n) => n.toLowerCase());
+					const left = found.filter((x) => !have.includes(x.n.toLowerCase()));
+					more.textContent = '';
+					if (!left.length) {
+						if (!l.names.length) {
+							more.appendChild(el('div', 'fx-ord-what', tr('No names found in the addresses of these documents – please type them.')));
+						}
+						return;
+					}
+					more.appendChild(el('div', 'fx-ord-what', tr('Found in the addresses – tap whoever gets a tab')));
+					const row = el('div', 'fx-ord-wordlist');
+					left.forEach((x) => {
+						const b = btn('fx-ord-act fx-ord-pick', '', () => {
+							b.disabled = true;
+							o.names(l, [x.n], []);
+						});
+						b.append('+ ' + x.n + ' ', el('span', 'fx-ord-n', Number(x.c).toLocaleString()));
+						row.appendChild(b);
+					});
+					more.appendChild(row);
+				};
+				if (keep.found) {
+					show(keep.found);
+				} else {
+					more.appendChild(el('div', 'fx-ord-what', tr('Looking for names in the addresses …')));
+					// (the page may be drawn anew meanwhile: asked once, the answer kept)
+					(keep.asking = keep.asking || o.persons()).then((f) => {
+						if (!f) {   // the filing is still being counted: asked again with the next drawing
+							throw new Error('counting');
+						}
+						keep.found = f;
+						show(f);
+					}).catch(() => { keep.asking = null; more.textContent = ''; });
+				}
+			}
 			return w;
 		};
 		const field = (hint) => {
@@ -1125,7 +1170,27 @@ window.FundusFolder = window.FundusFolder || (function () {
 			}
 			line.appendChild(s);
 		}
-		box.append(line, menu);
+		box.append(line);
+		// levels only names make, and there are none: said, else one looks for tabs that never come
+		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && !l.names.length && (l.k === 'person' || String(l.k).startsWith('p:'))) : [];
+		empty.forEach(([l, i]) => {
+			const p = el('div', 'fx-ord-empty', tr('“{name}” has no names yet and does nothing.', { name: l.name }) + ' ');
+			const add = btn('fx-ord-act', tr('Add names …'), () => {
+				const b = line.querySelectorAll('.fx-ord-level')[i];
+				if (sel !== i) {
+					open(i, b);
+				}
+				const f = menu.querySelector('input.fx-ord-field');
+				if (f) {
+					f.focus({ preventScroll: true });
+					menu.scrollIntoView({ block: 'nearest' });
+				}
+			});
+			add.dataset.k = key(l);
+			p.appendChild(add);
+			box.append(p);
+		});
+		box.append(menu);
 		if (keep.at === '+' && o.own) {
 			ownForm();
 		} else if (keep.at !== undefined) {

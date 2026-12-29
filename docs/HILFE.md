@@ -168,7 +168,7 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
 
 - **Hinein kommt:** Schreibe ein Wort, einen Absender oder einen Ordner hinein, Fundus erkennt selbst, was es ist. Steht am Eintrag das Falsche, tippe darauf: Aus **Wort** wird **Absender** und umgekehrt.
-- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
+- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order). **Empfänger** erkennt Fundus nur an Namen, die es kennt. Solange keiner eingetragen ist, hat die Stufe keine Wirkung, und Fundus weist darauf hin. Tippe auf **Namen hinzufügen …**: Dort stehen die häufigsten Namen aus den Anschriften dieser Dokumente zum Antippen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-binder-rules-dark.webp"><img src="../img/help/de-binder-rules-light.webp" alt="Die Regeln eines Ablageordners" width="70%"></picture>
 
@@ -492,7 +492,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 
 Du legst **ein** Dokument an seinen Platz, Fundus sucht die ähnlichen und nimmt sie mit. Künftige kommen von selbst dorthin.
 
-1. Das Dokument öffnen, dann im Teilen-Menü <img src="icons/share.svg" alt="share" width="18" align="center"> auf **Ablegen …** tippen. Am Computer geht es auch mit der rechten Maustaste im Dokument. Hast du in der Liste mehrere ausgewählt, tippe unten auf **Ablegen**.
+1. In der Liste die Karte auswählen (lange drücken, am Computer das Kästchen anklicken) und unten auf **Ablegen** tippen. Du kannst auch mehrere auswählen. Am Computer geht es außerdem mit der rechten Maustaste im geöffneten Dokument.
 2. Zum passenden Ablageordner und Register gehen. Fehlt es noch, legst du es dort mit **Neues Register …** an. **Aufbau wie …** gibt ihm die gleichen Unterregister wie einem anderen.
 3. Auf **Hier ablegen** tippen.
 
@@ -513,7 +513,7 @@ Mitgenommen wird nur, was am selben Platz lag. Was schon woanders abgelegt ist, 
 
 Ein Ablageordner sortiert sich innen selbst, zum Beispiel **Gesundheit › Empfänger › Arzt › Jahr**. Dafür richtest du nichts ein: Tippe beim Ablegen einfach die Wörter im Dokument an, in der Reihenfolge, in der sortiert werden soll.
 
-1. Dokument öffnen, **Ablegen …** wählen und zum Ablageordner gehen. Unten steht der Text des Dokuments.
+1. Die Karte in der Liste auswählen, auf **Ablegen** tippen und zum Ablageordner gehen. Unten steht der Text des Dokuments.
 2. Ein Wort antippen, etwa den Namen des Empfängers. Bei einem Namen genügt ein Teil davon. Mit der Maus kannst du auch im Dokument daneben markieren.
 3. Kennt Fundus das Wort noch nicht, fragt es einmal: „Was ist …?“ Tippe auf einen Vorschlag wie **Arzt** oder schreibe einen eigenen Namen hinein, zum Beispiel „Flugschule“.
 
@@ -537,14 +537,14 @@ Liegt das Dokument schon im richtigen Ordner, heißt der Knopf **Anwenden**. Fun
 
 ### Warum liegt es hier?
 
-Fundus sagt es dir. In den Eigenschaften steht unter **Ablage**, in **Ablegen …** unter **Liegt in**, was das Dokument an seinen Platz gebracht hat, zum Beispiel:
+Fundus sagt es dir. In den Eigenschaften steht unter **Ablage**, im Ablegen-Dialog unter **Liegt in**, was das Dokument an seinen Platz gebracht hat, zum Beispiel:
 
 - „Versicherungen: „Haftpflicht“ im Dateinamen oder Titel“: Ein Wort aus den Regeln des Ablageordners passt.
 - „Wie ein Dokument, das du hier abgelegt hast“: Fundus hat es beim Ablegen gelernt. Dahinter steht, woran es das Dokument erkannt hat.
 - „Du hast es hier abgelegt“: Das war deine eigene Entscheidung.
 - „Jahr 2026: vom Datum auf dem Dokument“: daher kommt das Jahr.
 
-**Passt es nicht?** Lege das Dokument mit **Ablegen …** an den richtigen Platz. Führt ein Wort immer wieder in die Irre, nimm es in den Regeln des Ablageordners heraus.
+**Passt es nicht?** Lege das Dokument mit **Ablegen** an den richtigen Platz. Führt ein Wort immer wieder in die Irre, nimm es in den Regeln des Ablageordners heraus.
 
 Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, dem Datum auf dem Dokument (etwa „Datum:“, „Musterstadt, den …“ oder „Stand:“), dem Datum der Datei. Bei Fotos zählt zuerst das Aufnahmedatum.
 
@@ -554,7 +554,7 @@ Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, de
 
 Manche PDFs sehen richtig aus, enthalten innen aber einen falschen Text. Das kommt zum Beispiel bei Kontoauszügen vor. Fundus prüft jedes PDF beim Einlesen und versucht, den Text zu retten. Gelingt das nicht, liest die Texterkennung die Seiten neu, sofern der Administrator sie eingerichtet hat. Die Datei selbst bleibt unverändert.
 
-Bis dahin sortiert Fundus so ein PDF nicht nach seinem Inhalt, sondern nur nach Name, Ordner und Absender. Darauf weisen **Ablegen …** und die Eigenschaften hin.
+Bis dahin sortiert Fundus so ein PDF nicht nach seinem Inhalt, sondern nur nach Name, Ordner und Absender. Darauf weisen der Ablegen-Dialog und die Eigenschaften hin.
 
 <a id="fh-place-mark"></a>
 
@@ -568,7 +568,7 @@ Welche Dokumente mitgehen, findet Fundus selbst. Liegt es daneben, tippe nach de
 - **Blau** ist eine Jahreszahl. Fundus liest das Jahr auf jedem Dokument an dieser Stelle und legt es in das Register dieses Jahres. Fehlende Register entstehen von selbst. Steht dort kein Jahr, bleibt das Dokument im Register darüber.
 - Soll es genau dieses eine Jahr sein, tippe noch einmal darauf. Dann wird die Zahl gelb.
 
-**Ein Dokument steht im falschen Jahr?** Öffne es und tippe im Teilen-Menü auf **Ablegen …**. Fundus beginnt dort, wo es liegt. Tippe die richtige Jahreszahl an und dann auf **Anwenden**. Mehr musst du nicht antippen: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
+**Ein Dokument steht im falschen Jahr?** Wähle seine Karte in der Liste aus und tippe unten auf **Ablegen**. Fundus beginnt dort, wo es liegt. Tippe die richtige Jahreszahl an und dann auf **Anwenden**. Mehr musst du nicht antippen: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
 
 **Aus einer Suche heraus:** Was du gesucht hast, ist beim Ablegen schon markiert. Das × nimmt es weg. Eine verknüpfte Suche wird als Ganzes zur Regel:
 
@@ -593,7 +593,7 @@ Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen be
 ### Falsch abgelegt? Zurück in den Eingang
 
 - **Einen Ablageordner oder ein Register:** in der Ablage gedrückt halten, am Computer mit der rechten Maustaste klicken. **Leeren …** legt alle Dokumente zurück in den Eingang, **Löschen …** nimmt den Ordner mit seinen Registern gleich mit. Umbenennen geht dort auch.
-- **Ein geöffnetes Dokument:** im Teilen-Menü auf **Ablegen …** tippen, dann oben auf **Ablage**. Der erste Ordner ist **Eingang – ohne Platz**. Gehe hinein und tippe auf **Hier ablegen**.
+- **Über den Ablegen-Dialog:** die Karte auswählen, auf **Ablegen** tippen, dann oben auf **Ablage**. Der erste Ordner ist **Eingang – ohne Platz**. Gehe hinein und tippe auf **Hier ablegen**.
 - **Mehrere Dokumente:** in der Liste auswählen und unten auf **In den Eingang** tippen. Fundus merkt sich, dass sie nicht dorthin gehören.
 - **Doch nicht?** Direkt danach stellt **Rückgängig** alles wieder her, auch gelöschte Ordner.
 
@@ -855,7 +855,6 @@ Der Knopf <img src="icons/share.svg" alt="share" width="18" align="center"> zeig
 
 - **Die Datei** senden oder auf dem Gerät speichern.
 - **Drucken:** Am Computer öffnet sich gleich der Druckdialog. Auf iPhone und iPad öffnet sich das Teilen-Fenster, dort „Drucken“ wählen.
-- **Ablegen …** bringt das Dokument in die Ablage, ähnliche gehen gleich mit: [Ablegen](#fh-place).
 - **In Nextcloud öffnen** zeigt die Datei in der Dateien-App.
 - **Link senden:** „Öffentlich“ kann jeder ohne Anmeldung öffnen, „Intern“ nur, wer sich an deiner Nextcloud anmeldet.
 

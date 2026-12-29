@@ -765,6 +765,7 @@
 						msg.textContent = e.message;
 					}
 				} : null,
+				persons: o.persons ? () => o.persons(n) : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
 					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });

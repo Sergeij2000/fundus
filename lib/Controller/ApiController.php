@@ -947,6 +947,7 @@ class ApiController extends Controller {
 				'arrange' => $s->arrange($uid, $id, $node, $list('levels'), $token),
 				'level' => $s->renameLevel($uid, $a, $b),
 				'newlevel' => $s->addLevel($uid, $a, $list('words')),
+				'persons' => ['names' => $s->addressed($uid, $node)],
 				'names' => $s->levelNames($uid, $a, $list('words'), $list('away')),
 				'known' => ['senders' => $s->knownSenders($uid, $list('words'))],
 				'beside' => $s->besideTab($uid, $node),

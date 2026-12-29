@@ -139,7 +139,7 @@ The template **Private person** has seven binders, as on a shelf: 1 Finance & ba
 Create a binder of your own with **New filing binder**. Under **Rules** there are two rows:
 
 - **Comes in:** type a word, a sender or a folder; Fundus finds out which it is. If the entry says the wrong thing, tap it: **Word** becomes **Sender** and back.
-- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being [when you file](#fh-place-order).
+- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being [when you file](#fh-place-order). Fundus tells a **recipient** only by names it knows. While there are none the level does nothing, and Fundus says so. Tap **Add names …**: the most frequent names from the addresses of these documents are there to tap.
 
 ![The rules of a filing binder](binder-rules 70%)
 
@@ -437,7 +437,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 
 You put **one** document in its place, Fundus looks for those like it and takes them along. Future ones go there by themselves.
 
-1. Open the document, then tap **File away …** in the share menu :icon-share:. On a computer a right-click in the document works, too. With several chosen in the list, tap **File away** at the bottom.
+1. Choose the card in the list (press it long, on a computer click its box) and tap **File away** at the bottom. You can choose several. On a computer a right-click in the open document works, too.
 2. Go to the binder and tab it belongs to. If it does not exist yet, create it there with **New tab …**. **The same tabs as …** gives it the tabs of another one.
 3. Tap **File here**.
 
@@ -456,7 +456,7 @@ Only what was in the same place goes along. What is already filed elsewhere stay
 
 A filing binder sorts itself inside, for example **Health › Recipient › Doctor › Year**. There is nothing to set up: when filing, simply tap the words in the document in the order it should be sorted by.
 
-1. Open the document, choose **File away …** and go to the binder. The text of the document is shown at the bottom.
+1. Choose the card in the list, tap **File away** and go to the binder. The text of the document is shown at the bottom.
 2. Tap a word, such as the recipient's name. Part of a name is enough. With the mouse you can also mark it in the document beside the panel.
 3. If Fundus does not know the word yet, it asks once: “What is …?” Tap a suggestion such as **Doctor**, or type a name of your own, for example “Flight school”.
 
@@ -478,14 +478,14 @@ If the document is in the right binder already, the button says **Apply**. Fundu
 
 ### Why does it lie here? {#fh-place-why}
 
-Fundus tells you. In the properties below **Filing**, and in **File away …** below **Lies in**, you read what brought the document to its place, for example:
+Fundus tells you. In the properties below **Filing**, and in the filing dialog below **Lies in**, you read what brought the document to its place, for example:
 
 - “Insurance: “liability” in the file name or title”: a word from the rules of the binder fits.
 - “Like a document you filed here”: Fundus learned it when you filed. Behind it stands what it recognised the document by.
 - “You put it here”: that was your own decision.
 - “Year 2026: from the date on the document”: this is where the year is from.
 
-**Is it wrong?** Put the document in its right place with **File away …**. If a word misleads again and again, take it out of the rules of the binder.
+**Is it wrong?** Put the document in its right place with **File away**. If a word misleads again and again, take it out of the rules of the binder.
 
 Fundus takes the year from the first of these it finds: the date in the file name, the date on the document (such as “Date:” or “updated:”), the date of the file. For photos, the date they were taken comes first.
 
@@ -493,7 +493,7 @@ Fundus takes the year from the first of these it finds: the date in the file nam
 
 Some PDFs look right but hold a wrong text inside. This happens with bank statements, for example. Fundus checks every PDF when it reads it and tries to save the text. If that fails, text recognition reads the pages anew, provided the administrator has set it up. The file itself stays as it is.
 
-Until then Fundus does not file such a PDF by its content, only by its name, folder and sender. **File away …** and the properties point this out.
+Until then Fundus does not file such a PDF by its content, only by its name, folder and sender. The filing dialog and the properties point this out.
 
 ### Marking it yourself, filing by year {#fh-place-mark}
 
@@ -505,7 +505,7 @@ Fundus finds out by itself which documents go along. If it gets that wrong, tap 
 - **Blue** is a year. Fundus reads the year at this spot on every document and files it in the tab of that year. Missing tabs are made by themselves. If there is no year at that spot, the document stays in the tab above.
 - If it has to be exactly this year, tap it once more. The number then turns yellow.
 
-**A document is in the wrong year?** Open it and tap **File away …** in the share menu. Fundus begins where it lies. Tap the right year, then **Apply**. You need not tap anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
+**A document is in the wrong year?** Choose its card in the list and tap **File away** at the bottom. Fundus begins where it lies. Tap the right year, then **Apply**. You need not tap anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
 
 **Out of a search:** what you searched for is marked already when you file. The × takes it away. A joined search becomes the rule as a whole:
 
@@ -526,7 +526,7 @@ What Fundus has learned is shown in the personal settings, at the binder under *
 ### Filed wrongly? Back into the inbox {#fh-filing-back}
 
 - **A binder or tab:** hold it in the filing, on a computer right-click it. **Empty …** puts all documents back into the inbox, **Delete …** takes the binder with its tabs away as well. You can rename it there, too.
-- **An open document:** tap **File away …** in the share menu, then **Filing** at the top. The first folder is **Inbox – without a place**. Go into it and tap **File here**.
+- **In the filing dialog:** choose the card, tap **File away**, then **Filing** at the top. The first folder is **Inbox – without a place**. Go into it and tap **File here**.
 - **Several documents:** choose them in the list and tap **Into the inbox** at the bottom. Fundus remembers that they do not belong there.
 - **Changed your mind?** Right afterwards **Undo** brings everything back, deleted binders too.
 
@@ -766,7 +766,6 @@ The button :icon-share: shows what you can do with a document.
 
 - **The file:** send it or save it on the device.
 - **Print:** on a computer the print dialog opens at once. On iPhone and iPad the share sheet opens; choose “Print” there.
-- **File away …** puts the document into the filing, others like it go along: [File away](#fh-place).
 - **Open in Nextcloud** shows the file in the Files app.
 - **Send a link:** “Public” can be opened by anyone without signing in, “Internal” only by those who sign in to your Nextcloud.
 

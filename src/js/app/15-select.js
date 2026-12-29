@@ -399,7 +399,7 @@
 	}
 	// ------------------------------------------------------------------ filing by example (js/props 03-place.js)
 	const placeAsk = (m, path, data) => (m === 'GET' ? api(path) : apiPost(path, data));
-	/** The panel for these entries: from the viewer (share list, right click) and from a selection – one door. */
+	/** The panel for these entries: from a selection of cards and from a right click in the document – one door. */
 	function placeOpen(list, word, at) {
 		const h = list[0];
 		if (/^(image|video)\//.test(h.mime || '') && window.FundusPropsMany && list.length === 1) {
@@ -417,7 +417,8 @@
 			places: list.length === 1 ? (h.places || []).filter((x) => x.path) : [],
 			anchor: () => (inViewer() ? $('fa-viewer') : null),
 			next: (r) => {
-				if (!reading || from < 0) {
+				// also without the document open: filing starts at the cards (1.3.6.25), on a phone the list covers it
+				if (list.length > 1 || from < 0) {
 					return null;
 				}
 				const gone = new Set(r.docs.map((d) => d.id));
@@ -425,7 +426,14 @@
 					&& !/^(image|video|audio)\//.test(x.mime || ''));
 				return nx ? (up) => {
 					window.FundusPlace.close();
-					openHit(nx);
+					if (pick.on) {   // the chosen card is the one being filed
+						pick.map.clear();
+						pickSet(nx, true);
+						pickPaint();
+					}
+					if (reading) {
+						openHit(nx);
+					}
 					placeOpen([nx], '', up);
 				} : null;
 			},

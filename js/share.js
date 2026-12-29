@@ -78,7 +78,6 @@
 		file: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6h14v-6"/>',
 		save: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 19h14"/>',
 		print: '<path d="M7 9V3h10v6"/><path d="M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>',
-		place: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/>',
 		clip: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 11v6M9 14h6"/>',
 		tab: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
 		nc: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -181,9 +180,7 @@
 					{ id: 'public', main: 'Public', title: 'Opens without signing in · read only · for the days you choose', go: () => (st.url ? sharePublic(0) : pickDays()) },
 					{ id: 'link', main: 'Internal', title: 'Opens only with a Nextcloud sign-in', go: () => shareInternal() },
 				] },
-			// filing the open document (1.3.6.7, js/props 03-place.js): here for want of room in the head, too; the last of the list (1.3.6.9, Jo)
-			{ id: 'place', main: 'File away …', sub: 'Into a filing binder – others like it go along',
-				when: (h) => !!o.place && !isAtt(h) && !webOnly(h) && !h.help && h.fileId > 0 && h.type !== 'folder', go: () => { const h = st.h; close(); o.place(h); } },
+			// no "File away …" here any more (1.3.6.25, Jo): filing starts at the cards of the list – do not bring it back
 		];
 
 		// the members of "The file" (not iOS) and their choice's label, in this order

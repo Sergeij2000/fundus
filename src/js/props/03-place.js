@@ -2,7 +2,7 @@
 /**
  * FILING BY EXAMPLE, the page's part (the server's: lib/Service/BinderAlike.php, with the rules).
  *
- *   FundusPlace.open(o)    the panel "File away": one way for all doors (share menu and right click in the viewer, the bar of a selection, stacks)
+ *   FundusPlace.open(o)    the panel "File away": one way for all doors (the bar of a selection, right click in the document, stacks)
  *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in), o.places (where it stands: [{ path }]),
  *       o.words (searched for), o.query (the search as typed), o.changed() (something moved: the list is to be fetched anew),
  *       o.word (marked in the document), o.anchor() (what must stay in view), o.next() (the next document, or null), o.done(res), o.closed()

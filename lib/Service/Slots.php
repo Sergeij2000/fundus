@@ -423,6 +423,43 @@ final class Slots {
 		return false;
 	}
 
+	/**
+	 * Whom a letter goes to, read from its address: the names standing there as addressed() asks for it – behind "Mr"/"Mrs", or above a street and a
+	 * town. Only offered in the rules (1.3.6.25), never taken by itself: the sender's own address looks the same. @return list<string>
+	 */
+	public static function addressees(string $raw): array {
+		// beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own
+		$rows = preg_split('/\R/u', $raw) ?: [];
+		$left = array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], $rows);
+		$all = preg_split('/\R|\t| {3,}/u', $raw) ?: [];
+		return array_values(array_unique(array_merge(self::inAddress($left), self::inAddress($all))));
+	}
+
+	/** @param array<string> $lines @return list<string> */
+	private static function inAddress(array $lines): array {
+		$l = array_values(array_filter(array_map('trim', $lines), fn ($x) => $x !== ''));
+		$one = '\p{Lu}[\p{L}\'’\-]+';
+		$name = "(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one";
+		$out = [];
+		foreach ($l as $i => $x) {
+			$said = preg_match('/^(?:an )?(?:herrn?|frau|mrs?|ms)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
+			$x = preg_replace('/^(?:an )?(?:herrn?|frau|mrs?\.?|ms\.?)(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
+			if (preg_match('/^' . $name . '$/u', $x) !== 1 || mb_strlen($x, 'UTF-8') > 60
+				|| preg_match('/(?<!\p{L})(?:GmbH|AG|KG|SE|Ltd|Inc|Bank|\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|Straße|Str|\p{L}*straße|\p{L}*strasse|Postfach|Filiale|Service|\p{L}*service|Team|Abteilung|Konto\p{L}*|Depot\p{L}*|Rechnung\p{L}*|Seite|Datum|Telefon|Damen|Herren|Firma|Praxis|Finanzamt|\p{L}*amt|Stadt|Verein|Hausverwaltung)(?!\p{L})/iu', $x)) {
+				continue;
+			}
+			// the street in the next line, or after one more (a second name, "c/o"), and the town below it
+			$town = false;
+			foreach ([1, 2] as $k) {
+				$town = $town || (preg_match('/^\p{L}.*\d/u', $l[$i + $k] ?? '') === 1 && preg_match('/^(?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k + 1] ?? '') === 1);
+			}
+			if ($town || (($said || $with > 0) && preg_match('/\d/', $l[$i + 1] ?? '') === 1)) {
+				$out[] = mb_strtoupper($x, 'UTF-8') === $x ? mb_convert_case($x, MB_CASE_TITLE, 'UTF-8') : $x;
+			}
+		}
+		return $out;
+	}
+
 	/** What a name may be, the likeliest first; only what its words speak for. @return list<string> */
 	public static function likely(string $v): array {
 		return array_keys(array_filter(['doctor' => preg_match(self::DOCTOR, $v) === 1, 'bank' => preg_match(self::BANK, $v) === 1]));

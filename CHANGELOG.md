@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.25 — 2026-12-30
+**New**
+- Rules of a binder: a level without names, such as "Recipient", says that it does nothing yet. "Add names …" shows the most frequent names from the addresses of the documents in this binder. Only those you tap are taken.
+
+**Changed**
+- "File away …" is no longer in the share menu. Filing starts at the cards of the list: choose a card, then tap "File away" in the bar below.
+- "Next document" after filing is there without the document open, too.
+
 ## 1.3.6.24 — 2026-12-29
 **Changed**
 - Searching at the top of the filing only finds what lies in it: in a binder, in the inbox, or in "Private" while that is open. Until now all files were searched there, so the number did not match the binders below. Outside the filing everything is searched, as before.

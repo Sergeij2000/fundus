@@ -252,7 +252,6 @@
 				log: (t) => sizeLog(t),   // measuring aids of the share list (1.2.3.23)
 				canPage: () => !!mmFrame(),   // only for a document MiniMark shows right now
 				convert: collect && D.minimark ? (file, folder) => collect.open({ file, folder }) : null,
-				place: window.FundusPlace ? (h) => placeOpen([h]) : null,   // js/app/15-select.js
 				mailClip: collect ? (h) => mailCollect([h], null) : null,   // the open mail as a clip (js/collect 09-mail-clip.js)
 				// MiniMark alone in a browser tab (the app: Safari); with unsaved changes first save them here
 				openTab: D.minimark ? (h) => {

@@ -466,6 +466,55 @@ trait BinderOrder {
 	}
 
 	/**
+	 * Names for the level "Recipient" that nobody has told yet (1.3.6.25, Jo: the level stood in the rules, and nothing came of it): those in the
+	 * addresses of the documents of this binder, the most frequent first. Offered in the rules, taken by a tap only.
+	 * @return ?list<array{n:string,c:int}> null: what lies in the binder is still being counted
+	 */
+	public function addressed(string $uid, int $node): ?array {
+		$node = $this->realOf($uid, $node);
+		$this->own($uid, $node);
+		$p = $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
+		if ($p === null) {
+			return null;
+		}
+		$ids = array_keys(array_diff_key($p['sets'][$node] ?? [], $this->privateIds($uid)));
+		rsort($ids);
+		if (count($ids) > 600) {   // over all years, not only the latest
+			$ids = array_values(array_filter($ids, fn ($i) => $i % (int)ceil(count($ids) / 600) === 0, ARRAY_FILTER_USE_KEY));
+		}
+		$known = array_merge([], ...array_map(fn ($v) => array_map(fn ($w) => Slots::core((string)$w), $v['w']), $this->slotStore($uid)['vals']['person'] ?? []));
+		$n = [];
+		foreach (array_chunk($ids, 100) as $part) {
+			foreach ($this->store->heads($part, 2500, false) as $text) {
+				$here = [];
+				foreach (Slots::addressees($text) as $x) {
+					$here[Slots::core($x)] = $x;
+				}
+				foreach ($here as $k => $x) {
+					$n[$k][$x] = ($n[$k][$x] ?? 0) + 1;
+				}
+			}
+		}
+		$sum = array_diff_key(array_map('array_sum', $n), array_flip($known));
+		arsort($sum);
+		$least = $sum !== [] && max($sum) >= 3 ? 2 : 1;   // once among many: misread, or somebody else's address
+		$out = [];
+		foreach ($sum as $k => $c) {
+			// a letter misread in a scan is no second person
+			foreach (array_keys($out) as $o) {
+				if (strlen((string)$k) < 200 && strlen((string)$o) < 200 && $sum[$o] >= 4 * $c && levenshtein((string)$k, (string)$o) <= 2) {
+					continue 2;
+				}
+			}
+			if ($c >= $least) {
+				arsort($n[$k]);
+				$out[$k] = ['n' => (string)array_key_first($n[$k]), 'c' => $c];
+			}
+		}
+		return array_slice(array_values($out), 0, 8);
+	}
+
+	/**
 	 * Levels as they come from the browser – [k, v, name, how, label, more, pick] – into the store. @return array{0:list<string>,1:array} the levels
 	 * for the rules, the store with what is new (kept by the caller, or only tried)
 	 */
