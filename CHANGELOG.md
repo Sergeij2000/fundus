@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.18 — 2026-12-29
+**Changed**
+- The bank of a statement is recognised by more than its sender: by the IBAN, the BIC or the bank code (German banks) and by its name anywhere at the beginning, a logo included. Each bank has one name, however its statements write it. The name of a large bank that a scan read wrongly by a letter or two goes to the right one.
+
+**Fixed**
+- A file with several statements goes by the first account on it, not by one further back. Long references are no longer taken for accounts.
+- The way above the list cut its last step although steps in front could give way.
+- "FastReport PDF export" and the like are no titles.
+
 ## 1.3.6.17 — 2026-12-29
 **Changed**
 - Accounts in the filing are shown with their whole number. Only where a line is too narrow is it shortened, and then its last digits stay in view.

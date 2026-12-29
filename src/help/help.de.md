@@ -469,6 +469,7 @@ Datum, Kennzeichen, Kontonummern und Nummern wie „Kunden-Nr.“ erkennt Fundus
 - **Alle anderen Dokumente** im Ablageordner sortiert Fundus nach denselben Stufen, auch künftige.
 - **„ohne Arzt“:** Hier liegt, wo Fundus keinen bekannten Namen findet. Öffne ein Dokument, tippe den Namen an und dann auf **Anwenden**. Die übrigen Briefe dieses Arztes folgen.
 - **Konten:** Bei deutschen und österreichischen Konten sind die IBAN und die Kontonummer darin für Fundus dasselbe Konto, ihre Auszüge liegen also in einem Register.
+- **Banken:** Fundus erkennt die Bank am Absender, an IBAN, BIC oder Bankleitzahl oder am Namen im Text. Jede Bank hat einen Namen, auch wenn sie auf den Auszügen verschieden geschrieben ist.
 - **Ein Scan ohne lesbaren Text:** Tippe auf die Stufe und wähle den Namen aus der Liste.
 - **Zwei Schreibweisen, zwei Register?** Halte in der Ablage ein Register gedrückt, am Computer rechte Maustaste, und wähle **Umbenennen oder zusammenlegen …**.
 

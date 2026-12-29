@@ -50,6 +50,9 @@ class TitleFilter {
 		if (in_array($low, self::EMPTY_WORDS, true)) {
 			return null;
 		}
+		if (preg_match('/^(?:fastreport|fast reports?|crystal reports?|jasperreports?|list ?& ?label)\b[\p{L}\s.&]*[\d.]*$/u', $low)) {
+			return null;   // the report writer's own name (1.3.6.18), on every statement alike
+		}
 		// "Scan 12", "IMG_4711", "Dokument1", "Foto 2025-03-01 14.22.10": a word above plus numbers only
 		if (preg_match('/^(foto|photo|bild|image|img|scan|dokument|document|doc|pdf|untitled|unbenannt|ohne titel|mappe|book|tabelle|sheet|präsentation|presentation|folie|slide|seite|page|druck|print|dsc|pxl)[\s_\-]*[\d\s_\-.:]*$/u', $low)) {
 			return null;

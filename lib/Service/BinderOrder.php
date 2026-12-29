@@ -224,7 +224,7 @@ trait BinderOrder {
 		$s = $this->slotStore($uid);
 		$types = array_column($this->types(), 'name', 'id');
 		// the bare sender is known without a look at the text
-		$read = array_filter($defs, fn ($d) => $d['vals'] !== [] || in_array($d['how'], ['label', 'plate', 'account'], true)) !== [];
+		$read = array_filter($defs, fn ($d) => $d['vals'] !== [] || in_array($d['how'], ['label', 'plate', 'account', 'bank'], true)) !== [];
 		foreach (array_chunk($ids, 500) as $some) {
 			$docs = $read ? $this->store->docs($some) : [];
 			$heads = $read ? $this->store->heads($some, Alike::HEAD, false) : [];

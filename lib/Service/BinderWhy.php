@@ -167,6 +167,14 @@ trait BinderWhy {
 		if ($k === 'account') {
 			return $this->l->t('found in the text');   // read there by its shape (Slots::account())
 		}
+		if ($k === 'bank') {
+			$d = $this->universe($uid, [$f])[$f] ?? ['sender' => ''];
+			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), (string)$d['sender']);
+			if ($n === $v[1] && $from !== 'text') {
+				return $from === 'code' ? $this->l->t('from the bank code in the IBAN or the BIC') : ($from === 'near'
+					? str_replace('{name}', (string)$d['sender'], $this->l->t('read as “{name}”')) : $this->l->t('it is the sender'));
+			}
+		}
 		return Alike::has(Alike::norm($top), $v[1]) ? $this->l->t('found in the file name or title')
 			: (Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
 	}

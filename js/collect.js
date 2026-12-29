@@ -6852,7 +6852,9 @@
 						return;
 					}
 					let dots = crumb.querySelector('.fx-abl-dots');
-					while (crumb.scrollWidth > crumb.clientWidth + 1 && parts.length > 1) {
+					// the last one gives way by itself, so the line never runs over: it has to be asked whether it is cut (1.3.6.18)
+					const cut = () => [parts[parts.length - 1].node].concat([...parts[parts.length - 1].node.children]).some((x) => x.scrollWidth > x.clientWidth + 1);
+					while ((crumb.scrollWidth > crumb.clientWidth + 1 || cut()) && parts.length > 1) {
 						const gone = parts.shift();
 						const sep = gone.node.nextSibling;
 						gone.node.remove();

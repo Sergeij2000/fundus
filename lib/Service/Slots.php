@@ -102,7 +102,7 @@ final class Slots {
 			'account' => self::account($raw),
 			'sender' => trim($sender),
 			'doctor' => preg_match(self::DOCTOR, $sender) ? trim($sender) : '',
-			'bank' => preg_match(self::BANK, $sender) ? trim($sender) : '',
+			'bank' => self::bank($raw, $text, $sender)[0],
 			'kind' => $type,
 			default => '',
 		};
@@ -187,36 +187,74 @@ final class Slots {
 	private const ACCOUNT_WORDS = ['kontonummer', 'konto nr', 'kto nr', 'girokonto nr', 'sparkonto nr', 'konto depot', 'konto', 'kto', 'depotnummer', 'depot nr', 'account number', 'account no'];
 
 	/**
-	 * The account a paper is about: the one named so, else the first IBAN on it. An IBAN IS an account number (1.3.6.17, Jo): where the number
-	 * named is that of an IBAN on the same paper, only written with the branch before it or without the sub-account behind it, the IBAN counts.
+	 * The account a paper is about: the first one on it, named so or an IBAN – several statements in one file go by the first (1.3.6.18). An IBAN
+	 * IS an account number (1.3.6.17, Jo): where the number named is that of an IBAN on the same paper, only written with the branch before it or
+	 * without the sub-account behind it, the IBAN counts.
 	 */
 	private static function account(string $raw): string {
 		$ibans = self::ibans($raw);
+		$first = [];   // where => what
 		foreach (self::ACCOUNT_WORDS as $l) {
 			$v = self::behind($raw, $l);
-			if (strlen(preg_replace('/\D/', '', $v) ?? '') < 5 || preg_match('/^' . self::IBAN . '$/', $v)) {
+			$n = self::accountKey($v);
+			// neither a statement's number nor a reference of 20 digits
+			if (preg_match('/^' . self::IBAN . '$/', $v) || strlen(preg_replace('/\D/', '', $v) ?? '') < 5 || strlen(preg_replace('/\D/', '', $n) ?? '') > 13) {
 				continue;
 			}
-			$n = self::accountKey($v);
-			foreach ($ibans as $i) {
+			$at = (int)strpos($raw, $v);
+			foreach ($ibans as $i => $p) {
 				$k = self::accountKey($i);
 				if ($k === $n || (strlen($k) >= 6 && str_ends_with($n, $k)) || $k === $n . '00') {
-					return $i;
+					$v = $i;
+					break;
 				}
 			}
-			return $v;
+			$first[$at] ??= $v;
 		}
-		return $ibans[0] ?? '';
+		foreach ($ibans as $i => $p) {
+			$first[$p] ??= (string)$i;
+			break;
+		}
+		ksort($first);
+		return (string)(reset($first) ?: '');
+	}
+
+	/**
+	 * The bank a paper is of: the sender when it is one, else the bank of the account, a bank code or BIC, a name anywhere at the beginning, last
+	 * the sender with a letter misread. @return array{0:string,1:string} name and where from: sender, code, text, near, ''
+	 */
+	public static function bank(string $raw, string $text, string $sender): array {
+		$from = trim($sender);
+		if ($from !== '' && ($n = Banks::named(self::plainText(Alike::norm($from)))) !== '') {
+			return [$n, 'sender'];
+		}
+		$n = Banks::ofIban(self::account($raw)) ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $raw, $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($raw);
+		if ($n !== '') {
+			return [$n, 'code'];
+		}
+		if (($n = Banks::named($text)) !== '') {
+			return [$n, 'text'];
+		}
+		if (preg_match(self::BANK, $from)) {
+			$n = Banks::misread($from);
+			return $n !== '' ? [$n, 'near'] : [$from, 'sender'];
+		}
+		foreach (self::ibans($raw) as $i => $p) {
+			if (($n = Banks::ofIban((string)$i)) !== '') {
+				return [$n, 'code'];
+			}
+		}
+		return ['', ''];
 	}
 
 	/**
 	 * The IBANs on a paper, those whose check digits are right first. A scan's O for 0 and l for 1 are read as digits when the check says so, and
-	 * the groups may be set apart in any way. @return list<string>
+	 * the groups may be set apart in any way. @return array<string,int> IBAN => where it stands
 	 */
 	private static function ibans(string $raw): array {
 		$good = $rest = [];
-		preg_match_all('/(?<![\p{L}\d])(?:DE[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){18}|AT[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){16}|(?!DE|AT)' . self::IBAN . ')(?![\p{L}\d])/u', $raw, $m);
-		foreach ($m[0] as $x) {
+		preg_match_all('/(?<![\p{L}\d])(?:DE[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){18}|AT[ ]?[\dOIl]{2}(?:[ ]{0,2}[\dOIl]){16}|(?!DE|AT)' . self::IBAN . ')(?![\p{L}\d])/u', $raw, $m, PREG_OFFSET_CAPTURE);
+		foreach ($m[0] as [$x, $p]) {
 			$x = str_replace(' ', '', $x);
 			if (preg_match('/^(?:DE|AT)/', $x)) {
 				$x = substr($x, 0, 2) . strtr(substr($x, 2), ['O' => '0', 'I' => '1', 'l' => '1']);
@@ -225,9 +263,9 @@ final class Slots {
 			foreach (str_split(substr($x, 4) . substr($x, 0, 4)) as $c) {
 				$rem = (int)(($rem . (ctype_digit($c) ? $c : (string)(ord($c) - 55))) % 97);
 			}
-			$rem === 1 ? $good[] = $x : $rest[] = $x;
+			$rem === 1 ? $good[$x] ??= $p : $rest[$x] ??= $p;
 		}
-		return array_merge($good, $rest);
+		return $good + $rest;
 	}
 
 	/** What an account is known by, however it is written: the account number, for a German or Austrian IBAN the one in it, without leading zeros. */

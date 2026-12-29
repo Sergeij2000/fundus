@@ -469,6 +469,7 @@ Dates, number plates, account numbers and numbers such as “Customer no.” nee
 - **All other documents** in the binder are sorted by the same levels, future ones too.
 - **“without Doctor”:** here lies what bears no name Fundus knows. Open a document, tap the name, then **Apply**. The other letters of this doctor follow.
 - **Accounts:** for a German or Austrian account, Fundus takes the IBAN and the account number in it as the same account, so its statements lie in one tab.
+- **Banks:** Fundus recognises the bank by the sender, by the IBAN, BIC or bank code (German banks), or by its name in the text. Each bank has one name, even if the statements write it differently.
 - **A scan without readable text:** tap the level and choose the name from the list.
 - **Two spellings, two tabs?** Hold a tab in the filing, on a computer right-click it, and choose **Rename or put together …**.
 
