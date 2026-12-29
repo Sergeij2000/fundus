@@ -770,7 +770,7 @@ class ApiController extends Controller {
 		// light (the pickers, 1.2.7.3): the tree and the ones used lately, without counting documents
 		return $this->collectCall(function ($uid) use ($light) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-			return $light ? ['nodes' => $b->tree($uid), 'recent' => $b->recent($uid)] : $b->info($uid);
+			return $light ? ['nodes' => $b->pickTree($uid), 'recent' => $b->recent($uid)] : $b->info($uid);
 		});
 	}
 
@@ -944,6 +944,8 @@ class ApiController extends Controller {
 				'sorted' => $s->sorted($uid, $node, $list('levels'), $id),
 				'arrange' => $s->arrange($uid, $id, $node, $list('levels'), $token),
 				'level' => $s->renameLevel($uid, $a, $b),
+				'newlevel' => $s->addLevel($uid, $a, $list('words')),
+				'names' => $s->levelNames($uid, $a, $list('words'), $list('away')),
 				'known' => ['senders' => $s->knownSenders($uid, $list('words'))],
 				'beside' => $s->besideTab($uid, $node),
 				'tab' => $s->renameTab($uid, $node, $a),

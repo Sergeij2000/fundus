@@ -139,7 +139,7 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
 
 - **Hinein kommt:** Schreibe ein Wort, einen Absender oder einen Ordner hinein, Fundus erkennt selbst, was es ist. Steht am Eintrag das Falsche, tippe darauf: Aus **Wort** wird **Absender** und umgekehrt.
-- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen entstehen [beim Ablegen](#fh-place-order).
+- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
 
 ![Die Regeln eines Ablageordners](binder-rules 70%)
 

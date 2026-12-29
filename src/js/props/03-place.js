@@ -135,7 +135,7 @@
 			}
 			kids(s.at).forEach((n) => list.appendChild(row(s.at ? TAB : FOLDER, n.name, '', () => go(n.id), n.id)));
 			const depth = way.length;
-			if (depth < 5) {
+			if (depth < 5 && s.at >= 0) {
 				list.appendChild(s.adding ? addForm(depth) : row(PLUS, depth ? tr('New tab …') : tr('New filing binder …'), '', () => {
 					s.adding = true;
 					draw();
@@ -208,11 +208,11 @@
 		}
 		async function load() {
 			const r = await o.request('GET', '/api/binders?light=1');
-			s.nodes = (r.nodes || []).filter((n) => n.id > 0);
+			s.nodes = (r.nodes || []).filter((n) => n.id > 0 || n.auto);   // also tabs that made themselves from a name (BinderOrder::byTab())
 			s.recent = (r.recent || []).filter((id) => id > 0);
 			draw();
 		}
-		return { box, load, go, nodeOf, get at() { return s.at; }, get inbox() { return s.inbox; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
+		return { box, load, go, nodeOf, get at() { return s.at; }, get inbox() { return s.inbox; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), own: () => wayOf(s.at).filter((n) => n.id > 0).pop().name, up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
 	}
 
 	/** A paper in a list: its name, a tap shows how it begins; the button at the right judges it. */
@@ -465,7 +465,7 @@
 		/** The order of the place gone to, with what was tapped so far. */
 		async function toOrder() {
 			const at = nav.at;
-			p.root.classList.toggle('fx-place-tall', at > 0);
+			p.root.classList.toggle('fx-place-tall', at !== 0);
 			textBox.hidden = askBox.hidden = nav.inbox;   // nothing is sorted there
 			if (!at || ord.at === at) {
 				ord.at = at;
@@ -509,7 +509,7 @@
 			const none = nav.inbox || (!nav.at && !ord.taps.length);
 			pathBox.hidden = none;
 			window.FundusOrder.path(pathBox, {
-				tr, start: nav.at ? [nav.path().split(' › ').pop()] : [], levels: nav.at ? ord.levels : ord.taps, hint: tr('tap in the text below …'),
+				tr, start: nav.at ? [nav.own()] : [], levels: nav.at ? ord.levels : ord.taps, hint: tr('tap in the text below …'),
 				change: (l) => {
 					// the year goes with its mark
 					if (!l.some((x) => x.k === 'year')) {
@@ -744,7 +744,7 @@
 		}
 		function toNav() {
 			st.view = 'nav';
-			p.root.classList.toggle('fx-place-tall', nav.at > 0);   // the document's text to tap in comes with the binder
+			p.root.classList.toggle('fx-place-tall', nav.at !== 0);   // the document's text to tap in comes with the binder
 			p.h.textContent = tr('File away');
 			p.body.textContent = p.foot.textContent = '';
 			if ((o.places || []).length) {
@@ -815,7 +815,7 @@
 		}
 		/** Files, or files anew after a judgement: the step before is taken back by the server. */
 		const file = (c) => run(async () => {
-			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.byMark ? [] : cut(own()), also: cut(st.plus.filter((m) => m.auto)) };
+			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.tab || st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.byMark ? [] : cut(own()), also: cut(st.plus.filter((m) => m.auto)) };
 			if (st.byMark && !st.res && own().length) {
 				data.marks = cut(own());   // chosen in the marker: these, not a guess beside them
 			}
@@ -1073,7 +1073,7 @@
 			p.body.textContent = p.foot.textContent = '';
 			p.body.appendChild(el('div', 'fx-place-note', tr('This document looks like those in “{path}”. Tap what makes the difference.', { path: d.path })));
 			const answer = (a, b, whole) => run(async () => {
-				st.res = Object.assign({ near: [], else: 0 }, await post({ op: 'differ', id: o.doc.id, node: st.res.node, other: d.node, a, b, whole, token: st.res.token, made: nav.made, levels: ord.changed ? sentLevels() : undefined }));
+				st.res = Object.assign({ near: [], else: 0 }, await post({ op: 'differ', id: o.doc.id, node: st.res.tab || st.res.node, other: d.node, a, b, whole, token: st.res.token, made: nav.made, levels: ord.changed ? sentLevels() : undefined }));
 				st.marks = st.res.marks.map(sent);
 				told();
 				toDone();

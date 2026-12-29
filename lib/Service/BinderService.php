@@ -221,6 +221,46 @@ class BinderService {
 		return $out;
 	}
 
+	/**
+	 * The tree to choose a place from (1.3.6.15, Jo: the bank that had made itself a tab was not to be found in the properties): with the tabs that made
+	 * themselves from a name. Filed into one, a paper gets that name by hand (BinderOrder::byTab()). Not offered: years, months, folders – the paper's
+	 * own date and folder say them – and what holds only files of the locked private area. From what is counted already: a chooser does not wait ($wait: filing by a name does, else a second tab of that name would be made).
+	 */
+	public function pickTree(string $uid, bool $wait = false): array {
+		$tree = $this->tree($uid);
+		$p = $wait ? $this->placed($uid) : ($this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid)));
+		$virt = $p['virt'] ?? [];
+		if ($virt === []) {
+			return $tree;
+		}
+		$hide = $this->privateIds($uid);
+		$kids = [];
+		foreach ($virt as $v) {
+			if ((self::named($v) !== [] || !empty($v['none'])) && array_diff_key($p['sets'][$v['id']] ?? [], $hide) !== []) {
+				$kids[$v['parent']][] = $v;
+			}
+		}
+		$below = function (int $id) use (&$below, $kids): array {
+			$out = [];
+			$list = $kids[$id] ?? [];
+			usort($list, fn ($a, $b) => [$a['sort'], self::nameKey($a['name'])] <=> [$b['sort'], self::nameKey($b['name'])]);
+			foreach ($list as $v) {
+				$more = $below($v['id']);
+				if (empty($v['none']) || $more !== []) {   // "without …" only on the way to a name
+					$out[] = ['id' => $v['id'], 'parent' => $v['parent'], 'name' => $v['name'], 'depth' => $v['depth'], 'path' => implode(' › ', $v['path']), 'rules' => $v['rules'], 'auto' => true];
+					$out = array_merge($out, $more);
+				}
+			}
+			return $out;
+		};
+		$out = [];
+		foreach ($tree as $n) {
+			$out[] = $n;
+			$out = array_merge($out, $below($n['id']));
+		}
+		return $out;
+	}
+
 	/** What the editor needs: the tree, the document types to choose from, the deepest level. */
 	public function info(string $uid, bool $quick = false): array {
 		$types = $this->types();
@@ -3345,7 +3385,7 @@ class BinderService {
 	/** For the properties dialog: where the entry stands and the tree to choose from. */
 	public function forDoc(string $uid, int $id): array {
 		$path = $this->seen($uid, $id);
-		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->tree($uid), 'recent' => $this->recent($uid)];
+		return ['places' => $this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'nodes' => $this->pickTree($uid), 'recent' => $this->recent($uid)];
 	}
 
 	// ------------------------------------------------------------------ filing several at once (1.2.7.3)
@@ -3407,6 +3447,16 @@ class BinderService {
 			}
 		} else {
 			$this->own($uid, $binder);
+		}
+		// a tab that made itself, by its way: that one – no second one of the same name beside it (1.3.6.15)
+		$want = array_values(array_filter(array_map($low, preg_split('/\s*(?:›|>|\/)\s*/u', $tabPath) ?: []), fn ($x) => $x !== ''));
+		$real = $this->nodes($uid);
+		if ($want !== [] && !array_filter($real, fn ($n) => array_map($low, $n['path']) === array_merge([$low($real[$binder]['name'])], $want))) {
+			foreach ($this->pickTree($uid, true) as $n) {
+				if ($n['id'] < 0 && array_map($low, explode(' › ', $n['path'])) === array_merge([$low($real[$binder]['name'])], $want)) {
+					return $n['id'];
+				}
+			}
 		}
 		$at = $binder;
 		foreach (array_filter(array_map('trim', preg_split('/\s*(?:›|>|\/)\s*/u', $tabPath) ?: []), fn ($x) => $x !== '') as $part) {   // commits: a new tab, one or two
@@ -3473,8 +3523,12 @@ class BinderService {
 	}
 
 	private function placeManyInOne(string $uid, array $ids, int $node, bool $move, string $folderRule = '', bool $ask = true): array {
-		$this->own($uid, $node);
 		$ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+		foreach ($node < 0 ? $ids : [] as $id) {
+			$this->notPrivate($uid, $this->seen($uid, $id), $id);
+		}
+		$node = $this->byTab($uid, $ids, $node);
+		$this->own($uid, $node);
 		$paths = [];
 		foreach ($ids as $id) {
 			$paths[$id] = $this->seen($uid, $id);
@@ -3675,8 +3729,8 @@ class BinderService {
 		// an automatic tab (1.2.7.46) is filled by Fundus: by hand it stands for the binder it belongs to
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
-		$binder = $this->realOf($uid, $binder);
 		$from = $this->realOf($uid, $from);
+		$binder = $on ? $this->byTab($uid, [$id], $binder) : $this->realOf($uid, $binder);
 		$this->own($uid, $binder);
 		if ($from !== 0 && $from !== $binder) {
 			$this->own($uid, $from);

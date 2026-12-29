@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.15 — 2026-12-29
+**New**
+- "A level of your own …" in the rules of a binder, at "Sorted by": a name such as "Kind of insurance" and the words that each get a tab, for example liability, household, pension. A tap on a level shows its words, to add some or take them away. A word is found inside longer ones, too ("Haftpflicht" in "Haftpflichtversicherung").
+- Tabs that made themselves from a name – a bank, a doctor, a sender – can be chosen wherever a document is filed: in the properties, for several documents, when collecting and in the "File away" panel. The document is then put there by hand, no second tab of the same name is made.
+
+**Fixed**
+- The proposals for the filing did not show how a binder is sorted.
+
 ## 1.3.6.14 — 2026-12-29
 **New**
 - A filing binder sorts itself inside, for example Health › Recipient › Doctor › Year. When filing, tap the words in the document in the order you want: dates, number plates, account and customer numbers are recognised, a name is asked for once ("What is …?") – choose doctor, recipient, kind … or type a name of your own such as "Flight school". Below the path you see how the binder will be sorted.

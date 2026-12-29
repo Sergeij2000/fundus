@@ -347,6 +347,7 @@ trait BinderAlike {
 	}
 
 	private function fileAlikeInOne(string $uid, int $id, int $node, array $opt): array {
+		$tab = $node;
 		$node = $this->realOf($uid, $node);
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
@@ -437,12 +438,16 @@ trait BinderAlike {
 			$undo['marks'][$f] = $ms;
 		}
 		$rules = [];
+		if ($tab < 0) {   // into a tab that made itself: the paper gets its names
+			$undo['slots'] = $this->slotStore($uid);
+			$this->byTab($uid, array_merge([$id], $in), $tab);
+		}
 		if (is_array($opt['levels'] ?? null)) {   // the order inside, tapped in the panel (BinderOrder)
 			$was = $this->slotStore($uid);
 			[$levels, $slots] = $this->resolve($uid, $id, $opt['levels'], $was);
 			$slots = $this->pinned($uid, $id, $opt['levels'], $levels, $slots);
 			if ($slots !== $was) {
-				$undo['slots'] = $was;
+				$undo['slots'] ??= $was;
 				$this->keepSlots($uid, $slots);
 			}
 			if ($levels !== $nodes[$node]['rules']['auto']) {
@@ -497,7 +502,7 @@ trait BinderAlike {
 		$this->keepUndo($uid, $undo);
 		$hits = array_diff_key($hits, $out);
 		$years = Alike::yearMark($marks) !== null && !$vague && $other === null ? $this->yearsOf($marks, array_merge([$id], array_keys($hits))) : null;
-		$res = ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'path' => implode(' › ', $nodes[$node]['path']), 'marks' => $this->said($marks), 'vague' => $vague,
+		$res = ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'tab' => $tab < 0 ? $tab : null, 'path' => implode(' › ', $nodes[$node]['path']), 'marks' => $this->said($marks), 'vague' => $vague,
 			'n' => count($hits), 'docs' => $this->rowsFor(array_slice(array_keys($hits), 0, 300), $years ?? []), 'years' => $years === null ? null : self::perYear($years), 'year' => ($years[$id] ?? 0) ?: null, 'else' => count(array_diff_key($stay, $out)),
 			'near' => $other === null && !$vague ? $this->near($uid, $id, $node, $marks, $pattern['clip'], $nodes, $way, $from, $hits + $stay + $out + array_flip($in)) : []];
 		if ($other !== null) {

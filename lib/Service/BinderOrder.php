@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  * RULES
  *  1. A binder's rules say what comes in, its order ('auto' in the rules, a list of levels) how it is sorted inside. Tabs made from it are the
  *     automatic tabs of before, with the same stable numbers; year, month, folder and sender work as they did.
- *  2. A placeholder comes into being by tapping a word in a document. Fundus asks only when it cannot tell by itself ("What is …?"). There is
+ *  2. A placeholder comes into being by tapping a word in a document, or in the rules ("A level of your own …", addLevel()) with the words that get a tab. Fundus asks only when it cannot tell by itself ("What is …?"). There is
  *     no list of placeholders to look after: names are put right where they are seen, at the tab (renameTab()).
  *  3. Names tapped are kept per user in one setting (SLOTS): own – id => name, how, label; vals – id => names with the words they were tapped as;
  *     names – id => key => name given at the tab, two with the same name are one tab; docs – id => paper => name, for papers that do not say it
@@ -91,11 +91,52 @@ trait BinderOrder {
 		return $n !== '' ? $this->l->t($n) : (string)($this->slotStore($uid)['own'][$k]['name'] ?? '');
 	}
 
-	/** All levels there are, for the editor and the names in the browser. @return list<array{id:string,name:string}> */
+	/** All levels there are, for the editor and the names in the browser; names: the words each of which gets a tab. @return list<array{id:string,name:string,own?:bool,names?:list<string>}> */
 	public function levels(string $uid): array {
 		$own = array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k), 'own' => true], array_map('strval', array_keys($this->slotStore($uid)['own'])));
 		usort($own, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
-		return array_merge(array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k)], Slots::BUILTIN), $own);
+		$s = $this->slotStore($uid);
+		return array_map(fn ($l) => $l + ($this->takesNames($s, $l['id']) ? ['names' => array_slice(array_column($s['vals'][$l['id']] ?? [], 'n'), 0, 200)] : []),
+			array_merge(array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k)], Slots::BUILTIN), $own));
+	}
+
+	/** Is this a level with names (a doctor), not one read by its shape (a number, a year)? */
+	private function takesNames(array $s, string $k): bool {
+		return Slots::own($k) ? isset($s['own'][$k]) && ($s['own'][$k]['how'] ?? 'words') === 'words' : in_array($k, ['person', 'bank', 'doctor', 'kind', 'sender'], true);
+	}
+
+	/**
+	 * A level of one's own made in the rules (1.3.6.15, Jo: "one must be able to add own levels there, too", at insurance and pensions). $words: each gets
+	 * a tab ("Liability", "Household"); none: they are tapped in documents later. Called like one there is: that one, with the words added.
+	 */
+	public function addLevel(string $uid, string $name, array $words): array {
+		[$levels, $s] = $this->resolve($uid, 0, [['name' => $name]], $this->slotStore($uid));
+		if ($levels === []) {
+			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
+		}
+		$this->keepSlots($uid, $s);
+		return ['id' => $levels[0]] + ($this->takesNames($s, $levels[0]) ? $this->levelNames($uid, $levels[0], $words, []) : ['levels' => $this->levels($uid)]);
+	}
+
+	/** Names of a level added or taken away in the rules; what is known of single papers and at the tabs goes with a name taken away. */
+	public function levelNames(string $uid, string $k, array $add, array $away): array {
+		$s = $this->slotStore($uid);
+		if (!$this->takesNames($s, $k)) {
+			throw new \InvalidArgumentException('level');
+		}
+		$gone = array_map(fn ($x) => Alike::norm(is_scalar($x) ? (string)$x : ''), array_slice($away, 0, 200));
+		$s['vals'][$k] = array_values(array_filter($s['vals'][$k] ?? [], fn ($v) => !in_array(Alike::norm($v['n']), $gone, true)));
+		$s['docs'][$k] = array_filter($s['docs'][$k] ?? [], fn ($n) => !in_array(Alike::norm((string)(is_array($n) ? $n[1] : $n)), $gone, true));
+		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array(' ' . $x . ' ', $gone, true), ARRAY_FILTER_USE_KEY);
+		foreach (array_slice($add, 0, 100) as $x) {
+			$x = is_scalar($x) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$x) ?? ''), 0, 120, 'UTF-8') : '';
+			$known = array_merge([], ...array_map(fn ($v) => array_map(fn ($w) => Slots::core((string)$w), $v['w']), $s['vals'][$k]));
+			if (trim(Alike::norm($x)) !== '' && !in_array(Slots::core($x), $known, true)) {
+				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
+			}
+		}
+		$this->keepSlots($uid, $s);
+		return ['levels' => $this->levels($uid)];
 	}
 
 	/** Rule 5. */
@@ -161,7 +202,7 @@ trait BinderOrder {
 				}
 				foreach ($defs as $k => $def) {
 					$said = $s['docs'][$k][$f] ?? null;
-					$v = $said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc);
+					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc));
 					if ($v !== null && $v[0] !== '') {
 						if ($k === 'account' && str_starts_with($v[1], '…')) {
 							$v[1] = $this->levelName($uid, $k) . ' ' . $v[1];
@@ -172,6 +213,37 @@ trait BinderOrder {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Papers put by hand into a tab that made itself ("Insurance › Sample Bank"): every name on the way is kept for them by their number, with the tab's
+	 * own key – an account or a sender has no word of its own to keep. Those that lie there already are left alone. @return array the store, changed
+	 */
+	private function withTab(string $uid, array $ids, int $tab, array $s): array {
+		if ($tab >= 0) {
+			return $s;
+		}
+		$p = $this->placed($uid);
+		$ids = array_values(array_filter($ids, fn ($f) => !isset($p['sets'][$tab][$f])));
+		for ($v = $p['virt'][$tab] ?? null, $g = 0; $v !== null && $g < 9; $v = $p['virt'][$v['parent']] ?? null, $g++) {
+			if (!in_array($v['auto'], Slots::PLAIN, true) && empty($v['none'])) {
+				foreach ($ids as $f) {
+					$s['docs'][$v['auto']][$f] = [(string)$v['key'], $v['name']];
+				}
+			}
+		}
+		return $s;
+	}
+
+	/** withTab(), kept. @return int the binder or tab of the reader's own that the tab hangs on */
+	private function byTab(string $uid, array $ids, int $tab): int {
+		$node = $this->realOf($uid, $tab);
+		$was = $this->slotStore($uid);
+		$s = $this->withTab($uid, $ids, $tab, $was);
+		if ($s !== $was) {
+			$this->keepSlots($uid, $s);
+		}
+		return $node;
 	}
 
 	/** The name given at the tab, also over several steps ("A" called "B", "B" later "C"). */
@@ -421,12 +493,16 @@ trait BinderOrder {
 
 	/** The order at a place, with what it says for this paper, and the names to choose from – for the chips of the panel. */
 	public function orderFor(string $uid, int $id, int $node): array {
+		$tab = $node;
 		$node = $this->realOf($uid, $node);
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
+		$was = $this->slotStore($uid);
+		$this->slotsHeld[$uid] = $this->withTab($uid, [$id], $tab, $was);   // gone into such a tab: as if it lay there
 		$levels = $this->own($uid, $node)['rules']['auto'];
 		$u = $this->universe($uid, [$id], [$id => $path]);
 		$have = isset($u[$id]) ? $this->slotValues($uid, $levels, [$id], $u) : [];
+		$this->slotsHeld[$uid] = $was;
 		$ym = isset($u[$id]) ? ($this->docDates($u, [$id])[$id] ?? '') : '';
 		if (isset($have['dated'][$id]) && self::nameDate($path) === null) {
 			$ym = $have['dated'][$id];
@@ -453,12 +529,13 @@ trait BinderOrder {
 	 * @return array{rows:list<array{name:string,n:int,depth:int,none:bool}>,more:int,total:int,way:list<string>,part:bool}
 	 */
 	public function sorted(string $uid, int $node, array $in, int $id = 0): array {
+		$tab = $node;
 		$node = $this->realOf($uid, $node);
 		$n = $this->own($uid, $node);
 		if ($id > 0) {
 			$this->notPrivate($uid, $this->seen($uid, $id), $id);
 		}
-		[$levels, $s] = $this->resolve($uid, $id, $in, $this->slotStore($uid));
+		[$levels, $s] = $this->resolve($uid, $id, $in, $this->withTab($uid, $id > 0 ? [$id] : [], $tab, $this->slotStore($uid)));
 		$s = $this->pinned($uid, $id, $in, $levels, $s);
 		// only what is counted already: a preview does not wait. Without a memory cache nothing is ever kept, and every view counts anyway
 		$p = $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
@@ -525,14 +602,15 @@ trait BinderOrder {
 		if ($token !== '') {
 			$this->undoAlike($uid, $token, false);
 		}
+		$tab = $node;
 		$node = $this->realOf($uid, $node);
 		$n = $this->own($uid, $node);
 		if ($id > 0) {
 			$this->notPrivate($uid, $this->seen($uid, $id), $id);
 		}
-		return OneCommit::run($this->db, function () use ($uid, $id, $node, $n, $in): array {
+		return OneCommit::run($this->db, function () use ($uid, $id, $node, $n, $in, $tab): array {
 			$was = $this->slotStore($uid);
-			[$levels, $s] = $this->resolve($uid, $id, $in, $was);
+			[$levels, $s] = $this->resolve($uid, $id, $in, $this->withTab($uid, $id > 0 ? [$id] : [], $tab, $was));
 			$s = $this->pinned($uid, $id, $in, $levels, $s);
 			if ($s !== $was) {
 				$this->keepSlots($uid, $s);

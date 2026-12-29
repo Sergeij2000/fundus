@@ -394,6 +394,7 @@
 		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
 		const infoOpen = new Set();   // the ⓘ explanations shown (1.2.7.65)
 		const moreOf = new Set();     // "More" unfolded (1.3.6.14)
+		const orderOf = {};           // node id → which level of its order stands open (js/ask 05-order.js, keep)
 		const sortedOf = {};          // node id → how it is sorted inside, as the server answered
 		let multiOpen = '';           // the list of exceptions open ("id:except")
 		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
@@ -743,7 +744,26 @@
 			const pathBox = el('div');
 			const seen = el('div', 'fundus-bd-sorted');
 			window.FundusOrder.path(pathBox, {
-				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => ({ k, name: names.get(k) })), all: info.levels || [],
+				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => ({ k, name: names.get(k), names: info.levels.find((x) => x.id === k).names })), all: info.levels || [],
+				keep: orderOf[n.id] = orderOf[n.id] || {},
+				own: o.levelAdd ? async (name, words) => {
+					const a = await o.levelAdd(name, words);
+					info.levels = a.levels;
+					return { k: a.id, name: a.levels.find((x) => x.id === a.id).name };
+				} : null,
+				names: o.levelNames ? async (l, add, away) => {
+					try {
+						info.levels = (await o.levelNames(l.k, add, away)).levels;
+						redraw();
+						if (o.reload) {   // other names, other tabs
+							setInfo(await o.reload());
+							redraw();
+							afterPending();
+						}
+					} catch (e) {
+						msg.textContent = e.message;
+					}
+				} : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
 					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });
@@ -759,9 +779,9 @@
 				} : null,
 			});
 			abox.append(pathBox, seen);
-			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it. New ones, such as doctor or flight school, come into being when you file: tap the word in the document.')), 'fundus-bd-by');
+			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it or to see its words. New ones, such as doctor or flight school, you make here with “A level of your own …” or when you file: tap the word in the document.')), 'fundus-bd-by');
 			if (o.sorted && (r.auto || []).length) {
-				const key2 = n.id + ':' + JSON.stringify(r.auto) + ':' + n.count;
+				const key2 = n.id + ':' + JSON.stringify((r.auto || []).map((k) => [k, (info.levels.find((x) => x.id === k) || {}).names])) + ':' + n.count;
 				const had = sortedOf[n.id];
 				if (had && had.key === key2) {
 					if (had.res) {

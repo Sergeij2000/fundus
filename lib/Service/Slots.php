@@ -59,6 +59,17 @@ final class Slots {
 	}
 
 	/**
+	 * "Haftpflicht" in "Haftpflichtversicherung" and "Privathaftpflicht" (1.3.6.15): German joins words. One word of five letters or more; at the end of
+	 * a longer one only behind four letters – "Rechnung" is not meant by "Abrechnung".
+	 */
+	private static function partOf(string $norm, string $w): ?int {
+		if (mb_strlen($w, 'UTF-8') < 5 || preg_match('/^\p{L}+$/u', $w) !== 1 || !str_contains($norm, $w)) {
+			return null;
+		}
+		return preg_match('/ (?:\p{L}{4,})?' . preg_quote($w, '/') . '/u', $norm, $m, PREG_OFFSET_CAPTURE) === 1 ? $m[0][1] : null;
+	}
+
+	/**
 	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
 	 * A tapped name counts first in the sender, then in the title (the reader's own words), then the one that stands first in the text: a letter
 	 * names its recipient before anybody else. A person is not looked for in the sender.
@@ -67,11 +78,15 @@ final class Slots {
 	 */
 	public static function valueOf(array $slot, array $doc): ?array {
 		[$top, $text, $raw, $sender, $type, $from] = $doc;
-		foreach ($slot['id'] === 'person' ? [$top, $text] : [$from, $top, $text] as $where) {
+		$look = array_map(fn ($w) => [$w, false], $slot['id'] === 'person' ? [$top, $text] : [$from, $top, $text]);
+		if (self::own($slot['id']) || $slot['id'] === 'kind') {
+			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
+		}
+		foreach ($look as [$where, $part]) {
 			$best = null;
 			foreach ($slot['vals'] as $v) {
 				foreach ($v['c'] as $c) {
-					$p = self::pos($where, $c);
+					$p = $part ? self::partOf($where, $c) : self::pos($where, $c);
 					if ($p !== null && ($best === null || $p < $best[0] || ($p === $best[0] && strlen($c) > $best[1]))) {
 						$best = [$p, strlen($c), $v['n']];
 					}

@@ -1111,6 +1111,14 @@
 			return rows;
 		};
 		let ownEdits = 0;      // changes of the own binders on this page
+		// levels of the order (js/ask 05-order.js): one's own are the user's, in the filing and in a proposal alike
+		const levelOp = (o) => call('POST', '/alike', o).then((r) => {
+			info.levels = r.levels;
+			return r;
+		});
+		const levelName = (k, name) => levelOp({ op: 'level', a: k, b: name });
+		const levelAdd = (name, words) => levelOp({ op: 'newlevel', a: name, words });
+		const levelNames = (k, words, away) => levelOp({ op: 'names', a: k, words, away });
 		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
@@ -1122,7 +1130,7 @@
 			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
 			// the order inside a binder and the one field "Comes in" (1.3.6.14)
 			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
-			levelName: (k, name) => call('POST', '/alike', { op: 'level', a: k, b: name }),
+			levelName, levelAdd, levelNames,
 			known: (words) => call('POST', '/alike', { op: 'known', words }).then((r) => r.senders || []),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
@@ -1343,7 +1351,7 @@
 				nodes: shown().map(([n, depth]) => ({ id: nid(n.key), key: n.key, parent: n.parent ? nid(n.parent) : 0, name: n.name, depth,
 					path: pathOf(n.key).join(' › '), rules: Object.assign({}, n.rules, { except: (n.rules.except || []).map(nid) }),
 					count: d.counts[n.key] || 0, star: n.star, fixed: n.exists })),
-				types: info.types, max: info.max || 5,
+				types: info.types, levels: info.levels || [], max: info.max || 5,
 			});
 			const send = () => d.nodes.map((n) => ({ key: n.key, parent: n.parent, name: n.name, rules: n.rules }));
 			let evalNo = 0;
@@ -1827,6 +1835,7 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
+				levelName, levelAdd, levelNames,
 				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),
 				doneText: '',

@@ -139,7 +139,7 @@ The template **Private person** has seven binders, as on a shelf: 1 Finance & ba
 Create a binder of your own with **New filing binder**. Under **Rules** there are two rows:
 
 - **Comes in:** type a word, a sender or a folder; Fundus finds out which it is. If the entry says the wrong thing, tap it: **Word** becomes **Sender** and back.
-- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Levels of your own come into being [when you file](#fh-place-order).
+- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being [when you file](#fh-place-order).
 
 ![The rules of a filing binder](binder-rules 70%)
 
