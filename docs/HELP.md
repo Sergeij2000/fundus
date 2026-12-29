@@ -507,6 +507,12 @@ You can mark before filing with **Mark words or the year …** and afterwards wi
 
 **A document is in the wrong year?** Open it and tap **File away …** in the share menu. Fundus begins where it lies. Mark the right year and tap **Apply**. You need not mark anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
 
+**Out of a search:** what you searched for is marked already when you file. The × takes it away. A joined search becomes the rule as a whole:
+
+`"Sample Bank" AND "Anna Example" AND ("statement" OR "securities statement")`
+
+File one of its results, and both kinds of statements go to the same place, future ones too. You can write the same text in the personal settings, at the binder under **Rules** in the row **Words**. A minus in front means “without”.
+
 > Fundus compares the text of a document, about the first two pages. A scan therefore needs [text recognition](#fh-ocr). Photos and videos are filed one by one.
 
 <a id="fh-place-stacks"></a>

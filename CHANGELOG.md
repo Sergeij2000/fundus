@@ -3,6 +3,19 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.9 — 2026-12-29
+**New**
+- Join words into a rule: `"Sample Bank" AND "Anna Example" AND ("statement" OR "securities statement")`. In the rules of a binder under Words, or simply by filing a result of such a search.
+- When you file out of a search, the words searched for are marked already.
+- “File away …” is the last entry in the share menu.
+
+**Fixed**
+- After filing, undo or emptying, the list shows the new place at once; a document filed out of the inbox or a binder leaves that list at once.
+- A document put into the binder above its tab lies there, even if the tab has a rule for it.
+- “ß” and “ss” in rule words mean the same.
+- The first document with a rule word that no document had before is filed at once. A document read in while the app is open is no longer missed.
+- On servers without a memory cache the cards show their place in the filing.
+
 ## 1.3.6.8 — 2026-12-28
 **New**
 - Undo what was filed: hold a binder or tab in the filing (on a computer: right-click) to empty, delete or rename it. Its documents go back into the inbox. Undo brings everything back, deleted binders too.

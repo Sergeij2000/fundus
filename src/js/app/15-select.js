@@ -430,10 +430,9 @@
 					placeOpen([nx], '', up);
 				} : null;
 			},
-			done: () => {
-				st.sig = '';
-				search(false, true);
-			},
+			query: f.q,
+			words: f.q === '' ? [] : [...f.q.matchAll(/"([^"]+)"/g)].map((m) => m[1]).concat(st.words || []),
+			changed: filingAnew,
 		});
 	}
 	function placeStacks() {

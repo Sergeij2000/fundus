@@ -458,6 +458,9 @@
 		if (!append && st.abl && data.filingPending) {
 			st.abl.pending();   // the filing still being worked out: this list again in a moment (1.3.5.5)
 		}
+		if (!append) {
+			placesLater(!!data.placesPending);
+		}
 		if (!append && st.abl) {
 			await st.abl.ready();   // a binder's tabs and its documents together (1.3.2.3)
 		}
@@ -537,6 +540,28 @@
 		}
 		tm.shown = performance.now();
 		st.timing = tm;
+	}
+
+	/**
+	 * The cards came without their places, because the filing changed and is to be counted (1.3.6.9): the count is asked for and the list again until
+	 * they are there. Until then nobody asked in an ordinary search – the cards stayed without, or with the old ones, until the next look.
+	 */
+	let placesT = 0;
+	let placesN = 0;
+	function placesLater(wait) {
+		clearTimeout(placesT);
+		if (!wait || !abl()) {
+			placesN = 0;
+			return;
+		}
+		if (placesN > 20) {
+			return;   // the server does not get through: the next look asks again
+		}
+		placesT = setTimeout(async () => {
+			placesN++;
+			await abl().count();
+			search(false, true);
+		}, Math.min(15000, 300 + placesN * 1500));
 	}
 
 	/** The last search's times, for the hit count (tap): where a slow answer lost its time. */
@@ -743,6 +768,9 @@
 		st.more = !!data.more;
 		st.override = data.override || null;   // the search field in place of the filter (1.1.1.99)
 		st.marks = data.marks || data.words || [];
+		if (!append) {
+			st.words = data.words || [];   // what was searched for: marked from the start when filing (js/props 03-place.js, rule 6)
+		}
 		/*
 		 * Rows already shown for the same entry stay as they are (1.0.4.64): on every start the list of
 		 * last time shows at once, then the fresh answer came and every row was made anew – all the

@@ -593,6 +593,8 @@
 				const own = way.filter((x) => typeof x.id === 'number' && x.id > 0);
 				return { id: own.length ? own[own.length - 1].id : 0 };
 			},
+			/** The filing counted anew where it has to be (the server works it out for this question). */
+			count: () => look(true),
 			/** One step up: what one stood in is gone. */
 			up() {
 				if (way !== null && way.length) {

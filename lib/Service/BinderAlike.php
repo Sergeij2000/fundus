@@ -36,7 +36,11 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
  *     that name, else one made by itself. No year found there: the paper stays in the binder itself, nothing is guessed from the file's date.
  *     Only papers of the lesson go into such tabs; the others in the binder stay as they are. Filed into a tab called "2024", a paper with
  *     that year on it teaches the same for the binder above.
- * 12. Templates carry no lessons (BinderTemplate): they hold what stands on somebody's papers.
+ * 12. The words the paper was searched and found with (1.3.6.9, Jo) are marked from the start – 'also': beside the guess, never in place of it, and
+ *     anywhere on the paper. The reader sees them and can take them away.
+ * 13. The paper itself lies at the place it was put to and at no other, whatever rules or lessons say: a tab below with a rule for it kept it when it
+ *     was put into the binder above (1.3.6.9). Only a tab for its year may hold it (rule 11).
+ * 14. Templates carry no lessons (BinderTemplate): they hold what stands on somebody's papers.
  * Tests: server/alike.php, server/binder_alike.php, ui/place.js, ui/nc_place.js
  */
 trait BinderAlike {
@@ -91,6 +95,8 @@ trait BinderAlike {
 		foreach (Alike::must($p['m']) as [$k, $v]) {
 			if ($k === 'doc') {
 				$cut(array_intersect_key($u, [(int)$v => 1]));
+			} elseif ($k === 'find') {
+				$cut($this->wordSet($v, $set === null ? $u : array_intersect_key($u, $set)));
 			} elseif ($k === 'type') {
 				$cut(array_filter($u, fn ($d) => $d['doctype'] === $v));
 			} elseif ($k === 'sender') {
@@ -206,6 +212,8 @@ trait BinderAlike {
 			}
 			if ($k === 'doc') {
 				$cut([(int)$v => true]);
+			} elseif ($k === 'find') {
+				$cut(self::unpackPart($this->packWord($v), 0, PHP_INT_MAX - 1));
 			} elseif ($k === 'type') {
 				$cut($this->store->ofTypes([$v]));
 			} elseif (($want = DocTypes::sameName($v)) !== '') {
@@ -319,7 +327,7 @@ trait BinderAlike {
 	/** Is this enough to go by? One word or a bare type would sweep up half the stock. */
 	private static function tells(array $marks): bool {
 		$marks = Alike::must($marks);
-		if (count($marks) >= 2 || ($marks[0][0] ?? '') === 'doc') {
+		if (count($marks) >= 2 || in_array($marks[0][0] ?? '', ['doc', 'find'], true)) {
 			return true;
 		}
 		return count($marks) === 1 && $marks[0][0] === 'text' && (count(Alike::handles($marks[0][1])) >= 2 || preg_match('/\d/', $marks[0][1]) === 1);
@@ -372,7 +380,7 @@ trait BinderAlike {
 			}
 		}
 		$marks = $d === null || $d['image'] ? [] : ($given !== [] ? $given : $this->guessMarks($uid, $id, $d, $nodes[$node]['path']));
-		$marks = $d === null || $d['image'] ? [] : Alike::setPlaces(Alike::cleanMarks(array_merge($plus, $marks)), $text);   // plus: marked in the document before it was filed
+		$marks = $d === null || $d['image'] ? [] : Alike::setPlaces(Alike::cleanMarks(array_merge(Alike::cleanMarks($opt['also'] ?? null), $plus, $marks)), $text);   // plus: marked in the document before it was filed; also: rule 12
 		$pattern = ['m' => $marks, 'clip' => !empty($d['clip'])];
 
 		// rule 6: it lies under a lesson of another binder
@@ -461,6 +469,18 @@ trait BinderAlike {
 			$this->set($uid, $n, null, $r);
 		}
 		unset($this->setsOf[$uid]);
+		// rule 13: it lies where the reader put it and nowhere else
+		$now = $this->nodes($uid);
+		$own = $this->ownYears($now, $node);
+		foreach ($this->placesOf($uid, array_merge([$id], $in)) as $f => $list) {
+			foreach ($list as $pl) {
+				$at = $this->realOf($uid, $pl['id']);
+				if ($at !== $node && isset($now[$at]) && !in_array($at, $own, true)) {
+					$this->clearMarks($uid, [$at], [$f]);
+					$this->mark($uid, $f, $at, -1);
+				}
+			}
+		}
 		$this->touchRecent($uid, $node);
 		$this->keepUndo($uid, $undo);
 		$hits = array_diff_key($hits, $out);
@@ -760,18 +780,47 @@ trait BinderAlike {
 		return ['lines' => Alike::lines($text), 'doc' => $this->rowsFor([$id])[0] ?? null];
 	}
 
+	/** A search with AND, OR or brackets, when it holds for this paper: then the whole of it is what the others must have (BinderJoined). '' else. */
+	public function joinedFor(string $uid, int $id, string $q): string {
+		$path = $this->seen($uid, $id);
+		$this->notPrivate($uid, $path, $id);
+		$w = self::isJoined($q) ? self::joinedOf($q) : '';
+		return $w !== '' && mb_strlen($w, 'UTF-8') <= 500 && self::isJoined($w) && isset($this->wordSet($w, $this->universe($uid, [$id], [$id => $path]))[$id]) ? $w : '';
+	}
+
+	/** Which of the words searched for stand on this paper, as they are written there ("steuerbesch" → "Steuerbescheinigung"), four at most. @return list<string> */
+	public function wordsOn(string $uid, int $id, array $words): array {
+		$this->notPrivate($uid, $this->seen($uid, $id), $id);
+		$raw = implode("\n", $this->raws([$id])[$id] ?? []);
+		$norm = $this->norms([$id])[$id] ?? '';
+		$out = [];
+		foreach (array_slice($words, 0, 12) as $w) {
+			$w = is_scalar($w) ? trim((string)$w) : '';
+			if (mb_strlen($w, 'UTF-8') < 3 || !preg_match('/(?<![\p{L}\p{N}])' . str_replace('\ ', '\s+', preg_quote($w, '/')) . '[\p{L}\p{N}]*/iu', $raw, $m)) {
+				continue;
+			}
+			$v = trim((string)preg_replace('/\s+/u', ' ', $m[0]));
+			if (Alike::has($norm, $v)) {
+				$out[Alike::norm($v)] ??= $v;
+			}
+		}
+		return array_slice(array_values($out), 0, 4);
+	}
+
 	/** How many papers these marks hold for, and whether this one is among them – while marking, nothing is changed. */
-	public function countAlike(string $uid, int $id, array $marks): array {
+	public function countAlike(string $uid, int $id, array $marks, array $also = []): array {
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
 		$marks = Alike::setPlaces(Alike::cleanMarks($marks), self::textOf($this->norms([$id])[$id] ?? '  '));
-		if ($marks === []) {
+		$also = Alike::cleanMarks($also);
+		if ($marks === [] && $also === []) {
 			return ['n' => 0, 'has' => false, 'enough' => false];
 		}
 		$d = $this->universe($uid, [$id], [$id => $path])[$id] ?? null;
-		if ($d !== null && Alike::must($marks) === []) {   // a year alone: as fileAlike() will do it
+		if ($d !== null && $marks !== [] && Alike::must($marks) === []) {   // a year alone: as fileAlike() will do it
 			$marks = Alike::setPlaces($this->complete($uid, $id, $d, $marks, []), self::textOf($this->norms([$id])[$id] ?? '  '));
 		}
+		$marks = Alike::cleanMarks(array_merge($also, $marks));
 		$p = ['m' => $marks, 'clip' => true];
 		$own = isset($this->alikeSet($p, $this->universe($uid, [$id], [$id => $path]))[$id]);
 		$enough = self::tells($marks);

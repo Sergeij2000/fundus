@@ -975,7 +975,7 @@ class SearchService {
 			'typeCounts' => $counting ? $typeCounts : null, 'hits' => $this->ocrMark($page), 'alpha' => $alpha, 'albumFavs' => $albumFavs, 'favRev' => $favRev,
 			'near' => $around ? $near : 0, 'partOf' => $partOf, 'cursor' => $cursor,
 			// anything after this part? A cut off list goes on past its end, but for the end of a part around an entry
-			'rest' => $rest] + ($filingOld ? ['filingPending' => true] : []);
+			'rest' => $rest] + ($filingOld ? ['filingPending' => true] : []) + ($this->placesWait ? ['placesPending' => true] : []);
 	}
 
 	/** The file ids of an album's songs (albumKeyOf), as the opened album lists them (1.1.1.36). */
@@ -1016,6 +1016,9 @@ class SearchService {
 	 * card's heading (1.2.6.45, Jo: a Wirtschaftsplan showed as "Microsoft Word - 00012345.docx"): a stored title
 	 * that says nothing is left out, the subject from the first page takes its place (titleFrom 'subject').
 	 */
+	/** The cards came without their places: the filing has to be counted first (1.3.6.9). */
+	private bool $placesWait = false;
+
 	private function dressDocs(array $page, string $uid = ''): array {
 		$docIds = array_column(array_filter($page, fn ($h) => !in_array($h['type'] ?? '', ['folder', 'album'], true)), 'fileId');
 		$cls = $this->store->classesOf($docIds);
@@ -1029,7 +1032,9 @@ class SearchService {
 						$paths[(int)$h['fileId']] = (string)$h['path'];
 					}
 				}
-				$places = \OCP\Server::get(BinderService::class)->placesOf($uid, $docIds, $paths, true);
+				$filing = \OCP\Server::get(BinderService::class);
+				$places = $filing->placesOf($uid, $docIds, $paths, true);
+				$this->placesWait = $filing->cardsWait();
 			} catch (\Throwable $e) {
 				$places = [];   // without them – the list still comes
 			}

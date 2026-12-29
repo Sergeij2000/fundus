@@ -895,10 +895,10 @@ class ApiController extends Controller {
 			$ids = is_array($ids) ? array_slice(array_map('intval', $ids), 0, 20000) : [];
 			$node = $b->target($uid, $binder, $binderName, $tab);
 			if ($from !== 0 && count($ids) === 1) {
-				$r = $b->place($uid, $ids[0], $node, true, $from);
+				$r = $b->step($uid, fn () => $b->place($uid, $ids[0], $node, true, $from), $ids);
 				return $r + ['n' => 1, 'node' => $node];
 			}
-			$r = $b->placeMany($uid, $ids, $node, $move, $future && $fd !== null ? $fd['folder'] : '');
+			$r = $b->step($uid, fn () => $b->placeMany($uid, $ids, $node, $move, $future && $fd !== null ? $fd['folder'] : ''), $ids);
 			if (count($ids) === 1) {
 				$r += $b->forDoc($uid, $ids[0]);
 			}
@@ -919,18 +919,21 @@ class ApiController extends Controller {
 		};
 		return $this->collectCall(function ($uid) use ($op, $id, $node, $other, $token, $a, $b, $whole, $list) {
 			$s = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-			return match ($op) {
-				'file' => $s->fileAlike($uid, $id, $node, ['token' => $token, 'marks' => $list('marks'), 'plus' => $list('plus'), 'in' => $list('in'), 'out' => $list('out'), 'made' => $list('made')]),
+			$do = fn () => match ($op) {
+				'file' => $s->fileAlike($uid, $id, $node, ['token' => $token, 'marks' => $list('marks'), 'plus' => $list('plus'), 'also' => $list('also'), 'in' => $list('in'), 'out' => $list('out'), 'made' => $list('made')]),
 				'differ' => $s->differ($uid, $id, $node, $other, $a, $b, $whole, $token, array_map('intval', $list('made'))),
 				'undo' => $s->undoAlike($uid, $token),
 				'empty', 'delete' => $s->emptyNode($uid, $node, $op === 'delete', $whole),
 				'inbox' => $s->toInbox($uid, $list('ids')),
 				'read' => $s->readFor($uid, $id),
-				'count' => $s->countAlike($uid, $id, $list('marks')),
+				'count' => $s->countAlike($uid, $id, $list('marks'), $list('also')),
+				'words' => ['find' => $find = $s->joinedFor($uid, $id, $a), 'words' => $find !== '' ? [] : $s->wordsOn($uid, $id, $list('words'))],
 				'stacks' => $s->stacks($uid, $node),
 				'same' => ['made' => $s->sameTabs($uid, $node, $other), 'nodes' => $s->tree($uid)],
 				default => throw new \InvalidArgumentException('op'),
 			};
+			// what changes where papers lie is told to the lists (JUST FILED in BinderService)
+			return in_array($op, ['file', 'differ', 'undo', 'inbox'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do) : $do();
 		});
 	}
 

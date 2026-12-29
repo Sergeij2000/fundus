@@ -695,13 +695,13 @@
 			};
 			// the explanation of the whole, once, at the top
 			const top = el('div', 'fundus-bd-rhead');
-			const all1 = info1('all', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.'));
+			const all1 = info1('all', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.') + ' ' + t('Words can be joined: "Company" AND ("invoice" OR "contract"). Then all of it must be on the document.'));
 			top.append(el('span', 'fundus-bd-rtitle', t('Fundus files here what has one of these:')), all1[0]);
 			box.append(top, all1[1]);
 			const shell = el('div', 'fundus-bd-rgroup');
 			box.appendChild(shell);
 			const toShell = (r2) => shell.appendChild(r2);
-			toShell(row(t('Words'), chips('words', r.words, t('e.g. B-XY123'))));
+			toShell(row(t('Words'), chips('words', r.words, t('e.g. B-XY123 or: "Company" AND ("invoice" OR "contract")'))));
 			toShell(row(t('Senders'), chips('senders', r.senders, o.template ? t('Company or @domain.de – {own}: own') : t('Company or @domain.de'))));
 			toShell(row(t('Folders'), chips('folders', r.folders, t('e.g. /House/Craftsmen'), true)));
 			// only these document types

@@ -74,9 +74,6 @@
 				when: (h) => canPrint(h), go: () => print(st.h) },
 			{ id: 'clip', main: 'Convert into a clip', sub: 'MiniMark converts it, pictures included – the clip goes next to it',
 				when: (h) => !notFile(h) && !!o.convert && clipFrom(h), go: shareClip },
-			// filing the open document (1.3.6.7, js/props 03-place.js): here for want of room in the head, too; first by its use
-			{ id: 'place', main: 'File away …', sub: 'Into a filing binder – others like it go along',
-				when: (h) => !!o.place && !isAtt(h) && !webOnly(h) && !h.help && h.fileId > 0 && h.type !== 'folder', go: () => { const h = st.h; close(); o.place(h); } },
 			// an open mail as a clip: the collect dialog. In 1.3.5.17 a button in the viewer head; Jo (1.3.5.19): it takes too much
 			// room there, the subject beside it was cut off on the phone – so it is an entry here, do not bring the button back
 			{ id: 'mailclip', main: 'Collect mail', sub: 'As a document, with its attachments – the mail stays in your mailbox',
@@ -93,6 +90,9 @@
 					{ id: 'public', main: 'Public', title: 'Opens without signing in · read only · for the days you choose', go: () => (st.url ? sharePublic(0) : pickDays()) },
 					{ id: 'link', main: 'Internal', title: 'Opens only with a Nextcloud sign-in', go: () => shareInternal() },
 				] },
+			// filing the open document (1.3.6.7, js/props 03-place.js): here for want of room in the head, too; the last of the list (1.3.6.9, Jo)
+			{ id: 'place', main: 'File away …', sub: 'Into a filing binder – others like it go along',
+				when: (h) => !!o.place && !isAtt(h) && !webOnly(h) && !h.help && h.fileId > 0 && h.type !== 'folder', go: () => { const h = st.h; close(); o.place(h); } },
 		];
 
 		// the members of "The file" (not iOS) and their choice's label, in this order

@@ -507,6 +507,12 @@ Markieren kannst du vor dem Ablegen mit **Wörter oder Jahr markieren …** und 
 
 **Ein Dokument steht im falschen Jahr?** Öffne es und tippe im Teilen-Menü auf **Ablegen …**. Fundus beginnt dort, wo es liegt. Markiere die richtige Jahreszahl und tippe auf **Anwenden**. Mehr musst du nicht markieren: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
 
+**Aus einer Suche heraus:** Was du gesucht hast, ist beim Ablegen schon markiert. Das × nimmt es weg. Eine verknüpfte Suche wird als Ganzes zur Regel:
+
+`"Musterbank" UND "Anna Beispiel" UND ("Kontoauszug" ODER "Depotauszug")`
+
+Legst du ein Ergebnis davon ab, kommen Kontoauszüge und Depotauszüge an denselben Platz, auch künftige. Denselben Text kannst du in den persönlichen Einstellungen beim Ablageordner unter **Regeln** in die Zeile **Wörter** schreiben. Ein Minus davor heißt „ohne“.
+
 > Fundus vergleicht den Text eines Dokuments, etwa die ersten zwei Seiten. Ein Scan braucht deshalb die [Texterkennung](#fh-ocr). Fotos und Videos werden einzeln abgelegt.
 
 <a id="fh-place-stacks"></a>

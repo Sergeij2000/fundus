@@ -1838,6 +1838,7 @@
  *
  *   FundusPlace.open(o)    the panel "File away": one way for all doors (share menu and right click in the viewer, the bar of a selection, stacks)
  *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in), o.places (where it stands: [{ path }]), o.mouse (words can be marked in the document),
+ *       o.words (searched for), o.query (the search as typed), o.changed() (something moved: the list is to be fetched anew),
  *       o.word (marked in the document), o.anchor() (what must stay in view), o.next() (the next document, or null), o.done(res), o.closed()
  *   FundusPlace.word(t)    a word marked in the document while the panel is open
  *   FundusPlace.stacks(o)  the inbox laid on stacks: o.tr, o.request, o.host(), o.node
@@ -1853,7 +1854,9 @@
  *     A year is what changes: a tap makes it blue, and the papers go into tabs by the year read there (1.3.6.7); once more: a mark like any other.
  *     Where a mark stands counts, too: its place goes to the server with it (words before it in the text).
  *  5. Two that look alike at two places: both side by side, one tap on what tells them apart.
- * Tests: ui/place.js, ui/nc_place.js
+ *  6. The words the paper was searched and found with are marked from the start (1.3.6.9, Jo); the × takes them away. A search joined with
+ *     AND, OR and brackets is taken over whole (lib/Service/BinderJoined.php).
+ * Tests: ui/place.js, ui/nc_place.js, ui/nc_refile.js
  */
 (function () {
 	'use strict';
@@ -2174,10 +2177,14 @@
 			}
 		};
 		const told = () => {
-			if (window.FundusFiling) {
+			if (o.changed) {
+				o.changed();   // the list, too – after every step, undo and the question included
+			} else if (window.FundusFiling) {
 				window.FundusFiling.changed();
 			}
 		};
+		const own = () => st.plus.filter((m) => !m.auto);   // marked by the reader; the others came with the search
+		const cut = (l) => l.map((m) => m.slice(0, 3));
 
 		// ---- the way there
 		function toNav() {
@@ -2209,7 +2216,7 @@
 			mk.appendChild(el('span', '', st.plus.length ? tr('Change the marks …') : tr('Mark words or the year …')));
 			by.appendChild(mk);
 			p.body.appendChild(by);
-			if (o.mouse && !st.plus.length) {
+			if (o.mouse && !own().length) {
 				p.body.appendChild(el('div', 'fx-place-note', tr('Or mark them right in the document with the mouse.')));
 			}
 			p.body.appendChild(nav.box);
@@ -2221,16 +2228,16 @@
 			if (go) {
 				go.disabled = !nav.at;
 				// where it lies already there is nothing to file, only what was marked to apply
-				const same = st.plus.length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path);
+				const same = own().length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path);
 				go.textContent = same ? tr('Apply') : tr('File here');
 				go.title = nav.at ? nav.path() : '';
 			}
 		}
 		/** Files, or files anew after a judgement: the step before is taken back by the server. */
 		const file = (c) => run(async () => {
-			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.byMark ? [] : st.plus };
-			if (st.byMark && !st.res && st.plus.length) {
-				data.marks = st.plus.map((m) => m.slice(0, 3));   // chosen in the marker: these, not a guess beside them
+			const data = { op: 'file', id: o.doc.id, node: st.res ? st.res.node : nav.at, in: st.ins, out: st.out, made: nav.made, plus: st.byMark ? [] : cut(own()), also: cut(st.plus.filter((m) => m.auto)) };
+			if (st.byMark && !st.res && own().length) {
+				data.marks = cut(own());   // chosen in the marker: these, not a guess beside them
 			}
 			if (c.marks || st.marks) {
 				data.marks = c.marks || st.marks;
@@ -2335,7 +2342,7 @@
 			p.root.classList.add('fx-place-tall');
 			p.h.textContent = tr('What must be on it');
 			p.body.textContent = p.foot.textContent = '';
-			const marks = st.res ? (st.res.marks || []).map((m) => ({ k: m.k, v: m.v, label: m.label, at: m.at })) : st.plus.map((m) => ({ k: m[0], v: m[1], at: m[2], label: m[3] }));
+			const marks = st.res ? (st.res.marks || []).map((m) => ({ k: m.k, v: m.v, label: m.label, at: m.at })) : st.plus.map((m) => ({ k: m[0], v: m[1], at: m[2], label: m[3], auto: m.auto }));
 			const chips = el('div', 'fx-place-by');
 			const count = el('div', 'fx-place-count');
 			count.setAttribute('aria-live', 'polite');
@@ -2388,7 +2395,7 @@
 			});
 			let timer = 0;
 			let ask = 0;
-			const list = () => marks.map(sent);
+			const list = (auto) => marks.filter((m) => auto === undefined || !!m.auto === auto).map(sent);
 			const paint = () => {
 				words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
 				spans.forEach(([a, b], m) => {
@@ -2414,7 +2421,7 @@
 				timer = setTimeout(async () => {
 					let c = null;
 					try {
-						c = marks.length ? await post({ op: 'count', id: o.doc.id, marks: list() }) : { n: 0, enough: false };
+						c = marks.length ? await post({ op: 'count', id: o.doc.id, marks: list(false), also: list(true) }) : { n: 0, enough: false };
 					} catch (e) {
 						c = null;
 					}
@@ -2501,7 +2508,7 @@
 			page.addEventListener('pointercancel', end);   // the finger scrolls: no mark
 			const ok = btn('fx-pd-yes ' + (o.yesClass || ''), tr('Apply'), () => {
 				if (!st.res) {
-					st.plus = marks.map((m) => [m.k, m.v, m.at, m.label].filter((x, i) => i < 2 || x !== undefined || m.label));
+					st.plus = marks.map((m) => Object.assign([m.k, m.v, m.at, m.label].filter((x, i) => i < 2 || x !== undefined || m.label), { auto: m.auto }));
 					st.byMark = marks.length > 0;
 					if (nav.at && marks.length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path)) {
 						file({});   // it has its place: corrected at once
@@ -2591,11 +2598,18 @@
 		toNav();
 		run(async () => {
 			// where it stands is asked anew: the entry of the list may be older than the filing (just read in, filed on another device)
-			const [now1] = await Promise.all([more.length ? null : o.request('GET', '/api/binders/doc?id=' + o.doc.id).catch(() => null), nav.load()]);
+			const [now1, , found] = await Promise.all([more.length ? null : o.request('GET', '/api/binders/doc?id=' + o.doc.id).catch(() => null), nav.load(),
+				(o.words || []).length || o.query ? post({ op: 'words', id: o.doc.id, a: o.query || '', words: o.words || [] }).catch(() => null) : null]);
 			if (now1 && now1.places) {
 				o.places = now1.places.filter((x) => x.path);
-				toNav();
 			}
+			if (found && found.find) {   // joined with AND and OR: the whole of it, and nothing guessed beside it
+				st.plus = [['find', found.find]].concat(st.plus);
+				st.byMark = true;
+			} else if (found) {   // rule 6
+				st.plus = found.words.filter((w) => !st.plus.some((m) => plain(m[1]) === plain(w))).map((w) => Object.assign(['text', w, -1], { auto: true })).concat(st.plus);
+			}
+			toNav();
 			const at = o.at || ((o.places || []).length ? nav.nodeOf(o.places[0].path) : 0);
 			if (at) {
 				nav.go(at);

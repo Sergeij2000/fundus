@@ -57,7 +57,7 @@ final class Alike {
 
 	/**
 	 * Marks as they came from the browser or the database: [kind, value, place]. kind: text, sender, type, doc (this one entry only, by its
-	 * number: when nothing on it tells its fellows) – or year (1.3.6.7): nothing that has to be
+	 * number: when nothing on it tells its fellows), find (words joined with AND and OR, BinderJoined) – or year (1.3.6.7): nothing that has to be
 	 * there, but where the year is read by which the papers go into tabs; then [.., word before it, word after it].
 	 * place: how many words stand before it in the text of the paper it was marked on; -1: it may stand anywhere; none: not looked up yet.
 	 * @return list<array>
@@ -67,11 +67,11 @@ final class Alike {
 		foreach (is_array($list) ? $list : [] as $m) {
 			$k = is_array($m) ? (string)($m[0] ?? '') : '';
 			$v = is_array($m) && is_scalar($m[1] ?? null) ? trim(preg_replace('/\s+/u', ' ', (string)$m[1]) ?? '') : '';
-			if (!in_array($k, ['text', 'sender', 'type', 'year', 'doc'], true) || $v === '' || ($k === 'text' && trim(self::norm($v)) === '')
+			if (!in_array($k, ['text', 'sender', 'type', 'year', 'doc', 'find'], true) || $v === '' || ($k === 'text' && trim(self::norm($v)) === '')
 				|| ($k === 'year' && !preg_match('/^(?:19|20)\d\d$/', $v)) || ($k === 'doc' && !ctype_digit($v))) {
 				continue;
 			}
-			$c = [$k, mb_substr($v, 0, 160, 'UTF-8')];
+			$c = [$k, mb_substr($v, 0, $k === 'find' ? 500 : 160, 'UTF-8')];
 			if (($k === 'text' || $k === 'year') && is_numeric($m[2] ?? null)) {
 				$c[2] = max(-1, min(100000, (int)$m[2]));
 				if ($k === 'year' && isset($m[3])) {

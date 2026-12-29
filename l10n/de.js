@@ -2053,6 +2053,8 @@ OC.L10N.register(
         "Change the marks …": "Markierungen ändern …",
         "Mark words or the year …": "Wörter oder Jahr markieren …",
         "Or mark them right in the document with the mouse.": "Oder markiere sie mit der Maus direkt im Dokument.",
-        "one document": "ein Dokument"
+        "one document": "ein Dokument",
+        "e.g. B-XY123 or: \"Company\" AND (\"invoice\" OR \"contract\")": "z. B. B-XY123 oder: \"Firma\" UND (\"Rechnung\" ODER \"Vertrag\")",
+        "Words can be joined: \"Company\" AND (\"invoice\" OR \"contract\"). Then all of it must be on the document.": "Wörter lassen sich verknüpfen: \"Firma\" UND (\"Rechnung\" ODER \"Vertrag\"). Dann muss alles zusammen auf dem Dokument stehen."
     },
 "nplurals=2; plural=(n != 1);");
