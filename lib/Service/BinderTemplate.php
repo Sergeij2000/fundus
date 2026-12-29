@@ -69,13 +69,19 @@ final class BinderTemplate {
 		$life = ['Lebensversicherung', 'Risikolebensversicherung', 'Kapitallebensversicherung', 'Private Rentenversicherung', 'Rückkaufswert'];
 		$cars = $old['vehicles'];
 		$cars['except'] = ['cover'];
+		// how the papers lie inside (1.3.6.14, BinderOrder): only levels Fundus fills by itself or with the first name tapped – one nobody has a
+		// value for does not show
+		$sorted = function (array $tab, string ...$levels): array {
+			$tab['rules']['auto'] = $levels;
+			return $tab;
+		};
 		return [
 			$t('money', '1 Finance & banking', [], [
-				$t('money.accounts', 'Accounts and cards', ['words' => ['Kontoauszug', 'Kontoauszüge', 'Alter Kontostand', 'Neuer Kontostand', 'Alter Saldo', 'Neuer Saldo', 'Rechnungsabschluss',
-					'Kreditkartenabrechnung', 'Kreditkartenumsätze', 'Umsatzübersicht', 'Girokonto', 'Tagesgeldkonto', 'Tagesgeld', 'Festgeldkonto', 'Festgeld', 'Sparkonto', 'Sparbuch']]),
+				$sorted($t('money.accounts', 'Accounts and cards', ['words' => ['Kontoauszug', 'Kontoauszüge', 'Alter Kontostand', 'Neuer Kontostand', 'Alter Saldo', 'Neuer Saldo', 'Rechnungsabschluss',
+					'Kreditkartenabrechnung', 'Kreditkartenumsätze', 'Umsatzübersicht', 'Girokonto', 'Tagesgeldkonto', 'Tagesgeld', 'Festgeldkonto', 'Festgeld', 'Sparkonto', 'Sparbuch']]), 'person', 'bank', 'account', 'year'),
 				$old['bank.loans'],
-				$t('money.securities', 'Securities', ['words' => ['Depotauszug', 'Jahresdepotauszug', 'Wertpapierabrechnung', 'Wertpapier', 'Wertpapierdepot', 'Dividende', 'Dividendengutschrift',
-					'Depot', 'Aktien', 'ETF', 'Investmentfonds', 'Fondsanteile', 'Sparplan']]),
+				$sorted($t('money.securities', 'Securities', ['words' => ['Depotauszug', 'Jahresdepotauszug', 'Wertpapierabrechnung', 'Wertpapier', 'Wertpapierdepot', 'Dividende', 'Dividendengutschrift',
+					'Depot', 'Aktien', 'ETF', 'Investmentfonds', 'Fondsanteile', 'Sparplan']]), 'person', 'bank', 'account', 'year'),
 				$t('money.building', 'Building savings', ['words' => ['Bausparvertrag', 'Bausparkasse', 'Bausparen', 'Bausparsumme', 'Bausparkonto', 'Bauspardarlehen', 'Bausparguthaben']]),
 			]),
 			$t('cover', '2 Insurance & pensions', ['words' => array_merge($old['insurance']['rules']['words'], $state, $riester, $company, $disability, $life)], [
@@ -95,24 +101,24 @@ final class BinderTemplate {
 						'Grundstückskaufvertrag', 'Wohnungskaufvertrag', 'Teilungserklärung', 'Grundsteuerbescheid', 'Grunderwerbsteuer']]),
 					$old['home.weg'],
 				]),
-				$old['home.utilities'],
-				$old['contracts.phone'],
+				$sorted($old['home.utilities'], 'sender', 'year'),
+				$sorted($old['contracts.phone'], 'sender', 'year'),
 				$t('living.broadcast', 'Broadcasting fee', ['words' => ['Rundfunkbeitrag', 'Rundfunkbeiträge', 'Rundfunkgebühren', 'Beitragsservice', 'GEZ']]),
-				$old['craft'],
+				$sorted($old['craft'], 'sender', 'year'),
 				$cars,
 				$old['travel'],
 				$old['contracts.subs'],
 			]),
 			$t('worktax', '4 Work & taxes', [], [
 				$old['work.contract'],
-				$old['work.pay'],
-				$t('worktax.certificate', 'Income tax certificates', ['words' => ['Lohnsteuerbescheinigung', 'Elektronische Lohnsteuerbescheinigung', 'Ausdruck der elektronischen Lohnsteuerbescheinigung']]),
+				$sorted($old['work.pay'], 'person', 'year'),
+				$sorted($t('worktax.certificate', 'Income tax certificates', ['words' => ['Lohnsteuerbescheinigung', 'Elektronische Lohnsteuerbescheinigung', 'Ausdruck der elektronischen Lohnsteuerbescheinigung']]), 'person', 'year'),
 				// not the number itself: it stands on every payslip
 				$t('worktax.social', 'Social security', ['words' => ['Sozialversicherungsausweis', 'Versicherungsnummernachweis', 'Meldung zur Sozialversicherung', 'Meldebescheinigung zur Sozialversicherung', 'DEÜV-Meldung']]),
 				$t('worktax.references', 'Job references', ['words' => ['Arbeitszeugnis', 'Zwischenzeugnis', 'Arbeitgeberzeugnis', 'Arbeitgeberbescheinigung', 'Arbeitsbescheinigung', 'Tätigkeitsnachweis']]),
-				$t('worktax.notices', 'Tax assessment notices', ['words' => $old['tax']['rules']['words'], 'types' => ['notice']]),
-				$t('worktax.receipts', 'Receipts for the tax return', ['words' => ['Zuwendungsbestätigung', 'Spendenbescheinigung', 'Spendenquittung', 'Steuerbescheinigung', 'Jahressteuerbescheinigung',
-					'Haushaltsnahe Dienstleistungen', 'Haushaltsnahe Dienstleistung', 'Handwerkerleistungen', 'Kinderbetreuungskosten', 'Bescheinigung für das Finanzamt', 'Vorlage beim Finanzamt']]),
+				$sorted($t('worktax.notices', 'Tax assessment notices', ['words' => $old['tax']['rules']['words'], 'types' => ['notice']]), 'person', 'year'),
+				$sorted($t('worktax.receipts', 'Receipts for the tax return', ['words' => ['Zuwendungsbestätigung', 'Spendenbescheinigung', 'Spendenquittung', 'Steuerbescheinigung', 'Jahressteuerbescheinigung',
+					'Haushaltsnahe Dienstleistungen', 'Haushaltsnahe Dienstleistung', 'Handwerkerleistungen', 'Kinderbetreuungskosten', 'Bescheinigung für das Finanzamt', 'Vorlage beim Finanzamt']]), 'person', 'year'),
 				$old['tax.returns'],
 				$old['tax.adviser'],
 			]),
@@ -121,11 +127,11 @@ final class BinderTemplate {
 				$old['offices.ids'],
 				$t('personal.school', 'School and training certificates', ['words' => ['Zeugnis', 'Schulzeugnis', 'Abiturzeugnis', 'Abschlusszeugnis', 'Jahreszeugnis', 'Halbjahreszeugnis', 'Prüfungszeugnis',
 					'Gesellenbrief', 'Meisterbrief', 'Diplomurkunde', 'Bachelorurkunde', 'Masterurkunde', 'Promotionsurkunde']], [], '', ['worktax.references']),
-				$t('personal.vaccination', 'Vaccinations', ['words' => ['Impfpass', 'Impfausweis', 'Impfbescheinigung', 'Impfnachweis', 'Impfzertifikat', 'Schutzimpfung', 'Schutzimpfungen', 'Impfung', 'Impfstoff']]),
-				$t('personal.findings', "Doctor's letters and findings", ['words' => $health, 'types' => ['medical', 'lab']]),
+				$sorted($t('personal.vaccination', 'Vaccinations', ['words' => ['Impfpass', 'Impfausweis', 'Impfbescheinigung', 'Impfnachweis', 'Impfzertifikat', 'Schutzimpfung', 'Schutzimpfungen', 'Impfung', 'Impfstoff']]), 'person'),
+				$sorted($t('personal.findings', "Doctor's letters and findings", ['words' => $health, 'types' => ['medical', 'lab']]), 'person', 'kind', 'doctor', 'year'),
 				// "Verordnung" and "Arzneimittel" were enough below "Health" only: alone the first one names any regulation
-				$t('personal.prescriptions', 'Prescriptions', ['words' => ['Kassenrezept', 'Privatrezept', 'E-Rezept', 'Pharmazentralnummer', 'Arzneimittelverordnung', 'Heilmittelverordnung', 'Hilfsmittelverordnung', 'Rezeptgebühr']]),
-				$t('personal.bills', "Doctor's invoices", ['words' => array_merge($health, ['Privatliquidation', 'Liquidation', 'GOÄ', 'GOZ']), 'types' => ['invoice']]),
+				$sorted($t('personal.prescriptions', 'Prescriptions', ['words' => ['Kassenrezept', 'Privatrezept', 'E-Rezept', 'Pharmazentralnummer', 'Arzneimittelverordnung', 'Heilmittelverordnung', 'Hilfsmittelverordnung', 'Rezeptgebühr']]), 'person', 'doctor', 'year'),
+				$sorted($t('personal.bills', "Doctor's invoices", ['words' => array_merge($health, ['Privatliquidation', 'Liquidation', 'GOÄ', 'GOZ']), 'types' => ['invoice']]), 'person', 'doctor', 'year'),
 				$t('personal.powers', 'Living will and power of attorney', ['words' => $powers]),
 				$old['hobby'],
 				$t('personal.notices', 'Notices from authorities', ['types' => ['notice']], [], '', ['worktax.notices']),
@@ -627,6 +633,7 @@ final class BinderTemplate {
 			}
 			unset($raw['like'], $raw['unlike']);   // lessons hold what stands on somebody's papers: never in a template (1.3.6.7)
 			$r = BinderService::cleanRules($raw);
+			$r['auto'] = BinderService::templateLevels($r['auto']);   // no placeholders of one's own (1.3.6.14)
 			unset($r['like'], $r['unlike']);
 			$r['except'] = array_values(array_filter(array_map('strval', is_array($n['rules']['except'] ?? null) ? $n['rules']['except'] : [])));
 			$clean[] = ['key' => $key, 'parent' => preg_replace('/[^A-Za-z0-9._-]/', '', (string)($n['parent'] ?? '')), 'name' => mb_substr($name, 0, 200, 'UTF-8'),
@@ -785,7 +792,7 @@ final class BinderTemplate {
 		}
 		return ['meta' => $t['custom'] ? self::meta($config, $t['base']) : [], 'nodes' => $out, 'base' => $t['base'], 'custom' => $t['custom'],
 			'newer' => $t['custom'] && $t['set'] < (self::SETS[$t['base']] ?? 1),   // Fundus brings a newer set than the one this was made from
-			'preset' => self::defaultBase($config), 'templates' => TemplateList::view($config, $tr ?? self::tr(...)), 'own' => self::own($config), 'types' => $types, 'max' => BinderService::MAX_DEPTH];
+			'preset' => self::defaultBase($config), 'templates' => TemplateList::view($config, $tr ?? self::tr(...)), 'own' => self::own($config), 'types' => $types, 'levels' => BinderService::builtinLevels($tr ?? self::tr(...)), 'max' => BinderService::MAX_DEPTH];
 	}
 
 	/**

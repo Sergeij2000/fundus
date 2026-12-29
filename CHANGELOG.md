@@ -3,6 +3,18 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.14 — 2026-12-29
+**New**
+- A filing binder sorts itself inside, for example Health › Recipient › Doctor › Year. When filing, tap the words in the document in the order you want: dates, number plates, account and customer numbers are recognised, a name is asked for once ("What is …?") – choose doctor, recipient, kind … or type a name of your own such as "Flight school". Below the path you see how the binder will be sorted.
+- "Sorted by" in the rules of a binder replaces "Tabs by itself": up to six levels, moved and removed by a tap. Existing tabs by year, month, folder or sender stay as they are.
+- Tabs of a name can be renamed or put together ("Dr. Sample" and "Sample practice"). What bears no known name lies in "without Doctor", in sight.
+- "Inbox – without a place" is the first folder in the "File away" panel: a document filed wrongly is put back there.
+
+**Changed**
+- The rules of a binder are two rows: "Comes in" – one field for words, senders and folders, Fundus tells them apart – and "Sorted by". What is seldom needed is behind "More".
+- The document types are gone from the administration settings and can no longer be chosen in rules. Rules that use them go on working; search and cards know the types as before.
+- The template "Private person" sorts health, bank, tax and home papers by recipient, doctor, account, sender and year where these are known.
+
 ## 1.3.6.13 — 2026-12-29
 **Fixed**
 - While the private area is locked, files marked private no longer appear in the proposals for the filing: not counted, not listed.

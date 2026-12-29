@@ -106,9 +106,6 @@
 				try {
 					const r = await call('bindertemplate/import', { data: text, base });
 					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
-					if (r.types) {
-						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
-					}
 					window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { base: r.base || base } }));
 				} catch (e) {
 					say2(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);

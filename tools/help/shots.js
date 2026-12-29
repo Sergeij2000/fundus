@@ -185,6 +185,26 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 			await but('Nach Jahren ordnen …'); await wait(900); await p.locator('.fx-place-word', { hasText: '01.01.2025' }).click(); await wait(1500); await shot('place-mark', [0, 0, 960, 520]); await but('Zurück'); await but('Rückgängig'); await wait(1200); await esc();
 		} finally { await dav('DELETE', dir); await post({ op: 'del', id: top }); occ('fundus:index'); }
 	});
+	// the order inside a binder (1.3.6.14): words tapped in a letter, and the rules on the settings page
+	await step('order', async () => {
+		await go('/settings/user'); const tok = await p.evaluate(() => OC.requestToken); const E = lang !== 'de'; const dir = E ? 'Letters' : 'Arztbriefe'; const top = E ? 'Health' : 'Gesundheit';
+		const make = (lines, file) => cp.execFileSync('python3', ['-c', 'import sys\nfrom reportlab.pdfgen import canvas\nc=canvas.Canvas(sys.argv[1]); c.setTitle(sys.argv[-2]); y=780\nfor l in sys.argv[2:]:\n  c.setFont("Helvetica",14); c.drawString(70,y,l); y-=26\nc.save()', file, ...lines]);
+		const dav = (m, x, body) => p.evaluate(async ([m1, x1, b64, k]) => { await fetch('/remote.php/dav/files/anna/' + x1.split('/').map(encodeURIComponent).join('/'), { method: m1, headers: { requesttoken: k }, body: b64 ? Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) : undefined }); }, [m, x, body || '', tok]);
+		const post = (o) => p.evaluate(async ([o1, k]) => (await fetch('/index.php/apps/fundus/api/binders', { method: 'POST', headers: { requesttoken: k, 'Content-Type': 'application/json' }, body: JSON.stringify(o1) })).json(), [o, tok]);
+		const L = E ? [['Lab report', '14.03.2026'], ['Prescription', '02.02.2026'], ['Lab report', '10.09.2025'], ['Invoice', '20.01.2026'], ['Invoice', '11.11.2025']] : [['Laborbericht', '14.03.2026'], ['Rezept', '02.02.2026'], ['Laborbericht', '10.09.2025'], ['Rechnung', '20.01.2026'], ['Rechnung', '11.11.2025']];
+		await dav('MKCOL', dir); for (const [i, [what, day]] of L.entries()) { make([i < 3 ? 'Praxis Dr. Muster' : (E ? 'Dentist Sample' : 'Zahnarztpraxis Probe'), 'Lindenweg 3', '', i < 3 ? 'Anna Beispiel' : 'Jonas Beispiel', 'Ahornweg 7', '12345 Musterstadt', '', (E ? 'Date: ' : 'Datum: ') + day, what, (E ? 'Patient no. ' : 'Patienten-Nr. ') + '4711-0' + i], '/tmp/shot.pdf'); await dav('PUT', dir + '/' + (E ? 'Letter ' : 'Brief ') + (i + 1) + '.pdf', fs.readFileSync('/tmp/shot.pdf').toString('base64')); }
+		occ('fundus:index'); const id = (await post({ op: 'add', parent: 0, name: top })).id; await post({ op: 'set', id, rules: { folders: ['/' + dir] } });
+		const P = '.fx-place '; const chip = async (t) => { await p.locator(P + '.fx-ord-chip', { hasText: T(t) }).first().click(); await wait(1600); }; const word = async (t) => { await p.locator(P + '.fx-place-word', { hasText: t }).first().click(); await wait(1200); };
+		try {
+			await app(); await q(E ? 'Letter 1' : 'Brief 1'); await tap(E ? 'Letter 1' : 'Brief 1', 4500); await p.click('#fa-viewer-share'); await wait(900); await p.click('[data-share=place]'); await p.waitForSelector(P + '.fx-place-page'); await wait(1500);
+			for (const x of await p.$$(P + '.fx-place-markx')) { await p.locator(P + '.fx-place-markx').first().click(); await wait(300); }
+			await word('Anna'); await chip('Ja'); if (await p.$(P + '.fx-ord-name1')) { await p.locator(P + '.fx-ord-name1').first().click(); await wait(900); }
+			await word('Muster'); await shot('place-ask', [0, 0, 960, 640]); await chip('Arzt'); await word('14.03.2026'); await wait(1500); await shot('place-order', [0, 0, 960, 680]);
+			await p.locator(P + 'button:visible', { hasText: T('Anwenden') }).last().click(); await p.waitForSelector(P + '.fx-place-to'); await wait(900); await esc();
+			await go('/settings/user/fundus', 2500); await p.waitForSelector('.fundus-bd-name'); const n = await p.$$eval('#fundus-bd-tree .fundus-bd-name', (l, t) => l.findIndex((x) => x.value === t), top);
+			await p.locator('#fundus-bd-tree .fundus-bd-line').nth(n).locator('.fundus-bd-fold').click(); await wait(3000); await p.locator('#fundus-bd-tree .fundus-bd-line').nth(n).evaluate((e) => e.scrollIntoView({ block: 'start' })); await wait(500); await shot('binder-rules', '#fundus-bd-tree .fundus-bd-rules');
+		} finally { await dav('DELETE', dir); await post({ op: 'del', id }); occ('fundus:index'); await app(); }
+	});
 	await step('ablage', async () => { await ablage(); await shot('filing'); await inBody('3 Wohnen & Alltag').click(); await away(); await wait(2800); await shot('filing-in'); await app(); });
 	await step('collect', async () => {
 		await collect('Notiz'); await wait(1500); await p.frameLocator('#fa-collect iframe').locator('[contenteditable=true]:visible').first().click(); await p.keyboard.type(lang === 'de' ? 'Geschenkideen für Jonas' : 'Gift ideas for Jonas'); await p.keyboard.press('Enter'); await p.keyboard.type(lang === 'de' ? 'Wanderkarte vom Harz, Thermoskanne, Fernglas' : 'Hiking map, thermos flask, binoculars'); await wait(500); await shot('collect-note', [261, 0, 759, 860]);

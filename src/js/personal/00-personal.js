@@ -1121,6 +1121,10 @@
 				return call('POST', '', what);
 			},
 			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
+			// the order inside a binder and the one field "Comes in" (1.3.6.14)
+			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
+			levelName: (k, name) => call('POST', '/alike', { op: 'level', a: k, b: name }),
+			known: (words) => call('POST', '/alike', { op: 'known', words }).then((r) => r.senders || []),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),

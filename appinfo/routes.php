@@ -47,8 +47,6 @@ return ['routes' => [
 	['name' => 'api#setNetPolicy', 'url' => '/api/admin/net', 'verb' => 'POST'],
 	['name' => 'api#setOcr', 'url' => '/api/admin/ocr', 'verb' => 'POST'],
 	['name' => 'api#getOcr', 'url' => '/api/admin/ocr', 'verb' => 'GET'],
-	['name' => 'api#getDocRules', 'url' => '/api/admin/docrules', 'verb' => 'GET'],
-	['name' => 'api#setDocRules', 'url' => '/api/admin/docrules', 'verb' => 'POST'],
 	['name' => 'api#getBinderTemplate', 'url' => '/api/admin/bindertemplate', 'verb' => 'GET'],
 	['name' => 'api#getAi', 'url' => '/api/admin/ai', 'verb' => 'GET'],
 	['name' => 'api#setAi', 'url' => '/api/admin/ai', 'verb' => 'POST'],

@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+/**
+ * PLACEHOLDERS, the text side (1.3.6.14, Jo: "Health → recipient → kind → doctor → year … placeholders for the real words in the documents; the
+ * list must be extendable, best by marking words in a document" and "no technocratic approach with hundreds of definitions").
+ * How they are used: THE ORDER INSIDE A BINDER in BinderOrder. Pure functions on text, no database. Test: tests/server/slots.php
+ *
+ * A placeholder is a level of the order ("Doctor"); what it stands for on one paper is its value ("Dr. Beispiel"). Kinds of finding the value:
+ *   words   – one of the names the reader tapped in a document; the only kind with a list, and nobody has to look after it
+ *   label   – what stands behind the same words as on the paper tapped ("Customer no. 4711-08")
+ *   account, plate – recognised by their shape
+ *   sender, doctor, bank, kind – what Fundus knows of the paper already (sender, document type), until a name is tapped
+ */
+final class Slots {
+	/** Levels everybody has. year, month and folder are worked out in BinderService::autoSplit() as they always were. */
+	public const BUILTIN = ['person', 'account', 'bank', 'doctor', 'kind', 'plate', 'sender', 'year', 'month', 'folder'];
+	/** Levels whose value is read from the paper's text or class – all but year, month, folder and the bare sender. */
+	public const PLAIN = ['year', 'month', 'folder'];
+	public const MAX_LEVELS = 6;
+
+	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
+	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
+	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
+	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
+	private const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
+	private const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union/iu';
+
+	/** Is this a level? Own ones are "p:" and six signs. */
+	public static function ok(mixed $k): bool {
+		return is_string($k) && (in_array($k, self::BUILTIN, true) || preg_match('/^p:[a-f0-9]{6}$/', $k) === 1);
+	}
+
+	public static function own(string $k): bool {
+		return str_starts_with($k, 'p:');
+	}
+
+	/** A name without what stands around it now and then, as norm() writes it, without the outer spaces. */
+	public static function core(string $words): string {
+		$n = trim(Alike::norm($words));
+		$c = trim(preg_replace('/ +/', ' ', preg_replace('/(?<!\S)(?:' . self::ROUND . ')(?!\S)/u', '', $n) ?? $n) ?? $n);
+		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
+	}
+
+	/** A text (made by Alike::norm()) as core() writes names. */
+	public static function plainText(string $norm): string {
+		return preg_replace('/ (?:' . self::ROUND . ')(?= )/u', '', $norm) ?? $norm;
+	}
+
+	/** Where these words stand in the text: the offset, or null. */
+	private static function pos(string $norm, string $w): ?int {
+		if ($w === '' || ($p = strpos($norm, ' ' . $w)) === false) {
+			return null;
+		}
+		return preg_match('/ ' . preg_quote($w, '/') . (preg_match('/\p{L}{4}$/u', $w) ? '(?:e|en|n|s|es|er|ern)?' : '') . ' /u', $norm, $m, PREG_OFFSET_CAPTURE, $p) === 1 ? $m[0][1] : null;
+	}
+
+	/**
+	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
+	 * A tapped name counts first in the sender, then in the title (the reader's own words), then the one that stands first in the text: a letter
+	 * names its recipient before anybody else. A person is not looked for in the sender.
+	 * @param array $slot id, how, label, vals: list of [name, words…] with 'c' => their core()
+	 * @param array{0:string,1:string,2:string,3:string,4:string,5:string} $doc title and name (plain), text (plain), raw text, sender, document type's name, sender (plain)
+	 */
+	public static function valueOf(array $slot, array $doc): ?array {
+		[$top, $text, $raw, $sender, $type, $from] = $doc;
+		foreach ($slot['id'] === 'person' ? [$top, $text] : [$from, $top, $text] as $where) {
+			$best = null;
+			foreach ($slot['vals'] as $v) {
+				foreach ($v['c'] as $c) {
+					$p = self::pos($where, $c);
+					if ($p !== null && ($best === null || $p < $best[0] || ($p === $best[0] && strlen($c) > $best[1]))) {
+						$best = [$p, strlen($c), $v['n']];
+					}
+				}
+			}
+			if ($best !== null) {
+				return [trim(Alike::norm($best[2])), $best[2]];
+			}
+		}
+		$v = match ($slot['how']) {
+			'label' => self::behind($raw, (string)$slot['label']),
+			'plate' => preg_match('/(?<![\p{L}\d\-])' . self::PLATE . '(?![\p{L}\d\-])/u', $raw, $m) ? $m[0] : '',
+			'account' => self::account($raw),
+			'sender' => trim($sender),
+			'doctor' => preg_match(self::DOCTOR, $sender) ? trim($sender) : '',
+			'bank' => preg_match(self::BANK, $sender) ? trim($sender) : '',
+			'kind' => $type,
+			default => '',
+		};
+		if ($v === '') {
+			return null;
+		}
+		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8') : mb_strtolower($v, 'UTF-8');
+		return [$key, $slot['how'] === 'account' ? '…' . substr($key, -4) : $v];
+	}
+
+	/** What stands behind these words ("kunden nr" → "4711-08"): it has a digit in it, and is no date and no amount. */
+	public static function behind(string $raw, string $label): string {
+		$w = array_map(fn ($x) => $x === 'nr' ? '(?:nr|nummer)' : preg_quote($x, '/'), Alike::words(Alike::norm($label)));
+		if ($w === []) {
+			return '';
+		}
+		$re = '/(?<!\p{L})' . implode('[^\p{L}\p{N}]{0,3}', $w) . '[\s.:#\-]{0,6}((?=[^\s]*\d)[\p{L}\d][\p{L}\d\/.\-]{1,30}(?:[ ]\d{2,8}(?![\d.,]))*)/iu';
+		foreach (preg_match_all($re, $raw, $m) ? $m[1] : [] as $v) {
+			$v = rtrim($v, ' .-/');
+			if (!Alike::passes($v) || preg_match('/^(?!19|20)\d{4}-\d{2}$/', $v)) {   // "4711-08" is no month
+				return $v;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * The date a paper bears, "YYYY-MM", '' without: one that is named so ("Datum:", "Rechnungsdatum", "vom") or stands behind a town
+	 * ("Musterstadt, 02.05.2026"), near the top. Any other date on a paper may be a due date or a birthday: not taken.
+	 */
+	public static function dated(string $raw): string {
+		$top = mb_substr($raw, 0, 2500, 'UTF-8');
+		$day = '(0?[1-9]|[12]\d|3[01])[. \/\-]{1,2}(0?[1-9]|1[0-2]|\p{L}{3,9})[. \/\-]{1,2}((?:19|20)\d\d)(?!\d)';
+		foreach (['(?<!\p{L})(?:\p{L}{0,14}datum|date|dated)\s*[:.]?\s*(?:\p{L}+,?\s+)?(?:den\s+)?', '(?m:^)\s*\p{Lu}[\p{L}\-\/ ]{2,30},\s*(?:den\s+|dem\s+)?', '(?<!\p{L})vom\s+'] as $i => $before) {
+			if (preg_match_all('/' . $before . $day . '/iu', $top, $m, PREG_SET_ORDER)) {
+				foreach ($m as $x) {
+					$mo = ctype_digit($x[2]) ? (int)$x[2] : (BinderService::monthOfName($x[2]) ?? 0);
+					if (!preg_match('/geburt|fällig|gültig|ablauf|birth|due|expir/iu', $x[0]) && $mo > 0 && checkdate($mo, (int)$x[1], (int)$x[3]) && (int)$x[3] <= (int)date('Y') + 1) {
+						return sprintf('%04d-%02d', (int)$x[3], $mo);
+					}
+				}
+			}
+		}
+		return '';
+	}
+
+	/** The account a paper is about: the one named so, else the first IBAN on it. */
+	private static function account(string $raw): string {
+		foreach (['kontonummer', 'konto nr', 'konto', 'depotnummer', 'depot nr', 'account number', 'account no'] as $l) {
+			$v = self::behind($raw, $l);
+			if (strlen(preg_replace('/\D/', '', $v) ?? '') >= 5 && !preg_match('/^' . self::IBAN . '$/', $v)) {
+				return $v;
+			}
+		}
+		return preg_match('/(?<![\p{L}\d])' . self::IBAN . '(?![\p{L}\d])/u', $raw, $m) ? $m[0] : '';
+	}
+
+	/**
+	 * One word tapped, the whole of it meant: "Beispiel" in "Praxis Dr. Beispiel, Musterweg 1" → "Praxis Dr. Beispiel". Names are runs of words
+	 * with a capital letter; numbers go with the groups of digits beside them. Stroked over words are never widened.
+	 */
+	public static function widen(string $line, string $v): string {
+		if (preg_match('/\d/', $v)) {
+			foreach ([self::IBAN, self::PLATE, '\d[\d\/.\-]*(?:[ ]\d{2,8})+'] as $re) {
+				foreach (preg_match_all('/(?<![\p{L}\d\-])' . $re . '(?![\p{L}\d\-])/u', $line, $m) ? $m[0] : [] as $x) {
+					if (str_contains($x, trim($v, " ,;:.()"))) {
+						return $x;
+					}
+				}
+			}
+			return trim($v, " ,;:.()");
+		}
+		$t = preg_split('/\s+/u', trim($line)) ?: [];
+		$bare = fn (string $x): string => trim($x, " ,;:()„“\"");
+		$i = array_search($bare($v), array_map($bare, $t), true);
+		if ($i === false) {
+			return trim($v, " ,;:()");
+		}
+		$name = fn (string $x): bool => preg_match('/^[(„"]?(?:\p{Lu}[\p{L}\p{M}.&\'’\-]*|&|e\.V\.|med\.|dent\.|von|van|der|de|und)[,;:)“"]?$/u', $x) === 1;
+		$a = $b = (int)$i;
+		while ($a > 0 && $name($t[$a - 1]) && !preg_match('/[,;:)]$/u', $t[$a - 1]) && $b - $a < 6) {
+			$a--;
+		}
+		while ($b < count($t) - 1 && $name($t[$b + 1]) && !preg_match('/[,;:)]$/u', $t[$b]) && $b - $a < 6) {
+			$b++;
+		}
+		$low = '/^(?:von|van|der|de|und|&|herrn?|frau|an|mr\.?|mrs\.?|ms\.?)$/iu';
+		while ($a < $i && preg_match($low, $t[$a])) {
+			$a++;
+		}
+		while ($b > $i && preg_match($low, $t[$b])) {
+			$b--;
+		}
+		return trim(implode(' ', array_slice($t, $a, $b - $a + 1)), " ,;:()„“\"");
+	}
+
+	/**
+	 * What a tapped value is by itself, without asking: ['k' => level] or ['how' => 'label', 'label' =>, 'name' =>], else null.
+	 */
+	public static function shape(string $line, string $v): ?array {
+		if (preg_match('/^(?:\D{0,3}\d{1,2}[.\/\- ]{1,2}\d{1,2}[.\/\- ]{1,2})?((?:19|20)\d\d)$/', $v, $m) || preg_match('/^((?:19|20)\d\d)-\d\d(?:-\d\d)?$/', $v, $m)) {
+			return ['k' => 'year', 'v' => $m[1]];
+		}
+		if (preg_match('/^' . self::PLATE . '$/u', $v)) {
+			return ['k' => 'plate'];
+		}
+		if (preg_match('/^' . self::IBAN . '$/u', $v)) {
+			return ['k' => 'account'];
+		}
+		$at = preg_match('/\d/', $v) ? mb_strpos($line, $v, 0, 'UTF-8') : false;
+		if ($at === false) {
+			return null;
+		}
+		$before = rtrim(mb_substr($line, 0, $at, 'UTF-8'), ' :.#');
+		if (preg_match('/(?<!\p{L})(\p{L}[\p{L}]*(?:[ \-.]{1,2}(?:Nr|Nummer|No|Number|ID|Kennzeichen))?)$/iu', $before, $m) !== 1 || mb_strlen($m[1], 'UTF-8') < 4) {
+			return null;
+		}
+		$label = preg_replace('/ ?(?:nummer|nr)$/u', ' nr', trim(Alike::norm($m[1])));   // "Kundennummer" and "Kunden-Nr." are one
+		if (preg_match('/^(?:konto|kontonummer|konto nr|depot|depotnummer|depot nr|account.*|iban)$/', $label)) {
+			return ['k' => 'account'];
+		}
+		return ['how' => 'label', 'label' => $label, 'name' => trim($m[1]) . (preg_match('/(?:Nr|No)$/i', $m[1]) ? '.' : '')];
+	}
+
+	/** Does it stand like a recipient: a short line with a street and a town below it, or a form of address before it? */
+	public static function addressed(string $raw, string $v): bool {
+		$l = array_values(array_filter(array_map('trim', preg_split('/\R/u', $raw) ?: []), fn ($x) => $x !== ''));
+		foreach ($l as $i => $x) {
+			if (!str_contains($x, $v) || mb_strlen($x, 'UTF-8') > mb_strlen($v, 'UTF-8') + 14) {
+				continue;
+			}
+			if (preg_match('/^(?:herrn?|frau|an|mr|mrs|ms)(?!\p{L})/iu', $x) || preg_match('/^(?:herrn?|frau|an|mr|mrs|ms)[:.]?$/iu', $l[$i - 1] ?? '')) {
+				return true;
+			}
+			if (preg_match('/^\p{Lu}[\p{L}\-]+(?: \p{Lu}[\p{L}\-.]*){1,3}$/u', $v) && preg_match('/\d/', $l[$i + 1] ?? '') && preg_match('/^(?:D-)?\d{4,5} \p{Lu}/u', $l[$i + 2] ?? '')
+				&& !preg_match(self::DOCTOR, $v) && !preg_match('/(?:GmbH|AG|e\.V\.|KG|Ltd|Inc)/u', $v)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** What a name may be, the likeliest first; only what its words speak for. @return list<string> */
+	public static function likely(string $v): array {
+		return array_keys(array_filter(['doctor' => preg_match(self::DOCTOR, $v) === 1, 'bank' => preg_match(self::BANK, $v) === 1]));
+	}
+}

@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.13';
+	const VERSION = '1.3.6.14';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -13861,7 +13861,6 @@
 			doc: { id: h.fileId, name: h.title || h.name },
 			more: list.slice(1).map((x) => x.fileId),
 			places: list.length === 1 ? (h.places || []).filter((x) => x.path) : [],
-			mouse: reading && ['pdf', 'text', 'mail'].includes(viewer.mode) && matchMedia('(hover: hover) and (pointer: fine)').matches,
 			anchor: () => (inViewer() ? $('fa-viewer') : null),
 			next: (r) => {
 				if (!reading || from < 0) {
@@ -13904,9 +13903,9 @@
 			filingAnew();
 		} });
 	}
-	/** Held or right-clicked: a binder or tab of the filing. Tabs that make themselves (a year, a sender) can only be emptied. */
+	/** Held or right-clicked: a binder or tab of the filing. Tabs that make themselves can be emptied; those of a name (a doctor, a sender) also renamed. */
 	function filingMenu(node, x, y) {
-		const items = node.id > 0 ? [[tr('Rename …'), () => filingRename(node)]] : [];
+		const items = node.id > 0 ? [[tr('Rename …'), () => filingRename(node)]] : node.named ? [[tr('Rename or put together …'), () => filingTogether(node)]] : [];
 		items.push([tr('Empty …'), () => filingEmpty(node, false)]);
 		if (node.id > 0) {
 			items.push([tr('Delete …'), () => filingEmpty(node, true)]);
@@ -13921,6 +13920,28 @@
 		}
 		try {
 			await apiPost('/api/binders', { op: 'set', id: node.id, name });
+			filingAnew();
+		} catch (e) {
+			toast(e.message, 6000);
+		}
+	}
+	/** A tab that made itself: called otherwise wherever the name stands; called like another one, both are one (lib/Service/BinderOrder.php, rule 2). */
+	async function filingTogether(node) {
+		let l = null;
+		try {
+			l = await filingPost({ op: 'beside', node: node.id });
+		} catch (e) {
+			toast(e.message, 6000);
+			return;
+		}
+		const a = await window.FundusAsk({ tr, title: tr('Rename or put together'), input: { value: l.name, label: tr('Name') },
+			select: l.others.length ? { label: tr('Put together with'), value: '', options: [['', '–']].concat(l.others.map((x) => [x, x])) } : null, ok: tr('Apply'), cancel: tr('Cancel') });
+		const name = a.ok ? String(a.selected || a.value || '').trim() : '';
+		if (!name || name === l.name) {
+			return;
+		}
+		try {
+			await filingPost({ op: 'tab', node: node.id, a: name });
 			filingAnew();
 		} catch (e) {
 			toast(e.message, 6000);
@@ -14031,7 +14052,7 @@
 			const items = [];
 			if (word && word.length <= 160) {
 				const short = word.length > 40 ? word.slice(0, 38) + '…' : word;
-				items.push([/^(?:19|20)\d\d$/.test(word) ? tr('File by year …') : tr('File all with “{words}” …', { words: short }), () => window.FundusPlace.word(word) || placeOpen([h], word)]);
+				items.push([/^(?:19|20)\d\d$/.test(word) ? tr('File by year …') : tr('File all with “{words}” …', { words: short }), () => window.FundusPlace.word(word, true) || placeOpen([h], word)]);
 			}
 			items.push([tr('File away …'), () => placeOpen([h])]);
 			if (word) {

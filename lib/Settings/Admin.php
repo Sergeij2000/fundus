@@ -49,11 +49,7 @@ class Admin implements ISettings {
 	public function getForm(): TemplateResponse {
 		return new TemplateResponse('fundus', 'admin', ['net' => $this->net->all(), 'geocoderDefault' => NetPolicy::GEOCODER_DEFAULT,
 			// text recognition: null without a service set up – then the page does not offer it (1.1.1.71)
-			'ocr' => $this->ocr->settings(), 'setup' => $this->setup(), 'all' => $this->allProgress(), 'installed' => $this->installed(),
-			// document types (1.2.6.38; the areas gone 1.2.7.4)
-			'docRules' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->load(),
-			'docRulesMeta' => \OCP\Server::get(\OCA\Fundus\Service\DocRules::class)->meta() ?: (object)[],
-			'docLabels' => ['types' => array_map(fn ($t) => $t[0], \OCA\Fundus\Service\DocRules::builtinTypes())]], '');
+			'ocr' => $this->ocr->settings(), 'setup' => $this->setup(), 'all' => $this->allProgress(), 'installed' => $this->installed()], '');
 	}
 
 	public function getSection(): string {

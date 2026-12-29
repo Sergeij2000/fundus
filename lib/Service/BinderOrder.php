@@ -1,0 +1,666 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+/**
+ * THE ORDER INSIDE A BINDER (1.3.6.14). The part of BinderService for it; the text side: Slots; in the browser: js/props 03-place.js (tapping) and
+ * js/binders 00-editor.js ("Sorted by").
+ *
+ * Jo: "Health → name of the recipient → kind (letter, lab, prescription) → doctor → years. The words are placeholders for the real ones in the
+ * documents; such an order belongs into the rules of a binder." And: "slim and intuitive, no hundreds of definitions, nothing to look up".
+ *
+ * RULES
+ *  1. A binder's rules say what comes in, its order ('auto' in the rules, a list of levels) how it is sorted inside. Tabs made from it are the
+ *     automatic tabs of before, with the same stable numbers; year, month, folder and sender work as they did.
+ *  2. A placeholder comes into being by tapping a word in a document. Fundus asks only when it cannot tell by itself ("What is …?"). There is
+ *     no list of placeholders to look after: names are put right where they are seen, at the tab (renameTab()).
+ *  3. Names tapped are kept per user in one setting (SLOTS): own – id => name, how, label; vals – id => names with the words they were tapped as;
+ *     names – id => key => name given at the tab, two with the same name are one tab; docs – id => paper => name, for papers that do not say it
+ *     themselves (a scan without text) or name somebody else first.
+ *  4. A paper without a value lies in "without …", in sight. When no paper of a tab has a value there is no such level (settle()): an order can
+ *     name the doctor before the first doctor is known.
+ *  5. Names in the store are somebody's own: no template carries own placeholders or values (templateLevels()).
+ *  6. What is not kept yet is tried with the same code: sorted() and fileAlike() both go through resolve().
+ * Tests: server/slots.php, server/binder_order.php, ui/order.js, ui/order_rules.js, ui/nc_order.js
+ */
+trait BinderOrder {
+	/** How deep tabs may lie that make themselves. The loops over a way (realOf(), rootOf(), the browsing view) go eight steps. */
+	private const ORDER_DEPTH = 8;
+
+	/** @var array<string,array> uid => the store (one request) */
+	private array $slotsHeld = [];
+
+	/** @return array{own:array,vals:array,names:array,docs:array} */
+	private function slotStore(string $uid): array {
+		if (!isset($this->slotsHeld[$uid])) {
+			$c = $this->config();
+			$s = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'binder_slots', ''), true) : ($this->recentMem['slots:' . $uid] ?? null);
+			$s = is_array($s) ? $s : [];
+			$this->slotsHeld[$uid] = ['own' => (array)($s['own'] ?? []), 'vals' => (array)($s['vals'] ?? []), 'names' => (array)($s['names'] ?? []), 'docs' => (array)($s['docs'] ?? [])];
+		}
+		return $this->slotsHeld[$uid];
+	}
+
+	private function keepSlots(string $uid, array $s): void {
+		foreach (['vals' => 500, 'names' => 1000, 'docs' => 3000] as $k => $max) {
+			foreach ($s[$k] as $id => $list) {
+				$s[$k][$id] = array_slice($list, -$max, null, $k !== 'vals');   // the numbers of papers are keys: they stay
+				if ($list === []) {
+					unset($s[$k][$id]);
+				}
+			}
+		}
+		$c = $this->config();
+		if ($c) {
+			$c->setUserValue($uid, 'fundus', 'binder_slots', (string)json_encode($s, JSON_UNESCAPED_UNICODE));
+		} else {
+			$this->recentMem['slots:' . $uid] = $s;
+		}
+		$this->slotsHeld[$uid] = $s;
+		unset($this->setsOf[$uid]);
+	}
+
+	/** What the count of a binder depends on beside its rules: the placeholders in its order. '' for the plain ones. */
+	private function slotKey(string $uid, array $levels): string {
+		$s = null;
+		$out = [];
+		foreach ($levels as $k) {
+			if (!in_array($k, Slots::PLAIN, true)) {
+				$s ??= $this->slotStore($uid);
+				$out[] = [$k, $s['own'][$k] ?? 0, $s['vals'][$k] ?? 0, $s['names'][$k] ?? 0, $s['docs'][$k] ?? 0];
+			}
+		}
+		return $out === [] ? '' : md5((string)json_encode($out));
+	}
+
+	private static function builtinName(string $k): string {
+		return ['person' => 'Recipient', 'account' => 'Account', 'bank' => 'Bank', 'doctor' => 'Doctor', 'kind' => 'Kind', 'plate' => 'Number plate', 'sender' => 'Sender',
+			'year' => 'Year', 'month' => 'Month', 'folder' => 'Folder below'][$k] ?? '';
+	}
+
+	/** The levels a template may have (rule 5). @param callable(string):string $tr @return list<array{id:string,name:string}> */
+	public static function builtinLevels(callable $tr): array {
+		return array_map(fn ($k) => ['id' => $k, 'name' => $tr(self::builtinName($k))], Slots::BUILTIN);
+	}
+
+	/** A level's name in the user's language; '' for an own one that is no longer there. */
+	private function levelName(string $uid, string $k): string {
+		$n = self::builtinName($k);
+		return $n !== '' ? $this->l->t($n) : (string)($this->slotStore($uid)['own'][$k]['name'] ?? '');
+	}
+
+	/** All levels there are, for the editor and the names in the browser. @return list<array{id:string,name:string}> */
+	public function levels(string $uid): array {
+		$own = array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k), 'own' => true], array_map('strval', array_keys($this->slotStore($uid)['own'])));
+		usort($own, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
+		return array_merge(array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k)], Slots::BUILTIN), $own);
+	}
+
+	/** Rule 5. */
+	public static function templateLevels(array $auto): array {
+		return array_values(array_filter($auto, fn ($k) => is_string($k) && !Slots::own($k)));
+	}
+
+	// ------------------------------------------------------------------ values
+
+	/** A placeholder as Slots::valueOf() wants it. */
+	private function slotDef(string $uid, string $k): ?array {
+		$s = $this->slotStore($uid);
+		if (Slots::own($k) && !isset($s['own'][$k])) {
+			return null;
+		}
+		return ['id' => $k, 'how' => Slots::own($k) ? (string)($s['own'][$k]['how'] ?? 'words') : ($k === 'person' ? 'words' : $k), 'label' => (string)($s['own'][$k]['label'] ?? ''),
+			'vals' => array_map(function ($v) use ($k) {
+				$c = [];
+				foreach ((array)$v['w'] as $w) {
+					$x = Slots::core((string)$w);
+					$c[] = $x;
+					if ($k === 'person' && substr_count($x, ' ') === 1) {
+						$c[] = implode(' ', array_reverse(explode(' ', $x)));   // "Muster, Erika"
+					}
+				}
+				return ['n' => (string)$v['n'], 'c' => array_values(array_unique($c))];
+			}, $s['vals'][$k] ?? [])];
+	}
+
+	/**
+	 * What the levels stand for on these papers. The texts are read 500 at a time and let go again: nothing here may grow with their number.
+	 * @return array<string,array<int,array{0:string,1:string}|string>> level => paper => [key, name]; no entry: without. 'dated' => paper => "YYYY-MM"
+	 */
+	private function slotValues(string $uid, array $levels, array $ids, array $u): array {
+		$defs = [];
+		foreach ($levels as $k) {
+			if (!in_array($k, Slots::PLAIN, true) && ($d = $this->slotDef($uid, $k)) !== null) {
+				$defs[$k] = $d;
+			}
+		}
+		$out = array_fill_keys(array_keys($defs), []);
+		if ($defs === []) {
+			return $out;
+		}
+		$s = $this->slotStore($uid);
+		$types = array_column($this->types(), 'name', 'id');
+		// the bare sender is known without a look at the text
+		$read = array_filter($defs, fn ($d) => $d['vals'] !== [] || in_array($d['how'], ['label', 'plate', 'account'], true)) !== [];
+		foreach (array_chunk($ids, 500) as $some) {
+			$docs = $read ? $this->store->docs($some) : [];
+			$heads = $read ? $this->store->heads($some, Alike::HEAD, false) : [];
+			$cls = $read ? $this->store->classesOf($some) : [];
+			foreach ($some as $f) {
+				$d = $u[$f];
+				$raw = Alike::page((string)($heads[$f] ?? ''));
+				$name = strtr((string)preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)($docs[$f]['name'] ?? '')), ['_' => ' ']);
+				$from = trim($d['sender'] . ' ' . $d['note']);
+				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', ''] : [
+					Slots::plainText(Alike::norm($name . ' ' . ($docs[$f]['title'] ?? '') . ' ' . ($cls[$f][3] ?? ''))), Slots::plainText(Alike::norm($raw)), $raw,
+					$d['sender'], $types[$d['doctype']] ?? '', Slots::plainText(Alike::norm($from))];
+				if ($read && in_array('year', $levels, true) && ($ym = Slots::dated($raw)) !== '') {
+					$out['dated'][$f] = $ym;
+				}
+				foreach ($defs as $k => $def) {
+					$said = $s['docs'][$k][$f] ?? null;
+					$v = $said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc);
+					if ($v !== null && $v[0] !== '') {
+						if ($k === 'account' && str_starts_with($v[1], '…')) {
+							$v[1] = $this->levelName($uid, $k) . ' ' . $v[1];
+						}
+						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], $v);
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** The name given at the tab, also over several steps ("A" called "B", "B" later "C"). */
+	private static function renamed(array $names, array $v): array {
+		for ($g = 0; $g < 6 && isset($names[$v[0]]); $g++) {
+			$to = (string)$names[$v[0]];
+			$key = trim(Alike::norm($to)) ?: mb_strtolower($to, 'UTF-8');
+			$same = $key === $v[0];
+			$v = [$key, $to];
+			if ($same) {
+				break;
+			}
+		}
+		return $v;
+	}
+
+	// ------------------------------------------------------------------ rule 4
+
+	/**
+	 * Levels nobody has a value for go: "without …" standing alone hands its tabs to the tab above. Seen at the end, over all parts of a count –
+	 * one part alone cannot know. @param array<int,array<int,true>> $sets the tabs' entries; those of a level that goes are taken out
+	 */
+	private static function settle(array $virt, array &$sets): array {
+		$none = array_filter($virt, fn ($v) => !empty($v['none']));
+		if ($none === []) {
+			return $virt;
+		}
+		uasort($none, fn ($a, $b) => $a['depth'] <=> $b['depth']);
+		$sibs = [];
+		$kids = [];
+		foreach ($virt as $id => $v) {
+			$kids[$v['parent']][] = $id;
+			if (empty($v['none']) && ($sets[$id] ?? []) !== []) {
+				$sibs[$v['parent'] . '|' . $v['auto']] = true;
+			}
+		}
+		$moved = [];
+		foreach ($none as $id => $v) {
+			if (isset($sibs[$v['parent'] . '|' . $v['auto']])) {
+				continue;
+			}
+			$up = $v['parent'];
+			while (isset($moved[$up])) {
+				$up = $moved[$up];
+			}
+			$moved[$id] = $up;
+			foreach ($kids[$id] ?? [] as $x) {
+				$virt[$x]['parent'] = $up;
+				if (isset($virt[$id]['base'])) {
+					$virt[$x]['base'] = $virt[$id]['base'];
+				}
+			}
+			unset($virt[$id], $sets[$id]);
+		}
+		if ($moved === []) {
+			return $virt;
+		}
+		// ways and depths anew: what hangs on the binder itself knows the binder's way (base), the others the tab above
+		$walk = function (int $id, int $g = 0) use (&$walk, &$virt): ?array {
+			$v = $virt[$id];
+			if (isset($v['base'])) {
+				return array_merge($v['base'], [$v['name']]);
+			}
+			$up = $g < 12 && isset($virt[$v['parent']]) ? $walk($v['parent'], $g + 1) : null;
+			return $up === null ? null : array_merge($up, [$v['name']]);
+		};
+		foreach (array_keys($virt) as $id) {
+			if (($path = $walk($id)) !== null) {
+				$virt[$id]['path'] = $path;
+				$virt[$id]['depth'] = count($path);
+			}
+		}
+		return $virt;
+	}
+
+	// ------------------------------------------------------------------ tapped
+
+	/** A word tapped ($whole: stroked over, taken as it is): what it is, or what it may be. Nothing is changed. */
+	public function guessLevel(string $uid, int $id, string $v, string $line, bool $whole): array {
+		$this->notPrivate($uid, $this->seen($uid, $id), $id);
+		$v = mb_substr(trim(preg_replace('/\s+/u', ' ', $v) ?? ''), 0, 120, 'UTF-8');
+		$line = mb_substr($line, 0, 400, 'UTF-8');
+		$v = $whole ? trim($v, " ,;:()") : Slots::widen($line, $v);
+		if (trim(Alike::norm($v)) === '') {
+			throw new \InvalidArgumentException('v');
+		}
+		$s = $this->slotStore($uid);
+		$is = Slots::shape($line, $v);
+		if ($is !== null && !isset($is['k'])) {
+			foreach ($s['own'] as $k => $o) {
+				if (($o['how'] ?? '') === 'label' && $o['label'] === $is['label']) {
+					$is = ['k' => (string)$k];
+				}
+			}
+		}
+		if ($is !== null) {
+			return $is + ['v' => $v, 'name' => isset($is['k']) ? $this->levelName($uid, $is['k']) : '', 'ask' => false];
+		}
+		$c = Slots::core($v);
+		foreach ($s['vals'] as $k => $list) {
+			foreach ($list as $x) {
+				if (in_array($c, array_map(fn ($w) => Slots::core((string)$w), $x['w']), true) && $this->levelName($uid, (string)$k) !== '') {
+					return ['k' => (string)$k, 'v' => $x['n'], 'name' => $this->levelName($uid, (string)$k), 'ask' => false];
+				}
+			}
+		}
+		$u = $this->universe($uid, [$id], [$id => $this->seen($uid, $id)])[$id] ?? null;
+		$first = Slots::likely($v);
+		foreach ($this->types() as $t) {
+			if (Alike::has(Alike::norm($v), $t['name'])) {
+				$first[] = 'kind';
+				break;
+			}
+		}
+		$home = $first === [] && Slots::addressed($this->raws([$id])[$id][1] ?? '', $v);
+		if ($home) {
+			array_unshift($first, 'person');
+		}
+		if ($u !== null && DocTypes::sameName($u['sender']) !== '' && str_contains(DocTypes::sameName($v), DocTypes::sameName($u['sender']))) {
+			$first[] = 'sender';
+		}
+		$own = array_map('strval', array_keys(array_filter($s['own'], fn ($o) => ($o['how'] ?? 'words') === 'words')));
+		$all = array_values(array_unique(array_merge($first, ['doctor', 'kind', 'person', 'sender'], $own)));
+		return ['v' => $v, 'ask' => true, 'home' => $home, 'sug' => array_map(fn ($k) => ['k' => $k, 'name' => $this->levelName($uid, $k)], array_slice($all, 0, 14))];
+	}
+
+	/**
+	 * Others of the same family name in the papers, once the first recipient is told: "Erika Muster" → "Max Muster". They are offered, never taken.
+	 * @return list<string>
+	 */
+	public function household(string $uid, string $v): array {
+		$w = explode(' ', trim(preg_replace('/^(?:herrn?|frau|mrs?|ms)\.?\s+/iu', '', trim($v)) ?? ''));
+		$last = (string)end($w);
+		if (count($w) < 2 || mb_strlen($last, 'UTF-8') < 3 || $this->termsOfWord($last) === [] || in_array([], $this->termsOfWord($last), true)) {
+			return [];
+		}
+		$known = array_merge([[Slots::core($v)]], array_map(fn ($x) => array_map(fn ($y) => Slots::core((string)$y), $x['w']), $this->slotStore($uid)['vals']['person'] ?? []));
+		$known = array_merge(...$known);
+		$ids = array_keys(self::unpackPart($this->packWord($last), 0, PHP_INT_MAX - 1));
+		rsort($ids);
+		$ids = array_keys(array_diff_key($this->universe($uid, array_slice($ids, 0, 400)), $this->privateIds($uid)));
+		$n = [];
+		foreach ($this->store->heads($ids, 2500, false) as $text) {
+			$here = [];
+			if (preg_match_all('/(?<![\p{L}\-])(\p{Lu}\p{Ll}{2,}(?:-\p{Lu}\p{Ll}+)?) ' . preg_quote($last, '/') . '(?!\p{L})/u', $text, $m)) {
+				foreach ($m[0] as $x) {
+					if (!preg_match('/^(?:Herr|Herrn|Frau|Familie|Firma|Praxis|Und|Eheleute)$/iu', explode(' ', $x)[0]) && !in_array(Slots::core($x), $known, true)) {
+						$here[$x] = true;
+					}
+				}
+			}
+			foreach ($here as $x => $_) {
+				$n[$x] = ($n[$x] ?? 0) + 1;
+			}
+		}
+		arsort($n);
+		return array_map('strval', array_slice(array_keys(array_filter($n, fn ($c) => $c >= 2)), 0, 6));
+	}
+
+	/**
+	 * Levels as they come from the browser – [k, v, name, how, label, more, pick] – into the store. @return array{0:list<string>,1:array} the levels
+	 * for the rules, the store with what is new (kept by the caller, or only tried)
+	 */
+	private function resolve(string $uid, int $id, array $in, array $s): array {
+		$out = [];
+		foreach (array_slice($in, 0, Slots::MAX_LEVELS) as $l) {
+			$l = is_array($l) ? $l : ['k' => $l];
+			$k = (string)($l['k'] ?? '');
+			$name = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($l['name'] ?? '')) ?? ''), 0, 40, 'UTF-8');
+			if ($k === '' && $name !== '') {
+				$label = ($l['how'] ?? '') === 'label' ? trim(Alike::norm((string)($l['label'] ?? ''))) : '';
+				foreach (array_merge(Slots::BUILTIN, array_map('strval', array_keys($s['own']))) as $x) {   // called like one there is: that one
+					if (Alike::norm($s['own'][$x]['name'] ?? $this->levelName($uid, $x)) === Alike::norm($name) && $label === (string)($s['own'][$x]['label'] ?? '')) {
+						$k = $x;
+						break;
+					}
+				}
+				if ($k === '') {
+					// the same name gives the same number: tried first, kept afterwards
+					$k = 'p:' . substr(md5($uid . '|' . Alike::norm($name) . '|' . $label), 0, 6);
+					$s['own'][$k] = ['name' => $name, 'how' => $label !== '' ? 'label' : 'words'] + ($label !== '' ? ['label' => $label] : []);
+				}
+			}
+			if (!Slots::ok($k) || (Slots::own($k) && !isset($s['own'][$k])) || (in_array($k, $out, true) && $k !== 'folder')) {
+				continue;
+			}
+			$out[] = $k;
+			$how = Slots::own($k) ? $s['own'][$k]['how'] : $k;
+			$v = mb_substr(trim((string)($l['v'] ?? '')), 0, 120, 'UTF-8');
+			if ($v === '' || in_array($how, ['year', 'month', 'folder', 'label', 'plate', 'account'], true) && empty($l['pick'])) {
+				continue;
+			}
+			if (!empty($l['pick'])) {
+				if ($id > 0) {
+					$s['docs'][$k][$id] = $v;   // chosen from the names there are
+				}
+				continue;
+			}
+			foreach (array_merge([$v], is_array($l['more'] ?? null) ? array_slice(array_map('strval', $l['more']), 0, 10) : []) as $x) {
+				$has = false;
+				foreach ($s['vals'][$k] ?? [] as $y) {
+					$has = $has || in_array(Slots::core($x), array_map(fn ($w) => Slots::core((string)$w), $y['w']), true);
+				}
+				if (!$has && trim(Alike::norm($x)) !== '') {
+					$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
+				}
+			}
+			unset($s['docs'][$k][$id]);
+		}
+		return [$out, $s];
+	}
+
+	/** After resolve(): a paper tapped on that names somebody else first is told by its number (rule 3). */
+	private function pinned(string $uid, int $id, array $in, array $levels, array $s): array {
+		$u = $id > 0 ? $this->universe($uid, [$id], [$id => $this->seen($uid, $id)]) : [];
+		if (!isset($u[$id])) {
+			return $s;
+		}
+		$was = $this->slotStore($uid);
+		$this->slotsHeld[$uid] = $s;
+		try {
+			$have = $this->slotValues($uid, $levels, [$id], $u);
+			foreach ($in as $l) {
+				$v = is_array($l) ? trim((string)($l['v'] ?? '')) : '';
+				if ($v === '' || !empty($l['pick'])) {
+					continue;
+				}
+				foreach ($levels as $k) {
+					$told = false;
+					foreach ($s['vals'][$k] ?? [] as $y) {
+						$told = $told || in_array(Slots::core($v), array_map(fn ($w) => Slots::core((string)$w), $y['w']), true);
+					}
+					if ($told && ($l['k'] ?? '') !== '' ? $l['k'] === $k : $told) {
+						$want = self::renamed($s['names'][$k] ?? [], [trim(Alike::norm($v)), $v]);
+						$is = $have[$k][$id] ?? null;
+						if ($is === null || (Slots::core($is[1]) !== Slots::core($want[1]) && $is[0] !== $want[0])) {
+							$s['docs'][$k][$id] = $v;
+						}
+					}
+				}
+			}
+		} finally {
+			$this->slotsHeld[$uid] = $was;
+		}
+		return $s;
+	}
+
+	/** The order at a place, with what it says for this paper, and the names to choose from – for the chips of the panel. */
+	public function orderFor(string $uid, int $id, int $node): array {
+		$node = $this->realOf($uid, $node);
+		$path = $this->seen($uid, $id);
+		$this->notPrivate($uid, $path, $id);
+		$levels = $this->own($uid, $node)['rules']['auto'];
+		$u = $this->universe($uid, [$id], [$id => $path]);
+		$have = isset($u[$id]) ? $this->slotValues($uid, $levels, [$id], $u) : [];
+		$ym = isset($u[$id]) ? ($this->docDates($u, [$id])[$id] ?? '') : '';
+		if (isset($have['dated'][$id]) && self::nameDate($path) === null) {
+			$ym = $have['dated'][$id];
+		}
+		$s = $this->slotStore($uid);
+		$out = [];
+		foreach ($levels as $k) {
+			$names = [];
+			foreach ($s['vals'][$k] ?? [] as $x) {
+				$names[] = self::renamed($s['names'][$k] ?? [], [trim(Alike::norm($x['n'])), $x['n']])[1];
+			}
+			$names = array_values(array_unique($names));
+			usort($names, fn ($a, $b) => self::nameCmp($a, $b));
+			$out[] = ['k' => $k, 'name' => $this->levelName($uid, $k), 'is' => match ($k) {
+				'year' => substr($ym, 0, 4), 'month' => $ym === '' ? '' : $this->monthName((int)substr($ym, 5, 2)), 'folder' => '', default => $have[$k][$id][1] ?? '' }, 'all' => array_slice($names, 0, 60)];
+		}
+		return ['levels' => $out];
+	}
+
+	// ------------------------------------------------------------------ tried, kept
+
+	/**
+	 * How the papers of a place would be sorted by these levels – nothing is changed. The first 3000 papers are enough to see it.
+	 * @return array{rows:list<array{name:string,n:int,depth:int,none:bool}>,more:int,total:int,way:list<string>,part:bool}
+	 */
+	public function sorted(string $uid, int $node, array $in, int $id = 0): array {
+		$node = $this->realOf($uid, $node);
+		$n = $this->own($uid, $node);
+		if ($id > 0) {
+			$this->notPrivate($uid, $this->seen($uid, $id), $id);
+		}
+		[$levels, $s] = $this->resolve($uid, $id, $in, $this->slotStore($uid));
+		$s = $this->pinned($uid, $id, $in, $levels, $s);
+		// only what is counted already: a preview does not wait. Without a memory cache nothing is ever kept, and every view counts anyway
+		$p = $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
+		$have = array_diff_key(($p['sets'] ?? [])[$node] ?? [], $this->privateIds($uid));
+		$total = count($have) + ($id > 0 && !isset($have[$id]) ? 1 : 0);
+		$ids = array_slice(array_keys($have), 0, 3000);
+		if ($id > 0 && !in_array($id, $ids, true)) {
+			$ids[] = $id;
+		}
+		$was = $this->slotStore($uid);
+		$this->slotsHeld[$uid] = $s;
+		try {
+			$u = array_intersect_key($this->universe($uid, $ids), array_flip($ids));
+			$virt = [];
+			$n['rules']['auto'] = $levels;
+			foreach ($in as $l) {   // a year tapped is read at that spot on its fellows, too: as filing will do it (BinderAlike, rule 11)
+				if (is_array($l) && ($l['k'] ?? '') === 'year' && preg_match('/^(?:19|20)\d\d$/', (string)($l['v'] ?? '')) && isset($u[$id])) {
+					$y = Alike::setPlaces([['year', (string)$l['v']] + (is_numeric($l['at'] ?? null) ? [2 => (int)$l['at']] : [])], self::textOf($this->norms([$id])[$id] ?? '  '));
+					$n['rules']['like'][] = ['m' => $this->complete($uid, $id, $u[$id], $y, $n['path']), 'clip' => !empty($u[$id]['clip'])];
+				}
+			}
+			$tabs = $this->autoTabs([$node => $n], [$node => array_fill_keys(array_keys($u), true)], $u, $virt, $uid);
+			$virt = self::settle($virt, $tabs);
+		} finally {
+			$this->slotsHeld[$uid] = $was;
+			$this->normOf = $this->rawOf = [];
+		}
+		$kids = [];
+		foreach ($virt as $v) {
+			$kids[$v['parent']][] = $v;
+		}
+		$rows = [];
+		$way = [];
+		$all = 0;
+		$walk = function (int $at, int $g) use (&$walk, &$rows, &$way, &$all, $kids, $tabs, $id): void {
+			$list = $kids[$at] ?? [];
+			usort($list, fn ($a, $b) => [$a['sort'], self::nameKey($a['name'])] <=> [$b['sort'], self::nameKey($b['name'])]);
+			foreach ($list as $v) {
+				$here = $id > 0 && isset($tabs[$v['id']][$id]);
+				if ($here) {
+					$way[] = $v['name'];
+				}
+				$all++;
+				if (count($rows) < 60) {
+					$rows[] = ['name' => $v['name'], 'n' => count($tabs[$v['id']] ?? []), 'depth' => $g, 'none' => !empty($v['none']), 'here' => $here];
+				}
+				$walk($v['id'], $g + 1);
+			}
+		};
+		$walk($node, 1);
+		return ['rows' => $rows, 'more' => $all - count($rows), 'total' => $total, 'way' => $way, 'part' => count($have) > 3000, 'pending' => $p === null];
+	}
+
+	private function keeps(): bool {
+		try {
+			return \OCP\Server::get(\OCP\ICacheFactory::class)->isLocalCacheAvailable();
+		} catch (\Throwable $e) {
+			return true;
+		}
+	}
+
+	/** Only the order of a place (and names tapped), nothing filed: for a paper that lies there already. Taken back like a filing. */
+	public function arrange(string $uid, int $id, int $node, array $in, string $token = ''): array {
+		if ($token !== '') {
+			$this->undoAlike($uid, $token, false);
+		}
+		$node = $this->realOf($uid, $node);
+		$n = $this->own($uid, $node);
+		if ($id > 0) {
+			$this->notPrivate($uid, $this->seen($uid, $id), $id);
+		}
+		return OneCommit::run($this->db, function () use ($uid, $id, $node, $n, $in): array {
+			$was = $this->slotStore($uid);
+			[$levels, $s] = $this->resolve($uid, $id, $in, $was);
+			$s = $this->pinned($uid, $id, $in, $levels, $s);
+			if ($s !== $was) {
+				$this->keepSlots($uid, $s);
+			}
+			$undo = ['token' => bin2hex(random_bytes(8)), 'rules' => [$node => $n['rules']], 'marks' => [], 'files' => [], 'made' => [], 'slots' => $was];
+			$this->set($uid, $node, null, ['auto' => $levels] + $n['rules']);
+			$this->keepUndo($uid, $undo);
+			return ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'path' => implode(' › ', $n['path']), 'marks' => [], 'vague' => false, 'n' => 0, 'docs' => [], 'near' => [],
+				'years' => null, 'year' => null, 'else' => 0, 'only' => true];
+		});
+	}
+
+	/** Which of these names have sent this user something: typed into "Comes in", they mean the sender. @return list<string> */
+	public function knownSenders(string $uid, array $words): array {
+		$out = [];
+		foreach (array_slice($words, 0, 20) as $w) {
+			$want = is_string($w) && !self::isJoined($w) ? DocTypes::sameName($w) : '';
+			if ($want === '') {
+				continue;
+			}
+			// (the table of senders is shared by all users: only papers of this one count)
+			$ids = array_keys($this->store->sentBy(fn (string $s) => DocTypes::sameName($s) === $want, $uid));
+			foreach (array_chunk($ids, 500) as $some) {
+				if (array_filter($this->store->docs($some), fn ($d) => (string)$d['owner'] === $uid) !== []) {
+					$out[] = $w;
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** An own placeholder called otherwise; the name must not be taken. */
+	public function renameLevel(string $uid, string $k, string $name): array {
+		$s = $this->slotStore($uid);
+		$name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name) ?? ''), 0, 40, 'UTF-8');
+		if (!isset($s['own'][$k]) || trim(Alike::norm($name)) === '') {
+			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
+		}
+		foreach ($this->levels($uid) as $l) {
+			if ($l['id'] !== $k && Alike::norm($l['name']) === Alike::norm($name)) {
+				throw new \InvalidArgumentException($this->l->t('There is one with this name already.'));
+			}
+		}
+		$s['own'][$k]['name'] = $name;
+		$this->keepSlots($uid, $s);
+		return ['levels' => $this->levels($uid)];
+	}
+
+	/** The other tabs beside one that made itself – to be put together with. @return array{name:string,others:list<string>} */
+	public function besideTab(string $uid, int $id): array {
+		$v = $this->tabFor($uid, $id);
+		$out = [];
+		foreach ($this->placed($uid)['virt'] as $x) {
+			if ($x['id'] !== $id && $x['auto'] === $v['auto'] && empty($x['none'])) {
+				$out[$x['name']] = true;
+			}
+		}
+		$out = array_map('strval', array_keys($out));
+		usort($out, fn ($a, $b) => self::nameCmp($a, $b));
+		return ['name' => $v['name'], 'others' => array_values(array_diff($out, [$v['name']]))];
+	}
+
+	private function tabFor(string $uid, int $id): array {
+		$v = ($this->placed($uid)['virt'] ?? [])[$id] ?? null;
+		if ($v === null || in_array($v['auto'], Slots::PLAIN, true) || !empty($v['none'])) {
+			throw new \InvalidArgumentException($this->l->t('This tab cannot be renamed.'));
+		}
+		return $v;
+	}
+
+	/** A tab that made itself gets another name – wherever this value stands. Called like another one: both are one tab from now on. */
+	public function renameTab(string $uid, int $id, string $name): array {
+		$v = $this->tabFor($uid, $id);
+		$name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name) ?? ''), 0, 120, 'UTF-8');
+		$to = trim(Alike::norm($name));
+		if ($to === '') {
+			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
+		}
+		$s = $this->slotStore($uid);
+		$names = $s['names'][$v['auto']] ?? [];
+		unset($names[$to]);   // it is called so itself now: no way on from there, no circle
+		foreach ($this->placed($uid)['virt'] as $x) {
+			if ($x['auto'] === $v['auto'] && empty($x['none']) && $x['name'] === $name && ($x['key'] ?? '') !== $to) {
+				$names[$x['key']] = $name;   // known by a number ("Account …4567"): both by their name from now on
+			}
+		}
+		if (($v['key'] ?? '') !== $to || $v['name'] !== $name) {
+			$names[$v['key']] = $name;
+		}
+		$s['names'][$v['auto']] = $names;
+		$this->keepSlots($uid, $s);
+		return ['ok' => true, 'name' => $name];
+	}
+
+	/** For the file of one's own filing (exportNodes()): without what belongs to single papers. */
+	private function slotsOut(string $uid): array {
+		$s = $this->slotStore($uid);
+		return ['own' => (object)$s['own'], 'vals' => (object)$s['vals'], 'names' => (object)$s['names']];
+	}
+
+	/** Out of such a file, beside what is there; nothing in it is trusted. */
+	private function slotsIn(string $uid, array $in): void {
+		$s = $this->slotStore($uid);
+		$cut = fn (mixed $v, int $n): string => is_scalar($v) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v) ?? ''), 0, $n, 'UTF-8') : '';
+		foreach (is_array($in['own'] ?? null) ? array_slice($in['own'], 0, 200, true) : [] as $k => $o) {
+			if (Slots::own((string)$k) && Slots::ok((string)$k) && is_array($o) && $cut($o['name'] ?? '', 40) !== '' && !isset($s['own'][$k])) {
+				$label = trim(Alike::norm($cut($o['label'] ?? '', 60)));
+				$s['own'][$k] = ['name' => $cut($o['name'], 40), 'how' => $label !== '' ? 'label' : 'words'] + ($label !== '' ? ['label' => $label] : []);
+			}
+		}
+		$known = fn (string $k): bool => Slots::ok($k) && (!Slots::own($k) || isset($s['own'][$k]));
+		foreach (is_array($in['vals'] ?? null) ? $in['vals'] : [] as $k => $list) {
+			foreach ($known((string)$k) && is_array($list) ? array_slice($list, 0, 500) : [] as $x) {
+				$n = is_array($x) ? $cut($x['n'] ?? '', 120) : '';
+				$w = is_array($x) && is_array($x['w'] ?? null) ? array_values(array_filter(array_map(fn ($y) => $cut($y, 120), array_slice($x['w'], 0, 20)), fn ($y) => trim(Alike::norm($y)) !== '')) : [];
+				if ($n !== '' && $w !== [] && !in_array($n, array_column($s['vals'][$k] ?? [], 'n'), true)) {
+					$s['vals'][$k][] = ['n' => $n, 'w' => $w];
+				}
+			}
+		}
+		foreach (is_array($in['names'] ?? null) ? $in['names'] : [] as $k => $list) {
+			foreach ($known((string)$k) && is_array($list) ? array_slice($list, 0, 1000, true) : [] as $key => $n) {
+				if ($cut($n, 120) !== '') {
+					$s['names'][$k][mb_substr((string)$key, 0, 160, 'UTF-8')] ??= $cut($n, 120);
+				}
+			}
+		}
+		$this->keepSlots($uid, $s);
+	}
+}

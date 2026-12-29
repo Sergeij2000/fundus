@@ -926,9 +926,10 @@ class ApiController extends Controller {
 		};
 		return $this->collectCall(function ($uid) use ($op, $id, $node, $other, $token, $a, $b, $whole, $list) {
 			$s = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
+			$levels = is_array($this->request->getParam('levels')) ? $list('levels') : null;   // none sent: the order stays as it is
 			$do = fn () => match ($op) {
-				'file' => $s->fileAlike($uid, $id, $node, ['token' => $token, 'marks' => $list('marks'), 'plus' => $list('plus'), 'also' => $list('also'), 'in' => $list('in'), 'out' => $list('out'), 'made' => $list('made')]),
-				'differ' => $s->differ($uid, $id, $node, $other, $a, $b, $whole, $token, array_map('intval', $list('made'))),
+				'file' => $s->fileAlike($uid, $id, $node, ['token' => $token, 'marks' => $list('marks'), 'plus' => $list('plus'), 'also' => $list('also'), 'in' => $list('in'), 'out' => $list('out'), 'made' => $list('made'), 'levels' => $levels]),
+				'differ' => $s->differ($uid, $id, $node, $other, $a, $b, $whole, $token, array_map('intval', $list('made')), $levels),
 				'undo' => $s->undoAlike($uid, $token),
 				'empty', 'delete' => $s->emptyNode($uid, $node, $op === 'delete', $whole),
 				'inbox' => $s->toInbox($uid, $list('ids')),
@@ -936,11 +937,21 @@ class ApiController extends Controller {
 				'count' => $s->countAlike($uid, $id, $list('marks'), $list('also')),
 				'words' => ['find' => $find = $s->joinedFor($uid, $id, $a), 'words' => $find !== '' ? [] : $s->wordsOn($uid, $id, $list('words'))],
 				'stacks' => $s->stacks($uid, $node),
+				// the order inside a binder (BinderOrder)
+				'guess' => $s->guessLevel($uid, $id, $a, $b, $whole),
+				'home' => ['names' => $s->household($uid, $a)],
+				'order' => $s->orderFor($uid, $id, $node),
+				'sorted' => $s->sorted($uid, $node, $list('levels'), $id),
+				'arrange' => $s->arrange($uid, $id, $node, $list('levels'), $token),
+				'level' => $s->renameLevel($uid, $a, $b),
+				'known' => ['senders' => $s->knownSenders($uid, $list('words'))],
+				'beside' => $s->besideTab($uid, $node),
+				'tab' => $s->renameTab($uid, $node, $a),
 				'same' => ['made' => $s->sameTabs($uid, $node, $other), 'nodes' => $s->tree($uid)],
 				default => throw new \InvalidArgumentException('op'),
 			};
 			// what changes where papers lie is told to the lists (JUST FILED in BinderService)
-			return in_array($op, ['file', 'differ', 'undo', 'inbox'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do) : $do();
+			return in_array($op, ['file', 'differ', 'undo', 'inbox', 'arrange'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do, $op === 'arrange' ? [$id] : []) : $do();
 		});
 	}
 
@@ -998,19 +1009,6 @@ class ApiController extends Controller {
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
-	}
-
-	/** Document types (Administration settings → Fundus, 1.2.6.38): the list. Admins only. */
-	public function getDocRules(): JSONResponse {
-		$dr = \OCP\Server::get(\OCA\Fundus\Service\DocRules::class);
-		return new JSONResponse($dr->load() + ['meta' => $dr->meta()]);
-	}
-
-	/** Saves the list; every entry is then recognised anew in the background (IndexStore::fillClasses). Admins only. */
-	public function setDocRules(): JSONResponse {
-		$p = $this->request->getParams();
-		$dr = \OCP\Server::get(\OCA\Fundus\Service\DocRules::class);
-		return new JSONResponse($dr->save(['types' => $p['types'] ?? []]) + ['meta' => $dr->meta()]);
 	}
 
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */

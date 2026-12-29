@@ -136,7 +136,14 @@ The template **Private person** has seven binders, as on a shelf: 1 Finance & ba
 
 **To build your filing completely anew:** open **Proposals** and tick **Replace my present filing with this proposal**. You see the new filing with its numbers and can still change it. Only **Replace filing …** removes the present binders and makes the new ones. Fundus asks first and offers to save the present filing as a file. That file holds binders, tabs and rules, but not what you filed by hand. Your documents stay where they are, and the private area stays untouched.
 
-Create a binder of your own with **New filing binder**. Under **Rules** you decide what goes into it, for example a word or a sender. With the tick **Photos and videos** a binder takes your pictures and films too.
+Create a binder of your own with **New filing binder**. Under **Rules** there are two rows:
+
+- **Comes in:** type a word, a sender or a folder; Fundus finds out which it is. If the entry says the wrong thing, tap it: **Word** becomes **Sender** and back.
+- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Levels of your own come into being [when you file](#fh-place-order).
+
+![The rules of a filing binder](binder-rules 70%)
+
+What is seldom needed is behind **More**, for example the tick **Photos and videos** for a binder with your pictures.
 
 > **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals**.
 
@@ -444,9 +451,31 @@ Then you see what went along. A tap on a name shows how the document begins.
 
 Only what was in the same place goes along. What is already filed elsewhere stays there.
 
+### Sorting further: tap words in the document {#fh-place-order}
+
+A filing binder sorts itself inside, for example **Health › Recipient › Doctor › Year**. There is nothing to set up: when filing, simply tap the words in the document in the order it should be sorted by.
+
+1. Open the document, choose **File away …** and go to the binder. The text of the document is shown at the bottom.
+2. Tap a word, such as the recipient's name. Part of a name is enough. With the mouse you can also mark it in the document beside the panel.
+3. If Fundus does not know the word yet, it asks once: “What is …?” Tap a suggestion such as **Doctor**, or type a name of your own, for example “Flight school”.
+
+![A name Fundus does not know yet](place-ask 80%)
+
+Dates, number plates, account numbers and numbers such as “Customer no.” need no question. The path grows at the top, and below it you see how things will be sorted:
+
+![Recipient, doctor and year tapped](place-order 80%)
+
+- **Changing the order:** tap a level, then **further up**, **further down** or **Remove**.
+- **All other documents** in the binder are sorted by the same levels, future ones too.
+- **“without Doctor”:** here lies what bears no name Fundus knows. Open a document, tap the name, then **Apply**. The other letters of this doctor follow.
+- **A scan without readable text:** tap the level and choose the name from the list.
+- **Two spellings, two tabs?** Hold a tab in the filing, on a computer right-click it, and choose **Rename or put together …**.
+
+If the document is in the right binder already, the button says **Apply**. Fundus then only changes how the binder is sorted.
+
 ### Marking it yourself, filing by year {#fh-place-mark}
 
-You can mark before filing with **Mark words or the year …** and afterwards with **Mark it yourself …**. With the mouse it also works right in the document beside it, as long as **File away** is open. Tap the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.
+Fundus finds out by itself which documents go along. If it gets that wrong, tap **Mark it yourself …** after filing and then the words all of them have in common. You can also stroke over them. A second tap takes the mark away. Just above you see how many documents match.
 
 ![Yellow must be on it, blue is the year](place-mark 80%)
 
@@ -454,13 +483,13 @@ You can mark before filing with **Mark words or the year …** and afterwards wi
 - **Blue** is a year. Fundus reads the year at this spot on every document and files it in the tab of that year. Missing tabs are made by themselves. If there is no year at that spot, the document stays in the tab above.
 - If it has to be exactly this year, tap it once more. The number then turns yellow.
 
-**A document is in the wrong year?** Open it and tap **File away …** in the share menu. Fundus begins where it lies. Mark the right year and tap **Apply**. You need not mark anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
+**A document is in the wrong year?** Open it and tap **File away …** in the share menu. Fundus begins where it lies. Tap the right year, then **Apply**. You need not tap anything else: Fundus finds the documents of the same kind itself and files them by the year at this spot, too.
 
 **Out of a search:** what you searched for is marked already when you file. The × takes it away. A joined search becomes the rule as a whole:
 
 `"Sample Bank" AND "Anna Example" AND ("statement" OR "securities statement")`
 
-File one of its results, and both kinds of statements go to the same place, future ones too. You can write the same text in the personal settings, at the binder under **Rules** in the row **Words**. A minus in front means “without”.
+File one of its results, and both kinds of statements go to the same place, future ones too. You can write the same text in the personal settings, at the binder under **Rules** at **Comes in**. A minus in front means “without”.
 
 > Fundus compares the text of a document, about the first two pages. A scan therefore needs [text recognition](#fh-ocr). Photos and videos are filed one by one.
 
@@ -470,12 +499,13 @@ In the **inbox**, **Lay out in stacks …** puts documents that look alike on st
 
 ![Lay out in stacks](place-stacks 75%)
 
-What Fundus has learned is shown in the personal settings, at the binder under **Rules** in the row **Learned**. There you can take it away again.
+What Fundus has learned is shown in the personal settings, at the binder under **Rules**, behind **More**, in the row **Learned**. There you can take it away again.
 
 ### Filed wrongly? Back into the inbox {#fh-filing-back}
 
 - **A binder or tab:** hold it in the filing, on a computer right-click it. **Empty …** puts all documents back into the inbox, **Delete …** takes the binder with its tabs away as well. You can rename it there, too.
-- **Single documents:** choose them in the list and tap **Into the inbox** at the bottom. Fundus remembers that they do not belong there.
+- **An open document:** tap **File away …** in the share menu, then **Filing** at the top. The first folder is **Inbox – without a place**. Go into it and tap **File here**.
+- **Several documents:** choose them in the list and tap **Into the inbox** at the bottom. Fundus remembers that they do not belong there.
 - **Changed your mind?** Right afterwards **Undo** brings everything back, deleted binders too.
 
 The documents are always in the inbox afterwards, wherever they were before. A document that also stands in a second place when you empty or delete one stays there. What Fundus learned for the binder while filing is forgotten, so you can start anew. Rules you typed yourself stay when you empty it. The inbox does not show photos and videos.

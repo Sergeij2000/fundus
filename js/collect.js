@@ -6693,7 +6693,7 @@
 			if (!way.length && view.inbox !== null && view.inbox !== undefined) {
 				card('inbox', tr('Inbox – without a place'), view.inbox, () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
 			}
-			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, inside: way.length > 0 }));
+			(view.kids || []).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, k.count, () => go(way.concat([{ id: k.id, name: k.name, named: k.named }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, named: k.named, inside: way.length > 0 }));
 			if (list.children.length) {
 				box.appendChild(list);
 			} else if (!way.length) {
@@ -6810,7 +6810,7 @@
 					parts[parts.length - 1].node.addEventListener('contextmenu', (e) => {
 						e.preventDefault();
 						if (e.pointerType !== 'touch') {
-							o.nodeMenu({ id: here().id, name: here().name, inside: way.length > 1, here: true }, e.clientX, e.clientY);
+							o.nodeMenu({ id: here().id, name: here().name, named: here().named, inside: way.length > 1, here: true }, e.clientX, e.clientY);
 						}
 					});
 				}

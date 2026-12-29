@@ -99,7 +99,7 @@ trait BinderBranches {
 		foreach ($nodes as $id => $n) {
 			$m = $marks[$id] ?? [];
 			ksort($m);
-			$mine[$tops[$id]][$id] = [$n, $m];
+			$mine[$tops[$id]][$id] = [$n, $m, $this->slotKey($uid, $n['rules']['auto'] ?? [])];
 			$rules[$tops[$id]][$id] = [$n['parent'], $n['rules']];
 			foreach ($n['rules']['except'] ?? [] as $x) {
 				if (isset($tops[$x])) {
@@ -115,7 +115,7 @@ trait BinderBranches {
 	}
 
 	private function commonKey(string $uid): string {
-		return md5(json_encode([$this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'branch3']) ?: '');
+		return md5(json_encode([$this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'branch4']) ?: '');
 	}
 
 	/** @return array<int,int> node => its top binder */
@@ -212,7 +212,7 @@ trait BinderBranches {
 		$light = true;
 		foreach ($ask as $n) {
 			$r = $n['rules'];
-			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && !in_array('sender', $r['auto'] ?? [], true)
+			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && array_diff($r['auto'] ?? [], Slots::PLAIN) === []
 				&& ($r['like'] ?? []) === [] && ($r['unlike'] ?? []) === [];
 		}
 		$sets = array_fill_keys(array_keys($mine), []);
@@ -264,7 +264,7 @@ trait BinderBranches {
 				foreach ($some as $id => $set) {
 					$sets[$id] += $set;
 				}
-				foreach ($this->autoTabs($mine, $some, $u, $virt) as $id => $set) {
+				foreach ($this->autoTabs($mine, $some, $u, $virt, $uid) as $id => $set) {
 					$tabs[$id] = ($tabs[$id] ?? []) + $set;
 				}
 				// read for this part only
@@ -275,7 +275,7 @@ trait BinderBranches {
 		} finally {
 			$this->wordPack = $was;
 		}
-		$virt = self::withoutFew($virt, $tabs);
+		$virt = self::settle(self::withoutFew($virt, $tabs), $tabs);
 		return [$sets + array_intersect_key($tabs, $virt), $virt];
 	}
 

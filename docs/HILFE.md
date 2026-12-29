@@ -165,7 +165,14 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 
 **Die Ablage ganz neu aufbauen:** Öffne **Vorschläge** und setze den Haken bei **Meine bisherige Ablage durch diesen Vorschlag ersetzen**. Du siehst die neue Ablage mit ihren Zahlen und kannst sie noch ändern. Erst **Ablage ersetzen …** entfernt die bisherigen Ordner und legt die neuen an. Fundus fragt vorher nach und bietet an, die jetzige Ablage als Datei zu sichern. Diese Datei enthält Ordner, Register und Regeln, nicht aber, was du von Hand eingeordnet hast. Deine Dokumente bleiben, wo sie sind, und der Privatbereich bleibt unberührt.
 
-Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** bestimmst du, was hineingehört, zum Beispiel ein Wort oder ein Absender. Mit dem Haken **Fotos und Videos** nimmt ein Ordner auch deine Aufnahmen auf.
+Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
+
+- **Hinein kommt:** Schreibe ein Wort, einen Absender oder einen Ordner hinein, Fundus erkennt selbst, was es ist. Steht am Eintrag das Falsche, tippe darauf: Aus **Wort** wird **Absender** und umgekehrt.
+- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen entstehen [beim Ablegen](#fh-place-order).
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-binder-rules-dark.webp"><img src="../img/help/de-binder-rules-light.webp" alt="Die Regeln eines Ablageordners" width="70%"></picture>
+
+Selten Gebrauchtes steht hinter **Mehr**, zum Beispiel der Haken **Fotos und Videos** für einen Ordner mit deinen Aufnahmen.
 
 > **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
 
@@ -499,11 +506,35 @@ Danach siehst du, was mitgegangen ist. Ein Tipp auf einen Namen zeigt, wie das D
 
 Mitgenommen wird nur, was am selben Platz lag. Was schon woanders abgelegt ist, bleibt dort.
 
+<a id="fh-place-order"></a>
+
+### Weiter sortieren: Wörter im Dokument antippen
+
+Ein Ablageordner sortiert sich innen selbst, zum Beispiel **Gesundheit › Empfänger › Arzt › Jahr**. Dafür richtest du nichts ein: Tippe beim Ablegen einfach die Wörter im Dokument an, in der Reihenfolge, in der sortiert werden soll.
+
+1. Dokument öffnen, **Ablegen …** wählen und zum Ablageordner gehen. Unten steht der Text des Dokuments.
+2. Ein Wort antippen, etwa den Namen des Empfängers. Bei einem Namen genügt ein Teil davon. Mit der Maus kannst du auch im Dokument daneben markieren.
+3. Kennt Fundus das Wort noch nicht, fragt es einmal: „Was ist …?“ Tippe auf einen Vorschlag wie **Arzt** oder schreibe einen eigenen Namen hinein, zum Beispiel „Flugschule“.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-ask-dark.webp"><img src="../img/help/de-place-ask-light.webp" alt="Ein Name, den Fundus noch nicht kennt" width="80%"></picture>
+
+Datum, Kennzeichen, Kontonummern und Nummern wie „Kunden-Nr.“ erkennt Fundus ohne Frage. Oben wächst der Pfad, darunter siehst du, wie sortiert wird:
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-order-dark.webp"><img src="../img/help/de-place-order-light.webp" alt="Empfänger, Arzt und Jahr angetippt" width="80%"></picture>
+
+- **Reihenfolge ändern:** auf eine Stufe tippen, dann **weiter nach vorn**, **weiter nach hinten** oder **Entfernen**.
+- **Alle anderen Dokumente** im Ablageordner sortiert Fundus nach denselben Stufen, auch künftige.
+- **„ohne Arzt“:** Hier liegt, wo Fundus keinen bekannten Namen findet. Öffne ein Dokument, tippe den Namen an und dann auf **Anwenden**. Die übrigen Briefe dieses Arztes folgen.
+- **Ein Scan ohne lesbaren Text:** Tippe auf die Stufe und wähle den Namen aus der Liste.
+- **Zwei Schreibweisen, zwei Register?** Halte in der Ablage ein Register gedrückt, am Computer rechte Maustaste, und wähle **Umbenennen oder zusammenlegen …**.
+
+Liegt das Dokument schon im richtigen Ordner, heißt der Knopf **Anwenden**. Fundus ändert dann nur die Sortierung.
+
 <a id="fh-place-mark"></a>
 
 ### Selbst markieren, nach Jahren ordnen
 
-Markieren kannst du vor dem Ablegen mit **Wörter oder Jahr markieren …** und danach mit **Selbst markieren …**. Mit der Maus geht es auch direkt im Dokument daneben, solange **Ablegen** offen ist. Tippe auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.
+Welche Dokumente mitgehen, findet Fundus selbst. Liegt es daneben, tippe nach dem Ablegen auf **Selbst markieren …** und dann auf die Wörter, die auf allen stehen. Du kannst auch darüberstreichen. Ein zweiter Tipp nimmt die Markierung weg. Gleich darüber steht, wie viele Dokumente passen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-mark-dark.webp"><img src="../img/help/de-place-mark-light.webp" alt="Gelb muss draufstehen, Blau ist das Jahr" width="80%"></picture>
 
@@ -511,13 +542,13 @@ Markieren kannst du vor dem Ablegen mit **Wörter oder Jahr markieren …** und 
 - **Blau** ist eine Jahreszahl. Fundus liest das Jahr auf jedem Dokument an dieser Stelle und legt es in das Register dieses Jahres. Fehlende Register entstehen von selbst. Steht dort kein Jahr, bleibt das Dokument im Register darüber.
 - Soll es genau dieses eine Jahr sein, tippe noch einmal darauf. Dann wird die Zahl gelb.
 
-**Ein Dokument steht im falschen Jahr?** Öffne es und tippe im Teilen-Menü auf **Ablegen …**. Fundus beginnt dort, wo es liegt. Markiere die richtige Jahreszahl und tippe auf **Anwenden**. Mehr musst du nicht markieren: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
+**Ein Dokument steht im falschen Jahr?** Öffne es und tippe im Teilen-Menü auf **Ablegen …**. Fundus beginnt dort, wo es liegt. Tippe die richtige Jahreszahl an und dann auf **Anwenden**. Mehr musst du nicht antippen: Fundus sucht die gleichartigen Dokumente selbst und ordnet auch sie nach dem Jahr an dieser Stelle.
 
 **Aus einer Suche heraus:** Was du gesucht hast, ist beim Ablegen schon markiert. Das × nimmt es weg. Eine verknüpfte Suche wird als Ganzes zur Regel:
 
 `"Musterbank" UND "Anna Beispiel" UND ("Kontoauszug" ODER "Depotauszug")`
 
-Legst du ein Ergebnis davon ab, kommen Kontoauszüge und Depotauszüge an denselben Platz, auch künftige. Denselben Text kannst du in den persönlichen Einstellungen beim Ablageordner unter **Regeln** in die Zeile **Wörter** schreiben. Ein Minus davor heißt „ohne“.
+Legst du ein Ergebnis davon ab, kommen Kontoauszüge und Depotauszüge an denselben Platz, auch künftige. Denselben Text kannst du in den persönlichen Einstellungen beim Ablageordner unter **Regeln** bei **Hinein kommt** eintragen. Ein Minus davor heißt „ohne“.
 
 > Fundus vergleicht den Text eines Dokuments, etwa die ersten zwei Seiten. Ein Scan braucht deshalb die [Texterkennung](#fh-ocr). Fotos und Videos werden einzeln abgelegt.
 
@@ -529,14 +560,15 @@ Im **Eingang** legt **Stapel verteilen …** gleichartige Dokumente auf Stapel. 
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-stacks-dark.webp"><img src="../img/help/de-place-stacks-light.webp" alt="Stapel verteilen" width="75%"></picture>
 
-Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen beim Ablageordner unter **Regeln** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
+Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen beim Ablageordner unter **Regeln** hinter **Mehr** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
 
 <a id="fh-filing-back"></a>
 
 ### Falsch abgelegt? Zurück in den Eingang
 
 - **Einen Ablageordner oder ein Register:** in der Ablage gedrückt halten, am Computer mit der rechten Maustaste klicken. **Leeren …** legt alle Dokumente zurück in den Eingang, **Löschen …** nimmt den Ordner mit seinen Registern gleich mit. Umbenennen geht dort auch.
-- **Einzelne Dokumente:** in der Liste auswählen und unten auf **In den Eingang** tippen. Fundus merkt sich, dass sie nicht dorthin gehören.
+- **Ein geöffnetes Dokument:** im Teilen-Menü auf **Ablegen …** tippen, dann oben auf **Ablage**. Der erste Ordner ist **Eingang – ohne Platz**. Gehe hinein und tippe auf **Hier ablegen**.
+- **Mehrere Dokumente:** in der Liste auswählen und unten auf **In den Eingang** tippen. Fundus merkt sich, dass sie nicht dorthin gehören.
 - **Doch nicht?** Direkt danach stellt **Rückgängig** alles wieder her, auch gelöschte Ordner.
 
 Die Dokumente liegen danach immer im Eingang, egal wo sie vorher waren. Steht ein Dokument beim Leeren oder Löschen zugleich an einem zweiten Platz, bleibt es dort. Was Fundus für den Ordner beim Ablegen gelernt hat, ist vergessen, du kannst also neu anfangen. Selbst eingetragene Regeln bleiben beim Leeren bestehen. Fotos und Videos zeigt der Eingang nicht.

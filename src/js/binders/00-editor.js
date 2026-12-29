@@ -6,7 +6,6 @@
  *   FundusBinderEditor(o)  o.treeBox, o.msg, o.t, o.op(what) → Promise(info): add {parent, name}, set {id, name |
  *                          rules | star}, del {id}; o.show(node) (the count, personal page), o.stars (the template:
  *                          the ✱ choice), o.template (the questions), o.empty (text without binders), o.onDraw(info),
- *                          o.editTypes() (a link beside the document types: the admin page's list, 1.2.7.5);
  *                          the proposal as a draft (1.2.7.6): o.idPrefix, o.busyText / o.doneText, o.noConfirm,
  *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
@@ -395,7 +394,9 @@
 		let dragId = 0;
 		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
 		const infoOpen = new Set();   // the ⓘ explanations shown (1.2.7.65)
-		let multiOpen = '';           // the list of types or exceptions open ("id:types")
+		const moreOf = new Set();     // "More" unfolded (1.3.6.14)
+		const sortedOf = {};          // node id → how it is sorted inside, as the server answered
+		let multiOpen = '';           // the list of exceptions open ("id:except")
 		const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
 
 		/*
@@ -574,6 +575,7 @@
 				});
 				return [b, hint];
 			};
+			let into = box;   // where the next rows go: the rules, or what is behind "More"
 			const row = (label, control, infoBtn, cls) => {
 				const r2 = el('div', 'fundus-bd-r' + (cls ? ' ' + cls : ''));
 				const lab = el('span', 'fundus-bd-rk', label);
@@ -582,74 +584,118 @@
 				// every row keeps the room of an ⓘ at its right, so the fields end in one line (1.2.7.67, Jo)
 				ctl.appendChild(infoBtn ? infoBtn[0] : el('span', 'fundus-bd-info-gap'));
 				r2.append(lab, ctl);
-				box.appendChild(r2);
+				into.appendChild(r2);
 				if (infoBtn) {
-					box.appendChild(infoBtn[1]);
+					into.appendChild(infoBtn[1]);
 				}
 				return r2;
 			};
-			/** Entries as chips with × and a field to type more (Enter, ";" or leaving the field takes it). */
-			const chips = (k, list, hint, folders) => {
-				const wrap = el('div', 'fundus-bd-chipbox');
-				(list || []).forEach((v) => {
-					const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + k, v);
-					const x = el('button', 'fundus-bd-chipx', '×');
-					x.type = 'button';
-					x.setAttribute('aria-label', t('Remove “{name}”', { name: v }));
-					x.addEventListener('click', () => save({ [k]: (r[k] || []).filter((y) => y !== v) }));
-					c.appendChild(x);
-					wrap.appendChild(c);
-				});
+			/** One chip with ×. */
+			const chipOf = (cls, text, label, away) => {
+				const c = el('span', 'fundus-bd-chip ' + cls);
+				if (label) {
+					c.appendChild(label);
+				}
+				c.appendChild(el('span', '', text));
+				const x = el('button', 'fundus-bd-chipx', '×');
+				x.type = 'button';
+				x.setAttribute('aria-label', t('Remove “{name}”', { name: text }));
+				x.addEventListener('click', away);
+				c.appendChild(x);
+				return c;
+			};
+			/** A field to type more: Enter, ";" or leaving it takes it. */
+			const typeMore = (wrap, hint, empty, take) => {
 				const i = el('input', 'fundus-bd-chipin');
 				i.type = 'text';
 				i.spellcheck = false;
 				i.autocapitalize = 'off';
-				i.placeholder = (list || []).length ? '' : hint;
+				i.placeholder = empty ? hint : '';
 				i.setAttribute('aria-label', hint);
-				const take = () => {
+				const go = () => {
 					const add = split(i.value);
-					if (!add.length) {
-						return;
-					}
-					const now = r[k] || [];   // with what was added since this was drawn
-					const have = now.map((x) => x.toLowerCase());
-					const more = add.filter((x) => !have.includes(x.toLowerCase()));
 					i.value = '';
-					if (more.length) {
-						save({ [k]: now.concat(more) });
+					if (add.length) {
+						take(add);
 					}
 				};
 				i.addEventListener('keydown', (e) => {
 					if (e.key === 'Enter' || e.key === ';') {
 						e.preventDefault();
-						take();
+						go();
 					}
 				});
-				i.addEventListener('change', take);
+				i.addEventListener('change', go);
 				wrap.appendChild(i);
 				wrap.addEventListener('click', (e) => {
 					if (e.target === wrap) {
 						i.focus();
 					}
 				});
-				if (folders) {
-					const b = el('button', 'fundus-dr-pick');
-					b.type = 'button';
-					b.title = t('Choose folder …');
-					b.setAttribute('aria-label', t('Choose folder …'));
-					b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/></svg>';
-					const fake = { value: '' };
-					b.addEventListener('click', (ev) => {
-						ev.preventDefault();
-						fake.value = (r[k] || []).join('; ');
-						pickFolder(fake, (v) => save({ [k]: split(v) }));
+			};
+			const more = (k, add) => {   // with what was added since this was drawn
+				const have = (r[k] || []).map((x) => x.toLowerCase());
+				return (r[k] || []).concat(add.filter((x, i) => !have.includes(x.toLowerCase()) && add.indexOf(x) === i));
+			};
+			const chips = (k, list, hint) => {
+				const wrap = el('div', 'fundus-bd-chipbox');
+				(list || []).forEach((v) => wrap.appendChild(chipOf('fundus-bd-chip-' + k, v, null, () => save({ [k]: (r[k] || []).filter((y) => y !== v) }))));
+				typeMore(wrap, hint, !(list || []).length, (add) => save({ [k]: more(k, add) }));
+				return wrap;
+			};
+			/*
+			 * "COMES IN" – ONE FIELD (1.3.6.14, Jo: "slim, intuitive, without searching the manual"). Words, senders and folders were three rows to be
+			 * told apart before typing anything. Now Fundus tells: "/" begins a folder, "@" or a web address is a sender, a name that sends letters
+			 * is a sender, everything else a word. What it took it for stands on the chip; a tap there turns a word into a sender and back.
+			 * They are kept in the rules as before (words, senders, folders). Test: ui/order_rules.js
+			 */
+			const KIND = { words: t('Word'), senders: t('Sender'), folders: t('Folder') };
+			const comesIn = () => {
+				const wrap = el('div', 'fundus-bd-chipbox');
+				['words', 'senders', 'folders'].forEach((k) => (r[k] || []).forEach((v) => {
+					let label = null;
+					if (k === 'folders') {
+						label = el('span', 'fundus-bd-kind', KIND[k]);
+					} else {
+						const to = k === 'words' ? 'senders' : 'words';
+						label = el('button', 'fundus-bd-kind', KIND[k]);
+						label.type = 'button';
+						label.title = to === 'senders' ? t('Take it as a sender') : t('Take it as a word');
+						label.setAttribute('aria-label', KIND[k] + ' – ' + label.title);
+						label.addEventListener('click', () => save({ [k]: r[k].filter((y) => y !== v), [to]: more(to, [v]) }));
+					}
+					wrap.appendChild(chipOf('fundus-bd-chip-' + k, v, label, () => save({ [k]: (r[k] || []).filter((y) => y !== v) })));
+				}));
+				const none = !['words', 'senders', 'folders'].some((k) => (r[k] || []).length);
+				typeMore(wrap, o.template ? t('e.g. invoice, Company, @domain.de, /House/Craftsmen – {own}: own addresses') : t('e.g. invoice, Company, @domain.de, /House/Craftsmen'), none, async (add) => {
+					const put = { words: [], senders: [], folders: [] };
+					const ask = [];
+					add.forEach((v) => {
+						if (v.startsWith('/')) {
+							put.folders.push(v);
+						} else if (v === '{own}' || v.includes('@') || /^[\w-]+(\.[\w-]+)+$/.test(v) && /\.[a-z]{2,}$/i.test(v)) {
+							put.senders.push(v);
+						} else {
+							put.words.push(v);
+							ask.push(v);
+						}
 					});
-					wrap.appendChild(b);
-				}
+					if (o.known && ask.length) {
+						const known = await o.known(ask).catch(() => []);
+						put.words = put.words.filter((v) => !known.includes(v));
+						put.senders.push(...known);
+					}
+					const patch = {};
+					Object.keys(put).filter((k) => put[k].length).forEach((k) => { patch[k] = more(k, put[k]); });
+					save(patch);
+				});
+				const fake = { value: (r.folders || []).join('; ') };
+				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(fake, (v) => save({ folders: split(v) })));
+				wrap.appendChild(b);
 				return wrap;
 			};
 			/** A choice of several: the chosen ones as chips on a button; the ticks in a list below it. */
-			const multi = (k, all, chosen, none, onSave, extra) => {
+			const multi = (k, all, chosen, none, onSave) => {
 				const wrap = el('div', 'fundus-bd-multi');
 				const b = el('button', 'fundus-bd-multibtn');
 				b.type = 'button';
@@ -687,34 +733,94 @@
 						w2.append(c, lab);
 						l.appendChild(w2);
 					});
-					if (extra) {
-						l.appendChild(extra);
-					}
 					wrap.appendChild(l);
 				}
 				return wrap;
 			};
-			// the explanation of the whole, once, at the top
-			const top = el('div', 'fundus-bd-rhead');
-			const all1 = info1('all', t('Fundus files a document here when it has one of these words, senders or folders – and, if types are ticked, is of one of them. A tab only gets documents that also suit the binders above it. Without any rules only what you put here yourself.') + ' ' + t('Words can be joined: "Company" AND ("invoice" OR "contract"). Then all of it must be on the document.'));
-			top.append(el('span', 'fundus-bd-rtitle', t('Fundus files here what has one of these:')), all1[0]);
-			box.append(top, all1[1]);
-			const shell = el('div', 'fundus-bd-rgroup');
-			box.appendChild(shell);
-			const toShell = (r2) => shell.appendChild(r2);
-			toShell(row(t('Words'), chips('words', r.words, t('e.g. B-XY123 or: "Company" AND ("invoice" OR "contract")'))));
-			toShell(row(t('Senders'), chips('senders', r.senders, o.template ? t('Company or @domain.de – {own}: own') : t('Company or @domain.de'))));
-			toShell(row(t('Folders'), chips('folders', r.folders, t('e.g. /House/Craftsmen'), true)));
-			// only these document types
-			let typesExtra = null;
-			if (o.editTypes) {
-				typesExtra = el('button', 'fundus-bd-typelink', t('Edit document types …'));
-				typesExtra.type = 'button';
-				typesExtra.addEventListener('click', o.editTypes);
+			row(t('Comes in'), comesIn(), info1('all', t('What has one of these comes here: a word in the name, the title or at the beginning, a sender or a folder. A tab only gets documents that also suit the binders above it. Without any entry a binder holds what its tabs hold and what you file by hand. Words can be joined with AND, OR and brackets.')), 'fundus-bd-in');
+			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
+			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
+			const abox = el('div', 'fundus-bd-order');
+			const pathBox = el('div');
+			const seen = el('div', 'fundus-bd-sorted');
+			window.FundusOrder.path(pathBox, {
+				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => ({ k, name: names.get(k) })), all: info.levels || [],
+				change: (l) => save({ auto: l.map((x) => x.k) }),
+				rename: o.levelName ? async (l) => {
+					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });
+					const name = a.ok ? String(a.value || '').trim() : '';
+					if (name && name !== l.name) {
+						try {
+							info.levels = (await o.levelName(l.k, name)).levels;
+							redraw();
+						} catch (e) {
+							msg.textContent = e.message;
+						}
+					}
+				} : null,
+			});
+			abox.append(pathBox, seen);
+			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it. New ones, such as doctor or flight school, come into being when you file: tap the word in the document.')), 'fundus-bd-by');
+			if (o.sorted && (r.auto || []).length) {
+				const key2 = n.id + ':' + JSON.stringify(r.auto) + ':' + n.count;
+				const had = sortedOf[n.id];
+				if (had && had.key === key2) {
+					if (had.res) {
+						window.FundusOrder.tree(seen, had.res, { tr: t, max: 8 });
+					}
+				} else if (!waiting) {   // asked once for the same order, as with the counts of the rules below
+					const mine = sortedOf[n.id] = { key: key2, res: had ? had.res : null };
+					o.sorted(n).then((x) => {
+						mine.res = x;
+						if (sortedOf[n.id] === mine) {
+							redraw();
+						}
+					}).catch(() => {});
+				}
 			}
-			row(t('Only types'), multi('types', info.types, r.types || [], t('all'), (v) => save({ types: v }), typesExtra));
-			// not what lies in another binder (only binders at the top, not its own)
+			// everything seldom needed behind "More"; what is set there is said on it, so nothing works unseen
+			const rest = el('div', 'fundus-bd-more');
 			const tops = info.nodes.filter((x) => x.depth === 1 && !n.path.startsWith(x.path + ' › ') && x.id !== n.id && !x.auto);
+			const typesSet = (r.types || []).map((id) => ((info.types || []).find((x) => x.id === id) || { name: id }).name);
+			const set = [];
+			if (typesSet.length) {
+				set.push(t('Only types') + ': ' + typesSet.join(', '));
+			}
+			if (tops.some((x) => (r.except || []).includes(x.id))) {
+				set.push(t('Not from') + ': ' + tops.filter((x) => (r.except || []).includes(x.id)).map((x) => x.name).join(', '));
+			}
+			if ((r.like || []).length) {
+				set.push(t('Learned') + ' (' + r.like.length + ')');
+			}
+			if ((r.unlike || []).length) {
+				set.push(t('Moved away') + ' (' + r.unlike.length + ')');
+			}
+			if (r.media) {
+				set.push(r.media === 'images' ? t('Photos and videos') : t('Clips'));
+			}
+			if (n.star) {
+				set.push('✱ ' + starName(n.star));
+			}
+			const moreOpen = moreOf.has(n.id);
+			const mb = el('button', 'fundus-bd-morebtn', (moreOpen ? '▾ ' : '▸ ') + t('More'));
+			mb.type = 'button';
+			mb.setAttribute('aria-expanded', String(moreOpen));
+			if (set.length) {
+				mb.appendChild(el('span', 'fundus-bd-moreset', set.join(' · ')));
+			}
+			mb.addEventListener('click', () => {
+				moreOf.has(n.id) ? moreOf.delete(n.id) : moreOf.add(n.id);
+				redraw();
+			});
+			rest.hidden = !moreOpen;
+			into = rest;
+			// document types are no longer chosen here (1.3.6.14, Jo: never used them in rules); those set before go on working and can be taken away
+			if (typesSet.length) {
+				const wrap = el('div', 'fundus-bd-chipbox');
+				r.types.forEach((id, i) => wrap.appendChild(chipOf('fundus-bd-chip-types', typesSet[i], null, () => save({ types: r.types.filter((y) => y !== id) }))));
+				row(t('Only types'), wrap, info1('types', t('Set in an earlier version: only documents of these kinds come here by the rules. Take one away and it no longer counts.')));
+			}
+			// not what lies in another binder (only binders at the top, not its own)
 			if (tops.length) {
 				row(t('Not from'), multi('except', tops, r.except || [], t('– none –'), (v) => save({ except: v })), info1('except', t('What already lies in the binders ticked here does not come here as well.')));
 			}
@@ -738,45 +844,6 @@
 			};
 			lessons('like', t('Learned'), t('Learned when you filed documents here: what has all of this comes here, too. Take one away and its documents go back, except those you filed yourself.'));
 			lessons('unlike', t('Moved away'), t('You filed documents of this kind somewhere else: they do not come here any more. Take it away and the rules above hold for them again.'));
-			// automatic tabs (1.2.7.46): three levels at most, "per folder below" may come again
-			if (n.depth < info.max) {
-				const arow = el('div', 'fundus-bd-auto-row');
-				const kinds = [['year', t('per year')], ['month', t('per month')], ['folder', t('per folder below')], ['sender', t('per sender')]];
-				const cur = r.auto || [];
-				const pick = (val, none, skip, label) => {
-					const sel = el('select');
-					sel.setAttribute('aria-label', label);
-					[['', none]].concat(kinds.filter(([v]) => !skip.includes(v))).forEach(([v, l]) => {
-						const op = el('option', '', l);
-						op.value = v;
-						sel.appendChild(op);
-					});
-					sel.value = val || '';
-					return sel;
-				};
-				const s1 = pick(cur[0], t('– none –'), [], t('Automatic tabs'));
-				const s2 = pick(cur[1], t('– nothing –'), [cur[0]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below'));
-				const s3 = pick(cur[2], t('– nothing –'), [cur[0], cur[1]].filter((x) => x !== 'folder'), t('Automatic tabs') + ' – ' + t('below') + ' 2');
-				s2.disabled = !cur[0] || n.depth + 1 >= info.max;
-				s3.disabled = !cur[1] || s2.disabled || n.depth + 2 >= info.max;
-				const send = () => {
-					const a = [];
-					[s1, s2, s3].forEach((x) => {
-						if (x.value && !x.disabled && (x.value === 'folder' || !a.includes(x.value)) && a.length === [s1, s2, s3].indexOf(x)) {
-							a.push(x.value);
-						}
-					});
-					save({ auto: a });
-				};
-				[s1, s2, s3].forEach((x) => x.addEventListener('change', send));
-				arow.append(s1);
-				[s2, s3].forEach((x) => {
-					const next = el('span', 'fundus-bd-auto-next');
-					next.append(el('span', 'fundus-bd-auto-below', t('below')), x);
-					arow.append(next);
-				});
-				row(t('Tabs by itself'), arow, info1('auto', t('Fundus makes these tabs from the documents and keeps them up to date: a new year, month or folder gets its tab by itself. Date: when a photo was taken, else a date in the file’s name (20220109, 9.1.2022, 9. Januar 2022 …), else the file’s date. Folders below: those below the folder in the rules (or above), else the folder a document lies in. A sender needs three documents.')), 'fundus-bd-auto-field');
-			}
 			// the template: tabs made from each user's documents (1.2.7.4)
 			if (o.stars) {
 				const sel = el('select', 'fundus-bd-starsel');
@@ -814,6 +881,8 @@
 			};
 			mrow.append(box2('images', t('Photos and videos')), box2('clips', t('Clips')));
 			row(t('Takes also'), mrow, info1('media', t('Photos and videos: image and video files belong here – with folders above only those from these folders; no other binder takes them. Clips: the clips saved with Fundus belong here – no other binder takes them. One or the other.')), 'fundus-bd-media');
+			into = box;
+			box.append(mb, rest);
 			// a folder of these rules is private: it stands in the binder "Private" and nowhere else – without a word this one would just
 			// stay at 0 (1.3.5.11; a folder of Jo's did so for a day). Told only while the private area is unlocked.
 			(r.folders || []).forEach((f) => {

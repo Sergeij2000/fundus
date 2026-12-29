@@ -22,9 +22,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	<!-- settings in groups on a toned ground, as in Chrome (1.2.7.39, Jo: variant C, the Fundus tone) -->
 	<section class="fundus-group" id="fundus-g-filing">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::filing()); ?><span><?php p($l->t('Filing')); ?></span></h3>
-		<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js; the document types below it (1.2.7.5) -->
+		<!-- the template of the filing binders every user starts from (1.2.7.4), drawn by js/admin.js with js/binders.js -->
 		<div id="fundus-bt" data-labels="<?php p((string)json_encode($_['docLabels'] ?? [])); ?>">
-			<!-- four parts, each for one question (1.3.1.11, Jo): who may take which template, change one, what holds for all, the document types -->
+			<!-- three parts, each for one question (1.3.1.11, Jo): who may take which template, change one, what holds for all -->
 			<div id="fundus-bt-offer" class="fundus-bt-part">
 				<h4><?php p($l->t('Offer templates')); ?></h4>
 				<p class="settings-hint"><?php p($l->t('Ticked templates are offered to the users, to all or only to certain groups. Each account chooses on its personal Fundus page which one it takes its proposals from. The templates work as they are – you do not have to do anything here.')); ?></p>
@@ -66,25 +66,13 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				</p>
 				<p id="fundus-bt-msg-how" class="fundus-admin-msg" aria-live="polite"></p>
 			</div>
-			<?php if (isset($_['docRules'])) { ?>
-			<!-- the document types (1.2.6.38), below the template since 1.2.7.5 and folded away: rarely changed -->
-			<div id="fundus-docrules" data-rules="<?php p((string)json_encode($_['docRules'], JSON_UNESCAPED_UNICODE)); ?>" data-labels="<?php p((string)json_encode($_['docLabels'])); ?>" data-meta="<?php p((string)json_encode($_['docRulesMeta'] ?? (object)[])); ?>">
-				<h4 class="fundus-fold-h"><button type="button" id="fundus-dr-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-dr-body"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('Document types')); ?> <span id="fundus-dr-count" class="fundus-fold-count"></span></button></h4>
-				<p id="fundus-dr-meta" class="settings-hint fundus-meta" hidden></p>
-				<div id="fundus-dr-body" hidden>
-					<p class="settings-hint"><?php p($l->t('Fundus recognises what a document is (invoice, contract, notice …) and shows it in the list. Words: they name the type in a search and mark it in the name, title and first page of a document. The types serve the rules of the filing binders too. After a change Fundus recognises all documents anew in the background.')); ?></p>
-					<div class="fundus-dr-list fundus-scrollbox" data-kind="types"></div>
-					<p class="fundus-admin-row"><button type="button" class="fundus-dr-add" data-kind="types"><?php p($l->t('Add a type')); ?></button></p>
-				</div>
-			</div>
-			<?php } ?>
 		</div>
 	</section>
 	<section class="fundus-group" id="fundus-g-ai">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::ai()); ?><span><?php p($l->t('AI')); ?></span></h3>
 		<!-- the connection to an AI (1.2.7.15): drawn by js/admin.js from /api/admin/ai -->
 		<div id="fundus-ai" class="fundus-ai">
-			<!-- folded like the document types (1.2.7.19, Jo: the administration as simple as the app) -->
+			<!-- folded (1.2.7.19, Jo: the administration as simple as the app) -->
 			<h3 class="fundus-fold-h"><button type="button" id="fundus-ai-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-ai-fbody"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('Connection to an AI')); ?></button></h3>
 			<div id="fundus-ai-fbody" hidden>
 				<p class="settings-hint"><?php p($l->t('The connection is ready for later functions of Fundus. At present Fundus sends no documents to it; only “Check the connection” asks a short question.')); ?></p>

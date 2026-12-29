@@ -437,6 +437,18 @@ trait BinderAlike {
 			$undo['marks'][$f] = $ms;
 		}
 		$rules = [];
+		if (is_array($opt['levels'] ?? null)) {   // the order inside, tapped in the panel (BinderOrder)
+			$was = $this->slotStore($uid);
+			[$levels, $slots] = $this->resolve($uid, $id, $opt['levels'], $was);
+			$slots = $this->pinned($uid, $id, $opt['levels'], $levels, $slots);
+			if ($slots !== $was) {
+				$undo['slots'] = $was;
+				$this->keepSlots($uid, $slots);
+			}
+			if ($levels !== $nodes[$node]['rules']['auto']) {
+				$rules[$node] = ['auto' => $levels] + $nodes[$node]['rules'];
+			}
+		}
 		$ruleOf = function (int $n) use (&$rules, $nodes): array {
 			return $rules[$n] ?? $nodes[$n]['rules'];
 		};
@@ -727,12 +739,12 @@ trait BinderAlike {
 	 * The answer: $a tells the paper filed, $b the other ("" when only one of them has something there). Both lessons get their mark, and the
 	 * papers of the other binder that have $a move over. $whole: all of them belong to the new place – the lesson moves.
 	 */
-	public function differ(string $uid, int $id, int $node, int $other, string $a, string $b, bool $whole, string $token, array $made = []): array {
+	public function differ(string $uid, int $id, int $node, int $other, string $a, string $b, bool $whole, string $token, array $made = [], ?array $levels = null): array {
 		$this->undoAlike($uid, $token, false);
 		if ($whole) {
-			return $this->fileAlike($uid, $id, $node, ['whole' => true, 'made' => $made, 'marks' => $this->lessonFor($uid, $id, $other)]);
+			return $this->fileAlike($uid, $id, $node, ['whole' => true, 'made' => $made, 'levels' => $levels, 'marks' => $this->lessonFor($uid, $id, $other)]);
 		}
-		return OneCommit::run($this->db, function () use ($uid, $id, $node, $other, $a, $b, $made): array {
+		return OneCommit::run($this->db, function () use ($uid, $id, $node, $other, $a, $b, $made, $levels): array {
 			$base = $this->lessonFor($uid, $id, $other);
 			if ($base === [] || (trim($a) === '' && trim($b) === '')) {
 				throw new \InvalidArgumentException('differ');
@@ -748,8 +760,8 @@ trait BinderAlike {
 				$this->set($uid, $other, null, $new);
 			}
 			// without a sign of its own the paper goes alone
-			$r = trim($a) !== '' ? $this->fileAlikeInOne($uid, $id, $node, ['whole' => true, 'made' => $made, 'marks' => array_merge($base, [['text', $a]])])
-				: $this->fileAlikeInOne($uid, $id, $node, ['made' => $made]);
+			$r = trim($a) !== '' ? $this->fileAlikeInOne($uid, $id, $node, ['whole' => true, 'made' => $made, 'levels' => $levels, 'marks' => array_merge($base, [['text', $a]])])
+				: $this->fileAlikeInOne($uid, $id, $node, ['made' => $made, 'levels' => $levels]);
 			$u = $this->undoKept($uid);
 			if ($u !== null) {
 				$u['rules'][$other] = $before;
@@ -859,6 +871,9 @@ trait BinderAlike {
 				$qb = $this->db->getQueryBuilder();
 				$qb->delete('fundus_binder_doc')->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
 					->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+			}
+			if (is_array($u['slots'] ?? null)) {
+				$this->keepSlots($uid, $u['slots']);
 			}
 			$rows = [];
 			foreach ($u['marks'] as $f => $ms) {

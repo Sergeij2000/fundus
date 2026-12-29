@@ -480,7 +480,6 @@
 			}, 30000);
 		}
 		draw();
-		docRules(post, msg, t);
 		binderTemplate(post, t);
 	}
 
@@ -636,7 +635,6 @@
 			template: true,
 			empty: t('No binders in this template.'),
 			onDraw: head,
-			editTypes: () => window.dispatchEvent(new CustomEvent('fundus-types-open')),
 		});
 		const fetchOne = async (b) => {
 			const r = await post('bindertemplate' + (b ? '?base=' + b : ''), null);
@@ -695,14 +693,6 @@
 				await (e.detail && e.detail.base ? go(e.detail.base) : load());
 			} catch (x) {
 				// the next change brings it
-			}
-		});
-		// the document types changed below: their names and new ones in the rules (1.2.7.5)
-		window.addEventListener('fundus-types-changed', async () => {
-			try {
-				await load();
-			} catch (e) {
-				// the next change brings them
 			}
 		});
 		const shown = () => window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { shown: true } }));
@@ -1022,7 +1012,7 @@
 			// a copy offered first
 			const a = await window.FundusAsk({
 				title: t('Back to the original of “{name}”?', { name }),
-				text: t('Your changes to the present template are lost. The document types stay as they are, and so do the users’ own filing binders.'),
+				text: t('Your changes to the present template are lost. The users’ own filing binders stay as they are.'),
 				check: { label: t('Save the present template as a file first'), checked: true },
 				ok: t('Replace template'),
 				cancel: t('Cancel'),
@@ -1066,260 +1056,6 @@
 		})();
 	}
 
-	/*
-	 * Document types (1.2.6.38, Jo; the areas gone 1.2.7.4): the list, editable – built-in entries renamed, given words or
-	 * switched off; own ones added and removed. Each change is saved at once, like the rest of this page.
-	 */
-	function docRules(post, msg, t) {
-		const box = document.getElementById('fundus-docrules');
-		if (!box) {
-			return;
-		}
-		let rules;
-		let labels;
-		try {
-			rules = JSON.parse(box.dataset.rules);
-			labels = JSON.parse(box.dataset.labels);
-		} catch (e) {
-			return;
-		}
-		const metaEl = document.getElementById('fundus-dr-meta');
-		let meta = {};
-		try {
-			meta = JSON.parse(box.dataset.meta || '{}');
-		} catch (e) {
-			meta = {};
-		}
-		// when the list was changed last (1.2.7.29): below the heading, folded or not
-		const typing = window.FundusTyping(box, () => {});
-		const showMeta = () => {
-			if (metaEl) {
-				metaEl.textContent = metaLine(meta, t, false);
-				metaEl.hidden = metaEl.textContent === '';
-			}
-		};
-		showMeta();
-		const list = (v) => (v || []).join(', ');
-		const split = (v) => String(v || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
-		let timer = 0;
-		let turn = Promise.resolve();   // one after the other (1.3.2.2): a new type without its id yet was sent twice
-		const save = () => {
-			clearTimeout(timer);
-			timer = setTimeout(() => {
-				timer = 0;
-				turn = turn.then(saveNow);
-			}, 400);
-		};
-		const saveNow = async () => {
-			msg.textContent = t('Saving …');
-			try {
-				// the entries themselves: they take their ids; a new row still without a name is not kept – and stays
-				const sent = { types: rules.types.filter((e) => e.id || e.name) };
-				const r = await post('docrules', rules);
-				if (!r.ok) {
-					throw new Error(String(r.status));
-				}
-				const kept = await r.json();
-				meta = kept.meta || meta;
-				showMeta();
-				// the page stays as it is (1.2.6.40, Jo: it jumped elsewhere after each input – everything was
-				// drawn anew): new entries only take their ids; drawn anew only when the server dropped one
-				let same = true;
-				['types'].forEach((k) => {
-					const named = sent[k];
-					if ((kept[k] || []).length !== named.length) {
-						same = false;
-						return;
-					}
-					named.forEach((e, i) => {
-						if (!e.id) {
-							e.id = kept[k][i].id;
-						}
-					});
-				});
-				// changed again meanwhile, or being typed in: the next answer
-				if (!same && !timer && typing.ask()) {
-					rules = kept;
-					draw();
-				}
-				msg.textContent = t('Saved – Fundus recognises the documents anew in the background.');
-				countTypes();
-				window.dispatchEvent(new CustomEvent('fundus-types-changed'));
-			} catch (e) {
-				msg.textContent = t('Could not be saved.');
-			}
-		};
-		/** A folder more into the field, as in the "Collect" dialog (1.2.6.40, Jo; FundusFolder in js/ask.js). */
-		const pickFolder = async (inp, onChange) => {
-			if (await window.FundusFolder.add(t('Choose folder …'), inp, split, ', ')) {
-				onChange(inp.value);
-			}
-		};
-		const field = (cls, label, value, onChange, wide, hint) => {
-			const w = document.createElement('label');
-			w.className = 'fundus-dr-field ' + cls + (wide ? ' fundus-dr-wide' : '');
-			const s = document.createElement('span');
-			s.textContent = label;
-			const i = document.createElement(wide ? 'textarea' : 'input');
-			if (!wide) {
-				i.type = 'text';
-			} else {
-				i.rows = Math.min(6, Math.ceil(String(value).length / 100) + 1);   // all words in view
-			}
-			i.value = value;
-			if (hint) {
-				i.placeholder = hint;
-			}
-			i.spellcheck = false;
-			i.addEventListener('change', () => onChange(i.value));
-			if (cls === 'fundus-dr-folders') {
-				// the picker button at the right of the field – the look of the "Collect" dialog's
-				const box = document.createElement('span');
-				box.className = 'fundus-dr-pickbox';
-				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(i, onChange));
-				box.append(i, b);
-				w.append(s, box);
-				return w;
-			}
-			w.append(s, i);
-			return w;
-		};
-		function row(kind, e) {
-			const r = document.createElement('div');
-			r.className = 'fundus-dr-row' + (e.off ? ' fundus-dr-off' : '');
-			const head = document.createElement('div');
-			head.className = 'fundus-dr-head';
-			const on = document.createElement('input');
-			on.type = 'checkbox';
-			on.className = 'checkbox';
-			on.id = 'fundus-dr-' + kind + '-' + e.id;
-			on.checked = !e.off;
-			on.addEventListener('change', () => {
-				e.off = !on.checked;
-				r.classList.toggle('fundus-dr-off', e.off);
-				save();
-			});
-			const onL = document.createElement('label');
-			onL.htmlFor = on.id;
-			onL.textContent = t('active');
-			const def = e.builtin ? t(labels[kind][e.id] || e.id) : '';
-			const name = field('fundus-dr-name', t('Name'), e.name || def, (v) => {
-				const isNew = !e.builtin && !e.id && e.name === '';
-				e.name = v.trim() === def ? '' : v.trim();   // the built-in name stays translatable
-				save();
-				// a new entry named (1.2.6.41, Jo): the list sorted again, scrolled to it, the cursor in its words
-				if (isNew && e.name !== '') {
-					draw();
-					show(kind, e, '.fundus-dr-words textarea');
-				}
-			});
-			head.append(on, onL, name);
-			if (!e.builtin) {
-				const del = document.createElement('button');
-				del.type = 'button';
-				del.className = 'fundus-dr-del';
-				del.textContent = t('Remove');
-				del.addEventListener('click', () => {
-					rules[kind] = rules[kind].filter((x) => x !== e);
-					draw();
-					save();
-				});
-				head.append(del);
-			}
-			r.append(head, field('fundus-dr-words', t('Words'), list(e.words), (v) => {
-				e.words = split(v).map((x) => x.toLowerCase());
-				save();
-			}, true));
-			r.fdEntry = e;
-			r.dataset.name = e.name || def;
-			return r;
-		}
-		// shown name: the admin's, else the translated built-in one
-		const shownName = (kind, e) => e.name || (e.builtin ? t(labels[kind][e.id] || e.id) : '');
-		/*
-		 * Each list alphabetically (1.2.6.41, Jo), in a view of its own that scrolls – the page no longer grows
-		 * with every entry; a new entry still without a name at the top
-		 */
-		function draw() {
-			box.querySelectorAll('.fundus-dr-list').forEach((l) => {
-				const kind = l.dataset.kind;
-				const top = l.scrollTop;
-				l.textContent = '';
-				(rules[kind] || []).slice().sort((a, b) => {
-					const na = shownName(kind, a);
-					const nb = shownName(kind, b);
-					return (na === '' ? 0 : 1) - (nb === '' ? 0 : 1) || na.localeCompare(nb, undefined, { sensitivity: 'base' });
-				}).forEach((e) => l.append(row(kind, e)));
-				l.scrollTop = top;
-			});
-		}
-		/** Scrolls the list (not the page) to an entry and puts the cursor into one of its fields. */
-		function show(kind, e, sel) {
-			const l = box.querySelector('.fundus-dr-list[data-kind="' + kind + '"]');
-			const r = [...l.children].find((x) => x.fdEntry === e);
-			if (!r) {
-				return;
-			}
-			l.scrollTop = Math.max(0, r.offsetTop - 6);   // the list is the row's offset parent (position: relative)
-			const f = r.querySelector(sel);
-			if (f) {
-				f.focus({ preventScroll: true });
-			}
-		}
-		/*
-		 * Folded away below the template (1.2.7.5, Jo: rarely changed): "▸ Dokumentenarten (20)"; opened by its
-		 * heading or by "Edit document types …" in a binder's rules
-		 */
-		const foldBtn = document.getElementById('fundus-dr-fold');
-		const body = document.getElementById('fundus-dr-body');
-		const countEl = document.getElementById('fundus-dr-count');
-		function countTypes() {
-			if (countEl) {
-				countEl.textContent = '(' + (rules.types || []).length + ')';
-			}
-		}
-		const fold = (open) => {
-			if (!foldBtn || !body) {
-				return;
-			}
-			body.hidden = !open;
-			foldBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-			foldBtn.querySelector('.fundus-fold-arrow').textContent = open ? '▾' : '▸';
-		};
-		if (foldBtn) {
-			foldBtn.addEventListener('click', () => fold(body.hidden));
-		}
-		// types that came with a template's file (1.2.7.22): the list here drawn anew from the server
-		window.addEventListener('fundus-types-reload', async () => {
-			try {
-				const r = await post('docrules', null);
-				if (r.ok) {
-					rules = await r.json();
-					meta = rules.meta || meta;
-					showMeta();
-					draw();
-					countTypes();
-					window.dispatchEvent(new CustomEvent('fundus-types-changed'));
-				}
-			} catch (e) {
-				// shown anew when the page is opened again
-			}
-		});
-		window.addEventListener('fundus-types-open', () => {
-			fold(true);
-			box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-		});
-		countTypes();
-		box.querySelectorAll('.fundus-dr-add').forEach((b) => b.addEventListener('click', () => {
-			const kind = b.dataset.kind;
-			const e = { id: '', name: '', words: [], off: false, builtin: false };
-			rules[kind].push(e);
-			draw();
-			// the new row at the top of its list: type the name – saved when it is left (an entry without a name is not kept)
-			show(kind, e, '.fundus-dr-name input');
-		}));
-		draw();
-	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', () => {
 			start();
@@ -1689,9 +1425,6 @@
 				try {
 					const r = await call('bindertemplate/import', { data: text, base });
 					say2(t('Template imported: {n} binders and tabs.', { n: r.nodes }) + (r.types ? ' ' + t('{n} document types.', { n: r.types }) : ''));
-					if (r.types) {
-						window.dispatchEvent(new CustomEvent('fundus-types-reload'));
-					}
 					window.dispatchEvent(new CustomEvent('fundus-template-changed', { detail: { base: r.base || base } }));
 				} catch (e) {
 					say2(e.message === 'not a Fundus template' ? t('This is not a Fundus template.') : e.message, true);

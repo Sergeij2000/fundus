@@ -1837,17 +1837,22 @@
  * FILING BY EXAMPLE, the page's part (the server's: lib/Service/BinderAlike.php, with the rules).
  *
  *   FundusPlace.open(o)    the panel "File away": one way for all doors (share menu and right click in the viewer, the bar of a selection, stacks)
- *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in), o.places (where it stands: [{ path }]), o.mouse (words can be marked in the document),
+ *       o.tr, o.request(method, path, data), o.host(), o.doc { id, name }, o.more (ids that go to the same place), o.at (node to begin in), o.places (where it stands: [{ path }]),
  *       o.words (searched for), o.query (the search as typed), o.changed() (something moved: the list is to be fetched anew),
  *       o.word (marked in the document), o.anchor() (what must stay in view), o.next() (the next document, or null), o.done(res), o.closed()
- *   FundusPlace.word(t)    a word marked in the document while the panel is open
+ *   FundusPlace.word(t, must)  words marked in the document while the panel is open: a level of the order; must: what the others must have, too
  *   FundusPlace.stacks(o)  the inbox laid on stacks: o.tr, o.request, o.host(), o.node
  *
  * RULES (Jo, 1.3.6.7)
  *  1. The reader walks to the place as in the filing itself and says "File here". Nothing is asked before that: no fields, no names for parts of
  *     a paper, no rule to confirm. The words "rule", "criterion", "pattern" do not appear.
- *     Marking comes before as well as after (1.3.6.8, Jo: he opened the panel to show the right year on a paper and found no way to mark): a button at
- *     the top, and with the mouse simply in the document beside it. A paper that has its place already begins there – to be corrected, not walked to.
+ *     A paper that has its place already begins there – to be corrected, not walked to.
+ *  1a. The way does not end at the binder (1.3.6.14, Jo: "recipient, doctor, year … marked in the document, slim and intuitive"): the text of the paper
+ *     stands below, a tap on a word in it is the next level – "Health › Recipient › Doctor › Year". Dates and numbers are told apart by Fundus, a
+ *     name is asked for once ("What is …?"). A word of a name is enough; stroked over, it is taken as it is. With the mouse also in the document
+ *     itself. Below the path: how the binder would be sorted. For a paper that lies there already only the order is changed, nothing is filed.
+ *  1b. The first folder at the top is "Inbox – without a place" (Jo): a paper filed wrongly is put back there like into any other – gone into, "File here",
+ *     "Undo", the next document. It alone goes, its fellows stay. (Not a button that acts at once: tried, turned down.) Not where stacks are laid out.
  *  2. Then he sees which papers went along and says of a paper that it does not belong – or that another one does. "Undo" takes all of it back.
  *  3. The document stays in view: the panel lies over the list, not over the paper (wide screens), and is a low sheet on the phone. No veil.
  *  4. The marker is one pen of one colour: what is marked must be on a paper for it to go there. A tap or a stroke marks, a tap takes away.
@@ -1856,7 +1861,7 @@
  *  5. Two that look alike at two places: both side by side, one tap on what tells them apart.
  *  6. The words the paper was searched and found with are marked from the start (1.3.6.9, Jo); the × takes them away. A search joined with
  *     AND, OR and brackets is taken over whole (lib/Service/BinderJoined.php).
- * Tests: ui/place.js, ui/nc_place.js, ui/nc_refile.js
+ * Tests: ui/place.js, ui/order.js, ui/nc_place.js, ui/nc_refile.js, ui/nc_order.js
  */
 (function () {
 	'use strict';
@@ -1872,8 +1877,8 @@
 	const FOLDER = svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
 	const TAB = svg('<path d="M4 9V6.5A1.5 1.5 0 0 1 5.500 5H10l1.500 4H20v9.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/>');
 	const PLUS = svg('<path d="M12 5v14M5 12h14"/>');
+	const INBOX = svg('<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z"/>');
 	const CLOCK = svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>');
-	const PEN = svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.500 6.500l4 4"/>', 18);
 	const STACK = svg('<rect x="4" y="9" width="13" height="11" rx="1.500"/><path d="M7 6h12.500a.5.5 0 0 1 .5.5V17M10 3h12.500"/>');
 	const num = (n) => Number(n).toLocaleString();
 	/** Words as they are compared: the server's Alike::norm(), as far as the marker needs it. */
@@ -1883,7 +1888,7 @@
 	function walker(o, change) {
 		const tr = o.tr;
 		const box = el('div', 'fx-place-nav');
-		const s = { nodes: [], recent: [], at: 0, adding: false, made: [] };
+		const s = { nodes: [], recent: [], at: 0, inbox: false, adding: false, made: [] };
 		const byId = (id) => s.nodes.find((n) => n.id === id) || null;
 		const kids = (id) => s.nodes.filter((n) => n.parent === id);
 		const wayOf = (id) => {
@@ -1906,6 +1911,7 @@
 		};
 		const go = (id) => {
 			s.at = byId(id) ? id : 0;
+			s.inbox = false;
 			s.adding = false;
 			draw();
 			change();
@@ -1934,10 +1940,26 @@
 				const b = btn('fx-place-step' + (here ? ' fx-place-here' : ''), label, () => !here && go(id));
 				return b;
 			};
-			crumb.appendChild(step(tr('Filing'), 0, !way.length));
+			crumb.appendChild(step(tr('Filing'), 0, !way.length && !s.inbox));
+			if (s.inbox) {   // nothing below it
+				crumb.append(el('span', 'fx-place-sep', '›'), step(tr('Inbox – without a place'), 0, true));
+				box.appendChild(crumb);
+				return;
+			}
 			way.forEach((n, i) => crumb.append(el('span', 'fx-place-sep', '›'), step(n.name, n.id, i === way.length - 1)));
 			box.appendChild(crumb);
 			const list = el('div', 'fx-place-list');
+			if (!s.at && o.inbox) {   // rule 1b
+				const b = row(INBOX, tr('Inbox – without a place'), '', () => {
+					s.inbox = true;
+					s.adding = false;
+					draw();
+					change();
+				});
+				b.classList.add('fx-place-inbox');
+				b.appendChild(el('span', 'fx-place-go', '›'));
+				list.appendChild(b);
+			}
 			if (!s.at && s.recent.length) {
 				list.appendChild(el('div', 'fx-place-head', tr('Used lately')));
 				s.recent.map(byId).filter(Boolean).slice(0, 4).forEach((n) => list.appendChild(row(CLOCK, n.name, n.depth > 1 ? n.path : '', () => go(n.id), n.id)));
@@ -2024,7 +2046,7 @@
 			s.recent = (r.recent || []).filter((id) => id > 0);
 			draw();
 		}
-		return { box, load, go, nodeOf, get at() { return s.at; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
+		return { box, load, go, nodeOf, get at() { return s.at; }, get inbox() { return s.inbox; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
 	}
 
 	/** A paper in a list: its name, a tap shows how it begins; the button at the right judges it. */
@@ -2068,6 +2090,82 @@
 	const pen = (tr, m) => el('mark', 'fx-place-mark' + (m.k === 'year' ? ' fx-place-year' : ''), m.k === 'year' ? tr('Year') + ' ' + m.v : m.label || m.v);
 	/** "2022 (3), 2023 (1), without a year (1)" */
 	const perYear = (tr, list) => list.map(([y, n]) => (y || tr('without a year')) + ' (' + num(n) + ')').join(', ');
+
+	/** The lines of a paper as words to tap. @return {{el: Element, line: number, t: string, at: number, year: string}[]} at: words of the text before it */
+	function wordsInto(page, lines) {
+		const words = [];
+		let before = 0;
+		lines.forEach((l, i) => {
+			const d = el('div', 'fx-place-line');
+			l.split(/\s+/).filter(Boolean).forEach((t) => {
+				const w = el('span', 'fx-place-word', t);
+				w.dataset.i = words.length;
+				words.push({ el: w, line: i, t, at: before, year: yearIn(t) });
+				before += plain(t).split(' ').filter(Boolean).length;
+				w.classList.toggle('fx-year', !!yearIn(t));
+				d.append(w, ' ');
+			});
+			page.appendChild(d);
+		});
+		return words;
+	}
+	/** Where these words stand: [first, last] each. */
+	function findIn(words, v) {
+		const out = [];
+		const want = plain(v);
+		for (let a = 0; want && a < words.length; a++) {
+			for (let b = a, t = ''; b < words.length && b < a + 14 && words[b].line === words[a].line; b++) {
+				t = plain(t + ' ' + words[b].t);
+				if (t === want) {
+					out.push([a, b]);
+					break;
+				}
+				if (t.length > want.length) {
+					break;
+				}
+			}
+		}
+		return out;
+	}
+	function paintSpan(words, [a, b], year) {
+		for (let i = a; i <= b; i++) {
+			words[i].el.classList.add('fx-on');
+			words[i].el.classList.toggle('fx-on-y', !!year);
+		}
+		words[a].el.classList.add('fx-on-a');
+		words[b].el.classList.add('fx-on-b');
+	}
+	/** A tap or a stroke over words of one line: run(first, last, tap). A finger that scrolls marks nothing. */
+	function strokes(page, words, run) {
+		const at = (e) => {
+			const t = document.elementFromPoint(e.clientX, e.clientY);
+			const w = t && t.closest('.fx-place-word');
+			return w ? Number(w.dataset.i) : -1;
+		};
+		let from = -1;
+		let last = -1;
+		const trace = () => words.forEach((w, i) => w.el.classList.toggle('fx-trace', from >= 0 && i >= Math.min(from, last) && i <= Math.max(from, last)));
+		page.addEventListener('pointerdown', (e) => {
+			from = last = e.button === 0 ? at(e) : -1;
+		});
+		page.addEventListener('pointermove', (e) => {
+			const i = from >= 0 ? at(e) : -1;
+			if (i >= 0 && i !== last && words[i].line === words[from].line) {
+				last = i;
+				trace();
+			}
+		});
+		const end = (e) => {
+			const [a, b] = [from, last];
+			from = -1;
+			trace();
+			if (a >= 0 && e.type === 'pointerup') {
+				run(Math.min(a, b), Math.max(a, b), a === b);
+			}
+		};
+		page.addEventListener('pointerup', end);
+		page.addEventListener('pointercancel', end);
+	}
 
 	let now = null;   // the panel that is open
 
@@ -2158,7 +2256,7 @@
 		const more = o.more || [];
 		const st = { res: null, out: [], ins: more.slice(), plus: o.word ? [asMark(o.word)] : [], made: [], marks: null };
 		const post = (data) => o.request('POST', '/api/binders/alike', data);
-		const nav = walker(o, () => paintGo());
+		const nav = walker(Object.assign({ inbox: true }, o), () => st.view === 'nav' && toOrder());
 		p.name.textContent = o.doc.name + (more.length ? ' ' + tr('and {n} more', { n: num(more.length) }) : '');
 		let go = null;
 
@@ -2186,10 +2284,301 @@
 		const own = () => st.plus.filter((m) => !m.auto);   // marked by the reader; the others came with the search
 		const cut = (l) => l.map((m) => m.slice(0, 3));
 
-		// ---- the way there
+		// ---- the way there, and on into the document (rule 1a)
+		const ord = { at: -1, base: [], levels: [], taps: [], changed: false, way: [], tree: null, ask: 0 };
+		if (o.word && YEAR.test(o.word.trim())) {
+			ord.taps.push({ k: 'year', name: tr('Year'), v: o.word.trim() });
+		}
+		const pathBox = el('div', 'fx-ord');
+		const askBox = el('div', 'fx-ord-ask');
+		askBox.setAttribute('aria-live', 'polite');
+		const treeBox = el('div', 'fx-ord-preview');
+		const textBox = el('div', 'fx-place-text');
+		let words = null;   // the text of the paper: { el, line, t } per word
+		const sameLevel = (a, b) => (a.k ? a.k === b.k : !b.k && low(a.name) === low(b.name));
+		/** The order of the place gone to, with what was tapped so far. */
+		async function toOrder() {
+			const at = nav.at;
+			p.root.classList.toggle('fx-place-tall', at > 0);
+			textBox.hidden = askBox.hidden = nav.inbox;   // nothing is sorted there
+			if (!at || ord.at === at) {
+				ord.at = at;
+				paintOrder();
+				return;
+			}
+			ord.at = at;
+			let l = [];
+			try {
+				l = (await post({ op: 'order', id: o.doc.id, node: at })).levels;
+			} catch (e) {
+				p.say(e.message);
+			}
+			if (ord.at !== at) {
+				return;
+			}
+			ord.levels = l;
+			ord.changed = false;
+			ord.taps.forEach(join);
+			paintOrder();
+		}
+		function join(t) {
+			const i = ord.levels.findIndex((x) => sameLevel(x, t));
+			if (i >= 0) {
+				ord.levels[i] = Object.assign({}, ord.levels[i], { v: t.v, more: t.more, pick: false });
+			} else if (ord.levels.length < 6) {
+				ord.levels.push(t);
+			} else {
+				p.say(tr('At most {n} levels.', { n: 6 }));
+				return;
+			}
+			ord.changed = true;
+		}
+		const sentLevels = () => ord.levels.map((l) => ({ k: l.k || '', name: l.name, v: l.v || '', how: l.how, label: l.label, more: l.more, pick: !!l.pick,
+			at: l.k === 'year' ? (st.plus.find((m) => m[0] === 'year') || [])[2] : undefined }));
+		function paintOrder() {
+			if (st.view !== 'nav') {
+				return;
+			}
+			const mine = ++ord.ask;
+			const none = nav.inbox || (!nav.at && !ord.taps.length);
+			pathBox.hidden = none;
+			window.FundusOrder.path(pathBox, {
+				tr, start: nav.at ? [nav.path().split(' › ').pop()] : [], levels: nav.at ? ord.levels : ord.taps, hint: tr('tap in the text below …'),
+				change: (l) => {
+					// the year goes with its mark
+					if (!l.some((x) => x.k === 'year')) {
+						st.plus = st.plus.filter((m) => m[0] !== 'year');
+					}
+					ord.taps = ord.taps.filter((t) => l.some((x) => sameLevel(x, t)));
+					if (nav.at) {
+						ord.levels = l;
+						ord.changed = true;
+					} else {
+						ord.taps = l;
+					}
+					paintOrder();
+				},
+				rename: async (l) => {
+					const a = await window.FundusAsk({ tr, title: tr('Rename'), input: { value: l.name, label: tr('Name') }, ok: tr('Rename'), cancel: tr('Cancel') });
+					const name = a.ok ? String(a.value || '').trim() : '';
+					if (name && name !== l.name && await run(() => post({ op: 'level', a: l.k, b: name }))) {
+						ord.levels.concat(ord.taps).filter((x) => x.k === l.k).forEach((x) => { x.name = name; });
+						paintOrder();
+					}
+				},
+			});
+			light();
+			paintGo();
+			ord.way = [];
+			if (!nav.at || !ord.levels.length) {
+				treeBox.textContent = '';
+				return;
+			}
+			treeBox.classList.add('fx-place-busy');
+			setTimeout(async () => {
+				if (mine !== ord.ask) {
+					return;
+				}
+				let t = null;
+				try {
+					t = await post({ op: 'sorted', id: o.doc.id, node: nav.at, levels: sentLevels() });
+				} catch (e) {
+					t = null;
+				}
+				if (mine !== ord.ask) {
+					return;
+				}
+				treeBox.classList.remove('fx-place-busy');
+				treeBox.textContent = '';
+				if (t && t.rows) {
+					ord.way = t.way;
+					ord.tree = t;
+					showTree(treeBox, t);
+				}
+			}, 120);
+		}
+		function showTree(box, t) {
+			if (t.rows.length) {
+				box.appendChild(el('div', 'fx-place-head', tr('This is how it is sorted') + (t.pending ? ' (' + tr('still being counted') + ')' : '')));
+				const b = el('div');
+				window.FundusOrder.tree(b, t, { tr });
+				box.appendChild(b);
+			}
+		}
+		/** The words of the levels and marks light up in the text. */
+		function light() {
+			if (!words) {
+				return;
+			}
+			words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
+			(nav.at ? ord.levels : ord.taps).forEach((l) => {
+				const v = l.at === undefined ? l.v || l.is : '';
+				const y = l.k === 'year' ? words.findIndex((w) => w.year === v) : -1;   // also inside a date
+				const f = l.at !== undefined ? l.at : y >= 0 ? [y, y] : v ? findIn(words, v)[0] : null;
+				if (f) {
+					paintSpan(words, f, l.k === 'year');
+				}
+			});
+		}
+		/** Tapped or stroked over in the text, or marked with the mouse in the document itself. */
+		async function pick(v, line, whole, span) {
+			const old = (nav.at ? ord.levels : ord.taps).findIndex((l) => l.at && span && l.at[0] <= span[0] && l.at[1] >= span[1]);
+			if (old >= 0) {   // tapped again: taken back
+				const l = (nav.at ? ord.levels : ord.taps)[old];
+				ord.taps = ord.taps.filter((x) => !sameLevel(x, l));
+				if (l.k === 'year') {
+					st.plus = st.plus.filter((m) => m[0] !== 'year');
+				}
+				if (nav.at) {
+					const b = ord.base.find((x) => sameLevel(x, l));
+					ord.levels = b ? ord.levels.map((x) => (x === l ? b : x)) : ord.levels.filter((x) => x !== l);
+				}
+				paintOrder();
+				return;
+			}
+			let g = null;
+			if (!await run(async () => { g = await post({ op: 'guess', id: o.doc.id, a: v, b: line, whole }); }, tr('Loading …'))) {
+				return;
+			}
+			const at = words ? findIn(words, g.v).filter(([a, b]) => !span || (a <= span[1] && b >= span[0]))[0] || span : span;
+			const add = (l) => {
+				askBox.textContent = '';
+				const t = Object.assign({ v: g.v }, l, at ? { at } : {});
+				if (t.k === 'year') {
+					const y = yearIn(g.v) || g.v;
+					t.v = y;
+					st.plus = st.plus.filter((m) => m[0] !== 'year').concat([at && words ? ['year', y, words[at[0]].at] : ['year', y]]);
+				}
+				ord.taps = ord.taps.filter((x) => !sameLevel(x, t)).concat([t]);
+				if (nav.at) {
+					const was = ord.levels.find((x) => sameLevel(x, t));
+					if (was && !was.at) {
+						ord.base = ord.base.filter((x) => !sameLevel(x, t)).concat([was]);
+					}
+					join(t);
+					const now2 = ord.levels.find((x) => sameLevel(x, t));
+					if (now2) {
+						now2.at = t.at;
+					}
+				}
+				paintOrder();
+				pathBox.scrollIntoView({ block: 'nearest' });
+			};
+			if (!g.ask) {
+				add(g.k ? { k: g.k, name: g.name } : { k: '', name: g.name, how: g.how, label: g.label });
+				return;
+			}
+			ask(g, add);
+		}
+		const chip = (text, run2, cls) => btn('fx-ord-chip' + (cls ? ' ' + cls : ''), text, run2);
+		function ask(g, add) {
+			askBox.textContent = '';
+			if (g.home) {
+				askBox.append(el('div', 'fx-ord-q', tr('Does “{name}” belong to your household?', { name: g.v })));
+				const line = el('div', 'fx-ord-chips');
+				line.append(chip(tr('Yes'), () => {
+					add(g.sug[0]);
+					others(g.v);
+				}, 'fx-ord-first'), chip(tr('No'), () => {
+					g.home = false;
+					ask(g, add);
+				}));
+				askBox.appendChild(line);
+			} else {
+				askBox.append(el('div', 'fx-ord-q', tr('What is “{name}”?', { name: g.v })));
+				const line = el('div', 'fx-ord-chips');
+				g.sug.forEach((x) => line.appendChild(chip(x.name, () => add(x))));
+				const f = el('form', 'fx-ord-own');
+				const inp = el('input', 'fx-pd-input');
+				inp.type = 'text';
+				inp.maxLength = 40;
+				inp.autocomplete = 'off';
+				inp.placeholder = tr('something else …');
+				inp.setAttribute('aria-label', tr('Name it yourself'));
+				const ok = el('button', 'fx-ord-chip', tr('OK'));
+				ok.type = 'submit';
+				f.append(inp, ok);
+				f.addEventListener('submit', (e) => {
+					e.preventDefault();
+					const name = inp.value.trim();
+					const known = g.sug.find((x) => low(x.name) === low(name));
+					if (name) {
+						add(known || { k: '', name });
+					} else {
+						inp.focus();
+					}
+				});
+				line.appendChild(f);
+				askBox.appendChild(line);
+				const less = el('div', 'fx-place-links');
+				less.append(btn('fx-pd-link', tr('Not a level: the others must have it, too'), () => {
+					askBox.textContent = '';
+					must(g.v);
+				}), btn('fx-pd-link', tr('Cancel'), () => { askBox.textContent = ''; }));
+				askBox.appendChild(less);
+			}
+			askBox.scrollIntoView({ block: 'nearest' });
+		}
+		/** The first of a household told: the others of the same name are offered. */
+		async function others(v) {
+			let r = null;
+			try {
+				r = await post({ op: 'home', a: v });
+			} catch (e) {
+				return;
+			}
+			if (!r || !(r.names || []).length || st.view !== 'nav' || askBox.childNodes.length) {
+				return;
+			}
+			askBox.append(el('div', 'fx-ord-q', tr('Also in your household?')));
+			const line = el('div', 'fx-ord-chips');
+			r.names.forEach((n) => {
+				const c = chip(n, () => {
+					c.remove();
+					const l = [ord.taps, ord.levels].map((x) => x.find((y) => y.k === 'person')).filter(Boolean);
+					l.forEach((x) => { x.more = [...new Set((x.more || []).concat([n]))]; });
+					if (!line.querySelector('.fx-ord-name1')) {
+						askBox.textContent = '';
+					}
+					paintOrder();
+				}, 'fx-ord-name1');
+				line.appendChild(c);
+			});
+			line.appendChild(btn('fx-pd-link', tr('Done'), () => { askBox.textContent = ''; }));
+			askBox.appendChild(line);
+		}
+		const must = (t) => {
+			const m = asMark(t);
+			st.plus = st.plus.filter((x) => (m[0] === 'year' ? x[0] !== 'year' : x[1] !== m[1])).concat([m]);
+			toNav();
+		};
+		/** The text of the paper to tap in, read once. */
+		async function text() {
+			if (textBox.childNodes.length) {
+				light();
+				return;
+			}
+			let r = null;
+			try {
+				r = await post({ op: 'read', id: o.doc.id });
+			} catch (e) {
+				return;   // the panel files without it as well
+			}
+			textBox.textContent = '';
+			if (!r.lines.length) {
+				textBox.appendChild(el('div', 'fx-place-note', tr('Fundus cannot read any text in it.')));
+				return;
+			}
+			textBox.appendChild(el('div', 'fx-place-head', tr('Sort further: tap a name, a number or a date')));
+			const page = el('div', 'fx-place-page');
+			words = wordsInto(page, r.lines);
+			strokes(page, words, (a, b, tap) => pick(words.slice(a, b + 1).map((w) => w.t).join(' '), r.lines[words[a].line], !tap, [a, b]));
+			textBox.appendChild(page);
+			light();
+		}
 		function toNav() {
 			st.view = 'nav';
-			p.root.classList.remove('fx-place-tall');
+			p.root.classList.toggle('fx-place-tall', nav.at > 0);   // the document's text to tap in comes with the binder
 			p.h.textContent = tr('File away');
 			p.body.textContent = p.foot.textContent = '';
 			if ((o.places || []).length) {
@@ -2197,38 +2586,63 @@
 				here.append(el('span', 'fx-place-sub', tr('Lies in')), el('span', 'fx-place-name', o.places.map((x) => x.path).join(', ')));
 				p.body.appendChild(here);
 			}
-			const by = el('div', 'fx-place-by');
-			if (st.plus.some((m) => m[0] !== 'year')) {
+			const req = st.plus.filter((m) => m[0] !== 'year');
+			if (req.length) {
+				const by = el('div', 'fx-place-by');
 				by.appendChild(el('span', 'fx-place-sub', tr('Must be on the others, too')));
-			}
-			st.plus.slice().sort((a, b) => (a[0] === 'year') - (b[0] === 'year')).forEach((m) => {
-				const c = pen(tr, { k: m[0], v: m[1], label: m[3] });
-				const x = btn('fx-place-markx', '×', () => {
-					st.plus.splice(st.plus.indexOf(m), 1);
-					toNav();
+				req.forEach((m) => {
+					const c = pen(tr, { k: m[0], v: m[1], label: m[3] });
+					const x = btn('fx-place-markx', '×', () => {
+						st.plus.splice(st.plus.indexOf(m), 1);
+						toNav();
+					});
+					x.setAttribute('aria-label', tr('Take away “{name}”', { name: m[1] }));
+					c.appendChild(x);
+					by.appendChild(c);
 				});
-				x.setAttribute('aria-label', tr('Take away “{name}”', { name: m[1] }));
-				c.appendChild(x);
-				by.appendChild(c);
-			});
-			const mk = btn('fx-place-pen', undefined, toMark);
-			mk.innerHTML = PEN;
-			mk.appendChild(el('span', '', st.plus.length ? tr('Change the marks …') : tr('Mark words or the year …')));
-			by.appendChild(mk);
-			p.body.appendChild(by);
-			if (o.mouse && !own().length) {
-				p.body.appendChild(el('div', 'fx-place-note', tr('Or mark them right in the document with the mouse.')));
+				const n = el('div', 'fx-place-sub fx-place-count');
+				p.body.append(by, n);
+				post({ op: 'count', id: o.doc.id, marks: cut(req.filter((m) => !m.auto)), also: cut(req.filter((m) => m.auto)) }).then((c) => {
+					n.textContent = c.enough ? c.n === 1 ? tr('1 other document has this') : tr('{n} other documents have this', { n: num(c.n) }) : '';
+				}).catch(() => {});
 			}
-			p.body.appendChild(nav.box);
-			go = btn('fx-pd-yes fx-place-main ' + (o.yesClass || ''), tr('File here'), () => file({}));
+			p.body.append(nav.box, pathBox, askBox, treeBox, textBox);
+			go = btn('fx-pd-yes fx-place-main ' + (o.yesClass || ''), tr('File here'), () => (nav.inbox ? toInbox() : inPlace() && !own().length ? arrange() : file({})));
 			p.foot.appendChild(go);
-			paintGo();
+			toOrder();
+			text();
 		}
+		const inPlace = () => (o.places || []).length > 0 && !more.length && nav.at === nav.nodeOf(o.places[0].path);
+		/** Rule 1b: out of all its places. */
+		const toInbox = () => run(async () => {
+			const r = await post({ op: 'inbox', ids: [o.doc.id].concat(more) });
+			st.res = { token: r.token, id: o.doc.id, node: 0, path: tr('Inbox – without a place'), n: 0, docs: [], near: [], marks: [], vague: false, years: null, year: null, else: 0, only: true, inbox: true };
+			told();
+			toDone();
+			if (o.done) {
+				o.done(st.res);
+			}
+		});
+		/** It lies there already: only how the binder is sorted, and whose names stand on this paper. */
+		const arrange = () => run(async () => {
+			st.res = await post({ op: 'arrange', id: o.doc.id, node: nav.at, levels: sentLevels() });
+			told();
+			toDone();
+			if (o.done) {
+				o.done(st.res);
+			}
+		});
 		function paintGo() {
 			if (go) {
-				go.disabled = !nav.at;
-				// where it lies already there is nothing to file, only what was marked to apply
-				const same = own().length && (o.places || []).length && nav.at === nav.nodeOf(o.places[0].path);
+				if (nav.inbox) {
+					go.disabled = !more.length && !(o.places || []).length;   // it lies there already
+					go.textContent = tr('File here');
+					go.title = '';
+					return;
+				}
+				// where it lies already there is nothing to file, only what was marked or sorted to apply
+				const same = inPlace();
+				go.disabled = !nav.at || (same && !own().length && !ord.changed);
 				go.textContent = same ? tr('Apply') : tr('File here');
 				go.title = nav.at ? nav.path() : '';
 			}
@@ -2241,6 +2655,9 @@
 			}
 			if (c.marks || st.marks) {
 				data.marks = c.marks || st.marks;
+			}
+			if (ord.changed) {
+				data.levels = sentLevels();
 			}
 			if (st.res) {
 				data.token = st.res.token;
@@ -2263,8 +2680,11 @@
 			p.root.classList.remove('fx-place-tall');
 			st.view = 'done';
 			p.body.textContent = p.foot.textContent = '';
-			p.h.textContent = tr('Filed');
-			p.body.appendChild(el('div', 'fx-place-to', r.path + (r.year ? ' › ' + r.year : '')));
+			p.h.textContent = r.only && !r.inbox ? tr('Sorted') : tr('Filed');
+			p.body.appendChild(el('div', 'fx-place-to', [r.path].concat(r.inbox ? [] : ord.way.length ? ord.way : r.year ? [r.year] : []).join(' › ')));
+			if (ord.changed && ord.tree && !r.inbox) {
+				showTree(p.body, ord.tree);
+			}
 			if (r.years) {
 				p.body.appendChild(el('div', 'fx-place-note fx-place-years', tr('By year: {list}', { list: perYear(tr, r.years) })));
 				if (r.years.some(([y]) => !y)) {
@@ -2286,7 +2706,7 @@
 				if (r.n > r.docs.length) {
 					p.body.appendChild(el('div', 'fx-place-note', tr('… and {n} more', { n: num(r.n - r.docs.length) })));
 				}
-			} else {
+			} else if (!r.only) {
 				p.body.appendChild(el('div', 'fx-place-note', r.vague ? tr('Fundus found nothing on it to recognise others by. Mark what must be on them, or leave it at this one.')
 					: tr('No others like it yet. Those to come will be filed here by themselves.')));
 			}
@@ -2327,9 +2747,10 @@
 			st.ins = more.slice();
 			nav.clearMade();
 			await nav.load();
-			nav.go(nav.at);
+			ord.at = -1;
 			told();
 			toNav();
+			nav.go(nav.at);
 		});
 
 		// ---- the marker (rule 4)
@@ -2349,42 +2770,13 @@
 			const page = el('div', 'fx-place-page');
 			p.body.append(el('div', 'fx-place-note', r.lines.length ? tr('Tap or stroke over the words that all of them have in common.') + ' ' + tr('A year turns blue: the documents then go into tabs by the year that stands there.')
 				: tr('Fundus cannot read any text in it.')), chips, count, page);
-			const words = [];   // { el, line, t, at: words of the text before it }
-			let before = 0;
-			r.lines.forEach((l, i) => {
-				const d = el('div', 'fx-place-line');
-				l.split(/\s+/).filter(Boolean).forEach((t) => {
-					const w = el('span', 'fx-place-word', t);
-					w.dataset.i = words.length;
-					words.push({ el: w, line: i, t, at: before, year: yearIn(t) });
-					before += plain(t).split(' ').filter(Boolean).length;
-					w.classList.toggle('fx-year', !!yearIn(t));
-					d.append(w, ' ');
-				});
-				page.appendChild(d);
-			});
+			const words = wordsInto(page, r.lines);
 			const spans = new Map();   // mark → [from, to] in words
 			const find = (v, at) => {
 				const all = finds(v);
 				return all.sort((x, y) => Math.abs(words[x[0]].at - at) - Math.abs(words[y[0]].at - at))[0] || null;
 			};
-			const finds = (v) => {
-				const out = [];
-				const want = plain(v);
-				for (let a = 0; want && a < words.length; a++) {
-					for (let b = a, t = ''; b < words.length && b < a + 14 && words[b].line === words[a].line; b++) {
-						t = plain(t + ' ' + words[b].t);
-						if (t === want) {
-							out.push([a, b]);
-							break;
-						}
-						if (t.length > want.length) {
-							break;
-						}
-					}
-				}
-				return out;
-			};
+			const finds = (v) => findIn(words, v);
 			/** The word a year stands in, the nearest to its place. */
 			const findYear = (m) => words.map((w, i) => [w, i]).filter(([w]) => w.year === m.v).sort((x, y) => Math.abs(x[0].at - m.at) - Math.abs(y[0].at - m.at)).map(([, i]) => [i, i])[0] || null;
 			marks.forEach((m) => {
@@ -2398,14 +2790,7 @@
 			const list = (auto) => marks.filter((m) => auto === undefined || !!m.auto === auto).map(sent);
 			const paint = () => {
 				words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
-				spans.forEach(([a, b], m) => {
-					for (let i = a; i <= b; i++) {
-						words[i].el.classList.add('fx-on');
-						words[i].el.classList.toggle('fx-on-y', m.k === 'year');
-					}
-					words[a].el.classList.add('fx-on-a');
-					words[b].el.classList.add('fx-on-b');
-				});
+				spans.forEach((at, m) => paintSpan(words, at, m.k === 'year'));
 				chips.textContent = '';
 				marks.forEach((m) => {
 					const c = pen(tr, m);
@@ -2471,41 +2856,17 @@
 				}
 				paint();
 			};
-			const at = (e) => {
-				const t = document.elementFromPoint(e.clientX, e.clientY);
-				const w = t && t.closest('.fx-place-word');
-				return w ? Number(w.dataset.i) : -1;
-			};
-			let from = -1;
-			let last = -1;
-			const trace = () => words.forEach((w, i) => w.el.classList.toggle('fx-trace', from >= 0 && i >= Math.min(from, last) && i <= Math.max(from, last)));
-			page.addEventListener('pointerdown', (e) => {
-				from = last = e.button === 0 ? at(e) : -1;
-			});
-			page.addEventListener('pointermove', (e) => {
-				const i = from >= 0 ? at(e) : -1;
-				if (i >= 0 && i !== last && words[i].line === words[from].line) {
-					last = i;
-					trace();
+			strokes(page, words, (a, b, tap) => {
+				const on = tap ? [...spans].find(([, [x, y]]) => a >= x && a <= y) : null;
+				if (on && on[0].k === 'year') {
+					drop(on[0]);
+					text(a, a);   // once more: it must be this very year
+				} else if (on) {
+					drop(on[0]);
+				} else {
+					mark(a, b);
 				}
 			});
-			const end = (e) => {
-				if (from >= 0 && e.type === 'pointerup') {
-					const on = [...spans].find(([, [a, b]]) => from >= a && from <= b);
-					if (from === last && on && on[0].k === 'year') {
-						drop(on[0]);
-						text(from, from);   // once more: it must be this very year
-					} else if (from === last && on) {
-						drop(on[0]);
-					} else {
-						mark(Math.min(from, last), Math.max(from, last));
-					}
-				}
-				from = -1;
-				trace();
-			};
-			page.addEventListener('pointerup', end);
-			page.addEventListener('pointercancel', end);   // the finger scrolls: no mark
 			const ok = btn('fx-pd-yes ' + (o.yesClass || ''), tr('Apply'), () => {
 				if (!st.res) {
 					st.plus = marks.map((m) => Object.assign([m.k, m.v, m.at, m.label].filter((x, i) => i < 2 || x !== undefined || m.label), { auto: m.auto }));
@@ -2546,7 +2907,7 @@
 			p.body.textContent = p.foot.textContent = '';
 			p.body.appendChild(el('div', 'fx-place-note', tr('This document looks like those in “{path}”. Tap what makes the difference.', { path: d.path })));
 			const answer = (a, b, whole) => run(async () => {
-				st.res = Object.assign({ near: [], else: 0 }, await post({ op: 'differ', id: o.doc.id, node: st.res.node, other: d.node, a, b, whole, token: st.res.token, made: nav.made }));
+				st.res = Object.assign({ near: [], else: 0 }, await post({ op: 'differ', id: o.doc.id, node: st.res.node, other: d.node, a, b, whole, token: st.res.token, made: nav.made, levels: ord.changed ? sentLevels() : undefined }));
 				st.marks = st.res.marks.map(sent);
 				told();
 				toDone();
@@ -2584,15 +2945,17 @@
 			p.body.appendChild(el('div', 'fx-place-note', tr('Only this document was filed here.')));
 		}
 
-		p.word = (t) => {
+		p.word = (t, whole) => {
 			if (st.view === 'mark') {
 				st.mark(t);
 			} else if (st.view === 'done') {
 				toMark().then(() => st.view === 'mark' && st.mark(t));   // seen first, applied then
 			} else if (st.view === 'nav') {
-				const m = asMark(t);
-				st.plus = st.plus.filter((x) => (m[0] === 'year' ? x[0] !== 'year' : x[1] !== m[1])).concat([m]);
-				toNav();
+				if (whole && !YEAR.test(t)) {
+					must(t);
+				} else {
+					pick(t, t, true);
+				}
 			}
 		};
 		toNav();
@@ -2611,9 +2974,7 @@
 			}
 			toNav();
 			const at = o.at || ((o.places || []).length ? nav.nodeOf(o.places[0].path) : 0);
-			if (at) {
-				nav.go(at);
-			}
+			nav.go(at);
 		}, tr('Loading …'));
 		return p;
 	}
@@ -2825,7 +3186,7 @@
 	window.FundusPlace = {
 		open, stacks, menu,
 		isOpen: () => !!now && !!now.word,
-		word: (t) => !!(now && now.word) && (now.word(t), true),
+		word: (t, must) => !!(now && now.word) && (now.word(t, must), true),
 		close: () => now && now.close(),
 	};
 })();

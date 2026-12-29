@@ -57,13 +57,23 @@ html.fx-kb .fx-place { max-height: calc(100% - var(--fx-seen-bottom, 0px) - 12px
 .fx-place-by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 2px; }
 .fx-place-now { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 0 2px 4px; }
 .fx-place-now .fx-place-name { font-weight: 600; }
-.fx-place-pen { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 14px; border: 1px solid var(--fa-gold-dark, #8a6d1c); border-radius: 19px; background: none; color: var(--fa-accent-text); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
 /* the pen: one colour, readable in both modes – a sign as the file kinds' colours, not a design's */
 .fx-place-mark { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px; background: #ffe36e; color: #1d1d1b; font-size: 14px; overflow-wrap: anywhere; }
 /* what changes: the year (1.3.6.7) */
 .fx-place-year { background: #a9d4ff; }
 .fx-place-word.fx-year { text-decoration: underline dotted #2f7fd0; text-underline-offset: 3px; }
 .fx-place-markx { margin: -3px -7px -3px 2px; width: 28px; height: 28px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+/* the way on into the document (1.3.6.14); the path itself: js/ask 05-order.js */
+.fx-place .fx-ord { padding: 10px 2px 4px; }
+.fx-ord-ask:not(:empty) { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--fa-field, #f1f0ec); }
+.fx-ord-q { font-weight: 600; overflow-wrap: anywhere; }
+.fx-ord-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.fx-ord-chip { min-height: 38px; padding: 5px 14px; border: 1px solid var(--fa-gold-dark, #8a6d1c); border-radius: 19px; background: var(--fa-card, #fff); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.fx-ord-chip.fx-ord-first { background: var(--fa-gold-dark, #8a6d1c); color: var(--fa-on-accent, #fff); }
+.fx-ord-own { display: flex; flex: 1 1 180px; gap: 8px; min-width: 0; }
+.fx-ord-own .fx-pd-input { flex: 1; min-width: 0; }
+.fx-place-count.fx-place-sub:empty { display: none; }
+.fx-place-count.fx-place-sub { min-height: 0; font-size: 12.5px; font-weight: normal; }
 .fx-place-count { padding: 2px; font-size: 14px; font-weight: 600; min-height: 20px; }
 .fx-place-page { padding: 12px; border: 1px solid var(--fa-card-line, #d9d6ce); border-radius: 10px; background: var(--fa-card, #fff); line-height: 1.75; -webkit-user-select: none; user-select: none; touch-action: pan-y; cursor: text; }
 .fx-place-page:empty { display: none; }
@@ -76,7 +86,7 @@ html.fx-kb .fx-place { max-height: calc(100% - var(--fx-seen-bottom, 0px) - 12px
 .fx-place-word.fx-trace { background: #ffe36e; color: #1d1d1b; }
 @media (hover: hover) and (pointer: fine) {
 	.fx-place-word:not(.fx-on):hover { background: rgba(255, 227, 110, .5); }
-	.fx-place-row:hover, .fx-place-spot:hover, .fx-place-menurow:hover { background: var(--fa-hover, #efe9d6); }
+	.fx-place-row:hover, .fx-ord-chip:not(.fx-ord-first):hover, .fx-place-spot:hover, .fx-place-menurow:hover { background: var(--fa-hover, #efe9d6); }
 	.fx-place-stack .fx-place-row { cursor: grab; }
 }
 .fx-place-two, .fx-place-spot { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; width: 100%; }
