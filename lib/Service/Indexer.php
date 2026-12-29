@@ -1697,10 +1697,10 @@ class Indexer {
 		}
 	}
 
-	/** Once after the update to 1.3.6.20: PDFs whose text is nonsense are read again, see TextSound. @return ?int queued; null: done */
+	/** Once after the update to 1.3.6.21: PDFs whose text is nonsense are read again, see TextSound. @return ?int queued; null: done */
 	public function rereadBroken(float $deadline): ?int {
 		$this->workerBusy = false;
-		if ($this->config->getAppValue('fundus', 'pdf_broken', '') === '1') {
+		if ($this->config->getAppValue('fundus', 'pdf_sound', '') === '1') {
 			return null;
 		}
 		if (!$this->lock->claim()) {
@@ -1710,7 +1710,7 @@ class Indexer {
 		try {
 			$n = 0;
 			while (microtime(true) < $deadline) {   // commits: one per step of 500 entries, one for how far it is
-				$r = $this->store->docsBroken((int)$this->config->getAppValue('fundus', 'pdf_broken_last', '0'), 500);
+				$r = $this->store->docsBroken((int)$this->config->getAppValue('fundus', 'pdf_sound_last', '0'), 500);
 				if ($r['rows'] !== []) {
 					$this->store->setStatusMany(array_column($r['rows'], 'file_id'), IndexStore::STATUS_PENDING);
 					$prev = $this->queue->origin;
@@ -1720,11 +1720,11 @@ class Indexer {
 					$n += count($r['rows']);
 				}
 				if ($r['seen'] < 500) {
-					$this->config->setAppValue('fundus', 'pdf_broken', '1');
-					$this->config->deleteAppValue('fundus', 'pdf_broken_last');
+					$this->config->setAppValue('fundus', 'pdf_sound', '1');
+					$this->config->deleteAppValue('fundus', 'pdf_sound_last');
 					return $n;
 				}
-				$this->config->setAppValue('fundus', 'pdf_broken_last', (string)$r['last']);
+				$this->config->setAppValue('fundus', 'pdf_sound_last', (string)$r['last']);
 			}
 			return $n;
 		} catch (\Throwable $e) {

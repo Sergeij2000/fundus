@@ -202,6 +202,10 @@ final class Slots {
 				continue;
 			}
 			$at = (int)strpos($raw, $v);
+			if (preg_match('/^[\dOoIl .\/\-]+$/', $v)) {
+				$v = strtr($v, ['O' => '0', 'o' => '0', 'I' => '1', 'l' => '1']);   // a scan's letters among digits (1.3.6.21, Jo)
+				$n = self::accountKey($v);
+			}
 			$long = strlen(preg_replace('/\D/', '', $n) ?? '') > 13;
 			foreach ($ibans as $i => $p) {
 				$k = self::accountKey($i);
@@ -212,7 +216,7 @@ final class Slots {
 					break;
 				}
 			}
-			if (!$long) {
+			if (!$long && (Banks::codeOf($v) !== '' || strlen(preg_replace('/\D/', '', $n) ?? '') >= 5)) {   // "00001024" is a number of something else
 				$first[$at] ??= $v;
 			}
 		}

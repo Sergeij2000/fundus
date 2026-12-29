@@ -110,7 +110,11 @@ PHP,
                                         $fxHere += 'n' === $fxC[self::TYPE] ? 0 : \strlen((string) $fxC[self::COMMAND]);
                                     }
                                     // a table written from the right to the left: its next cell begins before this one did
-                                    if (($fxGap >= 0.12 || $currentX < $fxEnd[3] - 0.5 * $fxEnd[1]) && ($fxEnd[2] > 1 || $fxHere > 1)) {
+                                    // (each sign may be set by itself, as in "11": a step back or a gap beside a digit counts all the same, 1.3.6.21)
+                                    $fxBack = $currentX < $fxEnd[3] - 0.5 * $fxEnd[1];
+                                    $fxRtl = 1 === preg_match('/[\x{0590}-\x{08FF}]/u', (string) end($text));
+                                    if (($fxBack && (!$fxRtl || $fxEnd[2] > 1 || $fxHere > 1))
+                                        || ($fxGap >= 0.12 && ($fxEnd[2] > 1 || $fxHere > 1)) || ($fxGap >= 0.2 && 1 === preg_match('/\d$/', (string) end($text)))) {
                                         $whiteSpace = ' ';
                                     }
                                 }

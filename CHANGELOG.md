@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.21 — 2026-12-29
+**Fixed**
+- "occ fundus:index" also finds PDFs with a damaged text and reads them again in the same run; until now only the background job did.
+- A PDF with a damaged text makes no tabs any more while it waits to be read again.
+- Cells of a table with a single sign each no longer stick to the next one, such as the page number behind an account number.
+- Account numbers from scans with a letter O instead of a zero are put right. Numbers too short for an account are none.
+
 ## 1.3.6.20 — 2026-12-29
 **New**
 - PDFs with a damaged text inside: Fundus checks every PDF when it reads it. If the text is nonsense, it is read another way, else recognised from the pages by the text recognition. The file itself is not changed. Until then Fundus does not file by such a text, and says so.

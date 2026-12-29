@@ -158,6 +158,21 @@ class Index extends Command {
 		if ($pl > 0) {
 			$output->writeln(sprintf('Folder tree: %d entries placed.', $pl));
 		}
+		// PDFs whose stored text is nonsense (1.3.6.20; here since 1.3.6.21), once: on the list again, and read below in the same run
+		$br = 0;
+		while (($n = $this->indexer->rereadBroken(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's
+			if ($n < 0 || $this->indexer->workerBusy) {
+				$waitLine();
+			} else {
+				$br += $n;
+			}
+			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				break;
+			}
+		}
+		if ($br > 0) {
+			$output->writeln(sprintf('PDFs with a damaged text: %d are read again.', $br));
+		}
 		// the year of each document by the date on it (1.3.6.16), once
 		$dl = 0;
 		while (($n = $this->indexer->redatePlaces(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's

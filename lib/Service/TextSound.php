@@ -28,9 +28,9 @@ class TextSound {
 		return str_starts_with($text, self::MARK);
 	}
 
-	/** The text to file by: none where it is nonsense (rule 4). */
+	/** The text to file by: none where it is nonsense (rule 4) – also one read by an earlier version and not read again yet, by the cheap sign. */
 	public static function usable(string $text): string {
-		return self::marked($text) ? '' : $text;
+		return self::marked($text) || (self::glued($text) && preg_match_all('/\p{Latin}/u', $text) > 0.3 * mb_strlen($text, 'UTF-8')) ? '' : $text;
 	}
 
 	public static function broken(string $text): bool {
