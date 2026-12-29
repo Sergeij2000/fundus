@@ -151,7 +151,7 @@ html { background: #242424; }
 
 	<div class="fa-body">
 		<p id="fa-nojs" class="fa-empty"><?php p($tx('The app file (js/app.js) was not loaded. Please open the app again; if this message stays, the server blocks the script.')); ?></p>
-		<div id="fa-chips" class="fa-chips"></div>
+		<?php /* 1.3.6.23 (Jo): what the server is doing and the hints stand at the top, the line above the list always right above it */ ?>
 		<p id="fa-space" class="fa-space" role="alert" hidden></p>
 		<div id="fa-offer" class="fundus-offer" hidden></div>
 		<button id="fa-progress" type="button" class="fa-progress" aria-expanded="false" aria-controls="fa-progress-more" hidden>
@@ -200,6 +200,7 @@ html { background: #242424; }
 				<span id="fa-p-scope" class="fa-progress-note"><?php p($tx('Fundus first records all names, so you find files by their name right away, and then indexes the contents, newest first.')); ?></span>
 			</span>
 		</button>
+		<div id="fa-chips" class="fa-chips"></div>
 		<div id="fa-ablage" class="fx-abl" hidden></div>
 		<ul id="fa-results" class="fa-results"></ul>
 		<div class="fa-more-row"><button id="fa-more" type="button" class="fa-secondary" hidden><?php p($tx('Show more')); ?></button></div>

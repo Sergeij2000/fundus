@@ -253,7 +253,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 .fa-progress {
 	display: block;
 	width: 100%;
-	margin-top: 10px;
+	margin-top: 0;   /* the first thing below the search bar (1.3.6.23) … */
 	padding: 10px 12px;
 	border: 0;
 	border-radius: var(--fa-r-box);
@@ -263,6 +263,7 @@ html:has(#fa-main:not([hidden])), html:has(#fa-main:not([hidden])) body { height
 	color: inherit;
 }
 
+:is(.fa-space, .fundus-offer):not([hidden]) ~ .fa-progress { margin-top: 10px; }   /* … or below a hint */
 .fa-progress .fa-bar { display: block; }
 
 /* Tapped open: both rows with numbers, time left and what Fundus does (like the desktop page) */

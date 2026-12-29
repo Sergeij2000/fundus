@@ -6329,7 +6329,7 @@
  * "←" in front: a tap one step up, a long press to the top of the filing, at the top back to the ordinary list.
  * The list shows what lies in the node itself (in none of its tabs); something searched is searched in the node
  * with all its tabs, and the cards stay and carry the matches in each instead of all documents (1.3.6.22, Jo: with a word left in the search
- * field the filing "did not open"): those without any stand in one line, "No matches (0): …", and cannot be gone into. The number of
+ * field the filing "did not open"): those without any are not shown, nor named (1.3.6.23, Jo). The number of
  * documents is always in the line, in brackets. The filter chips stay the filter's own (Jo: no mixing).
  *   FundusAblage({ tr, get(url) → Promise(json), box, list, onChange(), relabel(), redrawLine(), searching() }) → controller:
  *     active(), atTop(), params(q) → { binder, loose } for /api/search, line(countEl, totalText) → the line,
@@ -6726,23 +6726,14 @@
 				list.appendChild(li);
 			};
 			const nOf = (id, n) => (found ? found[id] || 0 : n);
-			const none = [];   // searched and nothing in them
-			if (!way.length && view.inbox !== null && view.inbox !== undefined && found && !nOf(INBOX)) {
-				none.push(tr('Inbox – without a place'));
-			} else if (!way.length && view.inbox !== null && view.inbox !== undefined) {
+			if (!way.length && view.inbox !== null && view.inbox !== undefined && !(found && !nOf(INBOX))) {
 				card('inbox', tr('Inbox – without a place'), nOf(INBOX, view.inbox), () => go([{ id: INBOX, name: tr('Filing inbox') }]), 'fx-abl-inbox', INBOX);
 			}
-			(view.kids || []).forEach((k) => (found && !nOf(k.id) ? none.push(k.name) : card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, nOf(k.id, k.count), () => go(way.concat([{ id: k.id, name: k.name, named: k.named }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, named: k.named, inside: way.length > 0 })));
+			(view.kids || []).filter((k) => !found || nOf(k.id)).forEach((k) => card(way.length ? 'tab' : (k.priv ? 'lock' : 'folder'), k.name, nOf(k.id, k.count), () => go(way.concat([{ id: k.id, name: k.name, named: k.named }])), '', k.id, k.priv ? null : { id: k.id, name: k.name, named: k.named, inside: way.length > 0 }));
 			if (list.children.length) {
 				box.appendChild(list);
 			}
-			if (none.length) {
-				const z = el('p', 'fx-abl-zero');
-				z.append(el('b', '', tr('No matches') + ' (0)'), ': ' + none.join(', '));
-				z.title = none.join('\n');
-				box.appendChild(z);
-			}
-			if (!list.children.length && !none.length && !way.length) {
+			if (!list.children.length && !found && !way.length) {
 				box.appendChild(el('p', 'fx-abl-note', tr('No filing binders yet – set them up in the personal settings of Fundus.')));
 			}
 			if (found) {

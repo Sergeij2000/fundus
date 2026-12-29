@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.23 — 2026-12-29
+**Changed**
+- The status card and hints stand at the top, right below the search bar. The line of the filing always stands right above the list.
+- With a search term, the filing shows only the binders and tabs with matches. Those without any are no longer named.
+
+**Fixed**
+- The paging arrows no longer cover the numbers on the binders and tabs.
+
 ## 1.3.6.22 — 2026-12-29
 **New**
 - The line above the list always shows how many documents are in the binder or tab, in brackets.

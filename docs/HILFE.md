@@ -479,7 +479,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-filing-in-dark.webp"><img src="../img/help/de-filing-in-light.webp" alt="Im Ablageordner „Handwerker“" width="65%"></picture>
 
-- **Mit einem Suchbegriff:** Die Zahlen zeigen dann nur die Treffer, je Ablageordner und Register. Wo nichts gefunden wurde, steht **Ohne Treffer (0)**. Dort geht es erst weiter, wenn du den Suchbegriff löschst.
+- **Mit einem Suchbegriff:** Die Zahlen zeigen dann nur die Treffer, je Ablageordner und Register. Ablageordner und Register ohne Treffer erscheinen erst wieder, wenn du den Suchbegriff löschst.
 - **Zurück:** der Pfeil ← geht eine Stufe höher. Lange gedrückt geht es ganz nach oben.
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
 - **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.

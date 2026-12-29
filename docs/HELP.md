@@ -479,7 +479,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-filing-in-dark.webp"><img src="../img/help/en-filing-in-light.webp" alt="In a filing binder" width="65%"></picture>
 
-- **With a search term:** the numbers then show only the matches, for each binder and tab. Where nothing was found it says **No matches (0)**. You can go there again once you clear the search term.
+- **With a search term:** the numbers then show only the matches, for each binder and tab. Binders and tabs without a match show again once you clear the search term.
 - **Back:** the arrow ← goes one level up. Hold it to go to the very top.
 - **Gold label on an entry:** it shows where the document is filed. A tap takes you there.
 - **Tabs:** larger binders are divided, for example “Vehicles” into tabs of its own.
