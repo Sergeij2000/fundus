@@ -8,7 +8,7 @@
 	/** Where the template comes as a file: a plain download address (1.3.1.4) */
 	/** The name of a template, for the texts of this page. */
 	const baseName = window.FundusTemplateName = (id) => ((window.FundusTemplates || []).find((x) => x.id === id) || { name: id || '' }).name;
-	window.FundusTemplateUrl = (base) => window.OC.generateUrl('/apps/fundus/api/admin/ai/export') + '?base=' + (base || window.FundusTemplateBase || '');
+	window.FundusTemplateUrl = (base) => window.OC.generateUrl('/apps/fundus/api/admin/bindertemplate/export') + '?base=' + (base || window.FundusTemplateBase || '');
 	/**
 	 * When a set was made and changed last, and how (1.2.7.29, Jo): "made on 07.12.2026 · changed last on 20.12.2026
 	 * at 13:45 (AI proposals adopted)". Empty for a set from before (no times kept then).
@@ -596,7 +596,7 @@
 				i.preset = info.preset;
 			}
 			info = i;
-			window.FundusTemplateBase = aim();   // for the export and the AI's part of the page
+			window.FundusTemplateBase = aim();   // for the export
 			window.FundusTemplates = i.templates || [];
 			const me = window.FundusTemplates.find((x) => x.id === i.base) || { own: false, on: true, name: '' };
 			fillBases(aim());
@@ -687,7 +687,7 @@
 				throw e;
 			}
 		};
-		// the template replaced or changed by the AI's rules or an import (1.2.7.15): drawn anew
+		// the template replaced or changed by an import (1.2.7.15): drawn anew
 		window.addEventListener('fundus-template-changed', async (e) => {
 			if (e.detail && e.detail.shown) {
 				return;   // from here
@@ -1020,10 +1020,10 @@
 		});
 		original.addEventListener('click', async () => {
 			const name = baseName(info.base);
-			// 1.2.7.36 (Jo): what the AI brought into the template goes too – said, and a copy offered first
+			// a copy offered first
 			const a = await window.FundusAsk({
 				title: t('Back to the original of “{name}”?', { name }),
-				text: t('Your changes to the present template are lost – also the rules and binders adopted from the AI, and the AI’s outcome for the filing. The document types stay as they are, and so do the users’ own filing binders.'),
+				text: t('Your changes to the present template are lost. The document types stay as they are, and so do the users’ own filing binders.'),
 				check: { label: t('Save the present template as a file first'), checked: true },
 				ok: t('Replace template'),
 				cancel: t('Cancel'),
@@ -1290,7 +1290,7 @@
 		if (foldBtn) {
 			foldBtn.addEventListener('click', () => fold(body.hidden));
 		}
-		// the AI's words or new types adopted (1.2.7.22): the list here drawn anew from the server
+		// types that came with a template's file (1.2.7.22): the list here drawn anew from the server
 		window.addEventListener('fundus-types-reload', async () => {
 			try {
 				const r = await post('docrules', null);

@@ -8,9 +8,16 @@ use OCP\IConfig;
 
 /**
  * An AI reached over its API (1.2.7.15, Jo): Anthropic's Messages API or any OpenAI-compatible one – which also
- * covers local models (Ollama, LM Studio, llama.cpp …). Used only for the filing's rules (AiRules); every setting
- * is on the admin page. The key is kept encrypted (Nextcloud's ICrypto). An address on the internet obeys the
+ * covers local models (Ollama, LM Studio, llama.cpp …). The settings are on the admin page. The key is kept encrypted (Nextcloud's ICrypto). An address on the internet obeys the
  * main switch "Allow internet services"; one in the own network (localhost and the private address ranges) does not.
+
+ *
+ * THE CONNECTION ALONE (1.3.6.12, Jo: "the AI's proposals for the filing have not proved themselves. Remove them, but leave the connection
+ * to an AI built in for later purposes"). Nothing in Fundus asks the AI now but "Check the connection" (test()). For whatever comes later:
+ *  - ask() is the one door: it checks the switch, the address and the key, counts what was used, and says why it failed.
+ *  - json(), withoutThoughts(), mask() belong to it: an answer as data, without a model's thoughts, personal numbers out of what is sent.
+ *  - What the admin once kept from the AI is still stored (ai_mask, ai_folders, ai_skip) and in settings(), though no page shows it while
+ *    nothing is sent: whoever sends documents again MUST obey it and show it there.
  */
 class AiService {
 	public const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
@@ -49,8 +56,6 @@ class AiService {
 			'hasKey' => $this->get('key') !== '',
 			// the models the provider named at the last "Check the connection" (1.2.7.16): the choice under "Model"
 			'models' => array_values(array_filter((array)(json_decode($this->get('models', '[]'), true) ?: []), fn ($m) => is_array($m) && !self::isEmbedding((string)($m['id'] ?? '')))),
-			'chars' => max(300, min(6000, (int)$this->get('chars', '1500'))),
-			'sample' => max(5, min(60, (int)$this->get('sample', '25'))),
 			'mask' => $this->get('mask', '1') === '1',
 			'skip' => array_values(array_filter((array)(json_decode($this->get('skip', '[]'), true) ?: []), 'is_string')),
 			'folders' => array_values(array_filter((array)(json_decode($this->get('folders', '[]'), true) ?: []), 'is_string')),
@@ -88,11 +93,6 @@ class AiService {
 		if (array_key_exists('key', $p)) {
 			$key = trim((string)$p['key']);
 			$this->config->setAppValue('fundus', 'ai_key', $key === '' ? '' : $this->crypto()->encrypt($key));
-		}
-		foreach (['chars', 'sample'] as $k) {
-			if (array_key_exists($k, $p)) {
-				$this->config->setAppValue('fundus', 'ai_' . $k, (string)(int)$p[$k]);
-			}
 		}
 		if (array_key_exists('mask', $p)) {
 			$this->config->setAppValue('fundus', 'ai_mask', !empty($p['mask']) && $p['mask'] !== 'false' ? '1' : '0');

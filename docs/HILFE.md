@@ -64,7 +64,7 @@ Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf wei
 - Namen, Register und Regeln lassen sich ändern. Jede Änderung ist gleich gespeichert.
 - **Neue Vorlage …** legt eine eigene an, leer oder als Kopie einer vorhandenen. Die Benutzer sehen sie erst, wenn du sie oben anhakst.
 - Mitgelieferte Ordnernamen und Suchwörter richten sich nach der Sprache des Benutzers, deutsch oder englisch. Ein englisches Konto findet also englische Dokumente. Was du selbst einträgst, bekommen alle so, wie du es schreibst. Schon übernommene Ablageordner bleiben, wie sie sind.
-- **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig, auch Regeln von der KI. Vorher kannst du die Vorlage als Datei sichern.
+- **Zurück zum Original …** unter der Liste macht deine Änderungen an einer mitgelieferten Vorlage rückgängig. Vorher kannst du die Vorlage als Datei sichern.
 - Bringt ein Update eine mitgelieferte Vorlage in neuer Fassung mit, bleibt deine geänderte bestehen. Über der Liste steht dann ein Hinweis mit dem Knopf **Neue Fassung übernehmen …**.
 - Eigene Vorlagen kannst du unter der Liste umbenennen und löschen.
 
@@ -126,7 +126,7 @@ Alles ist zunächst ausgeschaltet. Fundus nimmt keine Verbindung nach außen auf
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-services-dark.webp"><img src="../img/help/de-setup-services-light.webp" alt="Internetdienste" width="55%"></picture>
 
-Der Abschnitt **KI** hilft beim Verfeinern der Vorlage. Für den Betrieb ist er nicht nötig. Die KI liest dabei die Dokumente des Administrators. Was er in eine Vorlage übernimmt, bekommen alle Benutzer angeboten: Namen, Wörter und Absender sehen alle, einen Ordner nur, wer denselben Ordner selbst hat.
+Im Abschnitt **KI** kannst du eine Verbindung zu einer KI hinterlegen, im Internet oder im eigenen Netz. Sie ist für spätere Funktionen vorgesehen. Zurzeit sendet Fundus keine Dokumente an die KI, nur **Verbindung prüfen** stellt eine kurze Frage.
 
 <a id="fh-setup-filing"></a>
 

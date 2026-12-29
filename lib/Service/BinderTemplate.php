@@ -381,7 +381,7 @@ final class BinderTemplate {
 	 *  2. What the admin named himself stays as he wrote it, for everybody: Fundus cannot translate it.
 	 *  3. In the language the template was last edited in (lang) every name is shown exactly as kept: whoever names a binder "Home"
 	 *     on a German page does not get another name back.
-	 *  4. Only for readers, that is when a translator ($tr) is given. The AI, export and import work with the text as kept.
+	 *  4. Only for readers, that is when a translator ($tr) is given. Export and import work with the text as kept.
 	 *  5. Binders the account has already, taken over in the other language, are the same ones: BinderService::proposal()
 	 *     takes the account's own name for them (sameName), else "Health" would be proposed beside its "Gesundheit".
 	 */
@@ -584,7 +584,7 @@ final class BinderTemplate {
 	 */
 	/**
 	 * When the template was made and changed last, and how (1.2.7.29, Jo): {created, changed, how} – how: hand, reset,
-	 * ai, import. Templates from before have none until their next change.
+	 * import; ai: rules adopted from an AI before 1.3.6.12. Templates from before have none until their next change.
 	 */
 	public static function meta(?\OCP\IConfig $config = null, ?string $base = null): array {
 		$config ??= \OCP\Server::get(\OCP\IConfig::class);
@@ -598,10 +598,10 @@ final class BinderTemplate {
 		$m = self::meta($config, $base);
 		$was = self::stored($config, $base);
 		$new = $how === 'import' || !$was['custom'];
-		// by hand all names come from the page, in its language; the AI's mix with those kept; a file's are unknown
-		$lang = $how === 'hand' || ($how === 'ai' && $new) ? self::langOf(self::tr(...)) : ($how === 'ai' ? $was['lang'] : '');
+		// by hand all names come from the page, in its language; a file's are unknown
+		$lang = $how === 'hand' ? self::langOf(self::tr(...)) : '';
 		$config->setAppValue('fundus', 'binder_template_meta_' . $base, (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
-			'how' => in_array($how, ['hand', 'ai', 'import'], true) ? $how : 'hand']));
+			'how' => $how === 'import' ? $how : 'hand']));
 		$clean = [];
 		$keys = [];
 		foreach (array_slice($nodes, 0, 500) as $n) {

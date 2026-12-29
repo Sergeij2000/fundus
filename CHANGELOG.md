@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.12 — 2026-12-29
+**Removed**
+- The proposals of an AI for the filing and the document types. Rules already adopted stay in your template. The last outcome that was kept is deleted with the update.
+
+**Changed**
+- The connection to an AI (provider, address, model, key, check) stays for later functions. Fundus sends no documents to it.
+- Exporting and importing a template no longer has to do with the AI; files exported before can still be imported.
+
 ## 1.3.6.11 — 2026-12-29
 **New**
 - The template “Private person” is made anew: seven numbered binders by area of life, with photos and clips beside them. Binders you have already stay as they are.

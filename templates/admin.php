@@ -82,12 +82,12 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 	</section>
 	<section class="fundus-group" id="fundus-g-ai">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::ai()); ?><span><?php p($l->t('AI')); ?></span></h3>
-		<!-- AI for the filing's rules (1.2.7.15): drawn by js/admin.js from /api/admin/ai -->
+		<!-- the connection to an AI (1.2.7.15): drawn by js/admin.js from /api/admin/ai -->
 		<div id="fundus-ai" class="fundus-ai">
 			<!-- folded like the document types (1.2.7.19, Jo: the administration as simple as the app) -->
-			<h3 class="fundus-fold-h"><button type="button" id="fundus-ai-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-ai-fbody"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('AI for the document types and the filing')); ?></button></h3>
+			<h3 class="fundus-fold-h"><button type="button" id="fundus-ai-fold" class="fundus-fold-btn" aria-expanded="false" aria-controls="fundus-ai-fbody"><span class="fundus-fold-arrow" aria-hidden="true">▸</span> <?php p($l->t('Connection to an AI')); ?></button></h3>
 			<div id="fundus-ai-fbody" hidden>
-				<p class="settings-hint"><?php p($l->t('An AI reads samples of your documents and proposes better words for the document types, better rules for the template above and new binders and tabs where papers have no place. Recognising and filing stay Fundus’ own work, quick and to be followed; only the beginning of each sampled document is sent.')); ?></p>
+				<p class="settings-hint"><?php p($l->t('The connection is ready for later functions of Fundus. At present Fundus sends no documents to it; only “Check the connection” asks a short question.')); ?></p>
 				<div id="fundus-ai-body"></div>
 			</div>
 		</div>

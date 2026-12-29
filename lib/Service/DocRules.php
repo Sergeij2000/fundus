@@ -103,7 +103,7 @@ class DocRules {
 		$m = $this->meta();
 		$new = $this->config->getAppValue('fundus', 'doc_rules', '') === '';
 		$this->config->setAppValue('fundus', 'doc_rules_meta', (string)json_encode(['created' => $new ? time() : ($m['created'] ?? null), 'changed' => time(),
-			'how' => in_array($how, ['hand', 'ai', 'import'], true) ? $how : 'hand']));
+			'how' => $how === 'import' ? $how : 'hand']));
 		// a file exported before 1.3.5.26 does not say so: it gets the built-in words of both languages, too
 		$clean = ['words' => $how === 'import' ? (int)($in['words'] ?? 1) : self::WORDS, 'types' => []];
 		$builtin = ['types' => array_keys(self::builtinTypes())];

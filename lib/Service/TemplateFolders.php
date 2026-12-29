@@ -10,7 +10,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
  * FOLDERS IN A TEMPLATE ARE NOBODY ELSE'S BUSINESS (1.3.5.8, Jo: another user saw the names of folders of his own account in the
  * proposals – family names among them).
  * How they came there: a template belongs to all users, but its rules may name folders – chosen by the administrator, brought by
- * an import, or proposed by the AI, which reads the administrator's documents. They went to every user as they were.
+ * an import, or from an AI's proposals (until 1.3.6.12). They went to every user as they were.
  * RULE: whoever is not the administrator gets a folder of a template only when it is there in his own files (his own, shared with
  * him, a group folder). Then its name tells him nothing new; else it would not catch anything for him either. In doubt (his files
  * cannot be asked): not. One door: forUser(), used where a template leaves the administration (BinderService::proposal()).

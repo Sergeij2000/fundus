@@ -64,7 +64,7 @@ So there is nothing you have to do here. There are five more templates for schoo
 - You can change names, tabs and rules. Every change is saved at once.
 - **New template …** makes one of your own, empty or as a copy of another. Users only see it once you tick it above.
 - The built-in binder names and search words follow the user’s language, English or German. So a German account finds German documents. What you enter yourself goes to all as you write it. Binders already taken over stay as they are.
-- **Back to the original …** below the list undoes your changes to a built-in template, rules from the AI included. You can save the template as a file first.
+- **Back to the original …** below the list undoes your changes to a built-in template. You can save the template as a file first.
 - When an update brings a new version of a built-in template, your changed one stays. A note above the list then has the button **Take the new version …**.
 - You can rename and delete your own templates below the list.
 
@@ -126,7 +126,7 @@ Everything is switched off at first. Fundus makes no connection to the outside u
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/en-setup-services-dark.webp"><img src="../img/help/en-setup-services-light.webp" alt="Internet services" width="55%"></picture>
 
-The section **AI** helps to refine the template. Fundus does not need it to run. The AI reads the administrator’s documents for this. What the administrator adopts into a template is offered to all users: names, words and senders are seen by all, a folder only by those who have the same folder themselves.
+In the section **AI** you can keep a connection to an AI, on the internet or in your own network. It is meant for later functions. At present Fundus sends no documents to the AI; only **Check the connection** asks a short question.
 
 <a id="fh-setup-filing"></a>
 

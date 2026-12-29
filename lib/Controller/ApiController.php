@@ -1041,11 +1041,6 @@ class ApiController extends Controller {
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
 				$this->request->getParams());
-			if ($op === 'reset') {
-				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateReset($view['base']);   // 1.2.7.36: its AI outcome is gone with it
-			} elseif ($op === 'remove') {
-				\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->templateGone((string)$extra['removed']);
-			}
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
@@ -1082,41 +1077,16 @@ class ApiController extends Controller {
 	}
 
 	public function getAi(): JSONResponse {
-		return $this->aiCall(fn () => ['settings' => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->settings(),
-			'run' => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->summary()]);
+		return $this->aiCall(fn () => ['settings' => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->settings()]);
 	}
 
 	public function setAi(): JSONResponse {
-		$p = array_intersect_key($this->request->getParams(), array_flip(['on', 'provider', 'url', 'model', 'key', 'chars', 'sample', 'mask', 'skip', 'folders']));
+		$p = array_intersect_key($this->request->getParams(), array_flip(['on', 'provider', 'url', 'model', 'key']));
 		return $this->aiCall(fn () => ['settings' => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->save($p)]);
 	}
 
 	public function testAi(): JSONResponse {
 		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiService::class)->test());
-	}
-
-	/** A rule run: op start (scope both, types, binders), step, finish, adopt (keys, typeKeys), discard. */
-	public function runAi(string $op = ''): JSONResponse {
-		$pp = $this->request->getParams();
-		$keys = (array)($pp['keys'] ?? []);
-		$typeKeys = (array)($pp['typeKeys'] ?? []);
-		$scope = (string)($pp['scope'] ?? 'both');
-		$base = (string)($pp['base'] ?? '');
-		return $this->aiCall(function ($uid) use ($op, $keys, $typeKeys, $scope, $base) {
-			$r = \OCP\Server::get(\OCA\Fundus\Service\AiRules::class);
-			return match ($op) {
-				'start' => $r->start($uid, $scope, $base),
-				'step' => $r->step(),
-				'finish' => $r->finish(),
-				'adopt' => $r->adopt($keys, $typeKeys),
-				'cancel' => ['run' => $r->cancelStart()],
-				'discard' => (function () use ($r) {
-					$r->discard();
-					return ['run' => null];
-				})(),
-				default => throw new \InvalidArgumentException('op'),
-			};
-		});
 	}
 
 	/** One's own filing as a file: a plain download address, like a document's (1.3.1.4). */
@@ -1131,10 +1101,10 @@ class ApiController extends Controller {
 		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->exportNodes($uid, (string)$this->appManager->getAppVersion('fundus')), 'fundus-ablage-' . $who);
 	}
 
-	/** The template with what the AI found, as a JSON file. Admins only; reads only, so a plain download address will do. */
+	/** The template as a JSON file (TemplateFile). Admins only; reads only, so a plain download address will do. */
 	#[NoCSRFRequired]
-	public function exportAi(string $base = ''): \OCP\AppFramework\Http\Response {
-		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->export((string)$this->appManager->getAppVersion('fundus'), $base), 'fundus-ablage-vorlage' . $this->templateSlug($base));
+	public function exportTemplate(string $base = ''): \OCP\AppFramework\Http\Response {
+		return $this->jsonFile(\OCP\Server::get(\OCA\Fundus\Service\TemplateFile::class)->export((string)$this->appManager->getAppVersion('fundus'), $base), 'fundus-ablage-vorlage' . $this->templateSlug($base));
 	}
 
 	/** Such a file, its name with the day and time where the person is. */
@@ -1160,8 +1130,8 @@ class ApiController extends Controller {
 	}
 
 	/** Such a file back in: it replaces the template. */
-	public function importAi(string $data = '', string $base = ''): JSONResponse {
-		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\AiRules::class)->import($data, $base));
+	public function importTemplate(string $data = '', string $base = ''): JSONResponse {
+		return $this->aiCall(fn () => \OCP\Server::get(\OCA\Fundus\Service\TemplateFile::class)->import($data, $base));
 	}
 
 	/** Text recognition (Administration settings → Fundus, 1.1.1.71): on/off, languages. Admins only. */
