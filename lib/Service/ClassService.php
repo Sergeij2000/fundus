@@ -61,20 +61,9 @@ class ClassService {
 		$d = $this->doc($uid, $id);
 		$row = $this->store->classRow($id) ?? ['doctype' => '', 'sender' => '', 'area' => '', 'subject' => '', 'manual' => 0, 'tags' => ''];
 		$hand = (int)$row['manual'];
-		$rules = DocRules::current();
-		$list = function (string $kind) use ($rules): array {
-			$out = [];
-			foreach ($rules[$kind] as $e) {
-				if (!$e['off']) {
-					$l = DocRules::label($rules, $kind, $e['id']);
-					$out[] = ['id' => $e['id'], 'name' => $l[1] ? $l[0] : ''];
-				}
-			}
-			return $out;
-		};
 		$auto = self::auto($d);
 		$out = ['fileId' => $id, 'md' => self::isMd($d), 'mail' => (string)$d['kind'] === MailService::KIND, 'auto' => $auto,
-			'types' => $list('types'), 'senders' => $this->senders($uid),
+			'types' => self::types(), 'senders' => $this->senders($uid),
 			// the entry's tags as they are in the index – the file's own and those set in Fundus (1.2.7.1: for every document)
 			'tags' => array_values(array_filter(array_map('trim', explode(',', (string)$d['tags'])))), 'hand' => []];
 		foreach (self::FIELDS as $k => $bit) {
@@ -85,7 +74,44 @@ class ClassService {
 		if (!$out['hand']['subject']) {
 			$out['subject'] = $auto['subject'];
 		}
+		$out['paper'] = (string)$d['mimetype'] === 'application/pdf' ? $this->paper($uid, $id) : null;
 		$out['title'] = TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) ?? '';
+		return $out;
+	}
+
+	/**
+	 * For whom and from whom the PDF is by its place on the sheet (PaperRoles, 1.3.6.36) – shown, not yet used by the filing.
+	 * @return ?array{state:string} state: wait (not read yet), bare (nothing with a place), ok
+	 */
+	private function paper(string $uid, int $id): ?array {
+		try {
+			$known = [];
+			try {
+				$known = array_column(\OCP\Server::get(BinderService::class)->levels($uid), 'names', 'id')['person'] ?? [];
+			} catch (\Throwable $e) {
+				// no filing: no patient known
+			}
+			$r = (new PaperLines($this->db))->roles($id, $known);
+			if ($r === null || $r === []) {
+				return ['state' => $r === null ? 'wait' : 'bare'];
+			}
+			$r['to'] = Names::listed($r['to'], $r['toFrom'] === 'patient');   // a person's name as in the filing: "Muster, Max"
+			return ['state' => 'ok'] + $r;
+		} catch (\Throwable $e) {
+			return null;   // the table is not there yet
+		}
+	}
+
+	/** The types in use, with the admin's name where there is one – for one entry and for a selection. @return list<array{id:string,name:string}> */
+	private static function types(): array {
+		$rules = DocRules::current();
+		$out = [];
+		foreach ($rules['types'] as $e) {
+			if (!$e['off']) {
+				$l = DocRules::label($rules, 'types', $e['id']);
+				$out[] = ['id' => $e['id'], 'name' => $l[1] ? $l[0] : ''];
+			}
+		}
 		return $out;
 	}
 
@@ -240,16 +266,8 @@ class ClassService {
 			$r->closeCursor();
 		}
 		usort($tags, fn ($a, $b) => $b['n'] <=> $a['n'] ?: strcasecmp($a['tag'], $b['tag']));
-		$rules = DocRules::current();
-		$types = [];
-		foreach ($rules['types'] as $e) {
-			if (!$e['off']) {
-				$l = DocRules::label($rules, 'types', $e['id']);
-				$types[] = ['id' => $e['id'], 'name' => $l[1] ? $l[0] : ''];
-			}
-		}
 		$one = fn (array $v) => count($v) === 1 ? (string)array_key_first($v) : (count($v) === 0 ? '' : null);
-		return ['ids' => $found, 'n' => count($found), 'mails' => $mails, 'tags' => array_slice($tags, 0, 200), 'types' => $types, 'senders' => $this->senders($uid)]
+		return ['ids' => $found, 'n' => count($found), 'mails' => $mails, 'tags' => array_slice($tags, 0, 200), 'types' => self::types(), 'senders' => $this->senders($uid)]
 			+ array_map($one, $seen);
 	}
 

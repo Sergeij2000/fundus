@@ -121,6 +121,12 @@ class IndexJob extends TimedJob {
 			$this->logger->warning('Fundus: could not recognise document types', ['exception' => $e]);
 		}
 		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
+		// recipient and sender by their place on the sheet (1.3.6.36): each PDF read before once more, after the files that wait
+		try {
+			$this->indexer->fillLines(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 30));
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not read where the names stand on the PDFs', ['exception' => $e]);
+		}
 		// space left inside the tables by a clean-up: given back once, at night (1.2.6.33)
 		try {
 			$this->indexer->optimizeAtNight();

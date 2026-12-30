@@ -122,6 +122,7 @@ sudo nextcloud.occ fundus:status
 | `fundus:optimize` | gibt freien Platz in der Datenbank zurück |
 | `fundus:previews` | zählt Vorschaubilder, die Nextcloud verzeichnet hat, deren Bilddatei aber fehlt (ändert nichts) |
 | `fundus:previews --repair` | entfernt nur diese Einträge, damit Nextcloud die Bilder neu erzeugt |
+| `fundus:names` | wie oft Fundus Empfänger und Absender von PDFs findet, nur in Zahlen, ohne Namen |
 
 Statt `sudo nextcloud.occ` schreibst du:
 

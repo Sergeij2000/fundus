@@ -232,6 +232,20 @@ final class DocWords {
 		return implode('|', array_filter([$entry['de'] ?? '', $entry['en'] ?? '', $entry['any'] ?? '']));
 	}
 
+	/** Where things stand on a letter or statement (PaperRoles, 1.3.6.36): "Company" above a name in the address field, … */
+	public const TO_FIRM = ['de' => 'firma|fa\.|an', 'en' => 'messrs|to'];
+	/** … what is not the recipient, … */
+	public const CARE_OF = ['de' => 'c ?/ ?o|clo |c/0|z\. ?hd|zu händen|zuhd', 'en' => 'attn|attention|care of'];
+	public const PO_BOX = ['de' => 'postfach|post[fi]iach', 'en' => 'p\.? ?o\.? box'];
+	/** … labels on forms, … */
+	public const HOLDER = ['de' => 'kontoinhaber|karteninhaber', 'en' => 'account holder|card ?holder'];
+	public const PATIENT = ['de' => 'patient(?:in)?|versicherte[rn]?', 'en' => 'insured person|patient name'];
+	public const CARD = ['de' => 'kreditkarte|kartennummer|karten-nr\.?', 'en' => 'credit card|card number|card no\.?'];
+	public const ACCOUNT_NO = ['de' => 'konto[ -]?n(?:umme)?r\.?|kontonummer|gesch(?:ä|ae)ftskto\.?|kto\.?(?:[ -]?nr\.?)?', 'en' => 'account (?:number|no\.?)'];
+	public const BANK_CODE = ['de' => 'bankleitzahl|blz', 'en' => 'bank code|bank cod'];
+	/** … and the head of the list of bookings. */
+	public const TABLE = ['de' => 'buchungs?(?:tag|datum)?|buchdatum|datum|valuta', 'en' => 'date|posted'];
+
 	/** All languages of an entry as one list. @return list<string> */
 	public static function all(array $entry): array {
 		return array_merge($entry['de'], $entry['en']);

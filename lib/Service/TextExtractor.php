@@ -244,21 +244,10 @@ class TextExtractor {
 		if (str_starts_with($s, "\xEF\xBB\xBF")) {
 			$s = substr($s, 3);
 		}
-		if (!mb_check_encoding($s, 'UTF-8')) {
-			// Convert only the bytes that are not valid UTF-8. Before 1.0.0.71 one stray byte made
-			// the WHOLE text count as Windows-1252, and every correct umlaut, € or » became "Ã–",
-			// "â‚¬", "Â»" (PDF texts are UTF-8 with the odd broken byte).
-			$s = (string)preg_replace_callback(self::UTF8_OR_BYTE, static function (array $m): string {
-				return isset($m[1]) && $m[1] !== '' ? mb_convert_encoding($m[1], 'UTF-8', 'Windows-1252') : $m[0];
-			}, $s);
-		}
-		return $s;
+		// only the bytes that are not valid UTF-8 are converted (PdfReader::utf8()). Before 1.0.0.71 one stray byte made the
+		// WHOLE text count as Windows-1252, and every correct umlaut, € or » became "Ã–", "â‚¬", "Â»"
+		return PdfReader::utf8($s);
 	}
-
-	/** A valid UTF-8 run or sequence – or (group 1) a single byte that is not. */
-	private const UTF8_OR_BYTE = '/[\x00-\x7F]+|[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]'
-		. '|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}'
-		. '|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|(.)/s';
 
 	/**
 	 * Encoded data in a text (1.2.6.18, Jo: an invoice JSON with its logo and PDF as base64 gave 68 000 random
@@ -674,7 +663,14 @@ class TextExtractor {
 		};
 		$r = $once(false);
 		// nonsense instead of the text on the pages: other ways are tried, at the worst it is marked (TextSound, 1.3.6.20)
-		$r['text'] = TextSound::best($r['text'], fn (): string => $once(true)['text']);
+		$plain = null;
+		$text = TextSound::best($r['text'], function () use ($once, &$plain): string {
+			$plain = $once(true);
+			return $plain['text'];
+		});
+		// the lines with their place go with the text that was taken; put right or marked, there are none (PdfLines, 1.3.6.36)
+		$r['lines'] = $text === $r['text'] ? $r['lines'] : ($plain !== null && $text === $plain['text'] ? $plain['lines'] : null);
+		$r['text'] = $text;
 		$r['broken'] = TextSound::marked($r['text']);
 		return $r;
 	}
@@ -696,59 +692,8 @@ class TextExtractor {
 		}
 		require_once __DIR__ . '/../Pdf/pdf_font_fix.php';   // same repair as in the PDF process (lib/Pdf since 1.2.3.36: tools/ is not in the store package)
 		$GLOBALS['FUNDUS_PDF_PLAIN'] = $plain;
-		if (PdfDecryptor::isEncrypted($path)) {
-			$copy = $this->tempPath();
-			try {
-				(new PdfDecryptor())->decrypt($path, $copy);
-				return $this->pdfParse($copy);
-			} finally {
-				@unlink($copy);
-			}
-		}
-		return $this->pdfParse($path);
-	}
-
-	private function tempPath(): string {
-		return (string)tempnam(sys_get_temp_dir(), 'fundus_pdf_');
-	}
-
-	private function pdfParse(string $path): array {
-		$config = null;
-		if (class_exists('\Smalot\PdfParser\Config')) {
-			$config = new \Smalot\PdfParser\Config();
-			if (method_exists($config, 'setRetainImageContent')) {
-				$config->setRetainImageContent(false);
-			}
-			if (method_exists($config, 'setDecodeMemoryLimit')) {
-				$config->setDecodeMemoryLimit(64 * 1024 * 1024);
-			}
-		}
-		$parser = $config !== null ? new \Smalot\PdfParser\Parser([], $config) : new \Smalot\PdfParser\Parser();
-		// a damaged table of object positions: read from a repaired copy (1.2.4.18, as lib/Pdf/pdf_text.php)
-		[$pdf, $text] = PdfXrefRepair::read(static function (string $p) use ($parser): array {
-			$pdf = $parser->parseFile($p);
-			return [$pdf, PdfFormText::complete($pdf, (string)$pdf->getText())];   // with an OCR layer in a form (1.1.1.80)
-		}, $path);
-		$title = null;
-		$meta = '';
-		try {
-			$details = $pdf->getDetails();
-			if (!empty($details['Title']) && is_string($details['Title'])) {
-				$title = trim($details['Title']) ?: null;
-			}
-			foreach (['Author', 'Subject', 'Keywords'] as $k) {
-				if (!empty($details[$k]) && is_string($details[$k])) {
-					$meta .= $k . ': ' . $details[$k] . "\n";
-				}
-			}
-		} catch (\Throwable $e) {
-		}
-		$pages = 0;
-		try {
-			$pages = count($pdf->getPages());   // OCR: little text per page means a scan (1.1.1.71)
-		} catch (\Throwable $e) {
-		}
-		return ['title' => TitleFilter::useful($title), 'text' => $this->toUtf8((string)$text), 'meta' => $meta, 'pages' => $pages];
+		$r = PdfReader::read($path);
+		return ['title' => TitleFilter::useful($r['title'])] + $r;
 	}
 
 	private const PDF_TIMEOUT = 90;          // seconds per PDF
@@ -820,7 +765,7 @@ class TextExtractor {
 			throw self::pdfFailure((int)$code, $err, $out);
 		}
 		return ['title' => TitleFilter::useful(isset($data['title']) ? (string)$data['title'] : null), 'text' => $this->toUtf8((string)($data['text'] ?? '')), 'meta' => (string)($data['meta'] ?? ''),
-			'pages' => (int)($data['pages'] ?? 0)];
+			'pages' => (int)($data['pages'] ?? 0), 'lines' => is_array($data['lines'] ?? null) ? $data['lines'] : null];
 	}
 
 	/**

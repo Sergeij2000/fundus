@@ -539,6 +539,11 @@ html.fx-kb :is(.fx-pd, .fa-sheet) .fx-col-list { max-height: 180px; }   /* fits 
 	background-repeat: no-repeat; background-position: right 12px center; }
 .fx-pd-select:focus-visible, .fx-pd-input:focus-visible { outline: none; border-color: var(--fa-focus, #2f6fdb); box-shadow: 0 0 0 1px var(--fa-focus, #2f6fdb); }
 .fx-pd-mark { flex-shrink: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; white-space: nowrap; min-width: 76px; }
+.fx-pd-paper { flex: 1; min-width: 0; font-size: 16px; line-height: 1.35; padding: 5px 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.fx-pd-paper.fx-pd-none { font-size: 16px; }
+.fx-pd-paper + .fx-pd-mark { display: none; }
+.fx-pd-said { grid-column: 2; margin: -6px 0 4px; font-size: 12px; line-height: 1.35; color: var(--fa-sub-2, #8a877f); overflow-wrap: anywhere; }
+.fx-pd-said[hidden] { display: none; }
 .fx-pd-auto { color: var(--fa-sub-2, #8a877f); }
 .fx-pd-hand { color: var(--fa-accent-text); font-weight: 600; }
 .fx-pd-back { border: 0; background: none; color: inherit; font-size: 17px; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }

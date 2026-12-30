@@ -38,21 +38,25 @@ class Index extends Command {
 		if ($this->indexer->ensureFullScan()) {
 			$output->writeln('First run (or new index format): all files queued.');
 		}
+		$waitLine = function () use ($output): void {   // 1.2.6.19: another worker is busy – wait, do not collide
+			$output->writeln('    waiting – the background job is busy (reading files); going on when it pauses …');
+			sleep(15);
+		};
+		$over = fn (): bool => $minutes > 0 && microtime(true) - $start0 > $minutes * 60;
 		// word lists for "best match" (1.1.0.50) for what was read before: made here at once
 		$wl = 0;
 		$wlStart = microtime(true);
 		while (($n = $this->indexer->fillWordLists(microtime(true) + 30)) !== null && ($n > 0 || $this->indexer->workerBusy)) {   // commits: one per step, the steps are the indexer's
 			if ($this->indexer->workerBusy) {   // the background job is at it: wait, do not collide (1.2.7.100)
-				$output->writeln('    waiting – the background job is busy; going on when it pauses …');
-				sleep(15);
-				if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				$waitLine();
+				if ($over()) {
 					break;
 				}
 				continue;
 			}
 			$wl += $n;
 			$output->writeln(sprintf('  word lists made: %d', $wl));
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+			if ($over()) {
 				break;
 			}
 		}
@@ -81,15 +85,29 @@ class Index extends Command {
 				}
 			}
 		};
-		$waitLine = function () use ($output): void {   // 1.2.6.19: another worker is busy – wait, do not collide
-			$output->writeln('    waiting – the background job is busy (reading files); going on when it pauses …');
-			sleep(15);
+		/** One of the indexer's steps again and again until nothing is left (null) or the time is up; how many entries it did. $said: a line after each step. */
+		$steps = function (callable $step, ?callable $said = null) use ($output, $waitLine, $over): int {
+			$sum = 0;
+			while (($n = $step()) !== null) {   // commits: one per step, the steps are the indexer's
+				if ($n < 0 || $this->indexer->workerBusy) {
+					$waitLine();
+				} else {
+					$sum += $n;
+					if ($said !== null) {
+						$output->writeln($said($sum));
+					}
+				}
+				if ($over()) {
+					break;
+				}
+			}
+			return $sum;
 		};
 		while (($n = $this->indexer->fillCompounds(microtime(true) + 30, $stepLine)) !== null   // commits: one per step, the steps are the indexer's
 			&& ($n !== 0 || $this->indexer->compoundsPurging() || $this->indexer->workerBusy)) {
 			if ($n < 0 || $this->indexer->workerBusy) {
 				$waitLine();
-				if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+				if ($over()) {
 					break;
 				}
 				continue;
@@ -98,7 +116,7 @@ class Index extends Command {
 			if ($n > 0) {   // nothing added while the old ones are being removed (1.2.6.17)
 				$output->writeln(sprintf('  sequence terms added: %d entries', $sq));
 			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+			if ($over()) {
 				break;
 			}
 		}
@@ -119,22 +137,12 @@ class Index extends Command {
 			if ($this->indexer->workerBusy) {
 				$waitLine();
 			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
+			if ($over()) {
 				break;
 			}
 		}
 		// words set in the properties (1.3.5.3), once
-		$hw = 0;
-		while (($n = $this->indexer->fillHandWords(microtime(true) + 30)) !== null) {   // commits: one per step, the steps are the indexer's
-			if ($n < 0 || $this->indexer->workerBusy) {
-				$waitLine();
-			} else {
-				$hw += $n;
-			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
-				break;
-			}
-		}
+		$hw = $steps(fn () => $this->indexer->fillHandWords(microtime(true) + 30));
 		if ($hw > 0) {
 			$output->writeln(sprintf('Words set by hand: %d entries mended.', $hw));
 		}
@@ -143,67 +151,25 @@ class Index extends Command {
 			$output->writeln(sprintf('Templates: folders of other accounts taken out of %d binders.', $n));
 		}
 		// every entry's place in the folder tree (1.3.5.7), once
-		$pl = 0;   // said from the start and every few seconds (1.3.5.8, Jo: "nothing happens, no output")
-		while (($n = $this->indexer->fillPlaces(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's
-			if ($n < 0 || $this->indexer->workerBusy) {
-				$waitLine();
-			} else {
-				$pl += $n;
-				$output->writeln(sprintf('  folder tree: %d entries placed (%d %%)', $pl, (int)floor(100 * $this->indexer->placesShare())));
-			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
-				break;
-			}
-		}
+		// said from the start and every few seconds (1.3.5.8, Jo: "nothing happens, no output")
+		$pl = $steps(fn () => $this->indexer->fillPlaces(microtime(true) + 5), fn (int $n) => sprintf('  folder tree: %d entries placed (%d %%)', $n, (int)floor(100 * $this->indexer->placesShare())));
 		if ($pl > 0) {
 			$output->writeln(sprintf('Folder tree: %d entries placed.', $pl));
 		}
 		// PDFs whose stored text is nonsense (1.3.6.20; here since 1.3.6.21), once: on the list again, and read below in the same run
-		$br = 0;
-		while (($n = $this->indexer->rereadBroken(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's
-			if ($n < 0 || $this->indexer->workerBusy) {
-				$waitLine();
-			} else {
-				$br += $n;
-			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
-				break;
-			}
-		}
+		$br = $steps(fn () => $this->indexer->rereadBroken(microtime(true) + 5));
 		if ($br > 0) {
 			$output->writeln(sprintf('PDFs with a damaged text: %d are read again.', $br));
 		}
 		// the year of each document by the date on it (1.3.6.16), once
-		$dl = 0;
-		while (($n = $this->indexer->redatePlaces(microtime(true) + 5)) !== null) {   // commits: one per step, the steps are the indexer's
-			if ($n < 0 || $this->indexer->workerBusy) {
-				$waitLine();
-			} else {
-				$dl += $n;
-				$output->writeln(sprintf('  dates on the documents: %d entries looked at', $dl));
-			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
-				break;
-			}
-		}
+		$dl = $steps(fn () => $this->indexer->redatePlaces(microtime(true) + 5), fn (int $n) => sprintf('  dates on the documents: %d entries looked at', $n));
 		// pictures whose type Nextcloud does not know: photos in the filing (1.3.5.10), once
 		if (($n = $this->indexer->tidyPicturePlaces()) > 0) {
 			$output->writeln(sprintf('Filing: %d pictures recognised by their names.', $n));
 		}
 		// document types and senders (1.2.6.37)
-		$cl = 0;
 		$clStart = microtime(true);
-		while (($n = $this->indexer->fillClasses(microtime(true) + 30)) !== null) {   // commits: one per step, the steps are the indexer's
-			if ($n < 0 || $this->indexer->workerBusy) {
-				$waitLine();
-			} else {
-				$cl += $n;
-				$output->writeln(sprintf('  document types recognised: %d entries', $cl));
-			}
-			if ($minutes > 0 && microtime(true) - $start0 > $minutes * 60) {
-				break;
-			}
-		}
+		$cl = $steps(fn () => $this->indexer->fillClasses(microtime(true) + 30), fn (int $n) => sprintf('  document types recognised: %d entries', $n));
 		if ($cl > 0) {
 			$output->writeln(sprintf('Document types: %d entries in %.0f s.', $cl, microtime(true) - $clStart));
 		}
@@ -271,6 +237,9 @@ class Index extends Command {
 			sleep(10);
 		}
 		$output->writeln(sprintf('Processed %d files in %.0f s. Left in queue: %d.', $total + $names, microtime(true) - $start, $this->queue->count()));
+		// recipient and sender by their place on the sheet (1.3.6.36): last, for each PDF is read again
+		$steps(fn () => $over() ? null : $this->indexer->fillLines(microtime(true) + 10),
+			fn (int $n) => sprintf('  recipient and sender: %d PDFs read (Ctrl+C stops, the background job goes on)', $n));
 		return 0;
 	}
 

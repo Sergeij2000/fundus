@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+/**
+ * FOR WHOM AND FROM WHOM – THE ONE DOOR (1.3.6.36). Jo: "The recipient stands on top in the address field … Drop the strategy so far and begin
+ * anew." Before, a name was looked for and the role guessed; a company in the address field was thrown away and the next person further down
+ * taken. Now the place on the sheet decides, and the name is read there. Pure functions on PdfLines' lines, no database.
+ *
+ * RULES
+ *  1. Recipient: the address field, whoever stands there – person, company, society, practice, office. Whole, never shortened. "c/o" and "attn"
+ *     are not the recipient. No address field: what is printed as account holder or card holder. Else open.
+ *  2. A letter to a practice or hospital with "Patient: …" on it: the patient, when that name is known already (Jo, 30.12.).
+ *  3. Sender: the small line above the address, then the letterhead, then the foot of the page. On a bank statement its bank.
+ *  4. Any other name on the sheet is only mentioned. It never becomes recipient or sender, however sure it looks.
+ *  5. Account: only from what stands above the bookings, on all pages: most of them win, so a digit misread on one page does no harm. A credit card's
+ *     bill has its card number. The holder goes with it: the letter may be addressed to somebody who only manages the account.
+ *  6. In doubt open. Sizes of letters say nothing on a scan and are not used.
+ * Since 1.3.6.36 shown in the properties only; the filing still goes by Names and Slots until 1.3.6.37. Test: tests/server/paper_roles.php
+ */
+final class PaperRoles {
+	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
+	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
+
+	/**
+	 * @param list<list<array{0:float,1:float,2:float,3:string}>> $pages
+	 * @param list<string> $known names of persons the reader has told (rule 2)
+	 * @return array{to:string,toFrom:string,from:string,fromFrom:string,account:string,holder:string} toFrom: address, holder, patient, '';
+	 *   fromFrom: line, head, foot, bank, ''
+	 */
+	public static function of(array $pages, array $known = []): array {
+		$one = $pages[0] ?? [];
+		$field = self::field($one);
+		$above = array_map(fn ($p) => self::above($p), $pages);
+		$text = self::text($one);
+		$card = self::card($above[0] ?? []);
+		$holder = self::holder($above[0] ?? []);
+		$money = $card !== '' || $holder !== '' || Slots::isStatement($text);   // a holder is printed on nothing else
+		$to = $field['name'] ?? '';
+		$toFrom = $to !== '' ? 'address' : '';
+		if ($to === '' && $holder !== '') {
+			[$to, $toFrom] = [$holder, 'holder'];
+		}
+		if ($toFrom === 'address' && preg_match(Slots::DOCTOR, $to . ' ' . implode(' ', $field['more'])) && ($p = self::patient($one, $known)) !== '') {
+			[$to, $toFrom] = [$p, 'patient'];
+		}
+		[$from, $fromFrom] = self::sender($one, $field, $money && $card === '');
+		return ['to' => $to, 'toFrom' => $toFrom, 'from' => $from, 'fromFrom' => $fromFrom,
+			'account' => $card !== '' ? $card : ($money ? self::account($above, $one) : ''), 'holder' => $holder];
+	}
+
+	private static function text(array $lines): string {
+		return implode("\n", array_column($lines, 3));
+	}
+
+	/** The lines above the list of bookings; of a page without one all of them. */
+	private static function above(array $lines): array {
+		$out = [];
+		foreach ($lines as $l) {
+			if ($l[1] > 35 && preg_match('/^(?:' . DocWords::any(DocWords::TABLE) . ')\b|^\d\d\.\d\d\.(?:\d{2,4})?\b.*(?:' . DocWords::any(DocWords::BOOKING) . ')/iu', $l[3])) {
+				break;
+			}
+			$out[] = $l;
+		}
+		return $out;
+	}
+
+	/**
+	 * Rule 1. The block that ends with a town at the left, where the window of an envelope is; at the right only behind a form of address, for there
+	 * stands the sender's own block mostly.
+	 * @return ?array{name:string,more:list<string>,line:string,top:float,x:float} line: the sender's small line above it
+	 */
+	private static function field(array $lines): ?array {
+		foreach ([[10, 48, false], [48, 150, true]] as [$left, $right, $said]) {
+			foreach ($lines as $i => $l) {
+				if ($l[0] < $left || $l[0] > $right || $l[1] < 35 || $l[1] > 102 || !preg_match(self::TOWN, $l[3])) {
+					continue;
+				}
+				$block = self::block($lines, $i);
+				if ($block !== null && (!$said || $block['said'])) {
+					return $block;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static function block(array $lines, int $i): ?array {
+		$form = '(?:an |to )?(?:' . DocWords::any(DocWords::ADDRESSED) . '|' . DocWords::any(DocWords::TO_FIRM) . ')';
+		$block = [];
+		$small = '';
+		$said = false;
+		$top = $lines[$i][1];
+		for ($k = $i - 1; $k >= 0; $k--) {
+			[$x, $y, , $t] = $lines[$k];
+			if (abs($x - $lines[$i][0]) > 5) {
+				continue;
+			}
+			if ($top - $y > 13) {
+				break;
+			}
+			if (!preg_match('/\p{L}{2}/u', $t)) {
+				continue;   // a spot on the paper, a number of the post
+			}
+			if (preg_match(self::IN_LINE, $t) || (mb_strlen($t, 'UTF-8') > 25 && preg_match('/(?:' . DocWords::any(DocWords::PO_BOX) . ')/iu', $t))) {
+				$small = $t;
+				break;
+			}
+			if (preg_match_all('/\d/', $t) > preg_match_all('/\p{L}/u', $t)) {
+				break;   // the post's own marks
+			}
+			$top = $y;
+			if (preg_match('/^' . $form . '(?: (?:und|and) ' . $form . ')?[.:]?$/iu', $t)) {
+				$said = true;   // above it only what the post needs – and the small line
+				$small = self::smallLine($lines, $k);
+				break;
+			}
+			array_unshift($block, $t);
+		}
+		if ($block !== [] && preg_match('/\d|(?:' . DocWords::any(DocWords::STREETS) . ')\b|(?:' . DocWords::any(DocWords::PO_BOX) . ')/iu', (string)end($block))) {
+			array_pop($block);   // the street
+		}
+		$block = array_values(array_filter($block, fn ($t) => !preg_match('#^(?:' . DocWords::any(DocWords::CARE_OF) . ')#iu', $t)));
+		if ($block === [] || count($block) > 5) {
+			return null;
+		}
+		$name = preg_replace('/^' . $form . '\.? (?=\p{Lu})/iu', '', $block[0], 1, $n) ?? $block[0];
+		if (!preg_match('/\p{L}{3}/u', $name) || preg_match('/[@]|:$/u', $name)) {
+			return null;
+		}
+		return ['name' => $name, 'more' => array_slice($block, 1), 'line' => self::nameOf($small), 'top' => $top, 'x' => $lines[$i][0], 'said' => $said || $n > 0];
+	}
+
+	/** The sender's small line not far above line $k, in the same column. */
+	private static function smallLine(array $lines, int $k): string {
+		for ($j = $k - 1; $j >= 0 && $lines[$k][1] - $lines[$j][1] < 25; $j--) {
+			if (abs($lines[$j][0] - $lines[$k][0]) <= 5 && preg_match(self::IN_LINE, $lines[$j][3])) {
+				return $lines[$j][3];
+			}
+		}
+		return '';
+	}
+
+	/** "Sample Bank AG · PO Box 1 · 12345 Town" → "Sample Bank AG" */
+	private static function nameOf(string $line): string {
+		$n = trim((string)(preg_split('/\s*[·•|:,‚]\s*(?=\S)|\s+[-–*]\s*(?=\S)|\s+(?=(?:' . DocWords::any(DocWords::PO_BOX) . ')|\d)/iu', $line)[0] ?? ''), " .,-–");
+		return preg_match('/^(?:' . DocWords::any(DocWords::PO_BOX) . ')|^\d/iu', $n) || !preg_match('/\p{L}{3}/u', $n) ? '' : $n;
+	}
+
+	/** Rule 2. */
+	private static function patient(array $lines, array $known): string {
+		$said = '/(?<!\p{L})(?:' . DocWords::any(DocWords::PATIENT) . ')(?!\p{L})(.{0,90})/iu';
+		foreach ($lines as $i => $l) {
+			if (!preg_match($said, $l[3], $m)) {
+				continue;
+			}
+			// behind it, beside it, or in the line below
+			$near = $m[1];
+			foreach ($lines as $j => $o) {
+				if ($j !== $i && (abs($o[1] - $l[1]) < 1.5 && $o[0] > $l[0] || ($o[1] > $l[1] && $o[1] - $l[1] < 8 && abs($o[0] - $l[0]) < 40))) {
+					$near .= ' ' . $o[3];
+				}
+			}
+			$near = ' ' . Slots::core($near) . ' ';
+			foreach ($known as $n) {
+				foreach (Names::forms($n) as $f) {
+					if ($f !== '' && str_contains($near, ' ' . $f . ' ')) {
+						return $n;
+					}
+				}
+			}
+		}
+		return '';
+	}
+
+	/** Rule 3. @return array{0:string,1:string} */
+	private static function sender(array $lines, ?array $field, bool $statement): array {
+		$head = array_values(array_filter($lines, fn ($l) => $l[1] < 45 || ($l[0] > 95 && $l[1] < 95 && ($field === null || $l[0] > $field['x'] + 50))));
+		$foot = array_values(array_filter($lines, fn ($l) => $l[1] > 250));
+		$line = $field['line'] ?? '';
+		if ($statement) {
+			$code = Banks::ofCode(self::value($lines, DocWords::any(DocWords::BANK_CODE), '/(?<!\d)(\d{3} ?\d{3} ?\d{2})(?!\d)/'));   // printed as such: surer than any name
+			if ($code !== '') {
+				return [$code, 'bank'];
+			}
+			$t = $line . "\n" . self::text(array_merge(self::above($lines), $foot));
+			$b = Slots::bank($t, Slots::plainText(Alike::norm($t)), $line)[0];
+			if ($b !== '') {
+				return [$b, 'bank'];
+			}
+		}
+		if ($line !== '') {
+			return [$line, 'line'];
+		}
+		foreach (['head' => $head, 'foot' => $foot] as $from => $part) {
+			foreach ($part as $l) {   // a company with its legal form
+				if (preg_match('/^(\p{Lu}[^:@]{1,60}?(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . '))(?!\p{L})/u', $l[3], $m)) {
+					return [trim($m[1]), $from];
+				}
+			}
+			foreach ($part as $l) {   // a practice
+				if ($from === 'head' && preg_match(Slots::DOCTOR, $l[3]) && preg_match('/^\p{Lu}[^\d:@]{5,60}$/u', $l[3]) && str_contains($l[3], ' ')) {
+					return [$l[3], $from];
+				}
+			}
+		}
+		// neither: a line of the letterhead that the foot, or the page's web or mail address, says once more
+		$again = Slots::core(self::text($foot));
+		preg_match_all('/(?:www\.|@)([a-z0-9-]{4,})\.[a-z]{2,}/i', self::text($lines), $m);
+		foreach ($lines as $l) {
+			$n = $l[1] < 45 && preg_match('/^\p{Lu}[^\d:@]{3,50}$/u', $l[3]) ? Slots::core($l[3]) : '';
+			if ($n === '' || Names::isPlace($l[3])) {
+				continue;
+			}
+			$bare = str_replace(' ', '', $n);
+			if (str_contains(' ' . $again . ' ', ' ' . $n . ' ') || array_filter($m[1], fn ($d) => str_replace('-', '', strtolower($d)) === $bare) !== []) {
+				return [$l[3], 'head'];
+			}
+		}
+		return ['', ''];
+	}
+
+	/** What is printed behind a label, beside it, or right below it. */
+	private static function value(array $lines, string $label, string $value): string {
+		foreach ($lines as $l) {
+			if (!preg_match('/(?<!\p{L})(?:' . $label . ') ?:? ?/iu', $l[3], $m, PREG_OFFSET_CAPTURE)) {
+				continue;
+			}
+			$rest = substr($l[3], $m[0][1] + strlen($m[0][0]));
+			if (preg_match($value, $rest, $v)) {
+				return trim($v[1]);
+			}
+			$x = $l[0] + ($l[2] - $l[0]) * mb_strlen(substr($l[3], 0, $m[0][1]), 'UTF-8') / max(1, mb_strlen($l[3], 'UTF-8'));
+			$best = null;
+			foreach ($lines as $o) {
+				$beside = abs($o[1] - $l[1]) < 1.5 && $o[0] > $l[0] + 5;
+				$below = $o[1] > $l[1] + 1 && $o[1] < $l[1] + 7 && $o[2] > $x - 6 && $o[0] < $x + 30;
+				if (($beside || $below) && preg_match($value, $o[3], $v) && ($best === null || $beside && !$best[0])) {
+					$best = [$beside, trim($v[1])];
+				}
+			}
+			if ($best !== null) {
+				return $best[1];
+			}
+		}
+		return '';
+	}
+
+	/** Who the account belongs to: printed with a colon, never out of a sentence ("the account holder is told …"). */
+	private static function holder(array $lines): string {
+		$with = array_values(array_filter($lines, fn ($l) => !preg_match('/(?:' . DocWords::any(DocWords::HOLDER) . ')(?! ?:)/iu', $l[3])));
+		$v = self::value($with, DocWords::any(DocWords::HOLDER), '/^(\p{Lu}.{2,70})$/u');
+		return trim(preg_replace('/,? ?\d{5} \p{Lu}.*$/u', '', $v) ?? $v, ' ,');
+	}
+
+	/** A credit card's number as it is printed, masked: "1234 56XX XXXX 7890" → "…7890". */
+	private static function card(array $lines): string {
+		$n = self::value($lines, DocWords::any(DocWords::CARD), '/^[^\d]{0,12}(\d{4} ?[\dX*•]{4} ?[\dX*•]{4} ?\d{4})(?!\d)/iu');
+		return $n === '' ? '' : '…' . substr($n, -4);
+	}
+
+	/** Rule 5. @param list<array> $above */
+	private static function account(array $above, array $one): string {
+		$n = [];
+		$vote = function (string $k, int $by) use (&$n): void {
+			$k = Slots::accountKey($k);
+			if (strlen($k) >= 5) {
+				$n[$k] = ($n[$k] ?? 0) + $by;
+			}
+		};
+		foreach ($above as $lines) {
+			$t = self::text($lines);
+			if (($i = Slots::accountIban($t)) !== '') {
+				$vote($i, 3);   // its check digits are right
+			}
+			// a German IBAN with a sign misread: its last ten are the account all the same
+			preg_match_all('/IBAN ?:? ?\S{4} ?\S{4} ?\S{4} ?(\S{4}) ?(\S{4}) ?(\S{2})(?!\S)/u', $t, $m, PREG_SET_ORDER);
+			foreach ($m as $x) {
+				$k = strtr($x[1] . $x[2] . $x[3], ['O' => '0', 'l' => '1', 'I' => '1']);
+				if (preg_match('/^\d{10}$/', $k)) {
+					$vote(ltrim($k, '0'), 2);
+				}
+			}
+			preg_match_all('/(?:' . DocWords::any(DocWords::ACCOUNT_NO) . ')[^\d\n]{0,8}(\d[\d ]{4,14}\d)(?!\d)/iu', $t, $m);
+			foreach ($m[1] as $x) {
+				$vote(ltrim(str_replace(' ', '', $x), '0'), 1);
+			}
+		}
+		if ($n === []) {
+			if (($i = Slots::accountIban(self::text(array_filter($one, fn ($l) => $l[1] < 200)))) !== '') {
+				return Slots::accountKey($i);
+			}
+			return ltrim(self::value($one, DocWords::any(DocWords::ACCOUNT_NO), '/(?<!\d)(\d{6,12})(?!\d)/'), '0');   // a printed form: the number below its label
+		}
+		arsort($n);
+		return (string)array_key_first($n);
+	}
+}

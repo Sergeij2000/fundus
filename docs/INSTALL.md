@@ -122,6 +122,7 @@ sudo nextcloud.occ fundus:status
 | `fundus:optimize` | gives free space in the database back |
 | `fundus:previews` | counts previews Nextcloud has on record but whose picture is gone (changes nothing) |
 | `fundus:previews --repair` | removes only these records, so Nextcloud makes the pictures anew |
+| `fundus:names` | how often Fundus finds the recipient and the sender of PDFs, in numbers only, no names |
 
 Instead of `sudo nextcloud.occ` you write:
 

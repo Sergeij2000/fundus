@@ -626,6 +626,7 @@ Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="c
 
 - **Tags** sind eigene Stichwörter. Die Suche findet sie und stellt solche Treffer nach vorn.
 - **Art** und **Absender** erkennt Fundus an der ersten Seite. Trägst du Absender oder Betreff selbst ein, findet die Suche auch diese Wörter.
+- **Empfänger** steht bei PDFs dabei, mit der Stelle, von der er stammt: Adressfeld, Kontoinhaber oder Patient. Findet Fundus kein Adressfeld, steht dort „offen“. Auch unter dem Absender steht die Stelle. Bei Kontoauszügen und Kreditkartenabrechnungen kommt das **Konto** mit seinem Inhaber dazu. Die Ablage richtet sich noch nicht danach.
 - **Ablage** zeigt, wo das Dokument einsortiert ist. ⇄ ordnet es um, × nimmt es heraus.
 - **Am neuen Ablageort** verschiebt innerhalb der Ablage, **Zusätzlich** legt es an beiden Stellen ab.
 

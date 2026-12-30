@@ -13,6 +13,7 @@ namespace OCA\Fundus\Service;
  */
 class Banks {
 	/** Said otherwise on papers than in the list. */
+	private const GONE = ['10020000' => 'Berliner Bank'];
 	private const ALIAS = ['ing diba' => 'ING', 'deutsche kreditbank' => 'DKB', 'unicredit bank' => 'HypoVereinsbank', 'dresdner bank' => 'Dresdner Bank', 'landesbank berlin' => 'Berliner Sparkasse', 'berliner bank' => 'Berliner Bank',
 		'comdirect' => 'comdirect', '1822direkt' => '1822direkt', 'citibank' => 'Citibank', 'seb bank' => 'SEB Bank'];
 	/** There are hundreds of these with names alike: a slip of the pen in one is another one. */
@@ -53,10 +54,13 @@ class Banks {
 	}
 
 	/** Of a German bank code, '' unknown. */
-	public static function ofCode(string $code): string {
+	public static function ofCode(string $code): string {   // GONE: codes on old papers that the list of today leaves out
 		$c = preg_replace('/\D/', '', $code) ?? '';
 		if (strlen($c) !== 8) {
 			return '';
+		}
+		if (isset(self::GONE[$c])) {
+			return self::GONE[$c];
 		}
 		$l = self::list();
 		// a code given up long ago: its fourth digit is the group of banks

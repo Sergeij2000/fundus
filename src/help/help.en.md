@@ -557,6 +557,7 @@ The button with the label :icon-tag: above the open document shows what Fundus k
 
 - **Tags** are keywords of your own. The search finds them and puts such matches first.
 - **Type** and **sender** are recognised from the first page. If you enter the sender or subject yourself, the search finds those words too.
+- **Recipient** is given for PDFs, with the place it is from: the address field, the account holder or the patient. If Fundus finds no address field, it says “open”. The place is told below the sender, too. Bank and credit card statements also show the **account** with its holder. The filing does not go by this yet.
 - **Filing** shows where the document is filed. ⇄ moves it, × takes it out.
 - **Into the new place** moves it within the filing, **In addition** puts it in both places.
 

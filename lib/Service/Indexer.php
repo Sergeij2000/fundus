@@ -607,6 +607,15 @@ class Indexer {
 
 	private int $idMisses = 0;
 
+	/** These entries are read once more: they wait again and go on the list. The one door (1.3.6.36; it stood in eleven places). @param array<array{file_id:int|string,owner:string}> $rows */
+	private function readAgain(array $rows, string $origin): void {
+		$this->store->setStatusMany(array_map('intval', array_column($rows, 'file_id')), IndexStore::STATUS_PENDING);
+		$prev = $this->queue->origin;
+		$this->queue->origin = $origin;
+		$this->queue->enqueueMany($rows);
+		$this->queue->origin = $prev;
+	}
+
 	/**
 	 * One-time (1.0.0.71): entries with garbled special characters are read again – the
 	 * encoding repair used to turn whole texts into "Ã–sterreich" because of one stray byte.
@@ -626,11 +635,7 @@ class Indexer {
 		if ($rows === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->logger->warning('Fundus: ' . count($rows) . ' entries with garbled special characters queued again');
 	}
 
@@ -653,11 +658,7 @@ class Indexer {
 		if ($rows === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->logger->info('Fundus: ' . count($rows) . ' Markdown files queued again (' . $key . ')');
 	}
 
@@ -713,11 +714,7 @@ class Indexer {
 			if ($rows === []) {
 				return;
 			}
-			$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-			$prev = $this->queue->origin;
-			$this->queue->origin = 'code';
-			$this->queue->enqueueMany($rows);
-			$this->queue->origin = $prev;
+			$this->readAgain($rows, 'code');
 			$this->logger->info('Fundus: ' . count($rows) . ' program files queued to be read (Code)');
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not queue the program files: ' . $e->getMessage());
@@ -740,11 +737,7 @@ class Indexer {
 			if ($rows === []) {
 				return;
 			}
-			$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-			$prev = $this->queue->origin;
-			$this->queue->origin = 'audio';
-			$this->queue->enqueueMany($rows);
-			$this->queue->origin = $prev;
+			$this->readAgain($rows, 'audio');
 			$this->logger->info('Fundus: ' . count($rows) . ' music files queued to be read (tags, cover)');
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not queue the music files: ' . $e->getMessage());
@@ -758,11 +751,7 @@ class Indexer {
 		if ($new === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_map('intval', array_keys($new)), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany(array_map(fn ($id, $owner) => ['file_id' => (int)$id, 'owner' => (string)$owner], array_keys($new), $new));
-		$this->queue->origin = $prev;
+		$this->readAgain(array_map(fn ($id, $owner) => ['file_id' => (int)$id, 'owner' => (string)$owner], array_keys($new), $new), 'repair');
 	}
 
 	private function tooLargeMarkdownOnce(): void {
@@ -775,11 +764,7 @@ class Indexer {
 		if ($rows === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->logger->info('Fundus: ' . count($rows) . ' large Markdown files queued again');
 	}
 
@@ -838,11 +823,7 @@ class Indexer {
 			$this->config->setAppValue('fundus', $key, '1');
 			return;
 		}
-		$this->store->setStatusMany(array_map('intval', array_column($rows, 'file_id')), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->config->setAppValue('fundus', $key, '1');
 		$this->logger->info('Fundus: ' . count($rows) . ' PDFs with little text queued to be read again (OCR layer)');
 	}
@@ -865,11 +846,7 @@ class Indexer {
 		if ($rows === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->logger->info('Fundus: ' . count($rows) . ' unreadable PDFs queued again');
 	}
 
@@ -883,11 +860,7 @@ class Indexer {
 		if ($rows === []) {
 			return;
 		}
-		$this->store->setStatusMany(array_column($rows, 'file_id'), IndexStore::STATUS_PENDING);
-		$prev = $this->queue->origin;
-		$this->queue->origin = 'repair';
-		$this->queue->enqueueMany($rows);
-		$this->queue->origin = $prev;
+		$this->readAgain($rows, 'repair');
 		$this->logger->info('Fundus: ' . count($rows) . ' unread PDFs queued again');
 	}
 
@@ -1184,6 +1157,9 @@ class Indexer {
 			// why the contents could not be read (list "Not read", occ fundus:status --unread)
 			'note' => in_array($status, [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true) ? ($ex['note'] ?? null) : null,
 		], $weights);
+		if ($withContent && $kind === 'pdf') {
+			$this->keepLines($fileId, $mtime, $ex['lines'] ?? null);
+		}
 		$this->phase['save'] += microtime(true) - $ts;
 
 		return $status === IndexStore::STATUS_OK ? 'indexed' : ($status === IndexStore::STATUS_FAILED ? 'failed' : 'name-only');
@@ -1440,11 +1416,7 @@ class Indexer {
 				$after = (int)$this->config->getAppValue('fundus', 'blobs_last', '0');
 				$r = $this->store->docsWithBlobs($after, 500);
 				if ($r['rows'] !== []) {
-					$this->store->setStatusMany(array_column($r['rows'], 'file_id'), IndexStore::STATUS_PENDING);
-					$prev = $this->queue->origin;
-					$this->queue->origin = 'repair';
-					$this->queue->enqueueMany($r['rows']);
-					$this->queue->origin = $prev;
+					$this->readAgain($r['rows'], 'repair');
 					$this->config->setAppValue('fundus', 'blobs_found',
 						(string)((int)$this->config->getAppValue('fundus', 'blobs_found', '0') + count($r['rows'])));
 				}
@@ -1697,6 +1669,69 @@ class Indexer {
 		}
 	}
 
+	private function keepLines(int $fileId, int $mtime, ?array $pages): void {
+		try {
+			(new PaperLines($this->db))->keep($fileId, $mtime, $pages);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: the lines of a PDF were not kept: ' . $e->getMessage(), ['app' => 'fundus']);   // the entry itself stands
+		}
+	}
+
+	/**
+	 * Once for the PDFs read before 1.3.6.36, and again when PaperLines::RULE is raised: their lines with the place on the sheet. The files are read
+	 * again, the index entries stay as they are. Goes by file id in steps, so it can stop at any time. @return ?int PDFs read; null: all are done
+	 */
+	public function fillLines(float $deadline): ?int {
+		$this->workerBusy = false;
+		(new PaperLines($this->db))->forgetGone();
+		if ($this->config->getAppValue('fundus', 'lines_rule', '') === (string)PaperLines::RULE) {
+			return null;
+		}
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			$paper = new PaperLines($this->db);
+			$n = 0;
+			while (microtime(true) < $deadline) {   // commits: one per PDF, which takes far longer to read
+				$r = $paper->next((int)$this->config->getAppValue('fundus', 'lines_last', '0'), 200);
+				foreach ($r['rows'] as $row) {   // commits: one per PDF, which takes far longer to read
+					if (microtime(true) >= $deadline) {
+						return $n;
+					}
+					$this->lock->renew();
+					$this->keepLines($row['file_id'], $row['mtime'], $this->linesOf($row['owner'], $row['file_id'], $row['mtime']));
+					$this->config->setAppValue('fundus', 'lines_last', (string)$row['file_id']);
+					$n++;
+				}
+				if ($r['seen'] < 200) {
+					$this->config->setAppValue('fundus', 'lines_rule', (string)PaperLines::RULE);
+					$this->config->deleteAppValue('fundus', 'lines_last');
+					return $n;
+				}
+				$this->config->setAppValue('fundus', 'lines_last', (string)$r['last']);
+			}
+			return $n;
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	private function linesOf(string $owner, int $fileId, int $mtime): ?array {
+		try {
+			$node = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
+			if (!$node instanceof File || (int)$node->getMTime() !== $mtime || (int)$node->getSize() > $this->extractor->sizeLimit('pdf')) {
+				return null;   // gone, or changed meanwhile: read into the index anew, which brings its lines
+			}
+			return $this->extractWithTempCopy($node, (string)$node->getMimetype(), $node->getName())['lines'] ?? null;
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
+
 	private const PDF_SOUND = '3';   // 1.3.6.21: 1; 1.3.6.22: 2; 1.3.6.28: 3 (TextSound::joined())
 
 	/**
@@ -1717,11 +1752,7 @@ class Indexer {
 			while (microtime(true) < $deadline) {   // commits: one per step of 500 entries, one for how far it is
 				$r = $this->store->docsBroken((int)$this->config->getAppValue('fundus', 'pdf_sound_last' . self::PDF_SOUND, '0'), 500);
 				if ($r['rows'] !== []) {
-					$this->store->setStatusMany(array_column($r['rows'], 'file_id'), IndexStore::STATUS_PENDING);
-					$prev = $this->queue->origin;
-					$this->queue->origin = 'repair';
-					$this->queue->enqueueMany($r['rows']);
-					$this->queue->origin = $prev;
+					$this->readAgain($r['rows'], 'repair');
 					$n += count($r['rows']);
 				}
 				if ($r['seen'] < 500) {

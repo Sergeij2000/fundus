@@ -510,6 +510,40 @@
 				}
 			}
 		}
+		/*
+		 * What stands where on the sheet (1.3.6.36, PaperRoles): recipient and account, read only, and below each field the place it is from. The
+		 * filing does not use it yet, so the sender's own field stays as it is and the one from the sheet is told below it when it is another.
+		 */
+		const paperBox = {};
+		const paperSaid = {};
+		function paperRow(k) {
+			paperSaid[k] = el('div', 'fx-pd-said');
+			paperSaid[k].hidden = true;
+			rowOf[k].appendChild(paperSaid[k]);
+		}
+		function drawPaper(i) {
+			const p = i.mail ? null : i.paper;
+			const ok = !!p && p.state === 'ok';
+			const say = (k, text) => {
+				paperSaid[k].textContent = text;
+				paperSaid[k].hidden = !text;
+			};
+			const from = ok ? { line: tr('from the line above the address'), head: tr('from the letterhead'), foot: tr('from the foot of the page'),
+				bank: tr('the bank of this statement') }[p.fromFrom] || '' : '';
+			const other = ok && p.from && p.from !== inp.sender.value;
+			say('sender', !from ? '' : (other ? tr('On the sheet: {name}', { name: p.from }) + ' – ' : '') + from);
+			rowOf.to.hidden = !p;
+			rowOf.account.hidden = !ok || !p.account;
+			if (!p) {
+				return;
+			}
+			paperBox.to.textContent = ok && p.to ? p.to : tr('open');
+			paperBox.to.classList.toggle('fx-pd-none', !ok || !p.to);
+			say('to', !ok ? (p.state === 'wait' ? tr('This PDF is still being read for it') : tr('This PDF does not tell where its text stands'))
+				: { address: tr('from the address field'), holder: tr('printed as account holder'), patient: tr('the patient named in the letter') }[p.toFrom]
+					|| tr('no address field found'));
+			paperBox.account.textContent = ok ? p.account + (p.holder ? ' · ' + p.holder : '') : '';
+		}
 		const senderList = el('datalist');
 		senderList.id = 'fx-pd-senders-' + Math.random().toString(36).slice(2, 8);
 		['sender', 'subject'].forEach((k) => {
@@ -536,6 +570,14 @@
 			});
 			inp[k] = i;
 			fieldRow(k, k === 'sender' ? tr('Sender') : tr('Subject'), i);
+			if (k === 'sender') {
+				paperRow('sender');
+				['to', 'account'].forEach((p) => {
+					fieldRow(p, p === 'to' ? tr('Recipient') : tr('Account'), paperBox[p] = el('div', 'fx-pd-paper'));
+					rowOf[p].hidden = true;
+					paperRow(p);
+				});
+			}
 		});
 		fields.appendChild(senderList);
 		fields.appendChild(bLinkRow);   // the link to the settings below the fields
@@ -561,7 +603,7 @@
 			Object.keys(mark).forEach((k) => {
 				const m = mark[k];
 				m.textContent = '';
-				if (k === 'private') {
+				if (k === 'private' || k === 'to' || k === 'account') {
 					return;   // a switch, nothing recognised
 				}
 				if (i.hand && i.hand[k]) {
@@ -601,6 +643,7 @@
 				fillSelect(sel.doctype, i.types || [], i.doctype, (id) => (DT() ? DT().label(id, tr) : id) || id);
 			}
 			setInput('sender', i.sender || '');
+			drawPaper(i);
 			setInput('subject', (i.hand && i.hand.subject) ? (i.subject || '') : '');
 			inp.subject.placeholder = i.subject || i.title || tr('Recognised from the document');
 			senderList.textContent = '';
@@ -741,6 +784,7 @@
 			inp.subject.placeholder = '';
 			Object.values(mark).forEach((m) => { m.textContent = ''; });
 			rowOf.sender.hidden = h.type === 'mail' || !!h.mail;
+			drawPaper({});   // the one before is not this one's
 			rowOf.private.hidden = true;
 			bBox.textContent = '';
 			bRow.hidden = false;

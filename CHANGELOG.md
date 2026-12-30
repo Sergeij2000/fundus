@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.36 — 2026-12-30
+**New**
+- The properties of a PDF show its **recipient** and, on bank and credit card statements, the **account**. Fundus now looks where a name stands on the sheet: address field, letterhead, foot of the page. Names further down, such as those in bookings, no longer count. Below each one it says where it comes from; without an address field it says "open". In a letter to a practice the patient counts, when the name is known already.
+- The filing does not go by this yet. That follows with the next version, so that you can check first what is found.
+- `occ fundus:names` tells in numbers how often recipient and sender are found, without any name.
+
+**Good to know**
+- PDFs read earlier are read once more in the background for this, without text recognition. The properties say so until then.
+- Word files, texts and clips are not covered yet, nor are PDFs whose damaged text was read from the picture of the page.
+
 ## 1.3.6.35 — 2026-12-30
 **Fixed**
 - Text recognition left very large pages (plans, maps) without text and said nothing about it. Such PDFs now read "OCR incomplete" in the list; which pages it concerns is told when you tap **OCR** in the open document. The same for pages whose recognition took too long. Needs the OCR service 18 of this version (the installer brings it); PDFs recognised earlier are not marked afterwards.
