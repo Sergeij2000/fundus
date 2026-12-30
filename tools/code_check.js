@@ -252,6 +252,8 @@ function check() {
 					['-', /\bfr(ame)?\.title = |<iframe[^>]* title=/, 'a frame with a title: the browser shows it as a tooltip over the whole page in it (use aria-label)'],
 					// 1.3.5.15: a dialog adds up by itself what the keyboard hides (the app's own: the size log, the pinned viewer and bars, a pinch)
 					[/ask\/04-seen|app\/(05-columns|11-text-pdf|16-language-start)|zoom\/|collect\/07-shared/.test(f.name) ? f.name : '-', /visualViewport/, 'sums up the keyboard by itself (use --fx-seen-top/-bottom, js/ask 04-seen.js)'],
+					// 1.3.6.30: in a frame such a download is dropped, or the page goes white (rules: js/ask 00-ask.js, SAVING ON THE DEVICE)
+					['ask/00-ask', /\.download\s*=(?!=)|\blocation(\.href)?\s*=(?!=).*\/api\/|\blocation\.(assign|replace)\(.*\/api\//, 'saves a file by itself (use FundusSaveUrl, FundusSaveData)'],
 					['collect/00-basics', /'fx-props-opt/, 'tag suggestions of its own (use FundusTagSuggest)']];
 				own.forEach(([home, re, what]) => {
 					if (re.test(line) && !f.name.includes(home) && !/scrollIntoView|binderpick/.test(line + f.name) && !/^\*|^\/\*/.test(line)) {

@@ -307,14 +307,7 @@
 		if (h.attachment) {
 			// an attachment (1.1.2.14): no file in Nextcloud – the browser's download instead
 			nc.textContent = tr('Download');
-			nc.addEventListener('click', () => {
-				const a = document.createElement('a');
-				a.href = h.download;
-				a.download = h.name;
-				document.body.appendChild(a);
-				a.click();
-				a.remove();
-			});
+			nc.addEventListener('click', () => window.FundusSaveUrl(h.download, h.name));
 		} else {
 			nc.textContent = tr('Open in Nextcloud');
 			nc.addEventListener('click', () => openInNextcloud(h));

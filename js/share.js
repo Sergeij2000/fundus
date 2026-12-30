@@ -121,7 +121,7 @@
 			}
 			return null;
 		}
-		/** iPhone/iPad: a mail or a document MiniMark shows goes into the share window as its web page. */
+		/** Can it be made into one web page: a mail, or a document MiniMark shows? iPhone/iPad: that goes into the share window. */
 		function pageOf(h) {
 			return isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''));
 		}
@@ -153,7 +153,7 @@
 			// page and saving are choices in one entry, as the two links are – the three items below become them
 			{ id: 'filegrp', main: 'The file', sub: '', when: (h) => !IOS && FILE_GROUP.some((g) => ITEMS.find((x) => x.id === g.id).when(h)), go: null, group: true },
 			{ id: 'page', main: 'Send as a web page', sub: 'Readable on any device, with all pictures',
-				when: (h) => !IOS && (isMail(h) ? !!o.mailPage : !isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(h.name || ''))) && canShareFiles(), go: sharePage },
+				when: (h) => !IOS && pageOf(h) && canShareFiles(), go: sharePage },
 			{ id: 'file', main: 'Send the file', sub: '',
 				when: (h) => !isMail(h) && !webOnly(h) && canShareFiles() && !(h.size > SHARE_MAX) && (!IOS || pageOf(h)), go: shareFile },
 			{ id: 'save', main: 'Save on this device', sub: 'A copy of the file, e.g. in Downloads',
@@ -434,8 +434,8 @@
 		async function load(id, h, seq, max, asIs) {
 			if (isMail(h)) {
 				row(id, tr('Loading …'), null, false, true);
-				const r = await o.mailPage(h);
-				return seq === st.seq ? new File([r.html], mailName(h, r), { type: 'text/html' }) : null;
+				const f = await pageFile(h);
+				return seq === st.seq ? f : null;
 			}
 			const ctrl = st.ctrl = (window.AbortController ? new AbortController() : null);
 			row(id, tr('Loading …'), null, false, true);
@@ -484,6 +484,12 @@
 			return base + '.html';
 		}
 
+		/** The mail or document as one web page, a File (see pageOf). */
+		async function pageFile(h) {
+			const r = isMail(h) ? await o.mailPage(h) : await o.exportPage(h);
+			return new File([r.html], isMail(h) ? mailName(h, r) : String(h.name || 'Fundus').replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
+		}
+
 		const busy = (id) => rows[id].b.disabled || rows[id].b.getAttribute('aria-busy') === 'true';
 
 		/*
@@ -499,13 +505,8 @@
 		const PRINT_PAGES = 40;   // larger PDFs are laid out for printing only when asked
 
 		async function prepFile(h, seq, id) {
-			if (isMail(h)) {
-				const r = await o.mailPage(h);
-				return new File([r.html], mailName(h, r), { type: 'text/html' });
-			}
-			if (IOS && pageOf(h)) {
-				const r = await o.exportPage(h);
-				return new File([r.html], String(h.name || 'Fundus').replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
+			if (isMail(h) || (IOS && pageOf(h))) {
+				return pageFile(h);
 			}
 			if (PDF.test(h.name || '') && o.pdfData) {
 				const d = await o.pdfData(h);
@@ -781,14 +782,7 @@
 					if (!file) {
 						return;
 					}
-					const u = URL.createObjectURL(file);
-					const a = document.createElement('a');
-					a.href = u;
-					a.download = file.name;
-					document.body.appendChild(a);
-					a.click();
-					a.remove();
-					setTimeout(() => URL.revokeObjectURL(u), 60000);
+					window.FundusSaveData(file);
 					close();
 				} catch (e) {
 					row('save', tr('Save on this device'), tr('The file could not be saved.'), false, false);
@@ -796,13 +790,7 @@
 				return;
 			}
 			// the server sends it straight to the browser's downloads (not through memory)
-			const a = document.createElement('a');
-			a.href = h.download || o.davUrl(h);   // an attachment: its download address
-			a.download = h.name;
-			a.rel = 'noopener';
-			document.body.appendChild(a);
-			a.click();
-			a.remove();
+			window.FundusSaveUrl(h.download || o.davUrl(h), h.name);   // an attachment: its download address
 			close();
 		}
 
@@ -830,11 +818,10 @@
 			const seq = ++st.seq;
 			row('page', tr('Loading …'), null, false, true);
 			try {
-				const r = isMail(h) ? await o.mailPage(h) : await o.exportPage(h);
+				const file = await pageFile(h);
 				if (seq !== st.seq) {
 					return;
 				}
-				const file = new File([r.html], isMail(h) ? mailName(h, r) : h.name.replace(/\.(md|markdown|mdown|txt)$/i, '') + '.html', { type: 'text/html' });
 				if (navigator.canShare && !navigator.canShare({ files: [file] })) {
 					row('page', tr('Send as a web page'), tr('The web page could not be shared.'), false, false);
 					btn.disabled = true;
@@ -949,10 +936,7 @@
 				return false;
 			}
 			const n = h.name || '';
-			if (isMail(h)) {
-				return !!o.mailPage;   // the mail as it is shown, with its header (1.1.1.133)
-			}
-			return PDF.test(n) || IMG.test(n) || (!isAtt(h) && !!o.exportPage && (o.canPage ? o.canPage(h) : MD.test(n)));
+			return (!isMail(h) && (PDF.test(n) || IMG.test(n))) || pageOf(h);   // a mail as it is shown, with its header (1.1.1.133)
 		}
 
 		let pdfLib = null;

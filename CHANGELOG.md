@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.30 — 2026-12-30
+**Changed**
+- Every file is saved on the device in the same way: from the share list, a mail, an attachment that cannot be shown, and the settings. Nothing changes in use. A check before each release reports any new place that saves a file by itself.
+
 ## 1.3.6.29 — 2026-12-30
 **Fixed**
 - Invoices, reminders, credit card bills and donation receipts that merely mention a bank statement or a balance were taken for one since 1.3.6.28. They keep their kind, account, bank and date again.

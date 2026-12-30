@@ -427,21 +427,36 @@
 }());
 
 /**
- * A file of Fundus' own (template, filing) saved on the person's computer (1.3.1.4, Jo: from the settings opened inside
- * the Fundus app nothing arrived). There the settings stand in a frame, and the app window drops a frame's downloads
- * without a word – so the window around it does it, with a plain download address: the way a document is saved.
+ * SAVING ON THE DEVICE – THE ONE DOOR (1.3.1.4, Jo: from the settings opened inside the Fundus app nothing arrived). There the
+ * settings stand in a frame, and the app window drops a frame's downloads without a word, or goes white – so the outermost window
+ * of Fundus does it, with a plain download address.
+ *  1. Every file goes through here: FundusSaveUrl(address, name), FundusSaveData(file) for one made in the browser. Links with
+ *     "download" need nothing: in a frame their click is taken over below.
+ *  2. Nowhere else ".download = …" or going to a file's address with location: tools/code_check.js ("door") stops the release
+ *     (1.3.6.30: the zip of the failed PDFs had been forgotten in 1.3.1.4, the share list had two ways of its own).
+ * Test: tests/ui/save_door.js
  */
 (function () {
 	'use strict';
-	window.FundusSaveUrl = (url, name) => {
-		let top = null;
+	/** The outermost window around this one that has this door (the app in Nextcloud's page, the settings in the app); null: this one. */
+	const outer = () => {
+		let best = null;
 		try {
-			top = window.top !== window && typeof window.top.FundusSaveUrl === 'function' ? window.top : null;
+			for (let w = window; w !== w.parent; w = w.parent) {
+				if (typeof w.parent.FundusSaveUrl === 'function') {
+					best = w.parent;
+				}
+			}
 		} catch (e) {
-			top = null;   // a page of another site around it
+			// a page of another site around it
 		}
-		if (top) {
-			top.FundusSaveUrl(url, name);
+		return best;
+	};
+	window.FundusSaveUrl = (address, name) => {
+		const url = new URL(address, location.href).href;   // the window around has another address of its own
+		const out = outer();
+		if (out) {
+			out.FundusSaveUrl(url, name);
 			return;
 		}
 		const a = document.createElement('a');
@@ -452,6 +467,19 @@
 		a.click();
 		a.remove();
 	};
+	/** A File made here. */
+	window.FundusSaveData = (file) => {
+		const u = URL.createObjectURL(file);
+		window.FundusSaveUrl(u, file.name);
+		setTimeout(() => URL.revokeObjectURL(u), 60000);
+	};
+	document.addEventListener('click', (e) => {
+		const a = e.target.closest && e.target.closest('a[download]');
+		if (a && !e.defaultPrevented && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && outer()) {
+			e.preventDefault();
+			window.FundusSaveUrl(a.href, a.getAttribute('download'));
+		}
+	});
 	/** Looked at first whether the server gives the file, then saved. @return {name, data} or null when it does not */
 	window.FundusSaveFile = async (url) => {
 		try {
