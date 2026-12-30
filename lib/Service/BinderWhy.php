@@ -170,15 +170,18 @@ trait BinderWhy {
 		if ($k === 'account') {
 			return $this->l->t('found in the text');   // read there by its shape (Slots::account())
 		}
-		if ($k === 'person' && in_array($v[1], array_map(fn ($x) => trim(preg_replace('/^(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )+/u', '', $x) ?? $x), Slots::addressees($text)), true)) {
-			return $this->l->t('from the address');
+		$sender = in_array($k, ['person', 'bank'], true) ? (string)($this->universe($uid, [$f])[$f]['sender'] ?? '') : '';
+		if ($k === 'person') {   // asked as the filing asks it (rule 1); before 1.3.6.31 any name in an address was said to be from there
+			$p = Slots::person((array)$this->slotDef($uid, $k), [Slots::plainText(Alike::norm($top)), Slots::plainText(Alike::norm($text)), $text, $sender, '', '']);
+			if ($p !== null && $p[2] === 'address') {
+				return $this->l->t('from the address');
+			}
 		}
 		if ($k === 'bank') {
-			$d = $this->universe($uid, [$f])[$f] ?? ['sender' => ''];
-			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), (string)$d['sender'], $this->slotStore($uid)['banks']);
+			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), $sender, $this->slotStore($uid)['banks']);
 			if ($n === $v[1] && $from !== 'text') {
 				return $from === 'learned' ? $this->l->t('you named this bank on another document') : ($from === 'code' ? $this->l->t('from the bank code in the IBAN or the BIC') : ($from === 'near'
-					? str_replace('{name}', (string)$d['sender'], $this->l->t('read as “{name}”')) : $this->l->t('it is the sender')));
+					? str_replace('{name}', $sender, $this->l->t('read as “{name}”')) : $this->l->t('it is the sender')));
 			}
 		}
 		return Alike::has(Alike::norm($top), $v[1]) ? $this->l->t('found in the file name or title')

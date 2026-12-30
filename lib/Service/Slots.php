@@ -21,6 +21,8 @@ final class Slots {
 	/** Levels whose value is read from the paper's text or class – all but year, month, folder and the bare sender. */
 	public const PLAIN = ['year', 'month', 'folder'];
 	public const MAX_LEVELS = 6;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31 */
+	public const RULE = 1;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -112,23 +114,17 @@ final class Slots {
 	/**
 	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
 	 * A tapped name counts first in the sender, then in the title (the reader's own words), then the one that stands first in the text: a letter
-	 * names its recipient before anybody else. A person is not looked for in the sender.
+	 * names its recipient before anybody else. A person: person().
 	 * @param array $slot id, how, label, vals: list of [name, words…] with 'c' => their core()
 	 * @param array{0:string,1:string,2:string,3:string,4:string,5:string} $doc title and name (plain), text (plain), raw text, sender, document type's name, sender (plain)
 	 */
 	public static function valueOf(array $slot, array $doc): ?array {
 		[$top, $text, $raw, $sender, $type, $from] = $doc;
-		$person = $slot['id'] === 'person';
-		// A letter names its recipient in the address (1.3.6.28, Jo): a name known there counts before one anywhere else on the paper – also as
-		// "c/o" –, and one nobody has told yet is taken from there by itself.
-		[$to, $block] = $person ? self::recipient($raw, $sender) : ['', ''];
-		if ($person && ($to !== '' || $block !== '')) {
-			$v = self::known($slot, self::plainText(Alike::norm($block)), false);
-			if ($v !== null || $to !== '') {
-				return $v ?? [self::forms('person', $to)[0], $to];
-			}
+		if ($slot['id'] === 'person') {
+			$v = self::person($slot, $doc);
+			return $v === null ? null : [$v[0], $v[1]];
 		}
-		$look = array_map(fn ($w) => [$w, false], $person ? [$top, $text] : [$from, $top, $text]);
+		$look = array_map(fn ($w) => [$w, false], [$from, $top, $text]);
 		if (self::own($slot['id']) || $slot['id'] === 'kind') {
 			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
 		}
@@ -156,6 +152,24 @@ final class Slots {
 			return [$key, self::accountName($key)];
 		}
 		return [$key, $v];
+	}
+
+	/**
+	 * Whom a paper is for, and where that is from: address, title, text (1.3.6.28, 1.3.6.31, Jo). Names entered go first: one in the address, also as
+	 * "c/o", then one in the title or the text – a finding about Erika is hers, though it is addressed to a doctor nobody has entered. On a bank
+	 * statement the text is what it says of itself: the names in its bookings are other people's. Only then the name in the address, which needs no
+	 * entry. @return ?array{0:string,1:string,2:string} key, name, where from
+	 */
+	public static function person(array $slot, array $doc): ?array {
+		[$top, $text, $raw, $sender] = $doc;
+		[$to, $block] = self::recipient($raw, $sender);
+		$own = self::ownPart($raw);
+		foreach (['address' => self::plainText(Alike::norm($block)), 'title' => $top, 'text' => $own === $raw ? $text : self::plainText(Alike::norm($own))] as $from => $where) {
+			if (($v = self::known($slot, $where, false)) !== null) {
+				return [$v[0], $v[1], $from];
+			}
+		}
+		return $to === '' ? null : [self::forms('person', $to)[0], $to, 'address'];
 	}
 
 	/**
@@ -507,27 +521,20 @@ final class Slots {
 		return ['how' => 'label', 'label' => $label, 'name' => trim($m[1]) . (preg_match('/(?:Nr|No)$/i', $m[1]) ? '.' : '')];
 	}
 
-	/** Does it stand like a recipient: a short line with a street and a town below it, or a form of address before it? */
+	private const FORM = 'herrn?|frau|mrs?|ms|eheleute|familie';   // of address
+
+	/** Does this name, just tapped, stand like a recipient: in an address (addressees()), or alone behind a form of address? */
 	public static function addressed(string $raw, string $v): bool {
-		$l = array_values(array_filter(array_map('trim', preg_split('/\R/u', $raw) ?: []), fn ($x) => $x !== ''));
-		foreach ($l as $i => $x) {
-			if (!str_contains($x, $v) || mb_strlen($x, 'UTF-8') > mb_strlen($v, 'UTF-8') + 14) {
-				continue;
-			}
-			if (preg_match('/^(?:herrn?|frau|an|mr|mrs|ms)(?!\p{L})/iu', $x) || preg_match('/^(?:herrn?|frau|an|mr|mrs|ms)[:.]?$/iu', $l[$i - 1] ?? '')) {
-				return true;
-			}
-			if (preg_match('/^\p{Lu}[\p{L}\-]+(?: \p{Lu}[\p{L}\-.]*){1,3}$/u', $v) && preg_match('/\d/', $l[$i + 1] ?? '') && preg_match('/^(?:D-)?\d{4,5} \p{Lu}/u', $l[$i + 2] ?? '')
-				&& !preg_match(self::DOCTOR, $v) && !preg_match('/(?:GmbH|AG|e\.V\.|KG|Ltd|Inc)/u', $v)) {
-				return true;
-			}
+		if (preg_match(self::DOCTOR, $v)) {
+			return false;
 		}
-		return false;
+		return array_intersect(self::allForms('person', self::addressees($raw)), self::forms('person', $v)) !== []
+			|| preg_match('/^[ \t]*(?:an[ \t]+)?(?:(?:' . self::FORM . ')\.?|an)[:.]?\s+' . preg_quote($v, '/') . '[ \t]*$/imu', $raw) === 1;
 	}
 
 	/**
-	 * Whom a letter goes to, read from its address: the names standing there as addressed() asks for it – behind "Mr"/"Mrs", or above a street and a
-	 * town. Only offered in the rules (1.3.6.25), never taken by itself: the sender's own address looks the same. @return list<string>
+	 * Whom a letter goes to, read from its address: the names standing there – behind "Mr"/"Mrs", or above a street and a town. Offered in the rules
+	 * (1.3.6.25); taken by itself only as recipient() says: the sender's own address looks the same. @return list<string>
 	 */
 	public static function addressees(string $raw): array {
 		[$left, $all] = self::columns($raw);
@@ -572,8 +579,8 @@ final class Slots {
 		$name = "(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one";
 		$out = [];
 		foreach ($l as $i => $x) {
-			$said = preg_match('/^(?:an )?(?:herrn?|frau|mrs?|ms|eheleute|familie|an|to)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
-			$x = preg_replace('/^(?:an )?(?:herrn?|frau|mrs?\.?|ms\.?|eheleute|familie)(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
+			$said = preg_match('/^(?:an )?(?:' . self::FORM . '|an|to)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
+			$x = preg_replace('/^(?:an )?(?:' . self::FORM . ')\.?(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
 			$x = preg_replace('/^(\p{Lu}[\p{L}\'’\-]+), (\p{Lu}[\p{L}\'’\-. ]+)$/u', '$2 $1', $x) ?? $x;   // "Muster, Max"
 			if (preg_match('/^' . $name . '$/u', $x) !== 1 || mb_strlen($x, 'UTF-8') > 60
 				|| preg_match('/(?<!\p{L})(?:GmbH|AG|KG|SE|Ltd|Inc|Bank|\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|Straße|Str|\p{L}*straße|\p{L}*strasse|Postfach|Filiale|Service|\p{L}*service|Team|Abteilung|Konto\p{L}*|Depot\p{L}*|Rechnung\p{L}*|Seite|Datum|Telefon|Damen|Herren|Firma|Praxis|Finanzamt|\p{L}*amt|Stadt|Verein|Hausverwaltung)(?!\p{L})/iu', $x)) {

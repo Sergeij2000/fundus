@@ -131,7 +131,7 @@ trait BinderOrder {
 				$out[] = [$k, $s['own'][$k] ?? 0, $s['vals'][$k] ?? 0, $s['names'][$k] ?? 0, $s['docs'][$k] ?? 0, $k === 'bank' ? $s['banks'] : 0];
 			}
 		}
-		return $out === [] ? '' : md5((string)json_encode($out));
+		return $out === [] ? '' : md5((string)json_encode([$out, Slots::RULE]));
 	}
 
 	private static function builtinName(string $k): string {
@@ -142,6 +142,11 @@ trait BinderOrder {
 	/** The levels a template may have (rule 5). @param callable(string):string $tr @return list<array{id:string,name:string}> */
 	public static function builtinLevels(callable $tr): array {
 		return array_map(fn ($k) => ['id' => $k, 'name' => $tr(self::builtinName($k))], Slots::BUILTIN);
+	}
+
+	/** Something typed or read out of a file, as a name: one line, not longer than $n. */
+	private static function short(mixed $v, int $n): string {
+		return is_scalar($v) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v) ?? ''), 0, $n, 'UTF-8') : '';
 	}
 
 	/** A level's name in the user's language; '' for an own one that is no longer there. */
@@ -188,7 +193,7 @@ trait BinderOrder {
 		$s['docs'][$k] = array_filter($s['docs'][$k] ?? [], fn ($n) => !in_array(Alike::norm((string)(is_array($n) ? $n[1] : $n)), $gone, true));
 		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array(' ' . $x . ' ', $gone, true), ARRAY_FILTER_USE_KEY);
 		foreach (array_slice($add, 0, 100) as $x) {
-			$x = is_scalar($x) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$x) ?? ''), 0, 120, 'UTF-8') : '';
+			$x = self::short($x, 120);
 			$known = array_merge([], ...array_map(fn ($v) => Slots::allForms($k, $v['w']), $s['vals'][$k]));
 			if (trim(Alike::norm($x)) !== '' && !in_array(Slots::core($x), $known, true)) {
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
@@ -398,7 +403,7 @@ trait BinderOrder {
 	/** A word tapped ($whole: stroked over, taken as it is): what it is, or what it may be. Nothing is changed. */
 	public function guessLevel(string $uid, int $id, string $v, string $line, bool $whole): array {
 		$this->notPrivate($uid, $this->seen($uid, $id), $id);
-		$v = mb_substr(trim(preg_replace('/\s+/u', ' ', $v) ?? ''), 0, 120, 'UTF-8');
+		$v = self::short($v, 120);
 		$line = mb_substr($line, 0, 400, 'UTF-8');
 		$v = $whole ? trim($v, " ,;:()") : Slots::widen($line, $v);
 		if (trim(Alike::norm($v)) === '') {
@@ -488,7 +493,7 @@ trait BinderOrder {
 	public function addressed(string $uid, int $node): ?array {
 		$node = $this->realOf($uid, $node);
 		$this->own($uid, $node);
-		$p = $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
+		$p = $this->countedNow($uid);
 		if ($p === null) {
 			return null;
 		}
@@ -538,7 +543,7 @@ trait BinderOrder {
 		foreach (array_slice($in, 0, Slots::MAX_LEVELS) as $l) {
 			$l = is_array($l) ? $l : ['k' => $l];
 			$k = (string)($l['k'] ?? '');
-			$name = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($l['name'] ?? '')) ?? ''), 0, 40, 'UTF-8');
+			$name = self::short($l['name'] ?? '', 40);
 			if ($k === '' && $name !== '') {
 				$label = ($l['how'] ?? '') === 'label' ? trim(Alike::norm((string)($l['label'] ?? ''))) : '';
 				foreach (array_merge(Slots::BUILTIN, array_map('strval', array_keys($s['own']))) as $x) {   // called like one there is: that one
@@ -629,7 +634,7 @@ trait BinderOrder {
 	 * account misread by a sign or two is misread alike on its fellows: both are one tab from now on.
 	 */
 	private function pinNumber(array $s, string $k, int $id, string $v, ?array $is): array {
-		$key = $k === 'account' ? Slots::accountKey($v) : mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
+		$key = $k === 'account' ? Slots::accountKey($v) : Slots::numberKey($v);
 		if ($key === '' || ($k === 'account' && strlen(preg_replace('/\D/', '', $key) ?? '') < 4)) {
 			return $s;
 		}
@@ -767,8 +772,7 @@ trait BinderOrder {
 		}
 		[$levels, $s] = $this->resolve($uid, $id, $in, $this->withTab($uid, $id > 0 ? [$id] : [], $tab, $this->slotStore($uid)));
 		$s = $this->pinned($uid, $id, $in, $levels, $s);
-		// only what is counted already: a preview does not wait. Without a memory cache nothing is ever kept, and every view counts anyway
-		$p = $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
+		$p = $this->countedNow($uid);   // a preview does not wait
 		$have = array_diff_key(($p['sets'] ?? [])[$node] ?? [], $this->privateIds($uid));
 		$total = count($have) + ($id > 0 && !isset($have[$id]) ? 1 : 0);
 		$ids = array_slice(array_keys($have), 0, 3000);
@@ -817,6 +821,11 @@ trait BinderOrder {
 		};
 		$walk($node, 1);
 		return ['rows' => $rows, 'more' => $all - count($rows), 'total' => $total, 'way' => $way, 'part' => count($have) > 3000, 'pending' => $p === null];
+	}
+
+	/** The filing as far as it is counted already; null: still being counted. Without a memory cache nothing is ever kept, and every view counts anyway. */
+	private function countedNow(string $uid): ?array {
+		return $this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid));
 	}
 
 	private function keeps(): bool {
@@ -876,7 +885,7 @@ trait BinderOrder {
 	/** An own placeholder called otherwise; the name must not be taken. */
 	public function renameLevel(string $uid, string $k, string $name): array {
 		$s = $this->slotStore($uid);
-		$name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name) ?? ''), 0, 40, 'UTF-8');
+		$name = self::short($name, 40);
 		if (!isset($s['own'][$k]) || trim(Alike::norm($name)) === '') {
 			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
 		}
@@ -915,7 +924,7 @@ trait BinderOrder {
 	/** A tab that made itself gets another name – wherever this value stands. Called like another one: both are one tab from now on. */
 	public function renameTab(string $uid, int $id, string $name): array {
 		$v = $this->tabFor($uid, $id);
-		$name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name) ?? ''), 0, 120, 'UTF-8');
+		$name = self::short($name, 120);
 		$to = trim(Alike::norm($name));
 		if ($to === '') {
 			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
@@ -945,7 +954,7 @@ trait BinderOrder {
 	/** Out of such a file, beside what is there; nothing in it is trusted. */
 	private function slotsIn(string $uid, array $in): void {
 		$s = $this->slotStore($uid);
-		$cut = fn (mixed $v, int $n): string => is_scalar($v) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$v) ?? ''), 0, $n, 'UTF-8') : '';
+		$cut = self::short(...);
 		foreach (is_array($in['own'] ?? null) ? array_slice($in['own'], 0, 200, true) : [] as $k => $o) {
 			if (Slots::own((string)$k) && Slots::ok((string)$k) && is_array($o) && $cut($o['name'] ?? '', 40) !== '' && !isset($s['own'][$k])) {
 				$label = trim(Alike::norm($cut($o['label'] ?? '', 60)));

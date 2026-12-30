@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.31 — 2026-12-30
+**Fixed**
+- The level "Recipient": names entered in the rules go before a name in the address that nobody entered. A finding about somebody entered no longer gets a tab of the doctor it was sent to.
+- On bank statements, names in the bookings no longer count as the recipient.
+- "From the address" is only said as the reason where the filing really took the name from there.
+
 ## 1.3.6.30 — 2026-12-30
 **Changed**
 - Every file is saved on the device in the same way: from the share list, a mail, an attachment that cannot be shown, and the settings. Nothing changes in use. A check before each release reports any new place that saves a file by itself.
