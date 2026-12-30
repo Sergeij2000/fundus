@@ -160,7 +160,7 @@ trait BinderOrder {
 		$own = array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k), 'own' => true], array_map('strval', array_keys($this->slotStore($uid)['own'])));
 		usort($own, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
 		$s = $this->slotStore($uid);
-		return array_map(fn ($l) => $l + ($this->takesNames($s, $l['id']) ? ['names' => array_slice(array_column($s['vals'][$l['id']] ?? [], 'n'), 0, 200)] : []),
+		return array_map(fn ($l) => $l + ($this->takesNames($s, $l['id']) ? ['names' => array_slice(array_map(fn ($v) => Slots::shown($l['id'], $v['n']), $s['vals'][$l['id']] ?? []), 0, 200)] : []),
 			array_merge(array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k)], Slots::BUILTIN), $own));
 	}
 
@@ -188,10 +188,10 @@ trait BinderOrder {
 		if (!$this->takesNames($s, $k)) {
 			throw new \InvalidArgumentException('level');
 		}
-		$gone = array_map(fn ($x) => Alike::norm(is_scalar($x) ? (string)$x : ''), array_slice($away, 0, 200));
-		$s['vals'][$k] = array_values(array_filter($s['vals'][$k] ?? [], fn ($v) => !in_array(Alike::norm($v['n']), $gone, true)));
-		$s['docs'][$k] = array_filter($s['docs'][$k] ?? [], fn ($n) => !in_array(Alike::norm((string)(is_array($n) ? $n[1] : $n)), $gone, true));
-		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array(' ' . $x . ' ', $gone, true), ARRAY_FILTER_USE_KEY);
+		$gone = array_map(fn ($x) => Slots::nameKey(is_scalar($x) ? (string)$x : ''), array_slice($away, 0, 200));
+		$s['vals'][$k] = array_values(array_filter($s['vals'][$k] ?? [], fn ($v) => !in_array(Slots::nameKey($v['n']), $gone, true)));
+		$s['docs'][$k] = array_filter($s['docs'][$k] ?? [], fn ($n) => !in_array(Slots::nameKey((string)(is_array($n) ? $n[1] : $n)), $gone, true));
+		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array((string)$x, $gone, true), ARRAY_FILTER_USE_KEY);
 		foreach (array_slice($add, 0, 100) as $x) {
 			$x = self::short($x, 120);
 			$known = array_merge([], ...array_map(fn ($v) => Slots::allForms($k, $v['w']), $s['vals'][$k]));
@@ -222,7 +222,7 @@ trait BinderOrder {
 			foreach ($c as $x) {
 				$seen[$x] ??= $n;
 			}
-			$out[] = ['n' => $n, 'c' => $c];
+			$out[] = ['n' => Slots::shown($k, $n), 'c' => $c];
 		}
 		return $out;
 	}
@@ -270,11 +270,11 @@ trait BinderOrder {
 					$d['sender'], $types[$d['doctype']] ?? '', Slots::plainText(Alike::norm($from))];
 				foreach ($defs as $k => $def) {
 					$said = $s['docs'][$k][$f] ?? null;
-					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [trim(Alike::norm($said)), $said] : Slots::valueOf($def, $doc));
+					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [Slots::nameKey($said), $said] : Slots::valueOf($def, $doc));
 					if ($k === 'person' && $said !== null && is_string($said)) {   // tapped as "Muster, Max": the name it has in the list
 						foreach ($def['vals'] as $x) {
 							if (in_array(Slots::core($said), $x['c'], true)) {
-								$v = [trim(Alike::norm($x['n'])), $x['n']];
+								$v = [Slots::nameKey($x['n']), $x['n']];
 								break;
 							}
 						}
@@ -283,6 +283,7 @@ trait BinderOrder {
 						if ($k === 'account' && $said === null && $v[1] === Slots::accountName($v[0])) {
 							$v[1] = $this->accountTab($v[0]);
 						}
+						$v[1] = Slots::shown($k, $v[1]);
 						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], $v);
 					}
 				}
@@ -329,7 +330,7 @@ trait BinderOrder {
 	private static function renamed(array $names, array $v): array {
 		for ($g = 0; $g < 6 && isset($names[$v[0]]); $g++) {
 			$to = (string)$names[$v[0]];
-			$key = trim(Alike::norm($to)) ?: mb_strtolower($to, 'UTF-8');
+			$key = Slots::nameKey($to) ?: mb_strtolower($to, 'UTF-8');
 			$same = $key === $v[0];
 			$v = [$key, $to];
 			if ($same) {
@@ -440,7 +441,7 @@ trait BinderOrder {
 		if (!in_array('bank', $first, true) && ($iban = Slots::accountIban($this->raws([$id])[$id][1] ?? '')) !== '' && Banks::ofIban($iban) === '' && !isset($s['banks'][Banks::codeOf($iban)])) {
 			$first[] = 'bank';   // an account of a bank nobody knows yet: that may be its name
 		}
-		$home = $first === [] && Slots::addressed($this->raws([$id])[$id][1] ?? '', $v);
+		$home = $first === [] && Names::addressed($this->raws([$id])[$id][1] ?? '', $v);
 		if ($home) {
 			array_unshift($first, 'person');
 		}
@@ -457,7 +458,7 @@ trait BinderOrder {
 	 * @return list<string>
 	 */
 	public function household(string $uid, string $v): array {
-		$w = explode(' ', trim(preg_replace('/^(?:herrn?|frau|mrs?|ms)\.?\s+/iu', '', trim($v)) ?? ''));
+		$w = explode(' ', Names::natural(preg_replace('/^(?:' . DocWords::any(DocWords::ADDRESSED) . ')\.?\s+/iu', '', trim($v)) ?? '', true));
 		$last = (string)end($w);
 		if (count($w) < 2 || mb_strlen($last, 'UTF-8') < 3 || $this->termsOfWord($last) === [] || in_array([], $this->termsOfWord($last), true)) {
 			return [];
@@ -482,7 +483,7 @@ trait BinderOrder {
 			}
 		}
 		arsort($n);
-		return array_map('strval', array_slice(array_keys(array_filter($n, fn ($c) => $c >= 2)), 0, 6));
+		return array_map(fn ($x) => Names::listed((string)$x, true), array_slice(array_keys(array_filter($n, fn ($c) => $c >= 2)), 0, 6));
 	}
 
 	/**
@@ -507,7 +508,7 @@ trait BinderOrder {
 		foreach (array_chunk($ids, 100) as $part) {
 			foreach ($this->store->heads($part, 2500, false) as $text) {
 				$here = [];
-				foreach (Slots::addressees($text) as $x) {
+				foreach (Names::addressees($text) as $x) {
 					$here[Slots::forms('person', $x)[0]] = $x;
 				}
 				foreach ($here as $k => $x) {
@@ -528,7 +529,7 @@ trait BinderOrder {
 			}
 			if ($c >= $least) {
 				arsort($n[$k]);
-				$out[$k] = ['n' => (string)array_key_first($n[$k]), 'c' => $c];
+				$out[$k] = ['n' => Names::listed((string)array_key_first($n[$k]), true), 'c' => $c];
 			}
 		}
 		return array_slice(array_values($out), 0, 8);
@@ -615,7 +616,7 @@ trait BinderOrder {
 						$told = $told || in_array(Slots::core($v), Slots::allForms((string)$k, $y['w']), true);
 					}
 					if ($told && ($l['k'] ?? '') !== '' ? $l['k'] === $k : $told) {
-						$want = self::renamed($s['names'][$k] ?? [], [trim(Alike::norm($v)), $v]);
+						$want = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($v), $v]);
 						$is = $have[$k][$id] ?? null;
 						if ($is === null || (Slots::core($is[1]) !== Slots::core($want[1]) && $is[0] !== $want[0])) {
 							$s['docs'][$k][$id] = $v;
@@ -746,7 +747,7 @@ trait BinderOrder {
 		foreach ($levels as $k) {
 			$names = [];
 			foreach ($s['vals'][$k] ?? [] as $x) {
-				$names[] = self::renamed($s['names'][$k] ?? [], [trim(Alike::norm($x['n'])), $x['n']])[1];
+				$names[] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($x['n']), Slots::shown($k, $x['n'])])[1];
 			}
 			$names = array_values(array_unique($names));
 			usort($names, fn ($a, $b) => self::nameCmp($a, $b));
@@ -925,7 +926,7 @@ trait BinderOrder {
 	public function renameTab(string $uid, int $id, string $name): array {
 		$v = $this->tabFor($uid, $id);
 		$name = self::short($name, 120);
-		$to = trim(Alike::norm($name));
+		$to = Slots::nameKey($name);
 		if ($to === '') {
 			throw new \InvalidArgumentException($this->l->t('Please give it a name.'));
 		}

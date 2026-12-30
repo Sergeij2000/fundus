@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Fundus\Service;
+
+/**
+ * NAMES OF PERSONS – THE ONE DOOR (1.3.6.32, Jo: "sender and recipient: the names must be recognised through one door"). Before, the recipient
+ * knew that "Muster, Max" is "Max Muster"; the sender did not, so mails of one person had two senders.
+ *
+ * RULES
+ *  1. Shown and filed as "Muster, Max" (listed()), sender and recipient alike (Jo: "the family name is looked for first, all given names stand below
+ *     it", and only so names can be sorted). "von" and "de" stand behind the given names: "Beispiel, Max von" is found under B.
+ *  2. Compared by the natural order (natural(), same()): "Max Muster" and "Muster, Max" are one, wherever a name is from – a mail, an address, the
+ *     rules, a search. What was kept before under "max muster" keeps its key.
+ *  3. Turned round is only what is a person for sure: "Muster GmbH, Berlin" and "Thomas Cook Reisen" stay as they are.
+ *  4. Who wrote a paper and whom it is for are read from the same addresses (inAddress()): sender(), recipient(). In doubt: none, never a guess.
+ *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
+ *  6. The words this goes by stand in DocWords, given names in lib/Data/given.php. No database, no settings here.
+ * Test: tests/server/names.php
+ */
+final class Names {
+	private const SMALL = '(?:von|van|vom|zu|zum|zur|de|del|della|der|den|di|da|la|le|ten|ter)';
+	private const PART = '(?:' . self::SMALL . ' )*';
+	private const WORD = '\p{Lu}[\p{L}\'’\-]*\p{L}';
+
+	private static function title(): string {
+		return '(?:(?:' . DocWords::any(DocWords::TITLES) . ')\.?(?:-?Ing\.?)?(?: ?(?:med|dent|jur|phil|rer|nat|pol|vet)\.)*[ ]+)';
+	}
+
+	/** "Muster, Max-Peter Dr." → "Dr. Max-Peter Muster"; anything else as it is. $known: it is a person's name for sure (entered as a recipient). */
+	public static function natural(string $n, bool $known = false): string {
+		$n = trim(preg_replace('/\s+/u', ' ', trim($n, " \t\n\r\"'„“”")) ?? $n);
+		if (substr_count($n, ',') !== 1) {
+			return $n;
+		}
+		$given = '(?:' . self::WORD . '|\p{Lu}\.?|und|&)';
+		$family = $known ? '[\p{L}\'’\- ]+?' : self::PART . self::WORD;
+		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::SMALL . ')*)((?: (?:' . DocWords::any(DocWords::TITLES) . ')\.?)*)$/u', $n, $m)
+			|| preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n) || (!$known && self::noPerson($n))) {
+			return $n;
+		}
+		return implode(' ', array_filter(array_map('trim', [$m[5], $m[2], $m[3], $m[4], $m[1]]), fn ($x) => $x !== ''));
+	}
+
+	/** Rule 1: "Dr. Max von Beispiel" → "Beispiel, Dr. Max von". Only a person: person(), or $known. */
+	public static function listed(string $n, bool $known = false): string {
+		$t = self::natural($n, $known);
+		if (!$known && ($t = self::person($n)) === '') {
+			return $n;
+		}
+		if ($known && $t === trim($n) && str_contains($t, ',')) {
+			return $t;
+		}
+		return preg_match('/^(.+?)((?: ' . self::SMALL . ')*) (' . self::WORD . ')$/u', $t, $m) ? $m[3] . ', ' . $m[1] . $m[2] : $t;
+	}
+
+	/** Was it written with the family name first, and turned round? */
+	private static function turned(string $n): bool {
+		return str_contains($n, ',') && !str_contains(self::natural($n), ',');
+	}
+
+	private static function noPerson(string $n): bool {
+		return preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::NO_PERSON) . ')(?!\p{L})/iu', $n) === 1;
+	}
+
+	/** A name as compared: the natural order, small letters, a hyphen like a space ("N tv" also takes "n-tv", 1.3.5.3). */
+	public static function same(string $s): string {
+		$s = str_contains($s, ',') ? implode("\n", array_map(fn ($l) => self::natural($l), explode("\n", $s))) : $s;
+		return strtr(mb_strtolower($s, 'UTF-8'), ['-' => ' ', "\u{2011}" => ' ']);
+	}
+
+	/** The sender lines of an entry, to look for a name in (same()), and rule 5. */
+	public static function said(string ...$lines): string {
+		$out = [];
+		foreach ($lines as $l) {
+			$out[] = self::same($l);
+			if (self::turned($l)) {   // rule 5
+				$out[] = strtr(self::same(str_replace(',', ' ', $l)), ['  ' => ' ']);
+			}
+		}
+		return implode("\n", $out);
+	}
+
+	/** The person's whole name when this is surely one, else '' – for a mail's sender: a company is cut to two words, a person is not. */
+	public static function person(string $n): string {
+		$u = self::natural($n);
+		if (self::turned($n)) {
+			return $u;
+		}
+		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::PART . self::WORD . '$/u', $u, $m) || self::noPerson($u)) {
+			return '';
+		}
+		static $given = null;
+		$given ??= array_fill_keys(require __DIR__ . '/../Data/given.php', true);
+		foreach (array_merge([$m[2]], array_filter(explode(' ', trim($m[3])))) as $w) {
+			if (!preg_match('/^\p{Lu}\.$/u', $w) && !isset($given[mb_strtolower(explode('-', $w)[0], 'UTF-8')])) {
+				return '';   // every word before the last has to be a given name: "Thomas Cook Reisen" is none
+			}
+		}
+		return $u;
+	}
+
+	/** The ways a person's name may stand on a paper, as Slots::core() writes them, the usual one first. @return list<string> */
+	public static function forms(string $w): array {
+		$out = [$first = Slots::core(self::natural($w, true)), Slots::core($w)];
+		$t = explode(' ', $first);
+		if (count($t) > 1) {
+			$last = array_pop($t);
+			$out[] = $last . ' ' . implode(' ', $t);
+		}
+		return array_values(array_unique($out));
+	}
+
+	/** A street with its number or a postcode with its town: never anybody's name. */
+	public static function isPlace(string $s): bool {
+		return preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::any(DocWords::STREETS) . ')\.? \d/iu', $s) === 1;
+	}
+
+	// ------------------------------------------------------------------ on a paper
+
+	/** Who wrote it, when a person did: the address on top, whose name also stands below the closing words – or, on a paper without a company, above
+	 *  the address of somebody addressed with "Mr"/"Mrs". '' else: an address on top alone may as well be the recipient's. */
+	public static function sender(string $text, bool $company): string {
+		$l = self::filled(preg_split('/\R/u', mb_substr($text, 0, 2500, 'UTF-8')) ?: []);
+		$all = self::inAddress($l);
+		$one = $all[0] ?? null;
+		if ($one === null || !$one['town'] || $one['said'] || $one['at'] > 2 || preg_match(Slots::DOCTOR, $one['n'])) {
+			return '';
+		}
+		$key = self::forms($one['n'])[0];
+		if (preg_match_all('/^[ \t]*(?:' . DocWords::any(DocWords::CLOSING) . ')[^\n]{0,30}\R/imu', $text, $m, PREG_OFFSET_CAPTURE)) {
+			[$w, $p] = end($m[0]);
+			$below = implode(' ', array_slice(self::filled(preg_split('/\R/u', mb_strcut($text, $p + strlen($w), 400, 'UTF-8')) ?: []), 0, 5));
+			if (str_contains(' ' . Slots::core($below) . ' ', ' ' . $key . ' ')) {
+				return $one['n'];
+			}
+		}
+		foreach ($company ? [] : array_slice($all, 1) as $x) {
+			if ($x['said'] && $x['town'] && self::forms($x['n'])[0] !== $key) {
+				return $one['n'];
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whom it is for: [the name, '' when there is none or it is not sure, the lines it stands in]. Sure is a whole address – name, street, town –
+	 * behind a form of address, or the only one on the paper that is not the sender's. @return array{0:string,1:string}
+	 */
+	public static function recipient(string $raw, string $sender): array {
+		$found = [];
+		$from = $sender === '' ? '' : self::same($sender);
+		foreach (self::columns(mb_substr($raw, 0, 6000, 'UTF-8')) as $lines) {
+			foreach (self::inAddress($lines) as $x) {
+				if ($x['town'] && !preg_match(Slots::DOCTOR, $x['n']) && ($from === '' || !str_contains($from, self::same($x['n'])))) {
+					$found[self::forms($x['n'])[0]] ??= $x;
+				}
+			}
+			if ($found !== []) {
+				break;
+			}
+		}
+		$said = array_values(array_filter($found, fn ($x) => $x['said']));
+		$one = $said[0] ?? (count($found) === 1 ? reset($found) : null);
+		if ($one === null) {
+			return ['', implode("\n", array_column($found, 'block'))];
+		}
+		$bare = trim(preg_replace('/^' . self::title() . '+/u', '', $one['n']) ?? '');
+		return [str_contains($bare, ' ') ? $bare : $one['n'], $one['block']];
+	}
+
+	/** All names standing in an address, to be offered. @return list<string> */
+	public static function addressees(string $raw): array {
+		return array_values(array_unique(array_merge(...array_map(fn ($l) => array_column(self::inAddress($l), 'n'), self::columns($raw)))));
+	}
+
+	/** Does this name, just tapped, stand like a recipient: in an address, or alone behind a form of address? */
+	public static function addressed(string $raw, string $v): bool {
+		if (preg_match(Slots::DOCTOR, $v)) {
+			return false;
+		}
+		return array_intersect(array_merge([], ...array_map(fn ($n) => self::forms($n), self::addressees($raw))), self::forms($v)) !== []
+			|| preg_match('/^[ \t]*(?:an[ \t]+)?(?:(?:' . self::form() . ')\.?|an)[:.]?\s+' . preg_quote($v, '/') . '[ \t]*$/imu', $raw) === 1;
+	}
+
+	private static function form(): string {
+		return DocWords::any(DocWords::ADDRESSED);
+	}
+
+	/** @return list<string> */
+	private static function filled(array $lines): array {
+		return array_values(array_filter(array_map('trim', $lines), fn ($x) => $x !== ''));
+	}
+
+	/** Beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own. @return array{0:list<string>,1:list<string>} */
+	private static function columns(string $raw): array {
+		return [array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], preg_split('/\R/u', $raw) ?: []), preg_split('/\R|\t| {3,}/u', $raw) ?: []];
+	}
+
+	/** @param array<string> $lines @return list<array{n:string,said:bool,town:bool,block:string,at:int}> name, a form of address with it, street and town below it, these lines, where */
+	private static function inAddress(array $lines): array {
+		$l = self::filled($lines);
+		$one = '\p{Lu}[\p{L}\'’\-]+';
+		$name = '/^' . self::title() . "*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one$/u";
+		$out = [];
+		foreach ($l as $i => $x) {
+			$said = preg_match('/^(?:an )?(?:' . self::form() . '|an|to)\.?(?: und (?:' . self::form() . '))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
+			$x = self::natural(preg_replace('/^(?:an )?(?:' . self::form() . ')\.?(?: und (?:' . self::form() . '))? /iu', '', $x, 1, $with) ?? $x);
+			if (mb_strlen($x, 'UTF-8') > 60 || preg_match($name, $x) !== 1 || self::noPerson($x)) {
+				continue;
+			}
+			// the street in the next line, or after one more (a second name, "c/o"), and the town below it
+			$town = false;
+			foreach ([1, 2] as $k) {
+				$town = $town || preg_match('/^\p{L}.*\d.* (?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k] ?? '') === 1   // street and town in one line
+					|| (preg_match('/^\p{L}.*\d/u', $l[$i + $k] ?? '') === 1 && preg_match('/^(?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k + 1] ?? '') === 1);
+			}
+			// ("Mr Example, phone 030 …" is who works on it)
+			if ($town || (($said || $with > 0) && preg_match('/^(?!.*(?:tel|fon|phone|fax|durchwahl|mobil|raum|zimmer|@)).*\d/iu', $l[$i + 1] ?? '') === 1)) {
+				$out[] = ['n' => mb_strtoupper($x, 'UTF-8') === $x ? mb_convert_case($x, MB_CASE_TITLE, 'UTF-8') : $x, 'said' => $said || $with > 0, 'town' => $town,
+					'block' => implode("\n", array_slice($l, $i, 3)), 'at' => $i];
+			}
+		}
+		return $out;
+	}
+}

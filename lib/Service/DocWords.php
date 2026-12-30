@@ -212,6 +212,18 @@ final class DocWords {
 	public const FORMS = ['de' => 'GmbH(?:\s*&\s*Co\.?\s*KG)?|AG|SE|KGaA|KG|OHG|GbR|e\.\s?V\.|mbH|UG',
 		'en' => 'Ltd\.?|Limited|Inc\.?|Incorporated|LLC|LLP|Corp\.?|Corporation|plc|PLC|N\.A\.', 'any' => 'S\.A\.|S\.à\s?r\.l\.|SARL|B\.V\.|N\.V\.|S\.p\.A\.|AB|A\/S|AS'];
 
+	/** Persons (Names, 1.3.6.32): forms of address, titles, … */
+	public const ADDRESSED = ['de' => 'herrn?|frau|eheleute|familie', 'en' => 'mrs?|ms'];
+	public const TITLES = ['de' => 'Prof|Dr|Dipl|Mag', 'en' => 'Sir|Dame'];
+	/** … words no person's name has in it, … */
+	public const NO_PERSON = ['de' => '\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|straße|str|\p{L}*straße|\p{L}*strasse|postfach|filiale|team|abteilung|konto\p{L}*|depot\p{L}*|rechnung\p{L}*|seite|datum|telefon|damen|herren|firma|praxis|finanzamt|\p{L}*amt|stadt|\p{L}*verein|hausverwaltung|verlag|redaktion|vertrieb|kundendienst',
+		'en' => 'gmbh|ag|kg|se|ltd|inc|llc|\p{L}*service|support|sales|office|shop|store|newsletter|news|info|company|limited'];
+	/** … what a letter ends with, above its signature, … */
+	public const CLOSING = ['de' => 'mit (?:freundliche[mn]|besten|herzlichen|vielen) gr(?:ü|ue)(?:ß|ss)(?:en)?|(?:freundliche|viele|beste|herzliche|liebe) gr(?:ü|ue)(?:ß|ss)e|hochachtungsvoll',
+		'en' => 'yours (?:sincerely|faithfully|truly)|sincerely|(?:kind|best) regards|with kind regards'];
+	/** … and streets, with the number behind them. */
+	public const STREETS = ['de' => 'str|straße|strasse|weg|platz|allee|gasse|ring|damm|ufer|chaussee', 'en' => 'street|road|lane|avenue|drive'];
+
 	/** Web addresses' endings a sender is known by. */
 	public const DOMAINS = ['de' => 'de|at|ch|li', 'en' => 'co\.uk|org\.uk|gov\.uk|ac\.uk|uk|com\.au|gov\.au|co\.nz|ie|us|ca|gov|edu', 'any' => 'com|eu|net|org|fr|it|nl|io|lu|be'];
 

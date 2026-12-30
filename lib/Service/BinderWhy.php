@@ -184,8 +184,9 @@ trait BinderWhy {
 					? str_replace('{name}', $sender, $this->l->t('read as “{name}”')) : $this->l->t('it is the sender')));
 			}
 		}
-		return Alike::has(Alike::norm($top), $v[1]) ? $this->l->t('found in the file name or title')
-			: (Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
+		$name = Names::natural($v[1]);
+		return Alike::has(Alike::norm($top), $name) ? $this->l->t('found in the file name or title')
+			: (Alike::has(Alike::norm($text), $name) || Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
 	}
 
 	/** For the panel: the places with their reasons. */

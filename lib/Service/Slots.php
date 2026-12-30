@@ -21,14 +21,14 @@ final class Slots {
 	/** Levels whose value is read from the paper's text or class – all but year, month, folder and the bare sender. */
 	public const PLAIN = ['year', 'month', 'folder'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31 */
-	public const RULE = 1;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32 */
+	public const RULE = 2;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
 	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
 	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
-	private const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
+	public const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
 	private const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union|building society|(?<!\p{L})(?:banc[ao]|banque|banka|caixa|caja|cr[ée]dit (?:agricole|mutuel|lyonnais|suisse))(?!\p{L})/iu';
 
 	/** Is this a level? Own ones are "p:" and six signs. */
@@ -47,30 +47,24 @@ final class Slots {
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
 
-	/**
-	 * The ways a name of a level may stand on a paper, as core() writes them, the usual one first. A person (1.3.6.28, Jo): "Max Muster" and
-	 * "Muster, Max" are one – the family name first, whether there are one, two or three given names. @return list<string>
-	 */
+	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
 	public static function forms(string $k, string $w): array {
-		if ($k !== 'person') {
-			return [self::core($w)];
-		}
-		$out = [];
-		if (preg_match('/^\s*([\p{L}\'’\- ]+?)\s*,\s*([\p{L}\'’\-. ]+?)\s*$/u', $w, $m)) {
-			$out[] = self::core($m[2] . ' ' . $m[1]);
-		}
-		$out[] = $c = self::core($w);
-		$t = explode(' ', $out[0]);
-		if (count($t) > 1) {
-			$last = array_pop($t);
-			$out[] = $last . ' ' . implode(' ', $t);
-		}
-		return array_values(array_unique($out));
+		return $k === 'person' ? Names::forms($w) : array_values(array_unique([self::core(Names::natural($w)), self::core($w)]));
 	}
 
 	/** All forms of several names. @param array $words @return list<string> */
 	public static function allForms(string $k, array $words): array {
 		return array_merge([], ...array_map(fn ($w) => self::forms($k, (string)$w), array_values($words)));
+	}
+
+	/** What a tab with this name is known by: "Muster, Max" and "Max Muster" are one (Names, rule 2). */
+	public static function nameKey(string $n): string {
+		return trim(Alike::norm(Names::natural($n)));
+	}
+
+	/** A name of a level as it is shown (Names, rule 1). */
+	public static function shown(string $k, string $n): string {
+		return $k === 'person' || $k === 'sender' ? Names::listed($n, $k === 'person') : $n;
 	}
 
 	/** A text (made by Alike::norm()) as core() writes names. */
@@ -108,7 +102,7 @@ final class Slots {
 				}
 			}
 		}
-		return $best === null ? null : [trim(Alike::norm($best[2])), $best[2]];
+		return $best === null ? null : [self::nameKey($best[2]), $best[2]];
 	}
 
 	/**
@@ -146,7 +140,7 @@ final class Slots {
 		if ($v === '') {
 			return null;
 		}
-		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower($v, 'UTF-8');
+		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
 		if ($slot['how'] === 'account') {
 			$key = self::accountKey($v);
 			return [$key, self::accountName($key)];
@@ -162,14 +156,14 @@ final class Slots {
 	 */
 	public static function person(array $slot, array $doc): ?array {
 		[$top, $text, $raw, $sender] = $doc;
-		[$to, $block] = self::recipient($raw, $sender);
+		[$to, $block] = Names::recipient($raw, $sender);
 		$own = self::ownPart($raw);
 		foreach (['address' => self::plainText(Alike::norm($block)), 'title' => $top, 'text' => $own === $raw ? $text : self::plainText(Alike::norm($own))] as $from => $where) {
 			if (($v = self::known($slot, $where, false)) !== null) {
 				return [$v[0], $v[1], $from];
 			}
 		}
-		return $to === '' ? null : [self::forms('person', $to)[0], $to, 'address'];
+		return $to === '' ? null : [self::forms('person', $to)[0], Names::listed($to, true), 'address'];
 	}
 
 	/**
@@ -519,87 +513,6 @@ final class Slots {
 			return ['k' => 'account'];
 		}
 		return ['how' => 'label', 'label' => $label, 'name' => trim($m[1]) . (preg_match('/(?:Nr|No)$/i', $m[1]) ? '.' : '')];
-	}
-
-	private const FORM = 'herrn?|frau|mrs?|ms|eheleute|familie';   // of address
-
-	/** Does this name, just tapped, stand like a recipient: in an address (addressees()), or alone behind a form of address? */
-	public static function addressed(string $raw, string $v): bool {
-		if (preg_match(self::DOCTOR, $v)) {
-			return false;
-		}
-		return array_intersect(self::allForms('person', self::addressees($raw)), self::forms('person', $v)) !== []
-			|| preg_match('/^[ \t]*(?:an[ \t]+)?(?:(?:' . self::FORM . ')\.?|an)[:.]?\s+' . preg_quote($v, '/') . '[ \t]*$/imu', $raw) === 1;
-	}
-
-	/**
-	 * Whom a letter goes to, read from its address: the names standing there – behind "Mr"/"Mrs", or above a street and a town. Offered in the rules
-	 * (1.3.6.25); taken by itself only as recipient() says: the sender's own address looks the same. @return list<string>
-	 */
-	public static function addressees(string $raw): array {
-		[$left, $all] = self::columns($raw);
-		return array_values(array_unique(array_merge(array_column(self::inAddress($left), 0), array_column(self::inAddress($all), 0))));
-	}
-
-	/** Beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own. @return array{0:list<string>,1:list<string>} */
-	private static function columns(string $raw): array {
-		return [array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], preg_split('/\R/u', $raw) ?: []), preg_split('/\R|\t| {3,}/u', $raw) ?: []];
-	}
-
-	/**
-	 * The recipient in the address: [the name, '' when there is none or it is not sure, the lines it stands in]. Sure is a whole address – name, street,
-	 * town – behind a form of address, or the only one on the paper that is not the sender's. Rather none than a wrong one.
-	 * @return array{0:string,1:string}
-	 */
-	private static function recipient(string $raw, string $sender): array {
-		$found = [];
-		foreach (self::columns(mb_substr($raw, 0, 6000, 'UTF-8')) as $lines) {
-			foreach (self::inAddress($lines) as [$n, $said, $town, $block]) {
-				if ($town && !preg_match(self::DOCTOR, $n) && ($sender === '' || !str_contains(DocTypes::sameName($sender), DocTypes::sameName($n)))) {
-					$found[self::forms('person', $n)[0]] ??= [$n, $said, $block];
-				}
-			}
-			if ($found !== []) {
-				break;
-			}
-		}
-		$said = array_values(array_filter($found, fn ($x) => $x[1]));
-		$one = $said[0] ?? (count($found) === 1 ? reset($found) : null);
-		if ($one === null) {
-			return ['', implode("\n", array_column($found, 2))];
-		}
-		$bare = trim(preg_replace('/^(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )+/u', '', $one[0]) ?? '');
-		return [str_contains($bare, ' ') ? $bare : $one[0], $one[2]];
-	}
-
-	/** @param array<string> $lines @return list<array{0:string,1:bool,2:bool,3:string}> name, a form of address with it, street and town below it, these lines */
-	private static function inAddress(array $lines): array {
-		$l = array_values(array_filter(array_map('trim', $lines), fn ($x) => $x !== ''));
-		$one = '\p{Lu}[\p{L}\'’\-]+';
-		$name = "(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one";
-		$out = [];
-		foreach ($l as $i => $x) {
-			$said = preg_match('/^(?:an )?(?:' . self::FORM . '|an|to)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
-			$x = preg_replace('/^(?:an )?(?:' . self::FORM . ')\.?(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
-			$x = preg_replace('/^(\p{Lu}[\p{L}\'’\-]+), (\p{Lu}[\p{L}\'’\-. ]+)$/u', '$2 $1', $x) ?? $x;   // "Muster, Max"
-			if (preg_match('/^' . $name . '$/u', $x) !== 1 || mb_strlen($x, 'UTF-8') > 60
-				|| preg_match('/(?<!\p{L})(?:GmbH|AG|KG|SE|Ltd|Inc|Bank|\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|Straße|Str|\p{L}*straße|\p{L}*strasse|Postfach|Filiale|Service|\p{L}*service|Team|Abteilung|Konto\p{L}*|Depot\p{L}*|Rechnung\p{L}*|Seite|Datum|Telefon|Damen|Herren|Firma|Praxis|Finanzamt|\p{L}*amt|Stadt|Verein|Hausverwaltung)(?!\p{L})/iu', $x)) {
-				continue;
-			}
-			// the street in the next line, or after one more (a second name, "c/o"), and the town below it
-			$town = false;
-			foreach ([1, 2] as $k) {
-				if (!$town && preg_match('/^\p{L}.*\d.* (?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k] ?? '') === 1) {   // street and town in one line
-					$town = true;
-				}
-				$town = $town || (preg_match('/^\p{L}.*\d/u', $l[$i + $k] ?? '') === 1 && preg_match('/^(?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k + 1] ?? '') === 1);
-			}
-			// ("Mr Example, phone 030 …" is who works on it)
-			if ($town || (($said || $with > 0) && preg_match('/^(?!.*(?:tel|fon|phone|fax|durchwahl|mobil|raum|zimmer|@)).*\d/iu', $l[$i + 1] ?? '') === 1)) {
-				$out[] = [mb_strtoupper($x, 'UTF-8') === $x ? mb_convert_case($x, MB_CASE_TITLE, 'UTF-8') : $x, $said || $with > 0, $town, implode("\n", array_slice($l, $i, 3))];
-			}
-		}
-		return $out;
 	}
 
 	/** What a name may be, the likeliest first; only what its words speak for. @return list<string> */

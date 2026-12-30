@@ -275,10 +275,14 @@
 		});
 		return words;
 	}
-	/** Where these words stand: [first, last] each. */
+	/** Where these words stand: [first, last] each. A person is called "Muster, Max", on the paper mostly "Max Muster" (1.3.6.32): either way. */
 	function findIn(words, v) {
+		const turned = /^([^,]+), ([^,]+)$/.exec(v);
+		const as = findPlain(words, plain(v));
+		return as.length || !turned ? as : findPlain(words, plain(turned[2] + ' ' + turned[1]));
+	}
+	function findPlain(words, want) {
 		const out = [];
-		const want = plain(v);
 		for (let a = 0; want && a < words.length; a++) {
 			for (let b = a, t = ''; b < words.length && b < a + 14 && words[b].line === words[a].line; b++) {
 				t = plain(t + ' ' + words[b].t);
@@ -293,6 +297,7 @@
 		}
 		return out;
 	}
+	const unpaint = (words) => words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
 	function paintSpan(words, [a, b], year) {
 		for (let i = a; i <= b; i++) {
 			words[i].el.classList.add('fx-on');
@@ -390,7 +395,9 @@
 			},
 			busy(on) {
 				root.classList.toggle('fx-place-wait', on);
-				root.inert = on;
+				// its parts, not the panel itself: an inert panel lets taps through. The click after a tap on a word fell on the
+				// bar behind it and opened the properties (Safari on the phone, 1.3.6.32)
+				[...root.children].forEach((n) => { n.inert = on; });
 			},
 			close() {
 				if (now !== api) {
@@ -584,7 +591,7 @@
 			if (!words) {
 				return;
 			}
-			words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
+			unpaint(words);
 			(nav.at ? ord.levels : ord.taps).forEach((l) => {
 				const v = l.at === undefined ? l.v || l.is : '';
 				const y = l.k === 'year' ? words.findIndex((w) => w.year === v) : -1;   // also inside a date
@@ -986,7 +993,7 @@
 			let ask = 0;
 			const list = (auto) => marks.filter((m) => auto === undefined || !!m.auto === auto).map(sent);
 			const paint = () => {
-				words.forEach((w) => w.el.classList.remove('fx-on', 'fx-on-a', 'fx-on-b', 'fx-on-y'));
+				unpaint(words);
 				spans.forEach((at, m) => paintSpan(words, at, m.k === 'year'));
 				chips.textContent = '';
 				marks.forEach((m) => {

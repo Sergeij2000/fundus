@@ -101,7 +101,7 @@ trait BinderAlike {
 				$cut(array_filter($u, fn ($d) => $d['doctype'] === $v));
 			} elseif ($k === 'sender') {
 				$want = DocTypes::sameName($v);
-				$cut(array_filter($set === null ? $u : array_intersect_key($u, $set), fn ($d) => $want !== '' && str_contains(DocTypes::sameName($d['sender'] . "\n" . $d['note']), $want)));
+				$cut(array_filter($set === null ? $u : array_intersect_key($u, $set), fn ($d) => $want !== '' && str_contains(Names::said($d['sender'], $d['note']), $want)));
 			} else {
 				$text[] = $v;
 				foreach (Alike::handles($v) as $h) {
@@ -217,7 +217,7 @@ trait BinderAlike {
 			} elseif ($k === 'type') {
 				$cut($this->store->ofTypes([$v]));
 			} elseif (($want = DocTypes::sameName($v)) !== '') {
-				$cut($this->store->sentBy(fn (string $s) => str_contains(DocTypes::sameName($s), $want), $uid));
+				$cut($this->store->sentBy(fn (string $s) => str_contains(Names::said($s), $want), $uid));
 			}
 		}
 		return $set ?? [];

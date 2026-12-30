@@ -320,7 +320,7 @@ trait BinderBranches {
 		$names = array_filter($names, fn ($x) => $x !== '');
 		if ($names !== []) {
 			$out += $this->store->sentBy(function (string $s) use ($names): bool {
-				$s = DocTypes::sameName($s);
+				$s = Names::said($s);
 				foreach ($names as $x) {
 					if (str_contains($s, $x)) {
 						return true;

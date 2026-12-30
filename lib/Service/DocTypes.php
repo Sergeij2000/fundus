@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '13';   // 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '14';   // 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -101,7 +101,7 @@ class DocTypes {
 			$head = mb_substr($text, 0, min($mark, 1200), 'UTF-8') . "\n" . mb_substr($text, $mark, 3000, 'UTF-8');
 		}
 		$type = self::typeFrom($top, $head, $text, $isMail, $rules);
-		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
+		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head, $text), 0, 80, 'UTF-8');
 		// a statement is from the bank whose account it is about, not from a firm named in one of its bookings (1.3.6.28, Jo)
 		// (a credit card's bill is no statement of the account it is taken from: that bank did not send it, 1.3.6.29)
 		if (!$isMail && $type === 'statement' && Slots::isStatement($head) && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
@@ -111,7 +111,7 @@ class DocTypes {
 		$subject = '';
 		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
 			&& TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) === null) {
-			$subject = self::subjectOf($head, $type, $rules, $sender);
+			$subject = self::subjectOf($head, $type, $rules, Names::natural($sender));
 		}
 		// a mail: its subject with the order's or document's number (1.2.6.51, Jo: all of Apple's mails were "Deine Rechnung
 		// von Apple" – told apart only by their date)
@@ -431,7 +431,7 @@ class DocTypes {
 	private static function mailSender(string $from, string $text): string {
 		$from = trim($from);
 		if ($from !== '' && !str_contains($from, '@')) {
-			return self::shortName($from);
+			return Names::person($from) !== '' ? Names::listed($from) : self::shortName($from);   // "Muster, Max" and "Max Muster" are one sender (1.3.6.32, Jo)
 		}
 		if (preg_match('/@([a-z0-9-]+\.)*([a-z0-9-]+)\.[a-z]{2,}/i', $from !== '' ? $from : mb_substr($text, -2000, null, 'UTF-8'), $m)) {
 			$d = strtolower($m[2]);
@@ -440,14 +440,25 @@ class DocTypes {
 		return '';
 	}
 
-	/** The sender of a document: a company with its legal form in the head, matched with a domain if there is one. */
-	private static function docSender(string $head): string {
+	/** The sender of a document: a person who signed it (Names::sender()), else a company with its legal form in the head, matched with a domain if there is one. */
+	private static function docSender(string $head, string $text): string {
+		$company = self::company($head);
+		$person = Names::sender($text, $company !== '');
+		return $person !== '' ? Names::listed($person, true) : $company;
+	}
+
+	private static function company(string $head): string {
 		$forms = DocWords::any(DocWords::FORMS);
 		$names = [];
 		if (preg_match_all('/((?:[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*\s+){0,4}[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*)\s+(?:' . $forms . ')(?![\p{L}])/u', $head, $mm)) {
 			foreach ($mm[1] as $n) {
-				$s = self::shortName($n);
-				if ($s !== '') {
+				// words over several lines: those of an address above are no part of the name (1.3.6.32: "Musterweg 1" was a sender)
+				$l = explode("\n", $n);
+				while (count($l) > 1 && (trim($l[0]) === '' || preg_match('/\d/', $l[0]))) {
+					array_shift($l);
+				}
+				$s = self::shortName(implode(' ', $l));
+				if ($s !== '' && !Names::isPlace($s)) {
 					$names[$s] = ($names[$s] ?? 0) + 1;
 				}
 			}
@@ -546,8 +557,8 @@ class DocTypes {
 		return ucfirst(str_replace('-', ' ', $d));
 	}
 
-	/** Names as compared: small letters, a hyphen like a space – a rule for "N tv" also takes "n-tv" (1.3.5.3). */
+	/** Names as compared: Names::same(); the sender lines of an entry, one below the other: Names::said(). */
 	public static function sameName(string $s): string {
-		return strtr(mb_strtolower($s, 'UTF-8'), ['-' => ' ', "\u{2011}" => ' ']);
+		return str_contains($s, "\n") ? Names::said(...explode("\n", $s)) : Names::same($s);
 	}
 }
