@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  *  2. Compared by the natural order (natural(), same()): "Max Muster" and "Muster, Max" are one, wherever a name is from – a mail, an address, the
  *     rules, a search. What was kept before under "max muster" keeps its key.
  *  3. Turned round is only what is a person for sure: "Muster GmbH, Berlin" and "Thomas Cook Reisen" stay as they are.
- *  4. Who wrote a paper and whom it is for are read from the same addresses (inAddress()): sender(), recipient(). In doubt: none, never a guess.
+ *  4. Whom a paper is for and from whom it is says its place on the sheet: PaperRoles (1.3.6.38). Here only who signed a letter: sender(). In doubt: none.
  *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
  *  6. The words this goes by stand in DocWords, given names in lib/Data/given.php. No database, no settings here.
  * Test: tests/server/names.php
@@ -46,6 +46,9 @@ final class Names {
 	/** Rule 1: "Dr. Max von Beispiel" → "Beispiel, Dr. Max von". Only a person: person(), or $known. */
 	public static function listed(string $n, bool $known = false): string {
 		$t = self::natural($n, $known);
+		if ($known && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n)) {
+			return $n;   // a company entered among the recipients
+		}
 		if (!$known && ($t = self::person($n)) === '') {
 			return $n;
 		}
@@ -144,34 +147,8 @@ final class Names {
 		return '';
 	}
 
-	/**
-	 * Whom it is for: [the name, '' when there is none or it is not sure, the lines it stands in]. Sure is a whole address – name, street, town –
-	 * behind a form of address, or the only one on the paper that is not the sender's. @return array{0:string,1:string}
-	 */
-	public static function recipient(string $raw, string $sender): array {
-		$found = [];
-		$from = $sender === '' ? '' : self::same($sender);
-		foreach (self::columns(mb_substr($raw, 0, 6000, 'UTF-8')) as $lines) {
-			foreach (self::inAddress($lines) as $x) {
-				if ($x['town'] && !preg_match(Slots::DOCTOR, $x['n']) && ($from === '' || !str_contains($from, self::same($x['n'])))) {
-					$found[self::forms($x['n'])[0]] ??= $x;
-				}
-			}
-			if ($found !== []) {
-				break;
-			}
-		}
-		$said = array_values(array_filter($found, fn ($x) => $x['said']));
-		$one = $said[0] ?? (count($found) === 1 ? reset($found) : null);
-		if ($one === null) {
-			return ['', implode("\n", array_column($found, 'block'))];
-		}
-		$bare = trim(preg_replace('/^' . self::title() . '+/u', '', $one['n']) ?? '');
-		return [str_contains($bare, ' ') ? $bare : $one['n'], $one['block']];
-	}
-
-	/** All names standing in an address, to be offered. @return list<string> */
-	public static function addressees(string $raw): array {
+	/** All names standing in an address (addressed()). @return list<string> */
+	private static function addressees(string $raw): array {
 		return array_values(array_unique(array_merge(...array_map(fn ($l) => array_column(self::inAddress($l), 'n'), self::columns($raw)))));
 	}
 

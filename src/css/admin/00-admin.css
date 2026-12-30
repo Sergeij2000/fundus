@@ -289,7 +289,6 @@ body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part) { border-top-col
 .fundus-bd-mbar[hidden] { display: none; }
 .fundus-bd-msel { min-width: 180px; margin: 0 !important; }
 .fundus-bd-mnew { min-width: 180px; margin: 0 !important; }
-.fundus-bd-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--color-primary-element-light, rgba(0, 130, 201, .1)); }
 .fundus-bd-dactions { margin-top: 8px; }
 .fundus-bd-dactions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* moving binders and tabs (1.2.7.7): "⇄", the list of targets, dragging on a Mac */
@@ -345,9 +344,9 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; font-weight: 500; }
 #fundus-admin .fundus-said-bad { color: #a30d0d; font-weight: 500; }
 @media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
-body[data-themes*="dark"] #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; }
+body[data-themes*="dark"] #fundus-admin :is(.fundus-said-ok, .fundus-saved) { color: #8fd07f; }
 body[data-themes*="dark"] #fundus-admin .fundus-said-bad { color: #ff9a9a; }
-body[data-themes*="light"] #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; }
+body[data-themes*="light"] #fundus-admin :is(.fundus-said-ok, .fundus-saved) { color: #2f6b24; }
 body[data-themes*="light"] #fundus-admin .fundus-said-bad { color: #a30d0d; }
 /* a field that has to be corrected (1.2.7.101) */
 #fundus-admin input.fundus-field-bad { border-color: #b3261e !important; box-shadow: 0 0 0 1px #b3261e; }
@@ -435,9 +434,7 @@ body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="butto
 #fundus-admin select { max-width: 100%; box-sizing: border-box; }
 .fundus-bd-rv > .fundus-bd-chipbox, .fundus-bd-rv > .fundus-bd-multi { flex: 1 1 auto; min-width: 0; }
 .fundus-bd-chipbox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 36px; box-sizing: border-box; padding: 3px 6px;
-	border: 2px solid var(--color-border-maxcontrast, #949494); border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); cursor: text; }
-.fundus-bd-chipbox:focus-within { border-color: var(--color-main-text, #222); }
-#fundus-admin .fundus-bd-chipbox input.fundus-bd-chipin { flex: 1 1 120px; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
+	border: 2px solid var(--color-border-maxcontrast, #949494); border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); }
 .fundus-bd-chip { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px; border-radius: 999px; background: #efe6c8; color: #5a4a12; font-size: .92em; line-height: 1.6; }
 .fundus-bd-chip-senders { background: #e3ecf5; color: #1f4a72; }
 .fundus-bd-chip-folders { background: #e6efe0; color: #2f5a1e; }
@@ -454,22 +451,50 @@ body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="butto
 .fundus-bd-media2 { display: flex; gap: 16px; flex-wrap: wrap; color: var(--color-main-text, #222); }
 .fundus-bd-media2 .fundus-bd-check { gap: 6px; }
 .fundus-bd-media2 input[type="checkbox"] { width: auto; margin: 0; }
-.fundus-bd-countrow { border-top: 1px solid #e3dbc3; padding-top: 6px; }
 @media (max-width: 640px) { .fundus-bd-r { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fundus-bd-infotext { margin-left: 0 !important; } }
 @media (prefers-color-scheme: dark) {
 	.fundus-bd-chip { background: #4a4126; color: #f0e2b0; } .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; } .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
-	.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-bd-countrow { border-color: #4a4433; }
+	.fundus-bd-rgroup, .fundus-bd-multilist { border-color: #4a4433; }
 	#fundus-admin button.fundus-bd-info { color: #c9ad55; }
 }
 body[data-themes*="dark"] .fundus-bd-chip { background: #4a4126; color: #f0e2b0; }
 body[data-themes*="dark"] .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; }
 body[data-themes*="dark"] .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
-body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-bd-countrow) { border-color: #4a4433; }
+body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist) { border-color: #4a4433; }
 
 /* "Comes in" and "Sorted by" (1.3.6.14): what Fundus took an entry for stands on its chip; seldom needed things behind "More" */
 .fundus-bd-kind, #fundus-admin button.fundus-bd-kind { flex: none; min-width: 0; white-space: nowrap; min-height: 0; margin: 0 5px 0 -3px; padding: 0 6px; border: 0 !important; border-radius: 999px; background: rgba(0, 0, 0, .1); color: inherit; font-size: 11px; font-weight: normal; line-height: 1.7; }
-#fundus-admin button.fundus-bd-kind { cursor: pointer; }
-#fundus-admin button.fundus-bd-kind:hover { background: rgba(0, 0, 0, .2); }
+/* the lines of "Comes in" (1.3.6.38, js/binders 01-lines.js): a box each, "or" at their left, how many documents at their right */
+.fundus-bd-in > .fundus-bd-rv { align-items: flex-start; }
+.fundus-bd-in > .fundus-bd-rv > .fundus-bd-info { margin-top: 5px !important; }
+.fundus-bd-rv > .fundus-bd-lines { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.fundus-bd-lrow { display: flex; align-items: center; gap: 6px; }
+.fundus-bd-or { flex: none; width: 30px; text-align: right; }
+.fundus-bd-lrow:only-child > .fundus-bd-or { display: none; }
+.fundus-bd-or, .fundus-bd-and { color: var(--color-text-maxcontrast, #767676); font-size: .92em; }
+.fundus-bd-lbox { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 36px; box-sizing: border-box; padding: 3px 9px 3px 6px;
+	border: 1px solid #cdbf94; border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); }
+.fundus-bd-lbox > .fundus-bd-ln { margin-left: auto; }
+.fundus-bd-ln { color: var(--color-text-maxcontrast, #767676); font-size: .92em; font-variant-numeric: tabular-nums; }
+.fundus-bd-chip-to { background: #f3e0ea; color: #74204d; }
+#fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 28px; padding: 1px 9px; font-size: .92em; }
+.fundus-bd-adder { flex: 1 1 220px; min-width: 0; display: block; }
+.fundus-bd-adderin { position: relative; display: flex; align-items: center; padding-right: 44px; }
+#fundus-admin .fundus-bd-lines input.fundus-bd-chipin { flex: 1 1 auto; width: 100%; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
+.fundus-bd-lbox:focus-within { border-color: var(--color-main-text, #222); }
+.fundus-bd-choice { margin-top: 3px; border-top: 1px solid #e3dbc3; padding: 3px 0; max-height: 260px; overflow-y: auto; }
+.fundus-bd-choice[hidden] { display: none; }
+.fundus-bd-choicerow { display: flex; justify-content: space-between; gap: 10px; min-height: 34px; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.fundus-bd-choicerow > .fx-ord-n { flex: none; white-space: nowrap; }
+@media (pointer: coarse) { #fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 34px; } .fundus-bd-choicerow { min-height: 42px; padding: 10px 8px; } }
+.fundus-bd-choicerow.fundus-on { background: #efe6c8; color: #5a4a12; }
+@media (hover: hover) { .fundus-bd-choicerow:not(.fundus-on):hover { background: var(--color-background-hover, #f4f0e2); } }
+@media (max-width: 640px) { .fundus-bd-or { width: auto; min-width: 24px; } }
+@media (prefers-color-scheme: dark) { .fundus-bd-lbox { border-color: #6b5f3e; } .fundus-bd-choice { border-top-color: #4a4433; } .fundus-bd-chip-to { background: #4d2a3d; color: #f5d3e4; } .fundus-bd-choicerow.fundus-on { background: #4a4126; color: #f0e2b0; } }
+body[data-themes*="dark"] .fundus-bd-lbox { border-color: #6b5f3e; }
+body[data-themes*="dark"] .fundus-bd-choice { border-top-color: #4a4433; }
+body[data-themes*="dark"] .fundus-bd-chip-to { background: #4d2a3d; color: #f5d3e4; }
+body[data-themes*="dark"] .fundus-bd-choicerow.fundus-on { background: #4a4126; color: #f0e2b0; }
 #fundus-admin button.fundus-bd-morebtn { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 34px; margin: 0; padding: 2px 9px; border: 0 !important; background: transparent !important; color: var(--color-main-text, #222) !important; font-weight: 600; text-align: left; cursor: pointer; }
 .fundus-bd-moreset { min-width: 0; font-weight: normal; font-size: .92em; color: var(--color-text-maxcontrast, #767676); overflow-wrap: anywhere; }
 .fundus-bd-more { display: flex; flex-direction: column; gap: 6px; }
@@ -478,7 +503,7 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-b
 .fundus-bd-more > .fundus-bd-infotext { margin-left: 127px !important; }
 @media (max-width: 640px) { .fundus-bd-more > .fundus-bd-infotext { margin-left: 0 !important; } }
 .fundus-bd-r:is(.fundus-bd-in, .fundus-bd-by) { align-items: start; }
-.fundus-bd-r:is(.fundus-bd-in, .fundus-bd-by) > .fundus-bd-rk { padding-top: 9px; color: inherit; font-weight: 600; }
+.fundus-bd-r:is(.fundus-bd-in, .fundus-bd-by) > .fundus-bd-rk { padding-top: 7px; color: inherit; font-weight: 600; }
 .fundus-bd-by > .fundus-bd-rv { align-items: flex-start; }
 .fundus-bd-by > .fundus-bd-rv > .fundus-bd-info { margin-top: 7px !important; }
 .fundus-bd-sorted:not(:empty) { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--color-main-background, #fff); max-width: 460px; }
@@ -489,8 +514,6 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist, .fundus-b
 .fundus-bd-rules2 > .fundus-bd-r { padding: 0 9px; }
 .fundus-bd-rules2 > .fundus-bd-infotext { margin-left: 127px !important; }
 .fundus-bd-rules2 > .fundus-bd-rhead + .fundus-bd-infotext { margin-left: 0 !important; }
-.fundus-bd-chipbox { position: relative; }
-.fundus-bd-chipbox:has(.fundus-dr-pick) { padding-right: 50px; }   /* the picker inside the field at its right, as elsewhere */
 
 /* a change on its way to the server: the tree greyed, a spinner where one looks (1.2.7.66, Jo) */
 .fundus-bd-busy { position: relative; }

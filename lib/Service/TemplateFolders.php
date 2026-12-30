@@ -25,7 +25,7 @@ class TemplateFolders {
 	public static function forUser(array $nodes, callable $has): array {
 		$known = [];
 		foreach ($nodes as &$n) {
-			if (($n['rules']['folders'] ?? []) !== []) {
+			if (($n['rules']['folders'] ?? []) !== [] || ($n['rules']['lines'] ?? []) !== []) {
 				$n['rules'] = self::without((array)$n['rules'], function (string $f) use (&$known, $has): bool {
 					return !($known[$f] ??= $has($f));
 				});
@@ -36,8 +36,9 @@ class TemplateFolders {
 
 	/** The rules without the folders that are $foreign. Nothing left to look for: no rule at all – "only invoices" alone would take all. */
 	private static function without(array $r, callable $foreign): array {
-		$r['folders'] = array_values(array_filter((array)$r['folders'], fn ($f) => is_string($f) && !$foreign($f)));
-		if ($r['folders'] === [] && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['years'] ?? []) === []) {
+		$r['folders'] = array_values(array_filter((array)($r['folders'] ?? []), fn ($f) => is_string($f) && !$foreign($f)));
+		$r['lines'] = array_values(array_filter((array)($r['lines'] ?? []), fn ($l) => array_filter($l, fn ($p) => $p[0] === 'folder' && $foreign((string)$p[1])) === []));
+		if ($r['folders'] === [] && $r['lines'] === [] && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['years'] ?? []) === []) {
 			$r['types'] = [];
 			$r['media'] = '';
 			$r['auto'] = [];

@@ -1054,7 +1054,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 			w.appendChild(list);
 			if (l.k === 'person' && o.persons) {
 				// 1.3.6.28 (Jo: "assigning the names by itself should be easy"): nothing has to be entered
-				w.appendChild(el('div', 'fx-ord-what', tr('Fundus reads the recipient from the address by itself. Names entered here also count where they stand elsewhere in the document.')));
+				w.appendChild(el('div', 'fx-ord-what', tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')));
 				const more = el('div', 'fx-ord-found');
 				more.setAttribute('aria-live', 'polite');
 				w.appendChild(more);
@@ -1065,7 +1065,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 					if (!left.length) {
 						return;
 					}
-					more.appendChild(el('div', 'fx-ord-what', tr('Frequent names – tap one to find it outside the address, too')));
+					more.appendChild(el('div', 'fx-ord-what', tr('Frequent names – tap one to find it there, too')));
 					const row = el('div', 'fx-ord-wordlist');
 					left.forEach((x) => {
 						const b = btn('fx-ord-act fx-ord-pick', '', () => {

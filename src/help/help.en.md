@@ -138,12 +138,27 @@ The template **Private person** has seven binders, as on a shelf: 1 Finance & ba
 
 Create a binder of your own with **New filing binder**. Under **Rules** there are two rows:
 
-- **Comes in:** type a word, a sender or a folder; Fundus finds out which it is. If the entry says the wrong thing, tap it: **Word** becomes **Sender** and back.
-- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being [when you file](#fh-place-order). Fundus reads the **recipient** from the address by itself. People stand in the filing as “Example, Max”, as **senders**, too: so all given names of a family are together. “Max Example” and “Example, Max” are the same person. If a name often stands in the text only, enter it at the level **Recipient**, then it counts there, too. Names you entered go first: a finding about Erika goes to Erika, even if it is addressed to a doctor. A level of your own without names does nothing; the rules say so.
+- **Comes in:** the lines by which documents come here, see [below](#fh-rule-lines).
+- **Sorted by:** the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with **A level of your own …**, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being [when you file](#fh-place-order). Fundus reads the **recipient** from the address by itself. People stand in the filing as “Example, Max”, as **senders**, too: so all given names of a family are together. “Max Example” and “Example, Max” are the same person. Names that stand in the text only do not count as recipients. What you enter at the level **Recipient** is also found in the file name or title and as the patient: a finding about Erika goes to Erika, even if it is addressed to a practice. Tabs with account numbers name the holder when the statements are addressed to somebody else. A level of your own without names does nothing; the rules say so.
 
 ![The rules of a filing binder](binder-rules 70%)
 
 What is seldom needed is behind **More**, for example the tick **Photos and videos** for a binder with your pictures.
+
+### Rules with “and” and “or” {#fh-rule-lines}
+
+At **Comes in**, **one** line is enough to bring a document here. Within a line **everything** has to hold.
+
+1. **+ Rule …** or **+ or …** begins a new line. Type a name or a word and choose below it what is meant: recipient, sender or word in the text.
+2. **+ and …** in a line adds another condition.
+3. The × takes an entry away; with the last one the line is gone. At the right you see how many documents the line finds.
+
+An example for the tab “Garden Road”: *Recipient Example, Erika* and *Word Garden Road*, or *Recipient Northern Light Ltd*. So Erika's letters that name the street are there, and all letters to the company as well.
+
+- **Recipient** is whom Fundus read as the recipient on the document. A line with a recipient holds whatever the binders above ask for.
+- **A word beside a recipient** may stand anywhere in the text. Without a recipient the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here.
+- **A folder** begins with “/”, or you choose it with the folder button in the input.
+- **A minus** before a word means “without”, for example “-reminder” at **+ and …**.
 
 > **Tip:** Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with **Proposals**.
 
@@ -511,7 +526,7 @@ Fundus finds out by itself which documents go along. If it gets that wrong, tap 
 
 `"Sample Bank" AND "Anna Example" AND ("statement" OR "securities statement")`
 
-File one of its results, and both kinds of statements go to the same place, future ones too. You can write the same text in the personal settings, at the binder under **Rules** at **Comes in**. A minus in front means “without”.
+File one of its results, and both kinds of statements go to the same place, future ones too. You can write the same text in the personal settings, at the binder under **Rules** at **Comes in**, see [Rules](#fh-rule-lines). A minus in front means “without”.
 
 > Fundus compares the text of a document, about the first two pages. A scan therefore needs [text recognition](#fh-ocr). Photos and videos are filed one by one.
 
@@ -539,7 +554,7 @@ The documents are always in the inbox afterwards, wherever they were before. A d
 3. At **Filing binder**, choose a name or type a new one.
 4. Tap **File it**.
 
-Once you have filed a few similar documents by hand, Fundus proposes a rule. If you say yes, future documents go there by themselves.
+If similar documents are to follow by themselves, use [File away](#fh-place) or write a [rule](#fh-rule-lines).
 
 ### Filing a whole folder
 
@@ -557,7 +572,7 @@ The button with the label :icon-tag: above the open document shows what Fundus k
 
 - **Tags** are keywords of your own. The search finds them and puts such matches first.
 - **Type** and **sender** are recognised from the first page. If you enter the sender or subject yourself, the search finds those words too.
-- **Recipient** is given for PDFs, with the place it is from: the address field, the account holder or the patient. If Fundus finds no address field, it says “open”. The place is told below the sender, too. Bank and credit card statements also show the **account** with its holder. The filing does not go by this yet.
+- **Recipient** is given for PDFs, with the place it is from: the address field, the account holder or the patient. If Fundus finds no address field, it says “open”. The place is told below the sender, too. Bank and credit card statements also show the **account** with its holder. The filing goes by this, too.
 - **Filing** shows where the document is filed. ⇄ moves it, × takes it out.
 - **Into the new place** moves it within the filing, **In addition** puts it in both places.
 

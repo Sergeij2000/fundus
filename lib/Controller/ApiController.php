@@ -776,7 +776,7 @@ class ApiController extends Controller {
 
 	/**
 	 * A change to them: op add (parent, name), set (id, name and/or rules), del (id), move (id, parent), merge (id,
-	 * into), terms (id: what each rule catches, 1.2.7.7), adopt (keys: the chosen part
+	 * into), terms (id: how many each line of its rules catches, 1.3.6.38), adopt (keys: the chosen part
 	 * of the proposal). The answer: the tree anew, and the new node's id after add.
 	 */
 	#[NoAdminRequired]
@@ -806,7 +806,8 @@ class ApiController extends Controller {
 				$base = $this->request->getParam('base', null);
 				return \OCA\Fundus\Service\BinderTemplate::choose($uid, is_string($base) ? $base : null, $this->request->getParam('own', null));
 			} elseif ($op === 'terms') {
-				return ['terms' => $b->terms($uid, $id)];
+				$of = $this->request->getParam('rules', null);   // a proposal's: not kept yet
+				return ['terms' => $b->lineCounts($uid, $id, is_array($of) ? $of : null)];
 			} elseif ($op === 'never') {
 				if ($this->privacy->hides($uid)) {
 					throw new \InvalidArgumentException($this->l->t('Unlock the private area first.'));   // 1.2.7.94
@@ -845,15 +846,15 @@ class ApiController extends Controller {
 	}
 
 	/**
-	 * The proposal as a draft (1.2.7.6): op eval – counts, a row's documents (want, loose, q, offset), a learned rule
-	 * (learn); op adopt – the draft taken over (keys: the rows ticked; replace: in place of the present filing). draft and moves as BinderService::draftNodes().
+	 * The proposal as a draft (1.2.7.6): op eval – counts, a row's documents (want, loose, q, offset);
+	 * op adopt – the draft taken over (keys: the rows ticked; replace: in place of the present filing). draft and moves as BinderService::draftNodes().
 	 */
 	#[NoAdminRequired]
-	public function binderDraft(string $op = 'eval', string $want = '', bool $loose = false, string $q = '', int $offset = 0, string $learn = '', bool $replace = false): JSONResponse {
+	public function binderDraft(string $op = 'eval', string $want = '', bool $loose = false, string $q = '', int $offset = 0, bool $replace = false): JSONResponse {
 		$draft = $this->request->getParam('draft', []);
 		$moves = $this->request->getParam('moves', []);
 		$keys = $this->request->getParam('keys', []);
-		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $learn, $draft, $moves, $keys, $replace) {
+		return $this->collectCall(function ($uid) use ($op, $want, $loose, $q, $offset, $draft, $moves, $keys, $replace) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$draft = is_array($draft) ? $draft : [];
 			$moves = is_array($moves) ? $moves : [];
@@ -861,7 +862,7 @@ class ApiController extends Controller {
 				$n = $b->adoptDraft($uid, $draft, $moves, is_array($keys) ? array_slice($keys, 0, 2000) : [], $replace);
 				return $b->info($uid, true) + ['n' => $n];   // answered at once, the numbers afterwards (1.2.7.71)
 			}
-			return $b->draftEval($uid, $draft, $moves, $want, $loose, $q, $offset, $learn);
+			return $b->draftEval($uid, $draft, $moves, $want, $loose, $q, $offset);
 		});
 	}
 
@@ -949,7 +950,7 @@ class ApiController extends Controller {
 				'newlevel' => $s->addLevel($uid, $a, $list('words')),
 				'persons' => ['names' => $s->addressed($uid, $node)],
 				'names' => $s->levelNames($uid, $a, $list('words'), $list('away')),
-				'known' => ['senders' => $s->knownSenders($uid, $list('words'))],
+				'suggest' => ['names' => $s->suggest($uid, $a)],
 				'beside' => $s->besideTab($uid, $node),
 				'tab' => $s->renameTab($uid, $node, $a),
 				'same' => ['made' => $s->sameTabs($uid, $node, $other), 'nodes' => $s->tree($uid)],
@@ -962,14 +963,6 @@ class ApiController extends Controller {
 			// what changes where papers lie is told to the lists (JUST FILED in BinderService)
 			return in_array($op, ['file', 'differ', 'undo', 'inbox', 'arrange', 'along'], true) || (in_array($op, ['empty', 'delete'], true) && !$whole) ? $s->step($uid, $do, $op === 'arrange' ? [$id] : ($op === 'along' ? array_map('intval', $list('ids')) : [])) : $do();
 		});
-	}
-
-	/** The answer to a learned rule: yes, no (this one), never (for this binder). */
-	#[NoAdminRequired]
-	public function learnBinder(int $node = 0, string $answer = 'no', string $kind = '', string $value = '', string $key = ''): JSONResponse {
-		$types = $this->request->getParam('types', []);
-		return $this->collectCall(fn ($uid) => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)
-			->answerLearn($uid, $node, $answer, $kind, $value, is_array($types) ? array_map('strval', $types) : [], $key));
 	}
 
 	/** Put into a binder (on) or taken out of it, by hand. */
@@ -1020,10 +1013,15 @@ class ApiController extends Controller {
 		}
 	}
 
+	/** The template asked for as the administration shows it. */
+	private function templateView(\OCA\Fundus\Service\BinderService $b): JSONResponse {
+		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['never' => $b->neverAll()]);
+	}
+
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
 	public function getBinderTemplate(): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
+		return $this->templateView($b);
 	}
 
 	/** The groups of the Nextcloud user management, for whom a template is offered (1.3.1.9). Admins only. */
@@ -1037,13 +1035,7 @@ class ApiController extends Controller {
 		if ($op === 'never') {
 			// folders never filed, for every user (1.2.7.41)
 			$b->setNever(null, $this->request->getParam('folders', []));
-			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
-		}
-		if ($op === 'how') {
-			// how the words are looked for (1.2.7.32): for every user's filing
-			$p = $this->request->getParams();
-			$how = $b->setFilingHow(['where' => $p['where'] ?? null, 'doubt' => isset($p['doubt']) ? (bool)$p['doubt'] : null]);
-			return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['how' => $how, 'never' => $b->neverAll()]);
+			return $this->templateView($b);
 		}
 		try {
 			[$view, $extra] = \OCA\Fundus\Service\BinderTemplate::op(\OCP\Server::get(\OCP\IConfig::class), fn ($x) => $b->tr($x), $b->types(), $op,
@@ -1051,7 +1043,7 @@ class ApiController extends Controller {
 		} catch (\InvalidArgumentException $e) {
 			return new JSONResponse(['error' => $e->getMessage()], 422);
 		}
-		return new JSONResponse($view + $extra + ['how' => $b->filingHow(), 'never' => $b->neverAll()]);
+		return new JSONResponse($view + $extra + ['never' => $b->neverAll()]);
 	}
 
 	/**

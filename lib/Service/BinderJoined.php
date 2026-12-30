@@ -74,27 +74,9 @@ trait BinderJoined {
 	/** The entries of $u a joined entry holds for. @return array<int,true> */
 	private function joinedSet(string $w, array $u): array {
 		$out = [];
-		$head = $this->filingHow()['where'] !== 'all';
-		$has = function (string $v, array $in) use ($head): array {
+		$has = function (string $v, array $in): array {
 			$c = $in === [] ? [] : $this->wordSet($v, $in);
-			if ($c === [] || (!$head && count($this->tokenizer->words($v)) < 2)) {
-				return $c;
-			}
-			if ($head) {
-				return array_map(fn () => true, $this->headHits($v, $c));
-			}
-			// the whole text counts: several words have to stand side by side in it
-			$hits = [];
-			foreach (array_chunk(array_keys($c), 100) as $some) {
-				$docs = $this->store->docs($some);
-				$text = $this->store->contents($some);
-				foreach ($some as $f) {
-					if (Alike::has(Alike::norm(($docs[$f]['name'] ?? '') . "\n" . ($docs[$f]['title'] ?? '')) . Alike::norm((string)($text[$f] ?? '')), $v)) {
-						$hits[$f] = true;
-					}
-				}
-			}
-			return $hits;
+			return $c === [] ? [] : array_map(fn () => true, $this->headHits($v, $c));
 		};
 		foreach ($this->alternatives($w) as [$yes, $no]) {
 			$set = $u;

@@ -459,7 +459,7 @@ trait BinderAlike {
 		};
 
 		// the paper itself (and those said to belong here): by hand, out of where it was
-		$this->placeManyInOne($uid, array_merge([$id], $in), $node, true, '', false);
+		$this->placeManyInOne($uid, array_merge([$id], $in), $node, true);
 		if ($hits !== [] || ($other === null && !$vague)) {
 			$r = $ruleOf($node);
 			$r['like'][] = $pattern;

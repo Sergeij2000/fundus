@@ -47,8 +47,8 @@ class ClassService {
 	}
 
 	/** What recognition gives for the entry now: doctype, sender, subject. */
-	private static function auto(array $d): array {
-		[$t, $s, , $sub] = DocTypes::classify($d, (string)$d['content']) + [3 => ''];
+	private function auto(array $d): array {
+		[$t, $s, , $sub] = DocTypes::classify($d + ['roles' => $this->store->paper()->rolesOf([(int)$d['file_id']])[(int)$d['file_id']] ?? null], (string)$d['content']) + [3 => ''];
 		return ['doctype' => $t, 'sender' => $s, 'subject' => $sub];
 	}
 
@@ -61,7 +61,7 @@ class ClassService {
 		$d = $this->doc($uid, $id);
 		$row = $this->store->classRow($id) ?? ['doctype' => '', 'sender' => '', 'area' => '', 'subject' => '', 'manual' => 0, 'tags' => ''];
 		$hand = (int)$row['manual'];
-		$auto = self::auto($d);
+		$auto = $this->auto($d);
 		$out = ['fileId' => $id, 'md' => self::isMd($d), 'mail' => (string)$d['kind'] === MailService::KIND, 'auto' => $auto,
 			'types' => self::types(), 'senders' => $this->senders($uid),
 			// the entry's tags as they are in the index – the file's own and those set in Fundus (1.2.7.1: for every document)
@@ -74,28 +74,32 @@ class ClassService {
 		if (!$out['hand']['subject']) {
 			$out['subject'] = $auto['subject'];
 		}
-		$out['paper'] = (string)$d['mimetype'] === 'application/pdf' ? $this->paper($uid, $id) : null;
+		$out['paper'] = $this->paper($uid, $id, (string)$d['mimetype'] === 'application/pdf');
 		$out['title'] = TitleFilter::useful(isset($d['title']) ? (string)$d['title'] : null) ?? '';
 		return $out;
 	}
 
 	/**
-	 * For whom and from whom the PDF is by its place on the sheet (PaperRoles, 1.3.6.36) – shown, not yet used by the filing.
-	 * @return ?array{state:string} state: wait (not read yet), bare (nothing with a place), ok
+	 * For whom and from whom the entry is (PaperRoles) – what the filing goes by, too.
+	 * @return ?array{state:string} state: wait (a PDF whose places are not read yet), bare (a PDF, nothing with a place), ok; null: nothing to say
 	 */
-	private function paper(string $uid, int $id): ?array {
+	private function paper(string $uid, int $id, bool $pdf): ?array {
 		try {
-			$known = [];
-			try {
-				$known = array_column(\OCP\Server::get(BinderService::class)->levels($uid), 'names', 'id')['person'] ?? [];
-			} catch (\Throwable $e) {
-				// no filing: no patient known
+			$paper = $this->store->paper();
+			$r = $paper->rolesOf([$id])[$id] ?? null;
+			if ($pdf && empty($r['placed'])) {
+				$there = $paper->pagesOf([$id]);
+				$state = array_key_exists($id, $there) ? 'bare' : 'wait';
 			}
-			$r = (new PaperLines($this->db))->roles($id, $known);
-			if ($r === null || $r === []) {
-				return ['state' => $r === null ? 'wait' : 'bare'];
+			if ($r === null) {
+				return $pdf ? ['state' => $state ?? 'bare'] : null;
 			}
-			$r['to'] = Names::listed($r['to'], $r['toFrom'] === 'patient');   // a person's name as in the filing: "Muster, Max"
+			if ($r['to'] === '' && empty($r['placed'])) {
+				return $pdf ? ['state' => $state ?? 'bare'] : null;
+			}
+			$p = PaperRoles::patient($r['near'], \OCP\Server::get(BinderService::class)->persons($uid));
+			$r = ['to' => $p !== '' ? Names::listed($p, true) : Names::listed($r['to'], $r['said']), 'toFrom' => $p !== '' ? 'patient' : $r['toFrom'], 'from' => DocTypes::paperSender($r)] + $r;
+			unset($r['near']);
 			return ['state' => 'ok'] + $r;
 		} catch (\Throwable $e) {
 			return null;   // the table is not there yet
@@ -164,7 +168,7 @@ class ClassService {
 	 */
 	public function apply(string $uid, int $id, array $change): array {
 		$d = $this->doc($uid, $id);
-		$auto = self::auto($d);
+		$auto = $this->auto($d);
 		if (isset($change['tagsAdd']) || isset($change['tagsDel'])) {
 			$low = fn ($t) => mb_strtolower(trim((string)$t), 'UTF-8');
 			$has = array_values(array_filter(array_map('trim', explode(',', (string)$d['tags']))));

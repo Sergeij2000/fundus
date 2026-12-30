@@ -50,14 +50,9 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				</p>
 				<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
 			</div>
-			<!-- how the words of the binders are looked for (1.2.7.32): drawn into place by js/admin.js -->
-			<div id="fundus-bt-how" class="fundus-bt-how fundus-bt-part" hidden>
+			<div id="fundus-bt-how" class="fundus-bt-how fundus-bt-part">
 				<h4><?php p($l->t('How Fundus files')); ?></h4>
 				<p class="settings-hint"><?php p($l->t('For all users and all templates.')); ?></p>
-				<p class="fundus-admin-row"><input type="radio" class="radio" name="fundus-bt-where" id="fundus-bt-where-head" value="head"><label for="fundus-bt-where-head"><?php p($l->t('Look for words only in the head: file name, title, beginning of the first page')); ?></label></p>
-				<p class="fundus-admin-row"><input type="radio" class="radio" name="fundus-bt-where" id="fundus-bt-where-all" value="all"><label for="fundus-bt-where-all"><?php p($l->t('in the whole text (as before)')); ?></label></p>
-				<p class="fundus-admin-row"><input type="checkbox" class="checkbox" id="fundus-bt-doubt"><label for="fundus-bt-doubt"><?php p($l->t('In doubt leave it in the inbox')); ?></label><br>
-					<em class="fundus-admin-hint"><?php p($l->t('A word alone is enough only in the file name or title. Otherwise a second sign is needed: another word of the binder or a document type it asks for. Senders and folders are always enough.')); ?></em></p>
 				<div id="fundus-bt-never" class="fundus-bt-never"></div>
 				<p class="fundus-admin-row fundus-bt-ownrow">
 					<label for="fundus-bt-own"><?php p($l->t('Own mail addresses and domains')); ?></label>

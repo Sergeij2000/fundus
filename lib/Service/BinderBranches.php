@@ -99,7 +99,7 @@ trait BinderBranches {
 		foreach ($nodes as $id => $n) {
 			$m = $marks[$id] ?? [];
 			ksort($m);
-			$mine[$tops[$id]][$id] = [$n, $m, $this->slotKey($uid, $n['rules']['auto'] ?? [])];
+			$mine[$tops[$id]][$id] = [$n, $m, $this->slotKey($uid, self::namedLevels($n['rules']))];
 			$rules[$tops[$id]][$id] = [$n['parent'], $n['rules']];
 			foreach ($n['rules']['except'] ?? [] as $x) {
 				if (isset($tops[$x])) {
@@ -115,7 +115,7 @@ trait BinderBranches {
 	}
 
 	private function commonKey(string $uid): string {
-		return md5(json_encode([$this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'branch5']) ?: '');
+		return md5(json_encode([$this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'branch6']) ?: '');
 	}
 
 	/** @return array<int,int> node => its top binder */
@@ -197,7 +197,7 @@ trait BinderBranches {
 				}
 			}
 			$media = $n['rules']['media'] ?? '';
-			foreach ($n['rules']['folders'] ?? [] as $f) {   // CLOSED FOLDERS, rule 3: named, all kinds of it
+			foreach (self::foldersOf($n['rules']) as $f) {   // CLOSED FOLDERS, rule 3: named, all kinds of it
 				foreach ($closed as $c) {
 					if (self::under(mb_strtolower(rtrim($f, '/'), 'UTF-8'), $c)) {
 						$takes[DirTree::PICTURE] = $takes[DirTree::CLIP] = true;
@@ -212,7 +212,7 @@ trait BinderBranches {
 		$light = true;
 		foreach ($ask as $n) {
 			$r = $n['rules'];
-			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && array_diff($r['auto'] ?? [], Slots::PLAIN) === []
+			$light = $light && ($r['words'] ?? []) === [] && ($r['senders'] ?? []) === [] && ($r['types'] ?? []) === [] && ($r['lines'] ?? []) === [] && array_diff($r['auto'] ?? [], Slots::PLAIN) === []
 				&& ($r['like'] ?? []) === [] && ($r['unlike'] ?? []) === [];
 		}
 		$sets = array_fill_keys(array_keys($mine), []);
@@ -242,6 +242,9 @@ trait BinderBranches {
 			foreach ($mine as $n) {   // lessons hold whatever the binders above say: asked for each of them
 				foreach ($n['rules']['like'] ?? [] as $p) {
 					$may += $this->alikeMay($uid, $p);
+				}
+				foreach (array_filter($n['rules']['lines'] ?? [], fn ($l) => self::free($l)) as $l) {   // so do lines with a recipient
+					$may += $this->lineMay($uid, $l, array_keys($takes));
 				}
 			}
 			foreach ($hand as $f => $marks) {
@@ -291,6 +294,10 @@ trait BinderBranches {
 		$asked = false;
 		foreach ($rules['folders'] ?? [] as $fo) {
 			$out += $tree->inDirs($tree->branch($uid, $fo), $what);
+			$asked = true;
+		}
+		foreach ($rules['lines'] ?? [] as $l) {
+			$out += $this->lineMay($uid, $l, $takes);
 			$asked = true;
 		}
 		foreach ($rules['years'] ?? [] as $y) {
@@ -451,7 +458,7 @@ trait BinderBranches {
 
 	/** What the rules catch, without what lies in a closed folder they do not name. */
 	private function open(array $rules, array $u): array {
-		$ways = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $rules['folders'] ?? []);
+		$ways = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), self::foldersOf($rules));
 		return array_filter($this->levelSet($rules, $u) ?? [], fn ($f) => !isset($u[$f]['closed']) || self::names($ways, $u[$f]), ARRAY_FILTER_USE_KEY);
 	}
 

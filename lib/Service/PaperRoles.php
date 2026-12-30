@@ -18,23 +18,31 @@ namespace OCA\Fundus\Service;
  *  5. Account: only from what stands above the bookings, on all pages: most of them win, so a digit misread on one page does no harm. A credit card's
  *     bill has its card number. The holder goes with it: the letter may be addressed to somebody who only manages the account.
  *  6. In doubt open. Sizes of letters say nothing on a scan and are not used.
- * Since 1.3.6.36 shown in the properties only; the filing still goes by Names and Slots until 1.3.6.37. Test: tests/server/paper_roles.php
+ *  7. A paper without places (Word, text, a PDF read from the picture of its page) has a recipient only when it cannot be mistaken: an address right at
+ *     the beginning behind "Mr/Mrs/Company" or the sender's small line, or a printed holder (ofText()). A mail has them in its header.
+ *  8. A letter from one person to another has two addresses on top: that of the one who signed it is the sender's (Names::sender()).
+ * Kept for every entry in fundus_paper (PaperLines); the filing (Slots), the sender (DocTypes) and the rules' recipients (BinderLines) all go by it since
+ * 1.3.6.38. RULE is raised when something is read otherwise: then all are worked out anew from the kept lines, no PDF is read again.
+ * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
+	public const RULE = 1;
 	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
 	/**
 	 * @param list<list<array{0:float,1:float,2:float,3:string}>> $pages
 	 * @param list<string> $known names of persons the reader has told (rule 2)
-	 * @return array{to:string,toFrom:string,from:string,fromFrom:string,account:string,holder:string} toFrom: address, holder, patient, '';
-	 *   fromFrom: line, head, foot, bank, ''
+	 * @return array{to:string,toFrom:string,from:string,fromFrom:string,account:string,holder:string,near:string,said:bool,statement:bool,placed:bool}
+	 *   toFrom: address, holder, patient, mail, ''; fromFrom: line, head, foot, bank, ''; near: a practice's letter – what stands beside "Patient" (rule 2);
+	 *   said: addressed as a person; statement: of a bank or a card; placed: read by the place on the sheet
 	 */
 	public static function of(array $pages, array $known = []): array {
 		$one = $pages[0] ?? [];
-		$field = self::field($one);
-		$above = array_map(fn ($p) => self::above($p), $pages);
 		$text = self::text($one);
+		$self = Names::sender($text, false);   // rule 8
+		$field = self::field($one, $self);
+		$above = array_map(fn ($p) => self::above($p), $pages);
 		$card = self::card($above[0] ?? []);
 		$holder = self::holder($above[0] ?? []);
 		$money = $card !== '' || $holder !== '' || Slots::isStatement($text);   // a holder is printed on nothing else
@@ -43,12 +51,51 @@ final class PaperRoles {
 		if ($to === '' && $holder !== '') {
 			[$to, $toFrom] = [$holder, 'holder'];
 		}
-		if ($toFrom === 'address' && preg_match(Slots::DOCTOR, $to . ' ' . implode(' ', $field['more'])) && ($p = self::patient($one, $known)) !== '') {
+		$near = $toFrom === 'address' && preg_match(Slots::DOCTOR, $to . ' ' . implode(' ', $field['more'])) ? self::near($one) : '';
+		if (($p = self::patient($near, $known)) !== '') {
 			[$to, $toFrom] = [$p, 'patient'];
 		}
 		[$from, $fromFrom] = self::sender($one, $field, $money && $card === '');
+		if ($from === '' && $self !== '') {
+			[$from, $fromFrom] = [$self, 'head'];
+		}
 		return ['to' => $to, 'toFrom' => $toFrom, 'from' => $from, 'fromFrom' => $fromFrom,
-			'account' => $card !== '' ? $card : ($money ? self::account($above, $one) : ''), 'holder' => $holder];
+			'account' => $card !== '' ? $card : ($money ? self::account($above, $one) : ''), 'holder' => $holder,
+			'near' => $near, 'said' => $toFrom === 'address' && $field['person'], 'statement' => $money, 'placed' => true];
+	}
+
+	/** What an entry says of itself, whatever it is. @param array $d as DocTypes::classify() @param ?array $pages PdfLines, null: none @return ?array as of(); null: nothing known */
+	public static function ofDoc(array $d, string $text, ?array $pages): ?array {
+		$none = ['to' => '', 'toFrom' => '', 'from' => '', 'fromFrom' => '', 'account' => '', 'holder' => '', 'near' => '', 'said' => false, 'statement' => false, 'placed' => false];
+		if ((string)($d['kind'] ?? '') === MailService::KIND) {
+			// "To: Max Muster <max@…>, …" – the first one with a name; an address alone names nobody
+			$to = preg_match('/(?:^|\n)To: ([^\n]+)/', mb_substr($text, -4000, null, 'UTF-8'), $m) ? trim(explode('<', $m[1])[0], " \"',") : '';
+			return $to === '' || str_contains($to, '@') || !preg_match('/\p{L}{3}/u', $to) ? null : ['to' => mb_substr($to, 0, 190, 'UTF-8'), 'toFrom' => 'mail'] + $none;
+		}
+		if ($pages !== null) {
+			return self::of($pages);
+		}
+		$m = (string)($d['mimetype'] ?? '');
+		if (trim($text) === '' || preg_match('#^(?:image|audio|video)/#', $m) || in_array((string)($d['kind'] ?? ''), ['clip', 'code'], true) || TextSound::marked($text)) {
+			return null;
+		}
+		return self::ofText($text) + $none;
+	}
+
+	/** Rule 7: the first lines of a text as if they stood on a sheet, one below the other. */
+	private static function ofText(string $text): array {
+		$lines = [];
+		foreach (preg_split('/\R/u', mb_substr($text, 0, 3000, 'UTF-8')) ?: [] as $t) {
+			$t = trim((string)preg_replace('/\s+/u', ' ', $t));
+			if ($t !== '' && count($lines) < 26) {
+				$lines[] = [20.0, 36 + 2.5 * count($lines), 20 + 1.9 * mb_strlen($t, 'UTF-8'), mb_substr($t, 0, 200, 'UTF-8')];
+			}
+		}
+		$f = self::field($lines, Names::sender($text, false), true);
+		$sure = $f !== null;
+		$holder = self::holder(self::above($lines));
+		return ['to' => $sure ? $f['name'] : $holder, 'toFrom' => $sure ? 'address' : ($holder !== '' ? 'holder' : ''), 'holder' => $holder, 'said' => $sure && $f['person'],
+			'near' => $sure && preg_match(Slots::DOCTOR, $f['name'] . ' ' . implode(' ', $f['more'])) ? self::near($lines) : ''];
 	}
 
 	private static function text(array $lines): string {
@@ -70,16 +117,18 @@ final class PaperRoles {
 	/**
 	 * Rule 1. The block that ends with a town at the left, where the window of an envelope is; at the right only behind a form of address, for there
 	 * stands the sender's own block mostly.
-	 * @return ?array{name:string,more:list<string>,line:string,top:float,x:float} line: the sender's small line above it
+	 * @param string $not whose own address it is not (rule 8) @param bool $sure only one that says itself whom it addresses (rule 7)
+	 * @return ?array{name:string,more:list<string>,line:string,top:float,x:float,said:bool,person:bool} line: the sender's small line above it
 	 */
-	private static function field(array $lines): ?array {
+	private static function field(array $lines, string $not = '', bool $sure = false): ?array {
+		$not = $not === '' ? [] : Names::forms($not);
 		foreach ([[10, 48, false], [48, 150, true]] as [$left, $right, $said]) {
 			foreach ($lines as $i => $l) {
 				if ($l[0] < $left || $l[0] > $right || $l[1] < 35 || $l[1] > 102 || !preg_match(self::TOWN, $l[3])) {
 					continue;
 				}
-				$block = self::block($lines, $i);
-				if ($block !== null && (!$said || $block['said'])) {
+				$block = self::block($lines, $i, $sure);
+				if ($block !== null && (!$said || $block['said']) && (!$sure || $block['said'] || $block['line'] !== '') && !in_array(Slots::core($block['name']), $not, true)) {
 					return $block;
 				}
 			}
@@ -87,12 +136,20 @@ final class PaperRoles {
 		return null;
 	}
 
-	private static function block(array $lines, int $i): ?array {
+	/** A line with a street or a PO box. */
+	private static function streets(): string {
+		static $re = null;
+		return $re ??= '/\d|(?:' . DocWords::any(DocWords::STREETS) . ')\b|(?:' . DocWords::any(DocWords::PO_BOX) . ')/iu';
+	}
+
+	/** @param bool $text the lines are those of a text, nothing sets the address apart from what stands above it: "Mr Max Sample" begins it */
+	private static function block(array $lines, int $i, bool $text = false): ?array {
 		$form = '(?:an |to )?(?:' . DocWords::any(DocWords::ADDRESSED) . '|' . DocWords::any(DocWords::TO_FIRM) . ')';
 		$block = [];
 		$small = '';
-		$said = false;
+		$said = $person = false;
 		$top = $lines[$i][1];
+		$mr = '/^(?:an |to )?(?:' . DocWords::any(DocWords::ADDRESSED) . ')(?!\p{L})/iu';
 		for ($k = $i - 1; $k >= 0; $k--) {
 			[$x, $y, , $t] = $lines[$k];
 			if (abs($x - $lines[$i][0]) > 5) {
@@ -111,15 +168,22 @@ final class PaperRoles {
 			if (preg_match_all('/\d/', $t) > preg_match_all('/\p{L}/u', $t)) {
 				break;   // the post's own marks
 			}
+			if (preg_match('/^\p{L}[\p{L}.\- ]*(?:' . DocWords::any(DocWords::STREETS) . ')\.? \d{1,4} ?\p{L}?$|^\d{1,5} \p{L}[\p{L}.\- ]*(?:' . DocWords::any(DocWords::STREETS) . ')\.?$/iu', $t) && count($block) > 1 && array_filter($block, fn ($b) => preg_match(self::streets(), $b) === 1) !== [] && !preg_match(self::streets(), $block[0])) {
+				break;   // a second street above a name: the letterhead's own address, printed right above
+			}
 			$top = $y;
 			if (preg_match('/^' . $form . '(?: (?:und|and) ' . $form . ')?[.:]?$/iu', $t)) {
+				$person = preg_match($mr, $t) === 1;
 				$said = true;   // above it only what the post needs – and the small line
 				$small = self::smallLine($lines, $k);
 				break;
 			}
 			array_unshift($block, $t);
+			if ($text && preg_match($mr, $t)) {
+				break;
+			}
 		}
-		if ($block !== [] && preg_match('/\d|(?:' . DocWords::any(DocWords::STREETS) . ')\b|(?:' . DocWords::any(DocWords::PO_BOX) . ')/iu', (string)end($block))) {
+		if ($block !== [] && preg_match(self::streets(), (string)end($block))) {
 			array_pop($block);   // the street
 		}
 		$block = array_values(array_filter($block, fn ($t) => !preg_match('#^(?:' . DocWords::any(DocWords::CARE_OF) . ')#iu', $t)));
@@ -130,7 +194,8 @@ final class PaperRoles {
 		if (!preg_match('/\p{L}{3}/u', $name) || preg_match('/[@]|:$/u', $name)) {
 			return null;
 		}
-		return ['name' => $name, 'more' => array_slice($block, 1), 'line' => self::nameOf($small), 'top' => $top, 'x' => $lines[$i][0], 'said' => $said || $n > 0];
+		return ['name' => $name, 'more' => array_slice($block, 1), 'line' => self::nameOf($small), 'top' => $top, 'x' => $lines[$i][0], 'said' => $said || $n > 0,
+			'person' => $person || preg_match($mr, $block[0]) === 1];
 	}
 
 	/** The sender's small line not far above line $k, in the same column. */
@@ -149,26 +214,30 @@ final class PaperRoles {
 		return preg_match('/^(?:' . DocWords::any(DocWords::PO_BOX) . ')|^\d/iu', $n) || !preg_match('/\p{L}{3}/u', $n) ? '' : $n;
 	}
 
-	/** Rule 2. */
-	private static function patient(array $lines, array $known): string {
+	/** Rule 2: what stands behind "Patient", beside it, or in the line below, as Slots::core() writes it. */
+	private static function near(array $lines): string {
 		$said = '/(?<!\p{L})(?:' . DocWords::any(DocWords::PATIENT) . ')(?!\p{L})(.{0,90})/iu';
+		$near = '';
 		foreach ($lines as $i => $l) {
 			if (!preg_match($said, $l[3], $m)) {
 				continue;
 			}
-			// behind it, beside it, or in the line below
-			$near = $m[1];
+			$near .= ' ' . $m[1];
 			foreach ($lines as $j => $o) {
 				if ($j !== $i && (abs($o[1] - $l[1]) < 1.5 && $o[0] > $l[0] || ($o[1] > $l[1] && $o[1] - $l[1] < 8 && abs($o[0] - $l[0]) < 40))) {
 					$near .= ' ' . $o[3];
 				}
 			}
-			$near = ' ' . Slots::core($near) . ' ';
-			foreach ($known as $n) {
-				foreach (Names::forms($n) as $f) {
-					if ($f !== '' && str_contains($near, ' ' . $f . ' ')) {
-						return $n;
-					}
+		}
+		return mb_substr(trim(Slots::core($near)), 0, 250, 'UTF-8');
+	}
+
+	/** Which of the names known already stands there (near()). @param list<string> $known */
+	public static function patient(string $near, array $known): string {
+		foreach ($near === '' ? [] : $known as $n) {
+			foreach (Names::forms((string)$n) as $f) {
+				if ($f !== '' && str_contains(' ' . $near . ' ', ' ' . $f . ' ')) {
+					return (string)$n;
 				}
 			}
 		}
@@ -217,6 +286,12 @@ final class PaperRoles {
 			$bare = str_replace(' ', '', $n);
 			if (str_contains(' ' . $again . ' ', ' ' . $n . ' ') || array_filter($m[1], fn ($d) => str_replace('-', '', strtolower($d)) === $bare) !== []) {
 				return [$l[3], 'head'];
+			}
+		}
+		// last: a company in the letterhead or at the foot by its web address (a name drawn as a picture is no text) – never one out of the letter itself
+		foreach (['head' => $head, 'foot' => $foot] as $from => $part) {
+			if (($n = DocTypes::company(self::text($part))) !== '') {
+				return [$n, $from];
 			}
 		}
 		return ['', ''];

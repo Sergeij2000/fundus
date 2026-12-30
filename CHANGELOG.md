@@ -3,6 +3,27 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.38 — 2026-12-30
+**New**
+- **Rules with "and" and "or".** At "Comes in" every line stands by itself: "+ and …" adds a condition to a line, "+ or …" begins another one. So a tab can take the letters to one person that name a certain street, and besides all letters to a company. Entries are recipient, sender, word or folder; a minus means "without". Each line shows how many documents it brings.
+- The **recipient** can now be used in rules. A line with a recipient holds whatever the binders above ask for, and a word beside it may stand anywhere in the text ("Garden Str." counts like "Garden Straße").
+- **The filing goes by the recipients and senders** found by their place on the sheet (shown in the properties since 1.3.6.36). Names that only stand in the text no longer count.
+- Tabs with account numbers name the **holder** when the statements are addressed to somebody else.
+
+**Removed**, because nobody used them
+- the question whether everything of this kind should be filed here from now on
+- the field for the years photos were taken; years entered earlier go on working and can be taken away
+- tapping an entry to turn a word into a sender; the choice while typing says it now
+- the text line with what each rule catches; the number stands at the line
+- the two switches for words in the administration: a word is looked for in the name, the title and at the beginning, and one that stands in the text only needs a second sign
+
+**Fixed**
+- A practice whose address is printed right above the address field was taken for the recipient.
+- "Saved" was hard to read in the dark look of the settings.
+
+**Good to know**
+- After the update kinds, senders and recipients are worked out once more in the background, without reading the files again. Until then tabs can still change.
+
 ## 1.3.6.36 — 2026-12-30
 **New**
 - The properties of a PDF show its **recipient** and, on bank and credit card statements, the **account**. Fundus now looks where a name stands on the sheet: address field, letterhead, foot of the page. Names further down, such as those in bookings, no longer count. Below each one it says where it comes from; without an address field it says "open". In a letter to a practice the patient counts, when the name is known already.

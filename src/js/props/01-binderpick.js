@@ -1,4 +1,4 @@
-//@@ props.js – choosing a filing binder and a tab; filing a folder's documents; the learned rule (1.2.7.3)
+//@@ props.js – choosing a filing binder and a tab; filing a folder's documents (1.2.7.3)
 /**
  * Filing by hand (1.2.7.3, Jo: "as with Collect: a list of binders with the ones used lately, below it the tabs of
  * the binder, both able to make a new one and with a button to look through all"):
@@ -6,8 +6,6 @@
  *   FundusBinderPick({tr})   two fields – "Filing binder", "Tab" – each with its list (used lately first, then all;
  *                            typing narrows; a new name: "New …"), and the button at the right showing the whole tree.
  *                            .node, .setData({nodes, recent}), .value() → {binder, binderName, tab, ok}, .focus()
- *   FundusLearn(o)           the question after filing by hand: "From now on file everything from … here?" –
- *                            yes / no / never for this tab (POST /api/binders/learn)
  *   FundusFile(o)            the kind "Ordner einordnen" of the collect dialog (1.2.7.58): the documents of a folder
  *                            (with its subfolders or not) into a binder and tab; in addition or moved; the folder
  *                            as a rule for the documents to come.
@@ -306,50 +304,6 @@
 	};
 
 	/**
-	 * The learned rule as a question in a box (the look of "the other documents of this sender too?"):
-	 * o.tr, o.request, o.learn (the server's proposal), o.box (where it goes), o.done(answer).
-	 */
-	window.FundusLearn = function (o) {
-		const tr = o.tr;
-		const L = o.learn;
-		const box = o.box;
-		box.textContent = '';
-		const what = L.kind === 'senders' ? (L.value.includes('@') ? tr('from {v}', { v: L.value }) : tr('from “{v}”', { v: L.value }))
-			: L.kind === 'folders' ? tr('from the folder {v}', { v: L.value }) : tr('with “{v}”', { v: L.value });
-		const q = tr('From now on file everything {what} in “{path}”?', { what, path: L.path })
-			+ (L.more > 0 ? ' ' + (L.more === 1 ? tr('That brings 1 more document there now.') : tr('That brings {n} more documents there now.', { n: L.more })) : '');
-		box.appendChild(el('span', 'fx-pd-q', q));
-		const send = async (answer) => {
-			box.querySelectorAll('button').forEach((b) => {
-				b.disabled = true;
-			});
-			try {
-				await o.request('POST', '/api/binders/learn', { node: L.node, answer, kind: L.kind, value: L.value, types: L.types || [], key: L.key });
-				if (window.FundusFiling) {
-					window.FundusFiling.changed();   // the lists show it at once (1.3.1.3)
-				}
-				box.textContent = '';
-				box.appendChild(el('span', 'fx-pd-q', answer === 'yes' ? '✓ ' + tr('Rule added – you find it in the filing binders’ settings.') : '✓ ' + tr('Not asked again.')));
-				setTimeout(() => {
-					box.hidden = true;
-				}, 2500);
-				if (o.done) {
-					o.done(answer);
-				}
-			} catch (e) {
-				box.appendChild(el('span', 'fx-pd-q fx-props-err', e.message));
-			}
-		};
-		[['yes', 'fx-pd-yes ' + (o.yesClass || ''), tr('Yes')], ['no', 'fx-pd-no', tr('No')], ['never', 'fx-pd-no', tr('Never for this tab')]].forEach(([a, cls, label]) => {
-			const b = el('button', cls, label);
-			b.type = 'button';
-			b.addEventListener('click', () => send(a));
-			box.appendChild(b);
-		});
-		box.hidden = false;
-	};
-
-	/**
 	 * "File …": the documents of a folder into a binder and tab (1.2.7.3) – since 1.2.7.58 a kind of the collect dialog
 	 * ("Ordner einordnen", Jo: everything that brings something into Fundus behind the "+"), no dialog of its own.
 	 * o: tr, request, pickFolder(start), yesClass, show(query) – shows the binder's documents in the list.
@@ -430,12 +384,10 @@
 		futL.classList.add('fx-file-future');
 		const status = el('p', 'fx-props-status');
 		status.setAttribute('aria-live', 'polite');
-		const learnBox = el('div', 'fx-pd-same');
-		learnBox.hidden = true;
 		const show = el('button', 'fx-col-pickbtn', tr('Show them'));
 		show.type = 'button';
 		show.hidden = true;
-		node.append(intro, fRow, sub, pick.node, modeRow, futL, learnBox, status, show);
+		node.append(intro, fRow, sub, pick.node, modeRow, futL, status, show);
 		const setStatus = (t, err) => {
 			status.textContent = t || '';
 			status.classList.toggle('fx-props-err', !!err);
@@ -515,7 +467,6 @@
 			}
 			busy = true;
 			setStatus(tr('Filing …'));
-			learnBox.hidden = true;
 			try {
 				const r = await o.request('POST', '/api/binders/file', { folder, sub: subC.checked, binder: v.binder, binderName: v.binderName, tab: v.tab,
 					move: !addR.checked && !modeRow.hidden, future: futC.checked });
@@ -526,9 +477,6 @@
 				setStatus('✓ ' + (r.n === 1 ? tr('1 document filed in “{path}”.', { path: r.path }) : tr('{n} documents filed in “{path}”.', { n: r.n, path: r.path })));
 				show.hidden = !o.show;
 				load(0);
-				if (r.learn) {
-					window.FundusLearn({ tr, request: o.request, learn: r.learn, box: learnBox, yesClass: o.yesClass });
-				}
 				preview(true);
 				return true;
 			} catch (e) {
@@ -564,7 +512,6 @@
 			run,
 			open(folder, target) {
 				setStatus('');
-				learnBox.hidden = true;
 				show.hidden = true;
 				if (target) {
 					pick.clear();   // where one stands in the filing: the target, not the one used last

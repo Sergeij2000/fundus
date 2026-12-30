@@ -1156,6 +1156,7 @@ class Indexer {
 				: (!empty($ex['cover']) ? '@' : null),   // music with a cover: the list asks /api/thumb (1.1.0.66)
 			// why the contents could not be read (list "Not read", occ fundus:status --unread)
 			'note' => in_array($status, [IndexStore::STATUS_NAMEONLY, IndexStore::STATUS_FAILED], true) ? ($ex['note'] ?? null) : null,
+			'lines' => $kind === 'pdf' ? ($ex['lines'] ?? null) : null,
 		], $weights);
 		if ($withContent && $kind === 'pdf') {
 			$this->keepLines($fileId, $mtime, $ex['lines'] ?? null);
@@ -1671,7 +1672,7 @@ class Indexer {
 
 	private function keepLines(int $fileId, int $mtime, ?array $pages): void {
 		try {
-			(new PaperLines($this->db))->keep($fileId, $mtime, $pages);
+			$this->store->paper()->keep($fileId, $mtime, $pages);
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: the lines of a PDF were not kept: ' . $e->getMessage(), ['app' => 'fundus']);   // the entry itself stands
 		}
@@ -1683,7 +1684,7 @@ class Indexer {
 	 */
 	public function fillLines(float $deadline): ?int {
 		$this->workerBusy = false;
-		(new PaperLines($this->db))->forgetGone();
+		$this->store->paper()->forgetGone();
 		if ($this->config->getAppValue('fundus', 'lines_rule', '') === (string)PaperLines::RULE) {
 			return null;
 		}
@@ -1692,7 +1693,7 @@ class Indexer {
 			return -1;
 		}
 		try {
-			$paper = new PaperLines($this->db);
+			$paper = $this->store->paper();
 			$n = 0;
 			while (microtime(true) < $deadline) {   // commits: one per PDF, which takes far longer to read
 				$r = $paper->next((int)$this->config->getAppValue('fundus', 'lines_last', '0'), 200);
@@ -1701,7 +1702,13 @@ class Indexer {
 						return $n;
 					}
 					$this->lock->renew();
-					$this->keepLines($row['file_id'], $row['mtime'], $this->linesOf($row['owner'], $row['file_id'], $row['mtime']));
+					$pages = $this->linesOf($row['owner'], $row['file_id'], $row['mtime']);
+					OneCommit::run($this->db, function () use ($row, $pages): void {
+						$this->keepLines($row['file_id'], $row['mtime'], $pages);
+						if ($pages !== null) {
+							$this->store->settleAgain($row['file_id'], $pages);   // sender and recipient by the place on the sheet (1.3.6.38)
+						}
+					});
 					$this->config->setAppValue('fundus', 'lines_last', (string)$row['file_id']);
 					$n++;
 				}

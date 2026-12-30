@@ -4,7 +4,7 @@
  * Needs the test Nextcloud of tools/help/README.md at http://127.0.0.1:8090 (user anna, no Fundus data yet),
  * the example files, Dovecot on port 1143 and Fundus' OCR service on 8783. Pictures: /tmp/help-shots/<lang>/.
  */
-const { chromium, devices } = require('playwright'); const fs = require('fs'); const cp = require('child_process'); const path = require('path');
+const { chromium, devices } = require('playwright'); const fs = require('fs'); const cp = require('child_process'); const path = require('path'); const cardDoor = require('../../tests/ui/card_door.js');
 const lang = process.argv[2] || 'de'; const only = (process.argv[3] || '').split(',').filter(Boolean);
 const U = 'http://127.0.0.1:8090'; const NC = '/tmp/nc/nc'; const DB = '/tmp/nc/data/owncloud.db'; const OUT = '/tmp/help-shots/' + lang + '/';
 fs.mkdirSync(OUT, { recursive: true });
@@ -181,7 +181,7 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 		const row = (t) => p.locator('.fx-place-row:visible', { hasText: t }).last().click(); const but = (t) => p.locator('.fx-place button:visible', { hasText: T(t) }).last().click();
 		try {
 			await app(); await p.click('.fx-abl-tag'); await wait(1500); await p.click('.fx-abl-inbox'); await wait(2000); await p.click('.fx-abl-stacks'); await wait(2500); await shot('place-stacks', '.fx-place-wide'); await esc(); await app();
-			await q(E ? 'Statement 2025' : 'Abrechnung 2025'); await tap('2025', 4500); await p.click('#fa-viewer-share'); await wait(900); await p.click('[data-share=place]'); await wait(1500); await row(E ? 'Properties' : 'Immobilien'); await row(house); await row(dir); await but('Hier ablegen'); await p.waitForSelector('.fx-place-to'); await wait(900); await shot('place-done', [0, 0, 960, 520]);
+			await q(E ? 'Statement 2025' : 'Abrechnung 2025'); await tap('2025', 4500); await cardDoor(p, 0); await wait(1500); await row(E ? 'Properties' : 'Immobilien'); await row(house); await row(dir); await but('Hier ablegen'); await p.waitForSelector('.fx-place-to'); await wait(900); await shot('place-done', [0, 0, 960, 520]);
 			await but('Nach Jahren ordnen …'); await wait(900); await p.locator('.fx-place-word', { hasText: '01.01.2025' }).click(); await wait(1500); await shot('place-mark', [0, 0, 960, 520]); await but('Zurück'); await but('Rückgängig'); await wait(1200); await esc();
 		} finally { await dav('DELETE', dir); await post({ op: 'del', id: top }); occ('fundus:index'); }
 	});
@@ -196,11 +196,13 @@ c.execute('update oc_fundus_docs set mtime=? where mimetype=?',(t,'httpd/unix-di
 		occ('fundus:index'); const id = (await post({ op: 'add', parent: 0, name: top })).id; await post({ op: 'set', id, rules: { folders: ['/' + dir] } });
 		const P = '.fx-place '; const chip = async (t) => { await p.locator(P + '.fx-ord-chip', { hasText: T(t) }).first().click(); await wait(1600); }; const word = async (t) => { await p.locator(P + '.fx-place-word', { hasText: t }).first().click(); await wait(1200); };
 		try {
-			await app(); await q(E ? 'Letter 1' : 'Brief 1'); await tap(E ? 'Letter 1' : 'Brief 1', 4500); await p.click('#fa-viewer-share'); await wait(900); await p.click('[data-share=place]'); await p.waitForSelector(P + '.fx-place-page'); await wait(1500);
+			await app(); await q(E ? 'Letter 1' : 'Brief 1'); await tap(E ? 'Letter 1' : 'Brief 1', 4500); await cardDoor(p, (E ? 'Letter 1' : 'Brief 1') + '.pdf'); await p.waitForSelector(P + '.fx-place-page'); await wait(1500);
 			for (const x of await p.$$(P + '.fx-place-markx')) { await p.locator(P + '.fx-place-markx').first().click(); await wait(300); }
 			await word('Anna'); await chip('Ja'); if (await p.$(P + '.fx-ord-name1')) { await p.locator(P + '.fx-ord-name1').first().click(); await wait(900); }
 			await word('Muster'); await shot('place-ask', [0, 0, 960, 640]); await chip('Arzt'); await word('14.03.2026'); await wait(1500); await shot('place-order', [0, 0, 960, 680]);
 			await p.locator(P + 'button:visible', { hasText: T('Anwenden') }).last().click(); await p.waitForSelector(P + '.fx-place-to'); await wait(900); await esc();
+			// two lines, one of them with "and" (1.3.6.38)
+			await post({ op: 'set', id, rules: Object.assign({}, (await p.evaluate(async (k) => (await fetch('/index.php/apps/fundus/api/binders', { headers: { requesttoken: k } })).json(), tok)).nodes.find((x) => x.id === id).rules, { folders: [], lines: [[['to', 'Beispiel, Anna'], ['word', E ? 'Lab report' : 'Laborbericht']], [['to', 'Beispiel, Jonas']], [['folder', '/' + dir]]] }) });
 			await go('/settings/user/fundus', 2500); await p.waitForSelector('.fundus-bd-name'); const n = await p.$$eval('#fundus-bd-tree .fundus-bd-name', (l, t) => l.findIndex((x) => x.value === t), top);
 			await p.locator('#fundus-bd-tree .fundus-bd-line').nth(n).locator('.fundus-bd-fold').click(); await wait(3000); await p.locator('#fundus-bd-tree .fundus-bd-line').nth(n).evaluate((e) => e.scrollIntoView({ block: 'start' })); await wait(500); await shot('binder-rules', '#fundus-bd-tree .fundus-bd-rules');
 		} finally { await dav('DELETE', dir); await post({ op: 'del', id }); occ('fundus:index'); await app(); }

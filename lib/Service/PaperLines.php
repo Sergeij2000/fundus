@@ -13,6 +13,8 @@ use OCP\IDBConnection;
  *  - A row without pages: read, but nothing with a place in it (a scan without text, a damaged one whose text lies beside the file).
  *  - A row counts only for the file as it was read (mtime). RULE is raised when PdfLines reads better; then all are read once more.
  *  - Who may see a document's roles is decided by the caller: these are the user's texts like the index itself.
+ * THE ROLES KEPT (1.3.6.38, fundus_paper): what PaperRoles made of each entry, one short row for the filing, its rules and the properties. Written in the one
+ * place where an entry's kind and sender are, too (IndexStore::settle()), so the two never disagree. An entry without a row: nothing is known of it.
  */
 class PaperLines {
 	public const RULE = 1;
@@ -33,17 +35,21 @@ class PaperLines {
 		}
 	}
 
-	/** The lines of entries that are gone (deleted, or left out of the index) go, too – as OcrService::forgetGone(). Until then nobody sees them (roles()). */
+	/** The lines and roles of entries that are gone (deleted, or left out of the index) go, too – as OcrService::forgetGone(). Until then nobody sees them. */
 	public function forgetGone(): int {
+		return $this->forgetIn('fundus_lines') + $this->forgetIn('fundus_paper');
+	}
+
+	private function forgetIn(string $table): int {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('l.file_id')->from('fundus_lines', 'l')->leftJoin('l', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'l.file_id'))
+		$qb->select('l.file_id')->from($table, 'l')->leftJoin('l', 'fundus_docs', 'd', $qb->expr()->eq('d.file_id', 'l.file_id'))
 			->where($qb->expr()->isNull('d.file_id'))->setMaxResults(1000);
 		$r = $qb->executeQuery();
 		$ids = array_map('intval', array_column($r->fetchAll(), 'file_id'));
 		$r->closeCursor();
 		if ($ids !== []) {
 			$qb = $this->db->getQueryBuilder();
-			$qb->delete('fundus_lines')->where($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+			$qb->delete($table)->where($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
 		}
 		return count($ids);
 	}
@@ -83,21 +89,165 @@ class PaperLines {
 	}
 
 	/**
-	 * For whom and from whom a PDF is (PaperRoles). @param list<string> $known
-	 * @return ?array null: not read yet; without 'to': read, but nothing with a place
+	 * The pages kept of these PDFs, as they are now. @param int[] $ids
+	 * @return array<int,?list<list<array>>> null: read, but nothing with a place; no entry: not read yet
 	 */
-	public function roles(int $fileId, array $known = []): ?array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('l.pages')->from('fundus_lines', 'l')->innerJoin('l', 'fundus_docs', 'd', 'd.file_id = l.file_id AND d.mtime = l.mtime')
-			->where($qb->expr()->eq('l.file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
-		$r = $qb->executeQuery();
-		$row = $r->fetch();
-		$r->closeCursor();
-		if ($row === false) {
-			return null;
+	public function pagesOf(array $ids): array {
+		$out = [];
+		foreach (array_chunk($ids, 500) as $some) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('l.file_id', 'l.pages')->from('fundus_lines', 'l')->innerJoin('l', 'fundus_docs', 'd', 'd.file_id = l.file_id AND d.mtime = l.mtime')
+				->where($qb->expr()->in('l.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$out[(int)$row['file_id']] = self::pages($row['pages']);
+			}
+			$r->closeCursor();
 		}
-		$pages = self::pages($row['pages']);
-		return $pages === null ? [] : PaperRoles::of($pages, $known);
+		return $out;
+	}
+
+	// ------------------------------------------------------------------ the roles
+
+	/** A name as it is compared and looked for: one key for "Muster, Max" and "Max Muster". */
+	public static function key(string $name): string {
+		return mb_substr(Names::forms($name)[0], 0, 190, 'UTF-8');
+	}
+
+	/** @param ?array $x as PaperRoles::ofDoc() @return bool did it change? */
+	public function saveRoles(int $fileId, ?array $x): bool {
+		$cut = fn (string $v, int $n): string => mb_substr($v, 0, $n, 'UTF-8');
+		$row = $x === null || ($x['to'] . $x['from'] . $x['account'] . $x['holder'] === '' && !$x['placed']) ? null : [
+			'to_key' => self::key($x['to']), 'to_name' => $cut($x['to'], 190), 'to_from' => $x['toFrom'], 'near' => $cut($x['near'], 250), 'from_name' => $cut($x['from'], 190),
+			'from_from' => $x['fromFrom'], 'account' => $cut($x['account'], 40), 'holder' => $cut($x['holder'], 190),
+			'flags' => ($x['said'] ? 1 : 0) | ($x['statement'] ? 2 : 0) | ($x['placed'] ? 4 : 0)];
+		$was = $this->rows([$fileId])[$fileId] ?? null;
+		if ($was === $row) {
+			return false;
+		}
+		$qb = $this->db->getQueryBuilder();
+		if ($row === null) {
+			$qb->delete('fundus_paper')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+		} elseif ($was !== null || $this->db->insertIgnoreConflict('fundus_paper', ['file_id' => $fileId] + $row) === 0) {
+			$qb->update('fundus_paper')->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+			foreach ($row as $k => $v) {
+				$qb->set($k, $qb->createNamedParameter($v, is_int($v) ? IQueryBuilder::PARAM_INT : IQueryBuilder::PARAM_STR));
+			}
+			$qb->executeStatement();
+		}
+		return true;
+	}
+
+	/** @param int[] $ids @return array<int,array<string,string|int>> */
+	private function rows(array $ids): array {
+		$out = [];
+		foreach (array_chunk($ids, 500) as $some) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'to_key', 'to_name', 'to_from', 'near', 'from_name', 'from_from', 'account', 'holder', 'flags')->from('fundus_paper')
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$id = (int)$row['file_id'];
+				unset($row['file_id']);
+				$out[$id] = array_map('strval', $row);
+				$out[$id]['flags'] = (int)$row['flags'];
+			}
+			$r->closeCursor();
+		}
+		return $out;
+	}
+
+	/** What is known of these entries, as PaperRoles::of() gives it. @param int[] $ids @return array<int,array> */
+	public function rolesOf(array $ids): array {
+		try {
+			return array_map(fn ($r) => ['to' => $r['to_name'], 'toFrom' => $r['to_from'], 'from' => $r['from_name'], 'fromFrom' => $r['from_from'], 'account' => $r['account'],
+				'holder' => $r['holder'], 'near' => $r['near'], 'said' => ($r['flags'] & 1) > 0, 'statement' => ($r['flags'] & 2) > 0, 'placed' => ($r['flags'] & 4) > 0], $this->rows($ids));
+		} catch (\Throwable $e) {
+			return [];   // the table not there yet (before the update ran)
+		}
+	}
+
+	/**
+	 * The entries of these recipients, by key(), and the letters to a practice that name one of them as the patient. @param list<string> $keys
+	 * @return array<int,true> of all users: the caller cuts them with his own
+	 */
+	public function sentTo(array $keys): array {
+		$keys = array_values(array_filter(array_unique($keys), fn ($k) => $k !== ''));
+		if ($keys === []) {
+			return [];
+		}
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'near', 'to_key')->from('fundus_paper')
+			->where($qb->expr()->orX($qb->expr()->in('to_key', $qb->createNamedParameter($keys, IQueryBuilder::PARAM_STR_ARRAY)), $qb->expr()->neq('near', $qb->createNamedParameter(''))));
+		$r = $qb->executeQuery();
+		while (($row = $r->fetch()) !== false) {
+			$named = (string)$row['near'] !== '' && array_filter($keys, fn ($k) => str_contains(' ' . $row['near'] . ' ', ' ' . $k . ' ')) !== [];
+			if ($named || in_array((string)$row['to_key'], $keys, true)) {
+				$out[(int)$row['file_id']] = true;
+			}
+		}
+		$r->closeCursor();
+		return $out;
+	}
+
+	/** Whose accounts these are when it is not the recipient: the holder printed most often. @param list<string> $accounts @return array<string,string> */
+	public function holders(string $uid, array $accounts): array {
+		$n = [];
+		foreach (array_chunk(array_values(array_unique($accounts)), 500) as $some) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('p.account', 'p.holder', 'p.to_key')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+				->where($qb->expr()->in('p.account', $qb->createNamedParameter($some, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->neq('p.holder', $qb->createNamedParameter('')))->andWhere($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				if (self::key((string)$row['holder']) !== (string)$row['to_key']) {
+					$n[(string)$row['account']][(string)$row['holder']] = ($n[(string)$row['account']][(string)$row['holder']] ?? 0) + 1;
+				}
+			}
+			$r->closeCursor();
+		}
+		return array_map(function (array $h): string {
+			ksort($h);   // as many of the one as of the other: always the same
+			arsort($h);
+			return (string)array_key_first($h);
+		}, $n);
+	}
+
+	/**
+	 * The recipients on this user's papers, the most frequent first. @param ?int[] $ids only these @param string $like a part of the name, '' all
+	 * @param array<int,true> $not left out (the private area) @return list<array{n:string,c:int,k:string}>
+	 */
+	public function names(string $uid, string $like = '', ?array $ids = null, array $not = []): array {
+		$of = $c = [];
+		foreach ($ids === null ? [null] : array_chunk($ids, 500) as $some) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('p.file_id', 'p.to_key', 'p.to_name', 'p.flags')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.to_key', $qb->createNamedParameter('')));
+			foreach (Alike::words(Alike::norm($like)) as $w) {
+				$qb->andWhere($qb->expr()->like('p.to_key', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($w) . '%')));
+			}
+			if ($some !== null) {
+				$qb->andWhere($qb->expr()->in('p.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+			}
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				if (!isset($not[(int)$row['file_id']])) {
+					$k = (string)$row['to_key'];
+					$n = Names::listed((string)$row['to_name'], ((int)$row['flags'] & 1) > 0);
+					$c[$k] = ($c[$k] ?? 0) + 1;
+					$of[$k][$n] = ($of[$k][$n] ?? 0) + 1;
+				}
+			}
+			$r->closeCursor();
+		}
+		arsort($c);
+		$out = [];
+		foreach ($c as $k => $n) {
+			arsort($of[$k]);
+			$out[] = ['n' => (string)array_key_first($of[$k]), 'c' => $n, 'k' => (string)$k];
+		}
+		return $out;
 	}
 
 	private static function pages(mixed $v): ?array {

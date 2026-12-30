@@ -256,7 +256,9 @@ trait BinderOrder {
 		$types = array_column($this->types(), 'name', 'id');
 		// the bare sender is known without a look at the text
 		$read = array_filter($defs, fn ($d) => $d['vals'] !== [] || in_array($d['how'], ['label', 'plate', 'account', 'bank', 'person'], true)) !== [];
+		$paper = isset($defs['person']) || isset($defs['account']);
 		foreach (array_chunk($ids, 500) as $some) {
+			$roles = $paper ? $this->store->paper()->rolesOf($some) : [];
 			$docs = $read ? $this->store->docs($some) : [];
 			$heads = $read ? $this->store->heads($some, Alike::HEAD, false) : [];
 			$cls = $read ? $this->store->classesOf($some) : [];
@@ -265,9 +267,9 @@ trait BinderOrder {
 				$raw = Alike::page(TextSound::usable((string)($heads[$f] ?? '')));
 				$name = strtr((string)preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', (string)($docs[$f]['name'] ?? '')), ['_' => ' ']);
 				$from = trim($d['sender'] . ' ' . $d['note']);
-				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', ''] : [
+				$doc = !$read ? ['', '', '', $d['sender'], $types[$d['doctype']] ?? '', '', $roles[$f] ?? null] : [
 					Slots::plainText(Alike::norm($name . ' ' . ($docs[$f]['title'] ?? '') . ' ' . ($cls[$f][3] ?? ''))), Slots::plainText(Alike::norm($raw)), $raw,
-					$d['sender'], $types[$d['doctype']] ?? '', Slots::plainText(Alike::norm($from))];
+					$d['sender'], $types[$d['doctype']] ?? '', Slots::plainText(Alike::norm($from)), $roles[$f] ?? null];
 				foreach ($defs as $k => $def) {
 					$said = $s['docs'][$k][$f] ?? null;
 					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [Slots::nameKey($said), $said] : Slots::valueOf($def, $doc));
@@ -283,13 +285,35 @@ trait BinderOrder {
 						if ($k === 'account' && $said === null && $v[1] === Slots::accountName($v[0])) {
 							$v[1] = $this->accountTab($v[0]);
 						}
-						$v[1] = Slots::shown($k, $v[1]);
+						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
+							$v[1] = Slots::shown($k, $v[1]);
+						}
 						$out[$k][$f] = self::renamed($s['names'][$k] ?? [], $v);
 					}
 				}
 			}
 		}
-		return $out;
+		return isset($out['account']) ? ['account' => $this->withHolders($uid, $out['account'])] + $out : $out;
+	}
+
+	/**
+	 * "Account 1234567 · Sample Society" (1.3.6.38, Jo: he manages accounts of others): the holder printed on the statements, when it is not the one they are
+	 * addressed to. The same for all papers of the account; a name the reader gave the tab stays as it is. @param array<int,array{0:string,1:string}> $vals
+	 */
+	private function withHolders(string $uid, array $vals): array {
+		$bare = array_filter($vals, fn ($v) => $v[1] === $this->accountTab($v[0]));
+		$keys = array_values(array_unique(array_map(fn ($v) => (string)$v[0], $bare)));
+		$who = $keys === [] ? [] : $this->store->paper()->holders($uid, array_map(fn ($k) => preg_match('/^x(\d{4})$/', $k, $m) ? '…' . $m[1] : $k, $keys));
+		foreach ($who === [] ? [] : $bare as $f => $v) {
+			$h = $who[preg_match('/^x(\d{4})$/', $v[0], $m) ? '…' . $m[1] : $v[0]] ?? '';
+			$vals[$f] = $h === '' ? $v : [$v[0], $v[1] . ' · ' . $h];
+		}
+		return $vals;
+	}
+
+	/** The names entered as recipients, as they are shown. @return list<string> */
+	public function persons(string $uid): array {
+		return array_column($this->oneEach('person', $this->slotStore($uid)['vals']['person'] ?? []), 'n');
 	}
 
 	/**
@@ -488,7 +512,7 @@ trait BinderOrder {
 
 	/**
 	 * Names for the level "Recipient" that nobody has told yet (1.3.6.25, Jo: the level stood in the rules, and nothing came of it): those in the
-	 * addresses of the documents of this binder, the most frequent first. Offered in the rules, taken by a tap only.
+	 * address fields of the documents of this binder (PaperRoles), the most frequent first. Offered in the rules, taken by a tap only.
 	 * @return ?list<array{n:string,c:int}> null: what lies in the binder is still being counted
 	 */
 	public function addressed(string $uid, int $node): ?array {
@@ -499,40 +523,22 @@ trait BinderOrder {
 			return null;
 		}
 		$ids = array_keys(array_diff_key($p['sets'][$node] ?? [], $this->privateIds($uid)));
-		rsort($ids);
-		if (count($ids) > 600) {   // over all years, not only the latest
-			$ids = array_values(array_filter($ids, fn ($i) => $i % (int)ceil(count($ids) / 600) === 0, ARRAY_FILTER_USE_KEY));
-		}
 		$known = array_merge([], ...array_map(fn ($v) => Slots::allForms('person', $v['w']), $this->slotStore($uid)['vals']['person'] ?? []));
-		$n = [];
-		foreach (array_chunk($ids, 100) as $part) {
-			foreach ($this->store->heads($part, 2500, false) as $text) {
-				$here = [];
-				foreach (Names::addressees($text) as $x) {
-					$here[Slots::forms('person', $x)[0]] = $x;
-				}
-				foreach ($here as $k => $x) {
-					$n[$k][$x] = ($n[$k][$x] ?? 0) + 1;
-				}
-			}
-		}
-		$sum = array_diff_key(array_map('array_sum', $n), array_flip($known));
-		arsort($sum);
-		$least = $sum !== [] && max($sum) >= 3 ? 2 : 1;   // once among many: misread, or somebody else's address
+		$all = $ids === [] ? [] : array_filter($this->store->paper()->names($uid, '', $ids), fn ($x) => !in_array($x['k'], $known, true));
+		$least = $all !== [] && max(array_column($all, 'c')) >= 3 ? 2 : 1;   // once among many: misread, or somebody else's address
 		$out = [];
-		foreach ($sum as $k => $c) {
+		foreach ($all as $x) {
 			// a letter misread in a scan is no second person
-			foreach (array_keys($out) as $o) {
-				if (strlen((string)$k) < 200 && strlen((string)$o) < 200 && $sum[$o] >= 4 * $c && levenshtein((string)$k, (string)$o) <= 2) {
+			foreach ($out as $o) {
+				if (strlen($x['k']) < 200 && strlen($o['k']) < 200 && $o['c'] >= 4 * $x['c'] && levenshtein($x['k'], $o['k']) <= 2) {
 					continue 2;
 				}
 			}
-			if ($c >= $least) {
-				arsort($n[$k]);
-				$out[$k] = ['n' => Names::listed((string)array_key_first($n[$k]), true), 'c' => $c];
+			if ($x['c'] >= $least) {
+				$out[] = $x;
 			}
 		}
-		return array_slice(array_values($out), 0, 8);
+		return array_map(fn ($x) => ['n' => $x['n'], 'c' => $x['c']], array_slice($out, 0, 8));
 	}
 
 	/**
@@ -861,26 +867,6 @@ trait BinderOrder {
 			return ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'path' => implode(' › ', $n['path']), 'marks' => [], 'vague' => false, 'n' => 0, 'docs' => [], 'near' => [],
 				'years' => null, 'year' => null, 'else' => 0, 'only' => true];
 		});
-	}
-
-	/** Which of these names have sent this user something: typed into "Comes in", they mean the sender. @return list<string> */
-	public function knownSenders(string $uid, array $words): array {
-		$out = [];
-		foreach (array_slice($words, 0, 20) as $w) {
-			$want = is_string($w) && !self::isJoined($w) ? DocTypes::sameName($w) : '';
-			if ($want === '') {
-				continue;
-			}
-			// (the table of senders is shared by all users: only papers of this one count)
-			$ids = array_keys($this->store->sentBy(fn (string $s) => DocTypes::sameName($s) === $want, $uid));
-			foreach (array_chunk($ids, 500) as $some) {
-				if (array_filter($this->store->docs($some), fn ($d) => (string)$d['owner'] === $uid) !== []) {
-					$out[] = $w;
-					break;
-				}
-			}
-		}
-		return $out;
 	}
 
 	/** An own placeholder called otherwise; the name must not be taken. */

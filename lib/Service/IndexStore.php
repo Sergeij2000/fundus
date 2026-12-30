@@ -84,6 +84,49 @@ class IndexStore {
 		return $this->tree ??= new DirTree($this->db, $this->config);
 	}
 
+	private ?PaperLines $paper = null;
+
+	/** The lines of PDFs with their place, and for whom and from whom an entry is (1.3.6.38). */
+	public function paper(): PaperLines {
+		return $this->paper ??= new PaperLines($this->db);
+	}
+
+	/**
+	 * WHAT AN ENTRY IS, FROM WHOM AND FOR WHOM – THE ONE PLACE THAT WRITES IT (1.3.6.38): its roles (PaperRoles) first, for the sender comes out of them, then
+	 * kind, sender and subject (DocTypes). $row: as DocTypes::classify(), with file_id; $pages: PdfLines, null: none. @return string tags set by hand, as saveClass()
+	 */
+	private function settle(array $row, string $content, ?array $pages): string {
+		$roles = PaperRoles::ofDoc($row, $content, $pages);
+		try {
+			if ($this->paper()->saveRoles((int)$row['file_id'], $roles)) {
+				$this->classChanged();
+			}
+		} catch (\Throwable $e) {
+			if (DbBusy::is($e)) {
+				throw $e;   // a collision: the entry is saved again as a whole
+			}
+			$roles = null;   // the table not there yet (before the update ran)
+		}
+		return $this->saveClass((int)$row['file_id'], DocTypes::classify($row + ['roles' => $roles], $content));
+	}
+
+	/** One PDF whose lines have just been read: settled anew. */
+	public function settleAgain(int $fileId, ?array $pages): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'path', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$row = $r->fetch();
+		$r->closeCursor();
+		if ($row !== false) {
+			$this->settle($row, self::textOf($row['content']), $pages);
+		}
+	}
+
+	private static function textOf(mixed $v): string {
+		return is_resource($v) ? (string)stream_get_contents($v) : (string)$v;
+	}
+
 	private function saveDocOnce(array $doc, array $weights): void {
 		$fileId = (int)$doc['file_id'];
 		$t = microtime(true);
@@ -122,7 +165,7 @@ class IndexStore {
 			$this->timing['doc'] += microtime(true) - $t;
 			// what it is and who sent it (1.2.6.37) – what was set by hand stays; tags set in Fundus join the file's own (1.2.6.55)
 			$this->lastUntags = '';
-			$handTags = $this->saveClass($fileId, DocTypes::classify($doc, (string)$doc['content']));
+			$handTags = $this->settle($doc, (string)$doc['content'], $doc['lines'] ?? null);
 			// the file's own tags without those taken away in Fundus, with those set there (1.2.7.1: Fundus leads for all
 			// documents – a Markdown file's front matter is no longer written)
 			if ($handTags !== '' || $this->lastUntags !== '') {
@@ -221,8 +264,7 @@ class IndexStore {
 				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
-				$h = $row['head'];
-				$h = is_resource($h) ? (string)stream_get_contents($h) : (string)$h;
+				$h = self::textOf($row['head']);
 				$out[(int)$row['file_id']] = $lower ? mb_strtolower($h, 'UTF-8') : $h;
 			}
 			$r->closeCursor();
@@ -1036,11 +1078,8 @@ class IndexStore {
 				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
-				$w = $row['words'];
-				if (is_resource($w)) {
-					$w = stream_get_contents($w);
-				}
-				if (is_string($w) && $w !== '') {
+				$w = self::textOf($row['words']);
+				if ($w !== '') {
 					$out[(int)$row['file_id']] = $w;
 				} else {
 					$need[] = (int)$row['file_id'];
@@ -1402,11 +1441,7 @@ class IndexStore {
 		$last = (int)$this->config->getAppValue('fundus', 'compounds_purge_last', '0');
 		$top = 0;   // the highest term id: how far the removal has come (1.2.6.17, for occ fundus:index)
 		if ($report !== null) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->select($qb->func()->max('id'))->from('fundus_terms');
-			$r = $qb->executeQuery();
-			$top = (int)$r->fetchOne();
-			$r->closeCursor();
+			$top = $this->maxTermId();
 		}
 		while (microtime(true) < $deadline) {   // commits: one per step of some hundred entries, one for how far it is
 			$t0 = microtime(true);
@@ -1838,7 +1873,7 @@ class IndexStore {
 				if (dirname((string)$row['path']) !== ($dir === '' ? '/' : $dir)) {
 					continue;   // in a folder below
 				}
-				$c = is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content'];
+				$c = self::textOf($row['content']);
 				if (preg_match_all('/(?:^|\n)source: *"?([^\s"]+)"?/', $c, $m)) {
 					foreach ($m[1] as $src) {
 						if (self::sameUrl($src) === $want) {
@@ -1884,7 +1919,7 @@ class IndexStore {
 			$r = $qb->executeQuery();
 			$found = null;
 			while ($found === null && ($row = $r->fetch())) {
-				$c = is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content'];
+				$c = self::textOf($row['content']);
 				if (dirname((string)$row['path']) === ($dir === '' ? '/' : $dir) && preg_match('/(?:^|\n)mail: *"?' . preg_quote($messageId, '/') . '"?\s*(\n|$)/', $c)) {
 					$found = (string)$row['name'];
 				}
@@ -2105,7 +2140,7 @@ class IndexStore {
 		if ($all === []) {
 			return;
 		}
-		$content = is_resource($d['content']) ? (string)stream_get_contents($d['content']) : (string)$d['content'];
+		$content = self::textOf($d['content']);
 		$mail = (string)$d['kind'] === MailService::KIND;   // a mail's name is its subject: no file ending to cut off
 		$w = $this->withHand(Indexer::weigh($this->tokenizer(), (string)$d['name'] . ($mail ? '.' : ''), (string)$d['path'],
 			['title' => $d['title'], 'tags' => array_filter(explode(',', $own), fn ($t) => $t !== ''), 'text' => $content, 'meta' => ''],
@@ -2238,7 +2273,8 @@ class IndexStore {
 				$this->config->setAppValue('fundus', 'class_done', '1');
 				return $done > 0 ? $done : null;
 			}
-			OneCommit::run($this->db, function () use ($rows, &$last): void {
+			$pages = $this->paper()->pagesOf(array_map('intval', array_column($rows, 'file_id')));
+			OneCommit::run($this->db, function () use ($rows, $pages, &$last): void {
 				foreach ($rows as $row) {
 					// a stored title that says nothing ("Microsoft Word - 00012345.docx") goes, a cleaned one stays (1.2.6.45)
 					if ($row['title'] !== null && $row['title'] !== '' && in_array((string)$row['kind'], ['pdf', 'office'], true)
@@ -2249,7 +2285,7 @@ class IndexStore {
 							->where($qb->expr()->eq('file_id', $qb->createNamedParameter((int)$row['file_id'], IQueryBuilder::PARAM_INT)))->executeStatement();
 					}
 					$this->classChanged();   // types worked out anew: the filing's kept counts too
-					$this->saveClass((int)$row['file_id'], DocTypes::classify($row, is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content']));
+					$this->settle($row, self::textOf($row['content']), $pages[(int)$row['file_id']] ?? null);
 					$last = (int)$row['file_id'];
 				}
 			});
@@ -2261,7 +2297,7 @@ class IndexStore {
 
 	/** The version of the recognition: the rules and the admin's list of types and areas (1.2.6.38). */
 	public static function classRule(): string {
-		return DocTypes::RULE . '-' . DocRules::fingerprint(DocRules::current());
+		return DocTypes::RULE . '.' . PaperRoles::RULE . '-' . DocRules::fingerprint(DocRules::current());
 	}
 
 	/** Entries still without type and sender (1.2.6.37; 0 once all are done – for the progress display). */
@@ -2496,11 +2532,7 @@ class IndexStore {
 				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			$r = $qb->executeQuery();
 			while ($row = $r->fetch()) {
-				$c = $row['content'];
-				if (is_resource($c)) {
-					$c = stream_get_contents($c);
-				}
-				$out[(int)$row['file_id']] = (string)$c;
+				$out[(int)$row['file_id']] = self::textOf($row['content']);
 			}
 			$r->closeCursor();
 		}

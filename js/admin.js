@@ -181,8 +181,7 @@
 						throw new Error('HTTP ' + r.status);
 					}
 					const j = await r.json();
-					counts(j.counts, j.speed);
-					failedList(j.failedList, j.aside);
+					ocrShown(j);
 					msg.textContent = t('Saved');
 				} catch (e) {
 					msg.textContent = t('Could not be saved.');
@@ -250,6 +249,11 @@
 			ul.scrollTop = top;
 			asideRow(box, asideNow);
 			failedHead();
+		};
+		/** What the server answers of the text recognition, shown: numbers and the failed ones. */
+		const ocrShown = (j) => {
+			counts(j.counts, j.speed);
+			failedList(j.failedList, j.aside);
 		};
 		const failedBox = document.getElementById('fundus-ocr-failed');
 		failedList(JSON.parse(failedBox?.dataset.list || '[]'), JSON.parse(failedBox?.dataset.aside || 'null'));
@@ -334,8 +338,7 @@
 						el.dataset.saved = el.value.trim();
 					}
 					if (api === 'ocr') {
-						counts(back.counts, back.speed);
-						failedList(back.failedList, back.aside);
+						ocrShown(back);
 						const halt = document.getElementById('fundus-ocr-halt');
 						if (halt && name === 'on' && v) {
 							halt.remove();   // switched on again: the stop is over
@@ -398,8 +401,7 @@
 							throw new Error('HTTP ' + r.status);
 						}
 						const j = await r.json();
-						counts(j.counts, j.speed);
-						failedList(j.failedList, j.aside);
+						ocrShown(j);
 						// switched on again after a stop (1.1.2.88): the switch shows it, the stop note goes
 						if (j.on) {
 							root.querySelectorAll('input[type=checkbox][data-name="on"]').forEach((el) => {
@@ -443,8 +445,7 @@
 							throw new Error('HTTP ' + r.status);
 						}
 						const j = await r.json();
-						counts(j.counts, j.speed);
-						failedList(j.failedList, j.aside);
+						ocrShown(j);
 						msg.textContent = t('Saved');
 					} catch (e) {
 						msg.textContent = t('Could not be saved.');
@@ -461,8 +462,7 @@
 					const r = await post('ocr', null);
 					if (r.ok) {
 						const j = await r.json();
-						counts(j.counts, j.speed);
-						failedList(j.failedList, j.aside);
+						ocrShown(j);
 						// stopped meanwhile (1.1.1.93, Jo: no error was to be seen): the switch goes off,
 						// the notice appears without reloading the page
 						if (j.halt && !j.on) {
@@ -555,24 +555,6 @@
 				});
 			});
 		};
-		const howBox = document.getElementById('fundus-bt-how');
-		const doubt = document.getElementById('fundus-bt-doubt');
-		const howSave = async (body) => {
-			msgHow.textContent = t('Saving …');
-			try {
-				await put(Object.assign({ op: 'how' }, body), ['how']);
-				msgHow.textContent = t('Saved – every user’s filing is worked out anew.');
-			} catch (e) {
-				msgHow.textContent = e.message;
-			}
-		};
-		if (howBox) {
-			howBox.querySelectorAll('input[name="fundus-bt-where"]').forEach((r) => r.addEventListener('change', () => {
-				doubt.disabled = r.value === 'all';
-				howSave({ where: r.value });
-			}));
-			doubt.addEventListener('change', () => howSave({ doubt: doubt.checked }));
-		}
 		// folders never filed, for every user (1.2.7.41) – the same field as in the personal settings
 		const neverBox = document.getElementById('fundus-bt-never');
 		const never = neverBox && window.FundusFolderField ? window.FundusFolderField({
@@ -593,7 +575,7 @@
 		if (never) {
 			neverBox.appendChild(never.el);
 		}
-		// info is the tree's own object: a change put into it (how, never, preset) also holds when the tree draws itself anew
+		// info is the tree's own object: a change put into it (never, preset) also holds when the tree draws itself anew
 		const head = (i) => {
 			if (offers && info) {
 				i.templates = info.templates;   // ticks still on their way stay
@@ -617,13 +599,6 @@
 			}
 			const when = metaLine(i.meta, t, false);
 			baseInfo.textContent = me.own ? t('Own template') + (when ? ' · ' + when : '') : i.custom ? t('Changed by you') + (when ? ' · ' + when : '') : t('Original of Fundus');
-			// how the words are looked for (1.2.7.32)
-			if (i.how && howBox && (!going || howBox.hidden)) {
-				howBox.hidden = false;
-				document.getElementById('fundus-bt-where-' + (i.how.where === 'all' ? 'all' : 'head')).checked = true;
-				doubt.checked = !!i.how.doubt;
-				doubt.disabled = i.how.where === 'all';   // only for words in the head
-			}
 			if (never && !going) {
 				never.set(i.never || []);
 			}

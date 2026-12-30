@@ -17,6 +17,24 @@
 	 * and tree anew), and tells what it was given. save(folders) → Promise(ok); show(list).
 	 * Test: tests/ui/never_ui.js.
 	 */
+	/**
+	 * Every request of this page to Fundus (1.3.6.38; written five times before): path below the app, body: an object, sent as JSON.
+	 * What the server says goes on as the error (said), else "HTTP 500".
+	 */
+	const request = async (method, path, body) => {
+		const r = await fetch(window.OC.generateUrl('/apps/fundus' + path), {
+			method, credentials: 'same-origin',
+			headers: Object.assign({ requesttoken: window.OC.requestToken, Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
+			body: body ? JSON.stringify(body) : undefined,
+		});
+		const back = await r.json().catch(() => ({}));
+		if (!r.ok) {
+			const e = new Error((back && back.error) || ('HTTP ' + r.status));
+			e.said = !!(back && back.error);
+			throw e;
+		}
+		return back;
+	};
 	const neverDoor = { save: null, show: null, again: null };
 
 	/*
@@ -32,19 +50,7 @@
 		const t = (s, v) => (window.t ? window.t('fundus', s, v) : s);
 		const $ = (id) => document.getElementById(id);
 		const msg = $('fundus-pv-msg');
-		const url = (path) => window.OC.generateUrl('/apps/fundus' + path);
-		const call = async (method, path, body) => {
-			const r = await fetch(url(path), {
-				method, credentials: 'same-origin',
-				headers: Object.assign({ requesttoken: window.OC.requestToken, Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
-				body: body ? JSON.stringify(body) : undefined,
-			});
-			const j = await r.json().catch(() => ({}));
-			if (!r.ok) {
-				throw new Error((j && j.error) || ('HTTP ' + r.status));
-			}
-			return j;
-		};
+		const call = request;
 		const why = (m) => {
 			const [w, n] = String(m || '').split(':');
 			const secs = parseInt(n, 10) || 0;
@@ -319,16 +325,7 @@
 			chain = chain.then(async () => {
 				msg.textContent = t('Saving …');
 				try {
-					const r = await fetch(window.OC.generateUrl('/apps/fundus/api/ocr/me'), {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/json', requesttoken: window.OC.requestToken },
-						body: JSON.stringify({ [name]: value }),
-					});
-					const back = await r.json().catch(() => ({}));
-					if (!r.ok) {
-						throw new Error(back.error || ('HTTP ' + r.status));
-					}
+					const back = await request('POST', '/api/ocr/me', { [name]: value });
 					show(back);
 					msg.textContent = t('Saved');
 				} catch (e) {
@@ -378,25 +375,8 @@
 				msg.textContent = '';
 			}, 5000);
 		};
-		const url = (path) => window.OC.generateUrl('/apps/fundus' + path);
-		const apiGet = async (path) => {
-			const r = await fetch(url(path), { credentials: 'same-origin', headers: { requesttoken: window.OC.requestToken, Accept: 'application/json' } });
-			if (!r.ok) {
-				throw new Error('HTTP ' + r.status);
-			}
-			return r.json();
-		};
-		const apiPost = async (path, body) => {
-			const r = await fetch(url(path), {
-				method: 'POST', credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/json', requesttoken: window.OC.requestToken, Accept: 'application/json' },
-				body: JSON.stringify(body),
-			});
-			if (!r.ok) {
-				throw new Error('HTTP ' + r.status);
-			}
-			return r.json().catch(() => ({}));
-		};
+		const apiGet = (path) => request('GET', path);
+		const apiPost = (path, body) => request('POST', path, body);
 		// one request after the other, in the order made
 		let chain = Promise.resolve();
 		const queue = (fn) => {
@@ -728,19 +708,7 @@
 			accounts = [];
 		}
 		let editing = null;   // the account being changed, null: a new one
-		const call = async (path, body) => {
-			const r = await fetch(window.OC.generateUrl('/apps/fundus/api/mail/' + path), {
-				method: body === undefined ? 'GET' : 'POST',
-				credentials: 'same-origin',
-				headers: { 'Content-Type': 'application/json', requesttoken: window.OC.requestToken },
-				body: body === undefined ? undefined : JSON.stringify(body),
-			});
-			const back = await r.json().catch(() => ({}));
-			if (!r.ok) {
-				throw new Error(back.error || ('HTTP ' + r.status));
-			}
-			return back;
-		};
+		const call = (path, body) => request(body === undefined ? 'GET' : 'POST', '/api/mail/' + path, body);
 		const words = (e) => {
 			const s = String(e.message || e);
 			if (/imap login/.test(s)) {
@@ -1049,17 +1017,12 @@
 		const treeBox = document.getElementById('fundus-bd-tree');
 		const propBox = document.getElementById('fundus-bd-proposal');
 		const inboxEl = document.getElementById('fundus-bd-inbox');
-		const url = (path) => window.OC.generateUrl('/apps/fundus/api/binders' + path);
 		const call = async (method, path, data) => {
-			const r = await fetch(url(path), {
-				method,
-				credentials: 'same-origin',
-				headers: Object.assign({ requesttoken: window.OC.requestToken }, data ? { 'Content-Type': 'application/json' } : {}),
-				body: data ? JSON.stringify(data) : undefined,
-			});
-			const back = await r.json().catch(() => ({}));
-			if (!r.ok) {
-				throw new Error(back.error || t('Could not be saved.'));
+			let back;
+			try {
+				back = await request(method, '/api/binders' + path, data);
+			} catch (e) {
+				throw e.said === false ? new Error(t('Could not be saved.')) : e;
 			}
 			// the lists show it at once (1.3.1.3)
 			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms', 'base'].includes(data.op) : data.op === 'adopt')) {
@@ -1077,7 +1040,6 @@
 			}
 			return n;
 		};
-		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
 		let info = { nodes: [], types: [], max: 5, inbox: 0 };
 
 		/** Its documents in the Fundus list: inside the app the app's list, else the Fundus page. */
@@ -1120,6 +1082,7 @@
 		const levelAdd = (name, words) => levelOp({ op: 'newlevel', a: name, words });
 		const levelNames = (k, words, away) => levelOp({ op: 'names', a: k, words, away });
 		const persons = async (n) => (await call('POST', '/alike', { op: 'persons', node: n.id })).names;   // null: still being counted
+		const suggest = (q) => call('POST', '/alike', { op: 'suggest', a: q }).then((r) => r.names || []);   // recipients and senders for the lines of the rules
 		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
@@ -1132,7 +1095,7 @@
 			// the order inside a binder and the one field "Comes in" (1.3.6.14)
 			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
 			levelName, levelAdd, levelNames, persons,
-			known: (words) => call('POST', '/alike', { op: 'known', words }).then((r) => r.senders || []),
+			suggest,
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
@@ -1235,7 +1198,7 @@
 				propBox.appendChild(el('p', 'fundus-admin-hint fundus-keep', t('No template is offered to this account. You can still create filing binders of your own with “New filing binder”.')));   // withdrawn while the page was open
 				return;
 			}
-			const d = { nodes: [], moves: [], counts: {}, loose: {}, docs: null, terms: [], learn: null, open: null, q: '', more: 0 };
+			const d = { nodes: [], moves: [], counts: {}, loose: {}, docs: null, open: null, q: '', more: 0 };
 			let num = 0;
 			let newKey = 0;
 			const numOf = {};
@@ -1357,11 +1320,11 @@
 			const send = () => d.nodes.map((n) => ({ key: n.key, parent: n.parent, name: n.name, rules: n.rules }));
 			let evalNo = 0;
 			let evalGot = 0;
-			async function evaluate(learn) {
+			async function evaluate() {
 				const o = d.open;
 				const no = ++evalNo;
 				const r = await call('POST', '/draft', { op: 'eval', draft: send(), moves: d.moves, want: o ? o.key : '', loose: !!(o && o.loose), q: d.q,
-					offset: 0, learn: learn || '' });
+					offset: 0 });
 				if (no < evalGot) {
 					return view();   // a newer count is here already
 				}
@@ -1369,10 +1332,6 @@
 				d.counts = r.counts || {};
 				d.loose = r.loose || {};
 				d.docs = r.docs || null;
-				d.terms = r.terms || [];
-				if (learn) {
-					d.learn = r.learn || null;
-				}
 				return view();
 			}
 			/** Two draft nodes made one (1.2.7.7): rules joined, tabs below (same name: merged too), moves follow. */
@@ -1380,13 +1339,15 @@
 				const m = byKey();
 				const A = m[from];
 				const B = m[into];
-				const empty = (r) => !['words', 'senders', 'folders', 'types'].some((k) => (r[k] || []).length) && r.media !== 'images';
+				const empty = (r) => !['words', 'senders', 'folders', 'lines', 'types'].some((k) => (r[k] || []).length) && r.media !== 'images';
 				if (empty(B.rules)) {
 					B.rules = Object.assign({}, A.rules);
 				} else if (!empty(A.rules)) {
 					['words', 'senders', 'folders'].forEach((k) => {
 						B.rules[k] = [...new Set((B.rules[k] || []).concat(A.rules[k] || []))];
 					});
+					const have = (B.rules.lines || []).map((l) => JSON.stringify(l));
+					B.rules.lines = (B.rules.lines || []).concat((A.rules.lines || []).filter((l) => !have.includes(JSON.stringify(l))));
 					B.rules.types = (A.rules.types || []).length && (B.rules.types || []).length ? [...new Set(B.rules.types.concat(A.rules.types))] : [];
 					B.rules.media = A.rules.media || B.rules.media || '';
 				}
@@ -1417,14 +1378,14 @@
 					d.open = null;
 				}
 			};
+			const newNode = (key, parent, name) => d.nodes.push({ key, parent, name, rules: { words: [], senders: [], folders: [], lines: [], types: [], except: [] }, star: false, exists: false, on: true });
 			const op = async (what) => {
 				const m = byKey();
 				let extra = {};
 				if (what.op === 'add') {
 					const key = 'n' + (++newKey);
 					const parent = what.parent ? keyOf[what.parent] : null;
-					d.nodes.push({ key, parent, name: what.name || (parent ? t('New tab') : t('New filing binder')), rules: { words: [], senders: [], folders: [], types: [], except: [] },
-						star: false, exists: false, on: true });
+					newNode(key, parent, what.name || (parent ? t('New tab') : t('New filing binder')));
 					tickUp(key);
 					extra = { id: nid(key) };
 				} else if (what.op === 'set') {
@@ -1559,20 +1520,15 @@
 				const o = d.open;
 				d.open = o && o.key === n.key && !!o.loose === !!loose ? null : { key: n.key, loose: !!loose };
 				d.q = '';
-				d.learn = null;
 				editor.change({ op: 'none' });
 			}
 
-			/** Below the open row: what its rules catch, its documents, moving and taking out. */
+			/** Below the open row: its documents, moving and taking out. */
 			const after = (n, item) => {
 				if (!d.open || d.open.key !== n.key || !d.docs) {
 					return;
 				}
 				const box = el('div', 'fundus-bd-docs');
-				if (d.terms.length && !d.open.loose) {
-					box.appendChild(el('p', 'fundus-admin-hint fundus-bd-terms', t('What each rule catches among all your documents: {list}',
-						{ list: d.terms.slice(0, 12).map((x) => x.value + ' ' + x.n.toLocaleString()).join(' · ') })));
-				}
 				const qi = el('input', 'fundus-bd-q');
 				qi.type = 'search';
 				qi.placeholder = t('Search in these documents');
@@ -1756,7 +1712,7 @@
 				box.appendChild(bar);
 				const add = (name, parent) => {
 					const key = 'n' + (++newKey);
-					d.nodes.push({ key, parent, name, rules: { words: [], senders: [], folders: [], types: [], except: [] }, star: false, exists: false, on: true });
+					newNode(key, parent, name);
 					return key;
 				};
 				go.addEventListener('click', async () => {
@@ -1789,7 +1745,7 @@
 					picked.forEach((id) => d.moves.push({ id, from: n.key, to: target }));
 					const moved = picked.size;
 					d.pick = null;
-					await editor.change({ op: 'none', learn: target });
+					await editor.change({ op: 'none' });
 					dMsg.textContent = t('{n} moved to “{path}”', { n: moved, path: pathOf(target).join(' › ') });
 				});
 				out.addEventListener('click', async () => {
@@ -1799,35 +1755,6 @@
 					await editor.change({ op: 'none' });
 					dMsg.textContent = t('{n} taken out – in the inbox', { n: moved });
 				});
-				// what the documents moved somewhere have in common: as a rule of the draft?
-				if (d.learn) {
-					const L = d.learn;
-					const lb = el('div', 'fundus-bd-learn');
-					const q = L.kind === 'folders' ? t('From now on file everything from the folder {v} in “{path}”?', { v: L.value, path: L.path })
-						: L.kind === 'words' ? t('From now on file everything with “{v}” in “{path}”?', { v: L.value, path: L.path })
-							: t('From now on file everything from {v} in “{path}”?', { v: L.value, path: L.path });
-					const yes = el('button', 'primary', t('Yes'));
-					yes.type = 'button';
-					const no = el('button', '', t('No'));
-					no.type = 'button';
-					yes.addEventListener('click', () => {
-						const tn = byKey()[L.key];
-						if (tn) {
-							tn.rules[L.kind] = (tn.rules[L.kind] || []).concat([L.value]);
-							if ((L.types || []).length && !(tn.rules.types || []).length) {
-								tn.rules.types = L.types;
-							}
-						}
-						d.learn = null;
-						editor.change({ op: 'none' });
-					});
-					no.addEventListener('click', () => {
-						d.learn = null;
-						lb.remove();
-					});
-					lb.append(el('span', '', q), yes, no);
-					box.appendChild(lb);
-				}
 				item.appendChild(box);
 			};
 
@@ -1836,13 +1763,14 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
-				levelName, levelAdd, levelNames,
+				levelName, levelAdd, levelNames, suggest,
+				terms: (n) => call('POST', '', { op: 'terms', rules: n.rules }).then((r) => r.terms || []),
 				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),
 				doneText: '',
 				noConfirm: true,
 				countTitle: t('Show these documents'),
-				op: (what) => (what.op === 'none' ? evaluate(what.learn) : op(what)),
+				op: (what) => (what.op === 'none' ? evaluate() : op(what)),
 				show: (n) => showDocs2(n, false),
 				decorate,
 				after,
@@ -1858,13 +1786,7 @@
 			const no = el('button', '', t('Cancel'));
 			no.type = 'button';
 			no.addEventListener('click', async () => {
-				if (d.moves.length && !(await window.FundusAsk({
-					title: t('Discard the proposal?'),
-					text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
-					ok: t('Discard'),
-					cancel: t('Cancel'),
-					danger: true,
-				})).ok) {
+				if (d.moves.length && !(await discard()).ok) {
 					return;
 				}
 				closeProposal();
@@ -1881,22 +1803,8 @@
 						dMsg.textContent = e.message;
 						return;
 					}
-					const a = await window.FundusAsk({
-						title: t('Replace your filing with this proposal?'),
-						text: t('These are removed:'),
-						chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
-						after: t('Your files and the private area stay untouched. The copy holds binders, tabs and rules, not what you filed by hand.'),
-						check: { label: t('Save your present filing as a file first'), checked: true },
-						ok: t('Replace filing'),
-						cancel: t('Cancel'),
-						danger: true,
-					});
-					if (!a.ok) {
-						return;
-					}
-					const kept = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Replace filing')) : true;
-					if (!kept) {
-						dMsg.textContent = kept === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
+					if (!(await wipe(n, { title: t('Replace your filing with this proposal?'), ok: t('Replace filing'), say: dMsg,
+						after: t('Your files and the private area stay untouched. The copy holds binders, tabs and rules, not what you filed by hand.') }))) {
 						return;
 					}
 				}
@@ -1953,13 +1861,7 @@
 				start = state();
 			}, 0);
 			const again = async (body) => {
-				if (start !== '' && state() !== start && !(await window.FundusAsk({
-					title: t('Discard the proposal?'),
-					text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
-					ok: t('Discard'),
-					cancel: t('Cancel'),
-					danger: true,
-				})).ok) {
+				if (start !== '' && state() !== start && !(await discard()).ok) {
 					return false;
 				}
 				try {
@@ -2076,7 +1978,34 @@
 		 * The structure as a file (1.2.7.55, Jo): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form –
 		 * the administrator can take it as the template, and a template's file can become the user's structure.
 		 */
-		const fileUrl = () => url('/export');   // a plain download address (1.3.1.4)
+		const fileUrl = () => window.OC.generateUrl('/apps/fundus/api/binders/export');   // a plain download address (1.3.1.4)
+		const discard = () => window.FundusAsk({
+			title: t('Discard the proposal?'),
+			text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
+			ok: t('Discard'), cancel: t('Cancel'), danger: true,
+		});
+		/**
+		 * The question before the present filing goes (proposal, file, reset): what is removed, and a copy first. n: { binders, tabs, hand }; o: title, text before
+		 * the list, after, ok, say (where it says why nothing happened), failed. → true: go on
+		 */
+		const wipe = async (n, o) => {
+			const a = await window.FundusAsk({
+				title: o.title,
+				text: (o.text || '') + t('These are removed:'),
+				chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
+				after: o.after,
+				check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
+				ok: o.ok, cancel: t('Cancel'), danger: true,
+			});
+			if (!a.ok) {
+				return false;
+			}
+			const kept = a.checked ? await window.FundusCopyFirst(fileUrl(), t, o.ok) : true;
+			if (!kept) {
+				o.say.textContent = kept === null ? o.failed || t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
+			}
+			return !!kept;
+		};
 		const exportBtn = document.getElementById('fundus-bd-export');
 		if (exportBtn) {
 			exportBtn.addEventListener('click', async () => {
@@ -2118,22 +2047,8 @@
 					// asked without the numbers
 				}
 				const tops = j.nodes.filter((x) => !x.parent).length;
-				const a = await window.FundusAsk({
-					title: t('Replace your filing with “{name}”?', { name: f.name }),
-					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ' + t('These are removed:'),
-					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
-					after: t('Your files and the private area stay untouched.'),
-					check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
-					ok: t('Replace filing'),
-					cancel: t('Cancel'),
-					danger: true,
-				});
-				if (!a.ok) {
-					return;
-				}
-				const go = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Replace filing')) : true;
-				if (!go) {
-					msg.textContent = go === null ? t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
+				if (!(await wipe(n, { title: t('Replace your filing with “{name}”?', { name: f.name }), ok: t('Replace filing'), say: msg,
+					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ', after: t('Your files and the private area stay untouched.') }))) {
 					return;
 				}
 				busy(t('Your filing is being replaced …'));
@@ -2167,23 +2082,8 @@
 					msg.textContent = t('No filing binders yet – nothing to reset.');
 					return;
 				}
-				const a = await window.FundusAsk({
-					title: t('Reset your whole filing?'),
-					text: t('These are removed:'),
-					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
-					after: t('Your files and the private area stay untouched. Then the proposal opens.'),
-					// a copy first, as for the template (1.2.7.55 – one door)
-					check: { label: t('Save your present filing as a file first'), checked: true },
-					ok: t('Reset filing'),
-					cancel: t('Cancel'),
-					danger: true,
-				});
-				if (!a.ok) {
-					return;
-				}
-				const go = a.checked ? await window.FundusCopyFirst(fileUrl(), t, t('Reset filing')) : true;
-				if (!go) {
-					msg.textContent = go === null ? t('The copy could not be saved – nothing was reset.') : t('Nothing was replaced.');
+				if (!(await wipe(n, { title: t('Reset your whole filing?'), ok: t('Reset filing'), say: msg, after: t('Your files and the private area stay untouched. Then the proposal opens.'),
+					failed: t('The copy could not be saved – nothing was reset.') }))) {
 					return;
 				}
 				busy(t('Your filing is being reset …'));

@@ -9,7 +9,8 @@
  *                          the proposal as a draft (1.2.7.6): o.idPrefix, o.busyText / o.doneText, o.noConfirm,
  *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
- *                          on a Mac; o.terms(node) → Promise(list): what each rule catches, shown with the rules
+ *                          on a Mac; o.terms(node) → Promise(numbers): how many each line of the rules brings;
+ *                          o.suggest(text) → Promise(names): recipients and senders for the lines (01-lines.js)
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -313,7 +314,7 @@
 					cur().blur();   // a phone keeps the cursor in the field when a button is tapped: the word is saved first
 				}
 				const a = cur();
-				if (!a || !a.matches('input, select, textarea')) {
+				if (!a || !a.matches('input, select, textarea, .fundus-bd-addor, .fundus-bd-addand')) {
 					return () => {};
 				}
 				const home = (x) => (x.closest('[data-node]') || { dataset: {} }).dataset.node;
@@ -356,7 +357,6 @@
 			}
 			return n;
 		};
-		const split = (v) => String(v || '').split(/[;\n]+/).map((x) => x.trim()).filter(Boolean);
 		const starName = (s) => ({ plates: t('one per number plate'), senders: t('one per sender'), shops: t('one per shop'), suppliers: t('one per supplier'), clipfolders: t('one per clip folder'),
 			photofolders: t('one per photo folder'), photoyears: t('one per year (photos)'), photoyearfolders: t('one per year, photo folders below') })[s] || s;
 		let info = { nodes: [], types: [], max: 5 };
@@ -392,7 +392,8 @@
 		let moving = 0;           // the node whose "Move to …" list is open (1.2.7.7)
 		let dropped = null;       // dragged onto another: {id, target} – the question "into / merge"
 		let dragId = 0;
-		const termsOf = {};       // node id → what its rules catch (loaded when the rules open)
+		const termsOf = {};       // node id → how many documents each line of its rules brings (loaded when the rules open)
+		const linesKeep = {};     // node id → the lines as they stand and which input is open (01-lines.js, keep)
 		const infoOpen = new Set();   // the ⓘ explanations shown (1.2.7.65)
 		const moreOf = new Set();     // "More" unfolded (1.3.6.14)
 		const orderOf = {};           // node id → which level of its order stands open (js/ask 05-order.js, keep)
@@ -511,36 +512,31 @@
 			failed = '';
 		};
 
-		/** A folder more into the field (Nextcloud's picker, FundusFolder in js/ask.js). */
-		const pickFolder = async (inp, onPick) => {
-			if (await window.FundusFolder.add(t('Choose folder …'), inp, split, '; ')) {
-				onPick(inp.value);
+		/**
+		 * How many documents each line brings among all (1.2.7.7: the word that brings too much shows; at the line itself since 1.3.6.38). Asked once the rules
+		 * shown are kept: before, the server would answer for the old ones. And asked ONCE for the same rules (1.3.5.8, Jo: "Counting …" for five minutes): the
+		 * tree is drawn anew whenever a number comes in, and every drawing asked again while the first question was still being worked out; a question that
+		 * failed was asked for ever. Tested by tests/ui/binders_terms.js.
+		 * @returns for FundusRuleLines: place of the line → number, null still counting, false failed, '' none
+		 */
+		function lineCount(n, r) {
+			if (!o.terms || !window.FundusRuleLines.of(r).length) {
+				return () => '';
 			}
-		};
-		const field = (label, value, hint, onChange, wide, folders) => {
-			const w = el('label', 'fundus-dr-field' + (wide ? ' fundus-dr-wide' : '') + (folders ? ' fundus-dr-folders' : ''));
-			const i = el(wide ? 'textarea' : 'input');
-			if (!wide) {
-				i.type = 'text';
-			} else {
-				i.rows = Math.min(5, Math.ceil(String(value).length / 90) + 1);
+			const key = JSON.stringify([window.FundusRuleLines.of(r), r.types]);
+			let had = termsOf[n.id] && termsOf[n.id].key === key ? termsOf[n.id] : null;
+			if (!waiting && !had) {
+				const mine = had = termsOf[n.id] = { key };
+				const done = (what) => {
+					Object.assign(mine, what);
+					if (termsOf[n.id] === mine) {
+						redraw();
+					}
+				};
+				o.terms(n).then((list) => done({ list: list || [] })).catch(() => done({ failed: true }));
 			}
-			i.value = value;
-			i.placeholder = hint;
-			i.spellcheck = false;
-			i.autocapitalize = 'off';
-			i.addEventListener('change', () => onChange(i.value));
-			w.appendChild(el('span', '', label));
-			if (folders) {
-				const box = el('span', 'fundus-dr-pickbox');
-				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(i, onChange));
-				box.append(i, b);
-				w.appendChild(box);
-			} else {
-				w.appendChild(i);
-			}
-			return w;
-		};
+			return (i) => (had && had.failed ? false : !had || !had.list ? null : had.list[i] === undefined ? '' : had.list[i]);
+		}
 
 		function rulesOf(n) {
 			const r = n.rules || {};
@@ -605,96 +601,6 @@
 				c.appendChild(x);
 				return c;
 			};
-			/** A field to type more: Enter, ";" or leaving it takes it. */
-			const typeMore = (wrap, hint, empty, take) => {
-				const i = el('input', 'fundus-bd-chipin');
-				i.type = 'text';
-				i.spellcheck = false;
-				i.autocapitalize = 'off';
-				i.placeholder = empty ? hint : '';
-				i.setAttribute('aria-label', hint);
-				const go = () => {
-					const add = split(i.value);
-					i.value = '';
-					if (add.length) {
-						take(add);
-					}
-				};
-				i.addEventListener('keydown', (e) => {
-					if (e.key === 'Enter' || e.key === ';') {
-						e.preventDefault();
-						go();
-					}
-				});
-				i.addEventListener('change', go);
-				wrap.appendChild(i);
-				wrap.addEventListener('click', (e) => {
-					if (e.target === wrap) {
-						i.focus();
-					}
-				});
-			};
-			const more = (k, add) => {   // with what was added since this was drawn
-				const have = (r[k] || []).map((x) => x.toLowerCase());
-				return (r[k] || []).concat(add.filter((x, i) => !have.includes(x.toLowerCase()) && add.indexOf(x) === i));
-			};
-			const chips = (k, list, hint) => {
-				const wrap = el('div', 'fundus-bd-chipbox');
-				(list || []).forEach((v) => wrap.appendChild(chipOf('fundus-bd-chip-' + k, v, null, () => save({ [k]: (r[k] || []).filter((y) => y !== v) }))));
-				typeMore(wrap, hint, !(list || []).length, (add) => save({ [k]: more(k, add) }));
-				return wrap;
-			};
-			/*
-			 * "COMES IN" – ONE FIELD (1.3.6.14, Jo: "slim, intuitive, without searching the manual"). Words, senders and folders were three rows to be
-			 * told apart before typing anything. Now Fundus tells: "/" begins a folder, "@" or a web address is a sender, a name that sends letters
-			 * is a sender, everything else a word. What it took it for stands on the chip; a tap there turns a word into a sender and back.
-			 * They are kept in the rules as before (words, senders, folders). Test: ui/order_rules.js
-			 */
-			const KIND = { words: t('Word'), senders: t('Sender'), folders: t('Folder') };
-			const comesIn = () => {
-				const wrap = el('div', 'fundus-bd-chipbox');
-				['words', 'senders', 'folders'].forEach((k) => (r[k] || []).forEach((v) => {
-					let label = null;
-					if (k === 'folders') {
-						label = el('span', 'fundus-bd-kind', KIND[k]);
-					} else {
-						const to = k === 'words' ? 'senders' : 'words';
-						label = el('button', 'fundus-bd-kind', KIND[k]);
-						label.type = 'button';
-						label.title = to === 'senders' ? t('Take it as a sender') : t('Take it as a word');
-						label.setAttribute('aria-label', KIND[k] + ' – ' + label.title);
-						label.addEventListener('click', () => save({ [k]: r[k].filter((y) => y !== v), [to]: more(to, [v]) }));
-					}
-					wrap.appendChild(chipOf('fundus-bd-chip-' + k, v, label, () => save({ [k]: (r[k] || []).filter((y) => y !== v) })));
-				}));
-				const none = !['words', 'senders', 'folders'].some((k) => (r[k] || []).length);
-				typeMore(wrap, o.template ? t('e.g. invoice, Company, @domain.de, /House/Craftsmen – {own}: own addresses') : t('e.g. invoice, Company, @domain.de, /House/Craftsmen'), none, async (add) => {
-					const put = { words: [], senders: [], folders: [] };
-					const ask = [];
-					add.forEach((v) => {
-						if (v.startsWith('/')) {
-							put.folders.push(v);
-						} else if (v === '{own}' || v.includes('@') || /^[\w-]+(\.[\w-]+)+$/.test(v) && /\.[a-z]{2,}$/i.test(v)) {
-							put.senders.push(v);
-						} else {
-							put.words.push(v);
-							ask.push(v);
-						}
-					});
-					if (o.known && ask.length) {
-						const known = await o.known(ask).catch(() => []);
-						put.words = put.words.filter((v) => !known.includes(v));
-						put.senders.push(...known);
-					}
-					const patch = {};
-					Object.keys(put).filter((k) => put[k].length).forEach((k) => { patch[k] = more(k, put[k]); });
-					save(patch);
-				});
-				const fake = { value: (r.folders || []).join('; ') };
-				const b = window.FundusFolder.button(t('Choose folder …'), () => pickFolder(fake, (v) => save({ folders: split(v) })));
-				wrap.appendChild(b);
-				return wrap;
-			};
 			/** A choice of several: the chosen ones as chips on a button; the ticks in a list below it. */
 			const multi = (k, all, chosen, none, onSave) => {
 				const wrap = el('div', 'fundus-bd-multi');
@@ -738,7 +644,12 @@
 				}
 				return wrap;
 			};
-			row(t('Comes in'), comesIn(), info1('all', t('What has one of these comes here: a word in the name, the title or at the beginning, a sender or a folder. A tab only gets documents that also suit the binders above it. Without any entry a binder holds what its tabs hold and what you file by hand. Words can be joined with AND, OR and brackets.')), 'fundus-bd-in');
+			// "Comes in": its lines (01-lines.js), each with how many documents it brings
+			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
+			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, suggest: o.suggest, own: o.template, count: lineCount(n, r) }),
+				info1('all', t('One line is enough; within a line everything has to hold. A recipient is whom Fundus read on the document. A line with a recipient holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
+				+ ' ' + t('Beside a recipient a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
+				+ ' ' + t('Without any line a binder holds what its tabs hold and what you file by hand.')), 'fundus-bd-in');
 			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
 			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
 			const abox = el('div', 'fundus-bd-order');
@@ -816,6 +727,9 @@
 			if ((r.unlike || []).length) {
 				set.push(t('Moved away') + ' (' + r.unlike.length + ')');
 			}
+			if ((r.years || []).length) {
+				set.push(t('Years taken') + ': ' + r.years.join(', '));
+			}
 			if (r.media) {
 				set.push(r.media === 'images' ? t('Photos and videos') : t('Clips'));
 			}
@@ -882,9 +796,11 @@
 				sel.setAttribute('aria-label', t('Tabs from the user’s documents (✱)'));
 				row(t('✱ Tabs'), sel, info1('star', t('Tabs from the user’s documents (✱)')));
 			}
-			// the years photos were taken (1.2.7.30): where photos belong
-			if ((r.years || []).length || r.media === 'images') {
-				row(t('Years taken'), chips('years', r.years, t('e.g. 2023')));
+			// the years photos were taken are no longer entered here (1.3.6.38, Jo: never used); those set before go on working and can be taken away
+			if ((r.years || []).length) {
+				const wrap = el('div', 'fundus-bd-chipbox');
+				r.years.forEach((y) => wrap.appendChild(chipOf('', String(y), null, () => save({ years: r.years.filter((x) => x !== y) }))));
+				row(t('Years taken'), wrap, info1('years', t('Set in an earlier version: photos taken in these years come here. Take one away and it no longer counts.')));
 			}
 			// pictures (1.2.7.9) and clips (1.2.7.12): this binder takes them – no other one does; one or the other
 			const mrow = el('div', 'fundus-bd-media2');
@@ -906,7 +822,7 @@
 			box.append(mb, rest);
 			// a folder of these rules is private: it stands in the binder "Private" and nowhere else – without a word this one would just
 			// stay at 0 (1.3.5.11; a folder of Jo's did so for a day). Told only while the private area is unlocked.
-			(r.folders || []).forEach((f) => {
+			window.FundusRuleLines.of(r).flat().filter(([k]) => k === 'folder').forEach(([, f]) => {
 				const low = String(f).replace(/\/+$/, '');
 				if ((info.privateFolders || []).some((p) => low === p || low.startsWith(p + '/'))) {
 					const p = el('p', 'fundus-admin-hint fundus-dr-wide fundus-bd-terms fundus-bd-private', t('{folder} is private: it appears only in the filing binder “Private”.', { folder: f }));
@@ -914,44 +830,6 @@
 					box.appendChild(p);
 				}
 			});
-			// what each rule catches (1.2.7.7) – below, as the count of it all (1.2.7.65)
-			const countRow = el('div', 'fundus-bd-countrow');
-			// what each rule catches among all documents (1.2.7.7): the word that brings too much shows
-			if (o.terms && ['words', 'senders', 'folders'].some((k) => (r[k] || []).length)) {
-				const tp = el('p', 'fundus-admin-hint fundus-dr-wide fundus-bd-terms');
-				const key = n.id + ':' + JSON.stringify(r);
-				const had = termsOf[n.id] && termsOf[n.id].key === key ? termsOf[n.id] : null;
-				if (had && had.failed) {
-					tp.textContent = t('This could not be counted.');
-				} else if (had && had.list) {
-					tp.textContent = had.list.length ? t('What each rule catches among all your documents: {list}',
-						{ list: had.list.slice(0, 12).map((x) => x.value + ' ' + Number(x.n).toLocaleString()).join(' · ') }) : '';
-				} else {
-					// the same small spinner as "Loading …" (1.2.7.50)
-					const sp = el('span', 'icon-loading-small fundus-busy-spin');
-					sp.setAttribute('aria-hidden', 'true');
-					tp.classList.add('fundus-busy');
-					tp.append(sp, el('span', '', t('Counting …')));
-					// asked once the rules shown are kept: before, the server would answer for the old ones. And asked ONCE for the same
-					// rules (1.3.5.8, Jo: "Counting …" for five minutes): the tree is drawn anew whenever a number comes in, and every
-					// drawing asked again while the first question was still being worked out; a question that failed was asked for ever.
-					// Tested by tests/ui/binders_terms.js.
-					if (!waiting && !had) {
-						const mine = termsOf[n.id] = { key };
-						const done = (what) => {
-							Object.assign(mine, what);
-							if (termsOf[n.id] === mine) {
-								redraw();
-							}
-						};
-						o.terms(n).then((list) => done({ list: list || [] })).catch(() => done({ failed: true }));
-					}
-				}
-				countRow.appendChild(tp);
-			}
-			if (countRow.childNodes.length) {
-				box.appendChild(countRow);
-			}
 			return box;
 		}
 
@@ -1157,7 +1035,7 @@
 				}
 			});
 			const rules = n.rules || {};
-			const ruled = ['words', 'senders', 'folders', 'types', 'years'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
+			const ruled = ['words', 'senders', 'folders', 'lines', 'types', 'years'].some((k) => (rules[k] || []).length) || rules.media === 'images' || rules.media === 'clips';
 			fold.hidden = !!n.fixed || !!n.auto;
 			head.append(twist, name);
 			if (n.auto) {

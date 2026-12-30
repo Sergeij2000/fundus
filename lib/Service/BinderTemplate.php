@@ -470,6 +470,17 @@ final class BinderTemplate {
 		return $may[0] ?? '';
 	}
 
+	/** The photo ✱ of 1.2.7.30 are automatic tabs since 1.2.7.46: they grow with the photos. */
+	private static function photoLevels(array $n): array {
+		$auto = ['photofolders' => ['folder'], 'photoyears' => ['year'], 'photoyearfolders' => ['year', 'folder']][$n['star'] ?? ''] ?? null;
+		if ($auto !== null) {
+			$n['star'] = '';
+			$n['rules'] = is_array($n['rules'] ?? null) ? $n['rules'] : [];
+			$n['rules']['auto'] = ($n['rules']['auto'] ?? []) ?: $auto;
+		}
+		return $n;
+	}
+
 	/**
 	 * The template of this kind (none named: the one chosen beforehand): base, nodes, custom – changed by the admin.
 	 * @param ?callable(string):string $tr the reader's language; none: the built-in set in that of the request, a changed one as kept
@@ -495,11 +506,7 @@ final class BinderTemplate {
 		}
 		// a template kept before 1.2.7.46: its photo ✱ read as automatic tabs
 		foreach ($v['nodes'] as &$n) {
-			$photoAuto = ['photofolders' => ['folder'], 'photoyears' => ['year'], 'photoyearfolders' => ['year', 'folder']][$n['star'] ?? ''] ?? null;
-			if ($photoAuto !== null) {
-				$n['star'] = '';
-				$n['rules'] = (is_array($n['rules'] ?? null) ? $n['rules'] : []) + ['auto' => $photoAuto];
-			}
+			$n = self::photoLevels($n);
 		}
 		unset($n);
 		$lang = $tr !== null ? self::langOf($tr) : '';
@@ -623,16 +630,12 @@ final class BinderTemplate {
 				continue;
 			}
 			$keys[$key] = true;
+			$n = self::photoLevels($n);
 			$star = in_array($n['star'] ?? '', self::STARS, true) ? (string)$n['star'] : '';
 			$raw = is_array($n['rules'] ?? null) ? $n['rules'] : [];
-			// the photo ✱ of 1.2.7.30 are automatic tabs now (1.2.7.46): they grow with the photos
-			$photoAuto = ['photofolders' => ['folder'], 'photoyears' => ['year'], 'photoyearfolders' => ['year', 'folder']][$star] ?? null;
-			if ($photoAuto !== null) {
-				$star = '';
-				$raw['auto'] = ($raw['auto'] ?? []) ?: $photoAuto;
-			}
 			unset($raw['like'], $raw['unlike']);   // lessons hold what stands on somebody's papers: never in a template (1.3.6.7)
 			$r = BinderService::cleanRules($raw);
+			$r = BinderService::withoutPersons($r);
 			$r['auto'] = BinderService::templateLevels($r['auto']);   // no placeholders of one's own (1.3.6.14)
 			unset($r['like'], $r['unlike']);
 			$r['except'] = array_values(array_filter(array_map('strval', is_array($n['rules']['except'] ?? null) ? $n['rules']['except'] : [])));
@@ -991,17 +994,10 @@ final class BinderTemplate {
 		}
 		$b = $nodes[$byKey[$to]];
 		$a = BinderWords::forReader([$a], '', $b['wl'] ?? 'de')[0];   // one list has one language
-		$ra = $a['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
-		$rb = $b['rules'] + ['words' => [], 'senders' => [], 'folders' => [], 'types' => [], 'except' => []];
-		$empty = fn ($r) => $r['words'] === [] && $r['senders'] === [] && $r['folders'] === [] && $r['types'] === [] && ($r['media'] ?? '') === '';
-		$r = $empty($rb) ? $ra : ($empty($ra) ? $rb : $rb);
-		if (!$empty($ra) && !$empty($rb)) {
-			foreach (['words', 'senders', 'folders'] as $k) {
-				$r[$k] = array_values(array_unique(array_merge($rb[$k], $ra[$k])));
-			}
-			$r['types'] = $ra['types'] !== [] && $rb['types'] !== [] ? array_values(array_unique(array_merge($rb['types'], $ra['types']))) : [];
-			$r['media'] = ($ra['media'] ?? '') !== '' ? $ra['media'] : ($rb['media'] ?? '');
-		}
+		$none = BinderService::cleanRules([]);
+		$ra = $a['rules'] + $none;
+		$rb = $b['rules'] + $none;
+		$r = BinderService::mergedRules($rb, $ra);
 		$r['except'] = array_values(array_diff(array_unique(array_merge($rb['except'], $ra['except'])), [$key, $to]));
 		$nodes[$byKey[$to]]['rules'] = $r;
 		if ($b['star'] === '' && $a['star'] !== '') {

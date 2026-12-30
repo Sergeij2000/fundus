@@ -329,10 +329,8 @@
 		bMode.append(lab(bMove, tr('Into the new place')), lab(bAdd, tr('In addition')));
 		const bGoRow = el('div', 'fx-pd-bgo');
 		bGoRow.append(bMode, bGo);
-		const bLearn = el('div', 'fx-pd-same');
-		bLearn.hidden = true;
 		if (bPick) {
-			bPickBox.append(bPick.node, bGoRow, bLearn);
+			bPickBox.append(bPick.node, bGoRow);
 			fields.appendChild(bPickBox);
 		}
 		// the private area (1.2.7.86, Jo: single files besides the private folders): only once a PIN is set
@@ -434,7 +432,6 @@
 		async function loadPlaces(h, quiet) {
 			st.binders = null;
 			st.moveFrom = 0;
-			bLearn.hidden = true;
 			if (bPick) {
 				bPick.clear();
 			}
@@ -455,7 +452,7 @@
 				bPickBox.hidden = true;
 			}
 		}
-		/** After filing: the places anew, the card follows, the learned rule asked. */
+		/** After filing: the places anew, the card follows. */
 		function placed(h, b) {
 			st.binders = b;
 			st.moveFrom = 0;
@@ -464,14 +461,10 @@
 			drawPlaces();
 			setStatus('✓ ' + tr('Saved'));
 			touched();
-			if (b.learn && window.FundusLearn) {
-				window.FundusLearn({ tr, request: o.request, learn: b.learn, box: bLearn, yesClass: o.yesClass });
-			}
 		}
 		async function fileIt(v) {
 			const h = st.h;
 			setStatus(tr('Saving …'));
-			bLearn.hidden = true;
 			try {
 				const b = await o.request('POST', '/api/binders/file', { ids: [h.fileId], binder: v.binder, binderName: v.binderName, tab: v.tab,
 					move: bMove.checked && !st.moveFrom, from: st.moveFrom || 0 });
@@ -512,7 +505,7 @@
 		}
 		/*
 		 * What stands where on the sheet (1.3.6.36, PaperRoles): recipient and account, read only, and below each field the place it is from. The
-		 * filing does not use it yet, so the sender's own field stays as it is and the one from the sheet is told below it when it is another.
+		 * filing goes by it (1.3.6.38); a sender set by hand stays, and the one from the sheet is told below it when it is another.
 		 */
 		const paperBox = {};
 		const paperSaid = {};

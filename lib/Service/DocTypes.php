@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '14';   // 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '15';   // 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -101,10 +101,11 @@ class DocTypes {
 			$head = mb_substr($text, 0, min($mark, 1200), 'UTF-8') . "\n" . mb_substr($text, $mark, 3000, 'UTF-8');
 		}
 		$type = self::typeFrom($top, $head, $text, $isMail, $rules);
-		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head, $text), 0, 80, 'UTF-8');
+		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head, $text, $d['roles'] ?? null), 0, 80, 'UTF-8');
 		// a statement is from the bank whose account it is about, not from a firm named in one of its bookings (1.3.6.28, Jo)
 		// (a credit card's bill is no statement of the account it is taken from: that bank did not send it, 1.3.6.29)
-		if (!$isMail && $type === 'statement' && Slots::isStatement($head) && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
+		// (read by its place, PaperRoles has said the bank already)
+		if (!$isMail && empty($d['roles']['placed']) && $type === 'statement' && Slots::isStatement($head) && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
 			$sender = $bank;
 		}
 		// the subject (1.2.6.45): only where the document has no title of its own that says something
@@ -440,14 +441,35 @@ class DocTypes {
 		return '';
 	}
 
-	/** The sender of a document: a person who signed it (Names::sender()), else a company with its legal form in the head, matched with a domain if there is one. */
-	private static function docSender(string $head, string $text): string {
+	/**
+	 * The sender of a document. Read by the place on the sheet it is what PaperRoles says, open when that is open (1.3.6.38, Jo: guessing in spite of a
+	 * letterhead is useless). Without places: a person who signed it (Names::sender()), else a company with its legal form in the head, matched with a
+	 * domain if there is one. @param ?array $roles PaperRoles::ofDoc()
+	 */
+	private static function docSender(string $head, string $text, ?array $roles = null): string {
+		if (!empty($roles['placed'])) {
+			return self::paperSender($roles);
+		}
 		$company = self::company($head);
 		$person = Names::sender($text, $company !== '');
 		return $person !== '' ? Names::listed($person, true) : $company;
 	}
 
-	private static function company(string $head): string {
+	/** The sender PaperRoles found, as senders are written: a company short ("Sample Heating GmbH & Co. KG" → "Sample Heating"), so that rules made before go on finding it. */
+	public static function paperSender(array $roles): string {
+		$n = (string)$roles['from'];
+		if ($n === '' || $roles['fromFrom'] === 'bank') {
+			return $n;
+		}
+		if (Names::person($n) !== '') {
+			return Names::listed($n);
+		}
+		$firm = !preg_match(Slots::DOCTOR, $n) && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n);
+		return $firm ? (self::shortName($n) ?: $n) : $n;   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
+	}
+
+	/** A company by its legal form or a web address in this text. Its text is chosen by the caller: the head of a document, or letterhead and foot (PaperRoles). */
+	public static function company(string $head): string {
 		$forms = DocWords::any(DocWords::FORMS);
 		$names = [];
 		if (preg_match_all('/((?:[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*\s+){0,4}[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*)\s+(?:' . $forms . ')(?![\p{L}])/u', $head, $mm)) {

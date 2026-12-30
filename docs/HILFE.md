@@ -167,12 +167,29 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
 
-- **Hinein kommt:** Schreibe ein Wort, einen Absender oder einen Ordner hinein, Fundus erkennt selbst, was es ist. Steht am Eintrag das Falsche, tippe darauf: Aus **Wort** wird **Absender** und umgekehrt.
-- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order). Den **Empfänger** liest Fundus selbst aus der Anschrift. Personen stehen in der Ablage als „Muster, Max“, auch als **Absender**: So liegen alle Vornamen eines Nachnamens beieinander. „Max Muster“ und „Muster, Max“ sind dieselbe Person. Steht ein Name oft nur im Text, trage ihn bei der Stufe **Empfänger** ein, dann zählt er auch dort. Eingetragene Namen gehen vor: Ein Befund über Erika kommt zu Erika, auch wenn er an eine Ärztin adressiert ist. Eine eigene Stufe ohne Namen hat keine Wirkung, Fundus weist in den Regeln darauf hin.
+- **Hinein kommt:** die Zeilen, nach denen Dokumente hierher kommen, siehe [unten](#fh-rule-lines).
+- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order). Den **Empfänger** liest Fundus selbst aus der Anschrift. Personen stehen in der Ablage als „Muster, Max“, auch als **Absender**: So liegen alle Vornamen eines Nachnamens beieinander. „Max Muster“ und „Muster, Max“ sind dieselbe Person. Namen, die nur im Text vorkommen, zählen nicht als Empfänger. Was du bei der Stufe **Empfänger** einträgst, findet Fundus zusätzlich im Dateinamen oder Titel und als Patient: Ein Befund über Erika kommt zu Erika, auch wenn er an eine Praxis adressiert ist. Register mit Kontonummern nennen den Inhaber, wenn er nicht der Empfänger der Auszüge ist. Eine eigene Stufe ohne Namen hat keine Wirkung, Fundus weist in den Regeln darauf hin.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-binder-rules-dark.webp"><img src="../img/help/de-binder-rules-light.webp" alt="Die Regeln eines Ablageordners" width="70%"></picture>
 
 Selten Gebrauchtes steht hinter **Mehr**, zum Beispiel der Haken **Fotos und Videos** für einen Ordner mit deinen Aufnahmen.
+
+<a id="fh-rule-lines"></a>
+
+### Regeln mit „und“ und „oder“
+
+Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. Innerhalb einer Zeile muss **alles** zutreffen.
+
+1. **+ Regel …** oder **+ oder …** beginnt eine neue Zeile. Tippe einen Namen oder ein Wort und wähle darunter, was gemeint ist: Empfänger, Absender oder Wort im Text.
+2. **+ und …** in einer Zeile fügt eine weitere Bedingung hinzu.
+3. Das × nimmt einen Eintrag weg, beim letzten verschwindet die Zeile. Rechts steht, wie viele Dokumente die Zeile findet.
+
+Ein Beispiel für das Register „Gartenstraße“: *Empfänger Muster, Erika* und *Wort Gartenstraße*, oder *Empfänger Nordlicht GmbH*. So liegen dort Erikas Briefe, in denen die Straße vorkommt, und dazu alle Briefe an die Firma.
+
+- **Empfänger** ist, wen Fundus auf dem Dokument als Empfänger gelesen hat. Eine Zeile mit Empfänger gilt unabhängig davon, was die Ordner darüber verlangen.
+- **Ein Wort neben einem Empfänger** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Ohne Empfänger muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier.
+- **Ein Ordner** beginnt mit „/“, oder du wählst ihn mit dem Ordnerknopf im Eingabefeld.
+- **Ein Minus** vor einem Wort heißt „ohne“, zum Beispiel „-Mahnung“ in **+ und …**.
 
 > **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
 
@@ -574,7 +591,7 @@ Welche Dokumente mitgehen, findet Fundus selbst. Liegt es daneben, tippe nach de
 
 `"Musterbank" UND "Anna Beispiel" UND ("Kontoauszug" ODER "Depotauszug")`
 
-Legst du ein Ergebnis davon ab, kommen Kontoauszüge und Depotauszüge an denselben Platz, auch künftige. Denselben Text kannst du in den persönlichen Einstellungen beim Ablageordner unter **Regeln** bei **Hinein kommt** eintragen. Ein Minus davor heißt „ohne“.
+Legst du ein Ergebnis davon ab, kommen Kontoauszüge und Depotauszüge an denselben Platz, auch künftige. Denselben Text kannst du in den persönlichen Einstellungen beim Ablageordner unter **Regeln** bei **Hinein kommt** [eintragen](#fh-rule-lines). Ein Minus davor heißt „ohne“.
 
 > Fundus vergleicht den Text eines Dokuments, etwa die ersten zwei Seiten. Ein Scan braucht deshalb die [Texterkennung](#fh-ocr). Fotos und Videos werden einzeln abgelegt.
 
@@ -606,7 +623,7 @@ Die Dokumente liegen danach immer im Eingang, egal wo sie vorher waren. Steht ei
 3. Bei **Ablageordner** einen Namen wählen oder einen neuen eintippen.
 4. Auf **Einordnen** tippen.
 
-Hast du einige ähnliche Dokumente von Hand eingeordnet, schlägt Fundus dir eine Regel vor. Sagst du Ja, kommen künftige Dokumente von selbst dorthin.
+Sollen ähnliche Dokumente von selbst folgen, nimm [Ablegen](#fh-place) oder schreibe eine [Regel](#fh-rule-lines).
 
 ### Einen ganzen Ordner einordnen
 
@@ -626,7 +643,7 @@ Der Knopf mit dem Etikett <img src="icons/tag.svg" alt="tag" width="18" align="c
 
 - **Tags** sind eigene Stichwörter. Die Suche findet sie und stellt solche Treffer nach vorn.
 - **Art** und **Absender** erkennt Fundus an der ersten Seite. Trägst du Absender oder Betreff selbst ein, findet die Suche auch diese Wörter.
-- **Empfänger** steht bei PDFs dabei, mit der Stelle, von der er stammt: Adressfeld, Kontoinhaber oder Patient. Findet Fundus kein Adressfeld, steht dort „offen“. Auch unter dem Absender steht die Stelle. Bei Kontoauszügen und Kreditkartenabrechnungen kommt das **Konto** mit seinem Inhaber dazu. Die Ablage richtet sich noch nicht danach.
+- **Empfänger** steht bei PDFs dabei, mit der Stelle, von der er stammt: Adressfeld, Kontoinhaber oder Patient. Findet Fundus kein Adressfeld, steht dort „offen“. Auch unter dem Absender steht die Stelle. Bei Kontoauszügen und Kreditkartenabrechnungen kommt das **Konto** mit seinem Inhaber dazu. Danach sortiert Fundus auch die Ablage.
 - **Ablage** zeigt, wo das Dokument einsortiert ist. ⇄ ordnet es um, × nimmt es heraus.
 - **Am neuen Ablageort** verschiebt innerhalb der Ablage, **Zusätzlich** legt es an beiden Stellen ab.
 

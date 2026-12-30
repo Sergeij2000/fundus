@@ -21,8 +21,8 @@ final class Slots {
 	/** Levels whose value is read from the paper's text or class – all but year, month, folder and the bare sender. */
 	public const PLAIN = ['year', 'month', 'folder'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32 */
-	public const RULE = 2;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38 */
+	public const RULE = 3;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -107,18 +107,20 @@ final class Slots {
 
 	/**
 	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
-	 * A tapped name counts first in the sender, then in the title (the reader's own words), then the one that stands first in the text: a letter
-	 * names its recipient before anybody else. A person: person().
+	 * A tapped name counts first in the sender, then in the title (the reader's own words). Doctor, bank and sender are who sent the paper: what is known of
+	 * its sender goes before any name somewhere in the text (1.3.6.38). A person: person(); an account: PaperRoles, where the paper was read by its places.
 	 * @param array $slot id, how, label, vals: list of [name, words…] with 'c' => their core()
-	 * @param array{0:string,1:string,2:string,3:string,4:string,5:string} $doc title and name (plain), text (plain), raw text, sender, document type's name, sender (plain)
+	 * @param array{0:string,1:string,2:string,3:string,4:string,5:string,6?:?array} $doc title and name (plain), text (plain), raw text, sender, document type's name, sender (plain), PaperRoles
 	 */
 	public static function valueOf(array $slot, array $doc): ?array {
 		[$top, $text, $raw, $sender, $type, $from] = $doc;
+		$paper = $doc[6] ?? null;
 		if ($slot['id'] === 'person') {
 			$v = self::person($slot, $doc);
 			return $v === null ? null : [$v[0], $v[1]];
 		}
-		$look = array_map(fn ($w) => [$w, false], [$from, $top, $text]);
+		$who = in_array($slot['id'], ['doctor', 'bank', 'sender'], true);
+		$look = array_map(fn ($w) => [$w, false], $who ? [$from, $top] : [$from, $top, $text]);
 		if (self::own($slot['id']) || $slot['id'] === 'kind') {
 			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
 		}
@@ -127,7 +129,7 @@ final class Slots {
 				return $v;
 			}
 		}
-		$v = match ($slot['how']) {
+		$v = $slot['how'] === 'account' && !empty($paper['statement']) ? (string)$paper['account'] : match ($slot['how']) {
 			'label' => self::behind($raw, (string)$slot['label']),
 			'plate' => preg_match('/(?<![\p{L}\d\-])' . self::PLATE . '(?![\p{L}\d\-])/u', $raw, $m) ? $m[0] : '',
 			'account' => self::account($raw),
@@ -138,7 +140,7 @@ final class Slots {
 			default => '',
 		};
 		if ($v === '') {
-			return null;
+			return $who ? self::known($slot, $text, false) : null;
 		}
 		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
 		if ($slot['how'] === 'account') {
@@ -149,21 +151,29 @@ final class Slots {
 	}
 
 	/**
-	 * Whom a paper is for, and where that is from: address, title, text (1.3.6.28, 1.3.6.31, Jo). Names entered go first: one in the address, also as
-	 * "c/o", then one in the title or the text – a finding about Erika is hers, though it is addressed to a doctor nobody has entered. On a bank
-	 * statement the text is what it says of itself: the names in its bookings are other people's. Only then the name in the address, which needs no
-	 * entry. @return ?array{0:string,1:string,2:string} key, name, where from
+	 * Whom a paper is for, and where that is from (1.3.6.38, Jo: "the recipient stands on top in the address field"): the patient of a letter to a practice, when
+	 * known; the address field, or the holder printed – PaperRoles has read them. Only without one a name entered that stands in the title, the reader's own
+	 * words. A name in the text never makes a recipient. A name entered that is the same person gives its spelling.
+	 * @return ?array{0:string,1:string,2:string} key, name, where from: patient, address, holder, mail, title
 	 */
 	public static function person(array $slot, array $doc): ?array {
-		[$top, $text, $raw, $sender] = $doc;
-		[$to, $block] = Names::recipient($raw, $sender);
-		$own = self::ownPart($raw);
-		foreach (['address' => self::plainText(Alike::norm($block)), 'title' => $top, 'text' => $own === $raw ? $text : self::plainText(Alike::norm($own))] as $from => $where) {
-			if (($v = self::known($slot, $where, false)) !== null) {
-				return [$v[0], $v[1], $from];
-			}
+		$paper = $doc[6] ?? null;
+		$to = (string)($paper['to'] ?? '');
+		$p = PaperRoles::patient((string)($paper['near'] ?? ''), array_column($slot['vals'], 'n'));
+		if ($p !== '') {
+			return [self::nameKey($p), $p, 'patient'];
 		}
-		return $to === '' ? null : [self::forms('person', $to)[0], Names::listed($to, true), 'address'];
+		if ($to !== '') {
+			$forms = Names::forms($to);
+			foreach ($slot['vals'] as $v) {
+				if (array_intersect($forms, $v['c']) !== []) {
+					return [self::nameKey($v['n']), $v['n'], (string)$paper['toFrom']];
+				}
+			}
+			return [$forms[0], Names::listed($to, !empty($paper['said'])), (string)$paper['toFrom']];
+		}
+		$v = self::known($slot, $doc[0], false);
+		return $v === null ? null : [$v[0], $v[1], 'title'];
 	}
 
 	/**
@@ -172,6 +182,9 @@ final class Slots {
 	 */
 	public static function accountName(string $key): string {
 		$k = mb_strtoupper($key, 'UTF-8');
+		if (preg_match('/^X(\d{4})$/', $k, $m)) {
+			return '…' . $m[1];   // a credit card, printed masked
+		}
 		return preg_match('/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/', $k) ? implode(' ', str_split($k, 4)) : $k;
 	}
 
@@ -434,6 +447,9 @@ final class Slots {
 
 	/** What an account is known by, however it is written: the account number, for an IBAN the one in it (Banks::iban()), without leading zeros. */
 	public static function accountKey(string $v): string {
+		if (preg_match('/^…(\d{4})$/u', $v, $m)) {
+			return 'x' . $m[1];   // a card (PaperRoles::card()): its last four digits are no account number
+		}
 		$k = self::numberKey($v);
 		$m = preg_match('/^[a-z]{2}\d{2}/', $k) ? Banks::iban(strtoupper(substr($k, 0, 2))) : null;
 		$n = $m !== null && $m[4] > 0 && strlen($k) === 4 + strlen($m[0]) ? ltrim(substr($k, 4 + $m[3], $m[4]), '0') : $k;
