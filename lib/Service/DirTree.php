@@ -31,6 +31,9 @@ use OCP\IDBConnection;
  * Tests: tests/server/dir_tree.php, tests/server/binders_branch.php (the same filing as the old way, for every change).
  */
 class DirTree {
+	/** Raised when the date a paper bears is read better (Slots::dated()): all are looked at once more. 1: 1.3.6.16; 2: a statement's period, 1.3.6.28 */
+	public const DATED = '2';
+
 	/** What an entry is, as far as the filing asks: a document or mail, a photo or video, a clip, nothing a rule takes. */
 	public const DOC = 0;
 	public const PICTURE = 1;
@@ -267,7 +270,7 @@ class DirTree {
 	 * come out of a name). Only rows that differ are written. By file id, so it can stop at any time. @return ?int looked at; null: done
 	 */
 	public function redate(float $deadline): ?int {
-		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === '1') {
+		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === self::DATED) {
 			return null;
 		}
 		$last = (int)$this->config->getAppValue('fundus', 'places_dated_last', '0');
@@ -280,7 +283,7 @@ class DirTree {
 			$docs = $r->fetchAll();
 			$r->closeCursor();
 			if ($docs === []) {
-				$this->config->setAppValue('fundus', 'places_dated', '1');
+				$this->config->setAppValue('fundus', 'places_dated', self::DATED);
 				$this->config->deleteAppValue('fundus', 'places_dated_last');
 				return $n > 0 ? $n : null;
 			}

@@ -179,6 +179,8 @@
 			list.appendChild(inp);
 			w.appendChild(list);
 			if (l.k === 'person' && o.persons) {
+				// 1.3.6.28 (Jo: "assigning the names by itself should be easy"): nothing has to be entered
+				w.appendChild(el('div', 'fx-ord-what', tr('Fundus reads the recipient from the address by itself. Names entered here also count where they stand elsewhere in the document.')));
 				const more = el('div', 'fx-ord-found');
 				more.setAttribute('aria-live', 'polite');
 				w.appendChild(more);
@@ -187,12 +189,9 @@
 					const left = found.filter((x) => !have.includes(x.n.toLowerCase()));
 					more.textContent = '';
 					if (!left.length) {
-						if (!l.names.length) {
-							more.appendChild(el('div', 'fx-ord-what', tr('No names found in the addresses of these documents – please type them.')));
-						}
 						return;
 					}
-					more.appendChild(el('div', 'fx-ord-what', tr('Found in the addresses – tap whoever gets a tab')));
+					more.appendChild(el('div', 'fx-ord-what', tr('Frequent names – tap one to find it outside the address, too')));
 					const row = el('div', 'fx-ord-wordlist');
 					left.forEach((x) => {
 						const b = btn('fx-ord-act fx-ord-pick', '', () => {
@@ -326,7 +325,7 @@
 		}
 		box.append(line);
 		// levels only names make, and there are none: said, else one looks for tabs that never come
-		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && !l.names.length && (l.k === 'person' || String(l.k).startsWith('p:'))) : [];
+		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && !l.names.length && String(l.k).startsWith('p:')) : [];
 		empty.forEach(([l, i]) => {
 			const p = el('div', 'fx-ord-empty', tr('“{name}” has no names yet and does nothing.', { name: l.name }) + ' ');
 			const add = btn('fx-ord-act', tr('Add names …'), () => {

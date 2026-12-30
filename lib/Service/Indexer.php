@@ -1686,7 +1686,7 @@ class Indexer {
 		}
 		try {
 			$n = $this->store->tree()->redate($deadline);
-			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === '1') {
+			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === DirTree::DATED) {
 				$this->store->filingChanged();
 			}
 			return $n;
@@ -1697,7 +1697,7 @@ class Indexer {
 		}
 	}
 
-	private const PDF_SOUND = '2';   // 1.3.6.21: 1; 1.3.6.22: 2
+	private const PDF_SOUND = '3';   // 1.3.6.21: 1; 1.3.6.22: 2; 1.3.6.28: 3 (TextSound::joined())
 
 	/**
 	 * Once after an update that reads PDFs better: those whose text is nonsense or has its words sticking together are read again (TextSound).

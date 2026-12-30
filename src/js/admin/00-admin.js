@@ -379,7 +379,13 @@
 		const zipBtn = document.getElementById('fundus-ocr-zip');
 		if (zipBtn) {
 			zipBtn.addEventListener('click', () => {
-				window.location.href = window.OC.generateUrl('/apps/fundus/api/admin/ocr/failed.zip');
+				// by the one door for files (1.3.6.28, Jo: opened inside the app the page went white and nothing was saved – it had left itself)
+				const d = new Date();
+				const two = (n) => String(n).padStart(2, '0');
+				window.FundusSaveUrl(new URL(window.OC.generateUrl('/apps/fundus/api/admin/ocr/failed.zip'), location.href).href,
+					'fundus-ocr-failed-' + [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate()), two(d.getHours()), two(d.getMinutes())].join('-') + '.zip');
+				zipBtn.disabled = true;   // put together on the server first: a few seconds
+				setTimeout(() => { zipBtn.disabled = false; }, 5000);
 			});
 		}
 				const retry = document.getElementById('fundus-ocr-retry');

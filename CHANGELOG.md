@@ -3,6 +3,17 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.28 — 2026-12-30
+**New**
+- The level "Recipient" fills by itself: Fundus reads the name from the address. "Max Example" and "Example, Max" are the same person. Names entered in the rules also count where they stand elsewhere in the document.
+
+**Fixed**
+- Bank statements could stand under the bank and account of somebody they paid to. An IBAN from a booking is never the account of the statement now. If its own cannot be read, it has no account rather than a wrong one.
+- PDFs in whose stored text the cells of a table stick together are read again once.
+- The sender of a bank statement is the bank, not a firm named in a booking.
+- A statement without a date in its file name goes by the end of its period.
+- "Download the failed ones (zip)" inside the app left a white page. The page stays now and the file is saved.
+
 ## 1.3.6.27 — 2026-12-30
 **Fixed**
 - Reading damaged PDFs from their pages took the slow way with one core on servers where Ghostscript may only work in the temporary folder. It takes the quick way there now.

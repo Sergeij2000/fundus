@@ -45,6 +45,32 @@ final class Slots {
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
 
+	/**
+	 * The ways a name of a level may stand on a paper, as core() writes them, the usual one first. A person (1.3.6.28, Jo): "Max Muster" and
+	 * "Muster, Max" are one – the family name first, whether there are one, two or three given names. @return list<string>
+	 */
+	public static function forms(string $k, string $w): array {
+		if ($k !== 'person') {
+			return [self::core($w)];
+		}
+		$out = [];
+		if (preg_match('/^\s*([\p{L}\'’\- ]+?)\s*,\s*([\p{L}\'’\-. ]+?)\s*$/u', $w, $m)) {
+			$out[] = self::core($m[2] . ' ' . $m[1]);
+		}
+		$out[] = $c = self::core($w);
+		$t = explode(' ', $out[0]);
+		if (count($t) > 1) {
+			$last = array_pop($t);
+			$out[] = $last . ' ' . implode(' ', $t);
+		}
+		return array_values(array_unique($out));
+	}
+
+	/** All forms of several names. @param array $words @return list<string> */
+	public static function allForms(string $k, array $words): array {
+		return array_merge([], ...array_map(fn ($w) => self::forms($k, (string)$w), array_values($words)));
+	}
+
 	/** A text (made by Alike::norm()) as core() writes names. */
 	public static function plainText(string $norm): string {
 		return preg_replace('/ (?:' . self::ROUND . ')(?= )/u', '', $norm) ?? $norm;
@@ -69,6 +95,20 @@ final class Slots {
 		return preg_match('/ (?:\p{L}{4,})?' . preg_quote($w, '/') . '/u', $norm, $m, PREG_OFFSET_CAPTURE) === 1 ? $m[0][1] : null;
 	}
 
+	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */
+	private static function known(array $slot, string $where, bool $part): ?array {
+		$best = null;
+		foreach ($slot['vals'] as $v) {
+			foreach ($v['c'] as $c) {
+				$p = $part ? self::partOf($where, $c) : self::pos($where, $c);
+				if ($p !== null && ($best === null || $p < $best[0] || ($p === $best[0] && strlen($c) > $best[1]))) {
+					$best = [$p, strlen($c), $v['n']];
+				}
+			}
+		}
+		return $best === null ? null : [trim(Alike::norm($best[2])), $best[2]];
+	}
+
 	/**
 	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
 	 * A tapped name counts first in the sender, then in the title (the reader's own words), then the one that stands first in the text: a letter
@@ -78,22 +118,23 @@ final class Slots {
 	 */
 	public static function valueOf(array $slot, array $doc): ?array {
 		[$top, $text, $raw, $sender, $type, $from] = $doc;
-		$look = array_map(fn ($w) => [$w, false], $slot['id'] === 'person' ? [$top, $text] : [$from, $top, $text]);
+		$person = $slot['id'] === 'person';
+		// A letter names its recipient in the address (1.3.6.28, Jo): a name known there counts before one anywhere else on the paper – also as
+		// "c/o" –, and one nobody has told yet is taken from there by itself.
+		[$to, $block] = $person ? self::recipient($raw, $sender) : ['', ''];
+		if ($person && ($to !== '' || $block !== '')) {
+			$v = self::known($slot, self::plainText(Alike::norm($block)), false);
+			if ($v !== null || $to !== '') {
+				return $v ?? [self::forms('person', $to)[0], $to];
+			}
+		}
+		$look = array_map(fn ($w) => [$w, false], $person ? [$top, $text] : [$from, $top, $text]);
 		if (self::own($slot['id']) || $slot['id'] === 'kind') {
 			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
 		}
 		foreach ($look as [$where, $part]) {
-			$best = null;
-			foreach ($slot['vals'] as $v) {
-				foreach ($v['c'] as $c) {
-					$p = $part ? self::partOf($where, $c) : self::pos($where, $c);
-					if ($p !== null && ($best === null || $p < $best[0] || ($p === $best[0] && strlen($c) > $best[1]))) {
-						$best = [$p, strlen($c), $v['n']];
-					}
-				}
-			}
-			if ($best !== null) {
-				return [trim(Alike::norm($best[2])), $best[2]];
+			if (($v = self::known($slot, $where, $part)) !== null) {
+				return $v;
 			}
 		}
 		$v = match ($slot['how']) {
@@ -149,6 +190,11 @@ final class Slots {
 	public static function dated(string $raw): string {
 		$top = mb_substr($raw, 0, 2500, 'UTF-8');
 		$day = '(0?[1-9]|[12]\d|3[01])[. \/\-]{1,2}(0?[1-9]|1[0-2]|\p{L}{3,9})[. \/\-]{1,2}((?:19|20)\d\d)(?!\d)';
+		// a statement's period is its date, by the last day (1.3.6.28): "Kontoauszug vom 01.11.2025 bis 28.11.2025"
+		if (self::isStatement($top) && preg_match('/(?:ausz[uü]ge?|zeitraum|period)\D{0,20}(?:vom|von|from)?\s*(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:(?:19|20)\d\d)?\s*(?:bis|-|–|to)\s*(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d\d)(?!\d)/iu', $top, $m)
+			&& checkdate((int)$m[2], (int)$m[1], (int)$m[3]) && mktime(0, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3]) <= time() + 31 * 86400) {
+			return sprintf('%04d-%02d', $m[3], $m[2]);
+		}
 		// Since 1.3.6.16 this decides the year in every binder, so it has to be sure rather than find something: not when somebody was born, a
 		// contract began or a law was made, not another letter's date, not the first day of a period.
 		$not = '/geburt|gebor|(?<!\p{L})geb\.?\s|fällig|gültig|ablauf|verfall|haltbar|vertrag|eintritt|beginn|zulassung|bestell|auftrag|antrag|liefer|schreiben|brief|mail|police'
@@ -193,6 +239,11 @@ final class Slots {
 	 */
 	private static function account(string $raw): string {
 		$ibans = self::ibans($raw);
+		// The account a statement is about is never one it paid to (1.3.6.28, Jo: his bank's statements stood under the bank of a standing order): an
+		// IBAN behind the words of a booking is passed over; when no other can be read, the statement has none – rather none than a wrong one.
+		if (self::isStatement($raw)) {
+			$ibans = array_filter($ibans, fn ($p) => preg_match(self::BOOKING, mb_strcut($raw, max(0, $p - 220), min($p, 220), 'UTF-8')) !== 1);
+		}
 		$first = [];   // where => what
 		foreach (self::ACCOUNT_WORDS as $l) {
 			$v = self::behind($raw, $l);
@@ -228,6 +279,18 @@ final class Slots {
 		return (string)(reset($first) ?: '');
 	}
 
+	private const BOOKING = '/SEPA|Dauerauftrag|Lastschrift|Überweisung|Gutschrift|Verwendungszweck|Kundenreferenz|Gläubiger|Mandat|Mand-ID|End-to-End|direct debit|standing order|bank transfer/iu';
+
+	/** A bank's statement of an account. */
+	public static function isStatement(string $raw): bool {
+		return preg_match('/Kontoausz[uü]g|Sparkonto-?Auszug|Depotauszug|(?:alte[rs]|neue[rs]) ?(?:Konto)?(?:Saldo|Stand|Guthaben)|account statement|bank statement|opening balance/iu', mb_substr($raw, 0, 4000, 'UTF-8')) === 1;
+	}
+
+	/** What a statement says before its first booking, any other paper whole: bank codes further down are those of others. */
+	private static function beforeBookings(string $raw): string {
+		return self::isStatement($raw) && preg_match(self::BOOKING, $raw, $m, PREG_OFFSET_CAPTURE) === 1 ? substr($raw, 0, $m[0][1]) : $raw;
+	}
+
 	/**
 	 * The bank a paper is of: the sender when it is one, else the bank of the account, a bank code or BIC, a name anywhere at the beginning, last
 	 * the sender with a letter misread. @return array{0:string,1:string} name and where from: sender, code, learned, text, near, ''
@@ -243,7 +306,7 @@ final class Slots {
 		if ($n === '' && $iban !== '' && isset($learned[Banks::codeOf($iban)])) {
 			return [(string)$learned[Banks::codeOf($iban)], 'learned'];   // no list knows it: the name tapped on another of its papers
 		}
-		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $raw, $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($raw);
+		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $say = self::beforeBookings($raw), $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($say);
 		if ($n !== '') {
 			return [$n, 'code'];
 		}
@@ -258,7 +321,7 @@ final class Slots {
 			$n = Banks::misread($from);
 			return $n !== '' ? [$n, 'near'] : [$from, 'sender'];
 		}
-		foreach (self::ibans($raw) as $i => $p) {
+		foreach (self::isStatement($raw) ? [] : self::ibans($raw) as $i => $p) {
 			if (($n = Banks::ofIban((string)$i)) !== '') {
 				return [$n, 'code'];
 			}
@@ -292,13 +355,14 @@ final class Slots {
 				}
 				$tail .= strtoupper($c);
 			}
-			if (preg_match('/^[\p{L}\d]/u', mb_strcut($raw, $p, 8, 'UTF-8'))) {
-				continue;   // it goes on: something else
-			}
+			$on = preg_match('/^[\p{L}\d]/u', mb_strcut($raw, $p, 8, 'UTF-8')) === 1;   // it goes on: something else …
 			$iban = $x[1][0] . strtr($x[2][0], 'OIl', '011') . $tail;
 			$rem = 0;
 			foreach (str_split(substr($iban, 4) . substr($iban, 0, 4)) as $c) {
 				$rem = (int)(($rem . (ctype_digit($c) ? $c : (string)(ord($c) - 55))) % 97);
+			}
+			if ($on && $rem !== 1) {
+				continue;   // … unless its check digits are right: then the number of the next cell sticks to it (1.3.6.28)
 			}
 			$rem === 1 ? $good[$iban] ??= $x[0][1] : $rest[$iban] ??= $x[0][1];
 		}
@@ -429,21 +493,55 @@ final class Slots {
 	 */
 	public static function addressees(string $raw): array {
 		// beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own
-		$rows = preg_split('/\R/u', $raw) ?: [];
+		$rows = self::rows($raw);
 		$left = array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], $rows);
 		$all = preg_split('/\R|\t| {3,}/u', $raw) ?: [];
-		return array_values(array_unique(array_merge(self::inAddress($left), self::inAddress($all))));
+		return array_values(array_unique(array_merge(array_column(self::inAddress($left), 0), array_column(self::inAddress($all), 0))));
 	}
 
-	/** @param array<string> $lines @return list<string> */
+	/** @return list<string> */
+	private static function rows(string $raw): array {
+		return preg_split('/\R/u', $raw) ?: [];
+	}
+
+	/**
+	 * The recipient in the address: [the name, '' when there is none or it is not sure, the lines it stands in]. Sure is a whole address – name, street,
+	 * town – behind a form of address, or the only one on the paper that is not the sender's. Rather none than a wrong one.
+	 * @return array{0:string,1:string}
+	 */
+	private static function recipient(string $raw, string $sender): array {
+		$top = mb_substr($raw, 0, 6000, 'UTF-8');
+		$left = array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], self::rows($top));
+		$found = [];
+		foreach ([$left, preg_split('/\R|\t| {3,}/u', $top) ?: []] as $lines) {
+			foreach (self::inAddress($lines) as [$n, $said, $town, $block]) {
+				if ($town && !preg_match(self::DOCTOR, $n) && ($sender === '' || !str_contains(DocTypes::sameName($sender), DocTypes::sameName($n)))) {
+					$found[self::forms('person', $n)[0]] ??= [$n, $said, $block];
+				}
+			}
+			if ($found !== []) {
+				break;
+			}
+		}
+		$said = array_values(array_filter($found, fn ($x) => $x[1]));
+		$one = $said[0] ?? (count($found) === 1 ? reset($found) : null);
+		if ($one === null) {
+			return ['', implode("\n", array_column($found, 2))];
+		}
+		$bare = trim(preg_replace('/^(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )+/u', '', $one[0]) ?? '');
+		return [str_contains($bare, ' ') ? $bare : $one[0], $one[2]];
+	}
+
+	/** @param array<string> $lines @return list<array{0:string,1:bool,2:bool,3:string}> name, a form of address with it, street and town below it, these lines */
 	private static function inAddress(array $lines): array {
 		$l = array_values(array_filter(array_map('trim', $lines), fn ($x) => $x !== ''));
 		$one = '\p{Lu}[\p{L}\'’\-]+';
 		$name = "(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )*$one(?: (?:\p{Lu}\.|von|van|de|der|und|u\.|&|$one)){0,4} $one";
 		$out = [];
 		foreach ($l as $i => $x) {
-			$said = preg_match('/^(?:an )?(?:herrn?|frau|mrs?|ms)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
-			$x = preg_replace('/^(?:an )?(?:herrn?|frau|mrs?\.?|ms\.?)(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
+			$said = preg_match('/^(?:an )?(?:herrn?|frau|mrs?|ms|eheleute|familie|an|to)\.?(?: und (?:herrn?|frau))?[:.]?$/iu', $l[$i - 1] ?? '') === 1;
+			$x = preg_replace('/^(?:an )?(?:herrn?|frau|mrs?\.?|ms\.?|eheleute|familie)(?: und (?:herrn?|frau))? /iu', '', $x, 1, $with) ?? $x;
+			$x = preg_replace('/^(\p{Lu}[\p{L}\'’\-]+), (\p{Lu}[\p{L}\'’\-. ]+)$/u', '$2 $1', $x) ?? $x;   // "Muster, Max"
 			if (preg_match('/^' . $name . '$/u', $x) !== 1 || mb_strlen($x, 'UTF-8') > 60
 				|| preg_match('/(?<!\p{L})(?:GmbH|AG|KG|SE|Ltd|Inc|Bank|\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|Straße|Str|\p{L}*straße|\p{L}*strasse|Postfach|Filiale|Service|\p{L}*service|Team|Abteilung|Konto\p{L}*|Depot\p{L}*|Rechnung\p{L}*|Seite|Datum|Telefon|Damen|Herren|Firma|Praxis|Finanzamt|\p{L}*amt|Stadt|Verein|Hausverwaltung)(?!\p{L})/iu', $x)) {
 				continue;
@@ -451,10 +549,14 @@ final class Slots {
 			// the street in the next line, or after one more (a second name, "c/o"), and the town below it
 			$town = false;
 			foreach ([1, 2] as $k) {
+				if (!$town && preg_match('/^\p{L}.*\d.* (?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k] ?? '') === 1) {   // street and town in one line
+					$town = true;
+				}
 				$town = $town || (preg_match('/^\p{L}.*\d/u', $l[$i + $k] ?? '') === 1 && preg_match('/^(?:D-? ?)?\d{4,5} \p{Lu}/u', $l[$i + $k + 1] ?? '') === 1);
 			}
-			if ($town || (($said || $with > 0) && preg_match('/\d/', $l[$i + 1] ?? '') === 1)) {
-				$out[] = mb_strtoupper($x, 'UTF-8') === $x ? mb_convert_case($x, MB_CASE_TITLE, 'UTF-8') : $x;
+			// ("Mr Example, phone 030 …" is who works on it)
+			if ($town || (($said || $with > 0) && preg_match('/^(?!.*(?:tel|fon|phone|fax|durchwahl|mobil|raum|zimmer|@)).*\d/iu', $l[$i + 1] ?? '') === 1)) {
+				$out[] = [mb_strtoupper($x, 'UTF-8') === $x ? mb_convert_case($x, MB_CASE_TITLE, 'UTF-8') : $x, $said || $with > 0, $town, implode("\n", array_slice($l, $i, 3))];
 			}
 		}
 		return $out;

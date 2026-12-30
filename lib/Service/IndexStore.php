@@ -1302,7 +1302,7 @@ class IndexStore {
 		$r->closeCursor();
 		$out = [];
 		foreach ($this->heads(array_keys($owners), 4000, false) as $id => $text) {
-			if (TextSound::marked($text) || TextSound::tight($text) || TextSound::broken($text)) {
+			if (TextSound::marked($text) || TextSound::tight($text) || TextSound::joined($text) || TextSound::broken($text)) {
 				$out[] = ['file_id' => $id, 'owner' => $owners[$id]];
 			}
 		}

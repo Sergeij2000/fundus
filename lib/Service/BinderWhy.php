@@ -170,6 +170,9 @@ trait BinderWhy {
 		if ($k === 'account') {
 			return $this->l->t('found in the text');   // read there by its shape (Slots::account())
 		}
+		if ($k === 'person' && in_array($v[1], array_map(fn ($x) => trim(preg_replace('/^(?:(?:Prof|Dr|Dipl)\.?(?:-?Ing\.?)? )+/u', '', $x) ?? $x), Slots::addressees($text)), true)) {
+			return $this->l->t('from the address');
+		}
 		if ($k === 'bank') {
 			$d = $this->universe($uid, [$f])[$f] ?? ['sender' => ''];
 			[$n, $from] = Slots::bank($text, Slots::plainText(Alike::norm($text)), (string)$d['sender'], $this->slotStore($uid)['banks']);

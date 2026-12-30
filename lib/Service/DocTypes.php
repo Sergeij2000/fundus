@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '11';   // 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '12';   // 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -107,6 +107,10 @@ class DocTypes {
 		$headL = mb_strtolower($head, 'UTF-8');
 		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
+		// a statement is from the bank whose account it is about, not from a firm named in one of its bookings (1.3.6.28, Jo)
+		if (!$isMail && $type === 'statement' && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
+			$sender = $bank;
+		}
 		// the subject (1.2.6.45): only where the document has no title of its own that says something
 		$subject = '';
 		if (!$isMail && in_array($kind, ['pdf', 'office', 'text', ''], true)
@@ -381,6 +385,10 @@ class DocTypes {
 		if ($score['invoice'] > 0 && preg_match('/\b(' . DocWords::any(DocWords::MONEY) . ')\b/u', $headL)
 			&& preg_match('/\d[\d.]*,\d{2}\b|\d[\d,]*\.\d{2}\b/u', $headL)) {
 			$score['invoice'] += 2;
+		}
+		// "Kontoauszug vom …": sure – an invoice paid with it is named in its bookings (1.3.6.28)
+		if (($score['statement'] ?? 0) > 0 && preg_match('/(?:konto|sparkonto-?)auszug (?:nr\.? ?\d+ )?(?:vom|per|zum)|kontoinhaber/u', $headL)) {
+			$score['statement'] += 4;
 		}
 		// an electronic invoice inside the PDF (ZUGFeRD, Factur-X, XRechnung): sure
 		if (preg_match('/\b(zugferd|factur-x|xrechnung)\b/iu', mb_substr($text, 0, 20000, 'UTF-8'))) {

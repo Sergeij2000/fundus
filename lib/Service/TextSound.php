@@ -89,6 +89,14 @@ class TextSound {
 		return $n >= 200 && preg_match_all('/\s/u', $text) < 0.115 * $n && preg_match_all('/\p{Latin}/u', $text) > 0.4 * $n;
 	}
 
+	/**
+	 * Cells of a table or words that stick together here and there ("31.10.2025IBAN", "SeiteAuszug", "12,34EUR"): the text as a whole is fine, but the
+	 * account's number beside them could not be told (1.3.6.28). Read again after the reader has got better, like tight().
+	 */
+	public static function joined(string $text): bool {
+		return preg_match_all('/\d\.(?:19|20)\d\d\p{L}{3}|\d,\d\dEUR|\p{Ll}{3}\p{Lu}\p{Ll}{3}|(?<!\p{L})IBAN\p{L}{3}/u', mb_substr($text, 0, self::SAMPLE, 'UTF-8')) >= 2;
+	}
+
 	/** Letters all moved by the same step in the table: the whole text moved back, when that gives real words. */
 	public static function moved(string $text): ?string {
 		$t = mb_substr($text, 0, 1500, 'UTF-8');

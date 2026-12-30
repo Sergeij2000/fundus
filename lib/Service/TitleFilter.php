@@ -53,6 +53,9 @@ class TitleFilter {
 		if (preg_match('/^(?:fastreport|fast reports?|crystal reports?|jasperreports?|list ?& ?label)\b[\p{L}\s.&]*[\d.]*$/u', $low)) {
 			return null;   // the report writer's own name (1.3.6.18), on every statement alike
 		}
+		if (preg_match('/^(?:\p{L}+ ){0,2}\p{L}*bank (?:document|dokument)$/u', $low)) {
+			return null;   // what a bank's program writes into each of its papers (1.3.6.28)
+		}
 		// "Scan 12", "IMG_4711", "Dokument1", "Foto 2025-03-01 14.22.10": a word above plus numbers only
 		if (preg_match('/^(foto|photo|bild|image|img|scan|dokument|document|doc|pdf|untitled|unbenannt|ohne titel|mappe|book|tabelle|sheet|präsentation|presentation|folie|slide|seite|page|druck|print|dsc|pxl)[\s_\-]*[\d\s_\-.:]*$/u', $low)) {
 			return null;
