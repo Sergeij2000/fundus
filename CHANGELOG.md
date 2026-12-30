@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.33 — 2026-12-30
+**Fixed**
+- Long PDFs whose pages are read from their pictures: when the time was over, only the first pages were kept and nobody was told. They are now read in several turns until all pages are done, also after a restart of the service.
+- One page that cannot be read no longer takes its neighbours along.
+- Long PDFs read by an earlier version are read once more. Their present text stays until then.
+
+**New**
+- Pages that could not be read are named: "OCR incomplete" in the list, the pages when "OCR" is tapped in the document.
+
 ## 1.3.6.32 — 2026-12-30
 **Changed**
 - Persons are shown and sorted as "Example, Max", as recipients and as senders. "Max Example" and "Example, Max" are the same person everywhere. Rules made before keep working.

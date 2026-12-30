@@ -1277,6 +1277,8 @@ OC.L10N.register(
         "Frequent names – tap one to find it outside the address, too": "Häufige Namen – antippen, damit sie auch außerhalb der Anschrift zählen",
         "Fundus reads the recipient from the address by itself. Names entered here also count where they stand elsewhere in the document.": "Fundus liest den Empfänger selbst aus der Anschrift. Hier eingetragene Namen zählen auch, wenn sie woanders im Dokument stehen.",
         "from the address": "aus der Anschrift",
+        "incomplete": "unvollständig",
+        "Pages that could not be read: {list}": "Seiten, die sich nicht lesen ließen: {list}",
         "Used lately": "Zuletzt benutzt",
         "New tab “{name}”": "Neues Register „{name}“",
         "Filing binder": "Ablageordner",

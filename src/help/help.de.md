@@ -688,6 +688,8 @@ Der Knopf **OCR** oben im Dokument legt den erkannten Text rot über den Scan. S
 - **Welche Ordner?** Das bestimmst du selbst, siehe [Ordner für die Texterkennung wählen](#fh-setup-myocr).
 - **Dein Original** ist nicht weg. Es liegt in Nextcloud unter den Versionen der Datei.
 - **Ein rotes OCR** in der Liste bedeutet: Es hat nicht geklappt, die Datei ist unverändert. Der Grund erscheint, wenn du mit der Maus darauf zeigst.
+- **OCR unvollständig** bedeutet: Einzelne Seiten ließen sich nicht lesen. Welche das sind, siehst du, wenn du das Dokument öffnest und auf **OCR** tippst.
+- **Lange PDFs** liest Fundus in mehreren Durchgängen. Bis alle Seiten gelesen sind, gilt das PDF als wartend.
 - **Die neuesten Scans** findest du im Filter mit **OCR** und der Sortierung **Zuletzt erkannt**.
 
 ## E-Mails {#fh-mail}

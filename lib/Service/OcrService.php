@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 16;
+	public const SERVICE = 17;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
@@ -54,7 +54,14 @@ class OcrService {
 	public const NOTE_REDO = 'redo';
 	/** Its own text is nonsense (1.3.6.20, TextSound, rule 3): the pages are read from their picture, the text is kept beside the file, which stays as it is. */
 	public const NOTE_READ = 'read';
+	/** As NOTE_ALL, but from a service before 17: that one kept the first pages as if they were all when its time was over (cutShort()). */
 	public const NOTE_BESIDE = 'text kept beside the file';
+	/** The text of all pages lies beside the file (1.3.6.33) … */
+	public const NOTE_ALL = 'text of all pages kept beside the file';
+	/** … but for these: "12, 15-17". */
+	public const NOTE_LACKS = 'text kept beside the file; not readable: ';
+	/** A service before 17 read this many pages in one go: up to here nothing can be missing. */
+	private const ONE_GO = 20;
 	private const NOTE_OLD = 'read: waits for a newer OCR service';
 	public const NOTE_NOGAIN = 'recognised again – no better text';
 	/** PDFs handed to the service at a time: it works on one, the next waits there. */
@@ -308,6 +315,11 @@ class OcrService {
 		} catch (\Throwable $e) {
 			return null;
 		}
+	}
+
+	/** The number of the service that answers (SERVICE), 0: none does. */
+	private function serviceNo(): int {
+		return (int)(($this->info() ?? [])['service'] ?? 0);
 	}
 
 	/** The service answered and its self-test failed (an old service without a self-test: never). */
@@ -582,17 +594,10 @@ class OcrService {
 	/** One file into the zip by way of a temporary copy – read only when the zip is closed, not held in memory. */
 	private function zipAdd(\ZipArchive $zip, string $name, File $node): void {
 		$tmp = $this->temp->getTemporaryFile();
-		$in = $node->fopen('rb');
-		$out = $tmp === false ? false : fopen($tmp, 'wb');
-		if ($in === false || $out === false) {
+		if ($tmp === false) {
 			throw new \RuntimeException('cannot be read');
 		}
-		try {
-			stream_copy_to_stream($in, $out);
-		} finally {
-			fclose($in);
-			fclose($out);
-		}
+		$this->copyTo($node, $tmp);
 		if (!$zip->addFile($tmp, $name)) {
 			throw new \RuntimeException('cannot be put in the zip');
 		}
@@ -654,7 +659,7 @@ class OcrService {
 
 	/**
 	 * OCR state of these files for the list and the viewer (1.1.1.79, Jo's "3", failed ones in red):
-	 * file id => ['s' => 'done', 't' => when] or ['s' => 'failed', 'why' => reason]. Shown also after
+	 * file id => ['s' => 'done', 't' => when, 'miss' => pages that could not be read] or ['s' => 'failed', 'why' => reason]. Shown also after
 	 * OCR was switched off – the text layer stays in the file.
 	 * @param int[] $ids
 	 * @return array<int,array>
@@ -690,7 +695,7 @@ class OcrService {
 			$out = [];
 			while ($row = $r->fetch()) {
 				$out[(int)$row['file_id']] = (int)$row['state'] === self::ST_DONE
-					? ['s' => 'done', 't' => (int)$row['updated']]
+					? ['s' => 'done', 't' => (int)$row['updated']] + (str_starts_with((string)($row['note'] ?? ''), self::NOTE_LACKS) ? ['miss' => substr((string)$row['note'], strlen(self::NOTE_LACKS))] : [])
 					: ['s' => 'failed', 'why' => (string)($row['note'] ?? '')];
 			}
 			$r->closeCursor();
@@ -976,6 +981,7 @@ class OcrService {
 		$this->forgetGone();
 		$this->settleSigned();
 		$this->readAgain();
+		$this->cutShort(min($deadline, microtime(true) + 30));
 		$this->findGarbled($deadline);
 		if ($this->config->getAppValue('fundus', 'ocr_backfill', '') !== '1') {
 			$added = $this->backfill();
@@ -1257,7 +1263,7 @@ class OcrService {
 			if ($tc === 0) {
 				return 'down';
 			}
-			$this->keepRead($row, $tc === 200 ? $this->sideClean((string)$tb) : '');
+			$this->keepRead($row, $tc === 200 ? $this->sideClean((string)$tb) : '', is_array($st['missing'] ?? null) ? self::readNote($st['missing']) : self::NOTE_BESIDE);
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
 			return 'done';
 		}
@@ -1385,14 +1391,7 @@ class OcrService {
 			if ($orig === false) {
 				return;   // no room for a copy now: fetched again next time
 			}
-			$src = $node->fopen('r');
-			$dst = fopen($orig, 'wb');
-			if ($src === false || $dst === false) {
-				throw new \RuntimeException('cannot read file');
-			}
-			stream_copy_to_stream($src, $dst);
-			fclose($src);
-			fclose($dst);
+			$this->copyTo($node, $orig);
 			// A crash guard (1.1.2.84): reading the PDFs for the check could run out of memory and end
 			// the whole cron job – then the same PDF came again every few minutes. The file is noted
 			// before and cleared after; found still noted, the check is skipped as "too heavy".
@@ -1776,7 +1775,7 @@ class OcrService {
 	}
 
 	/** The text recognised from the pages of a PDF whose own is nonsense: kept beside it when it is real words, the file is not touched. */
-	private function keepRead(array $row, string $text): void {
+	private function keepRead(array $row, string $text, string $note): void {
 		$fileId = (int)$row['file_id'];
 		$owner = (string)$row['owner'];
 		$tries = (int)$row['tries'] + 1;
@@ -1799,12 +1798,99 @@ class OcrService {
 			return;
 		}
 		$this->sideKeep($fileId, $owner, $mtime, (int)$node->getSize(), $text);
-		$this->setState($fileId, self::ST_DONE, self::NOTE_BESIDE, $tries, $mtime);
+		$this->setState($fileId, self::ST_DONE, $note, $tries, $mtime);
+	}
+
+	/** What is noted about a text kept beside the file. @param array<mixed> $missing pages the service could not read */
+	public static function readNote(array $missing): string {
+		$p = array_values(array_unique(array_filter(array_map('intval', $missing), fn ($x) => $x > 0)));
+		sort($p);
+		$out = [];
+		foreach ($p as $x) {
+			$l = count($out) - 1;
+			if ($l >= 0 && $out[$l][1] === $x - 1) {
+				$out[$l][1] = $x;
+			} else {
+				$out[] = [$x, $x];
+			}
+		}
+		if ($out === []) {
+			return self::NOTE_ALL;
+		}
+		$t = self::NOTE_LACKS . implode(', ', array_map(fn ($r) => $r[0] === $r[1] ? (string)$r[0] : $r[0] . '-' . $r[1], $out));
+		return mb_strlen($t, 'UTF-8') > 250 ? mb_substr($t, 0, (int)mb_strrpos(mb_substr($t, 0, 248, 'UTF-8'), ',', 0, 'UTF-8'), 'UTF-8') . ' …' : $t;
+	}
+
+	/**
+	 * Texts read by a service before 17 (1.3.6.33): when its time was over, the first pages were kept as if they were all. Long PDFs are read once
+	 * more – until then the text there is stays –, short ones cannot be concerned. As far as the time goes. @return how many are on the list again
+	 */
+	public function cutShort(float $deadline): int {
+		if ($this->serviceNo() < 17) {
+			return 0;
+		}
+		$n = 0;
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('file_id', 'owner', 'tries', 'mtime')->from('fundus_ocr')
+			->where($qb->expr()->eq('state', $qb->createNamedParameter(self::ST_DONE, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('note', $qb->createNamedParameter(self::NOTE_BESIDE)))
+			->orderBy('file_id')->setMaxResults(500);
+		$r = $qb->executeQuery();
+		$rows = $r->fetchAll();
+		$r->closeCursor();
+		foreach ($rows as $row) {   // commits: one per PDF opened to count its pages
+			if (microtime(true) > $deadline) {
+				break;
+			}
+			$long = $this->pagesOf($row) > self::ONE_GO;
+			$this->setState((int)$row['file_id'], $long ? self::ST_QUEUED : self::ST_DONE, $long ? self::NOTE_READ : self::NOTE_ALL, (int)$row['tries'], (int)$row['mtime'], true);
+			$n += $long ? 1 : 0;
+		}
+		if ($n > 0) {
+			$this->logger->info('Fundus OCR: ' . $n . ' long PDFs are read once more, pages may be missing', ['app' => 'fundus']);
+		}
+		return $n;
+	}
+
+	/** The pages of a PDF on the list; PHP_INT_MAX when they cannot be counted, 0 when the file is gone or not to be recognised any more. */
+	protected function pagesOf(array $row): int {
+		$tmp = false;
+		try {
+			$home = $this->root->getUserFolder((string)$row['owner']);
+			$node = $home->getById((int)$row['file_id'])[0] ?? null;
+			if (!$node instanceof File || !$this->inScope((string)$row['owner'], (string)$home->getRelativePath($node->getPath()))) {
+				return 0;
+			}
+			$tmp = $this->ownTemp();
+			if ($tmp === false) {
+				return PHP_INT_MAX;
+			}
+			$this->copyTo($node, $tmp);
+			return (int)($this->extractor->pdf($tmp)['pages'] ?? 0) ?: PHP_INT_MAX;
+		} catch (\Throwable $e) {
+			return PHP_INT_MAX;
+		} finally {
+			if ($tmp !== false) {
+				@unlink($tmp);
+			}
+		}
+	}
+
+	/** The file's content into a file of ownTemp(). @throws \RuntimeException */
+	private function copyTo(File $node, string $path): void {
+		$src = $node->fopen('r');
+		$dst = fopen($path, 'wb');
+		if ($src === false || $dst === false) {
+			throw new \RuntimeException('cannot read file');
+		}
+		stream_copy_to_stream($src, $dst);
+		fclose($src);
+		fclose($dst);
 	}
 
 	/** Those that waited for a service that can do it (the installer brings it): on the list again. */
 	private function readAgain(): void {
-		if ((int)(($this->info() ?? [])['service'] ?? 0) < 14) {
+		if ($this->serviceNo() < 14) {
 			return;
 		}
 		$qb = $this->db->getQueryBuilder();
@@ -2024,7 +2110,7 @@ class OcrService {
 			return 'settled';
 		}
 		$read = ($row['note'] ?? '') === self::NOTE_READ;
-		if ($read && (int)(($this->info() ?? [])['service'] ?? 0) < 14) {
+		if ($read && $this->serviceNo() < 14) {
 			$this->setState($fileId, self::ST_SKIPPED, self::NOTE_OLD, $tries, $mtime);   // tried when it is there (run())
 			return 'settled';
 		}
@@ -2037,14 +2123,7 @@ class OcrService {
 			return 'busy';
 		}
 		try {
-			$src = $node->fopen('r');
-			$dst = fopen($in, 'wb');
-			if ($src === false || $dst === false) {
-				throw new \RuntimeException('cannot read file');
-			}
-			stream_copy_to_stream($src, $dst);
-			fclose($src);
-			fclose($dst);
+			$this->copyTo($node, $in);
 			$redo = ($row['note'] ?? '') === self::NOTE_REDO;   // its text is there, but nonsense (1.2.6.53)
 			// looked at again: enough text after all (a PDF read before, or changed since)?
 			if (!$redo && !$read) {

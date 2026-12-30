@@ -20,7 +20,7 @@ carry the shared key (header X-Fundus-Key).
          (redo: the PDF's own earlier recognition is replaced – it gave nonsense, Fundus 1.2.6.53)
          (who: the user, hashed – users take turns)
                                 (oversample: small scans recognised at this resolution, 1.1.1.83)
-  GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail"}
+  GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail", "missing": [pages without text, read=1 only]}
   GET    /jobs/<id>/pdf         -> the new PDF (state done)
   DELETE /jobs/<id>             -> forgets the job and its files
   POST   /still?size=N&head=H   body: the first H bytes of a video, then its last bytes (size N in all)
@@ -28,7 +28,7 @@ carry the shared key (header X-Fundus-Key).
                                 own video previews need ffmpeg in Nextcloud – a snap has none; the server has)
 
 Settings (environment): FUNDUS_OCR_BIND, FUNDUS_OCR_PORT, FUNDUS_OCR_KEYFILE, FUNDUS_OCR_JOBS,
-FUNDUS_OCR_TIMEOUT (seconds per PDF), FUNDUS_OCR_MAX_MB, FUNDUS_OCR_BIN (the ocrmypdf program),
+FUNDUS_OCR_TIMEOUT (seconds per PDF; with read=1 per turn, EVERY PAGE), FUNDUS_OCR_MAX_MB, FUNDUS_OCR_BIN (the ocrmypdf program),
 FUNDUS_OCR_DIR (where jobs wait; default a folder in the temp directory - the setup puts it on the
 disk, /var/lib/fundus-ocr, since 1.2.0.2: the temp directory can be a small RAM disk; the programs'
 temporary files stay in the temp directory and are removed after every PDF).
@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '16'
+SERVICE = '17'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -279,56 +279,138 @@ def read_dpi(src):
         return 200
 
 
-def read_pages(cmd, src, side, d):
-    """read=1: the text of all pages from their pictures. What is recognised when the time is over is kept.
-    @return (a result as of run(), the angle a page lying sideways was turned by)"""
-    gs = shutil.which('gs')
+# ---------------------------------------------------------------- EVERY PAGE (service 17, Fundus 1.3.6.33)
+# read=1 of a long PDF: when the time was over, or a later part failed, the pages read so far were kept as if they were all – nobody was told.
+#  1. The time (TIMEOUT) is for one turn, not for the PDF: what is read lies beside the job (read_<first>_<last>.txt), the job goes behind the
+#     others and is taken up where it stopped, also after a restart. Fundus hears "running" until all pages are read.
+#  2. A part that fails is read page by page, so one bad page does not take its neighbours along. A part too slow for a whole turn: in
+#     smaller parts. Every turn gets at least one part or page behind it, or makes the parts smaller – so there is an end.
+#  3. A page that cannot be read at all is named: "missing" in the job's answer. Fundus shows it.
+#  4. When not one of the first READ_PAGES pages can be read this way, the ways of before service 15 are tried.
+# Test: tests/ocr_pages.py
+READ_SLOW = 5                     # pages at a time when READ_PAGES were too many for one turn
+READ_PAGE_TIME = 600              # seconds for a single page, drawn at a limited size
+
+
+def pages_done(d):
+    """What lies there: {first: (last, the text, None when it could not be read)}"""
+    out = {}
+    for x in os.listdir(d):
+        m = re.fullmatch(r'read_(\d+)_(\d+)\.(txt|miss)', x)
+        if m:
+            out[int(m[1])] = (int(m[2]), read_text(os.path.join(d, x)) if m[3] == 'txt' else None)
+    return out
+
+
+def pages_clear(d):
+    for x in os.listdir(d):
+        if x.startswith('read_'):
+            os.remove(os.path.join(d, x))
+
+
+def pages_note(d, first, last, text):
+    path = os.path.join(d, 'read_%d_%d.%s' % (first, last, 'miss' if text is None else 'txt'))
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        f.write(text or '')
+    os.replace(path + '.new', path)
+
+
+def next_part(done, total, by):
+    """The next pages to read: (first, last), None when all are. total 0: not known, all at once as (1, 0)."""
+    p = 1
+    while p in done:
+        p = max(p, done[p][0]) + 1
+    if total <= 0:
+        return (1, 0) if not done else None
+    if p > total:
+        return None
+    return p, min([total, p + by - 1] + [x - 1 for x in done if x > p])
+
+
+def read_part(cmd, gs, inside, flat, dpi, first, last, d, st, total, end):
+    """Draws these pages and reads them. @return a result as of run(); the text lies in part.txt then"""
     part, out = (os.path.join(d, x) for x in ('part.txt', 'part.pdf'))
+    for x in (flat, part):
+        if os.path.exists(x):
+            os.remove(x)
+    res = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfimage8', '-r%d' % dpi, '-dFirstPage=%d' % first]
+              + (['-dLastPage=%d' % last] if last else []) + ['-o', flat, inside], timeout=max(1, end - time.time()))
+    if res.returncode != 0 or not os.path.isfile(flat) or os.path.getsize(flat) == 0:
+        res.returncode = res.returncode or 2
+        return res
+    c = list(cmd[:-2])
+    c[c.index('--sidecar') + 1] = part
+    c += (['--optimize', '0'] if has_option('--optimize') else []) + [flat, out]
+    before = oom_kills()
+    res = run(c, timeout=max(1, end - time.time()))
+    if no_memory(res, before):
+        res = run(gentle(c), timeout=max(1, end - time.time()))
+    if res.returncode != 0 and read_text(part).strip():
+        res.returncode = 0   # the text is there; what was wrong with the PDF nobody keeps does not matter
+    if res.returncode == 0 and total <= RETRY_MAX_PAGES:
+        turned = turned_tries(c, flat, out, part, d)
+        if turned is not None:
+            st['how'] = 'turned by %d°' % turned
+    return res
+
+
+def read_pages(cmd, src, side, d, st):
+    """read=1: the text of all pages from their pictures, as far as one turn goes (EVERY PAGE).
+    @return (a result as of run() – None: no Ghostscript here –, whether pages are left for another turn)"""
+    gs = shutil.which('gs')
     if not gs:
-        return None, None
+        return None, False
     t, inside = gs_place(src)
     flat = os.path.join(t, 'flat.pdf')
-    dpi, total, turned, texts = read_dpi(src), page_count(src), None, []
-    end = time.time() + TIMEOUT
-    res = None
-    for first in range(1, max(1, total) + 1, READ_PAGES):
-        left = end - time.time()
-        if texts and left < 60:
+    dpi, total = read_dpi(src), page_count(src)
+    end, slowest, did = time.time() + TIMEOUT, 60, 0
+    while True:
+        done = pages_done(d)
+        by = st.get('read_by', READ_PAGES)
+        part = next_part(done, total, by)
+        if part is None:
             break
+        first, last = part
+        if first <= st.get('read_single', 0):
+            last = first
+        alone = first == last
+        if did and end - time.time() < slowest:
+            return None, True
+        began = time.time()
         try:
-            res = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfimage8', '-r%d' % dpi, '-dFirstPage=%d' % first]
-                      + (['-dLastPage=%d' % (first + READ_PAGES - 1)] if total else []) + ['-o', flat, inside], timeout=max(60, left))
-            if res.returncode == 0 and os.path.isfile(flat) and os.path.getsize(flat) > 0:
-                c = list(cmd[:-2])
-                c[c.index('--sidecar') + 1] = part
-                c += (['--optimize', '0'] if has_option('--optimize') else []) + [flat, out]
-                if os.path.exists(part):
-                    os.remove(part)
-                before = oom_kills()
-                res = run(c, timeout=max(60, end - time.time()))
-                if no_memory(res, before):
-                    res = run(gentle(c), timeout=max(60, end - time.time()))
-                if res.returncode != 0 and read_text(part).strip():
-                    res.returncode = 0   # the text is there; what was wrong with the PDF nobody keeps does not matter
-                if res.returncode == 0 and total <= RETRY_MAX_PAGES:
-                    turned = turned_tries(c, flat, out, part, d)
-            elif res.returncode == 0:
-                res.returncode = 2
+            res = read_part(cmd, gs, inside, flat, dpi, first, last, d, st, total, min(end, began + READ_PAGE_TIME) if alone else end)
         except subprocess.TimeoutExpired:
-            if not texts:
-                raise
-            break
-        if res.returncode != 0:
-            if not texts:
-                log('pages could not be drawn or read the quick way (%s): %s' % (res.returncode, ' '.join((res.stderr or res.stdout or '').split())[:300]))
-                return res, None   # the first pages already: the ways of before may still help
-            res.returncode = 0
-            break
-        texts.append(read_text(part))
+            clean_tmp()
+            if did and not (alone and time.time() - began >= READ_PAGE_TIME):
+                return None, True   # the turn was over; next time it has a whole one
+            if not alone:
+                if not last:
+                    raise
+                st['read_by'] = READ_SLOW if by > READ_SLOW else 1
+                return None, True
+            res = subprocess.CompletedProcess([], 124, '', 'too slow')
         clean_tmp()
+        if res.returncode == 0:
+            pages_note(d, first, last, read_text(os.path.join(d, 'part.txt')))
+        else:
+            why = ' '.join((res.stderr or res.stdout or '').split())[:300]
+            log('page%s of a PDF could not be drawn or read (%s): %s' % (' %d' % first if alone else 's %d-%d' % (first, last), res.returncode, why))
+            if not alone:
+                if not last:
+                    return res, False
+                st['read_single'] = last
+                continue
+            pages_note(d, first, last, None)
+            done = pages_done(d)
+            if len(done) >= min(total, READ_PAGES) and all(x[1] is None for x in done.values()):
+                pages_clear(d)
+                return res, False   # nothing at all: the ways of before may still help
+        did += 1
+        slowest = max(slowest, time.time() - began)
     with open(side, 'w', encoding='utf-8') as f:
-        f.write('\f'.join(x.strip('\f') for x in texts))
-    return res, turned
+        f.write('\f'.join((done[x][1] or '').strip('\f') for x in sorted(done)))
+    st['missing'] = [x for x in sorted(done) if done[x][1] is None]
+    return subprocess.CompletedProcess([], 0, '', ''), False
 
 
 # ---------------------------------------------------------------- pages lying sideways (Fundus 1.2.6.53)
@@ -617,17 +699,16 @@ def worker():
             cmd += [src, dst]
             if st.get('gentle'):
                 cmd = gentle(cmd)
-            read = False
+            read = more = False
             try:
                 before = oom_kills()
                 res = None
                 if st.get('read'):
-                    res, turned = read_pages(cmd, src, side, d)
+                    res, more = read_pages(cmd, src, side, d, st)
                     read = res is not None and res.returncode == 0
-                    if turned is not None:
-                        st['how'] = 'turned by %d°' % turned
-                if not read:
+                if not read and not more:
                     if st.get('read'):
+                        st['missing'] = []
                         cmd = gentle(cmd)   # as before 15, but never again without a limit
                     res = run(cmd, timeout=TIMEOUT)
                     if no_memory(res, before):
@@ -638,20 +719,22 @@ def worker():
                             raise MemoryError
                         if res.returncode == 0:
                             st['how'] = 'with little memory; very large pages left without text'
-                if res.returncode != 0 and too_big(res) and has_option('--skip-big'):
+                if not more and res.returncode != 0 and too_big(res) and has_option('--skip-big'):
                     # the other pages get their text; pages above 250 megapixels stay as they are
                     res2 = run(cmd[:-2] + ['--skip-big', '250', src, dst], timeout=TIMEOUT)
                     if res2.returncode == 0 and os.path.isfile(dst):
                         st['how'] = 'very large pages left without text'
                     res = res2
-                if res.returncode != 0 and (render_failed(res) or broken_input(res)):
+                if not more and res.returncode != 0 and (render_failed(res) or broken_input(res)):
                     for alt, how in second_tries(cmd, src, dst, d, broken=broken_input(res) and not render_failed(res)):
                         res2 = run(alt, timeout=TIMEOUT)
                         if res2.returncode == 0 and os.path.isfile(dst):
                             res = res2
                             st['how'] = how   # which way worked, for the log
                             break
-                if read:
+                if more:
+                    st.update(state='queued', t=time.time(), on=True)   # behind the others, then on from where it stopped
+                elif read:
                     st.update(state='done')
                 elif res.returncode == 0 and os.path.isfile(dst):
                     try:
@@ -674,7 +757,9 @@ def worker():
             clean_tmp()   # whatever the programs left, also after a timeout
             clean_gs()
             with lock:
-                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'part.pdf'), os.path.join(d, 'part.txt'))
+                if not more:
+                    pages_clear(d)
+                for f in ((() if more else (src,)) + (os.path.join(d, 'fixed.pdf'), os.path.join(d, 'part.pdf'), os.path.join(d, 'part.txt'))
                           + tuple(os.path.join(d, 'turned_%d.%s' % (a, x)) for a in (90, 180, 270) for x in ('in.pdf', 'out.pdf', 'txt'))):
                     try:
                         os.remove(f)
@@ -841,6 +926,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if rest == '':
             out = {k: st.get(k) for k in ('state', 'error', 'code', 'detail')}
+            if st.get('missing') is not None:
+                out['missing'] = st['missing']
+            if st.get('state') == 'queued' and st.get('on'):
+                out['state'] = 'running'   # begun: Fundus must not take it back for another user's PDF
             if st.get('started') and st.get('t_done'):
                 out['secs'] = round(st['t_done'] - st['started'], 2)   # how long ocrmypdf worked on it (1.1.1.88)
             self.send_json(200, out)

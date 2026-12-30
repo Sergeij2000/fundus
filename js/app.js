@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.32';
+	const VERSION = '1.3.6.33';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -9588,15 +9588,17 @@
 			b.className = 'fx-ocr-badge';
 			b.textContent = 'OCR';
 			o.appendChild(b);
-			if (failed) {
-				o.appendChild(document.createTextNode(' ' + tr('failed')));
+			if (failed || h.ocr.miss) {
+				o.appendChild(document.createTextNode(' ' + (failed ? tr('failed') : tr('incomplete'))));
 			}
 		} else {
 			o.textContent = failed ? tr('OCR failed') : (h.ocr.t ? tr('OCR {date}', { date: new Date(h.ocr.t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }) }) : 'OCR');
 		}
-		o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR');
+		o.title = failed ? (h.ocr.why || tr('OCR failed')) : tr('Text recognised by OCR') + ocrMiss(h.ocr);
 		meta.appendChild(o);
 	}
+	/** Pages the text recognition could not read (1.3.6.33): said in the tips, and when the button is pressed – a phone shows no tips. */
+	const ocrMiss = (o) => (o.miss ? ' – ' + tr('Pages that could not be read: {list}', { list: o.miss }) : '');
 	/**
 	 * The OCR button left of the magnifier (1.1.1.88, Jo): for a PDF Fundus recognised. Its tip tells
 	 * when; pressed, the recognised text lies over the scan (to judge the recognition). Failed: red,
@@ -9613,7 +9615,7 @@
 		}
 		const tip = o.s === 'failed'
 			? tr('OCR failed') + (o.why ? ': ' + o.why : '')
-			: tr('Recognised by OCR on {date} – show the recognised text', { date: new Date(o.t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }) });
+			: tr('Recognised by OCR on {date} – show the recognised text', { date: new Date(o.t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit' }) }) + ocrMiss(o);
 		b.title = tip;
 		b.setAttribute('aria-label', tip);
 	}
@@ -9624,6 +9626,9 @@
 			return;
 		}
 		P.ocrShow = on;
+		if (on && viewer.hit && viewer.hit.ocr && viewer.hit.ocr.miss) {
+			toast(tr('Pages that could not be read: {list}', { list: viewer.hit.ocr.miss }), 8000);
+		}
 		P.pages.forEach((p, i) => {
 			if (!on) {
 				p.el.querySelectorAll('.fa-ocr-layer').forEach((x) => x.remove());
