@@ -12,16 +12,18 @@
  *                 a second entry stays where it is –, and which input is open
  *     o.again()   draws the page anew
  *     o.count(i)  how many documents the line at place i of FundusRuleLines.of(rules) brings: a number, null still being counted, false that failed, '' not counted here
- *     o.suggest(text) → Promise [{ k: to|from, v, n }]; none: the template, it knows nobody's papers
- *     o.own       "{own}" may be entered (the template)
+ *     o.levels    the levels that take a name [{ id, name }] – recipient, sender, doctor, one's own …
+ *     o.known(level id, typed)  the names there are (js/ask 06-names.js); none: the template, it knows nobody's papers
+ *     o.own       "{own}" may be entered as a sender (the template)
  *
  * RULES
- *  1. An entry says what it is: the choice below the input names it ("as recipient", "as a word in the text"); the marked row is what Enter takes. Marked is
- *     a name known exactly like that, else the word – never a name that only begins the same.
- *  2. "/" begins a folder, "-" a word that must not be there, "@" or a web address is a sender.
- *  3. Left with something typed it is taken like Enter (nothing typed is lost); left empty, or Esc: nothing. There is never an empty line.
+ *  1. First it is chosen what one goes by – recipient, sender, doctor, a level of one's own, a word in the text, a folder –, then its value (1.3.6.39, Jo:
+ *     "completely unintuitive": one field for all took a name for a word). Nothing is guessed from what is typed. A name can be entered only at a level
+ *     that takes one, and there the known ones stand at once.
+ *  2. "-" before a word: must not be there. "@" or a web address: a sender, too.
+ *  3. A word or folder left typed is taken like Enter (nothing typed is lost); the × or Esc: nothing. There is never an empty line.
  *  4. Several words divided by ";": each a line of its own at "+ or …", all in the line at "+ and …".
- * Tests: tests/ui/rule_lines.js
+ * Tests: tests/ui/rule_lines.js, tests/ui/names_field.js
  */
 (function () {
 	'use strict';
@@ -72,7 +74,15 @@
 		if (keep.at !== '+' && !lines.includes(keep.at)) {
 			keep.at = null;
 		}
+		const PART = { person: 'to', sender: 'from' };   // a level's id => the kind of an entry; all others are called alike
 		const KIND = { to: tr('Recipient'), from: tr('Sender'), word: tr('Word'), folder: tr('Folder') };
+		const LEVEL = {};
+		const first = (l) => ['person', 'sender'].indexOf(l.id) + 1 || 9;   // recipient and sender before the others
+		(o.levels || []).filter((l) => o.known || l.id === 'sender').sort((a, b) => first(a) - first(b)).forEach((l) => {   // the template: nobody's names, only the web and mail addresses of senders
+			const k = PART[l.id] || l.id;
+			KIND[k] = l.name;
+			LEVEL[k] = l.id;
+		});
 		/** The button that was pressed gets the cursor back: Enter again, and the next entry can be typed. */
 		const backTo = (b, me) => {
 			if (keep.back && keep.back === me) {
@@ -95,8 +105,8 @@
 		const chip = (line, p) => {
 			const [k, v] = p;
 			const not = k === 'word' && v[0] === '-';
-			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || k));
-			c.append(el('span', 'fundus-bd-kind', not ? tr('Without') : KIND[k]), el('span', '', not ? v.slice(1) : v));
+			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || (k === 'to' ? 'to' : 'names')));
+			c.append(el('span', 'fundus-bd-kind', not ? tr('Without') : KIND[k] || tr('Name')), el('span', '', not ? v.slice(1) : v));
 			const x = el('button', 'fundus-bd-chipx', '×');
 			x.type = 'button';
 			x.setAttribute('aria-label', tr('Remove “{name}”', { name: v }));
@@ -123,183 +133,137 @@
 			}
 		};
 
-		/** The input and the choice below it. line: null a new line */
+		/** What one goes by, and below it the field for its value (rule 1). line: null a new line */
 		const adder = (line) => {
-			const box = el('span', 'fundus-bd-adder');
+			const box = el('div', 'fundus-bd-adder');
+			const close = () => {
+				keep.at = null;
+				o.again();
+			};
+			const what = el('div', 'fundus-bd-what');
+			what.setAttribute('role', 'group');
+			what.setAttribute('aria-label', tr('What do you go by?'));
+			what.appendChild(el('span', 'fx-ord-what', tr('What do you go by?')));
+			Object.keys(LEVEL).concat('word', 'folder').forEach((k) => {
+				const b = button('fx-ord-kind', k === 'word' ? tr('Word in the text') : KIND[k], () => {
+					keep.what = k;
+					keep.names = {};
+					keep.seen = false;
+					o.again();
+				});
+				b.classList.remove('fx-ord-act');
+				b.dataset.k = k;
+				b.setAttribute('aria-pressed', String(keep.what === k));
+				what.appendChild(b);
+			});
+			const x = el('button', 'fundus-bd-chipx fundus-bd-shut', '×');
+			x.type = 'button';
+			x.setAttribute('aria-label', tr('Cancel'));
+			x.addEventListener('click', close);
+			box.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					e.stopPropagation();   // the choice shuts, not the page around it
+					close();
+				}
+			});
+			box.append(what, x);
+			if (keep.what) {
+				box.appendChild(LEVEL[keep.what] ? nameOf(line, close) : typed(line, keep.what));
+			}
+			if (!keep.seen) {   // opened just now, not drawn anew: the cursor into it. On a phone the list of names is not hidden behind the keyboard
+				keep.seen = true;
+				const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+				setTimeout(() => {
+					const i = box.querySelector(keep.what ? (LEVEL[keep.what] && coarse && o.known ? 'none' : 'input') : 'button');
+					if (i && i.isConnected) {
+						i.focus({ preventScroll: true });
+					}
+				}, 0);
+			}
+			return box;
+		};
+		const nameOf = (line, close) => {
+			const k = keep.what;
+			return window.FundusNames({
+				tr, close, keep: keep.names,
+				known: o.known ? (q) => o.known(LEVEL[k], q) : null,
+				have: line ? line.filter((p) => p[0] === k).map((p) => p[1]) : lines.filter((l) => l.length === 1 && l[0][0] === k).map((l) => l[0][1]),
+				free: k !== 'from' ? '' : o.own ? tr('Also “@address”, a web address or {own}') : tr('Also “@address” or a web address'),
+				pick: (v) => add(line, [[k, v]]),
+			});
+		};
+		/** A word or a folder. */
+		const typed = (line, k) => {
 			const inp = el('input', 'fundus-bd-chipin');
 			inp.type = 'text';
 			inp.spellcheck = false;
 			inp.autocapitalize = 'off';
 			inp.autocomplete = 'off';
-			inp.placeholder = o.suggest ? tr('Name, word or /folder') : o.own ? tr('Word, sender, /folder or {own}') : tr('Word, sender or /folder');
-			inp.setAttribute('aria-label', line ? tr('What else has to hold') : tr('What else comes in'));
-			inp.setAttribute('role', 'combobox');
-			inp.setAttribute('aria-expanded', 'false');
-			const list = el('div', 'fundus-bd-choice');
-			list.setAttribute('role', 'listbox');
-			list.hidden = true;
-			let rows = [];      // { part, el }
-			let mark = 0;
-			let chosen = false;   // gone to with the arrows
-			let known = { q: '', list: [] };   // what the server knows by these letters
-			let over = false;   // taken or left
-			let timer = 0;
+			inp.placeholder = k === 'folder' ? tr('/folder') : line ? tr('Word, or “-word” for without') : tr('Word; several with “;”');
+			inp.setAttribute('aria-label', KIND[k]);
 			let picking = false;   // Nextcloud's folder picker is in front
-			const plain = (v) => /^\/|^-|@/.test(v) || v === '{own}' || (/^[\w-]+(\.[\w-]+)+$/.test(v) && /\.[a-z]{2,}$/i.test(v));
-			/** Rule 2: what it is by its look; '' a word or a name. */
-			const looks = (v) => (v[0] === '/' ? 'folder' : v[0] === '-' ? 'word' : plain(v) ? 'from' : '');
-			const exact = (v, l) => l.find((s) => s.v.toLowerCase() === v.toLowerCase());
-			const said = (k, v) => (k === 'word' && v[0] === '-' ? tr('without “{name}”', { name: v.slice(1) }) : ({ to: tr('“{name}” as recipient', { name: v }), from: tr('“{name}” as sender', { name: v }),
-				word: tr('“{name}” as a word', { name: v }), folder: tr('“{name}” as folder', { name: v }) })[k]);
-			const ask = async (v) => {
-				if (!o.suggest || looks(v) || v.length < 2) {
-					return [];
-				}
-				if (known.q !== v) {
-					const l = await o.suggest(v).catch(() => []);
-					known = { q: v, list: l };
-				}
-				return known.list;
-			};
-			const close = () => {
-				over = true;
-				clearTimeout(timer);
-				if (keep.at === (line || '+')) {
-					keep.at = null;
-				}
-				inp.value = '';   // nothing typed is left: the page may be drawn anew
-			};
-			const pick = (part) => {
-				keep.back = '+';
-				close();
-				add(line, [part]);
-			};
-			/** Enter, ";" and leaving the input (rule 3). */
-			const take = async (byKey) => {
+			let over = false;
+			const take = (byKey) => {
 				keep.back = byKey ? '+' : null;   // a line: add() knows it
-				const all = inp.value.split(/[;\n]+/).map((x) => x.trim()).filter((x) => x && !['-', '/'].includes(x));
-				// the marked row, once the names are known (or it was gone to with the arrows); typed faster than that: looked up below
-				const one = all.length === 1 && !list.hidden && rows[mark] && rows[mark].q === all[0] && (chosen || known.q === all[0]) ? rows[mark].part : null;
-				close();
+				const all = inp.value.split(/[;\n]+/).map((v) => v.trim()).filter((v) => v && !['-', '/'].includes(v));
 				if (!all.length) {
+					return;
+				}
+				over = true;
+				inp.value = '';   // nothing typed is left: the page may be drawn anew
+				if (all.every((v) => k === 'word' && v[0] === '-') && !line) {   // it would hold nothing
+					keep.at = null;
 					o.again();
 					return;
 				}
-				const parts = one ? [one] : [];
-				for (const v of one ? [] : all) {
-					const k = looks(v);
-					const s = k ? null : exact(v, await ask(v));
-					parts.push([k || (s ? s.k : 'word'), s ? s.v : v]);
-				}
-				add(line, parts);
+				add(line, all.map((v) => [k, k === 'folder' && v[0] !== '/' ? '/' + v : v]));
 			};
-			const show = () => {
-				const v = inp.value.trim();
-				list.textContent = '';
-				rows = [];
-				if (v && !['-', '/'].includes(v) && !/[;\n]/.test(v)) {
-					const k = looks(v);
-					const l = known.q === v || v.toLowerCase().startsWith(known.q.toLowerCase()) && known.q ? known.list.filter((s) => known.q === v || s.v.toLowerCase().includes(v.toLowerCase())) : [];
-					const put = (part, n) => rows.push({ part, n, q: v });
-					if (k) {
-						if (line || v[0] !== '-') {   // a line of its own that only says what may not be there would hold nothing
-							put([k, v]);
-						}
-					} else {
-						l.forEach((s) => put([s.k, s.v], s.n));
-						put(['word', v]);
-						['to', 'from'].filter((x) => (x === 'from' || o.suggest) && v.length > 2 && !l.some((s) => s.k === x && s.v.toLowerCase() === v.toLowerCase())).forEach((x) => put([x, v]));
-					}
-					const i = rows.findIndex((r) => r.n !== undefined && r.part[1].toLowerCase() === v.toLowerCase());
-					mark = i >= 0 ? i : Math.max(0, rows.findIndex((r) => r.part[0] === 'word'));
-				}
-				rows.forEach((r) => {
-					r.el = el('div', 'fundus-bd-choicerow');
-					r.el.setAttribute('role', 'option');
-					r.el.append(el('span', '', said(r.part[0], r.part[1])));
-					if (r.n !== undefined) {
-						r.el.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
-					}
-					r.el.addEventListener('click', () => pick(r.part));
-					list.appendChild(r.el);
-				});
-				list.hidden = !rows.length;
-				inp.setAttribute('aria-expanded', String(!list.hidden));
-				lit();
-			};
-			const lit = () => rows.forEach((r, i) => {
-				r.el.classList.toggle('fundus-on', i === mark);
-				r.el.setAttribute('aria-selected', String(i === mark));
-			});
-			inp.addEventListener('input', () => {
-				chosen = false;
-				show();
-				clearTimeout(timer);
-				timer = setTimeout(async () => {
-					const v = inp.value.trim();
-					await ask(v);
-					if (!over && inp.value.trim() === v) {
-						show();
-					}
-				}, 180);
-			});
 			inp.addEventListener('keydown', (e) => {
-				if (e.isComposing) {
-					return;
-				}
-				if (e.key === 'Enter') {
+				if (e.key === 'Enter' && !e.isComposing) {
 					e.preventDefault();
 					take(true);
 				} else if (e.key === 'Escape') {
-					e.preventDefault();
-					e.stopPropagation();   // the input shuts, not the page around it
-					close();
-					o.again();
-				} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
-					e.preventDefault();
-					chosen = true;
-					mark = (mark + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length;
-					lit();
-					rows[mark].el.scrollIntoView({ block: 'nearest' });
-				}
-			});
-			// a tap on the choice or the folder button is no leaving
-			box.addEventListener('mousedown', (e) => {
-				if (e.target !== inp) {
-					e.preventDefault();
+					over = true;
+					inp.value = '';
+					inp.blur();   // nothing typed is left: the page may be drawn anew
 				}
 			});
 			inp.addEventListener('blur', () => setTimeout(() => {
-				// still there and not merely another window in front
-				if (!over && inp.isConnected && document.activeElement !== inp && !picking) {
+				if (!over && inp.isConnected && document.activeElement !== inp && !picking) {   // still there and not merely another window in front
 					take();
 				}
 			}, 0));
 			inp.addEventListener('focus', () => { picking = false; });   // Nextcloud says nothing when its picker is cancelled
-			const folder = window.FundusFolder.button(tr('Choose folder …'), async () => {
-				picking = true;
-				const f = { value: '' };
-				const split = (v) => String(v || '').split(/\n+/).filter(Boolean);
-				const ok = await window.FundusFolder.add(tr('Choose folder …'), f, split, '\n');
-				picking = false;
-				if (ok && f.value) {
-					close();
-					add(line, split(f.value).map((v) => ['folder', v]));
-				} else {
-					inp.focus({ preventScroll: true });
-				}
-			});
-			const row = el('span', 'fundus-bd-adderin');
-			row.append(inp, folder);
-			box.append(row, list);
-			if (!keep.seen) {   // opened just now, not drawn anew: the cursor into it
-				keep.seen = true;
-				setTimeout(() => inp.isConnected && inp.focus({ preventScroll: true }), 0);
+			const row = el('span', 'fundus-bd-adderin' + (k === 'folder' ? '' : ' fundus-bd-wordin'));
+			row.append(inp);
+			if (k === 'folder') {
+				const b = window.FundusFolder.button(tr('Choose folder …'), async () => {
+					picking = true;
+					const f = { value: '' };
+					const split = (v) => String(v || '').split(/\n+/).filter(Boolean);
+					const ok = await window.FundusFolder.add(tr('Choose folder …'), f, split, '\n');
+					picking = false;
+					if (ok && f.value) {
+						over = true;
+						add(line, split(f.value).map((v) => ['folder', v]));
+					} else {
+						inp.focus({ preventScroll: true });
+					}
+				});
+				b.addEventListener('mousedown', (e) => e.preventDefault());   // no leaving of the field
+				row.appendChild(b);
+			} else {
+				const b = button('fundus-bd-take', tr('Add'), () => take(true));
+				b.addEventListener('mousedown', (e) => e.preventDefault());
+				row.appendChild(b);
 			}
-			return box;
+			return row;
 		};
-		const openAt = (at) => {
+		const openAt = (at, e) => {
 			keep.at = at;
+			keep.what = e.detail === 0 && keep.back !== undefined ? keep.what || '' : '';   // with Enter, right after an entry: another one of the same kind
+			keep.names = {};
 			keep.seen = false;
 			o.again();
 		};
@@ -318,7 +282,7 @@
 			if (keep.at === l) {
 				box.append(el('span', 'fundus-bd-and', tr('and')), adder(l));
 			} else if (l.length < 8) {
-				box.appendChild(backTo(button('fundus-bd-addand', '+ ' + tr('and …'), () => openAt(l)), l));
+				box.appendChild(backTo(button('fundus-bd-addand', '+ ' + tr('and …'), (e) => openAt(l, e)), l));
 			}
 			const n = o.count(place.get(id(l)));
 			if (n !== '') {
@@ -335,7 +299,7 @@
 			box.appendChild(adder(null));
 			last.append(el('span', 'fundus-bd-or', lines.length ? tr('or') : ''), box);
 		} else {
-			last.append(el('span', 'fundus-bd-or', ''), backTo(button('fundus-bd-addor', '+ ' + (lines.length ? tr('or …') : tr('Rule …')), () => openAt('+')), '+'));
+			last.append(el('span', 'fundus-bd-or', ''), backTo(button('fundus-bd-addor', '+ ' + (lines.length ? tr('or …') : tr('Rule …')), (e) => openAt('+', e)), '+'));
 		}
 		wrap.appendChild(last);
 		return wrap;

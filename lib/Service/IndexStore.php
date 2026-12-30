@@ -2300,6 +2300,28 @@ class IndexStore {
 		return DocTypes::RULE . '.' . PaperRoles::RULE . '-' . DocRules::fingerprint(DocRules::current());
 	}
 
+	/** The senders of this user's entries, the most frequent first. @param array<int,true> $not entries left out (the private area) @return array<string,int> */
+	public function senders(string $uid, array $not = []): array {
+		$out = [];
+		foreach (array_merge([null], array_chunk(array_keys($not), self::CHUNK)) as $some) {   // all, and what is left out taken off again
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('c.sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id')
+				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('c.sender', $qb->createNamedParameter('')))
+				->groupBy('c.sender');
+			if ($some !== null) {
+				$qb->andWhere($qb->expr()->in('c.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+			}
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$out[(string)$row['sender']] = ($out[(string)$row['sender']] ?? 0) + ($some === null ? 1 : -1) * (int)$row['n'];
+			}
+			$r->closeCursor();
+		}
+		$out = array_filter($out, fn ($n) => $n > 0);
+		arsort($out);
+		return $out;
+	}
+
 	/** Entries still without type and sender (1.2.6.37; 0 once all are done – for the progress display). */
 	public function classesLeft(?string $owner): int {
 		$rule = $this->config->getAppValue('fundus', 'class_rule', '');

@@ -51,7 +51,7 @@ trait BinderWhy {
 		}
 		$free = array_filter($n['rules']['lines'], fn ($l) => self::free($l) && $this->lineSet($l, $u) !== []);
 		if ($free !== []) {   // holds by itself, whatever the binders above say (BinderLines, rule 3)
-			return array_merge($out, array_map(fn ($l) => $n['name'] . ': ' . $this->lineSaid($l), array_values($free)));
+			return array_merge($out, array_map(fn ($l) => $n['name'] . ': ' . $this->lineSaid($uid, $l), array_values($free)));
 		}
 		// by the rules: every level on the way with rules of its own has to agree (evaluate())
 		$way = [];
@@ -127,7 +127,7 @@ trait BinderWhy {
 		}
 		foreach ($rules['lines'] as $l) {
 			if ($this->lineSet($l, $u) !== []) {
-				$out[] = $this->lineSaid($l);
+				$out[] = $this->lineSaid((string)$u[$f]['owner'], $l);
 			}
 		}
 		foreach ($rules['years'] as $x) {
@@ -145,10 +145,10 @@ trait BinderWhy {
 	}
 
 	/** A line of the rules in words: 'recipient “Muster, Max” and “Musterweg” in the text' (BinderLines). */
-	private function lineSaid(array $line): string {
+	private function lineSaid(string $uid, array $line): string {
 		$say = ['to' => $this->l->t('recipient “{name}”'), 'from' => $this->l->t('sender “{name}”'), 'word' => $this->l->t('“{name}” in the text'), 'folder' => $this->l->t('it lies in the folder {name}')];
 		return implode(' ' . $this->l->t('and') . ' ', array_map(fn ($p) => $p[0] === 'word' && $p[1][0] === '-' ? str_replace('{name}', substr($p[1], 1), $this->l->t('without “{name}”'))
-			: str_replace('{name}', $p[1], $say[$p[0]]), $line));
+			: str_replace('{name}', $p[1], $say[$p[0]] ?? ($this->levelName($uid, $p[0]) ?: $this->l->t('Name')) . ' ' . $this->l->t('“{name}”')), $line));
 	}
 
 	/** The month the filing goes by at this node, "YYYY-MM" ("YYYY-00": the year alone), and where it is from. @return array{0:string,1:string} */
@@ -208,6 +208,18 @@ trait BinderWhy {
 			}
 		}
 		$name = Names::natural($v[1]);
+		if ($this->kindOf($this->slotStore($uid), $k) === 'name') {   // KINDS in Slots: never from the text
+			$forms = Slots::forms($k, $v[1]);
+			$on = fn (string $x): bool => array_filter($forms, fn ($w) => str_contains(Slots::bothWays($x), ' ' . $w . ' ')) !== [];
+			$to = $this->store->paper()->rolesOf([$f])[$f] ?? [];
+			return match (true) {
+				$on((string)($this->universe($uid, [$f])[$f]['sender'] ?? '')) => $this->l->t('it is the sender'),
+				Slots::own($k) && $on((string)($to['to'] ?? '')) => $this->l->t('it is the recipient'),
+				Slots::own($k) && PaperRoles::patient((string)($to['near'] ?? ''), [$v[1]]) !== '' => $this->l->t('the patient named in the letter'),
+				Alike::has(Alike::norm($top), $name) => $this->l->t('found in the file name or title'),
+				default => $this->l->t('recognised by Fundus'),
+			};
+		}
 		return Alike::has(Alike::norm($top), $name) ? $this->l->t('found in the file name or title')
 			: (Alike::has(Alike::norm($text), $name) || Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
 	}

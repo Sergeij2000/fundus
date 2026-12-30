@@ -401,23 +401,23 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
    One rule for everything that is a button: <button>, links styled as one (a.button, e.g. "Vorlage exportieren"),
    input buttons (1.2.7.56, Jo: "Vorlage exportieren" had been left out – one door). Not: the main action (.primary),
    the small arrow and picker buttons inside a field or a row, the fold heading. */
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fundus-bd-info):not(.fundus-hint-i) {
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) {
 	background: #fffdf6; border: 1px solid #cdbf94 !important; }
 /* under the mouse (1.2.7.111): in the dark look the light ground made the light text unreadable */
 #fundus-admin { --fundus-btn-hover: #fff8e4; }
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fundus-bd-info):not(.fundus-hint-i):not(:disabled):hover {
+#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i):not(:disabled):hover {
 	background: var(--fundus-btn-hover); border-color: #a08a3c !important; }
 @media (prefers-color-scheme: dark) {
 	#fundus-admin { --fundus-btn-hover: #4a4330; }
 	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
+	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
 }
 body[data-themes*="dark"] #fundus-admin { --fundus-btn-hover: #4a4330; }
 body[data-themes*="light"] #fundus-admin { --fundus-btn-hover: #fff8e4; }
 body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
+body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
 body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
-body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fundus-bd-info):not(.fundus-hint-i) { background: #fffdf6; border-color: #cdbf94 !important; }
+body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #fffdf6; border-color: #cdbf94 !important; }
 
 /* the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, chips, lists to open,
    explanations behind ⓘ, the count below */
@@ -476,25 +476,25 @@ body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist) { border-
 	border: 1px solid #cdbf94; border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); }
 .fundus-bd-lbox > .fundus-bd-ln { margin-left: auto; }
 .fundus-bd-ln { color: var(--color-text-maxcontrast, #767676); font-size: .92em; font-variant-numeric: tabular-nums; }
-.fundus-bd-chip-to { background: #f3e0ea; color: #74204d; }
+.fundus-bd-chip-to, .fundus-bd-chip-names { background: #f3e0ea; color: #74204d; }
 #fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 28px; padding: 1px 9px; font-size: .92em; }
-.fundus-bd-adder { flex: 1 1 220px; min-width: 0; display: block; }
+.fundus-bd-adder { position: relative; flex: 1 1 100%; min-width: 0; display: block; padding: 4px 2px; }
 .fundus-bd-adderin { position: relative; display: flex; align-items: center; padding-right: 44px; }
+.fundus-bd-wordin { padding-right: 3px; }
+#fundus-admin .fundus-bd-lines button.fundus-bd-take { flex: none; min-height: 30px; padding: 2px 10px; }
+/* what one goes by, then its value (1.3.6.39) */
+.fundus-bd-what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-right: 30px; }
+.fundus-bd-what > .fx-ord-what { flex: 1 1 100%; }
+#fundus-admin button.fundus-bd-shut { position: absolute; top: 0; right: 0; width: 30px; height: 30px; font-size: 20px; }
+.fundus-bd-adder > .fundus-bd-adderin { margin-top: 6px; border: 1px solid #cdbf94; border-radius: 8px; }
+.fundus-bd-lbox > .fundus-bd-and + .fundus-bd-adder { flex-basis: 100%; }
 #fundus-admin .fundus-bd-lines input.fundus-bd-chipin { flex: 1 1 auto; width: 100%; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
 .fundus-bd-lbox:focus-within { border-color: var(--color-main-text, #222); }
-.fundus-bd-choice { margin-top: 3px; border-top: 1px solid #e3dbc3; padding: 3px 0; max-height: 260px; overflow-y: auto; }
-.fundus-bd-choice[hidden] { display: none; }
-.fundus-bd-choicerow { display: flex; justify-content: space-between; gap: 10px; min-height: 34px; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
-.fundus-bd-choicerow > .fx-ord-n { flex: none; white-space: nowrap; }
-@media (pointer: coarse) { #fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 34px; } .fundus-bd-choicerow { min-height: 42px; padding: 10px 8px; } }
-.fundus-bd-choicerow.fundus-on { background: #efe6c8; color: #5a4a12; }
-@media (hover: hover) { .fundus-bd-choicerow:not(.fundus-on):hover { background: var(--color-background-hover, #f4f0e2); } }
+@media (pointer: coarse) { #fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 34px; } }
 @media (max-width: 640px) { .fundus-bd-or { width: auto; min-width: 24px; } }
-@media (prefers-color-scheme: dark) { .fundus-bd-lbox { border-color: #6b5f3e; } .fundus-bd-choice { border-top-color: #4a4433; } .fundus-bd-chip-to { background: #4d2a3d; color: #f5d3e4; } .fundus-bd-choicerow.fundus-on { background: #4a4126; color: #f0e2b0; } }
+@media (prefers-color-scheme: dark) { .fundus-bd-lbox { border-color: #6b5f3e; } :is(.fundus-bd-chip-to, .fundus-bd-chip-names) { background: #4d2a3d; color: #f5d3e4; } }
 body[data-themes*="dark"] .fundus-bd-lbox { border-color: #6b5f3e; }
-body[data-themes*="dark"] .fundus-bd-choice { border-top-color: #4a4433; }
-body[data-themes*="dark"] .fundus-bd-chip-to { background: #4d2a3d; color: #f5d3e4; }
-body[data-themes*="dark"] .fundus-bd-choicerow.fundus-on { background: #4a4126; color: #f0e2b0; }
+body[data-themes*="dark"] :is(.fundus-bd-chip-to, .fundus-bd-chip-names) { background: #4d2a3d; color: #f5d3e4; }
 #fundus-admin button.fundus-bd-morebtn { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 34px; margin: 0; padding: 2px 9px; border: 0 !important; background: transparent !important; color: var(--color-main-text, #222) !important; font-weight: 600; text-align: left; cursor: pointer; }
 .fundus-bd-moreset { min-width: 0; font-weight: normal; font-size: .92em; color: var(--color-text-maxcontrast, #767676); overflow-wrap: anywhere; }
 .fundus-bd-more { display: flex; flex-direction: column; gap: 6px; }

@@ -150,25 +150,35 @@
 <p>Create a binder of your own with <b>New filing binder</b>. Under <b>Rules</b> there are two rows:</p>
 <ul>
 <li><b>Comes in:</b> the lines by which documents come here, see <a href="#fh-rule-lines">below</a>.</li>
-<li><b>Sorted by:</b> the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with <b>A level of your own …</b>, for example “Kind of insurance” with the words liability, household and pension. Each word gets a tab. Tap the level to see its words, add some or take them away. Levels of your own also come into being <a href="#fh-place-order">when you file</a>. Fundus reads the <b>recipient</b> from the address by itself. People stand in the filing as “Example, Max”, as <b>senders</b>, too: so all given names of a family are together. “Max Example” and “Example, Max” are the same person. Names that stand in the text only do not count as recipients. What you enter at the level <b>Recipient</b> is also found in the file name or title and as the patient: a finding about Erika goes to Erika, even if it is addressed to a practice. Tabs with account numbers name the holder when the statements are addressed to somebody else. A level of your own without names does nothing; the rules say so.</li>
+<li><b>Sorted by:</b> the levels inside the binder, for example recipient, doctor and year. Make levels of your own there with <b>A level of your own …</b>, see <a href="#fh-levels">below</a>. Tap a level to see its names or words, add some or take them away. Fundus reads the <b>recipient</b> from the address by itself. People stand in the filing as “Example, Max”, as <b>senders</b>, too: so all given names of a family are together. “Max Example” and “Example, Max” are the same person. Names that stand in the text only do not count as recipients. What you enter at the level <b>Recipient</b> is also found in the file name or title and as the patient: a finding about Erika goes to Erika, even if it is addressed to a practice. Tabs with account numbers name the holder when the statements are addressed to somebody else.</li>
 </ul>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-binder-rules-light.webp" alt="The rules of a filing binder" width="532" height="318" loading="lazy"><img class="fx-shot-dark" src="help-img/en-binder-rules-dark.webp" alt="The rules of a filing binder" width="532" height="318" loading="lazy"></figure>
 </div>
 <p>What is seldom needed is behind <b>More</b>, for example the tick <b>Photos and videos</b> for a binder with your pictures.</p>
 <div class="fx-keep">
+<h3 id="fh-levels">Levels of your own: name, word or number</h3>
+<p>Under <b>Rules</b>, at <b>Sorted by</b>, tap <b>+ Level</b> and then <b>A level of your own …</b>. Give it a name and choose what it is:</p>
+<ul>
+<li><b>a name:</b> people or companies, for example for “Property management”. Choose them from the list of known names or enter a new one. “Max Example” and “Example, Max” are the same. A name counts when it sent the document or got it, not when the text only mentions it, for example in a booking.</li>
+<li><b>a word:</b> for “Kind of insurance”, say, the words liability, household and pension. Fundus looks for them in the whole text, and each gets a tab.</li>
+<li><b>a number:</b> you say what stands before it, for example “Customer number”. Each number gets a tab.</li>
+</ul>
+</div>
+<p>You can change later whether a level is a name or a word: tap the level. Levels from versions before 1.3.6.39 are words. A level without names or words does nothing; the rules say so. Levels of your own also come into being <a href="#fh-place-order">when you file</a>.</p>
+<div class="fx-keep">
 <h3 id="fh-rule-lines">Rules with “and” and “or”</h3>
 <p>At <b>Comes in</b>, <b>one</b> line is enough to bring a document here. Within a line <b>everything</b> has to hold.</p>
 </div>
 <ol>
-<li><b>+ Rule …</b> or <b>+ or …</b> begins a new line. Type a name or a word and choose below it what is meant: recipient, sender or word in the text.</li>
+<li><b>+ Rule …</b> or <b>+ or …</b> begins a new line. First choose what you go by: <b>Recipient</b>, <b>Sender</b>, <b>Doctor</b>, a level of your own with names, <b>Word in the text</b> or <b>Folder</b>.</li>
+<li>For names the list of those known appears at once, the most frequent first. Tap one, or type a few letters to shorten the list. The order of given and family name does not matter.</li>
 <li><b>+ and …</b> in a line adds another condition.</li>
 <li>The × takes an entry away; with the last one the line is gone. At the right you see how many documents the line finds.</li>
 </ol>
 <p>An example for the tab “Garden Road”: *Recipient Example, Erika* and *Word Garden Road*, or *Recipient Northern Light Ltd*. So Erika's letters that name the street are there, and all letters to the company as well.</p>
 <ul>
-<li><b>Recipient</b> is whom Fundus read as the recipient on the document. A line with a recipient holds whatever the binders above ask for.</li>
-<li><b>A word beside a recipient</b> may stand anywhere in the text. Without a recipient the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here.</li>
-<li><b>A folder</b> begins with “/”, or you choose it with the folder button in the input.</li>
+<li><b>Recipient</b> is whom Fundus read as the recipient on the document. A line with a recipient or a name of your own level holds whatever the binders above ask for.</li>
+<li><b>A word beside such a name</b> may stand anywhere in the text. Otherwise the word has to stand in the name, the title or at the beginning. If it stands in the text only, it needs a second sign, such as another word from here.</li>
 <li><b>A minus</b> before a word means “without”, for example “-reminder” at <b>+ and …</b>.</li>
 </ul>
 <p class="fx-tip"><b>Tip:</b> Wait with this step until Fundus has read all files. Otherwise binders are missing whose documents it doesn’t know yet. You can add them at any time with <b>Proposals</b>.</p>
@@ -470,7 +480,7 @@
 <ol>
 <li>Choose the card in the list, tap <b>File away</b> and go to the binder. The text of the document is shown at the bottom.</li>
 <li>Tap a word, such as the recipient's name. Part of a name is enough. With the mouse you can also mark it in the document beside the panel.</li>
-<li>If Fundus does not know the word yet, it asks once: “What is …?” Tap a suggestion such as <b>Doctor</b>, or type a name of your own, for example “Flight school”.</li>
+<li>If Fundus does not know the word yet, it asks once: “What is …?” Tap a suggestion such as <b>Doctor</b>, or type a level of your own, for example “Flight school”, and choose whether it is <a href="#fh-levels">a name or a word</a>.</li>
 </ol>
 <figure class="fx-help-shot"><img class="fx-shot-light" src="help-img/en-place-ask-light.webp" alt="A name Fundus does not know yet" width="608" height="406" loading="lazy"><img class="fx-shot-dark" src="help-img/en-place-ask-dark.webp" alt="A name Fundus does not know yet" width="608" height="406" loading="lazy"></figure>
 </div>

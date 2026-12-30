@@ -880,8 +880,9 @@ window.FundusFolder = window.FundusFolder || (function () {
  *   FundusOrder.path(box, o)   Health › [Recipient Erika Muster] › [Year 2026]. A tap on a level opens what can be done with it, right below
  *       o.tr, o.start (names before it), o.levels [{ k, name, v, is, all, own }], o.change(levels), o.rename(level) for own ones, o.hint (nothing there yet),
  *       o.all (levels to add: [{ id, name }]) – only where no document is at hand to tap in
- *       o.own(name, words) → the new level { k, name }: "A level of your own …" at the end of that list (1.3.6.15); o.names(level, add, away): its words, at the level
- *       o.persons() → [{ n, c }] names from the addresses, for the level "Recipient" (1.3.6.25); a level without any name says that nothing comes of it
+ *       o.own(name, kind, entries, label) → the new level { k, name }: "A level of your own …" at the end of that list (1.3.6.15); what it is – a name, a word, a
+ *       number – is chosen first (1.3.6.39), then only what belongs to that can be entered. o.kind(level, 'name'|'word'): changed later
+ *       o.names(level, add, away): its names or words, at the level. o.known(level id or '', typed): the known names (06-names.js). Of a level: kind, label
  *       o.keep  an object that lives longer than the drawing: which level stands open – the page is drawn anew whenever a number comes in
  *   FundusOrder.tree(box, r, o)  what sorted() answered: names and numbers, "without …" faint
  * Tests: ui/order.js, ui/order_rules.js
@@ -921,7 +922,18 @@ window.FundusFolder = window.FundusFolder || (function () {
 .fx-ord button.fx-ord-yes, #fundus-admin .fx-ord button.fx-ord-yes { font-weight: 600; }
 .fx-ord-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
 .fx-ord button.fx-ord-act[hidden], #fundus-admin .fx-ord button.fx-ord-act[hidden] { display: none; }
-.fx-ord-found { margin-top: 8px; }
+.fx-ord-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fx-ord button.fx-ord-kind, #fundus-admin .fx-ord button.fx-ord-kind { min-height: 36px; margin: 0; padding: 4px 13px; border: 1px solid var(--ord-line) !important; border-radius: 9px; background: var(--ord-card); color: inherit; font: inherit; font-size: 14px; font-weight: normal; cursor: pointer; }
+.fx-ord button.fx-ord-kind[aria-pressed=true], #fundus-admin .fx-ord button.fx-ord-kind[aria-pressed=true] { background: #7d671f; border-color: #7d671f !important; color: #fff; }
+.fx-names { width: 100%; min-width: 0; margin-top: 6px; --ord-line: var(--fa-card-line, var(--color-border-dark, #cdbf94)); --ord-card: var(--fa-card, var(--color-main-background, #fff)); }
+.fx-names input.fx-ord-field, #fundus-admin .fx-names input.fx-ord-field { width: 100%; min-height: 36px; margin: 0; box-sizing: border-box; }
+.fx-names-list { margin-top: 4px; }
+.fx-names button.fx-names-row, #fundus-admin .fx-names button.fx-names-row { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; margin: 0; padding: 6px 9px; box-sizing: border-box; border: 0 !important;
+	border-bottom: 1px solid var(--ord-line) !important; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: normal; line-height: 1.35; text-align: left; overflow-wrap: anywhere; white-space: normal; cursor: pointer; }
+.fx-names button.fx-names-row.fx-on, #fundus-admin .fx-names button.fx-names-row.fx-on { background: #efe6c8; color: #4c3f10; }
+.fx-names .fx-on .fx-ord-n { color: inherit; }
+@media (hover: hover) { .fx-names button.fx-names-row:not(.fx-on):hover, #fundus-admin .fx-names button.fx-names-row:not(.fx-on):hover { background: var(--fa-field, var(--color-background-hover, #f4f0e2)); } }
+@media (pointer: coarse) { .fx-names button.fx-names-row, #fundus-admin .fx-names button.fx-names-row { min-height: 44px; } }
 .fx-ord-err { color: #b3261e; } .fx-ord-err:empty { display: none; }
 .fx-ord-tree { list-style: none; margin: 0; padding: 0; }
 .fx-ord-tree li { display: flex; gap: 10px; justify-content: space-between; padding: 2px 4px; }
@@ -1008,6 +1020,8 @@ window.FundusFolder = window.FundusFolder || (function () {
 			}
 			if (l.names && o.names) {
 				menu.appendChild(namesOf(l));
+			} else if (l.label) {
+				menu.appendChild(el('div', 'fx-ord-words fx-ord-what', tr('The number behind “{name}”', { name: l.label })));
 			}
 			if (i > 0) {
 				menu.appendChild(btn('fx-ord-act', '← ' + tr('further up'), () => swap(i - 1)));
@@ -1026,21 +1040,41 @@ window.FundusFolder = window.FundusFolder || (function () {
 		/** The words of a level, each with a tab of its own: seen, taken away, added. */
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
-			w.appendChild(el('div', 'fx-ord-what', tr('Each of these gets a tab of its own')));
+			const name = l.kind === 'name';
+			const byItself = name && !String(l.k).startsWith('p:');   // Fundus reads it without any help
+			if (o.kind && !byItself && String(l.k).startsWith('p:')) {
+				w.appendChild(kinds(['name', 'word'], l.kind, (k) => k !== l.kind && o.kind(l, k)));
+			}
+			w.appendChild(el('div', 'fx-ord-what', byItself ? (l.k === 'person' ? tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')
+				: tr('Fundus reads this name from the document by itself. Names entered here also count in the file name or title.'))
+				: (name ? tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.') : tr('Each of these gets a tab of its own'))));
 			const list = el('div', 'fx-ord-wordlist');
-			l.names.forEach((n) => {
-				const c = el('span', 'fx-ord-word', n);
-				const x = btn('fx-ord-wordx', '×', () => o.names(l, [], [n]));
-				x.setAttribute('aria-label', tr('Remove “{name}”', { name: n }));
-				c.appendChild(x);
-				list.appendChild(c);
-			});
+			chips(list, l.names, (n) => o.names(l, [], [n]));
+			w.appendChild(list);
+			if (name) {
+				keep.names = keep.names || {};
+				w.appendChild(window.FundusNames({ tr, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known ? (q) => o.known(l.k, q) : null, pick: (n) => o.names(l, [n], []) }));
+			} else {
+				list.appendChild(wordField((v) => o.names(l, v, [])));
+			}
+			return w;
+		};
+		/** Entered already: each with a × */
+		const chips = (list, all, away) => all.forEach((n) => {
+			const c = el('span', 'fx-ord-word', n);
+			const x = btn('fx-ord-wordx', '×', () => away(n));
+			x.setAttribute('aria-label', tr('Remove “{name}”', { name: n }));
+			c.appendChild(x);
+			list.appendChild(c);
+		});
+		/** quiet: left with something typed, nothing happens yet (the form takes it along when it is sent: drawn anew now, the tap on "Add" would be lost) */
+		const wordField = (run, quiet) => {
 			const inp = field(tr('add a word …'));
 			const take = () => {
 				const v = words(inp.value);
 				inp.value = '';
 				if (v.length) {
-					o.names(l, v, []);
+					run(v);
 				}
 			};
 			inp.addEventListener('keydown', (e) => {
@@ -1049,49 +1083,23 @@ window.FundusFolder = window.FundusFolder || (function () {
 					take();
 				}
 			});
-			inp.addEventListener('change', take);
-			list.appendChild(inp);
-			w.appendChild(list);
-			if (l.k === 'person' && o.persons) {
-				// 1.3.6.28 (Jo: "assigning the names by itself should be easy"): nothing has to be entered
-				w.appendChild(el('div', 'fx-ord-what', tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')));
-				const more = el('div', 'fx-ord-found');
-				more.setAttribute('aria-live', 'polite');
-				w.appendChild(more);
-				const show = (found) => {
-					const have = l.names.map((n) => n.toLowerCase());
-					const left = found.filter((x) => !have.includes(x.n.toLowerCase()));
-					more.textContent = '';
-					if (!left.length) {
-						return;
-					}
-					more.appendChild(el('div', 'fx-ord-what', tr('Frequent names – tap one to find it there, too')));
-					const row = el('div', 'fx-ord-wordlist');
-					left.forEach((x) => {
-						const b = btn('fx-ord-act fx-ord-pick', '', () => {
-							b.disabled = true;
-							o.names(l, [x.n], []);
-						});
-						b.append('+ ' + x.n + ' ', el('span', 'fx-ord-n', Number(x.c).toLocaleString()));
-						row.appendChild(b);
-					});
-					more.appendChild(row);
-				};
-				if (keep.found) {
-					show(keep.found);
-				} else {
-					more.appendChild(el('div', 'fx-ord-what', tr('Looking for names in the addresses …')));
-					// (the page may be drawn anew meanwhile: asked once, the answer kept)
-					(keep.asking = keep.asking || o.persons()).then((f) => {
-						if (!f) {   // the filing is still being counted: asked again with the next drawing
-							throw new Error('counting');
-						}
-						keep.found = f;
-						show(f);
-					}).catch(() => { keep.asking = null; more.textContent = ''; });
-				}
+			if (!quiet) {
+				inp.addEventListener('change', take);
 			}
-			return w;
+			return inp;
+		};
+		/** What a level is – KINDS in lib/Service/Slots.php. */
+		const kinds = (which, now, run) => {
+			const r = el('div', 'fx-ord-kinds');
+			r.setAttribute('role', 'group');
+			r.setAttribute('aria-label', tr('This is'));
+			r.appendChild(el('span', 'fx-ord-what', tr('This is')));
+			which.forEach((k) => {
+				const b = btn('fx-ord-kind', { name: tr('a name'), word: tr('a word'), number: tr('a number') }[k], () => run(k));
+				b.setAttribute('aria-pressed', String(k === now));
+				r.appendChild(b);
+			});
+			return r;
 		};
 		const field = (hint) => {
 			const i = el('input', 'fx-pd-input fx-ord-field');
@@ -1101,7 +1109,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 			i.setAttribute('aria-label', hint);
 			return i;
 		};
-		/** "A level of your own …": its name and, when they are at hand, the words that get a tab. */
+		/** "A level of your own …": its name, what it is, and then only what belongs to that. What is entered so far lives in keep.form. */
 		const ownForm = () => {
 			keep.at = '+';
 			sel = -1;
@@ -1109,16 +1117,28 @@ window.FundusFolder = window.FundusFolder || (function () {
 				x.classList.remove('fx-ord-on');
 				x.setAttribute('aria-expanded', 'false');
 			});
+			const d = keep.form = keep.form || { name: '', kind: '', list: [], label: '', names: {} };
 			menu.textContent = '';
 			menu.hidden = false;
 			const f = el('form', 'fx-ord-new');
-			const name = field(tr('Name, e.g. kind of insurance'));
+			const name = field(tr('Name, e.g. property management'));
 			name.maxLength = 40;
-			const w = field(tr('Words, e.g. liability; household; pension'));
-			const err = el('div', 'fx-ord-err');
+			name.value = d.name;
+			name.addEventListener('input', () => { d.name = name.value; });
+			const again = () => {
+				const typing = document.activeElement === name;
+				ownForm();
+				if (typing) {
+					menu.querySelector('input').focus({ preventScroll: true });
+				}
+			};
+			const err = el('div', 'fx-ord-err', d.err || '');
 			err.setAttribute('aria-live', 'polite');
+			const shut = () => {
+				keep.at = keep.form = undefined;
+			};
 			const no = btn('fx-ord-act', tr('Cancel'), () => {
-				keep.at = undefined;
+				shut();
 				menu.hidden = true;
 				menu.textContent = '';
 			});
@@ -1126,18 +1146,57 @@ window.FundusFolder = window.FundusFolder || (function () {
 			yes.type = 'submit';
 			const row = el('div', 'fx-ord-btns');
 			row.append(no, yes);
-			f.append(name, w, el('div', 'fx-ord-what', tr('Each word gets a tab. You can also leave this empty and tap the words in your documents when you file.')), err, row);
+			f.append(name, kinds(['name', 'word', 'number'], d.kind, (k) => {
+				d.kind = k;
+				d.list = [];
+				d.err = '';
+				again();
+			}));
+			const list = el('div', 'fx-ord-wordlist');
+			const put = (v) => {
+				d.list = [...new Set(d.list.concat(v))];
+				again();
+				const i = menu.querySelector('.fx-ord-wordlist input');
+				if (i) {
+					i.focus({ preventScroll: true });
+				}
+			};
+			chips(list, d.list, (n) => {
+				d.list = d.list.filter((x) => x !== n);
+				again();
+			});
+			if (d.kind === 'name') {
+				f.append(el('div', 'fx-ord-what', tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.')), list,
+					window.FundusNames({ tr, have: d.list, keep: d.names, known: o.known ? (q) => o.known('', q) : null, pick: (n) => put([n]) }));
+			} else if (d.kind === 'word') {
+				list.appendChild(wordField(put, true));
+				f.append(el('div', 'fx-ord-what', tr('Each word gets a tab. You can also leave this empty and tap the words in your documents when you file.')), list);
+			} else if (d.kind === 'number') {
+				const lab = field(tr('What stands before the number, e.g. customer number'));
+				lab.maxLength = 60;
+				lab.value = d.label;
+				lab.addEventListener('input', () => { d.label = lab.value; });
+				f.append(el('div', 'fx-ord-what', tr('Fundus reads the number behind these words, and each number gets a tab.')), lab);
+			}
+			f.append(err, row);
 			f.addEventListener('submit', async (e) => {
 				e.preventDefault();
-				if (!name.value.trim()) {
+				if (!d.name.trim()) {
 					name.focus();
 					return;
 				}
+				if (!d.kind) {
+					err.textContent = tr('Please choose what it is.');
+					return;
+				}
+				if (d.kind === 'word' && list.querySelector('input').value.trim()) {   // typed, not yet taken
+					d.list = [...new Set(d.list.concat(words(list.querySelector('input').value)))];
+				}
 				yes.disabled = true;
 				try {
-					const l = await o.own(name.value.trim(), words(w.value));
-					keep.at = undefined;
-					name.value = w.value = '';   // nothing typed is left: the page may be drawn anew
+					const l = await o.own(d.name.trim(), d.kind, d.kind === 'number' ? [] : d.list, d.kind === 'number' ? d.label.trim() : '');
+					shut();
+					menu.querySelectorAll('input').forEach((x) => { x.value = ''; });   // nothing typed is left: the page may be drawn anew
 					if (levels.some((x) => key(x) === l.k)) {
 						set(levels);
 					} else {
@@ -1198,11 +1257,11 @@ window.FundusFolder = window.FundusFolder || (function () {
 			line.appendChild(s);
 		}
 		box.append(line);
-		// levels only names make, and there are none: said, else one looks for tabs that never come
+		// levels only an entry makes, and there is none: said, else one looks for tabs that never come
 		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && !l.names.length && String(l.k).startsWith('p:')) : [];
 		empty.forEach(([l, i]) => {
-			const p = el('div', 'fx-ord-empty', tr('“{name}” has no names yet and does nothing.', { name: l.name }) + ' ');
-			const add = btn('fx-ord-act', tr('Add names …'), () => {
+			const p = el('div', 'fx-ord-empty', (l.kind === 'name' ? tr('“{name}” has no names yet and does nothing.', { name: l.name }) : tr('“{name}” has no words yet and does nothing.', { name: l.name })) + ' ');
+			const add = btn('fx-ord-act', l.kind === 'name' ? tr('Add names …') : tr('Add words …'), () => {
 				const b = line.querySelectorAll('.fx-ord-level')[i];
 				if (sel !== i) {
 					open(i, b);
@@ -1262,5 +1321,158 @@ window.FundusFolder = window.FundusFolder || (function () {
 		}
 	}
 
-	window.FundusOrder = { path, tree };
+	window.FundusOrder = { path, tree, dress, el };
+})();
+/*
+ * A NAME IS ENTERED HERE AND NOWHERE ELSE (Jo: "a name must be enterable at a level that consumes a name … and nowhere else"; "I see no way here to choose
+ * names that are known already"). Used by the lines of the rules (js/binders 01-lines.js), at a level and for a new level (05-order.js). The server's list
+ * and its rules: BinderLines::namesFor(); the kinds of levels: Slots, KINDS.
+ *
+ *   FundusNames(o) → the element
+ *     o.tr
+ *     o.known(typed) → Promise({ names: [{ v, n }], more, pending }); none: nobody's papers are known (the administrator's template), only typing
+ *     o.pick(name)   chosen or entered anew
+ *     o.have         names not to be offered again
+ *     o.keep         an object that lives longer than the drawing: what is typed, what was answered
+ *     o.close()      Esc; none: Esc only empties the field
+ *     o.free         a remark for what else may be typed ("@address")
+ *
+ * RULES
+ *  1. The list stands there before anything is typed, the most frequent first, each with how many documents it has.
+ *  2. Any part of the name, in any order: "Sample, Max", "Max Sample" and "max sam" find the same. A comma belongs to the name and divides nothing.
+ *  3. The marked row is what Enter takes: the name typed out, else the first one found; none before something is typed. What nobody knows is a row of its own: 'Enter "…" anew'.
+ *  4. Leaving the field does nothing: what is typed stays, the list stays. A finger on a phone goes from the field to the list.
+ * Test: tests/ui/names_field.js
+ */
+(function () {
+	'use strict';
+	if (window.FundusNames) {
+		return;
+	}
+	const { el } = window.FundusOrder;
+	/** A name as it is compared: its words, whatever stands between them and in whatever order. */
+	const same = (s) => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
+
+	window.FundusNames = function (o) {
+		const tr = o.tr;
+		const keep = o.keep || {};
+		const have = (o.have || []).map(same);
+		window.FundusOrder.dress();
+		const box = el('div', 'fx-names');
+		const inp = el('input', 'fx-pd-input fx-ord-field');
+		inp.type = 'text';
+		inp.spellcheck = false;
+		inp.autocapitalize = 'words';
+		inp.autocomplete = 'off';
+		inp.placeholder = o.known ? tr('Search or enter a name') : tr('Enter a name');
+		inp.value = keep.q || '';
+		inp.setAttribute('aria-label', inp.placeholder);
+		inp.setAttribute('role', 'combobox');
+		inp.setAttribute('aria-expanded', 'true');
+		const list = el('div', 'fx-names-list');
+		list.setAttribute('role', 'listbox');
+		const note = el('div', 'fx-ord-what');
+		note.setAttribute('aria-live', 'polite');
+		let rows = [];
+		let mark = 0;
+		let timer = 0;
+		const take = (v) => {
+			clearTimeout(timer);
+			keep.q = inp.value = '';
+			inp.blur();   // nothing typed is left: the page may be drawn anew
+			o.pick(v);
+		};
+		const lit = () => rows.forEach((r, i) => {
+			r.b.classList.toggle('fx-on', i === mark);
+			r.b.setAttribute('aria-selected', String(i === mark));
+		});
+		const show = () => {
+			const q = inp.value.trim();
+			const a = keep.of || {};
+			const fresh = keep.for === q;
+			const found = (fresh ? a.names || [] : []).filter((x) => !have.includes(same(x.v)));
+			list.textContent = '';
+			rows = found.map((x) => ({ v: x.v, n: x.n }));
+			const exact = rows.findIndex((r) => same(r.v) === same(q));
+			if (q && exact < 0 && (fresh || !o.known) && !have.includes(same(q))) {
+				rows.push({ v: q, anew: true });
+			}
+			mark = exact >= 0 ? exact : q ? 0 : -1;
+			rows.forEach((r) => {
+				r.b = el('button', 'fx-names-row');
+				r.b.type = 'button';
+				r.b.setAttribute('role', 'option');
+				r.b.append(el('span', '', r.anew ? (o.known ? tr('Enter “{name}” anew', { name: r.v }) : tr('Take “{name}”', { name: r.v })) : r.v));
+				if (r.n) {
+					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
+				}
+				r.b.addEventListener('click', () => take(r.v));
+				list.appendChild(r.b);
+			});
+			lit();
+			note.textContent = o.known && !fresh ? tr('Loading …') : [a.failed || '', a.pending ? tr('Fundus is still working out senders and recipients: names may be missing here.') : '',
+				a.more > 0 ? tr('{n} more – type to find them', { n: Number(a.more).toLocaleString() }) : '', o.known && !q && !rows.length && !a.failed ? tr('No names known yet.') : '', o.free || ''].filter(Boolean).join(' ');
+			note.hidden = !note.textContent;
+		};
+		const ask = async () => {
+			const q = inp.value.trim();
+			if (!o.known || (keep.for === q && !(keep.of || {}).failed)) {
+				show();
+				return;
+			}
+			const mine = keep.ask = (keep.ask || 0) + 1;
+			const a = await o.known(q).catch((e) => ({ names: [], failed: e.message || tr('This did not work.') }));
+			if (mine === keep.ask) {
+				keep.for = q;
+				keep.of = a;
+				if (box.isConnected) {
+					show();
+				}
+			}
+		};
+		inp.addEventListener('input', () => {
+			keep.q = inp.value;
+			show();
+			clearTimeout(timer);
+			timer = setTimeout(ask, 180);
+		});
+		inp.addEventListener('keydown', async (e) => {
+			if (e.isComposing) {
+				return;
+			}
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				const q = inp.value.trim();
+				if (q && o.known && keep.for !== q) {   // typed faster than the server answers
+					clearTimeout(timer);
+					await ask();
+					if (inp.value.trim() !== q) {
+						return;
+					}
+				}
+				if (rows[mark]) {
+					take(rows[mark].v);
+				}
+			} else if (e.key === 'Escape' && (o.close || inp.value)) {
+				e.preventDefault();
+				e.stopPropagation();   // the field shuts, not the page around it
+				keep.q = inp.value = '';
+				if (o.close) {
+					inp.blur();   // nothing typed is left: the page may be drawn anew
+					o.close();
+				} else {
+					ask();
+				}
+			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+				e.preventDefault();
+				mark = e.key === 'ArrowDown' ? (mark + 1) % rows.length : (Math.max(mark, 0) + rows.length - 1) % rows.length;
+				lit();
+				rows[mark].b.scrollIntoView({ block: 'nearest' });
+			}
+		});
+		box.append(inp, list, note);
+		show();
+		ask();
+		return box;
+	};
 })();

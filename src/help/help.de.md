@@ -139,25 +139,35 @@ Die Vorlage **Privatperson** besteht aus sieben Ordnern wie im Regal: 1 Finanzen
 Einen eigenen Ordner legst du mit **Neuer Ablageordner** an. Unter **Regeln** stehen zwei Zeilen:
 
 - **Hinein kommt:** die Zeilen, nach denen Dokumente hierher kommen, siehe [unten](#fh-rule-lines).
-- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, zum Beispiel „Versicherungsart“ mit den Wörtern Haftpflicht, Hausrat und Rente. Jedes Wort bekommt ein Register. Ein Tipp auf die Stufe zeigt ihre Wörter, dort kannst du sie ergänzen und entfernen. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order). Den **Empfänger** liest Fundus selbst aus der Anschrift. Personen stehen in der Ablage als „Muster, Max“, auch als **Absender**: So liegen alle Vornamen eines Nachnamens beieinander. „Max Muster“ und „Muster, Max“ sind dieselbe Person. Namen, die nur im Text vorkommen, zählen nicht als Empfänger. Was du bei der Stufe **Empfänger** einträgst, findet Fundus zusätzlich im Dateinamen oder Titel und als Patient: Ein Befund über Erika kommt zu Erika, auch wenn er an eine Praxis adressiert ist. Register mit Kontonummern nennen den Inhaber, wenn er nicht der Empfänger der Auszüge ist. Eine eigene Stufe ohne Namen hat keine Wirkung, Fundus weist in den Regeln darauf hin.
+- **Sortiert nach:** die Stufen im Ordner, zum Beispiel Empfänger, Arzt und Jahr. Eigene Stufen legst du dort mit **Eigene Stufe …** an, siehe [unten](#fh-levels). Ein Tipp auf eine Stufe zeigt ihre Namen oder Wörter, dort kannst du sie ergänzen und entfernen. Den **Empfänger** liest Fundus selbst aus der Anschrift. Personen stehen in der Ablage als „Muster, Max“, auch als **Absender**: So liegen alle Vornamen eines Nachnamens beieinander. „Max Muster“ und „Muster, Max“ sind dieselbe Person. Namen, die nur im Text vorkommen, zählen nicht als Empfänger. Was du bei der Stufe **Empfänger** einträgst, findet Fundus zusätzlich im Dateinamen oder Titel und als Patient: Ein Befund über Erika kommt zu Erika, auch wenn er an eine Praxis adressiert ist. Register mit Kontonummern nennen den Inhaber, wenn er nicht der Empfänger der Auszüge ist.
 
 ![Die Regeln eines Ablageordners](binder-rules 70%)
 
 Selten Gebrauchtes steht hinter **Mehr**, zum Beispiel der Haken **Fotos und Videos** für einen Ordner mit deinen Aufnahmen.
 
+### Eigene Stufen: Name, Wort oder Nummer {#fh-levels}
+
+Unter **Regeln** bei **Sortiert nach** auf **+ Stufe** und dann **Eigene Stufe …** tippen. Gib ihr einen Namen und wähle, was sie ist:
+
+- **ein Name:** Personen oder Firmen, zum Beispiel für „Hausverwaltung“. Du wählst sie aus der Liste der bekannten Namen oder gibst einen neuen ein. „Max Muster“ und „Muster, Max“ sind dasselbe. Ein Name zählt, wenn er Absender oder Empfänger des Dokuments ist, nicht wenn der Text ihn nur erwähnt, etwa in einer Buchung.
+- **ein Wort:** zum Beispiel für „Versicherungsart“ die Wörter Haftpflicht, Hausrat und Rente. Fundus sucht sie im ganzen Text, und jedes bekommt ein Register.
+- **eine Nummer:** Du gibst an, was davor steht, zum Beispiel „Kundennummer“. Jede Nummer bekommt ein Register.
+
+Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stufe tippen. Stufen aus Versionen vor 1.3.6.39 sind Wörter. Eine Stufe ohne Namen oder Wörter hat keine Wirkung, Fundus weist in den Regeln darauf hin. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
+
 ### Regeln mit „und“ und „oder“ {#fh-rule-lines}
 
 Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. Innerhalb einer Zeile muss **alles** zutreffen.
 
-1. **+ Regel …** oder **+ oder …** beginnt eine neue Zeile. Tippe einen Namen oder ein Wort und wähle darunter, was gemeint ist: Empfänger, Absender oder Wort im Text.
-2. **+ und …** in einer Zeile fügt eine weitere Bedingung hinzu.
-3. Das × nimmt einen Eintrag weg, beim letzten verschwindet die Zeile. Rechts steht, wie viele Dokumente die Zeile findet.
+1. **+ Regel …** oder **+ oder …** beginnt eine neue Zeile. Wähle zuerst, wonach es geht: **Empfänger**, **Absender**, **Arzt**, eine eigene Stufe mit Namen, **Wort im Text** oder **Ordner**.
+2. Bei Namen erscheint sofort die Liste der bekannten, die häufigsten oben. Tippe einen an, oder tippe ein paar Buchstaben, um die Liste zu verkürzen. Die Reihenfolge von Vor- und Nachname ist egal.
+3. **+ und …** in einer Zeile fügt eine weitere Bedingung hinzu.
+4. Das × nimmt einen Eintrag weg, beim letzten verschwindet die Zeile. Rechts steht, wie viele Dokumente die Zeile findet.
 
 Ein Beispiel für das Register „Gartenstraße“: *Empfänger Muster, Erika* und *Wort Gartenstraße*, oder *Empfänger Nordlicht GmbH*. So liegen dort Erikas Briefe, in denen die Straße vorkommt, und dazu alle Briefe an die Firma.
 
-- **Empfänger** ist, wen Fundus auf dem Dokument als Empfänger gelesen hat. Eine Zeile mit Empfänger gilt unabhängig davon, was die Ordner darüber verlangen.
-- **Ein Wort neben einem Empfänger** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Ohne Empfänger muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier.
-- **Ein Ordner** beginnt mit „/“, oder du wählst ihn mit dem Ordnerknopf im Eingabefeld.
+- **Empfänger** ist, wen Fundus auf dem Dokument als Empfänger gelesen hat. Eine Zeile mit Empfänger oder mit einem Namen einer eigenen Stufe gilt unabhängig davon, was die Ordner darüber verlangen.
+- **Ein Wort neben einem solchen Namen** darf irgendwo im Text stehen, „Gartenstr.“ zählt wie „Gartenstraße“. Sonst muss das Wort im Namen, im Titel oder am Anfang stehen. Steht es nur im Text, braucht es ein zweites Zeichen, etwa ein weiteres Wort von hier.
 - **Ein Minus** vor einem Wort heißt „ohne“, zum Beispiel „-Mahnung“ in **+ und …**.
 
 > **Tipp:** Warte mit diesem Schritt, bis Fundus alle Dateien eingelesen hat. Sonst fehlen Ordner, deren Dokumente noch nicht bekannt sind. Mit **Vorschläge** lassen sie sich jederzeit ergänzen.
@@ -473,7 +483,7 @@ Ein Ablageordner sortiert sich innen selbst, zum Beispiel **Gesundheit › Empf�
 
 1. Die Karte in der Liste auswählen, auf **Ablegen** tippen und zum Ablageordner gehen. Unten steht der Text des Dokuments.
 2. Ein Wort antippen, etwa den Namen des Empfängers. Bei einem Namen genügt ein Teil davon. Mit der Maus kannst du auch im Dokument daneben markieren.
-3. Kennt Fundus das Wort noch nicht, fragt es einmal: „Was ist …?“ Tippe auf einen Vorschlag wie **Arzt** oder schreibe einen eigenen Namen hinein, zum Beispiel „Flugschule“.
+3. Kennt Fundus das Wort noch nicht, fragt es einmal: „Was ist …?“ Tippe auf einen Vorschlag wie **Arzt** oder schreibe eine eigene Stufe hinein, zum Beispiel „Flugschule“, und wähle, ob sie [ein Name oder ein Wort](#fh-levels) ist.
 
 ![Ein Name, den Fundus noch nicht kennt](place-ask 80%)
 

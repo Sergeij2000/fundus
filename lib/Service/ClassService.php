@@ -122,19 +122,7 @@ class ClassService {
 	/** Senders the user's entries have, most frequent first (suggestions). */
 	private function senders(string $uid): array {
 		try {
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('c.sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class', 'c')
-				->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id')
-				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))
-				->andWhere($qb->expr()->neq('c.sender', $qb->createNamedParameter('')))
-				->groupBy('c.sender')->orderBy('n', 'DESC')->setMaxResults(300);
-			$r = $qb->executeQuery();
-			$out = [];
-			while ($row = $r->fetch()) {
-				$out[] = (string)$row['sender'];
-			}
-			$r->closeCursor();
-			return $out;
+			return array_map('strval', array_keys(array_slice($this->store->senders($uid), 0, 300, true)));
 		} catch (\Throwable $e) {
 			return [];
 		}

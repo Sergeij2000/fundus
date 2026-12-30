@@ -486,10 +486,10 @@ trait BinderBranches {
 		return $out;
 	}
 
-	/** A sender with one or two papers gets no tab of its own, nor anything below it. */
+	/** A sender with one or two papers gets no tab of its own unless the reader entered it, nor anything below it. */
 	private static function withoutFew(array $virt, array $tabs): array {
 		foreach ($virt as $id => $v) {
-			if ($v['auto'] === 'sender' && count($tabs[$id] ?? []) < 3) {
+			if ($v['auto'] === 'sender' && empty($v['told']) && count($tabs[$id] ?? []) < 3) {
 				unset($virt[$id]);
 			}
 		}

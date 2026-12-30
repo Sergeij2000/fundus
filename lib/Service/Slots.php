@@ -7,12 +7,21 @@ namespace OCA\Fundus\Service;
 /**
  * PLACEHOLDERS, the text side (1.3.6.14, Jo: "Health → recipient → kind → doctor → year … placeholders for the real words in the documents; the
  * list must be extendable, best by marking words in a document" and "no technocratic approach with hundreds of definitions").
+ *
+ * KINDS (1.3.6.39, Jo: "a name must be enterable at a level that consumes a name – recipient, doctor, company, property manager – and nowhere else; when a
+ * level of one's own is made it has to be chosen whether it is a name or something else"). kind() is the one place that says it:
+ *   name    recipient, sender, doctor, bank, own ones made as such. Only who sent the paper or whom it is for counts, a patient, and the reader's own words in
+ *           the file name or title; where no sender could be read, its first lines (letterhead()). Merely mentioned in the text – in a booking, in a letter about somebody – a name never counts, at no level.
+ *   word    kind of document, own ones made as such: looked for in the whole text
+ *   number  account, number plate, own ones by what stands before the number
+ *   self    year, month, folder: nothing to enter
  * How they are used: THE ORDER INSIDE A BINDER in BinderOrder. Pure functions on text, no database. Test: tests/server/slots.php
  *
  * A placeholder is a level of the order ("Doctor"); what it stands for on one paper is its value ("Dr. Beispiel"). Kinds of finding the value:
  *   words   – one of the names the reader tapped in a document; the only kind with a list, and nobody has to look after it
  *   label   – what stands behind the same words as on the paper tapped ("Customer no. 4711-08")
  *   account, plate – recognised by their shape
+ *   name    – a person or a company (1.3.6.39), see KINDS below
  *   sender, doctor, bank, kind – what Fundus knows of the paper already (sender, document type), until a name is tapped
  */
 final class Slots {
@@ -20,16 +29,18 @@ final class Slots {
 	public const BUILTIN = ['person', 'account', 'bank', 'doctor', 'kind', 'plate', 'sender', 'year', 'month', 'folder'];
 	/** Levels whose value is read from the paper's text or class – all but year, month, folder and the bare sender. */
 	public const PLAIN = ['year', 'month', 'folder'];
+	/** Levels of the kind "name" everybody has. */
+	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38 */
-	public const RULE = 3;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39 */
+	public const RULE = 4;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
 	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
 	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
 	public const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
-	private const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union|building society|(?<!\p{L})(?:banc[ao]|banque|banka|caixa|caja|cr[ée]dit (?:agricole|mutuel|lyonnais|suisse))(?!\p{L})/iu';
+	public const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union|building society|(?<!\p{L})(?:banc[ao]|banque|banka|caixa|caja|cr[ée]dit (?:agricole|mutuel|lyonnais|suisse))(?!\p{L})/iu';
 
 	/** Is this a level? Own ones are "p:" and six signs. */
 	public static function ok(mixed $k): bool {
@@ -40,6 +51,21 @@ final class Slots {
 		return str_starts_with($k, 'p:');
 	}
 
+	/** KINDS above. @param string $how as kept with an own level: words, name, label */
+	public static function kind(string $k, string $how = ''): string {
+		return match (true) {
+			self::own($k) => ['name' => 'name', 'label' => 'number'][$how] ?? 'word',
+			in_array($k, self::NAMES, true) => 'name',
+			in_array($k, self::PLAIN, true) => 'self',
+			default => $k === 'kind' ? 'word' : 'number',
+		};
+	}
+
+	/** What stands before a number, as it is kept: "Kundennummer" and "Kunden-Nr." are one. */
+	public static function label(string $s): string {
+		return trim(preg_replace('/ ?(?:nummer|nr)$/u', ' nr', trim(Alike::norm($s))) ?? '');
+	}
+
 	/** A name without what stands around it now and then, as norm() writes it, without the outer spaces. */
 	public static function core(string $words): string {
 		$n = trim(Alike::norm($words));
@@ -47,9 +73,17 @@ final class Slots {
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
 
+	/** A company without its legal form and what follows, cut as Fundus cuts senders (DocTypes): "Sample Management GmbH", "Sample GmbH" → "Sample Management", "Sample".
+	 *  @param bool $only only of what has such a form, else '' */
+	public static function firm(string $n, bool $only = true): string {
+		$s = preg_replace('/[ ,]+(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L}).*$/u', '', $n, 1, $has) ?? $n;
+		return $has === 0 || preg_match(self::DOCTOR, $n) ? ($only ? '' : $n) : (DocTypes::shortName($s) ?: $s);
+	}
+
 	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
 	public static function forms(string $k, string $w): array {
-		return $k === 'person' ? Names::forms($w) : array_values(array_unique([self::core(Names::natural($w)), self::core($w)]));
+		return $k === 'person' || Names::person($w) !== '' ? Names::forms($w) : array_values(array_unique(array_filter([self::core(Names::natural($w)), self::core($w),
+			str_contains($s = $k === 'kind' ? '' : self::firm($w), ' ') ? self::core($s) : ''], fn ($x) => $x !== '')));   // one word alone says too little: valueOf()
 	}
 
 	/** All forms of several names. @param array $words @return list<string> */
@@ -65,6 +99,18 @@ final class Slots {
 	/** A name of a level as it is shown (Names, rule 1). */
 	public static function shown(string $k, string $n): string {
 		return $k === 'person' || $k === 'sender' ? Names::listed($n, $k === 'person') : $n;
+	}
+
+	/** The first three lines of a paper no sender was read on – there stands who sent it –, without the one it is addressed to. */
+	private static function letterhead(string $raw, string $to): string {
+		$l = array_slice(array_values(array_filter(array_map('trim', preg_split('/\R/u', mb_substr($raw, 0, 1500, 'UTF-8')) ?: []), fn ($x) => $x !== '')), 0, 3);
+		return implode('', array_map(fn ($x) => self::plainText(Alike::norm($x)), array_filter($l, fn ($x) => $to === '' || !str_contains($x, $to))));
+	}
+
+	/** A name read on a paper, to look for one in: as it stands there and in the natural order. */
+	public static function bothWays(string $n): string {
+		$t = Names::natural($n);
+		return self::plainText(Alike::norm($t === trim($n) ? $n : $n . ' ' . $t));
 	}
 
 	/** A text (made by Alike::norm()) as core() writes names. */
@@ -107,8 +153,7 @@ final class Slots {
 
 	/**
 	 * The value of one placeholder on one paper: [key, name], or null when nothing on it says so.
-	 * A tapped name counts first in the sender, then in the title (the reader's own words). Doctor, bank and sender are who sent the paper: what is known of
-	 * its sender goes before any name somewhere in the text (1.3.6.38). A person: person(); an account: PaperRoles, where the paper was read by its places.
+	 * A tapped name counts first in the sender, then in the title (the reader's own words). Of a name never the text (KINDS). A person: person(); an account: PaperRoles, where the paper was read by its places.
 	 * @param array $slot id, how, label, vals: list of [name, words…] with 'c' => their core()
 	 * @param array{0:string,1:string,2:string,3:string,4:string,5:string,6?:?array} $doc title and name (plain), text (plain), raw text, sender, document type's name, sender (plain), PaperRoles
 	 */
@@ -119,9 +164,19 @@ final class Slots {
 			$v = self::person($slot, $doc);
 			return $v === null ? null : [$v[0], $v[1]];
 		}
-		$who = in_array($slot['id'], ['doctor', 'bank', 'sender'], true);
-		$look = array_map(fn ($w) => [$w, false], $who ? [$from, $top] : [$from, $top, $text]);
-		if (self::own($slot['id']) || $slot['id'] === 'kind') {
+		$kind = self::kind($slot['id'], $slot['how']);
+		foreach ($kind === 'name' && trim($sender) !== '' ? $slot['vals'] : [] as $x) {
+			if (($f = self::core(self::firm($x['n']))) !== '' && $f === self::core(self::firm($sender, false))) {
+				return [self::nameKey($x['n']), $x['n']];
+			}
+		}
+		if ($kind === 'name' && self::own($slot['id'])) {   // whoever of its names sent the paper, or got it
+			$p = PaperRoles::patient((string)($paper['near'] ?? ''), array_column($slot['vals'], 'n'));
+			return self::known($slot, $from, false) ?? self::known($slot, self::bothWays((string)($paper['to'] ?? '')), false)
+				?? ($p !== '' ? [self::nameKey($p), $p] : self::known($slot, $top, false)) ?? (trim($sender) === '' ? self::known($slot, self::letterhead($raw, ''), false) : null);
+		}
+		$look = array_map(fn ($w) => [$w, false], $kind === 'name' ? [$from, $top] : [$from, $top, $text]);
+		if ($kind === 'word') {
 			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
 		}
 		foreach ($look as [$where, $part]) {
@@ -140,7 +195,7 @@ final class Slots {
 			default => '',
 		};
 		if ($v === '') {
-			return $who ? self::known($slot, $text, false) : null;
+			return $kind === 'name' && trim($sender) === '' ? self::known($slot, self::letterhead($raw, (string)($paper['to'] ?? '')), false) : null;
 		}
 		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
 		if ($slot['how'] === 'account') {
@@ -524,7 +579,7 @@ final class Slots {
 		if (preg_match('/(?<!\p{L})(\p{L}[\p{L}]*(?:[ \-.]{1,2}(?:Nr|Nummer|No|Number|ID|Kennzeichen))?)$/iu', $before, $m) !== 1 || mb_strlen($m[1], 'UTF-8') < 4) {
 			return null;
 		}
-		$label = preg_replace('/ ?(?:nummer|nr)$/u', ' nr', trim(Alike::norm($m[1])));   // "Kundennummer" and "Kunden-Nr." are one
+		$label = self::label($m[1]);
 		if (preg_match('/^(?:konto|kontonummer|konto nr|kto|kto nr|girokonto nr|depot|depotnummer|depot nr|account.*|iban)$/', $label)) {
 			return ['k' => 'account'];
 		}

@@ -10,7 +10,7 @@
  *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
  *                          on a Mac; o.terms(node) → Promise(numbers): how many each line of the rules brings;
- *                          o.suggest(text) → Promise(names): recipients and senders for the lines (01-lines.js)
+ *                          o.known(level, text) → Promise({names, more, pending}): the names there are (js/ask 06-names.js)
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -646,37 +646,40 @@
 			};
 			// "Comes in": its lines (01-lines.js), each with how many documents it brings
 			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
-			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, suggest: o.suggest, own: o.template, count: lineCount(n, r) }),
-				info1('all', t('One line is enough; within a line everything has to hold. A recipient is whom Fundus read on the document. A line with a recipient holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
-				+ ' ' + t('Beside a recipient a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
+			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, count: lineCount(n, r) }),
+				info1('all', t('First choose what you go by, then its value. One line is enough; within a line everything has to hold. Names count when they sent the document or got it, not when the text only mentions them. A line with a recipient or a name of your own level holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
+				+ ' ' + t('Beside such a name a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
 				+ ' ' + t('Without any line a binder holds what its tabs hold and what you file by hand.')), 'fundus-bd-in');
 			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
 			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
 			const abox = el('div', 'fundus-bd-order');
 			const pathBox = el('div');
 			const seen = el('div', 'fundus-bd-sorted');
+			/** A level says something else from now on: other tabs. */
+			const otherNames = async (ask) => {
+				try {
+					info.levels = (await ask()).levels;
+					redraw();
+					if (o.reload) {
+						setInfo(await o.reload());
+						redraw();
+						afterPending();
+					}
+				} catch (e) {
+					msg.textContent = e.message;
+				}
+			};
 			window.FundusOrder.path(pathBox, {
-				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => ({ k, name: names.get(k), names: info.levels.find((x) => x.id === k).names })), all: info.levels || [],
+				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => Object.assign({}, info.levels.find((x) => x.id === k), { k })), all: info.levels || [],
 				keep: orderOf[n.id] = orderOf[n.id] || {},
-				own: o.levelAdd ? async (name, words) => {
-					const a = await o.levelAdd(name, words);
+				own: o.levelAdd ? async (name, kind, list, label) => {
+					const a = await o.levelAdd(name, kind, list, label);
 					info.levels = a.levels;
 					return { k: a.id, name: a.levels.find((x) => x.id === a.id).name };
 				} : null,
-				names: o.levelNames ? async (l, add, away) => {
-					try {
-						info.levels = (await o.levelNames(l.k, add, away)).levels;
-						redraw();
-						if (o.reload) {   // other names, other tabs
-							setInfo(await o.reload());
-							redraw();
-							afterPending();
-						}
-					} catch (e) {
-						msg.textContent = e.message;
-					}
-				} : null,
-				persons: o.persons ? () => o.persons(n) : null,
+				known: o.known,
+				kind: o.levelKind ? (l, kind) => otherNames(() => o.levelKind(l.k, kind)) : null,
+				names: o.levelNames ? (l, add, away) => otherNames(() => o.levelNames(l.k, add, away)) : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
 					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });
@@ -692,7 +695,7 @@
 				} : null,
 			});
 			abox.append(pathBox, seen);
-			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it or to see its words. New ones, such as doctor or flight school, you make here with “A level of your own …” or when you file: tap the word in the document.')), 'fundus-bd-by');
+			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it or to see its names or words. New ones, such as property management, you make here with “A level of your own …” – first say whether it is a name, a word or a number – or when you file: tap the word in the document.')), 'fundus-bd-by');
 			if (o.sorted && (r.auto || []).length) {
 				const key2 = n.id + ':' + JSON.stringify((r.auto || []).map((k) => [k, (info.levels.find((x) => x.id === k) || {}).names])) + ':' + n.count;
 				const had = sortedOf[n.id];

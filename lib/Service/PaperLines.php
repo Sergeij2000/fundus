@@ -220,27 +220,30 @@ class PaperLines {
 	 */
 	public function names(string $uid, string $like = '', ?array $ids = null, array $not = []): array {
 		$of = $c = [];
-		foreach ($ids === null ? [null] : array_chunk($ids, 500) as $some) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('p.file_id', 'p.to_key', 'p.to_name', 'p.flags')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
-				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.to_key', $qb->createNamedParameter('')));
-			foreach (Alike::words(Alike::norm($like)) as $w) {
-				$qb->andWhere($qb->expr()->like('p.to_key', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($w) . '%')));
-			}
-			if ($some !== null) {
-				$qb->andWhere($qb->expr()->in('p.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
-			}
-			$r = $qb->executeQuery();
-			while (($row = $r->fetch()) !== false) {
-				if (!isset($not[(int)$row['file_id']])) {
+		// all in one question, and what is left out taken off again: a user may have a hundred thousand papers
+		foreach ([[$ids === null ? [null] : array_chunk($ids, 500), 1], [array_chunk($ids === null ? array_keys($not) : array_keys(array_intersect_key($not, array_flip($ids))), 500), -1]] as [$parts, $sign]) {
+			foreach ($parts as $some) {
+				$qb = $this->db->getQueryBuilder();
+				$qb->select('p.to_key', 'p.to_name', 'p.flags')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+					->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.to_key', $qb->createNamedParameter('')))
+					->groupBy('p.to_key', 'p.to_name', 'p.flags');
+				foreach (Alike::words(Alike::norm($like)) as $w) {
+					$qb->andWhere($qb->expr()->like('p.to_key', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($w) . '%')));
+				}
+				if ($some !== null) {
+					$qb->andWhere($qb->expr()->in('p.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+				}
+				$r = $qb->executeQuery();
+				while (($row = $r->fetch()) !== false) {
 					$k = (string)$row['to_key'];
 					$n = Names::listed((string)$row['to_name'], ((int)$row['flags'] & 1) > 0);
-					$c[$k] = ($c[$k] ?? 0) + 1;
-					$of[$k][$n] = ($of[$k][$n] ?? 0) + 1;
+					$c[$k] = ($c[$k] ?? 0) + $sign * (int)$row['n'];
+					$of[$k][$n] = ($of[$k][$n] ?? 0) + $sign * (int)$row['n'];
 				}
+				$r->closeCursor();
 			}
-			$r->closeCursor();
 		}
+		$c = array_filter($c, fn ($n) => $n > 0);
 		arsort($c);
 		$out = [];
 		foreach ($c as $k => $n) {

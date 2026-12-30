@@ -2090,13 +2090,14 @@ class BinderService {
 				}
 				continue;
 			}
-			if ($kind === 'sender' && $this->wordPack === null && count($g['set']) < 3 && !isset($virt[self::autoId($parent, $kind, (string)$k)])) {
+			$told = $kind === 'sender' && $this->isTold($uid, $kind, (string)$k);   // entered by the reader: always a tab
+			if ($kind === 'sender' && !$told && $this->wordPack === null && count($g['set']) < 3 && !isset($virt[self::autoId($parent, $kind, (string)$k)])) {
 				continue;   // a sender with one or two papers gets no tab of its own (in parts: seen at the end, wholeInParts())
 			}
 			$vid = self::autoId($parent, $kind, (string)$k);
 			$virt[$vid] ??= ['id' => $vid, 'parent' => $parent, 'name' => $g['name'], 'depth' => $at['depth'] + 1, 'path' => array_merge($at['path'], [$g['name']]),
 				'sort' => $g['sort'], 'auto' => $kind, 'rules' => self::cleanRules([]), 'key' => (string)$k, 'none' => $k === '-' && $g['sort'] === 1]
-				+ ($parent > 0 ? ['base' => $at['path']] : []);   // base: the way of the binder's own part, for settle()
+				+ ($told ? ['told' => true] : []) + ($parent > 0 ? ['base' => $at['path']] : []);   // base: the way of the binder's own part, for settle()
 			$out[$vid] = ($out[$vid] ?? []) + $g['set'];
 			$this->autoSplit($uid, $o, $virt[$vid], $li + 1, $g['set'], $u, $out, $virt);
 		}

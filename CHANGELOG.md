@@ -3,6 +3,21 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.39 — 2026-12-30
+**New**
+- **Every level says what it is: a name, a word or a number.** A new level asks for it first and then only offers what belongs to it. Levels made earlier are words; one tap makes them names. The same question comes when a level is made while filing.
+- **Known names are there to choose from**, the most frequent first with the number of documents, before anything is typed. Typing shortens the list; "Max Sample" and "Sample, Max" find the same person. New names can still be entered.
+- **"Comes in" asks first what you go by** – recipient, sender, doctor, bank, a level of your own with names, a word in the text or a folder –, then for its value. Nothing is guessed from what is typed any more.
+
+**Changed**
+- **A name counts at every level only where it sent the document or got it**, as the patient, or in the file name or title. Before, a doctor, a sender or a name of your own level was also taken from the text, so that a bank statement lay with a practice named in a booking.
+- A sender entered at the level keeps its tab, even with one or two documents.
+
+**Fixed**
+- "Given name family name" typed at "Comes in" became a word although the recipient was known.
+- "Family name, given name" typed at a level was divided at the comma into two entries.
+- A company entered with its legal form was not found as a sender, which is kept without it.
+
 ## 1.3.6.38 — 2026-12-30
 **New**
 - **Rules with "and" and "or".** At "Comes in" every line stands by itself: "+ and …" adds a condition to a line, "+ or …" begins another one. So a tab can take the letters to one person that name a certain street, and besides all letters to a company. Entries are recipient, sender, word or folder; a minus means "without". Each line shows how many documents it brings.

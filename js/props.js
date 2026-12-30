@@ -2504,18 +2504,26 @@
 				inp.autocomplete = 'off';
 				inp.placeholder = tr('something else …');
 				inp.setAttribute('aria-label', tr('Name it yourself'));
-				const ok = el('button', 'fx-ord-chip', tr('OK'));
-				ok.type = 'submit';
-				f.append(inp, ok);
-				f.addEventListener('submit', (e) => {
-					e.preventDefault();
+				// a new level says what it is right away (1.3.6.39): a name counts as sender or recipient only, a word anywhere in the text
+				const kinds = el('div', 'fx-ord-chips fx-ord-newkind');
+				kinds.append(el('span', 'fx-ord-what', tr('This is')), ...[['name', tr('a name')], ['words', tr('a word')]].map(([how, t]) => chip(t, () => own(how))));
+				kinds.hidden = true;
+				const own = (how) => {
 					const name = inp.value.trim();
 					const known = g.sug.find((x) => low(x.name) === low(name));
-					if (name) {
-						add(known || { k: '', name });
+					if (known || (name && how)) {
+						add(known || { k: '', name, how });
+					} else if (name) {
+						kinds.querySelector('button').focus();
 					} else {
 						inp.focus();
 					}
+				};
+				inp.addEventListener('input', () => { kinds.hidden = !inp.value.trim(); });
+				f.append(inp, kinds);
+				f.addEventListener('submit', (e) => {
+					e.preventDefault();
+					own('');
 				});
 				line.appendChild(f);
 				askBox.appendChild(line);
