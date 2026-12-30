@@ -769,7 +769,7 @@ The button **OCR** at the top of the document lays the recognised text over the 
 - **Which folders?** You decide, see [Choose folders for text recognition](#fh-setup-myocr).
 - **Your original** is not lost. It is in Nextcloud among the versions of the file.
 - **A red OCR** in the list means: it did not work, the file is unchanged. The reason appears when you point at it with the mouse.
-- **OCR incomplete** means: single pages could not be read. To see which, open the document and tap **OCR**.
+- **OCR incomplete** means: single pages have no recognised text, for example because they are very large (plans, maps) or reading them took too long. To see which, open the document and tap **OCR**.
 - **Long PDFs** are read in several turns. Until all pages are read, the PDF counts as waiting.
 - **The latest scans** are found in the filter with **OCR** and the sorting **Recently recognised**.
 

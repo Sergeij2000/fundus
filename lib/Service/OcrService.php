@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 17;
+	public const SERVICE = 18;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
@@ -60,6 +60,8 @@ class OcrService {
 	public const NOTE_ALL = 'text of all pages kept beside the file';
 	/** … but for these: "12, 15-17". */
 	public const NOTE_LACKS = 'text kept beside the file; not readable: ';
+	/** Recognised, the text is in the file – but not of these pages (service 18, 1.3.6.35: very large ones, or recognising them took too long). */
+	public const NOTE_LEFT = 'recognised; pages left without text: ';
 	/** A service before 17 read this many pages in one go: up to here nothing can be missing. */
 	private const ONE_GO = 20;
 	private const NOTE_OLD = 'read: waits for a newer OCR service';
@@ -695,7 +697,7 @@ class OcrService {
 			$out = [];
 			while ($row = $r->fetch()) {
 				$out[(int)$row['file_id']] = (int)$row['state'] === self::ST_DONE
-					? ['s' => 'done', 't' => (int)$row['updated']] + (str_starts_with((string)($row['note'] ?? ''), self::NOTE_LACKS) ? ['miss' => substr((string)$row['note'], strlen(self::NOTE_LACKS))] : [])
+					? ['s' => 'done', 't' => (int)$row['updated']] + self::missOf((string)($row['note'] ?? ''))
 					: ['s' => 'failed', 'why' => (string)($row['note'] ?? '')];
 			}
 			$r->closeCursor();
@@ -703,6 +705,16 @@ class OcrService {
 		} catch (\Throwable $e) {
 			return [];   // no table yet (before the migration): nothing to show
 		}
+	}
+
+	/** The pages missing, as noted by readNote() or leftNote(). @return array{miss?:string} */
+	private static function missOf(string $note): array {
+		foreach ([self::NOTE_LACKS, self::NOTE_LEFT] as $p) {
+			if (str_starts_with($note, $p)) {
+				return ['miss' => substr($note, strlen($p))];
+			}
+		}
+		return [];
 	}
 
 	/**
@@ -1080,7 +1092,7 @@ class OcrService {
 				if ($code === 0) {
 					return $back;   // the service is not there
 				}
-				$this->setState((int)$row['file_id'], self::ST_QUEUED, ($row['note'] ?? '') === self::NOTE_READ ? self::NOTE_READ : null, (int)$row['tries'], (int)$row['mtime']);
+				$this->setState((int)$row['file_id'], self::ST_QUEUED, self::wanted($row), (int)$row['tries'], (int)$row['mtime']);
 				$atService[$u]--;
 				$waiting[$u] = ($waiting[$u] ?? 0) + 1;
 				$need--;
@@ -1088,6 +1100,11 @@ class OcrService {
 			}
 		}
 		return $back;
+	}
+
+	/** What is wanted of a PDF that goes back on the list: only its text, its text once more, or (null) simply recognised (1.3.6.35: "once more" was forgotten). */
+	private static function wanted(array $row): ?string {
+		return in_array($row['note'] ?? '', [self::NOTE_READ, self::NOTE_REDO], true) ? $row['note'] : null;
 	}
 
 	/** Per user: PDFs waiting and PDFs at the service now. @return array{0:array<string,int>,1:array<string,int>} */
@@ -1234,7 +1251,7 @@ class OcrService {
 		}
 		if ($code === 404) {
 			// the service lost it (restarted, or an older service without jobs): handed over again – with what is wanted of it (1.3.6.26: "only the text" was forgotten)
-			$this->setState($fileId, self::ST_QUEUED, ($row['note'] ?? '') === self::NOTE_READ ? self::NOTE_READ : null, $tries, 0);
+			$this->setState($fileId, self::ST_QUEUED, self::wanted($row), $tries, 0);
 			return 'done';
 		}
 		$st = json_decode($body, true);
@@ -1288,7 +1305,7 @@ class OcrService {
 				if ($tc === 200 && is_string($tb)) {
 					$this->sideText = $tb;
 				}
-				$this->writeResult($row, $out);
+				$this->writeResult($row, $out, is_array($st['missing'] ?? null) ? self::leftNote($st['missing']) : null);
 				$this->sideText = null;
 			}
 			$this->ask('DELETE', '/jobs/' . rawurlencode($job), ['timeout' => 15]);
@@ -1370,7 +1387,8 @@ class OcrService {
 		}
 	}
 
-	private function writeResult(array $row, string $pdf): void {
+	/** @param ?string $left the note about pages the service left without text (leftNote()) */
+	private function writeResult(array $row, string $pdf, ?string $left = null): void {
 		$fileId = (int)$row['file_id'];
 		$owner = (string)$row['owner'];
 		$mtime = (int)$row['mtime'];
@@ -1411,6 +1429,10 @@ class OcrService {
 			}
 			if ($why === 'nogain' || ($why === 'notext' && ($row['note'] ?? '') === self::NOTE_REDO)) {
 				$this->setState($fileId, self::ST_DONE, self::NOTE_NOGAIN, $tries + 1, $mtime);   // stays as it is, not tried again
+				return;
+			}
+			if ($why === 'notext' && $left !== null) {
+				$this->setState($fileId, self::ST_DONE, $left, $tries + 1, $mtime);   // nothing to save, but not because nothing is on it: said as such
 				return;
 			}
 			if ($why === 'notext') {
@@ -1532,7 +1554,7 @@ class OcrService {
 			}
 			$mtime = (int)$now->getMTime();
 			$this->config->setAppValue('fundus', 'ocr_nover', '0');   // a PDF with its original kept: the count starts anew
-			$this->setState($fileId, self::ST_DONE, null, $tries + 1, $mtime);
+			$this->setState($fileId, self::ST_DONE, $left, $tries + 1, $mtime);
 			$this->noteSpeed($fileId);
 			$this->dropBad($now);
 			if ($this->sideNeeded) {
@@ -1803,6 +1825,16 @@ class OcrService {
 
 	/** What is noted about a text kept beside the file. @param array<mixed> $missing pages the service could not read */
 	public static function readNote(array $missing): string {
+		return self::pagesNote(self::NOTE_LACKS, $missing) ?? self::NOTE_ALL;
+	}
+
+	/** What is noted about a file with its text in it. @param array<mixed> $missing pages the service left without text */
+	public static function leftNote(array $missing): ?string {
+		return self::pagesNote(self::NOTE_LEFT, $missing);
+	}
+
+	/** "…: 12, 15-17", null when no page is missing. @param array<mixed> $missing */
+	private static function pagesNote(string $say, array $missing): ?string {
 		$p = array_values(array_unique(array_filter(array_map('intval', $missing), fn ($x) => $x > 0)));
 		sort($p);
 		$out = [];
@@ -1815,9 +1847,9 @@ class OcrService {
 			}
 		}
 		if ($out === []) {
-			return self::NOTE_ALL;
+			return null;
 		}
-		$t = self::NOTE_LACKS . implode(', ', array_map(fn ($r) => $r[0] === $r[1] ? (string)$r[0] : $r[0] . '-' . $r[1], $out));
+		$t = $say . implode(', ', array_map(fn ($r) => $r[0] === $r[1] ? (string)$r[0] : $r[0] . '-' . $r[1], $out));
 		return mb_strlen($t, 'UTF-8') > 250 ? mb_substr($t, 0, (int)mb_strrpos(mb_substr($t, 0, 248, 'UTF-8'), ',', 0, 'UTF-8'), 'UTF-8') . ' …' : $t;
 	}
 
@@ -1901,7 +1933,7 @@ class OcrService {
 
 	/** The service's text without ocrmypdf's notes for pages it left alone. */
 	private function sideClean(string $t): string {
-		$t = (string)preg_replace('/\[OCR skipped on page\(s\)[^\]]*\]/i', '', $t);
+		$t = (string)preg_replace('/\[(?:OCR skipped on page\(s\)[^\]]*|skipped page)\]/i', '', $t);
 		return str_replace("\f", "\n\n", $t);
 	}
 

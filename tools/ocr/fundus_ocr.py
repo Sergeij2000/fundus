@@ -20,7 +20,7 @@ carry the shared key (header X-Fundus-Key).
          (redo: the PDF's own earlier recognition is replaced – it gave nonsense, Fundus 1.2.6.53)
          (who: the user, hashed – users take turns)
                                 (oversample: small scans recognised at this resolution, 1.1.1.83)
-  GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail", "missing": [pages without text, read=1 only]}
+  GET    /jobs/<id>             -> {"state": queued|running|done|failed, "error", "detail", "missing": [pages left without text]}
   GET    /jobs/<id>/pdf         -> the new PDF (state done)
   DELETE /jobs/<id>             -> forgets the job and its files
   POST   /still?size=N&head=H   body: the first H bytes of a video, then its last bytes (size N in all)
@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '17'
+SERVICE = '18'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -262,7 +262,37 @@ def gentle(cmd):
     """The same with one core and without the very large pages."""
     c = list(cmd)
     c[c.index('--jobs') + 1] = '1'
-    return c[:-2] + (GENTLE if has_option('--skip-big') and '--skip-big' not in c else []) + c[-2:]
+    return without_big(c, GENTLE)
+
+
+# ---------------------------------------------------------------- PAGES LEFT OUT (service 18, Fundus 1.3.6.35)
+# ocrmypdf leaves pages without text and calls the PDF done all the same: very large ones (--skip-big) and those tesseract took too long for.
+# Nobody was told. Now they are named in the job's answer ("missing"), as the unreadable ones of read=1 (EVERY PAGE, rule 3).
+#  1. Its note about skipped pages in the plain text does not say why: a page that has text of its own, or is blank, is skipped as well and
+#     lacks nothing. So the large ones are taken from what it says while working – with --skip-big it must not be --quiet: without_big() is
+#     the only place that sets this option.
+#  2. A page that took too long stands in the plain text as "[skipped page]"; with read=1 its part counts as failed and is read page by page.
+# Test: tests/ocr_left.py
+BIG_RE = re.compile(r'^\s*(\d+)\s*page too big, skipping OCR', re.M)
+SLOW_PAGE = '[skipped page]'
+
+
+def without_big(cmd, option):
+    """The command with pages above this size (--skip-big N) left out, and saying which."""
+    if not has_option('--skip-big') or '--skip-big' in cmd:
+        return list(cmd)
+    return [('--no-progress-bar' if x == '--quiet' else x) for x in cmd[:-2]] + option + cmd[-2:]
+
+
+def left_out(res, text):
+    """The pages ocrmypdf left without text. @param text the plain text it wrote beside the PDF"""
+    out, page = {int(x) for x in BIG_RE.findall(res.stderr or '')}, 1
+    for x in text.split('\f'):
+        m = re.fullmatch(r'\[OCR skipped on page\(s\) (?:\d+-)?(\d+)\]', x.strip())
+        if x.strip() == SLOW_PAGE:
+            out.add(page)
+        page = int(m[1]) + 1 if m else page + 1
+    return sorted(out)
 
 
 def read_dpi(src):
@@ -347,6 +377,8 @@ def read_part(cmd, gs, inside, flat, dpi, first, last, d, st, total, end):
         res = run(gentle(c), timeout=max(1, end - time.time()))
     if res.returncode != 0 and read_text(part).strip():
         res.returncode = 0   # the text is there; what was wrong with the PDF nobody keeps does not matter
+    if res.returncode == 0 and left_out(res, read_text(part)):
+        res.returncode, res.stderr = 124, 'took too long'   # PAGES LEFT OUT, rule 2
     if res.returncode == 0 and total <= RETRY_MAX_PAGES:
         turned = turned_tries(c, flat, out, part, d)
         if turned is not None:
@@ -708,7 +740,6 @@ def worker():
                     read = res is not None and res.returncode == 0
                 if not read and not more:
                     if st.get('read'):
-                        st['missing'] = []
                         cmd = gentle(cmd)   # as before 15, but never again without a limit
                     res = run(cmd, timeout=TIMEOUT)
                     if no_memory(res, before):
@@ -721,7 +752,7 @@ def worker():
                             st['how'] = 'with little memory; very large pages left without text'
                 if not more and res.returncode != 0 and too_big(res) and has_option('--skip-big'):
                     # the other pages get their text; pages above 250 megapixels stay as they are
-                    res2 = run(cmd[:-2] + ['--skip-big', '250', src, dst], timeout=TIMEOUT)
+                    res2 = run(without_big(cmd, ['--skip-big', '250']), timeout=TIMEOUT)
                     if res2.returncode == 0 and os.path.isfile(dst):
                         st['how'] = 'very large pages left without text'
                     res = res2
@@ -737,6 +768,7 @@ def worker():
                 elif read:
                     st.update(state='done')
                 elif res.returncode == 0 and os.path.isfile(dst):
+                    st['missing'] = left_out(res, read_text(side))
                     try:
                         turned = turned_tries(cmd, src, dst, side, d)
                         if turned is not None:

@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.35 — 2026-12-30
+**Fixed**
+- Text recognition left very large pages (plans, maps) without text and said nothing about it. Such PDFs now read "OCR incomplete" in the list; which pages it concerns is told when you tap **OCR** in the open document. The same for pages whose recognition took too long. Needs the OCR service 18 of this version (the installer brings it); PDFs recognised earlier are not marked afterwards.
+- A PDF to be recognised once more keeps that when the OCR service is started anew.
+
 ## 1.3.6.34 — 2026-12-30
 **Fixed**
 - A clip could show the same place twice: a tab of your own and one that Fundus makes by itself ("Sorted by") had the same name and both held it. They are one tab now, for all filing binders. Taken out by hand, a document does not come back into it.
