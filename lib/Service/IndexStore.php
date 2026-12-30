@@ -447,6 +447,20 @@ class IndexStore {
 		return $out;
 	}
 
+	/** The entries that hold one of these words, looked up as they are stored. @param list<string> $words @return list<int> */
+	public function idsWithWords(array $words): array {
+		$terms = array_values($this->lookupTerms(array_keys($this->wordsOf(implode(' ', $words)))));
+		if ($terms === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('file_id')->from('fundus_post')->where($qb->expr()->in('term_id', $qb->createNamedParameter($terms, IQueryBuilder::PARAM_INT_ARRAY)));
+		$r = $qb->executeQuery();
+		$ids = array_map('intval', array_column($r->fetchAll(), 'file_id'));
+		$r->closeCursor();
+		return $ids;
+	}
+
 	/**
 	 * Term ids matching a stem exactly and by prefix (for words still being typed).
 	 *

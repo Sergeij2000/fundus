@@ -11,7 +11,8 @@ namespace OCA\Fundus\Service;
  *
  * RULES
  *  1. Recipient: the address field, whoever stands there – person, company, society, practice, office. Whole, never shortened. "c/o" and "attn"
- *     are not the recipient. No address field: what is printed as account holder or card holder. Else open.
+ *     are not the recipient. No address field: what is printed as account holder or card holder, or as holder of a securities account ("Depotinhaber: …",
+ *     1.3.6.45 – a deal's bill is no bank statement, so nothing else follows from it). Else open.
  *  2. A letter to a practice or hospital with "Patient: …" on it: the patient, when that name is known already (Jo, 30.12.).
  *  3. Sender: the small line above the address, then the letterhead, then the foot of the page. On a bank statement its bank.
  *  4. Any other name on the sheet is only mentioned. It never becomes recipient or sender, however sure it looks.
@@ -50,6 +51,9 @@ final class PaperRoles {
 		$toFrom = $to !== '' ? 'address' : '';
 		if ($to === '' && $holder !== '') {
 			[$to, $toFrom] = [$holder, 'holder'];
+		}
+		if ($to === '' && ($depot = self::holder($above[0] ?? [], DocWords::DEPOT_HOLDER)) !== '') {
+			[$to, $toFrom] = [$depot, 'holder'];
 		}
 		$near = $toFrom === 'address' && preg_match(Slots::DOCTOR, $to . ' ' . implode(' ', $field['more'])) ? self::near($one) : '';
 		if (($p = self::patient($near, $known)) !== '') {
@@ -94,7 +98,8 @@ final class PaperRoles {
 		$f = self::field($lines, Names::sender($text, false), true);
 		$sure = $f !== null;
 		$holder = self::holder(self::above($lines));
-		return ['to' => $sure ? $f['name'] : $holder, 'toFrom' => $sure ? 'address' : ($holder !== '' ? 'holder' : ''), 'holder' => $holder, 'said' => $sure && $f['person'],
+		$whose = $holder !== '' ? $holder : self::holder(self::above($lines), DocWords::DEPOT_HOLDER);
+		return ['to' => $sure ? $f['name'] : $whose, 'toFrom' => $sure ? 'address' : ($whose !== '' ? 'holder' : ''), 'holder' => $holder, 'said' => $sure && $f['person'],
 			'near' => $sure && preg_match(Slots::DOCTOR, $f['name'] . ' ' . implode(' ', $f['more'])) ? self::near($lines) : ''];
 	}
 
@@ -330,9 +335,9 @@ final class PaperRoles {
 	}
 
 	/** Who the account belongs to: printed with a colon, never out of a sentence ("the account holder is told …"). */
-	private static function holder(array $lines): string {
-		$with = array_values(array_filter($lines, fn ($l) => !preg_match('/(?:' . DocWords::any(DocWords::HOLDER) . ')(?! ?:)/iu', $l[3])));
-		$v = self::value($with, DocWords::any(DocWords::HOLDER), '/^(\p{Lu}.{2,70})$/u');
+	private static function holder(array $lines, array $label = DocWords::HOLDER): string {
+		$with = array_values(array_filter($lines, fn ($l) => !preg_match('/(?:' . DocWords::any($label) . ')(?! ?:)/iu', $l[3])));
+		$v = self::value($with, DocWords::any($label), '/^(\p{Lu}.{2,70})$/u');
 		return trim(preg_replace('/,? ?\d{5} \p{Lu}.*$/u', '', $v) ?? $v, ' ,');
 	}
 

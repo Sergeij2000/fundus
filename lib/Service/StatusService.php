@@ -107,6 +107,10 @@ class StatusService {
 		if ($words === null && ($cl = $this->store->classesLeft($uid)) > 0) {
 			$words = self::wordsProgress($this->store->countEntries($uid), $cl) + ['cls' => true];
 		}
+		// then where the names stand on the PDFs (1.3.6.45): until it is through, papers may lie under "without recipient"
+		if ($words === null && ($ln = \OCP\Server::get(Indexer::class)->linesProgress()) !== null) {
+			$words = $ln + ['lines' => true];
+		}
 		// reorganized after an update (1.2.6.32): the users are told, once and below the bar
 		$reorg = $this->store->reorganizing();
 		if ($words !== null && $reorg !== null) {

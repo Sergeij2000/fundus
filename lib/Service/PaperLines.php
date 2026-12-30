@@ -55,24 +55,23 @@ class PaperLines {
 	}
 
 	/**
-	 * The next PDFs after this id, and which of them have no lines yet for the file as it is.
+	 * The next PDFs before this id – the newest first (1.3.6.45, Jo: this year's papers lay under "without recipient") –, and which of them have no lines yet for the file as it is.
 	 * @return array{rows:list<array{file_id:int,owner:string,mtime:int}>,last:int,seen:int}
 	 */
-	public function next(int $after, int $limit): array {
+	public function next(int $before, int $limit): array {
 		$docs = [];
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('file_id', 'owner', 'mtime')->from('fundus_docs')
-			->where($qb->expr()->gt('file_id', $qb->createNamedParameter($after, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)))
+			->where($qb->expr()->lt('file_id', $qb->createNamedParameter(min($before, MailService::BASE), IQueryBuilder::PARAM_INT)))
 			->andWhere($qb->expr()->eq('mimetype', $qb->createNamedParameter('application/pdf')))
-			->orderBy('file_id', 'ASC')->setMaxResults($limit);
+			->orderBy('file_id', 'DESC')->setMaxResults($limit);
 		$r = $qb->executeQuery();
 		while (($row = $r->fetch()) !== false) {
 			$docs[(int)$row['file_id']] = ['file_id' => (int)$row['file_id'], 'owner' => (string)$row['owner'], 'mtime' => (int)$row['mtime']];
 		}
 		$r->closeCursor();
 		if ($docs === []) {
-			return ['rows' => [], 'last' => $after, 'seen' => 0];
+			return ['rows' => [], 'last' => $before, 'seen' => 0];
 		}
 		$todo = $docs;
 		$qb = $this->db->getQueryBuilder();
@@ -85,7 +84,24 @@ class PaperLines {
 			}
 		}
 		$r->closeCursor();
-		return ['rows' => array_values($todo), 'last' => max(array_keys($docs)), 'seen' => count($docs)];
+		return ['rows' => array_values($todo), 'last' => min(array_keys($docs)), 'seen' => count($docs)];
+	}
+
+	/** Those without any lines, to be tried once more: up to 1.3.6.44 a PDF that could not be read at that moment was noted as one without a place. */
+	public function forgetBare(): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete('fundus_lines')->where($qb->expr()->isNull('pages'))->executeStatement();
+	}
+
+	/** How many PDFs there are: counted once for a whole run (Indexer::fillLines()), for it opens every entry. */
+	public function pdfs(): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('*'))->from('fundus_docs')->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('application/pdf')))
+			->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter(MailService::BASE, IQueryBuilder::PARAM_INT)));
+		$r = $qb->executeQuery();
+		$n = (int)$r->fetchOne();
+		$r->closeCursor();
+		return $n;
 	}
 
 	/**
@@ -262,11 +278,7 @@ class PaperLines {
 	 */
 	public function stats(): array {
 		$n = ['pdf' => 0, 'read' => 0, 'bare' => 0, 'statements' => 0, 'accounts' => 0, 'holder' => 0];
-		$qb = $this->db->getQueryBuilder();
-		$qb->select($qb->func()->count('*'))->from('fundus_docs')->where($qb->expr()->eq('mimetype', $qb->createNamedParameter('application/pdf')));
-		$r = $qb->executeQuery();
-		$n['pdf'] = (int)$r->fetchOne();
-		$r->closeCursor();
+		$n['pdf'] = $this->pdfs();
 		for ($last = 0, $go = true; $go;) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('file_id', 'pages')->from('fundus_lines')->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))

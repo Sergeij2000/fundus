@@ -36,8 +36,8 @@ final class Slots {
 	/** Levels of the kind "name" everybody has. */
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43 */
-	public const RULE = 6;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45 */
+	public const RULE = 7;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';

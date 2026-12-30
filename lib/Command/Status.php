@@ -86,6 +86,8 @@ class Status extends Command {
 		// document types and senders (1.2.6.37)
 		$cl = $this->store->classesLeft(null);
 		$output->writeln('  Document types:     ' . ($cl > 0 ? 'recognising – ' . number_format($cl) . ' entries left (details: --types)' : 'done (details: --types)'));
+		$ln = $this->indexer->linesProgress();
+		$output->writeln('  Recipients on PDFs: ' . ($ln === null ? 'done' : 'reading where the names stand – ' . number_format($ln['total'] - $ln['done']) . ' of ' . number_format($ln['total']) . ' PDFs left, newest first'));
 		// A few waiting: which ones, since when, and why (origin of the entry)
 		if ($s['queue'] > 0 && $s['queue'] <= 20) {
 			foreach ($this->queue->waiting($uid !== null ? (string)$uid : null, 20) as $w) {

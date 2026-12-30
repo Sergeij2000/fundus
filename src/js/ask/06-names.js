@@ -11,6 +11,8 @@
  *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
  *     o.have         names not to be offered again
+ *     o.caught    { entry: [aliases] } – all there is at the level. What one of them holds is not offered any more (1.3.6.45, Jo), be it as the same name,
+ *                 as an alias or by a star; typed all the same, the entry it belongs to is named. Not for the lines of the rules: there entries are chosen
  *     o.like         an alias for this name is looked for: those that only have more given names stand first
  *     o.keep         an object that lives longer than the drawing: what is typed
  *     o.close()      Esc; none: Esc only empties the field
@@ -38,6 +40,17 @@
 	const parts = (s) => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 	/** A name as it is compared: its words, whatever stands between them and in whatever order. */
 	const same = (s) => parts(s).sort().join(' ');
+	/** Does this entry – a star in it or not – hold the name? As Names::fits() on the server, whose list has the last word; here so that it shows at once. */
+	const holds = (entry, name) => {
+		if (!entry.includes('*')) {
+			return same(entry) === same(name);
+		}
+		const flat = (s) => parts(s).join(' ');
+		const p = entry.split(',');
+		const ways = p.length === 2 ? [entry, p[1].trim() + ' ' + p[0].trim()] : [entry, entry.trim().replace(/^(.*\*) ([^ *]+)$/, '$2, $1')];   // "Sample, Erika*" is "Erika* Sample", too
+		const re = ways.map((w) => w.split('*').map((x) => flat(x).replace(/[^\p{L}\p{N} ]/gu, '')).join('[\\p{L}\\p{N} ]*').replace(/\]\*(?=[\p{L}\p{N}])/gu, ']* '));
+		return re.some((r) => new RegExp('^' + r + '$', 'u').test(flat(name)));
+	};
 	const SHOWN = 8;
 	/** level => { a: the answer, asking } (rule 5) */
 	const lists = new Map();
@@ -58,6 +71,9 @@
 		const tr = o.tr;
 		const keep = o.keep || {};
 		const have = (o.have || []).map(same);
+		const caught = Object.entries(o.caught || {});
+		/** Which entry of the level holds this name already? */
+		const owner = (v) => (caught.find(([n, also]) => [n].concat(also).some((x) => holds(x, v))) || [null])[0];
 		const like = o.like ? o.like.toLowerCase() : '';
 		window.FundusOrder.dress();
 		const box = el('div', 'fx-names');
@@ -93,7 +109,7 @@
 			r.b.setAttribute('aria-selected', String(i === mark));
 		});
 		const allOf = (x) => x.w || (x.w = [x.v].concat(x.also || []).map(parts));
-		const found = (names, q) => names.filter((x) => allOf(x).some((w) => q.every((y) => w.some((z) => z.startsWith(y)))) && !have.includes(same(x.v)));
+		const found = (names, q) => names.filter((x) => allOf(x).some((w) => q.every((y) => w.some((z) => z.startsWith(y)))) && !have.includes(same(x.v)) && !(caught.length && owner(x.v)));
 		const show = () => {
 			const q = inp.value.trim();
 			const l = lists.get(idOf(o)) || {};
@@ -108,19 +124,20 @@
 			}
 			const star = sort === 'name' && q.includes('*');
 			const there = q && !star ? (o.have || []).find((x) => same(x) === same(q)) : null;
+			const of = q && !star && !there ? owner(q) : null;
 			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
 			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
 			hits = exact ? [exact].concat(hits.filter((x) => x !== exact)) : hits;
 			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n, also: x.also }));
 			if (star) {
 				rows.unshift({ v: q, star: true, n: hits.reduce((n, x) => n + x.n, 0) });
-			} else if (q && !exact && !there) {
+			} else if (q && !exact && !there && !(of && !o.like)) {   // as an alias a name may still be brought over from another entry
 				rows.unshift({ v: q, anew: true });
 			}
 			const at = gone === null ? -1 : rows.findIndex((r) => r.v === gone);
-			mark = at >= 0 ? at : q && !there ? 0 : -1;   // rule 3
-			said.textContent = there ? (sort === 'name' ? tr('“{name}” is entered already; the order of given and family name does not matter.', { name: there }) : tr('“{name}” is entered already.', { name: there })) : '';
-			said.hidden = !there;
+			mark = at >= 0 ? at : q && !there && !(of && !o.like) ? 0 : -1;   // rule 3
+			said.textContent = there ? (sort === 'name' ? tr('“{name}” is entered already; the order of given and family name does not matter.', { name: there }) : tr('“{name}” is entered already.', { name: there })) : of ? tr('“{name}” belongs to “{of}” already.', { name: q, of }) : '';
+			said.hidden = !there && !of;
 			list.textContent = '';
 			rows.forEach((r) => {
 				r.b = el('button', 'fx-names-row');

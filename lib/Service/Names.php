@@ -18,7 +18,7 @@ namespace OCA\Fundus\Service;
  *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
  *  6. The words this goes by stand in DocWords, given names in lib/Data/given.php. No database, no settings here.
  *  7. "*" stands for whatever follows (1.3.6.40, Jo: "Sample, Erika" and "Sample, Erika Maria Luise" are one person; a wildcard instead of putting tabs together):
- *     "Sample, Erika*" is everybody of that family whose given names begin so, "North*" every name that begins so. fits(): this whole name; hits(): somewhere
+ *     "Sample, Erika*" is everybody of that family whose given names begin so, "Sample, Erika und Max" as well (1.3.6.45, Jo; before, a couple was left out), "North*" every name that begins so. fits(): this whole name; hits(): somewhere
  *     in a text. The name without the star (tame()) is what the tab is called and known by.
  * Test: tests/server/names.php
  */
@@ -93,7 +93,7 @@ final class Names {
 		$all = $words($wild);
 		[$family, $given] = substr_count($wild, ',') === 1 ? array_map($words, explode(',', $wild)) : (count($all) > 1 && $starred(array_slice($all, 0, -1)) ? [[end($all)], array_slice($all, 0, -1)] : [[], []]);
 		if ($family !== [] && $given !== []) {
-			$g = $re($given) . ($starred($given) ? '(?: (?!(?:und|and|u) )\p{L}+){0,4}' : '');   // further given names; "Erika und Max Sample" are two
+			$g = $re($given) . ($starred($given) ? '(?: \p{L}+){0,4}' : '');   // further given names, and "und Max", too (1.3.6.45, Jo: "Sample, Erika*" is to take "Sample, Erika und Max")
 			$x = $re($family) . ' ' . $g . '|' . $g . ' ' . $re($family);
 		} else {
 			$x = $re($all) . ($whole && $starred($all) ? '(?: [\p{L}\p{N}]+)*' : '');

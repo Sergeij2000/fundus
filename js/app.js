@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.44';
+	const VERSION = '1.3.6.45';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -8147,19 +8147,19 @@
 		const fK = p ? (namesOpen ? p.filesKnown : p.filesTotal) : 0;
 		const cD = p ? (contentOpen ? p.contentDone : p.contentTotal) : 0;
 		// clean-up and making of the word lists count differently: a fresh pace when one follows the other
-		const mode = w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : '';
+		const mode = w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : w.lines ? 'n' : 'w') : '';
 		if (prog.tidy !== mode) {
 			prog.tidy = mode;
 			prog.samples = [];
 		}
 		prog.samples = prog.samples.filter((x) => now - x.t < 600000);
 		prog.samples.push({ t: now, f: fK, c: cD, w: w ? w.done : 0 });
-		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : (sv ? 's' : 'r')))))));
+		const kind = namesOpen ? 'f' : (contentOpen ? 'c' : (w ? (w.opt ? 'z' : w.tidy ? 't' : w.cls ? 'k' : w.lines ? 'n' : 'w') : (fb ? 'b' : (cv ? 'v' : (oc ? 'o' : (ml ? 'm' : (sv ? 's' : 'r')))))));
 		const left = kind === 'f' ? eta('f', p.filesTotal - p.filesKnown)
-			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' || kind === 'z' || kind === 'k' ? eta('w', w.total - w.done) : '';
+			: kind === 'c' ? eta('c', p.contentTotal - p.contentDone) : kind === 'w' || kind === 't' || kind === 'z' || kind === 'k' || kind === 'n' ? eta('w', w.total - w.done) : '';
 		// further jobs running at the same time: named in the folded line (1.2.6.32, Jo)
 		const others = [namesOpen, contentOpen, w, fb, cv, oc, ml, sv, pv].filter(Boolean).length - 1;
-		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail', s: 'Video previews', r: pv && pv.repair ? 'Repairing previews' : 'Checking previews' }[kind])
+		$('fa-progress-label').textContent = tr({ f: 'Recording files', c: 'Indexing contents', w: 'Making word lists', t: 'Tidying word lists', z: 'Reorganizing the database', k: 'Recognizing document types', n: 'Reading recipients on PDFs', b: 'Working out the filing', v: 'Album cover search', o: 'Text recognition', m: ml && ml.att ? 'Reading mail attachments' : 'E-mail', s: 'Video previews', r: pv && pv.repair ? 'Repairing previews' : 'Checking previews' }[kind])
 			+ (others > 0 ? ' · ' + (others === 1 ? tr('1 more') : tr('{n} more', { n: String(others) })) : '');
 		progShort.kind = kind;
 		progShort.left = left;
@@ -8173,7 +8173,7 @@
 		$('fa-pc-row').hidden = !contentOpen;
 		$('fa-pw-row').hidden = !w;
 		// a clean-up of the word lists has its own label in the same row (1.2.6.29)
-		$('fa-pw-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : w && w.cls ? 'Recognizing document types' : 'Making word lists');
+		$('fa-pw-label').textContent = tr(w && w.opt ? 'Reorganizing the database' : w && w.tidy ? 'Tidying word lists' : w && w.cls ? 'Recognizing document types' : w && w.lines ? 'Reading recipients on PDFs' : 'Making word lists');
 		reorgNote(w, $('fa-p-scope'), (t) => toast(t, 8000), kind === 'm' && ml && ml.att ? 'a' : kind === 'r' && !pv.repair ? 'p' : kind);
 		if (w) {
 			liveWords.set(w.done, w.total);
@@ -8237,6 +8237,7 @@
 		w: 'Fundus makes word lists from the stored texts, so that “Best match” finds the most fitting hits.',
 		t: 'Fundus tidies its word lists – they get smaller, and search keeps working.',
 		k: 'Fundus works out what each document is and whom it is from – from the texts it stored, no file is read again.',
+		n: 'Fundus reads on each PDF where recipient and sender stand, newest first. Until then, some may lie under “without recipient”.',
 		b: 'Fundus works out which documents go into your filing binders and tabs – list and search keep working.',
 		v: 'Fundus looks up album covers for your music online.',
 		o: 'Scanned PDFs get a text layer, so that their contents can be found.',

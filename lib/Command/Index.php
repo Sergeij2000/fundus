@@ -237,6 +237,7 @@ class Index extends Command {
 			sleep(10);
 		}
 		$output->writeln(sprintf('Processed %d files in %.0f s. Left in queue: %d.', $total + $names, microtime(true) - $start, $this->queue->count()));
+		$steps(fn () => $over() ? null : $this->indexer->fillHolders(microtime(true) + 10));
 		// recipient and sender by their place on the sheet (1.3.6.36): last, for each PDF is read again
 		$steps(fn () => $over() ? null : $this->indexer->fillLines(microtime(true) + 10),
 			fn (int $n) => sprintf('  recipient and sender: %d PDFs read (Ctrl+C stops, the background job goes on)', $n));

@@ -121,9 +121,15 @@ class IndexJob extends TimedJob {
 			$this->logger->warning('Fundus: could not recognise document types', ['exception' => $e]);
 		}
 		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
+		// whose a securities account is (1.3.6.45), once: a few seconds
+		try {
+			$this->indexer->fillHolders(microtime(true) + 60);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not read the holders of securities accounts', ['exception' => $e]);
+		}
 		// recipient and sender by their place on the sheet (1.3.6.36): each PDF read before once more, after the files that wait
 		try {
-			$this->indexer->fillLines(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 30));
+			$this->indexer->fillLines(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not read where the names stand on the PDFs', ['exception' => $e]);
 		}

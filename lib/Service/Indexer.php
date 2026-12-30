@@ -1680,12 +1680,16 @@ class Indexer {
 
 	/**
 	 * Once for the PDFs read before 1.3.6.36, and again when PaperLines::RULE is raised: their lines with the place on the sheet. The files are read
-	 * again, the index entries stay as they are. Goes by file id in steps, so it can stop at any time. @return ?int PDFs read; null: all are done
+	 * again, the index entries stay as they are. @return ?int PDFs read; null: all are done
+	 *  - The newest first (1.3.6.45, Jo: this year's papers lay under "without recipient" while the oldest were read), by file id in steps: it can stop at any
+	 *    time, and starts over from the top with the next RULE. What has its lines already is passed over quickly.
+	 *  - One that cannot be read at that moment is not noted as done: it comes once more at the end, LINES_TRIES rounds at the most.
+	 *  - Shown as a progress of its own (linesProgress()): one has to see why a paper has no recipient yet.
 	 */
 	public function fillLines(float $deadline): ?int {
 		$this->workerBusy = false;
 		$this->store->paper()->forgetGone();
-		if ($this->config->getAppValue('fundus', 'lines_rule', '') === (string)PaperLines::RULE) {
+		if (!$this->linesOpen()) {
 			return null;
 		}
 		if (!$this->lock->claim()) {
@@ -1694,30 +1698,53 @@ class Indexer {
 		}
 		try {
 			$paper = $this->store->paper();
+			if ($this->config->getAppValue('fundus', 'lines_run', '') !== self::linesRun()) {
+				$paper->forgetBare();
+				$this->config->setAppValue('fundus', 'lines_run', self::linesRun());
+				$this->config->deleteAppValue('fundus', 'lines_failed');
+				$this->config->deleteAppValue('fundus', 'lines_round');
+				$this->config->setAppValue('fundus', 'lines_total', (string)$paper->pdfs());
+				$this->config->deleteAppValue('fundus', 'lines_seen');
+				$this->config->setAppValue('fundus', 'lines_before', (string)MailService::BASE);
+			}
 			$n = 0;
 			while (microtime(true) < $deadline) {   // commits: one per PDF, which takes far longer to read
-				$r = $paper->next((int)$this->config->getAppValue('fundus', 'lines_last', '0'), 200);
+				$r = $paper->next((int)$this->config->getAppValue('fundus', 'lines_before', (string)MailService::BASE), 200);
+				$seen = (int)$this->config->getAppValue('fundus', 'lines_seen', '0') + $r['seen'] - count($r['rows']);
+				$this->config->setAppValue('fundus', 'lines_seen', (string)$seen);
 				foreach ($r['rows'] as $row) {   // commits: one per PDF, which takes far longer to read
 					if (microtime(true) >= $deadline) {
 						return $n;
 					}
 					$this->lock->renew();
 					$pages = $this->linesOf($row['owner'], $row['file_id'], $row['mtime']);
-					OneCommit::run($this->db, function () use ($row, $pages): void {
-						$this->keepLines($row['file_id'], $row['mtime'], $pages);
-						if ($pages !== null) {
-							$this->store->settleAgain($row['file_id'], $pages);   // sender and recipient by the place on the sheet (1.3.6.38)
-						}
-					});
-					$this->config->setAppValue('fundus', 'lines_last', (string)$row['file_id']);
+					if ($pages === false) {
+						$this->config->setAppValue('fundus', 'lines_failed', (string)(1 + (int)$this->config->getAppValue('fundus', 'lines_failed', '0')));
+					} else {
+						OneCommit::run($this->db, function () use ($row, $pages): void {
+							$this->keepLines($row['file_id'], $row['mtime'], $pages);
+							if ($pages !== null) {
+								$this->store->settleAgain($row['file_id'], $pages);   // sender and recipient by the place on the sheet (1.3.6.38)
+							}
+						});
+					}
+					$this->config->setAppValue('fundus', 'lines_before', (string)$row['file_id']);
+					$this->config->setAppValue('fundus', 'lines_seen', (string)++$seen);
 					$n++;
 				}
 				if ($r['seen'] < 200) {
-					$this->config->setAppValue('fundus', 'lines_rule', (string)PaperLines::RULE);
-					$this->config->deleteAppValue('fundus', 'lines_last');
+					$round = 1 + (int)$this->config->getAppValue('fundus', 'lines_round', '0');
+					if ((int)$this->config->getAppValue('fundus', 'lines_failed', '0') > 0 && $round < self::LINES_TRIES) {
+						$this->config->setAppValue('fundus', 'lines_round', (string)$round);
+						$this->config->deleteAppValue('fundus', 'lines_failed');
+						$this->config->setAppValue('fundus', 'lines_before', (string)MailService::BASE);
+						return $n;
+					}
+					$this->config->setAppValue('fundus', 'lines_done', self::linesRun());
+					$this->config->deleteAppValue('fundus', 'lines_before');
 					return $n;
 				}
-				$this->config->setAppValue('fundus', 'lines_last', (string)$r['last']);
+				$this->config->setAppValue('fundus', 'lines_before', (string)$r['last']);
 			}
 			return $n;
 		} catch (\Throwable $e) {
@@ -1727,15 +1754,82 @@ class Indexer {
 		}
 	}
 
-	private function linesOf(string $owner, int $fileId, int $mtime): ?array {
+	private const LINES_TRIES = 3;
+
+	/** Raised together with PaperLines::RULE, or alone (behind the dot) when all are to be looked at once more. */
+	private static function linesRun(): string {
+		return PaperLines::RULE . '.2';
+	}
+
+	private function linesOpen(): bool {
+		return $this->config->getAppValue('fundus', 'lines_done', '') !== self::linesRun();
+	}
+
+	/** How far fillLines() is, over all users' PDFs; null: done. @return ?array{done:int,total:int} */
+	public function linesProgress(): ?array {
+		if (!$this->linesOpen()) {
+			return null;
+		}
+		if ($this->config->getAppValue('fundus', 'lines_run', '') !== self::linesRun()) {
+			return ['done' => 0, 'total' => 1];   // it begins with the next run
+		}
+		$all = max(1, (int)$this->config->getAppValue('fundus', 'lines_total', '1'));
+		return ['done' => min($all - 1, (int)$this->config->getAppValue('fundus', 'lines_seen', '0')), 'total' => $all];
+	}
+
+	/**
+	 * Once after the update to 1.3.6.45: papers on securities accounts say whose they are ("Depotinhaber"), which was not read before. Only the papers with the
+	 * word on them, from the stored texts – seconds, while working all out anew would take hours. @return ?int settled anew; null: done
+	 */
+	public function fillHolders(float $deadline): ?int {
+		$this->workerBusy = false;
+		if ($this->config->getAppValue('fundus', 'depot_holders', '') === '1') {
+			return null;
+		}
+		if (!$this->lock->claim()) {
+			$this->workerBusy = true;
+			return -1;
+		}
+		try {
+			$last = (int)$this->config->getAppValue('fundus', 'depot_holders_last', '0');
+			$ids = array_values(array_filter($this->store->idsWithWords(['Depotinhaber', 'Depotinhaberin', 'Depotkunde']), fn ($id) => $id > $last));
+			sort($ids);
+			$n = 0;
+			foreach (array_chunk($ids, 50) as $some) {   // commits: one per 50 entries, one for how far it is
+				$this->lock->renew();
+				$pages = $this->store->paper()->pagesOf($some);
+				OneCommit::run($this->db, function () use ($some, $pages): void {
+					foreach ($some as $id) {
+						$this->store->settleAgain($id, $pages[$id] ?? null);
+					}
+				});
+				$n += count($some);
+				$this->config->setAppValue('fundus', 'depot_holders_last', (string)end($some));
+				if (microtime(true) >= $deadline) {
+					return $n;
+				}
+			}
+			$this->config->setAppValue('fundus', 'depot_holders', '1');
+			$this->config->deleteAppValue('fundus', 'depot_holders_last');
+			return $n;
+		} catch (\Throwable $e) {
+			return $this->deadlockStep($e);
+		} finally {
+			$this->lock->release();
+		}
+	}
+
+	/** @return list<list<array>>|null|false null: read, but nothing with a place on it; false: it could not be read just now */
+	private function linesOf(string $owner, int $fileId, int $mtime): array|null|false {
 		try {
 			$node = $this->root->getUserFolder($owner)->getById($fileId)[0] ?? null;
 			if (!$node instanceof File || (int)$node->getMTime() !== $mtime || (int)$node->getSize() > $this->extractor->sizeLimit('pdf')) {
 				return null;   // gone, or changed meanwhile: read into the index anew, which brings its lines
 			}
-			return $this->extractWithTempCopy($node, (string)$node->getMimetype(), $node->getName())['lines'] ?? null;
+			$r = $this->extractWithTempCopy($node, (string)$node->getMimetype(), $node->getName());
+			return $r['lines'] ?? (($r['status'] ?? '') === 'ok' ? null : false);
 		} catch (\Throwable $e) {
-			return null;
+			return false;
 		}
 	}
 

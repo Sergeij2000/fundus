@@ -239,6 +239,8 @@ final class DocWords {
 	public const PO_BOX = ['de' => 'postfach|post[fi]iach', 'en' => 'p\.? ?o\.? box'];
 	/** … labels on forms, … */
 	public const HOLDER = ['de' => 'kontoinhaber|karteninhaber', 'en' => 'account holder|card ?holder'];
+	/** … of a securities account: whose it is, but the paper is no statement for it (PaperRoles, rule 1) */
+	public const DEPOT_HOLDER = ['de' => 'depotinhaber(?:in)?|depotkunde', 'en' => 'custody account holder|securities account holder'];
 	public const PATIENT = ['de' => 'patient(?:in)?|versicherte[rn]?', 'en' => 'insured person|patient name'];
 	public const CARD = ['de' => 'kreditkarte|kartennummer|karten-nr\.?', 'en' => 'credit card|card number|card no\.?'];
 	public const ACCOUNT_NO = ['de' => 'konto[ -]?n(?:umme)?r\.?|kontonummer|gesch(?:ä|ae)ftskto\.?|kto\.?(?:[ -]?nr\.?)?', 'en' => 'account (?:number|no\.?)'];

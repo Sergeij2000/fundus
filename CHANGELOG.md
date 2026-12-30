@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.45 — 2026-12-30
+**Fixed**
+- **Papers with a clear address lay under "without recipient".** PDFs read before 1.3.6.36 are read once more for where the names stand on the sheet. That began with the oldest, so the papers of this year came last, and nothing showed it. Now **the newest come first**, and the progress line says "Reading recipients on PDFs". A PDF that could not be read at that moment is tried again instead of being taken as done.
+- **Securities accounts:** "Depotinhaber: …" is read as the recipient when no address was found. For papers already there this takes a few seconds after the update.
+- The star takes couples, too: "Sample, Erika*" also holds "Sample, Erika und Max".
+
+**Changed**
+- **The list of names only offers those no entry holds yet,** neither as an alias nor by a star. Typed all the same, Fundus says to whom the name belongs.
+- `occ fundus:status` says how many PDFs are still to be read for their recipients; `occ fundus:index` does them in one go.
+
 ## 1.3.6.44 — 2026-12-30
 **Fixed**
 - **The filing in the app follows changes made in the settings by itself.** Aliases, names, words and levels were not told to the list at all; it showed the old state until the app was closed and opened again. Now it follows about two seconds after the last entry, not with every letter.

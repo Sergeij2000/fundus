@@ -194,6 +194,8 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			}
 			run();
 		};
+		/** All entries of a level with their aliases: what they hold is not offered again. */
+		const caught = (l) => Object.fromEntries((l.names || []).map((n) => [n, (l.also || {})[n] || []]));
 		/** What is entered at a level, a line each with its aliases: seen, taken away, added. */
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
@@ -228,7 +230,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				list.appendChild(wordField((v) => o.names(l, v, [])));
 				w.appendChild(list);
 			} else {
-				w.appendChild(window.FundusNames({ tr, level: l.k, kind: l.kind, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
+				w.appendChild(window.FundusNames({ tr, level: l.k, kind: l.kind, have: l.names, caught: caught(l), keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
 			}
 			return w;
 		};
@@ -252,7 +254,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				};
 				const x = btn('fx-ord-wordx fx-ord-shut', '×', shut);
 				x.setAttribute('aria-label', tr('Cancel'));
-				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
+				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), caught: caught(l), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
 					pick: (a) => {
 						keep.alias = null;
 						o.also(l, n, [a], []);
@@ -378,7 +380,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			});
 			if (d.kind === 'name') {
 				f.append(el('div', 'fx-ord-what', tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.')), list,
-					window.FundusNames({ tr, level: '', have: d.list, keep: d.names, known: o.known, pick: (n) => put([n]) }));
+					window.FundusNames({ tr, level: '', have: d.list, caught: caught({ names: d.list }), keep: d.names, known: o.known, pick: (n) => put([n]) }));
 			} else if (d.kind === 'word') {
 				list.appendChild(wordField(put, true));
 				f.append(el('div', 'fx-ord-what', tr('Each word gets a tab. You can also leave this empty and tap the words in your documents when you file.')), list);
