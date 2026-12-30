@@ -7,6 +7,7 @@
  *   FundusNames(o) → the element
  *     o.tr
  *     o.level     whose names: a level's id, '' for one just being made
+ *     o.kind      'word' or 'number': an entry of such a level (1.3.6.43); else a name
  *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
  *     o.have         names not to be offered again
@@ -40,9 +41,11 @@
 	const SHOWN = 8;
 	/** level => { a: the answer, asking } (rule 5) */
 	const lists = new Map();
+	/** A level changed from a word to a name has other ones to offer. */
+	const idOf = (o) => o.level + (o.kind === 'word' || o.kind === 'number' ? '|' + o.kind : '');
 	const fetchAll = (o, whole) => {
-		const l = lists.get(o.level) || {};
-		lists.set(o.level, l);
+		const l = lists.get(idOf(o)) || {};
+		lists.set(idOf(o), l);
 		if (!l.asking) {
 			l.asking = o.known(o.level, '', !!whole).then((a) => {
 				l.a = a;
@@ -61,9 +64,10 @@
 		const inp = el('input', 'fx-pd-input fx-ord-field');
 		inp.type = 'text';
 		inp.spellcheck = false;
-		inp.autocapitalize = 'words';
+		const sort = o.kind === 'word' || o.kind === 'number' ? o.kind : 'name';
+		inp.autocapitalize = sort === 'name' ? 'words' : 'off';
 		inp.autocomplete = 'off';
-		inp.placeholder = o.known ? tr('Search or enter a name') : tr('Enter a name');
+		inp.placeholder = sort === 'word' ? tr('Search or enter a word') : sort === 'number' ? tr('Search or enter a number') : o.known ? tr('Search or enter a name') : tr('Enter a name');
 		inp.value = keep.q || '';
 		inp.setAttribute('aria-label', inp.placeholder);
 		inp.setAttribute('role', 'combobox');
@@ -92,7 +96,7 @@
 		const found = (names, q) => names.filter((x) => allOf(x).some((w) => q.every((y) => w.some((z) => z.startsWith(y)))) && !have.includes(same(x.v)));
 		const show = () => {
 			const q = inp.value.trim();
-			const l = lists.get(o.level) || {};
+			const l = lists.get(idOf(o)) || {};
 			const a = l.a || {};
 			let hits = found(a.names || [], parts(q));
 			if (keep.for === q && keep.of) {   // what the server found beyond the names sent
@@ -102,7 +106,7 @@
 				const near = (x) => (x.v.toLowerCase().startsWith(like) ? 0 : 1);
 				hits = hits.map((x, i) => [x, i]).sort((x, y) => near(x[0]) - near(y[0]) || x[1] - y[1]).map((x) => x[0]);
 			}
-			const star = q.includes('*');
+			const star = sort === 'name' && q.includes('*');
 			const there = q && !star ? (o.have || []).find((x) => same(x) === same(q)) : null;
 			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
 			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
@@ -115,7 +119,7 @@
 			}
 			const at = gone === null ? -1 : rows.findIndex((r) => r.v === gone);
 			mark = at >= 0 ? at : q && !there ? 0 : -1;   // rule 3
-			said.textContent = there ? tr('“{name}” is entered already; the order of given and family name does not matter.', { name: there }) : '';
+			said.textContent = there ? (sort === 'name' ? tr('“{name}” is entered already; the order of given and family name does not matter.', { name: there }) : tr('“{name}” is entered already.', { name: there })) : '';
 			said.hidden = !there;
 			list.textContent = '';
 			rows.forEach((r) => {
@@ -131,8 +135,8 @@
 				list.appendChild(r.b);
 			});
 			lit();
-			note.textContent = o.known && !l.a && !l.failed ? tr('Loading …') : [l.failed || '', a.pending ? tr('Fundus is still working out senders and recipients: names may be missing here.') : '',
-				more > 0 ? tr('{n} more – type to find them', { n: Number(more).toLocaleString() }) : '', o.known && !q && !rows.length && !l.failed ? tr('No names known yet.') : '', o.free || ''].filter(Boolean).join(' ');
+			note.textContent = o.known && !l.a && !l.failed ? tr('Loading …') : [l.failed || '', a.pending ? (sort === 'name' ? tr('Fundus is still working out senders and recipients: names may be missing here.') : tr('The filing is still being worked out: some may be missing here.')) : '',
+				more > 0 ? tr('{n} more – type to find them', { n: Number(more).toLocaleString() }) : '', o.known && !q && !rows.length && !l.failed && sort === 'name' ? tr('No names known yet.') : '', o.free || ''].filter(Boolean).join(' ');
 			note.hidden = !note.textContent;
 		};
 		/** The level's names, once for the page; then, when they are old, once more behind the reader's back. */
@@ -140,11 +144,11 @@
 			if (!o.known) {
 				return;
 			}
-			const l = lists.get(o.level) || {};
+			const l = lists.get(idOf(o)) || {};
 			if (!l.a) {
-				await fetchAll(o).catch((e) => { (lists.get(o.level) || {}).failed = e.message || tr('This did not work.'); });
+				await fetchAll(o).catch((e) => { (lists.get(idOf(o)) || {}).failed = e.message || tr('This did not work.'); });
 			}
-			const now = lists.get(o.level) || {};
+			const now = lists.get(idOf(o)) || {};
 			if (box.isConnected) {
 				show();
 			}
@@ -160,7 +164,7 @@
 		/** Only when the level has more names than were sent. */
 		const ask = async () => {
 			const q = inp.value.trim();
-			const a = (lists.get(o.level) || {}).a;
+			const a = (lists.get(idOf(o)) || {}).a;
 			if (!o.known || !a || !a.more || q.length < 2 || keep.for === q) {
 				return;
 			}
@@ -189,7 +193,7 @@
 				const q = inp.value.trim();
 				if (q && o.known) {   // typed faster than the list came
 					clearTimeout(timer);
-					const l = lists.get(o.level) || {};
+					const l = lists.get(idOf(o)) || {};
 					if (!l.a && l.asking) {
 						await l.asking.catch(() => {});
 					}

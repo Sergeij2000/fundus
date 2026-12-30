@@ -328,6 +328,7 @@ trait BinderLines {
 	 * Rule 7: the names for a field of this level, the most frequent first – recipients, senders, or both at a level of one's own ('': one just being made) –,
 	 * among them what was entered there. Doctors and banks: those that call themselves so; typing looks through all senders. They come out of NameList, at once.
 	 * All spellings of one entry (aliases, a star) are one line.
+	 * Of a level with words or numbers: valuesFor().
 	 * @param string $q what is typed: each word the beginning of a word of the name, in any order; '': the first 2000, the page looks through them itself
 	 * @return array{names:list<array{v:string,n:int,also?:list<string>}>,more:int,pending:bool,old:bool} n: how many documents; pending:
 	 *   recipients and senders are still being worked out; old: documents have changed since the list was made
@@ -335,8 +336,8 @@ trait BinderLines {
 	public function namesFor(string $uid, string $k, string $q, bool $fresh = false): array {
 		$own = $k === '' || Slots::own($k);
 		$s = $this->slotStore($uid);
-		if ($k !== '' && $this->kindOf($s, $k) !== 'name' && !$own) {
-			throw new \InvalidArgumentException('level');
+		if ($k !== '' && $this->kindOf($s, $k) !== 'name') {
+			return $this->valuesFor($uid, $k, $q, $s);
 		}
 		$lists = \OCP\Server::get(NameList::class);
 		$all = $fresh ? $lists->keep($uid) : $lists->of($uid);
@@ -402,5 +403,36 @@ trait BinderLines {
 		$most = $want === [] ? 2000 : 60;
 		return ['names' => array_values(array_slice($out, 0, $most)), 'more' => max(0, count($out) - $most), 'pending' => $this->store->classesLeft($uid) > 0,
 			'old' => !$fresh && $lists->isOld($all)];
+	}
+
+	/** What a level of words or numbers has on the papers now, to choose an entry or an alias from (1.3.6.43): the tabs it made, all of a value together. */
+	private function valuesFor(string $uid, string $k, string $q, array $s): array {
+		if (!$this->takesNames($s, $k)) {
+			throw new \InvalidArgumentException('level');
+		}
+		$p = $this->countedNow($uid);
+		$hide = $this->privateIds($uid);
+		$also = $this->alsoAt($uid, $k);
+		$out = [];
+		foreach (array_column($s['vals'][$k] ?? [], 'n') as $n) {
+			$out[$this->shownAt($uid, $k, (string)$n)] = 0;
+		}
+		foreach ($p['virt'] ?? [] as $v) {
+			if ($v['auto'] === $k && empty($v['none'])) {
+				$key = (string)$v['key'];
+				$name = $k === 'account' && Slots::entryKey($k, $key) !== '' ? Slots::accountName($key) : (string)$v['name'];
+				$name = $this->enteredAs($s, $k, $name) ?? $name;   // "4711 08" entered, "4711-08" on the paper: one line
+				$out[$name] = ($out[$name] ?? 0) + count(array_diff_key($p['sets'][$v['id']] ?? [], $hide));
+			}
+		}
+		$want = Slots::numberKey($q);
+		$out = array_filter($out, fn ($x) => $want === '' || str_contains(Slots::numberKey((string)$x), $want), ARRAY_FILTER_USE_KEY);
+		uksort($out, fn ($a, $b) => [$out[$b], (string)$a] <=> [$out[$a], (string)$b]);
+		$rows = [];
+		foreach (array_slice($out, 0, 2000, true) as $n => $c) {
+			$rows[] = ['v' => (string)$n, 'n' => $c] + (isset($also[$n]) ? ['also' => $also[$n]] : []);
+		}
+		return ['names' => $rows, 'more' => max(0, count($out) - 2000), 'pending' => $p === null,
+			'old' => true];   // other with every count, and quickly made: the page shows what it has and asks again each time the field opens
 	}
 }

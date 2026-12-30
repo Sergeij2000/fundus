@@ -155,7 +155,7 @@ trait BinderOrder {
 		return $n !== '' ? $this->l->t($n) : (string)($this->slotStore($uid)['own'][$k]['name'] ?? '');
 	}
 
-	/** All levels there are, for the editor and the names in the browser; names: the words each of which gets a tab. @return list<array{id:string,name:string,kind:string,label?:string,own?:bool,names?:list<string>}> */
+	/** All levels there are, for the editor and the names in the browser; names: what was entered, also: with which aliases. @return list<array{id:string,name:string,kind:string,label?:string,own?:bool,names?:list<string>}> */
 	public function levels(string $uid): array {
 		$own = array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k), 'own' => true], array_map('strval', array_keys($this->slotStore($uid)['own'])));
 		usort($own, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
@@ -182,9 +182,33 @@ trait BinderOrder {
 		return Slots::kind($k, (string)($s['own'][$k]['how'] ?? ''));
 	}
 
-	/** Is this a level with a list – names or words –, not one read by its shape (a number, a year)? */
+	/** Is this a level something can be entered at – all but year, month and folder? */
 	private function takesNames(array $s, string $k): bool {
-		return (!Slots::own($k) || isset($s['own'][$k])) && in_array($this->kindOf($s, $k), ['name', 'word'], true);
+		return (!Slots::own($k) || isset($s['own'][$k])) && $this->kindOf($s, $k) !== 'self';
+	}
+
+	/** How a level finds its value: for own ones words, name or label, else its id. */
+	private static function howOf(array $s, string $k): string {
+		return Slots::own($k) ? (string)($s['own'][$k]['how'] ?? 'words') : $k;
+	}
+
+	/** What an entry of a level is known by: a number however it is set apart, else a name in either order. */
+	private function entryAt(array $s, string $k, string $n): string {
+		$num = $this->kindOf($s, $k) === 'number' ? Slots::entryKey(self::howOf($s, $k), $n) : '';
+		return $num !== '' ? '#' . $num : Slots::nameKey($n);
+	}
+
+	/** Which entry this one is already, by its own spelling or an alias; null: none. */
+	private function enteredAs(array $s, string $k, string $v): ?string {
+		if ($this->kindOf($s, $k) !== 'number') {
+			return self::toldAs($k, $s['vals'][$k] ?? [], $v);
+		}
+		foreach ($s['vals'][$k] ?? [] as $x) {
+			if (in_array($this->entryAt($s, $k, $v), array_map(fn ($w) => $this->entryAt($s, $k, (string)$w), (array)$x['w']), true)) {
+				return (string)$x['n'];
+			}
+		}
+		return null;
 	}
 
 	/** A name of a level as it is shown: persons under their family name (Names, rule 1), words as they are. */
@@ -229,8 +253,8 @@ trait BinderOrder {
 		if (!$this->takesNames($s, $k)) {
 			throw new \InvalidArgumentException('level');
 		}
-		$gone = array_map(fn ($x) => Slots::nameKey(is_scalar($x) ? (string)$x : ''), array_slice($away, 0, 200));
-		$s['vals'][$k] = array_values(array_filter($s['vals'][$k] ?? [], fn ($v) => !in_array(Slots::nameKey($v['n']), $gone, true)));
+		$gone = array_map(fn ($x) => $this->entryAt($s, $k, is_scalar($x) ? (string)$x : ''), array_slice($away, 0, 200));   // (a number: with "#", so a name given at its tab stays)
+		$s['vals'][$k] = array_values(array_filter($s['vals'][$k] ?? [], fn ($v) => !in_array($this->entryAt($s, $k, (string)$v['n']), $gone, true)));
 		$s['docs'][$k] = array_filter($s['docs'][$k] ?? [], fn ($n) => !in_array(Slots::nameKey((string)(is_array($n) ? $n[1] : $n)), $gone, true));
 		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array((string)$x, $gone, true), ARRAY_FILTER_USE_KEY);
 		foreach (array_slice($add, 0, 100) as $x) {
@@ -239,7 +263,7 @@ trait BinderOrder {
 				$this->starOk($x);
 				$s['vals'][$k] = array_values(array_filter($s['vals'][$k], fn ($v) => !Names::fits($x, (string)$v['n']) && Slots::nameKey((string)$v['n']) !== Slots::nameKey($x)));   // what it takes in goes
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
-			} elseif (trim(Alike::norm($x)) !== '' && self::toldAs($k, $s['vals'][$k], $x) === null) {
+			} elseif (trim(Alike::norm($x)) !== '' && $this->enteredAs($s, $k, $x) === null) {
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
 			}
 		}
@@ -259,6 +283,11 @@ trait BinderOrder {
 		$names = $this->kindOf($this->slotStore($uid), $k) === 'name';
 		$out = $seen = [];
 		foreach ($vals as $v) {
+			if ($this->kindOf($this->slotStore($uid), $k) === 'number') {   // compared, never looked for (ALIASES in Slots)
+				$how = self::howOf($this->slotStore($uid), $k);
+				$out[] = ['n' => (string)$v['n'], 'c' => [], 'keys' => array_values(array_filter(array_map(fn ($w) => Slots::entryKey($how, (string)$w), (array)$v['w']), fn ($x) => $x !== ''))];
+				continue;
+			}
 			$c = array_values(array_unique(Slots::allForms($k, (array)$v['w'])));
 			$n = $names ? Names::tame((string)$v['n']) : (string)$v['n'];
 			foreach ($names ? $c : [] as $x) {
@@ -274,15 +303,16 @@ trait BinderOrder {
 
 	/**
 	 * Other spellings of a name entered at a level (aliases, 1.3.6.40, Jo: "the name gives the tab its name, what the aliases stand for is filed below it"):
-	 * added or taken away. One that stood at the level by itself goes into this name.
+	 * added or taken away. One that stood at the level by itself goes into this name. For words and numbers, too (1.3.6.43; ALIASES in Slots).
 	 */
 	public function levelAlso(string $uid, string $k, string $name, array $add, array $away): array {
 		$s = $this->slotStore($uid);
 		$at = null;
 		foreach ($s['vals'][$k] ?? [] as $i => $v) {
-			$at = $at === null && $v['n'] === $name || $at === null && Slots::nameKey((string)$v['n']) === Slots::nameKey($name) ? $i : $at;
+			$at = $at === null && $v['n'] === $name || $at === null && $this->entryAt($s, $k, (string)$v['n']) === $this->entryAt($s, $k, $name) ? $i : $at;
 		}
-		if ($at === null || $this->kindOf($s, $k) !== 'name') {
+		$kind = $this->kindOf($s, $k);
+		if ($at === null || !$this->takesNames($s, $k)) {
 			throw new \InvalidArgumentException('name');
 		}
 		$gone = array_map('strval', array_filter($away, 'is_scalar'));
@@ -290,14 +320,21 @@ trait BinderOrder {
 		$x['w'] = array_values(array_filter((array)$x['w'], fn ($w) => $w === $x['n'] || !in_array((string)$w, $gone, true)));
 		foreach (array_slice($add, 0, 50) as $a) {
 			$a = self::short($a, 120);
-			$this->starOk($a);
+			if ($kind === 'name') {
+				$this->starOk($a);
+			} elseif ($kind === 'number' && trim($a) !== '' && !str_starts_with($this->entryAt($s, $k, $a), '#')) {
+				throw new \InvalidArgumentException($this->l->t('An alias here has to be a number.'));
+			}
 			if (trim(Alike::norm($a)) === '' || in_array($a, $x['w'], true)) {
 				continue;
 			}
 			foreach ($s['vals'][$k] as $i => $v) {
-				if ($i !== $at && self::toldAs($k, [$v], $a) !== null) {   // entered by itself before: it goes in here, with its own other spellings
+				$is = fn (string $w): bool => $this->enteredAs(['vals' => [$k => [['n' => $w, 'w' => [$w]]]]] + $s, $k, $a) !== null;
+				if ($i !== $at && $is((string)$v['n'])) {   // entered by itself before: it goes in here, with its own other spellings
 					$x['w'] = array_merge($x['w'], (array)$v['w']);
 					unset($s['vals'][$k][$i]);
+				} elseif ($i !== $at) {   // an alias of another entry: that one alone comes over
+					$s['vals'][$k][$i]['w'] = array_values(array_filter((array)$v['w'], fn ($w) => !$is((string)$w)));
 				}
 			}
 			$x['w'][] = $a;
@@ -344,7 +381,7 @@ trait BinderOrder {
 		if (Slots::own($k) && !isset($s['own'][$k])) {
 			return null;
 		}
-		return ['id' => $k, 'how' => Slots::own($k) ? (string)($s['own'][$k]['how'] ?? 'words') : $k, 'label' => (string)($s['own'][$k]['label'] ?? ''),
+		return ['id' => $k, 'how' => self::howOf($s, $k), 'label' => (string)($s['own'][$k]['label'] ?? ''),
 			'vals' => $this->oneEach($uid, $k, $s['vals'][$k] ?? [])] + ($k === 'bank' ? ['banks' => $s['banks']] : []);
 	}
 
@@ -384,6 +421,9 @@ trait BinderOrder {
 				foreach ($defs as $k => $def) {
 					$said = $s['docs'][$k][$f] ?? null;
 					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [Slots::nameKey($said), $said] : Slots::valueOf($def, $doc));
+					$put = is_array($said) && Slots::kind($k, $def['how']) === 'number' ? Slots::sameNumber($def, $v) : $v;   // given by hand: by its entry, too
+					$own = $put === $v ? $said : null;
+					$v = $put;
 					if (is_string($said) && ($k === 'person' || $def['how'] === 'name')) {   // tapped as "Muster, Max": the name it has in the list
 						$as = self::toldAs($k, $s['vals'][$k] ?? [], $said);
 						if ($as !== null) {
@@ -391,7 +431,7 @@ trait BinderOrder {
 						}
 					}
 					if ($v !== null && $v[0] !== '') {
-						if ($k === 'account' && $said === null && $v[1] === Slots::accountName($v[0])) {
+						if ($k === 'account' && $own === null && $v[1] === Slots::accountName($v[0])) {
 							$v[1] = $this->accountTab($v[0]);
 						}
 						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
@@ -822,7 +862,7 @@ trait BinderOrder {
 		$out = [];
 		foreach ($levels as $k) {
 			$names = [];
-			foreach ($s['vals'][$k] ?? [] as $x) {
+			foreach ($this->kindOf($s, $k) === 'number' ? [] : ($s['vals'][$k] ?? []) as $x) {
 				$names[] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($x['n']), $this->shownAt($uid, $k, $this->kindOf($s, $k) === 'name' ? Names::tame((string)$x['n']) : (string)$x['n'])])[1];
 			}
 			$names = array_values(array_unique($names));

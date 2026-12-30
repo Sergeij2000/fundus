@@ -8,7 +8,7 @@
  *       o.all (levels to add: [{ id, name }]) – only where no document is at hand to tap in
  *       o.own(name, kind, entries, label) → the new level { k, name }: "A level of your own …" at the end of that list (1.3.6.15); what it is – a name, a word, a
  *       number – is chosen first (1.3.6.39), then only what belongs to that can be entered. o.kind(level, 'name'|'word'): changed later
- *       o.also(level, name, add, away): other spellings of a name, its aliases ("+ Alias …", 1.3.6.40, Jo: like "+ and …"); a level's 'also': name → aliases
+ *       o.also(level, entry, add, away): its aliases ("+ Alias …", 1.3.6.40, Jo: like "+ and …"), at every level something is entered (1.3.6.43); a level's 'also': entry → aliases
  *       o.names(level, add, away): its names or words, at the level. o.known(level id or '', typed): the known names (06-names.js). Of a level: kind, label
  *       o.keep  an object that lives longer than the drawing: which level stands open – the page is drawn anew whenever a number comes in
  *   FundusOrder.tree(box, r, o)  what sorted() answered: names and numbers, "without …" faint
@@ -183,8 +183,8 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			if (o.known) {
 				const a = await window.FundusAsk({
 					tr, title: of ? tr('Remove the alias “{name}”?', { name: n }) : tr('Remove “{name}”?', { name: n }),
-					text: of ? tr('Documents to or from “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
-						: (also.length ? tr('The name and its aliases ({names}) are removed in all your filing binders, not only in this one.', { names: also.join(' · ') })
+					text: of ? tr('Documents with “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
+						: (also.length ? tr('It is removed with its aliases ({names}) in all your filing binders, not only in this one.', { names: also.join(' · ') })
 							: tr('It is removed in all your filing binders, not only in this one.')),
 					after: tr('Your files stay untouched.'), ok: tr('Remove'), cancel: tr('Cancel'), danger: true,
 				});
@@ -194,7 +194,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			}
 			run();
 		};
-		/** The words of a level, each with a tab of its own: seen, taken away, added. */
+		/** What is entered at a level, a line each with its aliases: seen, taken away, added. */
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
 			const name = l.kind === 'name';
@@ -204,26 +204,35 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			}
 			w.appendChild(el('div', 'fx-ord-what', byItself ? (l.k === 'person' ? tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')
 				: tr('Fundus reads this name from the document by itself. Names entered here also count in the file name or title.'))
-				: (name ? tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.') : tr('Each of these gets a tab of its own'))));
-			const list = el('div', 'fx-ord-wordlist');
-			if (name) {
-				keep.names = keep.names || {};
-				if (l.names.length && o.known) {
-					w.appendChild(el('div', 'fx-ord-what', tr('These names and their aliases hold in all your filing binders: entered once, taken away everywhere.')));
-				}
-				if (l.names.length && o.also) {
-					w.appendChild(el('div', 'fx-ord-what', tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')));
-				}
-				l.names.forEach((n) => w.appendChild(nameLine(l, n)));
-				w.appendChild(window.FundusNames({ tr, level: l.k, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
-			} else {
+				: (name ? tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.')
+					: (l.kind === 'number' ? (l.label ? tr('The number behind “{name}”', { name: l.label }) + '. ' : '') + tr('Every number gets a tab by itself. Enter one here to put others with it as aliases, or a name of your own for several numbers.')
+						: tr('Each of these gets a tab of its own')))));
+			keep.names = keep.names || {};
+			if (l.names.length && o.known) {
+				w.appendChild(el('div', 'fx-ord-what', tr('What is entered here holds with its aliases in all your filing binders: entered once, taken away everywhere.')));
+			}
+			if (l.names.length && o.also) {
+				w.appendChild(el('div', 'fx-ord-what', name ? tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')
+					: tr('What stands first in a line is what the tab is called. Documents with one of its aliases lie there, too.')));
+			}
+			if (l.kind === 'word' && !o.also) {   // the administrator's template: words alone
+				const list = el('div', 'fx-ord-wordlist');
 				chips(list, l.names, (n) => leave(n, '', [], () => o.names(l, [], [n])));
 				w.appendChild(list);
 				list.appendChild(wordField((v) => o.names(l, v, [])));
+				return w;
+			}
+			l.names.forEach((n) => w.appendChild(nameLine(l, n)));
+			if (l.kind === 'word') {
+				const list = el('div', 'fx-ord-wordlist');
+				list.appendChild(wordField((v) => o.names(l, v, [])));
+				w.appendChild(list);
+			} else {
+				w.appendChild(window.FundusNames({ tr, level: l.k, kind: l.kind, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
 			}
 			return w;
 		};
-		/** A name with its aliases in a line, as the lines of the rules: "Sample, Erika alias Sample, Erika Maria [+ Alias …]". */
+		/** An entry with its aliases in a line, as the lines of the rules: "Sample, Erika alias Sample, Erika Maria [+ Alias …]". */
 		const nameLine = (l, n) => {
 			const also = (l.also || {})[n] || [];
 			const box = el('div', 'fx-ord-nline');
@@ -243,7 +252,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				};
 				const x = btn('fx-ord-wordx fx-ord-shut', '×', shut);
 				x.setAttribute('aria-label', tr('Cancel'));
-				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, like: n, have: [n].concat(also), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
+				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
 					pick: (a) => {
 						keep.alias = null;
 						o.also(l, n, [a], []);
@@ -460,7 +469,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		}
 		box.append(line);
 		// levels only an entry makes, and there is none: said, else one looks for tabs that never come
-		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && !l.names.length && String(l.k).startsWith('p:')) : [];
+		const empty = o.names ? levels.map((l, i) => [l, i]).filter(([l]) => l.names && l.kind !== 'number' && !l.names.length && String(l.k).startsWith('p:')) : [];
 		empty.forEach(([l, i]) => {
 			const p = el('div', 'fx-ord-empty', (l.kind === 'name' ? tr('“{name}” has no names yet and does nothing.', { name: l.name }) : tr('“{name}” has no words yet and does nothing.', { name: l.name })) + ' ');
 			const add = btn('fx-ord-act', l.kind === 'name' ? tr('Add names …') : tr('Add words …'), () => {

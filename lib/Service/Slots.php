@@ -15,6 +15,10 @@ namespace OCA\Fundus\Service;
  *   word    kind of document, own ones made as such: looked for in the whole text
  *   number  account, number plate, own ones by what stands before the number
  *   self    year, month, folder: nothing to enter
+ * ALIASES (1.3.6.40 for names, 1.3.6.43 for all others, Jo: "solves many problems quickly … build it into the other levels, too, own ones as well"): an entry
+ *   may have other spellings; what the entry says is what the tab is called. Names and words are looked for in all their spellings. A NUMBER is never looked
+ *   for: Fundus reads the paper's own (its account, not one in a booking), and only that one is compared (sameNumber()). An entry with numbers as its
+ *   aliases may be called anything: "Household alias 1234567 alias 7654321".
  * How they are used: THE ORDER INSIDE A BINDER in BinderOrder. Pure functions on text, no database. Test: tests/server/slots.php
  *
  * A placeholder is a level of the order ("Doctor"); what it stands for on one paper is its value ("Dr. Beispiel"). Kinds of finding the value:
@@ -32,8 +36,8 @@ final class Slots {
 	/** Levels of the kind "name" everybody has. */
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40 */
-	public const RULE = 5;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43 */
+	public const RULE = 6;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -187,9 +191,12 @@ final class Slots {
 			return self::known($slot, $from, false) ?? self::known($slot, self::bothWays((string)($paper['to'] ?? '')), false)
 				?? ($p !== '' ? [self::nameKey($p), $p] : self::known($slot, $top, false)) ?? (trim($sender) === '' ? self::known($slot, self::letterhead($raw, ''), false) : null);
 		}
-		$look = array_map(fn ($w) => [$w, false], $kind === 'name' ? [$from, $top] : [$from, $top, $text]);
+		$look = array_map(fn ($w) => [$w, false], $kind === 'name' ? [$from, $top] : ($kind === 'number' ? [] : [$from, $top, $text]));
 		if ($kind === 'word') {
 			$look = array_merge($look, [[$top, true], [$text, true]]);   // as a part of a longer word, when it stands nowhere by itself
+			if ($slot['how'] === 'kind' && $type !== '') {
+				$look[] = [self::plainText(Alike::norm($type)), false];   // the kind Fundus knows, entered here under another word
+			}
 		}
 		foreach ($look as [$where, $part]) {
 			if (($v = self::known($slot, $where, $part)) !== null) {
@@ -212,9 +219,29 @@ final class Slots {
 		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
 		if ($slot['how'] === 'account') {
 			$key = self::accountKey($v);
-			return [$key, self::accountName($key)];
+			$v = self::accountName($key);
 		}
-		return [$key, $v];
+		return $kind === 'number' ? self::sameNumber($slot, [$key, $v]) : [$key, $v];
+	}
+
+	/** What a number entered at a level is known by. '': it is none, but a name for some. */
+	public static function entryKey(string $how, string $n): string {
+		$key = $how === 'account' ? self::accountKey($n) : self::numberKey($n);
+		return preg_match($how === 'account' ? '/^(?:x\d{4}|\d{3,}|[a-z]{2}\d{2}[a-z0-9]{11,30})$/' : '/\d/', $key) ? $key : '';
+	}
+
+	/** A number read on a paper, or given by hand, as the level's entries have it (ALIASES). @param array{0:string,1:string} $v key, name */
+	public static function sameNumber(array $slot, array $v): array {
+		foreach ($slot['vals'] as $x) {
+			if (in_array((string)$v[0], $x['keys'] ?? [], true)) {
+				$key = self::entryKey($slot['how'], $x['n']);
+				if ($key === (string)$v[0]) {
+					return $v;
+				}
+				return $key === '' ? [self::nameKey($x['n']), $x['n']] : [$key, $slot['how'] === 'account' ? self::accountName($key) : $x['n']];
+			}
+		}
+		return $v;
 	}
 
 	/**

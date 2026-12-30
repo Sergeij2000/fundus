@@ -836,7 +836,7 @@
 			abox.append(pathBox, seen);
 			row(t('Sorted by'), abox, info1('auto', t('Fundus makes these tabs by itself and keeps them up to date. Add a level, tap one to move or remove it or to see its names or words. New ones, such as property management, you make here with “A level of your own …” – first say whether it is a name, a word or a number – or when you file: tap the word in the document.')), 'fundus-bd-by');
 			if (o.sorted && (r.auto || []).length) {
-				const key2 = n.id + ':' + JSON.stringify((r.auto || []).map((k) => [k, (info.levels.find((x) => x.id === k) || {}).names])) + ':' + n.count;
+				const key2 = n.id + ':' + JSON.stringify((r.auto || []).map((k) => [k, (info.levels.find((x) => x.id === k) || {}).names, (info.levels.find((x) => x.id === k) || {}).also])) + ':' + n.count;
 				const had = sortedOf[n.id];
 				if (had && had.key === key2) {
 					if (had.res) {

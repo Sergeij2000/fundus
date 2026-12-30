@@ -158,7 +158,12 @@ Unter **Regeln** bei **Sortiert nach** auf **+ Stufe** und dann **Eigene Stufe �
 1. Wähle „Muster, Erika“ aus der Liste. So heißt das Register.
 2. Tippe in ihrer Zeile auf **+ Alias …** und wähle „Muster, Erika Maria Luise“. Ihre Dokumente liegen jetzt mit im Register „Muster, Erika“.
 
-Namen und Aliase gelten überall: in allen Ablageordnern und auch in den [Regeln](#fh-rule-lines). Das × am Alias trennt beide wieder. Vor dem Entfernen fragt Fundus nach, denn auch das gilt in allen Ablageordnern. Statt einzelner Aliase kannst du auch „Muster, Erika*“ eingeben. Der Stern steht für beliebige weitere Vornamen, das Register heißt „Muster, Erika“.
+Aliase gibt es an jeder Stufe, an der etwas eingetragen wird, auch an eigenen:
+
+- **Wörter:** „Haftpflicht“ mit dem Alias „Liability“. Beides liegt im Register „Haftpflicht“.
+- **Nummern:** Jede Nummer hat von selbst ihr Register. Sollen zwei Konten zusammen liegen, trage bei **Konto** einen Namen ein, zum Beispiel „Haushalt“, und gib ihm beide Kontonummern als Alias.
+
+Einträge und Aliase gelten überall: in allen Ablageordnern und auch in den [Regeln](#fh-rule-lines). Das × am Alias trennt beide wieder. Vor dem Entfernen fragt Fundus nach, denn auch das gilt in allen Ablageordnern. Statt einzelner Aliase kannst du auch „Muster, Erika*“ eingeben. Der Stern steht für beliebige weitere Vornamen, das Register heißt „Muster, Erika“.
 
 Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stufe tippen. Stufen aus Versionen vor 1.3.6.39 sind Wörter. Eine Stufe ohne Namen oder Wörter hat keine Wirkung, Fundus weist in den Regeln darauf hin. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
 

@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.43 — 2026-12-30
+**New**
+- **Aliases at every level something can be entered at, your own ones as well.** So far only names had them. Now words, too: "Liability" with the alias "Haftpflicht" is one tab. And numbers: accounts, number plates and the numbers of your own levels.
+- **Several accounts under one name:** enter a name such as "Household" at the level Account and give it the account numbers as aliases. The numbers there are stand in a list to choose from. Only the number of the paper itself counts, never one that is merely mentioned, such as in a booking.
+
+**Changed**
+- An alias that belongs to another entry moves over alone. Before, the whole other entry was taken along.
+- When a document lies in a tab because of an alias, Fundus names the alias on the paper as the reason.
+
 ## 1.3.6.42 — 2026-12-30
 **Faster**
 - **Working out the filing no longer holds up browsing.** Until the new result is there, the filing shows the last one and brings it up to date by itself. Only a binder whose own rules were just changed shows no number meanwhile.

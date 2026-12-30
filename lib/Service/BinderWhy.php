@@ -207,21 +207,25 @@ trait BinderWhy {
 					? str_replace('{name}', $sender, $this->l->t('read as “{name}”')) : $this->l->t('it is the sender')));
 			}
 		}
-		$name = Names::natural($v[1]);
+		$ways = [$v[1]];   // an alias on the paper is as good as the name
+		foreach ($this->slotStore($uid)['vals'][$k] ?? [] as $x) {
+			$ways = $this->shownAt($uid, $k, (string)$x['n']) === $v[1] ? array_merge($ways, array_map('strval', (array)$x['w'])) : $ways;
+		}
+		$in = fn (string $where): bool => array_filter($ways, fn ($w) => Alike::has($where, Names::natural($w)) || Alike::has($where, $w)) !== [];
 		if ($this->kindOf($this->slotStore($uid), $k) === 'name') {   // KINDS in Slots: never from the text
-			$forms = Slots::forms($k, $v[1]);
+			$forms = Slots::allForms($k, $ways);
 			$on = fn (string $x): bool => array_filter($forms, fn ($w) => str_contains(Slots::bothWays($x), ' ' . $w . ' ')) !== [];
 			$to = $this->store->paper()->rolesOf([$f])[$f] ?? [];
 			return match (true) {
 				$on((string)($this->universe($uid, [$f])[$f]['sender'] ?? '')) => $this->l->t('it is the sender'),
 				Slots::own($k) && $on((string)($to['to'] ?? '')) => $this->l->t('it is the recipient'),
-				Slots::own($k) && PaperRoles::patient((string)($to['near'] ?? ''), [$v[1]]) !== '' => $this->l->t('the patient named in the letter'),
-				Alike::has(Alike::norm($top), $name) => $this->l->t('found in the file name or title'),
+				Slots::own($k) && PaperRoles::patient((string)($to['near'] ?? ''), $ways) !== '' => $this->l->t('the patient named in the letter'),
+				$in(Alike::norm($top)) => $this->l->t('found in the file name or title'),
 				default => $this->l->t('recognised by Fundus'),
 			};
 		}
-		return Alike::has(Alike::norm($top), $name) ? $this->l->t('found in the file name or title')
-			: (Alike::has(Alike::norm($text), $name) || Alike::has(Alike::norm($text), $v[1]) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
+		return $in(Alike::norm($top)) ? $this->l->t('found in the file name or title')
+			: ($in(Alike::norm($text)) ? $this->l->t('found in the text') : $this->l->t('recognised by Fundus'));
 	}
 
 	/** For the panel: the places with their reasons. */
