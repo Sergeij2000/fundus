@@ -175,6 +175,25 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				set(levels.filter((x, j) => j !== i));
 			}));
 		};
+		/**
+		 * Asked before a name, an alias or a word is taken away (1.3.6.42, Jo): they belong to the level, not to the binder one is in, so it goes in all of
+		 * them. Adding is not asked for. of: whose alias it is. In the administrator's template a name is part of that template alone: not asked.
+		 */
+		const leave = async (n, of, also, run) => {
+			if (o.known) {
+				const a = await window.FundusAsk({
+					tr, title: of ? tr('Remove the alias “{name}”?', { name: n }) : tr('Remove “{name}”?', { name: n }),
+					text: of ? tr('Documents to or from “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
+						: (also.length ? tr('The name and its aliases ({names}) are removed in all your filing binders, not only in this one.', { names: also.join(' · ') })
+							: tr('It is removed in all your filing binders, not only in this one.')),
+					after: tr('Your files stay untouched.'), ok: tr('Remove'), cancel: tr('Cancel'), danger: true,
+				});
+				if (!a.ok) {
+					return;
+				}
+			}
+			run();
+		};
 		/** The words of a level, each with a tab of its own: seen, taken away, added. */
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
@@ -189,13 +208,16 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			const list = el('div', 'fx-ord-wordlist');
 			if (name) {
 				keep.names = keep.names || {};
+				if (l.names.length && o.known) {
+					w.appendChild(el('div', 'fx-ord-what', tr('These names and their aliases hold in all your filing binders: entered once, taken away everywhere.')));
+				}
 				if (l.names.length && o.also) {
 					w.appendChild(el('div', 'fx-ord-what', tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')));
 				}
 				l.names.forEach((n) => w.appendChild(nameLine(l, n)));
 				w.appendChild(window.FundusNames({ tr, level: l.k, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
 			} else {
-				chips(list, l.names, (n) => o.names(l, [], [n]));
+				chips(list, l.names, (n) => leave(n, '', [], () => o.names(l, [], [n])));
 				w.appendChild(list);
 				list.appendChild(wordField((v) => o.names(l, v, [])));
 			}
@@ -205,10 +227,10 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		const nameLine = (l, n) => {
 			const also = (l.also || {})[n] || [];
 			const box = el('div', 'fx-ord-nline');
-			chips(box, [n], () => o.names(l, [], [n]));
+			chips(box, [n], () => leave(n, '', also, () => o.names(l, [], [n])));
 			also.forEach((a) => {
 				box.appendChild(el('span', 'fx-ord-sep', tr('alias')));
-				chips(box, [a], () => o.also(l, n, [], [a]));
+				chips(box, [a], () => leave(a, n, [], () => o.also(l, n, [], [a])));
 			});
 			if (!o.also) {
 				return box;

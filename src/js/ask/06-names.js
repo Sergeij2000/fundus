@@ -7,13 +7,14 @@
  *   FundusNames(o) → the element
  *     o.tr
  *     o.level     whose names: a level's id, '' for one just being made
- *     o.known(level, typed, whole) → Promise({ names: [{ v, n }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
+ *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
  *     o.have         names not to be offered again
  *     o.like         an alias for this name is looked for: those that only have more given names stand first
  *     o.keep         an object that lives longer than the drawing: what is typed
  *     o.close()      Esc; none: Esc only empties the field
  *     o.free         a remark for what else may be typed ("@address")
+ *   FundusNames.said(text, tip, name, also, tr)  "… and aliases" in an element's text, the aliases in the tip
  *   FundusNames.forget()  something was entered or taken away: the lists are shown as they are and asked for again meanwhile
  *
  * RULES
@@ -23,6 +24,7 @@
  *     What is typed stands first and is marked: 'Enter "…" anew', or the known name when it is that very one, in either order. Any other name is taken by a
  *     tap or with the arrows only. With a "*" (Names, rule 7) the number of all it means stands beside it. A name that is there already is said to be.
  *  4. Leaving the field does nothing: what is typed stays, the list stays. A finger on a phone goes from the field to the list.
+ *     One entered with aliases says so, "… and aliases" (1.3.6.42, Jo): which ones stands in the tip, and typing one of them finds the name.
  *  5. Typing never waits for the server (1.3.6.40, Jo: "much, much too long"): a level's names are fetched once for the page and looked through here. Only
  *     when there are more than were sent it is asked, too, and what it says comes in behind. A list that is old is shown and fetched anew meanwhile.
  */
@@ -43,7 +45,6 @@
 		lists.set(o.level, l);
 		if (!l.asking) {
 			l.asking = o.known(o.level, '', !!whole).then((a) => {
-				a.names.forEach((x) => { x.w = parts(x.v); });
 				l.a = a;
 			}).finally(() => { l.asking = null; });
 		}
@@ -87,7 +88,8 @@
 			r.b.classList.toggle('fx-on', i === mark);
 			r.b.setAttribute('aria-selected', String(i === mark));
 		});
-		const found = (names, q) => names.filter((x) => q.every((w) => (x.w || (x.w = parts(x.v))).some((y) => y.startsWith(w))) && !have.includes(same(x.v)));
+		const allOf = (x) => x.w || (x.w = [x.v].concat(x.also || []).map(parts));
+		const found = (names, q) => names.filter((x) => allOf(x).some((w) => q.every((y) => w.some((z) => z.startsWith(y)))) && !have.includes(same(x.v)));
 		const show = () => {
 			const q = inp.value.trim();
 			const l = lists.get(o.level) || {};
@@ -105,7 +107,7 @@
 			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
 			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
 			hits = exact ? [exact].concat(hits.filter((x) => x !== exact)) : hits;
-			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n }));
+			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n, also: x.also }));
 			if (star) {
 				rows.unshift({ v: q, star: true, n: hits.reduce((n, x) => n + x.n, 0) });
 			} else if (q && !exact && !there) {
@@ -121,6 +123,7 @@
 				r.b.type = 'button';
 				r.b.setAttribute('role', 'option');
 				r.b.append(el('span', '', r.star ? tr('All names like “{name}”', { name: r.v }) : r.anew ? (o.known ? tr('Enter “{name}” anew', { name: r.v }) : tr('Take “{name}”', { name: r.v })) : r.v));
+				window.FundusNames.said(r.b.firstChild, r.b, r.v, r.also, tr);
 				if (r.n) {
 					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
 				}
@@ -221,6 +224,13 @@
 		show();
 		setTimeout(load, 0);   // the box is in the page by then
 		return box;
+	};
+	/** A name shown somewhere that has aliases says so, and which they are in the tip (rule 3). None: as it is. */
+	window.FundusNames.said = (text, tip, name, also, tr) => {
+		if (also && also.length) {
+			text.textContent = tr('{name} and aliases', { name });
+			tip.title = tr('Aliases: {names}', { names: also.join(' · ') });
+		}
 	};
 	window.FundusNames.forget = () => lists.forEach((l) => { l.again = true; });
 })();

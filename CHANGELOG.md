@@ -3,6 +3,18 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.42 — 2026-12-30
+**Faster**
+- **Working out the filing no longer holds up browsing.** Until the new result is there, the filing shows the last one and brings it up to date by itself. Only a binder whose own rules were just changed shows no number meanwhile.
+- **Every new mail and every new PDF with a recipient had the whole filing counted anew** (since 1.3.6.38). Now only the new document is looked at. The same when the type or sender of one document is changed.
+- The background job has the filing ready before anybody opens the app, where the server keeps its cache in Redis. Before, everything kept was gone after six hours, so the first look each morning had to wait.
+- Opening a binder or tab reads only what lies in it, not the whole filing.
+- **Going to and fro between binders:** lists seen before are there at once, those one step ahead are fetched in advance. What changed follows quietly.
+
+**New**
+- Before a name, an alias or a word is taken away from a level, Fundus asks and says that this holds in all filing binders. At the level it says so, too.
+- A name with aliases is shown as "… and aliases" in the list of names and in the rules; pointing at it shows which. Typing an alias finds the name.
+
 ## 1.3.6.41 — 2026-12-30
 **Changed**
 - **Changes to the rules, levels, binders and tabs no longer wait for the server.** Each shows at once and the next one can be made right away; nothing is greyed. Fundus saves in the background, one after the other, and counts the documents only once, when nobody has changed anything for a moment. Until then the old numbers are shown pale. The same in the proposals.

@@ -18,7 +18,7 @@ namespace OCA\Fundus\Service;
  *  1. mayHold() gives too many rather than too few; evaluate() decides.
  *  2. Only the changed tops are worked out (treeKeys(): names, rules, marks by hand – and the rules of the binders named under
  *     "Not from"). The others keep what they hold. Everything anew only when something common changed (commonKey()): how words
- *     are looked for, the folders never filed, a type or sender recognised anew – and after 6 hours.
+ *     are looked for, the folders never filed, a type or sender recognised anew – and once a day (BinderKept).
  *  3. The inbox follows: out goes what a changed top now holds, in comes what it let go and nobody else holds.
  *  4. New entries are added afterwards as always (BinderService::placed()).
  * Until the folder tree is filled, wholeInParts() answers.

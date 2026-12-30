@@ -77,8 +77,10 @@
 		/** The nodes below, fetched quietly so a tap on them shows at once (the server keeps its counts). */
 		let warmQ = [];
 		let warming = false;
+		let ahead = 0;
 		const warm = (ids) => {
 			warmQ = ids.filter((id) => !memo.has(id)).slice(0, 40);
+			ahead = 12;   // so many lists: the server has others to answer, too
 			if (warming) {
 				return;
 			}
@@ -89,7 +91,12 @@
 					warming = false;
 					return;
 				}
-				o.get('/api/binders/browse?id=' + id).then((r) => r.pending || keep(id, r)).catch(() => {}).then(() => setTimeout(next, 30));
+				o.get('/api/binders/browse?id=' + id).then((r) => {
+					if (!r.pending) {
+						keep(id, r);
+					}
+					return r.loose > 0 && !r.priv && o.listAhead && ahead-- > 0 ? o.listAhead(paramsOf(id)) : null;   // and what one sees first in it
+				}).catch(() => {}).then(() => setTimeout(next, 30));
 			};
 			setTimeout(next, 300);
 		};
@@ -250,8 +257,23 @@
 		 * "filingPending" with the list, js/app/03-search.js), and the place we are in is asked for again until it is there –
 		 * tabs and list both. Also when the answer broke off: the names stood there with "…" for good.
 		 * Every way to a place ends here (names(), pending()); nobody else asks again.
-		 * Test: tests/ui/ablage_pending.js.
+		 * Since 1.3.6.42 (Jo: working it out blocked browsing) no answer waits for the count: the server gives the last result ("pending", "old") and one
+		 * request of its own, count(), has it work the new one out. What one stands in is asked for again when that is through.
+		 * Tests: tests/ui/ablage_pending.js, ablage_kept.js.
 		 */
+		let counting = null;
+		let sore = 0;   // counts that failed in a row: asked for ever later, in the end not any more
+		/** The one place that has the server count. → its answer for the top, null: failed */
+		const count = () => counting || (counting = o.get('/api/binders/browse?work=1&id=0').then((r) => {
+			sore = 0;
+			if (!r.pending) {
+				keep(0, r);
+			}
+			return r;
+		}, () => {
+			sore++;
+			return null;
+		}).finally(() => { counting = null; }));
 		let againT = 0;
 		let listOld = false;   // the list too came from before the change: asked for anew with the tabs
 		let broke = 0;         // answers broken off in a row: asked again ever later, in the end not any more
@@ -261,16 +283,29 @@
 			if (broke > 7) {
 				return;
 			}
-			againT = setTimeout(() => {
+			const look = () => {
 				if (mine !== seq || way === null) {
 					return;
 				}
 				if (document.hidden) {
-					again(id, h, mine);   // not while nobody looks
+					againT = setTimeout(look, 3000);   // not while nobody looks
 					return;
 				}
 				names(id, h, mine);
-			}, failed ? Math.min(60000, 1500 * 2 ** broke) : 3000);
+			};
+			if (failed) {
+				againT = setTimeout(look, Math.min(60000, 1500 * 2 ** broke));
+				return;
+			}
+			if (sore > 7) {
+				return;
+			}
+			count().then((r) => {
+				if (mine === seq) {   // another request at it, or failed: in a while
+					clearTimeout(againT);
+					againT = setTimeout(look, r && !r.pending ? 0 : r ? 3000 : Math.min(60000, 1500 * 2 ** sore));
+				}
+			});
 		}
 		/** The tabs of the place from the server: names and numbers as they are now. */
 		async function names(id, h, mine) {
@@ -350,7 +385,7 @@
 				return stale ? '' : String(total);
 			}
 			// (kept by a version before 1.3.6.22: the top had none)
-			if (!view || view.pending || view.quick || typeof view.count !== 'number' || (!h && !view.count && ((view.kids || []).some((k) => k.count > 0) || view.inbox > 0))) {
+			if (!view || (view.pending && !view.old) || view.quick || typeof view.count !== 'number' || (!h && !view.count && ((view.kids || []).some((k) => k.count > 0) || view.inbox > 0))) {
 				return '';
 			}
 			return Number(view.count).toLocaleString();
@@ -423,7 +458,7 @@
 				b.addEventListener('click', () => o.stacks());
 				box.appendChild(b);
 			}
-			if (view.pending) {
+			if (view.pending && !view.old) {   // (the last numbers there: they are put right in a moment, the progress line tells of it)
 				box.appendChild(el('p', 'fx-abl-note', tr('Counting the documents – this may take a while …')));
 			}
 			if (way.length && here().id !== INBOX && (view.kids || []).length) {
@@ -433,6 +468,15 @@
 			}
 		}
 
+		function paramsOf(id, q) {
+			if (id === 0) {
+				return { binder: q ? '#all' : '#0' };   // the top: no documents of its own; searched: all that lies in the filing (1.3.6.24, Jo)
+			}
+			if (id === INBOX) {
+				return { binder: 'eingang' };
+			}
+			return q ? { binder: '#' + id } : { binder: '#' + id, loose: '1' };
+		}
 		const ctl = {
 			/** Resolves when the cards of this place are there: the host draws its list then. */
 			ready: () => ready,
@@ -446,13 +490,7 @@
 					return {};
 				}
 				const h = here();
-				if (!h) {
-					return { binder: q ? '#all' : '#0' };   // the top: no documents of its own; searched: all that lies in the filing (1.3.6.24, Jo)
-				}
-				if (h.id === INBOX) {
-					return { binder: 'eingang' };
-				}
-				return q ? { binder: '#' + h.id } : { binder: '#' + h.id, loose: '1' };
+				return paramsOf(h ? h.id : 0, q);
 			},
 			placeholder(text) {
 				const h = here();
@@ -612,7 +650,7 @@
 				return { id: own.length ? own[own.length - 1].id : 0 };
 			},
 			/** The filing counted anew where it has to be (the server works it out for this question). */
-			count: () => look(true),
+			count,
 			/** One step up: what one stood in is gone. */
 			up() {
 				if (way !== null && way.length) {
@@ -708,7 +746,11 @@
 				if (h && h.id === INBOX) {   // no tabs of its own: the list alone
 					clearTimeout(againT);
 					const mine = seq;
-					againT = setTimeout(() => mine === seq && o.onChange(true), 3000);
+					if (sore <= 7) {
+						count().then((r) => {
+							againT = setTimeout(() => mine === seq && o.onChange(true), r && !r.pending ? 0 : 3000);
+						});
+					}
 					return;
 				}
 				again(h ? h.id : 0, h, seq);
@@ -768,7 +810,14 @@
 				}
 				if (r.pending) {   // still being worked out: the names are known, the numbers in a while (1.3.5.5)
 					clearTimeout(soon);
-					soon = setTimeout(() => look(), 5000);
+					if (sore <= 7) {
+						count().then((x) => {
+							if (mine === asked) {
+								clearTimeout(soon);
+								soon = setTimeout(() => look(), x && !x.pending ? 0 : 5000);
+							}
+						});
+					}
 					return;
 				}
 				keep(0, r);

@@ -425,7 +425,7 @@ class SearchService {
 		if (trim((string)($p['binder'] ?? '')) !== '') {
 			try {
 				$filing = \OCP\Server::get(BinderService::class);
-				$inBinder = $filing->docsIn($uid, (string)$p['binder'], !empty($p['loose'])) ?? [];
+				$inBinder = $filing->docsIn($uid, (string)$p['binder'], !empty($p['loose']), true) ?? [];
 				$filingOld = $filing->wasOld();
 			} catch (\Throwable $e) {
 				$inBinder = [];

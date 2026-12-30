@@ -93,14 +93,14 @@ class IndexStore {
 
 	/**
 	 * WHAT AN ENTRY IS, FROM WHOM AND FOR WHOM – THE ONE PLACE THAT WRITES IT (1.3.6.38): its roles (PaperRoles) first, for the sender comes out of them, then
-	 * kind, sender and subject (DocTypes). $row: as DocTypes::classify(), with file_id; $pages: PdfLines, null: none. @return string tags set by hand, as saveClass()
+	 * kind, sender and subject (DocTypes). Nothing is said to the filing here: an entry just read is looked at by its time of reading, whoever settles one
+	 * read before says so (touched(); $changed: somebody else's paper now). Until 1.3.6.41 every new mail had the whole filing counted anew. $row: as DocTypes::classify(), with file_id; $pages: PdfLines, null: none. @return string tags set by hand, as saveClass()
 	 */
-	private function settle(array $row, string $content, ?array $pages): string {
+	private function settle(array $row, string $content, ?array $pages, ?bool &$changed = null): string {
+		$changed = false;
 		$roles = PaperRoles::ofDoc($row, $content, $pages);
 		try {
-			if ($this->paper()->saveRoles((int)$row['file_id'], $roles)) {
-				$this->classChanged();
-			}
+			$changed = $this->paper()->saveRoles((int)$row['file_id'], $roles);
 		} catch (\Throwable $e) {
 			if (DbBusy::is($e)) {
 				throw $e;   // a collision: the entry is saved again as a whole
@@ -119,7 +119,10 @@ class IndexStore {
 		$row = $r->fetch();
 		$r->closeCursor();
 		if ($row !== false) {
-			$this->settle($row, self::textOf($row['content']), $pages);
+			$this->settle($row, self::textOf($row['content']), $pages, $changed);
+			if ($changed) {
+				$this->touched([$fileId]);
+			}
 		}
 	}
 
@@ -1662,12 +1665,13 @@ class IndexStore {
 	 * document. @return string the tags set in Fundus ('' none) – they go into the entry's tags
 	 */
 	/**
-	 * Changes whenever a document's type or sender is set (1.2.7.13): the filing's kept counts are worked out anew
-	 * (BinderService::placed). One mark for all users, kept in the local cache.
+	 * Changes when types or senders of MANY entries may be others (1.2.7.13): the whole filing is worked out anew (BinderService::placed()), for all users.
+	 * ONLY FOR THAT (1.3.6.42, Jo: the filing was counted again and again, for minutes): one entry, or a few – touched(). Kept with the settings, for a
+	 * mark in the cache runs out after a while, and then everything was counted for nothing.
 	 */
 	public function classStamp(): string {
 		try {
-			return (string)(\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('class-gen') ?? '0');
+			return $this->config->getAppValue('fundus', 'filing_gen', '0');
 		} catch (\Throwable $e) {
 			return (string)microtime(true);
 		}
@@ -1696,9 +1700,30 @@ class IndexStore {
 
 	private function classChanged(): void {
 		try {
-			\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->set('class-gen', uniqid('', true), 86400);
+			$this->config->setAppValue('fundus', 'filing_gen', uniqid('', true));
 		} catch (\Throwable $e) {
-			// no cache: nothing kept either
+			// it is counted anew once a day anyway
+		}
+	}
+
+	/**
+	 * THESE ENTRIES ARE SOMETHING ELSE NOW (1.3.6.42): type, sender or recipient. The filing looks at them alone, like at entries just read – by the very same
+	 * way, their time of reading (BinderService::placed(), cards()). The mark is for a second change within the same second. @param int[] $ids
+	 */
+	public function touched(array $ids): void {
+		if ($this->config->getAppValue('fundus', 'compounds_filled', '1') !== '1') {
+			$this->classChanged();   // fillCompounds() goes by the time of reading as well: not to be changed under it
+			return;
+		}
+		foreach (array_chunk($ids, self::CHUNK) as $some) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('fundus_docs')->set('indexed_at', $qb->createNamedParameter(time(), IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->in('file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+		}
+		try {
+			FilingCache::open()->set('touch', uniqid('', true), 86400);
+		} catch (\Throwable $e) {
+			// nothing kept
 		}
 	}
 
@@ -1790,7 +1815,6 @@ class IndexStore {
 	 * – marked as set by hand – and 'tags'); $reset: fields handed back to recognition ($auto: what it gives now).
 	 */
 	public function setClass(int $fileId, array $set, array $reset = [], array $auto = []): void {
-		$this->classChanged();
 		$bit = ['doctype' => self::HAND_TYPE, 'sender' => self::HAND_SENDER, 'area' => self::HAND_AREA, 'subject' => self::HAND_SUBJECT];
 		$row = $this->classRow($fileId);
 		if ($row === null) {
@@ -1816,6 +1840,7 @@ class IndexStore {
 		}
 		$qb->set('manual', $qb->createNamedParameter($hand, IQueryBuilder::PARAM_INT))
 			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
+		$this->touched([$fileId]);   // after it is written: whoever counts meanwhile looks again
 	}
 
 	/** The tags of an entry in the index (its file's own and those set in Fundus), as stored. */
@@ -2284,11 +2309,11 @@ class IndexStore {
 						$qb->update('fundus_docs')->set('title', $qb->createNamedParameter($useful, $useful === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR))
 							->where($qb->expr()->eq('file_id', $qb->createNamedParameter((int)$row['file_id'], IQueryBuilder::PARAM_INT)))->executeStatement();
 					}
-					$this->classChanged();   // types worked out anew: the filing's kept counts too
 					$this->settle($row, self::textOf($row['content']), $pages[(int)$row['file_id']] ?? null);
 					$last = (int)$row['file_id'];
 				}
 			});
+			$this->classChanged();   // types worked out anew: the filing's kept counts too; once per step, not per entry
 			$done += count($rows);
 			$this->config->setAppValue('fundus', 'class_last', (string)$last);
 		}

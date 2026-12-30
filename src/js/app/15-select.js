@@ -462,6 +462,7 @@
 	if (window.FundusFiling) {
 		let soon = 0;
 		window.FundusFiling.onChange((info) => {
+			seenForget();
 			clearTimeout(soon);
 			soon = setTimeout(() => {
 				st.sig = '';

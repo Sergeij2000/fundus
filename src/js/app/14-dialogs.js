@@ -586,6 +586,7 @@
 		if (was && !privacy.open) {
 			privacyGone();
 		} else if (!was && privacy.open && abl()) {
+			seenForget();
 			abl().privacy();
 		}
 	}
@@ -608,6 +609,7 @@
 	let shutAnew = false;   // the list was emptied, or a new one on its way was dropped: asked for as a new one after the lock
 	function privacyShut() {
 		pickNone();   // what is chosen may be private
+		seenForget();
 		const was = abl() ? abl().shut() : false;
 		if (music.h && music.h.priv) {
 			musicClose();

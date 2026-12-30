@@ -158,7 +158,7 @@ Unter **Regeln** bei **Sortiert nach** auf **+ Stufe** und dann **Eigene Stufe �
 1. Wähle „Muster, Erika“ aus der Liste. So heißt das Register.
 2. Tippe in ihrer Zeile auf **+ Alias …** und wähle „Muster, Erika Maria Luise“. Ihre Dokumente liegen jetzt mit im Register „Muster, Erika“.
 
-Ein Alias gilt überall: in allen Ablageordnern und auch in den [Regeln](#fh-rule-lines). Das × am Alias trennt beide wieder. Statt einzelner Aliase kannst du auch „Muster, Erika*“ eingeben. Der Stern steht für beliebige weitere Vornamen, das Register heißt „Muster, Erika“.
+Namen und Aliase gelten überall: in allen Ablageordnern und auch in den [Regeln](#fh-rule-lines). Das × am Alias trennt beide wieder. Vor dem Entfernen fragt Fundus nach, denn auch das gilt in allen Ablageordnern. Statt einzelner Aliase kannst du auch „Muster, Erika*“ eingeben. Der Stern steht für beliebige weitere Vornamen, das Register heißt „Muster, Erika“.
 
 Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stufe tippen. Stufen aus Versionen vor 1.3.6.39 sind Wörter. Eine Stufe ohne Namen oder Wörter hat keine Wirkung, Fundus weist in den Regeln darauf hin. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
 
@@ -463,6 +463,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
 - **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.
 - **Nach einer geänderten Regel:** Fundus zählt nur den geänderten Ablageordner neu. Das dauert meist einen Moment. Solange stehen Punkte statt der Zahlen da. Register und Einträge erscheinen danach von selbst.
+- **Es zählt noch?** Du kannst weiterblättern. Fundus zeigt so lange den letzten Stand und bringt ihn auf den neuesten, sobald die Ablage berechnet ist.
 - **Eingang:** Hier liegt, was Fundus nicht sicher zuordnen konnte.
 
 ### Ablegen: Ähnliche kommen gleich mit {#fh-place}

@@ -93,4 +93,13 @@ class LangService {
 	public function l10n(): IL10N {
 		return $this->factory->get('fundus', $this->current() === 'de' ? 'de' : 'en');
 	}
+
+	/** And for a user while nobody is signed in (background jobs, 1.3.6.42): what he chose, else his account's language. */
+	public function l10nOf(string $uid): IL10N {
+		$v = $this->choice($uid);
+		if ($v === 'auto') {
+			$v = strtolower((string)$this->config->getUserValue($uid, 'core', 'lang', (string)$this->config->getSystemValue('default_language', 'en')));
+		}
+		return $this->factory->get('fundus', str_starts_with($v, 'de') ? 'de' : 'en');
+	}
 }

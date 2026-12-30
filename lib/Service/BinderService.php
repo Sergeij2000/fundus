@@ -28,6 +28,7 @@ class BinderService {
 	use BinderBranches;   // what the binders hold, from the branches of the folder tree (1.3.5.7)
 	use BinderLines;      // lines that join recipient, sender, words and folders (1.3.6.38)
 	use BinderJoined;     // words joined with AND, OR and brackets (1.3.6.9)
+	use BinderKept;       // the filing as kept between two requests, read a piece at a time (1.3.6.42)
 	use BinderBack;       // emptied, deleted, taken out: back into the inbox (1.3.6.8)
 	use BinderOrder;      // how a binder is sorted inside: levels, placeholders and their values (1.3.6.14)
 	use BinderTwins;      // an own tab and one that makes itself with the same name are one (1.3.6.34)
@@ -49,7 +50,7 @@ class BinderService {
 	private array $nodesOf = [];
 	/** @var array<string,array> word => term ids per token */
 	private array $wordTerms = [];
-	/** @var array<string,array> uid => ['sets' => node id => entries, 'inbox' => entries] (one request) */
+	/** @var array<string,array> uid => ['sets' => node id => entries, 'inbox' => entries], or only ['head' => what is kept, not unpacked] (one request; BinderKept) */
 	private array $setsOf = [];
 	/** @var array<int,array{0:string,1:string}> file id => [name and title, head of the text], lower case (one request) */
 	private array $headOf = [];
@@ -1461,7 +1462,7 @@ class BinderService {
 			return;
 		}
 		try {
-			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$cache = FilingCache::open();
 			$nodes = $this->nodes($uid) + $p['virt'];
 			$kids = [];
 			foreach ($nodes as $id => $n) {
@@ -1485,7 +1486,7 @@ class BinderService {
 			}
 			$ck = 'cards-' . md5($uid);
 			$gen = uniqid('', true);
-			$ttl = max(60, 6 * 3600 - (time() - $p['made']));
+			$ttl = self::KEEP;   // as long as the filing itself; what is outdated is known by the key
 			foreach ($packs as $k => $list) {
 				$cache->set($ck . '-' . $k, ['gen' => $gen, 'f' => $list], $ttl);
 			}
@@ -1524,14 +1525,14 @@ class BinderService {
 
 	/** The places of these entries from the packs. null: not kept, or not whole – the old way answers. */
 	private function cards(string $uid, array $ids): ?array {
-		if (isset($this->setsOf[$uid])) {
+		if (isset($this->setsOf[$uid]['sets'])) {
 			return null;   // worked out in this very request
 		}
 		try {
 			if (!\OCP\Server::get(\OCP\ICacheFactory::class)->isLocalCacheAvailable()) {
 				return $this->cardsAlone($uid, $ids);
 			}
-			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$cache = FilingCache::open();
 			$ck = 'cards-' . md5($uid);
 			$head = $cache->get($ck);
 			if (!is_array($head) || !isset($head['gen'], $head['packs'], $head['paths'])) {
@@ -1610,7 +1611,7 @@ class BinderService {
 	 * Now a step tells which papers it touched and from which key to which it led. While the kept filing is still the one from before, those papers
 	 * alone are worked out (as those read in since), everything else is as kept. Steps in quick succession are chained.
 	 *  - Only for steps whose papers are known (filing by example, undo, emptying, the old dialog). Rules typed by hand: as before, counted anew.
-	 *  - The result is marked stale: it is never kept, and the app asks again until the count is through.
+	 *  - How: BinderKept, rule 5. The result is marked old: it is never kept, and the app asks again until the count is through.
 	 * Tests: server/binder_back.php ("Just filed"), ui/nc_refile.js
 	 */
 	private const TOUCHED_MAX = 5000;
@@ -1623,7 +1624,7 @@ class BinderService {
 		try {
 			unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 			$files = array_fill_keys(array_map('intval', array_merge($files, $this->undoKept($uid)['files'] ?? [])), true);
-			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$cache = FilingCache::open();
 			$was = $cache->get('touched-' . md5($uid));
 			$kept = $cache->get('cards-' . md5($uid));
 			if (is_array($was) && $was['to'] === $from && ($kept['key'] ?? '') !== $from) {   // the last step is not counted yet: from where that one began
@@ -1643,33 +1644,8 @@ class BinderService {
 
 	/** The papers touched since the filing with the key $kept was counted; null: something else changed, too. @return list<int>|null */
 	private function touchedSince(string $uid, string $kept, string $key): ?array {
-		$t = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('touched-' . md5($uid));
+		$t = FilingCache::open()->get('touched-' . md5($uid));
 		return is_array($t) && $t['from'] === $kept && $t['to'] === $key ? $t['files'] : null;
-	}
-
-	/** The kept filing with the papers just touched put right, or null. */
-	private function corrected(string $uid): ?array {
-		try {
-			$nodes = $this->nodes($uid);
-			$key = $this->setsKey($uid, $nodes);
-			$hit = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('sets-' . md5($uid));
-			if (!is_array($hit) || !isset($hit['sets'], $hit['inbox']) || ($hit['key'] ?? '') === $key || $nodes === [] || ($files = $this->touchedSince($uid, (string)($hit['key'] ?? ''), $key)) === null) {
-				return null;
-			}
-			$gone = array_fill_keys($files, true);
-			$keys = fn (string $l): array => $l === '' ? [] : array_diff_key(array_fill_keys(array_map('intval', explode(',', $l)), true), $gone);
-			$virt = array_filter(is_array($hit['virt'] ?? null) ? $hit['virt'] : [], fn ($v) => $this->rootOf($v, $hit['virt'], $nodes));
-			$sets = array_map($keys, array_intersect_key($hit['sets'], $nodes + $virt));
-			$inbox = $keys($hit['inbox']);
-			[$fresh, $in] = $this->alone($uid, $nodes, $files, $virt);
-			foreach ($fresh as $id => $set) {
-				$sets[$id] = ($sets[$id] ?? []) + $set;
-			}
-			$virt = self::settle($virt, $sets);
-			return ['sets' => $sets, 'inbox' => $inbox + $in, 'virt' => $virt, 'stale' => true];
-		} catch (\Throwable $e) {
-			return null;
-		}
 	}
 
 	/** Does an automatic tab still hang on a binder that is there? */
@@ -1746,18 +1722,8 @@ class BinderService {
 
 	/** How many entries each node holds, and the inbox. @return array{counts: array<int,int>, inbox: int} */
 	public function counts(string $uid): array {
-		$p = $this->placed($uid);
-		// the private area locked (1.2.7.86): its files are not counted either
-		$hide = [];
-		try {
-			$hide = \OCP\Server::get(PrivacyService::class)->hiddenIds($uid);
-		} catch (\Throwable $e) {
-		}
-		if ($hide !== []) {
-			return ['counts' => array_map(fn ($set) => count(array_diff_key($set, $hide)), $p['sets']),
-				'inbox' => count(array_diff_key($p['inbox'], $hide))];
-		}
-		return ['counts' => array_map('count', $p['sets']), 'inbox' => count($p['inbox'])];
+		$n = $this->numbers($uid);
+		return ['counts' => $n['counts'], 'inbox' => $n['inbox']];
 	}
 
 	/**
@@ -1781,7 +1747,7 @@ class BinderService {
 	/** For the progress display: {done, total} while the user's filing is being worked out, else null (1.2.7.45). */
 	public function building(string $uid): ?array {
 		try {
-			$m = self::markOf(\OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets')->get('build-' . md5($uid)));
+			$m = self::markOf(FilingCache::open()->get('build-' . md5($uid)));
 		} catch (\Throwable $e) {
 			return null;
 		}
@@ -1793,19 +1759,20 @@ class BinderService {
 	 *                   would have to be worked out over all documents anew
 	 */
 	private function placed(string $uid, bool $kept = false): ?array {
-		if (isset($this->setsOf[$uid])) {
+		if (isset($this->setsOf[$uid]['sets'])) {
 			return $this->setsOf[$uid];
 		}
 		$nodes = $this->nodes($uid);
 		$key = $this->setsKey($uid, $nodes);
 		$cache = null;
 		$ck = 'sets-' . md5($uid);
-		$keys = fn (string $l): array => $l === '' ? [] : array_fill_keys(array_map('intval', explode(',', $l)), true);
 		$stale = null;
+		$touch = '';
 		try {
-			$cache = \OCP\Server::get(\OCP\ICacheFactory::class)->createLocal('fundus-binder-sets');
+			$cache = FilingCache::open();
+			$touch = (string)$cache->get('touch');   // before the entries are asked: changed after that, they are looked at again
 			$hit = $cache->get($ck);
-			if (is_array($hit) && isset($hit['sets'])) {
+			if (is_array($hit) && isset($hit['ids'])) {
 				$stale = $hit;
 			}
 			if ($kept && (!is_array($hit) || ($hit['key'] ?? '') !== $key)) {
@@ -1823,15 +1790,19 @@ class BinderService {
 		$parts = $kept ? [] : $this->treeKeys($uid, $nodes);
 		$common = $kept ? '' : $this->commonKey($uid);
 		try {
-			$young = is_array($hit) && (int)($hit['made'] ?? 0) > time() - 6 * 3600;
+			$young = $stale !== null && empty($this->renew) && $this->young($hit);
 			$same = $young && ($hit['key'] ?? '') === $key;
 			$ready = !$kept && !$same && $nodes !== [] && $this->store->tree()->ready($uid, $n);
 			// only some binders changed (1.3.5.7): the others keep what they hold
 			$some = $ready && $young && ($hit['common'] ?? '') === $common && ($hit['parts'] ?? []) !== [];
-			if ($same || $some) {
-				$sets = array_map($keys, $hit['sets']);
-				$inbox = $keys($hit['inbox']);
-				$virt = is_array($hit['virt'] ?? null) ? $hit['virt'] : [];
+			$all = $same || $some ? $this->unpacked($uid, $hit) : null;
+			if ($all === null && $same) {   // a piece is gone from the cache: worked out anew
+				$ready = !$kept && $nodes !== [] && $this->store->tree()->ready($uid, $n);
+			}
+			if ($all !== null) {
+				[$sets, $inbox] = $all;
+				unset($all);
+				$virt = $hit['virt'];
 				if ($some) {
 					if (self::markOf($cache->get($bk)) !== null) {
 						return ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt, 'stale' => true];
@@ -1848,11 +1819,11 @@ class BinderService {
 				 * within SETTLE seconds before a count is looked at once more afterwards, at most every five seconds.
 				 */
 				$seen = (int)($hit['seen'] ?? 0);
-				$settled = $anew || $kept || $seen >= (int)$hit['at'] + self::SETTLE || time() - $seen < 5;
+				$settled = $anew || $kept || $this->settled($hit, $touch);
 				if ((int)$hit['at'] === $at && (int)$hit['n'] === $n && $settled) {
 					$this->setsOf[$uid] = ['sets' => $sets, 'inbox' => $inbox, 'virt' => $virt, 'key' => $key, 'at' => $at, 'made' => (int)$hit['made']];
 					if ($anew) {
-						$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt, $parts, $common);
+						$this->keepSets($cache, $uid, $touch, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt, $parts, $common);
 						$over = true;
 						self::unmarkBuilding($cache, $bk);
 						$this->cardsKeep($uid, $this->setsOf[$uid]);
@@ -1903,7 +1874,7 @@ class BinderService {
 						}
 						$inbox = array_intersect_key($inbox, $there);
 					}
-					$this->keepSets($cache, $ck, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt, $parts ?: ($hit['parts'] ?? []), $common ?: (string)($hit['common'] ?? ''));
+					$this->keepSets($cache, $uid, $touch, $key, $n, $at, (int)$hit['made'], $sets, $inbox, $virt, $parts ?: ($hit['parts'] ?? []), $common ?: (string)($hit['common'] ?? ''));
 					if ($anew) {
 						$over = true;
 						self::unmarkBuilding($cache, $bk);
@@ -1927,9 +1898,9 @@ class BinderService {
 		// one request works it out, the others meanwhile get the last result (1.2.7.42): several at once (the app's
 		// quiet fetching, the settings page) kept the server busy for minutes and the list waited behind them
 		try {
-			if ($over && $stale !== null && $cache !== null && self::markOf($cache->get($bk)) !== null) {
+			if ($over && $stale !== null && $cache !== null && self::markOf($cache->get($bk)) !== null && ($all = $this->unpacked($uid, $stale)) !== null) {
 				// marked as the last result (1.2.7.71): the settings page says it is being counted instead of showing 0
-				return ['sets' => array_map($keys, $stale['sets']), 'inbox' => $keys((string)$stale['inbox']), 'virt' => is_array($stale['virt'] ?? null) ? $stale['virt'] : [], 'stale' => true];
+				return ['sets' => $all[0], 'inbox' => $all[1], 'virt' => $stale['virt'], 'stale' => true];
 			}
 		} catch (\Throwable $e) {
 			// without the guard
@@ -1971,7 +1942,7 @@ class BinderService {
 			throw $e;
 		}
 		$made = time();
-		$this->keepSets($cache, $ck, $key, $n, $at, $made, $sets, $inbox, $virt, $parts, $common);
+		$this->keepSets($cache, $uid, $touch, $key, $n, $at, $made, $sets, $inbox, $virt, $parts, $common);
 		$over = true;
 		try {
 			$cache?->set($bk, 0, 1);
@@ -2259,29 +2230,19 @@ class BinderService {
 	 */
 	private function allNodes(string $uid, bool $kept = false): array {
 		$nodes = $this->nodes($uid);
-		$p = $nodes === [] ? null : $this->placed($uid, $kept);
-		$virt = $p['virt'] ?? [];
+		$h = $nodes === [] ? null : $this->head($uid);
+		$p = $nodes === [] || $h !== null ? null : $this->placed($uid, $kept);
+		$virt = ($h ?? $p)['virt'] ?? [];
 		if ($virt === []) {
 			return $nodes;
 		}
-		$virt = array_filter($virt, fn ($v) => ($p['sets'][$v['id']] ?? []) !== []);
+		$virt = array_filter($virt, fn ($v) => $h !== null ? ($h['ids'][$v['id']] ?? '') !== '' || ($h['over']['sets'][$v['id']] ?? []) !== [] : ($p['sets'][$v['id']] ?? []) !== []);
 		uasort($virt, fn ($a, $b) => [$a['sort'], self::nameKey($a['name'])] <=> [$b['sort'], self::nameKey($b['name'])]);
 		return $virt + $nodes;
 	}
 
 	private static function nameKey(string $s): string {
 		return mb_strtolower($s, 'UTF-8');
-	}
-
-	private const SETTLE = 30;
-
-	private function keepSets($cache, string $ck, string $key, int $n, int $at, int $made, array $sets, array $inbox, array $virt = [], array $parts = [], string $common = ''): void {
-		try {
-			$cache?->set($ck, ['key' => $key, 'parts' => $parts, 'common' => $common, 'n' => $n, 'at' => $at, 'made' => $made, 'sets' => array_map(fn ($x) => implode(',', array_keys($x)), $sets),
-				'inbox' => implode(',', array_keys($inbox)), 'known' => $n, 'virt' => $virt, 'seen' => time()], 6 * 3600);
-		} catch (\Throwable $e) {
-			// without the cache
-		}
 	}
 
 	/** The entries the filing looks at (as universe() without ids): mails, documents, texts, pictures, videos; no code. */
@@ -2339,49 +2300,41 @@ class BinderService {
 	 * "ablage:…" in the search: the entries of a binder ("Fahrzeuge", "Fahrzeuge/B-XY123", "Fahrzeuge › B-XY123";
 	 * a tab's name alone when it is the only one of that name) or of the inbox ("eingang", "inbox"); "#12" the node
 	 * with that number (the browsing view, 1.2.7.12). $loose: only what lies in the node itself, in none of its tabs.
+	 * $now: for a list somebody waits for – rather the last result than counting (BinderKept, rule 2; wasOld() says so).
 	 * null: no such binder. @return array<int,true>|null
 	 */
-	public function docsIn(string $uid, string $ref, bool $loose = false): ?array {
+	public function docsIn(string $uid, string $ref, bool $loose = false, bool $now = false): ?array {
 		$p = $this->privateBinder();
 		if (($pid = $p?->find($uid, $ref)) !== null) {
 			$this->old = false;
 			return $p->docsIn($uid, $pid, $loose);
 		}
-		if (!isset($this->setsOf[$uid]) && ($now = $this->corrected($uid)) !== null) {
-			$this->setsOf[$uid] = $now;   // JUST FILED: this answer does not wait for the count, the cards' numbers bring it
+		$h = $this->head($uid) ?? $this->last($uid, !$now);   // JUST FILED: that answer never waits for the count
+		if ($h === null && $now && $this->unseen($uid)) {
+			$this->old = true;   // never worked out: nothing to show yet, and not waited for (BinderKept, rule 2)
+			return [];
 		}
-		$this->old = !empty($this->placed($uid)['stale']);   // told with the list: it is asked for again (1.3.5.5)
+		$this->old = $h !== null ? !empty($h['old']) : !empty($this->placed($uid)['stale']);   // told with the list: it is asked for again (1.3.5.5)
 		$ref = trim($ref);
 		$key = mb_strtolower($ref, 'UTF-8');
 		if (in_array($key, ['eingang', 'inbox'], true)) {
-			return $this->placed($uid)['inbox'];
+			return $this->setOf($uid, self::IN);
 		}
 		$nodes = $this->allNodes($uid);   // with the automatic tabs (1.2.7.46: negative ids)
 		if ($ref === self::REF_ALL) {
 			return $this->allIn($uid, $nodes);
 		}
 		$id = preg_match('/^#(-?\d+)$/', $ref, $m) ? (isset($nodes[(int)$m[1]]) ? (int)$m[1] : null) : $this->findNode($nodes, $ref);
-		if ($id === null) {
-			return null;
-		}
-		$sets = $this->placed($uid)['sets'];
-		$set = $sets[$id] ?? [];
-		if ($loose) {
-			foreach ($nodes as $n) {
-				if ($n['parent'] === $id) {
-					$set = array_diff_key($set, $sets[$n['id']] ?? []);
-				}
-			}
-		}
-		return $set;
+		return $id === null ? null : $this->setOf($uid, $id, $loose);
 	}
 
 	/**
 	 * The browsing view (1.2.7.12, Jo: "like a Leitz binder"): a node's way and its tabs with their numbers –
 	 * at the top ($id 0) the binders and the inbox. loose: what lies in the node itself, in none of its tabs.
+	 * $work: false – somebody waits for it: rather the last result ("pending", BinderKept, rule 2) than counting.
 	 * @return array{path:list<array{id:int,name:string}>,kids:list<array{id:int,name:string,count:int,tabs:bool}>,count:int,loose:int,inbox:int|null}
 	 */
-	public function browse(string $uid, int $id, bool $quick = false): array {
+	public function browse(string $uid, int $id, bool $quick = false, bool $work = true): array {
 		$p = $this->privateBinder();
 		if (PrivateBinder::owns($id)) {
 			if ($p === null) {
@@ -2389,7 +2342,7 @@ class BinderService {
 			}
 			return $p->browse($uid, $id);
 		}
-		$out = $this->browseOwn($uid, $id, $quick);
+		$out = $this->browseOwn($uid, $id, $quick, $work);
 		$card = $id === 0 && $p !== null ? $p->card($uid) : null;
 		if ($card !== null) {   // among the others, by its name
 			$out['kids'][] = $card;
@@ -2411,11 +2364,10 @@ class BinderService {
 	 * @return array<int,true>
 	 */
 	private function allIn(string $uid, array $nodes): array {
-		$p = $this->placed($uid);
-		$all = $p['inbox'];
+		$all = $this->setOf($uid, self::IN);
 		foreach ($nodes as $n) {
 			if ($n['parent'] === 0) {
-				$all += $p['sets'][$n['id']] ?? [];
+				$all += $this->setOf($uid, $n['id']);
 			}
 		}
 		$all = array_diff_key($all, $this->privateIds($uid));
@@ -2441,14 +2393,13 @@ class BinderService {
 				$of[$k['id']] = $p->docsIn($uid, (int)$k['id'], false);
 			}
 		} else {
-			$placed = $this->placed($uid);
 			foreach ($this->allNodes($uid) as $n) {
 				if ($n['parent'] === $at) {
-					$of[$n['id']] = $placed['sets'][$n['id']] ?? [];
+					$of[$n['id']] = $this->setOf($uid, $n['id']);
 				}
 			}
 			if ($at === 0) {
-				$of['inbox'] = $placed['inbox'];
+				$of['inbox'] = $this->setOf($uid, self::IN);
 				if (($card = $p?->card($uid)) !== null) {
 					$of[$card['id']] = $p->docsIn($uid, (int)$card['id'], false);
 				}
@@ -2457,7 +2408,7 @@ class BinderService {
 		return array_filter(array_map(fn ($set) => count(array_intersect_key($ids, $set)), $of));
 	}
 
-	private function browseOwn(string $uid, int $id, bool $quick): array {
+	private function browseOwn(string $uid, int $id, bool $quick, bool $work): array {
 		if ($quick) {
 			// the names alone, without counting (1.2.7.13): shown at once, the numbers follow; the automatic tabs when
 			// they are worked out already (1.2.7.46)
@@ -2467,33 +2418,41 @@ class BinderService {
 			}
 			return $this->browseQuick($nodes, $id);
 		}
-		// another request is working it out (1.3.5.5, Jo: a new one stood there with 0 entries and without tabs): what there is
-		// is from before the last change – no numbers then, and the app asks again (info() does so since 1.2.7.71)
-		if (!empty($this->placed($uid)['stale'])) {
-			$nodes = $this->nodes($uid);
-			if ($id > 0 && !isset($nodes[$id])) {
-				throw new \InvalidArgumentException('id');
-			}
-			return $this->browseQuick($nodes, $id) + ['pending' => true];
+		$h = $this->head($uid) ?? ($work ? null : $this->last($uid));
+		// nothing there yet and it is not to be waited for, or another request is working it out (1.3.5.5, Jo: a new one stood there with 0 entries and
+		// without tabs): the names without numbers, and the app asks again
+		if ($h === null && ((!$work && $this->unseen($uid)) || !empty($this->placed($uid)['stale']))) {
+			return $this->browseNames($uid, $id) + ['pending' => true];
 		}
+		$new = $this->unsure($uid, $h);   // binders whose own rules changed since: their old numbers would be wrong
 		$nodes = $this->allNodes($uid);
-		if ($id !== 0 && !isset($nodes[$id])) {
-			throw new \InvalidArgumentException('id');
+		if ($id !== 0 && (!isset($nodes[$id]) || isset($new[$id]))) {
+			return $new === [] ? throw new \InvalidArgumentException('id') : $this->browseNames($uid, $id) + ['pending' => true];
 		}
-		$c = $this->counts($uid);
+		$c = $this->numbers($uid);
 		$path = [];
 		for ($m = $nodes[$id] ?? null, $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
 			array_unshift($path, ['id' => $m['id'], 'name' => $m['name']] + self::named($m));
 		}
+		$up = array_fill_keys(array_column($nodes, 'parent'), true);
 		$kids = [];
 		foreach ($nodes as $n) {   // in alphabetical order (nodes())
 			if ($n['parent'] === $id) {
-				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => (int)($c['counts'][$n['id']] ?? 0),
-					'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])] + self::named($n);
+				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => isset($new[$n['id']]) ? null : (int)($c['counts'][$n['id']] ?? 0), 'tabs' => isset($up[$n['id']])] + self::named($n);
 			}
 		}
-		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? count($this->allIn($uid, $nodes)) : (int)($c['counts'][$id] ?? 0),
-			'loose' => $id === 0 ? 0 : count(array_diff_key($this->docsIn($uid, '#' . $id, true) ?? [], $this->privateIds($uid))), 'inbox' => $id === 0 ? $c['inbox'] : null];
+		$card = $id === 0 ? $this->privateBinder()?->card($uid) : null;   // its files lie in no other binder (CLOSED FOLDERS, A)
+		return ['path' => $path, 'kids' => $kids, 'count' => $id === 0 ? $c['all'] + (int)($card['count'] ?? 0) : (int)($c['counts'][$id] ?? 0),
+			'loose' => $id === 0 ? 0 : (int)($c['loose'][$id] ?? 0), 'inbox' => $id === 0 ? $c['inbox'] : null] + (empty($h['old']) ? [] : ['pending' => true, 'old' => true]);
+	}
+
+	/** The names alone, of the user's own binders. */
+	private function browseNames(string $uid, int $id): array {
+		$nodes = $this->nodes($uid);
+		if ($id > 0 && !isset($nodes[$id])) {
+			throw new \InvalidArgumentException('id');
+		}
+		return $this->browseQuick($nodes, $id);
 	}
 
 	/** The private area's files while it is locked (1.2.7.86), else none. */
@@ -2511,10 +2470,11 @@ class BinderService {
 		for ($m = $nodes[$id] ?? null, $g = 0; $m !== null && $g <= self::MAX_DEPTH + 2; $m = $nodes[$m['parent']] ?? null, $g++) {
 			array_unshift($path, ['id' => $m['id'], 'name' => $m['name']] + self::named($m));
 		}
+		$up = array_fill_keys(array_column($nodes, 'parent'), true);
 		$kids = [];
 		foreach ($nodes as $n) {
 			if ($n['parent'] === $id) {
-				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => null, 'tabs' => (bool)array_filter($nodes, fn ($x) => $x['parent'] === $n['id'])] + self::named($n);
+				$kids[] = ['id' => $n['id'], 'name' => $n['name'], 'count' => null, 'tabs' => isset($up[$n['id']])] + self::named($n);
 			}
 		}
 		return ['path' => $path, 'kids' => $kids, 'count' => null, 'loose' => null, 'inbox' => $id === 0 ? -1 : null, 'quick' => true   /* -1: the inbox is there, not yet counted */];

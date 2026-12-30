@@ -189,7 +189,7 @@ Under **Rules**, at **Sorted by**, tap **+ Level** and then **A level of your ow
 1. Choose “Example, Erika” from the list. That is what the tab will be called.
 2. Tap **+ Alias …** in her line and choose “Example, Erika Maria Louise”. Her documents now lie in the tab “Example, Erika”, too.
 
-An alias holds everywhere: in all filing binders and in the [rules](#fh-rule-lines). The × at the alias separates the two again. Instead of single aliases you can enter “Example, Erika*”. The star stands for any further given names, and the tab is called “Example, Erika”.
+Names and aliases hold everywhere: in all filing binders and in the [rules](#fh-rule-lines). The × at the alias separates the two again. Fundus asks before removing, for that holds in all filing binders, too. Instead of single aliases you can enter “Example, Erika*”. The star stands for any further given names, and the tab is called “Example, Erika”.
 
 You can change later whether a level is a name or a word: tap the level. Levels from versions before 1.3.6.39 are words. A level without names or words does nothing; the rules say so. Levels of your own also come into being [when you file](#fh-place-order).
 
@@ -520,6 +520,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 - **Gold label on an entry:** it shows where the document is filed. A tap takes you there.
 - **Tabs:** larger binders are divided, for example “Vehicles” into tabs of its own.
 - **After changing a rule:** Fundus counts only the changed binder anew. This usually takes a moment. Until then there are dots instead of the numbers. Tabs and entries then appear by themselves.
+- **Still counting?** You can go on browsing. Until then Fundus shows the last state and brings it up to date as soon as the filing is worked out.
 - **Inbox:** here is what Fundus could not place with certainty.
 
 <a id="fh-place"></a>

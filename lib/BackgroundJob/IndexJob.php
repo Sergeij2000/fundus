@@ -133,6 +133,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not make the lists of names', ['exception' => $e]);
 		}
+		// the filing worked out before anybody opens the app (1.3.6.42), when something changed
+		try {
+			\OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->freshen(\OCP\Server::get(\OCA\Fundus\Service\IndexStore::class)->owners());
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not work the filing out ahead', ['exception' => $e]);
+		}
 		// space left inside the tables by a clean-up: given back once, at night (1.2.6.33)
 		try {
 			$this->indexer->optimizeAtNight();

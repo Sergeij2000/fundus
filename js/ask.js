@@ -1049,6 +1049,25 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				set(levels.filter((x, j) => j !== i));
 			}));
 		};
+		/**
+		 * Asked before a name, an alias or a word is taken away (1.3.6.42, Jo): they belong to the level, not to the binder one is in, so it goes in all of
+		 * them. Adding is not asked for. of: whose alias it is. In the administrator's template a name is part of that template alone: not asked.
+		 */
+		const leave = async (n, of, also, run) => {
+			if (o.known) {
+				const a = await window.FundusAsk({
+					tr, title: of ? tr('Remove the alias “{name}”?', { name: n }) : tr('Remove “{name}”?', { name: n }),
+					text: of ? tr('Documents to or from “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
+						: (also.length ? tr('The name and its aliases ({names}) are removed in all your filing binders, not only in this one.', { names: also.join(' · ') })
+							: tr('It is removed in all your filing binders, not only in this one.')),
+					after: tr('Your files stay untouched.'), ok: tr('Remove'), cancel: tr('Cancel'), danger: true,
+				});
+				if (!a.ok) {
+					return;
+				}
+			}
+			run();
+		};
 		/** The words of a level, each with a tab of its own: seen, taken away, added. */
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
@@ -1063,13 +1082,16 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			const list = el('div', 'fx-ord-wordlist');
 			if (name) {
 				keep.names = keep.names || {};
+				if (l.names.length && o.known) {
+					w.appendChild(el('div', 'fx-ord-what', tr('These names and their aliases hold in all your filing binders: entered once, taken away everywhere.')));
+				}
 				if (l.names.length && o.also) {
 					w.appendChild(el('div', 'fx-ord-what', tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')));
 				}
 				l.names.forEach((n) => w.appendChild(nameLine(l, n)));
 				w.appendChild(window.FundusNames({ tr, level: l.k, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
 			} else {
-				chips(list, l.names, (n) => o.names(l, [], [n]));
+				chips(list, l.names, (n) => leave(n, '', [], () => o.names(l, [], [n])));
 				w.appendChild(list);
 				list.appendChild(wordField((v) => o.names(l, v, [])));
 			}
@@ -1079,10 +1101,10 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		const nameLine = (l, n) => {
 			const also = (l.also || {})[n] || [];
 			const box = el('div', 'fx-ord-nline');
-			chips(box, [n], () => o.names(l, [], [n]));
+			chips(box, [n], () => leave(n, '', also, () => o.names(l, [], [n])));
 			also.forEach((a) => {
 				box.appendChild(el('span', 'fx-ord-sep', tr('alias')));
-				chips(box, [a], () => o.also(l, n, [], [a]));
+				chips(box, [a], () => leave(a, n, [], () => o.also(l, n, [], [a])));
 			});
 			if (!o.also) {
 				return box;
@@ -1385,13 +1407,14 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
  *   FundusNames(o) → the element
  *     o.tr
  *     o.level     whose names: a level's id, '' for one just being made
- *     o.known(level, typed, whole) → Promise({ names: [{ v, n }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
+ *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
  *     o.have         names not to be offered again
  *     o.like         an alias for this name is looked for: those that only have more given names stand first
  *     o.keep         an object that lives longer than the drawing: what is typed
  *     o.close()      Esc; none: Esc only empties the field
  *     o.free         a remark for what else may be typed ("@address")
+ *   FundusNames.said(text, tip, name, also, tr)  "… and aliases" in an element's text, the aliases in the tip
  *   FundusNames.forget()  something was entered or taken away: the lists are shown as they are and asked for again meanwhile
  *
  * RULES
@@ -1401,6 +1424,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
  *     What is typed stands first and is marked: 'Enter "…" anew', or the known name when it is that very one, in either order. Any other name is taken by a
  *     tap or with the arrows only. With a "*" (Names, rule 7) the number of all it means stands beside it. A name that is there already is said to be.
  *  4. Leaving the field does nothing: what is typed stays, the list stays. A finger on a phone goes from the field to the list.
+ *     One entered with aliases says so, "… and aliases" (1.3.6.42, Jo): which ones stands in the tip, and typing one of them finds the name.
  *  5. Typing never waits for the server (1.3.6.40, Jo: "much, much too long"): a level's names are fetched once for the page and looked through here. Only
  *     when there are more than were sent it is asked, too, and what it says comes in behind. A list that is old is shown and fetched anew meanwhile.
  */
@@ -1421,7 +1445,6 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		lists.set(o.level, l);
 		if (!l.asking) {
 			l.asking = o.known(o.level, '', !!whole).then((a) => {
-				a.names.forEach((x) => { x.w = parts(x.v); });
 				l.a = a;
 			}).finally(() => { l.asking = null; });
 		}
@@ -1465,7 +1488,8 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			r.b.classList.toggle('fx-on', i === mark);
 			r.b.setAttribute('aria-selected', String(i === mark));
 		});
-		const found = (names, q) => names.filter((x) => q.every((w) => (x.w || (x.w = parts(x.v))).some((y) => y.startsWith(w))) && !have.includes(same(x.v)));
+		const allOf = (x) => x.w || (x.w = [x.v].concat(x.also || []).map(parts));
+		const found = (names, q) => names.filter((x) => allOf(x).some((w) => q.every((y) => w.some((z) => z.startsWith(y)))) && !have.includes(same(x.v)));
 		const show = () => {
 			const q = inp.value.trim();
 			const l = lists.get(o.level) || {};
@@ -1483,7 +1507,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
 			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
 			hits = exact ? [exact].concat(hits.filter((x) => x !== exact)) : hits;
-			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n }));
+			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n, also: x.also }));
 			if (star) {
 				rows.unshift({ v: q, star: true, n: hits.reduce((n, x) => n + x.n, 0) });
 			} else if (q && !exact && !there) {
@@ -1499,6 +1523,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				r.b.type = 'button';
 				r.b.setAttribute('role', 'option');
 				r.b.append(el('span', '', r.star ? tr('All names like “{name}”', { name: r.v }) : r.anew ? (o.known ? tr('Enter “{name}” anew', { name: r.v }) : tr('Take “{name}”', { name: r.v })) : r.v));
+				window.FundusNames.said(r.b.firstChild, r.b, r.v, r.also, tr);
 				if (r.n) {
 					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
 				}
@@ -1599,6 +1624,13 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		show();
 		setTimeout(load, 0);   // the box is in the page by then
 		return box;
+	};
+	/** A name shown somewhere that has aliases says so, and which they are in the tip (rule 3). None: as it is. */
+	window.FundusNames.said = (text, tip, name, also, tr) => {
+		if (also && also.length) {
+			text.textContent = tr('{name} and aliases', { name });
+			tip.title = tr('Aliases: {names}', { names: also.join(' · ') });
+		}
 	};
 	window.FundusNames.forget = () => lists.forEach((l) => { l.again = true; });
 })();

@@ -1647,6 +1647,9 @@
 			const not = k === 'word' && v[0] === '-';
 			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || (k === 'to' ? 'to' : k === 'sender' ? 'senders' : 'names')));
 			c.append(el('span', 'fundus-bd-kind', not ? tr('Without') : KIND[k] || tr('Name')), el('span', '', not ? v.slice(1) : v));
+			if (LEVEL[k]) {
+				window.FundusNames.said(c.lastChild, c, v, (((o.levels || []).find((l) => l.id === LEVEL[k]) || {}).also || {})[v], tr);
+			}
 			const x = el('button', 'fundus-bd-chipx', '×');
 			x.type = 'button';
 			x.setAttribute('aria-label', tr('Remove “{name}”', { name: v }));

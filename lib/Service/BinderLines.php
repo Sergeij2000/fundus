@@ -329,7 +329,7 @@ trait BinderLines {
 	 * among them what was entered there. Doctors and banks: those that call themselves so; typing looks through all senders. They come out of NameList, at once.
 	 * All spellings of one entry (aliases, a star) are one line.
 	 * @param string $q what is typed: each word the beginning of a word of the name, in any order; '': the first 2000, the page looks through them itself
-	 * @return array{names:list<array{v:string,n:int}>,more:int,pending:bool,old:bool} n: how many documents; pending:
+	 * @return array{names:list<array{v:string,n:int,also?:list<string>}>,more:int,pending:bool,old:bool} n: how many documents; pending:
 	 *   recipients and senders are still being worked out; old: documents have changed since the list was made
 	 */
 	public function namesFor(string $uid, string $k, string $q, bool $fresh = false): array {
@@ -358,15 +358,17 @@ trait BinderLines {
 		foreach ($vals as $v) {
 			$told[Slots::nameKey((string)$v['n'])] = (string)$v['n'];
 		}
+		$also = $this->alsoAt($uid, $k);   // told beside the name (1.3.6.42, Jo)
 		$out = [];
-		$put = function (string $v, int $n) use (&$out, $s, $k, $uid, $vals, $told, $fits): void {
+		$put = function (string $v, int $n) use (&$out, $s, $k, $uid, $vals, $told, $fits, $also): void {
 			$as = $vals === [] ? null : self::toldAs($k, $vals, $v);
 			[$key, $name] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($as ?? $v), $as ?? $v]);
 			if (!isset($out[$key])) {
 				if (!$fits($v) && ($as === null || !$fits($name))) {
 					return;
 				}
-				$out[$key] = ['v' => $this->shownAt($uid, $k === '' ? 'sender' : $k, $told[$key] ?? $name), 'n' => 0];
+				$as = $this->shownAt($uid, $k === '' ? 'sender' : $k, $told[$key] ?? $name);
+				$out[$key] = ['v' => $as, 'n' => 0] + (isset($also[$as]) ? ['also' => $also[$as]] : []);
 			}
 			$out[$key]['n'] += $n;
 		};

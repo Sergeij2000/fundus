@@ -336,10 +336,70 @@
 		clearTimeout(refreshAtRest.t);
 		refreshAtRest.t = setTimeout(() => (winRest() && !st.searching && !listPart.run ? refreshIfPending() : refreshAtRest()), 300);
 	}
+	/*
+	 * LISTS SEEN BEFORE (1.3.6.42, Jo: going to and fro between two binders the list came anew each time, and slowly). The first part of every list is kept
+	 * for as long as the app is open: asked for once more, it is there at once, and what changed is brought up to date quietly – the one way for all changes
+	 * (searchRun, quiet). What lies one step ahead in the filing is fetched before anybody goes there (listAhead).
+	 *  - Only first parts, with the very question as the key (lastKey). Never shown in place of a list that is to open at a certain entry (holdAt, the A–Z bar).
+	 *  - Thrown away when the filing changes and when the private area is locked or unlocked: nothing private may be seen again (NOTHING PRIVATE STAYS IN SIGHT).
+	 * Test: tests/ui/ablage_kept.js
+	 */
+	const seen = new Map();
+	const SEEN = 100;
+	function seenKeep(key, data) {
+		seen.delete(key);
+		seen.set(key, data);
+		if (seen.size > SEEN) {
+			seen.delete(seen.keys().next().value);
+		}
+	}
+	const seenForget = () => {
+		seen.clear();
+		seenForget.n = (seenForget.n || 0) + 1;   // an answer still on its way is not kept either
+	};
+	/** The list a step into the filing would show, fetched behind the reader's back. */
+	async function listAhead(params) {
+		const key = lastKey(params);
+		const n = seenForget.n;
+		if (f.q !== '' || album() || seen.has(key) || document.hidden) {
+			return;
+		}
+		const d = await listAsk(listQs(params), { offset: 0, limit: st.limit });
+		if (n === seenForget.n && !d.filingPending && !seen.has(key)) {
+			seenKeep(key, d);
+		}
+	}
+	/** The question of a list as the filters stand, without a place in it. */
+	function listQs(params) {
+		const qs = new URLSearchParams({
+			q: f.q, type: f.type, folder: f.folder, tag: '', from: spanRange().from, to: spanRange().to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
+			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
+			children: f.q === '' && f.folder !== '' ? '1' : '',
+		});
+		// the node of the browsing view (1.2.7.12): its documents, or searched in it
+		Object.keys(params).forEach((k) => qs.set(k, params[k]));
+		return qs;
+	}
 	async function searchRun(append, quiet) {
 		if (quiet && (append || st.searching)) {
 			return;   // a search of the reader's own is running: its answer is fresh anyway
 		}
+		const before = !append && !quiet && !st.holdAt && !st.startAt && !(f.q === '' && st.shownQ && afield()) && st.shownKey !== lastKey() ? seen.get(lastKey()) : null;
+		if (before) {
+			st.seq++;   // the answer to the list before this one is not wanted any more
+			if (st.ctrl) {
+				st.ctrl.abort();
+			}
+			setSearching(false);
+			if (st.abl) {
+				st.abl.found(before);
+			}
+			st.lastQs = listQs(abl() ? abl().params(f.q) : {}).toString();
+			showResults(before, false);
+			st.shownQ = f.q;
+			quiet = true;
+		}
+		const forgot = seenForget.n;
 		const mine = st.shownKey === lastKey();   // more of, or again, the list on screen
 		const top = append === 'top';
 		const live = st.hitList.filter((x) => !isDeleted(x));
@@ -392,14 +452,7 @@
 				renderChips();   // the chosen filters show at once, not only when the answer is there
 			}
 		}
-		const qs = new URLSearchParams({
-			q: f.q, type: f.type, folder: f.folder, tag: '', from: spanRange().from, to: spanRange().to, sort: sortNow(), afield: afield(), album: album(), fav: favMode(),
-			// No search term in a folder: show what is in it (like a file browser), not its whole tree.
-			children: f.q === '' && f.folder !== '' ? '1' : '',
-		});
-		// the node of the browsing view (1.2.7.12): its documents, or searched in it
-		const ap = abl() ? abl().params(f.q) : {};
-		Object.keys(ap).forEach((k) => qs.set(k, ap[k]));
+		const qs = listQs(abl() ? abl().params(f.q) : {});
 		if (!append && st.abl) {
 			st.abl.redraw();   // with a search term its cards carry the matches: they come with the answer
 			if (f.q !== '' && st.abl.active()) {
@@ -496,6 +549,9 @@
 		setSearching(false);
 		swAfterSignIn();
 		if (!append && !data.offset && !data.partOf) {
+			if (forgot === seenForget.n) {
+				seenKeep(lastKey(), data);
+			}
 			try {
 				if (data.hits.some((h) => h.priv)) {
 					localStorage.removeItem(LAST_KEY);   // private files are never kept for the next start: it may be locked then (1.3.5.12)
@@ -649,8 +705,8 @@
 	// Last first page of results, shown at once when the app opens with the same search.
 	const LAST_KEY = 'fundus.app.last';
 
-	function lastKey() {
-		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode(), abl() ? abl().params(f.q) : {}]);
+	function lastKey(params) {
+		return JSON.stringify([f.q, f.type, f.folder, f.from, f.to, f.span, f.sort, afield(), album(), favMode(), params || (abl() ? abl().params(f.q) : {})]);
 	}
 
 	/*
@@ -680,6 +736,7 @@
 				nodeMenu: window.FundusPlace ? (node, x, y) => filingMenu(node, x, y) : null,
 				stacks: window.FundusPlace ? () => placeStacks() : null,
 				redrawLine: () => renderChips(),
+				listAhead,
 				relabel: () => {
 					$('fa-q').placeholder = st.abl.placeholder(tr('Search in Fundus …'));
 				},
