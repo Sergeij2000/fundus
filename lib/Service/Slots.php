@@ -150,7 +150,7 @@ final class Slots {
 		if ($v === '') {
 			return null;
 		}
-		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8') : mb_strtolower($v, 'UTF-8');
+		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower($v, 'UTF-8');
 		if ($slot['how'] === 'account') {
 			$key = self::accountKey($v);
 			return [$key, self::accountName($key)];
@@ -238,12 +238,10 @@ final class Slots {
 	 * without the sub-account behind it, the IBAN counts.
 	 */
 	private static function account(string $raw): string {
+		// The account a statement is about is never one it paid to (1.3.6.28, Jo: his bank's statements stood under the bank of a standing order);
+		// when no other number can be read, the statement has none – rather none than a wrong one.
+		$raw = self::ownPart($raw);
 		$ibans = self::ibans($raw);
-		// The account a statement is about is never one it paid to (1.3.6.28, Jo: his bank's statements stood under the bank of a standing order): an
-		// IBAN behind the words of a booking is passed over; when no other can be read, the statement has none – rather none than a wrong one.
-		if (self::isStatement($raw)) {
-			$ibans = array_filter($ibans, fn ($p) => preg_match(self::BOOKING, mb_strcut($raw, max(0, $p - 220), min($p, 220), 'UTF-8')) !== 1);
-		}
 		$first = [];   // where => what
 		foreach (self::ACCOUNT_WORDS as $l) {
 			$v = self::behind($raw, $l);
@@ -279,16 +277,51 @@ final class Slots {
 		return (string)(reset($first) ?: '');
 	}
 
-	private const BOOKING = '/SEPA|Dauerauftrag|Lastschrift|Überweisung|Gutschrift|Verwendungszweck|Kundenreferenz|Gläubiger|Mandat|Mand-ID|End-to-End|direct debit|standing order|bank transfer/iu';
-
-	/** A bank's statement of an account. */
+	/**
+	 * Is this a bank's statement of an account? THE ONE PLACE THAT SAYS SO (1.3.6.29): the kind (DocTypes), the account, the bank and the date all
+	 * ask here. Told by its heading, or by a balance together with the head of the list of bookings. Not by the word alone: invoices, reminders and
+	 * donation receipts speak of a bank statement, too – taken for one they lost their account and got another kind and date (1.3.6.28).
+	 */
 	public static function isStatement(string $raw): bool {
-		return preg_match('/Kontoausz[uü]g|Sparkonto-?Auszug|Depotauszug|(?:alte[rs]|neue[rs]) ?(?:Konto)?(?:Saldo|Stand|Guthaben)|account statement|bank statement|opening balance/iu', mb_substr($raw, 0, 4000, 'UTF-8')) === 1;
+		$top = mb_substr($raw, 0, 4000, 'UTF-8');
+		$word = '(?:' . DocWords::any(DocWords::STATEMENT) . ')';
+		$said = '/^(?:' . DocWords::any(DocWords::STATEMENT_SAID) . ')$/iu';
+		// "Kontoauszug vom 01.11.2025", "Bank statement 5/2026": the word goes on like a heading, and no sentence leads to it
+		preg_match_all('/(?:(?<![^\s])(\S+)[ \t]+)?(?<!\p{L})' . $word . '[ \t]*[:\-]?[ \t]*(?:(?:' . DocWords::any(DocWords::STATEMENT_OF) . ')(?!\p{Ll})|\d)/iu', $top, $m);
+		foreach ($m[1] as $before) {
+			if (preg_match($said, $before) !== 1 && preg_match('/^\p{Ll}+$/u', $before) !== 1) {
+				return true;
+			}
+		}
+		// the word alone on its line, at most the bank's name before it
+		preg_match_all('/^[ \t]*((?:\p{Lu}\S*[ \t]+){0,4})(?i:' . $word . ')[ \t:]*$/mu', $top, $m);
+		foreach ($m[1] as $before) {
+			if (array_filter(preg_split('/\s+/u', trim($before)) ?: [], fn ($w) => preg_match($said, $w) === 1) === []) {
+				return true;
+			}
+		}
+		return preg_match('/(?:' . DocWords::any(DocWords::BALANCE) . ')/iu', $top) === 1 && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::BOOKED) . ')(?!\p{L})/iu', $top) === 1;
 	}
 
-	/** What a statement says before its first booking, any other paper whole: bank codes further down are those of others. */
-	private static function beforeBookings(string $raw): string {
-		return self::isStatement($raw) && preg_match(self::BOOKING, $raw, $m, PREG_OFFSET_CAPTURE) === 1 ? substr($raw, 0, $m[0][1]) : $raw;
+	private const BOOKING_LONG = 220;   // bytes behind the words of a booking that belong to it
+
+	/**
+	 * What a statement says of itself: without its bookings, for the accounts, bank codes and BICs in them are those of others. Any other paper whole.
+	 * Used for every number looked for (1.3.6.29: "Konto-Nr." of a booking still counted, only IBANs were passed over).
+	 */
+	private static function ownPart(string $raw): string {
+		if (!self::isStatement($raw) || !preg_match_all('/' . DocWords::any(DocWords::BOOKING) . '/iu', $raw, $m, PREG_OFFSET_CAPTURE)) {
+			return $raw;
+		}
+		$out = '';
+		$at = 0;
+		foreach ($m[0] as [$w, $p]) {
+			if ($p > $at) {
+				$out .= substr($raw, $at, $p - $at) . "\n";
+			}
+			$at = max($at, $p + strlen(mb_strcut($raw, $p, strlen($w) + self::BOOKING_LONG, 'UTF-8')));
+		}
+		return $out . substr($raw, $at);
 	}
 
 	/**
@@ -306,7 +339,7 @@ final class Slots {
 		if ($n === '' && $iban !== '' && isset($learned[Banks::codeOf($iban)])) {
 			return [(string)$learned[Banks::codeOf($iban)], 'learned'];   // no list knows it: the name tapped on another of its papers
 		}
-		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $say = self::beforeBookings($raw), $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($say);
+		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $say = self::ownPart($raw), $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($say);
 		if ($n !== '') {
 			return [$n, 'code'];
 		}
@@ -321,7 +354,7 @@ final class Slots {
 			$n = Banks::misread($from);
 			return $n !== '' ? [$n, 'near'] : [$from, 'sender'];
 		}
-		foreach (self::isStatement($raw) ? [] : self::ibans($raw) as $i => $p) {
+		foreach (self::ibans($say) as $i => $p) {
 			if (($n = Banks::ofIban((string)$i)) !== '') {
 				return [$n, 'code'];
 			}
@@ -386,9 +419,14 @@ final class Slots {
 		return $a !== $b && strlen($a) >= 6 && strlen($a) === strlen($b) && strlen($a) < 40 && !ctype_digit($a) && levenshtein($a, $b) <= 2;
 	}
 
+	/** A number however it is set apart: "4711-08" and "4711 08" are one. */
+	public static function numberKey(string $v): string {
+		return mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
+	}
+
 	/** What an account is known by, however it is written: the account number, for an IBAN the one in it (Banks::iban()), without leading zeros. */
 	public static function accountKey(string $v): string {
-		$k = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $v) ?? $v, 'UTF-8');
+		$k = self::numberKey($v);
 		$m = preg_match('/^[a-z]{2}\d{2}/', $k) ? Banks::iban(strtoupper(substr($k, 0, 2))) : null;
 		$n = $m !== null && $m[4] > 0 && strlen($k) === 4 + strlen($m[0]) ? ltrim(substr($k, 4 + $m[3], $m[4]), '0') : $k;
 		if ($n !== $k && strlen($n) < 4) {
@@ -492,16 +530,13 @@ final class Slots {
 	 * town. Only offered in the rules (1.3.6.25), never taken by itself: the sender's own address looks the same. @return list<string>
 	 */
 	public static function addressees(string $raw): array {
-		// beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own
-		$rows = self::rows($raw);
-		$left = array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], $rows);
-		$all = preg_split('/\R|\t| {3,}/u', $raw) ?: [];
+		[$left, $all] = self::columns($raw);
 		return array_values(array_unique(array_merge(array_column(self::inAddress($left), 0), array_column(self::inAddress($all), 0))));
 	}
 
-	/** @return list<string> */
-	private static function rows(string $raw): array {
-		return preg_split('/\R/u', $raw) ?: [];
+	/** Beside the address often stands the sender's block: once the left column alone, once each piece as a line of its own. @return array{0:list<string>,1:list<string>} */
+	private static function columns(string $raw): array {
+		return [array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], preg_split('/\R/u', $raw) ?: []), preg_split('/\R|\t| {3,}/u', $raw) ?: []];
 	}
 
 	/**
@@ -510,10 +545,8 @@ final class Slots {
 	 * @return array{0:string,1:string}
 	 */
 	private static function recipient(string $raw, string $sender): array {
-		$top = mb_substr($raw, 0, 6000, 'UTF-8');
-		$left = array_map(fn ($x) => (preg_split('/\t| {3,}/u', trim($x)) ?: [''])[0], self::rows($top));
 		$found = [];
-		foreach ([$left, preg_split('/\R|\t| {3,}/u', $top) ?: []] as $lines) {
+		foreach (self::columns(mb_substr($raw, 0, 6000, 'UTF-8')) as $lines) {
 			foreach (self::inAddress($lines) as [$n, $said, $town, $block]) {
 				if ($town && !preg_match(self::DOCTOR, $n) && ($sender === '' || !str_contains(DocTypes::sameName($sender), DocTypes::sameName($n)))) {
 					$found[self::forms('person', $n)[0]] ??= [$n, $said, $block];

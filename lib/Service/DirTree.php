@@ -31,8 +31,9 @@ use OCP\IDBConnection;
  * Tests: tests/server/dir_tree.php, tests/server/binders_branch.php (the same filing as the old way, for every change).
  */
 class DirTree {
-	/** Raised when the date a paper bears is read better (Slots::dated()): all are looked at once more. 1: 1.3.6.16; 2: a statement's period, 1.3.6.28 */
-	public const DATED = '2';
+	/** Raised when the date a paper bears is read better (Slots::dated()): all are looked at once more. 1: 1.3.6.16; 2: a statement's period, 1.3.6.28;
+	 *  3: only of what is a statement, 1.3.6.29 */
+	public const DATED = '3';
 
 	/** What an entry is, as far as the filing asks: a document or mail, a photo or video, a clip, nothing a rule takes. */
 	public const DOC = 0;
@@ -151,6 +152,11 @@ class DirTree {
 		return (int)str_replace('-', '', Slots::dated(mb_substr(TextSound::usable($content), 0, 4000, 'UTF-8')));
 	}
 
+	/** What an entry says of itself (rule 3): a photo's moment, a document's date; mails and clips have only their own. */
+	private static function ownMonth(array $d, int $what): int {
+		return $what === self::PICTURE ? (int)($d['taken'] ?? 0) : ($what === self::DOC && ($d['kind'] ?? '') !== MailService::KIND ? (int)($d['dated'] ?? 0) : 0);
+	}
+
 	/** Rule 3: YYYYMM, 0: unknown. */
 	public static function monthOf(string $path, int $mtime, int $taken, bool $picture): int {
 		return self::monthFrom($path, $mtime, $taken, $picture)[0];
@@ -191,7 +197,7 @@ class DirTree {
 			$path = (string)$d['path'];
 			$dir = self::dirOf($path);
 			$what = self::whatOf((string)($d['kind'] ?? ''), (string)$d['mimetype'], $path);
-			$taken = $what === self::PICTURE ? (int)($d['taken'] ?? 0) : ($what === self::DOC && ($d['kind'] ?? '') !== MailService::KIND ? (int)($d['dated'] ?? 0) : 0);
+			$taken = self::ownMonth($d, $what);
 			$id = self::idOf($owner, $dir);
 			$rows[(int)$d['file_id']] = [(int)$d['file_id'], $owner, $id, $what, self::monthOf($path, (int)$d['mtime'], $taken, $what === self::PICTURE), $taken];
 			for ($p = $dir; !isset($dirs[$i = self::idOf($owner, $p)]); $p = self::dirOf($p)) {
@@ -273,18 +279,16 @@ class DirTree {
 		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === self::DATED) {
 			return null;
 		}
-		$last = (int)$this->config->getAppValue('fundus', 'places_dated_last', '0');
+		// how far it is belongs to this DATED: a version that comes while the last one was still at it begins anew (1.3.6.29)
+		$far = 'places_dated_last' . self::DATED;
+		$last = (int)$this->config->getAppValue('fundus', $far, '0');
 		$n = 0;
 		while (microtime(true) < $deadline) {   // commits: one per step of 2500 entries, one for how far it is
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'mtime')->from('fundus_docs')
-				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))->orderBy('file_id')->setMaxResults(self::STEP);
-			$r = $qb->executeQuery();
-			$docs = $r->fetchAll();
-			$r->closeCursor();
+			$docs = $this->docsAfter($last);
 			if ($docs === []) {
 				$this->config->setAppValue('fundus', 'places_dated', self::DATED);
-				$this->config->deleteAppValue('fundus', 'places_dated_last');
+				$this->config->deleteAppValue('fundus', $far);
+				$this->config->deleteAppValue('fundus', 'places_dated_last');   // of the versions before
 				return $n > 0 ? $n : null;
 			}
 			$ids = array_map(fn ($d) => (int)$d['file_id'], $docs);
@@ -300,7 +304,7 @@ class DirTree {
 				if ($what === self::PICTURE) {
 					$d['taken'] = (int)($had[$f] ?? 0);   // read when it got its place
 				}
-				$t = $what === self::PICTURE ? $d['taken'] : ($what === self::DOC && $d['kind'] !== MailService::KIND ? $d['dated'] : 0);
+				$t = self::ownMonth($d, $what);
 				if ($t !== (int)($had[$f] ?? 0) || self::monthOf((string)$d['path'], (int)$d['mtime'], $t, $what === self::PICTURE) !== $ym[$f]) {
 					$new[] = $d;
 				}
@@ -310,7 +314,7 @@ class DirTree {
 			}
 			$n += count($docs);
 			$last = end($ids);
-			$this->config->setAppValue('fundus', 'places_dated_last', (string)$last);
+			$this->config->setAppValue('fundus', $far, (string)$last);
 		}
 		return $n;
 	}
@@ -323,12 +327,7 @@ class DirTree {
 		$last = (int)$this->config->getAppValue('fundus', 'places_last', '0');
 		$n = 0;
 		while (microtime(true) < $deadline) {   // commits: one per step of 2500 entries, one for how far it is
-			$qb = $this->db->getQueryBuilder();
-			$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'mtime')->from('fundus_docs')
-				->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))->orderBy('file_id')->setMaxResults(self::STEP);
-			$r = $qb->executeQuery();
-			$docs = $r->fetchAll();
-			$r->closeCursor();
+			$docs = $this->docsAfter($last);
 			if ($docs === []) {
 				$this->config->setAppValue('fundus', 'places', '1');
 				$this->config->deleteAppValue('fundus', 'places_last');
@@ -525,10 +524,20 @@ class DirTree {
 		return array_intersect_key($out, array_fill_keys($ids, true));
 	}
 
+	/** What the place of an entry is made of: of these entries … */
 	private function docRows(array $ids): array {
+		return $this->docsBy(fn ($qb) => $qb->where($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY))));
+	}
+
+	/** … or the next STEP ones, by file id. */
+	private function docsAfter(int $last): array {
+		return $this->docsBy(fn ($qb) => $qb->where($qb->expr()->gt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))->orderBy('file_id')->setMaxResults(self::STEP));
+	}
+
+	private function docsBy(callable $which): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'mtime')->from('fundus_docs')
-			->where($qb->expr()->in('file_id', $qb->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)));
+		$qb->select('file_id', 'owner', 'path', 'mimetype', 'kind', 'mtime')->from('fundus_docs');
+		$which($qb);
 		$r = $qb->executeQuery();
 		$rows = $r->fetchAll();
 		$r->closeCursor();

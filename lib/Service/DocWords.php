@@ -48,7 +48,7 @@ final class DocWords {
 		'statement' => ['label' => 'Bank statement', 'w' => [5, 4],
 			'de' => ['kontoauszug', 'kontoauszüge', 'kontoauszuege'],
 			'en' => ['bank statement', 'bank statements', 'account statement', 'account statements'],
-			'find' => ['de' => 'kontoauszug|alter kontostand|neuer kontostand|alter saldo|neuer saldo',
+			'find' => ['de' => 'kontoauszug|sparkonto-auszug|sparkontoauszug|depotauszug|alter kontostand|neuer kontostand|alter saldo|neuer saldo',
 				'en' => 'account statement|bank statement|statement of account|credit card statement|statement period|opening balance|closing balance|beginning balance|ending balance']],
 		'boarding' => ['label' => 'Boarding pass', 'w' => [5, 4],
 			'de' => ['bordkarte', 'bordkarten'],
@@ -133,6 +133,18 @@ final class DocWords {
 	public const MONEY = ['de' => 'mwst|ust|umsatzsteuer|mehrwertsteuer|netto|brutto|gesamtbetrag|endbetrag|zu zahlen|summe',
 		'en' => 'vat|sales tax|gst|net|gross|total|subtotal|amount due|balance due|amount payable'];
 
+	/** A bank's statement by its heading (Slots::isStatement(), 1.3.6.29): the word heads it and goes on like one ("Kontoauszug vom", "5/2026") … */
+	public const STATEMENT = ['de' => 'kontoausz[uü]ge?|sparkonto ?-? ?auszug|depotauszug', 'en' => 'account statement|bank statement|statement of account'];
+	public const STATEMENT_OF = ['de' => 'vom|per|zum|für|nr', 'en' => 'from|for|no|number|date|period'];
+	/** … not where a sentence speaks of one ("der Kontoauszug vom 3. Mai gilt als Beleg"); any other word in small letters before it says so, too. */
+	public const STATEMENT_SAID = ['de' => 'der|den|dem|des|ein|einen|einem|kein|keinen|beim|mit|als|per|laut|siehe|bitte|und|oder', 'en' => 'the|a|an|any|this|that|by|see|please|and|or'];
+	/** A statement without a readable heading: a balance and the head of its list of bookings. */
+	public const BALANCE = ['de' => '(?:alte[rs]?|neue[rs]?) ?(?:konto)?(?:saldo|stand|guthaben)', 'en' => '(?:opening|closing|beginning|ending) balance'];
+	public const BOOKED = ['de' => 'valuta|wertstellung|buchungstag|zu ihren (?:lasten|gunsten)', 'en' => 'value date|money (?:in|out)|paid (?:in|out)'];
+	/** What a booking on a statement says: the numbers behind it are somebody else's. */
+	public const BOOKING = ['de' => 'dauerauftrag|lastschrift|überweisung|gutschrift|verwendungszweck|kundenreferenz|gläubiger|mandat|mand-id',
+		'en' => 'end-to-end|direct debit|standing order|bank transfer', 'any' => 'sepa'];
+
 	/** A boarding pass names one of these. */
 	public const SEAT = ['de' => 'sitzplatz|sitz|flug|flugsteig', 'en' => 'gate|seat|flight'];
 
@@ -163,6 +175,11 @@ final class DocWords {
 			'kopie', 'duplikat', 'beleg', 'auftragsbestätigung', 'bestellbestätigung'],
 		'en' => ['invoice', 'invoices', 'receipt', 'credit', 'note', 'quotation', 'quote', 'estimate', 'reminder', 'delivery', 'statement', 'notice', 'order', 'confirmation', 'payslip', 'copy', 'original', 'duplicate'],
 	];
+
+	/** Words that are no part of a company's short name ("Apple Distribution International Ltd." → "Apple"). */
+	public const NOT_IN_NAME = ['de' => ['deutschland', 'vertriebs', 'vertrieb', 'handels', 'gruppe', 'und', 'die', 'der', 'firma', 'fa.'],
+		'en' => ['distribution', 'international', 'germany', 'europe', 'european', 'holding', 'services', 'service', 'operations', 'sales', 'online', 'direct', 'group', 'and', '&',
+			'co', 'co.', 'the', 'company']];
 
 	/** A company's name does not begin with these. */
 	public const NO_NAME = ['de' => 'sehr|ihre?|unser|bitte|die|der|das|von|für|mit|auf|an', 'en' => 'dear|your|our|please|this|from|for|with|to|by|at'];

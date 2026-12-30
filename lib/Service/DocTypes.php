@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '12';   // 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '13';   // 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -31,10 +31,6 @@ class DocTypes {
 		return array_values(array_unique(array_map(fn ($w) => strtr($w, ['s?' => '(s)', 'n?' => '(n)', 'e?' => '(e)', '\\/' => '/', '.' => '’']), $alts)));
 	}
 
-	/** Words that are no part of a company's short name ("Apple Distribution International Ltd." → "Apple"). */
-	private const FILLER = ['distribution', 'international', 'deutschland', 'germany', 'europe', 'european', 'holding', 'services', 'service',
-		'vertriebs', 'vertrieb', 'handels', 'operations', 'sales', 'online', 'direct', 'group', 'gruppe', 'und', 'and', '&', 'co', 'co.', 'the', 'die', 'der',
-		'firma', 'fa.', 'company'];
 	/** Mail and web domains that name no company */
 	private const NO_SENDER = ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo',
 		'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton', 'example', 'w3', 'schema', 'adobe', 'microsoft'];
@@ -104,11 +100,11 @@ class DocTypes {
 		if ($isMail && $mark !== false) {
 			$head = mb_substr($text, 0, min($mark, 1200), 'UTF-8') . "\n" . mb_substr($text, $mark, 3000, 'UTF-8');
 		}
-		$headL = mb_strtolower($head, 'UTF-8');
-		$type = self::typeFrom($top, $headL, $text, $isMail, $rules);
+		$type = self::typeFrom($top, $head, $text, $isMail, $rules);
 		$sender = mb_substr($isMail ? self::mailSender((string)($d['note'] ?? ''), $text) : self::docSender($head), 0, 80, 'UTF-8');
 		// a statement is from the bank whose account it is about, not from a firm named in one of its bookings (1.3.6.28, Jo)
-		if (!$isMail && $type === 'statement' && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
+		// (a credit card's bill is no statement of the account it is taken from: that bank did not send it, 1.3.6.29)
+		if (!$isMail && $type === 'statement' && Slots::isStatement($head) && ($bank = Slots::bank(Alike::page($head), Slots::plainText(Alike::norm($head)), '')[0]) !== '') {
 			$sender = $bank;
 		}
 		// the subject (1.2.6.45): only where the document has no title of its own that says something
@@ -332,7 +328,8 @@ class DocTypes {
 		return (bool)preg_match('/^(?:[^\s@]+@|@)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i', trim($x));
 	}
 
-	private static function typeFrom(string $top, string $headL, string $text, bool $isMail, array $rules): string {
+	private static function typeFrom(string $top, string $head, string $text, bool $isMail, array $rules): string {
+		$headL = mb_strtolower($head, 'UTF-8');
 		$score = [];
 		$on = [];
 		foreach ($rules['types'] as $e) {
@@ -386,9 +383,14 @@ class DocTypes {
 			&& preg_match('/\d[\d.]*,\d{2}\b|\d[\d,]*\.\d{2}\b/u', $headL)) {
 			$score['invoice'] += 2;
 		}
-		// "Kontoauszug vom …": sure – an invoice paid with it is named in its bookings (1.3.6.28)
-		if (($score['statement'] ?? 0) > 0 && preg_match('/(?:konto|sparkonto-?)auszug (?:nr\.? ?\d+ )?(?:vom|per|zum)|kontoinhaber/u', $headL)) {
-			$score['statement'] += 4;
+		// a statement by its heading or make-up: sure – an invoice paid with it is named in its bookings. One only spoken of ("the bank statement is
+		// your receipt") makes no statement of an invoice or a donation receipt (1.3.6.29)
+		if (($score['statement'] ?? 0) > 0) {
+			if (Slots::isStatement($head)) {
+				$score['statement'] += 4;
+			} elseif (!preg_match('/\b(?:' . DocWords::any(DocWords::STATEMENT) . ')/u', $top) && !preg_match('/\b(?:' . DocWords::any(DocWords::BALANCE) . '|statement period|credit card statement)/u', $headL)) {
+				$score['statement'] = 0;
+			}
 		}
 		// an electronic invoice inside the PDF (ZUGFeRD, Factur-X, XRechnung): sure
 		if (preg_match('/\b(zugferd|factur-x|xrechnung)\b/iu', mb_substr($text, 0, 20000, 'UTF-8'))) {
@@ -490,7 +492,7 @@ class DocTypes {
 				continue;
 			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
-			if ($w === '' || in_array($lw, self::FILLER, true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
+			if ($w === '' || in_array($lw, DocWords::all(DocWords::NOT_IN_NAME), true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
 				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
 				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
 					$keep[] = $m[1];

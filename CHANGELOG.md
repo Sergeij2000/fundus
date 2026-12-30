@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.29 — 2026-12-30
+**Fixed**
+- Invoices, reminders, credit card bills and donation receipts that merely mention a bank statement or a balance were taken for one since 1.3.6.28. They keep their kind, account, bank and date again.
+- The account number of a booking no longer counts as the account of the bank statement it stands on, just like an IBAN.
+- Statements of savings accounts and securities accounts are recognised as bank statements.
+
 ## 1.3.6.28 — 2026-12-30
 **New**
 - The level "Recipient" fills by itself: Fundus reads the name from the address. "Max Example" and "Example, Max" are the same person. Names entered in the rules also count where they stand elsewhere in the document.

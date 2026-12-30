@@ -57,6 +57,10 @@ if [ -d "$ROOT/src" ]; then
     node "$ROOT/tools/build.js" --check >/dev/null || die "js/ does not match src/ – run node tools/build.js"
     php "$ROOT/tools/commit_check.php" || die "commit check: a write to the database past the one door (php tools/commit_check.php)"
     node "$ROOT/tools/code_check.js" || die "code check: new findings in src/ (node tools/code_check.js)"
+    # every file worked on was read completely for "only one door" and noted as cleared (rules: tests/doors_check.js)
+    if [ -f "$ROOT/tests/doors_check.js" ]; then
+        node "$ROOT/tests/doors_check.js" || die "doors: files changed and not cleared (node tests/doors_check.js --status)"
+    fi
 fi
 
 # --- store versions only after the checks (1.2.0.2, Jo: a regression in a main function must never reach
