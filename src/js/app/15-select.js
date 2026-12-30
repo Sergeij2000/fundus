@@ -463,6 +463,9 @@
 		let soon = 0;
 		window.FundusFiling.onChange((info) => {
 			seenForget();
+			if (!(info && info.away)) {
+				changes.f = null;   // changed here: the mark the next answer brings is the new one, not news
+			}
 			clearTimeout(soon);
 			soon = setTimeout(() => {
 				st.sig = '';

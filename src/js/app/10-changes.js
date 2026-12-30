@@ -11,6 +11,12 @@
 				checkViewerGone();
 			}
 			changes.t = r.t;
+			// the filing changed in another browser or on another device (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
+			const other = changes.f !== null && !!r.f && r.f !== changes.f;
+			changes.f = r.f || null;
+			if (other) {
+				window.FundusFiling.heard();
+			}
 		} catch (e) {
 			return;
 		}

@@ -525,6 +525,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 - **Goldenes Schild am Eintrag:** Es zeigt, wo das Dokument liegt. Ein Tipp führt dorthin.
 - **Register:** Größere Ablageordner sind unterteilt, zum Beispiel „Fahrzeuge“ in „Werkstatt und TÜV“.
 - **Nach einer geänderten Regel:** Fundus zählt nur den geänderten Ablageordner neu. Das dauert meist einen Moment. Solange stehen Punkte statt der Zahlen da. Register und Einträge erscheinen danach von selbst.
+- **In den Einstellungen etwas geändert?** Die Ablage in der App zieht von selbst nach, etwa zwei Sekunden nach deiner letzten Eingabe. In einem anderen Browser oder auf einem anderen Gerät, sobald du dort wieder in die App gehst.
 - **Es zählt noch?** Du kannst weiterblättern. Fundus zeigt so lange den letzten Stand und bringt ihn auf den neuesten, sobald die Ablage berechnet ist.
 - **Eingang:** Hier liegt, was Fundus nicht sicher zuordnen konnte.
 

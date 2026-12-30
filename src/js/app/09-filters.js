@@ -1130,7 +1130,7 @@
 	 * visible and on return; when it moved, the list is built anew – unless more pages are loaded
 	 * below (they would be thrown away), the viewer or a sheet is open: then as soon as that is over.
 	 */
-	const changes = { t: null, pending: false, timer: null, last: 0 };
+	const changes = { t: null, f: null, pending: false, timer: null, last: 0 };
 	/*
 	 * Fewer requests while nothing happens (1.1.1.41, Jo): an open Fundus asked the server every
 	 * 10 s (changes) and 20 s (progress) – the connection was never idle, and iOS kept a slow mobile

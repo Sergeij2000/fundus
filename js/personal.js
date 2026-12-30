@@ -1025,9 +1025,10 @@
 			} catch (e) {
 				throw e.said === false ? new Error(t('Could not be saved.')) : e;
 			}
-			// the lists show it at once (1.3.1.3)
-			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms', 'base'].includes(data.op) : data.op === 'adopt')) {
-				window.FundusFiling.changed();
+			// the lists follow, once it is quiet here (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
+			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms', 'base'].includes(data.op)
+				: data.op === 'adopt' || (path === '/alike' && ['level', 'newlevel', 'levelkind', 'names', 'also'].includes(data.op)))) {
+				window.FundusFiling.soon();
 			}
 			return back;
 		};

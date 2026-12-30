@@ -398,7 +398,7 @@
 			sessionSeen();
 		}
 		if (!res.ok) {
-			throw new Error('HTTP ' + res.status);
+			throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
 		}
 		checkVersion(res.headers.get('X-Fundus-Version'));
 		// Server-Timing: "search;dur=5180, words;dur=40, …, n_cand;desc="5000"" – the server's steps and counts

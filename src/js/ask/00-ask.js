@@ -400,6 +400,14 @@
  * The filing changed – binders made, renamed, removed, documents filed by hand (1.3.1.3, Jo: binders made for the first
  * time in the personal settings, and "Filing ›" above the list stayed away until the next start). Whoever changes it
  * says so with changed(); the lists listen, also in another window or in the settings opened inside the app.
+ *
+ * THE LISTS FOLLOW BY THEMSELVES (1.3.6.44, Jo: an alias or a tab made in the settings did not show in the list until the app was closed and opened again).
+ *  1. Every change tells, whatever it is about: binders, tabs, rules, levels, names, aliases (js/personal, call()).
+ *  2. Where several come in a row – the settings – with soon(): once it has been quiet for QUIET ms; every further change and every key pressed there starts
+ *     the time anew (Jo: not with every letter). Leaving the page: at once.
+ *  3. Another browser or device hears nothing of this. There the app compares the filing's mark whenever it asks for changes – on return to its window, on a
+ *     tap, once a minute (js/app 10-changes.js, checkChanged(); BinderService::stateMark()) – and tells its own lists with heard().
+ * Test: tests/ui/nc_follow.js
  */
 (function () {
 	'use strict';
@@ -414,6 +422,15 @@
 	} catch (e) {
 		ch = null;   // an old browser: only this window hears it
 	}
+	const QUIET = 2000;
+	let timer = 0;
+	const now = () => {
+		clearTimeout(timer);
+		timer = 0;
+		window.FundusFiling.changed();
+	};
+	document.addEventListener('keydown', () => timer && window.FundusFiling.soon(), true);
+	window.addEventListener('pagehide', () => timer && now());
 	window.FundusFiling = {
 		changed(info) {
 			tell(info);
@@ -421,6 +438,11 @@
 				ch.postMessage(1);
 			}
 		},
+		soon() {
+			clearTimeout(timer);
+			timer = setTimeout(now, QUIET);
+		},
+		heard: () => tell({ away: true }),
 		onChange(fn) {
 			heard.push(fn);
 		},

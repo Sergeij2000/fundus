@@ -268,13 +268,14 @@ class ApiController extends Controller {
 		return new JSONResponse($this->publicLinks->settings($uid));
 	}
 
-	/** Time of the last change to the files (ms); the lists ask for it and refresh when it moves. */
+	/** Time of the last change to the files (ms), and the mark of the user's filing (1.3.6.44); the lists ask for it and refresh when it moves. */
 	#[NoAdminRequired]
 	public function changed(): JSONResponse {
-		if ($this->uid() === null) {
+		$uid = $this->uid();
+		if ($uid === null) {
 			return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
 		}
-		return new JSONResponse(['t' => $this->collector->changedAt()]);
+		return new JSONResponse(['t' => $this->collector->changedAt(), 'f' => \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->stateMark($uid)]);
 	}
 
 	// ------------------------------------------------------------------------- collecting

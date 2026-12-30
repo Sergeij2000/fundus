@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.43';
+	const VERSION = '1.3.6.44';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -516,7 +516,7 @@
 			sessionSeen();
 		}
 		if (!res.ok) {
-			throw new Error('HTTP ' + res.status);
+			throw Object.assign(new Error('HTTP ' + res.status), { status: res.status });
 		}
 		checkVersion(res.headers.get('X-Fundus-Version'));
 		// Server-Timing: "search;dur=5180, words;dur=40, …, n_cand;desc="5000"" – the server's steps and counts
@@ -7999,7 +7999,7 @@
 	 * visible and on return; when it moved, the list is built anew – unless more pages are loaded
 	 * below (they would be thrown away), the viewer or a sheet is open: then as soon as that is over.
 	 */
-	const changes = { t: null, pending: false, timer: null, last: 0 };
+	const changes = { t: null, f: null, pending: false, timer: null, last: 0 };
 	/*
 	 * Fewer requests while nothing happens (1.1.1.41, Jo): an open Fundus asked the server every
 	 * 10 s (changes) and 20 s (progress) – the connection was never idle, and iOS kept a slow mobile
@@ -8042,6 +8042,12 @@
 				checkViewerGone();
 			}
 			changes.t = r.t;
+			// the filing changed in another browser or on another device (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
+			const other = changes.f !== null && !!r.f && r.f !== changes.f;
+			changes.f = r.f || null;
+			if (other) {
+				window.FundusFiling.heard();
+			}
 		} catch (e) {
 			return;
 		}
@@ -13989,6 +13995,9 @@
 		let soon = 0;
 		window.FundusFiling.onChange((info) => {
 			seenForget();
+			if (!(info && info.away)) {
+				changes.f = null;   // changed here: the mark the next answer brings is the new one, not news
+			}
 			clearTimeout(soon);
 			soon = setTimeout(() => {
 				st.sig = '';

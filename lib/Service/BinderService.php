@@ -1450,6 +1450,16 @@ class BinderService {
 	 */
 	private const CARD_PACK = 512;
 
+	/** What this user's filing depends on, as one mark: another one, and the app looks at it anew (THE LISTS FOLLOW BY THEMSELVES in src/js/ask/00-ask.js). */
+	public function stateMark(string $uid): string {
+		try {
+			$nodes = $this->nodes($uid);
+			return $nodes === [] ? 'none' : $this->setsKey($uid, $nodes);
+		} catch (\Throwable $e) {
+			return '';
+		}
+	}
+
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);

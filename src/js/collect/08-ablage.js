@@ -353,6 +353,11 @@
 					o.onChange(true);   // where it stands: only brought up to date
 				}
 			} catch (e) {
+				if (mine === seq && h && e && e.status === 422) {   // it is no more – put together with another, an alias now: out of it, to what it lay in (1.3.6.44)
+					memo.delete(id);
+					go(way.slice(0, -1));
+					return;
+				}
 				if (mine === seq && !view) {
 					view = { path: [], kids: [], count: 0, loose: 0, inbox: null, error: true };
 					draw();

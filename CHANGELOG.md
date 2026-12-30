@@ -3,6 +3,12 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.44 — 2026-12-30
+**Fixed**
+- **The filing in the app follows changes made in the settings by itself.** Aliases, names, words and levels were not told to the list at all; it showed the old state until the app was closed and opened again. Now it follows about two seconds after the last entry, not with every letter.
+- **In another browser and on another device, too:** as soon as one returns to the app there, or within a minute.
+- Who stands in a tab that is gone, because it lies with another one as an alias, is led one step up. Before, the old tab stayed in sight.
+
 ## 1.3.6.43 — 2026-12-30
 **New**
 - **Aliases at every level something can be entered at, your own ones as well.** So far only names had them. Now words, too: "Liability" with the alias "Haftpflicht" is one tab. And numbers: accounts, number plates and the numbers of your own levels.
