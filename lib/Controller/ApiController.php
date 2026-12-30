@@ -766,11 +766,12 @@ class ApiController extends Controller {
 
 	/** The user's filing binders for the editor (1.2.7.1). */
 	#[NoAdminRequired]
-	public function getBinders(bool $light = false): JSONResponse {
+	public function getBinders(bool $light = false, bool $quick = false): JSONResponse {
 		// light (the pickers, 1.2.7.3): the tree and the ones used lately, without counting documents
-		return $this->collectCall(function ($uid) use ($light) {
+		// quick: the tree with what is counted already
+		return $this->collectCall(function ($uid) use ($light, $quick) {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
-			return $light ? ['nodes' => $b->pickTree($uid), 'recent' => $b->recent($uid)] : $b->info($uid);
+			return $light ? ['nodes' => $b->pickTree($uid), 'recent' => $b->recent($uid)] : $b->info($uid, $quick);
 		});
 	}
 
@@ -823,6 +824,10 @@ class ApiController extends Controller {
 				$extra['n'] = $b->adopt($uid, is_array($keys) ? array_slice($keys, 0, 500) : []);
 			} else {
 				throw new \InvalidArgumentException('op');
+			}
+			// saved, nothing counted (1.3.6.41): the page has done it already and asks for the numbers when nobody changes anything (src/js/ask/07-nowait.js)
+			if ($this->request->getParam('quick', false) === true && in_array($op, ['add', 'set', 'del', 'move', 'merge'], true)) {
+				return ['ok' => true] + $extra;
 			}
 			// the whole filing replaced (import, proposal taken over): answered at once, the numbers asked for afterwards
 			// (1.2.7.71, Jo: importing hung – working out every binder anew took longer than the request may)

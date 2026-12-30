@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.40';
+	const VERSION = '1.3.6.41';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -13968,7 +13968,7 @@
 			return;
 		}
 		try {
-			await apiPost('/api/binders', { op: 'set', id: node.id, name });
+			await apiPost('/api/binders', { op: 'set', id: node.id, name, quick: true });   // saved, not counted (js/ask 07-nowait.js, rule 2)
 			filingAnew();
 		} catch (e) {
 			toast(e.message, 6000);

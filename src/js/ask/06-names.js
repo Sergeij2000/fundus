@@ -14,13 +14,14 @@
  *     o.keep         an object that lives longer than the drawing: what is typed
  *     o.close()      Esc; none: Esc only empties the field
  *     o.free         a remark for what else may be typed ("@address")
- *   FundusNames.forget()  something was entered or taken away: the lists are asked for again
+ *   FundusNames.forget()  something was entered or taken away: the lists are shown as they are and asked for again meanwhile
  *
  * RULES
  *  1. The list stands there before anything is typed, the most frequent first, each with how many documents it has.
  *  2. Any part of the name, in any order: "Sample, Max", "Max Sample" and "max sam" find the same. A comma belongs to the name and divides nothing.
- *  3. The marked row is what Enter takes: the name typed out, else the first one found; none before something is typed. What nobody knows is a row of its
- *     own: 'Enter "…" anew'. With a "*" (Names, rule 7) it is always that one, with the number of all it means.
+ *  3. ENTER TAKES WHAT WAS TYPED, never another name (1.3.6.41, Jo: he typed a name, and each time a longer one that begins alike was put in its place).
+ *     What is typed stands first and is marked: 'Enter "…" anew', or the known name when it is that very one, in either order. Any other name is taken by a
+ *     tap or with the arrows only. With a "*" (Names, rule 7) the number of all it means stands beside it. A name that is there already is said to be.
  *  4. Leaving the field does nothing: what is typed stays, the list stays. A finger on a phone goes from the field to the list.
  *  5. Typing never waits for the server (1.3.6.40, Jo: "much, much too long"): a level's names are fetched once for the page and looked through here. Only
  *     when there are more than were sent it is asked, too, and what it says comes in behind. A list that is old is shown and fetched anew meanwhile.
@@ -68,10 +69,13 @@
 		inp.setAttribute('aria-expanded', 'true');
 		const list = el('div', 'fx-names-list');
 		list.setAttribute('role', 'listbox');
+		const said = el('div', 'fx-names-said');
+		said.setAttribute('aria-live', 'polite');
 		const note = el('div', 'fx-ord-what');
 		note.setAttribute('aria-live', 'polite');
 		let rows = [];
 		let mark = 0;
+		let gone = null;   // the name gone to with the arrows: it stays marked when the list is drawn anew
 		let timer = 0;
 		const take = (v) => {
 			clearTimeout(timer);
@@ -97,16 +101,20 @@
 				hits = hits.map((x, i) => [x, i]).sort((x, y) => near(x[0]) - near(y[0]) || x[1] - y[1]).map((x) => x[0]);
 			}
 			const star = q.includes('*');
+			const there = q && !star ? (o.have || []).find((x) => same(x) === same(q)) : null;
 			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
 			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
 			hits = exact ? [exact].concat(hits.filter((x) => x !== exact)) : hits;
 			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n }));
 			if (star) {
 				rows.unshift({ v: q, star: true, n: hits.reduce((n, x) => n + x.n, 0) });
-			} else if (q && !exact && !have.includes(same(q))) {
-				rows.push({ v: q, anew: true });
+			} else if (q && !exact && !there) {
+				rows.unshift({ v: q, anew: true });
 			}
-			mark = q ? 0 : -1;
+			const at = gone === null ? -1 : rows.findIndex((r) => r.v === gone);
+			mark = at >= 0 ? at : q && !there ? 0 : -1;   // rule 3
+			said.textContent = there ? tr('“{name}” is entered already; the order of given and family name does not matter.', { name: there }) : '';
+			said.hidden = !there;
 			list.textContent = '';
 			rows.forEach((r) => {
 				r.b = el('button', 'fx-names-row');
@@ -137,9 +145,10 @@
 			if (box.isConnected) {
 				show();
 			}
-			if (now.a && now.a.old) {
-				now.a.old = false;
-				await fetchAll(o, true).catch(() => {});
+			if (now.a && (now.a.old || now.again)) {
+				const whole = now.a.old;
+				now.a.old = now.again = false;
+				await fetchAll(o, whole).catch(() => {});
 				if (box.isConnected) {
 					show();
 				}
@@ -163,6 +172,7 @@
 		};
 		inp.addEventListener('input', () => {
 			keep.q = inp.value;
+			gone = null;
 			show();
 			clearTimeout(timer);
 			timer = setTimeout(ask, 180);
@@ -202,14 +212,15 @@
 			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
 				e.preventDefault();
 				mark = e.key === 'ArrowDown' ? (mark + 1) % rows.length : (Math.max(mark, 0) + rows.length - 1) % rows.length;
+				gone = rows[mark].v;
 				lit();
 				rows[mark].b.scrollIntoView({ block: 'nearest' });
 			}
 		});
-		box.append(inp, list, note);
+		box.append(inp, said, list, note);
 		show();
 		setTimeout(load, 0);   // the box is in the page by then
 		return box;
 	};
-	window.FundusNames.forget = () => lists.clear();
+	window.FundusNames.forget = () => lists.forEach((l) => { l.again = true; });
 })();

@@ -200,7 +200,7 @@ You can change later whether a level is a name or a word: tap the level. Levels 
 At **Comes in**, **one** line is enough to bring a document here. Within a line **everything** has to hold.
 
 1. **+ Rule …** or **+ or …** begins a new line. First choose what you go by: **Recipient**, **Sender**, **Doctor**, a level of your own with names, **Word in the text** or **Folder**.
-2. For names the list of those known appears at once, the most frequent first. Tap one, or type a few letters to shorten the list. The order of given and family name does not matter.
+2. For names the list of those known appears at once, the most frequent first. Tap one, or type a few letters to shorten the list. **Enter** takes exactly what you typed. The order of given and family name does not matter.
 3. **+ and …** in a line adds another condition.
 4. The × takes an entry away; with the last one the line is gone. At the right you see how many documents the line finds.
 

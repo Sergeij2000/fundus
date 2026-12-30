@@ -191,7 +191,7 @@
 				}
 				yes.disabled = true;
 				try {
-					const r = await o.request('POST', '/api/binders', { op: 'add', parent: s.at, name });
+					const r = await o.request('POST', '/api/binders', { op: 'add', parent: s.at, name, quick: true });   // saved, not counted (js/ask 07-nowait.js, rule 2)
 					s.made.push(r.id);
 					if (sel.value) {
 						const m = await o.request('POST', '/api/binders/alike', { op: 'same', node: r.id, other: Number(sel.value) });

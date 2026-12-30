@@ -26,6 +26,7 @@
 			method, credentials: 'same-origin',
 			headers: Object.assign({ requesttoken: window.OC.requestToken, Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}),
 			body: body ? JSON.stringify(body) : undefined,
+			keepalive: !!body && JSON.stringify(body).length < 50000,   // a change arrives also when the page is left (07-nowait.js, rule 5)
 		});
 		const back = await r.json().catch(() => ({}));
 		if (!r.ok) {
@@ -1074,10 +1075,8 @@
 		};
 		let ownEdits = 0;      // changes of the own binders on this page
 		// levels of the order (js/ask 05-order.js): one's own are the user's, in the filing and in a proposal alike
-		const levelOp = (o) => call('POST', '/alike', o).then((r) => {
-			info.levels = r.levels;
-			return r;
-		});
+		const levelOp = (o) => call('POST', '/alike', o);
+		const levels = (l) => { info.levels = l; };
 		const levelName = (k, name) => levelOp({ op: 'level', a: k, b: name });
 		const levelAdd = (name, kind, words, label) => levelOp({ op: 'newlevel', a: name, b: kind, words, label });
 		const levelKind = (k, kind) => levelOp({ op: 'levelkind', a: k, b: kind });
@@ -1096,6 +1095,8 @@
 			// the order inside a binder and the one field "Comes in" (1.3.6.14)
 			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
 			levelName, levelAdd, levelNames, levelAlso, levelKind, known,
+			quick: true, levels,
+			truth: () => call('GET', '?quick=1'),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
@@ -1419,6 +1420,9 @@
 					if (d.open && gone.has(d.open.key)) {
 						d.open = null;
 					}
+				}
+				if (what.at) {   // done in the proposal: shown at once, the numbers when they are counted
+					what.at(extra, view());
 				}
 				return Object.assign(await evaluate(), extra);
 			};
@@ -1763,7 +1767,7 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
-				levelName, levelAdd, levelNames, levelAlso, levelKind, known,
+				levelName, levelAdd, levelNames, levelAlso, levelKind, known, levels,
 				terms: (n) => call('POST', '', { op: 'terms', rules: n.rules }).then((r) => r.terms || []),
 				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),

@@ -63,6 +63,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 .fx-names { width: 100%; min-width: 0; margin-top: 6px; --ord-line: var(--fa-card-line, var(--color-border-dark, #cdbf94)); --ord-card: var(--fa-card, var(--color-main-background, #fff)); }
 .fx-names input.fx-ord-field, #fundus-admin .fx-names input.fx-ord-field { width: 100%; min-height: 36px; margin: 0; box-sizing: border-box; }
 .fx-names-list { margin-top: 4px; }
+.fx-names-said { margin-top: 5px; font-size: 14px; } .fx-names-said[hidden] { display: none; }
 .fx-names button.fx-names-row, #fundus-admin .fx-names button.fx-names-row { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; margin: 0; padding: 6px 9px; box-sizing: border-box; border: 0 !important;
 	border-bottom: 1px solid var(--ord-line) !important; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: normal; line-height: 1.35; text-align: left; overflow-wrap: anywhere; white-space: normal; cursor: pointer; }
 .fx-names button.fx-names-row.fx-on, #fundus-admin .fx-names button.fx-names-row.fx-on { background: #efe6c8; color: #4c3f10; }

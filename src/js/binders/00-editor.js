@@ -11,6 +11,8 @@
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
  *                          on a Mac; o.terms(node) → Promise(numbers): how many each line of the rules brings;
  *                          o.known(level, text, whole) → Promise({names, more, pending, old}): the names there are (js/ask 06-names.js)
+ *                          o.quick: the server saves without counting when told { quick: true }; o.truth() → Promise(info), at once, when a change was refused;
+ *                          o.levels(list): the levels have changed. Every change goes through js/ask 07-nowait.js
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -308,6 +310,8 @@
 				late = down || dirty();
 				return !late;
 			},
+			/** Something is being typed or pressed right now. */
+			busy: () => down || dirty(),
 			keep() {
 				late = false;
 				if (dirty()) {
@@ -427,20 +431,10 @@
 				treeBox.appendChild(v);
 			}, text ? 0 : 150);
 		};
-		/*
-		 * Changes one after the other, never two at once (1.3.2.2): with a slow server a second one was made from the
-		 * state before the first – and undid it –, and the older answer could be the last one shown. The tree is drawn
-		 * anew when the last of them is answered.
-		 */
-		let tail = Promise.resolve();
-		const inTurn = o.inTurn || ((fn) => {
-			const p = tail.then(fn);
-			tail = p.catch(() => {});
-			return p;
-		});
-		let waiting = 0;   // changes not answered yet
-		let edits = 0;     // how many there were: an older answer is known by it
-		let failed = '';
+		// every change goes through the one door: shown at once, saved behind the reader's back (js/ask 07-nowait.js)
+		const door = window.FundusNow({ turn: o.inTurn, done: (e) => settled(e) });
+		let edits = 0;      // how many changes there were: an older answer is known by it
+		let uncounted = false;   // saved without counting: the numbers are asked for when it has been quiet for a moment
 		let good = '[]';   // the nodes as the server last gave them
 		const setInfo = (i) => {
 			info = i;
@@ -455,61 +449,198 @@
 				o.onDraw(info);
 			}
 		};
+		/** Drawn a moment later: a change made by leaving a field comes before the cursor is in the next one, which would be gone. */
+		const soon = () => setTimeout(redraw, 0);
+		/** Ways and depths anew, after something was renamed or moved on the page. */
+		const paths = () => {
+			const by = new Map(info.nodes.map((x) => [x.id, x]));
+			const way = (x, g) => (x.parent && by.has(x.parent) && g < 12 ? way(by.get(x.parent), g + 1).concat(x.name) : [x.name]);
+			info.nodes.forEach((x) => {
+				const w = way(x, 0);
+				x.path = w.join(' › ');
+				x.depth = w.length;
+			});
+		};
+		/** What a change does to the tree, done here and now. The rest – tabs that make themselves, numbers – comes with the count. */
+		const applied = {
+			set: (w) => {
+				const n = byIdOf(w.id);
+				if (n && w.name) {
+					n.name = w.name;
+					paths();
+				}
+				if (n && w.star !== undefined) {
+					n.star = w.star;
+				}
+			},
+			add: (w) => {
+				w.id = door.later();
+				info.nodes.push({ id: w.id, parent: w.parent, name: w.name || (w.parent ? t('New tab') : t('New filing binder')), rules: {}, count: 0, path: '', depth: 1 });
+				paths();
+			},
+			del: (w) => {
+				const gone = below(w.id);
+				info.nodes = info.nodes.filter((x) => !gone.includes(x.id));
+			},
+			move: (w) => {
+				byIdOf(w.id).parent = w.parent;
+				paths();
+			},
+			merge: (w) => {
+				info.nodes.forEach((x) => {
+					if (x.parent === w.id && !x.auto) {
+						x.parent = w.into;
+					}
+				});
+				applied.del(w);
+				paths();
+			},
+		};
+		/** The server's own numbers for what is new on the page. */
+		const sent = (w) => {
+			const x = Object.assign({}, w);
+			['id', 'parent', 'into'].forEach((k) => {
+				if (x[k] !== undefined) {
+					x[k] = door.own(x[k]);
+				}
+			});
+			if (x.rules && x.rules.except) {
+				x.rules = Object.assign({}, x.rules, { except: x.rules.except.map(door.own) });
+			}
+			return x;
+		};
+		/** A new node got its number: everything on the page that knows it by the one it had until now. */
+		const numbered = (later, id) => {
+			door.is(later, id);
+			const n = byIdOf(later);
+			info.nodes.forEach((x) => {
+				if (x.parent === later) {
+					x.parent = id;
+				}
+			});
+			if (n) {
+				n.id = id;
+			}
+			[open, unfold, infoOpen, moreOf].forEach((l) => l.has(later) && l.delete(later) && l.add(id));
+			keepUnfold();
+			if (focusAfter === later) {
+				focusAfter = id;
+			}
+			treeBox.querySelectorAll('[data-node="' + later + '"], [data-id="' + later + '"]').forEach((e) => {
+				[['node', later], ['id', later]].forEach(([k]) => {
+					if (e.dataset[k] === String(later)) {
+						e.dataset[k] = id;
+					}
+				});
+			});
+		};
 		/**
-		 * quiet: the page shows the change itself (a word of a rule, a name): no grey veil, only the numbers are pale until
-		 * they are counted anew – the next word can be typed or taken away meanwhile (1.3.2.9, Jo).
+		 * One change to the tree. quiet: the page shows it itself already (a word of a rule, a name). In the user's own filing (o.quick) all but the few that
+		 * replace it whole are done at once; in the administrator's template those that change the numbers of the nodes wait for the answer, which counts nothing
+		 * and is there quickly; a proposal lives on this page anyway (o.local).
 		 */
 		function change(what, done, quiet) {
-			waiting++;
 			edits++;
-			if (quiet) {
-				treeBox.classList.add('fundus-bd-counting');
-			}
+			const w = Object.assign({}, what);
 			// the template it belongs to: the one shown now, not the one shown when its turn comes
-			const send = o.template && what.base === undefined ? Object.assign({ base: info.base }, what) : what;
-			return o.local ? run(send, done, quiet) : inTurn(() => run(send, done, quiet));
-		}
-		async function run(what, done, quiet) {
+			if (o.template && w.base === undefined) {
+				w.base = info.base;
+			}
+			const here = !o.local && applied[w.op] && (o.quick || quiet);
+			const later = here && w.op === 'add';
 			treeBox.classList.remove('fundus-bd-dragging');
-			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
-			if (what.op !== 'terms' && !quiet) {
+			if (here || quiet) {
+				treeBox.classList.add('fundus-bd-counting');
+			} else if (!o.local) {
 				veil(true);
 			}
-			try {
-				const r = await o.op(what);
-				if (what.op === 'reset' || what.op === 'import' || ((what.op === 'move' || what.op === 'merge') && o.template)) {
-					open.clear();   // the numbers belong to the old tree
-				}
-				if (--waiting && !o.local) {
-					// more to come: what was changed since stays on the page
-					info = Object.assign({}, r, { nodes: info.nodes });
-					good = JSON.stringify(r.nodes || []);
-				} else {
-					setInfo(r);
-				}
-				if (done) {
-					done(r);
-				}
-				settled();
-				return true;
-			} catch (e) {
-				failed = e.message;
-				if (!--waiting) {
-					info.nodes = JSON.parse(good);   // as the server has it
-				}
-				settled();
-				return false;
-			}
+			msg.textContent = o.busyText !== undefined ? o.busyText : t('Saving …');
+			let had = null;
+			return door.change({
+				now: () => {
+					if (o.local) {   // a proposal: done in it at once, only the count is waited for
+						treeBox.classList.add('fundus-bd-counting');
+						had = o.op(Object.assign(w, { at: (extra, view) => {
+							info = view;
+							if (done) {
+								done(extra);
+							}
+							redraw();
+						} }));
+						had.catch(() => {});
+					} else if (here) {
+						applied[w.op](w);
+						if (done) {
+							done(w);
+						}
+						soon();
+					}
+				},
+				send: () => {
+					if (had) {
+						return had;
+					}
+					const x = sent(w);
+					if (later) {
+						delete x.id;
+					}
+					return o.op(here && o.quick ? Object.assign(x, { quick: true }) : x);
+				},
+				got: (r) => {
+					if (w.op === 'reset' || w.op === 'import' || ((w.op === 'move' || w.op === 'merge') && o.template)) {
+						open.clear();   // the numbers belong to the old tree
+					}
+					if (later && r.id) {
+						numbered(w.id, r.id);
+					}
+					if (!r.nodes) {
+						uncounted = true;   // saved, nothing more was said
+					} else if (door.waiting > 1 && !o.local) {
+						info = Object.assign({}, r, { nodes: info.nodes });   // more to come: what was changed since stays on the page
+						good = JSON.stringify(r.nodes);
+					} else {
+						setInfo(r);
+					}
+					if (done && !here && !o.local) {
+						done(r);
+					}
+				},
+			});
 		}
-		const settled = () => {
-			if (waiting) {
-				return;
-			}
+		const settled = async (e) => {
 			veil(false);
-			treeBox.classList.remove('fundus-bd-counting');
+			if (e && o.truth) {
+				const at = edits;
+				const i = await o.truth().catch(() => null);
+				if (i && at === edits) {
+					setInfo(i);
+				}
+				uncounted = true;
+			} else if (e) {
+				info.nodes = JSON.parse(good);   // as the server has it
+			}
+			if (!uncounted) {
+				treeBox.classList.remove('fundus-bd-counting');
+			}
 			redraw();
-			msg.textContent = failed || (o.doneText !== undefined ? o.doneText : t('Saved'));
-			failed = '';
+			msg.textContent = e ? e.message : o.doneText !== undefined ? o.doneText : t('Saved');
+			if (uncounted) {
+				countSoon();
+			}
+		};
+		let countT = 0;
+		/** Rule 2 of the door: counted once, when it has been quiet for a moment. */
+		const countSoon = () => {
+			clearTimeout(countT);
+			countT = setTimeout(() => {
+				if (door.waiting || typing.busy()) {
+					countSoon();
+					return;
+				}
+				uncounted = false;
+				info.pending = true;
+				afterPending(true);
+			}, 900);
 		};
 
 		/**
@@ -523,19 +654,21 @@
 			if (!o.terms || !window.FundusRuleLines.of(r).length) {
 				return () => '';
 			}
-			const key = JSON.stringify([window.FundusRuleLines.of(r), r.types]);
+			const each = window.FundusRuleLines.of(r);
+			const key = JSON.stringify([each, r.types]);
+			const before = termsOf[n.id] && termsOf[n.id].by || {};   // a line that was there keeps its number until the new ones are here
 			let had = termsOf[n.id] && termsOf[n.id].key === key ? termsOf[n.id] : null;
-			if (!waiting && !had) {
-				const mine = had = termsOf[n.id] = { key };
+			if (!door.waiting && !had) {
+				const mine = had = termsOf[n.id] = { key, by: before };
 				const done = (what) => {
 					Object.assign(mine, what);
 					if (termsOf[n.id] === mine) {
 						redraw();
 					}
 				};
-				o.terms(n).then((list) => done({ list: list || [] })).catch(() => done({ failed: true }));
+				o.terms(n).then((list) => done({ list: list || [], by: Object.fromEntries((list || []).map((x, i) => [JSON.stringify(each[i]), x])) })).catch(() => done({ failed: true }));
 			}
-			return (i) => (had && had.failed ? false : !had || !had.list ? null : had.list[i] === undefined ? '' : had.list[i]);
+			return (i) => (had && had.failed ? false : !had || !had.list ? (before[JSON.stringify(each[i])] === undefined ? null : before[JSON.stringify(each[i])]) : had.list[i] === undefined ? '' : had.list[i]);
 		}
 
 		function rulesOf(n) {
@@ -544,13 +677,7 @@
 			n.rules = r;
 			const save = (patch) => {
 				Object.assign(r, patch);
-				// automatic tabs are made by the server; everything else shows at once
-				const quiet = !('auto' in patch);
-				const p = change({ op: 'set', id: n.id, rules: Object.assign({}, r) }, undefined, quiet);
-				if (quiet) {
-					redraw();
-				}
-				return p;
+				return change({ op: 'set', id: n.id, rules: Object.assign({}, r) }, undefined, true);   // (tabs that make themselves come with the count)
 			};
 			const box = el('div', 'fundus-dr-row fundus-bd-rules fundus-bd-rules2');
 			// the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, the entries as
@@ -655,45 +782,54 @@
 			const abox = el('div', 'fundus-bd-order');
 			const pathBox = el('div');
 			const seen = el('div', 'fundus-bd-sorted');
-			/** A level says something else from now on: other tabs. */
-			const otherNames = async (ask) => {
-				try {
-					info.levels = (await ask()).levels;
-					window.FundusNames.forget();
-					Object.keys(termsOf).forEach((id) => delete termsOf[id]);   // the lines' numbers go by these names, too
-					redraw();
-					if (o.reload) {
-						setInfo(await o.reload());
-						redraw();
-						afterPending();
-					}
-				} catch (e) {
-					msg.textContent = e.message;
-				}
+			/** A level says something else from now on: here and now, the server is told, other tabs come with the count. */
+			const level = (l, now, send) => {
+				edits++;
+				treeBox.classList.add('fundus-bd-counting');
+				return door.change({
+					now: () => {
+						const x = info.levels.find((y) => y.id === l.k);
+						info.levels = info.levels.map((y) => (y === x ? now(Object.assign({}, x)) : y));
+						termsOf[n.id] = undefined;
+						soon();
+					},
+					send,
+					got: (a) => {
+						if (door.waiting < 2) {
+							info.levels = a.levels;
+							if (o.levels) {
+								o.levels(a.levels);
+							}
+						}
+						window.FundusNames.forget();
+						Object.keys(termsOf).forEach((id) => delete termsOf[id]);   // the lines' numbers go by these names, too
+						uncounted = !!o.reload;
+					},
+				});
 			};
+			const without = (list, away) => (list || []).filter((x) => !away.includes(x));
 			window.FundusOrder.path(pathBox, {
 				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => Object.assign({}, info.levels.find((x) => x.id === k), { k })), all: info.levels || [],
 				keep: orderOf[n.id] = orderOf[n.id] || {},
 				own: o.levelAdd ? async (name, kind, list, label) => {
 					const a = await o.levelAdd(name, kind, list, label);
 					info.levels = a.levels;
+					if (o.levels) {
+						o.levels(a.levels);
+					}
 					return { k: a.id, name: a.levels.find((x) => x.id === a.id).name };
 				} : null,
 				known: o.known,
-				kind: o.levelKind ? (l, kind) => otherNames(() => o.levelKind(l.k, kind)) : null,
-				also: o.levelAlso ? (l, name, add, away) => otherNames(() => o.levelAlso(l.k, name, add, away)) : null,
-				names: o.levelNames ? (l, add, away) => otherNames(() => o.levelNames(l.k, add, away)) : null,
+				kind: o.levelKind ? (l, kind) => level(l, (x) => Object.assign(x, { kind }), () => o.levelKind(l.k, kind)) : null,
+				also: o.levelAlso ? (l, name, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, add), also: Object.assign({}, x.also, { [name]: without((x.also || {})[name], away).concat(add) }) }),
+					() => o.levelAlso(l.k, name, add, away)) : null,
+				names: o.levelNames ? (l, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, away).concat(add.filter((y) => !(x.names || []).includes(y))) }), () => o.levelNames(l.k, add, away)) : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
 					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });
 					const name = a.ok ? String(a.value || '').trim() : '';
 					if (name && name !== l.name) {
-						try {
-							info.levels = (await o.levelName(l.k, name)).levels;
-							redraw();
-						} catch (e) {
-							msg.textContent = e.message;
-						}
+						level(l, (x) => Object.assign(x, { name }), () => o.levelName(l.k, name));
 					}
 				} : null,
 			});
@@ -706,7 +842,7 @@
 					if (had.res) {
 						window.FundusOrder.tree(seen, had.res, { tr: t, max: 8 });
 					}
-				} else if (!waiting) {   // asked once for the same order, as with the counts of the rules below
+				} else if (!door.waiting) {   // asked once for the same order, as with the counts of the rules below
 					const mine = sortedOf[n.id] = { key: key2, res: had ? had.res : null };
 					o.sorted(n).then((x) => {
 						mine.res = x;
@@ -1028,7 +1164,6 @@
 			name.addEventListener('change', () => {
 				const v = name.value.trim();
 				if (v && v !== n.name) {
-					n.name = v;
 					change({ op: 'set', id: n.id, name: v }, undefined, true);
 				} else {
 					name.value = n.name;
@@ -1306,18 +1441,22 @@
 		 * "Counting …" with a spinner below it.
 		 */
 		let pendingRun = 0;
-		const afterPending = () => {
+		/** quietly: after a change; nothing is said, the numbers are pale until the new ones are here. */
+		const afterPending = (quietly) => {
 			if (!info.pending || !o.reload) {
 				return;
 			}
 			const mine = ++pendingRun;
 			// a line of its own below the message: what the change said stays
 			let pl = treeBox.parentElement && treeBox.parentElement.querySelector(':scope > .fundus-bd-pending');
-			if (!pl) {
+			if (!pl && !quietly) {
 				pl = el('p', 'fundus-admin-msg fundus-busy fundus-bd-pending');
 				treeBox.before(pl);
 			}
 			const say = (i) => {
+				if (!pl) {
+					return;
+				}
 				pl.textContent = '';
 				pl.classList.add('fundus-busy');
 				const b = i && i.building;
@@ -1331,8 +1470,11 @@
 				if (mine !== pendingRun) {
 					return;
 				}
-				if (at !== edits || waiting) {
-					setTimeout(() => ask(edits), waiting ? 500 : 0);   // changed meanwhile: this answer is older than the tree
+				if (at !== edits || door.waiting) {
+					if (uncounted) {
+						return;   // changed meanwhile: asked again once it is quiet (countSoon())
+					}
+					setTimeout(() => ask(edits), door.waiting ? 500 : 0);
 					return;
 				}
 				if (i && i.pending) {
@@ -1340,13 +1482,19 @@
 					setTimeout(() => ask(edits), 3000);
 					return;
 				}
-				pl.remove();
+				if (pl) {
+					pl.remove();
+				}
+				treeBox.classList.remove('fundus-bd-counting');
 				setInfo(i);
 				redraw();
 			}).catch((e) => {
-				if (mine === pendingRun) {
+				if (mine === pendingRun && pl) {
 					pl.classList.remove('fundus-busy');
 					pl.textContent = e.message;
+				} else if (mine === pendingRun) {
+					treeBox.classList.remove('fundus-bd-counting');
+					msg.textContent = e.message;
 				}
 			});
 			ask(edits);
@@ -1369,7 +1517,9 @@
 				veil(!!on, t('Loading …'));
 			},
 			change: (what, done) => change(what, done).then((ok) => {
-				afterPending();
+				if (!uncounted) {
+					afterPending();
+				}
 				return ok;
 			}),
 			focusNew(id) {

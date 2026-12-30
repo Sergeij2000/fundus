@@ -200,7 +200,7 @@ Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stu
 Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. Innerhalb einer Zeile muss **alles** zutreffen.
 
 1. **+ Regel …** oder **+ oder …** beginnt eine neue Zeile. Wähle zuerst, wonach es geht: **Empfänger**, **Absender**, **Arzt**, eine eigene Stufe mit Namen, **Wort im Text** oder **Ordner**.
-2. Bei Namen erscheint sofort die Liste der bekannten, die häufigsten oben. Tippe einen an, oder tippe ein paar Buchstaben, um die Liste zu verkürzen. Die Reihenfolge von Vor- und Nachname ist egal.
+2. Bei Namen erscheint sofort die Liste der bekannten, die häufigsten oben. Tippe einen an, oder tippe ein paar Buchstaben, um die Liste zu verkürzen. **Enter** übernimmt genau das, was du getippt hast. Die Reihenfolge von Vor- und Nachname ist egal.
 3. **+ und …** in einer Zeile fügt eine weitere Bedingung hinzu.
 4. Das × nimmt einen Eintrag weg, beim letzten verschwindet die Zeile. Rechts steht, wie viele Dokumente die Zeile findet.
 

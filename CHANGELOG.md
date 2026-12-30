@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.41 — 2026-12-30
+**Changed**
+- **Changes to the rules, levels, binders and tabs no longer wait for the server.** Each shows at once and the next one can be made right away; nothing is greyed. Fundus saves in the background, one after the other, and counts the documents only once, when nobody has changed anything for a moment. Until then the old numbers are shown pale. The same in the proposals.
+- When a change is refused or the connection is gone, that is said, and the page shows again what is kept. What still waits is sent off when the page is left.
+
+**Fixed**
+- **Enter takes exactly the name that was typed.** Before, a longer name that begins alike was put in its place. Another name is only taken by a tap or with the arrow keys.
+- A name typed that is entered already, in either order, is said to be.
+- A name chosen with the arrow keys was forgotten by Enter.
+
 ## 1.3.6.40 — 2026-12-30
 **New**
 - **Aliases: one person under two names gets one tab.** At a level with names each name has a button "+ Alias …". The name is what the tab is called; documents with one of its aliases lie there, too. This holds in all filing binders, in the rules and when filing. Names that only have more given names are offered first.
