@@ -412,7 +412,7 @@ Alles andere machst du auf jedem Gerät gleich: erst auswählen, dann unten in d
 - **Viele auf einmal:** mit dem Finger oder der Maus über die Kreise fahren. Der Kreis oben links wählt die ganze Liste, bis zu 2.000 Einträge. Ein Strich darin heißt, dass erst einige ausgewählt sind. Sind alle ausgewählt, wählt er sie wieder ab, und du kannst von vorn beginnen.
 - **Nur was du siehst:** Ausgewählt ist immer nur, was in der aktuellen Liste steht. Verschwindet eine Karte daraus, weil du sie abgelegt hast oder etwas anderes suchst, ist sie nicht mehr ausgewählt.
 - **Mit der Tastatur am Computer:** ⌘ oder Strg gedrückt halten und klicken wählt einzelne Karten, mit der Umschalttaste alles bis zur angeklickten.
-- **Beenden:** nur mit **Fertig** ganz links in der Leiste. Bis dahin bleiben die Kreise stehen, auch wenn keine Karte ausgewählt ist.
+- **Beenden:** mit **Fertig** ganz links in der Leiste, am Computer auch mit Esc. Bis dahin bleiben die Kreise stehen, auch wenn keine Karte ausgewählt ist.
 
 ### Noch mehr Handgriffe
 
@@ -900,7 +900,7 @@ Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Brows
 |---|---|
 | ↑ ↓ | in der Liste von Eintrag zu Eintrag, im Dokument scrollen. Es gilt, wo der Mauszeiger steht |
 | Enter | den markierten Eintrag öffnen |
-| Esc | zurück zur Liste; eine ausgeblendete Liste kommt wieder |
+| Esc | schließt, was zuoberst liegt: Auswahlmenü, Dialog, Dokument, zuletzt die Auswahl mehrerer Karten; eine ausgeblendete Liste kommt wieder |
 | ← → | voriger und nächster Eintrag der Liste; im Musik-Player voriger und nächster Titel |
 | Leertaste | Musik oder Video starten und anhalten, im Dokument eine Seite weiter |
 | ⌘F oder Strg+F | in der Liste ins Suchfeld, im Dokument darin suchen |

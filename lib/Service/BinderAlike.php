@@ -492,7 +492,7 @@ trait BinderAlike {
 		foreach ($this->placesOf($uid, array_merge([$id], $in)) as $f => $list) {
 			foreach ($list as $pl) {
 				$at = $this->realOf($uid, $pl['id']);
-				if ($at !== $node && isset($now[$at]) && !in_array($at, $own, true)) {
+				if ($at !== $node && isset($now[$at]) && !in_array($at, $own, true) && !(isset($this->twinOf[$at][$f]) && $now[$at]['parent'] === $node)) {   // (BinderTwins, rule 4)
 					$this->clearMarks($uid, [$at], [$f]);
 					$this->mark($uid, $f, $at, -1);
 				}

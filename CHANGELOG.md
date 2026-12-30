@@ -3,6 +3,14 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.34 — 2026-12-30
+**Fixed**
+- A clip could show the same place twice: a tab of your own and one that Fundus makes by itself ("Sorted by") had the same name and both held it. They are one tab now, for all filing binders. Taken out by hand, a document does not come back into it.
+- Esc closes the choice of places on a card and the small questions at a card.
+
+**Changed**
+- Esc also ends the selection of several cards – last of all, when nothing else lies on top.
+
 ## 1.3.6.33 — 2026-12-30
 **Fixed**
 - Long PDFs whose pages are read from their pictures: when the time was over, only the first pages were kept and nobody was told. They are now read in several turns until all pages are done, also after a restart of the service.

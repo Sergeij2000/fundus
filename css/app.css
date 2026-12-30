@@ -3046,10 +3046,6 @@ body.fa-split.fa-split-max .fa-split-bar { touch-action: none; }
 .fx-abl-count { flex: none; color: var(--fa-muted, #777); font-size: 14px; }
 .fx-abl-sec { margin: 4px 2px 8px; color: var(--fa-muted, #777); font-size: 13px; }
 .fx-abl-note { margin: 8px 2px; color: var(--fa-muted, #777); }
-.fx-abl-pick { position: fixed; z-index: 10001; display: flex; flex-direction: column; min-width: 200px; max-width: min(90vw, 420px); padding: 6px; border-radius: 12px;
-	background: var(--fa-card, var(--color-main-background, #fff)); color: var(--fa-ink, var(--color-main-text, #222)); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
-.fx-abl-pick button { margin: 0; padding: 10px 12px; min-height: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.fx-abl-pick button:hover { background: rgba(var(--fa-tint), .14); }
 /* type and sender before the place label: plain text (1.2.7.12) */
 .fx-doctype-text { font-weight: 600; }
 /* a card's buttons with a mouse (1.2.7.12): bin, spam, "…" at the right edge while the pointer is over it */

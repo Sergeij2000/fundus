@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.33';
+	const VERSION = '1.3.6.34';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -4995,8 +4995,13 @@
 		$('fa-q').select();
 		return true;
 	}
-	/** Esc: what lies on top closes first – a dialog, the photo details, the find bar, the viewer,
-	 *  then the sheets. Never the selection of cards: only its "Done" ends it (1.3.5.23, rule 14 in 15-select.js). */
+	/*
+	 * ESC CLOSES WHAT LIES ON TOP, ONE AT A TIME (Jo, 1.3.6.34: "this kind of dialog should always be closed by Esc, the one of the selection of several
+	 * cards, too"): a small question or choice, a dialog, the photo details, the find bar, the viewer, the sheets, and last the selection of cards
+	 * (escRest; rule 14 in 15-select.js). Whoever adds something that opens over the page: FundusAsk, FundusPlace.menu and the dialogs of js/props
+	 * hear Esc themselves; a small box of its own goes into SMALL, with the button that means "no".
+	 */
+	const SMALL = [['.fa-hintpop', '.fa-hintpop-no'], ['.fx-swipe-pop', '.fx-swipe-no']];
 	function keyEsc(e) {
 		if (volPop && e.key === 'Escape') {
 			volClose();   // the volume first
@@ -5005,7 +5010,10 @@
 		if (e.key !== 'Escape') {
 			return false;
 		}
-		if (shown('fa-ask')) {
+		const small = SMALL.map(([box, no]) => document.querySelector(box + ' ' + no)).find(Boolean);
+		if (small) {
+			small.click();
+		} else if (shown('fa-ask')) {
 			closeSheet('fa-ask');
 		} else if (shown('fa-folders') && fold.onTake) {
 			const done = fold.onTake;   // the folder picker over the collect sheet: it first
@@ -5024,9 +5032,17 @@
 			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
+			} else {
+				pickEnd();
 			}
 		}
 		return false;   // as before: the browser may still do its own (leaving full screen …)
+	}
+	/** Esc heard in a page inside the viewer: nothing of the viewer to close – the selection. */
+	function escRest() {
+		if (!viewerEsc()) {
+			pickEnd();
+		}
 	}
 	/** Esc for the viewer, wherever the key was heard (also inside MiniMark and the 360° viewer; 1.3.3.5). */
 	function viewerEsc() {
@@ -10276,7 +10292,7 @@
 							editing: () => $('fa-viewer-edit').classList.contains('fa-editing'),
 							findOpen: () => $('fa-viewer-find').classList.contains('fa-active'),
 							close: () => {
-								viewerEsc();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
+								escRest();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
 							},
 						});
 					}
@@ -12897,7 +12913,7 @@
 	// the 360° viewer's own page asks to be closed (Esc in it, 1.2.7.76): as Esc in Fundus
 	window.addEventListener('message', (e) => {
 		if (e.origin === location.origin && e.data && e.data.type === 'insta360-close' && viewer.mode === '360') {
-			viewerEsc();
+			escRest();
 		}
 	});
 	function closeViewer() {
@@ -13489,11 +13505,11 @@
 	 * 13. All of the list: a circle like those on the cards, above them, with the number of entries (1.3.5.22, Jo, his choice A of three, in place of
 	 *     the word "All"). A dash: some are chosen, a tap takes all; filled with the tick: all are, a tap drops them all; empty: none is. Jo wants to look
 	 *     at the dash first; without it the circle would be empty for "some", too (.fa-some). Not chosen: a double tick (says "read" elsewhere), a list with ticks.
-	 * 14. ONLY "Done" ends the selection (1.3.5.23, Jo). Up to 1.3.5.22 it was over as soon as nothing was chosen any more: with the last card
+	 * 14. ONLY "Done" and Esc end the selection (1.3.5.23; Esc again since 1.3.6.34, Jo, on a computer – last of all, when nothing else lies on top: keyEsc()). Up to 1.3.5.22 it was over as soon as nothing was chosen any more: with the last card
 	 *     tapped again, all dropped by the circle above, all of them filed, deleted or not in the next list; also after Esc, "Properties"
 	 *     of one card and collecting mails. So nobody could drop all and begin anew: the circles were gone. Now they stay, with "0 selected"
 	 *     and the bar's other buttons off. Whoever adds a way to do something with the chosen cards: never call pickEnd() after it –
-	 *     its only caller is the button. To drop what is chosen: pickNone(), pickLeave().
+	 *     its only callers are the button and the key. To drop what is chosen: pickNone(), pickLeave().
 	 */
 	const PICK_MAX = 2000;
 	const UNDO_MS = 8000;
@@ -13513,7 +13529,7 @@
 		pickPaint();
 		winKeep(a);
 	}
-	/** Only for the button "Done" (rule 14). */
+	/** Only for the button "Done" and Esc (rule 14). */
 	function pickEnd() {
 		if (!pick.on) {
 			return;

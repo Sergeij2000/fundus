@@ -6903,7 +6903,6 @@
 				window.addEventListener('resize', fit);
 				return wrap;
 			},
-			/** A card's place: open that node; several: a small choice first. */
 			/**
 			 * Whether one of these places is where one stands in the filing (1.2.7.59, Jo: there a tap on the card's
 			 * gold label opened the place again instead of the document).
@@ -6912,6 +6911,7 @@
 				const h = here();
 				return !!(h && h.id !== INBOX && (places || []).some((p) => String(p.id) === String(h.id)));
 			},
+			/** A card's place: open that node; several: a small choice first (the menu of the filing: placed, closed by a tap beside it and by Esc there). */
 			go(places, anchor) {
 				if (!places || !places.length) {
 					return;
@@ -6920,34 +6920,8 @@
 					ctl.openId(places[0].id, places[0].path);
 					return;
 				}
-				const old = document.querySelector('.fx-abl-pick');
-				if (old) {
-					old.remove();
-				}
-				const menu = el('div', 'fx-abl-pick');
-				menu.setAttribute('role', 'menu');
-				places.forEach((p) => {
-					const b = el('button', '', p.path);
-					b.type = 'button';
-					b.setAttribute('role', 'menuitem');
-					b.addEventListener('click', (e) => {
-						e.stopPropagation();
-						menu.remove();
-						ctl.openId(p.id, p.path);
-					});
-					menu.appendChild(b);
-				});
-				document.body.appendChild(menu);
 				const r = anchor.getBoundingClientRect();
-				menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
-				menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
-				const away = (e) => {
-					if (!menu.contains(e.target)) {
-						menu.remove();
-						document.removeEventListener('pointerdown', away, true);
-					}
-				};
-				setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+				window.FundusPlace.menu(r.left, r.bottom + 4, places.map((p) => [p.path, () => ctl.openId(p.id, p.path)]), document.body);
 			},
 			/**
 			 * Where one stands, for "+" (1.2.7.58): null outside the filing; else { id } – the binder or tab to file into

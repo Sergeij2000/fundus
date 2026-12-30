@@ -115,7 +115,7 @@ trait BinderBranches {
 	}
 
 	private function commonKey(string $uid): string {
-		return md5(json_encode([$this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'branch4']) ?: '');
+		return md5(json_encode([$this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'branch5']) ?: '');
 	}
 
 	/** @return array<int,int> node => its top binder */
@@ -259,7 +259,7 @@ trait BinderBranches {
 				$part = array_slice($ids, $i, self::PART);
 				$this->partOf = [$part[0], $part[count($part) - 1]];
 				$u = $this->entries($uid, $part, $light);
-				$some = $this->evaluate($ask, $u, array_intersect_key($hand, $u), fn (int $done) => $tick(($i + self::PART * $done / count($ask)) / ($count + self::PART)));
+				$some = $this->evaluate($ask, $u, array_intersect_key($hand, $u), fn (int $done) => $tick(($i + self::PART * $done / count($ask)) / ($count + self::PART)), $uid);
 				$some = array_intersect_key($some, $mine);
 				foreach ($some as $id => $set) {
 					$sets[$id] += $set;

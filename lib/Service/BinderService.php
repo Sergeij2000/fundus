@@ -29,6 +29,7 @@ class BinderService {
 	use BinderJoined;     // words joined with AND, OR and brackets (1.3.6.9)
 	use BinderBack;       // emptied, deleted, taken out: back into the inbox (1.3.6.8)
 	use BinderOrder;      // how a binder is sorted inside: levels, placeholders and their values (1.3.6.14)
+	use BinderTwins;      // an own tab and one that makes itself with the same name are one (1.3.6.34)
 	use BinderWhy;        // why an entry lies where it lies, in words (1.3.6.16)
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
@@ -1260,7 +1261,7 @@ class BinderService {
 	 * @param array<int,array<int,int>> $hand file id => node id => 1 / -1
 	 * @return array<int,array<int,true>> node id => its entries
 	 */
-	private function evaluate(array $nodes, array $u, array $hand, ?callable $tick = null): array {
+	private function evaluate(array $nodes, array $u, array $hand, ?callable $tick = null, string $uid = ''): array {
 		$level = [];
 		// document types that say where a paper belongs (1.2.7.109, Jo: a recognised doctor's letter stayed in the inbox):
 		// asked for by a tab, they count as the second sign for the binders above it
@@ -1372,6 +1373,7 @@ class BinderService {
 				}
 			}
 		}
+		$auto = $this->twins($uid, $nodes, $u, $auto, $hand);
 		// a binder holds what its tabs hold
 		$out = [];
 		$fill = function (int $id) use (&$fill, &$out, $kids, $auto): array {
@@ -1457,7 +1459,7 @@ class BinderService {
 			$nodes = $this->allNodes($uid, true);   // the automatic tabs too (1.2.7.46): the card names the deepest
 		} else {
 			$u = $this->universe($uid, $ids, $paths);
-			$sets = $this->evaluate($nodes, $u, $hand);
+			$sets = $this->evaluate($nodes, $u, $hand, null, $uid);
 		}
 		$kids = [];
 		foreach ($nodes as $n) {
@@ -1478,11 +1480,17 @@ class BinderService {
 				$list[] = ['id' => $id, 'path' => implode(' › ', $n['path']), 'hand' => ($hand[$f][$id] ?? 0) === 1];
 			}
 			if ($list !== []) {
-				usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+				$list = self::byPath($list, $quick);
 				$out[$f] = $list;
 			}
 		}
 		return $out;
+	}
+
+	/** Places in the order of their ways. $card: on a card two own tabs of the very same way are told once (1.3.6.34) – nobody could tell them apart there. */
+	private static function byPath(array $list, bool $card): array {
+		usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+		return $card ? array_values(array_combine(array_map(fn ($p) => mb_strtolower($p['path'], 'UTF-8'), $list), $list)) : $list;
 	}
 
 	/*
@@ -1506,7 +1514,7 @@ class BinderService {
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, $n['rules']['auto'] ?? []), $nodes), $hand, $this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'auto17']) ?: '');
+		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, $n['rules']['auto'] ?? []), $nodes), $hand, $this->store->classStamp(), $this->filingHow(), $this->closedOf($uid), $this->privateFolders($uid), 'auto18']) ?: '');
 	}
 
 	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */
@@ -1571,7 +1579,7 @@ class BinderService {
 			}
 		}
 		foreach ($out as &$list) {
-			usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+			$list = self::byPath($list, true);
 		}
 		return $out;
 	}
@@ -1648,7 +1656,7 @@ class BinderService {
 				foreach ($at as $id) {
 					$list[] = ['id' => $id, 'path' => isset($nodes[$id]) ? implode(' › ', $nodes[$id]['path']) : ($paths[$id] ?? ''), 'hand' => ($hand[$f][$id] ?? 0) === 1];
 				}
-				usort($list, fn ($a, $b) => strnatcasecmp($a['path'], $b['path']));
+				$list = self::byPath($list, true);
 				$out[$f] = $list;
 			}
 			return $out;
@@ -1744,7 +1752,7 @@ class BinderService {
 			if ($u === []) {
 				continue;
 			}
-			$mine = $this->evaluate($nodes, $u, $hand);
+			$mine = $this->evaluate($nodes, $u, $hand, null, $uid);
 			foreach ($this->autoTabs($nodes, $mine, $u, $virt, $uid) as $id => $set) {
 				$mine[$id] = ($mine[$id] ?? []) + $set;
 			}
@@ -1926,7 +1934,7 @@ class BinderService {
 					$put = $new === [] ? [] : $this->handOf($uid, $new);
 					$u = array_filter($new === [] ? [] : $this->universe($uid, $new), fn ($d, $f) => self::filable($d) || max($put[$f] ?? [0]) > 0, ARRAY_FILTER_USE_BOTH);
 					if ($u !== [] && $nodes !== []) {
-						$fresh = $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)));
+						$fresh = $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)), null, $uid);
 						foreach ($fresh as $id => $set) {
 							$sets[$id] = ($sets[$id] ?? []) + $set;
 						}
@@ -2080,7 +2088,7 @@ class BinderService {
 				$this->partOf = $part;
 				$u = $this->universe($uid, null, [], $part);
 				$some = $nodes === [] ? [] : $this->evaluate($nodes, $u, array_intersect_key($hand, $u),
-					fn (int $done) => $tick(($i + $done / max(1, count($nodes))) / count($bounds)));
+					fn (int $done) => $tick(($i + $done / max(1, count($nodes))) / count($bounds)), $uid);
 				$in = [];
 				foreach ($some as $id => $set) {
 					$sets[$id] = ($sets[$id] ?? []) + $set;
@@ -2118,116 +2126,41 @@ class BinderService {
 	private function autoTabs(array $nodes, array $sets, array $u, array &$virt, string $uid): array {
 		$out = [];
 		foreach ($nodes as $id => $n) {
-			$levels = $n['rules']['auto'] ?? [];
-			// years marked on the papers (1.3.6.7, rule 11 in BinderAlike): tabs by them, also where no tabs were asked for
-			$said = array_filter($n['rules']['like'] ?? [], fn ($p) => Alike::yearMark($p['m']) !== null) !== [];
-			if (($levels === [] && !$said) || $n['depth'] >= self::ORDER_DEPTH) {
-				continue;
+			$o = $this->orderOf($uid, $nodes, $n, $sets[$id] ?? [], $u);
+			if ($o !== null) {
+				$this->autoSplit($uid, $o, $n, 0, $o['set'], $u, $out, $virt, [$nodes, $sets]);
 			}
-			$mine = array_intersect_key($sets[$id] ?? [], $u);
-			$years = $said ? $this->saidYears($n, array_intersect_key($u, $mine)) : [];
-			if ($levels === []) {
-				$levels = ['year'];
-				$mine = array_intersect_key($mine, array_filter($years));   // only papers of that lesson, and only with a year on them
-			}
-			foreach ($years === [] ? [] : $this->ownYears($nodes, $id) as $y => $_) {
-				$mine = array_diff_key($mine, array_filter($years, fn ($x) => $x === $y));   // they lie in the reader's own tab
-			}
-			// a tab below names a closed folder: what it holds is counted here, but gets no year or folder tab beside it
-			$ways = null;
-			foreach ($mine as $f => $_) {
-				if (isset($u[$f]['closed']) && !self::names($ways ??= self::namedOnTheWay($nodes, $id), $u[$f])) {
-					unset($mine[$f]);
-				}
-			}
-			if ($mine === []) {
-				continue;
-			}
-			// "folder below": below the folder in its rules or the nearest one above it; none: the folder a document lies in
-			$folders = [];
-			for ($m = $n, $g = 0; $m !== null && $folders === [] && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
-				$folders = array_map(fn ($f) => mb_strtolower(rtrim($f, '/'), 'UTF-8'), $m['rules']['folders'] ?? []);
-			}
-			$vals = $this->slotValues($uid, $levels, array_keys($mine), $u);
-			$levels = array_values(array_filter($levels, fn ($k) => in_array($k, Slots::PLAIN, true) || isset($vals[$k])));   // an own placeholder that is gone
-			$this->autoSplit($id, $n['path'], $n['depth'], $levels, 0, $mine, $u, $folders, $out, $virt, $years, $vals, $uid);
 		}
+		$this->twinVals = [];
 		return $out;
 	}
 
-	private function autoSplit(int $parent, array $path, int $depth, array $levels, int $li, array $set, array $u, array $folders, array &$out, array &$virt, array $years, array $vals, string $uid): void {
-		if ($li >= count($levels) || $depth >= self::ORDER_DEPTH) {
+	/** The tabs of one level below $at (a node or a tab made here), and those below them. $own: below a node the nodes and what they hold (BinderTwins). */
+	private function autoSplit(string $uid, array $o, array $at, int $li, array $set, array $u, array &$out, array &$virt, array $own = []): void {
+		if ($li >= count($o['levels']) || $at['depth'] >= self::ORDER_DEPTH) {
 			return;
 		}
-		$kind = $levels[$li];
-		$dates = $kind === 'year' || $kind === 'month' ? $this->docDates($u, array_keys($set)) : [];
-		foreach ($dates === [] && $years === [] ? [] : array_intersect_key($years, $set) as $f => $y) {
-			if (in_array($kind, ['year', 'month'], true)) {
-				$dates[$f] = self::inYear($dates[$f] ?? '', $y, $kind);
+		$kind = $o['levels'][$li];
+		$parent = $at['id'];
+		$tabs = $own === [] ? [] : self::ownTabs($own[0], $parent);
+		foreach ($this->groupsOf($uid, $o, $li, $set, $u) as $k => $g) {
+			$c = $g['sort'] === 1 ? null : $tabs[self::twinKey($g['name'])] ?? null;
+			if ($c !== null) {   // the reader's own tab of that name (BinderTwins, rules 1 and 2)
+				$there = array_intersect_key($g['set'], $own[1][$c] ?? []);
+				if ($there !== [] && ($own[0][$c]['rules']['auto'] ?? []) === []) {
+					$this->autoSplit($uid, $o, $own[0][$c], $li + 1, $there, $u, $out, $virt, $own);
+				}
+				continue;
 			}
-		}
-		$groups = [];
-		foreach ($set as $f => $_) {
-			$d = $u[$f];
-			$k = null;
-			if ($kind === 'year' || $kind === 'month') {
-				$ym = $dates[$f] ?? '';
-				if ($ym === '') {
-					continue;
-				}
-				if ($kind === 'year') {
-					[$k, $name, $sort] = [substr($ym, 0, 4), substr($ym, 0, 4), -(int)substr($ym, 0, 4)];
-				} elseif ($li > 0 && $levels[$li - 1] === 'year') {
-					$mm = (int)substr($ym, 5, 2);
-					// the month's name alone (1.2.7.47, Jo: "06 Juni" looked bad) – sorted by its number all the same
-					[$k, $name, $sort] = [sprintf('%02d', $mm), $this->monthName($mm), -$mm];
-				} else {
-					[$k, $name, $sort] = [$ym, $this->monthName((int)substr($ym, 5, 2)) . ' ' . substr($ym, 0, 4), -(int)str_replace('-', '', $ym)];
-				}
-			} elseif ($kind === 'folder') {
-				$p = (string)$d['path'];
-				$low = mb_strtolower($p, 'UTF-8');
-				$seg = null;
-				// the how-manieth folder level (1.2.7.50: "per folder below" again below it goes one level deeper)
-				$nth = count(array_filter(array_slice($levels, 0, $li), fn ($x) => $x === 'folder'));
-				foreach ($folders as $fo) {
-					if (str_starts_with($low, $fo . '/')) {
-						$parts = explode('/', mb_substr($p, mb_strlen($fo, 'UTF-8') + 1, null, 'UTF-8'));
-						array_pop($parts);   // the file's own name
-						$seg = $parts[$nth] ?? null;   // none: it lies higher up – it stays in the tab above
-						break;
-					}
-				}
-				if ($folders === []) {
-					// without a folder in the rules: the folder a document lies in – nothing deeper below it
-					$dir = dirname($p);
-					$seg = $nth > 0 || $dir === '/' || $dir === '.' ? null : basename($dir);
-				}
-				if ($seg === null || trim($seg) === '') {
-					continue;
-				}
-				[$k, $name, $sort] = [mb_strtolower($seg, 'UTF-8'), $seg, 0];
-			} else {
-				$v = $vals[$kind][$f] ?? null;
-				if ($v === null && $kind === 'sender') {
-					continue;   // as with senders of one or two papers: in the tab above
-				}
-				// last of all, in sight (BinderOrder, rule 4); the key is no word a paper could have
-				[$k, $name, $sort] = $v === null ? ['-', str_replace('{name}', $this->levelName($uid, $kind), $this->l->t('without {name}')), 1] : [$v[0], $v[1], 0];
-			}
-			$groups[$k] ??= ['name' => $name, 'sort' => $sort, 'set' => []];
-			$groups[$k]['set'][$f] = true;
-		}
-		foreach ($groups as $k => $g) {
 			if ($kind === 'sender' && $this->wordPack === null && count($g['set']) < 3 && !isset($virt[self::autoId($parent, $kind, (string)$k)])) {
 				continue;   // a sender with one or two papers gets no tab of its own (in parts: seen at the end, wholeInParts())
 			}
 			$vid = self::autoId($parent, $kind, (string)$k);
-			$virt[$vid] ??= ['id' => $vid, 'parent' => $parent, 'name' => $g['name'], 'depth' => $depth + 1, 'path' => array_merge($path, [$g['name']]),
+			$virt[$vid] ??= ['id' => $vid, 'parent' => $parent, 'name' => $g['name'], 'depth' => $at['depth'] + 1, 'path' => array_merge($at['path'], [$g['name']]),
 				'sort' => $g['sort'], 'auto' => $kind, 'rules' => self::cleanRules([]), 'key' => (string)$k, 'none' => $k === '-' && $g['sort'] === 1]
-				+ ($li === 0 ? ['base' => $path] : []);   // base: the way of the binder's own part, for settle()
+				+ ($parent > 0 ? ['base' => $at['path']] : []);   // base: the way of the binder's own part, for settle()
 			$out[$vid] = ($out[$vid] ?? []) + $g['set'];
-			$this->autoSplit($vid, $virt[$vid]['path'], $depth + 1, $levels, $li + 1, $g['set'], $u, $folders, $out, $virt, $years, $vals, $uid);
+			$this->autoSplit($uid, $o, $virt[$vid], $li + 1, $g['set'], $u, $out, $virt);
 		}
 	}
 
@@ -3615,10 +3548,11 @@ class BinderService {
 		}
 		if ($move && $ids !== []) {
 			$u = $this->universe($uid, $ids, $paths);
-			$sets = $this->evaluate($nodes, $u, []);   // by the rules alone
+			$sets = $this->evaluate($nodes, $u, [], null, $uid);   // by the rules alone
+			$twin = $this->twinOf;
 			foreach ($this->placesOf($uid, $ids, $paths) as $f => $list) {
 				foreach ($list as $pl) {
-					if (isset($way[$pl['id']]) || in_array($node, $this->subtree($nodes, $pl['id']), true)) {
+					if (isset($way[$pl['id']]) || in_array($node, $this->subtree($nodes, $pl['id']), true) || (isset($twin[$pl['id']][$f]) && $nodes[$pl['id']]['parent'] === $node)) {   // (BinderTwins, rule 4)
 						continue;
 					}
 					// out of the place and the binders above it that are not on the way to the new one
@@ -3829,7 +3763,7 @@ class BinderService {
 	private function takeOut(string $uid, int $id, int $binder, string $path): void {
 		$nodes = $this->nodes($uid);
 		$sub = $this->subtree($nodes, $binder);
-		$sets = $this->evaluate($nodes, $this->facts($uid, [$id], [$id => $path]), []);
+		$sets = $this->evaluate($nodes, $this->facts($uid, [$id], [$id => $path]), [], null, $uid);
 		$auto = isset($sets[$binder][$id]);
 		OneCommit::run($this->db, function () use ($uid, $id, $binder, $sub, $auto): void {
 			foreach ($sub as $n) {

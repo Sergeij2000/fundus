@@ -67,6 +67,9 @@ trait BinderWhy {
 		}
 		$out = array_merge($out, $lines);
 		$up = $nodes[$n['parent']] ?? null;
+		if ($up !== null && isset($this->twinOf[$node][$f])) {   // by the order of the binder above (BinderTwins)
+			$out[] = $up['name'] . ': ' . $this->l->t('Sorted by') . ' ' . $this->levelName($uid, (string)($up['rules']['auto'][0] ?? 'year'));
+		}
 		if ($up !== null && isset($this->ownYears($nodes, $up['id'])[(int)$n['name']]) && ($this->saidYears($up, $u)[$f] ?? 0) === (int)$n['name']) {
 			$out[] = str_replace('{year}', $n['name'], $this->l->t('The year {year} stands on it.'));
 		}

@@ -144,7 +144,7 @@
 							editing: () => $('fa-viewer-edit').classList.contains('fa-editing'),
 							findOpen: () => $('fa-viewer-find').classList.contains('fa-active'),
 							close: () => {
-								viewerEsc();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
+								escRest();   // as Esc outside it (1.3.3.5: in two columns it emptied the right side)
 							},
 						});
 					}

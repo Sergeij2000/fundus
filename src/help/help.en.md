@@ -363,7 +363,7 @@ Everything else works the same way on every device: select first, then tap in th
 - **Many at once:** draw your finger or the mouse over the circles. The circle at the upper left selects the whole list, up to 2,000 entries. A dash in it means that only some are selected so far. With all of them selected it clears them again, and you can start over.
 - **Only what is in the list:** a card that leaves the current list, because you filed it or searched for something else, is no longer selected.
 - **With the keyboard on a computer:** hold ⌘ or Ctrl and click to select single cards, hold Shift to select everything up to the card you click.
-- **To end it:** only with **Done** at the left end of the bar. Until then the circles stay, even with no card selected.
+- **To end it:** with **Done** at the left end of the bar, on a computer also with Esc. Until then the circles stay, even with no card selected.
 
 ### More ways to do things
 
@@ -805,7 +805,7 @@ The Fundus page in Nextcloud shows the same app as on your phone or in the brows
 |---|---|
 | ↑ ↓ | from entry to entry in the list, scroll in the document. It depends on where the mouse pointer is |
 | Enter | open the marked entry |
-| Esc | back to the list; a hidden list comes back |
+| Esc | closes what lies on top: a menu, a dialog, the document, last the selection of several cards; a hidden list comes back |
 | ← → | previous and next entry of the list; in the music player previous and next title |
 | Space | play and pause music or video, in a document one page on |
 | ⌘F or Ctrl+F | in the list: to the search field, in a document: search in it |

@@ -38,11 +38,11 @@
 	 * 13. All of the list: a circle like those on the cards, above them, with the number of entries (1.3.5.22, Jo, his choice A of three, in place of
 	 *     the word "All"). A dash: some are chosen, a tap takes all; filled with the tick: all are, a tap drops them all; empty: none is. Jo wants to look
 	 *     at the dash first; without it the circle would be empty for "some", too (.fa-some). Not chosen: a double tick (says "read" elsewhere), a list with ticks.
-	 * 14. ONLY "Done" ends the selection (1.3.5.23, Jo). Up to 1.3.5.22 it was over as soon as nothing was chosen any more: with the last card
+	 * 14. ONLY "Done" and Esc end the selection (1.3.5.23; Esc again since 1.3.6.34, Jo, on a computer – last of all, when nothing else lies on top: keyEsc()). Up to 1.3.5.22 it was over as soon as nothing was chosen any more: with the last card
 	 *     tapped again, all dropped by the circle above, all of them filed, deleted or not in the next list; also after Esc, "Properties"
 	 *     of one card and collecting mails. So nobody could drop all and begin anew: the circles were gone. Now they stay, with "0 selected"
 	 *     and the bar's other buttons off. Whoever adds a way to do something with the chosen cards: never call pickEnd() after it –
-	 *     its only caller is the button. To drop what is chosen: pickNone(), pickLeave().
+	 *     its only callers are the button and the key. To drop what is chosen: pickNone(), pickLeave().
 	 */
 	const PICK_MAX = 2000;
 	const UNDO_MS = 8000;
@@ -62,7 +62,7 @@
 		pickPaint();
 		winKeep(a);
 	}
-	/** Only for the button "Done" (rule 14). */
+	/** Only for the button "Done" and Esc (rule 14). */
 	function pickEnd() {
 		if (!pick.on) {
 			return;

@@ -226,8 +226,13 @@
 		$('fa-q').select();
 		return true;
 	}
-	/** Esc: what lies on top closes first – a dialog, the photo details, the find bar, the viewer,
-	 *  then the sheets. Never the selection of cards: only its "Done" ends it (1.3.5.23, rule 14 in 15-select.js). */
+	/*
+	 * ESC CLOSES WHAT LIES ON TOP, ONE AT A TIME (Jo, 1.3.6.34: "this kind of dialog should always be closed by Esc, the one of the selection of several
+	 * cards, too"): a small question or choice, a dialog, the photo details, the find bar, the viewer, the sheets, and last the selection of cards
+	 * (escRest; rule 14 in 15-select.js). Whoever adds something that opens over the page: FundusAsk, FundusPlace.menu and the dialogs of js/props
+	 * hear Esc themselves; a small box of its own goes into SMALL, with the button that means "no".
+	 */
+	const SMALL = [['.fa-hintpop', '.fa-hintpop-no'], ['.fx-swipe-pop', '.fx-swipe-no']];
 	function keyEsc(e) {
 		if (volPop && e.key === 'Escape') {
 			volClose();   // the volume first
@@ -236,7 +241,10 @@
 		if (e.key !== 'Escape') {
 			return false;
 		}
-		if (shown('fa-ask')) {
+		const small = SMALL.map(([box, no]) => document.querySelector(box + ' ' + no)).find(Boolean);
+		if (small) {
+			small.click();
+		} else if (shown('fa-ask')) {
 			closeSheet('fa-ask');
 		} else if (shown('fa-folders') && fold.onTake) {
 			const done = fold.onTake;   // the folder picker over the collect sheet: it first
@@ -255,9 +263,17 @@
 			const id = ['fa-lic', 'fa-folders', 'fa-filter', 'fa-acct', 'fa-bm', 'fa-share'].find(shown);   // the top one first
 			if (id) {
 				closeSheet(id);
+			} else {
+				pickEnd();
 			}
 		}
 		return false;   // as before: the browser may still do its own (leaving full screen …)
+	}
+	/** Esc heard in a page inside the viewer: nothing of the viewer to close – the selection. */
+	function escRest() {
+		if (!viewerEsc()) {
+			pickEnd();
+		}
 	}
 	/** Esc for the viewer, wherever the key was heard (also inside MiniMark and the 360° viewer; 1.3.3.5). */
 	function viewerEsc() {
