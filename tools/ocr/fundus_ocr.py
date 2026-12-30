@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
-SERVICE = '15'
+SERVICE = '16'
 BIND = os.environ.get('FUNDUS_OCR_BIND', '127.0.0.1')
 PORT = int(os.environ.get('FUNDUS_OCR_PORT', '8783'))
 KEYFILE = os.environ.get('FUNDUS_OCR_KEYFILE', '/etc/fundus-ocr/key')
@@ -103,6 +103,25 @@ def clean_tmp():
                 shutil.rmtree(os.path.join(tmp, name), ignore_errors=True)
     except OSError:
         pass
+
+
+GS_DIR = 'fundus-gs-'
+
+
+def gs_place(src):
+    """A folder for Ghostscript with a copy of the PDF in it. On some servers it may read and write in the temp folder ONLY (AppArmor;
+    1.2.2.3): every file for it and from it lies here, never beside the job (1.3.6.27: service 15 forgot that, and read=1 always took
+    the slow way). clean_gs() removes it. @return (folder, the copy)"""
+    t = tempfile.mkdtemp(prefix=GS_DIR)
+    shutil.copyfile(src, os.path.join(t, 'in.pdf'))
+    return t, os.path.join(t, 'in.pdf')
+
+
+def clean_gs():
+    tmp = tempfile.gettempdir()
+    for name in os.listdir(tmp):
+        if name.startswith(GS_DIR):
+            shutil.rmtree(os.path.join(tmp, name), ignore_errors=True)
 
 
 def run(cmd, timeout=30):
@@ -168,10 +187,11 @@ def gs_rewrite(cmd, src, dst, d):
     gs = shutil.which('gs')
     if not gs:
         return
-    again = os.path.join(d, 'fixed_gs.pdf')
     try:
+        t, inside = gs_place(src)
+        again = os.path.join(t, 'fixed_gs.pdf')
         r = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfwrite', '-dPDFSETTINGS=/prepress',
-                 '-dPassThroughJPEGImages=false', '-dPassThroughJPXImages=false', '-o', again, src], timeout=TIMEOUT)
+                 '-dPassThroughJPEGImages=false', '-dPassThroughJPXImages=false', '-o', again, inside], timeout=TIMEOUT)
         if r.returncode == 0 and os.path.isfile(again) and os.path.getsize(again) > 0:
             yield cmd[:-2] + [again, dst], 'rewritten by Ghostscript'
     except Exception:  # noqa: BLE001 - no rewrite then
@@ -263,9 +283,11 @@ def read_pages(cmd, src, side, d):
     """read=1: the text of all pages from their pictures. What is recognised when the time is over is kept.
     @return (a result as of run(), the angle a page lying sideways was turned by)"""
     gs = shutil.which('gs')
-    flat, part, out = (os.path.join(d, x) for x in ('flat.pdf', 'part.txt', 'part.pdf'))
+    part, out = (os.path.join(d, x) for x in ('part.txt', 'part.pdf'))
     if not gs:
         return None, None
+    t, inside = gs_place(src)
+    flat = os.path.join(t, 'flat.pdf')
     dpi, total, turned, texts = read_dpi(src), page_count(src), None, []
     end = time.time() + TIMEOUT
     res = None
@@ -275,7 +297,7 @@ def read_pages(cmd, src, side, d):
             break
         try:
             res = run([gs, '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=pdfimage8', '-r%d' % dpi, '-dFirstPage=%d' % first]
-                      + (['-dLastPage=%d' % (first + READ_PAGES - 1)] if total else []) + ['-o', flat, src], timeout=max(60, left))
+                      + (['-dLastPage=%d' % (first + READ_PAGES - 1)] if total else []) + ['-o', flat, inside], timeout=max(60, left))
             if res.returncode == 0 and os.path.isfile(flat) and os.path.getsize(flat) > 0:
                 c = list(cmd[:-2])
                 c[c.index('--sidecar') + 1] = part
@@ -298,6 +320,7 @@ def read_pages(cmd, src, side, d):
             break
         if res.returncode != 0:
             if not texts:
+                log('pages could not be drawn or read the quick way (%s): %s' % (res.returncode, ' '.join((res.stderr or res.stdout or '').split())[:300]))
                 return res, None   # the first pages already: the ways of before may still help
             res.returncode = 0
             break
@@ -649,8 +672,9 @@ def worker():
                 st.update(state='failed', error='failed', detail=str(e)[:400])
             st['t_done'] = time.time()
             clean_tmp()   # whatever the programs left, also after a timeout
+            clean_gs()
             with lock:
-                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'fixed_gs.pdf'), os.path.join(d, 'flat.pdf'), os.path.join(d, 'part.pdf'), os.path.join(d, 'part.txt'))
+                for f in ((src, os.path.join(d, 'fixed.pdf'), os.path.join(d, 'part.pdf'), os.path.join(d, 'part.txt'))
                           + tuple(os.path.join(d, 'turned_%d.%s' % (a, x)) for a in (90, 180, 270) for x in ('in.pdf', 'out.pdf', 'txt'))):
                     try:
                         os.remove(f)
@@ -683,6 +707,7 @@ def recover():
     except OSError:
         pass
     clean_tmp()   # ocrmypdf's own temp folders of a run that was killed
+    clean_gs()
     with lock:
         for name in os.listdir(WORK):
             if name.startswith('still-'):

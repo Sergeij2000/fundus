@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.27 — 2026-12-30
+**Fixed**
+- Reading damaged PDFs from their pages took the slow way with one core on servers where Ghostscript may only work in the temporary folder. It takes the quick way there now.
+- If the quick way fails, the log of the OCR service says why.
+
 ## 1.3.6.26 — 2026-12-30
 **Fixed**
 - The OCR service could run out of memory at a single PDF, end, start again and begin with the same PDF, over and over ("The OCR service does not answer"). Damaged PDFs read from their pages are now drawn at a fixed size, 20 pages at a time.

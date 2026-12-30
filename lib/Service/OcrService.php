@@ -37,7 +37,7 @@ class OcrService {
 	public const ST_SENT = 5;
 
 	/** The service this Fundus brings along (SERVICE in tools/ocr/fundus_ocr.py); an older one is told on the admin page. */
-	public const SERVICE = 15;
+	public const SERVICE = 16;
 
 	/** Fewer letters than this per page (on average): a scan. A page of text has a few thousand. */
 	public const SPARSE = 200;
@@ -1074,7 +1074,7 @@ class OcrService {
 				if ($code === 0) {
 					return $back;   // the service is not there
 				}
-				$this->setState((int)$row['file_id'], self::ST_QUEUED, null, (int)$row['tries'], (int)$row['mtime']);
+				$this->setState((int)$row['file_id'], self::ST_QUEUED, ($row['note'] ?? '') === self::NOTE_READ ? self::NOTE_READ : null, (int)$row['tries'], (int)$row['mtime']);
 				$atService[$u]--;
 				$waiting[$u] = ($waiting[$u] ?? 0) + 1;
 				$need--;
