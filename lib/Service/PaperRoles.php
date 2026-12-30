@@ -235,6 +235,12 @@ final class PaperRoles {
 	/** Which of the names known already stands there (near()). @param list<string> $known */
 	public static function patient(string $near, array $known): string {
 		foreach ($near === '' ? [] : $known as $n) {
+			if (Names::isWild((string)$n)) {
+				if (Names::hits((string)$n, $near) !== null) {
+					return Names::tame((string)$n);
+				}
+				continue;
+			}
 			foreach (Names::forms((string)$n) as $f) {
 				if ($f !== '' && str_contains(' ' . $near . ' ', ' ' . $f . ' ')) {
 					return (string)$n;

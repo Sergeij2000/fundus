@@ -1082,7 +1082,8 @@
 		const levelAdd = (name, kind, words, label) => levelOp({ op: 'newlevel', a: name, b: kind, words, label });
 		const levelKind = (k, kind) => levelOp({ op: 'levelkind', a: k, b: kind });
 		const levelNames = (k, words, away) => levelOp({ op: 'names', a: k, words, away });
-		const known = (k, q) => call('POST', '/alike', { op: 'known', a: k, b: q });   // the names a level may have (js/ask 06-names.js)
+		const levelAlso = (k, name, words, away) => levelOp({ op: 'also', a: k, b: name, words, away });
+		const known = (k, q, whole) => call('POST', '/alike', { op: 'known', a: k, b: q, whole });   // the names a level may have (js/ask 06-names.js)
 		const editor = window.FundusBinderEditor({
 			t,
 			treeBox,
@@ -1094,7 +1095,7 @@
 			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
 			// the order inside a binder and the one field "Comes in" (1.3.6.14)
 			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
-			levelName, levelAdd, levelNames, levelKind, known,
+			levelName, levelAdd, levelNames, levelAlso, levelKind, known,
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 			// (the proposal below has an editor of its own)
 			show: (n) => showDocs(refOf(n)),
@@ -1762,7 +1763,7 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
-				levelName, levelAdd, levelNames, levelKind, known,
+				levelName, levelAdd, levelNames, levelAlso, levelKind, known,
 				terms: (n) => call('POST', '', { op: 'terms', rules: n.rules }).then((r) => r.terms || []),
 				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),

@@ -17,6 +17,9 @@ namespace OCA\Fundus\Service;
  *  4. Whom a paper is for and from whom it is says its place on the sheet: PaperRoles (1.3.6.38). Here only who signed a letter: sender(). In doubt: none.
  *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
  *  6. The words this goes by stand in DocWords, given names in lib/Data/given.php. No database, no settings here.
+ *  7. "*" stands for whatever follows (1.3.6.40, Jo: "Sample, Erika" and "Sample, Erika Maria Luise" are one person; a wildcard instead of putting tabs together):
+ *     "Sample, Erika*" is everybody of that family whose given names begin so, "North*" every name that begins so. fits(): this whole name; hits(): somewhere
+ *     in a text. The name without the star (tame()) is what the tab is called and known by.
  * Test: tests/server/names.php
  */
 final class Names {
@@ -43,8 +46,67 @@ final class Names {
 		return implode(' ', array_filter(array_map('trim', [$m[5], $m[2], $m[3], $m[4], $m[1]]), fn ($x) => $x !== ''));
 	}
 
+	// ------------------------------------------------------------------ rule 7
+
+	public static function isWild(string $n): bool {
+		return str_contains($n, '*');
+	}
+
+	/** "Sample, Erika*" → "Sample, Erika" */
+	public static function tame(string $n): string {
+		return self::isWild($n) ? trim(preg_replace('/\s+/u', ' ', str_replace('*', ' ', $n)) ?? $n, ' ,') : $n;
+	}
+
+	/** Is this whole name meant by "Sample, Erika*"? */
+	public static function fits(string $wild, string $name): bool {
+		$re = self::wildRe($wild, true);
+		foreach ($re === '' ? [] : self::forms($name) as $f) {
+			if (preg_match($re, ' ' . self::plainWild($f, $wild) . ' ') === 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Where it stands in this text (as Alike::norm() or Slots::bothWays() write it), or null. */
+	public static function hits(string $wild, string $norm): ?int {
+		$re = self::wildRe($wild, false);
+		return $re !== '' && preg_match($re, ' ' . self::plainWild($norm, $wild) . ' ', $m, PREG_OFFSET_CAPTURE) === 1 ? $m[0][1] : null;
+	}
+
+	/** "Dr." stands in a name or is left out as it comes – unless it was entered. */
+	private static function plainWild(string $norm, string $wild): string {
+		return preg_match('/(?<!\p{L})dr(?!\p{L})/iu', $wild) ? $norm : (preg_replace('/(?<!\S)dr(?!\S) ?/u', '', $norm) ?? $norm);
+	}
+
+	private static function wildRe(string $wild, bool $whole): string {
+		static $kept = [];
+		if (isset($kept[$k = ($whole ? '1' : '0') . $wild])) {
+			return $kept[$k];
+		}
+		$words = function (string $s): array {   // [word, with a star]; the star through norm() as letters no word ends with
+			$n = trim(Alike::norm(str_replace('*', 'qxqxq', preg_replace('/\s+\*/u', '*', $s) ?? $s)));
+			return array_map(fn ($w) => [str_replace('qxqxq', '', $w), str_contains($w, 'qxqxq')], $n === '' ? [] : explode(' ', $n));
+		};
+		$re = fn (array $l): string => implode(' ', array_map(fn ($w) => preg_quote($w[0], '/') . ($w[1] ? '[\p{L}\p{N}]*' : ''), $l));
+		$starred = fn (array $l): bool => array_filter($l, fn ($w) => $w[1]) !== [];
+		$all = $words($wild);
+		[$family, $given] = substr_count($wild, ',') === 1 ? array_map($words, explode(',', $wild)) : (count($all) > 1 && $starred(array_slice($all, 0, -1)) ? [[end($all)], array_slice($all, 0, -1)] : [[], []]);
+		if ($family !== [] && $given !== []) {
+			$g = $re($given) . ($starred($given) ? '(?: (?!(?:und|and|u) )\p{L}+){0,4}' : '');   // further given names; "Erika und Max Sample" are two
+			$x = $re($family) . ' ' . $g . '|' . $g . ' ' . $re($family);
+		} else {
+			$x = $re($all) . ($whole && $starred($all) ? '(?: [\p{L}\p{N}]+)*' : '');
+		}
+		$kept = array_slice($kept, -500, null, true);
+		return $kept[$k] = mb_strlen(str_replace(' ', '', implode('', array_column($all, 0))), 'UTF-8') < 3 ? '' : ($whole ? '/^ (?:' : '/ (?:') . $x . ($whole ? ') $/u' : ') /u');
+	}
+
 	/** Rule 1: "Dr. Max von Beispiel" → "Beispiel, Dr. Max von". Only a person: person(), or $known. */
 	public static function listed(string $n, bool $known = false): string {
+		if (self::isWild($n)) {
+			return preg_match('/^([^,]*\*) ([^ ,*]+)$/u', trim($n), $m) ? $m[2] . ', ' . $m[1] : trim($n);   // "Erika* Sample"
+		}
 		$t = self::natural($n, $known);
 		if ($known && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n)) {
 			return $n;   // a company entered among the recipients

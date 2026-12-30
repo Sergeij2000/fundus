@@ -12,7 +12,7 @@ namespace OCA\Fundus\Service;
  * RULES
  *  1. "Comes in" is a list of lines: one of them is enough, within a line everything has to hold. A line of one word, sender or folder stands where it always
  *     stood (words, senders, folders); all others in 'lines': a list of parts [kind, value] – to: recipient, from: sender, word, folder,
- *     and a level of the kind "name" (KINDS in Slots, 1.3.6.39): doctor, bank, one's own ("p:…") – named after the level it was entered at.
+ *     and a level of the kind "name" (KINDS in Slots, 1.3.6.39): doctor, bank, sender ("from": addresses, and names of before 1.3.6.40), one's own ("p:…") – named after the level it was entered at.
  *  2. A recipient is whom PaperRoles read on the paper, or the patient of a letter to a practice. Written in any order; what was put together or renamed at the
  *     tabs "Recipient" counts here, too. Doctor and bank are senders. At a level of one's own it is either: a property manager's letters and those to him.
  *  3. A line with a recipient (or a level of one's own, which may be one) holds by itself, whatever the binders above ask for (Jo agreed, 30.12.): all letters to the company come, also those without the
@@ -21,12 +21,13 @@ namespace OCA\Fundus\Service;
  *     has to stand in the name, the title or at the beginning, like every rule word; joined with something else it is no weak sign (BinderJoined, rule 3).
  *  5. "-word": must not be there. A line needs something that must.
  *  6. Recipients and levels of one's own are somebody's own: no template carries them (withoutPersons()).
+ *  8. A name goes with all it was entered as at its level: its other spellings (aliases, BinderOrder::levelAlso()) and what a star means (Names, rule 7).
  *  7. A name is typed nowhere but at a level that takes one (Jo, 30.12.), and there the known ones are shown before anything is typed: namesFor(), the one
  *     list for all such fields (js/ask 06-names.js). Either order of the name, any part of it.
  * Tests: tests/server/binder_lines.php, tests/ui/rule_lines.js
  */
 trait BinderLines {
-	private const PARTS = ['to', 'doctor', 'bank', 'from', 'word', 'folder'];
+	private const PARTS = ['to', 'doctor', 'bank', 'sender', 'from', 'word', 'folder'];
 	private const LEVEL = ['to' => 'person', 'from' => 'sender'];
 	private const SINGLE = ['word' => 'words', 'from' => 'senders', 'folder' => 'folders'];
 
@@ -45,6 +46,9 @@ trait BinderLines {
 				$v = is_array($p) && is_scalar($p[1] ?? null) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)$p[1]) ?? ''), 0, 200, 'UTF-8') : '';
 				if ($k === 'folder') {
 					$v = '/' . trim(str_replace('\\', '/', $v), '/');
+				}
+				if ($k === 'from' && Names::isWild($v)) {
+					$k = 'sender';
 				}
 				if ((!in_array($k, self::PARTS, true) && !(Slots::own($k) && Slots::ok($k))) || in_array($v, ['', '/', '-'], true)) {
 					continue;
@@ -211,32 +215,46 @@ trait BinderLines {
 
 	/** Rule 2. @return array<int,true> of all users: cut with $u by the caller */
 	private function sentTo(string $uid, string $name): array {
-		return $this->toMem[$uid . '|' . $name] ??= $this->store->paper()->sentTo($this->keysOf($uid, $name));
+		return $this->toMem[$uid . '|' . $name] ??= $this->store->paper()->sentTo(...$this->keysOf($uid, $name));
 	}
 
 	/** Rule 2, the levels but recipient and sender: those of $u this name sent, at a level of one's own also those it got. @return array<int,mixed> */
 	private function byName(string $uid, string $k, string $name, array $u): array {
 		$all = $this->namesAt($uid, $k, $name);
 		$short = array_filter(array_map(fn ($n) => Slots::core(Slots::firm($n)), $all), fn ($n) => $n !== '');
-		return ($this->levelSet(self::cleanRules(['senders' => $all]), $u) ?? []) + ($short === [] ? [] : array_filter($u, fn ($d) => in_array(Slots::core(Slots::firm($d['sender'], false)), $short, true))) + (Slots::own($k) ? $this->gotBy($uid, $k, $name) : []);
+		$wild = array_filter($all, Names::isWild(...));
+		$from = $wild === [] ? [] : array_filter($u, fn ($d) => self::meant($wild, $d['sender'] . "\n" . $d['note']));
+		return $from + ($this->levelSet(self::cleanRules(['senders' => array_diff($all, $wild)]), $u) ?? []) + ($short === [] ? [] : array_filter($u, fn ($d) => in_array(Slots::core(Slots::firm($d['sender'], false)), $short, true))) + (Slots::own($k) ? $this->gotBy($uid, $k, $name) : []);
+	}
+
+	/** Is one of these names with a star in this sender's line? */
+	private static function meant(array $wild, string $line): bool {
+		return array_filter($wild, fn ($w) => Names::hits($w, Slots::bothWays($line)) !== null) !== [];
+	}
+
+	/** The recipients a name with a star means. @return list<string> their keys */
+	private function keysLike(string $uid, string $wild): array {
+		return array_column(array_filter($this->store->paper()->names($uid, Names::tame($wild)), fn ($x) => Names::fits($wild, $x['n'])), 'k');
 	}
 
 	/** Whom it is for, a name of a level of one's own: also as a part of the whole ("Sample Management" in "Sample Management Ltd"), as at its tab (Slots). */
 	private function gotBy(string $uid, string $k, string $name): array {
 		return $this->toMem[$uid . '|' . $k . '|' . $name] ??= $this->store->paper()->sentTo(array_merge([], ...array_map(function (string $n) use ($uid): array {
+			if (Names::isWild($n)) {
+				return $this->keysLike($uid, $n);
+			}
 			$c = Slots::core($n);
 			return array_merge(Names::forms($n), $c === '' ? [] : array_column(array_filter($this->store->paper()->names($uid, $c), fn ($x) => str_contains(' ' . $x['k'] . ' ', ' ' . $c . ' ')), 'k'));
-		}, $this->namesAt($uid, $k, $name))));
+		}, $this->namesAt($uid, $k, $name))), array_values(array_filter($this->namesAt($uid, $k, $name), Names::isWild(...))));
 	}
 
 	/** This name of a level with all it was entered as there, and what was renamed to it. @return list<string> */
 	private function namesAt(string $uid, string $k, string $name): array {
 		$out = [$name];
 		$s = $uid === '' ? [] : $this->slotStore($uid);
-		$mine = Slots::forms($k, $name);
 		foreach ($s['vals'][$k] ?? [] as $v) {
 			$all = array_merge([(string)$v['n']], (array)$v['w']);
-			if (array_intersect(Slots::allForms($k, $all), $mine) !== []) {
+			if (self::toldAs($k, [['n' => $v['n'], 'w' => $all]], $name) !== null) {
 				$out = array_merge($out, $all);
 			}
 		}
@@ -248,14 +266,16 @@ trait BinderLines {
 		return array_values(array_unique($out));
 	}
 
-	/** All keys a recipient may have on a paper: his name in either order, what was entered as his, what was renamed to it. @return list<string> */
+	/** All keys a recipient may have on a paper: his name in either order, what was entered as his, what was renamed to it. @return array{0:list<string>,1:list<string>} the names with a star beside them */
 	private function keysOf(string $uid, string $name): array {
-		$out = Names::forms($name);
+		$out = Names::forms(Names::tame($name));
+		$wild = Names::isWild($name) ? [$name] : [];
 		$s = $uid === '' ? [] : $this->slotStore($uid);
 		foreach ($s['vals']['person'] ?? [] as $v) {
-			$c = Slots::allForms('person', array_merge([$v['n']], (array)$v['w']));
-			if (array_intersect($c, $out) !== []) {
-				$out = array_merge($out, $c);
+			$all = array_merge([(string)$v['n']], (array)$v['w']);
+			if (self::toldAs('person', [['n' => $v['n'], 'w' => $all]], $name) !== null) {
+				$out = array_merge($out, Slots::allForms('person', $all));
+				$wild = array_merge($wild, array_filter($all, Names::isWild(...)));
 			}
 		}
 		$key = Slots::nameKey($name);
@@ -264,7 +284,11 @@ trait BinderLines {
 				$out = array_merge($out, [(string)$k], Names::forms((string)$k));   // on a letter to a practice it stands in either order
 			}
 		}
-		return array_values(array_unique(array_map(fn ($k) => mb_substr($k, 0, 190, 'UTF-8'), $out)));
+		$wild = array_values(array_unique($wild));
+		foreach ($wild as $w) {
+			$out = array_merge($out, $this->keysLike($uid, $w));
+		}
+		return [array_values(array_unique(array_map(fn ($k) => mb_substr((string)$k, 0, 190, 'UTF-8'), $out))), $wild];
 	}
 
 	/** What a line may hold, from the indexes alone: rather too many than too few (BinderBranches, rule 1). @return array<int,true> */
@@ -276,7 +300,8 @@ trait BinderLines {
 		foreach ($line as [$k, $v]) {
 			if ($k !== 'word' || $v[0] !== '-') {
 				if (!isset(self::SINGLE[$k])) {
-					return ($this->mayHold($uid, self::cleanRules(['senders' => array_merge($all = $this->namesAt($uid, $k, $v), array_map(fn ($n) => Slots::firm($n), $all))]), $takes) ?? []) + (Slots::own($k) ? $this->gotBy($uid, $k, $v) : []);
+					$wild = array_filter($this->namesAt($uid, $k, $v), Names::isWild(...));
+					return ($wild === [] ? [] : $this->store->sentBy(fn (string $s) => self::meant($wild, $s), $uid)) + ($this->mayHold($uid, self::cleanRules(['senders' => array_merge($all = $this->namesAt($uid, $k, $v), array_map(fn ($n) => Slots::firm($n), $all))]), $takes) ?? []) + (Slots::own($k) ? $this->gotBy($uid, $k, $v) : []);
 				}
 				$out = [];
 				foreach ($k === 'word' && !self::isJoined($v) ? self::spelled($v) : [$v] as $x) {
@@ -301,62 +326,79 @@ trait BinderLines {
 
 	/**
 	 * Rule 7: the names for a field of this level, the most frequent first – recipients, senders, or both at a level of one's own ('': one just being made) –,
-	 * among them what was entered there. Doctors and banks: those that call themselves so; typing looks through all senders.
-	 * @param string $q what is typed: each word the beginning of a word of the name, in any order
-	 * @return array{names:list<array{v:string,n:int}>,more:int,pending:bool} n: how many documents; pending: recipients and senders are still being worked out
+	 * among them what was entered there. Doctors and banks: those that call themselves so; typing looks through all senders. They come out of NameList, at once.
+	 * All spellings of one entry (aliases, a star) are one line.
+	 * @param string $q what is typed: each word the beginning of a word of the name, in any order; '': the first 2000, the page looks through them itself
+	 * @return array{names:list<array{v:string,n:int}>,more:int,pending:bool,old:bool} n: how many documents; pending:
+	 *   recipients and senders are still being worked out; old: documents have changed since the list was made
 	 */
-	public function namesFor(string $uid, string $k, string $q): array {
+	public function namesFor(string $uid, string $k, string $q, bool $fresh = false): array {
 		$own = $k === '' || Slots::own($k);
-		if ($k !== '' && $this->kindOf($this->slotStore($uid), $k) !== 'name' && !$own) {
+		$s = $this->slotStore($uid);
+		if ($k !== '' && $this->kindOf($s, $k) !== 'name' && !$own) {
 			throw new \InvalidArgumentException('level');
 		}
+		$lists = \OCP\Server::get(NameList::class);
+		$all = $fresh ? $lists->keep($uid) : $lists->of($uid);
+		$hide = array_keys($this->privateIds($uid));   // taken off each time (NameList, rule 3)
 		$want = Alike::words(Alike::norm(self::short($q, 100)));
 		$form = fn (string $x): bool => preg_match('/^(?:co|' . DocWords::any(DocWords::FORMS) . ')$/iu', $x) === 1;
 		$bare = array_values(array_filter($want, fn ($x) => !$form($x))) ?: $want;   // a sender is kept without "GmbH": typed with it he is found all the same
-		$fits = function (string $n, ?array $want = null) use ($bare): bool {
-			$want ??= $bare;
-			$w = $want === [] ? [] : Alike::words(Alike::norm($n));
-			foreach ($want as $x) {
-				if (array_filter($w, fn ($y) => str_starts_with($y, $x)) === []) {
+		$fits = function (string $n) use ($bare): bool {
+			$w = $bare === [] ? '' : ' ' . trim(Alike::norm($n));
+			foreach ($bare as $x) {
+				if (!str_contains($w, ' ' . $x)) {
 					return false;
 				}
 			}
 			return true;
 		};
-		$hide = $this->privateIds($uid);
-		$s = $this->slotStore($uid);
+		$vals = $s['vals'][$k] ?? [];
+		$told = [];   // key => the name as it was entered
+		foreach ($vals as $v) {
+			$told[Slots::nameKey((string)$v['n'])] = (string)$v['n'];
+		}
 		$out = [];
-		$put = function (string $v, int $n) use (&$out, $s, $k, $uid): void {
-			[$key, $v] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($v), $v]);
-			$out[$key] = ['v' => $out[$key]['v'] ?? $this->shownAt($uid, $k === '' ? 'sender' : $k, $v), 'n' => ($out[$key]['n'] ?? 0) + $n];
-		};
-		foreach ($s['vals'][$k] ?? [] as $x) {   // the spelling entered goes before the one on the papers
-			if ($fits((string)$x['n'])) {
-				$put((string)$x['n'], 0);
+		$put = function (string $v, int $n) use (&$out, $s, $k, $uid, $vals, $told, $fits): void {
+			$as = $vals === [] ? null : self::toldAs($k, $vals, $v);
+			[$key, $name] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($as ?? $v), $as ?? $v]);
+			if (!isset($out[$key])) {
+				if (!$fits($v) && ($as === null || !$fits($name))) {
+					return;
+				}
+				$out[$key] = ['v' => $this->shownAt($uid, $k === '' ? 'sender' : $k, $told[$key] ?? $name), 'n' => 0];
 			}
+			$out[$key]['n'] += $n;
+		};
+		foreach ($told as $n) {
+			$put($n, 0);
 		}
 		$whole = [];   // "Sample Management" => "Sample Management GmbH": the sender and the recipient are one name at a level of one's own
-		foreach ($own || $k === 'person' ? $this->store->paper()->names($uid, '', null, $hide) : [] as $x) {
-			if ($fits($x['n'], $k === 'person' ? $want : null)) {
-				$put($x['n'], $x['c']);
-				$whole[Slots::core(Slots::firm($x['n'], false))] = $x['n'];
+		if ($own || $k === 'person') {
+			$less = $hide === [] ? [] : array_column($this->store->paper()->names($uid, '', $hide), 'c', 'k');
+			foreach ($all['to'] as $key => [$n, $c]) {
+				if ($c > ($less[$key] ?? 0)) {
+					$put($n, $c - ($less[$key] ?? 0));
+					if ($own) {
+						$whole[Slots::core(Slots::firm($n, false))] = $n;
+					}
+				}
 			}
 		}
-		$only = $want === [] ? (['doctor' => Slots::DOCTOR, 'bank' => Slots::BANK][$k] ?? '') : '';
-		foreach ($k === 'person' ? [] : $this->store->senders($uid, $hide) as $v => $n) {
-			if (($only === '' || preg_match($only, (string)$v)) && $fits((string)$v)) {
-				$put($whole[Slots::core(Slots::firm((string)$v, false))] ?? (string)$v, $n);
+		if ($k !== 'person') {
+			$only = $want === [] ? (['doctor' => Slots::DOCTOR, 'bank' => Slots::BANK][$k] ?? '') : '';
+			$less = $hide === [] ? [] : $this->store->senders($uid, $hide);
+			foreach ($all['from'] as $v => $n) {
+				$v = (string)$v;
+				if ($n > ($less[$v] ?? 0) && ($only === '' || preg_match($only, $v))) {
+					$put($whole === [] ? $v : ($whole[Slots::core(Slots::firm($v, false))] ?? $v), $n - ($less[$v] ?? 0));
+				}
 			}
 		}
 		// a level of one's own: what was entered there stands first, it is what the level is about
-		$mine = Slots::own($k) ? array_flip(array_map(fn ($x) => self::renamed($s['names'][$k] ?? [], [Slots::nameKey((string)$x['n']), (string)$x['n']])[0], $s['vals'][$k] ?? [])) : [];
-		uksort($out, fn ($a, $b) => [isset($mine[$b]), $out[$b]['n'], $out[$a]['v']] <=> [isset($mine[$a]), $out[$a]['n'], $out[$b]['v']]);
-		$list = array_values(array_slice($out, 0, 8));
-		if ($k === 'person') {   // the number the line will show, letters to a practice included
-			foreach ($list as &$x) {   // commits: caught() only reads; a note when the folder tree is short
-				$x['n'] = count(array_diff_key($this->caught($uid, self::oneLine([['to', $x['v']]])), $hide));
-			}
-		}
-		return ['names' => $list, 'more' => count($out) - count($list), 'pending' => $this->store->classesLeft($uid) > 0];
+		uksort($out, fn ($a, $b) => [$own && isset($told[$b]), $out[$b]['n'], $out[$a]['v']] <=> [$own && isset($told[$a]), $out[$a]['n'], $out[$b]['v']]);
+		$most = $want === [] ? 2000 : 60;
+		return ['names' => array_values(array_slice($out, 0, $most)), 'more' => max(0, count($out) - $most), 'pending' => $this->store->classesLeft($uid) > 0,
+			'old' => !$fresh && $lists->isOld($all)];
 	}
 }

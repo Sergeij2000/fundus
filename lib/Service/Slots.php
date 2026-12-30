@@ -32,8 +32,8 @@ final class Slots {
 	/** Levels of the kind "name" everybody has. */
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39 */
-	public const RULE = 4;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40 */
+	public const RULE = 5;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -82,6 +82,7 @@ final class Slots {
 
 	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
 	public static function forms(string $k, string $w): array {
+		$w = Names::tame($w);
 		return $k === 'person' || Names::person($w) !== '' ? Names::forms($w) : array_values(array_unique(array_filter([self::core(Names::natural($w)), self::core($w),
 			str_contains($s = $k === 'kind' ? '' : self::firm($w), ' ') ? self::core($s) : ''], fn ($x) => $x !== '')));   // one word alone says too little: valueOf()
 	}
@@ -93,7 +94,7 @@ final class Slots {
 
 	/** What a tab with this name is known by: "Muster, Max" and "Max Muster" are one (Names, rule 2). */
 	public static function nameKey(string $n): string {
-		return trim(Alike::norm(Names::natural($n)));
+		return trim(Alike::norm(Names::natural(Names::tame($n))));
 	}
 
 	/** A name of a level as it is shown (Names, rule 1). */
@@ -137,6 +138,11 @@ final class Slots {
 		return preg_match('/ (?:\p{L}{4,})?' . preg_quote($w, '/') . '/u', $norm, $m, PREG_OFFSET_CAPTURE) === 1 ? $m[0][1] : null;
 	}
 
+	/** All names entered at the level, those with a star as they were entered. @return list<string> */
+	public static function told(array $slot): array {
+		return array_merge(array_column($slot['vals'], 'n'), ...array_map(fn ($v) => $v['wild'] ?? [], $slot['vals']));
+	}
+
 	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */
 	private static function known(array $slot, string $where, bool $part): ?array {
 		$best = null;
@@ -145,6 +151,12 @@ final class Slots {
 				$p = $part ? self::partOf($where, $c) : self::pos($where, $c);
 				if ($p !== null && ($best === null || $p < $best[0] || ($p === $best[0] && strlen($c) > $best[1]))) {
 					$best = [$p, strlen($c), $v['n']];
+				}
+			}
+			foreach ($part ? [] : $v['wild'] ?? [] as $w) {   // Names, rule 7
+				$p = Names::hits($w, $where);
+				if ($p !== null && ($best === null || $p < $best[0])) {
+					$best = [$p, 0, $v['n']];
 				}
 			}
 		}
@@ -171,7 +183,7 @@ final class Slots {
 			}
 		}
 		if ($kind === 'name' && self::own($slot['id'])) {   // whoever of its names sent the paper, or got it
-			$p = PaperRoles::patient((string)($paper['near'] ?? ''), array_column($slot['vals'], 'n'));
+			$p = PaperRoles::patient((string)($paper['near'] ?? ''), self::told($slot));
 			return self::known($slot, $from, false) ?? self::known($slot, self::bothWays((string)($paper['to'] ?? '')), false)
 				?? ($p !== '' ? [self::nameKey($p), $p] : self::known($slot, $top, false)) ?? (trim($sender) === '' ? self::known($slot, self::letterhead($raw, ''), false) : null);
 		}
@@ -214,14 +226,14 @@ final class Slots {
 	public static function person(array $slot, array $doc): ?array {
 		$paper = $doc[6] ?? null;
 		$to = (string)($paper['to'] ?? '');
-		$p = PaperRoles::patient((string)($paper['near'] ?? ''), array_column($slot['vals'], 'n'));
+		$p = PaperRoles::patient((string)($paper['near'] ?? ''), self::told($slot));
 		if ($p !== '') {
 			return [self::nameKey($p), $p, 'patient'];
 		}
 		if ($to !== '') {
 			$forms = Names::forms($to);
 			foreach ($slot['vals'] as $v) {
-				if (array_intersect($forms, $v['c']) !== []) {
+				if (array_intersect($forms, $v['c']) !== [] || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $to)) !== []) {
 					return [self::nameKey($v['n']), $v['n'], (string)$paper['toFrom']];
 				}
 			}

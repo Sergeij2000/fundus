@@ -2300,10 +2300,10 @@ class IndexStore {
 		return DocTypes::RULE . '.' . PaperRoles::RULE . '-' . DocRules::fingerprint(DocRules::current());
 	}
 
-	/** The senders of this user's entries, the most frequent first. @param array<int,true> $not entries left out (the private area) @return array<string,int> */
-	public function senders(string $uid, array $not = []): array {
+	/** The senders of this user's entries, the most frequent first. Counted anew: for a list to choose from NameList. @param ?int[] $ids only these @return array<string,int> */
+	public function senders(string $uid, ?array $ids = null): array {
 		$out = [];
-		foreach (array_merge([null], array_chunk(array_keys($not), self::CHUNK)) as $some) {   // all, and what is left out taken off again
+		foreach ($ids === null ? [null] : array_chunk($ids, self::CHUNK) as $some) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('c.sender')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_class', 'c')->innerJoin('c', 'fundus_docs', 'd', 'd.file_id = c.file_id')
 				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('c.sender', $qb->createNamedParameter('')))
@@ -2313,11 +2313,10 @@ class IndexStore {
 			}
 			$r = $qb->executeQuery();
 			while (($row = $r->fetch()) !== false) {
-				$out[(string)$row['sender']] = ($out[(string)$row['sender']] ?? 0) + ($some === null ? 1 : -1) * (int)$row['n'];
+				$out[(string)$row['sender']] = ($out[(string)$row['sender']] ?? 0) + (int)$row['n'];
 			}
 			$r->closeCursor();
 		}
-		$out = array_filter($out, fn ($n) => $n > 0);
 		arsort($out);
 		return $out;
 	}

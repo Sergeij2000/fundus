@@ -3,6 +3,17 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.40 — 2026-12-30
+**New**
+- **Aliases: one person under two names gets one tab.** At a level with names each name has a button "+ Alias …". The name is what the tab is called; documents with one of its aliases lie there, too. This holds in all filing binders, in the rules and when filing. Names that only have more given names are offered first.
+- A name may also be entered with a **star**: "Sample, Erika*" means all further given names, and the tab is called "Sample, Erika".
+
+**Faster**
+- **The names to choose from are there at once.** Fundus keeps the list ready and renews it in the background when documents have changed. Typing searches it in the browser and no longer asks the server for every letter.
+
+**Good to know**
+- The number beside a recipient now counts the documents addressed to that name. Letters to a practice that name the person as the patient are not in this number, but they are filed with the person as before.
+
 ## 1.3.6.39 — 2026-12-30
 **New**
 - **Every level says what it is: a name, a word or a number.** A new level asks for it first and then only offers what belongs to it. Levels made earlier are words; one tap makes them names. The same question comes when a level is made while filing.

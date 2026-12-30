@@ -127,6 +127,12 @@ class IndexJob extends TimedJob {
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not read where the names stand on the PDFs', ['exception' => $e]);
 		}
+		// the names to choose from (1.3.6.40), when documents have changed
+		try {
+			\OCP\Server::get(\OCA\Fundus\Service\NameList::class)->refresh(\OCP\Server::get(\OCA\Fundus\Service\IndexStore::class)->owners());
+		} catch (\Throwable $e) {
+			$this->logger->warning('Fundus: could not make the lists of names', ['exception' => $e]);
+		}
 		// space left inside the tables by a clean-up: given back once, at night (1.2.6.33)
 		try {
 			$this->indexer->optimizeAtNight();

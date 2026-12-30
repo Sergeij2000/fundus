@@ -153,6 +153,13 @@ Unter **Regeln** bei **Sortiert nach** auf **+ Stufe** und dann **Eigene Stufe �
 - **ein Wort:** zum Beispiel für „Versicherungsart“ die Wörter Haftpflicht, Hausrat und Rente. Fundus sucht sie im ganzen Text, und jedes bekommt ein Register.
 - **eine Nummer:** Du gibst an, was davor steht, zum Beispiel „Kundennummer“. Jede Nummer bekommt ein Register.
 
+**Eine Person, zwei Schreibweisen?** Stehen „Muster, Erika“ und „Muster, Erika Maria Luise“ als zwei Register da, tippe unter **Sortiert nach** auf die Stufe, zum Beispiel **Empfänger**:
+
+1. Wähle „Muster, Erika“ aus der Liste. So heißt das Register.
+2. Tippe in ihrer Zeile auf **+ Alias …** und wähle „Muster, Erika Maria Luise“. Ihre Dokumente liegen jetzt mit im Register „Muster, Erika“.
+
+Ein Alias gilt überall: in allen Ablageordnern und auch in den [Regeln](#fh-rule-lines). Das × am Alias trennt beide wieder. Statt einzelner Aliase kannst du auch „Muster, Erika*“ eingeben. Der Stern steht für beliebige weitere Vornamen, das Register heißt „Muster, Erika“.
+
 Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stufe tippen. Stufen aus Versionen vor 1.3.6.39 sind Wörter. Eine Stufe ohne Namen oder Wörter hat keine Wirkung, Fundus weist in den Regeln darauf hin. Eigene Stufen entstehen auch [beim Ablegen](#fh-place-order).
 
 ### Regeln mit „und“ und „oder“ {#fh-rule-lines}

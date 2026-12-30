@@ -10,7 +10,7 @@
  *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
  *                          on a Mac; o.terms(node) → Promise(numbers): how many each line of the rules brings;
- *                          o.known(level, text) → Promise({names, more, pending}): the names there are (js/ask 06-names.js)
+ *                          o.known(level, text, whole) → Promise({names, more, pending, old}): the names there are (js/ask 06-names.js)
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -659,6 +659,8 @@
 			const otherNames = async (ask) => {
 				try {
 					info.levels = (await ask()).levels;
+					window.FundusNames.forget();
+					Object.keys(termsOf).forEach((id) => delete termsOf[id]);   // the lines' numbers go by these names, too
 					redraw();
 					if (o.reload) {
 						setInfo(await o.reload());
@@ -679,6 +681,7 @@
 				} : null,
 				known: o.known,
 				kind: o.levelKind ? (l, kind) => otherNames(() => o.levelKind(l.k, kind)) : null,
+				also: o.levelAlso ? (l, name, add, away) => otherNames(() => o.levelAlso(l.k, name, add, away)) : null,
 				names: o.levelNames ? (l, add, away) => otherNames(() => o.levelNames(l.k, add, away)) : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {

@@ -161,8 +161,20 @@ trait BinderOrder {
 		usort($own, fn ($a, $b) => self::nameCmp($a['name'], $b['name']));
 		$s = $this->slotStore($uid);
 		return array_map(fn ($l) => $l + ['kind' => $this->kindOf($s, $l['id'])] + (($s['own'][$l['id']]['label'] ?? '') !== '' ? ['label' => $s['own'][$l['id']]['label']] : [])
-			+ ($this->takesNames($s, $l['id']) ? ['names' => array_slice(array_map(fn ($v) => $this->shownAt($uid, $l['id'], $v['n']), $s['vals'][$l['id']] ?? []), 0, 200)] : []),
+			+ ($this->takesNames($s, $l['id']) ? ['names' => array_slice(array_map(fn ($v) => $this->shownAt($uid, $l['id'], $v['n']), $s['vals'][$l['id']] ?? []), 0, 200), 'also' => $this->alsoAt($uid, $l['id'])] : []),
 			array_merge(array_map(fn ($k) => ['id' => $k, 'name' => $this->levelName($uid, $k)], Slots::BUILTIN), $own));
+	}
+
+	/** The other spellings of the names of a level. @return array<string,list<string>> name as levels() shows it => aliases */
+	private function alsoAt(string $uid, string $k): array {
+		$out = [];
+		foreach ($this->slotStore($uid)['vals'][$k] ?? [] as $v) {
+			$w = array_values(array_filter((array)$v['w'], fn ($w) => $w !== $v['n']));
+			if ($w !== []) {
+				$out[$this->shownAt($uid, $k, (string)$v['n'])] = array_map(fn ($x) => $this->shownAt($uid, $k, (string)$x), $w);
+			}
+		}
+		return $out;
 	}
 
 	/** name, word, number or self (KINDS in Slots). */
@@ -223,8 +235,11 @@ trait BinderOrder {
 		$s['names'][$k] = array_filter($s['names'][$k] ?? [], fn ($x) => !in_array((string)$x, $gone, true), ARRAY_FILTER_USE_KEY);
 		foreach (array_slice($add, 0, 100) as $x) {
 			$x = self::short($x, 120);
-			$known = array_merge([], ...array_map(fn ($v) => Slots::allForms($k, $v['w']), $s['vals'][$k]));
-			if (trim(Alike::norm($x)) !== '' && array_intersect(Slots::forms($k, $x), $known) === []) {
+			if (Names::isWild($x) && $this->kindOf($s, $k) === 'name') {
+				$this->starOk($x);
+				$s['vals'][$k] = array_values(array_filter($s['vals'][$k], fn ($v) => !Names::fits($x, (string)$v['n']) && Slots::nameKey((string)$v['n']) !== Slots::nameKey($x)));   // what it takes in goes
+				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
+			} elseif (trim(Alike::norm($x)) !== '' && self::toldAs($k, $s['vals'][$k], $x) === null) {
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
 			}
 		}
@@ -245,16 +260,71 @@ trait BinderOrder {
 		$out = $seen = [];
 		foreach ($vals as $v) {
 			$c = array_values(array_unique(Slots::allForms($k, (array)$v['w'])));
-			$n = (string)$v['n'];
+			$n = $names ? Names::tame((string)$v['n']) : (string)$v['n'];
 			foreach ($names ? $c : [] as $x) {
 				$n = $seen[$x] ?? $n;
 			}
 			foreach ($c as $x) {
 				$seen[$x] ??= $n;
 			}
-			$out[] = ['n' => $this->shownAt($uid, $k, $n), 'c' => $c];
+			$out[] = ['n' => $this->shownAt($uid, $k, $n), 'c' => $c] + ($names && ($w = array_values(array_filter((array)$v['w'], fn ($x) => Names::isWild((string)$x)))) !== [] ? ['wild' => $w] : []);
 		}
 		return $out;
+	}
+
+	/**
+	 * Other spellings of a name entered at a level (aliases, 1.3.6.40, Jo: "the name gives the tab its name, what the aliases stand for is filed below it"):
+	 * added or taken away. One that stood at the level by itself goes into this name.
+	 */
+	public function levelAlso(string $uid, string $k, string $name, array $add, array $away): array {
+		$s = $this->slotStore($uid);
+		$at = null;
+		foreach ($s['vals'][$k] ?? [] as $i => $v) {
+			$at = $at === null && $v['n'] === $name || $at === null && Slots::nameKey((string)$v['n']) === Slots::nameKey($name) ? $i : $at;
+		}
+		if ($at === null || $this->kindOf($s, $k) !== 'name') {
+			throw new \InvalidArgumentException('name');
+		}
+		$gone = array_map('strval', array_filter($away, 'is_scalar'));
+		$x = $s['vals'][$k][$at];
+		$x['w'] = array_values(array_filter((array)$x['w'], fn ($w) => $w === $x['n'] || !in_array((string)$w, $gone, true)));
+		foreach (array_slice($add, 0, 50) as $a) {
+			$a = self::short($a, 120);
+			$this->starOk($a);
+			if (trim(Alike::norm($a)) === '' || in_array($a, $x['w'], true)) {
+				continue;
+			}
+			foreach ($s['vals'][$k] as $i => $v) {
+				if ($i !== $at && self::toldAs($k, [$v], $a) !== null) {   // entered by itself before: it goes in here, with its own other spellings
+					$x['w'] = array_merge($x['w'], (array)$v['w']);
+					unset($s['vals'][$k][$i]);
+				}
+			}
+			$x['w'][] = $a;
+		}
+		$x['w'] = array_slice(array_values(array_unique($x['w'])), 0, 60);
+		$s['vals'][$k][$at] = $x;
+		$s['vals'][$k] = array_values($s['vals'][$k]);
+		$this->keepSlots($uid, $s);
+		return ['levels' => $this->levels($uid)];
+	}
+
+	/** A star needs something before it. */
+	private function starOk(string $n): void {
+		if (Names::isWild($n) && preg_match_all('/\p{L}|\p{N}/u', $n) < 3) {
+			throw new \InvalidArgumentException($this->l->t('Please enter at least three letters before the “*”.'));
+		}
+	}
+
+	/** The name among those entered at the level that this one is: the same in either order, or meant by one with a star; null: none. */
+	private static function toldAs(string $k, array $vals, string $v): ?string {
+		$forms = Slots::forms($k, $v);
+		foreach ($vals as $x) {
+			if (array_intersect(Slots::allForms($k, (array)$x['w']), $forms) !== [] || array_filter((array)$x['w'], fn ($w) => Names::isWild((string)$w) && Names::fits((string)$w, $v)) !== []) {
+				return Names::tame((string)$x['n']);
+			}
+		}
+		return null;
 	}
 
 	/** Is this the key of a name entered at the level? */
@@ -315,11 +385,9 @@ trait BinderOrder {
 					$said = $s['docs'][$k][$f] ?? null;
 					$v = is_array($said) ? [(string)$said[0], (string)$said[1]] : ($said !== null ? [Slots::nameKey($said), $said] : Slots::valueOf($def, $doc));
 					if (is_string($said) && ($k === 'person' || $def['how'] === 'name')) {   // tapped as "Muster, Max": the name it has in the list
-						foreach ($def['vals'] as $x) {
-							if (in_array(Slots::core($said), $x['c'], true)) {
-								$v = [Slots::nameKey($x['n']), $x['n']];
-								break;
-							}
+						$as = self::toldAs($k, $s['vals'][$k] ?? [], $said);
+						if ($as !== null) {
+							$v = [Slots::nameKey($as), $as];
 						}
 					}
 					if ($v !== null && $v[0] !== '') {
@@ -352,9 +420,9 @@ trait BinderOrder {
 		return $vals;
 	}
 
-	/** The names entered as recipients, as they are shown. @return list<string> */
+	/** The names entered as recipients, as they are shown; those with a star as they were entered, too. @return list<string> */
 	public function persons(string $uid): array {
-		return array_column($this->oneEach($uid, 'person', $this->slotStore($uid)['vals']['person'] ?? []), 'n');
+		return Slots::told(['vals' => $this->oneEach($uid, 'person', $this->slotStore($uid)['vals']['person'] ?? [])]);
 	}
 
 	/**
@@ -487,12 +555,10 @@ trait BinderOrder {
 		if ($is !== null) {
 			return $is + ['v' => $v, 'name' => isset($is['k']) ? $this->levelName($uid, $is['k']) : '', 'ask' => false];
 		}
-		$c = Slots::core($v);
 		foreach ($s['vals'] as $k => $list) {
-			foreach ($list as $x) {
-				if (in_array($c, Slots::allForms((string)$k, $x['w']), true) && $this->levelName($uid, (string)$k) !== '') {
-					return ['k' => (string)$k, 'v' => $x['n'], 'name' => $this->levelName($uid, (string)$k), 'ask' => false];
-				}
+			$as = $this->levelName($uid, (string)$k) === '' ? null : self::toldAs((string)$k, $list, $v);
+			if ($as !== null) {
+				return ['k' => (string)$k, 'v' => $as, 'name' => $this->levelName($uid, (string)$k), 'ask' => false];
 			}
 		}
 		$u = $this->universe($uid, [$id], [$id => $this->seen($uid, $id)])[$id] ?? null;
@@ -594,11 +660,7 @@ trait BinderOrder {
 				continue;
 			}
 			foreach (array_merge([$v], is_array($l['more'] ?? null) ? array_slice(array_map('strval', $l['more']), 0, 10) : []) as $x) {
-				$has = false;
-				foreach ($s['vals'][$k] ?? [] as $y) {
-					$has = $has || in_array(Slots::core($x), Slots::allForms((string)$k, $y['w']), true);
-				}
-				if (!$has && trim(Alike::norm($x)) !== '') {
+				if (self::toldAs((string)$k, $s['vals'][$k] ?? [], $x) === null && trim(Alike::norm($x)) !== '') {
 					$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
 				}
 			}
@@ -627,12 +689,10 @@ trait BinderOrder {
 					continue;
 				}
 				foreach ($levels as $k) {
-					$told = false;
-					foreach ($s['vals'][$k] ?? [] as $y) {
-						$told = $told || in_array(Slots::core($v), Slots::allForms((string)$k, $y['w']), true);
-					}
+					$as = self::toldAs((string)$k, $s['vals'][$k] ?? [], $v);
+					$told = $as !== null;
 					if ($told && ($l['k'] ?? '') !== '' ? $l['k'] === $k : $told) {
-						$want = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($v), $v]);
+						$want = self::renamed($s['names'][$k] ?? [], [Slots::nameKey((string)$as), (string)$as]);
 						$is = $have[$k][$id] ?? null;
 						if ($is === null || (Slots::core($is[1]) !== Slots::core($want[1]) && $is[0] !== $want[0])) {
 							$s['docs'][$k][$id] = $v;
@@ -763,7 +823,7 @@ trait BinderOrder {
 		foreach ($levels as $k) {
 			$names = [];
 			foreach ($s['vals'][$k] ?? [] as $x) {
-				$names[] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($x['n']), $this->shownAt($uid, $k, $x['n'])])[1];
+				$names[] = self::renamed($s['names'][$k] ?? [], [Slots::nameKey($x['n']), $this->shownAt($uid, $k, $this->kindOf($s, $k) === 'name' ? Names::tame((string)$x['n']) : (string)$x['n'])])[1];
 			}
 			$names = array_values(array_unique($names));
 			usort($names, fn ($a, $b) => self::nameCmp($a, $b));

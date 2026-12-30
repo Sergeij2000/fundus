@@ -950,7 +950,8 @@ class ApiController extends Controller {
 				'newlevel' => $s->addLevel($uid, $a, $b, $list('words'), (string)$this->request->getParam('label', '')),
 				'levelkind' => $s->levelKind($uid, $a, $b),
 				'names' => $s->levelNames($uid, $a, $list('words'), $list('away')),
-				'known' => $s->namesFor($uid, $a, $b),
+				'known' => $s->namesFor($uid, $a, $b, $whole),   // whole: counted anew
+				'also' => $s->levelAlso($uid, $a, $b, $list('words'), $list('away')),
 				'beside' => $s->besideTab($uid, $node),
 				'tab' => $s->renameTab($uid, $node, $a),
 				'same' => ['made' => $s->sameTabs($uid, $node, $other), 'nodes' => $s->tree($uid)],

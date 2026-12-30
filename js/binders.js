@@ -9,7 +9,7 @@
  *                          o.countTitle, o.decorate(node, head), o.after(node, item); a node with fixed: name only shown;
  *                          moving (1.2.7.7): op move {id, parent} and merge {id, into} – "⇄" in each row, dragging
  *                          on a Mac; o.terms(node) → Promise(numbers): how many each line of the rules brings;
- *                          o.known(level, text) → Promise({names, more, pending}): the names there are (js/ask 06-names.js)
+ *                          o.known(level, text, whole) → Promise({names, more, pending, old}): the names there are (js/ask 06-names.js)
  *   → { set(info), change(what, done), focusNew(id) }
  */
 (function () {
@@ -658,6 +658,8 @@
 			const otherNames = async (ask) => {
 				try {
 					info.levels = (await ask()).levels;
+					window.FundusNames.forget();
+					Object.keys(termsOf).forEach((id) => delete termsOf[id]);   // the lines' numbers go by these names, too
 					redraw();
 					if (o.reload) {
 						setInfo(await o.reload());
@@ -678,6 +680,7 @@
 				} : null,
 				known: o.known,
 				kind: o.levelKind ? (l, kind) => otherNames(() => o.levelKind(l.k, kind)) : null,
+				also: o.levelAlso ? (l, name, add, away) => otherNames(() => o.levelAlso(l.k, name, add, away)) : null,
 				names: o.levelNames ? (l, add, away) => otherNames(() => o.levelNames(l.k, add, away)) : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
@@ -1461,7 +1464,7 @@
 		if (keep.at !== '+' && !lines.includes(keep.at)) {
 			keep.at = null;
 		}
-		const PART = { person: 'to', sender: 'from' };   // a level's id => the kind of an entry; all others are called alike
+		const PART = { person: 'to' };   // a level's id => the kind of an entry; all others are called alike. from: addresses, and senders entered before 1.3.6.40
 		const KIND = { to: tr('Recipient'), from: tr('Sender'), word: tr('Word'), folder: tr('Folder') };
 		const LEVEL = {};
 		const first = (l) => ['person', 'sender'].indexOf(l.id) + 1 || 9;   // recipient and sender before the others
@@ -1492,7 +1495,7 @@
 		const chip = (line, p) => {
 			const [k, v] = p;
 			const not = k === 'word' && v[0] === '-';
-			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || (k === 'to' ? 'to' : 'names')));
+			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || (k === 'to' ? 'to' : k === 'sender' ? 'senders' : 'names')));
 			c.append(el('span', 'fundus-bd-kind', not ? tr('Without') : KIND[k] || tr('Name')), el('span', '', not ? v.slice(1) : v));
 			const x = el('button', 'fundus-bd-chipx', '×');
 			x.type = 'button';
@@ -1574,10 +1577,10 @@
 			const k = keep.what;
 			return window.FundusNames({
 				tr, close, keep: keep.names,
-				known: o.known ? (q) => o.known(LEVEL[k], q) : null,
-				have: line ? line.filter((p) => p[0] === k).map((p) => p[1]) : lines.filter((l) => l.length === 1 && l[0][0] === k).map((l) => l[0][1]),
-				free: k !== 'from' ? '' : o.own ? tr('Also “@address”, a web address or {own}') : tr('Also “@address” or a web address'),
-				pick: (v) => add(line, [[k, v]]),
+				level: LEVEL[k], known: o.known,
+				have: line ? line.filter((p) => p[0] === k || (k === 'sender' && p[0] === 'from')).map((p) => p[1]) : lines.filter((l) => l.length === 1 && (l[0][0] === k || (k === 'sender' && l[0][0] === 'from'))).map((l) => l[0][1]),
+				free: k !== 'sender' ? '' : o.own ? tr('Also “@address”, a web address or {own}') : tr('Also “@address” or a web address'),
+				pick: (v) => add(line, [[k === 'sender' && (/@|^\{own\}$/.test(v) || !o.known) ? 'from' : k, v]]),
 			});
 		};
 		/** A word or a folder. */

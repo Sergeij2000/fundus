@@ -6,19 +6,24 @@
  *
  *   FundusNames(o) → the element
  *     o.tr
- *     o.known(typed) → Promise({ names: [{ v, n }], more, pending }); none: nobody's papers are known (the administrator's template), only typing
+ *     o.level     whose names: a level's id, '' for one just being made
+ *     o.known(level, typed, whole) → Promise({ names: [{ v, n }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
  *     o.have         names not to be offered again
- *     o.keep         an object that lives longer than the drawing: what is typed, what was answered
+ *     o.like         an alias for this name is looked for: those that only have more given names stand first
+ *     o.keep         an object that lives longer than the drawing: what is typed
  *     o.close()      Esc; none: Esc only empties the field
  *     o.free         a remark for what else may be typed ("@address")
+ *   FundusNames.forget()  something was entered or taken away: the lists are asked for again
  *
  * RULES
  *  1. The list stands there before anything is typed, the most frequent first, each with how many documents it has.
  *  2. Any part of the name, in any order: "Sample, Max", "Max Sample" and "max sam" find the same. A comma belongs to the name and divides nothing.
- *  3. The marked row is what Enter takes: the name typed out, else the first one found; none before something is typed. What nobody knows is a row of its own: 'Enter "…" anew'.
+ *  3. The marked row is what Enter takes: the name typed out, else the first one found; none before something is typed. What nobody knows is a row of its
+ *     own: 'Enter "…" anew'. With a "*" (Names, rule 7) it is always that one, with the number of all it means.
  *  4. Leaving the field does nothing: what is typed stays, the list stays. A finger on a phone goes from the field to the list.
- * Test: tests/ui/names_field.js
+ *  5. Typing never waits for the server (1.3.6.40, Jo: "much, much too long"): a level's names are fetched once for the page and looked through here. Only
+ *     when there are more than were sent it is asked, too, and what it says comes in behind. A list that is old is shown and fetched anew meanwhile.
  */
 (function () {
 	'use strict';
@@ -26,13 +31,29 @@
 		return;
 	}
 	const { el } = window.FundusOrder;
+	const parts = (s) => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 	/** A name as it is compared: its words, whatever stands between them and in whatever order. */
-	const same = (s) => String(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).sort().join(' ');
+	const same = (s) => parts(s).sort().join(' ');
+	const SHOWN = 8;
+	/** level => { a: the answer, asking } (rule 5) */
+	const lists = new Map();
+	const fetchAll = (o, whole) => {
+		const l = lists.get(o.level) || {};
+		lists.set(o.level, l);
+		if (!l.asking) {
+			l.asking = o.known(o.level, '', !!whole).then((a) => {
+				a.names.forEach((x) => { x.w = parts(x.v); });
+				l.a = a;
+			}).finally(() => { l.asking = null; });
+		}
+		return l.asking;
+	};
 
 	window.FundusNames = function (o) {
 		const tr = o.tr;
 		const keep = o.keep || {};
 		const have = (o.have || []).map(same);
+		const like = o.like ? o.like.toLowerCase() : '';
 		window.FundusOrder.dress();
 		const box = el('div', 'fx-names');
 		const inp = el('input', 'fx-pd-input fx-ord-field');
@@ -62,23 +83,36 @@
 			r.b.classList.toggle('fx-on', i === mark);
 			r.b.setAttribute('aria-selected', String(i === mark));
 		});
+		const found = (names, q) => names.filter((x) => q.every((w) => (x.w || (x.w = parts(x.v))).some((y) => y.startsWith(w))) && !have.includes(same(x.v)));
 		const show = () => {
 			const q = inp.value.trim();
-			const a = keep.of || {};
-			const fresh = keep.for === q;
-			const found = (fresh ? a.names || [] : []).filter((x) => !have.includes(same(x.v)));
-			list.textContent = '';
-			rows = found.map((x) => ({ v: x.v, n: x.n }));
-			const exact = rows.findIndex((r) => same(r.v) === same(q));
-			if (q && exact < 0 && (fresh || !o.known) && !have.includes(same(q))) {
+			const l = lists.get(o.level) || {};
+			const a = l.a || {};
+			let hits = found(a.names || [], parts(q));
+			if (keep.for === q && keep.of) {   // what the server found beyond the names sent
+				hits = hits.concat(found(keep.of.names, parts(q)).filter((x) => !hits.some((y) => y.v === x.v)));
+			}
+			if (like) {
+				const near = (x) => (x.v.toLowerCase().startsWith(like) ? 0 : 1);
+				hits = hits.map((x, i) => [x, i]).sort((x, y) => near(x[0]) - near(y[0]) || x[1] - y[1]).map((x) => x[0]);
+			}
+			const star = q.includes('*');
+			const exact = star ? null : hits.find((x) => same(x.v) === same(q));
+			const more = Math.max(0, hits.length - SHOWN) + (q ? 0 : a.more || 0);
+			hits = exact ? [exact].concat(hits.filter((x) => x !== exact)) : hits;
+			rows = hits.slice(0, SHOWN).map((x) => ({ v: x.v, n: x.n }));
+			if (star) {
+				rows.unshift({ v: q, star: true, n: hits.reduce((n, x) => n + x.n, 0) });
+			} else if (q && !exact && !have.includes(same(q))) {
 				rows.push({ v: q, anew: true });
 			}
-			mark = exact >= 0 ? exact : q ? 0 : -1;
+			mark = q ? 0 : -1;
+			list.textContent = '';
 			rows.forEach((r) => {
 				r.b = el('button', 'fx-names-row');
 				r.b.type = 'button';
 				r.b.setAttribute('role', 'option');
-				r.b.append(el('span', '', r.anew ? (o.known ? tr('Enter “{name}” anew', { name: r.v }) : tr('Take “{name}”', { name: r.v })) : r.v));
+				r.b.append(el('span', '', r.star ? tr('All names like “{name}”', { name: r.v }) : r.anew ? (o.known ? tr('Enter “{name}” anew', { name: r.v }) : tr('Take “{name}”', { name: r.v })) : r.v));
 				if (r.n) {
 					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
 				}
@@ -86,21 +120,42 @@
 				list.appendChild(r.b);
 			});
 			lit();
-			note.textContent = o.known && !fresh ? tr('Loading …') : [a.failed || '', a.pending ? tr('Fundus is still working out senders and recipients: names may be missing here.') : '',
-				a.more > 0 ? tr('{n} more – type to find them', { n: Number(a.more).toLocaleString() }) : '', o.known && !q && !rows.length && !a.failed ? tr('No names known yet.') : '', o.free || ''].filter(Boolean).join(' ');
+			note.textContent = o.known && !l.a && !l.failed ? tr('Loading …') : [l.failed || '', a.pending ? tr('Fundus is still working out senders and recipients: names may be missing here.') : '',
+				more > 0 ? tr('{n} more – type to find them', { n: Number(more).toLocaleString() }) : '', o.known && !q && !rows.length && !l.failed ? tr('No names known yet.') : '', o.free || ''].filter(Boolean).join(' ');
 			note.hidden = !note.textContent;
 		};
-		const ask = async () => {
-			const q = inp.value.trim();
-			if (!o.known || (keep.for === q && !(keep.of || {}).failed)) {
-				show();
+		/** The level's names, once for the page; then, when they are old, once more behind the reader's back. */
+		const load = async () => {
+			if (!o.known) {
 				return;
 			}
-			const mine = keep.ask = (keep.ask || 0) + 1;
-			const a = await o.known(q).catch((e) => ({ names: [], failed: e.message || tr('This did not work.') }));
-			if (mine === keep.ask) {
+			const l = lists.get(o.level) || {};
+			if (!l.a) {
+				await fetchAll(o).catch((e) => { (lists.get(o.level) || {}).failed = e.message || tr('This did not work.'); });
+			}
+			const now = lists.get(o.level) || {};
+			if (box.isConnected) {
+				show();
+			}
+			if (now.a && now.a.old) {
+				now.a.old = false;
+				await fetchAll(o, true).catch(() => {});
+				if (box.isConnected) {
+					show();
+				}
+			}
+		};
+		/** Only when the level has more names than were sent. */
+		const ask = async () => {
+			const q = inp.value.trim();
+			const a = (lists.get(o.level) || {}).a;
+			if (!o.known || !a || !a.more || q.length < 2 || keep.for === q) {
+				return;
+			}
+			const more = await o.known(o.level, q, false).catch(() => null);
+			if (more && inp.value.trim() === q) {
 				keep.for = q;
-				keep.of = a;
+				keep.of = more;
 				if (box.isConnected) {
 					show();
 				}
@@ -119,9 +174,14 @@
 			if (e.key === 'Enter') {
 				e.preventDefault();
 				const q = inp.value.trim();
-				if (q && o.known && keep.for !== q) {   // typed faster than the server answers
+				if (q && o.known) {   // typed faster than the list came
 					clearTimeout(timer);
+					const l = lists.get(o.level) || {};
+					if (!l.a && l.asking) {
+						await l.asking.catch(() => {});
+					}
 					await ask();
+					show();
 					if (inp.value.trim() !== q) {
 						return;
 					}
@@ -137,7 +197,7 @@
 					inp.blur();   // nothing typed is left: the page may be drawn anew
 					o.close();
 				} else {
-					ask();
+					show();
 				}
 			} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
 				e.preventDefault();
@@ -148,7 +208,8 @@
 		});
 		box.append(inp, list, note);
 		show();
-		ask();
+		setTimeout(load, 0);   // the box is in the page by then
 		return box;
 	};
+	window.FundusNames.forget = () => lists.clear();
 })();

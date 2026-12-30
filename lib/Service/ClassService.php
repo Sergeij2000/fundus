@@ -122,7 +122,7 @@ class ClassService {
 	/** Senders the user's entries have, most frequent first (suggestions). */
 	private function senders(string $uid): array {
 		try {
-			return array_map('strval', array_keys(array_slice($this->store->senders($uid), 0, 300, true)));
+			return array_map('strval', array_keys(array_slice(\OCP\Server::get(NameList::class)->of($uid)['from'], 0, 300, true)));
 		} catch (\Throwable $e) {
 			return [];
 		}

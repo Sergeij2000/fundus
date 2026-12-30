@@ -169,11 +169,12 @@ class PaperLines {
 
 	/**
 	 * The entries of these recipients, by key(), and the letters to a practice that name one of them as the patient. @param list<string> $keys
+	 * @param list<string> $wild names with a star (Names, rule 7), for the patients: the recipients among them the caller has put into $keys
 	 * @return array<int,true> of all users: the caller cuts them with his own
 	 */
-	public function sentTo(array $keys): array {
+	public function sentTo(array $keys, array $wild = []): array {
 		$keys = array_values(array_filter(array_unique($keys), fn ($k) => $k !== ''));
-		if ($keys === []) {
+		if ($keys === [] && $wild === []) {
 			return [];
 		}
 		$out = [];
@@ -182,7 +183,7 @@ class PaperLines {
 			->where($qb->expr()->orX($qb->expr()->in('to_key', $qb->createNamedParameter($keys, IQueryBuilder::PARAM_STR_ARRAY)), $qb->expr()->neq('near', $qb->createNamedParameter(''))));
 		$r = $qb->executeQuery();
 		while (($row = $r->fetch()) !== false) {
-			$named = (string)$row['near'] !== '' && array_filter($keys, fn ($k) => str_contains(' ' . $row['near'] . ' ', ' ' . $k . ' ')) !== [];
+			$named = (string)$row['near'] !== '' && array_filter($keys, fn ($k) => str_contains(' ' . $row['near'] . ' ', ' ' . $k . ' ')) + array_filter($wild, fn ($w) => Names::hits($w, (string)$row['near']) !== null) !== [];
 			if ($named || in_array((string)$row['to_key'], $keys, true)) {
 				$out[(int)$row['file_id']] = true;
 			}
@@ -216,34 +217,30 @@ class PaperLines {
 
 	/**
 	 * The recipients on this user's papers, the most frequent first. @param ?int[] $ids only these @param string $like a part of the name, '' all
-	 * @param array<int,true> $not left out (the private area) @return list<array{n:string,c:int,k:string}>
+	 * @return list<array{n:string,c:int,k:string}>
 	 */
-	public function names(string $uid, string $like = '', ?array $ids = null, array $not = []): array {
+	public function names(string $uid, string $like = '', ?array $ids = null): array {
 		$of = $c = [];
-		// all in one question, and what is left out taken off again: a user may have a hundred thousand papers
-		foreach ([[$ids === null ? [null] : array_chunk($ids, 500), 1], [array_chunk($ids === null ? array_keys($not) : array_keys(array_intersect_key($not, array_flip($ids))), 500), -1]] as [$parts, $sign]) {
-			foreach ($parts as $some) {
-				$qb = $this->db->getQueryBuilder();
-				$qb->select('p.to_key', 'p.to_name', 'p.flags')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
-					->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.to_key', $qb->createNamedParameter('')))
-					->groupBy('p.to_key', 'p.to_name', 'p.flags');
-				foreach (Alike::words(Alike::norm($like)) as $w) {
-					$qb->andWhere($qb->expr()->like('p.to_key', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($w) . '%')));
-				}
-				if ($some !== null) {
-					$qb->andWhere($qb->expr()->in('p.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
-				}
-				$r = $qb->executeQuery();
-				while (($row = $r->fetch()) !== false) {
-					$k = (string)$row['to_key'];
-					$n = Names::listed((string)$row['to_name'], ((int)$row['flags'] & 1) > 0);
-					$c[$k] = ($c[$k] ?? 0) + $sign * (int)$row['n'];
-					$of[$k][$n] = ($of[$k][$n] ?? 0) + $sign * (int)$row['n'];
-				}
-				$r->closeCursor();
+		foreach ($ids === null ? [null] : array_chunk($ids, 500) as $some) {   // counted by the database: a user may have a hundred thousand papers
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('p.to_key', 'p.to_name', 'p.flags')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->neq('p.to_key', $qb->createNamedParameter('')))
+				->groupBy('p.to_key', 'p.to_name', 'p.flags');
+			foreach (Alike::words(Alike::norm($like)) as $w) {
+				$qb->andWhere($qb->expr()->like('p.to_key', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($w) . '%')));
 			}
+			if ($some !== null) {
+				$qb->andWhere($qb->expr()->in('p.file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)));
+			}
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$k = (string)$row['to_key'];
+				$n = Names::listed((string)$row['to_name'], ((int)$row['flags'] & 1) > 0);
+				$c[$k] = ($c[$k] ?? 0) + (int)$row['n'];
+				$of[$k][$n] = ($of[$k][$n] ?? 0) + (int)$row['n'];
+			}
+			$r->closeCursor();
 		}
-		$c = array_filter($c, fn ($n) => $n > 0);
 		arsort($c);
 		$out = [];
 		foreach ($c as $k => $n) {

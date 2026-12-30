@@ -153,6 +153,13 @@ Under **Rules**, at **Sorted by**, tap **+ Level** and then **A level of your ow
 - **a word:** for “Kind of insurance”, say, the words liability, household and pension. Fundus looks for them in the whole text, and each gets a tab.
 - **a number:** you say what stands before it, for example “Customer number”. Each number gets a tab.
 
+**One person, two spellings?** When “Example, Erika” and “Example, Erika Maria Louise” stand there as two tabs, tap the level under **Sorted by**, for example **Recipient**:
+
+1. Choose “Example, Erika” from the list. That is what the tab will be called.
+2. Tap **+ Alias …** in her line and choose “Example, Erika Maria Louise”. Her documents now lie in the tab “Example, Erika”, too.
+
+An alias holds everywhere: in all filing binders and in the [rules](#fh-rule-lines). The × at the alias separates the two again. Instead of single aliases you can enter “Example, Erika*”. The star stands for any further given names, and the tab is called “Example, Erika”.
+
 You can change later whether a level is a name or a word: tap the level. Levels from versions before 1.3.6.39 are words. A level without names or words does nothing; the rules say so. Levels of your own also come into being [when you file](#fh-place-order).
 
 ### Rules with “and” and “or” {#fh-rule-lines}

@@ -8,6 +8,7 @@
  *       o.all (levels to add: [{ id, name }]) – only where no document is at hand to tap in
  *       o.own(name, kind, entries, label) → the new level { k, name }: "A level of your own …" at the end of that list (1.3.6.15); what it is – a name, a word, a
  *       number – is chosen first (1.3.6.39), then only what belongs to that can be entered. o.kind(level, 'name'|'word'): changed later
+ *       o.also(level, name, add, away): other spellings of a name, its aliases ("+ Alias …", 1.3.6.40, Jo: like "+ and …"); a level's 'also': name → aliases
  *       o.names(level, add, away): its names or words, at the level. o.known(level id or '', typed): the known names (06-names.js). Of a level: kind, label
  *       o.keep  an object that lives longer than the drawing: which level stands open – the page is drawn anew whenever a number comes in
  *   FundusOrder.tree(box, r, o)  what sorted() answered: names and numbers, "without …" faint
@@ -42,6 +43,14 @@
 .fx-ord-word { display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; padding: 2px 3px 2px 10px; border: 1px solid var(--ord-line); border-radius: 999px; background: var(--ord-card); font-size: 14px; overflow-wrap: anywhere; }
 .fx-ord button.fx-ord-wordx, #fundus-admin .fx-ord button.fx-ord-wordx { min-width: 0; min-height: 0; width: 24px; height: 24px; margin: 0; padding: 0; border: 0 !important; background: transparent; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
 .fx-ord input.fx-ord-field, #fundus-admin .fx-ord input.fx-ord-field { flex: 1 1 140px; min-width: 0; min-height: 36px; margin: 0; box-sizing: border-box; }
+.fx-ord-nline { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--ord-line); border-radius: 9px; background: var(--ord-card); }
+.fx-ord-nline > .fx-ord-word { background: #f3e0ea; border-color: #e3c4d4; color: #74204d; }
+.fx-ord button.fx-ord-alias, #fundus-admin .fx-ord button.fx-ord-alias { min-height: 30px; padding: 1px 9px; }
+@media (pointer: coarse) { .fx-ord button.fx-ord-alias, #fundus-admin .fx-ord button.fx-ord-alias { min-height: 36px; } }
+.fx-ord button.fx-ord-shut, #fundus-admin .fx-ord button.fx-ord-shut { margin-left: auto; width: 30px; height: 30px; font-size: 20px; }
+@media (prefers-color-scheme: dark) { .fx-ord-nline > .fx-ord-word { background: #4d2a3d; border-color: #6d4058; color: #f5d3e4; } }
+body[data-themes*="dark"] .fx-ord-nline > .fx-ord-word { background: #4d2a3d; border-color: #6d4058; color: #f5d3e4; }
+body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; border-color: #e3c4d4; color: #74204d; }
 .fx-ord-new { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .fx-ord-new input.fx-ord-field, #fundus-admin .fx-ord .fx-ord-new input.fx-ord-field { flex: none; width: 100%; }
 .fx-ord-btns { display: flex; justify-content: flex-end; gap: 8px; }
@@ -58,6 +67,8 @@
 	border-bottom: 1px solid var(--ord-line) !important; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: normal; line-height: 1.35; text-align: left; overflow-wrap: anywhere; white-space: normal; cursor: pointer; }
 .fx-names button.fx-names-row.fx-on, #fundus-admin .fx-names button.fx-names-row.fx-on { background: #efe6c8; color: #4c3f10; }
 .fx-names .fx-on .fx-ord-n { color: inherit; }
+.fx-names .fx-ord-n { flex: none; white-space: nowrap; }
+.fx-ord-words:has(> .fx-ord-nline > .fx-names) > .fx-names { display: none; }   /* an alias is being chosen: one list at a time */
 @media (hover: hover) { .fx-names button.fx-names-row:not(.fx-on):hover, #fundus-admin .fx-names button.fx-names-row:not(.fx-on):hover { background: var(--fa-field, var(--color-background-hover, #f4f0e2)); } }
 @media (pointer: coarse) { .fx-names button.fx-names-row, #fundus-admin .fx-names button.fx-names-row { min-height: 44px; } }
 .fx-ord-err { color: #b3261e; } .fx-ord-err:empty { display: none; }
@@ -175,15 +186,57 @@
 				: tr('Fundus reads this name from the document by itself. Names entered here also count in the file name or title.'))
 				: (name ? tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.') : tr('Each of these gets a tab of its own'))));
 			const list = el('div', 'fx-ord-wordlist');
-			chips(list, l.names, (n) => o.names(l, [], [n]));
-			w.appendChild(list);
 			if (name) {
 				keep.names = keep.names || {};
-				w.appendChild(window.FundusNames({ tr, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known ? (q) => o.known(l.k, q) : null, pick: (n) => o.names(l, [n], []) }));
+				if (l.names.length && o.also) {
+					w.appendChild(el('div', 'fx-ord-what', tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')));
+				}
+				l.names.forEach((n) => w.appendChild(nameLine(l, n)));
+				w.appendChild(window.FundusNames({ tr, level: l.k, have: l.names, keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
 			} else {
+				chips(list, l.names, (n) => o.names(l, [], [n]));
+				w.appendChild(list);
 				list.appendChild(wordField((v) => o.names(l, v, [])));
 			}
 			return w;
+		};
+		/** A name with its aliases in a line, as the lines of the rules: "Sample, Erika alias Sample, Erika Maria [+ Alias …]". */
+		const nameLine = (l, n) => {
+			const also = (l.also || {})[n] || [];
+			const box = el('div', 'fx-ord-nline');
+			chips(box, [n], () => o.names(l, [], [n]));
+			also.forEach((a) => {
+				box.appendChild(el('span', 'fx-ord-sep', tr('alias')));
+				chips(box, [a], () => o.also(l, n, [], [a]));
+			});
+			if (!o.also) {
+				return box;
+			}
+			if (keep.alias === l.k + '|' + n) {
+				const shut = () => {
+					keep.alias = null;
+					const now = nameLine(l, n);
+					box.replaceWith(now);
+				};
+				const x = btn('fx-ord-wordx fx-ord-shut', '×', shut);
+				x.setAttribute('aria-label', tr('Cancel'));
+				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, like: n, have: [n].concat(also), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
+					pick: (a) => {
+						keep.alias = null;
+						o.also(l, n, [a], []);
+					} }));
+			} else {
+				box.appendChild(btn('fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'), () => {
+					keep.alias = l.k + '|' + n;
+					keep.names.alias = {};
+					const now = nameLine(l, n);
+					box.replaceWith(now);
+					if (!window.matchMedia('(pointer: coarse)').matches) {
+						now.querySelector('input').focus({ preventScroll: true });
+					}
+				}));
+			}
+			return box;
 		};
 		/** Entered already: each with a × */
 		const chips = (list, all, away) => all.forEach((n) => {
@@ -293,7 +346,7 @@
 			});
 			if (d.kind === 'name') {
 				f.append(el('div', 'fx-ord-what', tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.')), list,
-					window.FundusNames({ tr, have: d.list, keep: d.names, known: o.known ? (q) => o.known('', q) : null, pick: (n) => put([n]) }));
+					window.FundusNames({ tr, level: '', have: d.list, keep: d.names, known: o.known, pick: (n) => put([n]) }));
 			} else if (d.kind === 'word') {
 				list.appendChild(wordField(put, true));
 				f.append(el('div', 'fx-ord-what', tr('Each word gets a tab. You can also leave this empty and tap the words in your documents when you file.')), list);
