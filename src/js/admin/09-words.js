@@ -6,6 +6,8 @@
  *  2. Yellow: built-in, green: added, grey and struck through: switched off (the arrow has it again). × removes an own word, switches a built-in one off.
  *  3. Nothing is sent before "Apply": each change makes Fundus look through all documents. Until then the line at the foot says so.
  *  4. Enter takes exactly what was typed; what is left typed is taken, too, several with ";". A word that is there already is shown, not added twice.
+ *  5. Inside a group some lists stand together under a heading of their own, shut at first like the group (1.3.6.50). Of a long list – the given names – only the
+ *     beginning is shown until all are asked for; a search shows the words it found, what is changed is always there.
  * Test: tests/ui/word_lists.js
  */
 (function () {
@@ -47,7 +49,8 @@
 		const LANG = { de: t('German'), en: t('English'), any: t('Any language') };
 		let S = null;        // as the server has it: groups > lists > rows > words
 		let kept = '{}';     // what is changed there, as send() writes it
-		const open = new Set();
+		const open = new Set();   // groups, "group/heading", and lists shown whole ("all/list")
+		const LONG = 60;
 		let adding = '';     // "list/language" whose field is open
 		let only = false;    // only what is changed
 		let busy = false;
@@ -176,6 +179,23 @@
 			c.appendChild(x);
 			return c;
 		};
+		/** The head of a group, or of a heading inside it: opens and shuts it, but not while a search or "only changed" decides what is open. */
+		const foldHead = (cls, key, on, name, hint) => {
+			const h = button('fundus-fold-btn fundus-w-h ' + cls, undefined, () => {
+				if (!find.value.trim() && !only) {
+					open[on ? 'delete' : 'add'](key);
+					draw();
+					const again = body.querySelector('[data-g="' + key + '"]');
+					if (again) {
+						again.focus({ preventScroll: true });
+					}
+				}
+			});
+			h.dataset.g = key;
+			h.setAttribute('aria-expanded', String(on));
+			h.append(el('span', 'fundus-fold-arrow', on ? '▾' : '▸'), el('b', '', name), el('span', 'fundus-w-sub', hint));
+			return h;
+		};
 		function draw() {
 			if (!S) {
 				return;
@@ -199,32 +219,42 @@
 				shown++;
 				const on = !!q || only || open.has(g.id);
 				const cat = el('div', 'fundus-w-cat');
-				const h = button('fundus-fold-btn fundus-w-h', undefined, () => {
-					if (!q && !only) {
-						open[on ? 'delete' : 'add'](g.id);
-						draw();
-						const again = body.querySelector('[data-g="' + g.id + '"]');
-						if (again) {
-							again.focus({ preventScroll: true });
-						}
-					}
-				});
-				h.dataset.g = g.id;
-				h.setAttribute('aria-expanded', String(on));
-				h.append(el('span', 'fundus-fold-arrow', on ? '▾' : '▸'), el('b', '', g.name), el('span', 'fundus-w-sub', g.hint));
-				cat.appendChild(h);
+				cat.appendChild(foldHead('', g.id, on, g.name, g.hint));
 				if (on) {
 					const inner = el('div', 'fundus-w-inner');
 					inner.appendChild(el('p', 'fundus-w-fixed', g.fixed));
+					let last = null;    // the heading the rows stand under
+					let shut = false;
 					lists.forEach((l) => {
-						const row = el('div', 'fundus-w-row');
+						const head = g.lists.slice(0, g.lists.indexOf(l) + 1).reverse().find((x) => x.part);
+						if (head && head !== last) {
+							last = head;
+							const key = g.id + '/' + head.id;
+							shut = !q && !only && !open.has(key);
+							inner.appendChild(foldHead('fundus-w-part', key, !shut, head.part[0], head.part[1]));
+						}
+						if (shut) {
+							return;
+						}
+						const row = el('div', 'fundus-w-row' + (l.names ? ' fundus-w-names' : ''));
 						const left = el('div', 'fundus-w-l');
-						left.append(el('b', '', l.title), el('span', '', l.hint));
+						left.appendChild(el('b', '', l.title));
+						if (l.hint) {
+							left.appendChild(el('span', '', l.hint));
+						}
 						const right = el('div', 'fundus-w-r');
 						l.rows.forEach((r) => {
 							const line = el('div', 'fundus-w-line');
 							const cb = el('div', 'fundus-bd-chipbox');
-							r.words.forEach((w) => cb.appendChild(chip(l, r, w, q)));
+							const all = r.words.length <= LONG || open.has('all/' + l.id);
+							const some = all ? r.words : r.words.filter((w, i) => w.own || w.off || (q && !l.title.toLowerCase().includes(q) ? w.w.toLowerCase().includes(q) : i < LONG / 2));
+							some.forEach((w) => cb.appendChild(chip(l, r, w, q)));
+							if (some.length < r.words.length) {
+								cb.appendChild(button('fundus-w-add fundus-w-all', t('Show all {n}', { n: r.words.length }), () => {
+									open.add('all/' + l.id);
+									draw();
+								}));
+							}
 							const key = l.id + '/' + r.lang;
 							if (adding === key) {
 								cb.appendChild(field(l, r));

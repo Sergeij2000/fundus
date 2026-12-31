@@ -14,7 +14,9 @@ use OCP\IConfig;
  * JSON value; without it the defaults below. A change makes every entry be recognised anew
  * (IndexStore::fillClasses, by the rules' fingerprint).
  *
- * Words: they name a type in a query ("rechnungen") – and, beyond the built-in ones, mark it in a document's head.
+ * Words: they name a type in a query ("rechnungen") – and, beyond the built-in ones, mark it in a document's head. Since 1.3.6.50 they are seen and changed in
+ * "Document recognition" (WordLists), like all others: what a list saved before, or taken over from a file, holds beyond the delivered words is shown there as
+ * one's own (inherited()), and moves into the word lists as soon as something is changed there (handOver()).
  */
 class DocRules {
 	/** Raise when built-in words are added (DocWords): lists saved before get them. */
@@ -30,7 +32,7 @@ class DocRules {
 	public static function builtinTypes(): array {
 		$out = [];
 		foreach (DocWords::TYPES as $id => $t) {
-			$out[$id] = [$t['label'], DocWords::all($t)];   // both languages, always
+			$out[$id] = [$t['label'], DocWords::named($id)];   // both languages, always
 		}
 		return $out;
 	}
@@ -58,7 +60,63 @@ class DocRules {
 
 	public function load(): array {
 		$saved = json_decode($this->config->getAppValue('fundus', 'doc_rules', ''), true);
-		return is_array($saved) ? self::complete($saved) : self::defaults();
+		return is_array($saved) ? self::withLists(self::complete($saved)) : self::defaults();
+	}
+
+	/** A saved list with what was changed in the word lists since (DocWords::own()). */
+	private static function withLists(array $rules): array {
+		foreach ($rules['types'] as &$e) {
+			if (isset(DocWords::TYPES[$e['id']])) {
+				$off = array_diff(DocWords::delivered('say_' . $e['id']), DocWords::words('say_' . $e['id']));
+				$own = DocWords::bare(array_merge(DocWords::addedWords('say_' . $e['id']), DocWords::addedWords('kind_' . $e['id'])));
+				$e['words'] = array_values(array_unique(array_merge(array_diff($e['words'], $off), $own)));
+			}
+		}
+		unset($e);
+		return $rules;
+	}
+
+	/** The words of an entry that recognise it although no word list has them: an own type's, or left from a saved list or a file. @return list<string> */
+	public static function extra(array $e): array {
+		if (!isset(DocWords::TYPES[$e['id']])) {
+			return array_values($e['words']);
+		}
+		return array_values(array_diff($e['words'], DocWords::delivered('say_' . $e['id']), DocWords::bare(array_merge(DocWords::addedWords('say_' . $e['id']), DocWords::addedWords('kind_' . $e['id'])))));
+	}
+
+	/** What a saved list holds beyond the delivered words, written as the word lists have it: list => add, off. A word of more than four letters also began a longer one: "*". */
+	public function inherited(): array {
+		$out = [];
+		foreach ($this->config->getAppValue('fundus', 'doc_rules', '') === '' ? [] : $this->load()['types'] as $e) {
+			if (!isset(DocWords::TYPES[$e['id']])) {
+				continue;
+			}
+			$add = array_map(fn ($w) => mb_strlen($w, 'UTF-8') > 4 ? $w . '*' : $w, self::extra($e));
+			$off = array_values(array_diff(DocWords::words('say_' . $e['id']), $e['words'], DocWords::bare(DocWords::addedWords('say_' . $e['id']))));
+			if ($add !== []) {
+				$out['kind_' . $e['id']] = ['add' => ['de' => $add]];
+			}
+			if ($off !== []) {
+				$out['say_' . $e['id']] = ['off' => $off];
+			}
+		}
+		return $out;
+	}
+
+	/** The word lists have it all from now on: the saved list's built-in types go back to the delivered words. Names, own types and what is switched off stay. */
+	public function handOver(): void {
+		self::$rules = null;
+		$saved = json_decode($this->config->getAppValue('fundus', 'doc_rules', ''), true);
+		if (!is_array($saved)) {
+			return;
+		}
+		foreach ($saved['types'] ?? [] as $i => $e) {
+			if (isset(DocWords::TYPES[$e['id'] ?? ''])) {
+				$saved['types'][$i]['words'] = DocWords::delivered('say_' . $e['id']);
+			}
+		}
+		$saved['words'] = self::WORDS;
+		$this->config->setAppValue('fundus', 'doc_rules', (string)json_encode($saved, JSON_UNESCAPED_UNICODE));
 	}
 
 	/** A saved list with the built-ins it does not know yet (a later version adds some) – at their place. */

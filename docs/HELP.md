@@ -597,12 +597,15 @@ Fundus takes the year from the first of these it finds: the date in the file nam
 
 Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””.
 
-The administrator sees and changes these words in the administration settings of Fundus under **Document recognition**:
+Fundus also recognises the kind of a document, names of persons, subject, date and numbers by words. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
 
 - **Look for a word** shows whether a word is in a list, and in which.
 - **+ Word …** adds one of your own. A `*` at its beginning or end stands for any letters, so `*clinic*` fits “polyclinics”, too.
 - **×** removes a word of your own and switches a built-in one off. The arrow switches it on again.
+- **Show all** stands at long lists, for example the given names.
 - **Take over** saves all changes together. Fundus then looks through all documents once in the background. With very many documents this takes hours.
+
+Fundus does not take a fee note for an invoice? Then the administrator adds the words “fee note” under **Kind of document** at **Invoice**. One word of your own is always enough, and a search for “fee note” then prefers invoices. A rare given name is added under **Names of persons**.
 
 <a id="fh-place-broken"></a>
 

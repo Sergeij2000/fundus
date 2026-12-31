@@ -532,12 +532,15 @@ Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, de
 
 Empfänger, Absender und Konto liest Fundus zuerst nach ihrer Lage auf dem Blatt. Daneben hilft eine Liste von Wörtern: Hinter „Kontoinhaber:“ steht zum Beispiel der Name des Empfängers. In den Eigenschaften steht dann „steht hinter „Kontoinhaber““.
 
-Der Administrator sieht und ändert diese Wörter in den Verwaltungseinstellungen von Fundus unter **Dokumenten-Erkennung**:
+Ebenso erkennt Fundus die Art eines Dokuments, Namen von Personen, Betreff, Datum und Nummern an Wörtern. Der Administrator sieht und ändert sie alle in den Verwaltungseinstellungen von Fundus unter **Dokumenten-Erkennung**:
 
 - **Wort suchen** zeigt, ob und in welcher Liste ein Wort steht.
 - **+ Wort …** ergänzt ein eigenes. Ein `*` am Anfang oder Ende steht für beliebige Buchstaben, `*klinik*` passt also auch auf „Tagesklinik“.
 - **×** entfernt ein eigenes Wort und schaltet ein eingebautes ab. Der Pfeil schaltet es wieder ein.
+- **Alle zeigen** steht bei langen Listen, zum Beispiel bei den Vornamen.
 - **Übernehmen** speichert alle Änderungen zusammen. Danach prüft Fundus alle Dokumente einmal im Hintergrund. Bei sehr vielen Dokumenten dauert das Stunden.
+
+Hält Fundus eine Honorarnote nicht für eine Rechnung? Dann ergänzt der Administrator unter **Art des Dokuments** bei **Rechnung** das Wort „Honorarnote“. Ein eigenes Wort genügt immer allein, und die Suche nach „Honorarnote“ bevorzugt dann Rechnungen. Einen seltenen Vornamen ergänzt er unter **Namen von Personen**.
 
 ### PDFs mit beschädigtem Text {#fh-place-broken}
 

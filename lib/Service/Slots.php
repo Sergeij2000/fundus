@@ -41,9 +41,6 @@ final class Slots {
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
-	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
-	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
-
 	/** Is it the name of a doctor, a practice, a hospital? The words: DocWords, 'practice'. */
 	public static function isDoctor(string $s): bool {
 		return preg_match(self::firmOf('doctor'), $s) === 1;
@@ -86,7 +83,7 @@ final class Slots {
 	/** A name without what stands around it now and then, as norm() writes it, without the outer spaces. */
 	public static function core(string $words): string {
 		$n = trim(Alike::norm($words));
-		$c = trim(preg_replace('/ +/', ' ', preg_replace('/(?<!\S)(?:' . self::ROUND . ')(?!\S)/u', '', $n) ?? $n) ?? $n);
+		$c = trim(preg_replace('/ +/', ' ', preg_replace('/(?<!\S)(?:' . DocWords::normed('around') . ')(?!\S)/u', '', $n) ?? $n) ?? $n);
 		return str_contains($c, ' ') || $c === $n ? $c : $n;   // one word left of several says too little: "Praxis Beispiel" stays whole
 	}
 
@@ -133,7 +130,7 @@ final class Slots {
 
 	/** A text (made by Alike::norm()) as core() writes names. */
 	public static function plainText(string $norm): string {
-		return preg_replace('/ (?:' . self::ROUND . ')(?= )/u', '', $norm) ?? $norm;
+		return preg_replace('/ (?:' . DocWords::normed('around') . ')(?= )/u', '', $norm) ?? $norm;
 	}
 
 	/** Where these words stand in the text: the offset, or null. */
@@ -319,20 +316,19 @@ final class Slots {
 		$top = mb_substr($raw, 0, 2500, 'UTF-8');
 		$day = '(0?[1-9]|[12]\d|3[01])[. \/\-]{1,2}(0?[1-9]|1[0-2]|\p{L}{3,9})[. \/\-]{1,2}((?:19|20)\d\d)(?!\d)';
 		// a statement's period is its date, by the last day (1.3.6.28): "Kontoauszug vom 01.11.2025 bis 28.11.2025"
-		if (self::isStatement($top) && preg_match('/(?:ausz[uü]ge?|zeitraum|period)\D{0,20}(?:vom|von|from)?\s*(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:(?:19|20)\d\d)?\s*(?:bis|-|–|to)\s*(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d\d)(?!\d)/iu', $top, $m)
+		if (self::isStatement($top) && preg_match('/(?:' . DocWords::of('periodof') . ')\D{0,20}\s*(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.(?:(?:19|20)\d\d)?\s*(?:' . DocWords::of('until') . '|-|–)\s*(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.((?:19|20)\d\d)(?!\d)/iu', $top, $m)
 			&& checkdate((int)$m[2], (int)$m[1], (int)$m[3]) && mktime(0, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3]) <= time() + 31 * 86400) {
 			return sprintf('%04d-%02d', $m[3], $m[2]);
 		}
 		// Since 1.3.6.16 this decides the year in every binder, so it has to be sure rather than find something: not when somebody was born, a
 		// contract began or a law was made, not another letter's date, not the first day of a period.
-		$not = '/geburt|gebor|(?<!\p{L})geb\.?\s|fällig|gültig|ablauf|verfall|haltbar|vertrag|eintritt|beginn|zulassung|bestell|auftrag|antrag|liefer|schreiben|brief|mail|police'
-			. '|gesetz|ordnung|satzung|fassung|urteil|zeitraum|periode|seit\s|birth|born|due|expir|contract|order|since|period/iu';
+		$not = '/(?<!\p{L})(?:' . DocWords::of('notdated') . ')(?!\p{L})/iu';
 		// "Musterstadt, 02.05.2026", not "Max Muster, 01.02.1980": two words with a capital are a person unless they begin or go on like a town
-		$town = '(?:\p{Lu}[\p{L}\-]{2,30}|(?:Bad|Sankt|St\.|Neu|Alt|Groß|Klein|Burg|Markt|Hann\.|Castrop|New|Fort)[ ]\p{Lu}[\p{L}\-]+|\p{Lu}[\p{L}\-]+(?:[ ]\/?[ ]?(?:am|an|der|im|in|bei|ob|vor|a\.|d\.)){1,2}[ ]\p{Lu}?[\p{L}.\-]+)';
+		$town = '(?:\p{Lu}[\p{L}\-]{2,30}|(?:' . DocWords::of('townwords') . ')[ ]\p{Lu}[\p{L}\-]+|\p{Lu}[\p{L}\-]+(?:[ ]\/?[ ]?(?:am|an|der|im|in|bei|ob|vor|a\.|d\.)){1,2}[ ]\p{Lu}?[\p{L}.\-]+)';
 		$named = 'den\s+|dem\s+';
-		foreach (['(?<!\p{L})(?:\p{L}{0,14}datum|date|dated)\s*[:.]?\s*(?:\p{L}+,?\s+)?(?:den\s+)?', '(?m:^)\s*(?:' . $town . ',\s*(?:' . $named . ')?|\p{Lu}[\p{L}\-\/ ]{2,30},\s*(?:' . $named . '))',
-			'(?<!\p{L})vom\s+',
-			'(?<!\p{L})(?:stand|aktualisierung|(?:erstellt|aktualisiert|ausgestellt|gedruckt)(?:\s+am)?|updated|issued|printed)\s*[:.]?\s*'] as $before) {
+		foreach (['(?<!\p{L})(?:' . DocWords::of('dated') . ')\s*[:.]?\s*(?:\p{L}+,?\s+)?(?:den\s+)?', '(?m:^)\s*(?:' . $town . ',\s*(?:' . $named . ')?|\p{Lu}[\p{L}\-\/ ]{2,30},\s*(?:' . $named . '))',
+			'(?<!\p{L})(?:' . DocWords::of('datedof') . ')\s+',
+			'(?<!\p{L})(?:' . DocWords::of('datedlast') . ')(?:\s+am)?\s*[:.]?\s*'] as $before) {
 			$best = 0;
 			if (preg_match_all('/' . $before . $day . '/u' . 'i', $top, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 				foreach ($m as $x) {
@@ -342,7 +338,7 @@ final class Slots {
 					}
 					$mo = ctype_digit($x[2][0]) ? (int)$x[2][0] : (BinderService::monthOfName($x[2][0]) ?? 0);
 					$line = (string)strrchr("\n" . substr($top, 0, (int)$x[0][1]), "\n");
-					if (preg_match($not, mb_substr($line, -45, null, 'UTF-8') . $x[0][0]) || preg_match('/^\s*(?:bis|-|–|to)\s*\d/iu', substr($top, $x[0][1] + strlen($x[0][0]), 24))) {
+					if (preg_match($not, mb_substr($line, -45, null, 'UTF-8') . $x[0][0]) || preg_match('/^\s*(?:' . DocWords::of('until') . '|-|–)\s*\d/iu', substr($top, $x[0][1] + strlen($x[0][0]), 24))) {
 						continue;
 					}
 					$t = $mo > 0 && checkdate($mo, (int)$x[1][0], (int)$x[3][0]) ? (int)mktime(0, 0, 0, $mo, (int)$x[1][0], (int)$x[3][0]) : 0;
@@ -358,8 +354,6 @@ final class Slots {
 		return '';
 	}
 
-	private const ACCOUNT_WORDS = ['kontonummer', 'konto nr', 'kto nr', 'girokonto nr', 'sparkonto nr', 'konto depot', 'konto', 'kto', 'depotnummer', 'depot nr', 'account number', 'account no'];
-
 	/**
 	 * The account a paper is about: the first one on it, named so or an IBAN – several statements in one file go by the first (1.3.6.18). An IBAN
 	 * IS an account number (1.3.6.17, Jo): where the number named is that of an IBAN on the same paper, only written with the branch before it or
@@ -371,7 +365,7 @@ final class Slots {
 		$raw = self::ownPart($raw);
 		$ibans = self::ibans($raw);
 		$first = [];   // where => what
-		foreach (self::ACCOUNT_WORDS as $l) {
+		foreach (array_merge(DocWords::words('accountlabel'), DocWords::bare(DocWords::addedWords('accountno'))) as $l) {
 			$v = self::behind($raw, $l);
 			$n = self::accountKey($v);
 			// neither a statement's number nor a reference of 20 digits
@@ -467,7 +461,7 @@ final class Slots {
 		if ($n === '' && $iban !== '' && isset($learned[Banks::codeOf($iban)])) {
 			return [(string)$learned[Banks::codeOf($iban)], 'learned'];   // no list knows it: the name tapped on another of its papers
 		}
-		$n = $n ?: (preg_match('/(?<!\p{L})(?:BLZ|Bankleitzahl)[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $say = self::ownPart($raw), $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($say);
+		$n = $n ?: (preg_match('/(?<!\p{L})(?:' . DocWords::of('bankcode') . ')[^\d\n]{0,6}(\d{3}[ ]?\d{3}[ ]?\d{2})(?!\d)/iu', $say = self::ownPart($raw), $m) ? Banks::ofCode($m[1]) : '') ?: Banks::ofBic($say);
 		if ($n !== '') {
 			return [$n, 'code'];
 		}

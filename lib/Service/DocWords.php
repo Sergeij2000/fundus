@@ -13,147 +13,54 @@ namespace OCA\Fundus\Service;
  *  2. Both languages always count, whatever the language of the account: a German reader gets English papers, too, and a type is
  *     kept once for the whole Nextcloud. (The search words of the filing's templates go by the account: BinderWords.)
  *  3. What Fundus itself writes into a subject ("Rechnung · Bestellnr. 4711", "Invoice · Order no. 4711") is in the document's language.
- *  4. A type needs 4 points (DocTypes::typeFrom): a word with 4 or 5 in the head decides alone. So such words must say it by
+ *  4. A kind needs 4 points (DocTypes::typeFrom): a word with 4 or 5 in the head decides alone. So such words must say it by
  *     themselves – "late fee", "past due" and "net pay" stand in ordinary invoices and contracts and are not here.
- *  5. The patterns are plain words with | between, at most a letter with ?: they are shown to the admin (DocTypes::patternWords).
+ *  5. A word of the administrator's own decides alone: whoever adds one to a kind has seen a paper that was not recognised (1.3.6.50).
  *  6. Changed here: raise DocTypes::RULE, then every entry is recognised anew in the background.
  *  7. TO BE SEEN AND CHANGED (1.3.6.49, Jo: "internal definitions are always bad, for nobody can check which there are, and wrong or missing ones can never be
  *     put right without building the app anew"). What stands in LISTS is shown in the administration settings under "Document recognition"; words can be added and
  *     switched off there (WordLists). So: nobody reads LISTS itself but of(), words() and WordLists. A new built-in word goes into LISTS, and into SINCE with its version.
- *     The other constants here follow with the next versions; what is no word but a form – an IBAN, a date – is told in GROUPS.
+ *     What is no word but a form – an IBAN, a date – is told in GROUPS. Since 1.3.6.50 nothing else is left here: kinds of document, names of persons, subject, date
+ *     and numbers stand in LISTS, too. TYPES holds names and points, NUMBER_NAMES and TYPE_NAMES what Fundus writes itself.
  */
 final class DocWords {
 	/**
-	 * type => label (English source, translated by the app); de, en: words that name it in a query and head a subject line;
-	 * find: the patterns on lower-case text, any: those of no language; w: points in the name or title, in the head.
-	 * The order decides a tie.
+	 * The kinds of document: label (English source, translated by the app); w: points for one of its words ('kind_…' in LISTS) in the file name or title, and in
+	 * the head. The order decides a tie. What names a kind in a search and heads a subject line stands in 'say_…'.
 	 */
 	public const TYPES = [
-		'reminder' => ['label' => 'Payment reminder', 'w' => [5, 5],
-			'de' => ['mahnung', 'mahnungen', 'zahlungserinnerung', 'zahlungserinnerungen'],
-			'en' => ['payment reminder', 'payment reminders', 'reminder', 'reminders', 'final notice'],
-			'find' => ['de' => 'mahnung|zahlungserinnerung|letzte mahnung|mahngebühr',
-				'en' => 'payment reminder|reminder notice|first reminder|second reminder|final reminder|final notice|final demand|past due notice|overdue notice|overdue invoice|invoice is overdue|payment is overdue|account is overdue|account is past due|demand for payment']],
-		'invoice' => ['label' => 'Invoice', 'w' => [4, 3],
-			'de' => ['rechnung', 'rechnungen', 'faktura', 'quittung', 'quittungen'],
-			'en' => ['invoice', 'invoices', 'receipt', 'receipts'],
-			'find' => ['de' => 'rechnung|rechnungsnummer|rechnungsnr|rechnungs-nr|rechnungsdatum|rechnungsbetrag|faktura|quittung',
-				'en' => 'invoice|invoice number|invoice date|receipt|tax invoice|electricity bill|gas bill|water bill|utility bill|phone bill|billing date|bill date']],
-		'offer' => ['label' => 'Offer', 'w' => [4, 4],
-			'de' => ['angebot', 'angebote', 'kostenvoranschlag'],
-			'en' => ['offer', 'offers', 'quotation', 'quotations', 'quote', 'quotes', 'estimate', 'estimates'],
-			'find' => ['de' => 'angebotsnummer|angebots-nr|kostenvoranschlag|unser angebot|ihr angebot|angebot nr',
-				'en' => 'quotation|quote number|quote no|sales quote|price quote|our quote|your quote|our offer|cost estimate|written estimate|estimate number|estimate no']],
-		'payslip' => ['label' => 'Payslip', 'w' => [5, 5],
-			'de' => ['gehaltsabrechnung', 'gehaltsabrechnungen', 'lohnabrechnung', 'lohnabrechnungen'],
-			'en' => ['payslip', 'payslips', 'pay slip', 'pay stub', 'pay stubs'],
-			'find' => ['de' => 'gehaltsabrechnung|lohnabrechnung|entgeltabrechnung|verdienstabrechnung|bezügemitteilung',
-				'en' => 'payslip|pay slip|pay stub|paystub|wage slip|salary slip|earnings statement|pay statement|payroll statement']],
-		'statement' => ['label' => 'Bank statement', 'w' => [5, 4],
-			'de' => ['kontoauszug', 'kontoauszüge', 'kontoauszuege'],
-			'en' => ['bank statement', 'bank statements', 'account statement', 'account statements'],
-			'find' => ['de' => 'kontoauszug|sparkonto-auszug|sparkontoauszug|depotauszug|alter kontostand|neuer kontostand|alter saldo|neuer saldo',
-				'en' => 'account statement|bank statement|statement of account|credit card statement|statement period|opening balance|closing balance|beginning balance|ending balance']],
-		'boarding' => ['label' => 'Boarding pass', 'w' => [5, 4],
-			'de' => ['bordkarte', 'bordkarten'],
-			'en' => ['boarding pass', 'boarding passes', 'boardingpass', 'boarding'],
-			'find' => ['de' => 'bordkarte|boarding-zeit|einstiegszeit', 'en' => 'boarding pass|boardingpass|boarding time|boarding group']],
-		'flight' => ['label' => 'Flight documents', 'w' => [4, 2],
-			'de' => ['flugunterlagen', 'flugplan'],
-			'en' => ['flight documents', 'flight plan', 'ofp', 'loadsheet', 'notam', 'notams'],
-			'find' => ['de' => 'flugdurchführungsplan|flugplan|flugunterlagen|flugauftrag',
-				'en' => 'operational flight plan|atc flight plan|flight plan|load sheet|crew briefing|weight and balance|mass and balance|flight documents',
-				'any' => 'ofp|loadsheet|notams?|metar|taf']],
-		'travel' => ['label' => 'Travel documents', 'w' => [4, 2],
-			'de' => ['reiseunterlagen', 'reisebestätigung', 'buchungsbestätigung', 'reiseplan'],
-			'en' => ['travel documents', 'itinerary', 'itineraries', 'booking confirmation', 'reservation confirmation'],
-			'find' => ['de' => 'buchungsbestätigung|reisebestätigung|reiseplan|reiseunterlagen|reservierungsbestätigung|hotelreservierung|flugticket|mietwagen|anreise|abreise|übernachtungen?',
-				'en' => 'booking confirmation|reservation confirmation|itinerary|travel documents|hotel reservation|hotel confirmation|flight ticket|rental car|car rental|car hire|arrival date|departure date|check-out|overnight stays?',
-				'any' => 'e-ticket|eticket|check-in']],
-		'lab' => ['label' => 'Lab report', 'w' => [4, 2],
-			'de' => ['laborbericht', 'laborberichte', 'laborbefund', 'laborbefunde', 'laborwerte', 'labor'],
-			'en' => ['lab report', 'lab reports', 'laboratory report', 'lab results', 'lab', 'laboratory'],
-			'find' => ['de' => 'laborbefund|laborbericht|laborwerte|referenzbereich|normbereich|referenzwerte?|blutbild|hämoglobin|leukozyten|kreatinin|cholesterin',
-				'en' => 'lab report|laboratory report|lab results|laboratory results|reference range|reference ranges|reference interval|normal range|blood test|blood count|hemoglobin|haemoglobin|leukocytes|white blood cells?|creatinine|cholesterol|specimen',
-				'any' => 'mg\/dl|mmol\/l']],
-		'medical' => ['label' => "Doctor's letter", 'w' => [4, 3],
-			'de' => ['arztbrief', 'arztbriefe', 'befund', 'befunde', 'befundbericht', 'entlassungsbericht'],
-			'en' => ["doctor's letter", "doctor's letters", 'medical report', 'medical reports', 'discharge summary', 'referral letter'],
-			'find' => ['de' => 'arztbrief|befundbericht|entlassungsbericht|entlassbrief|epikrise|anamnese|diagnosen?|therapieempfehlung|überweisung an|liebe kollegin|lieber kollege|sehr geehrte frau kollegin|sehr geehrter herr kollege',
-				'en' => 'medical report|discharge summary|discharge letter|referral letter|clinic letter|consultation report|medical history|clinical history|diagnosis|diagnoses|treatment plan|treatment recommendation|clinical findings|dear colleague|dear doctor']],
-		'insurance' => ['label' => 'Insurance', 'w' => [4, 3],
-			'de' => ['versicherung', 'versicherungen', 'police', 'policen', 'versicherungsschein'],
-			'en' => ['insurance', 'insurances', 'insurance policy', 'insurance policies', 'certificate of insurance'],
-			'find' => ['de' => 'versicherungsschein|versicherungsnummer|versicherungsnehmer|versicherungsbedingungen|policennummer|police|beitragsrechnung|versicherungsschutz',
-				'en' => 'insurance policy|certificate of insurance|policyholder|policy holder|policy number|policy schedule|insurance terms|insurance cover|insurance coverage|insurance premium|premium notice|sum insured']],
-		'contract' => ['label' => 'Contract', 'w' => [4, 2],
-			'de' => ['vertrag', 'verträge', 'vertraege'],
-			'en' => ['contract', 'contracts', 'agreement', 'agreements'],
-			'find' => ['de' => 'vertrag|vertragsnummer|mietvertrag|arbeitsvertrag|kaufvertrag|dienstvertrag|vereinbarung',
-				'en' => 'contract|contract number|agreement|lease|terms of employment']],
-		'notice' => ['label' => 'Official notice', 'w' => [4, 3],
-			'de' => ['bescheid', 'bescheide', 'steuerbescheid'],
-			'en' => ['official notice', 'official notices', 'tax assessment', 'tax assessments', 'notice of assessment', 'penalty notice'],
-			'find' => ['de' => 'bescheid|steuerbescheid|einkommensteuerbescheid|bußgeldbescheid|festsetzung|finanzamt|rechtsbehelfsbelehrung',
-				'en' => 'notice of assessment|notice of tax assessment|tax assessment|tax calculation|notice of decision|official notice|penalty notice|penalty charge notice|parking ticket|hm revenue|hmrc|internal revenue service|right of appeal|right to appeal']],
-		'delivery' => ['label' => 'Delivery note', 'w' => [5, 4],
-			'de' => ['lieferschein', 'lieferscheine'],
-			'en' => ['delivery note', 'delivery notes', 'packing slip', 'packing slips', 'packing list'],
-			'find' => ['de' => 'lieferschein|packliste', 'en' => 'delivery note|packing slip|packing list|delivery docket|dispatch note|proof of delivery']],
+		'reminder' => ['label' => 'Payment reminder', 'w' => [5, 5]],
+		'invoice' => ['label' => 'Invoice', 'w' => [4, 3]],
+		'offer' => ['label' => 'Offer', 'w' => [4, 4]],
+		'payslip' => ['label' => 'Payslip', 'w' => [5, 5]],
+		'statement' => ['label' => 'Bank statement', 'w' => [5, 4]],
+		'boarding' => ['label' => 'Boarding pass', 'w' => [5, 4]],
+		'flight' => ['label' => 'Flight documents', 'w' => [4, 2]],
+		'travel' => ['label' => 'Travel documents', 'w' => [4, 2]],
+		'lab' => ['label' => 'Lab report', 'w' => [4, 2]],
+		'medical' => ['label' => "Doctor's letter", 'w' => [4, 3]],
+		'insurance' => ['label' => 'Insurance', 'w' => [4, 3]],
+		'contract' => ['label' => 'Contract', 'w' => [4, 2]],
+		'notice' => ['label' => 'Official notice', 'w' => [4, 3]],
+		'delivery' => ['label' => 'Delivery note', 'w' => [5, 4]],
 		// property management (1.2.6.38, Jo)
-		'budget' => ['label' => 'Budget plan', 'w' => [5, 3],
-			'de' => ['wirtschaftsplan', 'wirtschaftspläne', 'wirtschaftsplaene'],
-			'en' => ['budget plan', 'budget plans', 'annual budget', 'operating budget'],
-			'find' => ['de' => 'wirtschaftsplan|gesamtwirtschaftsplan|einzelwirtschaftsplan|wirtschaftsplanentwurf',
-				'en' => 'budget plan|annual budget|operating budget|proposed budget|draft budget|service charge budget']],
-		'settlement' => ['label' => 'Statement of charges', 'w' => [4, 3],
-			'de' => ['abrechnung', 'abrechnungen', 'nebenkostenabrechnung', 'betriebskostenabrechnung', 'hausgeldabrechnung', 'jahresabrechnung', 'heizkostenabrechnung'],
-			'en' => ['statement of charges', 'service charge statement', 'service charge statements', 'annual statement', 'heating cost statement'],
-			'find' => ['de' => 'nebenkostenabrechnung|betriebskostenabrechnung|hausgeldabrechnung|heizkostenabrechnung|jahresabrechnung|einzelabrechnung|gesamtabrechnung|abrechnung',
-				'en' => 'statement of charges|service charge statement|statement of service charges|service charge reconciliation|heating cost statement|operating cost statement|utility cost statement|annual statement|year-end statement']],
-		'minutes' => ['label' => 'Minutes', 'w' => [4, 3],
-			'de' => ['protokoll', 'protokolle', 'niederschrift', 'beschlussprotokoll'],
-			'en' => ['minutes', 'meeting minutes', 'minutes of meeting', 'minutes of the meeting'],
-			'find' => ['de' => 'protokoll|niederschrift|beschlussprotokoll|versammlungsprotokoll|sitzungsprotokoll|beschluss-sammlung|beschlusssammlung',
-				'en' => 'meeting minutes|board minutes|minutes of meeting|minutes of a meeting|minutes of the meeting|minutes of the annual|minutes of the general|minutes of the extraordinary|minutes of the ordinary|minutes of the board|minutes of the committee|minutes of the owners|minutes taken by|matters arising|apologies for absence']],
-		'invitation' => ['label' => 'Invitation', 'w' => [4, 3],
-			'de' => ['einladung', 'einladungen', 'tagesordnung'],
-			'en' => ['invitation', 'invitations', 'agenda', 'notice of meeting'],
-			'find' => ['de' => 'einladung|tagesordnung', 'en' => 'invitation|agenda|notice of meeting|notice of annual general meeting|notice of the annual general meeting|you are invited|cordially invited']],
-		'manual' => ['label' => 'Manual', 'w' => [5, 3],
-			'de' => ['handbuch', 'handbücher', 'handbuecher', 'bedienungsanleitung', 'bedienungsanleitungen', 'anleitung'],
-			'en' => ['manual', 'manuals', 'user guide', 'user guides', 'operating instructions'],
-			'find' => ['de' => 'bedienungsanleitung|benutzerhandbuch|handbuch|gebrauchsanweisung|betriebsanleitung|installationsanleitung|montageanleitung',
-				'en' => 'user manual|user guide|owner.s manual|instruction manual|operating instructions|instructions for use|installation guide|installation manual|assembly instructions|quick start guide|manual']],
-		// the last choice, by its greeting (GREETING), never by a pattern
-		'letter' => ['label' => 'Letter', 'w' => [0, 0], 'de' => ['brief', 'briefe'], 'en' => ['letter', 'letters'], 'find' => []],
+		'budget' => ['label' => 'Budget plan', 'w' => [5, 3]],
+		'settlement' => ['label' => 'Statement of charges', 'w' => [4, 3]],
+		'minutes' => ['label' => 'Minutes', 'w' => [4, 3]],
+		'invitation' => ['label' => 'Invitation', 'w' => [4, 3]],
+		'manual' => ['label' => 'Manual', 'w' => [5, 3]],
+		// the last choice, by its greeting
+		'letter' => ['label' => 'Letter', 'w' => [0, 0]],
 	];
 
-	/** A letter: how it begins or ends. */
-	public const GREETING = ['de' => 'sehr geehrte|sehr geehrter|mit freundlichen grüßen|mit freundlichem gruß',
-		'en' => 'dear sir|dear sirs|dear madam|dear mr|dear mrs|dear ms|dear dr|to whom it may concern|yours sincerely|yours faithfully|yours truly|sincerely yours'];
-
-	/** An invoice shows its money. */
-	public const MONEY = ['de' => 'mwst|ust|umsatzsteuer|mehrwertsteuer|netto|brutto|gesamtbetrag|endbetrag|zu zahlen|summe',
-		'en' => 'vat|sales tax|gst|net|gross|total|subtotal|amount due|balance due|amount payable'];
-
-	/** A boarding pass names one of these. */
-	public const SEAT = ['de' => 'sitzplatz|sitz|flug|flugsteig', 'en' => 'gate|seat|flight'];
-
-	/** Kinds of numbers: the label Fundus writes, the words that name it in a document. */
-	public const NUMBERS = [
-		'order' => ['de' => ['Bestellnr.', 'bestellnummer|bestell-?nr\\.?|bestellung nr\\.?'], 'en' => ['Order no.', 'order (?:number|no\\.?|id)|order#|purchase order(?: (?:number|no\\.?))?']],
-		'job' => ['de' => ['Auftragsnr.', 'auftragsnummer|auftrags-?nr\\.?'], 'en' => ['Job no.', '(?:job|work order) (?:number|no\\.?)']],
-		'invoice' => ['de' => ['Rechnungsnr.', 'rechnungsnummer|rechnungs-?nr\\.?|rechnung nr\\.?'], 'en' => ['Invoice no.', 'invoice (?:number|no\\.?|id)|invoice#']],
-		'receipt' => ['de' => ['Belegnr.', 'belegnummer|beleg-?nr\\.?|dokument-?nr\\.?|dokumentnummer|quittungsnummer'], 'en' => ['Receipt no.', '(?:receipt|document) (?:number|no\\.?)']],
-		'offer' => ['de' => ['Angebotsnr.', 'angebotsnummer|angebots-?nr\\.?|angebot nr\\.?'], 'en' => ['Quote no.', '(?:quotation|quote|estimate|offer) (?:number|no\\.?)']],
-		'contract' => ['de' => ['Vertragsnr.', 'vertragsnummer|vertrags-?nr\\.?'], 'en' => ['Contract no.', '(?:contract|agreement) (?:number|no\\.?)']],
-		'policy' => ['de' => ['Policennr.', 'versicherungsscheinnummer|versicherungsschein-?nr\\.?|policennummer|policen-?nr\\.?|police nr\\.?|versicherungsnummer'], 'en' => ['Policy no.', '(?:policy|insurance) (?:number|no\\.?)']],
-		'file' => ['de' => ['Az.', 'aktenzeichen|geschäftszeichen|az\\.'], 'en' => ['Ref.', '(?:case|file|reference) (?:number|no\\.?)|(?:our |your )?ref\\.?|(?:our|your) reference']],
-		'tax' => ['de' => ['Steuernr.', 'steuernummer|steuer-?nr\\.?'], 'en' => ['Tax ref.', 'tax (?:reference|number|id)|taxpayer reference|taxpayer identification number|tax identification number|unique taxpayer reference|utr']],
+	/** What Fundus writes itself before a number in a subject, by the paper's language, and … */
+	public const NUMBER_NAMES = [
+		'order' => ['de' => 'Bestellnr.', 'en' => 'Order no.'], 'job' => ['de' => 'Auftragsnr.', 'en' => 'Job no.'], 'invoice' => ['de' => 'Rechnungsnr.', 'en' => 'Invoice no.'],
+		'receipt' => ['de' => 'Belegnr.', 'en' => 'Receipt no.'], 'offer' => ['de' => 'Angebotsnr.', 'en' => 'Quote no.'], 'contract' => ['de' => 'Vertragsnr.', 'en' => 'Contract no.'],
+		'policy' => ['de' => 'Policennr.', 'en' => 'Policy no.'], 'file' => ['de' => 'Az.', 'en' => 'Ref.'], 'tax' => ['de' => 'Steuernr.', 'en' => 'Tax ref.'],
 	];
 
-	/** The word before such a number in a subject, for the types that get one. */
+	/** … the word before such a number in a subject, for the types that get one. */
 	public const TYPE_NAMES = [
 		'invoice' => ['de' => 'Rechnung', 'en' => 'Invoice'], 'reminder' => ['de' => 'Mahnung', 'en' => 'Payment reminder'],
 		'delivery' => ['de' => 'Lieferschein', 'en' => 'Delivery note'], 'offer' => ['de' => 'Angebot', 'en' => 'Offer'],
@@ -161,41 +68,10 @@ final class DocWords {
 		'notice' => ['de' => 'Bescheid', 'en' => 'Official notice'],
 	];
 
-	/** "Betreff: …" */
-	public const SUBJECT = ['de' => 'betreff|betr\.|gegenstand|thema', 'en' => 'subject|re|regarding|concerning'];
-
-	/** A line with one of these is a letterhead's: no subject. */
-	public const NO_SUBJECT = ['de' => 'telefon|iban|bic|ust-?id|steuer-?nr', 'en' => 'tel|fax|phone|telephone|sort code|account no|vat no|vat reg|vat number|routing number'];
-
-	/** After the type's word these go on with a sentence: no heading. */
-	public const SENTENCE = ['de' => 'oder|und|zu|zur|zum|an|bei|mit|ist|wird|wurde|werden|sind|war|haben|hat|kann|können|bitte',
-		'en' => 'or|and|to|is|are|was|were|will|has|have|can|may|must|please|for|of|at|by|with|you|we'];
-
-	/** "Invoice date: …": a field, no heading. German writes it as one word ("Rechnungsdatum"), which the type's word does not match. */
-	public const FIELD = ['de' => 'datum|betrag', 'en' => 'number|no\.?|id|date|amount|total|address|period|status|terms'];
-
-	/** Words of 4 letters and more that say nothing in a heading. */
-	public const FILLER = ['de' => ['zwischen', 'über', 'ueber', 'gegen', 'durch', 'nach', 'unter', 'ihre', 'ihren', 'ihrer', 'unsere', 'unser', 'diese', 'dieser', 'eine', 'einer', 'kopie', 'seite'],
-		'en' => ['between', 'about', 'against', 'through', 'after', 'under', 'from', 'with', 'your', 'ours', 'this', 'these', 'copy', 'original', 'page']];
-
-	/** What follows a heading on the same line: the next block of the letterhead. */
-	public const NEXT_BLOCK = ['de' => 'Firma|Herrn|Seite\s+\d|Tel\.|Telefon|Kundennummer|Kunden-Nr\.?', 'en' => 'Page\s+\d|Phone|Telephone|Customer (?:number|no\.?)|Account (?:number|no\.?)|Bill to|Ship to'];
-
-	/** A period that ends a heading ("vom … bis 31.12.2024", "from … to 31 December 2024"). */
-	public const PERIOD = ['de' => '\bbis\s+\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}\b)',
-		'en' => '\b(?:to|until|through)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+\p{L}{3,9},?\s+\d{4}|\p{L}{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})'];
-
-	public const TITLES = ['de' => 'Prof|Dr|Dipl|Mag', 'en' => 'Sir|Dame'];
-	/** … words no person's name has in it, … */
-	public const NO_PERSON = ['de' => '\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|straße|str|\p{L}*straße|\p{L}*strasse|postfach|filiale|team|abteilung|konto\p{L}*|depot\p{L}*|rechnung\p{L}*|seite|datum|telefon|damen|herren|firma|praxis|finanzamt|\p{L}*amt|stadt|\p{L}*verein|hausverwaltung|verlag|redaktion|vertrieb|kundendienst',
-		'en' => 'gmbh|ag|kg|se|ltd|inc|llc|\p{L}*service|support|sales|office|shop|store|newsletter|news|info|company|limited'];
-	/** … and streets, with the number behind them. */
-	public const STREETS = ['de' => 'str|straße|strasse|weg|platz|allee|gasse|ring|damm|ufer|chaussee', 'en' => 'street|road|lane|avenue|drive'];
-
 	/**
 	 * The lists that are shown and can be changed (rule 7). List => group: where it stands; title, hint: what it is for, English source; de, en, any: the words.
 	 * A word is written as it is shown and looked for just so, a "*" at its end or beginning standing for any letters; where a paper may write it in several
-	 * ways, the pattern follows as its value ('/' as '\/'). Capitals count only in a list with 'case'.
+	 * ways, the pattern follows as its value ('/' as '\/'). Capitals count only in a list with 'case'; one with 'names' is shown with a capital at the beginning.
 	 */
 	public const LISTS = [
 		// ---- for whom
@@ -231,12 +107,17 @@ final class DocWords {
 		'domains' => ['group' => 'from', 'title' => 'Endings of web addresses', 'hint' => 'By “www.sample.com” Fundus knows a sender without a legal form.',
 			'de' => ['de', 'at', 'ch', 'li'], 'en' => ['co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'uk', 'com.au', 'gov.au', 'co.nz', 'ie', 'us', 'ca', 'gov', 'edu'],
 			'any' => ['com', 'eu', 'net', 'org', 'fr', 'it', 'nl', 'io', 'lu', 'be']],
+		'nomail' => ['group' => 'from', 'title' => 'Never a sender', 'hint' => 'Addresses at these providers name no company: “max.sample@gmail.com”. Written without the ending.',
+			'any' => ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo', 'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton',
+				'example', 'w3', 'schema', 'adobe', 'microsoft']],
 		// ---- account and bank
 		'accountno' => ['group' => 'account', 'title' => 'Before the account number', 'hint' => 'The number behind it is the account.',
 			'de' => ['Kontonummer', 'Konto-Nr.' => 'konto[ -]?n(?:umme)?r\.?', 'Kto.' => 'kto\.?(?:[ -]?nr\.?)?', 'Geschäftskto.' => 'gesch(?:ä|ae)ftskto\.?'], 'en' => ['Account number', 'Account no.' => 'account no\.?']],
 		'bankcode' => ['group' => 'account', 'title' => 'Before the bank code', 'hint' => 'The surest sign for the bank.', 'de' => ['Bankleitzahl', 'BLZ'], 'en' => ['Bank code' => 'bank cod(?:e)?']],
 		'card' => ['group' => 'account', 'title' => 'Credit card', 'hint' => 'The number behind it is that of the card.',
 			'de' => ['Kreditkarte', 'Kartennummer', 'Karten-Nr.' => 'karten-nr\.?'], 'en' => ['Credit card', 'Card number', 'Card no.' => 'card no\.?']],
+		'accountlabel' => ['group' => 'account', 'title' => 'Before the account number, on other documents', 'hint' => 'Where a document is no bank statement, or its lines cannot be told by their place.',
+			'de' => ['Kontonummer', 'Konto-Nr.', 'Kto-Nr.', 'Girokonto-Nr.', 'Sparkonto-Nr.', 'Konto/Depot', 'Konto', 'Kto', 'Depotnummer', 'Depot-Nr.'], 'en' => ['Account number', 'Account no']],
 		'banks' => ['group' => 'account', 'title' => 'Names of banks', 'hint' => 'Whoever is called so is a bank. By the bank code Fundus knows it anyway.',
 			'de' => ['Bank' => 'bank(?!\p{L}{4})', 'Sparkasse', 'Kreditinstitut'], 'en' => ['Credit union', 'Building society'],
 			'any' => ['Banca, Banco' => '(?<!\p{L})banc[ao](?!\p{L})', 'Banque' => '(?<!\p{L})banque(?!\p{L})', 'Banka' => '(?<!\p{L})banka(?!\p{L})', 'Caixa, Caja' => '(?<!\p{L})(?:caixa|caja)(?!\p{L})',
@@ -255,12 +136,277 @@ final class DocWords {
 			'en' => ['End-to-end', 'Direct debit', 'Standing order', 'Bank transfer'], 'any' => ['SEPA']],
 		'table' => ['group' => 'account', 'title' => 'Head of the list of bookings', 'hint' => 'From here on nothing says whose statement it is.',
 			'de' => ['Buchungstag' => 'buchungs?tag', 'Buchungsdatum' => 'buchungs?datum', 'Buchung' => 'buchungs?', 'Buchdatum', 'Datum', 'Valuta'], 'en' => ['Date', 'Posted']],
+		// ---- what it is
+		'kind_reminder' => ['group' => 'kind', 'title' => 'Payment reminder', 'hint' => '',
+			'de' => ['Mahnung', 'Zahlungserinnerung', 'Letzte Mahnung', 'Mahngebühr'],
+			'en' => ['Payment reminder', 'Reminder notice', 'First reminder', 'Second reminder', 'Final reminder', 'Final notice', 'Final demand', 'Past due notice',
+				'Overdue notice', 'Overdue invoice', 'Invoice is overdue', 'Payment is overdue', 'Account is overdue', 'Account is past due', 'Demand for payment']],
+		'kind_invoice' => ['group' => 'kind', 'title' => 'Invoice', 'hint' => 'One of these words and an amount, two of them, or one in the file name.',
+			'de' => ['Rechnung', 'Rechnungsnummer', 'Rechnungsnr', 'Rechnungs-Nr', 'Rechnungsdatum', 'Rechnungsbetrag', 'Faktura', 'Quittung'],
+			'en' => ['Invoice', 'Invoice number', 'Invoice date', 'Receipt', 'Tax invoice', 'Electricity bill', 'Gas bill', 'Water bill', 'Utility bill', 'Phone bill',
+				'Billing date', 'Bill date']],
+		'kind_offer' => ['group' => 'kind', 'title' => 'Offer', 'hint' => '',
+			'de' => ['Angebotsnummer', 'Angebots-Nr', 'Kostenvoranschlag', 'Unser Angebot', 'Ihr Angebot', 'Angebot Nr'],
+			'en' => ['Quotation', 'Quote number', 'Quote no', 'Sales quote', 'Price quote', 'Our quote', 'Your quote', 'Our offer', 'Cost estimate', 'Written estimate',
+				'Estimate number', 'Estimate no']],
+		'kind_payslip' => ['group' => 'kind', 'title' => 'Payslip', 'hint' => '',
+			'de' => ['Gehaltsabrechnung', 'Lohnabrechnung', 'Entgeltabrechnung', 'Verdienstabrechnung', 'Bezügemitteilung'],
+			'en' => ['Payslip', 'Pay slip', 'Pay stub', 'Paystub', 'Wage slip', 'Salary slip', 'Earnings statement', 'Pay statement', 'Payroll statement']],
+		'kind_statement' => ['group' => 'kind', 'title' => 'Bank statement', 'hint' => '',
+			'de' => ['Kontoauszug', 'Sparkonto-Auszug', 'Sparkontoauszug', 'Depotauszug', 'Alter Kontostand', 'Neuer Kontostand', 'Alter Saldo', 'Neuer Saldo'],
+			'en' => ['Account statement', 'Bank statement', 'Statement of account', 'Credit card statement', 'Statement period', 'Opening balance', 'Closing balance',
+				'Beginning balance', 'Ending balance']],
+		'kind_boarding' => ['group' => 'kind', 'title' => 'Boarding pass', 'hint' => '',
+			'de' => ['Bordkarte', 'Boarding-Zeit', 'Einstiegszeit'],
+			'en' => ['Boarding pass', 'Boardingpass', 'Boarding time', 'Boarding group']],
+		'kind_flight' => ['group' => 'kind', 'title' => 'Flight documents', 'hint' => '',
+			'de' => ['Flugdurchführungsplan', 'Flugplan', 'Flugunterlagen', 'Flugauftrag'],
+			'en' => ['Operational flight plan', 'ATC flight plan', 'Flight plan', 'Load sheet', 'Crew briefing', 'Weight and balance', 'Mass and balance',
+				'Flight documents'],
+			'any' => ['OFP', 'Loadsheet', 'NOTAM', 'NOTAMs', 'METAR', 'TAF']],
+		'kind_travel' => ['group' => 'kind', 'title' => 'Travel documents', 'hint' => '',
+			'de' => ['Buchungsbestätigung', 'Reisebestätigung', 'Reiseplan', 'Reiseunterlagen', 'Reservierungsbestätigung', 'Hotelreservierung', 'Flugticket', 'Mietwagen',
+				'Anreise', 'Abreise', 'Übernachtungen' => 'übernachtungen?'],
+			'en' => ['Booking confirmation', 'Reservation confirmation', 'Itinerary', 'Travel documents', 'Hotel reservation', 'Hotel confirmation', 'Flight ticket',
+				'Rental car', 'Car rental', 'Car hire', 'Arrival date', 'Departure date', 'Check-out', 'Overnight stay', 'Overnight stays'],
+			'any' => ['E-ticket', 'Eticket', 'Check-in']],
+		'kind_lab' => ['group' => 'kind', 'title' => 'Lab report', 'hint' => '',
+			'de' => ['Laborbefund', 'Laborbericht', 'Laborwerte', 'Referenzbereich', 'Normbereich', 'Referenzwert', 'Referenzwerte', 'Blutbild', 'Hämoglobin',
+				'Leukozyten', 'Kreatinin', 'Cholesterin'],
+			'en' => ['Lab report', 'Laboratory report', 'Lab results', 'Laboratory results', 'Reference range', 'Reference ranges', 'Reference interval', 'Normal range',
+				'Blood test', 'Blood count', 'Hemoglobin', 'Haemoglobin', 'Leukocytes', 'White blood cell', 'White blood cells', 'Creatinine', 'Cholesterol',
+				'Specimen'],
+			'any' => ['mg/dl', 'mmol/l']],
+		'kind_medical' => ['group' => 'kind', 'title' => "Doctor's letter", 'hint' => '',
+			'de' => ['Arztbrief', 'Befundbericht', 'Entlassungsbericht', 'Entlassbrief', 'Epikrise', 'Anamnese', 'Diagnose', 'Diagnosen', 'Therapieempfehlung',
+				'Überweisung an', 'Liebe Kollegin', 'Lieber Kollege', 'Sehr geehrte Frau Kollegin', 'Sehr geehrter Herr Kollege'],
+			'en' => ['Medical report', 'Discharge summary', 'Discharge letter', 'Referral letter', 'Clinic letter', 'Consultation report', 'Medical history',
+				'Clinical history', 'Diagnosis', 'Diagnoses', 'Treatment plan', 'Treatment recommendation', 'Clinical findings', 'Dear colleague', 'Dear doctor']],
+		'kind_insurance' => ['group' => 'kind', 'title' => 'Insurance', 'hint' => '',
+			'de' => ['Versicherungsschein', 'Versicherungsnummer', 'Versicherungsnehmer', 'Versicherungsbedingungen', 'Policennummer', 'Police', 'Beitragsrechnung',
+				'Versicherungsschutz'],
+			'en' => ['Insurance policy', 'Certificate of insurance', 'Policyholder', 'Policy holder', 'Policy number', 'Policy schedule', 'Insurance terms',
+				'Insurance cover', 'Insurance coverage', 'Insurance premium', 'Premium notice', 'Sum insured']],
+		'kind_contract' => ['group' => 'kind', 'title' => 'Contract', 'hint' => '',
+			'de' => ['Vertrag', 'Vertragsnummer', 'Mietvertrag', 'Arbeitsvertrag', 'Kaufvertrag', 'Dienstvertrag', 'Vereinbarung'],
+			'en' => ['Contract', 'Contract number', 'Agreement', 'Lease', 'Terms of employment']],
+		'kind_notice' => ['group' => 'kind', 'title' => 'Official notice', 'hint' => '',
+			'de' => ['Bescheid', 'Steuerbescheid', 'Einkommensteuerbescheid', 'Bußgeldbescheid', 'Festsetzung', 'Finanzamt', 'Rechtsbehelfsbelehrung'],
+			'en' => ['Notice of assessment', 'Notice of tax assessment', 'Tax assessment', 'Tax calculation', 'Notice of decision', 'Official notice', 'Penalty notice',
+				'Penalty charge notice', 'Parking ticket', 'HM Revenue', 'HMRC', 'Internal Revenue Service', 'Right of appeal', 'Right to appeal']],
+		'kind_delivery' => ['group' => 'kind', 'title' => 'Delivery note', 'hint' => '',
+			'de' => ['Lieferschein', 'Packliste'],
+			'en' => ['Delivery note', 'Packing slip', 'Packing list', 'Delivery docket', 'Dispatch note', 'Proof of delivery']],
+		'kind_budget' => ['group' => 'kind', 'title' => 'Budget plan', 'hint' => '',
+			'de' => ['Wirtschaftsplan', 'Gesamtwirtschaftsplan', 'Einzelwirtschaftsplan', 'Wirtschaftsplanentwurf'],
+			'en' => ['Budget plan', 'Annual budget', 'Operating budget', 'Proposed budget', 'Draft budget', 'Service charge budget']],
+		'kind_settlement' => ['group' => 'kind', 'title' => 'Statement of charges', 'hint' => '',
+			'de' => ['Nebenkostenabrechnung', 'Betriebskostenabrechnung', 'Hausgeldabrechnung', 'Heizkostenabrechnung', 'Jahresabrechnung', 'Einzelabrechnung',
+				'Gesamtabrechnung', 'Abrechnung'],
+			'en' => ['Statement of charges', 'Service charge statement', 'Statement of service charges', 'Service charge reconciliation', 'Heating cost statement',
+				'Operating cost statement', 'Utility cost statement', 'Annual statement', 'Year-end statement']],
+		'kind_minutes' => ['group' => 'kind', 'title' => 'Minutes', 'hint' => '',
+			'de' => ['Protokoll', 'Niederschrift', 'Beschlussprotokoll', 'Versammlungsprotokoll', 'Sitzungsprotokoll', 'Beschluss-Sammlung', 'Beschlusssammlung'],
+			'en' => ['Meeting minutes', 'Board minutes', 'Minutes of meeting', 'Minutes of a meeting', 'Minutes of the meeting', 'Minutes of the annual',
+				'Minutes of the general', 'Minutes of the extraordinary', 'Minutes of the ordinary', 'Minutes of the board', 'Minutes of the committee',
+				'Minutes of the owners', 'Minutes taken by', 'Matters arising', 'Apologies for absence']],
+		'kind_invitation' => ['group' => 'kind', 'title' => 'Invitation', 'hint' => '',
+			'de' => ['Einladung', 'Tagesordnung'],
+			'en' => ['Invitation', 'Agenda', 'Notice of meeting', 'Notice of annual general meeting', 'Notice of the annual general meeting', 'You are invited',
+				'Cordially invited']],
+		'kind_manual' => ['group' => 'kind', 'title' => 'Manual', 'hint' => '',
+			'de' => ['Bedienungsanleitung', 'Benutzerhandbuch', 'Handbuch', 'Gebrauchsanweisung', 'Betriebsanleitung', 'Installationsanleitung', 'Montageanleitung'],
+			'en' => ['User manual', 'User guide', 'Owner’s manual' => 'owner.s manual', 'Instruction manual', 'Operating instructions', 'Instructions for use',
+				'Installation guide', 'Installation manual', 'Assembly instructions', 'Quick start guide', 'Manual']],
+		'kind_letter' => ['group' => 'kind', 'title' => 'Letter', 'hint' => 'Only when it is nothing else. One of these words is enough.',
+			'de' => ['Sehr geehrte', 'Sehr geehrter', 'Mit freundlichen Grüßen', 'Mit freundlichem Gruß'],
+			'en' => ['Dear sir', 'Dear sirs', 'Dear madam', 'Dear Mr', 'Dear Mrs', 'Dear Ms', 'Dear Dr', 'To whom it may concern', 'Yours sincerely', 'Yours faithfully',
+				'Yours truly', 'Sincerely yours']],
+		'money' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Amount on an invoice', 'hint' => 'Beside an amount one of these words counts for an invoice.',
+			'de' => ['MwSt', 'USt', 'Umsatzsteuer', 'Mehrwertsteuer', 'Netto', 'Brutto', 'Gesamtbetrag', 'Endbetrag', 'zu zahlen', 'Summe'],
+			'en' => ['VAT', 'Sales tax', 'GST', 'Net', 'Gross', 'Total', 'Subtotal', 'Amount due', 'Balance due', 'Amount payable']],
+		'seat' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Seat on a boarding pass', 'hint' => 'One of these words counts for a boarding pass.',
+			'de' => ['Sitzplatz', 'Sitz', 'Flug', 'Flugsteig'], 'en' => ['Gate', 'Seat', 'Flight']],
+		'units' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Units on a lab report', 'hint' => 'Three numbers with such a unit count for a lab report.',
+			'any' => ['mg/dl', 'mmol/l', 'g/dl', 'g/l', 'µmol/l', 'u/l', '/µl', '%']],
+		'say_reminder' => ['group' => 'kind', 'part' => 'say', 'title' => 'Payment reminder', 'hint' => '',
+			'de' => ['Mahnung', 'Mahnungen', 'Zahlungserinnerung', 'Zahlungserinnerungen'],
+			'en' => ['Payment reminder', 'Payment reminders', 'Reminder', 'Reminders', 'Final notice']],
+		'say_invoice' => ['group' => 'kind', 'part' => 'say', 'title' => 'Invoice', 'hint' => '',
+			'de' => ['Rechnung', 'Rechnungen', 'Faktura', 'Quittung', 'Quittungen'],
+			'en' => ['Invoice', 'Invoices', 'Receipt', 'Receipts']],
+		'say_offer' => ['group' => 'kind', 'part' => 'say', 'title' => 'Offer', 'hint' => '',
+			'de' => ['Angebot', 'Angebote', 'Kostenvoranschlag'],
+			'en' => ['Offer', 'Offers', 'Quotation', 'Quotations', 'Quote', 'Quotes', 'Estimate', 'Estimates']],
+		'say_payslip' => ['group' => 'kind', 'part' => 'say', 'title' => 'Payslip', 'hint' => '',
+			'de' => ['Gehaltsabrechnung', 'Gehaltsabrechnungen', 'Lohnabrechnung', 'Lohnabrechnungen'],
+			'en' => ['Payslip', 'Payslips', 'Pay slip', 'Pay stub', 'Pay stubs']],
+		'say_statement' => ['group' => 'kind', 'part' => 'say', 'title' => 'Bank statement', 'hint' => '',
+			'de' => ['Kontoauszug', 'Kontoauszüge', 'Kontoauszuege'],
+			'en' => ['Bank statement', 'Bank statements', 'Account statement', 'Account statements']],
+		'say_boarding' => ['group' => 'kind', 'part' => 'say', 'title' => 'Boarding pass', 'hint' => '',
+			'de' => ['Bordkarte', 'Bordkarten'],
+			'en' => ['Boarding pass', 'Boarding passes', 'Boardingpass', 'Boarding']],
+		'say_flight' => ['group' => 'kind', 'part' => 'say', 'title' => 'Flight documents', 'hint' => '',
+			'de' => ['Flugunterlagen', 'Flugplan'],
+			'en' => ['Flight documents', 'Flight plan', 'OFP', 'Loadsheet', 'NOTAM', 'NOTAMs']],
+		'say_travel' => ['group' => 'kind', 'part' => 'say', 'title' => 'Travel documents', 'hint' => '',
+			'de' => ['Reiseunterlagen', 'Reisebestätigung', 'Buchungsbestätigung', 'Reiseplan'],
+			'en' => ['Travel documents', 'Itinerary', 'Itineraries', 'Booking confirmation', 'Reservation confirmation']],
+		'say_lab' => ['group' => 'kind', 'part' => 'say', 'title' => 'Lab report', 'hint' => '',
+			'de' => ['Laborbericht', 'Laborberichte', 'Laborbefund', 'Laborbefunde', 'Laborwerte', 'Labor'],
+			'en' => ['Lab report', 'Lab reports', 'Laboratory report', 'Lab results', 'Lab', 'Laboratory']],
+		'say_medical' => ['group' => 'kind', 'part' => 'say', 'title' => "Doctor's letter", 'hint' => '',
+			'de' => ['Arztbrief', 'Arztbriefe', 'Befund', 'Befunde', 'Befundbericht', 'Entlassungsbericht'],
+			'en' => ['Doctor\'s letter', 'Doctor\'s letters', 'Medical report', 'Medical reports', 'Discharge summary', 'Referral letter']],
+		'say_insurance' => ['group' => 'kind', 'part' => 'say', 'title' => 'Insurance', 'hint' => '',
+			'de' => ['Versicherung', 'Versicherungen', 'Police', 'Policen', 'Versicherungsschein'],
+			'en' => ['Insurance', 'Insurances', 'Insurance policy', 'Insurance policies', 'Certificate of insurance']],
+		'say_contract' => ['group' => 'kind', 'part' => 'say', 'title' => 'Contract', 'hint' => '',
+			'de' => ['Vertrag', 'Verträge', 'Vertraege'],
+			'en' => ['Contract', 'Contracts', 'Agreement', 'Agreements']],
+		'say_notice' => ['group' => 'kind', 'part' => 'say', 'title' => 'Official notice', 'hint' => '',
+			'de' => ['Bescheid', 'Bescheide', 'Steuerbescheid'],
+			'en' => ['Official notice', 'Official notices', 'Tax assessment', 'Tax assessments', 'Notice of assessment', 'Penalty notice']],
+		'say_delivery' => ['group' => 'kind', 'part' => 'say', 'title' => 'Delivery note', 'hint' => '',
+			'de' => ['Lieferschein', 'Lieferscheine'],
+			'en' => ['Delivery note', 'Delivery notes', 'Packing slip', 'Packing slips', 'Packing list']],
+		'say_budget' => ['group' => 'kind', 'part' => 'say', 'title' => 'Budget plan', 'hint' => '',
+			'de' => ['Wirtschaftsplan', 'Wirtschaftspläne', 'Wirtschaftsplaene'],
+			'en' => ['Budget plan', 'Budget plans', 'Annual budget', 'Operating budget']],
+		'say_settlement' => ['group' => 'kind', 'part' => 'say', 'title' => 'Statement of charges', 'hint' => '',
+			'de' => ['Abrechnung', 'Abrechnungen', 'Nebenkostenabrechnung', 'Betriebskostenabrechnung', 'Hausgeldabrechnung', 'Jahresabrechnung', 'Heizkostenabrechnung'],
+			'en' => ['Statement of charges', 'Service charge statement', 'Service charge statements', 'Annual statement', 'Heating cost statement']],
+		'say_minutes' => ['group' => 'kind', 'part' => 'say', 'title' => 'Minutes', 'hint' => '',
+			'de' => ['Protokoll', 'Protokolle', 'Niederschrift', 'Beschlussprotokoll'],
+			'en' => ['Minutes', 'Meeting minutes', 'Minutes of meeting', 'Minutes of the meeting']],
+		'say_invitation' => ['group' => 'kind', 'part' => 'say', 'title' => 'Invitation', 'hint' => '',
+			'de' => ['Einladung', 'Einladungen', 'Tagesordnung'],
+			'en' => ['Invitation', 'Invitations', 'Agenda', 'Notice of meeting']],
+		'say_manual' => ['group' => 'kind', 'part' => 'say', 'title' => 'Manual', 'hint' => '',
+			'de' => ['Handbuch', 'Handbücher', 'Handbuecher', 'Bedienungsanleitung', 'Bedienungsanleitungen', 'Anleitung'],
+			'en' => ['Manual', 'Manuals', 'User guide', 'User guides', 'Operating instructions']],
+		'say_letter' => ['group' => 'kind', 'part' => 'say', 'title' => 'Letter', 'hint' => '',
+			'de' => ['Brief', 'Briefe'],
+			'en' => ['Letter', 'Letters']],
+		// ---- names of persons
+		'title' => ['group' => 'person', 'title' => 'Title', 'hint' => 'Before the name; no given name. Capital and small letters count here.', 'case' => true, 'de' => ['Prof', 'Dr', 'Dipl', 'Mag'], 'en' => ['Sir', 'Dame']],
+		'faculty' => ['group' => 'person', 'title' => 'Behind the title', 'hint' => '“Dr. med.”: written without the full stop here.', 'case' => true, 'any' => ['med', 'dent', 'jur', 'phil', 'rer', 'nat', 'pol', 'vet']],
+		'small' => ['group' => 'person', 'title' => 'Between given name and family name', 'hint' => '“Sample, Max von” is found under S. Capital and small letters count here.', 'case' => true,
+			'any' => ['von', 'van', 'vom', 'zu', 'zum', 'zur', 'de', 'del', 'della', 'der', 'den', 'di', 'da', 'la', 'le', 'ten', 'ter']],
+		'noperson' => ['group' => 'person', 'title' => 'Never in a person’s name', 'hint' => 'A line with one of these words names nobody.',
+			'de' => ['*bank', '*kasse', '*versicherung*', 'str', '*straße', '*strasse', 'Postfach', 'Filiale', 'Team', 'Abteilung', 'Konto*', 'Depot*', 'Rechnung*', 'Seite', 'Datum', 'Telefon', 'Damen', 'Herren',
+				'Firma', 'Praxis', '*amt', 'Stadt', '*verein', 'Hausverwaltung', 'Verlag', 'Redaktion', 'Vertrieb', 'Kundendienst'],
+			'en' => ['GmbH', 'AG', 'KG', 'SE', 'Ltd', 'Inc', 'LLC', '*service', 'Support', 'Sales', 'Office', 'Shop', 'Store', 'Newsletter', 'News', 'Info', 'Company', 'Limited']],
+		'streets' => ['group' => 'person', 'title' => 'Streets', 'hint' => 'With a number behind it, it is an address and no name; also at the end of a word.',
+			'de' => ['Str', 'Straße', 'Strasse', 'Weg', 'Platz', 'Allee', 'Gasse', 'Ring', 'Damm', 'Ufer', 'Chaussee'], 'en' => ['Street', 'Road', 'Lane', 'Avenue', 'Drive']],
+		'around' => ['group' => 'person', 'title' => 'Left out when names are compared', 'hint' => 'So that “Praxis Dr. med. Beispiel” and “Dr. Beispiel” are one.',
+			'de' => ['Praxis', 'Gemeinschaftspraxis', 'Herr', 'Herrn', 'Frau'], 'en' => ['Mr', 'Mrs', 'Ms'], 'any' => ['med', 'dent', 'vet', 'Univ', 'Prof', 'Dipl', 'Ing']],
+		'given' => ['group' => 'person', 'names' => true, 'title' => 'Given names', 'hint' => 'Fundus takes a line for a person when a given name leads it. The common ones are here; add rarer ones.',
+			'any' => ['aaron', 'achim', 'ada', 'adam', 'adrian', 'agnes', 'albert', 'alexander', 'alexandra', 'alfred', 'alice', 'alina', 'alois', 'amelie', 'amy',
+				'andrea', 'andreas', 'andrew', 'angela', 'angelika', 'anita', 'anja', 'anke', 'ann', 'anna', 'anne', 'annemarie', 'annette', 'anton', 'antje',
+				'antonia', 'armin', 'arno', 'arthur', 'astrid', 'august', 'axel', 'barbara', 'bastian', 'beate', 'ben', 'benjamin', 'benno', 'bernd', 'bernhard',
+				'berta', 'bettina', 'bianca', 'birgit', 'björn', 'bodo', 'boris', 'brian', 'brigitte', 'bruno', 'carina', 'carl', 'carla', 'carmen', 'carola',
+				'caroline', 'carolin', 'carsten', 'catherine', 'charles', 'charlotte', 'chris', 'christa', 'christian', 'christiane', 'christina', 'christine',
+				'christoph', 'christopher', 'clara', 'claudia', 'claus', 'clemens', 'conrad', 'cornelia', 'dagmar', 'daniel', 'daniela', 'david', 'deborah', 'denis',
+				'dennis', 'detlef', 'diana', 'dieter', 'dietmar', 'dietrich', 'dirk', 'dominik', 'dora', 'doris', 'dorothea', 'eberhard', 'eckhard', 'edgar', 'edith',
+				'eduard', 'egon', 'elena', 'elfriede', 'elias', 'elisabeth', 'elizabeth', 'elke', 'ella', 'ellen', 'elsa', 'else', 'emil', 'emilia', 'emily', 'emma',
+				'erhard', 'eric', 'erich', 'erik', 'erika', 'erna', 'ernst', 'erwin', 'esther', 'eugen', 'eva', 'evelyn', 'ewald', 'fabian', 'felix', 'ferdinand',
+				'finn', 'florian', 'frank', 'franz', 'franziska', 'frauke', 'fred', 'frederik', 'frida', 'friedhelm', 'friedrich', 'fritz', 'gabriel', 'gabriele',
+				'georg', 'george', 'gerald', 'gerd', 'gerda', 'gerhard', 'gertrud', 'gisela', 'gottfried', 'grace', 'gregor', 'greta', 'gudrun', 'guido', 'gunther',
+				'gustav', 'günter', 'günther', 'hanna', 'hannah', 'hannelore', 'hannes', 'hans', 'harald', 'harry', 'hartmut', 'heide', 'heidi', 'heike', 'heiko',
+				'heiner', 'heinrich', 'heinz', 'helen', 'helena', 'helene', 'helga', 'helmut', 'henning', 'henrik', 'henry', 'herbert', 'hermann', 'herta', 'hilde',
+				'hildegard', 'holger', 'horst', 'hubert', 'hugo', 'ida', 'ilona', 'ilse', 'ines', 'inge', 'ingeborg', 'ingo', 'ingrid', 'irene', 'iris', 'irmgard',
+				'isabel', 'isabella', 'jack', 'jakob', 'james', 'jan', 'jana', 'jane', 'janina', 'jasmin', 'jennifer', 'jens', 'jessica', 'jim', 'joachim', 'jochen',
+				'johann', 'johanna', 'johannes', 'john', 'jonas', 'jonathan', 'jörg', 'josef', 'joseph', 'josephine', 'joshua', 'julia', 'julian', 'juliane', 'jürgen',
+				'jutta', 'kai', 'karen', 'karin', 'karl', 'karla', 'karsten', 'katharina', 'kathrin', 'katja', 'katrin', 'kerstin', 'kevin', 'kirsten', 'klara',
+				'klaus', 'konrad', 'konstantin', 'kristin', 'kristina', 'kurt', 'lara', 'lars', 'laura', 'lea', 'lena', 'leni', 'leo', 'leon', 'leonard', 'leonie',
+				'lieselotte', 'lilly', 'lina', 'linda', 'linus', 'lisa', 'lothar', 'louis', 'louise', 'luca', 'lucas', 'lucia', 'ludwig', 'luis', 'luisa', 'lukas',
+				'lutz', 'lydia', 'magdalena', 'maja', 'manfred', 'manuel', 'manuela', 'marc', 'marcel', 'marco', 'marcus', 'margaret', 'margarete', 'margot',
+				'margrit', 'maria', 'marianne', 'marie', 'marina', 'mario', 'marion', 'mark', 'markus', 'marlene', 'marlies', 'marta', 'martha', 'martin', 'martina',
+				'mary', 'mathias', 'mathilde', 'matthew', 'matthias', 'max', 'maximilian', 'melanie', 'mia', 'michael', 'michaela', 'michelle', 'mike', 'milan',
+				'miriam', 'monika', 'moritz', 'nadine', 'nadja', 'natalie', 'nele', 'nicholas', 'nick', 'nico', 'nicole', 'niklas', 'nils', 'nina', 'nora', 'norbert',
+				'olaf', 'oliver', 'olivia', 'oscar', 'oskar', 'otto', 'pascal', 'patricia', 'patrick', 'paul', 'paula', 'pauline', 'peter', 'petra', 'philipp',
+				'philip', 'pia', 'rachel', 'rainer', 'ralf', 'ralph', 'raphael', 'rebecca', 'regina', 'reiner', 'reinhard', 'reinhold', 'renate', 'rene', 'richard',
+				'rita', 'robert', 'robin', 'roger', 'roland', 'rolf', 'roman', 'ronald', 'rosa', 'rosemarie', 'rosmarie', 'rudi', 'rudolf', 'ruth', 'sabine',
+				'sabrina', 'samuel', 'sandra', 'sara', 'sarah', 'sebastian', 'siegfried', 'sigrid', 'silke', 'silvia', 'simon', 'simone', 'sofia', 'sonja', 'sophia',
+				'sophie', 'stefan', 'stefanie', 'steffen', 'stephan', 'stephanie', 'stephen', 'steven', 'susan', 'susanne', 'sven', 'svenja', 'sybille', 'sylvia',
+				'tanja', 'tatjana', 'theo', 'theodor', 'theresa', 'thomas', 'thorsten', 'tilman', 'tim', 'timo', 'tina', 'tobias', 'tom', 'toni', 'torsten', 'traute',
+				'udo', 'ulf', 'ulla', 'ulrich', 'ulrike', 'ursula', 'ute', 'uta', 'uwe', 'valentin', 'vanessa', 'vera', 'verena', 'veronika', 'victor', 'viktor',
+				'viktoria', 'vincent', 'volker', 'walter', 'waltraud', 'werner', 'wilfried', 'wilhelm', 'wilhelmine', 'william', 'willi', 'willy', 'winfried', 'wolf',
+				'wolfgang', 'yvonne']],
+		// ---- subject, date and numbers
+		'subject' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Before the subject', 'hint' => 'Followed by a colon: what stands behind it is the subject.',
+			'de' => ['Betreff', 'Betr.', 'Gegenstand', 'Thema'], 'en' => ['Subject', 'Re', 'Regarding', 'Concerning']],
+		'nosubject' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Never a subject', 'hint' => 'A line with one of these words belongs to the letterhead.',
+			'de' => ['Telefon', 'IBAN', 'BIC', 'USt-ID' => 'ust-?id', 'Steuer-Nr.' => 'steuer-?nr'], 'en' => ['Tel', 'Fax', 'Phone', 'Telephone', 'Sort code', 'Account no', 'VAT no', 'VAT reg', 'VAT number', 'Routing number']],
+		'sentence' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Goes on as a sentence', 'hint' => '“Invoice to …”: with one of these words behind the kind of document it is no heading.',
+			'de' => ['oder', 'und', 'zu', 'zur', 'zum', 'an', 'bei', 'mit', 'ist', 'wird', 'wurde', 'werden', 'sind', 'war', 'haben', 'hat', 'kann', 'können', 'bitte'],
+			'en' => ['or', 'and', 'to', 'is', 'are', 'was', 'were', 'will', 'has', 'have', 'can', 'may', 'must', 'please', 'for', 'of', 'at', 'by', 'with', 'you', 'we']],
+		'field' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Name of a field', 'hint' => '“Invoice date: …” is no heading either.', 'de' => ['Datum', 'Betrag'],
+			'en' => ['Number', 'No.' => 'no\.?', 'ID', 'Date', 'Amount', 'Total', 'Address', 'Period', 'Status', 'Terms']],
+		'filler' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Says nothing in a heading', 'hint' => 'A heading of the kind of document and only such words is not taken.',
+			'de' => ['zwischen', 'über', 'ueber', 'gegen', 'durch', 'nach', 'unter', 'ihre', 'ihren', 'ihrer', 'unsere', 'unser', 'diese', 'dieser', 'eine', 'einer', 'Kopie', 'Seite'],
+			'en' => ['between', 'about', 'against', 'through', 'after', 'under', 'from', 'with', 'your', 'ours', 'this', 'these', 'Copy', 'Original', 'Page']],
+		'nextblock' => ['group' => 'rest', 'part' => 'subject', 'title' => 'Ends a heading', 'hint' => 'Here the next block of the letterhead begins on the same line. Capital and small letters count here.', 'case' => true,
+			'de' => ['Firma', 'Herrn', 'Seite 1' => 'Seite\s+\d', 'Tel.', 'Telefon', 'Kundennummer', 'Kunden-Nr.' => 'Kunden-Nr\.?'],
+			'en' => ['Page 1' => 'Page\s+\d', 'Phone', 'Telephone', 'Customer number', 'Customer no.' => 'Customer no\.?', 'Account number', 'Account no.' => 'Account no\.?', 'Bill to', 'Ship to']],
+		'dated' => ['group' => 'rest', 'part' => 'date', 'title' => 'Before the date of a document', 'hint' => 'This date counts first, and gives the year in the filing. After it a town counts: “Sampletown, 02.05.2026”.', 'de' => ['*datum'], 'en' => ['date', 'dated']],
+		'datedof' => ['group' => 'rest', 'part' => 'date', 'title' => 'Counts when there is no other', 'hint' => '“from 02.05.2026”', 'de' => ['vom'], 'en' => []],
+		'datedlast' => ['group' => 'rest', 'part' => 'date', 'title' => 'Counts last of all', 'hint' => 'When the document was brought up to date or printed.',
+			'de' => ['Stand', 'Aktualisierung', 'erstellt', 'aktualisiert', 'ausgestellt', 'gedruckt'], 'en' => ['updated', 'issued', 'printed']],
+		'notdated' => ['group' => 'rest', 'part' => 'date', 'title' => 'Another date', 'hint' => 'Behind one of these words stands no date of the document, but a birthday, a due date or the date of another letter.',
+			'de' => ['*geburt*', '*gebor*', 'geb.' => 'geb\.?', '*fällig*', '*gültig*', '*ablauf*', '*verfall*', '*haltbar*', '*vertrag*', '*eintritt*', '*beginn*', '*zulassung*', '*bestell*', '*auftrag*', '*antrag*', '*liefer*',
+				'*schreiben*', '*brief*', '*mail*', '*police*', '*gesetz*', '*ordnung*', '*satzung*', '*fassung*', '*urteil*', '*zeitraum*', '*periode*', 'seit'],
+			'en' => ['*birth*', '*born*', '*due*', '*expir*', '*contract*', '*order*', '*since*', '*period*']],
+		'until' => ['group' => 'rest', 'part' => 'date', 'title' => 'Between two dates', 'hint' => 'Of a statement’s period the last day counts; a heading ends with its period.', 'de' => ['bis'], 'en' => ['to', 'until', 'through']],
+		'periodof' => ['group' => 'rest', 'part' => 'date', 'title' => 'Before the period of a bank statement', 'hint' => '', 'de' => ['Auszug' => 'ausz[uü]ge?', 'Zeitraum'], 'en' => ['Period']],
+		'townwords' => ['group' => 'rest', 'part' => 'date', 'title' => 'Beginning of a town’s name', 'hint' => '“Bad Sampletown, 02.05.2026” is a town with a date, two other words are a person.',
+			'de' => ['Bad', 'Sankt', 'St.', 'Neu', 'Alt', 'Groß', 'Klein', 'Burg', 'Markt', 'Hann.', 'Castrop'], 'en' => ['New', 'Fort']],
+		'no_order' => ['group' => 'rest', 'part' => 'number', 'title' => 'Order number', 'hint' => '',
+			'de' => ['Bestellnummer', 'Bestell-Nr.' => 'bestell-?nr\.?', 'Bestellung Nr.' => 'bestellung nr\.?'],
+			'en' => ['Order number', 'Order no.' => 'order no\.?', 'Order ID', 'Order#', 'Purchase order' => 'purchase order(?: (?:number|no\.?))?']],
+		'no_job' => ['group' => 'rest', 'part' => 'number', 'title' => 'Job number', 'hint' => '',
+			'de' => ['Auftragsnummer', 'Auftrags-Nr.' => 'auftrags-?nr\.?'],
+			'en' => ['Job number', 'Job no.' => 'job no\.?', 'Work order number', 'Work order no.' => 'work order no\.?']],
+		'no_invoice' => ['group' => 'rest', 'part' => 'number', 'title' => 'Invoice number', 'hint' => '',
+			'de' => ['Rechnungsnummer', 'Rechnungs-Nr.' => 'rechnungs-?nr\.?', 'Rechnung Nr.' => 'rechnung nr\.?'],
+			'en' => ['Invoice number', 'Invoice no.' => 'invoice no\.?', 'Invoice ID', 'Invoice#']],
+		'no_receipt' => ['group' => 'rest', 'part' => 'number', 'title' => 'Receipt number', 'hint' => '',
+			'de' => ['Belegnummer', 'Beleg-Nr.' => 'beleg-?nr\.?', 'Dokument-Nr.' => 'dokument-?nr\.?', 'Dokumentnummer', 'Quittungsnummer'],
+			'en' => ['Receipt number', 'Receipt no.' => 'receipt no\.?', 'Document number', 'Document no.' => 'document no\.?']],
+		'no_offer' => ['group' => 'rest', 'part' => 'number', 'title' => 'Quote number', 'hint' => '',
+			'de' => ['Angebotsnummer', 'Angebots-Nr.' => 'angebots-?nr\.?', 'Angebot Nr.' => 'angebot nr\.?'],
+			'en' => ['Quotation number', 'Quotation no.' => 'quotation no\.?', 'Quote number', 'Quote no.' => 'quote no\.?', 'Estimate number', 'Estimate no.' => 'estimate no\.?', 'Offer number', 'Offer no.' => 'offer no\.?']],
+		'no_contract' => ['group' => 'rest', 'part' => 'number', 'title' => 'Contract number', 'hint' => '',
+			'de' => ['Vertragsnummer', 'Vertrags-Nr.' => 'vertrags-?nr\.?'],
+			'en' => ['Contract number', 'Contract no.' => 'contract no\.?', 'Agreement number', 'Agreement no.' => 'agreement no\.?']],
+		'no_policy' => ['group' => 'rest', 'part' => 'number', 'title' => 'Policy number', 'hint' => '',
+			'de' => ['Versicherungsscheinnummer', 'Versicherungsschein-Nr.' => 'versicherungsschein-?nr\.?', 'Policennummer', 'Policen-Nr.' => 'policen-?nr\.?', 'Police Nr.' => 'police nr\.?', 'Versicherungsnummer'],
+			'en' => ['Policy number', 'Policy no.' => 'policy no\.?', 'Insurance number', 'Insurance no.' => 'insurance no\.?']],
+		'no_file' => ['group' => 'rest', 'part' => 'number', 'title' => 'File reference', 'hint' => '',
+			'de' => ['Aktenzeichen', 'Geschäftszeichen', 'Az.'],
+			'en' => ['Case number', 'Case no.' => 'case no\.?', 'File number', 'File no.' => 'file no\.?', 'Reference number', 'Reference no.' => 'reference no\.?', 'Ref.' => '(?:our |your )?ref\.?', 'Our reference', 'Your reference']],
+		'no_tax' => ['group' => 'rest', 'part' => 'number', 'title' => 'Tax number', 'hint' => '',
+			'de' => ['Steuernummer', 'Steuer-Nr.' => 'steuer-?nr\.?'],
+			'en' => ['Tax reference', 'Tax number', 'Tax ID', 'Taxpayer reference', 'Taxpayer identification number', 'Tax identification number', 'Unique taxpayer reference', 'UTR']],
 	];
 	/** The groups, in their order: name, what is in it, and what Fundus knows without words (rule 7). */
 	public const GROUPS = [
 		'to' => ['Recipient', 'for whom a document is', 'First of all Fundus reads the recipient in the address field, by its place on the sheet.'],
 		'from' => ['Sender', 'from whom it comes', 'First of all Fundus reads the sender in the line above the address, then in the letterhead and at the foot of the page, by its place on the sheet.'],
 		'account' => ['Account and bank', 'account number, bank statement, bookings', 'IBAN and BIC Fundus knows by their form, the bank by its directory of bank codes.'],
+		'kind' => ['Kind of document', 'invoice, contract, manual …', 'Fundus looks at the file name and the first page; the kind with the most signs wins. One word of your own is always enough. An electronic invoice inside a PDF Fundus knows by its data.'],
+		'person' => ['Names of persons', 'given names, titles, what is never a name', 'Whether somebody is recipient or sender is told by the place on the sheet. These lists tell whether a line names a person at all, and where the family name begins.'],
+		'rest' => ['Subject, date and numbers', 'invoice number, file reference, period', 'The names of the months Fundus knows in German and English, a date and a number by their form.'],
+	];
+	/** Parts of a group with a heading of their own: name, what they are for. */
+	public const PARTS = [
+		'signs' => ['Further signs', ''],
+		'say' => ['How a kind is called in a search', 'With one of these words the search prefers documents of this kind, and a line beginning with it can be the heading. Your own words from above count here by themselves.'],
+		'subject' => ['Subject', ''],
+		'date' => ['Date', ''],
+		'number' => ['Numbers', 'If a document has no heading, Fundus puts the number behind one of these words into its title.'],
 	];
 	/** Words that joined after 1.3.6.44, with the version: marked as new until the next update. */
 	public const SINCE = ['holder' => ['Depotinhaber' => '1.3.6.45', 'Depotinhaberin' => '1.3.6.45', 'Depotkunde' => '1.3.6.45', 'Custody account holder' => '1.3.6.45', 'Securities account holder' => '1.3.6.45']];
@@ -271,12 +417,14 @@ final class DocWords {
 	private static ?array $own = null;
 	/** @var array<string,string> patterns already put together */
 	private static array $made = [];
+	/** @var array<string,array<string,true>> lists as sets */
+	private static array $sets = [];
 
 	/** What the administrator changed. $set: another one from now on (saved a moment ago, tests). */
 	public static function own(?array $set = null): array {
 		if ($set !== null) {
 			self::$own = $set;
-			self::$made = [];
+			self::$made = self::$sets = [];
 		}
 		if (self::$own === null) {
 			try {
@@ -294,11 +442,11 @@ final class DocWords {
 	}
 
 	/** The words of a list as they are shown, built-in and own, without those switched off: shown => pattern. @return array<string,string> */
-	private static function active(string $list): array {
+	private static function active(string $list, string $lang = ''): array {
 		$own = self::own()[$list] ?? [];
 		$case = !empty(self::LISTS[$list]['case']);
 		$out = [];
-		foreach (['de', 'en', 'any'] as $l) {
+		foreach ($lang === '' ? ['de', 'en', 'any'] : [$lang] as $l) {
 			foreach (self::LISTS[$list][$l] ?? [] as $k => $v) {
 				$w = is_int($k) ? $v : $k;
 				if (!in_array($w, $own['off'] ?? [], true)) {
@@ -316,27 +464,60 @@ final class DocWords {
 		return str_replace('\*', '\p{L}*', preg_quote($case ? $w : mb_strtolower($w, 'UTF-8'), '/'));
 	}
 
-	/** A list as one alternation, the longest first; none left: nothing matches. $only: just these of its built-in words. */
-	public static function of(string $list, array $only = []): string {
-		return self::$made[$list . '|' . implode('|', $only)] ??= (function () use ($list, $only): string {
-			$words = $only === [] ? self::active($list) : array_intersect_key(self::active($list), array_flip($only));
+	/** A list as one alternation, the longest first; none left: nothing matches. $only: just these of its built-in words; $lang: only one language's. */
+	public static function of(string $list, array $only = [], string $lang = ''): string {
+		return self::$made[$list . '|' . $lang . '|' . implode('|', $only)] ??= (function () use ($list, $only, $lang): string {
+			$words = $only === [] ? self::active($list, $lang) : array_intersect_key(self::active($list, $lang), array_flip($only));
 			uksort($words, fn ($a, $b) => mb_strlen((string)$b, 'UTF-8') <=> mb_strlen((string)$a, 'UTF-8'));
 			return $words === [] ? '(?!)' : implode('|', $words);
 		})();
 	}
 
+	/** Only the words the administrator added, as one alternation; '' none. */
+	public static function added(string $list): string {
+		$case = !empty(self::LISTS[$list]['case']);
+		return implode('|', array_map(fn ($w) => self::pattern($w, $case), self::addedWords($list)));
+	}
+
+	/** The words the administrator added, as typed. @return list<string> */
+	public static function addedWords(string $list): array {
+		return array_merge([], ...array_values(self::own()[$list]['add'] ?? []));
+	}
+
+	/** A list for a text made by Alike::norm(): its words written so, too. */
+	public static function normed(string $list): string {
+		return self::$made['~' . $list] ??= implode('|', array_map(fn ($w) => preg_quote($w, '/'), array_filter(array_unique(array_map(fn ($w) => trim(Alike::norm($w)), self::words($list))), fn ($w) => $w !== ''))) ?: '(?!)';
+	}
+
+	/** Is this word, in small letters, in the list? For long lists asked often. */
+	public static function has(string $list, string $word): bool {
+		self::$sets[$list] ??= array_fill_keys(self::words($list), true);
+		return isset(self::$sets[$list][$word]);
+	}
+
+	/** The words that name a kind of document in a search, small letters: the list's, and those added to recognise it by. @return list<string> */
+	public static function named(string $kind): array {
+		return array_values(array_unique(array_merge(self::words('say_' . $kind), self::bare(self::addedWords('kind_' . $kind)))));
+	}
+
+	/** A list as delivered, small letters. @return list<string> */
+	public static function delivered(string $list): array {
+		$out = [];
+		foreach (['de', 'en', 'any'] as $l) {
+			foreach (self::LISTS[$list][$l] ?? [] as $k => $v) {
+				$out[] = mb_strtolower(is_int($k) ? $v : $k, 'UTF-8');
+			}
+		}
+		return $out;
+	}
+
+	/** Words without their stars, small letters. @param list<string> $words @return list<string> */
+	public static function bare(array $words): array {
+		return array_map(fn ($w) => mb_strtolower(trim($w, '* '), 'UTF-8'), $words);
+	}
+
 	/** A list as plain words in small letters. @return list<string> */
 	public static function words(string $list): array {
 		return array_map(fn ($w) => mb_strtolower((string)$w, 'UTF-8'), array_keys(self::active($list)));
-	}
-
-	/** All languages of an entry as one alternation. */
-	public static function any(array $entry): string {
-		return implode('|', array_filter([$entry['de'] ?? '', $entry['en'] ?? '', $entry['any'] ?? '']));
-	}
-
-	/** All languages of an entry as one list. @return list<string> */
-	public static function all(array $entry): array {
-		return array_merge($entry['de'], $entry['en']);
 	}
 }

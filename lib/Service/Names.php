@@ -16,19 +16,26 @@ namespace OCA\Fundus\Service;
  *  3. Turned round is only what is a person for sure: "Muster GmbH, Berlin" and "Thomas Cook Reisen" stay as they are.
  *  4. Whom a paper is for and from whom it is says its place on the sheet: PaperRoles (1.3.6.38). Here only who signed a letter: sender(). In doubt: none.
  *  5. Rules saved before 1.3.6.32 may hold "Muster Max" out of a mail from "Muster, Max": said() keeps finding them.
- *  6. The words this goes by stand in DocWords, given names in lib/Data/given.php. No database, no settings here.
+ *  6. The words this goes by stand in DocWords, given names as well. No database, no settings here.
  *  7. "*" stands for whatever follows (1.3.6.40, Jo: "Sample, Erika" and "Sample, Erika Maria Luise" are one person; a wildcard instead of putting tabs together):
  *     "Sample, Erika*" is everybody of that family whose given names begin so, "Sample, Erika und Max" as well (1.3.6.45, Jo; before, a couple was left out), "North*" every name that begins so. fits(): this whole name; hits(): somewhere
  *     in a text. The name without the star (tame()) is what the tab is called and known by.
  * Test: tests/server/names.php
  */
 final class Names {
-	private const SMALL = '(?:von|van|vom|zu|zum|zur|de|del|della|der|den|di|da|la|le|ten|ter)';
-	private const PART = '(?:' . self::SMALL . ' )*';
 	private const WORD = '\p{Lu}[\p{L}\'’\-]*\p{L}';
 
 	private static function title(): string {
-		return '(?:(?:' . DocWords::any(DocWords::TITLES) . ')\.?(?:-?Ing\.?)?(?: ?(?:med|dent|jur|phil|rer|nat|pol|vet)\.)*[ ]+)';
+		return '(?:(?:' . DocWords::of('title') . ')\.?(?:-?Ing\.?)?(?: ?(?:' . DocWords::of('faculty') . ')\.)*[ ]+)';
+	}
+
+	/** "von", "de": between given name and family name. */
+	private static function small(): string {
+		return '(?:' . DocWords::of('small') . ')';
+	}
+
+	private static function part(): string {
+		return '(?:' . self::small() . ' )*';
 	}
 
 	/** "Muster, Max-Peter Dr." → "Dr. Max-Peter Muster"; anything else as it is. $known: it is a person's name for sure (entered as a recipient). */
@@ -38,8 +45,8 @@ final class Names {
 			return $n;
 		}
 		$given = '(?:' . self::WORD . '|\p{Lu}\.?|und|&)';
-		$family = $known ? '[\p{L}\'’\- ]+?' : self::PART . self::WORD;
-		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::SMALL . ')*)((?: (?:' . DocWords::any(DocWords::TITLES) . ')\.?)*)$/u', $n, $m)
+		$family = $known ? '[\p{L}\'’\- ]+?' : self::part() . self::WORD;
+		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::small() . ')*)((?: (?:' . DocWords::of('title') . ')\.?)*)$/u', $n, $m)
 			|| preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n) || (!$known && self::noPerson($n))) {
 			return $n;
 		}
@@ -117,7 +124,7 @@ final class Names {
 		if ($known && $t === trim($n) && str_contains($t, ',')) {
 			return $t;
 		}
-		return preg_match('/^(.+?)((?: ' . self::SMALL . ')*) (' . self::WORD . ')$/u', $t, $m) ? $m[3] . ', ' . $m[1] . $m[2] : $t;
+		return preg_match('/^(.+?)((?: ' . self::small() . ')*) (' . self::WORD . ')$/u', $t, $m) ? $m[3] . ', ' . $m[1] . $m[2] : $t;
 	}
 
 	/** Was it written with the family name first, and turned round? */
@@ -126,7 +133,7 @@ final class Names {
 	}
 
 	private static function noPerson(string $n): bool {
-		return preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::NO_PERSON) . ')(?!\p{L})/iu', $n) === 1;
+		return preg_match('/(?<!\p{L})(?:' . DocWords::of('noperson') . ')(?!\p{L})/iu', $n) === 1;
 	}
 
 	/** A name as compared: the natural order, small letters, a hyphen like a space ("N tv" also takes "n-tv", 1.3.5.3). */
@@ -153,13 +160,11 @@ final class Names {
 		if (self::turned($n)) {
 			return $u;
 		}
-		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::PART . self::WORD . '$/u', $u, $m) || self::noPerson($u)) {
+		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::part() . self::WORD . '$/u', $u, $m) || self::noPerson($u)) {
 			return '';
 		}
-		static $given = null;
-		$given ??= array_fill_keys(require __DIR__ . '/../Data/given.php', true);
 		foreach (array_merge([$m[2]], array_filter(explode(' ', trim($m[3])))) as $w) {
-			if (!preg_match('/^\p{Lu}\.$/u', $w) && !isset($given[mb_strtolower(explode('-', $w)[0], 'UTF-8')])) {
+			if (!preg_match('/^\p{Lu}\.$/u', $w) && !DocWords::has('given', mb_strtolower(explode('-', $w)[0], 'UTF-8'))) {
 				return '';   // every word before the last has to be a given name: "Thomas Cook Reisen" is none
 			}
 		}
@@ -179,7 +184,7 @@ final class Names {
 
 	/** A street with its number or a postcode with its town: never anybody's name. */
 	public static function isPlace(string $s): bool {
-		return preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::any(DocWords::STREETS) . ')\.? \d/iu', $s) === 1;
+		return preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::of('streets') . ')\.? \d/iu', $s) === 1;
 	}
 
 	// ------------------------------------------------------------------ on a paper

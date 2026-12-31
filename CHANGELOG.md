@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.50 — 2026-12-31
+**New**
+- **Document recognition** in the administration settings now shows all groups: also kind of document, names of persons, and subject, date and numbers. Each kind says how many of its words are needed; one word of your own is always enough, and the search knows it, too. Long lists such as the given names show their beginning, "Show all" the rest.
+
+**Fixed**
+- A period written with "until" or "through" no longer gives its first day as the date of a document.
+- After a change in document recognition the numbers of documents in the filing are counted anew at levels such as doctor or bank, too.
+
+As delivered, documents are recognised as before; the update does not look through them again.
+
 ## 1.3.6.49 — 2026-12-31
 **New**
 - **Document recognition** in the administration settings: the words by which Fundus recognises recipient, sender, account and bank are to be seen there, each list with what it is for. Search for a word, add your own ("*" stands for any letters), switch built-in ones off, or go back to the original. Changes are applied together, then Fundus looks through all documents once in the background. They stay with every update, and words an update brings are marked as new.

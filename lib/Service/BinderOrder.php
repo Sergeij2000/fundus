@@ -131,7 +131,7 @@ trait BinderOrder {
 				$out[] = [$k, $s['own'][$k] ?? 0, $s['vals'][$k] ?? 0, $s['names'][$k] ?? 0, $s['docs'][$k] ?? 0, $k === 'bank' ? $s['banks'] : 0];
 			}
 		}
-		return $out === [] ? '' : md5((string)json_encode([$out, Slots::RULE]));
+		return $out === [] ? '' : md5((string)json_encode([$out, Slots::RULE]) . DocWords::mark());
 	}
 
 	private static function builtinName(string $k): string {

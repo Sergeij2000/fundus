@@ -19,22 +19,59 @@ use OCP\IL10N;
  *     the page collects the changes and sends them together ("Apply").
  *  4. A word is taken as it is typed. "*" at its beginning or end stands for any letters; no other sign has a meaning.
  *  5. What an update brought is marked as new until the next one.
+ *  6. Kinds of document had words of their own before (DocRules): they are shown here, too, and kept here from the first change on.
  * Test: tests/server/word_lists.php, tests/ui/word_lists.js
  */
 class WordLists {
 	private const MOST = 300;
 
-	public function __construct(private IConfig $config) {
+	public function __construct(private IConfig $config, private DocRules $rules) {
+	}
+
+	/** All that is changed: rule 1, with rule 6. */
+	private function own(): array {
+		$own = DocWords::own();
+		foreach ($this->rules->inherited() as $id => $x) {
+			foreach ($x['add'] ?? [] as $lang => $words) {
+				$own[$id]['add'][$lang] = array_values(array_unique(array_merge($own[$id]['add'][$lang] ?? [], $words)));
+			}
+			if (isset($x['off'])) {   // small letters there, as shown here
+				$shown = array_filter($this->shown($id), fn ($w) => in_array(mb_strtolower($w, 'UTF-8'), $x['off'], true));
+				$own[$id]['off'] = array_values(array_unique(array_merge($own[$id]['off'] ?? [], $shown)));
+			}
+		}
+		return $own;
+	}
+
+	/** The built-in words of a list as they are shown. @return list<string> */
+	private function shown(string $id): array {
+		$out = [];
+		foreach (['de', 'en', 'any'] as $lang) {
+			foreach (DocWords::LISTS[$id][$lang] ?? [] as $k => $v) {
+				$out[] = is_int($k) ? $v : $k;
+			}
+		}
+		return $out;
+	}
+
+	/** What a word of this kind of document does, by its points (DocWords::TYPES; 4 are needed). */
+	private static function weight(string $id): string {
+		return match (max(2, min(4, DocWords::TYPES[substr($id, 5)]['w'][1] ?? 4))) {
+			4 => 'One of these words is enough.',
+			3 => 'Two of these words, or one in the file name.',
+			default => 'Three of these words, or one in the file name.',
+		};
 	}
 
 	/** @return array{groups:list<array>,changed:int} */
 	public function view(IL10N $l, string $version): array {
-		$own = DocWords::own();
+		$own = $this->own();
 		$new = $this->news($version);
 		$out = [];
 		$changed = 0;
 		foreach (DocWords::GROUPS as $g => [$name, $hint, $fixed]) {
 			$lists = [];
+			$part = '';
 			foreach (DocWords::LISTS as $id => $x) {
 				if ($x['group'] !== $g) {
 					continue;
@@ -52,11 +89,15 @@ class WordLists {
 						$changed++;
 						$words[] = ['w' => $w, 'own' => true];
 					}
-					if ($words !== []) {
+					if (isset($x[$lang])) {   // also an empty one: it can get words
 						$rows[] = ['lang' => $lang, 'words' => $words];
 					}
 				}
-				$lists[] = ['id' => $id, 'title' => $l->t($x['title']), 'hint' => $l->t($x['hint']), 'case' => !empty($x['case']), 'rows' => $rows];
+				$say = $x['hint'] ?: (str_starts_with($id, 'kind_') ? self::weight($id) : '');
+				$head = DocWords::PARTS[$x['part'] ?? ''] ?? null;
+				$lists[] = ($head !== null && $part !== $x['part'] ? ['part' => [$l->t($head[0]), $head[1] === '' ? '' : $l->t($head[1])]] : [])
+					+ ['id' => $id, 'title' => $l->t($x['title']), 'hint' => $say === '' ? '' : $l->t($say), 'case' => !empty($x['case']), 'names' => !empty($x['names']), 'rows' => $rows];
+				$part = $x['part'] ?? '';
 			}
 			$out[] = ['id' => $g, 'name' => $l->t($name), 'hint' => $l->t($hint), 'fixed' => $l->t($fixed), 'lists' => $lists];
 		}
@@ -93,11 +134,12 @@ class WordLists {
 				$out[$id] = $is;
 			}
 		}
-		if ($out === DocWords::own()) {
+		if ($out == $this->own()) {
 			return false;
 		}
 		$out === [] ? $this->config->deleteAppValue('fundus', 'doc_words') : $this->config->setAppValue('fundus', 'doc_words', (string)json_encode($out, JSON_UNESCAPED_UNICODE));
 		DocWords::own($out);
+		$this->rules->handOver();
 		return true;
 	}
 
@@ -116,12 +158,8 @@ class WordLists {
 	/** Rule 5: the words this version brought. @return array<string,list<string>> */
 	private function news(string $version): array {
 		$all = [];
-		foreach (DocWords::LISTS as $id => $x) {
-			foreach (['de', 'en', 'any'] as $lang) {
-				foreach ($x[$lang] ?? [] as $k => $v) {
-					$all[$id][] = is_int($k) ? $v : $k;
-				}
-			}
+		foreach (array_keys(DocWords::LISTS) as $id) {
+			$all[$id] = $this->shown($id);
 		}
 		$had = json_decode($this->config->getAppValue('fundus', 'doc_words_known', ''), true);
 		if (is_array($had) && ($had['v'] ?? '') === $version) {

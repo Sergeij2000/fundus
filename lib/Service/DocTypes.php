@@ -18,22 +18,8 @@ class DocTypes {
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
-	/**
-	 * A built-in kind's fixed patterns as plain words, to be shown (1.2.7.24): "rechnung, invoice, …".
-	 * @return string[]
-	 */
-	public static function patternWords(string $id): array {
-		$find = DocWords::any(DocWords::TYPES[$id]['find'] ?? []);
-		if ($find === '') {
-			return [];
-		}
-		$alts = explode('|', $find);
-		return array_values(array_unique(array_map(fn ($w) => strtr($w, ['s?' => '(s)', 'n?' => '(n)', 'e?' => '(e)', '\\/' => '/', '.' => '’']), $alts)));
-	}
-
-	/** Mail and web domains that name no company */
-	private const NO_SENDER = ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo',
-		'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton', 'example', 'w3', 'schema', 'adobe', 'microsoft'];
+	/** A day as a heading's period ends with it: "31.12.2024", "31 December 2024", "December 31, 2024", "12/31/2024", "2024-12-31". */
+	private const DAY = '\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}\b)|\d{1,2}(?:st|nd|rd|th)?\s+\p{L}{3,9},?\s+\d{4}|\p{L}{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2}';
 
 	/** The words of a query that name a type: type => the words (the admin's list: its words and names). */
 	public static function typeWords(array $words, ?array $rules = null): array {
@@ -153,8 +139,7 @@ class DocTypes {
 	public static function numberFor(string $text, string $type, bool $mail = false): ?array {
 		$kinds = self::NUMBER_ORDER[$type] ?? ($mail ? ['order', 'job', 'invoice', 'receipt'] : []);
 		foreach ($kinds as $k) {
-			$n = DocWords::NUMBERS[$k];
-			$re = $n['de'][1] . '|' . $n['en'][1];
+			$re = DocWords::of('no_' . $k);
 			if (!preg_match_all('/(?<pre>(?:^|[^\n])(?:\p{L}+[ \-])?)\b(?<label>' . $re . ')\s*[:#.]?\s*(?<no>[A-Z0-9][A-Z0-9\-\/.]{2,30}[A-Z0-9])(?![\p{L}\p{N}])/imu', $text, $mm, PREG_SET_ORDER)) {
 				continue;
 			}
@@ -172,8 +157,8 @@ class DocTypes {
 				}
 			}
 			if (($m = $plain ?? $extra) !== null) {
-				$lang = preg_match('/^(?:' . $n['de'][1] . ')$/iu', trim($m['label'])) ? 'de' : 'en';
-				return [$n[$lang][0], $m['no'], $lang];
+				$lang = preg_match('/^(?:' . DocWords::of('no_' . $k, [], 'de') . ')$/iu', trim($m['label'])) ? 'de' : 'en';
+				return [DocWords::NUMBER_NAMES[$k][$lang], $m['no'], $lang];
 			}
 		}
 		return null;
@@ -196,7 +181,7 @@ class DocTypes {
 		$head = mb_substr($head, 0, 3000, 'UTF-8');
 		$lines = preg_split('/\R/u', $head) ?: [];
 		foreach ($lines as $l) {
-			if (preg_match('/^\s*(' . DocWords::any(DocWords::SUBJECT) . ')\s*:\s*(\S.{3,})$/iu', $l, $m)) {
+			if (preg_match('/^\s*(' . DocWords::of('subject') . ')\s*:\s*(\S.{3,})$/iu', $l, $m)) {
 				$s = self::tidySubject($m[2]);
 				if ($s !== '' && (preg_match('/\s/u', $s) || preg_match('/\d/u', $s) || mb_strlen($s, 'UTF-8') >= 6)) {
 					return $s;
@@ -226,14 +211,14 @@ class DocTypes {
 			$re = '/(?:^|\s)(' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), $words)) . ')(?=[\s:,.\-–]|$)/iu';
 			foreach ($lines as $l) {
 				$l = trim(preg_replace('/\s+/u', ' ', $l) ?? '');
-				if (!preg_match($re, $l, $wm, PREG_OFFSET_CAPTURE) || preg_match('/@|www\.|https?:|\b(' . DocWords::any(DocWords::NO_SUBJECT) . ')\b/iu', $l)) {
+				if (!preg_match($re, $l, $wm, PREG_OFFSET_CAPTURE) || preg_match('/@|www\.|https?:|\b(' . DocWords::of('nosubject') . ')\b/iu', $l)) {
 					continue;
 				}
 				$at = (int)$wm[1][1];
 				if ($at > 30) {
 					continue;
 				}
-				if (preg_match('/^\s*(' . DocWords::any(DocWords::FIELD) . ')\s*[:#]/iu', substr($l, $at + strlen($wm[1][0])))) {
+				if (preg_match('/^\s*(' . DocWords::of('field') . ')\s*[:#]/iu', substr($l, $at + strlen($wm[1][0])))) {
 					continue;
 				}
 				$before = trim(substr($l, 0, $at));
@@ -272,11 +257,11 @@ class DocTypes {
 			return true;
 		}
 		// a sentence goes on after the type's word ("Rechnung oder zur Auslieferung der Ware", "Rechnung an Sie"): no heading
-		if (preg_match('/^(' . DocWords::any(DocWords::SENTENCE) . ')\b/iu', $rest)) {
+		if (preg_match('/^(' . DocWords::of('sentence') . ')\b/iu', $rest)) {
 			return false;
 		}
 		foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($rest, 'UTF-8')) ?: [] as $w) {
-			if (mb_strlen($w, 'UTF-8') >= 4 && !in_array($w, DocWords::all(DocWords::FILLER), true)) {
+			if (mb_strlen($w, 'UTF-8') >= 4 && !DocWords::has('filler', $w)) {
 				return true;
 			}
 		}
@@ -289,11 +274,11 @@ class DocTypes {
 		// a year torn apart by the text layer: "31.12.20 24" (1.2.6.46)
 		$s = (string)preg_replace('/(\b\d{1,2}\.\d{1,2}\.)(19|20) (\d{2})\b/u', '$1$2$3', $s);
 		// a period "vom … bis …": the heading ends with it
-		if (preg_match('/^(.{3,}?(?:' . DocWords::any(DocWords::PERIOD) . '))/u', $s, $pm)) {
+		if (preg_match('/^(.{3,}?\b(?:' . DocWords::of('until') . ')\s+(?:' . self::DAY . '))/u', $s, $pm)) {
 			$s = $pm[1];
 		}
 		// what follows on the same line in a letterhead: the next block
-		if (preg_match('/^(.{15,}?)\s+(?:' . DocWords::any(DocWords::NEXT_BLOCK) . ')\b/u', $s, $cm)) {
+		if (preg_match('/^(.{15,}?)\s+(?:' . DocWords::of('nextblock') . ')\b/u', $s, $cm)) {
 			$s = $cm[1];
 		}
 		if (mb_strlen($s, 'UTF-8') > 60 && ($c = mb_strpos($s, ', ', 25, 'UTF-8')) !== false) {
@@ -339,10 +324,10 @@ class DocTypes {
 			}
 		}
 		foreach (DocWords::TYPES as $type => $t) {
-			if ($t['find'] === []) {
-				continue;
+			if ($type === 'letter') {
+				continue;   // below, when it is nothing else
 			}
-			$re = '/\b(' . DocWords::any($t['find']) . ')\b/u';
+			$re = '/\b(' . DocWords::of('kind_' . $type) . ')\b/u';
 			[$wTop, $wHead] = $t['w'];
 			$s = 0;
 			if (preg_match($re, $top)) {
@@ -354,11 +339,9 @@ class DocTypes {
 			}
 			$score[$type] = $s;
 		}
-		// the admin's words: own types, and words added to a built-in one (its own words only name it in a query)
-		$builtin = DocRules::builtinTypes();
+		// words of a list saved or taken over from a file (DocRules::extra()): own types, and words added to a built-in one
 		foreach ($on as $id => $e) {
-			$extra = array_diff($e['words'], $builtin[$id][1] ?? []);
-			$re = self::wordsRegex($extra);
+			$re = self::wordsRegex(DocRules::extra($e));
 			if ($re === null) {
 				continue;
 			}
@@ -380,7 +363,7 @@ class DocTypes {
 		}
 		$score += array_fill_keys(['invoice', 'boarding', 'lab', 'manual', 'offer', 'contract', 'insurance', 'notice'], 0);
 		// an invoice shows its money: a total, tax, an amount
-		if ($score['invoice'] > 0 && preg_match('/\b(' . DocWords::any(DocWords::MONEY) . ')\b/u', $headL)
+		if ($score['invoice'] > 0 && preg_match('/\b(' . DocWords::of('money') . ')\b/u', $headL)
 			&& preg_match('/\d[\d.]*,\d{2}\b|\d[\d,]*\.\d{2}\b/u', $headL)) {
 			$score['invoice'] += 2;
 		}
@@ -389,7 +372,7 @@ class DocTypes {
 		if (($score['statement'] ?? 0) > 0) {
 			if (Slots::isStatement($head)) {
 				$score['statement'] += 4;
-			} elseif (!preg_match('/\b(?:' . DocWords::of('statement') . ')/u', $top) && !preg_match('/\b(?:' . DocWords::of('balance') . '|statement period|credit card statement)/u', $headL)) {
+			} elseif (!preg_match('/\b(?:' . DocWords::of('statement') . ')/u', $top) && !preg_match('/\b(?:' . DocWords::of('balance') . '|' . DocWords::of('kind_statement', ['Statement period', 'Credit card statement']) . ')/u', $headL)) {
 				$score['statement'] = 0;
 			}
 		}
@@ -398,11 +381,11 @@ class DocTypes {
 			$score['invoice'] += 6;
 		}
 		// a boarding pass names a gate or a seat
-		if ($score['boarding'] > 0 && preg_match('/\b(' . DocWords::any(DocWords::SEAT) . ')\b/u', $headL)) {
+		if ($score['boarding'] > 0 && preg_match('/\b(' . DocWords::of('seat') . ')\b/u', $headL)) {
 			$score['boarding'] += 2;
 		}
 		// a lab report has values with units
-		if ($score['lab'] > 0 && preg_match_all('/\b\d+[.,]?\d*\s*(mg\/dl|mmol\/l|g\/dl|g\/l|µmol\/l|u\/l|\/µl|%)/u', $headL) >= 3) {
+		if ($score['lab'] > 0 && preg_match_all('/\b\d+[.,]?\d*\s*(' . DocWords::of('units') . ')/u', $headL) >= 3) {
 			$score['lab'] += 3;
 		}
 		// a manual is long
@@ -415,6 +398,13 @@ class DocTypes {
 				$score[$t] = max(0, $score[$t] - 2);
 			}
 		}
+		// a word of the administrator's own decides alone (DocWords, rule 5)
+		foreach (array_keys($on) as $id) {
+			$own = isset(DocWords::TYPES[$id]) && $id !== 'letter' ? DocWords::added('kind_' . $id) : '';
+			if ($own !== '' && preg_match('/(?<![\p{L}\p{N}])(?:' . $own . ')(?![\p{L}\p{N}])/u', $top . "\n" . $headL)) {
+				$score[$id] = max(4, $score[$id] ?? 0);
+			}
+		}
 		$best = '';
 		$top = 3;
 		foreach ($score as $type => $s) {
@@ -423,7 +413,7 @@ class DocTypes {
 				$top = $s;
 			}
 		}
-		if ($best === '' && !$isMail && isset($on['letter']) && preg_match('/\b(' . DocWords::any(DocWords::GREETING) . ')\b/u', $headL)) {
+		if ($best === '' && !$isMail && isset($on['letter']) && preg_match('/\b(' . DocWords::of('kind_letter') . ')\b/u', $headL)) {
 			$best = 'letter';
 		}
 		return $best;
@@ -436,7 +426,7 @@ class DocTypes {
 		}
 		if (preg_match('/@([a-z0-9-]+\.)*([a-z0-9-]+)\.[a-z]{2,}/i', $from !== '' ? $from : mb_substr($text, -2000, null, 'UTF-8'), $m)) {
 			$d = strtolower($m[2]);
-			return in_array($d, self::NO_SENDER, true) ? '' : self::domainName($d, $text);
+			return DocWords::has('nomail', $d) ? '' : self::domainName($d, $text);
 		}
 		return '';
 	}
@@ -489,7 +479,7 @@ class DocTypes {
 		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::of('domains') . ')\b/i', $head, $md)) {
 			foreach ($md[2] as $d) {
 				$d = strtolower($d);
-				if (!in_array($d, self::NO_SENDER, true)) {
+				if (!DocWords::has('nomail', $d)) {
 					$domains[$d] = ($domains[$d] ?? 0) + 1;
 				}
 			}

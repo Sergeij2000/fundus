@@ -143,7 +143,7 @@ final class PaperRoles {
 
 	/** A line with a street or a PO box. */
 	private static function streets(): string {
-		return '/\d|(?:' . DocWords::any(DocWords::STREETS) . ')\b|(?:' . DocWords::of('pobox') . ')/iu';
+		return '/\d|(?:' . DocWords::of('streets') . ')\b|(?:' . DocWords::of('pobox') . ')/iu';
 	}
 
 	/** @param bool $text the lines are those of a text, nothing sets the address apart from what stands above it: "Mr Max Sample" begins it */
@@ -172,7 +172,7 @@ final class PaperRoles {
 			if (preg_match_all('/\d/', $t) > preg_match_all('/\p{L}/u', $t)) {
 				break;   // the post's own marks
 			}
-			if (preg_match('/^\p{L}[\p{L}.\- ]*(?:' . DocWords::any(DocWords::STREETS) . ')\.? \d{1,4} ?\p{L}?$|^\d{1,5} \p{L}[\p{L}.\- ]*(?:' . DocWords::any(DocWords::STREETS) . ')\.?$/iu', $t) && count($block) > 1 && array_filter($block, fn ($b) => preg_match(self::streets(), $b) === 1) !== [] && !preg_match(self::streets(), $block[0])) {
+			if (preg_match('/^\p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.? \d{1,4} ?\p{L}?$|^\d{1,5} \p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.?$/iu', $t) && count($block) > 1 && array_filter($block, fn ($b) => preg_match(self::streets(), $b) === 1) !== [] && !preg_match(self::streets(), $block[0])) {
 				break;   // a second street above a name: the letterhead's own address, printed right above
 			}
 			$top = $y;
