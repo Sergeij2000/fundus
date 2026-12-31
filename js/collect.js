@@ -6746,7 +6746,7 @@
 				b.append(ic, nm, cnt);
 				b.addEventListener('click', onTap);
 				if (node && o.nodeMenu) {
-					// rename, empty, delete (1.3.6.8): held, on a computer the right button – as with the cards of the list
+					// rename, properties (1.3.6.8, 1.3.6.53): held, on a computer the right button – as with the cards of the list
 					let at = null;
 					const menu = () => at && o.nodeMenu(node, at[0], at[1]);
 					b.addEventListener('pointerdown', (e) => { at = [e.clientX, e.clientY]; });
@@ -6760,7 +6760,7 @@
 					if (window.FundusLongPress) {
 						window.FundusLongPress(b, menu);
 					}
-					b.title = tr('Hold or right-click: rename, empty, delete');
+					b.title = tr('Hold or right-click: rename, properties');
 				}
 				li.appendChild(b);
 				list.appendChild(li);
@@ -6985,6 +6985,8 @@
 					go(way.slice(0, -1));
 				}
 			},
+			/** The way to a card's node, in words. */
+			pathOf: (node) => (node.here ? way : (way || []).concat(node)).map((x) => x.name).join(' › '),
 			/** Open a node by its number: its way comes from the server. */
 			openId(id, path) {
 				go([{ id, name: path ? String(path).split(' › ').pop() : '…' }]);

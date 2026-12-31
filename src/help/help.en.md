@@ -580,16 +580,25 @@ In the **inbox**, **Lay out in stacks …** puts documents that look alike on st
 
 ![Lay out in stacks](place-stacks 75%)
 
-What Fundus has learned is shown in the personal settings, at the binder under **Rules**, behind **More**, in the row **Learned**. There you can take it away again.
+What Fundus has learned is shown in the [properties](#fh-filing-props) of the binder under **Rules**, behind **More**, in the row **Learned**. There you can take it away again.
+
+### Changing binders and rules right in the filing {#fh-filing-props}
+
+1. Hold a binder or tab in the filing, on a computer right-click it.
+2. Choose **Properties …**.
+
+Your whole filing opens with its rules, at this binder. You can change everything as in the personal settings: enter rules, make, rename, move and delete binders and tabs. On a computer it stands beside the list; right-click another binder there and choose **Properties …** again, and it goes to that one. Changes count at once. A tap on the number shows the binder’s documents.
+
+Fundus makes a tab with ✱ by itself. It has no rules of its own, so those of the binder above it open. Proposals, resetting, export and import are only in the personal settings.
 
 ### Filed wrongly? Back into the inbox {#fh-filing-back}
 
-- **A binder or tab:** hold it in the filing, on a computer right-click it. **Empty …** puts all documents back into the inbox, **Delete …** takes the binder with its tabs away as well. You can rename it there, too.
+- **A whole binder or tab:** hold it in the filing, on a computer right-click it, choose **Properties …** and tap **×** there. The binder goes with its tabs.
 - **In the filing dialog:** choose the card, tap **File away**, then **Filing** at the top. The first folder is **Inbox – without a place**. Go into it and tap **File here**.
 - **Several documents:** choose them in the list and tap **Into the inbox** at the bottom. Fundus remembers that they do not belong there.
 - **Changed your mind?** Right afterwards **Undo** brings everything back, deleted binders too.
 
-The documents are always in the inbox afterwards, wherever they were before. A document that also stands in a second place when you empty or delete one stays there. What Fundus learned for the binder while filing is forgotten, so you can start anew. Rules you typed yourself stay when you empty it. The inbox does not show photos and videos.
+The documents are always in the inbox afterwards, wherever they were before. A document that also stands in a second place when you delete a binder stays there. The inbox does not show photos and videos.
 
 ### Filing a document yourself
 

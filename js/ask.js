@@ -742,7 +742,8 @@
 /*
  * Every "Choose folder …" on Nextcloud's own pages (the Fundus page, personal and administration settings) comes through
  * here; before, five places called the picker, each with its own handling of what it answers. In the app there is no
- * picker of Nextcloud: it has its own sheet (foldersPick in src/js/app/09-filters.js).
+ * picker of Nextcloud: it has its own sheet (foldersPick in src/js/app/09-filters.js), given to this door with from() (1.3.6.53).
+ *   FundusFolder.from(ask)             ask(start) → Promise(folder, null: cancelled): asked in place of Nextcloud's picker
  * It lies in ask.js because that is the one script all these pages load.
  *   FundusFolder.can()                 is there a picker?
  *   FundusFolder.pick(title, start)    → Promise of the folder ('/Scans/2026', '/' for the top), null: no picker.
@@ -754,8 +755,13 @@
  * tools/code_check.js, kind "door", reports a call of the picker anywhere else. Test: tests/ui/one_door.js.
  */
 window.FundusFolder = window.FundusFolder || (function () {
+	let ask = null;
+	const clean = (p) => (typeof p === 'string' ? '/' + p.replace(/^\/+|\/+$/g, '') : null);
 	const dialogs = () => (window.OC && window.OC.dialogs && typeof window.OC.dialogs.filepicker === 'function' ? window.OC.dialogs : null);
 	function pick(title, start) {
+		if (ask) {
+			return ask(start || '/').then(clean);
+		}
 		return new Promise((resolve) => {
 			const d = dialogs();
 			if (!d) {
@@ -764,7 +770,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 			}
 			d.filepicker(title, (path) => {
 				const p = Array.isArray(path) ? path[0] : path;
-				resolve(typeof p === 'string' && p !== '' ? '/' + p.replace(/^\/+|\/+$/g, '') : null);
+				resolve(p === '' ? null : clean(p));
 			}, false, ['httpd/unix-directory'], true, d.FILEPICKER_TYPE_CHOOSE || 1, start || '/', { allowDirectoryChooser: true });
 		});
 	}
@@ -791,7 +797,7 @@ window.FundusFolder = window.FundusFolder || (function () {
 		});
 		return b;
 	}
-	return { can: () => !!dialogs(), pick, add, button };
+	return { can: () => !!(ask || dialogs()), pick, add, button, from: (fn) => { ask = fn; } };
 }());
 /*
  * THE KEYBOARD AND WHAT LIES OVER THE PAGE (1.3.5.15, Jo, iPad in two columns: a tap into "Filing binder" and the keyboard

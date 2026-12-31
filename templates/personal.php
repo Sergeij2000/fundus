@@ -5,6 +5,7 @@
 \OCP\Util::addScript('fundus', 'binders');
 \OCP\Util::addScript('fundus', 'personal');
 \OCP\Util::addStyle('fundus', 'admin');
+\OCP\Util::addStyle('fundus', 'binders');   // after admin (1.3.6.53)
 \OCP\Util::addTranslations('fundus');
 $o = $_['ocr'];
 ?>

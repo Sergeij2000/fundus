@@ -130,26 +130,6 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 .fundus-space.fundus-space-critical { background: #b3261e; color: #fff; }
 .fundus-space[hidden] { display: none; }
 
-/* document types and areas (1.2.6.38): one card per entry – name and switch, words, for areas senders and folders */
-.fundus-dr-list { display: flex; flex-direction: column; gap: 8px; max-width: 900px; }   /* a view of its own (1.2.6.41): .fundus-scrollbox */
-.fundus-dr-row { background: var(--color-main-background, #fff); }
-.fundus-dr-row { border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px); padding: 8px 12px; display: grid; gap: 6px;
-	grid-template-columns: 1fr 1fr; }
-
-.fundus-dr-field { display: flex; flex-direction: column; gap: 2px; font-size: .92em; color: var(--color-text-maxcontrast, #767676); }
-.fundus-dr-field input, .fundus-dr-field textarea { color: var(--color-main-text, #222); width: 100%; box-sizing: border-box; margin: 0; }
-.fundus-dr-wide { grid-column: 1 / -1; }
-@media (max-width: 640px) { .fundus-dr-row { grid-template-columns: 1fr; } }
-/* the folder field with the picker button at its right (1.2.6.40) – as in the "Collect" dialog: a line before it, inside the
-   field's border whatever Nextcloud's buttons look like (1.2.6.45, Jo: it stuck out of the field) */
-.fundus-dr-pickbox { position: relative; display: block; }
-.fundus-dr-pickbox input { padding-right: 44px !important; }
-.fundus-dr-pick { position: absolute !important; right: 3px !important; top: 6px !important; bottom: 6px !important; height: auto !important; width: 42px !important;
-	min-height: 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; transform: none !important;
-	border: 0 !important; border-left: 1px solid var(--color-border-maxcontrast, #949494) !important; border-radius: 0 !important; background: transparent !important;
-	color: var(--color-primary-element, #7f6a24); display: flex; align-items: center; justify-content: center; cursor: pointer; box-sizing: border-box; }
-.fundus-dr-pick:hover, .fundus-dr-pick:focus-visible { color: var(--color-primary-element-hover, #6b5a1e); }
-
 /*
  * Lists that scroll inside the settings (1.2.6.42, Jo: "framed, clearly set off from the page") – failed PDFs,
  * document types, areas, albums without a cover: one look for all. A frame in Fundus' gold (the app's --fa-gold,
@@ -169,65 +149,6 @@ body[data-themes*="light"] #fundus-admin .fundus-admin-halt { color: #5c0a0a; ba
 }
 body[data-themes*="dark"] .fundus-scrollbox { border-color: #b39a48; background: #26221a; --fsb-shade: rgba(0, 0, 0, .75); }
 body[data-themes*="light"] .fundus-scrollbox { border-color: #a08a3c; background: #fbf8f0; --fsb-shade: rgba(0, 0, 0, .3); }
-
-/* filing binders in the personal settings (1.2.7.1): a tree – binder, tabs, tabs below; each line its name, count, + Tab, ×;
-   the rules folded away in the card of the document types (.fundus-dr-row) */
-.fundus-bd-tree { display: flex; flex-direction: column; gap: 4px; max-width: 900px; }
-.fundus-bd-node { display: flex; flex-direction: column; gap: 4px; }
-.fundus-bd-kids { display: flex; flex-direction: column; gap: 4px; margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--color-border, #ddd); }
-/* a row: name line and its buttons; side by side when there is room, else the buttons in a second line (1.2.7.44) */
-.fundus-bd-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
-.fundus-bd-head { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
-.fundus-bd-acts { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.fundus-bd-twist { min-width: 32px !important; width: 32px; min-height: 32px !important; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
-	background: transparent !important; border: none !important; color: #5a4a12; flex: none; }
-body.theme--dark .fundus-bd-twist, [data-themes*="dark"] .fundus-bd-twist { color: #e8d9a8; }
-.fundus-bd-twist.fundus-bd-twist-none { visibility: hidden; }
-.fundus-bd-fold { display: inline-flex !important; align-items: center; gap: 4px; }
-.fundus-bd-folded { margin: 0 0 0 40px !important; font-size: 13px; color: var(--color-text-maxcontrast, #777); }
-.fundus-bd-foldbar { display: flex; gap: 8px; margin-bottom: 6px; }
-/* on a phone the name has the first line to itself, the number and the buttons share the second (1.3.6.11): "5 Persönliches, Gesundheit & Familie" was cut
-   beside the number. The head is no box of its own there, so both lines are the row's. */
-@media (max-width: 640px) { .fundus-bd-head { display: contents; } .fundus-bd-head .fundus-bd-name { flex: 1 1 calc(100% - 84px); width: auto; } .fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; } .fundus-bd-name { min-width: 0 !important; } }
-.fundus-bd-d1 > .fundus-bd-line .fundus-bd-name { font-weight: 600; }
-/* names of one width, shorter (1.2.7.53, Jo): more of a row in one line, the buttons right after */
-.fundus-bd-name { flex: 0 1 298px; width: 298px; min-width: 120px; margin: 0 !important; }
-/* the buttons in one column at every depth: each level shorter by its indent (28 px), the count of one width, the ✱
-   and "only by hand" notes after the buttons (1.2.7.53) */
-@media (min-width: 641px) {
-	.fundus-bd-d2 > .fundus-bd-line .fundus-bd-name { flex-basis: 270px; width: 270px; }
-	.fundus-bd-d3 > .fundus-bd-line .fundus-bd-name { flex-basis: 242px; width: 242px; }
-	.fundus-bd-d4 > .fundus-bd-line .fundus-bd-name { flex-basis: 214px; width: 214px; }
-	.fundus-bd-d5 > .fundus-bd-line .fundus-bd-name { flex-basis: 186px; width: 186px; }
-	.fundus-bd-head .fundus-bd-count { min-width: 64px; text-align: right; justify-content: flex-end; }
-}
-.fundus-bd-acts .fundus-bd-norules, .fundus-bd-acts .fundus-bd-star { order: 9; }
-/* a thin line between the entries – binders and tabs (1.2.7.53) */
-.fundus-bd-node { border-top: 1px solid #d8cfb5; padding-top: 4px; }
-/* the row under the pointer lightly tinted, (1.2.7.57, Jo: a help to keep one's place) */
-#fundus-admin .fundus-bd-line { border-radius: 6px; }
-@media (hover: hover) { #fundus-admin .fundus-bd-line:hover { background: var(--color-background-hover, #f5f5f5); } }   /* Nextcloud's border colour is lost on the toned ground (1.2.7.55) */
-.fundus-bd-count { min-width: 44px; font-variant-numeric: tabular-nums; }
-.fundus-bd-norules { font-size: .85em; color: var(--color-text-maxcontrast, #767676); font-style: italic; }
-.fundus-bd-del { min-width: 36px; padding: 0 !important; font-size: 18px; }
-.fundus-bd-rules { margin: 0 0 4px 42px; }
-.fundus-bd-checks { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--color-main-text, #222); }
-.fundus-bd-check { display: inline-flex; align-items: center; }
-.fundus-bd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.fundus-bd-inbox { margin-left: auto; }
-.fundus-bd-proposal { background: var(--fundus-prop-bg); border: 1px solid var(--fundus-prop-line); border-radius: var(--border-radius-large, 10px); padding: 8px 14px; margin: 8px 0 12px; max-width: 900px; }
-.fundus-bd-proposal[hidden] { display: none; }
-.fundus-bd-proposal h4 { margin: 4px 0; font-weight: 600; }
-.fundus-bd-plist { display: flex; flex-direction: column; }
-.fundus-bd-prow { display: flex; align-items: center; gap: 4px; min-height: 30px; }
-.fundus-bd-prow.fundus-bd-d1 { font-weight: 600; margin-top: 6px; }
-.fundus-bd-prow.fundus-bd-d2 { padding-left: 24px; }
-.fundus-bd-prow.fundus-bd-d3 { padding-left: 48px; }
-.fundus-bd-prow.fundus-bd-d4 { padding-left: 72px; }
-.fundus-bd-prow.fundus-bd-d5 { padding-left: 96px; }
-.fundus-bd-prow.fundus-bd-empty label { color: var(--color-text-maxcontrast, #767676); }
-.fundus-bd-pcount { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--color-text-maxcontrast, #767676); font-weight: 400; }
-@media (max-width: 640px) { .fundus-bd-rules { margin-left: 0; } .fundus-bd-kids { margin-left: 4px; padding-left: 8px; } }
 
 /* the template of the filing binders (admin page) and its hint on both pages (1.2.7.4) */
 .fundus-bt-ownrow label, .fundus-base-own label { display: inline-block; min-width: 200px; margin-right: 8px; }
@@ -256,7 +177,6 @@ body[data-themes*="dark"] :is(.fundus-tl-row, .fundus-bt-part) { border-top-colo
 body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part) { border-top-color: #d8cfb5 !important; }
 .fundus-base-own input { width: min(420px, 100%); box-sizing: border-box; }
 #fundus-bt-own { width: min(520px, 100%); }
-.fundus-bd-star { flex: none; font-size: 12px; color: var(--color-text-maxcontrast); margin-left: 4px; white-space: nowrap; }
 
 /* the document types folded away below the template (1.2.7.5) */
 .fundus-fold-h { margin: 18px 0 6px; display: flex; align-items: center; }
@@ -266,91 +186,10 @@ body[data-themes*="light"] :is(.fundus-tl-row, .fundus-bt-part) { border-top-col
 .fundus-fold-btn:focus-visible { outline: 2px solid var(--color-primary-element, #0082c9); }
 .fundus-fold-arrow { display: inline-block; width: 1em; }
 .fundus-fold-count { font-weight: normal; color: var(--color-text-maxcontrast); }
-/* the proposal as a draft (1.2.7.6): ticks, documents of a row, moving */
-.fundus-bd-draft { margin: 6px 0; }
-.fundus-bd-onlab { display: inline-flex; align-items: center; min-width: 28px; min-height: 34px; cursor: pointer; }
-.fundus-bd-onlab input { margin: 0 !important; }
-.fundus-bd-onlab label { display: inline-flex; align-items: center; min-height: 34px; cursor: pointer; }
-.fundus-bd-starmark { color: var(--color-text-maxcontrast); }
-.fundus-bd-loose { font-size: .9em; }
-.fundus-bd-docs { margin: 6px 0 10px 36px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px);
-	background: var(--color-background-hover, rgba(0, 0, 0, .03)); display: flex; flex-direction: column; gap: 6px; }
-.fundus-bd-terms { margin: 0 !important; }
-.fundus-bd-q { width: min(420px, 100%); margin: 0 !important; }
-.fundus-bd-dhead { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
-.fundus-bd-dlist { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
-.fundus-bd-doc { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 40px;
-	border-bottom: 1px solid var(--color-border, #eee); }
-.fundus-bd-doc input { margin: 0 !important; }
-.fundus-bd-dname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fundus-bd-dmeta { font-size: .85em; color: var(--color-text-maxcontrast); white-space: nowrap; }
-.fundus-bd-mbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; }
-.fundus-bd-mbar[hidden] { display: none; }
-.fundus-bd-msel { min-width: 180px; margin: 0 !important; }
-.fundus-bd-mnew { min-width: 180px; margin: 0 !important; }
-.fundus-bd-dactions { margin-top: 8px; }
-.fundus-bd-dactions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* moving binders and tabs (1.2.7.7): "⇄", the list of targets, dragging on a Mac */
-.fundus-bd-move { min-width: 36px; }
-.fundus-bd-grip { cursor: grab; user-select: none; padding: 0 4px; color: var(--color-text-maxcontrast); font-size: 1.1em; }
-.fundus-bd-grip:active { cursor: grabbing; }
-.fundus-bd-head.fundus-bd-drop { outline: 2px dashed var(--color-primary-element, #0082c9); outline-offset: 2px; border-radius: 6px;
-	background: var(--color-primary-element-light, rgba(0, 130, 201, .08)); }
-.fundus-bd-topdrop { display: none; margin: 4px 0 8px; padding: 10px; text-align: center; border: 2px dashed var(--color-border-dark, #bbb); border-radius: 8px;
-	color: var(--color-text-maxcontrast); }
-.fundus-bd-dragging .fundus-bd-topdrop { display: block; }
-.fundus-bd-topdrop.fundus-bd-drop { border-color: var(--color-primary-element, #0082c9); color: var(--color-main-text); }
-.fundus-bd-movebox { margin: 6px 0 10px 36px; padding: 8px 10px; border: 1px solid var(--color-border, #ddd); border-radius: var(--border-radius-large, 10px);
-	background: var(--color-background-hover, rgba(0, 0, 0, .03)); display: flex; flex-direction: column; gap: 6px; }
-.fundus-bd-dropq { flex-direction: row; flex-wrap: wrap; align-items: center; }
-.fundus-bd-movehead { margin: 0; font-weight: 600; }
-.fundus-bd-mlist { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
-.fundus-bd-mrow { display: flex; align-items: center; gap: 6px; min-height: 36px; border-bottom: 1px solid var(--color-border, #eee); }
-.fundus-bd-mrow[hidden] { display: none; }
-.fundus-bd-mrow.fundus-bd-d1 .fundus-bd-mpath { font-weight: 600; }
-.fundus-bd-mpath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fundus-bd-movebox > button, .fundus-bd-mrow > button:only-child { align-self: flex-start; }
-
-/* the documents of a row (1.2.7.11): name in full width, its folder below; pictures as tiles with their preview */
-.fundus-bd-cb { position: absolute !important; opacity: 0; width: 1px; height: 1px; margin: 0 !important; pointer-events: none; }
-.fundus-bd-dlab { display: inline-block; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--color-border-maxcontrast, #8a8a8a);
-	border-radius: 4px; background: var(--color-main-background, #fff); cursor: pointer; position: relative; padding: 0 !important; }
-.fundus-bd-cb:checked + .fundus-bd-dlab { background: var(--color-primary-element, #a08a3c); border-color: var(--color-primary-element, #a08a3c); }
-.fundus-bd-cb:checked + .fundus-bd-dlab::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-	color: var(--color-primary-element-text, #fff); font-size: 14px; font-weight: 700; }
-.fundus-bd-cb:focus-visible + .fundus-bd-dlab { outline: 2px solid var(--color-primary-element, #0082c9); outline-offset: 2px; }
-.fundus-bd-dtxt { min-width: 0; display: flex; flex-direction: column; }
-a.fundus-bd-dname { color: var(--color-main-text, inherit); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-a.fundus-bd-dname:hover { text-decoration: underline; }
-.fundus-bd-dfolder { font-size: .85em; color: var(--color-text-maxcontrast, #777); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fundus-bd-picked { background: var(--color-primary-element-light, rgba(160, 138, 60, .12)); }
-.fundus-bd-dlist.fundus-bd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 480px; }
-.fundus-bd-tile { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; min-width: 0; }
-.fundus-bd-tile .fundus-bd-thumb { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--color-background-dark, #eee); cursor: pointer; }
-.fundus-bd-tile .fundus-bd-nothumb { opacity: .6; }
-.fundus-bd-tile .fundus-bd-dlab { position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, .85); }
-.fundus-bd-tile .fundus-bd-dname { font-size: .85em; }
-.fundus-bd-tile .fundus-bd-dmeta { font-size: .8em; }
-/* the marks "pictures" / "clips" (1.2.7.9, 1.2.7.12): a box with its text beside it, not a full-width field */
-.fundus-bd-media { align-items: flex-start; gap: 6px; }
-.fundus-bd-media .fundus-bd-check { gap: 8px; text-align: left; color: var(--color-main-text, #222); }
-.fundus-bd-media input[type="checkbox"] { width: auto; flex: none; margin: 0; }
 /* the connection to an AI (1.2.7.15) */
 #fundus-admin .fundus-ai-row label { display: block; margin-bottom: 2px; }
 #fundus-admin .fundus-ai-row input[type="url"], #fundus-admin .fundus-ai-row input[type="text"], #fundus-admin .fundus-ai-row input[type="password"] { width: min(460px, 100%); }
 #fundus-admin .fundus-ai-keydel { margin-left: 8px; }
-/* what a check of a connection found (1.2.7.96, Jo): green when it works, red when not – the AI, the mail server */
-#fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; font-weight: 500; }
-/* "Saved" in the section of the filing, in sight while one is in it (1.3.6.48; saidSaved() in js/binders 00-editor.js). Takes no room. */
-#fundus-admin .fundus-bd-savedbar { position: sticky; top: 8px; z-index: 5; height: 0; margin: 0; padding: 0; max-width: 900px; text-align: right; pointer-events: none; }
-#fundus-admin .fundus-bd-savedmsg { display: inline-block; padding: 6px 14px; border-radius: 18px; border: 1px solid var(--color-border-dark, #ccc); background: var(--color-main-background, #fff); box-shadow: 0 2px 8px rgba(0, 0, 0, .16); opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s; }
-#fundus-admin .fundus-bd-savedmsg.fundus-bd-savedon { opacity: 1; visibility: visible; }
-#fundus-admin .fundus-said-bad { color: #a30d0d; font-weight: 500; }
-@media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
-body[data-themes*="dark"] #fundus-admin :is(.fundus-said-ok, .fundus-saved) { color: #8fd07f; }
-body[data-themes*="dark"] #fundus-admin .fundus-said-bad { color: #ff9a9a; }
-body[data-themes*="light"] #fundus-admin :is(.fundus-said-ok, .fundus-saved) { color: #2f6b24; }
-body[data-themes*="light"] #fundus-admin .fundus-said-bad { color: #a30d0d; }
 /* a field that has to be corrected (1.2.7.101) */
 #fundus-admin input.fundus-field-bad { border-color: #b3261e !important; box-shadow: 0 0 0 1px #b3261e; }
 /* readable red as .fundus-admin-warn – Nextcloud's --color-error is a pale pink (1.2.7.37, Jo) */
@@ -362,12 +201,6 @@ body[data-themes*="light"] #fundus-admin .fundus-ai-bad { color: #a30d0d; }
 /* nothing of the AI section wider than the page (1.2.7.17): fields shrink, long words break */
 #fundus-admin .fundus-ai { max-width: 100%; overflow-wrap: anywhere; }
 #fundus-admin .fundus-ai input, #fundus-admin .fundus-ai select { max-width: 100%; box-sizing: border-box; }
-
-.fundus-busy { display: flex; align-items: center; gap: 8px; }
-.fundus-busy .fundus-busy-spin { display: inline-block; width: 16px; height: 16px; flex: none; }
-/* Nextcloud's disabled buttons look nearly as usable ones: here clearly greyed, on both settings pages (1.2.7.31, Jo) */
-#fundus-admin button:disabled, #fundus-admin input[type="button"]:disabled, #fundus-admin input[type="submit"]:disabled,
-#fundus-admin select:disabled { opacity: .45 !important; filter: grayscale(1); cursor: not-allowed !important; }
 @media (prefers-color-scheme: dark) { #fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical) { color: #ff9a9a; } }
 body[data-themes*="dark"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #ff9a9a; }
 body[data-themes*="light"] :is(#fundus-mail .fundus-mail-err, #fundus-mail .fundus-mail-danger, #fundus-admin .fundus-admin-ask, .fundus-space:not(.fundus-space-critical)) { color: #a30d0d; }
@@ -389,152 +222,10 @@ body[data-themes*="light"] #fundus-admin .fundus-group-h { color: #5a4a12; }
 /* folders never filed (1.2.7.41): admin (for everyone) and personal page (the user's own, while there are any) */
 .fundus-bt-never, .fundus-bd-never { margin-top: 14px; max-width: 720px; }
 #fundus-pv-folders { max-width: 720px; }   /* as wide as "Never file" below it (1.2.7.94) */
-.fundus-bd-neverall[hidden], .fundus-bd-never[hidden] { display: none; }
-.fundus-bd-neverall { margin-top: 4px; color: var(--color-text-maxcontrast, #6b6b6b); font-size: .9em; }
 /* the private area's settings, shown once it is unlocked (1.2.7.94) */
 @keyframes fundus-pv-in { from { opacity: 0; transform: translateY(-4px); } }
 .fundus-pv-open:not([hidden]) { animation: fundus-pv-in .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .fundus-pv-open:not([hidden]) { animation: none; } }
-/* automatic tabs (1.2.7.46): made by Fundus – italic, marked ✱, not to be edited */
-.fundus-bd-autonode > .fundus-bd-line .fundus-bd-name { font-style: italic; background: transparent !important; border-color: transparent !important; }
-.fundus-bd-automark { color: #8a7a4a; flex: none; }
-.fundus-bd-fold[hidden] { display: none !important; }
-
-/* buttons that look like buttons on the toned ground, also without the mouse over them (1.2.7.55, Jo) – both pages.
-   One rule for everything that is a button: <button>, links styled as one (a.button, e.g. "Vorlage exportieren"),
-   input buttons (1.2.7.56, Jo: "Vorlage exportieren" had been left out – one door). Not: the main action (.primary),
-   the small arrow and picker buttons inside a field or a row, the fold heading. */
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) {
-	background: #fffdf6; border: 1px solid #cdbf94 !important; }
-/* under the mouse (1.2.7.111): in the dark look the light ground made the light text unreadable */
-#fundus-admin { --fundus-btn-hover: #fff8e4; }
-#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i):not(:disabled):hover {
-	background: var(--fundus-btn-hover); border-color: #a08a3c !important; }
-@media (prefers-color-scheme: dark) {
-	#fundus-admin { --fundus-btn-hover: #4a4330; }
-	#fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-	#fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
-}
-body[data-themes*="dark"] #fundus-admin { --fundus-btn-hover: #4a4330; }
-body[data-themes*="light"] #fundus-admin { --fundus-btn-hover: #fff8e4; }
-body[data-themes*="dark"] #fundus-admin .fundus-bd-node { border-top-color: #4a4433; }
-body[data-themes*="dark"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #3a3527; border-color: #6b5f3e !important; }
-body[data-themes*="light"] #fundus-admin .fundus-bd-node { border-top-color: #d8cfb5; }
-body[data-themes*="light"] #fundus-admin :is(button, a.button, input[type="button"], input[type="submit"], input[type="reset"]):not(.primary):not(.fundus-bd-twist):not(.fundus-dr-pick):not(.fundus-fold-btn):not(.fundus-ask-x):not(.fundus-bd-chipx):not(.fundus-bd-kind):not(.fundus-bd-morebtn):not(.fx-ord-level):not(.fx-ord-act):not(.fx-ord-wordx):not(.fx-ord-kind):not(.fx-names-row):not(.fundus-bd-info):not(.fundus-hint-i) { background: #fffdf6; border-color: #cdbf94 !important; }
-
-/* the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, chips, lists to open,
-   explanations behind ⓘ, the count below */
-.fundus-bd-rules2 { display: flex; flex-direction: column; gap: 6px; }
-.fundus-bd-rhead { display: flex; align-items: center; gap: 6px; color: var(--color-main-text, #222); font-weight: 600; }
-.fundus-bd-rgroup { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #e3dbc3; border-radius: 8px; }
-.fundus-bd-r { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; }
-.fundus-bd-rk { color: var(--color-text-maxcontrast, #767676); font-size: .92em; }
-/* the field and its ⓘ always side by side (1.3.1.7, Jo): the field gives way, what it holds may wrap inside it */
-.fundus-bd-rv { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.fundus-bd-rv > :first-child { flex: 1 1 0; min-width: 0; }
-#fundus-admin .fundus-bd-rv > select { margin-left: 0; margin-right: 0; }   /* Nextcloud's own margin: the fields end in one line */
-/* a choice is as wide as its longest entry – never wider than the part it stands in (1.3.1.7, Jo: "✱ Register") */
-#fundus-admin select { max-width: 100%; box-sizing: border-box; }
-.fundus-bd-rv > .fundus-bd-chipbox, .fundus-bd-rv > .fundus-bd-multi { flex: 1 1 auto; min-width: 0; }
-.fundus-bd-chipbox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 36px; box-sizing: border-box; padding: 3px 6px;
-	border: 2px solid var(--color-border-maxcontrast, #949494); border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); }
-.fundus-bd-chip { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px 1px 9px; border-radius: 999px; background: #efe6c8; color: #5a4a12; font-size: .92em; line-height: 1.6; }
-.fundus-bd-chip-senders { background: #e3ecf5; color: #1f4a72; }
-.fundus-bd-chip-folders { background: #e6efe0; color: #2f5a1e; }
-.fundus-bd-multibtn .fundus-bd-chip { padding-right: 9px; }
-#fundus-admin button.fundus-bd-chipx { min-height: 0; min-width: 0; height: 20px; width: 20px; padding: 0; margin: 0; border: 0 !important; background: transparent; color: inherit; font-size: 15px; line-height: 1; opacity: .7; cursor: pointer; }
-#fundus-admin button.fundus-bd-chipx:hover { opacity: 1; }
-#fundus-admin button.fundus-bd-info { min-height: 0; min-width: 0; height: 26px; width: 26px; padding: 0; margin: 0; border: 0 !important; background: transparent; color: #8a7424; font-size: 17px; cursor: pointer; flex: none; }
-#fundus-admin button.fundus-bd-info.fundus-on { color: #5a4a12; }
-.fundus-bd-infotext { margin: 0 0 4px 118px !important; }
-#fundus-admin button.fundus-bd-multibtn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; min-height: 36px; padding: 3px 8px; margin: 0; text-align: left; font-weight: normal; }
-.fundus-bd-multichev { margin-left: auto; display: inline-flex; color: #8a7424; }
-.fundus-bd-none { color: var(--color-text-maxcontrast, #767676); }
-.fundus-bd-multilist { margin-top: 6px; padding: 8px 10px; border: 1px solid #e3dbc3; border-radius: 8px; background: var(--color-main-background, #fff); }
-.fundus-bd-media2 { display: flex; gap: 16px; flex-wrap: wrap; color: var(--color-main-text, #222); }
-.fundus-bd-media2 .fundus-bd-check { gap: 6px; }
-.fundus-bd-media2 input[type="checkbox"] { width: auto; margin: 0; }
-@media (max-width: 640px) { .fundus-bd-r { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fundus-bd-infotext { margin-left: 0 !important; } }
-@media (prefers-color-scheme: dark) {
-	.fundus-bd-chip { background: #4a4126; color: #f0e2b0; } .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; } .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
-	.fundus-bd-rgroup, .fundus-bd-multilist { border-color: #4a4433; }
-	#fundus-admin button.fundus-bd-info { color: #c9ad55; }
-}
-body[data-themes*="dark"] .fundus-bd-chip { background: #4a4126; color: #f0e2b0; }
-body[data-themes*="dark"] .fundus-bd-chip-senders { background: #233a52; color: #cfe2f5; }
-body[data-themes*="dark"] .fundus-bd-chip-folders { background: #2b3e24; color: #d4ead0; }
-body[data-themes*="dark"] :is(.fundus-bd-rgroup, .fundus-bd-multilist) { border-color: #4a4433; }
-
-/* "Comes in" and "Sorted by" (1.3.6.14): what Fundus took an entry for stands on its chip; seldom needed things behind "More" */
-.fundus-bd-kind, #fundus-admin button.fundus-bd-kind { flex: none; min-width: 0; white-space: nowrap; min-height: 0; margin: 0 5px 0 -3px; padding: 0 6px; border: 0 !important; border-radius: 999px; background: rgba(0, 0, 0, .1); color: inherit; font-size: 11px; font-weight: normal; line-height: 1.7; }
-/* the lines of "Comes in" (1.3.6.38, js/binders 01-lines.js): a box each, "or" at their left, how many documents at their right */
-.fundus-bd-in > .fundus-bd-rv { align-items: flex-start; }
-.fundus-bd-in > .fundus-bd-rv > .fundus-bd-info { margin-top: 5px !important; }
-.fundus-bd-rv > .fundus-bd-lines { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.fundus-bd-lrow { display: flex; align-items: center; gap: 6px; }
-.fundus-bd-or { flex: none; width: 30px; text-align: right; }
-.fundus-bd-lrow:only-child > .fundus-bd-or { display: none; }
-.fundus-bd-or, .fundus-bd-and { color: var(--color-text-maxcontrast, #767676); font-size: .92em; }
-.fundus-bd-lbox { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 36px; box-sizing: border-box; padding: 3px 9px 3px 6px;
-	border: 1px solid #cdbf94; border-radius: var(--border-radius-large, 10px); background: var(--color-main-background, #fff); }
-.fundus-bd-lbox > .fundus-bd-ln { margin-left: auto; }
-.fundus-bd-ln { color: var(--color-text-maxcontrast, #767676); font-size: .92em; font-variant-numeric: tabular-nums; }
-.fundus-bd-chip-to, .fundus-bd-chip-names { background: #f3e0ea; color: #74204d; }
-#fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 28px; padding: 1px 9px; font-size: .92em; }
-.fundus-bd-adder { position: relative; flex: 1 1 100%; min-width: 0; display: block; padding: 4px 2px; }
-.fundus-bd-adderin { position: relative; display: flex; align-items: center; padding-right: 44px; }
-.fundus-bd-wordin { padding-right: 3px; }
-#fundus-admin .fundus-bd-lines button.fundus-bd-take { flex: none; min-height: 30px; padding: 2px 10px; }
-/* what one goes by, then its value (1.3.6.39) */
-.fundus-bd-what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-right: 30px; }
-.fundus-bd-what > .fx-ord-what { flex: 1 1 100%; }
-#fundus-admin button.fundus-bd-shut { position: absolute; top: 0; right: 0; width: 30px; height: 30px; font-size: 20px; }
-.fundus-bd-adder > .fundus-bd-adderin { margin-top: 6px; border: 1px solid #cdbf94; border-radius: 8px; }
-.fundus-bd-lbox > .fundus-bd-and + .fundus-bd-adder { flex-basis: 100%; }
-#fundus-admin .fundus-bd-lines input.fundus-bd-chipin { flex: 1 1 auto; width: 100%; min-width: 80px; border: 0 !important; outline: none; box-shadow: none; margin: 0; padding: 2px 4px; min-height: 28px; background: transparent; }
-.fundus-bd-lbox:focus-within { border-color: var(--color-main-text, #222); }
-@media (pointer: coarse) { #fundus-admin .fundus-bd-lines button.fx-ord-act.fundus-bd-addand { min-height: 34px; } }
-@media (max-width: 640px) { .fundus-bd-or { width: auto; min-width: 24px; } }
-@media (prefers-color-scheme: dark) { .fundus-bd-lbox { border-color: #6b5f3e; } :is(.fundus-bd-chip-to, .fundus-bd-chip-names) { background: #4d2a3d; color: #f5d3e4; } }
-body[data-themes*="dark"] .fundus-bd-lbox { border-color: #6b5f3e; }
-body[data-themes*="dark"] :is(.fundus-bd-chip-to, .fundus-bd-chip-names) { background: #4d2a3d; color: #f5d3e4; }
-#fundus-admin button.fundus-bd-morebtn { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 34px; margin: 0; padding: 2px 9px; border: 0 !important; background: transparent !important; color: var(--color-main-text, #222) !important; font-weight: 600; text-align: left; cursor: pointer; }
-.fundus-bd-moreset { min-width: 0; font-weight: normal; font-size: .92em; color: var(--color-text-maxcontrast, #767676); overflow-wrap: anywhere; }
-.fundus-bd-more { display: flex; flex-direction: column; gap: 6px; }
-.fundus-bd-more[hidden] { display: none !important; }
-.fundus-bd-more > .fundus-bd-r { padding: 0 9px; }
-.fundus-bd-more > .fundus-bd-infotext { margin-left: 127px !important; }
-@media (max-width: 640px) { .fundus-bd-more > .fundus-bd-infotext { margin-left: 0 !important; } }
-.fundus-bd-r:is(.fundus-bd-in, .fundus-bd-by) { align-items: start; }
-.fundus-bd-r:is(.fundus-bd-in, .fundus-bd-by) > .fundus-bd-rk { padding-top: 7px; color: inherit; font-weight: 600; }
-.fundus-bd-by > .fundus-bd-rv { align-items: flex-start; }
-.fundus-bd-by > .fundus-bd-rv > .fundus-bd-info { margin-top: 7px !important; }
-.fundus-bd-sorted:not(:empty) { margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--color-main-background, #fff); max-width: 460px; }
-
-/* examples in empty fields faint (1.2.7.65, Jo: they looked like text typed in) */
-#fundus-admin :is(input, textarea)::placeholder { color: var(--color-text-maxcontrast, #767676); opacity: .55; font-style: italic; }
-.fundus-bd-infotext[hidden] { display: none !important; }
-.fundus-bd-rules2 > .fundus-bd-r { padding: 0 9px; }
-.fundus-bd-rules2 > .fundus-bd-infotext { margin-left: 127px !important; }
-.fundus-bd-rules2 > .fundus-bd-rhead + .fundus-bd-infotext { margin-left: 0 !important; }
-
-/* a change on its way to the server: the tree greyed, a spinner where one looks (1.2.7.66, Jo) */
-.fundus-bd-busy { position: relative; }
-.fundus-bd-veil { position: absolute; inset: 0; z-index: 20; cursor: progress; border-radius: 8px;
-	background: color-mix(in srgb, var(--color-main-background, #fff) 55%, transparent); }
-.fundus-bd-veilbox { position: sticky; top: 40vh; display: flex; width: max-content; margin: 24px auto; align-items: center; gap: 8px; padding: 8px 14px;
-	border-radius: 999px; background: var(--color-main-background, #fff); box-shadow: 0 1px 6px rgba(0, 0, 0, .18); color: var(--color-main-text, #222); }
-
-/* the rules' lists all in one look – the gold one of "Only types" (1.2.7.67, Jo); the room of an ⓘ in every row */
-.fundus-bd-info-gap { flex: none; width: 26px; height: 1px; }
-.fundus-bd-rv > :is(.fundus-bd-order, .fundus-bd-media2) { flex: 1 1 auto; min-width: 0; }
-#fundus-admin .fundus-bd-rules2 select { background-color: #fffdf6; border: 1px solid #cdbf94 !important; border-radius: var(--border-radius-large, 10px); color: var(--color-main-text, #222); min-height: 36px; }
-#fundus-admin .fundus-bd-rules2 select:not(:disabled):hover { background-color: var(--fundus-btn-hover); border-color: #a08a3c !important; }
-#fundus-admin .fundus-bd-rules2 select:disabled { opacity: .45; }
-@media (prefers-color-scheme: dark) {
-	body:not([data-themes*="light"]) #fundus-admin .fundus-bd-rules2 select { background-color: #3a3527; border-color: #6b5f3e !important; }
-}
-body[data-themes*="dark"] #fundus-admin .fundus-bd-rules2 select { background-color: #3a3527; border-color: #6b5f3e !important; }
 
 /* the explanations behind ⓘ (1.2.7.69, Jo: the settings pages shorter) – the same ⓘ as in the rules */
 #fundus-admin .fundus-hint-off { display: none !important; }
@@ -557,25 +248,11 @@ body[data-themes*="dark"] #fundus-admin button.fundus-hint-i { color: #c9ad55; }
 /* the ⓘ and the last word of its caption stay on one line (1.2.7.110) */
 #fundus-admin .fundus-hint-hold { white-space: nowrap; }
 
-/* A button that has opened something below it shows that (1.3.2.7, Jo: "Regeln", when its rules are open): filled gold,
-   the same for all of them – rules, move, the documents behind a number, lists. The fold headings and the arrows before
-   a name turn their arrow instead; a choice with chips in it gets the gold frame, its chips stay readable. */
-#fundus-admin { --fundus-open-bg: #7e6a21; --fundus-open-ink: #ffffff; }
-@media (prefers-color-scheme: dark) { #fundus-admin { --fundus-open-bg: #d9bf68; --fundus-open-ink: #241d08; } }
-body[data-themes*="dark"] #fundus-admin { --fundus-open-bg: #d9bf68; --fundus-open-ink: #241d08; }
-body[data-themes*="light"] #fundus-admin { --fundus-open-bg: #7e6a21; --fundus-open-ink: #ffffff; }
-#fundus-admin#fundus-admin button[aria-expanded="true"]:not(.fundus-fold-btn):not(.fundus-bd-twist):not(.fundus-bd-multibtn) {
-	background: var(--fundus-open-bg) !important; border-color: var(--fundus-open-bg) !important; color: var(--fundus-open-ink) !important; }
-#fundus-admin#fundus-admin button[aria-expanded="true"]:is(.fundus-hint-i, .fundus-bd-info) { border-radius: 50% !important; }
-#fundus-admin#fundus-admin button.fundus-bd-multibtn[aria-expanded="true"] { border-color: var(--fundus-open-bg) !important; box-shadow: 0 0 0 1px var(--fundus-open-bg) !important; }
-
 /* My filing | Proposals (1.3.2.8, Jo): a switch, one view at a time; the proposals on a blue ground of their own */
 #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-prop-line: #9db8d2; --fundus-prop-ink: #3f566b; --fundus-prop-tag: #cfe0f0; --fundus-prop-tagink: #173a57; --fundus-prop-hover: #dde8f3; --fundus-fresh-bg: #cfe6c4; }
 @media (prefers-color-scheme: dark) { #fundus-admin { --fundus-prop-bg: #1f2d3a; --fundus-prop-line: #4a657f; --fundus-prop-ink: #b7cbdd; --fundus-prop-tag: #35516b; --fundus-prop-tagink: #e3eef8; --fundus-prop-hover: #273849; --fundus-fresh-bg: #35502b; } }
 body[data-themes*="dark"] #fundus-admin { --fundus-prop-bg: #1f2d3a; --fundus-prop-line: #4a657f; --fundus-prop-ink: #b7cbdd; --fundus-prop-tag: #35516b; --fundus-prop-tagink: #e3eef8; --fundus-prop-hover: #273849; --fundus-fresh-bg: #35502b; }
 body[data-themes*="light"] #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-prop-line: #9db8d2; --fundus-prop-ink: #3f566b; --fundus-prop-tag: #cfe0f0; --fundus-prop-tagink: #173a57; --fundus-prop-hover: #dde8f3; --fundus-fresh-bg: #cfe6c4; }
-.fundus-bd-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 8px; max-width: 900px; scroll-margin-top: 70px; }
-#fundus-admin#fundus-admin .fundus-bd-top > h3 { flex: 1 1 auto; margin: 0; }
 .fundus-bd-top > .fundus-admin-hint { order: 3; flex: 1 0 100%; }
 .fundus-seg { display: inline-flex; flex: none; }
 #fundus-admin#fundus-admin .fundus-seg > button { margin: 0; min-height: 38px; padding: 4px 16px; border-radius: 0 !important; }
@@ -586,26 +263,11 @@ body[data-themes*="light"] #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-p
 #fundus-bd-own-view[hidden] { display: none; }
 .fundus-bd-proposal, #fundus-bd-own-view { animation: fundus-bd-in .22s ease-out; }
 @keyframes fundus-bd-in { from { opacity: 0; } }
-.fundus-bd-proposal .fundus-bd-nothing { margin: 2px 0 8px; color: var(--fundus-prop-ink); }
-#fundus-admin#fundus-admin .fundus-bd-proposal .fundus-bd-node { border-top-color: var(--fundus-prop-line); }
-@media (hover: hover) { #fundus-admin#fundus-admin .fundus-bd-proposal .fundus-bd-line:hover { background: var(--fundus-prop-hover); } }
 #fundus-admin .fundus-bd-proposal :is(.fundus-bd-folded, .fundus-bd-norules, .fundus-admin-hint) { color: var(--fundus-prop-ink); }
-.fundus-bd-new { flex: none; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: var(--fundus-prop-tag); color: var(--fundus-prop-tagink); }
-/* the present filing replaced, and a new version of a changed template (1.3.6.11): the blue of the proposals */
-.fundus-bd-instead { margin: 0 0 10px; }
 .fundus-bt-newer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--border-radius-large, 8px); border: 1px solid var(--fundus-prop-line); color: var(--fundus-prop-ink); }
 .fundus-bt-newer[hidden] { display: none; }
 .fundus-bt-newer > span { flex: 1 1 260px; }
-.fundus-bd-oldline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 8px 0; border-top: 1px solid var(--fundus-prop-line); color: var(--fundus-prop-ink); }
-.fundus-bd-oldline[hidden] { display: none; }
-#fundus-admin .fundus-bd-fresh > .fundus-bd-line { animation: fundus-bd-fresh 3.5s ease-out var(--fundus-fresh, 0ms); }
-@keyframes fundus-bd-fresh { 0%, 45% { background: var(--fundus-fresh-bg); } }
 @media (prefers-reduced-motion: reduce) { .fundus-bd-proposal, #fundus-bd-own-view { animation: none; } }
-/* a narrow window: the mark ("4 new tabs") goes below when there is no room beside the name */
-@media (max-width: 640px) { #fundus-admin .fundus-bd-draft .fundus-bd-line { column-gap: 3px; } #fundus-admin .fundus-bd-draft .fundus-bd-onlab { flex: none; width: 20px; min-width: 0; } #fundus-admin .fundus-bd-draft .fundus-bd-d1 > .fundus-bd-line .fundus-bd-name { letter-spacing: -.2px; } #fundus-admin .fundus-bd-draft .fundus-bd-twist { min-width: 24px !important; width: 24px; } #fundus-admin .fundus-bd-draft .fundus-bd-head .fundus-bd-name { flex: 1 1 calc(100% - 62px); width: auto; } #fundus-admin .fundus-bd-draft .fundus-bd-line > .fundus-bd-acts, #fundus-admin .fundus-bd-draft .fundus-bd-new { margin-left: 5px; } #fundus-admin .fundus-bd-line .fundus-bd-name { padding-left: 5px !important; padding-right: 2px !important; } }
-
-/* a rule changed: only the numbers are pale until they are counted anew (1.3.2.9) */
-.fundus-bd-counting :is(.fundus-bd-count, .fundus-bd-loose) { opacity: .45; transition: opacity .2s .15s; }
 /* a phone: the width for the content, not for three margins inside one another (1.3.2.9, Jo) */
 @media (max-width: 700px) {
 	#fundus-admin#fundus-admin { padding: 30px 6px 24px; }

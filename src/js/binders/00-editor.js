@@ -13,7 +13,8 @@
  *                          o.known(level, text, whole) → Promise({names, more, pending, old}): the names there are (js/ask 06-names.js)
  *                          o.quick: the server saves without counting when told { quick: true }; o.truth() → Promise(info), at once, when a change was refused;
  *                          o.levels(list): the levels have changed. Every change goes through js/ask 07-nowait.js
- *   → { set(info), change(what, done), focusNew(id) }
+ *   → { set(info), change(what, done), focusNew(id), at(id) (shows a node), busy() (something of one's own is on its way) }
+ * Whose filing it is and what the server is asked stands in 02-own.js, js/admin and the proposal of js/personal.
  */
 (function () {
 	'use strict';
@@ -242,18 +243,20 @@
 	 *   ask()   may it be drawn now? If not, redraw() is called as soon as it may
 	 *   keep()  before drawing: → a function that puts the cursor back after it
 	 */
-	/** Scrolls what the element lies in – its scrolling box, or the page. */
-	const scrollBy2 = (elx, by) => {
-		if (Math.abs(by) < 1) {
-			return;
-		}
+	/** What scrolls the element: the box it lies in – or the page. */
+	const scrollerOf = (elx) => {
 		for (let e = elx; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
 			if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) {
-				e.scrollTop += by;
-				return;
+				return e;
 			}
 		}
-		(document.scrollingElement || document.documentElement).scrollTop += by;
+		return document.scrollingElement || document.documentElement;
+	};
+	/** Scrolls what the element lies in. */
+	const scrollBy2 = (elx, by) => {
+		if (Math.abs(by) >= 1) {
+			scrollerOf(elx).scrollTop += by;
+		}
 	};
 	window.FundusScrollBy = scrollBy2;
 	window.FundusTyping = function (box, redraw) {
@@ -393,6 +396,7 @@
 		};
 		const byIdOf = (id) => info.nodes.find((x) => x.id === id);
 		let focusAfter = 0;       // a new node: its name field gets the cursor
+		let here = 0;             // the node this was opened for: framed (at())
 		let moving = 0;           // the node whose "Move to …" list is open (1.2.7.7)
 		let dropped = null;       // dragged onto another: {id, target} – the question "into / merge"
 		let dragId = 0;
@@ -1118,7 +1122,7 @@
 		function nodeEl(n) {
 			const item = el('div', 'fundus-bd-node fundus-bd-d' + n.depth);
 			item.dataset.node = n.id;
-			const line = el('div', 'fundus-bd-line');
+			const line = el('div', 'fundus-bd-line' + (here === n.id ? ' fundus-bd-here' : ''));
 			const head = el('div', 'fundus-bd-head');
 			const acts = el('div', 'fundus-bd-acts');
 			line.append(head, acts);
@@ -1549,6 +1553,33 @@
 			}),
 			focusNew(id) {
 				focusAfter = id;
+			},
+			/** Something was changed here and is not saved or counted yet, or is being typed. */
+			busy: () => !!door.waiting || uncounted || typing.busy(),
+			/**
+			 * Shows a node (1.3.6.53): unfolded, its rules open, framed, at the top of what is in sight. A tab that made itself has no rules: the one above it that
+			 * has them. The rules opened for the node before are shut again. @returns is there such a node?
+			 */
+			at(id) {
+				let n = byIdOf(id);
+				while (n && n.auto) {
+					n = byIdOf(n.parent);
+				}
+				if (!n) {
+					return false;
+				}
+				if (here !== n.id) {
+					open.delete(here);
+				}
+				here = n.id;
+				open.add(n.id);
+				unfold.add(n.id);
+				reveal(n.id);
+				draw();
+				const line = treeBox.querySelector('.fundus-bd-here');
+				const box = scrollerOf(treeBox);
+				scrollBy2(treeBox, line.getBoundingClientRect().top - (box === document.scrollingElement ? 0 : box.getBoundingClientRect().top) - 14);
+				return true;
 			},
 		};
 	};

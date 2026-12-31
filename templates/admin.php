@@ -5,6 +5,7 @@
 \OCP\Util::addScript('fundus', 'binders');
 \OCP\Util::addScript('fundus', 'admin');
 \OCP\Util::addStyle('fundus', 'admin');
+\OCP\Util::addStyle('fundus', 'binders');   // after admin (1.3.6.53)
 \OCP\Util::addTranslations('fundus');
 $n = $_['net'];
 // $keep: a hint that tells a state ("Off: …"), shown, not behind ⓘ (1.2.7.69)

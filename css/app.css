@@ -3781,3 +3781,29 @@ html.fx-kb .fx-place { max-height: calc(100% - var(--fx-seen-bottom, 0px) - 12px
 .fx-place-menu { position: fixed; z-index: 3100; min-width: 220px; max-width: min(340px, 92vw); padding: 5px; border: 1px solid var(--fa-card-line, #d9d6ce); border-radius: 12px; background: var(--fa-surface, #fff); color: var(--fa-ink, #222); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
 .fx-place-menurow { display: block; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .fx-abl-stacks { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin: 2px 0 8px; padding: 6px 16px; border: 1px solid var(--fa-gold-dark, #8a6d1c); border-radius: 20px; background: none; color: var(--fa-accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+/* The tree itself and its rules: src/css/binders/00-binders.css, one look with the settings. Here only where it stands and the colours of the app's theme;
+   light and dark come with the --fa- colours. */
+.fa-viewer-filing { overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--fa-ground); }
+.fundus-bd-app {
+	--color-main-text: var(--fa-ink); --color-text-maxcontrast: var(--fa-muted); --color-main-background: var(--fa-card);
+	--color-border: var(--fa-line); --color-border-dark: var(--fa-ctl-line, #dcdad4); --color-border-maxcontrast: var(--fa-muted);
+	--color-background-hover: var(--fa-hover, #efe9d6); --color-background-dark: var(--fa-field); --border-radius-large: 10px;
+	--color-primary-element: var(--fa-gold); --color-primary-element-hover: var(--fa-gold-dark); --color-primary-element-text: var(--fa-on-gold); --color-primary-element-light: var(--fa-gold-soft);
+	--bd-btn: var(--fa-card); --bd-btn-line: color-mix(in srgb, var(--fa-gold) 45%, var(--fa-line)); --bd-btn-on: var(--fa-gold); --bd-line: var(--fa-line);
+	--bd-ink: var(--fa-gold-ink); --bd-info: var(--fa-gold); --bd-chip: var(--fa-gold-soft); --bd-chip-ink: var(--fa-gold-ink);
+	--fundus-btn-hover: var(--fa-hover, #efe9d6); --fundus-open-bg: var(--fa-gold-dark); --fundus-open-ink: var(--fa-on-accent);
+	box-sizing: border-box; padding: 14px 14px calc(var(--fa-bottom, 0px) + 40px); color: var(--fa-ink); font-size: 15px;
+}
+/* what Nextcloud's own style sheet gives the settings: buttons, fields, the tick, the turning ring */
+.fundus-bd-app :is(button, input, select) { font: inherit; color: var(--fa-ink); box-sizing: border-box; }
+.fundus-bd-app button { min-height: 34px; margin: 0; padding: 3px 12px; border-radius: 9px; font-weight: 600; cursor: pointer; }
+.fundus-bd-app :is(input:not([type=checkbox]), select) { min-height: 34px; padding: 3px 10px; border: 1px solid var(--fa-muted); border-radius: 9px; background: var(--fa-card); }
+.fundus-bd-app .fx-ord { --ord-line: var(--bd-btn-line); }
+.fundus-bd-app p { margin: 0; }
+.fundus-bd-app .fundus-admin-hint { color: var(--fa-muted); font-size: 14px; line-height: 1.4; }
+.fundus-bd-app > .fundus-bd-actions { margin-top: 14px; }
+.fundus-bd-app > .fundus-bd-actions[hidden] { display: none; }
+.fundus-bd-app .fundus-busy-spin { border: 2px solid var(--fa-line); border-top-color: var(--fa-gold); border-radius: 50%; box-sizing: border-box; animation: fa-spin .8s linear infinite; }
+/* the binder it was opened for: the gold frame of the list beside it */
+.fundus-bd-app .fundus-bd-here { margin: 0 -5px; padding: 4px 5px; border-radius: 10px; box-shadow: 0 0 0 2px var(--fa-gold); background: var(--fa-gold-soft); }
+@media (pointer: coarse) { .fundus-bd-app :is(input:not([type=checkbox]), select) { font-size: 16px; } }   /* iPhone: smaller, and a tap in a field zooms the page */

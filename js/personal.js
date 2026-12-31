@@ -1018,20 +1018,6 @@
 		const treeBox = document.getElementById('fundus-bd-tree');
 		const propBox = document.getElementById('fundus-bd-proposal');
 		const inboxEl = document.getElementById('fundus-bd-inbox');
-		const call = async (method, path, data) => {
-			let back;
-			try {
-				back = await request(method, '/api/binders' + path, data);
-			} catch (e) {
-				throw e.said === false ? new Error(t('Could not be saved.')) : e;
-			}
-			// the lists follow, once it is quiet here (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js)
-			if (data && window.FundusFiling && (path === '' ? !['export', 'resetinfo', 'terms', 'base'].includes(data.op)
-				: data.op === 'adopt' || (path === '/alike' && ['level', 'newlevel', 'levelkind', 'names', 'also'].includes(data.op)))) {
-				window.FundusFiling.soon();
-			}
-			return back;
-		};
 		const el = (tag, cls, text) => {
 			const n = document.createElement(tag);
 			if (cls) {
@@ -1075,31 +1061,11 @@
 			return rows;
 		};
 		let ownEdits = 0;      // changes of the own binders on this page
-		// levels of the order (js/ask 05-order.js): one's own are the user's, in the filing and in a proposal alike
-		const levelOp = (o) => call('POST', '/alike', o);
 		const levels = (l) => { info.levels = l; };
-		const levelName = (k, name) => levelOp({ op: 'level', a: k, b: name });
-		const levelAdd = (name, kind, words, label) => levelOp({ op: 'newlevel', a: name, b: kind, words, label });
-		const levelKind = (k, kind) => levelOp({ op: 'levelkind', a: k, b: kind });
-		const levelNames = (k, words, away) => levelOp({ op: 'names', a: k, words, away });
-		const levelAlso = (k, name, words, away) => levelOp({ op: 'also', a: k, b: name, words, away });
-		const known = (k, q, whole) => call('POST', '/alike', { op: 'known', a: k, b: q, whole });   // the names a level may have (js/ask 06-names.js)
-		const editor = window.FundusBinderEditor({
-			t,
-			treeBox,
-			msg,
-			op: (what) => {
-				ownEdits++;
-				return call('POST', '', what);
-			},
-			terms: (n) => call('POST', '', { op: 'terms', id: n.id }).then((r) => r.terms || []),
-			// the order inside a binder and the one field "Comes in" (1.3.6.14)
-			sorted: (n) => call('POST', '/alike', { op: 'sorted', node: n.id, levels: n.rules.auto }),
-			levelName, levelAdd, levelNames, levelAlso, levelKind, known,
-			quick: true, levels, saved: document.getElementById('fundus-bd-saved'),
-			truth: () => call('GET', '?quick=1'),
-			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
-			// (the proposal below has an editor of its own)
+		// what this page says to the server and hears from it: one door with the app (js/binders 02-own.js)
+		const own = window.FundusOwnFiling({
+			t, treeBox, msg, request, levels, saved: document.getElementById('fundus-bd-saved'),
+			edited: () => ownEdits++,
 			show: (n) => showDocs(refOf(n)),
 			empty: t('No filing binders yet. “Proposals” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
 			onDraw: (i) => {
@@ -1123,9 +1089,10 @@
 				}
 			},
 		});
+		const { editor, call } = own;
 		const change = editor.change;
 		neverDoor.save = (folders) => editor.change({ op: 'never', folders });
-		neverDoor.again = () => call('GET', '').then((i) => editor.set(i)).catch(() => {});
+		neverDoor.again = () => own.again().catch(() => {});
 		const editor2 = editor;
 		/*
 		 * My filing | Proposals (1.3.2.8, Jo): one at a time. A proposal begun stays as it is while looking at the own
@@ -1768,7 +1735,7 @@
 				treeBox: dBox,
 				msg: dMsg,
 				idPrefix: 'fundus-bdx-',
-				levelName, levelAdd, levelNames, levelAlso, levelKind, known, levels,
+				...own.order, levels,
 				terms: (n) => call('POST', '', { op: 'terms', rules: n.rules }).then((r) => r.terms || []),
 				local: true,   // the draft lives on this page, the server only counts: no turn to wait for
 				busyText: t('Counting …'),
@@ -1969,9 +1936,7 @@
 				}
 			});
 		}
-		document.getElementById('fundus-bd-add').addEventListener('click', () => change({ op: 'add', parent: 0, name: '' }, (r) => {
-			editor.focusNew(r.id);
-		}));
+		document.getElementById('fundus-bd-add').addEventListener('click', own.add);
 		propBtn.addEventListener('click', () => {
 			if (propBox.querySelector('.fundus-busy, .fundus-bd-veilbox') || (propBox.querySelector('.fundus-bd-draft') && (madeAt === ownEdits || touched()))) {
 				show2(true);   // on its way, or as it was left

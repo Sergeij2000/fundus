@@ -22,7 +22,7 @@
 	}());
 
 
-	const VERSION = '1.3.6.52';
+	const VERSION = '1.3.6.53';
 
 	const body = document.body;
 	const D = body.dataset;
@@ -3288,7 +3288,7 @@
 			down: $('fa-viewdown'),
 			onCls: 'fa-totop-on',
 			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
-			visible: () => !$('fa-viewer').hidden && docLong(docEl()),
+			visible: () => !$('fa-viewer').hidden && viewer.mode !== 'filing' && docLong(docEl()),   // a binder's properties: they would lie over its buttons
 			canUp: () => docEl().scrollTop > 2,
 			canDown: () => { const el = docEl(); return el.scrollTop + el.clientHeight < el.scrollHeight - 2; },
 			page: (dir) => { const el = docEl(); window.FundusScroll.by(el, dir * Math.max(120, el.clientHeight - 60)); },
@@ -10211,6 +10211,11 @@
 		}, ms);
 	}
 
+	/** Below the title: where it lies. A mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234"). */
+	function viewerSub(h) {
+		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
+			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.sub || h.path);
+	}
 	function openViewer(h, mode, noPush) {
 		if (!leaveAsked(h, () => openViewer(h, mode, noPush))) {
 			return;
@@ -10260,10 +10265,8 @@
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
 		// also a mail and its attachments: send, save, print (1.1.2.14); a web page: open in the browser, its link (1.1.2.19)
-		$('fa-viewer-share').hidden = false;
-		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
-		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
-			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
+		$('fa-viewer-share').hidden = mode === 'filing';   // nothing there to send
+		viewerSub(h);
 		// the whole name and path as a tip: on hover, and on a click / tap on the (shortened) title
 		document.querySelector('.fa-viewer-titles').dataset.tip = (h.title || h.name) + (h.path ? '\n' + h.path : '');
 		if (props) {
@@ -10814,6 +10817,14 @@
 				mmFindUi(false);
 				viewerKeys();
 			}).catch(() => fail(tr('The help could not be loaded.'), () => openViewer(h, mode, true)));
+		} else if (mode === 'filing') {
+			box.appendChild(h.page.el);   // the properties of a binder (filingProps() in 15-select.js); leaving takes it out, it stays as it is
+			viewerGone.push(() => {
+				const a = document.activeElement;
+				if (a && h.page.el.contains(a)) {
+					a.blur();   // a name being typed is kept, as when one goes to the next field
+				}
+			});
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
 			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {
@@ -13404,6 +13415,7 @@
 		pickNone();   // what is chosen may be private
 		seenForget();
 		const was = abl() ? abl().shut() : false;
+		fprops.page = null;   // the filing's properties: made anew when they are opened again
 		if (music.h && music.h.priv) {
 			musicClose();
 		}
@@ -14022,14 +14034,73 @@
 			filingAnew();
 		} });
 	}
-	/** Held or right-clicked: a binder or tab of the filing. Tabs that make themselves can be emptied; those of a name (a doctor, a sender) also renamed. */
+	/**
+	 * Held or right-clicked: a binder or tab of the filing. Renaming – for a tab that made itself only where it is a name (a doctor, a sender) – and its
+	 * properties. Emptying and deleting stood here until 1.3.6.52; Jo took them out: deleting is the × of the properties, emptying is choosing all and
+	 * "Back into the inbox".
+	 */
 	function filingMenu(node, x, y) {
 		const items = node.id > 0 ? [[tr('Rename …'), () => filingRename(node)]] : node.named ? [[tr('Rename or put together …'), () => filingTogether(node)]] : [];
-		items.push([tr('Empty …'), () => filingEmpty(node, false)]);
-		if (node.id > 0) {
-			items.push([tr('Delete …'), () => filingEmpty(node, true)]);
-		}
+		items.push([tr('Properties …'), () => filingProps(node)]);
 		window.FundusPlace.menu(x, y, items, document.body);
+	}
+	/*
+	 * THE PROPERTIES OF A BINDER (1.3.6.53, Jo: "mirror the folders of the settings into the app"): the tree with its rules in the viewer, at the one
+	 * right-clicked. One page for the whole time the app is open (js/binders 02-own.js): what is unfolded stays, and it is there at once.
+	 *  - Like the help it is a step of its own over an open document: Back returns to that.
+	 *  - Right-clicking another binder while it is open moves it there.
+	 *  - Locking the private area lets it go (privacyShut()): it may name private folders.
+	 */
+	const fprops = { page: null, hit: null, id: 0 };
+	function filingProps(node) {
+		if (!fprops.page) {
+			window.FundusFolder.from(foldersPick);
+			fprops.page = window.FundusFilingPage({
+				t: tr, request: placeAsk,
+				msg: { set textContent(s) { if (s) { toast(s, 6000); } } },   // only what went wrong: nothing is said to be saved here (Jo, 1.3.6.48)
+				show: filingDocs,
+				deleted: (r) => filingDone(tr('“{name}” deleted', { name: r.name }) + (r.n ? ' · ' + tr('{n} into the inbox', { n: fmtN(r.n) }) : ''), r.token),
+				onDraw: (i) => {
+					const n = i.nodes.find((x) => x.id === fprops.id);
+					if (fprops.hit) {
+						fprops.hit.priv = (i.privateFolders || []).length > 0;
+						if (n) {
+							fprops.hit.sub = tr('Filing') + ' › ' + n.path;   // renamed or moved meanwhile
+							if (viewer.hit === fprops.hit) {
+								viewerSub(viewer.hit);
+							}
+						}
+					}
+				},
+			});
+		}
+		const page = fprops.page;
+		fprops.id = node.id;
+		const open = viewer.mode === 'filing' && !$('fa-viewer').hidden && !viewer.leaving;
+		const way = tr('Filing') + ' › ' + (st.abl ? st.abl.pathOf(node) : node.name);
+		const at = () => page.at(node.id).catch((e) => toast(e.message, 6000));
+		if (open) {
+			viewer.hit.sub = way;
+			viewerSub(viewer.hit);
+			at();
+			return;
+		}
+		viewerStepIn(() => {   // may ask first (unsaved text)
+			fprops.hit = { type: 'filing', fileId: 0, path: '', name: tr('Properties'), title: tr('Properties'), sub: way, page, priv: !!(fprops.hit && fprops.hit.priv) };
+			openViewer(fprops.hit, 'filing');
+			at();
+		});
+	}
+	/** The documents of a binder, from its number in the properties: in the list. One column: the list lies below, so the viewer goes. */
+	function filingDocs(n) {
+		if (!isSplit()) {
+			closeViewer();
+		}
+		f.q = '';
+		$('fa-q').value = '';
+		save();
+		qClearUi();
+		st.abl.openId(n.id, n.path);
 	}
 	async function filingRename(node) {
 		const a = await window.FundusAsk({ tr, title: node.inside ? tr('Rename tab') : tr('Rename filing binder'), input: { value: node.name, label: tr('Name') }, ok: tr('Rename'), cancel: tr('Cancel') });
@@ -14062,45 +14133,6 @@
 		try {
 			await filingPost({ op: 'tab', node: node.id, a: name });
 			filingAnew();
-		} catch (e) {
-			toast(e.message, 6000);
-		}
-	}
-	async function filingEmpty(node, del) {
-		const op = del ? 'delete' : 'empty';
-		let l = null;
-		try {
-			l = await filingPost({ op, node: node.id, whole: true });
-		} catch (e) {
-			toast(e.message, 6000);
-			return;
-		}
-		const docs = l.n === 1 ? tr('1 document goes back into the inbox.') : tr('{n} documents go back into the inbox.', { n: fmtN(l.n) });
-		const said = [l.n ? docs : l.stay ? '' : tr('No documents lie in it.')];
-		if (l.stay) {
-			said.push(l.stay === 1 ? tr('1 also stands elsewhere in the filing and stays there.') : tr('{n} also stand elsewhere in the filing and stay there.', { n: fmtN(l.stay) }));
-		}
-		if (l.pics) {
-			said.push(del ? tr('Photos and videos lose this place; the inbox does not show them.') : tr('Photos and videos that a rule holds here stay.'));
-		}
-		if (!del && !l.n && !l.stay) {
-			toast(said.filter(Boolean).join(' '), 5000);
-			return;
-		}
-		const a = await window.FundusAsk({
-			tr, title: del ? tr('Delete “{name}”?', { name: node.name }) : tr('Empty “{name}”?', { name: node.name }),
-			text: said.filter(Boolean).join(' ') + (del && l.tabs ? ' ' + (l.tabs === 1 ? tr('Its tab goes with it.') : tr('Its {n} tabs go with it.', { n: l.tabs })) : ''),
-			after: tr('Your files stay untouched.'), ok: del ? tr('Delete') : tr('Empty'), cancel: tr('Cancel'), danger: del,
-		});
-		if (!a.ok) {
-			return;
-		}
-		try {
-			const r = await filingPost({ op, node: node.id });
-			if (del && node.here) {
-				st.abl.up();
-			}
-			filingDone((del ? tr('“{name}” deleted', { name: node.name }) : tr('“{name}” emptied', { name: node.name })) + (r.n ? ' · ' + tr('{n} into the inbox', { n: fmtN(r.n) }) : ''), r.token);
 		} catch (e) {
 			toast(e.message, 6000);
 		}

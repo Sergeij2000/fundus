@@ -580,16 +580,25 @@ Im **Eingang** legt **Stapel verteilen …** gleichartige Dokumente auf Stapel. 
 
 ![Stapel verteilen](place-stacks 75%)
 
-Was Fundus beim Ablegen gelernt hat, steht in den persönlichen Einstellungen beim Ablageordner unter **Regeln** hinter **Mehr** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
+Was Fundus beim Ablegen gelernt hat, steht in den [Eigenschaften](#fh-filing-props) des Ablageordners unter **Regeln** hinter **Mehr** in der Zeile **Gelernt**. Dort kannst du es wieder wegnehmen.
+
+### Ordner und Regeln direkt in der Ablage ändern {#fh-filing-props}
+
+1. In der Ablage einen Ordner oder ein Register gedrückt halten, am Computer mit der rechten Maustaste klicken.
+2. **Eigenschaften …** wählen.
+
+Es öffnet sich deine ganze Ablage mit ihren Regeln, eingestellt auf diesen Ordner. Du kannst alles ändern wie in den persönlichen Einstellungen: Regeln eintragen, Ordner und Register anlegen, umbenennen, verschieben und löschen. Am Computer steht sie neben der Liste; klickst du dort einen anderen Ordner an und wählst wieder **Eigenschaften …**, springt sie dorthin. Änderungen gelten sofort. Ein Tipp auf die Anzahl zeigt die Dokumente des Ordners.
+
+Ein Register mit ✱ macht Fundus selbst. Es hat keine eigenen Regeln, deshalb öffnen sich die des Ordners darüber. Vorschläge, Zurücksetzen, Export und Import gibt es nur in den persönlichen Einstellungen.
 
 ### Falsch abgelegt? Zurück in den Eingang {#fh-filing-back}
 
-- **Einen Ablageordner oder ein Register:** in der Ablage gedrückt halten, am Computer mit der rechten Maustaste klicken. **Leeren …** legt alle Dokumente zurück in den Eingang, **Löschen …** nimmt den Ordner mit seinen Registern gleich mit. Umbenennen geht dort auch.
+- **Einen ganzen Ablageordner oder ein Register:** in der Ablage gedrückt halten, am Computer mit der rechten Maustaste klicken, **Eigenschaften …** wählen und dort auf **×** tippen. Der Ordner verschwindet mit seinen Registern.
 - **Über den Ablegen-Dialog:** die Karte auswählen, auf **Ablegen** tippen, dann oben auf **Ablage**. Der erste Ordner ist **Eingang – ohne Platz**. Gehe hinein und tippe auf **Hier ablegen**.
 - **Mehrere Dokumente:** in der Liste auswählen und unten auf **In den Eingang** tippen. Fundus merkt sich, dass sie nicht dorthin gehören.
 - **Doch nicht?** Direkt danach stellt **Rückgängig** alles wieder her, auch gelöschte Ordner.
 
-Die Dokumente liegen danach immer im Eingang, egal wo sie vorher waren. Steht ein Dokument beim Leeren oder Löschen zugleich an einem zweiten Platz, bleibt es dort. Was Fundus für den Ordner beim Ablegen gelernt hat, ist vergessen, du kannst also neu anfangen. Selbst eingetragene Regeln bleiben beim Leeren bestehen. Fotos und Videos zeigt der Eingang nicht.
+Die Dokumente liegen danach immer im Eingang, egal wo sie vorher waren. Steht ein Dokument beim Löschen eines Ordners zugleich an einem zweiten Platz, bleibt es dort. Fotos und Videos zeigt der Eingang nicht.
 
 ### Ein Dokument selbst einordnen
 

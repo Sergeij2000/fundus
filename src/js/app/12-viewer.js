@@ -1,4 +1,9 @@
 //@@ app.js – opening the viewer, preview, spinner
+	/** Below the title: where it lies. A mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234"). */
+	function viewerSub(h) {
+		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
+			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.sub || h.path);
+	}
 	function openViewer(h, mode, noPush) {
 		if (!leaveAsked(h, () => openViewer(h, mode, noPush))) {
 			return;
@@ -48,10 +53,8 @@
 		$('fa-viewer-title').textContent = h.title || h.name;
 		ocrButton(h, mode);
 		// also a mail and its attachments: send, save, print (1.1.2.14); a web page: open in the browser, its link (1.1.2.19)
-		$('fa-viewer-share').hidden = false;
-		// a mail: sender and account / folder instead of its index path ("/Privat/INBOX/1234")
-		fitPath($('fa-viewer-sub'), h.attachment ? tr('Attachment of “{subject}”', { subject: h.attachment })
-			: h.mail ? [h.mail.from, dirOf(h.path).replace(/^\//, '')].filter(Boolean).join(' · ') : h.path);
+		$('fa-viewer-share').hidden = mode === 'filing';   // nothing there to send
+		viewerSub(h);
 		// the whole name and path as a tip: on hover, and on a click / tap on the (shortened) title
 		document.querySelector('.fa-viewer-titles').dataset.tip = (h.title || h.name) + (h.path ? '\n' + h.path : '');
 		if (props) {
@@ -602,6 +605,14 @@
 				mmFindUi(false);
 				viewerKeys();
 			}).catch(() => fail(tr('The help could not be loaded.'), () => openViewer(h, mode, true)));
+		} else if (mode === 'filing') {
+			box.appendChild(h.page.el);   // the properties of a binder (filingProps() in 15-select.js); leaving takes it out, it stays as it is
+			viewerGone.push(() => {
+				const a = document.activeElement;
+				if (a && h.page.el.contains(a)) {
+					a.blur();   // a name being typed is kept, as when one goes to the next field
+				}
+			});
 		} else if (mode === 'text') {
 			loadCard(box);   // goes with the frame's content when the text is put in
 			davFetch(davUrl(h), { credentials: 'same-origin' }).then((r) => {

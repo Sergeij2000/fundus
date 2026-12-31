@@ -43,6 +43,7 @@ html { background: #242424; }
 @keyframes fa-boot-turn { to { transform: rotate(360deg); } }
 @keyframes fa-boot-out { to { opacity: 0; visibility: hidden; } }
 </style>
+<link rel="stylesheet" href="<?php p($_['web'] . '/css/binders.css?v=' . $_['version']); ?>">
 <link rel="stylesheet" href="<?php p($_['web'] . '/css/app.css?v=' . $_['version']); ?>">
 <?php if (($_['colors'] ?? '') !== '') { /* this Nextcloud's accent colour for the design "Nextcloud" (lib/Service/ServerColors.php) */ ?>
 <style><?php print_unescaped($_['colors']); ?></style>
@@ -55,6 +56,7 @@ html { background: #242424; }
 <script defer src="<?php p($_['web'] . '/js/share.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/props.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/ask.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
+<script defer src="<?php p($_['web'] . '/js/binders.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/swipe.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/tooltip.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>
 <script defer src="<?php p($_['web'] . '/js/scrolllock.js?v=' . $_['version']); ?>"<?php if ($_['nonce'] !== '') { ?> nonce="<?php p($_['nonce']); ?>"<?php } ?>></script>

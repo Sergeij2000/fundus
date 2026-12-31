@@ -573,7 +573,7 @@
 			down: $('fa-viewdown'),
 			onCls: 'fa-totop-on',
 			labels: { up: tr('One page up – hold: back to the top'), down: tr('One page down – hold: to the end') },
-			visible: () => !$('fa-viewer').hidden && docLong(docEl()),
+			visible: () => !$('fa-viewer').hidden && viewer.mode !== 'filing' && docLong(docEl()),   // a binder's properties: they would lie over its buttons
 			canUp: () => docEl().scrollTop > 2,
 			canDown: () => { const el = docEl(); return el.scrollTop + el.clientHeight < el.scrollHeight - 2; },
 			page: (dir) => { const el = docEl(); window.FundusScroll.by(el, dir * Math.max(120, el.clientHeight - 60)); },

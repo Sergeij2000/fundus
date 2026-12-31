@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.53 — 2026-12-31
+**New**
+- The properties of a binder in the app: hold a binder or tab in the filing (on a computer right-click it) and choose “Properties …”. Your filing with all its rules opens beside the list, at this binder – to enter rules, make, rename, move and delete binders and tabs, as in the personal settings. A deleted binder comes back with “Undo”.
+- What is changed there shows in the list by itself, and the other way round. The number at a binder shows its documents.
+
+**Changed**
+- “Empty …” and “Delete …” are gone from the menu of a binder; deleting is in its properties.
+- On a phone the buttons of a binder stay in one line below its name.
+
 ## 1.3.6.52 — 2026-12-31
 **Fixed**
 - A PDF or folder moved or renamed in Nextcloud lay at its old place in the filing until the background run had read it again, for minutes. Search and folders had the new place at once; now the filing does, too, with its numbers.

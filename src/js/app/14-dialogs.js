@@ -611,6 +611,7 @@
 		pickNone();   // what is chosen may be private
 		seenForget();
 		const was = abl() ? abl().shut() : false;
+		fprops.page = null;   // the filing's properties: made anew when they are opened again
 		if (music.h && music.h.priv) {
 			musicClose();
 		}
