@@ -1759,6 +1759,9 @@ class IndexStore {
 				return '';
 			}
 			$hand = (int)$row['manual'];
+			if ($hand & self::HAND_TYPE && !DocRules::knows((string)$row['doctype'])) {
+				$hand &= ~self::HAND_TYPE;   // set by hand to a kind the administrator has deleted: recognised again (1.3.6.51)
+			}
 			$new = [
 				'doctype' => $hand & self::HAND_TYPE ? (string)$row['doctype'] : $cls[0],
 				'sender' => $hand & self::HAND_SENDER ? (string)$row['sender'] : $cls[1],
@@ -1776,6 +1779,7 @@ class IndexStore {
 				->set('doctype', $qb->createNamedParameter($new['doctype']))
 				->set('sender', $qb->createNamedParameter($new['sender']))
 				->set('area', $qb->createNamedParameter($new['area']))
+				->set('manual', $qb->createNamedParameter($hand, IQueryBuilder::PARAM_INT))
 				->where($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)))->executeStatement();
 			if (!($hand & self::HAND_SUBJECT)) {
 				$this->saveSubject($fileId, $subject);

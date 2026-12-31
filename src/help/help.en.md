@@ -47,7 +47,7 @@ So there is nothing you have to do here. There are five more templates for schoo
 
 Binders that users have already created stay as they are.
 
-**How Fundus files** holds for all users and all templates: where Fundus looks for words, which folders it never files and which mail addresses are your own.
+**Document filing** holds for all users and all templates: where Fundus looks for words, which folders it never files and which mail addresses are your own.
 
 ### Step 4: Set up text recognition and video stills {#fh-setup-ocr}
 
@@ -541,6 +541,12 @@ Fundus also recognises the kind of a document, names of persons, subject, date a
 - **Take over** saves all changes together. Fundus then looks through all documents once in the background. With very many documents this takes hours.
 
 Fundus does not take a fee note for an invoice? Then the administrator adds the words “fee note” under **Kind of document** at **Invoice**. One word of your own is always enough, and a search for “fee note” then prefers invoices. A rare given name is added under **Names of persons**.
+
+**A kind of your own:** Under **Kind of document**, at the top, tap **+ Kind of document …** and type a name, for example “Prescription”. The name is its first word, more can be added. When one of them stands on the first page or in the file name, the document is of this kind. A kind of your own is renamed with the pencil and deleted with **×**; a built-in one is only switched off by **×**.
+
+**Similar documents** shows by what Fundus tells, when you file a document, which others belong to it. Changes there hold at once.
+
+Some lists assign one thing to another, for example **Banks with another name**. There you write “Old bank = New bank”.
 
 ### PDFs with a damaged text {#fh-place-broken}
 

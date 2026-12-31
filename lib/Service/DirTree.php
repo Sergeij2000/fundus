@@ -33,7 +33,7 @@ use OCP\IDBConnection;
 class DirTree {
 	/** Raised when the date a paper bears is read better (Slots::dated()): all are looked at once more. 1: 1.3.6.16; 2: a statement's period, 1.3.6.28;
 	 *  3: only of what is a statement, 1.3.6.29 */
-	public const DATED = '3';
+	private const DATED = '3';
 
 	/** What an entry is, as far as the filing asks: a document or mail, a photo or video, a clip, nothing a rule takes. */
 	public const DOC = 0;
@@ -271,22 +271,27 @@ class DirTree {
 		}, $docs);
 	}
 
+	/** The version of the dates kept here: the rules, and the names of the months if they were changed (1.3.6.51). */
+	public static function dated(): string {
+		return self::DATED . DocWords::monthMark();
+	}
+
 	/**
 	 * Once after the update to 1.3.6.16: the months of what has its place already, by rule 3 as it is now (the date a document bears, no year to
 	 * come out of a name). Only rows that differ are written. By file id, so it can stop at any time. @return ?int looked at; null: done
 	 */
 	public function redate(float $deadline): ?int {
-		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === self::DATED) {
+		if (!$this->filled() || $this->config->getAppValue('fundus', 'places_dated', '') === self::dated()) {
 			return null;
 		}
 		// how far it is belongs to this DATED: a version that comes while the last one was still at it begins anew (1.3.6.29)
-		$far = 'places_dated_last' . self::DATED;
+		$far = 'places_dated_last' . self::dated();
 		$last = (int)$this->config->getAppValue('fundus', $far, '0');
 		$n = 0;
 		while (microtime(true) < $deadline) {   // commits: one per step of 2500 entries, one for how far it is
 			$docs = $this->docsAfter($last);
 			if ($docs === []) {
-				$this->config->setAppValue('fundus', 'places_dated', self::DATED);
+				$this->config->setAppValue('fundus', 'places_dated', self::dated());
 				$this->config->deleteAppValue('fundus', $far);
 				$this->config->deleteAppValue('fundus', 'places_dated_last');   // of the versions before
 				return $n > 0 ? $n : null;

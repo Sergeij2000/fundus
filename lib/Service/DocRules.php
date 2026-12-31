@@ -16,7 +16,7 @@ use OCP\IConfig;
  *
  * Words: they name a type in a query ("rechnungen") – and, beyond the built-in ones, mark it in a document's head. Since 1.3.6.50 they are seen and changed in
  * "Document recognition" (WordLists), like all others: what a list saved before, or taken over from a file, holds beyond the delivered words is shown there as
- * one's own (inherited()), and moves into the word lists as soon as something is changed there (handOver()).
+ * one's own (inherited()), and moves into the word lists as soon as something is changed there (keep()). Kinds of one's own are made there, too (1.3.6.51).
  */
 class DocRules {
 	/** Raise when built-in words are added (DocWords): lists saved before get them. */
@@ -79,7 +79,7 @@ class DocRules {
 	/** The words of an entry that recognise it although no word list has them: an own type's, or left from a saved list or a file. @return list<string> */
 	public static function extra(array $e): array {
 		if (!isset(DocWords::TYPES[$e['id']])) {
-			return array_values($e['words']);
+			return DocWords::addedWords('kind_' . $e['id']) === [] ? array_values($e['words']) : [];   // since 1.3.6.51 they are in the word lists
 		}
 		return array_values(array_diff($e['words'], DocWords::delivered('say_' . $e['id']), DocWords::bare(array_merge(DocWords::addedWords('say_' . $e['id']), DocWords::addedWords('kind_' . $e['id'])))));
 	}
@@ -88,10 +88,13 @@ class DocRules {
 	public function inherited(): array {
 		$out = [];
 		foreach ($this->config->getAppValue('fundus', 'doc_rules', '') === '' ? [] : $this->load()['types'] as $e) {
+			$add = array_map(fn ($w) => mb_strlen($w, 'UTF-8') > 4 ? $w . '*' : $w, self::extra($e));
 			if (!isset(DocWords::TYPES[$e['id']])) {
+				if ($add !== []) {
+					$out['kind_' . $e['id']] = ['add' => ['any' => $add]];
+				}
 				continue;
 			}
-			$add = array_map(fn ($w) => mb_strlen($w, 'UTF-8') > 4 ? $w . '*' : $w, self::extra($e));
 			$off = array_values(array_diff(DocWords::words('say_' . $e['id']), $e['words'], DocWords::bare(DocWords::addedWords('say_' . $e['id']))));
 			if ($add !== []) {
 				$out['kind_' . $e['id']] = ['add' => ['de' => $add]];
@@ -103,20 +106,41 @@ class DocRules {
 		return $out;
 	}
 
-	/** The word lists have it all from now on: the saved list's built-in types go back to the delivered words. Names, own types and what is switched off stay. */
-	public function handOver(): void {
+	/**
+	 * The kinds as the administrator has them in "Document recognition" (1.3.6.51, Jo: kinds of one's own). $own: id => [name, off, words] of all his own ones;
+	 * $off: the built-in ones switched off; null: as they are. The words of built-in kinds are in the word lists from now on: the saved list goes back to the
+	 * delivered ones, names given to them before stay. Nothing but the delivered list: nothing is saved. @return bool other kinds than before?
+	 */
+	public function keep(?array $own, ?array $off): bool {
 		self::$rules = null;
-		$saved = json_decode($this->config->getAppValue('fundus', 'doc_rules', ''), true);
-		if (!is_array($saved)) {
-			return;
-		}
-		foreach ($saved['types'] ?? [] as $i => $e) {
-			if (isset(DocWords::TYPES[$e['id'] ?? ''])) {
-				$saved['types'][$i]['words'] = DocWords::delivered('say_' . $e['id']);
+		$types = [];
+		$said = false;
+		$had = $this->load()['types'];
+		foreach ($had as $e) {
+			$id = (string)$e['id'];
+			if (isset(DocWords::TYPES[$id])) {
+				$is = $off === null ? !empty($e['off']) : in_array($id, $off, true);
+				$types[] = ['id' => $id, 'name' => (string)$e['name'], 'words' => DocWords::delivered('say_' . $id), 'off' => $is];
+				$said = $said || $is || (string)$e['name'] !== '';
+			} elseif ($own === null) {
+				$types[] = ['id' => $id, 'name' => (string)$e['name'], 'words' => $e['words'], 'off' => !empty($e['off'])];
+				$said = true;
 			}
 		}
-		$saved['words'] = self::WORDS;
-		$this->config->setAppValue('fundus', 'doc_rules', (string)json_encode($saved, JSON_UNESCAPED_UNICODE));
+		foreach ($own ?? [] as $id => [$name, $is, $w]) {
+			$types[] = ['id' => (string)$id, 'name' => $name, 'words' => self::words($w), 'off' => $is];
+			$said = true;
+		}
+		$said ? $this->config->setAppValue('fundus', 'doc_rules', (string)json_encode(['words' => self::WORDS, 'types' => $types], JSON_UNESCAPED_UNICODE))
+			: $this->config->deleteAppValue('fundus', 'doc_rules');
+		self::$rules = null;
+		$kind = fn ($e) => [$e['id'], $e['name'], !empty($e['off'])];
+		return array_map($kind, $had) !== array_map($kind, $types);
+	}
+
+	/** Is there such a kind? '' (none, said by hand) counts. */
+	public static function knows(string $id): bool {
+		return $id === '' || in_array($id, array_column(self::current()['types'], 'id'), true);
 	}
 
 	/** A saved list with the built-ins it does not know yet (a later version adds some) – at their place. */

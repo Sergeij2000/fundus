@@ -626,7 +626,7 @@ final class Slots {
 			return null;
 		}
 		$label = self::label($m[1]);
-		if (preg_match('/^(?:konto|kontonummer|konto nr|kto|kto nr|girokonto nr|depot|depotnummer|depot nr|account.*|iban)$/', $label)) {
+		if (preg_match('/^(?:' . DocWords::normed('accountlabel') . '|depot|account.*|iban)$/u', $label)) {
 			return ['k' => 'account'];
 		}
 		return ['how' => 'label', 'label' => $label, 'name' => trim($m[1]) . (preg_match('/(?:Nr|No)$/i', $m[1]) ? '.' : '')];

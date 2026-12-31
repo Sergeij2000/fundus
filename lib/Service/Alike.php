@@ -20,16 +20,11 @@ final class Alike {
 	public const HEAD = 6000;
 	public const MAX_MARKS = 8;
 
-	/** Kinds of numbers that stay the same from paper to paper, by the words before them. */
-	private const LABELS = 'kunden|kd|vertrags|vertragskonto|konto|zähler|zaehler|versicherungsschein|versicherungs|policen|police|mitglieds|objekt|wohnungs|mieter|patienten|depot|kassenzeichen|steuer|'
-		. 'customer|contract|account|meter|policy|member|patient|tenant';
-	private const PLACES = 'lieferstelle|verbrauchsstelle|abnahmestelle|entnahmestelle|objekt|liegenschaft|wohnung|wohneinheit|einheit|lage der wohnung|leistungsort|property|premises|supply address|site';
-	private const STREET = 'straße|strasse|str\.|weg|allee|platz|ring|damm|ufer|gasse|chaussee|steig|pfad|promenade';
-	private const SIDE = 'links|rechts|mitte|vorn|vorne|hinten|vorderhaus|hinterhaus|seitenflügel|erdgeschoss|dachgeschoss|EG|DG|VH|HH|SF|\d{1,2}\.\s?(?:OG|Stock|Etage)|left|right|front|rear';
-	/** Lines whose value is another one on every paper. */
-	private const PASSING = '/rechnungs?(-|\s)?(nr|nummer)|beleg|datum|date|betrag|summe|saldo|amount|total|balance|invoice (no|number)|seite|page|kwh|verbrauch|zählerstand|stand\b|fällig|due|zeitraum|period|uhr\b|mwst|ust\b|vat\b/iu';
+	// the words – customer number, supply address, streets, what passes: DocWords, group "alike" (1.3.6.51)
 
-	private const MONTH = '(?:jan|feb|mär|mrz|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)(?:uar|ruar|uary|ruary|z|ch|il|i|e|y|ust|t|tember|ober|ember)?';
+	private static function month(): string {
+		return '(?:' . implode('|', array_map(fn ($m) => preg_quote((string)$m, '/'), array_keys(DocWords::pairs('months')))) . ')';
+	}
 
 	/** Compared are words only: lower case, street written one way ("Straße", "Strasse", "Str."), no signs. With a space at both ends. */
 	public static function norm(string $s): string {
@@ -221,7 +216,7 @@ final class Alike {
 		if ($best === null) {
 			return '';
 		}
-		$l = preg_replace('/(?<!\p{L})(?:' . self::MONTH . ')(?!\p{L})/iu', '|', $best[1]) ?? $best[1];
+		$l = preg_replace('/(?<!\p{L})(?:' . self::month() . ')(?!\p{L})/iu', '|', $best[1]) ?? $best[1];
 		$g = self::gist($l);
 		return mb_strlen($g, 'UTF-8') >= 8 ? $g : '';
 	}
@@ -252,7 +247,7 @@ final class Alike {
 	private static function beside(array $text, int $i, int $dir): string {
 		for ($k = 1; $k <= 6; $k++) {
 			$t = $text[$i + $dir * $k] ?? '';
-			if (preg_match('/^\p{L}{3,}$/u', $t) && !preg_match('/^(?:' . self::MONTH . ')$/u', $t)) {
+			if (preg_match('/^\p{L}{3,}$/u', $t) && !preg_match('/^(?:' . self::month() . ')$/u', $t)) {
 				return $t;
 			}
 		}
@@ -316,20 +311,20 @@ final class Alike {
 			if ($line === '' || mb_strlen($line, 'UTF-8') > 400) {
 				continue;
 			}
-			if (preg_match('/(?<!\p{L})(?:' . self::PLACES . ')\s*[:\-]?\s+(.{4,70})$/iu', $line, $m)) {
+			if (preg_match('/(?<!\p{L})(?:' . DocWords::of('likeplace') . ')\s*[:\-]?\s+(.{4,70})$/iu', $line, $m)) {
 				$add('place', $m[1], 6);
 			}
-			if (preg_match_all('/(?<!\p{L})[\p{Lu}][\p{L}.\-]*(?:[ ][\p{Lu}][\p{L}.\-]*){0,2}?[ ]?(?:' . self::STREET . ')[ ]\d{1,4}[ ]?[a-z]?(?![\p{L}\d])(?:[ ]?,?[ ]?(?:' . self::SIDE . ')(?!\p{L}))?/iu', $line, $m)) {
+			if (preg_match_all('/(?<!\p{L})[\p{Lu}][\p{L}.\-]*(?:[ ][\p{Lu}][\p{L}.\-]*){0,2}?[ ]?(?:' . DocWords::of('streets', [], 'de') . '|' . DocWords::of('likestreets', [], 'de') . ')\.?[ ]\d{1,4}[ ]?[a-z]?(?![\p{L}\d])(?:[ ]?,?[ ]?(?:' . DocWords::of('likeside') . ')(?!\p{L}))?/iu', $line, $m)) {
 				foreach ($m[0] as $v) {
-					$add('address', $v, preg_match('/(?:' . self::SIDE . ')$/iu', $v) ? 6 : 4);
+					$add('address', $v, preg_match('/(?:' . DocWords::of('likeside') . ')$/iu', $v) ? 6 : 4);
 				}
 			}
-			if (preg_match_all('/(?<!\d)\d{1,4}[a-z]?[ ][A-Z][a-z]+(?:[ ][A-Z][a-z]+)?[ ](?:Street|Road|Avenue|Lane|Drive|Court|Square|Close|Terrace)(?!\p{L})/u', $line, $m)) {
+			if (preg_match_all('/(?<!\d)\d{1,4}[a-z]?[ ][A-Z][a-z]+(?:[ ][A-Z][a-z]+)?[ ](?i:' . DocWords::of('streets', [], 'en') . '|' . DocWords::of('likestreets', [], 'en') . ')(?!\p{L})/u', $line, $m)) {
 				foreach ($m[0] as $v) {
 					$add('address', $v, 4);
 				}
 			}
-			if (preg_match_all('/(?<!\p{L})(' . self::LABELS . ')[\p{L}\-]*\.?[ ]?-?[ ]?(?:nr|nummer|no|number|id)?\.?[ ]?[:.]?[ ]{0,2}((?=[^\s]*\d|[A-Z\d]{2,4}[ ]\d)[\p{L}\d][\p{L}\d\/.\-]{2,24}(?:[ ]\d{2,8}){0,5})/iu', $line, $m, PREG_SET_ORDER)) {
+			if (preg_match_all('/(?<!\p{L})(' . DocWords::of('likelabel') . ')[\p{L}\-]*\.?[ ]?-?[ ]?(?:nr|nummer|no|number|id)?\.?[ ]?[:.]?[ ]{0,2}((?=[^\s]*\d|[A-Z\d]{2,4}[ ]\d)[\p{L}\d][\p{L}\d\/.\-]{2,24}(?:[ ]\d{2,8}){0,5})/iu', $line, $m, PREG_SET_ORDER)) {
 				foreach ($m as $x) {
 					if (!self::passes($x[2]) && !preg_match('/zählerstand|kontostand/iu', $x[0])) {
 						$add(mb_strtolower($x[1], 'UTF-8'), $x[2], 5);
@@ -389,7 +384,7 @@ final class Alike {
 			if ($a === '' && $b === '' || trim(self::norm($a)) === trim(self::norm($b)) || ($a !== '' && self::has($nb, $a)) || ($b !== '' && self::has($na, $b))) {
 				return;   // not telling: the other paper has it, too
 			}
-			if (self::passes($a) || self::passes($b) || preg_match(self::PASSING, $label)) {
+			if (self::passes($a) || self::passes($b) || preg_match('/(?<!\p{L})(?:' . DocWords::of('likepassing') . ')(?!\p{L})/iu', $label)) {
 				return;
 			}
 			foreach ($names as $n) {
@@ -496,6 +491,6 @@ final class Alike {
 			}
 		}
 		$w = explode(' ', $best);
-		return preg_match('/^(scan|scanned|document|dokument|image|img|datei|file|unbenannt|untitled|unspecified|anonymous|anhang|attachment)$/iu', $best) ? '' : implode(' ', array_slice($w, 0, 6));
+		return preg_match('/^(?:' . DocWords::of('emptytitle') . '|' . DocWords::of('likeempty') . ')$/iu', $best) ? '' : implode(' ', array_slice($w, 0, 6));
 	}
 }

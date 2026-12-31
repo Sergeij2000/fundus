@@ -652,7 +652,7 @@ trait BinderOrder {
 			$here = [];
 			if (preg_match_all('/(?<![\p{L}\-])(\p{Lu}\p{Ll}{2,}(?:-\p{Lu}\p{Ll}+)?) ' . preg_quote($last, '/') . '(?!\p{L})/u', $text, $m)) {
 				foreach ($m[0] as $x) {
-					if (!preg_match('/^(?:Herr|Herrn|Frau|Familie|Firma|Praxis|Und|Eheleute)$/iu', explode(' ', $x)[0]) && !in_array(Slots::core($x), $known, true)) {
+					if (!preg_match('/^(?:' . DocWords::of('nofirst') . ')$/iu', explode(' ', $x)[0]) && !in_array(Slots::core($x), $known, true)) {
 						$here[$x] = true;
 					}
 				}

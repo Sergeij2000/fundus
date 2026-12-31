@@ -3,6 +3,16 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.51 — 2026-12-31
+**New**
+- **Kinds of document of your own:** in the administration settings under "Document recognition", "Kind of document", "+ Kind of document …". A name and some words are enough; one of them on the first page or in the file name makes a document this kind. They can be renamed and deleted, built-in ones switched off.
+- What else decides where something is filed is to be seen and changed there, too: similar documents (customer numbers, addresses, what changes each time), titles that say nothing, names of months, banks with another name or an old bank code, words before a number plate. Changes to similar documents hold at once.
+- "How Fundus files" is now called "Document filing".
+
+**Fixed**
+- In document recognition an open group could not be shut while "Only changed ones" or a search was on.
+- Words taken over from an older list of kinds count as words of your own, too: one is enough.
+
 ## 1.3.6.50 — 2026-12-31
 **New**
 - **Document recognition** in the administration settings now shows all groups: also kind of document, names of persons, and subject, date and numbers. Each kind says how many of its words are needed; one word of your own is always enough, and the search knows it, too. Long lists such as the given names show their beginning, "Show all" the rest.

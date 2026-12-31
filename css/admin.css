@@ -644,6 +644,10 @@ body[data-themes*="light"] #fundus-admin { --fundus-prop-bg: #e9f0f7; --fundus-p
 .fundus-w-line .fundus-bd-chipbox { flex: 1 1 auto; min-width: 0; gap: 5px; border: 1px solid #cdbf90; border-radius: 8px; }
 .fundus-w-chip em { margin-left: 5px; font-style: normal; font-size: 11px; opacity: .75; }
 .fundus-w-chip.fundus-w-off { background: var(--color-background-dark, #eee); color: var(--color-text-maxcontrast); }
+.fundus-w-l .fundus-w-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fundus-w-l .fundus-w-kind .fundus-w-word { margin: 0; font-size: inherit; color: inherit; }
+.fundus-w-l .fundus-w-kind.fundus-w-off .fundus-w-word { color: var(--color-text-maxcontrast); }
+.fundus-w-kind .fundus-w-in { max-width: 100%; }
 .fundus-w-names .fundus-w-word { text-transform: capitalize; }
 .fundus-w-off .fundus-w-word { text-decoration: line-through; }
 .fundus-w-hit { box-shadow: 0 0 0 2px #b08f2a; }

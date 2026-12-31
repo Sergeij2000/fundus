@@ -1037,7 +1037,8 @@ class ApiController extends Controller {
 		if (!is_array($in)) {
 			return new JSONResponse(['error' => 'lists'], 422);
 		}
-		if (\OCP\Server::get(\OCA\Fundus\Service\WordLists::class)->save($in)) {
+		$kinds = $this->request->getParam('kinds', null);   // ['own' => [[id, name, off]], 'off' => ids] (1.3.6.51)
+		if (\OCP\Server::get(\OCA\Fundus\Service\WordLists::class)->save($in, is_array($kinds) ? $kinds : null)) {
 			\OCP\Server::get(\OCA\Fundus\Service\IndexStore::class)->classChanged();   // the filing asks for some of them, too
 		}
 		return $this->getWords();

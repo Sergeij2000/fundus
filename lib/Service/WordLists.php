@@ -20,6 +20,9 @@ use OCP\IL10N;
  *  4. A word is taken as it is typed. "*" at its beginning or end stands for any letters; no other sign has a meaning.
  *  5. What an update brought is marked as new until the next one.
  *  6. Kinds of document had words of their own before (DocRules): they are shown here, too, and kept here from the first change on.
+ *  7. Kinds of one's own (1.3.6.51, Jo): a name and its words, one of them on the first page is enough. The name, and which kinds are switched off, stand in
+ *     DocRules; the words here, as 'kind_' and the kind's number. A new one comes with an id beginning with "new" and gets its number when it is saved.
+ *  8. Lists of pairs ("left = right", DocWords::pairs()) take only what fits their form.
  * Test: tests/server/word_lists.php, tests/ui/word_lists.js
  */
 class WordLists {
@@ -67,15 +70,16 @@ class WordLists {
 	public function view(IL10N $l, string $version): array {
 		$own = $this->own();
 		$new = $this->news($version);
+		$types = $this->rules->load()['types'];
 		$out = [];
 		$changed = 0;
 		foreach (DocWords::GROUPS as $g => [$name, $hint, $fixed]) {
-			$lists = [];
+			$lists = $g === 'kind' ? $this->ownKinds($own, $changed) : [];   // one's own first, in sight
 			$part = '';
-			foreach (DocWords::LISTS as $id => $x) {
-				if ($x['group'] !== $g) {
-					continue;
-				}
+			$here = array_filter(DocWords::LISTS, fn ($x) => $x['group'] === $g);
+			$order = array_flip(array_keys(DocWords::PARTS));
+			uasort($here, fn ($a, $b) => ($order[$a['part'] ?? ''] ?? -1) <=> ($order[$b['part'] ?? ''] ?? -1));   // each heading once, whatever the order there
+			foreach ($here as $id => $x) {
 				$rows = [];
 				foreach (['de', 'en', 'any'] as $lang) {
 					$words = [];
@@ -95,8 +99,12 @@ class WordLists {
 				}
 				$say = $x['hint'] ?: (str_starts_with($id, 'kind_') ? self::weight($id) : '');
 				$head = DocWords::PARTS[$x['part'] ?? ''] ?? null;
+				$kind = str_starts_with($id, 'kind_') ? substr($id, 5) : '';
+				$is = $kind === '' ? [] : (array_column($types, null, 'id')[$kind] ?? []);
+				$changed += empty($is['off']) ? 0 : 1;
 				$lists[] = ($head !== null && $part !== $x['part'] ? ['part' => [$l->t($head[0]), $head[1] === '' ? '' : $l->t($head[1])]] : [])
-					+ ['id' => $id, 'title' => $l->t($x['title']), 'hint' => $say === '' ? '' : $l->t($say), 'case' => !empty($x['case']), 'names' => !empty($x['names']), 'rows' => $rows];
+					+ ['id' => $id, 'title' => ($is['name'] ?? '') ?: $l->t($x['title']), 'hint' => ($say === '' ? '' : $l->t($say)) . (in_array($kind, BinderService::SPEAKING_TYPES, true) ? ' ' . $l->t('A binder with a tab for this kind takes such documents more easily.') : ''), 'case' => !empty($x['case']), 'names' => !empty($x['names']), 'rows' => $rows]
+					+ ($kind === '' ? [] : ['kind' => $kind, 'off' => !empty($is['off'])]) + (isset($x['pairs']) ? ['pairs' => $x['pairs']] : []) + (DocWords::atOnce($id) ? ['now' => true] : []);
 				$part = $x['part'] ?? '';
 			}
 			$out[] = ['id' => $g, 'name' => $l->t($name), 'hint' => $l->t($hint), 'fixed' => $l->t($fixed), 'lists' => $lists];
@@ -104,9 +112,51 @@ class WordLists {
 		return ['groups' => $out, 'changed' => $changed];
 	}
 
-	/** Takes the changes as a whole: list => add (language => words), off. @return bool are they others than before? */
-	public function save(array $in): bool {
+	/** Rule 7: the administrator's own kinds as lists. */
+	private function ownKinds(array $own, int &$changed): array {
 		$out = [];
+		foreach ($this->rules->load()['types'] as $e) {
+			if (!isset(DocWords::TYPES[$e['id']])) {
+				$changed++;
+				$words = array_merge([], ...array_values($own['kind_' . $e['id']]['add'] ?? []));
+				$out[] = ['id' => 'kind_' . $e['id'], 'title' => $e['name'], 'hint' => '', 'case' => false, 'names' => false, 'kind' => $e['id'], 'own' => true, 'off' => !empty($e['off']),
+					'rows' => [['lang' => 'any', 'words' => array_map(fn ($w) => ['w' => $w, 'own' => true], $words)]]];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Takes the changes as a whole: list => add (language => words), off. $kinds: ['own' => list of [id, name, off], 'off' => built-in ones switched off];
+	 * null: the kinds stay as they are. @return bool are they others than before?
+	 */
+	public function save(array $in, ?array $kinds = null): bool {
+		$out = [];
+		$before = $this->own();
+		$had = array_column(array_filter($this->rules->load()['types'], fn ($e) => !isset(DocWords::TYPES[$e['id']])), null, 'id');
+		$mine = $kinds === null ? null : [];
+		foreach (array_slice((array)($kinds['own'] ?? []), 0, self::MOST) as $k) {
+			$name = is_array($k) ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($k['name'] ?? '')) ?? ''), 0, 40, 'UTF-8') : '';
+			if ($name === '') {
+				continue;
+			}
+			$from = (string)($k['id'] ?? '');
+			$id = isset($had[$from]) ? $from : 'c' . substr(md5($name . $from . microtime()), 0, 8);
+			$add = [];
+			foreach (array_merge([], ...array_values(array_map(fn ($w) => (array)$w, (array)($in['kind_' . $from]['add'] ?? [])))) as $w) {
+				$w = is_string($w) ? self::clean($w) : '';
+				if ($w !== '' && count($add) < 80) {
+					$add[mb_strtolower($w, 'UTF-8')] ??= $w;
+				}
+			}
+			if ($add !== []) {
+				$out['kind_' . $id] = ['add' => ['any' => array_values($add)]];
+			}
+			$mine[$id] = [$name, !empty($k['off']), DocWords::bare(array_values($add))];
+		}
+		if ($kinds === null) {
+			$out = array_intersect_key($before, array_flip(array_map(fn ($id) => 'kind_' . $id, array_keys($had))));
+		}
 		foreach (DocWords::LISTS as $id => $x) {
 			$x += ['de' => [], 'en' => [], 'any' => []];
 			$has = [];   // small letters => as shown
@@ -120,7 +170,7 @@ class WordLists {
 			$n = 0;
 			foreach (['de', 'en', 'any'] as $lang) {
 				foreach ((array)($in[$id]['add'][$lang] ?? []) as $w) {
-					$w = is_string($w) ? self::clean($w) : '';
+					$w = is_string($w) ? (isset($x['pairs']) ? self::pair($w, $x['pairs']) : self::clean($w)) : '';
 					$key = self::same($id, $w);
 					if ($w === '' || isset($has[$key]) || ++$n > self::MOST) {
 						continue;   // nothing, or there already
@@ -134,17 +184,26 @@ class WordLists {
 				$out[$id] = $is;
 			}
 		}
-		if ($out == $this->own()) {
+		$off = $kinds === null ? null : array_values(array_intersect(array_keys(DocWords::TYPES), (array)($kinds['off'] ?? [])));
+		$now = fn (array $l) => array_map(fn ($e) => [$e['name'], !empty($e['off'])], $l);
+		$wasOff = array_column(array_filter($this->rules->load()['types'], fn ($e) => $e['off'] && isset(DocWords::TYPES[$e['id']])), 'id');
+		if ($out == $before && ($kinds === null || ($now($had) == array_map(fn ($k) => [$k[0], $k[1]], $mine) && array_diff($off, $wasOff) === [] && array_diff($wasOff, $off) === []))) {
 			return false;
 		}
 		$out === [] ? $this->config->deleteAppValue('fundus', 'doc_words') : $this->config->setAppValue('fundus', 'doc_words', (string)json_encode($out, JSON_UNESCAPED_UNICODE));
 		DocWords::own($out);
-		$this->rules->handOver();
+		$this->rules->keep($mine, $off);
 		return true;
 	}
 
 	private static function same(string $list, string $w): string {
 		return empty(DocWords::LISTS[$list]['case']) ? mb_strtolower($w, 'UTF-8') : $w;
+	}
+
+	/** Rule 8. */
+	private static function pair(string $w, string $form): string {
+		$w = mb_substr(trim(preg_replace(['/\s+/u', '/\s*=\s*/u'], [' ', ' = '], $w) ?? ''), 0, 120, 'UTF-8');
+		return preg_match('/' . $form . '/u', $w) && preg_match('/[\p{L}\p{N}]{2}/u', explode('=', $w)[0]) ? $w : '';
 	}
 
 	/** Rule 4; '' what would hold everything: a star with fewer than three letters, a single sign. */

@@ -1708,7 +1708,7 @@ class Indexer {
 		}
 		try {
 			$n = $this->store->tree()->redate($deadline);
-			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === DirTree::DATED) {
+			if ($n !== null && $this->config->getAppValue('fundus', 'places_dated', '') === DirTree::dated()) {
 				$this->store->filingChanged();
 			}
 			return $n;

@@ -51,7 +51,7 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 				<p id="fundus-bt-msg" class="fundus-admin-msg" aria-live="polite"></p>
 			</div>
 			<div id="fundus-bt-how" class="fundus-bt-how fundus-bt-part">
-				<h4><?php p($l->t('How Fundus files')); ?></h4>
+				<h4><?php p($l->t('Document filing')); ?></h4>
 				<p class="settings-hint"><?php p($l->t('For all users and all templates.')); ?></p>
 				<div id="fundus-bt-never" class="fundus-bt-never"></div>
 				<p class="fundus-admin-row fundus-bt-ownrow">

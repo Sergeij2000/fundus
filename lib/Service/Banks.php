@@ -12,12 +12,10 @@ namespace OCA\Fundus\Service;
  * Tests: tests/server/slots.php
  */
 class Banks {
-	/** Said otherwise on papers than in the list. */
-	private const GONE = ['10020000' => 'Berliner Bank'];
-	private const ALIAS = ['ing diba' => 'ING', 'deutsche kreditbank' => 'DKB', 'unicredit bank' => 'HypoVereinsbank', 'dresdner bank' => 'Dresdner Bank', 'landesbank berlin' => 'Berliner Sparkasse', 'berliner bank' => 'Berliner Bank',
-		'comdirect' => 'comdirect', '1822direkt' => '1822direkt', 'citibank' => 'Citibank', 'seb bank' => 'SEB Bank'];
-	/** There are hundreds of these with names alike: a slip of the pen in one is another one. */
-	private const MANY = '/volksbank|raiffeisen|kasse|vr[ -]bank|sparda|psd|genossenschaft/iu';
+	// Said otherwise on papers than in the directory. Shown and changed in "Document recognition" (DocWords::LISTS, bankalias and bankcodes), read by DocWords::pairs()
+	public const CODES = ['10020000 = Berliner Bank', 'DEUT = Deutsche Bank', 'COBA = Commerzbank', 'DRES = Commerzbank', 'PBNK = Postbank', 'INGD = ING', 'HYVE = HypoVereinsbank'];
+	public const ALIAS = ['ING-DiBa = ING', 'Deutsche Kreditbank = DKB', 'UniCredit Bank = HypoVereinsbank', 'Dresdner Bank', 'Landesbank Berlin = Berliner Sparkasse', 'Berliner Bank',
+		'comdirect', '1822direkt', 'Citibank', 'SEB Bank'];
 	/** @var ?array{names:list<string>,code:array<int,int>,bic:array<string,int>} */
 	private static ?array $list = null;
 	/** @var array<string,array> country => as $list */
@@ -59,8 +57,8 @@ class Banks {
 		if (strlen($c) !== 8) {
 			return '';
 		}
-		if (isset(self::GONE[$c])) {
-			return self::GONE[$c];
+		if (($n = DocWords::pairs('bankcodes')[$c] ?? '') !== '') {
+			return $n;
 		}
 		$l = self::list();
 		// a code given up long ago: its fourth digit is the group of banks
@@ -85,15 +83,20 @@ class Banks {
 			if ($n !== null) {
 				return $l['names'][$n];
 			}
-			if (preg_match('/^(DEUT|COBA|DRES|PBNK|INGD|HYVE)DE/', $b, $g)) {
-				return ['DEUT' => 'Deutsche Bank', 'COBA' => 'Commerzbank', 'DRES' => 'Commerzbank', 'PBNK' => 'Postbank', 'INGD' => 'ING', 'HYVE' => 'HypoVereinsbank'][$g[1]];
+			if (substr($b, 4, 2) === 'DE' && ($n = DocWords::pairs('bankcodes')[strtolower(substr($b, 0, 4))] ?? '') !== '') {
+				return $n;
 			}
 		}
 		return '';
 	}
 
-	/** The bank named first in a text. $norm: as Slots::plainText(Alike::norm()) gives it */
-	public static function named(string $norm): string {
+	/** All names a bank goes by, those of the administrator's list first. */
+	private static function said(): array {
+		return DocWords::pairs('bankalias') + self::directory();
+	}
+
+	/** The directory's names as Alike::norm() writes them => name. */
+	private static function directory(): array {
 		if (self::$said === null) {
 			self::$said = [];
 			foreach (self::list()['names'] as $n) {
@@ -102,11 +105,15 @@ class Banks {
 					self::$said[trim(Slots::plainText(Alike::norm($n)))] = $n;
 				}
 			}
-			self::$said = self::ALIAS + self::$said;
 		}
+		return self::$said;
+	}
+
+	/** The bank named first in a text. $norm: as Slots::plainText(Alike::norm()) gives it */
+	public static function named(string $norm): string {
 		$t = ' ' . trim($norm) . ' ';
 		$best = null;
-		foreach (self::$said as $k => $n) {
+		foreach (self::said() as $k => $n) {
 			$p = strpos($t, ' ' . $k . ' ');
 			if ($p !== false && ($best === null || $p < $best[0] || ($p === $best[0] && strlen((string)$k) > $best[1]))) {
 				$best = [$p, strlen((string)$k), $n];
@@ -120,10 +127,9 @@ class Banks {
 		$s = trim(Slots::plainText(Alike::norm($sender)));
 		$best = [99, ''];
 		$max = min(2, intdiv(strlen($s), 5));
-		self::named('');   // the names are at hand
-		foreach (strlen($s) < 9 ? [] : self::$said as $k => $n) {
+		foreach (strlen($s) < 9 ? [] : self::said() as $k => $n) {
 			$k = (string)$k;
-			if (abs(strlen($k) - strlen($s)) > $max || preg_match(self::MANY, $n)) {
+			if (abs(strlen($k) - strlen($s)) > $max || preg_match('/(?<!\p{L})(?:' . DocWords::of('bankmany') . ')(?!\p{L})/iu', $n)) {
 				continue;
 			}
 			$d = levenshtein($s, $k);

@@ -400,11 +400,13 @@ class DocTypes {
 		}
 		// a word of the administrator's own decides alone (DocWords, rule 5)
 		foreach (array_keys($on) as $id) {
-			$own = isset(DocWords::TYPES[$id]) && $id !== 'letter' ? DocWords::added('kind_' . $id) : '';
-			if ($own !== '' && preg_match('/(?<![\p{L}\p{N}])(?:' . $own . ')(?![\p{L}\p{N}])/u', $top . "\n" . $headL)) {
+			$own = $id !== 'letter' ? DocWords::added('kind_' . $id) : '';
+			$left = self::wordsRegex(DocRules::extra($on[$id]));   // a list saved before, or from a file: shown as own words, so they count as such
+			if (($own !== '' && preg_match('/(?<![\p{L}\p{N}])(?:' . $own . ')(?![\p{L}\p{N}])/u', $top . "\n" . $headL)) || ($left !== null && preg_match($left, $top . "\n" . $headL))) {
 				$score[$id] = max(4, $score[$id] ?? 0);
 			}
 		}
+		$score = array_diff_key($score, DocWords::TYPES) + $score;   // as many signs for both: a kind of one's own goes first (1.3.6.51)
 		$best = '';
 		$top = 3;
 		foreach ($score as $type => $s) {
@@ -515,7 +517,7 @@ class DocTypes {
 				continue;
 			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
-			if ($w === '' || in_array($lw, DocWords::words('short'), true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
+			if ($w === '' || in_array($lw, DocWords::words('short'), true) || preg_match('/(?<!\p{L})(?:' . DocWords::of('firmkind') . ')(?!\p{L})/u', $lw)) {
 				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
 				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
 					$keep[] = $m[1];

@@ -107,6 +107,7 @@ final class DocWords {
 		'domains' => ['group' => 'from', 'title' => 'Endings of web addresses', 'hint' => 'By “www.sample.com” Fundus knows a sender without a legal form.',
 			'de' => ['de', 'at', 'ch', 'li'], 'en' => ['co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'uk', 'com.au', 'gov.au', 'co.nz', 'ie', 'us', 'ca', 'gov', 'edu'],
 			'any' => ['com', 'eu', 'net', 'org', 'fr', 'it', 'nl', 'io', 'lu', 'be']],
+		'firmkind' => ['group' => 'from', 'title' => 'Says what kind of company it is', 'hint' => 'No part of its name: “Sample Vertriebsgesellschaft” is filed as “Sample”.', 'de' => ['*gesellschaft*', '*handels*', '*vertriebs*'], 'en' => ['*holding*']],
 		'nomail' => ['group' => 'from', 'title' => 'Never a sender', 'hint' => 'Addresses at these providers name no company: “max.sample@gmail.com”. Written without the ending.',
 			'any' => ['gmail', 'googlemail', 'gmx', 'web', 't-online', 'outlook', 'hotmail', 'icloud', 'me', 'mac', 'yahoo', 'aol', 'posteo', 'mailbox', 'freenet', 'arcor', 'live', 'protonmail', 'proton',
 				'example', 'w3', 'schema', 'adobe', 'microsoft']],
@@ -118,6 +119,10 @@ final class DocWords {
 			'de' => ['Kreditkarte', 'Kartennummer', 'Karten-Nr.' => 'karten-nr\.?'], 'en' => ['Credit card', 'Card number', 'Card no.' => 'card no\.?']],
 		'accountlabel' => ['group' => 'account', 'title' => 'Before the account number, on other documents', 'hint' => 'Where a document is no bank statement, or its lines cannot be told by their place.',
 			'de' => ['Kontonummer', 'Konto-Nr.', 'Kto-Nr.', 'Girokonto-Nr.', 'Sparkonto-Nr.', 'Konto/Depot', 'Konto', 'Kto', 'Depotnummer', 'Depot-Nr.'], 'en' => ['Account number', 'Account no']],
+		'bankalias' => ['group' => 'account', 'title' => 'Banks with another name', 'hint' => 'A bank printed on the left is filed under the name on the right: “Old bank = New bank”. Without “=” the name stays as it is.', 'pairs' => '^[^=]+(?: = [^=]+)?$', 'any' => Banks::ALIAS],
+		'bankcodes' => ['group' => 'account', 'title' => 'Bank by a code no directory has', 'hint' => 'The German bank code of an old document, or the first four letters of a German BIC.', 'pairs' => '^(?:[0-9]{8}|[A-Za-z]{4}) = [^=]+$', 'any' => Banks::CODES],
+		'bankmany' => ['group' => 'account', 'title' => 'Banks with many names alike', 'hint' => 'Fundus corrects a bank’s name misread from a scan by one or two letters, but not with these: a letter more is another bank.',
+			'any' => ['*Volksbank*', '*Raiffeisen*', '*Kasse*', 'VR Bank' => 'vr[ -]bank', '*Sparda*', '*PSD*', '*Genossenschaft*']],
 		'banks' => ['group' => 'account', 'title' => 'Names of banks', 'hint' => 'Whoever is called so is a bank. By the bank code Fundus knows it anyway.',
 			'de' => ['Bank' => 'bank(?!\p{L}{4})', 'Sparkasse', 'Kreditinstitut'], 'en' => ['Credit union', 'Building society'],
 			'any' => ['Banca, Banco' => '(?<!\p{L})banc[ao](?!\p{L})', 'Banque' => '(?<!\p{L})banque(?!\p{L})', 'Banka' => '(?<!\p{L})banka(?!\p{L})', 'Caixa, Caja' => '(?<!\p{L})(?:caixa|caja)(?!\p{L})',
@@ -302,6 +307,8 @@ final class DocWords {
 			'de' => ['Str', 'Straße', 'Strasse', 'Weg', 'Platz', 'Allee', 'Gasse', 'Ring', 'Damm', 'Ufer', 'Chaussee'], 'en' => ['Street', 'Road', 'Lane', 'Avenue', 'Drive']],
 		'around' => ['group' => 'person', 'title' => 'Left out when names are compared', 'hint' => 'So that “Praxis Dr. med. Beispiel” and “Dr. Beispiel” are one.',
 			'de' => ['Praxis', 'Gemeinschaftspraxis', 'Herr', 'Herrn', 'Frau'], 'en' => ['Mr', 'Mrs', 'Ms'], 'any' => ['med', 'dent', 'vet', 'Univ', 'Prof', 'Dipl', 'Ing']],
+		'nofirst' => ['group' => 'person', 'title' => 'No given name in front of a family name', 'hint' => 'When Fundus proposes further persons of the same family name, “Familie Muster” is none.',
+			'de' => ['Herr', 'Herrn', 'Frau', 'Familie', 'Firma', 'Praxis', 'und', 'Eheleute'], 'en' => []],
 		'given' => ['group' => 'person', 'names' => true, 'title' => 'Given names', 'hint' => 'Fundus takes a line for a person when a given name leads it. The common ones are here; add rarer ones.',
 			'any' => ['aaron', 'achim', 'ada', 'adam', 'adrian', 'agnes', 'albert', 'alexander', 'alexandra', 'alfred', 'alice', 'alina', 'alois', 'amelie', 'amy',
 				'andrea', 'andreas', 'andrew', 'angela', 'angelika', 'anita', 'anja', 'anke', 'ann', 'anna', 'anne', 'annemarie', 'annette', 'anton', 'antje',
@@ -390,15 +397,49 @@ final class DocWords {
 		'no_tax' => ['group' => 'rest', 'part' => 'number', 'title' => 'Tax number', 'hint' => '',
 			'de' => ['Steuernummer', 'Steuer-Nr.' => 'steuer-?nr\.?'],
 			'en' => ['Tax reference', 'Tax number', 'Tax ID', 'Taxpayer reference', 'Taxpayer identification number', 'Tax identification number', 'Unique taxpayer reference', 'UTR']],
+		'months' => ['group' => 'rest', 'part' => 'date', 'title' => 'Names of the months', 'hint' => 'A name and the number of the month: “Jan = 1”.', 'pairs' => '^[^=]+ = (?:[1-9]|1[0-2])$',
+			'any' => ['Januar = 1', 'January = 1', 'Jänner = 1', 'Jan = 1', 'Februar = 2', 'February = 2', 'Feb = 2', 'März = 3', 'Maerz = 3', 'March = 3', 'Mär = 3', 'Mrz = 3', 'Mar = 3',
+				'April = 4', 'Apr = 4', 'Mai = 5', 'May = 5', 'Juni = 6', 'June = 6', 'Jun = 6',
+				'Juli = 7', 'July = 7', 'Jul = 7', 'August = 8', 'Aug = 8', 'September = 9', 'Sept = 9', 'Sep = 9',
+				'Oktober = 10', 'October = 10', 'Okt = 10', 'Oct = 10', 'November = 11', 'Nov = 11', 'Dezember = 12', 'December = 12', 'Dez = 12', 'Dec = 12']],
+		'platelabel' => ['group' => 'rest', 'part' => 'number', 'title' => 'Before a number plate', 'hint' => 'For tabs that a template makes for each vehicle.',
+			'de' => ['Kennzeichen', 'Kfz-Kennz.' => 'kfz-kennz\w*', 'Amtl. Kennz.' => 'amtl\.?\s*kennz\w*'], 'en' => []],
+		'emptytitle' => ['group' => 'rest', 'part' => 'title', 'title' => 'Titles that say nothing', 'hint' => 'Scanners and office programs write such titles into a file, also with a number behind: “Scan 12”. Fundus then shows the file name, and files by it.',
+			'de' => ['Foto', 'Bild', 'Gescanntes Dokument', 'Gescanntes Bild', 'Dokument', 'Ohne Titel', 'Unbenannt', 'Unbenanntes Dokument', 'Neues Dokument', 'Titel', 'Druck', 'Druckauftrag', 'Präsentation', 'PowerPoint-Präsentation',
+				'Folie', 'Tabelle', 'Mappe', 'Arbeitsblatt', 'Seite', '… Bank Dokument' => '(?:\p{L}+ ){0,2}\p{L}*bank dokument'],
+			'en' => ['Photo', 'Image', 'Img', 'Picture', 'Scan', 'Scans', 'Scanned document', 'Scanned image', 'Document', 'Doc', 'PDF', 'Untitled', 'Untitled document', 'Unnamed', 'New document', 'Title', 'Print', 'Presentation',
+				'PowerPoint presentation', 'Slide', 'Sheet', 'Book', 'Worksheet', 'Page', 'OCR', 'None', 'Null', 'DSC', 'PXL', '… Bank Document' => '(?:\p{L}+ ){0,2}\p{L}*bank document']],
+		'titleprogram' => ['group' => 'rest', 'part' => 'title', 'title' => 'Programs that write their name into the title', 'hint' => '“Microsoft Word - Letter.doc”: the name of the program is left out. A title that is nothing but the name says nothing.',
+			'any' => ['Microsoft Word' => 'microsoft\s+(?:office\s+)?word', 'Microsoft Excel' => 'microsoft\s+(?:office\s+)?excel', 'Microsoft PowerPoint' => 'microsoft\s+(?:office\s+)?powerpoint',
+				'Microsoft Outlook' => 'microsoft\s+(?:office\s+)?outlook', 'Microsoft Publisher' => 'microsoft\s+(?:office\s+)?publisher', 'LibreOffice', 'OpenOffice', 'Pages', 'Adobe InDesign' => 'adobe\s+indesign']],
+		'reportprogram' => ['group' => 'rest', 'part' => 'title', 'title' => 'Programs that print reports', 'hint' => 'A title that begins with one of these names says nothing, whatever version stands behind it.',
+			'any' => ['FastReport', 'Fast Report', 'Fast Reports', 'Crystal Report', 'Crystal Reports', 'JasperReport', 'JasperReports', 'List & Label' => 'list ?& ?label']],
+		// ---- filing by example: which others are like the one filed (Alike)
+		'likelabel' => ['group' => 'alike', 'title' => 'Before a number that stays the same', 'hint' => 'Customer number, contract number, meter number: with the same number a document belongs to the same matter. Also as the beginning of a word.',
+			'de' => ['Kunden', 'Kd', 'Vertrags', 'Vertragskonto', 'Konto', 'Zähler', 'Zaehler', 'Versicherungsschein', 'Versicherungs', 'Policen', 'Police', 'Mitglieds', 'Objekt', 'Wohnungs', 'Mieter', 'Patienten', 'Depot', 'Kassenzeichen', 'Steuer'],
+			'en' => ['Customer', 'Contract', 'Account', 'Meter', 'Policy', 'Member', 'Patient', 'Tenant']],
+		'likeplace' => ['group' => 'alike', 'title' => 'Before a place', 'hint' => '“Supply address: …”: what stands behind it is the place the document is about.',
+			'de' => ['Lieferstelle', 'Verbrauchsstelle', 'Abnahmestelle', 'Entnahmestelle', 'Objekt', 'Liegenschaft', 'Wohnung', 'Wohneinheit', 'Einheit', 'Lage der Wohnung', 'Leistungsort'],
+			'en' => ['Property', 'Premises', 'Supply address', 'Site']],
+		'likestreets' => ['group' => 'alike', 'title' => 'Further streets', 'hint' => 'Besides those under “Names of persons”.', 'de' => ['Steig', 'Pfad', 'Promenade'], 'en' => ['Court', 'Square', 'Close', 'Terrace']],
+		'likeside' => ['group' => 'alike', 'title' => 'Which flat', 'hint' => 'Behind the street number: tells two flats in one house apart.',
+			'de' => ['links', 'rechts', 'mitte', 'vorn', 'vorne', 'hinten', 'Vorderhaus', 'Hinterhaus', 'Seitenflügel', 'Erdgeschoss', 'Dachgeschoss', 'EG', 'DG', 'VH', 'HH', 'SF',
+				'2. OG' => '\d{1,2}\.\s?og', '2. Stock' => '\d{1,2}\.\s?stock', '2. Etage' => '\d{1,2}\.\s?etage'], 'en' => ['left', 'right', 'front', 'rear']],
+		'likepassing' => ['group' => 'alike', 'title' => 'Another value on every document', 'hint' => 'Lines with one of these words are left out when Fundus looks for what tells two documents apart.',
+			'de' => ['Rechnungsnummer' => 'rechnungs?[- ]?(?:nr|nummer)\p{L}*', '*beleg*', '*datum*', '*betrag*', '*summe*', '*saldo*', '*seite*', '*verbrauch*', '*zählerstand*', '*stand', '*fällig*', '*zeitraum*', '*uhr', '*MwSt', '*USt'],
+			'en' => ['*date*', '*amount*', '*total*', '*balance*', 'Invoice number' => 'invoice (?:no|number)', '*page*', '*kWh*', '*due*', '*period*', '*VAT']],
+		'likeempty' => ['group' => 'alike', 'title' => 'Never the only thing in common', 'hint' => 'A title of one of these words, or of those under “Title”, makes no two documents alike.',
+			'de' => ['Datei', 'Anhang'], 'en' => ['Scanned', 'File', 'Unspecified', 'Anonymous', 'Attachment']],
 	];
 	/** The groups, in their order: name, what is in it, and what Fundus knows without words (rule 7). */
 	public const GROUPS = [
 		'to' => ['Recipient', 'for whom a document is', 'First of all Fundus reads the recipient in the address field, by its place on the sheet.'],
 		'from' => ['Sender', 'from whom it comes', 'First of all Fundus reads the sender in the line above the address, then in the letterhead and at the foot of the page, by its place on the sheet.'],
-		'account' => ['Account and bank', 'account number, bank statement, bookings', 'IBAN and BIC Fundus knows by their form, the bank by its directory of bank codes.'],
+		'account' => ['Account and bank', 'account number, bank statement, bookings', 'IBAN and BIC Fundus knows by their form, the bank by its directory of bank codes. A bank it does not know is remembered when you name it on a document.'],
 		'kind' => ['Kind of document', 'invoice, contract, manual …', 'Fundus looks at the file name and the first page; the kind with the most signs wins. One word of your own is always enough. An electronic invoice inside a PDF Fundus knows by its data.'],
 		'person' => ['Names of persons', 'given names, titles, what is never a name', 'Whether somebody is recipient or sender is told by the place on the sheet. These lists tell whether a line names a person at all, and where the family name begins.'],
-		'rest' => ['Subject, date and numbers', 'invoice number, file reference, period', 'The names of the months Fundus knows in German and English, a date and a number by their form.'],
+		'rest' => ['Subject, date and numbers', 'invoice number, file reference, period', 'A date and a number Fundus knows by their form. The year in the filing comes from a date in the file name, else from the one on the document, else from the date of the file.'],
+		'alike' => ['Similar documents', 'customer number, address, what changes each time', 'When you file a document, Fundus proposes others like it. They are like it when what you tapped, the sender or the kind is the same, and the numbers and addresses that stay the same from document to document. Changes here hold at once.'],
 	];
 	/** Parts of a group with a heading of their own: name, what they are for. */
 	public const PARTS = [
@@ -406,6 +447,7 @@ final class DocWords {
 		'say' => ['How a kind is called in a search', 'With one of these words the search prefers documents of this kind, and a line beginning with it can be the heading. Your own words from above count here by themselves.'],
 		'subject' => ['Subject', ''],
 		'date' => ['Date', ''],
+		'title' => ['Title', ''],
 		'number' => ['Numbers', 'If a document has no heading, Fundus puts the number behind one of these words into its title.'],
 	];
 	/** Words that joined after 1.3.6.44, with the version: marked as new until the next update. */
@@ -419,12 +461,14 @@ final class DocWords {
 	private static array $made = [];
 	/** @var array<string,array<string,true>> lists as sets */
 	private static array $sets = [];
+	/** @var array<string,array<string,string>> lists of pairs */
+	private static array $maps = [];
 
 	/** What the administrator changed. $set: another one from now on (saved a moment ago, tests). */
 	public static function own(?array $set = null): array {
 		if ($set !== null) {
 			self::$own = $set;
-			self::$made = self::$sets = [];
+			self::$made = self::$sets = self::$maps = [];
 		}
 		if (self::$own === null) {
 			try {
@@ -438,7 +482,18 @@ final class DocWords {
 
 	/** Changes when a word was added or switched off: part of what an entry was recognised by (IndexStore::classRule()). '' as delivered. */
 	public static function mark(): string {
-		return self::own() === [] ? '' : '-w' . substr(md5((string)json_encode(self::own())), 0, 8);
+		$own = array_filter(self::own(), fn ($id) => !self::atOnce((string)$id), ARRAY_FILTER_USE_KEY);
+		return $own === [] ? '' : '-w' . substr(md5((string)json_encode($own)), 0, 8);
+	}
+
+	/** Does a change in this list hold at once? What it decides is worked out when it is asked for, nothing of it is kept with the entries. */
+	public static function atOnce(string $list): bool {
+		return in_array(self::LISTS[$list]['group'] ?? '', ['alike'], true) || in_array($list, ['nofirst', 'platelabel'], true);
+	}
+
+	/** Changes when the names of the months were changed: the years and months kept with the entries' places (DirTree::redate()). */
+	public static function monthMark(): string {
+		return isset(self::own()['months']) ? '-m' . substr(md5((string)json_encode(self::own()['months'])), 0, 8) : '';
 	}
 
 	/** The words of a list as they are shown, built-in and own, without those switched off: shown => pattern. @return array<string,string> */
@@ -470,6 +525,18 @@ final class DocWords {
 			$words = $only === [] ? self::active($list, $lang) : array_intersect_key(self::active($list, $lang), array_flip($only));
 			uksort($words, fn ($a, $b) => mb_strlen((string)$b, 'UTF-8') <=> mb_strlen((string)$a, 'UTF-8'));
 			return $words === [] ? '(?!)' : implode('|', $words);
+		})();
+	}
+
+	/** A list of pairs, "left = right": left as Alike::norm() writes it => right; without "=": itself. What was added comes last and holds. @return array<string,string> */
+	public static function pairs(string $list): array {
+		return self::$maps[$list] ??= (function () use ($list): array {
+			$out = [];
+			foreach (array_keys(self::active($list)) as $w) {
+				$p = array_map('trim', explode('=', (string)$w, 2));
+				$out[trim(Alike::norm($p[0]))] = $p[1] ?? $p[0];
+			}
+			return $out;
 		})();
 	}
 

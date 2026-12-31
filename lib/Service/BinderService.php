@@ -36,7 +36,7 @@ class BinderService {
 	use BinderAlike;      // filing by example: one paper put somewhere, its fellows follow (1.3.6.7)
 
 	/** Types that belong to one binder only – not invoices, offers or letters, which come in all of them (1.2.7.109). */
-	private const SPEAKING_TYPES = ['medical', 'lab'];
+	public const SPEAKING_TYPES = ['medical', 'lab'];
 	public const MAX_DEPTH = 5;
 	private const KINDS = ['words', 'senders', 'folders', 'types', 'years'];
 
@@ -2239,14 +2239,9 @@ class BinderService {
 		return $out;
 	}
 
-	/** Month names, German and English, full and short ("Januar", "Jan", "January", "März", "Mrz", "Mar" …). */
-	private const MONTHS = ['jan' => 1, 'januar' => 1, 'january' => 1, 'jänner' => 1, 'feb' => 2, 'februar' => 2, 'february' => 2, 'mär' => 3, 'mrz' => 3, 'mar' => 3,
-		'märz' => 3, 'maerz' => 3, 'march' => 3, 'apr' => 4, 'april' => 4, 'mai' => 5, 'may' => 5, 'jun' => 6, 'juni' => 6, 'june' => 6, 'jul' => 7, 'juli' => 7,
-		'july' => 7, 'aug' => 8, 'august' => 8, 'sep' => 9, 'sept' => 9, 'september' => 9, 'okt' => 10, 'oct' => 10, 'oktober' => 10, 'october' => 10,
-		'nov' => 11, 'november' => 11, 'dez' => 12, 'dec' => 12, 'dezember' => 12, 'december' => 12];
-
+	/** The number of a month by its name: DocWords, "months". */
 	public static function monthOfName(string $m): ?int {
-		return self::MONTHS[mb_strtolower($m, 'UTF-8')] ?? null;
+		return ((int)(DocWords::pairs('months')[mb_strtolower($m, 'UTF-8')] ?? 0)) ?: null;
 	}
 
 	/**
@@ -2301,7 +2296,7 @@ class BinderService {
 		// the month's name, a day before it or not, the year after it
 		if (preg_match_all('/(?<![\p{L}\d])(?:(0?[1-9]|[12]\d|3[01])\.?[\s._-]*)?(\p{L}{3,9})\.?[\s._-]*((?:19|20)\d\d)(?!\d)/u', $name, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
 			foreach ($m as $x) {
-				$mo = self::MONTHS[mb_strtolower($x[2][0], 'UTF-8')] ?? 0;
+				$mo = self::monthOfName($x[2][0]) ?? 0;
 				if ($mo > 0 && $ok((int)$x[3][0], $mo, $x[1][0] !== '' ? (int)$x[1][0] : 1)) {
 					$found[$x[0][1]] ??= sprintf('%04d-%02d', (int)$x[3][0], $mo);
 				}
@@ -2878,8 +2873,8 @@ class BinderService {
 		foreach (array_chunk(array_keys($ids), 200) as $chunk) {
 			foreach ($this->store->contents($chunk) as $f => $text) {
 				$head = mb_substr((string)$text, 0, 6000, 'UTF-8');
-				if (!preg_match_all('/(?:kennzeichen|kfz-kennz\w*|amtl\.?\s*kennz\w*)\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/u', $head, $m, PREG_SET_ORDER)) {
-					if (!preg_match_all('/(?:kennzeichen|kfz-kennz\w*|amtl\.?\s*kennz\w*)\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/iu', $head, $m, PREG_SET_ORDER)) {
+				if (!preg_match_all('/(?i:' . DocWords::of('platelabel') . ')\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/u', $head, $m, PREG_SET_ORDER)) {
+					if (!preg_match_all('/(?i:' . DocWords::of('platelabel') . ')\s*:?\s*([A-ZÄÖÜ]{1,3})[\s-]+([A-Z]{1,2})[\s-]?(\d{1,4}[EH]?)\b/iu', $head, $m, PREG_SET_ORDER)) {
 						continue;
 					}
 				}

@@ -47,7 +47,7 @@ Du musst hier also nichts tun. Für Schulen und Universitäten gibt es fünf wei
 
 Ablageordner, die Benutzer schon angelegt haben, bleiben bei alldem unverändert.
 
-**So legt Fundus ab** gilt für alle Benutzer und alle Vorlagen: wo Fundus nach Wörtern sucht, welche Ordner es nie ablegt und welche Mailadressen eure eigenen sind.
+**Dokumenten-Ablage** gilt für alle Benutzer und alle Vorlagen: wo Fundus nach Wörtern sucht, welche Ordner es nie ablegt und welche Mailadressen eure eigenen sind.
 
 ### Schritt 4: Texterkennung und Video-Vorschaubilder einrichten {#fh-setup-ocr}
 
@@ -541,6 +541,12 @@ Ebenso erkennt Fundus die Art eines Dokuments, Namen von Personen, Betreff, Datu
 - **Übernehmen** speichert alle Änderungen zusammen. Danach prüft Fundus alle Dokumente einmal im Hintergrund. Bei sehr vielen Dokumenten dauert das Stunden.
 
 Hält Fundus eine Honorarnote nicht für eine Rechnung? Dann ergänzt der Administrator unter **Art des Dokuments** bei **Rechnung** das Wort „Honorarnote“. Ein eigenes Wort genügt immer allein, und die Suche nach „Honorarnote“ bevorzugt dann Rechnungen. Einen seltenen Vornamen ergänzt er unter **Namen von Personen**.
+
+**Eigene Dokumentenart:** Unter **Art des Dokuments** ganz oben auf **+ Eigene Art …** tippen und einen Namen eingeben, zum Beispiel „Rezept“. Der Name ist gleich das erste Wort, weitere lassen sich ergänzen. Steht eines davon auf der ersten Seite oder im Dateinamen, bekommt das Dokument diese Art. Eine eigene Art lässt sich mit dem Stift umbenennen und mit **×** löschen; eine eingebaute schaltet **×** nur ab.
+
+**Gleichartige Dokumente** zeigt, woran Fundus beim Ablegen erkennt, welche anderen Dokumente dazugehören. Änderungen dort gelten sofort.
+
+Einige Listen ordnen zu, zum Beispiel **Banken mit anderem Namen**. Dort schreibt man „Alte Bank = Neue Bank“.
 
 ### PDFs mit beschädigtem Text {#fh-place-broken}
 
