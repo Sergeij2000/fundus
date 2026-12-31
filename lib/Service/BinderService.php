@@ -199,14 +199,16 @@ class BinderService {
 	public function pickTree(string $uid, bool $wait = false): array {
 		$tree = $this->tree($uid);
 		$p = $wait ? $this->placed($uid) : ($this->placed($uid, true) ?? ($this->keeps() ? null : $this->placed($uid)));
-		$virt = $p['virt'] ?? [];
+		$firm = $this->nodes($uid);
+		$tree = array_map(fn ($n) => self::stands($firm, $firm[$n['id']]) ? $n + ['auto' => true] : $n, $tree);   // (BinderTwins, rule b)
+		[$virt, $was] = $this->rebased($uid, $p['virt'] ?? []);
 		if ($virt === []) {
 			return $tree;
 		}
 		$hide = $this->privateIds($uid);
 		$kids = [];
 		foreach ($virt as $v) {
-			if ((self::named($v) !== [] || !empty($v['none'])) && array_diff_key($p['sets'][$v['id']] ?? [], $hide) !== []) {
+			if ((self::named($v) !== [] || !empty($v['none'])) && array_diff_key($p['sets'][$was[$v['id']] ?? $v['id']] ?? [], $hide) !== []) {
 				$kids[$v['parent']][] = $v;
 			}
 		}
@@ -217,7 +219,7 @@ class BinderService {
 			foreach ($list as $v) {
 				$more = $below($v['id']);
 				if (empty($v['none']) || $more !== []) {   // "without …" only on the way to a name
-					$out[] = ['id' => $v['id'], 'parent' => $v['parent'], 'name' => $v['name'], 'depth' => $v['depth'], 'path' => implode(' › ', $v['path']), 'rules' => $v['rules'], 'auto' => true];
+					$out[] = ['id' => $v['id'], 'parent' => $v['parent'], 'name' => $v['name'], 'depth' => $v['depth'], 'path' => implode(' › ', $v['path']), 'rules' => $v['rules'], 'auto' => true] + (empty($v['none']) ? [] : ['none' => true]);
 					$out = array_merge($out, $more);
 				}
 			}
@@ -469,6 +471,11 @@ class BinderService {
 		// learned by example (1.3.6.7, FILING BY EXAMPLE in BinderAlike)
 		$out['like'] = Alike::cleanPatterns($r['like'] ?? null);
 		$out['unlike'] = Alike::cleanPatterns($r['unlike'] ?? null);
+		// what a firm tab stands for (FIRM TABS in BinderTwins); left out where there is nothing, so that no filing is counted anew because of it
+		$of = is_array($r['of'] ?? null) ? array_values($r['of']) : [];
+		if (count($of) === 3 && Slots::ok($of[0]) && is_scalar($of[1]) && is_scalar($of[2]) && (string)$of[1] !== '') {
+			$out['of'] = [(string)$of[0], mb_substr((string)$of[1], 0, 200, 'UTF-8'), mb_substr((string)$of[2], 0, 200, 'UTF-8')];
+		}
 		return $out;
 	}
 
@@ -509,7 +516,7 @@ class BinderService {
 	public function set(string $uid, int $id, ?string $name, ?array $rules): void {
 		$had = $this->own($uid, $id)['rules'];
 		if ($rules !== null) {
-			$rules += ['like' => $had['like'], 'unlike' => $had['unlike']];   // who does not speak of the lessons leaves them (proposals, an older app)
+			$rules += ['like' => $had['like'], 'unlike' => $had['unlike'], 'of' => $had['of'] ?? null];   // who does not speak of the lessons leaves them (proposals, an older app)
 		}
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('fundus_binder')->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
@@ -1463,7 +1470,7 @@ class BinderService {
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto18']) ?: '');
+		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto19']) ?: '');
 	}
 
 	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */
@@ -2061,9 +2068,8 @@ class BinderService {
 		}
 		$kind = $o['levels'][$li];
 		$parent = $at['id'];
-		$tabs = $own === [] ? [] : self::ownTabs($own[0], $parent);
-		foreach ($this->groupsOf($uid, $o, $li, $set, $u) as $k => $g) {
-			$c = $g['sort'] === 1 ? null : $tabs[self::twinKey($g['name'])] ?? null;
+		foreach ($own === [] ? $this->groupsOf($uid, $o, $li, $set, $u) : $this->groupsAt($uid, $o, $li, $set, $u, $own[0], $parent) as $k => $g) {
+			$c = $g['own'] ?? null;
 			if ($c !== null) {   // the reader's own tab of that name (BinderTwins, rules 1 and 2)
 				$there = array_intersect_key($g['set'], $own[1][$c] ?? []);
 				if ($there !== [] && ($own[0][$c]['rules']['auto'] ?? []) === []) {
@@ -3269,15 +3275,8 @@ class BinderService {
 			$this->own($uid, $binder);
 		}
 		// a tab that made itself, by its way: that one – no second one of the same name beside it (1.3.6.15)
-		$want = array_values(array_filter(array_map($low, preg_split('/\s*(?:›|>|\/)\s*/u', $tabPath) ?: []), fn ($x) => $x !== ''));
-		$real = $this->nodes($uid);
-		if ($want !== [] && !array_filter($real, fn ($n) => array_map($low, $n['path']) === array_merge([$low($real[$binder]['name'])], $want))) {
-			foreach ($this->pickTree($uid, true) as $n) {
-				if ($n['id'] < 0 && array_map($low, explode(' › ', $n['path'])) === array_merge([$low($real[$binder]['name'])], $want)) {
-					return $n['id'];
-				}
-			}
-		}
+		// a new one below it hangs on it, too (1.3.6.46, FIRM TABS in BinderTwins)
+		$auto = null;
 		$at = $binder;
 		foreach (array_filter(array_map('trim', preg_split('/\s*(?:›|>|\/)\s*/u', $tabPath) ?: []), fn ($x) => $x !== '') as $part) {   // commits: a new tab, one or two
 			$found = 0;
@@ -3287,7 +3286,16 @@ class BinderService {
 					break;
 				}
 			}
-			$at = $found !== 0 ? $found : $this->add($uid, $at, $part);
+			if ($found === 0) {
+				$auto ??= array_filter($this->pickTree($uid, true), fn ($n) => $n['id'] < 0);
+				foreach ($auto as $n) {
+					if ($n['parent'] === $at && $low($n['name']) === $low($part)) {
+						$found = $n['id'];
+						break;
+					}
+				}
+			}
+			$at = $found !== 0 ? $found : $this->addTab($uid, $at, $part)['id'];
 		}
 		return $at;
 	}
@@ -3359,13 +3367,14 @@ class BinderService {
 		for ($n = $nodes[$node] ?? null, $g = 0; $n !== null && $g <= self::MAX_DEPTH; $n = $nodes[$n['parent']] ?? null, $g++) {
 			$way[$n['id']] = true;
 		}
+		$way += array_fill_keys($this->firmBelow($nodes, $node), true);   // its firm tabs are the binder itself (BinderTwins, rule b)
 		if ($move && $ids !== []) {
 			$u = $this->universe($uid, $ids, $paths);
 			$sets = $this->evaluate($nodes, $u, [], null, $uid);   // by the rules alone
 			$twin = $this->twinOf;
 			foreach ($this->placesOf($uid, $ids, $paths) as $f => $list) {
 				foreach ($list as $pl) {
-					if (isset($way[$pl['id']]) || in_array($node, $this->subtree($nodes, $pl['id']), true) || (isset($twin[$pl['id']][$f]) && $nodes[$pl['id']]['parent'] === $node)) {   // (BinderTwins, rule 4)
+					if (isset($way[$pl['id']]) || $this->homeOf($uid, $pl['id']) === $node || in_array($node, $this->subtree($nodes, $pl['id']), true) || (isset($twin[$pl['id']][$f]) && $nodes[$pl['id']]['parent'] === $node)) {   // (BinderTwins, rule 4)
 						continue;
 					}
 					// out of the place and the binders above it that are not on the way to the new one
@@ -3408,8 +3417,8 @@ class BinderService {
 		// an automatic tab (1.2.7.46) is filled by Fundus: by hand it stands for the binder it belongs to
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
-		$from = $this->realOf($uid, $from);
-		$binder = $on ? $this->byTab($uid, [$id], $binder) : $this->realOf($uid, $binder);
+		$from = $this->homeOf($uid, $from);
+		$binder = $on ? $this->byTab($uid, [$id], $binder) : $this->homeOf($uid, $binder);
 		$this->own($uid, $binder);
 		if ($from !== 0 && $from !== $binder) {
 			$this->own($uid, $from);

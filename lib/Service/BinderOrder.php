@@ -470,12 +470,16 @@ trait BinderOrder {
 	 * own key – an account or a sender has no word of its own to keep. Those that lie there already are left alone. @return array the store, changed
 	 */
 	private function withTab(string $uid, array $ids, int $tab, array $s): array {
-		if ($tab >= 0) {
+		$nodes = $this->nodes($uid);
+		if ($tab >= 0 && (!isset($nodes[$tab]) || !self::stands($nodes, $nodes[$tab]))) {
 			return $s;
 		}
 		$p = $this->placed($uid);
 		$ids = array_values(array_filter($ids, fn ($f) => !isset($p['sets'][$tab][$f])));
-		for ($v = $p['virt'][$tab] ?? null, $g = 0; $v !== null && $g < 9; $v = $p['virt'][$v['parent']] ?? null, $g++) {
+		// a firm tab says the same as one that made itself (FIRM TABS in BinderTwins)
+		$as = fn (int $id): ?array => $p['virt'][$id] ?? (isset($nodes[$id]) && self::stands($nodes, $nodes[$id])
+			? ['auto' => $nodes[$id]['rules']['of'][0], 'key' => $nodes[$id]['rules']['of'][1], 'name' => $nodes[$id]['rules']['of'][2], 'parent' => $nodes[$id]['parent']] : null);
+		for ($v = $as($tab), $g = 0; $v !== null && $g < 9; $v = $as((int)$v['parent']), $g++) {
 			if (!in_array($v['auto'], Slots::PLAIN, true) && empty($v['none'])) {
 				foreach ($ids as $f) {
 					$s['docs'][$v['auto']][$f] = [(string)$v['key'], $v['name']];
@@ -490,7 +494,11 @@ trait BinderOrder {
 
 	/** withTab(), kept. @return int the binder or tab of the reader's own that the tab hangs on */
 	private function byTab(string $uid, array $ids, int $tab): int {
-		$node = $this->realOf($uid, $tab);
+		$node = $this->homeOf($uid, $tab);
+		$firm = $this->firmBelow($this->nodes($uid), $node);
+		if ($firm !== [] && $ids !== []) {
+			$this->clearMarks($uid, $firm, $ids, -1);   // taken out of one of them once: filed anew, the order decides again
+		}
 		$was = $this->slotStore($uid);
 		$s = $this->withTab($uid, $ids, $tab, $was);
 		if ($s !== $was) {
@@ -811,7 +819,7 @@ trait BinderOrder {
 		}
 		$nodes = $this->nodes($uid);
 		$at = array_filter(array_column($this->placesOf($uid, [$id])[$id] ?? [], 'id'), fn ($n) => isset($nodes[$n]));
-		$node = $at === [] ? 0 : (int)reset($at);
+		$node = $at === [] ? 0 : $this->homeOf($uid, (int)reset($at));
 		if ($node === 0 || $ids === []) {
 			throw new \InvalidArgumentException($this->l->t('This filing binder no longer exists.'));
 		}
@@ -848,7 +856,7 @@ trait BinderOrder {
 	/** The order at a place, with what it says for this paper, and the names to choose from – for the chips of the panel. */
 	public function orderFor(string $uid, int $id, int $node): array {
 		$tab = $node;
-		$node = $this->realOf($uid, $node);
+		$node = $this->homeOf($uid, $node);
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
 		$was = $this->slotStore($uid);
@@ -882,7 +890,7 @@ trait BinderOrder {
 	 */
 	public function sorted(string $uid, int $node, array $in, int $id = 0): array {
 		$tab = $node;
-		$node = $this->realOf($uid, $node);
+		$node = $this->homeOf($uid, $node);
 		$n = $this->own($uid, $node);
 		if ($id > 0) {
 			$this->notPrivate($uid, $this->seen($uid, $id), $id);
@@ -959,7 +967,7 @@ trait BinderOrder {
 			$this->undoAlike($uid, $token, false);
 		}
 		$tab = $node;
-		$node = $this->realOf($uid, $node);
+		$node = $this->homeOf($uid, $node);
 		$n = $this->own($uid, $node);
 		if ($id > 0) {
 			$this->notPrivate($uid, $this->seen($uid, $id), $id);

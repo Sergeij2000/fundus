@@ -19,6 +19,8 @@
  *     itself. Below the path: how the binder would be sorted. For a paper that lies there already only the order is changed, nothing is filed.
  *  1b. The first folder at the top is "Inbox – without a place" (Jo): a paper filed wrongly is put back there like into any other – gone into, "File here",
  *     "Undo", the next document. It alone goes, its fellows stay. (Not a button that acts at once: tried, turned down.) Not where stacks are laid out.
+ *  1c. A new tab can be made wherever he stands (1.3.6.46, Jo), also below a tab that made itself from a name: that one becomes firm (FIRM TABS in
+ *     BinderTwins). Not below "without …" – that is no name.
  *  2. Then he sees which papers went along and says of a paper that it does not belong – or that another one does. "Undo" takes all of it back.
  *  3. The document stays in view: the panel lies over the list, not over the paper (wide screens), and is a low sheet on the phone. No veil.
  *  4. The marker is one pen of one colour: what is marked must be on a paper for it to go there. A tap or a stroke marks, a tap takes away.
@@ -135,7 +137,7 @@
 			}
 			kids(s.at).forEach((n) => list.appendChild(row(s.at ? TAB : FOLDER, n.name, '', () => go(n.id), n.id)));
 			const depth = way.length;
-			if (depth < 5 && s.at >= 0) {
+			if (depth < 5 && !(way.length && way[depth - 1].none)) {   // rule 1c
 				list.appendChild(s.adding ? addForm(depth) : row(PLUS, depth ? tr('New tab …') : tr('New filing binder …'), '', () => {
 					s.adding = true;
 					draw();
@@ -154,7 +156,7 @@
 			inp.setAttribute('aria-label', inp.placeholder);
 			f.appendChild(inp);
 			// "Built like …": those that have tabs of their own – beside it first, the most likely model
-			const model = s.nodes.filter((n) => kids(n.id).length && !wayOf(s.at).includes(n)).sort((a, b) => (b.parent === s.at) - (a.parent === s.at));
+			const model = s.nodes.filter((n) => n.id > 0 && kids(n.id).some((x) => x.id > 0) && !wayOf(s.at).includes(n)).sort((a, b) => (b.parent === s.at) - (a.parent === s.at));
 			const sel = el('select', 'fx-pd-select');
 			if (model.length) {
 				const first = el('option', '', tr('Without tabs'));
@@ -192,7 +194,7 @@
 				yes.disabled = true;
 				try {
 					const r = await o.request('POST', '/api/binders', { op: 'add', parent: s.at, name, quick: true });   // saved, not counted (js/ask 07-nowait.js, rule 2)
-					s.made.push(r.id);
+					s.made.push(...(r.made || [r.id]));
 					if (sel.value) {
 						const m = await o.request('POST', '/api/binders/alike', { op: 'same', node: r.id, other: Number(sel.value) });
 						s.made.push(...m.made);
@@ -212,7 +214,7 @@
 			s.recent = (r.recent || []).filter((id) => id > 0);
 			draw();
 		}
-		return { box, load, go, nodeOf, get at() { return s.at; }, get inbox() { return s.inbox; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), own: () => wayOf(s.at).filter((n) => n.id > 0).pop().name, up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
+		return { box, load, go, nodeOf, get at() { return s.at; }, get inbox() { return s.inbox; }, path: () => wayOf(s.at).map((n) => n.name).join(' › '), own: () => wayOf(s.at).filter((n) => n.id > 0 && !n.auto).pop().name, up: () => (byId(s.at) || { parent: 0 }).parent, get made() { return s.made; }, clearMade() { s.made = []; } };
 	}
 
 	/** A paper in a list: its name, a tap shows how it begins; the button at the right judges it. */

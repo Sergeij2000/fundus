@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.46 — 2026-12-31
+**New**
+- **A new tab below a tab that made itself.** In "File away" and in the settings ("+ Tab"), for example "Estate" right below the name of a recipient. In the properties, type the way: "Sample, Erika › Estate". The tab above becomes a fixed one for it; it goes on collecting its papers and is sorted inside as before, also when its name becomes an alias later.
+
+**Fixed**
+- **One place for a paper filed by hand.** Put into a tab of your own in a binder that is sorted by itself, a paper also lay in the tabs by bank, account or year beside it. Now it lies only where you put it. The same goes for those that went along with it.
+
 ## 1.3.6.45 — 2026-12-30
 **Fixed**
 - **Papers with a clear address lay under "without recipient".** PDFs read before 1.3.6.36 are read once more for where the names stand on the sheet. That began with the oldest, so the papers of this year came last, and nothing showed it. Now **the newest come first**, and the progress line says "Reading recipients on PDFs". A PDF that could not be read at that moment is tried again instead of being taken as done.

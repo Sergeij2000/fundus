@@ -591,6 +591,14 @@
 					}
 					if (later && r.id) {
 						numbered(w.id, r.id);
+						// below a tab that made itself: that one and those above it are own tabs now (FIRM TABS in BinderTwins), known from the lowest up
+						const firm = (r.made || []).slice(0, -1);
+						for (let n = byIdOf(w.parent); n && n.auto && firm.length;) {
+							const up = n.parent;
+							delete n.auto;
+							numbered(n.id, firm.pop());
+							n = byIdOf(up);
+						}
 					}
 					if (!r.nodes) {
 						uncounted = true;   // saved, nothing more was said
@@ -1198,7 +1206,7 @@
 			if (!ruled && !n.star && !nKids && !n.auto) {
 				acts.appendChild(el('span', 'fundus-bd-norules', t('only by hand')));
 			}
-			if (n.depth < info.max && !n.auto) {
+			if (n.depth < info.max && (!n.auto || (o.quick && !n.none))) {   // below a tab that made itself, too (1.3.6.46, FIRM TABS in BinderTwins)
 				const add = el('button', 'fundus-bd-addtab', t('+ Tab'));
 				add.type = 'button';
 				add.title = t('A new tab in “{name}”', { name: n.name });

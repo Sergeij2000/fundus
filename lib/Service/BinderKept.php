@@ -96,6 +96,10 @@ trait BinderKept {
 				return null;
 			}
 			$h['virt'] = array_filter($h['virt'], fn ($v) => $this->rootOf($v, $h['virt'], $nodes));
+			[$h['virt'], $h['src']] = $this->rebased($uid, $h['virt']);
+			foreach ($h['src'] as $new => $was) {   // the pieces are read where they were written
+				$h['ids'][$new] = $h['ids'][$was] ?? '';
+			}
 			$h['ids'] = array_intersect_key($h['ids'], $nodes + $h['virt'] + [self::IN => 1]);
 			$h['old'] = true;
 			$h['sure'] = $few !== null;   // no rule changed
@@ -155,7 +159,7 @@ trait BinderKept {
 	private function setOf(string $uid, int $id, bool $loose = false): array {
 		$h = $this->head($uid);
 		if ($h !== null) {
-			$p = $this->piece($uid, $id, $h['ids'][$id] ?? '');
+			$p = $this->piece($uid, $h['src'][$id] ?? $id, $h['ids'][$id] ?? '');
 			if ($p !== null) {
 				$set = self::numbersOf($loose && $p['l'] !== null ? $p['l'] : $p['f']);
 				if (isset($h['over'])) {
@@ -202,7 +206,7 @@ trait BinderKept {
 	private function unpacked(string $uid, array $h): ?array {
 		$sets = [];
 		foreach ($h['ids'] as $id => $at) {
-			$p = $this->piece($uid, (int)$id, $at);
+			$p = $this->piece($uid, $h['src'][$id] ?? (int)$id, $at);
 			if ($p === null) {
 				return null;
 			}
@@ -265,7 +269,7 @@ trait BinderKept {
 		$h = $this->head($uid);
 		$cache = null;
 		$ck = 'num-' . md5($uid) . ($hide === [] ? '-o' : '-l');
-		$mark = $h === null ? '' : $h['mark'] . '.' . count($h['ids']) . ($hide === [] ? '' : md5(implode(',', array_keys($hide))));
+		$mark = $h === null ? '' : $h['mark'] . '.' . count($h['ids']) . (empty($h['src']) ? '' : md5(json_encode($h['src']) ?: '')) . ($hide === [] ? '' : md5(implode(',', array_keys($hide))));
 		if ($h !== null) {
 			try {
 				$cache = FilingCache::open();

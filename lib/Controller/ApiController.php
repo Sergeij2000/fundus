@@ -789,7 +789,7 @@ class ApiController extends Controller {
 			$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);
 			$extra = [];
 			if ($op === 'add') {
-				$extra['id'] = $b->add($uid, $parent, is_string($name) ? $name : '');
+				$extra += $b->addTab($uid, $parent, is_string($name) ? $name : '');   // also below a tab that made itself (FIRM TABS in BinderTwins)
 			} elseif ($op === 'set') {
 				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null);
 			} elseif ($op === 'del') {

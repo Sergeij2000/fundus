@@ -536,7 +536,7 @@ Tippe auf einen Ablageordner, um hineinzugehen. Das Suchfeld sucht jetzt nur noc
 Du legst **ein** Dokument an seinen Platz, Fundus sucht die ähnlichen und nimmt sie mit. Künftige kommen von selbst dorthin.
 
 1. In der Liste die Karte auswählen (lange drücken, am Computer das Kästchen anklicken) und unten auf **Ablegen** tippen. Du kannst auch mehrere auswählen. Am Computer geht es außerdem mit der rechten Maustaste im geöffneten Dokument.
-2. Zum passenden Ablageordner und Register gehen. Fehlt es noch, legst du es dort mit **Neues Register …** an. **Aufbau wie …** gibt ihm die gleichen Unterregister wie einem anderen.
+2. Zum passenden Ablageordner und Register gehen. Fehlt es noch, legst du es dort mit **Neues Register …** an. **Aufbau wie …** gibt ihm die gleichen Unterregister wie einem anderen. Das geht auch unter einem Register, das von selbst entstanden ist, zum Beispiel „Nachlass“ unter dem Namen eines Empfängers. Was du dort ablegst, liegt nur dort und wird nicht zusätzlich nach Bank oder Jahr einsortiert.
 3. Auf **Hier ablegen** tippen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-place-done-dark.webp"><img src="../img/help/de-place-done-light.webp" alt="Abgelegt, die ähnlichen sind mitgegangen" width="80%"></picture>

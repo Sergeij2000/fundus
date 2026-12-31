@@ -138,9 +138,12 @@ trait BinderAlike {
 
 	/** Rule 2, for evaluate(): the lessons of all nodes on what their rules hold. */
 	private function lessons(array $nodes, array $u, array $auto): array {
+		$this->taught = [];
 		foreach ($nodes as $id => $n) {
 			foreach ($n['rules']['like'] ?? [] as $p) {
-				$auto[$id] = ($auto[$id] ?? []) + $this->alikeSet($p, $u);
+				$set = $this->alikeSet($p, $u);
+				$auto[$id] = ($auto[$id] ?? []) + $set;
+				$this->taught[$id] = ($this->taught[$id] ?? []) + $set;
 			}
 			$own = $this->ownYears($nodes, $id);
 			foreach ($own === [] ? [] : $this->saidYears($n, $u) as $f => $y) {
@@ -348,7 +351,8 @@ trait BinderAlike {
 
 	private function fileAlikeInOne(string $uid, int $id, int $node, array $opt): array {
 		$tab = $node;
-		$node = $this->realOf($uid, $node);
+		$node = $this->homeOf($uid, $node);
+		$by = $tab !== $node;
 		$path = $this->seen($uid, $id);
 		$this->notPrivate($uid, $path, $id);
 		$this->own($uid, $node);
@@ -364,11 +368,11 @@ trait BinderAlike {
 			}
 			$node = $nodes[$node]['parent'];
 		}
-		$way = $this->wayUp($nodes, $node);
+		$way = $this->wayUp($nodes, $node) + array_fill_keys($this->firmBelow($nodes, $node), true);   // (BinderTwins, rule b)
 		$u = $this->universe($uid, [$id], [$id => $path]);
 		$d = $u[$id] ?? null;
 		$was = array_column($this->placesOf($uid, [$id], [$id => $path])[$id] ?? [], 'id');
-		$was = array_values(array_unique(array_filter(array_map(fn ($x) => $this->realOf($uid, $x), $was), fn ($x) => $x > 0)));
+		$was = array_values(array_unique(array_filter(array_map(fn ($x) => $this->homeOf($uid, $x), $was), fn ($x) => $x > 0)));
 		$from = array_values(array_filter($was, fn ($x) => !isset($way[$x]) && !in_array($node, $this->subtree($nodes, $x), true)));
 		$undo = ['token' => bin2hex(random_bytes(8)), 'rules' => [], 'marks' => [], 'files' => [], 'made' => array_values(array_map('intval', $opt['made'] ?? []))];
 		$out = array_flip(array_map('intval', $opt['out'] ?? []));
@@ -438,7 +442,7 @@ trait BinderAlike {
 			$undo['marks'][$f] = $ms;
 		}
 		$rules = [];
-		if ($tab < 0) {   // into a tab that made itself: the paper gets its names
+		if ($by) {   // into a tab that made itself, or a firm one: the paper gets its names
 			$undo['slots'] = $this->slotStore($uid);
 			$this->byTab($uid, array_merge([$id], $in), $tab);
 		}
@@ -491,7 +495,7 @@ trait BinderAlike {
 		$own = $this->ownYears($now, $node);
 		foreach ($this->placesOf($uid, array_merge([$id], $in)) as $f => $list) {
 			foreach ($list as $pl) {
-				$at = $this->realOf($uid, $pl['id']);
+				$at = $this->homeOf($uid, $pl['id']);
 				if ($at !== $node && isset($now[$at]) && !in_array($at, $own, true) && !(isset($this->twinOf[$at][$f]) && $now[$at]['parent'] === $node)) {   // (BinderTwins, rule 4)
 					$this->clearMarks($uid, [$at], [$f]);
 					$this->mark($uid, $f, $at, -1);
@@ -502,7 +506,7 @@ trait BinderAlike {
 		$this->keepUndo($uid, $undo);
 		$hits = array_diff_key($hits, $out);
 		$years = Alike::yearMark($marks) !== null && !$vague && $other === null ? $this->yearsOf($marks, array_merge([$id], array_keys($hits))) : null;
-		$res = ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'tab' => $tab < 0 ? $tab : null, 'path' => implode(' › ', $nodes[$node]['path']), 'marks' => $this->said($marks), 'vague' => $vague,
+		$res = ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'tab' => $by ? $tab : null, 'path' => implode(' › ', $nodes[$node]['path']), 'marks' => $this->said($marks), 'vague' => $vague,
 			'n' => count($hits), 'docs' => $this->rowsFor(array_slice(array_keys($hits), 0, 300), $years ?? []), 'years' => $years === null ? null : self::perYear($years), 'year' => ($years[$id] ?? 0) ?: null, 'else' => count(array_diff_key($stay, $out)),
 			'near' => $other === null && !$vague ? $this->near($uid, $id, $node, $marks, $pattern['clip'], $nodes, $way, $from, $hits + $stay + $out + array_flip($in)) : []];
 		if ($other !== null) {
@@ -540,9 +544,9 @@ trait BinderAlike {
 				$at = array_values(array_filter(array_column($places[$f] ?? [], 'id'), fn ($x) => !isset($way[$x])));
 				if (($hand[$f][$node] ?? 0) === -1) {
 					$stay[$f] = $all[$f];   // taken out of here once by hand
-				} elseif ($at === [] || array_filter($at, fn ($x) => isset($near[$this->realOf($uid, $x)]))) {
+				} elseif ($at === [] || array_filter($at, fn ($x) => isset($near[$this->homeOf($uid, $x)]))) {
 					$go[$f] = $all[$f];
-				} elseif (array_filter($at, fn ($x) => isset($here[$this->realOf($uid, $x)]))) {
+				} elseif (array_filter($at, fn ($x) => isset($here[$this->homeOf($uid, $x)]))) {
 					continue;   // in a tab below: fine as it is
 				} else {
 					$stay[$f] = $all[$f];
@@ -716,7 +720,7 @@ trait BinderAlike {
 		$at = [];
 		foreach (array_chunk(array_keys($all), 1000) as $some) {
 			foreach ($this->placesOf($uid, $some) as $f => $list) {
-				if (in_array($other['node'], array_map(fn ($x) => $this->realOf($uid, $x), array_column($list, 'id')), true)) {
+				if (in_array($other['node'], array_map(fn ($x) => $this->homeOf($uid, $x), array_column($list, 'id')), true)) {
 					$at[] = $f;
 				}
 			}

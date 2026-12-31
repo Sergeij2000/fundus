@@ -633,7 +633,7 @@ final class BinderTemplate {
 			$n = self::photoLevels($n);
 			$star = in_array($n['star'] ?? '', self::STARS, true) ? (string)$n['star'] : '';
 			$raw = is_array($n['rules'] ?? null) ? $n['rules'] : [];
-			unset($raw['like'], $raw['unlike']);   // lessons hold what stands on somebody's papers: never in a template (1.3.6.7)
+			unset($raw['like'], $raw['unlike'], $raw['of']);   // lessons hold what stands on somebody's papers: never in a template (1.3.6.7)
 			$r = BinderService::cleanRules($raw);
 			$r = BinderService::withoutPersons($r);
 			$r['auto'] = BinderService::templateLevels($r['auto']);   // no placeholders of one's own (1.3.6.14)

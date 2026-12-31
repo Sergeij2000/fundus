@@ -16,14 +16,195 @@ namespace OCA\Fundus\Service;
  *     lies in the binder itself then, not in a tab of the same name.
  *  4. Filed into the binder itself the paper follows the order as always: that is no second place to be cleared away (twinOf).
  *  5. Compared as names are everywhere: Slots::nameKey().
+ *  6. ONE PLACE (1.3.6.46): what was put into a tab of the reader's own – by hand, or as the fellow of such a paper – gets no tab beside it. Until then a
+ *     paper put into "Estate" lay in "Sample Bank › Account › 2021" next to it as well, in every binder with an order.
+ *
+ * FIRM TABS (1.3.6.46, Jo: "I must be able to make a new tab right below one that made itself"). A tab that made itself is no row in the table, nothing can
+ * hang on it. When one is made below it, the tabs on the way become own ones and remember what they stand for: rules['of'] = [level, key, name].
+ *  a. Such a tab is found by its key as well as by its name: renamed, or its name become an alias, it is still the same (twinIn()).
+ *  b. For everything that files or sorts it goes on as one that made itself: homeOf() leads to the binder whose order it is of. Filed into it, a paper gets
+ *     its names (withTab()), and the panel shows and changes the order of that binder.
+ *  c. It stands for its name only as long as that order has its level (stands()). Then it is an own tab like others.
  * Asked for by evaluate() (who holds it) and autoTabs() (which tabs are made), both through orderOf() and groupsOf() – never worked out a second way.
- * Test: tests/server/binder_twins.php
+ * Tests: tests/server/binder_twins.php, tests/server/binder_firm.php
  */
 trait BinderTwins {
 	/** @var array<int,array<int,true>> own tab => papers it holds by rule 1 alone, as the last evaluate() found */
 	private array $twinOf = [];
 	/** @var array<string,array<string,array<int,mixed>>> values just read, for autoTabs() right after */
 	private array $twinVals = [];
+
+	/** @var array<int,array<int,array<int,true>>> node => own tab below it => papers put into that tab or deeper (rule 6), as the last evaluate() found */
+	private array $held = [];
+	/** @var array<int,array<int,true>> node => what its lessons hold, as lessons() found */
+	private array $taught = [];
+
+	/** Rule 6: what was put into the own tabs, for the nodes above them. */
+	private function holdBelow(array $nodes, array $hand, array $auto): void {
+		$put = $this->taught;
+		foreach ($hand as $f => $marks) {
+			foreach ($marks as $id => $mode) {
+				if ($mode > 0) {
+					$put[$id][$f] = true;
+				}
+			}
+		}
+		$this->held = [];
+		foreach ($put as $id => $set) {
+			$set = array_intersect_key($set, $auto[$id] ?? []);
+			for ($n = $nodes[$id] ?? null, $g = 0; $set !== [] && $n !== null && $n['parent'] !== 0 && $g <= self::MAX_DEPTH; $n = $nodes[$n['parent']] ?? null, $g++) {
+				$this->held[$n['parent']][$n['id']] = ($this->held[$n['parent']][$n['id']] ?? []) + $set;
+			}
+		}
+	}
+
+	/**
+	 * One level of the order below an own node: groupsOf(), each with the own tab it leads to (rules 1 and a), without what lies in another own tab (rule 6).
+	 * @return array<string,array{name:string,sort:int,set:array<int,true>,own:?int}>
+	 */
+	private function groupsAt(string $uid, array $o, int $li, array $set, array $u, array $nodes, int $id): array {
+		$groups = $this->groupsOf($uid, $o, $li, $set, $u);
+		$tabs = self::ownTabs($nodes, $id);
+		$held = array_intersect_key($this->held[$id] ?? [], $nodes);
+		foreach ($groups as $k => $g) {
+			$c = $tabs === [] || $g['sort'] === 1 ? null : $this->twinIn($uid, $nodes, $tabs, $id, $o['levels'][$li], (string)$k, $g['name']);
+			foreach ($held as $tab => $in) {
+				if ($tab !== $c) {
+					$g['set'] = array_diff_key($g['set'], array_diff_key($in, $held[$c ?? 0] ?? []));
+				}
+			}
+			if ($g['set'] === []) {
+				unset($groups[$k]);
+			} else {
+				$groups[$k] = $g + ['own' => $c];
+			}
+		}
+		return $groups;
+	}
+
+	/** Rules 1 and a: the own tab for a value of a level. $tabs: ownTabs() */
+	private function twinIn(string $uid, array $nodes, array $tabs, int $id, string $kind, string $key, string $name): ?int {
+		if (isset($tabs[self::twinKey($name)])) {
+			return $tabs[self::twinKey($name)];
+		}
+		foreach ($nodes as $c => $n) {
+			$of = $n['parent'] === $id ? $n['rules']['of'] ?? null : null;
+			if ($of === null || $of[0] !== $kind) {
+				continue;
+			}
+			if ($of[1] === $key) {
+				return $c;
+			}
+			// its name was entered since, or became an alias
+			$s = $this->slotStore($uid);
+			$as = in_array($kind, Slots::PLAIN, true) ? null : $this->enteredAs($s, $kind, $of[2]);
+			if ($as !== null && in_array($key, [Slots::nameKey($as), self::renamed($s['names'][$kind] ?? [], [Slots::nameKey($as), $as])[0]], true)) {
+				return $c;
+			}
+		}
+		return null;
+	}
+
+	/** Rule c: does this own tab stand for a value of the order above it? */
+	private static function stands(array $nodes, array $n): bool {
+		$of = $n['rules']['of'] ?? null;
+		if ($of === null || ($n['rules']['auto'] ?? []) !== []) {
+			return false;
+		}
+		for ($m = $nodes[$n['parent']] ?? null, $g = 0; $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+			if (($m['rules']['auto'] ?? []) !== []) {
+				return in_array($of[0], $m['rules']['auto'], true);
+			}
+			if (!isset($m['rules']['of'])) {
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** Rule b: the binder or tab whose order a place belongs to; an own one that stands for nothing: itself. */
+	private function homeOf(string $uid, int $id): int {
+		$id = $this->realOf($uid, $id);
+		$nodes = $this->nodes($uid);
+		for ($g = 0; isset($nodes[$id]) && $g <= self::MAX_DEPTH && self::stands($nodes, $nodes[$id]); $g++) {
+			$id = $nodes[$id]['parent'];
+		}
+		return $id;
+	}
+
+	/** The firm tabs of a binder's order. @return list<int> */
+	private function firmBelow(array $nodes, int $home): array {
+		return array_values(array_filter($this->subtree($nodes, $home), fn ($x) => $x !== $home && self::stands($nodes, $nodes[$x])));
+	}
+
+	/**
+	 * A new binder or tab, also below a tab that made itself: that one, and those above it that made themselves, become firm.
+	 * @return array{id:int,made:list<int>} made: all that came into being, from the top (they go when the step is taken back)
+	 */
+	public function addTab(string $uid, int $parent, string $name): array {
+		return OneCommit::run($this->db, function () use ($uid, $parent, $name): array {
+			$made = [];
+			if ($parent < 0) {
+				[$parent, $made] = $this->firm($uid, $parent);
+			}
+			$id = $this->add($uid, $parent, $name);
+			return ['id' => $id, 'made' => array_merge($made, [$id])];
+		});
+	}
+
+	/** @return array{0:int,1:list<int>} the own tab in its place, and what was made for it */
+	private function firm(string $uid, int $tab): array {
+		$virt = $this->placed($uid, true)['virt'] ?? $this->last($uid)['virt'] ?? [];
+		$way = [];
+		for ($id = $tab, $g = 0; $id < 0 && isset($virt[$id]) && $g <= self::ORDER_DEPTH; $g++) {
+			array_unshift($way, $virt[$id]);
+			$id = $virt[$id]['parent'];
+		}
+		if ($id <= 0 || $way === [] || array_filter($way, fn ($v) => !empty($v['none'])) !== []) {
+			throw new \InvalidArgumentException($this->l->t('That filing binder is not there any more.'));
+		}
+		if ($this->own($uid, $id)['depth'] + count($way) >= self::MAX_DEPTH) {   // before anything is made
+			throw new \InvalidArgumentException($this->l->t('At most %s levels.', [self::MAX_DEPTH]));
+		}
+		$made = [];
+		foreach ($way as $v) {   // commits: a few tabs, inside the one commit
+			$nodes = $this->nodes($uid);
+			$have = $this->twinIn($uid, $nodes, self::ownTabs($nodes, $id), $id, $v['auto'], (string)$v['key'], $v['name']);   // made firm a moment ago
+			if ($have === null) {
+				$have = $this->add($uid, $id, $v['name']);
+				$this->set($uid, $have, null, ['of' => [$v['auto'], (string)$v['key'], $v['name']]]);
+				$made[] = $have;
+			}
+			$id = $have;
+		}
+		return [$id, $made];
+	}
+
+	/**
+	 * The tabs that made themselves, of a result from before some of them became firm: those go, and what hung on them hangs on the own ones, with the
+	 * numbers it will have after the next count. Without this each stood there twice until then. @return array{0:array<int,array>,1:array<int,int>} the tabs; new number => old number
+	 */
+	private function rebased(string $uid, array $virt): array {
+		$nodes = $this->nodes($uid);
+		if (array_filter($nodes, fn ($n) => isset($n['rules']['of'])) === []) {
+			return [$virt, []];
+		}
+		uasort($virt, fn ($a, $b) => $a['depth'] <=> $b['depth']);
+		$to = [];
+		$out = [];
+		foreach ($virt as $id => $v) {
+			$up = $to[$v['parent']] ?? $v['parent'];
+			$own = $up > 0 && empty($v['none']) ? $this->twinIn($uid, $nodes, self::ownTabs($nodes, $up), $up, $v['auto'], (string)$v['key'], $v['name']) : null;
+			$new = $own ?? ($up === $v['parent'] ? $id : self::autoId($up, $v['auto'], (string)$v['key']));
+			if ($new !== $id) {
+				$to[$id] = $new;
+			}
+			if ($own === null) {
+				$out[$new] = ['id' => $new, 'parent' => $up] + $v;
+			}
+		}
+		return [$out, array_flip($to)];
+	}
 
 	/** The own tabs right below a node, by their names. @return array<string,int> */
 	private static function ownTabs(array $nodes, int $id): array {
@@ -43,6 +224,7 @@ trait BinderTwins {
 	/** Rule 1, for evaluate(): $auto with the papers the order leads to the own tabs. $hand: what was done by hand. */
 	private function twins(string $uid, array $nodes, array $u, array $auto, array $hand): array {
 		$this->twinOf = $this->twinVals = [];
+		$this->holdBelow($nodes, $hand, $auto);
 		$sorted = array_filter($nodes, fn ($n) => ($n['rules']['auto'] ?? []) !== []);
 		uasort($sorted, fn ($a, $b) => $a['depth'] <=> $b['depth']);   // from the top: what a tab takes may go on into a tab of its own
 		foreach ($uid === '' ? [] : $sorted as $id => $n) {
@@ -57,8 +239,8 @@ trait BinderTwins {
 	/** Rules 1 and 3 for the own tabs below $id; then on into them with the next level, as autoSplit() goes (rule 2). */
 	private function twinsBelow(string $uid, array $nodes, array $o, int $id, int $li, array $set, array $u, array $auto, array $hand): array {
 		$own = $li < count($o['levels']) && $set !== [] ? self::ownTabs($nodes, $id) : [];
-		foreach ($own === [] ? [] : $this->groupsOf($uid, $o, $li, $set, $u) as $g) {
-			$c = $g['sort'] === 1 ? null : $own[self::twinKey($g['name'])] ?? null;
+		foreach ($own === [] ? [] : $this->groupsAt($uid, $o, $li, $set, $u, $nodes, $id) as $g) {
+			$c = $g['own'];
 			if ($c === null) {
 				continue;
 			}
