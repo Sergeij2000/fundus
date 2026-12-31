@@ -43,8 +43,21 @@ final class Slots {
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
 	/** Words around a name that are written or left out as it comes: "Praxis Dr. med. Beispiel" and "Dr. Beispiel" are one. */
 	private const ROUND = 'praxis|gemeinschaftspraxis|herr|herrn|frau|mr|mrs|ms|med|dent|vet|univ|prof|dipl|ing';
-	public const DOCTOR = '/(?<!\p{L})(?:dr\.?|praxis|zahnarzt\p{L}*|arzt\p{L}*|\p{L}*ärzt\p{L}*|klinik\p{L}*|\p{L}*klinik\p{L}*|krankenhaus|labor|mvz|hospital|clinic|doctor|dentist)(?!\p{L})/iu';
-	public const BANK = '/bank(?!\p{L}{4})|sparkasse|kreditinstitut|credit union|building society|(?<!\p{L})(?:banc[ao]|banque|banka|caixa|caja|cr[ée]dit (?:agricole|mutuel|lyonnais|suisse))(?!\p{L})/iu';
+
+	/** Is it the name of a doctor, a practice, a hospital? The words: DocWords, 'practice'. */
+	public static function isDoctor(string $s): bool {
+		return preg_match(self::firmOf('doctor'), $s) === 1;
+	}
+
+	/** Is it the name of a bank? The words: DocWords, 'banks'. */
+	public static function isBank(string $s): bool {
+		return preg_match(self::firmOf('bank'), $s) === 1;
+	}
+
+	/** The pattern for a level that wants one kind of company: doctor, bank; '' any other. */
+	public static function firmOf(string $k): string {
+		return ['doctor' => '/(?<!\p{L})(?:' . DocWords::of('practice') . ')(?!\p{L})/iu', 'bank' => '/' . DocWords::of('banks') . '/iu'][$k] ?? '';
+	}
 
 	/** Is this a level? Own ones are "p:" and six signs. */
 	public static function ok(mixed $k): bool {
@@ -80,8 +93,8 @@ final class Slots {
 	/** A company without its legal form and what follows, cut as Fundus cuts senders (DocTypes): "Sample Management GmbH", "Sample GmbH" → "Sample Management", "Sample".
 	 *  @param bool $only only of what has such a form, else '' */
 	public static function firm(string $n, bool $only = true): string {
-		$s = preg_replace('/[ ,]+(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L}).*$/u', '', $n, 1, $has) ?? $n;
-		return $has === 0 || preg_match(self::DOCTOR, $n) ? ($only ? '' : $n) : (DocTypes::shortName($s) ?: $s);
+		$s = preg_replace('/[ ,]+(?:' . DocWords::of('forms') . ')(?!\p{L}).*$/u', '', $n, 1, $has) ?? $n;
+		return $has === 0 || self::isDoctor($n) ? ($only ? '' : $n) : (DocTypes::shortName($s) ?: $s);
 	}
 
 	/** The ways a name of a level may stand on a paper, as core() writes them, the usual one first; persons: Names. @return list<string> */
@@ -208,7 +221,7 @@ final class Slots {
 			'plate' => preg_match('/(?<![\p{L}\d\-])' . self::PLATE . '(?![\p{L}\d\-])/u', $raw, $m) ? $m[0] : '',
 			'account' => self::account($raw),
 			'sender' => trim($sender),
-			'doctor' => preg_match(self::DOCTOR, $sender) ? trim($sender) : '',
+			'doctor' => self::isDoctor($sender) ? trim($sender) : '',
 			'bank' => self::bank($raw, $text, $sender, $slot['banks'] ?? [])[0],
 			'kind' => $type,
 			default => '',
@@ -399,10 +412,10 @@ final class Slots {
 	 */
 	public static function isStatement(string $raw): bool {
 		$top = mb_substr($raw, 0, 4000, 'UTF-8');
-		$word = '(?:' . DocWords::any(DocWords::STATEMENT) . ')';
-		$said = '/^(?:' . DocWords::any(DocWords::STATEMENT_SAID) . ')$/iu';
+		$word = '(?:' . DocWords::of('statement') . ')';
+		$said = '/^(?:' . DocWords::of('statementsaid') . ')$/iu';
 		// "Kontoauszug vom 01.11.2025", "Bank statement 5/2026": the word goes on like a heading, and no sentence leads to it
-		preg_match_all('/(?:(?<![^\s])(\S+)[ \t]+)?(?<!\p{L})' . $word . '[ \t]*[:\-]?[ \t]*(?:(?:' . DocWords::any(DocWords::STATEMENT_OF) . ')(?!\p{Ll})|\d)/iu', $top, $m);
+		preg_match_all('/(?:(?<![^\s])(\S+)[ \t]+)?(?<!\p{L})' . $word . '[ \t]*[:\-]?[ \t]*(?:(?:' . DocWords::of('statementof') . ')(?!\p{Ll})|\d)/iu', $top, $m);
 		foreach ($m[1] as $before) {
 			if (preg_match($said, $before) !== 1 && preg_match('/^\p{Ll}+$/u', $before) !== 1) {
 				return true;
@@ -415,7 +428,7 @@ final class Slots {
 				return true;
 			}
 		}
-		return preg_match('/(?:' . DocWords::any(DocWords::BALANCE) . ')/iu', $top) === 1 && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::BOOKED) . ')(?!\p{L})/iu', $top) === 1;
+		return preg_match('/(?:' . DocWords::of('balance') . ')/iu', $top) === 1 && preg_match('/(?<!\p{L})(?:' . DocWords::of('booked') . ')(?!\p{L})/iu', $top) === 1;
 	}
 
 	private const BOOKING_LONG = 220;   // bytes behind the words of a booking that belong to it
@@ -425,7 +438,7 @@ final class Slots {
 	 * Used for every number looked for (1.3.6.29: "Konto-Nr." of a booking still counted, only IBANs were passed over).
 	 */
 	private static function ownPart(string $raw): string {
-		if (!self::isStatement($raw) || !preg_match_all('/' . DocWords::any(DocWords::BOOKING) . '/iu', $raw, $m, PREG_OFFSET_CAPTURE)) {
+		if (!self::isStatement($raw) || !preg_match_all('/' . DocWords::of('booking') . '/iu', $raw, $m, PREG_OFFSET_CAPTURE)) {
 			return $raw;
 		}
 		$out = '';
@@ -465,7 +478,7 @@ final class Slots {
 		if (($n = Banks::named($text)) !== '') {
 			return [$n, 'text'];
 		}
-		if (preg_match(self::BANK, $from)) {
+		if (self::isBank($from)) {
 			$n = Banks::misread($from);
 			return $n !== '' ? [$n, 'near'] : [$from, 'sender'];
 		}
@@ -627,6 +640,6 @@ final class Slots {
 
 	/** What a name may be, the likeliest first; only what its words speak for. @return list<string> */
 	public static function likely(string $v): array {
-		return array_keys(array_filter(['doctor' => preg_match(self::DOCTOR, $v) === 1, 'bank' => preg_match(self::BANK, $v) === 1]));
+		return array_keys(array_filter(['doctor' => self::isDoctor($v), 'bank' => self::isBank($v)]));
 	}
 }

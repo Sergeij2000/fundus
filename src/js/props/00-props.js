@@ -533,7 +533,8 @@
 			paperBox.to.textContent = ok && p.to ? p.to : tr('open');
 			paperBox.to.classList.toggle('fx-pd-none', !ok || !p.to);
 			say('to', !ok ? (p.state === 'wait' ? tr('This PDF is still being read for it') : tr('This PDF does not tell where its text stands'))
-				: { address: tr('from the address field'), holder: tr('printed as account holder'), patient: tr('the patient named in the letter') }[p.toFrom]
+				: { address: tr('from the address field'), holder: p.word ? tr('stands behind “{word}”', { word: p.word }) : tr('printed as account holder'),
+					patient: tr('the patient named in the letter') + (p.word ? ' – ' + tr('stands behind “{word}”', { word: p.word }) : '') }[p.toFrom]
 					|| tr('no address field found'));
 			paperBox.account.textContent = ok ? p.account + (p.holder ? ' · ' + p.holder : '') : '';
 		}

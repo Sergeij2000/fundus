@@ -1712,7 +1712,7 @@ class IndexStore {
 		$this->classChanged();
 	}
 
-	private function classChanged(): void {
+	public function classChanged(): void {
 		try {
 			$this->config->setAppValue('fundus', 'filing_gen', uniqid('', true));
 		} catch (\Throwable $e) {
@@ -2334,9 +2334,19 @@ class IndexStore {
 		return $done;
 	}
 
+	/** The word printed before the recipient of this entry, as it stands there (PaperRoles::wordOf()); '' when none told him. */
+	public function wordBefore(int $id, string $from): string {
+		if (!in_array($from, ['holder', 'patient'], true)) {
+			return '';
+		}
+		$pages = $this->paper()->pagesOf([$id])[$id] ?? null;
+		$text = $pages !== null ? implode("\n", array_map(fn ($p) => implode("\n", array_column($p, 3)), $pages)) : (string)($this->heads([$id], 4000, false)[$id] ?? '');
+		return PaperRoles::wordOf($from, $text);
+	}
+
 	/** The version of the recognition: the rules and the admin's list of types and areas (1.2.6.38). */
 	public static function classRule(): string {
-		return DocTypes::RULE . '.' . PaperRoles::RULE . '-' . DocRules::fingerprint(DocRules::current());
+		return DocTypes::RULE . '.' . PaperRoles::RULE . '-' . DocRules::fingerprint(DocRules::current()) . DocWords::mark();
 	}
 
 	/** The senders of this user's entries, the most frequent first. Counted anew: for a list to choose from NameList. @param ?int[] $ids only these @return array<string,int> */

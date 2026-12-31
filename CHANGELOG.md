@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.49 — 2026-12-31
+**New**
+- **Document recognition** in the administration settings: the words by which Fundus recognises recipient, sender, account and bank are to be seen there, each list with what it is for. Search for a word, add your own ("*" stands for any letters), switch built-in ones off, or go back to the original. Changes are applied together, then Fundus looks through all documents once in the background. They stay with every update, and words an update brings are marked as new.
+- The properties and "Why does it lie here?" name the word that told the recipient, such as: stands behind "Account holder".
+
+As delivered, documents are recognised as before. The lists for kinds of documents, names of persons, subjects and dates follow.
+
 ## 1.3.6.48 — 2026-12-31
 **Fixed**
 - **A folder entered in the settings vanished when a paper was filed.** With "File away" still open, filing the paper once more set the rules of the tab back to what they had been before, and the folder just entered was gone. Settings and "File away" now each store only what was changed there.

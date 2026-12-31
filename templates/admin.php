@@ -63,6 +63,12 @@ $box = function (string $id, string $name, bool $on, string $label, string $hint
 			</div>
 		</div>
 	</section>
+	<!-- the words documents are recognised by, to be seen and changed (1.3.6.49): drawn by js/admin.js from /api/admin/words -->
+	<section class="fundus-group" id="fundus-g-words">
+		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::reading()); ?><span><?php p($l->t('Document recognition')); ?></span></h3>
+		<p class="settings-hint"><?php p($l->t('By these words Fundus recognises what is printed on a document. You can add words of your own and switch built-in ones off. This holds for all users, and your changes stay with every update. You do not have to do anything here.')); ?></p>
+		<div id="fundus-words" class="fundus-w"></div>
+	</section>
 	<section class="fundus-group" id="fundus-g-ai">
 		<h3 class="fundus-group-h"><?php print_unescaped(\OCA\Fundus\Settings\Icons::ai()); ?><span><?php p($l->t('AI')); ?></span></h3>
 		<!-- the connection to an AI (1.2.7.15): drawn by js/admin.js from /api/admin/ai -->

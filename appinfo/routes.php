@@ -49,6 +49,8 @@ return ['routes' => [
 	['name' => 'api#getOcr', 'url' => '/api/admin/ocr', 'verb' => 'GET'],
 	['name' => 'api#getBinderTemplate', 'url' => '/api/admin/bindertemplate', 'verb' => 'GET'],
 	['name' => 'api#getAi', 'url' => '/api/admin/ai', 'verb' => 'GET'],
+	['name' => 'api#getWords', 'url' => '/api/admin/words', 'verb' => 'GET'],
+	['name' => 'api#setWords', 'url' => '/api/admin/words', 'verb' => 'POST'],
 	['name' => 'api#setAi', 'url' => '/api/admin/ai', 'verb' => 'POST'],
 	['name' => 'api#testAi', 'url' => '/api/admin/ai/test', 'verb' => 'POST'],
 	['name' => 'api#exportTemplate', 'url' => '/api/admin/bindertemplate/export', 'verb' => 'GET'],

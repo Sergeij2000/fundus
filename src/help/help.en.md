@@ -528,6 +528,17 @@ Fundus tells you. In the properties below **Filing**, and in the filing dialog b
 
 Fundus takes the year from the first of these it finds: the date in the file name, the date on the document (such as “Date:” or “updated:”), the date of the file. For photos, the date they were taken comes first.
 
+### What Fundus recognises documents by {#fh-words}
+
+Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””.
+
+The administrator sees and changes these words in the administration settings of Fundus under **Document recognition**:
+
+- **Look for a word** shows whether a word is in a list, and in which.
+- **+ Word …** adds one of your own. A `*` at its beginning or end stands for any letters, so `*clinic*` fits “polyclinics”, too.
+- **×** removes a word of your own and switches a built-in one off. The arrow switches it on again.
+- **Take over** saves all changes together. Fundus then looks through all documents once in the background. With very many documents this takes hours.
+
 ### PDFs with a damaged text {#fh-place-broken}
 
 Some PDFs look right but hold a wrong text inside. This happens with bank statements, for example. Fundus checks every PDF when it reads it and tries to save the text. If that fails, text recognition reads the pages anew, provided the administrator has set it up. The file itself stays as it is.

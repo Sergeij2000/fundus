@@ -100,7 +100,7 @@ class ClassService {
 			$p = PaperRoles::patient($r['near'], \OCP\Server::get(BinderService::class)->persons($uid));
 			$r = ['to' => $p !== '' ? Names::listed($p, true) : Names::listed($r['to'], $r['said']), 'toFrom' => $p !== '' ? 'patient' : $r['toFrom'], 'from' => DocTypes::paperSender($r)] + $r;
 			unset($r['near']);
-			return ['state' => 'ok'] + $r;
+			return ['state' => 'ok', 'word' => $this->store->wordBefore($id, $r['toFrom'])] + $r;
 		} catch (\Throwable $e) {
 			return null;   // the table is not there yet
 		}

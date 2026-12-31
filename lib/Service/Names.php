@@ -40,7 +40,7 @@ final class Names {
 		$given = '(?:' . self::WORD . '|\p{Lu}\.?|und|&)';
 		$family = $known ? '[\p{L}\'’\- ]+?' : self::PART . self::WORD;
 		if (!preg_match('/^(' . $family . ') ?, ?(' . self::title() . '*)(' . $given . '(?: ' . $given . '){0,4})((?: ' . self::SMALL . ')*)((?: (?:' . DocWords::any(DocWords::TITLES) . ')\.?)*)$/u', $n, $m)
-			|| preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n) || (!$known && self::noPerson($n))) {
+			|| preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n) || (!$known && self::noPerson($n))) {
 			return $n;
 		}
 		return implode(' ', array_filter(array_map('trim', [$m[5], $m[2], $m[3], $m[4], $m[1]]), fn ($x) => $x !== ''));
@@ -108,7 +108,7 @@ final class Names {
 			return preg_match('/^([^,]*\*) ([^ ,*]+)$/u', trim($n), $m) ? $m[2] . ', ' . $m[1] : trim($n);   // "Erika* Sample"
 		}
 		$t = self::natural($n, $known);
-		if ($known && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n)) {
+		if ($known && preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n)) {
 			return $n;   // a company entered among the recipients
 		}
 		if (!$known && ($t = self::person($n)) === '') {
@@ -190,11 +190,11 @@ final class Names {
 		$l = self::filled(preg_split('/\R/u', mb_substr($text, 0, 2500, 'UTF-8')) ?: []);
 		$all = self::inAddress($l);
 		$one = $all[0] ?? null;
-		if ($one === null || !$one['town'] || $one['said'] || $one['at'] > 2 || preg_match(Slots::DOCTOR, $one['n'])) {
+		if ($one === null || !$one['town'] || $one['said'] || $one['at'] > 2 || Slots::isDoctor($one['n'])) {
 			return '';
 		}
 		$key = self::forms($one['n'])[0];
-		if (preg_match_all('/^[ \t]*(?:' . DocWords::any(DocWords::CLOSING) . ')[^\n]{0,30}\R/imu', $text, $m, PREG_OFFSET_CAPTURE)) {
+		if (preg_match_all('/^[ \t]*(?:' . DocWords::of('closing') . ')[^\n]{0,30}\R/imu', $text, $m, PREG_OFFSET_CAPTURE)) {
 			[$w, $p] = end($m[0]);
 			$below = implode(' ', array_slice(self::filled(preg_split('/\R/u', mb_strcut($text, $p + strlen($w), 400, 'UTF-8')) ?: []), 0, 5));
 			if (str_contains(' ' . Slots::core($below) . ' ', ' ' . $key . ' ')) {
@@ -216,7 +216,7 @@ final class Names {
 
 	/** Does this name, just tapped, stand like a recipient: in an address, or alone behind a form of address? */
 	public static function addressed(string $raw, string $v): bool {
-		if (preg_match(Slots::DOCTOR, $v)) {
+		if (Slots::isDoctor($v)) {
 			return false;
 		}
 		return array_intersect(array_merge([], ...array_map(fn ($n) => self::forms($n), self::addressees($raw))), self::forms($v)) !== []
@@ -224,7 +224,7 @@ final class Names {
 	}
 
 	private static function form(): string {
-		return DocWords::any(DocWords::ADDRESSED);
+		return DocWords::of('mr');
 	}
 
 	/** @return list<string> */

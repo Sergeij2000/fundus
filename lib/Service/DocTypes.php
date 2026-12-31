@@ -247,7 +247,7 @@ class DocTypes {
 				$s = self::tidySubject($l);
 				// the letterhead ("Rechnung Apple Distribution International Ltd. …", 1.2.6.47): the sender or a legal form in it
 				if ($s !== '' && (($sender !== '' && mb_stripos($s, $sender, 0, 'UTF-8') !== false)
-					|| preg_match('/\s(' . DocWords::any(DocWords::FORMS) . ')(?![\p{L}])/u', $s))) {
+					|| preg_match('/\s(' . DocWords::of('forms') . ')(?![\p{L}])/u', $s))) {
 					continue;
 				}
 				if ($s !== '' && preg_match('/\s/u', $s) && self::saysSomething($s)) {
@@ -321,7 +321,7 @@ class DocTypes {
 
 	/** Words that head a document before the sender's name – no part of the name. */
 	private static function docWords(): array {
-		return array_fill_keys(DocWords::all(DocWords::BEFORE_SENDER), 1);
+		return array_fill_keys(DocWords::words('before'), 1);
 	}
 
 	/** "info@muster.de", "@muster.de", "muster.de": a mail address or domain, no company name. */
@@ -389,7 +389,7 @@ class DocTypes {
 		if (($score['statement'] ?? 0) > 0) {
 			if (Slots::isStatement($head)) {
 				$score['statement'] += 4;
-			} elseif (!preg_match('/\b(?:' . DocWords::any(DocWords::STATEMENT) . ')/u', $top) && !preg_match('/\b(?:' . DocWords::any(DocWords::BALANCE) . '|statement period|credit card statement)/u', $headL)) {
+			} elseif (!preg_match('/\b(?:' . DocWords::of('statement') . ')/u', $top) && !preg_match('/\b(?:' . DocWords::of('balance') . '|statement period|credit card statement)/u', $headL)) {
 				$score['statement'] = 0;
 			}
 		}
@@ -464,13 +464,13 @@ class DocTypes {
 		if (Names::person($n) !== '') {
 			return Names::listed($n);
 		}
-		$firm = !preg_match(Slots::DOCTOR, $n) && preg_match('/(?<!\p{L})(?:' . DocWords::any(DocWords::FORMS) . ')(?!\p{L})/u', $n);
+		$firm = !Slots::isDoctor($n) && preg_match('/(?<!\p{L})(?:' . DocWords::of('forms') . ')(?!\p{L})/u', $n);
 		return $firm ? (self::shortName($n) ?: $n) : $n;   // "Praxis Dr. med. Beispiel", "Stadtwerke Musterstadt": whole
 	}
 
 	/** A company by its legal form or a web address in this text. Its text is chosen by the caller: the head of a document, or letterhead and foot (PaperRoles). */
 	public static function company(string $head): string {
-		$forms = DocWords::any(DocWords::FORMS);
+		$forms = DocWords::of('forms');
 		$names = [];
 		if (preg_match_all('/((?:[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*\s+){0,4}[A-ZÄÖÜ0-9][\p{L}0-9&.\'\-]*)\s+(?:' . $forms . ')(?![\p{L}])/u', $head, $mm)) {
 			foreach ($mm[1] as $n) {
@@ -486,7 +486,7 @@ class DocTypes {
 			}
 		}
 		$domains = [];
-		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::any(DocWords::DOMAINS) . ')\b/i', $head, $md)) {
+		if (preg_match_all('/(?:www\.|@|https?:\/\/)([a-z0-9-]+\.)*?([a-z0-9-]{2,})\.(?:' . DocWords::of('domains') . ')\b/i', $head, $md)) {
 			foreach ($md[2] as $d) {
 				$d = strtolower($d);
 				if (!in_array($d, self::NO_SENDER, true)) {
@@ -525,7 +525,7 @@ class DocTypes {
 				continue;
 			}
 			// "Electro-Handelsgesellschaft", "Vertriebsgesellschaft": the kind of company, not its name
-			if ($w === '' || in_array($lw, DocWords::all(DocWords::NOT_IN_NAME), true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
+			if ($w === '' || in_array($lw, DocWords::words('short'), true) || preg_match('/gesellschaft|handels|vertriebs|holding/u', $lw)) {
 				// "Immobilienverwaltungsgesellschaft": the trade before it is part of the name (1.2.6.45)
 				if (preg_match('/^(\p{L}{6,}?)s?-?gesellschaft/iu', rtrim($w, ',.'), $m) && !preg_match('/handels|vertriebs|holding|beteiligungs|^verwaltungs$/u', mb_strtolower($m[1], 'UTF-8') . 's')) {
 					$keep[] = $m[1];
@@ -550,7 +550,7 @@ class DocTypes {
 		}
 		$s = trim(implode(' ', $keep), " ,.-");
 		// a name needs letters, and no sentence start ("Sehr", "Ihre")
-		if (!preg_match('/\p{L}{2}/u', $s) || preg_match('/^(' . DocWords::any(DocWords::NO_NAME) . ')\b/iu', $s)) {
+		if (!preg_match('/\p{L}{2}/u', $s) || preg_match('/^(' . DocWords::of('nofirm') . ')\b/iu', $s)) {
 			return '';
 		}
 		return $s;

@@ -637,7 +637,7 @@ trait BinderOrder {
 	 * @return list<string>
 	 */
 	public function household(string $uid, string $v): array {
-		$w = explode(' ', Names::natural(preg_replace('/^(?:' . DocWords::any(DocWords::ADDRESSED) . ')\.?\s+/iu', '', trim($v)) ?? '', true));
+		$w = explode(' ', Names::natural(preg_replace('/^(?:' . DocWords::of('mr') . ')\.?\s+/iu', '', trim($v)) ?? '', true));
 		$last = (string)end($w);
 		if (count($w) < 2 || mb_strlen($last, 'UTF-8') < 3 || $this->termsOfWord($last) === [] || in_array([], $this->termsOfWord($last), true)) {
 			return [];

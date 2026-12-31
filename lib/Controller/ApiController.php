@@ -1026,6 +1026,23 @@ class ApiController extends Controller {
 		return new JSONResponse(\OCA\Fundus\Service\BinderTemplate::view(\OCP\Server::get(\OCP\IConfig::class), $b->types(), (string)$this->request->getParam('base', ''), fn ($x) => $b->tr($x)) + ['never' => $b->neverAll()]);
 	}
 
+	/** The words documents are recognised by (Administration settings → Fundus, 1.3.6.49; WordLists). Admins only. */
+	public function getWords(): JSONResponse {
+		return new JSONResponse(\OCP\Server::get(\OCA\Fundus\Service\WordLists::class)->view($this->l, (string)$this->appManager->getAppVersion('fundus')));
+	}
+
+	/** The administrator's changes to them, all at once. Admins only. */
+	public function setWords(): JSONResponse {
+		$in = $this->request->getParam('lists', null);
+		if (!is_array($in)) {
+			return new JSONResponse(['error' => 'lists'], 422);
+		}
+		if (\OCP\Server::get(\OCA\Fundus\Service\WordLists::class)->save($in)) {
+			\OCP\Server::get(\OCA\Fundus\Service\IndexStore::class)->classChanged();   // the filing asks for some of them, too
+		}
+		return $this->getWords();
+	}
+
 	/** The template of the filing binders (Administration settings → Fundus, 1.2.7.4). Admins only. */
 	public function getBinderTemplate(): JSONResponse {
 		$b = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class);

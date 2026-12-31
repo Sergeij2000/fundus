@@ -191,9 +191,10 @@ trait BinderWhy {
 		$sender = $k === 'bank' ? (string)($this->universe($uid, [$f])[$f]['sender'] ?? '') : '';
 		if ($k === 'person') {   // asked as the filing asks it (rule 1)
 			$p = Slots::person((array)$this->slotDef($uid, $k), [Slots::plainText(Alike::norm($top)), '', '', '', '', '', $paper]);
+			$word = $this->store->wordBefore($f, (string)($p[2] ?? ''));
 			return match ($p[2] ?? '') {
 				'address' => $this->l->t('from the address field'),
-				'holder' => $this->l->t('printed as account holder'),
+				'holder' => $word !== '' ? str_replace('{word}', $word, $this->l->t('stands behind “{word}”')) : $this->l->t('printed as account holder'),
 				'patient' => $this->l->t('the patient named in the letter'),
 				'mail' => $this->l->t('the mail was sent there'),
 				'title' => $this->l->t('found in the file name or title'),

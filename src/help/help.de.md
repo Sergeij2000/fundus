@@ -528,6 +528,17 @@ Fundus sagt es dir. In den Eigenschaften steht unter **Ablage**, im Ablegen-Dial
 
 Das Jahr nimmt Fundus aus dem ersten, was es findet: dem Datum im Dateinamen, dem Datum auf dem Dokument (etwa „Datum:“, „Musterstadt, den …“ oder „Stand:“), dem Datum der Datei. Bei Fotos zählt zuerst das Aufnahmedatum.
 
+### Woran Fundus Dokumente erkennt {#fh-words}
+
+Empfänger, Absender und Konto liest Fundus zuerst nach ihrer Lage auf dem Blatt. Daneben hilft eine Liste von Wörtern: Hinter „Kontoinhaber:“ steht zum Beispiel der Name des Empfängers. In den Eigenschaften steht dann „steht hinter „Kontoinhaber““.
+
+Der Administrator sieht und ändert diese Wörter in den Verwaltungseinstellungen von Fundus unter **Dokumenten-Erkennung**:
+
+- **Wort suchen** zeigt, ob und in welcher Liste ein Wort steht.
+- **+ Wort …** ergänzt ein eigenes. Ein `*` am Anfang oder Ende steht für beliebige Buchstaben, `*klinik*` passt also auch auf „Tagesklinik“.
+- **×** entfernt ein eigenes Wort und schaltet ein eingebautes ab. Der Pfeil schaltet es wieder ein.
+- **Übernehmen** speichert alle Änderungen zusammen. Danach prüft Fundus alle Dokumente einmal im Hintergrund. Bei sehr vielen Dokumenten dauert das Stunden.
+
 ### PDFs mit beschädigtem Text {#fh-place-broken}
 
 Manche PDFs sehen richtig aus, enthalten innen aber einen falschen Text. Das kommt zum Beispiel bei Kontoauszügen vor. Fundus prüft jedes PDF beim Einlesen und versucht, den Text zu retten. Gelingt das nicht, liest die Texterkennung die Seiten neu, sofern der Administrator sie eingerichtet hat. Die Datei selbst bleibt unverändert.

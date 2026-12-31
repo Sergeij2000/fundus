@@ -403,7 +403,7 @@ trait BinderLines {
 		$all = $fresh ? $lists->keep($uid) : $lists->of($uid);
 		$hide = array_keys($this->privateIds($uid));   // taken off each time (NameList, rule 3)
 		$want = Alike::words(Alike::norm(self::short($q, 100)));
-		$form = fn (string $x): bool => preg_match('/^(?:co|' . DocWords::any(DocWords::FORMS) . ')$/iu', $x) === 1;
+		$form = fn (string $x): bool => preg_match('/^(?:co|' . DocWords::of('forms') . ')$/iu', $x) === 1;
 		$bare = array_values(array_filter($want, fn ($x) => !$form($x))) ?: $want;   // a sender is kept without "GmbH": typed with it he is found all the same
 		$fits = function (string $n) use ($bare): bool {
 			$w = $bare === [] ? '' : ' ' . trim(Alike::norm($n));
@@ -449,7 +449,7 @@ trait BinderLines {
 			}
 		}
 		if ($k !== 'person') {
-			$only = $want === [] ? (['doctor' => Slots::DOCTOR, 'bank' => Slots::BANK][$k] ?? '') : '';
+			$only = $want === [] ? Slots::firmOf($k) : '';
 			$less = $hide === [] ? [] : $this->store->senders($uid, $hide);
 			foreach ($all['from'] as $v => $n) {
 				$v = (string)$v;

@@ -17,6 +17,10 @@ namespace OCA\Fundus\Service;
  *     themselves – "late fee", "past due" and "net pay" stand in ordinary invoices and contracts and are not here.
  *  5. The patterns are plain words with | between, at most a letter with ?: they are shown to the admin (DocTypes::patternWords).
  *  6. Changed here: raise DocTypes::RULE, then every entry is recognised anew in the background.
+ *  7. TO BE SEEN AND CHANGED (1.3.6.49, Jo: "internal definitions are always bad, for nobody can check which there are, and wrong or missing ones can never be
+ *     put right without building the app anew"). What stands in LISTS is shown in the administration settings under "Document recognition"; words can be added and
+ *     switched off there (WordLists). So: nobody reads LISTS itself but of(), words() and WordLists. A new built-in word goes into LISTS, and into SINCE with its version.
+ *     The other constants here follow with the next versions; what is no word but a form – an IBAN, a date – is told in GROUPS.
  */
 final class DocWords {
 	/**
@@ -133,18 +137,6 @@ final class DocWords {
 	public const MONEY = ['de' => 'mwst|ust|umsatzsteuer|mehrwertsteuer|netto|brutto|gesamtbetrag|endbetrag|zu zahlen|summe',
 		'en' => 'vat|sales tax|gst|net|gross|total|subtotal|amount due|balance due|amount payable'];
 
-	/** A bank's statement by its heading (Slots::isStatement(), 1.3.6.29): the word heads it and goes on like one ("Kontoauszug vom", "5/2026") … */
-	public const STATEMENT = ['de' => 'kontoausz[uü]ge?|sparkonto ?-? ?auszug|depotauszug', 'en' => 'account statement|bank statement|statement of account'];
-	public const STATEMENT_OF = ['de' => 'vom|per|zum|für|nr', 'en' => 'from|for|no|number|date|period'];
-	/** … not where a sentence speaks of one ("der Kontoauszug vom 3. Mai gilt als Beleg"); any other word in small letters before it says so, too. */
-	public const STATEMENT_SAID = ['de' => 'der|den|dem|des|ein|einen|einem|kein|keinen|beim|mit|als|per|laut|siehe|bitte|und|oder', 'en' => 'the|a|an|any|this|that|by|see|please|and|or'];
-	/** A statement without a readable heading: a balance and the head of its list of bookings. */
-	public const BALANCE = ['de' => '(?:alte[rs]?|neue[rs]?) ?(?:konto)?(?:saldo|stand|guthaben)', 'en' => '(?:opening|closing|beginning|ending) balance'];
-	public const BOOKED = ['de' => 'valuta|wertstellung|buchungstag|zu ihren (?:lasten|gunsten)', 'en' => 'value date|money (?:in|out)|paid (?:in|out)'];
-	/** What a booking on a statement says: the numbers behind it are somebody else's. */
-	public const BOOKING = ['de' => 'dauerauftrag|lastschrift|überweisung|gutschrift|verwendungszweck|kundenreferenz|gläubiger|mandat|mand-id',
-		'en' => 'end-to-end|direct debit|standing order|bank transfer', 'any' => 'sepa'];
-
 	/** A boarding pass names one of these. */
 	public const SEAT = ['de' => 'sitzplatz|sitz|flug|flugsteig', 'en' => 'gate|seat|flight'];
 
@@ -168,21 +160,6 @@ final class DocWords {
 		'contract' => ['de' => 'Vertrag', 'en' => 'Contract'], 'insurance' => ['de' => 'Versicherung', 'en' => 'Insurance'],
 		'notice' => ['de' => 'Bescheid', 'en' => 'Official notice'],
 	];
-
-	/** Words that head a document before the sender's name ("Rechnung Apple Distribution …") – no part of the name. */
-	public const BEFORE_SENDER = [
-		'de' => ['rechnung', 'rechnungen', 'quittung', 'gutschrift', 'angebot', 'mahnung', 'zahlungserinnerung', 'lieferschein', 'kontoauszug', 'bescheid', 'rechnungsnummer',
-			'kopie', 'duplikat', 'beleg', 'auftragsbestätigung', 'bestellbestätigung'],
-		'en' => ['invoice', 'invoices', 'receipt', 'credit', 'note', 'quotation', 'quote', 'estimate', 'reminder', 'delivery', 'statement', 'notice', 'order', 'confirmation', 'payslip', 'copy', 'original', 'duplicate'],
-	];
-
-	/** Words that are no part of a company's short name ("Apple Distribution International Ltd." → "Apple"). */
-	public const NOT_IN_NAME = ['de' => ['deutschland', 'vertriebs', 'vertrieb', 'handels', 'gruppe', 'und', 'die', 'der', 'firma', 'fa.'],
-		'en' => ['distribution', 'international', 'germany', 'europe', 'european', 'holding', 'services', 'service', 'operations', 'sales', 'online', 'direct', 'group', 'and', '&',
-			'co', 'co.', 'the', 'company']];
-
-	/** A company's name does not begin with these. */
-	public const NO_NAME = ['de' => 'sehr|ihre?|unser|bitte|die|der|das|von|für|mit|auf|an', 'en' => 'dear|your|our|please|this|from|for|with|to|by|at'];
 
 	/** "Betreff: …" */
 	public const SUBJECT = ['de' => 'betreff|betr\.|gegenstand|thema', 'en' => 'subject|re|regarding|concerning'];
@@ -208,45 +185,155 @@ final class DocWords {
 	public const PERIOD = ['de' => '\bbis\s+\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}\b)',
 		'en' => '\b(?:to|until|through)\s+(?:\d{1,2}(?:st|nd|rd|th)?\s+\p{L}{3,9},?\s+\d{4}|\p{L}{3,9}\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}-\d{2}-\d{2})'];
 
-	/** Legal forms behind a company's name. */
-	public const FORMS = ['de' => 'GmbH(?:\s*&\s*Co\.?\s*KG)?|AG|SE|KGaA|KG|OHG|GbR|e\.\s?V\.|mbH|UG',
-		'en' => 'Ltd\.?|Limited|Inc\.?|Incorporated|LLC|LLP|Corp\.?|Corporation|plc|PLC|N\.A\.', 'any' => 'S\.A\.|S\.à\s?r\.l\.|SARL|B\.V\.|N\.V\.|S\.p\.A\.|AB|A\/S|AS'];
-
-	/** Persons (Names, 1.3.6.32): forms of address, titles, … */
-	public const ADDRESSED = ['de' => 'herrn?|frau|eheleute|familie', 'en' => 'mrs?|ms'];
 	public const TITLES = ['de' => 'Prof|Dr|Dipl|Mag', 'en' => 'Sir|Dame'];
 	/** … words no person's name has in it, … */
 	public const NO_PERSON = ['de' => '\p{L}*bank|\p{L}*kasse|\p{L}*versicherung\p{L}*|straße|str|\p{L}*straße|\p{L}*strasse|postfach|filiale|team|abteilung|konto\p{L}*|depot\p{L}*|rechnung\p{L}*|seite|datum|telefon|damen|herren|firma|praxis|finanzamt|\p{L}*amt|stadt|\p{L}*verein|hausverwaltung|verlag|redaktion|vertrieb|kundendienst',
 		'en' => 'gmbh|ag|kg|se|ltd|inc|llc|\p{L}*service|support|sales|office|shop|store|newsletter|news|info|company|limited'];
-	/** … what a letter ends with, above its signature, … */
-	public const CLOSING = ['de' => 'mit (?:freundliche[mn]|besten|herzlichen|vielen) gr(?:ü|ue)(?:ß|ss)(?:en)?|(?:freundliche|viele|beste|herzliche|liebe) gr(?:ü|ue)(?:ß|ss)e|hochachtungsvoll',
-		'en' => 'yours (?:sincerely|faithfully|truly)|sincerely|(?:kind|best) regards|with kind regards'];
 	/** … and streets, with the number behind them. */
 	public const STREETS = ['de' => 'str|straße|strasse|weg|platz|allee|gasse|ring|damm|ufer|chaussee', 'en' => 'street|road|lane|avenue|drive'];
 
-	/** Web addresses' endings a sender is known by. */
-	public const DOMAINS = ['de' => 'de|at|ch|li', 'en' => 'co\.uk|org\.uk|gov\.uk|ac\.uk|uk|com\.au|gov\.au|co\.nz|ie|us|ca|gov|edu', 'any' => 'com|eu|net|org|fr|it|nl|io|lu|be'];
+	/**
+	 * The lists that are shown and can be changed (rule 7). List => group: where it stands; title, hint: what it is for, English source; de, en, any: the words.
+	 * A word is written as it is shown and looked for just so, a "*" at its end or beginning standing for any letters; where a paper may write it in several
+	 * ways, the pattern follows as its value ('/' as '\/'). Capitals count only in a list with 'case'.
+	 */
+	public const LISTS = [
+		// ---- for whom
+		'holder' => ['group' => 'to', 'title' => 'Stands before the name', 'hint' => 'Counts only where no address field was found.',
+			'de' => ['Kontoinhaber', 'Karteninhaber', 'Depotinhaber', 'Depotinhaberin', 'Depotkunde'],
+			'en' => ['Account holder', 'Card holder' => 'card ?holder', 'Custody account holder', 'Securities account holder']],
+		'patient' => ['group' => 'to', 'title' => 'Patient', 'hint' => 'On letters from doctors to other doctors this name goes first, if Fundus knows it already.',
+			'de' => ['Patient', 'Patientin', 'Versicherte', 'Versicherter', 'Versicherten'], 'en' => ['Patient name', 'Insured person']],
+		'mr' => ['group' => 'to', 'title' => 'Form of address', 'hint' => 'What follows is a person.', 'de' => ['Herr', 'Herrn', 'Frau', 'Eheleute', 'Familie'], 'en' => ['Mr', 'Mrs', 'Ms']],
+		'firm' => ['group' => 'to', 'title' => 'Before a company in the address', 'hint' => 'No part of the name.', 'de' => ['Firma', 'Fa.', 'An'], 'en' => ['Messrs', 'To']],
+		'careof' => ['group' => 'to', 'title' => 'Addition in the address', 'hint' => 'This line is not the recipient.',
+			'de' => ['c/o' => 'c ?\/ ?o|clo |c\/0', 'z. Hd.' => 'z\. ?hd|zuhd', 'zu Händen'], 'en' => ['attn', 'attention', 'care of']],
+		'pobox' => ['group' => 'to', 'title' => 'PO box', 'hint' => 'This line belongs to the address and is no name.', 'de' => ['Postfach' => 'postfach|post[fi]iach'], 'en' => ['P.O. box' => 'p\.? ?o\.? box']],
+		// ---- from whom
+		'forms' => ['group' => 'from', 'title' => 'Legal forms', 'hint' => 'Tell a company by its name. Capital and small letters count here.', 'case' => true,
+			'de' => ['GmbH & Co. KG' => 'GmbH\s*&\s*Co\.?\s*KG', 'GmbH', 'AG', 'SE', 'KGaA', 'KG', 'OHG', 'GbR', 'e. V.' => 'e\.\s?V\.', 'mbH', 'UG'],
+			'en' => ['Ltd.' => 'Ltd\.?', 'Limited', 'Inc.' => 'Inc\.?', 'Incorporated', 'LLC', 'LLP', 'Corp.' => 'Corp\.?', 'Corporation', 'plc' => 'plc|PLC', 'N.A.'],
+			'any' => ['S.A.', 'S.à r.l.' => 'S\.à\s?r\.l\.', 'SARL', 'B.V.', 'N.V.', 'S.p.A.', 'AB', 'A/S', 'AS']],
+		'practice' => ['group' => 'from', 'title' => 'Practice and hospital', 'hint' => 'Tell a doctor, a practice or a hospital by its name.',
+			'de' => ['Dr.' => 'dr\.?', 'Praxis', 'Zahnarzt*', 'Arzt*', '*ärzt*', '*klinik*', 'Krankenhaus', 'Labor', 'MVZ'], 'en' => ['Hospital', 'Clinic', 'Doctor', 'Dentist']],
+		'nofirm' => ['group' => 'from', 'title' => 'Never the beginning of a company', 'hint' => 'A line beginning like this is a sentence.',
+			'de' => ['sehr', 'Ihr', 'Ihre', 'unser', 'bitte', 'die', 'der', 'das', 'von', 'für', 'mit', 'auf', 'an'], 'en' => ['dear', 'your', 'our', 'please', 'this', 'from', 'for', 'with', 'to', 'by', 'at']],
+		'before' => ['group' => 'from', 'title' => 'Before the sender’s name', 'hint' => 'Heads the document and is no part of the name: “Invoice Sample Ltd”.',
+			'de' => ['Rechnung', 'Rechnungen', 'Quittung', 'Gutschrift', 'Angebot', 'Mahnung', 'Zahlungserinnerung', 'Lieferschein', 'Kontoauszug', 'Bescheid', 'Rechnungsnummer',
+				'Kopie', 'Duplikat', 'Beleg', 'Auftragsbestätigung', 'Bestellbestätigung'],
+			'en' => ['Invoice', 'Invoices', 'Receipt', 'Credit', 'Note', 'Quotation', 'Quote', 'Estimate', 'Reminder', 'Delivery', 'Statement', 'Notice', 'Order', 'Confirmation', 'Payslip', 'Copy', 'Original', 'Duplicate']],
+		'short' => ['group' => 'from', 'title' => 'Left out of a company’s name', 'hint' => 'So that “Sample Distribution International Ltd.” is called “Sample”.',
+			'de' => ['Deutschland', 'Vertriebs', 'Vertrieb', 'Handels', 'Gruppe', 'und', 'die', 'der', 'Firma', 'Fa.'],
+			'en' => ['Distribution', 'International', 'Germany', 'Europe', 'European', 'Holding', 'Services', 'Service', 'Operations', 'Sales', 'Online', 'Direct', 'Group', 'and', '&', 'Co', 'Co.', 'the', 'Company']],
+		'closing' => ['group' => 'from', 'title' => 'End of a letter', 'hint' => 'Below it stands who signed.',
+			'de' => ['Mit freundlichen Grüßen' => 'mit (?:freundliche[mn]|besten|herzlichen|vielen) gr(?:ü|ue)(?:ß|ss)(?:en)?', 'Freundliche Grüße' => '(?:freundliche|viele|beste|herzliche|liebe) gr(?:ü|ue)(?:ß|ss)e', 'Hochachtungsvoll'],
+			'en' => ['Yours sincerely' => 'yours sincerely|sincerely', 'Yours faithfully', 'Yours truly', 'Kind regards', 'Best regards', 'With kind regards']],
+		'domains' => ['group' => 'from', 'title' => 'Endings of web addresses', 'hint' => 'By “www.sample.com” Fundus knows a sender without a legal form.',
+			'de' => ['de', 'at', 'ch', 'li'], 'en' => ['co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'uk', 'com.au', 'gov.au', 'co.nz', 'ie', 'us', 'ca', 'gov', 'edu'],
+			'any' => ['com', 'eu', 'net', 'org', 'fr', 'it', 'nl', 'io', 'lu', 'be']],
+		// ---- account and bank
+		'accountno' => ['group' => 'account', 'title' => 'Before the account number', 'hint' => 'The number behind it is the account.',
+			'de' => ['Kontonummer', 'Konto-Nr.' => 'konto[ -]?n(?:umme)?r\.?', 'Kto.' => 'kto\.?(?:[ -]?nr\.?)?', 'Geschäftskto.' => 'gesch(?:ä|ae)ftskto\.?'], 'en' => ['Account number', 'Account no.' => 'account no\.?']],
+		'bankcode' => ['group' => 'account', 'title' => 'Before the bank code', 'hint' => 'The surest sign for the bank.', 'de' => ['Bankleitzahl', 'BLZ'], 'en' => ['Bank code' => 'bank cod(?:e)?']],
+		'card' => ['group' => 'account', 'title' => 'Credit card', 'hint' => 'The number behind it is that of the card.',
+			'de' => ['Kreditkarte', 'Kartennummer', 'Karten-Nr.' => 'karten-nr\.?'], 'en' => ['Credit card', 'Card number', 'Card no.' => 'card no\.?']],
+		'banks' => ['group' => 'account', 'title' => 'Names of banks', 'hint' => 'Whoever is called so is a bank. By the bank code Fundus knows it anyway.',
+			'de' => ['Bank' => 'bank(?!\p{L}{4})', 'Sparkasse', 'Kreditinstitut'], 'en' => ['Credit union', 'Building society'],
+			'any' => ['Banca, Banco' => '(?<!\p{L})banc[ao](?!\p{L})', 'Banque' => '(?<!\p{L})banque(?!\p{L})', 'Banka' => '(?<!\p{L})banka(?!\p{L})', 'Caixa, Caja' => '(?<!\p{L})(?:caixa|caja)(?!\p{L})',
+				'Crédit Agricole, Mutuel, Lyonnais, Suisse' => '(?<!\p{L})cr[ée]dit (?:agricole|mutuel|lyonnais|suisse)(?!\p{L})']],
+		'statement' => ['group' => 'account', 'title' => 'Heading of a bank statement', 'hint' => 'Makes a document a statement if one of the next words or a number follows.',
+			'de' => ['Kontoauszug' => 'kontoausz[uü]ge?', 'Sparkonto-Auszug' => 'sparkonto ?-? ?auszug', 'Depotauszug'], 'en' => ['Account statement', 'Bank statement', 'Statement of account']],
+		'statementof' => ['group' => 'account', 'title' => 'Follows the heading', 'hint' => '“Statement from …”', 'de' => ['vom', 'per', 'zum', 'für', 'Nr'], 'en' => ['from', 'for', 'no', 'number', 'date', 'period']],
+		'statementsaid' => ['group' => 'account', 'title' => 'Only mentioned', 'hint' => 'With one of these words before it, a statement is only mentioned: “see the statement from …”.',
+			'de' => ['der', 'den', 'dem', 'des', 'ein', 'einen', 'einem', 'kein', 'keinen', 'beim', 'mit', 'als', 'per', 'laut', 'siehe', 'bitte', 'und', 'oder'], 'en' => ['the', 'a', 'an', 'any', 'this', 'that', 'by', 'see', 'please', 'and', 'or']],
+		'balance' => ['group' => 'account', 'title' => 'Balance', 'hint' => 'A statement without a readable heading has a balance and a list of bookings.',
+			'de' => ['Alter Saldo, neuer Kontostand' => '(?:alte[rs]?|neue[rs]?) ?(?:konto)?(?:saldo|stand|guthaben)'], 'en' => ['Opening balance', 'Closing balance', 'Beginning balance', 'Ending balance']],
+		'booked' => ['group' => 'account', 'title' => 'List of bookings', 'hint' => 'Needed beside the balance.',
+			'de' => ['Valuta', 'Wertstellung', 'Buchungstag', 'zu Ihren Lasten', 'zu Ihren Gunsten'], 'en' => ['Value date', 'Money in', 'Money out', 'Paid in', 'Paid out']],
+		'booking' => ['group' => 'account', 'title' => 'In a booking', 'hint' => 'Account numbers behind these belong to somebody else.',
+			'de' => ['Dauerauftrag', 'Lastschrift', 'Überweisung', 'Gutschrift', 'Verwendungszweck', 'Kundenreferenz', 'Gläubiger', 'Mandat', 'Mand-ID'],
+			'en' => ['End-to-end', 'Direct debit', 'Standing order', 'Bank transfer'], 'any' => ['SEPA']],
+		'table' => ['group' => 'account', 'title' => 'Head of the list of bookings', 'hint' => 'From here on nothing says whose statement it is.',
+			'de' => ['Buchungstag' => 'buchungs?tag', 'Buchungsdatum' => 'buchungs?datum', 'Buchung' => 'buchungs?', 'Buchdatum', 'Datum', 'Valuta'], 'en' => ['Date', 'Posted']],
+	];
+	/** The groups, in their order: name, what is in it, and what Fundus knows without words (rule 7). */
+	public const GROUPS = [
+		'to' => ['Recipient', 'for whom a document is', 'First of all Fundus reads the recipient in the address field, by its place on the sheet.'],
+		'from' => ['Sender', 'from whom it comes', 'First of all Fundus reads the sender in the line above the address, then in the letterhead and at the foot of the page, by its place on the sheet.'],
+		'account' => ['Account and bank', 'account number, bank statement, bookings', 'IBAN and BIC Fundus knows by their form, the bank by its directory of bank codes.'],
+	];
+	/** Words that joined after 1.3.6.44, with the version: marked as new until the next update. */
+	public const SINCE = ['holder' => ['Depotinhaber' => '1.3.6.45', 'Depotinhaberin' => '1.3.6.45', 'Depotkunde' => '1.3.6.45', 'Custody account holder' => '1.3.6.45', 'Securities account holder' => '1.3.6.45']];
+	/** Whoever is printed as this holds a bank account or a card: such a paper is a statement (PaperRoles, rule 1). A securities account's is not. */
+	public const OF_ACCOUNT = ['Kontoinhaber', 'Karteninhaber', 'Account holder', 'Card holder'];
+
+	/** @var ?array<string,array{add?:array<string,list<string>>,off?:list<string>}> what the administrator changed (WordLists); read once per process */
+	private static ?array $own = null;
+	/** @var array<string,string> patterns already put together */
+	private static array $made = [];
+
+	/** What the administrator changed. $set: another one from now on (saved a moment ago, tests). */
+	public static function own(?array $set = null): array {
+		if ($set !== null) {
+			self::$own = $set;
+			self::$made = [];
+		}
+		if (self::$own === null) {
+			try {
+				self::$own = json_decode(\OCP\Server::get(\OCP\IConfig::class)->getAppValue('fundus', 'doc_words', ''), true) ?: [];
+			} catch (\Throwable $e) {
+				self::$own = [];   // without Nextcloud (tests)
+			}
+		}
+		return self::$own;
+	}
+
+	/** Changes when a word was added or switched off: part of what an entry was recognised by (IndexStore::classRule()). '' as delivered. */
+	public static function mark(): string {
+		return self::own() === [] ? '' : '-w' . substr(md5((string)json_encode(self::own())), 0, 8);
+	}
+
+	/** The words of a list as they are shown, built-in and own, without those switched off: shown => pattern. @return array<string,string> */
+	private static function active(string $list): array {
+		$own = self::own()[$list] ?? [];
+		$case = !empty(self::LISTS[$list]['case']);
+		$out = [];
+		foreach (['de', 'en', 'any'] as $l) {
+			foreach (self::LISTS[$list][$l] ?? [] as $k => $v) {
+				$w = is_int($k) ? $v : $k;
+				if (!in_array($w, $own['off'] ?? [], true)) {
+					$out[$w] = is_int($k) ? self::pattern($v, $case) : $v;
+				}
+			}
+			foreach ($own['add'][$l] ?? [] as $w) {
+				$out[$w] = self::pattern($w, $case);
+			}
+		}
+		return $out;
+	}
+
+	private static function pattern(string $w, bool $case): string {
+		return str_replace('\*', '\p{L}*', preg_quote($case ? $w : mb_strtolower($w, 'UTF-8'), '/'));
+	}
+
+	/** A list as one alternation, the longest first; none left: nothing matches. $only: just these of its built-in words. */
+	public static function of(string $list, array $only = []): string {
+		return self::$made[$list . '|' . implode('|', $only)] ??= (function () use ($list, $only): string {
+			$words = $only === [] ? self::active($list) : array_intersect_key(self::active($list), array_flip($only));
+			uksort($words, fn ($a, $b) => mb_strlen((string)$b, 'UTF-8') <=> mb_strlen((string)$a, 'UTF-8'));
+			return $words === [] ? '(?!)' : implode('|', $words);
+		})();
+	}
+
+	/** A list as plain words in small letters. @return list<string> */
+	public static function words(string $list): array {
+		return array_map(fn ($w) => mb_strtolower((string)$w, 'UTF-8'), array_keys(self::active($list)));
+	}
 
 	/** All languages of an entry as one alternation. */
 	public static function any(array $entry): string {
 		return implode('|', array_filter([$entry['de'] ?? '', $entry['en'] ?? '', $entry['any'] ?? '']));
 	}
-
-	/** Where things stand on a letter or statement (PaperRoles, 1.3.6.36): "Company" above a name in the address field, … */
-	public const TO_FIRM = ['de' => 'firma|fa\.|an', 'en' => 'messrs|to'];
-	/** … what is not the recipient, … */
-	public const CARE_OF = ['de' => 'c ?/ ?o|clo |c/0|z\. ?hd|zu händen|zuhd', 'en' => 'attn|attention|care of'];
-	public const PO_BOX = ['de' => 'postfach|post[fi]iach', 'en' => 'p\.? ?o\.? box'];
-	/** … labels on forms, … */
-	public const HOLDER = ['de' => 'kontoinhaber|karteninhaber', 'en' => 'account holder|card ?holder'];
-	/** … of a securities account: whose it is, but the paper is no statement for it (PaperRoles, rule 1) */
-	public const DEPOT_HOLDER = ['de' => 'depotinhaber(?:in)?|depotkunde', 'en' => 'custody account holder|securities account holder'];
-	public const PATIENT = ['de' => 'patient(?:in)?|versicherte[rn]?', 'en' => 'insured person|patient name'];
-	public const CARD = ['de' => 'kreditkarte|kartennummer|karten-nr\.?', 'en' => 'credit card|card number|card no\.?'];
-	public const ACCOUNT_NO = ['de' => 'konto[ -]?n(?:umme)?r\.?|kontonummer|gesch(?:ä|ae)ftskto\.?|kto\.?(?:[ -]?nr\.?)?', 'en' => 'account (?:number|no\.?)'];
-	public const BANK_CODE = ['de' => 'bankleitzahl|blz', 'en' => 'bank code|bank cod'];
-	/** … and the head of the list of bookings. */
-	public const TABLE = ['de' => 'buchungs?(?:tag|datum)?|buchdatum|datum|valuta', 'en' => 'date|posted'];
 
 	/** All languages of an entry as one list. @return list<string> */
 	public static function all(array $entry): array {
