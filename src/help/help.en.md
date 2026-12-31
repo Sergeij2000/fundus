@@ -14,7 +14,7 @@ Fundus works at once and needs no other programs.
 
 ### Step 2: The first start
 
-When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window.
+When you open Fundus for the first time, the list is still empty. Fundus reads all files with Nextcloud’s next background run: first the names, then the contents, newest first. You don’t have to start anything and can close the window. Files added later are found by their name at once, also those synchronised from a computer. Their contents follow with the next background run.
 
 ![Fundus right after the installation](setup-start 75%)
 
@@ -486,7 +486,7 @@ Then you see what went along. A tap on a name shows how the document begins.
 
 - **Does not belong:** the document stays where it was, and Fundus minds the difference from now on.
 - **Belongs here:** takes in one of those Fundus was not sure about.
-- **Undo:** takes everything back, as long as you have not filed anything else.
+- **Undo:** takes the filing back as long as you have not filed anything else. Rules, names and aliases entered in the meantime stay. A new tab stays, too, if you have given it a rule or another name by then.
 - **What tells them apart?** Fundus asks this when a document looks almost like those in another tab, for example with two flats in the same house. Tap what makes the difference.
 
 Only what was in the same place goes along. What is already filed elsewhere stays there.

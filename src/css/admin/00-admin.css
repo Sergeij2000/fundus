@@ -342,6 +342,9 @@ a.fundus-bd-dname:hover { text-decoration: underline; }
 #fundus-admin .fundus-ai-keydel { margin-left: 8px; }
 /* what a check of a connection found (1.2.7.96, Jo): green when it works, red when not – the AI, the mail server */
 #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #2f6b24; font-weight: 500; }
+/* "Saved" where the reader is, not only below the tree (1.3.6.47; pill() in js/binders 00-editor.js) */
+#fundus-admin .fundus-savedpill { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); z-index: 2100; max-width: min(90vw, 520px); padding: 10px 18px; border-radius: 22px; border: 1px solid var(--color-border-dark, #ccc); background: var(--color-main-background, #fff); color: var(--color-main-text); box-shadow: 0 4px 18px rgba(0, 0, 0, .22); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .18s, transform .18s, visibility .18s; }
+#fundus-admin .fundus-savedpill.fundus-pillon { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 #fundus-admin .fundus-said-bad { color: #a30d0d; font-weight: 500; }
 @media (prefers-color-scheme: dark) { #fundus-admin .fundus-said-ok, #fundus-admin .fundus-saved { color: #8fd07f; } #fundus-admin .fundus-said-bad { color: #ff9a9a; } }
 body[data-themes*="dark"] #fundus-admin :is(.fundus-said-ok, .fundus-saved) { color: #8fd07f; }

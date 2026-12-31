@@ -35,7 +35,7 @@ Fundus läuft sofort und braucht keine weiteren Programme.
 
 ### Schritt 2: Der erste Start
 
-Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen.
+Beim ersten Öffnen ist die Liste noch leer. Fundus liest alle Dateien mit dem nächsten Hintergrundlauf von Nextcloud ein: zuerst die Namen, dann die Inhalte, die neuesten zuerst. Du musst nichts anstoßen und kannst das Fenster schließen. Später hinzugekommene Dateien findest du sofort unter ihrem Namen, auch wenn sie vom Computer synchronisiert wurden. Ihr Inhalt folgt mit dem nächsten Hintergrundlauf.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../img/help/de-setup-start-dark.webp"><img src="../img/help/de-setup-start-light.webp" alt="Fundus direkt nach der Installation" width="75%"></picture>
 
@@ -545,7 +545,7 @@ Danach siehst du, was mitgegangen ist. Ein Tipp auf einen Namen zeigt, wie das D
 
 - **Gehört nicht dazu:** Das Dokument bleibt, wo es war, und Fundus achtet künftig auf den Unterschied.
 - **Gehört dazu:** nimmt eines von denen auf, bei denen Fundus unsicher war.
-- **Rückgängig:** nimmt alles zurück, solange du nichts anderes abgelegt hast.
+- **Rückgängig:** nimmt das Ablegen zurück, solange du nichts anderes abgelegt hast. Regeln, Namen und Aliase, die du inzwischen eingetragen hast, bleiben. Auch ein neues Register bleibt, wenn du ihm schon eine Regel oder einen anderen Namen gegeben hast.
 - **Was unterscheidet die beiden?** So fragt Fundus, wenn ein Dokument fast aussieht wie die in einem anderen Register, zum Beispiel bei zwei Wohnungen im selben Haus. Tippe an, was den Unterschied macht.
 
 Mitgenommen wird nur, was am selben Platz lag. Was schon woanders abgelegt ist, bleibt dort.

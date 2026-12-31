@@ -968,6 +968,54 @@ class Indexer {
 		});
 	}
 
+	/** New files and folders whose names go into the index once the answer has gone out (id => [node, user, ways when moved]). */
+	private static array $namesAfter = [];
+
+	/**
+	 * A new file is found by its name at once (1.3.6.47, Jo: PDFs synchronised from his Mac were not found – "that is very bad"). Until then the name, too, waited
+	 * for the background run, and that did everything else first. The contents still wait for it: reading a thousand PDFs of a first synchronisation is nothing
+	 * for the requests that bring them. The entry stays in the queue; what is in the index already keeps its old contents until it is read.
+	 * $moved: renamed or moved, its old and new way – then the words of these are set anew, the contents stay as they are (IndexStore::rewords()).
+	 */
+	public function nameAfterResponse(Node $node, string $uid, string $moved = ''): void {
+		$id = (int)$node->getId();
+		if ($id <= 0) {
+			return;
+		}
+		$first = self::$namesAfter === [];
+		self::$namesAfter[$id] = [$node, $uid, trim((self::$namesAfter[$id][2] ?? '') . ' ' . $moved)];
+		if (!$first) {
+			return;
+		}
+		register_shutdown_function(function (): void {
+			if (function_exists('fastcgi_finish_request')) {
+				fastcgi_finish_request();
+			}
+			ignore_user_abort(true);
+			$todo = self::$namesAfter;
+			self::$namesAfter = [];
+			foreach ($todo as $id => [$n, $u, $ways]) {   // commits: after the answer, one per new file
+				try {
+					if ($ways !== '') {
+						$this->store->rewords($id, $ways);
+						$this->store->markChanged();
+						continue;
+					}
+					if ($this->store->getDoc($id) !== null) {
+						continue;
+					}
+					if ($n instanceof File) {
+						$this->indexAtOnce($n, $u, true, false, false);
+					} elseif ($n instanceof Folder) {
+						$this->indexFolder($n, $u);
+					}
+				} catch (\Throwable $e) {
+					$this->logger->info('Fundus: name of a new file left for the background run: ' . $e->getMessage());
+				}
+			}
+		});
+	}
+
 	/** Outcome of the last indexAtOnce(): what indexFile() returned, or why it gave up. */
 	private ?string $lastResult = null;
 	private string $lastError = '';
@@ -995,9 +1043,9 @@ class Indexer {
 	 * that request wait for the background run: its batch holds its rows for up to some seconds,
 	 * and MySQL would let this request wait up to 50 s for them (the collect dialog then hung at
 	 * "Saving the clip …"). Here it waits at most a few seconds; then the file stays in the queue
-	 * and the background run reads it. Returns false in that case.
+	 * and the background run reads it. Returns false in that case. $content false: only name and folders.
 	 */
-	public function indexAtOnce(File $node, string $uid, bool $quick = true, bool $dequeue = false): bool {
+	public function indexAtOnce(File $node, string $uid, bool $quick = true, bool $dequeue = false, bool $content = true): bool {
 		$old = null;
 		try {
 			if ($quick && method_exists($this->db, 'getDatabaseProvider') && (string)$this->db->getDatabaseProvider() === 'mysql') {
@@ -1013,7 +1061,7 @@ class Indexer {
 		$this->lastResult = null;
 		$this->lastError = '';
 		try {
-			$this->lastResult = $this->indexFile($node, $uid, true);
+			$this->lastResult = $this->indexFile($node, $uid, $content);
 			if ($dequeue) {
 				// done: out of the queue (still with the short wait), so occ fundus:status shows
 				// only what really waits
@@ -1204,6 +1252,7 @@ class Indexer {
 		$kind = ($doc['kind'] ?? '') === 'clip' || $folder ? null
 			: (CodeTypes::isCodeDoc((string)$doc['mimetype'], $node->getName()) ? 'code' : '');
 		$this->store->movePaths($uid, $id, (string)$doc['path'], $path, $node->getName(), $folder, $kind);
+		$this->nameAfterResponse($node, $uid, (string)$doc['path'] . ' ' . $path);
 		$prev = $this->queue->origin;
 		$this->queue->origin = 'moved:' . $id;
 		if ($folder) {

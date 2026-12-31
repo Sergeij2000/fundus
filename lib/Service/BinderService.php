@@ -1470,7 +1470,7 @@ class BinderService {
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto19']) ?: '');
+		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto20']) ?: '');
 	}
 
 	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */

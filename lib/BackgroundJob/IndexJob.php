@@ -56,16 +56,21 @@ class IndexJob extends TimedJob {
 		}
 		self::$runs++;
 		$this->indexer->ensureFullScan();
+		// WHAT IS NEW COMES FIRST (1.3.6.47, Jo: files just synchronised were not found): the files that wait, then the work on what was read before. That had
+		// grown to a dozen steps of up to four minutes each and all stood before the files. Together they get four minutes a run now.
+		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
+		$end = microtime(true) + self::BUDGET_SECONDS;
+		$until = fn (float $seconds): float => min($end, microtime(true) + $seconds);
 		// word lists for "best match" (1.1.0.50): made once for what was read before, up to a
 		// minute per run, from the stored texts
 		try {
-			$this->indexer->fillWordLists(microtime(true) + 60);
+			$this->indexer->fillWordLists($until(60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not make word lists', ['exception' => $e]);
 		}
 		// tags, senders and subjects set in the properties, missing in the index before 1.3.5.3: once, a few seconds
 		try {
-			$this->indexer->fillHandWords(microtime(true) + 60);
+			$this->indexer->fillHandWords($until(60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not add the words set by hand', ['exception' => $e]);
 		}
@@ -77,19 +82,19 @@ class IndexJob extends TimedJob {
 		}
 		// every entry's place in the folder tree (1.3.5.7): once, from what is stored
 		try {
-			$this->indexer->fillPlaces(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
+			$this->indexer->fillPlaces($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not fill the folder tree', ['exception' => $e]);
 		}
 		// PDFs whose stored text is nonsense (1.3.6.20), once: read again
 		try {
-			$this->indexer->rereadBroken(microtime(true) + 60);
+			$this->indexer->rereadBroken($until(60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not look for PDFs with a text of nonsense', ['exception' => $e]);
 		}
 		// the year of each document by the date on it (1.3.6.16), once
 		try {
-			$this->indexer->redatePlaces(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
+			$this->indexer->redatePlaces($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not look for the dates on the documents', ['exception' => $e]);
 		}
@@ -102,34 +107,33 @@ class IndexJob extends TimedJob {
 		// sequence terms ("v1_2_6_6", 1.2.6.9) for what was read before: from the stored texts – a minute per
 		// run while files wait to be read, else the whole run (1.2.6.11, Jo: a minute a run meant 7 days)
 		try {
-			$this->indexer->fillCompounds(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
+			$this->indexer->fillCompounds($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not add sequence terms', ['exception' => $e]);
 		}
 		// encoded data out of the index, once (1.2.6.18): entries read again, then unused terms deleted
 		try {
-			$this->indexer->tidyBlobs(microtime(true) + 60);
+			$this->indexer->tidyBlobs($until(60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not clean encoded data out of the index', ['exception' => $e]);
 		}
 		// document types and senders (1.2.6.37) for what was read before: after the sequence terms, a minute a run
 		try {
 			if ($this->indexer->compoundsDone()) {
-				$this->indexer->fillClasses(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
+				$this->indexer->fillClasses($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 60));
 			}
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not recognise document types', ['exception' => $e]);
 		}
-		$this->indexer->processQueue(microtime(true) + self::BUDGET_SECONDS);
 		// whose a securities account is (1.3.6.45), once: a few seconds
 		try {
-			$this->indexer->fillHolders(microtime(true) + 60);
+			$this->indexer->fillHolders($until(60));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not read the holders of securities accounts', ['exception' => $e]);
 		}
 		// recipient and sender by their place on the sheet (1.3.6.36): each PDF read before once more, after the files that wait
 		try {
-			$this->indexer->fillLines(microtime(true) + ($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
+			$this->indexer->fillLines($until($this->indexer->queueCount() === 0 ? self::BUDGET_SECONDS : 120));
 		} catch (\Throwable $e) {
 			$this->logger->warning('Fundus: could not read where the names stand on the PDFs', ['exception' => $e]);
 		}

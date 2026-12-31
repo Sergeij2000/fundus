@@ -23,7 +23,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Keeps the queue up to date. Only notes what changed — the actual reading
- * happens later in the background, so uploads stay fast.
+ * happens later in the background, so uploads stay fast. The NAME of a new file or folder goes into the index right after the answer
+ * (1.3.6.47, Jo: files synchronised from the computer were not found): whoever looks for what he has just saved finds it.
  *
  * @template-implements IEventListener<Event>
  */
@@ -130,20 +131,19 @@ class FileEventListener implements IEventListener {
 	// extractor's own limit (500 MB) the file gets its name and folders only.
 
 	private function indexNow(Node $node, string $uid): void {
-		if (!$node instanceof File) {
-			return;
-		}
 		if (self::$indexLater) {
 			return;   // "Collect" reads its clip itself
 		}
+		if (!$node instanceof File || !preg_match('/\.(md|markdown|txt)$/i', $node->getName())) {
+			$this->indexer->nameAfterResponse($node, $uid);
+			return;
+		}
 		try {
 			$name = $node->getName();
-			if (!preg_match('/\.(md|markdown|txt)$/i', $name)) {
-				return;   // only notes and clips; not worth a line in the overview
-			}
 			$size = (int)$node->getSize();
 			if (!preg_match('/\.(md|markdown)$/i', $name) && $size > self::NOW_MAX_BYTES) {
 				$this->indexer->noteNow($uid, $node, sprintf('skipped: %.1f MB, the background run reads it', $size / 1048576));
+				$this->indexer->nameAfterResponse($node, $uid);
 				return;
 			}
 			$this->indexer->indexAfterResponse($node, $uid);

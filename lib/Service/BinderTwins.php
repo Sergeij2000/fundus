@@ -16,8 +16,9 @@ namespace OCA\Fundus\Service;
  *     lies in the binder itself then, not in a tab of the same name.
  *  4. Filed into the binder itself the paper follows the order as always: that is no second place to be cleared away (twinOf).
  *  5. Compared as names are everywhere: Slots::nameKey().
- *  6. ONE PLACE (1.3.6.46): what was put into a tab of the reader's own – by hand, or as the fellow of such a paper – gets no tab beside it. Until then a
- *     paper put into "Estate" lay in "Sample Bank › Account › 2021" next to it as well, in every binder with an order.
+ *  6. ONE PLACE (1.3.6.46, for rules 1.3.6.47): what lies in a tab of the reader's own – by hand, as the fellow of such a paper, or because the tab's rules
+ *     take it – gets no tab beside it. Until then a paper put into "Estate" lay in "Sample Bank › Account › 2021" next to it as well, and one brought into
+ *     "Manuals" by its folder stayed in the tab of its maker (Jo: "it was not sorted anew").
  *
  * FIRM TABS (1.3.6.46, Jo: "I must be able to make a new tab right below one that made itself"). A tab that made itself is no row in the table, nothing can
  * hang on it. When one is made below it, the tabs on the way become own ones and remember what they stand for: rules['of'] = [level, key, name].
@@ -34,24 +35,16 @@ trait BinderTwins {
 	/** @var array<string,array<string,array<int,mixed>>> values just read, for autoTabs() right after */
 	private array $twinVals = [];
 
-	/** @var array<int,array<int,array<int,true>>> node => own tab below it => papers put into that tab or deeper (rule 6), as the last evaluate() found */
+	/** @var array<int,array<int,array<int,true>>> node => own tab below it => papers in that tab or deeper (rule 6), as the last evaluate() found */
 	private array $held = [];
-	/** @var array<int,array<int,true>> node => what its lessons hold, as lessons() found */
-	private array $taught = [];
 
-	/** Rule 6: what was put into the own tabs, for the nodes above them. */
-	private function holdBelow(array $nodes, array $hand, array $auto): void {
-		$put = $this->taught;
-		foreach ($hand as $f => $marks) {
-			foreach ($marks as $id => $mode) {
-				if ($mode > 0) {
-					$put[$id][$f] = true;
-				}
-			}
-		}
+	/** Rule 6: what the own tabs hold by themselves – rules, lessons, by hand –, for the nodes above them that have an order. */
+	private function holdBelow(array $nodes, array $auto): void {
 		$this->held = [];
-		foreach ($put as $id => $set) {
-			$set = array_intersect_key($set, $auto[$id] ?? []);
+		if (array_filter($nodes, fn ($n) => ($n['rules']['auto'] ?? []) !== [] || ($n['rules']['like'] ?? []) !== []) === []) {
+			return;   // nothing makes tabs here
+		}
+		foreach ($auto as $id => $set) {
 			for ($n = $nodes[$id] ?? null, $g = 0; $set !== [] && $n !== null && $n['parent'] !== 0 && $g <= self::MAX_DEPTH; $n = $nodes[$n['parent']] ?? null, $g++) {
 				$this->held[$n['parent']][$n['id']] = ($this->held[$n['parent']][$n['id']] ?? []) + $set;
 			}
@@ -224,7 +217,7 @@ trait BinderTwins {
 	/** Rule 1, for evaluate(): $auto with the papers the order leads to the own tabs. $hand: what was done by hand. */
 	private function twins(string $uid, array $nodes, array $u, array $auto, array $hand): array {
 		$this->twinOf = $this->twinVals = [];
-		$this->holdBelow($nodes, $hand, $auto);
+		$this->holdBelow($nodes, $auto);
 		$sorted = array_filter($nodes, fn ($n) => ($n['rules']['auto'] ?? []) !== []);
 		uasort($sorted, fn ($a, $b) => $a['depth'] <=> $b['depth']);   // from the top: what a tab takes may go on into a tab of its own
 		foreach ($uid === '' ? [] : $sorted as $id => $n) {

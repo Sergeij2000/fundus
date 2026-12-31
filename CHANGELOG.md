@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.47 — 2026-12-31
+**Fixed**
+- **New files are found by their name at once,** also those synchronised from a computer. Until now the name, too, waited for the background run, and that did everything else first. The same goes for renamed files. The contents follow with the next background run, which now begins with the files that wait.
+- **"Undo" only takes the filing back.** Rules, names and aliases entered in the meantime stay. A tab made for the filing used to vanish with its rule; now it stays once you have given it a rule or another name.
+- **A tab with a rule of its own takes its papers out of the tabs beside it.** Brought into "Manuals" by its folder, a paper also stayed in the tab of its maker.
+
+**New**
+- **"Saved" in green** appears at the bottom of the window when a change to a binder, a tab or a rule has been saved.
+
 ## 1.3.6.46 — 2026-12-31
 **New**
 - **A new tab below a tab that made itself.** In "File away" and in the settings ("+ Tab"), for example "Estate" right below the name of a recipient. In the properties, type the way: "Sample, Erika › Estate". The tab above becomes a fixed one for it; it goes on collecting its papers and is sorted inside as before, also when its name becomes an alias later.

@@ -615,6 +615,26 @@
 				},
 			});
 		}
+		/**
+		 * Saved: said where the reader is (1.3.6.47, Jo). The line for messages stands below the tree, mostly out of sight, and since a change shows at once
+		 * nothing else told that it is kept. Said once for all changes made one after the other; green by FundusSaid (js/ask 02-said.js).
+		 */
+		let pillT = 0;
+		const pill = (text, bad) => {
+			const root = treeBox.closest('#fundus-admin') || document.body;
+			let p = root.querySelector('.fundus-savedpill');
+			if (!p) {
+				p = el('div', 'fundus-savedpill');
+				p.setAttribute('role', 'status');
+				p.appendChild(el('span', ''));
+				root.appendChild(p);
+			}
+			p.firstChild.textContent = (bad ? '' : '✓ ') + text;
+			p.classList.toggle('fundus-pillbad', bad);
+			p.classList.add('fundus-pillon');
+			clearTimeout(pillT);
+			pillT = setTimeout(() => p.classList.remove('fundus-pillon'), bad ? 8000 : 2500);
+		};
 		const settled = async (e) => {
 			veil(false);
 			if (e && o.truth) {
@@ -632,6 +652,9 @@
 			}
 			redraw();
 			msg.textContent = e ? e.message : o.doneText !== undefined ? o.doneText : t('Saved');
+			if (!o.local) {
+				pill(e ? e.message : t('Saved'), !!e);
+			}
 			if (uncounted) {
 				countSoon();
 			}

@@ -138,12 +138,9 @@ trait BinderAlike {
 
 	/** Rule 2, for evaluate(): the lessons of all nodes on what their rules hold. */
 	private function lessons(array $nodes, array $u, array $auto): array {
-		$this->taught = [];
 		foreach ($nodes as $id => $n) {
 			foreach ($n['rules']['like'] ?? [] as $p) {
-				$set = $this->alikeSet($p, $u);
-				$auto[$id] = ($auto[$id] ?? []) + $set;
-				$this->taught[$id] = ($this->taught[$id] ?? []) + $set;
+				$auto[$id] = ($auto[$id] ?? []) + $this->alikeSet($p, $u);
 			}
 			$own = $this->ownYears($nodes, $id);
 			foreach ($own === [] ? [] : $this->saidYears($n, $u) as $f => $y) {
@@ -852,7 +849,80 @@ trait BinderAlike {
 
 	// ------------------------------------------------------------------ taken back (rule 8)
 
+	/*
+	 * ONLY WHAT THE STEP DID (1.3.6.47, Jo: a tab with its rule had vanished). Between a filing and its "Undo" the reader may have changed the settings: given
+	 * the new tab a rule, entered names or aliases. Until then "Undo" put the binders' rules and all names back as they had been before the filing – and with
+	 * them went everything entered since; a tab made for the filing went, rule and all. Now keepUndo() keeps what the step changed, and undoAlike() changes just
+	 * that back, where it still stands as the step left it. A tab made for it goes only if nobody has done anything with it since.
+	 * Test: tests/server/binder_undo.php
+	 */
+
+	/** What one step changed, piece by piece: [way, was there, before, is there, after]. Lists count as one piece. @return list<array> */
+	private static function changes(mixed $was, mixed $is, array $way = []): array {
+		$map = fn ($x) => is_array($x) && ($x === [] || !array_is_list($x));
+		if (!$map($was) || !$map($is)) {
+			return $was === $is ? [] : [[$way, true, $was, true, $is]];
+		}
+		$out = [];
+		foreach ($was + $is as $k => $_) {
+			if (!array_key_exists($k, $was) || !array_key_exists($k, $is)) {
+				$out[] = [[...$way, $k], array_key_exists($k, $was), $was[$k] ?? null, array_key_exists($k, $is), $is[$k] ?? null];
+			} else {
+				$out = array_merge($out, self::changes($was[$k], $is[$k], [...$way, $k]));
+			}
+		}
+		return $out;
+	}
+
+	/** changes() taken back in $now, except where something else stands there by now. */
+	private static function changedBack(array $now, array $changes): array {
+		foreach ($changes as [$way, $had, $was, $has, $is]) {
+			if ($way === []) {
+				$now = $now == $is && is_array($was) ? $was : $now;
+				continue;
+			}
+			$last = array_pop($way);
+			$at = &$now;
+			foreach ($way as $k) {
+				if (!is_array($at[$k] ?? null)) {
+					unset($at);
+					continue 2;
+				}
+				$at = &$at[$k];
+			}
+			if (array_key_exists($last, $at) === $has && (!$has || $at[$last] == $is)) {
+				if ($had) {
+					$at[$last] = $was;
+				} else {
+					unset($at[$last]);
+				}
+			}
+			unset($at);
+		}
+		return $now;
+	}
+
+	/** What a tab says besides its place: name and rules; for "nobody has done anything with it since". */
+	private static function saysOf(array $n): string {
+		return md5((string)json_encode([$n['name'], $n['rules']]));
+	}
+
 	private function keepUndo(string $uid, ?array $u): void {
+		if ($u !== null) {
+			$nodes = $this->nodes($uid);
+			$u['did'] = [];
+			foreach ($u['rules'] as $n => $r) {
+				$u['did'][$n] = isset($nodes[$n]) ? self::changes($r, $nodes[$n]['rules']) : [];
+			}
+			// (corrected after the filing: what the reader had given it by then counts, too)
+			$bare = fn ($r) => self::cleanRules(array_intersect_key($r, ['auto' => 1, 'of' => 1, 'like' => 1, 'unlike' => 1])) == $r;
+			$u['made'] = array_values(array_filter($u['made'], fn ($n) => isset($nodes[$n]) && $bare($nodes[$n]['rules'])));
+			$u['says'] = array_map(fn ($n) => self::saysOf($n), array_intersect_key($nodes, array_flip($u['made'])));
+			if (isset($u['slots'])) {
+				$u['slotsDid'] = self::changes($u['slots'], $this->slotStore($uid));
+			}
+			unset($u['slots'], $u['rules']);
+		}
 		$c = $this->config();
 		if ($c) {
 			$u === null ? $c->deleteUserValue($uid, 'fundus', 'filing_undo') : $c->setUserValue($uid, 'fundus', 'filing_undo', base64_encode((string)gzdeflate((string)json_encode($u))));   // packed: a binder with thousands of papers
@@ -881,8 +951,12 @@ trait BinderAlike {
 				$qb->delete('fundus_binder_doc')->where($qb->expr()->eq('uid', $qb->createNamedParameter($uid)))
 					->andWhere($qb->expr()->in('file_id', $qb->createNamedParameter($some, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
 			}
-			if (is_array($u['slots'] ?? null)) {
+			$nodes = $this->nodes($uid);
+			$whole = array_filter($u['made'], fn ($n) => isset($nodes[$n]) && ($u['says'][$n] ?? '') === self::saysOf($nodes[$n]));
+			if (is_array($u['slots'] ?? null)) {   // a step from before 1.3.6.47
 				$this->keepSlots($uid, $u['slots']);
+			} elseif (($u['slotsDid'] ?? []) !== []) {
+				$this->keepSlots($uid, self::changedBack($this->slotStore($uid), $u['slotsDid']));
 			}
 			$rows = [];
 			foreach ($u['marks'] as $f => $ms) {
@@ -893,7 +967,12 @@ trait BinderAlike {
 				}
 			}
 			OneCommit::rows($this->db, 'fundus_binder_doc', ['binder_id', 'file_id', 'uid', 'mode'], $rows);
-			foreach ($u['rules'] as $n => $r) {   // commits: the few binders of the step, inside the one commit
+			foreach ($u['did'] ?? [] as $n => $did) {   // commits: the few binders of the step, inside the one commit
+				if (isset($nodes[(int)$n]) && $did !== []) {
+					$this->set($uid, (int)$n, null, self::changedBack($nodes[(int)$n]['rules'], $did));
+				}
+			}
+			foreach ($u['rules'] ?? [] as $n => $r) {   // a step from before 1.3.6.47; commits: the few binders of the step, inside the one commit
 				if (isset($nodes[(int)$n])) {
 					$this->set($uid, (int)$n, null, $r);
 				}
@@ -902,6 +981,9 @@ trait BinderAlike {
 				foreach (array_reverse($u['made']) as $n) {   // commits: tabs made a moment ago, inside the one commit
 					$now = $this->nodes($uid);
 					$sub = isset($now[$n]) ? $this->subtree($now, $n) : [];
+					if (array_diff($sub, $whole) !== []) {
+						continue;   // it has a rule or another name by now, or a tab of its own: it stays
+					}
 					$used = array_filter($this->handOf($uid), fn ($ms) => array_intersect_key($ms, array_flip($sub)) !== []);
 					if ($sub !== [] && $used === [] && !array_filter($sub, fn ($s) => $now[$s]['rules']['like'] !== [])) {
 						$this->delete($uid, $n);
