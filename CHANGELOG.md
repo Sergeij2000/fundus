@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.52 — 2026-12-31
+**Fixed**
+- A PDF or folder moved or renamed in Nextcloud lay at its old place in the filing until the background run had read it again, for minutes. Search and folders had the new place at once; now the filing does, too, with its numbers.
+- The same for mails after a mail account was given another name.
+
 ## 1.3.6.51 — 2026-12-31
 **New**
 - **Kinds of document of your own:** in the administration settings under "Document recognition", "Kind of document", "+ Kind of document …". A name and some words are enough; one of them on the first page or in the file name makes a document this kind. They can be renamed and deleted, built-in ones switched off.

@@ -1233,6 +1233,7 @@ class MailService {
 					}
 					$this->store->tree()->refresh(array_keys($docs));
 				});
+				$this->store->touched(array_keys($docs));   // the filing goes by folders, too (1.3.6.52)
 			}
 		}
 		$this->store->markChanged();

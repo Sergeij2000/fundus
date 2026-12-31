@@ -1721,7 +1721,7 @@ class IndexStore {
 	}
 
 	/**
-	 * THESE ENTRIES ARE SOMETHING ELSE NOW (1.3.6.42): type, sender or recipient. The filing looks at them alone, like at entries just read – by the very same
+	 * THESE ENTRIES ARE SOMETHING ELSE NOW (1.3.6.42): type, sender or recipient, folder or name (movePaths()). The filing looks at them alone, like at entries just read – by the very same
 	 * way, their time of reading (BinderService::placed(), cards()). The mark is for a second change within the same second. @param int[] $ids
 	 */
 	public function touched(array $ids): void {
@@ -2829,11 +2829,13 @@ class IndexStore {
 	 * A file or folder was moved or renamed: its entry – and for a folder every entry below it – gets the
 	 * new place at once, so the list shows it there and it opens (1.0.4.21). They are marked to be read
 	 * again (the words of the new name and folders); their old words stay findable until then.
+	 * The filing shows them at the new place at once as well: touched().
 	 *
 	 * @return int number of entries moved
 	 */
 	public function movePaths(string $owner, int $fileId, string $old, string $new, string $newName, bool $folder, ?string $kind = null): int {
-		$n = OneCommit::run($this->db, function () use ($owner, $fileId, $old, $new, $newName, $folder, $kind): int {
+		$ids = [$fileId];
+		$n = OneCommit::run($this->db, function () use ($owner, $fileId, $old, $new, $newName, $folder, $kind, &$ids): int {
 			$qb = $this->db->getQueryBuilder();
 			$qb->update('fundus_docs')
 				->set('path', $qb->createNamedParameter($new))
@@ -2867,9 +2869,11 @@ class IndexStore {
 					$n += $up->executeStatement();
 				}
 			}
-			$this->tree()->refresh(array_merge([$fileId], array_map(fn ($row) => (int)$row['file_id'], $rows ?? [])));
+			$ids = array_merge([$fileId], array_map(fn ($row) => (int)$row['file_id'], $rows ?? []));
+			$this->tree()->refresh($ids);
 			return (int)$n;
 		});
+		$this->touched($ids);   // the filing goes by folders and names, too (1.3.6.52, Jo: a PDF moved in Nextcloud lay at its old place there until the background run had read it)
 		$this->markChanged();
 		return (int)$n;
 	}
