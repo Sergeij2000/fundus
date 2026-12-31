@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.48 — 2026-12-31
+**Fixed**
+- **A folder entered in the settings vanished when a paper was filed.** With "File away" still open, filing the paper once more set the rules of the tab back to what they had been before, and the folder just entered was gone. Settings and "File away" now each store only what was changed there.
+
+**Changed**
+- **A folder named in a rule goes first.** All documents in it lie in that tab, also those the binder above would not take, and no other binder or tab takes them for a word, a sender or a recipient. Only what you file elsewhere by hand goes before that. Photos and clips are not affected, nor is a folder joined with something else. The filing is counted anew once.
+- "Saved" now appears in the section "Filing" of the settings, no longer at the bottom of the window.
+- `occ fundus:status` lists the binders and tabs removed last, with time and cause.
+
 ## 1.3.6.47 — 2026-12-31
 **Fixed**
 - **New files are found by their name at once,** also those synchronised from a computer. Until now the name, too, waited for the background run, and that did everything else first. The same goes for renamed files. The contents follow with the next background run, which now begins with the files that wait.

@@ -25,8 +25,67 @@ namespace OCA\Fundus\Service;
  *  7. A name is typed nowhere but at a level that takes one (Jo, 30.12.), and there the known ones are shown before anything is typed: namesFor(), the one
  *     list for all such fields (js/ask 06-names.js). Either order of the name, any part of it.
  * Tests: tests/server/binder_lines.php, tests/ui/rule_lines.js
+ *
+ * A NAMED FOLDER GOES FIRST (1.3.6.48, Jo: "a folder named explicitly shall always hold and show the documents in it; that goes before other rules")
+ *  a. A line that is one folder and nothing else holds by itself, like one with a recipient (rule 3): whatever the binders above ask for. Until then a tab
+ *     "Manuals" with the folder of all manuals showed only those Fundus had recognised as manuals, because the binder above asked for that.
+ *  b. A document in such a folder lies in no binder or tab that wants it for another reason – a word, a sender, a kind of paper. Above and below the tab that
+ *     names the folder all stays as it is, and two that name it both show it.
+ *  c. Before it goes only what was done with the document itself: filed by hand, along with one like it, or taken out (then it lies in the inbox).
+ *  d. Papers only. Photos and clips have binders that take all of their kind; "All photos" would lose those of a folder with a tab of its own.
+ *  e. A folder joined with something ("folder and word") is a condition, not a place: rules as ever. So is one in a binder that asks for kinds of paper.
+ * One change of a folder rule counts all binders anew, since each may lose or get papers (treeKeys()). Test: tests/server/binder_folders.php
  */
 trait BinderLines {
+	/** The folders named by rule a, in lower case, with those who name them. @return array<string,list<int>> */
+	private static function namedFolders(array $nodes): array {
+		$out = [];
+		foreach ($nodes as $id => $n) {
+			if (($n['rules']['types'] ?? []) === [] && ($n['rules']['media'] ?? '') === '') {
+				foreach ($n['rules']['folders'] ?? [] as $f) {
+					$out[mb_strtolower(rtrim($f, '/'), 'UTF-8')][] = $id;
+				}
+			}
+		}
+		ksort($out);
+		return $out;
+	}
+
+	/** Rule b: $auto without what a named folder keeps for others. $all: all of the user's nodes, $auto may be of some of them. */
+	private function foldersFirst(array $all, array $u, array $auto): array {
+		$named = self::namedFolders($all);
+		if ($named === []) {
+			return $auto;
+		}
+		$mine = [];   // folder of a document => the nodes that may have what lies in it, null: all
+		$mayOf = function (string $dir) use (&$mine, $named, $all): ?array {
+			if (!array_key_exists($dir, $mine)) {
+				$may = [];
+				for ($d = $dir; $d !== ''; $d = substr($d, 0, (int)strrpos($d, '/'))) {
+					foreach ($named[$d] ?? [] as $id) {
+						$may += $this->wayUp($all, $id) + array_fill_keys($this->subtree($all, $id), true);
+					}
+				}
+				$mine[$dir] = $may === [] ? null : $may;
+			}
+			return $mine[$dir];
+		};
+		foreach ($auto as $id => $set) {
+			foreach ($set as $f => $_) {
+				$d = $u[$f];
+				if (!empty($d['image']) || !empty($d['clip'])) {
+					continue;   // rule d
+				}
+				$low = mb_strtolower((string)$d['path'], 'UTF-8');
+				$may = $mayOf(substr($low, 0, (int)strrpos($low, '/')));
+				if ($may !== null && !isset($may[$id])) {
+					unset($auto[$id][$f]);
+				}
+			}
+		}
+		return $auto;
+	}
+
 	private const PARTS = ['to', 'doctor', 'bank', 'sender', 'from', 'word', 'folder'];
 	private const LEVEL = ['to' => 'person', 'from' => 'sender'];
 	private const SINGLE = ['word' => 'words', 'from' => 'senders', 'folder' => 'folders'];
@@ -90,10 +149,11 @@ trait BinderLines {
 		return array_filter($line, fn ($p) => $p[0] === 'to' || Slots::own($p[0])) !== [];
 	}
 
-	/** The rules with nothing but their lines with a recipient; null: there are none. */
+	/** The rules with nothing but what holds by itself: lines with a recipient, named folders (rule a); null: there is none. */
 	private static function freeRules(array $rules): ?array {
 		$lines = array_values(array_filter($rules['lines'] ?? [], fn ($l) => self::free($l)));
-		return $lines === [] ? null : ['lines' => $lines] + self::cleanRules(['types' => $rules['types'] ?? [], 'media' => $rules['media'] ?? '']);
+		$folders = $rules['folders'] ?? [];
+		return $lines === [] && $folders === [] ? null : ['lines' => $lines, 'folders' => $folders] + self::cleanRules(['types' => $rules['types'] ?? [], 'media' => $rules['media'] ?? '']);
 	}
 
 	/** Rule 6. */

@@ -791,7 +791,8 @@ class ApiController extends Controller {
 			if ($op === 'add') {
 				$extra += $b->addTab($uid, $parent, is_string($name) ? $name : '');   // also below a tab that made itself (FIRM TABS in BinderTwins)
 			} elseif ($op === 'set') {
-				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null);
+				$was = $this->request->getParam('was', null);   // the rules as the page knew them: only what was changed there is stored
+				$b->set($uid, $id, is_string($name) ? $name : null, is_array($rules) ? $rules : null, is_array($was) ? $was : null);
 			} elseif ($op === 'del') {
 				$extra['gone'] = $b->emptyNode($uid, $id, true);   // one door with the filing in the app (BinderBack)
 				$extra['n'] = $extra['gone']['tabs'] + 1;

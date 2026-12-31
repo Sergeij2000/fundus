@@ -483,8 +483,8 @@ trait BinderAlike {
 				array_map(fn ($f) => [$node, $f, $uid, -1], array_keys($stay + array_intersect_key($all ?? [], $out))));
 		}
 		foreach ($rules as $n => $r) {   // commits: the few binders on both ways, inside the one commit
-			$undo['rules'][$n] = $nodes[$n]['rules'];
-			$this->set($uid, $n, null, $r);
+			$undo['rules'][$n] = $this->rulesNow($uid, $n) ?? $nodes[$n]['rules'];
+			$this->set($uid, $n, null, $r, $nodes[$n]['rules']);
 		}
 		unset($this->setsOf[$uid]);
 		// rule 13: it lies where the reader put it and nowhere else

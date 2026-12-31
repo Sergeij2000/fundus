@@ -980,7 +980,7 @@ trait BinderOrder {
 				$this->keepSlots($uid, $s);
 			}
 			$undo = ['token' => bin2hex(random_bytes(8)), 'rules' => [$node => $n['rules']], 'marks' => [], 'files' => [], 'made' => [], 'slots' => $was];
-			$this->set($uid, $node, null, ['auto' => $levels] + $n['rules']);
+			$this->set($uid, $node, null, ['auto' => $levels] + $n['rules'], $n['rules']);
 			$this->keepUndo($uid, $undo);
 			return ['token' => $undo['token'], 'id' => $id, 'node' => $node, 'path' => implode(' › ', $n['path']), 'marks' => [], 'vague' => false, 'n' => 0, 'docs' => [], 'near' => [],
 				'years' => null, 'year' => null, 'else' => 0, 'only' => true];

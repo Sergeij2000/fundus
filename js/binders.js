@@ -615,24 +615,17 @@
 			});
 		}
 		/**
-		 * Saved: said where the reader is (1.3.6.47, Jo). The line for messages stands below the tree, mostly out of sight, and since a change shows at once
-		 * nothing else told that it is kept. Said once for all changes made one after the other; green by FundusSaid (js/ask 02-said.js).
+		 * Saved: said in the section "Filing" of the personal settings, and only there (Jo, 31.12.: "no general display at the bottom of the window"). The place
+		 * for it (o.saved) stands at the head of the section and stays in sight while one scrolls inside it (sticky). Green by FundusSaid (js/ask 02-said.js).
 		 */
-		let pillT = 0;
-		const pill = (text, bad) => {
-			const root = treeBox.closest('#fundus-admin') || document.body;
-			let p = root.querySelector('.fundus-savedpill');
-			if (!p) {
-				p = el('div', 'fundus-savedpill');
-				p.setAttribute('role', 'status');
-				p.appendChild(el('span', ''));
-				root.appendChild(p);
+		let savedT = 0;
+		const saidSaved = () => {
+			if (o.saved) {
+				o.saved.textContent = '✓ ' + t('Saved');
+				o.saved.classList.add('fundus-bd-savedon');
+				clearTimeout(savedT);
+				savedT = setTimeout(() => o.saved.classList.remove('fundus-bd-savedon'), 3000);
 			}
-			p.firstChild.textContent = (bad ? '' : '✓ ') + text;
-			p.classList.toggle('fundus-pillbad', bad);
-			p.classList.add('fundus-pillon');
-			clearTimeout(pillT);
-			pillT = setTimeout(() => p.classList.remove('fundus-pillon'), bad ? 8000 : 2500);
 		};
 		const settled = async (e) => {
 			veil(false);
@@ -651,8 +644,8 @@
 			}
 			redraw();
 			msg.textContent = e ? e.message : o.doneText !== undefined ? o.doneText : t('Saved');
-			if (!o.local) {
-				pill(e ? e.message : t('Saved'), !!e);
+			if (!e) {
+				saidSaved();
 			}
 			if (uncounted) {
 				countSoon();
@@ -706,8 +699,9 @@
 			// kept in the node at once: the next change – before the answer – builds on it (1.3.2.2)
 			n.rules = r;
 			const save = (patch) => {
+				const was = JSON.parse(JSON.stringify(r));   // the server stores what changed since then, not the whole: the app may file at the same time
 				Object.assign(r, patch);
-				return change({ op: 'set', id: n.id, rules: Object.assign({}, r) }, undefined, true);   // (tabs that make themselves come with the count)
+				return change({ op: 'set', id: n.id, rules: Object.assign({}, r), was }, undefined, true);   // (tabs that make themselves come with the count)
 			};
 			const box = el('div', 'fundus-dr-row fundus-bd-rules fundus-bd-rules2');
 			// the rules in plain rows (1.2.7.65, Jo: "over-complex, not understandable"): label left, the entries as

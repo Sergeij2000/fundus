@@ -134,7 +134,7 @@ trait BinderKept {
 		}
 		$nodes = $this->nodes($uid);
 		$now = $this->treeKeys($uid, $nodes);
-		return array_fill_keys(array_keys(array_filter($this->topsOf($nodes + $h['virt']), fn ($top) => ($now[$top] ?? '') !== ($h['parts'][$top] ?? ''))), true);
+		return array_fill_keys(array_keys(array_filter($this->topsOf($nodes + $h['virt']), fn ($top) => strtok(($now[$top] ?? '') . '.', '.') !== strtok(($h['parts'][$top] ?? '') . '.', '.'))), true);
 	}
 
 	private static function pieceKey(string $uid, int $id, string $at): string {

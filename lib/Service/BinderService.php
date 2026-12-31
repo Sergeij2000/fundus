@@ -512,9 +512,17 @@ class BinderService {
 		return $id;
 	}
 
-	/** Name and/or rules of a node. */
-	public function set(string $uid, int $id, ?string $name, ?array $rules): void {
+	/**
+	 * Name and/or rules of a node.
+	 * $was: the rules as the caller knew them. Then only what he changed is written, on top of what is stored by now (1.3.6.48, Jo: the folder just entered in the
+	 * settings was gone when he filed a paper). The settings page and "File away" are open at the same time and each used to store the whole set as it knew it:
+	 * whoever came last took away what the other had entered. Test: tests/server/binder_undo.php
+	 */
+	public function set(string $uid, int $id, ?string $name, ?array $rules, ?array $was = null): void {
 		$had = $this->own($uid, $id)['rules'];
+		if ($rules !== null && $was !== null) {
+			$rules = self::onTop($this->rulesNow($uid, $id) ?? $had, self::cleanRules($was + $had), self::cleanRules($rules + $was + $had));
+		}
 		if ($rules !== null) {
 			$rules += ['like' => $had['like'], 'unlike' => $had['unlike'], 'of' => $had['of'] ?? null];   // who does not speak of the lessons leaves them (proposals, an older app)
 		}
@@ -536,10 +544,44 @@ class BinderService {
 		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 	}
 
+	/** What was changed from $was to $new, done to $now: a value or an order as it is wanted, of a list what came and what went. */
+	private static function onTop(array $now, array $was, array $new): array {
+		foreach ($now + $was + $new as $k => $_) {
+			$a = $was[$k] ?? null;
+			$b = $new[$k] ?? null;
+			$c = $now[$k] ?? null;
+			if ($a == $b) {
+				continue;
+			}
+			if (is_array($a) && is_array($b) && is_array($c) && $a != $c && !in_array($k, ['auto', 'of'], true)) {
+				$gone = array_filter($a, fn ($x) => !in_array($x, $b));
+				$come = array_filter($b, fn ($x) => !in_array($x, $a) && !in_array($x, $c));
+				$b = array_values(array_merge(array_filter($c, fn ($x) => !in_array($x, $gone)), $come));
+			}
+			$now[$k] = $b;
+		}
+		return $now;
+	}
+
+	/** The rules as they are stored at this moment, also when this request read them a while ago; inside a commit no one else changes them until it ends. */
+	private function rulesNow(string $uid, int $id): ?array {
+		$lock = '';
+		try {
+			$lock = $this->db->inTransaction() && in_array((string)$this->db->getDatabaseProvider(), ['mysql', 'mariadb', 'postgres'], true) ? ' FOR UPDATE' : '';
+		} catch (\Throwable $e) {
+			// an older Nextcloud: without
+		}
+		$r = $this->db->executeQuery('SELECT rules FROM `*PREFIX*fundus_binder` WHERE id = ? AND uid = ?' . $lock, [$id, $uid]);
+		$x = $r->fetchOne();
+		$r->closeCursor();
+		return $x === false ? null : self::cleanRules(json_decode(is_resource($x) ? (string)stream_get_contents($x) : (string)$x, true) ?: []);
+	}
+
 	/** A node, the tabs below it and what was put into them by hand. @return how many nodes went */
 	public function delete(string $uid, int $id): int {
 		$this->own($uid, $id);
 		$gone = $this->subtree($this->nodes($uid), $id);
+		$this->noteGone($uid, $id, count($gone));
 		foreach (['fundus_binder_doc' => 'binder_id', 'fundus_binder' => 'id'] as $table => $col) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete($table)->where($qb->expr()->in($col, $qb->createNamedParameter($gone, IQueryBuilder::PARAM_INT_ARRAY)))
@@ -547,6 +589,32 @@ class BinderService {
 		}
 		unset($this->nodesOf[$uid], $this->setsOf[$uid]);
 		return count($gone);
+	}
+
+	/**
+	 * When which binder or tab was removed, and by what (1.3.6.48, Jo: a tab had vanished and nobody could say how). The last 20, in the user's settings
+	 * on his own server; "occ fundus:status USER" shows them.
+	 */
+	private function noteGone(string $uid, int $id, int $n): void {
+		try {
+			$by = [];
+			foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 12) as $t) {
+				if (str_starts_with((string)($t['class'] ?? ''), 'OCA\\Fundus\\') && !in_array($t['function'], ['noteGone', 'delete', '{closure}', 'run'], true) && !str_contains($t['function'], '{closure')) {
+					$by[$t['function']] = true;
+				}
+			}
+			$c = $this->config();
+			$list = $c ? json_decode((string)$c->getUserValue($uid, 'fundus', 'filing_gone', '[]'), true) : [];
+			array_unshift($list, ['t' => time(), 'p' => implode(' › ', $this->nodes($uid)[$id]['path']), 'n' => $n, 'by' => implode(' < ', array_slice(array_keys($by), 0, 4))]);
+			$c?->setUserValue($uid, 'fundus', 'filing_gone', (string)json_encode(array_slice($list, 0, 20)));
+		} catch (\Throwable $e) {
+			// removed all the same
+		}
+	}
+
+	/** @return list<array{t:int,p:string,n:int,by:string}> newest first */
+	public function goneList(string $uid): array {
+		return json_decode((string)$this->config()?->getUserValue($uid, 'fundus', 'filing_gone', '[]'), true) ?: [];
 	}
 
 	/** How many levels a node and its tabs take (1: no tabs). */
@@ -1229,6 +1297,12 @@ class BinderService {
 			$this->uIdx = null;
 		}
 		$auto = [];
+		$named = [];   // node => what lies in the folders it names (A NAMED FOLDER GOES FIRST in BinderLines)
+		foreach (self::namedFolders($nodes) as $ids) {
+			foreach ($ids as $id) {
+				$named[$id] ??= $this->levelSet(self::cleanRules(['folders' => $nodes[$id]['rules']['folders']]), $u) ?? [];
+			}
+		}
 		foreach ($nodes as $id => $n) {
 			if ($level[$id] === null) {
 				$auto[$id] = [];   // a node without rules of its own: only what is put there by hand (and its tabs)
@@ -1242,6 +1316,14 @@ class BinderService {
 				}
 			}
 			$set ??= [];
+			// below a tab that names a folder: sorted on from all that lies there, whatever the binders above that tab ask for
+			$so = $level[$id];
+			for ($m = $nodes[$n['parent']] ?? null, $g = 0; $named !== [] && $m !== null && $g <= self::MAX_DEPTH; $m = $nodes[$m['parent']] ?? null, $g++) {
+				if (isset($named[$m['id']])) {
+					$set += array_intersect_key($so, $named[$m['id']]);
+				}
+				$so = $level[$m['id']] === null ? $so : array_intersect_key($so, $level[$m['id']]);
+			}
 			// pictures only where a node on the way down takes them (1.2.7.9), clips the same (1.2.7.12)
 			$pics = false;
 			$clips = false;
@@ -1297,6 +1379,7 @@ class BinderService {
 				}
 			}
 		}
+		$auto = $this->foldersFirst($uid === '' ? $nodes : $this->nodes($uid) + $nodes, $u, $auto);   // (BinderLines)
 		$auto = $this->lessons($nodes, $u, $auto);
 		// by hand: out of a node takes it out of those below; in counts for the node
 		foreach ($hand as $f => $marks) {
@@ -1470,7 +1553,7 @@ class BinderService {
 	/** What the filing kept is worth: other binders, rules, marks by hand or types give another key. */
 	private function setsKey(string $uid, array $nodes): string {
 		$hand = $nodes === [] ? [] : $this->handOf($uid);
-		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto20']) ?: '');
+		return md5(json_encode([$nodes, array_map(fn ($n) => $this->slotKey($uid, self::namedLevels($n['rules'])), $nodes), $hand, $this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'auto21']) ?: '');
 	}
 
 	/** The filing the other way round, for the cards. $p: as placed() gives it, with key, at and made. */

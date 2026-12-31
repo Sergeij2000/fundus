@@ -73,6 +73,13 @@ class Status extends Command {
 			}
 		}
 		$output->writeln('  Waiting in queue:   ' . $s['queue']);
+		foreach ($uid !== null ? [(string)$uid] : $this->store->owners() as $who) {
+			$gone = \OCP\Server::get(\OCA\Fundus\Service\BinderService::class)->goneList($who);
+			$output->writeln($gone === [] ? [] : ['  Binders and tabs removed (' . $who . '), newest first:']);
+			foreach ($gone as $g) {
+				$output->writeln(sprintf('    %s  %s%s  (%s)', date('Y-m-d H:i:s', (int)$g['t']), $g['p'], $g['n'] > 1 ? ' and ' . ($g['n'] - 1) . ' below it' : '', $g['by']));
+			}
+		}
 		// the one-off clean-up of encoded data (1.2.6.18)
 		$g = fn (string $k, string $d = '0') => $this->config->getAppValue('fundus', $k, $d);
 		$tb = ['step' => $g('blobs_step', ''), 'found' => (int)$g('blobs_found'), 'pruned' => (int)$g('blobs_pruned'),

@@ -108,14 +108,15 @@ trait BinderBranches {
 			}
 		}
 		$out = [];
+		$named = '.' . md5((string)json_encode(self::namedFolders($nodes)));   // each may keep papers from every other binder (BinderLines, A NAMED FOLDER GOES FIRST)
 		foreach ($mine as $top => $m) {
-			$out[$top] = md5(json_encode([$m, array_map(fn ($t) => $rules[$t], array_keys($not[$top] ?? []))]) ?: uniqid('', true));
+			$out[$top] = md5(json_encode([$m, array_map(fn ($t) => $rules[$t], array_keys($not[$top] ?? []))]) ?: uniqid('', true)) . $named;   // before the dot: its own rules (unsure() in BinderKept)
 		}
 		return $out;
 	}
 
 	private function commonKey(string $uid): string {
-		return md5(json_encode([$this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'branch6']) ?: '');
+		return md5(json_encode([$this->store->classStamp(), $this->closedOf($uid), $this->privateFolders($uid), 'branch7']) ?: '');
 	}
 
 	/** @return array<int,int> node => its top binder */
@@ -245,6 +246,9 @@ trait BinderBranches {
 				}
 				foreach (array_filter($n['rules']['lines'] ?? [], fn ($l) => self::free($l)) as $l) {   // so do lines with a recipient
 					$may += $this->lineMay($uid, $l, array_keys($takes));
+				}
+				foreach ($n['rules']['folders'] ?? [] as $fo) {   // and named folders
+					$may += $this->store->tree()->inDirs($this->store->tree()->branch($uid, $fo), array_keys($takes));
 				}
 			}
 			foreach ($hand as $f => $marks) {

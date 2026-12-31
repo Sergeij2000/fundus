@@ -26,6 +26,7 @@ $o = $_['ocr'];
 			</div>
 			<div id="fundus-bd-proposal" class="fundus-bd-proposal" hidden></div>
 			<div id="fundus-bd-own-view">
+			<p class="fundus-bd-savedbar" role="status"><span id="fundus-bd-saved" class="fundus-bd-savedmsg"></span></p>
 			<div id="fundus-bd-tree" class="fundus-bd-tree"></div>
 			<p class="fundus-admin-row fundus-bd-actions">
 				<button type="button" id="fundus-bd-add"><?php p($l->t('New filing binder')); ?></button>
