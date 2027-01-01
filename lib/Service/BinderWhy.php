@@ -117,7 +117,8 @@ trait BinderWhy {
 		foreach ($rules['words'] as $w) {
 			$at = $this->headHits($w, $this->wordSet($w, $u))[$f] ?? null;
 			if ($at !== null) {
-				$out[] = $put($at === 'top' && !self::isJoined($w) ? $this->l->t('“{name}” in the file name or title') : $this->l->t('“{name}” in the text'), $w);
+				$to = (string)($this->store->paper()->rolesOf([$f])[$f]['to'] ?? '');
+				$out[] = $put(Names::isCommunity($to) && preg_match('/(?<!\p{L})' . preg_quote($w, '/') . '(?!\p{L})/iu', $to) === 1 ? $this->l->t('“{name}” in the recipient') : ($at === 'top' && !self::isJoined($w) ? $this->l->t('“{name}” in the file name or title') : $this->l->t('“{name}” in the text')), $w);
 			}
 		}
 		foreach ($rules['senders'] as $x) {
@@ -142,6 +143,9 @@ trait BinderWhy {
 		}
 		if (in_array($u[$f]['doctype'] ?? '', $rules['types'], true)) {
 			$out[] = $put($this->l->t('recognised as “{name}”'), array_column($this->types(), 'name', 'id')[$u[$f]['doctype']] ?? $u[$f]['doctype']);
+		}
+		if ($rules['types'] !== [] && !in_array($u[$f]['doctype'] ?? '', $rules['types'], true) && $this->ofKinds($u, $rules['types'], $u) !== []) {
+			$out[] = $this->l->t('invoice to an owners’ community');
 		}
 		if (($rules['media'] ?? '') !== '') {
 			$out[] = $rules['media'] === 'images' ? $this->l->t('it is a photo or video') : $this->l->t('it is a web clip');

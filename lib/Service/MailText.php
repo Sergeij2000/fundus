@@ -18,6 +18,7 @@ namespace OCA\Fundus\Service;
  *  4. An address counts only as the first thing in the text and written out. "View in browser" at the top of a newsletter is none.
  *     It becomes the clip's source, stands under the heading as with a web page and, alone in its line, goes from the text.
  *  5. The dialog asks for that address before the mail is fetched, from the text in the index: the same function, so both always agree.
+ *  6. A web page sent to oneself: isPage().
  * Tests: server/mail_text.php, server/mail_clip.php, ui/mail_clip.js
  */
 final class MailText {
@@ -223,6 +224,23 @@ final class MailText {
 	/** Rule 5: the address from a mail's text as the index holds it, '' without. */
 	public static function addressOf(string $text): string {
 		return self::address(implode("\n", self::withoutHead(preg_split('/\R/u', trim(mb_substr($text, 0, 6000))) ?: [])))[0];
+	}
+
+	/**
+	 * Rule 6 (1.3.6.71, Jo: an article sent to himself "is quite clearly a clip"): the mail begins with a web address and went from somebody to himself – another
+	 * mailbox of his, or the same family name. Such a mail lies with the clips, has no kind of its own, and no binder's words take it. Not by the address alone:
+	 * bills and newsletters begin with a link, too. @param string $text as the index holds it, the addresses at its end
+	 */
+	public static function isPage(string $text): bool {
+		if (self::addressOf($text) === '' || !preg_match_all('/(?:^|\n)From: ([^\n]+)\nTo: ([^\n]+)/', explode(MailService::ATT_MARK, $text, 2)[0], $m)) {
+			return false;
+		}
+		$words = function (string $line): array {
+			$s = preg_replace('/@[^\s>,;]*/u', ' ', $line) ?? $line;   // the mail service says nothing: half the world is at the same
+			return array_filter(preg_split('/[^\p{L}]+/u', mb_strtolower($s, 'UTF-8')) ?: [], fn ($w) => mb_strlen($w, 'UTF-8') > 2 && !in_array($w, ['info', 'mail', 'the', 'und', 'and', 'von'], true));
+		};
+		$last = count($m[1]) - 1;
+		return array_intersect($words($m[1][$last]), $words($m[2][$last])) !== [];
 	}
 
 	/** A line without what Markdown adds, to be compared. */

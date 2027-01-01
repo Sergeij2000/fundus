@@ -97,6 +97,7 @@ class IndexStore {
 	 * @return array{0:array,1:array} as PaperRoles::ofDoc() and DocTypes::classify()
 	 */
 	public static function recognise(array $row, string $content, ?array $pages): array {
+		$pages = $pages === null ? null : PdfLines::spelled($pages, $content);
 		$roles = PaperRoles::ofDoc($row, $content, $pages);
 		return [$roles, DocTypes::classify($row + ['roles' => $roles, 'page' => $pages[0] ?? []], $content)];
 	}
@@ -116,6 +117,9 @@ class IndexStore {
 				throw $e;   // a collision: the entry is saved again as a whole
 			}
 			// the table not there yet (before the update ran)
+		}
+		if ((string)($row['kind'] ?? '') === MailService::KIND) {   // a web page sent to oneself lies with the clips (MailText, rule 6)
+			$changed = $this->tree()->asClip((int)$row['file_id'], MailText::isPage($content)) || $changed;
 		}
 		return $this->saveClass((int)$row['file_id'], $class);
 	}

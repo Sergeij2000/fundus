@@ -196,7 +196,7 @@ class DirTree {
 			$owner = (string)$d['owner'];
 			$path = (string)$d['path'];
 			$dir = self::dirOf($path);
-			$what = self::whatOf((string)($d['kind'] ?? ''), (string)$d['mimetype'], $path);
+			$what = !empty($d['page']) ? self::CLIP : self::whatOf((string)($d['kind'] ?? ''), (string)$d['mimetype'], $path);
 			$taken = self::ownMonth($d, $what);
 			$id = self::idOf($owner, $dir);
 			$rows[(int)$d['file_id']] = [(int)$d['file_id'], $owner, $id, $what, self::monthOf($path, (int)$d['mtime'], $taken, $what === self::PICTURE), $taken];
@@ -230,13 +230,30 @@ class DirTree {
 		}
 		foreach (array_chunk($ids, self::CHUNK) as $chunk) {
 			$taken = $this->column('fundus_place', 'taken', 'file_id', $chunk);
+			$clips = $this->clips($chunk);
 			$docs = [];
 			foreach ($this->docRows($chunk) as $row) {
 				$t = (int)($taken[(int)$row['file_id']] ?? 0);
-				$docs[] = $row + ['taken' => $t, 'dated' => $t];
+				$docs[] = $row + ['taken' => $t, 'dated' => $t, 'page' => (string)$row['kind'] === MailService::KIND && isset($clips[(int)$row['file_id']])];
 			}
 			$this->put($docs);
 		}
+	}
+
+	/** A mail that is a web page sent to oneself counts as a clip (MailText, rule 6), any other one as a document. Said by IndexStore::settle(). @return bool something else than before */
+	public function asClip(int $id, bool $is): bool {
+		if (!$this->there()) {
+			return false;
+		}
+		$qb = $this->db->getQueryBuilder();
+		return $qb->update('fundus_place')->set('what', $qb->createNamedParameter($is ? self::CLIP : self::DOC, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('file_id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('what', $qb->createNamedParameter($is ? self::DOC : self::CLIP, IQueryBuilder::PARAM_INT)))->executeStatement() > 0;
+	}
+
+	/** Which of these count as clips. @param int[] $ids @return array<int,true> */
+	public function clips(array $ids): array {
+		return !$this->there() ? [] : array_map(fn () => true, array_filter($this->column('fundus_place', 'what', 'file_id', $ids), fn ($w) => (int)$w === self::CLIP));
 	}
 
 	/** @param int[] $ids */
@@ -265,7 +282,20 @@ class DirTree {
 			}
 			$r->closeCursor();
 		}
-		return array_map(function ($d) use ($text) {
+		// mails: only whether one is a web page sent to oneself. The addresses stand at the end of its text, so the few that begin with a link are read whole
+		$pages = [];
+		foreach (array_chunk(array_map(fn ($d) => (int)$d['file_id'], array_filter($docs, fn ($d) => (string)$d['kind'] === MailService::KIND)), self::CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'content')->from('fundus_docs')->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->like($qb->createFunction('SUBSTR(' . $qb->getColumnName('content') . ', 1, 400)'), $qb->createNamedParameter('%http%')));
+			$r = $qb->executeQuery();
+			while (($row = $r->fetch()) !== false) {
+				$pages[(int)$row['file_id']] = MailText::isPage(is_resource($row['content']) ? (string)stream_get_contents($row['content']) : (string)$row['content']);
+			}
+			$r->closeCursor();
+		}
+		return array_map(function ($d) use ($text, $pages) {
+			$d['page'] = $pages[(int)$d['file_id']] ?? false;
 			$c = $text[(int)$d['file_id']] ?? '';
 			return $d + ['taken' => self::takenOf($c), 'dated' => self::datedOf($c)];
 		}, $docs);

@@ -85,11 +85,15 @@ class BinderService {
 			$rows = $this->store->docs($miss);
 			$heads = $this->store->heads($miss, self::HEAD);
 			$cls = $this->store->classesOf($miss);
+			$roles = $this->store->paper()->rolesOf($miss);
 			foreach ($miss as $f) {
 				$name = (string)($rows[$f]['name'] ?? '');
 				$name = preg_replace('/\.[A-Za-z0-9]{1,5}$/', '', $name) ?? $name;
 				// the top: file name, title and the subject line Fundus recognised ("Betreff: …")
 				$top = mb_strtolower(strtr($name, ['_' => ' ', '-' => ' ', '.' => ' ']) . "\n\n" . (string)($rows[$f]['title'] ?? '') . "\n\n" . (string)($cls[$f][3] ?? ''), 'UTF-8');
+				// an owners' community it is addressed to is as sure as a title: "WEG" (1.3.6.71). Not any recipient: one's own name is on everything
+				$to = (string)($roles[$f]['to'] ?? '');
+				$top .= Names::isCommunity($to) ? "\n\n" . mb_strtolower($to, 'UTF-8') : '';
 				$this->headOf[$f] = [$top, (string)($heads[$f] ?? '')];
 			}
 		}
@@ -958,6 +962,7 @@ class BinderService {
 		}
 		$cls = $this->store->classesOf(array_keys($docs));
 		$right = $this->misread($uid);
+		$pages = $this->store->tree()->clips(array_keys(array_filter($docs, fn ($d) => (string)($d['kind'] ?? '') === MailService::KIND)));   // web pages sent by mail
 		foreach ($docs as $f => $d) {
 			if ((string)($d['kind'] ?? '') === 'code' && !isset($byHand[(int)$f])) {
 				continue;
@@ -968,7 +973,7 @@ class BinderService {
 			}
 			$out[(int)$f] = ['path' => (string)($paths[$f] ?? $d['path'] ?? ''), 'sender' => (string)$c[1], 'note' => (string)($d['note'] ?? ''),
 				'doctype' => (string)$c[0], 'kind' => (string)($d['kind'] ?? ''), 'mime' => (string)($d['mimetype'] ?? ''),
-				'owner' => (string)($d['owner'] ?? $uid), 'image' => self::isPicture((string)($d['mimetype'] ?? ''), (string)($d['path'] ?? '')), 'clip' => (string)($d['kind'] ?? '') === 'clip',
+				'owner' => (string)($d['owner'] ?? $uid), 'image' => self::isPicture((string)($d['mimetype'] ?? ''), (string)($d['path'] ?? '')), 'clip' => (string)($d['kind'] ?? '') === 'clip' || isset($pages[(int)$f]),
 				'mtime' => (int)($d['mtime'] ?? 0)];
 			$out[(int)$f]['only'] = !self::filable($out[(int)$f]);
 		}
@@ -1196,6 +1201,24 @@ class BinderService {
 		return in_array($type, self::SPEAKING_TYPES, true) && array_intersect($words, array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), DocWords::words('kind_' . $type))) !== [];
 	}
 
+	/**
+	 * Those of $set that are of one of these kinds. An invoice to an owners' community counts as its statement of charges, too (1.3.6.71, Jo: "the recipient says it
+	 * is the community's, so it belongs to Property › Statements of charges"): nobody of them has bought anything, it is shared out among them.
+	 */
+	private function ofKinds(array $set, array $types, array $u): array {
+		$out = array_filter($set, fn ($f) => in_array($u[$f]['doctype'] ?? '', $types, true), ARRAY_FILTER_USE_KEY);
+		if (in_array('settlement', $types, true) && !in_array('invoice', $types, true)) {
+			$out += $this->toCommunity(array_filter($set, fn ($f) => ($u[$f]['doctype'] ?? '') === 'invoice', ARRAY_FILTER_USE_KEY));
+		}
+		return $out;
+	}
+
+	/** Those of $set addressed to an owners' community (Names, rule 10). */
+	private function toCommunity(array $set): array {
+		$roles = $set === [] ? [] : $this->store->paper()->rolesOf(array_keys($set));
+		return array_filter($set, fn ($f) => ($roles[$f]['toFrom'] ?? '') !== 'mail' && Names::isCommunity((string)($roles[$f]['to'] ?? '')), ARRAY_FILTER_USE_KEY);
+	}
+
 	/** @var array{0:string,1:array}|null the index of the last large $u (what each rule catches, the template's trial) */
 	private ?array $idxMemo = null;
 
@@ -1310,7 +1333,7 @@ class BinderService {
 			}
 		}
 		if ($rules['types'] !== []) {
-			$set = array_filter($set, fn ($f) => in_array($u[$f]['doctype'] ?? '', $rules['types'], true), ARRAY_FILTER_USE_KEY);
+			$set = $this->ofKinds($set, $rules['types'], $u);
 		}
 		if ($images) {
 			$set = array_filter($set, fn ($f) => $u[$f]['image'], ARRAY_FILTER_USE_KEY);
@@ -2901,8 +2924,8 @@ class BinderService {
 	private function clipFolders(array $u, array $ids): array {
 		$dirs = [];
 		foreach (array_keys($ids) as $f) {
-			if (empty($u[$f]['clip'])) {
-				continue;
+			if (empty($u[$f]['clip']) || $u[$f]['kind'] === MailService::KIND) {
+				continue;   // (a mail has a mailbox, no folder)
 			}
 			$dir = rtrim(str_replace('\\', '/', dirname('/' . ltrim($u[$f]['path'], '/'))), '/');
 			if ($dir === '' || mb_strtolower($dir, 'UTF-8') === mb_strtolower(CollectService::BASE, 'UTF-8')) {

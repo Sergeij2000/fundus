@@ -344,7 +344,8 @@ trait BinderBranches {
 			return $out;
 		}
 		if (($rules['types'] ?? []) !== []) {
-			return $this->store->ofTypes($rules['types']);
+			// (an invoice to an owners' community counts as its statement of charges: ofKinds())
+			return $this->store->ofTypes(array_merge($rules['types'], in_array('settlement', $rules['types'], true) ? ['invoice'] : []));
 		}
 		return $media === 'images' || $media === 'clips' ? $tree->ofKind($uid, $what) : null;
 	}

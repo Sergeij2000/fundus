@@ -79,7 +79,7 @@ final class PaperKind {
 				return [$k, 'number', $n];
 			}
 		}
-		if (in_array('lab', $kinds, true) && preg_match_all('/(?<![\p{L}\d])\d+[.,]?\d*\s*(?:' . DocWords::of('units') . ')(?![\p{L}\d])/iu', $head, $m) >= 3 && self::topic(['lab'], $head, false) !== null) {
+		if (in_array('lab', $kinds, true) && preg_match_all('/(?<![\p{L}\d])\d+[.,]?\d*\s*(?:' . DocWords::of('units') . ')(?![\p{L}\d])/iu', $head, $m) >= 3 && self::topic(['lab'], $head) !== null) {
 			return ['lab', 'text', implode(', ', array_slice(array_unique($m[0]), 0, 3))];
 		}
 		if (($f = self::fields($kinds, $parts)) !== null) {
@@ -88,7 +88,7 @@ final class PaperKind {
 		if (($t = self::named($kinds, $title) ?? self::named($kinds, self::spoken($name))) !== null) {
 			return [$t[0], 'title', $t[1]];
 		}
-		if (($t = self::topic(array_values(array_intersect(self::TOPICS, $kinds)), $head, $bank)) !== null) {
+		if (($t = self::topic(array_values(array_intersect(self::TOPICS, $kinds)), $head, $bank ? $parts : null)) !== null) {
 			return [$t[0], 'text', $t[1]];
 		}
 		if (!in_array('letter', $off, true) && preg_match('/(?<!\p{L})(?:' . DocWords::of('kind_letter') . ')(?!\p{L})/iu', $head, $m)) {
@@ -246,17 +246,24 @@ final class PaperKind {
 	}
 
 	/** Rule 4. @return ?array{0:string,1:string} */
-	private static function topic(array $kinds, string $head, bool $bank): ?array {
+	private static function topic(array $kinds, string $head, ?array $bank = null): ?array {
 		$best = null;
 		foreach ($kinds as $k) {
 			$n = preg_match_all('/(?<![\p{L}\p{N}])(?:' . DocWords::of('kind_' . $k) . ')(?![\p{L}\p{N}])/iu', $head, $m);
 			$words = array_unique(array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), $m[0]));
-			$enough = $bank && $k === 'securities' ? $n > 0 : $n >= 4 && count($words) >= 2;   // a bank writes about accounts or securities: one word tells which
+			// a bank writes about accounts or securities: one word tells which – unless it is only mentioned in the letter's sentences (1.3.6.71)
+			$enough = $bank !== null && $k === 'securities' ? count($words) >= 2 || ($n > 0 && self::apart($bank, $m[0])) : $n >= 4 && count($words) >= 2;
 			if ($enough && ($best === null || $n > $best[2])) {
 				$best = [$k, implode(', ', $words), $n];
 			}
 		}
 		return $best === null ? null : [$best[0], $best[1]];
+	}
+
+	/** Does one of these words stand outside running text – in a heading, a field, a table? */
+	private static function apart(array $parts, array $words): bool {
+		$re = '/(?<![\p{L}\p{N}])(?:' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), array_unique($words))) . ')(?![\p{L}\p{N}])/iu';
+		return array_filter($parts, fn ($p) => !self::sentence($p['t']) && preg_match($re, $p['t'])) !== [];
 	}
 
 	/** "emailReceipt_20250520.pdf" → "email Receipt 20250520" */

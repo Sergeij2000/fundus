@@ -20,6 +20,7 @@ use Smalot\PdfParser\XObject\Form;
  *  2. The text laid over a scan lies in a "form" that the library does not find by its name. It belongs to the pages in their order – taken only when
  *     there is exactly one for each page that calls for one, else no lines: a wrong page is worse than none.
  *  3. Never the reason why a PDF cannot be read: any trouble here means "no lines". A page of more than MAX_PAGE bytes is a drawing, not a letter.
+ *  4. The blanks between the words come from the reading text: spelled() (1.3.6.71).
  * Used by lib/Pdf/pdf_text.php (a process of its own, no Nextcloud there) and TextExtractor. Test: tests/server/paper_roles.php
  */
 final class PdfLines {
@@ -28,6 +29,7 @@ final class PdfLines {
 	private const MAX_PAGE = 3000000;
 	private const MAX_LINES = 400;
 	private const MM = 2.834646;
+	private const SPELLED = 30000;      // signs of the text the lines are looked for in (rule 4)
 
 	/** @return ?list<list<array{0:float,1:float,2:float,3:string}>> the pages; null: nothing with a place */
 	public static function of(Document $pdf): ?array {
@@ -45,6 +47,58 @@ final class PdfLines {
 		} catch (\Throwable $e) {
 			return null;   // rule 3
 		}
+	}
+
+	/**
+	 * Rule 4. Where the words of a line end is worked out from the average width of a letter, so a name may be torn ("M uster") or run together ("ErikaMuster").
+	 * The reading text has its blanks from the library and is mostly right: every line found in it, leaving all blanks aside, takes them from there. A blank only
+	 * the line has goes when it cuts off a single capital; else it stays, for a text may be run together, too. Applied where lines and text meet
+	 * (IndexStore::recognise()), so lines kept before are read right without reading a PDF again. @param list<list<array>> $pages @return list<list<array>>
+	 */
+	public static function spelled(array $pages, string $text): array {
+		$text = mb_substr($text, 0, self::SPELLED, 'UTF-8');
+		$bare = '';
+		$blank = [];   // where in $bare a blank stands before the sign
+		foreach (preg_split('/[\s\x{00A0}]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $w) {
+			$blank[strlen($bare)] = true;
+			$bare .= $w;
+		}
+		if ($bare === '') {
+			return $pages;
+		}
+		foreach ($pages as &$lines) {
+			foreach ($lines as &$l) {
+				$words = explode(' ', $l[3]);
+				$key = implode('', $words);
+				if (mb_strlen($key, 'UTF-8') < 5 || ($at = strpos($bare, $key)) === false) {
+					continue;
+				}
+				$mine = [];
+				$n = 0;
+				foreach ($words as $i => $w) {
+					if ($n > 0 && !(!isset($blank[$at + $n]) && preg_match('/^\p{Lu}$/u', $words[$i - 1]) && preg_match('/^\p{Ll}/u', $w))) {
+						$mine[$n] = true;
+					}
+					$n += strlen($w);
+				}
+				for ($i = 1; $i < $n; $i++) {
+					if (isset($blank[$at + $i])) {
+						$mine[$i] = true;
+					}
+				}
+				ksort($mine);
+				$t = '';
+				$from = 0;
+				foreach (array_keys($mine) as $i) {
+					$t .= substr($key, $from, $i - $from) . ' ';
+					$from = $i;
+				}
+				$l[3] = mb_substr($t . substr($key, $from), 0, 200, 'UTF-8');
+			}
+			unset($l);
+		}
+		unset($lines);
+		return $pages;
 	}
 
 	/** The forms no page names, in their order. @param array<Page> $pages @return list<Form> */

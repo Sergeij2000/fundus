@@ -3,6 +3,18 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.71 — 2027-01-01
+**Changed**
+- The recipient is who stands above "c/o". An owners' community called by its street ("WEG Sample Street 18") is a name, no address; the long and the short word are one. New word list "Owners' community" in the document recognition.
+- Invoices to an owners' community lie with its statements of charges, no longer among the purchase receipts. Why a document lies there says so.
+- A mail sent to oneself that begins with a web address counts as a clip in the filing. Words of other binders do not take it.
+- A bank's letter that only mentions securities in a sentence is a letter.
+- Couples stand under their family name: "Sample, Max and Erika".
+
+**Fixed**
+- Names torn apart or run together by the PDF ("M uster", "ErikaMuster") are read as printed, also in documents read before.
+- The sender's small line is found above the marks of the post, and a company's name over two lines of the letterhead is read whole; one word of a logo is no sender.
+
 ## 1.3.6.70 — 2027-01-01
 **Changed**
 - Company names as recipients follow the rules for senders: one tab for all spellings, without the legal form. A name broken over two lines of the address field is read whole. The properties show it as printed.

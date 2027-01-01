@@ -32,7 +32,7 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 8;   // 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	public const RULE = 9;   // 9: owners' communities, what stands above "c/o", blanks from the text, a company over two lines (1.3.6.71); 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
 	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
@@ -171,6 +171,8 @@ final class PaperRoles {
 		$said = $person = $label = false;
 		$top = $lines[$i][1];
 		$mr = '/^(?:an |to )?(?:' . DocWords::of('mr') . ')(?!\p{L})/iu';
+		$care = '#^(?:' . DocWords::of('careof') . ')#iu';
+		$first = $i;
 		for ($k = $i - 1; $k >= 0; $k--) {
 			[$x, $y, , $t] = $lines[$k];
 			if (abs($x - $lines[$i][0]) > 5) {
@@ -189,10 +191,11 @@ final class PaperRoles {
 			if (preg_match_all('/\d/', $t) > preg_match_all('/\p{L}/u', $t)) {
 				break;   // the post's own marks
 			}
-			if (preg_match('/^\p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.? \d{1,4} ?\p{L}?$|^\d{1,5} \p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.?$/iu', $t) && count($block) > 1 && array_filter($block, fn ($b) => preg_match(self::streets(), $b) === 1) !== [] && !preg_match(self::streets(), $block[0])) {
+			if (preg_match('/^\p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.? \d{1,4} ?\p{L}?$|^\d{1,5} \p{L}[\p{L}.\- ]*(?:' . DocWords::of('streets') . ')\.?$/iu', $t) && !Names::isCommunity($t) && !preg_match($care, $block[0] ?? '') && count($block) > 1 && array_filter($block, fn ($b) => preg_match(self::streets(), $b) === 1) !== [] && !preg_match(self::streets(), $block[0])) {
 				break;   // a second street above a name: the letterhead's own address, printed right above
 			}
 			$top = $y;
+			$first = $k;
 			if (preg_match('/^(?:' . DocWords::of('tolabel') . ') ?:?$/iu', $t)) {
 				$said = $label = true;
 				$small = self::smallLine($lines, $k);
@@ -209,10 +212,20 @@ final class PaperRoles {
 				break;
 			}
 		}
-		if ($block !== [] && preg_match(self::streets(), (string)end($block))) {
-			array_pop($block);   // the street
+		if ($small === '' && !$label && $first < $i) {
+			$small = self::smallLine($lines, $first);   // the post's own marks stand between it and the address
 		}
-		$block = array_values(array_filter($block, fn ($t) => !preg_match('#^(?:' . DocWords::of('careof') . ')#iu', $t)));
+		$street = '';
+		if ($block !== [] && preg_match(self::streets(), (string)end($block)) && !Names::isCommunity((string)end($block))) {
+			$street = (string)array_pop($block);
+		}
+		foreach ($block as $j => $t) {
+			if (preg_match($care, $t)) {   // what stands above it is the recipient; a company's name may take the line below as well, "(limited)" always
+				$go = isset($block[$j + 1]) && (str_starts_with($block[$j + 1], '(') || Firms::goesOn($t, $block[$j + 1])) ? 2 : 1;
+				array_splice($block, $j, $j > 0 ? count($block) : $go);
+				break;
+			}
+		}
 		if ($block === [] || count($block) > 5) {
 			return null;
 		}
@@ -221,7 +234,10 @@ final class PaperRoles {
 			$name .= ' ' . $block[1];
 			array_splice($block, 1, 1);
 		}
-		if (isset($block[1]) && !$person && Firms::goesOn($name, $block[1])) {
+		if (preg_match('/^(?:' . DocWords::of('community') . ')$/u', $name)) {   // "Owners Association" / "Sample Street 18"
+			$name .= ($block[1] ?? $street) === '' ? '' : ' ' . ($block[1] ?? $street);
+			array_splice($block, 1, 1);
+		} elseif (isset($block[1]) && !$person && Firms::goesOn($name, $block[1])) {
 			$name .= ' ' . $block[1];
 			array_splice($block, 1, 1);
 		}
@@ -320,7 +336,7 @@ final class PaperRoles {
 				return [$own, 'head'];
 			}
 			foreach ($part as $l) {   // a company with its legal form
-				if (($n = Firms::atStart($l[3])) !== '') {
+				if (($n = Firms::atStart($l[3])) !== '' || ($n = Firms::atStart(self::onward($part, $l))) !== '') {
 					return [$n, $from];
 				}
 			}
@@ -347,7 +363,8 @@ final class PaperRoles {
 				continue;
 			}
 			$bare = str_replace(' ', '', $n);
-			if (str_contains(' ' . $again . ' ', ' ' . $n . ' ') || array_filter($m[1], fn ($d) => str_replace('-', '', strtolower($d)) === $bare) !== []) {
+			$logo = !str_contains($n, ' ') && array_filter($lines, fn ($o) => $o !== $l && abs($o[0] - $l[0]) < 3 && abs($o[1] - $l[1]) < 5) !== [];   // one word of a name over several lines
+			if (!$logo && str_contains(' ' . $again . ' ', ' ' . $n . ' ') || array_filter($m[1], fn ($d) => str_replace('-', '', strtolower($d)) === $bare) !== []) {
 				return [$l[3], 'head'];
 			}
 		}
@@ -358,6 +375,17 @@ final class PaperRoles {
 			}
 		}
 		return ['', ''];
+	}
+
+	/** A line of a company's name with the one below it, when that goes on with it: "Sample Energy" / "and Water Ltd"; '' when it does not. */
+	private static function onward(array $part, array $l): string {
+		foreach ($part as $o) {
+			if (abs($o[0] - $l[0]) < 2 && $o[1] > $l[1] + 1 && $o[1] < $l[1] + 6.5) {
+				return Firms::hasForm($o[3]) && Firms::atStart($o[3]) === '' && preg_match('/^\p{Lu}[^\d:@]{2,50}$/u', $l[3]) && (Firms::begunBefore($o[3]) || Firms::goesOn($l[3], $o[3]))
+					? $l[3] . ' ' . $o[3] : '';
+			}
+		}
+		return '';
 	}
 
 	/** The letterhead of somebody without a company: a person's name (or one the sheet repeats) with street and town on top, while the recipient's address stands below it. */

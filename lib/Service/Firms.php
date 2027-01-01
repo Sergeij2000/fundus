@@ -185,6 +185,12 @@ final class Firms {
 			|| (preg_match_all('/["“”„«»]/u', $line) === 1 && preg_match_all('/["“”„«»]/u', $next) === 1);
 	}
 
+	/** Does this line begin in the middle of a name, "and Water Ltd"? */
+	public static function begunBefore(string $line): bool {
+		$w = mb_strtolower((string)strtok(trim($line), ' '), 'UTF-8');
+		return DocWords::has('joins', $w) || DocWords::has('firmsmall', $w);
+	}
+
 	/**
 	 * Rule 7: the names this one was cut to until 1.3.6.68 – two words, and as many more as it needed to be one; "Musikschule Hans" for a double name until 1.3.6.60.
 	 * @return list<string> without the name itself

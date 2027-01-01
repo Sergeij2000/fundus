@@ -67,6 +67,7 @@ final class BinderTemplate {
 		$company = ['Betriebsrente', 'Betriebliche Altersversorgung', 'Betriebliche Altersvorsorge', 'Pensionskasse', 'Unterstützungskasse', 'Direktversicherung', 'Versorgungsanstalt'];
 		$disability = ['Berufsunfähigkeitsversicherung', 'Berufsunfähigkeit', 'Berufsunfähigkeitsrente', 'Erwerbsunfähigkeitsversicherung'];
 		$life = ['Lebensversicherung', 'Risikolebensversicherung', 'Kapitallebensversicherung', 'Private Rentenversicherung', 'Rückkaufswert'];
+		$old['home.utilities']['except'] = ['home.weg'];   // the community's own supply lies with the community (1.3.6.71)
 		$cars = $old['vehicles'];
 		$cars['except'] = ['cover'];
 		// how the papers lie inside (1.3.6.14, BinderOrder): only levels Fundus fills by itself or with the first name tapped – one nobody has a

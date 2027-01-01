@@ -30,6 +30,8 @@ namespace OCA\Fundus\Service;
  *  9. WITH AND WITHOUT "Dr." (1.3.6.68, Jo): "Dr. Erika Sample" and "Erika Sample" are one person – with a known given name only. "Dr. Sample" alone is not
  *     "Sample", and "jun." stays somebody else. untitled() and alike() say so; forms() goes on telling them apart, for what the reader entered as two stays two:
  *     whoever looks for a name among entries takes the exact one first.
+ * 10. OWNERS' COMMUNITIES (1.3.6.71, Jo) are called by their street: "WEG Sample Street 18" is a name, no address. isCommunity(), words: DocWords, 'community'.
+ * 11. COUPLES (1.3.6.71): "Max Sample und Frau Erika Sample" is "Max und Erika Sample", listed as "Sample, Max und Erika". couple(), asked by natural() and with it by all.
  * Test: tests/server/names.php
  */
 final class Names {
@@ -108,7 +110,7 @@ final class Names {
 
 	/** "Muster, Max-Peter Dr." → "Dr. Max-Peter Muster"; anything else as it is. $known: it is a person's name for sure (entered as a recipient). */
 	public static function natural(string $n, bool $known = false): string {
-		$n = trim(preg_replace('/\s+/u', ' ', trim($n, " \t\n\r\"'„“”")) ?? $n);
+		$n = self::community(trim(preg_replace('/\s+/u', ' ', trim($n, " \t\n\r\"'„“”")) ?? $n));
 		if (($t = self::bare($n)) !== $n && ($known || self::person($t) !== '')) {
 			$n = $t;
 		}
@@ -124,6 +126,39 @@ final class Names {
 			return $n;
 		}
 		return implode(' ', array_filter(array_map('trim', [$m[6], $m[2], $m[3], $m[4], $m[1], $m[5]]), fn ($x) => $x !== ''));
+	}
+
+	/** Rule 10: "Wohnungseigentümergemeinschaft Ahornstraße 18" is "WEG Ahornstraße 18", and rule 11. */
+	private static function community(string $n): string {
+		return self::isCommunity($n) ? preg_replace('/^(?=\p{L}*gemeinschaft)(?:' . DocWords::of('community') . '),? (?:der |des )?(?=\p{Lu})/u', 'WEG ', $n) ?? $n : self::couple($n);
+	}
+
+	/** A name as it is being typed: the long word for "WEG" counts from its first eight letters on. */
+	public static function typed(string $q): string {
+		$low = mb_strtolower($q, 'UTF-8');
+		$long = mb_strlen($q, 'UTF-8') < 8 ? [] : array_filter(DocWords::words('community'), fn ($w) => str_ends_with((string)$w, 'gemeinschaft') && str_starts_with((string)$w, $low));
+		return $long !== [] ? 'WEG' : (self::isCommunity($q) ? self::natural($q) : $q);
+	}
+
+	private const AND = '(?:und|and|u\.|&|\+)(?= \p{Lu})';   // "von und zu" joins no two
+
+
+	/** Rule 11: one family name for both, no "Mrs" in between; anything else as it is. */
+	private static function couple(string $n): string {
+		$mr = '(?i:(?:' . DocWords::of('mr') . ')\.? )';
+		if (!preg_match('/ ' . self::AND . ' /u', $n) || str_contains($n, ',') || !preg_match('/^' . $mr . '?(.+?) (' . self::AND . ') ' . $mr . '?(.+)$/u', $n, $m)
+			|| preg_match('/^' . $mr . '$/u', $m[1] . ' ')) {
+			return $n;
+		}
+		[, $a, $and, $b] = $m;
+		$family = (string)preg_replace('/^.* /u', '', $b);
+		if ($family === $b || self::person($b) === '') {
+			return $n;
+		}
+		if (str_ends_with($a, ' ' . $family) && self::person($a) !== '') {
+			$a = substr($a, 0, -strlen($family) - 1);
+		}
+		return self::person($a . ' ' . $family) !== '' ? $a . ' ' . $and . ' ' . $b : $n;
 	}
 
 	// ------------------------------------------------------------------ rule 7
@@ -194,6 +229,9 @@ final class Names {
 		if (!$known && ($t = self::person($n)) === '') {
 			return $n;
 		}
+		if (preg_match('/ ' . self::AND . ' /u', $t) && self::person($t) === '' && !str_contains($n, ',')) {
+			return $n;   // two with a family name each: under none of them
+		}
 		if ($known && $t === trim($n) && str_contains($t, ',')) {
 			return $t;
 		}
@@ -220,7 +258,9 @@ final class Names {
 
 	/** A name as compared: the natural order, small letters, a hyphen like a space ("N tv" also takes "n-tv", 1.3.5.3). */
 	public static function same(string $s): string {
-		$s = str_contains($s, ',') ? implode("\n", array_map(fn ($l) => self::natural($l), explode("\n", $s))) : $s;
+		if (str_contains($s, ',') || preg_match('/ ' . self::AND . ' |(?:' . DocWords::of('community') . ') /u', $s)) {
+			$s = implode("\n", array_map(fn ($l) => self::isCommunity($l) ? preg_replace('/(?:straße|strasse|str\.)(?!\p{L})/iu', 'str', self::natural($l)) ?? $l : self::natural($l), explode("\n", $s)));
+		}
 		if (preg_match('/["“”„«»‹›\'’‘‚]/u', $s)) {   // quotes are no part of a name (Firms, rule 2); "L'Angolo" keeps its sign
 			$s = preg_replace(['/["“”„«»‹›]|(?<!\p{L})[\'’‘‚]|[\'’‘‚](?!\p{L})/u', '/  +/'], ['', ' '], $s) ?? $s;
 		}
@@ -266,6 +306,9 @@ final class Names {
 		$u = self::natural($n);
 		if (self::turned($n)) {
 			return $u;
+		}
+		if (preg_match('/^(.+?) ' . self::AND . ' (.+ (\S+))$/u', $u, $c)) {   // rule 11
+			return self::person($c[1] . ' ' . $c[3]) !== '' && self::person($c[2]) !== '' ? $u : '';
 		}
 		if (!preg_match('/^(' . self::title() . '*)(' . self::WORD . ')((?: (?!(?:' . self::capital() . '|' . self::small() . ') )(?:' . self::WORD . '|\p{Lu}\.)){0,2}) ' . self::part() . self::family() . '(?: ' . self::generation() . ')?$/u', $u, $m) || self::noPerson($u)) {
 			return '';
@@ -326,7 +369,13 @@ final class Names {
 
 	/** A street with its number or a postcode with its town: never anybody's name. */
 	public static function isPlace(string $s): bool {
-		return preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::of('streets') . ')\.? \d/iu', $s) === 1;
+		return !self::isCommunity($s) && preg_match('/^\s*(?:D-? ?)?\d{4,5} \p{Lu}|(?:' . DocWords::of('streets') . ')\.? \d/iu', $s) === 1;
+	}
+
+	/** Rule 10: an owners' community with its street, "WEG Sample Street 18", or "Sample Street Homeowners Association". */
+	public static function isCommunity(string $s): bool {
+		$w = '(?:' . DocWords::of('community') . ')';
+		return preg_match('/^\s*' . $w . '(?:,? (?:der |des )?\p{Lu}|\s*$)|^\s*[\p{Lu}\d][^@:]* (?!WEG)' . $w . '\s*$/u', $s) === 1;
 	}
 
 	// ------------------------------------------------------------------ on a paper

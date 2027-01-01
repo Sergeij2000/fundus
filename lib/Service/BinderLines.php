@@ -452,7 +452,7 @@ trait BinderLines {
 		$hide = array_keys($this->privateIds($uid));   // taken off each time (NameList, rule 3)
 		$q = self::short($q, 100);
 		if ($q !== '' && !Names::isWild($q)) {   // typed whole: without what makes no other name, a legal form, a title
-			$q = Firms::hasForm($q) ? (Firms::name($q) ?: $q) : (Names::person($q) !== '' ? Names::untitled(Slots::core(Names::natural($q))) : $q);
+			$q = Firms::hasForm($q) ? (Firms::name($q) ?: $q) : (Names::person($q) !== '' ? Names::untitled(Slots::core(Names::natural($q))) : Names::typed($q));
 		}
 		$want = Alike::words(Alike::norm($q));
 		$form = fn (string $x): bool => preg_match('/^(?:co|' . DocWords::of('forms') . ')$/iu', $x) === 1 || DocWords::has('joins', $x);
