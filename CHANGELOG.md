@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.55 — 2027-01-01
+**New**
+- Filing, aliases at sender, doctor, bank, account and kind of document: every name or number Fundus knows at a level has its own “+ Alias …” now. One tap, choose the other spelling, and both lie in one tab. Before, the button only showed after a name had been entered, so at levels Fundus reads by itself nobody saw it.
+
+**Fixed**
+- An alias for a bank also works when Fundus tells the bank by the IBAN only. Such banks are in the list now, too.
+- Practices whose name consists of “practice” and one more word are found as an entry and as an alias.
+- A kind of document entered to get an alias no longer draws in every paper that merely mentions the word.
+
 ## 1.3.6.54 — 2027-01-01
 **Fixed**
 - Filing, in the properties in the app and in the settings: what was entered a moment ago no longer vanishes when an answer of the server comes in late. It had been saved all along, only the page showed an older state.

@@ -10,6 +10,7 @@
  *     o.kind      'word' or 'number': an entry of such a level (1.3.6.43); else a name
  *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
+ *     o.alias(name)  "+ Alias …" at every row (1.3.6.55): the name is entered and its alias asked for in one go; none: no such button
  *     o.have         names not to be offered again
  *     o.caught    { entry: [aliases] } – all there is at the level. What one of them holds is not offered any more (1.3.6.45, Jo), be it as the same name,
  *                 as an alias or by a star; typed all the same, the entry it belongs to is named. Not for the lines of the rules: there entries are chosen
@@ -61,6 +62,9 @@
 		lists.set(idOf(o), l);
 		if (!l.asking) {
 			l.asking = o.known(o.level, '', !!whole).then((a) => {
+				if (a.pending && l.a && (o.kind === 'word' || o.kind === 'number')) {   // being counted anew (something was just entered): the values known before stay on offer
+					a.names = a.names.concat(l.a.names.filter((x) => !a.names.some((y) => y.v === x.v)));
+				}
 				l.a = a;
 			}).finally(() => { l.asking = null; });
 		}
@@ -98,11 +102,11 @@
 		let mark = 0;
 		let gone = null;   // the name gone to with the arrows: it stays marked when the list is drawn anew
 		let timer = 0;
-		const take = (v) => {
+		const take = (v, run) => {
 			clearTimeout(timer);
 			keep.q = inp.value = '';
 			inp.blur();   // nothing typed is left: the page may be drawn anew
-			o.pick(v);
+			(run || o.pick)(v);
 		};
 		const lit = () => rows.forEach((r, i) => {
 			r.b.classList.toggle('fx-on', i === mark);
@@ -149,7 +153,17 @@
 					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
 				}
 				r.b.addEventListener('click', () => take(r.v));
-				list.appendChild(r.b);
+				if (!o.alias || r.star) {
+					list.appendChild(r.b);
+					return;
+				}
+				const line = el('div', 'fx-names-line');
+				const plus = el('button', 'fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'));
+				plus.type = 'button';
+				plus.setAttribute('aria-label', tr('Alias for “{name}”', { name: r.v }));
+				plus.addEventListener('click', () => take(r.v, o.alias));
+				line.append(r.b, plus);
+				list.appendChild(line);
 			});
 			lit();
 			note.textContent = o.known && !l.a && !l.failed ? tr('Loading …') : [l.failed || '', a.pending ? (sort === 'name' ? tr('Fundus is still working out senders and recipients: names may be missing here.') : tr('The filing is still being worked out: some may be missing here.')) : '',

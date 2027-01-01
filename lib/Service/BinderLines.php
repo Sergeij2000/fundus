@@ -458,6 +458,14 @@ trait BinderLines {
 				}
 			}
 		}
+		if ($k === 'bank') {   // known by its IBAN alone: it has a tab and never sent a paper (1.3.6.55)
+			$p = $this->countedNow($uid);
+			foreach ($p['virt'] ?? [] as $v) {
+				if ($v['auto'] === $k && empty($v['none']) && ($c = count(array_diff_key($p['sets'][$v['id']] ?? [], array_flip($hide)))) > 0 && !isset($out[Slots::nameKey((string)$v['name'])])) {
+					$put((string)$v['name'], $c);
+				}
+			}
+		}
 		// a level of one's own: what was entered there stands first, it is what the level is about
 		uksort($out, fn ($a, $b) => [$own && isset($told[$b]), $out[$b]['n'], $out[$a]['v']] <=> [$own && isset($told[$a]), $out[$a]['n'], $out[$b]['v']]);
 		$most = $want === [] ? 2000 : 60;

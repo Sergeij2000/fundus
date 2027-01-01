@@ -969,6 +969,9 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 .fx-names button.fx-names-row, #fundus-admin .fx-names button.fx-names-row { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; margin: 0; padding: 6px 9px; box-sizing: border-box; border: 0 !important;
 	border-bottom: 1px solid var(--ord-line) !important; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: normal; line-height: 1.35; text-align: left; overflow-wrap: anywhere; white-space: normal; cursor: pointer; }
 .fx-names button.fx-names-row.fx-on, #fundus-admin .fx-names button.fx-names-row.fx-on { background: #efe6c8; color: #4c3f10; }
+.fx-names-line { display: flex; align-items: center; border-bottom: 1px solid var(--ord-line); }
+.fx-names .fx-names-line button.fx-names-row, #fundus-admin .fx-names .fx-names-line button.fx-names-row { flex: 1 1 0; min-width: 0; align-items: center; border-bottom: 0 !important; }
+.fx-names-line > .fx-ord-alias { flex: none; margin-left: 6px !important; }
 .fx-names .fx-on .fx-ord-n { color: inherit; }
 .fx-names .fx-ord-n { flex: none; white-space: nowrap; }
 .fx-ord-words:has(> .fx-ord-nline > .fx-names) > .fx-names { display: none; }   /* an alias is being chosen: one list at a time */
@@ -1102,11 +1105,12 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		const namesOf = (l) => {
 			const w = el('div', 'fx-ord-words');
 			const name = l.kind === 'name';
-			const byItself = name && !String(l.k).startsWith('p:');   // Fundus reads it without any help
+			const kindOf = l.k === 'kind' && !!o.also;   // the kind of document: Fundus knows most of them, their tabs are offered like names
+			const byItself = (name || kindOf) && !String(l.k).startsWith('p:');   // Fundus reads it without any help
 			if (o.kind && !byItself && String(l.k).startsWith('p:')) {
 				w.appendChild(kinds(['name', 'word'], l.kind, (k) => k !== l.kind && o.kind(l, k)));
 			}
-			w.appendChild(el('div', 'fx-ord-what', byItself ? (l.k === 'person' ? tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')
+			w.appendChild(el('div', 'fx-ord-what', byItself ? (kindOf ? tr('Fundus recognises most kinds of document by itself. A word entered here counts wherever it stands in the text.') : l.k === 'person' ? tr('Fundus reads the recipient from the address by itself. Names entered here also count in the file name or title and as the patient in letters to a practice.')
 				: tr('Fundus reads this name from the document by itself. Names entered here also count in the file name or title.'))
 				: (name ? tr('Each of these gets a tab of its own. A name counts when it sent the document or got it, not when the text only mentions it.')
 					: (l.kind === 'number' ? (l.label ? tr('The number behind “{name}”', { name: l.label }) + '. ' : '') + tr('Every number gets a tab by itself. Enter one here to put others with it as aliases, or a name of your own for several numbers.')
@@ -1119,6 +1123,9 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				w.appendChild(el('div', 'fx-ord-what', name ? tr('The name is what the tab is called. Documents with one of its aliases lie there, too.')
 					: tr('What stands first in a line is what the tab is called. Documents with one of its aliases lie there, too.')));
 			}
+			if (!l.names.length && o.also && o.known && l.kind !== 'word' || !l.names.length && kindOf) {
+				w.appendChild(el('div', 'fx-ord-what', tr('Two spellings of the same? “+ Alias …” at a line puts them into one tab.')));
+			}
 			if (l.kind === 'word' && !o.also) {   // the administrator's template: words alone
 				const list = el('div', 'fx-ord-wordlist');
 				chips(list, l.names, (n) => leave(n, '', [], () => o.names(l, [], [n])));
@@ -1127,15 +1134,23 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				return w;
 			}
 			l.names.forEach((n) => w.appendChild(nameLine(l, n)));
-			if (l.kind === 'word') {
+			if (l.kind === 'word' && !(kindOf && o.known)) {
 				const list = el('div', 'fx-ord-wordlist');
 				list.appendChild(wordField((v) => o.names(l, v, [])));
 				w.appendChild(list);
 			} else {
-				w.appendChild(window.FundusNames({ tr, level: l.k, kind: l.kind, have: l.names, caught: caught(l), keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []) }));
+				w.appendChild(window.FundusNames({ tr, level: l.k, kind: l.kind, have: l.names, caught: caught(l), keep: keep.names[l.k] = keep.names[l.k] || {}, known: o.known, pick: (n) => o.names(l, [n], []),
+					alias: o.also ? (n) => {   // entered for its alias: taken back when none is chosen
+						keep.alias = keep.fresh = l.k + '|' + n;
+						keep.names.alias = {};
+						keep.typing = true;
+						o.names(l, [n], []);
+					} : null }));
 			}
 			return w;
 		};
+		/** The same entry, though the server may write it in another order ("Erika Sample", "Sample, Erika"). */
+		const alike = (a, b) => [a, b].map((x) => x.toLowerCase().split(/[^\p{L}\p{N}:]+/u).filter(Boolean).sort().join(' ')).reduce((x, y) => x === y);
 		/** An entry with its aliases in a line, as the lines of the rules: "Sample, Erika alias Sample, Erika Maria [+ Alias …]". */
 		const nameLine = (l, n) => {
 			const also = (l.also || {})[n] || [];
@@ -1148,9 +1163,14 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			if (!o.also) {
 				return box;
 			}
-			if (keep.alias === l.k + '|' + n) {
+			if (keep.alias && alike(keep.alias, l.k + '|' + n)) {
 				const shut = () => {
-					keep.alias = null;
+					const fresh = keep.fresh && alike(keep.fresh, l.k + '|' + n) && !also.length;
+					keep.alias = keep.fresh = null;
+					if (fresh) {
+						o.names(l, [], [n]);
+						return;
+					}
 					const now = nameLine(l, n);
 					box.replaceWith(now);
 				};
@@ -1158,12 +1178,13 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				x.setAttribute('aria-label', tr('Cancel'));
 				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), caught: caught(l), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
 					pick: (a) => {
-						keep.alias = null;
+						keep.alias = keep.fresh = null;
 						o.also(l, n, [a], []);
 					} }));
 			} else {
 				box.appendChild(btn('fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'), () => {
 					keep.alias = l.k + '|' + n;
+					keep.fresh = null;
 					keep.names.alias = {};
 					const now = nameLine(l, n);
 					box.replaceWith(now);
@@ -1392,6 +1413,19 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			box.append(p);
 		});
 		box.append(menu);
+		const typing = keep.typing;
+		keep.typing = false;
+		if (typing) {   // after "+ Alias …" at a name of the list: its field stands at the top now
+			setTimeout(() => {
+				const f = menu.querySelector('.fx-ord-nline .fx-names input');
+				if (f && f.isConnected) {
+					if (!window.matchMedia('(pointer: coarse)').matches) {
+						f.focus({ preventScroll: true });
+					}
+					f.closest('.fx-ord-nline').scrollIntoView({ block: 'nearest' });
+				}
+			}, 0);
+		}
 		if (keep.at === '+' && o.own) {
 			ownForm();
 		} else if (keep.at !== undefined) {
@@ -1449,6 +1483,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
  *     o.kind      'word' or 'number': an entry of such a level (1.3.6.43); else a name
  *     o.known(level, typed, whole) → Promise({ names: [{ v, n, also }], more, pending, old }); none: nobody's papers are known (the administrator's template), only typing
  *     o.pick(name)   chosen or entered anew
+ *     o.alias(name)  "+ Alias …" at every row (1.3.6.55): the name is entered and its alias asked for in one go; none: no such button
  *     o.have         names not to be offered again
  *     o.caught    { entry: [aliases] } – all there is at the level. What one of them holds is not offered any more (1.3.6.45, Jo), be it as the same name,
  *                 as an alias or by a star; typed all the same, the entry it belongs to is named. Not for the lines of the rules: there entries are chosen
@@ -1500,6 +1535,9 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		lists.set(idOf(o), l);
 		if (!l.asking) {
 			l.asking = o.known(o.level, '', !!whole).then((a) => {
+				if (a.pending && l.a && (o.kind === 'word' || o.kind === 'number')) {   // being counted anew (something was just entered): the values known before stay on offer
+					a.names = a.names.concat(l.a.names.filter((x) => !a.names.some((y) => y.v === x.v)));
+				}
 				l.a = a;
 			}).finally(() => { l.asking = null; });
 		}
@@ -1537,11 +1575,11 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		let mark = 0;
 		let gone = null;   // the name gone to with the arrows: it stays marked when the list is drawn anew
 		let timer = 0;
-		const take = (v) => {
+		const take = (v, run) => {
 			clearTimeout(timer);
 			keep.q = inp.value = '';
 			inp.blur();   // nothing typed is left: the page may be drawn anew
-			o.pick(v);
+			(run || o.pick)(v);
 		};
 		const lit = () => rows.forEach((r, i) => {
 			r.b.classList.toggle('fx-on', i === mark);
@@ -1588,7 +1626,17 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 					r.b.append(el('span', 'fx-ord-n', Number(r.n).toLocaleString()));
 				}
 				r.b.addEventListener('click', () => take(r.v));
-				list.appendChild(r.b);
+				if (!o.alias || r.star) {
+					list.appendChild(r.b);
+					return;
+				}
+				const line = el('div', 'fx-names-line');
+				const plus = el('button', 'fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'));
+				plus.type = 'button';
+				plus.setAttribute('aria-label', tr('Alias for “{name}”', { name: r.v }));
+				plus.addEventListener('click', () => take(r.v, o.alias));
+				line.append(r.b, plus);
+				list.appendChild(line);
 			});
 			lit();
 			note.textContent = o.known && !l.a && !l.failed ? tr('Loading …') : [l.failed || '', a.pending ? (sort === 'name' ? tr('Fundus is still working out senders and recipients: names may be missing here.') : tr('The filing is still being worked out: some may be missing here.')) : '',

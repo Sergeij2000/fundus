@@ -191,6 +191,8 @@ Unter **Regeln** bei **Sortiert nach** auf **+ Stufe** und dann **Eigene Stufe �
 
 Aliase gibt es an jeder Stufe, an der etwas eingetragen wird, auch an eigenen:
 
+- **Absender, Arzt, Bank:** Tippe auf die Stufe. Dort stehen die Namen, die Fundus schon kennt, jeder mit **+ Alias …**. Antippen, die andere Schreibweise wählen, fertig. So liegen zum Beispiel „Stadtwerke Muster“ und „Muster Energie“ in einem Register.
+- **Konto und Art des Dokuments:** genauso.
 - **Wörter:** „Haftpflicht“ mit dem Alias „Liability“. Beides liegt im Register „Haftpflicht“.
 - **Nummern:** Jede Nummer hat von selbst ihr Register. Sollen zwei Konten zusammen liegen, trage bei **Konto** einen Namen ein, zum Beispiel „Haushalt“, und gib ihm beide Kontonummern als Alias.
 

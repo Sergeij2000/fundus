@@ -19,6 +19,9 @@ namespace OCA\Fundus\Service;
  *   may have other spellings; what the entry says is what the tab is called. Names and words are looked for in all their spellings. A NUMBER is never looked
  *   for: Fundus reads the paper's own (its account, not one in a booking), and only that one is compared (sameNumber()). An entry with numbers as its
  *   aliases may be called anything: "Household alias 1234567 alias 7654321".
+ *   WHAT FUNDUS READS BY ITSELF GOES THROUGH THE ENTRIES, TOO (1.3.6.55, Jo: aliases "not only at the recipient, but also at sender, bank, doctor and so on"):
+ *   a bank known by its IBAN stands nowhere on the paper by name, so it was never compared with what was entered – entryOf() for all names read.
+ *   The name of a kind of document, entered at the level "Kind" to get an alias, is not looked for in the text of a paper whose kind is known: "invoice" stands in many a letter.
  * How they are used: THE ORDER INSIDE A BINDER in BinderOrder. Pure functions on text, no database. Test: tests/server/slots.php
  *
  * A placeholder is a level of the order ("Doctor"); what it stands for on one paper is its value ("Dr. Beispiel"). Kinds of finding the value:
@@ -36,8 +39,8 @@ final class Slots {
 	/** Levels of the kind "name" everybody has. */
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
-	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45 */
-	public const RULE = 7;
+	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45; 8: what was read by itself goes through the entries, 1.3.6.55 */
+	public const RULE = 8;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -157,6 +160,17 @@ final class Slots {
 		return array_merge(array_column($slot['vals'], 'n'), ...array_map(fn ($v) => $v['wild'] ?? [], $slot['vals']));
 	}
 
+	/** The entry a name read by itself belongs to: the same in either order, one of its aliases, or meant by a star. @return ?array{0:string,1:string} */
+	private static function entryOf(array $slot, string $name): ?array {
+		$forms = self::forms($slot['id'], $name);
+		foreach ($slot['vals'] as $v) {
+			if (array_intersect($forms, $v['c']) !== [] || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $name)) !== []) {
+				return [self::nameKey($v['n']), $v['n']];
+			}
+		}
+		return null;
+	}
+
 	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */
 	private static function known(array $slot, string $where, bool $part): ?array {
 		$best = null;
@@ -196,6 +210,9 @@ final class Slots {
 				return [self::nameKey($x['n']), $x['n']];
 			}
 		}
+		if ($kind === 'name' && trim($sender) !== '' && ($as = self::entryOf($slot, trim($sender))) !== null) {
+			return $as;   // whole, with its aliases: below, "practice" and the like are left out of the line, and "Practice Sampletown" was never found (1.3.6.55)
+		}
 		if ($kind === 'name' && self::own($slot['id'])) {   // whoever of its names sent the paper, or got it
 			$p = PaperRoles::patient((string)($paper['near'] ?? ''), self::told($slot));
 			return self::known($slot, $from, false) ?? self::known($slot, self::bothWays((string)($paper['to'] ?? '')), false)
@@ -207,6 +224,14 @@ final class Slots {
 			if ($slot['how'] === 'kind' && $type !== '') {
 				$look[] = [self::plainText(Alike::norm($type)), false];   // the kind Fundus knows, entered here under another word
 			}
+		}
+		if ($slot['how'] === 'kind' && $type !== '') {   // the reader's own words in the name and title, then the kind known, then what stands in the text – but no other kind's name
+			$v = self::known($slot, $from, false) ?? self::known($slot, $top, false) ?? self::entryOf($slot, $type);
+			if ($v !== null) {
+				return $v;
+			}
+			$kinds = self::allForms('kind', $slot['types'] ?? []);
+			$slot['vals'] = array_map(fn ($v) => ['c' => array_values(array_diff($v['c'], $kinds))] + $v, $slot['vals']);
 		}
 		foreach ($look as [$where, $part]) {
 			if (($v = self::known($slot, $where, $part)) !== null) {
@@ -227,6 +252,9 @@ final class Slots {
 			return $kind === 'name' && trim($sender) === '' ? self::known($slot, self::letterhead($raw, (string)($paper['to'] ?? '')), false) : null;
 		}
 		$key = in_array($slot['how'], ['label', 'plate', 'account'], true) ? self::numberKey($v) : mb_strtolower(Names::natural($v), 'UTF-8');
+		if ($kind === 'name' && ($as = self::entryOf($slot, $v)) !== null) {
+			return $as;
+		}
 		if ($slot['how'] === 'account') {
 			$key = self::accountKey($v);
 			$v = self::accountName($key);

@@ -382,7 +382,7 @@ trait BinderOrder {
 			return null;
 		}
 		return ['id' => $k, 'how' => self::howOf($s, $k), 'label' => (string)($s['own'][$k]['label'] ?? ''),
-			'vals' => $this->oneEach($uid, $k, $s['vals'][$k] ?? [])] + ($k === 'bank' ? ['banks' => $s['banks']] : []);
+			'vals' => $this->oneEach($uid, $k, $s['vals'][$k] ?? [])] + ($k === 'bank' ? ['banks' => $s['banks']] : []) + ($k === 'kind' ? ['types' => array_column($this->types(), 'name')] : []);
 	}
 
 	/**
@@ -424,7 +424,7 @@ trait BinderOrder {
 					$put = is_array($said) && Slots::kind($k, $def['how']) === 'number' ? Slots::sameNumber($def, $v) : $v;   // given by hand: by its entry, too
 					$own = $put === $v ? $said : null;
 					$v = $put;
-					if (is_string($said) && ($k === 'person' || $def['how'] === 'name')) {   // tapped as "Muster, Max": the name it has in the list
+					if (is_string($said) && Slots::kind($k, $def['how']) !== 'number') {   // tapped as "Muster, Max", or as an alias: the name it has in the list
 						$as = self::toldAs($k, $s['vals'][$k] ?? [], $said);
 						if ($as !== null) {
 							$v = [Slots::nameKey($as), $as];

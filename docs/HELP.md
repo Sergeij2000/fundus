@@ -191,6 +191,8 @@ Under **Rules**, at **Sorted by**, tap **+ Level** and then **A level of your ow
 
 There are aliases at every level something is entered at, your own ones as well:
 
+- **Sender, doctor, bank:** Tap the level. It lists the names Fundus knows already, each with **+ Alias …**. Tap it, choose the other spelling, done. “Sample Utilities” and “Sample Energy”, for example, then lie in one tab.
+- **Account and kind of document:** just the same.
 - **Words:** “Liability” with the alias “Haftpflicht”. Both lie in the tab “Liability”.
 - **Numbers:** Every number has its tab by itself. To keep two accounts together, enter a name at **Account**, for example “Household”, and give it both account numbers as aliases.
 
