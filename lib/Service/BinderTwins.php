@@ -26,6 +26,8 @@ namespace OCA\Fundus\Service;
  *  b. For everything that files or sorts it goes on as one that made itself: homeOf() leads to the binder whose order it is of. Filed into it, a paper gets
  *     its names (withTab()), and the panel shows and changes the order of that binder.
  *  c. It stands for its name only as long as that order has its level (stands()). Then it is an own tab like others.
+ *  d. Empty, with nothing below it and nothing the reader has said of it, it goes again, as one that made itself does (loosen(), 1.3.6.83, Jo: "Accounting" stood
+ *     there empty after its mails had gone to the company, and he had to remove it by hand). Should a paper bear the name again, it makes itself again.
  * Asked for by evaluate() (who holds it) and autoTabs() (which tabs are made), both through orderOf() and groupsOf() – never worked out a second way.
  * Tests: tests/server/binder_twins.php, tests/server/binder_firm.php
  */
@@ -186,6 +188,39 @@ trait BinderTwins {
 			$id = $have;
 		}
 		return [$id, $made];
+	}
+
+	/**
+	 * Rule d, after a count. @param int $not a tab somebody is looking at right now @return bool some went
+	 */
+	private function loosen(string $uid, int $not = 0): bool {
+		$nodes = $this->nodes($uid);
+		$firm = array_filter($nodes, fn ($n) => isset($n['rules']['of']) && $n['id'] !== $not && $n['name'] === $n['rules']['of'][2] && self::stands($nodes, $n)
+			&& $n['rules'] == self::cleanRules(['of' => $n['rules']['of']]));   // neither renamed nor given rules
+		$count = $firm === [] ? [] : $this->numbers($uid)['counts'];   // kept: a look costs nothing. Without the private files while those are locked, so only a hint
+		$firm = array_filter($firm, fn ($n) => ($count[$n['id']] ?? 0) === 0);
+		if ($firm === []) {
+			return false;
+		}
+		$p = $this->placed($uid);
+		if (!empty($p['stale'])) {
+			return false;   // the last result, not today's
+		}
+		$hand = [];
+		foreach ($this->handOf($uid) as $marks) {
+			$hand += $marks;
+		}
+		$gone = false;
+		uasort($firm, fn ($a, $b) => $b['depth'] <=> $a['depth']);   // from below: one may hang on another
+		foreach ($firm as $id => $n) {   // commits: one per tab, hardly ever more than one
+			if (($p['sets'][$id] ?? []) === [] && !isset($hand[$id]) && array_filter($nodes, fn ($x) => $x['parent'] === $id) === []
+				&& array_filter($p['virt'], fn ($v) => $v['parent'] === $id && ($p['sets'][$v['id']] ?? []) !== []) === []) {
+				$this->delete($uid, $id);
+				unset($nodes[$id]);
+				$gone = true;
+			}
+		}
+		return $gone;
 	}
 
 	/**

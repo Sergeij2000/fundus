@@ -481,7 +481,7 @@ Tap a binder to go into it. The search field now searches only in there. The lin
 You put **one** document in its place, Fundus looks for those like it and takes them along. Future ones go there by themselves.
 
 1. Choose the card in the list (press it long, on a computer click its box) and tap **File away** at the bottom. You can choose several. On a computer a right-click in the open document works, too.
-2. Go to the binder and tab it belongs to. If it does not exist yet, create it there with **New tab …**. **The same tabs as …** gives it the tabs of another one. This also works below a tab that made itself, for example “Estate” below the name of a recipient. What you file there lies only there and is not sorted by bank or year as well.
+2. Go to the binder and tab it belongs to. If it does not exist yet, create it there with **New tab …**. **The same tabs as …** gives it the tabs of another one. This also works below a tab that made itself, for example “Estate” below the name of a recipient. What you file there lies only there and is not sorted by bank or year as well. Such a tab goes again by itself when it is empty and no tab of your own lies in it any more.
 3. Tap **File here**.
 
 ![Filed, and others like it went along](place-done 80%)

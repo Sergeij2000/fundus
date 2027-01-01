@@ -2511,6 +2511,9 @@ class BinderService {
 			}
 			return $p->browse($uid, $id);
 		}
+		if ($work) {
+			$this->loosen($uid, $id);   // whoever has it counted clears away what stands empty (BinderTwins, rule d)
+		}
 		$out = $this->browseOwn($uid, $id, $quick, $work);
 		$card = $id === 0 && $p !== null ? $p->card($uid) : null;
 		if ($card !== null) {   // among the others, by its name

@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.83 — 2027-01-01
+**Empty tabs**
+- A tab that made itself and became firm because a tab was made below it goes again by itself when it is empty. It used to stand there until it was removed by hand. Tabs you made or renamed yourself stay.
+
 ## 1.3.6.82 — 2027-01-01
 **Mails of a department are filed under the company**
 - A mail from "Accounting - Sample Ltd" lay under "Accounting" although its sender was recognised as "Sample": the filing looked at the raw name of the mail as well, and a name entered before, or a mail once put there by hand, won. It goes by the recognised sender now, everywhere.

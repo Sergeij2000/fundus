@@ -339,11 +339,15 @@ trait BinderKept {
 				}
 				$h = FilingCache::open()->get('sets-' . md5($uid));
 				$this->renew = is_array($h) && ((int)($h['made'] ?? 0) < time() - self::RENEW || !$this->young($h));
-				if (!$this->renew && $this->head($uid) !== null) {
+				$this->l = $lang->l10nOf($uid);   // the months' names in the reader's language
+				if (!$this->renew && $this->head($uid) !== null && !$this->loosen($uid)) {
 					continue;
 				}
-				$this->l = $lang->l10nOf($uid);   // the months' names in the reader's language
 				$this->placed($uid);
+				$this->renew = false;
+				if ($this->loosen($uid)) {
+					$this->placed($uid);
+				}
 				unset($this->setsOf[$uid]);
 				$this->numbers($uid);
 			}
