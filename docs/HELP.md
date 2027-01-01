@@ -676,7 +676,9 @@ What Fundus has learned is shown in the [properties](#fh-filing-props) of the bi
 
 Your whole filing opens with its rules, at this binder. You can change everything as in the personal settings: enter rules, make, rename, move and delete binders and tabs. On a computer it stands beside the list; right-click another binder there and choose **Properties …** again, and it goes to that one. Changes count at once. A tap on the number shows the binder’s documents.
 
-Fundus makes a tab with ✱ by itself. It has no rules of its own, so those of the binder above it open. Proposals, resetting, export and import are only in the personal settings.
+Fundus makes a tab with ✱ by itself. It has no rules of its own, so those of the binder above it open. Proposals and resetting are only in the personal settings.
+
+At the very bottom **Export filing** saves your binders, tabs and rules as a file. **Import filing …** replaces your filing with such a file. Fundus asks first and offers to save the present filing. What you filed by hand is not in the file.
 
 <a id="fh-filing-back"></a>
 

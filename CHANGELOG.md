@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.84 — 2027-01-01
+**The filing as a file, in the app, too**
+- "Properties …" of a binder in the app has "Export filing" and "Import filing …" now, as the personal settings have them. Before the present filing is replaced Fundus asks and offers a copy.
+
 ## 1.3.6.83 — 2027-01-01
 **Empty tabs**
 - A tab that made itself and became firm because a tab was made below it goes again by itself when it is empty. It used to stand there until it was removed by hand. Tabs you made or renamed yourself stay.

@@ -676,7 +676,9 @@ Was Fundus beim Ablegen gelernt hat, steht in den [Eigenschaften](#fh-filing-pro
 
 Es öffnet sich deine ganze Ablage mit ihren Regeln, eingestellt auf diesen Ordner. Du kannst alles ändern wie in den persönlichen Einstellungen: Regeln eintragen, Ordner und Register anlegen, umbenennen, verschieben und löschen. Am Computer steht sie neben der Liste; klickst du dort einen anderen Ordner an und wählst wieder **Eigenschaften …**, springt sie dorthin. Änderungen gelten sofort. Ein Tipp auf die Anzahl zeigt die Dokumente des Ordners.
 
-Ein Register mit ✱ macht Fundus selbst. Es hat keine eigenen Regeln, deshalb öffnen sich die des Ordners darüber. Vorschläge, Zurücksetzen, Export und Import gibt es nur in den persönlichen Einstellungen.
+Ein Register mit ✱ macht Fundus selbst. Es hat keine eigenen Regeln, deshalb öffnen sich die des Ordners darüber. Vorschläge und Zurücksetzen gibt es nur in den persönlichen Einstellungen.
+
+Ganz unten sichert **Ablage exportieren** deine Ordner, Register und Regeln als Datei. **Ablage importieren …** ersetzt deine Ablage durch eine solche Datei. Fundus fragt vorher nach und bietet an, die jetzige Ablage zuerst zu sichern. Was du von Hand abgelegt hast, steht nicht in der Datei.
 
 <a id="fh-filing-back"></a>
 

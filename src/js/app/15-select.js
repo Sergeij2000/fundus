@@ -511,8 +511,8 @@
 		if (!fprops.page) {
 			window.FundusFolder.from(foldersPick);
 			fprops.page = window.FundusFilingPage({
-				t: tr, request: placeAsk,
-				msg: { set textContent(s) { if (s) { toast(s, 6000); } } },   // only what went wrong: nothing is said to be saved here (Jo, 1.3.6.48)
+				t: tr, request: placeAsk, fileUrl: D.api + '/api/binders/export',
+				msg: { set textContent(s) { if (s) { toast(s, 6000); } } },   // what went wrong, and what became of a file: nothing is said to be saved here (Jo, 1.3.6.48)
 				show: filingDocs,
 				deleted: (r) => filingDone(tr('“{name}” deleted', { name: r.name }) + (r.n ? ' · ' + tr('{n} into the inbox', { n: fmtN(r.n) }) : ''), r.token),
 				onDraw: (i) => {

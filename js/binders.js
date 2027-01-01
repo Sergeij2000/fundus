@@ -2048,7 +2048,8 @@
  *                       o.request(method, path, data) → Promise(answer)
  *                       o.edited()       a change was made on this page
  *                       o.deleted(gone)  a binder or tab is gone: { name, token … } of BinderBack::emptyNode(), the token undoes it
- *     → { editor, call(method, path, data), order (what a level needs, also for a proposal), add() (a new binder, its name to be typed), again() }
+ *                       o.fileUrl        the address the filing is downloaded from, as a file
+ *     → { editor, file (below), call(method, path, data), order (what a level needs, also for a proposal), add() (a new binder, its name to be typed), again() }
  *
  * RULES
  *  1. Every change is told to the lists, once it is quiet (THE LISTS FOLLOW BY THEMSELVES in js/ask 00-ask.js).
@@ -2126,8 +2127,100 @@
 				}
 			});
 		}
+		/*
+		 * THE FILING AS A FILE (1.2.7.55, Jo; here for both places since 1.3.6.84): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form – the
+		 * administrator can take it as the template, and a template's file can become the user's structure.
+		 */
+		const t = o.t;
+		const file = {
+			/**
+			 * The question before the present filing goes (proposal, file, reset): what is removed, and a copy first. n: { binders, tabs, hand }; w: title, text before
+			 * the list, after, ok, say (where it says why nothing happened), failed. → true: go on
+			 */
+			async wipe(n, w) {
+				const a = await window.FundusAsk({
+					title: w.title,
+					text: (w.text || '') + t('These are removed:'),
+					chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
+					after: w.after,
+					check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
+					ok: w.ok, cancel: t('Cancel'), danger: true,
+				});
+				if (!a.ok) {
+					return false;
+				}
+				const kept = a.checked ? await window.FundusCopyFirst(o.fileUrl, t, w.ok) : true;
+				if (!kept) {
+					w.say.textContent = kept === null ? w.failed || t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
+				}
+				return !!kept;
+			},
+			async save() {
+				await call('POST', '', { op: 'resetinfo' }).catch(() => {});   // signs in again where that is needed (the app); a download cannot
+				const f = await window.FundusSaveFile(o.fileUrl);
+				o.msg.textContent = f ? t('“{name}” goes to your downloads.', { name: f.name }) + (f.data.neverLocked ? ' ' + t('“Never file” is not in it: the private area is locked.') : '')
+					: t('The filing could not be saved as a file.');
+			},
+			/** @param w busy(), idle(): around the replacing, which takes a while */
+			async take(f, w) {
+				const text = await f.text();
+				let j = null;
+				try {
+					j = JSON.parse(text);
+				} catch (e) {
+					j = null;
+				}
+				if (!j || j.kind !== 'fundus-binder-template' || !Array.isArray(j.nodes) || !j.nodes.length) {
+					o.msg.textContent = t('This is no file of a Fundus filing structure.');
+					return;
+				}
+				let n = { binders: 0, tabs: 0, hand: 0 };
+				try {
+					n = await call('POST', '', { op: 'resetinfo' });
+				} catch (e) {
+					// asked without the numbers
+				}
+				const tops = j.nodes.filter((x) => !x.parent).length;
+				if (!(await file.wipe(n, { title: t('Replace your filing with “{name}”?', { name: f.name }), ok: t('Replace filing'), say: o.msg,
+					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ', after: t('Your files and the private area stay untouched.') }))) {
+					return;
+				}
+				w.busy();
+				let ok = false;
+				let got = null;
+				try {
+					ok = await editor.change({ op: 'import', json: text }, (r) => {
+						got = r.imported;
+					});
+				} finally {
+					w.idle();
+				}
+				if (ok && got) {
+					o.msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals” makes them from your documents.', { n: got.stars }) : '');
+				}
+			},
+			/** The two buttons and the hidden field for the file. */
+			buttons(save, take, field, w) {
+				save.addEventListener('click', async () => {
+					save.disabled = true;
+					try {
+						await file.save();
+					} finally {
+						save.disabled = false;
+					}
+				});
+				take.addEventListener('click', () => field.click());
+				field.addEventListener('change', () => {
+					const f = field.files && field.files[0];
+					field.value = '';
+					if (f) {
+						file.take(f, w);
+					}
+				});
+			},
+		};
 		return {
-			editor, call, order, again,
+			editor, file, call, order, again,
 			add: () => editor.change({ op: 'add', parent: 0, name: '' }, (r) => {
 				editor.focusNew(r.id);
 			}),
@@ -2136,7 +2229,7 @@
 
 	/*
 	 * THE FILING IN THE APP (1.3.6.53, Jo): the folders with their rules, opened at one of them; the menu of a binder calls it "Properties …" (js/app
-	 * 15-select.js). Everything of the settings but what concerns the filing as a whole: no proposals, no reset, no file (Jo).
+	 * 15-select.js). Everything of the settings but what concerns the filing as a whole: no proposals, no reset (Jo). The file – export, import – since 1.3.6.84 (Jo).
 	 *   FundusFilingPage(o)  o as above → { el, at(node, again) }: el goes into the viewer; at() shows a node – now if it is known, else when the server has answered
 	 */
 	window.FundusFilingPage = function (o) {
@@ -2146,11 +2239,22 @@
 		tree.className = 'fundus-bd-tree';
 		const acts = document.createElement('p');
 		acts.className = 'fundus-bd-actions';
-		const plus = document.createElement('button');
-		plus.type = 'button';
-		plus.textContent = '+ ' + o.t('New filing binder');
+		const button = (text, title) => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.textContent = text;
+			b.title = title || '';
+			return b;
+		};
+		const plus = button('+ ' + o.t('New filing binder'));
+		const save = button(o.t('Export filing'), o.t('Your filing binders and tabs with their rules as a JSON file – the administrator can also take it as the template.'));
+		const take = button(o.t('Import filing …'), o.t('Takes the binders and tabs from a file – your own or the administrator’s template – in place of yours.'));
+		const field = document.createElement('input');
+		field.type = 'file';
+		field.accept = 'application/json,.json';
+		field.hidden = true;
 		acts.hidden = true;   // with the tree
-		acts.appendChild(plus);
+		acts.append(plus, save, take, field);
 		el.append(tree, acts);
 		const own = window.FundusOwnFiling(Object.assign({}, o, { treeBox: tree, busyText: '', doneText: '', quiet: true, onDraw: (i) => {
 			acts.hidden = false;
@@ -2159,6 +2263,16 @@
 			}
 		} }));
 		plus.addEventListener('click', own.add);
+		own.file.buttons(save, take, field, {
+			busy: () => {
+				acts.inert = true;
+				own.editor.loading(true);
+			},
+			idle: () => {
+				acts.inert = false;
+				own.editor.loading(false);
+			},
+		});
 		let hand = 0;   // once the reader has touched it, nothing brings him to a binder any more but he himself
 		['pointerdown', 'keydown', 'wheel'].forEach((k) => el.addEventListener(k, () => hand++, { capture: true, passive: true }));
 		return {

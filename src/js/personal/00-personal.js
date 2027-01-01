@@ -1066,6 +1066,7 @@
 		// what this page says to the server and hears from it: one door with the app (js/binders 02-own.js)
 		const own = window.FundusOwnFiling({
 			t, treeBox, msg, request, levels, saved: document.getElementById('fundus-bd-saved'),
+			fileUrl: window.OC.generateUrl('/apps/fundus/api/binders/export'),
 			edited: () => ownEdits++,
 			show: (n) => showDocs(refOf(n)),
 			empty: t('No filing binders yet. “Proposals” shows what Fundus suggests from the template for your documents – or start with “New filing binder”.'),
@@ -1945,99 +1946,20 @@
 				propose();
 			}
 		});
-		/*
-		 * The structure as a file (1.2.7.55, Jo): fundus-ablage-<user>-2026-12-20_16-44.json, in the template's form –
-		 * the administrator can take it as the template, and a template's file can become the user's structure.
-		 */
-		const fileUrl = () => window.OC.generateUrl('/apps/fundus/api/binders/export');   // a plain download address (1.3.1.4)
 		const discard = () => window.FundusAsk({
 			title: t('Discard the proposal?'),
 			text: t('Your changes to it – moved documents, new binders and rules – are lost. Nothing has been kept yet.'),
 			ok: t('Discard'), cancel: t('Cancel'), danger: true,
 		});
-		/**
-		 * The question before the present filing goes (proposal, file, reset): what is removed, and a copy first. n: { binders, tabs, hand }; o: title, text before
-		 * the list, after, ok, say (where it says why nothing happened), failed. → true: go on
-		 */
-		const wipe = async (n, o) => {
-			const a = await window.FundusAsk({
-				title: o.title,
-				text: (o.text || '') + t('These are removed:'),
-				chips: [t('{n} filing binders', { n: n.binders }), t('{n} tabs', { n: n.tabs }), t('{n} filed by hand', { n: n.hand })],
-				after: o.after,
-				check: n.binders || n.tabs ? { label: t('Save your present filing as a file first'), checked: true } : null,
-				ok: o.ok, cancel: t('Cancel'), danger: true,
-			});
-			if (!a.ok) {
-				return false;
-			}
-			const kept = a.checked ? await window.FundusCopyFirst(fileUrl(), t, o.ok) : true;
-			if (!kept) {
-				o.say.textContent = kept === null ? o.failed || t('The copy could not be saved – nothing was replaced.') : t('Nothing was replaced.');
-			}
-			return !!kept;
-		};
-		const exportBtn = document.getElementById('fundus-bd-export');
-		if (exportBtn) {
-			exportBtn.addEventListener('click', async () => {
-				exportBtn.disabled = true;
-				try {
-					const f = await window.FundusSaveFile(fileUrl());
-					msg.textContent = f ? t('“{name}” goes to your downloads.', { name: f.name }) + (f.data.neverLocked ? ' ' + t('“Never file” is not in it: the private area is locked.') : '')
-						: t('The filing could not be saved as a file.');
-				} finally {
-					exportBtn.disabled = false;
-				}
-			});
-		}
-		const importBtn = document.getElementById('fundus-bd-import');
-		const importFile = document.getElementById('fundus-bd-importfile');
-		if (importBtn && importFile) {
-			importBtn.addEventListener('click', () => importFile.click());
-			importFile.addEventListener('change', async () => {
-				const f = importFile.files && importFile.files[0];
-				importFile.value = '';
-				if (!f) {
-					return;
-				}
-				const text = await f.text();
-				let j = null;
-				try {
-					j = JSON.parse(text);
-				} catch (e) {
-					j = null;
-				}
-				if (!j || j.kind !== 'fundus-binder-template' || !Array.isArray(j.nodes) || !j.nodes.length) {
-					msg.textContent = t('This is no file of a Fundus filing structure.');
-					return;
-				}
-				let n = { binders: 0, tabs: 0, hand: 0 };
-				try {
-					n = await call('POST', '', { op: 'resetinfo' });
-				} catch (e) {
-					// asked without the numbers
-				}
-				const tops = j.nodes.filter((x) => !x.parent).length;
-				if (!(await wipe(n, { title: t('Replace your filing with “{name}”?', { name: f.name }), ok: t('Replace filing'), say: msg,
-					text: t('In the file: {b} filing binders, {t} tabs.', { b: tops, t: j.nodes.length - tops }) + ' ', after: t('Your files and the private area stay untouched.') }))) {
-					return;
-				}
-				busy(t('Your filing is being replaced …'));
-				let ok = false;
-				let got = null;
-				try {
-					ok = await change({ op: 'import', json: text }, (r) => {
-						got = r.imported;
-					});
-				} finally {
-					idle();
-					closeProposal();
-				}
-				if (ok && got) {
-					msg.textContent = t('Filing imported: {n} binders and tabs.', { n: got.nodes }) + (got.neverLocked ? ' ' + t('“Never file” was not taken over: the private area is locked.') : '') + (got.stars ? ' ' + t('{n} entries marked ✱ of the template were left out – “Proposals” makes them from your documents.', { n: got.stars }) : '');
-				}
-			});
-		}
+		const wipe = own.file.wipe;   // the question before the present filing goes, for the proposal and the reset, too
+		// the structure as a file (1.2.7.55, Jo): one door with the app (THE FILING AS A FILE in js/binders 02-own.js)
+		own.file.buttons(document.getElementById('fundus-bd-export'), document.getElementById('fundus-bd-import'), document.getElementById('fundus-bd-importfile'), {
+			busy: () => busy(t('Your filing is being replaced …')),
+			idle: () => {
+				idle();
+				closeProposal();
+			},
+		});
 		// back to the start (1.2.7.8, Jo: to make the sorting better he starts again and again): asked first, then the proposal
 		const resetBtn = document.getElementById('fundus-bd-reset');
 		if (resetBtn) {
