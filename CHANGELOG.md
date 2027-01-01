@@ -3,6 +3,21 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.60 — 2027-01-01
+**Changed**
+- The kind of a document is recognised anew: a document is what it says of itself. First its heading counts, then its own number, the names of its fields, last its title and file name. An invoice that is only mentioned in a letter, or stands in the table of a payment order, no longer makes an invoice of it. Papers from a bank are never invoices.
+- On an existing installation the documents already recognised stay as they are until the administrator agrees. `occ fundus:compare <user>` shows what would change and changes nothing, `--list` names the documents, `--apply` agrees.
+- Proposed purchase receipts are only invoices somebody else has sent to you, not your own ones and not those to a company.
+
+**Added**
+- “Payment order” as a kind of document.
+- Receipts without an address show the shop as the sender.
+- The proposed tab for warranty papers also takes AppleCare documents.
+
+**Fixed**
+- After an update papers were not recognised before all other files, as 1.3.6.58 had promised.
+- Mac: the change to pinching in 1.3.6.59 is taken back.
+
 ## 1.3.6.59 — 2027-01-01
 **Fixed**
 - Mac: when Safari’s smart zoom (a double tap on the Magic Mouse or trackpad) had enlarged the app, pinching did not bring it back, only ⌘0 did. While the app is enlarged the pinch is the browser’s again.

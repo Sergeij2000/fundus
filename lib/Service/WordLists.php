@@ -57,15 +57,6 @@ class WordLists {
 		return $out;
 	}
 
-	/** What a word of this kind of document does, by its points (DocWords::TYPES; 4 are needed). */
-	private static function weight(string $id): string {
-		return match (max(2, min(4, DocWords::TYPES[substr($id, 5)]['w'][1] ?? 4))) {
-			4 => 'One of these words is enough.',
-			3 => 'Two of these words, or one in the file name.',
-			default => 'Three of these words, or one in the file name.',
-		};
-	}
-
 	/** @return array{groups:list<array>,changed:int} */
 	public function view(IL10N $l, string $version): array {
 		$own = $this->own();
@@ -97,7 +88,7 @@ class WordLists {
 						$rows[] = ['lang' => $lang, 'words' => $words];
 					}
 				}
-				$say = $x['hint'] ?: (str_starts_with($id, 'kind_') ? self::weight($id) : '');
+				$say = $x['hint'];
 				$head = DocWords::PARTS[$x['part'] ?? ''] ?? null;
 				$kind = str_starts_with($id, 'kind_') ? substr($id, 5) : '';
 				$is = $kind === '' ? [] : (array_column($types, null, 'id')[$kind] ?? []);

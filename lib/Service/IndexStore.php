@@ -92,22 +92,32 @@ class IndexStore {
 	}
 
 	/**
+	 * What an entry is, read from it alone: for whom and from whom, kind, sender, subject. The one place that puts it together (1.3.6.60) – for storing, for
+	 * "back to automatic" in the properties, and for occ fundus:compare. @param ?array $pages the lines with their places, null: a paper without
+	 * @return array{0:array,1:array} as PaperRoles::ofDoc() and DocTypes::classify()
+	 */
+	public static function recognise(array $row, string $content, ?array $pages): array {
+		$roles = PaperRoles::ofDoc($row, $content, $pages);
+		return [$roles, DocTypes::classify($row + ['roles' => $roles, 'page' => $pages[0] ?? []], $content)];
+	}
+
+	/**
 	 * WHAT AN ENTRY IS, FROM WHOM AND FOR WHOM – THE ONE PLACE THAT WRITES IT (1.3.6.38): its roles (PaperRoles) first, for the sender comes out of them, then
 	 * kind, sender and subject (DocTypes). Nothing is said to the filing here: an entry just read is looked at by its time of reading, whoever settles one
 	 * read before says so (touched(); $changed: somebody else's paper now). Until 1.3.6.41 every new mail had the whole filing counted anew. $row: as DocTypes::classify(), with file_id; $pages: PdfLines, null: none. @return string tags set by hand, as saveClass()
 	 */
 	private function settle(array $row, string $content, ?array $pages, ?bool &$changed = null): string {
 		$changed = false;
-		$roles = PaperRoles::ofDoc($row, $content, $pages);
+		[$roles, $class] = self::recognise($row, $content, $pages);
 		try {
 			$changed = $this->paper()->saveRoles((int)$row['file_id'], $roles);
 		} catch (\Throwable $e) {
 			if (DbBusy::is($e)) {
 				throw $e;   // a collision: the entry is saved again as a whole
 			}
-			$roles = null;   // the table not there yet (before the update ran)
+			// the table not there yet (before the update ran)
 		}
-		return $this->saveClass((int)$row['file_id'], DocTypes::classify($row + ['roles' => $roles], $content));
+		return $this->saveClass((int)$row['file_id'], $class);
 	}
 
 	/** One PDF whose lines have just been read: settled anew. */
@@ -2038,7 +2048,7 @@ class IndexStore {
 			}
 			$r->closeCursor();
 		}
-		return $out;
+		return array_intersect_key($this->instead, array_flip($ids)) + $out;
 	}
 
 	/**
@@ -2294,6 +2304,9 @@ class IndexStore {
 	 * @return int|null entries done; null = all are done
 	 */
 	public function fillClasses(float $deadline): ?int {
+		if (!$this->agreed()) {
+			return null;
+		}
 		// the rules and the admin's list (1.2.6.38): a change – all anew
 		if ($this->config->getAppValue('fundus', 'class_rule', '') !== self::classRule()) {
 			$this->config->deleteAppValue('fundus', 'class_last');
@@ -2329,7 +2342,7 @@ class IndexStore {
 			OneCommit::run($this->db, function () use ($rows, $pages, &$last, &$moved): void {
 				foreach ($rows as $row) {
 					// a stored title that says nothing ("Microsoft Word - 00012345.docx") goes, a cleaned one stays (1.2.6.45)
-					if ($row['title'] !== null && $row['title'] !== '' && in_array((string)$row['kind'], ['pdf', 'office'], true)
+					if ($row['title'] !== null && $row['title'] !== '' && Papers::is((string)$row['mimetype'], (string)$row['kind'])
 						&& ($useful = TitleFilter::useful((string)$row['title'])) !== $row['title']) {
 						$row['title'] = $useful;
 						$qb = $this->db->getQueryBuilder();
@@ -2367,10 +2380,9 @@ class IndexStore {
 	/** What a pass still has before it: papers, or all else. */
 	private function inClassPass(IQueryBuilder $qb, int $pass, int $last): \OCP\DB\QueryBuilder\ICompositeExpression {
 		$x = $qb->expr();
-		$papers = $qb->createNamedParameter(['pdf', 'office'], IQueryBuilder::PARAM_STR_ARRAY);
 		return $x->andX($x->lt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)),
 			$x->gt('file_id', $qb->createNamedParameter((int)$this->config->getAppValue('fundus', 'class_last', '-1'), IQueryBuilder::PARAM_INT)),   // done by a version before, which went upwards
-			$pass === 0 ? $x->in('kind', $papers) : $x->orX($x->notIn('kind', $papers), $x->isNull('kind')));
+			Papers::where($qb, $pass !== 0));
 	}
 
 	/** The word printed before the recipient of this entry, as it stands there (PaperRoles::wordOf()); '' when none told him. */
@@ -2409,8 +2421,76 @@ class IndexStore {
 		return $out;
 	}
 
+	/** May what is there be recognised the way of now (PaperKind::EDITION)? A Nextcloud where nothing was recognised before has nothing to lose. */
+	public function agreed(): bool {
+		if ($this->config->getAppValue('fundus', 'recognition', '') === PaperKind::EDITION) {
+			return true;
+		}
+		if ($this->config->getAppValue('fundus', 'class_rule', '') === '') {
+			$this->agree();
+			return true;
+		}
+		return false;
+	}
+
+	public function agree(): void {
+		$this->config->setAppValue('fundus', 'recognition', PaperKind::EDITION);
+	}
+
+	/** @var array<int,array> classes taken for these entries instead of those kept, for a trial (classesOf()) */
+	private array $instead = [];
+
+	/** What the filing would say with these classes: for the time of $f. @param array<int,array> $classes as classesOf() */
+	public function withClasses(array $classes, callable $f): mixed {
+		$this->instead = $classes;
+		try {
+			return $f();
+		} finally {
+			$this->instead = [];
+		}
+	}
+
+	/**
+	 * What is kept of the papers and mails of this user beside what would be recognised now (occ fundus:compare). Only reads. Newest first, in steps.
+	 * @return \Generator<array<int,array{path:string,was:array,now:array,to:array{0:string,1:string}}>> was, now: as classesOf()
+	 */
+	public function compare(string $uid): \Generator {
+		for ($last = PHP_INT_MAX;;) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('file_id', 'path', 'name', 'title', 'mimetype', 'kind', 'note', 'content')->from('fundus_docs')
+				->where($qb->expr()->eq('owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->lt('file_id', $qb->createNamedParameter($last, IQueryBuilder::PARAM_INT)))
+				->andWhere($qb->expr()->orX(Papers::where($qb), $qb->expr()->eq('kind', $qb->createNamedParameter(MailService::KIND))))
+				->orderBy('file_id', 'DESC')->setMaxResults(300);
+			$r = $qb->executeQuery();
+			$rows = $r->fetchAll();
+			$r->closeCursor();
+			if ($rows === []) {
+				return;
+			}
+			$ids = array_map('intval', array_column($rows, 'file_id'));
+			$pages = $this->paper()->pagesOf($ids);
+			$kept = $this->classesOf($ids);
+			$roles = $this->paper()->rolesOf($ids);
+			$out = [];
+			foreach ($rows as $row) {
+				$last = $id = (int)$row['file_id'];
+				$text = self::textOf($row['content']);
+				$row['title'] = $row['title'] === null ? null : TitleFilter::useful((string)$row['title']);
+				[$x, $now] = self::recognise($row, $text, $pages[$id] ?? null);
+				$was = $kept[$id] ?? ['', '', '', '', 0];
+				$hand = (int)($was[4] ?? 0);
+				$now = [$hand & self::HAND_TYPE ? $was[0] : $now[0], $hand & self::HAND_SENDER ? $was[1] : $now[1], '', $hand & self::HAND_SUBJECT ? $was[3] : $now[3], $hand];
+				$out[$id] = ['path' => (string)$row['path'], 'was' => $was, 'now' => $now, 'to' => [(string)($roles[$id]['to'] ?? ''), (string)($x['to'] ?? '')]];
+			}
+			yield $out;
+		}
+	}
+
 	/** Entries still without type and sender (1.2.6.37; 0 once all are done – for the progress display). */
 	public function classesLeft(?string $owner): int {
+		if (!$this->agreed()) {
+			return 0;
+		}
 		$rule = $this->config->getAppValue('fundus', 'class_rule', '');
 		if ($rule !== self::classRule()) {
 			return $this->countEntries($owner);   // a new list: all anew (fillClasses starts over at its next run)

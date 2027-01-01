@@ -104,7 +104,6 @@ class BinderService {
 			$parts[] = '(?:' . mb_substr((string)array_pop($parts), 0, -1, 'UTF-8') . '(?:y|ies))';
 		}
 		$re = '/(?<![\p{L}\p{N}])' . implode('[^\p{L}\p{N}\n]{0,3}(?:\R[^\p{L}\p{N}\n]{0,3})?', $parts)   // one new line at most: a phrase may go on in the next (1.3.6.56)
-			
 			. (preg_match('/^\p{L}+$/u', $last) ? '(?:e|en|n|s|es|er|ern)?' : '') . '(?![\p{L}\p{N}])/u';
 		$out = [];
 		foreach (array_keys($cands) as $f) {
@@ -422,6 +421,19 @@ class BinderService {
 	public static function nameCmp(string $a, string $b): int {
 		$k = fn (string $x) => strtr(mb_strtolower($x, 'UTF-8'), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'à' => 'a']);
 		return strnatcasecmp($k($a), $k($b)) ?: strcmp($a, $b);
+	}
+
+	/**
+	 * Of these invoices those somebody has sent to the user or his family (1.3.6.60, Jo: purchase receipts "only when somebody invoices me who is neither a bank nor
+	 * me"): not those one of them wrote himself, nor those to a company. Who belongs to them is told by the papers: persons many are addressed to.
+	 */
+	private function bought(string $uid, array $pick): array {
+		$home = $this->store->paper()->household($uid);
+		$roles = $this->store->paper()->rolesOf(array_keys($pick));
+		return array_filter($pick, function ($d, $f) use ($home, $roles) {
+			$to = (string)($roles[$f]['to'] ?? '');
+			return !isset($home[PaperLines::key((string)$d['sender'])]) && ($to === '' || isset($home[PaperLines::key($to)]) || Names::person($to) !== '');
+		}, ARRAY_FILTER_USE_BOTH);
 	}
 
 	/** Lists of short texts, as the editor sends them; types only known ones, folders as "/a/b". */
@@ -1021,6 +1033,39 @@ class BinderService {
 	public static function isPicture(string $mime, string $path): bool {
 		return str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/') || (bool)preg_match('/\.ins[pv]$/i', $path)
 			|| ($mime === self::NO_TYPE && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PICTURE_ENDINGS, true));
+	}
+
+	/**
+	 * Where these entries lie by the rules, and where they would with other kinds and senders (occ fundus:compare). Only reads. By the recipients as kept.
+	 * @param array<int,array> $classes as IndexStore::classesOf() @return array<int,array{0:list<string>,1:list<string>}> the names of the places, now and then
+	 */
+	public function trial(string $uid, array $classes): array {
+		$nodes = $this->nodes($uid);
+		$look = function () use ($uid, $classes, $nodes): array {
+			$this->headOf = [];
+			$u = array_filter($this->universe($uid, array_keys($classes)), self::filable(...));
+			$sets = $nodes === [] || $u === [] ? [] : $this->evaluate($nodes, $u, $this->handOf($uid, array_keys($u)), null, $uid);
+			$out = [];
+			foreach ($sets as $id => $set) {
+				foreach ($set as $f => $_) {
+					foreach ($nodes as $k => $n) {
+						if ($n['parent'] === $id && isset($sets[$k][$f])) {
+							continue 2;   // shown in the tab below
+						}
+					}
+					$out[$f][] = implode(' › ', $nodes[$id]['path']);
+				}
+			}
+			$this->headOf = [];
+			return $out;
+		};
+		$was = $look();
+		$then = $this->store->withClasses($classes, $look);
+		$out = [];
+		foreach ($classes as $f => $_) {
+			$out[$f] = [$was[$f] ?? [], $then[$f] ?? []];
+		}
+		return $out;
 	}
 
 	/** The entries of $u holding the word (all its tokens). @return array<int,true> */
@@ -1824,8 +1869,7 @@ class BinderService {
 		if ($d['kind'] === MailService::KIND) {
 			return $d['doctype'] !== '';
 		}
-		return !in_array($d['kind'], ['clip', 'code'], true) && ($d['mime'] === 'application/pdf' || str_starts_with($d['mime'], 'application/vnd.')
-			|| $d['mime'] === 'application/msword');
+		return Papers::is($d['mime'], $d['kind']);
 	}
 
 	/** How many entries each node holds, and the inbox. @return array{counts: array<int,int>, inbox: int} */
@@ -2685,6 +2729,7 @@ class BinderService {
 				$pick = array_filter($u, fn ($d) => in_array($d['doctype'], $types, true));
 				$pick = array_diff_key($pick, $ownSet);
 				if ($star === 'shops') {
+					$pick = $this->bought($uid, $pick);
 					// not what another binder holds by its words, senders or folders. Tabs of the same binder do not count (1.3.6.11): an invoice
 					// with a serial number is in "Warranty and manuals", too, and stays a purchase
 					for ($top = $id; isset($nodes[$nodes[$top]['parent']]); $top = $nodes[$top]['parent']);

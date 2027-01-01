@@ -201,7 +201,7 @@ final class BinderTemplate {
 				'Elektroinstallation', 'Malerbetrieb', 'Dachdecker', 'Tischlerei', 'Schreinerei', 'Fliesenleger', 'Installateur', 'Anfahrtspauschale'],
 				'types' => ['invoice', 'offer', 'reminder']], [], 'senders'),
 			$t('devices', 'Devices and purchases', [], [
-				$t('devices.warranty', 'Warranty and manuals', ['words' => ['Garantie', 'Seriennummer', 'Bedienungsanleitung', 'Gebrauchsanweisung', 'Benutzerhandbuch']]),
+				$t('devices.warranty', 'Warranty and manuals', ['words' => ['Garantie', 'AppleCare ODER Garantieverlängerung', 'Seriennummer', 'Bedienungsanleitung', 'Gebrauchsanweisung', 'Benutzerhandbuch']]),
 			], 'shops'),
 			$t('tax', 'Taxes', ['words' => ['Finanzamt', 'Steuernummer', 'Steuerbescheid', 'Einkommensteuer', 'Steuererklärung', 'Elster', 'Steuerberater',
 				'Lohnsteuerbescheinigung', 'Steuer-ID']], [

@@ -48,7 +48,8 @@ class ClassService {
 
 	/** What recognition gives for the entry now: doctype, sender, subject. */
 	private function auto(array $d): array {
-		[$t, $s, , $sub] = DocTypes::classify($d + ['roles' => $this->store->paper()->rolesOf([(int)$d['file_id']])[(int)$d['file_id']] ?? null], (string)$d['content']) + [3 => ''];
+		$id = (int)$d['file_id'];
+		[, [$t, $s, , $sub]] = IndexStore::recognise($d, (string)$d['content'], $this->store->paper()->pagesOf([$id])[$id] ?? null);
 		return ['doctype' => $t, 'sender' => $s, 'subject' => $sub];
 	}
 

@@ -172,7 +172,6 @@ class Indexer {
 		$this->retryPdfsOnce();
 		$this->retryStoppedPdfsOnce();
 		$this->formTextPdfsOnce();
-		$this->emptyTitlesOnce();
 		$this->markdownHeadingsOnce();
 		$this->markdownHeadingsOnce('clip_thumbs_124', true);
 		$this->markdownHeadingsOnce('clip_text_1213', true);   // picture markup no longer in the text
@@ -772,30 +771,6 @@ class Indexer {
 	 * One-time repair (1.1.1.80): PDFs read with (almost) no text are read again – their text may sit
 	 * in an OCR layer the reading did not see before (ocrmypdf, scanner apps; PdfFormText).
 	 */
-	/**
-	 * One-time repair (1.1.1.88): titles that say nothing ("Foto", "Scan", "Untitled" …) stored before
-	 * are taken out – the file name shows instead (TitleFilter).
-	 */
-	private function emptyTitlesOnce(): void {
-		$key = 'empty_titles_188';
-		if ($this->config->getAppValue('fundus', $key, '') === '1') {
-			return;
-		}
-		try {
-			$qb = $this->db->getQueryBuilder();
-			$qb->update('fundus_docs')->set('title', $qb->createNamedParameter(null, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_NULL))
-				->where($qb->expr()->in($qb->func()->lower('title'), $qb->createNamedParameter(TitleFilter::emptyWords(), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)))
-				->andWhere($qb->expr()->in('kind', $qb->createNamedParameter(['pdf', 'office'], \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY)));
-			$n = $qb->executeStatement();
-			$this->config->setAppValue('fundus', $key, '1');
-			if ($n > 0) {
-				$this->logger->info('Fundus: ' . $n . ' titles that said nothing taken out');
-			}
-		} catch (\Throwable $e) {
-			$this->logger->warning('Fundus: empty titles could not be taken out: ' . $e->getMessage());
-		}
-	}
-
 	private function formTextPdfsOnce(): void {
 		$key = 'pdf_formtext_180';
 		if ($this->config->getAppValue('fundus', $key, '') === '1') {

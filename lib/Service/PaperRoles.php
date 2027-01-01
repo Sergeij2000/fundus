@@ -21,8 +21,10 @@ namespace OCA\Fundus\Service;
  *  6. In doubt open. Sizes of letters say nothing on a scan and are not used.
  *  7. A paper without places (Word, text, a PDF read from the picture of its page) has a recipient only when it cannot be mistaken: an address right at
  *     the beginning behind "Mr/Mrs/Company" or the sender's small line, or a printed holder (ofText()). A mail has them in its header.
- *  9. An invoice prints an account holder, too – in its payment details, and that is who gets the money. A page with an invoice number is therefore no
- *     bank's paper, and the holder on it neither recipient nor account (1.3.6.56: invoices a person had written counted as statements of his bank).
+ *  9. An invoice prints an account holder, too – in its payment details, and that is who gets the money. A page that calls itself something else (PaperKind::says())
+ *     is therefore no bank's paper, and the holder on it neither recipient nor account (1.3.6.56: invoices a person had written counted as statements of his bank).
+ * 11. An order to pay is the bank's paper: its first IBAN is the account, the payees and the numbers of their invoices are mentioned only.
+ * 12. A receipt has no address field and a head in the middle of the strip: without a field all above the first amount is the letterhead.
  * 10. "Recipient", "Bill to" … alone above an address says it in so many words: that block goes before any other, wherever it stands on the sheet.
  *  8. A letter from one person to another has two addresses on top: that of the one who signed it is the sender's (Names::sender()).
  * Kept for every entry in fundus_paper (PaperLines); the filing (Slots), the sender (DocTypes) and the rules' recipients (BinderLines) all go by it since
@@ -30,7 +32,7 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 2;   // 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	public const RULE = 3;   // 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
 	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
@@ -45,12 +47,14 @@ final class PaperRoles {
 		$one = $pages[0] ?? [];
 		$text = self::text($one);
 		$self = Names::sender($text, false);   // rule 8
-		$field = self::field($one, $self);
-		$above = array_map(fn ($p) => self::above($p), $pages);
+		$says = PaperKind::says($one);
+		$order = $says === 'payment';   // rule 11
+		$field = $order ? null : self::field($one, $self);
+		$above = $order ? [$one] : array_map(fn ($p) => self::above($p), $pages);
 		$card = self::card($above[0] ?? []);
-		$bill = self::value($above[0] ?? [], DocWords::of('no_invoice'), '/^(\S*\d\S*)/u') !== '';   // rule 9
+		$bill = !in_array($says, ['', 'statement', 'payment', 'securities'], true);   // rule 9
 		$holder = $bill ? '' : self::holder($above[0] ?? [], DocWords::OF_ACCOUNT);
-		$money = $card !== '' || $holder !== '' || Slots::isStatement($text);
+		$money = $order || $card !== '' || $holder !== '' || $says === 'statement';
 		$to = $field['name'] ?? '';
 		$toFrom = $to !== '' ? 'address' : '';
 		if ($to === '' && $holder !== '') {
@@ -63,12 +67,12 @@ final class PaperRoles {
 		if (($p = self::patient($near, $known)) !== '') {
 			[$to, $toFrom] = [$p, 'patient'];
 		}
-		[$from, $fromFrom] = self::sender($one, $field, $money && $card === '');
+		[$from, $fromFrom] = self::sender($one, $field, $money && $card === '', $order);
 		if ($from === '' && $self !== '') {
 			[$from, $fromFrom] = [$self, 'head'];
 		}
 		return ['to' => $to, 'toFrom' => $toFrom, 'from' => $from, 'fromFrom' => $fromFrom,
-			'account' => $card !== '' ? $card : ($money ? self::account($above, $one) : ''), 'holder' => $holder,
+			'account' => $card !== '' ? $card : ($order ? Slots::accountKey(Slots::accountIban($text)) : ($money ? self::account($above, $one) : '')), 'holder' => $holder,
 			'near' => $near, 'said' => $toFrom === 'address' && $field['person'], 'statement' => $money, 'placed' => true];
 	}
 
@@ -279,8 +283,13 @@ final class PaperRoles {
 	}
 
 	/** Rule 3. @return array{0:string,1:string} */
-	private static function sender(array $lines, ?array $field, bool $statement): array {
-		$head = array_values(array_filter($lines, fn ($l) => $l[1] < 45 || ($l[0] > 95 && $l[1] < 95 && ($field === null || $l[0] > $field['x'] + 50))));
+	private static function sender(array $lines, ?array $field, bool $statement, bool $order = false): array {
+		$until = 45.0;
+		if ($field === null && !$statement) {   // rule 12
+			$sums = array_column(array_filter($lines, fn ($l) => preg_match('/(?<![\d.,])\d{1,3}(?:[. ]?\d{3})*[.,]\d{2}(?!\d)/u', $l[3]) === 1), 1);
+			$until = $sums === [] ? 45.0 : max(45.0, min(100.0, min($sums)));
+		}
+		$head = array_values(array_filter($lines, fn ($l) => $l[1] < $until || ($l[0] > 95 && $l[1] < 95 && ($field === null || $l[0] > $field['x'] + 50))));
 		$foot = array_values(array_filter($lines, fn ($l) => $l[1] > 250));
 		$line = $field['line'] ?? '';
 		if ($statement) {
@@ -288,7 +297,7 @@ final class PaperRoles {
 			if ($code !== '') {
 				return [$code, 'bank'];
 			}
-			$t = $line . "\n" . self::text(array_merge(self::above($lines), $foot));
+			$t = $line . "\n" . self::text($order ? $lines : array_merge(self::above($lines), $foot));
 			$b = Slots::bank($t, Slots::plainText(Alike::norm($t)), $line)[0];
 			if ($b !== '') {
 				return [$b, 'bank'];
@@ -316,7 +325,7 @@ final class PaperRoles {
 		$again = Slots::core(self::text($foot));
 		preg_match_all('/(?:www\.|@)([a-z0-9-]{4,})\.[a-z]{2,}/i', self::text($lines), $m);
 		foreach ($lines as $l) {
-			$n = $l[1] < 45 && preg_match('/^\p{Lu}[^\d:@]{3,50}$/u', $l[3]) ? Slots::core($l[3]) : '';
+			$n = $l[1] < $until && preg_match('/^\p{Lu}[^\d:@]{3,50}$/u', $l[3]) ? Slots::core($l[3]) : '';
 			if ($n === '' || Names::isPlace($l[3])) {
 				continue;
 			}

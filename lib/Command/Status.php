@@ -92,7 +92,7 @@ class Status extends Command {
 		});
 		// document types and senders (1.2.6.37)
 		$cl = $this->store->classesLeft(null);
-		$output->writeln('  Document types:     ' . ($cl > 0 ? 'recognising – ' . number_format($cl) . ' entries left (details: --types)' : 'done (details: --types)'));
+		$output->writeln('  Document types:     ' . (!$this->store->agreed() ? 'kept as they are until you agree to the new recognition – see: occ fundus:compare <user>' : '') . (!$this->store->agreed() ? '' : ($cl > 0 ? 'recognising – ' . number_format($cl) . ' entries left (details: --types)' : 'done (details: --types)')));
 		$ln = $this->indexer->linesProgress();
 		$output->writeln('  Recipients on PDFs: ' . ($ln === null ? 'done' : 'reading where the names stand – ' . number_format($ln['total'] - $ln['done']) . ' of ' . number_format($ln['total']) . ' PDFs left, newest first'));
 		// A few waiting: which ones, since when, and why (origin of the entry)

@@ -1039,7 +1039,9 @@ class ApiController extends Controller {
 		}
 		$kinds = $this->request->getParam('kinds', null);   // ['own' => [[id, name, off]], 'off' => ids] (1.3.6.51)
 		if (\OCP\Server::get(\OCA\Fundus\Service\WordLists::class)->save($in, is_array($kinds) ? $kinds : null)) {
-			\OCP\Server::get(\OCA\Fundus\Service\IndexStore::class)->classChanged();   // the filing asks for some of them, too
+			$store = \OCP\Server::get(\OCA\Fundus\Service\IndexStore::class);
+			$store->agree();   // "Fundus then looks through all documents": whoever applies words wants them recognised anew (PaperKind::EDITION)
+			$store->classChanged();   // the filing asks for some of them, too
 		}
 		return $this->getWords();
 	}

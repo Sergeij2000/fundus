@@ -599,7 +599,9 @@ Fundus takes the year from the first of these it finds: the date in the file nam
 
 Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””. Where “Recipient” or “Bill to” stands alone above an address, it is the recipient’s. On an invoice with bank details the account holder is not the recipient, and the bank is not the sender. What a bank sends is never an invoice.
 
-Fundus also recognises the kind of a document, names of persons, subject, date and numbers by words. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
+Fundus tells the kind of a document by what the document says of itself: first its heading, then its own number (“Invoice no. 4711”), then its fields, last its title and file name. What only occurs in a sentence or a table does not count: a letter that mentions an invoice is none, and a payment order for three invoices is a payment order. If there is nothing of it, the kind stays open.
+
+The words for it, for names of persons, subject, date and numbers stand in lists. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
 
 - **Look for a word** shows whether a word is in a list, and in which.
 - **+ Word …** adds one of your own. A `*` at its beginning or end stands for any letters, so `*clinic*` fits “polyclinics”, too.
@@ -963,8 +965,6 @@ The gear <img src="icons/gear.svg" alt="gear" width="18" align="center"> at the 
 | Theme | colours and shapes: Fundus, Nextcloud, Apple, Android or Windows. **Automatic** takes the theme of your device, on Linux “Fundus”. The Fundus+ window takes over appearance and theme, in another browser too |
 | Zoom (iPhone and iPad only) | everything larger or smaller |
 | List position | left or right of the document |
-
-**The app suddenly stands enlarged on the Mac?** That is Safari’s smart zoom: a double tap with one finger on the Magic Mouse, or with two on the trackpad. The same double tap, pinching in on the trackpad or ⌘0 brings back the normal size. It can be switched off in the System Settings under **Mouse** or **Trackpad**, “Smart zoom”.
 
 The Fundus page in Nextcloud shows the same app as on your phone or in the browser, only with Nextcloud’s bar above it. It always wears the theme “Nextcloud” in the colours of your Nextcloud. It remembers light or dark apart from the app.
 

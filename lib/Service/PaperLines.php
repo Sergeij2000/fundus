@@ -183,6 +183,27 @@ class PaperLines {
 		}
 	}
 
+	/** Persons at least so many of this user's papers are addressed to: he and his family. @return array<string,true> by key() */
+	public function household(string $uid, int $least = 8): array {
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('p.to_key', 'p.to_name')->selectAlias($qb->func()->count('*'), 'n')->from('fundus_paper', 'p')->innerJoin('p', 'fundus_docs', 'd', 'd.file_id = p.file_id')
+				->where($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)))->andWhere($qb->expr()->eq('p.to_from', $qb->createNamedParameter('address')))
+				->groupBy('p.to_key', 'p.to_name')->orderBy('n', 'DESC')->setMaxResults(200);
+			$r = $qb->executeQuery();
+			$n = [];
+			while (($row = $r->fetch()) !== false) {
+				if (Names::person((string)$row['to_name']) !== '') {
+					$n[(string)$row['to_key']] = ($n[(string)$row['to_key']] ?? 0) + (int)$row['n'];
+				}
+			}
+			$r->closeCursor();
+			return array_fill_keys(array_keys(array_filter($n, fn ($x) => $x >= $least)), true);
+		} catch (\Throwable $e) {
+			return [];   // the table not there yet
+		}
+	}
+
 	/**
 	 * The entries of these recipients, by key(), and the letters to a practice that name one of them as the patient. @param list<string> $keys
 	 * @param list<string> $wild names with a star (Names, rule 7), for the patients: the recipients among them the caller has put into $keys

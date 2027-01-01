@@ -533,8 +533,9 @@
 <h3 id="fh-words">Woran Fundus Dokumente erkennt</h3>
 <p>Empfänger, Absender und Konto liest Fundus zuerst nach ihrer Lage auf dem Blatt. Daneben hilft eine Liste von Wörtern: Hinter „Kontoinhaber:“ steht zum Beispiel der Name des Empfängers. In den Eigenschaften steht dann „steht hinter „Kontoinhaber““. Steht „Empfänger“ oder „Rechnung an“ allein über einer Anschrift, ist sie die des Empfängers. Auf einer Rechnung mit Bankverbindung ist der Kontoinhaber nicht der Empfänger, und die Bank ist nicht der Absender. Was eine Bank schickt, ist nie eine Rechnung.</p>
 </div>
+<p>Die Art eines Dokuments liest Fundus an dem ab, was das Dokument über sich selbst sagt: zuerst an der Überschrift, dann an der eigenen Nummer („Rechnung Nr. 4711“), dann an den Feldern, zuletzt an Titel und Dateiname. Was nur in einem Satz oder in einer Tabelle vorkommt, zählt nicht: Ein Brief, der eine Rechnung erwähnt, ist keine, und ein Zahlungsauftrag über drei Rechnungen ist ein Zahlungsauftrag. Findet Fundus nichts davon, bleibt die Art offen.</p>
 <div class="fx-keep">
-<p>Ebenso erkennt Fundus die Art eines Dokuments, Namen von Personen, Betreff, Datum und Nummern an Wörtern. Der Administrator sieht und ändert sie alle in den Verwaltungseinstellungen von Fundus unter <b>Dokumenten-Erkennung</b>:</p>
+<p>Die Wörter dafür, für Namen von Personen, Betreff, Datum und Nummern stehen in Listen. Der Administrator sieht und ändert sie alle in den Verwaltungseinstellungen von Fundus unter <b>Dokumenten-Erkennung</b>:</p>
 <ul>
 <li><b>Wort suchen</b> zeigt, ob und in welcher Liste ein Wort steht.</li>
 <li><b>+ Wort …</b> ergänzt ein eigenes. Ein <code>*</code> am Anfang oder Ende steht für beliebige Buchstaben, <code>*klinik*</code> passt also auch auf „Tagesklinik“.</li>
@@ -845,7 +846,6 @@
 <tr><td>Zoom (nur iPhone und iPad)</td><td>alles größer oder kleiner</td></tr>
 <tr><td>Position der Liste</td><td>links oder rechts vom Dokument</td></tr>
 </table>
-<p><b>Die App steht auf dem Mac plötzlich vergrößert?</b> Das ist das intelligente Zoomen von Safari: ein Doppeltipp mit einem Finger auf die Magic Mouse oder mit zweien auf das Trackpad. Derselbe Doppeltipp, Zusammenziehen auf dem Trackpad oder ⌘0 stellt die normale Größe her. Abschalten lässt es sich in den Systemeinstellungen unter <b>Maus</b> oder <b>Trackpad</b>, „Intelligentes Zoomen“.</p>
 <p>Die Fundus-Seite in Nextcloud zeigt dieselbe App wie auf dem Handy oder im Browser, nur mit der Leiste von Nextcloud darüber. Sie zeigt sich immer im Thema „Nextcloud“ in den Farben deiner Nextcloud. Hell oder dunkel merkt sie sich getrennt von der App.</p>
 <div class="fx-keep">
 <p><b>Was Fundus einliest</b> steht ganz unten unter <b>Einstellungen in Nextcloud</b>:</p>

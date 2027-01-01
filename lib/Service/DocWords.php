@@ -13,7 +13,7 @@ namespace OCA\Fundus\Service;
  *  2. Both languages always count, whatever the language of the account: a German reader gets English papers, too, and a type is
  *     kept once for the whole Nextcloud. (The search words of the filing's templates go by the account: BinderWords.)
  *  3. What Fundus itself writes into a subject ("Rechnung · Bestellnr. 4711", "Invoice · Order no. 4711") is in the document's language.
- *  4. A kind needs 4 points (DocTypes::typeFrom): a word with 4 or 5 in the head decides alone. So such words must say it by
+ *  4. A word of a kind counts as a heading or a field (PaperKind). So such words must say it by
  *     themselves – "late fee", "past due" and "net pay" stand in ordinary invoices and contracts and are not here.
  *  5. A word of the administrator's own decides alone: whoever adds one to a kind has seen a paper that was not recognised (1.3.6.50).
  *  6. Changed here: raise DocTypes::RULE, then every entry is recognised anew in the background.
@@ -21,37 +21,38 @@ namespace OCA\Fundus\Service;
  *     put right without building the app anew"). What stands in LISTS is shown in the administration settings under "Document recognition"; words can be added and
  *     switched off there (WordLists). So: nobody reads LISTS itself but of(), words() and WordLists. A new built-in word goes into LISTS, and into SINCE with its version.
  *     What is no word but a form – an IBAN, a date – is told in GROUPS. Since 1.3.6.50 nothing else is left here: kinds of document, names of persons, subject, date
- *     and numbers stand in LISTS, too. TYPES holds names and points, NUMBER_NAMES and TYPE_NAMES what Fundus writes itself.
+ *     and numbers stand in LISTS, too. TYPES holds names, NUMBER_NAMES and TYPE_NAMES what Fundus writes itself.
  */
 final class DocWords {
 	/**
-	 * The kinds of document: label (English source, translated by the app); w: points for one of its words ('kind_…' in LISTS) in the file name or title, and in
-	 * the head. The order decides a tie. What names a kind in a search and heads a subject line stands in 'say_…'.
+	 * The kinds of document: label (English source, translated by the app). How one is told: PaperKind, by the words in 'kind_…' of LISTS. The order decides a tie.
+	 * What names a kind in a search and heads a subject line stands in 'say_…'.
 	 */
 	public const TYPES = [
-		'reminder' => ['label' => 'Payment reminder', 'w' => [5, 5]],
-		'invoice' => ['label' => 'Invoice', 'w' => [4, 3]],
-		'offer' => ['label' => 'Offer', 'w' => [4, 4]],
-		'payslip' => ['label' => 'Payslip', 'w' => [5, 5]],
-		'statement' => ['label' => 'Bank statement', 'w' => [5, 4]],
-		'securities' => ['label' => 'Securities', 'w' => [5, 3]],
-		'boarding' => ['label' => 'Boarding pass', 'w' => [5, 4]],
-		'flight' => ['label' => 'Flight documents', 'w' => [4, 2]],
-		'travel' => ['label' => 'Travel documents', 'w' => [4, 2]],
-		'lab' => ['label' => 'Lab report', 'w' => [4, 2]],
-		'medical' => ['label' => "Doctor's letter", 'w' => [4, 3]],
-		'insurance' => ['label' => 'Insurance', 'w' => [4, 3]],
-		'contract' => ['label' => 'Contract', 'w' => [4, 2]],
-		'notice' => ['label' => 'Official notice', 'w' => [4, 3]],
-		'delivery' => ['label' => 'Delivery note', 'w' => [5, 4]],
+		'reminder' => ['label' => 'Payment reminder'],
+		'invoice' => ['label' => 'Invoice'],
+		'offer' => ['label' => 'Offer'],
+		'payslip' => ['label' => 'Payslip'],
+		'statement' => ['label' => 'Bank statement'],
+		'payment' => ['label' => 'Payment order'],
+		'securities' => ['label' => 'Securities'],
+		'boarding' => ['label' => 'Boarding pass'],
+		'flight' => ['label' => 'Flight documents'],
+		'travel' => ['label' => 'Travel documents'],
+		'lab' => ['label' => 'Lab report'],
+		'medical' => ['label' => "Doctor's letter"],
+		'insurance' => ['label' => 'Insurance'],
+		'contract' => ['label' => 'Contract'],
+		'notice' => ['label' => 'Official notice'],
+		'delivery' => ['label' => 'Delivery note'],
 		// property management (1.2.6.38, Jo)
-		'budget' => ['label' => 'Budget plan', 'w' => [5, 3]],
-		'settlement' => ['label' => 'Statement of charges', 'w' => [4, 3]],
-		'minutes' => ['label' => 'Minutes', 'w' => [4, 3]],
-		'invitation' => ['label' => 'Invitation', 'w' => [4, 3]],
-		'manual' => ['label' => 'Manual', 'w' => [5, 3]],
+		'budget' => ['label' => 'Budget plan'],
+		'settlement' => ['label' => 'Statement of charges'],
+		'minutes' => ['label' => 'Minutes'],
+		'invitation' => ['label' => 'Invitation'],
+		'manual' => ['label' => 'Manual'],
 		// the last choice, by its greeting
-		'letter' => ['label' => 'Letter', 'w' => [0, 0]],
+		'letter' => ['label' => 'Letter'],
 	];
 
 	/** What Fundus writes itself before a number in a subject, by the paper's language, and … */
@@ -149,8 +150,8 @@ final class DocWords {
 			'de' => ['Mahnung', 'Zahlungserinnerung', 'Letzte Mahnung', 'Mahngebühr'],
 			'en' => ['Payment reminder', 'Reminder notice', 'First reminder', 'Second reminder', 'Final reminder', 'Final notice', 'Final demand', 'Past due notice',
 				'Overdue notice', 'Overdue invoice', 'Invoice is overdue', 'Payment is overdue', 'Account is overdue', 'Account is past due', 'Demand for payment']],
-		'kind_invoice' => ['group' => 'kind', 'title' => 'Invoice', 'hint' => 'One of these words and an amount, two of them, or one in the file name. Papers from a bank are never invoices.',
-			'de' => ['Rechnung', 'Rechnungsnummer', 'Rechnungsnr', 'Rechnungs-Nr', 'Rechnungsdatum', 'Rechnungsbetrag', 'Faktura', 'Quittung'],
+		'kind_invoice' => ['group' => 'kind', 'title' => 'Invoice', 'hint' => 'Also by its own invoice number, or by two sums. Papers from a bank are never invoices.',
+			'de' => ['Rechnung', 'Kaufbeleg', 'Kassenbon', 'Kassenbeleg', 'Rechnungsnummer', 'Rechnungsnr', 'Rechnungs-Nr', 'Rechnungsdatum', 'Rechnungsbetrag', 'Faktura', 'Quittung'],
 			'en' => ['Invoice', 'Invoice number', 'Invoice date', 'Receipt', 'Tax invoice', 'Electricity bill', 'Gas bill', 'Water bill', 'Utility bill', 'Phone bill',
 				'Billing date', 'Bill date']],
 		'kind_offer' => ['group' => 'kind', 'title' => 'Offer', 'hint' => '',
@@ -160,10 +161,14 @@ final class DocWords {
 		'kind_payslip' => ['group' => 'kind', 'title' => 'Payslip', 'hint' => '',
 			'de' => ['Gehaltsabrechnung', 'Lohnabrechnung', 'Entgeltabrechnung', 'Verdienstabrechnung', 'Bezügemitteilung'],
 			'en' => ['Payslip', 'Pay slip', 'Pay stub', 'Paystub', 'Wage slip', 'Salary slip', 'Earnings statement', 'Pay statement', 'Payroll statement']],
-		'kind_securities' => ['group' => 'kind', 'title' => 'Securities', 'hint' => 'Two of these words, one in the file name, or one on a paper from a bank.',
+		'kind_securities' => ['group' => 'kind', 'title' => 'Securities', 'hint' => 'On a paper from a bank one of these words is enough, wherever it stands.',
 			'de' => ['Wertpapierabrechnung', 'Wertpapiere', 'Wertpapier', 'Dividendengutschrift', 'Ertragsgutschrift', 'Vertriebsvergütung', 'Vertriebsvergütungen', 'Vermögensverwaltung', 'Depot',
 				'Depotnummer', 'WKN'],
 			'en' => ['Securities', 'Securities account', 'Custody account', 'Brokerage account', 'Contract note', 'Trade confirmation', 'Dividend'], 'any' => ['ISIN', 'Portfolio']],
+		'kind_payment' => ['group' => 'kind', 'title' => 'Payment order', 'hint' => 'Invoice numbers on it are those paid with it.',
+			'de' => ['Sammelüberweisung', 'Sammelüberweisungen', 'Sammellastschrift', 'Sammellastschriften', 'Einzelüberweisung', 'Einzelüberweisungen', 'SEPA-Überweisung' => 'sepa[ -]?überweisung(?:en)?',
+				'Überweisungsauftrag', 'Überweisungsaufträge', 'Überweisungsbeleg', 'Zahlungsauftrag', 'Zahlungsaufträge'],
+			'en' => ['Payment order', 'Transfer order', 'Credit transfer', 'Credit transfers', 'Batch transfer', 'Batch payment']],
 		'kind_statement' => ['group' => 'kind', 'title' => 'Bank statement', 'hint' => '',
 			'de' => ['Kontoauszug', 'Sparkonto-Auszug', 'Sparkontoauszug', 'Depotauszug', 'Alter Kontostand', 'Neuer Kontostand', 'Alter Saldo', 'Neuer Saldo'],
 			'en' => ['Account statement', 'Bank statement', 'Statement of account', 'Credit card statement', 'Statement period', 'Opening balance', 'Closing balance',
@@ -195,7 +200,7 @@ final class DocWords {
 			'en' => ['Medical report', 'Discharge summary', 'Discharge letter', 'Referral letter', 'Clinic letter', 'Consultation report', 'Medical history',
 				'Clinical history', 'Diagnosis', 'Diagnoses', 'Treatment plan', 'Treatment recommendation', 'Clinical findings', 'Dear colleague', 'Dear doctor']],
 		'kind_insurance' => ['group' => 'kind', 'title' => 'Insurance', 'hint' => '',
-			'de' => ['Versicherungsschein', 'Versicherungsnummer', 'Versicherungsnehmer', 'Versicherungsbedingungen', 'Policennummer', 'Police', 'Beitragsrechnung',
+			'de' => ['Versicherungsschein', 'Versicherungsnummer', 'Versicherungsnehmer', 'Versicherungsbedingungen', 'Versicherungsinformationen', 'Policennummer', 'Police', 'Beitragsrechnung',
 				'Versicherungsschutz'],
 			'en' => ['Insurance policy', 'Certificate of insurance', 'Policyholder', 'Policy holder', 'Policy number', 'Policy schedule', 'Insurance terms',
 				'Insurance cover', 'Insurance coverage', 'Insurance premium', 'Premium notice', 'Sum insured']],
@@ -234,12 +239,10 @@ final class DocWords {
 			'de' => ['Sehr geehrte', 'Sehr geehrter', 'Mit freundlichen Grüßen', 'Mit freundlichem Gruß'],
 			'en' => ['Dear sir', 'Dear sirs', 'Dear madam', 'Dear Mr', 'Dear Mrs', 'Dear Ms', 'Dear Dr', 'To whom it may concern', 'Yours sincerely', 'Yours faithfully',
 				'Yours truly', 'Sincerely yours']],
-		'money' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Amount on an invoice', 'hint' => 'Beside an amount one of these words counts for an invoice.',
+		'money' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Amount on an invoice', 'hint' => 'Two of these words, each beside an amount, make an invoice of a document without a heading.',
 			'de' => ['MwSt', 'USt', 'Umsatzsteuer', 'Mehrwertsteuer', 'Netto', 'Brutto', 'Gesamtbetrag', 'Endbetrag', 'zu zahlen', 'Summe'],
 			'en' => ['VAT', 'Sales tax', 'GST', 'Net', 'Gross', 'Total', 'Subtotal', 'Amount due', 'Balance due', 'Amount payable']],
-		'seat' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Seat on a boarding pass', 'hint' => 'One of these words counts for a boarding pass.',
-			'de' => ['Sitzplatz', 'Sitz', 'Flug', 'Flugsteig'], 'en' => ['Gate', 'Seat', 'Flight']],
-		'units' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Units on a lab report', 'hint' => 'Three numbers with such a unit count for a lab report.',
+		'units' => ['group' => 'kind', 'part' => 'signs', 'title' => 'Units on a lab report', 'hint' => 'Three numbers with such a unit, and words of a lab report: it is one.',
 			'any' => ['mg/dl', 'mmol/l', 'g/dl', 'g/l', 'µmol/l', 'u/l', '/µl', '%']],
 		'say_reminder' => ['group' => 'kind', 'part' => 'say', 'title' => 'Payment reminder', 'hint' => '',
 			'de' => ['Mahnung', 'Mahnungen', 'Zahlungserinnerung', 'Zahlungserinnerungen'],
@@ -253,6 +256,9 @@ final class DocWords {
 		'say_payslip' => ['group' => 'kind', 'part' => 'say', 'title' => 'Payslip', 'hint' => '',
 			'de' => ['Gehaltsabrechnung', 'Gehaltsabrechnungen', 'Lohnabrechnung', 'Lohnabrechnungen'],
 			'en' => ['Payslip', 'Payslips', 'Pay slip', 'Pay stub', 'Pay stubs']],
+		'say_payment' => ['group' => 'kind', 'part' => 'say', 'title' => 'Payment order', 'hint' => '',
+			'de' => ['Überweisung', 'Überweisungen', 'Sammelüberweisung', 'Sammelüberweisungen'],
+			'en' => ['Payment order', 'Payment orders', 'Bank transfer', 'Bank transfers']],
 		'say_securities' => ['group' => 'kind', 'part' => 'say', 'title' => 'Securities', 'hint' => '',
 			'de' => ['Wertpapiere', 'Wertpapierabrechnung', 'Wertpapierabrechnungen', 'Dividendengutschrift', 'Dividendengutschriften'],
 			'en' => ['Securities', 'Contract note', 'Contract notes']],
@@ -420,7 +426,7 @@ final class DocWords {
 			'en' => ['Photo', 'Image', 'Img', 'Picture', 'Scan', 'Scans', 'Scanned document', 'Scanned image', 'Document', 'Doc', 'PDF', 'Untitled', 'Untitled document', 'Unnamed', 'New document', 'Title', 'Print', 'Presentation',
 				'PowerPoint presentation', 'Slide', 'Sheet', 'Book', 'Worksheet', 'Page', 'OCR', 'None', 'Null', 'DSC', 'PXL', '… Bank Document' => '(?:\p{L}+ ){0,2}\p{L}*bank document']],
 		'titleprogram' => ['group' => 'rest', 'part' => 'title', 'title' => 'Programs that write their name into the title', 'hint' => '“Microsoft Word - Letter.doc”: the name of the program is left out. A title that is nothing but the name says nothing.',
-			'any' => ['Microsoft Word' => 'microsoft\s+(?:office\s+)?word', 'Microsoft Excel' => 'microsoft\s+(?:office\s+)?excel', 'Microsoft PowerPoint' => 'microsoft\s+(?:office\s+)?powerpoint',
+			'any' => ['FastReport' => 'fast\s?report(?:\s+pdf\s+export)?', 'Microsoft Word' => 'microsoft\s+(?:office\s+)?word', 'Microsoft Excel' => 'microsoft\s+(?:office\s+)?excel', 'Microsoft PowerPoint' => 'microsoft\s+(?:office\s+)?powerpoint',
 				'Microsoft Outlook' => 'microsoft\s+(?:office\s+)?outlook', 'Microsoft Publisher' => 'microsoft\s+(?:office\s+)?publisher', 'LibreOffice', 'OpenOffice', 'Pages', 'Adobe InDesign' => 'adobe\s+indesign']],
 		'reportprogram' => ['group' => 'rest', 'part' => 'title', 'title' => 'Programs that print reports', 'hint' => 'A title that begins with one of these names says nothing, whatever version stands behind it.',
 			'any' => ['FastReport', 'Fast Report', 'Fast Reports', 'Crystal Report', 'Crystal Reports', 'JasperReport', 'JasperReports', 'List & Label' => 'list ?& ?label']],
@@ -446,7 +452,7 @@ final class DocWords {
 		'to' => ['Recipient', 'for whom a document is', 'First of all Fundus reads the recipient in the address field, by its place on the sheet.'],
 		'from' => ['Sender', 'from whom it comes', 'First of all Fundus reads the sender in the line above the address, then in the letterhead and at the foot of the page, by its place on the sheet.'],
 		'account' => ['Account and bank', 'account number, bank statement, bookings', 'IBAN and BIC Fundus knows by their form, the bank by its directory of bank codes. A bank it does not know is remembered when you name it on a document.'],
-		'kind' => ['Kind of document', 'invoice, contract, manual …', 'Fundus looks at the file name and the first page; the kind with the most signs wins. One word of your own is always enough. An electronic invoice inside a PDF Fundus knows by its data.'],
+		'kind' => ['Kind of document', 'invoice, contract, manual …', 'A document is what it calls itself: first its heading counts, then its own number, the names of its fields, last its title and file name. What a sentence or a table only mentions does not count. One word of your own is enough anywhere. An electronic invoice inside a PDF Fundus knows by its data.'],
 		'person' => ['Names of persons', 'given names, titles, what is never a name', 'Whether somebody is recipient or sender is told by the place on the sheet. These lists tell whether a line names a person at all, and where the family name begins.'],
 		'rest' => ['Subject, date and numbers', 'invoice number, file reference, period', 'A date and a number Fundus knows by their form. The year in the filing comes from a date in the file name, else from the one on the document, else from the date of the file.'],
 		'alike' => ['Similar documents', 'customer number, address, what changes each time', 'When you file a document, Fundus proposes others like it. They are like it when what you tapped, the sender or the kind is the same, and the numbers and addresses that stay the same from document to document. Changes here hold at once.'],
@@ -461,7 +467,8 @@ final class DocWords {
 		'number' => ['Numbers', 'If a document has no heading, Fundus puts the number behind one of these words into its title.'],
 	];
 	/** Words that joined after 1.3.6.44, with the version: marked as new until the next update. */
-	public const SINCE = ['holder' => ['Depotinhaber' => '1.3.6.45', 'Depotinhaberin' => '1.3.6.45', 'Depotkunde' => '1.3.6.45', 'Custody account holder' => '1.3.6.45', 'Securities account holder' => '1.3.6.45']];
+	public const SINCE = ['kind_invoice' => ['Kaufbeleg' => '1.3.6.60', 'Kassenbon' => '1.3.6.60', 'Kassenbeleg' => '1.3.6.60'], 'kind_insurance' => ['Versicherungsinformationen' => '1.3.6.60'],
+		'holder' => ['Depotinhaber' => '1.3.6.45', 'Depotinhaberin' => '1.3.6.45', 'Depotkunde' => '1.3.6.45', 'Custody account holder' => '1.3.6.45', 'Securities account holder' => '1.3.6.45']];
 	/** Whoever is printed as this holds a bank account or a card: such a paper is a statement (PaperRoles, rule 1). A securities account's is not. */
 	public const OF_ACCOUNT = ['Kontoinhaber', 'Karteninhaber', 'Account holder', 'Card holder'];
 

@@ -92,7 +92,7 @@ final class BinderWords {
 			'home.weg' => ['Property management', 'Management company', 'Managing agent', 'Homeowners association', 'Owners association', 'Residents association', 'HOA', 'Condominium', 'Body corporate', 'Special assessment', 'Annual general meeting'],
 			'home.utilities' => ['Electricity bill', 'Electricity', 'Gas bill', 'Natural gas', 'District heating', 'Meter reading', 'Water bill', 'Utility bill', 'Energy supplier', 'Water supply', 'Kilowatt hours'],
 			'craft' => ['Craftsman', 'Tradesman', 'Contractor', 'Plumber', 'Plumbing', 'Electrician', 'Heating engineer', 'Painter and decorator', 'Roofer', 'Roofing', 'Carpenter', 'Carpentry', 'Joinery', 'Tiler', 'Tiling', 'Call-out charge', 'Call-out fee'],
-			'devices.warranty' => ['Warranty', 'Guarantee certificate', 'Serial number', 'Instruction manual', 'User manual', 'User guide', "Owner's manual", 'Operating instructions'],
+			'devices.warranty' => ['Warranty', 'AppleCare OR "Extended warranty"', 'Guarantee certificate', 'Serial number', 'Instruction manual', 'User manual', 'User guide', "Owner's manual", 'Operating instructions'],
 			'tax' => ['Tax office', 'HMRC', 'HM Revenue', 'Internal Revenue Service', 'IRS', 'Taxpayer', 'Tax return', 'Income tax', 'Tax assessment', 'Tax reference', 'Tax identification number', 'Tax adviser', 'Tax advisor', 'Accountant', 'P60', 'Form W-2'],
 			'tax.returns' => ['Tax return', 'Income tax return', 'Self assessment', 'Form 1040'],
 			'tax.adviser' => ['Tax adviser', 'Tax advisor', 'Tax consultant', 'Accountant', 'Chartered accountant', 'Certified public accountant'],
