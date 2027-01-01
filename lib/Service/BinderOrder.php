@@ -497,7 +497,7 @@ trait BinderOrder {
 		$key = fn (string $n): string => Slots::isDoctor($n) ? '+' . Slots::core(Names::natural($n)) : preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
 		if (!isset($this->spelled[$uid])) {
 			$best = [];
-			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n)];
+			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];   // of a doctor the fullest name
 			foreach (array_keys($uid === '' ? [] : \OCP\Server::get(NameList::class)->of($uid)['from']) as $n) {
 				$n = (string)$n;
 				$k = $key($n);

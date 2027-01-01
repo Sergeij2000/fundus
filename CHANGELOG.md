@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.64 — 2027-01-01
+**Fixed**
+- The one tab of a doctor written in several ways has the fullest name: "Praxis Dr. med. Meise", not "Praxis Dr. Meise".
+
 ## 1.3.6.63 — 2027-01-01
 **Fixed**
 - Senders no longer end behind a title: "Praxis Dr. med. Meise" was kept as "Praxis Dr. med". The same for law firms, notaries and engineers. Two doctors of one practice are both named.
