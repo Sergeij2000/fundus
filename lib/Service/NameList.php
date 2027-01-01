@@ -71,7 +71,16 @@ final class NameList {
 			$at = $r->fetchOne();
 			$r->closeCursor();
 			if ($at === false || $this->isOld(['at' => (int)$at]) || $this->store->classesLeft($uid) > 0) {
-				$from = $this->keep($uid)['from'];
+				$old = $at === false ? null : $this->of($uid);
+				$new = $this->keep($uid);
+				$from = $new['from'];
+				if ($old !== null) {   // who belongs together by the new list (1.3.6.68)
+					[$by, $to] = BinderService::movedBy($old, $new);
+					$ids = array_keys(($by === [] ? [] : array_fill_keys($this->store->withSender($uid, $by), true)) + $this->store->paper()->sentTo($to));
+					if ($ids !== []) {
+						$this->store->touched($ids);
+					}
+				}
 			} else {
 				$from = null;
 			}

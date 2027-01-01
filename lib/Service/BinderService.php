@@ -432,7 +432,8 @@ class BinderService {
 		$roles = $this->store->paper()->rolesOf(array_keys($pick));
 		return array_filter($pick, function ($d, $f) use ($home, $roles) {
 			$to = (string)($roles[$f]['to'] ?? '');
-			return !isset($home[PaperLines::key((string)$d['sender'])]) && ($to === '' || isset($home[PaperLines::key($to)]) || Names::person($to) !== '');
+			$at = fn (string $n): bool => isset($home[Names::untitled(PaperLines::key($n))]);
+			return !$at((string)$d['sender']) && ($to === '' || $at($to) || Names::person($to) !== '');
 		}, ARRAY_FILTER_USE_BOTH);
 	}
 

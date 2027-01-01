@@ -40,7 +40,7 @@ final class Slots {
 	public const NAMES = ['person', 'sender', 'doctor', 'bank'];
 	public const MAX_LEVELS = 6;
 	/** Raise when a value is read otherwise from the same text: what is kept of the filing is counted anew (BinderOrder::slotKey()). 1: 1.3.6.31; 2: Names, 1.3.6.32; 3: PaperRoles, 1.3.6.38; 4: names only by their place, 1.3.6.39; 5: the star, 1.3.6.40; 6: aliases of words and numbers, 1.3.6.43; 7: the star takes couples, 1.3.6.45; 8: what was read by itself goes through the entries, 1.3.6.55 */
-	public const RULE = 9;
+	public const RULE = 10;
 
 	private const PLATE = '(?:[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}[ ]?\d{1,4}[HE]?|D-[A-Z]{4}|D-\d{4}|(?:OE|HB|PH|OK|SP|OY|SE|LN|OO|LX)-[A-Z]{3}|[GFI]-[A-Z]{4})';
 	private const IBAN = '[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?';
@@ -178,13 +178,25 @@ final class Slots {
 	/** The entry a name read by itself belongs to: the same in either order, one of its aliases, or meant by a star. @return ?array{0:string,1:string} */
 	private static function entryOf(array $slot, string $name): ?array {
 		$forms = self::forms($slot['id'], $name);
-		foreach ($slot['vals'] as $v) {
-			if (array_intersect($forms, $v['c']) !== [] || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $name)) !== []) {
-				return [self::nameKey($v['n']), $v['n']];
-			}
+		if (($v = self::entryWith($slot, $forms, $name)) !== null) {
+			return [self::nameKey($v['n']), $v['n']];
 		}
 		$cut = self::kind($slot['id'], $slot['how'] ?? '') === 'name' && $slot['id'] !== 'person' ? DocTypes::onceCut($name) : '';
 		return $cut === '' ? null : self::entryOf($slot, $cut);
+	}
+
+	/** The entry of the list that is this name: the exact one first, then one with a star, then the same person with or without "Dr." (Names, rule 9). @param list<string> $forms */
+	private static function entryWith(array $slot, array $forms, string $name): ?array {
+		$names = self::kind($slot['id'], $slot['how'] ?? '') === 'name';
+		$title = null;
+		foreach ($slot['vals'] as $v) {
+			$is = $names ? Names::alike($forms, $v['c']) : (array_intersect($forms, $v['c']) !== [] ? 2 : 0);
+			if ($is === 2 || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $name)) !== []) {
+				return $v;
+			}
+			$title ??= $is === 1 ? $v : null;
+		}
+		return $title;
 	}
 
 	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */
@@ -313,10 +325,8 @@ final class Slots {
 		}
 		if ($to !== '') {
 			$forms = Names::forms($to);
-			foreach ($slot['vals'] as $v) {
-				if (array_intersect($forms, $v['c']) !== [] || array_filter($v['wild'] ?? [], fn ($w) => Names::fits($w, $to)) !== []) {
-					return [self::nameKey($v['n']), $v['n'], (string)$paper['toFrom']];
-				}
+			if (($v = self::entryWith($slot, $forms, $to)) !== null) {
+				return [self::nameKey($v['n']), $v['n'], (string)$paper['toFrom']];
 			}
 			return [$forms[0], Names::listed($to, !empty($paper['said'])), (string)$paper['toFrom']];
 		}

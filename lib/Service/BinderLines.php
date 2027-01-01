@@ -308,15 +308,41 @@ trait BinderLines {
 		}, $this->namesAt($uid, $k, $name))), array_values(array_filter($this->namesAt($uid, $k, $name), Names::isWild(...))));
 	}
 
+	/** The entries of a level that mean this name, each with all it was entered as: the exact ones; only without one the same person with or without "Dr.". @return list<list<string>> */
+	private static function entriesOf(string $k, array $vals, string $name): array {
+		$exact = $title = [];
+		foreach ($vals as $v) {
+			$all = array_map('strval', array_merge([$v['n']], (array)$v['w']));
+			if (self::toldAs($k, [['n' => $v['n'], 'w' => $all]], $name) !== null) {
+				$is = Names::alike(Slots::allForms($k, $all), Slots::forms($k, $name));
+				$is === 1 ? $title[] = $all : $exact[] = $all;
+			}
+		}
+		return $exact !== [] ? $exact : $title;
+	}
+
+	/** The same persons with and without "Dr." (Names, rule 9), as forms() writes them – without what the reader has entered as somebody else. @param list<string> $names @return list<string> */
+	private static function withTitles(string $k, array $names, array $vals): array {
+		$out = [];
+		$own = Slots::allForms($k, $names);
+		foreach ($own as $f) {
+			$p = Names::untitled($f);
+			foreach ($p === $f && Names::untitled('dr ' . $f) !== $f ? [] : [$p, 'dr ' . $p] as $x) {
+				if (!in_array($x, $own, true) && array_filter($vals, fn ($v) => in_array($x, Slots::allForms($k, array_merge([$v['n']], (array)$v['w'])), true)) === []) {
+					$out[] = $x;
+				}
+			}
+		}
+		return array_values(array_unique($out));
+	}
+
 	/** This name of a level with all it was entered as there, and what was renamed to it. @return list<string> */
 	private function namesAt(string $uid, string $k, string $name): array {
 		$out = [$name];
 		$s = $uid === '' ? [] : $this->slotStore($uid);
-		foreach ($s['vals'][$k] ?? [] as $v) {
-			$all = array_merge([(string)$v['n']], (array)$v['w']);
-			if (self::toldAs($k, [['n' => $v['n'], 'w' => $all]], $name) !== null) {
-				$out = array_merge($out, $all);
-			}
+		$out = array_merge($out, ...self::entriesOf($k, $s['vals'][$k] ?? [], $name));
+		if (in_array($k, Slots::NAMES, true) || Slots::own($k)) {
+			$out = array_merge($out, self::withTitles($k, $out, $s['vals'][$k] ?? []));
 		}
 		foreach ($s['names'][$k] ?? [] as $from => $n) {
 			if (Slots::nameKey((string)$n) === Slots::nameKey($name)) {
@@ -331,13 +357,11 @@ trait BinderLines {
 		$out = Names::forms(Names::tame($name));
 		$wild = Names::isWild($name) ? [$name] : [];
 		$s = $uid === '' ? [] : $this->slotStore($uid);
-		foreach ($s['vals']['person'] ?? [] as $v) {
-			$all = array_merge([(string)$v['n']], (array)$v['w']);
-			if (self::toldAs('person', [['n' => $v['n'], 'w' => $all]], $name) !== null) {
-				$out = array_merge($out, Slots::allForms('person', $all));
-				$wild = array_merge($wild, array_filter($all, Names::isWild(...)));
-			}
+		foreach (self::entriesOf('person', $s['vals']['person'] ?? [], $name) as $all) {
+			$out = array_merge($out, Slots::allForms('person', $all));
+			$wild = array_merge($wild, array_filter($all, Names::isWild(...)));
 		}
+		$out = array_merge($out, self::withTitles('person', $out, $s['vals']['person'] ?? []));
 		$key = Slots::nameKey($name);
 		foreach ($s['names']['person'] ?? [] as $k => $n) {
 			if (Slots::nameKey((string)$n) === $key) {

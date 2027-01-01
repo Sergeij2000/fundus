@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.68 — 2027-01-01
+**Changed**
+- "Dr. Erika Sample" and "Erika Sample" are one person and have one tab, named after the fullest spelling, for senders and recipients alike. Rules for one of the two take both. This needs a known given name: "Practice Dr. Sample" stays by itself, and so does "Max Sample jun.".
+- Whoever enters both spellings at a level keeps them apart. Tabs renamed by hand keep their name.
+
 ## 1.3.6.67 — 2027-01-01
 **Fixed**
 - Safari on a Mac: a double tap on the Magic Mouse or trackpad no longer enlarges the whole app. The app now stands in a frame that fills the window. In the viewer a double click, spreading two fingers and ⌘ with the mouse wheel enlarge the document as before. Chrome, iPhone and iPad are unchanged.

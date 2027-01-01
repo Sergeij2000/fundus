@@ -27,6 +27,9 @@ namespace OCA\Fundus\Service;
  *  7. "*" stands for whatever follows (1.3.6.40, Jo: "Sample, Erika" and "Sample, Erika Maria Luise" are one person; a wildcard instead of putting tabs together):
  *     "Sample, Erika*" is everybody of that family whose given names begin so, "Sample, Erika und Max" as well (1.3.6.45, Jo; before, a couple was left out), "North*" every name that begins so. fits(): this whole name; hits(): somewhere
  *     in a text. The name without the star (tame()) is what the tab is called and known by.
+ *  9. WITH AND WITHOUT "Dr." (1.3.6.68, Jo): "Dr. Erika Sample" and "Erika Sample" are one person – with a known given name only. "Dr. Sample" alone is not
+ *     "Sample", and "jun." stays somebody else. untitled() and alike() say so; forms() goes on telling them apart, for what the reader entered as two stays two:
+ *     whoever looks for a name among entries takes the exact one first.
  * Test: tests/server/names.php
  */
 final class Names {
@@ -259,6 +262,16 @@ final class Names {
 			$out[] = $last . ' ' . implode(' ', $t);
 		}
 		return array_values(array_unique($out));
+	}
+
+	/** Rule 9: a name as forms() writes it, without its title: "dr erika sample" → "erika sample", "dr sample" stays. */
+	public static function untitled(string $form): string {
+		return preg_match('/^(?:(?:dr|mag) )+((\p{L}+) \p{L}.*)$/u', $form, $m) && DocWords::has('given', $m[2]) ? $m[1] : $form;
+	}
+
+	/** Two names by their forms(): 2 the same, 1 but for a title (rule 9), 0 others. @param list<string> $a @param list<string> $b */
+	public static function alike(array $a, array $b): int {
+		return array_intersect($a, $b) !== [] ? 2 : (array_intersect(array_map(self::untitled(...), $a), array_map(self::untitled(...), $b)) !== [] ? 1 : 0);
 	}
 
 	/** A street with its number or a postcode with its town: never anybody's name. */

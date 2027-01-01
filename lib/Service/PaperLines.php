@@ -194,7 +194,7 @@ class PaperLines {
 		return $out;
 	}
 
-	/** Persons at least so many of this user's papers are addressed to: he and his family. @return array<string,true> by key() */
+	/** Persons at least so many of this user's papers are addressed to: he and his family. @return array<string,true> by key(), without a title (Names, rule 9) */
 	public function household(string $uid, int $least = 8): array {
 		try {
 			$qb = $this->db->getQueryBuilder();
@@ -205,7 +205,8 @@ class PaperLines {
 			$n = [];
 			while (($row = $r->fetch()) !== false) {
 				if (Names::person((string)$row['to_name']) !== '') {
-					$n[(string)$row['to_key']] = ($n[(string)$row['to_key']] ?? 0) + (int)$row['n'];
+					$k = Names::untitled((string)$row['to_key']);
+					$n[$k] = ($n[$k] ?? 0) + (int)$row['n'];
 				}
 			}
 			$r->closeCursor();
@@ -250,7 +251,7 @@ class PaperLines {
 				->andWhere($qb->expr()->neq('p.holder', $qb->createNamedParameter('')))->andWhere($qb->expr()->eq('d.owner', $qb->createNamedParameter($uid)));
 			$r = $qb->executeQuery();
 			while (($row = $r->fetch()) !== false) {
-				if (self::key((string)$row['holder']) !== (string)$row['to_key']) {
+				if (Names::untitled(self::key((string)$row['holder'])) !== Names::untitled((string)$row['to_key'])) {
 					$n[(string)$row['account']][(string)$row['holder']] = ($n[(string)$row['account']][(string)$row['holder']] ?? 0) + 1;
 				}
 			}

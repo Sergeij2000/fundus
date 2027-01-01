@@ -198,10 +198,10 @@ trait BinderOrder {
 		return $num !== '' ? '#' . $num : Slots::nameKey($n);
 	}
 
-	/** Which entry this one is already, by its own spelling or an alias; null: none. */
-	private function enteredAs(array $s, string $k, string $v): ?string {
+	/** Which entry this one is already, by its own spelling or an alias; null: none. $typed: entered by the reader just now – with "Dr." is another entry than without, when he says so. */
+	private function enteredAs(array $s, string $k, string $v, bool $typed = false): ?string {
 		if ($this->kindOf($s, $k) !== 'number') {
-			return self::toldAs($k, $s['vals'][$k] ?? [], $v);
+			return self::toldAs($k, $s['vals'][$k] ?? [], $v, $typed);
 		}
 		foreach ($s['vals'][$k] ?? [] as $x) {
 			if (in_array($this->entryAt($s, $k, $v), array_map(fn ($w) => $this->entryAt($s, $k, (string)$w), (array)$x['w']), true)) {
@@ -263,7 +263,7 @@ trait BinderOrder {
 				$this->starOk($x);
 				$s['vals'][$k] = array_values(array_filter($s['vals'][$k], fn ($v) => !Names::fits($x, (string)$v['n']) && Slots::nameKey((string)$v['n']) !== Slots::nameKey($x)));   // what it takes in goes
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
-			} elseif (trim(Alike::norm($x)) !== '' && $this->enteredAs($s, $k, $x) === null) {
+			} elseif (trim(Alike::norm($x)) !== '' && $this->enteredAs($s, $k, $x, true) === null) {
 				$s['vals'][$k][] = ['n' => $x, 'w' => [$x]];
 			}
 		}
@@ -329,7 +329,7 @@ trait BinderOrder {
 				continue;
 			}
 			foreach ($s['vals'][$k] as $i => $v) {
-				$is = fn (string $w): bool => $this->enteredAs(['vals' => [$k => [['n' => $w, 'w' => [$w]]]]] + $s, $k, $a) !== null;
+				$is = fn (string $w): bool => $this->enteredAs(['vals' => [$k => [['n' => $w, 'w' => [$w]]]]] + $s, $k, $a, true) !== null;
 				if ($i !== $at && $is((string)$v['n'])) {   // entered by itself before: it goes in here, with its own other spellings
 					$x['w'] = array_merge($x['w'], (array)$v['w']);
 					unset($s['vals'][$k][$i]);
@@ -354,14 +354,17 @@ trait BinderOrder {
 	}
 
 	/** The name among those entered at the level that this one is: the same in either order, or meant by one with a star; null: none. */
-	private static function toldAs(string $k, array $vals, string $v): ?string {
+	private static function toldAs(string $k, array $vals, string $v, bool $exact = false): ?string {
 		$forms = Slots::forms($k, $v);
+		$title = null;   // the same person with or without "Dr.": only when no entry is the exact one (Names, rule 9)
 		foreach ($vals as $x) {
-			if (array_intersect(Slots::allForms($k, (array)$x['w']), $forms) !== [] || array_filter((array)$x['w'], fn ($w) => Names::isWild((string)$w) && Names::fits((string)$w, $v)) !== []) {
+			$is = Names::alike(Slots::allForms($k, (array)$x['w']), $forms);
+			if ($is === 2 || array_filter((array)$x['w'], fn ($w) => Names::isWild((string)$w) && Names::fits((string)$w, $v)) !== []) {
 				return Names::tame((string)$x['n']);
 			}
+			$title ??= $is === 1 ? Names::tame((string)$x['n']) : null;
 		}
-		return null;
+		return $exact ? null : $title;
 	}
 
 	/** Is this the key of a name entered at the level? */
@@ -435,7 +438,10 @@ trait BinderOrder {
 							$v[1] = $this->accountTab($v[0]);
 						}
 						if ($said === null && in_array($def['how'], ['sender', 'doctor'], true) && !$this->isTold($uid, $k, $v[0])) {
-							$v = $this->oneSpelling($uid, $v);
+							$v = $this->oneSpelling($uid, $v, $s['names'][$k] ?? []);
+						}
+						if ($k === 'person' && $said === null && !$this->isTold($uid, $k, $v[0])) {
+							$v = $this->onePerson($uid, $v, $s['names'][$k] ?? []);
 						}
 						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
 							$v[1] = $this->shownAt($uid, $k, $v[1]);
@@ -484,31 +490,99 @@ trait BinderOrder {
 		return $this->misreadOf[$uid];
 	}
 
-	/** @var array<string,array<string,string>> uid => a name's key => the spelling that stands for all */
+	/** @var array<string,array<string,array{0:string,1:list<string>}>> uid => what several spellings have in common => [the one that stands for all, the keys of all] */
 	private array $spelled = [];
+	/** @var array<string,array<string,array{0:string,1:string,2:list<string>}>> the same for recipients: [key, name, the keys of all] */
+	private array $persons = [];
 
 	/**
 	 * A sender written in several ways that differ only in signs and capitals – "Musikschule Hans Lerche", "MUSIKSCHULE HANS-LERCHE" – has one tab (1.3.6.61, Jo:
 	 * "they turn up several times"). One and the same spelling stands for all, not the most frequent one: a tab must not change its name with every scan.
 	 * Words that differ, were it by a letter, are not put together here: that needs more than a likeness. @param array{0:string,1:string} $v
+	 * @param array<string,string> $names tabs the reader has renamed: one renamed stands for all, else his name would be gone
 	 */
-	private function oneSpelling(string $uid, array $v): array {
-		// "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around')
-		$key = fn (string $n): string => Slots::isDoctor($n) || Names::person($n) !== '' ? '+' . Slots::core(Names::natural($n)) : preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
-		if (!isset($this->spelled[$uid])) {
-			$best = [];
-			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];   // of a doctor the fullest name
-			foreach (array_keys($uid === '' ? [] : \OCP\Server::get(NameList::class)->of($uid)['from']) as $n) {
-				$n = (string)$n;
-				$k = $key($n);
-				if (!isset($best[$k]) || ($rank($n) <=> $rank($best[$k]) ?: strcmp($best[$k], $n)) > 0) {
-					$best[$k] = $n;
+	private function oneSpelling(string $uid, array $v, array $names): array {
+		$this->spelled[$uid] ??= self::spellings($uid === '' ? [] : array_map('strval', array_keys(\OCP\Server::get(NameList::class)->of($uid)['from'])));
+		[$n, $keys] = $this->spelled[$uid][self::spellingKey($v[1])] ?? ['', []];
+		foreach ($keys as $key) {
+			if (isset($names[$key])) {
+				return [$key, $n];
+			}
+		}
+		return $n === '' || $n === $v[1] ? $v : [mb_strtolower(Names::natural($n), 'UTF-8'), $n];
+	}
+
+	/** "Praxis Dr. med. Meise" and "Dr. Meise" are one (DocWords, 'around'), and a person with and without "Dr." (Names, rule 9). */
+	private static function spellingKey(string $n): string {
+		return Slots::isDoctor($n) || Names::person($n) !== '' ? '+' . Names::untitled(Slots::core(Names::natural($n)))
+			: preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not seen as one
+	}
+
+	/** @param list<string> $from all senders @return array<string,array{0:string,1:list<string>}> as $spelled */
+	private static function spellings(array $from): array {
+		$out = [];
+		// of a doctor or a person the fullest name
+		$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n), Slots::isDoctor($n) ? mb_strlen($n, 'UTF-8') : 0];
+		foreach ($from as $n) {
+			$k = self::spellingKey($n);
+			if (!isset($out[$k]) || ($rank($n) <=> $rank($out[$k][0]) ?: strcmp($out[$k][0], $n)) > 0) {
+				$out[$k][0] = $n;
+			}
+			$out[$k][1][] = mb_strtolower(Names::natural($n), 'UTF-8');
+		}
+		return $out;
+	}
+
+	/** A recipient with and without "Dr." has one tab, called by the whole name (1.3.6.68, Jo; Names, rule 9). @param array{0:string,1:string} $v @param array<string,string> $names as oneSpelling() */
+	private function onePerson(string $uid, array $v, array $names): array {
+		$this->persons[$uid] ??= self::titled($uid === '' ? [] : \OCP\Server::get(NameList::class)->of($uid)['to']);
+		$all = $this->persons[$uid][Names::untitled((string)$v[0])] ?? null;
+		foreach ($all[2] ?? [] as $key) {
+			if (isset($names[$key])) {
+				return [$key, $all[1]];
+			}
+		}
+		return $all === null ? $v : [$all[0], $all[1]];
+	}
+
+	/** @param array<string,array{0:string,1:int}> $to NameList's recipients @return array<string,array{0:string,1:string,2:list<string>}> as $persons, only those with a title somewhere */
+	private static function titled(array $to): array {
+		$out = [];
+		foreach ($to as $k => [$n]) {
+			$k = (string)$k;
+			if (($p = Names::untitled($k)) !== $k && isset($to[$p])) {
+				$out[$p][2][] = $k;
+				if (!isset($out[$p][0]) || [strlen($k), $k] > [strlen($out[$p][0]), $out[$p][0]]) {
+					[$out[$p][0], $out[$p][1]] = [$k, $n];
 				}
 			}
-			$this->spelled[$uid] = $best;
 		}
-		$n = $this->spelled[$uid][$key($v[1])] ?? '';
-		return $n === '' || $n === $v[1] ? $v : [mb_strtolower(Names::natural($n), 'UTF-8'), $n];
+		foreach ($out as $p => $x) {
+			$out[$p][2][] = (string)$p;
+		}
+		return $out;
+	}
+
+	/**
+	 * A name new in the lists can give others another tab: "Erika Sample" lies in "Sample, Dr. Erika" as soon as the first paper with the title is there. Whose
+	 * tab is another one by the new list than by the old (NameList::refresh())? @return array{0:list<string>,1:list<string>} senders; recipients' keys
+	 */
+	public static function movedBy(array $old, array $new): array {
+		$from = [];
+		[$a, $b] = [self::spellings(array_map('strval', array_keys($old['from']))), self::spellings(array_map('strval', array_keys($new['from'])))];
+		foreach (array_map('strval', array_keys($old['from'])) as $n) {
+			$k = self::spellingKey($n);
+			if (isset($b[$k]) && $b[$k][0] !== $a[$k][0]) {
+				$from[] = $n;
+			}
+		}
+		[$a, $b, $to] = [self::titled($old['to']), self::titled($new['to']), []];
+		foreach ($b as $p => $x) {
+			if (($a[$p] ?? null) !== $x) {
+				array_push($to, ...$x[2]);
+			}
+		}
+		return [$from, $to];
 	}
 
 	/**
