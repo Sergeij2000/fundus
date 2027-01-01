@@ -3,6 +3,10 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.65 — 2027-01-01
+**Added**
+- Chrome on a Mac: a double tap on the Magic Mouse or trackpad enlarges the PDF or photo in the viewer, the next one brings it back. Over the rest of the app it does nothing.
+
 ## 1.3.6.64 — 2027-01-01
 **Fixed**
 - The one tab of a doctor written in several ways has the fullest name: "Praxis Dr. med. Meise", not "Praxis Dr. Meise".

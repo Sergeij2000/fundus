@@ -490,6 +490,10 @@
 			}
 			e.preventDefault();
 			const P = viewer.pdf;
+			if (smartTap(e)) {   // as a double tap with a finger
+				pdfAnimate(P.scale > 1.01 ? 1 : 2.5, e.clientX, e.clientY);
+				return;
+			}
 			if (!g.wheel || Date.now() - g.wheel.at > 250 || Math.hypot(e.clientX - g.wheel.x, e.clientY - g.wheel.y) > 4) {
 				g.wheel = { anchor: pdfAnchor(e.clientX, e.clientY), x: e.clientX, y: e.clientY };
 			}

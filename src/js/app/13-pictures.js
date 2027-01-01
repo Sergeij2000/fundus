@@ -604,6 +604,13 @@
 			if (e.ctrlKey && !zoomable()) {
 				return;
 			}
+			if (smartTap(e)) {   // as a double click
+				e.preventDefault();
+				if (isImg()) {
+					zoomTap(e.clientX, e.clientY);
+				}
+				return;
+			}
 			if (e.ctrlKey) {
 				// a picture or a video (1.2.7.81, Jo: videos zoom too); not twice while a gesture is on
 				e.preventDefault();

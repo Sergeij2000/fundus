@@ -830,8 +830,14 @@
 	 * with Ctrl) and Ctrl/Cmd + wheel are stopped for the page – heard last, on the window, so the PDF
 	 * and picture viewers still zoom their own content first. The same for same-origin pages in the
 	 * viewer (MiniMark, Nextcloud). iPhone/iPad keep their zoom (settings row, two fingers).
-	 * Safari's smart zoom (a double tap on the Magic Mouse or trackpad) never reaches a page: WebKit enlarges by itself (ViewGestureControllerMac.mm).
+	 * The double tap on the Magic Mouse or trackpad ("smart zoom"): Chrome asks the page first, by a wheel with Ctrl that does not move
+	 * (touchpad_pinch_event_queue.cc) – stopped here like the others, and smartTap() tells the PDF and picture viewers. Safari tells nobody: WebKit
+	 * enlarges by itself (ViewGestureControllerMac.mm).
 	 */
+	/** Is this wheel a double tap on the mouse or trackpad (1.3.6.65)? A pinch moves, its end cannot be stopped. */
+	function smartTap(e) {
+		return e.ctrlKey && e.cancelable && !e.deltaX && !e.deltaY;
+	}
 	function noPageZoom(w) {
 		if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
 			return;
