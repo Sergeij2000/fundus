@@ -68,7 +68,12 @@
 		const place = new Map(now.map((l, i) => [id(l), i]));
 		// as they stood: only when they are the same ones (the server may have tidied them up)
 		if (!keep.lines || keep.lines.length !== now.length || keep.lines.some((l) => !place.has(id(l)))) {
+			const old = keep.lines || [];
+			const at = old.indexOf(keep.at);
 			keep.lines = now;
+			if (at >= 0) {   // the line being added to stays open, though the server wrote it a little differently
+				keep.at = now.find((l) => id(l) === id(keep.at)) || (now.length === old.length ? now[at] : null);
+			}
 		}
 		const lines = keep.lines;
 		if (keep.at !== '+' && !lines.includes(keep.at)) {

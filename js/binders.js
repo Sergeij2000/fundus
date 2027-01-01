@@ -12,7 +12,17 @@
  *                          o.known(level, text, whole) → Promise({names, more, pending, old}): the names there are (js/ask 06-names.js)
  *                          o.quick: the server saves without counting when told { quick: true }; o.truth() → Promise(info), at once, when a change was refused;
  *                          o.levels(list): the levels have changed. Every change goes through js/ask 07-nowait.js
- *   → { set(info), change(what, done), focusNew(id), at(id) (shows a node), busy() (something of one's own is on its way) }
+ *                          o.quiet: nothing is said while it is counted, the numbers are pale (the app)
+ *   → { set(info, asked), asked(), change(what, done), focusNew(id), at(id) (shows a node) }
+ *
+ * AN ANSWER IS TAKEN ONLY … (1.3.6.54, Jo: "things entered a moment ago vanish again and the position suddenly jumps", on a big filing, where answers take
+ * seconds). The server's tree goes one way onto the page, take(), and only
+ *  1. when it was asked for while nothing was on its way to the server – asked() gives the mark for it, null: not now –,
+ *  2. when nothing was changed here since. What is refused needs no second try: the change that came between is counted once it is quiet (countSoon()).
+ *  3. Never under the reader's hands: while something is typed or pressed it waits. A tree changed below the fields drawn from the old one lost the next entry.
+ *  4. Whatever is drawn anew, what one looks at stays where it is on the screen: the field with the cursor, else the row touched last, else the top one in
+ *     sight (held()). A finger leaves no cursor behind, and tabs that make themselves come in above.
+ * Test: tests/ui/nc_kept.js
  * Whose filing it is and what the server is asked stands in 02-own.js, js/admin and the proposal of js/personal.
  */
 (function () {
@@ -443,7 +453,29 @@
 			info = i;
 			good = JSON.stringify(i.nodes || []);
 		};
-		const typing = window.FundusTyping(treeBox, () => draw());
+		/* AN ANSWER IS TAKEN ONLY …: the mark to ask with, and the one way in. */
+		const asked = () => (door.waiting ? null : edits);
+		let late = null;   // an answer that came while something was typed
+		const take = (i, at, then) => {
+			if (at === null || at !== edits || door.waiting) {
+				return false;
+			}
+			if (typing.ask()) {
+				setInfo(i);
+				draw();
+				then();
+			} else {
+				late = [i, at, then];
+			}
+			return true;
+		};
+		const typing = window.FundusTyping(treeBox, () => {
+			const l = late;
+			late = null;
+			if (!l || !take(...l)) {
+				draw();
+			}
+		});
 		/** Drawn anew by an answer: not while a word is being typed or a button held down. */
 		const redraw = () => {
 			if (typing.ask()) {
@@ -471,6 +503,9 @@
 				if (n && w.name) {
 					n.name = w.name;
 					paths();
+				}
+				if (n && w.rules) {
+					n.rules = Object.assign(n.rules || {}, w.rules);   // the page's own, also when the field was drawn from an older tree
 				}
 				if (n && w.star !== undefined) {
 					n.star = w.star;
@@ -634,10 +669,10 @@
 		const settled = async (e) => {
 			veil(false);
 			if (e && o.truth) {
-				const at = edits;
+				const at = asked();
 				const i = await o.truth().catch(() => null);
-				if (i && at === edits) {
-					setInfo(i);
+				if (i) {
+					take(i, at, () => {});
 				}
 				uncounted = true;
 			} else if (e) {
@@ -1340,6 +1375,46 @@
 			return item;
 		}
 
+		let touched = 0;   // the node pressed last
+		treeBox.addEventListener('pointerdown', (e) => {
+			const r = e.target.closest('[data-node]');
+			touched = r ? Number(r.dataset.node) : 0;
+		}, true);
+		/**
+		 * Rule 4 above: remembers where on the screen stands what one looks at. @returns a function that brings it back there after drawing. Several rows are
+		 * remembered: the first one may be gone afterwards.
+		 */
+		const held = () => {
+			const box = scrollerOf(treeBox);
+			const all = box === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect();
+			const field = treeBox.contains(document.activeElement) ? document.activeElement : null;
+			const line = (r) => r.querySelector(':scope > .fundus-bd-line');
+			const spot = (e) => e.getBoundingClientRect().top;
+			const inSight = (y) => y >= all.top - 40 && y < all.bottom;
+			const rows = [...treeBox.querySelectorAll('[data-node]')].filter(line);
+			const seen = rows.map((r) => [Number(r.dataset.node), spot(line(r))]);
+			// the top one in sight; above it the one whose rules fill the screen
+			const first = seen.findIndex(([, y]) => y >= all.top - 1);
+			const list = (first < 0 ? seen.slice(-1) : seen.slice(first, first + 12).concat(seen.slice(Math.max(0, first - 1), first))).filter(([, y], i, l) => inSight(y) || i === l.length - 1);
+			const own = [field && field.closest('[data-node]') ? Number(field.closest('[data-node]').dataset.node) : 0, touched]
+				.map((id) => seen.find(([x]) => x === id)).filter((x) => x && (field || inSight(x[1])));
+			const fieldTop = field ? spot(field) : 0;
+			return () => {
+				const now = document.activeElement;
+				if (field && now && now !== field && treeBox.contains(now) && now.tagName === field.tagName && inSight(fieldTop)) {
+					scrollBy2(treeBox, spot(now) - fieldTop);
+					return;
+				}
+				for (const [id, y] of own.concat(list)) {
+					const r = treeBox.querySelector('[data-node="' + id + '"] > .fundus-bd-line');
+					if (r) {
+						scrollBy2(treeBox, spot(r) - y);
+						return;
+					}
+				}
+			};
+		};
+
 		let refocus = 0;
 		let refocusTwist = 0;
 		function draw() {
@@ -1352,9 +1427,7 @@
 			const who = (e) => (e.closest('[data-node]') || { dataset: {} }).dataset.node + '/' + e.classList[0];
 			const inner = [...treeBox.querySelectorAll('.fundus-bd-multilist, .fundus-bd-dlist, .fundus-bd-mlist')].filter((e) => e.scrollTop)
 				.map((e) => [who(e), e.scrollTop]);
-			// the row being worked in keeps its place on the screen, also when the order changes above it
-			const at = document.activeElement && treeBox.contains(document.activeElement) ? document.activeElement.closest('[data-node]') : null;
-			const rowTop = at ? at.getBoundingClientRect().top : 0;
+			const still = held();
 			treeBox.textContent = '';
 			const kids = {};
 			info.nodes.forEach((n) => {
@@ -1432,9 +1505,8 @@
 					e.scrollTop = y;
 				}
 			});
-			const row = at && !focusAfter ? treeBox.querySelector('[data-node="' + at.dataset.node + '"]') : null;
-			if (row) {
-				scrollBy2(treeBox, row.getBoundingClientRect().top - rowTop);
+			if (!focusAfter) {
+				still();
 			}
 			// the button pressed is drawn anew: the focus back on it, without scrolling (Safari scrolled to the focus)
 			if (refocus) {
@@ -1494,28 +1566,28 @@
 			};
 			say(info);
 			// asked again and again: the answer may be the last result while another request still works it out
-			const ask = (at) => o.reload().then((i) => {
+			const ask = (at) => (at === null ? Promise.resolve(null) : o.reload()).then((i) => {
 				if (mine !== pendingRun) {
 					return;
 				}
-				if (at !== edits || door.waiting) {
+				if (at === null || at !== asked()) {
 					if (uncounted) {
 						return;   // changed meanwhile: asked again once it is quiet (countSoon())
 					}
-					setTimeout(() => ask(edits), door.waiting ? 500 : 0);
+					setTimeout(() => ask(asked()), door.waiting ? 500 : 0);
 					return;
 				}
 				if (i && i.pending) {
 					say(i);
-					setTimeout(() => ask(edits), 3000);
+					setTimeout(() => ask(asked()), 3000);
 					return;
 				}
-				if (pl) {
-					pl.remove();
-				}
-				treeBox.classList.remove('fundus-bd-counting');
-				setInfo(i);
-				redraw();
+				take(i, at, () => {
+					if (pl) {
+						pl.remove();
+					}
+					treeBox.classList.remove('fundus-bd-counting');
+				});
 			}).catch((e) => {
 				if (mine === pendingRun && pl) {
 					pl.classList.remove('fundus-busy');
@@ -1525,11 +1597,16 @@
 					msg.textContent = e.message;
 				}
 			});
-			ask(edits);
+			ask(asked());
 		};
 		return {
-			set(i) {
+			/** @param asked what asked() said before it was asked for; none: it is taken in any case (another template, a filing replaced). @returns was it taken? */
+			set(i, at) {
+				if (at !== undefined) {
+					return take(i, at, () => afterPending(o.quiet));
+				}
 				const other = i.base !== info.base;
+				late = null;
 				setInfo(i);
 				if (other) {
 					open.clear();
@@ -1537,8 +1614,10 @@
 				} else {
 					redraw();
 				}
-				afterPending();
+				afterPending(o.quiet);
+				return true;
 			},
+			asked,
 			/** Another tree is on its way: this one greyed and not to be worked in. */
 			loading(on) {
 				treeBox.inert = !!on;
@@ -1553,8 +1632,6 @@
 			focusNew(id) {
 				focusAfter = id;
 			},
-			/** Something was changed here and is not saved or counted yet, or is being typed. */
-			busy: () => !!door.waiting || uncounted || typing.busy(),
 			/**
 			 * Shows a node (1.3.6.53): unfolded, its rules open, framed, at the top of what is in sight. A tab that made itself has no rules: the one above it that
 			 * has them. The rules opened for the node before are shut again. @returns is there such a node?
@@ -1664,7 +1741,12 @@
 		const place = new Map(now.map((l, i) => [id(l), i]));
 		// as they stood: only when they are the same ones (the server may have tidied them up)
 		if (!keep.lines || keep.lines.length !== now.length || keep.lines.some((l) => !place.has(id(l)))) {
+			const old = keep.lines || [];
+			const at = old.indexOf(keep.at);
 			keep.lines = now;
+			if (at >= 0) {   // the line being added to stays open, though the server wrote it a little differently
+				keep.at = now.find((l) => id(l) === id(keep.at)) || (now.length === old.length ? now[at] : null);
+			}
 		}
 		const lines = keep.lines;
 		if (keep.at !== '+' && !lines.includes(keep.at)) {
@@ -1951,7 +2033,7 @@
 			known: (k, q, whole) => levelOp({ op: 'known', a: k, b: q, whole }),   // the names a level may have (js/ask 06-names.js)
 		};
 		const editor = window.FundusBinderEditor(Object.assign({
-			t: o.t, treeBox: o.treeBox, msg: o.msg, saved: o.saved, show: o.show, empty: o.empty, onDraw: o.onDraw, busyText: o.busyText, doneText: o.doneText, levels: o.levels,
+			t: o.t, treeBox: o.treeBox, msg: o.msg, saved: o.saved, show: o.show, empty: o.empty, onDraw: o.onDraw, busyText: o.busyText, doneText: o.doneText, levels: o.levels, quiet: o.quiet,
 			quick: true,
 			op: async (what) => {
 				if (o.edited) {
@@ -1969,21 +2051,25 @@
 			truth: () => call('GET', '?quick=1'),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 		}, order));
-		let asked = 0;
-		/** The filing as the server has it now. @returns Promise(true: taken) */
+		let turn = 0;
+		/** The filing as the server has it now. Something of one's own on its way, or changed meanwhile: not asked for, not taken – the count after it brings everything. */
 		const again = async (quick) => {
-			const at = ++asked;
-			const i = await call('GET', quick ? '?quick=1' : '');
-			if (at !== asked || editor.busy()) {
-				return false;   // changed here meanwhile: the count after it brings everything
+			const at = editor.asked();
+			const mineNow = ++turn;
+			if (at === null) {
+				return;
 			}
-			editor.set(i);
-			return true;
+			const i = await call('GET', quick ? '?quick=1' : '');
+			if (mineNow === turn) {
+				editor.set(i, at);
+			}
 		};
 		if (window.FundusFiling) {
 			window.FundusFiling.onChange((info) => {
 				const own = mine && !info;
-				mine = false;
+				if (!info) {
+					mine = false;   // (news from elsewhere may come before one's own)
+				}
 				if (!own && o.treeBox.isConnected) {
 					again().catch(() => {});   // offline: what stands here stays
 				}
@@ -2015,17 +2101,20 @@
 		acts.hidden = true;   // with the tree
 		acts.appendChild(plus);
 		el.append(tree, acts);
-		const own = window.FundusOwnFiling(Object.assign({}, o, { treeBox: tree, busyText: '', doneText: '', onDraw: (i) => {
+		const own = window.FundusOwnFiling(Object.assign({}, o, { treeBox: tree, busyText: '', doneText: '', quiet: true, onDraw: (i) => {
 			acts.hidden = false;
 			if (o.onDraw) {
 				o.onDraw(i);
 			}
 		} }));
 		plus.addEventListener('click', own.add);
+		let hand = 0;   // once the reader has touched it, nothing brings him to a binder any more but he himself
+		['pointerdown', 'keydown', 'wheel'].forEach((k) => el.addEventListener(k, () => hand++, { capture: true, passive: true }));
 		return {
 			el,
 			async at(id) {
 				const known = own.editor.at(id);
+				const was = ++hand;
 				if (!known && acts.hidden) {
 					own.editor.loading(true);
 				}
@@ -2034,7 +2123,7 @@
 				} finally {
 					own.editor.loading(false);
 				}
-				return known || own.editor.at(id);
+				return known || (was === hand && own.editor.at(id));
 			},
 		};
 	};

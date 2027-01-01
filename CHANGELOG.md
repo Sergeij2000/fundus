@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.54 — 2027-01-01
+**Fixed**
+- Filing, in the properties in the app and in the settings: what was entered a moment ago no longer vanishes when an answer of the server comes in late. It had been saved all along, only the page showed an older state.
+- The view no longer jumps when numbers or tabs come in: what you look at stays where it is.
+
 ## 1.3.6.53 — 2026-12-31
 **New**
 - The properties of a binder in the app: hold a binder or tab in the filing (on a computer right-click it) and choose “Properties …”. Your filing with all its rules opens beside the list, at this binder – to enter rules, make, rename, move and delete binders and tabs, as in the personal settings. A deleted binder comes back with “Undo”.

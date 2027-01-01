@@ -44,7 +44,7 @@
 			known: (k, q, whole) => levelOp({ op: 'known', a: k, b: q, whole }),   // the names a level may have (js/ask 06-names.js)
 		};
 		const editor = window.FundusBinderEditor(Object.assign({
-			t: o.t, treeBox: o.treeBox, msg: o.msg, saved: o.saved, show: o.show, empty: o.empty, onDraw: o.onDraw, busyText: o.busyText, doneText: o.doneText, levels: o.levels,
+			t: o.t, treeBox: o.treeBox, msg: o.msg, saved: o.saved, show: o.show, empty: o.empty, onDraw: o.onDraw, busyText: o.busyText, doneText: o.doneText, levels: o.levels, quiet: o.quiet,
 			quick: true,
 			op: async (what) => {
 				if (o.edited) {
@@ -62,21 +62,25 @@
 			truth: () => call('GET', '?quick=1'),
 			reload: () => call('GET', ''),   // the numbers after a change answered without them (1.2.7.71)
 		}, order));
-		let asked = 0;
-		/** The filing as the server has it now. @returns Promise(true: taken) */
+		let turn = 0;
+		/** The filing as the server has it now. Something of one's own on its way, or changed meanwhile: not asked for, not taken – the count after it brings everything. */
 		const again = async (quick) => {
-			const at = ++asked;
-			const i = await call('GET', quick ? '?quick=1' : '');
-			if (at !== asked || editor.busy()) {
-				return false;   // changed here meanwhile: the count after it brings everything
+			const at = editor.asked();
+			const mineNow = ++turn;
+			if (at === null) {
+				return;
 			}
-			editor.set(i);
-			return true;
+			const i = await call('GET', quick ? '?quick=1' : '');
+			if (mineNow === turn) {
+				editor.set(i, at);
+			}
 		};
 		if (window.FundusFiling) {
 			window.FundusFiling.onChange((info) => {
 				const own = mine && !info;
-				mine = false;
+				if (!info) {
+					mine = false;   // (news from elsewhere may come before one's own)
+				}
 				if (!own && o.treeBox.isConnected) {
 					again().catch(() => {});   // offline: what stands here stays
 				}
@@ -108,17 +112,20 @@
 		acts.hidden = true;   // with the tree
 		acts.appendChild(plus);
 		el.append(tree, acts);
-		const own = window.FundusOwnFiling(Object.assign({}, o, { treeBox: tree, busyText: '', doneText: '', onDraw: (i) => {
+		const own = window.FundusOwnFiling(Object.assign({}, o, { treeBox: tree, busyText: '', doneText: '', quiet: true, onDraw: (i) => {
 			acts.hidden = false;
 			if (o.onDraw) {
 				o.onDraw(i);
 			}
 		} }));
 		plus.addEventListener('click', own.add);
+		let hand = 0;   // once the reader has touched it, nothing brings him to a binder any more but he himself
+		['pointerdown', 'keydown', 'wheel'].forEach((k) => el.addEventListener(k, () => hand++, { capture: true, passive: true }));
 		return {
 			el,
 			async at(id) {
 				const known = own.editor.at(id);
+				const was = ++hand;
 				if (!known && acts.hidden) {
 					own.editor.loading(true);
 				}
@@ -127,7 +134,7 @@
 				} finally {
 					own.editor.loading(false);
 				}
-				return known || own.editor.at(id);
+				return known || (was === hand && own.editor.at(id));
 			},
 		};
 	};
