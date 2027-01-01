@@ -113,7 +113,7 @@
 			const c = el('span', 'fundus-bd-chip fundus-bd-chip-' + (SINGLE[k] || (k === 'to' ? 'to' : k === 'sender' ? 'senders' : 'names')));
 			c.append(el('span', 'fundus-bd-kind', not ? tr('Without') : KIND[k] || tr('Name')), el('span', '', not ? v.slice(1) : v));
 			if (LEVEL[k]) {
-				window.FundusNames.said(c.lastChild, c, v, (((o.levels || []).find((l) => l.id === LEVEL[k]) || {}).also || {})[v], tr);
+				c.dataset.level = LEVEL[k];
 			}
 			const x = el('button', 'fundus-bd-chipx', '×');
 			x.type = 'button';
@@ -125,6 +125,35 @@
 			});
 			c.appendChild(x);
 			return c;
+		};
+		/**
+		 * The other spellings of a name right where it stands, and "+ Alias …" (1.3.6.57, Jo: two lines "sender Apple" or "sender Apple Store", and no way to say here
+		 * that they are one). They belong to the level, as everywhere (FundusOrder.aliases()): entered here they stand at "Sorted by", too. A line of its own for
+		 * the new alias says nothing any more and goes. Senders entered before 1.3.6.40 ("from") become names of the level by it; addresses have no alias.
+		 */
+		const aliased = (box, line, p) => {
+			const k = p[0] === 'from' && !/@|^\{own\}$|^\S+\.[a-z]{2,}$/i.test(p[1]) ? 'sender' : p[0];
+			const l = (o.levels || []).find((x) => x.id === LEVEL[k]);
+			if (!l || !o.also || !o.known) {
+				return;
+			}
+			const alike = window.FundusOrder.alike;
+			const all = Object.entries(Object.assign(Object.fromEntries((l.names || []).map((n) => [n, []])), l.also || {}));
+			const mine = all.find(([n]) => alike(n, p[1])) || all.find(([, a]) => a.some((x) => alike(x, p[1])));   // an entry of the level, or an alias of one
+			const head = mine ? mine[0] : p[1];
+			const also = mine ? [mine[0]].concat(mine[1]).filter((x) => !alike(x, p[1])) : [];
+			keep.more = keep.more || { names: {} };
+			window.FundusOrder.aliases(box, { tr, l: { k: l.id, kind: l.kind }, n: p[1], also, fixed: also.includes(head) ? head : '', caught: Object.fromEntries(all), known: o.known, keep: keep.more, edit: true,
+				again: () => o.again(),
+				away: (a) => o.also(l.id, head, [], [a]),
+				add: (a) => {
+					const one = (q) => q[0] === k || (k === 'sender' && q[0] === 'from');
+					o.also(l.id, head, [a], [], !mine);
+					const rest = lines.filter((x) => x === line || !(x.length === 1 && one(x[0]) && alike(x[0][1], a))).map((x) => (x === line && p[0] !== k ? x.map((q) => (q === p ? [k, p[1]] : q)) : x));
+					if (rest.length !== lines.length || p[0] !== k) {
+						save(rest);
+					}
+				} });
 		};
 		const add = (line, parts) => {
 			if (!parts.length) {
@@ -286,6 +315,7 @@
 					box.appendChild(el('span', 'fundus-bd-and', tr('and')));
 				}
 				box.appendChild(chip(l, p));
+				aliased(box, l, p);
 			});
 			if (keep.at === l) {
 				box.append(el('span', 'fundus-bd-and', tr('and')), adder(l));

@@ -204,7 +204,7 @@ Ob eine Stufe ein Name oder ein Wort ist, kannst du später ändern: auf die Stu
 
 ### Regeln mit „und“ und „oder“
 
-Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. Innerhalb einer Zeile muss **alles** zutreffen.
+Bei **Hinein kommt** genügt **eine** Zeile, damit ein Dokument hierher kommt. Innerhalb einer Zeile muss **alles** zutreffen. Steht derselbe Name in zwei Schreibweisen auf deinen Dokumenten, tippe hinter ihm auf **+ Alias …** und wähle die andere: Eine Zeile genügt dann für beide. Der Alias gilt auch überall sonst.
 
 1. **+ Regel …** oder **+ oder …** beginnt eine neue Zeile. Wähle zuerst, wonach es geht: **Empfänger**, **Absender**, **Arzt**, eine eigene Stufe mit Namen, **Wort im Text** oder **Ordner**. Ein **Ordner** allein in der Zeile hat Vorrang: Alle Dokumente darin liegen hier und in keinem anderen Register, das sie nach einer anderen Regel holen würde. Nur was du von Hand anders ablegst, geht vor.
 2. Bei Namen erscheint sofort die Liste der bekannten, die häufigsten oben. Tippe einen an, oder tippe ein paar Buchstaben, um die Liste zu verkürzen. **Enter** übernimmt genau das, was du getippt hast. Die Reihenfolge von Vor- und Nachname ist egal.

@@ -204,7 +204,7 @@ You can change later whether a level is a name or a word: tap the level. Levels 
 
 ### Rules with “and” and “or”
 
-At **Comes in**, **one** line is enough to bring a document here. Within a line **everything** has to hold.
+At **Comes in**, **one** line is enough to bring a document here. Within a line **everything** has to hold. If the same name stands on your documents in two spellings, tap **+ Alias …** behind it and choose the other one: one line is then enough for both. The alias holds everywhere else, too.
 
 1. **+ Rule …** or **+ or …** begins a new line. First choose what you go by: **Recipient**, **Sender**, **Doctor**, a level of your own with names, **Word in the text** or **Folder**. A **folder** alone in its line goes first: all documents in it lie here, and in no other tab that would take them by another rule. Only what you file elsewhere by hand goes before that.
 2. For names the list of those known appears at once, the most frequent first. Tap one, or type a few letters to shorten the list. **Enter** takes exactly what you typed. The order of given and family name does not matter.

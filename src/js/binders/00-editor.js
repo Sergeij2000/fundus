@@ -835,17 +835,6 @@
 				}
 				return wrap;
 			};
-			// "Comes in": its lines (01-lines.js), each with how many documents it brings
-			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
-			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, count: lineCount(n, r) }),
-				info1('all', t('First choose what you go by, then its value. One line is enough; within a line everything has to hold. Names count when they sent the document or got it, not when the text only mentions them. A line with a recipient or a name of your own level holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
-				+ ' ' + t('Beside such a name a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
-				+ ' ' + t('Without any line a binder holds what its tabs hold and what you file by hand.')), 'fundus-bd-in');
-			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
-			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
-			const abox = el('div', 'fundus-bd-order');
-			const pathBox = el('div');
-			const seen = el('div', 'fundus-bd-sorted');
 			/** A level says something else from now on: here and now, the server is told, other tabs come with the count. */
 			const level = (l, now, send) => {
 				edits++;
@@ -872,6 +861,27 @@
 				});
 			};
 			const without = (list, away) => (list || []).filter((x) => !away.includes(x));
+			/** Aliases of a name of a level: at "Sorted by", and at the lines of "Comes in". fresh: the name itself is not entered there yet */
+			const alsoOf = (l, name, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, add), also: Object.assign({}, x.also, { [name]: without((x.also || {})[name], away).concat(add) }) }),
+				() => o.levelAlso(l.k, name, add, away));
+			const namesOf = (l, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, away).concat(add.filter((y) => !(x.names || []).includes(y))) }), () => o.levelNames(l.k, add, away));
+			// "Comes in": its lines (01-lines.js), each with how many documents it brings
+			const keepLines = linesKeep[n.id] = linesKeep[n.id] || {};
+			row(t('Comes in'), window.FundusRuleLines({ tr: t, rules: r, keep: keepLines, save, again: redraw, levels: (info.levels || []).filter((x) => x.kind === 'name'), known: o.known, own: o.template, count: lineCount(n, r),
+				also: o.levelAlso && o.levelNames ? (k, name, add, away, fresh) => {
+					if (fresh) {
+						namesOf({ k }, [name], []);
+					}
+					alsoOf({ k }, name, add, away);
+				} : null }),
+				info1('all', t('First choose what you go by, then its value. One line is enough; within a line everything has to hold. Names count when they sent the document or got it, not when the text only mentions them. A line with a recipient or a name of your own level holds whatever the binders above ask for; all others only bring documents that also suit the binders above.')
+				+ ' ' + t('Beside such a name a word may stand anywhere in the text. Otherwise it has to stand in the name, the title or at the beginning, and one that stands in the text only needs a second sign, such as another word from here. “-word” means: without this word.')
+				+ ' ' + t('Without any line a binder holds what its tabs hold and what you file by hand.')), 'fundus-bd-in');
+			// how it is sorted inside (js/ask 05-order.js; lib/Service/BinderOrder.php)
+			const names = new Map((info.levels || []).map((x) => [x.id, x.name]));
+			const abox = el('div', 'fundus-bd-order');
+			const pathBox = el('div');
+			const seen = el('div', 'fundus-bd-sorted');
 			window.FundusOrder.path(pathBox, {
 				tr: t, start: [n.name], levels: (r.auto || []).filter((k) => names.has(k)).map((k) => Object.assign({}, info.levels.find((x) => x.id === k), { k })), all: info.levels || [],
 				keep: orderOf[n.id] = orderOf[n.id] || {},
@@ -885,9 +895,8 @@
 				} : null,
 				known: o.known,
 				kind: o.levelKind ? (l, kind) => level(l, (x) => Object.assign(x, { kind }), () => o.levelKind(l.k, kind)) : null,
-				also: o.levelAlso ? (l, name, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, add), also: Object.assign({}, x.also, { [name]: without((x.also || {})[name], away).concat(add) }) }),
-					() => o.levelAlso(l.k, name, add, away)) : null,
-				names: o.levelNames ? (l, add, away) => level(l, (x) => Object.assign(x, { names: without(x.names, away).concat(add.filter((y) => !(x.names || []).includes(y))) }), () => o.levelNames(l.k, add, away)) : null,
+				also: o.levelAlso ? alsoOf : null,
+				names: o.levelNames ? namesOf : null,
 				change: (l) => save({ auto: l.map((x) => x.k) }),
 				rename: o.levelName ? async (l) => {
 					const a = await window.FundusAsk({ title: t('Rename'), input: { value: l.name, label: t('Name') }, ok: t('Rename'), cancel: t('Cancel') });

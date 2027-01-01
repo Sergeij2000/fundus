@@ -3,6 +3,11 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.57 — 2027-01-01
+**New**
+- Filing, “Comes in”: “+ Alias …” stands right behind every name in the lines now – recipient, sender, doctor, bank and levels of your own. One tap, choose the other spelling, and one line holds both. A separate “or” line for the same spelling goes away by itself.
+- The aliases are shown in the line, each with an × to take it away. They are the same as at “Sorted by” and hold in all filing binders.
+
 ## 1.3.6.56 — 2027-01-01
 **Fixed**
 - Papers from a bank are never an invoice any more, though its fees have a number and VAT on them. So they no longer end up under “Purchase receipts”.

@@ -113,6 +113,79 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		return b;
 	};
 
+	/**
+	 * Asked before a name, an alias or a word is taken away (1.3.6.42, Jo): they belong to the level, not to the binder one is in, so it goes in all of
+	 * them. Adding is not asked for. of: whose alias it is. In the administrator's template a name is part of that template alone: not asked.
+	 */
+	const left = async (tr, known, n, of, also, run) => {
+		if (known) {
+			const a = await window.FundusAsk({
+				tr, title: of ? tr('Remove the alias “{name}”?', { name: n }) : tr('Remove “{name}”?', { name: n }),
+				text: of ? tr('Documents with “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
+					: (also.length ? tr('It is removed with its aliases ({names}) in all your filing binders, not only in this one.', { names: also.join(' · ') })
+						: tr('It is removed in all your filing binders, not only in this one.')),
+				after: tr('Your files stay untouched.'), ok: tr('Remove'), cancel: tr('Cancel'), danger: true,
+			});
+			if (!a.ok) {
+				return;
+			}
+		}
+		run();
+	};
+	/** The same entry, though the server may write it in another order ("Erika Sample", "Sample, Erika"). */
+	const alike = (a, b) => [a, b].map((x) => x.toLowerCase().split(/[^\p{L}\p{N}:]+/u).filter(Boolean).sort().join(' ')).reduce((x, y) => x === y);
+	/**
+	 * The aliases behind a name, each with its ×, and "+ Alias …" – THE ONE DOOR for all places that show an entry of a level: its own list and, since
+	 * 1.3.6.57, the lines of the rules (Jo: "Apple" alias "Apple Store" right at the sender). q: tr; l: { k, kind } the level; n: the name; also: its aliases;
+	 * fixed: one of them that cannot be taken away here; caught, known: as FundusNames(); keep: what stands open; edit: may be changed; add(a), away(a);
+	 * again(): draws the line anew and gives it back; fresh(): the name was entered only for an alias, and none was chosen
+	 */
+	const aliases = (box, q) => {
+		const { tr, l, n, also, keep } = q;
+		const me = l.k + '|' + n;
+		also.forEach((a) => {
+			const c = el('span', 'fx-ord-word', a);
+			box.append(el('span', 'fx-ord-sep', tr('alias')), c);
+			if (q.edit && a !== q.fixed) {
+				const x = btn('fx-ord-wordx', '×', () => left(tr, q.known, a, n, [], () => q.away(a)));
+				x.setAttribute('aria-label', tr('Remove “{name}”', { name: a }));
+				c.appendChild(x);
+			}
+		});
+		if (!q.edit) {
+			return;
+		}
+		if (keep.alias && alike(keep.alias, me)) {
+			const x = btn('fx-ord-wordx fx-ord-shut', '×', () => shut());
+			const shut = () => {
+				const fresh = keep.fresh && alike(keep.fresh, me) && !also.length;
+				keep.alias = keep.fresh = null;
+				if (fresh) {
+					q.fresh();
+				} else {
+					q.again();
+				}
+			};
+			x.setAttribute('aria-label', tr('Cancel'));
+			box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), caught: q.caught, keep: keep.names.alias = keep.names.alias || {}, known: q.known, close: shut,
+				pick: (a) => {
+					keep.alias = keep.fresh = null;
+					q.add(a);
+				} }));
+			return;
+		}
+		box.appendChild(btn('fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'), () => {
+			keep.alias = me;
+			keep.fresh = null;
+			keep.names = keep.names || {};
+			keep.names.alias = {};
+			const now = q.again();
+			if (now && !window.matchMedia('(pointer: coarse)').matches) {
+				now.querySelector('.fx-names input').focus({ preventScroll: true });
+			}
+		}));
+	};
+
 	function path(box, o) {
 		const tr = o.tr;
 		dress();
@@ -178,25 +251,7 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 				set(levels.filter((x, j) => j !== i));
 			}));
 		};
-		/**
-		 * Asked before a name, an alias or a word is taken away (1.3.6.42, Jo): they belong to the level, not to the binder one is in, so it goes in all of
-		 * them. Adding is not asked for. of: whose alias it is. In the administrator's template a name is part of that template alone: not asked.
-		 */
-		const leave = async (n, of, also, run) => {
-			if (o.known) {
-				const a = await window.FundusAsk({
-					tr, title: of ? tr('Remove the alias “{name}”?', { name: n }) : tr('Remove “{name}”?', { name: n }),
-					text: of ? tr('Documents with “{name}” then no longer lie with “{of}”. This holds in all your filing binders.', { name: n, of })
-						: (also.length ? tr('It is removed with its aliases ({names}) in all your filing binders, not only in this one.', { names: also.join(' · ') })
-							: tr('It is removed in all your filing binders, not only in this one.')),
-					after: tr('Your files stay untouched.'), ok: tr('Remove'), cancel: tr('Cancel'), danger: true,
-				});
-				if (!a.ok) {
-					return;
-				}
-			}
-			run();
-		};
+		const leave = (n, of, also, run) => left(tr, o.known, n, of, also, run);
 		/** All entries of a level with their aliases: what they hold is not offered again. */
 		const caught = (l) => Object.fromEntries((l.names || []).map((n) => [n, (l.also || {})[n] || []]));
 		/** What is entered at a level, a line each with its aliases: seen, taken away, added. */
@@ -247,49 +302,19 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 			}
 			return w;
 		};
-		/** The same entry, though the server may write it in another order ("Erika Sample", "Sample, Erika"). */
-		const alike = (a, b) => [a, b].map((x) => x.toLowerCase().split(/[^\p{L}\p{N}:]+/u).filter(Boolean).sort().join(' ')).reduce((x, y) => x === y);
 		/** An entry with its aliases in a line, as the lines of the rules: "Sample, Erika alias Sample, Erika Maria [+ Alias …]". */
 		const nameLine = (l, n) => {
 			const also = (l.also || {})[n] || [];
 			const box = el('div', 'fx-ord-nline');
 			chips(box, [n], () => leave(n, '', also, () => o.names(l, [], [n])));
-			also.forEach((a) => {
-				box.appendChild(el('span', 'fx-ord-sep', tr('alias')));
-				chips(box, [a], () => leave(a, n, [], () => o.also(l, n, [], [a])));
-			});
-			if (!o.also) {
-				return box;
-			}
-			if (keep.alias && alike(keep.alias, l.k + '|' + n)) {
-				const shut = () => {
-					const fresh = keep.fresh && alike(keep.fresh, l.k + '|' + n) && !also.length;
-					keep.alias = keep.fresh = null;
-					if (fresh) {
-						o.names(l, [], [n]);
-						return;
-					}
-					const now = nameLine(l, n);
-					box.replaceWith(now);
-				};
-				const x = btn('fx-ord-wordx fx-ord-shut', '×', shut);
-				x.setAttribute('aria-label', tr('Cancel'));
-				box.append(el('span', 'fx-ord-sep', tr('alias')), x, window.FundusNames({ tr, level: l.k, kind: l.kind, like: n, have: [n].concat(also), caught: caught(l), keep: keep.names.alias = keep.names.alias || {}, known: o.known, close: shut,
-					pick: (a) => {
-						keep.alias = keep.fresh = null;
-						o.also(l, n, [a], []);
-					} }));
-			} else {
-				box.appendChild(btn('fx-ord-act fx-ord-alias', '+ ' + tr('Alias …'), () => {
-					keep.alias = l.k + '|' + n;
-					keep.fresh = null;
-					keep.names.alias = {};
-					const now = nameLine(l, n);
-					box.replaceWith(now);
-					if (!window.matchMedia('(pointer: coarse)').matches) {
-						now.querySelector('input').focus({ preventScroll: true });
-					}
-				}));
+			if (o.also || also.length) {
+				aliases(box, { tr, l, n, also, caught: caught(l), known: o.known, keep, edit: !!o.also, add: (a) => o.also(l, n, [a], []), away: (a) => o.also(l, n, [], [a]),
+					fresh: () => o.names(l, [], [n]),
+					again: () => {
+						const now = nameLine(l, n);
+						box.replaceWith(now);
+						return now;
+					} });
 			}
 			return box;
 		};
@@ -568,5 +593,5 @@ body[data-themes*="light"] .fx-ord-nline > .fx-ord-word { background: #f3e0ea; b
 		}
 	}
 
-	window.FundusOrder = { path, tree, dress, el };
+	window.FundusOrder = { path, tree, dress, el, aliases, alike };
 })();
