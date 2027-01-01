@@ -32,7 +32,7 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 3;   // 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	public const RULE = 4;   // 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
 	private const TOWN = '/^(?:[A-Z]{1,2} ?- ?)?\d{4,5} \p{Lu}[\p{L}.\-\/() ]{2,40}\d{0,2}(?:, ?\p{Lu}[\p{L} ]{1,20})?$|^\p{Lu}[\p{L} .\-]+,? (?:[A-Z]{2} \d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2})$|^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/u';
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
@@ -236,7 +236,7 @@ final class PaperRoles {
 
 	/** "Sample Bank AG · PO Box 1 · 12345 Town" → "Sample Bank AG" */
 	private static function nameOf(string $line): string {
-		$n = trim((string)(preg_split('/\s*[·•|:,‚]\s*(?=\S)|\s+[-–*]\s*(?=\S)|\s+(?=(?:' . DocWords::of('pobox') . ')|\d)/iu', $line)[0] ?? ''), " .,-–");
+		$n = trim((string)(preg_split('/\s*[·•|:,‚]\s*(?=\S)|\s+[-–*]\s*(?=\S)|\s+(?=(?:' . DocWords::of('pobox') . ')|\d)/iu', Names::joined($line))[0] ?? ''), " .,-–");
 		return preg_match('/^(?:' . DocWords::of('pobox') . ')|^\d/iu', $n) || !preg_match('/\p{L}{3}/u', $n) ? '' : $n;
 	}
 

@@ -434,6 +434,9 @@ trait BinderOrder {
 						if ($k === 'account' && $own === null && $v[1] === Slots::accountName($v[0])) {
 							$v[1] = $this->accountTab($v[0]);
 						}
+						if ($said === null && in_array($def['how'], ['sender', 'doctor'], true) && !$this->isTold($uid, $k, $v[0])) {
+							$v = $this->oneSpelling($uid, $v);
+						}
 						if ($k !== 'person' || is_string($said)) {   // a recipient read on the paper is written as it should be already (Slots::person())
 							$v[1] = $this->shownAt($uid, $k, $v[1]);
 						}
@@ -443,6 +446,32 @@ trait BinderOrder {
 			}
 		}
 		return isset($out['account']) ? ['account' => $this->withHolders($uid, $out['account'])] + $out : $out;
+	}
+
+	/** @var array<string,array<string,string>> uid => a name's key => the spelling that stands for all */
+	private array $spelled = [];
+
+	/**
+	 * A sender written in several ways that differ only in signs and capitals – "Musikschule Hans Lerche", "MUSIKSCHULE HANS-LERCHE" – has one tab (1.3.6.61, Jo:
+	 * "they turn up several times"). One and the same spelling stands for all, not the most frequent one: a tab must not change its name with every scan.
+	 * Words that differ, were it by a letter, are not put together here: that needs more than a likeness. @param array{0:string,1:string} $v
+	 */
+	private function oneSpelling(string $uid, array $v): array {
+		$key = fn (string $n): string => preg_replace('/(?<=\p{L}) (?:' . DocWords::normed('forms') . ')$/u', '', Slots::nameKey($n)) ?? '';   // in capitals the legal form is not told from a word: "SAMPLE GMBH"
+		if (!isset($this->spelled[$uid])) {
+			$best = [];
+			$rank = fn (string $n): array => [preg_match('/\p{Ll}/u', $n), substr_count($n, '-'), preg_match_all('/(?<!\p{L})\p{Lu}/u', $n)];
+			foreach (array_keys($uid === '' ? [] : \OCP\Server::get(NameList::class)->of($uid)['from']) as $n) {
+				$n = (string)$n;
+				$k = $key($n);
+				if (!isset($best[$k]) || ($rank($n) <=> $rank($best[$k]) ?: strcmp($best[$k], $n)) > 0) {
+					$best[$k] = $n;
+				}
+			}
+			$this->spelled[$uid] = $best;
+		}
+		$n = $this->spelled[$uid][$key($v[1])] ?? '';
+		return $n === '' || $n === $v[1] ? $v : [mb_strtolower(Names::natural($n), 'UTF-8'), $n];
 	}
 
 	/**

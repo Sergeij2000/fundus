@@ -14,7 +14,7 @@ namespace OCA\Fundus\Service;
  */
 class DocTypes {
 	/** Raise to classify every entry anew (IndexStore::fillClasses). */
-	public const RULE = '18';   // 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
+	public const RULE = '19';   // 19: senders with their whole name, a booking is a journey only with signs of one (1.3.6.61); 18: a paper is what it says of itself (PaperKind, 1.3.6.60); 16: a bank's paper is no invoice, securities are a kind (1.3.6.56); 15: by the place on the sheet (1.3.6.38); 14: persons by Names, no street as a sender (1.3.6.32); 13: what a statement is, told in one place (Slots::isStatement(), 1.3.6.29); 12: a statement's sender is its bank (1.3.6.28); 11: both languages from one table (DocWords, 1.3.5.26); 10: a sender from a web address as the text writes it ("n-tv", 1.3.5.3); 9: no areas (1.2.7.4) – everything recognised anew, the column emptied; 2: areas, the property-management types, the admin's list (1.2.6.38); 3: the subject (1.2.6.45); 4: mail attachments, addresses, mended subjects and senders (1.2.6.46); 5: no thin subjects, numbers, no type word in a sender (1.2.6.47); 6: no sentences as subject (1.2.6.49); 7: a mail's number in its heading (1.2.6.51); 8: the matter's number by type (1.2.6.52)
 
 	// the words themselves, German and English: DocWords, nowhere else (1.3.5.26)
 
@@ -349,7 +349,7 @@ class DocTypes {
 
 	/** The sender PaperRoles found, as senders are written: a company short ("Sample Heating GmbH & Co. KG" → "Sample Heating"), so that rules made before go on finding it. */
 	public static function paperSender(array $roles): string {
-		$n = (string)$roles['from'];
+		$n = Names::joined((string)$roles['from']);
 		if ($n === '' || $roles['fromFrom'] === 'bank') {
 			return $n;
 		}
@@ -405,9 +405,12 @@ class DocTypes {
 		return '';
 	}
 
-	/** "Apple Distribution International" → "Apple", "Deutsche Telekom" → "Deutsche Telekom" (at most two words). */
+	/**
+	 * "Apple Distribution International" → "Apple", "Deutsche Telekom" → "Deutsche Telekom": two words, and as many more as the name needs to be one. Behind a given
+	 * name or a small word it goes on: "Musikschule Hans Lerche", "Hotel am See" – cut to two, such senders had half a name and matched nothing (1.3.6.61, Jo).
+	 */
 	public static function shortName(string $n): string {
-		$n = trim(preg_replace('/\s+/u', ' ', preg_replace('/["“”„<>]|\(.*?\)/u', ' ', $n)));
+		$n = Names::joined(trim(preg_replace('/\s+/u', ' ', preg_replace('/["“”„<>]|\(.*?\)/u', ' ', $n))));
 		$keep = [];
 		foreach (explode(' ', $n) as $w) {
 			$lw = mb_strtolower(rtrim($w, ',.'), 'UTF-8');
@@ -431,7 +434,7 @@ class DocTypes {
 				continue;
 			}
 			$keep[] = rtrim($w, ',');
-			if (count($keep) === 2) {
+			if (count($keep) >= 2 && !self::goesOn($keep) || count($keep) === 6) {
 				break;
 			}
 		}
@@ -446,6 +449,17 @@ class DocTypes {
 			return '';
 		}
 		return $s;
+	}
+
+	/** "Musikschule Hans-Lerche" → "Musikschule Hans", as it was cut until 1.3.6.60: names and aliases entered that way go on finding it. '': never cut. */
+	public static function onceCut(string $n): string {
+		return preg_match('/^(\S+ (\p{L}+))[ \-]\p{L}/u', $n, $m) && self::goesOn([$m[1], $m[2]]) ? $m[1] : '';
+	}
+
+	/** Is a name unfinished behind these words? @param list<string> $keep */
+	private static function goesOn(array $keep): bool {
+		$w = (string)end($keep);
+		return preg_match('/^\p{Ll}{2,4}$|^(?:\p{L}|St|Dr|Prof)\.$|^[&+]$/u', $w) === 1 || DocWords::has('given', mb_strtolower($w, 'UTF-8'));
 	}
 
 	/**

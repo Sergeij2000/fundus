@@ -173,7 +173,8 @@ final class Slots {
 				return [self::nameKey($v['n']), $v['n']];
 			}
 		}
-		return null;
+		$cut = self::kind($slot['id'], $slot['how'] ?? '') === 'name' && $slot['id'] !== 'person' ? DocTypes::onceCut($name) : '';
+		return $cut === '' ? null : self::entryOf($slot, $cut);
 	}
 
 	/** The name of the level's list that stands first here. @return ?array{0:string,1:string} */

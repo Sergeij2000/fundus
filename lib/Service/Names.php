@@ -136,6 +136,15 @@ final class Names {
 		return preg_match('/(?<!\p{L})(?:' . DocWords::of('noperson') . ')(?!\p{L})/iu', $n) === 1;
 	}
 
+	/**
+	 * A double name torn apart, as scans and some letterheads write it: "Hans - Lerche", "Hans- Lerche" → "Hans-Lerche" (1.3.6.61). Only behind a given name, and not
+	 * before a street or a number: "Erika Muster, Erika - Musterweg 1" is the sender's small line, where the dash parts the name from the address.
+	 */
+	public static function joined(string $s): string {
+		return preg_replace_callback('/(?<![\p{L}\-])(\p{Lu}\p{L}+)(?: [-–\x{2011}] ?|[-–\x{2011}] )(\p{Lu}[\p{L}\-]+)(?!\p{L}|\.? ?\d)/u',
+			fn ($m) => DocWords::has('given', mb_strtolower($m[1], 'UTF-8')) && !preg_match('/(?:' . DocWords::of('streets') . ')$/iu', $m[2]) ? $m[1] . '-' . $m[2] : $m[0], $s) ?? $s;
+	}
+
 	/** A name as compared: the natural order, small letters, a hyphen like a space ("N tv" also takes "n-tv", 1.3.5.3). */
 	public static function same(string $s): string {
 		$s = str_contains($s, ',') ? implode("\n", array_map(fn ($l) => self::natural($l), explode("\n", $s))) : $s;

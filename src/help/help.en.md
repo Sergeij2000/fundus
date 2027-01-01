@@ -534,7 +534,7 @@ Fundus takes the year from the first of these it finds: the date in the file nam
 
 Fundus reads recipient, sender and account by their place on the sheet first. A list of words helps beside that: behind “Account holder:”, for example, stands the name of the recipient. The properties then say “stands behind “Account holder””. Where “Recipient” or “Bill to” stands alone above an address, it is the recipient’s. On an invoice with bank details the account holder is not the recipient, and the bank is not the sender. What a bank sends is never an invoice.
 
-Fundus tells the kind of a document by what the document says of itself: first its heading, then its own number (“Invoice no. 4711”), then its fields, last its title and file name. What only occurs in a sentence or a table does not count: a letter that mentions an invoice is none, and a payment order for three invoices is a payment order. If there is nothing of it, the kind stays open.
+Fundus tells the kind of a document by what the document says of itself: first its heading, then its own number (“Invoice no. 4711”), then its fields, last its title and file name. What only occurs in a sentence or a table does not count: a letter that mentions an invoice is none, and a payment order for three invoices is a payment order. A booking confirmation counts as a travel document only when it also has two words of a journey, such as arrival date and departure date. If there is nothing of it, the kind stays open.
 
 The words for it, for names of persons, subject, date and numbers stand in lists. The administrator sees and changes all of them in the administration settings of Fundus under **Document recognition**:
 

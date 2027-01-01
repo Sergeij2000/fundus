@@ -3,6 +3,15 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.61 — 2027-01-01
+**Fixed**
+- Senders no longer lose half of their name: a company called after a person ("Musikschule Hans-Lerche") was cut behind the given name when the hyphen had blanks around it, or was missing. Names and aliases entered in the cut form go on working.
+- A sender written in several ways that differ only in hyphens, capitals or the legal form has one tab.
+- A booking confirmation is a travel document only when it also has two words of a journey. Booked lessons and appointments no longer end up under travel.
+
+**Changed**
+- `occ fundus:compare <user> --list` names each document in a block of its own, grouped by what changes.
+
 ## 1.3.6.60 — 2027-01-01
 **Changed**
 - The kind of a document is recognised anew: a document is what it says of itself. First its heading counts, then its own number, the names of its fields, last its title and file name. An invoice that is only mentioned in a letter, or stands in the table of a payment order, no longer makes an invoice of it. Papers from a bank are never invoices.

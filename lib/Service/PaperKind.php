@@ -59,6 +59,9 @@ final class PaperKind {
 		if ($mail && ($t = self::named($kinds, $title)) !== null) {
 			return [$t[0], 'title', $t[1]];
 		}
+		if (in_array('travel', $kinds, true) && self::journey($title . "\n" . $head)) {
+			return ['travel', 'heading', ''];
+		}
 		foreach ([true, false] as $above) {
 			foreach ($parts as $p) {
 				foreach (($p['y'] < $body) === $above && !$p['row'] && ($above || $p['alone']) ? preg_split('/\s+[–—-]\s*(?=\p{Lu})|\s+·\s+/u', $p['t']) ?: [] : [] as $piece) {
@@ -166,6 +169,14 @@ final class PaperKind {
 	/** Running text: long, and most of its words small. */
 	private static function sentence(string $t): bool {
 		return mb_strlen($t, 'UTF-8') > 60 && preg_match_all('/(?<!\p{L})\p{Ll}+/u', $t) >= 4;
+	}
+
+	/** A booking is one of a journey only when it speaks of one: a school confirms a booked lesson in the same words (1.3.6.61). */
+	private static function journey(string $t): bool {
+		if (!preg_match('/(?<!\p{L})(?:' . DocWords::of('reserved') . ')(?!\p{L})/iu', mb_substr($t, 0, 800, 'UTF-8')) || preg_match_all('/(?<!\p{L})(?:' . DocWords::of('journey') . ')(?!\p{L})/iu', $t, $m) < 2) {
+			return false;
+		}
+		return count(array_unique(array_map(fn ($w) => mb_strtolower($w, 'UTF-8'), $m[0]))) >= 2;
 	}
 
 	/** Rule 2. @return ?array{0:string,1:string} */
