@@ -3,6 +3,13 @@
 All notable changes to Fundus (entries before 1.1.1.112 in German). Version scheme:
 Major.Minor.Patch.Build – the last number goes up with every delivery.
 
+## 1.3.6.78 — 2027-01-01
+**Senders**
+- Names and addresses printed over two lines, glued together or torn apart by a scan are read as one sender.
+- "M. Sample" is the person written in full in the letterhead.
+- A small company whose lettering a scan cannot read is found by its free mail address at the foot of the page.
+- A US state with its zip code is no legal form, also when other words stand before the town.
+
 ## 1.3.6.77 — 2027-01-01
 **Senders and recipients**
 - A title, a month, a street, a form label or the maker of the printing program is no longer taken for a sender. Without a real name the sender stays open.

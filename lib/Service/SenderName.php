@@ -24,7 +24,12 @@ final class SenderName {
 	public static function ok(string $n): bool {
 		$n = trim($n);
 		$form = Firms::hasForm($n);
-		$bare = $form ? (Firms::name($n) ?: $n) : $n;
+		$bare = $form ? Firms::name($n) : $n;
+		$bare = $bare === '' && preg_match_all('/\p{L}/u', $n) > 5 ? $n : $bare;
+		if (preg_match('/^(?:' . DocWords::of('firmend') . ')(?!\p{L})/iu', $n) || preg_match('/^\p{L}*gesellschaft$/iu', $bare)
+			|| preg_match_all('/(?<!\S)\p{L}(?!\S)/u', $bare) > max(2, substr_count($bare, ' ') / 2)) {
+			return false;   // "Owner Max Sample"; what kind of company it is, without its name; letters set apart
+		}
 		if (preg_match_all('/\p{L}/u', $bare) < 3 || Names::isPlace($n) || Names::isPlace($bare) || self::street($bare) === '' || preg_match('/[|;]|:$|(?<!\p{L})[A-Z]{1,2}\d{1,2}[A-Z]? \d(?: ?[A-Z]{2})?$/u', $n)
 			|| preg_match('/^(?:\d|[A-Z]{1,2}\d)[A-Z\d]{0,3}(?: |$)/u', $bare)) {   // "7TH", "ZZ9 9ZZ"
 			return false;
@@ -35,7 +40,7 @@ final class SenderName {
 		if (preg_match('/^(\p{L}+)\.?(?: \d{2,4})?$/u', $bare, $m) && isset(DocWords::pairs('months')[trim(Alike::norm($m[1]))])) {
 			return false;
 		}
-		if (preg_match('/^(?:' . DocWords::of('nosender') . ')(?!\p{L})(.*)$/iu', $n, $m) && (!$form || preg_match('/^[^\p{L}]*(?:' . DocWords::of('firmsmall') . '|' . DocWords::of('firm') . ')(?!\p{L})/iu', $m[1]))) {
+		if (preg_match('/^(?:' . DocWords::of('nosender') . ')(?!\p{L})(.*)$/iu', $n, $m) && (!$form || preg_match('/^(?:' . DocWords::of('nosender') . ')$/iu', $bare) || preg_match('/^[^\p{L}]*(?:\p{Ll}|(?i:' . DocWords::of('firm') . ')(?!\p{L}))/u', $m[1]))) {
 			return false;
 		}
 		if (preg_match('/ (?:' . DocWords::of('nosender') . ') (?:der|des|von|of|for)(?!\p{L})/iu', $bare)) {
@@ -68,7 +73,7 @@ final class SenderName {
 	public static function street(string $n): string {
 		$s = '(?i:' . DocWords::of('streets') . ')';
 		// "Sample-Lane", "Samplestr.", "Lower Lane"; a sign or a bullet misread as a letter may part them
-		if (!preg_match('/^(.*?)(?:^|[\s,|·•»«*+]+)(?:\p{Ll} )?((?:(?:Am|An der|Zur|Zum|Alte[rns]?|Neue[rns]?|Große[rns]?|Kleine[rns]?|Unter den|\p{Lu}[\p{L}.\-]*er) )?\p{Lu}?[\p{L}.\-]*' . $s . ')\.?$/u', $n, $m)) {
+		if (!preg_match('/^(.*?)(?:^|[\s,|·•»«*+]+)(?:\p{Ll} )?((?:(?:Am|An der|Zur|Zum|Alte[rns]?|Neue[rns]?|Große[rns]?|Kleine[rns]?|Unter den|\p{Lu}[\p{L}.\-]*er) )?\p{Lu}?[\p{L}.\-]*' . $s . ')\.?[ \-]?\d{0,4}\p{Ll}?$/u', $n, $m)) {
 			return preg_match('/^(?:Am|An der|Im|Zum|Zur) \p{Lu}[\p{L}\-]+$/u', $n) ? '' : $n;   // "Am Flugplatz 64": nothing of a name
 		}
 		$name = trim($m[1], " .,-–»«*+•·");
@@ -79,7 +84,7 @@ final class SenderName {
 	public static function lines(array $lines): array {
 		$form = '(?:GmbH|mbH|UG|AG|KG|SE)';
 		foreach ($lines as $i => $l) {
-			$t = preg_replace('/(?<=[ &.])(' . $form . ')(?=\p{Lu}\p{Ll})/u', '$1 ', $l[3]) ?? $l[3];
+			$t = preg_replace('/(?<=[ &.])(' . $form . ')(?=\p{Lu}\p{Ll}|(?<=H|UG|KG)\d)/u', '$1 ', $l[3]) ?? $l[3];
 			$t = preg_replace('/(?<!\S)(\S.{5,}?)(?: \1)+(?!\S)/u', '$1', $t) ?? $t;
 			$lines[$i][3] = self::lead(preg_replace('/^\d{1,2} (?=\p{Lu}.* ' . $form . '(?!\p{L}))/u', '', $t) ?? $t);
 		}
@@ -113,9 +118,20 @@ final class SenderName {
 		if (mb_strlen($short, 'UTF-8') < 6) {
 			return $n;
 		}
+		if (preg_match('/^(\p{Lu})\.(?:-? ?\p{Lu}\.)* ?(\p{Lu}\p{L}+)$/u', $n, $i)) {   // "M. Sample", whole in the letterhead or below the letter
+			foreach ($lines as $l) {
+				$whole = trim((string)preg_replace('/[\x{00A0}\x{0080}-\x{009F}\x{E000}-\x{F8FF}\s]+/u', ' ', $l[3]));
+				if (preg_match('/^' . $i[1] . '\p{Ll}[\p{L}\- ]* ' . $i[2] . '$/u', $whole) && Names::person($whole) !== '') {
+					return $whole;
+				}
+			}
+		}
 		foreach ($lines as $l) {
-			$whole = Firms::atStart($l[3]) ?: (preg_match('/^\p{Lu}[^\d:@|]{3,60}$/u', $l[3]) ? $l[3] : '');
+			$whole = Firms::atStart($l[3]) ?: (preg_match('/^\p{Lu}[^\d:@|]{3,60}$/u', $l[3]) ? trim((string)preg_replace('/[\x{00A0}\x{0080}-\x{009F}\x{E000}-\x{F8FF}\s]+/u', ' ', $l[3])) : '');
 			$b = $bare($whole);
+			if (mb_strlen($b, 'UTF-8') > 7 && $b !== $short && str_starts_with($short, $b) && str_contains($whole, ' ') && substr_count($n, ' ') > substr_count($whole, ' ') && Names::person($whole) !== '') {
+				return $whole;   // torn apart so that a piece of the street was left
+			}
 			if ($whole === '' || $whole === $n || !str_starts_with($b, $short)) {
 				continue;
 			}
@@ -129,7 +145,7 @@ final class SenderName {
 	/** Does the short name end in the middle of a word of the whole one? */
 	private static function inWord(string $whole, string $short, callable $bare): bool {
 		$s = '';
-		foreach (explode(' ', $whole) as $w) {
+		foreach (preg_split('/[ \-]/u', $whole) ?: [] as $w) {
 			$s .= $bare($w);
 			if ($s === $short) {
 				return false;

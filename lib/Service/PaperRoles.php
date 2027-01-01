@@ -30,6 +30,7 @@ namespace OCA\Fundus\Service;
  * 14. A mail printed out ("From:" and "Subject:" on top) is from whom it says there (1.3.6.77).
  * 15. What may be a name at all, and how it is cut out of the line it stands in: SenderName. Each place on the sheet is asked in turn until one has one (1.3.6.77).
  *     The small line of an address is the sender's also where no recipient was found below it; a line of an owners' community with its town is the recipient.
+ * 17. A name in the mail address of a small company at a free provider: freeMail() (1.3.6.78).
  * 16. A letter kept as a text (Word) is from the person who signed it, and the address above its salutation is the recipient's (1.3.6.77; before, a letter giving
  *     notice to a company was from that company).
  *  8. A letter from one person to another has two addresses on top: that of the one who signed it is the sender's (Names::sender()).
@@ -38,7 +39,7 @@ namespace OCA\Fundus\Service;
  * Test: tests/server/paper_roles.php
  */
 final class PaperRoles {
-	public const RULE = 11;   // 11: what can be a sender's name, the small line without a street, printed mails (1.3.6.77); 10: whose web address stands in the letterhead, whose name above its street and town (1.3.6.74); 9: owners' communities, what stands above "c/o", blanks from the text, a company over two lines (1.3.6.71); 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
+	public const RULE = 12;   // 12: names over two lines, initials, in a free mail address (1.3.6.78); 11: what can be a sender's name, the small line without a street, printed mails (1.3.6.77); 10: whose web address stands in the letterhead, whose name above its street and town (1.3.6.74); 9: owners' communities, what stands above "c/o", blanks from the text, a company over two lines (1.3.6.71); 8: a company's name over two lines of the address (Firms, 1.3.6.70); 7: a company in quotes or beginning with a number, more legal forms (Firms, 1.3.6.69); 6: a title on a line of its own goes with the name below it (1.3.6.66); 5: a practice whose name goes on below its title (1.3.6.63); 4: a double name with blanks around its hyphen is not parted there (1.3.6.61); 3: what the paper calls itself is asked first, a shop's receipt has its head above the first amount (1.3.6.60); 2: an invoice's payment details, "Recipient" printed above an address, a person's letterhead (1.3.6.56)
 	private const TOWN = Names::TOWN;
 	private const IN_LINE = '/\p{L}.{2,}\d{4,6} \p{Lu}\p{L}{2}/u';   // "Sample Bank AG · PO Box 1 · 12345 Town": an address in one line
 
@@ -301,22 +302,41 @@ final class PaperRoles {
 
 	/** "Sample Bank AG · PO Box 1 · 12345 Town" → "Sample Bank AG"; '' when what is left is no name (SenderName) */
 	private static function nameOf(string $line): string {
-		$line = trim((string)preg_replace(['/\s*[\x{E000}-\x{F8FF}]+\s*/u', '/[\x{00A0}\s]+/u'], [' · ', ' '], $line), ' ·');   // bullets of a font only the printer had
-		$sign = '\s+[*+\/]\s*(?=[^·•|,+*]{0,40}(?:\d|' . DocWords::of('pobox') . '))|\s+(?=(?:' . DocWords::of('firmend') . '|' . DocWords::of('careof') . ')(?!\p{L}))';   // "Sample + Example" is a name
-		$n = trim((string)(preg_split('/\s*[·•|:,‚»«]\s*(?=\S)|\s+[-–]\s*(?=\S)|' . $sign . '|\s+(?=(?:' . DocWords::of('pobox') . ')|\d)/iu', Names::joined(SenderName::lead($line)))[0] ?? ''), " .,-–+*");
+		$line = trim((string)preg_replace(['/\s*[\x{0080}-\x{009F}\x{E000}-\x{F8FF}]+\s*/u', '/[\x{00A0}\s]+/u'], [' · ', ' '], $line), ' ·');   // bullets of a font only the printer had
+		$sign = '\s+[xewn]\s+(?=\p{Lu}[^·•|,]{0,30}\d)|\s+[*+\/]\s*(?=[^·•|,+*]{0,40}(?:\d|' . DocWords::of('pobox') . '))|\s+(?=(?:' . DocWords::of('firmend') . '|' . DocWords::of('careof') . ')(?!\p{L}))';   // "Sample + Example" is a name
+		$n = trim((string)(preg_split('/\s*[·•|:,‚»«■●▪◦]\s*(?=\S|$)|\s+[-–]\s*(?=\S)|' . $sign . '|\s+(?=(?:' . DocWords::of('pobox') . ')|\d)/iu', Names::joined(SenderName::lead($line)))[0] ?? ''), " .,-–+*");
 		if (preg_match('/^(?:' . DocWords::of('pobox') . ')|^\d(?!\d*[&+]\d)/iu', $n) || self::communityOf($n) !== '') {
 			return '';
 		}
-		$n = SenderName::street($n);
+		$n = trim((string)preg_replace('/[^\p{L}\d.)!&"“”»«]+$/u', '', SenderName::street($n)));
 		return SenderName::ok($n) && !DocTypes::isAddress($n) && (preg_match('/^["„“»«]?[\p{Lu}\d]/u', $n) || Firms::hasForm($n)) ? $n : '';
+	}
+
+	/**
+	 * Rule 17: a small company without a web address of its own has its name in its mail address, "samples_gardening@web.de" – read by a scan better than the
+	 * lettering of its name. At the foot only, two words, and no person's. @param string $like a name misread, whose beginning must be the same
+	 */
+	private static function freeMail(array $lines, string $like = ''): string {
+		foreach ($lines as $l) {
+			if ($l[1] < 250 || !preg_match('/(?<![\w.\-])([a-z]{3,})[._\-]([a-z]{6,})@([a-z0-9\-]+)\.[a-z]{2,}/', strtolower($l[3]), $m) || !DocWords::has('nomail', $m[3])) {
+				continue;
+			}
+			$word = str_replace('ae', 'ä', $m[2]);
+			$n = ucfirst($m[1]) . ' ' . mb_convert_case($word, MB_CASE_TITLE, 'UTF-8');
+			if (($like === '' || stripos($m[1], mb_substr($like, 0, 1, 'UTF-8')) === 0 && mb_strtolower($like, 'UTF-8') !== $m[1]) && Names::person($n) === '' && SenderName::ok($n)) {
+				return $n;
+			}
+		}
+		return '';
 	}
 
 	/** Rule 15: a small line with street and town on top of the sheet, though nobody is addressed below it. */
 	private static function lineOnTop(array $lines, ?array $field): string {
 		$form = '/^(?:' . DocWords::of('mr') . '|' . DocWords::of('firm') . ')(?!\p{L})/iu';
 		foreach ($lines as $l) {
+			$town = '^(?=.*(?:' . DocWords::of('forms') . ')|\S+ \S)[^\d:]{5,60}[,·•|\-–] ?\d{5} \p{Lu}[\p{L}\-() ]+$';   // "Sample Waterworks - 12345 Town": a postcode of its own, without a street
 			if ($l[1] < ($field['top'] ?? 75) && $l[1] > 12 && $l[0] < 90 && !preg_match('/(?<!\p{L})(?:' . DocWords::of('community') . ')(?!\p{L})/u', $l[3]) && preg_match(self::IN_LINE, $l[3]) && !preg_match($form, $l[3])
-				&& (preg_match('/(?:' . DocWords::of('streets') . ')[.,]? ?\d|(?:' . DocWords::of('pobox') . ')/iu', $l[3]))) {
+				&& (preg_match('/(?:' . DocWords::of('streets') . ')[.,]? ?\d|(?:' . DocWords::of('pobox') . ')/iu', $l[3]) || preg_match('/' . $town . '/u', $l[3]))) {
 				if ($l[0] < 60 && ($n = self::nameOf($l[3])) !== '') {
 					return $n;
 				}
@@ -426,9 +446,21 @@ final class PaperRoles {
 			return [$n, $n === '' ? '' : 'head'];
 		}
 		if (($line = $line !== '' ? $line : self::lineOnTop($lines, $field)) !== '') {
-			return [SenderName::fuller($line, array_merge($whole, $lines)), 'line'];
+			foreach (Firms::hasForm($line) ? [] : $lines as $l) {   // "Sample Ltd" / "Littlefield 36 | 12345 Town": a street nobody would know for one
+				$below = array_filter($lines, fn ($o) => abs($o[0] - $l[0]) < 2 && $o[1] - $l[1] > 1 && $o[1] - $l[1] < 3.8 && str_starts_with($o[3], $line) && preg_match('/^ \d/', substr($o[3], strlen($line))));
+				if ($below !== [] && ($n = self::nameOf($l[3])) !== '' && Firms::hasForm($n)) {
+					return [$n, 'line'];
+				}
+			}
+			if (!preg_match('/^\p{L}{2,6}$/u', $line) || ($n = self::freeMail($lines, $line)) === '') {
+				$n = SenderName::fuller($line, array_merge($whole, $lines));
+			}
+			return [$n, 'line'];
 		}
 		$care = '/^(?:' . DocWords::of('careof') . '|' . DocWords::of('notto') . ')(?!\p{L})/iu';   // somebody the recipient is reached by
+		if (($n = self::freeMail($lines)) !== '') {
+			return [$n, 'foot'];
+		}
 		[$head, $foot] = [SenderName::lines(array_values(array_filter($head, fn ($l) => !preg_match($care, $l[3])))), SenderName::lines($foot)];
 		if (($n = self::byAddress($head, $lines, $field)) !== '' && SenderName::ok($n)) {
 			return [$n, 'head'];

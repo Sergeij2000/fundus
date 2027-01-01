@@ -33,7 +33,7 @@ final class Firms {
 
 	/** @param string $in where it is looked for: in a line all in capitals it is written so, too, "SAMPLE GMBH" – but "EG" is the ground floor then */
 	private static function form(string $in): string {
-		return (mb_strtoupper($in, 'UTF-8') === $in ? '(?i:(?!EG|EK)' : '(?:') . '(?:' . DocWords::of('forms') . '))(?![\p{L}\d])';
+		return (mb_strtoupper($in, 'UTF-8') === $in ? '(?i:(?!EG|EK)' : '(?:') . '(?!(?:' . DocWords::of('states') . ') ?\d{5}(?!\d)|AG-\p{L})(?:' . DocWords::of('forms') . '))(?![\p{L}\d])';
 	}
 
 	/** Does a legal form stand behind a name here? */
@@ -262,7 +262,7 @@ final class Firms {
 
 	/** The line of a letterhead that begins with a company, up to its legal form; '' none. */
 	public static function atStart(string $line): string {
-		if (Names::isTown($line) || !preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\p{Ll}{1,5}\p{Lu}|\d+[&+]\d|\p{Ll}{3,} (?=' . self::form($line) . '))[^:@]{0,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
+		if (Names::isTown($line) || !preg_match('/^["“”„«»‹›\'’‘‚]?((?:\p{Lu}|\p{Ll}{1,5}\p{Lu}|\d+[&+]\d|(?!(?:' . DocWords::of('joins') . '|' . DocWords::of('firmsmall') . ')(?!\p{L}))\p{Ll}{3,} (?=(?:\p{Lu}\p{L}+ )?' . self::form($line) . '$))[^:@]{0,80}?(?:[ ,\-"“”„«»‹›\'’‘‚]+|(?<!\p{L}))' . self::form($line) . ')/u', $line, $m)) {
 			return '';
 		}
 		$n = trim($m[1]);
